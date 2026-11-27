@@ -11,6 +11,7 @@ import { setChapterRecall } from "../src/notes.ts";
 import { addHighlight, readAnnotations } from "../src/annotations.ts";
 import { cutText } from "../src/cut.ts";
 import { findItem, listItems } from "../src/items.ts";
+import { originalViewFile } from "../src/original-view.ts";
 import { doctor } from "../src/doctor.ts";
 import { frontTab } from "../src/ingest/tab.ts";
 import { ocrMarkdown, UNSURE } from "../src/ingest/ocr.ts";
@@ -40,6 +41,23 @@ import { paths } from "../src/library.ts";
 const FIX = join(import.meta.dir, "fixtures/intake");
 const web = (f: string) => readFileSync(join(FIX, "web", f), "utf8");
 const file = (f: string) => join(FIX, "files", f);
+
+test("F684: a saved HTML page keeps an offline viewing copy as well as its complete reading text", async () => {
+  const input = file("saved-lesson/offline.html");
+  const item = await addSource(await tempLibrary(), input);
+  expect(item.meta.title).toBe("Watching a seed sprout offline");
+  expect(item.meta.author).toBe("Ore Example");
+  expect(item.meta.published).toStartWith("2026-11-27");
+  expect(item.body).toContain("We planted a bean");
+  expect(item.body).toContain("where a young plant spends its first energy");
+  expect(item.body).toContain("## Keep a record");
+  expect(item.body).toContain("day = 3\nrecord(day)");
+  expect(item.body).toMatch(/!\[The bean jar on day three\]\(assets\//);
+  expect(readFileSync(join(item.dir, "source.html"))).toEqual(readFileSync(input));
+  const html = readFileSync(originalViewFile(item)!, "utf8");
+  const image = html.match(/<img[^>]+src="([^"]+)"/)![1]!;
+  expect(readFileSync(join(item.dir, image))).toEqual(readFileSync(file("saved-lesson/figure.png")));
+});
 
 // The desktop tests leave happy-dom's `window` and `getComputedStyle` on globalThis; Defuddle then
 // reads the page as if in a browser and fails. The CLI (where intake runs) has neither, so these

@@ -12,6 +12,7 @@ import { allItems, createItem, findItem, keepPreview, ItemMetaSchema, readItemDi
 import { paths, type Library } from "../library.ts";
 import { proseLines } from "../links.ts";
 import { withLock } from "../lock.ts";
+import { savedHtmlView, VIEW_HTML, VIEW_MANIFEST, writeOriginalView } from "../original-view.ts";
 import { loadSkills, setItemSkills, unarchiveFiled } from "../skills.ts";
 import { localImageSaves, saveImages, withImages } from "./assets.ts";
 import { recordEnd } from "../cut.ts";
@@ -556,6 +557,7 @@ async function fromFile(path: string, opts: AddOptions, input = path): Promise<N
   const kind = opts.type ? ({ article: "html", youtube: "html", snippet: "markdown" } as Record<string, string>)[opts.type] ?? opts.type : (kindOf(path) ?? (text ? "markdown" : null));
   if (!kind) throw new Error(`${extname(path) ? `Ore can’t read “${extname(path)}” files yet.` : "Ore can’t read that file: it has no extension and isn’t text."} It reads ${FILE_TYPES.filter((t) => !["markdown", "text", "htm"].includes(t)).join(", ")}; for anything else, copy its text and paste it here.`);
   const draft = await fromBytes(bytes, kind, path, undefined, undefined, opts);
+  if (kind === "html") draft.originalView = await savedHtmlView(decodeText(bytes), path, decodeText, { within: opts.imagesIn });
   if (kind === "markdown") {
     const { rewriteImageUrls } = await import("./markdown.ts");
     const base = new URL("file://" + resolve(path).split("/").map(encodeURIComponent).join("/"));
@@ -670,6 +672,12 @@ async function keep(lib: Library, had: Item, opts: AddOptions, draft?: NewItem):
       for (const a of draft.assets ?? []) writeAtomic(join(current.dir, "assets", a.name), a.data);
       writeSource(current.dir, draft.source!);
     }
+    // Adding an older saved page again can supply the neighbours it never kept. Only attach the
+    // viewing copy when these are exactly this source's captured bytes, not merely the same text.
+    const original = sourceFile(current);
+    const src = draft.source!;
+    const bytes = "data" in src ? (typeof src.data === "string" ? new TextEncoder().encode(src.data) : src.data) : null;
+    if (draft.originalView && original && bytes && Buffer.from(bytes).equals(readFileSync(original))) writeOriginalView(current.dir, draft.originalView);
   });
   // A post he was previewing from the Feed, added on purpose: it is a source now.
   const fromFeed = await keepPreview(lib, had.meta.id);
@@ -852,7 +860,7 @@ export interface Reimported {
 // Files a reimport replaces; the previous ones wait in `.ore/reimport/<id>/<step>/` for Undo, one stash
 // per reimport, so two in a row are undone one at a time, each to the version it replaced.
 // layout.json (D125) belongs to the version it was read into, so Undo takes its tables back out too.
-const REPLACED = (name: string) => name === "doc.md" || name === "transcript.vtt" || name === "layout.json" || name.startsWith("source.") || name === "page.html";
+const REPLACED = (name: string) => name === "doc.md" || name === "transcript.vtt" || name === "layout.json" || name.startsWith("source.") || name === "page.html" || name === VIEW_HTML || name === VIEW_MANIFEST;
 const stashRoot = (lib: Library) => join(lib.root, ".ore", "reimport");
 const stashes = (lib: Library, id: string) => join(stashRoot(lib), id);
 /** In a stash whose reimport is undone (it holds the newer side): a step-less undo passes over it. */
@@ -908,7 +916,10 @@ function swapFiles(item: Item, from: string) {
   // Written over in place, never removed first, so a stop at any point leaves every file the source needs
   // (deep scan 4, EDGES-01); only a file the other version doesn't have goes, after.
   const theirs = readdirSync(from).filter((f) => REPLACED(f) && f !== "doc.md");
-  for (const f of theirs) keepFile(join(from, f), join(item.dir, f));
+  for (const f of theirs) {
+    if (f === VIEW_HTML || f === VIEW_MANIFEST) writeAtomic(join(item.dir, f), readFileSync(join(from, f)));
+    else keepFile(join(from, f), join(item.dir, f));
+  }
   // Each chapter's recall goes back with its chapter; one whose chapter the newer version lost comes back as it was.
   const back = followChapters(item.meta.chapter_recalls, item.body, old.body, was.type) ?? [];
   const lost = (was.chapter_recalls ?? []).filter((r) => !back.some((b) => b.n === r.n || (b.at === r.at && b.text === r.text)));
@@ -1036,6 +1047,10 @@ export async function reimportSource(lib: Library, ref: string, { local = false,
     throw PASTE_STEP.test(e.message) ? new Error(e.message.replace(PASTE_STEP, " Its transcript is as it was.")) : e;
   });
   if (draft.owed?.length) throw new Error("This video’s transcript comes in through your Mac.");
+  if (kept && !url && !pasted && kindOf(kept) === "html") {
+    const path = join(item.dir, kept);
+    draft.originalView = await savedHtmlView(decodeText(new Uint8Array(readFileSync(path))), path, decodeText, { keptIn: item.dir });
+  }
   if (kept) draft.body = savedPictures(draft.body, item);
   return turn(() => rewrite(lib, item, draft, draft.staleLayout ? undefined : regions, kept, stash));
 }
@@ -1097,6 +1112,7 @@ async function rewrite(lib: Library, was: Item, draft: NewItem, regions: Region[
   if (draft.body === item.body && !byline) {
     // A better reader may learn something about the same text: a PDF's tables still to be read (D125).
     if (String(draft.structure ?? "") !== String(item.meta.structure ?? "")) item.meta = await updateItemMeta(lib, item.meta.id, (m) => ({ ...m, structure: draft.structure }));
+    if (draft.originalView) await withLock(paths.lock(lib), () => writeOriginalView(findItem(lib, item.meta.id).dir, draft.originalView!));
     return { item, changed: false, moved: 0, removed: [], unplaced: [] };
   }
   const step = stash ? ulid() : undefined;
@@ -1110,10 +1126,11 @@ async function rewrite(lib: Library, was: Item, draft: NewItem, regions: Region[
     }
     // A file read again from its kept copy keeps that copy as it is: the same bytes need no second write.
     const same = draft.source && kept === `source.${draft.source.ext}` ? kept : undefined;
-    for (const f of readdirSync(item.dir).filter((f) => REPLACED(f) && f !== "doc.md" && f !== same)) unlinkSync(join(item.dir, f));
+    for (const f of readdirSync(item.dir).filter((f) => REPLACED(f) && f !== "doc.md" && f !== same && !(draft.originalView && (f === VIEW_HTML || f === VIEW_MANIFEST)))) unlinkSync(join(item.dir, f));
     if (draft.source && !same) writeSource(item.dir, draft.source);
     if (draft.transcript) writeAtomic(join(item.dir, "transcript.vtt"), draft.transcript);
     if (draft.page) writeAtomic(join(item.dir, "page.html"), draft.page);
+    if (draft.originalView) writeOriginalView(item.dir, draft.originalView);
     if (regions?.length) writeAtomic(join(item.dir, "layout.json"), JSON.stringify(regions));
     // Images are named by their content, so the previous version's stay for Undo and shared ones are not copied twice.
     for (const a of draft.assets ?? []) writeAtomic(join(item.dir, "assets", a.name), a.data);
