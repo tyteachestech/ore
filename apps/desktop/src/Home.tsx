@@ -366,6 +366,14 @@ export function Home({ items, empty, skills, skillsLoading = false, recent, relo
   const backTo = useRef<string | null>(null);
   const placingFocus = useRef(true);
   const placed = useRef<HTMLElement | null>(null);
+  // Once he presses a key or clicks, he has put focus where he wants it: Home stops placing it (a box he opened from
+  // Home and closed hands focus back on its own, after Home's own render, CI on #606).
+  useEffect(() => {
+    const mine = () => (placingFocus.current = false);
+    addEventListener("keydown", mine, true);
+    addEventListener("pointerdown", mine, true);
+    return () => (removeEventListener("keydown", mine, true), removeEventListener("pointerdown", mine, true));
+  }, []);
   useLayoutEffect(() => {
     const to = backHome ? focusOnBack : null;
     (backHome = false), (focusOnBack = null);

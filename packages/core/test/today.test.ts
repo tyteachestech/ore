@@ -253,6 +253,27 @@ describe("new-card limit and skill filter (D58, D60)", () => {
     expect(dueQueue(lib, new Date(), { item: a.meta.id, newLimit: false }).map((e) => e.id).sort()).toEqual(cards.map((c) => c.meta.id).sort());
   });
 
+  test("source practice queues only future reviews, soonest due first", async () => {
+    const { lib, item, cards: [later, sooner, due, unseen, retired, retry] } = await library(6);
+    const { item: other } = await addSnippet(lib, { text: "Another source." });
+    const outside = writeNewCard(lib, { kind: "card", item: other.meta.id, skills: [], topics: [], content_type: "fact", question: "Other?", answer: "A", rubric: [] });
+    const now = T();
+    const old = new Date(now.getTime() - 35 * 864e5);
+    await recordReview(lib, later!.meta.id, { confidence: 2, rating: 4, now });
+    await recordReview(lib, sooner!.meta.id, { confidence: 2, rating: 3, now });
+    await recordReview(lib, due!.meta.id, { confidence: 2, rating: 3, now: old });
+    await recordReview(lib, retired!.meta.id, { confidence: 2, rating: 3, now });
+    const retiredCard = findCard(lib, retired!.meta.id);
+    writeCardMeta(retiredCard, { ...retiredCard.meta, state: "retired" });
+    await recordReview(lib, retry!.meta.id, { confidence: 2, rating: 1, now });
+    await recordReview(lib, outside.meta.id, { confidence: 2, rating: 3, now });
+    const opts = { item: item.meta.id, newLimit: false, start: true };
+    const ordinary = dueQueue(lib, now, opts).map((e) => e.id);
+    expect(ordinary.sort()).toEqual([due!.meta.id, unseen!.meta.id, retry!.meta.id].sort());
+    const early = { ...opts, early: true };
+    expect(dueQueue(lib, now, early).map((e) => e.id)).toEqual([sooner!.meta.id, later!.meta.id]);
+  });
+
   test("exercises filed under no skill: Today counts them apart, and a pick takes them only with NO_SKILL (D204)", async () => {
     const { lib, item } = await library(0);
     const draft = (skills: string[], q: string) => writeNewCard(lib, { kind: "card", item: item.meta.id, skills, topics: [], content_type: "fact", question: q, answer: "A", rubric: [] });

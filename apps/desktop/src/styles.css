@@ -2022,6 +2022,8 @@ button.try-stone:hover .stone { opacity: 1; }
 .quiz-ghost { height: 42px; padding: 0 14px; white-space: nowrap; border-radius: 999px; color: var(--muted); font-weight: 600; }
 .quiz-ghost:hover:not(:disabled, [aria-disabled="true"]), .quiz-ghost:focus-visible { background: var(--bg-hover); color: var(--text); }
 .quiz-ghost:disabled, .quiz-ghost[aria-disabled="true"] { opacity: 0.45; }
+.review-draft { display: flex; flex-wrap: wrap; align-items: center; column-gap: 4px; color: var(--muted); }
+.phone .review-draft .quiz-ghost, .phone .review-practice .quiz-go { min-height: 44px; }
 .quiz-verdict { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border-radius: 12px; background: var(--bg-hover); }
 .quiz-verdict b { display: block; font-size: 15px; }
 .quiz-verdict span:not(.quiz-badge) { color: var(--muted); }

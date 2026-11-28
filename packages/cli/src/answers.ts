@@ -8,7 +8,7 @@ import type {
 import type { Highlighted, ListedSource, ShownSource } from "./cmd-items.ts";
 import type { DueRow, ShownCard, SkillStatsRow } from "./cmd-study.ts";
 
-export type { Backlink, CardGem, Evidence, Intent, Prequestion, Priority, SearchHit, Skill, SkillColor, Strength, Today, TryLine } from "@ore/core";
+export type { Backlink, CardGem, Evidence, Intent, Prequestion, Priority, ReviewResult, SearchHit, Skill, SkillColor, Strength, Today, TryLine } from "@ore/core";
 export type { SessionEnd } from "./cmd-study.ts";
 /** An entry returned by `ore inbox`, whether a link or a shared file. */
 export type { QueuedLink as Waiting } from "@ore/core";
