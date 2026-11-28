@@ -16,7 +16,7 @@ export interface AgentTask<T> {
   input: unknown;
   files?: string[]; // absolute paths the agent should read
   schema: z.ZodType<T>;
-  check?: (data: T, web?: WebSeen) => string | null; // semantic validation beyond the schema
+  check?: (data: T, web: WebSeen | undefined, attempt: number) => string | null; // semantic validation beyond the schema
   web?: boolean; // allow web search/fetch
   /** While it runs (claude web tasks): the answer's JSON so far ("" as a run starts over), and a web search starting or done. */
   onProgress?: (p: StreamProgress) => void;
@@ -164,14 +164,17 @@ export type StreamProgress = { partial: string } | { searching: boolean };
 /** A stream-json line's news for `onProgress`: a web search starting or its results back, or more of
  *  the structured answer's JSON (claude writes it as the StructuredOutput tool's input, streamed with
  *  --include-partial-messages). `state` keeps the answer's block index in this message and its JSON so far. */
-export function streamProgress(line: string, state: { block?: number; json: string; searching?: boolean }): StreamProgress | null {
-  let e: { type?: string; event?: { type?: string; index?: number; content_block?: { type?: string; name?: string }; delta?: { type?: string; partial_json?: string } } };
+export function streamProgress(line: string, state: { block?: number; json: string; searching?: boolean; model?: string }): StreamProgress | null {
+  let e: { type?: string; event?: { type?: string; index?: number; message?: { model?: string }; content_block?: { type?: string; name?: string }; delta?: { type?: string; partial_json?: string } } };
   try { e = JSON.parse(line); } catch { return null; }
   // A tool's results came back: the search is over, and the model is thinking again.
   if (e.type === "user" && state.searching) return (state.searching = false), { searching: false };
   const ev = e.type === "stream_event" ? e.event : undefined;
   // Block indexes start over in every message.
-  if (ev?.type === "message_start") state.block = undefined;
+  if (ev?.type === "message_start") {
+    state.block = undefined;
+    state.model = ev.message?.model ?? state.model;
+  }
   if (ev?.type === "content_block_start") {
     state.block = undefined;
     if (ev.content_block?.type !== "tool_use") return null;
@@ -486,7 +489,7 @@ export async function runAgent<T>(lib: Library, task: AgentTask<T>): Promise<Age
     try {
       const parsed = task.schema.safeParse(parseOutput(raw.output));
       if (!parsed.success) throw new Error(parsed.error.issues.slice(0, 5).map((i) => `${i.path.join(".") || "(root)"}: ${i.message}`).join("; "));
-      const problem = task.check?.(parsed.data, web);
+      const problem = task.check?.(parsed.data, web, attempt);
       if (problem) throw new Error(problem);
       logged(attempt, true);
       return { data: parsed.data, ai: { vendor, model: raw.model, prompt_version: prompt.version }, usage, runs: attempt, ...(web ? { web } : {}), ...(raw.session ? { session: raw.session } : {}) };
@@ -512,9 +515,13 @@ export interface ChatRun {
 // up again with `exec resume`. No tools: everything the chat needs is in the first message.
 /** `onProgress` (claude only): the reply so far as it is written, a few times a second, with the session it is
  *  written in, which a run stopped part way never returns (D296). */
-export async function runChatTurn(lib: Library, a: { system: string; message: string; schema: object; session?: string; cwd: string; onProgress?: (p: { reply: string; session: string }) => void }): Promise<ChatRun & { vendor: Vendor }> {
-  const vendor = chooseVendor(lib, "tutor");
-  const model = aiModel(lib, vendor, "tutor");
+export async function runChatTurn(lib: Library, a: { prompt: PromptName; system: string; message: string; schema: object; session?: string; cwd: string; onProgress?: (p: { reply: string; session: string; model: string }) => void }): Promise<ChatRun & { vendor: Vendor }> {
+  const job = JOB_OF[a.prompt];
+  const vendor = chooseVendor(lib, job);
+  const model = aiModel(lib, vendor, job);
+  // Its spend goes in usage.jsonl as runAgent's does (#547).
+  const logged = (ran: string, usage: Usage) =>
+    logUsage(lib, { ts: new Date().toISOString(), job: a.prompt, vendor, model: ran, prompt_version: loadPrompt(a.prompt).version, input_tokens: usage.input_tokens, output_tokens: usage.output_tokens, ...(usage.cost_usd !== undefined ? { cost_usd: usage.cost_usd } : {}), runs: 1, ok: true });
   if (vendor === "claude") {
     const bin = Bun.which("claude", { PATH: process.env.PATH ?? "" });
     if (!bin) throw new Error("Claude Code isn’t installed (no `claude` on PATH). Install it, or pick Codex in Settings → AI.");
@@ -531,17 +538,21 @@ export async function runChatTurn(lib: Library, a: { system: string; message: st
       ...(a.session ? ["--resume", session] : ["--session-id", session]),
       ...(model ? ["--model", model] : []),
     ];
-    const state = { json: "" };
+    const state: { json: string; model?: string } = { json: "" };
     let last = 0;
     const r = await exec(cmd, a.cwd, a.onProgress && ((line) => {
       const p = streamProgress(line, state);
       if (!p || !("partial" in p) || Date.now() - last < 50) return;
       const reply = partialReply(p.partial);
-      if (reply) (last = Date.now()), a.onProgress!({ reply, session });
+      if (reply) (last = Date.now()), a.onProgress!({ reply, session, model: state.model ?? model ?? "claude-default" });
     }), piped ? a.message : undefined);
     const out = claudeResult(r, a.onProgress ? streamEvents(r.stdout) : undefined);
     const usage = Object.entries(out.modelUsage ?? {}).sort((x, y) => (y[1].outputTokens ?? 0) - (x[1].outputTokens ?? 0));
-    return { vendor, output: out.structured_output ?? out.result, model: usage[0]?.[0] ?? model ?? "claude-default", session };
+    const ran = usage[0]?.[0] ?? model ?? "claude-default";
+    // A resumed session reports what the whole session has cost so far, so a follow-up keeps only its tokens (as runClaude).
+    const { cost_usd, ...tokens } = claudeUsage(out);
+    logged(ran, a.session ? tokens : { ...tokens, ...(cost_usd !== undefined ? { cost_usd } : {}) });
+    return { vendor, output: out.structured_output ?? out.result, model: ran, session };
   }
   const bin = Bun.which("codex", { PATH: process.env.PATH ?? "" });
   if (!bin) throw new Error("Codex isn’t installed (no `codex` on PATH). Install it, or pick Claude in Settings → AI.");
@@ -561,7 +572,9 @@ export async function runChatTurn(lib: Library, a: { system: string; message: st
     if (r.code !== 0 || !existsSync(outPath)) throw vendorFailure("codex", r);
     const session = a.session ?? codexThread(r.stdout);
     if (!session) throw new Error("codex did not report a thread id");
-    return { vendor, output: readFileSync(outPath, "utf8"), model: model ?? codexConfiguredModel() ?? "codex-default", session };
+    const ran = model ?? codexConfiguredModel() ?? "codex-default";
+    logged(ran, codexUsage(r.stdout));
+    return { vendor, output: readFileSync(outPath, "utf8"), model: ran, session };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }

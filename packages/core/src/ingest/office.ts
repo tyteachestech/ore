@@ -1,10 +1,14 @@
-import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
+import { strFromU8, strToU8, zipSync } from "fflate";
+import { unzip } from "./unzip.ts";
 import { parseHTML } from "linkedom";
 import { posix } from "node:path";
 import type { Asset } from "../items.ts";
 import { assetName } from "./assets.ts";
 import { cleanTitle, fileAuthor } from "./check.ts";
 import { td } from "./markdown.ts";
+import { markEquations } from "./omml.ts";
+
+const EQUATION = "This Word file contains an equation Ore cannot read yet. Open it in Word or Pages and export it as a PDF, then add that copy.";
 
 // Word and PowerPoint files (and Google Docs and Slides, exported as them). A .docx goes through
 // mammoth (BSD-2) to HTML, then Markdown; a .pptx is read slide by slide from its XML: each slide's
@@ -19,7 +23,15 @@ export interface OfficeDoc {
 }
 
 export const xmlText = (s: string) =>
-  s.replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
+  s
+    .replace(/<[^>]+>/g, "")
+    // Numeric references, which some tools write for every letter past ASCII (&#8212; in his source registry's
+    // sheets: corpus run 2026-11-28), before &amp; so a reference written as text (&amp;#9;) stays text.
+    .replace(/&#(\d+);|&#x([\da-f]+);/gi, (m, d: string | undefined, h: string | undefined) => {
+      const n = d ? Number(d) : parseInt(h!, 16);
+      return n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : m;
+    })
+    .replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
 
 /** Title and author from docProps/core.xml, which Word, PowerPoint and Excel files all carry. */
 export function coreProps(files: Record<string, Uint8Array>): { title?: string; author?: string } {
@@ -43,8 +55,8 @@ export async function docxToDoc(data: Uint8Array): Promise<OfficeDoc> {
   });
   // Mammoth does not expose w:outlineLvl. Map explicit outline levels to its heading styles
   // in a conversion copy only; the original document kept by intake stays byte-for-byte intact.
-  const files = unzipSync(data);
-  let mapped = false;
+  const files = unzip(data);
+  const maths: { tex: string; display: boolean }[] = [];
   for (const path of ["word/document.xml", "word/footnotes.xml", "word/endnotes.xml"]) {
     if (!files[path]) continue;
     const xml = strFromU8(files[path]!);
@@ -55,24 +67,44 @@ export async function docxToDoc(data: Uint8Array): Promise<OfficeDoc> {
       const style = `<w:pStyle w:val="Heading${Math.min(6, Number(level) + 1)}"/>`;
       return props.replace(/<w:pStyle\b[^>]*(?:\/>|>[\s\S]*?<\/w:pStyle>)/g, "").replace(/(<w:pPr\b[^>]*>)/, `$1${style}`);
     });
-    if (headings !== xml) { files[path] = strToU8(headings); mapped = true; }
+    // Word's equations, which mammoth drops, as markers it keeps; each marker becomes its TeX below (office-03).
+    const marked = markEquations(headings, maths.length);
+    if (!marked) throw new Error(EQUATION);
+    maths.push(...marked.maths);
+    if (marked.xml !== xml) files[path] = strToU8(marked.xml);
   }
-  const converted = mapped ? zipSync(files) : data;
+  // Always the parts unzip() unpacked, never the file itself: mammoth unpacks a part however big it really is
+  // (F760), and unzip() stopped each at the size it declared.
+  const converted = zipSync(files);
   // Node's build of mammoth takes a Buffer; its browser build (the iPhone app) takes the bytes themselves.
   const input = (typeof Buffer !== "undefined" ? { buffer: Buffer.from(converted) } : { arrayBuffer: converted.buffer.slice(converted.byteOffset, converted.byteOffset + converted.byteLength) }) as { buffer: Buffer };
   // Code paragraphs (Word's and Pandoc's "Source Code" style) keep their lines and indent, fenced (F177);
   // comments come along at the end instead of vanishing (F187).
   const styleMap = ["p[style-name='Source Code'] => pre:separator('\\n')", "p[style-name='HTML Preformatted'] => pre:separator('\\n')", "comment-reference => sup"];
-  const { value, messages } = await mammoth.convertToHtml(input, { convertImage, styleMap }).catch((cause: unknown) => {
+  const reading = mammoth.convertToHtml(input, { convertImage, styleMap });
+  // A part that isn't XML fails inside mammoth as a rejection of its own promise library (bluebird),
+  // handed to the unzipper's built-in promise a moment later. Where bluebird waits by microtask (a page's
+  // MutationObserver present: the iPhone, or a test run that left one behind) it checked in that moment and
+  // announced the failure as unhandled, beside the refusal below, which failed whichever test was running
+  // (F883). Every failure of mammoth's reaches the catch below, so its announcing
+  // is turned off. A private name of bluebird's: the test of this finding fails if an update renames it.
+  const quiet = Object.getPrototypeOf(reading) as { _notifyUnhandledRejection?: unknown } | null;
+  if (typeof quiet?._notifyUnhandledRejection === "function") quiet._notifyUnhandledRejection = () => {};
+  const { value, messages } = await reading.catch((cause: unknown) => {
     throw new Error("That Word file is damaged or only partly downloaded. Download it again, or open it in Word or Pages and save a fresh copy.", { cause });
   });
   // Mammoth reports OMML as ignored. Never save the remaining prose as a complete source.
   if (messages.some((m) => m.message.includes("/officeDocument/2006/math}") && /oMath/.test(m.message)))
-    throw new Error("This Word file contains an equation Ore cannot read yet. Open it in Word or Pages and export it as a PDF, then add that copy.");
+    throw new Error(EQUATION);
   const { document } = parseHTML(`<html><body>${value}</body></html>`);
   // A code block reads as one fenced block: its line breaks as lines, inside <code> as turndown fences it.
   for (const pre of document.querySelectorAll("pre")) pre.innerHTML = `<code>${pre.innerHTML.replace(/<br\s*\/?>/g, "\n")}</code>`;
-  const body = td.turndown(document.body as unknown as HTMLElement).trim();
+  const math = (i: string) => maths[Number(i)]?.tex ?? "";
+  const body = td
+    .turndown(document.body as unknown as HTMLElement)
+    .replace(/^ORE0MATH(\d+)ORE0$/gm, (all, i: string) => (maths[Number(i)]?.display ? ["$$", math(i), "$$"].join("\n") : all))
+    .replace(/ORE0MATH(\d+)ORE0/g, (_, i: string) => "$$" + math(i) + "$$")
+    .trim();
   if (!body) throw new Error("This Word file has no text to read.");
   const meta = coreProps(files);
   return { ...meta, title: meta.title ?? body.match(/^#+\s+(.+)$/m)?.[1]?.trim(), body: body + "\n", assets: [...assets.values()] };
@@ -90,7 +122,7 @@ function paragraphs(xml: string): { text: string; level: number }[] {
 }
 
 export function pptxToDoc(data: Uint8Array): OfficeDoc {
-  const files = unzipSync(data);
+  const files = unzip(data);
   const read = (p: string) => (files[p] ? strFromU8(files[p]) : "");
   // Slide order is the presentation's list of slide ids, through its relationships.
   const rels = new Map([...read("ppt/_rels/presentation.xml.rels").matchAll(/<Relationship\b[^>]*>/g)].map((r) => [r[0].match(/Id="([^"]+)"/)?.[1], r[0].match(/Target="([^"]+)"/)?.[1]]));

@@ -5,8 +5,9 @@ import { findCard, writeCardContent, writeCardMeta, writeNewCard } from "../src/
 import { addSnippet } from "../src/ingest/index.ts";
 import { setItemStatus } from "../src/items.ts";
 import { appendJsonl } from "../src/fsutil.ts";
+import { localDay } from "../src/ids.ts";
 import { paths } from "../src/library.ts";
-import { DEPTH_CAP_DAYS, endSession, firstEndThisWeek, startSession } from "../src/sessions.ts";
+import { DEPTH_CAP_DAYS, endSession, firstEndThisWeek, reopenSession, startSession } from "../src/sessions.ts";
 import { readReviews, reviewLogFiles, type Review } from "../src/reviews.ts";
 import { calibration, raterStats } from "../src/stats.ts";
 import { addSkill, archiveSkill, loadSkills, reviewSettings, setAiVendor, setReviewSettings, setSkillLook } from "../src/skills.ts";
@@ -181,16 +182,29 @@ describe("new-card limit and skill filter (D58, D60)", () => {
     expect(dueQueue(lib, T())).toHaveLength(20);
   });
 
-  test("the relearn passes owed today come after the new cards, which take no place among them (D144, D21)", async () => {
+  test("a same-day restart brings Again back within three intervening reviews and before new exercises", async () => {
     const { lib, cards } = await library(12);
     const day1 = T();
     for (const c of cards.slice(0, 6)) await recordReview(lib, c.meta.id, { rating: 3, confidence: 2, now: day1 });
     const later = new Date(day1.getTime() + 90 * 864e5);
-    later.setHours(12, 0, 0, 0); // midday, so the minute after it is still the same day on any clock
-    await recordReview(lib, cards[0]!.meta.id, { rating: 1, confidence: 3, now: later }); // a miss today owes one pass
-    const q = dueQueue(lib, new Date(later.getTime() + 60_000));
-    expect(q.map((e) => (e.relearn ? "R" : e.due === null ? "N" : "D")).join("")).toBe("DDDDNDNNNNNR");
-    expect(q.at(-1)!.id).toBe(cards[0]!.meta.id);
+    later.setHours(12, 0, 0, 0);
+    const at = (minute: number) => new Date(later.getTime() + minute * 60_000);
+    const missed = cards[0]!.meta.id;
+    const first = await startSession(lib, at(0));
+    await recordReview(lib, missed, { rating: 1, confidence: 3, now: at(1), session: first.id });
+    await endSession(lib, at(2), false, first.id);
+
+    const second = await startSession(lib, at(3));
+    const q = dueQueue(lib, at(3), { start: true });
+    expect(q.map((e) => (e.relearn ? "R" : e.due === null ? "N" : "D")).join("")).toBe("DDDRDNDNNNNN");
+    expect(q[3]!.id).toBe(missed);
+    for (const [i, e] of q.slice(0, 3).entries()) await recordReview(lib, e.id, { rating: 3, confidence: 3, now: at(4 + i), session: second.id });
+    await endSession(lib, at(7), false, second.id);
+
+    const third = await startSession(lib, at(8));
+    expect(dueQueue(lib, at(8), { start: true })[0]).toMatchObject({ id: missed, relearn: true });
+    await recordReview(lib, missed, { rating: 3, confidence: 3, now: at(9), session: third.id });
+    expect(dueQueue(lib, at(10)).some((e) => e.id === missed)).toBe(false);
   });
 
   test("a draft written today takes no fifth place; it gets one tomorrow (D65, D144)", async () => {
@@ -237,6 +251,27 @@ describe("new-card limit and skill filter (D58, D60)", () => {
     const only = dueQueue(lib, new Date(), { item: b.meta.id, newLimit: false }).map((e) => e.id);
     expect(only.sort()).toEqual([fromB.meta.id, shelved.meta.id].sort());
     expect(dueQueue(lib, new Date(), { item: a.meta.id, newLimit: false }).map((e) => e.id).sort()).toEqual(cards.map((c) => c.meta.id).sort());
+  });
+
+  test("source practice queues only future reviews, soonest due first", async () => {
+    const { lib, item, cards: [later, sooner, due, unseen, retired, retry] } = await library(6);
+    const { item: other } = await addSnippet(lib, { text: "Another source." });
+    const outside = writeNewCard(lib, { kind: "card", item: other.meta.id, skills: [], topics: [], content_type: "fact", question: "Other?", answer: "A", rubric: [] });
+    const now = T();
+    const old = new Date(now.getTime() - 35 * 864e5);
+    await recordReview(lib, later!.meta.id, { confidence: 2, rating: 4, now });
+    await recordReview(lib, sooner!.meta.id, { confidence: 2, rating: 3, now });
+    await recordReview(lib, due!.meta.id, { confidence: 2, rating: 3, now: old });
+    await recordReview(lib, retired!.meta.id, { confidence: 2, rating: 3, now });
+    const retiredCard = findCard(lib, retired!.meta.id);
+    writeCardMeta(retiredCard, { ...retiredCard.meta, state: "retired" });
+    await recordReview(lib, retry!.meta.id, { confidence: 2, rating: 1, now });
+    await recordReview(lib, outside.meta.id, { confidence: 2, rating: 3, now });
+    const opts = { item: item.meta.id, newLimit: false, start: true };
+    const ordinary = dueQueue(lib, now, opts).map((e) => e.id);
+    expect(ordinary.sort()).toEqual([due!.meta.id, unseen!.meta.id, retry!.meta.id].sort());
+    const early = { ...opts, early: true };
+    expect(dueQueue(lib, now, early).map((e) => e.id)).toEqual([sooner!.meta.id, later!.meta.id]);
   });
 
   test("exercises filed under no skill: Today counts them apart, and a pick takes them only with NO_SKILL (D204)", async () => {
@@ -370,6 +405,63 @@ describe("today (D60)", () => {
     expect(await endSession(lib, at, true)).toMatchObject({ reviews: 2, kept: 2, rescued: 0, caught_up: true });
   });
 
+  // F908
+  test("Undo in another session removes stale caught-up credit after midnight", async () => {
+    const { lib, cards } = await library(2);
+    const monday = T();
+    monday.setDate(monday.getDate() + (8 - monday.getDay()) % 7);
+    monday.setHours(12, 0, 0, 0);
+    const at = (seconds: number) => new Date(+monday + seconds * 1000);
+    const tomorrow = at(86_400);
+    const main = await startSession(lib, at(0));
+    const [a, b] = cards.map((c) => c.meta.id);
+    const review = await recordReview(lib, a!, { rating: 3, confidence: 2, elapsed_ms: 30_000, now: at(1), session: main.id });
+    const quick = await startSession(lib, at(2), { stack: true });
+    await recordReview(lib, b!, { rating: 3, confidence: 2, elapsed_ms: 30_000, now: at(3), session: quick.id });
+    expect(dueQueue(lib, at(4))).toHaveLength(0);
+    expect(await endSession(lib, at(4), "check", quick.id)).toMatchObject({ caught_up: true });
+    expect(today(lib, tomorrow)).toMatchObject({ days_met: 1 });
+
+    await undoReview(lib, a!, review.ts, at(5));
+    await reopenSession(lib, main.id);
+    expect(today(lib, at(6))).toMatchObject({ met: false, due: 1 });
+    const later = today(lib, tomorrow);
+    expect(later.week[0]).toMatchObject({ date: localDay(monday), active_ms: 30_000, status: "short" });
+    expect(later.days_met).toBe(0);
+
+    expect((await endSession(lib, at(6), "check", main.id)).caught_up).toBeUndefined();
+    await reopenSession(lib, main.id);
+    await recordReview(lib, a!, { rating: 3, confidence: 2, elapsed_ms: 30_000, now: at(7), session: main.id });
+    expect(dueQueue(lib, at(8))).toHaveLength(0);
+    expect(await endSession(lib, at(8), "check", main.id)).toMatchObject({ caught_up: true });
+    expect(today(lib, tomorrow)).toMatchObject({ days_met: 1 });
+  });
+
+  test("a rating taken back and given again keeps the caught-up credit; one taken back across midnight revokes it (code review of #605)", async () => {
+    const { lib, cards } = await library(2);
+    const monday = T();
+    monday.setDate(monday.getDate() + (8 - monday.getDay()) % 7);
+    monday.setHours(23, 59, 0, 0);
+    const at = (seconds: number) => new Date(+monday + seconds * 1000);
+    const [a, b] = cards.map((c) => c.meta.id);
+    const main = await startSession(lib, at(0));
+    const first = await recordReview(lib, a!, { rating: 3, confidence: 2, elapsed_ms: 30_000, now: at(1), session: main.id });
+    // The quick quiz ends caught up just after midnight, on Tuesday.
+    const quick = await startSession(lib, at(62), { stack: true });
+    await recordReview(lib, b!, { rating: 3, confidence: 2, elapsed_ms: 30_000, now: at(63), session: quick.id });
+    expect(await endSession(lib, at(64), "check", quick.id)).toMatchObject({ caught_up: true });
+    const wednesday = at(86_400 + 120);
+    const tuesday = localDay(at(64));
+    const credit = () => today(lib, wednesday).week.find((d) => d.date === tuesday)?.status;
+    expect(credit()).toBe("met");
+    // Monday's rating taken back after Tuesday's receipt: a card is due again, so the receipt no longer holds.
+    await undoReview(lib, a!, first.ts, at(65));
+    expect(credit()).not.toBe("met");
+    // Given again on Tuesday (a redo): nothing is due, as the receipt saw.
+    await recordReview(lib, a!, { rating: 3, confidence: 2, elapsed_ms: 30_000, now: at(66) });
+    expect(credit()).toBe("met");
+  });
+
   test("new cards held back by the daily limit are counted, so caught up doesn't hide them (D65)", async () => {
     const { lib } = await library(5);
     await setReviewSettings(lib, { new_per_day: 2 });
@@ -403,6 +495,40 @@ describe("today (D60)", () => {
     }
     writeFileSync(item.docPath, good);
     expect(today(lib).unreadable).toEqual([]);
+  });
+
+  test("away: two or more days with no review, something due, and none yet today (D365)", async () => {
+    const { lib, cards } = await library(2);
+    const at = T();
+    const day = (n: number) => new Date(at.getTime() + n * 86_400_000);
+    // Never reviewed is a first day, not a gap.
+    expect(today(lib, at).away).toBe(false);
+    await recordReview(lib, cards[0]!.meta.id, { rating: 3, confidence: 2, elapsed_ms: 30_000, now: at });
+    expect(today(lib, at).away).toBe(false);
+    expect(today(lib, day(1)).away).toBe(false);
+    // One day missed is not a gap yet.
+    expect(today(lib, day(2)).away).toBe(false);
+    expect(today(lib, day(3)).away).toBe(true);
+    expect(today(lib, day(9)).away).toBe(true);
+    // One review that day and the offer is gone: it is made once per gap.
+    await recordReview(lib, cards[1]!.meta.id, { rating: 3, confidence: 2, elapsed_ms: 30_000, now: day(9) });
+    expect(today(lib, day(9)).away).toBe(false);
+    // A review dated ahead of today (a clock set wrong, then right) is not one he just made.
+    expect(today(lib, day(5)).away).toBe(true);
+  });
+
+  test("a day he reviewed but fell short of the goal is short, not open (D362)", async () => {
+    const { lib, cards } = await library(2);
+    const at = T();
+    const of = (t: ReturnType<typeof today>) => t.week.find((d) => d.date === localDay(at))!.status;
+    expect(of(today(lib, at))).toBe("open");
+    await recordReview(lib, cards[0]!.meta.id, { rating: 3, confidence: 2, elapsed_ms: 30_000, now: at });
+    expect(of(today(lib, at))).toBe("short");
+    expect(today(lib, at)).toMatchObject({ met: false, days_met: 0 });
+    // The day after, yesterday still reads short.
+    const next = new Date(at.getTime() + 86_400_000);
+    const y = today(lib, next).week.find((d) => d.date === localDay(at));
+    if (y) expect(y.status).toBe("short");
   });
 
   test("weekdays only: a weekend day is off", async () => {

@@ -3,7 +3,7 @@ import { openIndex, withIndex, type CardRow, type LibraryIndex } from "./db.ts";
 import { errorLine } from "./fsutil.ts";
 import { readItemDir } from "./items.ts";
 import type { Library } from "./library.ts";
-import { readReviews, type Review } from "./reviews.ts";
+import { readReviews, reviewHistory, type Review } from "./reviews.ts";
 import { readSessions } from "./sessions.ts";
 import { loadSkills, reviewSettings, unfiled } from "./skills.ts";
 import { localDay } from "./ids.ts";
@@ -127,7 +127,8 @@ export function strength(cards: CardRow[], reviews: Review[], skill: string, w?:
   };
 }
 
-export type DayStatus = "met" | "open" | "off";
+/** short: he reviewed that day but fell short of the goal, so showing up still shows (D362). */
+export type DayStatus = "met" | "short" | "open" | "off";
 
 export interface Today {
   goal_minutes: number;
@@ -157,6 +158,9 @@ export interface Today {
   /** Monday to Sunday of this week. */
   week: { date: string; status: DayStatus; active_ms: number }[];
   days_met: number;
+  /** Back after a gap (D365): he has reviewed before, not today, and not on the two days before
+   *  today that count (weekends are skipped under weekdays only), and something is due. */
+  away: boolean;
   skills: ({ skill: string; due: number } & Omit<Strength, "explain">)[];
   /** Sources whose doc.md can't be read (files-10): they drop out of every list, so Home names them. */
   unreadable: { dir: string; error: string }[];
@@ -165,7 +169,7 @@ export interface Today {
 export function today(lib: Library, now = new Date()): Today {
   const s = reviewSettings(lib);
   const goal = s.goal_minutes * 60_000;
-  const reviews = readReviews(lib);
+  const { reviews, undone } = reviewHistory(lib);
   const byDay = new Map<string, Review[]>();
   for (const r of reviews) {
     const d = localDay(r.ts);
@@ -173,7 +177,17 @@ export function today(lib: Library, now = new Date()): Today {
     if (list) list.push(r);
     else byDay.set(d, [r]);
   }
-  const caughtUpDays = new Set(readSessions(lib).filter((x) => x.type === "end" && x.caught_up).map((x) => localDay(x.ts)));
+  // A receipt records what its window saw at the end. Undo can remove a rating that another window
+  // relied on, so only receipts that still agree with the day's review log carry historical credit.
+  const caughtUpDays = new Set<string>();
+  for (const r of readSessions(lib)) {
+    if (r.type !== "end" || !r.caught_up) continue;
+    const day = localDay(r.ts);
+    // A rating taken back after the receipt revokes it, unless the card was rated again since (a redo, or a
+    // retry): then the queue the receipt saw empty is empty again. Across midnight too: the window is time, not day.
+    const revoked = undone.some((u) => u.reviewAt <= r.ts && r.ts <= u.undoneAt && !reviews.some((x) => x.card === u.card && x.ts > u.undoneAt && localDay(x.ts) === day));
+    if (!revoked) caughtUpDays.add(day);
+  }
   const counts = (day: string) => !(s.weekdays_only && isWeekend(day));
   const metOn = (day: string) => counts(day) && (active(byDay.get(day) ?? []) >= goal || ((byDay.get(day)?.length ?? 0) > 0 && caughtUpDays.has(day)));
 
@@ -192,11 +206,22 @@ export function today(lib: Library, now = new Date()): Today {
       const d = new Date(monday);
       d.setDate(monday.getDate() + i);
       const date = localDay(d);
-      const status: DayStatus = !counts(date) ? "off" : (date === day ? met : metOn(date)) ? "met" : "open";
+      const status: DayStatus = !counts(date) ? "off" : (date === day ? met : metOn(date)) ? "met" : (byDay.get(date)?.length ?? 0) > 0 ? "short" : "open";
       return { date, status, active_ms: active(byDay.get(date) ?? []) };
     });
     const daysMet = new Set([...byDay.keys()].filter((d) => d !== day && metOn(d)));
     if (met) daysMet.add(day);
+
+    // The two days before today that count toward the goal, newest first.
+    const before: string[] = [];
+    for (const d = new Date(now); before.length < 2; ) {
+      d.setDate(d.getDate() - 1);
+      if (counts(localDay(d))) before.push(localDay(d));
+    }
+    // No review since the day before the older of the two: one on a day off in between still ends the gap. A line
+    // dated ahead of today (a clock set wrong, then right) is not a review he just made.
+    const last = [...byDay.keys()].filter((d) => d <= day).sort().at(-1);
+    const away = !!last && last < before[1]! && queue.length > 0;
 
     const cards = index.cards();
     const med = medians(reviews, new Map(cards.map((c) => [c.id, c.kind])));
@@ -224,6 +249,7 @@ export function today(lib: Library, now = new Date()): Today {
       slice_ms: Math.max(0, Math.min(estimate, goal - active(done))),
       week,
       days_met: daysMet.size,
+      away,
       skills,
       unreadable: unreadable(index),
     };

@@ -52,7 +52,7 @@ test("F421: Codex tasks pipe long prompts intact on new and resumed sessions", a
 for (const vendor of ["codex", "claude"] as const) test(`F421: ${vendor} review chats pipe long prompts on new and resumed sessions`, async () => {
   process.env.ORE_AI = vendor;
   const lib = await tempLibrary();
-  for (const session of [undefined, "test-thread"]) await runChatTurn(lib, { system: "Be helpful.", message, schema: {}, cwd: lib.root, session });
+  for (const session of [undefined, "test-thread"]) await runChatTurn(lib, { prompt: "chat", system: "Be helpful.", message, schema: {}, cwd: lib.root, session });
   for (const call of calls()) {
     expect(call.args.every((a) => Buffer.byteLength(a) < 64_000)).toBe(true);
     expect(call.input).toContain(message);
@@ -70,5 +70,6 @@ test("F421: tutor reads a long earlier chat from stdin and still accepts inline 
     expect(JSON.parse(out).reply).toBe("Yes.");
   }
   expect(calls()[0]!.input).toContain(message);
-  expect(calls()[1]!.args.at(-1)).toContain("short");
+  // A turn can make more than one call (its title too): the inline run is the one after the piped ones.
+  expect(calls().some((c) => c.args.at(-1)!.includes("short"))).toBe(true);
 });

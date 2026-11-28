@@ -1,8 +1,22 @@
 import {
-  catchUpItems, markCatchUp, optimize, optimizeDue, chapterRecallFeedback, checkPrequestion, enrichItem, setCovered, scopeFinish, writeKeyPoints, gradeAnswer, askAboutCard, askLibrary, type AskTurn, tutor, withSteps, addTutorCard, type TutorTurn, type TutorProgress, explainTerm, openLibrary, usageSummary, listChats, readChat, saveChat, deleteChat, attachToChat, pendingItems, recallFeedback, research, setChapterRecall, clearChapterRecall, setRecall, type EnrichResult,
+  catchUpItems, markCatchUp, optimize, optimizeDue, chapterRecallFeedback, checkPrequestion, enrichItem, setCovered, scopeFinish, writeKeyPoints, gradeAnswer, askAboutCard, askLibrary, type AskProgress, type AskTurn, tutor, withSteps, addTutorCard, type TutorTurn, type TutorProgress, explainTerm, openLibrary, usageSummary, listChats, readChat, readExerciseChat, saveChat, deleteChat, attachToChat, pendingItems, recallFeedback, research, setChapterRecall, clearChapterRecall, setRecall, type EnrichResult,
 } from "@ore/core";
 import type { Command } from "./types.ts";
 import { fromBase64, int, need, readStdin, str, strs } from "./util.ts";
+
+const object = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
+const chatFile = (v: unknown): v is { name: string; path: string } => object(v) && typeof v.name === "string" && typeof v.path === "string";
+const askTurn = (v: unknown): v is AskTurn => object(v) && typeof v.question === "string" && typeof v.answer === "string";
+// Tutor already normalizes missing/null message and reply, and ignores unrecognized older exercises.
+// Keep those turns intact; only check the containers it needs to walk.
+const tutorTurn = (v: unknown): v is TutorTurn => object(v) && (v.files === undefined || (Array.isArray(v.files) && v.files.every(chatFile)));
+
+function jsonArray<T>(text: string, flag: string, example: string, entry: (v: unknown) => v is T): T[] {
+  let value: unknown;
+  try { value = JSON.parse(text); } catch { /* The same next step fixes syntax and shape. */ }
+  if (!Array.isArray(value) || !value.every(entry)) throw new Error(`--${flag} must be a JSON array of objects; use ${example} (or [] for none)`);
+  return value;
+}
 
 function enrichText(r: EnrichResult): string {
   if (r.skipped) return `${r.title}: skipped (${r.skipped})`;
@@ -98,7 +112,7 @@ export const aiCommands: Record<string, Command> = {
       const lib = openLibrary();
       // --stream <id>: the reply as it is written, as `{"progress": {stream, reply}}` lines on stderr, as `ore tutor` sends them (claude only).
       const stream = str(f.stream);
-      const onProgress = stream ? (p: { reply: string; session: string }) => void process.stderr.write(JSON.stringify({ progress: { stream, ...p } }) + "\n") : undefined;
+      const onProgress = stream ? (p: AskProgress) => void process.stderr.write(JSON.stringify({ progress: { stream, ...p } }) + "\n") : undefined;
       const r = await askAboutCard(lib, need(ref, "<card>"), { message: need(str(f.message), "--message"), answer: str(f.answer), session: str(f.session), variant: str(f.variant), onProgress });
       const text = [r.reply, ...(r.proposal ? ["", "Proposed card:", `Q: ${r.proposal.question}`, `A: ${r.proposal.answer}`] : []), "", `(session ${r.session})`].join("\n");
       return { data: r, text };
@@ -112,7 +126,7 @@ export const aiCommands: Record<string, Command> = {
       const lib = openLibrary();
       let earlier: AskTurn[] = [];
       if (str(f.earlier)) {
-        try { earlier = JSON.parse(str(f.earlier)!); } catch { throw new Error("--earlier must be JSON: [{question, answer}]"); }
+        earlier = jsonArray(str(f.earlier)!, "earlier", '[{"question":"...","answer":"..."}]', askTurn);
       }
       const r = await askLibrary(lib, need(words.join(" ") || undefined, '"<question>"'), earlier);
       const text = [r.answer, ...r.citations.map((c) => `  [${c.n}] ${c.title}${c.heading ? ` › ${c.heading}` : ""}: "${c.text}" (${c.item} ${c.start}-${c.end})`)].join("\n");
@@ -127,7 +141,7 @@ export const aiCommands: Record<string, Command> = {
       const lib = openLibrary();
       let earlier: TutorTurn[] = [];
       if (str(f.earlier)) {
-        try { earlier = JSON.parse(f.earlier === "-" ? await readStdin() : str(f.earlier)!); } catch { throw new Error("--earlier must be JSON: [{message, reply, exercise?}]"); }
+        earlier = jsonArray(f.earlier === "-" ? await readStdin() : str(f.earlier)!, "earlier", '[{"message":"...","reply":"...","files":[{"name":"...","path":"..."}]}]', tutorTurn);
       }
       // --stream <id>: the reply as it is written, and a web search starting, as `{"progress": {stream, …}}`
       // lines on stderr, which the app shows on the turn with that id (Codex: the search alone).
@@ -135,7 +149,7 @@ export const aiCommands: Record<string, Command> = {
       const onProgress = stream ? (p: TutorProgress) => void process.stderr.write(JSON.stringify({ progress: { stream, ...p } }) + "\n") : undefined;
       let files: { name: string; path: string }[] = [];
       if (str(f.files)) {
-        try { files = JSON.parse(str(f.files)!); } catch { throw new Error("--files must be JSON: [{name, path}]"); }
+        files = jsonArray(str(f.files)!, "files", '[{"name":"...","path":"..."}]', chatFile);
       }
       const r = await tutor(lib, need(words.join(" ") || undefined, '"<message>"'), { earlier, files, chat: str(f.chat), item: str(f.item), at: str(f.at), sources: strs(f.source), skills: strs(f.skill), onProgress });
       const text = [withSteps(r), ...(r.exercise?.cases ?? []).map((c, i) => `  ${"AB"[i]}: ${c}`), ...r.marks.map((m) => `  ${m.covered ? "got" : "missed"}: ${m.point}${m.quote ? ` (“${m.quote}”)` : ""}`), ...(r.general ? ["  (general knowledge, not from your sources)"] : []), ...r.citations.map((c) => ("url" in c ? `  [${c.n}] ${c.title || c.site}: "${c.text}" ${c.url}` : `  [${c.n}] ${c.title}${c.heading ? ` › ${c.heading}` : ""}: "${c.text}" (${c.item} ${c.start}-${c.end})`))].join("\n");
@@ -144,8 +158,8 @@ export const aiCommands: Record<string, Command> = {
   },
 
   chat: {
-    usage: "[<id> [--set [--merge] [--keep-time] | --delete]] | --attach <file> | --attach - --name <name>   The tutor's saved chats (D172), chats/<id>.json: list them (last changed first), print one, replace one with the chat JSON on stdin ({id, title, carry, turns}; --merge keeps turns and replies saved since that copy was read, as the app saves so two windows lose nothing; --keep-time keeps its `updated`, as Undo of a delete does), or delete one (prints it, so it can be set back). --attach copies a file for a message into chats/files/ (an image, a PDF or a text file, 20 MB at most; --attach -: its bytes in base64 on stdin, as pasted) and prints {name, path, kind} (D189)",
-    options: { set: { type: "boolean" }, merge: { type: "boolean" }, "keep-time": { type: "boolean" }, delete: { type: "boolean" }, attach: { type: "string" }, name: { type: "string" } },
+    usage: "[<id> [--set [--merge] [--keep-time] | --delete]] | <exercise-id> --exercise | --attach <file> | --attach - --name <name>   Saved chats (D61, D172), chats/<id>.json: list Tutor's chats (last changed first), print one, replace one with the chat JSON on stdin ({id, title, carry, turns}; --merge keeps turns and replies saved since that copy was read, as the app saves so two windows lose nothing; --keep-time keeps its `updated`, as Undo of a delete does), or delete one (prints it, so it can be set back). --exercise reads the chat for an exercise. --attach copies a file for a message into chats/files/ (an image, a PDF or a text file, 20 MB at most; --attach -: its bytes in base64 on stdin, as pasted) and prints {name, path, kind} (D189)",
+    options: { set: { type: "boolean" }, merge: { type: "boolean" }, "keep-time": { type: "boolean" }, delete: { type: "boolean" }, exercise: { type: "boolean" }, attach: { type: "string" }, name: { type: "string" } },
     async run([id], f) {
       const lib = openLibrary();
       if (str(f.attach)) {
@@ -164,6 +178,10 @@ export const aiCommands: Record<string, Command> = {
         const c = await deleteChat(lib, need(id, "<id>"));
         return { data: c, text: `Deleted chat ${c.id}` };
       }
+      if (f.exercise) {
+        const c = readExerciseChat(lib, need(id, "<exercise-id>"));
+        return { data: c, text: c.turns.map((t) => `> ${t.message}\n${t.reply ?? ""}`).join("\n\n") || "No messages yet." };
+      }
       if (id) {
         const c = readChat(lib, id);
         return { data: { ...c, root: lib.root }, text: [c.title, ...c.turns.map((t) => `\n> ${t.message}\n${typeof t.reply === "string" ? t.reply : ""}`)].join("\n") };
@@ -174,14 +192,15 @@ export const aiCommands: Record<string, Command> = {
   },
 
   "tutor-card": {
-    usage: '<source> --card <json> --ai <json>   Keep the card a tutor reply proposed (D128): {kind, content_type, question, answer, rubric} as `ore tutor` returned it, with that reply\'s ai stamp; it goes into review as a draft',
-    options: { card: { type: "string" }, ai: { type: "string" } },
+    usage: '<source> --card <json> --ai <json> [--citations <json>]   Keep the card a tutor reply proposed (D128): {kind, content_type, question, answer, rubric} as `ore tutor` returned it, with that reply\'s ai stamp and local passages; it goes into review as a draft',
+    options: { card: { type: "string" }, ai: { type: "string" }, citations: { type: "string" } },
     async run([ref], f) {
       const lib = openLibrary();
       const json = (v: string | undefined, name: string) => {
         try { return JSON.parse(need(v, `--${name}`)); } catch (e) { throw (e as Error).message.startsWith("missing") ? e : new Error(`--${name} must be JSON`); }
       };
-      const c = await addTutorCard(lib, need(ref, "<source>"), json(str(f.card), "card"), json(str(f.ai), "ai"));
+      const citations = f.citations === undefined ? [] : json(str(f.citations), "citations");
+      const c = await addTutorCard(lib, need(ref, "<source>"), json(str(f.card), "card"), json(str(f.ai), "ai"), citations);
       return { data: { id: c.meta.id, item: c.meta.item, kind: c.meta.kind, question: c.question }, text: `Added card ${c.meta.id}` };
     },
   },

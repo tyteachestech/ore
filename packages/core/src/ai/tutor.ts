@@ -5,11 +5,12 @@ import { dirname, join } from "node:path";
 import { z } from "zod";
 import { locate } from "../anchoring.ts";
 import { eachMarker, markerNumbers } from "../markers.ts";
-import { findItem, listItems, wordCount, type AiStamp, type Item } from "../items.ts";
+import { AiStamp, findItem, listItems, wordCount, type Item } from "../items.ts";
 import { readAnnotations } from "../annotations.ts";
 import { blankProblem, cardTextProblem, ContentType, hideBlanks, listCards, writeNewCard, type Card } from "../cards.ts";
 import { readReviews } from "../reviews.ts";
 import { chatFilePath } from "../chats.ts";
+import { withIndex } from "../db.ts";
 import { getDiagram, sceneOutline } from "../diagrams.ts";
 import { writeAtomic } from "../fsutil.ts";
 import { withLock } from "../lock.ts";
@@ -20,6 +21,7 @@ import { aiStampFor, chooseVendor, isWebUrl, partialReply, runAgent, samePage, t
 export { partialReply };
 import { nearestSentence, PASSAGES, passageCitation, plainText, retrieve, splitPassages, type Citation, type Passage, type WebCitation } from "./ask.ts";
 import { quoteIn } from "./grade.ts";
+import { anchorEvidence } from "./check.ts";
 
 // The tutor (D128): the chat docked at the window's right, grown out of Ask your library. It answers
 // his own questions from his sources with citations; when they don't hold the answer it says so, then
@@ -33,6 +35,28 @@ export interface TutorTurn { message: string; reply: string; exercise?: z.input<
 
 /** A reply with its worked answer's steps numbered under it (D142): what it said, as text. */
 export const withSteps = (r: { reply: string; steps: string[] }) => [r.reply, ...r.steps.map((s, i) => `${i + 1}. ${s}`)].join("\n");
+
+/** Keep a link's visible Markdown, including any emphasis, when its destination can't cite a source. */
+function withoutLocalLinks(text: string): string {
+  if (!text.includes("[") && !text.includes("<")) return text;
+  const { fromMarkdown } = require("mdast-util-from-markdown") as typeof import("mdast-util-from-markdown");
+  type Node = { type: string; url?: string; identifier?: string; children?: Node[]; position?: { start: { offset?: number }; end: { offset?: number } } };
+  const links: Node[] = [];
+  const definitions = new Map<string, string>();
+  const walk = (node: Node) => {
+    if (node.type === "link" || node.type === "linkReference") links.push(node);
+    if (node.type === "definition" && !definitions.has(node.identifier!)) definitions.set(node.identifier!, node.url!);
+    node.children?.forEach(walk);
+  };
+  walk(fromMarkdown(text));
+  for (const link of links.reverse()) {
+    const url = link.type === "link" ? link.url! : definitions.get(link.identifier!);
+    if (url === undefined || isWebUrl(url) || /^#cite-\d+(?:,\d+)*$/.test(url)) continue;
+    const label = link.children?.length ? text.slice(link.children[0]!.position!.start.offset!, link.children.at(-1)!.position!.end.offset!) : "";
+    text = text.slice(0, link.position!.start.offset!) + label + text.slice(link.position!.end.offset!);
+  }
+  return text;
+}
 
 export const TutorCard = z.strictObject({
   kind: z.enum(["card", "prompt"]),
@@ -58,7 +82,7 @@ export const TutorOutput = z.strictObject({
   reply: z.string().min(1),
   // `passage` is a passage id, or the URL of a page the web search returned.
   citations: z.array(z.strictObject({ passage: z.string(), quote: z.string().min(1) })),
-  general: z.boolean(),
+  general: z.boolean().nullable(),
   // The reply holds back an answer he is meant to find (a hint rung): the app offers "Show me".
   hint: z.boolean(),
   // One idea from this reply worth keeping, as a card he can add with one click; null when none.
@@ -168,35 +192,50 @@ export function missedIn(lib: Library, focus: TutorFocus): string[] {
   return cards.filter((c) => last.get(c.meta.id)?.rating === 1).sort((a, b) => last.get(b.meta.id)!.ts.localeCompare(last.get(a.meta.id)!.ts)).slice(0, 5).map((c) => cut(c.question, 240));
 }
 
-/** The passages the tutor sees: the source he is reading whole (past WHOLE_WORDS, its best, or ones from across
- *  it when the message names no words in it), the @-mentioned sources' best, then the rest of the library's, or
- *  only of the @-mentioned skills' sources when he named a skill. */
+const titleWords = (text: string) => text.normalize("NFC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
+
+/** The open source and sources named by title can go whole, up to the whole-source budget. Longer and
+ *  @-mentioned sources send their best passages, or passages from across the source when none match. */
 export function tutorPassages(lib: Library, query: string, focus: TutorFocus = {}): Passage[] {
-  const focused = [...new Set([...(focus.item ? [focus.item] : []), ...(focus.sources ?? [])])];
-  const each = focused.length ? Math.max(2, Math.floor(8 / focused.length)) : 0;
-  const here: Passage[] = [];
-  let whole = false;
-  for (const id of focused) {
-    const it = findItem(lib, id);
-    const all = () => splitPassages(it.body).map((p) => ({ ...p, id: "", item: it.meta.id, title: it.meta.title }));
-    if (id === focus.item && wordCount(it.body) <= wholeUpTo(it)) {
-      whole = true;
-      here.push(...all());
-      continue;
+  return withIndex(lib, undefined, (index) => {
+    const inSkills = focus.skills?.length ? new Set(listItems(lib).filter((i) => i.meta.skills.some((s) => focus.skills!.includes(s))).map((i) => i.meta.id)) : undefined;
+    const question = ` ${titleWords(query)} `;
+    const named = new Set(index.items().flatMap(({ id, title }) => {
+      const words = titleWords(title);
+      // A title of one short or common word ("Memory", "Notes") is in everyday questions: only a longer one names a source.
+      const naming = !!words && (words.includes(" ") || words.length >= 8);
+      return naming && question.includes(` ${words} `) && (!inSkills || inSkills.has(id)) ? [id] : [];
+    }));
+    const explicit = new Set([...(focus.item ? [focus.item] : []), ...(focus.sources ?? [])]);
+    const focused = new Set([...explicit, ...named]);
+    const each = focused.size ? Math.max(2, Math.floor(8 / focused.size)) : 0;
+    const here: Passage[] = [];
+    let whole = false;
+    let wholeRoom = WHOLE_WORDS;
+    for (const id of focused) {
+      let it: Item;
+      try { it = findItem(lib, id); } catch (e) { if (explicit.has(id)) throw e; continue; } // gone since indexing
+      const all = () => splitPassages(it.body).map((p) => ({ ...p, id: "", item: it.meta.id, title: it.meta.title }));
+      const words = wordCount(it.body);
+      if (id === focus.item ? words <= wholeUpTo(it) : !explicit.has(id) && words <= wholeRoom) {
+        whole = true;
+        wholeRoom -= words;
+        here.push(...all());
+        continue;
+      }
+      let ps = retrieve(lib, query, each, id);
+      if (!ps.length) {
+        const every = all();
+        const n = Math.min(each, every.length);
+        ps = Array.from({ length: n }, (_, i) => every[Math.floor((i * every.length) / n)]!);
+      }
+      here.push(...ps);
     }
-    let ps = retrieve(lib, query, each, id);
-    if (!ps.length) {
-      const every = all();
-      const n = Math.min(each, every.length);
-      ps = Array.from({ length: n }, (_, i) => every[Math.floor((i * every.length) / n)]!);
-    }
-    here.push(...ps);
-  }
-  const inSkills = focus.skills?.length ? listItems(lib).filter((i) => i.meta.skills.some((s) => focus.skills!.includes(s))).map((i) => i.meta.id) : undefined;
-  const rest = (inSkills ? (inSkills.length ? retrieve(lib, query, PASSAGES, inSkills) : []) : retrieve(lib, query, PASSAGES)).filter((p) => !focused.includes(p.item));
-  // A whole source can fill the count alone: a few of the library's still come, so "how does this connect to…" has them.
-  const room = Math.max(PASSAGES - here.length, whole ? 6 : 0);
-  return [...here, ...rest.slice(0, room)].map((p, i) => ({ ...p, id: `P${i + 1}` }));
+    const rest = (inSkills?.size === 0 ? [] : retrieve(lib, query, PASSAGES, inSkills ? [...inSkills] : undefined, index)).filter((p) => !focused.has(p.item));
+    // A whole source can fill the count alone: a few of the library's still come, so "how does this connect to…" has them.
+    const room = Math.max(PASSAGES - here.length, whole ? 6 : 0);
+    return [...here, ...rest.slice(0, room)].map((p, i) => ({ ...p, id: `P${i + 1}` }));
+  });
 }
 
 /** While a reply is written: its text so far ("" when a retry starts it over), or a web search starting or done. Codex sends its reply whole, so from it only the search shows. */
@@ -307,7 +346,7 @@ export async function tutor(lib: Library, message: string, { earlier = [], files
       }),
       schema: TutorOutput,
       input: { message: m, ...(attached.length ? { attached } : {}), ...(before.length ? { before } : {}), ...(st ? {} : { earlier: recent }), ...(open ? { exercise: { heading: open.heading, card: open.card } } : {}), ...(reading !== undefined ? { reading } : {}), ...(missedBefore ? { missed: missedBefore } : {}), ...(pointed.length ? { about: pointed } : {}), passages: passages.map(({ id, title, heading, text }) => ({ id, source: title, heading, text })) },
-      check: (d, seen) => {
+      check: (d, seen, attempt) => {
         repaired = { moved: 0, dropped: 0 };
         // A citation that fails is mended here, never a reason to write the reply again (D291): a quote a
         // few words off moves to the sentence that says it; one with no such sentence, or naming a passage that
@@ -350,11 +389,8 @@ export async function tutor(lib: Library, message: string, { earlier = [], files
           d.citations = d.citations.filter((_, i) => keep[i]);
           d.general = true;
         }
-        // A glued [n] counts only when citation n exists, so it never fails this (markers.ts).
-        const top = Math.max(0, ...[d.reply, ...d.steps].flatMap((t) => markerNumbers(t, (n) => n >= 1 && n <= d.citations.length)));
         if (d.steps.length === 1 || d.steps.length > 6) return "steps: give 2 to 6 steps, or [] when the reply isn't a worked answer";
         if (d.steps.length && (d.hint || d.exercise)) return "steps are a worked answer: not with a hint or an exercise";
-        if (top > d.citations.length) return `marker [${top}] has no citation`;
         if (d.card && d.card.kind === "prompt" && !d.card.rubric.length) return "a prompt card needs 2 to 4 rubric points";
         if (d.exercise && d.card) return "an exercise is for him to answer: propose no card with it";
         if (d.exercise) {
@@ -369,9 +405,36 @@ export async function tutor(lib: Library, message: string, { earlier = [], files
           if (d.covered.length !== open.card.rubric.length) return `covered: one boolean per rubric point (${open.card.rubric.length})`;
           if (d.evidence.length !== d.covered.length) return `evidence: one per rubric point (${d.covered.length}), "" where not covered`;
         }
-        if (!d.card) return null;
-        d.card.question = hideBlanks(d.card.question); // what the + Exercise chip shows, before it is kept
-        return cardTextProblem(d.card) ?? blankProblem(d.card);
+        if (d.card) {
+          d.card.question = hideBlanks(d.card.question); // what the + Exercise chip shows, before it is kept
+          const problem = cardTextProblem(d.card) ?? blankProblem(d.card);
+          if (problem) return problem;
+        }
+        // Every text that reaches the screen: the reply and its steps, an exercise’s heading, a proposed card.
+        const texts: [() => string | null | undefined, (t: string) => void][] = [
+          [() => d.reply, (t) => (d.reply = t)],
+          ...d.steps.map((_, i): [() => string, (t: string) => void] => [() => d.steps[i]!, (t) => (d.steps[i] = t)]),
+          [() => d.exercise?.heading, (t) => (d.exercise!.heading = t)],
+          [() => d.card?.question, (t) => (d.card!.question = t)],
+          [() => d.card?.answer, (t) => (d.card!.answer = t)],
+        ];
+        const linked = texts.filter(([get]) => { const t = get(); return typeof t === "string" && withoutLocalLinks(t) !== t; });
+        if (linked.length) {
+          if (attempt === 1) return "the answer links to a local path: cite the passage in citations instead, with its [n] marker in the reply or step";
+          for (const [get, set] of linked) set(withoutLocalLinks(get()!));
+        }
+        const uncited = d.general === false && !d.citations.length && !d.hint && !d.exercise && !d.covered.length;
+        if (uncited && attempt === 2) {
+          const unmark = (text: string) => eachMarker(text, () => false, (marker, n) => n > 0 ? "" : marker);
+          d.reply = unmark(d.reply);
+          d.steps = d.steps.map(unmark);
+          d.general = true;
+        }
+        // A glued [n] counts only when citation n exists, so it never fails this (markers.ts).
+        const top = Math.max(0, ...[d.reply, ...d.steps].flatMap((t) => markerNumbers(t, (n) => n >= 1 && n <= d.citations.length)));
+        if (top > d.citations.length) return `marker [${top}] has no citation`;
+        if (uncited && attempt === 1) return "citations are missing: cite the passages or web results that support the answer, or set general to true for outside knowledge, or null if it only responds to his message or attachments without factual claims from other sources";
+        return null;
       },
     }).catch((e: unknown) => {
       // A session that is gone is no failure of this turn: it runs again in a new one, and that run leaves the line.
@@ -404,7 +467,7 @@ export async function tutor(lib: Library, message: string, { earlier = [], files
     // Each point of the committed card with its mark and the words of his that earned it (D162), as Review's
     // check shows them (D141): a quote is kept only for a covered point and only when it is in what he wrote.
     const marks = open && data.covered.length ? open.card.rubric.map((point, i) => ({ point, covered: data.covered[i]!, quote: data.covered[i] ? quoteIn(message.trim(), data.evidence[i] ?? "") : "" })) : [];
-    return { message: m, title: earlier.length ? "" : data.title.trim().slice(0, 80), reply: data.reply, citations, general: data.general, searched: web?.searched ?? false, hint: data.hint, exercise: data.exercise, steps: data.steps, card, marks, repaired, ai, usage: usage as Usage };
+    return { message: m, title: earlier.length ? "" : data.title.trim().slice(0, 80), reply: data.reply, citations, general: data.general ?? false, searched: web?.searched ?? false, hint: data.hint, exercise: data.exercise, steps: data.steps, card, marks, repaired, ai, usage: usage as Usage };
   };
   if (!live) return once(null);
   try {
@@ -416,19 +479,27 @@ export async function tutor(lib: Library, message: string, { earlier = [], files
   }
 }
 
+const CitedPassage = z.object({ item: z.string(), quote: z.string().min(1), start: z.number().int().nonnegative() });
+
 /** Keeps a card the tutor proposed (D128, D9: it goes into review like any draft). It belongs to the
  *  source it came from (the first one cited, else the one he was reading) and takes that source's
  *  skills and first topic; the AI that wrote it is recorded. */
-export async function addTutorCard(lib: Library, item: string, card: TutorCard, ai: AiStamp): Promise<Card> {
+export async function addTutorCard(lib: Library, item: string, card: TutorCard, ai: AiStamp, citations: z.input<typeof CitedPassage>[] = []): Promise<Card> {
   const c = TutorCard.parse(card);
   const problem = cardTextProblem(c);
   if (problem) throw new Error(problem);
   if (c.kind === "prompt" && !c.rubric.length) throw new Error("a prompt card needs rubric points");
+  // Checked as a card's read checks it: a stamp missing a field made a card no list could read (F811).
+  const stamp = AiStamp.safeParse(ai);
+  if (!stamp.success) throw new Error(`--ai: ${stamp.error.issues.map((i) => `${i.path.join(".")} ${i.message}`).join("; ")}`);
+  // A citation that doesn't read as a passage (an empty quote, an old chat's) is left out; the rest still anchor.
+  const passages = citations.flatMap((c) => { const r = CitedPassage.safeParse(c); return r.success ? [r.data] : []; });
   return withLock(paths.lock(lib), () => {
     const it = findItem(lib, item);
     return writeNewCard(lib, {
       kind: c.kind, item: it.meta.id, from: "tutor", skills: it.meta.skills, topics: it.meta.topics.slice(0, 1), content_type: c.content_type,
-      question: c.question, answer: c.answer, rubric: c.kind === "prompt" ? c.rubric : [], ai,
+      question: c.question, answer: c.answer, rubric: c.kind === "prompt" ? c.rubric : [], ai: stamp.data,
+      evidence: anchorEvidence(it.body, passages.filter((p) => p.item === it.meta.id)),
     });
   });
 }

@@ -1,12 +1,12 @@
 // Text recognition for scanned PDFs and images (D96 phase 3), with Apple's Vision framework, on
-// the Mac. Usage: ocr <file.pdf|image>. Prints JSON: {"pages":[{"lines":[{"t","x","y","w","h"}]}]},
-// boxes as fractions of the page with y from the top. Compiled on first use by `ocr.ts`.
+// the Mac. Usage: ocr <file.pdf|image> [PDF page numbers, starting at 1]. Prints pages of lines with
+// text, confidence, and boxes as fractions of the page with y from the top. Compiled on first use.
 import AppKit
 import Foundation
 import PDFKit
 import Vision
 
-struct Line: Encodable { let t: String; let x, y, w, h: Double }
+struct Line: Encodable { let t: String; let confidence: Float; let x, y, w, h: Double }
 struct Page: Encodable { let lines: [Line] }
 struct Out: Encodable { let pages: [Page] }
 
@@ -19,12 +19,14 @@ func recognize(_ image: CGImage) -> [Line] {
   let request = VNRecognizeTextRequest()
   request.recognitionLevel = .accurate
   request.usesLanguageCorrection = true
-  if #available(macOS 13.0, *) { request.automaticallyDetectsLanguage = true }
+  if #available(macOS 13.0, *) {
+    request.automaticallyDetectsLanguage = true
+  }
   do { try VNImageRequestHandler(cgImage: image).perform([request]) } catch { return [] }
   return (request.results ?? []).compactMap { o in
     guard let c = o.topCandidates(1).first else { return nil }
     let b = o.boundingBox
-    return Line(t: c.string, x: b.minX, y: 1 - b.maxY, w: b.width, h: b.height)
+    return Line(t: c.string, confidence: c.confidence, x: b.minX, y: 1 - b.maxY, w: b.width, h: b.height)
   }
 }
 
@@ -60,8 +62,8 @@ func lines(_ image: CGImage) -> [Line] {
     for l in recognize(tile) {
       // Back to fractions of the whole image, y still from the top.
       let line = tall
-        ? Line(t: l.t, x: l.x, y: (start + l.y * size) / h, w: l.w, h: l.h * size / h)
-        : Line(t: l.t, x: (start + l.x * size) / w, y: l.y, w: l.w * size / w, h: l.h)
+        ? Line(t: l.t, confidence: l.confidence, x: l.x, y: (start + l.y * size) / h, w: l.w, h: l.h * size / h)
+        : Line(t: l.t, confidence: l.confidence, x: (start + l.x * size) / w, y: l.y, w: l.w * size / w, h: l.h)
       let centre = tall ? (line.y + line.h / 2) * h : (line.x + line.w / 2) * w
       if centre >= lo && centre < hi && !out.contains(where: { same($0, line) }) { out.append(line) }
     }
@@ -71,19 +73,24 @@ func lines(_ image: CGImage) -> [Line] {
   return out
 }
 
-guard CommandLine.arguments.count == 2 else { fail("usage: ocr <file>") }
-let url = URL(fileURLWithPath: CommandLine.arguments[1])
+let args = CommandLine.arguments
+guard args.count >= 2 else { fail("usage: ocr <file> [page ...]") }
+let url = URL(fileURLWithPath: args[1])
 var pages: [Page] = []
 if url.pathExtension.lowercased() == "pdf" {
   guard let doc = PDFDocument(url: url) else { fail("can't open the PDF") }
-  for i in 0..<doc.pageCount {
-    guard let page = doc.page(at: i) else { continue }
+  let indices = args.count == 2 ? Array(0..<doc.pageCount) : args.dropFirst(2).map { arg in
+    guard let n = Int(arg), n > 0, n <= doc.pageCount else { fail("invalid PDF page: \(arg)") }
+    return n - 1
+  }
+  for i in indices {
+    guard let page = doc.page(at: i) else { pages.append(Page(lines: [])); continue }
     // About 2,000 px across: small print stays legible without slowing a long scan down.
     let box = page.bounds(for: .mediaBox)
     let scale = 2000 / max(box.width, 1)
     let thumb = page.thumbnail(of: CGSize(width: box.width * scale, height: box.height * scale), for: .mediaBox)
-    guard let cg = thumb.cgImage(forProposedRect: nil, context: nil, hints: nil) else { continue }
-    pages.append(Page(lines: lines(cg)))
+    let cg = thumb.cgImage(forProposedRect: nil, context: nil, hints: nil)
+    pages.append(Page(lines: cg.map(lines) ?? []))
   }
 } else {
   guard let image = NSImage(contentsOf: url), let cg = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else { fail("can't open the image") }

@@ -17,7 +17,7 @@ import { tryLine } from "../src/ai/tries.ts";
 import { digAnswer, digAsk } from "../src/ai/dig.ts";
 import { readDigs, startDig } from "../src/digs.ts";
 import { setSkillLook } from "../src/skills.ts";
-import { listCards, writeNewCard } from "../src/cards.ts";
+import { findCard, listCards, writeNewCard } from "../src/cards.ts";
 import { addSnippet, addText } from "../src/ingest/index.ts";
 import { sha256 } from "../src/fsutil.ts";
 import { createItem, findItem, setItemStatus, setPrequestionAttempt, updateItemMeta } from "../src/items.ts";
@@ -69,7 +69,7 @@ describe("Ask about this (D61)", () => {
     const { item } = await addSnippet(lib, { text: "Retrieval practice changes what is stored." });
     const card = writeNewCard(lib, { kind: "card", item: item.meta.id, skills: [], topics: [], content_type: "fact", question: "What does retrieval change?", answer: "What is stored.", rubric: [] });
     const events = [
-      { type: "stream_event", event: { type: "message_start" } },
+      { type: "stream_event", event: { type: "message_start", message: { model: "claude-streaming" } } },
       { type: "stream_event", event: { type: "content_block_start", index: 0, content_block: { type: "tool_use", name: "StructuredOutput" } } },
       { type: "stream_event", event: { type: "content_block_delta", index: 0, delta: { type: "input_json_delta", partial_json: '{"reply": "Because effort' } } },
     ];
@@ -77,8 +77,8 @@ describe("Ask about this (D61)", () => {
     fakeClaude([{ reply: "Because effort strengthens it.", card: null }, { reply: "Yes.", card: null }]);
     const seen: unknown[] = [];
     const r = await askAboutCard(lib, card.meta.id, { message: "Why?", answer: "x", onProgress: (p) => seen.push(p) });
-    // Each carries the session, so a reply he stops part way can still be followed up in it.
-    expect(seen).toEqual([{ reply: "Because effort", session: r.session }]);
+    // A stopped reply can be saved with its AI stamp and followed up in its session.
+    expect(seen).toEqual([{ reply: "Because effort", session: r.session, ai: { ...r.ai, model: "claude-streaming" } }]);
     expect(r.reply).toBe("Because effort strengthens it.");
     rmSync(join(binDir, "while.js"));
     await askAboutCard(lib, card.meta.id, { message: "Sure?", session: r.session }); // nobody listening: one JSON answer, as before
@@ -92,11 +92,12 @@ describe("Ask about this (D61)", () => {
     const lib = await tempLibrary();
     const { item, annotation } = await addSnippet(lib, { text: "Retrieval practice changes what is stored." });
     const card = writeNewCard(lib, { kind: "prompt", item: item.meta.id, annotation: annotation.id, skills: [], topics: ["t"], content_type: "concept", question: "Why test yourself?", answer: "Recall changes memory.", rubric: ["Recall is learning"] });
-    fakeClaude([{ reply: "Because recall rewrites.", card: null }, { reply: "Try this.", card: { question: "What does recall do?", answer: "Strengthens it." } }]);
+    const proposal = { question: "What does recall do?", answer: "Strengthens it.", rubric: ["Explains that recall strengthens memory"] };
+    fakeClaude([{ reply: "Because recall rewrites.", card: null }, { reply: "Try this.", card: proposal }]);
     const first = await askAboutCard(lib, card.meta.id, { message: "Why?", answer: "effort" });
-    expect(first).toMatchObject({ reply: "Because recall rewrites.", proposal: null, ai: { vendor: "claude", prompt_version: "chat@2" } });
+    expect(first).toMatchObject({ reply: "Because recall rewrites.", proposal: null, ai: { vendor: "claude", prompt_version: "chat@4" } });
     const next = await askAboutCard(lib, card.meta.id, { message: "Clearer card?", session: first.session });
-    expect(next.proposal).toEqual({ question: "What does recall do?", answer: "Strengthens it." });
+    expect(next.proposal).toEqual(proposal);
     const [a, b] = readFileSync(join(binDir, "args.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l) as string[]);
     expect(a![1]).toContain("Retrieval practice changes what is stored.");
     expect(a![1]).toContain("effort");
@@ -104,6 +105,49 @@ describe("Ask about this (D61)", () => {
     expect(`claude:${a![a!.indexOf("--session-id") + 1]}`).toBe(first.session);
     expect(b![1]).toBe("Clearer card?");
     expect(`claude:${b![b!.indexOf("--resume") + 1]}`).toBe(first.session);
+  });
+
+  test("an Explain rewrite returns key points that match the proposed answer", async () => {
+    const lib = await tempLibrary();
+    const { item } = await addSnippet(lib, { text: "Retrieval strengthens the idea you recall. The wording can vary." });
+    const card = writeNewCard(lib, { kind: "prompt", item: item.meta.id, skills: [], topics: [], content_type: "concept", question: "Why keep a fixed retrieval target?", answer: "Related ideas can be inhibited.", rubric: ["Names inhibition"] });
+    const proposal = {
+      question: "Why recall the same idea on each review?",
+      answer: "Recall strengthens that idea. You can use different words each time.",
+      rubric: ["Recall strengthens the retrieved idea", "The wording can vary"],
+    };
+    fakeClaude([{ reply: "Try this wording.", card: proposal }]);
+    const r = await askAboutCard(lib, card.meta.id, { message: "Make this exercise clearer" });
+    expect(r.proposal).toEqual(proposal);
+    expect(r.ai.prompt_version).toBe("chat@4");
+  });
+
+  test.each([
+    ["card", [], ["An unexpected key point"]],
+    ["prompt", ["Recall strengthens the idea"], []],
+  ] as const)("a %s rewrite with invalid key points keeps the reply and leaves the exercise alone", async (kind, savedRubric, proposedRubric) => {
+    const lib = await tempLibrary();
+    const { item } = await addSnippet(lib, { text: "Retrieval strengthens the idea you recall." });
+    const card = writeNewCard(lib, { kind, item: item.meta.id, skills: [], topics: [], content_type: "concept", question: "What does retrieval strengthen?", answer: "The idea you recall.", rubric: [...savedRubric] });
+    const reply = "Name the idea being recalled.";
+    fakeClaude([{ reply, card: { question: "A proposed rewrite?", answer: "New answer.", rubric: proposedRubric } }]);
+    expect(await askAboutCard(lib, card.meta.id, { message: "Make this exercise clearer" })).toMatchObject({ reply, proposal: null });
+    expect(findCard(lib, card.meta.id)).toEqual(card);
+  });
+
+  // F755: every run's spend goes in usage.jsonl (#547), but Review's Ask about this ran outside runAgent and logged none.
+  test("each turn logs what it spent to usage.jsonl, as every other AI run does", async () => {
+    const lib = await tempLibrary();
+    const { item } = await addSnippet(lib, { text: "Retrieval practice changes what is stored." });
+    const card = writeNewCard(lib, { kind: "card", item: item.meta.id, skills: [], topics: [], content_type: "fact", question: "What does retrieval change?", answer: "What is stored.", rubric: [] });
+    fakeClaude([{ reply: "Because effort strengthens it.", card: null }, { reply: "Yes.", card: null }]);
+    const first = await askAboutCard(lib, card.meta.id, { message: "Why?", answer: "x" });
+    await askAboutCard(lib, card.meta.id, { message: "Sure?", session: first.session });
+    const month = new Date().toISOString().slice(0, 7);
+    expect(usageSummary(lib).months[month]?.jobs.chat).toMatchObject({ runs: 2, output_tokens: 0 });
+    const lines = readFileSync(join(paths.logs(lib), "usage.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l) as Record<string, unknown>);
+    expect(lines.map((l) => [l.job, l.vendor, l.model, l.ok])).toEqual([["chat", "claude", "claude-fake-1", true], ["chat", "claude", "claude-fake-1", true]]);
+    expect(String(lines[0]!.prompt_version)).toMatch(/^chat@/);
   });
 
   test("after he switches AI, a follow-up starts a new conversation with the card, never the other vendor's session (F588)", async () => {
@@ -183,7 +227,7 @@ describe("AI adapter", () => {
     const lib = await tempLibrary();
     fakeClaude([{ rating: 3 }, { reply: "ok", card: null }]);
     await runAgent(lib, { prompt: "grade", cwd: lib.root, schema: Schema, input: {} });
-    await runChatTurn(lib, { system: "s", message: "m", schema: {}, cwd: lib.root });
+    await runChatTurn(lib, { prompt: "chat", system: "s", message: "m", schema: {}, cwd: lib.root });
     for (const line of readFileSync(join(binDir, "args.jsonl"), "utf8").trim().split("\n")) {
       const args = JSON.parse(line) as string[];
       expect(args).toContain("--strict-mcp-config");

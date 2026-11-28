@@ -1,6 +1,6 @@
 import { type Locator } from "playwright";
 import { join } from "node:path";
-import { AGENTS, BRIDGE, failNext, foundOnScreen, hasCaret, inLibrary, isHeld, journey, LIB, openSource, ore, pickWithKeys, release, searchPick, select, settled, startReview, TESTING, textFile, until } from "../harness";
+import { AGENTS, BRIDGE, failNext, foundOnScreen, hasCaret, highlightMenu, inLibrary, isHeld, journey, LIB, openSource, ore, pickWithKeys, release, searchPick, select, settled, startReview, TESTING, textFile, until, typeFact } from "../harness";
 
 journey("a sheet opened in the same moment as All sources keeps the keys: the list behind never takes them (F64)", async (page) => {
   // F64: the list takes the keys a frame after All sources is chosen. ⌘R inside that frame opened What to review, then
@@ -405,8 +405,7 @@ journey("settle: closing a typed highlight lifts the popup away, pops its mark a
   await page.keyboard.press("Escape");
   if (await left()) throw new Error("settle ran under reduced motion");
   await page.emulateMedia({ reducedMotion: null });
-  await page.locator(".mark-icon.question").first().click();
-  await popup.getByRole("button", { name: "Remove highlight" }).click();
+  await highlightMenu(page, "Multiple-choice works too", "Remove highlight");
   await page.waitForTimeout(500); // the write lands before the next journey reads the library
 });
 
@@ -513,7 +512,7 @@ journey("toast: a long title is clipped to two lines, not a wall of text over th
 
 journey("resize drags: Esc mid-drag puts the size back and stays on the page; nothing is left stuck after", async (page) => {
   const { createItem } = (await import(join(import.meta.dir, "../../../../packages/core/src/index.ts"))) as { createItem: (lib: { root: string }, d: object) => Promise<{ meta: { id: string } }> };
-  const made = await createItem({ root: LIB }, { type: "youtube", title: "A talk on spacing", url: "https://www.youtube.com/watch?v=spacingTalk1", body: "[00:00] Spacing works.\n\n[00:30] Test yourself after a pause.", source: { ext: "vtt", data: "WEBVTT\n\n00:00:00.000 --> 00:00:30.000\nSpacing works.\n\n00:00:30.000 --> 00:01:00.000\nTest yourself after a pause.\n" } });
+  const made = await createItem({ root: LIB }, { type: "youtube", title: "A talk on spacing", url: "https://www.youtube.com/watch?v=spacingTalk", body: "[00:00] Spacing works.\n\n[00:30] Test yourself after a pause.", source: { ext: "vtt", data: "WEBVTT\n\n00:00:00.000 --> 00:00:30.000\nSpacing works.\n\n00:00:30.000 --> 00:01:00.000\nTest yourself after a pause.\n" } });
   try {
     await page.reload();
     await openSource(page, "A talk on spacing");
@@ -655,7 +654,7 @@ journey("a11y: revealing a Fact announces its answer and rating phase (F113)", a
   await page.locator(".quiz-sure").waitFor();
   const live = page.locator(".review .sr-only[aria-live]");
   const before = await live.innerText();
-  await page.keyboard.press("3");
+  await typeFact(page, undefined, "Sure");
   const answer = page.locator(".review-answer");
   await answer.waitFor();
   const said = await live.innerText();
@@ -698,7 +697,7 @@ journey("a11y: gem counts say their meaning and reveal hints by keyboard (F114)"
 journey("a11y: the suggested rating has a keyboard focus ring (F115)", async (page) => {
   await startReview(page, /Learning/);
   await page.locator(".quiz-sure").waitFor();
-  await page.keyboard.press("3");
+  await typeFact(page, undefined, "Sure");
   const good = page.locator(".review-rate .suggested");
   await good.waitFor();
   const before = await good.evaluate((e) => getComputedStyle(e).boxShadow);

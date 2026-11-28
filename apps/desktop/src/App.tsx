@@ -43,6 +43,7 @@ import { comingBackHome, Home } from "./Home";
 import { Feed, feedProof, type FeedPost, type FoundFeed } from "./Feed";
 import { dueSkills, lastToday, rememberToday, ReviewPick } from "./ReviewPick";
 import { Review } from "./Review";
+import { useAskChats } from "./Ask";
 import { useToast } from "./Toast";
 import { courseGroups, lineAfter, lineKey, type Line } from "./lines";
 import { TYPE_GAP, typeJump, typesTitle } from "./typeahead";
@@ -187,6 +188,7 @@ export function App() {
   // The skills as last seen stand in until this launch's answer comes (D299): the sidebar opens
   // whole, where it used to open as three bare words and jump when the icons arrived (F300).
   const [skills, setSkills] = useState<Skill[]>(lastSkills);
+  const [skillsLoading, setSkillsLoading] = useState(true);
   const [status, setStatus] = useState<Tab>(() => lastView().status);
   /** Archived sources, for the Archived tab. */
   const [archived, setArchived] = useState<Item[]>([]);
@@ -238,7 +240,7 @@ export function App() {
   /** Review mode (D59) over the window, for these skills (null: all). */
   /** `run` counts sessions, so "Keep going" mounts a fresh Review. */
   /** `paused`: the source he opened from a card (Open in source); Review waits, hidden, on the same card. */
-  const [reviewing, setReviewing] = useState<{ pick: string[] | null; source?: string; run: number; paused?: string } | null>(null);
+  const [reviewing, setReviewing] = useState<{ pick: string[] | null; source?: string; short?: boolean; run: number; paused?: string } | null>(null);
   /** What to review (D80), asked by ⌘R and the palette; Home asks from its own button. */
   const [asking, setAsking] = useState<Today | null>(null);
   const [homeTick, setHomeTick] = useState(0);
@@ -272,13 +274,13 @@ export function App() {
     const from = tutorFrom.current;
     // Focus moves only if the tutor had it (or nothing did): put away with ⌘J while he types in his note, it stays there.
     const now = document.activeElement;
-    const had = !now || now === document.body || !!now.closest("aside.tutor");
+    const had = !now || now === document.body || !!now.closest("aside.tutor:not(.review-chat)");
     // The ✦ that opened it is hidden while the tutor is open: focus goes to the one that comes back.
     flushSync(() => setTutorOpen(false));
     if (!had) return;
     // So is the bubble it said a reply from (D159): focus goes to the mole beside it. Opened with nothing focused
     // (its shortcut, ⌘K) or from something gone since, focus goes to the mole too: the tutor's own button.
-    const back = from && from !== document.body && from.isConnected ? from : document.querySelector<HTMLElement>(".tutor-bubble");
+    const back = from && from !== document.body && from.isConnected ? from : document.querySelector<HTMLElement>(".tutor-bubble:not(.review *)");
     if (back) focusQuietly(back);
   };
   const [adding, setAdding] = useState(false);
@@ -330,6 +332,7 @@ export function App() {
   const rowSensors = useSensors(useSensor(RowSensor, { activationConstraint: { distance: 6 } }));
   const { notify, progress, clear: clearToast, view: toast } = useToast();
   const tutor = useTutorChat(notify);
+  const asks = useAskChats(notify);
   const unheard = useUnheard(tutor.turns, tutorOpen);
   const listRef = useRef<HTMLDivElement>(null);
 
@@ -376,11 +379,15 @@ export function App() {
         // A read from before a later layout write (an Undo) would put its step back; that write reads again.
         if (!read.lands()) return;
         setSkills(all);
+        setSkillsLoading(false);
         save(LAST_SKILLS, JSON.stringify(all));
         setSkill((k) => (k && !all.some((s) => s.id === k) ? null : k));
       },
       // Try again while `ore` is still down says so again in the same toast.
-      (e) => notify(errorText(e), "error", undefined, undefined, undefined, undefined, "skills"),
+      (e) => {
+        if (read.newest()) setSkillsLoading(false);
+        notify(errorText(e), "error", undefined, undefined, undefined, undefined, "skills");
+      },
     );
   }, [notify]);
 
@@ -809,6 +816,9 @@ export function App() {
     const left = lastOpen.current;
     lastOpen.current = openId;
     if (!left || left === openId || !previews.current.has(left)) return;
+    // Review started over it: leaving Review opens it again (`beforeReview`), so it is put aside, not closed. Closed,
+    // it was gone when Review gave it back: `show` failed and focus fell to <body> (CI, #580).
+    if (openId === null && beforeReview.current === left) return void (lastOpen.current = left);
     const title = previews.current.get(left)!;
     previews.current.delete(left);
     settleNote(left).then((saved) => saved ? ore<{ result: string }>("feed", "close", left) : null).then(
@@ -833,13 +843,13 @@ export function App() {
   /** The source open when review started: leaving review puts him back in it, where he was. */
   const beforeReview = useRef<string | null>(null);
   /** `source`: Review this source, only its exercises. */
-  const startReview = useCallback((pick: string[] | null, source?: string) => {
+  const startReview = useCallback((pick: string[] | null, source?: string, short?: boolean) => {
     setOpenId((id) => {
       beforeReview.current = id;
       return null;
     });
     setFinishing(false);
-    setReviewing((r) => ({ pick, source, run: (r?.run ?? 0) + 1 }));
+    setReviewing((r) => ({ pick, source, short, run: (r?.run ?? 0) + 1 }));
   }, []);
 
   /** ⌘R: ask what to review when more than one skill has cards due, else start. Home's last numbers
@@ -863,6 +873,8 @@ export function App() {
       // Keep going after Review this source stays on that source.
       setReviewing((r) => (again ? { pick: null, source: r?.source, run: (r?.run ?? 0) + 1 } : null));
       if (!again && beforeReview.current) setOpenId(beforeReview.current);
+      // Given back: a Feed post it held aside closes as usual from here on.
+      if (!again) beforeReview.current = null;
       setHomeTick((n) => n + 1);
       void refresh();
     },
@@ -2308,10 +2320,8 @@ export function App() {
             targets={targets}
             onOpenLink={openLink}
             onBack={() => {
-              // Back on Home, focus goes to the source's Continue reading row, as the list's row keeps it.
-              const id = openId;
-              flushSync(() => setOpenId(null));
-              if (!onSkillPage && place === "home") document.querySelector<HTMLElement>(`.home-read[data-id="${id}"] .home-open`)?.focus();
+              if (place === "home" && !skill) comingBackHome();
+              setOpenId(null);
             }}
             onChanged={() => void refresh()}
             onSkillsChanged={reloadSkills}
@@ -2359,10 +2369,11 @@ export function App() {
             items={items ?? []}
             empty={items?.length === 0}
             skills={skills}
+            skillsLoading={skillsLoading}
             recent={recent}
             reload={homeTick}
             blocked={overlay}
-            onReview={startReview}
+            onReview={(pick, short) => startReview(pick, undefined, short)}
             onOpenSource={openSource}
             onOpenSkill={openSkill}
             onRefile={(i, next, before, k) => void refile(i, next, before, k)}
@@ -2413,8 +2424,10 @@ export function App() {
       {reviewing && (
         <Boundary key={reviewing.run} onBack={() => endReview()}>
         <Review
+          asks={asks}
           pick={reviewing.pick}
           source={reviewing.source}
+          short={reviewing.short}
           skills={skills}
           paused={!!reviewing.paused}
           under={palette || help}
@@ -2490,6 +2503,7 @@ export function App() {
           following={following}
           onPickFiles={chooseFiles}
           onClose={() => setAdding(false)}
+          giveBack={place === "feed" ? () => document.querySelector<HTMLElement>(".feed-list") : undefined}
           notify={notify}
         />
       )}

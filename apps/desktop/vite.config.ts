@@ -23,6 +23,19 @@ function pixelIcons(): Record<string, string> {
     out[name] = pixelSvg(FIXES[name] ?? hex.map((h) => parseInt(h, 16).toString(2).padStart(16, "0").replace(/1/g, "#").replace(/0/g, ".")));
   return (pixelCache = out);
 }
+// pdf.js's image decoders (packages/core/src/ingest/pdf-data.ts) as files with their URL, as the CMaps are: Vite would
+// otherwise load a .wasm import as a WebAssembly module, which pdf.js fetches itself.
+const pdfWasm: Plugin = {
+  name: "ore-pdf-wasm",
+  enforce: "pre",
+  load(id) {
+    if (!/pdfjs-dist\/wasm\/[\w-]+\.wasm$/.test(id)) return;
+    if (this.meta.watchMode) return `export default ${JSON.stringify(`/@fs${id}`)};`;
+    const ref = this.emitFile({ type: "asset", name: id.split("/").pop(), source: readFileSync(id) });
+    return `export default import.meta.ROLLUP_FILE_URL_${ref};`;
+  },
+};
+
 const pixelSkillIcons: Plugin = {
   name: "pixel-skill-icons",
   configureServer(server) {
@@ -35,6 +48,29 @@ const pixelSkillIcons: Plugin = {
   },
   generateBundle() {
     for (const [name, svg] of Object.entries(pixelIcons())) this.emitFile({ type: "asset", fileName: `mingcute-px/${name}.svg`, source: svg });
+  },
+};
+
+// pdf.js imports these by filename from its wasmUrl when a web view can't run the Wasm decoder.
+const pdfDecoders = ["jbig2", "openjpeg"];
+const pdfFallbacks = new Map(pdfDecoders.map((decoder) => {
+  const name = `${decoder}_nowasm_fallback.js`;
+  return [name, createRequire(import.meta.url).resolve(`pdfjs-dist/wasm/${name}`)];
+}));
+const pdfDecoderFallbacks: Plugin = {
+  name: "pdf-decoder-fallbacks",
+  configureServer(server) {
+    server.middlewares.use("/pdf-decoders", (req, res, next) => {
+      const file = pdfFallbacks.get((req.url ?? "").slice(1));
+      if (!file) return next();
+      res.setHeader("Content-Type", "text/javascript");
+      res.end(readFileSync(file));
+    });
+  },
+  generateBundle() {
+    for (const [name, file] of pdfFallbacks) {
+      this.emitFile({ type: "asset", fileName: `pdf-decoders/${name}`, source: readFileSync(file) });
+    }
   },
 };
 
@@ -154,10 +190,22 @@ const ambienceSounds: Plugin = {
 export default defineConfig({
   // The CMaps the core's PDF reader carries (packages/core/src/ingest/pdf-cmaps.ts): files the phone fetches.
   assetsInclude: ["**/*.bcmap"],
+  resolve: {
+    alias: [
+      // Bun's compiler embeds the decoders through the file import. Vite serves their URLs to the same loader.
+      ...pdfDecoders.map((name) => {
+        const file = `pdfjs-dist/wasm/${name}.wasm`;
+        return { find: file, replacement: `${file}?url` };
+      }),
+      ...(PHONE ? phoneAliases : []),
+    ],
+  },
   plugins: [
+    pdfWasm,
     react(),
     tailwindcss(),
     pixelSkillIcons,
+    pdfDecoderFallbacks,
     ambienceSounds,
     ...(PHONE ? [dynamicType] : []),
     ...(PHONE ? [phoneLibrary, textImports] : []),
@@ -174,7 +222,6 @@ export default defineConfig({
   // the dev server, which has no CSP, never shows it (e2e/release-check.ts does).
   build: { target: "safari17", outDir: PHONE ? "dist-phone" : "dist", assetsInlineLimit: (file) => (/\.(woff2?|ttf|otf|eot)$/.test(file) ? false : undefined) },
   ...(PHONE && {
-    resolve: { alias: phoneAliases },
     define: {
       "import.meta.env.VITE_PHONE": JSON.stringify("1"),
       global: "globalThis",

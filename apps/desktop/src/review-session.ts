@@ -2,8 +2,17 @@ import { isDrafting } from "./drafting";
 import { rememberToday } from "./ReviewPick";
 import { waiting } from "./Home";
 import { newSession, rated, sfx, warm } from "./sfx";
-import { afterAnswer, lastWin, opt, ore, PHONE, putOff, type CardFull, type DueEntry, type Grade, type SessionEnd, type Today } from "./ore";
+import { afterAnswer, lastWin, opt, ore, PHONE, putOff, type CardFull, type DueEntry, type Grade, type ReviewResult, type SessionEnd, type Today } from "./ore";
+import { Stale } from "./history";
 import { errorText, type Forget, type Notify } from "./util";
+
+/** Core's words (`undoReview`) for a rating Undo that can never apply: gone from the log (a restore from the
+ *  library's history) or rated again since. Such a step leaves the history (`Stale`), so the next ⌘Z goes on; a
+ *  test ties these words to core's (history recovery pass). */
+export const RATING_GONE = /no longer in the library|rated again after that/;
+const staleIfGone = (e: unknown): never => {
+  throw RATING_GONE.test(errorText(e)) ? new Stale(errorText(e)) : e;
+};
 
 /** One card adds at most this much active time (D60, as in core). */
 const ACTIVE_CAP_MS = 3 * 60_000;
@@ -20,6 +29,8 @@ export type Answer = {
   answer: string;
   grade: Grade | null;
   inHead: boolean;
+  /** Hints he took before answering (D358); 0 for none. */
+  cued?: number;
   /** No moment was over the goal's note as he rated, so he has seen it: this rating takes it down. */
   noteSeen: boolean;
   /** Once the rating is in the log, before anything else: its moment, its draft dropped. */
@@ -34,6 +45,8 @@ export type Screen<S> = {
   onLogged?: () => void;
   /** The exercise on screen as he has it, for Later; null when none can be put off (still loading, its editor open). */
   shown: () => { id: string; shown: S } | null;
+  /** Keeps the time on an unfinished draft when Review leaves the exercise. */
+  keepDraftTime?: (elapsedMs: number) => void;
   /** A rating is being taken back: its moment goes at once. */
   unrated: () => void;
   /** Sends a key press on to the app history: his own ⌘Z that waited for a save, or the history's Undo or Redo. */
@@ -95,6 +108,11 @@ export class ReviewSession<S> {
   /** Active time in this session, to tell when today's goal closes (D65). */
   activeMs = 0;
   reviewed = 0;
+  private practiceQueue: DueEntry[] = [];
+  private practising = false;
+  get canPractise() {
+    return this.practiceQueue.length > 0;
+  }
   get canUndo() {
     return this.undos.length > 0;
   }
@@ -145,6 +163,11 @@ export class ReviewSession<S> {
   private watchers = new Set<() => void>();
   private settling = false;
 
+  /** The length, in ms of active review, at which this session ends itself; 0 for one that flows on. The mole's
+   *  two minutes after days away (D365). */
+  short = 0;
+  /** Active time rated in this session, whatever day it fell on: `activeMs` starts again at midnight. */
+  private ratedMs = 0;
   constructor(private quick = false, private run: typeof ore = ore) {}
 
   /** `draw` runs whenever what the screen draws has changed. */
@@ -169,7 +192,7 @@ export class ReviewSession<S> {
     // The quick quiz with nothing due says so and waits for Esc instead of closing under his hand.
     // Again once the last rating has saved: the queue can empty while it still is (the phone's `ore` runs in the
     // page, so the rating saves inside the tap's own event and the queue is empty before it is done).
-    if (this.queue && !this.queue.length && !this.end && !this.busy && !(this.quick && !this.reviewed)) void this.finish();
+    if (this.queue && !this.queue.length && !this.end && !this.busy && !this.canPractise && !(this.quick && !this.reviewed)) void this.finish();
     if (!this.busy && this.waiting.n) this.sendUndos();
   }
 
@@ -221,12 +244,21 @@ export class ReviewSession<S> {
           this.changed();
         }, () => {});
         // --start: a session opens on a likely recall (D176); the quick quiz asks the card that is next.
-        const q = await run<DueEntry[]>("due", ...(quick ? [] : ["--start"]), ...pickArgs(this.pick, this.source));
-        // An empty queue ends the session at once, and why ("nothing due in the skills you picked",
-        // new cards waiting) reads today: let it land first.
-        if (!q.length) await t;
-        this.setQueue(q);
+        const args = pickArgs(this.pick, this.source);
+        const q = await run<DueEntry[]>("due", ...(quick ? [] : ["--start"]), ...args);
+        if (!live) return;
+        if (!q.length) {
+          // Let Today explain an empty queue. A source with future reviews can offer those in place.
+          await t;
+          if (this.source && !quick && !isDrafting(this.source)) {
+            const future = await run<DueEntry[]>("due", ...args, "--early").catch(() => []);
+            if (!live || this.closing) return;
+            this.practiceQueue = future;
+          }
+        }
+        if (live && !this.closing) this.setQueue(q);
       } catch (e) {
+        if (!live || this.closing) return;
         this.error = errorText(e);
         this.changed();
       }
@@ -248,6 +280,7 @@ export class ReviewSession<S> {
   leave() {
     const s = this.session;
     if (s?.open) {
+      this.keepDraftTime();
       const ended = this.run("session", "end", s.id).catch(() => {});
       // Close now, even while the rating saves. Once both writes settle, refresh this same receipt from
       // the saved reviews; never count a failed save or reopen the session (F660).
@@ -324,6 +357,22 @@ export class ReviewSession<S> {
     }, () => {});
   }
 
+  /** Which exercises still belong in this session after another window or device changed the library. */
+  async availableExercises(): Promise<Set<string>> {
+    const args = pickArgs(this.pick, this.source);
+    const due = await this.run<DueEntry[]>("due", "--all", ...args);
+    if (!this.practising) return new Set(due.map((e) => e.id));
+
+    const future = await this.run<DueEntry[]>("due", ...args, "--early");
+    const current = new Map([...future, ...due].map((e) => [e.id, e]));
+    return new Set(this.queue?.filter((e) => {
+      const fresh = current.get(e.id);
+      // The schedule can see a practice retry as a future review if he already rated it today.
+      // Keep it at the date its miss saved, and drop it if another rating moved that date.
+      return fresh && fresh.due === e.due;
+    }).map((e) => e.id));
+  }
+
   /** `due` is what is still due, read after the quick quiz or something outside Ore (the CLI, `/ore`, the phone)
    *  may have rated, changed or deleted exercises: the ones no longer due drop out, so none comes up twice. The
    *  one on screen goes only if he hasn't `started` on it. */
@@ -377,6 +426,11 @@ export class ReviewSession<S> {
   /** A wall clock set back since it showed (a time zone fix, a sync) never makes it negative (F183). */
   private elapsed = () => Math.max(0, (this.awaySince ?? Date.now()) - this.shownAt);
 
+  keepDraftTime = () => {
+    // Capped as the goal counts it: a draft left open for hours carries no more than one exercise can.
+    if (!this.end) this.screen.keepDraftTime?.(Math.min(this.elapsed(), ACTIVE_CAP_MS));
+  };
+
   /** One write on the exercise on screen (an edit, a version dropped): nothing else starts until it is done.
    *  False if one is already out. */
   async hold(work: () => Promise<void>): Promise<boolean> {
@@ -392,6 +446,14 @@ export class ReviewSession<S> {
 
   // What he does.
 
+  practise() {
+    if (!this.canPractise || this.busy) return;
+    const q = this.practiceQueue;
+    this.practiceQueue = [];
+    this.practising = true;
+    this.setQueue(q);
+  }
+
   /** Ends the session; `endScreen` shows the end screen if he rated anything (never on leaving the quick quiz). */
   async finish(endScreen = true): Promise<void> {
     if (this.busy) return;
@@ -399,6 +461,7 @@ export class ReviewSession<S> {
     const { quick, run, pick, source } = this;
     // Left before the session began: closing ends it once it has.
     if (!s?.open) return this.close();
+    this.keepDraftTime();
     this.setBusy(true);
     try {
       const receipt = await run<SessionEnd>("session", "end", s.id);
@@ -407,7 +470,7 @@ export class ReviewSession<S> {
       if (!this.reviewed) {
         if (quick) return this.close();
         // Left before rating anything while cards were waiting: just close, they stay due.
-        if (this.queue?.length) return this.close();
+        if (this.queue?.length || this.canPractise || this.practising) return this.close();
         // Nothing came up (all caught up, or the picked skills have nothing due): say so, never just vanish.
         this.screen.notify(nothingDue(this.before, pick, source));
         return this.close();
@@ -450,6 +513,7 @@ export class ReviewSession<S> {
         opt("elapsed-ms", String(elapsed)),
         ...variantOpt(card),
         ...(a.inHead ? ["--in-head"] : []),
+        ...(a.cued ? [opt("cued", String(a.cued))] : []),
         ...(this.session ? [opt("session", this.session.id)] : []),
       ];
       await this.submit(args, rating, elapsed);
@@ -469,7 +533,15 @@ export class ReviewSession<S> {
       const b = this.before;
       goalClosed = !!b && b.counts && !b.met && b.active_ms + this.activeMs >= b.goal_ms;
     } catch (e) {
-      this.screen.notify(errorText(e), "error");
+      // Retired or deleted elsewhere while it was on screen (an agent's `ore card retire`, the iPhone): no rating
+      // can ever save, so it leaves the session as a retire here would, instead of an exercise that can't be rated.
+      const out = await this.outOfReview(card.id);
+      if (out) {
+        this.retired.add(card.id);
+        this.dropAhead();
+        this.screen.notify(`This exercise was ${out} elsewhere, so it left this review.`, "info");
+        if (this.queue?.[0]?.id === card.id) this.setQueue(afterAnswer(this.queue, false));
+      } else this.screen.notify(errorText(e), "error");
     } finally {
       this.setBusy(false);
     }
@@ -480,10 +552,11 @@ export class ReviewSession<S> {
       this.goalSaid = false;
       this.changed();
     }
+    if (this.shortOver(rating)) return;
     if (!goalClosed || this.goalTold) return;
     // D177: a goal that closes on a miss gets one more card first, a likely recall, so its moment doesn't
     // follow a failure. Once only: whatever he answers next, the goal is told.
-    const win = rating === 1 && !this.wonLast ? lastWin(this.queue ?? []) : null;
+    const win = !this.practising && rating === 1 && !this.wonLast ? lastWin(this.queue ?? []) : null;
     if (win) {
       this.wonLast = true;
       return this.setQueue(win);
@@ -495,6 +568,15 @@ export class ReviewSession<S> {
     this.changed();
     // After the rating's own sound, so the two are heard apart.
     sfx("goal", { after: 0.5 });
+  }
+
+  /** Whether the exercise is out of review in the library now: retired, or no longer there. A read that fails for
+   *  another reason (a lock, a slow disk) is not taken for gone. */
+  private outOfReview(id: string): Promise<"retired" | "deleted" | null> {
+    return this.run<{ state: string }>("card", "show", id).then(
+      (c) => (c.state === "retired" ? "retired" : null),
+      (e) => (/^no card matches/.test(errorText(e)) ? "deleted" : null),
+    );
   }
 
   /** Writes a rating and moves on. The first time (`again` absent) it goes on the app history, so
@@ -513,7 +595,7 @@ export class ReviewSession<S> {
         args = args.filter((a) => !a.startsWith("--session="));
       }
     }
-    const writing = run<{ ts: string }>("review", ...args);
+    const writing = run<ReviewResult>("review", ...args);
     this.ratingWrite = writing;
     const r = await writing.finally(() => { if (this.ratingWrite === writing) this.ratingWrite = null; });
     this.reviewed++;
@@ -529,7 +611,7 @@ export class ReviewSession<S> {
         "Rating",
         "quiet",
         // With Review closed, only the log changes (its session stays ended), and Home reads its numbers again.
-        (): Promise<unknown> => (this.mounted && this.undoRated(ts)) || run("review", id, opt("undo", ts)).then(() => this.screen.onLogged?.()),
+        (): Promise<unknown> => (this.mounted && this.undoRated(ts)) || run("review", id, opt("undo", ts)).then(() => this.screen.onLogged?.(), staleIfGone),
         // Given again after Review closed: its session has ended, so the rating goes in with none.
         (): Promise<unknown> =>
           (this.mounted && this.redoRated(id, args, rating, elapsed, { forget, setTs })) ||
@@ -541,7 +623,8 @@ export class ReviewSession<S> {
     this.done++;
     if (this.ahead) this.ahead.armed = true;
     this.activeMs += Math.min(elapsed, ACTIVE_CAP_MS);
-    this.setQueue(this.queue && afterAnswer(this.queue, rating === 1));
+    this.ratedMs += Math.min(elapsed, ACTIVE_CAP_MS);
+    this.setQueue(this.queue && afterAnswer(this.queue, rating === 1, this.practising ? r.due_next : undefined));
   }
 
   /** The Undo button: takes the newest rating back as ⌘Z would, so it can be given again. */
@@ -561,7 +644,11 @@ export class ReviewSession<S> {
     // entry when a held Undo runs behind the history's previous write.
     this.setBusy(true);
     try {
-      await this.run("review", last.card, opt("undo", last.ts));
+      await this.run("review", last.card, opt("undo", last.ts)).catch((e) => {
+        if (e instanceof Stale || !RATING_GONE.test(errorText(e))) throw e;
+        this.undos = this.undos.slice(0, -1);
+        throw new Stale(errorText(e));
+      });
       if (end) {
         try {
           await this.run("session", "reopen", end.session.id);
@@ -575,6 +662,7 @@ export class ReviewSession<S> {
       this.reviewed--;
       // A rating from before midnight's rollover: the count is the new day's now, so only its own time comes off.
       this.activeMs = last.day === this.beforeDay ? last.activeMs : Math.max(0, this.activeMs - last.ms);
+      this.ratedMs = Math.max(0, this.ratedMs - last.ms);
       // One rated after midnight that no new day counted yet: it is no longer this session's either.
       if (this.turnedMs) this.turnedMs = Math.max(0, this.turnedMs - last.ms);
       this.off = new Set(last.off);
@@ -589,7 +677,7 @@ export class ReviewSession<S> {
       this.undos = this.undos.slice(0, -1);
       this.setQueue(last.queue.filter((e) => !this.retired.has(e.id)));
     } finally {
-      // A failure goes to the history, which puts the step back and says why.
+      // A failure goes to the history, which says why and puts the step back (one that can never apply, `Stale`, leaves it).
       this.setBusy(false);
     }
   }
@@ -605,7 +693,20 @@ export class ReviewSession<S> {
   private redoRated(id: string, args: string[], rating: number, elapsed: number, again: Again) {
     if (this.end || this.busy || this.queue?.[0]?.id !== id) return null;
     this.setBusy(true);
-    return this.submit(args, rating, elapsed, again).finally(() => this.setBusy(false));
+    return this.submit(args, rating, elapsed, again).finally(() => this.setBusy(false)).then(() => void this.shortOver(rating));
+  }
+
+  /** A two-minute session (D365) ends itself at the rating, given or given again, that brings its time
+   *  to two minutes. After a miss, one he will likely recall comes first, as before the goal's moment and sharing
+   *  its once a session (D177), so it does not end on a failure. True if it ended or served that one. */
+  private shortOver(rating: number): boolean {
+    if (!this.short || this.end || this.ratedMs < this.short) return false;
+    const win = !this.practising && rating === 1 && !this.wonLast ? lastWin(this.queue ?? []) : null;
+    if (win) {
+      this.wonLast = true;
+      this.setQueue(win);
+    } else void this.finish();
+    return true;
   }
 
   /** Later (D192, Anki's Bury for this session): the exercise goes to the end of the session, before or after

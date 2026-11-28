@@ -28,10 +28,20 @@ export function stamp(sec: number): string {
 const decode = (s: string) =>
   s.replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&nbsp;/g, " ");
 
-/** The video ID in a YouTube URL (watch?v=, youtu.be/, shorts/, live/), or null. */
-export function youtubeId(url: string): string | null {
-  const m = url.match(/(?:[?&]v=|youtu\.be\/|\/(?:shorts|live|embed)\/)([\w-]{11})/);
-  return m ? m[1]! : null;
+/** The video ID in a YouTube URL (watch, youtu.be, shorts, embed, live), or null. */
+export function youtubeId(url: string | URL): string | null {
+  // A saved link may lack its scheme (www.youtube.com/watch?v=…, youtu.be/…): read it as https.
+  const bare = typeof url === "string" && !/^[a-z][a-z0-9+.-]*:/i.test(url) ? `https://${url.replace(/^\/\//, "")}` : url;
+  const link = typeof bare === "string" ? URL.parse(bare) : bare;
+  if (!link || (link.protocol !== "http:" && link.protocol !== "https:")) return null;
+  const { hostname, pathname, searchParams } = link;
+  const host = hostname.replace(/^(www|m|music)\./, "");
+  let id: string | null | undefined;
+  if (host === "youtube.com" && (pathname === "/watch" || pathname === "/watch/")) id = searchParams.get("v");
+  else if (host === "youtube.com") id = pathname.match(/^\/(?:shorts|live|embed)\/([\w-]{11})\/?$/)?.[1];
+  else if (host === "youtube-nocookie.com") id = pathname.match(/^\/embed\/([\w-]{11})\/?$/)?.[1];
+  else if (host === "youtu.be") id = pathname.match(/^\/([\w-]{11})\/?$/)?.[1];
+  return id && /^[\w-]{11}$/.test(id) ? id : null;
 }
 
 type Cue = { start: number; end: number; lines: string[] };
@@ -74,12 +84,18 @@ function captionLines(vtt: string): { t: number; text: string; words: Word[] }[]
   const out: { t: number; text: string; words: Word[] }[] = [];
   let last = "";
   let lastEnd = -Infinity;
+  // A cue streamed captions send again at a segment's edge (TED's HLS): the same start and lines (deep import pass).
+  const sent = new Set<string>();
   for (const cue of cues(vtt)) {
     const fresh: { raw: string; text: string }[] = [];
     const texts = cue.lines.map(clean);
+    const key = `${cue.start}\n${texts.join("\n")}`;
+    if (texts.length > 1 && sent.has(key)) continue;
+    sent.add(key);
     texts.forEach((text, i) => {
       const rolls = cue.start <= lastEnd + 1 || texts.slice(i + 1).some((t) => t && t !== text);
-      if (!text || (text === last && rolls)) return;
+      // A line with its own word times is being said now: the same words said twice in a row stay twice (F582).
+      if (!text || (text === last && rolls && !taggedWords(cue.lines[i]!, cue.start))) return;
       fresh.push({ raw: cue.lines[i]!, text });
       last = text;
     });
@@ -178,7 +194,7 @@ export const ytDlp = () => Bun.which("yt-dlp", { PATH: process.env.PATH });
 
 /** The video's description under its own heading after the transcript: the links and resources its
  *  maker lists. Empty when there is none. */
-const description = (d: string | undefined) => (d?.trim() ? `\n${DESCRIPTION_HEADING}\n\n${d.trim().replace(/\n{3,}/g, "\n\n").replace(/\n(?!\n)/g, "  \n")}\n` : "");
+export const description = (d: string | undefined) => (d?.trim() ? `\n${DESCRIPTION_HEADING}\n\n${d.trim().replace(/\n{3,}/g, "\n\n").replace(/\n(?!\n)/g, "  \n")}\n` : "");
 export const DESCRIPTION_HEADING = "## From the description";
 
 /** A caption track's WebVTT. Some sites (TED) serve it as an HLS playlist of short VTT segments,

@@ -5,6 +5,62 @@ import { AGENTS, answered, BRIDGE, foundOnScreen, hasCaret, hold, inLibrary, isH
 
 // —— journeys ——
 
+// F901
+journey("Home: focus starts at Start review, returns there from a palette-opened source, and has a fallback (run 7)", async (page) => {
+  const home = page.locator(".home");
+  const start = home.getByRole("button", { name: "Start review" });
+  const focused = () => page.evaluate(() => {
+    const el = document.activeElement;
+    return el?.matches("button") ? el.textContent?.trim() : el?.tagName;
+  });
+  await start.waitFor();
+  const launch = await focused();
+  await page.keyboard.press("Meta+k");
+  await page.getByPlaceholder("Search sources or run a command…").fill(TESTING);
+  await page.getByRole("option", { name: new RegExp(TESTING) }).first().press("Enter");
+  await page.locator(".doc-head").filter({ hasText: TESTING }).waitFor();
+  await until("the reader has the keys", () => page.locator(".reader-scroll").evaluate((el) => el === document.activeElement));
+  await page.keyboard.press("Escape");
+  await start.waitFor();
+  const returned = await focused();
+
+  const path = /\/ore$/;
+  await page.route(path, async (route) => {
+    if (route.request().postDataJSON().args[0] !== "today") return route.fallback();
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), due: 0 } });
+  });
+  let fallback;
+  try {
+    await page.reload();
+    await home.getByRole("button", { name: /Plan when you review|^After .* I review\.$/ }).waitFor();
+    fallback = await focused();
+  } finally {
+    await page.unroute(path);
+    await page.reload();
+  }
+  if (launch !== "Start review" || returned !== "Start review" || !/^(Plan when you review|After .* I review\.)$/.test(fallback ?? "")) {
+    throw new Error(`Home focus at launch, after the reader, and without review: ${launch}, ${returned}, ${fallback}`);
+  }
+  await start.waitFor();
+}, "webkit");
+
+journey("Home: missing due skills leave focus on the review plan", async (page) => {
+  const path = /\/ore$/;
+  await page.route(path, async (route) => {
+    if (route.request().postDataJSON().args[0] !== "today") return route.fallback();
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), due: 1, skills: [{ skill: "missing-skill", due: 1 }] } });
+  });
+  try {
+    await page.reload();
+    const plan = page.locator(".home").getByRole("button", { name: /Plan when you review|^After .* I review\.$/ });
+    await until("the review plan has focus", () => plan.evaluate((el) => el === document.activeElement));
+  } finally {
+    await page.unroute(path);
+  }
+}, "webkit");
+
 journey("Home: today's minutes are the big number, and the goal ring stands unframed", async (page) => {
   await page.locator(".home-goal h1 .roll").waitFor();
   const look = await page.evaluate(() => {
@@ -13,6 +69,24 @@ journey("Home: today's minutes are the big number, and the goal ring stands unfr
   });
   if (look.minutes !== "40px" || look.unit !== "15px") throw new Error(`goal number ${look.minutes}, unit ${look.unit}`);
   if (look.ring !== "none") throw new Error(`goal ring framed: ${look.ring}`);
+});
+
+journey("Home: 9 minutes 33 seconds shows 9 of 10 min (F877)", async (page) => {
+  await page.route(/\/ore$/, async (route) => {
+    if (route.request().postDataJSON().args[0] !== "today") return route.fallback();
+    const response = await route.fetch();
+    await route.fulfill({
+      response,
+      json: { ...(await response.json()), active_ms: 573_084, goal_minutes: 10, goal_ms: 600_000, counts: true, met: false, caught_up: false },
+    });
+  });
+  await page.reload();
+  const goal = page.locator(".home-goal");
+  const heading = goal.locator("h1");
+  await heading.waitFor();
+  const text = (await heading.innerText()).replace(/\s+/g, " ").trim();
+  if (text !== "9 of 10 min") throw new Error(`Home says "${text}", expected "9 of 10 min"`);
+  await goal.getByRole("img", { name: "9 of 10 minutes today", exact: true }).waitFor();
 });
 
 journey("Home: a source whose doc.md can't be read gets one quiet line that shows it in Finder; gone, the line goes (files-10)", async (page) => {
@@ -218,6 +292,11 @@ journey("Home: Back puts Home where it was scrolled, and focus on the row or til
   await page.locator(".doc-head").filter({ hasText: title }).waitFor();
   await page.keyboard.press("Meta+BracketLeft");
   await until(`focus is back on “${title}”`, async () => (await focusedOn(page)) === title);
+  await row.click();
+  await page.locator(".doc-head").filter({ hasText: title }).waitFor();
+  await until("the reader has the keys", () => page.locator(".reader-scroll").evaluate((el) => el === document.activeElement));
+  await page.keyboard.press("Escape");
+  await until(`focus is back on the clicked “${title}”`, async () => (await focusedOn(page)) === title);
 });
 
 journey("Home: ⌘-click and ⇧-click pick Continue reading rows, ⋯ acts on them all, Esc clears; a row dragged onto a sidebar skill is filed there, as in the source lists (F9, F10)", async (page) => {
@@ -1537,6 +1616,9 @@ journey("all sources: a search that matches nothing offers Clear the search, and
   await page.getByRole("button", { name: /^All sources/ }).click();
   const row = page.locator("main .list .row").first();
   await row.waitFor();
+  // The list's reads (ls, ls --archived) land after the first rows show and draw them anew: measured in between,
+  // the row was gone (null box, CI on #562).
+  await settled(page);
   const box = (await row.boundingBox())!;
   if (box.width > 1144) throw new Error(`a row is ${box.width}px wide on a 1920px window`);
   const bar = (await page.locator("main .list-bar").boundingBox())!;

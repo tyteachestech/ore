@@ -1,6 +1,6 @@
 import { findAnnotation, readAnnotations, reviseAnnotation, type Annotation, type Contribution } from "./annotations.ts";
 import { nowIso } from "./ids.ts";
-import { findItem, listItems, updateItemMeta, type Item, type QuestionMatch } from "./items.ts";
+import { allItems, findItem, updateItemMeta, type Item, type QuestionMatch } from "./items.ts";
 import { paths, type Library } from "./library.ts";
 import { withLock } from "./lock.ts";
 
@@ -9,6 +9,8 @@ import { withLock } from "./lock.ts";
 
 export interface QuestionView extends Annotation {
   item_title: string;
+  /** This question is its own snippet, so it can be answered directly. */
+  typed: boolean;
   answers: (Contribution & { item_title?: string })[];
   /** Sources that may answer it: matched by enrich, or added for it from Begin research. */
   matches: { item: string; title: string; quote?: string; start?: number }[];
@@ -19,12 +21,13 @@ export interface QuestionView extends Annotation {
 /** Questions filed under `skill`, or the ones a source is reading for (`item`: questions of its skills,
  *  asked in it, or matched to it). Open first, then newest asked. */
 export function listQuestions(lib: Library, opts: { skill?: string; item?: string } = {}): QuestionView[] {
-  const items = listItems(lib);
-  const title = new Map(items.map((i) => [i.meta.id, i.meta.title]));
+  // Saved answer links can go back to archived sources. Questions and reading leads still come from active sources.
+  const sources = allItems(lib);
+  const title = new Map(sources.map((i) => [i.meta.id, i.meta.title]));
+  const items = sources.filter((i) => !i.meta.archived_at);
   const matchedBy = new Map<string, QuestionView["matches"]>();
   for (const i of items)
     for (const m of i.meta.question_matches ?? []) {
-      if (i.meta.archived_at) continue;
       const list = matchedBy.get(m.question) ?? [];
       list.push({ item: i.meta.id, title: i.meta.title, quote: m.quote, start: m.start });
       matchedBy.set(m.question, list);
@@ -36,6 +39,7 @@ export function listQuestions(lib: Library, opts: { skill?: string; item?: strin
       .map((a): QuestionView & { skills: string[] } => ({
         ...a,
         item_title: i.meta.title,
+        typed: i.meta.type === "snippet" && !a.point && a.exact === i.body.trim(),
         skills: i.meta.skills,
         answers: (a.answers ?? []).map((c) => ({ ...c, item_title: c.item ? title.get(c.item) : undefined })),
         matches: matchedBy.get(a.id) ?? [],
@@ -77,7 +81,7 @@ export async function answerQuestion(lib: Library, ref: string, input: AnswerInp
     if (annotation.intent !== "question") throw new Error(`${annotation.id} is a ${annotation.intent} highlight, not a question`);
     let answers = annotation.answers ?? [];
     if (input.remove) {
-      // One contribution: two written in the same millisecond share a ts.
+      // Older contributions can share a ts; keep their first-match removal behavior.
       const at = answers.findIndex((c) => c.ts === input.remove);
       if (at === -1) throw new Error(`no contribution at ${input.remove}`);
       answers = answers.filter((_, i) => i !== at);
@@ -86,7 +90,14 @@ export async function answerQuestion(lib: Library, ref: string, input: AnswerInp
       const at = answers.findIndex((c) => c.ts === input.edit);
       if (at === -1) throw new Error(`no contribution at ${input.edit}`);
       answers = answers.map((c, i) => (i === at ? { ...c, text: text! } : c));
-    } else if (text) answers = [...answers, { ts: nowIso(), text, item: input.item ? findItem(lib, input.item).meta.id : undefined, quote: input.quote?.trim() || undefined }];
+    } else if (text) {
+      // The timestamp is the edit/remove handle. Allocate it under the write lock,
+      // against disk, so even simultaneous writers cannot reuse a current handle.
+      const occupied = new Set(answers.map((a) => a.ts));
+      let ts = nowIso();
+      while (occupied.has(ts)) ts = nowIso(new Date(Date.parse(ts) + 1));
+      answers = [...answers, { ts, text, item: input.item ? findItem(lib, input.item).meta.id : undefined, quote: input.quote?.trim() || undefined }];
+    }
     if (input.card && !answers.length) throw new Error("a card is drafted from his answer: write one first");
     const question = reviseAnnotation(item, annotation, {
       answers: answers.length ? answers : undefined,

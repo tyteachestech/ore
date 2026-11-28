@@ -5,6 +5,7 @@ import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { $ } from "bun";
+import { phoneShell, serveShell } from "../scripts/mock/phone-shell";
 
 export const MOCK = join(import.meta.dir, "../scripts/mock");
 
@@ -154,8 +155,16 @@ async function phoneApp(): Promise<string> {
   return url;
 }
 
-/** The phone app as he holds it: WebKit at 390×844 with touch, dark (D78). Journeys tap with `tap()`, a real touch. */
-async function openPhone(): Promise<Page> {
+/** The iPhone on this file's library, as D222 has it: the phone build mounts LIB as its iCloud folder through the
+ *  shell's library commands (scripts/mock/phone-shell.ts), so it and the journey's Mac page write one folder, as
+ *  both apps do on his iCloud library. iCloud's own delay isn't stood in for: the phone reads the Mac's changes when
+ *  it scans, as it does when it comes back and every 30 s. */
+let shell: ReturnType<typeof serveShell> | undefined;
+export const phoneOnMacLibrary = () => openPhone((shell ??= serveShell(() => LIB)).port!);
+
+/** The phone app as he holds it: WebKit at 390×844 with touch, dark (D78). Journeys tap with `tap()`, a real touch.
+ *  `shellPort`: a stand-in for the shell's library commands, so the phone mounts a folder instead of the snapshot. */
+async function openPhone(shellPort?: number): Promise<Page> {
   const url = await phoneApp();
   const page = await (await safariBrowser()).newPage({ ...devices["iPhone 14"], viewport: { width: 390, height: 844 }, colorScheme: "dark" });
   page.setDefaultTimeout(8000);
@@ -165,6 +174,7 @@ async function openPhone(): Promise<Page> {
   // What the app's Tauri shell gives the page and a browser lacks: an image saved with a source loads through it.
   // A source's own files come from the phone build's dev server (vite.config.ts `/library-file`), as the shell's
   // asset protocol serves them from the folder.
+  if (shellPort) await page.addInitScript(phoneShell(shellPort));
   await page.addInitScript(`window.__TAURI_INTERNALS__ ??= { convertFileSrc: (p) => "/library-file" + p, transformCallback: () => 0, invoke: () => Promise.reject(new Error("no Tauri here")) }`);
   await page.addInitScript(HYGIENE);
   // The check-in before a session (D324) asks once a day about a try last touched before today: marked asked on every
@@ -402,7 +412,7 @@ export async function openSource(page: Page, title: string) {
 
 /** Drags across a phrase in the reader, as he selects with the mouse. */
 export async function select(page: Page, phrase: string) {
-  const box = await page.evaluate((phrase) => {
+  const find = () => page.evaluate((phrase) => {
     const walk = document.createTreeWalker(document.querySelector(".doc")!, NodeFilter.SHOW_TEXT);
     for (let n = walk.nextNode() as Text | null; n; n = walk.nextNode() as Text | null) {
       const i = n.data.indexOf(phrase);
@@ -413,10 +423,24 @@ export async function select(page: Page, phrase: string) {
       r.setEnd(n, i + phrase.length);
       const rects = r.getClientRects();
       const a = rects[0]!, z = rects[rects.length - 1]!;
-      return { x1: a.left + 1, y1: a.top + a.height / 2, x2: z.right - 1, y2: z.top + z.height / 2 };
+      // A picture on screen still loading has no height yet: it lands a moment later and pushes the words down.
+      const loading = [...document.querySelectorAll<HTMLImageElement>(".doc img")].some((img) => {
+        const b = img.getBoundingClientRect();
+        return !img.complete && b.bottom > -innerHeight && b.top < 2 * innerHeight;
+      });
+      return { x1: a.left + 1, y1: a.top + a.height / 2, x2: z.right - 1, y2: z.top + z.height / 2, loading };
     }
     return null;
   }, phrase);
+  // Found where it rests (F888): read while a picture above it was still loading, the press
+  // landed on the picture that took the words' place and opened it instead of selecting.
+  let box = await find();
+  for (let last = ""; box; box = await find()) {
+    const now = `${Math.round(box.y1)},${Math.round(box.x1)}`;
+    if (!box.loading && now === last) break;
+    last = box.loading ? "" : now;
+    await page.waitForTimeout(50);
+  }
   if (!box) throw new Error(`“${phrase}” is not in the reader`);
   await page.mouse.move(box.x1, box.y1);
   await page.mouse.down();
@@ -477,6 +501,28 @@ export async function pointAt(page: Page, phrase: string, root = ".doc") {
       return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
     }
   }, { phrase, root }))!;
+}
+
+/** A highlight's right-click menu in the reader (its tools left the popup, Tyler 2026-11-28): right-clicks the
+ *  phrase's first word and picks the item. */
+export async function highlightMenu(page: Page, phrase: string, item: string) {
+  const at = (await page.evaluate((phrase) => {
+    const walk = document.createTreeWalker(document.querySelector(".doc")!, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode() as Text | null; n; n = walk.nextNode() as Text | null) {
+      const i = n.data.indexOf(phrase);
+      if (i < 0) continue;
+      const r = document.createRange();
+      // Its middle letter: the first has the selection's drag handle over it while the popup is open.
+      const m = i + Math.floor(Math.min(phrase.length, n.data.length - i) / 2);
+      r.setStart(n, m);
+      r.setEnd(n, m + 1);
+      const b = r.getBoundingClientRect();
+      return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
+    }
+  }, phrase))!;
+  await page.mouse.click(at.x, at.y, { button: "right" });
+  // Its name ends with its keys (⌫), as the menu shows them.
+  await page.getByRole("menuitem", { name: new RegExp(`^${item.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`) }).click();
 }
 
 /** A long source of numbered passages, for the journeys that select past the screen's edge. */
@@ -565,8 +611,32 @@ export async function startReview(page: Page, only: RegExp | null, keys = false,
   });
 }
 
-/** Shows the answer of the card on screen: No idea on a question, Think so on a card. */
+/** Whether the exercise on screen is a Fact one (`kind: card`). */
+export const isFact = async (page: Page) => (await page.locator(".review-card").first().getAttribute("data-kind")) === "card";
+
+/** Answers the Fact exercise on screen as he does (D359): types `text` (its own answer by default, so
+ *  ↵ suggests Good), says how sure, and checks it. */
+export async function typeFact(page: Page, text?: string, sure = "Think so") {
+  const id = await page.locator(".review-card").first().getAttribute("data-id");
+  const said = text ?? ((await ore("card", "show", id!)) as { answer: string }).answer;
+  await page.getByLabel("Your answer").fill(said);
+  const pick = page.getByRole("radio", { name: sure, exact: true });
+  // A kept draft brings back how sure he was; a second press would clear it.
+  if ((await pick.getAttribute("aria-checked")) !== "true") await pick.click();
+  await page.locator("#review-check").click();
+}
+
+/** Checks the exercise on screen as fast as he can: No idea on an Explain one, its own answer typed on a Fact one. */
+export const showAnswer = async (page: Page) => ((await isFact(page)) ? typeFact(page) : page.getByRole("button", { name: "No idea" }).click());
+
+/** Shows the answer of the exercise on screen: No idea on an Explain one, its own answer typed on a Fact one. */
 export async function reveal(page: Page) {
+  if (await isFact(page)) {
+    await typeFact(page);
+    await page.getByRole("button", { name: "Good", exact: true }).waitFor();
+    await page.waitForTimeout(300);
+    return;
+  }
   const noIdea = page.getByRole("button", { name: "No idea" });
   const none = await noIdea.isVisible();
   await (none ? noIdea : page.getByRole("radio", { name: "Think so" })).click();
@@ -584,19 +654,39 @@ export async function armGood(page: Page, noIdea: boolean) {
   await page.waitForTimeout(550); // a second press inside a double click doesn't count
 }
 
+/** Waits until the passage is under the answer. It lands a moment after the answer and moves what is under it
+ *  in the page; the Mac's ratings are in the bottom bar and stay put (F865). */
+export const passageIn = (page: Page) => page.locator(".review-passage").first().waitFor();
+
 /** Every `ore` call a page makes, in order, and the ratings it logged (to take back after the journey). */
 export function oreCalls(page: Page) {
   const calls: string[][] = [];
   const rated: { card: string; ts: string }[] = [];
+  const argsOf = (r: { postData(): string | null }) => (JSON.parse(r.postData() ?? "{}") as { args: string[] }).args;
+  const isRating = (r: { method(): string; url(): string; postData(): string | null }) =>
+    r.method() === "POST" && r.url().endsWith("/ore") && argsOf(r)[0] === "review" && !argsOf(r).some((a) => a.startsWith("--undo"));
+  // Ratings sent whose answer isn't read yet. A rating is known here only then, so `undoAll` waits for them:
+  // run in a journey's `finally` right after the press, it found none and left a real review in the library (F866).
+  let out = 0;
   page.on("request", (r) => {
-    if (r.method() === "POST" && r.url().endsWith("/ore")) calls.push((JSON.parse(r.postData() ?? "{}") as { args: string[] }).args);
+    if (r.method() !== "POST" || !r.url().endsWith("/ore")) return;
+    calls.push(argsOf(r));
+    if (isRating(r)) out++;
   });
+  page.on("requestfailed", (r) => void (isRating(r) && out--));
   page.on("response", async (r) => {
-    if (r.request().method() !== "POST" || !r.url().endsWith("/ore") || !r.ok()) return;
-    const args = (JSON.parse(r.request().postData() ?? "{}") as { args: string[] }).args;
-    if (args[0] === "review" && !args.some((a) => a.startsWith("--undo"))) rated.push(await r.json());
+    if (!isRating(r.request())) return;
+    try {
+      if (r.ok()) rated.push(await r.json());
+    } finally {
+      out--;
+    }
   });
-  return { calls, rated, undoAll: async () => { for (const r of rated.splice(0).reverse()) await ore("review", r.card, `--undo=${r.ts}`).catch(() => {}); } };
+  const undoAll = async () => {
+    for (const end = Date.now() + 5000; out > 0 && Date.now() < end; ) await Bun.sleep(50);
+    for (const r of rated.splice(0).reverse()) await ore("review", r.card, `--undo=${r.ts}`).catch(() => {});
+  };
+  return { calls, rated, undoAll };
 }
 
 /** Leaves the window for over 10 s and comes back, as he does after using the CLI, `/ore` or the phone. */
@@ -648,12 +738,32 @@ export async function tap(page: Page, target: Locator) {
   await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2);
 }
 
+/** On the phone: answers the Fact exercise on screen with touches (D359). The phone's library lives in
+ *  the page, out of the bridge's reach, so it types `text`, not the answer: Good is tapped, not suggested. */
+export async function tapFact(page: Page, text = "An answer from memory", sure = "Think so") {
+  const said = text;
+  const box = page.locator(".phone-full .quiz-answer-line");
+  await tap(page, box);
+  await box.fill(said);
+  const pick = page.getByRole("radio", { name: sure, exact: true });
+  if ((await pick.getAttribute("aria-checked")) !== "true") await tap(page, pick);
+  await tap(page, page.locator(".phone-full #review-check"));
+}
+
 /** Opens a source from the drawer's Sources, by its title. */
 export async function phoneSource(page: Page, title: string) {
   await tap(page, page.getByRole("button", { name: "Open menu" }));
   await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Sources" }));
   await tap(page, page.locator(".phone-sources button").filter({ hasText: title }));
+  await phoneReaderReady(page);
+}
+
+/** The iPhone's reader has its text on screen and read in (its marks layer is there only then). Until that it takes
+ *  no tap on the text and has not yet gone to the place he left, so a journey that taps or measures as soon as the
+ *  text shows loses to a slow runner: a double tap made nothing, a point measured was scrolled away (F856). */
+export async function phoneReaderReady(page: Page) {
   await page.locator(".phone-reader .doc").first().waitFor();
+  await page.locator(".phone-reader .marks").first().waitFor({ state: "attached" });
 }
 
 /** A finger held still on the middle of the target for `ms`, then lifted, with the few points of drift a real
@@ -766,6 +876,32 @@ export async function textFile(name: string, text: string) {
   return path;
 }
 
+/** A double tap on the iPhone reader's text. The Reader takes no tap within 150 ms of a scroll (a tap that stops a
+ *  scroll is no tap), and a journey has just scrolled its paragraph into view, so this first waits, by the page's
+ *  own clock, until the page has drawn and no scroll has come for 250 ms: a fixed wait counted here said nothing
+ *  of when a busy page sent its scroll, and the first tap was thrown away (F856). Then both taps are sent at once,
+ *  so the second never waits for the first's answer and the two stay inside the Reader's 350 ms. */
+export async function doubleTap(page: Page, x: number, y: number) {
+  await page.evaluate(() => new Promise<void>((done) => {
+    // What the page saw of this double tap, for the failure's message: each scroll and touch, in ms from its start.
+    const w = window as unknown as { __TAPS: string[]; __tapsOff?: () => void };
+    w.__tapsOff?.();
+    const t0 = performance.now();
+    const seen: string[] = (w.__TAPS = []);
+    let last = t0;
+    const note = (e: Event) => {
+      if (e.type === "scroll") last = performance.now();
+      if (seen.length < 40) seen.push(`${e.type}@${Math.round(performance.now() - t0)}`);
+    };
+    const kinds = ["scroll", "touchstart", "touchend"];
+    kinds.forEach((k) => addEventListener(k, note, true));
+    w.__tapsOff = () => kinds.forEach((k) => removeEventListener(k, note, true));
+    const frame = () => (performance.now() - last > 250 ? (seen.push(`still@${Math.round(performance.now() - t0)}`), done()) : requestAnimationFrame(frame));
+    requestAnimationFrame(frame);
+  }));
+  await Promise.all([page.touchscreen.tap(x, y), page.touchscreen.tap(x, y)]);
+}
+
 /** A finger dragged from one point to another in `ms` and lifted (Playwright's touchscreen only taps): touch events
  *  built in the page, on what was under the finger when it came down, as a browser sends them. */
 export async function swipe(page: Page, from: [number, number], to: [number, number], ms = 200, scrolls = false) {
@@ -858,11 +994,18 @@ export async function run() {
         failed++;
         const shot = join(tmpdir(), `ore-e2e-${name.replace(/\W+/g, "-")}.png`);
         await page?.screenshot({ path: shot }).catch(() => {});
+        // The `ore` calls still out and the last ones answered: a step that timed out behind a slow or failed call
+        // says so, where a screenshot alone left the cause open (F142, F651).
+        const calls = await page?.evaluate(() => {
+          const w = window as unknown as { __ORE_INFLIGHT?: string[]; __ORE_LOG?: string[]; __TAPS?: string[] };
+          // A double tap's touches and the scrolls around them, in ms of the page's clock (`doubleTap`, F856).
+          return `ore in flight: ${JSON.stringify(w.__ORE_INFLIGHT ?? [])}; last answered: ${JSON.stringify(w.__ORE_LOG ?? [])}${w.__TAPS ? `; last double tap: ${w.__TAPS.join(" ")}` : ""}`;
+        }).catch(() => "");
         // The error's first two lines, then the end of Playwright's call log: what was in the way of a click that timed out.
         const lines = (e as Error).message.split("\n").filter((l) => l.trim());
         const log = lines.findIndex((l) => /^\s*Call log/.test(l));
         const why = [...(log < 0 ? lines : lines.slice(0, log)).slice(0, 2), ...(log < 0 ? [] : lines.slice(log + 1).slice(-4))].join("\n      ");
-        console.log(`FAIL  ${name}\n      ${why}${page ? `\n      screenshot: ${shot}` : ""}`);
+        console.log(`FAIL  ${name}\n      ${why}${calls ? `\n      ${calls}` : ""}${page ? `\n      screenshot: ${shot}` : ""}`);
       }
       // A call the app makes as a journey ends (Settings closing, the window taking focus back) was cut off by the
       // close, which WebKit reports as a page error "due to access control checks" (F749): the page closes once no
@@ -875,6 +1018,7 @@ export async function run() {
   await browser.close();
   await safari?.close();
   phoneVite?.stop();
+  shell?.stop(true);
   if (PHONE_LIB && !process.env.ORE_PHONE_LIBRARY) rmSync(PHONE_LIB, { recursive: true, force: true });
   // The style rules a regex can't see (nested frames, off-ramp font sizes), on a fresh library of its own.
   if (!only && !onlyFile && shard === shards) {

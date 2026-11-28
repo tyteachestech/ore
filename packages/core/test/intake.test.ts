@@ -1,9 +1,10 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, truncateSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, truncateSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { OPS } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { cleanAuthor, cleanDate, cleanTitle, refusal, wordCount } from "../src/ingest/check.ts";
-import { addPageText, addSource, addTab, addText, audioOf, fillOwed, hasPageText, redoPageText, reimportSource, undoPageText, undoReimport } from "../src/ingest/index.ts";
+import { addPageText, addSource, addTab, addText, arxivListing, audioOf, fillOwed, hasPageText, redoPageText, reimportSource, undoPageText, undoReimport } from "../src/ingest/index.ts";
 import { addCourse, planCourse } from "../src/ingest/course.ts";
 import { courseLessons } from "../src/courses.ts";
 import { setChapterRecall } from "../src/notes.ts";
@@ -12,16 +13,23 @@ import { cutText } from "../src/cut.ts";
 import { findItem, listItems } from "../src/items.ts";
 import { doctor } from "../src/doctor.ts";
 import { frontTab } from "../src/ingest/tab.ts";
-import { ocrMarkdown } from "../src/ingest/ocr.ts";
+import { ocrMarkdown, UNSURE } from "../src/ingest/ocr.ts";
+import { openPdf, pageViews } from "../src/ingest/pdf.ts";
+import { regionsFrom, type PaddlePage } from "../src/ingest/paddle.ts";
 import { rtfToDoc } from "../src/ingest/rtf.ts";
 import { xlsxToDoc } from "../src/ingest/sheets.ts";
 import { episode, pageAudio, transcribe, transcribeFile } from "../src/ingest/audio.ts";
 import { absolutize, rewrite } from "../src/ingest/links.ts";
-import { htmlToDoc, inlineMath } from "../src/ingest/web.ts";
+import { episodeHeading, htmlToDoc, inlineMath } from "../src/ingest/web.ts";
+import { mathmlToTex } from "../src/ingest/mathml.ts";
+import { ommlToTex } from "../src/ingest/omml.ts";
+import { pdfToDoc, SCAN_UNREAD } from "../src/ingest/pdf.ts";
+import { parseHTML } from "linkedom";
 import { chapterLines } from "../src/ai/recall.ts";
 import { srtToVtt, vttToBody } from "../src/ingest/youtube.ts";
-import { strToU8, zipSync } from "fflate";
+import { strFromU8, strToU8, unzlibSync, unzipSync, zipSync } from "fflate";
 import { tempLibrary } from "./helpers.ts";
+import { paths } from "../src/library.ts";
 
 // Import coverage (docs/reviews/2026-10-28-import-coverage.md): every content type Ore reads has a
 // saved example here, and each must keep what a learner needs from it. Pages are real ones, saved
@@ -88,6 +96,7 @@ interface Case {
   minWords: number;
   /** Phrases from the start, middle and end of the text. */
   has: string[];
+  lacks?: string[];
   headings?: number;
   images?: number;
   code?: number;
@@ -98,9 +107,13 @@ interface Case {
 }
 
 const PAGES: Case[] = [
+  { name: "a newsletter keeps the linked paragraphs that introduce its subject", url: "https://example.org/training-data", fixture: "newsletter-linked-prose.html", title: "Training Data Report", author: "Maya Reed", published: "2026-11-27T19:45:59-08:00", minWords: 110, has: ["Forgetting we guess focus the mind recall lesson", "[interleaving](https://x.com/example/status/1234567890)", "](https://www.youtube.com/watch?v=oreGolden01)", "He memory example how schedule problem the card", "## AI Example Sleep", "Reading the reading from the recall habit"], headings: 1, images: 1 },
+  { name: "numbered course sections survive ids made from their heading words", url: "https://example.org/elimination", fixture: "numbered-course-sections.html", title: "Solving systems by elimination", author: "Maya Reed", published: "2026-11-27", minWords: 65, has: ["Elimination replaces an equation", "### 2.4.2. More rows than columns", "An extra equation can rule out a solution", "### 2.4.3. More columns than rows", "A variable with no pivot can remain free", "substitute your answer into the original equations."], headings: 3 },
+  { name: "a paper keeps its numbered Related Work section and paragraph", url: "https://example.org/river-gauges", fixture: "paper-related-work.html", title: "Comparing river gauges", author: "Maya Reed", published: "2026-11-27", minWords: 70, has: ["A river gauge records the water level at a fixed point.", "### 1.1 Related Work", "Earlier surveys compared gauges by following the same storms.", "### 1.2 Daily readings", "The final plot shows the change at each station over the season."], lacks: ["5 Related posts", "Gauge photo gallery", "2024 Related reading", "Field guide index"], headings: 3 },
+  { name: "adjacent MathML tables in one matrix keep their rows and columns", url: "https://example.org/equipment", fixture: "mathml-split-matrix.html", title: "Equipment by team", author: "Maya Reed", published: "2026-11-27", minWords: 70, has: ["Two teams share a storage room.", "## Reading the equipment matrix", "Read down a column to find what one team needs to bring to practice.", "\\begin{bmatrix} 6 & 10 \\\\ 30 & 24 \\\\ 14 & 20 \\end{bmatrix}", "\\begin{bmatrix} 2 & 3 \\\\ 4 & 5 \\end{bmatrix}", "\\begin{pmatrix} 7 & 8 \\\\ 9 & 10 \\end{pmatrix}", "\\begin{bmatrix} 11 & 12 \\\\ 13 & 14 \\end{bmatrix}"], headings: 1 },
   { name: "essay", url: "https://paulgraham.com/greatwork.html", fixture: "essay.html", title: "How to Do Great Work", minWords: 11000, has: ["If you research drill of elaboration", "But the note reading gap of forgetting concept", "for elaboration and for example writing"], paragraphs: 100, links: 20 },
   { name: "blog with diagrams and code", url: "https://lilianweng.github.io/posts/2023-06-23-agent/", fixture: "blog-images.html", title: "LLM Powered Autonomous Agents", author: "Lilian Weng", published: "2023-06-23T00:00:00Z", minWords: 6000, has: ["In a LLM-powered autonomous index reading", "In the FACT-Check interval", "Test model answer idea review and plan"], headings: 12, images: 13, code: 6 },
-  { name: "docs with code (Python)", url: "https://docs.python.org/3/tutorial/classes.html", fixture: "docs-python.html", title: "9. Classes", minWords: 5000, has: ["Compared with other programming languages", "If the same attribute name occurs in", "Some simple generators can be coded succinctly"], headings: 15, code: 30 },
+  { name: "docs with code (Python)", url: "https://docs.python.org/3/tutorial/classes.html", fixture: "docs-python.html", title: "9. Classes", minWords: 5000, has: ["Compared with other programming languages", "If the same attribute name occurs in", "Some simple generators can be coded succinctly", "As discussed in [A Word About Names and Objects](#tut-object), shared data", "(except see below [Private Variables](#tut-private))"], headings: 15, code: 30 },
   { name: "docs with code (MDN)", url: "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Closures", fixture: "docs-mdn.html", title: "Closures", published: "2025-11-04T07:08:26.000Z", minWords: 2500, has: ["closure", "One solution in this case is to", "However, redefining the prototype is not recommended."], headings: 6, code: 25 },
   { name: "Wikipedia", url: "https://en.wikipedia.org/wiki/Spaced_repetition", fixture: "wikipedia.html", title: "Spaced repetition", author: "Wikipedia", published: "2001-08-09T02:05:34Z", minWords: 3500, has: ["Spaced repetition is", "In the Leitner system, correctly answered cards"], headings: 8, images: 3 },
   { name: "newsletter (Substack)", url: "https://www.astralcodexten.com/p/the-psychopolitics-of-trauma", fixture: "substack.html", title: "The Psychopolitics Of Trauma", author: "Scott Alexander", published: "2024-01-25T03:34:57+00:00", minWords: 5000, has: ["Research prompt teacher mind learn habit", "As chunk, this learn’t habit drill to", "But feedback of focus this deck step"], headings: 5, images: 3 },
@@ -121,6 +134,7 @@ describe("import coverage: web pages", () => {
       expect(item.meta.published).toBe(c.published);
       expect(words(item.body)).toBeGreaterThanOrEqual(c.minWords);
       for (const p of c.has) expect(item.body).toContain(p);
+      for (const p of c.lacks ?? []) expect(item.body).not.toContain(p);
       expect(count(item.body, /^#{1,6} /gm)).toBeGreaterThanOrEqual(c.headings ?? 0);
       expect(count(item.body, /!\[[^\]]*\]\(/g)).toBeGreaterThanOrEqual(c.images ?? 0);
       expect(count(item.body, /^```/gm) / 2).toBeGreaterThanOrEqual(c.code ?? 0);
@@ -200,6 +214,39 @@ describe("import coverage: web pages", () => {
     expect(item.body).toContain("\\sqrt{d_{k}}");
     expect(count(item.body, /^#{1,6} /gm)).toBeGreaterThanOrEqual(20);
     expect(count(item.body, /!\[[^\]]*\]\(https:\/\/arxiv\.org\/html\//g)).toBeGreaterThanOrEqual(2);
+  });
+
+  test("an arXiv paper, by its abstract or its PDF link, has its authors and first date from arXiv's listing", async () => {
+    // Deep import pass 2026-11-27: arXiv's HTML version names no date and its PDF neither date nor authors, so
+    // "Attention Is All You Need" came in with no date, and with no author from its PDF link. arxiv-api.xml is
+    // arXiv's own listing of the paper (its metadata is CC0).
+    const listing = { "https://export.arxiv.org/api/query?id_list=1706.03762": { body: web("arxiv-api.xml"), type: "application/atom+xml" } };
+    serve({ "https://arxiv.org/html/1706.03762": { body: web("arxiv-html.html"), type: HTML }, ...listing });
+    const abs = await addSource(await tempLibrary(), "https://arxiv.org/abs/1706.03762");
+    expect(abs.meta.author).toBe("Ashish Vaswani et al.");
+    expect(abs.meta.published).toBe("2017-06-12T17:57:34Z");
+    serve({ "https://arxiv.org/pdf/1706.03762v7": { body: readFileSync(file("paper.pdf")), type: "application/pdf" }, "https://export.arxiv.org/api/query?id_list=1706.03762": listing["https://export.arxiv.org/api/query?id_list=1706.03762"] });
+    const pdf = await addSource(await tempLibrary(), "https://arxiv.org/pdf/1706.03762v7");
+    expect(pdf.meta.type).toBe("pdf");
+    expect(pdf.meta.author).toBe("Ashish Vaswani et al.");
+    expect(pdf.meta.published).toBe("2017-06-12T17:57:34Z");
+    // An older paper whose first line is arXiv's margin stamp ("arXiv:hep-th/9711200v3 22 Jan 1998", Maldacena) is
+    // titled from the listing, not the stamp.
+    const stamped = { type: "pdf" as const, title: "arXiv:hep-th/9711200v3 22 Jan 1998", body: "x" };
+    const old = `<feed><entry><title>The Large N Limit of Superconformal Field Theories and Supergravity</title><published>1997-11-27T23:53:13Z</published><author><name>Juan M. Maldacena</name></author></entry></feed>`;
+    serve({ "https://export.arxiv.org/api/query?id_list=hep-th/9711200": { body: old, type: "application/atom+xml" } });
+    const fixed = await arxivListing("https://arxiv.org/abs/hep-th/9711200", stamped);
+    expect(fixed.title).toBe("The Large N Limit of Superconformal Field Theories and Supergravity");
+    expect(fixed.author).toBe("Juan M. Maldacena");
+    // The listing's title is XML: its escapes are read. An id arXiv can't find answers with an error entry, not a paper.
+    serve({ "https://export.arxiv.org/api/query?id_list=2101.00001": { body: `<feed><entry><title>Q&amp;A over Graphs</title><author><name>A. Writer</name></author></entry></feed>`, type: "application/atom+xml" } });
+    expect((await arxivListing("https://arxiv.org/abs/2101.00001", { ...stamped, title: "arXiv:2101.00001v1 1 Jan 2021" })).title).toBe("Q&A over Graphs");
+    serve({ "https://export.arxiv.org/api/query?id_list=2101.99999": { body: `<feed><entry><id>http://arxiv.org/api/errors#incorrect_id_format_for_2101.99999</id><title>Error</title><author><name>arXiv api core</name></author></entry></feed>`, type: "application/atom+xml" } });
+    const missing = await arxivListing("https://arxiv.org/abs/2101.99999", stamped);
+    expect([missing.title, missing.author]).toEqual([stamped.title, undefined]);
+    // No listing (offline, or arXiv down): the paper still comes in, as before.
+    serve({ "https://arxiv.org/pdf/1706.03762v7": { body: readFileSync(file("paper.pdf")), type: "application/pdf" } });
+    expect((await addSource(await tempLibrary(), "https://arxiv.org/pdf/1706.03762v7")).meta.published).toBeUndefined();
   });
 
   test("GitHub repo reads its README, relative images pointed at the repo", async () => {
@@ -331,6 +378,22 @@ describe("import coverage: web pages", () => {
     expect(b).not.toContain("\\left(\\right.");
   });
 
+  test("MathML formulas are imported once and keep the author's TeX when provided", async () => {
+    const url = "https://example.org/tile-fractions";
+    serve({ [url]: { body: web("mathml-annotations.html"), type: HTML } });
+    const { meta, body } = await addSource(await tempLibrary(), url);
+    expect(meta.title).toBe("Fractions from a bag of tiles");
+    expect(meta.author).toBe("Maya Reed");
+    expect(meta.published).toBe("2026-11-27");
+    expect(body).toContain("A bag holds four tiles of the same size.");
+    expect(body).toContain("## Drawing one tile");
+    expect(body).toContain("the chances stay the same for the next draw.");
+    expect([...body.matchAll(/\$\$(.*?)\$\$/g)].map((match) => match[1])).toEqual([
+      "\\frac{2}{4}",
+      "\\tfrac{1}{4}",
+    ]);
+  });
+
   test("a Pandoc or Quarto page's formulas: inline and on their own line, not raw TeX", async () => {
     // pandoc-math.html: written for Ore in the markup Pandoc and Quarto write (the Annotated Transformer, simulated
     // learner run 2026-11-26): each formula's TeX in a <span class="math inline|display">, with or without \( \[.
@@ -351,6 +414,36 @@ describe("import coverage: web pages", () => {
     const katex = `<p>Scale by <span class="math inline"><span class="katex"><span class="katex-mathml"><math><semantics><mrow><msqrt><msub><mi>d</mi><mi>k</mi></msub></msqrt></mrow><annotation encoding="application/x-tex">\\sqrt{d_k}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true">√dk</span></span></span> first.</p>`;
     const drawn = (await htmlToDoc(`<html><head><title>T</title></head><body><article><h1>T</h1>${words}${katex}${words}</article></body></html>`, "https://example.org/t")).markdown;
     expect(drawn).toContain("Scale by $$\\sqrt{d_k}$$ first.");
+  });
+
+  test("a Distill page's citations and footnotes stay inside their sentence", async () => {
+    // distill-inline.html: written for Ore in the markup Distill writes (Why Momentum Really Works, deep import pass
+    // 2026-11-27): <dt-cite>, <dt-fn>, <d-cite> and <d-footnote> inside a paragraph split it in three.
+    const b = (await htmlToDoc(web("distill-inline.html"), "https://distill.pub/2017/rolling/")).markdown;
+    expect(b).toContain("the usual picture of a step \\[1, 2\\]: a walker going down");
+    expect(b).toContain("on many slopes. <sup>1</sup> That is no small gain");
+    expect(b).toContain("the same thing as \\[3\\] and a note kept beside its mark, still inside one sentence");
+    expect(b).toContain("Written for Ore in the markup");
+    expect(b).toContain("both of them stop.");
+  });
+
+  test("a section's heading in a header of its own, and a worked problem boxed as a modal, are kept", async () => {
+    // section-headers.html: written for Ore in the markup Brilliant's wiki writes (Bayes' Theorem, deep import pass
+    // 2026-11-27): every <h2> sat in a <header>, which the extractor drops as the site's, and each worked problem in a
+    // box classed "problem-modal-container", which it drops as a pop-up. The page kept no heading and lost its problems.
+    const b = (await htmlToDoc(web("section-headers.html"), "https://brilliant.org/wiki/updating/")).markdown;
+    expect(b).toContain("## Counting the cases");
+    expect(b).toContain("## A test that errs");
+    expect(b).toContain("## More examples");
+    expect(b).toContain("One in ten of the town has the fever.");
+    expect(b).toContain("The answer is one in four");
+    expect(b).toContain("the last example ends here.");
+    // A section whose id is its heading's words ("more-examples") is not a "more-" box of links.
+    // The site's own header and a real pop-up stay out.
+    expect(b).not.toContain("Log in");
+    expect(b).not.toContain("Sign up to keep learning");
+    // A sign-up box classed as a modal right after the post's last paragraph is still the site's (code review).
+    expect(b).not.toContain("Get the weekly letter");
   });
 
   test("a chart the page draws with Vega (Altair) is kept as a picture where it stood; one that can't be drawn says so", async () => {
@@ -664,6 +757,20 @@ describe("import coverage: files", () => {
     expect(item.body).toStartWith('````python\n# Load the survey\nimport pandas as pd\nfence = "```"\n````');
     expect(item.body).toContain("## Cleaning the columns\nRename first, then drop the empty ones.");
     expect(item.body).toEndWith("````text\n```md\n# Report\n```\n````\n");
+  });
+
+  test("notebook: its title from a heading underlined with ===, or a first cell that is one bold line", async () => {
+    // Deep import pass 2026-11-27: Bayesian Methods for Hackers writes "Probabilistic Programming\n=====" and came in
+    // titled by its file name; Hands-On ML opens with "**Chapter 4 – Training Models**" and was titled "Setup".
+    const dir = mkdtempSync(join(tmpdir(), "ore-nb-"));
+    const nb = (cells: string[]) => JSON.stringify({ nbformat: 4, nbformat_minor: 5, metadata: {}, cells: cells.map((s) => ({ cell_type: "markdown", metadata: {}, source: s })) });
+    writeFileSync(join(dir, "ch1.ipynb"), nb(["Probabilistic Programming\n=====\nand Bayesian Methods\n\n##### Version 0.1", "Chapter 1\n======\nThe Philosophy of Bayesian Inference\n------\nA skilled programmer still finds bugs."]));
+    writeFileSync(join(dir, "ch4.ipynb"), nb(["**Chapter 4 – Training Models**", "_This notebook contains the code for chapter 4._", "# Setup\nFirst, import a few modules."]));
+    writeFileSync(join(dir, "plain.ipynb"), nb(["Some **bold** words open this cell, then more of them.", "# Real title\nText."]));
+    const lib = await tempLibrary();
+    expect((await addSource(lib, join(dir, "ch1.ipynb"))).meta.title).toBe("Probabilistic Programming");
+    expect((await addSource(lib, join(dir, "ch4.ipynb"))).meta.title).toBe("Chapter 4 – Training Models");
+    expect((await addSource(lib, join(dir, "plain.ipynb"))).meta.title).toBe("Real title");
   });
 
   test("subtitles: a timed transcript", async () => {
@@ -1096,6 +1203,30 @@ describe("import coverage: what the reader shows", () => {
     expect(item.body).toContain("![pixel](https://example.com/pixel.gif)"); // a tracking pixel isn't saved
   });
 
+  test("article video files become safe links with their poster and caption", async () => {
+    const url = "https://example.org/tank/ripples";
+    serve({
+      [url]: { body: web("article-videos.html"), type: HTML },
+      "https://example.org/tank/media/first-frame.png": { body: PNG, type: "image/png" },
+    });
+    const { meta, body } = await addSource(await tempLibrary(), url);
+    expect(meta.title).toBe("Tracking ripples in a tank");
+    expect(meta.author).toBe("Maya Reed");
+    expect(meta.published).toBe("2026-11-27");
+    expect(body).toContain("Watch the surface of a shallow tank");
+    expect(body).toContain("## What the camera records");
+    expect(body).toContain("[Video: Ripples after one stroke](https://example.org/tank/media/one-stroke.mp4)");
+    expect(body).toMatch(/!\[[^\]]*\]\(assets\/[0-9a-f]{16}\.png\)/);
+    expect(body).toContain("The first crest reaches the blue mark before any other crest.");
+    expect(body).toContain("[Video](https://example.org/films/two-strokes.webm)");
+    expect(body).toContain("[Video: Slow motion](https://example.org/tank/media/slow-motion.mp4)");
+    expect(body).toMatch(/!\[Slow motion\]\(assets\/[0-9a-f]{16}\.png\)/);
+    expect(body).toContain("[Video: Overhead camera](https://example.org/tank/media/overhead.mp4)");
+    expect(body).toMatch(/!\[Overhead camera\]\(assets\/[0-9a-f]{16}\.png\)/);
+    expect(body).toContain("Keep the camera fixed while comparing the experiments");
+    expect(body).not.toMatch(/<(?:video|source)\b|does not support the video tag|javascript:|file:/i);
+  });
+
   test("embedded videos become a link where they stood; tables become Markdown tables", async () => {
     const url = "https://example.com/lesson";
     const page = `<html><head><title>Lesson</title></head><body><article><h1>Lesson</h1><p>${text}</p>
@@ -1189,6 +1320,120 @@ describe("import coverage: what the reader shows", () => {
 });
 
 describe("import coverage: EPUB", () => {
+  test("EPUB: a note's link back to the text (\"GO TO NOTE REFERENCE IN TEXT\" under each note) is not kept as a line of text", async () => {
+    const lib = await tempLibrary();
+    const xhtml = (body: string) => `<?xml version="1.0" encoding="utf-8"?>\n<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>t</title></head><body>${body}</body></html>`;
+    const epub = zipSync({
+      mimetype: strToU8("application/epub+zip"),
+      "META-INF/container.xml": strToU8(`<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>`),
+      "OEBPS/content.opf": strToU8(`<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>River Notes</dc:title><dc:creator>Ada Learner</dc:creator></metadata>
+<manifest><item id="a" href="one.xhtml" media-type="application/xhtml+xml"/><item id="n" href="notes.xhtml" media-type="application/xhtml+xml"/></manifest>
+<spine><itemref idref="a"/><itemref idref="n"/></spine></package>`),
+      "OEBPS/one.xhtml": strToU8(xhtml(`<h1>The Delta</h1><p><span id="Phrase0">A delta grows</span> where a slow river drops its sand.</p>`)),
+      "OEBPS/notes.xhtml": strToU8(xhtml(`<div role="doc-endnotes"><h1>Notes</h1><ol class="blindnotes"><li><p><span>A delta grows</span>: see the survey of the river mouth, 1931.</p><p class="link_to_text"><a href="one.xhtml#Phrase0">GO TO NOTE REFERENCE IN TEXT</a></p></li></ol></div>`)),
+    });
+    const path = join(lib.root, "notes.epub");
+    writeFileSync(path, epub);
+    const body = (await addSource(lib, path)).body;
+    expect(body).toContain("see the survey of the river mouth, 1931.");
+    expect(body).not.toMatch(/GO TO NOTE REFERENCE/i);
+  });
+
+  test("EPUB: a book whose table of contents is a one-entry stub takes its chapter titles from its own contents page", async () => {
+    const lib = await tempLibrary();
+    const xhtml = (body: string) => `<?xml version="1.0" encoding="utf-8"?>\n<html xmlns="http://www.w3.org/1999/xhtml"><head><title>t</title></head><body>${body}</body></html>`;
+    const books = [1, 2, 3, 4, 5];
+    const epub = zipSync({
+      mimetype: strToU8("application/epub+zip"),
+      "META-INF/container.xml": strToU8(`<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>`),
+      "content.opf": strToU8(`<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="2.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Shore Sayings</dc:title><dc:creator>Ada Learner</dc:creator></metadata>
+<manifest><item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/><item id="c" href="text/contents.html" media-type="application/xhtml+xml"/>${books.map((n) => `<item id="b${n}" href="text/book${n}.html" media-type="application/xhtml+xml"/>`).join("")}</manifest>
+<spine toc="ncx"><itemref idref="c"/>${books.map((n) => `<itemref idref="b${n}"/>`).join("")}</spine></package>`),
+      "toc.ncx": strToU8(`<?xml version="1.0"?><ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1"><navMap><navPoint id="s"><navLabel><text>Start</text></navLabel><content src="titlepage.xhtml"/></navPoint></navMap></ncx>`),
+      "text/contents.html": strToU8(xhtml(`<p class="toc-title">Contents</p>${books.map((n) => `<p class="toc"><a href="book${n}.html#anchor${n}">Book ${n}</a></p>`).join("")}`)),
+      ...Object.fromEntries(books.map((n) => [`text/book${n}.html`, strToU8(xhtml(`<p class="ct"><a id="anchor${n}"></a>Book ${n}</p><p class="indent">The tide keeps its own hours on shore number ${n}, whatever the clock says.</p>`))])),
+    });
+    const path = join(lib.root, "shore.epub");
+    writeFileSync(path, epub);
+    const body = (await addSource(lib, path)).body;
+    for (const n of books) expect(body).toMatch(new RegExp(`^# Book ${n}$`, "m"));
+  });
+
+  test("EPUB: authors in a library manager's sort form are named as on the cover, a tool's \"Unknown\" is no author, and a tab escaped twice is a space", async () => {
+    const { authorList: bookAuthor } = await import("../src/ingest/check.ts");
+    expect(bookAuthor(["Lovett, Marsha C.;Bridges, Michael W.;DiPietro, Michele"])).toBe("Marsha C. Lovett, Michael W. Bridges, Michele DiPietro");
+    expect(bookAuthor(["Unknown"])).toBeUndefined();
+    expect(bookAuthor(["Marcus Aurelius", "Gregory Hays"])).toBe("Marcus Aurelius, Gregory Hays");
+    // Two names in one creator, or a name with a suffix, are left as they are.
+    expect(bookAuthor(["Peter Brown, Henry Roediger"])).toBe("Peter Brown, Henry Roediger");
+    expect(bookAuthor(["Martin Luther King, Jr."])).toBe("Martin Luther King, Jr.");
+    // A PDF's Author field is free text: two surnames stay two people; an initial or a ";" says it is a sort form.
+    expect(bookAuthor(["Strunk, White"], { field: true })).toBe("Strunk, White");
+    expect(bookAuthor(["Brewer, William F."], { field: true })).toBe("William F. Brewer");
+    // A long Chinese or Japanese title with a number in it is a title, not an export link's id.
+    const { cleanTitle } = await import("../src/ingest/check.ts");
+    expect(cleanTitle("機械学習のための数学入門第2版ベクトルと行列から始める確率統計")).toBe("機械学習のための数学入門第2版ベクトルと行列から始める確率統計");
+    expect(cleanTitle("1diPCNuI9me_eHeGoEPVRpWwr41NDF4ts?format=pdf")).toBeUndefined();
+    const lib = await tempLibrary();
+    const epub = zipSync({
+      mimetype: strToU8("application/epub+zip"),
+      "META-INF/container.xml": strToU8(`<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>`),
+      "content.opf": strToU8(`<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="2.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Four Habits</dc:title><dc:creator>Unknown</dc:creator></metadata><manifest><item id="a" href="a.html" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="a"/></spine></package>`),
+      "a.html": strToU8(`<html xmlns="http://www.w3.org/1999/xhtml"><body><h1>Habits</h1><p class="x07-List-Numbered-First">&amp;#9;1.&amp;#9;Accept only what is true.</p><p>Write &amp;#9; in HTML for a tab.</p></body></html>`),
+    });
+    const path = join(lib.root, "habits.epub");
+    writeFileSync(path, epub);
+    const item = await addSource(lib, path);
+    expect(item.meta.author).toBeUndefined();
+    expect(item.body).toContain("1\\. Accept only what is true.");
+    expect(item.body).toContain("Write &#9; in HTML for a tab.");
+  });
+
+  test("EPUB: a figure's caption set as a heading (O'Reilly's <h6>Figure 1-5. …</h6>) stays a line under its picture, out of the outline", async () => {
+    const lib = await tempLibrary();
+    const epub = zipSync({
+      mimetype: strToU8("application/epub+zip"),
+      "META-INF/container.xml": strToU8(`<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>`),
+      "content.opf": strToU8(`<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Tide Models</dc:title><dc:creator>Ada Learner</dc:creator></metadata><manifest><item id="a" href="ch01.html" media-type="application/xhtml+xml"/><item id="i" href="assets/tide.png" media-type="image/png"/></manifest><spine><itemref idref="a"/></spine></package>`),
+      "ch01.html": strToU8(`<html xmlns="http://www.w3.org/1999/xhtml"><body><section><h1>Tides</h1><p>Two highs a day on most coasts.</p><figure><div class="figure" id="f1"><img alt="A curve" src="assets/tide.png"/><h6><span class="label">Figure 1-1. </span>Water height over one day.</h6></div></figure><h2>Spring tides</h2><p>The biggest come with a new moon.</p></section></body></html>`),
+      "assets/tide.png": readFileSync(join(FIX, "files/screenshot.png")),
+    });
+    const path = join(lib.root, "tides.epub");
+    writeFileSync(path, epub);
+    const body = (await addSource(lib, path)).body;
+    expect(body).toMatch(/^Figure 1-1\. Water height over one day\.$/m);
+    expect(body).not.toMatch(/^#+ Figure/m);
+    expect(body).toMatch(/^## Spring tides$/m);
+  });
+
+  test("EPUB: chapter titles the book sets as styled paragraphs, not headings, become headings from its table of contents (29 of 184 books in the corpus run had no outline)", async () => {
+    const lib = await tempLibrary();
+    const xhtml = (body: string) => `<?xml version="1.0" encoding="utf-8"?>\n<html xmlns="http://www.w3.org/1999/xhtml"><head><title>t</title></head><body>${body}</body></html>`;
+    const epub = zipSync({
+      mimetype: strToU8("application/epub+zip"),
+      "META-INF/container.xml": strToU8(`<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>`),
+      "OEBPS/content.opf": strToU8(`<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="2.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>River Notes</dc:title><dc:creator>Ada Learner</dc:creator></metadata>
+<manifest><item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/><item id="a" href="text/part1.html" media-type="application/xhtml+xml"/><item id="b" href="text/part2.html" media-type="application/xhtml+xml"/></manifest>
+<spine toc="ncx"><itemref idref="a"/><itemref idref="b"/></spine></package>`),
+      "OEBPS/toc.ncx": strToU8(`<?xml version="1.0"?><ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1"><navMap>
+<navPoint id="n1"><navLabel><text>1 Reading the Current</text></navLabel><content src="text/part1.html"/>
+<navPoint id="n2"><navLabel><text>Eddies</text></navLabel><content src="text/part1.html#eddies"/></navPoint></navPoint>
+<navPoint id="n3"><navLabel><text>Book 2</text></navLabel><content src="text/part2.html#_idTextAnchor020"/></navPoint>
+</navMap></ncx>`),
+      "OEBPS/text/part1.html": strToU8(xhtml(`<p class="cn">1</p><p class="ct">Reading the Current</p><p class="indent">A river moves faster in the middle than near its banks, where the bed slows it.</p><p class="sub" id="eddies">Eddies</p><p class="indent">Behind a rock the water turns back on itself and rests.</p>`)),
+      "OEBPS/text/part2.html": strToU8(xhtml(`<div class="frame"><p class="ct"><a id="_idTextAnchor020"></a>Book 2</p><p class="indent">Book 2 opens at the river's mouth, where the current meets the tide.</p></div>`)),
+    });
+    const path = join(lib.root, "river.epub");
+    writeFileSync(path, epub);
+    const body = (await addSource(lib, path)).body;
+    expect(body).toMatch(/^# Reading the Current$/m);
+    expect(body).toMatch(/^## Eddies$/m);
+    expect(body).toMatch(/^# Book 2$/m);
+    // A line that only mentions a title is left as it is.
+    expect(body).toMatch(/^Book 2 opens at the river's mouth/m);
+    expect(body).not.toMatch(/^#+ 1$/m);
+  });
+
   // make-study-epubs.ts: plates.epub (a cover page whose picture is missing, a missing figure, plate pages) and one
   // two-chapter book as made, reordered and with a heading reworded.
   const chapterOf = (body: string, n: number) => body.split(/<!-- chapter \d+ -->/)[n]!.match(/^# .+/m)?.[0];
@@ -1278,10 +1523,36 @@ describe("import coverage: EPUB", () => {
     const [front, text] = item.body.split(FRONT_END);
     for (const kept of ["TIDE TABLES FOR BEGINNERS", "All rights reserved.", "ISBN 978-0-00-000000-2", "CONTENTS"]) expect(front).toContain(kept);
     // The text starts early, on a two-line note: it is the author's, so it shows.
-    expect(text).toMatch(/^\n\n<!-- chapter 4 -->\n\nA NOTE TO THE READER\n\nRead chapter 1 with a real tide table open beside you\./);
+    expect(text).toMatch(/^\n\n<!-- chapter 4 -->\n\n# A NOTE TO THE READER\n\nRead chapter 1 with a real tide table open beside you\./);
     expect(text).toContain("READING THE TABLE");
     // The copyright page at the back of the book is not front matter: it stays where it is, as the back matter.
     expect(text).toMatch(/<!-- back matter -->\n\n<!-- chapter 6 -->\n\nCopyright © 2019 by Ada Learner\. All rights reserved\.\n$/);
+  });
+
+  test("EPUB: lines the book marks as headings but styles smaller than its text and not bold (a program's lines set apart) stay lines, not headings", async () => {
+    const lib = await tempLibrary();
+    const xhtml = (body: string) => `<?xml version="1.0" encoding="utf-8"?>\n<html xmlns="http://www.w3.org/1999/xhtml"><head><title>t</title><link href="../styles/book.css" rel="stylesheet" type="text/css"/></head><body>${body}</body></html>`;
+    const epub = zipSync({
+      mimetype: strToU8("application/epub+zip"),
+      "META-INF/container.xml": strToU8(`<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>`),
+      "OEBPS/content.opf": strToU8(`<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Ferry Logic</dc:title><dc:creator>Ada Learner</dc:creator></metadata>
+<manifest><item id="css" href="styles/book.css" media-type="text/css"/><item id="one" href="xhtml/one.xhtml" media-type="application/xhtml+xml"/><item id="two" href="xhtml/two.xhtml" media-type="application/xhtml+xml"/></manifest>
+<spine><itemref idref="one"/><itemref idref="two"/></spine></package>`),
+      "OEBPS/styles/book.css": strToU8(`h1 { font-size: 1.6em; }\nh1.small-line {\n\tfont-size:0.708em;\n\tfont-weight:normal;\n}\nh2.subhead { font-size: 0.9em; font-weight: bold; }`),
+      "OEBPS/xhtml/one.xhtml": strToU8(xhtml(`<h1>The Ferry Puzzle</h1><p>A planner writes the puzzle down like this:</p><h1 class="small-line">START:</h1><h1 class="small-line">NEAR-SHORE = [2 GOATS, 1 RAFT]</h1><p>Each line names what a shore holds.</p><h2 class="subhead">Moving the raft</h2><p>The raft carries one goat at a time.</p>`)),
+      "OEBPS/xhtml/two.xhtml": strToU8(xhtml(`<h1 class="small-line">After the Crossing</h1><p>Both goats wait on the far shore.</p>`)),
+    });
+    const path = join(lib.root, "ferry.epub");
+    writeFileSync(path, epub);
+    const body = (await addSource(lib, path)).body;
+    expect(body).toMatch(/^# The Ferry Puzzle$/m);
+    expect(body).toMatch(/^START:$/m);
+    expect(body).toMatch(/^NEAR-SHORE = \\\[2 GOATS, 1 RAFT\\\]$/m);
+    expect(body).not.toMatch(/^#+ (?:START|NEAR-SHORE)/m);
+    // A small heading the book sets in bold is still a heading.
+    expect(body).toMatch(/^## Moving the raft$/m);
+    // A page's opening heading names the page, however small the book sets it (a book's endnote heads).
+    expect(body).toMatch(/^# After the Crossing$/m);
   });
 
   test("EPUB: an introduction between the title page and the copyright page shows, read by its heading over a paragraph, though its heading is marked \"title\" and the book's start-reading mark points at the title page", async () => {
@@ -1327,6 +1598,69 @@ describe("import coverage: EPUB", () => {
     expect(item.body).not.toContain("Endnotes");
     expect(item.body).not.toContain("↩");
     expect(item.body.match(/<!-- chapter/g)).toHaveLength(2);
+  });
+
+  // make-deep-epubs.ts: the books the deep import pass found broken (2026-11-27).
+  test("EPUB: a comic's picture pages before its first page of words are the book, not a title plate", async () => {
+    const item = await addSource(await tempLibrary(), file("comic.epub"));
+    expect(images(item.body).map((i) => i.alt)).toEqual(["Page 1", "Page 2", "Page 3", "Page 4"]);
+    expect(item.body.indexOf("![Page 4]")).toBeLessThan(item.body.indexOf("# Afterword"));
+    expect(item.body).not.toContain("![Cover]");
+  });
+
+  test("EPUB: a fixed-layout picture book, its pages listed as pictures, comes in as its pictures", async () => {
+    const item = await addSource(await tempLibrary(), file("picture-book.epub"));
+    expect(images(item.body)).toHaveLength(3);
+    expect(item.meta.title).toBe("Night Garden");
+  });
+
+  test("EPUB: an example in <pre> with no <code> is a code block, and the prose after it stays", async () => {
+    const item = await addSource(await tempLibrary(), file("code-book.epub"));
+    expect(item.body).toContain("```\nfor i in range(3):\n    print(i < 2)\n```\n\nThe loop prints three lines.");
+    expect(item.body).toContain("```\n<p>Hello</p>\n<!-- a comment -->\n```\n\nThe page shows one paragraph.");
+  });
+
+  test("EPUB: a package file that writes its elements with a prefix (opf:item) is read", async () => {
+    const item = await addSource(await tempLibrary(), file("prefixed-opf.epub"));
+    expect(item.meta.title).toBe("Prefixed Package");
+    expect(item.body).toContain("The package names every element with a prefix.");
+    expect(item.body).toContain("The second chapter follows the first.");
+  });
+
+  test("EPUB: a reference to an <aside epub:type=\"note\"> becomes a footnote", async () => {
+    const item = await addSource(await tempLibrary(), file("note-book.epub"));
+    expect(item.body).toContain("The river floods each spring.[^1] The town moved uphill.");
+    expect(item.body).toContain("[^1]: Records begin in 1820.");
+  });
+
+  test("EPUB: MathML comes in as formulas, from its TeX where the book gives it", async () => {
+    const item = await addSource(await tempLibrary(), file("math-book.epub"));
+    expect(item.body).toContain("Half is $$\\frac{1}{2}$$ of a whole.");
+    expect(item.body).toContain("$$\nx^2 + \\sqrt{y}\n$$");
+    expect(item.body).toContain("$$\n\\sum_{i = 1}^n a_i \\le \\alpha\n$$");
+    expect(item.body).not.toContain("12 of a whole");
+    // Text inside a formula keeps TeX's own characters from breaking it (code review).
+    const math = (m: string) => mathmlToTex(parseHTML(`<math>${m}</math>`).document.querySelector("math") as unknown as Element);
+    expect(math("<mtext>50% off, $5 &amp; #1</mtext>")).toBe("\\text{50\\% off, \\$5 \\& \\#1}");
+    expect(math("<mi>~</mi><mo>^</mo>")).toBe("\\sim \\hat{}");
+  });
+
+  test("EPUB: a table keeps the pictures in its cells, and verse laid out in a table keeps its lines", async () => {
+    const item = await addSource(await tempLibrary(), file("table-book.epub"));
+    expect(item.body).toMatch(/\| Visits \| !\[up\]\(assets\/[0-9a-f]{16}\.png\) \|/);
+    expect(item.body).toMatch(/Who keeps the gate tonight\? {2}\nThe wind, my lord, and I\. {2}\nThen bar it well, {2}\nand sleep beside it\./);
+  });
+
+  test("EPUB: a book with no text Ore can read says what to do next, not only a guess at DRM", async () => {
+    const lib = await tempLibrary();
+    const path = join(lib.root, "empty.epub");
+    writeFileSync(path, zipSync({
+      mimetype: strToU8("application/epub+zip"),
+      "META-INF/container.xml": strToU8(`<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="c.opf" media-type="application/oebps-package+xml"/></rootfiles></container>`),
+      "c.opf": strToU8(`<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>E</dc:title></metadata><manifest><item id="a" href="a.xhtml" media-type="application/xhtml+xml"/></manifest><spine><itemref idref="a"/></spine></package>`),
+      "a.xhtml": strToU8(`<html xmlns="http://www.w3.org/1999/xhtml"><body><p> </p></body></html>`),
+    }));
+    await expect(addSource(lib, path)).rejects.toThrow(/DRM-free copy|PDF/);
   });
 });
 
@@ -1463,9 +1797,10 @@ describe("import coverage: from the browser tab", () => {
 // Phase 3 of D96: scanned PDFs and screenshots read with the Mac's text recognition. A stand-in
 // helper (ORE_OCR) replays what Vision reads from the saved image, so this runs anywhere.
 describe("import coverage: text recognition", () => {
-  const helper = (json: string) => {
+  const helper = (json: string, page?: number) => {
     const bin = join(mkdtempSync(join(tmpdir(), "ore-ocr-bin-")), "ocr");
-    writeFileSync(bin, `#!/bin/sh\ncat '${json}'\n`);
+    const select = page === undefined ? "" : `test "$#" -eq 2 && test "$2" = ${page} || exit 1\n`;
+    writeFileSync(bin, `#!/bin/sh\n${select}cat '${json}'\n`);
     chmodSync(bin, 0o755);
     return bin;
   };
@@ -1488,10 +1823,112 @@ describe("import coverage: text recognition", () => {
     expect(item.body).toContain("## The testing effect\n\nRetrieving a memory makes it stronger than reading it again. Quiz yourself before you feel ready.");
   });
 
+  test("a photo with mostly low-confidence text keeps the image and the words, under a line that says to check them", async () => {
+    const ocr = process.env.ORE_OCR;
+    const path = file("herodotus-photo.jpg");
+    // Public-domain Tales from Herodotus, printed page 18 (Internet Archive).
+    // The replay is Vision's own reading of it on macOS 27 (2026-11-28): 3 lines scored 1, 11 at 0.5, 5 at 0.3.
+    process.env.ORE_OCR = helper(file("herodotus-photo.ocr.json"));
+    try {
+      const item = await addSource(await tempLibrary(), path);
+      const img = item.body.match(/^!\[\]\((assets\/[0-9a-f]{16}\.jpg)\)\n\n/)?.[1];
+      expect(img).toBeDefined();
+      expect(readFileSync(join(item.dir, img!))).toEqual(readFileSync(path));
+      expect(readFileSync(join(item.dir, "source.jpg"))).toEqual(readFileSync(path));
+      expect(item.body.slice(item.body.indexOf("\n\n") + 2)).toStartWith(`${UNSURE}\n\n`);
+      expect(item.body).toContain("TALES FROM HERODOTUS");
+      expect(item.meta.title).toBe("herodotus-photo");
+    } finally {
+      process.env.ORE_OCR = ocr;
+    }
+  });
+
   test("a scanned PDF is read page by page, titled by its first heading", async () => {
     const item = await addSource(await tempLibrary(), file("scan.pdf"));
     expect(item.meta).toMatchObject({ type: "pdf", title: "The testing effect" });
     expect(item.body).toStartWith("<!-- page 1 -->\n\n## The testing effect\n\nRetrieving a memory");
+  });
+
+  test("a scanned PDF decodes its JPEG 2000 images and JBIG2 masks", async () => {
+    // Public-domain Laplace excerpt from an Internet Archive scan. Each page has two JPEG 2000
+    // images, with the foreground using a JBIG2 mask to show the ink over the paper.
+    const task = openPdf(readFileSync(file("laplace-scan-pages19-20.pdf")));
+    try {
+      const pdf = await task.promise;
+      expect(pdf.numPages).toBe(2);
+      for (let n = 1; n <= pdf.numPages; n++) {
+        const page = await pdf.getPage(n);
+        const ops = await page.getOperatorList();
+        const images = await Promise.all(ops.fnArray.flatMap((op, i) => {
+          if (op !== OPS.paintImageXObject) return [];
+          const [id] = ops.argsArray[i];
+          const objs = id.startsWith("g_") ? page.commonObjs : page.objs;
+          return new Promise<{ data: Uint8Array | Uint8ClampedArray } | null>((resolve) => objs.get(id, resolve));
+        }));
+        expect(images.map((image) => image?.data.length ?? 0)).toEqual([628 * 1015 * 3, 1882 * 3043 * 4]);
+        const foreground = images[1]!.data;
+        expect(foreground.some((alpha, i) => i % 4 === 3 && alpha === 0)).toBe(true);
+        expect(foreground.some((alpha, i) => i % 4 === 3 && alpha === 255)).toBe(true);
+      }
+    } finally {
+      await task.destroy();
+    }
+  });
+
+  test("PDF: a scanned page between text pages is read in place", async () => {
+    const lib = await tempLibrary();
+    const ocr = process.env.ORE_OCR;
+    process.env.ORE_OCR = helper(file("screenshot.ocr.json"), 2);
+    const item = await addSource(lib, file("mixed-scan.pdf")).finally(() => {
+      process.env.ORE_OCR = ocr;
+    });
+    expect(item.meta).toMatchObject({ type: "pdf", title: "Practice over time", author: "Ada Lovelace" });
+    const pages = item.body.trim().split(/(?=<!-- page \d+ -->)/);
+    expect(pages).toEqual([
+      expect.stringContaining("<!-- page 1 -->\n\n## Before practice\n\nPick one idea you want to remember"),
+      expect.stringContaining("<!-- page 2 -->\n\n## The testing effect\n\nRetrieving a memory makes it stronger than reading it again. Quiz yourself before you feel ready."),
+      expect.stringContaining("<!-- page 3 -->\n\n## After practice\n\nCheck your answer against the source"),
+    ]);
+    expect(images(item.body)).toEqual([]);
+  });
+
+  test("PDF: a scanned page stored as strips is read; a full-page figure with its own caption is not (code review of #582)", async () => {
+    const lib = await tempLibrary();
+    const ocr = process.env.ORE_OCR;
+    // The stand-in answers only for page 2: asked for page 3 as well, it fails, and the import says so.
+    process.env.ORE_OCR = helper(file("screenshot.ocr.json"), 2);
+    const item = await addSource(lib, file("scan-strips.pdf")).finally(() => {
+      process.env.ORE_OCR = ocr;
+    });
+    expect(item.body).toContain("<!-- page 2 -->\n\n## The testing effect\n\nRetrieving a memory makes it stronger");
+    expect(item.body).not.toContain(SCAN_UNREAD);
+    expect(item.body).toContain("Figure 1: a diagram");
+  });
+
+  test("PDF: a scanned page that recognition finds no words on says so (code review of #582)", async () => {
+    const lib = await tempLibrary();
+    const ocr = process.env.ORE_OCR;
+    const empty = join(mkdtempSync(join(tmpdir(), "ore-ocr-")), "empty.json");
+    writeFileSync(empty, JSON.stringify({ pages: [{ lines: [] }] }));
+    process.env.ORE_OCR = helper(empty, 2);
+    const item = await addSource(lib, file("mixed-scan.pdf")).finally(() => {
+      process.env.ORE_OCR = ocr;
+    });
+    expect(item.body).toContain(`<!-- page 2 -->\n\n${SCAN_UNREAD}`);
+  });
+
+  test("PDF: a scanned page between text pages whose words can't be read (no recognizer, as on the iPhone) says so, and the rest comes in", async () => {
+    const lib = await tempLibrary();
+    const ocr = process.env.ORE_OCR;
+    const broken = join(mkdtempSync(join(tmpdir(), "ore-ocr-bin-")), "ocr");
+    writeFileSync(broken, "#!/bin/sh\nexit 1\n");
+    chmodSync(broken, 0o755);
+    process.env.ORE_OCR = broken;
+    const item = await addSource(lib, file("mixed-scan.pdf")).finally(() => {
+      process.env.ORE_OCR = ocr;
+    });
+    expect(item.body).toContain(`<!-- page 2 -->\n\n${SCAN_UNREAD}`);
+    expect(item.body).toContain("## After practice");
   });
 
   test("an image with no text is refused", async () => {
@@ -1570,6 +2007,27 @@ describe("import coverage: audio and podcasts", () => {
     }
   });
 
+  test("an audio file's own date tags (ID3's year and day) come in as its date (deep import pass)", async () => {
+    // chaptered.mp3's sound under a new ID3v2.3 tag: a title, TYER 2026 and TDAT 2711 (day and month).
+    const src = new Uint8Array(readFileSync(join(FIX, "audio", "chaptered.mp3")));
+    const syncsafe = (b: Uint8Array) => ((b[6]! & 127) << 21) | ((b[7]! & 127) << 14) | ((b[8]! & 127) << 7) | (b[9]! & 127);
+    const frame = (id: string, text: string) => {
+      const f = new Uint8Array(11 + text.length);
+      f.set(strToU8(id));
+      new DataView(f.buffer).setUint32(4, text.length + 1);
+      f.set(strToU8(text), 11);
+      return f;
+    };
+    const frames = [frame("TIT2", "Field Notes"), frame("TYER", "2026"), frame("TDAT", "2711")];
+    const n = frames.reduce((s, f) => s + f.length, 0);
+    const tag = new Uint8Array([0x49, 0x44, 0x33, 3, 0, 0, (n >> 21) & 127, (n >> 14) & 127, (n >> 7) & 127, n & 127]);
+    const f = join(mkdtempSync(join(tmpdir(), "ore-mp3-")), "notes.mp3");
+    writeFileSync(f, Buffer.concat([tag, ...frames, src.subarray(10 + syncsafe(src))]));
+    const item = await addSource(await tempLibrary(), f);
+    expect(item.meta.title).toBe("Field Notes");
+    expect(item.meta.published).toBe("2026-11-27");
+  });
+
   test("an audio link is titled by its own file name, not where it redirects", async () => {
     const url = "https://www.buzzsprout.com/123/episodes/17456166-travel-with-kids.mp3";
     globalThis.fetch = (async () => {
@@ -1622,13 +2080,15 @@ describe("import coverage: audio and podcasts", () => {
   test("an Apple Podcasts episode: its audio through Apple's lookup, titled as the episode", async () => {
     const audio = "https://traffic.megaphone.fm/HSW1.mp3";
     serve({
-      "https://itunes.apple.com/lookup?id=1545953110&entity=podcastEpisode&limit=200": { body: JSON.stringify({ results: [{ wrapperType: "track", trackId: 1545953110 }, { trackId: 1000560140000, episodeUrl: "https://traffic.megaphone.fm/OTHER.mp3", trackName: "Another episode" }, { trackId: 1000560143046, episodeUrl: audio, trackName: "Master your sleep", collectionName: "Huberman Lab", releaseDate: "2021-01-11T08:00:00Z" }] }), type: "application/json" },
+      "https://itunes.apple.com/lookup?id=1545953110&entity=podcastEpisode&limit=200": { body: JSON.stringify({ results: [{ wrapperType: "track", trackId: 1545953110 }, { trackId: 1000560140000, episodeUrl: "https://traffic.megaphone.fm/OTHER.mp3", trackName: "Another episode" }, { trackId: 1000560143046, episodeUrl: audio, trackName: "Master your sleep", collectionName: "Huberman Lab", releaseDate: "2021-01-11T08:00:00Z", description: "How light, temperature and timing set your sleep.\nTools: morning light, a cool room." }] }), type: "application/json" },
       [audio]: { body: new Uint8Array(4096), type: "audio/mpeg" },
     });
     const url = "https://podcasts.apple.com/us/podcast/master-your-sleep/id1545953110?i=1000560143046&uo=4";
     const item = await addSource(await tempLibrary(), url);
     expect(item.meta).toMatchObject({ title: "Master your sleep", author: "Huberman Lab", published: "2021-01-11T08:00:00Z", url });
     expect(item.body).toContain("[01:00] Thanks for listening.");
+    // Its show notes, as a video's description comes in (deep import pass).
+    expect(item.body).toMatch(/## From the description\n\nHow light, temperature and timing set your sleep\. {2}\nTools: morning light, a cool room\.\n$/);
   });
 
   test("an episode on Apple Podcasts older than the lookup's last 200 is found in the show's own feed (F62)", async () => {
@@ -1799,6 +2259,57 @@ describe("import coverage: audio and podcasts", () => {
     asEpisode(await addSource(await tempLibrary(), EPISODE));
   });
 
+  // F754: the episode has a root-level slug and links to both audio and video.
+  test("a podcast host's episode with audio and video downloads keeps its audio and timed transcript", async () => {
+    const url = "https://podcasts.ox.ac.uk/probability-puzzle";
+    const audio = "https://media.podcasts.ox.ac.uk/conted/2014-MT-emergent-multiverse/2014-11-22_wallace_probability_puzzle.mp3";
+    const html = readFileSync(join(FIX, "audio", "oxford-episode-page.html"), "utf8");
+    const recording = readFileSync(join(FIX, "audio", "chaptered.mp3"));
+    serve({ [url]: { body: html, type: HTML }, [audio]: { body: recording, type: "audio/mpeg" } });
+    const item = await addSource(await tempLibrary(), url);
+    expect(item.meta).toMatchObject({ title: "The Probability Puzzle", url });
+    expect(audioOf(item)).toMatchObject({ file: join(item.dir, "source.mp3") });
+    expect(item.body).toContain("[00:00] Welcome back to the show.");
+    expect(item.body.trimEnd()).toEndWith("[01:00] Thanks for listening.");
+    expect(readFileSync(join(item.dir, "source.mp3"))).toEqual(recording);
+    expect(readFileSync(join(item.dir, "transcript.vtt"), "utf8")).toBe(VTT);
+    expect(readFileSync(join(item.dir, "page.html"), "utf8")).toBe(html);
+    expect(hasPageText(item)).toBe(true);
+  });
+
+  test("episode pages under a compound podcast path keep their own titles, audio and transcripts (F904)", async () => {
+    const lib = await tempLibrary();
+    const host = "https://www.spanishpodcast.org";
+    const recording = Buffer.alloc(4096);
+    for (const [id, file, title] of [
+      [216, "216paella.mp3", "La paella es deliciosa o está deliciosa"],
+      [215, "215soyfeliz.mp3", "Soy feliz y estoy feliz"],
+    ] as const) {
+      const url = `${host}/podcasts_con_transcripcion/${id}t.html`;
+      const audio = `${host}/archivos/episodios/EP${id}/${file}`;
+      const html = readFileSync(join(FIX, "audio", `spanishpodcast-${id}.html`), "utf8");
+      serve({ [url]: { body: html, type: HTML }, [audio]: { body: recording, type: "audio/mpeg" } });
+      const item = await addSource(lib, url);
+      expect(audioOf(item)).toMatchObject({ file: join(item.dir, "source.mp3") });
+      expect(item.meta).toMatchObject({ title, url });
+      expect(item.body).toBe(heard);
+      expect(readFileSync(join(item.dir, "source.mp3"))).toEqual(recording);
+      expect(readFileSync(join(item.dir, "transcript.vtt"), "utf8")).toBe(VTT);
+      expect(readFileSync(join(item.dir, "page.html"), "utf8")).toBe(html);
+      expect(hasPageText(item)).toBe(true);
+    }
+  });
+
+  test("an episode takes its nearest heading before the player", () => {
+    const html = readFileSync(join(FIX, "audio", "spanishpodcast-216.html"), "utf8")
+      .replace('<h2 class="title">', '<h2>Latest episodes</h2><h2 class="title">')
+      .replace("</audio>", "</audio><h2>Transcript</h2>");
+    const url = "https://www.spanishpodcast.org/podcasts_con_transcripcion/216t.html";
+    expect(episodeHeading(html, url, "Español Podcast / Spanishpodcast |")).toBe("La paella es deliciosa o está deliciosa");
+    const flat = `<html><body><h1><a href="/">Spanish Podcast</a></h1><h2>A good night's sleep</h2><audio></audio><h2>Show notes</h2></body></html>`;
+    expect(episodeHeading(flat, url, "Spanish Podcast")).toBe("A good night's sleep");
+  });
+
   test("an episode page added from the browser tab comes in as its episode too", async () => {
     serve({ [MEGAPHONE]: { body: new Uint8Array(4096), type: "audio/mpeg" } });
     asEpisode(await addTab(await tempLibrary(), { tab: { browser: "Safari", url: EPISODE, title: "x", html: episodePage } }));
@@ -1947,7 +2458,10 @@ describe("import coverage: audio and podcasts", () => {
       "https://news.test/2026/11/read-aloud": page(`<meta property="og:type" content="article"><meta property="og:audio" content="https://news.test/read-aloud.mp3">`),
       "https://news.test/2026/11/graph": page(ld({ "@graph": [{ "@type": "NewsArticle", headline: "Storm season" }, { "@type": "AudioObject", contentUrl: "https://news.test/graph.mp3" }] })),
       "https://news.test/2026/11/storm-season": page(ld({ "@type": "NewsArticle", audio: { "@type": "AudioObject", contentUrl: "https://news.test/nested.mp3" } }), `<audio controls src="/clips/mayor.mp3"></audio>`),
+      "https://news.test/storm-download": page("", `<a href="/clips/mayor.mp3">Download the clip</a>`),
       "https://show.test/podcasts/": page("", `<audio src="https://cdn.show.test/latest.mp3"></audio>`),
+      "https://podcasts.show.test/": page("", `<a href="/latest.mp3">Download the latest episode</a>`),
+      "https://podcast.show.test/series/workshop": page("", `<a href="/first.mp3">First episode</a><a href="/second.mp3">Second episode</a>`),
       "https://show.test/podcast/playlist": page("", `<iframe src="https://player.megaphone.fm/playlist/ABC1234567"></iframe>`),
       "https://show.test/episodes/video-19": page(ld({ "@type": "PodcastEpisode", associatedMedia: { "@type": "MediaObject", contentUrl: "https://cdn.show.test/19.mp4" } })),
     };
@@ -1969,6 +2483,45 @@ describe("import coverage: audio and podcasts", () => {
       expect([u, audioOf(item), existsSync(join(item.dir, "source.html"))]).toEqual([u, null, true]);
     }
     expect(fetched.filter((u) => /\.(mp3|m4a|mp4)(?:\?|$)/.test(u) && !/cdn\.(radio|show)\.test\/(17|sleep|18)/.test(u))).toEqual([]);
+  });
+
+  test("a podcast industry news story with one embedded clip stays an article", async () => {
+    const url = "https://news.test/podcast-industry/ad-revenue-falls";
+    const html = web("podcast-industry.html");
+    serve({
+      [url]: { body: html, type: HTML },
+      "https://news.test/clips/interview.mp3": { body: Buffer.alloc(4096), type: "audio/mpeg" },
+    });
+    const item = await addSource(await tempLibrary(), url);
+    expect(audioOf(item)).toBeNull();
+    expect(item.meta).toMatchObject({ title: "Ad revenue falls", author: "Mara Reed", published: "2026-11-20", url });
+    expect(item.body).toContain("Independent producers reported a drop");
+    expect(item.body).toContain("## What changed this quarter");
+    expect(item.body).toContain("/clips/interview.mp3");
+    expect(item.body).toContain("`revenue / slots`");
+    expect(item.body).toContain("Producers expect bookings to recover in January.");
+    expect(readFileSync(join(item.dir, "source.html"), "utf8")).toBe(html);
+  });
+
+  test("a compound episode path needs a named episode and one audio player", () => {
+    const url = "https://show.test/episodes-with-transcripts/good-sleep";
+    const audio = `<audio src="/sleep.mp3"></audio>`;
+    const named = ld({ "@type": "PodcastEpisode", name: "A good night's sleep" });
+    const titled = `<title>Episode 12: A good night's sleep</title>`;
+    const file = "https://show.test/sleep.mp3";
+    expect(pageAudio(page(named, audio), url)).toBe(file);
+    expect(pageAudio(`<html><head>${titled}</head><body>${audio}</body></html>`, url)).toBe(file);
+    expect(pageAudio(page(named, `${audio}<video src="/sleep.mp4"></video>`), url)).toBeUndefined();
+    expect(pageAudio(page(named, audio), "https://show.test/episodes-with-transcripts/")).toBeUndefined();
+    expect(pageAudio(page(named, audio), "https://show.test/latest-podcasts/good-sleep")).toBeUndefined();
+  });
+
+  test("a download link is an episode's recording only beside its video twin: a series page's lone MP3 link, or a story's clip under /podcasts/, stays the page", () => {
+    const twin = `<a href="https://media.pod.test/talk.mp4">Video</a><a href="https://media.pod.test/talk.mp3">Audio</a>`;
+    expect(pageAudio(twin, "https://podcasts.pod.test/talk")).toBe("https://media.pod.test/talk.mp3");
+    const lone = `<p>Lectures.</p><a href="https://media.pod.test/latest.mp3">Download latest (MP3)</a>`;
+    expect(pageAudio(lone, "https://podcasts.pod.test/series/lectures")).toBeUndefined();
+    expect(pageAudio(lone, "https://news.test/podcasts/a-story")).toBeUndefined();
   });
 
   test("one episode under two addresses is one audio; a show's og:type is not an episode's; player pages hear any audio type and a Megaphone player", async () => {
@@ -2101,7 +2654,24 @@ describe("import coverage: videos heard from their sound", () => {
     expect(item.meta).toMatchObject({ type: "article", title: "Week 3 lecture" });
     expect(item.body).toBe("[00:00] Testing yourself beats rereading.\n\n[01:00] Teachers can quiz every week.\n");
     expect(readFileSync(join(dir, "args"), "utf8").trim()).toBe(f);
-    expect(existsSync(join(item.dir, "source.mov"))).toBe(false);
+    expect(statSync(join(item.dir, "source.mov")).size).toBe(300 * 1024 * 1024);
+  });
+
+  test("a video file keeps its original beside its transcript, so one added from the inbox isn't lost (Tyler 2026-11-27)", async () => {
+    const lib = await tempLibrary();
+    mkdirSync(paths.inbox(lib), { recursive: true });
+    const f = join(paths.inbox(lib), "Lab demo.mp4");
+    writeFileSync(f, "the video's own bytes");
+    const item = await addSource(lib, f);
+    expect(existsSync(f)).toBe(false);
+    expect(readFileSync(join(item.dir, "source.mp4"), "utf8")).toBe("the video's own bytes");
+    expect(readFileSync(join(item.dir, "transcript.vtt"), "utf8")).toContain("Testing yourself beats rereading.");
+    // Read again from what is kept, without hearing it again.
+    rmSync(join(dir, "args"));
+    const again = await reimportSource(lib, item.meta.id);
+    expect(existsSync(join(dir, "args"))).toBe(false);
+    expect(readFileSync(join(again.item.dir, "source.mp4"), "utf8")).toBe("the video's own bytes");
+    expect(again.item.body).toBe(item.body);
   });
 
   test("speech in a language the Mac has no model for says so", async () => {
@@ -2114,6 +2684,124 @@ describe("import coverage: videos heard from their sound", () => {
 });
 
 // D122: figures and slide pictures come in with the text they illustrate.
+// make-deep-pdfs.py: the PDFs the deep import pass found broken (2026-11-27).
+describe("import coverage: Office files, corpus run", () => {
+  test("Excel: a cell written with numeric character references (&#8212; for a dash, &#128218; for an emoji) reads as those characters", async () => {
+    const files = unzipSync(readFileSync(file("vocab.xlsx")));
+    files["xl/sharedStrings.xml"] = strToU8(strFromU8(files["xl/sharedStrings.xml"]!).replace("<t xml:space=\"preserve\">Meaning</t>", "<t xml:space=\"preserve\">Meaning &#8212; in short &#x2192; &#128218; &amp;#9;</t>"));
+    const lib = await tempLibrary();
+    const path = join(lib.root, "refs.xlsx");
+    writeFileSync(path, zipSync(files));
+    const body = (await addSource(lib, path)).body;
+    expect(body).toContain("Meaning — in short → 📚 &#9;");
+    expect(body).not.toContain("&#8212;");
+  });
+});
+
+describe("import coverage: PDF, deep import pass", () => {
+  test("PDF: keeps the reader's formula when its box has no PDF text", async () => {
+    const latex = "\\begin{aligned} R(t)&=e^{-t/S}";
+    const body = (await pdfToDoc(readFileSync(file("tables.pdf")), [
+      { kind: "formula", page: 1, box: { l: 450, r: 550, b: 200, t: 240 }, latex },
+    ])).body;
+    expect(body).toContain(`$$\n${latex}\n$$`);
+  });
+
+  test("PDF: a hyphen in a formula label is text, and an ASCII minus between variables is math", async () => {
+    const latex = "f_{\\text{non-linear}}(x) = x^2";
+    const doc = await pdfToDoc(readFileSync(file("hyphenated-formula.pdf")), [
+      { kind: "formula", page: 1, box: { l: 115, r: 205, b: 675, t: 695 }, latex },
+      { kind: "formula", page: 1, box: { l: 115, r: 180, b: 610, t: 629 }, latex: "d = xy" },
+    ]);
+    expect(doc).toMatchObject({ title: "Comparing two models", author: "Maya Reed" });
+    expect(doc.body).toContain(`The first model squares its input:\n\n$$\n${latex}\n$$`);
+    expect(doc.body).toContain("The second model takes the difference: d = x-y");
+    expect(doc.body).toContain("Both models take the same measurements.");
+  });
+
+  test("PDF: reimport keeps the original formula text when a saved reading drops an operator", async () => {
+    const lib = await tempLibrary();
+    const item = await addSource(lib, file("tables.pdf"));
+    const data = readFileSync(file("tables.pdf"));
+    const pages = JSON.parse(readFileSync(file("tables.paddle.json"), "utf8")) as PaddlePage[];
+    const regions = regionsFrom(pages, await pageViews(data)).map((r) =>
+      r.kind === "formula" ? { ...r, latex: r.latex.replace("1+", "1") } : r);
+    writeFileSync(join(item.dir, "layout.json"), JSON.stringify(regions));
+
+    const { item: reread } = await reimportSource(lib, item.meta.id);
+    expect(reread.meta).toMatchObject({ title: "Spacing and recall", author: "A. Reader" });
+    expect(reread.body).toContain("## Spacing and recall\n\nLearners who spread");
+    expect(reread.body).toContain("| Schedule | Learners | Day 1 | Day 30 |");
+    expect(reread.body).toContain("*R(t) = e*⁻*t/S*, *Sn+1 = Sn · (1 +* α)\n\nEach successful review");
+  });
+
+  test("PDF: a typesetting service's stamp on every page, a notice turned up the margin, a download line atop each page, a long running foot with its page number, an export link's id as the title and sort-form authors (corpus run 2026-11-28)", async () => {
+    // stamps.pdf (make-stamps-pdf.py): JMIR's pages as RenderX prints them.
+    const item = await addSource(await tempLibrary(), file("stamps.pdf"));
+    expect(item.meta.title).toBe("Life Between the Tides");
+    expect(item.meta.author).toBe("William F. Brewer, Edward H. Lichtenstein");
+    expect(item.body).not.toMatch(/XSL|RenderX/);
+    expect(item.body).not.toContain("J Tide Stud 2021");
+    expect(item.body).not.toMatch(/copyrighted by the Tide Studies|Version of Record/);
+    expect(item.body).toContain("On day 1 of the survey the snails in pool one grazed the algae.");
+    // A short label on every page, mid-page, is the text's own: only a page's edge or margin holds stamps.
+    expect(item.body.match(/Worked example/g)?.length).toBe(5);
+    expect(item.body).toMatch(/On day 135 of the survey the gobies in pool\n$/);
+  });
+
+  test("PDF: a scan's text layer set at a slight tilt is the page's text, not margin to drop", async () => {
+    const item = await addSource(await tempLibrary(), file("skewed.pdf"));
+    const tilted = item.body.split("<!-- page 2 -->")[0]!;
+    expect(tilted).toContain("Rivers carry sand from the hills to the sea, a little each day.");
+    expect(tilted).toContain("Maps drawn a century apart show how far a single bend has travelled.");
+  });
+
+  test("PDF: a small table beside the text keeps every row, its header too", async () => {
+    const item = await addSource(await tempLibrary(), file("side-table.pdf"));
+    for (const row of ["Year Bend Shift", "1900 A 12 m", "1950 A 31 m", "2000 A 58 m"]) expect(item.body).toContain(row);
+  });
+
+  test("PDF: a filled form's values come in with their fields", async () => {
+    const item = await addSource(await tempLibrary(), file("form.pdf"));
+    expect(item.body).toContain("Surveyor: Ada Lovelace");
+    expect(item.body).toContain("River: Wye");
+    expect(item.body).toContain("Flooded: ✓");
+    expect(item.body).toContain("season: Spring"); // a choice's own name where it has no label
+    expect(item.body).not.toContain("season: ✓");
+    // A form whose pages hold no text of their own is a scan, whatever its fields hold (code review).
+    await expect(pdfToDoc(new Uint8Array(readFileSync(file("form-scan.pdf"))))).rejects.toThrow();
+  });
+
+  test("PDF: its bookmarks' sections inside a chapter are the source's subheadings", async () => {
+    const item = await addSource(await tempLibrary(), file("nested-outline.pdf"));
+    for (const h of ["## 1 Introduction", "### 1.1 Background", "### 1.2 Aims", "## 2 Method", "### 2.1 Data", "### 2.2 Analysis"]) expect(item.body).toContain(`\n${h}\n`);
+    expect(item.body.match(/<!-- chapter \d+ -->/g)).toHaveLength(2);
+    // Chapters out of page order are no table of chapters, and their sections aren't headings either (code review).
+    const odd = await addSource(await tempLibrary(), file("unordered-outline.pdf"));
+    expect(odd.body).toContain("\n1.1 Part\n");
+    expect(odd.body).not.toMatch(/^#+ \d\.\d Part/m);
+  });
+
+  test("PDF: figures past the 80 it keeps are marked where they were, not lost unsaid", async () => {
+    const item = await addSource(await tempLibrary(), file("many-figures.pdf"));
+    expect(images(item.body)).toHaveLength(80);
+    expect(item.body.match(/\[missing figure: [^\]]+\]/g)).toHaveLength(2);
+    expect(item.body.indexOf("Figure 82 shows")).toBeLessThan(item.body.lastIndexOf("[missing figure"));
+  });
+
+  test("PDF: a metadata title that is a figure's file name (.eps) or arXiv's stamp loses to the page's own", async () => {
+    const item = await addSource(await tempLibrary(), file("eps-title.pdf"));
+    expect(item.meta.title).toBe("Sand Bars and Islands");
+    expect(cleanTitle("arXiv:1508.07909v5 [cs.CL] 10 Jun 2016")).toBeUndefined();
+    expect(cleanTitle("fig_3.EPS")).toBeUndefined();
+  });
+
+  test("PDF: a JPEG 2000 figure is saved like any other", async () => {
+    const item = await addSource(await tempLibrary(), file("jpx.pdf"));
+    expect(images(item.body)).toHaveLength(1);
+  });
+});
+
 describe("import coverage: figures and slide pictures", () => {
   const file = (name: string) => {
     const f = join(mkdtempSync(join(tmpdir(), "ore-fig-")), name);
@@ -2127,6 +2815,30 @@ describe("import coverage: figures and slide pictures", () => {
     expect(slides.map((s) => images(s).length)).toEqual([1, 1, 0]);
     expect(slides[0]).toMatch(/## The forgetting curve\n\n!\[\]\(assets\//); // "image.png" is no alt text
     for (const i of images(item.body)) expect(existsSync(join(item.dir, i.path))).toBe(true);
+  });
+
+  test("notebook: a picture its Markdown shows from beside it, as <img> or ![](), is saved", async () => {
+    // Import corpus 2026-11-28: fastbook's chapters show their figures as <img src="images/…"> in Markdown
+    // cells; the reader shows no raw HTML, so every figure was dropped without a word.
+    const dir = mkdtempSync(join(tmpdir(), "ore-nb-"));
+    mkdirSync(join(dir, "images"));
+    writeFileSync(join(dir, "images", "neuron.png"), readFileSync(join(FIX, "files", "screenshot.png")));
+    const cells = ["# Neurons", '<img alt="Natural and artificial neurons" width="500" src="images/neuron.png" id="neuron"/>', "A neuron sums its inputs.\n\n![A second view](images/neuron.png)"];
+    writeFileSync(join(dir, "intro.ipynb"), JSON.stringify({ nbformat: 4, nbformat_minor: 5, metadata: {}, cells: cells.map((s) => ({ cell_type: "markdown", metadata: {}, source: s })) }));
+    const lib = await tempLibrary();
+    const item = await addSource(lib, join(dir, "intro.ipynb"));
+    expect(item.body).not.toContain("<img");
+    const shown = images(item.body);
+    expect(shown.map((i) => i.alt)).toEqual(["Natural and artificial neurons", "A second view"]);
+    for (const i of shown) expect(existsSync(join(item.dir, i.path))).toBe(true);
+    // Read again from its kept copy, where images/ is not beside it, it keeps the pictures it saved.
+    const r = await reimportSource(lib, item.meta.id, { local: true });
+    expect(r.changed).toBe(false);
+    expect(readFileSync(findItem(lib, item.meta.id).docPath, "utf8")).toBe(readFileSync(item.docPath, "utf8"));
+    // A picture that isn't beside it stays as the notebook wrote it, never a link to this Mac's folder.
+    writeFileSync(join(dir, "alone.ipynb"), JSON.stringify({ nbformat: 4, nbformat_minor: 5, metadata: {}, cells: [{ cell_type: "markdown", metadata: {}, source: '# Alone\n\n<img alt="Gone" src="images/gone.png">' }] }));
+    const alone = await addSource(lib, join(dir, "alone.ipynb"));
+    expect(alone.body).not.toContain("file:");
   });
 
   test("notebook: a plot is saved as an image, its <Figure …> text dropped", async () => {
@@ -2172,6 +2884,38 @@ describe("import coverage: figures and slide pictures", () => {
     expect(two.subarray(1, 4).toString()).toBe("PNG");
     expect(two.readUInt32BE(16) / two.readUInt32BE(20)).toBeCloseTo(2, 1); // the two square panels side by side
   });
+
+  test("PDF: a map with a soft mask keeps its colours", async () => {
+    // F878: the textbook draws a grayscale image inside a mask group before the map.
+    const item = await addSource(await tempLibrary(), file("persian-wars-map.pdf"));
+    expect(item.meta).toMatchObject({ title: "The Persian Wars — World History textbook excerpt", author: "Nadejda Williams" });
+    expect(item.body).toContain("put into question the citizenship status");
+    expect(item.body).toContain("### 5.9.5 The Persian Wars");
+    expect(item.body).toContain("Map 5.6 | The Achaemenid Empire under the rule of Cyrus");
+    const figures = images(item.body);
+    expect(figures).toHaveLength(1);
+    const png = readFileSync(join(item.dir, figures[0]!.path));
+    const chunks: Buffer[] = [];
+    for (let offset = 8; offset < png.length;) {
+      const size = png.readUInt32BE(offset);
+      if (png.toString("ascii", offset + 4, offset + 8) === "IDAT") chunks.push(png.subarray(offset + 8, offset + 8 + size));
+      offset += size + 12;
+    }
+    const pixels = unzlibSync(Buffer.concat(chunks));
+    const width = png.readUInt32BE(16);
+    const height = png.readUInt32BE(20);
+    const stride = 1 + 3 * width;
+    let coloured = 0;
+    // Ore writes unfiltered RGB rows, each starting with a filter byte of zero.
+    for (let row = 0; row < pixels.length; row += stride) {
+      for (let i = row + 1; i < row + stride; i += 3) {
+        const r = pixels[i], g = pixels[i + 1], b = pixels[i + 2];
+        if (r !== g || g !== b) coloured++;
+      }
+    }
+    expect(coloured).toBeGreaterThan(1000);
+    expect([width, height]).toEqual([1020, 635]); // the map's bounds, excluding its mask-only group
+  });
 });
 
 // D122 gap 9: the small holes in the grid, each now checked.
@@ -2194,6 +2938,89 @@ describe("import coverage: the grid's small holes", () => {
       writeFileSync(join(dir, name), cut);
       await expect(addSource(await tempLibrary(), join(dir, name))).rejects.toThrow(new RegExp(`That ${what} file is damaged or only partly downloaded\\. Download it again`));
     }
+  });
+
+  test("a Word, PowerPoint or Excel file locked with a password says how to unlock it, not that it is damaged", async () => {
+    // Deep import pass 2026-11-27 (Apache POI's protected files): Office saves a file with a password as an
+    // encrypted package inside an OLE container (D0 CF 11 E0 …), not a zip, and Ore said "damaged, download it again".
+    // A zip whose parts use a compression Ore can't read (a fuzzed file) reads as damaged, not "unknown compression type".
+    const dir = mkdtempSync(join(tmpdir(), "ore-locked-"));
+    const ole = new Uint8Array(4096);
+    ole.set([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
+    ole.set(new TextEncoder().encode("E\0n\0c\0r\0y\0p\0t\0i\0o\0n\0I\0n\0f\0o\0"), 1024);
+    const lib = await tempLibrary();
+    for (const [name, app] of [["essay.docx", "Word"], ["deck.pptx", "PowerPoint"], ["marks.xlsx", "Excel"]] as const) {
+      writeFileSync(join(dir, name), ole);
+      await expect(addSource(lib, join(dir, name))).rejects.toThrow(new RegExp(`That ${app} file is locked with a password\\. Open it in ${app}, remove the password`));
+    }
+    // An older Word file (.doc, the same container with no encrypted package) saved under a new name says so (code review).
+    const doc = new Uint8Array(4096);
+    doc.set([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]);
+    doc.set(new TextEncoder().encode("W\0o\0r\0d\0D\0o\0c\0u\0m\0e\0n\0t\0"), 1024);
+    writeFileSync(join(dir, "old.docx"), doc);
+    await expect(addSource(lib, join(dir, "old.docx"))).rejects.toThrow(/older Word file.*save it as \.docx/);
+    const odd = zipSync({ "word/document.xml": strToU8("<w:document/>") }, { level: 0 });
+    new DataView(odd.buffer).setUint16(8, 99, true); // the part's compression method, in its local header
+    new DataView(odd.buffer).setUint16(odd.length - 22 - (46 + "word/document.xml".length) + 10, 99, true); // and in the central directory
+    writeFileSync(join(dir, "fuzzed.docx"), odd);
+    await expect(addSource(lib, join(dir, "fuzzed.docx"))).rejects.toThrow(/That Word file is damaged or only partly downloaded/);
+    expect(listItems(lib)).toHaveLength(0);
+  });
+
+  test("a zip bomb (an EPUB, Word, PowerPoint or Excel file that unpacks past a gigabyte) is refused at once, not unpacked (F760)", async () => {
+    // A few hundred bytes whose directory says one part unpacks to 4 GB (files/zip-bomb.zip): unpacked, a
+    // 1.5 MB Word file of this kind took the import to 6.6 GB of memory. fflate allocates the declared sizes.
+    const zip = readFileSync(file("zip-bomb.zip"));
+    const dir = mkdtempSync(join(tmpdir(), "ore-bomb-"));
+    for (const name of ["book.epub", "notes.docx", "deck.pptx", "vocab.xlsx"]) {
+      writeFileSync(join(dir, name), zip);
+      const t = Date.now();
+      await expect(addSource(await tempLibrary(), join(dir, name))).rejects.toThrow(/unpacks to more than 1 GB/);
+      expect(Date.now() - t).toBeLessThan(2000);
+    }
+  });
+
+  test("a Word file whose parts unpack past the sizes they declare is refused as damaged, never unpacked past them (F760)", async () => {
+    // Mammoth unpacks a part however big it really is; it is handed only what unzip() unpacked.
+    const docx = new Uint8Array(readFileSync(file("notes.docx")));
+    const view = new DataView(docx.buffer, docx.byteOffset, docx.byteLength);
+    const name = new TextEncoder().encode("word/document.xml");
+    for (let i = 0; i < docx.length - 46; i++)
+      if (view.getUint32(i, true) === 0x02014b50 && view.getUint16(i + 28, true) === name.length && docx.subarray(i + 46, i + 46 + name.length).every((b, k) => b === name[k])) view.setUint32(i + 24, 200, true);
+    const dir = mkdtempSync(join(tmpdir(), "ore-lie-"));
+    writeFileSync(join(dir, "notes.docx"), docx);
+    // Awaited plainly: Bun's expect(…).rejects waits over a second on this refusal (it settles through setImmediate
+    // steps), and any timer another test left running fires inside that wait and fails this test (F886).
+    const refused = await addSource(await tempLibrary(), join(dir, "notes.docx")).then(() => null, (e: Error) => e);
+    expect(refused?.message).toMatch(/That Word file is damaged/);
+  });
+
+  test("a damaged Word file is refused once, with no second failure left unhandled, also where a page's globals are present (F883)", async () => {
+    // Mammoth's promise library (bluebird) picks how it waits when it is first loaded: with a page's
+    // MutationObserver present (the iPhone, or a test that left one behind) it announced the broken part
+    // as an unhandled rejection beside the refusal. So this runs in a process of its own, loaded that way.
+    const docx = new Uint8Array(readFileSync(file("notes.docx")));
+    const view = new DataView(docx.buffer, docx.byteOffset, docx.byteLength);
+    const name = new TextEncoder().encode("word/document.xml");
+    for (let i = 0; i < docx.length - 46; i++)
+      if (view.getUint32(i, true) === 0x02014b50 && view.getUint16(i + 28, true) === name.length && docx.subarray(i + 46, i + 46 + name.length).every((b, k) => b === name[k])) view.setUint32(i + 24, 200, true);
+    const dir = mkdtempSync(join(tmpdir(), "ore-lie-"));
+    writeFileSync(join(dir, "notes.docx"), docx);
+    const script = `
+      globalThis.MutationObserver = class {};
+      let unhandled = 0;
+      process.on("unhandledRejection", () => unhandled++);
+      const { docxToDoc } = await import(${JSON.stringify(join(import.meta.dir, "../src/ingest/office.ts"))});
+      const bytes = new Uint8Array(await Bun.file(${JSON.stringify(join(dir, "notes.docx"))}).arrayBuffer());
+      const said = await docxToDoc(bytes).then(() => "read", (e) => e.message);
+      await new Promise((r) => setTimeout(r, 50));
+      console.log(JSON.stringify({ said, unhandled }));
+    `;
+    const run = Bun.spawnSync([process.execPath, "-e", script], { stdout: "pipe", stderr: "pipe" });
+    const out = JSON.parse(run.stdout.toString().trim().split("\n").pop()!) as { said: string; unhandled: number };
+    expect(out.said).toMatch(/That Word file is damaged/);
+    expect(out.unhandled).toBe(0);
+    expect(run.stderr.toString()).not.toContain("Unhandled rejection");
   });
 
   test("a private Google Doc's sign-in page is refused with how to share it", async () => {
@@ -2395,9 +3222,36 @@ test("office-02: RTF literal bytes use the declared code page", async () => {
   expect(rtfToDoc(new Uint8Array([...new TextEncoder().encode("{\\rtf1\\ansi\\ansicpg1252 "), 0x80, 125])).body).toBe("€\n");
 });
 
-test("office-03: Word equations refuse partial import with an export step", async () => {
+test("office-03: Word equations come in as formulas, inline and on their own line", async () => {
+  // Deep import pass 2026-11-27: a 27,000-word Word book (Apache POI's stress004.docx) was refused whole for its
+  // equations. word-equations.docx (make-word-equations.py, written for Ore) holds Word's equation markup.
+  const item = await addSource(await tempLibrary(), officeFile("word-equations.docx"));
+  expect(item.body).toContain("Retention after a day is $$\\frac{1}{2}$$ and the stability grows as $${S}^{2}$$ with each review.");
+  expect(item.body).toContain("\n$$\nR={e}^{-t/S}\n$$\n");
+  expect(item.body).toContain("\n$$\n\\sum_{i=1}^{n}{{\\alpha}_{i}\\sqrt{t}}=\\left(a+b\\right)\n$$\n");
+  expect(item.body).toContain("That is the whole model.");
+  expect(item.body).not.toContain("ORE0MATH");
+  expect((await addSource(await tempLibrary(), officeFile("word-equation.docx"))).body).toContain("$$E=mc²$$");
+});
+
+test("office-03: an equation followed by a number keeps both, and a math paragraph's equations stay apart (code review)", async () => {
+  const src = unzipSync(readFileSync(officeFile("word-equation.docx")));
+  const xml = strFromU8(src["word/document.xml"]!);
+  const eq = xml.match(/<m:oMath>[\s\S]*?<\/m:oMath>/)![0];
+  src["word/document.xml"] = strToU8(xml.replace(eq, `${eq}<w:r><w:t xml:space="preserve">2 apples</w:t></w:r>`));
+  const path = join(mkdtempSync(join(tmpdir(), "ore-eq-")), "digit.docx");
+  writeFileSync(path, zipSync(src));
+  expect((await addSource(await tempLibrary(), path)).body).toContain("$$E=mc²$$2 apples");
+  expect(ommlToTex(`<m:oMathPara><m:oMath><m:r><m:t>a=b</m:t></m:r></m:oMath><m:oMath><m:r><m:t>c=d</m:t></m:r></m:oMath></m:oMathPara>`)).toBe("\\begin{aligned}a=b \\\\ c=d\\end{aligned}");
+});
+
+test("office-03: a Word equation built from a part Ore can't read refuses the file with an export step", async () => {
   const lib = await tempLibrary();
-  await expect(addSource(lib, officeFile("word-equation.docx"))).rejects.toThrow(/equation.*export.*PDF/i);
+  const src = unzipSync(readFileSync(officeFile("word-equation.docx")));
+  src["word/document.xml"] = strToU8(strFromU8(src["word/document.xml"]!).replace("<m:r><m:t>E=mc²</m:t></m:r>", "<m:unknownPart><m:r><m:t>E</m:t></m:r></m:unknownPart>"));
+  const path = join(mkdtempSync(join(tmpdir(), "ore-eq-")), "odd-equation.docx");
+  writeFileSync(path, zipSync(src));
+  await expect(addSource(lib, path)).rejects.toThrow(/equation.*export.*PDF/i);
   expect(listItems(lib)).toHaveLength(0);
 });
 

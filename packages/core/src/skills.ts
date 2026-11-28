@@ -142,9 +142,13 @@ function parseFile(data: unknown): { file: SkillsFile; dropped: string[] } {
       dropped.push(`skill "${String(skill.name ?? skill.id ?? Number(n) + 1)}" has ${field} ${JSON.stringify(skill[field])}, which Ore can't use, so ${field === "priority" ? `${DEFAULT_PRIORITY} is used` : "it is left out"}`);
       if (field === "priority") skill.priority = DEFAULT_PRIORITY;
       else delete skill[field];
-    } else if ((top === "review" || top === "models") && typeof n === "string" && copy[top] && typeof copy[top] === "object" && n in (copy[top] as object)) {
-      dropped.push(`${top}.${n} is ${JSON.stringify((copy[top] as Record<string, unknown>)[n])}, which Ore can't use, so the default is used`);
+    } else if ((top === "review" || top === "models" || top === "jobs") && typeof n === "string" && copy[top] && typeof copy[top] === "object" && n in (copy[top] as object)) {
+      dropped.push(`${top}.${n} is ${JSON.stringify((copy[top] as Record<string, unknown>)[n])}, which Ore can't use, so ${top === "jobs" ? "that job runs on the default AI" : "the default is used"}`);
       delete (copy[top] as Record<string, unknown>)[n];
+    } else if ((top === "review" || top === "models" || top === "jobs") && issue.path.length === 1 && top in copy) {
+      // The whole block isn't one (`jobs: codex`): each of its values is the default.
+      dropped.push(`${top} is ${JSON.stringify(copy[top])}, which Ore can't use, so the defaults are used`);
+      delete copy[top];
     } else if (top === "ai" && issue.path.length === 1 && "ai" in copy) {
       dropped.push(`ai is ${JSON.stringify(copy.ai)} (claude or codex), so claude is used`);
       delete copy.ai;
@@ -329,14 +333,16 @@ function collectionName(name: string, others: (string | undefined)[] = []): stri
 }
 
 // The sidebar's layout: collections in order, each with its skills in order ("" holds the skills in
-// no collection). Every skill appears exactly once.
+// no collection). Every skill appears at most once: one the layout leaves out (added on the other device since
+// it was drawn) keeps its place, and one it names that is gone is passed over (arrangeSkills).
 export const SkillLayoutSchema = z.array(z.object({ collection: z.string(), skills: z.array(z.string()) }));
 export type SkillLayout = z.infer<typeof SkillLayoutSchema>;
 
 // Lay out the sidebar in one write: sorts skills.yaml into the given order (each collection's skills
 // contiguous, since a collection's place is where its first skill appears) and sets or clears each
 // skill's collection. Moving a skill, reordering, renaming or removing a collection, and undoing any
-// of them are all this call. Comments on each skill's entry move with it.
+// of them are all this call. Comments on each skill's entry move with it. A layout drawn before the other device
+// added or deleted a skill still saves.
 export async function arrangeSkills(lib: Library, layout: SkillLayout): Promise<Skill[]> {
   return withLock(paths.lock(lib), () => {
     const doc = loadYaml().parseDocument(readFileSync(paths.skills(lib), "utf8"));
@@ -351,7 +357,8 @@ export async function arrangeSkills(lib: Library, layout: SkillLayout): Promise<
       names.add(c.toLowerCase());
       for (const id of g.skills) {
         const node = byId.get(id);
-        if (!node) throw new Error(`unknown skill "${id}"`);
+        // Deleted on the other device since this layout was drawn: nothing to place.
+        if (!node) continue;
         if (seen.has(id)) throw new Error(`skill "${id}" is listed twice`);
         seen.add(id);
         if (c) node.set("collection", c);
@@ -359,8 +366,20 @@ export async function arrangeSkills(lib: Library, layout: SkillLayout): Promise<
         order.push(node);
       }
     }
-    const missing = [...byId.keys()].filter((id) => !seen.has(id));
-    if (missing.length) throw new Error(`layout leaves out ${missing.map((id) => `"${id}"`).join(", ")}`);
+    // Added on the other device since this layout was drawn (the iPhone and the Mac share skills.yaml, D222): it
+    // keeps its collection, after the skills laid out there, rather than the whole move failing (F766).
+    // A collection the layout spells otherwise ("work" for "Work") is the same one: it takes the layout's spelling,
+    // or the next save would find two that differ only by capitals.
+    for (const [id, node] of byId) {
+      if (seen.has(id)) continue;
+      const c = String(node.get("collection") ?? "").toLowerCase();
+      const last = order.findLastIndex((n) => String(n.get("collection") ?? "").toLowerCase() === c);
+      if (last >= 0) {
+        const spelled = order[last]!.get("collection");
+        if (spelled) node.set("collection", spelled);
+      }
+      order.splice(last < 0 ? order.length : last + 1, 0, node);
+    }
     list.items = order;
     const skills = parseSkillsFile(doc.toJSON()).file.skills;
     writeAtomic(paths.skills(lib), doc.toString({ lineWidth: 0 }));
@@ -403,10 +422,11 @@ export async function acceptSuggestedSkill(lib: Library, ref: string): Promise<{
       writeAtomic(paths.skills(lib), doc.toString({ lineWidth: 0 }));
     }
     const id = skill.id;
+    const archived = !!skill.archived;
     if (skill.archived) skill = { ...skill, archived: undefined };
     unarchiveFiled(lib, [id]);
     const cards: string[] = [], topics: string[] = [];
-    const undo = { suggestion: s, skill: id, created, filed: !item.meta.skills.includes(id), cards, topics };
+    const undo = { suggestion: s, skill: id, created, archived, filed: !item.meta.skills.includes(id), cards, topics };
     const meta = parseItemMeta({ ...item.meta, skills: [...new Set([...item.meta.skills, id])], suggested_skill: undefined });
     writeAtomic(item.docPath, stringifyFrontmatter(meta, item.body));
     for (const c of listCards(lib, meta.id).filter((c) => !c.meta.skills.includes(id))) {
@@ -427,6 +447,7 @@ export const SuggestionUndoSchema = z.object({
   suggestion: SuggestedSkill,
   skill: z.string().optional(),
   created: z.boolean().default(false),
+  archived: z.boolean().default(false),
   filed: z.boolean().default(false),
   cards: z.array(z.string()).default([]),
   topics: z.array(z.string()).default([]),
@@ -450,6 +471,10 @@ export async function undoSuggestedSkill(lib: Library, ref: string, input: Sugge
     for (const c of listCards(lib).filter((c) => cards.has(c.meta.id) && c.meta.skills.includes(id))) writeCardMeta(c, { ...c.meta, skills: off(c.meta.skills) });
     for (const t of r.topics.map((slug) => readTopic(lib, slug)))
       if (t?.meta.skills.includes(id)) writeTopic({ ...t, meta: { ...t.meta, skills: off(t.meta.skills) } });
+    if (r.archived) {
+      const doc = loadYaml().parseDocument(readFileSync(paths.skills(lib), "utf8"));
+      if (setArchived(doc, id, true)) writeAtomic(paths.skills(lib), doc.toString({ lineWidth: 0 }));
+    }
     const used = allItems(lib).some((i) => i.meta.skills.includes(id)) || listCards(lib).some((c) => c.meta.skills.includes(id)) || listTopics(lib).some((t) => t.meta.skills.includes(id));
     if (r.created && !used) {
       const doc = loadYaml().parseDocument(readFileSync(paths.skills(lib), "utf8"));
@@ -470,7 +495,16 @@ export async function undoSuggestedSkill(lib: Library, ref: string, input: Sugge
 export function checkSkills(lib: Library, ids: string[]): void {
   const known = new Set(loadSkills(lib).skills.map((s) => s.id));
   const unknown = ids.find((id) => !known.has(id));
-  if (unknown) throw new Error(`unknown skill "${unknown}"`);
+  if (unknown !== undefined) throw new Error(`unknown skill "${unknown}"`);
+}
+
+/** Validate a filing's explicit assignments before any metadata or exercise is saved. */
+export function checkItemSkills(lib: Library, ids: string[], cards?: Record<string, string[]>): void {
+  if (cards !== undefined && (cards === null || typeof cards !== "object" || Array.isArray(cards)
+    || Object.values(cards).some((skills) => !Array.isArray(skills) || skills.some((id) => typeof id !== "string")))) {
+    throw new Error("--cards must be an object mapping exercise IDs to arrays of skill IDs (for example, {\"exercise-id\":[\"learning\"]})");
+  }
+  checkSkills(lib, [...ids, ...Object.values(cards ?? {}).flat()]);
 }
 
 /** Each of a source's cards and its skills: what `setItemSkills` takes back to put them as they were (Undo). */
@@ -507,7 +541,7 @@ export async function setItemSkills(lib: Library, ref: string, ids: string[], ca
 /** The filing and its Undo snapshot share one exercise collection under the same lock. */
 export async function fileItemSkills(lib: Library, ref: string, ids: string[], cards?: Record<string, string[]>): Promise<{ meta: ItemMeta; cards_before: Record<string, string[]> }> {
   return withLock(paths.lock(lib), () => {
-    checkSkills(lib, [...ids, ...Object.values(cards ?? {}).flat()]);
+    checkItemSkills(lib, ids, cards);
     const item = findItem(lib, ref);
     const next = [...new Set(ids)];
     const added = next.filter((id) => !item.meta.skills.includes(id));

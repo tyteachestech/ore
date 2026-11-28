@@ -21,7 +21,7 @@ const tick = () => new Promise<void>((r) => setTimeout(r, 0));
 
 type Call = { args: string[]; land: (v?: unknown) => void; fail: (why: string) => void };
 /** A session on a fake library and a fake history. Commands in `slow` wait until the test lands or fails them. */
-async function open(o: { queue?: DueEntry[]; quick?: boolean; slow?: string[]; today?: Today; begin?: boolean; failReopen?: boolean } = {}) {
+async function open(o: { queue?: DueEntry[]; quick?: boolean; slow?: string[]; today?: Today; begin?: boolean; failReopen?: boolean; retired?: string[]; deleted?: string[]; dueNext?: string } = {}) {
   const calls: string[] = [];
   const waiting: Call[] = [];
   const slow = new Set(o.slow ?? []);
@@ -32,13 +32,14 @@ async function open(o: { queue?: DueEntry[]; quick?: boolean; slow?: string[]; t
     if (a === "session" && b === "end") return receipt;
     if (a === "today") return o.today ?? today();
     if (a === "due") return o.queue ?? [due("a"), due("b"), due("c")];
-    if (a === "review" && !args.some((x) => x.startsWith("--undo"))) return { ts: `t${++n}` };
-    if (a === "card" && b === "show") return card(args[2]!);
+    if (a === "review" && !args.some((x) => x.startsWith("--undo"))) return { ts: `t${++n}`, due_next: o.dueNext };
+    if (a === "card" && b === "show") return o.retired?.includes(args[2]!) ? { ...card(args[2]!), state: "retired" } : card(args[2]!);
     return null;
   };
   const run = ((...args: string[]) => {
     calls.push(args.join(" "));
     if (o.failReopen && args[0] === "session" && args[1] === "reopen") return Promise.reject(new Error("reopen refused"));
+    if (args[0] === "card" && args[1] === "show" && o.deleted?.includes(args[2]!)) return Promise.reject(new Error(`no card matches "${args[2]}"`));
     if (!slow.has(args[0]!)) return Promise.resolve(answer(args));
     return new Promise((ok, no) => waiting.push({ args, land: (v) => ok(v ?? answer(args)), fail: (why) => no(new Error(why)) }));
   }) as never;
@@ -86,6 +87,66 @@ test("it starts a session, reads today and what is due, and names the session in
   expect(t.steps.map((x) => x.name)).toEqual(["Rating"]);
 });
 
+test("a failed lookup for early reviews still says nothing from the source is due", async () => {
+  const t = await open({ begin: false, slow: ["due"] });
+  t.s.source = "I";
+  const stop = t.s.begin();
+  await tick();
+  t.waiting[0]!.land([]);
+  await tick();
+  t.waiting[1]!.fail("Early reviews unavailable");
+  await tick();
+  expect(t.s.error).toBeNull();
+  expect(t.s.canPractise).toBe(false);
+  expect(t.said).toEqual(["Nothing from this source is due right now."]);
+  stop();
+});
+
+test("practice reads the same source and skill filters before and after it starts", async () => {
+  const t = await open({ begin: false, slow: ["due"] });
+  t.s.source = "I";
+  t.s.pick = ["s"];
+  const stop = t.s.begin();
+  await tick();
+  t.waiting[0]!.land([]);
+  await tick();
+  t.waiting[1]!.land([due("a")]);
+  await tick();
+  t.s.practise();
+  const available = t.s.availableExercises();
+  t.waiting[2]!.land([]);
+  await tick();
+  t.waiting[3]!.land([due("a")]);
+  expect(await available).toEqual(new Set(["a"]));
+  expect(t.calls.filter((c) => c.endsWith("--early"))).toEqual(Array(2).fill("due --skill=s --source=I --early"));
+  stop();
+});
+
+test("a practice miss keeps its single retry when the scheduler returns it as a future review", async () => {
+  const next = "2026-11-29T00:00:00Z";
+  const t = await open({ begin: false, slow: ["due"], dueNext: next });
+  t.s.source = "I";
+  const stop = t.s.begin();
+  await tick();
+  t.waiting[0]!.land([]);
+  await tick();
+  t.waiting[1]!.land([due("a"), due("b")]);
+  await tick();
+  t.s.practise();
+  await t.rate("a", 1);
+
+  const available = t.s.availableExercises();
+  t.waiting[2]!.land([]);
+  await tick();
+  t.waiting[3]!.land([due("a", { due: next }), due("b")]);
+  t.s.stillDue(await available, true, false);
+  expect(t.ids()).toEqual(["b", "a"]);
+  await t.rate("b");
+  await t.rate("a", 1);
+  expect(t.ids()).toEqual([]);
+  stop();
+});
+
 test("a rating given before the session has started waits for it, so it never goes in unnamed", async () => {
   const t = await open({ slow: ["session"], begin: false });
   t.s.begin();
@@ -130,6 +191,20 @@ test("a rating that fails to save says why and leaves the exercise, the count an
   t.waiting[1]!.land();
   await tick();
   expect(t.ids()).toEqual(["b", "c"]);
+});
+
+test("an exercise retired or deleted elsewhere while it was on screen (an agent, the iPhone) leaves the session when rated: no raw error, no exercise that can't be rated", async () => {
+  for (const [how, o] of [["retired", { retired: ["a"] }], ["deleted", { deleted: ["a"] }]] as const) {
+    const t = await open({ slow: ["review"], ...o });
+    const rating = t.rate("a");
+    await tick();
+    t.waiting[0]!.fail("card a is retired: `ore card restore a` puts it back in review");
+    await rating;
+    expect(t.said).toEqual([`This exercise was ${how} elsewhere, so it left this review.`]);
+    expect([how, t.ids()]).toEqual([how, ["b", "c"]]);
+    expect([t.s.done, t.s.reviewed, t.s.canUndo, t.s.busy]).toEqual([0, 0, false, false]);
+    expect(t.steps).toEqual([]);
+  }
 });
 
 test("a miss comes back a few exercises on, and its second answer is one more step", async () => {
@@ -339,6 +414,49 @@ test("a goal that closes on a miss gets one likely recall first (D177); the quic
   await tick();
   expect(q.wrote("session end")).toEqual(["session end S1"]);
   expect(q.s.end).not.toBeNull();
+});
+
+test("a two-minute session ends itself at the rating that passes two minutes, after one likely recall if that was a miss (D365)", async () => {
+  const t = await open({ queue: [due("a"), due("b"), due("c"), due("d")] });
+  t.s.short = 120_000;
+  t.s.clock(50_000);
+  await t.rate("a");
+  await tick();
+  expect(t.s.end).toBeNull();
+  t.s.clock(80_000);
+  await t.rate("b");
+  await tick();
+  expect(t.wrote("session end")).toEqual(["session end S1"]);
+  expect(t.s.end).not.toBeNull();
+
+  // Past two minutes on a miss: one he will likely recall first, so the session doesn't end on a failure (D177).
+  const m = await open({ queue: [due("a"), due("b", { retrievability: 0.5 }), due("c", { retrievability: 0.9 })] });
+  m.s.short = 120_000;
+  m.s.clock(130_000);
+  await m.rate("a", 1);
+  await tick();
+  expect(m.s.end).toBeNull();
+  expect(m.ids()![0]).toBe("c");
+  m.s.clock(5000);
+  await m.rate("c");
+  await tick();
+  expect(m.s.end).not.toBeNull();
+
+  // Given again with ⇧⌘Z after ⌘Z took it back from the end screen, the rating ends the session again.
+  await t.steps.at(-1)!.undo!();
+  await tick();
+  expect(t.s.end).toBeNull();
+  t.on("b");
+  await t.steps.at(-1)!.redo!();
+  await tick();
+  expect(t.s.end).not.toBeNull();
+
+  // A session without it flows on.
+  const f = await open();
+  f.s.clock(130_000);
+  await f.rate("a");
+  await tick();
+  expect(f.s.end).toBeNull();
 });
 
 test("one write at a time on the exercise on screen: an edit holds a rating off until it has saved", async () => {
@@ -552,6 +670,7 @@ for (const fails of [false, true]) test(`F660: closing during a ${fails ? "faile
         const end = endSession(lib, new Date(), false, args[2]); ends.push(end); return end;
       }
       if (args[0] === "today") return today();
+      if (args[0] === "card" && args[1] === "show") return { state: "active" };
       if (args[0] === "due") { began(); return [due(c.meta.id)]; }
       if (args[0] === "review") {
         writing(); await held;
@@ -575,4 +694,13 @@ for (const fails of [false, true]) test(`F660: closing during a ${fails ? "faile
     expect(readSessions(lib).find((r) => r.type === "end" && r.id === id)?.reviews).toBe(fails ? 0 : 1);
     expect(openSessionIds(lib)).not.toContain(id);
   } finally { rmSync(lib.root, { recursive: true, force: true }); }
+});
+
+// History recovery pass: Review tells a rating Undo that can never apply by core's words, so the two must agree.
+test("RATING_GONE matches both of core's words for a rating Undo that can never apply", async () => {
+  const { RATING_GONE } = await import("../src/review-session");
+  const core = await Bun.file(new URL("../../../packages/core/src/study.ts", import.meta.url)).text();
+  const said = [...core.slice(core.indexOf("export async function undoReview")).matchAll(/throw new Error\("([^"]+)"\)/g)].slice(0, 2).map((m) => m[1]!);
+  expect(said).toEqual(["that rating is no longer in the library", "it was rated again after that"]);
+  for (const s of said) expect(RATING_GONE.test(s)).toBe(true);
 });

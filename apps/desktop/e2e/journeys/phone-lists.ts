@@ -1,7 +1,8 @@
 import { type Locator, type Page, type Route } from "playwright";
 import { join } from "node:path";
 import { readdirSync, readFileSync } from "node:fs";
-import { AGENTS, fits44, itemFile, journey, keyboardUp, macChanges, pasteInto, PHONE_LIB, phoneSource, phoneWith, press, swipe, tap, TESTING, until } from "../harness";
+import { addHighlight, createItem, openLibrary, setNotes } from "../../../../packages/core/src/index";
+import { AGENTS, fits44, itemFile, journey, keyboardUp, macChanges, pasteInto, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, press, swipe, tap, TESTING, until, tapFact } from "../harness";
 
 journey("phone: Today's list titles are 17 pt and the bar's buttons are 44 pt rounds (iPhone sizing A)", async (page) => {
   await page.locator(".home-read").first().waitFor();
@@ -427,7 +428,7 @@ journey("phone: Today starts the new day at midnight without a reload (F172)", a
   const sure = page.locator(".phone-full button:visible").filter({ hasText: /^Think so/ });
   await sure.waitFor();
   await page.clock.fastForward("03:00");
-  const field = page.locator(".phone-full textarea:visible");
+  const field = page.locator(".phone-full .quiz-answer:visible");
   if (await field.count()) (await tap(page, field), await page.keyboard.type("Retrieval makes the memory stronger."));
   await tap(page, sure);
   const check = page.locator(".phone-full button:visible").filter({ hasText: /^Check/ });
@@ -456,7 +457,7 @@ journey("phone: VoiceOver hears Explain's answer and that marking is his, its ma
     await page.locator(".phone-full button:visible").filter({ hasText: /^Think so/ }).waitFor();
     if (await field.count()) break;
     if (i > 10) throw new Error("no Explain exercise came up");
-    await tap(page, page.locator(".phone-full button:visible").filter({ hasText: /^Think so/ }));
+    await tapFact(page);
     await tap(page, page.locator(".phone-full button:visible").filter({ hasText: /^Good/ }));
     await Bun.sleep(300);
   }
@@ -485,7 +486,7 @@ journey("phone: a half-typed Explain answer and a Finish recall survive a relaun
       await page.locator(".phone-full button:visible").filter({ hasText: /^Think so/ }).waitFor();
       if (await field.count()) return;
       if (i > 10) throw new Error("no Explain exercise came up");
-      await tap(page, page.locator(".phone-full button:visible").filter({ hasText: /^Think so/ }));
+      await tapFact(page);
       await tap(page, page.locator(".phone-full button:visible").filter({ hasText: /^Good/ }));
       await Bun.sleep(300);
     }
@@ -584,7 +585,7 @@ journey("phone: a kept draft goes when the Mac changes what it answered, and not
       await page.locator(".phone-full button:visible").filter({ hasText: /^Think so/ }).waitFor();
       if (await field.count()) return;
       if (i > 10) throw new Error("no Explain exercise came up");
-      await tap(page, page.locator(".phone-full button:visible").filter({ hasText: /^Think so/ }));
+      await tapFact(page);
       await tap(page, page.locator(".phone-full button:visible").filter({ hasText: /^Good/ }));
       await Bun.sleep(300);
     }
@@ -609,7 +610,7 @@ journey("phone: a relaunch once Finish has marked the source Done never opens Fi
   await tap(page, page.getByRole("button", { name: "Just mark done" }));
   await page.locator(".quiz-foot button").filter({ hasText: /^Done/ }).waitFor();
   await page.reload();
-  await page.locator(".phone-reader .doc").first().waitFor();
+  await phoneReaderReady(page);
   await Bun.sleep(500);
   if (await page.getByPlaceholder("In your own words…").count()) throw new Error("the relaunch opened Finish's Recall for a source already Done");
 }, "phone");
@@ -669,7 +670,7 @@ journey("phone: a half-typed answer to What do you already know? survives a rela
   await page.keyboard.type("Retrieval changes what I can remember");
   await Bun.sleep(500);
   await page.reload();
-  await page.locator(".phone-reader .doc").first().waitFor();
+  await phoneReaderReady(page);
   await until("the answer comes back after a relaunch", async () => (await field.inputValue().catch(() => "")) === "Retrieval changes what I can remember");
 }, "phone");
 
@@ -888,7 +889,7 @@ journey("phone: every field on every screen stays in sight when the keyboard com
   await tap(page, page.getByRole("button", { name: "Start review" }).first());
   await tap(page, page.getByRole("button", { name: /^Start review/ }).last());
   await page.locator(".review-q").waitFor();
-  await tap(page, page.getByRole("radio", { name: "Think so" }));
+  await tapFact(page);
   await page.getByRole("button", { name: "Good", exact: true }).waitFor();
   await tap(page, page.getByRole("button", { name: "Exercise actions" }));
   await tap(page, page.locator(".action-sheet").getByRole("button", { name: "Edit exercise", exact: true }));
@@ -906,7 +907,7 @@ journey("phone: every field on every screen stays in sight when the keyboard com
   for (let i = 0; i < 12; i++) {
     await answer.or(good).or(sure).first().waitFor();
     if (await answer.count()) break;
-    if (!(await good.count())) await tap(page, sure);
+    if (!(await good.count())) await tapFact(page);
     await good.waitFor();
     const was = await asked.innerText();
     await tap(page, good);
@@ -944,6 +945,38 @@ journey("phone: Search's ⓧ clears what he typed and keeps Search open with the
   if (xs !== 1) throw new Error(`${xs} ✕ beside the field with text typed`);
   await tap(page, page.getByRole("button", { name: "Cancel", exact: true }));
   await field.waitFor({ state: "detached" });
+}, "phone");
+
+journey("phone: Search shows Key point and Source note on long titles at the largest text size", async (page) => {
+  const title = "A field guide to recognizing and describing the patterns that repeat across different scales in nature";
+  const body = "River branches resemble the veins in a leaf.";
+  await phoneWith(page, async () => {
+    const lib = openLibrary(PHONE_LIB);
+    const source = await createItem(lib, { type: "article", title, body });
+    addHighlight(source, { intent: "card", exact: body, note: "Nested patterns appear at many scales." });
+    await setNotes(lib, source.meta.id, "Nested patterns are easier to spot in a diagram.");
+    return source.dir;
+  }, async () => {
+    await page.evaluate(() => document.documentElement.style.setProperty("--type", String(28 / 17)));
+    await tap(page, page.getByRole("button", { name: "Search" }));
+    await page.locator("[cmdk-input]").fill("Nested patterns");
+    for (const [kind, label] of [["annotation", "Key point"], ["notes", "Source note"]] as const) {
+      const row = page.locator(`[cmdk-item][data-value^="text ${kind} "]`).filter({ hasText: title });
+      await row.waitFor();
+      const kindLabel = row.getByText(label, { exact: true });
+      if (!(await kindLabel.isVisible())) throw new Error(`${label} has no visible label apart from the long title`);
+      await kindLabel.scrollIntoViewIfNeeded();
+      const fits = await kindLabel.evaluate((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const text = range.getBoundingClientRect();
+        const box = el.getBoundingClientRect();
+        return text.left >= box.left && text.right <= Math.min(box.right, window.innerWidth);
+      });
+      if (!fits) throw new Error(`${label} is clipped at the largest text size`);
+    }
+    await tap(page, page.getByRole("button", { name: "Cancel", exact: true }));
+  });
 }, "phone");
 
 journey("phone: a switch's knob slid off its track flips it, and a slide that ends on it doesn't flip it back (Codex native scout)", async (page) => {
@@ -1029,7 +1062,7 @@ journey("phone: on a small phone the end screen opens at its top, its first line
     const sure = page.locator(".phone-full button:visible").filter({ hasText: /^Think so/ });
     await sure.or(page.locator(".phone-full .review-end")).first().waitFor();
     if (!(await sure.count())) break;
-    const field = page.locator(".phone-full textarea:visible");
+    const field = page.locator(".phone-full .quiz-answer:visible");
     if (await field.count()) (await tap(page, field), await page.keyboard.type("Retrieval makes the memory stronger."));
     await tap(page, sure);
     const check = page.locator(".phone-full button:visible").filter({ hasText: /^Check/ });

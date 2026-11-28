@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs";
 import { relative } from "node:path";
 import {
+  checkAiModel,
   AiStamp, CardState, cardStates, calibration, raterStats, loadParams, addCellCard, addFigureCard, figureFile, findItem, findItemDir, cardsToRemix, firstEndThisWeek, readReviews, doctor, findVariant, inHeadOk, cardHistory, loadSkills, rejectVariant, remixCard, restoreVariant, remixStats, reviewVersion, setVariant, dueQueue, endSession, findCard, libraryStats, listCards, openIndex, openLibrary, optimize, paths,
-  mergedReviews, readCardFile, rebuildIndex, recordReview, reminderNote, reviewSettings, skillsFileProblems, setAiVendor, setAiModel, setJobAi, jobAi, AI_JOBS, savedModel, listModels, chooseVendor, setReviewSettings, skillGrowth, skillStrength, snapshot, startSession, reopenSession, today, undoReview, withLock, writeCardContent, writeCardMeta, type AiJob, type Card, type Library, type LibraryIndex, type QueueEntry, type EndReceipt, type SkillStats, type Variant,
+  mergedReviews, readCardFile, rebuildIndex, recordReview, reminderNote, reviewSettings, skillsFileProblems, setAiVendor, setAiModel, setJobAi, jobAi, AI_JOBS, savedModel, listModels, chooseVendor, setReviewSettings, skillGrowth, skillStrength, snapshot, historyPaused, startSession, reopenSession, today, undoReview, withLock, writeCardContent, writeCardMeta, type AiJob, type Card, type Library, type LibraryIndex, type QueueEntry, type EndReceipt, type SkillStats, type Variant,
 } from "@ore/core";
 import { startCatchUp, startRemix } from "./background.ts";
 import type { Command } from "./types.ts";
@@ -71,10 +72,15 @@ export const studyCommands: Record<string, Command> = {
     async run(_, f) {
       const lib = openLibrary();
       const state = oneOf(f.state, CardState.options, "state");
-      const item = str(f.item)?.toUpperCase();
       const stateOf = cardStates(lib);
+      const ref = str(f.item);
+      // A source whose folder is gone still has exercises to find and retire (doctor's advice): its full id lists them.
+      const item = ref === undefined ? undefined : (() => {
+        try { return findItem(lib, ref).meta.id; }
+        catch (e) { if (listCards(lib).some((c) => c.meta.item === ref.toUpperCase())) return ref.toUpperCase(); throw e; }
+      })();
       const cards = listCards(lib).filter(
-        (c) => (!state || stateOf(c) === state) && (!item || c.meta.item === item || c.meta.item.endsWith(item)) && (!f.skill || c.meta.skills.includes(f.skill as string)),
+        (c) => (!state || stateOf(c) === state) && (!item || c.meta.item === item) && (!f.skill || c.meta.skills.includes(f.skill as string)),
       );
       return {
         data: cards.map((c) => cardJson(lib, c, stateOf(c))),
@@ -140,32 +146,33 @@ export const studyCommands: Record<string, Command> = {
   },
 
   due: {
-    usage: "[--limit N] [--skill s]... [--source id] [--all] [--start]   ordered review queue: due cards, then up to the day's new drafts (review.new_per_day); --skill keeps cards of those skills (- for the ones filed under no skill); --source keeps one source's cards, every unseen draft of it included (Review this source); --all: every unseen draft, past the day's new-card limits; --start: a session's first fetch, opening on the likeliest recall of the first ten (D176)",
-    options: { limit: { type: "string" }, skill: { type: "string", multiple: true }, source: { type: "string" }, all: { type: "boolean" }, start: { type: "boolean" } },
+    usage: "[--limit N] [--skill s]... [--source id [--early]] [--all] [--start]   ordered review queue: due cards (never more than two likely misses in a row, D360), then up to the day's new drafts (review.new_per_day); --skill keeps cards of those skills (- for the ones filed under no skill); --source keeps one source's cards, every unseen draft of it included (Review this source); --early: only future reviews from that source, soonest due first; --all: every unseen draft, past the day's new-card limits; --start: a session's first fetch, opening on the likeliest recall of the first ten (D176)",
+    options: { limit: { type: "string" }, skill: { type: "string", multiple: true }, source: { type: "string" }, early: { type: "boolean" }, all: { type: "boolean" }, start: { type: "boolean" } },
     async run(_, f) {
       const lib = openLibrary();
       const picked = strs(f.skill);
       const item = typeof f.source === "string" ? findItem(lib, f.source).meta.id : undefined;
+      if (f.early && !item) throw new Error("--early needs --source");
       // One source picked by name: every draft of it, as Review this skill's pick of a skill is still the day's.
-      const all = dueQueue(lib, new Date(), { skills: picked.length ? picked : undefined, item, newLimit: !f.all && !item, start: !!f.start });
+      const all = dueQueue(lib, new Date(), { skills: picked.length ? picked : undefined, item, newLimit: !f.all && !item, start: !!f.start, early: !!f.early });
       const limit = int(f.limit, "limit");
       if (limit !== undefined && limit < 0) throw new Error("--limit must be 0 or more"); // slice(0, -1) would drop the last
       const q = limit === undefined ? all : all.slice(0, limit);
       const data = q.map(dueJson);
       const text = q.length
         ? q.map((e, i) => `${String(i + 1).padStart(2)}. ${e.id}  ${e.kind}${e.state === "draft" ? " (draft)" : ""}${e.relearn ? " (relearn)" : ""}  ${e.skills.join(",") || "-"} · ${e.topics.join(",") || "-"}\n    ${oneLine(e.question)}`).join("\n") +
-          (q.length < all.length ? `\n(${all.length - q.length} more due)` : "")
-        : "Nothing due.";
+          (q.length < all.length ? `\n(${all.length - q.length} more ${f.early ? "upcoming" : "due"})` : "")
+        : f.early ? "No future reviews from this source." : "Nothing due.";
       return { data, text };
     },
   },
 
   review: {
-    usage: "<card> --rating 1-4 --confidence 1-3 [--answer a] [--ai-rating r --ai-by 'vendor model prompt@n'] [--elapsed-ms n] [--finishing] [--session id] [--variant v] [--in-head] | <card> --undo <ts>   --variant: the remixed version shown (D66); --in-head: answered in his head, self-marked (D68); --undo: takes back the card's latest review (its ts from the review's output)",
+    usage: "<card> --rating 1-4 --confidence 1-3 [--answer a] [--ai-rating r --ai-by 'vendor model prompt@n'] [--elapsed-ms n] [--finishing] [--session id] [--variant v] [--in-head] [--cued 1-2] | <card> --undo <ts>   --variant: the remixed version shown (D66); --in-head: answered in his head, self-marked (D68); --cued: how many hints he took first; --undo: takes back the card's latest review (its ts from the review's output)",
     options: {
       undo: { type: "string" },
       rating: { type: "string" }, confidence: { type: "string" }, answer: { type: "string" }, "ai-rating": { type: "string" }, "ai-by": { type: "string" },
-      "elapsed-ms": { type: "string" }, finishing: { type: "boolean" }, session: { type: "string" }, variant: { type: "string" }, "in-head": { type: "boolean" },
+      "elapsed-ms": { type: "string" }, finishing: { type: "boolean" }, session: { type: "string" }, variant: { type: "string" }, "in-head": { type: "boolean" }, cued: { type: "string" },
     },
     async run([ref], f) {
       const lib = openLibrary();
@@ -188,7 +195,7 @@ export const studyCommands: Record<string, Command> = {
       if (by && by.length < 2) throw new Error('--ai-by takes "vendor model prompt@n", as `ore grade` prints them');
       const r = await recordReview(lib, need(ref, "<card>"), {
         rating: rating as 1 | 2 | 3 | 4, confidence, answer: str(f.answer), ai_rating: aiRating, ai: by && { vendor: by[0]!, model: by.slice(1, -1).join(" "), prompt_version: by.at(-1)! },
-        elapsed_ms: int(f["elapsed-ms"], "elapsed-ms"), finishing: Boolean(f.finishing), session: str(f.session), variant: str(f.variant), in_head: Boolean(f["in-head"]),
+        elapsed_ms: int(f["elapsed-ms"], "elapsed-ms"), finishing: Boolean(f.finishing), session: str(f.session), variant: str(f.variant), in_head: Boolean(f["in-head"]), cued: int(f.cued, "cued"),
       });
       // A card that just became remixable, or used up its variants, gets new ones written ahead.
       startRemix(lib, cardsToRemix(lib, [findCard(lib, r.card)]));
@@ -238,7 +245,7 @@ export const studyCommands: Record<string, Command> = {
       const text = [
         `Goal ${t.goal_minutes} min${t.weekdays_only ? " (weekdays)" : ""}: ${min(t.active_ms)} done${t.met ? " · met" : t.counts ? "" : " · day off"}`,
         `${t.due} to review (~${min(t.estimate_ms)})${t.caught_up ? " · all caught up" : ""}${t.new_waiting ? ` · ${t.new_waiting} new waiting (${t.new_per_day ? `up to ${t.new_per_day} a day` : "new cards are off"})` : ""}`,
-        `This week: ${t.week.map((d) => (d.status === "met" ? "●" : d.status === "off" ? "–" : "○")).join(" ")} · ${t.days_met} days met`,
+        `This week: ${t.week.map((d) => (d.status === "met" ? "●" : d.status === "short" ? "◐" : d.status === "off" ? "–" : "○")).join(" ")} · ${t.days_met} days met`,
       ].join("\n");
       return { data: t, text };
     },
@@ -288,6 +295,7 @@ export const studyCommands: Record<string, Command> = {
         await setJobAi(lib, job, own === "default" ? null : { ai: own, ...(typeof f.model === "string" ? { model: f.model } : {}) });
       }
       const ai = job ? undefined : oneOf(f.ai, ["claude", "codex"] as const, "ai");
+      if (!job && typeof f.model === "string") checkAiModel(f.model);
       if (ai) await setAiVendor(lib, ai);
       const vendor = chooseVendor(lib);
       if (!job && typeof f.model === "string") await setAiModel(lib, vendor, f.model);
@@ -322,7 +330,7 @@ export const studyCommands: Record<string, Command> = {
         return { data: { id: r.id, ts: r.ts }, text: `Session ${r.id} started` };
       }
       if (sub === "end") {
-        const r = await endSession(lib, new Date(), dueQueue(lib).length === 0, id);
+        const r = await endSession(lib, new Date(), "check", id);
         snapshot(lib, { force: true });
         return { data: sessionEndJson(lib, r), text: `Session ${r.id} ended (${r.reviews} reviews, ${r.kept} kept, ${r.rescued} rescued)` };
       }
@@ -381,6 +389,16 @@ export const studyCommands: Record<string, Command> = {
       } finally {
         index.close();
       }
+    },
+  },
+
+  snapshot: {
+    usage: "                              commit the library's history now (D5), as every command does once ten minutes have passed; before restoring anything from it. Waits (committed false, paused says why) while a restore is unfinished",
+    async run() {
+      const lib = openLibrary();
+      const r = snapshot(lib, { force: true });
+      const paused = historyPaused(lib);
+      return { data: { ...r, paused }, text: paused ? `History is paused: ${paused}` : r.committed ? "Snapshot saved" : "Nothing changed since the last snapshot" };
     },
   },
 

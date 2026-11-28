@@ -2,18 +2,32 @@ import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync,
 import { basename, dirname, extname, join, relative, resolve, sep } from "node:path";
 import { z } from "zod";
 import { visible, writeAtomic } from "./fsutil.ts";
-import { nowIso } from "./ids.ts";
+import { isUlid, nowIso } from "./ids.ts";
+import { AiStamp } from "./items.ts";
 import { paths, type Library } from "./library.ts";
 import { withLock } from "./lock.ts";
 
-// D172: every tutor chat is saved in the library, one file each (chats/<id>.json), so + starts a new one
-// without losing the old and a restart loses nothing. The app keeps the turns as it shows them; core
-// checks the shape it relies on (an id, a title, his messages) and keeps the rest as given.
+// D172 and D61: each chat is saved in the library as chats/<id>.json. Tutor names its own chats
+// by their first turn; Review uses the exercise id so the same exercise can reopen its chat.
 
-const Turn = z.looseObject({ id: z.string().min(1), message: z.string() });
+const Turn = z.looseObject({ id: z.string().min(1), message: z.string(), stepsShown: z.number().int().positive().optional() });
+const ExerciseText = z.object({ question: z.string(), answer: z.string(), rubric: z.array(z.string()).optional() });
+const ExerciseTurn = Turn.extend({
+  reply: z.string().optional(),
+  session: z.string().optional(),
+  proposal: ExerciseText.nullish(),
+  was: ExerciseText.optional(),
+  stopped: z.boolean().optional(),
+  error: z.string().optional(),
+  ai: AiStamp.optional(),
+});
+export type ExerciseChatTurn = z.infer<typeof ExerciseTurn>;
+const exerciseChatId = (id: string) => `ask-${id}`;
+
 export const Chat = z.strictObject({
-  // The first turn's id, which the app makes before anything is saved.
+  // The first turn's id for Tutor, or ask-<exercise> for Review.
   id: z.string().regex(/^[A-Za-z0-9-]{1,40}$/, "a chat id is letters, digits and dashes"),
+  exercise: z.string().refine(isUlid, "must be an exercise id").optional(),
   title: z.string().trim().min(1).max(120),
   created: z.string().optional(),
   updated: z.string().optional(),
@@ -38,13 +52,17 @@ function parse(text: string, where: string): Chat {
   }
   const r = Chat.safeParse(json);
   if (!r.success) throw new Error(`${where}: ${r.error.issues[0]!.path.join(".") || "chat"} ${r.error.issues[0]!.message}`);
+  if (r.data.exercise) {
+    if (r.data.id !== exerciseChatId(r.data.exercise)) throw new Error(`${where}: the chat id must match its exercise`);
+    ExerciseTurn.array().parse(r.data.turns);
+  }
   return r.data;
 }
 
 // What the list needs of a chat, checked without walking every turn's citations and steps.
-const Head = z.looseObject({ id: Chat.shape.id, title: Chat.shape.title, created: z.string().optional(), updated: z.string().optional(), turns: z.array(z.unknown()).min(1) });
+const Head = z.looseObject({ id: Chat.shape.id, exercise: Chat.shape.exercise, title: Chat.shape.title, created: z.string().optional(), updated: z.string().optional(), turns: z.array(z.unknown()).min(1) });
 
-/** Every chat, last changed first: what the tutor's list shows. A file that isn't a chat is skipped. */
+/** Tutor chats, last changed first. Exercise chats open from Review. A file that isn't a chat is skipped. */
 export function listChats(lib: Library): ChatRow[] {
   const dir = paths.chats(lib);
   return visible(dir)
@@ -52,6 +70,7 @@ export function listChats(lib: Library): ChatRow[] {
     .flatMap((n) => {
       try {
         const c = Head.parse(JSON.parse(readFileSync(join(dir, n), "utf8")));
+        if (c.exercise) return [];
         return [{ id: c.id, title: c.title, updated: c.updated ?? c.created ?? "" }];
       } catch {
         return [];
@@ -66,6 +85,22 @@ export function readChat(lib: Library, id: string): Chat {
   return parse(readFileSync(f, "utf8"), `chat ${id}`);
 }
 
+/** The chat that belongs to this exercise. A first visit has no turns to reopen. */
+export function readExerciseChat(lib: Library, exercise: string) {
+  if (!isUlid(exercise)) throw new Error("expected an exercise id");
+  const id = exerciseChatId(exercise);
+  const f = file(lib, id);
+  // A file that can't be read (cut off mid-write on another device, edited by hand) opens as a new chat, which the
+  // next message writes over: Ask never stays shut for an exercise. The library's history keeps the old file.
+  try {
+    const c = existsSync(f) ? parse(readFileSync(f, "utf8"), `chat ${id}`) : null;
+    if (c && c.exercise !== exercise) throw new Error(`chat ${id} does not belong to this exercise`);
+    return { id, exercise, turns: c ? ExerciseTurn.array().parse(c.turns) : [] };
+  } catch {
+    return { id, exercise, turns: [] };
+  }
+}
+
 type Turn = Chat["turns"][number];
 /** One message and its reply, as a turn shows it or keeps it among its other versions (D201, the app's chat-versions.ts). */
 type Version = Record<string, unknown>;
@@ -74,26 +109,39 @@ const hasReply = (v: Version) => typeof v.reply === "string";
  *  are another version, so neither's stamp is lost in a merge (Codex deep scan 2). */
 const key = (v: Version) => {
   const ai = (v.ai ?? {}) as Record<string, unknown>;
-  return JSON.stringify([v.message, v.reply, ai.vendor, ai.model, ai.prompt_version]);
+  return JSON.stringify([v.message, v.reply, ai.vendor, ai.model, ai.prompt_version, v.steps ?? []]);
 };
 const shown = ({ id: _i, alts: _a, alt: _n, ...v }: Turn): Version => v;
 const versionsOf = (t: Turn): Version[] => [...((t.alts as Version[] | undefined) ?? []), ...(hasReply(t) ? [shown(t)] : [])];
 const keptOf = (v: Version) => (typeof v.kept === "string" && v.kept !== "adding" ? v.kept : undefined);
+const stepsShownOf = (v: Version) => (typeof v.stepsShown === "number" && Number.isSafeInteger(v.stepsShown) ? v.stepsShown : 1);
 
 /** One turn as both copies have it. The new copy's, unless the file's has a reply the new one never saw (a
  *  window that said "No reply came" while another's reply landed); either way every reply either holds stays a
- *  version, and a card kept from one in either stays kept. */
+ *  version, and its kept card and revealed steps stay with it. */
 function mergeTurn(saved: Turn, next: Turn): Turn {
   const nextVersions = versionsOf(next);
   const useNext = hasReply(next) || !hasReply(saved) || nextVersions.some((v) => key(v) === key(saved));
   const [base, other] = useNext ? [next, saved] : [saved, next];
   const known = new Set(versionsOf(base).map(key));
-  const extra = versionsOf(other).filter((v) => !known.has(key(v)) && (known.add(key(v)), true));
-  const keptIn = new Map(versionsOf(other).flatMap((v) => (keptOf(v) ? [[key(v), keptOf(v)!] as const] : [])));
-  const withKept = <V extends Version>(v: V): V => (keptOf(v) || !hasReply(v) || !keptIn.has(key(v)) ? v : { ...v, kept: keptIn.get(key(v)) });
-  const alts = [...((base.alts as Version[] | undefined) ?? []), ...extra].map(withKept);
-  if (!alts.length) return withKept(base);
-  return { ...withKept(base), alts, alt: typeof base.alt === "number" ? base.alt : ((base.alts as Version[] | undefined)?.length ?? 0) };
+  const otherVersions = versionsOf(other);
+  const extra = otherVersions.filter((v) => !known.has(key(v)) && (known.add(key(v)), true));
+  const keptIn = new Map(otherVersions.flatMap((v) => (keptOf(v) ? [[key(v), keptOf(v)!] as const] : [])));
+  const revealedIn = new Map<string, number>();
+  for (const v of otherVersions) {
+    const id = key(v);
+    revealedIn.set(id, Math.max(revealedIn.get(id) ?? 1, stepsShownOf(v)));
+  }
+  const withProgress = <V extends Version>(v: V): V => {
+    if (!hasReply(v)) return v;
+    const id = key(v);
+    const kept = keptOf(v) ?? keptIn.get(id);
+    const stepsShown = revealedIn.get(id) ?? 1;
+    return { ...v, ...(kept ? { kept } : {}), ...(stepsShown > stepsShownOf(v) ? { stepsShown } : {}) };
+  };
+  const alts = [...((base.alts as Version[] | undefined) ?? []), ...extra].map(withProgress);
+  if (!alts.length) return withProgress(base);
+  return { ...withProgress(base), alts, alt: typeof base.alt === "number" ? base.alt : ((base.alts as Version[] | undefined)?.length ?? 0) };
 }
 
 /** The saved turns with the new copy's. A turn only the file has (another window's, sent after this copy was

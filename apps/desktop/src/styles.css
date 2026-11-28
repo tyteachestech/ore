@@ -600,6 +600,10 @@ img.thumb { filter: brightness(0.86); }
 .pick-bar .pick-x { padding: 0; width: 28px; justify-content: center; }
 .pick-sep { width: 1px; height: 16px; background: var(--border); margin: 0 4px; }
 body:has(.pick-bar) .toasts, body:has(.pick-bar) .toast { bottom: 68px; }
+/* Review's ratings are its bottom bar (D364): the toasts stand above it, never over Hard and Good;
+   higher while the bar also holds the warning over an unexpected rating. Not while Review waits behind a source. */
+body:has(.review:not([hidden]) .review-bar) .toasts { bottom: 78px; }
+body:has(.review:not([hidden]) .review-bar .review-guard) .toasts { bottom: 108px; }
 /* The tutor's field sits at the window's foot, where a toast and the pick bar land: with the tutor open they stand
    in the room left of it, never over what he is typing (F447). A floating tutor is 400px wide, 16px
    in from the right; a docked one is --tutor-w. The window is never under 720px, which leaves them 256px. */
@@ -1948,12 +1952,24 @@ button.try-stone:hover .stone { opacity: 1; }
 /* Quiz panel (D52 to D56): the finish step and chapter recalls float at the right of the reader;
    the source is blurred past reading until an answer is checked, then passages show like find. */
 .reader.quizzing .reader-scroll { padding-right: 420px; }
-/* D208: hidden, the words fade and HideDots draws each line as a row of dots; the page keeps its shape. */
-.reader-scroll > * { transition: opacity var(--t-4) var(--ease-out); }
+/* D361: hidden, one veil over the source blurs it past reading. The blur spreads from the eye
+   (--veil-x/y, HideVeil.tsx) to the farthest corner and draws back into it; the stops are shares of that
+   distance, so a resized window stays covered. */
+@property --veil { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
 .reader-pane.hidden-src .reader-scroll { pointer-events: none; user-select: none; -webkit-user-select: none; }
-.reader-pane.hidden-src .reader-scroll > * { opacity: 0; }
-.hide-dots { position: absolute; z-index: 1; pointer-events: none; }
-@media (prefers-reduced-motion: reduce) { .reader-scroll > * { transition: none; } }
+.hide-veil {
+  position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: color-mix(in srgb, var(--bg) 30%, transparent);
+  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+  -webkit-mask-image: radial-gradient(circle farthest-corner at var(--veil-x, 100%) var(--veil-y, 0px), #000 calc(var(--veil) - 18%), transparent var(--veil));
+  mask-image: radial-gradient(circle farthest-corner at var(--veil-x, 100%) var(--veil-y, 0px), #000 calc(var(--veil) - 18%), transparent var(--veil));
+  transition: --veil var(--t-4) var(--ease-out);
+}
+.hide-veil.on { --veil: 118%; transition-duration: var(--t-moment); }
+/* A picture's or a diagram's big shapes would show through the blur, so they dim and blur further under it (not the app's own
+   icons, which are aria-hidden). */
+.reader-pane.hidden-src .reader-scroll :is(img, video, canvas, iframe, svg:not([aria-hidden])) { opacity: 0.3; filter: blur(14px); transition: opacity var(--t-4) var(--ease-out), filter var(--t-4) var(--ease-out); }
+@media (prefers-reduced-motion: reduce) { .hide-veil, .reader-pane.hidden-src .reader-scroll :is(img, video, canvas, iframe, svg:not([aria-hidden])) { transition: none; } }
 .hidden-chip {
   position: absolute; top: 38%; left: calc((100% - 420px) / 2); transform: translateX(-50%); z-index: 7;
   display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px;
@@ -2001,9 +2017,13 @@ button.try-stone:hover .stone { opacity: 1; }
 .quiz-foot { display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
 .quiz .pill-btn.quiz-go { height: 42px; padding: 0 22px; font-size: 14px; font-weight: 700; color: #0f2a19; }
 .quiz .pill-btn.quiz-go.wide { flex: 1; justify-content: center; }
+/* The hint before No idea: the answer's shape in mono, letters spaced so each blank reads as one letter. */
+.review-cue { margin: 8px 0 14px; font-family: var(--mono); font-size: 15px; letter-spacing: 0.06em; color: var(--muted); overflow-wrap: anywhere; }
 .quiz-ghost { height: 42px; padding: 0 14px; white-space: nowrap; border-radius: 999px; color: var(--muted); font-weight: 600; }
 .quiz-ghost:hover:not(:disabled, [aria-disabled="true"]), .quiz-ghost:focus-visible { background: var(--bg-hover); color: var(--text); }
 .quiz-ghost:disabled, .quiz-ghost[aria-disabled="true"] { opacity: 0.45; }
+.review-draft { display: flex; flex-wrap: wrap; align-items: center; column-gap: 4px; color: var(--muted); }
+.phone .review-draft .quiz-ghost, .phone .review-practice .quiz-go { min-height: 44px; }
 .quiz-verdict { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border-radius: 12px; background: var(--bg-hover); }
 .quiz-verdict b { display: block; font-size: 15px; }
 .quiz-verdict span:not(.quiz-badge) { color: var(--muted); }
@@ -2210,6 +2230,8 @@ button.home-plan:hover { color: var(--text); }
 .home-day { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 18px; color: var(--faint); font-size: 11px; font-weight: 600; }
 .home-day i { width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--bg-active); }
 .home-day.met i { background: var(--c-green); box-shadow: none; }
+/* Reviewed, under the goal: half the dot, so showing up shows (D362). */
+.home-day.short i { background: linear-gradient(90deg, var(--c-green) 50%, transparent 50%); box-shadow: inset 0 0 0 1.5px var(--c-green); }
 .home-day.off i { box-shadow: inset 0 0 0 1.5px var(--border); background: repeating-linear-gradient(135deg, transparent 0 2px, var(--border) 2px 3px); }
 .home-day.today { color: var(--text); }
 .home-day.today i { outline: 1.5px solid var(--muted); outline-offset: 2px; }
@@ -2242,6 +2264,13 @@ button.home-plan:hover { color: var(--text); }
 .review-pick-foot { display: flex; justify-content: flex-end; padding: 14px 12px 0; }
 .review-pick .pill-btn.home-go { height: 40px; padding: 0 22px; font-size: 14px; font-weight: 700; color: #0f2a19; }
 .home .pill-btn.home-go { height: 40px; padding: 0 22px; font-size: 14px; font-weight: 700; color: #0f2a19; }
+/* Back after days away (D365): the mole's line, and the short way in beside Start review, quieter
+   than it (one primary per view). */
+.home-goal p.home-away { display: flex; align-items: center; gap: 6px; color: var(--text); }
+.home-short { height: 40px; padding: 0 16px; border: 1px solid var(--border); border-radius: 6px; color: var(--text); font: 500 13px var(--mono); letter-spacing: 0.04em; white-space: nowrap; }
+.home-short:hover { background: var(--bg-hover); }
+.home-short:active { transform: translateY(1px); }
+.home-short:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .home-h { margin: 26px 0 10px; color: var(--faint); font-size: 12px; font-weight: 500; }
 .home-skills { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; }
 .home-skill { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: 12px; background: var(--bg-card); border: 1px solid var(--border); text-align: left; color: var(--text); min-width: 0;; box-shadow: var(--lift); }
@@ -2400,6 +2429,22 @@ button.home-plan:hover { color: var(--text); }
 :is(.review-q, .review-answer) img { display: block; max-width: 100%; max-height: 50vh; height: auto; border-radius: 6px; }
 :is(.review-q, .review-answer) .katex-display { overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
 .review-grading { margin: 12px 0 0; }
+/* D367: once an exercise is answered, his answer and the answer each sit on a surface (the
+   answer the brighter, since it is what he reads against), and each key point is a row tinted by how it went:
+   green got, orange missed, plain until it is marked. Space parts them; no line does (D329). */
+.review-part { margin-top: 8px; padding: 14px 16px 16px; border-radius: 12px; background: var(--bg-raised); }
+:not(.review-part) + .review-part { margin-top: 22px; }
+.review-part[data-part="answer"] { background: var(--bg-active); }
+.review-part > .quiz-kicker { margin: 0 0 8px; }
+.review-part[data-part="answer"] > .quiz-kicker { color: var(--muted); }
+.review-part > .quiz-yours { margin: 0; padding-left: 0; border-left: 0; }
+.review-part :is(pre, code) { background: var(--bg); }
+.review-card > .quiz-kicker { margin-top: 22px; }
+.review-card .quiz-points { gap: 4px; }
+.review-card .quiz-points li { align-items: center; padding: 4px 12px 4px 4px; border-radius: 10px; background: var(--bg-raised); transition: background var(--t-2) var(--ease-out); }
+.review-card .quiz-points li.got { background: color-mix(in srgb, var(--c-green) 11%, transparent); }
+.review-card .quiz-points li.missed { background: color-mix(in srgb, var(--c-orange) 13%, transparent); }
+.review-card > .review-passage { border: 0; box-shadow: none; border-radius: 12px; background: var(--bg-raised); }
 .review-feedback { margin: 12px 0 0; color: var(--muted); line-height: 1.55; user-select: text; -webkit-user-select: text; }
 .review-grade-failed { margin: 12px 0 0; color: var(--muted); font-size: 13px; }
 .review-grade-failed .link, .quiz-verdict .link { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
@@ -2454,16 +2499,22 @@ button.home-plan:hover { color: var(--text); }
 .review-quotes button:disabled { opacity: 0.3; }
 .review-time { font-variant-numeric: tabular-nums; }
 @media (min-width: 1340px) {
-  .review-passage { position: absolute; top: 32px; left: calc(100% + 32px); width: 300px; margin: 0; animation: card-in var(--t-3) ease-out both; }
+  /* Beside the exercise, unless the mole's chat holds that side: then it is back in the column. */
+  .review:not(:has(.review-chat)) .review-passage { position: absolute; top: 32px; left: calc(100% + 32px); width: 300px; margin: 0; animation: card-in var(--t-3) ease-out both; }
 }
 .review-rate { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 22px; }
-/* The rating stays in view under a long answer (D314): it sticks 10px above the keys
-   while the answer scrolls behind it, as a dialog's footer does. In a window too narrow for the card to clear
-   the radio (D254), the card starts to the radio's right, so the radio never sits on Again. */
-:root:not(.phone) .review-rate { position: sticky; bottom: -22px; z-index: 1; }
-:root:not(.phone) .quick .review-rate { bottom: -10px; }
-:root:not(.phone) .review-rate::before { content: ""; position: absolute; inset: -14px 0 -10px; z-index: -1; background: linear-gradient(to bottom, transparent, var(--bg) 12px); pointer-events: none; }
-:where(:root:not(.phone)) .review-body:not(.quick *) { padding-left: clamp(24px, calc(816px - 100vw), 76px); }
+/* On the Mac the rating is the bottom bar once the answer is shown (D364, in place of D314's sticky
+   row): it stays in view under a long answer and nothing loading above it can move it (F865). The bar keeps the
+   page's side padding so the four sit under the exercise's column. In a window too narrow for the card to clear
+   the radio (D254), the card and the bar start to the radio's right, so the radio never sits on Again. */
+.review-bar { flex: none; display: flex; flex-direction: column-reverse; gap: 8px; padding: 10px 24px 13px; border-top: 1px solid var(--border); background: var(--bg-side); }
+.review-bar .review-rate { width: 100%; max-width: 640px; margin: 0 auto; }
+/* The warning over an unexpected rating (D237) is the bar's top line: the bar grows up, the four stay where they are. */
+.review-bar .review-guard { width: 100%; max-width: 640px; margin: 0 auto; }
+.quick .review-bar { padding: 8px 22px 11px; }
+/* Under 840px the centred column would start under the radio, whatever room the mole takes on the right,
+   so there the page and the bar start to the radio's right. */
+@media (max-width: 840px) { :where(:root:not(.phone)) :is(.review-body, .review-bar):not(.quick *) { padding-left: 76px; } }
 .review-rate button {
   height: 44px; border-radius: 12px; font: 700 14px var(--round); color: var(--text); background: var(--bg-raised);
   border: 1px solid var(--border); box-shadow: 0 3px 0 var(--border); transition: background-color var(--t-2);
@@ -2727,6 +2778,8 @@ button.home-plan:hover { color: var(--text); }
 .ask-card .quiz-kicker { margin: 0 0 6px; }
 .ask-card-q { margin: 0; font-weight: 600; color: var(--text); }
 .ask-card-a { margin: 4px 0 0; color: var(--muted); }
+.ask-card-points { margin-top: 10px; color: var(--muted); }
+.ask-card-points ul { margin-bottom: 0; }
 /* A suggested card as a change to his card (D161): dropped words struck, added words underlined. */
 .ask-card .diff-del { color: var(--muted); text-decoration: line-through 1px; font-weight: 400; }
 .ask-card .diff-add { color: var(--text); text-decoration: underline 2px var(--accent); text-underline-offset: 3px; }
@@ -3054,6 +3107,8 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 .quick .review-body { padding: 4px 22px 20px; }
 .quick .review-q { font-size: 20px; }
 .quick .review-card .quiz-answer { min-height: 96px; }
+/* A Fact's answer is one line (D359): a short answer's box, not an essay's. */
+.review-card .quiz-answer.quiz-answer-line, .quick .review-card .quiz-answer.quiz-answer-line { min-height: 0; height: 40px; }
 .quick .review-end { margin-top: 0; }
 .settings-hotkey .settings-btn kbd { background: none; border: 0; box-shadow: none; padding: 0; font-size: 13px; }
 
@@ -3091,6 +3146,7 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 .phone .palette-close { display: grid; place-items: center; flex: none; height: 44px; padding: 0 4px 0 8px; background: none; border: 0; color: var(--text); font: 400 17px var(--font); }
 .phone .overlay .panel [cmdk-list] { flex: 1; min-height: 0; max-height: none; }
 .phone .overlay .panel [cmdk-item] { min-height: 44px; height: auto; font-size: 16px; }
+.phone .palette-kind { font-size: calc(12px * var(--type, 1)); color: var(--muted); }
 .phone .overlay .panel .panel-foot:not(:has(.err)) { display: none; }
 .phone .overlay .panel .panel-foot .right { display: none; }
 .phone-page { overflow-y: auto; padding-top: env(safe-area-inset-top, 0px); }
@@ -3157,6 +3213,7 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 /* Start review sits beside the ring on the Mac; a phone is too narrow, so it takes its own full-width row under it. */
 .phone .home-goal { flex-wrap: wrap; row-gap: 16px; }
 .phone .home-goal > .home-go { flex: 1 0 100%; height: 48px; justify-content: center; }
+.phone .home-goal > .home-short { order: 1; flex: 1 0 100%; height: 48px; border-radius: 999px; font: 600 16px var(--font); letter-spacing: 0; }
 .phone .home-cont { border: 0; padding: 0; margin-top: 0; }
 .phone .home-cols { display: block; }
 .phone .home-cols .col-divider { display: none; }
@@ -3362,8 +3419,15 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 .phone .review-end .review-foot { flex-direction: column-reverse; align-self: stretch; gap: 4px; margin-top: auto; padding-top: 32px; }
 .phone .review-end .review-foot .pill-btn.quiz-go { width: 100%; height: 52px; justify-content: center; border-radius: 999px; font: 600 17px var(--font); letter-spacing: 0; }
 .phone .review-end .review-foot .quiz-ghost { height: 44px; font-size: 15px; }
-.phone .review-card:not(:has(textarea)) > #review-sure, .phone .review-card > .review-memory, .phone .review-card > :not(.review-memory) + .review-rate { margin-top: auto; }
-.phone .review-card > .review-passage, .phone .review-card > .review-answer { margin-bottom: 24px; }
+.phone .review-card:not(:has(textarea)) > #review-sure, .phone .review-card > .review-memory { margin-top: auto; }
+/* The ratings bar on the iPhone (F887): it ends at the clear space over the home indicator, which the page then
+   no longer keeps for itself, and a toast stands above it as on the Mac. */
+.phone .review-bar { padding: 10px 24px var(--foot); }
+.phone .review:has(.review-bar) .review-body { padding-bottom: 16px; }
+:root.phone body:has(.review:not([hidden]) .review-bar) .toasts { bottom: calc(max(32px, env(safe-area-inset-bottom, 0px) + 16px) + 62px); }
+:root.phone body:has(.review:not([hidden]) .review-bar .review-guard) .toasts { bottom: calc(max(32px, env(safe-area-inset-bottom, 0px) + 16px) + 92px); }
+.phone .review-card > .review-passage, .phone .review-card > .review-part[data-part="answer"] { margin-bottom: 24px; }
+.phone .review-part + .quiz-kicker { margin-top: 0; }
 /* What the last answer won shows over the next exercise, so it stands clear above the buttons at the foot (F137). */
 /* Menu rows at iOS's 44pt; the highlight popup's types and icons, and "What do you already know?", too. */
 .phone .menu-item { height: 44px; }
@@ -3542,15 +3606,20 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 .feed-head:hover .feed-skill, .feed-tools:focus-within .feed-skill { opacity: 1; }
 
 /* The iPhone's bar over the keyboard while he writes a note (Notion, Bear): one row of 44 pt taps. */
+.phone {
+  --kb-row-height: 44px;
+  --kb-bar-inset: calc(max(var(--keyboard, 0px), env(safe-area-inset-bottom, 0px)) + var(--kb-row-height) + 1px);
+}
 .kb-bar { position: fixed; left: 0; right: 0; bottom: var(--keyboard, 0px); z-index: 40; display: flex; justify-content: space-between; padding: 0 0 max(0px, calc(env(safe-area-inset-bottom, 0px) - var(--keyboard, 0px))); background: var(--bg-raised); border-top: 1px solid var(--border); }
-.kb-btn { flex: 1; min-width: 0; height: 44px; display: grid; place-items: center; color: var(--muted); border-radius: 8px; -webkit-tap-highlight-color: transparent; }
+.kb-btn { flex: 1; min-width: 0; height: var(--kb-row-height); display: grid; place-items: center; color: var(--muted); border-radius: 8px; -webkit-tap-highlight-color: transparent; }
 .kb-btn:active, .kb-btn.on { color: var(--text); background: var(--bg-hover); }
 .kb-btn:disabled { color: var(--faint); opacity: 0.5; }
-body:has(.kb-bar) .phone-reader { padding-bottom: calc(var(--keyboard, 0px) + 44px); }
+body:has(.kb-bar) .phone-reader { padding-bottom: var(--kb-bar-inset); }
 /* On the phone the / [[ @ and emoji menus are a sheet docked above the keyboard bar (Notion's iOS app), never under a finger or off screen. */
-/* Fixed inside the note page, which slides in by a transform and ends at the bar: its bottom is the bar's top. */
-/* Never taller than the room under the source's 44pt header (iOS's keyboard can leave less than 40vh). */
-.phone .note-menu { left: 8px !important; right: 8px; top: auto !important; bottom: 8px; max-width: none; max-height: min(40vh, calc(100% - 60px)); overflow-y: auto; z-index: 41; }
+/* A source's sliding note pane ends at the bar. A skill note's fixed menu is positioned against the full
+ * screen, so it needs the bar's inset when docking and when measuring the room under the header. */
+.phone body:has(.kb-bar) .phone-note .note-menu { --note-menu-lift: var(--kb-bar-inset); }
+.phone .note-menu { left: 8px !important; right: 8px; top: auto !important; bottom: calc(8px + var(--note-menu-lift, 0px)); max-width: none; max-height: min(40vh, calc(100% - 60px - var(--note-menu-lift, 0px))); overflow-y: auto; z-index: 41; }
 .phone .note-menu-row { height: 44px; font-size: 17px; }
 .phone .mynotes-text { scroll-padding-bottom: 52px; }
 /* The skill's note on the phone: a row at the top of its page (Apple Notes' folder rows), and the note's own screen. */
@@ -3779,7 +3848,7 @@ body:has(.kb-bar) .phone-reader { padding-bottom: calc(var(--keyboard, 0px) + 44
 @keyframes radio-wait { 50% { opacity: 0.4; } }
 .radio-pad.missing { color: color-mix(in srgb, var(--faint) 45%, transparent); }
 @media (prefers-reduced-motion: reduce) { .radio-tag, .radio-pad.loading svg { animation: none; } }
-.app:has(.quiz) .tutor-bubble { display: none; }
+.app:has(.quiz) .tutor-bubble:not(.review *) { display: none; }
 /* The mole's marks: eye glints white, eyes black, and his two colours, the pink nose and the amber lamp. */
 .mole-glint { fill: var(--text); }
 .mole-eye { fill: #060607; }
@@ -3900,6 +3969,24 @@ body:has(.kb-bar) .phone-reader { padding-bottom: calc(var(--keyboard, 0px) + 44
   padding-top: 40px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-raised); box-shadow: var(--float);
 }
 .tutor.float .tutor-head { top: 8px; right: 8px; }
+/* The mole in Review (D363): his button and his chat sit over the keys bar, and a wide window
+   moves the exercise left of the chat, so nothing he is asking about is covered. */
+.review .tutor-bubble { bottom: 54px; }
+.review .review-chat { bottom: 54px; height: min(600px, calc(100vh - 118px)); animation: card-in var(--t-3) var(--ease-out) both; }
+/* Over the ratings bar (D364), which is taller than the keys bar, and over its warning line when it has one. */
+.review:has(.review-bar) :is(.tutor-bubble, .review-chat) { bottom: 78px; }
+.review:has(.review-bar .review-guard) :is(.tutor-bubble, .review-chat) { bottom: 106px; }
+.review:has(.review-bar) .review-chat { height: min(600px, calc(100vh - 142px)); }
+.review-body { transition: padding-right var(--t-3) var(--ease-out); }
+/* In a window too narrow for the exercise to clear him, it ends to his left, as it starts right of the radio (D254). */
+:where(:root:not(.phone)) .review-body:not(.quick *) { padding-right: clamp(24px, calc(832px - 100vw), 76px); }
+/* With his chat open the column has only the left of the window, so it starts to the radio's right as well. */
+@media (min-width: 880px) { :root .review:has(.review-chat) :is(.review-body, .review-bar) { padding-right: 432px; padding-left: 76px; } }
+/* The ratings bar keeps the page's side padding, so the four stay under the exercise wherever it stands (D364). */
+:where(:root:not(.phone)) .review-bar:not(.quick *) { padding-right: clamp(24px, calc(832px - 100vw), 76px); }
+/* A suggested exercise in his bubble is set apart by its label and space, never a frame in a frame. */
+.review-chat .ask-card { padding: 0; border: 0; border-radius: 0; background: none; }
+@media (prefers-reduced-motion: reduce) { .review .review-chat { animation: none; } .review-body { transition: none; } }
 /* Under a reply: Show me (the hint ladder's last rung) and + Card (keep this idea in review). */
 .tutor-acts { display: flex; gap: 6px; margin-top: 10px; }
 /* A tell apart's cases side by side (D163): each a label over a rule, never framed; they stack when the tutor is too narrow for two. */
@@ -3971,13 +4058,11 @@ body:has(.kb-bar) .phone-reader { padding-bottom: calc(var(--keyboard, 0px) + 44
 .timeline .rate-2 { --rate: var(--c-orange); }
 .timeline .rate-3 { --rate: var(--c-green); }
 .timeline .rate-4 { --rate: var(--c-blue); }
-.timeline + .review-rate { margin-top: 14px; }
 /* The exercise's gem beside its reviews (D237): one line, the gem on the timeline's midline. */
 .review-memory { display: flex; align-items: center; gap: 12px; margin-top: 22px; }
 .review-memory .timeline { flex: 1; margin-top: 0; }
 /* Its width holds while the pointer crosses the ratings, so the line never changes length under the dots. */
 .timeline-next { flex: none; min-width: 17ch; text-align: right; color: var(--faint); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.review-memory + .review-rate { margin-top: 14px; }
 .review-gem { flex: none; display: inline-grid; border-radius: 4px; }
 .review-gem:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 /* A rating waiting for its second press. */

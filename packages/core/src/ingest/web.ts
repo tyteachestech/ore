@@ -5,6 +5,7 @@ import type { Asset } from "../items.ts";
 import { chartLinks, drawCharts } from "./charts.ts";
 import { cleanAuthor, cleanDate, escapeMarkdown, flattenRuby, FROM_TAB } from "./check.ts";
 import { td } from "./markdown.ts";
+import { joinMatrixTables } from "./mathml.ts";
 import { chatMarkdown, notionMarkdown } from "./rendered.ts";
 import { youtubeId } from "./youtube.ts";
 
@@ -29,9 +30,8 @@ function videoPage(src: string): string | null {
   return loom ? `https://www.loom.com/share/${loom}` : null;
 }
 
-/** Embedded videos as a "Video: …" link where they stand, so the text says a video is there and
- *  one click opens it; an extractor drops the iframe itself. */
-function videoLinks(document: Document) {
+/** Embedded videos become links where they stood, with any poster and surrounding caption. */
+function videoLinks(document: Document, url: string) {
   for (const f of Array.from(document.querySelectorAll("iframe"))) {
     const page = videoPage(f.getAttribute("src") ?? f.getAttribute("data-src") ?? "");
     if (!page) continue;
@@ -42,6 +42,43 @@ function videoLinks(document: Document) {
     a.textContent = title ? `Video: ${title}` : `Video on ${/youtube/.test(page) ? "YouTube" : /vimeo/.test(page) ? "Vimeo" : "Loom"}`;
     p.appendChild(a);
     f.replaceWith(p);
+  }
+  const webUrl = (value: string | null, base: string) => {
+    if (!value?.trim()) return undefined;
+    const parsed = URL.parse(value, base);
+    return parsed && (parsed.protocol === "https:" || parsed.protocol === "http:") ? parsed.href : undefined;
+  };
+  const base = webUrl(document.querySelector("base[href]")?.getAttribute("href") ?? null, url) ?? url;
+  const mediaUrl = (node: Element, attr: "src" | "poster") =>
+    webUrl(node.getAttribute(attr), base) ?? webUrl(node.getAttribute(`data-${attr}`), base);
+  // The image-figure rule keeps only an image and caption, discarding the video link beside a poster.
+  for (const figure of document.querySelectorAll("figure:has(video)")) {
+    const group = document.createElement("div");
+    for (const attr of figure.attributes) group.setAttribute(attr.name, attr.value);
+    group.append(...figure.childNodes);
+    figure.replaceWith(group);
+  }
+  for (const video of document.querySelectorAll("video")) {
+    const sources = [video, ...video.querySelectorAll("source")];
+    const src = sources.map((node) => mediaUrl(node, "src")).find(Boolean);
+    const poster = sources.map((node) => mediaUrl(node, "poster")).find(Boolean);
+    const title = video.getAttribute("title")?.trim();
+    const block = document.createElement(video.closest("p") ? "span" : "p");
+    if (poster) {
+      const img = document.createElement("img");
+      img.setAttribute("src", poster);
+      img.setAttribute("alt", title || "Video preview");
+      block.append(img, document.createElement("br"));
+    }
+    if (src) {
+      const link = document.createElement("a");
+      link.href = src;
+      link.textContent = title ? `Video: ${title}` : "Video";
+      block.append(link);
+    } else {
+      block.append("Video unavailable. Open the original page to watch.");
+    }
+    video.replaceWith(block);
   }
 }
 
@@ -65,6 +102,72 @@ function footnoteLists(document: Document) {
     box.className = "footnotes";
     list.replaceWith(box);
     box.appendChild(list);
+  }
+}
+
+/** A Sphinx cross-reference to its own page (`<a class="reference internal" href="#…">`, the Python, Django and
+ *  PyTorch docs' "As discussed in A Word About Names and Objects"): Defuddle takes an in-page link classed
+ *  `reference` for a citation marker and drops it with its words. A real marker's text is a number or a mark. */
+function crossRefs(document: Document) {
+  for (const a of Array.from(document.querySelectorAll('a.reference[href^="#"]')))
+    if (!/^\s*[\[(]?\s*(\d+|[*†‡§a-z])\s*[\])]?\s*$/i.test(a.textContent ?? "")) a.classList.remove("reference");
+}
+
+/** A page's own element inside a sentence (Distill's `<dt-cite>` and `<dt-fn>`, `<d-cite>`, `<d-footnote>`) read as
+ *  inline: the extractor doesn't know the tag, takes it for a block, and splits the sentence into three paragraphs
+ *  ("a popular story about momentum", "[1, 2, 3]", ": gradient descent is…"). Its formulas keep their own tags. */
+function inlineCustom(document: Document) {
+  for (const el of Array.from(document.querySelectorAll("p *, li *")).reverse()) {
+    // MathJax's own elements (mjx-container, mjx-mi…) are what the extractor rebuilds a formula from (code review).
+    if (!el.tagName.includes("-") || /-math$|^mjx-/i.test(el.tagName) || el.closest("svg, math")) continue;
+    const span = document.createElement("span");
+    while (el.firstChild) span.appendChild(el.firstChild);
+    el.replaceWith(span);
+  }
+}
+
+const SECTION_NUMBER = /^\s*\d+(?:\.\d+)*\.?\s+/;
+const OUTLINE_NUMBER = /^\s*\d+\.\d/;
+const SECTION_ID = /^(?:S\d+(?:\.S+\d+)*|(?:section|sec)[-_.]?\d+(?:[-_.]\d+)*)$/i;
+
+/** A section's heading in a `<header>` of its own (Brilliant's wiki: `<header class="section-header"><h2>…`): the
+ *  extractor drops every header as the site's, with the heading. One that holds a section heading and nothing
+ *  else is that heading. And a box in the running text classed as a modal (Brilliant's worked problems,
+ *  `problem-modal-container`) is content: the extractor drops modals as pop-ups, which sit outside the text. */
+function sectionHeaders(document: Document) {
+  const text = (e: Element) => (e.textContent ?? "").replace(/\s+/g, "");
+  for (const h of Array.from(document.querySelectorAll("header"))) {
+    const heads = Array.from(h.querySelectorAll("h2, h3, h4, h5, h6"));
+    if (!heads.length || h.querySelector("h1, nav") || heads.map(text).join("") !== text(h)) continue;
+    h.replaceWith(...Array.from(h.childNodes));
+  }
+  const BOX = new Set(["more", "related", "comment", "comments", "share", "popular", "recommended", "promo", "newsletter", "subscribe", "sponsored", "trending"]);
+  const LINKS = new Set([...BOX, "posts", "articles", "stories", "reading", "from", "you", "also", "like", "may", "our", "the", "this", "on", "in", "next", "read"]);
+  const slug = (t: string) => t.toLowerCase().normalize("NFKD").replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
+  // Defuddle's navigation score penalizes "related" even in a formal outline heading.
+  for (const section of document.querySelectorAll("article section, main section")) {
+    const heading = section.firstElementChild;
+    if (!heading?.matches("h2, h3, h4, h5, h6") || !section.querySelector("p") || section.closest("aside, nav")) continue;
+    const title = heading.textContent ?? "";
+    if (!SECTION_NUMBER.test(title)) continue;
+    const words = slug(title.replace(SECTION_NUMBER, "")).split("-");
+    if (words.every((word) => LINKS.has(word))) continue;
+    if (OUTLINE_NUMBER.test(title) || SECTION_ID.test(section.id)) section.classList.add("section-content");
+  }
+  // A section whose id is its heading's words with a word the extractor reads as a box of links ("more-examples":
+  // "more-") is dropped whole. Such an id is cleared when the heading says what the section teaches, not what a box
+  // of links says ("More stories", "Related posts" keep theirs). Markdown keeps no ids, so nothing else is lost.
+  const slugs = Array.from(document.querySelectorAll("h2, h3, h4, h5, h6"))
+    .map((h) => slug((h.textContent ?? "").replace(SECTION_NUMBER, "")))
+    .filter((t) => t.split("-").some((w) => BOX.has(w)) && t.split("-").some((w) => !LINKS.has(w)));
+  for (const el of Array.from(document.querySelectorAll("[id]")))
+    if (slugs.some((t) => el.id.toLowerCase().endsWith(t))) el.removeAttribute("id");
+  for (const m of Array.from(document.querySelectorAll('[class*="modal" i]'))) {
+    let prev = m.previousElementSibling;
+    while (prev && !(prev.textContent ?? "").trim()) prev = prev.previousElementSibling;
+    // A sign-up, log-in or cookie box is the site's pop-up wherever it sits (code review).
+    if (prev?.tagName !== "P" || m.closest('[role="dialog"], [aria-modal="true"]') || /sign-?up|log-?in|newsletter|subscribe|cookie|popup|consent|paywall/i.test(m.className)) continue;
+    m.className = m.className.split(/\s+/).filter((c) => !/modal/i.test(c)).join(" ");
   }
 }
 
@@ -172,6 +275,26 @@ function siteless(title: string, h1: string | undefined): string {
   const h = h1?.replace(/\s+/g, " ").trim();
   const rest = h && title.startsWith(h) ? title.slice(h.length) : "";
   return rest.length <= 60 && /^\s+[-–—|·]\s+\S/.test(rest) ? h! : title;
+}
+
+/** Some episode pages put the linked homepage masthead in the title. Use the nearest heading
+ *  before the player when that is all the title says. */
+export function episodeHeading(html: string, url: string, title: string): string {
+  const { document } = parseHTML(html);
+  const masthead = document.querySelector("h1");
+  if (!masthead) return title;
+  const name = masthead.textContent?.replace(/\s+/g, " ").trim();
+  const home = masthead.querySelector("a[href]")?.getAttribute("href");
+  if (!name || title.trim().replace(/\s*[-–—|·]$/, "") !== name || !home || URL.parse(home, url)?.href !== new URL("/", url).href) return title;
+  const audio = document.querySelector("audio");
+  if (!audio) return title;
+  for (const el of [...document.querySelectorAll("h1, h2")].reverse()) {
+    if (el === masthead) break;
+    if (!(audio.compareDocumentPosition(el) & 2 /* DOCUMENT_POSITION_PRECEDING */)) continue;
+    const heading = el.textContent?.replace(/\s+/g, " ").trim();
+    if (heading) return heading;
+  }
+  return title;
 }
 
 // Defuddle → Markdown. Fallback: Readability text as paragraphs.
@@ -414,12 +537,18 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
   // A byline only in the head's `<link rel="author" content="…">` (jaykmody.com), which the readers don't read (F162).
   const linked = document.querySelector('link[rel~="author"][content]')?.getAttribute("content") ?? undefined;
   try {
-    videoLinks(document as unknown as Document);
+    videoLinks(document as unknown as Document, url);
     videoCards(document as unknown as Document);
     flatTables(document as unknown as Document);
     footnoteLists(document as unknown as Document);
+    crossRefs(document as unknown as Document);
+    inlineCustom(document as unknown as Document);
+    sectionHeaders(document as unknown as Document);
     wikiMath(document as unknown as Document);
     pandocMath(document as unknown as Document);
+    // MathML's XML annotations are alternate representations. Defuddle can turn both into one formula.
+    for (const annotation of document.querySelectorAll("math semantics > annotation-xml")) annotation.remove();
+    for (const math of document.querySelectorAll("math")) joinMatrixTables(math as unknown as Element);
     const charts = await drawCharts(document as unknown as Document, html);
     const h1 = document.querySelector("h1")?.textContent ?? undefined;
     const paper = paperAuthors(document as unknown as Document);

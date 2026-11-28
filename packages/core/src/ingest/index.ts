@@ -3,12 +3,12 @@ import type { Region } from "./paddle.ts";
 import { paddlePath } from "./paddle-path.ts";
 import { homedir } from "node:os";
 import { basename, extname, join, resolve, sep } from "node:path";
-import { addHighlight, annotationRevs, readAnnotations, reanchorItem, reviseAnnotation, type Annotation, type Intent } from "../annotations.ts";
+import { addHighlight, annotationRevs, readAnnotations, reanchorAnnotations, reviseAnnotation, type Annotation, type Intent } from "../annotations.ts";
 import { parseFrontmatter, stringifyFrontmatter } from "../frontmatter.ts";
 import { deviceName, latestRevs, realNow, sha256, subdirs, writeAtomic } from "../fsutil.ts";
 import { isUlid, nowIso, ulid } from "../ids.ts";
 import { THEIRS_FIRST_MS } from "../inbox.ts";
-import { allItems, createItem, findItem, keepPreview, ItemMetaSchema, readItemDir, setItemArchived, sourceFile, updateItemMeta, type Asset, type Item, type ItemMeta, type ItemType, type NewItem } from "../items.ts";
+import { allItems, createItem, findItem, keepPreview, ItemMetaSchema, readItemDir, setItemArchived, sourceFile, updateItemMeta, writeSource, type Asset, type Item, type ItemMeta, type ItemType, type NewItem } from "../items.ts";
 import { paths, type Library } from "../library.ts";
 import { proseLines } from "../links.ts";
 import { withLock } from "../lock.ts";
@@ -130,14 +130,22 @@ function refuseLink(url: string): string | null {
 
 /** A zipped file (EPUB, Word, PowerPoint) that won't unzip or is missing its parts is damaged or
  *  only partly downloaded: say so, never "invalid zip data". Other errors pass through. */
-const damaged = (what: string, app?: string) => (e: Error): never => {
-  if (/invalid zip|zip data|unexpected EOF|is missing|no rootfile|Can't find end of central directory|Could not find file/i.test(e.message))
+const damaged = (what: string, app?: string, bytes?: Uint8Array) => (e: Error): never => {
+  // A Word, PowerPoint or Excel file saved with a password is an encrypted package in an OLE container, not a zip.
+  // Every older .doc, .xls or .ppt is that same container, without the encrypted package: an old file under a new name.
+  if (bytes && app && [0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1].every((b, i) => bytes[i] === b)) {
+    const names = new TextDecoder("utf-16le").decode(bytes.subarray(0, Math.min(bytes.length, 1 << 20)));
+    if (/EncryptionInfo|EncryptedPackage/.test(names)) throw new Error(`That ${what} file is locked with a password. Open it in ${what}, remove the password (File › Info, or File › Passwords), save a copy and add that.`);
+    const ext = ({ Word: "docx", Excel: "xlsx", PowerPoint: "pptx" } as Record<string, string>)[what] ?? "docx";
+    throw new Error(`That is an older ${what} file (.${ext.slice(0, -1)}) saved under a new name. Open it in ${what} or ${what === "Excel" ? "Numbers" : what === "PowerPoint" ? "Keynote" : "Pages"}, save it as .${ext}, then add that copy.`);
+  }
+  if (/invalid zip|zip data|unexpected EOF|is missing|no rootfile|Can't find end of central directory|Could not find file|unknown compression type/i.test(e.message))
     throw new Error(`That ${what} file is damaged or only partly downloaded. Download it again${app ? `, or open it in ${app} and save a fresh copy` : ""}.`);
   throw e;
 };
 
 /** An audio file's title, artist and chapters from its own tags (ID3, MP4); none when it has none or they won't read. */
-async function audioTags(bytes: Uint8Array, ext: string): Promise<{ title?: string; author?: string; chapters: { title: string; start_time: number }[] }> {
+async function audioTags(bytes: Uint8Array, ext: string): Promise<{ title?: string; author?: string; published?: string; chapters: { title: string; start_time: number }[] }> {
   try {
     const { parseBuffer } = await import("music-metadata");
     const mimeType = ({ m4a: "audio/mp4", mp4: "audio/mp4", aac: "audio/aac", mp3: "audio/mpeg", wav: "audio/wav", flac: "audio/flac", aiff: "audio/aiff" } as Record<string, string>)[ext];
@@ -145,7 +153,13 @@ async function audioTags(bytes: Uint8Array, ext: string): Promise<{ title?: stri
     // A chapter track the reader can't follow still leaves the title and artist.
     const m = await parseBuffer(bytes, info, { includeChapters: true, skipCovers: true }).catch(() => parseBuffer(bytes, info, { skipCovers: true }));
     const chapters = (m.format.chapters ?? []).filter((c) => c.title?.trim()).map((c) => ({ title: c.title, start_time: c.timeScale ? c.start / c.timeScale : c.start }));
-    return { title: m.common.title?.trim() || undefined, author: m.common.artist?.trim() || undefined, chapters };
+    // Its date as tagged: a full day (ID3's year and day, an MP4's date), not a year alone.
+    // ID3v2.3 keeps the year (TYER) and the day and month (TDAT, "DDMM") apart; not every reader joins them.
+    const tdat = Object.values(m.native).flat().find((t) => t.id === "TDAT")?.value;
+    const joined = m.common.year && typeof tdat === "string" && /^\d{4}$/.test(tdat) ? `${m.common.year}-${tdat.slice(2)}-${tdat.slice(0, 2)}` : undefined;
+    const date = m.common.date ?? joined;
+    const day = /^\d{4}-\d{2}-\d{2}/.test(date ?? "") ? cleanDate(date) : undefined;
+    return { title: m.common.title?.trim() || undefined, author: m.common.artist?.trim() || undefined, published: day, chapters };
   } catch {
     return { chapters: [] };
   }
@@ -174,7 +188,7 @@ async function fromBytes(bytes: Uint8Array, kind: string, name: string, url?: st
     const stem = fileStem(name).replace(/^\d{5,}[-_ ]+/, "").replace(/[-_]+/g, " ").trim() || fileStem(name);
     const title = tags.title ?? stem[0]!.toUpperCase() + stem.slice(1);
     // The audio itself is the original, kept to play in place (D122, D167); the timed transcript beside it.
-    return { type: "article", title, author: tags.author, url, body: vttToBody(vtt, tags.chapters), source: { ext: kind, data: bytes }, transcript: vtt };
+    return { type: "article", title, author: tags.author, published: tags.published, url, body: vttToBody(vtt, tags.chapters), source: { ext: kind, data: bytes }, transcript: vtt };
   }
   if (kind === "pdf") {
     const stale = !!opts.regions?.length && !!opts.regionsOf && !(await fits(opts.regionsOf, bytes));
@@ -197,12 +211,12 @@ async function fromBytes(bytes: Uint8Array, kind: string, name: string, url?: st
     return { type: "epub", title: e.title ?? fileStem(name), author: e.author, published: e.published, url, body: e.body, source: { ext: "epub", data: bytes }, assets: e.assets };
   }
   if (kind === "xlsx") {
-    const s = await Promise.resolve().then(async () => (await import("./sheets.ts")).xlsxToDoc(bytes)).catch(damaged("Excel", "Excel or Numbers"));
+    const s = await Promise.resolve().then(async () => (await import("./sheets.ts")).xlsxToDoc(bytes)).catch(damaged("Excel", "Excel or Numbers", bytes));
     return { type: "article", title: s.title ?? fileStem(name), author: s.author, url, body: s.body, source: { ext: "xlsx", data: bytes } };
   }
   if (kind === "docx" || kind === "pptx") {
     const office = await import("./office.ts");
-    const o = await Promise.resolve().then(() => (kind === "docx" ? office.docxToDoc(bytes) : office.pptxToDoc(bytes))).catch(damaged(kind === "docx" ? "Word" : "PowerPoint", kind === "docx" ? "Word or Pages" : "PowerPoint or Keynote"));
+    const o = await Promise.resolve().then(() => (kind === "docx" ? office.docxToDoc(bytes) : office.pptxToDoc(bytes))).catch(damaged(kind === "docx" ? "Word" : "PowerPoint", kind === "docx" ? "Word or Pages" : "PowerPoint or Keynote", bytes));
     return { type: "article", title: o.title ?? fileStem(name), author: o.author, url, body: o.body, source: { ext: kind, data: bytes }, assets: o.assets };
   }
   if (kind === "rtf") {
@@ -215,7 +229,7 @@ async function fromBytes(bytes: Uint8Array, kind: string, name: string, url?: st
     return { type: "article", title: fileStem(name), url, body: s.body, source: { ext: kind, data: bytes } };
   }
   if (kind === "ipynb") {
-    const n = (await import("./notebook.ts")).notebookToDoc(text);
+    const n = (await import("./notebook.ts")).notebookToDoc(text, base && /^https?:/.test(base) ? base : existsSync(name) ? `file://${resolve(name).split("/").map(encodeURIComponent).join("/")}` : undefined);
     return { type: "article", title: n.title ?? fileStem(name), url, body: n.body, source: { ext: "ipynb", data: bytes }, assets: n.assets };
   }
   if (kind === "srt" || kind === "vtt") {
@@ -263,8 +277,9 @@ async function asEpisode(html: string, base: string, page: NewItem, opts: AddOpt
       throw new Error(noPaste("The episode’s audio on that page isn’t a sound file Ore can hear."));
     }
     const language = (await import("./audio.ts")).pageAudioLanguage(html) ?? opts.language;
-    const ep = await fromBytes(await readCapped(res), kind, page.title, page.url, page.url, { ...opts, language });
-    return { ...ep, title: page.title, author: page.author, published: page.published, page: html };
+    const title = (await import("./web.ts")).episodeHeading(html, base, page.title);
+    const ep = await fromBytes(await readCapped(res), kind, title, page.url, page.url, { ...opts, language });
+    return { ...ep, title, author: page.author, published: page.published, page: html };
   } catch (e) {
     if (!hasText(page.body) || opts.episode) throw e;
     return null;
@@ -382,7 +397,9 @@ async function fromUrl(url: string, opts: AddOptions): Promise<NewItem> {
     const mb = (n: number) => Math.max(1, Math.round(n / 1e6));
     const bytes = await readCapped(res, (got, of) => opts.onProgress?.(got / of, `Downloading ${mb(got)} of ${mb(of)} MB`));
     const draft = await fromBytes(bytes, ext, ep.title ?? "Episode", url, url, { ...opts, language: ep.language ?? opts.language });
-    return { ...draft, title: ep.title ?? draft.title, author: ep.show, published: ep.published, picture: ep.artwork };
+    // Its show notes after the transcript, as a video's description (deep import pass).
+    const notes = ep.description ? (await import("./youtube.ts")).description(ep.description) : "";
+    return { ...draft, title: ep.title ?? draft.title, author: ep.show, published: ep.published, picture: ep.artwork, body: draft.body + notes };
   }
   if (VIDEO_SITE.test(url)) {
     // Played on its own site (the reader's player is YouTube's); the transcript reads like an article.
@@ -527,9 +544,10 @@ async function fromFile(path: string, opts: AddOptions, input = path): Promise<N
   const ext = extname(path).slice(1).toLowerCase();
   if (VIDEO_TYPES.includes(ext) && !opts.type) {
     // A lecture recording or a downloaded course video: heard from its sound where it lies, never
-    // read into memory, so no size limit (D122). Only its transcript is kept.
+    // read into memory, so no size limit (D122). The video is the original, copied in beside its transcript
+    // (Tyler 2026-11-27: one added from the inbox was deleted with only its transcript kept).
     const vtt = await (await import("./audio.ts")).transcribeFile(path, opts.onProgress);
-    return { type: "article", title: fileStem(path), body: vttToBody(vtt), source: { ext: "vtt", data: vtt } };
+    return { type: "article", title: fileStem(path), body: vttToBody(vtt), source: { ext, file: path }, transcript: vtt };
   }
   if (stat.size > MAX_BYTES) throw new Error(tooBig());
   const bytes = new Uint8Array(readFileSync(path));
@@ -563,10 +581,12 @@ function untracked(url: string): string {
   return `${head}${kept.length ? `?${kept.join("&")}` : ""}${hash ?? ""}`;
 }
 /** The same page's link, however it was written: with or without tags, the host in any case, a default port,
- *  http or https, with or without `www.` (an old http link and the browser's https one are one page). */
+ *  http or https, with or without `www.`. For YouTube, the video ID is the link's identity. */
 export const linkKey = (url: string) => {
   if (!URL.canParse(url)) return url;
   const u = new URL(untracked(url));
+  const video = youtubeId(u);
+  if (video) return `youtube.com/watch?v=${video}`;
   return `${u.host.replace(/^www\./, "")}${u.pathname}${u.search}${u.hash}`;
 };
 /** The source already here from this link (a course's lessons aside); `preview` counts Feed posts being read. */
@@ -575,6 +595,27 @@ const byLink = (lib: Library, url: string, preview = false) => allItems(lib, { p
 // Ingest a URL or file into items/ with status inbox. Files dropped in
 // inbox/ are removed after a successful ingest (they now live as source.*).
 // A link already in the library isn't added twice: it comes back `kept`, filed under the new skills too.
+/** An arXiv paper's authors and first date from arXiv's own listing (its metadata is CC0): its HTML version names no
+ *  date and its PDF neither date nor authors (deep import pass, 2026-11-27). Only what the paper left blank is
+ *  filled, and a title that is arXiv's margin stamp; with no listing (offline, arXiv down) it comes in as it was. */
+export async function arxivListing(url: string, draft: NewItem): Promise<NewItem> {
+  const id = url.match(/^https?:\/\/(?:www\.)?arxiv\.org\/(?:abs|pdf|html)\/((?:\d{4}\.\d{4,5})|(?:[a-z-]+(?:\.[A-Z]{2})?\/\d{7}))(?:v\d+)?(?:\.pdf)?\/?(?:[?#].*)?$/)?.[1];
+  // A title that is arXiv's margin stamp ("arXiv:hep-th/9711200v3 22 Jan 1998"), an older PDF's first line.
+  const stamp = /^arXiv:\S+/i.test(draft.title ?? "");
+  if (!id || (draft.author && draft.published && !stamp)) return draft;
+  const res = await fetch(`https://export.arxiv.org/api/query?id_list=${id}`, { headers: { "user-agent": UA }, signal: AbortSignal.timeout(8000) }).catch(() => null);
+  const xml = res?.ok ? await res.text().catch(() => "") : "";
+  // An id arXiv can't find answers with an error entry ("Error", by "arXiv api core"), not a paper.
+  const found = xml.match(/<entry>([\s\S]*?)<\/entry>/)?.[1] ?? "";
+  const entry = /<id>[^<]*api\/errors/.test(found) ? "" : found;
+  const xmlText = (s: string) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&apos;|&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+  const names = [...entry.matchAll(/<author>\s*<name>([^<]+)<\/name>/g)].map((m) => xmlText(m[1]!)).filter(Boolean);
+  const published = entry.match(/<published>([^<]+)<\/published>/)?.[1]?.trim();
+  const author = names.length === 1 ? names[0] : names.length === 2 ? names.join(" and ") : names.length ? `${names[0]} et al.` : undefined;
+  const title = xmlText(entry.match(/<title>([^<]+)<\/title>/)?.[1] ?? "") || undefined;
+  return { ...draft, title: stamp && title ? title : draft.title, author: draft.author ?? author, published: draft.published ?? published };
+}
+
 export async function addSource(lib: Library, input: string, opts: AddOptions = {}): Promise<Item & Partial<Kept>> {
   input = input.replace(/^~(?=\/)/, homedir());
   const isUrl = /^https?:\/\//i.test(input);
@@ -584,7 +625,7 @@ export async function addSource(lib: Library, input: string, opts: AddOptions = 
   const had = isUrl ? byLink(lib, input, true) : undefined;
   if (had && opts.preview) return had;
   if (had) return keep(lib, had, opts);
-  const draft = isUrl ? await fromUrl(input, opts) : await fromFile(resolve(input), opts, input);
+  const draft = isUrl ? await arxivListing(input, await fromUrl(input, opts)) : await fromFile(resolve(input), opts, input);
   if (!draft.body.trim() && !draft.owed?.length) throw new Error("Found no text to read in that. Copy the text and paste it here instead.");
   const ready = await withImages(draft, opts.imagesIn);
   // The same file added again (dropped twice, or a copy) is the source already here.
@@ -627,7 +668,7 @@ async function keep(lib: Library, had: Item, opts: AddOptions, draft?: NewItem):
     const current = findItem(lib, had.meta.id);
     if (!sourceFile(current) && current.body === draft.body.replace(/\r\n?/g, "\n")) {
       for (const a of draft.assets ?? []) writeAtomic(join(current.dir, "assets", a.name), a.data);
-      writeAtomic(join(current.dir, `source.${draft.source!.ext}`), draft.source!.data);
+      writeSource(current.dir, draft.source!);
     }
   });
   // A post he was previewing from the Feed, added on purpose: it is a source now.
@@ -703,7 +744,7 @@ export async function addText(lib: Library, text: string, opts: AddOptions & { h
   const same = sameText(lib, body);
   if (same) return keep(lib, same, opts);
   const first = (body.split("\n").find((l) => VISIBLE.test(l)) ?? "").replace(/\p{Cf}/gu, "").replace(/^#+\s*/, "");
-  const title = md.title || (first.length > 80 ? first.slice(0, 77).trimEnd() + "…" : first);
+  const title = md.title || nameFromLine(first);
   const item = await createItem(lib, { type: "markdown", title, author: md.author, published: md.published, body, source: { ext: draft ? "html" : "md", data: source }, assets, skills: opts.skills });
   await unarchive(lib, opts.skills);
   return item;
@@ -744,6 +785,20 @@ async function pastedMarkdown(html: string): Promise<{ title: string; body: stri
   return { title: "", body: own(td.turndown(document.body as unknown as HTMLElement)) };
 }
 
+/** The name of pasted text with no heading, from its first line. A line that fits (80) is the name. A longer one is
+ *  a paragraph: its first sentence when that fits (without its full stop, as a title has none), else its first words
+ *  and "…", cut between words (it once stopped inside one, "eac…": F758). A full stop ends a sentence
+ *  only before a space and a word that doesn't start in lower case, so "1.4" and "e.g. this" don't. Text with no
+ *  spaces to cut at is cut at 77, as before. */
+export function nameFromLine(line: string): string {
+  if (line.length <= 80) return line;
+  const sentence = /^(.{9,78}?)([.!?。！？])(?=\s+[^\p{Ll}\s]|[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}])/u.exec(line);
+  if (sentence) return sentence[1]! + (/[.。]/.test(sentence[2]!) ? "" : sentence[2]!);
+  const cut = line.slice(0, 77);
+  const space = /\s/.test(line[77]!) ? 77 : cut.search(/\s\S*$/);
+  return (space > 20 ? cut.slice(0, space) : cut).trimEnd().replace(/[,;:]$/, "") + "…";
+}
+
 export interface SnippetInput {
   text: string;
   url?: string;
@@ -761,7 +816,7 @@ export async function addSnippet(lib: Library, s: SnippetInput): Promise<{ item:
   const body = s.text.trim() + "\n";
   if (!body.trim()) throw new Error("snippet text is empty");
   const firstLine = body.split("\n")[0]!;
-  const title = firstLine.length > 80 ? firstLine.slice(0, 77).trimEnd() + "…" : firstLine;
+  const title = nameFromLine(firstLine);
   const item = await createItem(lib, { type: "snippet", title, body, url: s.url, source_app: s.app, skills: s.skills });
   await unarchive(lib, s.skills);
   const annotation = addHighlight(item, { exact: item.body.trim(), intent: s.intent ?? "keep", note: s.note, point: s.point, when: s.when });
@@ -846,6 +901,10 @@ function swapFiles(item: Item, from: string) {
   writeAtomic(join(tmp, "highlights.json"), JSON.stringify(latestRevs(annotationRevs(item.dir))));
   const old = parseFrontmatter(readFileSync(join(from, "doc.md"), "utf8"));
   const was = ItemMetaSchema.parse(old.data);
+  // New receipts keep the state this operation wrote. Only reverse fields still at that state;
+  // an independent edit wins. Older receipts remain readable with their original swap behavior.
+  const afterPath = join(from, "after.json");
+  const after = existsSync(afterPath) ? JSON.parse(readFileSync(afterPath, "utf8")) as { meta: ItemMeta } : undefined;
   // Written over in place, never removed first, so a stop at any point leaves every file the source needs
   // (deep scan 4, EDGES-01); only a file the other version doesn't have goes, after.
   const theirs = readdirSync(from).filter((f) => REPLACED(f) && f !== "doc.md");
@@ -855,7 +914,12 @@ function swapFiles(item: Item, from: string) {
   const lost = (was.chapter_recalls ?? []).filter((r) => !back.some((b) => b.n === r.n || (b.at === r.at && b.text === r.text)));
   const recalls = [...back, ...lost].sort((a, b) => a.n - b.n);
   const meta = { ...item.meta, type: was.type, url: was.url, video: was.video, page_added: was.page_added, author: was.author, published: was.published, structure: was.structure, text_sha256: was.text_sha256, chapter_recalls: recalls.length ? recalls : undefined };
+  if (after) for (const key of ["type", "url", "video", "page_added", "author", "published", "structure"] as const) {
+    if (JSON.stringify(was[key]) === JSON.stringify(after.meta[key]) || JSON.stringify(item.meta[key]) !== JSON.stringify(after.meta[key]))
+      Object.assign(meta, { [key]: item.meta[key] });
+  }
   writeAtomic(item.docPath, stringifyFrontmatter(meta, old.body));
+  writeAtomic(join(tmp, "after.json"), JSON.stringify({ meta }));
   for (const f of readdirSync(item.dir).filter((f) => REPLACED(f) && f !== "doc.md" && !theirs.includes(f))) unlinkSync(join(item.dir, f));
   rmSync(from, { recursive: true, force: true });
   return tmp;
@@ -942,6 +1006,12 @@ async function lessonOf(item: Item): Promise<CourseLesson> {
   return { title, url: url!, video: video ?? (type === "youtube" ? url : undefined) };
 }
 
+/** A video file's source read again: its transcript, as heard when it was added; the video stays as it is. */
+function videoAgain(item: Item, kept: string): NewItem {
+  const vtt = readFileSync(join(item.dir, "transcript.vtt"), "utf8");
+  return { type: "article", title: item.meta.title, body: vttToBody(vtt), source: { ext: extname(kept).slice(1), file: join(item.dir, kept) }, transcript: vtt };
+}
+
 /** Fetches a source's original again and puts its new text in place: the same source (id, cards,
  *  notes, progress, title he gave it), its highlights re-anchored where their passage still is, and
  *  the ones whose passage is gone removed, except questions (his own words, listed on the skill page).
@@ -960,7 +1030,7 @@ export async function reimportSource(lib: Library, ref: string, { local = false,
   const regions = read ?? layoutOf(item.dir);
   // A pasted page (source.html beside a Markdown source) is read as it was pasted.
   const pasted = type === "markdown" && !url && kept === "source.html";
-  const draft = await (async () => withImages(pasted ? { type: "markdown" as const, ...(await pastedDraft(readFileSync(join(item.dir, kept), "utf8"))) } : course && !kept ? await lessonDraft(await lessonOf(item)) : !kept ? await fromUrl(url!, { regions, regionsOf: savedPdf, episode: existsSync(pageFile(item)), onProgress }) : await fromBytes(new Uint8Array(readFileSync(join(item.dir, kept))), kindOf(kept)!, kept, url, url, { regions })))().catch(async (e: Error) => {
+  const draft = await (async () => withImages(pasted ? { type: "markdown" as const, ...(await pastedDraft(readFileSync(join(item.dir, kept), "utf8"))) } : course && !kept ? await lessonDraft(await lessonOf(item)) : !kept ? await fromUrl(url!, { regions, regionsOf: savedPdf, episode: existsSync(pageFile(item)), onProgress }) : VIDEO_TYPES.includes(extname(kept).slice(1)) ? videoAgain(item, kept) : await fromBytes(new Uint8Array(readFileSync(join(item.dir, kept))), kindOf(kept)!, kept, url, url, { regions })))().catch(async (e: Error) => {
     // A recording that can't be heard again here, from its file or its link, keeps the transcript it has: nothing to paste.
     const { PASTE_STEP } = await import("./audio.ts");
     throw PASTE_STEP.test(e.message) ? new Error(e.message.replace(PASTE_STEP, " Its transcript is as it was.")) : e;
@@ -987,7 +1057,8 @@ function savedPictures(body: string, item: Item): string {
   const IMG = /!\[([^\]\n]*)\]\(([^)\s]+)\)/g;
   const saved = [...item.body.matchAll(IMG)].filter((m) => m[2]!.startsWith("assets/") && existsSync(join(item.dir, m[2]!))).map((m) => ({ alt: m[1]!, path: m[2]! }));
   return body.replace(IMG, (all, alt: string, src: string) => {
-    if (!src.startsWith("file:")) return all;
+    // A `file://` link, or a path as the file wrote it ("images/neuron.png" in a notebook): neither is beside the kept copy.
+    if (!src.startsWith("file:") && (/^[a-z][\w+.-]*:|^\/\/|^#/i.test(src) || src.startsWith("assets/"))) return all;
     const i = saved.findIndex((p) => p.alt === alt);
     return i < 0 ? all : `![${alt}](${saved.splice(i, 1)[0]!.path})`;
   });
@@ -996,7 +1067,7 @@ function savedPictures(body: string, item: Item): string {
 /** The original a file source is read again from: the copy kept beside it (source.*), so a better reader
  *  reaches it (a recording heard again, D167; a Word file, a screenshot). Text (a Markdown file, pasted
  *  text) reads the same every time, so there is nothing to read again. */
-const keptOriginal = (dir: string) => readdirSync(dir).find((f) => f.startsWith("source.") && !/\.(md|markdown|txt|text)$/i.test(f) && kindOf(f));
+const keptOriginal = (dir: string) => readdirSync(dir).find((f) => f.startsWith("source.") && !/\.(md|markdown|txt|text)$/i.test(f) && (kindOf(f) || VIDEO_TYPES.includes(extname(f).slice(1))));
 
 /** Whether Reimport has an original to read: a link, or a file's kept copy (D93). The ⋯ menu offers it by this. */
 export const canReimport = (item: Item) => item.meta.type !== "snippet" && (!!item.meta.url || !!keptOriginal(item.dir));
@@ -1029,7 +1100,7 @@ async function rewrite(lib: Library, was: Item, draft: NewItem, regions: Region[
     return { item, changed: false, moved: 0, removed: [], unplaced: [] };
   }
   const step = stash ? ulid() : undefined;
-  await withLock(paths.lock(lib), () => {
+  return withLock(paths.lock(lib), () => {
     pruneStashes(lib);
     if (step) {
       const dir = join(stashes(lib, item.meta.id), step);
@@ -1040,7 +1111,7 @@ async function rewrite(lib: Library, was: Item, draft: NewItem, regions: Region[
     // A file read again from its kept copy keeps that copy as it is: the same bytes need no second write.
     const same = draft.source && kept === `source.${draft.source.ext}` ? kept : undefined;
     for (const f of readdirSync(item.dir).filter((f) => REPLACED(f) && f !== "doc.md" && f !== same)) unlinkSync(join(item.dir, f));
-    if (draft.source && !same) writeAtomic(join(item.dir, `source.${draft.source.ext}`), draft.source.data);
+    if (draft.source && !same) writeSource(item.dir, draft.source);
     if (draft.transcript) writeAtomic(join(item.dir, "transcript.vtt"), draft.transcript);
     if (draft.page) writeAtomic(join(item.dir, "page.html"), draft.page);
     if (regions?.length) writeAtomic(join(item.dir, "layout.json"), JSON.stringify(regions));
@@ -1055,13 +1126,19 @@ async function rewrite(lib: Library, was: Item, draft: NewItem, regions: Region[
     const added = tail ? recordEnd(lib, item.meta.id, draft.body.length - tail.length, tail) : undefined;
     const meta = { ...now, text_sha256: sha256(current.body), type: draft.type, url: course ? (draft.url ?? url) : url, video: draft.video, page_added: added, author: now.author || draft.author?.trim() || undefined, published: draft.published?.trim() || now.published, structure: draft.structure, owed: undefined, owed_error: undefined, chapter_recalls: followChapters(now.chapter_recalls, item.body, draft.body, draft.type) };
     writeAtomic(item.docPath, stringifyFrontmatter(meta, draft.body));
+    // The inverse records only what this rewrite wrote, before another command can edit it.
+    const next = readItemDir(item.dir);
+    const report = reanchorAnnotations(next);
+    const orphans = readAnnotations(next).filter((a) => report.orphaned.includes(a.id));
+    const gone = orphans.filter((a) => a.intent !== "question");
+    for (const a of gone) reviseAnnotation(next, a, { status: "deleted" });
+    const finalMeta = { ...meta, text_sha256: sha256(next.body) };
+    writeAtomic(item.docPath, stringifyFrontmatter(finalMeta, next.body));
+    if (step) writeAtomic(join(stashes(lib, item.meta.id), step, "after.json"), JSON.stringify({
+      meta: finalMeta, highlights: latestRevs(annotationRevs(item.dir)),
+    }));
+    return { item: readItemDir(item.dir), changed: true, moved: report.moved.length, removed: gone, unplaced: orphans.filter((a) => a.intent === "question"), step };
   });
-  const next = readItemDir(item.dir);
-  const report = await reanchorItem(lib, next);
-  const orphans = readAnnotations(next).filter((a) => report.orphaned.includes(a.id));
-  const gone = orphans.filter((a) => a.intent !== "question");
-  for (const a of gone) reviseAnnotation(next, a, { status: "deleted" });
-  return { item: readItemDir(item.dir), changed: true, moved: report.moved.length, removed: gone, unplaced: orphans.filter((a) => a.intent === "question"), step };
 }
 
 /** Where a source with a part owed is noted, beside the links waiting in inbox/: a pass that finds none
@@ -1200,27 +1277,42 @@ export async function undoReimport(lib: Library, ref: string, step?: string): Pr
   const name = step ?? steps(lib, item.meta.id).filter((s) => !existsSync(join(stashes(lib, item.meta.id), s, UNDONE))).at(-1);
   const dir = join(stashes(lib, item.meta.id), name && isUlid(name) ? name : "-");
   if (!existsSync(join(dir, "doc.md"))) throw new Error("There is no reimport of this source to undo.");
-  const saved = JSON.parse(readFileSync(join(dir, "highlights.json"), "utf8")) as Annotation[];
-  const undone = existsSync(join(dir, UNDONE));
-  await withLock(paths.lock(lib), () => {
+  return withLock(paths.lock(lib), () => {
+    const saved = JSON.parse(readFileSync(join(dir, "highlights.json"), "utf8")) as Annotation[];
+    const afterPath = join(dir, "after.json");
+    const after = existsSync(afterPath) ? JSON.parse(readFileSync(afterPath, "utf8")) as { highlights?: Annotation[] } : undefined;
+    const expected = new Map(after?.highlights?.map((a) => [a.id, a]));
+    const undone = existsSync(join(dir, UNDONE));
     const tmp = swapFiles(readItemDir(item.dir), dir);
     // The swap's other side becomes the stash, so the next call with its step redoes.
     mkdirSync(dir, { recursive: true });
     for (const f of readdirSync(tmp)) keepFile(join(tmp, f), join(dir, f));
     rmSync(tmp, { recursive: true, force: true });
     if (!undone) writeFileSync(join(dir, UNDONE), "");
+    const now = readItemDir(item.dir);
+    const current = new Map(latestRevs(annotationRevs(now.dir)).map((a) => [a.id, a]));
+    const keep = new Set(saved.map((a) => a.id));
+    for (const s of saved) {
+      const c = current.get(s.id);
+      if (!c) continue;
+      const e = expected.get(s.id);
+      const selector = (a: Annotation) => ({ exact: a.exact, prefix: a.prefix, suffix: a.suffix, start: a.start, end: a.end });
+      const patch: Partial<Annotation> = {};
+      // Status and passage are independent: a later deletion stays deleted even when its passage moves back.
+      if ((!after?.highlights || (e && c.status === e.status && s.status !== e.status)) && c.status !== s.status) patch.status = s.status;
+      if ((!after?.highlights || (e && JSON.stringify(selector(c)) === JSON.stringify(selector(e))))
+        && JSON.stringify(selector(c)) !== JSON.stringify(selector(s))) Object.assign(patch, selector(s));
+      if (Object.keys(patch).length) reviseAnnotation(now, c, patch);
+    }
+    // A highlight made on the other version, not on this one, re-anchors here or stays orphaned (kept).
+    if ([...current.values()].some((a) => !keep.has(a.id) && a.status !== "deleted")) {
+      const currentItem = readItemDir(now.dir);
+      const report = reanchorAnnotations(currentItem);
+      if (report.hashChanged) writeAtomic(currentItem.docPath, stringifyFrontmatter({ ...currentItem.meta, text_sha256: sha256(currentItem.body) }, currentItem.body));
+    }
+    writeAtomic(afterPath, JSON.stringify({ meta: readItemDir(now.dir).meta, highlights: latestRevs(annotationRevs(now.dir)) }));
+    return readItemDir(now.dir);
   });
-  const now = readItemDir(item.dir);
-  const current = new Map(latestRevs(annotationRevs(now.dir)).map((a) => [a.id, a]));
-  const keep = new Set(saved.map((a) => a.id));
-  for (const s of saved) {
-    const c = current.get(s.id);
-    if (c && (c.status !== s.status || c.start !== s.start || c.end !== s.end || c.exact !== s.exact))
-      reviseAnnotation(now, c, { status: s.status, exact: s.exact, prefix: s.prefix, suffix: s.suffix, start: s.start, end: s.end });
-  }
-  // A highlight made on the other version, not on this one, re-anchors here or stays orphaned (kept).
-  if ([...current.values()].some((a) => !keep.has(a.id) && a.status !== "deleted")) await reanchorItem(lib, readItemDir(now.dir));
-  return readItemDir(now.dir);
 }
 
 export { academyLessons, addCourse, isCourseUrl, planCourse, type CourseAdded, type CourseLesson, type CoursePlan } from "./course.ts";

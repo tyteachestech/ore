@@ -1,10 +1,13 @@
+import katex from "katex";
+import { parseHTML } from "linkedom";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import * as pdfWorker from "pdfjs-dist/legacy/build/pdf.worker.mjs";
 import type { TextItem } from "pdfjs-dist/types/src/display/api";
 import type { Asset } from "../items.ts";
 import { assetName } from "./assets.ts";
-import { CarriedData } from "./pdf-data.ts";
-import { cleanTitle, fileAuthor, lineBreakSpace } from "./check.ts";
+import { pdfData } from "./pdf-data.ts";
+import { authorList, cleanTitle, lineBreakSpace } from "./check.ts";
+import { recognizedPages } from "./ocr.ts";
 import type { Box, Region } from "./paddle.ts";
 import { pageFigures, png } from "./pdf-figures.ts";
 
@@ -26,7 +29,11 @@ export type Structure = "tables" | "formulas";
 (globalThis as { pdfjsWorker?: unknown }).pdfjsWorker = pdfWorker;
 
 const MAX_FIGURES = 80;
+/** Stands where a scanned page's words couldn't be read. */
+export const SCAN_UNREAD = "*This page is a scan, and its words couldn’t be read here. Open the original to see it.*";
 const MAX_FIGURE = 5 * 1024 * 1024;
+/** Where a figure past the first MAX_FIGURES was: marked, as a missing one is (D351), not left out unsaid (deep import pass, pdfs-06). */
+const PAST_FIGURES = `[missing figure: Ore keeps a PDF's first ${MAX_FIGURES} figures; this one is in the original]`;
 
 interface Item {
   str: string;
@@ -66,7 +73,10 @@ interface Line {
 
 function toItem(it: TextItem, font: (name: string) => string): Item {
   const [a = 0, b = 0, c = 0, d = 0, x = 0, y = 0] = it.transform;
-  const size = b || c ? 0 : Math.round(Math.hypot(c, d) * 10) / 10;
+  // Turned text (a margin stamp, an axis label) has no size; a scan's text layer, tilted a degree or two with
+  // the page, is the text's own size, or the page's text reads as a margin to drop (deep import pass, pdfs-01).
+  const tilted = Math.abs(Math.atan2(b, a)) > 0.1 || Math.abs(Math.atan2(-c, d)) > 0.1 || a <= 0 || d <= 0;
+  const size = (b || c) && tilted ? 0 : Math.round(Math.hypot(c, d) * 10) / 10;
   // Arabic set in its shaped letters (how word processors write it) reads as plain Arabic letters,
   // which search, highlights and the tutor can match.
   const str = it.str.replace(/[\uFB50-\uFDFF\uFE70-\uFEFE]+/g, (s) => s.normalize("NFKC"));
@@ -126,7 +136,13 @@ function splitMargins(items: Item[], body: number): { items: Item[]; notes: stri
   let last: Item | undefined;
   for (const i of items.filter((i) => beside(i) && i.size)) {
     const same = last && i.x >= right === last.x >= right && Math.abs(i.y - last.y) <= last.size * 1.4;
-    if (same) groups.at(-1)!.push(i);
+    // A small table's rows set further apart than a note's lines, each starting where the one above does, are one
+    // note: alone, a row of three words ("Year Bend Shift") read as too short to say anything (deep import pass, pdfs-03).
+    // A row is cells side by side; terms stacked one to a line down the margin (AIMA's) stay notes of their own.
+    const head = groups.at(-1)?.[0];
+    const cells = head ? groups.at(-1)!.filter((c) => Math.abs(c.y - head.y) <= 1 && c.str.trim()).length : 0;
+    const row = last && head && cells >= 2 && i.x >= right === last.x >= right && Math.abs(i.x - head.x) <= 2 && Math.abs(i.y - last.y) <= last.size * 2.5;
+    if (same || row) groups.at(-1)!.push(i);
     else groups.push([i]);
     last = i;
   }
@@ -224,7 +240,26 @@ function dropRunning(pages: Line[][], body: number, typical: number): Line[][] {
   const number = /^(?:page\s*)?\d{1,4}(?:\s*(?:of|\/)\s*\d+)?$/i;
   // A page number, or a front-matter one ("viii"), at either end of the line.
   const folio = /^(?:\d{1,4}|[ivxlc]{1,6})\s|\s(?:\d{1,4}|[ivxlc]{1,6})$/;
-  return pages.map((lines) => {
+  // A line set the same on most pages is the printer's, not the text: a typesetting service's stamp in a page's
+  // corner ("XSL• FO" over "RenderX" on each of JMIR's pages, read as a heading on all 21), a publisher's notice
+  // turned up a margin ("This document is copyrighted by the American Psychological Association", "NIH-PA
+  // Author Manuscript"), or a download line at a page's head or foot ("Version of Record at: …") (corpus run
+  // 2026-11-28). The same to the letter, numbers too: "Figure 12 shows…" on every page is a figure's caption. A line
+  // is one only when turned or among a page's first or last three: in the body, a label ("Worked example") or a
+  // table's header row comes back on every page and is the text's.
+  const same = (l: Line) => plain(l.text).replace(/\s+/g, " ").trim().toLowerCase();
+  const edge = (p: Line[]) => {
+    const byY = [...p].sort((a, b) => b.y - a.y);
+    return new Set([...byY.slice(0, 3), ...byY.slice(-3)]);
+  };
+  const candidates = pages.map((p) => {
+    const ends = edge(p);
+    return new Set(p.filter((l) => !isBlock(l.text) && same(l).length >= 3 && (l.size === 0 || ends.has(l))));
+  });
+  const onPages = count(candidates.flatMap((c) => [...new Set([...c].map(same))]));
+  const stamp = (l: Line, n: number) => pages.length >= 4 && candidates[n]!.has(l) && (onPages.get(same(l)) ?? 0) >= Math.max(4, pages.length * 0.6);
+  return pages.map((page, n) => {
+    const lines = page.filter((l) => !stamp(l, n));
     // Highest and lowest on the page, whatever order the file writes them in (Chromium and many
     // print-to-PDF tools write the head and the page number after the body).
     const byY = [...lines].sort((a, b) => b.y - a.y);
@@ -236,7 +271,8 @@ function dropRunning(pages: Line[][], body: number, typical: number): Line[][] {
     const rest = byY.filter((l) => !drop.has(l));
     const foot = rest.at(-1);
     const prev = rest.at(-2);
-    if (foot && prev && !isBlock(foot.text) && t(foot).length <= 80 && (foot.size <= body * 1.1 || feet.get(key(foot))! >= 3) && prev.y - foot.y > typical * 1.5 && (number.test(t(foot)) || feet.get(key(foot))! > 1)) drop.add(foot);
+    // A long foot that comes back on three pages or more is one too: a journal's citation line with its page number.
+    if (foot && prev && !isBlock(foot.text) && (t(foot).length <= 80 || (t(foot).length <= 200 && feet.get(key(foot))! >= 3)) && (foot.size <= body * 1.1 || feet.get(key(foot))! >= 3) && prev.y - foot.y > typical * 1.5 && (number.test(t(foot)) || feet.get(key(foot))! > 1)) drop.add(foot);
     return lines.filter((l) => !drop.has(l));
   });
 }
@@ -503,13 +539,13 @@ async function pdfMeta(doc: PdfDocument): Promise<{ title?: string; author?: str
   // The Info dictionary's Author, else the XMP creator list many publishers fill instead.
   const xmp = meta?.metadata?.get("dc:creator") as string | string[] | undefined;
   const author = info.Author?.trim() || [xmp ?? []].flat().map((a) => String(a).trim()).filter(Boolean).join(", ");
-  return { title: info.Title?.trim() || undefined, author: fileAuthor(author) };
+  return { title: info.Title?.trim() || undefined, author: authorList([author], { field: true }) };
 }
 
 /** Opens a PDF quietly (pdf.js warns on stdout about any damage it works around), refusing one it
  *  can't open with the next step. */
 export function openPdf(data: Uint8Array) {
-  const task = getDocument({ data: new Uint8Array(data), BinaryDataFactory: CarriedData, useSystemFonts: true, fontExtraProperties: true, verbosity: 0, isOffscreenCanvasSupported: false, isImageDecoderSupported: false });
+  const task = getDocument({ data: new Uint8Array(data), ...pdfData, useSystemFonts: true, fontExtraProperties: true, verbosity: 0, isOffscreenCanvasSupported: false, isImageDecoderSupported: false });
   const promise = task.promise.catch((e: Error) => {
     if (e.name === "PasswordException") throw new Error("That PDF is locked with a password. Open it in Preview, enter the password, choose File › Export as PDF, and add the copy.");
     throw new Error("That file isn’t a readable PDF: it may be damaged or only partly downloaded. Download it again, or open it in Preview and choose File › Export as PDF.");
@@ -544,13 +580,38 @@ const inside = (i: Item, b: Box) => {
   return x >= b.l - 2 && x <= b.r + 2 && y >= b.b - 2 && y <= b.t + 2;
 };
 
+/** Compare visible operators. An ASCII hyphen between letters in a word is punctuation. */
+const operators = (text: string) => (text.normalize("NFC").match(/[=≠<>≤≥+−×÷⋅·]|(?<!\p{L}{2})-(?!\p{L}{2})/gu) ?? [])
+  .map((op) => op === "-" ? "−" : op === "·" ? "⋅" : op);
+
+function formulaKeepsText(latex: string, items: Item[]): boolean {
+  let mathml: string;
+  try {
+    mathml = katex.renderToString(latex, { displayMode: true, output: "mathml", throwOnError: true, strict: "ignore" });
+  } catch {
+    return false;
+  }
+  const { document } = parseHTML(mathml);
+  const counts = new Map<string, number>();
+  for (const node of document.querySelectorAll("mo")) {
+    for (const op of operators(node.textContent)) counts.set(op, (counts.get(op) ?? 0) + 1);
+  }
+  // A derivation may use the same operator several times, so compare occurrences.
+  for (const item of items) {
+    for (const op of operators(item.str)) {
+      const count = counts.get(op) ?? 0;
+      if (count === 0) return false;
+      counts.set(op, count - 1);
+    }
+  }
+  return true;
+}
+
 /** A page's items with each region's text taken out and one BLOCK item put where it started, and
  *  the Markdown each block stands for: a table built cell by cell from pdf.js's own reading of the
- *  text in each cell's box (its powers and bold kept), the reader's where pdf.js finds none; a formula as
- *  the reader's LaTeX. */
-const worded = (i: Item) => /[\p{L}\p{N}]{2}/u.test(i.str);
-
-function swapRegions(items: Item[], regions: Region[], blocks: string[], scanned = false): Item[] {
+ *  text in each cell's box (its powers and bold kept), the reader's where pdf.js finds none; a formula
+ *  as the reader's LaTeX unless pdf.js has text and the LaTeX fails to render or loses operators. */
+function swapRegions(items: Item[], regions: Region[], blocks: string[], scan: boolean): Item[] {
   let out = items;
   const read = regions.some((r) => r.kind === "page");
   const parts = regions.filter((r) => r.kind !== "page");
@@ -594,13 +655,15 @@ function swapRegions(items: Item[], regions: Region[], blocks: string[], scanned
   const tables = regions.filter((r) => r.kind === "table");
   /** Where the block before this one ended, so a block the PDF has no text for lands after it. */
   let after = 0;
-  // A page of a scanned PDF with no text of its own (a stamp in its margin is not text).
-  const scan = scanned && items.filter(worded).length < 5;
   for (const r of parts) {
     if (r.kind === "formula" && tables.some((t) => within(r.box, t.box))) continue;
     const ins = (i: Item) => !!i.str.trim() && !isBlock(i.str) && inside(i, r.box);
     const at = out.findIndex(ins);
-    if (r.kind === "text" && at >= 0) {
+    if (r.kind === "formula" && at >= 0 && !formulaKeepsText(r.latex, out.filter(ins))) {
+      after = out.findLastIndex(ins) + 1;
+      continue;
+    }
+    if (r.kind === "text" && at >= 0 && !scan) {
       after = out.findLastIndex(ins) + 1;
       continue;
     }
@@ -673,19 +736,51 @@ function table(r: Extract<Region, { kind: "table" }>, items: Item[]): string {
 
 type Doc = Awaited<ReturnType<typeof openPdf>["promise"]>;
 
-/** The PDF's own outline (its bookmarks): each top-level entry's title and the page it opens on
- *  (0-based). The author's chapters, where the outline has them (D115). */
-async function outlineOf(doc: Doc): Promise<{ title: string; page: number }[]> {
-  const top = (await doc.getOutline()) ?? [];
-  const out: { title: string; page: number }[] = [];
-  for (const e of top) {
-    const dest = typeof e.dest === "string" ? await doc.getDestination(e.dest) : e.dest;
-    const ref = Array.isArray(dest) ? dest[0] : null;
-    if (!ref || !e.title?.trim()) return []; // one it can't place: trust none of them
-    const page = typeof ref === "number" ? ref : await doc.getPageIndex(ref);
-    out.push({ title: e.title.replace(/\s+/g, " ").trim(), page });
+/** A filled form's answers on a page, each as "Field: value": the values live in the form's fields, not the
+ *  page's text, so a filled form came in blank (deep import pass, pdfs-04). A box ticked is ✓; one left empty, none. */
+async function formValues(page: Awaited<ReturnType<Doc["getPage"]>>): Promise<string[]> {
+  type Widget = { subtype?: string; fieldName?: string; alternativeText?: string; fieldValue?: unknown; checkBox?: boolean; radioButton?: boolean; buttonValue?: string; exportValue?: string };
+  const out: string[] = [];
+  for (const a of (await page.getAnnotations()) as Widget[]) {
+    if (a.subtype !== "Widget") continue;
+    const name = (a.alternativeText || a.fieldName || "").replace(/\s+/g, " ").trim();
+    const raw = [a.fieldValue ?? ""].flat().map(String).join(", ").trim();
+    // A ticked box is ✓; a choice of several is the one picked, once for its group (code review).
+    const value = a.checkBox ? (raw && raw !== "Off" ? "✓" : "") : a.radioButton ? (raw && raw !== "Off" && raw === a.buttonValue ? raw : "") : raw;
+    if (name && value) out.push(`${name}: ${value}`);
   }
   return out;
+}
+
+/** The PDF's own outline (its bookmarks): each top-level entry's title and the page it opens on
+ *  (0-based). The author's chapters, where the outline has them (D115). */
+type Entry = { title: string; page: number };
+async function outlineOf(doc: Doc): Promise<{ chapters: Entry[]; sections: (Entry & { depth: number })[] }> {
+  const top = (await doc.getOutline()) ?? [];
+  type Node = (typeof top)[number];
+  const place = async (e: Node): Promise<Entry | null> => {
+    const dest = typeof e.dest === "string" ? await doc.getDestination(e.dest) : e.dest;
+    const ref = Array.isArray(dest) ? dest[0] : null;
+    if (!ref || !e.title?.trim()) return null;
+    return { title: e.title.replace(/\s+/g, " ").trim(), page: typeof ref === "number" ? ref : await doc.getPageIndex(ref) };
+  };
+  const chapters: Entry[] = [];
+  for (const e of top) {
+    const at = await place(e);
+    if (!at) return { chapters: [], sections: [] }; // one it can't place: trust none of them
+    chapters.push(at);
+  }
+  // The sections inside each chapter, as subheadings (deep import pass, pdfs-07): one that can't be placed is left out alone.
+  const sections: (Entry & { depth: number })[] = [];
+  const walk = async (list: Node[], depth: number) => {
+    for (const e of list) {
+      const at = depth > 1 ? await place(e).catch(() => null) : null;
+      if (at) sections.push({ ...at, depth });
+      if (depth < 3 && e.items?.length) await walk(e.items, depth + 1);
+    }
+  };
+  await walk(top, 1);
+  return { chapters, sections };
 }
 
 /** Each outline entry becomes a chapter: a `<!-- chapter N -->` marker and a `## title` where its
@@ -696,8 +791,9 @@ async function outlineOf(doc: Doc): Promise<{ title: string; page: number }[]> {
  *  first, so a paragraph that only opens with the same word never takes the heading from the line below it.
  *  Each entry goes below the one before it on its page: one with no line of its own went in at the page's top,
  *  last first, above the page's own headings (F733). */
-function markChapters(paras: { text: string; note: boolean }[][], outline: { title: string; page: number }[]) {
-  if (outline.length < 2 || outline.some((e, i) => e.page >= paras.length || (i > 0 && e.page < outline[i - 1]!.page))) return;
+function markChapters(paras: { text: string; note: boolean }[][], outline: { title: string; page: number; depth?: number }[], sections = false): boolean {
+  if (sections) outline = outline.filter((e) => e.page < paras.length);
+  else if (outline.length < 2 || outline.some((e, i) => e.page >= paras.length || (i > 0 && e.page < outline[i - 1]!.page))) return false;
   const words = (t: string) => plain(t).replace(/^#+\s*/, "").replace(/[*_]/g, "").replace(/\s+/g, " ").trim();
   const fold = (t: string) => words(t).toLowerCase();
   const NUMBER = /^\d+(\.\d+)*\.?\s+(?=\S)/;
@@ -715,15 +811,19 @@ function markChapters(paras: { text: string; note: boolean }[][], outline: { tit
     const short = (got: string) => unnumbered(got).length <= unnumbered(full).length + 3;
     let at = find((got) => short(got) && (starts(full.slice(0, 40))(got) || starts(unnumbered(full).slice(0, 40))(unnumbered(got))));
     const line = at >= 0 ? page[at]!.text : null;
+    // A section is marked only on its own line: the page shows it, the outline only names it.
+    if (sections && line === null) return;
     // No such line: a paragraph that opens with the title, which the heading goes above.
     if (at < 0) at = find(starts(full.slice(0, 40)));
     // The page's section number, when the outline left it off.
     const number = line !== null && !NUMBER.test(full) ? (NUMBER.exec(words(line))?.[0].trim() ?? "") : "";
-    const head = { text: `<!-- chapter ${n + 1} -->\n\n## ${number ? `${number} ` : ""}${e.title}`, note: false };
+    const title = `${number ? `${number} ` : ""}${e.title}`;
+    const head = { text: sections ? `${"#".repeat(Math.min(6, 2 + (e.depth ?? 1) - 1))} ${title}` : `<!-- chapter ${n + 1} -->\n\n## ${title}`, note: false };
     if (line !== null) page[at] = head;
     else page.splice((at = at >= 0 ? at : from), 0, head);
     last.set(e.page, at);
   });
+  return true;
 }
 
 /** Each page's box in points ([left, bottom, right, top]), for placing what the page reader saw in
@@ -751,16 +851,20 @@ export async function pdfToDoc(data: Uint8Array, regions: Region[] = []): Promis
   const task = openPdf(data);
   const doc = await task.promise;
   const meta = await pdfMeta(doc);
-  const outline = await outlineOf(doc).catch(() => []);
+  const outline = await outlineOf(doc).catch(() => ({ chapters: [], sections: [] }));
   const items: Item[][] = [];
   const figures: Asset[][] = [];
+  const pageImages: boolean[] = [];
+  const fields: string[][] = [];
   const seen = new Map<string, number>();
   for (let n = 1; n <= doc.numPages; n++) {
     const page = await doc.getPage(n);
     const tc = await page.getTextContent();
     // A figure that won't decode never costs the text. Reading the figures loads the page's fonts,
     // whose names say which text is bold or italic.
-    const figs = (await pageFigures(page).catch(() => [])).map((f) => png(f.width, f.height, f.rgba)).filter((d) => d.length <= MAX_FIGURE).map((d) => ({ name: assetName(d, "png"), data: d }));
+    const read = await pageFigures(page).catch(() => ({ figures: [], pageImage: false }));
+    const figs = read.figures.map((f) => png(f.width, f.height, f.rgba)).filter((d) => d.length <= MAX_FIGURE).map((d) => ({ name: assetName(d, "png"), data: d }));
+    pageImages.push(read.pageImage);
     const font = (id: string) => {
       try {
         return String((page.commonObjs.has(id) && (page.commonObjs.get(id) as { name?: string })?.name) || "");
@@ -769,6 +873,7 @@ export async function pdfToDoc(data: Uint8Array, regions: Region[] = []): Promis
       }
     };
     items.push(tc.items.filter((i): i is TextItem => "str" in i).map((i) => toItem(i, font)));
+    fields.push(await formValues(page).catch(() => []));
     for (const name of new Set(figs.map((f) => f.name))) seen.set(name, (seen.get(name) ?? 0) + 1);
     figures.push(figs);
   }
@@ -781,10 +886,23 @@ export async function pdfToDoc(data: Uint8Array, regions: Region[] = []): Promis
   const structure = structureOf(items);
   const blocks: string[] = [];
   const split = items.map((p) => splitMargins(p, body));
-  // A scanned PDF: most of its pages have no text of their own. Only there is a page's prose the
-  // reader's; in a PDF with text, a page that is one picture and its caption keeps the picture's words in it.
+  // A scanned PDF: most of its pages have no text of their own.
+  const worded = (i: Item) => /[\p{L}\p{N}]{2}/u.test(i.str);
   const scanned = items.filter((p) => p.filter(worded).length < 5).length * 2 > items.length;
-  const raw = split.map((p, i) => pageLines(swapRegions(p.items, regions.filter((r) => r.page === i + 1), blocks, scanned)));
+  const needsRecognition: number[] = [];
+  const raw = split.map((p, i) => {
+    // A scan can have a page number or a small stamp in its text layer.
+    // A page the size of its picture with no words of its own: a page number or a stamp may be there, letters of a
+    // caption may not (a full-page figure and its caption keep the picture's words in the picture). A file that is
+    // mostly such pages (a scan stored some other way) counts every page with no text of its own.
+    const own = items[i]!.map((item) => item.str).join("");
+    const scan = (pageImages[i] === true || scanned) && bare(own).length < 20 && bare(own).replace(/\p{N}/gu, "").length < 3;
+    const before = blocks.length;
+    const page = i + 1;
+    const lines = pageLines(swapRegions(p.items, regions.filter((r) => r.page === page), blocks, scan));
+    if (scan && blocks.length === before) needsRecognition.push(page);
+    return lines;
+  });
   const typical = lineGap(raw);
   const lines = dropRunning(raw, body, typical);
   const words = wordsOf(lines);
@@ -803,7 +921,8 @@ export async function pdfToDoc(data: Uint8Array, regions: Region[] = []): Promis
       next.shift();
     }
   });
-  markChapters(paras, outline);
+  // Sections only under chapters it could mark: an outline out of page order is no table of chapters (code review).
+  if (markChapters(paras, outline.chapters)) markChapters(paras, outline.sections, true);
   // A margin glossary's definitions after the page's text, above its footnotes.
   paras.forEach((page, i) => {
     const at = page.findIndex((p) => p.note);
@@ -811,12 +930,24 @@ export async function pdfToDoc(data: Uint8Array, regions: Region[] = []): Promis
   });
   const shown = new Set(assets.map((a) => a.name));
   const notes = footnotes(paras);
-  const pages = paras.map((p, i) => `<!-- page ${i + 1} -->\n\n${[...p.map((x) => (isBlock(x.text) ? blocks[Number(x.text.slice(1, -1))]! : notes(x.text, i))), ...kept[i]!.filter((a) => shown.has(a.name)).map((a) => `![](assets/${a.name})`)].join("\n\n")}`);
-  const text = pages.join("\n\n") + "\n";
+  const pages = paras.map((p, i) => [...p.map((x) => (isBlock(x.text) ? blocks[Number(x.text.slice(1, -1))]! : notes(x.text, i))), ...kept[i]!.map((a) => (shown.has(a.name) ? `![](assets/${a.name})` : PAST_FIGURES)), ...fields[i]!].join("\n\n"));
+  const text = pages.join("\n\n");
   // Letters and numbers only: a font pdf.js can't map leaves its punctuation, which is no text to read.
-  if (text.replace(/<!-- page \d+ -->|!\[\]\(assets\/[^)]+\)/g, "").replace(/[^\p{L}\p{N}]/gu, "").length < 20) {
+  // The form's answers aren't the page's own text: a scanned form is still a scan (code review).
+  if (fields.flat().reduce((t, f) => t.replace(f, ""), text.replaceAll(PAST_FIGURES, "")).replace(/!\[\]\(assets\/[^)]+\)/g, "").replace(/[^\p{L}\p{N}]/gu, "").length < 20) {
     throw new ScannedPdf();
   }
+  if (needsRecognition.length) {
+    // Where its words can't be read (the iPhone, which has no recognizer here; a recognizer that fails), the page
+    // says so, never left empty unsaid (D96).
+    const recognized = await recognizedPages(data, "pdf", needsRecognition).catch(() => null);
+    needsRecognition.forEach((page, i) => {
+      // A page it read and found no words on says so too, never left empty unsaid.
+      const words = (recognized && recognized[i]?.trim()) || SCAN_UNREAD;
+      if (words) pages[page - 1] = [words, pages[page - 1]].filter(Boolean).join("\n\n");
+    });
+  }
   // A metadata title that is only a file or tool name ("1706", "Microsoft Word - draft.docx") loses to page 1's.
-  return { title: cleanTitle(meta.title) ?? titleFrom(lines[0] ?? [], body), author: meta.author, body: text, assets, structure };
+  const markdown = pages.map((p, i) => `<!-- page ${i + 1} -->\n\n${p}`).join("\n\n") + "\n";
+  return { title: cleanTitle(meta.title) ?? titleFrom(lines[0] ?? [], body), author: meta.author, body: markdown, assets, structure };
 }

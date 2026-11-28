@@ -1,4 +1,4 @@
-import { AGENTS, failNext, hold, isHeld, journey, openSource, ore, release, type Rigged, until } from "../harness";
+import { AGENTS, failNext, hold, isHeld, journey, openSource, ore, release, type Rigged, startReview, until } from "../harness";
 
 journey("Feed: ⌘-click and ⇧-click pick posts, ⋯ marks them all read at once, ⇧⌘U marks the selected one, Esc clears (F9)", async (page) => {
   const day = new Date(Date.now() - 864e5).toUTCString();
@@ -206,6 +206,25 @@ function noteFeed() {
   return { title, server, url: `http://localhost:${server.port}/feed.xml` };
 }
 
+journey("Feed: ⇧⌘U marks a single ⌘-clicked post read before any arrow key", async (page) => {
+  const feed = noteFeed();
+  try {
+    await ore("feed", "follow", feed.url);
+    await page.evaluate(() => localStorage.setItem("ore.feed.show", "unread"));
+    await page.getByRole("button", { name: /^Feed/ }).click();
+    const post = page.locator(".row.post", { hasText: feed.title });
+    await post.click({ modifiers: ["Meta"] });
+    await post.and(page.locator(".sel")).waitFor();
+    await page.keyboard.press("Shift+Meta+KeyU");
+    await until("⇧⌘U removes the single picked post from Unread", async () => (await post.count()) === 0);
+    await page.keyboard.press("Meta+KeyZ");
+    await post.waitFor();
+  } finally {
+    await ore("feed", "unfollow", feed.url).catch(() => {});
+    feed.server.stop(true);
+  }
+});
+
 journey("feed: leaving and reopening waits for the pending note (F143)", async (page) => {
   const feed = noteFeed();
   try {
@@ -381,4 +400,64 @@ journey("Feed: Follow opens a box that takes a link only, and never saves what i
   await page.getByRole("button", { name: "+ Add" }).click();
   if (!/any text/.test((await page.getByRole("dialog", { name: "Add a source", exact: true }).getByLabel("Link, file path or text").getAttribute("placeholder")) ?? "")) throw new Error("+ Add opened the follow box");
   await page.keyboard.press("Escape");
+});
+
+// F899
+journey("Feed: following the first feed by keyboard gives the post list focus (run 7)", async (page) => {
+  const title = "First post after following";
+  const server = Bun.serve({ port: 0, fetch: (r: Request): Response => new URL(r.url).pathname === "/feed.xml"
+    ? new Response(`<?xml version="1.0"?><rss version="2.0"><channel><title>First Feed</title><link>http://localhost/</link><item><title>${title}</title><link>http://localhost:${server.port}/p.html</link><pubDate>${new Date().toUTCString()}</pubDate></item></channel></rss>`, { headers: { "content-type": "application/rss+xml" } })
+    : new Response(`<html><head><title>${title}</title></head><body><article>${"<p>Spacing beats cramming for anything kept past a week.</p>".repeat(8)}</article></body></html>`, { headers: { "content-type": "text/html" } }) });
+  const url = `http://localhost:${server.port}/feed.xml`;
+  try {
+    await page.keyboard.press("Meta+3");
+    const follow = page.locator(".empty-state").getByRole("button", { name: "Follow" });
+    await follow.focus();
+    await page.keyboard.press("Enter");
+    const box = page.getByRole("dialog", { name: "Follow a feed" });
+    const field = box.getByRole("textbox", { name: "Link", exact: true });
+    await field.fill(url);
+    await page.keyboard.press("Enter");
+    await box.waitFor({ state: "detached" });
+    const list = page.getByRole("group", { name: "Feed", exact: true });
+    await list.getByText(title).waitFor();
+    const focus = await list.evaluate((el) => el === document.activeElement ? "Feed list" : document.activeElement?.tagName);
+    if (focus !== "Feed list") throw new Error(`After following, focus is on ${focus}`);
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await page.locator(".reader .doc").getByText("Spacing beats cramming", { exact: false }).first().waitFor();
+    await page.keyboard.press("Escape");
+  } finally {
+    await ore("feed", "unfollow", url);
+    server.stop();
+  }
+}, "webkit");
+
+journey("Feed: a post open beside the Feed is still there after a review started over it (⌘R, then Esc)", async (page) => {
+  // Starting Review over a post read beside the Feed dropped its preview (`feed close`), so leaving Review reopened a post
+  // that was gone: `show` failed, the reader stayed empty and focus fell to <body> (CI, #580 shard 1, the corners journey).
+  const server = Bun.serve({ port: 0, fetch: (r: Request): Response => new URL(r.url).pathname === "/feed.xml"
+    ? new Response(`<?xml version="1.0"?><rss version="2.0"><channel><title>Over review</title><link>http://localhost/</link><item><title>A post read before review</title><link>http://localhost:${server.port}/p.html</link><pubDate>${new Date().toUTCString()}</pubDate></item></channel></rss>`, { headers: { "content-type": "application/rss+xml" } })
+    : new Response(`<html><head><title>Post</title></head><body><article><h1>A post read before review</h1>${"<p>Spacing beats cramming for anything kept past a week.</p>".repeat(8)}</article></body></html>`, { headers: { "content-type": "text/html" } }) });
+  const url = `http://localhost:${server.port}/feed.xml`;
+  try {
+    await ore("feed", "follow", url, "--skill=teaching");
+    await page.getByRole("button", { name: "Feed", exact: true }).click();
+    await page.locator(".row.post").first().click();
+    await page.locator(".reader .doc").filter({ hasText: "Spacing beats cramming" }).first().waitFor();
+    const calls: string[] = [];
+    page.on("request", (r) => void (r.method() === "POST" && calls.push(r.postData() ?? "")));
+    await startReview(page, null, true);
+    // Long enough for the post's close to have landed, had it been sent.
+    await page.waitForTimeout(1500);
+    if (calls.some((c) => c.includes('"feed"') && c.includes('"close"'))) throw new Error("starting Review closed the post open beside the Feed");
+    await page.keyboard.press("Escape");
+    await page.locator(".reader .doc").filter({ hasText: "Spacing beats cramming" }).first().waitFor();
+    // Given back, it closes as any post does once he leaves it.
+    await page.keyboard.press("Escape");
+    await until("leaving the post closes it", async () => calls.some((c) => c.includes('"feed"') && c.includes('"close"')));
+  } finally {
+    await ore("feed", "unfollow", url);
+    server.stop();
+  }
 });

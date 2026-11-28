@@ -1,9 +1,11 @@
 // A Jupyter notebook (.ipynb, a file or a link through GitHub or nbviewer): its Markdown cells as
 // text, code cells as code blocks in the notebook's language, and their output after each: its text,
 // and the plots it drew, saved as images (D122).
+import { existsSync } from "node:fs";
 import type { Asset } from "../items.ts";
 import { assetName } from "./assets.ts";
-import { rewriteImageUrls, td } from "./markdown.ts";
+// `fenced`: a fence longer than any run of backticks inside, so a cell that prints Markdown (or holds a ``` string) stays one block.
+import { fenced, rewriteImageUrls, td } from "./markdown.ts";
 
 export interface NotebookDoc {
   title?: string;
@@ -19,14 +21,30 @@ const MAX_OUTPUT = 2000;
 /** Output images a notebook stores, and the file type each is saved as. */
 const PLOTS = [["image/png", "png"], ["image/jpeg", "jpg"], ["image/svg+xml", "svg"]] as const;
 
-/** A code block whose fence is longer than any run of backticks inside it, so a cell that prints
- *  Markdown (or holds a ``` string) stays one block. */
-const fenced = (lang: string, text: string) => {
-  const fence = "`".repeat(Math.max(3, ...[...text.matchAll(/`+/g)].map((m) => m[0].length + 1)));
-  return `${fence}${lang}\n${text}\n${fence}`;
-};
+/** An `<img>` on a line of its own as `![alt](src)`: the reader shows no raw HTML, so fastbook's figures
+ *  (`<img alt="…" src="images/…">` in its Markdown) were dropped (import corpus). Code is left as written. */
+function htmlImages(md: string): string {
+  let fence: string | null = null;
+  return md
+    .split("\n")
+    .map((line) => {
+      const f = line.match(/^ {0,3}(`{3,}|~{3,})/)?.[1];
+      if (fence) {
+        if (f && f[0] === fence[0] && f.length >= fence.length) fence = null;
+        return line;
+      }
+      if (f) fence = f;
+      if (f || !/^ {0,3}<img\b[^>]*>\s*$/i.test(line)) return line;
+      const attr = (name: string) => line.match(new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, "i"))?.slice(1).find((v) => v !== undefined) ?? "";
+      const src = attr("src");
+      return src ? `![${attr("alt").replace(/[[\]\n]/g, " ")}](${src.replace(/ /g, "%20").replace(/\(/g, "%28").replace(/\)/g, "%29")})` : line;
+    })
+    .join("\n");
+}
 
-export function notebookToDoc(json: string): NotebookDoc {
+/** `base`: where the notebook is (its link, or its file as a file:// URL), so a picture its Markdown shows
+ *  from beside it ("images/neuron.png") is found and saved like any other. */
+export function notebookToDoc(json: string, base?: string): NotebookDoc {
   let nb: { cells?: Cell[]; metadata?: { language_info?: { name?: string }; kernelspec?: { language?: string } } };
   try {
     nb = JSON.parse(json);
@@ -37,12 +55,20 @@ export function notebookToDoc(json: string): NotebookDoc {
   const parts: string[] = [];
   // The title is a Markdown cell's `# heading`, never a `# comment` in a Python cell.
   let title: string | undefined;
+  let bold: string | undefined;
   const assets = new Map<string, Asset>();
   for (const c of nb.cells ?? []) {
     const src = joined(c.source).trim();
     if (c.cell_type === "markdown" && src) {
-      parts.push(rewriteImageUrls(src, (url) => {
-        if (!url.startsWith("attachment:")) return;
+      parts.push(rewriteImageUrls(htmlImages(src), (url) => {
+        if (!url.startsWith("attachment:")) {
+          if (!base || /^[a-z][\w+.-]*:|^\/\/|^#/i.test(url)) return;
+          try {
+            const href = new URL(url, base).href;
+            // A picture that isn't beside the file stays as written: never a link to this Mac's folder in a doc.md.
+            return !href.startsWith("file:") || existsSync(decodeURIComponent(new URL(href).pathname)) ? href : undefined;
+          } catch { return; }
+        }
         const name = url.slice("attachment:".length);
         let decoded = name;
         try { decoded = decodeURIComponent(name); } catch { /* A literal percent is also a valid attachment name. */ }
@@ -55,7 +81,10 @@ export function notebookToDoc(json: string): NotebookDoc {
         assets.set(saved, { name: saved, data });
         return `assets/${saved}`;
       }));
-      title ??= src.match(/^#\s+(.+)$/m)?.[1]?.trim();
+      // `# Title`, or `Title` underlined with `===`; else a first cell that is one bold line
+      // ("**Chapter 4 – Training Models**", before a "# Setup").
+      title ??= src.match(/^#\s+(.+)$|^(\S.*)\n=+\s*$/m)?.slice(1).find(Boolean)?.trim();
+      bold ??= parts.length === 1 ? src.match(/^\*\*([^*\n]+)\*\*$/)?.[1]?.trim() : undefined;
     }
     if (c.cell_type !== "code" || !src) continue;
     parts.push(fenced(lang, src));
@@ -89,5 +118,5 @@ export function notebookToDoc(json: string): NotebookDoc {
     flushText();
   }
   if (!parts.length) throw new Error("This notebook has no cells to read.");
-  return { title, body: parts.join("\n\n") + "\n", assets: [...assets.values()] };
+  return { title: bold ?? title, body: parts.join("\n\n") + "\n", assets: [...assets.values()] };
 }

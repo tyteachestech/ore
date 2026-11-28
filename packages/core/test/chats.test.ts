@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { attachToChat, chatFilePath, deleteChat, listChats, readChat, saveChat } from "../src/chats.ts";
+import { paths } from "../src/library.ts";
+import { attachToChat, chatFilePath, deleteChat, listChats, readChat, readExerciseChat, saveChat } from "../src/chats.ts";
 import { tempLibrary } from "./helpers.ts";
 
 // D172: the tutor's chats are saved in the library, one file each.
@@ -96,6 +97,18 @@ describe("tutor chats", () => {
     expect((turn("c-2") as unknown as { alts?: object[] }).alts).toHaveLength(1);
   });
 
+  // F894
+  test("a stale chat save keeps the most revealed steps for each version of a worked reply", async () => {
+    const { save, turn } = await twoWindows();
+    const first = { message: "How?", reply: "Here's how.", steps: ["Start here.", "Then this.", "Finally this."] };
+    const next = { ...first, steps: ["Try this first.", "Then try this."] };
+    await save([shared, { id: "c-2", ...first, stepsShown: 3 }]);
+    await save([shared, { id: "c-2", ...next, stepsShown: 2, alts: [first], alt: 1 }]);
+    expect(turn("c-2")).toMatchObject({ steps: next.steps, stepsShown: 2, alts: [{ steps: first.steps, stepsShown: 3 }] });
+    await save([shared, { id: "c-2", ...first, stepsShown: 2 }]);
+    expect(turn("c-2")).toMatchObject({ steps: first.steps, stepsShown: 3, alts: [{ steps: next.steps, stepsShown: 2 }] });
+  });
+
   test("a retry still being written is the saving window's: the reply it set aside stays a version, not back on top", async () => {
     const { save, turn } = await twoWindows();
     await save([shared, { id: "c-2", message: "why?", reply: "Because." }]);
@@ -142,6 +155,33 @@ describe("tutor chats", () => {
     writeFileSync(join(lib.root, "chats", ".DS_Store"), "junk");
     expect(listChats(lib).map((r) => r.id)).toEqual(["a-1"]);
   });
+});
+
+// F807
+test("an exercise chat reads back with its turns and session outside the tutor list", async () => {
+  const lib = await tempLibrary();
+  const exercise = "01KB0000000000000000000000";
+  const id = `ask-${exercise}`;
+  const first = {
+    id: "turn-1",
+    message: "Why an endpoint?",
+    reply: "It controls what the client can do.",
+    session: "codex:example-thread",
+    ai: { vendor: "codex", model: "mock", prompt_version: "chat@1" },
+    proposal: { question: "What can the endpoint control?", answer: "What the client can do." },
+    was: { question: "Why use an endpoint?", answer: "To control access." },
+  };
+  const next = { id: "turn-2", message: "Can you give me an example?", reply: "Checking permissions.", stopped: true };
+  const opened = readExerciseChat(lib, exercise);
+  expect(opened).toEqual({ id, exercise, turns: [] });
+  const save = (turn: object) => saveChat(lib, JSON.stringify({ ...opened, title: "Why use an endpoint?", turns: [turn] }), { merge: true });
+  await save(first);
+  await save(next);
+  expect(readExerciseChat({ root: lib.root }, exercise)).toEqual({ id, exercise, turns: [first, next] });
+  expect(listChats(lib)).toEqual([]);
+  // A file cut off mid-write opens as a new chat rather than shutting Ask for the exercise (code review of #582).
+  writeFileSync(paths.chat(lib, id), "{\"id\": \"ask-");
+  expect(readExerciseChat(lib, exercise)).toEqual({ id, exercise, turns: [] });
 });
 
 // D189: a file attached to a message is copied into chats/files/, named by its content.

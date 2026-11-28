@@ -3,10 +3,12 @@ import { listen } from "@tauri-apps/api/event";
 import * as ToggleGroup from "@radix-ui/react-toggle-group";
 import { Children, useEffect, useReducer, useRef, useState, type MutableRefObject } from "react";
 import { Grow } from "./Grow";
-import { Ask, NO_ASK, type AskChat } from "./Ask";
+import { factMatches } from "./fact-check";
+import { Ask, type useAskChats } from "./Ask";
 import { Cutting, Gem } from "./Gem";
 import { EndMark } from "./EndMark";
 import { Mole, Mound } from "./Mole";
+import { TutorBubble } from "./Tutor";
 import { CartTip, oreFor } from "./CartTip";
 import { layer, sfx, type Sound } from "./sfx";
 import { still } from "./SideCursor";
@@ -16,8 +18,8 @@ import { inTextField, is, label, reviewDigit, useKeymap, type KeyId } from "./ke
 import { keydownFor } from "./menubar";
 import { ownsUndo } from "./history";
 import { change } from "./change";
-import { nothingDue, pickArgs, ReviewSession, variantOpt, type End } from "./review-session";
-import { cardQuotes, ore, opt, PHONE, rescuedWorthSaying, type Annotation, type CardFull, type CardGem, type DueEntry, type Grade, type Skill, type Today, type Try } from "./ore";
+import { nothingDue, ReviewSession, variantOpt, type End } from "./review-session";
+import { cardQuotes, ore, opt, PHONE, rescuedWorthSaying, type Annotation, type CardFull, type CardGem, type Grade, type Skill, type Today, type Try } from "./ore";
 import { tick } from "./phone/haptics";
 import { askMole, Did, Stone, tryLabel, useOf, usesOf } from "./Forge";
 import { endMood, endSays, endTiles, endVoice, weeksAgo, type Tile } from "./end-says";
@@ -25,7 +27,7 @@ import { HOLD_MS, MoleSays } from "./MoleSays";
 import { DotNumber, minutes, minutesText, Ring, ringDots } from "./Ring";
 import { endPlan, type EndProg, LapCentre, lapPlan, lapTickUp, levelAt, SkillRows, SkillStage, overDots, Sparkles, useLap } from "./Lap";
 import { SkillChip } from "./Skills";
-import { errorText, focusPicked, missedOf, kept, LIBRARY_BACK, useDay, useFocusWhileMounted, useLibraryChanges, type Notify } from "./util";
+import { beforeFlushKept, DRAFT_MS, errorText, focusPicked, missedOf, kept, LIBRARY_BACK, useDay, useFocusWhileMounted, useLibraryChanges, type Notify } from "./util";
 import { Working } from "./Working";
 import { Timeline } from "./Timeline";
 import { ExerciseText } from "./ExerciseText";
@@ -36,6 +38,7 @@ import { stampBefore } from "./transcript";
 import { passageText } from "./text";
 import { Evidence } from "./Evidence";
 import { Occluded } from "./Occluded";
+import { cue, cueLevels, cueSource } from "./cue";
 
 const SURE = ["Guess", "Think so", "Sure"] as const;
 const KEY_POINTS_CHANGED = "The key points changed.";
@@ -52,6 +55,8 @@ const GEM_SAYS: Record<CardGem["kind"], string> = {
 };
 /** Cut gems drawn on the end screen; the rest show as "+N". */
 const CUT_SHOWN = 8;
+/** The mole's short session after days away (D365). */
+const TWO_MINUTES_MS = 120_000;
 /** The end screen's ring, in px (the quick quiz's is smaller and has no cart). */
 // D242: wide enough to hold the session's gems, which land inside it.
 const END_RING = 236;
@@ -61,30 +66,46 @@ type Phase = "answer" | "checked" | "edit";
 type Passage = { item: string; title: string; quotes: { text: string; at: string; time?: string }[] };
 /** An exercise as he had it on screen when he put it off: ⌘Z brings it back so (D192). */
 type Shown = {
-  card: CardFull; phase: "answer" | "checked"; answer: string; conf?: number; inHead: boolean; grade: Grade | null; marks: (boolean | undefined)[] | null;
+  card: CardFull; phase: "answer" | "checked"; answer: string; conf?: number; inHead: boolean; cued: number; grade: Grade | null; marks: (boolean | undefined)[] | null;
   remark: boolean; gradeError: string | null; passage: Passage | null; quoteAt: number; passageGone: string | null; asking: boolean;
 };
 type Rating = 1 | 2 | 3 | 4;
-/** Answers typed but not checked, and how sure he said he was, by card: putting the quick quiz away
- *  (D76), Esc, Open in source or quitting the app keep them for when the card comes up again (for a day, `kept`). */
-const drafts = kept<{ text: string; conf?: number; asked: string }>("ore.review-drafts");
-/** What a draft was typed for: the question, or the remixed version shown (D66). One for another is dropped. */
+type EarlierAnswer = { text: string; conf?: number; at: number };
+type AnswerDraft = { text: string; conf?: number; asked: string; elapsedMs?: number; earlier?: EarlierAnswer };
+// A month lets him recover unfinished work after a break without keeping abandoned attempts indefinitely.
+const ANSWER_RETENTION_MS = 30 * DRAFT_MS;
+const drafts = kept<AnswerDraft>("ore.review-drafts", ANSWER_RETENTION_MS);
+/** A draft belongs to the exact question he saw, including its remixed version (D66). */
 const askedOf = (c: CardFull) => `${c.variant ?? ""}\n${c.question}`;
-const draftFor = (c: CardFull) => {
-  const d = drafts.get(c.id);
-  if (d && d.asked !== askedOf(c)) return void drafts.delete(c.id);
-  return d;
-};
-const keepDraft = (c: CardFull, text: string, conf?: number) => drafts.set(c.id, { text, conf, asked: askedOf(c) });
+
+function answerDrafts(c: CardFull) {
+  const draft = drafts.get(c.id);
+  const at = drafts.at(c.id);
+  if (!draft || at === undefined || draft.asked !== askedOf(c)) return {};
+  const active = Date.now() - at <= DRAFT_MS ? draft : undefined;
+  const earlier = draft.earlier && Date.now() - draft.earlier.at <= ANSWER_RETENTION_MS
+    ? draft.earlier
+    : !active && draft.text.trim() ? { text: draft.text, conf: draft.conf, at } : undefined;
+  return { active, earlier, at };
+}
+
+// Typing a fresh answer keeps the set-aside one available. Only a fresh draft carries time.
+function keepDraft(c: CardFull, text: string, conf?: number) {
+  const { active, earlier } = answerDrafts(c);
+  drafts.set(c.id, { text, conf, asked: askedOf(c), elapsedMs: active?.elapsedMs, earlier });
+}
 
 /** Review mode (D59), full window like Raycast's command view: one card at a time, typed answers for
- *  Explain cards (AI marks the rubric and suggests a rating; he decides), self-rated Fact cards. Every
+ *  Explain cards (AI marks the rubric and suggests a rating; he decides), and Fact cards typed on one line,
+ *  checked by code (D359), rated by him. Every
  *  rating is logged at once, so leaving with Esc loses nothing. `quick` is the quick quiz window (D76):
  *  today's ring instead of the session bar, and leaving closes it with no end screen unless the goal
  *  just closed or nothing is left. */
-function Session({ pick, source, skills, onOpenSource, onDig, onClose, onLogged, notify, quick = false, paused = false, under = false, leave, giveBack }: {
+function Session({ pick, source, short = false, skills, onOpenSource, onDig, onClose, onLogged, notify, asks, quick = false, paused = false, under = false, leave, giveBack }: {
   /** Skills to review, or null for all. */
   pick: string[] | null;
+  /** The mole's two minutes after days away (D365): the session ends itself once two minutes are in. */
+  short?: boolean;
   /** Review this source: only its exercises, its new ones included. */
   source?: string;
   /** Hidden while he reads the source a card opened; it waits on that card, its keys off. */
@@ -101,12 +122,13 @@ function Session({ pick, source, skills, onOpenSource, onDig, onClose, onLogged,
   /** A rating taken back (⌘Z) or given again after Review closed: today's numbers changed. */
   onLogged?: () => void;
   notify: Notify;
+  asks?: ReturnType<typeof useAskChats>;
   quick?: boolean;
   /** Where focus goes as it closes when what started it is gone (the What to review sheet): the screen's own place. */
   giveBack?: () => HTMLElement | null | undefined;
 }) {
   /** The session: what is next, the time and the goal, every step he can take back. This screen draws it. */
-  const [s] = useState(() => new ReviewSession<Shown>(quick));
+  const [s] = useState(() => Object.assign(new ReviewSession<Shown>(quick), { short: short ? TWO_MINUTES_MS : 0 }));
   const [, draw] = useReducer((n: number) => n + 1, 0);
   useEffect(() => s.watch(draw), [s]);
   const { queue, done, busy, end, start } = s;
@@ -126,6 +148,8 @@ function Session({ pick, source, skills, onOpenSource, onDig, onClose, onLogged,
   const [remark, setRemark] = useState(false);
   /** Answered in his head (D68): no typing, no AI; he marks the key points himself. */
   const [inHead, setInHead] = useState(false);
+  /** Hints he took before answering (D358), 0 to CUE_LEVELS. */
+  const [cued, setCued] = useState(0);
   /** What answers the card in its source, shown after the answer: the passage it came from, or for a line
    *  he typed (D99) the quotes the AI found, one at a time. `at` opens the source there. A card with no
    *  passage (one the tutor kept, or whose highlight is gone) has no quotes and opens the source at the top. */
@@ -148,8 +172,6 @@ function Session({ pick, source, skills, onOpenSource, onDig, onClose, onLogged,
     const t = setTimeout(() => setMoment(null), moment.tone === "miss" ? 6000 : 4000);
     return () => clearTimeout(t);
   }, [moment]);
-  /** Each card's Ask chat, kept while he closes and reopens it. */
-  const [asks, setAsks] = useState<Record<string, AskChat>>({});
   /** Why the exercise could not load; why the session could not start is the session's. */
   const [cardError, setError] = useState<string | null>(null);
   const error = cardError ?? s.error;
@@ -161,6 +183,7 @@ function Session({ pick, source, skills, onOpenSource, onDig, onClose, onLogged,
   /** When the answer showed: a rating key right after it is the confidence key pressed twice. */
   const shownAnswerAt = useRef(0);
   const field = useRef<HTMLTextAreaElement>(null);
+  const line = useRef<HTMLInputElement>(null);
   const sureRef = useRef<HTMLDivElement>(null);
   const root = useRef<HTMLDivElement>(null);
   // Closed (Esc, Done, Later on the last one), focus goes back to what started it, else to `giveBack`.
@@ -187,6 +210,12 @@ function Session({ pick, source, skills, onOpenSource, onDig, onClose, onLogged,
     onClose,
     onLogged,
     shown: () => shownNowRef.current(),
+    keepDraftTime: (elapsedMs) => {
+      if (!card || !answer.trim()) return;
+      const { active, at } = answerDrafts(card);
+      // The clock moving does not renew the draft's day.
+      if (active?.text === answer) drafts.set(card.id, { ...active, elapsedMs }, at);
+    },
     unrated: () => setMoment(null),
     press: (key) => document.body.dispatchEvent(typeof key === "string" ? keydownFor(keymap[key]) : new KeyboardEvent("keydown", { ...key, bubbles: true, cancelable: true })),
   };
@@ -196,6 +225,7 @@ function Session({ pick, source, skills, onOpenSource, onDig, onClose, onLogged,
   // Try again keeps the session it started.
   useEffect(() => () => s.leave(), [pick, source]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => s.gone(), [s]);
+  useEffect(() => beforeFlushKept(s.keepDraftTime), [s]);
 
   // The quick quiz (D76) rated cards while this window waited: the ones no longer due drop out, so none
   // comes up twice. Past the day's new-card limits, so a draft it didn't rate stays; the card on screen
@@ -204,8 +234,7 @@ function Session({ pick, source, skills, onOpenSource, onDig, onClose, onLogged,
   // (F173); the next card loads again, and the one on screen too if he hasn't started on it.
   useEffect(() => {
     const reconcile = (outside: boolean) =>
-      ore<DueEntry[]>("due", "--all", ...pickArgs(pick, source)).then((fresh) => {
-        const due = new Set(fresh.map((e) => e.id));
+      s.availableExercises().then((due) => {
         const on = now.current;
         const started = on.phase !== "answer" || !!on.answer.trim();
         s.stillDue(due, outside, started);
@@ -244,6 +273,7 @@ function Session({ pick, source, skills, onOpenSource, onDig, onClose, onLogged,
     setMarks(null);
     setRemark(false);
     setInHead(false);
+    setCued(0);
     setPassage(null);
     setPassageGone(null);
     setAsking(false);
@@ -258,6 +288,7 @@ function Session({ pick, source, skills, onOpenSource, onDig, onClose, onLogged,
     setAnswer(s.answer);
     setConf(s.conf);
     setInHead(s.inHead);
+    setCued(s.cued);
     setGrade(s.grade);
     setMarks(s.marks);
     setRemark(s.remark);
@@ -289,10 +320,12 @@ function Session({ pick, source, skills, onOpenSource, onDig, onClose, onLogged,
       (c) => {
         if (!live) return;
         setCard(c);
-        const draft = c.kind === "prompt" ? draftFor(c) : undefined;
+        const saved = drafts.get(c.id);
+        if (saved && saved.asked !== askedOf(c)) drafts.delete(c.id);
+        const { active: draft } = answerDrafts(c);
         setAnswer(draft?.text ?? "");
         setConf(draft?.conf);
-        s.clock();
+        s.clock(draft?.elapsedMs);
       },
       (e) => live && setError(errorText(e)),
     );
@@ -309,7 +342,7 @@ function Session({ pick, source, skills, onOpenSource, onDig, onClose, onLogged,
 
   useEffect(() => {
     if (paused) return;
-    if (card && phase === "answer") (card.kind === "prompt" && !PHONE ? field.current : root.current)?.focus({ preventScroll: true });
+    if (card && phase === "answer") (PHONE ? root.current : card.kind === "prompt" ? field.current : line.current)?.focus({ preventScroll: true });
     if (phase === "checked") root.current?.focus({ preventScroll: true });
   }, [card, phase, paused]);
 
@@ -356,8 +389,8 @@ function Session({ pick, source, skills, onOpenSource, onDig, onClose, onLogged,
   const check = async (noIdea = false) => {
     if (!card || phase !== "answer") return;
     // ⌘↵ with nothing typed does what the disabled Check button does: nothing (⌘⌫ is No idea).
-    if (card.kind === "prompt" && !noIdea && !answer.trim()) return;
-    if (card.kind === "prompt" && !noIdea && conf === undefined) {
+    if (!noIdea && !answer.trim()) return;
+    if (!noIdea && conf === undefined) {
       // ⌘↵ before saying how sure: ask, and 1–3 then checks.
       pending.current = "check";
       setAskSure(true);
@@ -416,9 +449,10 @@ function Session({ pick, source, skills, onOpenSource, onDig, onClose, onLogged,
   const shownQuote = shown === null ? "" : quoteFor(shown);
 
   /** The rating to highlight: the AI's, or (once he flips a mark) one that follows his marks. Never logged by itself (D21). */
-  const suggested = ((): number | undefined => {
+  const uncapped = ((): number | undefined => {
     if (!card || phase !== "checked") return undefined;
-    if (card.kind === "card") return 3; // D59: ↵ is Good on a Fact card
+    // D359: a typed Fact suggests Good only when code finds it is the answer; otherwise he rates it.
+    if (card.kind === "card") return !answer.trim() ? 1 : factMatches(answer, card.answer) ? 3 : undefined;
     if (inHead || gradeError) {
       // His own marks decide; nothing is suggested until he marks one.
       if (remark || !marks || marks.every((m) => m === undefined)) return undefined;
@@ -431,6 +465,92 @@ function Session({ pick, source, skills, onOpenSource, onDig, onClose, onLogged,
     const got = marks.filter(Boolean).length;
     return got === marks.length ? Math.max(3, grade.rating) : got ? 2 : 1;
   })();
+  // Recalled with a hint is a weaker recall: the suggestion goes no higher than Hard; his pick stands (D21).
+  const suggested = cued && uncapped ? Math.min(uncapped, 2) : uncapped;
+  // The mole after a miss (D363): one wave, on the session's first miss only, once the answer has
+  // settled. After that he sits quiet in his corner; a wave at every miss would be a nag.
+  const [wave, setWave] = useState(false);
+  const waved = useRef(false);
+  const missed = phase === "checked" && suggested === 1;
+  useEffect(() => {
+    if (!missed || waved.current || quick || PHONE) return;
+    // Counted once he has seen it: a rating inside the wait leaves the wave for the next miss.
+    const on = window.setTimeout(() => (waved.current = true, setWave(true)), 600);
+    const off = window.setTimeout(() => setWave(false), 600 + 1500);
+    return () => (clearTimeout(on), clearTimeout(off), setWave(false));
+  }, [missed, card?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const askPanel = asking && asks && card && (
+    <Ask
+      key={card.id}
+      mole={!quick}
+      missed={suggested === 1}
+      card={card}
+      answer={answer}
+      store={asks}
+      onApply={async (p) => {
+        try {
+          await setText(card, p.question, p.answer, p.rubric, true, card, p.ai);
+        } catch (e) {
+          notify(errorText(e), "error");
+          throw e;
+        }
+      }}
+      onClose={() => {
+        setAsking(false);
+        root.current?.focus({ preventScroll: true });
+      }}
+    />
+  );
+  /** An exercise with something to hint from (D358): an Explain's first key point, a Fact's answer. */
+  const hints = card ? cueLevels(cueSource(card)) : 0;
+  const earlier = card && phase === "answer" && !answer.trim() ? answerDrafts(card).earlier : undefined;
+  const earlierLine = card && earlier && (
+    <div className="review-draft">
+      <span id="review-draft-status">Your earlier answer was set aside.</span>
+      <button className="quiz-ghost" aria-label="Restore earlier answer" onClick={() => {
+        const asked = askedOf(card);
+        const { active, at } = answerDrafts(card);
+        const before = { ...active, text: "", conf, asked, earlier };
+        const restored = { text: earlier.text, conf: earlier.conf, asked };
+        const showingAnswer = () => {
+          const current = now.current;
+          return root.current && current.phase === "answer" && current.card?.id === card.id && askedOf(current.card) === asked;
+        };
+        void change(notify, {
+          message: "Restore earlier answer",
+          kind: "quiet",
+          show: (on) => {
+            if (!showingAnswer()) return;
+            const draft = on ? restored : before;
+            setAnswer(draft.text);
+            setConf(draft.conf);
+            setAskSure(on ? false : askSure);
+            (card.kind === "prompt" ? field.current : line.current)?.focus({ preventScroll: true });
+          },
+          write: async (on) => {
+            drafts.set(card.id, on ? restored : before, on ? undefined : active ? at : earlier.at);
+          },
+          settled: () => { if (showingAnswer()) draw(); },
+        });
+      }}>
+        Restore
+      </button>
+    </div>
+  );
+
+  const cueLine = card && cued > 0 && (
+    <p className="review-cue" aria-label="Hint" aria-live="polite">
+      {cue(cueSource(card), cued)}
+    </p>
+  );
+  // No ⌘Z for a hint: what it showed can't be unseen, so taking it back would only hide that he saw it.
+  const hintButton = cued < hints && (
+    <Hint text={cued ? "Another hint" : "A hint: the first letters"} keys="hint" side="top">
+      <button className="quiz-ghost" onClick={() => setCued(cued + 1)}>
+        {cued ? "More" : "Hint"}
+      </button>
+    </Hint>
+  );
 
   // A rating waits only for what the marks say now: when they change, it stops waiting.
   useEffect(() => setGuard(undefined), [suggested]);
@@ -449,7 +569,7 @@ function Session({ pick, source, skills, onOpenSource, onDig, onClose, onLogged,
     const after = momentFor(card.history, rating as 1 | 2 | 3 | 4, { sure: conf === 3, remix: !!card.variant });
     const color = entry ? skillOf(entry.skills[0] ?? "").color : undefined;
     void s.rate({
-      card, rating, conf, answer, grade, inHead,
+      card, rating, conf, answer, grade, inHead, cued,
       noteSeen: !moment,
       saved: () => {
         // An everyday rating leaves a moment still showing to run its time.
@@ -462,7 +582,7 @@ function Session({ pick, source, skills, onOpenSource, onDig, onClose, onLogged,
   /** What he has on screen, for ⌘Z after a Later. An Explain answer still being checked comes back to check
    *  again (that grade is dropped as it moves on), with what he typed and how sure he was. */
   const shownNow = (c: CardFull): Shown => {
-    const base = { card: c, answer, conf };
+    const base = { card: c, answer, conf, cued };
     if (phase !== "checked" || (c.kind === "prompt" && !inHead && !marks && !gradeError))
       return { ...base, phase: "answer", inHead: false, grade: null, marks: null, remark: false, gradeError: null, passage: null, quoteAt: 0, passageGone: null, asking: false };
     // Ask open (D192): it comes back open, its chat kept as closing and opening it keeps it.
@@ -566,13 +686,8 @@ function Session({ pick, source, skills, onOpenSource, onDig, onClose, onLogged,
 
   const pickSure = (n: number) => {
     setConf(n);
-    if (card?.kind === "prompt") keepDraft(card, answer, n);
-    if (card?.kind === "card") {
-      setPhase("checked");
-      sfx("tap");
-      shownAnswerAt.current = Date.now();
-      loadPassage(card);
-    } else if (askSure) {
+    if (card) keepDraft(card, answer, n);
+    if (askSure) {
       setAskSure(false);
       // Check (or reveal for an in-head answer) with the confidence just picked.
       setTimeout(() => document.getElementById(pending.current === "head" ? "review-head" : "review-check")?.click());
@@ -622,6 +737,10 @@ function Session({ pick, source, skills, onOpenSource, onDig, onClose, onLogged,
       return;
     }
     if (!card) {
+      if (is(e, "practise") && onSurface && s.canPractise) {
+        e.preventDefault();
+        if (!e.repeat) s.practise();
+      }
       if (e.key === "Enter" && onSurface && error && (entry || !queue)) {
         e.preventDefault();
         retryLoad();
@@ -648,13 +767,17 @@ function Session({ pick, source, skills, onOpenSource, onDig, onClose, onLogged,
     }
     const digit = reviewDigit(e);
     if (phase === "answer") {
-      if (is(e, "no-idea") && card.kind === "prompt") {
+      if (is(e, "hint") && hints > 0) {
+        e.preventDefault();
+        // A held ⌘' gives one hint, never both at once.
+        if (!e.repeat && cued < hints) setCued(cued + 1);
+      } else if (is(e, "no-idea")) {
         e.preventDefault();
         void check(true);
       } else if (is(e, "in-head") && card.in_head_ok) {
         e.preventDefault();
         answerInHead();
-      } else if (is(e, "finish") && card.kind === "prompt") {
+      } else if (is(e, "finish")) {
         e.preventDefault();
         void check();
       } else if (!inTextField(e) && digit !== null && digit <= 3) {
@@ -700,6 +823,27 @@ function Session({ pick, source, skills, onOpenSource, onDig, onClose, onLogged,
   const gemNow = card?.kind === "card" ? undefined : card?.history?.gem?.kind;
   const gemShown = gemNow === "ready" ? "rough" : gemNow;
   const sureMiss = phase === "checked" && conf === 3 && suggested !== undefined && suggested <= 2;
+  // The four ratings and the warning an unexpected one gets (D237). They are the bottom bar once the answer is
+  // shown, on the Mac and the iPhone (D364, F887): nothing that loads above them, the passage first, can move them.
+  const rateRow = phase === "checked" && card && entry && !end && (
+    <>
+      <div className="review-rate" role="group" aria-label="How well did you remember it?" onMouseLeave={() => setPreview(undefined)} onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setPreview(undefined)}>
+        {RATINGS.map((r, i) => (
+          <Hint key={r} text={<>{i + 1 === suggested ? `${r}, suggested` : r} <kbd>{i + 1}</kbd>{i + 1 === suggested && <kbd>↵</kbd>}</>} side="top">
+            <button className={`rate-${i + 1}${i + 1 === suggested ? " suggested" : ""}`} data-armed={guard === i + 1 || undefined} disabled={busy} onClick={() => void rate(i + 1)} onMouseEnter={() => setPreview(i + 1)} onFocus={() => setPreview(i + 1)}>
+              {r}
+            </button>
+          </Hint>
+        ))}
+      </div>
+      {guard !== undefined && (
+        <p className="review-guard" role="status">
+          {marks?.some((m) => m === false) ? missedOf(marks) : "This one is down as a miss."} Press {RATINGS[guard - 1]} again to keep it.
+        </p>
+      )}
+    </>
+  );
+  const quickGoalLabel = start ? `${minutes(start.active_ms + s.activeMs, start.goal_ms)} of ${start.goal_minutes} minutes today` : "";
 
   return (
     // A full-window sheet: Tab and ⇧Tab stay on the card, never in the hidden app behind it. Let go while a
@@ -727,9 +871,9 @@ function Session({ pick, source, skills, onOpenSource, onDig, onClose, onLogged,
         {quick ? (
           // The quick quiz has no fixed length; what matters is that it counts toward today's goal (D60).
           start && !end && start.counts && (
-            <Hint text={`${minutes(start.active_ms + s.activeMs)} of ${start.goal_minutes} minutes today`}>
+            <Hint text={quickGoalLabel}>
               <div className="quick-ring">
-                <Ring value={start.goal_ms ? (start.active_ms + s.activeMs) / start.goal_ms : 0} met={start.met} size={22} label={`${minutes(start.active_ms + s.activeMs)} of ${start.goal_minutes} minutes today`} />
+                <Ring value={start.goal_ms ? (start.active_ms + s.activeMs) / start.goal_ms : 0} met={start.met} size={22} label={quickGoalLabel} />
               </div>
             </Hint>
           )
@@ -792,6 +936,14 @@ function Session({ pick, source, skills, onOpenSource, onDig, onClose, onLogged,
         {!error && !end && (!queue || (entry && !card)) && <p className="loading"><Working label="Getting your exercises…" /></p>}
         {!error && !end && queue && !queue.length && s.reviewed > 0 && <p className="loading"><Working label="Wrapping up…" /></p>}
         {quick && !error && queue && !queue.length && !s.reviewed && <p className="loading">{nothingDue(s.start, pick, source)}</p>}
+        {s.canPractise && (
+          <div className="loading review-practice">
+            <p role="status">{nothingDue(s.start, pick, source)}</p>
+            <Hint text="Practise anyway" keys="practise">
+              <button className="pill-btn quiz-go" disabled={busy} onClick={() => s.practise()}>Practise anyway</button>
+            </Hint>
+          </div>
+        )}
 
         {s.goalSaid && !moment && !end && (
           <div className="review-goal" role="status">
@@ -806,7 +958,7 @@ function Session({ pick, source, skills, onOpenSource, onDig, onClose, onLogged,
         {end && <EndScreen end={end} skills={skills} quick={quick} onDone={() => onClose()} onAgain={() => onClose(true)} onDig={onDig} />}
 
         {!end && card && entry && (
-          <div className="review-card" key={`${card.id}-${done}-${left}`}>
+          <div className="review-card" data-kind={card.kind} data-id={card.id} key={`${card.id}-${done}-${left}`}>
             <div className="review-meta">
               {entry.skills.map((s) => (
                 <SkillChip key={s} skill={skillOf(s)} />
@@ -832,12 +984,14 @@ function Session({ pick, source, skills, onOpenSource, onDig, onClose, onLogged,
 
             {phase === "answer" && card.kind === "prompt" && (
               <>
+                {cueLine}
                 <Grow
                   ref={field}
                   // In the empty answer field there is no text to undo, so ⌘Z walks the app history.
                   data-app-undo={answer ? undefined : ""}
                   className="field quiz-answer"
                   aria-label="Your answer"
+                  aria-describedby={earlier ? "review-draft-status" : undefined}
                   placeholder="In your own words…"
                   value={answer}
                   onChange={(e) => {
@@ -845,6 +999,7 @@ function Session({ pick, source, skills, onOpenSource, onDig, onClose, onLogged,
                     keepDraft(card, e.target.value, conf);
                   }}
                 />
+                {earlierLine}
                 <div className={`quiz-label${askSure ? " ask" : ""}`} id="review-sure">
                   How sure are you?
                 </div>
@@ -857,6 +1012,7 @@ function Session({ pick, source, skills, onOpenSource, onDig, onClose, onLogged,
                       </button>
                     </Hint>
                   )}
+                  {hintButton}
                   <Hint text="No idea" keys="no-idea" side="top">
                     <button className="quiz-ghost" onClick={() => void check(true)}>
                       No idea
@@ -873,23 +1029,66 @@ function Session({ pick, source, skills, onOpenSource, onDig, onClose, onLogged,
 
             {phase === "answer" && card.kind === "card" && (
               <>
-                <div className="quiz-label" id="review-sure">
+                {/* D359: a Fact is typed too, so recognising the answer can't pass for recalling it.
+                    One line, as a short answer is; ↵ checks, and ↵ on an empty box is No idea. */}
+                {cueLine}
+                <input
+                  ref={line}
+                  data-app-undo={answer ? undefined : ""}
+                  className="field quiz-answer quiz-answer-line"
+                  aria-label="Your answer"
+                  aria-describedby={earlier ? "review-draft-status" : undefined}
+                  placeholder="Your answer…"
+                  autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize="off"
+                  spellCheck={false}
+                  enterKeyHint="done"
+                  value={answer}
+                  onChange={(e) => {
+                    setAnswer(e.target.value);
+                    keepDraft(card, e.target.value, conf);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key !== "Enter" || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.nativeEvent.isComposing || e.keyCode === 229) return;
+                    e.preventDefault();
+                    void check(!answer.trim());
+                  }}
+                />
+                {earlierLine}
+                <div className={`quiz-label${askSure ? " ask" : ""}`} id="review-sure">
                   How sure are you?
                 </div>
-                <Sure refEl={sureRef} conf={conf} onPick={pickSure} />
+                <Sure refEl={sureRef} conf={conf} onPick={(n) => (conf === n ? (setConf(undefined), keepDraft(card, answer)) : pickSure(n))} />
+                <div className="review-foot">
+                  {hintButton}
+                  <Hint text="No idea" keys="no-idea" side="top">
+                    <button className="quiz-ghost" onClick={() => void check(true)}>
+                      No idea
+                    </button>
+                  </Hint>
+                  <Hint text="Check your answer" keys="finish" side="top">
+                    <button id="review-check" className="pill-btn quiz-go" disabled={!answer.trim()} onClick={() => void check()}>
+                      Check
+                    </button>
+                  </Hint>
+                </div>
               </>
             )}
 
             {phase === "checked" && (
               <>
-                {card.kind === "prompt" && !inHead && (
-                  <>
+                {/* D367: his answer and the answer each on a surface of its own, the answer the brighter. */}
+                {!inHead && (
+                  <div className="review-part">
                     <div className="quiz-kicker">Your answer</div>
                     <p className="quiz-yours">{answer.trim() ? <Evidence answer={answer.trim()} quote={shownQuote} /> : <span className="quiz-faint">No idea</span>}</p>
-                  </>
+                  </div>
                 )}
-                <div className="quiz-kicker">Answer</div>
-                <div className="review-answer"><ExerciseText text={card.answer} dir={card.source_dir} /></div>
+                <div className="review-part" data-part="answer">
+                  <div className="quiz-kicker">Answer</div>
+                  <div className="review-answer"><ExerciseText text={card.answer} dir={card.source_dir} /></div>
+                </div>
                 {card.kind === "prompt" && card.rubric.length > 0 && (
                   <>
                     <div className="quiz-kicker">{inHead || gradeError ? "Key points · which did you get?" : "Key points"}</div>
@@ -998,26 +1197,13 @@ function Session({ pick, source, skills, onOpenSource, onDig, onClose, onLogged,
                     <Timeline history={card.history} rating={(preview ?? suggested ?? 3) as Rating} />
                   </div>
                 )}
-                <div className="review-rate" role="group" aria-label="How well did you remember it?" onMouseLeave={() => setPreview(undefined)} onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setPreview(undefined)}>
-                  {RATINGS.map((r, i) => (
-                    <Hint key={r} text={<>{i + 1 === suggested ? `${r}, suggested` : r} <kbd>{i + 1}</kbd>{i + 1 === suggested && <kbd>↵</kbd>}</>} side="top">
-                      <button className={`rate-${i + 1}${i + 1 === suggested ? " suggested" : ""}`} data-armed={guard === i + 1 || undefined} disabled={busy} onClick={() => void rate(i + 1)} onMouseEnter={() => setPreview(i + 1)} onFocus={() => setPreview(i + 1)}>
-                        {r}
-                      </button>
-                    </Hint>
-                  ))}
-                </div>
-                {guard !== undefined && (
-                  <p className="review-guard" role="status">
-                    {marks?.some((m) => m === false) ? missedOf(marks) : "This one is down as a miss."} Press {RATINGS[guard - 1]} again to keep it.
-                  </p>
-                )}
                 {!PHONE && <div className="review-tools">
-                  <Hint text="Ask about this" keys="ask" side="top">
+                  {/* The quick quiz window is too small for the mole's panel: there the chat stays under the ratings. */}
+                  {quick && <Hint text="Ask about this" keys="ask" side="top">
                     <button aria-label="Ask about this" aria-pressed={asking} onClick={() => setAsking((v) => !v)}>
                       <ChatCircleDots size={14} aria-hidden="true" />
                     </button>
-                  </Hint>
+                  </Hint>}
                   <Hint text="Edit exercise" keys="edit-card" side="top">
                     <button aria-label="Edit exercise" onClick={edit}>
                       <PencilSimple size={14} aria-hidden="true" />
@@ -1049,51 +1235,36 @@ function Session({ pick, source, skills, onOpenSource, onDig, onClose, onLogged,
                     </Hint>
                   )}
                 </div>}
-                {asking && (
-                  <Ask
-                    card={card}
-                    answer={answer}
-                    chat={asks[card.id] ?? NO_ASK}
-                    setChat={(f) => setAsks((a) => ({ ...a, [card.id]: f(a[card.id] ?? NO_ASK) }))}
-                    onApply={async (p) => {
-                      try {
-                        await setText(card, p.question, p.answer, undefined, true, card, p.ai);
-                      } catch (e) {
-                        notify(errorText(e), "error");
-                        throw e;
-                      }
-                    }}
-                    onClose={() => {
-                      setAsking(false);
-                      root.current?.focus({ preventScroll: true });
-                    }}
-                  />
-                )}
+                {quick && askPanel}
               </>
             )}
           </div>
         )}
       </div>
-      {!end && card && entry && <KeyFoot phase={phase} kind={card.kind} suggested={suggested} variant={!!card.variant} inHead={!!card.in_head_ok} draft={entry.state === "draft"} />}
+      {/* The mole, in his corner once the answer is out (never before: the chat would show it). A click or / opens
+          his chat about this exercise beside Review; it closes with the rating and is kept with the exercise. */}
+      {!quick && !PHONE && asks && !end && card && phase === "checked" && (asking ? askPanel : (
+        <TutorBubble wave={wave} name="Ask about this" label="Ask about this" keys="ask" onOpen={() => setAsking(true)} />
+      ))}
+      {!end && card && entry && (rateRow ? <div className="review-bar">{rateRow}</div> : <KeyFoot phase={phase} kind={card.kind} hint={cued < hints} inHead={!!card.in_head_ok} />)}
     </div>
     </Trap>
   );
 }
 
-/** The review footer: the keys for this step, Raycast's action bar (DESIGN.md). `suggested`: the rating ↵ gives,
- *  named in the bar as its button is (Again, Hard, Good or Easy); none, no ↵. */
-function KeyFoot({ phase, kind, suggested, variant, inHead, draft }: { phase: Phase; kind: CardFull["kind"]; suggested?: number; variant: boolean; inHead: boolean; draft: boolean }) {
+/** The review footer while he answers or edits: the keys for this step, Raycast's action bar (DESIGN.md). Once the
+ *  answer is shown the Mac's bar is the four ratings instead (D364); the iPhone shows no key bar. */
+function KeyFoot({ phase, kind, hint, inHead }: { phase: Phase; kind: CardFull["kind"]; hint: boolean; inHead: boolean }) {
   const map = useKeymap();
   const k = (id: KeyId) => label(map[id]);
   const rows: [string, string][] =
     phase === "edit"
       ? [[k("finish"), "Save"], ["Esc", "Cancel"]]
-      : phase === "answer"
-        ? kind === "prompt"
-          ? // No "1 2 3" here: digits type into the answer; ⌘↵ asks how sure, and then 1–3 work.
-            [[k("finish"), "Check"], ...(inHead ? [[k("in-head"), "In my head"] as [string, string]] : []), [k("no-idea"), "No idea"], [k("later"), "Later"], ["Esc", "Leave"]]
-          : [["1 2 3", "How sure, then show"], [k("later"), "Later"], ["Esc", "Leave"]]
-        : [["1–4", "Rate"], ...(suggested ? [["↵", RATINGS[suggested - 1]!] as [string, string]] : []), [k("ask"), "Ask"], [k("edit-card"), "Edit"], ...(variant ? [[k("bad-version"), "Bad version"] as [string, string]] : []), [k("later"), "Later"], [k("retire-card"), draft ? "Delete" : "Retire"], ["Esc", "Leave"]];
+      : kind === "prompt"
+        ? // No "1 2 3" here: digits type into the answer; ⌘↵ asks how sure, and then 1–3 work.
+          [[k("finish"), "Check"], ...(inHead ? [[k("in-head"), "In my head"] as [string, string]] : []), ...(hint ? [[k("hint"), "Hint"] as [string, string]] : []), [k("no-idea"), "No idea"], [k("later"), "Later"], ["Esc", "Leave"]]
+        : // A Fact's one line (D359): ↵ checks, and on an empty box is No idea.
+          [["↵", "Check"], ...(hint ? [[k("hint"), "Hint"] as [string, string]] : []), [k("no-idea"), "No idea"], [k("later"), "Later"], ["Esc", "Leave"]];
   return (
     <div className="review-keys" aria-hidden="true">
       {rows.map(([key, what]) => (
@@ -1554,11 +1725,12 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
   // The count crosses the goal on screen: then the dots it throws are the moment, and the burst stays out of it.
   const crossing = !calm && plan.goal > 0 && plan.from < plan.goal && plan.to >= plan.goal;
   const over = quick ? 0 : overDots(plan.goal ? lap.min - plan.goal : 0, plan.goal, ringDots(END_RING));
+  const goalLabel = `${minutes(t.active_ms, plan.goal ? t.goal_ms : 0)} of ${t.goal_minutes} minutes today`;
   const ring = quick
-    ? <Ring value={part(full ? t : b)} from={part(b)} met={full ? t.met : !!b?.met} burst={closed && full} size={72} label={`${minutes(t.active_ms)} of ${t.goal_minutes} minutes today`} />
+    ? <Ring value={part(full ? t : b)} from={part(b)} met={full ? t.met : !!b?.met} burst={closed && full} size={72} label={goalLabel} />
     : (
       // The ring follows the count, minute by minute; crossing the goal in the count is the moment (the dots it throws), so the burst is for a goal the count never crossed.
-      <Ring step={away && plan.goal > 0} value={!full ? part(b) : !away || !plan.goal ? part(t) : lap.min / plan.goal} from={part(b)} met={!full ? !!b?.met : !away || counted ? t.met : false} burst={closed && full && !crossing} over={over} hit={lap.hit} size={END_RING} label={`${minutes(t.active_ms)} of ${t.goal_minutes} minutes today`}>
+      <Ring step={away && plan.goal > 0} value={!full ? part(b) : !away || !plan.goal ? part(t) : lap.min / plan.goal} from={part(b)} met={!full ? !!b?.met : !away || counted ? t.met : false} burst={closed && full && !crossing} over={over} hit={lap.hit} size={END_RING} label={goalLabel}>
         {counted && <Sparkles over={over} n={ringDots(END_RING)} />}
       </Ring>
     );
@@ -1708,7 +1880,8 @@ function useCheckIn(pick: string[] | null, source: string | undefined, quick: bo
 /** Review, with one question first on the days it applies: did he use the thing he is trying? It is asked where he
  *  reliably is, takes how it went, and one key ("Not yet", Esc) goes past it. */
 export function Review(props: Parameters<typeof Session>[0]) {
-  const [t, pass] = useCheckIn(props.pick, props.source, !!props.quick);
+  // Two minutes after days away start on an exercise, no question first: the check-in waits for his next full session.
+  const [t, pass] = useCheckIn(props.pick, props.source, !!props.quick || !!props.short);
   if (t === undefined) return <div className="review" aria-label="Review" />;
   if (!t) return <Session {...props} />;
   const save = async (text: string, mine: boolean) => {

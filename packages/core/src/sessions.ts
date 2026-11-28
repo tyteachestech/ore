@@ -8,7 +8,7 @@ import { readReviews } from "./reviews.ts";
 import { findCard } from "./cards.ts";
 import { loadParams, merged, retrievability } from "./scheduler.ts";
 import { desiredRetention, loadSkills, reviewSettings, sourcePriority } from "./skills.ts";
-import { ACTIVE_CAP_MS } from "./study.ts";
+import { ACTIVE_CAP_MS, dueQueue } from "./study.ts";
 import { gemGrade, type GemGrade } from "./today.ts";
 
 export interface SessionReceipt {
@@ -40,7 +40,7 @@ export interface SessionReceipt {
   /** The longest gap, in whole days, between a card he passed this session and when he last saw it (D177):
    *  the end screen names it, so spacing's delayed gain is something he sees. */
   longest_days?: number;
-  /** Nothing was left to review when the session ended, so the day's goal counts as met (D60). */
+  /** Nothing was left to review when the session ended (D60). A later Undo can revoke daily goal credit. */
   caught_up?: boolean;
   /** Then and now (D248), at most once every four weeks: an exercise he missed or guessed three weeks
    *  or more ago and passed in this session, with what he typed then and what he typed now. */
@@ -60,23 +60,33 @@ export type EndReceipt = SessionReceipt & { type: "end"; reviews: number; kept: 
 
 export const rescuedAt = (target: number) => Math.min(RESCUE_BELOW, target - 0.05);
 
-export function readSessions(lib: Library): SessionReceipt[] {
+type SessionEvent = SessionReceipt | { type: "reopen"; id: string; ts: string };
+
+function sessionEvents(lib: Library): SessionEvent[] {
   const dir = paths.sessions(lib);
   if (!existsSync(dir)) return [];
   // Every device's month logs (`2026-10.<device>.jsonl`); a receipt read twice (a conflicted copy) counts once.
-  const all = visible(dir)
+  return visible(dir)
     .filter((f) => f.endsWith(".jsonl"))
-    .flatMap((f) => readJsonl<SessionReceipt>(join(dir, f)))
+    .flatMap((f) => readJsonl<SessionEvent>(join(dir, f)))
     .filter((s) => typeof s.ts === "string" && typeof s.id === "string");
-  // A receipt read twice (a conflicted copy, same time) counts once, the first copy read; a session
-  // reopened by an undo on its end screen ends again, and its later end receipt counts.
-  const latest = new Map<string, SessionReceipt>();
-  for (const r of all) {
-    const k = `${r.type} ${r.id}`;
+}
+
+export function readSessions(lib: Library): SessionReceipt[] {
+  // End and reopen are successive states of one ending. The start still counts once.
+  const latest = new Map<string, SessionEvent>();
+  for (const r of sessionEvents(lib)) {
+    const k = `${r.type === "reopen" ? "end" : r.type} ${r.id}`;
     const had = latest.get(k);
     if (!had || r.ts > had.ts) latest.set(k, r);
   }
-  return [...latest.values()].sort((a, b) => a.ts.localeCompare(b.ts));
+  return [...latest.values()].filter((r): r is SessionReceipt => r.type !== "reopen").sort((a, b) => a.ts.localeCompare(b.ts));
+}
+
+/** Keep successive end/reopen writes ordered even within one clock tick (or after a clock correction). */
+function nextEndingTime(lib: Library, id: string, now: Date): string {
+  const last = sessionEvents(lib).filter((r) => r.id === id && r.type !== "start").reduce((at, r) => Math.max(at, Date.parse(r.ts) || 0), 0);
+  return nowIso(new Date(Math.max(now.getTime(), last + 1)));
 }
 
 /** Opens an ended session again, so a rating taken back on the end screen (⌘Z) returns him to that
@@ -84,6 +94,8 @@ export function readSessions(lib: Library): SessionReceipt[] {
 export function reopenSession(lib: Library, id: string): Promise<void> {
   return withLock(paths.lock(lib), () => {
     if (!readSessions(lib).some((r) => r.type === "start" && r.id === id)) throw new Error(`no session ${id}`);
+    const ts = nextEndingTime(lib, id, new Date());
+    appendJsonl(deviceLog(paths.sessionLog(lib, new Date(ts))), { type: "reopen", id, ts });
     // Another window's session open meanwhile (the quick quiz) stays the default; the app names its own.
     const ids = openSessionIds(lib);
     if (!ids.includes(id)) writeAtomic(paths.openSession(lib), [id, ...ids].join("\n"));
@@ -96,13 +108,19 @@ export function reopenSession(lib: Library, id: string): Promise<void> {
 // (its relearn passes past midnight, Codex deep scan 3). Read without the lock (a review asks which session it belongs to),
 // so the file may go between a check and the read: an end in another window, or the one before it, removing it
 // (CI, a review that opened on "ENOENT … .ore/session"). Gone is the same as none.
-export function openSessionIds(lib: Library): string[] {
+// Only an id whose start receipt is in the logs is open: a restore from the library's history (D5) can take the
+// receipt back while the gitignored marker still names it (history recovery pass, restore-03).
+export function openSessionIds(lib: Library, receipts?: SessionReceipt[]): string[] {
+  let ids: string[];
   try {
-    return readFileSync(paths.openSession(lib), "utf8").split("\n").map((l) => l.trim()).filter(Boolean);
+    ids = readFileSync(paths.openSession(lib), "utf8").split("\n").map((l) => l.trim()).filter(Boolean);
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code === "ENOENT") return [];
     throw e;
   }
+  if (!ids.length) return ids;
+  const started = new Set((receipts ?? readSessions(lib)).filter((r) => r.type === "start").map((r) => r.id));
+  return ids.filter((id) => started.has(id));
 }
 
 export function openSessionId(lib: Library): string | null {
@@ -136,8 +154,12 @@ export function firstEndThisWeek(lib: Library, now = new Date()): boolean {
 export const DEPTH_CAP_DAYS = 30;
 
 /** Ends session `id` (the last one opened by default), taking only its own id out of the open file. */
-export function endSession(lib: Library, now = new Date(), caughtUp = false, which?: string): Promise<EndReceipt> {
-  return withLock(paths.lock(lib), () => receipt(lib, now, caughtUp, which ?? openSessionId(lib)));
+export function endSession(lib: Library, now = new Date(), caughtUp: boolean | "check" = false, which?: string): Promise<EndReceipt> {
+  return withLock(paths.lock(lib), () => {
+    // A rating or Undo from another window cannot slip between checking the queue and writing the receipt.
+    const empty = caughtUp === "check" ? dueQueue(lib, now).length === 0 : caughtUp;
+    return receipt(lib, now, empty, which ?? openSessionId(lib));
+  });
 }
 
 function receipt(lib: Library, now: Date, caughtUp: boolean, id: string | null): EndReceipt {
@@ -228,8 +250,8 @@ function receipt(lib: Library, now: Date, caughtUp: boolean, id: string | null):
     bySkill.set(skill, (bySkill.get(skill) ?? 0) + 1);
   }
   const keptSkills = [...bySkill].map(([skill, n]) => ({ skill, n })).sort((x, y) => y.n - x.n);
-  const r: EndReceipt = { type: "end", id, ts: nowIso(now), ...(thenNow ? { then_now: thenNow } : {}), reviews: own.length, kept: kept.length, rescued: rescued.length, cut, ...(grades.some((g) => g !== "cut") ? { grades } : {}), ...(polished.length ? { polished } : {}), ...(depth > 0 ? { depth_days: depth } : {}), ...(extra > 0 ? { depth_extra_days: extra } : {}), ...(longest > 0 ? { longest_days: longest } : {}), ...(keptSkills.length ? { kept_skills: keptSkills } : {}), ...(caughtUp ? { caught_up: true } : {}) };
-  appendJsonl(deviceLog(paths.sessionLog(lib, now)), r);
+  const r: EndReceipt = { type: "end", id, ts: nextEndingTime(lib, id, now), ...(thenNow ? { then_now: thenNow } : {}), reviews: own.length, kept: kept.length, rescued: rescued.length, cut, ...(grades.some((g) => g !== "cut") ? { grades } : {}), ...(polished.length ? { polished } : {}), ...(depth > 0 ? { depth_days: depth } : {}), ...(extra > 0 ? { depth_extra_days: extra } : {}), ...(longest > 0 ? { longest_days: longest } : {}), ...(keptSkills.length ? { kept_skills: keptSkills } : {}), ...(caughtUp ? { caught_up: true } : {}) };
+  appendJsonl(deviceLog(paths.sessionLog(lib, new Date(r.ts))), r);
   const ids = openSessionIds(lib);
   if (ids.includes(id)) {
     const rest = ids.filter((x) => x !== id);

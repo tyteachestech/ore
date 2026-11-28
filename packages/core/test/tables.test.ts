@@ -176,6 +176,16 @@ describe("PDF tables and formulas (D125)", () => {
     expect(body).not.toContain("$$\n412");
   });
 
+  test.each([
+    ["does not parse", "\\begin{aligned} R(t)&=e^{-t/S} \\\\ S_{n+1}&=S_n"],
+    ["drops an equals sign", "R(t)=e^{-t/S},\\quad S_{n+1} S_n\\cdot(1+\\alpha)"],
+  ])("PDF: keeps the original formula text when the page reader's LaTeX %s", async (_why, latex) => {
+    const formula = (await regionsOf("tables")).find((r) => r.kind === "formula")!;
+    const body = (await pdfToDoc(pdf("tables.pdf"), [{ ...formula, latex }])).body;
+    expect(body).toContain("\n\n*R(t) = e*⁻*t/S*, *Sn+1 = Sn · (1 +* α)\n\n");
+    expect(body).not.toContain("$$");
+  });
+
   test("a cell, which has no box, takes pdf.js's own text for it where the two agree, so powers and bold stay", async () => {
     const t = (await regionsOf("tables")).find((r) => r.kind === "table")!;
     if (t.kind !== "table") throw new Error("no table");
@@ -306,6 +316,22 @@ describe("PDF tables and formulas (D125)", () => {
     const mixed = (await pdfToDoc(pdf("tables.pdf"), added)).body;
     expect(mixed).not.toContain("Ishmael");
     expect(mixed).toContain("the last one.\n\nFigure 2: a screenshot.");
+  });
+
+  test("PDF: a scanned page between text pages keeps the page reader's words", async () => {
+    const regions = (await regionsOf("scan")).map((region) => ({ ...region, page: 2 }));
+    const { body } = await pdfToDoc(pdf("mixed-scan.pdf"), regions);
+    expect(body).toContain("<!-- page 2 -->\n\n### The testing effect\n\nRetrieving a memory makes it stronger than reading it again. Quiz yourself before you feel ready.\n\n<!-- page 3 -->");
+  });
+
+  test("PDF: on a page with its own text, what the reader wrote in a block of prose or a heading changes nothing, so it is not asked to read them (D357)", async () => {
+    // The driver sends the reading model only tables, formulas, scans and captions with no text; this is the
+    // rule that makes that safe. If the doc ever takes a prose block's words from the reader, this fails first.
+    const pages = JSON.parse(readFileSync(join(FIX, "tables.paddle.json"), "utf8")) as PaddlePage[];
+    const unread = pages.map((p) => ({ ...p, blocks: p.blocks.map((b) => (b.label === "table" || b.label.includes("formula") ? b : { ...b, content: "not what the page says" })) }));
+    expect(unread.flatMap((p) => p.blocks).some((b) => b.content === "not what the page says")).toBe(true);
+    const views = await pageViews(pdf("tables.pdf"));
+    expect((await pdfToDoc(pdf("tables.pdf"), regionsFrom(unread, views))).body).toBe((await pdfToDoc(pdf("tables.pdf"), regionsFrom(pages, views))).body);
   });
 });
 

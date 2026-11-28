@@ -1,10 +1,10 @@
 import { readGuard } from "./reads";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { citedRange } from "./cite-pills";
-import { ArrowLeft, BookOpenText, CaretDown, CaretLeft, CaretRight, CaretUp, Check, Copy, Eraser, Eye, EyeSlash, MagnifyingGlass, Pause, Play, SidebarRight, Subtitles, Trash, X } from "./icons";
+import { Copy, Eraser, Trash, ArrowLeft, CaretDown, CaretLeft, CaretRight, CaretUp, Check, Eye, EyeSlash, MagnifyingGlass, Pause, Play, SidebarRight, Subtitles, X } from "./icons";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import * as HoverCard from "@radix-ui/react-hover-card";
-import { Children, createContext, Fragment, isValidElement, lazy, memo, Suspense, useContext, type CSSProperties, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type TouchEvent, type ReactNode, type RefObject } from "react";
+import { Children, createContext, Fragment, isValidElement, lazy, memo, Suspense, useContext, type CSSProperties, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type TouchEvent, type ReactNode, type RefObject } from "react";
 import { createPortal, flushSync } from "react-dom";
 import ReactMarkdown, { type Components } from "react-markdown";
 import { rehypeMath, remarkPlugins } from "./math-md";
@@ -23,7 +23,7 @@ import { Marks, type Mark } from "./Marks";
 import { Finish, type Reveal } from "./Finish";
 import { Grow } from "./Grow";
 import { breakList, bulletOnSpace, fromBullets, showBullets } from "./list-keys";
-import { HideDots } from "./HideDots";
+import { HideVeil } from "./HideVeil";
 import { drafting } from "./drafting";
 import { ExerciseText } from "./ExerciseText";
 import { Hint } from "./Hint";
@@ -755,6 +755,10 @@ export function Reader(p: Props) {
   return <ReaderView key={version} {...p} reload={() => setVersion((v) => v + 1)} recording={recording} playFrom={playFrom} />;
 }
 
+/** The focus's first and last block, in reading order. */
+const focusSpan = ({ anchor, head }: { anchor: HTMLElement; head: HTMLElement }) =>
+  anchor.compareDocumentPosition(head) & Node.DOCUMENT_POSITION_PRECEDING ? ([head, anchor] as const) : ([anchor, head] as const);
+
 function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom: (file: string) => void }) {
   const [doc, setDoc] = useState<Doc | null>(null);
   /** In a course (D79), the first lesson after this one not done yet: the closing card offers it. */
@@ -872,6 +876,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const [reveal, setReveal] = useState<Reveal>(null);
   const hidden = (closedBook && !reveal) || hideSource;
   const scrollRef = useRef<HTMLDivElement>(null);
+  const eyeRef = useRef<HTMLButtonElement>(null);
   useFocusBack(authoring, authorRef, scrollRef);
   // The title isn't a control of its own (one click renames it): its field closed by Enter or Esc, focus goes to the text.
   useFocusBack(renaming, scrollRef);
@@ -921,6 +926,13 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   }, [tools, chipSet]);
   // The reading focus (Readwise Reader): blocks from `anchor` to `head`, moved with ↑ ↓ and widened with ⇧.
   const [focus, setFocus] = useState<{ anchor: HTMLElement; head: HTMLElement } | null>(null);
+  const [announcedPassage, setAnnouncedPassage] = useState("");
+  useEffect(() => {
+    if (PHONE) return;
+    const range = focus && !closedBook && focus.anchor.isConnected && focus.head.isConnected
+      ? textRange(...focusSpan(focus)) : null;
+    setAnnouncedPassage(range?.toString().replace(/\s+/g, " ").trim() ?? "");
+  }, [focus, closedBook]);
   const pageRef = useRef<HTMLDivElement>(null);
   const [painted, setPainted] = useState<{ a: Annotation; r: Range }[]>([]);
   const [evidence, setEvidence] = useState<(Range | null)[]>([]);
@@ -1435,10 +1447,11 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     // The same list kept as is (a popup opening reruns this): the margin marks then don't redraw.
     const next = hidden ? [] : painted;
     setPainted((cur) => (cur.length === next.length && cur.every((x, i) => x.a === next[i]!.a && x.r === next[i]!.r) ? cur : next));
-    // Hidden behind the quiz, highlight colors would show where the answers are (D52).
+    // Hidden behind the quiz, highlight colors would show where the answers are (D52). Hidden by the eye they
+    // stay, as bands of colour under the blur: where he was.
     for (const i of INTENTS) {
       // Above hl-spoken, so a highlight in a playing transcript keeps its own text colour.
-      paint(`hl-${i}`, hidden || writing ? [] : by[i], MARKS);
+      paint(`hl-${i}`, (closedBook && !reveal) || writing ? [] : by[i], MARKS);
     }
     const active = popup && map.get(popup.id);
     paint("hl-active", active ? [active] : [], MARKS);
@@ -1588,9 +1601,21 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   }, [originalShown, ready, shownBody, deck]);
   /** The passage he clicked while the Original tab shows a PDF: the tab lights where it sits on its page (D315). */
   const [lit, setLit] = useState<{ page: number; text: string } | null>(null);
+  /** The passage to light once the Original tab opens: Show on the page from a highlight's popup. */
+  const litNext = useRef<{ page: number; text: string } | null>(null);
+  /** The page of the original a node of the text sits on: the last page mark before it (none before page 1's words). */
+  const markPageOf = (node: Node) => {
+    let on = 1;
+    for (const m of docEl.current?.querySelectorAll<HTMLElement>("[data-page]") ?? []) {
+      if (!(m.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING)) break;
+      on = Number(m.dataset.page);
+    }
+    return on;
+  };
   useEffect(() => {
     const el = docEl.current;
-    setLit(null);
+    setLit(litNext.current);
+    litNext.current = null;
     if (!originalShown || !pdf || !ready || !el) return;
     const onClick = (e: Event) => {
       // A plain click on words: a drag is a highlight, and a link, a button or a picture has its own click.
@@ -1602,17 +1627,23 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       for (const m of words.querySelectorAll(".katex, .katex-error")) m.replaceWith(" ");
       const text = words.textContent?.trim();
       if (!text) return;
-      // Its page: the last page mark before it (none before page 1's words).
-      let on = 1;
-      for (const m of el.querySelectorAll<HTMLElement>("[data-page]")) {
-        if (!(m.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING)) break;
-        on = Number(m.dataset.page);
-      }
-      setLit({ page: on, text });
+      setLit({ page: markPageOf(block), text });
     };
     el.addEventListener("click", onClick);
     return () => el.removeEventListener("click", onClick);
   }, [originalShown, pdf, ready, shownBody]);
+
+  /** Show on the page: the Original tab opens beside the text with the highlight lit on its PDF page (D315). */
+  const showOnPage = (range: Range) => {
+    const at = { page: markPageOf(range.startContainer), text: range.toString().replace(/\s+/g, " ").trim() };
+    keepNote();
+    setPopup(null);
+    if (originalShown) setLit(at);
+    else {
+      litNext.current = at;
+      p.onShowSide("original", true);
+    }
+  };
 
   /** The chapter block (D115): the sign opens the source note with the chapter's title and three
    *  prompts, the source hidden (D34.4) until he ends it with ⌘↵ (recorded, then feedback) or Esc
@@ -2159,10 +2190,6 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     else if (passage) createHighlight(passage.cloneRange(), "card", undefined, false);
   }
 
-  /** The focus's first and last block, in reading order. */
-  const focusSpan = (f: { anchor: HTMLElement; head: HTMLElement }) =>
-    f.anchor.compareDocumentPosition(f.head) & Node.DOCUMENT_POSITION_PRECEDING ? ([f.head, f.anchor] as const) : ([f.anchor, f.head] as const);
-
   /** ↑ ↓ step the focus a block at a time and ⇧ widens it, the head kept a third of the way down. The
    *  first press, or one after he scrolled it out of view, starts at the block a third of the way down. */
   function moveFocus(by: 1 | -1, widen: boolean) {
@@ -2331,17 +2358,50 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     { id: "remove", label: "Remove highlight", danger: true, divider: true, run: () => void removeSaved(a.id) },
   ];
 
+  /** The highlight under a right-click in the text (D366): its tools, as Apple Books puts them,
+   *  so the popup keeps only what he does to every highlight (its kind and note). */
+  const menuHl = useRef<string | null>(null);
+  const menuNative = (e: ReactPointerEvent) => {
+    // A highlight under the pointer gets its own menu, also while its words are still selected (just made);
+    // a selection reaching past it keeps the Mac's menu, so plain text is copied, looked up, spoken as anywhere.
+    const hit = PHONE ? null : hitTest(ranges.current, e.clientX, e.clientY);
+    menuHl.current = hit && withinHighlight(hit) ? hit : null;
+    return !menuHl.current;
+  };
+  const withinHighlight = (id: string) => {
+    const sel = getSelection();
+    if (!sel || sel.isCollapsed || !sel.rangeCount) return true;
+    // Its words alone, give or take the space a drag picks up at an end.
+    const r = rangeOf(id), s = sel.getRangeAt(0);
+    return !!r && r.compareBoundaryPoints(Range.END_TO_START, s) < 0 && r.compareBoundaryPoints(Range.START_TO_END, s) > 0 && r.toString().includes(s.toString().trim());
+  };
+  const textMenu = (): MenuAction[] => {
+    const id = menuHl.current;
+    const range = id ? rangeOf(id) : null;
+    if (!id || !range) return [];
+    const el = range.startContainer.nodeType === 1 ? (range.startContainer as Element) : range.startContainer.parentElement;
+    const heading = !!el?.closest("h1, h2, h3, h4, h5, h6");
+    const cut = !!el && (!video || cardMode) && !el.closest(".video-card") && !annOf(id)?.point;
+    return [
+      ...(pdf ? [{ id: "page", label: "Show on the page", run: () => showOnPage(range) }] : []),
+      ...(video && words ? [{ id: "play-here", label: "Play from here", run: () => startHere(id) }] : []),
+      ...(lookable(range.toString()) ? [{ id: "look-up", label: "Explain", hint: label(keys["look-up"]), run: () => lookUp(range, { id }) }] : []),
+      { id: "copy-highlight", label: "Copy with source", hint: label(keys.copy), run: () => copyHighlight(id, annOf(id)?.note) },
+      ...(cut ? [{ id: "cut-text", label: heading ? "Remove this section from the text" : "Remove this from the text", hint: label(keys["cut-text"]), divider: true, run: () => void cutOut(id) }] : []),
+      { id: "remove", label: "Remove highlight", hint: label(keys.remove), danger: true, divider: !cut, run: () => void removeSaved(id) },
+    ];
+  };
+
   /** Removes junk from the text (D111): every block the highlight touches, or from a heading, its whole
    *  section. A fresh, untouched Keep was only a way to point, so it goes quietly first; a highlight he had
    *  goes with the text (its cards stay). Undo puts the text and its highlights back. */
-  async function cutOut() {
-    if (!popup || !doc) return;
-    const range = rangeOf(popup.id);
+  async function cutOut(id = popup?.id) {
+    if (!id || !doc) return;
+    const range = rangeOf(id);
     const section = !!(range && (range.startContainer.nodeType === 1 ? (range.startContainer as Element) : range.startContainer.parentElement)?.closest("h1, h2, h3, h4, h5, h6"));
-    const id = popup.id;
     const ann = annOf(id);
-    const untouched = sameId(fresh.current, id) && ann?.intent === "keep" && !ann.note && !popup.note.trim();
-    closePopup(false);
+    const untouched = sameId(fresh.current, id) && ann?.intent === "keep" && !ann.note && !(popup?.id === id && popup.note.trim());
+    if (popup) closePopup(false);
     const d = doc;
     try {
       const rid = await realId(id);
@@ -2366,15 +2426,15 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
 
   /** "Start from here" (D49): plays from the highlight's first word. A fresh, untouched selection
    *  was only a way to point, so its Keep highlight goes; an existing highlight stays. */
-  function startHere() {
-    const range = popup && rangeOf(popup.id);
-    if (!popup || !range || !words || !idx.current) return;
+  function startHere(id = popup?.id) {
+    const range = id && rangeOf(id);
+    if (!id || !range || !words || !idx.current) return;
     const i = wordAtOffset(words, skeletonOffset(idx.current, range.startContainer, range.startOffset));
-    const ann = annOf(popup.id);
-    const drop = sameId(fresh.current, popup.id) && ann?.intent === "keep" && !ann.note && !popup.note.trim();
+    const ann = annOf(id);
+    const drop = popup?.id === id && sameId(fresh.current, id) && ann?.intent === "keep" && !ann.note && !popup.note.trim();
     if (i >= 0) seekTo(words.time[i]!, true);
     if (drop) void remove(false);
-    else closePopup();
+    else if (popup) closePopup();
   }
 
   const markLookedUp = hl.lookedUp;
@@ -2382,7 +2442,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   /** Explain (D97) on a word: a term he had to look up is one he didn't know, so it stays highlighted,
    *  marked looked up, and the plan weighs it at the finish (D318). With no highlight there
    *  (the key on the word under the pointer), it becomes a plain one. */
-  function lookUp(range: Range, from: Popup | null) {
+  function lookUp(range: Range, from: { id: string } | null) {
     let ann: string | null = null;
     if (from) {
       ann = from.id;
@@ -2783,6 +2843,11 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const disarm = useRef(() => {});
   useEffect(() => () => disarm.current(), []);
   const onMouseDown = (e: MouseEvent) => {
+    // A right-click on a highlight opens its menu: WebKit would first select the word under it, as for Look Up.
+    if (!PHONE && (e.button === 2 || e.ctrlKey)) {
+      const hit = hitTest(ranges.current, e.clientX, e.clientY);
+      if (hit && withinHighlight(hit)) e.preventDefault();
+    }
     // A click that is not the third of a triple: the double click's sentence is kept now, quietly (no popup,
     // and the selection this click starts is left alone).
     const word = wordWait.current;
@@ -3324,7 +3389,6 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
 
   const intent = (popup && anns.find((a) => sameId(a.id, popup.id))?.intent) || "keep";
   const popupRange = popup && rangeOf(popup.id);
-  const canLookUp = !PHONE && !!popupRange && lookable(popupRange.toString());
   // Junk can be cut from the text, but not from a transcript: its words are timed to the video (D111).
   const popupEl = popupRange && (popupRange.startContainer.nodeType === 1 ? (popupRange.startContainer as Element) : popupRange.startContainer.parentElement);
   const canCut = !!popupEl && (!video || cardMode) && !popupEl.closest(".video-card") && !annOf(popup?.id)?.point;
@@ -3437,9 +3501,10 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       <div className="reader">
         {/* Its title and author stand where they will be, from the row he clicked (Linear and Notion draw
             the page's head before its body), so the open is never an empty pane.
-            Its own class: `.doc-head` means the source is read and its title can be worked. */}
+            Its own class: `.doc-head` means the source is read and its title can be worked.
+            It takes focus as the text's scroller does, so focus given to the reader while it opens lands (F873). */}
         <div className="reader-pane">
-        <div className="reader-scroll">
+        <div className="reader-scroll" tabIndex={-1} role={PHONE ? undefined : "region"} aria-label={PHONE ? undefined : p.known?.title ?? "Source"}>
           <div className="page">
             {p.known && (
               <header className="doc-opening">
@@ -3456,6 +3521,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       </div>
     );
 
+  const keyboardPassage = focus && !closedBook && focusSpan(focus);
   // A file on the Mac can't open on the phone; a web page opens in Safari.
   const source = PHONE && !doc.url ? null : originalLabel(doc);
   const published = pubDate(doc.published);
@@ -3617,7 +3683,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           {/* Not on the phone: its note is a page of its own, the source already out of sight. */}
           {!PHONE && (
             <Hint text={hideSource ? "Show the source" : "Hide the source while you write"} keys="hide-source">
-              <button className={`width-toggle${hideSource ? " on" : ""}`} aria-label={hideSource ? "Show the source" : "Hide the source"} aria-pressed={hideSource} onClick={toggleHide}>
+              <button className={`width-toggle${hideSource ? " on" : ""}`} aria-label={hideSource ? "Show the source" : "Hide the source"} aria-pressed={hideSource} onClick={toggleHide} ref={eyeRef}>
                 {hideSource ? <EyeSlash size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
               </button>
             </Hint>
@@ -3679,9 +3745,14 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           })}
         </div>
       )}
-      <HideDots hidden={hidden} box={scrollRef} page={pageRef} />
+      <HideVeil hidden={hidden} eye={eyeRef} />
       {/* Only the words hide (F118): the toolbar above them, with Show the source, stays in reach of VoiceOver. */}
-      <div className="reader-scroll" ref={scrollRef} tabIndex={-1} aria-hidden={hidden || undefined} onScroll={onScroll} onTouchMove={PHONE ? () => (lastTouch.current = performance.now()) : undefined}>
+      <div className="reader-scroll" ref={scrollRef} tabIndex={-1} role={PHONE ? undefined : "region"} aria-label={PHONE ? undefined : doc.title} aria-hidden={hidden || undefined} onScroll={onScroll} onTouchMove={PHONE ? () => (lastTouch.current = performance.now()) : undefined}>
+        {/* The live region is in place before the first key moves the passage box. */}
+        {!PHONE && <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+          {announcedPassage}
+        </div>}
+        <WithMenu actions={textMenu} native={menuNative}>
         <div className={`page${video ? " video" : ""}${cardMode ? " vcard" : ""}${video && player.started ? " listening" : ""}`} ref={pageRef} onMouseDown={onMouseDown} onMouseUp={onMouseUp} onClick={onClick} onMouseMove={onMouseMove} {...(PHONE ? { onTouchStart, onTouchMove, onTouchEnd } : {})} onMouseLeave={() => !matchMedia("(hover: none)").matches && setTip(null)}>
           <header className="doc-head">
             {/* A book's cover or a PDF's first page at the top (D77): the picture is the source. A page's
@@ -3854,7 +3925,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
               />
             );
           })()}
-          {focus && !closedBook && <FocusBox from={focusSpan(focus)[0]} to={focusSpan(focus)[1]} />}
+          {keyboardPassage && <FocusBox from={keyboardPassage[0]} to={keyboardPassage[1]} />}
           {spots && !closedBook && (
             <Margin
               chapters={spots}
@@ -3911,39 +3982,35 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
                 }}
                 placeholder={PLACEHOLDER[intent]}
               />
-              <div className="popup-tools">
-                <Hint text="Copy with source" keys="copy" side="right">
-                  <button tabIndex={-1} className="intent icon" aria-label="Copy with source" onClick={() => copyHighlight(popup.id, popup.note)}>
-                    <Copy size={14} aria-hidden="true" />
-                  </button>
-                </Hint>
-                {canCut && (
-                  <Hint text={inHeading ? "Remove this section from the text" : "Remove this from the text"} keys="cut-text" side="right">
-                    <button tabIndex={-1} className="intent icon" aria-label={inHeading ? "Remove section" : "Remove text"} onClick={() => void cutOut()}>
-                      <Eraser size={14} aria-hidden="true" />
+              {/* The iPhone has no right-click: its tools stay in the popup, under the note. */}
+              {PHONE && (
+                <div className="popup-tools">
+                  <Hint text="Copy with source" keys="copy" side="right">
+                    <button tabIndex={-1} className="intent icon" aria-label="Copy with source" onClick={() => copyHighlight(popup.id, popup.note)}>
+                      <Copy size={14} aria-hidden="true" />
                     </button>
                   </Hint>
-                )}
-                <Hint text="Remove highlight" keys="remove" side="right">
-                  <button tabIndex={-1} className="intent remove" aria-label="Remove highlight" onClick={() => void remove()}>
-                    <Trash size={13} aria-hidden="true" />
-                  </button>
-                </Hint>
-                {video && words && (
-                  <Hint text="Play from here" side="right">
-                    <button tabIndex={-1} className="intent icon extra" aria-label="Play from here" onClick={startHere}>
-                      <Play size={14} aria-hidden="true" />
+                  {canCut && (
+                    <Hint text={inHeading ? "Remove this section from the text" : "Remove this from the text"} keys="cut-text" side="right">
+                      <button tabIndex={-1} className="intent icon" aria-label={inHeading ? "Remove section" : "Remove text"} onClick={() => void cutOut()}>
+                        <Eraser size={14} aria-hidden="true" />
+                      </button>
+                    </Hint>
+                  )}
+                  <Hint text="Remove highlight" keys="remove" side="right">
+                    <button tabIndex={-1} className="intent remove" aria-label="Remove highlight" onClick={() => void remove()}>
+                      <Trash size={13} aria-hidden="true" />
                     </button>
                   </Hint>
-                )}
-                {canLookUp && (
-                  <Hint text="Explain" keys="look-up" side="right">
-                    <button tabIndex={-1} className="intent icon extra" aria-label="Explain" onClick={() => lookUp(popupRange!, popup)}>
-                      <BookOpenText size={14} aria-hidden="true" />
-                    </button>
-                  </Hint>
-                )}
-              </div>
+                  {video && words && (
+                    <Hint text="Play from here" side="right">
+                      <button tabIndex={-1} className="intent icon extra" aria-label="Play from here" onClick={() => startHere()}>
+                        <Play size={14} aria-hidden="true" />
+                      </button>
+                    </Hint>
+                  )}
+                </div>
+              )}
             </div>
           )}
           {lookup && doc && (
@@ -3973,6 +4040,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
             />
           )}
         </div>
+        </WithMenu>
       </div>
       {/* After the text, so Tab reaches the outline once the source's own head is behind him. */}
       {!closedBook && !video && !PHONE && <Position scroll={scrollRef} doc={docEl.current} ready={ready} onJump={markPlace} />}
@@ -4317,7 +4385,7 @@ function Prequestions({ doc, waiting, onRetry, notify, ask, onKept }: {
             {doc.enrich_skipped ? "Write them" : "Try again"}
           </button>
         </div>
-        {doc.enrich_error && <p className="preq-why">{doc.enrich_error}</p>}
+        {doc.enrich_error && <p className="preq-why">{errorText(doc.enrich_error)}</p>}
       </section>
     );
 

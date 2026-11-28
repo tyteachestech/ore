@@ -1,3 +1,4 @@
+import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useLayoutEffect, useRef, useState, type FocusEvent, type RefObject } from "react";
 import { localDay } from "../../../packages/core/src/ids";
@@ -23,7 +24,9 @@ export type Forget = (() => void) & { undo: () => void; hold: (write: Promise<un
 /** What went wrong, in words he can act on. A JS fault (usually an empty or malformed AI reply) never
  *  reaches the UI as "Cannot read properties of null". */
 export const errorText = (e: unknown, action?: string) =>
-  e instanceof TypeError || e instanceof SyntaxError
+  // The AI's answer failed Ore's check twice: the library says so in its own words ("claude returned invalid enrich
+  // output twice: no skills and no suggested_skill…"), which tell him nothing he can act on (F804).
+  e instanceof TypeError || e instanceof SyntaxError || /returned invalid [\w-]+ output twice/.test(String(e))
     ? `${action ? `Couldn’t ${action}: g` : "G"}ot an unexpected reply. Try again, or carry on without it.`
     : e instanceof Error
       ? e.message
@@ -46,27 +49,43 @@ export function save(key: string, value: string): void {
   }
 }
 
-/** A draft lasts a day: today's session is the slice it was typed in (D65); tomorrow it is asked anew. */
+/** The default draft lifetime. Review also uses it to decide when to ask a question anew. */
 export const DRAFT_MS = 24 * 3600_000;
 
 /** What he typed and hasn't sent, by id, kept in localStorage under `key`: an app quit, or iOS ending a web view left
  *  in the background, never loses it (daily-session.md: nothing is lost when a session is cut short; Notes). Each
- *  lasts DRAFT_MS from its last change (`at`). Written a moment after the last change, and at once (flushKept) as
+ *  lasts for the store’s retention period from its last change (`at`). Written a moment after the last change, and at once (flushKept) as
  *  the page is hidden or goes, or the app quits (the shell's "quitting" event: ⌘Q sends the page neither). Each write
  *  puts only its own changes over what is stored, so another window (the quick quiz) keeps its own. */
-export type Kept<V> = { get(id: string): V | undefined; at(id: string): number | undefined; set(id: string, v: V): void; delete(id: string): void };
+export type Kept<V> = { get(id: string): V | undefined; at(id: string): number | undefined; set(id: string, v: V, at?: number): void; delete(id: string): void };
 type Stamped<V> = { v: V; at: number };
-const flushers = new Set<() => void>();
-/** Writes every kept draft now. */
-export const flushKept = () => flushers.forEach((f) => f());
-if (typeof window !== "undefined") {
-  addEventListener("pagehide", flushKept);
-  addEventListener("beforeunload", flushKept);
-  document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && flushKept());
-  if ("__TAURI_INTERNALS__" in window) void listen("quitting", flushKept).catch(() => {});
+const beforeKeptFlush = new Set<() => void>();
+const flushers = new Set<() => unknown>();
+/** Lets a screen capture live draft state before the app puts its drafts away. */
+export function beforeFlushKept(capture: () => void) {
+  beforeKeptFlush.add(capture);
+  return () => void beforeKeptFlush.delete(capture);
 }
-export function kept<V>(key: string): Kept<V> {
-  const fresh = (e: Stamped<V>) => Date.now() - e.at <= DRAFT_MS;
+/** Writes every kept draft now; settled once the writes that take a moment (a note's) have landed or failed. */
+/** `leaving`: the page goes or the app quits, so a screen's live state (Review's time on a draft) is taken too. A page
+ *  only hidden (⌘Tab away) keeps running: taking its time then would let another window (the quick quiz) count it again. */
+export const flushKept = (leaving = true) => {
+  if (leaving) beforeKeptFlush.forEach((capture) => capture());
+  return Promise.allSettled([...flushers].map(async (flush) => flush()));
+};
+/** Runs `f` whenever the page may be going (hidden, unloading, the app quitting), until the returned call: for a
+ *  write that waits on a pause in his typing, as a note's does. ⌘Q sends no `beforeunload`, so a listener of its
+ *  own for that missed the quit, and the words he typed in the note's last 800 ms were never saved (F803). */
+export const onLeave = (f: () => unknown) => (flushers.add(f), () => void flushers.delete(f));
+if (typeof window !== "undefined") {
+  addEventListener("pagehide", () => void flushKept());
+  addEventListener("beforeunload", () => void flushKept());
+  document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && void flushKept(false));
+  // The shell quits once every page has answered (`quit_ready`, main.rs), so a write is never cut off mid-way.
+  if ("__TAURI_INTERNALS__" in window) void listen("quitting", () => void flushKept().then(() => invoke("quit_ready"))).catch(() => {});
+}
+export function kept<V>(key: string, retentionMs = DRAFT_MS): Kept<V> {
+  const fresh = (e: Stamped<V>) => Date.now() - e.at <= retentionMs;
   const read = (): Map<string, Stamped<V>> => {
     try {
       const rows = JSON.parse(load(key) ?? "[]") as [string, Record<string, unknown>][];
@@ -126,7 +145,7 @@ export function kept<V>(key: string): Kept<V> {
   return {
     get: (id) => live(id)?.v,
     at: (id) => live(id)?.at,
-    set: (id, v) => (m.set(id, { v, at: Date.now() }), changed(id)),
+    set: (id, v, at = Date.now()) => (m.set(id, { v, at }), changed(id)),
     delete: (id) => void (m.delete(id) && changed(id)),
   };
 }
@@ -228,20 +247,23 @@ export const usable = (el: Element | null | undefined): el is HTMLElement =>
   el instanceof HTMLElement && el.isConnected && el.getClientRects().length > 0 && !el.matches(":disabled") && !el.closest("[hidden], [inert]");
 
 /** Puts focus on what `pick` names, and again if that goes within `ms` with focus left on <body> (Home's Start
- *  review leaves when the review just done cleared what was due), each time on what `pick` names then. Ends at
- *  the first press, key or focus elsewhere, or after `ms`. */
+ *  review leaves when the review just done cleared what was due), each time on what `pick` names then. When nothing
+ *  it names can take focus yet (the screen behind is still being read again, or shows a page that can't take it),
+ *  the first one that can and comes within `ms` does. Ends at the first press, key or focus elsewhere, or after `ms`. */
 export function settleFocus(pick: () => HTMLElement | null | undefined, ms = 2000): void {
   let placed: HTMLElement | null = null;
   const place = () => {
     const to = pick();
     if (!usable(to)) return;
-    placed = to;
     focusQuietly(to);
+    // A page still loading can name what can't take focus yet (the reader's opening page has no tabindex): only
+    // where focus landed counts, so the one that can, when it comes, gets it.
+    placed = document.activeElement === to ? to : null;
   };
   place();
   if (typeof MutationObserver === "undefined") return;
   const seen = new MutationObserver(() => {
-    if (placed && !placed.isConnected && (!document.activeElement || document.activeElement === document.body)) place();
+    if ((!placed || !placed.isConnected) && (!document.activeElement || document.activeElement === document.body)) place();
   });
   const stop = () => {
     seen.disconnect();

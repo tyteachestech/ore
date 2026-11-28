@@ -6,7 +6,7 @@ import { itemDirs, type AiStamp } from "./items.ts";
 import { localDay, nowIso } from "./ids.ts";
 import { paths, type Library } from "./library.ts";
 import { withLock } from "./lock.ts";
-import { orderQueue, winFirst, type QueueEntry } from "./queue.ts";
+import { orderQueue, pace, placeRetries, winFirst, type QueueEntry } from "./queue.ts";
 import { findVariant } from "./remix.ts";
 import { appendReview, appendUndo, lineId, readReviews, reviewTimes, type FsrsState, type Review } from "./reviews.ts";
 import { emptyState, loadParams, merged, nextState, replay, retrievability } from "./scheduler.ts";
@@ -30,6 +30,8 @@ export interface ReviewInput {
   variant?: string;
   /** Answered in his head and self-marked (D68). */
   in_head?: boolean;
+  /** How many hints he took before answering, 1 or 2; 0 or none for no hint (D358). */
+  cued?: number;
   now?: Date;
 }
 
@@ -62,7 +64,8 @@ function stateBefore(lib: Library, card: ReturnType<typeof findCard>, now: Date)
 export async function recordReview(lib: Library, cardRef: string, input: ReviewInput): Promise<ReviewResult> {
   return withLock(paths.lock(lib), () => {
     const card = findCard(lib, cardRef);
-    if (card.meta.state === "retired") throw new Error(`card ${card.meta.id} is retired`);
+    if (card.meta.state === "retired") throw new Error(`card ${card.meta.id} is retired: \`ore card restore ${card.meta.id}\` puts it back in review`);
+    if (input.cued && input.cued !== 1 && input.cued !== 2) throw new Error("--cued is 1 or 2");
     // A time this card already has a review at (taken back or not, here or synced) moves on a millisecond:
     // an undo names its review by card and time, so two reviews sharing one would stand or fall together.
     let now = input.now ?? new Date();
@@ -90,6 +93,7 @@ export async function recordReview(lib: Library, cardRef: string, input: ReviewI
       finishing: finishing || undefined,
       variant,
       in_head: input.in_head || undefined,
+      cued: input.cued || undefined,
     };
     // A review dated after now (a clock that ran ahead) comes after this one when the log is replayed, as the
     // index does: the state saved is that replay, so the two never disagree (Codex sweep 4). Doctor names that review.
@@ -109,7 +113,9 @@ export async function undoReview(lib: Library, cardRef: string, ts: string, now 
     const own = readReviews(lib).filter((r) => r.card === card.meta.id);
     const since = own.filter((r) => r.ts > ts && Date.parse(r.ts) <= now.getTime());
     let at = own.filter((r) => r.ts === ts);
-    if (!at.length || since.length) throw new Error(`the review at ${ts} is not ${card.meta.id}'s latest`);
+    // In his words: the app shows this after "Couldn't undo “Rating”" (a log restored from the history drops ratings).
+    if (!at.length) throw new Error("that rating is no longer in the library");
+    if (since.length) throw new Error("it was rated again after that");
     // Another device rated it in the same millisecond, offline (Codex deep scan 3): the one taken back is the one
     // given here, in this device's own log, and the other stands.
     if (at.length > 1) {
@@ -149,9 +155,12 @@ export interface QueueOptions {
   skills?: string[];
   /** Only one source's cards ("Review this source"), its unseen drafts included; with `skills`, both must hold. */
   item?: string;
+  /** With an item, queue only its future reviews, soonest due first. */
+  early?: boolean;
   /** Apply the new-card limits (D60, D65, D144): at most `new_per_day`, and none drafted today. On by default. */
   newLimit?: boolean;
-  /** A session's first fetch: its first card is a likely recall (D176). A fetch mid-session leaves the order alone. */
+  /** A session's first fetch: its first card is a likely recall (D176). A fetch mid-session keeps the first card where the order has it.
+   *  Either way no more than two likely misses come in a row (D360). */
   start?: boolean;
 }
 
@@ -160,10 +169,12 @@ const NEW_EVERY = 5;
 /** A source finished this long ago or less still counts as just read (D279). */
 const RECENT_MS = 7 * 864e5;
 
-// Due queue (SPEC §3): live cards due now in queue order, opening on a likely recall (D176), with unseen
-// drafts (his own work first, D176, then the freshest source, D60) taking every fifth place, and today's pending relearn passes last. A draft waits until the day
+// Due queue (SPEC §3): live cards due now in queue order, opening on a likely recall (D176) and never more than two
+// likely misses in a row (D360), with unseen
+// drafts (his own work first, D176, then the freshest source, D60) taking every fifth place, and today's pending relearn passes near the front (placeRetries). A draft waits until the day
 // after it was written, so its first review is spaced from the reading (D65). Up to `new_per_day` a day.
 export function dueQueue(lib: Library, now = new Date(), opts: QueueOptions = {}, open?: LibraryIndex): QueueEntry[] {
+  if (opts.early && !opts.item) return [];
   return withIndex(lib, open, (index) => {
     const skills = loadSkills(lib).skills;
     const w = loadParams(lib);
@@ -172,8 +183,9 @@ export function dueQueue(lib: Library, now = new Date(), opts: QueueOptions = {}
     const today = localDay(now);
     // Relearn passes are owed for misses today, or since an open session began if that was earlier (a
     // session running past midnight, even while the quick quiz has one open too).
-    const openIds = new Set(openSessionIds(lib));
-    const began = readSessions(lib).find((s) => s.type === "start" && openIds.has(s.id))?.ts;
+    const receipts = readSessions(lib);
+    const openIds = new Set(openSessionIds(lib, receipts));
+    const began = receipts.find((s) => s.type === "start" && openIds.has(s.id))?.ts;
     const ownToday = new Map<string, Review[]>();
     for (const r of reviews) {
       if (localDay(r.ts) !== today && !(began && r.ts >= began)) continue;
@@ -200,7 +212,7 @@ export function dueQueue(lib: Library, now = new Date(), opts: QueueOptions = {}
       const own = ownToday.get(c.id) ?? [];
       const relearn = own.length === 1 && own[0]!.rating === 1;
       const due = c.fsrs ? new Date(c.fsrs.due) <= now : true;
-      if (!due && !relearn) continue;
+      if (opts.early ? due || relearn : !due && !relearn) continue;
       if (limit && !c.fsrs && !relearn && localDay(c.created) === today) continue;
       const finished = items.get(c.item)?.finished_at;
       const entry: QueueEntry = {
@@ -220,6 +232,7 @@ export function dueQueue(lib: Library, now = new Date(), opts: QueueOptions = {}
       if (!c.fsrs && !relearn) unseen.push({ entry, fresh: finished ?? "", tier: c.from_notes ? 0 : c.annotation ? 1 : 2 });
       else entries.push(entry);
     }
+    if (opts.early) return entries.sort((a, b) => Date.parse(a.due!) - Date.parse(b.due!) || a.id.localeCompare(b.id));
     // D176: his own work first (a card from his notes, then one from his highlight, then the AI's
     // prequestion cards), freshest finished source first within each (D60).
     unseen.sort((a, b) => a.tier - b.tier || b.fresh.localeCompare(a.fresh) || a.entry.id.localeCompare(b.entry.id));
@@ -232,13 +245,17 @@ export function dueQueue(lib: Library, now = new Date(), opts: QueueOptions = {}
     const fresh = [...room, ...unseen.filter((u) => !room.includes(u))].slice(0, newLeft).map((u) => u.entry);
     const ordered = orderQueue(entries);
     const due = ordered.filter((e) => !e.relearn);
-    const live = opts.start ? winFirst(due) : due;
+    // The misses he has just made in a row count toward D360's two, so a fetch after them opens on a likely recall.
+    const mine = [...ownToday.values()].flat().sort((a, b) => a.ts.localeCompare(b.ts));
+    let missed = 0;
+    while (missed < mine.length && mine[mine.length - 1 - missed]!.rating === 1) missed++;
+    const live = pace(opts.start ? winFirst(due) : due, missed);
     const out: QueueEntry[] = [];
     for (const e of live) {
       out.push(e);
       if (out.length % NEW_EVERY === NEW_EVERY - 1 && fresh.length) out.push(fresh.shift()!);
     }
-    return [...out, ...fresh, ...ordered.filter((e) => e.relearn)];
+    return placeRetries([...out, ...fresh], ordered.filter((e) => e.relearn), reviews);
   });
 }
 

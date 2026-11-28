@@ -57,10 +57,26 @@ describe("ingest", () => {
     expect(vttWords(vtt).map((w) => w.t)).toEqual([0, 0.9, 70, 70.9]);
   });
 
+  test("words said twice in a row stay twice: a line with its own word times is speech, not a carried-over line (F582, deep import pass)", () => {
+    // A caption's blank line is one space, as YouTube writes it.
+    const vtt = ["WEBVTT", "", "00:00:00.000 --> 00:00:02.000 align:start position:0%", " ", "go<00:00:00.500><c> back</c>", "", "00:00:02.000 --> 00:00:02.010 align:start position:0%", "go back", " ", "", "00:00:02.010 --> 00:00:04.000 align:start position:0%", "go back", "go<00:00:02.500><c> back</c>", ""].join("\n");
+    expect(vttToBody(vtt)).toBe("[00:00] go back go back\n");
+    expect(vttWords(vtt).map((w) => w.t)).toEqual([0, 0.5, 2.01, 2.5]);
+  });
+
+  test("a two-line cue that streamed captions repeat at a segment's edge comes in once (deep import pass, TED)", () => {
+    const cue = "00:00:05.000 --> 00:00:08.000\nSchools were built\nfor an industrial age.\n";
+    const vtt = `WEBVTT\n\n00:00:01.000 --> 00:00:04.000\nGood morning.\n\n${cue}\n\n${cue}\n00:00:08.500 --> 00:00:10.000\nWe teach the same way.\n`;
+    expect(vttToBody(vtt)).toBe("[00:01] Good morning. Schools were built for an industrial age. We teach the same way.\n");
+  });
+
   test("youtubeId reads watch, youtu.be, shorts and live URLs", () => {
     expect(youtubeId("https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=10")).toBe("dQw4w9WgXcQ");
     expect(youtubeId("https://youtu.be/dQw4w9WgXcQ?si=x")).toBe("dQw4w9WgXcQ");
     expect(youtubeId("https://youtube.com/shorts/dQw4w9WgXcQ")).toBe("dQw4w9WgXcQ");
+    // A saved link without its scheme still names its video (code review of #600).
+    expect(youtubeId("www.youtube.com/watch?v=dQw4w9WgXcQ")).toBe("dQw4w9WgXcQ");
+    expect(youtubeId("youtu.be/dQw4w9WgXcQ")).toBe("dQw4w9WgXcQ");
     expect(youtubeId("https://www.youtube.com/live/dQw4w9WgXcQ")).toBe("dQw4w9WgXcQ");
     expect(youtubeId("https://example.com/watch")).toBeNull();
   });
@@ -115,6 +131,23 @@ describe("ingest", () => {
     expect(existsSync(join(item.dir, "source.md"))).toBe(false);
     expect(readAnnotations(findItem(lib, item.meta.id))).toEqual([annotation]);
     expect(annotation.intent).toBe("card");
+  });
+
+  // Seen in the app: a pasted paragraph was named "Spaced practice beats cramming. When study sessions are spread
+  // over days, eac…", four lines of heading that stop inside a word (F758).
+  test("a pasted paragraph is named by its first sentence, or cut between words, never inside one", async () => {
+    const lib = await tempLibrary();
+    const a = await addText(lib, "Spaced practice beats cramming. When study sessions are spread over days, each session forces retrieval after some forgetting.");
+    expect(a.meta.title).toBe("Spaced practice beats cramming");
+    const b = await addText(lib, "Is spacing always better than massing? The answer depends on how long you want to remember what you studied this week.");
+    expect(b.meta.title).toBe("Is spacing always better than massing?");
+    const c = await addText(lib, "When study sessions are spread over several days and each of those sessions forces a retrieval after some forgetting, memory lasts.");
+    expect(c.meta.title).toBe("When study sessions are spread over several days and each of those sessions…");
+    // A version number or an abbreviation is not the end of a sentence.
+    const d = await addText(lib, "Bun 1.4 ships a faster test runner than the one before it, and the notes for it list every change that was made to the bundler.");
+    expect(d.meta.title).toBe("Bun 1.4 ships a faster test runner than the one before it, and the notes for…");
+    const { item } = await addSnippet(lib, { text: "Retrieval strengthens memory. Rereading mostly builds a feeling of knowing the text, which fades by the next day." });
+    expect(item.meta.title).toBe("Retrieval strengthens memory");
   });
 
   test("pasted text → Markdown source titled by its heading or first line, filed under a skill", async () => {

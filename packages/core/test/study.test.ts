@@ -89,12 +89,15 @@ describe("review loop", () => {
     const miss = await recordReview(lib, a.meta.id, { rating: 1, confidence: 3, now: at(1) });
     const pass = await recordReview(lib, a.meta.id, { rating: 3, confidence: 2, now: at(2) });
     // Only the card's latest review can go: the miss is not, while the pass stands.
-    await expect(undoReview(lib, a.meta.id, miss.ts, at(3))).rejects.toThrow();
+    await expect(undoReview(lib, a.meta.id, miss.ts, at(3))).rejects.toThrow("it was rated again after that");
     await undoReview(lib, a.meta.id, pass.ts, at(3));
     expect(dueQueue(lib, at(3)).find((e) => e.id === a.meta.id)?.relearn).toBe(true); // the pass is owed again
     await undoReview(lib, a.meta.id, miss.ts, at(4));
     await undoReview(lib, b.meta.id, rb.ts, at(5));
     expect(readReviews(lib)).toEqual([]);
+    // A rating the log no longer has (taken back, or the log restored from the library's history) says so in words,
+    // not as a timestamp and an id: the app shows this after "Couldn't undo" (history recovery pass, F812).
+    await expect(undoReview(lib, b.meta.id, rb.ts, at(5))).rejects.toThrow("that rating is no longer in the library");
     expect(dueQueue(lib, at(5)).map((e) => e.id).sort()).toEqual([a.meta.id, b.meta.id].sort());
     const redo = await recordReview(lib, a.meta.id, { rating: 3, confidence: 2, now: at(6) });
     expect(redo).toMatchObject({ finishing: true, state_after: { reps: 1, lapses: 0 } });
@@ -228,7 +231,10 @@ describe("review loop", () => {
     await endSession(lib, at(2));
     expect(dueQueue(lib, at(3)).find((e) => e.id === a.meta.id)?.relearn).toBe(true); // no session open
     await startSession(lib, at(4));
-    expect(dueQueue(lib, at(5)).at(-1)).toMatchObject({ id: a.meta.id, relearn: true }); // the next session owes it
+    // The next session owes it, three exercises in: right after the miss it would be a read-back.
+    const owed = dueQueue(lib, at(5));
+    expect(owed.findIndex((e) => e.id === a.meta.id)).toBe(Math.min(3, owed.length - 1));
+    expect(owed.find((e) => e.id === a.meta.id)?.relearn).toBe(true);
     await recordReview(lib, a.meta.id, { rating: 3, confidence: 2, now: at(6) });
     expect(dueQueue(lib, at(7)).some((e) => e.id === a.meta.id)).toBe(false); // once only
     // A miss on its relearn pass waits for its FSRS date, and yesterday's miss is not today's to relearn.
@@ -483,4 +489,48 @@ describe("two sessions open at once (D76)", () => {
     expect(openSessionId(lib)).toBeNull();
     expect((await recordReview(lib, a.meta.id, { rating: 3, confidence: 2, now: new Date(2026, 5, 2, 8, 5) })).session).toBeNull();
   });
+});
+
+describe("the due queue never serves more than two likely misses in a row (D360)", () => {
+  test("a backlog of faded exercises with a few fresher ones: a likely recall comes after every two misses, with and without --start, and after misses just made", async () => {
+    const lib = await tempLibrary();
+    const { item } = await addSnippet(lib, { text: "Retrieval practice strengthens memory more than restudy." });
+    const mk = (n: number) => writeNewCard(lib, { kind: "card", item: item.meta.id, skills: ["learning"], topics: [`t${n}`], content_type: "fact", question: `Q${n}?`, answer: "A", rubric: [] });
+    const t0 = Date.now() + 864e5;
+    const day = (d: number) => new Date(t0 + d * 864e5);
+    // Five rated Hard once and left for a year have faded; three rated Easy again and again are still likely recalls.
+    const faded = await Promise.all([0, 1, 2, 3, 4].map(mk));
+    const fresh = await Promise.all([5, 6, 7].map(mk));
+    for (const c of faded) await recordReview(lib, c.meta.id, { rating: 2, confidence: 2, now: day(0) });
+    let last = "";
+    for (const c of fresh) for (const d of [0, 30, 120]) last = (await recordReview(lib, c.meta.id, { rating: 4, confidence: 2, now: day(d) })).due_next;
+    // The day after the fresher ones fall due: they are just past their target, the faded ones long past theirs.
+    const now = new Date(Date.parse(last) + 864e5);
+    const miss = (q: ReturnType<typeof dueQueue>) => q.map((e) => (e.retrievability < 0.5 ? "m" : "w")).join("");
+    const plain = dueQueue(lib, now);
+    expect(plain.map((e) => e.id).sort()).toEqual([...faded, ...fresh].map((c) => c.meta.id).sort());
+    expect(miss(plain)).toBe("mmwmmwmw");
+    // --start opens on the likeliest recall (D176), which counts toward the pacing.
+    expect(miss(dueQueue(lib, now, { start: true }))).toBe("wmmwmmwm");
+    // Two misses just made: the next fetch (the quick quiz, an `/ore` batch) opens on a likely recall.
+    const [m0, m1] = plain;
+    await recordReview(lib, m0!.id, { rating: 1, confidence: 2, now });
+    await recordReview(lib, m1!.id, { rating: 1, confidence: 2, now: new Date(now.getTime() + 1000) });
+    const after = dueQueue(lib, new Date(now.getTime() + 2000)).filter((e) => !e.relearn);
+    expect(miss(after)).toBe("wmmwmw");
+  });
+});
+
+// History recovery pass (restore-03): a whole day rolled back from the library's history takes the session's start
+// receipt with it, but `.ore/session` (gitignored) still named it, so the next rating went to a session that no
+// longer existed and its end failed with "no session".
+test("a session whose start a restore took back is not open: the next rating goes to none, and the next start is clean", async () => {
+  const lib = await tempLibrary();
+  const s = await startSession(lib);
+  for (const f of readdirSync(join(lib.root, "sessions"))) rmSync(join(lib.root, "sessions", f)); // the log as it was before
+  expect(readSessions(lib).some((r) => r.id === s.id)).toBe(false);
+  expect(openSessionId(lib)).toBeNull();
+  const t = await startSession(lib, new Date(), { stack: true });
+  expect(openSessionId(lib)).toBe(t.id);
+  await expect(endSession(lib)).resolves.toMatchObject({ id: t.id });
 });

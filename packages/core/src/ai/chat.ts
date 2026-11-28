@@ -1,14 +1,15 @@
 import { z } from "zod";
 import { findAnnotation } from "../annotations.ts";
-import { findCard } from "../cards.ts";
+import { findCard, rubricProblem } from "../cards.ts";
 import type { Library } from "../library.ts";
+import type { AiStamp } from "../items.ts";
 import { findVariant } from "../remix.ts";
 import { chooseVendor, parseOutput, runChatTurn, vendorSchema } from "./adapter.ts";
 import { loadPrompt } from "./prompts.ts";
 
 export const ChatOutput = z.strictObject({
   reply: z.string().min(1),
-  card: z.strictObject({ question: z.string().min(1), answer: z.string().min(1) }).nullable(),
+  card: z.strictObject({ question: z.string().trim().min(1), answer: z.string().trim().min(1), rubric: z.array(z.string().trim().min(1)) }).nullable(),
 });
 
 /** A session as "Ask about this" hands it out: `<vendor>:<id>`, so a follow-up after he switched AI (Settings › AI,
@@ -25,13 +26,17 @@ const sessionOf = (s: string | undefined, vendor: string) => {
  *  rating is suggested (D21). */
 // On a variant (D66) the chat sees the variant he answered and the original, so "why is this the
 // same idea?" has an answer.
-export async function askAboutCard(lib: Library, cardRef: string, a: { message: string; answer?: string; session?: string; variant?: string; onProgress?: (p: { reply: string; session: string }) => void }) {
+export type AskProgress = { reply: string; session: string; ai: AiStamp };
+
+export async function askAboutCard(lib: Library, cardRef: string, a: { message: string; answer?: string; session?: string; variant?: string; onProgress?: (p: AskProgress) => void }) {
   if (!a.message.trim()) throw new Error("message is empty");
   const card = findCard(lib, cardRef);
   const prompt = loadPrompt("chat");
   let message = a.message.trim();
   const vendor = chooseVendor(lib, "tutor");
   const session = sessionOf(a.session, vendor);
+  const v = a.variant ? findVariant(lib, card.meta.id, a.variant) : null;
+  const kind = v ? "prompt" : card.meta.kind;
   if (!session) {
     let passage: { source: string; text: string } | undefined;
     if (card.meta.annotation) {
@@ -42,14 +47,21 @@ export async function askAboutCard(lib: Library, cardRef: string, a: { message: 
         // the highlight is gone; the chat still has the card
       }
     }
-    const v = a.variant ? findVariant(lib, card.meta.id, a.variant) : null;
     const shown = v ? { question: v.question, model_answer: v.answer, rubric: v.rubric } : { question: card.question, model_answer: card.answer, rubric: card.rubric };
     const original = v ? { original: { question: card.question, model_answer: card.answer, rubric: card.rubric, note: "He answered a new version of this exercise that tests the same idea in a new case." } } : {};
-    const context = { ...shown, his_answer: a.answer?.trim() || "(no idea)", passage, ...original };
+    const context = { ...shown, kind: kind === "prompt" ? "Explain" : "Fact", his_answer: a.answer?.trim() || "(no idea)", passage, ...original };
     message = `Exercise (JSON):\n${JSON.stringify(context, null, 2)}\n\nHis message:\n${message}`;
   }
-  const onProgress = a.onProgress && ((p: { reply: string; session: string }) => a.onProgress!({ ...p, session: `${vendor}:${p.session}` }));
-  const r = await runChatTurn(lib, { system: prompt.text, message, schema: vendorSchema(ChatOutput), session, cwd: lib.root, onProgress });
+  const onProgress = a.onProgress && ((p: { reply: string; session: string; model: string }) => a.onProgress!({
+    reply: p.reply,
+    session: `${vendor}:${p.session}`,
+    ai: { vendor, model: p.model, prompt_version: prompt.version },
+  }));
+  const r = await runChatTurn(lib, { prompt: "chat", system: prompt.text, message, schema: vendorSchema(ChatOutput), session, cwd: lib.root, onProgress });
   const out = ChatOutput.parse(parseOutput(r.output));
-  return { card: card.meta.id, reply: out.reply, proposal: out.card, session: `${r.vendor}:${r.session}`, ai: { vendor: r.vendor, model: r.model, prompt_version: prompt.version } };
+  const proposal = out.card && !rubricProblem(kind, out.card.rubric) ? out.card : null;
+  if (v && proposal && proposal.rubric.length !== v.rubric.length) {
+    throw new Error(`This version keeps its ${v.rubric.length} key points. Ask to reword them in the same order.`);
+  }
+  return { card: card.meta.id, reply: out.reply, proposal, session: `${r.vendor}:${r.session}`, ai: { vendor: r.vendor, model: r.model, prompt_version: prompt.version } };
 }

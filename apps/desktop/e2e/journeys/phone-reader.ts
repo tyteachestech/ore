@@ -2,7 +2,7 @@ import { dirname, join } from "node:path";
 import { type Page } from "playwright";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { $ } from "bun";
-import { AGENTS, askFieldIsPlain, fits44, itemFile, journey, keyboardUp, longPassages, macChanges, pasteInto, PHONE_LIB, phoneSource, phoneWith, pointAt, press, slid, tap, TESTING, until } from "../harness";
+import { AGENTS, doubleTap, askFieldIsPlain, fits44, itemFile, journey, keyboardUp, longPassages, macChanges, pasteInto, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, pointAt, press, slid, tap, TESTING, until } from "../harness";
 
 // iPhone sizes, not the Mac's (Tyler 2026-11-13, option A): list titles 17 pt, every tap 44 pt, the bar's buttons round.
 journey("phone: Finish comes straight after a source's text, with the room for the bars under it (F88)", async (page) => {
@@ -106,7 +106,7 @@ journey("phone: a highlight's note being typed is still there after the app is q
   await field.waitFor();
   await field.fill("A note typed on the bus, then the app was quit.");
   await page.reload();
-  await page.locator(".phone-reader .doc").first().waitFor();
+  await phoneReaderReady(page);
   const kept = page.locator("aside.mynotes button").filter({ hasText: /A note typed on the bus|after one week/ });
   // The reader comes back where he was, its bars maybe hidden: back to the top brings them, then Collected.
   await Bun.sleep(500);
@@ -148,7 +148,7 @@ journey("phone: Aa sets the text size, line spacing, margins, font and page, eac
   }
   await page.reload();
   // The phone reopens on the source it was reading.
-  await page.locator(".phone-reader .doc").first().waitFor();
+  await phoneReaderReady(page);
   const after = await looks();
   if (!want(after)) throw new Error(`after a relaunch the source read at ${JSON.stringify(after)}`);
 }, "phone");
@@ -343,7 +343,7 @@ journey("phone: a skill's page is the Mac's in one column, and a course is one r
       await page.reload();
       await lessons.waitFor();
       await tap(page, lessons.locator("li button").first());
-      await page.locator(".phone-reader .doc").first().waitFor();
+      await phoneReaderReady(page);
     }),
   );
 }, "phone");
@@ -372,18 +372,13 @@ journey("phone: a double tap highlights the paragraph and opens it, a heading an
   await page.waitForTimeout(400);
   const kept = () => page.evaluate(() => ["hl-keep", "hl-active"].flatMap((k) => [...(CSS.highlights.get(k) ?? [])].map((r) => r.toString())));
   const at = (phrase: string) => pointAt(page, phrase, ".phone-reader .doc");
-  const twice = async (p: { x: number; y: number }) => {
-    await page.touchscreen.tap(p.x, p.y);
-    await page.touchscreen.tap(p.x, p.y);
-  };
+  const twice = (p: { x: number; y: number }) => doubleTap(page, p.x, p.y);
   const before = (await kept()).length;
   const heading = await at("Why it works");
-  await page.waitForTimeout(300); // the scroll settles: a tap that stops one is no tap
   await twice(heading);
   await page.waitForTimeout(600);
   if ((await kept()).length !== before) throw new Error(`a double tap on a heading highlighted ${JSON.stringify(await kept())}`);
   const p = await at("familiarity is easily");
-  await page.waitForTimeout(300);
   await twice(p);
   await page.getByRole("dialog", { name: "Highlight" }).waitFor();
   await until("the paragraph is highlighted", async () => (await kept()).some((t) => t.startsWith("Rereading, by contrast") && t.endsWith("weaker results.")));
@@ -472,6 +467,36 @@ journey("phone: a note's [[ link finds the library's sources", async (page) => {
   await tap(page, note);
   await page.keyboard.type("[[Testing Eff");
   await page.locator(".note-menu-row").filter({ hasText: TESTING }).first().waitFor();
+}, "phone");
+
+journey("phone: a skill note's link results stay above the keyboard bar and insert on tap (F876)", async (page) => {
+  await tap(page, page.getByRole("button", { name: "Open menu" }));
+  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Learning" }));
+  await tap(page, page.getByRole("button", { name: "Your note" }));
+  const note = page.locator(".phone-note [contenteditable=true]");
+  await tap(page, note);
+  await page.keyboard.type("Sources for this skill");
+  await page.keyboard.press("Enter");
+  const bar = page.locator(".kb-bar");
+  await tap(page, bar.getByRole("button", { name: "Link to a source or skill" }));
+
+  const pick = async (query: string, title: string) => {
+    await page.keyboard.type(query);
+    const result = page.getByRole("option").filter({ hasText: title });
+    await result.waitFor();
+    const row = (await result.boundingBox())!;
+    const toolbar = (await bar.boundingBox())!;
+    if (row.width < 44 || row.height < 44 || row.y + row.height > toolbar.y) {
+      throw new Error(`link target is ${row.width}×${row.height} pt, y ${row.y}–${row.y + row.height}, with the bar at y ${toolbar.y}`);
+    }
+    await page.touchscreen.tap(row.x + row.width / 2, row.y + row.height / 2);
+    await note.getByRole("link", { name: title, exact: true }).waitFor();
+  };
+  await pick("Testing Eff", TESTING);
+  await keyboardUp(page, 300);
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("[[");
+  await pick("Building Effective Agents", "Building Effective Agents");
 }, "phone");
 
 journey("phone: a source added on the phone and a new skill each take ⌘Z (F160)", async (page) => {
@@ -588,7 +613,7 @@ journey("phone: a relaunch with a source's Collected page open comes back to it"
   const collected = page.locator('aside.mynotes[aria-label="Collected"]');
   await collected.waitFor();
   await page.reload();
-  await page.locator(".phone-reader .doc").first().waitFor();
+  await phoneReaderReady(page);
   await until("Collected is the page beside the source again", async () => (await collected.count()) === 1 && (await page.locator(".reader.noting").count()) === 1);
 }, "phone");
 
@@ -783,20 +808,20 @@ journey("phone: a key point being typed survives a relaunch, and goes when the t
   await tap(page, page.locator(".phone-back").filter({ hasText: "Source" }));
   await page.locator(".reader:not(.noting)").waitFor();
   await page.reload();
-  await page.locator(".phone-reader .doc").first().waitFor();
+  await phoneReaderReady(page);
   await Bun.sleep(300);
   await tap(page, page.locator(".phone-tools > :first-child"));
   await page.locator('aside.mynotes[aria-label="Collected"]').waitFor();
   await until("opening Collected brings it back", async () => (await field.inputValue().catch(() => "")) === "Retrieval beats rereading after a week");
   await tap(page, page.locator(".phone-back").filter({ hasText: "Source" }));
   await page.reload();
-  await page.locator(".phone-reader .doc").first().waitFor();
+  await phoneReaderReady(page);
   await tap(page, page.getByRole("button", { name: "Source actions" }));
   await tap(page, page.locator(".action-sheet button").filter({ hasText: "Add a key point here" }));
   await until("Add a key point here brings it back", async () => (await field.inputValue().catch(() => "")) === "Retrieval beats rereading after a week");
   await macChanges((lib) => itemFile(lib, "the-testing-effect", "doc.md"), "# The Testing Effect: Why Retrieval Beats Rereading\n", "# The Testing Effect: Why Retrieval Beats Rereading\n\nA new opening paragraph the Mac added.\n", async () => {
     await page.reload();
-    await page.locator(".phone-reader .doc").first().waitFor();
+    await phoneReaderReady(page);
     await Bun.sleep(800);
     if (await field.count()) throw new Error("the line came back over text that changed under its anchor");
     await tap(page, page.locator(".phone-back").filter({ hasText: "Source" }));

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { orderQueue, winFirst, type QueueEntry } from "../src/queue.ts";
+import { orderQueue, pace, placeRetries, winFirst, type QueueEntry } from "../src/queue.ts";
 
 let n = 0;
 function e(over: Partial<QueueEntry>): QueueEntry {
@@ -47,11 +47,27 @@ describe("due queue ordering", () => {
     expect([pos("d1"), pos("d2"), pos("d3")].sort()).toEqual([0, 1, 2]);
   });
 
-  test("relearn passes last", () => {
+  test("relearn passes last in the ordered group; placeRetries brings them forward", () => {
     const due = e({ id: "due", retrievability: 0.5 });
     const draft = e({ id: "draft", state: "draft", due: null, retrievability: 0 });
     const relearn = e({ id: "relearn", retrievability: 0, relearn: true });
     expect(ids(orderQueue([relearn, due, draft]))).toEqual(["draft", "due", "relearn"]);
+  });
+
+  test("a retry right after its miss waits three exercises, new ones filling the gap when no due are left; two in one slot keep their urgency order", () => {
+    const n = (id: string) => e({ id, state: "draft", due: null, retrievability: 0 });
+    const r = (id: string, retrievability: number) => e({ id, retrievability, relearn: true });
+    expect(ids(placeRetries([n("n1"), n("n2"), n("n3"), n("n4")], [r("miss", 0)], [{ card: "miss" }]))).toEqual(["n1", "n2", "n3", "miss", "n4"]);
+    // The miss is the last of its reviews, though the card was reviewed before it too.
+    expect(ids(placeRetries([n("n1"), n("n2"), n("n3")], [r("miss", 0)], [{ card: "miss" }, { card: "x" }, { card: "miss" }]))).toEqual(["n1", "n2", "n3", "miss"]);
+    const old = [{ card: "a" }, { card: "b" }, { card: "x" }, { card: "y" }, { card: "z" }];
+    expect(ids(placeRetries([n("n1")], [r("b", 0.5), r("a", 0.9)], old))).toEqual(ids(placeRetries([], [r("b", 0.5), r("a", 0.9)], old)).concat("n1"));
+  });
+
+  test("a pending retry comes first when only new exercises remain", () => {
+    const draft = e({ id: "draft", state: "draft", due: null, retrievability: 0 });
+    const relearn = e({ id: "relearn", retrievability: 0, relearn: true });
+    expect(ids(placeRetries([draft], [relearn], [{ card: "relearn" }, { card: "x" }, { card: "y" }, { card: "z" }]))).toEqual(["relearn", "draft"]);
   });
 });
 
@@ -76,5 +92,49 @@ describe("a session opens on a likely recall (D176)", () => {
     const q = facts([0.9, 0.3]);
     expect(winFirst(q)).toBe(q);
     expect(winFirst([])).toEqual([]);
+  });
+});
+
+describe("never more than two likely misses in a row (D360)", () => {
+  const facts = (rs: number[]) => rs.map((retrievability, i) => e({ id: `f${i}`, topics: [`t${i}`], retrievability }));
+  test("after two likely misses the next likely recall is brought forward; everything else keeps its order", () => {
+    const q = facts([0.2, 0.3, 0.35, 0.4, 0.45, 0.7, 0.8, 0.9]);
+    expect(ids(pace(q))).toEqual(["f0", "f1", "f5", "f2", "f3", "f6", "f4", "f7"]);
+  });
+  test("with no likely recall left the misses run on: nothing is dropped or held back", () => {
+    const q = facts([0.2, 0.3, 0.35, 0.7, 0.4, 0.45, 0.3]);
+    expect(ids(pace(q))).toEqual(["f0", "f1", "f3", "f2", "f4", "f5", "f6"]);
+  });
+  test("a block (confusables, one source's definitions) is never split and never pulled forward", () => {
+    const k = [0.2, 0.3, 0.4].map((retrievability, i) => e({ id: `k${i}`, content_type: "concept", topics: ["memory"], retrievability }));
+    const d = [0.9, 0.95].map((retrievability, i) => e({ id: `d${i}`, content_type: "definition", item: "S1", topics: ["x"], retrievability }));
+    const [a, b] = facts([0.3, 0.8]) as [QueueEntry, QueueEntry];
+    // The block of three misses stays whole; the single likely recall comes right after it, ahead of the next miss.
+    expect(ids(pace([...k, a, ...d, b]))).toEqual(["k0", "k1", "k2", "f1", "f0", "d0", "d1"]);
+  });
+  test("a queue that already breathes is returned as it is", () => {
+    const q = facts([0.2, 0.7, 0.3, 0.3, 0.8]);
+    expect(pace(q)).toBe(q);
+    expect(pace([])).toEqual([]);
+  });
+  test("a block that opens on a miss is not interrupted: the pull waits for the next single miss", () => {
+    const [m0, m1, m2, w] = facts([0.2, 0.3, 0.35, 0.8]) as [QueueEntry, QueueEntry, QueueEntry, QueueEntry];
+    const d = [0.3, 0.9, 0.3].map((retrievability, i) => e({ id: `d${i}`, content_type: "definition", item: "S1", topics: ["x"], retrievability }));
+    expect(ids(pace([m0, m1, ...d, m2, w]))).toEqual(["f0", "f1", "d0", "d1", "d2", "f2", "f3"]);
+  });
+  test("misses he has just made count: a fetch after two of them opens on a likely recall", () => {
+    const q = facts([0.2, 0.3, 0.7]);
+    expect(ids(pace(q, 2))).toEqual(["f2", "f0", "f1"]);
+    expect(ids(pace(q, 1))).toEqual(["f0", "f2", "f1"]);
+  });
+  test("a backlog of 40,000 misses is ordered in well under a second", () => {
+    const q = Array.from({ length: 40_000 }, (_, i) => e({ id: `m${i}`, topics: [`t${i}`], retrievability: 0.1 }));
+    const t0 = performance.now();
+    pace(q);
+    expect(performance.now() - t0).toBeLessThan(500);
+  });
+  test("the opening win counts: it is not followed by a third thing moved for nothing", () => {
+    const q = winFirst(facts([0.2, 0.3, 0.9, 0.4, 0.7]));
+    expect(ids(pace(q))).toEqual(["f2", "f0", "f1", "f4", "f3"]);
   });
 });
