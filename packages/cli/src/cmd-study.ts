@@ -146,22 +146,23 @@ export const studyCommands: Record<string, Command> = {
   },
 
   due: {
-    usage: "[--limit N] [--skill s]... [--source id] [--all] [--start]   ordered review queue: due cards (never more than two likely misses in a row, D360), then up to the day's new drafts (review.new_per_day); --skill keeps cards of those skills (- for the ones filed under no skill); --source keeps one source's cards, every unseen draft of it included (Review this source); --all: every unseen draft, past the day's new-card limits; --start: a session's first fetch, opening on the likeliest recall of the first ten (D176)",
-    options: { limit: { type: "string" }, skill: { type: "string", multiple: true }, source: { type: "string" }, all: { type: "boolean" }, start: { type: "boolean" } },
+    usage: "[--limit N] [--skill s]... [--source id [--early]] [--all] [--start]   ordered review queue: due cards (never more than two likely misses in a row, D360), then up to the day's new drafts (review.new_per_day); --skill keeps cards of those skills (- for the ones filed under no skill); --source keeps one source's cards, every unseen draft of it included (Review this source); --early: only future reviews from that source, soonest due first; --all: every unseen draft, past the day's new-card limits; --start: a session's first fetch, opening on the likeliest recall of the first ten (D176)",
+    options: { limit: { type: "string" }, skill: { type: "string", multiple: true }, source: { type: "string" }, early: { type: "boolean" }, all: { type: "boolean" }, start: { type: "boolean" } },
     async run(_, f) {
       const lib = openLibrary();
       const picked = strs(f.skill);
       const item = typeof f.source === "string" ? findItem(lib, f.source).meta.id : undefined;
+      if (f.early && !item) throw new Error("--early needs --source");
       // One source picked by name: every draft of it, as Review this skill's pick of a skill is still the day's.
-      const all = dueQueue(lib, new Date(), { skills: picked.length ? picked : undefined, item, newLimit: !f.all && !item, start: !!f.start });
+      const all = dueQueue(lib, new Date(), { skills: picked.length ? picked : undefined, item, newLimit: !f.all && !item, start: !!f.start, early: !!f.early });
       const limit = int(f.limit, "limit");
       if (limit !== undefined && limit < 0) throw new Error("--limit must be 0 or more"); // slice(0, -1) would drop the last
       const q = limit === undefined ? all : all.slice(0, limit);
       const data = q.map(dueJson);
       const text = q.length
         ? q.map((e, i) => `${String(i + 1).padStart(2)}. ${e.id}  ${e.kind}${e.state === "draft" ? " (draft)" : ""}${e.relearn ? " (relearn)" : ""}  ${e.skills.join(",") || "-"} · ${e.topics.join(",") || "-"}\n    ${oneLine(e.question)}`).join("\n") +
-          (q.length < all.length ? `\n(${all.length - q.length} more due)` : "")
-        : "Nothing due.";
+          (q.length < all.length ? `\n(${all.length - q.length} more ${f.early ? "upcoming" : "due"})` : "")
+        : f.early ? "No future reviews from this source." : "Nothing due.";
       return { data, text };
     },
   },

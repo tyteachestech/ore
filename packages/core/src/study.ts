@@ -155,6 +155,8 @@ export interface QueueOptions {
   skills?: string[];
   /** Only one source's cards ("Review this source"), its unseen drafts included; with `skills`, both must hold. */
   item?: string;
+  /** With an item, queue only its future reviews, soonest due first. */
+  early?: boolean;
   /** Apply the new-card limits (D60, D65, D144): at most `new_per_day`, and none drafted today. On by default. */
   newLimit?: boolean;
   /** A session's first fetch: its first card is a likely recall (D176). A fetch mid-session keeps the first card where the order has it.
@@ -172,6 +174,7 @@ const RECENT_MS = 7 * 864e5;
 // drafts (his own work first, D176, then the freshest source, D60) taking every fifth place, and today's pending relearn passes near the front (placeRetries). A draft waits until the day
 // after it was written, so its first review is spaced from the reading (D65). Up to `new_per_day` a day.
 export function dueQueue(lib: Library, now = new Date(), opts: QueueOptions = {}, open?: LibraryIndex): QueueEntry[] {
+  if (opts.early && !opts.item) return [];
   return withIndex(lib, open, (index) => {
     const skills = loadSkills(lib).skills;
     const w = loadParams(lib);
@@ -209,7 +212,7 @@ export function dueQueue(lib: Library, now = new Date(), opts: QueueOptions = {}
       const own = ownToday.get(c.id) ?? [];
       const relearn = own.length === 1 && own[0]!.rating === 1;
       const due = c.fsrs ? new Date(c.fsrs.due) <= now : true;
-      if (!due && !relearn) continue;
+      if (opts.early ? due || relearn : !due && !relearn) continue;
       if (limit && !c.fsrs && !relearn && localDay(c.created) === today) continue;
       const finished = items.get(c.item)?.finished_at;
       const entry: QueueEntry = {
@@ -229,6 +232,7 @@ export function dueQueue(lib: Library, now = new Date(), opts: QueueOptions = {}
       if (!c.fsrs && !relearn) unseen.push({ entry, fresh: finished ?? "", tier: c.from_notes ? 0 : c.annotation ? 1 : 2 });
       else entries.push(entry);
     }
+    if (opts.early) return entries.sort((a, b) => Date.parse(a.due!) - Date.parse(b.due!) || a.id.localeCompare(b.id));
     // D176: his own work first (a card from his notes, then one from his highlight, then the AI's
     // prequestion cards), freshest finished source first within each (D60).
     unseen.sort((a, b) => a.tier - b.tier || b.fresh.localeCompare(a.fresh) || a.entry.id.localeCompare(b.entry.id));

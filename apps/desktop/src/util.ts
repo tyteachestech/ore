@@ -49,12 +49,12 @@ export function save(key: string, value: string): void {
   }
 }
 
-/** A draft lasts a day: today's session is the slice it was typed in (D65); tomorrow it is asked anew. */
+/** The default draft lifetime. Review also uses it to decide when to ask a question anew. */
 export const DRAFT_MS = 24 * 3600_000;
 
 /** What he typed and hasn't sent, by id, kept in localStorage under `key`: an app quit, or iOS ending a web view left
  *  in the background, never loses it (daily-session.md: nothing is lost when a session is cut short; Notes). Each
- *  lasts DRAFT_MS from its last change (`at`). Written a moment after the last change, and at once (flushKept) as
+ *  lasts for the store’s retention period from its last change (`at`). Written a moment after the last change, and at once (flushKept) as
  *  the page is hidden or goes, or the app quits (the shell's "quitting" event: ⌘Q sends the page neither). Each write
  *  puts only its own changes over what is stored, so another window (the quick quiz) keeps its own. */
 export type Kept<V> = { get(id: string): V | undefined; at(id: string): number | undefined; set(id: string, v: V, at?: number): void; delete(id: string): void };
@@ -84,8 +84,8 @@ if (typeof window !== "undefined") {
   // The shell quits once every page has answered (`quit_ready`, main.rs), so a write is never cut off mid-way.
   if ("__TAURI_INTERNALS__" in window) void listen("quitting", () => void flushKept().then(() => invoke("quit_ready"))).catch(() => {});
 }
-export function kept<V>(key: string): Kept<V> {
-  const fresh = (e: Stamped<V>) => Date.now() - e.at <= DRAFT_MS;
+export function kept<V>(key: string, retentionMs = DRAFT_MS): Kept<V> {
+  const fresh = (e: Stamped<V>) => Date.now() - e.at <= retentionMs;
   const read = (): Map<string, Stamped<V>> => {
     try {
       const rows = JSON.parse(load(key) ?? "[]") as [string, Record<string, unknown>][];
