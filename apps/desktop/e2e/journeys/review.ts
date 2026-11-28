@@ -483,7 +483,7 @@ journey("review: a half-typed answer survives quitting the app, for a day", asyn
   await page.locator(".review").waitFor({ state: "detached" });
 });
 
-// F-new-earlier-review-answer
+// F909
 journey("review: after two days an unfinished answer starts blank and can be restored", async (page) => {
   const app = oreCalls(page);
   const field = page.getByRole("textbox", { name: "Your answer" });
@@ -570,7 +570,7 @@ journey("review: a resumed answer keeps its active time through Esc and quitting
   }
 });
 
-// F-new-source-practice
+// F910
 journey("review: Practise anyway reviews a source early and counts the time", async (page) => {
   const app = oreCalls(page);
   const { id } = (await ore("ls") as { id: string; title: string }[]).find((item) => item.title === TESTING)!;
