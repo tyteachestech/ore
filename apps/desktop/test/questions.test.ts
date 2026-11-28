@@ -4,7 +4,7 @@ import { listQuestions } from "../../../packages/core/src/questions.ts";
 import { tempLibrary } from "../../../packages/core/test/helpers.ts";
 import { questionText, typedQuestion } from "../src/Questions";
 
-// F-new-long-typed-question
+// F907
 test("a saved long typed question is routed to its answer form", async () => {
   const lib = await tempLibrary();
   const text = "Past exam: If consumer preferences are U(x,y)=min{x,y}, why does purchasing only good x fail to raise utility?";

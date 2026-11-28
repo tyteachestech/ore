@@ -384,7 +384,7 @@ describe("today (D60)", () => {
     expect(await endSession(lib, at, true)).toMatchObject({ reviews: 2, kept: 2, rescued: 0, caught_up: true });
   });
 
-  // F-new-cross-window-caught-up
+  // F908
   test("Undo in another session removes stale caught-up credit after midnight", async () => {
     const { lib, cards } = await library(2);
     const monday = T();
