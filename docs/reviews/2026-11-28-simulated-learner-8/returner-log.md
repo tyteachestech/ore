@@ -1,0 +1,27 @@
+# Returner friction log
+
+Library: 67 sources, 38 exercise files, 11 retired, three historical ratings across two exercises. Last review: November 11, 2026 Pacific. Days 1/2/3/5: February 9/10/11/13, 2027. The phone has an independent copy. All elapsed action waits use performance.now(); stored review times also include explicit clock advances. Passing observations stay here when they explain why friction was not promoted to a finding.
+
+- Day 1 · Open · Wanted to resume learning after 90 calendar days. Initial Home took 1,443 ms; the replacement active-client load took 331 ms. First-load feedback timing was not captured, so this is not evidence of a silent wait. Home offered “Two minutes is plenty today” and focused Start review.
+- Day 1 · Review · Wanted feedback on my partial retrieval answer. Answer reveal took 49 ms; completed grading took 8,929 ms (bridge performance.now). Checking your answer stayed visible. I selected Hard; the model did not record the rating for me.
+- Day 1 · Review · Wanted feedback on why clients use backend APIs. Waited 15,997 ms with Checking your answer visible.
+- Day 1 · Review · Wanted feedback distinguishing ANI, AGI and ASI. Waited 12,441 ms with Checking your answer visible.
+- Day 1 · Close · Wanted to stop at the goal. Leave reached the end controls in 834 ms. The screenshot at 2.5 seconds caught the cart/skill animation before the final ring, and I left; no claim about the settled ring. Home and files agreed on goal met and 643,698 ms. This was 6 ratings, including 4 new exercises.
+- Day 2 · Open · Wanted a short phone session. Today became usable in 1,177 ms. Its copy starts from the seed, so yesterday's Mac work is intentionally absent from this harness.
+- Day 2 · Review · Wanted feedback without Mac AI. Check revealed the answer and manual-marking explanation in 65 ms. Three key-point taps plus Good completed the short session; end controls appeared in 103 ms. This was a usable fallback, not a blocker.
+- Day 2 · Read · Wanted to reread the explanation behind the retrieval question. Source opened in 231 ms. Find located “consistent” at match 1/10; I read the passage about retrieval-induced forgetting. Global search found its Key point in 187 ms; the kind stayed separate at 28/17 text scale. No new friction confirmed.
+- Day 3 · Open · Wanted the usual daily review. The Mac reopened the Computer Science page last visited on Day 1, requiring one Home click (242 ms). This was restored navigation, not a broken launch.
+- Day 3 · Review · Forced a rating-save failure to check an interruption. Error appeared in 120 ms, keeping the answer and buttons. Clearing the fault and clicking Good saved exactly once in 203 ms. No duplicate or lost rating.
+- Day 3 · Review · Wanted a hint and then feedback on routes to AGI. The letter cue appeared locally; completed grading took 9,929 ms with visible checking. An automation wait for “Another hint” instead of the actual “More” button is excluded.
+- Day 3 · Close · Had to leave midway through the next Explain answer. Esc kept 84 characters and 71,942 ms of active time, including a 45-second clock advance. The two rated exercises alone earned 195,291 ms; the unfinished one was not yet counted. End controls appeared in 819 ms.
+- Day 4 · Cue · Missed the day. No review or reading; no ratings were written.
+- Day 5 · Open · Returned after the missed day. Home reloaded in 257 ms. It retained Day 1 as met and Day 3 as partial, with Day 4 empty; no guilt message or reset.
+- Day 5 · Review · Wanted feedback on ANI/AGI/ASI. Waited 16,996 ms with visible checking.
+- Day 5 · Review · Wanted feedback on backend APIs. Waited 12,943 ms with visible checking.
+- Day 5 · Review · Wanted to continue the answer interrupted on Day 3. After two due exercises, the same question returned with an empty field. Its 84 characters and 71,942 ms were gone from the draft store. No expiry message or recovery appeared. This is the first confirmed loss.
+- Day 5 · Close · Rewrote a partial answer (119 characters), chose Think so, and left; 102,425 ms was stored, including a 30-second clock advance. End controls appeared in 847 ms. Restarting a No skill review that day restored the text and confidence. This control rules out failure to save on leaving.
+- Reproduction extension, Day 7 · Review · Skipped Day 6, then opened a fresh Mac page in the same context and selected No skill. The same unedited question was blank again; the second draft and its 102,425 ms were unavailable. No rating intervened. Cross-day loss reproduced 2/2.
+- Reproduction extension · Understanding the loss · Had to read util.ts to discover a 24-hour draft expiry. The screen should preserve the unfinished work or explain a recoverable fresh-attempt policy. The investigation duration was not measured; no invented time is assigned to it.
+- Regression extension · Read/Open · Reader exposes its title as a named region and selected passage as polite live status (F902). Leaving a palette-opened reader returned focus to Start review (F901). No recurrence observed.
+
+The 174,367 ms of stored draft time lost includes 75,000 ms explicitly advanced; it is not a human-effort estimate. Wrong-selector timeouts, an initial stdin failure, and fixed animation waits are harness overhead, not learner waits. The initial idle client could not be stopped under the sandbox; the active journey context and connection were closed. See report.md for the cleanup exception and coverage limits.

@@ -9,6 +9,8 @@ import { withLock } from "./lock.ts";
 
 export interface QuestionView extends Annotation {
   item_title: string;
+  /** This question is its own snippet, so it can be answered directly. */
+  typed: boolean;
   answers: (Contribution & { item_title?: string })[];
   /** Sources that may answer it: matched by enrich, or added for it from Begin research. */
   matches: { item: string; title: string; quote?: string; start?: number }[];
@@ -37,6 +39,7 @@ export function listQuestions(lib: Library, opts: { skill?: string; item?: strin
       .map((a): QuestionView & { skills: string[] } => ({
         ...a,
         item_title: i.meta.title,
+        typed: i.meta.type === "snippet" && !a.point && a.exact === i.body.trim(),
         skills: i.meta.skills,
         answers: (a.answers ?? []).map((c) => ({ ...c, item_title: c.item ? title.get(c.item) : undefined })),
         matches: matchedBy.get(a.id) ?? [],

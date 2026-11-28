@@ -17,15 +17,9 @@ import { passageText } from "./text";
 
 /** His question in one line: a highlight's question is his note, or its passage as the page shows it;
  *  a question he typed is his own text, kept as typed ("__init__", "*args"). */
-export const questionText = (q: Pick<Question, "exact" | "item_title" | "note">) => q.note?.trim() || (typedQuestion(q) ? q.exact.replace(/\s+/g, " ").trim() : passageText(q.exact));
+export const questionText = (q: Pick<Question, "exact" | "typed" | "note">) => q.note?.trim() || (typedQuestion(q) ? q.exact.replace(/\s+/g, " ").trim() : passageText(q.exact));
 
-/** A question he typed (not one highlighted in a source): its hidden source is titled from its first
- *  line, cut to 77 characters and "…" past 80, as `addSnippet` titles it. */
-export function typedQuestion(q: Pick<Question, "exact" | "item_title">): boolean {
-  const first = q.exact.trim().split("\n")[0]!;
-  const title = first.length > 80 ? first.slice(0, 77).trimEnd() + "…" : first;
-  return title === q.item_title;
-}
+export const typedQuestion = (q: Pick<Question, "typed">): boolean => q.typed;
 
 /** `again` is the call that saved it, run again by ⇧⌘Z after an undo. */
 type Saved = { question: Annotation & { answers?: Question["answers"] }; added?: string; again?: string[] };

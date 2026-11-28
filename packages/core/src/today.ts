@@ -3,7 +3,7 @@ import { openIndex, withIndex, type CardRow, type LibraryIndex } from "./db.ts";
 import { errorLine } from "./fsutil.ts";
 import { readItemDir } from "./items.ts";
 import type { Library } from "./library.ts";
-import { readReviews, type Review } from "./reviews.ts";
+import { readReviews, reviewHistory, type Review } from "./reviews.ts";
 import { readSessions } from "./sessions.ts";
 import { loadSkills, reviewSettings, unfiled } from "./skills.ts";
 import { localDay } from "./ids.ts";
@@ -169,7 +169,7 @@ export interface Today {
 export function today(lib: Library, now = new Date()): Today {
   const s = reviewSettings(lib);
   const goal = s.goal_minutes * 60_000;
-  const reviews = readReviews(lib);
+  const { reviews, undone } = reviewHistory(lib);
   const byDay = new Map<string, Review[]>();
   for (const r of reviews) {
     const d = localDay(r.ts);
@@ -177,7 +177,17 @@ export function today(lib: Library, now = new Date()): Today {
     if (list) list.push(r);
     else byDay.set(d, [r]);
   }
-  const caughtUpDays = new Set(readSessions(lib).filter((x) => x.type === "end" && x.caught_up).map((x) => localDay(x.ts)));
+  // A receipt records what its window saw at the end. Undo can remove a rating that another window
+  // relied on, so only receipts that still agree with the day's review log carry historical credit.
+  const caughtUpDays = new Set<string>();
+  for (const r of readSessions(lib)) {
+    if (r.type !== "end" || !r.caught_up) continue;
+    const day = localDay(r.ts);
+    // A rating taken back after the receipt revokes it, unless the card was rated again since (a redo, or a
+    // retry): then the queue the receipt saw empty is empty again. Across midnight too: the window is time, not day.
+    const revoked = undone.some((u) => u.reviewAt <= r.ts && r.ts <= u.undoneAt && !reviews.some((x) => x.card === u.card && x.ts > u.undoneAt && localDay(x.ts) === day));
+    if (!revoked) caughtUpDays.add(day);
+  }
   const counts = (day: string) => !(s.weekdays_only && isWeekend(day));
   const metOn = (day: string) => counts(day) && (active(byDay.get(day) ?? []) >= goal || ((byDay.get(day)?.length ?? 0) > 0 && caughtUpDays.has(day)));
 
