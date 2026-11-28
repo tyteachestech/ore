@@ -115,7 +115,7 @@ function parseReviews(files: string[]) {
     if (list) list.push(l);
     else undoByReview.set(key, [l]);
   }
-  const undone: { reviewAt: string; undoneAt: string }[] = [];
+  const undone: { card: string; reviewAt: string; undoneAt: string }[] = [];
   const seen = new Set<string>();
   const times = new Map<string, Set<string>>();
   const reviews = lines
@@ -136,7 +136,7 @@ function parseReviews(files: string[]) {
           if ((!u.of || u.of === id) && (first === undefined || u.ts < first)) first = u.ts;
         }
         if (first !== undefined) {
-          undone.push({ reviewAt: l.ts, undoneAt: first });
+          undone.push({ card: l.card, reviewAt: l.ts, undoneAt: first });
           return false;
         }
       }

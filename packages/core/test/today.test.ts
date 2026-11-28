@@ -416,6 +416,31 @@ describe("today (D60)", () => {
     expect(today(lib, tomorrow)).toMatchObject({ days_met: 1 });
   });
 
+  test("a rating taken back and given again keeps the caught-up credit; one taken back across midnight revokes it (code review of #605)", async () => {
+    const { lib, cards } = await library(2);
+    const monday = T();
+    monday.setDate(monday.getDate() + (8 - monday.getDay()) % 7);
+    monday.setHours(23, 59, 0, 0);
+    const at = (seconds: number) => new Date(+monday + seconds * 1000);
+    const [a, b] = cards.map((c) => c.meta.id);
+    const main = await startSession(lib, at(0));
+    const first = await recordReview(lib, a!, { rating: 3, confidence: 2, elapsed_ms: 30_000, now: at(1), session: main.id });
+    // The quick quiz ends caught up just after midnight, on Tuesday.
+    const quick = await startSession(lib, at(62), { stack: true });
+    await recordReview(lib, b!, { rating: 3, confidence: 2, elapsed_ms: 30_000, now: at(63), session: quick.id });
+    expect(await endSession(lib, at(64), "check", quick.id)).toMatchObject({ caught_up: true });
+    const wednesday = at(86_400 + 120);
+    const tuesday = localDay(at(64));
+    const credit = () => today(lib, wednesday).week.find((d) => d.date === tuesday)?.status;
+    expect(credit()).toBe("met");
+    // Monday's rating taken back after Tuesday's receipt: a card is due again, so the receipt no longer holds.
+    await undoReview(lib, a!, first.ts, at(65));
+    expect(credit()).not.toBe("met");
+    // Given again on Tuesday (a redo): nothing is due, as the receipt saw.
+    await recordReview(lib, a!, { rating: 3, confidence: 2, elapsed_ms: 30_000, now: at(66) });
+    expect(credit()).toBe("met");
+  });
+
   test("new cards held back by the daily limit are counted, so caught up doesn't hide them (D65)", async () => {
     const { lib } = await library(5);
     await setReviewSettings(lib, { new_per_day: 2 });

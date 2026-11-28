@@ -183,7 +183,10 @@ export function today(lib: Library, now = new Date()): Today {
   for (const r of readSessions(lib)) {
     if (r.type !== "end" || !r.caught_up) continue;
     const day = localDay(r.ts);
-    if (!undone.some((u) => u.reviewAt <= r.ts && r.ts <= u.undoneAt && localDay(u.reviewAt) === day)) caughtUpDays.add(day);
+    // A rating taken back after the receipt revokes it, unless the card was rated again since (a redo, or a
+    // retry): then the queue the receipt saw empty is empty again. Across midnight too: the window is time, not day.
+    const revoked = undone.some((u) => u.reviewAt <= r.ts && r.ts <= u.undoneAt && !reviews.some((x) => x.card === u.card && x.ts > u.undoneAt && localDay(x.ts) === day));
+    if (!revoked) caughtUpDays.add(day);
   }
   const counts = (day: string) => !(s.weekdays_only && isWeekend(day));
   const metOn = (day: string) => counts(day) && (active(byDay.get(day) ?? []) >= goal || ((byDay.get(day)?.length ?? 0) > 0 && caughtUpDays.has(day)));
