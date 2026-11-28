@@ -18,8 +18,8 @@ import { inTextField, is, label, reviewDigit, useKeymap, type KeyId } from "./ke
 import { keydownFor } from "./menubar";
 import { ownsUndo } from "./history";
 import { change } from "./change";
-import { nothingDue, pickArgs, ReviewSession, variantOpt, type End } from "./review-session";
-import { cardQuotes, ore, opt, PHONE, rescuedWorthSaying, type Annotation, type CardFull, type CardGem, type DueEntry, type Grade, type Skill, type Today, type Try } from "./ore";
+import { nothingDue, ReviewSession, variantOpt, type End } from "./review-session";
+import { cardQuotes, ore, opt, PHONE, rescuedWorthSaying, type Annotation, type CardFull, type CardGem, type Grade, type Skill, type Today, type Try } from "./ore";
 import { tick } from "./phone/haptics";
 import { askMole, Did, Stone, tryLabel, useOf, usesOf } from "./Forge";
 import { endMood, endSays, endTiles, endVoice, weeksAgo, type Tile } from "./end-says";
@@ -27,7 +27,7 @@ import { HOLD_MS, MoleSays } from "./MoleSays";
 import { DotNumber, minutes, minutesText, Ring, ringDots } from "./Ring";
 import { endPlan, type EndProg, LapCentre, lapPlan, lapTickUp, levelAt, SkillRows, SkillStage, overDots, Sparkles, useLap } from "./Lap";
 import { SkillChip } from "./Skills";
-import { beforeFlushKept, errorText, focusPicked, missedOf, kept, LIBRARY_BACK, useDay, useFocusWhileMounted, useLibraryChanges, type Notify } from "./util";
+import { beforeFlushKept, DRAFT_MS, errorText, focusPicked, missedOf, kept, LIBRARY_BACK, useDay, useFocusWhileMounted, useLibraryChanges, type Notify } from "./util";
 import { Working } from "./Working";
 import { Timeline } from "./Timeline";
 import { ExerciseText } from "./ExerciseText";
@@ -70,18 +70,30 @@ type Shown = {
   remark: boolean; gradeError: string | null; passage: Passage | null; quoteAt: number; passageGone: string | null; asking: boolean;
 };
 type Rating = 1 | 2 | 3 | 4;
-/** Unfinished answers, confidence and active time, by card: putting the quick quiz away
- *  (D76), Esc, Open in source or quitting the app keep them for when the card comes up again (for a day, `kept`). */
-const drafts = kept<{ text: string; conf?: number; asked: string; elapsedMs?: number }>("ore.review-drafts");
-/** What a draft was typed for: the question, or the remixed version shown (D66). One for another is dropped. */
+type EarlierAnswer = { text: string; conf?: number; at: number };
+type AnswerDraft = { text: string; conf?: number; asked: string; elapsedMs?: number; earlier?: EarlierAnswer };
+// A month lets him recover unfinished work after a break without keeping abandoned attempts indefinitely.
+const ANSWER_RETENTION_MS = 30 * DRAFT_MS;
+const drafts = kept<AnswerDraft>("ore.review-drafts", ANSWER_RETENTION_MS);
+/** A draft belongs to the exact question he saw, including its remixed version (D66). */
 const askedOf = (c: CardFull) => `${c.variant ?? ""}\n${c.question}`;
-const draftFor = (c: CardFull) => {
-  const d = drafts.get(c.id);
-  if (d && d.asked !== askedOf(c)) return void drafts.delete(c.id);
-  return d;
-};
-// The time he spent on it before (kept as he left) stays with the words as he types more.
-const keepDraft = (c: CardFull, text: string, conf?: number) => drafts.set(c.id, { text, conf, asked: askedOf(c), elapsedMs: draftFor(c)?.elapsedMs });
+
+function answerDrafts(c: CardFull) {
+  const draft = drafts.get(c.id);
+  const at = drafts.at(c.id);
+  if (!draft || at === undefined || draft.asked !== askedOf(c)) return {};
+  const active = Date.now() - at <= DRAFT_MS ? draft : undefined;
+  const earlier = draft.earlier && Date.now() - draft.earlier.at <= ANSWER_RETENTION_MS
+    ? draft.earlier
+    : !active && draft.text.trim() ? { text: draft.text, conf: draft.conf, at } : undefined;
+  return { active, earlier, at };
+}
+
+// Typing a fresh answer keeps the set-aside one available. Only a fresh draft carries time.
+function keepDraft(c: CardFull, text: string, conf?: number) {
+  const { active, earlier } = answerDrafts(c);
+  drafts.set(c.id, { text, conf, asked: askedOf(c), elapsedMs: active?.elapsedMs, earlier });
+}
 
 /** Review mode (D59), full window like Raycast's command view: one card at a time, typed answers for
  *  Explain cards (AI marks the rubric and suggests a rating; he decides), and Fact cards typed on one line,
@@ -200,9 +212,9 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
     shown: () => shownNowRef.current(),
     keepDraftTime: (elapsedMs) => {
       if (!card || !answer.trim()) return;
-      const draft = draftFor(card);
+      const { active, at } = answerDrafts(card);
       // The clock moving does not renew the draft's day.
-      if (draft?.text === answer) drafts.set(card.id, { ...draft, elapsedMs }, drafts.at(card.id));
+      if (active?.text === answer) drafts.set(card.id, { ...active, elapsedMs }, at);
     },
     unrated: () => setMoment(null),
     press: (key) => document.body.dispatchEvent(typeof key === "string" ? keydownFor(keymap[key]) : new KeyboardEvent("keydown", { ...key, bubbles: true, cancelable: true })),
@@ -222,8 +234,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   // (F173); the next card loads again, and the one on screen too if he hasn't started on it.
   useEffect(() => {
     const reconcile = (outside: boolean) =>
-      ore<DueEntry[]>("due", "--all", ...pickArgs(pick, source)).then((fresh) => {
-        const due = new Set(fresh.map((e) => e.id));
+      s.availableExercises().then((due) => {
         const on = now.current;
         const started = on.phase !== "answer" || !!on.answer.trim();
         s.stillDue(due, outside, started);
@@ -309,7 +320,8 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
       (c) => {
         if (!live) return;
         setCard(c);
-        const draft = draftFor(c);
+        if (drafts.get(c.id)?.asked !== askedOf(c)) drafts.delete(c.id);
+        const { active: draft } = answerDrafts(c);
         setAnswer(draft?.text ?? "");
         setConf(draft?.conf);
         s.clock(draft?.elapsedMs);
@@ -490,6 +502,22 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   );
   /** An exercise with something to hint from (D358): an Explain's first key point, a Fact's answer. */
   const hints = card ? cueLevels(cueSource(card)) : 0;
+  const earlier = card && phase === "answer" && !answer.trim() ? answerDrafts(card).earlier : undefined;
+  const earlierLine = card && earlier && (
+    <div className="review-draft">
+      <span id="review-draft-status">Your earlier answer was set aside.</span>
+      <button className="quiz-ghost" aria-label="Restore earlier answer" onClick={() => {
+        drafts.set(card.id, { text: earlier.text, conf: earlier.conf, asked: askedOf(card) });
+        setAnswer(earlier.text);
+        setConf(earlier.conf);
+        setAskSure(false);
+        (card.kind === "prompt" ? field.current : line.current)?.focus({ preventScroll: true });
+      }}>
+        Restore
+      </button>
+    </div>
+  );
+
   const cueLine = card && cued > 0 && (
     <p className="review-cue" aria-label="Hint" aria-live="polite">
       {cue(cueSource(card), cued)}
@@ -689,6 +717,10 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
       return;
     }
     if (!card) {
+      if (e.key === "Enter" && onSurface && s.canPractise) {
+        e.preventDefault();
+        s.practise();
+      }
       if (e.key === "Enter" && onSurface && error && (entry || !queue)) {
         e.preventDefault();
         retryLoad();
@@ -884,6 +916,14 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
         {!error && !end && (!queue || (entry && !card)) && <p className="loading"><Working label="Getting your exercises…" /></p>}
         {!error && !end && queue && !queue.length && s.reviewed > 0 && <p className="loading"><Working label="Wrapping up…" /></p>}
         {quick && !error && queue && !queue.length && !s.reviewed && <p className="loading">{nothingDue(s.start, pick, source)}</p>}
+        {s.canPractise && (
+          <div className="loading review-practice">
+            <p role="status">{nothingDue(s.start, pick, source)}</p>
+            <Hint text={<>Practise anyway <kbd>↵</kbd></>}>
+              <button className="pill-btn quiz-go" disabled={busy} onClick={() => s.practise()}>Practise anyway</button>
+            </Hint>
+          </div>
+        )}
 
         {s.goalSaid && !moment && !end && (
           <div className="review-goal" role="status">
@@ -931,6 +971,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
                   data-app-undo={answer ? undefined : ""}
                   className="field quiz-answer"
                   aria-label="Your answer"
+                  aria-describedby={earlier ? "review-draft-status" : undefined}
                   placeholder="In your own words…"
                   value={answer}
                   onChange={(e) => {
@@ -938,6 +979,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
                     keepDraft(card, e.target.value, conf);
                   }}
                 />
+                {earlierLine}
                 <div className={`quiz-label${askSure ? " ask" : ""}`} id="review-sure">
                   How sure are you?
                 </div>
@@ -975,6 +1017,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
                   data-app-undo={answer ? undefined : ""}
                   className="field quiz-answer quiz-answer-line"
                   aria-label="Your answer"
+                  aria-describedby={earlier ? "review-draft-status" : undefined}
                   placeholder="Your answer…"
                   autoComplete="off"
                   autoCorrect="off"
@@ -992,6 +1035,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
                     void check(!answer.trim());
                   }}
                 />
+                {earlierLine}
                 <div className={`quiz-label${askSure ? " ask" : ""}`} id="review-sure">
                   How sure are you?
                 </div>

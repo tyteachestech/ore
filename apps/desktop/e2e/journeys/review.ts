@@ -483,6 +483,47 @@ journey("review: a half-typed answer survives quitting the app, for a day", asyn
   await page.locator(".review").waitFor({ state: "detached" });
 });
 
+// F-new-earlier-review-answer
+journey("review: after two days an unfinished answer starts blank and can be restored", async (page) => {
+  const app = oreCalls(page);
+  const field = page.getByRole("textbox", { name: "Your answer" });
+  const words = "fluency feels like knowing, so they overrate it";
+  const start = Date.now();
+  await page.clock.install({ time: start });
+  await page.reload();
+  try {
+    await startReview(page, /Teaching/);
+    await field.fill(words);
+    await page.getByRole("radio", { name: "Think so" }).click();
+    await page.clock.fastForward(70_000);
+    await page.keyboard.press("Escape");
+    await page.locator(".review").waitFor({ state: "detached" });
+
+    await page.clock.setSystemTime(start + 2 * 864e5);
+    await page.reload();
+    await startReview(page, /Teaching/);
+    if (await field.inputValue()) throw new Error("the earlier answer filled the box");
+    const restore = page.getByRole("button", { name: "Restore earlier answer" });
+    await page.getByText("Your earlier answer was set aside.").waitFor({ timeout: 5000 });
+    await field.fill("a fresh start");
+    await field.fill("");
+    await restore.click();
+    await until("the earlier words are back", async () => (await field.inputValue()) === words);
+    await until("the earlier confidence is back", async () => (await page.getByRole("radio", { name: "Think so" }).getAttribute("aria-checked")) === "true");
+    await restore.waitFor({ state: "detached" });
+    await page.evaluate(() => ((window as unknown as { __ORE_REPLY: unknown }).__ORE_REPLY = { grade: { rating: 3, gaps: [], feedback: "", covered: [true, true] } }));
+    await page.getByRole("button", { name: "Check", exact: true }).click();
+    await page.getByRole("button", { name: "Good", exact: true }).click();
+    await until("the rating was saved", async () => app.rated.length === 1);
+    const ms = Number(app.calls.find((args) => args[0] === "review")?.find((arg) => arg.startsWith("--elapsed-ms="))?.split("=")[1]);
+    if (!(ms > 0 && ms < 70_000)) throw new Error(`recorded ${ms} ms including the earlier attempt's 70 seconds`);
+    await page.locator(".review-foot").getByRole("button", { name: "Done" }).click();
+    await page.locator(".review").waitFor({ state: "detached" });
+  } finally {
+    await app.undoAll();
+  }
+});
+
 journey("review: a resumed answer keeps its active time through Esc and quitting", async (page) => {
   const app = oreCalls(page);
   const field = page.getByRole("textbox", { name: "Your answer" });
@@ -520,6 +561,42 @@ journey("review: a resumed answer keeps its active time through Esc and quitting
     await page.locator(".review").waitFor({ state: "detached" });
   } finally {
     await app.undoAll();
+  }
+});
+
+// F-new-source-practice
+journey("review: Practise anyway reviews a source early and counts the time", async (page) => {
+  const app = oreCalls(page);
+  const { id } = (await ore("ls") as { id: string; title: string }[]).find((item) => item.title === TESTING)!;
+  const due = await ore("due", `--source=${id}`) as { id: string }[];
+  const setup: { card: string; ts: string }[] = [];
+  try {
+    for (const exercise of due) {
+      setup.push(await ore("review", exercise.id, "--rating=4", "--confidence=3") as { card: string; ts: string });
+    }
+    if (!setup.length || (await ore("due", `--source=${id}`) as unknown[]).length) throw new Error("the source needs exercises scheduled in the future");
+    const before = await ore("today") as { active_ms: number };
+
+    await page.clock.install();
+    await openSource(page, TESTING);
+    await page.getByRole("button", { name: "Source actions" }).click();
+    await page.getByRole("menuitem", { name: "Review this source" }).click();
+    await page.getByText("Nothing from this source is due right now.").waitFor();
+    const practise = page.getByRole("button", { name: "Practise anyway" });
+    await practise.waitFor({ timeout: 5000 });
+    await practise.focus();
+    await page.keyboard.press("Enter");
+    await page.locator(".review-q").waitFor();
+    await page.clock.fastForward(65_000);
+    await reveal(page);
+    await page.getByRole("button", { name: "Good", exact: true }).click();
+    await until("the early rating is saved", async () => app.rated.length === 1);
+    if (!due.some((exercise) => exercise.id === app.rated[0]?.card)) throw new Error("another source's exercise came up");
+    const after = await ore("today") as { active_ms: number };
+    if (after.active_ms - before.active_ms < 65_000) throw new Error("the early review's time didn't count");
+  } finally {
+    await app.undoAll();
+    for (const record of setup.reverse()) await ore("review", record.card, `--undo=${record.ts}`);
   }
 });
 
