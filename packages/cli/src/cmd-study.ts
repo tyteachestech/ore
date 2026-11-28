@@ -329,7 +329,7 @@ export const studyCommands: Record<string, Command> = {
         return { data: { id: r.id, ts: r.ts }, text: `Session ${r.id} started` };
       }
       if (sub === "end") {
-        const r = await endSession(lib, new Date(), dueQueue(lib).length === 0, id);
+        const r = await endSession(lib, new Date(), "check", id);
         snapshot(lib, { force: true });
         return { data: sessionEndJson(lib, r), text: `Session ${r.id} ended (${r.reviews} reviews, ${r.kept} kept, ${r.rescued} rescued)` };
       }

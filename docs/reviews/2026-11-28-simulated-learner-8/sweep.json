@@ -1,0 +1,5 @@
+{ "testers": [
+  { "name": "student", "seed": "init" },
+  { "name": "returner", "seed": "seed", "from": "/tmp/ore-learner/library" },
+  { "name": "quick", "seed": "seed", "from": "/tmp/ore-learner/library" }
+] }

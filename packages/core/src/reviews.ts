@@ -69,15 +69,24 @@ export function reviewLogFiles(lib: Library): string[] {
 /** The last read, kept while no log file changed (the logs only grow): one command often reads them
  *  several times (Home's Today, a skill page's stats), and 4,000 reviews take ~25 ms to parse.
  *  Callers share its Review objects, so they read them and never change them. */
-let last: { key: string; reviews: Review[]; times: Map<string, Set<string>> } | null = null;
+let last: (ReturnType<typeof parseReviews> & { key: string }) | null = null;
 
 /** Every time a card has a review at in the logs, taken back or not. */
 export function reviewTimes(lib: Library, card: string): ReadonlySet<string> {
-  readReviews(lib);
-  return last!.times.get(card) ?? new Set();
+  return reviewLog(lib).times.get(card) ?? new Set();
 }
 
 export function readReviews(lib: Library): Review[] {
+  return [...reviewLog(lib).reviews];
+}
+
+/** Effective ratings and the ratings their Undo records actually took back, from the same log read. */
+export function reviewHistory(lib: Library) {
+  const { reviews, undone } = reviewLog(lib);
+  return { reviews: [...reviews], undone: [...undone] };
+}
+
+function reviewLog(lib: Library) {
   const files = reviewLogFiles(lib);
   const key = [lib.root, ...files.map((f) => {
     // A file a sync removes after the listing (a conflicted copy) reads as empty, as it did before.
@@ -89,18 +98,24 @@ export function readReviews(lib: Library): Review[] {
     }
   })].join("\n");
   if (last?.key !== key) last = { key, ...parseReviews(files) };
-  return [...last.reviews];
+  return last;
 }
 
-function parseReviews(files: string[]): { reviews: Review[]; times: Map<string, Set<string>> } {
+function parseReviews(files: string[]) {
   // A line that isn't a whole review or undo (a hand edit, a rating of 5, a state cut off) can't be
   // replayed, so it is skipped rather than stopping every screen; `ore doctor` names it.
   const lines = files
     .flatMap((f) => readJsonl<unknown>(f))
     .filter((l): l is Review | Undo => (l && typeof l === "object" && "undo" in l ? UndoSchema : Replayable).safeParse(l).success);
-  const undone = new Set(lines.flatMap((l) => ("undo" in l && !l.of ? [`${l.card}|${l.undo}`] : [])));
-  const undoneLines = new Map<string, Set<string>>();
-  for (const l of lines) if ("undo" in l && l.of) undoneLines.set(`${l.card}|${l.undo}`, (undoneLines.get(`${l.card}|${l.undo}`) ?? new Set()).add(l.of));
+  const undoByReview = new Map<string, Undo[]>();
+  for (const l of lines) {
+    if (!("undo" in l)) continue;
+    const key = `${l.card}|${l.undo}`;
+    const list = undoByReview.get(key);
+    if (list) list.push(l);
+    else undoByReview.set(key, [l]);
+  }
+  const undone: { reviewAt: string; undoneAt: string }[] = [];
   const seen = new Set<string>();
   const times = new Map<string, Set<string>>();
   const reviews = lines
@@ -110,13 +125,25 @@ function parseReviews(files: string[]): { reviews: Review[]; times: Map<string, 
       if (own) own.add(l.ts);
       else times.set(l.card, new Set([l.ts]));
       const line = JSON.stringify(l);
-      if (undone.has(`${l.card}|${l.ts}`) || seen.has(line)) return false;
-      if (undoneLines.get(`${l.card}|${l.ts}`)?.has(lineId(l))) return false;
+      if (seen.has(line)) return false;
       seen.add(line);
+      const undos = undoByReview.get(`${l.card}|${l.ts}`);
+      if (undos) {
+        const id = lineId(l);
+        // A synced copy or a second Undo of the same rating cannot invalidate a later receipt again.
+        let first: string | undefined;
+        for (const u of undos) {
+          if ((!u.of || u.of === id) && (first === undefined || u.ts < first)) first = u.ts;
+        }
+        if (first !== undefined) {
+          undone.push({ reviewAt: l.ts, undoneAt: first });
+          return false;
+        }
+      }
       return true;
     })
     .sort((a, b) => a.ts.localeCompare(b.ts));
-  return { reviews, times };
+  return { reviews, times, undone };
 }
 
 export function appendReview(lib: Library, r: Review): void {

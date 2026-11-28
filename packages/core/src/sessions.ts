@@ -8,7 +8,7 @@ import { readReviews } from "./reviews.ts";
 import { findCard } from "./cards.ts";
 import { loadParams, merged, retrievability } from "./scheduler.ts";
 import { desiredRetention, loadSkills, reviewSettings, sourcePriority } from "./skills.ts";
-import { ACTIVE_CAP_MS } from "./study.ts";
+import { ACTIVE_CAP_MS, dueQueue } from "./study.ts";
 import { gemGrade, type GemGrade } from "./today.ts";
 
 export interface SessionReceipt {
@@ -40,7 +40,7 @@ export interface SessionReceipt {
   /** The longest gap, in whole days, between a card he passed this session and when he last saw it (D177):
    *  the end screen names it, so spacing's delayed gain is something he sees. */
   longest_days?: number;
-  /** Nothing was left to review when the session ended, so the day's goal counts as met (D60). */
+  /** Nothing was left to review when the session ended (D60). A later Undo can revoke daily goal credit. */
   caught_up?: boolean;
   /** Then and now (D248), at most once every four weeks: an exercise he missed or guessed three weeks
    *  or more ago and passed in this session, with what he typed then and what he typed now. */
@@ -154,8 +154,12 @@ export function firstEndThisWeek(lib: Library, now = new Date()): boolean {
 export const DEPTH_CAP_DAYS = 30;
 
 /** Ends session `id` (the last one opened by default), taking only its own id out of the open file. */
-export function endSession(lib: Library, now = new Date(), caughtUp = false, which?: string): Promise<EndReceipt> {
-  return withLock(paths.lock(lib), () => receipt(lib, now, caughtUp, which ?? openSessionId(lib)));
+export function endSession(lib: Library, now = new Date(), caughtUp: boolean | "check" = false, which?: string): Promise<EndReceipt> {
+  return withLock(paths.lock(lib), () => {
+    // A rating or Undo from another window cannot slip between checking the queue and writing the receipt.
+    const empty = caughtUp === "check" ? dueQueue(lib, now).length === 0 : caughtUp;
+    return receipt(lib, now, empty, which ?? openSessionId(lib));
+  });
 }
 
 function receipt(lib: Library, now: Date, caughtUp: boolean, id: string | null): EndReceipt {

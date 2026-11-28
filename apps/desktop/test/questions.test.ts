@@ -1,18 +1,20 @@
 import { expect, test } from "bun:test";
+import { addSnippet } from "../../../packages/core/src/ingest/index.ts";
+import { listQuestions } from "../../../packages/core/src/questions.ts";
+import { tempLibrary } from "../../../packages/core/test/helpers.ts";
 import { questionText, typedQuestion } from "../src/Questions";
 
-test("a typed question is told from a highlighted one, however long it is", () => {
-  expect(typedQuestion({ exact: "Why does sleep help memory?", item_title: "Why does sleep help memory?" })).toBe(true);
-  // addSnippet titles a long question by its first 77 characters and "…".
-  const long = "Why does a very long question about the way families negotiate chores across generations keep going?";
-  expect(typedQuestion({ exact: long, item_title: long.slice(0, 77).trimEnd() + "…" })).toBe(true);
-  // A passage highlighted as a question in a real source.
-  expect(typedQuestion({ exact: "The hippocampus replays the day", item_title: "Why We Sleep" })).toBe(false);
-  expect(typedQuestion({ exact: long, item_title: "Why does a very long question…" })).toBe(false);
+// F-new-long-typed-question
+test("a saved long typed question is routed to its answer form", async () => {
+  const lib = await tempLibrary();
+  const text = "Past exam: If consumer preferences are U(x,y)=min{x,y}, why does purchasing only good x fail to raise utility?";
+  await addSnippet(lib, { text, intent: "question" });
+  const [question] = listQuestions(lib);
+  expect(typedQuestion(question!)).toBe(true);
 });
 
 test("a question's one line: a highlight's passage reads without its Markdown, a typed question stays as typed", () => {
-  expect(questionText({ exact: "Retrieval is **the** [learning event](https://example.test/a),\nnot a measurement", item_title: "Make It Stick" })).toBe("Retrieval is the learning event, not a measurement");
-  expect(questionText({ exact: "What do __init__ and *args do?", item_title: "What do __init__ and *args do?" })).toBe("What do __init__ and *args do?");
-  expect(questionText({ exact: "The hippocampus *replays* the day", item_title: "Why We Sleep", note: " Why replay? " })).toBe("Why replay?");
+  expect(questionText({ exact: "Retrieval is **the** [learning event](https://example.test/a),\nnot a measurement", typed: false })).toBe("Retrieval is the learning event, not a measurement");
+  expect(questionText({ exact: "What do __init__ and *args do?", typed: true })).toBe("What do __init__ and *args do?");
+  expect(questionText({ exact: "The hippocampus *replays* the day", typed: false, note: " Why replay? " })).toBe("Why replay?");
 });

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { findAnnotation } from "../src/annotations.ts";
+import { addHighlight, findAnnotation } from "../src/annotations.ts";
 import { pendingHighlights } from "../src/ai/enrich.ts";
 import { addSnippet, addText } from "../src/ingest/index.ts";
 import { findItem, setItemArchived } from "../src/items.ts";
@@ -9,6 +9,21 @@ import { setSystemTime } from "bun:test";
 import { reviseAnnotation } from "../src/annotations.ts";
 
 const ARTICLE = "# Spacing\n\nThe best gap is about a tenth of the time until the test.\n";
+
+test("a long typed question stays distinct from a highlighted passage", async () => {
+  const lib = await tempLibrary();
+  const text = "Past exam: If consumer preferences are U(x,y)=min{x,y}, why does purchasing only good x fail to raise utility?";
+  const { item, annotation: typed } = await addSnippet(lib, { text, intent: "question" });
+  expect(item.meta.title).toBe("Past exam: If consumer preferences are U(x,y)=min{x,y}, why does purchasing…");
+  const partial = addHighlight(item, { exact: "why does purchasing only good x fail to raise utility?", intent: "question" });
+  const source = await addText(lib, `# ${text}\n\n${text}\n`);
+  const passage = addHighlight(source, { exact: text, intent: "question" });
+
+  const questions = new Map(listQuestions(lib).map((q) => [q.id, q]));
+  expect(questions.get(typed.id)).toMatchObject({ exact: text, typed: true });
+  expect(questions.get(partial.id)).toMatchObject({ typed: false });
+  expect(questions.get(passage.id)).toMatchObject({ typed: false });
+});
 
 test("answers written in one millisecond can each be edited and removed by their timestamp", async () => {
   const lib = await tempLibrary();

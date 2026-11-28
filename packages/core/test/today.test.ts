@@ -7,7 +7,7 @@ import { setItemStatus } from "../src/items.ts";
 import { appendJsonl } from "../src/fsutil.ts";
 import { localDay } from "../src/ids.ts";
 import { paths } from "../src/library.ts";
-import { DEPTH_CAP_DAYS, endSession, firstEndThisWeek, startSession } from "../src/sessions.ts";
+import { DEPTH_CAP_DAYS, endSession, firstEndThisWeek, reopenSession, startSession } from "../src/sessions.ts";
 import { readReviews, reviewLogFiles, type Review } from "../src/reviews.ts";
 import { calibration, raterStats } from "../src/stats.ts";
 import { addSkill, archiveSkill, loadSkills, reviewSettings, setAiVendor, setReviewSettings, setSkillLook } from "../src/skills.ts";
@@ -382,6 +382,38 @@ describe("today (D60)", () => {
     expect(t).toMatchObject({ caught_up: true, met: true, days_met: 1, new_today: 2 });
     expect(t.week.filter((d) => d.status === "met")).toHaveLength(1);
     expect(await endSession(lib, at, true)).toMatchObject({ reviews: 2, kept: 2, rescued: 0, caught_up: true });
+  });
+
+  // F-new-cross-window-caught-up
+  test("Undo in another session removes stale caught-up credit after midnight", async () => {
+    const { lib, cards } = await library(2);
+    const monday = T();
+    monday.setDate(monday.getDate() + (8 - monday.getDay()) % 7);
+    monday.setHours(12, 0, 0, 0);
+    const at = (seconds: number) => new Date(+monday + seconds * 1000);
+    const tomorrow = at(86_400);
+    const main = await startSession(lib, at(0));
+    const [a, b] = cards.map((c) => c.meta.id);
+    const review = await recordReview(lib, a!, { rating: 3, confidence: 2, elapsed_ms: 30_000, now: at(1), session: main.id });
+    const quick = await startSession(lib, at(2), { stack: true });
+    await recordReview(lib, b!, { rating: 3, confidence: 2, elapsed_ms: 30_000, now: at(3), session: quick.id });
+    expect(dueQueue(lib, at(4))).toHaveLength(0);
+    expect(await endSession(lib, at(4), "check", quick.id)).toMatchObject({ caught_up: true });
+    expect(today(lib, tomorrow)).toMatchObject({ days_met: 1 });
+
+    await undoReview(lib, a!, review.ts, at(5));
+    await reopenSession(lib, main.id);
+    expect(today(lib, at(6))).toMatchObject({ met: false, due: 1 });
+    const later = today(lib, tomorrow);
+    expect(later.week[0]).toMatchObject({ date: localDay(monday), active_ms: 30_000, status: "short" });
+    expect(later.days_met).toBe(0);
+
+    expect((await endSession(lib, at(6), "check", main.id)).caught_up).toBeUndefined();
+    await reopenSession(lib, main.id);
+    await recordReview(lib, a!, { rating: 3, confidence: 2, elapsed_ms: 30_000, now: at(7), session: main.id });
+    expect(dueQueue(lib, at(8))).toHaveLength(0);
+    expect(await endSession(lib, at(8), "check", main.id)).toMatchObject({ caught_up: true });
+    expect(today(lib, tomorrow)).toMatchObject({ days_met: 1 });
   });
 
   test("new cards held back by the daily limit are counted, so caught up doesn't hide them (D65)", async () => {
