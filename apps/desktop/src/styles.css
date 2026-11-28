@@ -2427,6 +2427,22 @@ button.home-plan:hover { color: var(--text); }
 :is(.review-q, .review-answer) img { display: block; max-width: 100%; max-height: 50vh; height: auto; border-radius: 6px; }
 :is(.review-q, .review-answer) .katex-display { overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
 .review-grading { margin: 12px 0 0; }
+/* D-new-answered-surfaces: once an exercise is answered, his answer and the answer each sit on a surface (the
+   answer the brighter, since it is what he reads against), and each key point is a row tinted by how it went:
+   green got, orange missed, plain until it is marked. Space parts them; no line does (D329). */
+.review-part { margin-top: 8px; padding: 14px 16px 16px; border-radius: 12px; background: var(--bg-raised); }
+:not(.review-part) + .review-part { margin-top: 22px; }
+.review-part[data-part="answer"] { background: var(--bg-active); }
+.review-part > .quiz-kicker { margin: 0 0 8px; }
+.review-part[data-part="answer"] > .quiz-kicker { color: var(--muted); }
+.review-part > .quiz-yours { margin: 0; padding-left: 0; border-left: 0; }
+.review-part :is(pre, code) { background: var(--bg); }
+.review-card > .quiz-kicker { margin-top: 22px; }
+.review-card .quiz-points { gap: 4px; }
+.review-card .quiz-points li { align-items: center; padding: 4px 12px 4px 4px; border-radius: 10px; background: var(--bg-raised); transition: background var(--t-2) var(--ease-out); }
+.review-card .quiz-points li.got { background: color-mix(in srgb, var(--c-green) 11%, transparent); }
+.review-card .quiz-points li.missed { background: color-mix(in srgb, var(--c-orange) 13%, transparent); }
+.review-card > .review-passage { border: 0; box-shadow: none; border-radius: 12px; background: var(--bg-raised); }
 .review-feedback { margin: 12px 0 0; color: var(--muted); line-height: 1.55; user-select: text; -webkit-user-select: text; }
 .review-grade-failed { margin: 12px 0 0; color: var(--muted); font-size: 13px; }
 .review-grade-failed .link, .quiz-verdict .link { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
@@ -3408,7 +3424,8 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 .phone .review:has(.review-bar) .review-body { padding-bottom: 16px; }
 :root.phone body:has(.review:not([hidden]) .review-bar) .toasts { bottom: calc(max(32px, env(safe-area-inset-bottom, 0px) + 16px) + 62px); }
 :root.phone body:has(.review:not([hidden]) .review-bar .review-guard) .toasts { bottom: calc(max(32px, env(safe-area-inset-bottom, 0px) + 16px) + 92px); }
-.phone .review-card > .review-passage, .phone .review-card > .review-answer { margin-bottom: 24px; }
+.phone .review-card > .review-passage, .phone .review-card > .review-part[data-part="answer"] { margin-bottom: 24px; }
+.phone .review-part + .quiz-kicker { margin-top: 0; }
 /* What the last answer won shows over the next exercise, so it stands clear above the buttons at the foot (F137). */
 /* Menu rows at iOS's 44pt; the highlight popup's types and icons, and "What do you already know?", too. */
 .phone .menu-item { height: 44px; }
