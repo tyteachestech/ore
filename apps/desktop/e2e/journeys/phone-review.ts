@@ -483,6 +483,37 @@ journey("phone: the last rating of a review shows the end screen, not Wrapping u
   if (await page.locator(".phone-full .cart-tip, .phone-full .cart-mole").count()) throw new Error("D255: a cart ride appeared on the phone");
 }, "phone");
 
+// D-new-missed-list on the phone: the count is a 44 pt tap above Done, and the list has its own Back.
+journey("phone: the end screen's count of misses is a 44 pt tap that lists each missed question with its answer, and Back returns", async (page) => {
+  await tap(page, page.getByRole("button", { name: "Start review" }).first());
+  await tap(page, page.getByRole("button", { name: /^Start review/ }).last());
+  const full = page.locator(".phone-full");
+  const noIdea = full.locator("button:visible").filter({ hasText: /^No idea/ });
+  await noIdea.waitFor();
+  await tap(page, noIdea);
+  const again = full.locator("button:visible").filter({ hasText: /^Again/ });
+  await again.waitFor();
+  await tap(page, again);
+  await again.waitFor({ state: "detached" }).catch(() => {});
+  await page.waitForTimeout(400);
+  await tap(page, page.getByRole("button", { name: "Leave review" }));
+  const open = full.locator(".end-missed-open");
+  await open.waitFor();
+  if ((await open.innerText()) !== "1 missed") throw new Error(`the count reads: ${await open.innerText()}`);
+  await open.scrollIntoViewIfNeeded();
+  const box = (await open.boundingBox())!;
+  if (box.height < 44) throw new Error(`the count is a ${Math.round(box.height)} pt tap`);
+  await tap(page, open);
+  const row = full.locator(".end-missed li");
+  await row.waitFor();
+  if (!(await row.locator(".end-missed-a").innerText()).trim()) throw new Error("the row has no answer");
+  const back = full.locator(".review-foot button:visible").filter({ hasText: /^Back$/ });
+  if (((await back.boundingBox())!).height < 44) throw new Error("Back is under 44 pt");
+  await tap(page, back);
+  await full.locator(".end-missed").waitFor({ state: "detached" });
+  await open.waitFor();
+}, "phone");
+
 journey("phone: finishing a source says its exercises are drafted on the Mac, not that they start tomorrow (Codex sweep 4)", async (page) => {
   await phoneSource(page, TESTING);
   await tap(page, page.getByRole("button", { name: "Source actions" }));

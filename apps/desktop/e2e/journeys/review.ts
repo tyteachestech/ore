@@ -395,6 +395,37 @@ journey("review: the end screen's Done stays in sight when the screen runs longe
   }
 });
 
+// D-new-missed-list: the end screen said what he kept and never what he missed (Babbel's "Correct my mistakes",
+// Codecademy's "Review your answers").
+journey("review: the end screen's quiet count of misses opens each missed question with its answer; Esc is its Back, not the screen's", async (page) => {
+  const app = oreCalls(page);
+  await startReview(page, null);
+  try {
+    const question = (await page.locator(".review-q").innerText()).trim();
+    await page.getByRole("button", { name: "No idea" }).click();
+    await page.getByRole("button", { name: "Again", exact: true }).click();
+    await until("the miss is saved", async () => app.calls.some((a) => a[0] === "review" && a.includes("--rating=1")));
+    await page.waitForTimeout(400);
+    await page.keyboard.press("Escape");
+    const open = page.locator(".review-foot").getByRole("button", { name: "1 missed" });
+    await open.waitFor();
+    await open.click();
+    const row = page.locator(".end-missed li");
+    await row.waitFor();
+    if (!(await row.locator(".end-missed-q").innerText()).includes(question.slice(0, 30))) throw new Error(`the row's question: ${await row.innerText()}`);
+    if (!(await row.locator(".end-missed-a").innerText()).trim()) throw new Error("the row has no answer");
+    if (await page.locator(".end-emblem:visible").count()) throw new Error("the day's emblem shows under the list");
+    await page.keyboard.press("Escape");
+    await page.locator(".end-missed").waitFor({ state: "detached" });
+    if (!(await page.locator(".review-end").count())) throw new Error("Esc on the list left the end screen");
+    await until("the keys are back on the count", () => open.evaluate((b) => b === document.activeElement));
+  } finally {
+    await app.undoAll();
+    if (await page.locator(".review").count()) await page.keyboard.press("Escape");
+    await page.locator(".review").waitFor({ state: "detached" }).catch(() => {});
+  }
+});
+
 journey("Review: ⌘K and ⌘/ open over it, Esc goes back to the card, and a palette action leaves Review as Esc does (controls-08)", async (page) => {
   await startReview(page, /Teaching/); // its one due card is an Explain card, answered by typing
   const question = await page.locator(".review-q").innerText();
@@ -3194,6 +3225,79 @@ journey("review: a Fact exercise has the same Hint: its answer as first letters,
     if (await page.locator(".review").count()) await page.keyboard.press("Escape");
     await page.locator(".review").waitFor({ state: "detached" }).catch(() => {});
   }
+});
+
+// D-new-second-try: a wrong typed Fact went straight to the answer, so a slip or a near miss cost the retrieval
+// the try was for (Brilliant's "Try again / See answer", Speak's "Retry").
+journey("review: a wrong typed Fact with a short answer gets one more try before the answer shows; right on it suggests Hard", async (page) => {
+  const calls = oreCalls(page);
+  const short = async () => {
+    if (!(await isFact(page))) return null;
+    const { answer } = (await ore("card", "show", (await page.locator(".review-card").getAttribute("data-id"))!)) as { answer: string };
+    return answer.trim().split(/\s+/).length <= 3 ? answer : null;
+  };
+  try {
+    await startReview(page, null);
+    await page.locator(".review-q").waitFor();
+    let answer = await short();
+    for (let n = 0; n < 14 && !answer; n++) {
+      const was = await page.locator(".review-card").getAttribute("data-id");
+      await page.keyboard.press("Meta+KeyL");
+      await until("the next exercise", async () => (await page.locator(".review-card").getAttribute("data-id")) !== was);
+      answer = await short();
+    }
+    if (!answer) throw new Error("no Fact exercise with a short answer came up");
+    const box = page.getByLabel("Your answer");
+    await typeFact(page, "wrongword");
+    const retry = page.locator(".review-retry");
+    await retry.waitFor();
+    if ((await retry.innerText()) !== "Not a match. One more try.") throw new Error(`the line reads: ${await retry.innerText()}`);
+    if (await page.locator(".review-answer").count()) throw new Error("the answer showed before his second try");
+    if ((await box.getAttribute("data-tried")) === null) throw new Error("the box isn't marked as a second try");
+    await until("the box has focus again", () => box.evaluate((b) => b === document.activeElement));
+    if (await page.getByRole("radio", { name: "Think so" }).count()) throw new Error("how sure is asked a second time");
+    if (!(await page.getByRole("button", { name: "Show answer", exact: true }).count())) throw new Error("No idea did not become Show answer");
+    // His first try is selected, so typing replaces it; ↵ checks again and this time shows the answer.
+    await page.keyboard.type(answer);
+    await page.keyboard.press("Enter");
+    await page.locator(".review-answer").waitFor();
+    await until("Hard is suggested, not Good", async () => (await page.locator(".rate-2.suggested").count()) === 1);
+    await passageIn(page);
+    await page.getByRole("button", { name: "Hard", exact: true }).click();
+    await until("the rating is sent with its second try", async () => calls.calls.some((a) => a[0] === "review" && a.includes("--retried") && a.includes("--rating=2")));
+  } finally {
+    await calls.undoAll();
+    if (await page.locator(".review").count()) await page.keyboard.press("Escape");
+    await page.locator(".review").waitFor({ state: "detached" }).catch(() => {});
+  }
+});
+
+journey("review: on a second try, Show answer shows the answer and keeps what he first typed as his", async (page) => {
+  const short = async () => {
+    if (!(await isFact(page))) return null;
+    const { answer } = (await ore("card", "show", (await page.locator(".review-card").getAttribute("data-id"))!)) as { answer: string };
+    return answer.trim().split(/\s+/).length <= 3 ? answer : null;
+  };
+  await startReview(page, null);
+  await page.locator(".review-q").waitFor();
+  let answer = await short();
+  for (let n = 0; n < 14 && !answer; n++) {
+    const was = await page.locator(".review-card").getAttribute("data-id");
+    await page.keyboard.press("Meta+KeyL");
+    await until("the next exercise", async () => (await page.locator(".review-card").getAttribute("data-id")) !== was);
+    answer = await short();
+  }
+  if (!answer) throw new Error("no Fact exercise with a short answer came up");
+  await typeFact(page, "wrongword");
+  await page.locator(".review-retry").waitFor();
+  // He clears the box and asks for the answer: his first try is what shows as his.
+  await page.getByLabel("Your answer").fill("");
+  await page.getByRole("button", { name: "Show answer", exact: true }).click();
+  await page.locator(".review-answer").waitFor();
+  if (!(await page.locator(".quiz-yours").innerText()).includes("wrongword")) throw new Error("his first try isn't shown as his answer");
+  if (await page.locator(".review-rate .suggested").count()) throw new Error("a wrong answer suggested a rating");
+  await page.keyboard.press("Escape");
+  await page.locator(".review").waitFor({ state: "detached" }).catch(() => {});
 });
 
 journey("e2e harness: undoAll right after a rating is pressed still takes it back (F866)", async (page) => {

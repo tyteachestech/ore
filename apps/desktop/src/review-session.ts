@@ -31,6 +31,8 @@ export type Answer = {
   inHead: boolean;
   /** Hints he took before answering (D358); 0 for none. */
   cued?: number;
+  /** A typed Fact whose first Check missed and got its second try (D-new-second-try). */
+  retried?: boolean;
   /** No moment was over the goal's note as he rated, so he has seen it: this rating takes it down. */
   noteSeen: boolean;
   /** Once the rating is in the log, before anything else: its moment, its draft dropped. */
@@ -508,6 +510,7 @@ export class ReviewSession<S> {
         ...variantOpt(card),
         ...(a.inHead ? ["--in-head"] : []),
         ...(a.cued ? [opt("cued", String(a.cued))] : []),
+        ...(a.retried ? ["--retried"] : []),
         ...(this.session ? [opt("session", this.session.id)] : []),
       ];
       await this.submit(args, rating, elapsed);

@@ -2018,6 +2018,10 @@ button.try-stone:hover .stone { opacity: 1; }
 .quiz .pill-btn.quiz-go { height: 42px; padding: 0 22px; font-size: 14px; font-weight: 700; color: #0f2a19; }
 .quiz .pill-btn.quiz-go.wide { flex: 1; justify-content: center; }
 /* The hint before No idea: the answer's shape in mono, letters spaced so each blank reads as one letter. */
+/* D-new-second-try: the box after a first Check that missed, and the line that says so. Orange is a miss's colour
+   here (a missed key point's row). */
+.review-card .quiz-answer-line[data-tried] { border-color: color-mix(in srgb, var(--c-orange) 70%, transparent); background: color-mix(in srgb, var(--c-orange) 10%, var(--bg)); }
+.review-retry { margin: 10px 0 0; color: var(--c-orange); font-size: 14px; font-weight: 600; }
 .review-cue { margin: 8px 0 14px; font-family: var(--mono); font-size: 15px; letter-spacing: 0.06em; color: var(--muted); overflow-wrap: anywhere; }
 .quiz-ghost { height: 42px; padding: 0 14px; white-space: nowrap; border-radius: 999px; color: var(--muted); font-weight: 600; }
 .quiz-ghost:hover:not(:disabled, [aria-disabled="true"]), .quiz-ghost:focus-visible { background: var(--bg-hover); color: var(--text); }
@@ -2459,6 +2463,16 @@ button.home-plan:hover { color: var(--text); }
 .review-figure-box { position: absolute; border-radius: 2px; background: var(--bg-raised); box-shadow: inset 0 0 0 1.5px var(--text), 0 0 0 1.5px var(--bg); }
 .review-figure-box.shown { background: transparent; }
 /* Then and now (D248): the question over a rule, then his two answers on a label column. No frame. */
+/* D-new-missed-list: what he missed this session, each with its answer; the rest of the end screen waits behind it. */
+.review-end[data-missed] > :not(.end-missed, .review-foot) { display: none; }
+.end-missed { align-self: center; width: 100%; max-width: 640px; margin-top: 40px; text-align: left; }
+.phone .end-missed { margin-top: 8px; }
+.end-missed .quiz-kicker { margin: 0 0 10px; }
+.end-missed ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.end-missed li { display: grid; gap: 6px; padding: 14px 16px 16px; border-radius: 12px; background: color-mix(in srgb, var(--c-orange) 13%, transparent); overflow-wrap: anywhere; }
+.end-missed-q { color: var(--text); font-size: 15px; font-weight: 600; line-height: 1.35; }
+.end-missed-a { color: var(--text-read); font-size: 15px; line-height: 1.5; }
+.phone .end-missed-q, .phone .end-missed-a { font-size: 16px; }
 .then-now { width: min(520px, 100%); margin: 18px auto 0; text-align: left; }
 .then-now-q { margin: 0 0 8px; padding-bottom: 8px; border-bottom: 1px solid var(--border); color: var(--text); font-size: 14px; font-weight: 600; line-height: 20px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .then-now dl { display: grid; grid-template-columns: 92px 1fr; gap: 6px 12px; margin: 0; font-size: 13px; line-height: 19px; }

@@ -8,7 +8,7 @@ import { openIndex, rebuildIndex } from "../src/db.ts";
 import { addSnippet } from "../src/ingest/index.ts";
 import { setItemStatus } from "../src/items.ts";
 import { readReviews } from "../src/reviews.ts";
-import { endSession, openSessionId, readSessions, reopenSession, startSession } from "../src/sessions.ts";
+import { endSession, openSessionId, readSessions, reopenSession, sessionMissed, startSession } from "../src/sessions.ts";
 import { paths } from "../src/library.ts";
 import { setReviewSettings } from "../src/skills.ts";
 import { dueQueue, libraryStats, recordReview, undoReview } from "../src/study.ts";
@@ -173,6 +173,25 @@ describe("review loop", () => {
       if (was === undefined) delete process.env.ORE_DEVICE;
       else process.env.ORE_DEVICE = was;
     }
+  });
+
+  test("a session's misses: each exercise first rated Again in it, once, with its answer; a second try is on its review", async () => {
+    const { lib, a, b } = await setup();
+    const s = await startSession(lib);
+    const miss = await recordReview(lib, a.meta.id, { rating: 1, confidence: 3, answer: "restudy", retried: true });
+    expect(readReviews(lib)[0]!.retried).toBe(true);
+    await recordReview(lib, b.meta.id, { rating: 3, confidence: 2 });
+    expect(readReviews(lib)[1]!.retried).toBeUndefined();
+    await Bun.sleep(5);
+    // Its relearn pass, passed: it was still a miss today. b, passed first and missed after, was not.
+    const pass = await recordReview(lib, a.meta.id, { rating: 3, confidence: 2 });
+    await recordReview(lib, b.meta.id, { rating: 1, confidence: 2 });
+    expect(sessionMissed(lib, s.id)).toEqual([{ card: a.meta.id, question: "What beats restudy?", answer: "A" }]);
+    // A miss taken back is no miss; another session's misses are its own.
+    await undoReview(lib, a.meta.id, pass.ts);
+    await undoReview(lib, a.meta.id, miss.ts);
+    expect(sessionMissed(lib, s.id).map((m) => m.card)).toEqual([]);
+    expect(sessionMissed(lib, "another")).toEqual([]);
   });
 
   test("a rating taken back on the end screen reopens its session; the next end's receipt replaces the first", async () => {

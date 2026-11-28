@@ -162,6 +162,24 @@ export function endSession(lib: Library, now = new Date(), caughtUp: boolean | "
   });
 }
 
+/** What he missed in a session (D-new-missed-list): each exercise whose first answer in it was Again, in the
+ *  order he met them, with its answer, for the end screen to show once more. A relearn pass he then got right
+ *  leaves it here: it was still a miss today. Read from the log, so a rating taken back is gone from it; an
+ *  exercise whose file is gone since is left out. */
+export function sessionMissed(lib: Library, id: string): { card: string; question: string; answer: string }[] {
+  const first = new Map<string, number>();
+  for (const x of readReviews(lib)) if (x.session === id && !first.has(x.card)) first.set(x.card, x.rating);
+  return [...first].flatMap(([card, rating]) => {
+    if (rating !== 1) return [];
+    try {
+      const c = findCard(lib, card);
+      return [{ card, question: c.question, answer: c.answer }];
+    } catch {
+      return [];
+    }
+  });
+}
+
 function receipt(lib: Library, now: Date, caughtUp: boolean, id: string | null): EndReceipt {
   if (!id) throw new Error("no open session (ore session start)");
   if (!readSessions(lib).some((r) => r.type === "start" && r.id === id)) throw new Error(`no session ${id}`);
