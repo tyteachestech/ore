@@ -1078,14 +1078,17 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
 
             {phase === "checked" && (
               <>
+                {/* D367: his answer and the answer each on a surface of its own, the answer the brighter. */}
                 {!inHead && (
-                  <>
+                  <div className="review-part">
                     <div className="quiz-kicker">Your answer</div>
                     <p className="quiz-yours">{answer.trim() ? <Evidence answer={answer.trim()} quote={shownQuote} /> : <span className="quiz-faint">No idea</span>}</p>
-                  </>
+                  </div>
                 )}
-                <div className="quiz-kicker">Answer</div>
-                <div className="review-answer"><ExerciseText text={card.answer} dir={card.source_dir} /></div>
+                <div className="review-part" data-part="answer">
+                  <div className="quiz-kicker">Answer</div>
+                  <div className="review-answer"><ExerciseText text={card.answer} dir={card.source_dir} /></div>
+                </div>
                 {card.kind === "prompt" && card.rubric.length > 0 && (
                   <>
                     <div className="quiz-kicker">{inHead || gradeError ? "Key points · which did you get?" : "Key points"}</div>
