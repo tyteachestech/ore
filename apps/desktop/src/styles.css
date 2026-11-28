@@ -2429,7 +2429,7 @@ button.home-plan:hover { color: var(--text); }
 :is(.review-q, .review-answer) img { display: block; max-width: 100%; max-height: 50vh; height: auto; border-radius: 6px; }
 :is(.review-q, .review-answer) .katex-display { overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
 .review-grading { margin: 12px 0 0; }
-/* D-new-answered-surfaces: once an exercise is answered, his answer and the answer each sit on a surface (the
+/* D367: once an exercise is answered, his answer and the answer each sit on a surface (the
    answer the brighter, since it is what he reads against), and each key point is a row tinted by how it went:
    green got, orange missed, plain until it is marked. Space parts them; no line does (D329). */
 .review-part { margin-top: 8px; padding: 14px 16px 16px; border-radius: 12px; background: var(--bg-raised); }

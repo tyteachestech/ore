@@ -1078,7 +1078,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
 
             {phase === "checked" && (
               <>
-                {/* D-new-answered-surfaces: his answer and the answer each on a surface of its own, the answer the brighter. */}
+                {/* D367: his answer and the answer each on a surface of its own, the answer the brighter. */}
                 {!inHead && (
                   <div className="review-part">
                     <div className="quiz-kicker">Your answer</div>
