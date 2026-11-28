@@ -255,11 +255,11 @@ export function lastWin(queue: DueEntry[]): DueEntry[] | null {
 export const AGAIN_GAP = 3;
 /** The queue once its first card is answered. A miss comes back once (D59), a few cards later; a second
  *  miss waits for its next FSRS date. Answered, a new card is live: it comes back as one he has seen. */
-export function afterAnswer(q: DueEntry[], again: boolean): DueEntry[] {
+export function afterAnswer(q: DueEntry[], again: boolean, retryDue?: string): DueEntry[] {
   if (!q.length) return q;
   const [head, ...rest] = q;
   if (!again || head!.relearn) return rest;
-  return [...rest.slice(0, AGAIN_GAP), { ...head!, relearn: true, state: "live" }, ...rest.slice(AGAIN_GAP)];
+  return [...rest.slice(0, AGAIN_GAP), { ...head!, relearn: true, state: "live", due: retryDue ?? head!.due }, ...rest.slice(AGAIN_GAP)];
 }
 
 /** The highlights a card was planned from (D118: `annotation`, then `also`), as review shows them after the answer. */

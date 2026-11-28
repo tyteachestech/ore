@@ -22,6 +22,19 @@ test("a draft kept before the store stamped its rows ({...draft, at}) still come
   expect(k.at("c1")).toBe(at);
 });
 
+test("one older than a day reads as gone, without writing while it is read; the next write drops it", () => {
+  const old = Date.now() - DRAFT_MS - 1000;
+  localStorage.setItem("t.day", JSON.stringify([["a", { v: "stale", at: old }], ["b", { v: "fresh", at: Date.now() }]]));
+  const k = kept<string>("t.day");
+  const before = localStorage.getItem("t.day");
+  expect(k.get("a")).toBeUndefined();
+  expect(k.get("b")).toBe("fresh");
+  expect(localStorage.getItem("t.day")).toBe(before);
+  k.set("c", "new");
+  flushKept();
+  expect(JSON.parse(localStorage.getItem("t.day")!).map(([id]: [string]) => id).sort()).toEqual(["b", "c"]);
+});
+
 test("Review drafts can outlast a day but are dropped after their retention limit", () => {
   const old = Date.now() - DRAFT_MS - 1000;
   const expired = Date.now() - 31 * DRAFT_MS;

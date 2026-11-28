@@ -320,7 +320,8 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
       (c) => {
         if (!live) return;
         setCard(c);
-        if (drafts.get(c.id)?.asked !== askedOf(c)) drafts.delete(c.id);
+        const saved = drafts.get(c.id);
+        if (saved && saved.asked !== askedOf(c)) drafts.delete(c.id);
         const { active: draft } = answerDrafts(c);
         setAnswer(draft?.text ?? "");
         setConf(draft?.conf);
@@ -507,11 +508,30 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
     <div className="review-draft">
       <span id="review-draft-status">Your earlier answer was set aside.</span>
       <button className="quiz-ghost" aria-label="Restore earlier answer" onClick={() => {
-        drafts.set(card.id, { text: earlier.text, conf: earlier.conf, asked: askedOf(card) });
-        setAnswer(earlier.text);
-        setConf(earlier.conf);
-        setAskSure(false);
-        (card.kind === "prompt" ? field.current : line.current)?.focus({ preventScroll: true });
+        const asked = askedOf(card);
+        const { active, at } = answerDrafts(card);
+        const before = { ...active, text: "", conf, asked, earlier };
+        const restored = { text: earlier.text, conf: earlier.conf, asked };
+        const showingAnswer = () => {
+          const current = now.current;
+          return root.current && current.phase === "answer" && current.card?.id === card.id && askedOf(current.card) === asked;
+        };
+        void change(notify, {
+          message: "Restore earlier answer",
+          kind: "quiet",
+          show: (on) => {
+            if (!showingAnswer()) return;
+            const draft = on ? restored : before;
+            setAnswer(draft.text);
+            setConf(draft.conf);
+            setAskSure(on ? false : askSure);
+            (card.kind === "prompt" ? field.current : line.current)?.focus({ preventScroll: true });
+          },
+          write: async (on) => {
+            drafts.set(card.id, on ? restored : before, on ? undefined : active ? at : earlier.at);
+          },
+          settled: () => { if (showingAnswer()) draw(); },
+        });
       }}>
         Restore
       </button>
@@ -717,9 +737,9 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
       return;
     }
     if (!card) {
-      if (e.key === "Enter" && onSurface && s.canPractise) {
+      if (is(e, "practise") && onSurface && s.canPractise) {
         e.preventDefault();
-        s.practise();
+        if (!e.repeat) s.practise();
       }
       if (e.key === "Enter" && onSurface && error && (entry || !queue)) {
         e.preventDefault();
@@ -919,7 +939,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
         {s.canPractise && (
           <div className="loading review-practice">
             <p role="status">{nothingDue(s.start, pick, source)}</p>
-            <Hint text={<>Practise anyway <kbd>↵</kbd></>}>
+            <Hint text="Practise anyway" keys="practise">
               <button className="pill-btn quiz-go" disabled={busy} onClick={() => s.practise()}>Practise anyway</button>
             </Hint>
           </div>

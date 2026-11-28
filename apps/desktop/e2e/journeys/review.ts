@@ -511,6 +511,12 @@ journey("review: after two days an unfinished answer starts blank and can be res
     await until("the earlier words are back", async () => (await field.inputValue()) === words);
     await until("the earlier confidence is back", async () => (await page.getByRole("radio", { name: "Think so" }).getAttribute("aria-checked")) === "true");
     await restore.waitFor({ state: "detached" });
+    await page.keyboard.press("Meta+z");
+    await until("undo leaves the answer blank", async () => (await field.inputValue()) === "");
+    await restore.waitFor();
+    await page.keyboard.press("Meta+Shift+z");
+    await until("redo restores the earlier answer again", async () => (await field.inputValue()) === words);
+    await restore.waitFor({ state: "detached" });
     await page.evaluate(() => ((window as unknown as { __ORE_REPLY: unknown }).__ORE_REPLY = { grade: { rating: 3, gaps: [], feedback: "", covered: [true, true] } }));
     await page.getByRole("button", { name: "Check", exact: true }).click();
     await page.getByRole("button", { name: "Good", exact: true }).click();
@@ -584,7 +590,9 @@ journey("review: Practise anyway reviews a source early and counts the time", as
     await page.getByText("Nothing from this source is due right now.").waitFor();
     const practise = page.getByRole("button", { name: "Practise anyway" });
     await practise.waitFor({ timeout: 5000 });
-    await practise.focus();
+    await page.locator(".review").focus();
+    await page.keyboard.press("Shift+Enter");
+    if (!(await practise.isVisible())) throw new Error("Shift+Enter started practice");
     await page.keyboard.press("Enter");
     await page.locator(".review-q").waitFor();
     await page.clock.fastForward(65_000);

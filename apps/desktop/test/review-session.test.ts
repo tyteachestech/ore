@@ -21,7 +21,7 @@ const tick = () => new Promise<void>((r) => setTimeout(r, 0));
 
 type Call = { args: string[]; land: (v?: unknown) => void; fail: (why: string) => void };
 /** A session on a fake library and a fake history. Commands in `slow` wait until the test lands or fails them. */
-async function open(o: { queue?: DueEntry[]; quick?: boolean; slow?: string[]; today?: Today; begin?: boolean; failReopen?: boolean; retired?: string[]; deleted?: string[] } = {}) {
+async function open(o: { queue?: DueEntry[]; quick?: boolean; slow?: string[]; today?: Today; begin?: boolean; failReopen?: boolean; retired?: string[]; deleted?: string[]; dueNext?: string } = {}) {
   const calls: string[] = [];
   const waiting: Call[] = [];
   const slow = new Set(o.slow ?? []);
@@ -32,7 +32,7 @@ async function open(o: { queue?: DueEntry[]; quick?: boolean; slow?: string[]; t
     if (a === "session" && b === "end") return receipt;
     if (a === "today") return o.today ?? today();
     if (a === "due") return o.queue ?? [due("a"), due("b"), due("c")];
-    if (a === "review" && !args.some((x) => x.startsWith("--undo"))) return { ts: `t${++n}` };
+    if (a === "review" && !args.some((x) => x.startsWith("--undo"))) return { ts: `t${++n}`, due_next: o.dueNext };
     if (a === "card" && b === "show") return o.retired?.includes(args[2]!) ? { ...card(args[2]!), state: "retired" } : card(args[2]!);
     return null;
   };
@@ -85,6 +85,66 @@ test("it starts a session, reads today and what is due, and names the session in
   expect(t.ids()).toEqual(["b", "c"]);
   expect([t.s.done, t.s.reviewed, t.s.canUndo, t.s.busy]).toEqual([1, 1, true, false]);
   expect(t.steps.map((x) => x.name)).toEqual(["Rating"]);
+});
+
+test("a failed lookup for early reviews still says nothing from the source is due", async () => {
+  const t = await open({ begin: false, slow: ["due"] });
+  t.s.source = "I";
+  const stop = t.s.begin();
+  await tick();
+  t.waiting[0]!.land([]);
+  await tick();
+  t.waiting[1]!.fail("Early reviews unavailable");
+  await tick();
+  expect(t.s.error).toBeNull();
+  expect(t.s.canPractise).toBe(false);
+  expect(t.said).toEqual(["Nothing from this source is due right now."]);
+  stop();
+});
+
+test("practice reads the same source and skill filters before and after it starts", async () => {
+  const t = await open({ begin: false, slow: ["due"] });
+  t.s.source = "I";
+  t.s.pick = ["s"];
+  const stop = t.s.begin();
+  await tick();
+  t.waiting[0]!.land([]);
+  await tick();
+  t.waiting[1]!.land([due("a")]);
+  await tick();
+  t.s.practise();
+  const available = t.s.availableExercises();
+  t.waiting[2]!.land([]);
+  await tick();
+  t.waiting[3]!.land([due("a")]);
+  expect(await available).toEqual(new Set(["a"]));
+  expect(t.calls.filter((c) => c.endsWith("--early"))).toEqual(Array(2).fill("due --skill=s --source=I --early"));
+  stop();
+});
+
+test("a practice miss keeps its single retry when the scheduler returns it as a future review", async () => {
+  const next = "2026-11-29T00:00:00Z";
+  const t = await open({ begin: false, slow: ["due"], dueNext: next });
+  t.s.source = "I";
+  const stop = t.s.begin();
+  await tick();
+  t.waiting[0]!.land([]);
+  await tick();
+  t.waiting[1]!.land([due("a"), due("b")]);
+  await tick();
+  t.s.practise();
+  await t.rate("a", 1);
+
+  const available = t.s.availableExercises();
+  t.waiting[2]!.land([]);
+  await tick();
+  t.waiting[3]!.land([due("a", { due: next }), due("b")]);
+  t.s.stillDue(await available, true, false);
+  expect(t.ids()).toEqual(["b", "a"]);
+  await t.rate("b");
+  await t.rate("a", 1);
+  expect(t.ids()).toEqual([]);
+  stop();
 });
 
 test("a rating given before the session has started waits for it, so it never goes in unnamed", async () => {

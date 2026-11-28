@@ -69,6 +69,7 @@ const DEFAULTS = [
   { id: "retire-card", label: "Retire exercise", group: "Review", combo: "Shift+Meta+Backspace", global: true },
   { id: "ask", label: "Ask about this exercise", group: "Review", combo: "Slash" },
   { id: "bad-version", label: "Bad version: show the original exercise", group: "Review", combo: "KeyB" },
+  { id: "practise", label: "Practise anyway", group: "Review", combo: "Enter" },
   // ⌘L, L for Later: it works with the answer half typed (a plain key would type into it), as ⌘⌫ No idea does.
   { id: "later", label: "Later: at the end of this session", group: "Review", combo: "Meta+KeyL", global: true },
   // YouTube's K J L sit beside Space ← →, on a video or a recording only (D195).
@@ -318,7 +319,7 @@ export function invalid(id: KeyId, combo: Combo): string | null {
 }
 
 /** Review's own commands: they work only in Review, where the app's other keys are off (App.tsx). */
-export const IN_REVIEW: ReadonlySet<string> = new Set<KeyId>(["hint", "no-idea", "in-head", "later", "edit-card", "retire-card", "ask", "bad-version"]);
+export const IN_REVIEW: ReadonlySet<string> = new Set<KeyId>(["hint", "no-idea", "in-head", "later", "edit-card", "retire-card", "ask", "bad-version", "practise"]);
 /** App keys that work in Review too (⌘↵, the passage arrows, Undo and Redo, by its button and the toast), and the quick quiz, which works from any app. */
 const IN_REVIEW_TOO: ReadonlySet<string> = new Set<KeyId>(["finish", "passage-next", "passage-prev", "undo", "redo", "quick-quiz"]);
 

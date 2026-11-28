@@ -2,7 +2,7 @@ import { isDrafting } from "./drafting";
 import { rememberToday } from "./ReviewPick";
 import { waiting } from "./Home";
 import { newSession, rated, sfx, warm } from "./sfx";
-import { afterAnswer, lastWin, opt, ore, PHONE, putOff, type CardFull, type DueEntry, type Grade, type SessionEnd, type Today } from "./ore";
+import { afterAnswer, lastWin, opt, ore, PHONE, putOff, type CardFull, type DueEntry, type Grade, type ReviewResult, type SessionEnd, type Today } from "./ore";
 import { Stale } from "./history";
 import { errorText, type Forget, type Notify } from "./util";
 
@@ -242,13 +242,14 @@ export class ReviewSession<S> {
           this.changed();
         }, () => {});
         // --start: a session opens on a likely recall (D176); the quick quiz asks the card that is next.
-        const q = await run<DueEntry[]>("due", ...(quick ? [] : ["--start"]), ...pickArgs(this.pick, this.source));
+        const args = pickArgs(this.pick, this.source);
+        const q = await run<DueEntry[]>("due", ...(quick ? [] : ["--start"]), ...args);
         if (!live) return;
         if (!q.length) {
           // Let Today explain an empty queue. A source with future reviews can offer those in place.
           await t;
           if (this.source && !quick && !isDrafting(this.source)) {
-            const future = await run<DueEntry[]>("due", opt("source", this.source), "--early");
+            const future = await run<DueEntry[]>("due", ...args, "--early").catch(() => []);
             if (!live || this.closing) return;
             this.practiceQueue = future;
           }
@@ -360,8 +361,9 @@ export class ReviewSession<S> {
     const current = new Map([...future, ...due].map((e) => [e.id, e]));
     return new Set(this.queue?.filter((e) => {
       const fresh = current.get(e.id);
-      // A future review that has since become due still belongs. A changed date means it was rated elsewhere.
-      return fresh && (e.relearn ? fresh.relearn : fresh.due === e.due);
+      // The schedule can see a practice retry as a future review if he already rated it today.
+      // Keep it at the date its miss saved, and drop it if another rating moved that date.
+      return fresh && fresh.due === e.due;
     }).map((e) => e.id));
   }
 
@@ -587,7 +589,7 @@ export class ReviewSession<S> {
         args = args.filter((a) => !a.startsWith("--session="));
       }
     }
-    const r = await run<{ ts: string }>("review", ...args);
+    const r = await run<ReviewResult>("review", ...args);
     this.reviewed++;
     const id = args[0]!;
     // Answered: a miss's relearn pass is a new turn, not one he put off.
@@ -614,7 +616,7 @@ export class ReviewSession<S> {
     if (this.ahead) this.ahead.armed = true;
     this.activeMs += Math.min(elapsed, ACTIVE_CAP_MS);
     this.ratedMs += Math.min(elapsed, ACTIVE_CAP_MS);
-    this.setQueue(this.queue && afterAnswer(this.queue, rating === 1));
+    this.setQueue(this.queue && afterAnswer(this.queue, rating === 1, this.practising ? r.due_next : undefined));
   }
 
   /** The Undo button: takes the newest rating back as ⌘Z would, so it can be given again. */
