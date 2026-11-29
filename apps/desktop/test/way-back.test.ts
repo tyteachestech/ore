@@ -131,17 +131,33 @@ test("pressing the chip ends the trip, and the scroll back does not start one", 
   expect(r.w.from).toBeNull();
 });
 
-test("the page put somewhere for him (opened at his place, a reflow) is no trip", () => {
+test("the page put somewhere for him (opened at his place, a reflow) is no trip, and the place he left moves with the text", () => {
   const r = reader();
   r.put(30000);
   expect(r.w.from).toBeNull();
   r.rest();
   r.jump(1000);
   r.rest();
-  // The pane narrowed: everything is further down.
-  r.put(4000);
-  expect(r.w.from).toBe(30000);
+  // The pane narrowed: everything is a tenth further down, the place he left too.
+  r.w.put(1100, 1e6, 33000);
+  r.w.scroll(1100, 1e6 + 16);
+  expect(r.w.from).toBe(33000);
+  expect(r.w.dir(1100)).toBe("down");
+  // Back at the place where it is now, not where it was.
+  r.w.scroll(30000, 2e6);
+  r.w.settle(30000);
+  expect(r.w.from).toBe(33000);
+  r.w.scroll(32900, 3e6);
+  r.w.settle(32900);
+  expect(r.w.from).toBeNull();
+});
+
+test("a page that followed the voice, then scrolled a little by hand, is no trip", () => {
+  const r = reader();
+  r.read(600);
+  // Read aloud: the page is put further on, many times.
+  for (let y = 900; y <= 9000; y += 300) r.put(y);
   r.rest();
-  r.read(4000 + 3 * SCREEN);
-  expect(r.w.from).toBe(30000);
+  r.glide(9200);
+  expect(r.w.from).toBeNull();
 });

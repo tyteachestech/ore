@@ -3027,6 +3027,15 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const way = useRef(wayBack(() => scrollRef.current?.clientHeight ?? 0));
   const origin = useRef<(() => void) | null>(null);
   const rested = useRef<(() => void) | null>(null);
+  /** How far down the page `put` goes now: after a reflow, not where it was. */
+  const topOf = (put: () => void) => {
+    const el = scrollRef.current!;
+    const here = el.scrollTop;
+    put();
+    const top = el.scrollTop;
+    el.scrollTop = here;
+    return top;
+  };
   /** The place at the top of the page now: the distance first, for a place above the text's first block (its title). */
   const placeNow = (el: HTMLElement, doc: HTMLElement) => {
     const top = el.scrollTop;
@@ -3048,7 +3057,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     way.current.jump(el.scrollTop, performance.now());
   };
   /** The page was put back in place after a reflow: no move of his. */
-  const wayPut = () => scrollRef.current && way.current.put(scrollRef.current.scrollTop, performance.now());
+  const wayPut = () => scrollRef.current && way.current.put(scrollRef.current.scrollTop, performance.now(), origin.current ? topOf(origin.current) : undefined);
   const goBack = () => {
     const el = scrollRef.current;
     if (!el || !origin.current) return;
@@ -3073,7 +3082,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     };
     const onScroll = () => {
       // Read aloud or played, the page follows the voice: that is no trip of his.
-      if (!(following.current && (words || speaker.current))) way.current.scroll(el.scrollTop, performance.now());
+      if (following.current && (words || speaker.current)) way.current.put(el.scrollTop, performance.now());
+      else way.current.scroll(el.scrollTop, performance.now());
       showWay();
       clearTimeout(t);
       t = window.setTimeout(rest, 300);

@@ -47,9 +47,11 @@ export function wayBack(screen: () => number) {
       lastAt = now;
       move = { start: top, far: true };
     },
-    /** The page was put at `top` by something other than him (it opened at his place, the text reflowed):
-     *  the scroll that follows is no move of his. */
-    put(top: number, now: number) {
+    /** The page was put at `top` by something other than him (it opened at his place, the text reflowed, the
+     *  voice it follows moved on): the scroll that follows is no move of his. `place`: where the place he left
+     *  is now, when a reflow moved it. */
+    put(top: number, now: number, place?: number) {
+      if (from !== null && place !== undefined) from = place;
       landing += top - last;
       last = top;
       lastAt = now;
