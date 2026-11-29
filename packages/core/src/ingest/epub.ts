@@ -26,7 +26,12 @@ function parse(xhtml: string): Document {
   // XHTML self-closing non-void tags (<a id="x"/>) would swallow content under an HTML parser.
   // A tab the typesetting tool escaped twice (`&amp;#9;`) at a line's start, around its list number, shows as
   // "&#9;" in every reader: it is a space (corpus run 2026-11-28). In the text ("write &amp;#9; for a tab") it stays.
-  const html = xhtml.replace(/(>[ \t]*)&amp;#x?9;((?:[\da-z]{1,3}[.)]|[•·–-])?)(?:&amp;#x?9;)?/gi, "$1$2 ").replace(new RegExp(`<(?!(?:${VOID})\\b)([a-zA-Z][\\w:-]*)([^<>]*?)\\s*/>`, "g"), "<$1$2></$1>");
+  const html = xhtml
+    // A download site's mark closing every page ("OceanofPDF.com", linked): not the book (corpus run 2026-11-29).
+    .replace(/<p\b[^>]*>\s*<a\b[^>]*href="https?:\/\/(?:www\.)?oceanofpdf\.com\/?"[^>]*>(?:(?!<\/a>)[\s\S])*<\/a>\s*<\/p>/gi, "")
+    // After a note's number ("1 .&amp;#9;From the introduction"): a space too.
+    .replace(/([>.)\d][ \t\r\n]*)&amp;#x?9;/gi, "$1 ")
+    .replace(/(>[ \t]*)&amp;#x?9;((?:[\da-z]{1,3}[.)]|[•·–-])?)(?:&amp;#x?9;)?/gi, "$1$2 ").replace(new RegExp(`<(?!(?:${VOID})\\b)([a-zA-Z][\\w:-]*)([^<>]*?)\\s*/>`, "g"), "<$1$2></$1>");
   return parseHTML(html).document as unknown as Document;
 }
 
@@ -120,6 +125,55 @@ function classSizes(sheets: string[]): Map<string, { size: number; plain: boolea
 const squash = (s: string | null | undefined) => (s ?? "").normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 const BLOCK = "p, div, h1, h2, h3, h4, h5, h6, li, blockquote, section, header";
 
+/** A chapter's number set as a heading of its own over its title ("1" or "CHAPTER 1", in its own box or not;
+ *  then "The Long Game", and maybe a subtitle heading) is one heading: worded as the book's contents words it
+ *  where the contents says the same words ("Chapter 1: The Long Game: From Fast Death to Slow Death"), else
+ *  "1. The Long Game". About 40 of Tyler's 323 books came in split (corpus run 2026-11-29). */
+const NUMBERED = /^(?:(?:chapter|part|book)\s+)?(?:\d+|[ivxlcdm]+)\.?$/i;
+function joinNumbered(docs: Map<string, Document>, toc: { file: string; label: string }[]): void {
+  const HEADS = "h1, h2, h3, h4, h5, h6";
+  for (const [file, page] of docs) {
+    const body = page.body;
+    if (!body) continue;
+    const labels = toc.filter((e) => e.file === file).map((e) => e.label.replace(/\s+/g, " ").trim());
+    const order = Array.from(body.querySelectorAll(`p, li, blockquote, td, ${HEADS}`));
+    // The next heading in the page, with no line of text between.
+    const after = (h: Element): Element | undefined => {
+      for (const x of order.slice(order.indexOf(h) + 1)) {
+        if (h.contains(x)) continue;
+        if (/^h[1-6]$/i.test(x.tagName)) return x;
+        if (x.textContent?.trim()) return undefined;
+      }
+    };
+    for (const h of Array.from(body.querySelectorAll(HEADS))) {
+      const x = (h.textContent ?? "").replace(/\s+/g, " ").trim().replace(/\.$/, "");
+      const title = NUMBERED.test(x) ? after(h) : undefined;
+      if (!title || NUMBERED.test(title.textContent?.trim() ?? "") || !squash(title.textContent)) continue;
+      const sub = after(title);
+      const n = squash(x).replace(/^(?:chapter|part|book)/, "");
+      let words: string | undefined;
+      let used = [title];
+      for (const take of sub ? [[title, sub], [title]] : [[title]]) {
+        const tail = take.map((e) => squash(e.textContent)).join("");
+        words = labels.find((l) => ["", "chapter", "part", "book"].some((w) => squash(l) === w + n + tail));
+        if (words) {
+          used = take;
+          break;
+        }
+      }
+      const level = Math.min(...[h, title].map((e) => Number(e.tagName[1])));
+      const one = page.createElement(`h${level}`);
+      const id = h.getAttribute("id") ?? title.getAttribute("id");
+      if (id) one.setAttribute("id", id);
+      const text = words ?? `${x}. ${(title.textContent ?? "").replace(/\s+/g, " ").trim()}`;
+      // The number as a text of its own, so "1. Title" isn't escaped as if it started a list ("1\. Title").
+      one.append(...(text.match(/^(\d+)(\..*)$/s)?.slice(1) ?? [text]));
+      h.replaceWith(one);
+      for (const e of used) e.remove();
+    }
+  }
+}
+
 /** A book that sets its chapter titles as styled paragraphs (`<p class="ct">Book 10</p>`), not headings,
  *  came in with no outline at all: 29 of 184 books in Tyler's library (corpus run 2026-11-28). The book's own
  *  table of contents names each title and where it is, so the line there that says that title becomes a
@@ -147,8 +201,8 @@ function outlineFromToc(docs: Map<string, Document>, toc: { file: string; id?: s
     if (Array.from(body.querySelectorAll("h1, h2, h3, h4, h5, h6")).some((h) => squash(h.textContent) === want || (squash(h.textContent).length > 2 && want.includes(squash(h.textContent))))) continue;
     // Where the entry points: its anchor, or the page's start; then the next few lines from there, each a
     // block with text and no block inside it.
+    // An anchor the page doesn't hold (a Kindle conversion's "#filepos2048") is read as the page's start.
     const anchor = e.id ? page.getElementById(e.id) : null;
-    if (e.id && !anchor) continue;
     const lines = Array.from(body.querySelectorAll(BLOCK)).filter((b) => !b.querySelector(BLOCK) && b.textContent?.trim());
     const from = anchor ? lines.findIndex((b) => b === anchor || b.contains(anchor) || !!(anchor.compareDocumentPosition(b) & 4)) : 0;
     if (from < 0) continue;
@@ -159,8 +213,13 @@ function outlineFromToc(docs: Map<string, Document>, toc: { file: string; id?: s
     });
     if (!hit || hit.closest("nav, table, li")) continue;
     const h = page.createElement(`h${Math.min(6, e.depth)}`);
-    h.append(...Array.from(hit.childNodes));
-    hit.replaceWith(h);
+    // Number and title on two lines ("Chapter 4<br>Focusing on a Part") read as the contents words them.
+    if (hit.querySelector("br")) h.textContent = e.label.replace(/\s+/g, " ").trim();
+    else h.append(...Array.from(hit.childNodes));
+    // The quote or box it alone sits in goes with it: a heading is never a quote ("> # Chapter 4").
+    let box: Element = hit;
+    while (box.parentElement && box.parentElement !== body && /^(?:blockquote|div)$/i.test(box.parentElement.tagName) && squash(box.parentElement.textContent) === squash(hit.textContent)) box = box.parentElement;
+    box.replaceWith(h);
   }
 }
 
@@ -203,8 +262,23 @@ export function epubToDoc(data: Uint8Array): EpubDoc {
   // A heading the book's own styles set well under its text's size and not bold is a line set apart (a program's
   // lines in Tyler's AI book), not a heading: it read as a run of big titles and filled the outline. A small heading
   // near the text's size stays one (that book's section heads are 0.896em over 0.92em text).
-  const sizes = classSizes(Array.from(manifest.values()).filter((i) => i.type === "text/css").map((i) => files[posix.join(dir, decodeURIComponent(i.href))]).flatMap((f) => (f ? [strFromU8(f)] : [])));
+  const sheets = Array.from(manifest.values()).filter((i) => i.type === "text/css").map((i) => files[posix.join(dir, decodeURIComponent(i.href))]).flatMap((f) => (f ? [strFromU8(f)] : []));
+  const sizes = classSizes(sheets);
   if (sizes.size) {
+    const heavy = new Set<string>();
+    for (const css of sheets) for (const [, sel, rule] of css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+      if (!/(?:^|;)\s*font-weight\s*:\s*(?:bold|bolder|[6-9]00)\b/i.test(rule!)) continue;
+      for (const one of sel!.split(",")) {
+        const m = /^\s*([a-z][a-z0-9]*)?\.([\w-]+)\s*$/i.exec(one);
+        if (m) heavy.add(`${m[1]?.toLowerCase() ?? ""}.${m[2]}`);
+      }
+    }
+    // Every word of it inside <strong>, <b> or a bold class.
+    const heavyEl = (e: Element) => /^(?:strong|b)$/i.test(e.tagName) || Array.from(e.classList).some((c) => heavy.has(`${e.tagName.toLowerCase()}.${c}`) || heavy.has(`.${c}`));
+    const bold = (e: Element): boolean => {
+      const kids = Array.from(e.childNodes).filter((n) => n.textContent?.trim());
+      return kids.length > 0 && kids.every((n) => n.nodeType === 1 && (heavyEl(n as Element) || bold(n as Element)));
+    };
     const styleOf = (e: Element) => Array.from(e.classList).map((c) => sizes.get(`${e.tagName.toLowerCase()}.${c}`) ?? sizes.get(`.${c}`)).find(Boolean);
     // The text's size: the size of the paragraph style the book uses most.
     const used = new Map<number, number>();
@@ -222,6 +296,13 @@ export function epubToDoc(data: Uint8Array): EpubDoc {
         // Or a little under the text's size, plain and set in line with it: a label over a quoted story ("Original
         // story:", 0.85em over 0.92em text, justified), where the book's real small heads are centred (0.896em).
         if (!style?.plain || (style.size >= text * 0.85 && (style.size >= text || style.apart))) continue;
+        // Set in bold inside, though its own style is plain: a section head (Co-Active Coaching's
+        // <h3 class="plain"><strong>, Grit's notes heads in a bold class; corpus run 2026-11-29).
+        if (bold(h)) {
+          // A heading is bold already: its <strong> would show as "### **Four Cornerstones**".
+          for (const b of Array.from(h.querySelectorAll("strong, b"))) b.replaceWith(...Array.from(b.childNodes));
+          continue;
+        }
         // A page's opening heading names the page, however small the book sets it (its endnotes' heads); one under
         // the chapter's own title is not its opening ("USS Enterprise. Stardate: 42402.7" over a quoted scene).
         if (!lines.slice(0, lines.indexOf(h)).some((x) => texts.has(x))) continue;
@@ -312,6 +393,7 @@ export function epubToDoc(data: Uint8Array): EpubDoc {
     }
     for (const a of best?.links ?? []) entry(best!.from, a.getAttribute("href"), a.textContent, 1);
   }
+  joinNumbered(docs, toc);
   outlineFromToc(docs, toc);
   const facts: PageFacts[] = [];
   let notes = 0;

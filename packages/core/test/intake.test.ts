@@ -1522,7 +1522,7 @@ describe("import coverage: EPUB", () => {
     for (const kept of ["Begin Reading", "Thank you for buying this Lantern House ebook.", "sign up for our newsletters", "[![Sign Up](assets/", "for your personal use only", "To the night shift, who kept the lamp lit"]) expect(front).toContain(kept);
     expect(front).not.toContain("Prologue");
     expect(text).toMatch(/^\n\n<!-- chapter 4 -->\n\n# Prologue: The First Evening\n/);
-    for (const kept of ["nobody hurried it.", "# Part I", "# What a Lamp Keeps", "burns evenly for years."]) expect(text).toContain(kept);
+    for (const kept of ["nobody hurried it.", "# Part I. Light", "# 1. What a Lamp Keeps", "burns evenly for years."]) expect(text).toContain(kept);
     // Chapters keep their numbers, front matter included, so a recall saved before this stays with its chapter.
     expect([...(item.body.match(/<!-- chapter \d+ -->/g) ?? [])]).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((n) => `<!-- chapter ${n} -->`));
   });
@@ -1598,6 +1598,100 @@ describe("import coverage: EPUB", () => {
     expect(body).toMatch(/^Original story:$/m);
     expect(body).toMatch(/^Ship's log\. Day 12$/m);
     expect(body).not.toMatch(/^#+ (?:Original story|Ship's log)/m);
+  });
+
+  test("EPUB: a chapter's number over its title, in its own box or with a subtitle under it, is one heading, worded as the contents words it, or \"1. Title\" where the contents doesn't", async () => {
+    // Tyler's books, corpus run 2026-11-29 (about 40 of 323 split): a number heading in a centred box over the
+    // title (Zero to One), "CHAPTER 1" over a title and an h2 subtitle (Outlive), "PART I" over "Introduction" and
+    // a third h1 for the subtitle (Self-Determination Theory), a contents that says only "Chapter 1" (E-Myth),
+    // and a subtitle set as a paragraph the contents adds (Hard to Break). Words rewritten.
+    const lib = await tempLibrary();
+    const xhtml = (body: string) => `<?xml version="1.0" encoding="utf-8"?>\n<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>t</title><link href="book.css" rel="stylesheet" type="text/css"/></head><body>${body}</body></html>`;
+    const para = (t: string) => `<p class="tx">${t} The tide came in slowly over the flat grey sand of the bay.</p>`;
+    const pages: [string, string, string][] = [
+      ["a", "1. The Puzzle of the Tide", `<div class="cn_box"><h1 class="num"><a></a>1</h1></div><h1 class="title">THE PUZZLE OF THE TIDE</h1>${para("Whenever I walk")}`],
+      ["b", "Chapter 2: The Slow Wave: From Storm to Swell", `<div class="center"><h1 class="cn">CHAPTER 2</h1></div><h1 class="ct">The Slow Wave</h1><h2 class="cst">From Storm to Swell</h2>${para("There comes a time")}`],
+      ["c", "I. Beginnings", `<h1 class="part-no"><span>PART I</span></h1><h1 class="part-title"><a href="c.xhtml">Beginnings</a></h1>`],
+      ["d", "3. Tide Tables: A First Look", `<h1 class="ch-no"><span>CHAPTER 3</span></h1><h1 class="ch-title">Tide Tables</h1><h1 class="ch-sub">A First Look</h1>${para("Tide tables are")}`],
+      ["e", "Chapter 4", `<div class="chapterHead"><h2 class="chapterNumber"><a href="e.xhtml"><span>4</span></a></h2><h2 class="chapterTitle"><a href="e.xhtml">THE HARBOUR MYTH</a></h2></div>${para("They tell themselves")}`],
+      ["f", "5. Patience: The Sailor's Best Tool?", `<section epub:type="chapter"><p class="sp"> </p><h1 class="CN">5</h1><h1 class="CT1">Patience</h1><p class="CST"><small>THE SAILOR'S BEST TOOL</small>?</p>${para("Think for a moment")}</section>`],
+    ];
+    const epub = zipSync({
+      mimetype: strToU8("application/epub+zip"),
+      "META-INF/container.xml": strToU8(`<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>`),
+      "OEBPS/content.opf": strToU8(`<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Tide Logic</dc:title><dc:creator>Ada Learner</dc:creator></metadata>
+<manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="css" href="book.css" media-type="text/css"/>${pages.map(([f]) => `<item id="${f}" href="${f}.xhtml" media-type="application/xhtml+xml"/>`).join("")}</manifest>
+<spine>${pages.map(([f]) => `<itemref idref="${f}"/>`).join("")}</spine></package>`),
+      "OEBPS/nav.xhtml": strToU8(xhtml(`<nav epub:type="toc"><ol>${pages.map(([f, label]) => `<li><a href="${f}.xhtml">${label}</a></li>`).join("")}</ol></nav>`)),
+      "OEBPS/book.css": strToU8(`p.tx { font-size:1em; text-align:justify; }\n.cn_box, .center { text-align:center; }\nh1.num { font-size:4em; font-weight:normal; }\nh1.title, h1.ct, h1.ch-title { font-size:2em; font-weight:normal; text-align:center; }\nh1.cn { font-size:1.25em; font-weight:bold; }\nh2.cst, h1.ch-sub { font-size:1.25em; font-weight:normal; text-align:center; }\nh1.part-no, h1.part-title, h1.ch-no { font-size:1.5em; font-weight:bold; text-align:center; }\n.chapterNumber, .chapterTitle { font-size:x-large; font-weight:bold; text-align:right; }\nh1.CN, h1.CT1 { font-size:2.2em; font-weight:normal; text-align:center; }\np.CST { font-size:1.25em; text-align:center; }`),
+      ...Object.fromEntries(pages.map(([f, , body]) => [`OEBPS/${f}.xhtml`, strToU8(xhtml(body))])),
+    });
+    const path = join(lib.root, "tide.epub");
+    writeFileSync(path, epub);
+    const body = (await addSource(lib, path)).body;
+    const headings = body.split("\n").filter((l) => /^#{1,6} /.test(l));
+    expect(headings).toEqual([
+      "# 1. The Puzzle of the Tide",
+      "# Chapter 2: The Slow Wave: From Storm to Swell",
+      "# I. Beginnings",
+      "# 3. Tide Tables: A First Look",
+      "## 4. THE HARBOUR MYTH",
+      "# 5. Patience",
+    ]);
+    // The subtitle the contents adds but the page sets as a line stays that line.
+    expect(body).toContain("THE SAILOR'S BEST TOOL");
+  });
+
+  test("EPUB: a small section head the book's styles call plain but sets in bold (a <strong> round it, or a bold class) stays a heading", async () => {
+    // Co-Active Coaching (301 headings came in as 47) and Grit's notes (corpus run 2026-11-29). Words rewritten.
+    const lib = await tempLibrary();
+    const xhtml = (body: string) => `<?xml version="1.0" encoding="utf-8"?>\n<html xmlns="http://www.w3.org/1999/xhtml"><head><title>t</title><link href="book.css" rel="stylesheet" type="text/css"/></head><body>${body}</body></html>`;
+    const para = (t: string) => `<p class="para">${t} The tide came in slowly over the flat grey sand of the bay.</p>`;
+    const epub = zipSync({
+      mimetype: strToU8("application/epub+zip"),
+      "META-INF/container.xml": strToU8(`<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>`),
+      "OEBPS/content.opf": strToU8(`<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Tide Coaching</dc:title><dc:creator>Ada Learner</dc:creator></metadata>
+<manifest><item id="css" href="book.css" media-type="text/css"/><item id="a" href="a.xhtml" media-type="application/xhtml+xml"/><item id="n" href="n.xhtml" media-type="application/xhtml+xml"/></manifest>
+<spine><itemref idref="a"/><itemref idref="n"/></spine></package>`),
+      "OEBPS/book.css": strToU8(`.para { font-size:1em; text-align:justify; }\n.h3 { font-size:.98em; font-weight:normal; text-align:left; }\n.h4 { font-size:.93em; font-weight:normal; text-align:left; }\n.h3a { font-size:.9em; font-weight:normal; text-align:left; }\nspan.txbf { font-weight:bold; }\n.notes { font-size:.9em; }`),
+      "OEBPS/a.xhtml": strToU8(xhtml(`<h1>The Tide Model</h1>${para("Coach and sailor")}<h3 class="h3"><strong>Four Anchors</strong></h3>${para("The four anchors")}<h4 class="h4"><strong><em>Sailors Are Naturally Able</em></strong></h4>${para("We start here")}`)),
+      "OEBPS/n.xhtml": strToU8(xhtml(`<h2>NOTES</h2><h3 class="h3a"><span class="txbf">CHAPTER 1: THE TIDE MODEL</span></h3><p class="notes">more than a thousand sailors: see the harbour ledger.</p><h3 class="h3a"><span class="txbf">CHAPTER 2: FOUR ANCHORS</span></h3><p class="notes">an old proverb: told on the quay.</p>`)),
+    });
+    const path = join(lib.root, "coaching.epub");
+    writeFileSync(path, epub);
+    const body = (await addSource(lib, path)).body;
+    expect(body).toMatch(/^### Four Anchors$/m);
+    expect(body).toMatch(/^#### \*Sailors Are Naturally Able\*$/m);
+    expect(body).toMatch(/^### CHAPTER 2: FOUR ANCHORS$/m);
+  });
+
+  test("EPUB: a book with no headings takes its chapters' titles from its contents, number and title on two lines of one bold paragraph; a note's tab escaped twice is a space; a download site's mark at each page's end is dropped", async () => {
+    // Self-Therapy (a Kindle book through Calibre: 114,861 words, no outline), The Sense of Style's endnotes
+    // ("1 .&amp;#9;From the introduction", 219 times) and OceanofPDF's link closing every page of a download
+    // (corpus run 2026-11-29). Words rewritten.
+    const lib = await tempLibrary();
+    const xhtml = (body: string) => `<?xml version="1.0" encoding="utf-8"?>\n<html xmlns="http://www.w3.org/1999/xhtml"><head><title>t</title></head><body class="calibre">${body}<div style="text-align: center;"><p><a href="https://oceanofpdf.com"><i>OceanofPDF.com</i></a></p></div></body></html>`;
+    const para = (t: string) => `<p class="calibre_9">${t} The tide came in slowly over the flat grey sand of the bay.</p>`;
+    const chapter = (n: number, title: string) => `<blockquote class="calibre9"><p class="calibre_6"><span class="calibre10"><span class="bold">Chapter ${n}<br class="calibre3"/>${title}</span></span></p></blockquote>${para("Suppose you wanted")}${para("On the other hand")}`;
+    const epub = zipSync({
+      mimetype: strToU8("application/epub+zip"),
+      "META-INF/container.xml": strToU8(`<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>`),
+      "content.opf": strToU8(`<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="2.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Self-Tide</dc:title><dc:creator>Ada Learner</dc:creator></metadata>
+<manifest><item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/><item id="a" href="index_split_001.html" media-type="application/xhtml+xml"/><item id="b" href="index_split_002.html" media-type="application/xhtml+xml"/><item id="c" href="index_split_003.html" media-type="application/xhtml+xml"/></manifest>
+<spine toc="ncx"><itemref idref="a"/><itemref idref="b"/><itemref idref="c"/></spine></package>`),
+      "toc.ncx": strToU8(`<?xml version="1.0"?><ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1"><navMap>${[["1", "Chapter 1. Meeting a Part", "index_split_001.html"], ["2", "Chapter 2. Focusing on a Part", "index_split_002.html#filepos2048"], ["3", "Notes", "index_split_003.html"]].map(([n, label, src]) => `<navPoint id="p${n}" playOrder="${n}"><navLabel><text>${label}</text></navLabel><content src="${src}"/></navPoint>`).join("")}</navMap></ncx>`),
+      "index_split_001.html": strToU8(xhtml(chapter(1, "Meeting a Part"))),
+      "index_split_002.html": strToU8(xhtml(chapter(2, "Focusing on a Part"))),
+      "index_split_003.html": strToU8(xhtml(`<h2>Notes</h2><p class="note"><a href="index_split_001.html">1</a>\r\n .&amp;#9;From the introduction to <em>The Tide Book</em> (Learner &amp; Reviewer, 1999), p. xv.</p><p>To write a tab in HTML, write &amp;#9; in the page.</p>`)),
+    });
+    const path = join(lib.root, "self-tide.epub");
+    writeFileSync(path, epub);
+    const body = (await addSource(lib, path)).body;
+    expect(body.split("\n").filter((l) => /^#{1,6} /.test(l))).toEqual(["# Chapter 1. Meeting a Part", "# Chapter 2. Focusing on a Part", "## Notes"]);
+    expect(body).toContain("From the introduction to *The Tide Book*");
+    expect(body).not.toContain(".&#9;");
+    expect(body).toContain("write &#9; in the page");
+    expect(body).not.toContain("OceanofPDF");
   });
 
   test("EPUB: an introduction between the title page and the copyright page shows, read by its heading over a paragraph, though its heading is marked \"title\" and the book's start-reading mark points at the title page", async () => {
