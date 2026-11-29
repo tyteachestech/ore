@@ -122,6 +122,8 @@ export class ReviewSession<S> {
   private session: { id: string; open: boolean } | null = null;
   /** Settles once this showing's `session start` has: a rating waits for it, so it never goes in unnamed. */
   private ready: Promise<unknown> = Promise.resolve();
+  /** The rating already pressed, while its write is out. A close refreshes its receipt only if it saves. */
+  private ratingWrite: Promise<unknown> | null = null;
   /** False once Review has closed: ⌘Z and ⇧⌘Z on a rating from it then only change the log. */
   private mounted = false;
   /** It asked to be closed: nothing more starts by itself. */
@@ -279,7 +281,11 @@ export class ReviewSession<S> {
     const s = this.session;
     if (s?.open) {
       this.keepDraftTime();
-      void this.run("session", "end", s.id).catch(() => {});
+      const ended = this.run("session", "end", s.id).catch(() => {});
+      // Close now, even while the rating saves. Once both writes settle, refresh this same receipt from
+      // the saved reviews; never count a failed save or reopen the session (F660).
+      if (this.ratingWrite) void Promise.all([ended, this.ratingWrite])
+        .then(() => this.run("session", "end", s.id)).catch(() => {});
     }
     this.session = null;
   }
@@ -589,7 +595,9 @@ export class ReviewSession<S> {
         args = args.filter((a) => !a.startsWith("--session="));
       }
     }
-    const r = await run<ReviewResult>("review", ...args);
+    const writing = run<ReviewResult>("review", ...args);
+    this.ratingWrite = writing;
+    const r = await writing.finally(() => { if (this.ratingWrite === writing) this.ratingWrite = null; });
     this.reviewed++;
     const id = args[0]!;
     // Answered: a miss's relearn pass is a new turn, not one he put off.
