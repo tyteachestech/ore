@@ -289,12 +289,12 @@ export function useNotes(ref: NoteRef, notify: Notify, onKept?: () => void): MyN
 /** The source note (D31) for one source. */
 export const useSourceNote = (id: string, notify: Notify, onKept?: () => void) => useNotes(useMemo(() => ({ item: id }), [id]), notify, onKept);
 
-/** Sets a note's file to `text`, keeping what changed since `base` (an agent, his own typing elsewhere), then
- *  says so, so whichever copy of the note is open then reads it again: a step on the history. */
 /** A save's text and base for `ore notes --stdin`: as arguments, a long note's save failed (Linux takes none over 128 KB,
  *  macOS 1 MB in all: F-new-note-args). */
 const saving = (set: string, base: string) => JSON.stringify({ set, base });
 
+/** Sets a note's file to `text`, keeping what changed since `base` (an agent, his own typing elsewhere), then
+ *  says so, so whichever copy of the note is open then reads it again: a step on the history. */
 const put = (key: string, text: string, base: string) => () =>
   queueNote(key, () => oreWith(saving(text, base), "notes", ...key.split(" "), "--stdin")).then(() => void window.dispatchEvent(new CustomEvent("ore:note-written", { detail: key })));
 

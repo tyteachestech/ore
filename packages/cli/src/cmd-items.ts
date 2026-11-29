@@ -506,8 +506,14 @@ export const itemCommands: Record<string, Command> = {
       const note = skill ? { skill } : need(ref, "<item> or --skill");
       if (f.stdin) {
         if (f.set !== undefined || f.base !== undefined) throw new Error("--stdin carries --set and --base: give neither beside it");
-        const sent = JSON.parse(await readStdin()) as { set?: unknown; base?: unknown };
-        if (typeof sent.set !== "string" || (sent.base !== undefined && typeof sent.base !== "string")) throw new Error('--stdin wants {"set":"<text>","base":"<text>"} on stdin');
+        const want = '--stdin wants {"set":"<text>","base":"<text>"} on stdin';
+        let sent: { set?: unknown; base?: unknown };
+        try {
+          sent = JSON.parse(await readStdin());
+        } catch {
+          throw new Error(want);
+        }
+        if (typeof sent?.set !== "string" || (sent.base !== undefined && typeof sent.base !== "string")) throw new Error(want);
         [f.set, f.base] = [sent.set, sent.base as string | undefined];
       }
       if ([f.set, f.append, f.attach].filter((v) => v !== undefined).length > 1) throw new Error("give at most one of --set, --append or --attach");

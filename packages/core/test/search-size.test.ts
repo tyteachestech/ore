@@ -28,5 +28,11 @@ test("a long source's snippet reads as FTS5's does: words around the first match
   expect(snippetIn("Intro.\n\nSpaced (retrieval) practice is the core idea of this whole chapter, and more words follow here", ["retrieval", "practice"]))
     .toBe("Intro. Spaced ([retrieval]) [practice] is the core idea of this whole chapter,…");
   expect(snippetIn("No match here", ["c++"])).toBe("");
-  expect(snippetIn("Use C++ daily", ["c++"])).toBe("Use [C]++ daily");
+  expect(snippetIn("Use C++ daily", ["c++"])).toBe("Use [C++] daily");
+});
+
+test("a long source's snippet finds a word with its accent off and a c++ as the whole word, as the search does", async () => {
+  const { snippetIn } = await import("../src/db.ts");
+  expect(snippetIn("Cramming and coffee at the Café, then C++ code", ["cafe"])).toBe("…and coffee at the [Café], then C++ code");
+  expect(snippetIn("Cramming and coffee at the Café, then C++ code", ["c++"])).toBe("…at the Café, then [C++] code");
 });

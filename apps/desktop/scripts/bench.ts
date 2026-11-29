@@ -37,7 +37,8 @@ const ORE = join(APP, "../../packages/cli/src/ore.ts");
 const lib = process.env.BENCH_LIB ?? join(tmpdir(), STRESS ? "ore-stress" : "ore-bench");
 if (!existsSync(join(lib, "skills.yaml"))) {
   console.log(`seeding ${lib} …`);
-  rmSync(lib, { recursive: true, force: true });
+  // Only the bench's own folder is cleared: a BENCH_LIB that isn't a library is his to keep.
+  if (!process.env.BENCH_LIB) rmSync(lib, { recursive: true, force: true });
   if (STRESS) await $`bun ${join(MOCK, "seed-stress.ts")} ${lib}`.quiet();
   else await $`bun ${join(MOCK, "seed-big.ts")} ${lib}`.env({ ...process.env, ORE_SEED_SCALE: "4" }).quiet();
 }
@@ -370,13 +371,19 @@ async function run(page: Page, list: typeof steps) {
       console.error(`  on screen: ${seen?.text ?? "(nothing)"}\n  calls still running: ${seen?.open.join("; ") || "none"}`);
       failed.push(name);
       // A step that failed leaves the page where the next can't start: the rest of this list waits for the next round.
-      if (list !== steps) return;
+      if (list === phoneSteps) return;
     }
   }
 }
 
 // What the steps type lands in the library's notes: put back once the run ends, so every run starts the same.
-const bigNote = STRESS ? sourceDirs().find((d) => d.includes("/the-stress-book-of-everything-")) + "/notes.md" : undefined;
+const bookDir = STRESS ? sourceDirs().find((d) => d.includes("/the-stress-book-of-everything-")) : undefined;
+if (STRESS && !bookDir) {
+  for (const p of [bridge, vite, phoneVite]) p?.kill();
+  shell?.stop(true);
+  throw new Error(`no "${BIG}" in ${lib}: not the stress library? Delete it to reseed`);
+}
+const bigNote = bookDir && join(bookDir, "notes.md");
 const kept = join(tmpdir(), "ore-stress-note.md");
 if (bigNote) copyFileSync(bigNote, kept);
 let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
