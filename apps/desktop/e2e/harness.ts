@@ -619,9 +619,13 @@ export const isFact = async (page: Page) => (await page.locator(".review-card").
 /** Answers the Fact exercise on screen as he does (D359): types `text` (its own answer by default, so
  *  ↵ suggests Good), says how sure, and checks it. */
 export async function typeFact(page: Page, text?: string, sure = "Think so") {
-  const id = await page.locator(".review-card").first().getAttribute("data-id");
+  // The id of the card holding the box: read at once after a rating, on a busy runner, `.review-card` was still the
+  // one just rated, so its answer went into the next one's box, a miss that left the session stuck on a second try.
+  const box = page.getByLabel("Your answer");
+  await box.waitFor();
+  const id = await page.locator(".review-card", { has: box }).getAttribute("data-id");
   const said = text ?? ((await ore("card", "show", id!)) as { answer: string }).answer;
-  await page.getByLabel("Your answer").fill(said);
+  await box.fill(said);
   const pick = page.getByRole("radio", { name: sure, exact: true });
   // A kept draft brings back how sure he was; a second press would clear it.
   if ((await pick.getAttribute("aria-checked")) !== "true") await pick.click();
@@ -629,7 +633,11 @@ export async function typeFact(page: Page, text?: string, sure = "Think so") {
 }
 
 /** Checks the exercise on screen as fast as he can: No idea on an Explain one, its own answer typed on a Fact one. */
-export const showAnswer = async (page: Page) => ((await isFact(page)) ? typeFact(page) : page.getByRole("button", { name: "No idea" }).click());
+export async function showAnswer(page: Page) {
+  // Whichever exercise is next, once it is up for an answer: not the one just rated (see typeFact).
+  await page.getByLabel("Your answer").or(page.getByRole("button", { name: "No idea" })).first().waitFor();
+  return (await isFact(page)) ? typeFact(page) : page.getByRole("button", { name: "No idea" }).click();
+}
 
 /** Shows the answer of the exercise on screen: No idea on an Explain one, its own answer typed on a Fact one. */
 export async function reveal(page: Page) {
