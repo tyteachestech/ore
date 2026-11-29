@@ -32,7 +32,7 @@ import { useNowPlaying } from "./now-playing";
 import { SkillIcon } from "./IconPicker";
 import { inTextField, is, isLoose, label, useKeymap } from "./keys";
 import { wayBack } from "./way-back";
-import { bigger, keepPlace, placeAt, placeOf, smaller, toPlace } from "./reading";
+import { bigger, keepPlace, placeAt, placeHeld, placeOf, smaller, toPlace } from "./reading";
 import { afterPaint, slicesFor } from "./pace";
 import { againIn, define, lookable, wordAt } from "./lookup";
 import { Explain } from "./Explain";
@@ -3025,23 +3025,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   // is back or reads on, as Kindle and Books do. `origin` puts that passage back at the top (a place, not a
   // distance: the pane narrows when Collected opens); `rested` is where the page last stood still.
   const way = useRef(wayBack(() => scrollRef.current?.clientHeight ?? 0));
-  const origin = useRef<(() => void) | null>(null);
-  const rested = useRef<(() => void) | null>(null);
-  /** How far down the page `put` goes now: after a reflow, not where it was. */
-  const topOf = (put: () => void) => {
-    const el = scrollRef.current!;
-    const here = el.scrollTop;
-    put();
-    const top = el.scrollTop;
-    el.scrollTop = here;
-    return top;
-  };
-  /** The place at the top of the page now: the distance first, for a place above the text's first block (its title). */
-  const placeNow = (el: HTMLElement, doc: HTMLElement) => {
-    const top = el.scrollTop;
-    const put = placeOf(el, doc);
-    return () => ((el.scrollTop = top), put());
-  };
+  const origin = useRef<ReturnType<typeof placeHeld> | null>(null);
+  const rested = useRef<ReturnType<typeof placeHeld> | null>(null);
   const [backTo, setBackTo] = useState<"up" | "down" | null>(null);
   const showWay = () => {
     const el = scrollRef.current;
@@ -3053,18 +3038,18 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const leave = () => {
     const el = scrollRef.current;
     if (!el || !docEl.current) return;
-    if (!way.current.going) origin.current = placeNow(el, docEl.current);
+    if (!way.current.going) origin.current = placeHeld(el, docEl.current);
     way.current.jump(el.scrollTop, performance.now());
   };
   /** The page was put back in place after a reflow: no move of his. */
-  const wayPut = () => scrollRef.current && way.current.put(scrollRef.current.scrollTop, performance.now(), origin.current ? topOf(origin.current) : undefined);
+  const wayPut = () => scrollRef.current && way.current.put(scrollRef.current.scrollTop, performance.now(), origin.current?.top());
   const goBack = () => {
     const el = scrollRef.current;
     if (!el || !origin.current) return;
     if (popup) closePopup();
     places.current = { back: [], fwd: [el.scrollTop] };
     way.current.take(el.scrollTop, performance.now());
-    origin.current();
+    origin.current.put();
     origin.current = null;
     setBackTo(null);
     el.focus({ preventScroll: true });
@@ -3077,7 +3062,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     let t = 0;
     const rest = () => {
       way.current.settle(el.scrollTop);
-      if (docEl.current) rested.current = placeNow(el, docEl.current);
+      if (docEl.current) rested.current = placeHeld(el, docEl.current);
       showWay();
     };
     const onScroll = () => {

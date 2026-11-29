@@ -563,11 +563,13 @@ journey("reader: after a jump or a long scroll a chip goes back to where he was,
   await until("and the chip is gone", async () => !(await chip.count()));
 
   // A long scroll in one move is a trip too; scrolling back himself ends it.
-  // The pointer is still on the chip's spot: a wheel over the chip scrolls the text.
   await page.waitForTimeout(500);
+  await page.mouse.move(420, 300);
   await page.mouse.wheel(0, 6000);
   await chip.waitFor();
   await page.waitForTimeout(500);
+  // A wheel over the chip scrolls the text under it.
+  await chip.hover();
   for (let i = 0; i < 3; i++) {
     await page.mouse.wheel(0, -2000);
     await page.waitForTimeout(60);
