@@ -51,7 +51,7 @@ function epub(data: Uint8Array): Original {
   out.title = pkg.querySelector("title")?.textContent?.trim() || undefined;
   out.author = pkg.querySelector("creator")?.textContent?.trim() || undefined;
   for (const href of spine) {
-    const path = posix.normalize(posix.join(base, decodeURIComponent(href.split("#")[0])));
+    const path = posix.normalize(posix.join(base, decodeURIComponent(href.split("#")[0]!)));
     const raw = files[path];
     if (!raw) continue;
     const { document } = parseHTML(decode(raw));
@@ -106,7 +106,7 @@ function pptx(data: Uint8Array): Original {
     : Object.keys(files)
         .filter((f) => /^ppt\/slides\/slide\d+\.xml$/.test(f))
         .sort((a, b) => Number(a.match(/\d+/)![0]) - Number(b.match(/\d+/)![0]));
-  const text = slides.map((s) => decode(files[s]).replace(/<\/a:p>/g, "\n").replace(/<[^>]+>/g, "")).join("\n");
+  const text = slides.map((s) => decode(files[s]!).replace(/<\/a:p>/g, "\n").replace(/<[^>]+>/g, "")).join("\n");
   return { words: words(text.replace(/&amp;/g, "&")), headings: slides.length };
 }
 

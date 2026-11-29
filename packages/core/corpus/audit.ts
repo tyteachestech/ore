@@ -36,13 +36,13 @@ function split(body: string): { prose: string[]; code: string[][] } {
   for (const line of body.split("\n")) {
     const m = line.match(/^\s*(`{3,}|~{3,})/);
     if (open) {
-      if (m && m[1][0] === fence[0] && m[1].length >= fence.length && !line.trim().slice(m[1].length).trim()) {
+      if (m && m[1]![0] === fence[0] && m[1]!.length >= fence.length && !line.trim().slice(m[1]!.length).trim()) {
         code.push(open);
         open = null;
       } else open.push(line);
     } else if (m) {
       open = [];
-      fence = m[1];
+      fence = m[1]!;
     } else prose.push(line);
   }
   if (open) code.push(open);
@@ -63,7 +63,7 @@ export function fingerprint(meta: Record<string, unknown>, body: string): Finger
     words: w.length,
     headings: prose.flatMap((l) => {
       const m = l.match(HEADING);
-      return m ? [`${m[1]} ${m[2].trim()}`] : [];
+      return m ? [`${m[1]} ${m[2]!.trim()}`] : [];
     }),
     code: code.length,
     tables: prose.filter((l, i) => /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(l) && i > 0).length,
@@ -130,7 +130,7 @@ function order(orig: string[], doc: string[]): { found: number; inOrder: number 
     let hi = tails.length;
     while (lo < hi) {
       const mid = (lo + hi) >> 1;
-      if (tails[mid] < p) lo = mid + 1;
+      if (tails[mid]! < p) lo = mid + 1;
       else hi = mid;
     }
     tails[lo] = p;
@@ -174,12 +174,19 @@ export function audit(meta: Record<string, unknown>, body: string, dir?: string,
   if (codeLike.length >= 2) flag("heading-looks-like-code", `${codeLike.length}: “${codeLike.slice(0, 2).join("”, “")}”`);
   // A paragraph taken for a heading.
   const long = headings.filter((h) => words(h).length > 25);
-  if (long.length) flag("heading-is-a-paragraph", `${long.length}: “${long[0].slice(0, 90)}…”`);
+  if (long.length) flag("heading-is-a-paragraph", `${long.length}: “${long[0]!.slice(0, 90)}…”`);
   const blocks = prose.join("\n").split(/\n\s*\n/).filter((b) => b.trim()).length;
   if (headings.length > 20 && headings.length / blocks > 0.35) flag("headings-flood", `${headings.length} headings in ${blocks} blocks`);
   if (!headings.length && fp.words > 8000 && !/video|podcast|audio/.test(fp.type)) flag("no-outline", `${fp.words} words, no headings`);
   const empty = headings.length > 3 && prose.join("\n").split(/^#{1,6} .*$/m).slice(1, -1).filter((s) => !s.trim()).length;
   if (empty && empty > headings.length * 0.5 && empty > 5) flag("empty-sections", `${empty} of ${headings.length} headings have nothing under them`);
+  // A chapter's number and its title set as two headings, one under the other (#614).
+  const nonblank = prose.filter((l) => l.trim());
+  const halves = nonblank.filter((l, i) => /^(?:(?:chapter|part|book)\s+)?(?:\d+|[ivxlc]+)\.?$/i.test(l.match(HEADING)?.[2]?.trim() ?? "") && HEADING.test(nonblank[i + 1] ?? ""));
+  if (halves.length >= 2) flag("heading-split-in-two", `${halves.length}: “${halves.slice(0, 2).map((l) => l.replace(/^#+\s*/, "")).join("”, “")}”`);
+  // A label set as a heading ("Original story:").
+  const labels = headings.filter((h) => /:$/.test(h));
+  if (labels.length >= 3) flag("heading-is-a-label", `${labels.length}: “${labels.slice(0, 2).join("”, “")}”`);
   const repeated = new Map<string, number>();
   for (const h of headings) repeated.set(h, (repeated.get(h) ?? 0) + 1);
   const most = [...repeated].sort((a, b) => b[1] - a[1])[0];
@@ -200,13 +207,13 @@ export function audit(meta: Record<string, unknown>, body: string, dir?: string,
   // Paragraphs cut at line ends: a block that stops mid-sentence and a next one starting lower case.
   const paras = text.split(/\n\s*\n/).map((p) => p.trim()).filter((p) => p && !/^(?:#|\||!\[|[-*+>]|\d+[.)]|\$\$)/.test(p));
   let cut = 0;
-  for (let i = 1; i < paras.length; i++) if (/[\p{Ll},]$/u.test(paras[i - 1]) && /^\p{Ll}/u.test(paras[i])) cut++;
+  for (let i = 1; i < paras.length; i++) if (/[\p{Ll},]$/u.test(paras[i - 1]!) && /^\p{Ll}/u.test(paras[i]!)) cut++;
   if (paras.length > 20 && cut > Math.max(5, paras.length * 0.08)) flag("paragraphs-cut", `${cut} of ${paras.length} paragraphs end mid-sentence and the next goes on`);
   // The same long paragraph again and again: a running head or a page footer kept as text.
   const seen = new Map<string, number>();
   for (const p of paras) if (p.length > 25 && p.length < 400) seen.set(p, (seen.get(p) ?? 0) + 1);
   const dup = [...seen].filter(([, n]) => n >= 4).sort((a, b) => b[1] - a[1]);
-  if (dup.length) flag("line-repeated", `${dup.length}, most “${dup[0][0].slice(0, 70)}” ×${dup[0][1]}`);
+  if (dup.length) flag("line-repeated", `${dup.length}, most “${dup[0]![0].slice(0, 70)}” ×${dup[0]![1]}`);
   // Tables whose rows don't line up.
   let ragged = 0;
   for (const t of text.split(/\n[ \t]*\n/).filter((b) => /^\s*\|.*\|\s*$/m.test(b))) {
@@ -217,7 +224,7 @@ export function audit(meta: Record<string, unknown>, body: string, dir?: string,
   if ((text.match(/\$\$/g) ?? []).length % 2) flag("math-unclosed", "an odd number of $$");
   // Pictures the doc shows that aren't in the source's folder.
   if (dir) {
-    const missing = [...text.matchAll(/!\[[^\]]*\]\(([^)\s]+)/g)].map((m) => m[1]).filter((p) => !/^[a-z]+:/i.test(p) && !existsSync(join(dir, decoded(p))));
+    const missing = [...text.matchAll(/!\[[^\]]*\]\(([^)\s]+)/g)].map((m) => m[1]!).filter((p) => !/^[a-z]+:/i.test(p) && !existsSync(join(dir, decoded(p))));
     if (missing.length) flag("picture-missing", `${missing.length}: ${missing[0]}`);
   }
   // Code blocks that are prose, or empty.
