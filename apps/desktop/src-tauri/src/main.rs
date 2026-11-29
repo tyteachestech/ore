@@ -240,6 +240,10 @@ fn launchctl(args: &[&str]) -> Result<(), String> {
 /// Installs the reminder's LaunchAgent for "HH:MM", or removes it for None or "".
 #[tauri::command]
 fn set_reminder(time: Option<String>) -> Result<(), String> {
+    // The nightly test build runs on a scratch library beside the app he uses: his reminder stays his.
+    if cfg!(feature = "webdriver") {
+        return Ok(());
+    }
     let plist = reminder_plist();
     let plist_str = plist.display().to_string();
     if plist.exists() {
@@ -279,6 +283,9 @@ const LOGIN_LABEL: &str = "com.tylerpoelking.ore.login";
 fn login_item(on: Option<bool>) -> Result<bool, String> {
     let plist = home().join("Library/LaunchAgents").join(format!("{LOGIN_LABEL}.plist"));
     let Some(on) = on else { return Ok(plist.exists()) };
+    if cfg!(feature = "webdriver") {
+        return Ok(false); // the nightly test build never opens at login
+    }
     if !on {
         let _ = fs::remove_file(&plist);
         return Ok(false);
@@ -746,8 +753,14 @@ fn main() {
     }
     #[cfg(target_os = "macos")]
     spelling_on();
+    #[cfg(not(feature = "webdriver"))]
     refresh_reminder();
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // The nightly pass's test build (docs/guides/nightly.md): a WebDriver server inside the app, which starts only
+    // when TAURI_WEBDRIVER_PORT is set. The app he uses is built without it.
+    #[cfg(feature = "webdriver")]
+    let builder = builder.plugin(tauri_plugin_wdio_webdriver::init());
+    builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
