@@ -1260,7 +1260,7 @@ journey("phone: while he types in the note beside a source, its highlights' tint
   await until("the tints are back once he leaves the field", async () => (await tints()) > 0);
 }, "phone");
 
-journey("phone: while he types in the note, the source's text a page away is out of the page, its place kept; it is back when he leaves the field (F-new-shelve-source)", async (page) => {
+journey("phone: while he types in the note, the source's text a page away is out of the page, its place kept; it is back when he leaves the field (F922)", async (page) => {
   // His recording: in his 638 KB book each letter in the note took half a second to land. WebKit does work over the
   // whole source on every key while its text is in the page, though a page away off screen: 350 ms a key beside that
   // book in cloud WebKit, 20 ms with its text out of the page. The lag shows only in WebKit on a long source; this holds the cause.
