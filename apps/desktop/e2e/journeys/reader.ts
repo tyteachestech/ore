@@ -882,7 +882,7 @@ journey("a recording: a finger's scroll away from the spoken line stops followin
     // The text size is kept for every later journey: put it back as it was.
     await page.evaluate((size) => (size === null ? localStorage.removeItem("ore.size") : localStorage.setItem("ore.size", size)), size);
   }
-});
+}, "chromium"); // Chromium: a desktop WebKit page can't make a Touch to send
 
 journey("a playing source takes YouTube's K J L beside Space and the arrows: K plays and pauses, J back 15 s, L on 30 s, never from a field (D195)", async (page) => {
   await openSource(page, "Lecture 4");
@@ -2191,7 +2191,7 @@ journey("code in a source: its parts are coloured without rewrapping the text, C
     await ore("archive", made.id).catch(() => {});
     rmSync(dir, { recursive: true, force: true });
   }
-});
+}, "chromium"); // Chromium: Playwright can grant the clipboard only there
 
 journey("a long table keeps its header row in view down it and its first column across it, inside its own box (D305)", async (page) => {
   const dir = mkdtempSync(join(tmpdir(), "ore-table-"));
@@ -2244,7 +2244,7 @@ journey("side panel tabs: a click glides the pill to the new tab, a key moves it
   await page.keyboard.press("n");
   await until("N moved the tab", async () => (await page.getByRole("tab", { name: "Source note" }).getAttribute("aria-selected")) === "true");
   if (await page.locator(".seg-ghost").count()) throw new Error("a key glided the pill: keys land at once");
-});
+}, "chromium"); // Chromium: the frame times are read over its DevTools session
 
 journey("original: a PowerPoint deck's Original tab shows the slide itself, follows the slide being read, and ‹ › turn to another (D307)", async (page) => {
   const made = (await ore("add", join(FIXTURES, "deck.pptx"), "--no-enrich")) as { id: string };

@@ -26,6 +26,24 @@ const watchTyping = (doc: Document) => {
 };
 if (typeof document !== "undefined") watchTyping(document);
 
+/** The field he is in drops its own undo run at the app's step, so its ⌘Z can only take back typing done after
+ *  it. WebKit undoes a whole run as one: a filter typed before he ticked a skill went with the letter typed after,
+ *  the field never came back to what it held at the tick, and ⌘Z never reached the tick (F942). A
+ *  field forgets its run when its value is set to something else (seen in WebKit and Chromium, input and textarea). */
+function forgetTyping() {
+  const t = typeof document === "undefined" ? null : (document.activeElement as HTMLInputElement | null);
+  if (!t || (t.tagName !== "INPUT" && t.tagName !== "TEXTAREA") || t.hasAttribute("data-app-undo")) return;
+  try {
+    const [from, to, way] = [t.selectionStart, t.selectionEnd, t.selectionDirection];
+    const held = t.value;
+    t.value = held + " "; // a set to the same value is skipped, and the run lives on
+    t.value = held;
+    if (from !== null && to !== null) t.setSelectionRange(from, to, way ?? undefined);
+  } catch {
+    // A field with no caret to put back (a number, a date) keeps its value all the same.
+  }
+}
+
 /** Whether ⌘Z in `el` is its own typing undo rather than the app's. */
 export function ownsUndo(el: EventTarget | null): boolean {
   const t = el as HTMLElement | null;
@@ -101,6 +119,7 @@ export class History {
   /** A new step; anything undone before it can no longer be redone. */
   push(step: Step) {
     stepAt = ++tick;
+    forgetTyping();
     this.past = [...this.past.slice(1 - LIMIT), step];
     this.future = [];
     this.onChange?.();

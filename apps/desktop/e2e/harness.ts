@@ -198,6 +198,10 @@ async function open(url: string, engine: Engine): Promise<Page> {
   // A fetch WebKit refused "due to access control checks" also names the ore calls in flight then (F749).
   const of = running;
   page.on("pageerror", async (e) => {
+    // WebKit reports this at the window where Chromium only logs it: a ResizeObserver that changed a size it
+    // watches is called again a frame later, by the standard. Nothing is lost and nothing shows. Reopen if a
+    // screen is seen settling over several frames.
+    if (/^ResizeObserver loop completed with undelivered notifications/.test(e.message)) return;
     const calls = /access control/.test(e.message) ? await page.evaluate(() => JSON.stringify((window as unknown as { __ORE_INFLIGHT?: string[] }).__ORE_INFLIGHT)).catch(() => "page closed") : "";
     errors.push(`${of}: ${e.message}${calls ? ` (in flight: ${calls})` : ""}`);
   });
@@ -381,8 +385,11 @@ export let running = "";
 export const browser = await chromium.launch();
 
 /** The Mac app runs in WebKit (WKWebView), not Chromium: a journey about what only WebKit does (its native
- *  undo in a text field) runs there, in a browser launched the first time one needs it. "phone" is the iPhone
- *  build in WebKit with touch (openPhone). */
+ *  undo in a text field) says "webkit". `ORE_E2E_MAC=webkit` runs every Mac journey there, which is how a field's
+ *  ⌘Z that never came back to the app was found (F942); the ones that say "chromium" need something
+ *  Playwright does only there (grant the clipboard, a DevTools session). WebKit is not the default yet: on CI's
+ *  runners each whole run in it failed a few journeys on timeouts, different ones each time
+ *  (F943). "phone" is the iPhone build in WebKit with touch (openPhone). */
 type Engine = "chromium" | "webkit" | "phone";
 
 let safari: Browser | undefined;
@@ -400,7 +407,7 @@ const journeys: [name: string, run: (page: Page) => Promise<void>, engine: Engin
 let file = "";
 export const from = (name: string) => void (file = name);
 
-export const journey = (name: string, run: (page: Page) => Promise<void>, engine: Engine = "chromium") => void journeys.push([name, run, engine, file]);
+export const journey = (name: string, run: (page: Page) => Promise<void>, engine: Engine = process.env.ORE_E2E_MAC === "webkit" ? "webkit" : "chromium") => void journeys.push([name, run, engine, file]);
 
 export const TESTING = "The Testing Effect: Why Retrieval Beats Rereading";
 

@@ -298,6 +298,13 @@ journey("note / menu at the bottom of a long note: it opens above the line, insi
     const v = page.viewportSize()!;
     if (b.y < 0 || b.x < 0 || b.y + b.height > v.height + 0.5 || b.x + b.width > v.width + 0.5) throw new Error(`${what}: it runs out of the ${v.width}×${v.height} window at ${JSON.stringify(b)}`);
   };
+  // The caret's line: WebKit gives a collapsed range on an empty line no box, so its block's is read instead.
+  const caretBox = () =>
+    page.evaluate(() => {
+      const r = getSelection()!.getRangeAt(0);
+      const b = r.getClientRects()[0] ?? (r.startContainer instanceof Element ? r.startContainer : r.startContainer.parentElement!).getBoundingClientRect();
+      return { top: b.top, bottom: b.bottom, left: b.left };
+    });
   const onInMenu = async (what: string) => {
     const on = page.locator(".note-menu-row.on");
     const [m, r] = [(await menu.boundingBox())!, (await on.boundingBox())!];
@@ -314,7 +321,7 @@ journey("note / menu at the bottom of a long note: it opens above the line, insi
   await page.keyboard.type("/");
   await menu.waitFor();
   await inside("at the bottom of the note");
-  const caret = await page.evaluate(() => getSelection()!.getRangeAt(0).getBoundingClientRect().top);
+  const caret = (await caretBox()).top;
   if ((await menu.boundingBox())!.y > caret) throw new Error("with no room under the line the menu should open above it");
   // Narrowing the list keeps it inside and by the line; a row is still a click away.
   await page.keyboard.type("quo");
@@ -328,12 +335,11 @@ journey("note / menu at the bottom of a long note: it opens above the line, insi
   await page.setViewportSize({ width: 1280, height: 500 });
   await frames();
   for (let i = 0; i < 16; i++) await page.keyboard.press("ArrowUp"); // up the empty lines, with the note's end below
-  await page.evaluate(() => {
-    const r = getSelection()!.getRangeAt(0).getBoundingClientRect();
+  await page.evaluate((top) => {
     let pane = document.querySelector(".note-editor")!.parentElement;
     while (pane && !/auto|scroll/.test(getComputedStyle(pane).overflowY)) pane = pane.parentElement;
-    pane!.scrollTop += r.top - 140;
-  });
+    pane!.scrollTop += top - 140;
+  }, (await caretBox()).top);
   await page.keyboard.type("/");
   await menu.waitFor();
   await inside("in a 500px window");
@@ -347,8 +353,10 @@ journey("note / menu at the bottom of a long note: it opens above the line, insi
   await onInMenu("after the window shrinks");
   // Its line scrolled out of the note's panel: the menu goes with it rather than hang at the window's
   // edge; typing still filters it, and it is back by the line when the line is.
-  const line = await page.evaluate(() => { const r = getSelection()!.getRangeAt(0).getBoundingClientRect(); return { x: r.left, y: r.top }; });
-  await page.mouse.move(line.x + 40, line.y + 120);
+  const line = await caretBox().then((r) => ({ y: r.top }));
+  // The wheel turns over the note beside the menu: over the menu it would scroll the menu's own list.
+  const beside = (await menu.boundingBox())!;
+  await page.mouse.move(beside.x + beside.width + 30, line.y + 120);
   await page.mouse.wheel(0, 300);
   await frames();
   await frames();
@@ -360,9 +368,14 @@ journey("note / menu at the bottom of a long note: it opens above the line, insi
   await menu.waitFor();
   await inside("its line scrolled back");
   if ((await page.locator(".note-menu-row").allInnerTexts()).map((r) => r.split("\n")[0]).join() !== "Divider") throw new Error("typing while it was hidden did not filter it");
-  const back = await page.evaluate(() => getSelection()!.getRangeAt(0).getBoundingClientRect());
-  const mb = (await menu.boundingBox())!;
-  if (Math.abs(mb.y - back.bottom) > 8 && Math.abs(mb.y + mb.height - back.top) > 8) throw new Error(`the menu came back away from its line (${mb.y}..${mb.y + mb.height}, line ${back.top}..${back.bottom})`);
+  // Read once the scroll has come to rest: WebKit's wheel is still moving the note a frame or two after the menu shows.
+  let where = "";
+  await until("the menu is back by its line", async () => {
+    const back = await caretBox();
+    const mb = (await menu.boundingBox())!;
+    where = `${mb.y}..${mb.y + mb.height}, line ${back.top}..${back.bottom}`;
+    return Math.abs(mb.y - back.bottom) <= 8 || Math.abs(mb.y + mb.height - back.top) <= 8;
+  }).catch((e) => { throw new Error(`${(e as Error).message} (menu ${where})`); });
   await page.keyboard.press("Escape");
   // The format bar on words at the right edge of the window stays inside it, and again when the window narrows.
   await page.setViewportSize({ width: 1280, height: 900 });
@@ -1200,7 +1213,7 @@ journey("diagram: a drawn box is selected under Select, Enter right after waits 
   await page.keyboard.type("strengthens");
   await page.keyboard.press("Enter");
   await until("the arrow is labelled", async () => (await page.locator(".diagram .draw-canvas > g text").allTextContents()).join("").includes("strengthens"));
-});
+}, "chromium"); // Chromium: Playwright can grant the clipboard only there
 
 journey("diagram: a selected box's + makes the next linked node, and an elbow's middle drags and stays", async (page) => {
   await openSource(page, TESTING);

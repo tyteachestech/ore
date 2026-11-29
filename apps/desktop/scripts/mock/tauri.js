@@ -17,6 +17,9 @@ window.__copy = async (text) => {
   window.__emit("tauri://focus");
   await new Promise((r) => setTimeout(r, 50));
 };
+// The page is going (a reload, a close): a write sent from here on must outlive it (see keepalive below).
+let going = false;
+for (const t of ["pagehide", "beforeunload"]) addEventListener(t, () => (going = true), true);
 const held = [];
 Object.defineProperty(window, "__ORE_HELD", { get: () => held.map((h) => h.key) });
 window.__ORE_RELEASE = (key) => {
@@ -44,7 +47,11 @@ async function ore(args) {
   }
   const port = window.__ORE_BRIDGE || 1421;
   // As the real app reports a missing `ore`: say what is down and how to start it, not "Failed to fetch".
-  const r = await fetch("http://localhost:" + port + "/ore", { method: "POST", body: JSON.stringify({ args: args.args, stdin: args.stdin ?? null, job: args.job ?? null, now: Date.now() }) }).catch(() => {
+  // keepalive: a write sent as the page goes (a note's last words, flushKept) still reaches the bridge, as the real
+  // shell's does; without it WebKit drops a request begun in pagehide. Only then, and only a small one: browsers
+  // cap keepalive at 64 KB over every such request still out.
+  const body = JSON.stringify({ args: args.args, stdin: args.stdin ?? null, job: args.job ?? null, now: Date.now() });
+  const r = await fetch("http://localhost:" + port + "/ore", { method: "POST", body, keepalive: going && new TextEncoder().encode(body).length < 16_000 }).catch(() => {
     throw `The mock bridge isn’t answering on port ${port}. Start it: PORT=${port} bun scripts/mock/bridge.ts`;
   });
   const j = await r.json();

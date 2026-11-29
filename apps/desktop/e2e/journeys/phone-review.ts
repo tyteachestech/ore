@@ -77,7 +77,8 @@ journey("phone: a skill's header is one line of its rocks in the order they grow
   if (!/^\d+$/.test(got.end ?? "")) throw new Error(`the line ends in "${got.end}", not the cut count`);
   if (got.wide > 390) throw new Error(`the page scrolls sideways: ${got.wide}`);
   const note = (await page.locator(".phone-skill .phone-note-row").boundingBox())!.y;
-  if (note > 190) throw new Error(`Your note starts at ${Math.round(note)} pt: the header takes too much room`);
+  // 200 pt since the name and goal line became 44 pt rows of their own (Tyler 2026-11-29, F941); it was under 190.
+  if (note > 204) throw new Error(`Your note starts at ${Math.round(note)} pt: the header takes too much room`);
 }, "phone");
 
 journey("phone: Review's confidence labels stay in their buttons at the largest text, and Open in source is a 44 pt tap (F100, F101)", async (page) => {

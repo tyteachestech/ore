@@ -128,7 +128,8 @@ journey("⌘K: New skill… opens the sidebar's name field at the top, in no col
   const name = '[aria-label="New skill name"]';
   await until("the new skill field has the caret", () => hasCaret(page, name));
   const first = page.locator(".sidebar .side-section").first();
-  if ((await first.getAttribute("aria-label")) !== "Other") throw new Error("the skills in no collection are not at the top");
+  // Until the skills load the sidebar has one group, "Skills": WebKit reaches here before they have.
+  await until("the skills in no collection are at the top", async () => (await first.getAttribute("aria-label")) === "Other");
   await first.locator(name).waitFor();
   if (await page.getByRole("dialog", { name: "Command palette" }).count()) throw new Error("the palette stayed open");
   await page.keyboard.press("Escape");

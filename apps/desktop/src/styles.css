@@ -3310,7 +3310,14 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 .phone .phone-skill :is(.skill-importance, .skill-goal, .skill-name button, .head-tab-btn) { position: relative; }
 .phone .phone-skill :is(.skill-importance, .skill-goal, .skill-name button, .head-tab-btn)::after { content: ""; position: absolute; inset: -8px; }
 /* Taller than wide: doubled to outweigh the `.skill-name button` in the list above. */
-.phone .phone-skill :is(.skill-goal.skill-goal, .head-tab-btn.head-tab-btn)::after { inset: -10px -4px; }
+.phone .phone-skill .head-tab-btn.head-tab-btn::after { inset: -10px -4px; }
+/* The head's name and goal line are 44 pt rows of their own (Tyler 2026-11-29, F941): stacked closer, each one's
+   unseen margin took taps from the next. */
+.phone .phone-skill :is(.skill-name button, .skill-goal) { min-height: 44px; }
+.phone .phone-skill :is(.skill-name.skill-name button, .skill-goal.skill-goal)::after { inset: 0 -4px; }
+.phone .phone-skill .skill-goal-row { margin-top: 0; }
+.phone .phone-skill .skill-goal-row .pill-btn { position: relative; }
+.phone .phone-skill .skill-goal-row .pill-btn::after { content: ""; position: absolute; inset: -10px 0; }
 .phone .phone-back { min-height: 44px; }
 .phone .reader-tools { top: -44px; right: 4px; }
 .phone .reader-tools button { min-width: 44px; min-height: 44px; }
