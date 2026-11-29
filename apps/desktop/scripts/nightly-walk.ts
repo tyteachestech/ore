@@ -22,10 +22,18 @@ const gone = (sel) => until("no " + sel, () => !seen(sel));
 export const MAC_WALK: { name: string; go: string }[] = [
   { name: "home", go: `await click(".sidebar .side-main", /^Home/); await until("Home", () => seen(".home-today"));` },
   { name: "all-sources", go: `await click(".sidebar .side-main", /^All sources/); await until("the list", () => seen("main .row"));` },
-  { name: "source", go: `await click("main .row", /The Testing Effect/); await until("the source", () => seen(".doc-head"));` },
+  // The app keeps the side panel and its tab between launches, and so between nights: each of these two sets both.
+  {
+    name: "source",
+    go: `await click("main .row", /The Testing Effect/); await until("the source", () => seen(".doc-head"));
+      const hide = seen('button[aria-label="Hide side panel"]'); if (hide) hide.click(); await gone("aside.mynotes");`,
+  },
   {
     name: "source-side-panel",
-    go: `const b = seen('button[aria-label="Show side panel"]'); if (b) b.click(); await until("the side panel", () => seen('[role="tab"]', /Collected/));`,
+    go: `await click('button[aria-label="Show side panel"]');
+      // A Radix tab is chosen on mousedown, not click.
+      (await until("the Collected tab", () => seen('[role="tab"]', /Collected/))).dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
+      await until("the Collected panel", () => seen('aside.mynotes[aria-label="Collected"]'));`,
   },
   { name: "skill", go: `await click(".sidebar .side-main", /^Learning/); await until("the skill's page", () => seen(".skill-hero"));` },
   {
