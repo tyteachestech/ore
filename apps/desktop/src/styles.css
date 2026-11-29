@@ -684,7 +684,8 @@ body:has(aside.tutor:not(.float)) .toasts { max-width: min(70vw, calc(100vw - va
 .reader { position: relative; flex: 1; min-height: 0; display: flex; }
 .reader-pane { position: relative; flex: 1; min-width: 0; height: 100%; display: flex; }
 .reader-scroll { flex: 1; min-width: 0; height: 100%; overflow-x: hidden; overflow-y: auto; overscroll-behavior: none; }
-.reader-scroll:focus-visible { outline: none; }
+/* A page that takes focus so keys and VoiceOver land on it (the note's page on the phone, Reader.tsx) is not a control: no ring round it (F-new-note-focus-frame). */
+.reader-scroll:focus-visible, .mynotes-text:focus-visible { outline: none; }
 .page { position: relative; max-width: calc(var(--measure) + 64px); margin: 0 auto; padding: 28px 32px 40vh; }
 /* The reader centres the reading column in its pane at every width, side panel open or not; the
    left padding (the video's timestamp gutter) hangs outside the centred column. Chapter recall
