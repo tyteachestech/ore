@@ -180,6 +180,13 @@ export function audit(meta: Record<string, unknown>, body: string, dir?: string,
   if (!headings.length && fp.words > 8000 && !/video|podcast|audio/.test(fp.type)) flag("no-outline", `${fp.words} words, no headings`);
   const empty = headings.length > 3 && prose.join("\n").split(/^#{1,6} .*$/m).slice(1, -1).filter((s) => !s.trim()).length;
   if (empty && empty > headings.length * 0.5 && empty > 5) flag("empty-sections", `${empty} of ${headings.length} headings have nothing under them`);
+  // A chapter's number and its title set as two headings, one under the other (#614).
+  const nonblank = prose.filter((l) => l.trim());
+  const halves = nonblank.filter((l, i) => /^(?:(?:chapter|part|book)\s+)?(?:\d+|[ivxlc]+)\.?$/i.test(l.match(HEADING)?.[2]?.trim() ?? "") && HEADING.test(nonblank[i + 1] ?? ""));
+  if (halves.length >= 2) flag("heading-split-in-two", `${halves.length}: “${halves.slice(0, 2).map((l) => l.replace(/^#+\s*/, "")).join("”, “")}”`);
+  // A label set as a heading ("Original story:").
+  const labels = headings.filter((h) => /:$/.test(h));
+  if (labels.length >= 3) flag("heading-is-a-label", `${labels.length}: “${labels.slice(0, 2).join("”, “")}”`);
   const repeated = new Map<string, number>();
   for (const h of headings) repeated.set(h, (repeated.get(h) ?? 0) + 1);
   const most = [...repeated].sort((a, b) => b[1] - a[1])[0];
