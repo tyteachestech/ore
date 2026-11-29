@@ -1955,8 +1955,9 @@ button.try-stone:hover .stone { opacity: 1; }
 /* D361: hidden, one veil over the source blurs it past reading. The blur spreads from the eye
    (--veil-x/y, HideVeil.tsx) to the farthest corner and draws back into it; the stops are shares of that
    distance, so a resized window stays covered. On Tyler's Mac the veil's blur stayed over the whole page with the mask at 0%
-   (F-new-unhide-veil: the text never came back), so the mask can't be what takes it off, so a circle clip (--veil-r, the same
-   reach in px) carries the spread there, and a shown source hides the veil outright once it has drawn back. */
+   (F-new-unhide-veil: the text never came back). The mask can't be what takes it off, so a circle clip carries the spread
+   too (200vmax reaches past any corner, so at every frame it is wider than the mask's soft edge), and a shown source hides
+   the veil outright once it has drawn back. */
 @property --veil { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
 .reader-pane.hidden-src .reader-scroll { pointer-events: none; user-select: none; -webkit-user-select: none; }
 .hide-veil {
@@ -1969,7 +1970,7 @@ button.try-stone:hover .stone { opacity: 1; }
   transition: --veil var(--t-4) var(--ease-out), clip-path var(--t-4) var(--ease-out), visibility 0s linear var(--t-4);
 }
 .hide-veil.on {
-  --veil: 118%; clip-path: circle(var(--veil-r, 150vmax) at var(--veil-x, 100%) var(--veil-y, 0px)); visibility: visible;
+  --veil: 118%; clip-path: circle(200vmax at var(--veil-x, 100%) var(--veil-y, 0px)); visibility: visible;
   transition-duration: var(--t-moment), var(--t-moment), 0s; transition-delay: 0s;
 }
 /* A picture's or a diagram's big shapes would show through the blur, so they dim and blur further under it (not the app's own
