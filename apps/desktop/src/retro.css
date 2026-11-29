@@ -75,7 +75,7 @@
 .doc-head h1, .doc-opening h1, .doc-head .title-edit { font-family: var(--font-serif); letter-spacing: 0; }
 /* Settings › Reading font (D151): Geist for the text and title instead of the serif. */
 :root[data-font="geist"] .doc, :root[data-font="geist"] .doc-head h1, :root[data-font="geist"] .doc-opening h1, :root[data-font="geist"] .doc-head .title-edit { font-family: "Geist", var(--font); }
-.sidebar { border-right: 1px solid var(--border); }
+.sidebar { border-right: 1px solid var(--border); /* edge: pane */ }
 /* The open row's 8-bit menu arrow in the left gutter (SideCursor.tsx); quieter inside a source, as the row is. */
 .sidebar:not(.peek) { position: relative; }
 .side-cursor { position: absolute; top: 0; left: 1px; fill: var(--paper); pointer-events: none; z-index: 1; }
@@ -93,7 +93,7 @@
 .skill-card { border: 0; border-radius: 0; box-shadow: none; background: transparent; padding: 0; }
 .skill-note { padding: 0; }
 .skill-col { gap: 36px; }
-.skill-card .card-head { box-sizing: content-box; margin-bottom: 14px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+.skill-card .card-head { box-sizing: content-box; margin-bottom: 14px; padding-bottom: 6px; border-bottom: 1px solid var(--border); /* edge: shelf */ }
 
 /* Home is an open page (Style rules: one level of boxes): sections are a label set apart by space (D329), skills are rows. */
 .home-today, .home-cont, .home-skill { border-radius: 0; box-shadow: none; background: transparent; border: 0; }
@@ -124,9 +124,9 @@
 .head-tabs-list { display: contents; }
 .head-tab, .head-tab-after { display: flex; align-items: center; height: 34px; margin-bottom: -1px; border: 1px solid transparent; border-bottom: 0; border-radius: 8px 8px 0 0; }
 /* The open tab's ▾ is its right end: the tab's outline carries on around it. */
-.head-tab-after { margin-left: -2px; padding-right: 4px; border-color: var(--border); border-left: 0; border-top-left-radius: 0; background: var(--bg); }
+.head-tab-after { margin-left: -2px; padding-right: 4px; border-color: var(--border); /* edge: tab */ border-left: 0; border-top-left-radius: 0; background: var(--bg); }
 .head-tabs.with-after .head-tab.on { border-right: 0; border-top-right-radius: 0; padding-right: 0; }
-.head-tab.on { border-color: var(--border); background: var(--bg); padding-right: 4px; }
+.head-tab.on { border-color: var(--border); /* edge: tab */ background: var(--bg); padding-right: 4px; }
 .head-tabs, .head-tab.on { flex: none; } /* the search gives way in a narrow window, never the open tab's name */
 .head-tab-btn { display: flex; align-items: center; height: 100%; padding: 0 7px; border-radius: 7px 7px 0 0; color: var(--faint); }
 .head-tab.on .head-tab-btn { padding: 0 8px 0 10px; cursor: default; }
@@ -140,7 +140,7 @@
 [data-tone="done"] .card-icon { color: var(--c-green); }
 [data-tone="archived"] .card-icon { color: var(--muted); }
 .head-tab-after .view-menu { width: 22px; height: 22px; margin: 0; padding: 0; justify-content: center; }
-.list-bar { margin: 0 max(22px, calc((100% - 1120px) / 2)) 6px; padding: 6px 0 0; border-bottom: 1px solid var(--border); }
+.list-bar { margin: 0 max(22px, calc((100% - 1120px) / 2)) 6px; padding: 6px 0 0; border-bottom: 1px solid var(--border); /* edge: shelf */ }
 .list-bar > :not(.head-tabs) { margin-bottom: 4px; }
 /* The grow is for a click (the tab list carries data-grow from a pointer press); keys switch at once. */
 @media (prefers-reduced-motion: no-preference) {
@@ -187,12 +187,12 @@
 
 /* Selection in lists: neutral grey with a white bar on the left edge. */
 .row.on, .row.sel { box-shadow: inset 2px 0 0 var(--paper); }
-.list:focus-visible .row.on { box-shadow: inset 2px 0 0 var(--paper), inset 0 0 0 1px rgba(255, 255, 255, 0.28); }
+.list:focus-visible .row.on { box-shadow: inset 2px 0 0 var(--paper), inset 0 0 0 1px rgba(255, 255, 255, 0.28); /* edge: focus */ }
 
 /* Review: what he picked is inverted, paper white with ink text (Playdate), on a hard 3px lip. */
 .review-rate button, .quiz-sure button { font-family: var(--mono); font-weight: 500; letter-spacing: 0.04em; }
 .review-rate button.suggested, .review-rate button.suggested:hover:not(:disabled),
-.quiz-sure button[aria-checked="true"] { background: var(--paper); color: var(--ink); border-color: var(--paper); box-shadow: 0 3px 0 #6b6a66; filter: none; }
+.quiz-sure button[aria-checked="true"] { background: var(--paper); color: var(--ink); border-color: transparent; box-shadow: 0 3px 0 #6b6a66; filter: none; }
 .pick-row[aria-checked="true"] .pick-box { background: var(--paper); color: var(--ink); box-shadow: 0 2px 0 #6b6a66; }
 
 /* The skill badge: a matte tile in the skill's colour, no outline (Tyler, 2026-10-29), soft corners (D184). */
@@ -205,7 +205,6 @@
 .settings-group h2 { margin: 0; padding-bottom: 2px; font-family: var(--mono); letter-spacing: 0.06em; font-size: 12px; font-weight: 400; color: var(--muted); }
 .settings-card { background: transparent; border: 0; border-radius: 0; box-shadow: none; }
 .settings-row { padding: 14px 0; }
-.settings-sheet { border: 1px solid var(--border); }
 /* The shortcut list in Settings: groups are mono labels, the list sits on the page; the search stays a field. */
 .keys-editor.in-page .keys-head { border-radius: 0; }
 .keys-editor.in-page .keys-body { background: transparent; border: 0; border-radius: 0; box-shadow: none; padding: 0; }
@@ -249,7 +248,7 @@
 /* The highlight popup (Tyler's pick E of five structures, 2026-11-08, after round 3's grey key): the types are one
    segmented control (shadcn Tabs, as the reader's side panel) over the note: a ground track with a border edge, the
    picked type a raised pill with its icon in colour. The note field and the tools column keep no frames. */
-.popup { border: 1px solid var(--border); border-radius: 10px; padding: 8px; width: 360px; }
+.popup { border-radius: 10px; padding: 8px; width: 360px; }
 .intents .intent { flex: 1; gap: 5px; }
 .popup .field { border: 0; border-radius: 0; background: none; box-shadow: none; padding: 4px 8px; }
 .popup .field:focus { box-shadow: none; }
@@ -311,7 +310,7 @@
    (D369, Tyler's pick 2A of three, 2026-11-28: the menu had a border, a ring and a shadow all
    saying "I float"). Rows inside light one step brighter so they still show on the brighter fill. */
 :is(.popover, .panel, .reading-for-card, .pick-bar, .touch-highlight, .phone-tools, .tutor-mention) { border: 0; }
-.popover, .reading-for-card, .tutor-mention { background: var(--bg-float); --bg-hover: #303030; --bg-active: #363636; }
+.popover, .reading-for-card, .tutor-mention, .popup, .toast, .tip, .hint, .note-menu, .confirm, .quiz, .collected, .back-current, .outline-panel, .side-taken, .tutor-down, .tutor-sel, .skill-fan, .review-moment, .draw-quick, .draw-find, .listen-bar, .settings-sheet { background: var(--bg-float); --bg-hover: #303030; --bg-active: #363636; }
 
 /* The skill's icon stands inside its level ring (D370, Tyler's pick 4B of three, 2026-11-28): a
    tinted rounded tile behind an icon holds nothing, the ring says how far the level is. Home's rows keep their
