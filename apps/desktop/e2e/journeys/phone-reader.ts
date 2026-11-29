@@ -1260,6 +1260,28 @@ journey("phone: while he types in the note beside a source, its highlights' tint
   await until("the tints are back once he leaves the field", async () => (await tints()) > 0);
 }, "phone");
 
+journey("phone: while he types in the note, the source's text a page away is out of the page, its place kept; it is back when he leaves the field (F-new-shelve-source)", async (page) => {
+  // His recording: in his 638 KB book each letter in the note took half a second to land. WebKit does work over the
+  // whole source on every key while its text is in the page, though a page away off screen: 350 ms a key beside that
+  // book in cloud WebKit, 20 ms with its text out of the page. The lag shows only in WebKit on a long source; this holds the cause.
+  await phoneSource(page, TESTING);
+  const scroller = page.locator(".phone-reader .reader-scroll");
+  await scroller.evaluate((el) => el.scrollTo(0, 400));
+  const at = () => scroller.evaluate((el) => [el.scrollTop, el.querySelector(".doc")!.getBoundingClientRect().height]);
+  const before = await at();
+  const shown = () => page.locator(".phone-reader .doc").evaluate((d) => [...d.children].some((c) => getComputedStyle(c).display !== "none"));
+  await tap(page, page.locator(".phone-tools button").filter({ hasText: "Note" }));
+  await page.locator(".reader.noting").waitFor();
+  await until("focus is on the note", () => page.evaluate(() => !!document.activeElement?.closest(".mynotes")));
+  await until("the source's text is out of the page while the note has the keyboard", async () => !(await shown()));
+  // Its box keeps its height: the scroll, his place and Continue reading stay where they were.
+  const away = await at();
+  if (JSON.stringify(away) !== JSON.stringify(before)) throw new Error(`the source's scroll or height moved while its text was away: ${before} to ${away}`);
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+  await until("the text is back once he leaves the field", shown);
+  if ((await scroller.evaluate((el) => el.scrollTop)) !== before[0]) throw new Error("the source's place moved");
+}, "phone");
+
 journey("phone: Finish holds the questions it has no key points for: the recall is saved, they wait for the Mac, and the source stays in To read (F738)", async (page) => {
   // The phone asked them anyway: after an answer or "No idea" it said "Not checked here", with no key point or passage
   // to learn from (AI runs on the Mac, D78.3).

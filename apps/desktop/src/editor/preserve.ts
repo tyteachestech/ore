@@ -10,6 +10,19 @@ import { splitTags } from "./blocks";
 // original text (see `keepLines`).
 
 const parser = unified().use(remarkParse).use(remarkGfm);
+/** The last few texts parsed: every save parses the note as loaded and as the editor first wrote it, which don't
+ *  change while it is open, and in WebKit an 8,000-word note took 0.5 s to parse three times at each pause in his typing. */
+const parsed = new Map<string, ReturnType<typeof parser.parse>>();
+function parse(md: string) {
+  let tree = parsed.get(md);
+  if (!tree) {
+    tree = parser.parse(md);
+    if (parsed.size >= 6) parsed.delete(parsed.keys().next().value!);
+  }
+  parsed.delete(md);
+  parsed.set(md, tree);
+  return tree;
+}
 
 type Blocks = { text: string[]; gaps: string[]; types: string[] }; // gaps[0] before the first block, gaps[n] after the last
 
@@ -19,7 +32,7 @@ type Blocks = { text: string[]; gaps: string[]; types: string[] }; // gaps[0] be
 const isDef = (n: { type: string }) => n.type === "definition";
 
 function blocks(md: string): Blocks {
-  const nodes = parser.parse(md).children.filter((n) => !isDef(n));
+  const nodes = parse(md).children.filter((n) => !isDef(n));
   const text: string[] = [];
   const gaps: string[] = [];
   const types: string[] = [];
@@ -42,7 +55,7 @@ function blocks(md: string): Blocks {
 
 /** The link reference definitions of `md`, each as written. */
 function definitions(md: string): string[] {
-  return parser.parse(md).children.filter(isDef).map((n) => md.slice(n.position!.start.offset!, n.position!.end.offset!));
+  return parse(md).children.filter(isDef).map((n) => md.slice(n.position!.start.offset!, n.position!.end.offset!));
 }
 
 /** `out` with every definition of `original` it lost added at the end, where unedited blocks still find them. */

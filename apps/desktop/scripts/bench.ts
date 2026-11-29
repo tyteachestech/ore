@@ -143,6 +143,26 @@ const steps: [string, (page: Page) => Promise<Result>][] = [
     await page.keyboard.press("Meta+ArrowDown");
     return measure(page, () => page.keyboard.type("The spacing effect beats cramming, a lot", { delay: 0 }));
   }],
+  // As he writes: a word, then a pause, in a long note. Each pause runs the editor's report of the note (D38's
+  // `keepUnedited`, the save), so the step grows with the note when that work does: 2,000 words, about three times
+  // his longest note.
+  ["note: words and pauses, 2,000 words", async (page) => {
+    const words = Array.from({ length: 2000 }, (_, i) => (i % 12 === 11 ? "recall.\n\n- " : ["spacing", "retrieval", "the", "memory", "of", "a"][i % 6])).join(" ");
+    await page.keyboard.press("Enter");
+    await page.keyboard.insertText(words);
+    await measure(page, async () => {});
+    const res = await measure(page, async () => {
+      for (const w of ["Spacing", "beats", "cramming", "when", "the", "gaps", "grow", "longer"]) {
+        await page.keyboard.type(` ${w}`, { delay: 0 });
+        await page.waitForTimeout(300);
+      }
+    });
+    // Out again, so the library's note is as it was for the next round.
+    await page.keyboard.press("Meta+a");
+    await page.keyboard.press("Backspace");
+    await measure(page, async () => {});
+    return res;
+  }],
   ["⌘K search", async (page) => {
     await page.keyboard.press("Escape");
     await page.locator(".side-item").first().click();

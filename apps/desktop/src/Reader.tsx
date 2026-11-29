@@ -1570,6 +1570,24 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const questionsShown = p.notesOpen && !closedBook && sideTab === "questions";
   const originalShown = p.notesOpen && !closedBook && sideTab === "original";
   const panelShown = notesShown || questionsShown || originalShown;
+  /** iPhone: while he writes in the note, the source's text, a page away off screen, is out of the page; its box keeps its
+   *  height, so the scroll, his place and Continue reading stay put. WebKit otherwise did work over the whole text on every
+   *  key (not its layout or drawing): half a second a letter beside his 638 KB book, 350 ms in cloud WebKit against 20 ms.
+   *  Only once the note has slid over it, and back as he leaves the field (a swipe back blurs first). A recording or
+   *  video follows its words on the page, so that text stays. */
+  useEffect(() => {
+    const el = docEl.current;
+    if (!PHONE || !writing || !panelShown || !ready || video || !el) return;
+    const t = setTimeout(() => {
+      el.style.height = getComputedStyle(el).height;
+      el.classList.add("shelved");
+    }, 300); // --t-4, the slide
+    return () => {
+      clearTimeout(t);
+      el.classList.remove("shelved");
+      el.style.height = "";
+    };
+  }, [writing, panelShown, ready, video]);
   /** The page of the original being read: the last page mark (`Body`) that has passed the top third of the view. */
   const [page, setPage] = useState(1);
   useEffect(() => {
