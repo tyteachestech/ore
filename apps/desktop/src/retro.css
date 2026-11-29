@@ -289,3 +289,36 @@
 .vein-ore i { position: absolute; left: -2.5px; top: -2.5px; width: 5px; height: 5px; border-radius: 50%; background: color-mix(in oklab, var(--card-solid), white 30%); will-change: transform; }
 .mark-icon.gather { animation: vein-land var(--t-4) var(--ease-spring) var(--land, 0ms) both; }
 @keyframes vein-land { from { opacity: 0; scale: 0.3; } to { opacity: 0.75; scale: 1; } }
+
+/* No thin outline by default (D-new-no-default-outline, Tyler 2026-11-28: a 1px edge on everything is the
+   first tell of machine-made design). A shape comes from its fill, its space or a lip; a line is drawn only
+   where it does a job (D329's list, a field's focus).
+   A button that does something is a key: the fill of a key cap on a hard lip it drops into when pressed, the
+   small brother of Review's rating keys. A chip or a picker is the same fill with no lip. */
+:root { --key: #343434; --key-hover: #3d3d3d; --key-lip: #101010; --bg-float: #282828; --float: 0 1px 2px rgba(0, 0, 0, 0.4), 0 14px 44px rgba(0, 0, 0, 0.62); }
+:is(.warm-start, .note-toggle, .settings-btn, .pdf-tables-btn, .page-text-btn, .qa-actions button:not(.primary), .question-actions button:not(.more), .found button, .answered-toggle, .diagram-failed button) {
+  border: 0; background: var(--key); color: var(--text); font-family: var(--mono); box-shadow: 0 3px 0 var(--key-lip); transform: translateY(-1px);
+}
+:is(.warm-start, .note-toggle, .settings-btn, .pdf-tables-btn, .page-text-btn, .qa-actions button:not(.primary), .question-actions button:not(.more), .found button, .answered-toggle, .diagram-failed button):hover:not(:disabled) { background: var(--key-hover); }
+:is(.warm-start, .note-toggle, .settings-btn, .pdf-tables-btn, .page-text-btn, .qa-actions button:not(.primary), .question-actions button:not(.more), .found button, .answered-toggle, .diagram-failed button):active:not(:disabled) { transform: translateY(2px); box-shadow: none; }
+:is(.warm-start, .note-toggle, .settings-btn, .pdf-tables-btn, .page-text-btn, .qa-actions button:not(.primary), .question-actions button:not(.more), .found button, .answered-toggle, .diagram-failed button):focus-visible { outline: none; box-shadow: 0 3px 0 var(--key-lip), 0 0 0 2px var(--focus); }
+:is(.warm-start, .note-toggle, .settings-btn, .pdf-tables-btn, .page-text-btn, .qa-actions button:not(.primary), .question-actions button:not(.more), .found button, .answered-toggle, .diagram-failed button):disabled { color: var(--faint); box-shadow: 0 3px 0 var(--key-lip); }
+:is(.select-button, .ask-starters button, .tutor-acts button) { border: 0; background: var(--bg-active); }
+:is(.select-button, .ask-starters button, .tutor-acts button):hover:not(:disabled) { background: var(--key-hover); }
+.delete-choice label { border: 0; background: var(--bg-hover); }
+
+/* A floating layer reads by one deep shadow and a fill a step above `raised`, with no hairline and no ring
+   (D-new-float-by-shadow, Tyler's pick 2A of three, 2026-11-28: the menu had a border, a ring and a shadow all
+   saying "I float"). Rows inside light one step brighter so they still show on the brighter fill. */
+:is(.popover, .panel, .reading-for-card, .pick-bar, .touch-highlight, .phone-tools, .tutor-mention) { border: 0; }
+.popover, .reading-for-card, .tutor-mention { background: var(--bg-float); --bg-hover: #303030; --bg-active: #363636; }
+
+/* The skill's icon stands inside its level ring (D-new-icon-in-ring, Tyler's pick 4B of three, 2026-11-28): a
+   tinted rounded tile behind an icon holds nothing, the ring says how far the level is. Home's rows keep their
+   ring at the right, so the icon there stands bare. */
+.skill-badge, .skill-badge.tinted { background: none; width: 64px; height: 64px; border-radius: 50%; position: relative; }
+.skill-hero .skill-badge { margin-top: 0; }
+.skill-badge > .dot-ring { position: absolute; inset: 0; --ring: var(--skill, var(--text)); }
+.skill-badge .initial { font-size: 22px; }
+.home-skill .mark.tile { background: none; }
+.gem-ring[data-bare] .gem-ring-lv { border: 0; background: var(--bg-active); }
