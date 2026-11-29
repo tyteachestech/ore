@@ -73,17 +73,28 @@ async function build(): Promise<string> {
     }
   }
   // Stopped part-way (Ctrl-C, a logout), the lock must not stay: the installer skips while it is there.
-  let child: ReturnType<typeof Bun.spawn> | undefined;
+  // The build runs in its own process group, so a stop reaches cargo and rustc under `bun run tauri` too (killing
+  // only the child left them building, 2026-11-29).
+  let child: ReturnType<typeof spawn> | undefined;
   const free = () => rmSync(lock, { recursive: true, force: true });
-  const stop = () => (child?.kill(), free(), process.exit(130));
+  const stop = () => {
+    try {
+      if (child?.pid) process.kill(-child.pid, "SIGTERM");
+    } catch {}
+    free();
+    process.exit(130);
+  };
   process.on("SIGINT", stop).on("SIGTERM", stop);
   try {
     log("building Ore Nightly");
-    child = Bun.spawn(["bun", "run", "tauri", "build", "--features", "webdriver", "--config", "src-tauri/tauri.release.json", "--config", "src-tauri/tauri.nightly.json", "--bundles", "app"], {
-      cwd: desktop, env: { ...process.env, CARGO_TARGET_DIR: target }, stdout: "pipe", stderr: "pipe",
-    });
-    const [o, e, code] = await Promise.all([new Response(child.stdout as ReadableStream).text(), new Response(child.stderr as ReadableStream).text(), child.exited]);
-    if (code !== 0) throw new Error(`the build failed:\n${(o + e).trim().split("\n").slice(-20).join("\n")}`);
+    const c = (child = spawn("bun", ["run", "tauri", "build", "--features", "webdriver", "--config", "src-tauri/tauri.release.json", "--config", "src-tauri/tauri.nightly.json", "--bundles", "app"], {
+      cwd: desktop, env: { ...process.env, CARGO_TARGET_DIR: target }, stdio: ["ignore", "pipe", "pipe"], detached: true,
+    }));
+    let said = "";
+    c.stdout!.on("data", (d) => (said = (said + d).slice(-20_000)));
+    c.stderr!.on("data", (d) => (said = (said + d).slice(-20_000)));
+    const code = await new Promise<number | null>((done) => c.on("close", done));
+    if (code !== 0) throw new Error(`the build failed:\n${said.trim().split("\n").slice(-20).join("\n")}`);
   } finally {
     free();
     process.off("SIGINT", stop).off("SIGTERM", stop);
@@ -121,31 +132,46 @@ async function mac(lib: string, out: string): Promise<string[]> {
     const s = `/session/${(await call("POST", "/session", { capabilities: {} })).sessionId}`;
     await call("POST", `${s}/timeouts`, { script: 60_000 });
     await call("POST", `${s}/window/rect`, { width: 1180, height: 800 }).catch(() => {});
+    // The page as it stands: its start time once the sidebar is drawn, "" before.
+    const origin = async (): Promise<string> =>
+      call("POST", `${s}/execute/sync`, { script: `return document.querySelector(".sidebar .side-main") ? String(performance.timeOrigin) : ""`, args: [] });
+    // The window loads its page twice at start (the second about a quarter second after the first; later on the
+    // first launch of a new build), and a step begun on a page that goes is lost with it: wait for the sidebar on a
+    // page that has not changed for a second.
+    const settle = async () => {
+      let page = "";
+      for (let since = Date.now(), end = since + 60_000; ; await Bun.sleep(100)) {
+        const now = await origin();
+        if (!now || now !== page) [page, since] = [now, Date.now()];
+        else if (Date.now() - since > 1000) return page;
+        if (Date.now() > end) throw new Error("the window never settled on its first screen");
+      }
+    };
     // A step starts with a sync call that leaves its outcome on `window`, then short sync calls read it. Not
     // `execute/async`: WebKit drops a callAsyncJavaScript's completion when the page reloads under it ("Completion
     // handler for function call is no longer reachable", the first run, 2026-11-29), and the plugin's own retry
-    // (`/wdio/eval`) would run a step twice (a second ⌘K closes the palette).
+    // (`/wdio/eval`) would run a step twice whatever happened (a second ⌘K closes the palette). Here a step runs
+    // again only when its page went, which took what it had done with it.
+    let page = await settle();
     const run = async (body: string) => {
-      await call("POST", `${s}/execute/sync`, {
-        script: `window.__nightly = null; (async () => { ${body} })().then(() => { window.__nightly = { ok: true }; }, (e) => { window.__nightly = { ok: false, error: String((e && e.message) || e) }; });`,
-        args: [],
-      });
-      for (const end = Date.now() + 60_000; Date.now() < end; await Bun.sleep(100)) {
-        const v = await call("POST", `${s}/execute/sync`, { script: "return window.__nightly", args: [] });
-        if (v?.ok) return;
-        if (v) throw new Error(v.error ?? "the step gave no answer");
+      for (let tries = 0; ; tries++) {
+        await call("POST", `${s}/execute/sync`, {
+          script: `window.__nightly = null; (async () => { ${body} })().then(() => { window.__nightly = { ok: true }; }, (e) => { window.__nightly = { ok: false, error: String((e && e.message) || e) }; });`,
+          args: [],
+        });
+        let gone = false;
+        for (const end = Date.now() + 60_000; !gone && Date.now() < end; await Bun.sleep(100)) {
+          const [o, v] = await call("POST", `${s}/execute/sync`, { script: "return [String(performance.timeOrigin), window.__nightly]", args: [] });
+          if (o !== page) gone = true;
+          else if (v?.ok) return;
+          else if (v) throw new Error(v.error ?? "the step gave no answer");
+        }
+        if (!gone) throw new Error("the step took over a minute");
+        log("the page reloaded during a step: running it again");
+        if (tries === 2) throw new Error("the page kept reloading");
+        page = await settle();
       }
-      throw new Error("the step took over a minute");
     };
-    // The window loads its page twice at start (the second about a quarter second after the first), and a step
-    // begun in the first is lost with it: wait for the sidebar on a page that has not changed for a second.
-    let page = "";
-    for (let since = Date.now(), end = since + 60_000; ; await Bun.sleep(100)) {
-      const now = await call("POST", `${s}/execute/sync`, { script: `return document.querySelector(".sidebar .side-main") ? String(performance.timeOrigin) : ""`, args: [] });
-      if (!now || now !== page) [page, since] = [now, Date.now()];
-      else if (Date.now() - since > 1000) break;
-      if (Date.now() > end) throw new Error("the window never settled on its first screen");
-    }
     for (const step of MAC_WALK) {
       try {
         await run(stepBody(step.go));

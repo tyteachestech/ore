@@ -311,6 +311,8 @@ fn login_item(on: Option<bool>) -> Result<bool, String> {
 }
 
 /// Points a set reminder at this app and library when either has moved, so it keeps firing. Only from an installed bundle, never a dev build.
+/// The nightly test build never calls it: his reminder stays his.
+#[cfg_attr(feature = "webdriver", allow(dead_code))]
 fn refresh_reminder() {
     let (Ok(text), Ok(exe)) = (fs::read_to_string(reminder_plist()), env::current_exe()) else { return };
     let exe = exe.display().to_string();
