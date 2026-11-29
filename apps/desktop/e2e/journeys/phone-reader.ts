@@ -1288,6 +1288,20 @@ journey("phone: while he types in the note, the source's text a page away is out
   if ((await scroller.evaluate((el) => el.scrollTop)) !== before[0]) throw new Error("the source's place moved");
 }, "phone");
 
+journey("phone: the note opened from its source shows no focus frame around the page (F925)", async (page) => {
+  // His iPhone: a gray frame round the whole note under the bar. Opening the note puts focus on the note's page (so
+  // VoiceOver lands there, not a screen to the left), and iOS WebKit counts that as a focus to show: the default
+  // focus ring drew round the page. Here the open comes after a key, which makes any browser show it.
+  await phoneSource(page, TESTING);
+  await page.keyboard.press("ArrowDown");
+  await page.locator(".phone-tools button").filter({ hasText: "Note" }).evaluate((b: HTMLElement) => b.click());
+  await page.locator(".reader.noting").waitFor();
+  const pane = page.locator(".phone-reader .mynotes-text");
+  await until("focus is on the note's page", () => pane.evaluate((el) => document.activeElement === el));
+  const ring = await pane.evaluate((el) => [el.matches(":focus-visible"), getComputedStyle(el).outlineStyle]);
+  if (ring[0] && ring[1] !== "none") throw new Error(`the note's page draws a focus frame (${ring[1]})`);
+}, "phone");
+
 journey("phone: Finish holds the questions it has no key points for: the recall is saved, they wait for the Mac, and the source stays in To read (F738)", async (page) => {
   // The phone asked them anyway: after an answer or "No idea" it said "Not checked here", with no key point or passage
   // to learn from (AI runs on the Mac, D78.3).
