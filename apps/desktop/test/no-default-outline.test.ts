@@ -1,5 +1,5 @@
-// No thin outline by default (D-new-no-default-outline, Tyler 2026-11-28): a shape comes from its fill, its space
-// or a lip, and a floating layer from its shadow (D-new-float-by-shadow).
+// No thin outline by default (D368, Tyler 2026-11-28): a shape comes from its fill, its space
+// or a lip, and a floating layer from its shadow (D369).
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 

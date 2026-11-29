@@ -309,7 +309,7 @@ function BadgePicker({ skill, k, onChanged, notify }: { skill: Skill; k?: SkillS
       <Hint text={hasIcon(skill.icon) ? "Change icon" : "Add icon"}>
         <Popover.Trigger asChild>
           <button className={`skill-badge${skill.color ? " tinted" : ""}`} aria-label={hasIcon(skill.icon) ? "Change icon" : "Add icon"}>
-            {/* The icon wears the level's ring (D-new-icon-in-ring): its container says how far the level is. */}
+            {/* The icon wears the level's ring (D370): its container says how far the level is. */}
             <DotRing size={64} share={k ? levelRing(k).share : 0} ghost={k ? levelRing(k).ghost : 0} />
             {hasIcon(skill.icon) ? <SkillIcon icon={skill.icon} color={skill.color} /> : <span className="initial">{initial(skill.name)}</span>}
           </button>

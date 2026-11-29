@@ -148,7 +148,7 @@ export function levelRing(k: Pick<Strength, "solid" | "ready_today" | "level" | 
   return { share, ghost: Math.min(1 - share, k.ready_today / span), finishes: k.ready_today > 0 && share + k.ready_today / span >= 1 };
 }
 
-/** `ring={false}` leaves the dots out where the skill's icon already wears them (the skill page, D-new-icon-in-ring). */
+/** `ring={false}` leaves the dots out where the skill's icon already wears them (the skill page, D370). */
 export function GemRing({ k, size = 52, badge, ring = true }: { k: Pick<Strength, "solid" | "ready_today" | "level" | "next_level_at">; size?: number; badge?: boolean; ring?: boolean }) {
   const { share, ghost, finishes } = levelRing(k);
   return (
