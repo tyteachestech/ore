@@ -1,0 +1,201 @@
+// The every-control sweep (Tyler, 2026-11-29: "checks we can do to ensure the elements all work always"). It runs
+// inside every journey's page, in the engine the app ships in, and looks at every button, link and field on every
+// state the journeys reach, each time the screen comes to rest. A rule here is a rule for every screen at once: a
+// bug Tyler finds that a rule could have seen adds a rule here, not only a journey for the one screen (apps/desktop/CLAUDE.md).
+//
+//   small tap     iPhone: a control answers a touch over less than 44×44 pt around its middle (Apple's HIG)
+//   zoom field    iPhone: a field's text is under 16 px, so iOS zooms the page when it takes the keyboard
+//   off screen    iPhone: a control is cut by the side of the screen, or the page scrolls sideways
+//   unseen        iPhone: a control that takes a tap is drawn at no opacity, waiting for a pointer that never comes
+//   no name       a control VoiceOver can land on has nothing to read out
+//   stray ring    iPhone: the focus ring is drawn round most of the window: a page given focus so VoiceOver or the keys start there (#617)
+//   dead press    a press on a control changes nothing on screen within a second
+//
+// Not seen from here, and why: safe areas and the real keyboard (a browser has neither: the iPhone simulator),
+// what the Mac's own WebKit paints (a blur, F914), speed (bench).
+//
+// `KNOWN` holds what the first run found and no one has fixed yet, each with its findings row. It only shrinks.
+
+/** [rule, a part of the finding's text, why it stands]. A finding matching one is let by. */
+export const KNOWN: [rule: string, includes: string, why: string][] = [];
+
+/** Runs in the page before the app does. `phone`: the iPhone build. Findings land in `window.__controls`. */
+export function sweep(phone: boolean) {
+  const found = ((window as unknown as { __controls: Map<string, string> }).__controls = new Map<string, string>());
+  const CONTROLS =
+    'button, a[href], input:not([type="hidden"]), textarea, select, [contenteditable="true"], [role="button"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="switch"], [role="radio"], [role="checkbox"], [role="tab"], [role="option"]';
+  // His own words and a source's own text: a link or a mark in running text is not a control with a size of its own.
+  const TEXT = ".doc, .ProseMirror, .md, .answer-text";
+  const label = (el: Element) => {
+    const cls = typeof el.className === "string" && el.className.trim() ? "." + el.className.trim().split(/\s+/).slice(0, 3).join(".") : "";
+    const text = (el.getAttribute("aria-label") ?? (el as HTMLInputElement).placeholder ?? el.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 30);
+    return `${el.tagName.toLowerCase()}${cls}${text ? ` “${text}”` : ""}`;
+  };
+  // The screen a control is on, so one finding is one place: the topmost phone screen or layer, or the Mac's main page.
+  const where = (el: Element) => {
+    const layer = el.closest('[role="dialog"], [role="menu"], [role="listbox"], .action-sheet, .sheet, .popover, .popup, .phone-drawer, .phone-full, .side, .main > *');
+    const cls = layer && typeof layer.className === "string" ? layer.className.trim().split(/\s+/).slice(0, 2).join(".") : "";
+    return layer ? `${layer.tagName.toLowerCase()}${cls ? "." + cls : ""}` : "page";
+  };
+  const add = (rule: string, el: Element, what: string) => {
+    const key = `${rule}: ${label(el)} in ${where(el)}`;
+    if (!found.has(key)) found.set(key, `${key}: ${what}`);
+  };
+  const settling = (x: Animation) => x.playState === "running" || (x.playState === "finished" && (Number(x.currentTime) || 0) - (Number(x.effect?.getComputedTiming().endTime) || 0) < 400);
+  const moving = (el: Element | null) => { for (let a = el; a; a = a.parentElement) if (a.getAnimations().some(settling)) return true; return false; };
+  // Drawn, live and his to press now: not hidden, not switched off, not under a layer that has taken the screen.
+  const live = (el: Element) => {
+    const h = el as HTMLElement;
+    if (!h.getClientRects().length || (h as HTMLButtonElement).disabled || h.getAttribute("aria-disabled") === "true") return false;
+    if (h.closest('[aria-hidden="true"], [inert], [data-state="closed"]')) return false;
+    const s = getComputedStyle(h);
+    return s.visibility !== "hidden" && s.pointerEvents !== "none";
+  };
+  // The part of the control's box inside every ancestor that clips, and the window.
+  const seen = (el: Element) => {
+    const b = el.getBoundingClientRect();
+    const v = { top: Math.max(b.top, 0), left: Math.max(b.left, 0), bottom: Math.min(b.bottom, innerHeight), right: Math.min(b.right, innerWidth) };
+    for (let a = el.parentElement; a && a !== document.documentElement; a = a.parentElement) {
+      const c = getComputedStyle(a);
+      if (c.overflowX !== "visible" || c.overflowY !== "visible") {
+        const q = a.getBoundingClientRect();
+        v.top = Math.max(v.top, q.top); v.left = Math.max(v.left, q.left); v.bottom = Math.min(v.bottom, q.bottom); v.right = Math.min(v.right, q.right);
+      }
+    }
+    return { b, v, whole: v.top <= b.top + 0.5 && v.left <= b.left + 0.5 && v.bottom >= b.bottom - 0.5 && v.right >= b.right - 0.5 };
+  };
+  const named = (el: Element) => {
+    const h = el as HTMLInputElement;
+    if (h.getAttribute("aria-label")?.trim() || h.title?.trim() || h.placeholder?.trim()) return true;
+    const by = h.getAttribute("aria-labelledby");
+    if (by && by.split(/\s+/).some((id) => document.getElementById(id)?.textContent?.trim())) return true;
+    if (h.id && document.querySelector(`label[for="${CSS.escape(h.id)}"]`)?.textContent?.trim()) return true;
+    if (h.closest("label")?.textContent?.trim()) return true;
+    if ([...h.querySelectorAll("img[alt], svg[aria-label], [aria-label]")].some((i) => (i.getAttribute("alt") ?? i.getAttribute("aria-label"))?.trim())) return true;
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(h.tagName) || h.isContentEditable) return false;
+    return !!h.textContent?.trim();
+  };
+  // How far around its middle a touch still lands on the control, each way (as `touchArea` in harness.ts): a small
+  // glyph in a padded button, or one whose ::before reaches out, counts for what a finger gets.
+  const touch = (el: Element) => {
+    const r = el.getBoundingClientRect();
+    const [cx, cy] = [r.x + r.width / 2, r.y + r.height / 2];
+    const mine = (t: Element | null) => !!t && (el.contains(t) || t.closest(CONTROLS) === el || (!!t.closest("label") && t.closest("label") === el.closest("label")));
+    const on = (x: number, y: number) => mine(document.elementFromPoint(x, y));
+    if (!on(cx, cy)) return null;
+    const reach = (dx: number, dy: number) => { let d = 0; while (d < 30 && on(cx + dx * (d + 0.5), cy + dy * (d + 0.5))) d += 0.5; return d; };
+    return [reach(-1, 0) + reach(1, 0), reach(0, -1) + reach(0, 1)] as const;
+  };
+  // What takes the touch just past where the control stops answering, when that is inside its own box: what lies over it.
+  const over = (el: Element) => {
+    const r = el.getBoundingClientRect();
+    const [cx, cy] = [r.x + r.width / 2, r.y + r.height / 2];
+    for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]] as const)
+      for (let d = 0.5; d < 22; d += 0.5) {
+        const [x, y] = [cx + dx * d, cy + dy * d];
+        if (x < r.left || x > r.right || y < r.top || y > r.bottom) break;
+        const t = document.elementFromPoint(x, y);
+        if (t && !el.contains(t) && t.closest(CONTROLS) !== el) return t;
+      }
+    return null;
+  };
+  // Lying over a control for now, as it should: a bar that stays put while the page scrolls under it, or a menu,
+  // sheet or popover opened over the screen the control is on.
+  const passing = (top: Element, el: Element) => {
+    for (let a: Element | null = top; a && a !== document.body; a = a.parentElement) {
+      if (a.contains(el)) return false;
+      if (/^(fixed|sticky)$/.test(getComputedStyle(a).position) || a.matches('[role="menu"], [role="listbox"], [role="dialog"], .popover, .popup, .sheet, .action-sheet, .toast')) return true;
+    }
+    return false;
+  };
+  const opacity = (el: Element) => { let o = 1; for (let a: Element | null = el; a && a !== document.body; a = a.parentElement) o *= Number(getComputedStyle(a).opacity); return o; };
+
+  const look = () => {
+    if (phone && document.documentElement.scrollWidth > innerWidth + 1) add("off screen", document.documentElement, `the page is ${document.documentElement.scrollWidth} px wide on a ${innerWidth} px screen`);
+    for (const el of document.querySelectorAll(CONTROLS)) {
+      if (!live(el) || moving(el)) continue;
+      const inText = !!el.closest(TEXT) && !el.matches("input, textarea, select");
+      if (!inText && el.closest('[role="menu"], [role="listbox"], [role="dialog"], .phone-app, .app') && !named(el)) add("no name", el, "nothing for VoiceOver to read out");
+      if (!phone) continue;
+      const { b, v, whole } = seen(el);
+      if (v.bottom - v.top < 1 || v.right - v.left < 1) continue;
+      if (el.matches("input:not([type]), input[type='text'], input[type='search'], input[type='url'], input[type='number'], input[type='time'], input[type='date'], textarea, select, [contenteditable='true']")) {
+        const px = parseFloat(getComputedStyle(el).fontSize);
+        if (px < 16) add("zoom field", el, `its text is ${px} px, under 16: iOS zooms the page when it takes the keyboard`);
+      }
+      if (inText) continue;
+      // Cut by the side of the screen itself, not by a strip that scrolls sideways (which clips it first).
+      const strip = (() => { for (let a = el.parentElement; a; a = a.parentElement) if (a.scrollWidth > a.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(a).overflowX)) return true; return false; })();
+      if (!strip && ((b.left < -1 && v.left <= 0.5 && b.right > 1) || (b.right > innerWidth + 1 && v.right >= innerWidth - 0.5 && b.left < innerWidth - 1))) add("off screen", el, `it runs from ${Math.round(b.left)} to ${Math.round(b.right)} on a ${innerWidth} px screen`);
+      if (!whole) continue;
+      if (opacity(el) < 0.05) { add("unseen", el, "it takes a tap but is drawn at no opacity (shown on hover on the Mac?)"); continue; }
+      const t = touch(el);
+      if (!t || (t[0] >= 43 && t[1] >= 43)) continue;
+      const top = over(el);
+      if (top && passing(top, el)) continue;
+      add("small tap", el, `it answers a touch over ${t[0]}×${t[1]} pt, under 44×44 (drawn ${Math.round(b.width)}×${Math.round(b.height)}${top ? `, under ${label(top)}` : ""})`);
+    }
+  };
+
+  // The focus ring round most of the window: a page the app gave focus, so VoiceOver or the arrow keys start from it.
+  // iOS WebKit shows the ring on such a focus (#617). A small thing focus was sent to (a cell's output) keeps its ring.
+  // Whether the stylesheets would draw an outline round `el` on a focus the engine chose to show: of the rules that
+  // fit it when focused and set an outline, the one that wins (by specificity, then order) draws one. Read from the
+  // rules, not from :focus-visible itself: iOS shows the ring on a focus the app sent after a tap, and a browser
+  // here only after a key.
+  const wouldRing = (el: Element) => {
+    let best = -1, draws = false, n = 0;
+    const weight = (sel: string) => (sel.match(/#[\w-]+/g)?.length ?? 0) * 10000 + (sel.match(/\.[\w-]+|\[[^\]]+\]|:(?!:|is\(|where\(|not\()[\w-]+/g)?.length ?? 0) * 100 + (sel.match(/(^|[\s>+~(])[a-z][\w-]*/g)?.length ?? 0);
+    const walk = (rules: CSSRuleList) => {
+      for (const r of rules) {
+        if (r instanceof CSSMediaRule && !matchMedia(r.conditionText).matches) continue;
+        if (!(r instanceof CSSStyleRule)) { if ("cssRules" in r) walk((r as CSSGroupingRule).cssRules); continue; }
+        n++;
+        const o = r.style.outline || r.style.outlineStyle;
+        if (!o) continue;
+        for (const part of r.selectorText.split(/,(?![^(]*\))/)) {
+          let fits = false;
+          try { fits = el.matches(part.replaceAll(":focus-visible", ":focus")); } catch { /* a selector this engine can't read */ }
+          const w = weight(part) * 100000 + n;
+          if (fits && w > best) { best = w; draws = r.style.outlineStyle !== "none" && !/none|^0/.test(o); }
+        }
+      }
+    };
+    for (const sheet of document.styleSheets) { try { walk(sheet.cssRules); } catch { /* another origin's sheet */ } }
+    return draws;
+  };
+  const ring = () => {
+    const el = document.activeElement as HTMLElement | null;
+    if (!phone || !el || el === document.body || el.matches(CONTROLS) || moving(el)) return;
+    const r = el.getBoundingClientRect();
+    if (r.width * r.height > innerWidth * innerHeight * 0.4 && wouldRing(el)) add("stray ring", el, `a focus ring would be drawn round ${Math.round(r.width)}×${Math.round(r.height)} of a ${innerWidth}×${innerHeight} window when it has focus`);
+  };
+
+  // A press that changes nothing he can see: no element added, removed or changed, no focus moved, nothing scrolled,
+  // within a second of it. Not for a field (the caret is its answer) nor for a link out of the app.
+  addEventListener("click", (e) => {
+    const el = (e.target as Element | null)?.closest?.(CONTROLS);
+    if (!el || !live(el) || el.matches("input, textarea, select, [contenteditable='true'], a[href^='http'], a[target]") || el.closest(TEXT)) return;
+    const was = document.activeElement;
+    let changed = false;
+    const seenChange = () => (changed = true);
+    const mo = new MutationObserver(seenChange);
+    mo.observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
+    for (const t of ["scroll", "focusin", "focusout", "pagehide", "play", "pause", "animationstart", "transitionrun"]) addEventListener(t, seenChange, { capture: true, once: true });
+    setTimeout(() => {
+      mo.disconnect();
+      if (!changed && document.activeElement === was && el.isConnected) add("dead press", el, "a press on it changed nothing on screen within a second");
+    }, 1000);
+  }, true);
+
+  // Looked at once the screen has been still for two painted frames after its last change, and as the journey ends.
+  let timer = 0;
+  const queue = () => { clearTimeout(timer); timer = window.setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(() => { look(); ring(); })), 120); };
+  addEventListener("DOMContentLoaded", () => new MutationObserver(queue).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "hidden", "data-state", "aria-hidden", "open"] }));
+  addEventListener("focusin", queue, true);
+  addEventListener("resize", queue);
+  (window as unknown as { __controlsCheck: () => string[] }).__controlsCheck = () => { look(); ring(); return [...found.values()]; };
+}
+
+/** The script a journey's page starts with. */
+export const controlsScript = (phone: boolean) => `(${sweep.toString()})(${phone})`;

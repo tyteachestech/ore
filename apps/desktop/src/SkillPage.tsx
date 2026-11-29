@@ -967,7 +967,7 @@ function SkillRecall({ skill, blocked, append, onClose }: { skill: Skill; blocke
           </Hint>
         </header>
         <h2 id="skill-recall-title">{`What do you know about ${skill.name}, across what you’ve read?`}</h2>
-        <Grow ref={field} className="field" value={text} onChange={(e) => setText(e.target.value)} readOnly={saving} spellCheck />
+        <Grow ref={field} className="field" aria-labelledby="skill-recall-title" value={text} onChange={(e) => setText(e.target.value)} readOnly={saving} spellCheck />
         <div className="skill-recall-foot">
           <button onClick={onClose}>
             Cancel <kbd>Esc</kbd>

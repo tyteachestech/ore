@@ -3151,7 +3151,8 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 .phone-drawer h2 { font: 400 12px var(--mono); letter-spacing: .06em; color: var(--muted); margin: 20px 8px 4px; }
 /* A collection's heading opens its menu on a long press: a 44 pt target round its 12 pt line (Codex UX sweep 4). */
 .phone-drawer h2[tabindex] { position: relative; }
-.phone-drawer h2[tabindex]::after { content: ""; position: absolute; inset: -16px -8px; }
+.phone-drawer h2[tabindex] { margin-top: 26px; }
+.phone-drawer h2[tabindex]::after { content: ""; position: absolute; inset: -25px -8px -4px; /* 44 pt inside its own margins: reaching 16px down it took 12 pt of the row under it */ }
 .phone-icon { justify-content: center; width: 44px; height: 44px; padding: 0; }
 .phone-root > .phone-bar { justify-content: space-between; }
 /* Shown behind the content as it is pulled down; the rubber band makes the room. */
@@ -3663,7 +3664,7 @@ body:has(.kb-bar) .phone-reader { padding-bottom: var(--kb-bar-inset); }
 .phone .phone-skill .strength-step::after { content: ""; flex: 1; min-width: 8px; height: 2px; margin: 0 8px; background: radial-gradient(circle, var(--faint) 1px, transparent 1.2px) 0 0 / 7px 2px repeat-x; opacity: 0.7; }
 .phone .phone-skill .strength-end { display: flex; align-items: center; gap: 7px; color: var(--text); font-size: 17px; font-weight: 600; }
 .phone .phone-skill .strength-lv { margin-left: 8px; font-size: 11px; }
-.phone .phone-skill .skill-name-row .skill-importance { margin-left: auto; }
+.phone .phone-skill .skill-name-row .skill-importance { margin-left: auto; z-index: 1; /* its 44 pt of touch lies over the goal line's, which has the rest of its width */ }
 .phone .phone-skill .skill-goal span { white-space: normal; }
 .phone .phone-skill .skill-col { padding-inline: 0; margin-inline: 0; }
 .phone .phone-skill .skill-cols.one { display: flex; flex-direction: column; gap: 24px; padding: 0; }
@@ -3696,7 +3697,7 @@ body:has(.kb-bar) .phone-reader { padding-bottom: var(--kb-bar-inset); }
 .phone-drawer .phone-drawer-quiet { color: var(--muted); }
 .phone-drawer .phone-drawer-foot { margin-top: 20px; }
 .phone-new-skill { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-height: 44px; padding: 0 8px; }
-.phone-new-skill input { flex: 1; min-width: 0; height: 32px; margin: 0 -6px; padding: 0 6px; border: 0; border-radius: 6px; background: var(--bg-hover); box-shadow: inset 0 0 0 1px var(--accent); /* edge: focus */ font: 16px var(--font); color: var(--text); }
+.phone-new-skill input { flex: 1; min-width: 0; height: 44px; margin: 0 -6px; padding: 0 6px; border: 0; border-radius: 6px; background: var(--bg-hover); box-shadow: inset 0 0 0 1px var(--accent); /* edge: focus */ font: 16px var(--font); color: var(--text); }
 .phone-new-error { flex-basis: 100%; margin: 0 0 6px 26px; font-size: 13px; color: var(--c-red); }
 /* Settings on the phone (iOS Settings): grouped rows; a segmented choice goes under its name, full width. */
 .phone .phone-settings { padding: 8px 16px 40px; }
@@ -3725,6 +3726,8 @@ body:has(.kb-bar) .phone-reader { padding-bottom: var(--kb-bar-inset); }
 .phone .phone-settings .phone-time { height: 44px; padding: 0 10px; color: var(--text); }
 /* iOS's switch size. */
 .phone .switch { width: 51px; height: 31px; }
+/* The switch is iOS's 51×31; a touch lands over 44 pt of height (the every-control sweep, e2e/controls.ts). */
+.phone .switch::after { content: ""; position: absolute; inset: -7px 0; }
 .phone .switch-thumb { width: 27px; height: 27px; }
 .phone .switch-thumb[data-state="checked"] { transform: translateX(22px); }
 /* A to-do's box answers a touch 44pt tall around its centre (0.775em + 1.5px down, 0.875em - 1.5px left of the
@@ -4113,7 +4116,7 @@ body:has(.kb-bar) .phone-reader { padding-bottom: var(--kb-bar-inset); }
 @media (prefers-reduced-motion: reduce) { .review-goal { animation: none; } }
 /* On the iPhone the answer buttons stand at the foot, where the Mac's note would cover them (F411):
    there it stands at the top, in the page's own margin over the question. */
-.phone .review-goal { bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 50px); left: 16px; right: 16px; translate: none; justify-content: center; }
+.phone .review-goal { bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 56px); left: 16px; right: 16px; translate: none; justify-content: center; }
 .phone .review-goal .mole { display: none; }
 .moment-mole { flex: none; align-self: flex-end; display: inline-grid; margin: 0 0 -14px 2px; }
 .moment-gem { flex: none; display: inline-grid; }

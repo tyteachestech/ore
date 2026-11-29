@@ -1,7 +1,8 @@
 // What every file of journeys in e2e/journeys/ shares: the mock the app runs on, how a page is opened, the rules
 // every journey is held to, the helpers more than one file uses, and the run itself. How to run: e2e/journeys.ts.
+import { controlsScript, KNOWN } from "./controls";
 import { chromium, devices, webkit, type Browser, type Locator, type Page } from "playwright";
-import { chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { $ } from "bun";
@@ -177,6 +178,7 @@ async function openPhone(shellPort?: number): Promise<Page> {
   if (shellPort) await page.addInitScript(phoneShell(shellPort));
   await page.addInitScript(`window.__TAURI_INTERNALS__ ??= { convertFileSrc: (p) => "/library-file" + p, transformCallback: () => 0, invoke: () => Promise.reject(new Error("no Tauri here")) }`);
   await page.addInitScript(HYGIENE);
+  await page.addInitScript(controlsScript(true));
   // The check-in before a session (D324) asks once a day about a try last touched before today: marked asked on every
   // load, so a journey that moves the clock meets the session it means to; the check-in's own journeys turn this off.
   await page.addInitScript(`try { if (!localStorage.getItem("e2e.check-in")) localStorage.setItem("ore.try-checkin", new Date().toLocaleDateString("sv")); } catch {}`);
@@ -202,6 +204,7 @@ async function open(url: string, engine: Engine): Promise<Page> {
   await page.addInitScript(`window.__ORE_BRIDGE = ${BRIDGE}`);
   await page.addInitScript({ path: join(MOCK, "tauri.js") });
   await page.addInitScript(HYGIENE);
+  await page.addInitScript(controlsScript(false));
   // The check-in before a session (D324) asks once a day about a try last touched before today: marked asked on every
   // load, so a journey that moves the clock meets the session it means to; the check-in's own journeys turn this off.
   await page.addInitScript(`try { if (!localStorage.getItem("e2e.check-in")) localStorage.setItem("ore.try-checkin", new Date().toLocaleDateString("sv")); } catch {}`);
@@ -1025,6 +1028,11 @@ export async function run() {
           return [...(w.__hygiene ?? [])];
         }).catch(() => []);
         if (broke.length) throw new Error(broke.join("; "));
+        // The every-control sweep (controls.ts): what it saw on any screen this journey passed through.
+        const controls = (await page.evaluate(() => (window as unknown as { __controlsCheck?: () => string[] }).__controlsCheck?.() ?? []).catch(() => [] as string[]))
+          .filter((f) => !KNOWN.some(([rule, part]) => f.startsWith(rule + ":") && f.includes(part)));
+        if (process.env.ORE_E2E_SURVEY) appendFileSync(process.env.ORE_E2E_SURVEY, controls.map((c) => `${engine}\t${c}\t${name}\n`).join(""));
+        else if (controls.length) throw new Error(`the every-control sweep (e2e/controls.ts): ${controls.join("; ")}`);
         console.log(`ok    ${name} (${Date.now() - t0} ms)`);
         took[f] = (took[f] ?? 0) + (Date.now() - t0) / 1000;
       } catch (e) {

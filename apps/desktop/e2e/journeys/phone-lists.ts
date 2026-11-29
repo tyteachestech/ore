@@ -1283,3 +1283,31 @@ journey("phone: a plan line whose save fails as he goes Back opens on his words 
   const v = await page.locator(".plan-line", { hasText: /^When/ }).locator("textarea").inputValue();
   if (v !== "After I board the train") throw new Error(`the correction is gone: When reads "${v}"`);
 }, "phone");
+
+journey("phone: the every-control sweep sees a small tap, a field that zooms, an unseen and an unnamed control, a ring round a page and a dead press", async (page) => {
+  // The sweep (e2e/controls.ts) runs in every journey; here it is shown one of each thing it is for, and must name each.
+  const seen = await page.evaluate(async () => {
+    const host = document.querySelector(".phone-app")!.appendChild(document.createElement("div"));
+    host.style.cssText = "position: fixed; inset: 0; z-index: 99999; background: #000";
+    host.innerHTML = `
+      <button id="sw-small" style="position:absolute;left:100px;top:100px;width:20px;height:20px">x</button>
+      <input id="sw-zoom" aria-label="zoom" style="position:absolute;left:100px;top:200px;width:200px;height:44px;font-size:12px !important">
+      <button id="sw-unseen" style="position:absolute;left:100px;top:300px;width:60px;height:60px;opacity:0">hidden</button>
+      <button id="sw-unnamed" style="position:absolute;left:100px;top:400px;width:60px;height:60px"></button>
+      <button id="sw-dead" style="position:absolute;left:100px;top:500px;width:60px;height:60px">dead</button>
+      <div id="sw-page" tabindex="-1" style="position:absolute;inset:0;z-index:-1"></div>`;
+    host.querySelector<HTMLElement>("#sw-zoom")!.style.setProperty("font-size", "12px", "important");
+    host.querySelector<HTMLElement>("#sw-page")!.focus();
+    await new Promise((r) => setTimeout(r, 200));
+    host.querySelector<HTMLElement>("#sw-dead")!.click();
+    await new Promise((r) => setTimeout(r, 1200));
+    const w = window as unknown as { __controlsCheck: () => string[]; __controls: Map<string, string> };
+    const found = w.__controlsCheck().filter((f) => /sw-|“(x|zoom|hidden|dead)”|button in |div in /.test(f));
+    document.querySelector<HTMLElement>(".phone-app button")?.focus(); // focus goes back to the app before its holder leaves
+    host.remove();
+    for (const k of [...w.__controls.keys()]) if (found.some((f) => f.startsWith(k))) w.__controls.delete(k);
+    return found;
+  });
+  for (const [rule, what] of [["small tap", "“x”"], ["zoom field", "“zoom”"], ["unseen", "“hidden”"], ["no name", "button in"], ["dead press", "“dead”"], ["stray ring", "div in"]] as const)
+    if (!seen.some((f) => f.startsWith(rule + ":") && f.includes(what))) throw new Error(`the sweep did not report the ${rule} (${what}); it saw: ${seen.join(" | ") || "nothing"}`);
+}, "phone");
