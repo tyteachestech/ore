@@ -693,3 +693,28 @@ test("a result's number never shows a minus on its first frame, and holds its fi
   jest.useRealTimers();
   await s.done();
 });
+
+// D373: the end screen counted what he kept and never showed what he missed, so the misses of a
+// session left with it. A quiet count beside Done opens them, each with its answer.
+test("what he missed today: a quiet count beside Done opens each missed question with its answer, and Back returns", async () => {
+  reduce = true;
+  const none = await mount(end([]));
+  expect(none.q(".end-missed-open")).toBe(0);
+  await none.done();
+  const e = end([]) as unknown as { session: { missed: { card: string; question: string; answer: string }[] } };
+  e.session.missed = [{ card: "c1", question: "What beats restudy?", answer: "Retrieval practice" }, { card: "c2", question: "Which word links the beats?", answer: "Because" }];
+  const s = await mount(e as never);
+  const link = s.body.querySelector<HTMLButtonElement>(".end-missed-open")!;
+  expect(link.textContent).toBe("2 missed");
+  expect(s.q(".end-missed")).toBe(0);
+  await act(async () => link.click());
+  expect([...s.body.querySelectorAll(".end-missed li")].map((li) => li.textContent)).toEqual(["What beats restudy?Retrieval practice", "Which word links the beats?Because"]);
+  // The list takes the screen: the day's emblem waits behind it, and Done is still there.
+  expect(s.q(".review-end[data-missed]")).toBe(1);
+  expect(s.q(".quiz-go")).toBe(1);
+  await act(async () => [...s.body.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent === "Back")!.click());
+  expect(s.q(".end-missed")).toBe(0);
+  expect(s.q(".review-end[data-missed]")).toBe(0);
+  expect(document.activeElement?.className).toContain("end-missed-open");
+  await s.done();
+});

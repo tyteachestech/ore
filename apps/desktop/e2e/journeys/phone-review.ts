@@ -116,6 +116,8 @@ journey("phone: Review's confidence labels stay in their buttons at the largest 
     await tap(page, sure);
     const check = page.locator(".phone-full button:visible").filter({ hasText: /^Check/ });
     if (await check.count()) await tap(page, check);
+    // A short Fact answered wrong gets its second try first (D372): Check again shows the answer.
+    if (await page.locator(".phone-full .review-retry").count()) await tap(page, check);
     const good = page.getByRole("button", { name: "Good", exact: true });
     await good.waitFor();
     const open = page.getByRole("button", { name: /Open in source/ });
@@ -260,6 +262,8 @@ journey("phone: ⌘Z on a rating after leaving Review puts Today's minutes back 
   await tap(page, sure);
   const check = page.locator(".phone-full button:visible").filter({ hasText: /^Check/ });
   if (await check.count()) await tap(page, check);
+  // A short Fact answered wrong gets its second try first (D372): Check again shows the answer.
+  if (await page.locator(".phone-full .review-retry").count()) await tap(page, check);
   await tap(page, page.locator(".phone-full button:visible").filter({ hasText: /^Good/ }));
   for (let i = 0; i < 3 && (await page.locator(".phone-full .review").count()); i++) {
     await tap(page, page.getByRole("button", { name: "Leave review" }));
@@ -328,6 +332,8 @@ journey("phone: a rating still saves after the clock is set back (F183)", async 
     await tap(page, sure);
     const check = page.locator(".phone-full button:visible").filter({ hasText: /^Check/ });
     if (await check.count()) await tap(page, check);
+    // A short Fact answered wrong gets its second try first (D372): Check again shows the answer.
+    if (await page.locator(".phone-full .review-retry").count()) await tap(page, check);
     await tap(page, page.locator(".phone-full button:visible").filter({ hasText: /^Good/ }));
   };
   await rate();
@@ -357,6 +363,8 @@ journey("phone: a session across midnight counts only the new day's minutes towa
     await tap(page, sure);
     const check = page.locator(".phone-full button:visible").filter({ hasText: /^Check/ });
     if (await check.count()) await tap(page, check);
+    // A short Fact answered wrong gets its second try first (D372): Check again shows the answer.
+    if (await page.locator(".phone-full .review-retry").count()) await tap(page, check);
     await tap(page, page.locator(".phone-full button:visible").filter({ hasText: /^Good/ }));
     await page.waitForTimeout(600);
   }
@@ -381,6 +389,8 @@ journey("phone: a review left after midnight with no rating since shows the new 
     await tap(page, sure);
     const check = page.locator(".phone-full button:visible").filter({ hasText: /^Check/ });
     if (await check.count()) await tap(page, check);
+    // A short Fact answered wrong gets its second try first (D372): Check again shows the answer.
+    if (await page.locator(".phone-full .review-retry").count()) await tap(page, check);
     await tap(page, page.locator(".phone-full button:visible").filter({ hasText: /^Good/ }));
   };
   const start = async () => {
@@ -428,6 +438,8 @@ journey("phone: a rating after midnight whose day could not be read still counts
     await tap(page, sure);
     const check = page.locator(".phone-full button:visible").filter({ hasText: /^Check/ });
     if (await check.count()) await tap(page, check);
+    // A short Fact answered wrong gets its second try first (D372): Check again shows the answer.
+    if (await page.locator(".phone-full .review-retry").count()) await tap(page, check);
     await tap(page, page.locator(".phone-full button:visible").filter({ hasText: /^Good/ }));
   };
   const fail = (on: boolean) => page.evaluate((on) => ((window as unknown as { __ORE_FAIL: Record<string, string> }).__ORE_FAIL = on ? { today: "The library is busy." } : {}), on);
@@ -474,6 +486,8 @@ journey("phone: the last rating of a review shows the end screen, not Wrapping u
     await tap(page, sure);
     const check = page.locator(".phone-full button:visible").filter({ hasText: /^Check/ });
     if (await check.count()) await tap(page, check);
+    // A short Fact answered wrong gets its second try first (D372): Check again shows the answer.
+    if (await page.locator(".phone-full .review-retry").count()) await tap(page, check);
     const rating = page.locator(".phone-full button:visible").filter({ hasText: new RegExp(`^${rates[i] ?? "Good"}`) });
     await rating.waitFor();
     await tap(page, rating);
@@ -481,6 +495,37 @@ journey("phone: the last rating of a review shows the end screen, not Wrapping u
   }
   await until("the end screen comes up by itself", async () => !(await page.getByText("Wrapping up").count()) && (await page.locator(".phone-full .review-end").count()) > 0);
   if (await page.locator(".phone-full .cart-tip, .phone-full .cart-mole").count()) throw new Error("D255: a cart ride appeared on the phone");
+}, "phone");
+
+// D373 on the phone: the count is a 44 pt tap above Done, and the list has its own Back.
+journey("phone: the end screen's count of misses is a 44 pt tap that lists each missed question with its answer, and Back returns", async (page) => {
+  await tap(page, page.getByRole("button", { name: "Start review" }).first());
+  await tap(page, page.getByRole("button", { name: /^Start review/ }).last());
+  const full = page.locator(".phone-full");
+  const noIdea = full.locator("button:visible").filter({ hasText: /^No idea/ });
+  await noIdea.waitFor();
+  await tap(page, noIdea);
+  const again = full.locator("button:visible").filter({ hasText: /^Again/ });
+  await again.waitFor();
+  await tap(page, again);
+  await again.waitFor({ state: "detached" }).catch(() => {});
+  await page.waitForTimeout(400);
+  await tap(page, page.getByRole("button", { name: "Leave review" }));
+  const open = full.locator(".end-missed-open");
+  await open.waitFor();
+  if ((await open.innerText()) !== "1 missed") throw new Error(`the count reads: ${await open.innerText()}`);
+  await open.scrollIntoViewIfNeeded();
+  const box = (await open.boundingBox())!;
+  if (box.height < 44) throw new Error(`the count is a ${Math.round(box.height)} pt tap`);
+  await tap(page, open);
+  const row = full.locator(".end-missed li");
+  await row.waitFor();
+  if (!(await row.locator(".end-missed-a").innerText()).trim()) throw new Error("the row has no answer");
+  const back = full.locator(".review-foot button:visible").filter({ hasText: /^Back$/ });
+  if (((await back.boundingBox())!).height < 44) throw new Error("Back is under 44 pt");
+  await tap(page, back);
+  await full.locator(".end-missed").waitFor({ state: "detached" });
+  await open.waitFor();
 }, "phone");
 
 journey("phone: finishing a source says its exercises are drafted on the Mac, not that they start tomorrow (Codex sweep 4)", async (page) => {
@@ -797,6 +842,8 @@ journey("phone: a tap on an exercise's history line lists each review's rating a
     await tap(page, sure);
     const check = page.locator(".phone-full button:visible").filter({ hasText: /^Check/ });
     if (await check.count()) await tap(page, check);
+    // A short Fact answered wrong gets its second try first (D372): Check again shows the answer.
+    if (await page.locator(".phone-full .review-retry").count()) await tap(page, check);
     if (await page.locator(".timeline-tap").count()) break;
     const good = page.locator(".phone-full button:visible").filter({ hasText: /^Good/ });
     await good.waitFor();

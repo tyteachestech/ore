@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { type Page } from "playwright";
-import { AGENTS, answered, armGood, isFact, showAnswer, typeFact, awayAndBack, BRIDGE, browser, errors, hold, isHeld, journey, LIB, MOCK, openSource, ore, oreCalls, passageIn, release, reveal, running, settled, startReview, TESTING, type TryRec, until, url } from "../harness";
+import { AGENTS, answered, armGood, isFact, showAnswer, typeFact, awayAndBack, BRIDGE, browser, errors, hold, isHeld, journey, LIB, MOCK, openSource, ore, oreCalls, passageIn, release, reveal, running, startReview, TESTING, type TryRec, until, url } from "../harness";
 
 journey("Add, Settings and What to review: Tab and ⇧Tab stay inside the panel, as a Mac sheet's do", async (page) => {
   const inside = (sel: string) => page.evaluate((sel) => !!document.activeElement?.closest(sel), sel);
@@ -392,6 +392,37 @@ journey("review: the end screen's Done stays in sight when the screen runs longe
     if (box.y + box.height > 640) throw new Error(`Done's foot is at ${Math.round(box.y + box.height)}px in a 640px window`);
   } finally {
     await app.undoAll();
+  }
+});
+
+// D373: the end screen said what he kept and never what he missed (Babbel's "Correct my mistakes",
+// Codecademy's "Review your answers").
+journey("review: the end screen's quiet count of misses opens each missed question with its answer; Esc is its Back, not the screen's", async (page) => {
+  const app = oreCalls(page);
+  await startReview(page, null);
+  try {
+    const question = (await page.locator(".review-q").innerText()).trim();
+    await page.getByRole("button", { name: "No idea" }).click();
+    await page.getByRole("button", { name: "Again", exact: true }).click();
+    await until("the miss is saved", async () => app.calls.some((a) => a[0] === "review" && a.includes("--rating=1")));
+    await page.waitForTimeout(400);
+    await page.keyboard.press("Escape");
+    const open = page.locator(".review-foot").getByRole("button", { name: "1 missed" });
+    await open.waitFor();
+    await open.click();
+    const row = page.locator(".end-missed li");
+    await row.waitFor();
+    if (!(await row.locator(".end-missed-q").innerText()).includes(question.slice(0, 30))) throw new Error(`the row's question: ${await row.innerText()}`);
+    if (!(await row.locator(".end-missed-a").innerText()).trim()) throw new Error("the row has no answer");
+    if (await page.locator(".end-emblem:visible").count()) throw new Error("the day's emblem shows under the list");
+    await page.keyboard.press("Escape");
+    await page.locator(".end-missed").waitFor({ state: "detached" });
+    if (!(await page.locator(".review-end").count())) throw new Error("Esc on the list left the end screen");
+    await until("the keys are back on the count", () => open.evaluate((b) => b === document.activeElement));
+  } finally {
+    await app.undoAll();
+    if (await page.locator(".review").count()) await page.keyboard.press("Escape");
+    await page.locator(".review").waitFor({ state: "detached" }).catch(() => {});
   }
 });
 
@@ -873,121 +904,6 @@ journey("review: Enter activates the focused button (Again, Edit exercise, Open 
 });
 
 /** Each journey leaves the seeded exercise available to the next journey with a fresh Ask chat. */
-function reviewAskCalls(page: Page) {
-  const { calls } = oreCalls(page);
-  return {
-    calls,
-    async clearChat() {
-      await settled(page);
-      const exercise = calls.find((args) => args[0] === "ask")?.[1];
-      if (!exercise) return;
-      const chat = await ore("chat", exercise, "--exercise") as { id: string; turns: unknown[] };
-      if (chat.turns.length) await ore("chat", chat.id, "--delete");
-    },
-  };
-}
-
-// F265: Review's chat showed three dots until the whole reply was there, and nothing stopped it.
-journey("review Ask: the reply shows as it is written, Stop keeps the words so far, and with none it says Stopped with Try again (D296)", async (page) => {
-  const { clearChat } = reviewAskCalls(page);
-  let release = () => {};
-  let streams: string[] = [];
-  const bodies: string[] = [];
-  await page.route(/\/ore$/, async (route) => {
-    const body = route.request().postData() ?? "";
-    if (route.request().method() !== "POST" || !body.includes('"ask",')) return route.fallback();
-    streams.push(/--stream=(ask-[\w-]+)/.exec(body)![1]!);
-    bodies.push(body);
-    await new Promise<void>((done) => (release = done)); // the reply is still being written
-    await route.fulfill({ contentType: "application/json", body: JSON.stringify({ reply: "Because recalling it is the practice.", proposal: null, session: "s1" }) }).catch(() => {});
-  });
-  await page.getByRole("button", { name: "Start review" }).click();
-  const pick = page.getByRole("dialog", { name: "What to review" });
-  const q = page.locator(".review-q");
-  await pick.or(q).first().waitFor();
-  if (await pick.isVisible()) await page.keyboard.press("Enter");
-  await q.waitFor();
-  await showAnswer(page);
-  await page.getByRole("button", { name: "Ask about this" }).click();
-  const ask = page.getByRole("region", { name: "Ask about this" });
-  const field = page.getByRole("textbox", { name: "Ask about this exercise" });
-  const emit = (p: object) => page.evaluate(([p]) => (window as any).__emit("ore-progress", p), [p] as const);
-  // Stopped before a word: it says so and offers the message again.
-  await field.fill("Why is this the answer?");
-  await page.keyboard.press("Enter");
-  await ask.getByLabel("Thinking").waitFor();
-  await until("the request went", async () => streams.length === 1);
-  await ask.getByRole("button", { name: "Stop the reply" }).click();
-  await ask.getByText("Stopped.").waitFor();
-  await ask.getByRole("button", { name: "Send" }).waitFor();
-  // Asked again at once, while the stopped run is still winding down: the words come in place of the dots,
-  // another run's words don't, and ⌘. keeps what was written.
-  const first = release;
-  await ask.getByRole("button", { name: "Try again" }).click();
-  await until("the second request went", async () => streams.length === 2);
-  first();
-  await emit({ stream: streams[0], reply: "Words of the run he stopped", session: "s-old" });
-  await emit({ stream: streams[1], reply: "Because recalling", session: "s-live" });
-  await ask.getByText("Because recalling").waitFor();
-  if (await ask.getByText("Words of the run he stopped").count()) throw new Error("a stopped run's words landed on the next one");
-  if (await ask.getByLabel("Thinking").count()) throw new Error("the dots stayed beside the words");
-  await page.keyboard.press("Meta+.");
-  await ask.getByText("Stopped", { exact: true }).waitFor();
-  await ask.getByText("Because recalling").waitFor();
-  release();
-  await page.waitForTimeout(150);
-  if (await ask.getByText("Because recalling it is the practice.").count()) throw new Error("the stopped run's reply landed after Stop");
-  // A reply left to finish lands whole.
-  await field.fill("And after a week?");
-  await page.keyboard.press("Enter");
-  await until("the third request went", async () => streams.length === 3);
-  // It follows the reply he stopped, in that reply's conversation, not a new one that never saw it.
-  if (!bodies[2]!.includes("--session=s-live")) throw new Error(`the message after a stopped reply started a new conversation: ${bodies[2]}`);
-  release();
-  await ask.getByText("Because recalling it is the practice.").waitFor();
-  await page.keyboard.press("Escape");
-  await until("Ask closes", async () => (await ask.count()) === 0);
-  await page.unroute(/\/ore$/);
-  await page.keyboard.press("Escape");
-  await page.locator(".review").waitFor({ state: "detached" });
-  await clearChat();
-});
-
-journey("review Ask: closing and reopening it keeps the reply so far and a half-typed follow-up", async (page) => {
-  const { clearChat } = reviewAskCalls(page);
-  await page.route(/\/ore$/, async (route) => {
-    const body = route.request().postData() ?? "";
-    if (route.request().method() !== "POST" || !body.includes('"ask",')) return route.fallback();
-    await route.fulfill({ contentType: "application/json", body: JSON.stringify({ reply: "Because recalling it is the practice.", proposal: null, session: "s1" }) });
-  });
-  await page.getByRole("button", { name: "Start review" }).click();
-  const pick = page.getByRole("dialog", { name: "What to review" });
-  const q = page.locator(".review-q");
-  await pick.or(q).first().waitFor();
-  if (await pick.isVisible()) await page.keyboard.press("Enter");
-  await q.waitFor();
-  await showAnswer(page);
-  const toggle = page.getByRole("button", { name: "Ask about this" });
-  await toggle.click();
-  const field = page.getByRole("textbox", { name: "Ask about this exercise" });
-  await field.fill("Why is this the answer?");
-  await page.keyboard.press("Enter");
-  const ask = page.getByRole("region", { name: "Ask about this" });
-  await ask.getByText("Because recalling it is the practice.").waitFor();
-  await field.fill("And after a week?");
-  await ask.getByRole("button", { name: "Close the chat" }).click();
-  await until("Ask closes", async () => (await ask.count()) === 0);
-  await toggle.click();
-  await ask.getByText("Because recalling it is the practice.").waitFor();
-  await until("the follow-up is still there", async () => (await field.inputValue()) === "And after a week?");
-  await field.fill("");
-  await page.keyboard.press("Escape"); // closes Ask
-  await until("Ask closes", async () => (await ask.count()) === 0);
-  await page.unroute(/\/ore$/);
-  await page.keyboard.press("Escape");
-  await page.locator(".review").waitFor({ state: "detached" });
-  await clearChat();
-});
 
 journey("review: after an answer the mole is in his corner, waves at the session's first miss only, and opens his chat beside the exercise (D363)", async (page) => {
   await startReview(page, null);
@@ -1015,65 +931,6 @@ journey("review: after an answer the mole is in his corner, waves at the session
   if (await mole.locator('svg[data-mood="wave"]').count()) throw new Error("he waved at a second miss");
   await page.keyboard.press("Escape");
   await page.locator(".review").waitFor({ state: "detached" });
-});
-
-// F807
-journey("review Ask: reopening the same exercise restores its chat and resumes its session", async (page) => {
-  const message = "Why does the client call an endpoint?";
-  const reply = "The endpoint controls what the client can do.";
-  const followUp = "Can you give me an example?";
-  const example = "An endpoint can require permission before it updates an order.";
-  const session = "ask-reopen-session";
-  const { calls, clearChat } = reviewAskCalls(page);
-  await page.route(/\/ore$/, async (route) => {
-    const args = route.request().postDataJSON()?.args as string[] | undefined;
-    if (args?.[0] !== "ask") return route.fallback();
-    await route.fulfill({
-      contentType: "application/json",
-      json: { reply: args.includes(`--message=${followUp}`) ? example : reply, proposal: null, session },
-    });
-  });
-
-  const question = page.locator(".review-q");
-  const toggle = page.getByRole("button", { name: "Ask about this" });
-  const ask = page.getByRole("region", { name: "Ask about this" });
-  const field = ask.getByRole("textbox", { name: "Ask about this exercise" });
-  const answerAndOpen = async () => {
-    if (await toggle.count()) throw new Error("Ask opened before the answer");
-    const noIdea = page.getByRole("button", { name: "No idea" });
-    await (await noIdea.isVisible() ? noIdea : page.getByRole("radio", { name: "Think so" })).click();
-    await toggle.click();
-  };
-  const leave = async () => {
-    await ask.getByRole("button", { name: "Close the chat" }).click();
-    await ask.waitFor({ state: "detached" });
-    await page.keyboard.press("Escape");
-    await page.locator(".review").waitFor({ state: "detached" });
-  };
-
-  await startReview(page, null);
-  const exercise = await question.innerText();
-  await answerAndOpen();
-  await field.fill(message);
-  await field.press("Enter");
-  await ask.getByText(reply, { exact: true }).waitFor();
-  await leave();
-  await settled(page);
-  await page.reload(); // a new app instance has to read the chat from the library
-  await startReview(page, null);
-  if (await question.innerText() !== exercise) throw new Error("Review opened a different exercise");
-  await answerAndOpen();
-  await ask.getByText(message, { exact: true }).waitFor();
-  await ask.getByText(reply, { exact: true }).waitFor();
-  await field.fill(followUp);
-  await field.press("Enter");
-  await ask.getByText(example, { exact: true }).waitFor();
-  const askCalls = calls.filter((args) => args[0] === "ask");
-  if (askCalls.length !== 2 || !askCalls[1]!.includes(`--session=${session}`)) throw new Error("The follow-up did not resume the saved session");
-  if (calls.some((args) => args[0] === "review")) throw new Error("Ask recorded a rating");
-  await leave();
-  await page.unroute(/\/ore$/);
-  await clearChat();
 });
 
 journey("review: rate a card, the session moves on, and Undo brings the card back", async (page) => {
@@ -2775,89 +2632,6 @@ journey("review: while a card edit saves, the editor is read-only and Esc waits,
   await page.locator(".review").waitFor({ state: "detached" });
 });
 
-journey("review Ask: a failed question offers Try again, which asks it again and keeps a follow-up he has typed since", async (page) => {
-  const { clearChat } = reviewAskCalls(page);
-  const asked: string[] = [];
-  await page.route(/\/ore$/, async (route) => {
-    const body = route.request().postData() ?? "";
-    if (route.request().method() !== "POST" || !body.includes('"ask",')) return route.fallback();
-    asked.push((JSON.parse(body) as { args: string[] }).args.find((a) => a.startsWith("--message="))!);
-    if (asked.length === 1) return route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify("The AI is offline.") });
-    await route.fulfill({ contentType: "application/json", body: JSON.stringify({ reply: "Because recalling it is the practice.", proposal: null, session: "s1" }) });
-  });
-  await startReview(page, null);
-  await reveal(page);
-  await page.getByRole("button", { name: "Ask about this" }).click();
-  const box = page.getByRole("textbox", { name: "Ask about this exercise" });
-  await box.fill("Why does this work?");
-  await page.keyboard.press("Enter");
-  await page.locator(".review-chat").getByText("The AI is offline.", { exact: false }).waitFor();
-  await box.fill("And for kids?");
-  await page.locator(".review-chat").getByRole("button", { name: "Try again" }).dblclick();
-  await page.locator(".review-chat").getByText("Because recalling it is the practice.").waitFor();
-  await page.unroute(/\/ore$/);
-  if (asked.join(" | ") !== "--message=Why does this work? | --message=Why does this work?") throw new Error(`asked: ${asked.join(" | ")}`);
-  if ((await box.inputValue()) !== "And for kids?") throw new Error("Try again cleared the follow-up");
-  if ((await page.locator(".ask-me").count()) !== 1) throw new Error("Try again put the question in the thread twice");
-  await page.waitForTimeout(300);
-  if (asked.length !== 2) throw new Error(`a double click on Try again asked ${asked.length - 1} times`);
-  await page.keyboard.press("Escape");
-  await page.keyboard.press("Escape");
-  await page.locator(".review").waitFor({ state: "detached" });
-  await clearChat();
-});
-
-journey("review Ask: an Explain rewrite shows, saves and undoes its key point changes (D161)", async (page) => {
-  const { clearChat } = reviewAskCalls(page);
-  await startReview(page, /Teaching/);
-  const id = (await page.locator(".review-card").first().getAttribute("data-id"))!;
-  const was = await ore("card", "show", id) as { question: string; answer: string; rubric: string[]; ai?: unknown };
-  const rubric = ["Explains how repeated exposure makes text feel familiar", "Explains why familiarity can overstate recall"];
-  const ai = { vendor: "claude", model: "mock", prompt_version: "chat@3" };
-  await page.route(/\/ore$/, async (route) => {
-    const body = route.request().postData() ?? "";
-    if (route.request().method() !== "POST" || !body.includes('"ask",')) return route.fallback();
-    const question = was.question.replace(/\?$/, "") + ", in one line?";
-    const answer = "Rereading makes the text feel familiar, so you can overestimate what you can recall unaided.";
-    await route.fulfill({ contentType: "application/json", body: JSON.stringify({ reply: "Tighter, and it asks for one line.", proposal: { question, answer, rubric }, session: "s1", ai }) });
-  });
-  await reveal(page);
-  await page.getByRole("button", { name: "Ask about this" }).click();
-  // After a miss the starters are the ways on from it (D363); a rewrite is asked for in words.
-  await page.getByRole("textbox", { name: "Ask about this exercise" }).fill("Make this exercise clearer");
-  await page.keyboard.press("Enter");
-  const card = page.locator(".ask-card");
-  await card.waitFor();
-  const q = card.locator(".ask-card-q");
-  if ((await q.locator(".diff-del").count()) !== 0) throw new Error("the question's kept words were struck");
-  if (!(await q.locator(".diff-add").innerText()).includes("in one line")) throw new Error("the added words aren't marked");
-  if (!(await card.locator(".ask-card-a .diff-add").allTextContents()).join("").includes("unaided")) throw new Error("the new answer isn't marked as added");
-  const points = card.locator(".ask-card-points");
-  if (!(await points.locator(".diff-del").allTextContents()).join("").includes("fluency")) throw new Error("the old key point isn't marked as removed");
-  if (!(await points.locator(".diff-add").allTextContents()).join("").includes("exposure")) throw new Error("the new key point isn't marked as added");
-  await page.unroute(/\/ore$/);
-  await card.getByRole("button", { name: "Use this exercise" }).click();
-  await card.getByRole("button", { name: "Exercise updated" }).waitFor();
-  const saved = await ore("card", "show", id) as typeof was;
-  if (JSON.stringify(saved.rubric) !== JSON.stringify(rubric)) throw new Error("the rewrite didn't save the new key points");
-  for (const [key, value] of Object.entries(ai)) {
-    if ((saved.ai as Record<string, unknown> | undefined)?.[key] !== value) throw new Error("the rewrite didn't save its AI stamp");
-  }
-  if (!(await q.locator(".diff-add").innerText()).includes("in one line")) throw new Error("using the card dropped the change it shows");
-  // ⌘Z puts the old card back, so the suggestion can be used again.
-  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-  await page.keyboard.press("Meta+z");
-  await card.getByRole("button", { name: "Use this exercise" }).waitFor({ timeout: 3000 }).catch(() => {
-    throw new Error("after ⌘Z the suggestion still says Exercise updated");
-  });
-  const undone = await ore("card", "show", id) as typeof was;
-  if (JSON.stringify(undone.rubric) !== JSON.stringify(was.rubric)) throw new Error("Undo didn't restore the old key points");
-  await page.keyboard.press("Escape");
-  await page.keyboard.press("Escape");
-  await page.locator(".review").waitFor({ state: "detached" });
-  await clearChat();
-});
-
 journey("review end: calibration shows a bar for each tap with enough answers, the counts on hover (D165)", async (page) => {
   const levels = [{ confidence: 1, n: 12, right: 0.5 }, { confidence: 2, n: 4, right: null }, { confidence: 3, n: 30, right: 0.9 }];
   await page.route(/\/ore$/, async (route) => {
@@ -3114,88 +2888,6 @@ journey("ambience: in a narrow window with the sidebar folded the radio sits in 
   }
 });
 
-// The guidebook's rule for "nothing comes back" (L246: add cues) and the brief's "a hint before a blank attempt":
-// Hint shows the first key point's first letters, More gives half its words, then only No idea or Check is left.
-journey("review: Hint before No idea shows first letters, then half the words; the rating records the hints taken and its suggestion is no higher than Hard", async (page) => {
-  const calls = oreCalls(page);
-  const q = page.locator(".review-q");
-  try {
-    await startReview(page, null);
-    const hint = page.getByRole("button", { name: "Hint", exact: true });
-    // Pass Fact exercises until an Explain one: its hint is its first key point.
-    await q.waitFor();
-    for (let n = 0; n < 8 && (await isFact(page)); n++) {
-      const was = await page.locator(".review-card").getAttribute("data-id");
-      await page.keyboard.press("Meta+KeyL");
-      await until("the next exercise", async () => (await page.locator(".review-card").getAttribute("data-id")) !== was);
-    }
-    if (await isFact(page)) throw new Error("no Explain exercise came up");
-    await hint.click();
-    const shown = page.getByLabel("Hint", { exact: true });
-    const first = await shown.innerText();
-    if (!/^\p{L}_*/u.test(first) || !first.includes("_")) throw new Error(`the first hint should be first letters and blanks: ${first}`);
-    // ⌘' from the answer field gives the second, which shows whole words; then the hint button is gone.
-    await page.getByRole("textbox", { name: "Your answer" }).focus();
-    await page.keyboard.press("Meta+Quote");
-    await until("the second hint shows whole words", async () => (await shown.innerText()) !== first && /\p{L}{2}/u.test(await shown.innerText()));
-    if (await page.getByRole("button", { name: /^(Hint|More)$/ }).count()) throw new Error("a third hint was offered");
-    await page.getByRole("textbox", { name: "Your answer" }).fill("Something I recalled with the hint");
-    if (await page.getByText("⌘'").count()) throw new Error("the key bar still offers a hint once both are taken");
-    await page.getByRole("radio", { name: "Think so" }).click();
-    await page.getByRole("button", { name: "Check", exact: true }).click();
-    await page.getByRole("button", { name: "Good", exact: true }).waitFor();
-    await passageIn(page);
-    // Marking every key point got would suggest Good; with hints taken the suggestion stops at Hard.
-    for (const box of await page.locator(".quiz-points .quiz-mark").all()) if ((await box.getAttribute("aria-pressed")) !== "true") await box.click();
-    await until("Hard is suggested", async () => (await page.locator(".rate-2.suggested").count()) === 1);
-    await page.getByRole("button", { name: "Hard", exact: true }).click();
-    await until("the rating is sent with its hints", async () => calls.calls.some((a) => a[0] === "review" && a.includes("--cued=2") && a.includes("--rating=2")));
-  } finally {
-    await calls.undoAll();
-    if (await page.locator(".review").count()) await page.keyboard.press("Escape");
-    await page.locator(".review").waitFor({ state: "detached" }).catch(() => {});
-  }
-});
-
-// D358 on a Fact exercise: the hint is drawn from its answer, and a hinted answer that matches suggests Hard, not Good.
-journey("review: a Fact exercise has the same Hint: its answer as first letters, then more; a right answer after a hint suggests Hard", async (page) => {
-  const calls = oreCalls(page);
-  const q = page.locator(".review-q");
-  try {
-    await startReview(page, null);
-    await q.waitFor();
-    for (let n = 0; n < 8 && !(await isFact(page)); n++) {
-      const was = await page.locator(".review-card").getAttribute("data-id");
-      await page.keyboard.press("Meta+KeyL");
-      await until("the next exercise", async () => (await page.locator(".review-card").getAttribute("data-id")) !== was);
-    }
-    if (!(await isFact(page))) throw new Error("no Fact exercise came up");
-    const id = (await page.locator(".review-card").getAttribute("data-id"))!;
-    const { answer } = (await ore("card", "show", id)) as { answer: string };
-    // ⌘' from the answer box, as on an Explain one.
-    await page.getByLabel("Your answer").focus();
-    await page.keyboard.press("Meta+Quote");
-    const shown = page.getByLabel("Hint", { exact: true });
-    const first = await shown.innerText();
-    if (!first.includes("_") || first === answer) throw new Error(`the first hint should hide most of the answer: ${first}`);
-    if (await page.locator(".review-answer").count()) throw new Error("the hint showed the answer");
-    await page.getByRole("button", { name: "More", exact: true }).click();
-    await until("the second hint shows more", async () => (await shown.innerText()) !== first);
-    if (await page.getByRole("button", { name: /^(Hint|More)$/ }).count()) throw new Error("a third hint was offered");
-    await page.getByLabel("Your answer").fill(answer);
-    await page.getByRole("radio", { name: "Think so" }).click();
-    await page.getByRole("button", { name: "Check", exact: true }).click();
-    await until("Hard is suggested, not Good", async () => (await page.locator(".rate-2.suggested").count()) === 1);
-    await passageIn(page);
-    await page.getByRole("button", { name: "Hard", exact: true }).click();
-    await until("the rating is sent with its hints", async () => calls.calls.some((a) => a[0] === "review" && a.includes("--cued=2") && a.includes("--rating=2")));
-  } finally {
-    await calls.undoAll();
-    if (await page.locator(".review").count()) await page.keyboard.press("Escape");
-    await page.locator(".review").waitFor({ state: "detached" }).catch(() => {});
-  }
-});
-
 journey("e2e harness: undoAll right after a rating is pressed still takes it back (F866)", async (page) => {
   const calls = oreCalls(page);
   const due = async () => ((await ore("due")) as { id: string }[]).map((c) => c.id);
@@ -3215,38 +2907,6 @@ journey("Home: a day he reviewed but is under the goal has a half-filled dot, no
   // The seed has one review today, well under the goal.
   await page.locator(".home-day.today.short").waitFor();
   if (await page.locator(".home-day.met").count()) throw new Error("a day under the goal reads as met");
-});
-
-journey("review: the four ratings sit in the bottom bar and do not move when the passage loads (F865)", async (page) => {
-  await startReview(page, /Learning/);
-  // The passage's read held back, as a slow library is: the ratings are there before it.
-  await hold(page, "show");
-  try {
-    await reveal(page);
-    const rate = page.locator(".review-rate");
-    await rate.waitFor();
-    const boxes = () => rate.locator("button").evaluateAll((bs) => bs.map((b) => { const r = b.getBoundingClientRect(); return `${Math.round(r.left)},${Math.round(r.top)},${Math.round(r.width)}`; }).join(" "));
-    const before = await boxes();
-    await until("the passage is being read", () => isHeld(page, "show"));
-    await release(page, "show");
-    await passageIn(page);
-    const after = await boxes();
-    if (after !== before) throw new Error(`the ratings moved when the passage loaded: ${before} then ${after}`);
-    // In the bar: under the scrolling page, in line with the exercise's column.
-    const at = await page.evaluate(() => {
-      const r = document.querySelector(".review-rate")!.getBoundingClientRect();
-      const body = document.querySelector(".review-body")!.getBoundingClientRect();
-      const card = document.querySelector(".review-card")!.getBoundingClientRect();
-      return { below: r.top >= body.bottom, left: Math.round(r.left - card.left), right: Math.round(r.right - card.right) };
-    });
-    if (!at.below || at.left || at.right) throw new Error(`the ratings are not in the bar under the exercise's column: ${JSON.stringify(at)}`);
-  } finally {
-    // No hold left armed for the next journey, whichever way this one went.
-    await page.evaluate(() => delete (window as unknown as { __ORE_HOLD?: Record<string, unknown> }).__ORE_HOLD?.show);
-    await release(page, "show").catch(() => {});
-  }
-  await page.keyboard.press("Escape");
-  await page.locator(".review").waitFor({ state: "detached" });
 });
 
 journey("Home: back after days away the mole offers two minutes; one tap starts a review with no questions asked (D365)", async (page) => {

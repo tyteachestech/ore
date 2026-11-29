@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { relative } from "node:path";
 import {
   checkAiModel,
-  AiStamp, CardState, cardStates, calibration, raterStats, loadParams, addCellCard, addFigureCard, figureFile, findItem, findItemDir, cardsToRemix, firstEndThisWeek, readReviews, doctor, findVariant, inHeadOk, cardHistory, loadSkills, rejectVariant, remixCard, restoreVariant, remixStats, reviewVersion, setVariant, dueQueue, endSession, findCard, libraryStats, listCards, openIndex, openLibrary, optimize, paths,
+  AiStamp, CardState, cardStates, calibration, raterStats, loadParams, addCellCard, addFigureCard, figureFile, findItem, findItemDir, cardsToRemix, firstEndThisWeek, readReviews, doctor, findVariant, inHeadOk, cardHistory, loadSkills, rejectVariant, remixCard, restoreVariant, remixStats, reviewVersion, setVariant, dueQueue, endSession, sessionMissed, findCard, libraryStats, listCards, openIndex, openLibrary, optimize, paths,
   mergedReviews, readCardFile, rebuildIndex, recordReview, reminderNote, reviewSettings, skillsFileProblems, setAiVendor, setAiModel, setJobAi, jobAi, AI_JOBS, savedModel, listModels, chooseVendor, setReviewSettings, skillGrowth, skillStrength, snapshot, historyPaused, startSession, reopenSession, today, undoReview, withLock, writeCardContent, writeCardMeta, type AiJob, type Card, type Library, type LibraryIndex, type QueueEntry, type EndReceipt, type SkillStats, type Variant,
 } from "@ore/core";
 import { startCatchUp, startRemix } from "./background.ts";
@@ -53,10 +53,11 @@ export type DueRow = ReturnType<typeof dueJson>;
 /** `ore stats --skill`: a skill's row with its strength and its solid memories at each of the last 12 week ends. */
 const skillStatsJson = (lib: Library, x: SkillStats, now: Date, index: LibraryIndex) => ({ ...x, strength: skillStrength(lib, x.skill, now, index), growth: skillGrowth(lib, x.skill, now, 12, index) });
 export type SkillStatsRow = ReturnType<typeof skillStatsJson>;
-/** `ore session end`: the receipt, with calibration on the week's first end screen only, never during a card (D69). */
+/** `ore session end`: the receipt, with calibration on the week's first end screen only, never during a card (D69),
+ *  and what he missed in it, for the end screen's list (D373). */
 const sessionEndJson = (lib: Library, r: EndReceipt) => {
   const cal = (r.reviews ?? 0) > 0 && firstEndThisWeek(lib) ? calibration(readReviews(lib)) : null;
-  return { ...r, calibration: cal?.sure_right != null ? cal : null };
+  return { ...r, calibration: cal?.sure_right != null ? cal : null, missed: sessionMissed(lib, r.id) };
 };
 export type SessionEnd = ReturnType<typeof sessionEndJson>;
 const pct = (x: number) => `${Math.round(x * 100)}%`;
@@ -168,11 +169,11 @@ export const studyCommands: Record<string, Command> = {
   },
 
   review: {
-    usage: "<card> --rating 1-4 --confidence 1-3 [--answer a] [--ai-rating r --ai-by 'vendor model prompt@n'] [--elapsed-ms n] [--finishing] [--session id] [--variant v] [--in-head] [--cued 1-2] | <card> --undo <ts>   --variant: the remixed version shown (D66); --in-head: answered in his head, self-marked (D68); --cued: how many hints he took first; --undo: takes back the card's latest review (its ts from the review's output)",
+    usage: "<card> --rating 1-4 --confidence 1-3 [--answer a] [--ai-rating r --ai-by 'vendor model prompt@n'] [--elapsed-ms n] [--finishing] [--session id] [--variant v] [--in-head] [--cued 1-2] [--retried] | <card> --undo <ts>   --variant: the remixed version shown (D66); --in-head: answered in his head, self-marked (D68); --cued: how many hints he took first; --retried: a typed Fact's second try; --undo: takes back the card's latest review (its ts from the review's output)",
     options: {
       undo: { type: "string" },
       rating: { type: "string" }, confidence: { type: "string" }, answer: { type: "string" }, "ai-rating": { type: "string" }, "ai-by": { type: "string" },
-      "elapsed-ms": { type: "string" }, finishing: { type: "boolean" }, session: { type: "string" }, variant: { type: "string" }, "in-head": { type: "boolean" }, cued: { type: "string" },
+      "elapsed-ms": { type: "string" }, finishing: { type: "boolean" }, session: { type: "string" }, variant: { type: "string" }, "in-head": { type: "boolean" }, cued: { type: "string" }, retried: { type: "boolean" },
     },
     async run([ref], f) {
       const lib = openLibrary();
@@ -195,7 +196,7 @@ export const studyCommands: Record<string, Command> = {
       if (by && by.length < 2) throw new Error('--ai-by takes "vendor model prompt@n", as `ore grade` prints them');
       const r = await recordReview(lib, need(ref, "<card>"), {
         rating: rating as 1 | 2 | 3 | 4, confidence, answer: str(f.answer), ai_rating: aiRating, ai: by && { vendor: by[0]!, model: by.slice(1, -1).join(" "), prompt_version: by.at(-1)! },
-        elapsed_ms: int(f["elapsed-ms"], "elapsed-ms"), finishing: Boolean(f.finishing), session: str(f.session), variant: str(f.variant), in_head: Boolean(f["in-head"]), cued: int(f.cued, "cued"),
+        elapsed_ms: int(f["elapsed-ms"], "elapsed-ms"), finishing: Boolean(f.finishing), session: str(f.session), variant: str(f.variant), in_head: Boolean(f["in-head"]), cued: int(f.cued, "cued"), retried: Boolean(f.retried),
       });
       // A card that just became remixable, or used up its variants, gets new ones written ahead.
       startRemix(lib, cardsToRemix(lib, [findCard(lib, r.card)]));

@@ -8,7 +8,7 @@ import { openIndex, rebuildIndex } from "../src/db.ts";
 import { addSnippet } from "../src/ingest/index.ts";
 import { setItemStatus } from "../src/items.ts";
 import { readReviews } from "../src/reviews.ts";
-import { endSession, openSessionId, readSessions, reopenSession, startSession } from "../src/sessions.ts";
+import { endSession, openSessionId, readSessions, reopenSession, sessionMissed, startSession } from "../src/sessions.ts";
 import { paths } from "../src/library.ts";
 import { setReviewSettings } from "../src/skills.ts";
 import { dueQueue, libraryStats, recordReview, undoReview } from "../src/study.ts";
@@ -173,6 +173,37 @@ describe("review loop", () => {
       if (was === undefined) delete process.env.ORE_DEVICE;
       else process.env.ORE_DEVICE = was;
     }
+  });
+
+  test("a session's misses: each exercise first rated Again in it, once, with its answer; a second try is on its review", async () => {
+    const { lib, a, b } = await setup();
+    const s = await startSession(lib);
+    const miss = await recordReview(lib, a.meta.id, { rating: 1, confidence: 3, answer: "restudy", retried: true });
+    expect(readReviews(lib)[0]!.retried).toBe(true);
+    await recordReview(lib, b.meta.id, { rating: 3, confidence: 2 });
+    expect(readReviews(lib)[1]!.retried).toBeUndefined();
+    await Bun.sleep(5);
+    // Its relearn pass, passed: it was still a miss today. b, passed first and missed after, was not.
+    const pass = await recordReview(lib, a.meta.id, { rating: 3, confidence: 2 });
+    await recordReview(lib, b.meta.id, { rating: 1, confidence: 2 });
+    expect(sessionMissed(lib, s.id)).toEqual([{ card: a.meta.id, question: "What beats restudy?", answer: "A" }]);
+    // A miss taken back is no miss; another session's misses are its own.
+    await undoReview(lib, a.meta.id, pass.ts);
+    await undoReview(lib, a.meta.id, miss.ts);
+    expect(sessionMissed(lib, s.id).map((m) => m.card)).toEqual([]);
+    expect(sessionMissed(lib, "another")).toEqual([]);
+  });
+
+  test("a missed remix is listed in the words he saw, not the original's; a figure exercise is left out", async () => {
+    const { lib, a, b } = await setup();
+    const { appendJsonl } = await import("../src/fsutil.ts");
+    const stamp = { vendor: "claude", model: "m", prompt_version: "variant@1" };
+    appendJsonl(paths.variants(lib, a.meta.id), { id: "V1", card: a.meta.id, rev: 1, type: "new-case", setting: "School", question: "Which practice beats rereading?", answer: "Testing yourself", rubric: [], maps: [], ai: stamp, status: "ready", created: new Date().toISOString() });
+    const fig = writeNewCard(lib, { kind: "card", item: b.meta.item, skills: [], topics: [], content_type: "fact", question: "What is hidden?", answer: "The label", rubric: [], figure: { src: "fig.png", box: [0, 0, 0.5, 0.5] } });
+    const s = await startSession(lib);
+    await recordReview(lib, a.meta.id, { rating: 1, confidence: 2, variant: "V1" });
+    await recordReview(lib, fig.meta.id, { rating: 1, confidence: 2 });
+    expect(sessionMissed(lib, s.id)).toEqual([{ card: a.meta.id, question: "Which practice beats rereading?", answer: "Testing yourself" }]);
   });
 
   test("a rating taken back on the end screen reopens its session; the next end's receipt replaces the first", async () => {

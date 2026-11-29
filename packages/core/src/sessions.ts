@@ -6,6 +6,7 @@ import { paths, type Library } from "./library.ts";
 import { withLock } from "./lock.ts";
 import { readReviews } from "./reviews.ts";
 import { findCard } from "./cards.ts";
+import { findVariant } from "./remix.ts";
 import { loadParams, merged, retrievability } from "./scheduler.ts";
 import { desiredRetention, loadSkills, reviewSettings, sourcePriority } from "./skills.ts";
 import { ACTIVE_CAP_MS, dueQueue } from "./study.ts";
@@ -159,6 +160,29 @@ export function endSession(lib: Library, now = new Date(), caughtUp: boolean | "
     // A rating or Undo from another window cannot slip between checking the queue and writing the receipt.
     const empty = caughtUp === "check" ? dueQueue(lib, now).length === 0 : caughtUp;
     return receipt(lib, now, empty, which ?? openSessionId(lib));
+  });
+}
+
+/** What he missed in a session (D373): each exercise whose first answer in it was Again, in the
+ *  order he met them, with its answer, for the end screen to show once more. A relearn pass he then got right
+ *  leaves it here: it was still a miss today. Read from the log, so a rating taken back is gone from it; an
+ *  exercise whose file is gone since is left out, and so is a figure exercise. */
+export function sessionMissed(lib: Library, id: string): { card: string; question: string; answer: string }[] {
+  const first = new Map<string, { rating: number; variant?: string }>();
+  for (const x of readReviews(lib)) if (x.session === id && !first.has(x.card)) first.set(x.card, x);
+  return [...first].flatMap(([card, { rating, variant }]) => {
+    if (rating !== 1) return [];
+    try {
+      const c = findCard(lib, card);
+      // A figure exercise (D166) asks about a part of a picture: without the picture its row says nothing.
+      if (c.meta.figure) return [];
+      // A remix (D66) in the words he saw; the original's if that version is gone since.
+      let shown: { question: string; answer: string } = c;
+      if (variant) try { shown = findVariant(lib, card, variant); } catch {}
+      return [{ card, question: shown.question, answer: shown.answer }];
+    } catch {
+      return [];
+    }
   });
 }
 

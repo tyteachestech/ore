@@ -11,6 +11,15 @@ export function factMatches(typed: string, answer: string): boolean {
   return forms.some((f) => close(said, f));
 }
 
+/** Whether a typed Fact that missed gets a second try before its answer shows (D372): only where code
+ *  can tell a miss from the same thing in other words, which is an answer of at most three words (what it puts in
+ *  brackets aside). A sentence can be right in many wordings, so it is shown at once, as before. */
+export function secondTry(typed: string, answer: string): boolean {
+  if (!norm(typed) || factMatches(typed, answer)) return false;
+  const words = norm(answer.replace(/\([^)]*\)/g, " ")).split(" ").filter(Boolean).length;
+  return words > 0 && words <= 3;
+}
+
 const norm = (s: string) => {
   const plain = s.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}.]+/gu, " ").replace(/(?<!\d)\.|\.(?!\d)/g, " ").trim().replace(/\s+/g, " ");
   const bare = plain.replace(/^(the|a|an) /, "");

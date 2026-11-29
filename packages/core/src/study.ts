@@ -32,6 +32,8 @@ export interface ReviewInput {
   in_head?: boolean;
   /** How many hints he took before answering, 1 or 2; 0 or none for no hint (D358). */
   cued?: number;
+  /** His first Check of a typed Fact did not match and he was given a second try (D372). */
+  retried?: boolean;
   now?: Date;
 }
 
@@ -94,6 +96,7 @@ export async function recordReview(lib: Library, cardRef: string, input: ReviewI
       variant,
       in_head: input.in_head || undefined,
       cued: input.cued || undefined,
+      retried: input.retried || undefined,
     };
     // A review dated after now (a clock that ran ahead) comes after this one when the log is replayed, as the
     // index does: the state saved is that replay, so the two never disagree (Codex sweep 4). Doctor names that review.
