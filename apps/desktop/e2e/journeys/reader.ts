@@ -625,6 +625,8 @@ journey("hidden source: one blur spreads from the eye over the whole page, his h
       const scroll = document.querySelector(".reader-scroll")!.getBoundingClientRect();
       return {
         at: cs.getPropertyValue("--veil").trim(),
+        // Drawn at all: on Tyler's Mac the blur stayed over the whole page with the mask at 0% (F-new-unhide-veil).
+        drawn: cs.visibility === "visible" && !/circle\(0px/.test(cs.clipPath),
         blur: cs.backdropFilter || cs.getPropertyValue("-webkit-backdrop-filter"),
         fromEye: Math.abs(parseFloat(v.style.getPropertyValue("--veil-x")) - (eye.left + eye.width / 2 - box.left)) < 1,
         covers: box.left <= scroll.left && box.top <= scroll.top && box.right >= scroll.right && box.bottom >= scroll.bottom,
@@ -632,7 +634,7 @@ journey("hidden source: one blur spreads from the eye over the whole page, his h
       };
     });
   const before = await veil();
-  if (before.at !== "0%" || !before.marks) throw new Error(`before hiding: ${JSON.stringify(before)}`);
+  if (before.at !== "0%" || before.drawn || !before.marks) throw new Error(`before hiding: ${JSON.stringify(before)}`);
   await page.getByRole("button", { name: "Hide the source", exact: true }).click();
   await until("the blur covers the page", async () => (await veil()).at === "118%");
   const hidden = await veil();
@@ -640,6 +642,12 @@ journey("hidden source: one blur spreads from the eye over the whole page, his h
   if (hidden.marks !== before.marks) throw new Error(`his highlights should stay under the blur: ${hidden.marks} of ${before.marks}`);
   await page.getByRole("button", { name: "Show the source", exact: true }).click();
   await until("the blur draws back", async () => (await veil()).at === "0%");
+  await until("and is gone, not left over the text", async () => !(await veil()).drawn);
+  // ⌥H the same, both ways.
+  await page.keyboard.press("Alt+KeyH");
+  await until("⌥H hides", async () => (await veil()).drawn);
+  await page.keyboard.press("Alt+KeyH");
+  await until("⌥H shows the text again", async () => !(await veil()).drawn && (await veil()).at === "0%");
 });
 
 journey("tables: a heading's button covers its column, a click or Enter shows a cell, right-click on a covered one makes an exercise of it and Undo takes it back (D200)", async (page) => {
