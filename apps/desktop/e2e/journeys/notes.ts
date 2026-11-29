@@ -626,7 +626,12 @@ journey("note drag to select: a drag down the gutter boxes the blocks it passes,
   await openSource(page, AGENTS);
   const note = page.locator(".note-editor [contenteditable=true]").first();
   await until("the note takes the caret", async () => (await note.click({ position: { x: 8, y: 8 } }), await note.evaluate((e) => e.contains(document.activeElement))));
-  await page.keyboard.press("ControlOrMeta+End");
+  // From an empty note (⌘A twice takes every block): left as the journeys above leave it, the note ends inside a
+  // toggle in WebKit and after a table in Chromium, and lines typed inside a toggle have no gutter (F943).
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.press("Backspace");
+  await until("the note is empty", async () => !(await page.locator(".note-editor .ProseMirror").innerText()).trim());
   for (const line of ["Drag one here", "Drag two here", "Drag three here"]) {
     await page.keyboard.press("Enter");
     await page.keyboard.type(line);
