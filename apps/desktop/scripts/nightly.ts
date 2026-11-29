@@ -9,7 +9,7 @@
 // WebDriver server the app he uses never has, keeps its own window state and settings, and leaves his reminder alone.
 // Pictures, report and log: ~/Library/Caches/ore/nightly/
 import { spawn, spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, rmdirSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import pixelmatch from "pixelmatch";
@@ -47,8 +47,9 @@ export function centre(tree: string, label: string): [number, number] | null {
   return null;
 }
 
-function seed(): string {
-  const lib = join(root, "lib");
+/** A fresh library per side: the Mac walk opens a source and starts a review, which the iPhone must not start from. */
+function seed(name: string): string {
+  const lib = join(root, name);
   rmSync(lib, { recursive: true, force: true });
   const r = spawnSync("bun", [join(desktop, "scripts/mock/seed.ts"), lib], { encoding: "utf8" });
   if (r.status !== 0) throw new Error(`seeding failed: ${r.stderr.slice(-500)}`);
@@ -71,14 +72,27 @@ async function build(): Promise<string> {
       await Bun.sleep(10_000);
     }
   }
+  // Stopped part-way (Ctrl-C, a logout), the lock must not stay: the installer skips while it is there.
+  let child: ReturnType<typeof Bun.spawn> | undefined;
+  const free = () => rmSync(lock, { recursive: true, force: true });
+  const stop = () => (child?.kill(), free(), process.exit(130));
+  process.on("SIGINT", stop).on("SIGTERM", stop);
   try {
     log("building Ore Nightly");
-    const r = spawnSync("bun", ["run", "tauri", "build", "--features", "webdriver", "--config", "src-tauri/tauri.release.json", "--config", "src-tauri/tauri.nightly.json", "--bundles", "app"], {
-      cwd: desktop, encoding: "utf8", env: { ...process.env, CARGO_TARGET_DIR: target }, maxBuffer: 1 << 28,
+    child = Bun.spawn(["bun", "run", "tauri", "build", "--features", "webdriver", "--config", "src-tauri/tauri.release.json", "--config", "src-tauri/tauri.nightly.json", "--bundles", "app"], {
+      cwd: desktop, env: { ...process.env, CARGO_TARGET_DIR: target }, stdout: "pipe", stderr: "pipe",
     });
-    if (r.status !== 0) throw new Error(`the build failed:\n${(r.stdout + r.stderr).trim().split("\n").slice(-20).join("\n")}`);
+    const [o, e, code] = await Promise.all([new Response(child.stdout as ReadableStream).text(), new Response(child.stderr as ReadableStream).text(), child.exited]);
+    if (code !== 0) throw new Error(`the build failed:\n${(o + e).trim().split("\n").slice(-20).join("\n")}`);
   } finally {
-    rmdirSync(lock);
+    free();
+    process.off("SIGINT", stop).off("SIGTERM", stop);
+    // A pull that landed during the build found the lock and skipped its install (the hook counts on the lock's
+    // holder to install the latest): run it now, as the auto-update's retry does.
+    const built = existsSync(join(cache, "app-built")) ? readFileSync(join(cache, "app-built"), "utf8").trim() : "";
+    const at = (...a: string[]) => spawnSync("git", ["-C", repo, ...a], { encoding: "utf8" }).stdout.trim();
+    if (at("rev-parse", "--abbrev-ref", "HEAD") === "master" && built && built !== at("rev-parse", "HEAD"))
+      spawnSync("/bin/sh", [join(repo, ".githooks/post-commit")], { cwd: repo, env: { ...process.env, ORE_INSTALL_RETRY: "1" } });
   }
   writeFileSync(stamp, head);
   return app;
@@ -159,6 +173,8 @@ async function phone(lib: string, out: string): Promise<string[]> {
     if (r.status !== 0 || j.error) throw new Error(j.error ?? r.stderr.slice(-300));
     return j;
   };
+  // One driver on the Simulator at a time: a tester's session there is left alone.
+  if (spawnSync("pgrep", ["-f", "xcodebuild test-without-building"]).status === 0) return ["iPhone: another Simulator driver is running, skipped tonight"];
   const failed: string[] = [];
   let at = "start";
   try {
@@ -220,7 +236,7 @@ function report(night: string, out: string, failed: string[], head: string) {
 .three{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:8px 0 32px}.same{color:#999}</style>
 <h1>${night}: ${title}</h1><p class="same">${esc(head)}</p>
 ${failed.map((f) => `<p>Not reached: ${esc(f)}</p>`).join("")}
-${changed.map((r) => `<h2>${esc(r.name.slice(0, -4))} · ${r.pct!.toFixed(1)}% differs</h2><div class="three">${img(`../${r.was}/${r.name}`, r.was!)}${img(r.name, night)}${img(r.name.replace(/\.png$/, ".diff.png"), "where")}</div>`).join("")}
+${changed.map((r) => `<h2>${esc(r.name.slice(0, -4))} · ${r.pct!.toFixed(1)}% differs</h2><div class="three">${img(`../${r.was}/${r.name}`, r.was!)}${img(r.name, night)}${existsSync(join(out, r.name.replace(/\.png$/, ".diff.png"))) ? img(r.name.replace(/\.png$/, ".diff.png"), "where") : "<p>The picture's size changed.</p>"}</div>`).join("")}
 <p class="same">Same as before: ${rows.filter((r) => r.pct !== null && r.pct < LIMIT).map((r) => esc(r.name.slice(0, -4))).join(", ") || "none"}</p>
 <p class="same">First picture: ${rows.filter((r) => r.pct === null).map((r) => esc(r.name.slice(0, -4))).join(", ") || "none"}</p>`,
   );
@@ -239,10 +255,9 @@ async function pass(sides: { mac: boolean; phone: boolean }) {
   // Only this pass's sides are taken again: `--phone` after a Mac pass keeps that night's Mac pictures.
   const mine = [sides.mac && "mac-", sides.phone && "iphone-"].filter(Boolean) as string[];
   for (const f of readdirSync(out)) if (mine.some((p) => f.startsWith(p))) rmSync(join(out, f));
-  const lib = seed();
   const failed: string[] = [];
-  if (sides.mac) failed.push(...(await mac(lib, out).catch((e: Error) => [`Mac: ${e.message}`])));
-  if (sides.phone) failed.push(...(await phone(lib, out).catch((e: Error) => [`iPhone: ${e.message}`])));
+  if (sides.mac) failed.push(...(await (async () => mac(seed("lib"), out))().catch((e: Error) => [`Mac: ${e.message}`])));
+  if (sides.phone) failed.push(...(await (async () => phone(seed("lib-phone"), out))().catch((e: Error) => [`iPhone: ${e.message}`])));
   const head = spawnSync("git", ["-C", repo, "log", "-1", "--format=%h %s"], { encoding: "utf8" }).stdout.trim();
   const { title, quiet } = report(night, out, failed, head);
   log(`${title}: ${join(out, "report.html")}`);

@@ -605,6 +605,10 @@ fn quiz_open_source(app: AppHandle, item: String, at: Option<String>) {
 /// Fails when another app already holds it.
 #[tauri::command]
 fn set_quiz_shortcut(app: AppHandle, combo: Option<String>) -> Result<(), String> {
+    // The nightly test build runs beside the app he uses, which holds the shortcut: it never asks for it.
+    if cfg!(feature = "webdriver") {
+        return Ok(());
+    }
     let gs = app.global_shortcut();
     gs.unregister_all().map_err(|e| e.to_string())?;
     let Some(combo) = combo.filter(|c| !c.is_empty()) else { return Ok(()) };
