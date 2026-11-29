@@ -35,7 +35,7 @@ export const playerLink = (item: Pick<Item, "video" | "url">) => item.video ?? i
 /** Opens the web page in the browser, or the original file in its default app. */
 export async function openOriginal(item: Item): Promise<void> {
   if (item.url) await openUrl(item.url);
-  else if (item.source_file) await openPath(item.source_file);
+  else if (item.original_view || item.source_file) await openPath(item.original_view ?? item.source_file!);
   else throw new Error("This source has no original to open");
 }
 
