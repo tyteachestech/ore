@@ -7,6 +7,7 @@ import { nowIso, slugify, ulid } from "./ids.ts";
 import { paths, type Library } from "./library.ts";
 import { withLock } from "./lock.ts";
 import { madeThisRun } from "./cancel.ts";
+import { keepOriginalView } from "./original-view.ts";
 
 export const ItemType = z.enum(["article", "pdf", "youtube", "markdown", "snippet", "epub"]);
 export type ItemType = z.infer<typeof ItemType>;
@@ -151,6 +152,8 @@ export interface NewItem {
   course?: CourseRef;
   /** The original: its bytes, or (`file`) a file too big to read into memory, a video, copied in as it is. */
   source?: { ext: string; data: string | Uint8Array } | { ext: string; file: string };
+  /** Offline viewing copy of a saved HTML page; never replaces its original bytes. */
+  originalView?: import("./original-view.ts").OriginalView;
   /** Images the body shows, saved beside it as `assets/<name>` (D96). */
   assets?: Asset[];
   /** Opened from the Feed, not kept yet. */
@@ -211,6 +214,7 @@ export async function createItem(lib: Library, input: NewItem, already?: () => I
     if (input.source) writeSource(dir, input.source);
     if (input.transcript) writeAtomic(join(dir, "transcript.vtt"), input.transcript);
     if (input.page) writeAtomic(join(dir, "page.html"), input.page);
+    if (input.originalView) keepOriginalView(dir, input.originalView);
     for (const a of input.assets ?? []) writeAtomic(join(dir, "assets", a.name), a.data);
     writeAtomic(docPath, stringifyFrontmatter(meta, body));
   });

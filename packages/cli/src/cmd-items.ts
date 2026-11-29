@@ -1,4 +1,5 @@
 import { relative } from "node:path";
+import { originalViewFile } from "@ore/core";
 import {
   digAnswer, digAsk, digReady, digState, dropDig, endDig, startDig, type Dig,
   reimportSource,
@@ -46,6 +47,11 @@ const INTENTS = Intent.options;
  *  `enrich_skipped`: it was added with no enrich on its way, so nothing is writing its prequestions. */
 const enrichFailure = (logs: ReturnType<typeof enrichLogs>, i: Item) => (i.meta.enriched_at ? {} : logs(i.meta.id));
 
+const originalView = (item: Item) => {
+  const original_view = originalViewFile(item);
+  return original_view ? { original_view } : {};
+};
+
 function annotationLine(a: AnchoredAnnotation): string {
   const where = a.anchor ? `${a.anchor.start}-${a.anchor.end}${a.anchor.method === "position" ? "" : ` (${a.anchor.method})`}` : "ORPHANED";
   const quote = a.exact.replace(/\s+/g, " ");
@@ -68,12 +74,14 @@ async function keptFromFeed(lib: Library, item: Item): Promise<boolean> {
 
 /** `ore ls`: one source as a list row. */
 const listedJson = (lib: Library, logs: ReturnType<typeof enrichLogs>, i: Item) => ({
+  ...originalView(i),
   ...i.meta, path: relative(lib.root, i.docPath), dir: i.dir, source_file: sourceFile(i), thumbnail: thumbnailFile(i), course_cover: i.meta.course ? courseCoverFile(i) : undefined, words: wordCount(i.body), has_notes: readNotes(i).trim() !== "", ...enrichFailure(logs, i),
 });
 export type ListedSource = ReturnType<typeof listedJson>;
 
 /** `ore show`: one source with its text and highlights, as the reader opens it. */
 const shownJson = async (lib: Library, item: Item, annotations: AnchoredAnnotation[]) => ({
+  ...originalView(item),
   ...item.meta, prequestions: item.meta.prequestions ?? [], path: relative(lib.root, item.docPath), dir: item.dir, source_file: sourceFile(item), thumbnail: thumbnailFile(item), ...enrichFailure(enrichLogs(lib), item), ...tablesState(lib, item),
   body: item.body, annotations,
   ...((item.meta.type === "youtube" || item.meta.video) && { transcript: transcriptOf(item) }),
@@ -243,19 +251,23 @@ export const itemCommands: Record<string, Command> = {
   },
 
   ls: {
-    usage: "[--status s] [--skill s] [--topic t] [--archived]   --archived lists only archived sources",
-    options: { status: { type: "string" }, skill: { type: "string" }, topic: { type: "string" }, archived: { type: "boolean" } },
+    usage: "[--status s] [--skill s] [--topic t] [--archived] [--ids id,id]   --archived lists only archived sources; --ids reads named sources, including archived ones",
+    options: { status: { type: "string" }, skill: { type: "string" }, topic: { type: "string" }, archived: { type: "boolean" }, ids: { type: "string" } },
     async run(_, f) {
       const lib = openLibrary();
       const status = oneOf(f.status, ItemStatus.options, "status");
-      const items = listItems(lib, { archived: !!f.archived }).filter(
-        (i) => !isQuestionOnly(i) && (!status || i.meta.status === status) && (!f.skill || i.meta.skills.includes(f.skill as string)) && (!f.topic || i.meta.topics.includes(f.topic as string)),
+      const selected = f.ids === undefined ? listItems(lib, { archived: !!f.archived }) : [...new Set(strs(f.ids))].flatMap((id) => {
+        // A source gone since (removed, or deleted in Finder) is left out: the app drops its row.
+        try { return [findItem(lib, id)]; } catch { return []; }
+      });
+      const items = selected.filter(
+        (i) => !i.meta.preview && !isQuestionOnly(i) && (!status || i.meta.status === status) && (!f.skill || i.meta.skills.includes(f.skill as string)) && (!f.topic || i.meta.topics.includes(f.topic as string)),
       );
       const logs = enrichLogs(lib);
       const data = items.map((i) => listedJson(lib, logs, i));
       const text = items.length
         ? table(items.map((i) => [i.meta.id, i.meta.status, i.meta.type, i.meta.enriched_at ? "enriched" : "-", i.meta.title]))
-        : f.archived ? "No archived sources." : status || f.skill || f.topic ? "No sources match."
+        : f.archived ? "No archived sources." : f.ids !== undefined || status || f.skill || f.topic ? "No sources match."
           : listItems(lib, { archived: true }).some((i) => !isQuestionOnly(i)) ? "No sources outside the archive. `ore ls --archived` lists them."
           : "No sources yet. Add one with `ore add <url|path>`.";
       return { data, text };

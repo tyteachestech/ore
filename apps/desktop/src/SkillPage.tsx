@@ -16,7 +16,8 @@ import { FindBar, onceFound } from "./Find";
 import { escTaken, Hint } from "./Hint";
 import { Working } from "./Working";
 import { MoreButton, WithMenu, type MenuAction } from "./Menu";
-import { Gem, GEM_WORD, gemHint, GemRing, NearGoal, type GemKind } from "./Gem";
+import { DotRing } from "./Ring";
+import { Gem, GEM_WORD, gemHint, GemRing, levelRing, NearGoal, type GemKind } from "./Gem";
 import { change, valueChange } from "./change";
 import { depthText, levelProgress, ore, opt, PHONE, type Question, type Research, type Skill, type SkillStats } from "./ore";
 import { AnswerBox, AskQuestion, announce, questionText, typedQuestion, useQuestionEdits } from "./Questions";
@@ -217,7 +218,7 @@ export function SkillPage({ skill, view, search, targets, blocked, onOpen, onQue
         />
       )}
       <header className="skill-hero">
-        <BadgePicker skill={skill} onChanged={onSkillChanged} notify={notify} />
+        <BadgePicker skill={skill} k={stats?.strength} onChanged={onSkillChanged} notify={notify} />
         <div className="skill-title">
           <div className="skill-name-row">
             <SkillName skill={skill} onRenamed={onSkillChanged} notify={notify} />
@@ -285,7 +286,7 @@ export function SkillPage({ skill, view, search, targets, blocked, onOpen, onQue
 }
 
 /** The skill's badge opens the icon picker in place, as a Notion page icon does; picks save at once. */
-function BadgePicker({ skill, onChanged, notify }: { skill: Skill; onChanged: () => void; notify: Notify }) {
+function BadgePicker({ skill, k, onChanged, notify }: { skill: Skill; k?: SkillStats["strength"]; onChanged: () => void; notify: Notify }) {
   const [open, setOpen] = useState(false);
   // What each was last set to here: two picks in a row, the second before the first's re-read, undo to the first.
   const shown = useRef({ icon: skill.icon ?? "", color: skill.color ?? "" });
@@ -308,6 +309,8 @@ function BadgePicker({ skill, onChanged, notify }: { skill: Skill; onChanged: ()
       <Hint text={hasIcon(skill.icon) ? "Change icon" : "Add icon"}>
         <Popover.Trigger asChild>
           <button className={`skill-badge${skill.color ? " tinted" : ""}`} aria-label={hasIcon(skill.icon) ? "Change icon" : "Add icon"}>
+            {/* The icon wears the level's ring (D370): its container says how far the level is. */}
+            <DotRing size={64} share={k ? levelRing(k).share : 0} ghost={k ? levelRing(k).ghost : 0} />
             {hasIcon(skill.icon) ? <SkillIcon icon={skill.icon} color={skill.color} /> : <span className="initial">{initial(skill.name)}</span>}
           </button>
         </Popover.Trigger>
@@ -533,7 +536,7 @@ function Strength({ s, color }: { s: SkillStats; color?: string }) {
               <span className="strength-end"><GemRing k={k} size={28} />{k.solid}</span>
               <span className="strength-lv">Lv {k.level}</span>
             </span>
-            <GemRing k={k} size={56} badge />
+            <GemRing k={k} size={56} badge ring={false} />
             <span className="strength-side">
               <span className="strength-big"><Roll id={`solid:${s.skill}`} value={k.solid} /></span>
               <NearGoal k={k} />

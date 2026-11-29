@@ -141,14 +141,19 @@ export function gemHint(k: Pick<Strength, "solid" | "ready" | "ready_today" | "w
  *  after them show what today's nearly cut cards would add. When they would finish the level, the gem swells
  *  and settles.
  *  `badge` puts the level on the ring (the skill page); Home leaves it to the hover. */
-export function GemRing({ k, size = 52, badge }: { k: Pick<Strength, "solid" | "ready_today" | "level" | "next_level_at">; size?: number; badge?: boolean }) {
+/** How far the level is, for a ring of dots: the share lit, and the dimmer dots today's nearly cut gems would add. */
+export function levelRing(k: Pick<Strength, "solid" | "ready_today" | "level" | "next_level_at">): { share: number; ghost: number; finishes: boolean } {
   const share = levelProgress(k).share;
   const span = Math.max(1, k.next_level_at - 5 * k.level ** 2);
-  const ghost = Math.min(1 - share, k.ready_today / span);
-  const finishes = k.ready_today > 0 && share + k.ready_today / span >= 1;
+  return { share, ghost: Math.min(1 - share, k.ready_today / span), finishes: k.ready_today > 0 && share + k.ready_today / span >= 1 };
+}
+
+/** `ring={false}` leaves the dots out where the skill's icon already wears them (the skill page, D370). */
+export function GemRing({ k, size = 52, badge, ring = true }: { k: Pick<Strength, "solid" | "ready_today" | "level" | "next_level_at">; size?: number; badge?: boolean; ring?: boolean }) {
+  const { share, ghost, finishes } = levelRing(k);
   return (
-    <span className="gem-ring" style={{ width: size, height: size }}>
-      <DotRing size={size} share={share} ghost={ghost} />
+    <span className="gem-ring" data-bare={ring ? undefined : ""} style={{ width: size, height: size }}>
+      {ring && <DotRing size={size} share={share} ghost={ghost} />}
       <Gem kind="cut" size={Math.round(size * 0.56)} breathe={finishes} />
       {badge && <span className="gem-ring-lv">Lv {k.level}</span>}
     </span>
