@@ -8,7 +8,7 @@
 //   ORE_E2E_FILE=reader              only the journeys in e2e/journeys/reader.ts
 //   ORE_E2E_SHARD=2/4                the second of four parts (CI runs eight side by side, shared out by e2e/timings.json); a part takes whole files
 //   ORE_E2E_REPEAT=30                each picked journey that many times in a row, to catch a flaky one
-//   ORE_E2E_MAC=chromium             the Mac journeys in Chromium, to tell an engine's own behaviour from a bug
+//   ORE_E2E_MAC=webkit               every Mac journey in WebKit, the Mac app's engine (not yet steady on CI, F-new-webkit-ci)
 //   ORE_E2E_CPU=6                    Chromium's CPU slowed that many times, as a busy CI runner is
 //   ORE_E2E_SLOW='{"ls":800}'        those `ore` commands answer that many ms late (window.__ORE_SLOW), to widen a race
 //

@@ -1063,7 +1063,7 @@ journey("Home: Done after meeting the goal keeps Continue reading still from its
     await log.undoAll();
     await ore("goal", "--minutes", String(was.goal_minutes));
   }
-}, "chromium"); // Chromium for now: in WebKit on CI no first paint of Home was measured; passes in WebKit here (F-new-webkit-slow-ci, open)
+});
 
 journey("Home: two Continue reading rows picked with ⌘ show the pick's bar, as All sources does (Codex UX sweep 4, D283)", async (page) => {
   const rows = page.locator(".home-read .home-open");

@@ -667,7 +667,7 @@ journey("note drag to select: a drag down the gutter boxes the blocks it passes,
   await until("the three lines are selected", async () => (await picked()).length === 3);
   await page.keyboard.press("Backspace");
   await until("and gone", async () => (await page.locator(".note-editor p", { hasText: "Drag" }).count()) === 0);
-}, "chromium"); // Chromium for now: in WebKit the journeys above leave the note ending inside a toggle, so these lines have no gutter (F-new-webkit-note-order, open)
+});
 
 journey("note block selection: Esc selects a block, ⇧↓ takes in the list, the ⋮⋮ drags both, Backspace and ⌘Z", async (page) => {
   const tops = () => page.locator(".note-editor .ProseMirror > *").evaluateAll((els) => els.map((e) => e.tagName));
@@ -1053,7 +1053,7 @@ journey("diagram: S styles at the pointer, keys stay on the canvas, Space never 
     await page.getByRole("button", { name: /^All sources/ }).click({ timeout: 2000 }).then(() => loaded(page), () => {});
     await ore("notes", item, `--set=${was}`);
   }
-}, "chromium"); // Chromium for now: in WebKit on CI the quick style box never showed; passes in WebKit here (F-new-webkit-slow-ci, open)
+});
 
 journey("diagram: editing picks the whole label, a run of nudges is one undo step, undo re-selects, and a one-click arrow dropped with Esc leaves the Select tool", async (page) => {
   await openSource(page, "A very long title about the neuroscience"); // no other journey draws here, so the note's click lands on text, not a diagram
