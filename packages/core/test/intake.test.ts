@@ -1573,6 +1573,33 @@ describe("import coverage: EPUB", () => {
     expect(body).toMatch(/^# After the Crossing$/m);
   });
 
+  test("EPUB: a chapter's number and title set as two headings are one, as the book's contents names it; a label over a quoted scene, set in line with the text and a little smaller, is a line; a small centred head stays one", async () => {
+    // Tyler's AI book (Mitchell): "# 1" over "# The Roots of …", and "Original story:" and "USS Enterprise. Stardate"
+    // as chapter-sized titles in the outline.
+    const lib = await tempLibrary();
+    const xhtml = (body: string) => `<?xml version="1.0" encoding="utf-8"?>\n<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>t</title><link href="../styles/book.css" rel="stylesheet" type="text/css"/></head><body>${body}</body></html>`;
+    const para = (t: string) => `<p class="TX">${t} The raft carries one goat at a time across the grey water.</p>`;
+    const epub = zipSync({
+      mimetype: strToU8("application/epub+zip"),
+      "META-INF/container.xml": strToU8(`<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>`),
+      "OEBPS/content.opf": strToU8(`<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Ferry Logic</dc:title><dc:creator>Ada Learner</dc:creator></metadata>
+<manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="css" href="styles/book.css" media-type="text/css"/><item id="one" href="xhtml/one.xhtml" media-type="application/xhtml+xml"/></manifest>
+<spine><itemref idref="one"/></spine></package>`),
+      "OEBPS/nav.xhtml": strToU8(xhtml(`<nav epub:type="toc"><ol><li><a href="xhtml/one.xhtml#ch1">1. The Ferry Puzzle</a></li></ol></nav>`)),
+      "OEBPS/styles/book.css": strToU8(`p.TX { font-size:0.92em; font-weight:normal; }\nh1.CN, h1.CT { font-size:1.6em; font-weight:normal; text-align:center; }\nh1.book-title { font-size:0.708em; font-weight:normal; text-align:justify; }\nh1.book-title1 { font-size:0.85em; font-weight:normal; text-align:justify; }\nh2.H1F { font-size:0.896em; font-weight:normal; text-align:center; }`),
+      "OEBPS/xhtml/one.xhtml": strToU8(xhtml(`<header><h1 class="CN" id="ch1">1</h1><h1 class="CT">The Ferry Puzzle</h1></header><h1 class="book-title">Ship's log. Day 12</h1>${para("The log begins.")}<h2 class="H1F">Moving the Raft</h2>${para("First the planner writes.")}<h1 class="book-title1">Original story:</h1>${para("Two goats waited.")}${para("They crossed.")}`)),
+    });
+    const path = join(lib.root, "ferry-ch.epub");
+    writeFileSync(path, epub);
+    const body = (await addSource(lib, path)).body;
+    expect(body).toMatch(/^# 1\. The Ferry Puzzle$/m);
+    expect(body).not.toMatch(/^# 1$/m);
+    expect(body).toMatch(/^## Moving the Raft$/m);
+    expect(body).toMatch(/^Original story:$/m);
+    expect(body).toMatch(/^Ship's log\. Day 12$/m);
+    expect(body).not.toMatch(/^#+ (?:Original story|Ship's log)/m);
+  });
+
   test("EPUB: an introduction between the title page and the copyright page shows, read by its heading over a paragraph, though its heading is marked \"title\" and the book's start-reading mark points at the title page", async () => {
     const lib = await tempLibrary();
     const xhtml = (body: string) => `<?xml version="1.0" encoding="utf-8"?>\n<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>t</title></head><body>${body}</body></html>`;

@@ -99,16 +99,18 @@ function chapterMarkdown(document: Document, image: (src: string) => string | nu
 }
 
 /** Each class rule's font size in the book's CSS (`h1.name` or `.name` → em), and whether it is set not bold. */
-function classSizes(sheets: string[]): Map<string, { size: number; plain: boolean }> {
-  const sizes = new Map<string, { size: number; plain: boolean }>();
+function classSizes(sheets: string[]): Map<string, { size: number; plain: boolean; apart: boolean }> {
+  const sizes = new Map<string, { size: number; plain: boolean; apart: boolean }>();
   for (const css of sheets) {
     for (const [, sel, body] of css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
       const size = /(?:^|;)\s*font-size\s*:\s*([\d.]+)(em|rem|%)/i.exec(body!);
       if (!size) continue;
       const plain = /(?:^|;)\s*font-weight\s*:\s*(?:normal|400|lighter)\b/i.test(body!);
+      // Centred or set right: set apart from the text, as a heading is.
+      const apart = /(?:^|;)\s*text-align\s*:\s*(?:center|right)\b/i.test(body!);
       for (const one of sel!.split(",")) {
         const m = /^\s*([a-z][a-z0-9]*)?\.([\w-]+)\s*$/i.exec(one);
-        if (m) sizes.set(`${m[1]?.toLowerCase() ?? ""}.${m[2]}`, { size: Number(size[1]) / (size[2] === "%" ? 100 : 1), plain });
+        if (m) sizes.set(`${m[1]?.toLowerCase() ?? ""}.${m[2]}`, { size: Number(size[1]) / (size[2] === "%" ? 100 : 1), plain, apart });
       }
     }
   }
@@ -130,6 +132,18 @@ function outlineFromToc(docs: Map<string, Document>, toc: { file: string; id?: s
     if (!page || !body) continue;
     const want = squash(e.label);
     if (want.length < 1 || want.length > 200) continue;
+    // A chapter's number and its title as two headings ("1", then "The Roots of Artificial Intelligence") that
+    // the contents names as one ("1. The Roots of Artificial Intelligence") are one heading, as the contents says.
+    for (const h of Array.from(body.querySelectorAll("h1, h2, h3, h4, h5, h6"))) {
+      const next = h.nextElementSibling;
+      const [a, b] = [squash(h.textContent), squash(next?.textContent)];
+      if (!next || !/^h[1-6]$/i.test(next.tagName) || !a || !b || a + b !== want) continue;
+      const [x, y] = [h.textContent!.trim(), next.textContent!.trim()];
+      const label = e.label.trim();
+      h.append(label.startsWith(x) && label.endsWith(y) && label.length > x.length + y.length ? label.slice(x.length, label.length - y.length) : " ", ...Array.from(next.childNodes));
+      next.remove();
+      break;
+    }
     if (Array.from(body.querySelectorAll("h1, h2, h3, h4, h5, h6")).some((h) => squash(h.textContent) === want || (squash(h.textContent).length > 2 && want.includes(squash(h.textContent))))) continue;
     // Where the entry points: its anchor, or the page's start; then the next few lines from there, each a
     // block with text and no block inside it.
@@ -200,12 +214,17 @@ export function epubToDoc(data: Uint8Array): EpubDoc {
     }
     const text = [...used].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 1;
     for (const page of docs.values()) {
-      const paras = Array.from(page.querySelectorAll("p")).filter((x) => x.textContent?.trim());
+      // In document order (linkedom's compareDocumentPosition misses a line in a <header> before one outside it).
+      const lines = Array.from(page.querySelectorAll("p, h1, h2, h3, h4, h5, h6"));
+      const texts = new Set(lines.filter((x) => x.textContent?.trim()));
       for (const h of Array.from(page.querySelectorAll("h1, h2, h3, h4, h5, h6"))) {
         const style = styleOf(h);
-        if (!style?.plain || style.size >= text * 0.85) continue;
-        // A page's opening heading names the page, however small the book sets it (its endnotes' heads).
-        if (!paras.some((x) => x.compareDocumentPosition(h) & 4 /* h follows x */)) continue;
+        // Or a little under the text's size, plain and set in line with it: a label over a quoted story ("Original
+        // story:", 0.85em over 0.92em text, justified), where the book's real small heads are centred (0.896em).
+        if (!style?.plain || (style.size >= text * 0.85 && (style.size >= text || style.apart))) continue;
+        // A page's opening heading names the page, however small the book sets it (its endnotes' heads); one under
+        // the chapter's own title is not its opening ("USS Enterprise. Stardate: 42402.7" over a quoted scene).
+        if (!lines.slice(0, lines.indexOf(h)).some((x) => texts.has(x))) continue;
         const p = page.createElement("p");
         p.append(...Array.from(h.childNodes));
         h.replaceWith(p);
