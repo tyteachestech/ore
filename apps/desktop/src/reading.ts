@@ -157,6 +157,19 @@ export function placeOf(scroll: HTMLElement, doc: HTMLElement): () => void {
   return b ? () => void toBlock(scroll, b.el, b.at) : () => {};
 }
 
+/** The same, and how far down the page that spot is now (the distance he was at, while it has no block: the
+ *  source's title). Reading it moves nothing. */
+export function placeHeld(scroll: HTMLElement, doc: HTMLElement): { put: () => void; top: () => number } {
+  const was = scroll.scrollTop;
+  const b = topBlock(scroll, doc);
+  const top = () => {
+    if (!b || b.el.closest("[hidden]")) return was;
+    const n = b.el.getBoundingClientRect();
+    return scroll.scrollTop + n.top + b.at * n.height - scroll.getBoundingClientRect().top;
+  };
+  return { put: () => void (scroll.scrollTop = top()), top };
+}
+
 /** His place in a source, to save: the block at the top of the view and how far into it, as "index:at". A
  *  passage, never a distance down the page: pictures above it change that distance as they load (F444). */
 export function placeAt(scroll: HTMLElement, doc: HTMLElement): string | null {

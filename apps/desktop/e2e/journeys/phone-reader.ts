@@ -617,6 +617,27 @@ journey("phone: a relaunch with a source's Collected page open comes back to it"
   await until("Collected is the page beside the source again", async () => (await collected.count()) === 1 && (await page.locator(".reader.noting").count()) === 1);
 }, "phone");
 
+journey("phone: a section jumped to leaves Back to where you were above the pill, a 44pt tap that goes back and is gone (D375)", async (page) => {
+  await phoneSource(page, AGENTS);
+  const scroll = page.locator(".phone-source .reader-scroll");
+  const top = () => scroll.evaluate((el) => Math.round(el.scrollTop));
+  await scroll.evaluate((el) => el.scrollTo(0, 240));
+  await Bun.sleep(600);
+  const from = await top();
+  const chip = page.locator(".way-back");
+  if (await chip.count()) throw new Error("a short scroll brought up Back to where you were");
+  await tap(page, page.locator(".read-pill"));
+  await tap(page, page.locator(".sections-sheet .pick-row").last());
+  await chip.waitFor();
+  await Bun.sleep(400);
+  await fits44(page, ".way-back", "Back to where you were");
+  await until("the chip's middle is the chip", async () => /Back to where you were/.test(await tappedAt(page, ".way-back")));
+  await until("the pill's middle is still the pill", async () => /Sections$/.test(await tappedAt(page, ".read-pill")));
+  await tap(page, chip);
+  await until("the chip goes back to where he was", async () => Math.abs((await top()) - from) < 4);
+  await until("and is gone", async () => !(await chip.count()));
+}, "phone");
+
 journey("phone: the small controls of a source answer a 44pt touch", async (page) => {
   // Apple's minimum: a link under a question, the original-site link, the pill without a section, a highlight's
   // note field and the closing card's buttons were 17 to 42pt.
