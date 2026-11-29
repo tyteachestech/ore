@@ -617,7 +617,7 @@ journey("phone: a relaunch with a source's Collected page open comes back to it"
   await until("Collected is the page beside the source again", async () => (await collected.count()) === 1 && (await page.locator(".reader.noting").count()) === 1);
 }, "phone");
 
-journey("phone: a section jumped to leaves Back to where you were above the pill, a 44pt tap that goes back and is gone (D-new-way-back)", async (page) => {
+journey("phone: a section jumped to leaves Back to where you were above the pill, a 44pt tap that goes back and is gone (D375)", async (page) => {
   await phoneSource(page, AGENTS);
   const scroll = page.locator(".phone-source .reader-scroll");
   const top = () => scroll.evaluate((el) => Math.round(el.scrollTop));

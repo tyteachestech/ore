@@ -3020,7 +3020,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (places.current.back.at(-1) !== el.scrollTop) places.current = { back: [...places.current.back, el.scrollTop], fwd: [] };
     leave();
   };
-  // Back to where you were (D-new-way-back, `way-back.ts`): the place a trip through the source started from
+  // Back to where you were (D375, `way-back.ts`): the place a trip through the source started from
   // (the jumps above, a highlight from Collected, a search result, a long scroll), offered as a chip until he
   // is back or reads on, as Kindle and Books do. `origin` puts that passage back at the top (a place, not a
   // distance: the pane narrows when Collected opens); `rested` is where the page last stood still.

@@ -516,7 +516,7 @@ journey("reader: the outline opens after a short rest, and ⌘[ after an outline
   await until("then ⌘[ leaves the source, as before", async () => !(await page.locator(".doc").isVisible()));
 });
 
-journey("reader: after a jump or a long scroll a chip goes back to where he was, by a click or ⌘[; it goes once he is back himself or reads on (D-new-way-back)", async (page) => {
+journey("reader: after a jump or a long scroll a chip goes back to where he was, by a click or ⌘[; it goes once he is back himself or reads on (D375)", async (page) => {
   const part = (n: number) => `## Part ${n}\n\n` + `Part ${n} says one thing at length, so the source runs long enough to scroll. `.repeat(12);
   await page.getByRole("button", { name: "+ Add" }).click();
   await page.getByLabel("Link, file path or text").fill(`# A long trip in parts\n\n${Array.from({ length: 40 }, (_, i) => part(i + 1)).join("\n\n")}`);

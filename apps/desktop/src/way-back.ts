@@ -1,4 +1,4 @@
-// Back to where you were (D-new-way-back): the place he was reading when he went off through the source
+// Back to where you were (D375): the place he was reading when he went off through the source
 // (a highlight from Collected, a search result, a section, a link, a long scroll), so one press returns him,
 // as Kindle and Books offer after a jump. It keeps where the trip started, not each stop: five highlights
 // looked at are still one press back. It lets go once he is back there himself or has read on from where he
