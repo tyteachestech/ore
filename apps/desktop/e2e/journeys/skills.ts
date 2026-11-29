@@ -797,7 +797,7 @@ journey("skill picker: two skills added in a source, then ⌘Z twice takes both 
   await page.keyboard.press("Meta+z");
   await until("⌘Z in the filter takes both off", async () => (await item()).skills.join() === start.join());
   await page.keyboard.press("Escape");
-}, "webkit"); // WebKit undoes a field's typing a whole run at a time, which is what hid the tick from ⌘Z (F-new-undo-run)
+}, "webkit"); // WebKit undoes a field's typing a whole run at a time, which is what hid the tick from ⌘Z (F942)
 
 journey("skill picker: a read of the source that started before a skill came off never puts it back in the picker (F474)", async (page) => {
   const item = () => ore("ls").then((ls) => (ls as { id: string; title: string; skills: string[] }[]).find((i) => i.title === TESTING)!);

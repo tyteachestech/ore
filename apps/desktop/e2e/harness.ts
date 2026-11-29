@@ -386,10 +386,10 @@ export const browser = await chromium.launch();
 
 /** The Mac app runs in WebKit (WKWebView), not Chromium: a journey about what only WebKit does (its native
  *  undo in a text field) says "webkit". `ORE_E2E_MAC=webkit` runs every Mac journey there, which is how a field's
- *  ⌘Z that never came back to the app was found (F-new-undo-run); the ones that say "chromium" need something
+ *  ⌘Z that never came back to the app was found (F942); the ones that say "chromium" need something
  *  Playwright does only there (grant the clipboard, a DevTools session). WebKit is not the default yet: on CI's
  *  runners each whole run in it failed a few journeys on timeouts, different ones each time
- *  (F-new-webkit-ci). "phone" is the iPhone build in WebKit with touch (openPhone). */
+ *  (F943). "phone" is the iPhone build in WebKit with touch (openPhone). */
 type Engine = "chromium" | "webkit" | "phone";
 
 let safari: Browser | undefined;
