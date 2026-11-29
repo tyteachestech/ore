@@ -756,8 +756,8 @@ fn main() {
     #[cfg(not(feature = "webdriver"))]
     refresh_reminder();
     let builder = tauri::Builder::default();
-    // The nightly pass's test build (docs/guides/nightly.md): a WebDriver server inside the app, which starts only
-    // when TAURI_WEBDRIVER_PORT is set. The app he uses is built without it.
+    // The nightly pass's test build (docs/guides/nightly.md): a WebDriver server inside the app, on 127.0.0.1 at
+    // TAURI_WEBDRIVER_PORT (4445 when unset). The app he uses is built without it.
     #[cfg(feature = "webdriver")]
     let builder = builder.plugin(tauri_plugin_wdio_webdriver::init());
     builder

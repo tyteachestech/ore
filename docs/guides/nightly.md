@@ -21,8 +21,8 @@ report's path; a quiet night says nothing.
 2. **Mac**: builds "Ore Nightly" when master moved: the app with the `webdriver` cargo feature and
    `src-tauri/tauri.nightly.json`. It is a separate app with its own bundle id, so its window state and settings
    are not his, and it never touches his reminder or login item. It carries `tauri-plugin-wdio-webdriver` (MIT), a
-   WebDriver server inside the app that starts only when `TAURI_WEBDRIVER_PORT` is set. The app he uses is built
-   without the feature and has no such server.
+   WebDriver server inside the app, on 127.0.0.1 at `TAURI_WEBDRIVER_PORT` (4445 when unset). The app he uses is
+   built without the feature and has no such server.
 3. Walks the steps in `scripts/nightly-walk.ts` (Home, All sources, a source, its side panel, a skill, an exercise in
    Review, ⌘K, Settings) and saves a picture after each. The same steps run as a journey on CI ("nightly walk" in
    `e2e/journeys/app.ts`), so a renamed control fails the PR, not the night.

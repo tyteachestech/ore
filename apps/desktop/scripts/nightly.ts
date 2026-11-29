@@ -107,13 +107,31 @@ async function mac(lib: string, out: string): Promise<string[]> {
     const s = `/session/${(await call("POST", "/session", { capabilities: {} })).sessionId}`;
     await call("POST", `${s}/timeouts`, { script: 60_000 });
     await call("POST", `${s}/window/rect`, { width: 1180, height: 800 }).catch(() => {});
+    // A step starts with a sync call that leaves its outcome on `window`, then short sync calls read it. Not
+    // `execute/async`: WebKit drops a callAsyncJavaScript's completion when the page reloads under it ("Completion
+    // handler for function call is no longer reachable", the first run, 2026-11-29), and the plugin's own retry
+    // (`/wdio/eval`) would run a step twice (a second ⌘K closes the palette).
     const run = async (body: string) => {
-      const v = await call("POST", `${s}/execute/async`, {
-        script: `const done = arguments[arguments.length - 1]; (async () => { ${body} })().then(() => done({ ok: true }), (e) => done({ ok: false, error: String((e && e.message) || e) }));`,
+      await call("POST", `${s}/execute/sync`, {
+        script: `window.__nightly = null; (async () => { ${body} })().then(() => { window.__nightly = { ok: true }; }, (e) => { window.__nightly = { ok: false, error: String((e && e.message) || e) }; });`,
         args: [],
       });
-      if (!v?.ok) throw new Error(v?.error ?? "the step gave no answer");
+      for (const end = Date.now() + 60_000; Date.now() < end; await Bun.sleep(100)) {
+        const v = await call("POST", `${s}/execute/sync`, { script: "return window.__nightly", args: [] });
+        if (v?.ok) return;
+        if (v) throw new Error(v.error ?? "the step gave no answer");
+      }
+      throw new Error("the step took over a minute");
     };
+    // The window loads its page twice at start (the second about a quarter second after the first), and a step
+    // begun in the first is lost with it: wait for the sidebar on a page that has not changed for a second.
+    let page = "";
+    for (let since = Date.now(), end = since + 60_000; ; await Bun.sleep(100)) {
+      const now = await call("POST", `${s}/execute/sync`, { script: `return document.querySelector(".sidebar .side-main") ? String(performance.timeOrigin) : ""`, args: [] });
+      if (!now || now !== page) [page, since] = [now, Date.now()];
+      else if (Date.now() - since > 1000) break;
+      if (Date.now() > end) throw new Error("the window never settled on its first screen");
+    }
     for (const step of MAC_WALK) {
       try {
         await run(stepBody(step.go));
@@ -215,8 +233,10 @@ async function pass(sides: { mac: boolean; phone: boolean }) {
   const d = new Date();
   const night = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const out = join(root, night);
-  rmSync(out, { recursive: true, force: true });
   mkdirSync(out, { recursive: true });
+  // Only this pass's sides are taken again: `--phone` after a Mac pass keeps that night's Mac pictures.
+  const mine = [sides.mac && "mac-", sides.phone && "iphone-"].filter(Boolean) as string[];
+  for (const f of readdirSync(out)) if (mine.some((p) => f.startsWith(p))) rmSync(join(out, f));
   const lib = seed();
   const failed: string[] = [];
   if (sides.mac) failed.push(...(await mac(lib, out).catch((e: Error) => [`Mac: ${e.message}`])));
