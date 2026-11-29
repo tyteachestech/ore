@@ -230,7 +230,7 @@ describe("stats: own words vs no note (D34.8)", () => {
   });
 });
 
-test("`ore notes --stdin` saves a note too long for the command line, merged from its base (F-new-note-args)", async () => {
+test("`ore notes --stdin` saves a note too long for the command line, merged from its base (F929)", async () => {
   const lib = await tempLibrary();
   const item = await createItem(lib, { type: "article", title: "Long", body: "# Long\n\nText.\n" });
   const long = "Spacing beats cramming. ".repeat(12_000);

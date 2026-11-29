@@ -123,7 +123,7 @@ export function reviewVersion(lib: Library, c: Card): Variant | null {
 export function cardsToRemix(lib: Library, cards: Card[]): string[] {
   if (!reviewSettings(lib).remix) return [];
   // Each card's reviews from one pass, and its variants read only once it is remixable: a filter of the whole log per
-  // card took 1.8 s of Start review with 8,000 exercises (stress library, F-new-remix-scan).
+  // card took 1.8 s of Start review with 8,000 exercises (stress library, F928).
   const byCard = new Map<string, Review[]>();
   for (const r of readReviews(lib)) byCard.get(r.card)?.push(r) ?? byCard.set(r.card, [r]);
   return cards.filter((c) => {

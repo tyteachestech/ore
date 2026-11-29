@@ -1256,14 +1256,14 @@ journey("phone: while he types in the note beside a source, its highlights' tint
   await page.locator(".reader.noting").waitFor();
   await until("focus is on the note", () => page.evaluate(() => !!document.activeElement?.closest(".mynotes")));
   await until("no tint is painted while the note has the keyboard", async () => (await tints()) === 0);
-  // Off for as long as the note covers the source (F-new-note-focus-freeze): back with the source.
+  // Off for as long as the note covers the source (F927): back with the source.
   await page.evaluate(() => (document.activeElement as HTMLElement).blur());
   await tap(page, page.locator(".phone-back").filter({ hasText: "Source" }));
   await page.locator(".reader.noting").waitFor({ state: "detached" });
   await until("the tints are back once he is back on the source", async () => (await tints()) > 0);
 }, "phone");
 
-journey("phone: the tints are off before the note takes the focus, so opening it beside a book with many highlights doesn't freeze (F-new-note-focus-freeze)", async (page) => {
+journey("phone: the tints are off before the note takes the focus, so opening it beside a book with many highlights doesn't freeze (F927)", async (page) => {
   // Each move of the focus or caret has WebKit walk every painted highlight's range: in the stress library's 6 MB book
   // with 1,500 highlights, the tap on Note never came back (over two minutes). The tints went only once the note had
   // the focus, too late for the focus itself. Too slow to hold in a journey at that size; this holds its cause.

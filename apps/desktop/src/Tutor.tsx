@@ -334,7 +334,7 @@ export function useTutorChat(notify: Notify) {
         "Added to your note",
         "info",
         // A failed write puts the step back and says why (history.ts).
-        // On stdin, as every note save: a long note's text is past what arguments hold (F-new-note-args).
+        // On stdin, as every note save: a long note's text is past what arguments hold (F929).
         () => oreWith(JSON.stringify({ set: before, base: after }), "notes", item, "--stdin").then(written),
         () => ore("notes", item, opt("append", lines), opt("heading", "From the tutor")).then(written),
       );

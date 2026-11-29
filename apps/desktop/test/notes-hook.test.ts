@@ -19,7 +19,7 @@ let failSets = false;
 let failReads = 0;
 (w as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {
   invoke: async (_cmd: string, { args, stdin }: { args: string[]; stdin: string | null }) => {
-    // A save sends its text on stdin (`--stdin`, F-new-note-args); read here as the `--set=` and `--base=` it stands for.
+    // A save sends its text on stdin (`--stdin`, F929); read here as the `--set=` and `--base=` it stands for.
     if (args.includes("--stdin")) {
       const { set, base } = JSON.parse(stdin!) as { set: string; base: string };
       args = [...args.filter((a) => a !== "--stdin"), `--set=${set}`, `--base=${base}`];
@@ -233,7 +233,7 @@ test("quitting the app saves the words typed in a note's last moment", async () 
   await act(async () => root.unmount());
 });
 
-test("a note's text goes to `ore` on stdin, never in its arguments, which have a size limit (F-new-note-args)", async () => {
+test("a note's text goes to `ore` on stdin, never in its arguments, which have a size limit (F929)", async () => {
   // A 150 KB note (and its base, twice that) as two arguments: Linux refuses one over 128 KB, macOS all of them over
   // 1 MB, so a long note's save failed with E2BIG (stress library).
   const sent: { args: string[]; stdin: string | null }[] = [];

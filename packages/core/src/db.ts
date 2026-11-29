@@ -125,7 +125,7 @@ function around(body: string, word: string): string | undefined {
 }
 
 /** Longer than this, a row's snippet is cut here instead of by FTS5, whose snippet() reads the whole row around every
- *  match: ⌘K took 31 s over a 6 MB book and 0.6 s over a 6-hour transcript (F-new-long-snippet). */
+ *  match: ⌘K took 31 s over a 6 MB book and 0.6 s over a 6-hour transcript (F926). */
 const LONG_ROW = 100_000;
 
 /** About twelve words around the first word of `body` that starts with one of `terms`, each such word in [ ], as

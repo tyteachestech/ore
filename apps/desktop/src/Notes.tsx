@@ -290,7 +290,7 @@ export function useNotes(ref: NoteRef, notify: Notify, onKept?: () => void): MyN
 export const useSourceNote = (id: string, notify: Notify, onKept?: () => void) => useNotes(useMemo(() => ({ item: id }), [id]), notify, onKept);
 
 /** A save's text and base for `ore notes --stdin`: as arguments, a long note's save failed (Linux takes none over 128 KB,
- *  macOS 1 MB in all: F-new-note-args). */
+ *  macOS 1 MB in all: F929). */
 const saving = (set: string, base: string) => JSON.stringify({ set, base });
 
 /** Sets a note's file to `text`, keeping what changed since `base` (an agent, his own typing elsewhere), then

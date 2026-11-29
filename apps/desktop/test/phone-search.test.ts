@@ -26,7 +26,7 @@ beforeAll(async () => {
 
 /** The two statements of `search`: the matches, then the snippets of those it keeps. */
 const MATCHES = statement(/select rowid as id, kind, ref, item, title[^`]*/).replace('${needBody ? ", body" : ""}', ", body");
-// Up to where it leaves out the long rows, whose snippet is cut in JS (`snippetIn`, F-new-long-snippet).
+// Up to where it leaves out the long rows, whose snippet is cut in JS (`snippetIn`, F926).
 const SNIPPETS = statement(/select rowid as id, snippet\(fts[^`]*/).replace("${unspaced.length ? 4 : -1}", "-1").replace(/\$\{long\.size \? $/, "");
 const search = (q: string) => {
   const hits = db.query<{ id: number; kind: string; ref: string }>(MATCHES).all(q.startsWith('"') ? q : `"${q}"*`, 10);

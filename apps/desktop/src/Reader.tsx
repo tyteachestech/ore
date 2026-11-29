@@ -874,7 +874,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const closedBook = p.finishing;
   /** iPhone: the note (or Collected, or the original) slid over the source: `panelShown`, below. Its tints go as it
    *  opens, before the note takes the focus: each move of the focus or caret had WebKit walk every painted range, so
-   *  the tap on Note never came back beside a 6 MB book with 1,500 highlights (F-new-note-focus-freeze). The source
+   *  the tap on Note never came back beside a 6 MB book with 1,500 highlights (F927). The source
    *  is a page away, unseen. */
   const noteOver = PHONE && !!p.notesOpen && !closedBook;
   // The quiz panel blurs the source until an attempt is checked, then steps through passages (D52, D55).
