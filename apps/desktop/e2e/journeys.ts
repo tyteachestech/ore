@@ -6,7 +6,7 @@
 //   E2E_URL=http://localhost:1420/   use a mock already running (scripts/mock/README.md) instead: one library for every file, so pick a file or a name
 //   ORE_E2E_PORT=1490 ORE_E2E_MOCK_PORT=1491   vite's and the bridge's ports (1450, 1451), so runs side by side don't answer each other
 //   ORE_E2E_FILE=reader              only the journeys in e2e/journeys/reader.ts
-//   ORE_E2E_SHARD=2/4                the second of four parts (CI runs five side by side); a part takes whole files
+//   ORE_E2E_SHARD=2/4                the second of four parts (CI runs eight side by side, shared out by e2e/timings.json); a part takes whole files
 //   ORE_E2E_REPEAT=30                each picked journey that many times in a row, to catch a flaky one
 //   ORE_E2E_CPU=6                    Chromium's CPU slowed that many times, as a busy CI runner is
 //   ORE_E2E_SLOW='{"ls":800}'        those `ore` commands answer that many ms late (window.__ORE_SLOW), to widen a race

@@ -619,9 +619,13 @@ export const isFact = async (page: Page) => (await page.locator(".review-card").
 /** Answers the Fact exercise on screen as he does (D359): types `text` (its own answer by default, so
  *  ↵ suggests Good), says how sure, and checks it. */
 export async function typeFact(page: Page, text?: string, sure = "Think so") {
-  const id = await page.locator(".review-card").first().getAttribute("data-id");
+  // The id of the card holding the box: read at once after a rating, on a busy runner, `.review-card` was still the
+  // one just rated, so its answer went into the next one's box, a miss that left the session stuck on a second try.
+  const box = page.getByLabel("Your answer");
+  await box.waitFor();
+  const id = await page.locator(".review-card", { has: box }).getAttribute("data-id");
   const said = text ?? ((await ore("card", "show", id!)) as { answer: string }).answer;
-  await page.getByLabel("Your answer").fill(said);
+  await box.fill(said);
   const pick = page.getByRole("radio", { name: sure, exact: true });
   // A kept draft brings back how sure he was; a second press would clear it.
   if ((await pick.getAttribute("aria-checked")) !== "true") await pick.click();
@@ -629,7 +633,11 @@ export async function typeFact(page: Page, text?: string, sure = "Think so") {
 }
 
 /** Checks the exercise on screen as fast as he can: No idea on an Explain one, its own answer typed on a Fact one. */
-export const showAnswer = async (page: Page) => ((await isFact(page)) ? typeFact(page) : page.getByRole("button", { name: "No idea" }).click());
+export async function showAnswer(page: Page) {
+  // Whichever exercise is next, once it is up for an answer: not the one just rated (see typeFact).
+  await page.getByLabel("Your answer").or(page.getByRole("button", { name: "No idea" })).first().waitFor();
+  return (await isFact(page)) ? typeFact(page) : page.getByRole("button", { name: "No idea" }).click();
+}
 
 /** Shows the answer of the exercise on screen: No idea on an Explain one, its own answer typed on a Fact one. */
 export async function reveal(page: Page) {
@@ -952,24 +960,48 @@ export async function askFieldIsPlain(page: Page, panel: Locator) {
   if (new Set(drawn.heads).size > 1) throw new Error(`Collected's labels are not one height: ${drawn.heads}`);
 }
 
+/** The quick quiz window (D76), as a second page on the same library; `quiz-open` shows it. */
+export async function openQuiz(): Promise<Page> {
+  const quiz = await browser.newPage({ viewport: { width: 680, height: 520 } });
+  quiz.setDefaultTimeout(8000);
+  const of = running;
+  quiz.on("pageerror", (e) => errors.push(`${of}: ${e.message}`));
+  await quiz.addInitScript(`window.__ORE_BRIDGE = ${BRIDGE}; window.__ORE_LABEL = "quiz"`);
+  await quiz.addInitScript({ path: join(MOCK, "tauri.js") });
+  await quiz.goto(url);
+  await quiz.locator(".quick").waitFor({ state: "attached" });
+  await quiz.waitForTimeout(300); // its event listeners register
+  return quiz;
+}
+
+/** Fires a Tauri event on a page, as the shell would (`quiz-open`, `quiz-closed`). */
+export const emit = (page: Page, event: string) => page.evaluate((e) => (window as unknown as { __emit: (e: string) => void }).__emit(e), event);
+
 // —— the run ——
 
+/** Seconds each file of journeys took in CI (e2e/timings.json), so the parts are shared out by time, not by how many
+ *  journeys they hold: by count, CI's six parts ran from 8.5 to 12.7 minutes (2026-11-29). A file missing from it
+ *  counts 6 s a journey, the median then being 5. Refresh it from a CI run's `timings:` lines when a part runs minutes
+ *  longer than the others; a stale number only makes the parts uneven, never fails a run. */
+const TIMINGS: Record<string, number> = JSON.parse(readFileSync(join(import.meta.dir, "timings.json"), "utf8"));
+
 /** Runs the journeys picked (a name given on the command line, ORE_E2E_FILE), file by file, each file on a fresh
- *  library. ORE_E2E_SHARD=i/n takes whole files: the largest first, each to the part with the fewest journeys so far,
+ *  library. ORE_E2E_SHARD=i/n takes whole files: the longest first, each to the part with the least time so far,
  *  so the parts stay even and a file never splits across two. */
 export async function run() {
   const stop = await app();
   let failed = 0;
   const picked = journeys.filter(([name, , , file]) => (!only || name.includes(only)) && (!onlyFile || file === onlyFile));
-  const count = (f: string) => picked.filter((j) => j[3] === f).length;
+  const weight = (f: string) => TIMINGS[f] ?? 6 * picked.filter((j) => j[3] === f).length;
   const files = [...new Set(picked.map((j) => j[3]))].sort();
   const load: number[] = Array(shards).fill(0);
   const mine = new Set<string>();
-  for (const f of [...files].sort((a, b) => count(b) - count(a) || a.localeCompare(b))) {
+  for (const f of [...files].sort((a, b) => weight(b) - weight(a) || a.localeCompare(b))) {
     const least = load.indexOf(Math.min(...load));
-    load[least]! += count(f);
+    load[least]! += weight(f);
     if (least === shard - 1) mine.add(f);
   }
+  const took: Record<string, number> = {};
   if (!picked.length) throw new Error(`no journey picked${only ? ` by “${only}”` : ""}${onlyFile ? ` in ORE_E2E_FILE=${onlyFile} (the files: ${[...new Set(journeys.map((j) => j[3]))].join(", ")})` : ""}`);
   for (const f of files.filter((f) => mine.has(f))) {
     // A file of phone journeys takes no bridge: its fresh library is the phone's own.
@@ -994,6 +1026,7 @@ export async function run() {
         }).catch(() => []);
         if (broke.length) throw new Error(broke.join("; "));
         console.log(`ok    ${name} (${Date.now() - t0} ms)`);
+        took[f] = (took[f] ?? 0) + (Date.now() - t0) / 1000;
       } catch (e) {
         failed++;
         const shot = join(tmpdir(), `ore-e2e-${name.replace(/\W+/g, "-")}.png`);
@@ -1031,6 +1064,8 @@ export async function run() {
     if (style.exitCode !== 0) { failed++; console.log("FAIL  style-check"); } else console.log("ok    style-check");
     await done();
   }
+  // This part's files in seconds, for e2e/timings.json.
+  if (!only && !onlyFile) console.log(`timings: ${JSON.stringify(Object.fromEntries(Object.entries(took).map(([f, s]) => [f, Math.round(s)])))}`);
   stop();
   if (errors.length) console.log(`page errors:\n  ${[...new Set(errors)].join("\n  ")}`);
   process.exit(failed || errors.length ? 1 : 0);
