@@ -66,12 +66,13 @@ type Phase = "answer" | "checked" | "edit";
 type Passage = { item: string; title: string; quotes: { text: string; at: string; time?: string }[] };
 /** An exercise as he had it on screen when he put it off: ⌘Z brings it back so (D192). */
 type Shown = {
-  card: CardFull; phase: "answer" | "checked"; answer: string; conf?: number; inHead: boolean; cued: number; tried: boolean; grade: Grade | null; marks: (boolean | undefined)[] | null;
+  card: CardFull; phase: "answer" | "checked"; answer: string; conf?: number; inHead: boolean; cued: number; tried: boolean; firstTry: string; grade: Grade | null; marks: (boolean | undefined)[] | null;
   remark: boolean; gradeError: string | null; passage: Passage | null; quoteAt: number; passageGone: string | null; asking: boolean;
 };
 type Rating = 1 | 2 | 3 | 4;
 type EarlierAnswer = { text: string; conf?: number; at: number };
-type AnswerDraft = { text: string; conf?: number; asked: string; elapsedMs?: number; earlier?: EarlierAnswer };
+/** `firstTry`: what a Fact's first Check missed with, while its second try is open (D368). */
+type AnswerDraft = { text: string; conf?: number; asked: string; elapsedMs?: number; earlier?: EarlierAnswer; firstTry?: string };
 // A month lets him recover unfinished work after a break without keeping abandoned attempts indefinitely.
 const ANSWER_RETENTION_MS = 30 * DRAFT_MS;
 const drafts = kept<AnswerDraft>("ore.review-drafts", ANSWER_RETENTION_MS);
@@ -90,9 +91,9 @@ function answerDrafts(c: CardFull) {
 }
 
 // Typing a fresh answer keeps the set-aside one available. Only a fresh draft carries time.
-function keepDraft(c: CardFull, text: string, conf?: number) {
+function keepDraft(c: CardFull, text: string, conf?: number, firstTry?: string) {
   const { active, earlier } = answerDrafts(c);
-  drafts.set(c.id, { text, conf, asked: askedOf(c), elapsedMs: active?.elapsedMs, earlier });
+  drafts.set(c.id, { text, conf, asked: askedOf(c), elapsedMs: active?.elapsedMs, earlier, firstTry: firstTry ?? active?.firstTry });
 }
 
 /** Review mode (D59), full window like Raycast's command view: one card at a time, typed answers for
@@ -150,7 +151,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   const [inHead, setInHead] = useState(false);
   /** Hints he took before answering (D358), 0 to CUE_LEVELS. */
   const [cued, setCued] = useState(0);
-  // D-new-second-try: his first Check of a typed Fact missed, so the box is his again for one more try.
+  // D368: his first Check of a typed Fact missed, so the box is his again for one more try.
   const [tried, setTried] = useState(false);
   /** What he typed on that first Check: Show answer on an emptied box shows it as his answer. */
   const firstTry = useRef("");
@@ -295,7 +296,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
     setInHead(s.inHead);
     setCued(s.cued);
     setTried(s.tried);
-    firstTry.current = s.tried ? s.answer : "";
+    firstTry.current = s.firstTry;
     setGrade(s.grade);
     setMarks(s.marks);
     setRemark(s.remark);
@@ -332,6 +333,8 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
         const { active: draft } = answerDrafts(c);
         setAnswer(draft?.text ?? "");
         setConf(draft?.conf);
+        // A second try he left is still his one second try when the exercise comes back.
+        if (draft?.firstTry && draft.conf !== undefined) (setTried(true), (firstTry.current = draft.firstTry));
         s.clock(draft?.elapsedMs);
       },
       (e) => live && setError(errorText(e)),
@@ -393,24 +396,25 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
     loadPassage(card);
   };
 
-  /** `show`: Show answer on a second try (D-new-second-try): the answer, with what he typed kept as his. */
+  /** `show`: Show answer on a second try (D368): the answer, with what he typed kept as his. */
   const check = async (noIdea = false, show = false) => {
     if (!card || phase !== "answer") return;
     if (show && !answer.trim()) setAnswer(firstTry.current);
     // ⌘↵ with nothing typed does what the disabled Check button does: nothing (⌘⌫ is No idea).
     if (!noIdea && !show && !answer.trim()) return;
-    if (!noIdea && conf === undefined) {
+    if (!noIdea && conf === undefined && !tried) {
       // ⌘↵ before saying how sure: ask, and 1–3 then checks.
       pending.current = "check";
       setAskSure(true);
       sureRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
       return;
     }
-    // D-new-second-try: a typed Fact that misses a short answer gets one more try before the answer shows.
+    // D368: a typed Fact that misses a short answer gets one more try before the answer shows.
     // Once only, and never after No idea; how sure he was stays as he said it.
     if (!noIdea && !show && card.kind === "card" && !tried && secondTry(answer, card.answer)) {
       firstTry.current = answer;
       setTried(true);
+      keepDraft(card, answer, conf, answer);
       line.current?.focus({ preventScroll: true });
       line.current?.select();
       return;
@@ -470,7 +474,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   const uncapped = ((): number | undefined => {
     if (!card || phase !== "checked") return undefined;
     // D359: a typed Fact suggests Good only when code finds it is the answer; otherwise he rates it.
-    // Right on the second try is a weaker recall, as one after a hint is: Hard (D-new-second-try).
+    // Right on the second try is a weaker recall, as one after a hint is: Hard (D368).
     if (card.kind === "card") return !answer.trim() ? 1 : factMatches(answer, card.answer) ? (tried ? 2 : 3) : undefined;
     if (inHead || gradeError) {
       // His own marks decide; nothing is suggested until he marks one.
@@ -522,7 +526,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   );
   /** An exercise with something to hint from (D358): an Explain's first key point, a Fact's answer. */
   const hints = card ? cueLevels(cueSource(card)) : 0;
-  const earlier = card && phase === "answer" && !answer.trim() ? answerDrafts(card).earlier : undefined;
+  const earlier = card && phase === "answer" && !tried && !answer.trim() ? answerDrafts(card).earlier : undefined;
   const earlierLine = card && earlier && (
     <div className="review-draft">
       <span id="review-draft-status">Your earlier answer was set aside.</span>
@@ -588,7 +592,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
     const after = momentFor(card.history, rating as 1 | 2 | 3 | 4, { sure: conf === 3, remix: !!card.variant });
     const color = entry ? skillOf(entry.skills[0] ?? "").color : undefined;
     void s.rate({
-      card, rating, conf, answer, grade, inHead, cued, retried: tried,
+      card, rating, conf, answer, grade, inHead, cued, retried: tried && answer.trim() !== firstTry.current.trim(),
       noteSeen: !moment,
       saved: () => {
         // An everyday rating leaves a moment still showing to run its time.
@@ -601,7 +605,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   /** What he has on screen, for ⌘Z after a Later. An Explain answer still being checked comes back to check
    *  again (that grade is dropped as it moves on), with what he typed and how sure he was. */
   const shownNow = (c: CardFull): Shown => {
-    const base = { card: c, answer, conf, cued, tried };
+    const base = { card: c, answer, conf, cued, tried, firstTry: firstTry.current };
     if (phase !== "checked" || (c.kind === "prompt" && !inHead && !marks && !gradeError))
       return { ...base, phase: "answer", inHead: false, grade: null, marks: null, remark: false, gradeError: null, passage: null, quoteAt: 0, passageGone: null, asking: false };
     // Ask open (D192): it comes back open, its chat kept as closing and opening it keeps it.
@@ -1479,11 +1483,12 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
     done.current?.focus({ preventScroll: true });
   }, []);
   const { session: s, today: t, before: b } = end;
-  // D-new-missed-list: what he missed this session, each with its answer, behind a quiet count beside Done.
+  // D369: what he missed this session, each with its answer, behind a quiet count beside Done.
   const missed = s.missed ?? [];
   const [missedOpen, setMissedOpen] = useState(false);
   const missedLink = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(false);
+  const missedList = useRef<HTMLElement>(null);
   useEffect(() => {
     if (!missedOpen) {
       // Back puts the keys where he was.
@@ -1493,6 +1498,8 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
     wasOpen.current = true;
     const body = done.current?.closest(".review-body");
     if (body) body.scrollTop = 0;
+    // The count he pressed is gone: the list takes the keys, so arrows scroll it and ↵ is not Done by accident.
+    missedList.current?.focus({ preventScroll: true });
     const on = (e: KeyboardEvent) => e.key === "Escape" && setMissedOpen(false);
     window.addEventListener("keydown", on);
     return () => window.removeEventListener("keydown", on);
@@ -1867,7 +1874,7 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
       )}
       {/* The day's screen stays as it was behind the list (hidden, not unmounted: nothing plays twice). */}
       {missedOpen && (
-        <section className="end-missed" aria-label="Missed today">
+        <section className="end-missed" aria-label="Missed today" tabIndex={-1} ref={missedList}>
           <p className="quiz-kicker">Missed today</p>
           <ul>
             {missed.map((m) => (
@@ -1886,7 +1893,7 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
               Back
             </button>
           </Hint>
-        ) : missed.length > 0 && (
+        ) : missed.length > 0 && stage === "done" && (
           <Hint text="What you missed, with the answers">
             <button ref={missedLink} className="quiz-ghost end-missed-open" onClick={() => setMissedOpen(true)}>
               {missed.length} missed

@@ -483,7 +483,7 @@ journey("phone: the last rating of a review shows the end screen, not Wrapping u
   if (await page.locator(".phone-full .cart-tip, .phone-full .cart-mole").count()) throw new Error("D255: a cart ride appeared on the phone");
 }, "phone");
 
-// D-new-missed-list on the phone: the count is a 44 pt tap above Done, and the list has its own Back.
+// D369 on the phone: the count is a 44 pt tap above Done, and the list has its own Back.
 journey("phone: the end screen's count of misses is a 44 pt tap that lists each missed question with its answer, and Back returns", async (page) => {
   await tap(page, page.getByRole("button", { name: "Start review" }).first());
   await tap(page, page.getByRole("button", { name: /^Start review/ }).last());

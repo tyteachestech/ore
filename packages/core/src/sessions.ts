@@ -6,6 +6,7 @@ import { paths, type Library } from "./library.ts";
 import { withLock } from "./lock.ts";
 import { readReviews } from "./reviews.ts";
 import { findCard } from "./cards.ts";
+import { findVariant } from "./remix.ts";
 import { loadParams, merged, retrievability } from "./scheduler.ts";
 import { desiredRetention, loadSkills, reviewSettings, sourcePriority } from "./skills.ts";
 import { ACTIVE_CAP_MS, dueQueue } from "./study.ts";
@@ -162,18 +163,23 @@ export function endSession(lib: Library, now = new Date(), caughtUp: boolean | "
   });
 }
 
-/** What he missed in a session (D-new-missed-list): each exercise whose first answer in it was Again, in the
+/** What he missed in a session (D369): each exercise whose first answer in it was Again, in the
  *  order he met them, with its answer, for the end screen to show once more. A relearn pass he then got right
  *  leaves it here: it was still a miss today. Read from the log, so a rating taken back is gone from it; an
- *  exercise whose file is gone since is left out. */
+ *  exercise whose file is gone since is left out, and so is a figure exercise. */
 export function sessionMissed(lib: Library, id: string): { card: string; question: string; answer: string }[] {
-  const first = new Map<string, number>();
-  for (const x of readReviews(lib)) if (x.session === id && !first.has(x.card)) first.set(x.card, x.rating);
-  return [...first].flatMap(([card, rating]) => {
+  const first = new Map<string, { rating: number; variant?: string }>();
+  for (const x of readReviews(lib)) if (x.session === id && !first.has(x.card)) first.set(x.card, x);
+  return [...first].flatMap(([card, { rating, variant }]) => {
     if (rating !== 1) return [];
     try {
       const c = findCard(lib, card);
-      return [{ card, question: c.question, answer: c.answer }];
+      // A figure exercise (D166) asks about a part of a picture: without the picture its row says nothing.
+      if (c.meta.figure) return [];
+      // A remix (D66) in the words he saw; the original's if that version is gone since.
+      let shown: { question: string; answer: string } = c;
+      if (variant) try { shown = findVariant(lib, card, variant); } catch {}
+      return [{ card, question: shown.question, answer: shown.answer }];
     } catch {
       return [];
     }
