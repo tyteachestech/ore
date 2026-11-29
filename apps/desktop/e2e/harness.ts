@@ -748,6 +748,8 @@ export async function tapFact(page: Page, text = "An answer from memory", sure =
   const pick = page.getByRole("radio", { name: sure, exact: true });
   if ((await pick.getAttribute("aria-checked")) !== "true") await tap(page, pick);
   await tap(page, page.locator(".phone-full #review-check"));
+  // A short answer missed gets its second try first (D368): Check again shows the answer.
+  if (await page.locator(".phone-full .review-retry").count()) await tap(page, page.locator(".phone-full #review-check"));
 }
 
 /** Opens a source from the drawer's Sources, by its title. */

@@ -474,6 +474,8 @@ journey("phone: the last rating of a review shows the end screen, not Wrapping u
     await tap(page, sure);
     const check = page.locator(".phone-full button:visible").filter({ hasText: /^Check/ });
     if (await check.count()) await tap(page, check);
+    // A short Fact answered wrong gets its second try first (D368): Check again shows the answer.
+    if (await page.locator(".phone-full .review-retry").count()) await tap(page, check);
     const rating = page.locator(".phone-full button:visible").filter({ hasText: new RegExp(`^${rates[i] ?? "Good"}`) });
     await rating.waitFor();
     await tap(page, rating);
