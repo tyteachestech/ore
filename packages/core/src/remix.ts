@@ -122,8 +122,14 @@ export function reviewVersion(lib: Library, c: Card): Variant | null {
 /** Cards whose variants should be written now. */
 export function cardsToRemix(lib: Library, cards: Card[]): string[] {
   if (!reviewSettings(lib).remix) return [];
-  const reviews = readReviews(lib);
-  return cards.filter((c) => variantsNeeded(c, reviews.filter((r) => r.card === c.meta.id), readVariants(lib, c.meta.id)) > 0).map((c) => c.meta.id);
+  // Each card's reviews from one pass, and its variants read only once it is remixable: a filter of the whole log per
+  // card took 1.8 s of Start review with 8,000 exercises (stress library, F928).
+  const byCard = new Map<string, Review[]>();
+  for (const r of readReviews(lib)) byCard.get(r.card)?.push(r) ?? byCard.set(r.card, [r]);
+  return cards.filter((c) => {
+    const reviews = byCard.get(c.meta.id) ?? [];
+    return remixable(c, reviews) && variantsNeeded(c, reviews, readVariants(lib, c.meta.id)) > 0;
+  }).map((c) => c.meta.id);
 }
 
 const words = (s: string) => s.toLowerCase().match(/[\p{L}\p{N}']+/gu) ?? [];

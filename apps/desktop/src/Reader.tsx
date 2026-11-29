@@ -872,6 +872,11 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const notes = useSourceNote(p.id, p.notify, markKept);
   // D34.4: the finish step hides the text, highlights, notes and the source note.
   const closedBook = p.finishing;
+  /** iPhone: the note (or Collected, or the original) slid over the source: `panelShown`, below. Its tints go as it
+   *  opens, before the note takes the focus: each move of the focus or caret had WebKit walk every painted range, so
+   *  the tap on Note never came back beside a 6 MB book with 1,500 highlights (F927). The source
+   *  is a page away, unseen. */
+  const noteOver = PHONE && !!p.notesOpen && !closedBook;
   // The quiz panel blurs the source until an attempt is checked, then steps through passages (D52, D55).
   const [reveal, setReveal] = useState<Reveal>(null);
   const hidden = (closedBook && !reveal) || hideSource;
@@ -1451,7 +1456,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     // stay, as bands of colour under the blur: where he was.
     for (const i of INTENTS) {
       // Above hl-spoken, so a highlight in a playing transcript keeps its own text colour.
-      paint(`hl-${i}`, (closedBook && !reveal) || writing ? [] : by[i], MARKS);
+      paint(`hl-${i}`, (closedBook && !reveal) || writing || noteOver ? [] : by[i], MARKS);
     }
     const active = popup && map.get(popup.id);
     paint("hl-active", active ? [active] : [], MARKS);
@@ -1467,7 +1472,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       toThird(jump);
       paint("hl-active", [jump], MARKS);
     }
-  }, [ready, anns, body, popup?.id, hidden, writing, repaint, p.jumpTo]);
+  }, [ready, anns, body, popup?.id, hidden, writing, noteOver, repaint, p.jumpTo]);
   useEffect(() => () => unpaintAll(), []);
   // A ⌘K match in a highlight or its note: land on it with its popup open, once its range is painted.
   const landed = useRef<string | undefined>(undefined);

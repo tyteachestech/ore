@@ -29,3 +29,20 @@ jobs:
       - run: |
           bun run bench --compiled --check apps/desktop/scripts/bench-baseline.json ||
             { echo "::warning::slow on the first pass; running it again"; bun run bench --compiled --no-build --check apps/desktop/scripts/bench-baseline.json; }
+  # The stress library (docs/guides/test-libraries.md): Ore at its limits on the Mac build and the iPhone build in
+  # WebKit, each step against a budget (bench-stress-budgets.json), the most he should wait. Seeding it takes minutes.
+  stress:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - run: bun install --frozen-lockfile
+      - uses: ./.github/actions/playwright
+        with:
+          browsers: chromium webkit
+      - run: |
+          bun run bench --stress --compiled --rounds 2 --budgets apps/desktop/scripts/bench-stress-budgets.json ||
+            { echo "::warning::over budget on the first pass; running it again"; bun run bench --stress --compiled --no-build --rounds 2 --budgets apps/desktop/scripts/bench-stress-budgets.json; }

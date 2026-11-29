@@ -497,13 +497,25 @@ export const itemCommands: Record<string, Command> = {
   },
 
   notes: {
-    usage: '<item> | --skill <s>  [--set "<text>" [--base "<text it was edited from>"] | --append "<text>" --heading "<h>" | --attach <image> | --attach - --ext <png|jpg|…>]   Source note (notes.md) or a skill note: print, replace (with --base, merges changes made to the file since), append under a heading (skipped if already present), or copy an image into images/ beside it (--attach -: the image bytes in base64 on stdin, as pasted)',
-    options: { skill: { type: "string" }, set: { type: "string" }, append: { type: "string" }, heading: { type: "string" }, attach: { type: "string" }, ext: { type: "string" }, base: { type: "string" } },
+    usage: '<item> | --skill <s>  [--set "<text>" [--base "<text it was edited from>"] | --stdin | --append "<text>" --heading "<h>" | --attach <image> | --attach - --ext <png|jpg|…>]   Source note (notes.md) or a skill note: print, replace (with --base, merges changes made to the file since), append under a heading (skipped if already present), or copy an image into images/ beside it (--attach -: the image bytes in base64 on stdin, as pasted); --stdin: --set and --base as JSON on stdin ({"set":…,"base":…}), for a note too long for the command line (the app saves this way)',
+    options: { stdin: { type: "boolean" }, skill: { type: "string" }, set: { type: "string" }, append: { type: "string" }, heading: { type: "string" }, attach: { type: "string" }, ext: { type: "string" }, base: { type: "string" } },
     async run([ref], f) {
       const lib = openLibrary();
       const skill = str(f.skill);
       if (skill && ref) throw new Error("give an <item> or --skill, not both");
       const note = skill ? { skill } : need(ref, "<item> or --skill");
+      if (f.stdin) {
+        if (f.set !== undefined || f.base !== undefined) throw new Error("--stdin carries --set and --base: give neither beside it");
+        const want = '--stdin wants {"set":"<text>","base":"<text>"} on stdin';
+        let sent: { set?: unknown; base?: unknown };
+        try {
+          sent = JSON.parse(await readStdin());
+        } catch {
+          throw new Error(want);
+        }
+        if (typeof sent?.set !== "string" || (sent.base !== undefined && typeof sent.base !== "string")) throw new Error(want);
+        [f.set, f.base] = [sent.set, sent.base as string | undefined];
+      }
       if ([f.set, f.append, f.attach].filter((v) => v !== undefined).length > 1) throw new Error("give at most one of --set, --append or --attach");
       if ((f.heading !== undefined) !== (f.append !== undefined)) throw new Error("--append and --heading go together");
       if (f.base !== undefined && f.set === undefined) throw new Error("--base goes with --set");

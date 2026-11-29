@@ -1421,7 +1421,7 @@ journey("note: words typed just before a save that merges an outside edit comes 
     await page.evaluate(() => void ((window as unknown as Rigged).__ORE_SLOW = { notes: 1500 }));
     await ed.click();
     await page.keyboard.press("Meta+ArrowRight");
-    const saving = page.waitForRequest((r) => r.url().endsWith("/ore") && (r.postData() ?? "").includes("--set"));
+    const saving = page.waitForRequest((r) => r.url().endsWith("/ore") && (r.postData() ?? "").includes("--stdin"));
     await page.keyboard.type(" First edit.");
     await saving;
     await page.waitForTimeout(1380); // inside the editor's 200 ms report delay when the save comes back
