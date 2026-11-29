@@ -322,3 +322,14 @@
 .skill-badge .initial { font-size: 22px; }
 .home-skill .mark.tile { background: none; }
 .gem-ring[data-bare] .gem-ring-lv { border: 0; background: var(--bg-active); }
+
+/* No stripe down a quote's left edge (D-new-type-not-stripe, Tyler's pick 3E, 2026-11-28): a passage from a source
+   is marked by its type alone, the book face it was read in, set at the edge of the words it belongs to. His own
+   words keep the system face; a list keeps its space. The quote steps out 26px to the question's own text edge. */
+.qa-quote { border-left: 0; padding-left: 0; margin-left: -26px; font: 15px/1.55 var(--font-serif); color: color-mix(in srgb, var(--text-read) 45%, var(--text)); -webkit-line-clamp: 5; }
+.try-passage { border-left: 0; margin-left: 0; padding: 6px 8px; border-radius: 8px; }
+.try-passage .exact { font: 15px/1.55 var(--font-serif); color: color-mix(in srgb, var(--text-read) 45%, var(--text)); }
+.try-round { border-left: 0; margin-left: 0; padding: 4px 0; font-family: var(--font-read); }
+.try-card { padding-left: 8px; }
+.found { border-left: 0; padding-left: 0; gap: 12px; }
+.quiz-yours { border-left: 0; padding-left: 0; font-family: var(--font-read); color: var(--text-read); }
