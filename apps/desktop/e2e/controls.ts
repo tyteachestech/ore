@@ -18,10 +18,10 @@
 
 /** [rule, a part of the finding's text, why it stands]. A finding matching one is let by. */
 export const KNOWN: [rule: string, includes: string, why: string][] = [
-  // F-new-sweep-skill-head: the head of a skill's page stacks its name, goal line and strength closer than 44 pt
+  // F941: the head of a skill's page stacks its name, goal line and strength closer than 44 pt
   // apart, so each one's touch area takes some of the next. Tyler's call: taller rows there, or as it is (F141).
-  ["small tap", "under button.skill-goal", "F-new-sweep-skill-head"],
-  ["small tap", "under div.skill-goal-row", "F-new-sweep-skill-head"],
+  ["small tap", "under button.skill-goal", "F941"],
+  ["small tap", "under div.skill-goal-row", "F941"],
 ];
 
 /** Runs in the page before the app does. `phone`: the iPhone build. Findings land in `window.__controls`. */
