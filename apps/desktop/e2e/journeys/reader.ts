@@ -625,7 +625,7 @@ journey("hidden source: one blur spreads from the eye over the whole page, his h
       const scroll = document.querySelector(".reader-scroll")!.getBoundingClientRect();
       return {
         at: cs.getPropertyValue("--veil").trim(),
-        // Drawn at all: on Tyler's Mac the blur stayed over the whole page with the mask at 0% (F-new-unhide-veil).
+        // Drawn at all: on Tyler's Mac the blur stayed over the whole page with the mask at 0% (F914).
         drawn: cs.visibility === "visible" && !/circle\(0px/.test(cs.clipPath),
         blur: cs.backdropFilter || cs.getPropertyValue("-webkit-backdrop-filter"),
         fromEye: Math.abs(parseFloat(v.style.getPropertyValue("--veil-x")) - (eye.left + eye.width / 2 - box.left)) < 1,

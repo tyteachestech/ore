@@ -1955,7 +1955,7 @@ button.try-stone:hover .stone { opacity: 1; }
 /* D361: hidden, one veil over the source blurs it past reading. The blur spreads from the eye
    (--veil-x/y, HideVeil.tsx) to the farthest corner and draws back into it; the stops are shares of that
    distance, so a resized window stays covered. On Tyler's Mac the veil's blur stayed over the whole page with the mask at 0%
-   (F-new-unhide-veil: the text never came back). The mask can't be what takes it off, so a circle clip carries the spread
+   (F914: the text never came back). The mask can't be what takes it off, so a circle clip carries the spread
    too (200vmax reaches past any corner, so at every frame it is wider than the mask's soft edge), and a shown source hides
    the veil outright once it has drawn back. */
 @property --veil { syntax: "<percentage>"; inherits: false; initial-value: 0%; }
