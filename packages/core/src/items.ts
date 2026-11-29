@@ -7,7 +7,7 @@ import { nowIso, slugify, ulid } from "./ids.ts";
 import { paths, type Library } from "./library.ts";
 import { withLock } from "./lock.ts";
 import { madeThisRun } from "./cancel.ts";
-import { writeOriginalView } from "./original-view.ts";
+import { keepOriginalView } from "./original-view.ts";
 
 export const ItemType = z.enum(["article", "pdf", "youtube", "markdown", "snippet", "epub"]);
 export type ItemType = z.infer<typeof ItemType>;
@@ -214,7 +214,7 @@ export async function createItem(lib: Library, input: NewItem, already?: () => I
     if (input.source) writeSource(dir, input.source);
     if (input.transcript) writeAtomic(join(dir, "transcript.vtt"), input.transcript);
     if (input.page) writeAtomic(join(dir, "page.html"), input.page);
-    if (input.originalView) writeOriginalView(dir, input.originalView);
+    if (input.originalView) keepOriginalView(dir, input.originalView);
     for (const a of input.assets ?? []) writeAtomic(join(dir, "assets", a.name), a.data);
     writeAtomic(docPath, stringifyFrontmatter(meta, body));
   });

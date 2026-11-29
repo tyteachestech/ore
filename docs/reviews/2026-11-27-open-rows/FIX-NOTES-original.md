@@ -15,7 +15,11 @@ Confirmed on the starting checkout by writing and running the core regression te
 - `packages/core/test/original-view.test.ts`: the saved-figure regression and boundary/lifecycle cases below.
 - `apps/desktop/test/original-view.test.ts`: headless shared-opener regression, with the native opener mocked in an isolated subprocess.
 - `packages/core/test/intake.test.ts`: one added intake case, using the new Ore-authored fixture `packages/core/test/fixtures/intake/files/saved-lesson/offline.html` and the existing figure. Checks title, author, date, start/end text, heading, image, code, original bytes, and the viewing figure.
-- `packages/core/test/intake-grid.test.ts`: the saved-HTML images cell now names that intake case. The earlier reimport-picture test remains unchanged.
+- `packages/core/test/intake-grid.test.ts`: the saved-HTML author, date, headings and code cells name that intake case; images keeps the earlier reimport-picture test (F568).
+
+### Claude's review (2026-11-29)
+
+Changed before merge: a page's `<a>`/`<area>` links are left as written and never copied in (a linked video or saved site would have been copied whole), a link to the page itself points at the viewing copy, what one page copies is capped at 60 MB as `saveImages` is, the UTF-8 meta is written even when the page has no `<head>`, the same page added again writes nothing, and a view that fails to build or write leaves the import as it was. Left: older generations of a reimported stylesheet stay in `original-files/` for Undo and are not pruned.
 
 No existing test assertion or test body was changed. Findings and decisions were not edited. No `doc.md` output change is intended: all 42 golden tests passed, so no golden update was run and no goldens changed.
 

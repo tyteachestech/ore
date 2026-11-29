@@ -12,7 +12,7 @@ import { allItems, createItem, findItem, keepPreview, ItemMetaSchema, readItemDi
 import { paths, type Library } from "../library.ts";
 import { proseLines } from "../links.ts";
 import { withLock } from "../lock.ts";
-import { savedHtmlView, VIEW_HTML, VIEW_MANIFEST, writeOriginalView } from "../original-view.ts";
+import { keepOriginalView, savedHtmlView, VIEW_HTML, VIEW_MANIFEST } from "../original-view.ts";
 import { loadSkills, setItemSkills, unarchiveFiled } from "../skills.ts";
 import { localImageSaves, saveImages, withImages } from "./assets.ts";
 import { recordEnd } from "../cut.ts";
@@ -557,7 +557,8 @@ async function fromFile(path: string, opts: AddOptions, input = path): Promise<N
   const kind = opts.type ? ({ article: "html", youtube: "html", snippet: "markdown" } as Record<string, string>)[opts.type] ?? opts.type : (kindOf(path) ?? (text ? "markdown" : null));
   if (!kind) throw new Error(`${extname(path) ? `Ore can’t read “${extname(path)}” files yet.` : "Ore can’t read that file: it has no extension and isn’t text."} It reads ${FILE_TYPES.filter((t) => !["markdown", "text", "htm"].includes(t)).join(", ")}; for anything else, copy its text and paste it here.`);
   const draft = await fromBytes(bytes, kind, path, undefined, undefined, opts);
-  if (kind === "html") draft.originalView = await savedHtmlView(decodeText(bytes), path, decodeText, { within: opts.imagesIn });
+  // A view that fails to build leaves the page as it came in before (its text and kept original).
+  if (kind === "html") draft.originalView = await savedHtmlView(decodeText(bytes), path, decodeText, { within: opts.imagesIn }).catch(() => undefined);
   if (kind === "markdown") {
     const { rewriteImageUrls } = await import("./markdown.ts");
     const base = new URL("file://" + resolve(path).split("/").map(encodeURIComponent).join("/"));
@@ -677,7 +678,7 @@ async function keep(lib: Library, had: Item, opts: AddOptions, draft?: NewItem):
     const original = sourceFile(current);
     const src = draft.source!;
     const bytes = "data" in src ? (typeof src.data === "string" ? new TextEncoder().encode(src.data) : src.data) : null;
-    if (draft.originalView && original && bytes && Buffer.from(bytes).equals(readFileSync(original))) writeOriginalView(current.dir, draft.originalView);
+    if (draft.originalView && original && bytes && Buffer.from(bytes).equals(readFileSync(original))) keepOriginalView(current.dir, draft.originalView);
   });
   // A post he was previewing from the Feed, added on purpose: it is a source now.
   const fromFeed = await keepPreview(lib, had.meta.id);
@@ -1049,7 +1050,7 @@ export async function reimportSource(lib: Library, ref: string, { local = false,
   if (draft.owed?.length) throw new Error("This video’s transcript comes in through your Mac.");
   if (kept && !url && !pasted && kindOf(kept) === "html") {
     const path = join(item.dir, kept);
-    draft.originalView = await savedHtmlView(decodeText(new Uint8Array(readFileSync(path))), path, decodeText, { keptIn: item.dir });
+    draft.originalView = await savedHtmlView(decodeText(new Uint8Array(readFileSync(path))), path, decodeText, { keptIn: item.dir }).catch(() => undefined);
   }
   if (kept) draft.body = savedPictures(draft.body, item);
   return turn(() => rewrite(lib, item, draft, draft.staleLayout ? undefined : regions, kept, stash));
@@ -1112,7 +1113,7 @@ async function rewrite(lib: Library, was: Item, draft: NewItem, regions: Region[
   if (draft.body === item.body && !byline) {
     // A better reader may learn something about the same text: a PDF's tables still to be read (D125).
     if (String(draft.structure ?? "") !== String(item.meta.structure ?? "")) item.meta = await updateItemMeta(lib, item.meta.id, (m) => ({ ...m, structure: draft.structure }));
-    if (draft.originalView) await withLock(paths.lock(lib), () => writeOriginalView(findItem(lib, item.meta.id).dir, draft.originalView!));
+    if (draft.originalView) await withLock(paths.lock(lib), () => keepOriginalView(findItem(lib, item.meta.id).dir, draft.originalView!));
     return { item, changed: false, moved: 0, removed: [], unplaced: [] };
   }
   const step = stash ? ulid() : undefined;
@@ -1130,7 +1131,7 @@ async function rewrite(lib: Library, was: Item, draft: NewItem, regions: Region[
     if (draft.source && !same) writeSource(item.dir, draft.source);
     if (draft.transcript) writeAtomic(join(item.dir, "transcript.vtt"), draft.transcript);
     if (draft.page) writeAtomic(join(item.dir, "page.html"), draft.page);
-    if (draft.originalView) writeOriginalView(item.dir, draft.originalView);
+    if (draft.originalView) keepOriginalView(item.dir, draft.originalView);
     if (regions?.length) writeAtomic(join(item.dir, "layout.json"), JSON.stringify(regions));
     // Images are named by their content, so the previous version's stay for Undo and shared ones are not copied twice.
     for (const a of draft.assets ?? []) writeAtomic(join(item.dir, "assets", a.name), a.data);

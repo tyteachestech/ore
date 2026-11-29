@@ -18,6 +18,8 @@ export function originalViewFile(item: { dir: string }): string | undefined {
 }
 
 export function writeOriginalView(dir: string, view: OriginalView): void {
+  // The same page again (added twice, reimported unchanged) has the same manifest: its files are already there.
+  try { if (readFileSync(join(dir, VIEW_MANIFEST), "utf8") === view.manifest && existsSync(join(dir, VIEW_HTML))) return; } catch {}
   // Dependencies first; publish complete HTML with a rename. Old dependencies stay for Undo.
   mkdirSync(join(dir, "original-files"), { recursive: true });
   if (!inside(realpathSync(join(dir, "original-files")), realpathSync(dir))) throw new Error("The saved page's viewing files must stay inside its source folder.");
@@ -27,6 +29,13 @@ export function writeOriginalView(dir: string, view: OriginalView): void {
   }
   writeAtomic(join(dir, VIEW_MANIFEST), view.manifest);
   writeAtomic(join(dir, VIEW_HTML), view.html);
+}
+
+/** What one page may copy in all, as `saveImages` caps a source's pictures: a page beside big files stays small. */
+const MAX_TOTAL = 60 * 1024 * 1024;
+/** The viewing copy is extra: a page whose copy can't be written still comes in, and Open original shows its kept original. */
+export function keepOriginalView(dir: string, view: OriginalView): void {
+  try { writeOriginalView(dir, view); } catch { /* the source stands without it */ }
 }
 
 const inside = (path: string, root: string) => path.startsWith(root + sep);
@@ -60,6 +69,11 @@ export async function savedHtmlView(html: string, path: string, decode: (bytes: 
   const files = new Map<string, Uint8Array>();
   const rendered = new Map<string, string>();
   const generation = ulid();
+  let total = 0;
+  // A link to the page itself stays in the viewing copy (a table of contents).
+  const self = new URL(base);
+  self.hash = self.search = "";
+  rendered.set(self.href, VIEW_HTML);
 
   function read(url: URL): Uint8Array | undefined {
     try {
@@ -76,12 +90,16 @@ export async function savedHtmlView(html: string, path: string, decode: (bytes: 
       const real = realpathSync(file);
       if (!inside(real, realpathSync(boundary))) return;
       if (opts.within && !inside(real, realpathSync(opts.within))) return;
-      if (!statSync(real).isFile()) return;
+      const stat = statSync(real);
+      if (!stat.isFile() || total + stat.size > MAX_TOTAL) return;
+      total += stat.size;
       return new Uint8Array(readFileSync(real));
     } catch { return; } // A missing or unreadable neighbour stays linked exactly as it was.
   }
 
-  function reference(value: string, from: string, output: string): string {
+  /** `follow` false (a link he would click, not something the page draws): only the page itself is pointed at
+   *  its copy; any other file it links to stays as written and is not copied in (a video, a whole saved site). */
+  function reference(value: string, from: string, output: string, follow = true): string {
     if (!value.trim() || value.trim().startsWith("#")) return value;
     let url: URL;
     try { url = new URL(value, from); } catch { return value; }
@@ -91,6 +109,7 @@ export async function savedHtmlView(html: string, path: string, decode: (bytes: 
     url.hash = "";
     let target = rendered.get(url.href);
     if (!target) {
+      if (!follow) return value;
       const data = read(url);
       if (!data) return value;
       const ext = extname(url.pathname).slice(1).toLowerCase();
@@ -158,7 +177,7 @@ export async function savedHtmlView(html: string, path: string, decode: (bytes: 
       for (const attr of ["src", "href", "poster", "data", "background", "xlink:href"]) {
         const value = element.getAttribute(attr);
         if (value === null) continue;
-        element.setAttribute(attr, reference(value, at, output));
+        element.setAttribute(attr, reference(value, at, output, !(attr === "href" && (element.tagName === "A" || element.tagName === "AREA"))));
       }
       for (const attr of ["srcset", "imagesrcset"]) {
         const value = element.getAttribute(attr);
@@ -171,10 +190,9 @@ export async function savedHtmlView(html: string, path: string, decode: (bytes: 
     for (const element of document.querySelectorAll("base[href]")) element.removeAttribute("href");
     // The derived file is UTF-8 even when the captured original used another encoding.
     for (const meta of document.querySelectorAll('meta[charset], meta[http-equiv="Content-Type" i]')) meta.remove();
-    const charset = document.createElement("meta");
-    charset.setAttribute("charset", "utf-8");
-    document.head.prepend(charset);
-    return document.toString();
+    const out = document.toString();
+    // First thing after the doctype: also right where a page that leaves out <head> (HTML allows it) has none to hold it.
+    return out.replace(/^(\s*<!doctype[^>]*>)?/i, (doctype) => `${doctype}<meta charset="utf-8">`);
   }
 
   const viewing = page(html, base, VIEW_HTML);

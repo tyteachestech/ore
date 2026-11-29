@@ -174,3 +174,36 @@ test("F684: data srcsets, a remote base, CSS cycles and hostile destination path
   symlinkSync(dirname(path), join(destination, "original-files"));
   expect(() => writeOriginalView(destination, result)).toThrow("inside its source folder");
 });
+
+test("F684 review: a page's links are left as written, nothing they point at is copied, and a link to the page itself stays in the copy", async () => {
+  const { lib, path } = await setup('<a id="video" href="lecture.mp4">video</a><a id="site" href="index.html">site</a><a id="self" href="lesson.html#b">contents</a><p id="b">b</p>');
+  writeFileSync(join(dirname(path), "lecture.mp4"), new Uint8Array(4096));
+  writeFileSync(join(dirname(path), "index.html"), '<p>another page</p><img src="figure.png">');
+  const item = await addSource(lib, path);
+  const { document } = view(item.dir);
+  expect(document.querySelector("#video")!.getAttribute("href")).toBe("lecture.mp4");
+  expect(document.querySelector("#site")!.getAttribute("href")).toBe("index.html");
+  expect(document.querySelector("#self")!.getAttribute("href")).toBe("original-view.html#b");
+  // Only the figure the page shows was copied: no video, no second page.
+  expect(readdirSync(join(item.dir, "original-files")).map((f) => f.split(".").pop())).toEqual(["png"]);
+});
+
+test("F684 review: a page with no <head> still says its copy is UTF-8", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "ore-original-view-"));
+  roots.push(dir);
+  const path = join(dir, "bare.html");
+  const html = '<!doctype html><meta charset="windows-1252"><title>café</title><p>x';
+  writeFileSync(path, html);
+  const v = await savedHtmlView(html, path, (b) => new TextDecoder().decode(b));
+  expect(v.html).toMatch(/<meta charset="utf-8">/i);
+  expect(v.html).not.toContain("windows-1252");
+});
+
+test("F684 review: the same page added again writes no second set of files", async () => {
+  const { lib, path } = await setup('<link rel="stylesheet" href="style.css">');
+  writeFileSync(join(dirname(path), "style.css"), "body { color: green }");
+  const item = await addSource(lib, path);
+  const names = readdirSync(join(item.dir, "original-files")).sort();
+  for (let i = 0; i < 3; i++) expect((await addSource(lib, path)).meta.id).toBe(item.meta.id);
+  expect(readdirSync(join(item.dir, "original-files")).sort()).toEqual(names);
+});
