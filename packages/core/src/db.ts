@@ -124,6 +124,52 @@ function around(body: string, word: string): string | undefined {
   return `${from ? "…" : ""}${body.slice(from, at)}[${word}]${body.slice(at + word.length, to)}${to < body.length ? "…" : ""}`.replace(/\s+/g, " ");
 }
 
+/** Longer than this, a row's snippet is cut here instead of by FTS5, whose snippet() reads the whole row around every
+ *  match: ⌘K took 31 s over a 6 MB book and 0.6 s over a 6-hour transcript (F926). */
+const LONG_ROW = 100_000;
+
+/** About twelve words around the first word of `body` that starts with one of `terms`, each such word in [ ], as
+ *  snippet(fts, -1, '[', ']', '…', 12) gives them. A term ending in + or # ("c++") is that whole word, as the search
+ *  keeps it; accents and case don't count, as FTS5's unicode61 has them. */
+export function snippetIn(body: string, terms: string[]): string {
+  const esc = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const W = "[\\p{L}\\p{M}\\p{N}_]";
+  const alt = terms.map((t) => (/[+#]$/.test(t) ? `${esc(fold(t))}(?![+#])` : `${esc(fold(t))}${W}*`)).join("|");
+  const word = new RegExp(`(?<!${W})(?:${alt})`, "giu");
+  // Matched in the text folded letter for letter (é to e, the same length), so a place there is a place in the text.
+  const folded = fold(body);
+  const m = word.exec(folded);
+  if (!m) return "";
+  const from = Math.max(0, m.index - 120), to = Math.min(body.length, m.index + 300);
+  const head = body.slice(from, m.index).split(/\s+/);
+  const tail = body.slice(m.index, to).split(/\s+/).filter(Boolean);
+  // The first word of a cut is likely half a word; the last piece of `head` is what sits right before the match ("(").
+  const before = head.slice(from ? 1 : 0, -1).filter(Boolean);
+  const pre = before.slice(-4);
+  const post = tail.slice(0, 12 - pre.length);
+  const text = [...pre, head.at(-1)! + post[0]!, ...post.slice(1)].join(" ");
+  const fit = fold(text);
+  word.lastIndex = 0; // matchAll starts where the exec above left it
+  let marked = "", at = 0;
+  for (const x of fit.matchAll(word)) (marked += `${text.slice(at, x.index)}[${text.slice(x.index, x.index + x[0].length)}]`), (at = x.index + x[0].length);
+  marked += text.slice(at);
+  return `${from || before.length > pre.length ? "…" : ""}${marked}${to < body.length || tail.length > post.length ? "…" : ""}`;
+}
+
+/** Each UTF-16 unit without its accent (é to e) and lower case, the length kept: a precomposed letter that folds to
+ *  one letter becomes it, anything else stays as it is. */
+function fold(s: string): string {
+  if (/^[\x00-\x7f]*$/.test(s)) return s.toLowerCase();
+  let out = "";
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i]!;
+    if (c < "\x80") { out += c.toLowerCase(); continue; }
+    const f = c.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+    out += f.length === 1 ? f : c;
+  }
+  return out;
+}
+
 export interface SearchHit {
   kind: "item" | "annotation" | "notes" | "skill-notes" | "card" | "topic";
   ref: string;
@@ -210,12 +256,20 @@ export class LibraryIndex {
       .slice(0, limit);
     if (!kept.length) return [];
     // A word found in `chars` gets the body's snippet, never the spaced letters (and its own, below, where the body holds it).
-    const snips = new Map(
-      this.db
-        .query<{ id: number; snippet: string }, [string]>(`select rowid as id, snippet(fts, ${unspaced.length ? 4 : -1}, '[', ']', '…', 12) as snippet from fts where fts match ? and rowid in (${kept.slice(0, bySource || within ? SNIPPETS : undefined).map((r) => r.id).join(",")})`)
+    const shown = kept.slice(0, bySource || within ? SNIPPETS : undefined).map((r) => r.id).join(",");
+    const long = new Set(this.db.query<{ id: number }, []>(`select rowid as id from fts where rowid in (${shown}) and length(body) > ${LONG_ROW}`).all().map((r) => r.id));
+    const snips = new Map([
+      ...this.db
+        .query<{ id: number; snippet: string }, [string]>(`select rowid as id, snippet(fts, ${unspaced.length ? 4 : -1}, '[', ']', '…', 12) as snippet from fts where fts match ? and rowid in (${shown})${long.size ? ` and rowid not in (${[...long].join(",")})` : ""}`)
         .all(match)
-        .map((r) => [r.id, r.snippet]),
-    );
+        .map((r) => [r.id, r.snippet] as const),
+      ...[...long].map((id) => {
+        const row = this.db.query<{ title: string; body: string }, [number]>("select title, body from fts where rowid = ?").get(id)!;
+        // A word in a script without spaces gets its snippet from `around`, below.
+        const spaced = terms.filter((t) => !spacedOut(t));
+        return [id, spaced.length ? snippetIn(row.body, spaced) || snippetIn(row.title, spaced) : ""] as const;
+      }),
+    ]);
     return kept.map(({ id, body, annotation, ...hit }) => {
       const snippet = (unspaced.length ? around(body!, unspaced[0]!) : undefined) ?? snips.get(id) ?? "";
       return annotation ? { ...hit, snippet, annotation } : { ...hit, snippet };

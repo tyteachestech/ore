@@ -18,7 +18,12 @@ let failSets = false;
 /** The next this many reads (`ore notes <id>`) fail: the CLI missing, the library folder unreachable. */
 let failReads = 0;
 (w as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {
-  invoke: async (_cmd: string, { args }: { args: string[] }) => {
+  invoke: async (_cmd: string, { args, stdin }: { args: string[]; stdin: string | null }) => {
+    // A save sends its text on stdin (`--stdin`, F929); read here as the `--set=` and `--base=` it stands for.
+    if (args.includes("--stdin")) {
+      const { set, base } = JSON.parse(stdin!) as { set: string; base: string };
+      args = [...args.filter((a) => a !== "--stdin"), `--set=${set}`, `--base=${base}`];
+    }
     calls.push(args);
     if (slow) await new Promise((r) => setTimeout(r, slow));
     const [, id, set] = args;
@@ -226,4 +231,27 @@ test("quitting the app saves the words typed in a note's last moment", async () 
   await act(async () => new Promise((r) => setTimeout(r, 0)));
   expect(disk.q).toBe("typed just before quitting");
   await act(async () => root.unmount());
+});
+
+test("a note's text goes to `ore` on stdin, never in its arguments, which have a size limit (F929)", async () => {
+  // A 150 KB note (and its base, twice that) as two arguments: Linux refuses one over 128 KB, macOS all of them over
+  // 1 MB, so a long note's save failed with E2BIG (stress library).
+  const sent: { args: string[]; stdin: string | null }[] = [];
+  const internals = (w as unknown as { __TAURI_INTERNALS__: { invoke: (c: string, a: { args: string[]; stdin: string | null }) => unknown } }).__TAURI_INTERNALS__;
+  const real = internals.invoke;
+  internals.invoke = (c, a) => (sent.push(a), real(c, a));
+  let notes!: Notes;
+  const Probe = () => {
+    notes = useSourceNote("big", () => {});
+    return null;
+  };
+  const root = createRoot(document.createElement("div") as unknown as Element);
+  await act(async () => root.render(React.createElement(Probe)));
+  const long = "Spacing beats cramming. ".repeat(8000);
+  await act(async () => notes.edit(long));
+  await act(async () => root.render(React.createElement("div")));
+  await act(async () => new Promise((r) => setTimeout(r, 0)));
+  internals.invoke = real;
+  expect(disk.big).toBe(long);
+  expect(Math.max(...sent.flatMap((a) => a.args.map((x) => x.length)))).toBeLessThan(1000);
 });

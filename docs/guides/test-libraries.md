@@ -1,0 +1,31 @@
+# Test libraries
+
+Every test, sweep and speed run uses one of these generated libraries, by name, never Tyler's own (`~/Ore`). Each is
+built by a script in `apps/desktop/scripts/mock/` from a fixed seed, so the same name gives the same library on every
+run and nothing big is checked in. All text is generated (nothing copyrighted), and every seed ends with Finder's junk
+(`mess.ts`).
+
+| Name | Script | What it is | Use it for |
+| --- | --- | --- | --- |
+| `init` | `ore init` | an empty library | the first run: nothing to review, the first add |
+| `seed` | `seed.ts` | a dozen sources over a few skills, highlights, exercises, some due | the e2e journeys, screenshots, a sweep of one screen |
+| `big` | `seed-big.ts` (`ORE_SEED_SCALE=4` in the bench) | a year of use: ~240 sources (×4: ~950 and a 1.5 MB book), months of reviews | lists and stats at scale, the speed bench (`bun run bench`) |
+| `stress` | `seed-stress.ts` | Ore at its limits: `big` ×8 (~1,900 sources) plus a 6 MB book with 1,500 highlights, a 20,000-word note and a 2,000-shape diagram beside it, a 1,000-page textbook with tables, formulas and code, a 6-hour transcript, and 3,000 exercises overdue at once | the stress bench (`bun run bench --stress`), a sweep that hunts what is slow or breaks at size |
+| demo | `seed-demo.ts` | the library the product video is filmed on | filming only |
+
+A sweep names one in `sweep.json` (`"seed": "init" | "seed" | "big" | "stress"`); the stress library runs alone.
+The sizes in `seed-stress.ts` (`LIMITS`) are several times the biggest Tyler has: raise one when his library or a bug
+passes it.
+
+Add a library only when a bug shows a shape none of these cover (a test of its own shape is cheaper when one source
+will do: a fixture in `packages/core/test/fixtures/`). Why a kept set: no sweep caught the iPhone note lagging beside
+his 638 KB book (F922), because every sweep ran on small libraries on the Mac and checked whether things worked, not
+how fast they felt.
+
+## The stress bench
+
+`bun run bench --stress` seeds the stress library once (about 4 minutes, kept in `$TMPDIR/ore-stress`; delete it to
+reseed) and times the same steps as the bench plus the ones only size shows, on the Mac build in Chromium and the
+iPhone build in WebKit at 390×844 with touch. Each step has a budget in `apps/desktop/scripts/bench-stress-budgets.json`:
+the most he should wait, in ms (per key for typing), not a baseline. A step over its budget fails the run; a runner
+slower than the bench baseline's at fixed work gets that much more room, as in the bench. CI runs it in `bench.yml`.

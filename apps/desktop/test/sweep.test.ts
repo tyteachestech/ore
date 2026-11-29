@@ -83,6 +83,7 @@ describe("sweep runner", () => {
     const big = t("scale", { seed: "big", scale: 5 });
     expect(alone(big)).toBe(true);
     expect(alone(t("settings", { seed: "big" }))).toBe(false);
+    expect(alone(t("limits", { seed: "stress" }))).toBe(true);
     expect(next([t("a"), t("b")], [])?.name).toBe("a");
     expect(next([t("d")], [t("a"), t("b"), t("c")])).toBeUndefined();
     // Started together, all three passed the load check before the first had taken its memory (2026-11-26):
