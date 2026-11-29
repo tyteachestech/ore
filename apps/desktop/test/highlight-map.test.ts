@@ -92,7 +92,8 @@ const ENTITIES = "Tom &amp; Jerry is an HTML&nbsp;entity &#x27;test&#39; &copy; 
 const MATH = "Inline math $$a+b$$ sits within this sentence too.\n\n$$\nE = mc^2\n$$\n\nAfter the display.\n";
 
 describe("source and rendered skeletons agree", () => {
-  for (const [name, md] of [["code", CODE], ["wikipedia links", WIKI], ["entities and reference links", ENTITIES], ["math", MATH]] as const) {
+  // A heading that starts with a number ("# 1. The Roots"): its "1." shows, so the skeleton keeps it (F-new-numbered-heading-skeleton).
+  for (const [name, md] of [["code", CODE], ["wikipedia links", WIKI], ["entities and reference links", ENTITIES], ["math", MATH], ["numbered heading", "# 1. The Roots of AI\n\n- 2. a list item\n\n> # 3. quoted heading\n"]] as const) {
     test(name, () => {
       expect(sourceSkeleton(md).chars).toBe(indexText(render(md)).chars);
     });

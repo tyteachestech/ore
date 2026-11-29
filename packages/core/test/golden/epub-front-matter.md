@@ -4,7 +4,7 @@ type: epub
 title: The Slow Lamp
 author: Ada Learner
 captured_at: <time>
-text_sha256: ae8b821564c096c58e121d055d00f3b713e003c7baee2468f6b198b5983e9605
+text_sha256: 79018844a0fc7b7a1f337dfcbfdcb7f0ee954202383e75c25a7c0a1473c25a62
 status: inbox
 skills: []
 topics: []
@@ -45,15 +45,11 @@ The lamp took an hour to warm, and nobody hurried it.
 
 <!-- chapter 5 -->
 
-# Part I
-
-# Light
+# Part I. Light
 
 <!-- chapter 6 -->
 
-# 1
-
-# What a Lamp Keeps
+# 1. What a Lamp Keeps
 
 A wick trimmed each night burns evenly for years.
 

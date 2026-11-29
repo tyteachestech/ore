@@ -179,7 +179,9 @@ function shown(md: string): { code: Uint8Array; mask: Uint8Array; sub: Map<numbe
   // An autolink shows without its angle brackets.
   for (const m of prose.matchAll(/<(?:[A-Za-z][A-Za-z0-9+.-]{1,31}:[^\s<>]*|[^\s<>@]+@[^\s<>@]+)>/g)) mask[m.index] = mask[m.index + m[0].length - 1] = 1;
   hide(/<\/?[A-Za-z][A-Za-z0-9-]*(?:\s[^>\n]*)?\/?>/g); // inline HTML tags (never rendered)
-  hide(/^[ \t]*(?:#{1,6}[ \t]+|(?:>[ \t]?)+|(?:[-+*]|\d{1,9}[.)])[ \t]+)+/gm); // block markers
+  // Block markers: quotes and list markers, then a heading's "#"s; after those the line is the heading's
+  // text, so "# 1. The Roots" keeps its "1." (it showed, but a highlight on it could not be found).
+  hide(/^[ \t]*(?:(?:>[ \t]?)+|(?:[-+*]|\d{1,9}[.)])[ \t]+)*(?:#{1,6}[ \t]+)?/gm);
   hide(/^[ \t]*(?:[-*_][ \t]*){3,}$/gm); // thematic breaks
   hide(/^[ \t|:-]*-{3,}[ \t|:-]*$/gm); // table separator rows
   for (const m of prose.matchAll(/\\[!-/:-@[-`{-~]/g)) mask[m.index] = 1; // backslash escapes: the "\" goes, the mark stays
