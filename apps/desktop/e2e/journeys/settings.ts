@@ -192,12 +192,15 @@ journey("settings: New exercises a day set to 0 mid-session holds back the new e
     await page.getByRole("button", { name: /Back to Review/ }).click();
     await page.getByRole("button", { name: "Good", exact: true }).waitFor();
     // Rate through the rest: none is a new exercise any more (one in five was, D144).
-    for (let n = 0; n < 8 && (await q.isVisible()); n++) {
-      const was = await q.innerText();
+    // The text is read in one step, null once the session has ended: a visibility check and then a read let
+    // the last exercise leave between the two, and the read waited 8 s for it (F924).
+    const text = () => page.evaluate(() => (document.querySelector(".review-q") as HTMLElement | null)?.innerText ?? null);
+    for (let n = 0, was = await text(); n < 8 && was !== null; n++) {
       if (n > 0 && (await page.locator(".review-new").isVisible())) throw new Error(`“${was}” is new, past a limit of 0`);
       if (!(await page.getByRole("button", { name: "Good", exact: true }).isVisible())) await reveal(page);
       await page.getByRole("button", { name: "Good", exact: true }).click();
-      await until("the next card or the end", async () => !(await q.isVisible()) || (await q.innerText()) !== was);
+      const before = was;
+      await until("the next card or the end", async () => (was = await text()) !== before);
     }
   } finally {
     await page.keyboard.press("Escape");

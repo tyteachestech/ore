@@ -3486,6 +3486,8 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 .phone .reader > .reader-pane, .phone .reader > .mynotes { flex: none; width: 100% !important; max-width: none; min-width: 0; transition: transform var(--t-4) var(--ease-out); }
 .phone .reader.noting > .reader-pane, .phone .reader.noting > .mynotes, .phone .reader.dragging > .reader-pane, .phone .reader.dragging > .mynotes { transform: translateX(calc(var(--page) + var(--drag))); }
 .phone .reader.dragging > * { transition: none; }
+/* While he writes in the note, the source's text is out of the page (Reader.tsx `shelved`). */
+.phone .doc.shelved > * { display: none !important; }
 /* The source's bar buttons ride with its page; fade them as it slides, as iOS fades a leaving page's bar items. */
 .phone .reader-tools, .phone .collected { transition: opacity var(--t-2); }
 .phone .reader:is(.dragging, .noting) :is(.reader-tools, .collected) { opacity: 0; pointer-events: none; }

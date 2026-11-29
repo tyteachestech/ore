@@ -121,6 +121,9 @@ const BLOCKS = "p, li, h1, h2, h3, h4, h5, h6, pre, blockquote, tr, img";
 /** The block at the top of `scroll`'s view inside `doc`: which one, counting down the text, and how far into it
  *  the view's top is (0 its top, 1 its foot). */
 function topBlock(scroll: HTMLElement, doc: HTMLElement): { el: HTMLElement; index: number; at: number } | null {
+  // The text is out of the page while he writes in the iPhone's note (Reader.tsx `shelved`): every block measures as
+  // empty at the top, so there is no place to read; the one taken before it went stays.
+  if (doc.classList.contains("shelved")) return null;
   const top = scroll.getBoundingClientRect().top;
   const blocks = doc.querySelectorAll<HTMLElement>(BLOCKS);
   // Blocks run down the page in document order: the last one starting at or above the view's top.
