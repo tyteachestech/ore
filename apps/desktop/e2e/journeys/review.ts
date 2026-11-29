@@ -395,7 +395,7 @@ journey("review: the end screen's Done stays in sight when the screen runs longe
   }
 });
 
-// D369: the end screen said what he kept and never what he missed (Babbel's "Correct my mistakes",
+// D373: the end screen said what he kept and never what he missed (Babbel's "Correct my mistakes",
 // Codecademy's "Review your answers").
 journey("review: the end screen's quiet count of misses opens each missed question with its answer; Esc is its Back, not the screen's", async (page) => {
   const app = oreCalls(page);
@@ -3227,7 +3227,7 @@ journey("review: a Fact exercise has the same Hint: its answer as first letters,
   }
 });
 
-// D368: a wrong typed Fact went straight to the answer, so a slip or a near miss cost the retrieval
+// D372: a wrong typed Fact went straight to the answer, so a slip or a near miss cost the retrieval
 // the try was for (Brilliant's "Try again / See answer", Speak's "Retry").
 journey("review: a wrong typed Fact with a short answer gets one more try before the answer shows; right on it suggests Hard", async (page) => {
   const calls = oreCalls(page);

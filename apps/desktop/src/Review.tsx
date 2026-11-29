@@ -71,7 +71,7 @@ type Shown = {
 };
 type Rating = 1 | 2 | 3 | 4;
 type EarlierAnswer = { text: string; conf?: number; at: number };
-/** `firstTry`: what a Fact's first Check missed with, while its second try is open (D368). */
+/** `firstTry`: what a Fact's first Check missed with, while its second try is open (D372). */
 type AnswerDraft = { text: string; conf?: number; asked: string; elapsedMs?: number; earlier?: EarlierAnswer; firstTry?: string };
 // A month lets him recover unfinished work after a break without keeping abandoned attempts indefinitely.
 const ANSWER_RETENTION_MS = 30 * DRAFT_MS;
@@ -151,7 +151,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   const [inHead, setInHead] = useState(false);
   /** Hints he took before answering (D358), 0 to CUE_LEVELS. */
   const [cued, setCued] = useState(0);
-  // D368: his first Check of a typed Fact missed, so the box is his again for one more try.
+  // D372: his first Check of a typed Fact missed, so the box is his again for one more try.
   const [tried, setTried] = useState(false);
   /** What he typed on that first Check: Show answer on an emptied box shows it as his answer. */
   const firstTry = useRef("");
@@ -396,7 +396,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
     loadPassage(card);
   };
 
-  /** `show`: Show answer on a second try (D368): the answer, with what he typed kept as his. */
+  /** `show`: Show answer on a second try (D372): the answer, with what he typed kept as his. */
   const check = async (noIdea = false, show = false) => {
     if (!card || phase !== "answer") return;
     if (show && !answer.trim()) setAnswer(firstTry.current);
@@ -409,7 +409,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
       sureRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
       return;
     }
-    // D368: a typed Fact that misses a short answer gets one more try before the answer shows.
+    // D372: a typed Fact that misses a short answer gets one more try before the answer shows.
     // Once only, and never after No idea; how sure he was stays as he said it.
     if (!noIdea && !show && card.kind === "card" && !tried && secondTry(answer, card.answer)) {
       firstTry.current = answer;
@@ -474,7 +474,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   const uncapped = ((): number | undefined => {
     if (!card || phase !== "checked") return undefined;
     // D359: a typed Fact suggests Good only when code finds it is the answer; otherwise he rates it.
-    // Right on the second try is a weaker recall, as one after a hint is: Hard (D368).
+    // Right on the second try is a weaker recall, as one after a hint is: Hard (D372).
     if (card.kind === "card") return !answer.trim() ? 1 : factMatches(answer, card.answer) ? (tried ? 2 : 3) : undefined;
     if (inHead || gradeError) {
       // His own marks decide; nothing is suggested until he marks one.
@@ -1483,7 +1483,7 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
     done.current?.focus({ preventScroll: true });
   }, []);
   const { session: s, today: t, before: b } = end;
-  // D369: what he missed this session, each with its answer, behind a quiet count beside Done.
+  // D373: what he missed this session, each with its answer, behind a quiet count beside Done.
   const missed = s.missed ?? [];
   const [missedOpen, setMissedOpen] = useState(false);
   const missedLink = useRef<HTMLButtonElement>(null);

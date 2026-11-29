@@ -435,7 +435,7 @@ export async function select(page: Page, phrase: string) {
   // Found where it rests (F888): read while a picture above it was still loading, the press
   // landed on the picture that took the words' place and opened it instead of selecting.
   let box = await find();
-  // The source's head shows before its text has loaded (F912): wait for the words.
+  // The source's head shows before its text has loaded (F913): wait for the words.
   for (const until = Date.now() + 5000; !box && Date.now() < until; box = await find()) await page.waitForTimeout(50);
   for (let last = ""; box; box = await find()) {
     const now = `${Math.round(box.y1)},${Math.round(box.x1)}`;
@@ -750,7 +750,7 @@ export async function tapFact(page: Page, text = "An answer from memory", sure =
   const pick = page.getByRole("radio", { name: sure, exact: true });
   if ((await pick.getAttribute("aria-checked")) !== "true") await tap(page, pick);
   await tap(page, page.locator(".phone-full #review-check"));
-  // A short answer missed gets its second try first (D368): Check again shows the answer.
+  // A short answer missed gets its second try first (D372): Check again shows the answer.
   if (await page.locator(".phone-full .review-retry").count()) await tap(page, page.locator(".phone-full #review-check"));
 }
 

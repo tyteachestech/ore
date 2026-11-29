@@ -31,7 +31,7 @@ export type Answer = {
   inHead: boolean;
   /** Hints he took before answering (D358); 0 for none. */
   cued?: number;
-  /** A typed Fact whose first Check missed and got its second try (D368). */
+  /** A typed Fact whose first Check missed and got its second try (D372). */
   retried?: boolean;
   /** No moment was over the goal's note as he rated, so he has seen it: this rating takes it down. */
   noteSeen: boolean;

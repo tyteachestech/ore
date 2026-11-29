@@ -116,7 +116,7 @@ journey("phone: Review's confidence labels stay in their buttons at the largest 
     await tap(page, sure);
     const check = page.locator(".phone-full button:visible").filter({ hasText: /^Check/ });
     if (await check.count()) await tap(page, check);
-    // A short Fact answered wrong gets its second try first (D368): Check again shows the answer.
+    // A short Fact answered wrong gets its second try first (D372): Check again shows the answer.
     if (await page.locator(".phone-full .review-retry").count()) await tap(page, check);
     const good = page.getByRole("button", { name: "Good", exact: true });
     await good.waitFor();
@@ -262,7 +262,7 @@ journey("phone: ⌘Z on a rating after leaving Review puts Today's minutes back 
   await tap(page, sure);
   const check = page.locator(".phone-full button:visible").filter({ hasText: /^Check/ });
   if (await check.count()) await tap(page, check);
-  // A short Fact answered wrong gets its second try first (D368): Check again shows the answer.
+  // A short Fact answered wrong gets its second try first (D372): Check again shows the answer.
   if (await page.locator(".phone-full .review-retry").count()) await tap(page, check);
   await tap(page, page.locator(".phone-full button:visible").filter({ hasText: /^Good/ }));
   for (let i = 0; i < 3 && (await page.locator(".phone-full .review").count()); i++) {
@@ -332,7 +332,7 @@ journey("phone: a rating still saves after the clock is set back (F183)", async 
     await tap(page, sure);
     const check = page.locator(".phone-full button:visible").filter({ hasText: /^Check/ });
     if (await check.count()) await tap(page, check);
-    // A short Fact answered wrong gets its second try first (D368): Check again shows the answer.
+    // A short Fact answered wrong gets its second try first (D372): Check again shows the answer.
     if (await page.locator(".phone-full .review-retry").count()) await tap(page, check);
     await tap(page, page.locator(".phone-full button:visible").filter({ hasText: /^Good/ }));
   };
@@ -363,7 +363,7 @@ journey("phone: a session across midnight counts only the new day's minutes towa
     await tap(page, sure);
     const check = page.locator(".phone-full button:visible").filter({ hasText: /^Check/ });
     if (await check.count()) await tap(page, check);
-    // A short Fact answered wrong gets its second try first (D368): Check again shows the answer.
+    // A short Fact answered wrong gets its second try first (D372): Check again shows the answer.
     if (await page.locator(".phone-full .review-retry").count()) await tap(page, check);
     await tap(page, page.locator(".phone-full button:visible").filter({ hasText: /^Good/ }));
     await page.waitForTimeout(600);
@@ -389,7 +389,7 @@ journey("phone: a review left after midnight with no rating since shows the new 
     await tap(page, sure);
     const check = page.locator(".phone-full button:visible").filter({ hasText: /^Check/ });
     if (await check.count()) await tap(page, check);
-    // A short Fact answered wrong gets its second try first (D368): Check again shows the answer.
+    // A short Fact answered wrong gets its second try first (D372): Check again shows the answer.
     if (await page.locator(".phone-full .review-retry").count()) await tap(page, check);
     await tap(page, page.locator(".phone-full button:visible").filter({ hasText: /^Good/ }));
   };
@@ -438,7 +438,7 @@ journey("phone: a rating after midnight whose day could not be read still counts
     await tap(page, sure);
     const check = page.locator(".phone-full button:visible").filter({ hasText: /^Check/ });
     if (await check.count()) await tap(page, check);
-    // A short Fact answered wrong gets its second try first (D368): Check again shows the answer.
+    // A short Fact answered wrong gets its second try first (D372): Check again shows the answer.
     if (await page.locator(".phone-full .review-retry").count()) await tap(page, check);
     await tap(page, page.locator(".phone-full button:visible").filter({ hasText: /^Good/ }));
   };
@@ -486,7 +486,7 @@ journey("phone: the last rating of a review shows the end screen, not Wrapping u
     await tap(page, sure);
     const check = page.locator(".phone-full button:visible").filter({ hasText: /^Check/ });
     if (await check.count()) await tap(page, check);
-    // A short Fact answered wrong gets its second try first (D368): Check again shows the answer.
+    // A short Fact answered wrong gets its second try first (D372): Check again shows the answer.
     if (await page.locator(".phone-full .review-retry").count()) await tap(page, check);
     const rating = page.locator(".phone-full button:visible").filter({ hasText: new RegExp(`^${rates[i] ?? "Good"}`) });
     await rating.waitFor();
@@ -497,7 +497,7 @@ journey("phone: the last rating of a review shows the end screen, not Wrapping u
   if (await page.locator(".phone-full .cart-tip, .phone-full .cart-mole").count()) throw new Error("D255: a cart ride appeared on the phone");
 }, "phone");
 
-// D369 on the phone: the count is a 44 pt tap above Done, and the list has its own Back.
+// D373 on the phone: the count is a 44 pt tap above Done, and the list has its own Back.
 journey("phone: the end screen's count of misses is a 44 pt tap that lists each missed question with its answer, and Back returns", async (page) => {
   await tap(page, page.getByRole("button", { name: "Start review" }).first());
   await tap(page, page.getByRole("button", { name: /^Start review/ }).last());
@@ -842,7 +842,7 @@ journey("phone: a tap on an exercise's history line lists each review's rating a
     await tap(page, sure);
     const check = page.locator(".phone-full button:visible").filter({ hasText: /^Check/ });
     if (await check.count()) await tap(page, check);
-    // A short Fact answered wrong gets its second try first (D368): Check again shows the answer.
+    // A short Fact answered wrong gets its second try first (D372): Check again shows the answer.
     if (await page.locator(".phone-full .review-retry").count()) await tap(page, check);
     if (await page.locator(".timeline-tap").count()) break;
     const good = page.locator(".phone-full button:visible").filter({ hasText: /^Good/ });

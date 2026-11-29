@@ -54,7 +54,7 @@ export type DueRow = ReturnType<typeof dueJson>;
 const skillStatsJson = (lib: Library, x: SkillStats, now: Date, index: LibraryIndex) => ({ ...x, strength: skillStrength(lib, x.skill, now, index), growth: skillGrowth(lib, x.skill, now, 12, index) });
 export type SkillStatsRow = ReturnType<typeof skillStatsJson>;
 /** `ore session end`: the receipt, with calibration on the week's first end screen only, never during a card (D69),
- *  and what he missed in it, for the end screen's list (D369). */
+ *  and what he missed in it, for the end screen's list (D373). */
 const sessionEndJson = (lib: Library, r: EndReceipt) => {
   const cal = (r.reviews ?? 0) > 0 && firstEndThisWeek(lib) ? calibration(readReviews(lib)) : null;
   return { ...r, calibration: cal?.sure_right != null ? cal : null, missed: sessionMissed(lib, r.id) };

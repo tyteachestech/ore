@@ -32,7 +32,7 @@ export interface ReviewInput {
   in_head?: boolean;
   /** How many hints he took before answering, 1 or 2; 0 or none for no hint (D358). */
   cued?: number;
-  /** His first Check of a typed Fact did not match and he was given a second try (D368). */
+  /** His first Check of a typed Fact did not match and he was given a second try (D372). */
   retried?: boolean;
   now?: Date;
 }

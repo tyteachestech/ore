@@ -433,7 +433,7 @@ journey("phone: Today starts the new day at midnight without a reload (F172)", a
   await tap(page, sure);
   const check = page.locator(".phone-full button:visible").filter({ hasText: /^Check/ });
   if (await check.count()) await tap(page, check);
-  // A short Fact answered wrong gets its second try first (D368): Check again shows the answer.
+  // A short Fact answered wrong gets its second try first (D372): Check again shows the answer.
   if (await page.locator(".phone-full .review-retry").count()) await tap(page, check);
   await tap(page, page.locator(".phone-full button:visible").filter({ hasText: /^Good/ }));
   for (let i = 0; i < 3 && (await page.locator(".phone-full .review").count()); i++) {
@@ -1069,7 +1069,7 @@ journey("phone: on a small phone the end screen opens at its top, its first line
     await tap(page, sure);
     const check = page.locator(".phone-full button:visible").filter({ hasText: /^Check/ });
     if (await check.count()) await tap(page, check);
-    // A short Fact answered wrong gets its second try first (D368): Check again shows the answer.
+    // A short Fact answered wrong gets its second try first (D372): Check again shows the answer.
     if (await page.locator(".phone-full .review-retry").count()) await tap(page, check);
     const rating = page.locator(".phone-full button:visible").filter({ hasText: /^Good/ });
     await rating.waitFor();

@@ -163,7 +163,7 @@ export function endSession(lib: Library, now = new Date(), caughtUp: boolean | "
   });
 }
 
-/** What he missed in a session (D369): each exercise whose first answer in it was Again, in the
+/** What he missed in a session (D373): each exercise whose first answer in it was Again, in the
  *  order he met them, with its answer, for the end screen to show once more. A relearn pass he then got right
  *  leaves it here: it was still a miss today. Read from the log, so a rating taken back is gone from it; an
  *  exercise whose file is gone since is left out, and so is a figure exercise. */

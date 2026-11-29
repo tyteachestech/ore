@@ -694,7 +694,7 @@ test("a result's number never shows a minus on its first frame, and holds its fi
   await s.done();
 });
 
-// D369: the end screen counted what he kept and never showed what he missed, so the misses of a
+// D373: the end screen counted what he kept and never showed what he missed, so the misses of a
 // session left with it. A quiet count beside Done opens them, each with its answer.
 test("what he missed today: a quiet count beside Done opens each missed question with its answer, and Back returns", async () => {
   reduce = true;

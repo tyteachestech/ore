@@ -34,7 +34,7 @@ test("an empty box, a different answer or part of a phrase never matches", () =>
   expect(factMatches("the", "The")).toBe(true);
 });
 
-// D368: a second try is offered only where code can tell a miss from another wording.
+// D372: a second try is offered only where code can tell a miss from another wording.
 test("a second try: a typed answer that misses a short answer, never a sentence, a match or an empty box", () => {
   expect(secondTry("pandemic", "epidemic")).toBe(true);
   expect(secondTry("therefore", "therefore (or: so that)")).toBe(false);

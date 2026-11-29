@@ -2018,7 +2018,7 @@ button.try-stone:hover .stone { opacity: 1; }
 .quiz .pill-btn.quiz-go { height: 42px; padding: 0 22px; font-size: 14px; font-weight: 700; color: #0f2a19; }
 .quiz .pill-btn.quiz-go.wide { flex: 1; justify-content: center; }
 /* The hint before No idea: the answer's shape in mono, letters spaced so each blank reads as one letter. */
-/* D368: the box after a first Check that missed, and the line that says so. Orange is a miss's colour
+/* D372: the box after a first Check that missed, and the line that says so. Orange is a miss's colour
    here (a missed key point's row). */
 .review-card .quiz-answer-line[data-tried] { border-color: color-mix(in srgb, var(--c-orange) 70%, transparent); background: color-mix(in srgb, var(--c-orange) 10%, var(--bg)); }
 .review-retry { margin: 10px 0 0; color: var(--c-orange); font-size: 14px; font-weight: 600; }
@@ -2463,7 +2463,7 @@ button.home-plan:hover { color: var(--text); }
 .review-figure-box { position: absolute; border-radius: 2px; background: var(--bg-raised); box-shadow: inset 0 0 0 1.5px var(--text), 0 0 0 1.5px var(--bg); }
 .review-figure-box.shown { background: transparent; }
 /* Then and now (D248): the question over a rule, then his two answers on a label column. No frame. */
-/* D369: what he missed this session, each with its answer; the rest of the end screen waits behind it. */
+/* D373: what he missed this session, each with its answer; the rest of the end screen waits behind it. */
 /* Hidden, never display: none: a keyframed entrance would play again on Back. */
 .review-end[data-missed] { position: relative; overflow: clip; }
 .review-end[data-missed] > :not(.end-missed, .review-foot) { position: absolute; inset: 0 0 auto; visibility: hidden; pointer-events: none; }
