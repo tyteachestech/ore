@@ -198,6 +198,10 @@ async function open(url: string, engine: Engine): Promise<Page> {
   // A fetch WebKit refused "due to access control checks" also names the ore calls in flight then (F749).
   const of = running;
   page.on("pageerror", async (e) => {
+    // WebKit reports this at the window where Chromium only logs it: a ResizeObserver that changed a size it
+    // watches is called again a frame later, by the standard. Nothing is lost and nothing shows. Reopen if a
+    // screen is seen settling over several frames.
+    if (/^ResizeObserver loop completed with undelivered notifications/.test(e.message)) return;
     const calls = /access control/.test(e.message) ? await page.evaluate(() => JSON.stringify((window as unknown as { __ORE_INFLIGHT?: string[] }).__ORE_INFLIGHT)).catch(() => "page closed") : "";
     errors.push(`${of}: ${e.message}${calls ? ` (in flight: ${calls})` : ""}`);
   });
@@ -402,7 +406,7 @@ const journeys: [name: string, run: (page: Page) => Promise<void>, engine: Engin
 let file = "";
 export const from = (name: string) => void (file = name);
 
-export const journey = (name: string, run: (page: Page) => Promise<void>, engine: Engine = "webkit") => void journeys.push([name, run, engine, file]);
+export const journey = (name: string, run: (page: Page) => Promise<void>, engine: Engine = process.env.ORE_E2E_MAC === "chromium" ? "chromium" : "webkit") => void journeys.push([name, run, engine, file]);
 
 export const TESTING = "The Testing Effect: Why Retrieval Beats Rereading";
 
