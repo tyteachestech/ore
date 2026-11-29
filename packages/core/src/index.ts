@@ -5,6 +5,7 @@ export * from "./frontmatter.ts";
 export * from "./fsutil.ts";
 export * from "./ids.ts";
 export * from "./ingest/index.ts";
+export * from "./audiobook.ts";
 export * from "./init.ts";
 export * from "./history.ts";
 export * from "./items.ts";
