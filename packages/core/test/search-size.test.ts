@@ -1,0 +1,32 @@
+import { expect, test } from "bun:test";
+import { createItem } from "../src/items.ts";
+import { openIndex } from "../src/db.ts";
+import { tempLibrary } from "./helpers.ts";
+
+// FTS5's snippet() reads the whole row around every match: ⌘K over the stress library's 6 MB book took 31 s, the
+// 6-hour transcript 0.6 s (F-new-long-snippet). A long source's snippet is cut from its text instead.
+test("search over a 3 MB source answers in a second, with a snippet around the words it found", async () => {
+  const lib = await tempLibrary();
+  const para = "Spacing your practice beats cramming because retrieval strengthens memory over the long run.\n\n";
+  await createItem(lib, { type: "epub", title: "A very long book", body: `# A very long book\n\n${para.repeat(32_000)}` });
+  await createItem(lib, { type: "article", title: "A short one", body: "# A short one\n\nRetrieval practice works.\n" });
+  const index = openIndex(lib);
+  const t0 = performance.now();
+  const hits = index.search("retrieval practice");
+  const ms = performance.now() - t0;
+  index.close();
+  const book = hits.find((h) => h.title === "A very long book")!;
+  expect(book.snippet).toContain("[retrieval]");
+  expect(book.snippet).toContain("[practice]");
+  expect(book.snippet.length).toBeLessThan(200);
+  expect(hits.find((h) => h.title === "A short one")!.snippet).toContain("[Retrieval] [practice]");
+  expect(ms).toBeLessThan(1000);
+}, 60_000);
+
+test("a long source's snippet reads as FTS5's does: words around the first match, each match in brackets", async () => {
+  const { snippetIn } = await import("../src/db.ts");
+  expect(snippetIn("Intro.\n\nSpaced (retrieval) practice is the core idea of this whole chapter, and more words follow here", ["retrieval", "practice"]))
+    .toBe("Intro. Spaced ([retrieval]) [practice] is the core idea of this whole chapter,…");
+  expect(snippetIn("No match here", ["c++"])).toBe("");
+  expect(snippetIn("Use C++ daily", ["c++"])).toBe("Use [C]++ daily");
+});

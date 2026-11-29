@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 // Runs a Codex sweep on the Mac: `bun run sweep <sweep folder> [--only a,b] [--dry-run]`, from a worktree.
-// The folder holds sweep.json ({ "testers": [{ "name": "firstrun", "seed": "init" | "seed" | "big", "scale"?: 5, "from"?: "<library folder>" }] }),
+// The folder holds sweep.json ({ "testers": [{ "name": "firstrun", "seed": "init" | "seed" | "big" | "stress", "scale"?: 5, "from"?: "<library folder>" }] }),
 // an optional preamble.md and a <name>-prompt.md per tester. In those, {{mac}} {{bridge}} {{phone}} {{webkit}}
 // {{library}} {{phoneLibrary}} {{out}} become this run's ports and folders. For each tester it seeds a scratch
 // library and a phone copy, serves the release build under its CSP with a bridge, serves the phone build, and starts
@@ -14,7 +14,8 @@ import { join, resolve } from "node:path";
 import { check, clean, killTree, MAX_TESTERS } from "./mac-load";
 
 /** `from` (a library folder) is copied as the tester's library in place of a seed: an older Ore's library, a real one's copy. */
-export type Tester = { name: string; seed: "init" | "seed" | "big"; scale?: number; from?: string };
+/** The seeds are the kept test libraries (docs/guides/test-libraries.md). */
+export type Tester = { name: string; seed: "init" | "seed" | "big" | "stress"; scale?: number; from?: string };
 export type Ports = { mac: number; bridge: number; phone: number };
 
 /** A tester's library copied from `from`, in place of whatever an earlier run left at `lib` (`cp -R` into a folder
@@ -45,7 +46,7 @@ export function fill(text: string, vars: Record<string, string | number>): strin
 }
 
 /** A tester whose library is bigger than the usual big seed runs with no other tester beside it. */
-export const alone = (t: Tester) => t.seed === "big" && (t.scale ?? 1) > 1;
+export const alone = (t: Tester) => t.seed === "stress" || (t.seed === "big" && (t.scale ?? 1) > 1);
 
 /** How long a tester runs before the next starts: started together, three passed the load check before the first had
  *  taken its memory (2026-11-26), so the check never saw the load it was there to see. */
@@ -137,9 +138,11 @@ async function main() {
     // Awaited, not spawnSync: a big seed takes minutes, and the other tester's Mac page is served from this process.
     if (t.from) await copyLibrary(resolve(folder, t.from), lib);
     else {
+      // Seeded afresh: a library an earlier run left there would be seeded over (the stress seed refuses one).
+      rmSync(lib, { recursive: true, force: true });
       const seed = t.seed === "init"
         ? start(["bun", "packages/cli/src/ore.ts", "init"], `seed-${t.name}.log`, { env: { ORE_LIBRARY: lib } })
-        : start(["bun", `${mock}/${t.seed === "big" ? "seed-big" : "seed"}.ts`, lib], `seed-${t.name}.log`, { env: t.scale ? { ORE_SEED_SCALE: String(t.scale) } : {} });
+        : start(["bun", `${mock}/${t.seed === "big" ? "seed-big" : t.seed === "stress" ? "seed-stress" : "seed"}.ts`, lib], `seed-${t.name}.log`, { env: t.scale ? { ORE_SEED_SCALE: String(t.scale) } : {} });
       if ((await seed.exited) !== 0) throw new Error(`seeding failed: see codex-out/logs/seed-${t.name}.log`);
     }
     await cp(lib, `${lib}-phone`, { recursive: true });

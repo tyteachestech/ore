@@ -229,3 +229,13 @@ describe("stats: own words vs no note (D34.8)", () => {
     expect(s.total).toMatchObject({ retention_own_words_n: 2, retention_no_note_n: 1 });
   });
 });
+
+test("`ore notes --stdin` saves a note too long for the command line, merged from its base (F-new-note-args)", async () => {
+  const lib = await tempLibrary();
+  const item = await createItem(lib, { type: "article", title: "Long", body: "# Long\n\nText.\n" });
+  const long = "Spacing beats cramming. ".repeat(12_000);
+  const cli = `${import.meta.dir}/../../cli/src/ore.ts`;
+  const p = Bun.spawn(["bun", cli, "notes", item.meta.id, "--stdin", "--json"], { env: { ...process.env, ORE_LIBRARY: lib.root }, stdin: new TextEncoder().encode(JSON.stringify({ set: long, base: "" })), stdout: "pipe", stderr: "pipe" });
+  expect(await p.exited).toBe(0);
+  expect(getNotes(lib, item.meta.id).text).toBe(long);
+});

@@ -124,6 +124,28 @@ function around(body: string, word: string): string | undefined {
   return `${from ? "…" : ""}${body.slice(from, at)}[${word}]${body.slice(at + word.length, to)}${to < body.length ? "…" : ""}`.replace(/\s+/g, " ");
 }
 
+/** Longer than this, a row's snippet is cut here instead of by FTS5, whose snippet() reads the whole row around every
+ *  match: ⌘K took 31 s over a 6 MB book and 0.6 s over a 6-hour transcript (F-new-long-snippet). */
+const LONG_ROW = 100_000;
+
+/** About twelve words around the first word of `body` that starts with one of `terms`, each such word in [ ], as
+ *  snippet(fts, -1, '[', ']', '…', 12) gives them. */
+export function snippetIn(body: string, terms: string[]): string {
+  const stems = terms.map((t) => t.replace(/[+#]+$/, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const word = new RegExp(`(?<![\\p{L}\\p{M}\\p{N}_])(?:${stems.join("|")})[\\p{L}\\p{M}\\p{N}_]*`, "giu");
+  const m = word.exec(body);
+  if (!m) return "";
+  const from = Math.max(0, m.index - 120), to = Math.min(body.length, m.index + 300);
+  const head = body.slice(from, m.index).split(/\s+/);
+  const tail = body.slice(m.index, to).split(/\s+/).filter(Boolean);
+  // The first word of a cut is likely half a word; the last piece of `head` is what sits right before the match ("(").
+  const before = head.slice(from ? 1 : 0, -1).filter(Boolean);
+  const pre = before.slice(-4);
+  const post = tail.slice(0, 12 - pre.length);
+  const text = [...pre, head.at(-1)! + post[0]!, ...post.slice(1)].join(" ").replace(word, "[$&]");
+  return `${from || before.length > pre.length ? "…" : ""}${text}${to < body.length || tail.length > post.length ? "…" : ""}`;
+}
+
 export interface SearchHit {
   kind: "item" | "annotation" | "notes" | "skill-notes" | "card" | "topic";
   ref: string;
@@ -210,12 +232,18 @@ export class LibraryIndex {
       .slice(0, limit);
     if (!kept.length) return [];
     // A word found in `chars` gets the body's snippet, never the spaced letters (and its own, below, where the body holds it).
-    const snips = new Map(
-      this.db
-        .query<{ id: number; snippet: string }, [string]>(`select rowid as id, snippet(fts, ${unspaced.length ? 4 : -1}, '[', ']', '…', 12) as snippet from fts where fts match ? and rowid in (${kept.slice(0, bySource || within ? SNIPPETS : undefined).map((r) => r.id).join(",")})`)
+    const shown = kept.slice(0, bySource || within ? SNIPPETS : undefined).map((r) => r.id).join(",");
+    const long = new Set(unspaced.length ? [] : this.db.query<{ id: number }, []>(`select rowid as id from fts where rowid in (${shown}) and length(body) > ${LONG_ROW}`).all().map((r) => r.id));
+    const snips = new Map([
+      ...this.db
+        .query<{ id: number; snippet: string }, [string]>(`select rowid as id, snippet(fts, ${unspaced.length ? 4 : -1}, '[', ']', '…', 12) as snippet from fts where fts match ? and rowid in (${shown})${long.size ? ` and rowid not in (${[...long].join(",")})` : ""}`)
         .all(match)
-        .map((r) => [r.id, r.snippet]),
-    );
+        .map((r) => [r.id, r.snippet] as const),
+      ...[...long].map((id) => {
+        const row = this.db.query<{ title: string; body: string }, [number]>("select title, body from fts where rowid = ?").get(id)!;
+        return [id, snippetIn(row.body, terms) || snippetIn(row.title, terms)] as const;
+      }),
+    ]);
     return kept.map(({ id, body, annotation, ...hit }) => {
       const snippet = (unspaced.length ? around(body!, unspaced[0]!) : undefined) ?? snips.get(id) ?? "";
       return annotation ? { ...hit, snippet, annotation } : { ...hit, snippet };

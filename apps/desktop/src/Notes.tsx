@@ -132,7 +132,7 @@ export function useNotes(ref: NoteRef, notify: Notify, onKept?: () => void): MyN
     // two saves in flight merge his own first save back in as an outside change and duplicate
     // lines), also when he has switched to another note meanwhile.
     const at = () => bases.current.get(key) ?? "";
-    return queue(() => ore<Notes & { merged: boolean }>("notes", ...key.split(" "), opt("set", t), opt("base", at()))).then(
+    return queue(() => oreWith<Notes & { merged: boolean }>(saving(t, at()), "notes", ...key.split(" "), "--stdin")).then(
       (r) => {
         unsaved.delete(key);
         wrote.current.set(key, r.text);
@@ -291,8 +291,12 @@ export const useSourceNote = (id: string, notify: Notify, onKept?: () => void) =
 
 /** Sets a note's file to `text`, keeping what changed since `base` (an agent, his own typing elsewhere), then
  *  says so, so whichever copy of the note is open then reads it again: a step on the history. */
+/** A save's text and base for `ore notes --stdin`: as arguments, a long note's save failed (Linux takes none over 128 KB,
+ *  macOS 1 MB in all: F-new-note-args). */
+const saving = (set: string, base: string) => JSON.stringify({ set, base });
+
 const put = (key: string, text: string, base: string) => () =>
-  queueNote(key, () => ore("notes", ...key.split(" "), opt("set", text), opt("base", base))).then(() => void window.dispatchEvent(new CustomEvent("ore:note-written", { detail: key })));
+  queueNote(key, () => oreWith(saving(text, base), "notes", ...key.split(" "), "--stdin")).then(() => void window.dispatchEvent(new CustomEvent("ore:note-written", { detail: key })));
 
 type EditorProps = {
   notes: MyNotes;

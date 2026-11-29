@@ -10,12 +10,18 @@
 //   jitter doesn't trip it), or a step fails; CI runs this. Without the file it prints one to save from that machine.
 //   Shared CI runners differ: one ran every step 2–8× over (#209). So the bench also times a fixed piece of work no
 //   Ore code touches (RUNNER), and a runner slower at it than the baseline's gets that much more room on every step.
-import { chromium, type Page } from "playwright";
-import { existsSync } from "node:fs";
+//   --stress: the stress library instead (seed-stress.ts, kept in $TMPDIR/ore-stress), the steps only size shows on
+//   the Mac build, and the iPhone build's steps in WebKit at 390×844 with touch. --budgets <file> fails a step over its
+//   budget (the most he should wait) instead of a baseline; docs/guides/test-libraries.md.
+import { chromium, devices, webkit, type Page } from "playwright";
+import { copyFileSync, existsSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { $ } from "bun";
 import { compileCli } from "./compile-cli.ts";
+import { phoneShell, serveShell } from "./mock/phone-shell.ts";
+import { STRESS_TITLES } from "./mock/stress-limits.ts";
+import { stressEpub } from "../../../packages/core/test/fixtures/intake/stress-epub.ts";
 
 const APP = join(import.meta.dir, "..");
 const MOCK = join(APP, "scripts/mock");
@@ -23,15 +29,23 @@ const arg = (name: string) => (process.argv.includes(name) ? process.argv[proces
 const ROUNDS = Number(arg("--rounds") ?? 3);
 const ONLY = arg("--only");
 const CHECK = arg("--check");
-const PORT = 1460, BRIDGE = 1461;
+const BUDGETS = arg("--budgets");
+const STRESS = process.argv.includes("--stress");
+const PORT = 1460, BRIDGE = 1461, PHONE = 1462;
+const ORE = join(APP, "../../packages/cli/src/ore.ts");
 
-const lib = process.env.BENCH_LIB ?? join(tmpdir(), "ore-bench");
+const lib = process.env.BENCH_LIB ?? join(tmpdir(), STRESS ? "ore-stress" : "ore-bench");
 if (!existsSync(join(lib, "skills.yaml"))) {
   console.log(`seeding ${lib} …`);
-  await $`bun ${join(MOCK, "seed-big.ts")} ${lib}`.env({ ...process.env, ORE_SEED_SCALE: "4" }).quiet();
+  rmSync(lib, { recursive: true, force: true });
+  if (STRESS) await $`bun ${join(MOCK, "seed-stress.ts")} ${lib}`.quiet();
+  else await $`bun ${join(MOCK, "seed-big.ts")} ${lib}`.env({ ...process.env, ORE_SEED_SCALE: "4" }).quiet();
 }
-await $`bun ${join(APP, "../../packages/cli/src/ore.ts")} reindex`.env({ ...process.env, ORE_LIBRARY: lib }).quiet();
-if (!process.argv.includes("--no-build")) await $`bunx vite build`.cwd(APP).quiet();
+await $`bun ${ORE} reindex`.env({ ...process.env, ORE_LIBRARY: lib }).quiet();
+if (!process.argv.includes("--no-build")) {
+  await $`bunx vite build`.cwd(APP).quiet();
+  if (STRESS) await $`bunx vite build`.cwd(APP).env({ ...process.env, ORE_PHONE: "1" }).quiet();
+}
 
 // --compiled: the CLI as the release app carries it (scripts/bundle-cli.ts), instead of from source as `bun link` runs it.
 const compiled = process.argv.includes("--compiled") ? join(tmpdir(), "ore-bench-cli") : undefined;
@@ -39,7 +53,11 @@ if (compiled) await compileCli(compiled);
 const bridge = Bun.spawn(["bun", join(MOCK, "bridge.ts")], { env: { ...process.env, ORE_LIBRARY: lib, PORT: String(BRIDGE), ...(compiled && { ORE_BRIDGE_BIN: compiled }) }, stdout: "ignore", stderr: "inherit" });
 const vite = Bun.spawn(["bunx", "vite", "preview", "--port", String(PORT), "--strictPort"], { cwd: APP, stdout: "ignore", stderr: "ignore" });
 const url = `http://localhost:${PORT}/`;
-for (let i = 0; i < 100 && !(await fetch(url).then((r) => r.ok, () => false)); i++) await Bun.sleep(100);
+// The iPhone build, on the library as the phone mounts its iCloud folder (through the shell's library commands).
+const phoneVite = STRESS ? Bun.spawn(["bunx", "vite", "preview", "--port", String(PHONE), "--strictPort"], { cwd: APP, env: { ...process.env, ORE_PHONE: "1" }, stdout: "ignore", stderr: "ignore" }) : undefined;
+const shell = STRESS ? serveShell(() => lib) : undefined;
+const phoneUrl = `http://localhost:${PHONE}/`;
+for (const u of STRESS ? [url, phoneUrl] : [url]) for (let i = 0; i < 100 && !(await fetch(u).then((r) => r.ok, () => false)); i++) await Bun.sleep(100);
 
 // In the page: every ore call's args and time, and long tasks, so a step can wait until all is quiet.
 const PROBE = `
@@ -207,17 +225,165 @@ const steps: [string, (page: Page) => Promise<Result>][] = [
   }],
 ];
 
-if (ONLY && !steps.some(([n]) => n.includes(ONLY))) {
+// What only size shows, on the stress library (--stress): its extremes opened, scrolled and typed beside, and a big
+// book imported. Typing reports ms a key: what he feels as each letter lands.
+const BIG = STRESS_TITLES.book;
+/** Every source's folder (items/<year>/<slug>-<id>), past the Finder junk the seeds leave. */
+const sourceDirs = () => readdirSync(join(lib, "items")).filter((y) => /^\d{4}$/.test(y)).flatMap((y) => readdirSync(join(lib, "items", y)).map((d) => join(lib, "items", y, d)));
+async function openSource(page: Page, title: string) {
+  // A fresh start of the app: the review the base steps ended in (its end screen) or a source left open is gone.
+  await page.goto(url);
+  await page.locator(".side-item").first().waitFor();
+  await page.waitForTimeout(3500); // what the app does a moment after launch, as in "startup → Home"
+  await page.getByRole("button", { name: /^All sources/ }).click();
+  await page.keyboard.press("Meta+f");
+  await page.getByLabel("Search sources").fill(title);
+  const row = page.locator(".row").filter({ hasText: title }).first();
+  await row.waitFor();
+  return measure(page, async () => {
+    await row.click();
+    await page.locator(".doc-head").filter({ hasText: title }).waitFor();
+  });
+}
+const KEYS = "The spacing effect beats cramming, a lot";
+async function perKey(page: Page): Promise<Result> {
+  const t0 = performance.now();
+  await page.keyboard.type(KEYS, { delay: 0 });
+  const ms = Math.round((performance.now() - t0) / KEYS.length);
+  await measure(page, async () => {});
+  return { ms, calls: 0, cli: 0, long: 0 };
+}
+const stressSteps: typeof steps = [
+  ["stress: open the 6 MB book", (page) => openSource(page, BIG)],
+  ["stress: scroll the 6 MB book", (page) => measure(page, async () => {
+    for (let i = 0; i < 20; i++) { await page.mouse.wheel(0, 2000); await page.waitForTimeout(16); }
+  })],
+  ["stress: type in its 20,000-word note, ms a key", async (page) => {
+    await page.locator(".ProseMirror").first().click();
+    await page.keyboard.press("Meta+ArrowDown");
+    return perKey(page);
+  }],
+  ["stress: open the 1,000-page textbook", (page) => openSource(page, STRESS_TITLES.textbook)],
+  ["stress: open the 6-hour transcript", (page) => openSource(page, STRESS_TITLES.video)],
+  ["stress: import a 6 MB EPUB", async () => {
+    const file = join(tmpdir(), "ore-stress-import.epub");
+    writeFileSync(file, stressEpub());
+    const t0 = performance.now();
+    const out = await $`${compiled ? [compiled] : ["bun", ORE]} add ${file} --no-enrich --json`.env({ ...process.env, ORE_LIBRARY: lib }).quiet();
+    const ms = Math.round(performance.now() - t0);
+    // Out again, so each round imports it afresh (a second add of the same file is found, not imported).
+    const { id } = JSON.parse(out.stdout.toString()) as { id: string };
+    for (const d of sourceDirs()) if (d.endsWith(id)) rmSync(d, { recursive: true });
+    await $`bun ${ORE} reindex`.env({ ...process.env, ORE_LIBRARY: lib }).quiet();
+    return { ms, calls: 1, cli: ms, long: 0 };
+  }],
+];
+
+// The iPhone build in WebKit as he holds it (390×844, touch), its library mounted through the shell.
+const phoneSteps: typeof steps = [
+  ["iPhone: open the app", async (page) => measure(page, async () => {
+    await page.goto(phoneUrl);
+    await page.locator(".phone-app").waitFor();
+    await page.locator(".phone-opening").waitFor({ state: "detached" });
+  }, true)],
+  ["iPhone: Sources list", async (page) => measure(page, async () => {
+    await page.getByRole("button", { name: "Open menu" }).tap();
+    await page.locator(".phone-drawer button").filter({ hasText: "Sources" }).tap();
+    await page.locator(".phone-sources button").filter({ hasText: BIG }).first().waitFor();
+  })],
+  ["iPhone: open the 6 MB book", async (page) => measure(page, async () => {
+    await page.locator(".phone-sources button").filter({ hasText: BIG }).first().tap();
+    await page.locator(".phone-reader .doc").first().waitFor();
+    await page.locator(".phone-reader .marks").first().waitFor({ state: "attached" });
+  })],
+  ["iPhone: scroll the 6 MB book", async (page) => measure(page, async () => {
+    const scroller = page.locator(".phone-reader .reader-scroll");
+    for (let i = 0; i < 20; i++) { await scroller.evaluate((el) => el.scrollBy(0, 1500)); await page.waitForTimeout(16); }
+  })],
+  ["iPhone: open its note", async (page) => measure(page, async () => {
+    await page.locator(".phone-tools button").filter({ hasText: "Note" }).tap();
+    await page.locator(".reader.noting").waitFor();
+  })],
+  ["iPhone: type in its note, ms a key", async (page) => perKey(page)],
+  ["iPhone: start review, 3,000 due", async (page) => measure(page, async () => {
+    // From Home: the phone opens where he left it (the book), as he would find it.
+    await page.evaluate(() => localStorage.removeItem("ore-phone-place"));
+    await page.goto(phoneUrl);
+    await page.locator(".phone-opening").waitFor({ state: "detached" });
+    await page.getByRole("button", { name: "Start review" }).first().tap();
+    await page.locator(".review-pick").getByRole("button", { name: "Start review" }).tap();
+    await page.getByRole("radio", { name: "Think so" }).or(page.locator(".review-q")).first().waitFor();
+  }, true)],
+  ["iPhone: rate 5 exercises", async (page) => measure(page, async () => {
+    for (let i = 0; i < 5 && (await page.locator(".review-q").isVisible()); i++) {
+      const noIdea = page.getByRole("button", { name: "No idea" });
+      const none = await noIdea.isVisible();
+      await (none ? noIdea : page.getByRole("radio", { name: "Think so" }).first()).tap();
+      await page.getByRole("button", { name: none ? "Hard" : "Good", exact: true }).tap();
+      await page.getByRole("button", { name: "Good", exact: true }).waitFor({ state: "detached" });
+    }
+  })],
+];
+
+// Two and a half times his biggest book (638 KB): where a long book is on his phone today.
+phoneSteps.push(["iPhone: open the 1.5 MB book", async (page) => {
+  await page.evaluate(() => localStorage.removeItem("ore-phone-place"));
+  await page.goto(phoneUrl);
+  await page.locator(".phone-opening").waitFor({ state: "detached" });
+  await page.getByRole("button", { name: "Open menu" }).tap();
+  await page.locator(".phone-drawer button").filter({ hasText: "Sources" }).tap();
+  const row = page.locator(".phone-sources button").filter({ hasText: BOOK }).first();
+  await row.waitFor();
+  return measure(page, async () => {
+    await row.tap();
+    await page.locator(".phone-reader .marks").first().waitFor({ state: "attached" });
+  });
+}]);
+
+const all = [...steps, ...(STRESS ? [...stressSteps, ...phoneSteps] : [])];
+if (ONLY && !all.some(([n]) => n.includes(ONLY))) {
   bridge.kill();
   vite.kill();
-  throw new Error(`no step matches --only ${ONLY}: ${steps.map(([n]) => n).join(", ")}`);
+  phoneVite?.kill();
+  throw new Error(`no step matches --only ${ONLY}: ${all.map(([n]) => n).join(", ")}`);
 }
 const runs = new Map<string, Result[]>();
 const failed: string[] = [];
 const runner: number[] = [];
+
+/** Runs `list` in order on one page (each starts where the one before left off); --only: the steps before the last
+ *  match still run, but only matches report. */
+async function run(page: Page, list: typeof steps) {
+  const last = ONLY ? list.findLastIndex(([n]) => n.includes(ONLY)) : list.length - 1;
+  for (const [name, step] of list.slice(0, last + 1)) {
+    try {
+      const res = await step(page);
+      if (!ONLY || name.includes(ONLY)) runs.set(name, [...(runs.get(name) ?? []), res]);
+    } catch (e) {
+      console.error(`${name}: ${(e as Error).message.split("\n")[0]}`);
+      // What was on screen, so a step that broke names its cause instead of a timeout.
+      const seen = await page.evaluate(() => ({
+        // The topmost layer first: one selector list gave whichever came first in the page, which was Home under an open review.
+        text: (["[role=dialog]", ".review", "main", ".phone-app"].map((q) => document.querySelector<HTMLElement>(q)).find(Boolean))?.innerText.replace(/\s+/g, " ").slice(0, 600),
+        open: (window as unknown as { __bench: { open: string[] } }).__bench.open,
+      })).catch(() => undefined);
+      console.error(`  on screen: ${seen?.text ?? "(nothing)"}\n  calls still running: ${seen?.open.join("; ") || "none"}`);
+      failed.push(name);
+      // A step that failed leaves the page where the next can't start: the rest of this list waits for the next round.
+      if (list !== steps) return;
+    }
+  }
+}
+
+// What the steps type lands in the library's notes: put back once the run ends, so every run starts the same.
+const bigNote = STRESS ? sourceDirs().find((d) => d.includes("/the-stress-book-of-everything-")) + "/notes.md" : undefined;
+const kept = join(tmpdir(), "ore-stress-note.md");
+if (bigNote) copyFileSync(bigNote, kept);
 let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
+let safari: Awaited<ReturnType<typeof webkit.launch>> | undefined;
 try {
   browser = await chromium.launch();
+  if (STRESS && (!ONLY || phoneSteps.some(([n]) => n.includes(ONLY)))) safari = await webkit.launch();
   for (let r = 0; r < ROUNDS; r++) {
     runner.push(...(await runnerMs(browser)));
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
@@ -226,43 +392,42 @@ try {
     await page.addInitScript({ path: join(MOCK, "tauri.js") });
     await page.addInitScript(PROBE);
     if (process.env.STUB) await page.addInitScript("window.__STUB = 1");
-    // --only: the steps before the last match still run (each starts where the one before left off), but only matches report.
-    const last = ONLY ? steps.findLastIndex(([n]) => n.includes(ONLY)) : steps.length - 1;
-    for (const [name, run] of steps.slice(0, last + 1)) {
-      try {
-        const res = await run(page);
-        if (!ONLY || name.includes(ONLY)) runs.set(name, [...(runs.get(name) ?? []), res]);
-      } catch (e) {
-        console.error(`${name}: ${(e as Error).message.split("\n")[0]}`);
-        // What was on screen, so a step that broke names its cause instead of a timeout.
-        const seen = await page.evaluate(() => ({
-          // The topmost layer first: one selector list gave whichever came first in the page, which was Home under an open review.
-          text: (["[role=dialog]", ".review", "main"].map((q) => document.querySelector<HTMLElement>(q)).find(Boolean))?.innerText.replace(/\s+/g, " ").slice(0, 600),
-          open: (window as unknown as { __bench: { open: string[] } }).__bench.open,
-        })).catch(() => undefined);
-        console.error(`  on screen: ${seen?.text ?? "(nothing)"}\n  calls still running: ${seen?.open.join("; ") || "none"}`);
-        failed.push(name);
-      }
-    }
+    if (!ONLY || all.slice(0, steps.length + (STRESS ? stressSteps.length : 0)).some(([n]) => n.includes(ONLY))) await run(page, STRESS ? [...steps, ...stressSteps] : steps);
     await page.close();
+    if (safari) {
+      const phone = await safari.newPage({ ...devices["iPhone 14"], viewport: { width: 390, height: 844 }, colorScheme: "dark" });
+      // A minute: what hangs longer than that is a step that failed, said with what was on screen.
+      phone.setDefaultTimeout(60000);
+      await phone.addInitScript(phoneShell(shell!.port!));
+      await phone.addInitScript(PROBE);
+      // The check-in before a session asks once a day: asked already, so Start review opens the session.
+      await phone.addInitScript(`try { localStorage.setItem("ore.try-checkin", new Date().toLocaleDateString("sv")); } catch {}`);
+      await run(phone, phoneSteps);
+      await phone.close();
+    }
   }
   runner.push(...(await runnerMs(browser)));
 } finally {
   await browser?.close();
+  await safari?.close();
   bridge.kill();
   vite.kill();
+  phoneVite?.kill();
+  shell?.stop(true);
+  if (bigNote) copyFileSync(kept, bigNote);
 }
 
 const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]!;
-console.log(`\n${"step".padEnd(28)} ${"ms".padStart(6)} ${"calls".padStart(6)} ${"cli".padStart(6)} ${"long".padStart(6)}  slowest call`);
+const W = STRESS ? 48 : 28;
+console.log(`\n${"step".padEnd(W)} ${"ms".padStart(6)} ${"calls".padStart(6)} ${"cli".padStart(6)} ${"long".padStart(6)}  slowest call`);
 for (const [name, rs] of runs) {
   const m = (k: keyof Result) => median(rs.map((r) => r[k] as number));
-  console.log(`${name.padEnd(28)} ${String(m("ms")).padStart(6)} ${String(m("calls")).padStart(6)} ${String(m("cli")).padStart(6)} ${String(m("long")).padStart(6)}  ${rs.at(-1)!.slowest ?? ""}`);
+  console.log(`${name.padEnd(W)} ${String(m("ms")).padStart(6)} ${String(m("calls")).padStart(6)} ${String(m("cli")).padStart(6)} ${String(m("long")).padStart(6)}  ${rs.at(-1)!.slowest ?? ""}`);
   // --calls: when each `ore` call of the last round started (ms into the step) and how long it took.
   if (process.argv.includes("--calls")) for (const l of rs.at(-1)!.log ?? []) console.log(`    ${l}`);
 }
 
-console.log(`${RUNNER.padEnd(28)} ${String(Math.round(median(runner))).padStart(6)}`);
+console.log(`${RUNNER.padEnd(W)} ${String(Math.round(median(runner))).padStart(6)}`);
 
 if (CHECK) {
   const medians = Object.fromEntries([...runs].map(([name, rs]) => [name, median(rs.map((r) => r.ms))]));
@@ -283,4 +448,29 @@ if (CHECK) {
     if (failed.length || slow.length || missing.length) process.exit(1);
     console.log(`\nevery step within 1.5× of ${CHECK}`);
   }
+}
+
+// --budgets: each step against the most he should wait (ms; a key for typing), not against a baseline. A step whose
+// slowness is a known findings row (`open`) fails only if it gets worse than `now`, its time when the row was written,
+// so the run still guards it until the row's fix lands and the budget takes over.
+if (BUDGETS) {
+  type Budget = { ms: number; open?: string; now?: number };
+  const { [RUNNER]: base, ...budgets }: Record<string, Budget> = await Bun.file(BUDGETS).json();
+  const slower = base ? Math.max(1, median(runner) / base.ms) : 1;
+  const lines: string[] = [];
+  let bad = false;
+  for (const [name, b] of Object.entries(budgets)) {
+    const rs = runs.get(name);
+    if (!rs) {
+      if (failed.includes(name) && b.open && !b.now) lines.push(`… ${name}: failed, known (${b.open})`);
+      else if (!ONLY || name.includes(ONLY)) { bad = true; lines.push(`✗ ${name}: ${failed.includes(name) ? "failed" : "not run"}`); }
+      continue;
+    }
+    const ms = median(rs.map((r) => r.ms));
+    if (ms <= b.ms * slower) lines.push(`✓ ${name}: ${ms} ms, budget ${b.ms}`);
+    else if (b.open && b.now && ms <= b.now * 1.5 * slower) lines.push(`… ${name}: ${ms} ms, over its ${b.ms} budget, known (${b.open}, was ${b.now})`);
+    else { bad = true; lines.push(`✗ ${name}: ${ms} ms, budget ${b.ms}${b.open ? `, known (${b.open}) but worse than ${b.now}` : ""}`); }
+  }
+  console.log(`\nbudgets${slower > 1.2 ? ` (×${slower.toFixed(1)} for this runner)` : ""}:\n${lines.join("\n")}`);
+  if (bad) process.exit(1);
 }

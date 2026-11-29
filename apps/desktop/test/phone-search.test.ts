@@ -26,11 +26,12 @@ beforeAll(async () => {
 
 /** The two statements of `search`: the matches, then the snippets of those it keeps. */
 const MATCHES = statement(/select rowid as id, kind, ref, item, title[^`]*/).replace('${needBody ? ", body" : ""}', ", body");
-const SNIPPETS = statement(/select rowid as id, snippet\(fts[^`]*/).replace("${unspaced.length ? 4 : -1}", "-1");
+// Up to where it leaves out the long rows, whose snippet is cut in JS (`snippetIn`, F-new-long-snippet).
+const SNIPPETS = statement(/select rowid as id, snippet\(fts[^`]*/).replace("${unspaced.length ? 4 : -1}", "-1").replace(/\$\{long\.size \? $/, "");
 const search = (q: string) => {
   const hits = db.query<{ id: number; kind: string; ref: string }>(MATCHES).all(q.startsWith('"') ? q : `"${q}"*`, 10);
   if (!hits.length) return [];
-  const snips = db.query<{ id: number; snippet: string }>(SNIPPETS.replace(/\(\$\{kept.*\}\)/, `(${hits.map((h) => h.id).join(",")})`)).all(q.startsWith('"') ? q : `"${q}"*`);
+  const snips = db.query<{ id: number; snippet: string }>(SNIPPETS.replace("(${shown})", `(${hits.map((h) => h.id).join(",")})`)).all(q.startsWith('"') ? q : `"${q}"*`);
   return hits.map(({ id: _, ...h }) => ({ ...h, snippet: snips.find((s) => s.id === _)?.snippet ?? "" }));
 };
 

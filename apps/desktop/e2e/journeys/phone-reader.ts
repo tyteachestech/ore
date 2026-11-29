@@ -1246,7 +1246,7 @@ journey("phone: a book's publisher pages sit under one shut row a finger can hit
   });
 }, "phone");
 
-journey("phone: while he types in the note beside a source, its highlights' tints are off the page; they are back when he leaves the field (F736)", async (page) => {
+journey("phone: while he types in the note beside a source, its highlights' tints are off the page; they are back when he is back on the source (F736)", async (page) => {
   // WebKit slows every key in the note while a highlight is painted in a long source a page away: 51 keys took 6.8 s
   // in his 638 KB book, 2 s with none painted. The lag itself only shows in WebKit on a long source; this holds its cause.
   await phoneSource(page, TESTING);
@@ -1256,8 +1256,26 @@ journey("phone: while he types in the note beside a source, its highlights' tint
   await page.locator(".reader.noting").waitFor();
   await until("focus is on the note", () => page.evaluate(() => !!document.activeElement?.closest(".mynotes")));
   await until("no tint is painted while the note has the keyboard", async () => (await tints()) === 0);
+  // Off for as long as the note covers the source (F-new-note-focus-freeze): back with the source.
   await page.evaluate(() => (document.activeElement as HTMLElement).blur());
-  await until("the tints are back once he leaves the field", async () => (await tints()) > 0);
+  await tap(page, page.locator(".phone-back").filter({ hasText: "Source" }));
+  await page.locator(".reader.noting").waitFor({ state: "detached" });
+  await until("the tints are back once he is back on the source", async () => (await tints()) > 0);
+}, "phone");
+
+journey("phone: the tints are off before the note takes the focus, so opening it beside a book with many highlights doesn't freeze (F-new-note-focus-freeze)", async (page) => {
+  // Each move of the focus or caret has WebKit walk every painted highlight's range: in the stress library's 6 MB book
+  // with 1,500 highlights, the tap on Note never came back (over two minutes). The tints went only once the note had
+  // the focus, too late for the focus itself. Too slow to hold in a journey at that size; this holds its cause.
+  await phoneSource(page, TESTING);
+  await page.evaluate(() => document.addEventListener("focusin", (e) => {
+    if ((e.target as Element).closest?.(".mynotes")) (window as unknown as { tintsAtFocus: number }).tintsAtFocus = ["keep", "card", "question", "apply"].reduce((n, k) => n + (CSS.highlights.get(`hl-${k}`)?.size ?? 0), 0);
+  }, { capture: true }));
+  await until("the source's highlights are tinted", () => page.evaluate(() => (CSS.highlights.get("hl-keep")?.size ?? 0) + (CSS.highlights.get("hl-card")?.size ?? 0) > 0));
+  await tap(page, page.locator(".phone-tools > :nth-child(2)"));
+  await until("focus is on the note", () => page.evaluate(() => !!document.activeElement?.closest(".mynotes")));
+  const at = await page.evaluate(() => (window as unknown as { tintsAtFocus?: number }).tintsAtFocus);
+  if (at !== 0) throw new Error(`${at} highlights were still painted as the focus came into the note`);
 }, "phone");
 
 journey("phone: while he types in the note, the source's text a page away is out of the page, its place kept; it is back when he leaves the field (F922)", async (page) => {
