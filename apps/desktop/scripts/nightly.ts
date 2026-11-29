@@ -130,18 +130,18 @@ async function mac(lib: string, out: string): Promise<string[]> {
     for (let i = 0; i < 300 && !(up = await fetch(`${base}/status`).then((r) => r.ok, () => false)); i++) await Bun.sleep(100);
     if (!up) throw new Error("Ore Nightly never answered: was it built with the webdriver feature?");
     const s = `/session/${(await call("POST", "/session", { capabilities: {} })).sessionId}`;
-    await call("POST", `${s}/timeouts`, { script: 60_000 });
+    // Every call into the page is short (a step runs on in the page after its call returns): five seconds is long.
+    await call("POST", `${s}/timeouts`, { script: 5_000 });
     await call("POST", `${s}/window/rect`, { width: 1180, height: 800 }).catch(() => {});
-    // The page as it stands: its start time once the sidebar is drawn, "" before.
-    const origin = async (): Promise<string> =>
-      call("POST", `${s}/execute/sync`, { script: `return document.querySelector(".sidebar .side-main") ? String(performance.timeOrigin) : ""`, args: [] });
-    // The window loads its page twice at start (the second about a quarter second after the first; later on the
-    // first launch of a new build), and a step begun on a page that goes is lost with it: wait for the sidebar on a
-    // page that has not changed for a second.
+    // WebKit sometimes never answers a call into the page (one hung a whole start-up, 2026-11-29; the plugin's notes
+    // say the same of macOS 26.4 on): a read that gets no answer is read again.
+    const read = (script: string): Promise<any> => call("POST", `${s}/execute/sync`, { script, args: [] }).catch(() => undefined);
+    // The window loads its page twice at start (the second about a quarter second after the first), and a step begun
+    // on a page that goes is lost with it: wait for the sidebar on a page that has not changed for a second.
     const settle = async () => {
       let page = "";
       for (let since = Date.now(), end = since + 60_000; ; await Bun.sleep(100)) {
-        const now = await origin();
+        const now = (await read(`return document.querySelector(".sidebar .side-main") ? String(performance.timeOrigin) : ""`)) ?? "";
         if (!now || now !== page) [page, since] = [now, Date.now()];
         else if (Date.now() - since > 1000) return page;
         if (Date.now() > end) throw new Error("the window never settled on its first screen");
@@ -151,31 +151,36 @@ async function mac(lib: string, out: string): Promise<string[]> {
     // `execute/async`: WebKit drops a callAsyncJavaScript's completion when the page reloads under it ("Completion
     // handler for function call is no longer reachable", the first run, 2026-11-29), and the plugin's own retry
     // (`/wdio/eval`) would run a step twice whatever happened (a second ⌘K closes the palette). Here a step runs
-    // again only when its page went, which took what it had done with it.
+    // again only when it never started, or its page went and took what it had done with it.
     let page = await settle();
     const run = async (body: string) => {
       for (let tries = 0; ; tries++) {
-        await call("POST", `${s}/execute/sync`, {
-          script: `window.__nightly = null; (async () => { ${body} })().then(() => { window.__nightly = { ok: true }; }, (e) => { window.__nightly = { ok: false, error: String((e && e.message) || e) }; });`,
-          args: [],
-        });
-        let gone = false;
-        for (const end = Date.now() + 60_000; !gone && Date.now() < end; await Bun.sleep(100)) {
-          const [o, v] = await call("POST", `${s}/execute/sync`, { script: "return [String(performance.timeOrigin), window.__nightly]", args: [] });
-          if (o !== page) gone = true;
+        // Its answer may never come: what the page holds afterwards says whether it ran.
+        await read(`window.__nightly = null; (async () => { ${body} })().then(() => { window.__nightly = { ok: true }; }, (e) => { window.__nightly = { ok: false, error: String((e && e.message) || e) }; });`);
+        let again = "";
+        for (const end = Date.now() + 60_000; !again && Date.now() < end; await Bun.sleep(100)) {
+          const r = await read(`return [String(performance.timeOrigin), window.__nightly === undefined ? "none" : window.__nightly]`);
+          if (!r) continue;
+          const [o, v] = r;
+          if (o !== page) again = "the page reloaded during a step";
+          else if (v === "none") again = "a step never started";
           else if (v?.ok) return;
           else if (v) throw new Error(v.error ?? "the step gave no answer");
         }
-        if (!gone) throw new Error("the step took over a minute");
-        log("the page reloaded during a step: running it again");
-        if (tries === 2) throw new Error("the page kept reloading");
+        if (!again) throw new Error("the step took over a minute");
+        log(`${again}: running it again`);
+        if (tries === 2) throw new Error(`${again}, three times`);
         page = await settle();
       }
     };
     for (const step of MAC_WALK) {
       try {
         await run(stepBody(step.go));
-        await run(`await document.fonts.ready; await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));`);
+        // The window opens wherever his pointer is: a hovered row or a hint under it would differ night to night
+        // (seen 2026-11-29, a skill row's gem hint on Home). The picture is taken with the page deaf to the pointer;
+        // the steps' own clicks come from code and still land.
+        await run(`if (!document.getElementById("nightly-still")) document.head.insertAdjacentHTML("beforeend", '<style id="nightly-still">* { pointer-events: none !important } .hint { visibility: hidden !important }</style>');
+          await document.fonts.ready; await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));`);
         await Bun.sleep(900); // a sheet or menu growing in
         writeFileSync(join(out, `mac-${step.name}.png`), Buffer.from(await call("GET", `${s}/screenshot`), "base64"));
       } catch (e) {
