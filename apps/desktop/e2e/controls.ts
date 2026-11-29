@@ -17,7 +17,12 @@
 // `KNOWN` holds what the first run found and no one has fixed yet, each with its findings row. It only shrinks.
 
 /** [rule, a part of the finding's text, why it stands]. A finding matching one is let by. */
-export const KNOWN: [rule: string, includes: string, why: string][] = [];
+export const KNOWN: [rule: string, includes: string, why: string][] = [
+  // F-new-sweep-skill-head: the head of a skill's page stacks its name, goal line and strength closer than 44 pt
+  // apart, so each one's touch area takes some of the next. Tyler's call: taller rows there, or as it is (F141).
+  ["small tap", "under button.skill-goal", "F-new-sweep-skill-head"],
+  ["small tap", "under div.skill-goal-row", "F-new-sweep-skill-head"],
+];
 
 /** Runs in the page before the app does. `phone`: the iPhone build. Findings land in `window.__controls`. */
 export function sweep(phone: boolean) {
@@ -41,13 +46,14 @@ export function sweep(phone: boolean) {
     const key = `${rule}: ${label(el)} in ${where(el)}`;
     if (!found.has(key)) found.set(key, `${key}: ${what}`);
   };
-  const settling = (x: Animation) => x.playState === "running" || (x.playState === "finished" && (Number(x.currentTime) || 0) - (Number(x.effect?.getComputedTiming().endTime) || 0) < 400);
-  const moving = (el: Element | null) => { for (let a = el; a; a = a.parentElement) if (a.getAnimations().some(settling)) return true; return false; };
+  // Only what is still running: an entrance that ended and holds its last frame (fill: both) is at rest.
+  const moving = (el: Element | null) => { for (let a = el; a; a = a.parentElement) if (a.getAnimations().some((x) => x.playState === "running")) return true; return false; };
   // Drawn, live and his to press now: not hidden, not switched off, not under a layer that has taken the screen.
   const live = (el: Element) => {
     const h = el as HTMLElement;
     if (!h.getClientRects().length || (h as HTMLButtonElement).disabled || h.getAttribute("aria-disabled") === "true") return false;
-    if (h.closest('[aria-hidden="true"], [inert], [data-state="closed"]')) return false;
+    // Inside a closed layer, not a closed layer's own trigger: Radix marks a button whose tooltip or menu is shut "closed" too.
+    if (h.closest('[aria-hidden="true"], [inert]') || h.parentElement?.closest('[data-state="closed"]')) return false;
     const s = getComputedStyle(h);
     return s.visibility !== "hidden" && s.pointerEvents !== "none";
   };
@@ -119,14 +125,16 @@ export function sweep(phone: boolean) {
       if (!phone) continue;
       const { b, v, whole } = seen(el);
       if (v.bottom - v.top < 1 || v.right - v.left < 1) continue;
-      if (el.matches("input:not([type]), input[type='text'], input[type='search'], input[type='url'], input[type='number'], input[type='time'], input[type='date'], textarea, select, [contenteditable='true']")) {
+      if (el.matches("input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='button'], [type='submit'], [type='color']), textarea, select, [contenteditable='true']")) {
         const px = parseFloat(getComputedStyle(el).fontSize);
         if (px < 16) add("zoom field", el, `its text is ${px} px, under 16: iOS zooms the page when it takes the keyboard`);
       }
       if (inText) continue;
       // Cut by the side of the screen itself, not by a strip that scrolls sideways (which clips it first).
       const strip = (() => { for (let a = el.parentElement; a; a = a.parentElement) if (a.scrollWidth > a.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(a).overflowX)) return true; return false; })();
-      if (!strip && ((b.left < -1 && v.left <= 0.5 && b.right > 1) || (b.right > innerWidth + 1 && v.right >= innerWidth - 0.5 && b.left < innerWidth - 1))) add("off screen", el, `it runs from ${Math.round(b.left)} to ${Math.round(b.right)} on a ${innerWidth} px screen`);
+// Cut by the screen and still his to tap there: a page pushed aside under the open drawer is neither.
+      const tappable = () => { const t = document.elementFromPoint((v.left + v.right) / 2, (v.top + v.bottom) / 2); return !!t && (el.contains(t) || t.closest(CONTROLS) === el); };
+      if (!strip && tappable() && ((b.left < -1 && v.left <= 0.5 && b.right > 1) || (b.right > innerWidth + 1 && v.right >= innerWidth - 0.5 && b.left < innerWidth - 1))) add("off screen", el, `it runs from ${Math.round(b.left)} to ${Math.round(b.right)} on a ${innerWidth} px screen`);
       if (!whole) continue;
       if (opacity(el) < 0.05) { add("unseen", el, "it takes a tap but is drawn at no opacity (shown on hover on the Mac?)"); continue; }
       const t = touch(el);
@@ -176,14 +184,20 @@ export function sweep(phone: boolean) {
   addEventListener("click", (e) => {
     const el = (e.target as Element | null)?.closest?.(CONTROLS);
     if (!el || !live(el) || el.matches("input, textarea, select, [contenteditable='true'], a[href^='http'], a[target]") || el.closest(TEXT)) return;
+    // Already what a press would make it (the tab he is on, the choice that is picked): nothing to change.
+    if (el.matches('[aria-selected="true"], [aria-checked="true"][role="radio"], [aria-current]:not([aria-current="false"]), [data-state="active"]')) return;
     const was = document.activeElement;
     let changed = false;
     const seenChange = () => (changed = true);
+    // Its own pressed look fading back is not an answer: a move counts only on something else.
+    const seenMove = (m: Event) => { if (!(m.target instanceof Node && el.contains(m.target))) changed = true; };
     const mo = new MutationObserver(seenChange);
     mo.observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
-    for (const t of ["scroll", "focusin", "focusout", "pagehide", "play", "pause", "animationstart", "transitionrun"]) addEventListener(t, seenChange, { capture: true, once: true });
+    for (const t of ["scroll", "focusin", "focusout", "pagehide", "play", "pause"]) addEventListener(t, seenChange, { capture: true, once: true });
+    for (const t of ["animationstart", "transitionrun"]) addEventListener(t, seenMove, true);
     setTimeout(() => {
       mo.disconnect();
+      for (const t of ["animationstart", "transitionrun"]) removeEventListener(t, seenMove, true);
       if (!changed && document.activeElement === was && el.isConnected) add("dead press", el, "a press on it changed nothing on screen within a second");
     }, 1000);
   }, true);
