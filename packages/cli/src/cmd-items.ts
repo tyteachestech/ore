@@ -1,4 +1,5 @@
 import { relative } from "node:path";
+import { originalViewFile } from "@ore/core";
 import {
   digAnswer, digAsk, digReady, digState, dropDig, endDig, startDig, type Dig,
   reimportSource,
@@ -46,6 +47,11 @@ const INTENTS = Intent.options;
  *  `enrich_skipped`: it was added with no enrich on its way, so nothing is writing its prequestions. */
 const enrichFailure = (logs: ReturnType<typeof enrichLogs>, i: Item) => (i.meta.enriched_at ? {} : logs(i.meta.id));
 
+const originalView = (item: Item) => {
+  const original_view = originalViewFile(item);
+  return original_view ? { original_view } : {};
+};
+
 function annotationLine(a: AnchoredAnnotation): string {
   const where = a.anchor ? `${a.anchor.start}-${a.anchor.end}${a.anchor.method === "position" ? "" : ` (${a.anchor.method})`}` : "ORPHANED";
   const quote = a.exact.replace(/\s+/g, " ");
@@ -68,12 +74,14 @@ async function keptFromFeed(lib: Library, item: Item): Promise<boolean> {
 
 /** `ore ls`: one source as a list row. */
 const listedJson = (lib: Library, logs: ReturnType<typeof enrichLogs>, i: Item) => ({
+  ...originalView(i),
   ...i.meta, path: relative(lib.root, i.docPath), dir: i.dir, source_file: sourceFile(i), thumbnail: thumbnailFile(i), course_cover: i.meta.course ? courseCoverFile(i) : undefined, words: wordCount(i.body), has_notes: readNotes(i).trim() !== "", ...enrichFailure(logs, i),
 });
 export type ListedSource = ReturnType<typeof listedJson>;
 
 /** `ore show`: one source with its text and highlights, as the reader opens it. */
 const shownJson = async (lib: Library, item: Item, annotations: AnchoredAnnotation[]) => ({
+  ...originalView(item),
   ...item.meta, prequestions: item.meta.prequestions ?? [], path: relative(lib.root, item.docPath), dir: item.dir, source_file: sourceFile(item), thumbnail: thumbnailFile(item), ...enrichFailure(enrichLogs(lib), item), ...tablesState(lib, item),
   body: item.body, annotations,
   ...((item.meta.type === "youtube" || item.meta.video) && { transcript: transcriptOf(item) }),
