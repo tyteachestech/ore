@@ -1570,6 +1570,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const questionsShown = p.notesOpen && !closedBook && sideTab === "questions";
   const originalShown = p.notesOpen && !closedBook && sideTab === "original";
   const panelShown = notesShown || questionsShown || originalShown;
+  /** Whether the source's text is out of the page (below): nothing in it can be measured then. */
+  const shelved = () => !!docEl.current?.classList.contains("shelved");
   /** iPhone: while he writes in the note, the source's text, a page away off screen, is out of the page; its box keeps its
    *  height, so the scroll, his place and Continue reading stay put. WebKit otherwise did work over the whole text on every
    *  key (not its layout or drawing): half a second a letter beside his 638 KB book, 350 ms in cloud WebKit against 20 ms.
@@ -1578,14 +1580,20 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   useEffect(() => {
     const el = docEl.current;
     if (!PHONE || !writing || !panelShown || !ready || video || !el) return;
+    const back = () => {
+      el.classList.remove("shelved");
+      el.style.height = el.style.boxSizing = "";
+    };
     const t = setTimeout(() => {
-      el.style.height = getComputedStyle(el).height;
+      [el.style.boxSizing, el.style.height] = ["border-box", `${el.getBoundingClientRect().height}px`];
       el.classList.add("shelved");
     }, 300); // --t-4, the slide
+    // A turn of the phone reflows the text to another height: it comes back rather than hold a stale one.
+    window.addEventListener("resize", back);
     return () => {
       clearTimeout(t);
-      el.classList.remove("shelved");
-      el.style.height = "";
+      window.removeEventListener("resize", back);
+      back();
     };
   }, [writing, panelShown, ready, video]);
   /** The page of the original being read: the last page mark (`Body`) that has passed the top third of the view. */
@@ -2066,7 +2074,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   function here(): number | null {
     const index = idx.current;
     const el = scrollRef.current;
-    if (!index || !src || !doc || !docEl.current || !el) return null;
+    if (!index || !src || !doc || !docEl.current || !el || shelved()) return null;
     let range: Range | null;
     // A video he has played: the word being spoken. Before it plays, the text he is looking at.
     if (words && player.started && currentWord.current >= 0) {
@@ -2085,7 +2093,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
    *  in text the last block in view, kept as a body offset. */
   function noteReached() {
     const index = idx.current;
-    if (!index || !src || !doc || !docEl.current || !scrollRef.current) return;
+    if (!index || !src || !doc || !docEl.current || !scrollRef.current || shelved()) return;
     let range: Range | null = null;
     if (words) {
       if (!player.started || currentWord.current < 0) return;

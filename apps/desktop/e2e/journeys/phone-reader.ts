@@ -1276,7 +1276,13 @@ journey("phone: while he types in the note, the source's text a page away is out
   await until("the source's text is out of the page while the note has the keyboard", async () => !(await shown()));
   // Its box keeps its height: the scroll, his place and Continue reading stay where they were.
   const away = await at();
-  if (JSON.stringify(away) !== JSON.stringify(before)) throw new Error(`the source's scroll or height moved while its text was away: ${before} to ${away}`);
+  if (away[0] !== before[0] || Math.abs(away[1]! - before[1]!) > 1) throw new Error(`the source's scroll or height moved while its text was away: ${before} to ${away}`);
+  // Nothing in the text measures while it is away: a scroll (Auto turning the page dark does one) saves no place.
+  const places = () => page.evaluate(() => Object.entries(localStorage).filter(([k]) => /^ore\.(place|reached)\./.test(k)).sort().join());
+  const kept = await places();
+  await scroller.evaluate((el) => el.dispatchEvent(new Event("scroll")));
+  await page.waitForTimeout(300);
+  if ((await places()) !== kept) throw new Error(`a place was saved from the text while it was away: ${kept} to ${await places()}`);
   await page.evaluate(() => (document.activeElement as HTMLElement).blur());
   await until("the text is back once he leaves the field", shown);
   if ((await scroller.evaluate((el) => el.scrollTop)) !== before[0]) throw new Error("the source's place moved");

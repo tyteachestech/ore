@@ -148,6 +148,9 @@ const steps: [string, (page: Page) => Promise<Result>][] = [
   // his longest note.
   ["note: words and pauses, 2,000 words", async (page) => {
     const words = Array.from({ length: 2000 }, (_, i) => (i % 12 === 11 ? "recall.\n\n- " : ["spacing", "retrieval", "the", "memory", "of", "a"][i % 6])).join(" ");
+    const before = await page.locator(".ProseMirror").first().innerText();
+    // A step of its own on the note's history (it groups edits under 500 ms apart), so undo takes back only this.
+    await page.waitForTimeout(600);
     await page.keyboard.press("Enter");
     await page.keyboard.insertText(words);
     await measure(page, async () => {});
@@ -157,9 +160,10 @@ const steps: [string, (page: Page) => Promise<Result>][] = [
         await page.waitForTimeout(300);
       }
     });
-    // Out again, so the library's note is as it was for the next round.
-    await page.keyboard.press("Meta+a");
-    await page.keyboard.press("Backspace");
+    // Out again by the note's own undo, so the library's note is as it was for the next round (and the next run).
+    const note = page.locator(".ProseMirror").first();
+    for (let i = 0; i < 40 && (await note.innerText()) !== before; i++) await page.keyboard.press("ControlOrMeta+z");
+    if ((await note.innerText()) !== before) throw new Error(`the 2,000 words wouldn't come out of the note (${before.length} chars before, ${(await note.innerText()).length} now)`);
     await measure(page, async () => {});
     return res;
   }],
