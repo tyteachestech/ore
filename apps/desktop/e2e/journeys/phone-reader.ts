@@ -1288,7 +1288,7 @@ journey("phone: while he types in the note, the source's text a page away is out
   if ((await scroller.evaluate((el) => el.scrollTop)) !== before[0]) throw new Error("the source's place moved");
 }, "phone");
 
-journey("phone: the note opened from its source shows no focus frame around the page (F-new-note-focus-frame)", async (page) => {
+journey("phone: the note opened from its source shows no focus frame around the page (F925)", async (page) => {
   // His iPhone: a gray frame round the whole note under the bar. Opening the note puts focus on the note's page (so
   // VoiceOver lands there, not a screen to the left), and iOS WebKit counts that as a focus to show: the default
   // focus ring drew round the page. Here the open comes after a key, which makes any browser show it.
