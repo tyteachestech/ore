@@ -188,6 +188,8 @@ async function phone(lib: string, out: string): Promise<string[]> {
     try {
       sim("stop");
     } catch {}
+    // The Simulator stays booted for whoever uses it next: give it back its real clock.
+    if (existsSync(join(dir, "device"))) spawnSync("xcrun", ["simctl", "status_bar", readFileSync(join(dir, "device"), "utf8").trim(), "clear"]);
   }
   return failed;
 }
