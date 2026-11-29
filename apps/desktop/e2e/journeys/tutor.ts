@@ -551,7 +551,7 @@ journey("tutor stop and copy: the send button stops a reply (⌘. too), words wr
     await page.unroute(/\/ore$/);
     await page.unroute(/\/cancel$/);
   }
-});
+}, "chromium"); // Chromium: Playwright can grant the clipboard only there
 
 journey("tutor attach: the paperclip attaches an image and a text file as chips, × removes one, the message carries them and shows the picture, a follow-up still sends them, and a file it can't read is refused with why (D189)", async (page) => {
   const notes = join(mkdtempSync(join(tmpdir(), "ore-attach-")), "notes.txt");

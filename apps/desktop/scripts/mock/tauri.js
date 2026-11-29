@@ -44,7 +44,10 @@ async function ore(args) {
   }
   const port = window.__ORE_BRIDGE || 1421;
   // As the real app reports a missing `ore`: say what is down and how to start it, not "Failed to fetch".
-  const r = await fetch("http://localhost:" + port + "/ore", { method: "POST", body: JSON.stringify({ args: args.args, stdin: args.stdin ?? null, job: args.job ?? null, now: Date.now() }) }).catch(() => {
+  // keepalive: a write sent as the page goes (a note's last words, flushKept) still reaches the bridge, as the real
+  // shell's does; without it WebKit drops a request begun in pagehide. Browsers cap a keepalive body at 64 KB.
+  const body = JSON.stringify({ args: args.args, stdin: args.stdin ?? null, job: args.job ?? null, now: Date.now() });
+  const r = await fetch("http://localhost:" + port + "/ore", { method: "POST", body, keepalive: body.length < 30_000 }).catch(() => {
     throw `The mock bridge isn’t answering on port ${port}. Start it: PORT=${port} bun scripts/mock/bridge.ts`;
   });
   const j = await r.json();

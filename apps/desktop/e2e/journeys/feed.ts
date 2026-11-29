@@ -121,7 +121,7 @@ journey("Home and Feed: ⌘C on the focused row copies it as Markdown with its l
     await ore("feed", "unfollow", feed).catch(() => {});
     server.stop(true);
   }
-});
+}, "chromium"); // Chromium: Playwright can grant the clipboard only there
 
 journey("Feed: a post its menu takes away (Mark read in Unread, Unfollow) leaves focus on the Feed's list", async (page) => {
   const day = new Date(Date.now() - 864e5).toUTCString();

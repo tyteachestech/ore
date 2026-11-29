@@ -380,9 +380,11 @@ export let running = "";
 
 export const browser = await chromium.launch();
 
-/** The Mac app runs in WebKit (WKWebView), not Chromium: a journey about what only WebKit does (its native
- *  undo in a text field) runs there, in a browser launched the first time one needs it. "phone" is the iPhone
- *  build in WebKit with touch (openPhone). */
+/** The Mac app runs in WebKit (WKWebView), so a Mac journey runs there unless it says "chromium" with the reason
+ *  beside it: something Playwright can do only in Chromium (grant the clipboard, a DevTools session). Run in
+ *  Chromium by default, 488 of 507 Mac journeys never met the engine he uses, and a field's ⌘Z that never came
+ *  back to the app went unseen (F-new-undo-run). "phone" is the iPhone build in WebKit with touch (openPhone).
+ *  Reopen if WebKit on CI's Linux fails journeys for things the Mac's own WebKit does not do. */
 type Engine = "chromium" | "webkit" | "phone";
 
 let safari: Browser | undefined;
@@ -400,7 +402,7 @@ const journeys: [name: string, run: (page: Page) => Promise<void>, engine: Engin
 let file = "";
 export const from = (name: string) => void (file = name);
 
-export const journey = (name: string, run: (page: Page) => Promise<void>, engine: Engine = "chromium") => void journeys.push([name, run, engine, file]);
+export const journey = (name: string, run: (page: Page) => Promise<void>, engine: Engine = "webkit") => void journeys.push([name, run, engine, file]);
 
 export const TESTING = "The Testing Effect: Why Retrieval Beats Rereading";
 

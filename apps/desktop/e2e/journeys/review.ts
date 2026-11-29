@@ -634,7 +634,8 @@ journey("what a rating won shows as a chip in the head bar, its days in dots (F1
     await page.keyboard.press("3");
     const moment = page.locator(".review-moment");
     await moment.waitFor();
-    if ((await moment.innerText()).replace(/\s+/g, " ").trim() !== "+61 days Last seen 38 days ago") throw new Error(`the chip says: ${await moment.innerText()}`);
+    // Its words with the spaces out: the number and "days" are two boxes with a gap, which WebKit's innerText runs together.
+    if ((await moment.innerText()).replace(/\s+/g, "") !== "+61daysLastseen38daysago") throw new Error(`the chip says: ${await moment.innerText()}`);
     // The days are a dot number, and the chip sits in the head bar: over no part of the exercise, on one line.
     const m = await moment.evaluate((el) => {
       const r = el.getBoundingClientRect();
