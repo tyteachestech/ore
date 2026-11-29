@@ -435,6 +435,8 @@ export async function select(page: Page, phrase: string) {
   // Found where it rests (F888): read while a picture above it was still loading, the press
   // landed on the picture that took the words' place and opened it instead of selecting.
   let box = await find();
+  // The source's head shows before its text has loaded (F912): wait for the words.
+  for (const until = Date.now() + 5000; !box && Date.now() < until; box = await find()) await page.waitForTimeout(50);
   for (let last = ""; box; box = await find()) {
     const now = `${Math.round(box.y1)},${Math.round(box.x1)}`;
     if (!box.loading && now === last) break;
