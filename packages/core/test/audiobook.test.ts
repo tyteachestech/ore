@@ -62,6 +62,12 @@ describe("alignBook", () => {
     for (const w of timed.slice(contents, contents + 5)) expect(w[0]).toBe(mansions[0]);
   });
 
+  test("what comes after the last word read (notes, an index, the next volume) gets no time: the page doesn't jump to the end", () => {
+    const heard = read("Chapter one. It was a bright cold day in April and the clocks were striking thirteen. Winston Smith his chin nuzzled into his breast in an effort to escape the vile wind slipped quickly through the glass doors of victory mansions.");
+    const { words: timed } = alignBook(BOOK, heard);
+    expect(timed.at(-1)![1]).toBe("Mansions.");
+  });
+
   test("another book's recording matches too little to keep", () => {
     const heard = read("Call me Ishmael. Some years ago never mind how long precisely having little or no money in my purse and nothing particular to interest me on shore I thought I would sail about a little and see the watery part of the world.");
     expect(alignBook(BOOK, heard).matched).toBeLessThan(0.3);

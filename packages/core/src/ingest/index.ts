@@ -101,7 +101,7 @@ const VIDEO_TYPES = ["mp4", "mov", "m4v"];
 
 /** A podcast or recording kept whole (D167): its audio file, to play in place, and the transcript's word
  *  times, as `transcriptOf` gives a video's. Audio added before D167 kept only its transcript: null. */
-export function audioOf(item: Item, lib?: Library): { file: string; words: [number, string][] } | null {
+export function audioOf(item: Item, lib?: Library): { file: string; words: [number, string][]; book?: true } | null {
   const file = sourceFile(item);
   const vtt = join(item.dir, "transcript.vtt");
   if (lib && !file && item.meta.owed?.length) {

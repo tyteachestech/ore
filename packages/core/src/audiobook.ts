@@ -20,10 +20,12 @@ const key = (w: string) => w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 
 /** Seconds a word may take at a talking pace; a longer gap between two matched words was not read aloud. */
 const PACE = 1.2;
+/** Words after the last match that still count as read, when as many were heard: more would be the narrator's credits. */
+const TAIL = 3;
 
 /** Each word of `body` (Markdown, as the page shows it) with the time it is spoken, and the share of the
  *  book's words that were matched to what was heard (`matched`) and of the heard words found in the book (`heard`). Words the narrator skipped take the time of the word
- *  before, so a skipped stretch lights at once; times never go back. */
+ *  before, so a skipped stretch lights at once; what follows the last word read gets no time. Times never go back. */
 export function alignBook(body: string, heard: Heard[]): { words: [number, string][]; matched: number; heard: number } {
   const book = passageText(body).split(/\s+/).filter((w) => WORDY.test(w));
   const bk = book.map(key);
@@ -37,6 +39,7 @@ export function alignBook(body: string, heard: Heard[]): { words: [number, strin
   for (let i = 0; i < book.length; i++) if (match[i]! >= 0) (times[i] = heard[match[i]!]!.t), found++;
   // Between two matched words: spread evenly when the gap was spoken at a talking pace, else the time before.
   let prev = -1;
+  let prevMatched = -1;
   for (let i = 0; i <= book.length; i++) {
     if (i < book.length && Number.isNaN(times[i]!)) continue;
     const from = prev < 0 ? (i < book.length ? times[i]! : 0) : times[prev]!;
@@ -44,11 +47,20 @@ export function alignBook(body: string, heard: Heard[]): { words: [number, strin
     const n = i - prev;
     const spoken = prev >= 0 && i < book.length && to - from <= n * PACE;
     for (let j = prev + 1; j < i; j++) times[j] = spoken ? from + ((to - from) * (j - prev)) / n : from;
+    if (i < book.length) prevMatched = i;
     prev = i;
   }
+  // A last word or two heard wrong ("quay" as "key") still end the reading: as many as were heard after the match.
+  if (prevMatched >= 0) {
+    const at = match[prevMatched]!;
+    const more = Math.min(TAIL, heard.length - 1 - at, book.length - 1 - prevMatched);
+    for (let k = 1; k <= more; k++) times[prevMatched + k] = heard[at + k]!.t;
+    prevMatched += Math.max(0, more);
+  }
+  // Past the last word read (notes, an index, the next volume) nothing is timed: the page stays where the voice stopped.
   const words: [number, string][] = [];
   let last = 0;
-  for (let i = 0; i < book.length; i++) {
+  for (let i = 0; i <= prevMatched; i++) {
     last = Math.max(last, times[i]!);
     words.push([Math.round(last * 100) / 100, book[i]!]);
   }
@@ -125,9 +137,9 @@ export function audiobookOf(item: Item): { file: string; vtt: string } | null {
 }
 
 /** The audiobook's words on the book's text: each word of the source with the time it is spoken. */
-export function audiobookWords(item: Item): { file: string; words: [number, string][] } | null {
+export function audiobookWords(item: Item): { file: string; words: [number, string][]; book: true } | null {
   const book = audiobookOf(item);
-  return book && { file: book.file, words: alignBook(item.body, vttWords(readFileSync(book.vtt, "utf8"))).words };
+  return book && { file: book.file, words: alignBook(item.body, vttWords(readFileSync(book.vtt, "utf8"))).words, book: true };
 }
 
 /** Attaches a recording of a source being read aloud (an audiobook of its EPUB): the Mac hears it, the

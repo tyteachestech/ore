@@ -3,7 +3,7 @@
 // Types only. The app (apps/desktop/src/ore.ts) imports these and nothing else from here; before this file it
 // kept its own copies, and one had drifted (a search hit's `item` and `snippet`).
 import type {
-  AnchoredAnnotation, askAboutCard, chapterRecallFeedback, cardHistory, DiagramResult, gradeAnswer, itemCardSkills, NotesResult, QuestionView, readExerciseChat, recallFeedback, research, transcriptOf, TryView,
+  AnchoredAnnotation, askAboutCard, attachAudiobook, chapterRecallFeedback, cardHistory, DiagramResult, gradeAnswer, itemCardSkills, NotesResult, QuestionView, readExerciseChat, recallFeedback, research, transcriptOf, TryView,
 } from "@ore/core";
 import type { Highlighted, ListedSource, ShownSource } from "./cmd-items.ts";
 import type { DueRow, ShownCard, SkillStatsRow } from "./cmd-study.ts";
@@ -23,6 +23,8 @@ export type Status = ShownSource["status"];
 export type Item = Any<ListedSource | Omit<ShownSource, "body" | "annotations" | "transcript" | "audio">>;
 /** `ore show`. */
 export type Doc = ShownSource;
+/** `ore audiobook <item> <file>`. */
+export type AudiobookAdded = Awaited<ReturnType<typeof attachAudiobook>>;
 /** `ore show` on a video source: the video and each transcript word's start time, `[seconds, word]`, in body order (D49). */
 export type Transcript = NonNullable<ReturnType<typeof transcriptOf>>;
 /** A highlight: with where it sits in the text now (`ore show`), or as just written (`ore highlight`, `ore annotate`). */
