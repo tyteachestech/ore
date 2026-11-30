@@ -1,0 +1,181 @@
+# Organizer friction log
+
+Timing rows measure action-to-ready with host performance.now(); these include automation overhead and do not alone prove absent feedback. Days are Nov 30–Dec 3, 2026.
+- Day 1 | Any time / organize | Rate Good | 172 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Create Workshop Design | 308 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Undo new skill | 846 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Redo new skill | 799 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Choose teal | 295 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Undo teal | 228 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Redo teal | 229 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Undo black board icon | 233 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Redo black board icon | 229 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Undo rename Workshop Craft | 267 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Redo rename Workshop Craft | 262 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Undo new Workshops collection and Facilitation | 299 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Redo new Workshops collection and Facilitation | 330 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Undo collection rename | 238 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Redo collection rename | 228 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Drag Workshop Craft to Work Projects | 188 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Undo skill drag between collections | 241 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Redo skill drag between collections | 231 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Add workshop 1 | 373 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Undo add workshop 1 | 397 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Redo add workshop 1 | 339 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Add workshop 2 | 849 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Undo add workshop 2 | 297 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Redo add workshop 2 | 265 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Add workshop 3 | 846 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Undo add workshop 3 | 299 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Redo add workshop 3 | 363 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Add workshop 4 | 366 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Undo add workshop 4 | 232 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Redo add workshop 4 | 231 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Add workshop 5 | 337 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Undo add workshop 5 | 660 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Redo add workshop 5 | 282 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Add workshop 6 | 374 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Undo add workshop 6 | 232 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Redo add workshop 6 | 232 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Add workshop 7 | 338 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Undo add workshop 7 | 564 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Redo add workshop 7 | 331 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Add workshop 8 | 339 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Undo add workshop 8 | 265 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Redo add workshop 8 | 230 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Add workshop 9 | 879 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Undo add workshop 9 | 404 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Redo add workshop 9 | 289 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Add workshop 10 | 341 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Undo add workshop 10 | 431 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Redo add workshop 10 | 464 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Add workshop 11 | 349 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Undo add workshop 11 | 403 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Redo add workshop 11 | 258 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Add workshop 12 | 867 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Undo add workshop 12 | 236 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Redo add workshop 12 | 227 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Add workshop 13 | 849 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Undo add workshop 13 | 866 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Redo add workshop 13 | 328 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Add workshop 14 | 343 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Undo add workshop 14 | 232 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Redo add workshop 14 | 232 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | File Lecture 4 the testing effect under Facilitation | 374 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Undo filing Lecture 4 the testing effect | 233 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Redo filing Lecture 4 the testing effect | 271 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | File A very long title about the neuroscience of habit formation and why cue-routine-reward loops are harder to break than to build under Facilitation | 328 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Undo filing A very long title about the neuroscience of habit formation and why cue-routine-reward loops are harder to break than to build | 234 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Redo filing A very long title about the neuroscience of habit formation and why cue-routine-reward loops are harder to break than to build | 232 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | File Building Effective Agents under Facilitation | 393 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Undo filing Building Effective Agents | 230 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Redo filing Building Effective Agents | 229 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | File The Testing Effect: Why Retrieval Beats Rereading under Facilitation | 373 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Undo filing The Testing Effect: Why Retrieval Beats Rereading | 600 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Redo filing The Testing Effect: Why Retrieval Beats Rereading | 330 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Undo filing workshop 14 | 289 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Redo filing workshop 14 | 225 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | File Workshop 13: Space the next practice under Facilitation | 553 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Undo filing Workshop 13: Space the next practice | 230 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Redo filing Workshop 13: Space the next practice | 232 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | File Workshop 12: Give specific feedback under Facilitation | 551 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Undo filing Workshop 12: Give specific feedback | 228 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Redo filing Workshop 12: Give specific feedback | 232 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | File Workshop 11: Notice a misconception under Facilitation | 551 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Undo filing Workshop 11: Notice a misconception | 295 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Redo filing Workshop 11: Notice a misconception | 232 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | File Workshop 10: Plan a real use under Facilitation | 617 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Undo filing Workshop 10: Plan a real use | 231 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Redo filing Workshop 10: Plan a real use | 231 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | File Workshop 09: Name a useful cue under Facilitation | 618 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Undo filing Workshop 09: Name a useful cue | 263 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Redo filing Workshop 09: Name a useful cue | 332 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | File Workshop 08: Ask for a reason under Facilitation | 579 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Undo filing Workshop 08: Ask for a reason | 229 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Redo filing Workshop 08: Ask for a reason | 233 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | File Workshop 07: Compare two attempts under Facilitation | 622 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Undo filing Workshop 07: Compare two attempts | 266 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Redo filing Workshop 07: Compare two attempts | 228 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | File Workshop 06: Give a short practice task under Facilitation | 590 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Undo filing Workshop 06: Give a short practice task | 263 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Redo filing Workshop 06: Give a short practice task | 394 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | File Workshop 05: Explain the first decision under Facilitation | 711 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Undo filing Workshop 05: Explain the first decision | 264 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Redo filing Workshop 05: Explain the first decision | 256 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | File Workshop 04: Show one worked example under Facilitation | 750 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Undo filing Workshop 04: Show one worked example | 356 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Redo filing Workshop 04: Show one worked example | 263 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | File Workshop 03: Invite a prediction under Facilitation | 583 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Undo filing Workshop 03: Invite a prediction | 227 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Redo filing Workshop 03: Invite a prediction | 232 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | File Workshop 02: Start with a concrete problem under Facilitation | 557 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Undo filing Workshop 02: Start with a concrete problem | 230 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Redo filing Workshop 02: Start with a concrete problem | 231 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | File Workshop 01: Define the learner outcome under Facilitation | 723 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Undo filing Workshop 01: Define the learner outcome | 257 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Redo filing Workshop 01: Define the learner outcome | 234 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | File Notes on spaced repetition scheduling (FSRS) under Facilitation | 586 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Undo filing Notes on spaced repetition scheduling (FSRS) | 287 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Redo filing Notes on spaced repetition scheduling (FSRS) | 233 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | File The Story Spine under Facilitation | 652 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Undo filing The Story Spine | 259 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Redo filing The Story Spine | 233 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Undo successful skill drag | 268 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Redo successful skill drag | 317 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Undo reorder skills | 221 ms to checked result; initial feedback not separately timed.
+- Day 1 | Any time / organize | Redo reorder skills | 233 ms to checked result; initial feedback not separately timed.
+- Day 2 | Any time / organize | Reload next morning | 150 ms to checked result; initial feedback not separately timed.
+- Day 1 | Open/organize | Seed had six sources; added fourteen authored workshop planning notes through Add. Initial automated dragTo did not move the skill; a paced pointer drag did, so this is harness setup, not a finding.
+- Day 1 | Any time / organize | Filed all twenty sources under Facilitation one by one; canonical frontmatter confirmed all twenty. Each filing received Undo/Redo; a first-skill picker closed itself when its empty control became a tag, requiring the script to stop waiting for the old popup (not a learner defect).
+- Day 1 | Any time / organize | Created Workshop Design, renamed Workshop Craft, teal and blackboard icon; created Workshops with Facilitation, renamed Work Projects. All immediate Undo/Redo pairs completed. Moving and reordering skills required a paced pointer drag.
+- Day 1 | Close | One Good rating; settled ending said 0 whole minutes, 1 memory kept, +18 memory days. Home said <1 minute. Review time excludes later organization; no full goal claimed.
+- Day 2 | Close | Pressed Leave review immediately after Good; remained on Exercise 2 after >5 s. A second Leave is needed. Candidate interruption issue; first day did eventually end, so not yet twice reproduced.
+- Day 2 | Any time / organize | Second Leave review | 847 ms to checked result; initial feedback not separately timed.
+- Day 2 | Any time / organize | File three sources under Workshop Craft | 953 ms to checked result; initial feedback not separately timed.
+- Day 2 | Any time / organize | Undo batch filing | 863 ms to checked result; initial feedback not separately timed.
+- Day 2 | Any time / organize | Redo batch filing | 864 ms to checked result; initial feedback not separately timed.
+- Day 2 | Any time / organize | Archive three sources | 952 ms to checked result; initial feedback not separately timed.
+- Day 2 | Any time / organize | Undo archive three sources | 733 ms to checked result; initial feedback not separately timed.
+- Day 2 | Any time / organize | Redo archive three sources | 733 ms to checked result; initial feedback not separately timed.
+- Day 2 | Any time / organize | Restore three sources | 885 ms to checked result; initial feedback not separately timed.
+- Day 2 | Any time / organize | Undo restore three | 795 ms to checked result; initial feedback not separately timed.
+- Day 2 | Any time / organize | Redo restore three | 964 ms to checked result; initial feedback not separately timed.
+- Day 2 | Any time / organize | Undo pin Agents | 299 ms to checked result; initial feedback not separately timed.
+- Day 2 | Any time / organize | Redo pin Agents | 367 ms to checked result; initial feedback not separately timed.
+- Day 2 | Any time / organize | Undo source importance Light | 566 ms to checked result; initial feedback not separately timed.
+- Day 2 | Any time / organize | Redo source importance Light | 549 ms to checked result; initial feedback not separately timed.
+- Day 2 | Any time / organize | Undo remove Agents from AI | 336 ms to checked result; initial feedback not separately timed.
+- Day 2 | Any time / organize | Redo remove Agents from AI | 379 ms to checked result; initial feedback not separately timed.
+- Day 2 | Any time / organize | Undo move Agents into Workshop Craft | 535 ms to checked result; initial feedback not separately timed.
+- Day 2 | Any time / organize | Redo move Agents into Workshop Craft | 510 ms to checked result; initial feedback not separately timed.
+- Day 3 | Any time / organize | Reload next morning | 285 ms to checked result; initial feedback not separately timed.
+- Day 3 | Review | Real Explain grading waited 12514 ms with Checking your answer shown; includes tool gap.
+- Day 3 | Close | Confirmed second immediate Good then Leave left Exercise 2 visible after 1.5 s and a later inspection. Second Leave required on days 2 and 3.
+- Day 3 | Any time / organize | Delete Facilitation keep sources | 727 ms to checked result; initial feedback not separately timed.
+- Day 3 | Any time / organize | Undo skill importance Focus | 397 ms to checked result; initial feedback not separately timed.
+- Day 3 | Any time / organize | Redo skill importance Focus | 397 ms to checked result; initial feedback not separately timed.
+- Day 3 | Any time / organize | Undo rename Facilitation | 703 ms to checked result; initial feedback not separately timed.
+- Day 3 | Any time / organize | Redo rename Facilitation | 523 ms to checked result; initial feedback not separately timed.
+- Day 3 | Any time / organize | Mixed history Meta+z | 687 ms to checked result; initial feedback not separately timed.
+- Day 3 | Any time / organize | Mixed history Meta+z | 399 ms to checked result; initial feedback not separately timed.
+- Day 3 | Any time / organize | Mixed history Meta+Shift+z | 366 ms to checked result; initial feedback not separately timed.
+- Day 3 | Any time / organize | Mixed history Meta+Shift+z | 363 ms to checked result; initial feedback not separately timed.
+- Day 3 | Any time / organize | Undo delete skill with exclusive sources archived | 423 ms to checked result; initial feedback not separately timed.
+- Day 3 | Any time / organize | Redo delete skill with exclusive sources archived | 632 ms to checked result; initial feedback not separately timed.
+- Day 4 | Any time / organize | Reload next morning | 217 ms to checked result; initial feedback not separately timed.
+- Day 4 | Close | Deterministic repeat with review answer delayed 2000 ms: Good then Leave within 147 ms; still on next exercise after 3 s.
+- Day 4 | Any time / organize | Leave after slow rating settled | 867 ms to checked result; initial feedback not separately timed.
+- Day 4 | Read / organize | Tried to assemble three workshop notes as a course: selection menu and Command palette offered no course action. Read D79.5 to learn creation from existing sources and lesson reorder are deferred. Workflow unavailable, not a regression.
+- Day 4 | Any time / organize | Phone reload | 232 ms to checked result; initial feedback not separately timed.
+- Day 4 | Any time / organize | Renamed Work Projects, then Craft; pressed the older collection toast Undo (698 ms). Result captured in out-of-order-1-after.yaml.
+- Day 4 | Any time / organize | Renamed Work Projects, then Craft; pressed the older collection toast Undo (499 ms). Result captured in out-of-order-2-after.yaml.
+- Day 2 | Any time / organize | Archive view took Command palette → Archived → Enter to discover after inspecting the list tabs. Restore of the three archived workshop notes succeeded; no data loss. Search time was not metered.
+- Day 2 | Any time / organize | Opened all twelve skill pages, including empty ones and the populated Learning/Teaching/Facilitation pages. Inspected rendered stats, note, sources and questions. Saved a Facilitation planning note. Single-source pin, Light importance and moving Agents from AI to Workshop Craft survived Undo/Redo.
+- Day 2 | Any time / undo | After reload, ⌘Z did nothing to the prior day's organization. Read history.ts: the history intentionally lasts only for the window. Saved changes remained. This is a restart limit, not a regression.
+- Day 3 | Review | Checking the real Explain answer took 11,954 ms inside the bridge (12,514 ms action-to-observation, including a tool gap). Checking your answer was visible. AI suggested Easy; chose and saved Good.
+- Day 3 | Any time / organize | Delete skill → Keep removed Facilitation from all twenty source and seventeen exercise frontmatters, kept every file and the skill note; Undo restored every tag, Redo removed them. Delete → Archive archived only the eight exclusively filed sources; Undo restored all eight.
+- Day 3 | Any time / undo | Skill importance and rename were undone twice and redone twice from another skill's screen. Before/after skills.yaml matched exactly. An injected skills-set failure showed its error and retained the saved name.
+- Day 4 | Any time / organize | Out-of-order Undo confirmed twice: older Work Projects rename toast reversed the newer Craft rename too. Later collection name was lost in skills.yaml, though its own toast still said it had been renamed. Each requires renaming the newer collection again to keep it; recovery time unmeasured.
+- Day 4 | iPhone comparison | New skill, rename, teal, blackboard icon, skill Focus, source filing, source Light, archive/restore and Undo/Redo saved. IndexedDB before/after reload matched. Quiet creation/importance changes offered no toast Undo; keyboard reached them, but native shake was not tested. No phone rating or AI action was attempted.
+- Day 4 | Close | End screen settled at 0 whole minutes, 1 memory kept, +25 memory days. Stored review credit was 19,972 ms. The 16-second cart animation was allowed to settle for evidence, not measured as a blocked wait; Done was already available.
+- All days | Evidence limits | Selector timeouts and the terminal line-length recovery were tester overhead, excluded from learner wait measurements. Timing lines show action-to-checked-result, not isolated time to first feedback. No blank wait over one second was established apart from the ignored Leave action. Reading and full organizing wall time were not continuously metered.

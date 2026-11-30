@@ -1,0 +1,220 @@
+- Day 1 · Step 2: open Home: 1124 ms to endpoint (not necessarily first feedback).
+- Day 1 · Step 2: open Home: 461 ms to endpoint (not necessarily first feedback).
+- Day 1 · Step 3: confirm all skills: 855 ms to endpoint (not necessarily first feedback).
+- Day 1 · Step 3: rate Good with click: 242 ms to endpoint (not necessarily first feedback).
+- Day 1 · Step 3: save corrected exercise: 236 ms to endpoint (not necessarily first feedback).
+- Day 1 · Step 3: reopened the correction; both fields retained.
+- Day 1 · Step 6: read source for 120,000 simulated ms; review paused.
+- Day 1 · Step 3: back from source: 98 ms to endpoint (not necessarily first feedback).
+- Day 1 · Step 3: Ask reply available by 8351 ms.
+- Day 1 · Step 3: Ask completed after 14936 ms; Stop the reply available while waiting.
+- Day 1 · Step 3: rate Good with key: 147 ms to endpoint (not necessarily first feedback).
+- Day 1 · Step 3: check answer: 36 ms to endpoint (not necessarily first feedback).
+- Day 1 · Step 3: rate Good with click: 178 ms to endpoint (not necessarily first feedback).
+- Day 1 · Step 3: Later with Command-L: 20 ms to endpoint (not necessarily first feedback).
+- Day 1 · Step 3: leave mid-answer: 800 ms to endpoint (not necessarily first feedback).
+- Day 1 · Step 2: open review picker: 73 ms to endpoint (not necessarily first feedback).
+- Day 1 · Step 3: start selected review: 830 ms to endpoint (not necessarily first feedback).
+- Day 1 · Step 3: check answer: 36 ms to endpoint (not necessarily first feedback).
+- Day 1 · Step 3: 60000 ms of simulated thinking (timers not frozen).
+- Day 1 · Step 3: rate Good with key: 186 ms to endpoint (not necessarily first feedback).
+- Day 1 · Step 3: check answer: 38 ms to endpoint (not necessarily first feedback).
+- Day 1 · Step 3: 60000 ms of simulated thinking (timers not frozen).
+- Day 1 · Step 3: rate Hard with click: 172 ms to endpoint (not necessarily first feedback).
+- Day 1 · Step 3: check answer: 38 ms to endpoint (not necessarily first feedback).
+- Day 1 · Step 3: 60000 ms of simulated thinking (timers not frozen).
+- Day 1 · Step 3: rate Good with click: 170 ms to endpoint (not necessarily first feedback).
+- Day 1 · Step 3: returning to elaborative interrogation: draft=
+- Day 1 · Step 3: check answer: 41 ms to endpoint (not necessarily first feedback).
+- Day 1 · Step 3: 60000 ms of simulated thinking (timers not frozen).
+- Day 1 · Step 3: rate Good with key: 137 ms to endpoint (not necessarily first feedback).
+- Day 2 · Step 2: next morning Home: 401 ms to endpoint (not necessarily first feedback).
+- Day 2 · Step 2: open review picker: 126 ms to endpoint (not necessarily first feedback).
+- Day 2 · Step 3: start selected review: 1326 ms to endpoint (not necessarily first feedback).
+- Day 2 · Step 3: check answer: 54 ms to endpoint (not necessarily first feedback).
+- Day 2 · Step 3/6: open source to clarify answer: 623 ms to endpoint (not necessarily first feedback).
+- Day 2 · Step 6: read source for 120,000 simulated ms while Back to Review was shown; card 01M8PY47PT0KJYEEEG6S1A3K4F
+- Day 2 · Step 3: rate Good with click: 303 ms to endpoint (not necessarily first feedback).
+- Day 2 · Step 3: check answer: 67 ms to endpoint (not necessarily first feedback).
+- Day 2 · Step 3: 180000 ms of simulated thinking (timers not frozen).
+- Day 2 · Step 3: rate Good with key: 166 ms to endpoint (not necessarily first feedback).
+- Day 2 · Step 3: check answer: 44 ms to endpoint (not necessarily first feedback).
+- Day 2 · Step 3: 180000 ms of simulated thinking (timers not frozen).
+- Day 2 · Step 3: rate Hard with click: 171 ms to endpoint (not necessarily first feedback).
+- Day 2 · Step 3: check answer: 53 ms to endpoint (not necessarily first feedback).
+- Day 2 · Step 3: 180000 ms of simulated thinking (timers not frozen).
+- Day 2 · Step 3: rate Good with key: 139 ms to endpoint (not necessarily first feedback).
+- Day 2 · Step 3: check answer: 51 ms to endpoint (not necessarily first feedback).
+- Day 2 · Step 4: reopened new exercise correction: Review a fact across separate days, with gaps between attempts.
+- Day 2 · Step 3: Ask complete reply: 11188 ms to endpoint (not necessarily first feedback).
+- Day 2 · Step 3: 180000 ms of simulated thinking (timers not frozen).
+- Day 2 · Step 3: rate Good with click: 289 ms to endpoint (not necessarily first feedback).
+- Day 2 · Step 3: Command-Z returned the new exercise unapproved; re-answering it.
+- Day 2 · Step 3: 180000 ms of simulated thinking (timers not frozen).
+- Day 2 · Step 3: rate Good with key: 254 ms to endpoint (not necessarily first feedback).
+- Day 2 · Step 3: Later: 19 ms to endpoint (not necessarily first feedback).
+- Day 2 · Step 5: leave to end screen: 805 ms to endpoint (not necessarily first feedback).
+- Day 2 · Step 3: check answer: 46 ms to endpoint (not necessarily first feedback).
+- Day 2 · Step 3: 180000 ms of simulated thinking (timers not frozen).
+- Day 2 · Step 3: rate Good with click: 271 ms to endpoint (not necessarily first feedback).
+- Day 2 · Step 3: real Explain grade landed by 9102 ms, checking state visible.
+- Day 2 · Step 3: 180000 ms of simulated thinking (timers not frozen).
+- Day 2 · Step 3: rate Good with click: 368 ms to endpoint (not necessarily first feedback).
+- Day 2 · Step 5: leave to end screen: 798 ms to endpoint (not necessarily first feedback).
+- Day 2 · Step 2: open review picker: 118 ms to endpoint (not necessarily first feedback).
+- Day 2 · Step 3: start selected review: 1349 ms to endpoint (not necessarily first feedback).
+- Day 2 · Step 3: exercise 01M8PY47QQCKHHEV2WD7Z6J83M; Give an example of show, don't tell?; could not recall; No idea
+- Day 2 · Step 3: 180000 ms of simulated thinking (timers not frozen).
+- Day 2 · Step 3: rate Hard with key: 154 ms to endpoint (not necessarily first feedback).
+- Day 2 · Step 3: exercise 01M8PY47PW3ABGPNFS8Z1P1KNN; Why does it matter: ai code review?; typed an answer
+- Day 2 · Step 3: check Fact: 43 ms to endpoint (not necessarily first feedback).
+- Day 2 · Step 3: 180000 ms of simulated thinking (timers not frozen).
+- Day 2 · Step 3: rate Good with click: 320 ms to endpoint (not necessarily first feedback).
+- Day 2 · Step 3: exercise 01M8PY47Q3BGNJGZAXB1ZGW81Y; What is the key idea behind ai code review?; typed an answer
+- Day 2 · Step 3: check Fact: 47 ms to endpoint (not necessarily first feedback).
+- Day 2 · Step 3: 180000 ms of simulated thinking (timers not frozen).
+- Day 2 · Step 3: rate Hard with key: 138 ms to endpoint (not necessarily first feedback).
+- Day 2 · Step 3: exercise 01M8PY47QJEV8Y2G9NV7JEDRDG; What's a common mistake with cognitive load theory?; typed an answer
+- Day 2 · Step 3: check Fact: 44 ms to endpoint (not necessarily first feedback).
+- Day 2 · Step 3: 180000 ms of simulated thinking (timers not frozen).
+- Day 2 · Step 3: rate Good with click: 259 ms to endpoint (not necessarily first feedback).
+- Day 2 · Step 3: paused bounded Fact run at Explain: Two AI workers sometimes pick up the same transcript and generate duplicate captions. How would you use Maya Patel’s teaching advice to open a tutorial on job claiming?
+- Day 2 · Step 3: Explain grade: 9963 ms to endpoint (not necessarily first feedback).
+- Day 1 · Step 3/6 · Timing discrepancy, confirmed on Day 2: opening the source kept the review clock running. The first affected rating saved 215,620 ms including a 120,000 ms reading detour (capped to 180,000 credited ms). The rating was later undone. This was not hidden-window time; Back to Review was shown.
+- Day 2 · Step 3/6 · Repeat after morning reload: building-effective-agents exercise saved 139,021 ms including 120,000 ms deliberately spent in the Reader. Only about 19 seconds belonged to Review. The daily goal incorrectly gained two reading minutes. Suspected cause: Review's paused prop hides it without calling the session's away timer.
+- Day 1 · Step 3 · Setup limit: all 162 initially due exercises were Facts. Background real AI created Explain exercises during this visit, due on the following day. No real Explain grading was reached on Day 1; generic synthetic seed answers are not product-quality findings.
+- Day 2 · Step 3 · Runner correction: a re-answer immediately after Undo raced the exercise reload. Subsequent helper waits/failed selectors are automation costs, not learner latency or product findings. Invalid 8,351 ms Day 1 Ask endpoint observed the wrong Stop label; use the 14,936 ms completion upper bound instead.
+- Day 2 · Step 3: 180000 ms of simulated thinking (timers not frozen).
+- Day 2 · Step 3: rate Good with click: 440 ms to endpoint (not necessarily first feedback).
+- Day 2 · Step 3: exercise 01M8PY47Q9S87GTMHAM9RT6FQ6; Why does it matter: worked examples?; typed an answer
+- Day 2 · Step 3: check Fact: 40 ms to endpoint (not necessarily first feedback).
+- Day 2 · Step 3: 180000 ms of simulated thinking (timers not frozen).
+- Day 2 · Step 3: rate Hard with key: 130 ms to endpoint (not necessarily first feedback).
+- Day 2 · Step 3: exercise 01M8PY47QBZQFCSA5T1C8ZYK96; Give an example of spaced repetition?; typed an answer
+- Day 2 · Step 3: check Fact: 40 ms to endpoint (not necessarily first feedback).
+- Day 2 · Step 3: 180000 ms of simulated thinking (timers not frozen).
+- Day 2 · Step 3: rate Good with click: 261 ms to endpoint (not necessarily first feedback).
+- Day 2 · Step 3: exercise 01M8PY47PVYQPH6BN84X2J759Y; Give an example of context windows?; typed an answer
+- Day 2 · Step 3: check Fact: 49 ms to endpoint (not necessarily first feedback).
+- Day 2 · Step 3: 180000 ms of simulated thinking (timers not frozen).
+- Day 2 · Step 3: rate Hard with key: 245 ms to endpoint (not necessarily first feedback).
+- Day 2 · Step 3: check answer: 44 ms to endpoint (not necessarily first feedback).
+- Day 2 · Step 3: rate Good with key: 155 ms to endpoint (not necessarily first feedback).
+- Day 2 · Step 5: leave to end screen: 808 ms to endpoint (not necessarily first feedback).
+- Day 3 · Steps 1–6: skipped the day entirely; no app visit, rating, or reading.
+- Day 4 · Step 2: return after missed day: 366 ms to endpoint (not necessarily first feedback).
+- Day 4 · Step 2: open review picker: 98 ms to endpoint (not necessarily first feedback).
+- Day 4 · Step 3: start selected review: 842 ms to endpoint (not necessarily first feedback).
+- Day 4 · Step 3: check answer: 48 ms to endpoint (not necessarily first feedback).
+- Day 4 · Step 3: correction reopened with saved wording.
+- Day 4 · Step 3: Ask complete reply: 13929 ms to endpoint (not necessarily first feedback).
+- Day 4 · Step 3: 90000 ms of simulated thinking (timers not frozen).
+- Day 4 · Step 3: failed rating shows reason: 235 ms to endpoint (not necessarily first feedback).
+- Day 4 · Step 3: rate Good with click: 299 ms to endpoint (not necessarily first feedback).
+- Day 4 · Step 3: Later: 26 ms to endpoint (not necessarily first feedback).
+- Day 4 · Step 3: exercise 01M8PY47QGJ0B4CGVMH53YKMMV; Give an example of curriculum sequencing?; could not recall; No idea
+- Day 4 · Step 3: 120000 ms of simulated thinking (timers not frozen).
+- Day 4 · Step 3: rate Hard with key: 158 ms to endpoint (not necessarily first feedback).
+- Day 4 · Step 3: exercise 01M8PY47Q13DX9AVNDKCNT984G; Give an example of fine-tuning vs prompting?; typed an answer
+- Day 4 · Step 3: check Fact: 74 ms to endpoint (not necessarily first feedback).
+- Day 4 · Step 3: 120000 ms of simulated thinking (timers not frozen).
+- Day 4 · Step 3: rate Good with click: 375 ms to endpoint (not necessarily first feedback).
+- Day 4 · Step 3: paused bounded Fact run at Explain: You’ve spent an hour reading about how caption timing works. How would you use Maya Patel’s advice to check what you learned before teaching it in a video?
+- Day 4 · Step 3: Undo last Fact with Command-Z: 491 ms to endpoint (not necessarily first feedback).
+- Day 4 · Step 3: 120000 ms of simulated thinking (timers not frozen).
+- Day 4 · Step 3: rate Hard with click: 329 ms to endpoint (not necessarily first feedback).
+- Day 4 · Step 3: Explain grade: 9421 ms to endpoint (not necessarily first feedback).
+- Day 4 · Step 3: 120000 ms of simulated thinking (timers not frozen).
+- Day 4 · Step 3: rate Good with key: 349 ms to endpoint (not necessarily first feedback).
+- Day 4 · Step 5: leave to end screen: 806 ms to endpoint (not necessarily first feedback).
+- Day 4 · Step 3: returned after interruption; current=01M8PY47PZMS6DRE0YKEP0QCBX; left=01M8PY47QC90RS5Q71CKJNZDRC
+- Day 4 · Step 3: exercise 01M8PY47PZMS6DRE0YKEP0QCBX; What's a common mistake with structured outputs?; could not recall; No idea
+- Day 4 · Step 3: 90000 ms of simulated thinking (timers not frozen).
+- Day 4 · Step 3: rate Hard with key: 174 ms to endpoint (not necessarily first feedback).
+- Day 4 · Step 3: exercise 01M8PY47QD0BM1CV489R51DF12; What's a common mistake with cognitive load theory?; typed an answer
+- Day 4 · Step 3: check Fact: 56 ms to endpoint (not necessarily first feedback).
+- Day 4 · Step 3: 90000 ms of simulated thinking (timers not frozen).
+- Day 4 · Step 3: rate Good with click: 299 ms to endpoint (not necessarily first feedback).
+- Day 4 · Step 5: leave to end screen: 20 ms to endpoint (not necessarily first feedback).
+- Day 5 · Step 3: exercise 01M8PY47QC90RS5Q71CKJNZDRC; What's a common mistake with worked examples?; typed an answer
+- Day 5 · Step 3: check Fact: 45 ms to endpoint (not necessarily first feedback).
+- Day 5 · Step 3: 180000 ms of simulated thinking (timers not frozen).
+- Day 5 · Step 3: rate Hard with key: 140 ms to endpoint (not necessarily first feedback).
+- Day 5 · Step 3: exercise 01M8PY47Q44S5PPSHYSJQN8E4W; Why does it matter: the forgetting curve?; could not recall; No idea
+- Day 5 · Step 3: 180000 ms of simulated thinking (timers not frozen).
+- Day 5 · Step 3: rate Hard with click: 162 ms to endpoint (not necessarily first feedback).
+- Day 5 · Step 3: exercise 01M8PY47Q9S87GTMHAM9RT6FPZ; What is the key idea behind elaborative interrogation?; could not recall; No idea
+- Day 5 · Step 3: 180000 ms of simulated thinking (timers not frozen).
+- Day 5 · Step 3: rate Hard with key: 132 ms to endpoint (not necessarily first feedback).
+- Day 5 · Step 3: hide quick quiz mid-answer: 791 ms to endpoint (not necessarily first feedback).
+- Day 5 · Step 3: reopen quick quiz: 781 ms to endpoint (not necessarily first feedback).
+- Day 5 · Step 3: quick quiz resumed 01M8PY47QK6KSFJ2P2J2C6FPSF as 01M8PY47QK6KSFJ2P2J2C6FPSF; draft=I would first identify the actual problem
+- Day 5 · Step 3: check answer: 59 ms to endpoint (not necessarily first feedback).
+- Day 5 · Step 3: quick-quiz exercise correction reopened.
+- Day 5 · Step 3: 60000 ms of simulated thinking (timers not frozen).
+- Day 5 · Step 3: rate Good with click: 311 ms to endpoint (not necessarily first feedback).
+- Day 5 · Step 3: check answer: 75 ms to endpoint (not necessarily first feedback).
+- Day 5 · Step 3: 90000 ms of simulated thinking (timers not frozen).
+- Day 5 · Step 3: rate Good with click: 341 ms to endpoint (not necessarily first feedback).
+- Day 5 · Step 2: open review picker: 145 ms to endpoint (not necessarily first feedback).
+- Day 5 · Step 3: start selected review: 1380 ms to endpoint (not necessarily first feedback).
+- Day 5 · Step 5 · Quick quiz reached its goal but presented another exercise before ending: the first goal-crossing screenshot shows “Why does it matter: one-time vs subscription?” with a live answer box, then Goal met replaced it. Repeated after Undo and rerating: frame samples show the new question from 321 ms to 1,024 ms after the rating probe began, a 703 ms detour into an exercise I was not being allowed to continue. Reproduced 2/2 goal crossings; no lost rating claimed.
+- Day 5 · Step 3 · Quick quiz hide/reopen retained the unfinished answer and exercise. Undo from its goal ending brought the day back to 9 minutes, then rerating restored the goal.
+- Day 5 · Measurement correction · Keyboard feedback samples from Days 2–4 registered after the app’s capture handler and missed its first busy-state change. They cannot establish a silent press. The corrected observer is installed before the app on Days 5–6; the first three quick ratings acknowledged in 3–6 ms. All rating-to-next-screen measurements remain usable.
+- Day 5 · Step 3: Later: 41 ms to endpoint (not necessarily first feedback).
+- Day 5 · Step 3: check answer: 83 ms to endpoint (not necessarily first feedback).
+- Day 5 · Step 3: Ask complete reply: 13686 ms to endpoint (not necessarily first feedback).
+- Day 5 · Step 3: 60000 ms of simulated thinking (timers not frozen).
+- Day 5 · Step 3: rate Good with key: 458 ms to endpoint (not necessarily first feedback).
+- Day 5 · Step 3: exercise 01M8PY47Q5N236ZZ9RG5X1MXG2; What's a common mistake with the forgetting curve?; could not recall; No idea
+- Day 5 · Step 3: 60000 ms of simulated thinking (timers not frozen).
+- Day 5 · Step 3: rate Hard with key: 212 ms to endpoint (not necessarily first feedback).
+- Day 5 · Step 3: exercise 01M8PY47PXMWZJ7MA70DFM3ZE1; Give an example of structured outputs?; could not recall; No idea
+- Day 5 · Step 3: 60000 ms of simulated thinking (timers not frozen).
+- Day 5 · Step 3: rate Hard with click: 247 ms to endpoint (not necessarily first feedback).
+- Day 5 · Step 3: check answer: 47 ms to endpoint (not necessarily first feedback).
+- Day 5 · Step 3: 60000 ms of simulated thinking (timers not frozen).
+- Day 5 · Step 3: rate Good with click: 206 ms to endpoint (not necessarily first feedback).
+- Day 5 · Step 5: leave to end screen: 801 ms to endpoint (not necessarily first feedback).
+- Day 5 · Step 3: restored Day 2 unfinished Explain: Try explaining it without notes
+- Day 5 · Step 3: Explain grade: 10422 ms to endpoint (not necessarily first feedback).
+- Day 5 · Step 3: 180000 ms of simulated thinking (timers not frozen).
+- Day 5 · Step 3: rate Good with click: 474 ms to endpoint (not necessarily first feedback).
+- Day 5 · Step 3: 60000 ms of simulated thinking (timers not frozen).
+- Day 5 · Step 3: rate Hard with click: 316 ms to endpoint (not necessarily first feedback).
+- Day 5 · Step 5: leave to end screen: 805 ms to endpoint (not necessarily first feedback).
+- Day 6 · Step 2: open review picker: 180 ms to endpoint (not necessarily first feedback).
+- Day 6 · Step 3: start selected review: 1933 ms to endpoint (not necessarily first feedback).
+- Day 6 · Step 3: 15000 ms of simulated thinking (timers not frozen).
+- Day 6 · Step 3: rate Again with key: 280 ms to endpoint (not necessarily first feedback).
+- Day 6 · Step 3: Later: 21 ms to endpoint (not necessarily first feedback).
+- Day 6 · Step 3: exercise 01M8PY47RBX1ARD3EAJ2CXJ244; Give an example of the dichotomy of control?; could not recall; No idea
+- Day 6 · Step 3: 15000 ms of simulated thinking (timers not frozen).
+- Day 6 · Step 3: rate Hard with key: 143 ms to endpoint (not necessarily first feedback).
+- Day 6 · Step 3: exercise 01M8PY47PW3ABGPNFS8Z1P1KNH; What is the key idea behind context windows?; typed an answer
+- Day 6 · Step 3: check Fact: 42 ms to endpoint (not necessarily first feedback).
+- Day 6 · Step 3: 15000 ms of simulated thinking (timers not frozen).
+- Day 6 · Step 3: rate Good with click: 321 ms to endpoint (not necessarily first feedback).
+- Day 6 · Step 3: exercise 01M8PY47PZMS6DRE0YKEP0QCBY; What's a common mistake with structured outputs?; could not recall; No idea
+- Day 6 · Step 3: 15000 ms of simulated thinking (timers not frozen).
+- Day 6 · Step 3: rate Hard with key: 246 ms to endpoint (not necessarily first feedback).
+- Day 6 · Step 3: after Again and three intervening ratings, current=01M8PY47QF0QRJS0SENCEXKW59; missed=01M8PY47PZMS6DRE0YKEP0QCBY
+- Day 6 · Step 3: check answer: 43 ms to endpoint (not necessarily first feedback).
+- Day 6 · Step 4: new exercise correction survived reopening.
+- Day 6 · Step 3: Ask complete reply: 8654 ms to endpoint (not necessarily first feedback).
+- Day 6 · Step 3: open source: 244 ms to endpoint (not necessarily first feedback).
+- Day 6 · Step 3: rate Good with click: 295 ms to endpoint (not necessarily first feedback).
+- Day 6 · Step 3: Undo rating: 304 ms to endpoint (not necessarily first feedback).
+- Day 6 · Step 3: check answer: 44 ms to endpoint (not necessarily first feedback).
+- Day 6 · Step 3: 15000 ms of simulated thinking (timers not frozen).
+- Day 6 · Step 3: rate Good with key: 278 ms to endpoint (not necessarily first feedback).
+- Day 6 · Step 5: leave to end screen: 817 ms to endpoint (not necessarily first feedback).
+- Day 6 · Step 2: open review picker: 66 ms to endpoint (not necessarily first feedback).
+- Day 6 · Step 3: start selected review: 854 ms to endpoint (not necessarily first feedback).
+- Day 6 · Step 3: left mid-answer, returned to Home and restarted review successfully; previous rating remained saved.
+- Day 6 · Step 3: Explain grade: 11462 ms to endpoint (not necessarily first feedback).
+- Day 6 · Step 3: read the Explain grade: 3 of 3 key points, example matched the source; chose my own Good rating.
+- Day 6 · Step 3: 180000 ms of simulated thinking (timers not frozen).
+- Day 6 · Step 3: rate Good with click: 295 ms to endpoint (not necessarily first feedback).
+- Day 6 · Step 5: leave to end screen: 804 ms to endpoint (not necessarily first feedback).
+- Day 6 · Step 5: final saved total is 303708 ms (5:03.708), ring says 5 of 10; last session kept one memory, entire day has six ratings. Finished sixth calendar day; no day-seven activity.

@@ -1,0 +1,6 @@
+Your name is `highlighter`. Your library is the `big` test library; the phone's copy is {{phoneLibrary}}.
+
+Ports: Mac app page http://localhost:{{mac}}/ with `window.__ORE_BRIDGE = {{bridge}}`; iPhone app http://localhost:{{phone}}/; WebKit at `{{webkit}}`. Write only in `{{out}}`. Mac, the iPhone on day 3.
+
+## Highlights, key points and what comes of them
+Highlights are how reading becomes exercises. Over four days, in three different kinds of source (a long book chapter, a web article with code and a table, a video transcript): highlight by drag, by double click, by keys; across two paragraphs; inside a list, a table cell, a code block, a formula, a footnote; overlapping an older highlight; extend and shrink one by its edges; mark Key points with the gem (D229); write, edit and remove a highlight's note; remove and ⌘Z a highlight; make an exercise from a highlight and from a table cell. Use the Collected tab: its counts, its groups, jump from a row to the passage and back (the Back to where you were chip, D375). Reimport one source and check every highlight is still on its words (anchoring). Check the source's files after each day: every highlight has the exact words, in order, none doubled or orphaned. Day 3: the same sources on the iPhone, thumb highlights and notes.

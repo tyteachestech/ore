@@ -892,6 +892,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const veining = useRef(new Set<Range>());
   /** "Card here" open in the Collected tab: a line he is typing, anchored where he is. */
   const [adding, setAdding] = useState<string | null>(null);
+  /** The group whose count he pressed in the top bar: Collected opens with it unfolded (F1000). */
+  const [openGroup, setOpenGroup] = useState<{ group: string; n: number } | null>(null);
   /** Where Card here was opened: the source offset his line is anchored at. */
   const hereAt = useRef<number | null>(null);
   // The line he was typing comes back after a relaunch (for a day, `kept`), anchored where it was, into the place he
@@ -2005,7 +2007,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     // the source's, now a screen to the left (Codex sweep 3, a11y).
     if (notesShown && PHONE) readerRef.current?.querySelector<HTMLElement>(".mynotes-text")?.focus({ preventScroll: true });
     else if (notesShown && !back) notesField.current?.focus();
-    else if (!questionsShown) scrollRef.current?.focus({ preventScroll: true });
+    // The panel leaving for Finish isn't him closing the note either: the recall box has the caret, and keeps it
+    // (F1004).
+    else if (!questionsShown && !closedBook) scrollRef.current?.focus({ preventScroll: true });
   }, [notesShown, questionsShown, closedBook]);
 
 
@@ -3877,8 +3881,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       anns={anns}
       ready={ready}
       rectOf={(id) => rangeOf(id)?.getBoundingClientRect()}
-      onOpen={() => {
+      onOpen={(intent) => {
         if (popup) closePopup();
+        if (intent) setOpenGroup((u) => ({ group: intent, n: (u?.n ?? 0) + 1 }));
         p.onShowSide("questions", true);
       }}
       fit={fit}
@@ -4561,6 +4566,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
                 onAsk={() => setAsk((n) => n + 1)}
                 actions={highlightActions}
                 filter={sideFilter}
+                unfold={openGroup}
+                onUnfolded={() => setOpenGroup(null)}
                 questions={
                   <QuestionsPanel
                     item={doc.id}
@@ -4688,7 +4695,7 @@ function PhoneReadingFor({ qs, onOpen }: { qs: NonNullable<Doc["prequestions"]>;
 }
 
 /** Prequestion guesses typed but not yet stored, by source and question (a rewritten question is another key):
- *  leaving the source or quitting the app keeps them for when he comes back (for a day, `kept`); Enter stores one. */
+ *  quitting the app mid-line keeps them for when he comes back (for a day, `kept`); Enter or a click away stores one. */
 const preqDrafts = kept<string>("ore.preq-drafts");
 
 /** "What do you already know?" — short attempts before reading, stored and never scored (D18). Question rows; the one
@@ -4753,10 +4760,13 @@ function Prequestions({ doc, waiting, onRetry, notify, ask, onKept }: {
     );
 
   // Saved at once so the row turns answered (check + his guess) the moment he moves on; rolled back if it fails.
+  /** What each line last sent to be stored: a blur and the click that caused it store a guess once. */
+  const sent = useRef<string[]>([]);
   const keep = (i: number, text: string) => {
     const t = text.trim();
     if (t) preqDrafts.delete(draftKey(i));
-    if (!t || t === saved[i]) return !!t;
+    if (!t || t === saved[i] || t === sent.current[i]) return !!t;
+    sent.current[i] = t;
     const was = saved[i] ?? "";
     setVals((v) => v.map((x, j) => (j === i ? t : x)));
     setSaved((v) => v.map((x, j) => (j === i ? t : x)));
@@ -4764,20 +4774,25 @@ function Prequestions({ doc, waiting, onRetry, notify, ask, onKept }: {
     onKept(i, t);
     ore("prequestion", doc.id, String(i + 1), "--before", t).catch((e) => {
       onKept(i, was);
+      sent.current[i] = was;
       setSaved((v) => v.map((x, j) => (j === i ? was : x)));
       preqDrafts.set(draftKey(i), t);
       notify(errorText(e), "error");
     });
     return true;
   };
+  /** Enter, ? or Esc already settled the line: the blur their focus move causes stores nothing more. */
+  const settled = useRef(false);
   const store = (i: number, text: string) => {
     if (!keep(i, text)) return;
+    settled.current = true;
     const next = qs.findIndex((_, j) => j > i && !vals[j]);
     focusLine.current = next >= 0;
     setAt(next);
     if (next < 0) rows.current[i]?.focus();
   };
   const close = (i: number) => {
+    settled.current = true;
     edit(i, saved[i] ?? "");
     setAt(-1);
     rows.current[i]?.focus();
@@ -4826,7 +4841,15 @@ function Prequestions({ doc, waiting, onRetry, notify, ask, onKept }: {
                     value={vals[i] ?? ""}
                     placeholder="Your best guess, or ? for no idea"
                     aria-label={q.q}
-                    onChange={(e) => edit(i, e.target.value)}
+                    onChange={(e) => ((settled.current = false), edit(i, e.target.value))}
+                    onFocus={() => (settled.current = false)}
+                    // A click away stores the guess, as Enter does (D211): typed last and left for the text, it was
+                    // only a draft, gone in a day and never compared at Finish (F1010).
+                    onBlur={() => {
+                      if (settled.current || !document.hasFocus()) return;
+                      settled.current = true;
+                      keep(i, vals[i] ?? "");
+                    }}
                     onKeyDown={(e) => {
                       if (e.key === "?" && !vals[i]) {
                         e.preventDefault();

@@ -2524,6 +2524,25 @@ describe("import coverage: audio and podcasts", () => {
     expect(hasPageText(item)).toBe(true);
   });
 
+  // F987: the page has no date in its own markup, but links the show's feed, whose item for this recording has one.
+  test("an episode page with no date of its own takes the day from the feed it links, by its recording (F987)", async () => {
+    const url = "https://podcasts.ox.ac.uk/probability-puzzle";
+    const audio = "https://media.podcasts.ox.ac.uk/conted/2014-MT-emergent-multiverse/2014-11-22_wallace_probability_puzzle.mp3";
+    const feed = "https://podcasts.ox.ac.uk/feeds/b5c61a2f-a175-4574-bc2f-8331b3d5c61c/audio.xml";
+    const item = (a: string, day: string, who = "") => `<item><title>A talk</title><enclosure url="${a}" type="audio/mpeg" length="1"/>${who}<pubDate>${day}</pubDate></item>`;
+    const xml = `<?xml version="1.0"?><rss xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" version="2.0"><channel><title>The Emergent Multiverse</title><itunes:author>Oxford University</itunes:author>${item(audio.replace("probability_puzzle", "arrow_time"), "Wed, 07 Jan 2015 14:54:22 GMT", "<itunes:author>Someone Else</itunes:author>")}${item(audio, "Wed, 07 Jan 2015 14:22:23 GMT")}</channel></rss>`;
+    const html = readFileSync(join(FIX, "audio", "oxford-episode-page.html"), "utf8");
+    const pages = { [url]: { body: html, type: HTML }, [audio]: { body: readFileSync(join(FIX, "audio", "chaptered.mp3")), type: "audio/mpeg" } };
+    serve({ ...pages, [feed]: { body: xml, type: "application/rss+xml" } });
+    const got = await addSource(await tempLibrary(), url);
+    expect(got.meta.published).toBe("2015-01-07");
+    // The show's publisher is not the speaker, and another episode's author is not this one's.
+    expect(got.meta.author).toBeUndefined();
+    // A feed that won't come leaves the episode as it was.
+    serve(pages);
+    expect((await addSource(await tempLibrary(), url)).meta).toMatchObject({ title: "The Probability Puzzle", url });
+  });
+
   test("episode pages under a compound podcast path keep their own titles, audio and transcripts (F904)", async () => {
     const lib = await tempLibrary();
     const host = "https://www.spanishpodcast.org";

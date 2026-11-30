@@ -185,8 +185,10 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   /** Bumped by Try again after the session failed to start (`ore` down): starts it again. */
   const [startTry, setStartTry] = useState(0);
   const retryLoad = () => (queue ? setLoadTry : setStartTry)((n) => n + 1);
-  /** When the answer showed: a rating key right after it is the confidence key pressed twice. */
+  /** When the answer showed: the same key again right after it is the confidence key pressed twice, not a rating.
+   *  Another key is his rating, however fast (F1005: ⌘⌫ then 1 lost the 1). */
   const shownAnswerAt = useRef(0);
+  const lastKey = useRef("");
   const field = useRef<HTMLTextAreaElement>(null);
   const line = useRef<HTMLInputElement>(null);
   const sureRef = useRef<HTMLDivElement>(null);
@@ -350,6 +352,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
     if (card && card.id === entry?.id && nextUp) s.loadAhead(nextUp);
   }, [card, entry, nextUp]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => s.aside(paused), [s, paused]);
   useEffect(() => {
     if (paused) return;
     if (card && phase === "answer") (PHONE ? root.current : card.kind === "prompt" ? field.current : line.current)?.focus({ preventScroll: true });
@@ -720,6 +723,8 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   if (leave) leave.current = () => s.finish(false);
   const keyRef = useRef<(e: KeyboardEvent) => void>(() => {});
   keyRef.current = (e: KeyboardEvent) => {
+    const was = lastKey.current;
+    if (!e.repeat) lastKey.current = e.key;
     // WebKit can clear isComposing on the confirmation key; 229 still belongs to the IME.
     if (paused || under || e.isComposing || e.keyCode === 229) return;
     // A sheet over Review (its ⋯ on the phone) or a panel with its own keys (the ambience radio) is portaled out of it
@@ -811,7 +816,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
       return;
     }
     if (inTextField(e)) return;
-    if (e.repeat || Date.now() - shownAnswerAt.current < 300) return;
+    if (e.repeat || (e.key === was && Date.now() - shownAnswerAt.current < 300)) return;
     const plain = !e.metaKey && !e.ctrlKey && !e.altKey;
     if (digit !== null) {
       e.preventDefault();

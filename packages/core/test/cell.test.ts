@@ -31,6 +31,16 @@ describe("cards from a table's cell (D200)", () => {
     await expect(addCellCard(lib, id, { row: "Top-p", column: "Range", answer: "1 to 2" })).rejects.toThrow("aren’t in one row");
   });
 
+  test("a table inside a quotation or a list item gives an exercise too (F1006)", async () => {
+    const lib = await tempLibrary();
+    const { item } = await addSnippet(lib, { text: "Affinity\n\n> | Typename | Resulting Affinity |\n> |---|---|\n> | CHARACTER(20) VARCHAR(255) | TEXT |\n> > | BLOB | NONE |\n\n- A list:\n\n  | Kind | Size |\n  |---|---|\n  | REAL | 8 bytes |\n\n> Not a table: CLOB and INTEGER." });
+    const c = await addCellCard(lib, item.meta.id, { row: "CHARACTER(20) VARCHAR(255)", column: "Resulting Affinity", answer: "TEXT" });
+    expect(c.question).toBe("CHARACTER(20) VARCHAR(255) · Resulting Affinity?");
+    await addCellCard(lib, item.meta.id, { row: "BLOB", column: "Resulting Affinity", answer: "NONE" });
+    await addCellCard(lib, item.meta.id, { row: "REAL", column: "Size", answer: "8 bytes" });
+    await expect(addCellCard(lib, item.meta.id, { row: "CLOB", column: "Resulting Affinity", answer: "INTEGER" })).rejects.toThrow("aren’t in one row");
+  });
+
   test("a cell makes one exercise, and another once that one is retired", async () => {
     const { lib, id } = await source();
     const c = await addCellCard(lib, id, { row: "Top-k", column: "Range", answer: "20 to 100" });

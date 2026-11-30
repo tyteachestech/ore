@@ -1,0 +1,6 @@
+Your name is `reviewer`. Your library is the `big` test library; the phone's copy is {{phoneLibrary}}.
+
+Ports: Mac app page http://localhost:{{mac}}/ with `window.__ORE_BRIDGE = {{bridge}}`; iPhone app http://localhost:{{phone}}/; WebKit at `{{webkit}}`. Write only in `{{out}}`. Mac.
+
+## Six days of the daily session, done properly
+Review is the habit Ore exists for (docs/design/daily-session.md): a due backlog that never empties, 10 minutes to an hour a day. Play six days in order. Each day: open Home, start review, work through exercises the way he does (type an Explain answer and read its grade, type a Fact answer, rate with keys and with clicks, Later one, edit a wrong exercise from Review, open its source from Review and come back, Ask about one, undo a rating with ⌘Z, leave mid-session and come back). Vary the length: 5 minutes one day, 45 the next, one day skipped entirely. Check against the library's files: what was rated, what is due tomorrow, that new exercises are about 1 in 5 of a session, that the daily goal counts review only, that a skipped day does not punish him (D23: no streaks). Try the quick quiz window (D76) one day. Watch the end screen, the ring and the bonus lap. Time the gap from a rating to the next exercise being usable, every time.

@@ -1156,3 +1156,16 @@ for (const engine of ["chromium", "webkit"] as const)
     await until("the drag from the link opens Highlight", async () => popup.isVisible());
     await page.keyboard.press("Escape");
   }, engine);
+
+journey("collected: the Highlights count opens Collected with his highlights showing, though the group was folded (F1000)", async (page) => {
+  await openSource(page, TESTING);
+  const keeps = page.locator(".collected-chip.keep");
+  await select(page, "Each successful retrieval changes the memory itself");
+  await page.getByRole("dialog", { name: "Highlight" }).waitFor();
+  await page.keyboard.press("Enter");
+  await keeps.waitFor();
+  await keeps.click();
+  const group = page.locator(".cp-toggle", { hasText: "Highlights" });
+  await group.waitFor();
+  await until("the count he pressed shows its highlights", async () => (await group.getAttribute("aria-expanded")) === "true" && (await page.locator(".cp-row", { hasText: "Each successful retrieval" }).count()) === 1, 2000);
+});

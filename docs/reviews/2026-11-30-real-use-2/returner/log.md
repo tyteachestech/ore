@@ -1,0 +1,79 @@
+# Returner friction log
+
+December 12–14, 2026. One line per observed action wait or obstacle. Durations measure action completion/readiness, not first painted feedback; entries below 100 ms are retained for comparison. Forward clock advances simulate thinking time and are separate from measured endpoint waits. See report.md for grouped findings and exclusions.
+
+- Day 1 | Open: twelve-day return | 949 ms to usable endpoint.
+- Day 1 | Open: twelve-day return | 448 ms to usable endpoint.
+- Day 1 | Review: Start review to picker | 100 ms to usable endpoint.
+- Day 1 | Review: picker Start to first exercise | 871 ms to usable endpoint.
+- Day 1 | Open: twelve-day return | 498 ms to usable endpoint.
+- Day 1 | Review: reveal answer after absence | 59 ms to usable endpoint.
+- Day 1 | Review: Again to next exercise | 288 ms to usable endpoint.
+- Day 1 | Review: Check 2 | 81 ms to usable endpoint.
+- Day 1 | Review: Good to next exercise 2 | 177 ms to usable endpoint.
+- Day 1 | Review: Check 3 | 75 ms to usable endpoint.
+- Day 1 | Review: Good to next exercise 3 | 320 ms to usable endpoint.
+- Day 1 | Review: Check 4 | 83 ms to usable endpoint.
+- Day 1 | Review: Hard to next exercise 4 | 277 ms to usable endpoint.
+- Day 1 | Review: Check 5 | 79 ms to usable endpoint.
+- Day 1 | Review: Good to next exercise 5 | 313 ms to usable endpoint.
+- Day 1 | Review: Check 6 | 74 ms to usable endpoint.
+- Day 1 | Review: Good to next exercise 6 | 316 ms to usable endpoint.
+- Day 1 | Review: Check 7 | 80 ms to usable endpoint.
+- Day 1 | Review: Good to next exercise 7 | 315 ms to usable endpoint.
+- Day 1 | Review: Check 8 | 78 ms to usable endpoint.
+- Day 1 | Review: Good to next exercise 8 | 324 ms to usable endpoint.
+- Day 1 | Review: Check 9 | 79 ms to usable endpoint.
+- Day 1 | Review: Good to next exercise 9 | 316 ms to usable endpoint.
+- Day 1 | Review: Check 10 | 80 ms to usable endpoint.
+- Day 1 | Review: Good to next exercise 10 | 311 ms to usable endpoint.
+- Day 1 | Close: Esc to end screen | 806 ms to usable endpoint.
+- Day 1 | Close: Done to Home | 89 ms to usable endpoint.
+- Day 1 | Read: reopen unfinished EPUB | 281 ms to usable endpoint.
+- Day 2 | Open: iPhone Day 2 | 1145 ms to usable endpoint.
+- Day 2 | Review: iPhone Start picker | 102 ms to usable endpoint.
+- Day 2 | Review: iPhone picker to exercise | 213 ms to usable endpoint.
+- Day 2 | Review: phone Check 0 | 90 ms to usable endpoint.
+- Day 2 | Review: phone Good to next 0 | 128 ms to usable endpoint.
+- Day 2 | Review: phone Check 1 | 86 ms to usable endpoint.
+- Day 2 | Review: phone Good to next 1 | 123 ms to usable endpoint.
+- Day 2 | Review: phone Check 2 | 79 ms to usable endpoint.
+- Day 2 | Review: phone Good to next 2 | 128 ms to usable endpoint.
+- Day 2 | Close: phone Leave to end | 142 ms to usable endpoint.
+- Day 2 | Open: Mac Day 2 | 380 ms to usable endpoint.
+- Day 2 | Review: Mac Day 2 start | 906 ms to usable endpoint.
+- Day 2 | Review: Mac Day 2 Check 0 | 80 ms to usable endpoint.
+- Day 2 | Review: Mac Good 0 | 252 ms to usable endpoint.
+- Day 2 | Review: Mac Day 2 Check 1 | 76 ms to usable endpoint.
+- Day 2 | Review: Mac Good 1 | 315 ms to usable endpoint.
+- Day 2 | Review: Mac Day 2 Check 2 | 82 ms to usable endpoint.
+- Day 2 | Review: Mac Again 2 | 306 ms to usable endpoint.
+- Day 2 | Close: Day 2 end | 815 ms to usable endpoint.
+- Day 2 | Read: outline Why it works | 370 ms to usable endpoint.
+- Day 2 | Read: reopen saved reading position | 252 ms to usable endpoint.
+- Day 2 | Read: extra Highlights expansion | 21 ms to usable endpoint.
+- Day 2 | Read: Highlights chip repeat | 402 ms to usable endpoint.
+- Day 2 | Read | Find my saved highlights: 2 Highlights opened Collected with Highlights still folded; required one additional click. Reproduced after reload/reopen (2/2). Source ignores the clicked category; the chip should reveal its named passages.
+- Day 3 | Open: Mac Day 3 | 481 ms to usable endpoint.
+- Day 3 | Review: Day 3 queue check | 1413 ms to usable endpoint.
+- Day 3 | Read/manage: Archive Piano | 112 ms to usable endpoint.
+- Day 3 | Review: Day 3 queue check | 1379 ms to usable endpoint.
+- Day 3 | Read/manage: Undo Archive Piano | 41 ms to usable endpoint.
+- Day 3 | Review: Day 3 queue check | 1378 ms to usable endpoint.
+- Day 3 | Review: Mac Day 3 Check 0 | 71 ms to usable endpoint.
+- Day 3 | Review: Mac Good 0 | 509 ms to usable endpoint.
+- Day 3 | Review: Mac Day 3 Check 1 | 53 ms to usable endpoint.
+- Day 3 | Review: Mac Good 1 | 414 ms to usable endpoint.
+- Day 3 | Review: Mac Day 3 Check 2 | 62 ms to usable endpoint.
+- Day 3 | Review: Mac Again 2 | 201 ms to usable endpoint.
+- Day 3 | Close: Day 3 end | 803 ms to usable endpoint.
+
+- Day 1 | Open | Wanted to resume a long book halfway through: supplied seed has 238 short sources, largest 4,350 bytes, and the chosen EPUB had no saved note/place. Established a fresh note and later reading place through the app; test limitation, not a product finding.
+- Day 1 | Read | Existing prequestion error was visible on the chosen EPUB (Couldn’t write prequestions / Try again); did not retry or classify its cause. Reading remained available.
+- Day 2 | Open / Review | Wanted phone work to carry onto Mac: separate phone copy had none of Day 1 Mac's reviews. Phone saved 3:44.242; Mac still started at zero for its own day. Setup has no shared sync path, so no sync regression claimed.
+- Day 2 | Read | Outline button was in the DOM but its rail was not hovered; automation click waited 8 s. Hovering the visible rail then jumping worked (370 ms). Excluded automation mistake; no new learner finding.
+- Day 2 | Read | Saved passage position reopened at 992 px after leaving at 993 px; note text retained. No lost reading place observed.
+- Day 3 | Review | Opening Review for before/archive/Undo checks took 1,413 / 1,379 / 1,378 ms to the first exercise. Initial paint was not timed separately; cannot claim the entire wait was silent.
+- Day 3 | Manage skills | Archive queue retained one AI/Piano exercise. Reading D173 and its saved skills explained it: only exercises belonging entirely to archived skills leave review. Correct behavior; no misleading on-screen assertion observed.
+- Day 3 | Manage skills | Simulated archive save failure showed its exact reason and left Piano available; fault cleared. Deliberate recovery check, not spontaneous data loss.
+- Day 3 | Read | Day 1 source note and Day 2 position survived again. Both active and initially orphaned test connections were closed at completion.

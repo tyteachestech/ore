@@ -147,6 +147,23 @@ try {
     return n;
   });
   if (ink < 300) problems.push(`a scan's Original page drew ${ink} dark pixels: its JPEG 2000 images didn't decode`);
+  // Finish with the source note open (F1004): only the built app showed it. The journeys' dev
+  // build runs every effect twice as a screen mounts (React's strict mode), which gave the recall box the last word.
+  at = "Finish with the note open";
+  await page.getByRole("button", { name: /^All sources/ }).click();
+  await page.locator(".row", { hasText: "The Testing Effect" }).first().click();
+  await page.locator(".doc-head").waitFor();
+  await page.getByRole("tab", { name: "Source note" }).click();
+  const note = page.locator(".mynotes .ProseMirror");
+  await note.click();
+  await page.keyboard.type("A line in the note.");
+  for (let n = 0; n < 3 && (await page.evaluate(() => !!document.activeElement?.closest(".mynotes"))); n++) await page.keyboard.press("Escape");
+  await page.keyboard.press("Shift+Meta+Enter");
+  const recall = page.getByLabel("Free recall");
+  await recall.waitFor();
+  await page.waitForTimeout(600);
+  await page.keyboard.type("Recall practice helps.");
+  if ((await recall.inputValue()) !== "Recall practice helps.") problems.push(`Finish with the source note open left the caret out of Free recall: it holds “${await recall.inputValue()}”`);
 } catch (e) {
   problems.push(`the walk broke at ${at}: ${(e as Error).message.split("\n")[0]} (${await shown?.().catch(() => "the page is gone")})`);
 } finally {

@@ -1853,3 +1853,106 @@ journey("diagram: a diagram block copied from one note and pasted into another b
   const pasted = page.locator('.note-editor .note-diagram[aria-label="Diagram story-shape, click to edit"]');
   await until("the pasted block shows the drawing, not an empty one", async () => (await pasted.locator(".note-diagram-view > svg").count()) === 1, 6000);
 });
+
+journey("diagram: a big map copied and pasted lands at once, not after seconds (F992)", async (page) => {
+  await openDone(page, "The Story Spine");
+  await drawNew(page);
+  const draw = page.locator(".diagram .draw");
+  await draw.focus();
+  // 208 boxes in a tree, as the tester's map: each line a link.
+  const links = Array.from({ length: 207 }, (_, i) => `N${Math.floor(i / 3)} -> N${i + 1}`).join("\n");
+  const fire = (kind: "copy" | "paste", text = "") =>
+    page.evaluate(([k, t]) => {
+      const dt = new DataTransfer();
+      if (t) dt.setData("text/plain", t);
+      document.dispatchEvent(new ClipboardEvent(k, { clipboardData: dt, bubbles: true, cancelable: true }));
+      return dt.getData("text/plain");
+    }, [kind, text] as const);
+  const shapes = () => page.locator(".diagram .draw-canvas > g > *").count();
+  await fire("paste", links);
+  await until("the map is drawn", async () => (await shapes()) > 400, 15000);
+  const before = await shapes();
+  await draw.focus();
+  await page.keyboard.press("Meta+a");
+  const copied = await fire("copy");
+  if (copied.length < 10000) throw new Error("the copy holds no map");
+  // Timed in the page: from the paste to the frame after it, when the copies are on screen.
+  const ms = await page.evaluate(async (t) => {
+    const at = performance.now();
+    const dt = new DataTransfer();
+    dt.setData("text/plain", t);
+    document.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
+    await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+    return performance.now() - at;
+  }, copied);
+  await until("the copies are drawn", async () => (await shapes()) > before * 1.8, 20000);
+  if (ms > 2000) throw new Error(`pasting ${before} drawn shapes took ${Math.round(ms)} ms`);
+  await page.keyboard.press("Escape");
+});
+
+journey("source note: a save that fails offers Try again, and pressing it saves his words without leaving the note (F999)", async (page) => {
+  type W = { __ORE_FAIL?: object };
+  const item = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === AGENTS)!.id;
+  const { text: was } = (await ore("notes", item)) as { text: string };
+  await openSource(page, AGENTS);
+  await page.getByRole("tab", { name: "Source note" }).click();
+  const note = page.getByRole("textbox", { name: "Source note", exact: true });
+  await until("the note takes the caret", async () => (await note.click({ position: { x: 8, y: 8 } }), await note.evaluate((e) => e.contains(document.activeElement))));
+  try {
+    await page.evaluate(() => void ((window as unknown as W).__ORE_FAIL = { notes: "The disk is full." }));
+    await page.keyboard.press("Meta+ArrowDown");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("Kept through a failed save.");
+    const toast = page.locator(".toast").filter({ hasText: "Notes not saved: The disk is full." });
+    await toast.last().waitFor();
+    // It keeps failing as he types on: one toast, not one a pause.
+    await page.keyboard.type(" And more.");
+    await page.waitForTimeout(1500);
+    if ((await toast.count()) !== 1) throw new Error(`${await toast.count()} toasts say the note isn't saved`);
+    await page.evaluate(() => void ((window as unknown as W).__ORE_FAIL = {}));
+    await toast.getByRole("button", { name: "Try again" }).click();
+    await until("his words are in the note's file", async () => ((await ore("notes", item)) as { text: string }).text.includes("Kept through a failed save. And more."), 6000);
+    await toast.waitFor({ state: "detached" });
+    // A failure he does not answer: the next save that lands takes its toast away.
+    await page.evaluate(() => void ((window as unknown as W).__ORE_FAIL = { notes: "The disk is full." }));
+    await note.click({ position: { x: 8, y: 8 } });
+    await page.keyboard.press("Meta+ArrowDown");
+    await page.keyboard.type(" Third.");
+    await toast.waitFor();
+    await page.evaluate(() => void ((window as unknown as W).__ORE_FAIL = {}));
+    await page.keyboard.type(" Fourth.");
+    await toast.waitFor({ state: "detached" });
+    await until("the later words are in the file too", async () => ((await ore("notes", item)) as { text: string }).text.includes("Third. Fourth."), 6000);
+  } finally {
+    await page.evaluate(() => void ((window as unknown as W).__ORE_FAIL = {}));
+    await page.keyboard.press("Escape");
+    await ore("notes", item, `--set=${was}`);
+  }
+});
+
+journey("source note: words whose save failed are still there after the app is opened again, and are saved then (F1013)", async (page) => {
+  type W = { __ORE_FAIL?: object };
+  const item = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === TESTING)!.id;
+  const { text: was } = (await ore("notes", item)) as { text: string };
+  await openSource(page, TESTING);
+  await page.getByRole("tab", { name: "Source note" }).click();
+  const note = page.getByRole("textbox", { name: "Source note", exact: true });
+  await until("the note takes the caret", async () => (await note.click({ position: { x: 8, y: 8 } }), await note.evaluate((e) => e.contains(document.activeElement))));
+  try {
+    await page.evaluate(() => void ((window as unknown as W).__ORE_FAIL = { notes: "Disk is full" }));
+    await page.keyboard.press("Meta+ArrowDown");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("Written while the disk was full.");
+    await page.locator(".toast").filter({ hasText: "Notes not saved: Disk is full" }).last().waitFor();
+    // The app closed and opened again (the failure gone with it): the words come back and reach the file.
+    await page.reload();
+    await page.locator(".side-item").first().waitFor();
+    await openSource(page, TESTING);
+    await page.getByRole("tab", { name: "Source note" }).click();
+    await until("the words are in the note again", async () => ((await note.textContent()) ?? "").includes("Written while the disk was full."), 6000);
+    await until("and in the note's file", async () => ((await ore("notes", item)) as { text: string }).text.includes("Written while the disk was full."), 6000);
+  } finally {
+    await page.evaluate(() => void ((window as unknown as W).__ORE_FAIL = {}));
+    await ore("notes", item, `--set=${was}`);
+  }
+});

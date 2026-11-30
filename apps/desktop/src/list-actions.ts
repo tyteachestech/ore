@@ -282,7 +282,16 @@ export function skillActions(env: Lists) {
   const renameCollection = (from: string, to: string): Promise<boolean> => {
     const v = tidyCollection(to);
     if (!v || v === from || isOther(v)) return Promise.resolve(true);
-    return arrange(`Renamed collection “${from}” to “${v}”`, whole().map((g) => (g.collection === from ? { ...g, collection: v } : g)));
+    // Its own step, not a whole layout put back: Undo names this collection back in the layout as it stands (read
+    // again, so a rename or a move made since stays), where the layout from before it took later steps with it
+    // (F1011). Written in turn with the other layout writes (`key`).
+    const name = (l: SkillLayout, on: boolean) => l.map((g) => (g.collection === (on ? from : v) ? { ...g, collection: on ? v : from } : g));
+    return env.skillChange({
+      message: `Renamed collection “${from}” to “${v}”`,
+      key: "sidebar layout",
+      show: (on) => env.setSkills((all) => all.map((s) => (s.collection === (on ? from : v) ? { ...s, collection: on ? v : from } : s))),
+      write: async (on) => ore("skills", "arrange", JSON.stringify(name(layoutOf(skillGroups((await ore<Skill[] | undefined>("skills")) ?? env.skills)), on))),
+    });
   };
 
   /** Writes a skill's importance or archived flag (D173) at once, then saves through `ore`. */

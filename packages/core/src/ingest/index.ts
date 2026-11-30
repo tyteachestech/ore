@@ -283,7 +283,9 @@ async function asEpisode(html: string, base: string, page: NewItem, opts: AddOpt
     const language = (await import("./audio.ts")).pageAudioLanguage(html) ?? opts.language;
     const title = (await import("./web.ts")).episodeHeading(html, base, page.title);
     const ep = await fromBytes(await readCapped(res), kind, title, page.url, page.url, { ...opts, language });
-    return { ...ep, title, author: page.author, published: page.published, page: html };
+    // What the page leaves out, the show's feed it links may say (F987).
+    const feed = page.author && page.published ? {} : await (await import("./audio.ts")).feedFacts(html, base, audio);
+    return { ...ep, title, author: page.author ?? feed.author, published: page.published ?? feed.published, page: html };
   } catch (e) {
     if (!hasText(page.body) || opts.episode) throw e;
     return null;

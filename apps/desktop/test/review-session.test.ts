@@ -264,17 +264,33 @@ test("the last rating ends the session on the end screen, and ⌘Z there opens i
   expect(t.closed).toBe(1);
 });
 
-test("Esc while a rating saves does nothing; after it, the session ends once and closes", async () => {
+test("Leave or Esc while a rating saves waits for the save, then ends the session once: the press is not lost (F1012)", async () => {
   const t = await open({ slow: ["review"] });
   void t.rate("a");
   await tick();
   await t.s.finish(false);
+  await t.s.finish(false);
   expect(t.wrote("session end")).toEqual([]);
   t.waiting[0]!.land();
   await tick();
-  await t.s.finish(false);
+  await tick();
+  expect(t.wrote("review")).toHaveLength(1);
   expect(t.wrote("session end")).toEqual(["session end S1"]);
   expect([t.closed, t.s.end]).toEqual([1, null]);
+  // Pressed again after it has ended: nothing more.
+  await t.s.finish(false);
+  expect(t.wrote("session end")).toEqual(["session end S1"]);
+
+  // The Leave button asks for the end screen: it shows once the rating has saved.
+  const u = await open({ slow: ["review"] });
+  void u.rate("a");
+  await tick();
+  await u.s.finish();
+  u.waiting[0]!.land();
+  await tick();
+  await tick();
+  expect(u.wrote("session end")).toEqual(["session end S1"]);
+  expect(u.s.end).not.toBeNull();
 });
 
 test("closed mid-save (a click away from the quick quiz): the session ends by its id, the rating still lands, and its ⌘Z then only changes the log", async () => {
@@ -414,6 +430,51 @@ test("a goal that closes on a miss gets one likely recall first (D177); the quic
   await tick();
   expect(q.wrote("session end")).toEqual(["session end S1"]);
   expect(q.s.end).not.toBeNull();
+});
+
+test("the rating that ends a session never shows the next exercise first: the quick quiz at its goal, two minutes at their end (F997)", async () => {
+  const q = await open({ today: today({ goal_ms: 1 }), quick: true });
+  q.s.clock(5000);
+  await q.rate("a");
+  await tick();
+  expect(q.s.end).not.toBeNull();
+  // The exercise he just rated stayed the one on screen while the ending was fetched: the queue never moved on.
+  expect(q.ids()![0]).toBe("a");
+  // A rating that does not end it moves on as ever.
+  const on = await open({ quick: true });
+  on.s.clock(5000);
+  await on.rate("a");
+  expect(on.ids()![0]).toBe("b");
+});
+
+test("a queue held by the rating that ended the session is dropped when that rating is taken back: the next rating's own queue shows, its miss coming back", async () => {
+  const q = await open({ today: today({ goal_ms: 3000 }), quick: true });
+  q.s.clock(5000);
+  await q.rate("a");
+  await tick();
+  expect(q.s.end).not.toBeNull();
+  await q.steps[0]!.undo!();
+  expect(q.ids()).toEqual(["a", "b", "c"]);
+  // Rated again, faster and as a miss: the goal stays open, and the miss is due again in this session.
+  q.s.clock(1000);
+  await q.rate("a", 1);
+  await tick();
+  expect(q.s.end).toBeNull();
+  expect(q.ids()).toContain("a");
+  expect(q.ids()[0]).not.toBe("a");
+});
+
+test("Leave pressed while a rating saves is let go when that save fails: the exercise stays, to rate again", async () => {
+  const t = await open({ slow: ["review"] });
+  const rating = t.s.rate({ card: card("a"), rating: 3, answer: "", grade: null, inHead: false, noteSeen: true, saved: () => {} });
+  await tick();
+  await t.s.finish(false);
+  t.waiting[0]!.fail("The library is locked.");
+  await rating;
+  await tick();
+  expect(t.wrote("session end")).toEqual([]);
+  expect(t.closed).toBe(0);
+  expect(t.ids()).toEqual(["a", "b", "c"]);
 });
 
 test("a two-minute session ends itself at the rating that passes two minutes, after one likely recall if that was a miss (D365)", async () => {
@@ -592,6 +653,36 @@ test("a session that can't be opened again after an end-screen Undo still takes 
   expect(ratings[1]).not.toContain("--session=");
   expect(t.s.done).toBe(1);
   t.stop(); t.s.gone();
+});
+
+test("time in a source opened from Review is reading, not review: two minutes there add nothing to the exercise's clock (F996)", async () => {
+  const t = await open();
+  const real = Date.now;
+  let now = real();
+  Date.now = () => now;
+  try {
+    t.s.clock();
+    now += 19_000;
+    t.s.aside(true); // Open in source: Review is paused under the Reader
+    now += 120_000;
+    t.s.aside(false); // Back to Review
+    now += 1_000;
+    await t.rate("a");
+    expect(t.wrote("review")[0]).toContain("--elapsed-ms=20000");
+    // The window hidden and shown again while he reads the source never restarts the clock.
+    t.s.clock();
+    t.s.aside(true);
+    t.s.away(true);
+    now += 60_000;
+    t.s.away(false);
+    now += 60_000;
+    t.s.aside(false);
+    now += 3_000;
+    await t.rate("b");
+    expect(t.wrote("review")[1]).toContain("--elapsed-ms=3000");
+  } finally {
+    Date.now = real;
+  }
 });
 
 test("time with Ore out of sight is not review time: an hour in the background adds nothing to the exercise's clock (F730)", async () => {

@@ -13,7 +13,8 @@ import { localDay } from "../../../packages/core/src/ids";
  *  (a selection he dropped with Esc). */
 /** `show`: the toast's one action: Show on a result, Try again on an error. */
 /** `stay`: an error toast that stays until its Try again is pressed or its × dismisses it, for a failure only that toast can recover. */
-/** `slot`: one toast at a time for it; a new one takes the place of the one showing (a retry that failed again). */
+/** `slot`: one toast at a time for it; a new one takes the place of the one showing (a retry that failed again),
+ *  and a quiet one takes it away (what failed has since been saved). */
 export type Notify = (message: string, kind?: "info" | "error" | "progress" | "quiet", undo?: () => Promise<unknown>, redo?: () => Promise<unknown>, show?: () => void, stay?: boolean, slot?: string) => Forget;
 /** What `notify` returns: call it to take the step off the history; `undo()` takes the step back as ⌘Z would
  *  (a screen's own Undo button), so it can be redone and a failure is reported the same way. `hold(write)`: the

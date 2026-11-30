@@ -1,0 +1,6 @@
+Your name is `breaker`. Your library is the `seed` test library; the phone's copy is {{phoneLibrary}}.
+
+Ports: Mac app page http://localhost:{{mac}}/ with `window.__ORE_BRIDGE = {{bridge}}`; iPhone app http://localhost:{{phone}}/; WebKit at `{{webkit}}`. Write only in `{{out}}`. Mac.
+
+## A bad day: things fail while he works
+Play three ordinary days (review, read, highlight, note, add a source, ask the tutor), but each day things go wrong the way they do in real life, using `__ORE_FAIL`, `__ORE_SLOW` and `__ORE_HOLD` on one command at a time: the disk is full on a save, `ore` is slow (3 s) on a rating, a highlight write fails, an add fails halfway, the AI is down for a grade and for the tutor, the library is read again mid-typing, he presses the same key twice during a slow save, he closes the pane or reloads (quits) during a save, he presses ⌘Z during a slow write. For each: does the screen say what happened in plain words and what to do next, is there a Try again, is what he typed still there, does the file hold either the old or the new state whole (never half), does ⌘Z still take back the right step afterwards. Round 2's noter found a failed note save with no way to retry: look for the same gap on every other kind of save.

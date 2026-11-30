@@ -1,0 +1,34 @@
+{
+ "testers": [
+  {
+   "name": "reviewer",
+   "seed": "big"
+  },
+  {
+   "name": "noter",
+   "seed": "seed"
+  },
+  {
+   "name": "importer2",
+   "seed": "init"
+  },
+  {
+   "name": "phone",
+   "seed": "big"
+  },
+  {
+   "name": "switcher",
+   "seed": "seed"
+  },
+  {
+   "name": "returner",
+   "seed": "big"
+  }
+ ],
+ "bridge": {
+  "ORE_MOCK_REAL_AI": "1",
+  "ORE_MOCK_ENRICH": "1",
+  "ORE_AI": "codex",
+  "ORE_BRIDGE_PAGE_CLOCK": "1"
+ }
+}

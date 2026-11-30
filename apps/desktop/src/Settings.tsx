@@ -329,7 +329,7 @@ export function Settings({ section: initial, onClose, notify }: { section?: Sect
                     >
                       <Seg
                         label="AI provider"
-                        value={data.ai}
+                        value={running(data)}
                         options={VENDORS}
                         disabled={!!data.ai_env}
                         onChange={(v) => void setVendor(v as Vendor)}
@@ -342,7 +342,7 @@ export function Settings({ section: initial, onClose, notify }: { section?: Sect
                       <SelectMenu
                         label="Model"
                         value={data.model}
-                        options={modelOptions(data, models[data.ai] ?? null)}
+                        options={modelOptions(data, models[running(data)] ?? null)}
                         disabled={!!data.model_env}
                         onChange={(v) => void setModel(v)}
                       />
@@ -576,9 +576,12 @@ export function Row({ title, text, htmlFor, children }: { title: string; text?: 
 
 /** "After ___, I review." Enter or clicking away saves, Esc keeps what was there (D211). */
 export function PlanField({ plan, onSave }: { plan: string; onSave: (v: string) => Promise<boolean> }) {
-  const [text, setText] = useState(plan);
-  // While his words save, the saved cue moving under them (shown at once, put back on a failure) leaves them be;
-  // a save that failed (and said why) keeps them, to try again (D211).
+  const [text, show] = useState(plan);
+  /** What the field holds now, for a save that lands later: words typed since it started are his, and stay. */
+  const shown = useRef(plan);
+  const setText = (t: string) => ((shown.current = t), show(t));
+  // While his words save, or he types, the saved cue moving under them (shown at once, put back on a failure)
+  // leaves them be; a save that failed (and said why) keeps them, to try again (D211).
   const kept = useRef<string | null>(null);
   const latest = useRef(plan);
   latest.current = plan;
@@ -586,6 +589,8 @@ export function PlanField({ plan, onSave }: { plan: string; onSave: (v: string) 
   const save = (v: string) => {
     kept.current = v;
     void onSave(v).then((ok) => {
+      // He has typed since: an earlier save landing never puts older words over them (F1003).
+      if (shown.current !== v) return;
       // A failure keeps his words until he types again; the saved plan put back arrives after this.
       if (!ok) return setText(v);
       kept.current = null;
@@ -610,7 +615,7 @@ export function PlanField({ plan, onSave }: { plan: string; onSave: (v: string) 
         placeholder="my morning coffee"
         maxLength={80}
         value={text}
-        onChange={(e) => ((kept.current = null), setText(e.target.value))}
+        onChange={(e) => ((kept.current = e.target.value), setText(e.target.value))}
         // Clicking away saves it, as Enter does (D211).
         onFocus={() => (settled.current = false)}
         onBlur={() => {
@@ -619,6 +624,7 @@ export function PlanField({ plan, onSave }: { plan: string; onSave: (v: string) 
           const v = text.trim().replace(/[.,;]+$/, "");
           setText(v);
           if (v !== plan) save(v);
+          else kept.current = null;
         }}
         onKeyDown={(e) => {
           if (e.key === "Enter") {
@@ -626,6 +632,7 @@ export function PlanField({ plan, onSave }: { plan: string; onSave: (v: string) 
             const v = text.trim().replace(/[.,;]+$/, "");
             setText(v);
             if (v !== plan) save(v);
+            else kept.current = null;
             settled.current = true;
             done(e.currentTarget);
           } else if (e.key === "Escape") {
@@ -646,9 +653,12 @@ export function PlanField({ plan, onSave }: { plan: string; onSave: (v: string) 
 const REMINDERS = ["", ...TIMES].map((t) => ({ id: t, label: t ? clock(t) : "Off" }));
 
 /** The saved model always shows, by its name once the list has come back. "" with no name is Codex's default. */
+/** The AI that runs: the one ORE_AI forces, else the saved one. `model` is saved for it, so Model lists its models
+ *  (F1002: listed for the saved one, a pick wrote Claude's "haiku" as Codex's model). */
+const running = (data: Data): Vendor => VENDORS.find((v) => v.id === data.ai_env)?.id ?? data.ai;
 function modelOptions(data: Data, list: Model[] | null): Model[] {
   if (list?.some((m) => m.id === data.model)) return list;
-  const saved = { id: data.model, label: data.model || (data.ai === "codex" ? "Codex default" : "Sonnet") };
+  const saved = { id: data.model, label: data.model || (running(data) === "codex" ? "Codex default" : "Sonnet") };
   return [saved, ...(list ?? [])];
 }
 

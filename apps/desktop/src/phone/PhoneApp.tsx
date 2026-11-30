@@ -831,8 +831,10 @@ export function PhoneApp() {
 
   /** Sources a note's link left, newest last: Back returns to each one's note (Codex UX sweep 9), as iOS pushes. */
   const backTo = useRef<string[]>([]);
+  /** The skill whose note a link left: the last Back out of the sources opens it again (F1001). */
+  const backToSkillNote = useRef<string | null>(null);
   const open = (id: string, at?: string, fromLink = false) => {
-    if (!fromLink) backTo.current = [];
+    if (!fromLink) (backTo.current = []), (backToSkillNote.current = null);
     // A source he opens himself is never held back, the saved one included.
     setStartKnown(true);
     setJumpTo(at);
@@ -887,14 +889,17 @@ export function PhoneApp() {
   // From a source's note, Back comes back to it; a Linked from row (`note`) opens the note it quotes.
   const openLink = (t: { kind: "item" | "skill"; id: string }, note = false) => {
     const from = noting && openId && openId !== t.id ? openId : null;
+    const fromSkillNote = skillNote && !openId ? skill : null;
     setSkillNote(false);
     setNoting(false);
     if (t.kind === "item") {
       open(t.id, undefined, true);
       if (from) backTo.current.push(from);
+      if (fromSkillNote) backToSkillNote.current = fromSkillNote;
       if (note) (setSide("note"), setNoting(true));
     } else {
       backTo.current = [];
+      backToSkillNote.current = null;
       setOpenId(null);
       setSkill(t.id);
       // A Linked from row quoting a skill's note opens that note (Codex UX sweep 9).
@@ -905,7 +910,12 @@ export function PhoneApp() {
    *  to a note is a step inside the source's screen (`stay`): it stays, the earlier source in place of this one. */
   const backFromSource = () => {
     const prev = backTo.current.pop();
-    if (!prev) return setOpenId(null);
+    if (!prev) {
+      const note = backToSkillNote.current;
+      backToSkillNote.current = null;
+      if (note) (setSkill(note), setSkillNote(true));
+      return setOpenId(null);
+    }
     open(prev, undefined, true);
     setSide("note");
     setNoting(true);
@@ -1149,6 +1159,11 @@ export function PhoneApp() {
   // A skill gone from the library (deleted on the Mac) closes its page and note, as a gone source does.
   const skillGone = loaded && !!skill && !skillOf;
   useEffect(() => void (skillGone && (setSkill(null), setSkillNote(false))), [skillGone]);
+  // However a source was left (Back, archived or deleted from its menu, an error's way out): no note waits behind
+  // the next one he opens.
+  useEffect(() => {
+    if (!openId) (backTo.current = []), (backToSkillNote.current = null);
+  }, [openId]);
   // A course archived or gone (on the Mac) closes its screen.
   const courseGone = loaded && !!course && !courseOf.length;
   useEffect(() => void (courseGone && setCourse(null)), [courseGone]);
@@ -1449,6 +1464,7 @@ export function PhoneApp() {
           ]}
           recent={[...(items ?? [])].sort((a, b) => touched(b).localeCompare(touched(a))).slice(0, 8)}
           items={items ?? []}
+          loading={!items}
           skills={skills}
           skill={null}
           onSkill={(id) => setSkill(id)}

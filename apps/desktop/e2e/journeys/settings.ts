@@ -487,3 +487,53 @@ journey("Settings: one job gets its own AI from one menu, saved in skills.yaml; 
   await page.keyboard.press("Escape");
   await settled(page);
 });
+
+journey("Settings: with the AI forced by ORE_AI, Model lists that AI's models, not the saved provider's (F1002)", async (page) => {
+  // The library says Claude; the app's environment says Codex, so Codex is what runs and what a model is saved for.
+  type W = { __ORE_EDIT: Record<string, (j: unknown) => unknown> };
+  await page.evaluate(() => ((window as unknown as W).__ORE_EDIT = { settings: (j) => ({ ...(j as object), ai: "claude", ai_env: "codex", model: "" }) }));
+  const settings = page.getByRole("dialog", { name: "Settings" });
+  try {
+    await page.keyboard.press("Meta+Comma");
+    await settings.getByRole("tab", { name: "AI" }).click();
+    const model = settings.getByRole("button", { name: "Model", exact: true });
+    await model.waitFor();
+    await until("the provider shown is the one that runs", async () => (await settings.getByRole("radio", { name: "ChatGPT" }).getAttribute("aria-checked")) === "true", 3000);
+    await model.click();
+    const menu = page.getByRole("menu");
+    await menu.waitFor();
+    const names = await menu.getByRole("menuitemradio").allInnerTexts();
+    const claudes = names.filter((n) => /Sonnet|Opus|Haiku|Fable/.test(n));
+    if (claudes.length) throw new Error(`Model offers ${claudes.join(", ")} while Codex runs: picking one breaks the next AI reply`);
+    await page.keyboard.press("Escape");
+  } finally {
+    await page.evaluate(() => ((window as unknown as W).__ORE_EDIT = {}));
+    await page.keyboard.press("Escape");
+  }
+  await settled(page);
+});
+
+journey("Settings: words typed in When you review while an earlier save is still going stay when that save lands (F1003)", async (page) => {
+  const was = (await ore("today")) as { plan: string };
+  type W = { __ORE_SLOW: Record<string, number> };
+  try {
+    await page.keyboard.press("Meta+Comma");
+    await page.getByRole("tab", { name: "Review" }).click();
+    const field = page.getByLabel("After what do you review?");
+    await page.evaluate(() => ((window as unknown as W).__ORE_SLOW = { goal: 1500 }));
+    await field.fill("breakfast");
+    await field.press("Enter");
+    await field.click();
+    await field.fill("walking the dog");
+    await until("the first save is written", async () => ((await ore("today")) as { plan: string }).plan === "breakfast", 6000);
+    await page.waitForTimeout(2000); // its answer reaches the page 1.5 s after the write
+    if ((await field.inputValue()) !== "walking the dog") throw new Error(`the field went back to “${await field.inputValue()}”: the words he typed since are lost`);
+    await page.evaluate(() => ((window as unknown as W).__ORE_SLOW = {}));
+    await field.press("Enter");
+    await until("his newer words save", async () => ((await ore("today")) as { plan: string }).plan === "walking the dog", 6000);
+  } finally {
+    await page.evaluate(() => ((window as unknown as W).__ORE_SLOW = {}));
+    await page.keyboard.press("Escape");
+    await ore("goal", "--plan", was.plan);
+  }
+});

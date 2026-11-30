@@ -9,10 +9,36 @@ journey("prequestion: a guess typed but not stored is still there when he comes 
   if (!(await line.isVisible())) await page.locator(".preq-head").click();
   await page.locator(".preq-q").filter({ hasText: q }).click();
   await line.fill(guess);
-  await openSource(page, TESTING);
+  // Quit mid-line (a click away would store it, D211): the draft waits for him.
+  await page.reload();
+  await page.locator(".side-item").first().waitFor();
   await openSource(page, AGENTS);
+  if (!(await line.isVisible())) await page.locator(".preq-q").filter({ hasText: q }).click();
   await until("the guess is back in its line", async () => (await line.isVisible()) && (await line.inputValue()) === guess);
   if (await page.locator(".preq-row.done").filter({ hasText: q }).count()) throw new Error("the draft was marked answered");
+});
+
+journey("prequestion: a guess typed and then a click into the text stores it, as Enter does; Esc still drops it (F1010, D211)", async (page) => {
+  const q = "When is an agent the wrong choice?";
+  const guess = `When the steps never change (${Date.now() % 100000})`;
+  const before = async () => {
+    const item = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === AGENTS)!;
+    return ((await ore("show", item.id)) as { prequestions?: { q: string; before?: string }[] }).prequestions?.find((p) => p.q === q)?.before;
+  };
+  await openSource(page, AGENTS);
+  const line = page.getByRole("textbox", { name: q });
+  if (!(await line.isVisible())) await page.locator(".preq-head").click();
+  const was = await before();
+  await page.locator(".preq-q").filter({ hasText: q }).click();
+  await line.fill("a guess he throws away");
+  await line.press("Escape");
+  await page.waitForTimeout(400);
+  if ((await before()) !== was) throw new Error("Esc stored the guess it should drop");
+  await page.locator(".preq-q").filter({ hasText: q }).click();
+  await line.fill(guess);
+  await page.locator(".doc p").first().click();
+  await until("the guess is stored in the source", async () => (await before()) === guess, 4000);
+  await page.locator(".preq-row.done").filter({ hasText: q }).waitFor();
 });
 
 journey("prequestions stay in reach: once he has started a source, Reading for lists them from anywhere in it and Enter goes back to the block (D179)", async (page) => {
@@ -490,4 +516,28 @@ journey("finish: feedback on the recall starts once the quiz's answers are saved
   if (!answers.length) throw new Error("no quiz answer was saved");
   if (feedback < answers.at(-1)!) throw new Error(`the recall's feedback started before the quiz's last answer was saved: ${calls.map((c) => JSON.parse(c).args.slice(0, 3).join(" ")).join(" | ")}`);
   await page.getByRole("button", { name: "Keep reading", exact: true }).click();
+});
+
+journey("finish: with the source note open, Finish puts the caret in Free recall, so what he types lands there (F1004)", async (page) => {
+  const title = "Recall with the note open";
+  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByLabel("Link, file path or text").fill(`# ${title}\n\nA page finished with its note open beside it.`);
+  await page.keyboard.press("Enter");
+  await page.locator(".doc").getByText("A page finished with its note open").waitFor();
+  const note = page.locator(".mynotes .ProseMirror");
+  if (!(await note.waitFor({ timeout: 1500 }).then(() => true, () => false))) {
+    await page.locator(".doc").click({ position: { x: 5, y: 5 } });
+    await page.keyboard.press("n");
+  }
+  await note.waitFor();
+  await note.click();
+  await page.keyboard.type("A line in the note.");
+  // Esc leaves the line, then the note: focus is the source's, the note still open beside it.
+  for (let n = 0; n < 3 && (await page.evaluate(() => !!document.activeElement?.closest(".mynotes"))); n++) await page.keyboard.press("Escape");
+  await page.keyboard.press("Shift+Meta+Enter");
+  const box = page.getByLabel("Free recall");
+  await box.waitFor();
+  await page.waitForTimeout(600); // the note's panel leaving took focus back a moment after the box had it
+  await page.keyboard.type("Recall practice helps me explain ideas.");
+  if ((await box.inputValue()) !== "Recall practice helps me explain ideas.") throw new Error(`Free recall holds “${await box.inputValue()}”: his typing went to ${await page.evaluate(() => document.activeElement?.className || document.activeElement?.tagName)}`);
 });
