@@ -34,7 +34,7 @@ import { inTextField, is, isLoose, label, useKeymap } from "./keys";
 import { wayBack } from "./way-back";
 import { bigger, keepPlace, placeAt, placeHeld, placeOf, slabOfPlace, smaller, toPlace } from "./reading";
 import { afterPaint, slicesFor } from "./pace";
-import { enter, fill, rectOf, reveal as layOut, tend, tending, wanted } from "./slabs";
+import { ask as drawNext, drawn as slabDrawn, enter, fill, rectOf, reveal as layOut, isParked, slabAt, slabsIn, tend, tending, wanted, holding as drawHeld } from "./slabs";
 import { againIn, define, lookable, wordAt } from "./lookup";
 import { Explain } from "./Explain";
 import { citeQuote, citeSources, copyCited, type Cited } from "./cite";
@@ -551,7 +551,7 @@ const Chunk = memo(function Chunk({ md, video, dir, cells }: { md: string; video
 /** One slice of the text in its slab (slabs.ts): a shell that holds the slice's height from the start, so the page
  *  has its whole length at once, and the slice drawn in it when its turn comes (`full`). Far from the view it is
  *  parked, and nothing of it is laid out. */
-const Slab = memo(function Slab({ n, full, md, video, dir, cells }: { n: number; full: boolean; md: string; video: boolean; dir: string; cells?: boolean }) {
+const Slab = memo(function Slab({ n, full, md, from, video, dir, cells }: { n: number; full: boolean; md: string; from: number; video: boolean; dir: string; cells?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (ref.current) enter(ref.current, md.length);
@@ -560,7 +560,8 @@ const Slab = memo(function Slab({ n, full, md, video, dir, cells }: { n: number;
     if (full && ref.current) fill(ref.current);
   }, [full]);
   // The class never changes here, so React leaves what slabs.ts does to it alone.
-  return <div className="slab away" data-slab={n} ref={ref}>{full && <Chunk md={md} video={video} dir={dir} cells={cells} />}</div>;
+  // `from`, `to`: where its slice is in the text Body was given, so a passage's slab is known before it is drawn.
+  return <div className="slab away" data-slab={n} data-from={from} data-to={from + md.length} ref={ref}>{full && <Chunk md={md} video={video} dir={dir} cells={cells} />}</div>;
 });
 
 /** Where a page-with-video's transcript ends and the page's text starts (D92, `VIDEO_END` in core). */
@@ -574,7 +575,7 @@ type VideoCard = { head: ReactNode; foot?: ReactNode; box: RefObject<HTMLDivElem
 /** The document body, rendered in slices so a 100k-word book stays responsive while it mounts. With a
  *  video card, the transcript before VIDEO_END goes in the card and the page's text follows it. */
 /** `place`: where he left this text (`placeAt`); `onPlaced` once the page is there, before the rest is drawn. */
-const Body = memo(function Body({ markdown, video, dir, cells, pages, book, onReady, card, place, onPlaced }: { markdown: string; video: boolean; dir: string; cells?: boolean; pages?: boolean; book?: boolean; onReady: (el: HTMLElement) => void; card?: VideoCard; place?: string; onPlaced?: () => void }) {
+const Body = memo(function Body({ markdown, video, dir, cells, pages, book, onReady, card, place, onPlaced, onDrawn }: { markdown: string; video: boolean; dir: string; cells?: boolean; pages?: boolean; book?: boolean; onReady: (el: HTMLElement) => void; card?: VideoCard; place?: string; onPlaced?: () => void; onDrawn?: (el: HTMLElement) => void }) {
   // A book's front matter (its title page, copyright, contents) folds under one row, shut, so it opens on its text;
   // the publisher's last pages (also by, about the author) fold the same way under the text.
   const front = card ? -1 : frontEnd(markdown, !!book);
@@ -584,6 +585,15 @@ const Body = memo(function Body({ markdown, video, dir, cells, pages, book, onRe
   const rest = useMemo(() => (pages ? pageChunks : chunks)(markdown.slice(Math.max(split, 0), back > 0 ? back : undefined)), [markdown, split, back, pages]);
   const tail = useMemo(() => (back > 0 ? chunks(markdown.slice(back)) : []), [markdown, back]);
   const total = top.length + rest.length + tail.length;
+  // Where each slice of `rest` starts in `markdown` (the slices are its own text, in order).
+  const starts = useMemo(() => {
+    let at = Math.max(split, 0);
+    return rest.map((md) => {
+      const from = Math.max(at, markdown.indexOf(md, at));
+      at = from + md.length;
+      return from;
+    });
+  }, [markdown, rest, split]);
   // Which slices are drawn, counted from the first of `top` through `rest` to `tail`. It opens on the slice his place
   // is in (`place`), or the first two; then the ones near the view, then the rest from the top.
   const start = useMemo(() => {
@@ -595,12 +605,16 @@ const Body = memo(function Body({ markdown, video, dir, cells, pages, book, onRe
   // One pass a frame, as many slices as fit in it by how long the last took (`pace.ts`): passes back to back,
   // 16 slices each, froze the first scroll of a long book for frames of 100 to 250 ms (F737).
   const pace = useRef({ at: 0, added: 0, per: 4 });
+  const held = useRef(0);
+  const [look, setLook] = useState(0);
   useLayoutEffect(() => {
     const p = pace.current;
     // The span can hold a scroll's work while the transition yielded: let one slow pass raise the estimate by half at most.
     if (p.added) (p.per = Math.min((performance.now() - p.at) / p.added, p.per * 1.5)), (p.added = 0);
     // After every shell has its height and every new slice is in its slab: the ones near the view are laid out.
     if (ref.current) tend(ref.current);
+    // What is drawn so far can be used: his highlights there, a jump into it (`onDrawn`).
+    if (ref.current) onDrawn?.(ref.current);
   }, [drawn]);
   // His place, as soon as its slice is drawn: he reads there while the rest of a long book is drawn behind it.
   useLayoutEffect(() => {
@@ -617,12 +631,15 @@ const Body = memo(function Body({ markdown, video, dir, cells, pages, book, onRe
         const n = Math.min(left, slicesFor(p.per));
         const next: number[] = [];
         for (const s of ref.current ? wanted(ref.current) : []) if (next.length < n && !drawn.has(top.length + Number(s.dataset.slab))) next.push(top.length + Number(s.dataset.slab));
-        for (let i = 0; next.length < n && i < total; i++) if (!drawn.has(i) && !next.includes(i)) next.push(i);
+        for (let i = 0; !drawHeld() && next.length < n && i < total; i++) if (!drawn.has(i) && !next.includes(i)) next.push(i);
+        // Held by a journey with nothing near the view to draw: looked at again shortly.
+        if (!next.length) return void (held.current = window.setTimeout(() => setLook((k) => k + 1), 100));
         (p.at = performance.now()), (p.added = next.length);
         startTransition(() => setDrawn((d) => new Set([...d, ...next])));
       });
     if (ref.current) onReady(ref.current);
-  }, [drawn, total, onReady]);
+  }, [drawn, total, onReady, look]);
+  useEffect(() => () => clearTimeout(held.current), []);
   useEffect(() => (ref.current ? tending(ref.current) : undefined), []);
   const has = (i: number) => drawn.has(i);
   return (
@@ -647,7 +664,7 @@ const Body = memo(function Body({ markdown, video, dir, cells, pages, book, onRe
         return (
           <Fragment key={`r${i}`}>
             {page && <i hidden data-page={page} />}
-            <Slab n={i} full={has(top.length + i)} md={md} video={video} dir={dir} cells={cells} />
+            <Slab n={i} full={has(top.length + i)} md={md} from={starts[i]!} video={video} dir={dir} cells={cells} />
           </Fragment>
         );
       })}
@@ -1421,8 +1438,47 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const onReady = useCallback((el: HTMLElement) => {
     docEl.current = el;
     idx.current = indexText(el);
+    clearTimeout(drawnSoon.current);
     setReady(true);
   }, []);
+  // A long text still being drawn behind what he reads (slabs.ts): what is drawn so far already has his highlights
+  // and takes a jump, each slab by its own index, so neither waits for the whole book (F948). `drawnTick` says
+  // a slab came onto the page or one asked for was drawn (the text's "slabs" event), a few times a second at
+  // most: counted at every slice drawn, the count itself made the book a quarter slower to draw.
+  const drawing = useRef<HTMLElement | null>(null);
+  const drawnSoon = useRef(0);
+  const [drawnTick, setDrawnTick] = useState(0);
+  const onDrawn = useCallback((el: HTMLElement) => {
+    if (drawing.current === el) return;
+    drawing.current = el;
+    const tick = () => {
+      if (idx.current || drawnSoon.current || drawing.current !== el) return;
+      drawnSoon.current = window.setTimeout(() => ((drawnSoon.current = 0), setDrawnTick((n) => n + 1)), 120);
+    };
+    el.addEventListener("slabs", tick); // gone with the page it is on
+    tick();
+  }, []);
+  useEffect(() => void (slabIndex.current = new WeakMap()), [body]);
+  useEffect(() => () => clearTimeout(drawnSoon.current), []);
+  const slabIndex = useRef(new WeakMap<HTMLElement, TextIndex>());
+  /** Before the whole text is drawn: the index of the one slab holding `exact` at `start` of the body, and the
+   *  stretch of the body that slab is, once it is drawn. `want` asks for it to be drawn next. A passage over two
+   *  slabs, in the folded front matter, or moved since it was saved waits for the whole text. */
+  const partOf = (all: HTMLElement[], exact: string, start: number, want = false): { index: TextIndex; span: [number, number] } | null => {
+    if (body === undefined || shownBody === undefined || !exact || !body.startsWith(exact, start)) return null;
+    const cut = body.length - shownBody.length;
+    const s = slabAt(all, start - cut);
+    if (!s || start + exact.length - cut > Number(s.dataset.to)) return null;
+    if (!slabDrawn(s)) return want ? (drawNext(s), null) : null;
+    // A slab out of the page has nothing to tint yet: its highlights are found when it comes near, or with the whole text.
+    if (!want && isParked(s)) return null;
+    let index = slabIndex.current.get(s);
+    if (!index) slabIndex.current.set(s, (index = indexText(s)));
+    return { index, span: [Number(s.dataset.from) + cut, Number(s.dataset.to) + cut] };
+  };
+  const jumpMark = useRef<{ range: Range; tick: number; ready: boolean } | null>(null);
+  /** Where he was before a jump made while the text was still being drawn, for the way back once it is whole. */
+  const earlyFrom = useRef<ReturnType<typeof placeHeld> | null>(null);
 
   useEffect(() => {
     if (!ready) return;
@@ -1458,13 +1514,29 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const y = Number(load(scrollKey) ?? 0);
     const jumps = !!p.jumpTo && !(body !== undefined && citedRange(body, p.jumpTo) === null);
     // Not again when the page went there as it opened: he may have read on since.
-    if (y > 0 && placed.current !== placeKey && !(docEl.current && toPlace(scrollRef.current, docEl.current, load(placeKey) ?? ""))) scrollRef.current.scrollTop = y;
+    // Nor when he has moved while a long text was being drawn (a scroll, a jump): he is where he means to be.
+    if (y > 0 && placed.current !== placeKey && scrollRef.current.scrollTop < 1 && !(docEl.current && toPlace(scrollRef.current, docEl.current, load(placeKey) ?? ""))) scrollRef.current.scrollTop = y;
     // Opened on a passage (a search result, an exercise's quote): his own place is where the chip goes back to.
     way.current = wayBack(() => scrollRef.current?.clientHeight ?? 0);
     way.current.put(scrollRef.current.scrollTop, performance.now());
     origin.current = null;
     setBackTo(null);
-    if (y > 0 && jumps) markPlace();
+    const before = earlyFrom.current;
+    earlyFrom.current = null;
+    if (before) {
+      // He jumped while the text was being drawn: if he is still away, the way back starts from where he was
+      // then. The page and ⌘[ ⌘] are left as they are.
+      const from = before.top();
+      const here = scrollRef.current.scrollTop;
+      if (Math.abs(here - from) >= scrollRef.current.clientHeight / 2) {
+        const now = performance.now();
+        way.current.put(from, now);
+        way.current.jump(from, now);
+        way.current.scroll(here, now);
+        origin.current = before;
+        setBackTo(way.current.dir(here));
+      }
+    } else if (y > 0 && jumps) markPlace();
     // A long text is drawn in slices, and can be ready a second after it opened: a click into the note meanwhile keeps
     // the keys there, or what he types next lands in the source (CI, F396).
     if (clicked.current && document.activeElement && document.activeElement !== document.body) return;
@@ -1509,11 +1581,16 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   // Paint highlights with the CSS Custom Highlight API; the Markdown DOM is never mutated.
   useEffect(() => {
     const index = idx.current;
-    if (!ready || !index || body === undefined || !src) return;
+    if (!(ready ? index : drawnTick) || body === undefined || !src) return;
+    /** The index to look a passage up in: the whole text's, or before that its own slab's. */
+    const slabs = !ready && drawing.current ? slabsIn(drawing.current) : [];
+    const where = (exact: string, start: number, want = false) => (ready && index ? { index, span: undefined } : partOf(slabs, exact, start, want));
     const map = ranges.current;
     for (const a of anns) {
       if (map.has(a.id)) continue;
-      const r = rangeFor(index, src, body, { ...a, start: a.anchor?.start ?? a.start });
+      const start = a.anchor?.start ?? a.start;
+      const at = where(a.exact, start, !ready && !!p.jumpTo && isAnn(a, p.jumpTo));
+      const r = at && rangeFor(at.index, src, body, { ...a, start }, at.span);
       if (r) map.set(a.id, r);
     }
     const by: Record<Intent, Range[]> = { keep: [], card: [], question: [], apply: [] };
@@ -1537,21 +1614,27 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       paint(`hl-${i}`, (closedBook && !reveal) || writing || noteOver ? [] : by[i], MARKS);
     }
     const active = popup && map.get(popup.id);
-    paint("hl-active", active ? [active] : [], MARKS);
+    // The passage a jump marked stays marked when this runs again only because more of a long text was drawn.
+    const m = jumpMark.current;
+    const still = !active && m && jumped.current === p.jumpTo && (m.tick !== drawnTick || m.ready !== ready) ? m.range : null;
+    if (m) jumpMark.current = still ? { range: m.range, tick: drawnTick, ready } : null;
+    paint("hl-active", active ? [active] : still ? [still] : [], MARKS);
     // `q:start:end` is a quote a card points to (D99), not a highlight; a citation adds `:n`, a count, so each
     // click is a new jump. No jump (back or forward) forgets the last, so the same one can go again.
     if (!p.jumpTo) jumped.current = undefined;
     // A quote no longer in the source (reimported since) is null: it opens unmarked, never on other words.
     const q = p.jumpTo ? citedRange(body, p.jumpTo) : undefined;
-    const jump = jumped.current === p.jumpTo ? undefined : q ? rangeFor(index, src, body, { exact: body.slice(...q), prefix: "", suffix: "", start: q[0] }) : q === undefined && p.jumpTo ? map.get(p.jumpTo) : undefined;
+    const cited = q && jumped.current !== p.jumpTo ? where(body.slice(...q), q[0], true) : null;
+    const jump = jumped.current === p.jumpTo ? undefined : q ? (cited ? rangeFor(cited.index, src, body, { exact: body.slice(...q), prefix: "", suffix: "", start: q[0] }, cited.span) : undefined) : q === undefined && p.jumpTo ? map.get(p.jumpTo) : undefined;
     const el = scrollRef.current;
     if (jump && el) {
       jumped.current = p.jumpTo;
       markPlace();
       toThird(jump);
       paint("hl-active", [jump], MARKS);
+      jumpMark.current = { range: jump, tick: drawnTick, ready };
     }
-  }, [ready, anns, body, popup?.id, hidden, writing, noteOver, repaint, p.jumpTo]);
+  }, [ready, drawnTick, anns, body, popup?.id, hidden, writing, noteOver, repaint, p.jumpTo]);
   useEffect(() => () => unpaintAll(), []);
   // A ⌘K match in a highlight or its note: land on it with its popup open, once its range is painted.
   const landed = useRef<string | undefined>(undefined);
@@ -2089,6 +2172,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const aimRef = useRef<Aim>({});
 
   function openPopup(id: string, range: Range, note: string, aim: Aim = {}) {
+    // A long text still being drawn has his highlights' tints, but the popup is drawn once it is whole: none is
+    // opened unseen, to take his keys.
+    if (!ready) return;
     if (popup && popup.id !== id) keepNote();
     aimRef.current = aim;
     const at = popupAt(range, aim);
@@ -3093,12 +3179,14 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   // Back to page do. Caught first, so the app's view history only takes over once these run out.
   /** Each a passage, not a distance down the page: the text above it can be laid out at another height since (slabs.ts). */
   type Stop = { at: number; put: () => void };
-  const stop = (el: HTMLElement): Stop => ({ at: el.scrollTop, ...(docEl.current ? { put: placeHeld(el, docEl.current).put } : { put: ((y) => () => void (el.scrollTop = y))(el.scrollTop) }) });
+  const stop = (el: HTMLElement): Stop => ({ at: el.scrollTop, ...((docEl.current ?? drawing.current) ? { put: placeHeld(el, (docEl.current ?? drawing.current)!).put } : { put: ((y) => () => void (el.scrollTop = y))(el.scrollTop) }) });
   const places = useRef<{ back: Stop[]; fwd: Stop[] }>({ back: [], fwd: [] });
   const markPlace = () => {
     const el = scrollRef.current;
     if (!el) return;
     if (places.current.back.at(-1)?.at !== el.scrollTop) places.current = { back: [...places.current.back, stop(el)], fwd: [] };
+    // Before a long text is whole there is no way back to keep yet: where he was is kept for it (the first jump's).
+    if (!docEl.current && drawing.current) earlyFrom.current ??= placeHeld(el, drawing.current);
     leave();
   };
   // Back to where you were (D375, `way-back.ts`): the place a trip through the source started from
@@ -3974,7 +4062,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       )}
       <HideVeil hidden={hidden} eye={eyeRef} />
       {/* Only the words hide (F118): the toolbar above them, with Show the source, stays in reach of VoiceOver. */}
-      <div className="reader-scroll" ref={scrollRef} tabIndex={-1} role={PHONE ? undefined : "region"} aria-label={PHONE ? undefined : doc.title} aria-hidden={hidden || undefined} onScroll={onScroll} onTouchMove={PHONE ? () => (lastTouch.current = performance.now()) : undefined}>
+      <div className="reader-scroll" ref={scrollRef} data-whole={ready || undefined} tabIndex={-1} role={PHONE ? undefined : "region"} aria-label={PHONE ? undefined : doc.title} aria-hidden={hidden || undefined} onScroll={onScroll} onTouchMove={PHONE ? () => (lastTouch.current = performance.now()) : undefined}>
         {/* The live region is in place before the first key moves the passage box. */}
         {!PHONE && <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">
           {announcedPassage}
@@ -4117,7 +4205,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
             </div>
           )}
           <TableCtx.Provider value={tables}>
-            <Body key={doc.id} place={savedPlace} onPlaced={onPlaced} markdown={shownBody ?? ""} video={asTranscript} dir={doc.dir} cells={/\.ipynb$/i.test(doc.source_file ?? "")} pages={!!pdf || !!deck} book={doc.type === "epub"} onReady={onReady} card={cardMode ? videoCard : undefined} />
+            <Body key={doc.id} place={savedPlace} onPlaced={onPlaced} onDrawn={onDrawn} markdown={shownBody ?? ""} video={asTranscript} dir={doc.dir} cells={/\.ipynb$/i.test(doc.source_file ?? "")} pages={!!pdf || !!deck} book={doc.type === "epub"} onReady={onReady} card={cardMode ? videoCard : undefined} />
           </TableCtx.Provider>
           {!doc.body.trim() && (
             <p className="doc-empty">
@@ -4145,6 +4233,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
               <BackToCurrent dir="down" onClick={follow} />
             </div>
           )}
+          {/* The margin's marks wait for the whole text: on the page while a long book was drawn, they made the drawing a sixth slower. */}
           {ready && <Marks marks={marks} />}
           {ready && popup && !hidden && docEl.current && ranges.current.has(popup.id) && (() => {
             const a = anns.find((x) => sameId(x.id, popup.id));
@@ -4283,9 +4372,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         </WithMenu>
       </div>
       {/* After the text, so Tab reaches the outline once the source's own head is behind him. */}
-      {!closedBook && !asTranscript && !PHONE && <Position scroll={scrollRef} doc={docEl.current} ready={ready} onJump={markPlace} />}
+      {!closedBook && !asTranscript && !PHONE && <Position scroll={scrollRef} doc={docEl.current} ready={ready} onJump={markPlace} early={{ doc: drawing.current, text: shownBody ?? "", tick: drawnTick }} />}
       {/* The phone has no room for the rail: the pill at the top says where he is and opens the sections (D152). */}
-      {!closedBook && !asTranscript && PHONE && <ReadingPill scroll={scrollRef} doc={docEl.current} ready={ready} onJump={markPlace} />}
+      {!closedBook && !asTranscript && PHONE && <ReadingPill scroll={scrollRef} doc={docEl.current} ready={ready} onJump={markPlace} early={{ doc: drawing.current, text: shownBody ?? "", tick: drawnTick }} />}
       {tip && !popup && (
         // A preview stays on screen at a phone's width too. A highlight note's is at most six lines
         // (styles.css), above the pointer when there is no room below; a footnote's is whole, below its

@@ -332,8 +332,8 @@ function Copied({ entry, onAdd }: { entry: Entry; onAdd: () => void }) {
   );
 }
 
-const TILES = { pdf: FilePdf, book: BookOpenText, note: NotePencil, page: Globe, image: ImageIcon, audio: Headphones, video: PlayCircle } satisfies Record<FileKind, Icon>;
-const NAMES: Record<FileKind, string> = { pdf: "PDF", book: "book", note: "note", page: "web page", image: "image", audio: "audio", video: "video" };
+const TILES = { pdf: FilePdf, book: BookOpenText, note: NotePencil, page: Globe, image: ImageIcon, audio: Headphones, video: PlayCircle, feeds: Rss } satisfies Record<FileKind, Icon>;
+const NAMES: Record<FileKind, string> = { pdf: "PDF", book: "book", note: "note", page: "web page", image: "image", audio: "audio", video: "video", feeds: "feed list" };
 
 export type Dropping = { kinds: (FileKind | null)[]; skill: Skill | null };
 
@@ -371,12 +371,12 @@ export function DropOverlay({ drop }: { drop: Dropping | null }) {
       </div>
       {front ? (
         <>
-          <h2>
+          {front === "feeds" && kinds.length === 1 ? <h2>Follow its feeds</h2> : <h2>
             Add to
             {hasIcon(skill?.icon) ? <SkillIcon icon={skill?.icon} color={skill?.color} /> : !skill && <Stack size={22} weight="bold" aria-hidden="true" />}
             <span className="name">{skill ? skill.name : "All sources"}</span>
-          </h2>
-          <p>{kinds.length > 1 ? `Drop ${kinds.length} files to read and highlight them` : front === "audio" ? "Drop the audio to transcribe it" : `Drop the ${NAMES[front]} to read and highlight it`}</p>
+          </h2>}
+          <p>{front === "feeds" && kinds.length === 1 ? "Drop the feed list to follow what it lists in the Feed" : kinds.length > 1 ? `Drop ${kinds.length} files to read and highlight them` : front === "audio" ? "Drop the audio to transcribe it" : `Drop the ${NAMES[front]} to read and highlight it`}</p>
         </>
       ) : (
         <>

@@ -837,7 +837,7 @@ journey("reader: a long book lays out only the text near him; Find, a highlight 
   try {
     await page.reload();
     await openSource(page, "A long book in slabs");
-    await page.locator(".marks").first().waitFor({ state: "attached" });
+    await page.locator(".reader-scroll[data-whole]").waitFor();
     const open = await slabs();
     if (open.all < 20 || open.all - open.away > 6) throw new Error(`the whole book is laid out: ${open.all - open.away} of ${open.all} slabs`);
     // Find sees the parked text, and its match is laid out as it goes there.
@@ -875,7 +875,7 @@ journey("reader: a long book lays out only the text near him; Find, a highlight 
     await openSource(page, "A long book in slabs");
     await until("the book opens where he left it", () => inView("quokkaberry"));
     // A copy of a selection that runs over parked text takes all of it, and what he reads stays where it is.
-    await page.locator(".marks").first().waitFor({ state: "attached" });
+    await page.locator(".reader-scroll[data-whole]").waitFor();
     const copied = await page.evaluate(() => {
       getSelection()!.selectAllChildren(document.querySelector("article.doc")!);
       const before = getSelection()!.toString().includes("The opening line of the long book");
@@ -892,10 +892,44 @@ journey("reader: a long book lays out only the text near him; Find, a highlight 
     await page.waitForTimeout(400);
     await page.getByRole("button", { name: /^All sources/ }).click();
     await openSource(page, "A long book in slabs");
-    await page.locator(".marks").first().waitFor({ state: "attached" });
+    await page.locator(".reader-scroll[data-whole]").waitFor();
     const top = await page.locator(".reader-scroll").evaluate((el) => el.scrollTop);
     if (top > 5) throw new Error(`left at the top, the book opened ${top}px down at an older place`);
+    // While the rest of the book is still being drawn behind what he reads (held here), the outline is whole, a
+    // jump into text not drawn yet draws it first, and his highlight there has its tint (F948).
+    await page.getByRole("button", { name: /^All sources/ }).click();
+    await page.evaluate(() => ((window as unknown as { __ORE_HOLD_DRAW?: boolean }).__ORE_HOLD_DRAW = true));
+    await openSource(page, "A long book in slabs");
+    const undrawn = () => page.evaluate(() => document.querySelectorAll(".doc > .slab:not([data-full])").length);
+    await page.locator("nav.outline").hover();
+    await page.locator(".outline-panel button").filter({ hasText: /^Chapter 50$/ }).click();
+    await until("the outline goes to a chapter not drawn yet", () => inView("quokkaberry"));
+    await until("the highlight there is tinted before the book is whole", async () => (await tinted()).includes(true));
+    if ((await undrawn()) < 10) throw new Error(`the book was whole already (${await undrawn()} slabs not drawn): this checked nothing`);
+    await page.mouse.move(640, 400);
+    await page.evaluate(() => ((window as unknown as { __ORE_HOLD_DRAW?: boolean }).__ORE_HOLD_DRAW = false));
+    await until("the rest of the book is drawn", async () => (await undrawn()) === 0);
+    await page.locator(".reader-scroll[data-whole]").waitFor();
+    if (!(await inView("quokkaberry"))) throw new Error("the page moved off his passage when the book became whole");
+    if ((await tinted()).filter(Boolean).length !== 1) throw new Error(`the highlight has ${(await tinted()).length} tints once the book is whole`);
+    // The jump made before the book was whole still has its way back, to the top he came from.
+    await page.locator(".way-back").click();
+    await until("Back to where you were goes to the top he jumped from", async () => (await page.locator(".reader-scroll").evaluate((el) => el.scrollTop)) < 50);
+    // Find for words in text not drawn yet: it goes to the match when its text arrives, without another key.
+    await page.waitForTimeout(400);
+    await page.getByRole("button", { name: /^All sources/ }).click();
+    await page.evaluate(() => ((window as unknown as { __ORE_HOLD_DRAW?: boolean }).__ORE_HOLD_DRAW = true));
+    await openSource(page, "A long book in slabs");
+    await page.locator(".doc .slab[data-full]").first().waitFor();
+    await page.keyboard.press("Meta+f");
+    await page.getByLabel(/^Find in/).fill("quokkaberry");
+    await page.waitForTimeout(300);
+    if (await inView("quokkaberry").catch(() => false)) throw new Error("the match was drawn already: this checked nothing");
+    await page.evaluate(() => ((window as unknown as { __ORE_HOLD_DRAW?: boolean }).__ORE_HOLD_DRAW = false));
+    await until("Find goes to the match once its text is drawn", () => inView("quokkaberry").catch(() => false));
+    await page.keyboard.press("Escape");
   } finally {
+    await page.evaluate(() => ((window as unknown as { __ORE_HOLD_DRAW?: boolean }).__ORE_HOLD_DRAW = false)).catch(() => {});
     await ore("archive", made.id).catch(() => {});
     rmSync(dir, { recursive: true, force: true });
   }

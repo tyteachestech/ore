@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from "react";
-import { rectOf, reveal } from "./slabs";
+import { ask, drawn, rectOf, reveal } from "./slabs";
+import { passageText } from "./text";
 import { Arrow, ARROW_H, playHop, still } from "./SideCursor";
 import { PHONE } from "./ore";
 import { Trap } from "./Trap";
@@ -10,12 +11,47 @@ const MAX_LINES = 40;
 /** A heading counts as current once its top passes this far below the top of the pane. */
 const READ_LINE = 96;
 
-type Heading = { el: HTMLElement; level: number; title: string };
+/** `ghost`: a heading in a slab of a long text not drawn yet (slabs.ts), read from the slab's Markdown: `el` is
+ *  the slab, and this its count among the slab's headings. */
+type Heading = { el: HTMLElement; level: number; title: string; ghost?: number };
 
-/** H1 to H3 of the rendered source, shallow levels only when a book has too many to show. */
-function outlineHeadings(doc: HTMLElement): Heading[] {
+const HEADS = "h1, h2, h3";
+const fromDom = (root: HTMLElement): Heading[] => [...root.querySelectorAll<HTMLElement>(HEADS)].map((el) => ({ el, level: Number(el.tagName[1]), title: el.textContent?.trim() ?? "" }));
+const slabHeads = new WeakMap<HTMLElement, { key: string; heads: Heading[] }>();
+/** The heading of a drawn slab that a ghost stood for: the one at its count when the words agree, else the first with its words. */
+const realHead = (slab: HTMLElement, h: Heading): HTMLElement => {
+  const heads = [...slab.querySelectorAll<HTMLElement>(HEADS)];
+  const same = (x?: HTMLElement) => x?.textContent?.trim() === h.title;
+  return (same(heads[h.ghost!]) ? heads[h.ghost!] : heads.find(same)) ?? heads[h.ghost!] ?? slab;
+};
+/** The one landing still waiting for its slab to be drawn, per pane: the next jump or a scroll of his own ends it. */
+const landings = new WeakMap<HTMLElement, () => void>();
+/** One slab's headings: from the page once it is drawn, before that from its slice of `text`. */
+function headsOf(slab: HTMLElement, text: string): Heading[] {
+  const had = slabHeads.get(slab);
+  const now = drawn(slab);
+  const key = `${now}:${slab.dataset.from}:${slab.dataset.to}:${text.length}`;
+  if (had && had.key === key) return had.heads;
+  let heads: Heading[];
+  if (now) heads = fromDom(slab);
+  else {
+    heads = [];
+    let fence = false;
+    for (const line of text.slice(Number(slab.dataset.from), Number(slab.dataset.to)).split("\n")) {
+      if (/^[ \t]*(?:```|~~~)/.test(line)) fence = !fence;
+      const m = fence ? null : /^ {0,3}(#{1,3})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/.exec(line);
+      if (m) heads.push({ el: slab, level: m[1]!.length, title: passageText(m[2]!).trim(), ghost: heads.length });
+    }
+  }
+  slabHeads.set(slab, { key, heads });
+  return heads;
+}
+
+/** H1 to H3 of the rendered source, shallow levels only when a book has too many to show. With `text` (the
+ *  Markdown the page is drawn from), a long text still being drawn: every slab's headings, drawn or not. */
+function outlineHeadings(doc: HTMLElement, text?: string): Heading[] {
   // A book's front matter is not part of its outline: "Contents" and "Praise for" are no sections of the text.
-  const all = [...doc.querySelectorAll<HTMLElement>("h1, h2, h3")].filter((el) => !el.closest(".front-body")).map((el) => ({ el, level: Number(el.tagName[1]), title: el.textContent?.trim() ?? "" }));
+  const all = text === undefined ? fromDom(doc).filter((h) => !h.el.closest(".front-body")) : [...doc.children].flatMap((c) => (c.classList.contains("slab") ? headsOf(c as HTMLElement, text) : []));
   let levels = [...new Set(all.map((h) => h.level))].sort();
   let shown = all.filter((h) => h.title);
   while (shown.length > MAX_LINES && levels.length > 1) {
@@ -34,16 +70,19 @@ export const sectionName = (headings: { level: number; title: string }[], curren
 let at = "";
 export const readingAt = () => at;
 
-type Place = { scroll: RefObject<HTMLDivElement | null>; doc: HTMLElement | null; ready: boolean; onJump?: () => void };
+/** `early`: a long text still being drawn (`ready` not yet): the page so far, its Markdown, and a count that
+ *  goes up as more is drawn, so the outline is whole from the start. */
+type Place = { scroll: RefObject<HTMLDivElement | null>; doc: HTMLElement | null; ready: boolean; onJump?: () => void; early?: { doc: HTMLElement | null; text: string; tick: number } };
 
 /** How far down the source he is and which heading he is in, kept up as he scrolls. */
-function useReadingPlace({ scroll, doc, ready }: Place) {
+function useReadingPlace({ scroll, doc, ready, early }: Place) {
   const [progress, setProgress] = useState(0);
   const [current, setCurrent] = useState(-1);
-  const headings = useMemo(() => (ready && doc ? outlineHeadings(doc) : []), [ready, doc]);
+  const live = ready || !!early?.tick;
+  const headings = useMemo(() => (ready && doc ? outlineHeadings(doc) : !ready && early?.tick && early.doc ? outlineHeadings(early.doc, early.text) : []), [ready, doc, early?.tick]);
   useEffect(() => {
     const el = scroll.current;
-    if (!el || !ready) return;
+    if (!el || !live) return;
     let frame = 0;
     const update = () => {
       frame = 0;
@@ -70,7 +109,7 @@ function useReadingPlace({ scroll, doc, ready }: Place) {
       el.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
     };
-  }, [scroll, ready, headings]);
+  }, [scroll, live, headings]);
   return { progress, current, headings };
 }
 
@@ -81,8 +120,35 @@ function jumpTo(scroll: RefObject<HTMLDivElement | null>, h: Heading, onJump?: (
   onJump?.();
   // Below whatever floats over the scroller's top (the phone's Back bar, its scroll-padding-top).
   const covered = parseFloat(getComputedStyle(el).scrollPaddingTop) || 0;
-  reveal(h.el);
-  el.scrollTop += h.el.getBoundingClientRect().top - el.getBoundingClientRect().top - covered - 24;
+  const to = (target: HTMLElement) => {
+    reveal(target);
+    el.scrollTop += target.getBoundingClientRect().top - el.getBoundingClientRect().top - covered - 24;
+  };
+  const slab = h.el;
+  const doc = slab.parentElement;
+  landings.get(el)?.();
+  if (h.ghost !== undefined && doc && !drawn(slab)) {
+    // Its slab is not drawn yet: to where the slab is, drawn next, and onto the heading itself once it is there.
+    ask(slab);
+    el.scrollTop += rectOf(slab).top - el.getBoundingClientRect().top - covered - 24;
+    const own = ["wheel", "touchmove", "keydown"] as const;
+    const stop = () => {
+      doc.removeEventListener("slabs", land);
+      for (const e of own) el.removeEventListener(e, stop);
+      clearTimeout(timer);
+      landings.delete(el);
+    };
+    const land = () => {
+      if (!drawn(slab) || slab.classList.contains("away")) return;
+      stop();
+      to(realHead(slab, h));
+    };
+    const timer = window.setTimeout(stop, 5000);
+    doc.addEventListener("slabs", land);
+    for (const e of own) el.addEventListener(e, stop, { passive: true });
+    landings.set(el, stop);
+  } else if (h.ghost !== undefined) to(realHead(slab, h));
+  else to(h.el);
   el.focus({ preventScroll: true });
 }
 

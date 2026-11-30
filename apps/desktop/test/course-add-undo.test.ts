@@ -38,6 +38,7 @@ for (const branch of ["added", "filled", "kept"]) {
       notify: (_s: string, _k: string, u: typeof undo, r: typeof redo) => { undo = u; redo = r; },
       setStatus() {}, setPlace() {}, setSkill() {}, setCursor() {}, setOpenId() {}, setFinishing() {}, clearToast() {}, openSource() {},
       errorText: (e: Error) => e.message,
+      isFeedList: () => false, feedListRef: { current: async () => {} },
     };
     const add = new Function(...Object.keys(env), source)(...Object.values(env));
     expect((await add([{ kind: "url", url: "https://course.test" }], [])).failure).toBeNull();
