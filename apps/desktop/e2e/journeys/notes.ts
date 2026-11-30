@@ -1836,8 +1836,8 @@ journey("diagram: a diagram block copied from one note and pasted into another b
   if (!copied.html.includes("story-shape")) throw new Error(`the copy holds no diagram: ${copied.html.slice(0, 200)}`);
   await openDone(page, "Notes on spaced repetition scheduling");
   const pm = page.locator(".note-editor .ProseMirror").first();
-  // On its last line of text: the middle of a short note can be a diagram of its own, and a click there opens it.
-  await pm.locator(":scope > p").last().click();
+  // Focused, not clicked: this note holds a diagram of its own, and in CI's layout a click on its text opened that.
+  await pm.evaluate((el) => (el as HTMLElement).focus());
   await page.keyboard.press("ControlOrMeta+End");
   await page.keyboard.press("Enter");
   await until("the note has the caret", () => pm.evaluate((e) => e.contains(document.activeElement) || e === document.activeElement));
