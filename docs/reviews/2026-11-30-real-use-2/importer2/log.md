@@ -1,0 +1,71 @@
+- Day 1 | 6 Read | Substack imported in 1302 ms with visible progress; title/byline/date, 4 headings, illustrations and final paragraph present. Start/end Key points saved.
+- Day 1 | 6 Add | Medium refused in 805 ms with bot-check recovery instructions; no source saved.
+- Day 1 | 6 Read | readme start/end Key points; visual and structure sampled; see audit.
+- Day 1 | 6 Read | code start/end Key points; visual and structure sampled; see audit.
+- Day 1 | 6 Read | markdown start/end Key points; visual and structure sampled; see audit.
+- Day 1 | 6 Read | text start/end Key points; visual and structure sampled; see audit.
+- Day 1 | 6 Read | saved-html start/end Key points; visual and structure sampled; see audit.
+- Day 2 | 6 Add | Japanese page add refused in 795 ms: ja.wikipedia.org is getting too many requests right now (HTTP 429). Try again in a few minutes, or open it in your browser and add it from the browser (Browser tab in the add box, or `ore add --tab`).
+- Day 2 | 6 Read | footnotes start/end Key points; visual and structure sampled; see audit.
+- Day 2 | 6 Read | arabic start/end Key points; visual and structure sampled; see audit.
+- Day 2 | 6 Read | long start/end Key points; visual and structure sampled; see audit.
+- Day 2 | 6 Read | pdf start/end Key points; visual and structure sampled; see audit.
+- Day 2 | 6 Add | Locked PDF add refused in 813 ms: That PDF is locked with a password. Open it in Preview, enter the password, choose File › Export as PDF, and add the copy.
+- Day 2 | 6 Add | Broken PDF add refused in 792 ms: That file isn’t a readable PDF: it may be damaged or only partly downloaded. Download it again, or open it in Preview and choose File › Export as PDF.
+- Day 2 | 6 Read | google-doc start/end Key points; visual and structure sampled; see audit.
+- Day 2 | 6 Read | kindle start/end Key points; visual and structure sampled; see audit.
+- Day 2 | 6 Read | formula-repeat start/end Key points; visual and structure sampled; see audit.
+- Day 3 | 6 Add | Vimeo add refused in 3807 ms: Couldn’t get that video: [vimeo] 76979871: The web client only works when logged-in. Use --cookies, --cookies-from-browser, --username and --password, --netrc-cmd, or --netrc (vimeo) to provide account credentials. See https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp for how to manually pass cookies. Check the link; if it plays in the browser, run `brew upgrade yt-dlp` and try again.
+- Day 3 | 6 Read | playlist-first start/end Key points; visual and structure sampled; see audit.
+- Day 3 | 6 Add | Vimeo retry refused in 3304 ms: Couldn’t get that video: [vimeo] 76979871: The web client only works when logged-in. Use --cookies, --cookies-from-browser, --username and --password, --netrc-cmd, or --netrc (vimeo) to provide account credentials. See https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp for how to manually pass cookies. Check the link; if it plays in the browser, run `brew upgrade yt-dlp` and try again.
+- Day 1 | 6 Read | Inline formula in imported Markdown showed literal `$t = 2^n$`; needed code/decision lookup to learn Ore expects double-dollar math. D38 deliberately preserves single dollars; record as friction, not a new rendering-rule violation.
+- Day 2 | 6 Read | Second independent Markdown import showed raw `$x^2$` and `$\\frac{1}{2}$`, while a double-dollar display formula rendered. Same known syntax boundary, not a named PDF-math gap.
+- Day 2 | 6 Add | Japanese Wikipedia link refused with HTTP 429 in 795 ms and a useful next step. Continued with a saved page; live-page fidelity is not established.
+- Day 2 | 6 Add | Two-column PDF took 5071 ms. Locked and broken PDFs refused in 813/792 ms with distinct, appropriate Preview/export instructions. No bad source saved.
+- Day 3 | 3 Review | A real Explain grade marked 2/3 points. My Good rating remained available and was recorded separately from AI Hard; 312 ms to the next exercise. No forced AI rating.
+- Day 3 | 5 Close | Settled receipt showed 1 memory kept and +2 days. Saved rating: 102240 ms, Good, due December 4. This includes automation dwell and is not 102 seconds of human learning.
+- Day 3 | 6 Add | Vimeo 76979871 refused after 3807 ms, then 3304 ms on retry. It says the client needs a login, lists --cookies/--username/--password/--netrc flags, then tells a GUI learner to run brew upgrade yt-dlp. No supported in-app recovery is named. Screenshots d3-Vimeo-add-error.png and d3-Vimeo-retry-error.png.
+- Day 3 | 6 Add | Ten-lesson YouTube playlist added in 31899 ms. First lesson opened with a timed transcript and 22 chapter headings plus description; first/last selections saved. Waiting is included in adding, not separate lost time.
+- Day 3 | 6 Add | Captionless Big Buck Bunny added in 9351 ms. yt-dlp metadata confirms no manual or automatic captions. Mac speech produced a 00:54 “Hmm...” plus retained description. Player unavailable in supplied mock; native playback not assessed.
+- Day 3 | 6 Read | japanese-complete start/end Key points; visual and structure sampled; see audit.
+- Day 3 | 6 Read | nocaptions start/end Key points; visual and structure sampled; see audit.
+- Day 3 | 6 Read | playlist-last start/end Key points; visual and structure sampled; see audit.
+- Day 3 | iPhone | 6 Add | Substack and GitHub README links were queued with retry/Mac guidance; console confirms cross-origin fetch denial in the supplied browser shim. Not a native-phone failure.
+- Day 3 | iPhone | 6 Read | Plain text, Google Docs export and formula Markdown opened and were saved in IndexedDB; plain text reopened. File submission feedback: 55, 41 and 42 ms, not complete-import latency.
+
+- Day 3 | 6 Read / saved-data check | Three phone document bodies and titles exactly match Mac: plain text 215 characters, Google export 189, formula Markdown 226; two queued links remain unverified.
+- Day 3 | 6 Read / reimport | Existing README Key point note committed with Enter survived reimport; earlier uncommitted text after harness reload is unresolved, not confirmed saved-data loss.
+- Day 3 | 5 Close / saved-data check | Final snapshot: 25 sources, 19 exercise files, 33 active annotations, one Good rating; next due December 4, 08:02:43 Pacific. End screen and session receipt agree.
+
+## Remaining measured action intervals
+
+These augment the friction entries above. Import completion means Add closed or an error appeared, not necessarily reader-ready. Feedback-start latency was not separately measured.
+
+- Day 1 | 6 Read / Add | add Substack submit: 1302 ms.
+- Day 1 | 6 Read / Add | Medium add: 805 ms.
+- Day 1 | 6 Read / Add | GitHub README add: 1294 ms.
+- Day 1 | 6 Read / Add | GitHub code add: 794 ms.
+- Day 1 | 6 Read / Add | Markdown file add: 292 ms.
+- Day 1 | 6 Read / Add | Plain text add: 797 ms.
+- Day 1 | 6 Read / Add | Saved HTML add: 819 ms.
+- Day 1 | 6 Read / Add | Finish Done: 75 ms.
+- Day 2 | 6 Read / Add | Japanese page add: 795 ms.
+- Day 2 | 6 Read / Add | Japanese saved page add: 1374 ms.
+- Day 2 | 6 Read / Add | Footnote page add: 797 ms.
+- Day 2 | 6 Read / Add | Arabic saved page add: 1301 ms.
+- Day 2 | 6 Read / Add | Long article add: 793 ms.
+- Day 2 | 6 Read / Add | Two-column PDF add: 5071 ms.
+- Day 2 | 6 Read / Add | Locked PDF add: 813 ms.
+- Day 2 | 6 Read / Add | Broken PDF add: 792 ms.
+- Day 2 | 6 Read / Add | Google Docs export add: 789 ms.
+- Day 2 | 6 Read / Add | Kindle clippings add: 797 ms.
+- Day 2 | 6 Read / Add | Second formula add: 805 ms.
+- Day 2 | 6 Read / Add | README reimport after note edit: 1607 ms.
+- Day 3 | 3 Review | Good rating to next exercise: 312 ms.
+- Day 3 | 6 Read / Add | No-caption YouTube add: 9351 ms.
+- Day 3 | 6 Read / Add | Vimeo add: 3807 ms.
+- Day 3 | 6 Read / Add | Playlist add: 31899 ms.
+- Day 3 | 6 Read / Add | Vimeo retry: 3304 ms.
+- Day 3 | 6 Read / Add | Phone plain file submit: 55 ms.
+- Day 3 | 6 Read / Add | Phone Google export submit: 41 ms.
+- Day 3 | 6 Read / Add | Phone formula file submit: 42 ms.
