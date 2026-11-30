@@ -847,7 +847,7 @@ export function App() {
       if (r.preview) previews.current.set(r.id, r.title);
       // The post beside the list gives way to this one: if it holds the keys, the list takes them until this one
       // shows, as when J is pressed in the post itself (`onStep`). A post that showed after J was pressed in the
-      // list had taken them, and they fell to <body> with it until the next had loaded (F-new-feed-step-keys-fall).
+      // list had taken them, and they fell to <body> with it until the next had loaded (F965).
       if (document.activeElement?.closest(".feed-read")) document.querySelector<HTMLElement>(".feed-col .feed-list")?.focus({ preventScroll: true });
       setFeedPost({ url: post.url, id: r.id });
       openSource(r.id);

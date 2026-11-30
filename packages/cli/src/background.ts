@@ -34,7 +34,7 @@ export function startCatchUp(lib: Library): "started" | "skipped" {
   return startBackground(lib, ["catch-up"], "catch-up");
 }
 
-// The Feed's line per post on what it would teach him (D-new-feed-teach-line): `ore feed teach` detached after a
+// The Feed's line per post on what it would teach him (D380): `ore feed teach` detached after a
 // refresh, one AI call for every unread post without a line. Never on the iPhone or the mock (ORE_NO_ENRICH). The
 // run is claimed first (the check and the mark in one locked step), and spawned only by the call that claimed it,
 // which hands it its mark; "running" when another call's run is already in flight.

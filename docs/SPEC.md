@@ -22,9 +22,9 @@ items/<yyyy>/<slug>-<id>/
   assets/<hash>.<ext>          # images the source shows (D96): downloaded or unpacked at add, named by content hash, linked from doc.md by relative path
   images/<slug>.<ext>          # images in the source note (D38), copied by `ore notes --attach`, linked by relative path
   diagrams/<name>.excalidraw   # D40, D103: drawings in the source note, Excalidraw's JSON format one element per line, drawn in the app's own editor, linked as ![Diagram](diagrams/<name>.excalidraw); written only through `ore diagram`
-feeds.yaml                     # feeds he follows (D107), in his order: url, title, site, skills, mute (words whose posts are left out, D-new-feed-mute)
+feeds.yaml                     # feeds he follows (D107), in his order: url, title, site, skills, mute (words whose posts are left out, D379)
 feeds/read.<device>.jsonl      # which Feed posts he has read (D107), latest mark per post wins
-feeds/later.<device>.jsonl     # Feed posts he kept for Later (D-new-feed-later): each mark holds the post itself; latest mark per post wins
+feeds/later.<device>.jsonl     # Feed posts he kept for Later (D378): each mark holds the post itself; latest mark per post wins
 skills/<skill-id>/notes.md     # skill note (D41): his writing only, like the source note; images/ beside it
 skills/<skill-id>/digs.json    # the skill's digs (D325), oldest first: id, at, goal, text, ideas[{id (key point), item, source, text, state own|nudge|missed}], asks[{idea, q, answer}], done_at, ai
 cards/<id>.md                  # one review item per file (kind card|prompt)
@@ -34,7 +34,7 @@ sessions/<yyyy>-<mm>.<device>.jsonl   # session start/end receipts (habit metric
 chats/<id>.json                # Tutor (D172) and Review Ask chats (D61): {id, title, created, updated, carry, turns}, the turns as the app shows them; Review adds the exercise id and saves the AI session with its reply. Written only through `ore chat`
 inbox/                         # dropped watcher (D95): a file added from here with `ore add` is removed after ingest; `<id>.link.json` is a link added on the iPhone, waiting for the Mac (D223)
 .index/feeds.json              # fetched Feed posts (D107), rebuilt by `ore feed --refresh`
-.index/feed-teach.json         # the AI's line per Feed post on what it would teach him (D-new-feed-teach-line), by post link; disposable, rewritten by `ore feed teach`
+.index/feed-teach.json         # the AI's line per Feed post on what it would teach him (D380), by post link; disposable, rewritten by `ore feed teach`
 .index/library.sqlite          # FTS5 index + materialized card states; gitignored; `ore reindex` rebuilds
 .ore/                          # lock, open-session marker, last-snapshot marker, background enrich logs (gitignored)
 ```

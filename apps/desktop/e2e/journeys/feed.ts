@@ -362,10 +362,10 @@ journey("feed: a post reads beside the list, J and K step through the posts, and
   }
 });
 
-// F-new-feed-step-keys-fall: J pressed in the list before the first post had shown. That post then showed and took
+// F965: J pressed in the list before the first post had shown. That post then showed and took
 // the keys, and when the next one arrived it left with them: focus sat on <body> until the next post had loaded
 // (about half a second here), so a second J went nowhere. The D289 journey above passed or failed by how long that was.
-journey("feed: a post that shows after J was pressed gives the keys to the list when the next post takes its place, never to <body> (F-new-feed-step-keys-fall)", async (page) => {
+journey("feed: a post that shows after J was pressed gives the keys to the list when the next post takes its place, never to <body> (F965)", async (page) => {
   const stamp = Date.now();
   const titles = [`Keys first ${stamp}`, `Keys second ${stamp}`];
   const server: ReturnType<typeof Bun.serve> = Bun.serve({ port: 0, fetch: (r: Request): Response => {
@@ -527,7 +527,7 @@ journey("Feed: a post open beside the Feed is still there after a review started
   }
 });
 
-journey("Feed: Read later takes a post out of Recent into the Later view, on a pick and by ⇧⌘L too, with Undo; J and K read through Later; Remove from Later empties it (D-new-feed-later)", async (page) => {
+journey("Feed: Read later takes a post out of Recent into the Later view, on a pick and by ⇧⌘L too, with Undo; J and K read through Later; Remove from Later empties it (D378)", async (page) => {
   const stamp = Date.now();
   const titles = [`Later first ${stamp}`, `Later second ${stamp}`, `Later third ${stamp}`];
   const server: ReturnType<typeof Bun.serve> = Bun.serve({ port: 0, fetch: (r: Request): Response => {
@@ -603,7 +603,7 @@ journey("Feed: Read later takes a post out of Recent into the Later view, on a p
   }
 });
 
-journey("Feed: Mute words on a feed hides its posts with the word in their title; the word comes off from the same list, and ⌘Z takes each step back (D-new-feed-mute)", async (page) => {
+journey("Feed: Mute words on a feed hides its posts with the word in their title; the word comes off from the same list, and ⌘Z takes each step back (D379)", async (page) => {
   const day = new Date(Date.now() - 864e5).toUTCString();
   const items = ["Pricing a course", "Sponsored: a standing desk", "Weekly roundup 12", "Our sponsors, thanked"].map((t, i) => `<item><title>${t}</title><link>http://localhost/mute-${i}.html</link><pubDate>${day}</pubDate></item>`).join("");
   const server = Bun.serve({ port: 0, fetch: () => new Response(`<?xml version="1.0"?><rss version="2.0"><channel><title>Mute Notes</title><link>http://localhost/</link>${items}</channel></rss>`, { headers: { "content-type": "application/rss+xml" } }) });
@@ -652,7 +652,7 @@ journey("Feed: Mute words on a feed hides its posts with the word in their title
   }
 });
 
-journey("Feed: hovering a post shows the AI's line on what it would teach him, and goes as the pointer leaves; a post with no line shows nothing (D-new-feed-teach-line)", async (page) => {
+journey("Feed: hovering a post shows the AI's line on what it would teach him, and goes as the pointer leaves; a post with no line shows nothing (D380)", async (page) => {
   const day = new Date(Date.now() - 864e5).toUTCString();
   const items = ["Pricing a course", "Office hours"].map((t, i) => `<item><title>${t}</title><link>http://localhost/teach-${i}.html</link><pubDate>${day}</pubDate></item>`).join("");
   const server = Bun.serve({ port: 0, fetch: () => new Response(`<?xml version="1.0"?><rss version="2.0"><channel><title>Teach Notes</title><link>http://localhost/</link>${items}</channel></rss>`, { headers: { "content-type": "application/rss+xml" } }) });

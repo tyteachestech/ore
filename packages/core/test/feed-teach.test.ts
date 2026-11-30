@@ -7,7 +7,7 @@ import { feedView, followFeed, markRead, parseFeed, readTeach, refreshFeeds } fr
 import { addSkill, setSkillLook } from "../src/skills.ts";
 import { tempLibrary } from "./helpers.ts";
 
-// One line per Feed post on what it would teach him (D-new-feed-teach-line), written in one AI call for every
+// One line per Feed post on what it would teach him (D380), written in one AI call for every
 // unread post that has none. A fake `claude` on PATH replays canned outputs, as in ai.test.ts.
 let binDir = "";
 const savedPath = process.env.PATH;
@@ -65,7 +65,7 @@ const followed = async () => {
 };
 const lines = (lib: Parameters<typeof feedView>[0]) => Object.fromEntries(feedView(lib).posts.map((p) => [p.title, p.teach]));
 
-describe("one line per post on what it would teach him (D-new-feed-teach-line)", () => {
+describe("one line per post on what it would teach him (D380)", () => {
   test("one AI call writes a line for every unread post without one, from its title, its feed's own summary and his skills; the Feed carries them", async () => {
     const lib = await followed();
     markRead(lib, ["https://biz.example.com/p/3"]);
