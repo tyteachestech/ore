@@ -811,6 +811,63 @@ journey("reader: a drag over a long book's first page while the rest is still lo
   }
 });
 
+journey("reader: a long book lays out only the text near him; Find, a highlight far off and the place he left still land on their passage (F930)", async (page) => {
+  const dir = mkdtempSync(join(tmpdir(), "ore-slabs-"));
+  const file = join(dir, "slabs.md");
+  const para = (c: number, i: number) => `Paragraph ${i} of chapter ${c} says that spacing practice over days beats cramming it into one night. `.repeat(6);
+  writeFileSync(file, `# A long book in slabs\n\nThe opening line of the long book.\n\n${Array.from({ length: 60 }, (_, c) => `## Chapter ${c + 1}\n\n${c === 49 ? "Only chapter fifty holds the word quokkaberry in a sentence of its own.\n\n" : ""}${Array.from({ length: 10 }, (_, i) => para(c + 1, i)).join("\n\n")}`).join("\n\n")}\n`);
+  const made = (await ore("add", file, "--no-enrich")) as { id: string };
+  const inView = (text: string) => page.locator(".doc p", { hasText: text }).first().evaluate((el) => {
+    const r = el.getBoundingClientRect(), v = el.closest(".reader-scroll")!.getBoundingClientRect();
+    return r.height > 0 && r.top >= v.top && r.bottom <= v.bottom;
+  });
+  const slabs = () => page.evaluate(() => ({ all: document.querySelectorAll(".doc > .slab").length, away: document.querySelectorAll(".doc > .slab.away").length }));
+  try {
+    await page.reload();
+    await openSource(page, "A long book in slabs");
+    await page.locator(".marks").first().waitFor({ state: "attached" });
+    const open = await slabs();
+    if (open.all < 20 || open.all - open.away > 6) throw new Error(`the whole book is laid out: ${open.all - open.away} of ${open.all} slabs`);
+    // Find sees the parked text, and its match is laid out as it goes there.
+    await page.keyboard.press("Meta+f");
+    await page.getByLabel(/^Find in/).fill("quokkaberry");
+    await page.locator(".find-count", { hasText: "1/1" }).waitFor();
+    await until("Find brings its match in a parked slab into view", () => inView("quokkaberry"));
+    await page.keyboard.press("Escape");
+    // A highlight there, then away to the top: its slab is parked again, the highlight kept. The outline goes
+    // back to its chapter, and the tint is there again.
+    await select(page, "Only chapter fifty holds the word quokkaberry");
+    await page.locator(".popup").waitFor();
+    await page.keyboard.press("Enter"); // keeps it (Esc would drop a fresh one)
+    // His highlight's range, and whether it has a place on the page (its tint is drawn there).
+    const tinted = () => page.evaluate(() => [...CSS.highlights.values()].flatMap((h) => [...h]).map((a) => {
+      const r = document.createRange();
+      r.setStart(a.startContainer, a.startOffset);
+      r.setEnd(a.endContainer, a.endOffset);
+      return r;
+    }).filter((r) => r.toString().includes("quokkaberry")).map((r) => r.getClientRects().length > 0));
+    await until("the highlight is tinted", async () => (await tinted()).includes(true));
+    await page.locator(".reader-scroll").evaluate((el) => (el.scrollTop = 0));
+    await until("the slab he left far behind is parked", () => page.locator(".doc p", { hasText: "quokkaberry" }).first().evaluate((el) => !!el.closest(".slab.away")));
+    if ((await page.locator(".doc").evaluate((el) => (el as HTMLElement).innerText.includes("quokkaberry")))) throw new Error("a parked slab's text is on the page");
+    if (!(await tinted()).length) throw new Error("the highlight was dropped when its slab was parked");
+    await page.locator("nav.outline").hover();
+    await page.locator(".outline-panel button").filter({ hasText: /^Chapter 50$/ }).click();
+    await until("the outline brings a parked chapter into view", () => inView("quokkaberry"));
+    await until("the highlight is tinted again", async () => (await tinted()).includes(true));
+    await page.mouse.move(640, 400);
+    // The place he left: the book opens on it again.
+    await page.waitForTimeout(400);
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: /^All sources/ }).click();
+    await openSource(page, "A long book in slabs");
+    await until("the book opens where he left it", () => inView("quokkaberry"));
+  } finally {
+    await ore("archive", made.id).catch(() => {});
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 journey("reader: Arabic and Hebrew read right to left, their list numbers on the right, beside English left to right (Codex sweep 4)", async (page) => {
   const dir = mkdtempSync(join(tmpdir(), "ore-rtl-"));
   const file = join(dir, "rtl.md");

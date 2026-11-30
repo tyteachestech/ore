@@ -685,7 +685,9 @@ body:has(aside.tutor:not(.float)) .toasts { max-width: min(70vw, calc(100vw - va
 /* Reader */
 .reader { position: relative; flex: 1; min-height: 0; display: flex; }
 .reader-pane { position: relative; flex: 1; min-width: 0; height: 100%; display: flex; }
-.reader-scroll { flex: 1; min-width: 0; height: 100%; overflow-x: hidden; overflow-y: auto; overscroll-behavior: none; }
+/* No scroll anchoring of the browser's own: the app's webview (WebKit) has none, and the reader holds his place
+   itself as text above it changes height (slabs.ts, F444); Chromium's, in the journeys, held it a second time. */
+.reader-scroll { flex: 1; min-width: 0; height: 100%; overflow-x: hidden; overflow-y: auto; overscroll-behavior: none; overflow-anchor: none; }
 /* A page that takes focus so keys and VoiceOver land on it (the note's page on the phone, Reader.tsx) is not a control: no ring round it (F925). */
 .reader-scroll:focus-visible, .mynotes-text:focus-visible { outline: none; }
 .page { position: relative; max-width: calc(var(--measure) + 64px); margin: 0 auto; padding: 28px 32px 40vh; }

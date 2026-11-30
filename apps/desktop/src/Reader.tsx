@@ -550,17 +550,17 @@ const Chunk = memo(function Chunk({ md, video, dir, cells }: { md: string; video
 /** One slice of the text in its slab (slabs.ts): a shell that holds the slice's height from the start, so the page
  *  has its whole length at once, and the slice drawn in it when its turn comes (`full`). Far from the view it is
  *  parked, and nothing of it is laid out. */
-function Slab({ n, size, full, children }: { n: number; size: number; full: boolean; children: ReactNode }) {
+const Slab = memo(function Slab({ n, full, md, video, dir, cells }: { n: number; full: boolean; md: string; video: boolean; dir: string; cells?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    if (ref.current) enter(ref.current, size);
+    if (ref.current) enter(ref.current, md.length);
   }, []);
   useLayoutEffect(() => {
     if (full && ref.current) fill(ref.current);
   }, [full]);
   // The class never changes here, so React leaves what slabs.ts does to it alone.
-  return <div className="slab away" data-slab={n} ref={ref}>{full && children}</div>;
-}
+  return <div className="slab away" data-slab={n} ref={ref}>{full && <Chunk md={md} video={video} dir={dir} cells={cells} />}</div>;
+});
 
 /** Where a page-with-video's transcript ends and the page's text starts (D92, `VIDEO_END` in core). */
 const VIDEO_END = "<!-- end of video transcript -->";
@@ -643,9 +643,7 @@ const Body = memo(function Body({ markdown, video, dir, cells, pages, book, onRe
         return (
           <Fragment key={`r${i}`}>
             {page && <i hidden data-page={page} />}
-            <Slab n={i} size={md.length} full={has(top.length + i)}>
-              <Chunk md={md} video={video} dir={dir} cells={cells} />
-            </Slab>
+            <Slab n={i} full={has(top.length + i)} md={md} video={video} dir={dir} cells={cells} />
           </Fragment>
         );
       })}
@@ -3063,11 +3061,14 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   // A jump inside the source (the outline, a footnote, a heading link) keeps where he was: ⌘[ goes back
   // there and ⌘] to the jump again before they leave the source, as Safari's anchor history and Books'
   // Back to page do. Caught first, so the app's view history only takes over once these run out.
-  const places = useRef<{ back: number[]; fwd: number[] }>({ back: [], fwd: [] });
+  /** Each a passage, not a distance down the page: the text above it can be laid out at another height since (slabs.ts). */
+  type Stop = { at: number; put: () => void };
+  const stop = (el: HTMLElement): Stop => ({ at: el.scrollTop, ...(docEl.current ? { put: placeHeld(el, docEl.current).put } : { put: ((y) => () => void (el.scrollTop = y))(el.scrollTop) }) });
+  const places = useRef<{ back: Stop[]; fwd: Stop[] }>({ back: [], fwd: [] });
   const markPlace = () => {
     const el = scrollRef.current;
     if (!el) return;
-    if (places.current.back.at(-1) !== el.scrollTop) places.current = { back: [...places.current.back, el.scrollTop], fwd: [] };
+    if (places.current.back.at(-1)?.at !== el.scrollTop) places.current = { back: [...places.current.back, stop(el)], fwd: [] };
     leave();
   };
   // Back to where you were (D375, `way-back.ts`): the place a trip through the source started from
@@ -3097,7 +3098,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const el = scrollRef.current;
     if (!el || !origin.current) return;
     if (popup) closePopup();
-    places.current = { back: [], fwd: [el.scrollTop] };
+    places.current = { back: [], fwd: [stop(el)] };
     way.current.take(el.scrollTop, performance.now());
     origin.current.put();
     origin.current = null;
@@ -3148,8 +3149,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       if (chip) return goBackRef.current();
       leave();
       const other = by === "back" ? "fwd" : "back";
-      places.current[other].push(el.scrollTop);
-      el.scrollTop = places.current[by].pop()!;
+      places.current[other].push(stop(el));
+      places.current[by].pop()!.put();
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);

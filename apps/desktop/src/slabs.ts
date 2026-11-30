@@ -62,6 +62,7 @@ function guess(doc: Element): number {
 /** A slab's shell just drawn (`Slab` draws it parked and empty): it holds a guessed height for its text, `size`
  *  characters long, until the text is drawn in it and it comes near the view. */
 export function enter(s: HTMLElement, size: number) {
+  if (sizes.has(s)) return; // React's strict mode runs a mount's effects twice, the second time on a slab that may be laid out
   sizes.set(s, size);
   const doc = s.parentElement;
   if (!doc || !scrollerOf(s)) return void ((s.dataset.full = ""), unpark(s)); // no pane to measure against: plain text
@@ -73,17 +74,30 @@ export function enter(s: HTMLElement, size: number) {
 export const fill = (s: HTMLElement) => void (s.dataset.full = "");
 const full = (s: HTMLElement) => s.dataset.full !== undefined;
 
+/** The first of `all` that ends below `y` (slabs run down the page in order), or their count. */
+function firstBelow(all: HTMLElement[], y: number): number {
+  let lo = 0, hi = all.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (all[mid]!.getBoundingClientRect().bottom > y) hi = mid;
+    else lo = mid + 1;
+  }
+  return lo;
+}
+
 /** The shells near the view still waiting for their text, nearest first: the ones to draw next. */
 export function wanted(doc: HTMLElement): HTMLElement[] {
   const scroll = scrollerOf(doc);
   if (!scroll) return [];
   const view = scroll.getBoundingClientRect();
   const reach = Math.max(view.height, TEST ? 0 : 400) * REACH;
+  const all = slabsOf(doc);
   const out: { s: HTMLElement; far: number }[] = [];
-  for (const s of slabsOf(doc)) {
-    if (full(s)) continue;
+  for (let i = firstBelow(all, view.top - reach); i < all.length; i++) {
+    const s = all[i]!;
     const r = s.getBoundingClientRect();
-    if (r.bottom > view.top - reach && r.top < view.bottom + reach) out.push({ s, far: r.bottom < view.top ? view.top - r.bottom : Math.max(0, r.top - view.bottom) });
+    if (r.top >= view.bottom + reach) break;
+    if (!full(s)) out.push({ s, far: r.bottom < view.top ? view.top - r.bottom : Math.max(0, r.top - view.bottom) });
   }
   return out.sort((a, b) => a.far - b.far).map((o) => o.s);
 }
@@ -97,12 +111,16 @@ function measured(all: HTMLElement[], doc: Element) {
   for (const s of all) if (parked(s) && guessed.has(s)) s.style.height = `${(px / n) * sizes.get(s)!}px`;
 }
 
-/** Takes `d` pixels off the first parked slab of `sinks` that has them; false when none does. */
-function absorb(sinks: HTMLElement[], d: number): boolean {
-  if (Math.abs(d) < 0.01) return true;
-  const sink = sinks.find((s) => parked(s) && heightOf(s) - d >= 0);
-  if (sink) sink.style.height = `${heightOf(sink) - d}px`;
-  return !!sink;
+/** Takes `d` pixels off the parked slabs of `sinks`, nearest first, each giving what it has (a negative `d` goes to
+ *  the first). */
+function absorb(sinks: HTMLElement[], d: number) {
+  for (const s of sinks) {
+    if (Math.abs(d) < 0.01) return;
+    if (!parked(s)) continue;
+    const took = Math.min(d, heightOf(s));
+    s.style.height = `${heightOf(s) - took}px`;
+    d -= took;
+  }
 }
 
 /** Lays out the slabs near the view and parks the far ones, keeping what he sees where it is. `keep` is laid out
@@ -113,39 +131,52 @@ export function tend(doc: HTMLElement, keep?: HTMLElement): boolean {
   if (!scroll || !all.length || doc.classList.contains("shelved")) return false;
   const view = scroll.getBoundingClientRect();
   const reach = Math.max(view.height, TEST ? 0 : 400) * REACH;
-  const rects = all.map((s) => s.getBoundingClientRect());
   const now = performance.now();
+  // Only the slabs that can change are measured: the ones laid out, and the ones within reach of the view.
+  const rects = new Map<number, DOMRect>();
+  const see = (i: number) => rects.get(i) ?? rects.set(i, all[i]!.getBoundingClientRect()).get(i)!;
+  const at = Math.min(firstBelow(all, view.top), all.length - 1);
   const show: number[] = [], hide: number[] = [];
+  let first = true;
   for (const [i, s] of all.entries()) {
-    const r = rects[i]!;
-    if (parked(s)) {
-      if (full(s) && (s === keep || (r.bottom > view.top - reach && r.top < view.bottom + reach))) show.push(i);
-    } else if ((r.bottom < view.top - 2 * reach || r.top > view.bottom + 2 * reach) && s !== keep && now - (held.get(s) ?? -Infinity) > HOLD_MS) hide.push(i);
+    if (parked(s)) continue;
+    first = false;
+    const r = see(i);
+    if ((r.bottom >= view.top - 2 * reach && r.top <= view.bottom + 2 * reach) || s === keep) continue;
+    // Laid out for a jump that is still on its way there: looked at again once that time is up.
+    if (now - (held.get(s) ?? -Infinity) > HOLD_MS) hide.push(i);
+    else setTimeout(() => tend(doc), HOLD_MS);
   }
+  for (let i = firstBelow(all, view.top - reach); i < all.length && see(i).top < view.bottom + reach; i++) if (parked(all[i]!) && full(all[i]!)) show.push(i);
+  const kept = keep ? all.indexOf(keep) : -1;
+  if (kept >= 0 && parked(keep!) && full(keep!) && !show.includes(kept)) show.push(kept);
   if (!show.length && !hide.length) return false;
-  // Where he is: the slab under the view's top (the first, above the text; the last, below it).
-  let at = rects.findIndex((r) => r.bottom > view.top);
-  if (at < 0) at = all.length - 1;
+  // Where he is: the slab under the view's top (the last, below the text).
   const here = all[at]!;
-  const flip = (i: number) => (guessed.delete(all[i]!), parked(all[i]!) ? unpark(all[i]!) : park(all[i]!, rects[i]!.height));
-  const first = !all.some((s) => !parked(s));
-  // Above him: what he reads must not move, so a parked slab above takes the difference, or the page scrolls by it.
-  const above = [...show, ...hide].filter((i) => i < at);
-  if (above.length) {
-    above.forEach(flip);
-    const d = here.getBoundingClientRect().top - rects[at]!.top;
-    if (!absorb(all.slice(0, at).reverse(), d)) scroll.scrollTop += d;
-  }
-  // Under him and below: the page keeps its length, so nothing further down that he has been to moves either.
-  const below = [...show, ...hide].filter((i) => i >= at);
-  if (below.length) {
-    const foot = () => all[all.length - 1]!.getBoundingClientRect().bottom;
-    const was = foot();
-    // He is in a parked slab (the scroll bar dragged, a place put back by its distance): as far through it as he was.
-    const into = parked(here) && below.includes(at) ? (view.top - rects[at]!.top) / (rects[at]!.height || 1) : null;
-    below.forEach(flip);
-    if (into !== null) scroll.scrollTop += Math.max(0, Math.min(1, into)) * (here.getBoundingClientRect().height - rects[at]!.height);
-    absorb(all.slice(at + 1).filter((s) => s !== keep), foot() - was);
+  const hereWas = see(at);
+  for (const i of [...show, ...hide]) see(i);
+  // One at a time, each made up for beside itself, so a slab parked and laid out again puts everything back
+  // where it was. A parked slab takes what its going changed (the room between it and the next) into its own
+  // height; one laid out at another height hands the difference to the parked slabs beyond it.
+  const foot = () => all[all.length - 1]!.getBoundingClientRect().bottom + scroll.scrollTop;
+  for (const i of [...show, ...hide].sort((a, b) => a - b)) {
+    const s = all[i]!;
+    guessed.delete(s);
+    // Above him, what he reads must not move; under him and below, the page keeps its length.
+    const up = i < at;
+    const mark = () => (up ? here.getBoundingClientRect().top : foot());
+    const was = mark();
+    if (!parked(s)) {
+      park(s, see(i).height);
+      s.style.height = `${Math.max(0, heightOf(s) - (mark() - was))}px`;
+    } else {
+      unpark(s);
+      absorb(up ? all.slice(0, i).reverse() : all.slice(i + 1).filter((o) => o !== keep), mark() - was);
+      // He is in it (the scroll bar dragged, a place put back by its distance): as far through it as he was.
+      if (i === at) scroll.scrollTop += Math.max(0, Math.min(1, (view.top - hereWas.top) / (hereWas.height || 1))) * (s.getBoundingClientRect().height - hereWas.height);
+    }
+    // What no parked slab could take: the page scrolls by it.
+    if (up) scroll.scrollTop += mark() - was;
   }
   if (first) {
     // The heights above him change with the guess: he stays on the slab he is on.
