@@ -1449,6 +1449,7 @@ export function PhoneApp() {
           ]}
           recent={[...(items ?? [])].sort((a, b) => touched(b).localeCompare(touched(a))).slice(0, 8)}
           items={items ?? []}
+          loading={!items}
           skills={skills}
           skill={null}
           onSkill={(id) => setSkill(id)}

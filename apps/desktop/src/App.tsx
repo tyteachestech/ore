@@ -2519,6 +2519,7 @@ export function App() {
           actions={actions}
           recent={recent.flatMap((id) => (id === openId ? [] : (items ?? []).filter((i) => i.id === id)))}
           items={items ?? []}
+          loading={!items}
           skills={skills}
           skill={skill}
           onSkill={openSkill}

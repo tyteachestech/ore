@@ -20,6 +20,8 @@ type Props = {
   recent: Source[];
   /** Every source: titles are matched here (a course by its own title too), and a hit found in a source's text is titled from it. */
   items: Item[];
+  /** The sources are not in yet (just launched): a title he typed can't be matched, so Enter must not fall to Ask (F993). */
+  loading?: boolean;
   skills: Skill[];
   skill: string | null;
   onSkill: (id: string | null) => void;
@@ -71,7 +73,7 @@ export const textHits = <H extends Pick<Hit, "item">>(hits: H[], listed: Pick<It
 
 /** ⌘K: recent sources, actions, skills, sources and courses by title, then sources whose text matches
  *  (`ore search`, SQLite FTS5) in their own group below. */
-export function Palette({ actions, recent, items, skills, skill, onSkill, onSkillNote, onOpen, onAsk, sourceActions, onCreated, onNewSkill, onClose, leave }: Props) {
+export function Palette({ actions, recent, items, loading, skills, skill, onSkill, onSkillNote, onOpen, onAsk, sourceActions, onCreated, onNewSkill, onClose, leave }: Props) {
   const [q, setQ] = useState("");
   const [page, setPage] = useState<Page | null>(null);
   const byRecent = useMemo(() => [...items].sort((a, b) => touched(b).localeCompare(touched(a))), [items]);
@@ -284,7 +286,7 @@ export function Palette({ actions, recent, items, skills, skill, onSkill, onSkil
         0.01,
       ),
       // Ask your library (Notion's "Ask AI" in search): first when the query reads as a question, else last.
-      group("Ask", onAsk && query.length > 1 ? [{ value: "ask", label: <>Ask your library: “{query}”</>, run: () => onAsk(query) }] : [], asksQuestion(query) ? 2 : 0.005),
+      group("Ask", onAsk && query.length > 1 && (!loading || asksQuestion(query)) ? [{ value: "ask", label: <>Ask your library: “{query}”</>, run: () => onAsk(query) }] : [], asksQuestion(query) ? 2 : 0.005),
     ];
   }
   groups = groups.filter((g) => g.rows.length).sort((a, b) => b.score - a.score);
@@ -402,7 +404,7 @@ export function Palette({ actions, recent, items, skills, skill, onSkill, onSkil
           )}
         </div>
         <Command.List ref={more}>
-          {(!page || page.kind === "source") && <Command.Empty>No matches</Command.Empty>}
+          {(!page || page.kind === "source") && <Command.Empty>{loading ? "Loading sources…" : "No matches"}</Command.Empty>}
           {groups.map((g) => (
             <Command.Group key={g.heading} heading={g.heading || undefined}>
               {g.rows.map((r) => {
