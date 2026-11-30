@@ -6,10 +6,6 @@ const CLI = `${import.meta.dir}/../../../../packages/cli/src/ore.ts`;
 // ORE_BRIDGE_BIN=<compiled ore>: run that instead of the source (bench.ts --compiled, as a release app does).
 const RUN = process.env.ORE_BRIDGE_BIN ? [process.env.ORE_BRIDGE_BIN] : ["bun", CLI];
 const jobs = new Map<string, ReturnType<typeof Bun.spawn>>();
-// Real AI in a test run (a sweep, a rehearsal) is Codex unless the run names another: which AI answers doesn't
-// matter to what such a run tests, and Codex usage is the one set aside for testing (Tyler 2026-11-30). A run that
-// compares the two (the evals) sets ORE_AI itself. Reopen if a test run needs Claude's own behavior.
-if ((process.env.ORE_MOCK_REAL_AI || (process.env.ORE_MOCK_ENRICH && !process.env.ORE_MOCK_AI)) && !process.env.ORE_AI) process.env.ORE_AI = "codex";
 Bun.serve({
   port: Number(process.env.PORT ?? 1421),
   // Never hang up on a quiet connection. Bun's default closes one idle for 10 s, and a journey that sends its next
