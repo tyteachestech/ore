@@ -174,19 +174,10 @@ export function sweep(phone: boolean) {
     if (r.width * r.height > innerWidth * innerHeight * 0.4 && wouldRing(el)) add("stray ring", el, `a focus ring would be drawn round ${Math.round(r.width)}×${Math.round(r.height)} of a ${innerWidth}×${innerHeight} window when it has focus`);
   };
 
-  // Where the finger or the pointer last went down. A click on a control it did not go down on is the lift of another
-  // press: a hold's, whose menu opened under the finger, and WebKit sends the lift's click to what is there now. The
-  // app takes that as no pick (`holdMenu` in Menu.tsx), and it is no press on the item either (F945).
-  let down: Element | null = null;
-  for (const t of ["touchstart", "pointerdown", "mousedown"]) addEventListener(t, (e) => void (down = e.target instanceof Element ? e.target : null), true);
-
   // A press that changes nothing he can see: no element added, removed or changed, no focus moved, nothing scrolled,
   // within a second of it. Not for a field (the caret is its answer) nor for a link out of the app.
   addEventListener("click", (e) => {
     const el = (e.target as Element | null)?.closest?.(CONTROLS);
-    const from = down;
-    down = null;
-    if (el && from?.isConnected && !el.contains(from) && !from.contains(el)) return;
     if (!el || !live(el) || el.matches("input, textarea, select, [contenteditable='true'], a[href^='http'], a[target]") || el.closest(TEXT)) return;
     // Already what a press would make it (the tab he is on, the choice that is picked): nothing to change.
     if (el.matches('[aria-selected="true"], [aria-checked="true"][role="radio"], [aria-current]:not([aria-current="false"]), [data-state="active"]')) return;
