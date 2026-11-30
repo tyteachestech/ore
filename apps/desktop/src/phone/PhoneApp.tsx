@@ -746,8 +746,12 @@ export function PhoneApp() {
   const bringIn = useCallback(async () => {
     if (readingNow.current) return void (readAgain.current = true);
     readingNow.current = true;
+    // Nothing waiting changes no list: reading them all again after every launch's look was a third of a second
+    // at 1,900 sources, on a phone still opening (F931).
+    let tried = false;
     try {
       if (!(await ore<Waiting[]>("inbox")).length) return;
+      tried = true;
       setReading(true);
       const r = await ore<{ added: { id: string; inbox: string; title: string; kept: boolean }[]; failed: { url: string; error: string }[] }>("inbox", "--import", "--owe");
       for (const a of r.added) came.current.set(a.inbox, a.id);
@@ -766,7 +770,7 @@ export function PhoneApp() {
     } finally {
       readingNow.current = false;
       setReading(false);
-      void refresh().then(() => {
+      void (tried ? refresh() : Promise.resolve()).then(() => {
         fill();
         if (!readAgain.current) return;
         readAgain.current = false;
@@ -1118,7 +1122,7 @@ export function PhoneApp() {
             targets={targets}
             onOpenLink={openLink}
             onBack={backFromSource}
-            onChanged={() => void refresh()}
+            onChanged={() => void refresh(openId ? [openId] : undefined)}
             onSkillsChanged={() => void refresh()}
             onDone={() => {
               // Only the source he finished closes: one he opened during the moment's second stays, and so does a

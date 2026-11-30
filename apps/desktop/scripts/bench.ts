@@ -12,7 +12,8 @@
 //   Ore code touches (RUNNER), and a runner slower at it than the baseline's gets that much more room on every step.
 //   --stress: the stress library instead (seed-stress.ts, kept in $TMPDIR/ore-stress), the steps only size shows on
 //   the Mac build, and the iPhone build's steps in WebKit at 390×844 with touch. --budgets <file> fails a step over its
-//   budget (the most he should wait) instead of a baseline; docs/guides/test-libraries.md.
+//   budget (the most he should wait) instead of a baseline; docs/guides/test-libraries.md. --over <file>: the steps
+//   over budget are written there, and a pass that finds the file fails only a step that is in it too (CI's two passes).
 import { chromium, devices, webkit, type Page } from "playwright";
 import { copyFileSync, existsSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -30,6 +31,7 @@ const ROUNDS = Number(arg("--rounds") ?? 3);
 const ONLY = arg("--only");
 const CHECK = arg("--check");
 const BUDGETS = arg("--budgets");
+const OVER = arg("--over");
 const STRESS = process.argv.includes("--stress");
 const PORT = 1460, BRIDGE = 1461, PHONE = 1462;
 const ORE = join(APP, "../../packages/cli/src/ore.ts");
@@ -149,13 +151,20 @@ const steps: [string, (page: Page) => Promise<Result>][] = [
   ["reader: scroll the book", async (page) => measure(page, async () => {
     for (let i = 0; i < 20; i++) { await page.mouse.wheel(0, 2000); await page.waitForTimeout(16); }
   })],
-  ["reader: open short source", async (page) => measure(page, async () => {
-    await page.getByRole("button", { name: /^All sources/ }).click();
-    await page.keyboard.press("Meta+f");
-    await page.getByLabel("Search sources").fill("");
-    await page.locator(".row").nth(3).click();
-    await page.locator(".doc-head").waitFor();
-  })],
+  ["reader: open short source", async (page) => {
+    // Back to the whole list first, settled: the step is the open, from his click on the row ("All sources" is
+    // its own step; timed together, half of this one was the list of 1,900 drawing, F932).
+    await measure(page, async () => {
+      await page.getByRole("button", { name: /^All sources/ }).click();
+      await page.keyboard.press("Meta+f");
+      await page.getByLabel("Search sources").fill("");
+      await page.locator(".row").nth(3).waitFor();
+    });
+    return measure(page, async () => {
+      await page.locator(".row").nth(3).click();
+      await page.locator(".doc-head").waitFor();
+    });
+  }],
   ["note: type 40 chars", async (page) => {
     const note = page.locator(".ProseMirror").first();
     await note.click();
@@ -294,9 +303,11 @@ const phoneSteps: typeof steps = [
   })],
   ["iPhone: open the 6 MB book", async (page) => measure(page, async () => {
     await page.locator(".phone-sources button").filter({ hasText: BIG }).first().tap();
-    await page.locator(".phone-reader .doc").first().waitFor();
-    await page.locator(".phone-reader .marks").first().waitFor({ state: "attached" });
+    // Open is its text on screen, where he left it: the rest of a long book is drawn behind what he reads (slabs.ts).
+    await page.locator(".phone-reader .slab:not(.away)").first().waitFor();
   })],
+  // The whole book drawn: his highlights are tinted, Find and the outline answer.
+  ["iPhone: the 6 MB book's highlights and Find", async (page) => measure(page, () => page.locator(".phone-reader .marks").first().waitFor({ state: "attached" }))],
   ["iPhone: scroll the 6 MB book", async (page) => measure(page, async () => {
     const scroller = page.locator(".phone-reader .reader-scroll");
     for (let i = 0; i < 20; i++) { await scroller.evaluate((el) => el.scrollBy(0, 1500)); await page.waitForTimeout(16); }
@@ -306,15 +317,20 @@ const phoneSteps: typeof steps = [
     await page.locator(".reader.noting").waitFor();
   })],
   ["iPhone: type in its note, ms a key", async (page) => perKey(page)],
-  ["iPhone: start review, 3,000 due", async (page) => measure(page, async () => {
-    // From Home: the phone opens where he left it (the book), as he would find it.
+  ["iPhone: start review, 3,000 due", async (page) => {
+    // From Home: the phone opens where he left it (the book), as he would find it. The launch is its own step
+    // ("iPhone: open the app"), so this one counts from his tap, as the Mac's does: timed from the reload, it was
+    // the launch twice over (F931).
     await page.evaluate(() => localStorage.removeItem("ore-phone-place"));
     await page.goto(phoneUrl);
     await page.locator(".phone-opening").waitFor({ state: "detached" });
-    await page.getByRole("button", { name: "Start review" }).first().tap();
-    await page.locator(".review-pick").getByRole("button", { name: "Start review" }).tap();
-    await page.getByRole("radio", { name: "Think so" }).or(page.locator(".review-q")).first().waitFor();
-  }, true)],
+    await measure(page, async () => {});
+    return measure(page, async () => {
+      await page.getByRole("button", { name: "Start review" }).first().tap();
+      await page.locator(".review-pick").getByRole("button", { name: "Start review" }).tap();
+      await page.getByRole("radio", { name: "Think so" }).or(page.locator(".review-q")).first().waitFor();
+    });
+  }],
   ["iPhone: rate 5 exercises", async (page) => measure(page, async () => {
     for (let i = 0; i < 5 && (await page.locator(".review-q").isVisible()); i++) {
       const noIdea = page.getByRole("button", { name: "No idea" });
@@ -337,9 +353,10 @@ phoneSteps.push(["iPhone: open the 1.5 MB book", async (page) => {
   await row.waitFor();
   return measure(page, async () => {
     await row.tap();
-    await page.locator(".phone-reader .marks").first().waitFor({ state: "attached" });
+    await page.locator(".phone-reader .slab:not(.away)").first().waitFor();
   });
 }]);
+phoneSteps.push(["iPhone: the 1.5 MB book's highlights and Find", async (page) => measure(page, () => page.locator(".phone-reader .marks").first().waitFor({ state: "attached" }))]);
 
 const all = [...steps, ...(STRESS ? [...stressSteps, ...phoneSteps] : [])];
 if (ONLY && !all.some(([n]) => n.includes(ONLY))) {
@@ -465,19 +482,28 @@ if (BUDGETS) {
   const { [RUNNER]: base, ...budgets }: Record<string, Budget> = await Bun.file(BUDGETS).json();
   const slower = base ? Math.max(1, median(runner) / base.ms) : 1;
   const lines: string[] = [];
-  let bad = false;
+  const over: string[] = [];
   for (const [name, b] of Object.entries(budgets)) {
     const rs = runs.get(name);
     if (!rs) {
       if (failed.includes(name) && b.open && !b.now) lines.push(`… ${name}: failed, known (${b.open})`);
-      else if (!ONLY || name.includes(ONLY)) { bad = true; lines.push(`✗ ${name}: ${failed.includes(name) ? "failed" : "not run"}`); }
+      else if (!ONLY || name.includes(ONLY)) { over.push(name); lines.push(`✗ ${name}: ${failed.includes(name) ? "failed" : "not run"}`); }
       continue;
     }
-    const ms = median(rs.map((r) => r.ms));
+    // The fastest round, not the median: a budget asks whether the app can answer in that time, and a shared
+    // runner busy with another job only ever adds to a round (with two rounds the median was the slower one).
+    const ms = Math.min(...rs.map((r) => r.ms));
     if (ms <= b.ms * slower) lines.push(`✓ ${name}: ${ms} ms, budget ${b.ms}`);
     else if (b.open && b.now && ms <= b.now * 1.5 * slower) lines.push(`… ${name}: ${ms} ms, over its ${b.ms} budget, known (${b.open}, was ${b.now})`);
-    else { bad = true; lines.push(`✗ ${name}: ${ms} ms, budget ${b.ms}${b.open ? `, known (${b.open}) but worse than ${b.now}` : ""}`); }
+    else { over.push(name); lines.push(`✗ ${name}: ${ms} ms, budget ${b.ms}${b.open ? `, known (${b.open}) but worse than ${b.now}` : ""}`); }
   }
+  // --over: a second pass fails only the steps the first pass found over too. A real regression is slow both times;
+  // a runner's slow minute is a different step each pass, and three runs of one PR each failed another
+  // (F946).
+  const before = OVER && existsSync(OVER) ? new Set<string>(await Bun.file(OVER).json()) : undefined;
+  const bad = before ? over.filter((n) => before.has(n)) : over;
+  if (OVER && !before) writeFileSync(OVER, JSON.stringify(over));
   console.log(`\nbudgets${slower > 1.2 ? ` (×${slower.toFixed(1)} for this runner)` : ""}:\n${lines.join("\n")}`);
-  if (bad) process.exit(1);
+  if (before && over.length > bad.length) console.log(`over on this pass only, so not failed: ${over.filter((n) => !before.has(n)).join(", ")}`);
+  if (bad.length) { if (before) console.error(`over budget on both passes: ${bad.join(", ")}`); process.exit(1); }
 }

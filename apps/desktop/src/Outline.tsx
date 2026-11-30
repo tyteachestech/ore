@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from "react";
+import { rectOf, reveal } from "./slabs";
 import { Arrow, ARROW_H, playHop, still } from "./SideCursor";
 import { PHONE } from "./ore";
 import { Trap } from "./Trap";
@@ -51,7 +52,7 @@ function useReadingPlace({ scroll, doc, ready }: Place) {
       const edge = el.getBoundingClientRect().top + READ_LINE;
       let now = -1;
       for (const [i, h] of headings.entries()) {
-        if (h.el.getBoundingClientRect().top > edge) break;
+        if (rectOf(h.el).top > edge) break;
         now = i;
       }
       setCurrent(now);
@@ -80,6 +81,7 @@ function jumpTo(scroll: RefObject<HTMLDivElement | null>, h: Heading, onJump?: (
   onJump?.();
   // Below whatever floats over the scroller's top (the phone's Back bar, its scroll-padding-top).
   const covered = parseFloat(getComputedStyle(el).scrollPaddingTop) || 0;
+  reveal(h.el);
   el.scrollTop += h.el.getBoundingClientRect().top - el.getBoundingClientRect().top - covered - 24;
   el.focus({ preventScroll: true });
 }

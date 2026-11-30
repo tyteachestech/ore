@@ -386,7 +386,7 @@ describe("AI adapter", () => {
     const made = listCards(lib).filter((x) => x.meta.item === id);
     expect(made.map((x) => [x.meta.annotation, x.meta.also])).toEqual([[lead!.id, [a!.id, b!.id, c!.id, key.id]]]);
     // the stray one was weighed and skipped: nothing is pending, so the plan never runs again for them
-    expect(findItem(lib, id).meta.planned?.sort()).toEqual([lead, a, b, c, stray].map((x) => x!.id).sort());
+    expect(findItem(lib, id).meta.planned?.toSorted()).toEqual([lead, a, b, c, stray].map((x) => x!.id).sort());
     expect(needsEnrich(findItem(lib, id), listCards(lib))).toBe(false);
     // a highlight made after the plan is weighed next time
     const late = hl("Nobody saw it coming.");
@@ -442,7 +442,7 @@ describe("AI adapter", () => {
     expect(sent.plain_cap).toBe(5);
     expect(r.cards.map((c) => c.annotation)).toEqual([lead!.id]);
     expect(findItem(lib, id).meta.status).toBe("reading");
-    expect(findItem(lib, id).meta.planned?.sort()).toEqual([lead, a, b].map((x) => x!.id).sort());
+    expect(findItem(lib, id).meta.planned?.toSorted()).toEqual([lead, a, b].map((x) => x!.id).sort());
     expect(pending(at(7))).toEqual([]);
     // The next sitting's highlight waits its own rest, and holds nothing else back.
     const late = hl("Nobody saw it coming.");
