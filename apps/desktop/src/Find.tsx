@@ -1,4 +1,5 @@
 import { ArrowDown, ArrowUp, X } from "./icons";
+import { rectOf, reveal as layOut, slabOf } from "./slabs";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Hint } from "./Hint";
 import { OVER, paint, unpaint } from "./paint";
@@ -63,6 +64,7 @@ export function findRanges(hay: string, needle: string): [number, number][] {
   return at;
 }
 
+const parked = (el: Element) => !!slabOf(el)?.classList.contains("away");
 // Text that is not the source or the note: overlays, controls, the find bar. A button whose words are his
 // own (a question, a try's passage) says data-find, and is searched like any text.
 const SKIP = ".marks, .margin, .popup, .tip, .player-pin, .find-bar, button:not([data-find]), [aria-hidden=true]";
@@ -83,7 +85,8 @@ export function search(roots: HTMLElement[], query: string): Range[] {
         const el = n.parentElement;
         if (!el || !n.nodeValue || el.closest(SKIP)) return NodeFilter.FILTER_REJECT;
         // A collapsed toggle in the note, a hidden tab: nothing to scroll to.
-        if (el.checkVisibility?.() === false) return NodeFilter.FILTER_REJECT;
+        // A slice of a long text parked far from the view (slabs.ts) is still there to find.
+        if (el.checkVisibility?.() === false && (!parked(el) || el.closest("[hidden]"))) return NodeFilter.FILTER_REJECT;
         return NodeFilter.FILTER_ACCEPT;
       },
     });
@@ -152,6 +155,7 @@ function viewOf(el: HTMLElement) {
  *  Through every scroller it sits in, inner first: a match in a video's transcript box is in that box's view, and the
  *  box in the reader's (Codex UX sweep 11: it counted as shown inside a box that was above the window). */
 function reveal(r: Range) {
+  layOut(r.startContainer);
   if (!r.getBoundingClientRect().height) return;
   for (let el = scrollerOf(r.startContainer); el; el = scrollerOf(el)) {
     const rect = r.getBoundingClientRect();
@@ -207,7 +211,7 @@ export function FindBar({ roots, scope, within, query, near, onQuery, focus, onC
       const top = viewOf(first).top;
       // From a search result: the match in the passage the result showed (F443).
       const passage = near ? search(all, near)[0] : undefined;
-      const j = passage ? rs.findIndex((r) => r.compareBoundaryPoints(Range.START_TO_START, passage) >= 0) : rs.findIndex((r) => r.getBoundingClientRect().bottom > top);
+      const j = passage ? rs.findIndex((r) => r.compareBoundaryPoints(Range.START_TO_START, passage) >= 0) : rs.findIndex((r) => rectOf(r).bottom > top);
       if (j >= 0) i = j;
     }
     setFound(rs);

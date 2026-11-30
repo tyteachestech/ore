@@ -32,8 +32,9 @@ import { useNowPlaying } from "./now-playing";
 import { SkillIcon } from "./IconPicker";
 import { inTextField, is, isLoose, label, useKeymap } from "./keys";
 import { wayBack } from "./way-back";
-import { bigger, keepPlace, placeAt, placeHeld, placeOf, smaller, toPlace } from "./reading";
+import { bigger, keepPlace, placeAt, placeHeld, placeOf, slabOfPlace, smaller, toPlace } from "./reading";
 import { afterPaint, slicesFor } from "./pace";
+import { enter, fill, rectOf, reveal as layOut, tend, tending, wanted } from "./slabs";
 import { againIn, define, lookable, wordAt } from "./lookup";
 import { Explain } from "./Explain";
 import { citeQuote, citeSources, copyCited, type Cited } from "./cite";
@@ -547,6 +548,21 @@ const Chunk = memo(function Chunk({ md, video, dir, cells }: { md: string; video
   );
 });
 
+/** One slice of the text in its slab (slabs.ts): a shell that holds the slice's height from the start, so the page
+ *  has its whole length at once, and the slice drawn in it when its turn comes (`full`). Far from the view it is
+ *  parked, and nothing of it is laid out. */
+const Slab = memo(function Slab({ n, full, md, video, dir, cells }: { n: number; full: boolean; md: string; video: boolean; dir: string; cells?: boolean }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (ref.current) enter(ref.current, md.length);
+  }, []);
+  useLayoutEffect(() => {
+    if (full && ref.current) fill(ref.current);
+  }, [full]);
+  // The class never changes here, so React leaves what slabs.ts does to it alone.
+  return <div className="slab away" data-slab={n} ref={ref}>{full && <Chunk md={md} video={video} dir={dir} cells={cells} />}</div>;
+});
+
 /** Where a page-with-video's transcript ends and the page's text starts (D92, `VIDEO_END` in core). */
 const VIDEO_END = "<!-- end of video transcript -->";
 
@@ -557,7 +573,8 @@ type VideoCard = { head: ReactNode; foot?: ReactNode; box: RefObject<HTMLDivElem
 
 /** The document body, rendered in slices so a 100k-word book stays responsive while it mounts. With a
  *  video card, the transcript before VIDEO_END goes in the card and the page's text follows it. */
-const Body = memo(function Body({ markdown, video, dir, cells, pages, book, onReady, card }: { markdown: string; video: boolean; dir: string; cells?: boolean; pages?: boolean; book?: boolean; onReady: (el: HTMLElement) => void; card?: VideoCard }) {
+/** `place`: where he left this text (`placeAt`); `onPlaced` once the page is there, before the rest is drawn. */
+const Body = memo(function Body({ markdown, video, dir, cells, pages, book, onReady, card, place, onPlaced }: { markdown: string; video: boolean; dir: string; cells?: boolean; pages?: boolean; book?: boolean; onReady: (el: HTMLElement) => void; card?: VideoCard; place?: string; onPlaced?: () => void }) {
   // A book's front matter (its title page, copyright, contents) folds under one row, shut, so it opens on its text;
   // the publisher's last pages (also by, about the author) fold the same way under the text.
   const front = card ? -1 : frontEnd(markdown, !!book);
@@ -567,7 +584,13 @@ const Body = memo(function Body({ markdown, video, dir, cells, pages, book, onRe
   const rest = useMemo(() => (pages ? pageChunks : chunks)(markdown.slice(Math.max(split, 0), back > 0 ? back : undefined)), [markdown, split, back, pages]);
   const tail = useMemo(() => (back > 0 ? chunks(markdown.slice(back)) : []), [markdown, back]);
   const total = top.length + rest.length + tail.length;
-  const [shown, setShown] = useState(() => Math.min(total, 2));
+  // Which slices are drawn, counted from the first of `top` through `rest` to `tail`. It opens on the slice his place
+  // is in (`place`), or the first two; then the ones near the view, then the rest from the top.
+  const start = useMemo(() => {
+    const at = slabOfPlace(place);
+    return at !== null && at < rest.length ? [top.length + at] : [0, 1].filter((i) => i < total);
+  }, [top, rest, tail]);
+  const [drawn, setDrawn] = useState<ReadonlySet<number>>(() => new Set(start));
   const ref = useRef<HTMLElement>(null);
   // One pass a frame, as many slices as fit in it by how long the last took (`pace.ts`): passes back to back,
   // 16 slices each, froze the first scroll of a long book for frames of 100 to 250 ms (F737).
@@ -576,52 +599,61 @@ const Body = memo(function Body({ markdown, video, dir, cells, pages, book, onRe
     const p = pace.current;
     // The span can hold a scroll's work while the transition yielded: let one slow pass raise the estimate by half at most.
     if (p.added) (p.per = Math.min((performance.now() - p.at) / p.added, p.per * 1.5)), (p.added = 0);
-  }, [shown]);
+    // After every shell has its height and every new slice is in its slab: the ones near the view are laid out.
+    if (ref.current) tend(ref.current);
+  }, [drawn]);
+  // His place, as soon as its slice is drawn: he reads there while the rest of a long book is drawn behind it.
+  useLayoutEffect(() => {
+    const scroll = ref.current?.closest<HTMLElement>(".reader-scroll");
+    if (place && slabOfPlace(place) !== null && scroll && ref.current && toPlace(scroll, ref.current, place)) onPlaced?.();
+  }, []);
   useEffect(() => {
-    if (shown < total)
+    // Counted slice by slice: a text that changed under it (a transcript arriving) has other slices than the set was made for.
+    let left = 0;
+    for (let i = 0; i < total; i++) if (!drawn.has(i)) left++;
+    if (left)
       return afterPaint(() => {
         const p = pace.current;
-        const n = Math.min(total - shown, slicesFor(p.per));
-        (p.at = performance.now()), (p.added = n);
-        startTransition(() => setShown((s) => Math.min(total, s + n)));
+        const n = Math.min(left, slicesFor(p.per));
+        const next: number[] = [];
+        for (const s of ref.current ? wanted(ref.current) : []) if (next.length < n && !drawn.has(top.length + Number(s.dataset.slab))) next.push(top.length + Number(s.dataset.slab));
+        for (let i = 0; next.length < n && i < total; i++) if (!drawn.has(i) && !next.includes(i)) next.push(i);
+        (p.at = performance.now()), (p.added = next.length);
+        startTransition(() => setDrawn((d) => new Set([...d, ...next])));
       });
     if (ref.current) onReady(ref.current);
-  }, [shown, total, onReady]);
+  }, [drawn, total, onReady]);
+  useEffect(() => (ref.current ? tending(ref.current) : undefined), []);
+  const has = (i: number) => drawn.has(i);
   return (
     <article className="doc" ref={ref}>
       {card && split > 0 && (
         <section className={`video-card${card.open ? "" : " closed"}`}>
           {card.head}
           <div className="vc-transcript" ref={card.box} hidden={!card.open || !card.transcript}>
-            {top.slice(0, shown).map((md, i) => (
-              <Chunk key={i} md={md} video={video} dir={dir} cells={cells} />
-            ))}
+            {top.map((md, i) => has(i) && <Chunk key={i} md={md} video={video} dir={dir} cells={cells} />)}
           </div>
           {card.foot}
         </section>
       )}
       {front > 0 && (
         <Folded name="Front matter">
-          {top.slice(0, shown).map((md, i) => (
-            <Chunk key={i} md={md} video={video} dir={dir} cells={cells} />
-          ))}
+          {top.map((md, i) => has(i) && <Chunk key={i} md={md} video={video} dir={dir} cells={cells} />)}
         </Folded>
       )}
-      {rest.slice(0, Math.max(0, shown - top.length)).map((md, i) => {
+      {rest.map((md, i) => {
         // Where a PDF's page starts (D202), for the Original tab to follow. Page 1 needs no mark: it is what shows above the first.
         const page = pages && i > 0 ? pageOf(md) : null;
         return (
           <Fragment key={`r${i}`}>
             {page && <i hidden data-page={page} />}
-            <Chunk md={md} video={video} dir={dir} cells={cells} />
+            <Slab n={i} full={has(top.length + i)} md={md} video={video} dir={dir} cells={cells} />
           </Fragment>
         );
       })}
-      {back > 0 && shown > top.length + rest.length && (
+      {back > 0 && (
         <Folded name="Back matter">
-          {tail.slice(0, shown - top.length - rest.length).map((md, i) => (
-            <Chunk key={i} md={md} video={video} dir={dir} cells={cells} />
-          ))}
+          {tail.map((md, i) => has(top.length + rest.length + i) && <Chunk key={i} md={md} video={video} dir={dir} cells={cells} />)}
         </Folded>
       )}
     </article>
@@ -1078,6 +1110,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (!el) return;
     if (words) following.current = false;
     unfold(r.startContainer);
+    // A passage far off, in text not laid out (slabs.ts): there at once, not through it.
+    if (!layOut(r.startContainer)) behavior = "auto";
     const b = band();
     // A passage in the card's transcript: the box scrolls to it, and the page to the box.
     const fb = followBox();
@@ -1090,12 +1124,17 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     el.scrollTo({ top: el.scrollTop + at - (b.top + (b.bottom - b.top) / 3), behavior });
     if (words) requestAnimationFrame(updateAway);
   };
-  const wordRect = (i: number) => (words && idx.current ? skeletonRange(idx.current, words.pos[i]!, words.end[i]!).getBoundingClientRect() : null);
+  const wordRect = (i: number, exact = false) => {
+    if (!words || !idx.current) return null;
+    const r = skeletonRange(idx.current, words.pos[i]!, words.end[i]!);
+    if (exact) layOut(r.startContainer);
+    return rectOf(r);
+  };
   // Listen (D85): the source read aloud a sentence at a time, the page following like a video's.
   const [listen, setListen] = useState<{ playing: boolean; rate: number } | null>(null);
   const speaker = useRef<Speaker | null>(null);
   const sentence = useRef<Range | null>(null);
-  const currentRect = () => (words ? wordRect(Math.max(0, currentWord.current)) : (sentence.current?.getBoundingClientRect() ?? null));
+  const currentRect = () => (words ? wordRect(Math.max(0, currentWord.current)) : (sentence.current ? rectOf(sentence.current) : null));
   const updateAway = () => {
     const r = currentRect();
     if (!r || following.current) return setAway(null);
@@ -1124,7 +1163,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (!el) return;
     if (!following.current) return updateAway();
     if (!changed && !force) return;
-    const r = wordRect(Math.max(0, i))!;
+    const r = wordRect(Math.max(0, i), true)!;
     const b = followBand();
     const target = b.top + (b.bottom - b.top) / 3;
     if (force || Math.abs(r.top - target) > r.height / 2) el.scrollTo({ top: el.scrollTop + r.top - target, behavior: first ? "auto" : "smooth" });
@@ -1133,9 +1172,10 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   /** While following, keeps the spoken sentence in view, a third of the way down when it moves. */
   const showSentence = (force = false) => {
     const el = scrollRef.current;
-    const r = sentence.current?.getBoundingClientRect();
-    if (!el || !r) return;
+    if (!el || !sentence.current) return;
     if (!following.current) return updateAway();
+    layOut(sentence.current.startContainer);
+    const r = sentence.current.getBoundingClientRect();
     const b = band();
     if (force || r.top < b.top || r.bottom > b.bottom - 40) el.scrollTo({ top: el.scrollTop + r.top - (b.top + (b.bottom - b.top) / 3), behavior: "smooth" });
     setAway(null);
@@ -1373,6 +1413,11 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   notifyNow.current = p.notify;
   /** For the tables in the text (D200); a Feed post being read is not a source yet, so it makes no exercises. */
   const tables = useMemo(() => (doc && !doc.preview ? { item: doc.id, notify: ((...a) => notifyNow.current(...a)) as Notify } : null), [doc?.id, doc?.preview]);
+  /** Where he left this source, read once as it opens; `placed` once the page is there, ahead of the rest of a long text. */
+  // Only with a distance saved too: back at the very top there is no block to save, so the place is an older one.
+  const savedPlace = useMemo(() => (Number(load(scrollKey) ?? 0) > 0 ? (load(placeKey) ?? undefined) : undefined), [placeKey, scrollKey]);
+  const placed = useRef("");
+  const onPlaced = useCallback(() => void (placed.current = placeKey), [placeKey]);
   const onReady = useCallback((el: HTMLElement) => {
     docEl.current = el;
     idx.current = indexText(el);
@@ -1412,7 +1457,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     // no longer in the source (citedRange null) jumps nowhere, so it opens there too.
     const y = Number(load(scrollKey) ?? 0);
     const jumps = !!p.jumpTo && !(body !== undefined && citedRange(body, p.jumpTo) === null);
-    if (y > 0 && !(docEl.current && toPlace(scrollRef.current, docEl.current, load(placeKey) ?? ""))) scrollRef.current.scrollTop = y;
+    // Not again when the page went there as it opened: he may have read on since.
+    if (y > 0 && placed.current !== placeKey && !(docEl.current && toPlace(scrollRef.current, docEl.current, load(placeKey) ?? ""))) scrollRef.current.scrollTop = y;
     // Opened on a passage (a search result, an exercise's quote): his own place is where the chip goes back to.
     way.current = wayBack(() => scrollRef.current?.clientHeight ?? 0);
     way.current.put(scrollRef.current.scrollTop, performance.now());
@@ -2135,7 +2181,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       range = skeletonRange(index, words.pos[currentWord.current]!, words.end[currentWord.current]!);
     } else {
       const view = band();
-      const last = blocksOf(docEl.current).findLast((b) => b.getBoundingClientRect().top < view.bottom - 24);
+      const last = blocksOf(docEl.current).findLast((b) => rectOf(b).top < view.bottom - 24);
       range = last ? textRange(last, last) : null;
     }
     const q = range && sourceQuote(src, doc.body, index, range);
@@ -2270,6 +2316,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     setFocus({ anchor: widen ? focus!.anchor : head, head });
     if (words) following.current = false;
     // Keyboard-driven, so no animation (AGENTS.md, motion).
+    layOut(head);
     el.scrollTop += head.getBoundingClientRect().top - (view.top + view.height / 3);
   }
 
@@ -2870,14 +2917,18 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       }
     }
     if ((words || listen) && !following.current) updateAway();
-    if (!ready) return;
     clearTimeout(scrollTimer.current);
     scrollTimer.current = window.setTimeout(() => {
       const el = scrollRef.current;
       if (!el) return;
+      // A long text still being drawn behind what he reads: his place is kept all the same, where it can be told
+      // without the text above it (a block counted within its slab).
+      const text = docEl.current ?? el.querySelector<HTMLElement>("article.doc");
+      const place = text && placeAt(el, text);
+      if (!ready && slabOfPlace(place) === null) return;
       save(scrollKey, String(Math.round(el.scrollTop)));
-      const place = docEl.current && placeAt(el, docEl.current);
       if (place) save(placeKey, place);
+      if (!ready) return;
       // How far down he is, for Continue reading on Home (D58).
       save(`ore.pos.${p.id}`, (el.scrollTop / Math.max(1, el.scrollHeight - el.clientHeight)).toFixed(3));
       noteReached();
@@ -3007,6 +3058,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       if (byId || heading) {
         markPlace();
         unfold(byId ?? heading);
+        layOut(byId ?? heading);
         return (byId ?? heading)!.scrollIntoView({ block: heading ? "start" : "center" });
       }
       // The phone can't reimport (D78): the step is the Mac's.
@@ -3030,11 +3082,14 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   // A jump inside the source (the outline, a footnote, a heading link) keeps where he was: ⌘[ goes back
   // there and ⌘] to the jump again before they leave the source, as Safari's anchor history and Books'
   // Back to page do. Caught first, so the app's view history only takes over once these run out.
-  const places = useRef<{ back: number[]; fwd: number[] }>({ back: [], fwd: [] });
+  /** Each a passage, not a distance down the page: the text above it can be laid out at another height since (slabs.ts). */
+  type Stop = { at: number; put: () => void };
+  const stop = (el: HTMLElement): Stop => ({ at: el.scrollTop, ...(docEl.current ? { put: placeHeld(el, docEl.current).put } : { put: ((y) => () => void (el.scrollTop = y))(el.scrollTop) }) });
+  const places = useRef<{ back: Stop[]; fwd: Stop[] }>({ back: [], fwd: [] });
   const markPlace = () => {
     const el = scrollRef.current;
     if (!el) return;
-    if (places.current.back.at(-1) !== el.scrollTop) places.current = { back: [...places.current.back, el.scrollTop], fwd: [] };
+    if (places.current.back.at(-1)?.at !== el.scrollTop) places.current = { back: [...places.current.back, stop(el)], fwd: [] };
     leave();
   };
   // Back to where you were (D375, `way-back.ts`): the place a trip through the source started from
@@ -3064,7 +3119,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const el = scrollRef.current;
     if (!el || !origin.current) return;
     if (popup) closePopup();
-    places.current = { back: [], fwd: [el.scrollTop] };
+    places.current = { back: [], fwd: [stop(el)] };
     way.current.take(el.scrollTop, performance.now());
     origin.current.put();
     origin.current = null;
@@ -3115,8 +3170,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       if (chip) return goBackRef.current();
       leave();
       const other = by === "back" ? "fwd" : "back";
-      places.current[other].push(el.scrollTop);
-      el.scrollTop = places.current[by].pop()!;
+      places.current[other].push(stop(el));
+      places.current[by].pop()!.put();
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
@@ -4047,7 +4102,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
             </div>
           )}
           <TableCtx.Provider value={tables}>
-            <Body markdown={shownBody ?? ""} video={asTranscript} dir={doc.dir} cells={/\.ipynb$/i.test(doc.source_file ?? "")} pages={!!pdf || !!deck} book={doc.type === "epub"} onReady={onReady} card={cardMode ? videoCard : undefined} />
+            <Body key={doc.id} place={savedPlace} onPlaced={onPlaced} markdown={shownBody ?? ""} video={asTranscript} dir={doc.dir} cells={/\.ipynb$/i.test(doc.source_file ?? "")} pages={!!pdf || !!deck} book={doc.type === "epub"} onReady={onReady} card={cardMode ? videoCard : undefined} />
           </TableCtx.Provider>
           {!doc.body.trim() && (
             <p className="doc-empty">

@@ -29,6 +29,8 @@ reseed) and times the same steps as the bench plus the ones only size shows, on 
 iPhone build in WebKit at 390×844 with touch. Each step has a budget in `apps/desktop/scripts/bench-stress-budgets.json`:
 the most he should wait, in ms (per key for typing), not a baseline. A step over its budget fails the run; a runner
 slower than the bench baseline's at fixed work gets that much more room, as in the bench. CI runs it in `bench.yml`.
+Opening a long book is timed twice: until its text is on screen where he left it (the open step), and until the whole
+book is drawn behind it, when his highlights are tinted and Find answers (F930: the reader draws his place first).
 A step is judged by its fastest round, and CI fails one only when it is over on two passes in a row (`--over`): a
 shared runner's slow minute lands on a different step each time, a real regression on the same one. Reopen if a
 real slowdown gets through: a step that sits over its budget on most passes without ever being over twice.

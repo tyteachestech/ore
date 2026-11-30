@@ -1,6 +1,7 @@
 // Listen (D85): the source read aloud by the Mac's own voices (the webview's speech, which is
 // AVSpeechSynthesizer: offline, free), a sentence at a time so the page can follow it.
 
+import { rectOf } from "./slabs";
 const BLOCKS = "p, li, h1, h2, h3, h4, h5, h6, blockquote, td, th, dt, dd";
 
 /** The text's sentences in reading order, as ranges. Code blocks and a transcript's [mm:ss] stamps
@@ -41,7 +42,7 @@ export function sentences(root: HTMLElement): Range[] {
 
 /** The first sentence that starts at or below `top` (the top of the visible text). */
 export function firstFrom(list: Range[], top: number): number {
-  const i = list.findIndex((r) => r.getBoundingClientRect().bottom > top);
+  const i = list.findIndex((r) => rectOf(r).bottom > top);
   return i < 0 ? 0 : i;
 }
 
