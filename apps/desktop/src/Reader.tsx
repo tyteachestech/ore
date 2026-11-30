@@ -56,7 +56,7 @@ import { alignWords, skeletonRange, wordAtOffset, wordAtTime } from "./transcrip
 import { byTime, topLevel } from "./sections";
 import { glow, LampRing, pulse } from "./Lamp";
 import { firstFrom, sentences, Speaker, speechAvailable, speechTrouble } from "./listen";
-import { clock, MAX_RATE, MIN_RATE, Speed, useAudio, useYouTube, VideoPlayer, type Player } from "./Video";
+import { clock, MAX_RATE, MIN_RATE, Speed, useAudio, useYouTube, VideoPlayer, type Parts, type Player } from "./Video";
 import { ownsMediaKey } from "./media-keys";
 import { FillingLine, useFilling } from "./Filling";
 import { errorText, focusQuietly, kept, load, readingFor, save, useFocusBack, useLibraryChanges, type Notify } from "./util";
@@ -778,13 +778,13 @@ export function Reader(p: Props) {
   // A recording's audio lives here, above the view that is drawn anew when the source is read again, and
   // keeps the address it began with: an episode streamed while its transcript was owed (D227) isn't cut
   // off and sent back to 0:00 when the transcript lands and its audio is a kept file.
-  const [from, setFrom] = useState<{ id: string; file: string } | null>(null);
-  const recording = useAudio(from?.id === p.id ? from.file : undefined, p.id);
+  const [from, setFrom] = useState<{ id: string; file: string; parts?: Parts } | null>(null);
+  const recording = useAudio(from?.id === p.id ? from.file : undefined, p.id, from?.id === p.id ? from.parts : undefined);
   // Only while it is this source's and plays: an address that failed gives way to the kept file, and
   // another source opened in between starts this one from its file again.
   const failed = useRef(false);
   failed.current = recording.error !== null;
-  const playFrom = useCallback((file: string) => setFrom((f) => (f?.id === p.id && !failed.current ? f : { id: p.id, file })), [p.id]);
+  const playFrom = useCallback((file: string, parts?: Parts) => setFrom((f) => (f?.id === p.id && !failed.current ? f : { id: p.id, file, parts })), [p.id]);
   useEffect(() => setFrom((f) => (f?.id === p.id ? f : null)), [p.id]);
   // Its audiobook was heard, replaced, removed or put back (Audiobook.tsx): the player lets go of the file it
   // held and the source is read again. Only this source: a book heard while another is open reads fresh when opened.
@@ -805,7 +805,7 @@ export function Reader(p: Props) {
 const focusSpan = ({ anchor, head }: { anchor: HTMLElement; head: HTMLElement }) =>
   anchor.compareDocumentPosition(head) & Node.DOCUMENT_POSITION_PRECEDING ? ([head, anchor] as const) : ([anchor, head] as const);
 
-function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom: (file: string) => void }) {
+function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom: (file: string, parts?: Parts) => void }) {
   const [doc, setDoc] = useState<Doc | null>(null);
   /** In a course (D79), the first lesson after this one not done yet: the closing card offers it. */
   const nextUp = p.lessons?.slice(p.lessons.findIndex((l) => l.id === p.id) + 1).find((l) => l.status !== "done");
@@ -1033,7 +1033,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   useEffect(() => onSound?.(!!video), [onSound, video]);
   const youtube = useYouTube(doc?.transcript?.video, p.id);
   const { recording, playFrom } = p;
-  useEffect(() => void (audio && playFrom(audio.file)), [audio, playFrom]);
+  useEffect(() => void (audio && playFrom(audio.file, audio.parts && audio.length ? { files: audio.parts, length: audio.length } : undefined)), [audio, playFrom]);
   const player = audio ? recording : youtube;
   // A recording answers the keyboard's play keys, AirPods and Control Center; YouTube's player tells them itself.
   const playing = useMemo(() => (doc && audio ? { title: doc.title, artist: doc.author, artwork: doc.thumbnail ? thumbSrc(doc.thumbnail) : undefined } : null), [doc, audio]);
@@ -3510,10 +3510,10 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (!doc) return;
     const d = doc;
     try {
-      const path = await pickAudiobook();
-      if (!path) return;
+      const paths = await pickAudiobook();
+      if (!paths) return;
       // Minutes pass here, and he may be in another source by then: the book reads itself again (`useAudiobookChanged`).
-      if (await addAudiobook(d.id, path)) p.notify(`“${d.title}” plays with its audiobook`);
+      if (await addAudiobook(d.id, paths)) p.notify(`“${d.title}” plays with its audiobook`);
     } catch (e) {
       p.notify(errorText(e), "error");
     }

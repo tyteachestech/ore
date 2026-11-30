@@ -673,9 +673,9 @@ export const itemCommands: Record<string, Command> = {
   },
 
   audiobook: {
-    usage: "<item> <file> | <item> --remove | <item> --restore   attach a recording of a source read aloud (an audiobook of its EPUB: one m4b, m4a or mp3 file): the Mac hears it (macOS 26), checks that it reads this text, and keeps it beside the source, so the source plays with each word lit as it is spoken; a recording that reads another book or edition is refused. --remove takes the recording away (the text, highlights and exercises stay), and --restore puts back the one last taken away or replaced",
+    usage: "<item> <file or folder>... | <item> --remove | <item> --restore   attach a recording of a source read aloud (an audiobook of its EPUB: one m4b, m4a or mp3 file, or a book in parts as its folder or its files, played in the order of their names): the Mac hears it (macOS 26), checks that it reads this text, and keeps it beside the source, so the source plays with each word lit as it is spoken; a recording that reads another book or edition is refused. --remove takes the recording away (the text, highlights and exercises stay), and --restore puts back the one last taken away or replaced",
     options: { remove: { type: "boolean" }, restore: { type: "boolean" } },
-    async run([ref, file], f) {
+    async run([ref, ...files], f) {
       const lib = openLibrary();
       const id = findItem(lib, need(ref, "<item>")).meta.id;
       if (f.remove) {
@@ -688,8 +688,9 @@ export const itemCommands: Record<string, Command> = {
       }
       // Its own label on every step, so the app can tell this wait from an add's on the same channel.
       const onProgress = (done: number, label?: string) => progress(Math.round(done * 100), 100, "Listening to the audiobook", label ?? `Listening… ${Math.round(done * 100)}%`);
-      const r = await attachAudiobook(lib, id, resolve(need(file, "<file>")), onProgress);
-      return { data: r, text: `${r.title} plays with its audiobook (${Math.round(r.matched * 100)}% of the text is read aloud)` };
+      need(files[0], "<file or folder>");
+      const r = await attachAudiobook(lib, id, files.map((x) => resolve(x)), onProgress);
+      return { data: r, text: `${r.title} plays with its audiobook${r.parts > 1 ? `, ${r.parts} parts` : ""} (${Math.round(r.matched * 100)}% of the text is read aloud)` };
     },
   },
 

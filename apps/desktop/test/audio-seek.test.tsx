@@ -17,17 +17,20 @@ class FakeAudio extends EventTarget {
   paused = true;
   ended = false;
   playbackRate = 1;
+  defaultPlaybackRate = 1;
   preload = "";
-  constructor(readonly src: string) {
+  played = 0;
+  constructor(public src: string) {
     super();
     FakeAudio.last = this;
   }
-  play = () => Promise.resolve();
-  pause = () => {};
+  play = () => (this.played++, (this.paused = false), Promise.resolve());
+  pause = () => void (this.paused = true);
   /** Let go of its file, as an element whose `src` is taken off and loaded again does. */
   released = false;
   removeAttribute = (name: string) => void (name === "src" && (this.released = true));
-  load = () => {};
+  /** As the element does: a load puts the speed back to its default. */
+  load = () => void ((this.playbackRate = this.defaultPlaybackRate), this.dispatchEvent(new Event("ratechange")));
   /** The file's metadata arrives. */
   loaded(duration: number) {
     this.duration = duration;
@@ -72,6 +75,118 @@ test("a skip before the metadata loads goes from the saved place", () => {
   act(() => player!.skip(10));
   act(() => FakeAudio.last.loaded(3600));
   expect(FakeAudio.last.currentTime).toBe(1510);
+  act(() => root.unmount());
+});
+
+// A book whose audiobook came as many files (docs/design/audiobook-sync.md): one recording to him.
+const PARTS = { files: [{ file: "data:audio/mpeg;one,", at: 0 }, { file: "data:audio/mpeg;two,", at: 100 }], length: 180 };
+
+test("a book in parts plays one part after the other on one clock", () => {
+  let player: ReturnType<typeof useAudio> | undefined;
+  const Probe = () => ((player = useAudio(PARTS.files[0]!.file, "parts", PARTS)), null);
+  const root = createRoot(document.createElement("div"));
+  act(() => root.render(<Probe />));
+  const a = FakeAudio.last;
+  act(() => a.loaded(120));
+  expect(player!.duration).toBe(180);
+  a.currentTime = 50;
+  expect(player!.time()).toBe(50);
+  // The first file runs on past its words (closing music): the clock waits just short of the second part.
+  a.currentTime = 110;
+  expect(player!.time()).toBe(99.99);
+  act(() => player!.setRate(1.5));
+  act(() => void a.dispatchEvent(new Event("play")));
+  // It ends (the element says it paused, then that it ended): the second part comes in on the same element (one
+  // he started may go on, a new one may not) and plays, at his speed, and the player never says it stopped.
+  a.ended = true;
+  act(() => void a.dispatchEvent(new Event("pause")));
+  expect(player!.playing).toBe(true);
+  act(() => void a.dispatchEvent(new Event("ended")));
+  a.ended = false;
+  expect(FakeAudio.last).toBe(a);
+  expect(a.src).toBe(PARTS.files[1]!.file);
+  expect(player!.time()).toBe(100);
+  expect(a.playbackRate).toBe(1.5);
+  expect(player!.rate).toBe(1.5);
+  act(() => void a.dispatchEvent(new Event("pause")));
+  expect(player!.playing).toBe(true);
+  expect(player!.ended).toBe(false);
+  a.currentTime = 0;
+  act(() => a.loaded(80));
+  expect(a.played).toBe(1);
+  a.currentTime = 10;
+  expect(player!.time()).toBe(110);
+  // The last file's credits run past the book's length: the clock waits there too.
+  a.currentTime = 85;
+  expect(player!.time()).toBe(180);
+  // The last part ends: the book has.
+  act(() => void ((a.ended = true), a.dispatchEvent(new Event("ended"))));
+  expect(player!.ended).toBe(true);
+  act(() => root.unmount());
+});
+
+test("a seek into another part of a book loads that part there, and that place is where it opens next", () => {
+  let player: ReturnType<typeof useAudio> | undefined;
+  const Probe = ({ id }: { id: string }) => ((player = useAudio(PARTS.files[0]!.file, id, PARTS)), null);
+  const root = createRoot(document.createElement("div"));
+  act(() => root.render(<Probe id="parts2" />));
+  const a = FakeAudio.last;
+  act(() => a.loaded(120));
+  act(() => player!.seek(150));
+  expect(a.src).toBe(PARTS.files[1]!.file);
+  expect(player!.time()).toBe(150);
+  act(() => a.loaded(80));
+  expect(a.currentTime).toBe(50);
+  expect(a.played).toBe(0); // it was paused: a seek doesn't start it
+  // Back within the part: no new file.
+  act(() => player!.seek(120));
+  expect(a.currentTime).toBe(20);
+  act(() => root.unmount());
+  expect(localStorage.getItem("ore.video.parts2")).toBe("120");
+  // Opened again: straight to the second part.
+  const again = createRoot(document.createElement("div"));
+  act(() => again.render(<Probe id="parts2" />));
+  expect(FakeAudio.last.src).toBe(PARTS.files[1]!.file);
+  act(() => FakeAudio.last.loaded(80));
+  expect(FakeAudio.last.currentTime).toBe(20);
+  act(() => again.unmount());
+});
+
+test("Pause pressed while a book's next part is still on its way keeps it paused when the part arrives", () => {
+  let player: ReturnType<typeof useAudio> | undefined;
+  const Probe = () => ((player = useAudio(PARTS.files[0]!.file, "parts3", PARTS)), null);
+  const root = createRoot(document.createElement("div"));
+  act(() => root.render(<Probe />));
+  const a = FakeAudio.last;
+  act(() => a.loaded(120));
+  act(() => player!.play());
+  act(() => void a.dispatchEvent(new Event("play")));
+  act(() => void ((a.paused = true), a.dispatchEvent(new Event("ended"))));
+  const played = a.played;
+  act(() => player!.toggle());
+  expect(player!.playing).toBe(false);
+  act(() => a.loaded(80));
+  expect(a.played).toBe(played);
+  act(() => root.unmount());
+});
+
+test("a part of a book that fails says so, and Try again asks for that part at his place, not where the book was opened", () => {
+  localStorage.setItem("ore.video.parts4", "10");
+  let player: ReturnType<typeof useAudio> | undefined;
+  const Probe = () => ((player = useAudio(PARTS.files[0]!.file, "parts4", PARTS)), null);
+  const root = createRoot(document.createElement("div"));
+  act(() => root.render(<Probe />));
+  const a = FakeAudio.last;
+  act(() => a.loaded(120));
+  act(() => void a.dispatchEvent(new Event("play")));
+  act(() => void a.dispatchEvent(new Event("ended")));
+  act(() => void a.dispatchEvent(new Event("error")));
+  expect(player!.error).toBe(-2);
+  expect(player!.playing).toBe(false);
+  expect(player!.time()).toBe(100);
+  act(() => player!.retry!());
+  expect(FakeAudio.last.src).toBe(PARTS.files[1]!.file);
+  expect(player!.time()).toBe(100);
   act(() => root.unmount());
 });
 
