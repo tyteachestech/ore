@@ -1773,6 +1773,32 @@ describe("import coverage: EPUB", () => {
     expect(item.body).toContain("[^1]: Records begin in 1820.");
   });
 
+  test("EPUB: notes linked both ways with no epub:type become footnotes under their own chapter; an index and a numbered list don't", async () => {
+    // Calibre and Kindle conversions mark no notes: 66 of the 91 books in Tyler's library that link each note came in
+    // with their notes as plain numbered paragraphs at the back (stress test 2026-11-30). A numbered link is a note when
+    // the note links back to it, its id on the link, its <sup>, or an empty anchor just before it.
+    const item = await addSource(await tempLibrary(), file("linked-notes.epub"));
+    const b = item.body;
+    expect(b).toContain("The river floods each spring.[^1] The town moved uphill.");
+    expect(b).toContain("The levee was built in a single summer.[^2]");
+    expect(b).toContain("The hills hold the rain for weeks.[^3] Springs appear in April.");
+    // Each note under its own chapter, before the next one starts.
+    const [one, two] = b.split("# 2\\. Hills");
+    expect(one).toContain("[^1]: Records begin in 1820.");
+    expect(one).toContain("[^2]: It took four hundred workers.");
+    expect(two).toContain("[^3]: Measured at the north spring.");
+    // A mark set in brackets ("[2]") keeps no brackets around its footnote, nor the note around its text.
+    expect(b).toContain("Springs appear in April.[^4] Dry years see none.");
+    expect(two).toContain("[^4]: Since 1950, three.");
+    // The notes chapter, left with only its labels, is gone.
+    expect(b).not.toContain("# Notes");
+    expect(b).not.toContain("Chapter 1\n");
+    // An index's page numbers link one way: not notes. A numbered list stays a list.
+    expect(b).toContain("levee, 3\n\nrivers, 3");
+    expect(b).toContain("1\\. Raise the floor.\n\n2\\. Seal the walls.");
+    expect(b.match(/^\[\^\d+\]:/gm)).toHaveLength(4);
+  });
+
   test("EPUB: MathML comes in as formulas, from its TeX where the book gives it", async () => {
     const item = await addSource(await tempLibrary(), file("math-book.epub"));
     expect(item.body).toContain("Half is $$\\frac{1}{2}$$ of a whole.");
