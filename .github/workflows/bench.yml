@@ -43,6 +43,8 @@ jobs:
       - uses: ./.github/actions/playwright
         with:
           browsers: chromium webkit
+      # A step fails only when it is over its budget on both passes (--over), each pass judged by its faster round:
+      # the second pass used to fail whatever was slow in it, so a busy runner failed a different step each time.
       - run: |
-          bun run bench --stress --compiled --rounds 2 --budgets apps/desktop/scripts/bench-stress-budgets.json ||
-            { echo "::warning::over budget on the first pass; running it again"; bun run bench --stress --compiled --no-build --rounds 2 --budgets apps/desktop/scripts/bench-stress-budgets.json; }
+          bun run bench --stress --compiled --rounds 2 --budgets apps/desktop/scripts/bench-stress-budgets.json --over "$RUNNER_TEMP/over.json" ||
+            { echo "::warning::over budget on the first pass; running it again"; bun run bench --stress --compiled --no-build --rounds 2 --budgets apps/desktop/scripts/bench-stress-budgets.json --over "$RUNNER_TEMP/over.json"; }

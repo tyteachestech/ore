@@ -12,7 +12,8 @@
 //   Ore code touches (RUNNER), and a runner slower at it than the baseline's gets that much more room on every step.
 //   --stress: the stress library instead (seed-stress.ts, kept in $TMPDIR/ore-stress), the steps only size shows on
 //   the Mac build, and the iPhone build's steps in WebKit at 390×844 with touch. --budgets <file> fails a step over its
-//   budget (the most he should wait) instead of a baseline; docs/guides/test-libraries.md.
+//   budget (the most he should wait) instead of a baseline; docs/guides/test-libraries.md. --over <file>: the steps
+//   over budget are written there, and a pass that finds the file fails only a step that is in it too (CI's two passes).
 import { chromium, devices, webkit, type Page } from "playwright";
 import { copyFileSync, existsSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -30,6 +31,7 @@ const ROUNDS = Number(arg("--rounds") ?? 3);
 const ONLY = arg("--only");
 const CHECK = arg("--check");
 const BUDGETS = arg("--budgets");
+const OVER = arg("--over");
 const STRESS = process.argv.includes("--stress");
 const PORT = 1460, BRIDGE = 1461, PHONE = 1462;
 const ORE = join(APP, "../../packages/cli/src/ore.ts");
@@ -468,19 +470,28 @@ if (BUDGETS) {
   const { [RUNNER]: base, ...budgets }: Record<string, Budget> = await Bun.file(BUDGETS).json();
   const slower = base ? Math.max(1, median(runner) / base.ms) : 1;
   const lines: string[] = [];
-  let bad = false;
+  const over: string[] = [];
   for (const [name, b] of Object.entries(budgets)) {
     const rs = runs.get(name);
     if (!rs) {
       if (failed.includes(name) && b.open && !b.now) lines.push(`… ${name}: failed, known (${b.open})`);
-      else if (!ONLY || name.includes(ONLY)) { bad = true; lines.push(`✗ ${name}: ${failed.includes(name) ? "failed" : "not run"}`); }
+      else if (!ONLY || name.includes(ONLY)) { over.push(name); lines.push(`✗ ${name}: ${failed.includes(name) ? "failed" : "not run"}`); }
       continue;
     }
-    const ms = median(rs.map((r) => r.ms));
+    // The fastest round, not the median: a budget asks whether the app can answer in that time, and a shared
+    // runner busy with another job only ever adds to a round (with two rounds the median was the slower one).
+    const ms = Math.min(...rs.map((r) => r.ms));
     if (ms <= b.ms * slower) lines.push(`✓ ${name}: ${ms} ms, budget ${b.ms}`);
     else if (b.open && b.now && ms <= b.now * 1.5 * slower) lines.push(`… ${name}: ${ms} ms, over its ${b.ms} budget, known (${b.open}, was ${b.now})`);
-    else { bad = true; lines.push(`✗ ${name}: ${ms} ms, budget ${b.ms}${b.open ? `, known (${b.open}) but worse than ${b.now}` : ""}`); }
+    else { over.push(name); lines.push(`✗ ${name}: ${ms} ms, budget ${b.ms}${b.open ? `, known (${b.open}) but worse than ${b.now}` : ""}`); }
   }
+  // --over: a second pass fails only the steps the first pass found over too. A real regression is slow both times;
+  // a runner's slow minute is a different step each pass, and three runs of one PR each failed another
+  // (F946).
+  const before = OVER && existsSync(OVER) ? new Set<string>(await Bun.file(OVER).json()) : undefined;
+  const bad = before ? over.filter((n) => before.has(n)) : over;
+  if (OVER && !before) writeFileSync(OVER, JSON.stringify(over));
   console.log(`\nbudgets${slower > 1.2 ? ` (×${slower.toFixed(1)} for this runner)` : ""}:\n${lines.join("\n")}`);
-  if (bad) process.exit(1);
+  if (before && over.length > bad.length) console.log(`over on this pass only, so not failed: ${over.filter((n) => !before.has(n)).join(", ")}`);
+  if (bad.length) { if (before) console.error(`over budget on both passes: ${bad.join(", ")}`); process.exit(1); }
 }
