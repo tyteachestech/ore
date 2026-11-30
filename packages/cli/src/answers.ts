@@ -3,13 +3,15 @@
 // Types only. The app (apps/desktop/src/ore.ts) imports these and nothing else from here; before this file it
 // kept its own copies, and one had drifted (a search hit's `item` and `snippet`).
 import type {
-  AnchoredAnnotation, askAboutCard, attachAudiobook, chapterRecallFeedback, cardHistory, DiagramResult, gradeAnswer, itemCardSkills, NotesResult, QuestionView, readExerciseChat, recallFeedback, research, transcriptOf, TryView,
+  AnchoredAnnotation, askAboutCard, attachAudiobook, chapterRecallFeedback, cardHistory, DiagramResult, gradeAnswer, importOpml, itemCardSkills, NotesResult, QuestionView, readExerciseChat, recallFeedback, research, transcriptOf, TryView,
 } from "@ore/core";
 import type { Highlighted, ListedSource, ShownSource } from "./cmd-items.ts";
 import type { DueRow, ShownCard, SkillStatsRow } from "./cmd-study.ts";
 
 export type { Backlink, CardGem, Evidence, Intent, Prequestion, Priority, ReviewResult, SearchHit, Skill, SkillColor, Strength, Today, TryLine } from "@ore/core";
 export type { SessionEnd } from "./cmd-study.ts";
+/** `ore feed import`: the feeds an OPML file listed, followed, already followed, or skipped with why. */
+export type FeedImport = Awaited<ReturnType<typeof importOpml>>;
 /** An entry returned by `ore inbox`, whether a link or a shared file. */
 export type { QueuedLink as Waiting } from "@ore/core";
 

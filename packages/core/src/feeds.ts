@@ -310,6 +310,91 @@ export async function followFeed(lib: Library, url: string, opts: { skills?: str
   });
 }
 
+// ---- Importing from another reader (OPML)
+
+type Outline = { title: string; xmlUrl: string; htmlUrl?: string };
+
+const unescape = (s: string) => s.replace(/&(#x[\da-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (_, e: string) =>
+  e[0] === "#" ? String.fromCodePoint(e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : Number(e.slice(1))) : ({ amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" } as Record<string, string>)[e.toLowerCase()]!);
+
+/** Every feed an OPML file lists, in its order, at any depth (Folo nests his folders in Articles, Videos…). */
+export function parseOpml(xml: string): Outline[] {
+  if (!/<opml\b/i.test(xml)) throw new Error("That file isn’t OPML. Export your subscriptions from your other reader as an OPML file and drop that.");
+  return [...xml.matchAll(/<outline\b([^>]*)>/gi)].flatMap((m) => {
+    const attr = (name: string) => {
+      const v = new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, "i").exec(m[1]!);
+      return v ? unescape(v[1] ?? v[2] ?? "").trim() : undefined;
+    };
+    const xmlUrl = attr("xmlUrl");
+    if (!xmlUrl || !/^https?:\/\//i.test(xmlUrl)) return [];
+    return [{ title: attr("title") || attr("text") || host(xmlUrl), xmlUrl, htmlUrl: attr("htmlUrl") }];
+  });
+}
+
+/** The same feed listed twice (Folo adds `?folo=…` to a second copy) is one. A YouTube feed's channel is its query. */
+const sameFeed = (url: string) => (YT_FEED.test(url) ? url : URL.canParse(url) ? (({ origin, pathname }) => origin + pathname.replace(/\/$/, ""))(new URL(url)) : url);
+
+/** Where Ore reads an OPML entry from. An RSSHub route is never read (D107: unreliable, and it sees what he
+ *  follows): a YouTube channel's own feed stands in, else the feed on its site. */
+async function opmlFeed(o: Outline): Promise<Found> {
+  if (!/(^|\.)rsshub\./i.test(new URL(o.xmlUrl).host)) {
+    try {
+      return await findFeed(o.xmlUrl);
+    } catch (e) {
+      if (!o.htmlUrl || sameFeed(o.htmlUrl) === sameFeed(o.xmlUrl)) throw e;
+      return await findFeed(o.htmlUrl).catch(() => {
+        throw e;
+      });
+    }
+  }
+  const channel = o.htmlUrl && /^https:\/\/(?:www\.)?youtube\.com\/channel\/(UC[\w-]+)/.exec(o.htmlUrl)?.[1];
+  if (channel) return findFeed(`https://www.youtube.com/feeds/videos.xml?channel_id=${channel}`);
+  if (o.htmlUrl && /^https?:\/\/(?:www\.)?(?:x|twitter)\.com\//i.test(o.htmlUrl)) throw new Error("X has no feed Ore can read; it came through RSSHub, which Ore doesn’t use.");
+  if (!o.htmlUrl) throw new Error("It came through RSSHub, which Ore doesn’t use, and names no site to look on.");
+  return findFeed(o.htmlUrl).catch((e: Error) => {
+    throw new Error(`It came through RSSHub, which Ore doesn’t use, and its site has no feed of its own: ${e.message}`);
+  });
+}
+
+/** Follows every feed an OPML file lists (another reader's export), under the names he gave them there.
+ *  What can't be followed says why; what he follows already is left as it is. */
+export async function importOpml(lib: Library, xml: string, opts: { skills?: string[] } = {}): Promise<{ followed: Feed[]; already: Feed[]; skipped: { title: string; url: string; reason: string }[] }> {
+  const seen = new Set<string>();
+  const outlines = parseOpml(xml).filter((o) => !seen.has(sameFeed(o.xmlUrl)) && !!seen.add(sameFeed(o.xmlUrl)));
+  if (!outlines.length) throw new Error("That OPML file lists no feeds.");
+  // A few at a time: a whole reader's worth at once would look like an attack to the sites it shares a host with.
+  const results: ({ found: Found } | { error: string })[] = [];
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(6, outlines.length) }, async () => {
+    for (let i = next++; i < outlines.length; i = next++) {
+      results[i] = await opmlFeed(outlines[i]!).then((found) => ({ found }), (e: Error) => ({ error: e.message }));
+    }
+  }));
+  return withLock(paths.lock(lib), () => {
+    const feeds = listFeeds(lib);
+    const followed: Feed[] = [];
+    const already: Feed[] = [];
+    const skipped: { title: string; url: string; reason: string }[] = [];
+    for (const [i, o] of outlines.entries()) {
+      const r = results[i]!;
+      if ("error" in r) {
+        skipped.push({ title: o.title, url: o.xmlUrl, reason: r.error });
+        continue;
+      }
+      const had = feeds.find((f) => sameFeed(f.url) === sameFeed(r.found.url));
+      if (had) {
+        if (!followed.includes(had) && !already.includes(had)) already.push(had);
+        continue;
+      }
+      const feed: Feed = { url: r.found.url, title: o.title, site: r.found.site, skills: opts.skills ?? [], followed_at: nowIso() };
+      feeds.push(feed);
+      followed.push(feed);
+    }
+    if (followed.length) writeFeeds(lib, feeds);
+    return { followed, already, skipped };
+  });
+}
+
 function feedOf(feeds: Feed[], ref: string): Feed {
   const f = feeds.find((x) => x.url === ref) ?? feeds.find((x) => x.title.toLowerCase() === ref.toLowerCase());
   if (!f) throw new Error(`not following "${ref}" (\`ore feed\` lists them)`);

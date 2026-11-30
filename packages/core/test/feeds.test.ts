@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { addHighlight } from "../src/annotations.ts";
-import { arrangeFeeds, clearPreviews, closePost, feedView, findFeed, followFeed, listFeeds, markRead, openPost, parseFeed, refreshFeeds, restoreFeed, unfollowFeed } from "../src/feeds.ts";
+import { arrangeFeeds, clearPreviews, closePost, feedView, findFeed, followFeed, importOpml, listFeeds, markRead, openPost, parseFeed, refreshFeeds, restoreFeed, unfollowFeed } from "../src/feeds.ts";
 import { addSource, linkKey } from "../src/ingest/index.ts";
 import { allItems, createItem, findItem, listItems, updateItemMeta } from "../src/items.ts";
 import { readNotes, setNotes } from "../src/notes.ts";
@@ -435,4 +435,47 @@ test("a post dated two minutes ahead waits in the cache and shows when its time 
   await refreshFeeds(lib);
   expect(feedView(lib, now).posts.map((p) => p.title)).toEqual([]);
   expect(feedView(lib, new Date(now.getTime() + 180_000)).posts.map((p) => p.title)).toEqual(["scheduled"]);
+});
+
+// An export shaped like Folo's (2026-11-30): a view folder (Articles, Videos) holding his folders, the same feed
+// twice with a tracking query, RSSHub routes, empty folders, entities in names.
+const OPML = `<?xml version="1.0" encoding="UTF-8"?>
+<opml version="2.0"><head><title>Folo</title></head><body><outline text="Articles"><outline text="AI Builders">
+<outline text="Simon&apos;s blog" title="Simon&apos;s blog" xmlUrl="https://simonwillison.net/atom/everything/" htmlUrl="https://simonwillison.net/" type="rss"></outline>
+<outline text="How I AI" xmlUrl="https://howiai.example.com/feed" htmlUrl="https://howiai.example.com/" type="rss"/>
+<outline text="How I AI" xmlUrl="https://howiai.example.com/feed?folo=20260820" htmlUrl="https://howiai.example.com/" type="rss"/>
+<outline text="Engineering" xmlUrl="https://rsshub.app/example/engineering" htmlUrl="https://simonwillison.net/" type="rss"/>
+<outline text="Gone &amp; dead" xmlUrl="https://gone.example.com/feed" htmlUrl="https://gone.example.com/" type="rss"/>
+</outline></outline><outline text="SocialMedia"><outline text="Twitter @someone" xmlUrl="https://rsshub.app/twitter/user/someone" htmlUrl="https://x.com/someone" type="rss"/></outline>
+<outline text="Pictures"></outline><outline text="Videos"><outline text="A channel - YouTube" xmlUrl="https://rsshub.app/youtube/user/%40chan" htmlUrl="https://www.youtube.com/channel/UC123" type="rss"/></outline>
+</body></opml>`;
+
+describe("importing an OPML file", () => {
+  test("reads every feed in the file once, under his names; RSSHub routes go to the site's own feed or are skipped with why", async () => {
+    serve(new Set(["gone.example.com"]), { "https://www.youtube.com/feeds/videos.xml?channel_id=UC123": [YOUTUBE, "application/atom+xml"] });
+    const lib = await tempLibrary();
+    const r = await importOpml(lib, OPML);
+    expect(r.followed.map((f) => [f.title, f.url])).toEqual([
+      ["Simon's blog", "https://simonwillison.net/atom/everything/"],
+      ["How I AI", "https://howiai.example.com/feed"],
+      ["A channel - YouTube", "https://www.youtube.com/feeds/videos.xml?channel_id=UC123"],
+    ]);
+    // The RSSHub route's site is Simon's blog, already in the file: one feed, not two.
+    expect(r.already).toEqual([]);
+    expect(r.skipped.map((s) => s.title)).toEqual(["Gone & dead", "Twitter @someone"]);
+    expect(r.skipped[0]!.reason).toMatch(/Couldn’t reach gone\.example\.com/);
+    expect(r.skipped[1]!.reason).toMatch(/X/);
+    expect(listFeeds(lib).map((f) => f.title)).toEqual(["Simon's blog", "How I AI", "A channel - YouTube"]);
+    // Importing again follows nothing twice.
+    const again = await importOpml(lib, OPML);
+    expect(again.followed).toEqual([]);
+    expect(again.already.map((f) => f.title)).toEqual(["Simon's blog", "How I AI", "A channel - YouTube"]);
+    expect(listFeeds(lib)).toHaveLength(3);
+  });
+
+  test("a file that isn't OPML, or holds no feeds, is refused with what to do", async () => {
+    const lib = await tempLibrary();
+    expect(importOpml(lib, "<html><body>hi</body></html>")).rejects.toThrow(/OPML/);
+    expect(importOpml(lib, `<opml version="2.0"><body><outline text="Empty"/></body></opml>`)).rejects.toThrow(/no feeds/);
+  });
 });

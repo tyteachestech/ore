@@ -14,6 +14,7 @@ const ALLOWED = [
   // ⌘Z meanwhile acts on the steps already made, and theirs goes on once they land. Counted, they held ⌘Z for all.
   "SkillPage.tsx: else notify(`Added “${r.title}”`",
   "App.tsx: else notify(`Following ${r.feed.title}",
+  "App.tsx: notify(`Following ${count(urls.length, \"feed\")}${skipped}`",
   "Reader.tsx: p.notify(`Added the page’s text",
   // The step goes on before its write (void go(true), then notify); its queue keeps Undo after the write.
   "App.tsx: notify(message, \"info\", () => go(false, true)",
