@@ -1,13 +1,14 @@
 import { readFileSync } from "node:fs";
-import { arrangeFeeds, closePost, feedView, findFeed, followFeed, FeedSchema, importOpml, markLater, markRead, openLibrary, openPost, refreshFeeds, restoreFeed, setFeed, unfollowFeed } from "@ore/core";
+import { arrangeFeeds, closePost, feedView, findFeed, followFeed, FeedSchema, importOpml, markLater, markRead, openLibrary, openPost, refreshFeeds, restoreFeed, setFeed, unfollowFeed, writeTeachLines } from "@ore/core";
+import { startTeach } from "./background.ts";
 import type { Command } from "./types.ts";
 import { int, need, str, strs, table } from "./util.ts";
 
-const SUBS = ["find", "follow", "import", "unfollow", "restore", "arrange", "set", "read", "unread", "later", "open", "close"] as const;
+const SUBS = ["find", "follow", "import", "unfollow", "restore", "arrange", "set", "read", "unread", "later", "open", "close", "teach"] as const;
 
 export const feedCommands: Record<string, Command> = {
   feed: {
-    usage: `[--refresh] | find <url> | follow <url> [--skill s] | import <file.opml> [--skill s] | unfollow <feed> | restore '<feed json>' --at N | arrange '["<feed url>",…]' | set <feed> [--name n] [--skill s] [--mute word] | read|unread <post url>… | later [--undo] <post url>… | open <post url> | close <item>   the Feed: posts of the last 14 days from the feeds he follows (--refresh fetches them first). A post opened is a preview, kept as a source only once he highlights or writes in it; close drops it otherwise. import follows every feed another reader's OPML export lists, under the names it gives them (RSSHub routes are read from the site's own feed, or skipped with why). later keeps a post in the Feed past the 14 days until he keeps it or takes it off (--undo). set --mute (repeat it; "" clears) leaves out that feed's posts whose title holds the word or phrase`,
+    usage: `[--refresh] | find <url> | follow <url> [--skill s] | import <file.opml> [--skill s] | unfollow <feed> | restore '<feed json>' --at N | arrange '["<feed url>",…]' | set <feed> [--name n] [--skill s] [--mute word] | read|unread <post url>… | later [--undo] <post url>… | open <post url> | close <item> | teach   the Feed: posts of the last 14 days from the feeds he follows (--refresh fetches them first). A post opened is a preview, kept as a source only once he highlights or writes in it; close drops it otherwise. import follows every feed another reader's OPML export lists, under the names it gives them (RSSHub routes are read from the site's own feed, or skipped with why). later keeps a post in the Feed past the 14 days until he keeps it or takes it off (--undo). set --mute (repeat it; "" clears) leaves out that feed's posts whose title holds the word or phrase. teach asks the AI, in one call, for a line on what each unread post would teach him (a refresh on the Mac starts it in the background)`,
     options: { refresh: { type: "boolean" }, skill: { type: "string", multiple: true }, name: { type: "string" }, at: { type: "string" }, undo: { type: "boolean" }, mute: { type: "string", multiple: true } },
     async run([sub, ...args], f) {
       const lib = openLibrary();
@@ -19,11 +20,13 @@ export const feedCommands: Record<string, Command> = {
       if (sub === "follow") {
         const r = await followFeed(lib, need(args[0], "<url>"), { skills: strs(f.skill) });
         await refreshFeeds(lib, [r.feed.url]);
+        await startTeach(lib);
         return { data: r, text: `${r.already ? "Already following" : "Following"} ${r.feed.title}: ${r.found.posts} posts${r.found.newest ? `, newest ${r.found.newest.slice(0, 10)}` : ""}` };
       }
       if (sub === "import") {
         const r = await importOpml(lib, readFileSync(need(args[0], "<file.opml>"), "utf8"), { skills: strs(f.skill) });
         if (r.followed.length) await refreshFeeds(lib, r.followed.map((x) => x.url));
+        await startTeach(lib);
         const lines = [`Following ${r.followed.length} feed${r.followed.length === 1 ? "" : "s"}${r.already.length ? `; ${r.already.length} already followed` : ""}`, ...r.skipped.map((s) => `  Skipped ${s.title}: ${s.reason}`)];
         return { data: r, text: lines.join("\n") };
       }
@@ -61,14 +64,20 @@ export const feedCommands: Record<string, Command> = {
         const r = await closePost(lib, need(args[0], "<item>"));
         return { data: { result: r }, text: r === "kept" ? "Kept as a source" : r === "dropped" ? "Nothing kept; not saved" : "Already a source" };
       }
+      if (sub === "teach") {
+        const r = await writeTeachLines(lib);
+        return { data: r, text: r.asked ? `Wrote a line for ${r.written} of ${r.asked} posts` : "Every unread post has been asked about" };
+      }
       const refreshed = f.refresh ? await refreshFeeds(lib) : undefined;
+      // The lines come a moment after the posts: the answer says a run began, so the app reads again for them.
+      const teaching = refreshed ? (await startTeach(lib)) === "started" : false;
       const view = feedView(lib);
       const text = !view.feeds.length
         ? "Not following anything yet. `ore feed follow <url>` follows a blog, newsletter or YouTube channel."
         : view.posts.length
           ? table(view.posts.map((p) => [p.read ? " " : "•", p.later ? "later" : "", (p.published ?? "").slice(0, 10), p.feed_title, p.title]))
           : "No posts in the last 14 days.";
-      return { data: { ...view, ...(refreshed ? { failed: refreshed.failed } : {}) }, text };
+      return { data: { ...view, ...(refreshed ? { failed: refreshed.failed } : {}), ...(teaching ? { teaching: true } : {}) }, text };
     },
   },
 };

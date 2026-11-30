@@ -22,9 +22,12 @@ import { Working } from "./Working";
 import { citeSources, copyCited } from "./cite";
 import { focusQuietly } from "./focus-near";
 
-export type FeedPost = { feed: string; url: string; title: string; author?: string; published?: string; image?: string; read: boolean; feed_title: string; preview?: string; later?: boolean };
+export type FeedPost = { feed: string; url: string; title: string; author?: string; published?: string; image?: string; read: boolean; feed_title: string; preview?: string; later?: boolean; /** The AI's one line on what it would teach him (D-new-feed-teach-line). */ teach?: string };
 type FeedInfo = { url: string; title: string; site?: string; skills: string[]; mute?: string[]; followed_at: string; checked_at?: string; error?: string };
-type FeedData = { feeds: FeedInfo[]; posts: FeedPost[] };
+type FeedData = { feeds: FeedInfo[]; posts: FeedPost[]; /** A refresh began writing the posts' lines in the background. */ teaching?: boolean };
+/** While the lines are being written (one AI call, well under a minute as a rule), the Feed is read again this often, this many times. */
+const TEACH_POLL_MS = 10_000;
+const TEACH_POLLS = 12;
 
 /** Later (Readwise Reader's Later): the posts he kept to read when he has the time. They leave Recent and By feed,
  *  and stay here past the two weeks until he keeps one as a source or takes it off (D-new-feed-later). */
@@ -35,6 +38,9 @@ type Show = "unread" | "all";
 const PER_GROUP = 5;
 /** Feeds are checked when the Feed opens, at most this often (and every few hours from App). */
 const STALE_MS = 30 * 60_000;
+
+/** Where a post's title starts in its row (the row's padding, its picture and the gap): a row's hint lines up with it. */
+const TITLE_LEFT = 79;
 
 const when = (iso?: string) => {
   if (!iso) return "";
@@ -121,11 +127,26 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
   // once for the screen, so a new `notify` never brings a second, idle guard with it.
   const notifyNow = useRef(notify);
   notifyNow.current = notify;
+  // The lines on what each post would teach are written after the refresh answers: the Feed is read again until
+  // they show (a post gains one) or the time is up. No AI, no lines, nothing said: the hint just isn't there.
+  const linesTimer = useRef(0);
+  const awaitLines = (from: FeedData) => {
+    const lines = (d: FeedData | null) => d?.posts.filter((p) => p.teach).length ?? 0;
+    let left = TEACH_POLLS;
+    clearInterval(linesTimer.current);
+    linesTimer.current = window.setInterval(async () => {
+      const d = await read();
+      if (--left <= 0 || lines(d) > lines(from)) clearInterval(linesTimer.current);
+    }, TEACH_POLL_MS);
+  };
+  useEffect(() => () => clearInterval(linesTimer.current), []);
   const check = useRef(
     singleFlight(async () => {
       setChecking(true);
       try {
-        setData(await ore<FeedData>("feed", "--refresh"));
+        const d = await ore<FeedData>("feed", "--refresh");
+        setData(d);
+        if (d.teaching) awaitLines(d);
       } catch (e) {
         notifyNow.current(errorText(e), "error");
       } finally {
@@ -417,6 +438,9 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
 
   const row = (p: FeedPost, withFeed: boolean) => (
     <WithMenu key={p.url} actions={() => postActions(p)}>
+      {/* What the post would teach him, to pick today's reading by: on hover, never on the row. Above the title's
+          start, over the post he has already passed, as he reads down the list. */}
+      <Hint text={p.teach ?? ""} off={!p.teach} side="top" align="start" alignOffset={TITLE_LEFT} through>
       <div
         id={`post-${p.url}`}
         role="row"
@@ -433,6 +457,7 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
           <MoreButton label={`Actions for ${p.title}`} actions={() => postActions(p)} />
         </span>
       </div>
+      </Hint>
     </WithMenu>
   );
 

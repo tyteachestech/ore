@@ -1,4 +1,6 @@
-import { AGENTS, failNext, hold, isHeld, journey, openSource, ore, release, type Rigged, startReview, until } from "../harness";
+import { AGENTS, failNext, hold, isHeld, journey, LIB, openSource, ore, release, type Rigged, startReview, until } from "../harness";
+import { rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 
 journey("Feed: ⌘-click and ⇧-click pick posts, ⋯ marks them all read at once, ⇧⌘U marks the selected one, Esc clears (F9)", async (page) => {
   const day = new Date(Date.now() - 864e5).toUTCString();
@@ -581,6 +583,43 @@ journey("Feed: Mute words on a feed hides its posts with the word in their title
     await page.getByText("Unmuted “sponsored” in Mute Notes").first().waitFor();
     await page.keyboard.press("Escape");
   } finally {
+    await page.evaluate(() => (localStorage.removeItem("ore.feed.show"), localStorage.removeItem("ore.feed.view")));
+    await ore("feed", "unfollow", feed).catch(() => {});
+    server.stop(true);
+  }
+});
+
+journey("Feed: hovering a post shows the AI's line on what it would teach him, and goes as the pointer leaves; a post with no line shows nothing (D-new-feed-teach-line)", async (page) => {
+  const day = new Date(Date.now() - 864e5).toUTCString();
+  const items = ["Pricing a course", "Office hours"].map((t, i) => `<item><title>${t}</title><link>http://localhost/teach-${i}.html</link><pubDate>${day}</pubDate></item>`).join("");
+  const server = Bun.serve({ port: 0, fetch: () => new Response(`<?xml version="1.0"?><rss version="2.0"><channel><title>Teach Notes</title><link>http://localhost/</link>${items}</channel></rss>`, { headers: { "content-type": "application/rss+xml" } }) });
+  const feed = `http://localhost:${server.port}/feed.xml`;
+  const cache = join(LIB, ".index", "feed-teach.json");
+  try {
+    await ore("feed", "follow", feed);
+    // The lines as the background run leaves them (no AI runs here): one post has a line, the other was asked about and has none.
+    const ai = { vendor: "claude", model: "test", prompt_version: "teach-line@1" };
+    const at = new Date().toISOString();
+    writeFileSync(cache, JSON.stringify({ lines: { "http://localhost/teach-0.html": { line: "How to pick a first price from three small tests", ai, at }, "http://localhost/teach-1.html": { line: "", ai, at } } }));
+    await page.evaluate(() => (localStorage.setItem("ore.feed.show", "unread"), localStorage.setItem("ore.feed.view", "recent")));
+    await page.getByRole("button", { name: /^Feed/ }).click();
+    const post = (t: string) => page.locator(".row.post", { hasText: t });
+    await post("Pricing a course").waitFor();
+    const hint = page.locator(".hint", { hasText: "How to pick a first price from three small tests" });
+    if ((await post("Pricing a course").innerText()).includes("How to pick")) throw new Error("the line is written on the row itself");
+    await post("Pricing a course").locator(".post-title").hover();
+    await hint.waitFor();
+    // It lies over the row above and lets the pointer through, so it never blocks the next post.
+    await post("Office hours").locator(".post-title").hover();
+    await until("the line goes with the pointer", async () => (await hint.count()) === 0);
+    await page.waitForTimeout(700);
+    if (await page.locator(".hint.through").count()) throw new Error("a post with no line shows a hint");
+    // The row still opens its menu by right-click under the hint's wrapper.
+    await post("Pricing a course").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Mark read" }).waitFor();
+    await page.keyboard.press("Escape");
+  } finally {
+    rmSync(cache, { force: true });
     await page.evaluate(() => (localStorage.removeItem("ore.feed.show"), localStorage.removeItem("ore.feed.view")));
     await ore("feed", "unfollow", feed).catch(() => {});
     server.stop(true);

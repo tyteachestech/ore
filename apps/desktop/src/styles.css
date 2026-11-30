@@ -1019,6 +1019,8 @@ img.doc-thumb { cursor: zoom-in; }
   animation: hint-in var(--t-1) ease-out;
 }
 .hint kbd { margin-left: 2px; flex: none; white-space: nowrap; }
+/* A list row's hint lies over the row beside it: the pointer goes through to that row. */
+.hint.through { pointer-events: none; }
 @keyframes hint-in { from { opacity: 0; } }
 
 /* Video sources (D48 to D50): the player pinned at the top of the column, the transcript under it.

@@ -34,6 +34,7 @@ sessions/<yyyy>-<mm>.<device>.jsonl   # session start/end receipts (habit metric
 chats/<id>.json                # Tutor (D172) and Review Ask chats (D61): {id, title, created, updated, carry, turns}, the turns as the app shows them; Review adds the exercise id and saves the AI session with its reply. Written only through `ore chat`
 inbox/                         # dropped watcher (D95): a file added from here with `ore add` is removed after ingest; `<id>.link.json` is a link added on the iPhone, waiting for the Mac (D223)
 .index/feeds.json              # fetched Feed posts (D107), rebuilt by `ore feed --refresh`
+.index/feed-teach.json         # the AI's line per Feed post on what it would teach him (D-new-feed-teach-line), by post link; disposable, rewritten by `ore feed teach`
 .index/library.sqlite          # FTS5 index + materialized card states; gitignored; `ore reindex` rebuilds
 .ore/                          # lock, open-session marker, last-snapshot marker, background enrich logs (gitignored)
 ```
@@ -180,7 +181,7 @@ ore page-text <item>   adds an episode's own page text below its transcript (D21
 ore pin <item> [--at <iso>] [--undo]   sets pinned_at (--at sets its place): listed first, in the order pinned, in every source list it is in
 ore add <url> --course [--skill s]     a Claude Academy course (or lesson) or YouTube playlist: one source per lesson, in order (D79); again: only missing lessons, and page text for lessons added as bare videos (D92)
 ore course preview <url> | set <course> [--title t] [--skills a,b] | archive <course> [--undo] | lessons <course>
-ore feed [--refresh] | find <url> | restore <json> --at N | follow <url> [--skill s] | unfollow <feed> | arrange '["<feed url>",…]' | set <feed> [--name n] [--skill s] | read|unread <post url>… | open <post url> | close <item>   the Feed (D107): posts of the last 14 days; open reads a post as a preview (`preview` set, never listed), close keeps it only if it has a highlight or a source note, else deletes it
+ore feed [--refresh] | find <url> | restore <json> --at N | follow <url> [--skill s] | unfollow <feed> | arrange '["<feed url>",…]' | set <feed> [--name n] [--skill s] [--mute word] | teach | read|unread <post url>… | open <post url> | close <item>   the Feed (D107): posts of the last 14 days; open reads a post as a preview (`preview` set, never listed), close keeps it only if it has a highlight or a source note, else deletes it
 ore edit <item> [--title t] [--author a] [--priority P1|P2|P3|""] [--skills a,b]   rename a source, set its author ("" clears it), set its own importance (`priority` in its frontmatter: it wins over its skills' for the source's exercises; "" follows its skills again), or file it under exactly these skills ("" for none); its cards follow, its topics gain new ones
 ore skills                            list skills (id, name, priority, hook, goal, icon, color, collection)
 ore skills set <skill> [--name n] [--priority P1|P2|P3] [--icon mc:name] [--color gray|red|orange|yellow|green|teal|blue|purple|pink] [--collection c] [--hook "why"] [--goal "what I could show"]   --name renames it (the ID stays, so links hold); "" clears any other field; hook is his one line on why (≤140 chars, D63), goal what he could show he can do (≤140 chars, D102); edits skills.yaml in place, keeping comments

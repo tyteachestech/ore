@@ -21,20 +21,21 @@ export const escTaken = (e: Event) => e.defaultPrevented && !hintEscapes.has(e);
 /** Hover hint for a control, Linear-style: what it does and its shortcut, read from the keymap so a
  *  rebinding shows at once. Every control whose action has a binding uses this (AGENTS.md, UI quality
  *  bar); test/hints.test.ts fails when a binding is neither hinted nor listed as having no control. */
-export function Hint({ text, keys, side = "bottom", off, children }: { text: ReactNode; keys?: KeyId | KeyId[]; side?: "top" | "bottom" | "left" | "right"; /** Shows nothing for now (what it says doesn't hold), keeping the trigger mounted. */ off?: boolean; children: ReactElement }) {
+export function Hint({ text, keys, side = "bottom", align, alignOffset, through, off, children, ...trigger }: { text: ReactNode; keys?: KeyId | KeyId[]; side?: "top" | "bottom" | "left" | "right"; /** Where along a wide trigger (a list row) it sits: at its start, not its middle. */ align?: "start" | "center" | "end"; alignOffset?: number; /** On a row of a list: the pointer passes through it to the row it lies over, and it goes the moment the pointer leaves its own row, so it follows him down the list. */ through?: boolean; /** Shows nothing for now (what it says doesn't hold), keeping the trigger mounted. */ off?: boolean; children: ReactElement }) {
   const map = useKeymap();
   const combos = (Array.isArray(keys) ? keys : keys ? [keys] : []).map((k) => label(map[k])).filter(Boolean);
   // A row not on screen yet can't be hovered.
   if (useLite()) return children;
   return (
-    <Tooltip.Root open={off ? false : undefined}>
+    <Tooltip.Root open={off ? false : undefined} disableHoverableContent={through}>
       {/* Opens on hover, and on focus only when Tab moved it there: focus set by code (a field
           autofocused, a panel opening) must not drop a hint over the label beside it. */}
-      <Tooltip.Trigger asChild onFocus={onlyTabbed}>
+      {/* What a wrapper hands its child (a row's right-click menu: its ref and handlers) goes on to the trigger. */}
+      <Tooltip.Trigger asChild {...trigger} onFocus={onlyTabbed}>
         {children}
       </Tooltip.Trigger>
       <Tooltip.Portal>
-        <Tooltip.Content className="hint" onEscapeKeyDown={(e) => hintEscapes.add(e)} side={side} sideOffset={6} collisionPadding={8}>
+        <Tooltip.Content className={through ? "hint through" : "hint"} onEscapeKeyDown={(e) => hintEscapes.add(e)} side={side} align={align} alignOffset={alignOffset} sideOffset={6} collisionPadding={8}>
           {text}
           {combos.map((c) => (
             <kbd key={c}>{c}</kbd>
