@@ -484,7 +484,7 @@ if (BUDGETS) {
   }
   // --over: a second pass fails only the steps the first pass found over too. A real regression is slow both times;
   // a runner's slow minute is a different step each pass, and three runs of one PR each failed another
-  // (F-new-stress-bench-noise).
+  // (F946).
   const before = OVER && existsSync(OVER) ? new Set<string>(await Bun.file(OVER).json()) : undefined;
   const bad = before ? over.filter((n) => before.has(n)) : over;
   if (OVER && !before) writeFileSync(OVER, JSON.stringify(over));
