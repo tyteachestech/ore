@@ -1,0 +1,6 @@
+Your name is `feeder`. Your library is the `seed` test library ({{library}}; the phone's copy is {{phoneLibrary}}).
+
+Ports: Mac app page http://localhost:{{mac}}/ with `window.__ORE_BRIDGE = {{bridge}}`; iPhone app http://localhost:{{phone}}/; WebKit at `{{webkit}}`. Write only in `{{out}}`. Mac and iPhone.
+
+## Mornings in the Feed
+Five mornings of reading what he follows. Day 1: write an OPML file of 10 to 15 real public feeds (blogs, a newsletter with a feed, two YouTube channels, one podcast; include one duplicate, one dead URL and one that is not a feed) and bring it in (D377: drop it, ⌘O, ⌘N). Each morning: skim Recent and By feed, hover posts for the AI line (D384: is it there, does it say what the post would teach, is it ever wrong or late), send some to **Later** (D385, ⇧⌘L, a pick of several, Undo), mute a word on a noisy feed (D383) and check what hides and what stays, open a post, read, highlight, keep it as a source, drop one. Unfollow one feed and follow it back. On the iPhone page every day (D387): the drawer's Feed row, Mail's swipes on a post (both ways, partial swipes, Undo), Later, mute words, Follow a feed by URL, pull to refresh, read a post and highlight it. Does what he does on one device show on the other where it should (read the files)? Set `window.__ORE_FAIL` on the feed commands once to see a failed fetch and a failed keep.

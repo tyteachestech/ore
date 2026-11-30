@@ -1,0 +1,6 @@
+Your name is `importer`. Your library is **empty** ({{library}}, made by `ore init`).
+
+Ports: Mac app page http://localhost:{{mac}}/ with `window.__ORE_BRIDGE = {{bridge}}`; iPhone app http://localhost:{{phone}}/; WebKit at `{{webkit}}`. Write only in `{{out}}`. Mac, the iPhone at the end.
+
+## Bringing in everything he learns from
+The core promise (CLAUDE.md, D122): every source comes in whole. Over three days, add what a learner really has, through the screens (⌘N paste, drop, ⌘O): a long web article with pictures and code, a Wikipedia page, a YouTube lecture, a podcast episode page, a direct MP3, an arXiv PDF with math and tables, a scanned PDF, a slide deck (PDF and PPTX), a Word document, a Jupyter notebook, an EPUB with notes linked both ways (D386), an audiobook for that EPUB (D376, made with macOS `say`), a screenshot, an OPML file. For each: open it, compare against the original (Open original), check the title, author, date, outline, pictures, tables, math, code and timestamps, highlight something at its start and end, and time the add. Cancel an add midway once, add the same thing twice, and add something that should be refused (a login page). Read `packages/core/test/intake-grid.test.ts` first and don't re-report a named gap.
