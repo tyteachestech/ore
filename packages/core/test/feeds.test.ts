@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { appendFileSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { addHighlight } from "../src/annotations.ts";
-import { arrangeFeeds, clearPreviews, closePost, feedView, findFeed, followFeed, importOpml, listFeeds, markLater, markRead, openPost, parseFeed, refreshFeeds, restoreFeed, unfollowFeed } from "../src/feeds.ts";
+import { arrangeFeeds, clearPreviews, closePost, feedView, findFeed, followFeed, importOpml, listFeeds, markLater, markRead, openPost, parseFeed, refreshFeeds, restoreFeed, setFeed, unfollowFeed } from "../src/feeds.ts";
 import { addSource, linkKey } from "../src/ingest/index.ts";
 import { allItems, createItem, findItem, listItems, updateItemMeta } from "../src/items.ts";
 import { readNotes, setNotes } from "../src/notes.ts";
@@ -273,6 +273,56 @@ describe("Later: a post he wants to read when he has the time (D-new-feed-later)
     const item = await openPost(lib, POST);
     expect(await closePost(lib, item.meta.id)).toBe("dropped");
     expect(feedView(lib).posts).toMatchObject([{ url: POST, later: true, read: true }]);
+  });
+});
+
+describe("mute words: a feed's posts that won't teach him anything are left out (D-new-feed-mute)", () => {
+  const item = (title: string, n: number) => `<item><title>${title}</title><link>https://mixed.example.com/p/${n}</link><pubDate>${ago(n)}</pubDate></item>`;
+  const MIXED = `<?xml version="1.0"?><rss version="2.0"><channel><title>Mixed</title><link>https://mixed.example.com</link>
+    ${["Pricing a newsletter", "SPONSORED: a mattress", "Our sponsors this month", "Weekly Roundup #12", "A roundup-free week", "C++ in ten lines", "C in ten lines"].map((t, i) => item(t, i + 1)).join("")}
+  </channel></rss>`;
+  const followed = async () => {
+    serve(undefined, { "https://mixed.example.com/feed": [MIXED, "application/rss+xml"], "https://mixed.example.com/": ["<html><body>Mixed</body></html>", "text/html"] });
+    const lib = await tempLibrary();
+    await followFeed(lib, "https://mixed.example.com/");
+    await followFeed(lib, "https://howiai.example.com/");
+    await refreshFeeds(lib);
+    return lib;
+  };
+  const titles = (lib: Parameters<typeof feedView>[0]) => feedView(lib).posts.filter((p) => p.feed_title === "Mixed").map((p) => p.title);
+
+  test("a post whose title holds a muted word or phrase leaves the Feed: any case, whole words only, that feed only", async () => {
+    const lib = await followed();
+    const feed = await setFeed(lib, "Mixed", { mute: ["sponsored", "Weekly roundup", "c++"] });
+    expect(feed.mute).toEqual(["sponsored", "Weekly roundup", "c++"]);
+    // "sponsors" and "roundup-free" are other words; "C" is not "C++".
+    expect(titles(lib)).toEqual(["Pricing a newsletter", "Our sponsors this month", "A roundup-free week", "C in ten lines"]);
+    await setFeed(lib, "How I AI", { mute: ["newsletter"] });
+    expect(titles(lib)).toContain("Pricing a newsletter");
+    expect(feedView(lib).feeds.find((f) => f.title === "Mixed")!.mute).toEqual(["sponsored", "Weekly roundup", "c++"]);
+  });
+
+  test("the list is tidied on the way in, cleared by an empty one, and a feed with none is written as before", async () => {
+    const lib = await followed();
+    expect((await setFeed(lib, "Mixed", { mute: ["  Sponsored  post ", "sponsored post", "", "roundup"] })).mute).toEqual(["Sponsored post", "roundup"]);
+    await expect(setFeed(lib, "Mixed", { mute: ["x".repeat(81)] })).rejects.toThrow(/80/);
+    // Renaming or refiling leaves the words alone.
+    expect((await setFeed(lib, "Mixed", { title: "Mixed bag" })).mute).toEqual(["Sponsored post", "roundup"]);
+    expect((await setFeed(lib, "Mixed bag", { mute: [] })).mute).toBeUndefined();
+    expect(readFileSync(join(lib.root, "feeds.yaml"), "utf8")).not.toContain("mute");
+    expect(feedView(lib).posts.filter((p) => p.feed_title === "Mixed bag").length).toBe(7);
+  });
+
+  test("unfollow and Undo bring the words back; a post he put on Later stays though its title is muted", async () => {
+    const lib = await followed();
+    markLater(lib, ["https://mixed.example.com/p/2"]);
+    await setFeed(lib, "Mixed", { mute: ["sponsored"] });
+    expect(titles(lib)).toContain("SPONSORED: a mattress");
+    markLater(lib, ["https://mixed.example.com/p/2"], false);
+    expect(titles(lib)).not.toContain("SPONSORED: a mattress");
+    const gone = await unfollowFeed(lib, "Mixed");
+    await restoreFeed(lib, gone.feed, gone.at);
+    expect(listFeeds(lib).find((f) => f.title === "Mixed")!.mute).toEqual(["sponsored"]);
   });
 });
 

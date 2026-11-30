@@ -7,8 +7,8 @@ const SUBS = ["find", "follow", "import", "unfollow", "restore", "arrange", "set
 
 export const feedCommands: Record<string, Command> = {
   feed: {
-    usage: `[--refresh] | find <url> | follow <url> [--skill s] | import <file.opml> [--skill s] | unfollow <feed> | restore '<feed json>' --at N | arrange '["<feed url>",…]' | set <feed> [--name n] [--skill s] | read|unread <post url>… | later [--undo] <post url>… | open <post url> | close <item>   the Feed: posts of the last 14 days from the feeds he follows (--refresh fetches them first). A post opened is a preview, kept as a source only once he highlights or writes in it; close drops it otherwise. import follows every feed another reader's OPML export lists, under the names it gives them (RSSHub routes are read from the site's own feed, or skipped with why). later keeps a post in the Feed past the 14 days until he keeps it or takes it off (--undo)`,
-    options: { refresh: { type: "boolean" }, skill: { type: "string", multiple: true }, name: { type: "string" }, at: { type: "string" }, undo: { type: "boolean" } },
+    usage: `[--refresh] | find <url> | follow <url> [--skill s] | import <file.opml> [--skill s] | unfollow <feed> | restore '<feed json>' --at N | arrange '["<feed url>",…]' | set <feed> [--name n] [--skill s] [--mute word] | read|unread <post url>… | later [--undo] <post url>… | open <post url> | close <item>   the Feed: posts of the last 14 days from the feeds he follows (--refresh fetches them first). A post opened is a preview, kept as a source only once he highlights or writes in it; close drops it otherwise. import follows every feed another reader's OPML export lists, under the names it gives them (RSSHub routes are read from the site's own feed, or skipped with why). later keeps a post in the Feed past the 14 days until he keeps it or takes it off (--undo). set --mute (repeat it; "" clears) leaves out that feed's posts whose title holds the word or phrase`,
+    options: { refresh: { type: "boolean" }, skill: { type: "string", multiple: true }, name: { type: "string" }, at: { type: "string" }, undo: { type: "boolean" }, mute: { type: "string", multiple: true } },
     async run([sub, ...args], f) {
       const lib = openLibrary();
       if (sub && !(SUBS as readonly string[]).includes(sub)) throw new Error(`unknown subcommand "${sub}" (${SUBS.join("|")})`);
@@ -42,8 +42,8 @@ export const feedCommands: Record<string, Command> = {
         return { data: await arrangeFeeds(lib, order), text: "Arranged" };
       }
       if (sub === "set") {
-        const feed = await setFeed(lib, need(args[0], "<feed>"), { title: str(f.name), skills: f.skill === undefined ? undefined : strs(f.skill) });
-        return { data: feed, text: `${feed.title}: skills ${feed.skills.join(", ") || "none"}` };
+        const feed = await setFeed(lib, need(args[0], "<feed>"), { title: str(f.name), skills: f.skill === undefined ? undefined : strs(f.skill), mute: f.mute === undefined ? undefined : [f.mute].flat().map(String) });
+        return { data: feed, text: `${feed.title}: skills ${feed.skills.join(", ") || "none"}${feed.mute ? `; muted ${feed.mute.join(", ")}` : ""}` };
       }
       if (sub === "read" || sub === "unread") {
         markRead(lib, need(args.length ? args : undefined, "<post url>"), sub === "read");

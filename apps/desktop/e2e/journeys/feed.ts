@@ -537,3 +537,52 @@ journey("Feed: Read later takes a post out of Recent into the Later view, on a p
     server.stop(true);
   }
 });
+
+journey("Feed: Mute words on a feed hides its posts with the word in their title; the word comes off from the same list, and ⌘Z takes each step back (D-new-feed-mute)", async (page) => {
+  const day = new Date(Date.now() - 864e5).toUTCString();
+  const items = ["Pricing a course", "Sponsored: a standing desk", "Weekly roundup 12", "Our sponsors, thanked"].map((t, i) => `<item><title>${t}</title><link>http://localhost/mute-${i}.html</link><pubDate>${day}</pubDate></item>`).join("");
+  const server = Bun.serve({ port: 0, fetch: () => new Response(`<?xml version="1.0"?><rss version="2.0"><channel><title>Mute Notes</title><link>http://localhost/</link>${items}</channel></rss>`, { headers: { "content-type": "application/rss+xml" } }) });
+  const feed = `http://localhost:${server.port}/feed.xml`;
+  try {
+    await ore("feed", "follow", feed);
+    await page.evaluate(() => (localStorage.setItem("ore.feed.show", "unread"), localStorage.setItem("ore.feed.view", "recent")));
+    await page.getByRole("button", { name: /^Feed/ }).click();
+    const post = (t: string) => page.locator(".row.post", { hasText: t });
+    const shown = async (t: string) => (await post(t).count()) > 0;
+    await post("Sponsored: a standing desk").waitFor();
+    // From the post he doesn't want, in Recent, where no feed header is.
+    await post("Sponsored: a standing desk").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Mute words in Mute Notes…" }).click();
+    const box = page.getByRole("dialog", { name: "Mute words in Mute Notes" });
+    const field = box.getByPlaceholder("Mute a word or phrase…");
+    await until("the field has the keys", () => field.evaluate((el) => el === document.activeElement));
+    await page.keyboard.type("sponsored");
+    await page.keyboard.press("Enter");
+    await until("its post goes, the others stay: sponsors is another word", async () => !(await shown("Sponsored: a standing desk")) && (await shown("Our sponsors, thanked")) && (await shown("Pricing a course")));
+    await page.getByText("Muted “sponsored” in Mute Notes").first().waitFor();
+    await until("the list stays open on the word, ticked", async () => (await box.getByRole("option", { name: "sponsored" }).getAttribute("aria-checked")) === "true");
+    await page.keyboard.type("Weekly  roundup");
+    await page.keyboard.press("Enter");
+    await until("a phrase mutes too", async () => !(await shown("Weekly roundup 12")));
+    if (!((await ore("feed")) as { feeds: { title: string; mute?: string[] }[] }).feeds.some((f) => f.title === "Mute Notes" && f.mute?.join("|") === "sponsored|Weekly roundup")) throw new Error("the words were not saved to the feed");
+    // ⌘Z from inside the list takes back the last word only.
+    await page.keyboard.press("Meta+KeyZ");
+    await until("⌘Z brings the roundup back", async () => (await shown("Weekly roundup 12")) && !(await shown("Sponsored: a standing desk")));
+    await page.keyboard.press("Escape");
+    await until("Esc closes it and the list has the keys", () => page.evaluate(() => !document.querySelector(".mute-words") && !!document.activeElement?.matches(".feed-list")));
+    // By feed: the feed's own menu opens the same list; picking the word takes it off.
+    await page.getByRole("button", { name: "Recent" }).click();
+    await page.getByRole("menuitemradio", { name: "By feed" }).click();
+    await page.keyboard.press("Escape");
+    await page.getByRole("rowgroup", { name: "Mute Notes" }).locator(".feed-head").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Mute words…" }).click();
+    await box.getByRole("option", { name: "sponsored" }).click();
+    await until("unmuted, the post is back", () => shown("Sponsored: a standing desk"));
+    await page.getByText("Unmuted “sponsored” in Mute Notes").first().waitFor();
+    await page.keyboard.press("Escape");
+  } finally {
+    await page.evaluate(() => (localStorage.removeItem("ore.feed.show"), localStorage.removeItem("ore.feed.view")));
+    await ore("feed", "unfollow", feed).catch(() => {});
+    server.stop(true);
+  }
+});

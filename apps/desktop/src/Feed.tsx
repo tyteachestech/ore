@@ -1,4 +1,6 @@
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import * as Popover from "@radix-ui/react-popover";
+import { Command } from "cmdk";
 import { closestCenter, DndContext, KeyboardSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { RowSensor, dropWithin } from "./drag";
 import { TitleField } from "./TitleField";
@@ -7,9 +9,9 @@ import { CSS } from "@dnd-kit/utilities";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObject, type ReactNode } from "react";
 import { pickRun, typeSelect } from "./typeahead";
-import { Article, CaretDown, Plus, Tick, YoutubeLogo } from "./icons";
+import { Article, CaretDown, Check, Plus, Tick, YoutubeLogo } from "./icons";
 import { Hint } from "./Hint";
-import { inTextField, is, label, useKeymap } from "./keys";
+import { inTextField, is, keepKeysIn, label, useKeymap } from "./keys";
 import { MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { change } from "./change";
 import { markFeedLater, markFeedRead } from "./feed-actions";
@@ -21,7 +23,7 @@ import { citeSources, copyCited } from "./cite";
 import { focusQuietly } from "./focus-near";
 
 export type FeedPost = { feed: string; url: string; title: string; author?: string; published?: string; image?: string; read: boolean; feed_title: string; preview?: string; later?: boolean };
-type FeedInfo = { url: string; title: string; site?: string; skills: string[]; followed_at: string; checked_at?: string; error?: string };
+type FeedInfo = { url: string; title: string; site?: string; skills: string[]; mute?: string[]; followed_at: string; checked_at?: string; error?: string };
 type FeedData = { feeds: FeedInfo[]; posts: FeedPost[] };
 
 /** Later (Readwise Reader's Later): the posts he kept to read when he has the time. They leave Recent and By feed,
@@ -99,6 +101,9 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
   const [cursor, setCursor] = useState<string | null>(null);
   const [keyed, setKeyed] = useState(false);
   const [renaming, setRenaming] = useState<string | null>(null);
+  /** The feed whose mute words are open, and where: under the feed's tools, or the post row he asked from. The
+   *  place is kept as it was then, since the word he adds may take that very row out of the list. */
+  const [muting, setMuting] = useState<{ feed: string; at: DOMRect; align: "start" | "end" } | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
   const read = useCallback(async () => {
@@ -248,6 +253,22 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
     });
   };
 
+  /** A feed's muted words (D-new-feed-mute): each word added or taken off is one step he can take back. The posts
+   *  are read again once it is saved, since which titles a word hides is the library's to say. */
+  const setMute = (f: FeedInfo, next: string[]) => {
+    const before = f.mute ?? [];
+    const added = next.find((w) => !before.includes(w));
+    const flags = (to: string[]) => (to.length ? to.map((w) => opt("mute", w)) : [opt("mute", "")]);
+    return change(notify, {
+      message: added ? `Muted “${added}” in ${f.title}` : `Unmuted “${before.find((w) => !next.includes(w))}” in ${f.title}`,
+      key: f.url,
+      show: (on) => setData((d) => d && { ...d, feeds: d.feeds.map((x) => (x.url === f.url ? { ...x, mute: on ? next : before } : x)) }),
+      write: (on) => ore("feed", "set", f.url, ...flags(on ? next : before)),
+      settled: () => void read(),
+    });
+  };
+  const openMute = (f: FeedInfo, el: Element | null | undefined, align: "start" | "end") => el && setMuting({ feed: f.url, at: el.getBoundingClientRect(), align });
+
   /** A post as its linked title, as a source row copies (⌘C). */
   const copyPost = (p: FeedPost | FeedPost[]) => void copyCited(citeSources(Array.isArray(p) ? p : [p])).then(() => notify("Copied as Markdown"), (e) => notify(errorText(e), "error"));
   /** A post its menu takes out of view (Mark read in Unread, Unfollow): the cursor goes on to the next post that
@@ -303,13 +324,16 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
       { id: "read-later", label: p.later ? "Remove from Later" : "Read later", hint: label(keys["read-later"]), run: () => (moveOn(p, (x) => x === p), setLater(p, !p.later)) },
       { id: "original", label: "Open original", divider: true, run: () => void openUrl(p.url).catch((e) => notify(errorText(e), "error")) },
       { id: "copy", label: "Copy as Markdown", hint: label(keys.copy), run: () => copyPost(p) },
-      ...(f ? [{ id: "unfollow", label: `Unfollow ${f.title}`, danger: true, divider: true, run: () => (moveOn(p, (x) => x.feed === f.url), unfollow(f)) }] : []),
+      // Reached from a post too: Recent has no feed headers, and a post he doesn't want is where he thinks of it.
+      ...(f ? [{ id: "mute", label: `Mute words in ${f.title}…`, divider: true, run: () => void openMute(f, document.getElementById(`post-${p.url}`), "start") }] : []),
+      ...(f ? [{ id: "unfollow", label: `Unfollow ${f.title}`, danger: true, run: () => (moveOn(p, (x) => x.feed === f.url), unfollow(f)) }] : []),
     ];
   };
   const feedActions = (f: FeedInfo): MenuAction[] => {
     const i = feeds.indexOf(f);
     return [
       { id: "rename", label: "Rename…", run: () => setRenaming(f.url) },
+      { id: "mute", label: "Mute words…", run: () => void openMute(f, [...(listRef.current?.querySelectorAll<HTMLElement>(".feed-head") ?? [])].find((el) => el.dataset.feed === f.url)?.querySelector(".feed-tools"), "end") },
       ...(f.site ? [{ id: "site", label: "Open site", run: () => void openUrl(f.site!).catch((e) => notify(errorText(e), "error")) }] : []),
       ...(i > 0 ? [{ id: "up", label: "Move up", run: () => move(f, -1) }] : []),
       ...(i < feeds.length - 1 ? [{ id: "down", label: "Move down", run: () => move(f, 1) }] : []),
@@ -541,6 +565,15 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
           {body}
         </div>
       </WithMenu>
+      {muting && feeds.some((f) => f.url === muting.feed) && (
+        <MuteWords
+          feed={feeds.find((f) => f.url === muting.feed)!}
+          at={muting.at}
+          align={muting.align}
+          onChange={(next) => void setMute(feeds.find((f) => f.url === muting.feed)!, next)}
+          onClose={() => (setMuting(null), listRef.current && focusQuietly(listRef.current))}
+        />
+      )}
     </>
   );
 }
@@ -561,7 +594,7 @@ function FeedGroup({ feed, menu, renaming, onRename, onCancelRename, skillsPicke
   return (
     <div ref={setNodeRef} role="rowgroup" aria-label={feed.title} className={`feed-group${isDragging ? " slot" : ""}`} style={{ transform: CSS.Translate.toString(transform), transition }}>
       <WithMenu actions={menu}>
-        <div className="list-group feed-head" role="row" ref={setActivatorNodeRef} {...a11y} {...listeners}>
+        <div className="list-group feed-head" role="row" data-feed={feed.url} ref={setActivatorNodeRef} {...a11y} {...listeners}>
           <span role="gridcell" className="cell">
           {renaming ? (
             <TitleField value={feed.title} label="Feed name" onSave={onRename} onClose={onCancelRename} />
@@ -580,6 +613,42 @@ function FeedGroup({ feed, menu, renaming, onRename, onCancelRename, skillsPicke
       </WithMenu>
       {children}
     </div>
+  );
+}
+
+/** A feed's muted words, in the shape of the skill picker (Linear's label picker): type a word or phrase and Enter
+ *  mutes it; the words muted are listed ticked, and picking one takes it off. Posts of that feed with a muted word
+ *  in their title stay out of the Feed (D-new-feed-mute). */
+function MuteWords({ feed, at, align, onChange, onClose }: { feed: FeedInfo; at: DOMRect; align: "start" | "end"; onChange: (next: string[]) => void; onClose: () => void }) {
+  const [query, setQuery] = useState("");
+  const words = feed.mute ?? [];
+  const typed = query.replace(/\s+/g, " ").trim();
+  const has = (w: string) => words.some((x) => x.toLowerCase() === w.toLowerCase());
+  return (
+    <Popover.Root open onOpenChange={(o) => !o && onClose()}>
+      <Popover.Anchor virtualRef={{ current: { getBoundingClientRect: () => at } }} />
+      <Popover.Portal>
+        <Popover.Content className="popover menu mute-words" aria-label={`Mute words in ${feed.title}`} side="bottom" align={align} sideOffset={4} collisionPadding={8} onKeyDown={keepKeysIn} onCloseAutoFocus={(e) => e.preventDefault()}>
+          <Command label="Mute words" loop shouldFilter={false}>
+            <Command.Input className="menu-input" placeholder="Mute a word or phrase…" value={query} onValueChange={setQuery} maxLength={80} autoFocus />
+            <Command.List>
+              {typed && !has(typed) && (
+                <Command.Item value={`mute ${typed}`} onSelect={() => (onChange([...words, typed]), setQuery(""))}>
+                  <span className="sub">Mute</span> <span className="menu-label">{typed}</span>
+                </Command.Item>
+              )}
+              {words.filter((w) => !typed || w.toLowerCase().includes(typed.toLowerCase())).map((w) => (
+                <Command.Item key={w} value={w} aria-checked onSelect={() => onChange(words.filter((x) => x !== w))}>
+                  <span className="menu-label">{w}</span>
+                  <Check className="check" size={12} aria-hidden="true" />
+                </Command.Item>
+              ))}
+              {!words.length && !typed && <Command.Empty>Posts from {feed.title} with it in their title stay out of the Feed.</Command.Empty>}
+            </Command.List>
+          </Command>
+        </Popover.Content>
+      </Popover.Portal>
+    </Popover.Root>
   );
 }
 

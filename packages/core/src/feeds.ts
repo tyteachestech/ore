@@ -22,6 +22,8 @@ export const FeedSchema = z.object({
   title: z.string(),
   site: z.string().optional(),
   skills: z.array(z.string()).default([]),
+  /** Words and phrases whose posts are left out of the Feed (D-new-feed-mute): a sponsor post, a series off his subject. */
+  mute: z.array(z.string()).optional(),
   followed_at: z.string(),
 });
 export type Feed = z.infer<typeof FeedSchema>;
@@ -461,13 +463,38 @@ export async function arrangeFeeds(lib: Library, order: string[]): Promise<Feed[
   });
 }
 
-export async function setFeed(lib: Library, ref: string, patch: { title?: string; skills?: string[] }): Promise<Feed> {
+/** The longest word or phrase a feed mutes: longer is a sentence, which no title repeats. */
+const MUTE_MAX = 80;
+
+/** A feed's muted words as kept: spaces tidied, each once whatever its case, in his order. */
+function muteList(words: string[]): string[] {
+  const seen = new Set<string>();
+  return words.map((w) => w.replace(/\s+/g, " ").trim()).filter((w) => {
+    if (w.length > MUTE_MAX) throw new Error(`a muted word or phrase is at most ${MUTE_MAX} characters`);
+    return w && !seen.has(w.toLowerCase()) && !!seen.add(w.toLowerCase());
+  });
+}
+
+/** Whether a title holds one of the words: any case, as a whole word or phrase ("sponsor" is not "sponsors",
+ *  "C" is not "C++"), so a short word never hides posts he wants. */
+export function mutes(words: readonly string[] | undefined, title: string): boolean {
+  if (!words?.length) return false;
+  const text = title.replace(/\s+/g, " ");
+  return words.some((w) => new RegExp(`(?<![\\p{L}\\p{N}])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}+#])`, "iu").test(text));
+}
+
+export async function setFeed(lib: Library, ref: string, patch: { title?: string; skills?: string[]; mute?: string[] }): Promise<Feed> {
   return withLock(paths.lock(lib), () => {
     const feeds = listFeeds(lib);
     const feed = feedOf(feeds, ref);
     const title = patch.title?.replace(/\s+/g, " ").trim();
     if (patch.title !== undefined && !title) throw new Error("a feed needs a name");
-    const next = { ...feed, ...(title ? { title } : {}), ...(patch.skills ? { skills: patch.skills } : {}) };
+    const next: Feed = { ...feed, ...(title ? { title } : {}), ...(patch.skills ? { skills: patch.skills } : {}) };
+    if (patch.mute) {
+      const mute = muteList(patch.mute);
+      if (mute.length) next.mute = mute;
+      else delete next.mute;
+    }
     writeFeeds(lib, feeds.map((f) => (f === feed ? next : f)));
     return next;
   });
@@ -594,7 +621,8 @@ export function feedView(lib: Library, now = new Date()): FeedView {
   const later = new Map([...laterMarks(lib)].filter(([, m]) => m.on));
   const seen = new Set<string>();
   const posts = feeds
-    .flatMap((f) => (cache.feeds[f.url]?.posts ?? []).map((p) => ({ ...p, feed_title: f.title })))
+    // A muted post is left out, unless he put it on Later himself.
+    .flatMap((f) => (cache.feeds[f.url]?.posts ?? []).filter((p) => later.has(linkKey(p.url)) || !mutes(f.mute, p.title)).map((p) => ({ ...p, feed_title: f.title })))
     // After the feeds' own posts, so a Later post still listed shows as its feed has it now.
     .concat([...later.values()].flatMap((m) => (m.post ? [{ ...m.post, feed_title: feeds.find((f) => f.url === m.post!.feed)?.title ?? m.post.feed_title }] : [])))
     // A post with no date counts as new until the feed stops listing it.

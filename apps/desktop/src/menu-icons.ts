@@ -67,6 +67,7 @@ const BY_ID: Record<string, Icon> = {
   read: Check,
   "read-later": Clock,
   follow: Rss,
+  mute: EyeSlash,
   unfollow: X,
   new: Plus,
   "new-skill": Plus,

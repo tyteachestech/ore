@@ -22,7 +22,7 @@ items/<yyyy>/<slug>-<id>/
   assets/<hash>.<ext>          # images the source shows (D96): downloaded or unpacked at add, named by content hash, linked from doc.md by relative path
   images/<slug>.<ext>          # images in the source note (D38), copied by `ore notes --attach`, linked by relative path
   diagrams/<name>.excalidraw   # D40, D103: drawings in the source note, Excalidraw's JSON format one element per line, drawn in the app's own editor, linked as ![Diagram](diagrams/<name>.excalidraw); written only through `ore diagram`
-feeds.yaml                     # feeds he follows (D107), in his order: url, title, site, skills
+feeds.yaml                     # feeds he follows (D107), in his order: url, title, site, skills, mute (words whose posts are left out, D-new-feed-mute)
 feeds/read.<device>.jsonl      # which Feed posts he has read (D107), latest mark per post wins
 feeds/later.<device>.jsonl     # Feed posts he kept for Later (D-new-feed-later): each mark holds the post itself; latest mark per post wins
 skills/<skill-id>/notes.md     # skill note (D41): his writing only, like the source note; images/ beside it
