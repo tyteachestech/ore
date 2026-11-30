@@ -36,7 +36,7 @@ function git(...args: string[]) {
 
 const log = (msg: string) => console.log(`${new Date().toISOString()} ${msg}`);
 
-function loaded(): string | null {
+export function loaded(): string | null {
   const ps = spawnSync("ps", ["-axo", "pid=,ppid=,pgid=,command="], { encoding: "utf8" }).stdout ?? "";
   const procs = ps.split("\n").filter(Boolean).map((l) => {
     const [pid, ppid, pgid, ...rest] = l.trim().split(/\s+/);
