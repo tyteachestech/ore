@@ -1358,7 +1358,7 @@ journey("every-control sweep: a control cut by the side of the screen only for a
   // Seen cut, then a jump of the clock (as the review journeys make) while it is still on its way. It comes home 350 ms
   // after it was put, on the page's real time like a slide: the sweep first looks at it on the jump and checks again
   // 400 ms later, so home lands first however slow the runner. Sent home from here after the jump, a busy runner's
-  // round trip outlasted the 400 ms and the journey failed, not the sweep (F-new-probe-home-late).
+  // round trip outlasted the 400 ms and the journey failed, not the sweep (F981).
   await page.evaluate(() => {
     const b = document.body.appendChild(document.createElement("button"));
     b.textContent = "probe moving in";
