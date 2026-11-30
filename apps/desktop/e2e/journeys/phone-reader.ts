@@ -499,6 +499,35 @@ journey("phone: a skill note's link results stay above the keyboard bar and inse
   await pick("Building Effective Agents", "Building Effective Agents");
 }, "phone");
 
+journey("phone: Back from a source opened by a link in a skill's note returns to that note, open (F-new-skill-note-back)", async (page) => {
+  await tap(page, page.getByRole("button", { name: "Open menu" }));
+  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Learning" }));
+  await tap(page, page.getByRole("button", { name: "Your note" }));
+  const note = page.locator(".phone-note [contenteditable=true]");
+  await note.waitFor();
+  const link = note.getByRole("link", { name: TESTING, exact: true }).first();
+  if (!(await link.count())) {
+    await tap(page, note);
+    await page.keyboard.type("[[Testing Eff");
+    await tap(page, page.getByRole("option").filter({ hasText: TESTING }));
+    await link.waitFor();
+  }
+  for (const round of [1, 2]) {
+    // The title wraps: the tap goes on its first line, not the gap between the two.
+    const at = await link.evaluate((el) => {
+      const r = el.getClientRects()[0]!;
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    });
+    await page.touchscreen.tap(at.x, at.y);
+    await page.locator(".phone-source").waitFor();
+    await tap(page, page.locator(".phone-source").getByRole("button", { name: "Back" }));
+    await until(`Back ${round} shows the skill's note again, not the skill with the note shut`, async () => (await note.count()) === 1 && (await page.locator(".phone-source").count()) === 0, 3000);
+  }
+  // Out of the note the usual way: the skill, as before.
+  await tap(page, page.locator(".phone-note").locator("xpath=..").getByRole("button", { name: "Learning" }));
+  await page.locator(".phone-skill .phone-note-row").waitFor();
+}, "phone");
+
 journey("phone: a source added on the phone and a new skill each take ⌘Z (F160)", async (page) => {
   const words = "Spacing out practice sessions makes what is learned last longer than cramming it into one sitting. ".repeat(12);
   const article = `<html><head><title>Spacing on the phone</title></head><body><article><h1>Spacing on the phone</h1>${`<p>${words}</p>`.repeat(3)}</article></body></html>`;
