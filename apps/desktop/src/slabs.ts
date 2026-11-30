@@ -45,6 +45,7 @@ function unpark(s: HTMLElement) {
   s.style.height = "";
 }
 
+const asked = new Set<HTMLElement>();
 const guesses = new WeakMap<Element, number>();
 /** Slabs whose height is still a guess, by text: none laid out yet to go by. */
 const guessed = new WeakSet<Element>();
@@ -72,9 +73,41 @@ export function enter(s: HTMLElement, size: number) {
   s.style.height = `${guess(doc) * size}px`;
 }
 
-/** The slab's text is drawn in it: the next `tend` lays it out if it is near the view. */
-export const fill = (s: HTMLElement) => void (s.dataset.full = "");
+/** The slab's text is drawn in it: the next `tend` lays it out if it is near the view. One asked for (`ask`) says
+ *  so with the text's "slabs" event, as a slab laid out does: the jump that asked can go there. */
+export function fill(s: HTMLElement) {
+  s.dataset.full = "";
+  if (asked.delete(s)) s.parentElement?.dispatchEvent(new Event("slabs"));
+}
 const full = (s: HTMLElement) => s.dataset.full !== undefined;
+
+/** For the journeys: while `__ORE_HOLD_DRAW` is set, only the slabs near the view and the ones asked for are drawn,
+ *  so a journey can stand in a long book that is not whole yet. */
+export const holding = () => !!(globalThis as { __ORE_HOLD_DRAW?: boolean }).__ORE_HOLD_DRAW;
+
+/** Asked for ahead of its turn (a jump into text not drawn yet): `wanted` names it first. */
+export function ask(s: HTMLElement) {
+  if (!full(s)) asked.add(s);
+}
+
+/** The slab whose slice of the text holds offset `at` of it (`data-from`, `data-to`: Body's count), drawn or not. */
+export function slabAt(all: HTMLElement[], at: number): HTMLElement | null {
+  let lo = 0, hi = all.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    const s = all[mid]!;
+    if (at < Number(s.dataset.from)) hi = mid - 1;
+    else if (at >= Number(s.dataset.to)) lo = mid + 1;
+    else return s;
+  }
+  return null;
+}
+/** The text's slabs, in order. */
+export const slabsIn = (doc: Element) => slabsOf(doc);
+/** Whether the slab is out of the page for now. */
+export const isParked = (s: Element) => parked(s);
+/** Whether the slab's text is drawn in it. */
+export const drawn = (s: HTMLElement) => full(s);
 
 /** The first of `all` that ends below `y` (slabs run down the page in order), or their count. */
 function firstBelow(all: HTMLElement[], y: number): number {
@@ -94,14 +127,16 @@ export function wanted(doc: HTMLElement): HTMLElement[] {
   const view = scroll.getBoundingClientRect();
   const reach = Math.max(view.height, TEST ? 0 : 400) * REACH;
   const all = slabsOf(doc);
+  const first: HTMLElement[] = [];
+  for (const s of asked) (full(s) || !s.isConnected ? asked.delete(s) : s.parentElement === doc && first.push(s));
   const out: { s: HTMLElement; far: number }[] = [];
   for (let i = firstBelow(all, view.top - reach); i < all.length; i++) {
     const s = all[i]!;
     const r = s.getBoundingClientRect();
     if (r.top >= view.bottom + reach) break;
-    if (!full(s)) out.push({ s, far: r.bottom < view.top ? view.top - r.bottom : Math.max(0, r.top - view.bottom) });
+    if (!full(s) && !asked.has(s)) out.push({ s, far: r.bottom < view.top ? view.top - r.bottom : Math.max(0, r.top - view.bottom) });
   }
-  return out.sort((a, b) => a.far - b.far).map((o) => o.s);
+  return [...first, ...out.sort((a, b) => a.far - b.far).map((o) => o.s)];
 }
 
 /** The first slab laid out says how tall this text runs: every height still a guess is set from it. */
