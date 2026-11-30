@@ -53,3 +53,35 @@ export const markFeedLater = <T extends { url: string; later?: boolean }>(post: 
   message: (later, what) => (later ? `Kept${what || " it"} for later` : `Took${what || " it"} off Later`),
   args: (later) => (later ? ["later"] : ["later", "--undo"]),
 });
+
+/** One word muted in a feed, or taken off it (D-new-feed-mute): one history step. The step knows only its own
+ *  word, as a skill refiled does (`unfile`): shown, undone or put back after a failed save, it adds or takes off
+ *  that word in the list as it is then, so a word muted meanwhile stays. Every write saves the list the screen
+ *  has at that moment (`words`), never a list remembered from when the step was made. */
+export function muteFeedWord(feed: { url: string; title: string }, word: string, on: boolean, io: {
+  notify: Notify;
+  run: (...args: string[]) => Promise<unknown>;
+  /** The feed's muted words as the screen has them now. */
+  words: () => string[];
+  /** Puts a new list on screen at once: `words` gives it back from then on. */
+  show: (update: (words: string[]) => string[]) => void;
+  /** Once saved: read the posts again, since which titles a word hides is the library's to say. */
+  settled?: () => void;
+}): Promise<boolean> {
+  const same = (w: string) => w.toLowerCase() === word.toLowerCase();
+  // Where a word taken off sat, so Undo puts it back there.
+  const at = io.words().findIndex(same);
+  const put = (muted: boolean) => io.show((now) => {
+    if (!muted) return now.filter((w) => !same(w));
+    if (now.some(same)) return now;
+    return on || at < 0 ? [...now, word] : [...now.slice(0, at), word, ...now.slice(at)];
+  });
+  return change(io.notify, {
+    message: on ? `Muted “${word}” in ${feed.title}` : `Unmuted “${word}” in ${feed.title}`,
+    key: feed.url,
+    show: (v) => put(v === on),
+    // An empty flag clears the list.
+    write: () => io.run("feed", "set", feed.url, ...(io.words().length ? io.words() : [""]).map((w) => `--mute=${w}`)),
+    settled: io.settled,
+  });
+}

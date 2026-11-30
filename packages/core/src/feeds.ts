@@ -213,7 +213,9 @@ export async function parseFeed(xml: string, base: string): Promise<{ title: str
   const summary = (el: El) => {
     const html = text(el, "description", "summary", "content:encoded", "content");
     if (!html) return undefined;
-    const plain = unescape(oneLine(unescape(html)));
+    // A script or style goes with what is in it; then the tags; then the entities, once, so markup the post wrote
+    // out as text (&lt;details&gt;) stays text.
+    const plain = unescape(oneLine(html.replace(/<(script|style)\b[\s\S]*?<\/\1\s*>/gi, " "))).replace(/\s+/g, " ").trim();
     return (plain.length > SUMMARY_MAX ? plain.slice(0, SUMMARY_MAX).replace(/\s+\S*$/, "") : plain) || undefined;
   };
   const seen = new Set<string>();
@@ -610,7 +612,7 @@ export function markLater(lib: Library, urls: string[], on = true): void {
 }
 
 /** A Later post he kept as a source is done with Later: its mark is cleared, so it never returns if the source goes. */
-function clearKeptLater(lib: Library): void {
+export function clearKeptLater(lib: Library): void {
   const on = [...laterMarks(lib)].filter(([, m]) => m.on);
   if (!on.length) return;
   const kept = new Set(allItems(lib).flatMap((i) => (i.meta.url ? [linkKey(i.meta.url)] : [])));

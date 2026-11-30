@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { markFeedLater, markFeedRead } from "../src/feed-actions";
+import { markFeedLater, markFeedRead, muteFeedWord } from "../src/feed-actions";
 import { History } from "../src/history";
 import type { Notify } from "../src/util";
 
@@ -141,4 +141,67 @@ test("Read later on a pick puts on Later only the posts not there yet, in one wr
   await markFeedLater(posts[0]!, false, io);
   expect(posts.map((p) => !!p.later)).toEqual([false, false, false]);
   expect(calls[2]).toEqual(["feed", "later", "--undo", "a"]);
+});
+
+// D-new-feed-mute: each word muted or taken off is its own step. A step that fails or is undone takes back its own
+// word only, and every write saves the list as the screen has it then.
+function muting(start: string[], failing: number[] = []) {
+  let words = [...start];
+  let disk = [...start];
+  const h = new History();
+  const notify: Notify = (message, kind, undo, redo) => {
+    const step = { message, undo: undo!, redo };
+    if (undo) h.push(step);
+    return Object.assign(() => h.forget(step), { undo: () => h.take(step), hold: (p: Promise<unknown>) => h.hold(step, p) });
+  };
+  let release!: () => void;
+  const gate = new Promise<void>((r) => { release = r; });
+  let calls = 0;
+  const mute = (word: string, on: boolean) => muteFeedWord({ url: "feed-a", title: "Feed A" }, word, on, {
+    notify,
+    words: () => words,
+    show: (update) => { words = update(words); },
+    run: async (...args) => {
+      const n = ++calls;
+      if (n === 1) await gate;
+      if (failing.includes(n)) throw new Error("save failed");
+      disk = args.slice(3).map((a) => a.replace(/^--mute=/, "")).filter(Boolean);
+    },
+  });
+  return { h, mute, release, shown: () => words, saved: () => disk };
+}
+
+test("a mute whose save fails takes back only its own word: one added meanwhile stays on screen and is saved", async () => {
+  const f = muting(["roundup"], [1]);
+  const first = f.mute("sponsored", true);
+  const second = f.mute("giveaway", true);
+  expect(f.shown()).toEqual(["roundup", "sponsored", "giveaway"]);
+  f.release();
+  expect(await first).toBe(false);
+  expect(await second).toBe(true);
+  await tick();
+  expect(f.shown()).toEqual(["roundup", "giveaway"]);
+  expect(f.saved()).toEqual(["roundup", "giveaway"]);
+});
+
+test("Undo of a mute takes off that word and leaves a later one; Undo of an unmute puts the word back where it was", async () => {
+  const f = muting(["a", "b", "c"]);
+  f.release();
+  await f.mute("x", true);
+  await f.mute("y", true);
+  f.h.undo(); await tick(); // y
+  f.h.undo(); await tick(); // x
+  expect(f.saved()).toEqual(["a", "b", "c"]);
+  f.h.redo(); await tick();
+  expect(f.saved()).toEqual(["a", "b", "c", "x"]);
+  await f.mute("b", false);
+  expect(f.saved()).toEqual(["a", "c", "x"]);
+  f.h.undo(); await tick();
+  expect(f.shown()).toEqual(["a", "b", "c", "x"]);
+  expect(f.saved()).toEqual(["a", "b", "c", "x"]);
+  // Clearing the last word sends the empty flag that clears the list.
+  const one = muting(["only"]);
+  one.release();
+  await one.mute("only", false);
+  expect(one.saved()).toEqual([]);
 });

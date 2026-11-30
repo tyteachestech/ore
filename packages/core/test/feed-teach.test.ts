@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { teachDue, teachPending, writeTeachLines } from "../src/ai/teach.ts";
-import { feedView, followFeed, markRead, refreshFeeds } from "../src/feeds.ts";
+import { claimTeach, teachDue, teachPending, teachRunning, writeTeachLines } from "../src/ai/teach.ts";
+import { feedView, followFeed, markRead, parseFeed, readTeach, refreshFeeds } from "../src/feeds.ts";
 import { addSkill, setSkillLook } from "../src/skills.ts";
 import { tempLibrary } from "./helpers.ts";
 
@@ -124,14 +124,48 @@ describe("one line per post on what it would teach him (D-new-feed-teach-line)",
     expect(feedView(lib).posts.length).toBe(3);
   });
 
-  test("a run in flight is not started twice; a line too long for a row's hint, or for a post never asked about, is refused", async () => {
+  test("one line too long for a row's hint is left out and the rest of the batch is kept; a line for a post never asked about is refused", async () => {
     const lib = await followed();
-    const { markTeach } = await import("../src/ai/teach.ts");
-    await markTeach(lib);
+    fakeClaude([{ lines: [{ n: 1, line: "x".repeat(121) }, { n: 2, line: "Why opens overcount readers" }, { n: 3, line: null }] }]);
+    expect(await writeTeachLines(lib)).toEqual({ written: 1, asked: 3 });
+    expect(calls()).toBe(1); // no second, paid try for one long line
+    expect(lines(lib)).toEqual({ "Pricing a newsletter": undefined, "Open rates lie": "Why opens overcount readers", "Office hours": undefined });
+    expect(teachPending(lib)).toEqual([]); // the long one is not asked about again
+
+    const other = await followed();
+    fakeClaude([{ lines: [{ n: 9, line: "No such post" }] }, { lines: [{ n: 9, line: "No such post" }] }]);
+    await expect(writeTeachLines(other)).rejects.toThrow(/invalid teach-line output twice/);
+    expect(teachDue(other)).toBe(true); // the failed run cleared its own mark
+  });
+
+  test("one run at a time: a claim is the check and the mark in one step, a second claim or a run by hand waits, and a run clears only its own mark", async () => {
+    const lib = await followed();
+    const run = await claimTeach(lib);
+    expect(run.run).toBeString();
+    expect(await claimTeach(lib)).toEqual({ busy: true }); // two refreshes close together start one run
     expect(teachDue(lib)).toBe(false);
-    expect(teachDue(lib, Date.now() + 11 * 60_000)).toBe(true); // a run that died doesn't block the next for long
-    fakeClaude([{ lines: [{ n: 1, line: "x".repeat(121) }] }, { lines: [{ n: 9, line: "No such post" }] }]);
-    await expect(writeTeachLines(lib)).rejects.toThrow(/invalid teach-line output twice/);
-    expect(teachDue(lib)).toBe(true); // the failed run cleared its mark
+    expect(teachRunning(lib)).toBe(true);
+    // `ore feed teach` by hand while that run is in flight asks nothing and leaves its mark alone.
+    fakeClaude([{ lines: [{ n: 1, line: "First" }, { n: 2, line: null }, { n: 3, line: null }] }]);
+    expect(await writeTeachLines(lib)).toEqual({ written: 0, asked: 0, busy: true });
+    expect(calls()).toBe(0);
+    expect(readTeach(lib).started).toBe(run.run!);
+    // A run told a mark that is no longer the one standing does nothing either.
+    expect(await writeTeachLines(lib, { run: "2026-01-01T00:00:00.000Z" })).toEqual({ written: 0, asked: 0, busy: true });
+    expect(readTeach(lib).started).toBe(run.run!);
+    // The run that holds the mark writes, and clears it.
+    expect(await writeTeachLines(lib, { run: run.run })).toEqual({ written: 1, asked: 3 });
+    expect(teachRunning(lib)).toBe(false);
+    expect(await claimTeach(lib)).toEqual({}); // nothing left to ask about: no mark is set
+    expect(readTeach(lib).started).toBeUndefined();
+    // A run that died doesn't block the next for long.
+    const dead = await followed();
+    await claimTeach(dead);
+    expect((await claimTeach(dead, Date.now() + 11 * 60_000)).run).toBeString();
+  });
+
+  test("a post's summary is its words only: a script or style goes with what is in it, and markup written out as text stays text", async () => {
+    const xml = feedXml(`<item><title>T</title><link>https://biz.example.com/p/9</link><description><![CDATA[<style>p { color: red }</style><p>Tom &amp; Ann on the &lt;details&gt; tag.</p><script>track("x < y")</script> After.]]></description></item>`);
+    expect((await parseFeed(xml, "https://biz.example.com/feed")).posts[0]!.summary).toBe("Tom & Ann on the <details> tag. After.");
   });
 });

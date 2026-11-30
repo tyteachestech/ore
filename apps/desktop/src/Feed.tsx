@@ -14,7 +14,7 @@ import { Hint } from "./Hint";
 import { inTextField, is, keepKeysIn, label, useKeymap } from "./keys";
 import { MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { change } from "./change";
-import { markFeedLater, markFeedRead } from "./feed-actions";
+import { markFeedLater, markFeedRead, muteFeedWord } from "./feed-actions";
 import { ore, opt, type Skill } from "./ore";
 import { SkillChips, SkillPicker, unfile } from "./Skills";
 import { count, errorText, load, save, singleFlight, typedLast, useLibraryChanges, type Notify } from "./util";
@@ -25,7 +25,7 @@ import { focusQuietly } from "./focus-near";
 export type FeedPost = { feed: string; url: string; title: string; author?: string; published?: string; image?: string; read: boolean; feed_title: string; preview?: string; later?: boolean; /** The AI's one line on what it would teach him (D-new-feed-teach-line). */ teach?: string };
 type FeedInfo = { url: string; title: string; site?: string; skills: string[]; mute?: string[]; followed_at: string; checked_at?: string; error?: string };
 type FeedData = { feeds: FeedInfo[]; posts: FeedPost[]; /** A refresh began writing the posts' lines in the background. */ teaching?: boolean };
-/** While the lines are being written (one AI call, well under a minute as a rule), the Feed is read again this often, this many times. */
+/** While the lines are being written (one AI call, well under a minute as a rule), the Feed is asked for them this often, at most this many times. */
 const TEACH_POLL_MS = 10_000;
 const TEACH_POLLS = 12;
 
@@ -112,11 +112,14 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
   const [muting, setMuting] = useState<{ feed: string; at: DOMRect; align: "start" | "end" } | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
+  const awaitLinesNow = useRef(() => {});
   const read = useCallback(async () => {
     try {
       const d = await ore<FeedData>("feed");
       setData(d);
       setLoadError(null);
+      // A run started by a follow, an import or the app's own check every few hours is writing the lines.
+      if (d.teaching) awaitLinesNow.current();
       return d;
     } catch (e) {
       setLoadError(errorText(e));
@@ -127,18 +130,24 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
   // once for the screen, so a new `notify` never brings a second, idle guard with it.
   const notifyNow = useRef(notify);
   notifyNow.current = notify;
-  // The lines on what each post would teach are written after the refresh answers: the Feed is read again until
-  // they show (a post gains one) or the time is up. No AI, no lines, nothing said: the hint just isn't there.
+  // The lines on what each post would teach are written after the posts are read: while a run is writing them,
+  // the Feed is asked again and only the lines are taken from the answer, so a mark he has just made (read, Later,
+  // a muted word) is never drawn over by a read that left before it. It stops when the run is over or the time is
+  // up. No AI, no lines, nothing said: the hint just isn't there.
   const linesTimer = useRef(0);
-  const awaitLines = (from: FeedData) => {
-    const lines = (d: FeedData | null) => d?.posts.filter((p) => p.teach).length ?? 0;
+  const awaitLines = () => {
     let left = TEACH_POLLS;
     clearInterval(linesTimer.current);
     linesTimer.current = window.setInterval(async () => {
-      const d = await read();
-      if (--left <= 0 || lines(d) > lines(from)) clearInterval(linesTimer.current);
+      const d = await ore<FeedData>("feed").catch(() => null);
+      if (d) {
+        const lines = new Map(d.posts.flatMap((p) => (p.teach ? [[p.url, p.teach] as const] : [])));
+        setData((cur) => cur && (cur.posts.some((p) => lines.has(p.url) && lines.get(p.url) !== p.teach) ? { ...cur, posts: cur.posts.map((p) => (lines.has(p.url) ? { ...p, teach: lines.get(p.url) } : p)) } : cur));
+      }
+      if (--left <= 0 || (d && !d.teaching)) clearInterval(linesTimer.current);
     }, TEACH_POLL_MS);
   };
+  awaitLinesNow.current = awaitLines;
   useEffect(() => () => clearInterval(linesTimer.current), []);
   const check = useRef(
     singleFlight(async () => {
@@ -146,7 +155,7 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
       try {
         const d = await ore<FeedData>("feed", "--refresh");
         setData(d);
-        if (d.teaching) awaitLines(d);
+        if (d.teaching) awaitLines();
       } catch (e) {
         notifyNow.current(errorText(e), "error");
       } finally {
@@ -274,20 +283,23 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
     });
   };
 
-  /** A feed's muted words (D-new-feed-mute): each word added or taken off is one step he can take back. The posts
-   *  are read again once it is saved, since which titles a word hides is the library's to say. */
-  const setMute = (f: FeedInfo, next: string[]) => {
-    const before = f.mute ?? [];
-    const added = next.find((w) => !before.includes(w));
-    const flags = (to: string[]) => (to.length ? to.map((w) => opt("mute", w)) : [opt("mute", "")]);
-    return change(notify, {
-      message: added ? `Muted “${added}” in ${f.title}` : `Unmuted “${before.find((w) => !next.includes(w))}” in ${f.title}`,
-      key: f.url,
-      show: (on) => setData((d) => d && { ...d, feeds: d.feeds.map((x) => (x.url === f.url ? { ...x, mute: on ? next : before } : x)) }),
-      write: (on) => ore("feed", "set", f.url, ...flags(on ? next : before)),
-      settled: () => void read(),
-    });
-  };
+  /** A feed's muted words (D-new-feed-mute): each word muted or taken off is one step he can take back, which
+   *  touches only its own word (`muteFeedWord`). The list as the screen has it is kept here too, by feed, so a
+   *  write reads it at once, before React has drawn it; the library's own takes over once a save has settled. */
+  const muteNow = useRef(new Map<string, string[]>());
+  const dataNow = useRef(data);
+  dataNow.current = data;
+  const setMute = (f: FeedInfo, word: string, on: boolean) => muteFeedWord(f, word, on, {
+    notify,
+    run: ore,
+    words: () => muteNow.current.get(f.url) ?? dataNow.current?.feeds.find((x) => x.url === f.url)?.mute ?? [],
+    show: (update) => {
+      const next = update(muteNow.current.get(f.url) ?? dataNow.current?.feeds.find((x) => x.url === f.url)?.mute ?? []);
+      muteNow.current.set(f.url, next);
+      setData((d) => d && { ...d, feeds: d.feeds.map((x) => (x.url === f.url ? { ...x, mute: next } : x)) });
+    },
+    settled: () => (muteNow.current.delete(f.url), void read()),
+  });
   const openMute = (f: FeedInfo, el: Element | null | undefined, align: "start" | "end") => el && setMuting({ feed: f.url, at: el.getBoundingClientRect(), align });
 
   /** A post as its linked title, as a source row copies (⌘C). */
@@ -595,7 +607,7 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
           feed={feeds.find((f) => f.url === muting.feed)!}
           at={muting.at}
           align={muting.align}
-          onChange={(next) => void setMute(feeds.find((f) => f.url === muting.feed)!, next)}
+          onMute={(word, on) => void setMute(feeds.find((f) => f.url === muting.feed)!, word, on)}
           onClose={() => (setMuting(null), listRef.current && focusQuietly(listRef.current))}
         />
       )}
@@ -644,7 +656,7 @@ function FeedGroup({ feed, menu, renaming, onRename, onCancelRename, skillsPicke
 /** A feed's muted words, in the shape of the skill picker (Linear's label picker): type a word or phrase and Enter
  *  mutes it; the words muted are listed ticked, and picking one takes it off. Posts of that feed with a muted word
  *  in their title stay out of the Feed (D-new-feed-mute). */
-function MuteWords({ feed, at, align, onChange, onClose }: { feed: FeedInfo; at: DOMRect; align: "start" | "end"; onChange: (next: string[]) => void; onClose: () => void }) {
+function MuteWords({ feed, at, align, onMute, onClose }: { feed: FeedInfo; at: DOMRect; align: "start" | "end"; onMute: (word: string, on: boolean) => void; onClose: () => void }) {
   const [query, setQuery] = useState("");
   const words = feed.mute ?? [];
   const typed = query.replace(/\s+/g, " ").trim();
@@ -658,12 +670,12 @@ function MuteWords({ feed, at, align, onChange, onClose }: { feed: FeedInfo; at:
             <Command.Input className="menu-input" placeholder="Mute a word or phrase…" value={query} onValueChange={setQuery} maxLength={80} autoFocus />
             <Command.List>
               {typed && !has(typed) && (
-                <Command.Item value={`mute ${typed}`} onSelect={() => (onChange([...words, typed]), setQuery(""))}>
+                <Command.Item value={`mute ${typed}`} onSelect={() => (onMute(typed, true), setQuery(""))}>
                   <span className="sub">Mute</span> <span className="menu-label">{typed}</span>
                 </Command.Item>
               )}
               {words.filter((w) => !typed || w.toLowerCase().includes(typed.toLowerCase())).map((w) => (
-                <Command.Item key={w} value={w} aria-checked onSelect={() => onChange(words.filter((x) => x !== w))}>
+                <Command.Item key={w} value={w} aria-checked onSelect={() => onMute(w, false)}>
                   <span className="menu-label">{w}</span>
                   <Check className="check" size={12} aria-hidden="true" />
                 </Command.Item>

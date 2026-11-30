@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { addHighlight } from "../src/annotations.ts";
 import { arrangeFeeds, clearPreviews, closePost, feedView, findFeed, followFeed, importOpml, listFeeds, markLater, markRead, openPost, parseFeed, refreshFeeds, restoreFeed, setFeed, unfollowFeed } from "../src/feeds.ts";
 import { addSource, linkKey } from "../src/ingest/index.ts";
-import { allItems, createItem, findItem, listItems, updateItemMeta } from "../src/items.ts";
+import { allItems, createItem, findItem, keepPreview, listItems, updateItemMeta } from "../src/items.ts";
 import { readNotes, setNotes } from "../src/notes.ts";
 import { paths } from "../src/library.ts";
 import { withLock } from "../src/lock.ts";
@@ -263,6 +263,16 @@ describe("Later: a post he wants to read when he has the time (D-new-feed-later)
     addHighlight(item, { exact: "enough words", intent: "keep" });
     expect(await closePost(lib, item.meta.id)).toBe("kept");
     expect(feedView(lib).posts).toEqual([]);
+    rmSync(findItem(lib, item.meta.id).dir, { recursive: true, force: true });
+    expect(feedView(lib).posts.map((p) => [p.url, p.later])).toEqual([[POST, undefined]]);
+  });
+
+  test("the mark is cleared the moment the post is kept, before he leaves it or the feeds are checked again", async () => {
+    const lib = await followed();
+    markLater(lib, [POST]);
+    const item = await openPost(lib, POST);
+    addHighlight(item, { exact: "enough words", intent: "keep" });
+    expect(await keepPreview(lib, item.meta.id)).toBe(true); // what his first highlight does, with the post still open
     rmSync(findItem(lib, item.meta.id).dir, { recursive: true, force: true });
     expect(feedView(lib).posts.map((p) => [p.url, p.later])).toEqual([[POST, undefined]]);
   });

@@ -389,6 +389,9 @@ export async function markOpened(lib: Library, id: string, now = new Date()): Pr
 export async function keepPreview(lib: Library, id: string): Promise<boolean> {
   if (!findItem(lib, id).meta.preview) return false;
   await updateItemMeta(lib, id, (m) => ({ ...m, preview: undefined }));
+  // Kept, a post he had put on Later is done with Later at once (D-new-feed-later), not only when he leaves it or
+  // the feeds are next checked: deleted before then, it would come back marked. Loaded here, as feeds.ts reads items.
+  (await import("./feeds.ts")).clearKeptLater(lib);
   return true;
 }
 
