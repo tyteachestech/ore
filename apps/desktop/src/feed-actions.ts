@@ -1,5 +1,5 @@
 import { allOrNone, change } from "./change";
-import type { Notify } from "./util";
+import { count, errorText, type Notify } from "./util";
 
 type Io<T> = {
   notify: Notify;
@@ -85,3 +85,126 @@ export function muteFeedWord(feed: { url: string; title: string }, word: string,
     settled: io.settled,
   });
 }
+
+// ---- The Feed's data and what it does, once for the Mac (`Feed.tsx`) and the iPhone (`phone/Feed.tsx`,
+// D387). A device keeps how he asks (keys, hover and right-click; swipes, long presses and sheets).
+
+export type FeedPost = { feed: string; url: string; title: string; author?: string; published?: string; image?: string; read: boolean; feed_title: string; preview?: string; later?: boolean; /** The AI's one line on what it would teach him (D384). */ teach?: string };
+export type FeedInfo = { url: string; title: string; site?: string; skills: string[]; mute?: string[]; followed_at: string; checked_at?: string; error?: string };
+export type FeedData = { feeds: FeedInfo[]; posts: FeedPost[]; /** A refresh began writing the posts' lines in the background. */ teaching?: boolean };
+
+/** Later (Readwise Reader's Later): the posts he kept to read when he has the time. They leave Recent and By feed,
+ *  and stay here past the two weeks until he keeps one as a source or takes it off (D385). */
+export type FeedViewId = "recent" | "byfeed" | "later";
+export const FEED_VIEWS: Record<FeedViewId, string> = { recent: "Recent", byfeed: "By feed", later: "Later" };
+export type FeedShow = "unread" | "all";
+/** The By feed view lists each feed's newest posts, so one busy feed never buries the rest. */
+export const PER_GROUP = 5;
+/** Feeds are checked when the Feed opens, at most this often (and every few hours from the Mac's App). */
+export const FEED_STALE_MS = 30 * 60_000;
+export const feedIsStale = (d: FeedData, now = Date.now()) => d.feeds.some((f) => !f.checked_at || now - Date.parse(f.checked_at) > FEED_STALE_MS);
+
+/** A post's day, as its row says it. */
+export const postDay = (iso?: string) => {
+  if (!iso) return "";
+  const d = new Date(iso);
+  const days = Math.floor((Date.now() - d.getTime()) / 86400_000);
+  if (days < 1) return "Today";
+  if (days < 2) return "Yesterday";
+  return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+};
+
+/** The posts a view lists. A post on Later is in Later only, read or not; `kept` are posts read while he is on the
+ *  Feed, which stay in Unread until he leaves it; the post open now (`reading`) keeps its row wherever he marks it from. */
+export const shownPosts = (posts: FeedPost[], { view, show, kept, reading }: { view: FeedViewId; show: FeedShow; kept?: ReadonlySet<string>; reading?: string | null }) =>
+  posts.filter((p) => p.url === reading || (view === "later" ? !!p.later : !p.later && (show === "all" || !p.read || !!kept?.has(p.url))));
+
+/** By feed: each feed, in his order, with its newest shown posts. */
+export const feedGroups = (feeds: FeedInfo[], shown: FeedPost[]) => feeds.map((f) => ({ feed: f, posts: shown.filter((p) => p.feed === f.url).slice(0, PER_GROUP) }));
+
+/** Leaving a post opened from the Feed (`previews`: the previews open, by id, with their titles): kept as a source if
+ *  he highlighted or wrote in it, and said so; else dropped. Its note's last save lands first: one that failed keeps
+ *  the preview and its draft, and leaving again retries. True once it is closed. */
+export async function closeFeedPost(previews: Map<string, string>, id: string, io: { notify: Notify; run: (...args: string[]) => Promise<unknown>; settle: (id: string) => Promise<boolean>; /** It became a source: the lists read again. */ kept: () => void }): Promise<boolean> {
+  const title = previews.get(id);
+  if (title === undefined) return false;
+  previews.delete(id);
+  try {
+    if (!(await io.settle(id))) return previews.set(id, title), false;
+    const r = (await io.run("feed", "close", id)) as { result: string };
+    if (r.result === "kept") {
+      io.notify(`Kept “${title}” in your library`);
+      io.kept();
+    }
+    return true;
+  } catch (e) {
+    // Still a preview: the next leave tries again, as one whose note has not saved does.
+    previews.set(id, title);
+    io.notify(errorText(e), "error");
+    return false;
+  }
+}
+
+/** What a change to the feeds themselves needs of its screen: the data it shows, and a read of it again. */
+type FeedsIo = { notify: Notify; run: (...args: string[]) => Promise<unknown>; get: () => FeedData | null; set: (update: (d: FeedData) => FeedData) => void; read: () => void };
+
+/** Unfollow, with Undo: back, it is only this feed and its posts that return, where they were; what he has marked
+ *  read, renamed or reordered since stays as it is. */
+export function unfollowFeed(f: FeedInfo, io: FeedsIo): Promise<boolean> {
+  const before = io.get();
+  if (!before) return Promise.resolve(false);
+  let was: { feed: FeedInfo; at: number } | undefined;
+  return change(io.notify, {
+    message: `Unfollowed ${f.title}`,
+    show: (on) =>
+      io.set((d) => {
+        if (on) return { ...d, feeds: d.feeds.filter((x) => x.url !== f.url), posts: d.posts.filter((p) => p.feed !== f.url) };
+        if (d.feeds.some((x) => x.url === f.url)) return d;
+        const at = before.feeds.findIndex((x) => x.url === f.url);
+        const posts = before.posts.flatMap((p) => (p.feed === f.url ? [p] : d.posts.filter((x) => x.url === p.url)));
+        return { ...d, feeds: [...d.feeds.slice(0, at), f, ...d.feeds.slice(at)], posts: [...posts, ...d.posts.filter((p) => !posts.includes(p))] };
+      }),
+    write: async (on) => (on ? (was = (await io.run("feed", "unfollow", f.url)) as { feed: FeedInfo; at: number }) : was && io.run("feed", "restore", JSON.stringify(was.feed), "--at", String(was.at))),
+    settled: io.read,
+  });
+}
+
+/** A screen's FeedsIo. A change shows in what get() reads at once, before React draws it, so a second step
+ *  pressed before the next draw starts from the first (Move up twice moves two places). */
+export function screenFeedsIo(now: { current: FeedData | null }, setData: (update: (d: FeedData | null) => FeedData | null) => void, io: Pick<FeedsIo, "notify" | "run" | "read">): FeedsIo {
+  return {
+    ...io,
+    get: () => now.current,
+    set: (update) => {
+      if (now.current) now.current = update(now.current);
+      setData((d) => d && update(d));
+    },
+  };
+}
+
+/** The feeds in a new order (By feed), saved whole. */
+export function arrangeFeeds(next: FeedInfo[], io: FeedsIo): Promise<boolean> {
+  const before = io.get()?.feeds ?? [];
+  return change(io.notify, {
+    message: "Reordered feeds",
+    kind: "quiet",
+    key: "feeds order",
+    show: (on) => io.set((d) => ({ ...d, feeds: on ? next : before })),
+    write: (on) => io.run("feed", "arrange", JSON.stringify((on ? next : before).map((x) => x.url))),
+  });
+}
+
+/** Move up or Move down on a feed; at an end of the list there is nowhere to go, and nothing is written. */
+export function moveFeed(f: FeedInfo, by: -1 | 1, io: FeedsIo): Promise<boolean> {
+  const feeds = io.get()?.feeds ?? [];
+  const i = feeds.findIndex((x) => x.url === f.url);
+  if (i < 0 || i + by < 0 || i + by >= feeds.length) return Promise.resolve(false);
+  const next = [...feeds];
+  [next[i], next[i + by]] = [next[i + by]!, next[i]!];
+  return arrangeFeeds(next, io);
+}
+
+/** What a feed has, so he can tell a link really is a feed before and after following it. */
+export type FoundFeed = { url: string; title: string; posts: number; newest?: string };
+export const feedProof = (f: FoundFeed) =>
+  !f.posts ? "no posts yet" : `${count(f.posts, "post")}${f.newest ? `, newest ${postDay(f.newest).replace(/^(Today|Yesterday)$/, (d) => d.toLowerCase())}` : ""}`;

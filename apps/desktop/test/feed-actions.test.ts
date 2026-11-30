@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { markFeedLater, markFeedRead, muteFeedWord } from "../src/feed-actions";
+import { closeFeedPost, screenFeedsIo, feedGroups, markFeedLater, markFeedRead, moveFeed, muteFeedWord, shownPosts, unfollowFeed, type FeedData, type FeedInfo, type FeedPost } from "../src/feed-actions";
 import { History } from "../src/history";
 import type { Notify } from "../src/util";
 
@@ -204,4 +204,128 @@ test("Undo of a mute takes off that word and leaves a later one; Undo of an unmu
   one.release();
   await one.mute("only", false);
   expect(one.saved()).toEqual([]);
+});
+
+// ---- What the Mac's Feed and the iPhone's share (D387): which posts a view lists, leaving a post, a feed's changes.
+
+function steps() {
+  const h = new History();
+  const said: string[] = [];
+  const notify: Notify = (message, kind, undo, redo) => {
+    said.push(`${kind ?? "info"}: ${message}`);
+    const step = { message, undo: undo!, redo };
+    if (undo) h.push(step);
+    return Object.assign(() => h.forget(step), { undo: () => h.take(step), hold: (p: Promise<unknown>) => h.hold(step, p) });
+  };
+  return { h, said, notify };
+}
+const post = (url: string, more: Partial<FeedPost> = {}): FeedPost => ({ feed: "f1", url, title: url, read: false, feed_title: "One", ...more });
+const info = (url: string, more: Partial<FeedInfo> = {}): FeedInfo => ({ url, title: url, skills: [], followed_at: "2026-11-01T00:00:00Z", ...more });
+
+test("a view lists its posts: Unread leaves read ones out, Later holds only what is on it, and the post being read keeps its row", () => {
+  const posts = [post("a"), post("b", { read: true }), post("c", { later: true }), post("d", { read: true, later: true })];
+  const urls = (o: Parameters<typeof shownPosts>[1]) => shownPosts(posts, o).map((p) => p.url);
+  expect(urls({ view: "recent", show: "unread" })).toEqual(["a"]);
+  expect(urls({ view: "recent", show: "all" })).toEqual(["a", "b"]);
+  expect(urls({ view: "byfeed", show: "unread", kept: new Set(["b"]) })).toEqual(["a", "b"]);
+  expect(urls({ view: "later", show: "unread" })).toEqual(["c", "d"]);
+  expect(urls({ view: "recent", show: "unread", reading: "d" })).toEqual(["a", "d"]);
+});
+
+test("By feed lists each feed's five newest of what the view shows, in the feeds' order, an empty feed too", () => {
+  const feeds = [info("f2"), info("f1")];
+  const posts = [...Array.from({ length: 7 }, (_, n) => post(`p${n}`)), post("q", { feed: "f2", read: true })];
+  const groups = feedGroups(feeds, shownPosts(posts, { view: "byfeed", show: "unread" }));
+  expect(groups.map((g) => [g.feed.url, g.posts.map((p) => p.url)])).toEqual([["f2", []], ["f1", ["p0", "p1", "p2", "p3", "p4"]]]);
+});
+
+test("leaving a post he highlighted keeps it and says so; one he left untouched is dropped with nothing said", async () => {
+  for (const result of ["kept", "dropped"]) {
+    const { said, notify } = steps();
+    const previews = new Map([["01A", "A post"]]);
+    const calls: string[][] = [];
+    let kept = 0;
+    const closed = await closeFeedPost(previews, "01A", { notify, settle: async () => true, kept: () => void kept++, run: async (...args) => (calls.push(args), { result }) });
+    expect(closed).toBe(true);
+    expect(calls).toEqual([["feed", "close", "01A"]]);
+    expect(previews.size).toBe(0);
+    expect(said).toEqual(result === "kept" ? ["info: Kept “A post” in your library"] : []);
+    expect(kept).toBe(result === "kept" ? 1 : 0);
+  }
+});
+
+test("leaving a post whose note has not saved keeps its preview for the next leave; a source that is no preview is left alone", async () => {
+  const { notify } = steps();
+  const previews = new Map([["01A", "A post"]]);
+  const calls: string[][] = [];
+  const io = { notify, settle: async () => false, kept: () => {}, run: async (...args: string[]) => (calls.push(args), { result: "dropped" }) };
+  expect(await closeFeedPost(previews, "01A", io)).toBe(false);
+  expect(await closeFeedPost(previews, "01B", io)).toBe(false);
+  expect(calls).toEqual([]);
+  expect(previews.get("01A")).toBe("A post");
+});
+
+test("leaving a post when the close write fails keeps its preview, so the next leave tries again (F976)", async () => {
+  const { said, notify } = steps();
+  const previews = new Map([["01A", "A post"]]);
+  let fail = true;
+  const io = { notify, settle: async () => true, kept: () => {}, run: async () => { if (fail) throw new Error("The disk is busy."); return { result: "dropped" }; } };
+  expect(await closeFeedPost(previews, "01A", io)).toBe(false);
+  expect(said).toEqual(["error: The disk is busy."]);
+  expect(previews.get("01A")).toBe("A post");
+  fail = false;
+  expect(await closeFeedPost(previews, "01A", io)).toBe(true);
+  expect(previews.size).toBe(0);
+});
+
+test("Move up twice before the screen draws again moves the feed two places (F977)", async () => {
+  const { notify } = steps();
+  const feed = (url: string) => ({ url, title: url, skills: [], followed_at: "2026-11-01" }) as FeedInfo;
+  // A screen: what get() reads is the data as last drawn, and a set lands only when React draws again.
+  const drawn = { current: { feeds: ["A", "B", "C"].map(feed), posts: [] } as FeedData | null };
+  const pending: ((d: FeedData | null) => FeedData | null)[] = [];
+  const writes: string[] = [];
+  const io = screenFeedsIo(drawn, (u) => void pending.push(u), { notify, run: async (...a: string[]) => void writes.push(a.at(-1)!), read: () => {} });
+  const c = drawn.current!.feeds[2]!;
+  await moveFeed(c, -1, io);
+  await moveFeed(c, -1, io);
+  expect(writes.map((w) => JSON.parse(w).join(""))).toEqual(["ACB", "CAB"]);
+});
+
+function feedScreen(data: FeedData) {
+  const s = steps();
+  const calls: string[][] = [];
+  let reads = 0;
+  const io = {
+    notify: s.notify,
+    get: () => data,
+    set: (update: (d: FeedData) => FeedData) => void (data = update(data)),
+    read: () => void reads++,
+    run: async (...args: string[]) => (calls.push(args), args[1] === "unfollow" ? { feed: data.feeds[0] ?? info("f1"), at: 0 } : null),
+  };
+  return { ...s, calls, io, data: () => data, reads: () => reads };
+}
+
+test("Unfollow takes the feed and its posts off the screen, and Undo puts both back where they were", async () => {
+  const f = feedScreen({ feeds: [info("f1", { title: "One" }), info("f2")], posts: [post("a"), post("b", { feed: "f2" }), post("c")] });
+  await unfollowFeed(f.data().feeds[0]!, f.io);
+  expect(f.data().feeds.map((x) => x.url)).toEqual(["f2"]);
+  expect(f.data().posts.map((p) => p.url)).toEqual(["b"]);
+  expect(f.calls[0]).toEqual(["feed", "unfollow", "f1"]);
+  f.h.undo(); await tick();
+  expect(f.data().feeds.map((x) => x.url)).toEqual(["f1", "f2"]);
+  expect(f.data().posts.map((p) => p.url).sort()).toEqual(["a", "b", "c"]);
+  expect(f.calls[1]!.slice(0, 2)).toEqual(["feed", "restore"]);
+});
+
+test("a feed moved up is saved as the feeds' whole order, with Undo", async () => {
+  const f = feedScreen({ feeds: [info("f1"), info("f2"), info("f3")], posts: [] });
+  await moveFeed(f.data().feeds[2]!, -1, f.io);
+  expect(f.data().feeds.map((x) => x.url)).toEqual(["f1", "f3", "f2"]);
+  expect(f.calls).toEqual([["feed", "arrange", JSON.stringify(["f1", "f3", "f2"])]]);
+  f.h.undo(); await tick();
+  expect(f.data().feeds.map((x) => x.url)).toEqual(["f1", "f2", "f3"]);
+  // The first feed has nowhere to go up to.
+  await moveFeed(f.data().feeds[0]!, -1, f.io);
+  expect(f.calls).toHaveLength(2);
 });

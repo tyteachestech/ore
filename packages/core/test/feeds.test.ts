@@ -628,3 +628,64 @@ describe("importing an OPML file", () => {
     expect(importOpml(lib, `<opml version="2.0"><body><outline text="Empty"/></body></opml>`)).rejects.toThrow(/no feeds/);
   });
 });
+
+describe("the Feed on the iPhone (D387)", () => {
+  const POSTS = ["https://simonwillison.net/2026/Nov/1/injection/", "https://howiai.example.com/p/newest"];
+  const asPhone = <T>(run: () => T): T => {
+    const [device, tools] = [process.env.ORE_DEVICE, process.env.ORE_NO_TOOLS];
+    Object.assign(process.env, { ORE_DEVICE: "iphone", ORE_NO_TOOLS: "1" });
+    const back = () => {
+      for (const [k, v] of [["ORE_DEVICE", device], ["ORE_NO_TOOLS", tools]] as const) v === undefined ? delete process.env[k] : (process.env[k] = v);
+    };
+    try {
+      const r = run();
+      if (r instanceof Promise) return r.finally(back) as T;
+      back();
+      return r;
+    } catch (e) {
+      back();
+      throw e;
+    }
+  };
+
+  test("a post marked read, and one put on Later, on the iPhone show so in the Mac's Feed", async () => {
+    serve();
+    const lib = await tempLibrary();
+    await followFeed(lib, "https://simonwillison.net/");
+    await followFeed(lib, "https://howiai.example.com/feed");
+    await refreshFeeds(lib);
+    asPhone(() => (markRead(lib, [POSTS[0]!]), markLater(lib, [POSTS[1]!])));
+    // Written to the phone's own logs, which iCloud brings to the Mac beside its own.
+    expect(readFileSync(join(lib.root, "feeds", "read.iphone.jsonl"), "utf8")).toContain(POSTS[0]!);
+    expect(readFileSync(join(lib.root, "feeds", "later.iphone.jsonl"), "utf8")).toContain(POSTS[1]!);
+    const posts = feedView(lib).posts;
+    expect(posts.find((p) => p.url === POSTS[0])).toMatchObject({ read: true });
+    expect(posts.find((p) => p.url === POSTS[1])).toMatchObject({ later: true, read: false });
+    // And a word muted there is the feed's own, in feeds.yaml.
+    await asPhone(() => setFeed(lib, "https://howiai.example.com/feed", { mute: ["agents"] }));
+    expect(feedView(lib).posts.map((p) => p.title)).not.toContain("Claire on agents");
+  });
+
+  test("a YouTube channel whose feed server fails says so on the iPhone, never to install yt-dlp in Terminal", async () => {
+    const lib = await tempLibrary();
+    const channel = "https://www.youtube.com/feeds/videos.xml?channel_id=UC123";
+    globalThis.fetch = (async () => new Response(YOUTUBE, { headers: { "content-type": "application/atom+xml" } })) as unknown as typeof fetch;
+    await followFeed(lib, channel);
+    await refreshFeeds(lib);
+    globalThis.fetch = (async () => new Response("no", { status: 500 })) as unknown as typeof fetch;
+    const r = await asPhone(() => refreshFeeds(lib));
+    expect(r.failed).toHaveLength(1);
+    expect(r.failed[0]!.error).toContain("HTTP 500");
+    expect(r.failed[0]!.error).not.toMatch(/brew|Terminal|yt-dlp/);
+    expect(r.failed[0]!.error).toContain("try again in a moment");
+    // Its last posts stay.
+    expect(feedView(lib).posts.map((p) => p.title)).toEqual(["Episode 40"]);
+  });
+  test("following a YouTube channel whose feed server fails, on the phone, says to try again, never that a Mac reads it (F975)", async () => {
+    globalThis.fetch = (async () => new Response("nope", { status: 500 })) as unknown as typeof fetch;
+    const lib = await tempLibrary();
+    const err = await asPhone(() => followFeed(lib, "https://www.youtube.com/feeds/videos.xml?channel_id=UC123")).catch((e: Error) => e);
+    expect(String(err)).toContain("try again in a moment");
+    expect(String(err)).not.toMatch(/Mac|yt-dlp/);
+  });
+});

@@ -3,13 +3,15 @@ import { mergeSourceRows } from "../source-rows";
 // and the skills, as in Obsidian; a source and Review open full screen over it, with a way back.
 // Everything inside the screens is the Mac app's own code.
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { Archive, BookOpen, CaretLeft, CaretRight, Check, FileText, GearSix, GraduationCap, House, MagnifyingGlass, Plus, SidebarSimple, XSmall } from "../icons";
+import { Archive, ArrowClockwise, BookOpen, CaretLeft, CaretRight, Check, FileText, GearSix, GraduationCap, House, MagnifyingGlass, Plus, Rss, SidebarSimple, XSmall } from "../icons";
 import { flushSync } from "react-dom";
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { Boundary } from "../Boundary";
 import { FillingLine, useFilling } from "../Filling";
-import { AddLink, WaitingLinks, macOnly, type AddedText, type Waiting } from "./AddLink";
-import { trackDrag, type Drag } from "./drag";
+import { AddLink, WaitingLinks, macOnly, type AddedText, type Followed, type Waiting } from "./AddLink";
+import { PhoneFeed } from "./Feed";
+import { closeFeedPost, feedProof, type FeedPost } from "../feed-actions";
+import { useHorizontalDrag, useRowSwipe } from "./row-swipe";
 import { tick } from "./haptics";
 import { Home, rowLine } from "../Home";
 import { HeadTabs, type HeadTab as HeadTabT } from "../HeadTabs";
@@ -21,10 +23,10 @@ import { planReminders } from "./reminder";
 import { followAppearance } from "./appearance";
 import { useNativeUndo } from "./native-undo";
 import { SkillIcon } from "../IconPicker";
-import { NoteBody, useNotes, type SideTab } from "../Notes";
+import { NoteBody, settleNote, useNotes, type SideTab } from "../Notes";
 import { PixelBook, PixelNote } from "../PixelIcon";
 import type { LinkTarget, NoteEditorHandle } from "../editor/NoteEditor";
-import { holdMenu, MoreButton, WithMenu, type MenuAction } from "../Menu";
+import { MoreButton, WithMenu, type MenuAction } from "../Menu";
 import { PickBar } from "../PickBar";
 import { courseGroups } from "../lines";
 import { FIELDS, kindLabel, options, passes, summary, toggle, type Filter } from "../filters";
@@ -47,12 +49,6 @@ import { count, errorText, load, stepLanded, usable, useKeptScroll, wakeScreens,
 
 // The reading page's Auto follows the iPhone's Light or Dark mode (D311).
 followAppearance();
-
-function useHorizontalDrag(ref: RefObject<HTMLElement | null>, drag: Drag) {
-  const now = useRef(drag);
-  now.current = drag;
-  useEffect(() => (ref.current ? trackDrag(ref.current, () => now.current) : undefined), [ref]);
-}
 
 /** How far left the screen underneath sits while another covers it, as a share of its width (iOS's push). */
 const UNDER = -30;
@@ -227,11 +223,13 @@ function usePullToSearch(mainRef: RefObject<HTMLElement | null>, cueRef: RefObje
   }, [mainRef, cueRef]);
 }
 
-/** `loose`: the sources filed under no skill, the Mac sidebar's No skill row (D345). */
-type TabId = "today" | "sources" | "loose" | "archive";
+/** `loose`: the sources filed under no skill, the Mac sidebar's No skill row (D345). `feed`: the posts of what he follows (D387). */
+type TabId = "today" | "feed" | "sources" | "loose" | "archive";
+/** A list's name, as its title and as the Back that returns to it. */
+const TAB_NAMES: Record<TabId, string> = { today: "Today", feed: "Feed", sources: "Sources", loose: "No skill", archive: "Archive" };
 
 /** Where he was, so a relaunch comes back to it, as Apple's apps do. */
-type Place = { tab: TabId; skill: string | null; skillNote?: boolean; course?: string | null; settings?: boolean; openId: string | null; noting?: boolean; side?: SideTab; finishing?: boolean; review: { pick: string[] | null; source?: string; short?: boolean } | null };
+type Place = { tab: TabId; skill: string | null; skillNote?: boolean; course?: string | null; settings?: boolean; openId: string | null; /** The source open is a Feed post not kept yet: its title. */ preview?: string; noting?: boolean; side?: SideTab; finishing?: boolean; review: { pick: string[] | null; source?: string; short?: boolean } | null };
 export const PLACE = "ore-phone-place";
 function loadPlace(): Place {
   try {
@@ -257,62 +255,23 @@ type RowActions = {
   skills: Skill[];
 };
 
-/** A list row with Mail's swipes: left archives, right moves it between To read and Done. It follows the
- *  finger, and past 40% of the row (or with a flick) the action runs; otherwise it springs back. The left
- *  edge stays the drawer's and the back swipe's. */
+/** A list row with Mail's swipes (row-swipe.ts): left archives, right moves it between To read and Done. */
 function SwipeRow({ item, row, onOpen }: { item: Item; row: RowActions; onOpen: (id: string) => void }) {
   const ref = useRef<HTMLButtonElement>(null);
-  const swiped = useRef(false);
-  /** The swipe is past the point where letting go acts. */
-  const past = useRef(false);
-  const [side, setSide] = useState<"left" | "right" | null>(null);
   const [renaming, setRenaming] = useState(false);
   const filling = useFilling(item.id);
   const picking = useRef(false);
   picking.current = !!row.picked;
   const on = !!row.picked?.includes(item.id);
-  /** An archived row only restores, to the left. */
-  const only = (dx: number) => (item.archived_at ? Math.min(0, dx) : dx);
   const at = Number(load(`ore.pos.${item.id}`) ?? 0) || 0;
   const line = rowLine(item, at);
   const mine = item.skills.flatMap((id) => row.skills.find((k) => k.id === id) ?? []);
-  useHorizontalDrag(ref, {
+  const { side, swiped } = useRowSwipe(ref, {
     // While he picks, a row only takes taps, as Mail's do in Select.
-    accept: (t) => ((swiped.current = false), !renaming && !picking.current && t.clientX > 24),
-    // iOS's half second, not the menu library's 700 ms (D145.4): Radix's trigger opens on contextmenu, and clears its own timer.
-    hold: (_, y) => {
-      swiped.current = true; // Letting go after the menu opened is not a tap on the row.
-      holdMenu(ref.current!, y);
-    },
-    begin: (dx) => {
-      if (item.archived_at && dx > 0) return false; // Archived: only Restore, to the left.
-      swiped.current = true;
-      past.current = false;
-      ref.current!.style.transition = "none";
-    },
-    move: (raw) => {
-      const dx = only(raw);
-      setSide(dx < 0 ? "left" : "right");
-      ref.current!.style.transform = `translateX(${dx}px)`;
-      // A tick as it passes the point where letting go acts, as Mail's rows give.
-      const now = Math.abs(dx) > ref.current!.offsetWidth * 0.4;
-      if (now && !past.current) tick.mark();
-      past.current = now;
-    },
-    end: (raw, flick, cancelled) => {
-      const dx = only(raw);
-      const el = ref.current!;
-      const w = el.offsetWidth;
-      const go = !cancelled && dx !== 0 && (Math.abs(dx) > w * 0.4 || Math.abs(flick) > 0.5);
-      el.style.transition = "transform 200ms cubic-bezier(.2, .9, .3, 1)";
-      el.style.transform = go ? `translateX(${dx < 0 ? -w : w}px)` : "";
-      setTimeout(() => {
-        el.style.transition = "";
-        el.style.transform = "";
-        setSide(null);
-        if (go) (dx < 0 ? row.archive : row.toggle)(item);
-      }, 200);
-    },
+    on: () => !renaming && !picking.current,
+    // An archived row only restores, to the left.
+    only: (dx) => (item.archived_at ? Math.min(0, dx) : dx),
+    act: (to) => (to === "left" ? row.archive : row.toggle)(item),
   });
   return (
     // Rename… goes after Open, and edits the title in place (Finder, the Mac's rows); not on an archived row.
@@ -553,6 +512,11 @@ function Back({ label, onClick, stay, title }: { label: string; onClick: () => v
 export function PhoneApp() {
   const [start] = useState(loadPlace);
   const [tab, setTab] = useState<TabId>(start.tab);
+  const tabNow = useRef(tab);
+  tabNow.current = tab;
+  /** Feed posts open as previews; leaving one keeps it if he highlighted or wrote in it, else drops it (as on the Mac). */
+  const previews = useRef(new Map<string, string>(start.openId && start.preview ? [[start.openId, start.preview]] : []));
+  const [feedTick, setFeedTick] = useState(0);
   const [items, setItems] = useState<Item[] | null>(null);
   const [archived, setArchived] = useState<Item[] | null>(null);
   /** Live sources filed under no skill, as the Mac's No skill row counts them. */
@@ -619,13 +583,17 @@ export function PhoneApp() {
   useDrawerSwipe(shell, panel, drawer, setDrawer);
   const [searching, setSearching] = useState(false);
   const [adding, setAdding] = useState(false);
+  /** The Feed's Follow sheet: Add's sheet, taking one link to follow. */
+  const [following, setFollowing] = useState(false);
   const [waiting, setWaiting] = useState<Waiting[]>([]);
   /** Links he removed whose remove hasn't run yet: a refresh meanwhile doesn't show them again. */
   const removing = useRef(new Set<string>());
   const main = useRef<HTMLElement>(null);
   const cue = useRef<HTMLDivElement>(null);
   // Rendered inside the touch's own handler, so iOS lets the field take focus and bring up the keyboard.
-  usePullToSearch(main, cue, () => flushSync(() => setSearching(true)));
+  // On the Feed the pull checks for new posts, as Mail's and News's does; Search stays on its button.
+  const feedRefresh = useRef<(() => void) | null>(null);
+  usePullToSearch(main, cue, () => (tabNow.current === "feed" ? feedRefresh.current?.() : flushSync(() => setSearching(true))));
   // The lists share this one scroller: each keeps its own place, as Mail's tabs do (and across a relaunch).
   useKeptScroll(main, `phone:${tab}`);
   /** What narrows Sources: the Mac's Kind, Skill and Author (D286), let go on leaving the list. */
@@ -638,11 +606,9 @@ export function PhoneApp() {
 
   useEffect(() => {
     try {
-      localStorage.setItem(PLACE, JSON.stringify({ tab, skill, skillNote, course, settings, openId, noting, side, finishing: finishing && !recorded, review: reviewing && { pick: reviewing.pick, source: reviewing.source, short: reviewing.short } } satisfies Place));
+      localStorage.setItem(PLACE, JSON.stringify({ tab, skill, skillNote, course, settings, openId, preview: (openId && previews.current.get(openId)) || undefined, noting, side, finishing: finishing && !recorded, review: reviewing && { pick: reviewing.pick, source: reviewing.source, short: reviewing.short } } satisfies Place));
     } catch {}
   }, [tab, skill, skillNote, course, settings, openId, noting, side, finishing, recorded, reviewing]);
-  const tabNow = useRef(tab);
-  tabNow.current = tab;
   /** The Mac's changes have come in: every screen reads again, and the reminders follow a goal met there. */
   const pulled = () => {
     setTick((t) => t + 1);
@@ -705,9 +671,11 @@ export function PhoneApp() {
     const id = start.openId;
     if (!loaded || !id) return;
     if (items!.some((i) => i.id === id)) return setStartKnown(true);
-    void ore<Item[]>("ls", "--archived")
+    // A Feed post he was reading is in no list: it is still there unless it was cleared meanwhile (a day on).
+    void (start.preview ? ore("show", id).then(() => [{ id }], () => []) : ore<Item[]>("ls", "--archived"))
       .then((archived) => {
         if (archived.some((i) => i.id === id)) return;
+        previews.current.delete(id);
         // Only if he is still on it: he may have opened another source (and its note) meanwhile.
         setOpenId((now) => {
           if (now !== id) return now;
@@ -871,6 +839,41 @@ export function PhoneApp() {
     setFinishing(false);
     setNoting(false);
     setOpenId(id);
+  };
+  /** A post tapped in the Feed opens in the reader as a preview (`ore feed open` reads it here, through the shell's
+   *  fetch). He went elsewhere, or tapped another post, while it loaded: it never opens over that, and its preview goes. */
+  const openingPost = useRef<string | null>(null);
+  const elsewhere = useRef(false);
+  elsewhere.current = tab !== "feed" || !!openId || !!reviewing || !!skill || settings;
+  const openPost = async (post: FeedPost) => {
+    if (openingPost.current === post.url) return;
+    openingPost.current = post.url;
+    try {
+      const r = await ore<{ id: string; title: string; preview: boolean }>("feed", "open", post.url);
+      const mine = openingPost.current === post.url;
+      if (mine) openingPost.current = null;
+      if (!mine || elsewhere.current) return void (r.preview && ore("feed", "close", r.id).catch(() => {}));
+      if (r.preview) previews.current.set(r.id, r.title);
+      open(r.id);
+    } catch (e) {
+      if (openingPost.current === post.url) openingPost.current = null;
+      notify(errorText(e), "error");
+    }
+  };
+  const lastOpen = useRef<string | null>(null);
+  useEffect(() => {
+    const left = lastOpen.current;
+    lastOpen.current = openId;
+    if (!left || left === openId) return;
+    void closeFeedPost(previews.current, left, { notify, run: ore, settle: settleNote, kept: () => void refresh() }).then((closed) => closed && setFeedTick((n) => n + 1));
+  }, [openId, notify, refresh]);
+  /** A feed followed from the Feed's sheet: said by name, with Undo to unfollow it. What it holds is not said as on
+   *  the Mac: its posts are in the list behind the toast, and the phone's toast has two short lines. */
+  const followed = (r: Followed, link: string) => {
+    setFeedTick((n) => n + 1);
+    if (r.already) return void notify(`Already following ${r.feed.title}`, "info");
+    const again = () => setFeedTick((n) => n + 1);
+    notify(r.found.posts ? `Following ${r.feed.title}` : `Following ${r.feed.title} · ${feedProof(r.found)}`, "info", () => ore("feed", "unfollow", r.feed.url).then(again), () => ore("feed", "follow", link).then(again));
   };
   // What a note's [[ link and the keyboard bar's link button pick from, and where a tapped link goes (as on the Mac).
   const targets: LinkTarget[] = useMemo(
@@ -1181,7 +1184,7 @@ export function PhoneApp() {
             </button>
           </header>
           <div className="phone-pull" ref={cue} aria-hidden="true">
-            <MagnifyingGlass size={16} />
+            {tab === "feed" ? <ArrowClockwise size={16} /> : <MagnifyingGlass size={16} />}
           </div>
           <main className="phone-page" ref={main}>
             {error && <p className="phone-error">{error}</p>}
@@ -1197,7 +1200,9 @@ export function PhoneApp() {
                 <WaitingLinks links={waiting} reading={reading} onRemove={removeWaiting} />
               </div>
             )}
-            {tab === "today" ? (
+            {tab === "feed" ? (
+              <PhoneFeed tick={feedTick} notify={notify} onOpen={openPost} onFollow={() => setFollowing(true)} refresh={feedRefresh} />
+            ) : tab === "today" ? (
               <Home
                 items={items ?? []}
                 empty={items?.length === 0 && !waiting.length}
@@ -1214,7 +1219,7 @@ export function PhoneApp() {
               />
             ) : (
               <SourceList
-                title={tab === "archive" ? "Archive" : tab === "loose" ? "No skill" : "Sources"}
+                title={TAB_NAMES[tab]}
                 items={tab === "archive" ? archived : tab === "loose" ? loose : shownItems}
                 onOpen={open}
                 row={row}
@@ -1257,6 +1262,11 @@ export function PhoneApp() {
           <button className={tab === "today" ? "on" : ""} onClick={() => go("today")}>
             <House size={16} weight={tab === "today" ? "fill" : "regular"} aria-hidden="true" />
             <span className="phone-title">Today</span>
+          </button>
+          {/* Under Today, as the Mac's sidebar has it under Home. */}
+          <button className={tab === "feed" ? "on" : ""} onClick={() => go("feed")}>
+            <Rss size={16} weight={tab === "feed" ? "fill" : "regular"} aria-hidden="true" />
+            <span className="phone-title">Feed</span>
           </button>
           <button className={tab === "sources" ? "on" : ""} onClick={() => go("sources")}>
             <BookOpen size={16} weight={tab === "sources" ? "fill" : "regular"} aria-hidden="true" />
@@ -1350,7 +1360,7 @@ export function PhoneApp() {
       {/* A skill's page (D46 in one column), pushed from Today or the drawer; a source opens over it. */}
       {skill && skillOf && (
         <Screen className="phone-full" onBack={skillBack} stay={!!skillSub}>
-          <Back label={skillSub === "forge" ? skillOf.name : skillSub ? "Forge" : tab === "today" ? "Today" : tab === "archive" ? "Archive" : tab === "loose" ? "No skill" : "Sources"} stay={!!skillSub} onClick={skillBack} />
+          <Back label={skillSub === "forge" ? skillOf.name : skillSub ? "Forge" : TAB_NAMES[tab]} stay={!!skillSub} onClick={skillBack} />
           <div className="phone-page phone-skill">
             <SkillPage
               key={skill}
@@ -1415,7 +1425,7 @@ export function PhoneApp() {
       {/* A course's lessons in order, pushed over the list its row was in; a lesson opens over it. */}
       {courseOf.length > 0 && (
         <Screen className="phone-full" onBack={() => setCourse(null)}>
-          <Back label={skillOf?.name ?? (tab === "today" ? "Today" : "Sources")} title={courseOf[0]!.course!.title} onClick={() => setCourse(null)} />
+          <Back label={skillOf?.name ?? TAB_NAMES[tab]} title={courseOf[0]!.course!.title} onClick={() => setCourse(null)} />
           <div className="phone-page">
             <SourceList title={courseOf[0]!.course!.title} items={courseOf} onOpen={open} row={row} flat />
           </div>
@@ -1423,7 +1433,7 @@ export function PhoneApp() {
       )}
       {settings && (
         <Screen className="phone-full" onBack={() => setSettings(false)}>
-          <Back label={tab === "today" ? "Today" : tab === "archive" ? "Archive" : tab === "loose" ? "No skill" : "Sources"} title="Settings" onClick={() => setSettings(false)} />
+          <Back label={TAB_NAMES[tab]} title="Settings" onClick={() => setSettings(false)} />
           <PhoneSettings reload={tick} onPulled={pulled} notify={notify} />
         </Screen>
       )}
@@ -1433,6 +1443,7 @@ export function PhoneApp() {
           actions={[
             { id: "review", label: "Start review", keywords: ["cards", "quiz"], run: () => setReviewing({ pick: null, run: 0 }) },
             { id: "today", label: "Today", keywords: ["home"], run: () => setTab("today") },
+            { id: "feed", label: "Feed", keywords: ["posts", "blogs", "newsletters"], run: () => go("feed") },
             { id: "sources", label: "Sources", keywords: ["library"], run: () => setTab("sources") },
             ...(loose?.length ? [{ id: "loose", label: "No skill", keywords: ["unfiled", "sources"], run: () => setTab("loose") }] : []),
           ]}
@@ -1447,6 +1458,7 @@ export function PhoneApp() {
           onClose={() => setSearching(false)}
         />
       )}
+      {following && <AddLink follow onClose={() => setFollowing(false)} onAdded={() => {}} onFollowed={followed} />}
       {picking && !over && !searching && !adding && <PickBar n={many.length} actions={manyActions(many)} onClear={() => setPicking(null)} />}
       {adding && <AddLink skill={addTo} onClose={() => (setAdding(false), setAddTo(undefined))} onAdded={(t, show) => void refresh().then(() => (t ? addedText(t, show) : bringIn()))} />}
       {editingSkill && skills.some((s) => s.id === editingSkill) && (

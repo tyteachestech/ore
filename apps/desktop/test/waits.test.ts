@@ -25,6 +25,9 @@ const WAITS: Record<string, string> = {
   "App.tsx feed open": "Feed.tsx: Opening…",
   "App.tsx feed --refresh": "background: the timer's refresh; nothing waits on it",
   "Feed.tsx feed --refresh": "Checking your feeds…",
+  "phone/Feed.tsx feed --refresh": "Checking…",
+  "phone/PhoneApp.tsx feed open": "phone/Feed.tsx: Opening…",
+  "phone/AddLink.tsx feed follow": "Finding its feed…",
   "Add.tsx feed find": "background: only offers Follow once a feed is found",
   "Settings.tsx models": "background: the saved model shows until the list arrives",
   // The page reader reads a PDF's headings, tables and formulas (D125); its download (oreJob) shows "Downloading the PDF page reader".
@@ -67,7 +70,7 @@ describe("waits show they are working", () => {
   test("each listed label is drawn with the working spinner on its screen", () => {
     const bad = Object.entries(WAITS).filter(([k, label]: [string, string]) => {
       if (label.startsWith("background: ")) return false;
-      const at = /^(\w+\.tsx): (.*)$/.exec(label);
+      const at = /^([\w/]+\.tsx): (.*)$/.exec(label);
       const code = at ? readFileSync(join(src, at[1]!), "utf8") : found.get(k);
       if (at) label = at[2]!;
       // The spinner sits on the label itself (<Working label=…>) or just before it (a badge's Matrix).

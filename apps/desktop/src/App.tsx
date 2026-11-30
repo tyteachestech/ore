@@ -42,6 +42,7 @@ import { MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { Boundary } from "./Boundary";
 import { comingBackHome, Home } from "./Home";
 import { Feed, feedProof, type FeedPost, type FoundFeed } from "./Feed";
+import { closeFeedPost } from "./feed-actions";
 import { dueSkills, lastToday, rememberToday, ReviewPick } from "./ReviewPick";
 import { Review } from "./Review";
 import { useAskChats } from "./Ask";
@@ -872,19 +873,8 @@ export function App() {
     // Review started over it: leaving Review opens it again (`beforeReview`), so it is put aside, not closed. Closed,
     // it was gone when Review gave it back: `show` failed and focus fell to <body> (CI, #580).
     if (openId === null && beforeReview.current === left) return void (lastOpen.current = left);
-    const title = previews.current.get(left)!;
-    previews.current.delete(left);
-    settleNote(left).then((saved) => saved ? ore<{ result: string }>("feed", "close", left) : null).then(
-      (r) => {
-        if (!r) { previews.current.set(left, title); return; } // A failed note keeps its preview and draft, and leaving again retries.
-        if (r.result === "kept") {
-          notify(`Kept “${title}” in your library`);
-          void refresh();
-        }
-        setFeedTick((n) => n + 1);
-      },
-      (e) => notify(errorText(e), "error"),
-    );
+    // Kept or dropped as the iPhone does it (feed-actions.ts); a failed note keeps its preview and draft, and leaving again retries.
+    void closeFeedPost(previews.current, left, { notify, run: ore, settle: settleNote, kept: () => void refresh() }).then((closed) => closed && setFeedTick((n) => n + 1));
   }, [openId, notify, refresh]);
   // New posts are checked every few hours while the app runs, as well as when the Feed opens.
   useEffect(() => {
