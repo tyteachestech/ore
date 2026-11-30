@@ -1,5 +1,6 @@
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { AUDIOBOOK_LABEL } from "./Audiobook";
 import { cancelOre, ore, oreJob, PHONE, type Doc } from "./ore";
 import { errorText } from "./util";
 import { Working } from "./Working";
@@ -32,7 +33,7 @@ function installReader(): Promise<void> {
   installing = (async () => {
     const stop = await listen<{ done: number; of: number; label: string }>("ore-progress", ({ payload: p }) => {
       // A tutor reply streams on the same channel (its payload has no count).
-      if (installing && typeof p.done === "number") (step = ` (${p.done + 1} of ${p.of})`), changed();
+      if (installing && typeof p.done === "number" && p.label !== AUDIOBOOK_LABEL) (step = ` (${p.done + 1} of ${p.of})`), changed();
     }).catch(() => () => {});
     try {
       await oreJob(JOB, null, "tables", "--install");

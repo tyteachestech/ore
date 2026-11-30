@@ -61,7 +61,7 @@ import { errorText, focusQuietly, kept, load, readingFor, save, useFocusBack, us
 import { TitleField } from "./TitleField";
 import { popupPlace, type Aim } from "./popup-place";
 import { TablesLine } from "./Tables";
-import { addAudiobook, AudiobookLine, pickAudiobook } from "./Audiobook";
+import { addAudiobook, audiobookChanged, AudiobookLine, pickAudiobook, useAudiobookChanged } from "./Audiobook";
 import { MARKS, UNDER, paint, unpaint, unpaintAll } from "./paint";
 import { Working } from "./Working";
 import { ReadingLooks } from "./phone/ReadingLooks";
@@ -753,6 +753,18 @@ export function Reader(p: Props) {
   failed.current = recording.error !== null;
   const playFrom = useCallback((file: string) => setFrom((f) => (f?.id === p.id && !failed.current ? f : { id: p.id, file })), [p.id]);
   useEffect(() => setFrom((f) => (f?.id === p.id ? f : null)), [p.id]);
+  // Its audiobook was heard, replaced, removed or put back (Audiobook.tsx): the player lets go of the file it
+  // held and the source is read again. Only this source: a book heard while another is open reads fresh when opened.
+  const book = useAudiobookChanged(p.id);
+  const seen = useRef({ id: p.id, book });
+  useEffect(() => {
+    const was = seen.current;
+    seen.current = { id: p.id, book };
+    if (was.id !== p.id || was.book === book) return;
+    setFrom(null);
+    setVersion((v) => v + 1);
+    p.onChanged();
+  }, [p.id, book]);
   return <ReaderView key={version} {...p} reload={() => setVersion((v) => v + 1)} recording={recording} playFrom={playFrom} />;
 }
 
@@ -2086,7 +2098,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (!index || !src || !doc || !docEl.current || !el || shelved()) return null;
     let range: Range | null;
     // A video he has played: the word being spoken. Before it plays, the text he is looking at.
-    if (words && player.started && currentWord.current >= 0) {
+    // In a book with its audiobook, only while it plays: paused, he reads on by eye, and that is his place.
+    if (words && player.started && currentWord.current >= 0 && (asTranscript || player.playing)) {
       const i = currentWord.current;
       range = skeletonRange(index, words.pos[i]!, words.end[i]!);
     } else {
@@ -2104,7 +2117,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const index = idx.current;
     if (!index || !src || !doc || !docEl.current || !scrollRef.current || shelved()) return;
     let range: Range | null = null;
-    if (words && (asTranscript || player.started)) {
+    if (words && (asTranscript || player.playing)) {
       if (!player.started || currentWord.current < 0) return;
       range = skeletonRange(index, words.pos[currentWord.current]!, words.end[currentWord.current]!);
     } else {
@@ -3362,14 +3375,18 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     try {
       const path = await pickAudiobook();
       if (!path) return;
-      const r = await addAudiobook(d.id, path);
-      if (!r) return;
-      p.reload();
-      p.onChanged();
-      p.notify(`“${d.title}” plays with its audiobook`);
+      // Minutes pass here, and he may be in another source by then: the book reads itself again (`useAudiobookChanged`).
+      if (await addAudiobook(d.id, path)) p.notify(`“${d.title}” plays with its audiobook`);
     } catch (e) {
       p.notify(errorText(e), "error");
     }
+  };
+
+  /** Takes the audiobook away; Undo puts it back (it waits outside the library's files, `ore audiobook --restore`). */
+  const removeAudiobook = () => {
+    if (!doc) return;
+    const id = doc.id;
+    void change(p.notify, { message: "Removed the audiobook", key: id, write: (on) => ore("audiobook", id, on ? "--remove" : "--restore"), settled: () => audiobookChanged(id) });
   };
 
   /** An episode's own page text, added below its transcript in one step (D219), with Undo and Redo as a
@@ -3483,6 +3500,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         ...(doc.page_text && !PHONE ? [{ id: "page-text", label: "Add the page’s text", run: () => void addPageText() }] : []),
         // Heard on the Mac only (the iPhone plays what synced). Not on a source with sound of its own.
         ...(!PHONE && !asTranscript && !doc.owed?.length && !doc.preview ? [{ id: "audiobook", label: audio?.book ? "Replace audiobook…" : "Add audiobook…", run: () => void audiobook() }] : []),
+        ...(!PHONE && audio?.book ? [{ id: "audiobook-remove", label: "Remove audiobook", run: removeAudiobook }] : []),
         ]),
         ...(PHONE ? [] : [{ id: "find", label: "Find in source…", hint: label(keys.filter), paletteOnly: true, run: openFind }]),
         ...(p.skills.length

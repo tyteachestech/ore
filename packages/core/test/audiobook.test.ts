@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { chmodSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { alignBook, attachAudiobook, removeAudiobook } from "../src/audiobook.ts";
-import { addSource, audioOf, findItem } from "../src/index.ts";
+import { alignBook, attachAudiobook, removeAudiobook, restoreAudiobook } from "../src/audiobook.ts";
+import { addSource, audioOf, findItem, updateItemMeta } from "../src/index.ts";
 import { tempLibrary } from "./helpers.ts";
 
 // An audiobook's words, as the speech engine heard them, matched to the book's own text (docs/design/audiobook-sync.md).
@@ -129,6 +129,13 @@ describe("attachAudiobook", () => {
     expect(audio.words.find((w) => w[1] === "dusk")![0]).toBeGreaterThanOrEqual(20);
     // The book's text is untouched.
     expect(item.body.trim()).toBe(TEXT);
+    // The match is kept in the index, and made again once the text changes (a cut, an edit).
+    const kept = join(lib.root, ".index", "audiobooks", `${id}.json`);
+    expect(JSON.parse(readFileSync(kept, "utf8")).words).toEqual(audio.words);
+    writeFileSync(item.docPath, readFileSync(item.docPath, "utf8").replace("Old Magnus mends his nets beside the slipway while the kettle sings.", ""));
+    const cut = audioOf(findItem(lib, id), lib)!.words.map((w) => w[1]);
+    expect(cut).not.toContain("Magnus");
+    expect(cut).toContain("dusk");
   });
 
   test("a second recording takes the first one's place; --remove takes it away", async () => {
@@ -138,9 +145,34 @@ describe("attachAudiobook", () => {
     await attachAudiobook(lib, id, recording("mp3"));
     const item = findItem(lib, id);
     expect(readdirSync(item.dir).filter((f) => f.startsWith("audiobook.")).sort()).toEqual(["audiobook.mp3", "audiobook.vtt"]);
-    removeAudiobook(lib, id);
+    expect(removeAudiobook(lib, id)).toBe(true);
     expect(readdirSync(item.dir).filter((f) => f.startsWith("audiobook."))).toEqual([]);
     expect(audioOf(findItem(lib, id), lib)).toBeNull();
+    // Taken away, not destroyed: Undo puts it back.
+    expect(restoreAudiobook(lib, id)).toBe(true);
+    expect(readdirSync(item.dir).filter((f) => f.startsWith("audiobook.")).sort()).toEqual(["audiobook.mp3", "audiobook.vtt"]);
+    expect(audioOf(findItem(lib, id), lib)!.words.length).toBeGreaterThan(20);
+    expect(restoreAudiobook(lib, id)).toBe(false);
+  });
+
+  test("the recording it already keeps can be given again (heard anew), and a copy that fails leaves the old one", async () => {
+    const { lib, id } = await book();
+    process.env.ORE_TRANSCRIBE = stand(READ);
+    await attachAudiobook(lib, id, recording());
+    const kept = join(findItem(lib, id).dir, "audiobook.m4b");
+    await attachAudiobook(lib, id, kept);
+    expect(readFileSync(kept).length).toBe(4096);
+    // A folder can't be copied as a file: the copy fails after the listening, and the old recording stays.
+    const dir = join(mkdtempSync(join(tmpdir(), "ore-dir-")), "folder.mp3");
+    mkdirSync(dir);
+    await expect(attachAudiobook(lib, id, dir)).rejects.toThrow();
+    expect(readdirSync(findItem(lib, id).dir).filter((f) => /audiobook/.test(f)).sort()).toEqual(["audiobook.m4b", "audiobook.vtt"]);
+  });
+
+  test("a Feed preview is refused: there is no source to read along yet", async () => {
+    const { lib, id } = await book();
+    await updateItemMeta(lib, id, (m) => ({ ...m, preview: "A first paragraph." }));
+    await expect(attachAudiobook(lib, id, recording())).rejects.toThrow(/Keep .* first/);
   });
 
   test("another book's recording is refused with the next step, and nothing is kept", async () => {

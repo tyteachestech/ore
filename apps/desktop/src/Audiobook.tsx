@@ -1,5 +1,6 @@
 import { listen } from "@tauri-apps/api/event";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
+import { useSyncExternalStore } from "react";
 import { FillingLine, setFilling, useFilling } from "./Filling";
 import { cancelOre, oreJob, type AudiobookAdded } from "./ore";
 
@@ -9,10 +10,22 @@ import { cancelOre, oreJob, type AudiobookAdded } from "./ore";
 
 /** The recordings `ore audiobook` takes. */
 const TYPES = ["m4b", "m4a", "mp3", "wav", "aac", "aiff", "flac"];
-const LABEL = "Listening to the audiobook";
+/** The label on every step `ore audiobook` reports: its wait is told from an add's on the same channel by it. */
+export const AUDIOBOOK_LABEL = "Listening to the audiobook";
+const LABEL = AUDIOBOOK_LABEL;
 const job = (id: string) => `audiobook-${id}`;
 let listening: string | null = null;
 let stopped = false;
+
+/** How many times each source's audiobook has changed here (heard, removed, put back): the Reader showing that
+ *  source reads it again, whichever screen he was on when the listening ended. */
+const changed = new Map<string, number>();
+const subs = new Set<() => void>();
+export function audiobookChanged(id: string): void {
+  changed.set(id, (changed.get(id) ?? 0) + 1);
+  for (const s of subs) s();
+}
+export const useAudiobookChanged = (id: string) => useSyncExternalStore((s) => (subs.add(s), () => void subs.delete(s)), () => changed.get(id) ?? 0);
 
 /** The recording he picks in the system's Open panel; null when he cancels. */
 export async function pickAudiobook(): Promise<string | null> {
@@ -28,10 +41,13 @@ export async function addAudiobook(id: string, path: string): Promise<AudiobookA
   setFilling({ id, done: 0, label: LABEL });
   const stop = await listen<{ done: number; of: number; label: string }>("ore-progress", ({ payload: p }) => {
     // A tutor reply streams on the same channel (its payload has no count).
-    if (listening === id && typeof p.done === "number") setFilling({ id, done: p.of ? p.done / p.of : 0, label: p.label || LABEL });
+    // An add's steps come on it too (a podcast added meanwhile): only this wait's own label counts.
+    if (listening === id && p.label === LABEL && typeof p.done === "number") setFilling({ id, done: p.of ? p.done / p.of : 0, label: LABEL });
   }).catch(() => () => {});
   try {
-    return await oreJob<AudiobookAdded>(job(id), null, "audiobook", id, path);
+    const r = await oreJob<AudiobookAdded>(job(id), null, "audiobook", id, path);
+    audiobookChanged(id);
+    return r;
   } catch (e) {
     if (stopped) return null;
     throw e;

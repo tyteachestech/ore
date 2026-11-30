@@ -1,10 +1,10 @@
-import { copyFileSync, existsSync, readdirSync, readFileSync, renameSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { extname, join } from "node:path";
-import { writeAtomic } from "./fsutil.ts";
+import { sha256, writeAtomic } from "./fsutil.ts";
 import { AUDIO_TYPES, canTranscribe, PASTE_STEP, transcribeFile, VIDEO_TYPES } from "./ingest/audio.ts";
 import { vttWords } from "./ingest/youtube.ts";
 import { findItem, sourceFile, type Item } from "./items.ts";
-import type { Library } from "./library.ts";
+import { type Library } from "./library.ts";
 import { passageText } from "./text-map.ts";
 
 // An audiobook's words, as the speech engine heard them, matched to the book's own text, so each word of
@@ -20,7 +20,7 @@ const key = (w: string) => w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 
 /** Seconds a word may take at a talking pace; a longer gap between two matched words was not read aloud. */
 const PACE = 1.2;
-/** Words after the last match that still count as read, when as many were heard: more would be the narrator's credits. */
+/** Words after the last match that still count as read, when the recording ends within as many: more heard there is the narrator's credits. */
 const TAIL = 3;
 
 /** Each word of `body` (Markdown, as the page shows it) with the time it is spoken, and the share of the
@@ -50,10 +50,11 @@ export function alignBook(body: string, heard: Heard[]): { words: [number, strin
     if (i < book.length) prevMatched = i;
     prev = i;
   }
-  // A last word or two heard wrong ("quay" as "key") still end the reading: as many as were heard after the match.
+  // A last word or two heard wrong ("quay" as "key") still end the reading, when the recording ends with them.
   if (prevMatched >= 0) {
     const at = match[prevMatched]!;
-    const more = Math.min(TAIL, heard.length - 1 - at, book.length - 1 - prevMatched);
+    const spare = heard.length - 1 - at;
+    const more = spare <= TAIL ? Math.min(spare, book.length - 1 - prevMatched) : 0;
     for (let k = 1; k <= more; k++) times[prevMatched + k] = heard[at + k]!.t;
     prevMatched += Math.max(0, more);
   }
@@ -136,44 +137,88 @@ export function audiobookOf(item: Item): { file: string; vtt: string } | null {
   return name && existsSync(vtt) ? { file: join(item.dir, name), vtt } : null;
 }
 
-/** The audiobook's words on the book's text: each word of the source with the time it is spoken. */
-export function audiobookWords(item: Item): { file: string; words: [number, string][]; book: true } | null {
+/** The matcher's version: a change to how words are matched makes every kept match stale. */
+const MATCHER = 1;
+
+/** The audiobook's words on the book's text: each word of the source with the time it is spoken. Matched from
+ *  the two kept files; with `lib`, the match is kept in the disposable index until the text or what was heard
+ *  changes (a long book takes a fifth of a second to match, and the Reader reads a source again after every change). */
+export function audiobookWords(item: Item, lib?: Library): { file: string; words: [number, string][]; book: true } | null {
   const book = audiobookOf(item);
-  return book && { file: book.file, words: alignBook(item.body, vttWords(readFileSync(book.vtt, "utf8"))).words, book: true };
+  if (!book) return null;
+  const heard = readFileSync(book.vtt, "utf8");
+  const key = sha256(`${MATCHER}\n${item.body}\n${heard}`);
+  const kept = lib && join(lib.root, ".index", "audiobooks", `${item.meta.id}.json`);
+  try {
+    const was = kept && existsSync(kept) ? (JSON.parse(readFileSync(kept, "utf8")) as { key: string; words: [number, string][] }) : null;
+    if (was?.key === key) return { file: book.file, words: was.words, book: true };
+  } catch {}
+  const words = alignBook(item.body, vttWords(heard)).words;
+  try {
+    if (kept) writeAtomic(kept, JSON.stringify({ key, words }));
+  } catch {}
+  return { file: book.file, words, book: true };
 }
+
+/** Where a source's audiobook waits after it is taken away, so Undo can put it back: out of the library's own
+ *  files (`.ore` is not synced or committed), one per source, the newest taking the place of the one before. */
+const removedDir = (lib: Library, id: string) => join(lib.root, ".ore", "audiobooks", id);
+const ours = (dir: string) => readdirSync(dir).filter((f) => f.startsWith("audiobook."));
 
 /** Attaches a recording of a source being read aloud (an audiobook of its EPUB): the Mac hears it, the
  *  recording is checked against the text, and both are kept beside the source. A recording already there
- *  is replaced. `matched` is the share of the text that was read, `heard` the share of the recording found in it. */
+ *  is replaced (it waits where a removed one does). `matched` is the share of the text that was read, `heard`
+ *  the share of the recording found in it. */
 export async function attachAudiobook(lib: Library, ref: string, file: string, onProgress?: (done: number, label?: string) => void): Promise<{ id: string; title: string; matched: number; heard: number }> {
   const item = findItem(lib, ref);
   const ext = extname(file).slice(1).toLowerCase();
   if (!AUDIOBOOK_TYPES.includes(ext)) throw new Error("An audiobook is one sound file: m4b, m4a, mp3, wav, aac, aiff or flac. Audible’s own .aax files are locked and can’t be read.");
   if (!existsSync(file)) throw new Error(`No file at ${file}.`);
   const own = sourceFile(item);
-  if (item.meta.type === "youtube" || item.meta.video || (own && [...AUDIO_TYPES, ...VIDEO_TYPES].includes(extname(own).slice(1).toLowerCase()))) throw new Error(`${item.meta.title} already has its own recording.`);
+  if (item.meta.type === "youtube" || item.meta.video || item.meta.owed?.length || (own && [...AUDIO_TYPES, ...VIDEO_TYPES].includes(extname(own).slice(1).toLowerCase()))) throw new Error(`${item.meta.title} already has its own recording.`);
+  if (item.meta.preview) throw new Error(`Keep ${item.meta.title} first: a preview has no text to read along with yet.`);
   if (!canTranscribe()) throw new Error("Matching an audiobook to its text needs a Mac on macOS 26 or later. Add it there, and it plays here once it has synced.");
   const vtt = await transcribeFile(file, onProgress).catch((e: Error) => {
     throw new Error(e.message.replace(PASTE_STEP, ""));
   });
-  const heard = vttWords(vtt);
   // Of what was heard, how much is this text: the narrator's intro and credits aside, nearly all of it.
-  const { words, matched, heard: share } = alignBook(item.body, heard);
+  const { words, matched, heard: share } = alignBook(item.body, vttWords(vtt));
   if (share < READS_IT || !words.length)
     throw new Error(`That recording doesn’t read this text: only ${Math.round(share * 100)}% of it is in ${item.meta.title}. Check that it is the same book and edition (an abridged or translated recording won’t match).`);
-  removeAudiobook(lib, item.meta.id);
-  const kept = join(item.dir, `audiobook.${ext}`);
-  const part = `${kept}.part`;
-  copyFileSync(file, part);
-  renameSync(part, kept);
+  // The new copy is whole before the old one leaves: a full disk or a stop mid-copy keeps what he had, and the
+  // recording it already keeps can be the file given.
+  const part = join(item.dir, `incoming-audiobook.${ext}.part`);
+  try {
+    copyFileSync(file, part);
+    removeAudiobook(lib, item.meta.id);
+    renameSync(part, join(item.dir, `audiobook.${ext}`));
+  } finally {
+    rmSync(part, { force: true });
+  }
   writeAtomic(join(item.dir, "audiobook.vtt"), vtt);
   return { id: item.meta.id, title: item.meta.title, matched, heard: share };
 }
 
-/** Takes a source's audiobook away: the recording and what was heard. Its text, highlights and exercises stay. */
+/** Takes a source's audiobook away: the recording and what was heard. Its text, highlights and exercises stay.
+ *  It waits outside the library's files until the next one is taken away, for `restoreAudiobook`. */
 export function removeAudiobook(lib: Library, ref: string): boolean {
   const item = findItem(lib, ref);
-  const files = readdirSync(item.dir).filter((f) => f.startsWith("audiobook."));
-  for (const f of files) rmSync(join(item.dir, f), { force: true });
+  const files = ours(item.dir);
+  if (!files.length) return false;
+  const to = removedDir(lib, item.meta.id);
+  rmSync(to, { recursive: true, force: true });
+  mkdirSync(to, { recursive: true });
+  for (const f of files) renameSync(join(item.dir, f), join(to, f));
+  return true;
+}
+
+/** Puts back the audiobook last taken from a source, unless it has one again. */
+export function restoreAudiobook(lib: Library, ref: string): boolean {
+  const item = findItem(lib, ref);
+  const from = removedDir(lib, item.meta.id);
+  if (!existsSync(from) || ours(item.dir).length) return false;
+  const files = ours(from);
+  for (const f of files) renameSync(join(from, f), join(item.dir, f));
+  rmSync(from, { recursive: true, force: true });
   return files.length > 0;
 }

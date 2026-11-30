@@ -11,7 +11,7 @@ Why, in the guidebook's terms: the modality effect is narration with *pictures*,
 1. One audio file per book (m4b, m4a or mp3). A book split into many mp3s is joined later (out of scope).
 2. The Mac hears it with Apple's on-device speech engine, as recordings are today (`transcribe.swift`, macOS 26). The iPhone plays what the Mac synced and never transcribes a book.
 3. The book's words get their times from matching what was heard against the book's text; the book's text is never replaced by what was heard.
-4. Matching runs when the source is shown (`ore show`), from two kept files, so a cut or edit of the text (D111) never leaves stale times, and a better matcher redoes old books without listening again.
+4. Matching runs when the source is shown (`ore show`), from two kept files, so a cut or edit of the text (D111) never leaves stale times, and a better matcher redoes old books without listening again. The match is kept in the disposable index (`.index/audiobooks/<id>.json`, keyed by the text, what was heard and the matcher's version): a 100,000-word book takes about a fifth of a second to match, and the Reader reads a source again after every change.
 
 ## Files (in the source's folder, beside `source.epub`)
 - `audiobook.<ext>`: the recording, byte for byte (D122: the original is kept).
@@ -22,6 +22,7 @@ Patience-style anchors: words that occur once in a stretch of the book and once 
 
 ## Commands
 - `ore audiobook <id> <file>`: attaches, transcribes, checks the match, keeps both files. `--json` gives the share of the book matched.
+- `ore audiobook <id> --remove` takes it away (it waits under `.ore/audiobooks/<id>/`, outside the library's own files, until the next one is taken away); `--restore` puts it back. In the Reader: Source ▸ Remove audiobook, with Undo.
 - `ore show <id>`: `audio` now also comes for an EPUB with its audiobook.
 
 ## Success criteria
@@ -45,4 +46,4 @@ Patience-style anchors: words that occur once in a stretch of the book and once 
 5. Speed: measure on his Mac; if too slow, chapters ready as they are heard, or Storyteller's aligner.
 
 ## Out of scope for now
-- Many-file audiobooks (join them first). Audible's DRM files (can't be read). Transcribing on the iPhone. Sentence-level highlight (word-level is what D49 does).
+- Many-file audiobooks (join them first). Audible's DRM files (can't be read). Transcribing on the iPhone. Sentence-level highlight (word-level is what D49 does). Undo of a Replace (the replaced recording can be put back with `ore audiobook <id> --restore` after removing the new one).

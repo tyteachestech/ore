@@ -2618,7 +2618,7 @@ journey("Reader: keyboard passage selection exposes the named reader and the sel
 }, "webkit");
 
 // docs/design/audiobook-sync.md
-journey("a book with its audiobook plays with each word lit as it is read, and stays a book: its position bar, no transcript gutter; Add audiobook is on a text source only", async (page) => {
+journey("a book with its audiobook plays with each word lit as it is read, and stays a book: its outline, no transcript gutter; Remove audiobook and ⌘Z; Add audiobook is on a text source only", async (page) => {
   const items = (await ore("ls")) as { id: string; title: string }[];
   const book = items.find((i) => i.title === TESTING)!;
   const lecture = items.find((i) => i.title.startsWith("Lecture 4"))!;
@@ -2648,7 +2648,13 @@ journey("a book with its audiobook plays with each word lit as it is read, and s
     await page.locator(".doc-head h1").click({ button: "right" });
     await page.getByRole("menuitem", { name: "Replace audiobook…" }).waitFor();
     if (await page.getByRole("menuitem", { name: "Listen" }).count()) throw new Error("Listen is offered on a book that has its audiobook");
-    await page.keyboard.press("Escape");
+    // Remove takes the player away, and ⌘Z brings the audiobook back.
+    await page.getByRole("menuitem", { name: "Remove audiobook" }).click();
+    await player.waitFor({ state: "detached" });
+    await page.locator(".toast").filter({ hasText: "Removed the audiobook" }).waitFor();
+    await page.keyboard.press("Meta+z");
+    await player.waitFor();
+    await until("the audiobook put back is ready to play", async () => !(await player.locator(".ctl.play").isDisabled()));
   } finally {
     await ore("audiobook", book.id, "--remove");
   }
