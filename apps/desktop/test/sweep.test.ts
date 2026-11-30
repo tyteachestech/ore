@@ -25,6 +25,15 @@ describe("mac load", () => {
     expect(testers(ps)).toBe(2);
   });
 
+  test("the app's own AI calls to Codex are no testers (a real-AI bridge spawns them while a tester runs)", () => {
+    const ps = [
+      proc(10, 1, "/x/codex/codex exec -m gpt-6-astra -c sandbox_workspace_write.network_access=true --sandbox workspace-write -C /wt prompt"),
+      proc(20, 1, "/x/codex/codex exec --json --output-schema /tmp/a/schema.json -o /tmp/a/last-message.json --skip-git-repo-check -s read-only -C /lib hi"),
+      proc(21, 1, "/x/codex/codex --search exec --json --output-schema /tmp/b/schema.json -o /tmp/b/out.json -s read-only -C /lib hi"),
+    ];
+    expect(testers(ps)).toBe(1);
+  });
+
   // Tyler 2026-11-26, after three at once held at 25% free (docs/reviews/2026-11-26-simulated-learner-3x/): three.
   test("refuses on tight memory, three testers, or a run that must go alone", () => {
     expect(refusal(24, 0)).toContain("24%");

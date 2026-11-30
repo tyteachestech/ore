@@ -20,9 +20,11 @@ export function freePercent(out: string): number | null {
   return m ? Number(m[1]) : null;
 }
 
-/** Codex testers running: `codex … exec` processes, counting a wrapper and the binary it starts as one. */
+/** Codex testers running: `codex … exec` processes, counting a wrapper and the binary it starts as one. The app's own
+ *  AI calls (`--output-schema`, packages/core/src/ai/adapter.ts) are short and light: counted, a real-AI sweep held
+ *  its next tester back while one tester's tutor answered (2026-11-30). */
 export function testers(procs: Proc[]): number {
-  const isTester = (p: Proc) => /(^|\/)codex(-[\w-]+)?(\.js)?\s(.*\s)?exec(\s|$)/.test(p.command);
+  const isTester = (p: Proc) => /(^|\/)codex(-[\w-]+)?(\.js)?\s(.*\s)?exec(\s|$)/.test(p.command) && !/\s--output-schema\s/.test(p.command);
   const ids = new Set(procs.filter(isTester).map((p) => p.pid));
   return procs.filter((p) => ids.has(p.pid) && !ids.has(p.ppid)).length;
 }
