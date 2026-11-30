@@ -240,6 +240,10 @@ fn launchctl(args: &[&str]) -> Result<(), String> {
 /// Installs the reminder's LaunchAgent for "HH:MM", or removes it for None or "".
 #[tauri::command]
 fn set_reminder(time: Option<String>) -> Result<(), String> {
+    // The nightly test build runs on a scratch library beside the app he uses: his reminder stays his.
+    if cfg!(feature = "webdriver") {
+        return Ok(());
+    }
     let plist = reminder_plist();
     let plist_str = plist.display().to_string();
     if plist.exists() {
@@ -279,6 +283,9 @@ const LOGIN_LABEL: &str = "com.tylerpoelking.ore.login";
 fn login_item(on: Option<bool>) -> Result<bool, String> {
     let plist = home().join("Library/LaunchAgents").join(format!("{LOGIN_LABEL}.plist"));
     let Some(on) = on else { return Ok(plist.exists()) };
+    if cfg!(feature = "webdriver") {
+        return Ok(false); // the nightly test build never opens at login
+    }
     if !on {
         let _ = fs::remove_file(&plist);
         return Ok(false);
@@ -304,6 +311,8 @@ fn login_item(on: Option<bool>) -> Result<bool, String> {
 }
 
 /// Points a set reminder at this app and library when either has moved, so it keeps firing. Only from an installed bundle, never a dev build.
+/// The nightly test build never calls it: his reminder stays his.
+#[cfg_attr(feature = "webdriver", allow(dead_code))]
 fn refresh_reminder() {
     let (Ok(text), Ok(exe)) = (fs::read_to_string(reminder_plist()), env::current_exe()) else { return };
     let exe = exe.display().to_string();
@@ -598,6 +607,10 @@ fn quiz_open_source(app: AppHandle, item: String, at: Option<String>) {
 /// Fails when another app already holds it.
 #[tauri::command]
 fn set_quiz_shortcut(app: AppHandle, combo: Option<String>) -> Result<(), String> {
+    // The nightly test build runs beside the app he uses, which holds the shortcut: it never asks for it.
+    if cfg!(feature = "webdriver") {
+        return Ok(());
+    }
     let gs = app.global_shortcut();
     gs.unregister_all().map_err(|e| e.to_string())?;
     let Some(combo) = combo.filter(|c| !c.is_empty()) else { return Ok(()) };
@@ -746,8 +759,14 @@ fn main() {
     }
     #[cfg(target_os = "macos")]
     spelling_on();
+    #[cfg(not(feature = "webdriver"))]
     refresh_reminder();
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    // The nightly pass's test build (docs/guides/nightly.md): a WebDriver server inside the app, on 127.0.0.1 at
+    // TAURI_WEBDRIVER_PORT (4445 when unset). The app he uses is built without it.
+    #[cfg(feature = "webdriver")]
+    let builder = builder.plugin(tauri_plugin_wdio_webdriver::init());
+    builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())

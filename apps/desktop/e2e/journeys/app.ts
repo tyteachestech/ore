@@ -1,6 +1,7 @@
 import { type Locator } from "playwright";
 import { join } from "node:path";
 import { AGENTS, BRIDGE, failNext, foundOnScreen, hasCaret, highlightMenu, inLibrary, isHeld, journey, LIB, openSource, ore, pickWithKeys, release, searchPick, select, settled, startReview, TESTING, textFile, until, typeFact } from "../harness";
+import { MAC_WALK, stepBody } from "../../scripts/nightly-walk";
 
 journey("a sheet opened in the same moment as All sources keeps the keys: the list behind never takes them (F64)", async (page) => {
   // F64: the list takes the keys a frame after All sources is chosen. ⌘R inside that frame opened What to review, then
@@ -921,4 +922,16 @@ journey("⌘K: a match in a source's text opens it at the passage the result sho
     return !!m && +m[1]! > 1;
   });
   await page.keyboard.press("Escape");
+});
+
+// The nightly pass on his Mac (scripts/nightly.ts) walks these same steps in the built app: a control it presses that
+// was renamed fails here, in the PR, not a night later.
+journey("nightly walk: every screen the nightly pass pictures is reached", async (page) => {
+  for (const s of MAC_WALK) {
+    await page.evaluate(`(async () => { ${stepBody(s.go)} })()`).catch((e: Error) => {
+      throw new Error(`${s.name}: ${e.message.split("\n")[0]}`);
+    });
+  }
+  await page.keyboard.press("Escape");
+  await page.locator(".settings-sheet").waitFor({ state: "detached" });
 });
