@@ -464,3 +464,37 @@ journey("a book with its audiobook plays with each word lit as it is read, and s
   await page.evaluate(() => void delete (window as unknown as { __ORE_PICK?: string }).__ORE_PICK);
   if (await page.locator(".player.audio").count()) throw new Error("a refused audiobook left a player on the page");
 });
+
+journey("Add audiobook… is its own step: ⌘Z takes the audiobook away, never the change before it, and ⇧⌘Z brings it back (F-new-audiobook-undo)", async (page) => {
+  const items = (await ore("ls")) as { id: string; title: string }[];
+  const book = items.find((i) => i.title === TESTING)!;
+  const lecture = items.find((i) => i.title.startsWith("Lecture 4"))!;
+  const shown = (await ore("show", book.id)) as { dir: string };
+  const wav = join(((await ore("show", lecture.id)) as { dir: string }).dir, "source.wav");
+  // Hearing a recording takes the Mac's speech tools: the add is answered here, with the files it would leave.
+  await page.route(/\/ore$/, async (route) => {
+    const args = JSON.parse(route.request().postData() ?? "{}").args as string[] | undefined;
+    if (args?.[0] !== "audiobook" || args.length !== 3 || args[2]!.startsWith("--")) return route.fallback();
+    copyFileSync(wav, join(shown.dir, "audiobook.wav"));
+    writeFileSync(join(shown.dir, "audiobook.vtt"), "WEBVTT\n\n00:00:00.000 --> 00:00:02.000\nThis is a recording for Ore.\n\n");
+    await route.fulfill({ contentType: "application/json", body: JSON.stringify({ id: book.id, words: 6 }) });
+  });
+  try {
+    await openSource(page, TESTING);
+    await page.evaluate((w) => void ((window as unknown as { __ORE_PICK: string }).__ORE_PICK = w), wav);
+    await page.locator(".doc-head h1").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Add audiobook…" }).click();
+    const player = page.locator(".player.audio");
+    await player.waitFor();
+    await page.locator(".doc-head h1").click(); // back on the page, as after listening to it
+    await page.keyboard.press("Meta+z");
+    await player.waitFor({ state: "detached" });
+    await page.locator(".doc-head").filter({ hasText: TESTING }).waitFor(); // the book itself is still open
+    await page.keyboard.press("Shift+Meta+z");
+    await player.waitFor();
+  } finally {
+    await page.unroute(/\/ore$/);
+    await page.evaluate(() => void delete (window as unknown as { __ORE_PICK?: string }).__ORE_PICK);
+    await ore("audiobook", book.id, "--remove").catch(() => {});
+  }
+});

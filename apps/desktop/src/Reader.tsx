@@ -3643,7 +3643,10 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       const paths = await pickAudiobook();
       if (!paths) return;
       // Minutes pass here, and he may be in another source by then: the book reads itself again (`useAudiobookChanged`).
-      if (await addAudiobook(d.id, paths)) p.notify(`“${d.title}” plays with its audiobook`);
+      // Its own step on ⌘Z: Undo takes the audiobook away (kept aside, as Remove does) and Redo puts it back, never the
+      // change before it (F-new-audiobook-undo). Worded from the add's end, minutes later, so not a `change()`.
+      const step = (flag: string) => () => ore("audiobook", d.id, flag).then(() => audiobookChanged(d.id));
+      if (await addAudiobook(d.id, paths)) p.notify(`“${d.title}” plays with its audiobook`, "info", step("--remove"), step("--restore"));
     } catch (e) {
       p.notify(errorText(e), "error");
     }

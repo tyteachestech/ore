@@ -16,6 +16,8 @@ const ALLOWED = [
   "App.tsx: else notify(`Following ${r.feed.title}",
   "App.tsx: notify(`Following ${count(urls.length, \"feed\")}${skipped}`",
   "Reader.tsx: p.notify(`Added the page’s text",
+  // An audiobook the Mac hears for minutes (F-new-audiobook-undo).
+  "Reader.tsx: if (await addAudiobook(d.id, paths)) p.notify(`“${d.title}” plays with its audiobook`",
   // The step goes on before its write (void go(true), then notify); its queue keeps Undo after the write.
   "App.tsx: notify(message, \"info\", () => go(false, true)",
 ];
