@@ -782,12 +782,12 @@ export async function phoneSource(page: Page, title: string) {
   await phoneReaderReady(page);
 }
 
-/** The iPhone's reader has its text on screen and read in (its marks layer is there only then). Until that it takes
+/** The iPhone's reader has its text on screen and read in (`data-whole`: every slice of it drawn and indexed). Until that it takes
  *  no tap on the text and has not yet gone to the place he left, so a journey that taps or measures as soon as the
  *  text shows loses to a slow runner: a double tap made nothing, a point measured was scrolled away (F856). */
 export async function phoneReaderReady(page: Page) {
   await page.locator(".phone-reader .doc").first().waitFor();
-  await page.locator(".phone-reader .marks").first().waitFor({ state: "attached" });
+  await page.locator(".phone-reader .reader-scroll[data-whole]").waitFor();
 }
 
 /** A finger held still on the middle of the target for `ms`, then lifted, with the few points of drift a real

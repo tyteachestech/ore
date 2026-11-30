@@ -306,8 +306,10 @@ const phoneSteps: typeof steps = [
     // Open is its text on screen, where he left it: the rest of a long book is drawn behind what he reads (slabs.ts).
     await page.locator(".phone-reader .slab:not(.away)").first().waitFor();
   })],
-  // The whole book drawn: his highlights are tinted, Find and the outline answer.
-  ["iPhone: the 6 MB book's highlights and Find", async (page) => measure(page, () => page.locator(".phone-reader .marks").first().waitFor({ state: "attached" }))],
+  // His highlights in what is drawn so far are tinted while the rest is drawn behind (F948).
+  ["iPhone: the 6 MB book's highlights where he is", async (page) => measure(page, () => page.waitForFunction(() => [...CSS.highlights].some(([name, h]) => name.startsWith("hl-") && h.size > 0)))],
+  // The whole book drawn: a highlight he makes meanwhile is kept and made now.
+  ["iPhone: the 6 MB book drawn whole", async (page) => measure(page, () => page.waitForFunction(() => !!document.querySelector(".phone-reader .slab") && !document.querySelector(".phone-reader .slab:not([data-full])"), undefined, { timeout: 120_000 }))],
   ["iPhone: scroll the 6 MB book", async (page) => measure(page, async () => {
     const scroller = page.locator(".phone-reader .reader-scroll");
     for (let i = 0; i < 20; i++) { await scroller.evaluate((el) => el.scrollBy(0, 1500)); await page.waitForTimeout(16); }
@@ -356,7 +358,8 @@ phoneSteps.push(["iPhone: open the 1.5 MB book", async (page) => {
     await page.locator(".phone-reader .slab:not(.away)").first().waitFor();
   });
 }]);
-phoneSteps.push(["iPhone: the 1.5 MB book's highlights and Find", async (page) => measure(page, () => page.locator(".phone-reader .marks").first().waitFor({ state: "attached" }))]);
+phoneSteps.push(["iPhone: the 1.5 MB book's highlights where he is", async (page) => measure(page, () => page.waitForFunction(() => [...CSS.highlights].some(([name, h]) => name.startsWith("hl-") && h.size > 0)))]);
+phoneSteps.push(["iPhone: the 1.5 MB book drawn whole", async (page) => measure(page, () => page.waitForFunction(() => !!document.querySelector(".phone-reader .slab") && !document.querySelector(".phone-reader .slab:not([data-full])"), undefined, { timeout: 120_000 }))]);
 
 const all = [...steps, ...(STRESS ? [...stressSteps, ...phoneSteps] : [])];
 if (ONLY && !all.some(([n]) => n.includes(ONLY))) {
