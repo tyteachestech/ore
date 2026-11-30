@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 // Runs a Codex sweep on the Mac: `bun run sweep <sweep folder> [--only a,b] [--dry-run]`, from a worktree.
-// The folder holds sweep.json ({ "testers": [{ "name": "firstrun", "seed": "init" | "seed" | "big" | "stress", "scale"?: 5, "from"?: "<library folder>" }] }),
+// The folder holds sweep.json ({ "testers": [{ "name": "firstrun", "seed": "init" | "seed" | "big" | "stress", "scale"?: 5, "from"?: "<library folder>" }],
+// "bridge"?: { "ORE_MOCK_REAL_AI": "1", … } }: the bridge's settings, so a preamble's "AI is real" is the folder's, not the shell's),
 // an optional preamble.md and a <name>-prompt.md per tester. In those, {{mac}} {{bridge}} {{phone}} {{webkit}}
 // {{library}} {{phoneLibrary}} {{out}} become this run's ports and folders. For each tester it seeds a scratch
 // library and a phone copy, serves the release build under its CSP with a bridge, serves the phone build, and starts
@@ -84,8 +85,11 @@ async function main() {
   if (root === join(homedir(), "Developer/ore")) throw new Error("Run sweeps from a worktree, never ~/Developer/ore.");
   const folder = resolve(dir);
   const only = args.includes("--only") ? (args[args.indexOf("--only") + 1] ?? "").split(",") : undefined;
-  const testers: Tester[] = JSON.parse(readFileSync(join(folder, "sweep.json"), "utf8")).testers
-    .filter((t: Tester) => !only || only.includes(t.name));
+  const sweep = JSON.parse(readFileSync(join(folder, "sweep.json"), "utf8"));
+  const testers: Tester[] = sweep.testers.filter((t: Tester) => !only || only.includes(t.name));
+  // Real AI and the page's clock were once only in whoever started the run's shell, and a run of 2026-11-30 went
+  // without them while its preamble promised both: the folder now says what its bridge runs with.
+  const bridgeEnv: Record<string, string> = sweep.bridge ?? {};
   const preamble = existsSync(join(folder, "preamble.md")) ? readFileSync(join(folder, "preamble.md"), "utf8") + "\n\n" : "";
   const out = join(root, "codex-out"), libs = join(out, "libs"), logs = join(out, "logs");
 
@@ -103,6 +107,7 @@ async function main() {
     console.log(`${t.name}: Mac ${p.mac}, bridge ${p.bridge}, iPhone ${p.phone}, ${seedLabel(t)}${alone(t) ? ", alone" : ""}`);
   }
   console.log(`WebKit server: ws://[::1]:${webkit}/`);
+  console.log(`Bridge: ${Object.entries(bridgeEnv).map(([k, v]) => `${k}=${v}`).join(" ") || "canned AI, real clock"}`);
   if (args.includes("--dry-run")) return;
 
   mkdirSync(logs, { recursive: true });
@@ -152,7 +157,7 @@ async function main() {
       const f = Bun.file(join(dist, path === "/" || path.includes("..") ? "index.html" : path));
       return (await f.exists()) ? new Response(f, { headers: { "content-security-policy": csp } }) : new Response("not found", { status: 404 });
     } });
-    const bridge = start(["bun", `${mock}/bridge.ts`], `bridge-${t.name}.log`, { env: { PORT: String(p.bridge), ORE_LIBRARY: lib } });
+    const bridge = start(["bun", `${mock}/bridge.ts`], `bridge-${t.name}.log`, { env: { ...bridgeEnv, PORT: String(p.bridge), ORE_LIBRARY: lib } });
     const phone = start(["bunx", "vite", "--port", String(p.phone), "--strictPort"], `phone-${t.name}.log`, { cwd: join(root, "apps/desktop"), env: { ORE_PHONE: "1", ORE_PHONE_LIBRARY: `${lib}-phone` } });
     try {
       await up(`http://localhost:${p.mac}/`);
