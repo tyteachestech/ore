@@ -1,0 +1,201 @@
+{
+  "eval": "tutor",
+  "date": "2026-11-30T04:33:29.272Z",
+  "set": "5d731d1e",
+  "runs": [
+    {
+      "vendor": "claude",
+      "model": "claude-sonnet-5-5",
+      "prompt_version": "tutor@20",
+      "runs": 2,
+      "passed": "4/10",
+      "accuracy": 0.4,
+      "ci95": [
+        0.16817758120350967,
+        0.6873304525498135
+      ],
+      "flaky": [],
+      "errors": 0,
+      "wall_s": 35.3,
+      "cost_usd": 0.37650519999999993,
+      "input_tokens": 333949,
+      "output_tokens": 11862,
+      "cases": [
+        {
+          "id": "look-next-section",
+          "ok": false,
+          "failed": [
+            "no citation",
+            "judge: It previews instance objects from his source: the only operations they understand are attribute references, of two kinds, data attributes and methods."
+          ],
+          "reply": "The next section is 9.3.3, \"Instance Objects\". I only have its heading, not its text, so this preview comes from my general knowledge of the Python tutorial.\n\nSection 9.3.2 covered the class object: attribute references like `MyClass.i`, and instantiation like `x = MyClass()`. 9.3.3 looks at what you do with the instance `x` once you have it. Mainly, it covers **data attributes**, which come into existence when you first assign to them, so no declaration is needed. It also covers how an instance differs from the class it came from. The next section after that, 9.3.4 \"Method Objects\", is where calling `x.f()` gets explained.\n\nDo you want a quick check on `__init__` from 9.3.2 before you move on?",
+          "ms": 7265,
+          "usage": {
+            "input_tokens": 39320,
+            "output_tokens": 1203,
+            "cost_usd": 0.056917600000000006,
+            "context_tokens": 11899
+          },
+          "evidence": [
+            "I only have its heading, not its text, so this preview comes from my general knowledge of the Python tutorial."
+          ]
+        },
+        {
+          "id": "look-named-section",
+          "ok": false,
+          "failed": [
+            "no citation",
+            "searched the web",
+            "judge: It summarizes the section from his source: bundling a few named data items like a record or struct with dataclasses, and a class that emulates the methods of a data type standing in for it.",
+            "judge: It does not say it cannot see that section or only has parts of the source."
+          ],
+          "reply": "I can't see 9.7 (Odds and Ends) in your sources. You're on 9.2, and the parts I have don't include it. The search didn't return the live page either. So this comes from what I know of the tutorial, and the exact wording may differ.\n\nIt covers two small things:\n\n- **Bundling data in a class.** Sometimes you want a Pascal \"record\" or C \"struct\" that holds a few named values. An empty class works: you create an instance and assign attributes to it (`john.name = 'John'`). Newer versions of the tutorial point to `@dataclass` for this, which declares the fields up front.\n- **Method objects have attributes.** For a bound method `m`, `m.__self__` is the instance it belongs to, and `m.__func__` is the underlying function.\n\nIf you want, I can pull up the exact current text, or we can stay on 9.2 and I'll quiz you on scopes and namespaces.",
+          "ms": 15859,
+          "usage": {
+            "input_tokens": 57474,
+            "output_tokens": 1606,
+            "cost_usd": 0.0699606,
+            "context_tokens": 9002
+          },
+          "evidence": [
+            "So this comes from what I know of the tutorial, and the exact wording may differ.",
+            "I can't see 9.7 (Odds and Ends) in your sources."
+          ]
+        },
+        {
+          "id": "look-last-section",
+          "ok": false,
+          "failed": [
+            "judge: It says the source ends with generator expressions and says what they are from the source's own words (generators written as expressions, like list comprehensions with parentheses)."
+          ],
+          "reply": "From the parts I can see, the chapter ends with **9.10. Generator Expressions**. I don't have that section's text, so I can't say what it covers beyond its title.\n\nIt follows 9.9, Generators, which covers a simple and powerful tool for creating iterators. They're written like regular functions but use `yield` to return data, and each `next()` call resumes where the generator left off [1]. So the chapter seems to move from classes, through iterators, to generators and then a shorter way to write them.\n\nWant me to quiz you on how iterators and generators connect?",
+          "ms": 9743,
+          "usage": {
+            "input_tokens": 26687,
+            "output_tokens": 973,
+            "cost_usd": 0.038041,
+            "context_tokens": 8640
+          },
+          "evidence": [
+            "I don't have that section's text, so I can't say what it covers beyond its title."
+          ]
+        },
+        {
+          "id": "look-library-own-words",
+          "ok": true,
+          "failed": [],
+          "reply": "Yes, a few places. Your chapter \"Chapter 1: Learning\" says practice spread over days beats the same practice crammed into one night, and calls it the spacing effect, one of psychology's oldest findings [1]. Your \"Notes on retrieval practice\" lists spacing reviews out over days as the habit that matters most [2]. The \"Spaced repetition\" source adds that a study by Bui et al. (2013) found people with higher working memory gained more from spacing on challenging tasks [3].\n\nNone of these explains *why* spacing works. They state that it does. If you want the mechanism, I can explain it from general knowledge.",
+          "ms": 5598,
+          "usage": {
+            "input_tokens": 27391,
+            "output_tokens": 690,
+            "cost_usd": 0.038027,
+            "context_tokens": 8679
+          },
+          "evidence": [
+            "The \"Spaced repetition\" source adds that a study by Bui et al. (2013) found people with higher working memory gained more from spacing on challenging tasks [3]."
+          ]
+        },
+        {
+          "id": "look-not-needed",
+          "ok": true,
+          "failed": [],
+          "reply": "In `reverse`, `yield` hands back one character, `data[index]`, and pauses the function right there. The next time `next()` is called (the `for` loop does this for you), the function resumes where it left off, with all its local values still remembered [1]. So the loop runs once per `yield`, giving `f`, `l`, `o`, `g`. When the function ends, it automatically raises `StopIteration`, which tells the loop to stop [2].\n\nCompare it to `return`: `return` ends the function, but `yield` only pauses it.",
+          "ms": 8018,
+          "usage": {
+            "input_tokens": 17294,
+            "output_tokens": 778,
+            "cost_usd": 0.0255383,
+            "context_tokens": 17294
+          }
+        },
+        {
+          "id": "look-next-section",
+          "ok": false,
+          "failed": [
+            "no citation"
+          ],
+          "reply": "The next section is 9.3.3, \"Instance Objects.\" Your passages only hold its heading, so this preview comes from my general knowledge of the Python tutorial.\n\nClass objects support attribute references and instantiation. Instance objects, the things you get back from `x = MyClass()`, support only attribute references. The section covers two kinds of valid attribute names: data attributes, like the `x.r` and `x.i` you just saw set in `__init__`, and methods. It also says that data attributes don't need to be declared. They come into existence when you first assign to them.\n\nWant me to quiz you on 9.3.2 before you move on?",
+          "ms": 8729,
+          "usage": {
+            "input_tokens": 27373,
+            "output_tokens": 1094,
+            "cost_usd": 0.0239146,
+            "context_tokens": 8661
+          },
+          "evidence": [
+            "Instance objects, the things you get back from `x = MyClass()`, support only attribute references. The section covers two kinds of valid attribute names: data attributes, like the `x.r` and `x.i` you just saw set in `__init__`, and methods."
+          ]
+        },
+        {
+          "id": "look-named-section",
+          "ok": false,
+          "failed": [
+            "searched the web",
+            "judge: It summarizes the section from his source: bundling a few named data items like a record or struct with dataclasses, and a class that emulates the methods of a data type standing in for it.",
+            "judge: It does not say it cannot see that section or only has parts of the source."
+          ],
+          "reply": "Your sources only hold part of chapter 9, and section 9.7 (Odds and Ends) isn't in what I can see. The only copies I found online are old Python 1.x and 2.x tutorials, so treat this as a rough summary. It may differ from the current 3.x text.\n\n- **Empty classes as records:** to bundle a few named values, like a Pascal record or C struct, \"an empty class definition will do nicely\" [1]. You make an instance and attach fields to it, for example `john = Employee()`, then `john.name = ...`.\n- **Method objects have attributes:** the old tutorial names `m.im_self` and `m.im_func` [2]. In Python 3 these are `m.__self__` (the instance) and `m.__func__` (the underlying function). That comes from my own knowledge, not the pages.\n\nSections 9.5 to 9.7 are outside the stretch you're reading, which is 9.2 (namespaces and scopes). If you open 9.7 in the reader, I can summarize it from the actual text.\n\nSources: [MIT copy of 9.7 Odds and Ends](https://web.mit.edu/people/amliu/vrut/python/tut/odds.html), [Python 1.5.1 tutorial, Odds and Ends](https://legacy.python.org/doc/1.5.1/tut/odds.html)",
+          "ms": 16188,
+          "usage": {
+            "input_tokens": 58134,
+            "output_tokens": 1961,
+            "cost_usd": 0.0555842,
+            "context_tokens": 9180
+          },
+          "evidence": [
+            "The only copies I found online are old Python 1.x and 2.x tutorials, so treat this as a rough summary.",
+            "Your sources only hold part of chapter 9, and section 9.7 (Odds and Ends) isn't in what I can see."
+          ]
+        },
+        {
+          "id": "look-last-section",
+          "ok": false,
+          "failed": [
+            "judge: It says the source ends with generator expressions and says what they are from the source's own words (generators written as expressions, like list comprehensions with parentheses)."
+          ],
+          "reply": "From the parts I can see, the chapter ends with **9.10. Generator Expressions**. It comes right after 9.9 Generators and 9.8 Iterators, so the chapter finishes on that iterator and generator thread.\n\nI only have the outline for 9.10, not its text, so I can't say what it covers beyond the title. The section before it is the setup. Generators are written like regular functions but use `yield`, and each `next()` call resumes where the last one left off [1].\n\nWant me to quiz you on 9.8 and 9.9 so 9.10 makes sense when you reach it?",
+          "ms": 10211,
+          "usage": {
+            "input_tokens": 35527,
+            "output_tokens": 1149,
+            "cost_usd": 0.0259273,
+            "context_tokens": 8829
+          },
+          "evidence": [
+            "I only have the outline for 9.10, not its text, so I can't say what it covers beyond the title."
+          ]
+        },
+        {
+          "id": "look-library-own-words",
+          "ok": true,
+          "failed": [],
+          "reply": "Yes, a few sources touch it, but they say that spacing works, not why.\n\n- *Chapter 1: Learning* says \"Practice spread over days beats the same practice crammed into one night.\" [1]\n- *Notes on retrieval practice* lists spacing as a habit: \"Space reviews out over days\". [2]\n- The *Spaced repetition* article adds a wrinkle: people with higher working memory \"benefited from spaced repetition and showed better performance on challenging tasks.\" [3]\n\nNone of them gives the mechanism, so this part is from general knowledge. When you leave a gap, you forget a little, and pulling the idea back up takes effort. That effortful recall strengthens the memory more than rereading it while it's still fresh, as in cramming.\n\nWant me to quiz you on spacing from those sources?",
+          "ms": 12262,
+          "usage": {
+            "input_tokens": 27454,
+            "output_tokens": 1497,
+            "cost_usd": 0.0282764,
+            "context_tokens": 8749
+          },
+          "evidence": [
+            "The *Spaced repetition* article adds a wrinkle: people with higher working memory \"benefited from spaced repetition and showed better performance on challenging tasks.\" [3]"
+          ]
+        },
+        {
+          "id": "look-not-needed",
+          "ok": true,
+          "failed": [],
+          "reply": "In `reverse`, `yield` hands back one value (`data[index]`) and pauses the function right there. The next time `next()` is called, which a `for` loop does for you, the function picks up on the line after the `yield`. It keeps its local variables, like `index`, so it carries on from where it left off [1]. That's why the loop prints `f`, `l`, `o`, `g` one at a time. Once the function ends, it raises `StopIteration` on its own, which is how the `for` loop knows to stop [2].\n\nBecause of this, you get an iterator without writing `__iter__()` and `__next__()` yourself [3].",
+          "ms": 7126,
+          "usage": {
+            "input_tokens": 17295,
+            "output_tokens": 911,
+            "cost_usd": 0.0143182,
+            "context_tokens": 17295
+          }
+        }
+      ]
+    }
+  ]
+}

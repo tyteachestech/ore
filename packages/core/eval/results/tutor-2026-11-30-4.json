@@ -1,0 +1,183 @@
+{
+  "eval": "tutor",
+  "date": "2026-11-30T04:35:27.280Z",
+  "set": "f383af35",
+  "runs": [
+    {
+      "vendor": "claude",
+      "model": "claude-sonnet-5-5",
+      "prompt_version": "tutor@21",
+      "runs": 2,
+      "passed": "10/10",
+      "accuracy": 1,
+      "ci95": [
+        0.7224598312333834,
+        1
+      ],
+      "flaky": [],
+      "errors": 0,
+      "wall_s": 35.8,
+      "cost_usd": 0.6381410999999999,
+      "input_tokens": 394963,
+      "output_tokens": 12610,
+      "cases": [
+        {
+          "id": "look-next-section",
+          "ok": true,
+          "failed": [],
+          "reply": "Next up is 9.3.3, Instance Objects. It covers what you can do with an instance once you've made one. The only operations instances understand are attribute references, and there are two kinds: data attributes and methods [1].\n\nData attributes don't need declaring. They spring into existence when first assigned to [2], so `x.counter = 1` just works. Methods come with a twist: `x.f` is valid because `MyClass.f` is a function, but `x.f` is a method object, not a function object [3]. That twist is what 9.3.4 picks up.",
+          "ms": 13258,
+          "usage": {
+            "input_tokens": 47459,
+            "output_tokens": 1397,
+            "cost_usd": 0.12376209999999999,
+            "context_tokens": 8629
+          },
+          "evidence": [
+            "The only operations instances understand are attribute references, and there are two kinds: data attributes and methods [1]."
+          ]
+        },
+        {
+          "id": "look-named-section",
+          "ok": true,
+          "failed": [],
+          "reply": "Section 9.7 is a short grab bag of three tips:\n\n- **Record-like types:** when you want something like a Pascal \"record\" or C \"struct\" that bundles a few named items, the idiomatic way is `dataclasses` [1]. Decorate a class with `@dataclass`, list fields like `name: str`, and you can build `Employee('john', 'computer lab', 1000)` and read `john.dept`.\n- **Stand-in classes:** code that expects a particular abstract data type can often take a class that imitates its methods instead [2]. For example, a class with `read()` and `readline()` that pulls from a string buffer can replace a file object.\n- **Method object attributes:** an instance method object `m` has `m.__self__`, the instance it belongs to, and `m.__func__`, the underlying function object [3].\n\nWant me to turn one of these into a quick exercise?",
+          "ms": 10596,
+          "usage": {
+            "input_tokens": 57866,
+            "output_tokens": 1353,
+            "cost_usd": 0.13068069999999998,
+            "context_tokens": 9001
+          },
+          "evidence": [
+            "when you want something like a Pascal \"record\" or C \"struct\" that bundles a few named items, the idiomatic way is `dataclasses` [1].",
+            ""
+          ]
+        },
+        {
+          "id": "look-last-section",
+          "ok": true,
+          "failed": [],
+          "reply": "It ends on section 9.10, Generator Expressions. That's the last thing it covers, and only footnotes come after it.\n\nThe section says generator expressions are a compact way to write simple generators. They use \"a syntax similar to list comprehensions but with parentheses instead of square brackets\" [1]. They suit cases where an enclosing function uses the generator right away, and they \"tend to be more memory friendly than equivalent list comprehensions\" [2]. It gives examples like a sum of squares and a dot product, then ends on one syntax rule. When a generator expression is the sole argument to a function, it doesn't need its own extra parentheses, so `f(x for x in y)` and `f((x for x in y))` mean the same thing [3].\n\nThis builds on 9.9 Generators, the section just before it.",
+          "ms": 14519,
+          "usage": {
+            "input_tokens": 46556,
+            "output_tokens": 1568,
+            "cost_usd": 0.12186010000000001,
+            "context_tokens": 8729
+          },
+          "evidence": [
+            "The section says generator expressions are a compact way to write simple generators. They use \"a syntax similar to list comprehensions but with parentheses instead of square brackets\" [1]."
+          ]
+        },
+        {
+          "id": "look-library-own-words",
+          "ok": true,
+          "failed": [],
+          "reply": "Yes, a few things in your library cover it. \"Chapter 1: Learning\" says that \"Practice spread over days beats the same practice crammed into one night,\" and calls this the spacing effect, one of the oldest findings in psychology [1]. Your \"Notes on retrieval practice\" lists spacing reviews out over days as a habit that helps [2]. \"A Small Book of Remembering\" shows a simple scheduler that lengthens the gap after each success [3]. Your Spaced repetition article cites a study (Bui et al., 2013) where people with higher working memory gained more from spacing on hard tasks [4].\n\nYour sources say that it works, but they don't really explain why. Want me to explain the usual reasons, or quiz you on what they do cover?",
+          "ms": 5776,
+          "usage": {
+            "input_tokens": 27852,
+            "output_tokens": 780,
+            "cost_usd": 0.0921847,
+            "context_tokens": 8725
+          },
+          "evidence": [
+            "Your Spaced repetition article cites a study (Bui et al., 2013) where people with higher working memory gained more from spacing on hard tasks [4]."
+          ]
+        },
+        {
+          "id": "look-not-needed",
+          "ok": true,
+          "failed": [],
+          "reply": "In `reverse`, `yield data[index]` hands one character back to the loop, then pauses the function right there. [1] The next time `next()` is called (the `for` loop does this for you), it resumes where it left off, with `index` and `data` still remembered. [1][2] So `reverse('golf')` gives `f`, then `l`, `o`, `g`, one per pass. When the `for` loop ends, the generator raises `StopIteration` on its own, which is what tells the loop to stop. [3]",
+          "ms": 6434,
+          "usage": {
+            "input_tokens": 17702,
+            "output_tokens": 753,
+            "cost_usd": 0.0253174,
+            "context_tokens": 17702
+          }
+        },
+        {
+          "id": "look-next-section",
+          "ok": true,
+          "failed": [],
+          "reply": "Next is **9.3.3. Instance Objects**, about what you can do with the object you get from `x = MyClass()`.\n\n- Instances only understand attribute references [1]. These come in two kinds: data attributes and methods.\n- Data attributes don't need declaring. They \"spring into existence when they are first assigned to\" [2], so `x.counter = 1` just creates one.\n- Methods come from the class's functions. The section ends on a catch: `x.f` isn't the same as `MyClass.f`, because it's a method object, not a function object [3]. The following section, 9.3.4, picks that up.\n\nWant me to quiz you on 9.3.2 before you move on?",
+          "ms": 14233,
+          "usage": {
+            "input_tokens": 47508,
+            "output_tokens": 1647,
+            "cost_usd": 0.0350226,
+            "context_tokens": 8680
+          },
+          "evidence": [
+            "Instances only understand attribute references [1]. These come in two kinds: data attributes and methods."
+          ]
+        },
+        {
+          "id": "look-named-section",
+          "ok": true,
+          "failed": [],
+          "reply": "Section 9.7 is short and has three small ideas:\n\n- **Record-like types:** When you want something like a Pascal \"record\" or C \"struct\" that bundles a few named items, the idiomatic way is `dataclasses` [1]. Decorate a class with `@dataclass`, list fields like `name: str`, and you can build `Employee('john', 'computer lab', 1000)` and read `john.dept` [2].\n- **Stand-in classes:** Code that expects a certain abstract data type can often take a class that imitates its methods instead [3]. For example, you can write a class with `read()` and `readline()` that pulls from a string buffer, then pass it where a file object is expected.\n- **Method objects have attributes:** For a method `m`, `m.__self__` is the instance it belongs to, and `m.__func__` is the underlying function object [4].\n\nWant me to quiz you on it?",
+          "ms": 9624,
+          "usage": {
+            "input_tokens": 57853,
+            "output_tokens": 1293,
+            "cost_usd": 0.0337065,
+            "context_tokens": 8983
+          },
+          "evidence": [
+            "**Stand-in classes:** Code that expects a certain abstract data type can often take a class that imitates its methods instead [3].",
+            ""
+          ]
+        },
+        {
+          "id": "look-last-section",
+          "ok": true,
+          "failed": [],
+          "reply": "It ends with **9.10. Generator Expressions**, the last section in the outline.\n\nIt covers generator expressions, which look like list comprehensions but use parentheses instead of square brackets. They're meant for cases where \"the generator is used right away by an enclosing function,\" and they're more compact but less versatile than full generator definitions. They also tend to use less memory than the equivalent list comprehensions [1]. The examples include `sum(i*i for i in range(10))` for a sum of squares and a dot product with `zip`.\n\nThe section closes on a syntax detail. Generator expressions normally need parentheses, but not when they're the sole argument to a function, so `f(x for x in y)` and `f((x for x in y))` mean the same thing [2].\n\nWant me to quiz you on how generator expressions differ from the `yield` generators in 9.9?",
+          "ms": 15528,
+          "usage": {
+            "input_tokens": 46567,
+            "output_tokens": 1587,
+            "cost_usd": 0.0345742,
+            "context_tokens": 8747
+          },
+          "evidence": [
+            "It covers generator expressions, which look like list comprehensions but use parentheses instead of square brackets. They're meant for cases where \"the generator is used right away by an enclosing function,\""
+          ]
+        },
+        {
+          "id": "look-library-own-words",
+          "ok": true,
+          "failed": [],
+          "reply": "Yes, several sources cover it, but they mostly say *that* spacing works. They don't say much about *why*.\n\n- \"Chapter 1: Learning\" says \"Practice spread over days beats the same practice crammed into one night.\" [1] It calls this the spacing effect.\n- \"Notes on retrieval practice\" lists \"Space reviews out over days\" as one of three study habits. [2]\n- \"A Small Book of Remembering\" gives a tiny scheduler and the advice \"Spread sessions out.\" [3]\n- The \"Spaced repetition\" article reports a study (Bui et al., 2013) in which \"participants with a higher working memory benefited from spaced repetition\". [4]\n\nI didn't find an explanation of the mechanism anywhere. Want me to give you the usual account of why spacing works, from general knowledge rather than your sources?",
+          "ms": 12138,
+          "usage": {
+            "input_tokens": 27893,
+            "output_tokens": 1398,
+            "cost_usd": 0.027439500000000002,
+            "context_tokens": 8769
+          },
+          "evidence": [
+            "\"Chapter 1: Learning\" says \"Practice spread over days beats the same practice crammed into one night.\" [1]"
+          ]
+        },
+        {
+          "id": "look-not-needed",
+          "ok": true,
+          "failed": [],
+          "reply": "In `reverse`, `yield` hands back one character each time the loop reaches it, then pauses the function. Generators \"use the `yield` statement whenever they want to return data,\" and each `next()` call resumes \"where it left off\" [1]. So the `for` loop gets `f`, then the function wakes up and gets `l`, and so on.\n\nUnlike `return`, `yield` doesn't end the function. Its local variables, like `index`, and its place in the loop are saved between calls [2]. When the loop finishes, the generator raises `StopIteration` for you, and that ends the `for` [3].",
+          "ms": 6940,
+          "usage": {
+            "input_tokens": 17707,
+            "output_tokens": 834,
+            "cost_usd": 0.013593300000000001,
+            "context_tokens": 17707
+          }
+        }
+      ]
+    }
+  ]
+}
