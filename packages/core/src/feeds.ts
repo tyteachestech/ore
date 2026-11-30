@@ -22,7 +22,7 @@ export const FeedSchema = z.object({
   title: z.string(),
   site: z.string().optional(),
   skills: z.array(z.string()).default([]),
-  /** Words and phrases whose posts are left out of the Feed (D379): a sponsor post, a series off his subject. */
+  /** Words and phrases whose posts are left out of the Feed (D383): a sponsor post, a series off his subject. */
   mute: z.array(z.string()).optional(),
   followed_at: z.string(),
 });
@@ -30,7 +30,7 @@ export type Feed = z.infer<typeof FeedSchema>;
 const FeedsFile = z.object({ feeds: z.array(FeedSchema).default([]) });
 
 /** `summary`: the feed's own first words about the post, as text, cut short. Only the AI's line on what the post
- *  would teach reads it (D380); the Feed is never sent it. */
+ *  would teach reads it (D384); the Feed is never sent it. */
 export type Post = { feed: string; url: string; title: string; author?: string; published?: string; image?: string; summary?: string };
 type Cache = { generation?: number; feeds: Record<string, { generation?: number; checked_at: string; error?: string; posts: Post[] }> };
 
@@ -620,7 +620,7 @@ export function clearKeptLater(lib: Library): void {
   if (done.length) markLater(lib, done, false);
 }
 
-/** `teach`: the AI's one line on what the post would teach him, when it has one (D380). */
+/** `teach`: the AI's one line on what the post would teach him, when it has one (D384). */
 export type FeedPost = Post & { read: boolean; feed_title: string; preview?: string; later?: true; teach?: string };
 export type FeedView = { feeds: (Feed & { checked_at?: string; error?: string })[]; posts: FeedPost[] };
 

@@ -121,7 +121,7 @@ test("Undo restores mixed saved read states after a failed predecessor (feeds-04
   expect([...disk.values()]).toEqual([false, false]);
 });
 
-test("Read later on a pick puts on Later only the posts not there yet, in one write; Undo takes those off again (D381)", async () => {
+test("Read later on a pick puts on Later only the posts not there yet, in one write; Undo takes those off again (D385)", async () => {
   let posts = [{ url: "a", read: false, later: true as boolean | undefined }, { url: "b", read: false, later: undefined }, { url: "c", read: true, later: undefined }];
   const calls: string[][] = [];
   const h = new History();
@@ -143,7 +143,7 @@ test("Read later on a pick puts on Later only the posts not there yet, in one wr
   expect(calls[2]).toEqual(["feed", "later", "--undo", "a"]);
 });
 
-// D379: each word muted or taken off is its own step. A step that fails or is undone takes back its own
+// D383: each word muted or taken off is its own step. A step that fails or is undone takes back its own
 // word only, and every write saves the list as the screen has it then.
 function muting(start: string[], failing: number[] = []) {
   let words = [...start];

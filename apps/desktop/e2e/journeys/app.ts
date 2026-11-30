@@ -472,7 +472,7 @@ journey("⌘K: the skill named what he typed is the top row, above a source that
   const made = [await add("# Teaching kids to read\n\nPhonics first, then whole words."), await add("# Résumé café 🔥\n\nA title with accents and an emoji.")];
   try {
     await page.reload();
-    // The skills themselves, not Home's row above them: ⌘K can only rank the skill once they have loaded (F-new-palette-skill-wait).
+    // The skills themselves, not Home's row above them: ⌘K can only rank the skill once they have loaded (F967).
     await page.locator(".side-item[data-drop-skill]:not([data-drop-skill=''])").first().waitFor();
     const top = async (query: string) => {
       await page.keyboard.press("Meta+k");

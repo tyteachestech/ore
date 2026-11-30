@@ -45,7 +45,7 @@ export const markFeedRead = <T extends { url: string; read: boolean }>(post: T |
   args: (read) => [read ? "read" : "unread"],
 });
 
-/** Puts posts on Later, or takes them off (D381). */
+/** Puts posts on Later, or takes them off (D385). */
 export const markFeedLater = <T extends { url: string; later?: boolean }>(post: T | T[], on: boolean, io: Io<T>): Promise<boolean> => mark(post, on, io, {
   name: "later",
   is: (p) => !!p.later,
@@ -54,7 +54,7 @@ export const markFeedLater = <T extends { url: string; later?: boolean }>(post: 
   args: (later) => (later ? ["later"] : ["later", "--undo"]),
 });
 
-/** One word muted in a feed, or taken off it (D379): one history step. The step knows only its own
+/** One word muted in a feed, or taken off it (D383): one history step. The step knows only its own
  *  word, as a skill refiled does (`unfile`): shown, undone or put back after a failed save, it adds or takes off
  *  that word in the list as it is then, so a word muted meanwhile stays. Every write saves the list the screen
  *  has at that moment (`words`), never a list remembered from when the step was made. */

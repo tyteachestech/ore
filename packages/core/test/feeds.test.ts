@@ -203,7 +203,7 @@ describe("the Feed", () => {
   });
 });
 
-describe("Later: a post he wants to read when he has the time (D381)", () => {
+describe("Later: a post he wants to read when he has the time (D385)", () => {
   const POST = "https://simonwillison.net/2026/Nov/1/injection/";
   const GONE = `<?xml version="1.0" encoding="utf-8"?><feed xmlns="http://www.w3.org/2005/Atom"><title>Simon Willison's Weblog</title><link href="https://simonwillison.net/" rel="alternate"/></feed>`;
   const followed = async () => {
@@ -286,7 +286,7 @@ describe("Later: a post he wants to read when he has the time (D381)", () => {
   });
 });
 
-describe("mute words: a feed's posts that won't teach him anything are left out (D379)", () => {
+describe("mute words: a feed's posts that won't teach him anything are left out (D383)", () => {
   const item = (title: string, n: number) => `<item><title>${title}</title><link>https://mixed.example.com/p/${n}</link><pubDate>${ago(n)}</pubDate></item>`;
   const MIXED = `<?xml version="1.0"?><rss version="2.0"><channel><title>Mixed</title><link>https://mixed.example.com</link>
     ${["Pricing a newsletter", "SPONSORED: a mattress", "Our sponsors this month", "Weekly Roundup #12", "A roundup-free week", "C++ in ten lines", "C in ten lines"].map((t, i) => item(t, i + 1)).join("")}

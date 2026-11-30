@@ -22,7 +22,7 @@ import { Working } from "./Working";
 import { citeSources, copyCited } from "./cite";
 import { focusQuietly } from "./focus-near";
 
-export type FeedPost = { feed: string; url: string; title: string; author?: string; published?: string; image?: string; read: boolean; feed_title: string; preview?: string; later?: boolean; /** The AI's one line on what it would teach him (D380). */ teach?: string };
+export type FeedPost = { feed: string; url: string; title: string; author?: string; published?: string; image?: string; read: boolean; feed_title: string; preview?: string; later?: boolean; /** The AI's one line on what it would teach him (D384). */ teach?: string };
 type FeedInfo = { url: string; title: string; site?: string; skills: string[]; mute?: string[]; followed_at: string; checked_at?: string; error?: string };
 type FeedData = { feeds: FeedInfo[]; posts: FeedPost[]; /** A refresh began writing the posts' lines in the background. */ teaching?: boolean };
 /** While the lines are being written (one AI call, well under a minute as a rule), the Feed is asked for them this often, at most this many times. */
@@ -30,7 +30,7 @@ const TEACH_POLL_MS = 10_000;
 const TEACH_POLLS = 12;
 
 /** Later (Readwise Reader's Later): the posts he kept to read when he has the time. They leave Recent and By feed,
- *  and stay here past the two weeks until he keeps one as a source or takes it off (D381). */
+ *  and stay here past the two weeks until he keeps one as a source or takes it off (D385). */
 type View = "recent" | "byfeed" | "later";
 const VIEWS: Record<View, string> = { recent: "Recent", byfeed: "By feed", later: "Later" };
 type Show = "unread" | "all";
@@ -283,7 +283,7 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
     });
   };
 
-  /** A feed's muted words (D379): each word muted or taken off is one step he can take back, which
+  /** A feed's muted words (D383): each word muted or taken off is one step he can take back, which
    *  touches only its own word (`muteFeedWord`). The list as the screen has it is kept here too, by feed, so a
    *  write reads it at once, before React has drawn it; the library's own takes over once a save has settled. */
   const muteNow = useRef(new Map<string, string[]>());
@@ -655,7 +655,7 @@ function FeedGroup({ feed, menu, renaming, onRename, onCancelRename, skillsPicke
 
 /** A feed's muted words, in the shape of the skill picker (Linear's label picker): type a word or phrase and Enter
  *  mutes it; the words muted are listed ticked, and picking one takes it off. Posts of that feed with a muted word
- *  in their title stay out of the Feed (D379). */
+ *  in their title stay out of the Feed (D383). */
 function MuteWords({ feed, at, align, onMute, onClose }: { feed: FeedInfo; at: DOMRect; align: "start" | "end"; onMute: (word: string, on: boolean) => void; onClose: () => void }) {
   const [query, setQuery] = useState("");
   const words = feed.mute ?? [];

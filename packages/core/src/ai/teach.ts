@@ -4,7 +4,7 @@ import type { Library } from "../library.ts";
 import { loadSkills } from "../skills.ts";
 import { runAgent } from "./adapter.ts";
 
-// One line per Feed post on what it would teach him (D380), shown when he hovers the post. Written
+// One line per Feed post on what it would teach him (D384), shown when he hovers the post. Written
 // for every unread post that has none in one AI call, in the background after a refresh on the Mac, never per hover.
 // Kept in `.index/feed-teach.json`: disposable, and gone with the post.
 
