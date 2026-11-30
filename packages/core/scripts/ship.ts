@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 // Merges this worktree's PR the one way docs/WORKFLOW.md asks: `bun run ship --reviewed`, after /code-review is clean.
-// It brings master in, pushes, waits for the PR's checks, refuses while master's last finished test or bench run is red,
+// It brings master in, pushes, waits for the PR's checks, refuses while master's last finished test or bench run is red (and again before merging),
 // starts again if master moved meanwhile, then numbers new decisions and findings (`bun run ids`), checks none is
 // left, pushes the numbers and squash-merges, then pulls ~/Developer/ore so the app reinstalls. (Retro 2026-11-15: #429 merged with an unnumbered
 // finding and turned master red until #430.)
@@ -17,6 +17,19 @@ const run: Run = (cmd, opts = {}) => {
 };
 
 type Opts = { sh: Run; log: (s: string) => void; reviewed: boolean; wait?: (ms: number) => Promise<unknown>; tries?: number; live?: string };
+
+/** Throws while master's last finished test or bench run is red: a cancelled or skipped run says nothing about master.
+ *  The bench counts too: its stress job runs on master and nightly, not on PRs (bench.yml), so a slowdown a merge
+ *  brought stops the merges that start after its run ends. */
+function masterRed(sh: Run) {
+  for (const [workflow, what] of [["test.yml", "test"], ["bench.yml", "bench"]] as const) {
+    const red = sh(["gh", "run", "list", "--workflow", workflow, "--branch", "master", "--status", "completed", "--limit", "20", "--json", "conclusion,url", "-q",
+      '[.[] | select(.conclusion != "cancelled" and .conclusion != "skipped")][0] | select(.conclusion != "success") | .url']).out;
+    if (!red) continue;
+    const again = what === "bench" ? " If it was a busy runner, not a slowdown, run it again: `gh run rerun <its id> --failed`." : "";
+    throw new Error(`Master's last finished ${what} run is red (${red}): fix master first.${again}`);
+  }
+}
 
 export async function ship({ sh, log, reviewed, wait = Bun.sleep, tries = 3, live = join(homedir(), "Developer/ore") }: Opts): Promise<number> {
   const must = (cmd: string[], why: string) => {
@@ -38,13 +51,7 @@ export async function ship({ sh, log, reviewed, wait = Bun.sleep, tries = 3, liv
       must(["git", "merge", "--no-edit", "origin/master"], "Master doesn't merge in cleanly: resolve it, commit, and ship again.");
     }
     must(["git", "push", "-q", "-u", "origin", branch], "git push failed.");
-    // The last run that finished: a cancelled or skipped run says nothing about master. The bench too: its stress job
-    // runs on master and nightly, not on PRs (bench.yml), so a slowdown a merge brought stops the next merge here.
-    for (const [workflow, what] of [["test.yml", "test"], ["bench.yml", "bench"]]) {
-      const red = sh(["gh", "run", "list", "--workflow", workflow!, "--branch", "master", "--status", "completed", "--limit", "20", "--json", "conclusion,url", "-q",
-        '[.[] | select(.conclusion != "cancelled" and .conclusion != "skipped")][0] | select(.conclusion != "success") | .url']).out;
-      if (red) throw new Error(`Master's last finished ${what} run is red (${red}): fix master first.`);
-    }
+    masterRed(sh);
     log(`waiting for PR #${pr}'s checks…`);
     const pushed = must(["git", "rev-parse", "HEAD"], "No HEAD.");
     for (let t = 0; ; t++) { // the push's checks take a moment to register, longer on a busy Actions queue
@@ -77,6 +84,8 @@ export async function ship({ sh, log, reviewed, wait = Bun.sleep, tries = 3, liv
         await wait(10_000);
       }
     }
+    // Again just before merging: a stress run on master that ended red while this PR's checks ran stops it here.
+    masterRed(sh);
     const head = must(["git", "rev-parse", "HEAD"], "No HEAD.");
     must(["gh", "pr", "merge", String(pr), "--squash", "--match-head-commit", head], "gh pr merge failed.");
     log(`merged PR #${pr}`);

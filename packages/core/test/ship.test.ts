@@ -67,6 +67,16 @@ test("refuses while master's last stress bench is red: it runs on master, not on
   expect(red.calls.some((c) => c.startsWith("gh pr merge"))).toBe(false);
 });
 
+test("asks again just before merging: a stress run on master that ends red during the PR's checks stops it", async () => {
+  let checked = false;
+  const f = fake((c) => {
+    if (c.startsWith("gh pr checks")) return (checked = true), {};
+    if (c.startsWith("gh run list --workflow bench.yml") && checked) return { out: "https://github.com/x/runs/3" };
+  });
+  await expect(go(f.sh)).rejects.toThrow("gh run rerun");
+  expect(f.calls.some((c) => c.startsWith("gh pr merge"))).toBe(false);
+});
+
 test("waits for the pushed commit's checks to register before watching them", async () => {
   let n = 0;
   const f = fake((c) => (c.includes("/check-runs") ? { out: String(n++ < 2 ? 0 : 3) } : undefined));

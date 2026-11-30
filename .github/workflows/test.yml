@@ -50,7 +50,10 @@ jobs:
       # runs them. Each part still reports, so the checks a merge waits on are the same.
       - id: scope
         run: |
-          if [ "${{ github.event_name }}" = pull_request ] && ! git diff --name-only HEAD^1 HEAD | grep -qvE '^(docs/|\.claude/|[^/]+\.md$)'; then
+          [ "${{ github.event_name }}" = pull_request ] || exit 0
+          # Fails closed: a diff that can't be read stops the job rather than passing the journeys unrun.
+          files=$(git diff --name-only HEAD^1 HEAD)
+          if [ -n "$files" ] && ! grep -qvE '^(docs/|\.claude/|[^/]+\.md$)' <<< "$files"; then
             echo "docs=true" >> "$GITHUB_OUTPUT"
             echo "::notice::only docs changed: the journeys are skipped"
           fi

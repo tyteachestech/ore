@@ -7,7 +7,9 @@ on:
   push:
     branches: [master]
     paths: [apps/desktop/**, packages/**, package.json, bun.lock, tsconfig.json, .github/workflows/bench.yml, .github/actions/**]
-  # The stress job, every night on master as well as after each merge that touches the app (see the job).
+  # Both jobs every night on master as well as after each merge that touches the app (the stress job's comment says
+  # why), so the last finished run on master speaks for both. Run by hand (gh workflow run bench.yml --ref <branch>)
+  # to try a PR's stress before merging, or to run master's again after a busy runner's red.
   schedule:
     - cron: "17 9 * * *"
   workflow_dispatch:
@@ -16,7 +18,6 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   bench:
-    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -37,9 +38,10 @@ jobs:
   # The stress library (docs/guides/test-libraries.md): Ore at its limits on the Mac build and the iPhone build in
   # WebKit, each step against a budget (bench-stress-budgets.json), the most he should wait. Seeding it takes minutes.
   # On master and nightly, not on PRs (Tyler, 2026-11-30): on each PR it took 12 min and a runner of the 20, and a
-  # busy runner's timing turned PRs red that changed no speed. `bun run ship` refuses while master's last bench run
-  # is red, so a slowdown is caught before the next merge. Reopen if a slowdown it would have caught on the PR
-  # takes longer to fix on master than the minutes it saves.
+  # busy runner's timing turned PRs red that changed no speed. `bun run ship` refuses while master's last finished
+  # bench run is red, before the PR's checks and again just before it merges, so a slowdown stops the merges that
+  # start after its run ends (a PR merged while it still runs can land on top). Reopen if a slowdown it would have
+  # caught on the PR takes longer to fix on master than the minutes it saves.
   stress:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
