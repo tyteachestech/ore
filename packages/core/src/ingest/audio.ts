@@ -190,6 +190,28 @@ async function inFeed(feed: string, title: string, published: string | undefined
   return { audio: hit?.audio && decodeXml(hit.audio), language: feedLanguage(xml) };
 }
 
+/** What an episode's page leaves out but the show's feed it links says (F987): the day the item with this
+ *  recording came out, and that item's own author (never the show's, which is its publisher). The item is
+ *  found by its recording, so a feed of other episodes gives nothing. At most three feeds are read. */
+export async function feedFacts(html: string, base: string, audio: string, fetcher: typeof fetch = fetch): Promise<{ published?: string; author?: string }> {
+  const hrefs = [...html.matchAll(/<(?:link|a)\b[^>]*>/gi)].flatMap((m) => {
+    const href = m[0].match(/\bhref\s*=\s*["']([^"']+)["']/i)?.[1];
+    return href && (/(rss|atom)\+xml/i.test(m[0]) || /(?:\.xml|\.rss|\/(?:feed|rss)\/?)(?:[?#]|$)/i.test(href)) ? [href] : [];
+  });
+  const feeds = [...new Set(hrefs.flatMap((h) => { try { return [new URL(decodeXml(h), base).href]; } catch { return []; } }))].slice(0, 3);
+  const same = (a: string) => { try { const u = new URL(decodeXml(a)), v = new URL(audio); return u.host + u.pathname === v.host + v.pathname; } catch { return false; } };
+  for (const feed of feeds) {
+    const res = await fetcher(feed, { signal: AbortSignal.timeout(8000) }).catch(() => null);
+    const xml = res?.ok ? await res.text().catch(() => "") : "";
+    const item = [...xml.matchAll(/<item\b[\s\S]*?<\/item>/g)].map((m) => m[0]).find((i) => same(i.match(/<enclosure\b[^>]*\burl\s*=\s*(?:"([^"]+)"|'([^']+)')/)?.slice(1).find(Boolean) ?? ""));
+    if (!item) continue;
+    const t = Date.parse(item.match(/<pubDate>([^<]+)<\/pubDate>/)?.[1] ?? "");
+    const author = decodeXml(item.match(/<(?:itunes:author|dc:creator)\b[^>]*>([\s\S]*?)<\/(?:itunes:author|dc:creator)>/)?.[1] ?? "").trim();
+    return { published: Number.isNaN(t) ? undefined : new Date(t).toISOString().slice(0, 10), author: author || undefined };
+  }
+  return {};
+}
+
 /** A page's `<meta>` values by property or name, in either attribute order: pages write `content`
  *  before `property` as often as after it. */
 function metaOf(html: string): (p: string) => string | undefined {
