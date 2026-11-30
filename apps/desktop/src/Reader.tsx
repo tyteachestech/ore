@@ -3054,6 +3054,12 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     setBackTo(null);
     el.focus({ preventScroll: true });
   };
+  const chipShown = !!backTo && !closedBook && !listen && !words && !(PHONE && panelShown);
+  // The toasts stand above the chip: told to them (Toast.tsx), who move only while a toast shows.
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent("ore:way-back", { detail: chipShown }));
+    return () => void window.dispatchEvent(new CustomEvent("ore:way-back", { detail: false }));
+  }, [chipShown]);
   const goBackRef = useRef(goBack);
   goBackRef.current = goBack;
   useEffect(() => {
@@ -4016,8 +4022,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
             </div>
           )}
           {/* Back to where you were: in the scrolling text, so a wheel or a finger on it still scrolls the page. */}
-      {backTo && !closedBook && !listen && !words && !(PHONE && panelShown) && (
-          <div className="follow-down">
+      {chipShown && (
+          <div className="follow-down for-way-back">
         <Hint text="Go back" keys="nav-back" side="top">
           <button className="back-current way-back" onClick={goBack}>
             {backTo === "up" ? <CaretUp size={12} aria-hidden="true" /> : <CaretDown size={12} aria-hidden="true" />}

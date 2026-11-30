@@ -262,6 +262,19 @@ export function useToast() {
     };
   }, [drop]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Above the Reader's Back to where you were chip while it is up (Reader.tsx says when): the box is marked only
+  // while it holds a toast. Marked whenever the chip came, the empty box was styled again at the chip's first frame,
+  // and its :has() rules (styles.css) each search the whole page: a scroll of a 6 MB book stalled on the iPhone
+  // (F-new-chip-toast-restyle).
+  const chipUp = useRef(false);
+  const overChip = () => box.current?.toggleAttribute("data-over-chip", chipUp.current && !!box.current.querySelector(".toast"));
+  useEffect(() => {
+    const on = (e: Event) => ((chipUp.current = (e as CustomEvent<boolean>).detail), void overChip());
+    window.addEventListener("ore:way-back", on);
+    return () => window.removeEventListener("ore:way-back", on);
+  }, []);
+  useLayoutEffect(() => void overChip(), [toasts.length]);
+
   // Always mounted, even empty, so VoiceOver reads each toast as it comes: a live region that appears with its words often
   // stays silent. An error is an alert: the nearest live region decides, so it is read once, at once.
   const view = (
