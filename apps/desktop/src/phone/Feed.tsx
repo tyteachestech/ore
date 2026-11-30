@@ -158,6 +158,8 @@ export function PhoneFeed({ tick, notify, onOpen, onFollow, refresh }: { tick: n
   // it, never <body>, where a key has nothing to act on.
   const page = useRef<HTMLDivElement>(null);
   const none = !!data && !feeds.length;
+  // With no feed left, what he kept for Later is still his (D385): the views stay in reach while any is there (F-new-later-no-feeds).
+  const laterKept = !!data?.posts.some((p) => p.later);
   const wasNone = useRef(none);
   useLayoutEffect(() => {
     if (wasNone.current && !none && (!document.activeElement || document.activeElement === document.body)) page.current?.querySelector<HTMLElement>(".phone-head-tool")?.focus({ preventScroll: true });
@@ -248,7 +250,7 @@ export function PhoneFeed({ tick, notify, onOpen, onFollow, refresh }: { tick: n
       <div className="phone-list-head">
         <h1>Feed</h1>
         {checking && <Working label="Checking…" stage="search" />}
-        {!!feeds.length && <MoreButton label={`Feed view: ${viewName}`} className="phone-head-tool" icon={viewName} actions={viewMenu} />}
+        {(!!feeds.length || laterKept) && <MoreButton label={`Feed view: ${viewName}`} className="phone-head-tool" icon={viewName} actions={viewMenu} />}
       </div>
       {loadError ? (
         <p className="phone-error" role="alert">
@@ -257,7 +259,7 @@ export function PhoneFeed({ tick, notify, onOpen, onFollow, refresh }: { tick: n
             Try again
           </button>
         </p>
-      ) : !data ? null : !feeds.length ? (
+      ) : !data ? null : !feeds.length && view !== "later" ? (
         <div className="phone-empty phone-feed-empty">
           <p>Follow a blog, a newsletter or a YouTube channel. Its posts land here, and only what you highlight is saved.</p>
           <button className="pill-btn" onClick={onFollow}>

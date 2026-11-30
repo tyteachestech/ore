@@ -148,6 +148,32 @@ journey("tutor: words he selects in the source ride with his next message as a S
   if (/--selected=/.test((await next).postData() ?? "")) throw new Error("the selected words went again with the next message");
 });
 
+journey("tutor: the Selected chip's ×, pressed while the source's popup is open, leaves the caret in the field and keeps the words out when he types or clicks there (F-new-selected-x-focus)", async (page) => {
+  await openSource(page, AGENTS);
+  await page.keyboard.press("Meta+j");
+  const tutor = page.getByRole("complementary", { name: "Tutor" });
+  const field = page.getByRole("textbox", { name: "Message the tutor" });
+  const chip = tutor.locator(".tutor-chip", { hasText: "Selected" });
+  await field.waitFor();
+  const words = await page.evaluate(() => {
+    const run = [...document.querySelectorAll(".doc p")].flatMap((p) => [...p.childNodes].filter((c) => c.nodeType === 3 && c.textContent!.trim().split(/\s+/).length > 8))[0]!;
+    return run.textContent!.trim().split(/\s+/).slice(1, 5).join(" ");
+  });
+  await select(page, words);
+  await chip.waitFor();
+  await unchip(tutor, "Leave the selected words out");
+  await until("the × took the chip out", async () => !(await chip.count()));
+  await until("the caret is in the field", () => field.evaluate((f) => f === document.activeElement));
+  await page.keyboard.type("Explain the whole chapter");
+  if ((await field.inputValue()) !== "Explain the whole chapter") throw new Error(`typing after the × went elsewhere: the field has “${await field.inputValue()}”`);
+  await field.click();
+  await page.waitForTimeout(300);
+  if (await chip.count()) throw new Error("a click in the field brought the words he left out back");
+  const sent = page.waitForRequest((r) => (r.postData() ?? "").includes('"tutor","Explain the whole chapter"'));
+  await page.keyboard.press("Enter");
+  if (/--selected=/.test((await sent).postData() ?? "")) throw new Error("the words he left out went with the message");
+});
+
 journey("tutor: ⌘J opens it over the source it sees, a reply shows its sources, Esc closes it and the thread stays; docked it takes the side panel's place", async (page) => {
   await openSource(page, TESTING);
   await page.keyboard.press("Meta+j");
@@ -789,6 +815,45 @@ journey("tutor chats: every chat is saved and listed by day under its name; Find
     await page.unroute(/\/ore$/);
   }
   await page.keyboard.press("Meta+j");
+});
+
+journey("tutor chats: a message sent while a picked chat is still opening goes into that chat, after its turns (F-new-send-while-opening)", async (page) => {
+  const reply = (text: string, title: string) => JSON.stringify({ reply: text, citations: [], general: false, hint: false, exercise: null, card: null, title, ai: { vendor: "claude", model: "mock", prompt_version: "tutor@12" } });
+  await page.route(/\/ore$/, async (route) => {
+    const body = route.request().postData() ?? "";
+    if (route.request().method() !== "POST" || !body.includes('"tutor",')) return route.fallback();
+    const message = JSON.parse(body).args[1] as string;
+    await route.fulfill({ contentType: "application/json", body: message.startsWith("Gaps") ? reply("Gaps let forgetting start.", "Spacing gaps") : reply("Noted.", "Other") });
+  });
+  try {
+    await page.keyboard.press("Meta+j");
+    const tutor = page.getByRole("complementary", { name: "Tutor" });
+    const field = page.getByRole("textbox", { name: "Message the tutor" });
+    const fresh = tutor.getByRole("button", { name: "New chat" });
+    if (await fresh.isEnabled()) await fresh.click();
+    await field.fill("Gaps: why space reviews out?");
+    await page.keyboard.press("Enter");
+    await tutor.getByText("Gaps let forgetting start.").waitFor();
+    await fresh.click();
+    await page.evaluate(() => ((window as unknown as { __ORE_SLOW: Record<string, number> }).__ORE_SLOW = { chat: 1500 }));
+    await tutor.getByRole("button", { name: /^Chats/ }).click();
+    const list = page.locator(".tutor-chats");
+    await list.locator("[cmdk-item]", { hasText: "Spacing gaps" }).first().click();
+    await field.fill("And how long a gap?");
+    await page.keyboard.press("Enter");
+    await page.evaluate(() => ((window as unknown as { __ORE_SLOW: Record<string, number> }).__ORE_SLOW = {}));
+    await tutor.getByText("Gaps let forgetting start.").waitFor();
+    await until("the follow-up shows in the chat he picked, after its turns", async () => /Gaps let forgetting start[\s\S]*And how long a gap\?/.test(await tutor.innerText()), 6000);
+    await until("it is saved in that chat", async () => {
+      const chats = (await ore("chat")) as { id: string; title: string }[];
+      const mine = chats.filter((c) => c.title === "Spacing gaps");
+      if (mine.length !== 1) return false;
+      const c = (await ore("chat", mine[0]!.id)) as { turns: { message: string }[] };
+      return c.turns.map((t) => t.message).join("|") === "Gaps: why space reviews out?|And how long a gap?";
+    });
+  } finally {
+    await page.unroute(/\/ore$/);
+  }
 });
 
 journey("tutor chats menu: Esc gives focus back to the chat's title, a click outside goes where it lands, a picked chat puts it in the field (ChatGPT, Claude)", async (page) => {

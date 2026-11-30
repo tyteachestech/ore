@@ -137,6 +137,8 @@ export function useTutorChat(notify: Notify) {
   const setMeta = (m: { id: string; title: string } | null) => setMetaState((metaNow.current = m));
   // Turns whose reply is on its way in this run of the app (a turn saved with none was cut off by a quit).
   const flying = useRef(new Set<string>());
+  // A saved chat being read to open: what is asked meanwhile waits for it.
+  const opening = useRef<Promise<void> | null>(null);
   // One write at a time, in order, so a reply never lands under an older copy of its chat.
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   // Reads of a saved chat wait their turn too, so none reads a copy older than a write already asked for.
@@ -259,6 +261,7 @@ export function useTutorChat(notify: Notify) {
   /** Adds his message to the thread and asks. `page` is the page's own context beyond the @s (the skill page
    *  he is on, D191): it goes with this message only, never carried, and once even if he @s it too. */
   const ask = (turn: Omit<TutorTurn, "id" | "pointed">, page: Mention[] = []) => {
+    if (opening.current) return void opening.current.then(() => ask(turn, page));
     if (turn.mentions?.length) setCarry(turn.mentions);
     const pointed = pointedAt(carryNow.current, page);
     const t: TutorTurn = { ...turn, ...(pointed.length ? { pointed } : {}), id: turnId() };
@@ -372,6 +375,10 @@ export function useTutorChat(notify: Notify) {
   const open = async (id: string) => {
     if (metaNow.current?.id === id || !(await savedFirst())) return;
     unqueue();
+    // A message he sends while it opens waits for it, and goes into it after its turns, never into a chat of its own
+    // that the opened one then covers (F-new-send-while-opening).
+    let opened = () => {};
+    const wait = (opening.current = new Promise<void>((ok) => (opened = ok)));
     try {
       const c = await serial(() => ore<SavedChat & { root?: string }>("chat", id));
       if (c.root) libraryRoot = c.root;
@@ -381,6 +388,9 @@ export function useTutorChat(notify: Notify) {
       setDraft((d) => ({ ...d, cases: undefined }));
     } catch (e) {
       notify(errorText(e, "open that chat"), "error");
+    } finally {
+      if (opening.current === wait) opening.current = null;
+      opened();
     }
   };
   /** Deletes a saved chat; Undo puts it back where it was in the list (and on screen, if it was open). */
@@ -731,6 +741,9 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
       className={`tutor${docked ? "" : " float"}${dragging ? " dragging" : ""}`}
       aria-label="Tutor"
       style={docked ? { width } : undefined}
+      // A press anywhere here clears the source's selection before its click lands: the words are held first, so
+      // the Selected chip's × is still there to be clicked, and what it leaves out stays out (F-new-selected-x-focus).
+      onPointerDownCapture={() => selection && hold()}
       onKeyDown={(e) => {
         if (e.key === "Escape" && !escTaken(e.nativeEvent)) {
           e.preventDefault();

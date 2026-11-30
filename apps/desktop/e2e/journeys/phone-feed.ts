@@ -136,6 +136,18 @@ journey("phone Feed: swipe right marks a post read, swipe left keeps it for Late
   if ((await post(page, "Spacing in practice").locator("small").textContent()) !== "Yesterday") throw new Error("a By feed row repeats its feed's name");
 }, "phone");
 
+journey("phone Feed: unfollowing the last feed keeps what he kept for Later in reach: the view button stays and Later lists it (D385, F-new-later-no-feeds)", async (page) => {
+  await blog(page, ["Spacing in practice", "A week of recall"]);
+  await follow(page);
+  await swipeRow(page, post(page, "A week of recall").locator("button"), "left");
+  await page.getByText("Kept it for later").first().waitFor();
+  await press(page, post(page, "Spacing in practice").locator("button"));
+  await tap(page, page.getByRole("menuitem", { name: "Unfollow Field Notes" }));
+  await page.locator(".phone-feed-empty").waitFor();
+  await view(page, "Later");
+  await until("Later still lists the post kept for later", async () => (await titles(page)).join("|") === "A week of recall");
+}, "phone");
+
 journey("phone Feed: Mute words in a feed, from a post's long press, hides its posts with the word; Remove brings them back; pulling the list down checks for new posts", async (page) => {
   const reads = await blog(page, ["Spacing in practice", "Sponsor: a new notes app", "A week of recall"]);
   await follow(page);
