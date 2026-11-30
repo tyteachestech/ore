@@ -1,4 +1,4 @@
-import { constants, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync } from "node:fs";
+import { constants, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 import { parseFrontmatter, stringifyFrontmatter } from "./frontmatter.ts";
@@ -171,7 +171,18 @@ export interface NewItem {
 export type Asset = { name: string; data: Uint8Array };
 
 /** How many words a text holds: what a list says is left to read of a source. */
-export const wordCount = (s: string) => s.split(/\s+/).filter(Boolean).length;
+/** Runs of non-space, as `s.split(/\s+/).filter(Boolean).length` counts them, without building the words: every
+ *  list read counts every source, and the split was half of `ore ls` at 1,900 sources (F932). */
+export function wordCount(s: string): number {
+  let n = 0, inWord = false;
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    const space = c <= 32 ? c === 32 || (c >= 9 && c <= 13) : c >= 0xa0 && (c === 0xa0 || c === 0x1680 || (c >= 0x2000 && c <= 0x200a) || c === 0x2028 || c === 0x2029 || c === 0x202f || c === 0x205f || c === 0x3000 || c === 0xfeff);
+    if (!space && !inWord) n++;
+    inWord = !space;
+  }
+  return n;
+}
 
 /** A title as one line: a PDF's metadata or a pasted rename can carry line breaks and runs of spaces. */
 const oneLine = (title: string) => title.replace(/\s+/g, " ").trim();
@@ -230,11 +241,31 @@ export function writeSource(dir: string, source: NonNullable<NewItem["source"]>)
   renameSync(`${to}.part`, to);
 }
 
+/** Each doc.md as last parsed, kept while the file is the same one (its time, size and, on disk, its inode: a save
+ *  replaces the file). One command reads every source several times over (the lists, the index, the queue), and
+ *  the iPhone runs every command in one process, where parsing 1,900 sources' frontmatter again was most of each
+ *  command's wait (F931). The meta is shared between reads: change a copy (`{ ...meta }`), never it; under
+ *  `bun test` it is frozen, so a change in place fails there. */
+const parsed = new Map<string, { stamp: string; meta: ItemMeta; body: string }>();
+const frozen = <T>(v: T): T => {
+  if (v && typeof v === "object" && !Object.isFrozen(v)) {
+    Object.freeze(v);
+    for (const x of Object.values(v)) frozen(x);
+  }
+  return v;
+};
+
 export function readItemDir(dir: string): Item {
   const docPath = join(dir, "doc.md");
-  const { data, body } = parseFrontmatter(readFileSync(docPath, "utf8"));
-  const meta = parseItemMeta(data);
-  return { meta, body, dir, docPath };
+  const s = statSync(docPath);
+  const stamp = `${s.mtimeMs}:${s.size}:${(s as { ino?: number }).ino ?? ""}`;
+  let hit = parsed.get(docPath);
+  if (hit?.stamp !== stamp) {
+    const { data, body } = parseFrontmatter(readFileSync(docPath, "utf8"));
+    const meta = parseItemMeta(data);
+    parsed.set(docPath, (hit = { stamp, meta: process.env.NODE_ENV === "test" ? frozen(meta) : meta, body }));
+  }
+  return { meta: hit.meta, body: hit.body, dir, docPath };
 }
 
 /** Reads each file, leaving out one that won't parse (a hand edit, a sync conflict) instead of failing
@@ -325,7 +356,8 @@ export function allItems(lib: Library, opts: { preview?: boolean } = {}): Item[]
 export async function updateItemMeta(lib: Library, id: string, patch: (m: ItemMeta) => ItemMeta): Promise<ItemMeta> {
   return withLock(paths.lock(lib), () => {
     const item = findItem(lib, id);
-    const next = parseItemMeta(patch(item.meta));
+    // A copy: a patch may change what it is handed in place, and the meta read is shared (`readItemDir`).
+    const next = parseItemMeta(patch(structuredClone(item.meta)));
     writeAtomic(item.docPath, stringifyFrontmatter(next, item.body));
     return next;
   });

@@ -221,6 +221,7 @@ export class LibraryIndex {
    *  their snippet is empty. `within`: only these sources, in this order (the list's rows, as it shows
    *  them), so the ones it shows first are the ones with a snippet. */
   search(query: string, limit = 20, bySource = false, within?: string[]): SearchHit[] {
+    if (searchLater(this.db)) buildSearch(this.db, this.lib);
     // FTS5 drops "+" and "#" from words, so "c++" would find every word starting with c. A term that ends
     // in them ("c++", "c#", "f#") asks the index for the bare word and keeps only rows that spell it out.
     const terms = query.normalize("NFC").match(/[\p{L}\p{M}\p{N}_]+[+#]*/gu) ?? [];
@@ -278,6 +279,7 @@ export class LibraryIndex {
 
   /** Sources whose title or text holds any of these word stems, best first (Ask your library). */
   sourcesMatching(stems: string[], limit: number): string[] {
+    if (searchLater(this.db)) buildSearch(this.db, this.lib);
     const match = stems.map((t) => `"${t.replace(/"/g, "")}"*`).join(" OR ");
     return this.db
       .query<{ item: string }, [string, number]>("select item from fts where fts match ? and kind = 'item' order by bm25(fts, 0, 0, 0, 5, 1) * (case when item in (select id from items where archived = 1) then 0.5 else 1 end) limit ?")
@@ -361,15 +363,26 @@ function addFts(db: Database, [kind, ref, item, title, body]: [string, string, s
   db.run("insert into fts values (?, ?, ?, ?, ?, ?)", [kind, ref, item, t, b, spacedRuns(`${t}\n${b}`)]);
 }
 
-function indexFile(db: Database, lib: Library, f: FileStat): void {
+/** `part`: the file's rows (what the lists and the queue read), its search rows, or both (`SEARCH_LATER`). */
+function indexFile(db: Database, lib: Library, f: Pick<FileStat, "path" | "kind">, part: "rows" | "search" | "both" = "both"): void {
   const dir = dirname(f.path);
+  const rows = part !== "search", search = part !== "rows";
   if (f.kind === "doc") {
     const item = readItemDir(dir);
     const m = item.meta;
-    db.run("insert or replace into items values (?,?,?,?,?,?,?,?,?,?,?)", [
+    if (rows) db.run("insert or replace into items values (?,?,?,?,?,?,?,?,?,?,?)", [
       m.id, relative(lib.root, f.path), m.title, m.type, m.status, JSON.stringify(m.skills), JSON.stringify(m.topics), m.finished_at ?? null, m.enriched_at ?? null, m.archived_at ? 1 : 0, m.priority ?? null,
     ]);
-    addFts(db, ["item", m.id, m.id, m.title, item.body]);
+    if (search) addFts(db, ["item", m.id, m.id, m.title, item.body]);
+  } else if (f.kind === "card") {
+    const c = readCardFile(f.path);
+    const m = c.meta;
+    if (rows) db.run("insert or replace into cards values (?,?,?,?,?,?,?,?,?,?,?,?)", [
+      m.id, relative(lib.root, f.path), m.kind, m.state, m.item, m.annotation ?? null, m.from === "notes" ? 1 : 0, m.content_type, JSON.stringify(m.skills), JSON.stringify(m.topics), c.question, m.created,
+    ]);
+    if (search) addFts(db, ["card", m.id, m.item, c.question, [c.answer, ...c.rubric].join("\n")]);
+  } else if (!search) {
+    // Everything else is search rows only.
   } else if (f.kind === "ann") {
     const item = readItemDir(dir);
     for (const a of readAnnotations(item)) {
@@ -382,18 +395,30 @@ function indexFile(db: Database, lib: Library, f: FileStat): void {
     const id = basename(dir);
     const name = loadSkills(lib).skills.find((s) => s.id === id)?.name ?? id;
     addFts(db, ["skill-notes", id, null, `Notes: ${name}`, readFileSync(f.path, "utf8")]);
-  } else if (f.kind === "card") {
-    const c = readCardFile(f.path);
-    const m = c.meta;
-    db.run("insert or replace into cards values (?,?,?,?,?,?,?,?,?,?,?,?)", [
-      m.id, relative(lib.root, f.path), m.kind, m.state, m.item, m.annotation ?? null, m.from === "notes" ? 1 : 0, m.content_type, JSON.stringify(m.skills), JSON.stringify(m.topics), c.question, m.created,
-    ]);
-    addFts(db, ["card", m.id, m.item, c.question, [c.answer, ...c.rubric].join("\n")]);
   } else if (f.kind === "topic") {
     const { data, body } = parseFrontmatter<{ name?: string; aliases?: string[] }>(readFileSync(f.path, "utf8"));
     const slug = f.path.split("/").pop()!.replace(/\.md$/, "");
     addFts(db, ["topic", slug, null, data.name ?? slug, [...(data.aliases ?? []), body].join("\n")]);
   }
+}
+
+/** Search rows built at the first search instead of with the index (`ORE_SEARCH_LATER`, set by the iPhone app,
+ *  apps/desktop/src/phone/core.ts). The phone keeps its index in memory, so every launch builds it whole, and the
+ *  search rows were most of that wait: 2.5 s of a 5 s launch at 1,900 sources, before Home could draw (F931). A
+ *  first build with it set writes only the rows the lists and the queue read and marks the index (`meta.fts`);
+ *  the first search fills the search rows from the files the index knows. Reopen if the first search's own wait
+ *  is felt on a real library: build them in slices after the first screen instead. */
+const SEARCH_LATER = "later";
+const searchLater = (db: Database) => db.query<{ value: string }, []>("select value from meta where key = 'fts'").get()?.value === SEARCH_LATER;
+function buildSearch(db: Database, lib: Library): void {
+  db.transaction(() => {
+    db.run("delete from fts");
+    for (const f of db.query<{ path: string; kind: FileKind }, []>("select path, kind from files").all()) {
+      // One that can't be read has no rows either: the sync that indexed it said so (`ore doctor`).
+      try { indexFile(db, lib, f, "search"); } catch (e) { if (corruptIndex(e)) throw e; }
+    }
+    db.run("delete from meta where key = 'fts'");
+  })();
 }
 
 /** `idOf`: a source folder's id, from its name or, for a folder renamed in Finder, from its doc.md. */
@@ -488,12 +513,14 @@ function syncIndexOnce(lib: Library): { index: LibraryIndex; report: SyncReport 
         // An empty index has no rows to drop, and each drop scans the whole search table: on a first build they cost
         // most of its time (F84).
         const fresh = !db.query("select 1 where exists (select 1 from fts) or exists (select 1 from items) or exists (select 1 from cards)").get();
+        if (fresh) db.run(process.env.ORE_SEARCH_LATER ? `insert or replace into meta values ('fts', '${SEARCH_LATER}')` : "delete from meta where key = 'fts'");
+        const part = searchLater(db) ? "rows" : "both";
         for (const f of changed) {
           // Otherwise always, not only for files this process saw before: several `ore` processes sync at once (the
           // app's launch), and one that read the files table before another committed would index a file twice.
           if (!fresh) dropFile(db, lib, f.path, f.kind, idOf);
           try {
-            indexFile(db, lib, f);
+            indexFile(db, lib, f, part);
           } catch (e) {
             if (corruptIndex(e)) throw e;
             report.errors.push({ path: relative(lib.root, f.path), error: errorLine(e) });

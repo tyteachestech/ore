@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { Window } from "happy-dom";
 
 const w = new Window();
-for (const k of ["document", "HTMLElement", "Node", "localStorage"] as const) (globalThis as Record<string, unknown>)[k] = (w as unknown as Record<string, unknown>)[k];
+for (const k of ["document", "HTMLElement", "Element", "Range", "Node", "localStorage"] as const) (globalThis as Record<string, unknown>)[k] = (w as unknown as Record<string, unknown>)[k];
 const { DEFAULT_SIZE, placeOf, placeAt, toPlace, readingNow, setSpacing, SIZES, stepSize } = await import("../src/reading");
 
 describe("reading page", () => {

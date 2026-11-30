@@ -1,6 +1,7 @@
 // DOM half of highlight mapping. Markdown interpretation lives in core for every caller.
 import { MATH, plainSkeleton, skipped, sourceSkeleton, type Skeleton } from "../../../packages/core/src/text-map";
 export { passageText, plainSkeleton, sourceSkeleton, type Skeleton } from "../../../packages/core/src/text-map";
+import { SLICE } from "./slabs";
 
 /** A rendered formula: KaTeX's drawing, or its error showing the TeX it could not draw. */
 const MATH_EL = ".katex, .katex-error";
@@ -247,7 +248,7 @@ export const holderOf = (ranges: Map<string, Range>, r: Range): [string, Range] 
   innermost([...ranges].filter(([, h]) => h.compareBoundaryPoints(Range.START_TO_START, r) <= 0 && h.compareBoundaryPoints(Range.END_TO_END, r) >= 0));
 
 /** Splits a long Markdown body at blank lines (outside code fences) so a book renders in slices. */
-export function chunks(md: string, size = 12000): string[] {
+export function chunks(md: string, size = SLICE): string[] {
   const out: string[] = [];
   let cur: string[] = [];
   let len = 0;

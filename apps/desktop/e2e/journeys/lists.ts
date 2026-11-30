@@ -1361,13 +1361,19 @@ journey("list: an archive whose save hangs never freezes the list; a read starte
   await row.click({ button: "right" });
   await page.getByRole("menuitem", { name: /^Archive/ }).click();
   await until("the row leaves at once", async () => !(await row.isVisible()));
-  // Added outside the app while the archive's answer hangs: opening a source reads the list again.
+  // Added outside the app while the archive's answer hangs: coming back to Ore after a while away reads the lists
+  // again (opening a source no longer does: it reads that source's row, F932).
   const made = (await fetch(`http://localhost:${BRIDGE}/ore`, { method: "POST", body: JSON.stringify({ args: ["add", "--stdin", "--no-enrich"], stdin: "# Added while a save hangs\n\nThe list still reads." }) }).then((r) => r.json())) as { id: string };
   try {
-    await page.locator(".list .row .title").filter({ hasText: TESTING }).first().click();
-    await page.locator(".doc-head").filter({ hasText: TESTING }).waitFor();
-    await page.waitForTimeout(1200);
-    await page.keyboard.press("Escape");
+    await page.evaluate(() => void dispatchEvent(new Event("blur")));
+    await page.waitForTimeout(100);
+    // Ten seconds away count as an absence (App.tsx): the clock says so for the moment he is back.
+    await page.evaluate(() => {
+      const now = Date.now;
+      Date.now = () => now() + 11_000;
+      dispatchEvent(new Event("focus"));
+      Date.now = now;
+    });
     await page.locator(".list .row").filter({ hasText: "Added while a save hangs" }).first().waitFor({ timeout: 4000 });
     if (await row.isVisible()) throw new Error("the archived row came back while its save hung");
   } finally {
