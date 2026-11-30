@@ -147,7 +147,10 @@ journey("review: at a session's end the cart tips its ore into the ring and leav
   const after = await page.evaluate(() => ({ mole: !!document.querySelector(".review-mole .mole"), on: document.querySelectorAll(".review-end .end-ring > .ring .dot-ring .on").length, waiting: document.querySelectorAll(".review-cut > span[data-wait]").length, ore: document.querySelectorAll(".cart-ore").length }));
   if (!after.mole || after.waiting || after.ore || after.on < first.on) throw new Error(`the end screen didn't settle: ${JSON.stringify({ first, after })}`);
   // Its sounds (D277): the cart's roll if it came, the jingle as the ring fills, the mole's pop as he comes up.
-  await until("the end screen's sounds played in order", async () => (await endSounds()) === (first.cart ? "cart done pop" : "done pop"));
+  // A timeout says what was heard: without it a red run could not say which sound was missing (F-new-end-sounds-ci).
+  await until("the end screen's sounds played in order", async () => (await endSounds()) === (first.cart ? "cart done pop" : "done pop")).catch(async (e: Error) => {
+    throw new Error(`${e.message}: heard “${await endSounds()}”, ${JSON.stringify({ first, after })}`);
+  });
   await back();
   // Reduce Motion: the same screen, at once, with no cart.
   await page.emulateMedia({ reducedMotion: "reduce" });
