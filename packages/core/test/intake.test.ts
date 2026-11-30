@@ -3701,8 +3701,8 @@ test("feed intake resolves inherited and element xml:base for posts, site and pi
   expect(parsed.title).toBe("Ore feed fixture");
   expect(parsed.site).toBe("https://site.example.test/learn/index");
   expect(parsed.posts).toEqual([
-    { title: "Lesson one", author: "Ada", published: "2026-11-20T12:00:00.000Z", url: "https://site.example.test/learn/articles/one", image: "https://site.example.test/learn/images/diagram.png" },
-    { title: "Lesson two", author: undefined, published: undefined, url: "https://site.example.test/learn/two", image: "https://site.example.test/learn/pictures/two.png" },
+    { title: "Lesson one", author: "Ada", published: "2026-11-20T12:00:00.000Z", url: "https://site.example.test/learn/articles/one", image: "https://site.example.test/learn/images/diagram.png", summary: "Opening words Closing words" },
+    { title: "Lesson two", author: undefined, published: undefined, url: "https://site.example.test/learn/two", image: "https://site.example.test/learn/pictures/two.png", summary: undefined },
   ]);
 });
 

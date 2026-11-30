@@ -1,4 +1,4 @@
-import { Archive, ArrowClockwise, BookOpenText, Circle, ArrowCounterClockwise, ArrowDown, ArrowLeft, ArrowRight, ArrowSquareOut, ArrowUp, ChatCircleDots, Check, Copy, Eraser, Eye, EyeSlash, Folder, Globe, Headphones, Keyboard, LinkSimple, MagnifyingGlass, NotePencil, Paperclip, Path, PencilSimple, Pin, Play, Plus, Quotes, Rss, Scissors, Signpost, Stack, Target, TextAlignLeft, Trash, User, X, type Icon } from "./icons";
+import { Archive, ArrowClockwise, BookOpenText, Circle, Clock, ArrowCounterClockwise, ArrowDown, ArrowLeft, ArrowRight, ArrowSquareOut, ArrowUp, ChatCircleDots, Check, Copy, Eraser, Eye, EyeSlash, Folder, Globe, Headphones, Keyboard, LinkSimple, MagnifyingGlass, NotePencil, Paperclip, Path, PencilSimple, Pin, Play, Plus, Quotes, Rss, Scissors, Signpost, Stack, Target, TextAlignLeft, Trash, User, X, type Icon } from "./icons";
 import { PixelBook, PixelGem, PixelPage, PixelQuestion, PixelTry } from "./PixelIcon";
 import type { MenuAction } from "./Menu";
 
@@ -65,7 +65,9 @@ const BY_ID: Record<string, Icon> = {
   unarchive: ArrowCounterClockwise,
   delete: Trash,
   read: Check,
+  "read-later": Clock,
   follow: Rss,
+  mute: EyeSlash,
   unfollow: X,
   new: Plus,
   "new-skill": Plus,

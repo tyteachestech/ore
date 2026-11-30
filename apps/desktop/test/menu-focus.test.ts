@@ -12,6 +12,7 @@ const HANDLERS: Record<string, string> = {
   "Menu.tsx DropdownMenu.Content popover menu-list": "`closed`, as the right-click menu (`keepFocusNear` after a pick); a hover-only ⋯ (which can't hold focus) gives it to its row (`focusRow`)",
   "Skills.tsx Popover.Content popover menu skill-picker": "to `returnFocus` when the caller passes one (the field it was opened from), else Radix's default, its trigger",
   "FilterBar.tsx Popover.Content popover menu filter-menu": "to the search field (`back`) after Esc or a pick, so typing and ⌫ carry on there; a click elsewhere keeps the focus it gave (Radix's default)",
+  "Feed.tsx Popover.Content popover menu mute-words": "a feed's mute words, opened from a menu item and anchored to a place on screen, with no trigger: closing it gives focus to the Feed's list (`onClose`), where the arrows carry on",
   "Peek.tsx Popover.Content popover peek": "nowhere new: a hover preview that never takes focus (onOpenAutoFocus is cancelled too), so there is nothing to give back",
   "draw/Editor.tsx Popover.Content popover draw-colour": "to the diagram itself (onDone, tintDone), where its keys work, not to the swatch",
   "editor/SelectionBar.tsx useToNote": "Esc puts it back in the note, on the words (Notion); a pick puts it there itself; a press outside leaves it where it landed",
