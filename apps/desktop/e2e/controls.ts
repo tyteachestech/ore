@@ -111,22 +111,35 @@ export function sweep(phone: boolean) {
   };
   const opacity = (el: Element) => { let o = 1; for (let a: Element | null = el; a && a !== document.body; a = a.parentElement) o *= Number(getComputedStyle(a).opacity); return o; };
 
-  // Cut only for a moment is a screen on its way in or out: twice on CI the sweep caught Review in the last frames of
-  // its slide, its animation no longer counted as running (F951). So a cut control is a finding only if it is still
-  // cut, where it was, once any slide (300 ms, `--t-4`) has had time to end; on the timers the page had before a
-  // journey faked its clock. The journey's last check takes what is still waiting as it stands then.
-  const wait = window.setTimeout.bind(window);
-  const cut = new Map<Element, DOMRect>();
-  const confirm = (el: Element) => {
-    const was = cut.get(el);
-    if (!was || !cut.delete(el) || !el.isConnected) return;
-    const b = el.getBoundingClientRect();
-    if (Math.abs(b.left - was.left) < 1 && Math.abs(b.right - was.right) < 1) add("off screen", el, `it runs from ${Math.round(b.left)} to ${Math.round(b.right)} on a ${innerWidth} px screen`);
+  // Cut by the side of the screen itself, and his to tap there: the box it runs over, or null. Not cut by a strip that
+  // scrolls sideways (which clips it first), nor a page pushed aside under the open drawer.
+  const offScreen = (el: Element) => {
+    if (!live(el) || moving(el)) return null;
+    const { b, v } = seen(el);
+    if (v.bottom - v.top < 1 || v.right - v.left < 1) return null;
+    for (let a = el.parentElement; a; a = a.parentElement) if (a.scrollWidth > a.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(a).overflowX)) return null;
+    const t = document.elementFromPoint((v.left + v.right) / 2, (v.top + v.bottom) / 2);
+    if (!t || !(el.contains(t) || t.closest(CONTROLS) === el)) return null;
+    return (b.left < -1 && v.left <= 0.5 && b.right > 1) || (b.right > innerWidth + 1 && v.right >= innerWidth - 0.5 && b.left < innerWidth - 1) ? b : null;
   };
-  const stillCut = (el: Element, b: DOMRect) => {
-    if (cut.has(el)) return;
-    cut.set(el, b);
-    wait(() => confirm(el), 400);
+  // Cut for a moment is a screen on its way in or out: twice on CI the sweep caught Review in the last frames of its
+  // slide over Today, its animation no longer counted as running (F951). So a cut control is a finding only if it is
+  // still cut once any slide (300 ms, `--t-4`) has had time to end. Timed by an animation, which runs on real time: a
+  // journey's faked clock fires the page's timers early (fastForward) or never (pause). On a dot of its own, unseen,
+  // outside <body>: WebKit never ends an animation with nothing to draw.
+  const later = (ms: number) => {
+    const dot = document.documentElement.appendChild(document.createElement("i"));
+    dot.style.cssText = "position: fixed; left: 0; top: 0; width: 1px; height: 1px; opacity: 0; pointer-events: none";
+    return dot.animate([{ opacity: 0 }, { opacity: 0 }], ms).finished.then(() => dot.remove());
+  };
+  const cut = new Map<Element, Promise<void>>();
+  const stillCut = (el: Element) => {
+    if (!cut.has(el))
+      cut.set(el, later(400).then(() => {
+        cut.delete(el);
+        const b = el.isConnected && offScreen(el);
+        if (b) add("off screen", el, `it runs from ${Math.round(b.left)} to ${Math.round(b.right)} on a ${innerWidth} px screen`);
+      }));
   };
 
   const look = () => {
@@ -143,11 +156,7 @@ export function sweep(phone: boolean) {
         if (px < 16) add("zoom field", el, `its text is ${px} px, under 16: iOS zooms the page when it takes the keyboard`);
       }
       if (inText) continue;
-      // Cut by the side of the screen itself, not by a strip that scrolls sideways (which clips it first).
-      const strip = (() => { for (let a = el.parentElement; a; a = a.parentElement) if (a.scrollWidth > a.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(a).overflowX)) return true; return false; })();
-// Cut by the screen and still his to tap there: a page pushed aside under the open drawer is neither.
-      const tappable = () => { const t = document.elementFromPoint((v.left + v.right) / 2, (v.top + v.bottom) / 2); return !!t && (el.contains(t) || t.closest(CONTROLS) === el); };
-      if (!strip && tappable() && ((b.left < -1 && v.left <= 0.5 && b.right > 1) || (b.right > innerWidth + 1 && v.right >= innerWidth - 0.5 && b.left < innerWidth - 1))) stillCut(el, b);
+      if (offScreen(el)) stillCut(el);
       if (!whole) continue;
       if (opacity(el) < 0.05) { add("unseen", el, "it takes a tap but is drawn at no opacity (shown on hover on the Mac?)"); continue; }
       const t = touch(el);
@@ -222,7 +231,13 @@ export function sweep(phone: boolean) {
   addEventListener("DOMContentLoaded", () => new MutationObserver(queue).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "hidden", "data-state", "aria-hidden", "open"] }));
   addEventListener("focusin", queue, true);
   addEventListener("resize", queue);
-  (window as unknown as { __controlsCheck: () => string[] }).__controlsCheck = () => { look(); ring(); for (const el of [...cut.keys()]) confirm(el); return [...found.values()]; };
+  // The journey's last look: a control cut now is looked at again once a slide would have ended, as any other is.
+  (window as unknown as { __controlsCheck: () => Promise<string[]> }).__controlsCheck = async () => {
+    look();
+    ring();
+    await Promise.all(cut.values());
+    return [...found.values()];
+  };
 }
 
 /** The script a journey's page starts with. */

@@ -1040,7 +1040,7 @@ export async function run() {
         if (broke.length) throw new Error(broke.join("; "));
         // The every-control sweep (controls.ts): what it saw on any screen this journey passed through.
         // A sweep that throws or was never installed fails the journey: swallowed, every journey would pass unchecked.
-        const controls = (await page.evaluate(() => (window as unknown as { __controlsCheck: () => string[] }).__controlsCheck()))
+        const controls = (await page.evaluate(() => (window as unknown as { __controlsCheck: () => Promise<string[]> }).__controlsCheck()))
           .filter((f) => !KNOWN.some(([rule, part]) => f.startsWith(rule + ":") && f.includes(part)));
         if (process.env.ORE_E2E_SURVEY) appendFileSync(process.env.ORE_E2E_SURVEY, controls.map((c) => `${engine}\t${c}\t${name}\n`).join(""));
         else if (controls.length) throw new Error(`the every-control sweep (e2e/controls.ts): ${controls.join("; ")}`);
