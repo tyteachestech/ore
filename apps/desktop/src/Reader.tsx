@@ -3639,14 +3639,18 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const audiobook = async () => {
     if (!doc) return;
     const d = doc;
+    const replacing = !!audio?.book;
     try {
       const paths = await pickAudiobook();
       if (!paths) return;
       // Minutes pass here, and he may be in another source by then: the book reads itself again (`useAudiobookChanged`).
       // Its own step on ⌘Z: Undo takes the audiobook away (kept aside, as Remove does) and Redo puts it back, never the
-      // change before it (F-new-audiobook-undo). Worded from the add's end, minutes later, so not a `change()`.
+      // change before it (F-new-audiobook-undo). Worded from the add's end, so not a `change()`; and not `whileOut`,
+      // which would hold every ⌘Z for the minutes the Mac listens (as a page's text, D219, isn't). A recording that
+      // replaced another has no Undo: the one it replaced is already the one kept aside, and taking the new one away
+      // would drop it for good.
       const step = (flag: string) => () => ore("audiobook", d.id, flag).then(() => audiobookChanged(d.id));
-      if (await addAudiobook(d.id, paths)) p.notify(`“${d.title}” plays with its audiobook`, "info", step("--remove"), step("--restore"));
+      if (await addAudiobook(d.id, paths)) p.notify(`“${d.title}” plays with its audiobook`, "info", ...(replacing ? [] : [step("--remove"), step("--restore")]));
     } catch (e) {
       p.notify(errorText(e), "error");
     }
