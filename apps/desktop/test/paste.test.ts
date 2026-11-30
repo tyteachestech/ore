@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { addArgs, copiedEntry, copiedWhat, dropPoint, entries, fileKind, imageExt, manyAdded, noteImage, pastedHtml, withHtml } from "../src/paste";
+import { addArgs, copiedEntry, copiedWhat, dropPoint, entries, fileKind, imageExt, isFeedList, manyAdded, noteImage, pastedHtml, withHtml } from "../src/paste";
 
 test("a list's toast counts only what went in", () => {
   expect(manyAdded(3, 0)).toBe("Added 3 sources");
@@ -120,4 +120,12 @@ test("files picked into a box that has text go in as files, the text as its own 
   ]);
   // A path he typed himself in a note stays part of it.
   expect(entries(value)).toEqual([{ kind: "text", text: value }]);
+});
+
+test("an OPML file is a feed list: dropped or picked, its feeds are followed, never added as a source", () => {
+  expect(fileKind("/Users/t/Downloads/folo.opml")).toBe("feeds");
+  expect(entries("/Users/t/Downloads/folo.opml")).toEqual([{ kind: "file", path: "/Users/t/Downloads/folo.opml" }]);
+  expect(isFeedList({ kind: "file", path: "/a/Subscriptions.OPML" })).toBe(true);
+  expect(isFeedList({ kind: "file", path: "/a/notes.md" })).toBe(false);
+  expect(copiedWhat({ kind: "file", path: "/a/folo.opml" })).toBe("feed list");
 });
