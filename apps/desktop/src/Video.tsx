@@ -259,10 +259,23 @@ export function useYouTube(video: string | undefined, id: string): Player {
   return { frame, src, ready, playing, started, ended, error, blocked, duration, rate, elapsed, time, toggle, play, seek, skip, setRate };
 }
 
+/** A book's audio in many files (docs/design/audiobook-sync.md): each file's start on the one timeline its words
+ *  are timed on, and that timeline's length. */
+export type Parts = { files: { file: string; at: number }[]; length: number };
+/** The part playing at `t` on the timeline. */
+export const partAt = (parts: Parts, t: number) => Math.max(0, parts.files.findLastIndex((f) => f.at <= t));
+/** Where the timeline is when part `n` is `local` seconds in. A part's file runs past its words (closing music,
+ *  silence): the clock waits just short of the next part until the file ends. */
+export const lineTime = (parts: Parts, n: number, local: number) => {
+  const next = parts.files[n + 1]?.at ?? Infinity;
+  return Math.min(parts.files[n]!.at + local, next - 0.01);
+};
+
 /** A kept podcast or recording (D167): the same player as a video's, on the Mac's own audio element, so the
  *  transcript follows it, stamps seek it and the keys drive it as they do a video (D48 to D50). The
- *  position is saved per source and the rate shared with videos. */
-export function useAudio(file: string | undefined, id: string): Player {
+ *  position is saved per source and the rate shared with videos. A book in many files (`parts`) plays them in
+ *  turn as one recording: one clock, one scrubber, one saved place. */
+export function useAudio(file: string | undefined, id: string, parts?: Parts): Player {
   const frame = useRef<HTMLIFrameElement>(null);
   const posKey = `ore.video.${id}`;
   const [start] = useState(() => Math.max(0, Math.floor(Number(load(posKey)) || 0)));
@@ -279,32 +292,72 @@ export function useAudio(file: string | undefined, id: string): Player {
   const moved = useRef(false);
   /** Bumped by Try again: the file is asked for once more, on a new element. */
   const [attempt, setAttempt] = useState(0);
+  const line = useRef(parts);
+  line.current = parts;
+  /** The recording's clock and its seek, as the element of the moment gives them (a book's parts share one element,
+   *  so the part after one that ended plays without a new click: WebKit lets a started element go on). */
+  const now = useRef<(() => number) | null>(null);
+  const go = useRef<((t: number) => void) | null>(null);
   useEffect(() => {
     if (!file) return;
     moved.current = false;
     setReady(false);
     setError(null); // another file (an episode's kept audio after its address failed) starts clean
-    const a = new Audio(/^(https?:|data:|blob:)/i.test(file) ? file : convertFileSrc(file));
+    const url = (f: string) => (/^(https?:|data:|blob:)/i.test(f) ? f : convertFileSrc(f));
+    // The part playing, and where the part coming in starts and whether it plays at once (the one before ended,
+    // a seek into another): until its file is read, the clock reads `to`.
+    let n = line.current ? partAt(line.current, start) : 0;
+    let coming: { to: number; play: boolean } | null = null;
+    const off = () => line.current?.files[n]?.at ?? 0;
+    const a = new Audio(url(line.current?.files[n]?.file ?? file));
     a.preload = "metadata";
     a.playbackRate = savedRate();
     el.current = a;
+    const total = () => line.current?.length ?? (a.duration || 0);
+    const last = () => !line.current || n >= line.current.files.length - 1;
     // Only once the file is read: before then currentTime is 0, not where he stopped.
     let loaded = false;
-    const persist = () => loaded && save(posKey, String(resumeAt(a.currentTime, a.duration || 0, a.ended)));
+    now.current = () => (coming ? coming.to : !(a.duration || moved.current) ? start : line.current ? lineTime(line.current, n, a.currentTime) : a.currentTime);
+    const persist = () => loaded && save(posKey, String(resumeAt(now.current!(), total(), a.ended && last())));
+    const part = (k: number, to: number, play: boolean) => {
+      n = k;
+      coming = { to, play };
+      a.src = url(line.current!.files[k]!.file);
+      a.playbackRate = savedRate();
+      a.load();
+    };
+    go.current = (t: number) => {
+      const all = line.current;
+      const to = Math.max(0, all ? Math.min(t, all.length) : Math.min(t, a.duration || t));
+      setElapsed(Math.floor(to));
+      if (all && (coming || partAt(all, to) !== n)) part(partAt(all, to), to, coming ? coming.play : !a.paused);
+      else a.currentTime = to - off();
+      if (all || a.duration) save(posKey, String(resumeAt(to, total(), false)));
+    };
     const on: Record<string, () => void> = {
       loadedmetadata: () => {
-        setDuration(a.duration || 0);
-        if (start && start < a.duration && !moved.current) a.currentTime = start;
+        setDuration(total());
+        const local = coming ? coming.to - off() : start && !moved.current ? start - off() : 0;
+        const play = coming?.play;
+        if (local > 0 && local < a.duration) a.currentTime = local;
+        coming = null;
         loaded = true;
         setReady(true);
         setError((e) => (e === -3 ? null : e));
+        if (play) void a.play().catch(() => setPlaying(false));
       },
       play: () => (setPlaying(true), setStarted(true), setEnded(false)),
-      pause: () => (setPlaying(false), persist()),
-      ended: () => (setPlaying(false), setEnded(true), persist()),
-      timeupdate: () => setElapsed(Math.floor(a.currentTime)),
+      // Not between a book's parts: the next one is on its way, and the player never says it stopped.
+      pause: () => !coming && (setPlaying(false), persist()),
+      ended: () => {
+        if (!last()) return part(n + 1, line.current!.files[n + 1]!.at, true);
+        setPlaying(false);
+        setEnded(true);
+        persist();
+      },
+      timeupdate: () => !coming && setElapsed(Math.floor(now.current!())),
       ratechange: () => setRateState(a.playbackRate),
-      error: () => setError(-2),
+      error: () => (setError(-2), setPlaying(false)),
     };
     for (const [k, f] of Object.entries(on)) a.addEventListener(k, f);
     // As a video's: saved every few seconds while it plays, so a quit or crash keeps the place.
@@ -319,25 +372,23 @@ export function useAudio(file: string | undefined, id: string): Player {
       for (const [k, f] of Object.entries(on)) a.removeEventListener(k, f);
       // A file still on its way is let go (after its listeners, so the abort says nothing), so Try again's new
       // element isn't one of two waiting on it.
-      if (!loaded) (a.removeAttribute("src"), a.load());
+      if (!loaded || coming) (a.removeAttribute("src"), a.load());
       el.current = null;
+      now.current = go.current = null;
     };
   }, [file, posKey, start, attempt]);
-  const retry = useCallback(() => setAttempt((n) => n + 1), []);
+  const retry = useCallback(() => setAttempt((x) => x + 1), []);
   // Before the file is read (and no stamp moved it), it is at the saved place, though currentTime says 0.
-  const time = useCallback(() => (el.current && (el.current.duration || moved.current) ? el.current.currentTime : start), [start]);
+  const time = useCallback(() => now.current?.() ?? start, [start]);
   const play = useCallback(() => void el.current?.play().catch(() => {}), []);
   const toggle = useCallback(() => (el.current?.paused ? play() : el.current?.pause()), [play]);
   const seek = useCallback((t: number) => {
-    const a = el.current;
-    if (!a) return;
+    if (!go.current) return;
     moved.current = true;
-    a.currentTime = Math.max(0, Math.min(t, a.duration || t));
-    setElapsed(Math.floor(a.currentTime));
+    go.current(t);
     setStarted(true);
     setEnded(false);
-    if (a.duration) save(posKey, String(resumeAt(a.currentTime, a.duration, false)));
-  }, [posKey]);
+  }, []);
   const skip = useCallback((by: number) => seek(time() + by), [seek, time]);
   const setRate = useCallback((r: number) => {
     const next = clampRate(r);

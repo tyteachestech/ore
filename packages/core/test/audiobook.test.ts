@@ -89,10 +89,10 @@ describe("alignBook", () => {
 describe("attachAudiobook", () => {
   const TEXT = "# The Harbour\n\nThe boats come in at dawn and the gulls follow them home. Old Magnus mends his nets beside the slipway while the kettle sings.\n\n## Evening\n\nBy dusk the harbour is quiet and the lamps are lit along the quay.";
   const cue = (i: number, text: string) => `00:00:${String(i * 5).padStart(2, "0")}.000 --> 00:00:${String(i * 5 + 5).padStart(2, "0")}.000\n${text}\n\n`;
-  const stand = (vtt: string) => {
+  const stand = (vtt: string, then = "") => {
     const dir = mkdtempSync(join(tmpdir(), "ore-tx-"));
     writeFileSync(join(dir, "out.vtt"), vtt);
-    writeFileSync(join(dir, "transcribe"), `#!/bin/sh\necho "progress 1" >&2; cat '${join(dir, "out.vtt")}'\n`);
+    writeFileSync(join(dir, "transcribe"), `#!/bin/sh\necho "progress 1" >&2; cat '${join(dir, "out.vtt")}'; ${then}\n`);
     chmodSync(join(dir, "transcribe"), 0o755);
     return join(dir, "transcribe");
   };
@@ -162,10 +162,10 @@ describe("attachAudiobook", () => {
     const kept = join(findItem(lib, id).dir, "audiobook.m4b");
     await attachAudiobook(lib, id, kept);
     expect(readFileSync(kept).length).toBe(4096);
-    // A folder can't be copied as a file: the copy fails after the listening, and the old recording stays.
-    const dir = join(mkdtempSync(join(tmpdir(), "ore-dir-")), "folder.mp3");
-    mkdirSync(dir);
-    await expect(attachAudiobook(lib, id, dir)).rejects.toThrow();
+    // The file goes missing while it is heard: the copy fails after the listening, and the old recording stays.
+    const gone = recording("mp3");
+    process.env.ORE_TRANSCRIBE = stand(READ, `rm "$1"`);
+    await expect(attachAudiobook(lib, id, gone)).rejects.toThrow();
     expect(readdirSync(findItem(lib, id).dir).filter((f) => /audiobook/.test(f)).sort()).toEqual(["audiobook.m4b", "audiobook.vtt"]);
   });
 
@@ -193,5 +193,97 @@ describe("attachAudiobook", () => {
     writeFileSync(mp3, new Uint8Array(64));
     const episode = await addSource(lib, mp3);
     await expect(attachAudiobook(lib, episode.meta.id, recording())).rejects.toThrow(/already has its own recording/);
+  });
+
+  // A book in many files (one mp3 a chapter): a folder, or the files themselves, attach as one book.
+  describe("in parts", () => {
+    const ONE = "WEBVTT\n\n" + cue(0, "The harbour.") + cue(1, "The boats come in at dawn and the gulls follow them home.") + cue(2, "Old Magnus mends his nets beside the slipway while the kettle sings.");
+    const TWO = "WEBVTT\n\n" + cue(0, "Evening.") + cue(1, "By dusk the harbour is quiet and the lamps are lit along the quay.");
+    /** Hears each file as the transcript named for it, and counts each hearing in `heard.log`. */
+    const standParts = (by: Record<string, string>) => {
+      const dir = mkdtempSync(join(tmpdir(), "ore-tx-"));
+      for (const [name, vtt] of Object.entries(by)) writeFileSync(join(dir, `${name}.vtt`), vtt);
+      writeFileSync(join(dir, "transcribe"), `#!/bin/sh\nn=$(basename "$1")\necho "$n" >> '${join(dir, "heard.log")}'\n[ -f '${dir}'/"$n.vtt" ] || { echo "no speech engine today" >&2; exit 1; }\necho "progress 1" >&2; cat '${dir}'/"$n.vtt"\n`);
+      chmodSync(join(dir, "transcribe"), 0o755);
+      return { bin: join(dir, "transcribe"), heard: () => readFileSync(join(dir, "heard.log"), "utf8").trim().split("\n") };
+    };
+    const folder = () => {
+      const dir = join(mkdtempSync(join(tmpdir(), "ore-parts-")), "The Harbour");
+      mkdirSync(dir);
+      // Named as such folders are: 2 before 10, with a cover and a cue sheet beside them.
+      writeFileSync(join(dir, "The Harbour - 2.mp3"), new Uint8Array(2048).fill(2));
+      writeFileSync(join(dir, "The Harbour - 10.mp3"), new Uint8Array(1024).fill(10));
+      writeFileSync(join(dir, "The Harbour.jpg"), "cover");
+      writeFileSync(join(dir, "The Harbour.cue"), "cue");
+      return dir;
+    };
+    const ours = (dir: string) => readdirSync(dir).filter((f) => f.startsWith("audiobook")).sort();
+
+    test("a folder of parts plays as one book: the parts in their order, each word timed on one timeline", async () => {
+      const { lib, id } = await book();
+      process.env.ORE_TRANSCRIBE = standParts({ "The Harbour - 2.mp3": ONE, "The Harbour - 10.mp3": TWO }).bin;
+      const r = await attachAudiobook(lib, id, folder());
+      expect(r.heard).toBeGreaterThan(0.8);
+      const item = findItem(lib, id);
+      expect(ours(item.dir)).toEqual(["audiobook-01.mp3", "audiobook-01.vtt", "audiobook-02.mp3", "audiobook-02.vtt"]);
+      // Each part is the file given, byte for byte.
+      expect(readFileSync(join(item.dir, "audiobook-01.mp3"))[0]).toBe(2);
+      expect(readFileSync(join(item.dir, "audiobook-02.mp3"))[0]).toBe(10);
+      const audio = audioOf(item, lib)!;
+      expect(audio.file).toBe(join(item.dir, "audiobook-01.mp3"));
+      expect(audio.parts!.map((p) => p.file)).toEqual([join(item.dir, "audiobook-01.mp3"), join(item.dir, "audiobook-02.mp3")]);
+      // The second part starts after all the first one says (its last words begin at 0:10).
+      const at = audio.parts![1]!.at;
+      expect(audio.parts![0]!.at).toBe(0);
+      expect(at).toBeGreaterThan(10);
+      expect(audio.length!).toBeGreaterThan(at + 5);
+      const t = (w: string) => audio.words.find((x) => x[1] === w)![0];
+      expect(t("Magnus")).toBeGreaterThanOrEqual(10);
+      expect(t("Magnus")).toBeLessThan(at);
+      expect(t("dusk")).toBeGreaterThanOrEqual(at + 5);
+      const times = audio.words.map((w) => w[0]);
+      expect(times).toEqual([...times].sort((a, b) => a - b));
+      // The kept match gives the parts back too.
+      expect(audioOf(findItem(lib, id), lib)!.parts).toEqual(audio.parts);
+    });
+
+    test("the files themselves can be given, in any order; one file after takes the parts' place; remove and put back move every part", async () => {
+      const { lib, id } = await book();
+      const dir = folder();
+      process.env.ORE_TRANSCRIBE = standParts({ "The Harbour - 2.mp3": ONE, "The Harbour - 10.mp3": TWO }).bin;
+      await attachAudiobook(lib, id, [join(dir, "The Harbour - 10.mp3"), join(dir, "The Harbour - 2.mp3")]);
+      const item = findItem(lib, id);
+      expect(readFileSync(join(item.dir, "audiobook-01.mp3"))[0]).toBe(2);
+      expect(removeAudiobook(lib, id)).toBe(true);
+      expect(ours(item.dir)).toEqual([]);
+      expect(restoreAudiobook(lib, id)).toBe(true);
+      expect(ours(item.dir).length).toBe(4);
+      expect(audioOf(findItem(lib, id), lib)!.parts!.length).toBe(2);
+      process.env.ORE_TRANSCRIBE = stand(READ);
+      await attachAudiobook(lib, id, recording("m4b"));
+      expect(ours(item.dir)).toEqual(["audiobook.m4b", "audiobook.vtt"]);
+      expect(audioOf(findItem(lib, id), lib)!.parts).toBeUndefined();
+    });
+
+    test("a part that can't be heard keeps nothing, and the next try hears only what is left", async () => {
+      const { lib, id } = await book();
+      const dir = folder();
+      const first = standParts({ "The Harbour - 2.mp3": ONE });
+      process.env.ORE_TRANSCRIBE = first.bin;
+      await expect(attachAudiobook(lib, id, dir)).rejects.toThrow(/Couldn’t transcribe/);
+      expect(ours(findItem(lib, id).dir)).toEqual([]);
+      const second = standParts({ "The Harbour - 10.mp3": TWO });
+      process.env.ORE_TRANSCRIBE = second.bin;
+      await attachAudiobook(lib, id, dir);
+      expect(second.heard()).toEqual(["The Harbour - 10.mp3"]);
+      expect(audioOf(findItem(lib, id), lib)!.parts!.length).toBe(2);
+    });
+
+    test("a folder with no sound in it is refused with the next step", async () => {
+      const { lib, id } = await book();
+      const dir = mkdtempSync(join(tmpdir(), "ore-empty-"));
+      writeFileSync(join(dir, "book.pdf"), "x");
+      await expect(attachAudiobook(lib, id, dir)).rejects.toThrow(/no sound files/i);
+    });
   });
 });

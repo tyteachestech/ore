@@ -1,5 +1,5 @@
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync } from "node:fs";
-import { extname, join } from "node:path";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
+import { basename, extname, join } from "node:path";
 import { sha256, writeAtomic } from "./fsutil.ts";
 import { AUDIO_TYPES, canTranscribe, PASTE_STEP, transcribeFile, VIDEO_TYPES } from "./ingest/audio.ts";
 import { vttWords } from "./ingest/youtube.ts";
@@ -130,73 +130,134 @@ export const AUDIOBOOK_TYPES = ["m4b", ...AUDIO_TYPES];
 /** Below this share of what was heard found in the text, the recording reads something else. */
 const READS_IT = 0.5;
 
-/** A source's audiobook, when it has one: the recording and what the speech engine heard in it. */
-export function audiobookOf(item: Item): { file: string; vtt: string } | null {
-  const vtt = join(item.dir, "audiobook.vtt");
-  const name = readdirSync(item.dir).find((f) => f.startsWith("audiobook.") && AUDIOBOOK_TYPES.includes(extname(f).slice(1)));
-  return name && existsSync(vtt) ? { file: join(item.dir, name), vtt } : null;
+/** One file of a source's audiobook and what the speech engine heard in it. A book in one file has one part
+ *  (`audiobook.m4b`, `audiobook.vtt`); a book in many keeps each as it came (`audiobook-01.mp3`, `audiobook-01.vtt`, …). */
+type Part = { file: string; vtt: string };
+
+/** A source's audiobook, when it has one: its parts in order. */
+export function audiobookOf(item: Item): Part[] | null {
+  const parts = readdirSync(item.dir)
+    .filter((f) => /^audiobook(-\d+)?\.[^.]+$/.test(f) && AUDIOBOOK_TYPES.includes(extname(f).slice(1)))
+    .sort()
+    .map((f) => ({ file: join(item.dir, f), vtt: join(item.dir, f.slice(0, -extname(f).length) + ".vtt") }));
+  return parts.length && parts.every((p) => existsSync(p.vtt)) ? parts : null;
 }
 
+/** What was heard in every part, on one timeline: a part starts where the one before stops speaking, a breath
+ *  later. Not the files' own lengths, which only a player can read: a part's closing music runs past its place
+ *  on this line, and the player holds the clock there until the next part starts (`useAudio`). */
+function timeline(vtts: string[]): { heard: Heard[]; at: number[]; length: number } {
+  const heard: Heard[] = [];
+  const at: number[] = [];
+  let from = 0;
+  for (const vtt of vtts) {
+    at.push(from);
+    const words = vttWords(vtt);
+    for (const w of words) heard.push({ t: from + w.t, w: w.w });
+    from = Math.ceil(from + (words.at(-1)?.t ?? 0) + BREATH);
+  }
+  return { heard, at, length: from };
+}
+/** Seconds a part is given after its last word starts: the word itself and a pause. */
+const BREATH = 2;
+
 /** The matcher's version: a change to how words are matched makes every kept match stale. */
-const MATCHER = 1;
+const MATCHER = 2;
+
+/** A book's audio as the Reader plays it: `file` is where it starts; a book in many files also has each part's
+ *  place on the one timeline its words are timed on, and that timeline's length. */
+export type BookAudio = { file: string; words: [number, string][]; book: true; parts?: { file: string; at: number }[]; length?: number };
 
 /** The audiobook's words on the book's text: each word of the source with the time it is spoken. Matched from
- *  the two kept files; with `lib`, the match is kept in the disposable index until the text or what was heard
+ *  the kept files; with `lib`, the match is kept in the disposable index until the text or what was heard
  *  changes (a long book takes a fifth of a second to match, and the Reader reads a source again after every change). */
-export function audiobookWords(item: Item, lib?: Library): { file: string; words: [number, string][]; book: true } | null {
-  const book = audiobookOf(item);
-  if (!book) return null;
-  const heard = readFileSync(book.vtt, "utf8");
-  const key = sha256(`${MATCHER}\n${item.body}\n${heard}`);
+export function audiobookWords(item: Item, lib?: Library): BookAudio | null {
+  const parts = audiobookOf(item);
+  if (!parts) return null;
+  const vtts = parts.map((p) => readFileSync(p.vtt, "utf8"));
+  const key = sha256([MATCHER, item.body, ...vtts].join("\n"));
   const kept = lib && join(lib.root, ".index", "audiobooks", `${item.meta.id}.json`);
+  const file = parts[0]!.file;
+  type Kept = { key: string; words: [number, string][]; at: number[]; length: number };
+  const answer = (k: Omit<Kept, "key">): BookAudio => ({ file, words: k.words, book: true, ...(parts.length > 1 && { parts: parts.map((p, i) => ({ file: p.file, at: k.at[i]! })), length: k.length }) });
   try {
-    const was = kept && existsSync(kept) ? (JSON.parse(readFileSync(kept, "utf8")) as { key: string; words: [number, string][] }) : null;
-    if (was?.key === key) return { file: book.file, words: was.words, book: true };
+    const was = kept && existsSync(kept) ? (JSON.parse(readFileSync(kept, "utf8")) as Kept) : null;
+    if (was?.key === key) return answer(was);
   } catch {}
-  const words = alignBook(item.body, vttWords(heard)).words;
+  const { heard, at, length } = timeline(vtts);
+  const words = alignBook(item.body, heard).words;
   try {
-    if (kept) writeAtomic(kept, JSON.stringify({ key, words }));
+    if (kept) writeAtomic(kept, JSON.stringify({ key, words, at, length } satisfies Kept));
   } catch {}
-  return { file: book.file, words, book: true };
+  return answer({ words, at, length });
 }
 
 /** Where a source's audiobook waits after it is taken away, so Undo can put it back: out of the library's own
  *  files (`.ore` is not synced or committed), one per source, the newest taking the place of the one before. */
 const removedDir = (lib: Library, id: string) => join(lib.root, ".ore", "audiobooks", id);
-const ours = (dir: string) => readdirSync(dir).filter((f) => f.startsWith("audiobook."));
+const ours = (dir: string) => readdirSync(dir).filter((f) => /^audiobook(-\d+)?\./.test(f));
 
-/** Attaches a recording of a source being read aloud (an audiobook of its EPUB): the Mac hears it, the
- *  recording is checked against the text, and both are kept beside the source. A recording already there
- *  is replaced (it waits where a removed one does). `matched` is the share of the text that was read, `heard`
- *  the share of the recording found in it. */
-export async function attachAudiobook(lib: Library, ref: string, file: string, onProgress?: (done: number, label?: string) => void): Promise<{ id: string; title: string; matched: number; heard: number }> {
+/** The sound files an audiobook is given as, in reading order: one file, several, or a folder of them ("Book - 02.mp3"
+ *  before "Book - 10.mp3"; a cover, a cue sheet and the book's PDF beside them are passed over). */
+function recordings(from: string | string[]): string[] {
+  const sound = (f: string) => AUDIOBOOK_TYPES.includes(extname(f).slice(1).toLowerCase());
+  const given = [from].flat();
+  for (const f of given) if (!existsSync(f)) throw new Error(`No file at ${f}.`);
+  const files = given.flatMap((f) => {
+    if (!statSync(f).isDirectory()) return [f];
+    const inside = readdirSync(f).filter((n) => !n.startsWith(".") && sound(n) && statSync(join(f, n)).isFile());
+    if (!inside.length) throw new Error(`There are no sound files in ${basename(f)}. An audiobook is m4b, m4a, mp3, wav, aac, aiff or flac files; give the folder that holds them.`);
+    return inside.map((n) => join(f, n));
+  });
+  if (!files.every(sound)) throw new Error("An audiobook is sound files: m4b, m4a, mp3, wav, aac, aiff or flac. Audible’s own .aax files are locked and can’t be read.");
+  const order = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+  return files.sort((a, b) => order.compare(basename(a), basename(b)));
+}
+
+/** Attaches a recording of a source being read aloud (an audiobook of its EPUB), in one file or many: the Mac
+ *  hears each, the heard words are checked against the text (a recording of something else is refused), and the
+ *  files and what was heard are kept beside the source. Replaces the audiobook it had. A part already heard is
+ *  not heard again when a later one fails or he stops: a ten-hour book is an hour's listening. */
+export async function attachAudiobook(lib: Library, ref: string, from: string | string[], onProgress?: (done: number, label?: string) => void): Promise<{ id: string; title: string; matched: number; heard: number; parts: number }> {
   const item = findItem(lib, ref);
-  const ext = extname(file).slice(1).toLowerCase();
-  if (!AUDIOBOOK_TYPES.includes(ext)) throw new Error("An audiobook is one sound file: m4b, m4a, mp3, wav, aac, aiff or flac. Audible’s own .aax files are locked and can’t be read.");
-  if (!existsSync(file)) throw new Error(`No file at ${file}.`);
+  const files = recordings(from);
   const own = sourceFile(item);
   if (item.meta.type === "youtube" || item.meta.video || item.meta.owed?.length || (own && [...AUDIO_TYPES, ...VIDEO_TYPES].includes(extname(own).slice(1).toLowerCase()))) throw new Error(`${item.meta.title} already has its own recording.`);
   if (item.meta.preview) throw new Error(`Keep ${item.meta.title} first: a preview has no text to read along with yet.`);
   if (!canTranscribe()) throw new Error("Matching an audiobook to its text needs a Mac on macOS 26 or later. Add it there, and it plays here once it has synced.");
-  const vtt = await transcribeFile(file, onProgress).catch((e: Error) => {
-    throw new Error(e.message.replace(PASTE_STEP, ""));
-  });
+  const hearing = join(lib.root, ".index", "audiobooks", "hearing");
+  const vtts: string[] = [];
+  for (const [i, file] of files.entries()) {
+    const s = statSync(file);
+    const kept = join(hearing, `${sha256(`${file}\n${s.size}\n${s.mtimeMs}`)}.vtt`);
+    if (files.length > 1 && existsSync(kept)) {
+      vtts.push(readFileSync(kept, "utf8"));
+      continue;
+    }
+    const vtt = await transcribeFile(file, (done, label) => onProgress?.((i + done) / files.length, label)).catch((e: Error) => {
+      throw new Error(e.message.replace(PASTE_STEP, ""));
+    });
+    if (files.length > 1) writeAtomic(kept, vtt);
+    vtts.push(vtt);
+  }
   // Of what was heard, how much is this text: the narrator's intro and credits aside, nearly all of it.
-  const { words, matched, heard: share } = alignBook(item.body, vttWords(vtt));
+  const { words, matched, heard: share } = alignBook(item.body, timeline(vtts).heard);
   if (share < READS_IT || !words.length)
     throw new Error(`That recording doesn’t read this text: only ${Math.round(share * 100)}% of it is in ${item.meta.title}. Check that it is the same book and edition (an abridged or translated recording won’t match).`);
-  // The new copy is whole before the old one leaves: a full disk or a stop mid-copy keeps what he had, and the
-  // recording it already keeps can be the file given.
-  const part = join(item.dir, `incoming-audiobook.${ext}.part`);
+  // The new copy is whole before the old one leaves: a full disk or a stop mid-copy keeps what he had, and a
+  // recording it already keeps can be among the files given.
+  const name = (i: number) => (files.length > 1 ? `audiobook-${String(i + 1).padStart(Math.max(2, String(files.length).length), "0")}` : "audiobook");
+  const coming = files.map((f, i) => ({ part: join(item.dir, `incoming-${name(i)}.${extname(f).slice(1).toLowerCase()}.part`), to: `${name(i)}.${extname(f).slice(1).toLowerCase()}` }));
   try {
-    copyFileSync(file, part);
+    for (const [i, c] of coming.entries()) copyFileSync(files[i]!, c.part);
     removeAudiobook(lib, item.meta.id);
-    renameSync(part, join(item.dir, `audiobook.${ext}`));
+    for (const c of coming) renameSync(c.part, join(item.dir, c.to));
   } finally {
-    rmSync(part, { force: true });
+    for (const c of coming) rmSync(c.part, { force: true });
   }
-  writeAtomic(join(item.dir, "audiobook.vtt"), vtt);
-  return { id: item.meta.id, title: item.meta.title, matched, heard: share };
+  for (const [i, vtt] of vtts.entries()) writeAtomic(join(item.dir, `${name(i)}.vtt`), vtt);
+  rmSync(hearing, { recursive: true, force: true });
+  return { id: item.meta.id, title: item.meta.title, matched, heard: share, parts: files.length };
 }
 
 /** Takes a source's audiobook away: the recording and what was heard. Its text, highlights and exercises stay.
