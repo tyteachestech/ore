@@ -23,7 +23,11 @@ type Files = Record<string, { dataURL?: string }>;
  *  file they were drawn on; a file changed since (the phone, `ore`) wins. Never a new drawing's: nothing links
  *  it, and the next new one would take its name and its boxes. */
 const unsaved = kept<{ els: El[]; files: Files; base: string }>("ore.diagram-unsaved", 30 * 24 * 3600_000);
-const mark = (json: string) => {
+const mark = (written: string) => {
+  // The file as it reads when opened: what a save wrote has its keys in the editor's order, the same drawing
+  // read back has them in the reader's, and the two must mark alike.
+  const scene = written ? (JSON.parse(written) as Scene) : null;
+  const json = scene ? JSON.stringify(toScene(fromScene(scene as never), scene as never)) : "";
   let h = 0;
   for (let i = 0; i < json.length; i++) h = (h * 31 + json.charCodeAt(i)) | 0;
   return `${json.length}:${h}`;
@@ -170,13 +174,20 @@ export default function DiagramEditor({ args, name, loaded, notify, onClose, onF
         setCurrent(to);
         // The note's editor has gone meanwhile (its panel's tab, the source closed), or never had the link: the
         // note's file takes the new name instead, or the drawing would show as empty under its old link.
-        if (onDisk.current && props.current.onRenamed?.(from, to) === false) {
-          await ore("diagram", ...args, to, "--link", "--was", from);
-          window.dispatchEvent(new CustomEvent(NOTE_WRITTEN, { detail: key }));
-        }
       } catch (e) {
         setCurrent(from);
         props.current.notify(`Couldn't rename: ${errorText(e)}`, "error");
+        return;
+      }
+      if (!onDisk.current || props.current.onRenamed?.(from, to) !== false) return;
+      // The rename itself is done, so a failure here is said as what it is: the name stays, the link is owed.
+      // The closed note's last words land first, or the old link is not in the file yet and a second one is added.
+      try {
+        await (await import("./Notes")).settleNote(key); // asked for here: Notes draws the editor that draws this
+        await ore("diagram", ...args, to, "--link", "--was", from);
+        window.dispatchEvent(new CustomEvent(NOTE_WRITTEN, { detail: key }));
+      } catch (e) {
+        props.current.notify(`Renamed, but the note still links ${from}: ${errorText(e)}`, "error");
       }
     },
     [key, save],
@@ -288,7 +299,7 @@ export default function DiagramEditor({ args, name, loaded, notify, onClose, onF
             initial={initial.els}
             files={initial.files}
             name={name}
-            history={`${key} ${name}`}
+            history={`${key} ${current}`}
             notify={notify}
             onChange={(els, files) => {
               latest.current = { els, files };

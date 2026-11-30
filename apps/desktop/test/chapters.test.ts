@@ -16,8 +16,8 @@ describe("chapter marks", () => {
   });
 
   test("a chapter title reads as the page shows it, without Markdown's backslashes (F-new-chapter-title-backslash)", () => {
-    const marks = chapterMarks("### 1\\. Forgetting \\*fast\\*\n\n[00:00] hello\n", "youtube");
-    expect(marks[0]!.title).toBe("1. Forgetting *fast*");
+    const marks = chapterMarks("### 1\\. Forgetting \\*fast\\* \\<T\\>\n\n[00:00] hello\n", "youtube");
+    expect(marks[0]!.title).toBe("1. Forgetting *fast* <T>");
   });
 
   test("an article's headings are not chapters (never invented from headings)", () => {

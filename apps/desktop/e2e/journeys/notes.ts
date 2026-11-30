@@ -2029,25 +2029,31 @@ journey("diagram: boxes whose save failed are still in the drawing after the app
   await board.click();
   const sheet = page.locator(".diagram");
   await sheet.waitFor();
-  await page.evaluate(() => void ((window as unknown as W).__ORE_FAIL = { diagram: "The disk is full." }));
   const canvas = (await sheet.locator(".draw").boundingBox())!;
-  await sheet.locator(".draw").focus();
-  await page.keyboard.press("r");
-  await page.mouse.move(canvas.x + 260, canvas.y + 240);
-  await page.mouse.down();
-  await page.mouse.move(canvas.x + 380, canvas.y + 320, { steps: 5 });
-  await page.mouse.up();
+  const box = async (x: number) => {
+    await sheet.locator(".draw").focus();
+    await page.keyboard.press("r");
+    await page.mouse.move(canvas.x + x, canvas.y + 240);
+    await page.mouse.down();
+    await page.mouse.move(canvas.x + x + 90, canvas.y + 320, { steps: 5 });
+    await page.mouse.up();
+  };
+  // One box saves in this sitting first: the kept boxes are told from the file as this sitting wrote it.
+  await box(260);
+  await until("the second box is saved", async () => (await boxes()) === 2, 8000);
+  await page.evaluate(() => void ((window as unknown as W).__ORE_FAIL = { diagram: "The disk is full." }));
+  await box(400);
   await sheet.locator(".diagram-failed").waitFor({ timeout: 6000 });
-  if ((await boxes()) !== 1) throw new Error("the failed save should have written nothing");
+  if ((await boxes()) !== 2) throw new Error("the failed save should have written nothing");
   await page.reload(); // the fault goes with the page
   await openDone(page, "The Story Spine");
   await board.click();
   await sheet.waitFor();
-  await until("the box is saved now", async () => (await boxes()) === 2, 8000);
+  await until("the box is saved now", async () => (await boxes()) === 3, 8000);
   await page.locator(".diagram-done").click();
   await until("Done closes it", async () => (await page.locator(".diagram").count()) === 0);
   await page.reload();
-  if ((await boxes()) !== 2) throw new Error("the drawing should keep both boxes");
+  if ((await boxes()) !== 3) throw new Error("the drawing should keep every box");
 });
 
 journey("diagram: Done says Saving while a slow save lands, and a drawing opened again still undoes what was drawn before it closed (F-new-diagram-done-saving, F-new-diagram-undo-after-close)", async (page) => {

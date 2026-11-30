@@ -1666,7 +1666,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     toMoment.current = null;
     if (m.at !== p.jumpTo) return;
     const w = wordAtOffset(words, skeletonOffset(idx.current, m.range.startContainer, m.range.startOffset));
-    if (w >= 0) player.seek(words.time[w]!);
+    // Only a recording at rest: one that plays keeps playing where it is, and YouTube's player starts by itself
+    // on a seek before its first Play.
+    if (w >= 0 && audio && !player.playing) player.seek(words.time[w]!, true);
   }, [words, player.ready, p.jumpTo, drawnTick, ready]);
   // A ⌘K match in a highlight or its note: land on it with its popup open, once its range is painted.
   const landed = useRef<string | undefined>(undefined);
