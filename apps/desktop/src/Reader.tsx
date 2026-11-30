@@ -1481,6 +1481,14 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     gone.observe(document.body, { childList: true, subtree: true });
     return () => gone.disconnect();
   }, [ready, scrollKey]);
+  // Focus left nowhere as this source opens (the one before it held the keys and is gone, as a Feed post's does when
+  // the next one's opens) is taken at once: by the opening page, then by the text's page the frame it replaces it.
+  // `ready` comes a paint later at best, and on a slow machine keys had no place for a quarter second and more
+  // (F-new-focus-gap-opening).
+  const openingRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if ((!document.activeElement || document.activeElement === document.body) && !document.querySelector('[aria-modal="true"]')) (doc ? scrollRef.current : openingRef.current)?.focus({ preventScroll: true });
+  }, [!doc]);
 
   const beside = (t: EventTarget | null) => t instanceof Element && !!readerRef.current?.contains(t) && !!t.closest(".mynotes");
   // A field taken off the page with the keyboard still in it (its page closed) sends no focusout in WebKit.
@@ -3720,7 +3728,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
             Its own class: `.doc-head` means the source is read and its title can be worked.
             It takes focus as the text's scroller does, so focus given to the reader while it opens lands (F873). */}
         <div className="reader-pane">
-        <div className="reader-scroll" tabIndex={-1} role={PHONE ? undefined : "region"} aria-label={PHONE ? undefined : p.known?.title ?? "Source"}>
+        <div className="reader-scroll" ref={openingRef} tabIndex={-1} role={PHONE ? undefined : "region"} aria-label={PHONE ? undefined : p.known?.title ?? "Source"}>
           <div className="page">
             {p.known && (
               <header className="doc-opening">
