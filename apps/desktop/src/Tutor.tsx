@@ -24,8 +24,8 @@ import { escTaken, Hint, onlyTabbed } from "./Hint";
 import { useSideWidth } from "./Notes";
 import { cancelOre, ore, oreJob, oreWith, opt, type SkillColor } from "./ore";
 import { is, type KeyId } from "./keys";
-import { errorText, type Notify } from "./util";
-import { readingAt } from "./Outline";
+import { errorText, load, type Notify } from "./util";
+import { readingAt, readingNear } from "./Outline";
 import { Working } from "./Working";
 import { mentionMatches, pointedAt, type Mention } from "./mentions";
 import { glow, pulse } from "./Lamp";
@@ -54,13 +54,21 @@ export type TutorTurn = {
   /** Unique across chats: a reply lands only on the turn that asked for it. */
   id: string;
   message: string; item?: string; title?: string; mentions?: Mention[];
+  /** Words of the source he had selected when he asked (D380): "this" is those words. */
+  selected?: string;
   /** The heading of the section on his screen when he asked (D294): "this part" is that part. */
   at?: string;
+  /** How far down the source he was, 0 to 1, which tells two sections of one name apart. */
+  near?: number;
+  /** The furthest place in the source this device has seen him read to (D382), a body offset. */
+  readTo?: number;
   /** The @ context the request carried: his own @s, else the ones still in effect from before (D128.3), then
    *  the skill whose page he asked from (D191). Try again sends it as it was. */
   pointed?: Mention[];
   /** While the reply is written: its text so far, and whether it is searching the web (claude streams both). */
   partial?: string; searching?: boolean;
+  /** While it stops to read more of his sources before answering (D381): what it is reading, as the wait says it. */
+  looking?: string;
   /** A web search has run on this turn, so the reply is being written from what it found (D146). */
   searched?: boolean;
   reply?: string; citations?: AnyCitation[]; general?: boolean; hint?: boolean; exercise?: Exercise | null; card?: TutorCard | null; ai?: Ai; error?: string;
@@ -102,7 +110,7 @@ type SavedChat = { id: string; title: string; updated?: string; carry: Mention[]
 /** A chat's name until its first reply names it: his first message, on one line. */
 const firstLine = (m: string) => { const s = m.replace(/\s+/g, " ").trim(); return s.length > 60 ? `${s.slice(0, 59).trimEnd()}…` : s; };
 /** What is saved of a turn: not the words of a reply still being written. */
-const settled = ({ partial: _p, searching: _s, kept, ...t }: TutorTurn): TutorTurn => (kept && kept !== "adding" ? { ...t, kept } : t);
+const settled = ({ partial: _p, searching: _s, looking: _l, kept, ...t }: TutorTurn): TutorTurn => (kept && kept !== "adding" ? { ...t, kept } : t);
 
 /** The tutor's chat, his draft and its requests, held in App so closing the panel or moving around the
  *  app loses nothing and never asks twice. Every chat is saved in the library (D172, `ore chat`) after each
@@ -176,10 +184,10 @@ export function useTutorChat(notify: Notify) {
     if (metaNow.current?.id === chat) {
       update((ts) => ts.map((t) => (t.id === id ? { ...t, ...p } : t)));
       if (title) setMeta({ id: chat, title });
-      if (!("partial" in p && p.partial !== undefined) && !p.searching && !p.searched) save();
+      if (!("partial" in p && p.partial !== undefined) && !p.searching && !p.searched && !p.looking) save();
       return;
     }
-    if (p.partial !== undefined || p.searching || p.searched) return;
+    if (p.partial !== undefined || p.searching || p.searched || p.looking) return;
     void write(async () => {
       // Deleted while the reply was on its way: nothing to put it in.
       const read = await ore<SavedChat & { root?: string }>("chat", chat).catch(() => null);
@@ -213,23 +221,25 @@ export function useTutorChat(notify: Notify) {
     const earlier = before.flatMap((x) => (x.reply ? [{ message: x.message, reply: said(x), ...(x.exercise ? { exercise: x.exercise } : {}), ...(x.files?.length ? { files: x.files } : {}) }] : []));
     // The reply as it is written lands on this turn (ChatGPT's streaming), so the first words show in a
     // second or two instead of the whole reply after five.
-    const stop = await listen<{ stream?: string; reply?: string; searching?: boolean; ai?: TutorTurn["ai"] }>("ore-progress", ({ payload: p }) => {
+    const stop = await listen<{ stream?: string; reply?: string; searching?: boolean; looking?: { sections: string[]; library: boolean }; ai?: TutorTurn["ai"] }>("ore-progress", ({ payload: p }) => {
       // Who is answering, said first: a reply stopped part way is saved with it (F186).
       if (p.stream === t.id && mine() && p.ai) return void answering.current.set(t.id, p.ai);
       if (p.stream === t.id && mine() && p.reply !== undefined) pulse("tutor"); // words arriving: the mole's lamp follows them (D263)
-      if (p.stream === t.id && mine()) patch(chat, t.id, p.reply !== undefined ? { partial: p.reply } : p.searching ? { searching: true } : { searching: false, searched: true });
+      // It stopped to open a section or search his library first: the wait names it.
+      if (p.stream === t.id && mine() && p.looking) return patch(chat, t.id, { looking: p.looking.sections.length ? `Reading ${p.looking.sections[0]}${p.looking.sections.length > 1 ? ` and ${p.looking.sections.length - 1} more` : ""}…` : "Searching your library…" });
+      if (p.stream === t.id && mine()) patch(chat, t.id, p.reply !== undefined ? { partial: p.reply } : p.searching ? { searching: true } : { searching: false, searched: true, looking: undefined });
     }).catch(() => () => {});
     try {
       if (!mine()) return; // stopped before the run began
       const pointed = (t.pointed ?? []).map((m) => opt(m.kind, m.id));
       const history = earlier.length ? JSON.stringify(earlier) : null;
-      const r = await oreJob<Reply & { title?: string }>(job, history, "tutor", t.message, ...(t.item ? [opt("item", t.item), ...(t.at ? [opt("at", t.at)] : [])] : []), ...pointed, ...(earlier.length ? [opt("earlier", "-")] : []), opt("chat", chat), ...(t.files?.length ? [opt("files", JSON.stringify(t.files))] : []), opt("stream", t.id));
+      const r = await oreJob<Reply & { title?: string }>(job, history, "tutor", t.message, ...(t.item ? [opt("item", t.item), ...(t.at ? [opt("at", t.at), ...(t.near !== undefined ? [opt("near", String(t.near))] : [])] : []), ...(t.readTo ? [opt("read-to", String(t.readTo))] : []), ...(t.selected ? [opt("selected", t.selected)] : [])] : []), ...pointed, ...(earlier.length ? [opt("earlier", "-")] : []), opt("chat", chat), ...(t.files?.length ? [opt("files", JSON.stringify(t.files))] : []), opt("stream", t.id));
       if (!mine()) return;
       // An empty or malformed reply is a failure, said as one with Try again, never a wait that doesn't end.
       if (typeof r?.reply !== "string" || !r.reply.trim()) throw new TypeError("The tutor gave no reply");
       jobs.current.delete(t.id);
       flying.current.delete(t.id);
-      patch(chat, t.id, { reply: r.reply, citations: r.citations, general: r.general, hint: r.hint, exercise: r.exercise, card: r.card, steps: r.steps ?? [], marks: r.marks ?? [], ai: r.ai, error: undefined, partial: undefined, searching: undefined }, first ? r.title?.trim() || undefined : undefined);
+      patch(chat, t.id, { reply: r.reply, citations: r.citations, general: r.general, hint: r.hint, exercise: r.exercise, card: r.card, steps: r.steps ?? [], marks: r.marks ?? [], ai: r.ai, error: undefined, partial: undefined, searching: undefined, looking: undefined }, first ? r.title?.trim() || undefined : undefined);
       // The message that waited for this reply goes now, if he is still in this chat.
       const q = draftNow.current.queued;
       if (q && metaNow.current?.id === chat) {
@@ -240,7 +250,7 @@ export function useTutorChat(notify: Notify) {
       if (!mine()) return;
       jobs.current.delete(t.id);
       flying.current.delete(t.id);
-      patch(chat, t.id, { error: errorText(e, "answer that"), partial: undefined, searching: undefined });
+      patch(chat, t.id, { error: errorText(e, "answer that"), partial: undefined, searching: undefined, looking: undefined });
       unqueue();
     } finally {
       stop();
@@ -274,7 +284,7 @@ export function useTutorChat(notify: Notify) {
     if (job) void cancelOre(job);
     const said = t.partial?.replace(CUT_MARKS, "").trim();
     const ai = answering.current.get(t.id);
-    patch(chat, t.id, { ...(said ? { reply: said, citations: [], steps: [], marks: [], ...(ai ? { ai } : {}) } : { error: "Stopped." }), stopped: true, partial: undefined, searching: undefined });
+    patch(chat, t.id, { ...(said ? { reply: said, citations: [], steps: [], marks: [], ...(ai ? { ai } : {}) } : { error: "Stopped." }), stopped: true, partial: undefined, searching: undefined, looking: undefined });
     unqueue();
   };
   /** Asks a turn again: Try again after a failure, Try another reply, or his message edited (`edited`). A
@@ -426,7 +436,7 @@ const STARTERS: [string, Icon][] = [["What have I been learning?", Stack], ["Exp
  *  practice. It floats over the bottom right corner (Notion AI's default) or docks at the right in the
  *  side panel's place; the header switches, and the choice is remembered. The thread lives in App, so
  *  it survives navigation; + starts a new one. */
-export function Tutor({ docked, onFit, chat, reading, skillPage, sources, skills, onOpen, onClose, onQuiz, onWrite }: {
+export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, skillPage, sources, skills, onOpen, onClose, onQuiz, onWrite }: {
   chat: TutorChat;
   /** Write an exercise's answer in the note of the source it was asked about, the source hidden (D128.6). */
   onWrite: (exercise: { heading: string; prompts: string[] }, source: { id: string; title: string }) => void;
@@ -440,6 +450,9 @@ export function Tutor({ docked, onFit, chat, reading, skillPage, sources, skills
   skills: { id: string; name: string; icon?: string; color?: SkillColor | "" }[];
   /** The source on screen, if any. */
   reading: { id: string; title: string; skills: string[] } | null;
+  /** The words he has selected in that source now (the highlight whose popup is open), and the ones whose popup shut a moment ago. */
+  selection: string | null;
+  lastSelection: () => string | null;
   /** The skill whose page is on screen, if any (no source is open then). */
   skillPage: string | null;
   onOpen: (item: string, at: string) => void;
@@ -454,6 +467,16 @@ export function Tutor({ docked, onFit, chat, reading, skillPage, sources, skills
   const drop = () => onPage && setDropped((d) => new Set(d).add(onPage));
   const kept = !!onPage && !dropped.has(onPage);
   const context = reading && kept ? reading : null;
+  // What he selected rides with his next message (D380, ChatGPT's and Cursor's selection chip): shown
+  // while its popup is open, and kept once he comes to the field from it. A new selection takes its place; the ×
+  // leaves it out.
+  const [held, setHeld] = useState<string | null>(null);
+  const [left, setLeft] = useState<string | null>(null);
+  // A selection made anew, the same words too, is wanted again: what he sent or left out no longer holds it back.
+  useEffect(() => { if (selection) setHeld(null), setLeft(null); }, [selection]);
+  useEffect(() => { setHeld(null); setLeft(null); }, [reading?.id]);
+  const hold = () => { const words = selection ?? lastSelection(); if (words && words !== left) setHeld(words); };
+  const selected = context && (selection ?? held) !== left ? selection ?? held : null;
   const pageSkill = !reading && skillPage && kept ? skills.find((k) => k.id === skillPage) : undefined;
   const scope: Mention | null = pageSkill ? { kind: "skill", id: pageSkill.id, name: pageSkill.name } : null;
   // @-mentions (Claude's and ChatGPT's @): the name goes into the text, and each one still written
@@ -549,12 +572,13 @@ export function Tutor({ docked, onFit, chat, reading, skillPage, sources, skills
     const pointed = mentions.filter((m, i) => message.includes(`@${m.name}`) && mentions.findIndex((x) => x.kind === m.kind && x.id === m.id) === i);
     force.current = true; // what he sends, and its reply, he wants to see
     // What he attached goes with the message he typed, not with a starter or a chip's canned one.
-    const turn = { message, ...(context ? { item: context.id, title: context.title, ...(readingAt() ? { at: readingAt() } : {}) } : {}), ...(pointed.length ? { mentions: pointed } : {}), ...(typed && files.length ? { files } : {}) };
+    const turn = { message, ...(selected && typed ? { selected } : {}), ...(context ? { item: context.id, title: context.title, ...(readingAt() ? { at: readingAt(), near: +readingNear().toFixed(3) } : {}), ...(Number(load(`ore.read.${context.id}`)) ? { readTo: Number(load(`ore.read.${context.id}`)) } : {}) } : {}), ...(pointed.length ? { mentions: pointed } : {}), ...(typed && files.length ? { files } : {}) };
     if (busy) {
       chat.queue(turn, scope ? [scope] : []);
       requestAnimationFrame(toEnd);
     } else chat.ask(turn, scope ? [scope] : []);
     if (typed) setDraft((d) => ({ input: "", mentions: [], ...(d.queued ? { queued: d.queued } : {}) }));
+    if (typed && selected) setHeld(null), setLeft(selected);
     setAt(null);
     field.current?.focus();
   };
@@ -656,6 +680,17 @@ export function Tutor({ docked, onFit, chat, reading, skillPage, sources, skills
             </button>
           </Hint>
         </span>
+      )}
+      {selected && (
+        <Hint text={selected.length > 200 ? `${selected.slice(0, 200).trimEnd()}…` : selected} side="top">
+          <span className="tutor-chip">
+            <Quotes size={14} aria-hidden="true" />
+            <span className="tutor-chip-title">Selected</span>
+            <button aria-label="Leave the selected words out" onClick={() => { setHeld(null); setLeft(selected); field.current?.focus(); }}>
+              <X size={10} aria-hidden="true" />
+            </button>
+          </span>
+        </Hint>
       )}
       {scope && pageSkill && (
         <span className="tutor-chip">
@@ -778,6 +813,7 @@ export function Tutor({ docked, onFit, chat, reading, skillPage, sources, skills
               />
             ) : (
               <p className="ask-me">
+                {t.selected && <span className="ask-selected">“{t.selected}”</span>}
                 {lit?.turn === t.id ? <Evidence answer={t.message} quote={lit.quote} /> : marked(t.message, t.mentions ?? [])}
                 {i === turns.length - 1 && !busy && (
                   <Hint text="Edit" side="top">
@@ -800,7 +836,7 @@ export function Tutor({ docked, onFit, chat, reading, skillPage, sources, skills
                 ) : t.reply === undefined || typing(t) ? (
                   // What it is doing, as far as the stream says (D146): his sources come first (D137), a web search
                   // is reported as it starts and ends, and after one the reply is written from what it found.
-                  <Working stage={t.searching ? "search" : t.searched ? "write" : "read"} label={t.searching ? "Searching the web…" : t.searched ? "Writing…" : "Reading your sources…"} slow={t.searching ? "A search takes about 10 seconds." : "A reply takes about 10 seconds."} />
+                  <Working stage={t.searching ? "search" : t.searched ? "write" : "read"} label={t.searching ? "Searching the web…" : t.looking ?? (t.searched ? "Writing…" : "Reading your sources…")} slow={t.searching ? "A search takes about 10 seconds." : "A reply takes about 10 seconds."} />
                 ) : (
                   <>
                     {/* Copy (ChatGPT, Claude, Notion AI): beside the bubble, shown for the newest reply and on hover. */}
@@ -974,6 +1010,7 @@ export function Tutor({ docked, onFit, chat, reading, skillPage, sources, skills
           <div className="ask-line">
             <Grow
               ref={field}
+              onFocus={hold}
               rows={1}
               className="field"
               aria-label="Message the tutor"

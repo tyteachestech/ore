@@ -3966,6 +3966,8 @@ body:has(.kb-bar) .phone-reader { padding-bottom: var(--kb-bar-inset); }
 .ask-versions .icon-btn { width: 20px; height: 20px; }
 .ask-versions .icon-btn:disabled { opacity: 0.35; }
 .ask-me { position: relative; }
+/* The words he had selected when he asked (D380): above his message, two lines at most, quieter than it. */
+.ask-selected { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin-bottom: 4px; color: var(--faint); font-size: 12px; white-space: normal; }
 .ask-edit-btn { position: absolute; right: 100%; top: 50%; translate: 0 -50%; margin-right: 2px; opacity: 0; }
 .ask-me:hover .ask-edit-btn, .ask-edit-btn:focus-visible { opacity: 1; }
 .ask-edit-btn:hover { color: var(--text); background: var(--bg-hover); }
