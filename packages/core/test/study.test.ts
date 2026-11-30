@@ -37,7 +37,7 @@ describe("review loop", () => {
     expect(readReviews(lib).map((x) => x.card)).toEqual([a.meta.id, b.meta.id]);
     await undoReview(lib, a.meta.id, r.ts);
     expect(readReviews(lib).map((x) => x.card)).toEqual([b.meta.id]);
-    // Every month's log: on a month's last day the reviews (dated tomorrow) and the undo (dated now) are in two files (F-new-month-end-log).
+    // Every month's log: on a month's last day the reviews (dated tomorrow) and the undo (dated now) are in two files (F946).
     for (const log of readdirSync(paths.reviews(lib)).filter((f) => f.endsWith(".jsonl"))) writeFileSync(join(paths.reviews(lib), log), "");
     expect(readReviews(lib)).toEqual([]);
   });
