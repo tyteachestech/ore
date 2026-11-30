@@ -129,7 +129,9 @@ const BLOCK = "p, div, h1, h2, h3, h4, h5, h6, li, blockquote, section, header";
  *  then "The Long Game", and maybe a subtitle heading) is one heading: worded as the book's contents words it
  *  where the contents says the same words ("Chapter 1: The Long Game: From Fast Death to Slow Death"), else
  *  "1. The Long Game". About 40 of Tyler's 323 books came in split (corpus run 2026-11-29). */
-const NUMBERED = /^(?:(?:chapter|part|book)\s+)?(?:\d+|[ivxlcdm]+)\.?$/i;
+// A Roman number is a well-formed one up to 399 (no book has more parts): any run of its letters read "Mix",
+// "Vivid" and "Did" as numbers, and joined each to the subtitle heading under it (F-new-roman-word).
+const NUMBERED = /^(?:(?:chapter|part|book)\s+)?(?:\d+|(?=[ivxlc])c{0,3}(?:xc|xl|l?x{0,3})(?:ix|iv|v?i{0,3}))\.?$/i;
 function joinNumbered(docs: Map<string, Document>, toc: { file: string; label: string }[]): void {
   const HEADS = "h1, h2, h3, h4, h5, h6";
   for (const [file, page] of docs) {
