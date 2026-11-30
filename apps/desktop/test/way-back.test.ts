@@ -161,3 +161,20 @@ test("a page that followed the voice, then scrolled a little by hand, is no trip
   r.glide(9200);
   expect(r.w.from).toBeNull();
 });
+
+// F959: a wheel nudged every half second (WebKit glides each notch for 200 ms, so the events
+// never stop for 300 ms), a slow drag on the trackpad or a held ↓ is reading, however far it gets.
+test("a slow steady scroll is reading however long it runs, and a flick out of it is still a trip from where the flick began", () => {
+  const w = wayBack(() => SCREEN);
+  let now = 0;
+  let top = 0;
+  // Five screens at a screen every eight seconds, never pausing.
+  while (top < 5 * SCREEN) w.scroll((top += 1.6), (now += 16));
+  expect(w.going).toBe(false);
+  expect(w.from).toBeNull();
+  // Then, with no pause, a flick three screens on.
+  const began = top;
+  for (let i = 0; i < 30; i++) w.scroll((top += 80), (now += 16));
+  expect(w.from).not.toBeNull();
+  expect(Math.abs(w.from! - began)).toBeLessThan(SCREEN);
+});

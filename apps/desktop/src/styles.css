@@ -600,8 +600,11 @@ img.thumb { filter: brightness(0.86); }
 body:has(.pick-bar) .toasts, body:has(.pick-bar) .toast { bottom: 68px; }
 /* Review's ratings are its bottom bar (D364): the toasts stand above it, never over Hard and Good;
    higher while the bar also holds the warning over an unexpected rating. Not while Review waits behind a source. */
-/* Back to where you were sits at the foot of the text: a toast goes above it, neither over the other. */
-body:has(.way-back) .toasts { bottom: 62px; }
+/* Back to where you were sits at the foot of the text: a toast goes above it, neither over the other. Marked on
+   the toasts' own box and only while a toast shows (Toast.tsx), never by a rule the chip's coming sets off: each
+   time the box is styled again, the :has() rules here search the whole page for a bar, and with a 6 MB book open
+   that stalled the scroll that brought the chip up (F961). */
+body .toasts[data-over-chip] { translate: 0 -42px; }
 body:has(.review:not([hidden]) .review-bar) .toasts { bottom: 78px; }
 body:has(.review:not([hidden]) .review-bar .review-guard) .toasts { bottom: 108px; }
 /* The tutor's field sits at the window's foot, where a toast and the pick bar land: with the tutor open they stand
@@ -1182,7 +1185,7 @@ body.resizing iframe { pointer-events: none; }
 /* Back to where you were (way-back.ts): at the foot of the text, where Books and Kindle put theirs. On the
    iPhone above the reading pill, wherever the bar under it has slid to, each with its own 44pt. */
 .way-back { white-space: nowrap; }
-.phone .follow-down:has(.way-back) { bottom: calc(env(safe-area-inset-bottom, 0px) + 54px + var(--tools-lift)); }
+.phone .follow-down.for-way-back { bottom: calc(env(safe-area-inset-bottom, 0px) + 54px + var(--tools-lift)); }
 .phone .way-back { height: 32px; padding: 0 14px; border-radius: 16px; font-size: 13px; }
 .phone .way-back::before { content: ""; position: absolute; inset: -6px; }
 .side-quest-back b { font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -3561,7 +3564,9 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 .phone { --tools-lift: 52px; }
 .phone .phone-app:has(.phone-source .reader:not(:is(.noting, .dragging)) .read-pill) .toasts { bottom: calc(env(safe-area-inset-bottom, 0px) + 46px + var(--audio-bar)); }
 .phone .phone-app:has(.phone-source .reader:not(:is(.bars-hidden, .dragging, .noting)) .phone-tools) .toasts { bottom: calc(env(safe-area-inset-bottom, 0px) + 46px + var(--tools-lift) + var(--audio-bar)); }
-.phone .phone-app:has(.phone-source .reader:not(:is(.noting, .dragging)) .way-back) .toasts { bottom: calc(env(safe-area-inset-bottom, 0px) + 98px + var(--tools-lift)); }
+/* Above the chip, which stands 106 pt up whatever bar is under it: as on the Mac above. */
+.phone .toasts[data-over-chip] { translate: 0 -104px; }
+.phone .phone-app:has(.phone-source .reader:not(:is(.bars-hidden, .dragging, .noting)) .phone-tools) .toasts[data-over-chip] { translate: 0 -52px; }
 /* Toast buttons are finger-sized on the phone, without growing the toast. */
 /* The last-resort crash screen (main.tsx): its one way back is a 44pt tap. */
 .phone .boundary .pill-btn { min-height: 44px; }
