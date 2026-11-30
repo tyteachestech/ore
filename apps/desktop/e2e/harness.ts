@@ -894,6 +894,32 @@ export async function phoneWith(page: Page, add: () => Promise<string>, run: () 
   }
 }
 
+/** A text with notes the way a book has them: under each part, one of them two paragraphs long, one with a formula set on its own line, the text going on
+ *  after them (the Reader folds each run under one Notes row, D386). */
+export const NOTED = "The slow lamp and its notes";
+export const NOTED_TEXT = `# ${NOTED}
+
+The keeper trimmed the wick every evening before the boats came in.[^1] Nobody had asked her to; the harbour board had stopped paying for oil two winters before, and what burned was her own.[^2]
+
+[^1]: The harbour ledger of 1911 gives the hours: dusk until the last boat.
+
+    $$
+    t = \\sqrt{2h}
+    $$
+
+[^2]: Board minutes, March 1909. The vote was four to three.
+
+    The three who lost resigned within the year, and their last meeting is missing from the bound volume.
+
+## What the boats saw
+
+From the water the light was never bright. Fishermen steered for the dark shape of the hill and found the lamp only when they were nearly on it.[^3] It was enough.
+
+Thanks to the reading room at the harbour museum.
+
+[^3]: Three accounts agree; a fourth remembers a beam like a road on the water, which no oil lamp of that size could throw.
+`;
+
 /** A Markdown file to add as a source, written beside the run's library. */
 export async function textFile(name: string, text: string) {
   const path = join(tmpdir(), `ore-e2e-${process.pid}-${name}`);

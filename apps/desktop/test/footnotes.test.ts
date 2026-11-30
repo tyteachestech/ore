@@ -9,7 +9,7 @@ import remarkGfm from "remark-gfm";
 // footnotes showed "[^7]" and dropped the notes. `footnotes` makes them links that keep their text.
 const w = new Window();
 for (const k of ["document", "NodeFilter"] as const) (globalThis as Record<string, unknown>)[k] = (w as unknown as Record<string, unknown>)[k];
-const { chunks, footnotes, indexText, sourceSkeleton } = await import("../src/text");
+const { chunks, footnotes, indexText, sourceSkeleton, shownLength } = await import("../src/text");
 
 const md = [
   "No one calls it AI anymore.”[^7] Because of this, and a second note.[^n2]",
@@ -55,4 +55,78 @@ test("the rendered text still lines up with the source, so highlights across a m
   const root = render(footnotes(md));
   const strip = (s: string) => s.replace(/a\^1incodestays/, ""); // code text: same on both sides
   expect(strip(indexText(root as unknown as HTMLElement).chars)).toBe(strip(sourceSkeleton(md).chars));
+});
+
+// A chapter's notes fold under one row (D386): `noteRuns` says which lines are a run of notes,
+// `rehypeNotes` gathers the blocks on those lines into one section, and a slice never ends inside a run.
+const { noteRuns, rehypeNotes } = await import("../src/text");
+
+const chapter = [
+  "The river floods each spring.[^1] The town moved uphill.[^2]", // 1
+  "", // 2
+  "[^1]: Records begin in 1820.", // 3
+  "", // 4
+  "    They were kept by the miller.", // 5
+  "", // 6
+  "[^2]: 400 workers built it.", // 7
+  "carried over a line", // 8
+  "", // 9
+  "Thanks to the keeper for reading drafts.", // 10
+  "", // 11
+  "```", // 12
+  "[^9]: in code, no note", // 13
+  "```", // 14
+  "", // 15
+  "A line of text", // 16
+  "[^3]: with a label on its next line is one paragraph", // 17
+  "", // 18
+  "[^4]: A note on its own, later.", // 19
+  "", // 20
+].join("\n");
+
+test("notes fold: a run is the notes' own lines, their later paragraphs with them, and nothing after", () => {
+  expect(noteRuns(chapter)).toEqual([[3, 7], [17, 19]]);
+  expect(noteRuns("No notes here.\n\n1. A step.\n")).toEqual([]);
+});
+
+test("notes fold: each run's blocks sit in one section, in the text's order; the text after it stays out", () => {
+  const root = document.createElement("article");
+  root.innerHTML = renderToStaticMarkup(createElement(ReactMarkdown, { remarkPlugins: [remarkGfm], rehypePlugins: [[rehypeNotes, noteRuns(chapter)]], skipHtml: true }, footnotes(chapter)));
+  const folds = [...root.querySelectorAll("section")];
+  expect(folds.length).toBe(2);
+  expect(folds.every((f) => f.parentElement === root)).toBe(true);
+  expect([...folds[0]!.querySelectorAll("p")].map((p) => p.textContent)).toEqual(["^1 Records begin in 1820.", "They were kept by the miller.", "^2 400 workers built it.\ncarried over a line"]);
+  expect(folds[1]!.textContent?.trim()).toBe("^4 A note on its own, later.");
+  for (const out of ["The river floods", "Thanks to the keeper", "in code, no note", "A line of text"]) expect(folds.some((f) => f.textContent?.includes(out))).toBe(false);
+  // Nothing moved or went: the page's text still lines up with the source.
+  expect(indexText(root as unknown as HTMLElement).chars).toBe(sourceSkeleton(chapter).chars);
+});
+
+// A slab's height is guessed from its text before it is drawn (slabs.ts). Counted with its folded notes, a book's
+// notes all at its end held 150,000 px of empty page, and a jump to the end landed that far from it.
+test("notes fold: the text that shows is a slice's length without its runs of notes", () => {
+  const text = "Text before the notes.\n\n";
+  const notes = Array.from({ length: 200 }, (_, i) => `[^${i + 1}]: Note ${i + 1} says a little more than a line.`).join("\n\n");
+  expect(shownLength(text + notes + "\n")).toBeLessThan(text.length + 200);
+  expect(shownLength(notes)).toBeGreaterThan(0); // a slice that is all notes still has its row
+  expect(shownLength("No notes here.\n")).toBe(15);
+});
+
+// A note set inside a quote stays GFM's own: its "Footnotes" section at the foot is not one of the reader's rows.
+test("notes fold: only the section it makes is marked as a run of notes", () => {
+  const md = "> A quoted line.[^1]\n>\n> [^1]: Its note, inside the quote.\n\nText.[^2]\n\n[^2]: A note of the text.\n";
+  const root = document.createElement("article");
+  root.innerHTML = renderToStaticMarkup(createElement(ReactMarkdown, { remarkPlugins: [remarkGfm], rehypePlugins: [[rehypeNotes, noteRuns(md)]], skipHtml: true }, footnotes(md)));
+  expect([...root.querySelectorAll("section.note-run")].map((f) => f.textContent?.trim())).toEqual(["^2 A note of the text."]);
+});
+
+test("notes fold: a slice never ends inside a run of notes, so a chapter's notes are one row", () => {
+  const notes = Array.from({ length: 30 }, (_, i) => `[^${i + 1}]: Note ${i + 1} says a little more than a line.`).join("\n\n");
+  const body = `Text before the notes.\n\n${notes}\n\n# Next chapter\n\nIts first words.\n`;
+  const slices = chunks(body, 60);
+  expect(slices.length).toBeGreaterThan(1);
+  expect(slices.join("\n")).toBe(body);
+  const holding = slices.filter((s) => s.includes("]: Note"));
+  expect(holding.length).toBe(1);
+  expect(holding[0]).not.toContain("# Next chapter");
 });

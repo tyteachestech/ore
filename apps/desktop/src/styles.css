@@ -835,6 +835,11 @@ img.doc-thumb { cursor: zoom-in; }
 .doc .fn-caret { display: none; }
 /* A note set where the page put it reads as a note, smaller and quieter than the text (Books, Kindle). */
 .doc p:has(> a.fn-back:first-child) { font-size: 0.86em; color: var(--muted); }
+/* A run of notes folds under one row where it sits in the text (D386), spaced as a paragraph of it. Open,
+   all of it reads as notes: a note's later paragraphs too, which carry no label of their own. */
+.doc .front-matter.notes { margin-bottom: 1.05em; }
+.doc .notes > .front-body { font-size: 0.86em; color: var(--muted); }
+.doc .notes > .front-body p:has(> a.fn-back:first-child) { font-size: 1em; }
 /* Its preview on hover or tap: the note's text, wrapped at a reading width. */
 .tip.note { max-width: min(360px, calc(100vw - 24px)); line-height: 1.45; }
 .doc blockquote { border-inline-start: 2px solid var(--border); padding-inline-start: 14px; color: var(--muted); margin-inline-start: 0; }
@@ -3501,6 +3506,7 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
   .phone :is(.home-skill, .home-read, .pick-row, .phone-sources li button):hover:not(:active) { background: transparent; }
   .phone .quiz-sure button:hover { background: none; color: var(--muted); }
   .phone .note-toggle:hover, .phone .home-gear:hover { background: none; }
+  .phone .front-head:hover:not(:active) { color: var(--muted); }
 }
 .doc-empty { color: var(--muted); margin: 24px 0; }
 /* A source this device is still filling in (D227): what it is doing, how far, and the toast's bar under it. */
