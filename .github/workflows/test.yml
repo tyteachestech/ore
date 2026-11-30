@@ -31,7 +31,8 @@ jobs:
   # The journeys in eight runners side by side, each taking whole files of them (apps/desktop/e2e/journeys/), every file on its own fresh library,
   # shared out by the time each file took (e2e/timings.json). One runner took 14 min (2026-11-20); six shared out by journey count
   # ran 8.5 to 12.7 min, the Review file alone 11.5 (2026-11-29): it was split by sub-screen and eight parts by time run about 8.
-  # The repo is public, so more runners cost no minutes. A shard that fails leaves the others running, so one run shows every failing journey.
+  # The repo is public, so more runners cost no minutes, but it gets 20 at once: a push takes 11 (these, the test job, bench.yml's
+  # bench), so a second push meanwhile waits in line (2026-11-30: a job waited 2 min at the median, 8 at worst). A shard that fails leaves the others running, so one run shows every failing journey.
   e2e:
     name: e2e (${{ matrix.shard }}/8)
     runs-on: ubuntu-latest
@@ -42,16 +43,34 @@ jobs:
         shard: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
+        with:
+          fetch-depth: 2
+      # A PR that changes only docs (docs/, a top-level .md, .claude/) changes nothing the journeys see, so they are
+      # skipped there; the test job still runs every unit test, the findings and decisions tables' too. Master always
+      # runs them. Each part still reports, so the checks a merge waits on are the same.
+      - id: scope
+        run: |
+          [ "${{ github.event_name }}" = pull_request ] || exit 0
+          # Fails closed: a diff that can't be read stops the job rather than passing the journeys unrun.
+          files=$(git diff --name-only HEAD^1 HEAD)
+          if [ -n "$files" ] && ! grep -qvE '^(docs/|\.claude/|[^/]+\.md$)' <<< "$files"; then
+            echo "docs=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::only docs changed: the journeys are skipped"
+          fi
+      - if: steps.scope.outputs.docs != 'true'
+        uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.4
-      - run: bun install --frozen-lockfile
+      - if: steps.scope.outputs.docs != 'true'
+        run: bun install --frozen-lockfile
       # WebKit is for the journeys about what only the Mac app's engine does (its native undo in a text field).
       # From the cache when it has them, so a run doesn't wait on Ubuntu's mirrors (.github/actions/playwright).
-      - uses: ./.github/actions/playwright
+      - if: steps.scope.outputs.docs != 'true'
+        uses: ./.github/actions/playwright
         with:
           browsers: chromium webkit
-      - run: bun run e2e
+      - if: steps.scope.outputs.docs != 'true'
+        run: bun run e2e
         env:
           ORE_E2E_SHARD: ${{ matrix.shard }}/8
       - if: failure()
@@ -62,5 +81,5 @@ jobs:
       # The release build under the release CSP, in WebKit (apps/desktop/e2e/release-check.ts): what only the installed
       # app breaks, which the journeys on the dev server never see. On one shard, where WebKit is already installed: the
       # last, which also runs the style check (harness.ts); the two add about 20 s.
-      - if: matrix.shard == 8
+      - if: matrix.shard == 8 && steps.scope.outputs.docs != 'true'
         run: bun run --cwd apps/desktop build && bun run release:check

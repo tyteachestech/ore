@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { FIXTURES, journey, NOTED, NOTED_TEXT, openSource, ore, pointAt, textFile, until } from "../harness";
 
 // The Reader's folds: a book's Front matter and Back matter (D354) and a chapter's Notes (D-new-notes-fold). Out of
-// reader.ts when it passed 3,000 lines (the split rule in CLAUDE.md), by sub-screen.
+// reader.ts when it passed 3,000 lines and its CI part ran past 15 minutes (F-new-reader-part-over-time).
 journey("reader: a book opens on its text, its publisher's pages under one shut row that opens in place, and a click on its cover shows it larger (D354)", async (page) => {
   const made = (await ore("add", join(FIXTURES, "front-matter.epub"), "--no-enrich")) as { id: string };
   try {

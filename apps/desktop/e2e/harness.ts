@@ -18,7 +18,8 @@ export const BRIDGE = process.env.E2E_URL ? Number(process.env.E2E_BRIDGE ?? 142
 
 const only = process.argv[2];
 
-const onlyFile = process.env.ORE_E2E_FILE;
+/** ORE_E2E_FILE=reader,highlights: only those files of journeys, each on its own fresh library. */
+const onlyFile = process.env.ORE_E2E_FILE?.split(",");
 
 const [shard, shards] = (process.env.ORE_E2E_SHARD ?? "1/1").split("/").map(Number) as [number, number];
 
@@ -1029,7 +1030,7 @@ const TIMINGS: Record<string, number> = JSON.parse(readFileSync(join(import.meta
 export async function run() {
   const stop = await app();
   let failed = 0;
-  const picked = journeys.filter(([name, , , file]) => (!only || name.includes(only)) && (!onlyFile || file === onlyFile));
+  const picked = journeys.filter(([name, , , file]) => (!only || name.includes(only)) && (!onlyFile || onlyFile.includes(file)));
   const weight = (f: string) => TIMINGS[f] ?? 6 * picked.filter((j) => j[3] === f).length;
   const files = [...new Set(picked.map((j) => j[3]))].sort();
   const load: number[] = Array(shards).fill(0);

@@ -1365,8 +1365,9 @@ journey("list: an archive whose save hangs never freezes the list; a read starte
   // again (opening a source no longer does: it reads that source's row, F932).
   const made = (await fetch(`http://localhost:${BRIDGE}/ore`, { method: "POST", body: JSON.stringify({ args: ["add", "--stdin", "--no-enrich"], stdin: "# Added while a save hangs\n\nThe list still reads." }) }).then((r) => r.json())) as { id: string };
   try {
-    await page.evaluate(() => void dispatchEvent(new Event("blur")));
-    await page.waitForTimeout(100);
+    // The app notes when he left in a timer of its own (App.tsx `away`): this resolves on a timer queued after it, so
+    // that moment is noted before he comes back. A fixed 100 ms wait lost the race on a busy runner once: no read.
+    await page.evaluate(() => new Promise((r) => (dispatchEvent(new Event("blur")), setTimeout(r))));
     // Ten seconds away count as an absence (App.tsx): the clock says so for the moment he is back.
     await page.evaluate(() => {
       const now = Date.now;
