@@ -1,6 +1,6 @@
 import { mkdirSync, openSync } from "node:fs";
 import { join } from "node:path";
-import { catchUpDue, markCatchUp, markTablesReading, paths, type Library } from "@ore/core";
+import { catchUpDue, markCatchUp, claimTeach, markTablesReading, paths, type Library } from "@ore/core";
 
 // Run `ore enrich <id>` detached so `ore add` returns immediately.
 // Output goes to .ore/logs/enrich-<id>.log.
@@ -32,6 +32,17 @@ export function startCatchUp(lib: Library): "started" | "skipped" {
   if (process.env.ORE_NO_ENRICH || !catchUpDue(lib)) return "skipped";
   markCatchUp(lib);
   return startBackground(lib, ["catch-up"], "catch-up");
+}
+
+// The Feed's line per post on what it would teach him (D384): `ore feed teach` detached after a
+// refresh, one AI call for every unread post without a line. Never on the iPhone or the mock (ORE_NO_ENRICH). The
+// run is claimed first (the check and the mark in one locked step), and spawned only by the call that claimed it,
+// which hands it its mark; "running" when another call's run is already in flight.
+export async function startTeach(lib: Library): Promise<"started" | "running" | "skipped"> {
+  if (process.env.ORE_NO_ENRICH) return "skipped";
+  const { run, busy } = await claimTeach(lib);
+  if (!run) return busy ? "running" : "skipped";
+  return startBackground(lib, ["feed", "teach", "--run", run], "feed-teach");
 }
 
 function startBackground(lib: Library, args: string[], logName: string, started?: (pid: number) => void): "started" | "skipped" {

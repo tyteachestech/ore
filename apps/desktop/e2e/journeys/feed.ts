@@ -1,4 +1,6 @@
-import { AGENTS, failNext, hold, isHeld, journey, openSource, ore, release, type Rigged, startReview, until } from "../harness";
+import { AGENTS, failNext, hold, isHeld, journey, LIB, openSource, ore, release, type Rigged, startReview, until } from "../harness";
+import { rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 
 journey("Feed: ⌘-click and ⇧-click pick posts, ⋯ marks them all read at once, ⇧⌘U marks the selected one, Esc clears (F9)", async (page) => {
   const day = new Date(Date.now() - 864e5).toUTCString();
@@ -360,6 +362,55 @@ journey("feed: a post reads beside the list, J and K step through the posts, and
   }
 });
 
+// F966: J pressed in the list before the first post had shown. That post then showed and took
+// the keys, and when the next one arrived it left with them: focus sat on <body> until the next post had loaded
+// (about half a second here), so a second J went nowhere. The D289 journey above passed or failed by how long that was.
+journey("feed: a post that shows after J was pressed gives the keys to the list when the next post takes its place, never to <body> (F966)", async (page) => {
+  const stamp = Date.now();
+  const titles = [`Keys first ${stamp}`, `Keys second ${stamp}`];
+  const server: ReturnType<typeof Bun.serve> = Bun.serve({ port: 0, fetch: (r: Request): Response => {
+    const path = new URL(r.url).pathname;
+    if (path === "/feed.xml") return new Response(`<?xml version="1.0"?><rss version="2.0"><channel><title>Keys ${stamp}</title><link>http://localhost/</link>${titles.map((t, i) => `<item><title>${t}</title><link>http://localhost:${server.port}/p${i}.html</link><pubDate>${new Date(Date.now() - i * 3600_000).toUTCString()}</pubDate></item>`).join("")}</channel></rss>`, { headers: { "content-type": "application/rss+xml" } });
+    const t = titles[Number(path.match(/p(\d)/)?.[1] ?? 0)]!;
+    return new Response(`<html><head><title>${t}</title></head><body><article><h1>${t}</h1>${"<p>Space the practice out, then test yourself before you look back at the page.</p>".repeat(6)}</article></body></html>`, { headers: { "content-type": "text/html" } });
+  } });
+  const url = `http://localhost:${server.port}/feed.xml`;
+  try {
+    await ore("feed", "follow", url);
+    await page.getByRole("button", { name: "Feed", exact: true }).click();
+    const open = page.locator(".feed-col .row.post.open");
+    // The first post's text waits, so J is pressed in the list before the post has shown; then the next post waits too.
+    await hold(page, "show", 2);
+    await page.locator(".row.post").filter({ hasText: titles[0] }).click();
+    await until("the first post opens beside the list", async () => (await open.innerText().catch(() => "")).includes(titles[0]!));
+    await until("its text is still on its way", () => isHeld(page, "show"));
+    await hold(page, "feed open");
+    await page.keyboard.press("j");
+    await until("the next post is asked for", () => isHeld(page, "feed open"));
+    await page.evaluate(() => ((window as unknown as { __ORE_HOLD: Record<string, unknown[]> }).__ORE_HOLD.show = []));
+    await release(page, "show");
+    await until("the first post shows", async () => (await page.locator(".feed-read p").filter({ hasText: "Space the practice" }).count()) > 0);
+    await page.waitForTimeout(100);
+    // From here, wherever the keys are, they are never on <body>.
+    await page.evaluate(() => {
+      const w = window as unknown as { __fell?: string };
+      addEventListener("focusout", (e) => setTimeout(() => { if (document.activeElement === document.body) w.__fell ??= (e.target as HTMLElement).className; }, 0), true);
+    });
+    await release(page, "feed open");
+    await until("the next post takes its place", async () => (await open.innerText().catch(() => "")).includes(titles[1]!) && (await page.locator(".feed-read p").filter({ hasText: "Space the practice" }).count()) > 0);
+    const fell = await page.evaluate(() => (window as unknown as { __fell?: string }).__fell);
+    if (fell) throw new Error(`the keys fell to <body> when the first post (.${fell}) gave way to the next`);
+    await page.keyboard.press("Escape");
+    await until("Esc gives the whole list back", async () => (await page.locator(".feed-split").count()) === 0);
+  } finally {
+    await page.evaluate(() => ((window as unknown as { __ORE_HOLD?: Record<string, unknown[]> }).__ORE_HOLD = {}));
+    await release(page, "show").catch(() => {});
+    await release(page, "feed open").catch(() => {});
+    await ore("feed", "unfollow", url);
+    server.stop();
+  }
+});
+
 // —— Codex sweep 5 (docs/reviews/2026-11-15-codex-sweep-5) ——
 
 journey("feed: Esc back from a post low in a long list keeps that post in view (sweep 5, F303)", async (page) => {
@@ -473,5 +524,167 @@ journey("Feed: a post open beside the Feed is still there after a review started
   } finally {
     await ore("feed", "unfollow", url);
     server.stop();
+  }
+});
+
+journey("Feed: Read later takes a post out of Recent into the Later view, on a pick and by ⇧⌘L too, with Undo; J and K read through Later; Remove from Later empties it (D385)", async (page) => {
+  const stamp = Date.now();
+  const titles = [`Later first ${stamp}`, `Later second ${stamp}`, `Later third ${stamp}`];
+  const server: ReturnType<typeof Bun.serve> = Bun.serve({ port: 0, fetch: (r: Request): Response => {
+    const path = new URL(r.url).pathname;
+    if (path === "/feed.xml") return new Response(`<?xml version="1.0"?><rss version="2.0"><channel><title>Later ${stamp}</title><link>http://localhost/</link>${titles.map((t, i) => `<item><title>${t}</title><link>http://localhost:${server.port}/p${i}.html</link><pubDate>${new Date(Date.now() - (i + 1) * 3600_000).toUTCString()}</pubDate></item>`).join("")}</channel></rss>`, { headers: { "content-type": "application/rss+xml" } });
+    const t = titles[Number(path.match(/p(\d)/)?.[1] ?? 0)]!;
+    return new Response(`<html><head><title>${t}</title></head><body><article><h1>${t}</h1>${"<p>Space the practice out, then test yourself before you look back at the page.</p>".repeat(6)}</article></body></html>`, { headers: { "content-type": "text/html" } });
+  } });
+  const url = `http://localhost:${server.port}/feed.xml`;
+  const links = titles.map((_, i) => `http://localhost:${server.port}/p${i}.html`);
+  const post = (n: number) => page.locator(".row.post").filter({ hasText: titles[n] });
+  const there = async (...ns: number[]) => (await Promise.all([0, 1, 2].map((n) => post(n).count()))).every((c, n) => c === (ns.includes(n) ? 1 : 0));
+  const view = async (name: string) => {
+    await page.locator(".view-menu").click();
+    await page.getByRole("menuitemradio", { name, exact: true }).click();
+    await until(`the list is ${name}`, async () => (await page.locator(".view-menu h2").innerText()) === name);
+    await page.keyboard.press("Escape");
+  };
+  const onLater = async () => ((await ore("feed")) as { posts: { url: string; later?: boolean }[] }).posts.filter((p) => p.later).map((p) => links.indexOf(p.url)).sort();
+  try {
+    await ore("feed", "follow", url);
+    await page.getByRole("button", { name: "Feed", exact: true }).click();
+    await post(2).waitFor();
+    await post(1).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Read later" }).click();
+    await until("the post leaves Recent", () => there(0, 2));
+    await page.getByText("Kept it for later").first().waitFor();
+    await until("the list keeps focus", () => page.evaluate(() => document.activeElement?.classList.contains("feed-list") ?? false));
+    await page.keyboard.press("Meta+KeyZ");
+    await until("⌘Z brings it back to Recent", () => there(0, 1, 2));
+    await until("and takes it off Later in the library", async () => (await onLater()).length === 0);
+    await post(0).click({ modifiers: ["Meta"] });
+    await post(1).click({ modifiers: ["Meta"] });
+    await post(1).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Read 2 later" }).click();
+    await until("both picked posts leave Recent", () => there(2));
+    await until("both are on Later in the library", async () => (await onLater()).join() === "0,1");
+    await view("Later");
+    await until("Later lists the two, not the third", () => there(0, 1));
+    await page.locator(".view-menu").click();
+    await page.getByRole("menuitemradio", { name: "Recent", exact: true }).waitFor();
+    if (await page.getByRole("menuitemradio", { name: "Unread", exact: true }).count()) throw new Error("Later offers Unread / All, which it does not use");
+    await page.keyboard.press("Escape");
+    // Reading through Later: a post read stays on Later, and J opens the next.
+    await post(0).click();
+    const open = page.locator(".feed-col .row.post.open");
+    await until("a Later post opens beside the list", async () => (await open.innerText().catch(() => "")).includes(titles[0]!));
+    await page.keyboard.press("j");
+    await until("J opens the next Later post", async () => (await open.innerText().catch(() => "")).includes(titles[1]!));
+    await page.keyboard.press("Escape");
+    await until("Esc gives the Later list back, both still on it", async () => (await page.locator(".feed-split").count()) === 0 && (await there(0, 1)));
+    await page.locator(".feed-list").focus();
+    for (let n = 0; n < 5 && !(await page.locator(".row.post.on").filter({ hasText: titles[1] }).count()); n++) await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Shift+Meta+KeyL");
+    await until("⇧⌘L takes the selected post off Later", () => there(0));
+    await page.getByText("Took it off Later").first().waitFor();
+    await post(0).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Remove from Later" }).click();
+    await page.getByText("Nothing kept for later.").waitFor();
+    await until("nothing is on Later in the library", async () => (await onLater()).length === 0);
+    await view("Recent");
+    // In Recent again, ⇧⌘L puts the selected post on Later.
+    await post(2).waitFor();
+    await page.locator(".feed-list").focus();
+    for (let n = 0; n < 5 && !(await page.locator(".row.post.on").filter({ hasText: titles[2] }).count()); n++) await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Shift+Meta+KeyL");
+    await until("⇧⌘L puts the selected post on Later", async () => (await post(2).count()) === 0 && (await onLater()).join() === "2");
+  } finally {
+    await page.evaluate(() => localStorage.removeItem("ore.feed.view")).catch(() => {});
+    await ore("feed", "later", "--undo", ...links).catch(() => {});
+    await ore("feed", "unfollow", url).catch(() => {});
+    server.stop(true);
+  }
+});
+
+journey("Feed: Mute words on a feed hides its posts with the word in their title; the word comes off from the same list, and ⌘Z takes each step back (D383)", async (page) => {
+  const day = new Date(Date.now() - 864e5).toUTCString();
+  const items = ["Pricing a course", "Sponsored: a standing desk", "Weekly roundup 12", "Our sponsors, thanked"].map((t, i) => `<item><title>${t}</title><link>http://localhost/mute-${i}.html</link><pubDate>${day}</pubDate></item>`).join("");
+  const server = Bun.serve({ port: 0, fetch: () => new Response(`<?xml version="1.0"?><rss version="2.0"><channel><title>Mute Notes</title><link>http://localhost/</link>${items}</channel></rss>`, { headers: { "content-type": "application/rss+xml" } }) });
+  const feed = `http://localhost:${server.port}/feed.xml`;
+  try {
+    await ore("feed", "follow", feed);
+    await page.evaluate(() => (localStorage.setItem("ore.feed.show", "unread"), localStorage.setItem("ore.feed.view", "recent")));
+    await page.getByRole("button", { name: /^Feed/ }).click();
+    const post = (t: string) => page.locator(".row.post", { hasText: t });
+    const shown = async (t: string) => (await post(t).count()) > 0;
+    await post("Sponsored: a standing desk").waitFor();
+    // From the post he doesn't want, in Recent, where no feed header is.
+    await post("Sponsored: a standing desk").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Mute words in Mute Notes…" }).click();
+    const box = page.getByRole("dialog", { name: "Mute words in Mute Notes" });
+    const field = box.getByPlaceholder("Mute a word or phrase…");
+    await until("the field has the keys", () => field.evaluate((el) => el === document.activeElement));
+    await page.keyboard.type("sponsored");
+    await page.keyboard.press("Enter");
+    await until("its post goes, the others stay: sponsors is another word", async () => !(await shown("Sponsored: a standing desk")) && (await shown("Our sponsors, thanked")) && (await shown("Pricing a course")));
+    await page.getByText("Muted “sponsored” in Mute Notes").first().waitFor();
+    await until("the list stays open on the word, ticked", async () => (await box.getByRole("option", { name: "sponsored" }).getAttribute("aria-checked")) === "true");
+    await page.keyboard.type("Weekly  roundup");
+    await page.keyboard.press("Enter");
+    await until("a phrase mutes too", async () => !(await shown("Weekly roundup 12")));
+    if (!((await ore("feed")) as { feeds: { title: string; mute?: string[] }[] }).feeds.some((f) => f.title === "Mute Notes" && f.mute?.join("|") === "sponsored|Weekly roundup")) throw new Error("the words were not saved to the feed");
+    // ⌘Z from inside the list takes back the last word only.
+    await page.keyboard.press("Meta+KeyZ");
+    await until("⌘Z brings the roundup back", async () => (await shown("Weekly roundup 12")) && !(await shown("Sponsored: a standing desk")));
+    await page.keyboard.press("Escape");
+    await until("Esc closes it and the list has the keys", () => page.evaluate(() => !document.querySelector(".mute-words") && !!document.activeElement?.matches(".feed-list")));
+    // By feed: the feed's own menu opens the same list; picking the word takes it off.
+    await page.getByRole("button", { name: "Recent" }).click();
+    await page.getByRole("menuitemradio", { name: "By feed" }).click();
+    await page.keyboard.press("Escape");
+    await page.getByRole("rowgroup", { name: "Mute Notes" }).locator(".feed-head").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Mute words…" }).click();
+    await box.getByRole("option", { name: "sponsored" }).click();
+    await until("unmuted, the post is back", () => shown("Sponsored: a standing desk"));
+    await page.getByText("Unmuted “sponsored” in Mute Notes").first().waitFor();
+    await page.keyboard.press("Escape");
+  } finally {
+    await page.evaluate(() => (localStorage.removeItem("ore.feed.show"), localStorage.removeItem("ore.feed.view")));
+    await ore("feed", "unfollow", feed).catch(() => {});
+    server.stop(true);
+  }
+});
+
+journey("Feed: hovering a post shows the AI's line on what it would teach him, and goes as the pointer leaves; a post with no line shows nothing (D384)", async (page) => {
+  const day = new Date(Date.now() - 864e5).toUTCString();
+  const items = ["Pricing a course", "Office hours"].map((t, i) => `<item><title>${t}</title><link>http://localhost/teach-${i}.html</link><pubDate>${day}</pubDate></item>`).join("");
+  const server = Bun.serve({ port: 0, fetch: () => new Response(`<?xml version="1.0"?><rss version="2.0"><channel><title>Teach Notes</title><link>http://localhost/</link>${items}</channel></rss>`, { headers: { "content-type": "application/rss+xml" } }) });
+  const feed = `http://localhost:${server.port}/feed.xml`;
+  const cache = join(LIB, ".index", "feed-teach.json");
+  try {
+    await ore("feed", "follow", feed);
+    // The lines as the background run leaves them (no AI runs here): one post has a line, the other was asked about and has none.
+    const ai = { vendor: "claude", model: "test", prompt_version: "teach-line@1" };
+    const at = new Date().toISOString();
+    writeFileSync(cache, JSON.stringify({ lines: { "http://localhost/teach-0.html": { line: "How to pick a first price from three small tests", ai, at }, "http://localhost/teach-1.html": { line: "", ai, at } } }));
+    await page.evaluate(() => (localStorage.setItem("ore.feed.show", "unread"), localStorage.setItem("ore.feed.view", "recent")));
+    await page.getByRole("button", { name: /^Feed/ }).click();
+    const post = (t: string) => page.locator(".row.post", { hasText: t });
+    await post("Pricing a course").waitFor();
+    const hint = page.locator(".hint", { hasText: "How to pick a first price from three small tests" });
+    if ((await post("Pricing a course").innerText()).includes("How to pick")) throw new Error("the line is written on the row itself");
+    await post("Pricing a course").locator(".post-title").hover();
+    await hint.waitFor();
+    // It lies over the row above and lets the pointer through, so it never blocks the next post.
+    await post("Office hours").locator(".post-title").hover();
+    await until("the line goes with the pointer", async () => (await hint.count()) === 0);
+    await page.waitForTimeout(700);
+    if (await page.locator(".hint.through").count()) throw new Error("a post with no line shows a hint");
+    // The row still opens its menu by right-click under the hint's wrapper.
+    await post("Pricing a course").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Mark read" }).waitFor();
+    await page.keyboard.press("Escape");
+  } finally {
+    rmSync(cache, { force: true });
+    await page.evaluate(() => (localStorage.removeItem("ore.feed.show"), localStorage.removeItem("ore.feed.view")));
+    await ore("feed", "unfollow", feed).catch(() => {});
+    server.stop(true);
   }
 });

@@ -853,6 +853,10 @@ export function App() {
       // (Unless he has asked for this same post again: that ask opens this preview.)
       if (viewRef.current !== from || !mine) return void (r.preview && opening.current?.url !== post.url && ore("feed", "close", r.id).catch(() => {}));
       if (r.preview) previews.current.set(r.id, r.title);
+      // The post beside the list gives way to this one: if it holds the keys, the list takes them until this one
+      // shows, as when J is pressed in the post itself (`onStep`). A post that showed after J was pressed in the
+      // list had taken them, and they fell to <body> with it until the next had loaded (F966).
+      if (document.activeElement?.closest(".feed-read")) document.querySelector<HTMLElement>(".feed-col .feed-list")?.focus({ preventScroll: true });
       setFeedPost({ url: post.url, id: r.id });
       openSource(r.id);
     } catch (e) {
