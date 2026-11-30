@@ -36,6 +36,17 @@ describe("transcript alignment", () => {
     expect(Array.from(m.time)).toEqual([0, 2]);
   });
 
+  test("a book's words (its audiobook) start where the page does: the title the header shows is not looked for further down", () => {
+    const root = document.createElement("article");
+    root.innerHTML = `<h2>Dawn</h2><p>The boats come in. The gulls follow.</p>`;
+    const idx = indexText(root as unknown as HTMLElement);
+    // The body's own first line, "# The Harbour", is dropped from the page: its "The" must not land on "The gulls".
+    const m = alignWords(idx, [[0, "The"], [0, "Harbour"], [0, "Dawn"], [1, "The"], [1.4, "boats"], [1.8, "come"], [2.2, "in."], [3, "The"], [3.4, "gulls"], [3.8, "follow."]], true);
+    expect(Array.from(m.time)).toEqual([0, 1, 1.4, 1.8, 2.2, 3, 3.4, 3.8]);
+    expect(idx.chars.slice(m.pos[0]!, m.end[0]! + 1)).toBe("Dawn");
+    expect(idx.chars.slice(m.pos[5]!, m.end[6]! + 1)).toBe("Thegulls");
+  });
+
   test("a page's text above the transcript (D92) never takes its words", () => {
     const root = document.createElement("article");
     root.innerHTML = `<p>Welcome to the lesson text.</p><h2>Video transcript</h2>${html}`;

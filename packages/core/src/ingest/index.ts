@@ -9,6 +9,7 @@ import { deviceName, latestRevs, realNow, sha256, subdirs, writeAtomic } from ".
 import { isUlid, nowIso, ulid } from "../ids.ts";
 import { THEIRS_FIRST_MS } from "../inbox.ts";
 import { allItems, createItem, findItem, keepPreview, ItemMetaSchema, readItemDir, setItemArchived, sourceFile, updateItemMeta, writeSource, type Asset, type Item, type ItemMeta, type ItemType, type NewItem } from "../items.ts";
+import { audiobookWords } from "../audiobook.ts";
 import { paths, type Library } from "../library.ts";
 import { proseLines } from "../links.ts";
 import { withLock } from "../lock.ts";
@@ -100,7 +101,7 @@ const VIDEO_TYPES = ["mp4", "mov", "m4v"];
 
 /** A podcast or recording kept whole (D167): its audio file, to play in place, and the transcript's word
  *  times, as `transcriptOf` gives a video's. Audio added before D167 kept only its transcript: null. */
-export function audioOf(item: Item, lib?: Library): { file: string; words: [number, string][] } | null {
+export function audioOf(item: Item, lib?: Library): { file: string; words: [number, string][]; book?: true } | null {
   const file = sourceFile(item);
   const vtt = join(item.dir, "transcript.vtt");
   if (lib && !file && item.meta.owed?.length) {
@@ -111,7 +112,9 @@ export function audioOf(item: Item, lib?: Library): { file: string; words: [numb
     } catch {}
     return null;
   }
-  if (!file || !AUDIO_TYPES.includes(extname(file).slice(1).toLowerCase()) || !existsSync(vtt)) return null;
+  // A book with its audiobook (docs/design/audiobook-sync.md): the recording, and the book's own words timed to it.
+  if (!file || !AUDIO_TYPES.includes(extname(file).slice(1).toLowerCase())) return audiobookWords(item, lib);
+  if (!existsSync(vtt)) return null;
   return { file, words: vttWords(readFileSync(vtt, "utf8")).map((w) => [Math.round(w.t * 100) / 100, w.w]) };
 }
 

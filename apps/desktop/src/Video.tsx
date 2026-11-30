@@ -442,7 +442,7 @@ function useVideoWidth(box: RefObject<HTMLDivElement | null>) {
 /** The pinned video and its control row (D48). Copies Eleven Reader's player: a full-width scrubber,
  *  then −15, play and +30 as plain text and a dot triangle in the middle (D209), time on the left and speed on
  *  the right. YouTube's own controls are off. Every control shows its shortcut on hover (Hint). */
-export function VideoPlayer({ player, title, onFinish, onOpen, audio = false, owed = false, ticks = [], sections = [] }: { player: Player; title: string; onFinish: () => void; onOpen: () => void; audio?: boolean; owed?: boolean; ticks?: number[]; sections?: Section[] }) {
+export function VideoPlayer({ player, title, onFinish, onOpen, audio = false, book = false, owed = false, ticks = [], sections = [] }: { player: Player; title: string; onFinish: () => void; onOpen: () => void; audio?: boolean; book?: boolean; owed?: boolean; ticks?: number[]; sections?: Section[] }) {
   const [scrub, setScrub] = useState<number | null>(null);
   /** Where the pointer is over the bar, as a share of it; null when it is elsewhere. */
   const [over, setOver] = useState<{ at: number; width: number } | null>(null);
@@ -460,13 +460,13 @@ export function VideoPlayer({ player, title, onFinish, onOpen, audio = false, ow
       {audio ? (
         player.error === -3 ? (
           <div className="video-error">
-            {owed ? "This episode hasn’t loaded. Its transcript is on its way." : "The recording hasn’t loaded. Its transcript is below."}
+            {owed ? "This episode hasn’t loaded. Its transcript is on its way." : book ? "The audiobook hasn’t loaded." : "The recording hasn’t loaded. Its transcript is below."}
             <button onClick={player.retry}>Try again</button>
           </div>
         ) : player.error !== null ? (
-          <div className="video-error">{owed ? "This episode won’t play here. Its transcript is on its way." : "This recording won’t play here. Its transcript is below."}</div>
+          <div className="video-error">{owed ? "This episode won’t play here. Its transcript is on its way." : book ? "This audiobook won’t play here." : "This recording won’t play here. Its transcript is below."}</div>
         ) : (
-          loading && <div className="video-error"><Working stage="read" label="Loading the recording…" /></div>
+          loading && <div className="video-error"><Working stage="read" label={book ? "Loading the audiobook…" : "Loading the recording…"} /></div>
         )
       ) : (
       <div className="video-frame">

@@ -20,6 +20,7 @@ import { regionsFrom, type PaddlePage } from "../src/ingest/paddle.ts";
 import { rtfToDoc } from "../src/ingest/rtf.ts";
 import { xlsxToDoc } from "../src/ingest/sheets.ts";
 import { episode, pageAudio, transcribe, transcribeFile } from "../src/ingest/audio.ts";
+import { attachAudiobook } from "../src/audiobook.ts";
 import { absolutize, rewrite } from "../src/ingest/links.ts";
 import { episodeHeading, htmlToDoc, inlineMath } from "../src/ingest/web.ts";
 import { mathmlToTex } from "../src/ingest/mathml.ts";
@@ -2134,6 +2135,40 @@ describe("import coverage: audio and podcasts", () => {
     writeFileSync(f, new Uint8Array(2048));
     return f;
   };
+
+  test("an audiobook lends a book its times: every word read is timed, what the narrator skipped lights at once, and the text stays the book's", async () => {
+    const lib = await tempLibrary();
+    const book = await addSource(lib, join(FIX, "audio", "harbour-book.md"));
+    const before = process.env.ORE_TRANSCRIBE;
+    process.env.ORE_TRANSCRIBE = stand(`echo "progress 1" >&2; cat '${join(FIX, "audio", "harbour-audiobook.vtt")}'`);
+    try {
+      const r = await attachAudiobook(lib, book.meta.id, join(FIX, "audio", "sundial.wav"));
+      // Nearly all that was heard is the book (the intro and credits are not); the contents and notes were never read.
+      expect(r.heard).toBeGreaterThan(0.7);
+      expect(r.matched).toBeLessThan(0.9);
+    } finally {
+      process.env.ORE_TRANSCRIBE = before;
+    }
+    const item = findItem(lib, book.meta.id);
+    expect(item.body).toBe(book.body);
+    const audio = audioOf(item, lib)!;
+    expect(audio.book).toBe(true);
+    expect(audio.file.endsWith("audiobook.wav")).toBe(true);
+    const at = (w: string, from = 0) => audio.words.slice(from).find((x) => x[1] === w)![0];
+    // The book's own spelling, timed where the American one was heard.
+    expect(at("Harbour")).toBeGreaterThanOrEqual(5);
+    expect(at("Magnus")).toBeGreaterThanOrEqual(13);
+    expect(at("sings.")).toBeLessThan(20);
+    // The table of contents lights with the word before it, not across the pause before "Evening".
+    expect(at("Contents")).toBe(at("sings."));
+    const evening = audio.words.findLastIndex((x) => x[1] === "Evening");
+    expect(audio.words[evening]![0]).toBe(40);
+    expect(at("quay.")).toBeGreaterThan(at("along"));
+    expect(at("tied.")).toBeLessThan(54);
+    // The notes after the last word read get no time.
+    expect(audio.words.map((x) => x[1])).not.toContain("Kirkwall's");
+    expect(audio.words.every((x, i, all) => i === 0 || x[0] >= all[i - 1]![0])).toBe(true);
+  });
 
   test("an audio file's own title, artist and chapters come in (F180)", async () => {
     for (const ext of ["mp3", "m4a"]) {
