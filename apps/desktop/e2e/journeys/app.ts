@@ -392,7 +392,7 @@ journey("settle: closing a typed highlight lifts the popup away, pops its mark a
   await popup.locator(".intent.question").click();
   await page.locator(".mark-icon.question").first().waitFor();
   // Seen in the page as it happens: the popup's ghost goes after 200 ms and the mark's pop after 360, so a look from
-  // here after the key came too late on a busy runner (F-new-settle-late-look).
+  // here after the key came too late on a busy runner (F980).
   type Seen = { __settle: { ghost: boolean; glow: number; pops: number } };
   await page.evaluate(() => {
     const seen: Seen["__settle"] = ((window as unknown as Seen).__settle = { ghost: false, glow: 0, pops: 0 });
