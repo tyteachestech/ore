@@ -1,0 +1,28 @@
+- Day 1 · Wait · D1 add retrieval article: 2340 ms to usable (Mac); action returned in 42 ms.
+- Day 1 · Setup · Bridge ignores page time: session start requested 2026-11-30 08:00:38 Pacific, saved 07:30:27; later 150-second thinking advances change elapsed_ms but not timestamps. Settings response ai=claude, ai_env=null; prequestions empty. Scheduling/real-AI claims blocked pending runner correction.
+- Day 1 · Read · Imported article, Key point and note, filing, Finish recall, pin, rename and archive all supported Undo/Redo. Finish had no quiz because mock AI returned null; recall feedback showed a retryable error, confirmed twice.
+- Day 2 · Open · Day 2 still shows previous day review minutes; the bridge has not advanced its date. This is a test setup limitation, not a new app finding.
+- Day 2 · Wait · D2 phone launch: 1093 ms to usable (iPhone); action returned in 285 ms.
+- Day 2 · Read · Phone: 4 ratings reached 10 minutes; paragraph, note and recall saved. Follow Latent Space refused with connection error; phone browser networking must be distinguished from native iPhone networking.
+- Day 3 · Read · PDF outline jump worked after opening the outline; attention highlight, Selected tutor context and chapter recall saved. Tutor returned the mock unexpected-reply error. AI quiz unavailable.
+- Day 4 · Read · Audiobook attachment showed Listening to the audiobook and Stop; stopped it because sandbox speech synthesis produced an invalid 4096-byte test recording. Playback/alignment not assessed.
+- Day 4 · Adding · S2 candidate confirmed 2/2: Undo OPML reports Undone: Following 2 feeds while injected feed-unfollow writes fail; both feeds remain in feeds.yaml, no failure shown. The Undo step is consumed.
+- Day 4 · Adding · Read later, its Undo/Redo, Later filter, mute Canva and Undo all worked. OPML normal Undo/Redo worked; only failed writes lied about completion.
+- Day 4 · Read · Phone long book opened and jumped to Attention; source note and partial Finish recall saved. Chose Keep reading because the rest of the book remains unread.
+- Day 5 · Missed day · No app page opened, no source added, no review.
+- Day 6 · Read · Failed source-note save showed error and retained text; edited again after recovery, reopened successfully. Two-source filing and staged mouse drag to sidebar worked with Undo/Redo.
+- Day 6 · Read · Letter-labelled note [A] in the imported James book is plain body text; neither the reference nor note has a link or Notes fold. Needed Find twice to reach the note. Matches F952 theme; checking Mac separately.
+- Day 6 · Read · Control sample Notes EPUB: numbered note opens in place and Notes row expands. Letter-labelled James note still lacks both; this distinguishes the importer from the new folding UI.
+- Day 7 · Read · Confirmed 2/2 independent Mac/phone imports: James footnote [A] is plain body text with zero links. Original HTML has a two-way reference; epub.ts MARK excludes letters. Control numbered notes fold works. F952 extension, not a claimed numeric-note regression.
+- Day 1 · Close / Read · Recall feedback needed a second attempt and still returned an unexpected reply. Requests prove both were null; the screen cannot tell the learner that this test bridge is mocking AI. Setup limitation, not a reported product bug.
+- Day 2 · Read / adding · YouTube import command took 3647 ms; saved transcript has the final material, so a short rendered slab is not truncated import. Native-player fallback was explicit. Command time is not a measurement of silent waiting.
+- Day 3 · Read / adding · PDF import command took 1451 ms. Selected tutor context was sent, but its answer returned null; had to inspect the bridge to explain why no real answer would arrive.
+- Day 4 · Read / adding · False OPML Undo confirmation arrived in 40 ms with both feed writes rejected; code inspection found catch-and-ignore. The screen should have said the Undo failed and kept it retryable. Repeated once: same result.
+- Day 4 · Read · Audiobook command ended after 15061 ms at cancellation. Listening and Stop were visible; the invalid generated audio makes this a test limitation, not a slow-alignment finding.
+- Day 6 · Read · Failed source note kept my text. After clearing the failure I edited again, navigated away and reopened; saved text matched. Recovery presses/time were not counted reliably.
+- Day 6 · Read · To reach the James note I used Find Wundt and Next to its second hit; [A] itself was plain text, so normal note navigation was unavailable. Reading the importer explained the letter exclusion; the book should have preserved the link and Notes structure.
+- Day 7 · Read · Mac had the same plain [A] reference and unfolded aside as phone. This is one cause across two days, reported once with 2/2 independent imports.
+- Day 7 · Open · Home still showed 11 of 10 minutes, 1 met day and the Nov 30 count while the request clock was Dec 6. Mac multi-day scheduling remains blocked by the runner.
+- Day 7 · Close / audit · Four Mac ratings credited 630862 ms; phone day 2/4/6 credited 601486/601277/902039 ms. Independent receipt checks agree on kept 3/4/4/6 and memory days 37/67/30/83. No real AI exercises were drafted: Mac stayed at 288 exercises.
+
+Measurement note: complete sorted action and command timings are in felt-slow.md. Completion latency is not first visual feedback. No unsupported silent-response claim is made. Reading and recovery minutes were not measured continuously. Clock advances were used to test counters, not to represent real elapsed study.

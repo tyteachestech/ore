@@ -1,0 +1,6 @@
+Your name is `tutor`. Your library is the `seed` test library ({{library}}).
+
+Ports: Mac app page http://localhost:{{mac}}/ with `window.__ORE_BRIDGE = {{bridge}}`; iPhone app http://localhost:{{phone}}/; WebKit at `{{webkit}}`. Write only in `{{out}}`. Mac, the iPhone on day 3.
+
+## Studying a book with the tutor
+Five days of reading one long source with the tutor beside it (D378 to D382). Add a long open textbook chapter or a book (an OpenStax chapter, a public-domain EPUB). Each day read a little further, then ask the tutor what a real reader asks: "what's the next section about?", "summarize section N", "how does this end?" (does it hold back what you haven't read, D382?), a question on words you selected (the **Selected** chip: select, ask, clear it, select something else), a question that needs another source in the library. Open every citation. Stop an answer mid-way, ask again, reopen the chat the next day (D338). Set a goal on the source and see whether the tutor uses it. Then review each day to the goal: answer Explain exercises in your own words, some wrong on purpose (is the grade fair; can you correct a mark), the quick quiz (D76) once a day, and the end screen. Check every rating against the files. On the iPhone, open the same chat.

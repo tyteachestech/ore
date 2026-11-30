@@ -1,0 +1,23 @@
+# Importer friction log
+
+One line per friction moment, in journey order. Setup blockers are labeled. Short action completions and successful checks are kept in [felt-slow.md](felt-slow.md) and the report instead of being called defects. “Read” and “Close” refer to daily-session steps 6 and 5; adding is available any time. Durations measure completion unless explicitly called CLI service time; they do not prove missing initial feedback.
+
+- **Day 1 — Adding / Read:** added the long illustrated article; completion took **1,322 ms**, with Adding shown. Opening it also showed “Couldn't write prequestions,” but the add result said `enrich: skipped`; real-AI behavior cannot be judged in this setup.
+- **Day 1 — Adding:** Wikipedia add took **1,817 ms**, with Adding shown before the source was available.
+- **Day 1 — Adding / Read:** YouTube import took **3,317 ms**. The transcript arrived, but playback said it could not start. Reading the mock's `player_port` behavior established a setup limit; the screen already provided Open YouTube. Native playback remains untested.
+- **Day 1 — Adding / Read:** Oxford episode import took **36,518 ms**, with progress visible. I could not get to the new material until this completed.
+- **Day 1 — Read:** tried to identify the Oxford speaker and source date. Ore showed an empty Author field and no date; the original identifies David Wallace and “Date Added: 07/01/2015.” Had to return to the website; detour duration was not metered. Retained for a repeat check.
+- **Day 1 — Adding:** arXiv PDF add took **2,629 ms of CLI service time**. It finished before the attempted cancellation; excluded that attempt from cancellation coverage.
+- **Day 1 — Adding, setup:** macOS `say` failed with `sandbox_extension_issue_file failed for /usr/bin`; its tiny output had no usable speech. Excluded the empty recording and later used an existing speech fixture to exercise attachment. This is not an Ore product defect.
+- **Day 1 — Close / Read, setup:** marked the article Done, but no exercise files appeared and add results said enrichment was skipped. Could not proceed into the planned review loop. Needed bridge-code inspection to understand this; it is a test setup mismatch, not evidence that the product silently lost exercises.
+- **Day 2 — Open / review plan, setup:** moved page time forward to December 1 before reload. Canonical Mac writes still used November 30; daily counts and due dates cannot be validated. Requested a bridge setup check; did not restart services or treat this as F739 returning.
+- **Day 2 — Read:** asked for the arXiv paper's formulas/tables to be read more fully. CLI service took **45,149 ms**, with a visible progress line. Basic text and Original remained available; existing inline-math/table gaps are excluded.
+- **Day 2 — Adding:** scanned PDF import response took **1,776 ms**; OCR text and the original image were then available.
+- **Day 2 — Adding:** injected screenshot-import failure displayed the error in **195 ms** and retained the path. Retry completed in **806 ms**, without retyping. This is an exercised error state, not a new defect.
+- **Day 3 — Open / review plan, setup:** moved page time forward again to December 2. Mac timestamps still used November 30 and there were still no exercises/reviews. Remaining work covered imports and reading, not a real scheduled third day.
+- **Day 3 — Read:** attaching the replacement speech fixture to the EPUB took **752 ms**. The player then progressed through ten seconds. The original requested `say` path remains unverified because of the earlier sandbox failure.
+- **Day 3 — Read:** the long EPUB became usable in **738 ms** and reopened in **789 ms**. Neither wait demonstrated absent feedback; kept as measured reading cost, not a bug.
+- **Day 3 — Read:** fresh reload and reopening the Oxford episode again showed no speaker/date; saved frontmatter still lacked them. Confirmed the attribution defect **2/2 reader checks of one import**. A new import was not performed.
+- **Day 3 — Feed:** OPML saved both feeds, but no recent posts arrived. Could inspect the saved subscriptions; could not exercise Later, mute words, or the AI line on real posts.
+- **Day 3, iPhone — Feed, setup:** Follow failed twice with the link retained and a retry message. Console showed cross-origin preflight HTTP 405. Code inspection identified the browser/native-fetch distinction; not a native-phone product finding. The retry timing probe observed stale error text and is excluded.
+- **Day 3, iPhone — Read:** long EPUB first text took **500 ms**; the chapter-30 jump took **80 ms** and reopening returned there. These are completion measurements, not missing-feedback claims.

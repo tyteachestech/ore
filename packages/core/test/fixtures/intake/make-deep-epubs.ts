@@ -7,7 +7,8 @@
 // - files/linked-notes.epub: notes with no epub:type, linked both ways the way Calibre and Kindle conversions set them
 //   (the mark's id on an empty anchor beside it, numbers starting again each chapter, all notes in a notes chapter at
 //   the back, one set in brackets, one under a short poem), beside a contents page whose numbers link both ways to
-//   the chapters' headings, an index whose page numbers link one way only and a numbered list that is not notes.
+//   the chapters' headings, an index whose page numbers link one way only and a numbered list that is not notes;
+//   and a chapter with Project Gutenberg's lettered note ([A]) on its own page.
 // - files/math-book.epub: MathML, inline and display, one with a TeX annotation and one without.
 // - files/table-book.epub: a table whose cells hold pictures, and a play's verse laid out in a table.
 // The text is written for Ore and is AGPL like the rest of the repo. Run: bun make-deep-epubs.ts
@@ -78,6 +79,8 @@ book("linked-notes.epub", "Linked Notes", [
   { id: "c1", href: "c1.xhtml", type: x, spine: true, body: page(`<h1 id="h1"><a href="contents.xhtml#t1">1. Rivers</a></h1><p>The river floods each spring.<a id="fp10"></a><sup><a href="notes.xhtml#fn1">1</a></sup> The town moved uphill.</p><p>Three steps keep a house dry:</p><p>1. Raise the floor.</p><p>2. Seal the walls.</p><p>3. Clear the drains.</p><p><span id="page_3"></span>The levee was built in a single summer.<span id="r2"></span><a href="notes.xhtml#fn2">2</a></p>`) },
   { id: "c2", href: "c2.xhtml", type: x, spine: true, body: page(`<h1>2. Hills</h1><p>The hills hold the rain for weeks.<a href="notes.xhtml#fn3" id="ref3">1</a> Springs appear in April. [<a href="notes.xhtml#fn4" id="ref4">2</a>] Dry years see none. The keeper wrote a poem about it.<a id="ref5" href="poem.xhtml#fn5">3</a></p>`) },
   { id: "poem", href: "poem.xhtml", type: x, spine: true, body: page(`<h1>Poem</h1><p>Rain on the roof</p><p>Wind on the hill</p><p>Night comes down</p><p id="fn5"><a href="c2.xhtml#ref5">3</a> Written in 1901 by the keeper.</p>`) },
+  // Project Gutenberg's books mark notes with letters, the note on the same page as its mark (F985).
+  { id: "c3", href: "c3.xhtml", type: x, spine: true, body: page(`<h1>3. Lakes</h1><p>The lake fills from below, as the old maps say.<a name="FNanchor_A_1" id="FNanchor_A_1"></a><a href="#Footnote_A_1" class="fnanchor">[A]</a> Its shore moves each year.<a name="FNanchor_B_2" id="FNanchor_B_2"></a><a href="#Footnote_B_2" class="fnanchor">[B]</a></p><div class="footnote"><p><a name="Footnote_A_1" id="Footnote_A_1"></a><a href="#FNanchor_A_1"><span class="label">[A]</span></a> The maps are from 1790.</p></div><div class="footnote"><p><a name="Footnote_B_2" id="Footnote_B_2"></a><a href="#FNanchor_B_2"><span class="label">[B]</span></a> Measured on the same maps as note <a href="#Footnote_A_1">[A]</a>.</p></div>`) },
   { id: "notes", href: "notes.xhtml", type: x, spine: true, body: page(`<h1>Notes</h1><p>Chapter 1</p><p><a id="fn1"></a><a href="c1.xhtml#fp10">1.</a> Records begin in 1820.</p><p><a id="fn2"></a><a href="c1.xhtml#r2">2.</a> 400 workers built it.</p><p>Chapter 2</p><div id="fn3"><p><a href="c2.xhtml#ref3">1</a> Measured at the north spring.</p></div><p id="fn4">[<a href="c2.xhtml#ref4">2</a>] Since 1950, three.</p>`) },
   { id: "index", href: "index.xhtml", type: x, spine: true, body: page(`<h1>Index</h1><p>levee, <a href="c1.xhtml#page_3">3</a></p><p>rivers, <a href="c1.xhtml#page_3">3</a></p>`) },
 ]);

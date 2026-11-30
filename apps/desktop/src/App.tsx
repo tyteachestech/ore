@@ -821,9 +821,12 @@ export function App() {
         return why;
       }
       // Undo unfollows each feed it followed (one he unfollowed since is passed over); Redo puts them back, his names kept.
+      // A write that fails for another reason fails the step, so it says so and stays to try again (F986).
       const each = async (args: (f: FeedImport["followed"][number]) => string[]) => {
-        for (const f of r.followed) await ore("feed", ...args(f)).catch(() => {});
+        let failed: unknown;
+        for (const f of r.followed) await ore("feed", ...args(f)).catch((e) => void (/not following/i.test(errorText(e)) || (failed ??= e)));
         setFeedTick((n) => n + 1);
+        if (failed) throw failed;
       };
       notify(`Following ${count(urls.length, "feed")}${skipped}`, "info", () => each((f) => ["unfollow", f.url]), () => each((f) => ["restore", JSON.stringify(f), "--at", "100000"]), goFeed);
       return null;

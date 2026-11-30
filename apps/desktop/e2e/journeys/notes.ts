@@ -1791,3 +1791,65 @@ journey("note table: its controls let go when the table is deleted under them, a
   if (thrown.length) throw new Error(`the page threw: ${thrown[0]}`);
   if (await page.locator(".table-ctl").count()) throw new Error("the table's controls still show with no table");
 });
+
+journey("diagram: a new one named before its first save, then drawn at once, is saved under that name and its link opens it (F990)", async (page) => {
+  await openDone(page, "The Story Spine");
+  // The check that the name is free is slow, as on a busy Mac: the drawing's first save comes meanwhile.
+  await page.route(/\/ore$/, async (route) => {
+    const args = JSON.parse(route.request().postData() ?? "{}").args as string[] | undefined;
+    if (args?.[0] === "diagram" && args.at(-1) === "story-shape") await new Promise((ok) => setTimeout(ok, 1200));
+    await route.fallback();
+  });
+  try {
+    await drawNew(page, async () => {
+      await page.locator(".diagram-name").fill("story-shape");
+      await page.keyboard.press("Enter");
+    });
+    await page.waitForTimeout(1600);
+  } finally {
+    await page.unroute(/\/ore$/);
+  }
+  await page.locator(".diagram-done").click();
+  await until("Done closes it", async () => (await page.locator(".diagram").count()) === 0);
+  // The note has other diagrams by now: this one is found by its name.
+  const board = page.locator('.note-editor .note-diagram[aria-label="Diagram story-shape, click to edit"]');
+  await until("the note links it by its name, with the drawing", async () => (await board.locator(".note-diagram-view > svg").count()) === 1, 6000);
+  await Bun.sleep(1500); // the note saves
+  await page.reload();
+  await openDone(page, "The Story Spine");
+  await until("a reload still shows the drawing under its name", async () => (await board.locator(".note-diagram-view > svg").count()) === 1, 6000);
+});
+
+journey("diagram: a diagram block copied from one note and pasted into another brings its drawing, never an empty one (F991)", async (page) => {
+  // Story Spine's note holds story-shape, drawn by the journey above.
+  await openDone(page, "The Story Spine");
+  const board = page.locator('.note-editor .note-diagram[aria-label="Diagram story-shape, click to edit"]');
+  await until("the drawing shows", async () => (await board.locator(".note-diagram-view > svg").count()) === 1, 6000);
+  await board.hover();
+  await page.locator(".block-handle").getByRole("button", { name: "Block actions" }).click();
+  await page.keyboard.press("Escape"); // the block stays picked, for the keys
+  const copied = await page.locator(".note-editor .ProseMirror").first().evaluate((el) => {
+    const dt = new DataTransfer();
+    el.dispatchEvent(new ClipboardEvent("copy", { clipboardData: dt, bubbles: true, cancelable: true }));
+    return { text: dt.getData("text/plain"), html: dt.getData("text/html") };
+  });
+  if (!copied.html.includes("story-shape")) throw new Error(`the copy holds no diagram: ${copied.html.slice(0, 200)}`);
+  await openDone(page, "Notes on spaced repetition scheduling");
+  const pm = page.locator(".note-editor .ProseMirror").first();
+  // Focused, not clicked: this note holds a diagram of its own, and in CI's layout a click on its text opened that.
+  await pm.evaluate((el) => (el as HTMLElement).focus());
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.press("Enter");
+  await until("the note has the caret", () => pm.evaluate((e) => e.contains(document.activeElement) || e === document.activeElement));
+  await pm.evaluate((el, c) => {
+    const dt = new DataTransfer();
+    dt.setData("text/plain", c.text);
+    dt.setData("text/html", c.html);
+    // On the editor itself: in WebKit the caret's node can be outside it a moment after the click, and a paste
+    // there goes to the page, which adds it as a source.
+    el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
+  }, copied);
+  // The preview reads the file beside this note: the drawing shows only once it is copied here, under its own name.
+  const pasted = page.locator('.note-editor .note-diagram[aria-label="Diagram story-shape, click to edit"]');
+  await until("the pasted block shows the drawing, not an empty one", async () => (await pasted.locator(".note-diagram-view > svg").count()) === 1, 6000);
+});
