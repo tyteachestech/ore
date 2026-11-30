@@ -119,6 +119,7 @@ export function useNotes(ref: NoteRef, notify: Notify, onKept?: () => void): MyN
     setVersion((v) => v + 1);
   }, []);
 
+  const saveAgain = useRef<() => unknown>(() => {});
   const flush = useCallback(() => {
     clearTimeout(timer.current);
     // The editor reports edits 200 ms after typing stops: read what it shows now, or a switch to
@@ -134,7 +135,8 @@ export function useNotes(ref: NoteRef, notify: Notify, onKept?: () => void): MyN
     const at = () => bases.current.get(key) ?? "";
     return queue(() => oreWith<Notes & { merged: boolean }>(saving(t, at()), "notes", ...key.split(" "), "--stdin")).then(
       (r) => {
-        unsaved.delete(key);
+        // The toast of an earlier failure goes once his words are in the file.
+        if (unsaved.delete(key)) notify("Notes saved", "quiet", undefined, undefined, undefined, undefined, `note-save ${key}`);
         wrote.current.set(key, r.text);
         if (r.kept_from_feed) kept.current?.();
         // What the editor shows now, as above: a key pressed in its last 200 ms is not in the draft yet, and
@@ -158,11 +160,15 @@ export function useNotes(ref: NoteRef, notify: Notify, onKept?: () => void): MyN
       (e) => {
         if (owner.current === key && saved.current === t) saved.current = null; // retry with the next flush
         unsaved.set(key, { text: t, base: at() });
-        notify(`Notes not saved: ${errorText(e)}`, "error");
+        // Try again saves what the note holds now (F-new-note-save-retry: the only way to retry was to leave the
+        // note and come back, which nothing said). One toast for the note, however often it fails as he types on.
+        const again = () => (owner.current === key ? void saveAgain.current() : void notify("Your words are kept. They are saved when you open that note again.", "info"));
+        notify(`Notes not saved: ${errorText(e)}`, "error", undefined, undefined, again, true, `note-save ${key}`);
         return false;
       },
     );
   }, [key, notify, queue]);
+  saveAgain.current = flush;
 
   // Capture the editor before its passive cleanup clears pull and destroys it. This applies
   // to every source and skill note; NoteEditor also flushes when just its pane closes.

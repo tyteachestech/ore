@@ -98,7 +98,8 @@ export function useToast() {
         if (list.current.some((x) => x.offer === "redo")) commit(list.current.map((x) => (x.offer === "redo" ? { ...x, offer: undefined, step: undefined } : x)));
       }
       // A slot's new toast goes in front, in place of its last one.
-      if (slot && kind !== "quiet") commit(list.current.filter((x) => x.slot !== slot));
+      // A quiet one lets the slot's toast go (a save that failed has since landed).
+      if (slot) commit(list.current.filter((x) => x.slot !== slot));
       // A slot's toast never takes the place of another step's running one (rehearsal 2026-11-15).
       if (kind !== "quiet") show({ message, kind, offer: step ? "undo" : undefined, step, show: go, stay: stay && !!go, slot }, slot ? () => false : undefined);
       else setSaid((was) => (was === message ? `${message}\u00a0` : message));

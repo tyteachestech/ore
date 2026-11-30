@@ -1889,3 +1889,43 @@ journey("diagram: a big map copied and pasted lands at once, not after seconds (
   if (ms > 2000) throw new Error(`pasting ${before} drawn shapes took ${Math.round(ms)} ms`);
   await page.keyboard.press("Escape");
 });
+
+journey("source note: a save that fails offers Try again, and pressing it saves his words without leaving the note (F-new-note-save-retry)", async (page) => {
+  type W = { __ORE_FAIL?: object };
+  const item = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === AGENTS)!.id;
+  const { text: was } = (await ore("notes", item)) as { text: string };
+  await openSource(page, AGENTS);
+  await page.getByRole("tab", { name: "Source note" }).click();
+  const note = page.getByRole("textbox", { name: "Source note", exact: true });
+  await until("the note takes the caret", async () => (await note.click({ position: { x: 8, y: 8 } }), await note.evaluate((e) => e.contains(document.activeElement))));
+  try {
+    await page.evaluate(() => void ((window as unknown as W).__ORE_FAIL = { notes: "The disk is full." }));
+    await page.keyboard.press("Meta+ArrowDown");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("Kept through a failed save.");
+    const toast = page.locator(".toast").filter({ hasText: "Notes not saved: The disk is full." });
+    await toast.last().waitFor();
+    // It keeps failing as he types on: one toast, not one a pause.
+    await page.keyboard.type(" And more.");
+    await page.waitForTimeout(1500);
+    if ((await toast.count()) !== 1) throw new Error(`${await toast.count()} toasts say the note isn't saved`);
+    await page.evaluate(() => void ((window as unknown as W).__ORE_FAIL = {}));
+    await toast.getByRole("button", { name: "Try again" }).click();
+    await until("his words are in the note's file", async () => ((await ore("notes", item)) as { text: string }).text.includes("Kept through a failed save. And more."), 6000);
+    await toast.waitFor({ state: "detached" });
+    // A failure he does not answer: the next save that lands takes its toast away.
+    await page.evaluate(() => void ((window as unknown as W).__ORE_FAIL = { notes: "The disk is full." }));
+    await note.click({ position: { x: 8, y: 8 } });
+    await page.keyboard.press("Meta+ArrowDown");
+    await page.keyboard.type(" Third.");
+    await toast.waitFor();
+    await page.evaluate(() => void ((window as unknown as W).__ORE_FAIL = {}));
+    await page.keyboard.type(" Fourth.");
+    await toast.waitFor({ state: "detached" });
+    await until("the later words are in the file too", async () => ((await ore("notes", item)) as { text: string }).text.includes("Third. Fourth."), 6000);
+  } finally {
+    await page.evaluate(() => void ((window as unknown as W).__ORE_FAIL = {}));
+    await page.keyboard.press("Escape");
+    await ore("notes", item, `--set=${was}`);
+  }
+});
