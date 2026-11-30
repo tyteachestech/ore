@@ -348,6 +348,55 @@ journey("feed: a post reads beside the list, J and K step through the posts, and
   }
 });
 
+// F-new-feed-step-keys-fall: J pressed in the list before the first post had shown. That post then showed and took
+// the keys, and when the next one arrived it left with them: focus sat on <body> until the next post had loaded
+// (about half a second here), so a second J went nowhere. The D289 journey above passed or failed by how long that was.
+journey("feed: a post that shows after J was pressed gives the keys to the list when the next post takes its place, never to <body> (F-new-feed-step-keys-fall)", async (page) => {
+  const stamp = Date.now();
+  const titles = [`Keys first ${stamp}`, `Keys second ${stamp}`];
+  const server: ReturnType<typeof Bun.serve> = Bun.serve({ port: 0, fetch: (r: Request): Response => {
+    const path = new URL(r.url).pathname;
+    if (path === "/feed.xml") return new Response(`<?xml version="1.0"?><rss version="2.0"><channel><title>Keys ${stamp}</title><link>http://localhost/</link>${titles.map((t, i) => `<item><title>${t}</title><link>http://localhost:${server.port}/p${i}.html</link><pubDate>${new Date(Date.now() - i * 3600_000).toUTCString()}</pubDate></item>`).join("")}</channel></rss>`, { headers: { "content-type": "application/rss+xml" } });
+    const t = titles[Number(path.match(/p(\d)/)?.[1] ?? 0)]!;
+    return new Response(`<html><head><title>${t}</title></head><body><article><h1>${t}</h1>${"<p>Space the practice out, then test yourself before you look back at the page.</p>".repeat(6)}</article></body></html>`, { headers: { "content-type": "text/html" } });
+  } });
+  const url = `http://localhost:${server.port}/feed.xml`;
+  try {
+    await ore("feed", "follow", url);
+    await page.getByRole("button", { name: "Feed", exact: true }).click();
+    const open = page.locator(".feed-col .row.post.open");
+    // The first post's text waits, so J is pressed in the list before the post has shown; then the next post waits too.
+    await hold(page, "show", 2);
+    await page.locator(".row.post").filter({ hasText: titles[0] }).click();
+    await until("the first post opens beside the list", async () => (await open.innerText().catch(() => "")).includes(titles[0]!));
+    await until("its text is still on its way", () => isHeld(page, "show"));
+    await hold(page, "feed open");
+    await page.keyboard.press("j");
+    await until("the next post is asked for", () => isHeld(page, "feed open"));
+    await page.evaluate(() => ((window as unknown as { __ORE_HOLD: Record<string, unknown[]> }).__ORE_HOLD.show = []));
+    await release(page, "show");
+    await until("the first post shows", async () => (await page.locator(".feed-read p").filter({ hasText: "Space the practice" }).count()) > 0);
+    await page.waitForTimeout(100);
+    // From here, wherever the keys are, they are never on <body>.
+    await page.evaluate(() => {
+      const w = window as unknown as { __fell?: string };
+      addEventListener("focusout", (e) => setTimeout(() => { if (document.activeElement === document.body) w.__fell ??= (e.target as HTMLElement).className; }, 0), true);
+    });
+    await release(page, "feed open");
+    await until("the next post takes its place", async () => (await open.innerText().catch(() => "")).includes(titles[1]!) && (await page.locator(".feed-read p").filter({ hasText: "Space the practice" }).count()) > 0);
+    const fell = await page.evaluate(() => (window as unknown as { __fell?: string }).__fell);
+    if (fell) throw new Error(`the keys fell to <body> when the first post (.${fell}) gave way to the next`);
+    await page.keyboard.press("Escape");
+    await until("Esc gives the whole list back", async () => (await page.locator(".feed-split").count()) === 0);
+  } finally {
+    await page.evaluate(() => ((window as unknown as { __ORE_HOLD?: Record<string, unknown[]> }).__ORE_HOLD = {}));
+    await release(page, "show").catch(() => {});
+    await release(page, "feed open").catch(() => {});
+    await ore("feed", "unfollow", url);
+    server.stop();
+  }
+});
+
 // —— Codex sweep 5 (docs/reviews/2026-11-15-codex-sweep-5) ——
 
 journey("feed: Esc back from a post low in a long list keeps that post in view (sweep 5, F303)", async (page) => {
