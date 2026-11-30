@@ -3573,6 +3573,8 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 .phone .phone-app:has(.phone-source .reader:not(:is(.bars-hidden, .dragging, .noting)) .phone-tools) .toasts { bottom: calc(env(safe-area-inset-bottom, 0px) + 46px + var(--tools-lift) + var(--audio-bar)); }
 /* Above the chip, which stands 106 pt up whatever bar is under it: as on the Mac above. */
 .phone .toasts[data-over-chip] { translate: 0 -104px; }
+/* The open drawer covers the page and what stands on it, a toast too, as a sheet does: over it, a toast hid the drawer's last row from a tap (F972). */
+:root.phone body:has(.phone-shell.open) :is(.toasts, .toast) { z-index: 8; }
 .phone .phone-app:has(.phone-source .reader:not(:is(.bars-hidden, .dragging, .noting)) .phone-tools) .toasts[data-over-chip] { translate: 0 -52px; }
 /* Toast buttons are finger-sized on the phone, without growing the toast. */
 /* The last-resort crash screen (main.tsx): its one way back is a 44pt tap. */
