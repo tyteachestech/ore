@@ -391,14 +391,21 @@ journey("settle: closing a typed highlight lifts the popup away, pops its mark a
   await popup.waitFor();
   await popup.locator(".intent.question").click();
   await page.locator(".mark-icon.question").first().waitFor();
+  // Seen in the page as it happens: the popup's ghost goes after 200 ms and the mark's pop after 360, so a look from
+  // here after the key came too late on a busy runner (F-new-settle-late-look).
+  type Seen = { __settle: { ghost: boolean; glow: number; pops: number } };
+  await page.evaluate(() => {
+    const seen: Seen["__settle"] = ((window as unknown as Seen).__settle = { ghost: false, glow: 0, pops: 0 });
+    new MutationObserver(() => {
+      seen.ghost ||= !!document.querySelector('.popup.leaving[aria-hidden="true"]');
+      seen.glow = Math.max(seen.glow, document.querySelectorAll(".settle-glow.question i").length);
+      seen.pops = Math.max(seen.pops, document.querySelectorAll(".mark-icon.settle").length);
+    }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ["class"] });
+  });
   await page.keyboard.press("Escape");
-  const at = await page.evaluate(() => ({
-    gone: !document.querySelector('[role="dialog"][aria-label="Highlight"]'),
-    ghost: document.querySelector(".popup.leaving")?.getAttribute("aria-hidden"),
-    glow: document.querySelectorAll(".settle-glow.question i").length,
-  }));
-  if (!at.gone || at.ghost !== "true" || !at.glow) throw new Error(`no settle: ${JSON.stringify(at)}`);
-  await until("the mark pops", async () => (await page.locator(".mark-icon.settle").count()) === 1, 300);
+  const at = await page.evaluate(() => ({ gone: !document.querySelector('[role="dialog"][aria-label="Highlight"]'), ...(window as unknown as Seen).__settle }));
+  if (!at.gone || !at.ghost || !at.glow) throw new Error(`no settle: ${JSON.stringify(at)}`);
+  await until("the mark pops", async () => (await page.evaluate(() => (window as unknown as Seen).__settle.pops)) === 1, 1000);
   await until("nothing is left on the page", async () => (await left()) === 0, 2000);
   // Reduced motion: the popup just goes.
   await page.emulateMedia({ reducedMotion: "reduce" });
