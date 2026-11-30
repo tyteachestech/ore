@@ -1204,7 +1204,7 @@ journey("Reader: keyboard passage selection exposes the named reader and the sel
   await until("Escape clears the announcement", async () => (await status.textContent()) === "");
 }, "webkit");
 
-journey("reader: leaving a source straight after a jump keeps the place he jumped to, not the one before (F-new-place-fast-exit)", async (page) => {
+journey("reader: leaving a source straight after a jump keeps the place he jumped to, not the one before (F1026)", async (page) => {
   const part = (n: number) => `## Leg ${n}\n\n` + `Leg ${n} says one thing at length, so the source runs long enough to scroll. `.repeat(12);
   await page.getByRole("button", { name: "+ Add" }).click();
   await page.getByLabel("Link, file path or text").fill(`# A quick way out\n\n${Array.from({ length: 40 }, (_, i) => part(i + 1)).join("\n\n")}`);

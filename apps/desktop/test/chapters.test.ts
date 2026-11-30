@@ -15,7 +15,7 @@ describe("chapter marks", () => {
     expect(body.slice(marks[1]!.text, marks[1]!.text + 3)).toBe("The");
   });
 
-  test("a chapter title reads as the page shows it, without Markdown's backslashes (F-new-chapter-title-backslash)", () => {
+  test("a chapter title reads as the page shows it, without Markdown's backslashes (F1027)", () => {
     const marks = chapterMarks("### 1\\. Forgetting \\*fast\\* \\<T\\>\n\n[00:00] hello\n", "youtube");
     expect(marks[0]!.title).toBe("1. Forgetting *fast* <T>");
   });

@@ -499,7 +499,7 @@ journey("Add audiobook… is its own step: ⌘Z takes the audiobook away, never 
   }
 });
 
-journey("a recording whose file can't be read says so with Try again, and it plays once the file is back (F-new-recording-no-retry)", async (page) => {
+journey("a recording whose file can't be read says so with Try again, and it plays once the file is back (F1023)", async (page) => {
   // The file fails outright (a drive asleep, a sync still bringing it), unlike the stalled one above.
   await page.route(/\/file\?p=.*\.wav/, (route) => route.abort());
   await openSource(page, "Lecture 4");
@@ -511,7 +511,7 @@ journey("a recording whose file can't be read says so with Try again, and it pla
   if (await player.locator(".video-error").count()) throw new Error("a message stayed once the recording loaded");
 });
 
-journey("Open in source on an exercise from a recording puts the player at the passage's moment, not where he last listened (F-new-open-in-source-seek)", async (page) => {
+journey("Open in source on an exercise from a recording puts the player at the passage's moment, not where he last listened (F1022)", async (page) => {
   const { id } = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title.startsWith("Lecture 4"))!;
   const { annotations: anns } = (await ore("show", id, "--annotations")) as { annotations: { id: string; exact: string }[] };
   const ann = anns.find((a) => a.exact === "the memory gets stronger")!;

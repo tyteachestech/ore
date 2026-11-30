@@ -314,7 +314,7 @@ journey("review: a Later on the one more exercise served after a miss closed the
     await until("that miss gets its own one more", async () => (await q.count()) > 0 && (await q.innerText()) !== next);
     // ⌘Z takes that miss back: the turn it earned goes with it, so missing it again still earns one more.
     await page.keyboard.press("Meta+z");
-    // It comes back as he left it, answered (F-new-undo-keeps-answer), so the ratings are up again.
+    // It comes back as he left it, answered (F1020), so the ratings are up again.
     await until("⌘Z brings the missed one back", async () => (await q.innerText()) === next && (await again.isVisible()));
     await reveal(page);
     await again.click();

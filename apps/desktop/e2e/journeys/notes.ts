@@ -1957,7 +1957,7 @@ journey("source note: words whose save failed are still there after the app is o
   }
 });
 
-journey("diagram: a new one renamed, closed and its note's panel left at once keeps its link on the renamed file (F-new-rename-panel-strand)", async (page) => {
+journey("diagram: a new one renamed, closed and its note's panel left at once keeps its link on the renamed file (F1016)", async (page) => {
   await openDone(page, "The Story Spine");
   const item = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === "The Story Spine")!.id;
   // The rename is slow, as on a busy Mac: Done and the panel's tab come before it lands.
@@ -1985,7 +1985,7 @@ journey("diagram: a new one renamed, closed and its note's panel left at once ke
   await until("after a reload the note shows the drawing under its new name", async () => (await board.locator(".note-diagram-view > svg").count()) === 1, 6000);
 });
 
-journey("diagram: a paste while a drawing is open goes into the drawing only, never into the note under it (F-new-diagram-paste-into-note)", async (page) => {
+journey("diagram: a paste while a drawing is open goes into the drawing only, never into the note under it (F1015)", async (page) => {
   await openDone(page, "The Story Spine");
   const item = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === "The Story Spine")!.id;
   await drawNew(page);
@@ -2013,7 +2013,7 @@ journey("diagram: a paste while a drawing is open goes into the drawing only, ne
   if (boxes !== 2) throw new Error(`the drawing should hold the box and its pasted copy, has ${boxes}`);
 });
 
-journey("diagram: boxes whose save failed are still in the drawing after the app is opened again, and are saved then (F-new-diagram-draft-reload)", async (page) => {
+journey("diagram: boxes whose save failed are still in the drawing after the app is opened again, and are saved then (F1014)", async (page) => {
   type W = { __ORE_FAIL?: object };
   await openDone(page, "The Story Spine");
   const item = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === "The Story Spine")!.id;
@@ -2056,7 +2056,7 @@ journey("diagram: boxes whose save failed are still in the drawing after the app
   if ((await boxes()) !== 3) throw new Error("the drawing should keep every box");
 });
 
-journey("diagram: Done says Saving while a slow save lands, and a drawing opened again still undoes what was drawn before it closed (F-new-diagram-done-saving, F-new-diagram-undo-after-close)", async (page) => {
+journey("diagram: Done says Saving while a slow save lands, and a drawing opened again still undoes what was drawn before it closed (F1019, F1017)", async (page) => {
   type W = { __ORE_SLOW?: object };
   await openDone(page, "The Story Spine");
   const item = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === "The Story Spine")!.id;

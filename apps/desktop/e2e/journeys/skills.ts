@@ -1229,7 +1229,7 @@ journey("skill goal: a long goal wraps in its field, the letters left show near 
   await page.keyboard.press("Meta+z");
 });
 
-journey("delete skill: with its note open and just edited, ⌘Z still puts the skill back, and the next ⌘Z takes the note's edit (F-new-delete-skill-note-undo)", async (page) => {
+journey("delete skill: with its note open and just edited, ⌘Z still puts the skill back, and the next ⌘Z takes the note's edit (F1024)", async (page) => {
   const k = (await ore("skills", "add", "Tended lately")) as { id: string };
   try {
     await page.reload();
