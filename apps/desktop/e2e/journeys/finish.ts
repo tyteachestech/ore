@@ -491,3 +491,27 @@ journey("finish: feedback on the recall starts once the quiz's answers are saved
   if (feedback < answers.at(-1)!) throw new Error(`the recall's feedback started before the quiz's last answer was saved: ${calls.map((c) => JSON.parse(c).args.slice(0, 3).join(" ")).join(" | ")}`);
   await page.getByRole("button", { name: "Keep reading", exact: true }).click();
 });
+
+journey("finish: with the source note open, Finish puts the caret in Free recall, so what he types lands there (F-new-finish-note-focus)", async (page) => {
+  const title = "Recall with the note open";
+  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByLabel("Link, file path or text").fill(`# ${title}\n\nA page finished with its note open beside it.`);
+  await page.keyboard.press("Enter");
+  await page.locator(".doc").getByText("A page finished with its note open").waitFor();
+  const note = page.locator(".mynotes .ProseMirror");
+  if (!(await note.waitFor({ timeout: 1500 }).then(() => true, () => false))) {
+    await page.locator(".doc").click({ position: { x: 5, y: 5 } });
+    await page.keyboard.press("n");
+  }
+  await note.waitFor();
+  await note.click();
+  await page.keyboard.type("A line in the note.");
+  // Esc leaves the line, then the note: focus is the source's, the note still open beside it.
+  for (let n = 0; n < 3 && (await page.evaluate(() => !!document.activeElement?.closest(".mynotes"))); n++) await page.keyboard.press("Escape");
+  await page.keyboard.press("Shift+Meta+Enter");
+  const box = page.getByLabel("Free recall");
+  await box.waitFor();
+  await page.waitForTimeout(600); // the note's panel leaving took focus back a moment after the box had it
+  await page.keyboard.type("Recall practice helps me explain ideas.");
+  if ((await box.inputValue()) !== "Recall practice helps me explain ideas.") throw new Error(`Free recall holds “${await box.inputValue()}”: his typing went to ${await page.evaluate(() => document.activeElement?.className || document.activeElement?.tagName)}`);
+});

@@ -876,3 +876,19 @@ journey("review: the next card is loaded while he answers, so a rating moves str
   await page.keyboard.press("Escape");
   await page.locator(".review").waitFor({ state: "detached" });
 });
+
+journey("review: Again pressed right after No idea rates it; only the key that showed the answer, pressed twice, is let go (F-new-fast-rating-key)", async (page) => {
+  await startReview(page, null);
+  for (let n = 0; n < 12 && !(await isFact(page)); n++) {
+    await page.getByRole("button", { name: "Later", exact: true }).click();
+    await page.waitForTimeout(300);
+  }
+  if (!(await isFact(page))) throw new Error("no Fact exercise in this session");
+  const id = () => page.locator(".review-card").first().getAttribute("data-id");
+  const was = await id();
+  await page.getByLabel("Your answer").waitFor();
+  await page.keyboard.press("Meta+Backspace");
+  await page.keyboard.press("1");
+  await until("the rating he pressed is recorded and the next exercise shows", async () => (await id()) !== was, 3000);
+  await page.keyboard.press("Escape");
+});

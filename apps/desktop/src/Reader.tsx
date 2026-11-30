@@ -2007,7 +2007,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     // the source's, now a screen to the left (Codex sweep 3, a11y).
     if (notesShown && PHONE) readerRef.current?.querySelector<HTMLElement>(".mynotes-text")?.focus({ preventScroll: true });
     else if (notesShown && !back) notesField.current?.focus();
-    else if (!questionsShown) scrollRef.current?.focus({ preventScroll: true });
+    // The panel leaving for Finish isn't him closing the note either: the recall box has the caret, and keeps it
+    // (F-new-finish-note-focus).
+    else if (!questionsShown && !closedBook) scrollRef.current?.focus({ preventScroll: true });
   }, [notesShown, questionsShown, closedBook]);
 
 
