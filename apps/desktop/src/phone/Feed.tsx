@@ -50,7 +50,7 @@ function PostRow({ post, withFeed, opening, menu, onOpen, onRead, onLater }: { p
 
 /** A feed's muted words, as a sheet: a word or phrase typed and Mute (or the keyboard's Done) mutes it; the words
  *  muted are listed, each with Remove. Posts of that feed with one in their title stay out of the Feed
- *  (D379). Each word is one step with Undo, and the sheet stays up so several go in at once. */
+ *  (D383). Each word is one step with Undo, and the sheet stays up so several go in at once. */
 function MuteSheet({ feed, onMute, onClose }: { feed: FeedInfo; /** One word muted, or taken off: one step he can take back. */ onMute: (word: string, on: boolean) => void; onClose: () => void }) {
   const [word, setWord] = useState("");
   const box = useRef<HTMLFormElement>(null);

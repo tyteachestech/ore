@@ -89,12 +89,12 @@ export function muteFeedWord(feed: { url: string; title: string }, word: string,
 // ---- The Feed's data and what it does, once for the Mac (`Feed.tsx`) and the iPhone (`phone/Feed.tsx`,
 // D-new-phone-feed). A device keeps how he asks (keys, hover and right-click; swipes, long presses and sheets).
 
-export type FeedPost = { feed: string; url: string; title: string; author?: string; published?: string; image?: string; read: boolean; feed_title: string; preview?: string; later?: boolean; /** The AI's one line on what it would teach him (D380). */ teach?: string };
+export type FeedPost = { feed: string; url: string; title: string; author?: string; published?: string; image?: string; read: boolean; feed_title: string; preview?: string; later?: boolean; /** The AI's one line on what it would teach him (D384). */ teach?: string };
 export type FeedInfo = { url: string; title: string; site?: string; skills: string[]; mute?: string[]; followed_at: string; checked_at?: string; error?: string };
 export type FeedData = { feeds: FeedInfo[]; posts: FeedPost[]; /** A refresh began writing the posts' lines in the background. */ teaching?: boolean };
 
 /** Later (Readwise Reader's Later): the posts he kept to read when he has the time. They leave Recent and By feed,
- *  and stay here past the two weeks until he keeps one as a source or takes it off (D381). */
+ *  and stay here past the two weeks until he keeps one as a source or takes it off (D385). */
 export type FeedViewId = "recent" | "byfeed" | "later";
 export const FEED_VIEWS: Record<FeedViewId, string> = { recent: "Recent", byfeed: "By feed", later: "Later" };
 export type FeedShow = "unread" | "all";

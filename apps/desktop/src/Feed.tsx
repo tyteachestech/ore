@@ -227,7 +227,7 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
     });
   };
 
-  /** A feed's muted words (D379): each word muted or taken off is one step he can take back, which
+  /** A feed's muted words (D383): each word muted or taken off is one step he can take back, which
    *  touches only its own word (`muteFeedWord`). The list as the screen has it is kept here too, by feed, so a
    *  write reads it at once, before React has drawn it; the library's own takes over once a save has settled. */
   const muteNow = useRef(new Map<string, string[]>());
@@ -597,7 +597,7 @@ function FeedGroup({ feed, menu, renaming, onRename, onCancelRename, skillsPicke
 
 /** A feed's muted words, in the shape of the skill picker (Linear's label picker): type a word or phrase and Enter
  *  mutes it; the words muted are listed ticked, and picking one takes it off. Posts of that feed with a muted word
- *  in their title stay out of the Feed (D379). */
+ *  in their title stay out of the Feed (D383). */
 function MuteWords({ feed, at, align, onMute, onClose }: { feed: FeedInfo; at: DOMRect; align: "start" | "end"; onMute: (word: string, on: boolean) => void; onClose: () => void }) {
   const [query, setQuery] = useState("");
   const words = feed.mute ?? [];
