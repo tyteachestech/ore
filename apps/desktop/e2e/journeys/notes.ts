@@ -1853,3 +1853,39 @@ journey("diagram: a diagram block copied from one note and pasted into another b
   const pasted = page.locator('.note-editor .note-diagram[aria-label="Diagram story-shape, click to edit"]');
   await until("the pasted block shows the drawing, not an empty one", async () => (await pasted.locator(".note-diagram-view > svg").count()) === 1, 6000);
 });
+
+journey("diagram: a big map copied and pasted lands at once, not after seconds (F992)", async (page) => {
+  await openDone(page, "The Story Spine");
+  await drawNew(page);
+  const draw = page.locator(".diagram .draw");
+  await draw.focus();
+  // 208 boxes in a tree, as the tester's map: each line a link.
+  const links = Array.from({ length: 207 }, (_, i) => `N${Math.floor(i / 3)} -> N${i + 1}`).join("\n");
+  const fire = (kind: "copy" | "paste", text = "") =>
+    page.evaluate(([k, t]) => {
+      const dt = new DataTransfer();
+      if (t) dt.setData("text/plain", t);
+      document.dispatchEvent(new ClipboardEvent(k, { clipboardData: dt, bubbles: true, cancelable: true }));
+      return dt.getData("text/plain");
+    }, [kind, text] as const);
+  const shapes = () => page.locator(".diagram .draw-canvas > g > *").count();
+  await fire("paste", links);
+  await until("the map is drawn", async () => (await shapes()) > 400, 15000);
+  const before = await shapes();
+  await draw.focus();
+  await page.keyboard.press("Meta+a");
+  const copied = await fire("copy");
+  if (copied.length < 10000) throw new Error("the copy holds no map");
+  // Timed in the page: from the paste to the frame after it, when the copies are on screen.
+  const ms = await page.evaluate(async (t) => {
+    const at = performance.now();
+    const dt = new DataTransfer();
+    dt.setData("text/plain", t);
+    document.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
+    await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+    return performance.now() - at;
+  }, copied);
+  await until("the copies are drawn", async () => (await shapes()) > before * 1.8, 20000);
+  if (ms > 2000) throw new Error(`pasting ${before} drawn shapes took ${Math.round(ms)} ms`);
+  await page.keyboard.press("Escape");
+});
