@@ -18,7 +18,7 @@ test("front matter: the mark's words quoted in a paragraph or code, or in a sour
   expect(frontEnd(`Intro\n\n${MARK}\n\nText\n`, false)).toBe(-1);
 });
 
-// A chapter's notes fold inside the text (D383), under the slab or the chapter that holds them, not beside
+// A chapter's notes fold inside the text (D-new-notes-fold), under the slab or the chapter that holds them, not beside
 // it at the top like a book's front matter: a search result whose words are only in a note opens that note's row.
 test("a search result whose words are only in a chapter's folded notes opens those notes, and no others", () => {
   const doc = document.createElement("article");
