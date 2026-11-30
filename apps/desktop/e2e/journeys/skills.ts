@@ -981,6 +981,30 @@ journey("delete skill dialog: ⇧Tab stays in it, Esc closes it, nothing behind 
   }
 });
 
+journey("delete skill: picked before the sources have been read, it waits for them and still asks Keep or Archive", async (page) => {
+  // CI, a slow run (F-new-delete-skill-unread): with no sources read yet it counted none, and deleted at once.
+  const k = (await ore("skills", "add", "Unread yet")) as { id: string };
+  const made = (await fetch(`http://localhost:${BRIDGE}/ore`, { method: "POST", body: JSON.stringify({ args: ["add", "--stdin", "--no-enrich", "--skill", k.id], stdin: "# Dovetails\n\nMark the tails first." }) }).then((r) => r.json())) as { id: string };
+  const slowLs = async (route: import("playwright").Route) => {
+    const args = (route.request().postDataJSON() as { args?: string[] } | null)?.args ?? [];
+    if (args[0] === "ls" && args.length === 1) await new Promise((r) => setTimeout(r, 3000));
+    await route.continue();
+  };
+  try {
+    await page.route("**/ore", slowLs);
+    await page.reload();
+    await page.locator(".sidebar .side-item", { hasText: "Unread yet" }).first().click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Delete skill…" }).click();
+    await page.getByRole("alertdialog", { name: "Delete Unread yet" }).waitFor({ timeout: 8000 });
+    if (!((await ore("skills")) as { id: string }[]).some((s) => s.id === k.id)) throw new Error("the skill was deleted before he was asked");
+    await page.keyboard.press("Escape");
+  } finally {
+    await page.unroute("**/ore", slowLs);
+    await ore("skills", "rm", k.id).catch(() => {});
+    await ore("archive", made.id);
+  }
+});
+
 journey("skill rename: a ⌘Z whose save fails stays on the history, so the next ⌘Z takes it back", async (page) => {
   await page.locator(".sidebar .side-item", { hasText: "Habits" }).first().click({ button: "right" });
   await page.getByRole("menuitem", { name: "Edit skill…" }).click();
