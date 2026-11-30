@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { appendFileSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { addHighlight } from "../src/annotations.ts";
-import { arrangeFeeds, clearPreviews, closePost, feedView, findFeed, followFeed, importOpml, listFeeds, markRead, openPost, parseFeed, refreshFeeds, restoreFeed, unfollowFeed } from "../src/feeds.ts";
+import { arrangeFeeds, clearPreviews, closePost, feedView, findFeed, followFeed, importOpml, listFeeds, markLater, markRead, openPost, parseFeed, refreshFeeds, restoreFeed, unfollowFeed } from "../src/feeds.ts";
 import { addSource, linkKey } from "../src/ingest/index.ts";
 import { allItems, createItem, findItem, listItems, updateItemMeta } from "../src/items.ts";
 import { readNotes, setNotes } from "../src/notes.ts";
@@ -200,6 +200,79 @@ describe("the Feed", () => {
     await followFeed(lib, "https://howiai.example.com/");
     await refreshFeeds(lib);
     expect(feedView(lib).posts.map((p) => p.url).sort()).toEqual(["https://offline.example/post-1", "https://offline.example/post-2"]);
+  });
+});
+
+describe("Later: a post he wants to read when he has the time (D-new-feed-later)", () => {
+  const POST = "https://simonwillison.net/2026/Nov/1/injection/";
+  const GONE = `<?xml version="1.0" encoding="utf-8"?><feed xmlns="http://www.w3.org/2005/Atom"><title>Simon Willison's Weblog</title><link href="https://simonwillison.net/" rel="alternate"/></feed>`;
+  const followed = async () => {
+    serve();
+    const lib = await tempLibrary();
+    await followFeed(lib, "https://simonwillison.net/", { skills: ["ai"] });
+    await refreshFeeds(lib);
+    return lib;
+  };
+  const later = (lib: Parameters<typeof feedView>[0], now?: Date) => feedView(lib, now).posts.filter((p) => p.later).map((p) => p.url);
+
+  test("a post is put on Later and taken off; a link that is no post is refused", async () => {
+    const lib = await followed();
+    expect(later(lib)).toEqual([]);
+    markLater(lib, [POST]);
+    expect(later(lib)).toEqual([POST]);
+    markLater(lib, [POST], false);
+    expect(later(lib)).toEqual([]);
+    expect(feedView(lib).posts.map((p) => p.url)).toEqual([POST]);
+    expect(() => markLater(lib, [POST, "https://example.com/not-a-post"])).toThrow(/not a post/);
+    expect(later(lib)).toEqual([]); // nothing marked when one link is refused
+  });
+
+  test("a Later post stays past the 14 days and after its feed stops listing it; the others leave", async () => {
+    const lib = await followed();
+    markLater(lib, [POST]);
+    const inAMonth = new Date(Date.now() + 30 * day);
+    expect(feedView(lib, inAMonth).posts.map((p) => [p.url, p.later, p.feed_title])).toEqual([[POST, true, "Simon Willison's Weblog"]]);
+    serve(new Set(), { "https://simonwillison.net/atom/everything/": [GONE, "application/atom+xml"] });
+    await refreshFeeds(lib);
+    expect(feedView(lib).posts).toMatchObject([{ url: POST, title: "Prompt injection & you", author: "Simon Willison", later: true, read: false }]);
+    // Taken off and put back (Undo) once the feed no longer lists it: the post is still known.
+    markLater(lib, [POST], false);
+    expect(feedView(lib).posts).toEqual([]);
+    markLater(lib, [POST]);
+    expect(later(lib)).toEqual([POST]);
+    // It still opens to read, filed under its feed's skills if he keeps it.
+    expect((await openPost(lib, POST)).meta.skills).toEqual(["ai"]);
+  });
+
+  test("the latest mark wins across devices, as read marks do", async () => {
+    const lib = await followed();
+    markLater(lib, [POST]);
+    const at = (ms: number) => new Date(Date.now() + ms).toISOString();
+    appendFileSync(join(lib.root, "feeds", "later.iphone.jsonl"), `${JSON.stringify({ url: POST, at: at(1000), off: true })}\n`);
+    expect(later(lib)).toEqual([]);
+    // The same post written another way, marked on the phone later still.
+    appendFileSync(join(lib.root, "feeds", "later.iphone.jsonl"), `${JSON.stringify({ url: POST.replace("https://", "http://www."), at: at(2000) })}\n`);
+    expect(later(lib)).toEqual([POST]);
+  });
+
+  test("keeping a Later post as a source clears its mark: it does not come back if the source is deleted", async () => {
+    const lib = await followed();
+    markLater(lib, [POST]);
+    const item = await openPost(lib, POST);
+    expect(later(lib)).toEqual([POST]); // opened, not kept: still on Later
+    addHighlight(item, { exact: "enough words", intent: "keep" });
+    expect(await closePost(lib, item.meta.id)).toBe("kept");
+    expect(feedView(lib).posts).toEqual([]);
+    rmSync(findItem(lib, item.meta.id).dir, { recursive: true, force: true });
+    expect(feedView(lib).posts.map((p) => [p.url, p.later])).toEqual([[POST, undefined]]);
+  });
+
+  test("an opened Later post that he leaves without keeping anything stays on Later", async () => {
+    const lib = await followed();
+    markLater(lib, [POST]);
+    const item = await openPost(lib, POST);
+    expect(await closePost(lib, item.meta.id)).toBe("dropped");
+    expect(feedView(lib).posts).toMatchObject([{ url: POST, later: true, read: true }]);
   });
 });
 

@@ -461,3 +461,79 @@ journey("Feed: a post open beside the Feed is still there after a review started
     server.stop();
   }
 });
+
+journey("Feed: Read later takes a post out of Recent into the Later view, on a pick and by ⇧⌘L too, with Undo; J and K read through Later; Remove from Later empties it (D-new-feed-later)", async (page) => {
+  const stamp = Date.now();
+  const titles = [`Later first ${stamp}`, `Later second ${stamp}`, `Later third ${stamp}`];
+  const server: ReturnType<typeof Bun.serve> = Bun.serve({ port: 0, fetch: (r: Request): Response => {
+    const path = new URL(r.url).pathname;
+    if (path === "/feed.xml") return new Response(`<?xml version="1.0"?><rss version="2.0"><channel><title>Later ${stamp}</title><link>http://localhost/</link>${titles.map((t, i) => `<item><title>${t}</title><link>http://localhost:${server.port}/p${i}.html</link><pubDate>${new Date(Date.now() - (i + 1) * 3600_000).toUTCString()}</pubDate></item>`).join("")}</channel></rss>`, { headers: { "content-type": "application/rss+xml" } });
+    const t = titles[Number(path.match(/p(\d)/)?.[1] ?? 0)]!;
+    return new Response(`<html><head><title>${t}</title></head><body><article><h1>${t}</h1>${"<p>Space the practice out, then test yourself before you look back at the page.</p>".repeat(6)}</article></body></html>`, { headers: { "content-type": "text/html" } });
+  } });
+  const url = `http://localhost:${server.port}/feed.xml`;
+  const links = titles.map((_, i) => `http://localhost:${server.port}/p${i}.html`);
+  const post = (n: number) => page.locator(".row.post").filter({ hasText: titles[n] });
+  const there = async (...ns: number[]) => (await Promise.all([0, 1, 2].map((n) => post(n).count()))).every((c, n) => c === (ns.includes(n) ? 1 : 0));
+  const view = async (name: string) => {
+    await page.locator(".view-menu").click();
+    await page.getByRole("menuitemradio", { name, exact: true }).click();
+    await until(`the list is ${name}`, async () => (await page.locator(".view-menu h2").innerText()) === name);
+    await page.keyboard.press("Escape");
+  };
+  const onLater = async () => ((await ore("feed")) as { posts: { url: string; later?: boolean }[] }).posts.filter((p) => p.later).map((p) => links.indexOf(p.url)).sort();
+  try {
+    await ore("feed", "follow", url);
+    await page.getByRole("button", { name: "Feed", exact: true }).click();
+    await post(2).waitFor();
+    await post(1).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Read later" }).click();
+    await until("the post leaves Recent", () => there(0, 2));
+    await page.getByText("Kept it for later").first().waitFor();
+    await until("the list keeps focus", () => page.evaluate(() => document.activeElement?.classList.contains("feed-list") ?? false));
+    await page.keyboard.press("Meta+KeyZ");
+    await until("⌘Z brings it back to Recent", () => there(0, 1, 2));
+    await until("and takes it off Later in the library", async () => (await onLater()).length === 0);
+    await post(0).click({ modifiers: ["Meta"] });
+    await post(1).click({ modifiers: ["Meta"] });
+    await post(1).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Read 2 later" }).click();
+    await until("both picked posts leave Recent", () => there(2));
+    await until("both are on Later in the library", async () => (await onLater()).join() === "0,1");
+    await view("Later");
+    await until("Later lists the two, not the third", () => there(0, 1));
+    await page.locator(".view-menu").click();
+    await page.getByRole("menuitemradio", { name: "Recent", exact: true }).waitFor();
+    if (await page.getByRole("menuitemradio", { name: "Unread", exact: true }).count()) throw new Error("Later offers Unread / All, which it does not use");
+    await page.keyboard.press("Escape");
+    // Reading through Later: a post read stays on Later, and J opens the next.
+    await post(0).click();
+    const open = page.locator(".feed-col .row.post.open");
+    await until("a Later post opens beside the list", async () => (await open.innerText().catch(() => "")).includes(titles[0]!));
+    await page.keyboard.press("j");
+    await until("J opens the next Later post", async () => (await open.innerText().catch(() => "")).includes(titles[1]!));
+    await page.keyboard.press("Escape");
+    await until("Esc gives the Later list back, both still on it", async () => (await page.locator(".feed-split").count()) === 0 && (await there(0, 1)));
+    await page.locator(".feed-list").focus();
+    for (let n = 0; n < 5 && !(await page.locator(".row.post.on").filter({ hasText: titles[1] }).count()); n++) await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Shift+Meta+KeyL");
+    await until("⇧⌘L takes the selected post off Later", () => there(0));
+    await page.getByText("Took it off Later").first().waitFor();
+    await post(0).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Remove from Later" }).click();
+    await page.getByText("Nothing kept for later.").waitFor();
+    await until("nothing is on Later in the library", async () => (await onLater()).length === 0);
+    await view("Recent");
+    // In Recent again, ⇧⌘L puts the selected post on Later.
+    await post(2).waitFor();
+    await page.locator(".feed-list").focus();
+    for (let n = 0; n < 5 && !(await page.locator(".row.post.on").filter({ hasText: titles[2] }).count()); n++) await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Shift+Meta+KeyL");
+    await until("⇧⌘L puts the selected post on Later", async () => (await post(2).count()) === 0 && (await onLater()).join() === "2");
+  } finally {
+    await page.evaluate(() => localStorage.removeItem("ore.feed.view")).catch(() => {});
+    await ore("feed", "later", "--undo", ...links).catch(() => {});
+    await ore("feed", "unfollow", url).catch(() => {});
+    server.stop(true);
+  }
+});

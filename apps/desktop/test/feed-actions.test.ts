@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { markFeedRead } from "../src/feed-actions";
+import { markFeedLater, markFeedRead } from "../src/feed-actions";
 import { History } from "../src/history";
 import type { Notify } from "../src/util";
 
@@ -119,4 +119,26 @@ test("Undo restores mixed saved read states after a failed predecessor (feeds-04
   h.redo(); await tick();
   expect(posts.map((p) => p.read)).toEqual([false, false]);
   expect([...disk.values()]).toEqual([false, false]);
+});
+
+test("Read later on a pick puts on Later only the posts not there yet, in one write; Undo takes those off again (D-new-feed-later)", async () => {
+  let posts = [{ url: "a", read: false, later: true as boolean | undefined }, { url: "b", read: false, later: undefined }, { url: "c", read: true, later: undefined }];
+  const calls: string[][] = [];
+  const h = new History();
+  const notify: Notify = (message, kind, undo, redo) => {
+    const step = { message, undo: undo!, redo };
+    if (undo) h.push(step);
+    return Object.assign(() => h.forget(step), { undo: () => h.take(step), hold: (p: Promise<unknown>) => h.hold(step, p) });
+  };
+  const io = { notify, show: (update: (p: typeof posts) => typeof posts) => { posts = update(posts); }, run: async (...args: string[]) => void calls.push(args) };
+  await markFeedLater(posts, true, io);
+  expect(posts.map((p) => !!p.later)).toEqual([true, true, true]);
+  expect(posts.map((p) => p.read)).toEqual([false, false, true]);
+  expect(calls).toEqual([["feed", "later", "b", "c"]]);
+  h.undo(); await tick();
+  expect(posts.map((p) => !!p.later)).toEqual([true, false, false]);
+  expect(calls[1]).toEqual(["feed", "later", "--undo", "b", "c"]);
+  await markFeedLater(posts[0]!, false, io);
+  expect(posts.map((p) => !!p.later)).toEqual([false, false, false]);
+  expect(calls[2]).toEqual(["feed", "later", "--undo", "a"]);
 });

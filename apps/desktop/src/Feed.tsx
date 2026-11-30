@@ -12,7 +12,7 @@ import { Hint } from "./Hint";
 import { inTextField, is, label, useKeymap } from "./keys";
 import { MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { change } from "./change";
-import { markFeedRead } from "./feed-actions";
+import { markFeedLater, markFeedRead } from "./feed-actions";
 import { ore, opt, type Skill } from "./ore";
 import { SkillChips, SkillPicker, unfile } from "./Skills";
 import { count, errorText, load, save, singleFlight, typedLast, useLibraryChanges, type Notify } from "./util";
@@ -20,11 +20,14 @@ import { Working } from "./Working";
 import { citeSources, copyCited } from "./cite";
 import { focusQuietly } from "./focus-near";
 
-export type FeedPost = { feed: string; url: string; title: string; author?: string; published?: string; image?: string; read: boolean; feed_title: string; preview?: string };
+export type FeedPost = { feed: string; url: string; title: string; author?: string; published?: string; image?: string; read: boolean; feed_title: string; preview?: string; later?: boolean };
 type FeedInfo = { url: string; title: string; site?: string; skills: string[]; followed_at: string; checked_at?: string; error?: string };
 type FeedData = { feeds: FeedInfo[]; posts: FeedPost[] };
 
-type View = "recent" | "byfeed";
+/** Later (Readwise Reader's Later): the posts he kept to read when he has the time. They leave Recent and By feed,
+ *  and stay here past the two weeks until he keeps one as a source or takes it off (D-new-feed-later). */
+type View = "recent" | "byfeed" | "later";
+const VIEWS: Record<View, string> = { recent: "Recent", byfeed: "By feed", later: "Later" };
 type Show = "unread" | "all";
 /** The By feed view lists each feed's newest posts, so one busy feed never buries the rest. */
 const PER_GROUP = 5;
@@ -59,8 +62,8 @@ function PostThumb({ post }: { post: FeedPost }) {
 
 /** The Feed (Readwise Reader's Feed, Feedly): posts from the blogs, newsletters and channels he
  *  follows. Nothing here is in the library: opening a post reads it, and a highlight or a note line
- *  keeps it as a source. Two views (Recent, By feed) and one Unread / All switch for both, in the
- *  list title's view menu, as the sources list has. */
+ *  keeps it as a source. Two views (Recent, By feed) and one Unread / All switch for both, and Later,
+ *  in the list title's view menu, as the sources list has. */
 export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, notify, reading = null, stepOut }: {
   skills: Skill[];
   /** Bumped when a post he read was closed, so read marks and kept posts show. */
@@ -86,7 +89,10 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
   const [data, setData] = useState<FeedData | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
-  const [view, setViewState] = useState<View>(() => (load("ore.feed.view") === "byfeed" ? "byfeed" : "recent"));
+  const [view, setViewState] = useState<View>(() => {
+    const v = load("ore.feed.view");
+    return v === "byfeed" || v === "later" ? v : "recent";
+  });
   const [show, setShowState] = useState<Show>(() => (load("ore.feed.show") === "all" ? "all" : "unread"));
   const setView = (v: View) => (setViewState(v), save("ore.feed.view", v));
   const setShow = (v: Show) => (setShowState(v), save("ore.feed.show", v));
@@ -149,10 +155,14 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
     }
     wasReading.current = reading;
   }, [reading]);
-  const shown = useMemo(() => (data?.posts ?? []).filter((p) => show === "all" || !p.read || kept.has(p.url) || p.url === reading), [data, show, kept, reading]);
+  // A post on Later is in Later only, read or not; the post open beside the list keeps its row wherever he marks it from.
+  const shown = useMemo(
+    () => (data?.posts ?? []).filter((p) => p.url === reading || (view === "later" ? !!p.later : !p.later && (show === "all" || !p.read || kept.has(p.url)))),
+    [data, view, show, kept, reading],
+  );
   const groups = useMemo(() => feeds.map((f) => ({ feed: f, posts: shown.filter((p) => p.feed === f.url).slice(0, PER_GROUP) })), [feeds, shown]);
   /** The posts in screen order, for the arrow keys. */
-  const order = view === "recent" ? shown : groups.flatMap((g) => g.posts);
+  const order = view === "byfeed" ? groups.flatMap((g) => g.posts) : shown;
   const current = keyed ? order.find((p) => p.url === cursor) : undefined;
   const step = (by: 1 | -1) => {
     const at = order.findIndex((p) => p.url === reading);
@@ -162,6 +172,13 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
 
   /** Marks one post, or a pick of them at once with one Undo (F9). One write for the whole pick. */
   const setRead = (post: FeedPost | FeedPost[], on: boolean) => markFeedRead(post, on, {
+    notify,
+    run: ore,
+    show: (update) => setData((d) => d && { ...d, posts: update(d.posts) }),
+  });
+
+  /** Puts one post, or a pick of them, on Later, or takes them off, with one Undo. */
+  const setLater = (post: FeedPost | FeedPost[], on: boolean) => markFeedLater(post, on, {
     notify,
     run: ore,
     show: (update) => setData((d) => d && { ...d, posts: update(d.posts) }),
@@ -269,8 +286,11 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
   };
   const manyActions = (ps: FeedPost[]): MenuAction[] => {
     const unread = ps.some((p) => !p.read);
+    const later = ps.some((p) => !p.later);
     return [
-      { id: "read", label: unread ? `Mark ${ps.length} read` : `Mark ${ps.length} unread`, hint: label(keys["mark-read"]), run: () => (setPicked([]), unread && show === "unread" && moveOn(ps[0]!, (x) => ps.includes(x)), setRead(ps, unread)) },
+      { id: "read", label: unread ? `Mark ${ps.length} read` : `Mark ${ps.length} unread`, hint: label(keys["mark-read"]), run: () => (setPicked([]), unread && show === "unread" && view !== "later" && moveOn(ps[0]!, (x) => ps.includes(x)), setRead(ps, unread)) },
+      // Either way the posts leave the list he is in: onto Later from Recent and By feed, off it from Later.
+      { id: "read-later", label: later ? `Read ${ps.length} later` : `Remove ${ps.length} from Later`, hint: label(keys["read-later"]), run: () => (setPicked([]), moveOn(ps[0]!, (x) => ps.includes(x)), setLater(ps, later)) },
       { id: "copy", label: `Copy ${ps.length} as Markdown`, hint: label(keys.copy), run: () => copyPost(ps) },
     ];
   };
@@ -279,7 +299,8 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
     const f = feeds.find((x) => x.url === p.feed);
     return [
       { id: "open", label: "Open", hint: "↵", run: () => open(p) },
-      { id: "read", label: p.read ? "Mark unread" : "Mark read", hint: label(keys["mark-read"]), run: () => (!p.read && show === "unread" && moveOn(p, (x) => x === p), setRead(p, !p.read)) },
+      { id: "read", label: p.read ? "Mark unread" : "Mark read", hint: label(keys["mark-read"]), run: () => (!p.read && show === "unread" && view !== "later" && moveOn(p, (x) => x === p), setRead(p, !p.read)) },
+      { id: "read-later", label: p.later ? "Remove from Later" : "Read later", hint: label(keys["read-later"]), run: () => (moveOn(p, (x) => x === p), setLater(p, !p.later)) },
       { id: "original", label: "Open original", divider: true, run: () => void openUrl(p.url).catch((e) => notify(errorText(e), "error")) },
       { id: "copy", label: "Copy as Markdown", hint: label(keys.copy), run: () => copyPost(p) },
       ...(f ? [{ id: "unfollow", label: `Unfollow ${f.title}`, danger: true, divider: true, run: () => (moveOn(p, (x) => x.feed === f.url), unfollow(f)) }] : []),
@@ -346,9 +367,16 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
     } else if (current && is(e.nativeEvent, "mark-read")) {
       e.preventDefault();
       // The selection moves on, as Mail's does, so a run of posts is marked one key at a time.
-      const next = show === "unread" && !current.read ? (order[at + 1] ?? order[at - 1]) : undefined;
+      const next = show === "unread" && view !== "later" && !current.read ? (order[at + 1] ?? order[at - 1]) : undefined;
       setRead(current, !current.read);
       if (next) setCursor(next.url);
+    } else if (pick.length && is(e.nativeEvent, "read-later")) {
+      e.preventDefault();
+      manyActions(pick).find((a) => a.id === "read-later")!.run();
+    } else if (current && is(e.nativeEvent, "read-later")) {
+      e.preventDefault();
+      // The selection moves on, as it does for Mark read, so a morning's posts are sorted one key at a time.
+      postActions(current).find((a) => a.id === "read-later")!.run();
     } else if (jump !== null) {
       // The first letters of a title select its post (D232), never a plain-letter action.
       e.preventDefault();
@@ -434,6 +462,12 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
         <button className="pill-btn" onClick={onFollow}>
           <Plus size={12} weight="bold" aria-hidden="true" /> Follow
         </button>
+      </div>
+    );
+  else if (view === "later")
+    body = shown.length ? grid(shown.map((p) => row(p, true))) : (
+      <div className="empty-state">
+        Nothing kept for later. <b>Read later</b> on a post ({label(keys["read-later"])}) keeps it here past its two weeks, until you have the time.
       </div>
     );
   else if (view === "recent")
@@ -563,11 +597,11 @@ function FeedViewMenu({ view, show, setView, setShow }: { view: View; show: Show
   );
   return (
     <DropdownMenu.Root modal={false}>
-      <Hint text="Show recent posts or posts by feed, unread or all">
+      <Hint text="Show recent posts, posts by feed or the ones kept for later">
         <DropdownMenu.Trigger asChild>
           <button className="view-menu">
-            <h2>{view === "recent" ? "Recent" : "By feed"}</h2>
-            {show === "all" && <span className="view-sub">All</span>}
+            <h2>{VIEWS[view]}</h2>
+            {show === "all" && view !== "later" && <span className="view-sub">All</span>}
             <CaretDown size={11} weight="bold" aria-hidden="true" />
           </button>
         </DropdownMenu.Trigger>
@@ -577,10 +611,12 @@ function FeedViewMenu({ view, show, setView, setShow }: { view: View; show: Show
           <DropdownMenu.RadioGroup value={view} onValueChange={(v) => setView(v as View)}>
             {item("recent", "Recent")}
             {item("byfeed", "By feed")}
+            {item("later", "Later")}
           </DropdownMenu.RadioGroup>
-          <DropdownMenu.Separator className="menu-sep" />
+          {/* Later lists every post kept for later, read or not: Unread / All has nothing to switch there. */}
+          {view !== "later" && <DropdownMenu.Separator className="menu-sep" />}
           {/* Toggling keeps the menu open so he sees the list change (Linear's display options). */}
-          <DropdownMenu.RadioGroup value={show} onValueChange={(v) => setShow(v as Show)}>
+          {view !== "later" && <DropdownMenu.RadioGroup value={show} onValueChange={(v) => setShow(v as Show)}>
             {(["unread", "all"] as const).map((v) => (
               <DropdownMenu.RadioItem key={v} value={v} className="menu-item check" onSelect={(e) => e.preventDefault()}>
                 <span className="menu-tick">
@@ -591,7 +627,7 @@ function FeedViewMenu({ view, show, setView, setShow }: { view: View; show: Show
                 <span className="menu-label">{v === "unread" ? "Unread" : "All"}</span>
               </DropdownMenu.RadioItem>
             ))}
-          </DropdownMenu.RadioGroup>
+          </DropdownMenu.RadioGroup>}
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>

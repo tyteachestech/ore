@@ -1,14 +1,14 @@
 import { readFileSync } from "node:fs";
-import { arrangeFeeds, closePost, feedView, findFeed, followFeed, FeedSchema, importOpml, markRead, openLibrary, openPost, refreshFeeds, restoreFeed, setFeed, unfollowFeed } from "@ore/core";
+import { arrangeFeeds, closePost, feedView, findFeed, followFeed, FeedSchema, importOpml, markLater, markRead, openLibrary, openPost, refreshFeeds, restoreFeed, setFeed, unfollowFeed } from "@ore/core";
 import type { Command } from "./types.ts";
 import { int, need, str, strs, table } from "./util.ts";
 
-const SUBS = ["find", "follow", "import", "unfollow", "restore", "arrange", "set", "read", "unread", "open", "close"] as const;
+const SUBS = ["find", "follow", "import", "unfollow", "restore", "arrange", "set", "read", "unread", "later", "open", "close"] as const;
 
 export const feedCommands: Record<string, Command> = {
   feed: {
-    usage: `[--refresh] | find <url> | follow <url> [--skill s] | import <file.opml> [--skill s] | unfollow <feed> | restore '<feed json>' --at N | arrange '["<feed url>",…]' | set <feed> [--name n] [--skill s] | read|unread <post url>… | open <post url> | close <item>   the Feed: posts of the last 14 days from the feeds he follows (--refresh fetches them first). A post opened is a preview, kept as a source only once he highlights or writes in it; close drops it otherwise. import follows every feed another reader's OPML export lists, under the names it gives them (RSSHub routes are read from the site's own feed, or skipped with why)`,
-    options: { refresh: { type: "boolean" }, skill: { type: "string", multiple: true }, name: { type: "string" }, at: { type: "string" } },
+    usage: `[--refresh] | find <url> | follow <url> [--skill s] | import <file.opml> [--skill s] | unfollow <feed> | restore '<feed json>' --at N | arrange '["<feed url>",…]' | set <feed> [--name n] [--skill s] | read|unread <post url>… | later [--undo] <post url>… | open <post url> | close <item>   the Feed: posts of the last 14 days from the feeds he follows (--refresh fetches them first). A post opened is a preview, kept as a source only once he highlights or writes in it; close drops it otherwise. import follows every feed another reader's OPML export lists, under the names it gives them (RSSHub routes are read from the site's own feed, or skipped with why). later keeps a post in the Feed past the 14 days until he keeps it or takes it off (--undo)`,
+    options: { refresh: { type: "boolean" }, skill: { type: "string", multiple: true }, name: { type: "string" }, at: { type: "string" }, undo: { type: "boolean" } },
     async run([sub, ...args], f) {
       const lib = openLibrary();
       if (sub && !(SUBS as readonly string[]).includes(sub)) throw new Error(`unknown subcommand "${sub}" (${SUBS.join("|")})`);
@@ -49,6 +49,10 @@ export const feedCommands: Record<string, Command> = {
         markRead(lib, need(args.length ? args : undefined, "<post url>"), sub === "read");
         return { data: { marked: args.length }, text: `Marked ${args.length} ${sub}` };
       }
+      if (sub === "later") {
+        markLater(lib, need(args.length ? args : undefined, "<post url>"), !f.undo);
+        return { data: { marked: args.length }, text: f.undo ? `Took ${args.length} off Later` : `Kept ${args.length} for later` };
+      }
       if (sub === "open") {
         const item = await openPost(lib, need(args[0], "<post url>"));
         return { data: { id: item.meta.id, title: item.meta.title, preview: !!item.meta.preview }, text: `${item.meta.preview ? "Reading" : "Already a source"}: ${item.meta.title} (${item.meta.id})` };
@@ -62,7 +66,7 @@ export const feedCommands: Record<string, Command> = {
       const text = !view.feeds.length
         ? "Not following anything yet. `ore feed follow <url>` follows a blog, newsletter or YouTube channel."
         : view.posts.length
-          ? table(view.posts.map((p) => [p.read ? " " : "•", (p.published ?? "").slice(0, 10), p.feed_title, p.title]))
+          ? table(view.posts.map((p) => [p.read ? " " : "•", p.later ? "later" : "", (p.published ?? "").slice(0, 10), p.feed_title, p.title]))
           : "No posts in the last 14 days.";
       return { data: { ...view, ...(refreshed ? { failed: refreshed.failed } : {}) }, text };
     },

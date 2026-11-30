@@ -15,6 +15,7 @@ import { readNotes } from "./notes.ts";
 // library on their own: opening one reads it as a preview, and only a highlight or a line in its
 // source note keeps it (`keepPreview`). `feeds.yaml` holds the feeds in his order; which posts he has
 // read is a per-device log; the fetched posts are a cache in `.index/`, rebuilt by `refreshFeeds`.
+// A post he put on Later is a per-device log too, each mark with the post itself, so it outlives the cache.
 
 export const FeedSchema = z.object({
   url: z.string(),
@@ -45,6 +46,7 @@ const PREVIEW_MS = 24 * 3600_000;
 const feedsPath = (lib: Library) => join(lib.root, "feeds.yaml");
 const cachePath = (lib: Library) => join(lib.root, ".index", "feeds.json");
 const readPath = (lib: Library) => join(lib.root, "feeds", "read.jsonl");
+const laterPath = (lib: Library) => join(lib.root, "feeds", "later.jsonl");
 
 export function listFeeds(lib: Library): Feed[] {
   const p = feedsPath(lib);
@@ -512,6 +514,7 @@ export async function refreshFeeds(lib: Library, only?: string[]): Promise<{ che
     writeAtomic(cachePath(lib), JSON.stringify(cache));
   });
   await clearPreviews(lib);
+  clearKeptLater(lib);
   return { checked: feeds.length, failed: results.flatMap((r) => ("error" in r ? [{ feed: r.f.url, error: r.error! }] : [])) };
 }
 
@@ -533,10 +536,54 @@ export function markRead(lib: Library, urls: string[], read = true): void {
   for (const url of urls) appendJsonl(deviceLog(readPath(lib)), read ? { url, at } : { url, at, unread: true });
 }
 
-export type FeedPost = Post & { read: boolean; feed_title: string; preview?: string };
+// ---- Later: a post worth learning from that he has no time for today. It stays in the Feed past the
+// fourteen days, until he keeps it as a source or takes it off. The mark carries the post, since the
+// cache drops a post once its feed stops listing it or it turns two weeks old.
+
+type LaterPost = Post & { feed_title: string };
+type LaterMark = { url: string; at: string; off?: boolean; post?: LaterPost };
+
+/** Each post ever put on Later: whether it is on now (the latest mark wins, across devices) and the post as last saved. */
+function laterMarks(lib: Library): Map<string, { on: boolean; post?: LaterPost }> {
+  const last = new Map<string, LaterMark>();
+  const posts = new Map<string, LaterMark>();
+  for (const m of readLog<LaterMark>(laterPath(lib))) {
+    const key = linkKey(m.url);
+    const prev = last.get(key);
+    if (!prev || m.at >= prev.at) last.set(key, m);
+    if (m.post && (!posts.has(key) || m.at >= posts.get(key)!.at)) posts.set(key, m);
+  }
+  return new Map([...last].map(([key, m]) => [key, { on: !m.off, post: posts.get(key)?.post }]));
+}
+
+/** Puts posts on Later, or takes them off. A link that is no post of the Feed is refused, and then none is marked. */
+export function markLater(lib: Library, urls: string[], on = true): void {
+  const at = nowIso();
+  if (!on) return urls.forEach((url) => appendJsonl(deviceLog(laterPath(lib)), { url, at, off: true }));
+  const titles = new Map(listFeeds(lib).map((f) => [f.url, f.title]));
+  const cached = new Map(Object.values(readCache(lib).feeds).flatMap((c) => c.posts).filter((p) => titles.has(p.feed)).map((p) => [linkKey(p.url), { ...p, feed_title: titles.get(p.feed)! }]));
+  const marks = laterMarks(lib);
+  const posts = urls.map((url) => {
+    const post = cached.get(linkKey(url)) ?? marks.get(linkKey(url))?.post;
+    if (!post) throw new Error(`"${url}" is not a post in the Feed (\`ore feed\` lists them)`);
+    return post;
+  });
+  for (const post of posts) appendJsonl(deviceLog(laterPath(lib)), { url: post.url, at, post } satisfies LaterMark);
+}
+
+/** A Later post he kept as a source is done with Later: its mark is cleared, so it never returns if the source goes. */
+function clearKeptLater(lib: Library): void {
+  const on = [...laterMarks(lib)].filter(([, m]) => m.on);
+  if (!on.length) return;
+  const kept = new Set(allItems(lib).flatMap((i) => (i.meta.url ? [linkKey(i.meta.url)] : [])));
+  const done = on.filter(([key]) => kept.has(key)).map(([key, m]) => m.post?.url ?? key);
+  if (done.length) markLater(lib, done, false);
+}
+
+export type FeedPost = Post & { read: boolean; feed_title: string; preview?: string; later?: true };
 export type FeedView = { feeds: (Feed & { checked_at?: string; error?: string })[]; posts: FeedPost[] };
 
-/** The Feed: posts from the last two weeks, newest first, without the ones he kept as sources. */
+/** The Feed: posts from the last two weeks and the ones he put on Later (`later`), newest first, without the ones he kept as sources. */
 export function feedView(lib: Library, now = new Date()): FeedView {
   const feeds = listFeeds(lib);
   const cache = readCache(lib);
@@ -544,12 +591,15 @@ export function feedView(lib: Library, now = new Date()): FeedView {
   // The same link written another way (http, www, tags) is the same post, as when adding it.
   const kept = new Set(allItems(lib).flatMap((i) => (i.meta.url ? [linkKey(i.meta.url)] : [])));
   const previews = new Map(listItems(lib, { preview: true }).flatMap((i) => (i.meta.url ? [[linkKey(i.meta.url), i.meta.id] as const] : [])));
+  const later = new Map([...laterMarks(lib)].filter(([, m]) => m.on));
   const seen = new Set<string>();
   const posts = feeds
     .flatMap((f) => (cache.feeds[f.url]?.posts ?? []).map((p) => ({ ...p, feed_title: f.title })))
+    // After the feeds' own posts, so a Later post still listed shows as its feed has it now.
+    .concat([...later.values()].flatMap((m) => (m.post ? [{ ...m.post, feed_title: feeds.find((f) => f.url === m.post!.feed)?.title ?? m.post.feed_title }] : [])))
     // A post with no date counts as new until the feed stops listing it.
-    .filter((p) => !kept.has(linkKey(p.url)) && inFeedWindow(p, now.getTime()) && !seen.has(linkKey(p.url)) && seen.add(linkKey(p.url)))
-    .map((p) => ({ ...p, read: read.has(linkKey(p.url)), ...(previews.has(linkKey(p.url)) ? { preview: previews.get(linkKey(p.url)) } : {}) }))
+    .filter((p) => !kept.has(linkKey(p.url)) && (later.has(linkKey(p.url)) || inFeedWindow(p, now.getTime())) && !seen.has(linkKey(p.url)) && seen.add(linkKey(p.url)))
+    .map((p): FeedPost => ({ ...p, read: read.has(linkKey(p.url)), ...(previews.has(linkKey(p.url)) ? { preview: previews.get(linkKey(p.url)) } : {}), ...(later.has(linkKey(p.url)) ? { later: true } : {}) }))
     .sort((a, b) => (b.published ?? "").localeCompare(a.published ?? ""));
   return { feeds: feeds.map((f) => ({ ...f, checked_at: cache.feeds[f.url]?.checked_at, error: cache.feeds[f.url]?.error })), posts };
 }
@@ -557,7 +607,7 @@ export function feedView(lib: Library, now = new Date()): FeedView {
 /** Opens a post to read: marks it read and returns the source to show, a preview unless he already
  *  kept it. Filed under its feed's skills if he keeps it. */
 export async function openPost(lib: Library, url: string): Promise<Item> {
-  const post = Object.values(readCache(lib).feeds).flatMap((c) => c.posts).find((p) => p.url === url);
+  const post = Object.values(readCache(lib).feeds).flatMap((c) => c.posts).find((p) => p.url === url) ?? laterMarks(lib).get(linkKey(url))?.post;
   const feed = post && listFeeds(lib).find((f) => f.url === post.feed);
   const item = await addSource(lib, url, { preview: true, skills: feed?.skills });
   markRead(lib, [url]);
@@ -578,6 +628,7 @@ export async function closePost(lib: Library, id: string): Promise<"kept" | "dro
     return "dropped";
   });
   if (r === "kept") await keepPreview(lib, id);
+  if (r !== "dropped") clearKeptLater(lib);
   return r;
 }
 
