@@ -471,6 +471,32 @@ journey("phone: a rating after midnight whose day could not be read still counts
   if (!(seen[0]! < today) || seen.at(-1) !== today) throw new Error(`the end ring counted ${seen.join(" → ")}, never up to today's ${today}: the ratings after midnight were taken as none of this session's`);
 }, "phone");
 
+journey("e2e harness: a control cut by the side of the screen only for a moment (a slide's last frames) is no finding; one that stays cut is (F951)", async (page) => {
+  // Twice on CI the every-control sweep caught a screen in the last frames of its slide (Review in, Today under it) and
+  // called its buttons cut. Cut for a moment is on its way somewhere; a bug is a control still cut once it is at rest.
+  await page.evaluate(() => {
+    const at = (name: string, top: number) => {
+      const b = document.createElement("button");
+      b.textContent = name;
+      b.style.cssText = `position: fixed; left: -60px; top: ${top}px; width: 120px; height: 48px; z-index: 99999`;
+      return document.body.appendChild(b);
+    };
+    const brief = at("probe moving in", 300);
+    at("probe left cut", 400);
+    setTimeout(() => (brief.style.left = "20px"), 300);
+  });
+  await page.waitForTimeout(1200);
+  const seen = await page.evaluate(() => {
+    const found = (window as unknown as { __controls: Map<string, string> }).__controls;
+    const mine = [...found.keys()].filter((k) => k.includes("probe "));
+    for (const k of mine) found.delete(k);
+    for (const b of document.querySelectorAll("button")) if (b.textContent?.startsWith("probe ")) b.remove();
+    return mine.join("; ");
+  });
+  if (seen.includes("probe moving in")) throw new Error(`a button cut only on its way into place was a finding: ${seen}`);
+  if (!seen.includes("probe left cut")) throw new Error(`a button left cut by the screen was no finding: ${seen || "none"}`);
+}, "phone");
+
 journey("phone: the last rating of a review shows the end screen, not Wrapping up", async (page) => {
   // The phone's `ore` runs in the page, so a rating saves inside the tap's own event: the queue emptied while
   // Review was still busy, and the end screen waited for a tap on Close.

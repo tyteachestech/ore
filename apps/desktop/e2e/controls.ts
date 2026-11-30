@@ -111,6 +111,24 @@ export function sweep(phone: boolean) {
   };
   const opacity = (el: Element) => { let o = 1; for (let a: Element | null = el; a && a !== document.body; a = a.parentElement) o *= Number(getComputedStyle(a).opacity); return o; };
 
+  // Cut only for a moment is a screen on its way in or out: twice on CI the sweep caught Review in the last frames of
+  // its slide, its animation no longer counted as running (F951). So a cut control is a finding only if it is still
+  // cut, where it was, once any slide (300 ms, `--t-4`) has had time to end; on the timers the page had before a
+  // journey faked its clock. The journey's last check takes what is still waiting as it stands then.
+  const wait = window.setTimeout.bind(window);
+  const cut = new Map<Element, DOMRect>();
+  const confirm = (el: Element) => {
+    const was = cut.get(el);
+    if (!was || !cut.delete(el) || !el.isConnected) return;
+    const b = el.getBoundingClientRect();
+    if (Math.abs(b.left - was.left) < 1 && Math.abs(b.right - was.right) < 1) add("off screen", el, `it runs from ${Math.round(b.left)} to ${Math.round(b.right)} on a ${innerWidth} px screen`);
+  };
+  const stillCut = (el: Element, b: DOMRect) => {
+    if (cut.has(el)) return;
+    cut.set(el, b);
+    wait(() => confirm(el), 400);
+  };
+
   const look = () => {
     if (phone && document.documentElement.scrollWidth > innerWidth + 1) add("off screen", document.documentElement, `the page is ${document.documentElement.scrollWidth} px wide on a ${innerWidth} px screen`);
     for (const el of document.querySelectorAll(CONTROLS)) {
@@ -129,7 +147,7 @@ export function sweep(phone: boolean) {
       const strip = (() => { for (let a = el.parentElement; a; a = a.parentElement) if (a.scrollWidth > a.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(a).overflowX)) return true; return false; })();
 // Cut by the screen and still his to tap there: a page pushed aside under the open drawer is neither.
       const tappable = () => { const t = document.elementFromPoint((v.left + v.right) / 2, (v.top + v.bottom) / 2); return !!t && (el.contains(t) || t.closest(CONTROLS) === el); };
-      if (!strip && tappable() && ((b.left < -1 && v.left <= 0.5 && b.right > 1) || (b.right > innerWidth + 1 && v.right >= innerWidth - 0.5 && b.left < innerWidth - 1))) add("off screen", el, `it runs from ${Math.round(b.left)} to ${Math.round(b.right)} on a ${innerWidth} px screen`);
+      if (!strip && tappable() && ((b.left < -1 && v.left <= 0.5 && b.right > 1) || (b.right > innerWidth + 1 && v.right >= innerWidth - 0.5 && b.left < innerWidth - 1))) stillCut(el, b);
       if (!whole) continue;
       if (opacity(el) < 0.05) { add("unseen", el, "it takes a tap but is drawn at no opacity (shown on hover on the Mac?)"); continue; }
       const t = touch(el);
@@ -204,7 +222,7 @@ export function sweep(phone: boolean) {
   addEventListener("DOMContentLoaded", () => new MutationObserver(queue).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "hidden", "data-state", "aria-hidden", "open"] }));
   addEventListener("focusin", queue, true);
   addEventListener("resize", queue);
-  (window as unknown as { __controlsCheck: () => string[] }).__controlsCheck = () => { look(); ring(); return [...found.values()]; };
+  (window as unknown as { __controlsCheck: () => string[] }).__controlsCheck = () => { look(); ring(); for (const el of [...cut.keys()]) confirm(el); return [...found.values()]; };
 }
 
 /** The script a journey's page starts with. */
