@@ -1,12 +1,13 @@
-import { arrangeFeeds, closePost, feedView, findFeed, followFeed, FeedSchema, markRead, openLibrary, openPost, refreshFeeds, restoreFeed, setFeed, unfollowFeed } from "@ore/core";
+import { readFileSync } from "node:fs";
+import { arrangeFeeds, closePost, feedView, findFeed, followFeed, FeedSchema, importOpml, markRead, openLibrary, openPost, refreshFeeds, restoreFeed, setFeed, unfollowFeed } from "@ore/core";
 import type { Command } from "./types.ts";
 import { int, need, str, strs, table } from "./util.ts";
 
-const SUBS = ["find", "follow", "unfollow", "restore", "arrange", "set", "read", "unread", "open", "close"] as const;
+const SUBS = ["find", "follow", "import", "unfollow", "restore", "arrange", "set", "read", "unread", "open", "close"] as const;
 
 export const feedCommands: Record<string, Command> = {
   feed: {
-    usage: `[--refresh] | find <url> | follow <url> [--skill s] | unfollow <feed> | restore '<feed json>' --at N | arrange '["<feed url>",…]' | set <feed> [--name n] [--skill s] | read|unread <post url>… | open <post url> | close <item>   the Feed: posts of the last 14 days from the feeds he follows (--refresh fetches them first). A post opened is a preview, kept as a source only once he highlights or writes in it; close drops it otherwise`,
+    usage: `[--refresh] | find <url> | follow <url> [--skill s] | import <file.opml> [--skill s] | unfollow <feed> | restore '<feed json>' --at N | arrange '["<feed url>",…]' | set <feed> [--name n] [--skill s] | read|unread <post url>… | open <post url> | close <item>   the Feed: posts of the last 14 days from the feeds he follows (--refresh fetches them first). A post opened is a preview, kept as a source only once he highlights or writes in it; close drops it otherwise. import follows every feed another reader's OPML export lists, under the names it gives them (RSSHub routes are read from the site's own feed, or skipped with why)`,
     options: { refresh: { type: "boolean" }, skill: { type: "string", multiple: true }, name: { type: "string" }, at: { type: "string" } },
     async run([sub, ...args], f) {
       const lib = openLibrary();
@@ -19,6 +20,12 @@ export const feedCommands: Record<string, Command> = {
         const r = await followFeed(lib, need(args[0], "<url>"), { skills: strs(f.skill) });
         await refreshFeeds(lib, [r.feed.url]);
         return { data: r, text: `${r.already ? "Already following" : "Following"} ${r.feed.title}: ${r.found.posts} posts${r.found.newest ? `, newest ${r.found.newest.slice(0, 10)}` : ""}` };
+      }
+      if (sub === "import") {
+        const r = await importOpml(lib, readFileSync(need(args[0], "<file.opml>"), "utf8"), { skills: strs(f.skill) });
+        if (r.followed.length) await refreshFeeds(lib, r.followed.map((x) => x.url));
+        const lines = [`Following ${r.followed.length} feed${r.followed.length === 1 ? "" : "s"}${r.already.length ? `; ${r.already.length} already followed` : ""}`, ...r.skipped.map((s) => `  Skipped ${s.title}: ${s.reason}`)];
+        return { data: r, text: lines.join("\n") };
       }
       if (sub === "unfollow") {
         const r = await unfollowFeed(lib, need(args[0], "<feed>"));
