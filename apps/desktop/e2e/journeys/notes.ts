@@ -1929,3 +1929,30 @@ journey("source note: a save that fails offers Try again, and pressing it saves 
     await ore("notes", item, `--set=${was}`);
   }
 });
+
+journey("source note: words whose save failed are still there after the app is opened again, and are saved then (F-new-failed-note-reopen)", async (page) => {
+  type W = { __ORE_FAIL?: object };
+  const item = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === TESTING)!.id;
+  const { text: was } = (await ore("notes", item)) as { text: string };
+  await openSource(page, TESTING);
+  await page.getByRole("tab", { name: "Source note" }).click();
+  const note = page.getByRole("textbox", { name: "Source note", exact: true });
+  await until("the note takes the caret", async () => (await note.click({ position: { x: 8, y: 8 } }), await note.evaluate((e) => e.contains(document.activeElement))));
+  try {
+    await page.evaluate(() => void ((window as unknown as W).__ORE_FAIL = { notes: "Disk is full" }));
+    await page.keyboard.press("Meta+ArrowDown");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("Written while the disk was full.");
+    await page.locator(".toast").filter({ hasText: "Notes not saved: Disk is full" }).last().waitFor();
+    // The app closed and opened again (the failure gone with it): the words come back and reach the file.
+    await page.reload();
+    await page.locator(".side-item").first().waitFor();
+    await openSource(page, TESTING);
+    await page.getByRole("tab", { name: "Source note" }).click();
+    await until("the words are in the note again", async () => ((await note.textContent()) ?? "").includes("Written while the disk was full."), 6000);
+    await until("and in the note's file", async () => ((await ore("notes", item)) as { text: string }).text.includes("Written while the disk was full."), 6000);
+  } finally {
+    await page.evaluate(() => void ((window as unknown as W).__ORE_FAIL = {}));
+    await ore("notes", item, `--set=${was}`);
+  }
+});

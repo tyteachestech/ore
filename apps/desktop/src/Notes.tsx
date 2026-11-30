@@ -9,7 +9,7 @@ import { Hint } from "./Hint";
 import { usePeek } from "./Peek";
 import { change } from "./change";
 import { ore, opt, oreWith, type Backlink, type Notes } from "./ore";
-import { errorText, LIBRARY_BACK, load, onLeave, save, useLibraryChanges, type Notify } from "./util";
+import { errorText, kept as keptStore, LIBRARY_BACK, load, onLeave, save, useLibraryChanges, type Notify } from "./util";
 
 /** Which note: a source note (D31) or a skill note (D41). */
 type NoteRef = { item: string } | { skill: string };
@@ -48,7 +48,9 @@ type MyNotes = {
 
 /** Drafts whose save failed, by note, with the text they were edited from: leaving the note keeps
  *  them here, and opening it again shows the draft and saves it, instead of the older text on disk. */
-const unsaved = new Map<string, { text: string; base: string }>();
+/** Kept through a reload or a quit too, for a month (F-new-failed-note-reopen: held in the page alone, words written
+ *  while the disk was full were gone once the app was opened again). */
+const unsaved = keptStore<{ text: string; base: string }>("ore.notes-unsaved", 30 * 24 * 3600_000);
 
 /** The queue belongs to the note, not its mounted editor. Reopening waits for the last
  * editor's writes, and preview cleanup waits before deciding whether it is empty. */
@@ -62,7 +64,7 @@ function queueNote<T>(key: string, run: () => Promise<T>): Promise<T> {
 }
 export async function settleNote(key: string): Promise<boolean> {
   while (writes.has(key)) await writes.get(key);
-  return !unsaved.has(key);
+  return !unsaved.get(key);
 }
 
 /** One note: loaded with `ore notes`, autosaved with `--set` ~800ms after the last edit, on blur,
@@ -136,7 +138,7 @@ export function useNotes(ref: NoteRef, notify: Notify, onKept?: () => void): MyN
     return queue(() => oreWith<Notes & { merged: boolean }>(saving(t, at()), "notes", ...key.split(" "), "--stdin")).then(
       (r) => {
         // The toast of an earlier failure goes once his words are in the file.
-        if (unsaved.delete(key)) notify("Notes saved", "quiet", undefined, undefined, undefined, undefined, `note-save ${key}`);
+        if (unsaved.get(key) && (unsaved.delete(key), true)) notify("Notes saved", "quiet", undefined, undefined, undefined, undefined, `note-save ${key}`);
         wrote.current.set(key, r.text);
         if (r.kept_from_feed) kept.current?.();
         // What the editor shows now, as above: a key pressed in its last 200 ms is not in the draft yet, and
