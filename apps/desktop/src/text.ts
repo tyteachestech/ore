@@ -250,17 +250,22 @@ export function hitTest(ranges: Map<string, Range>, x: number, y: number): strin
 export const holderOf = (ranges: Map<string, Range>, r: Range): [string, Range] | undefined =>
   innermost([...ranges].filter(([, h]) => h.compareBoundaryPoints(Range.START_TO_START, r) <= 0 && h.compareBoundaryPoints(Range.END_TO_END, r) >= 0));
 
-/** Splits a long Markdown body at blank lines (outside code fences) so a book renders in slices. */
+/** Splits a long Markdown body at blank lines (outside code fences) so a book renders in slices. A run of notes
+ *  stays in one slice, however long: it folds under one row (`noteRuns`), and two slices would make it two. */
 export function chunks(md: string, size = SLICE): string[] {
   const out: string[] = [];
   let cur: string[] = [];
   let len = 0;
   let fence = false;
-  for (const line of md.split("\n")) {
+  const runs = noteRuns(md);
+  let run = 0;
+  for (const [i, line] of md.split("\n").entries()) {
     if (/^[ \t]*(?:```|~~~)/.test(line)) fence = !fence;
     cur.push(line);
     len += line.length + 1;
-    if (!fence && len >= size && line.trim() === "") {
+    while (run < runs.length && runs[run]![1] < i + 1) run++;
+    const noted = run < runs.length && runs[run]![0] < i + 1;
+    if (!fence && !noted && len >= size && line.trim() === "") {
       out.push(cur.join("\n"));
       cur = [];
       len = 0;
@@ -293,6 +298,54 @@ const PAGE = /^<!-- (?:page|slide) (\d+) -->$/;
 /** The page a slice of `pageChunks` starts, if it starts one. */
 export const pageOf = (chunk: string): number | null => Number(PAGE.exec(chunk.slice(0, chunk.indexOf("\n") >>> 0))?.[1]) || null;
 
+const NOTE = /^ {0,3}\[\^([^\]\s]+)\]:/;
+
+/** The runs of notes in `md`, each as its first and last line (counted from 1): a note's own line (`[^7]: …`), its
+ *  later paragraphs indented under it, and the notes that follow with only blank lines between. The reader folds
+ *  each run under one row (`rehypeNotes`). */
+export function noteRuns(md: string): [number, number][] {
+  if (!md.includes("[^")) return [];
+  const out: [number, number][] = [];
+  let fence = false;
+  let inNote = false;
+  let run: [number, number] | null = null;
+  for (const [i, line] of md.split("\n").entries()) {
+    if (/^[ \t]*(?:```|~~~)/.test(line)) (fence = !fence), (inNote = false);
+    else if (!fence && NOTE.test(line)) inNote = true;
+    else if (line.trim() && !/^(?: {4}|\t)/.test(line)) inNote = false;
+    if (!inNote) run = null;
+    else if (line.trim()) run ? (run[1] = i + 1) : out.push((run = [i + 1, i + 1]));
+  }
+  return out;
+}
+
+/** How much of `md` shows while its Notes rows are shut: its length without its runs of notes, each counted as its
+ *  row. A slab's height is guessed from this before it is drawn (slabs.ts). */
+export function shownLength(md: string): number {
+  const runs = noteRuns(md);
+  if (!runs.length) return md.length;
+  const lines = md.split("\n");
+  return md.length - runs.reduce((n, [a, b]) => n + lines.slice(a - 1, b).reduce((m, l) => m + l.length + 1, 0) - ROW, 0);
+}
+/** A shut row's height, in characters of text: about a line and the space under it. */
+const ROW = 120;
+
+type Hast = { type: string; tagName?: string; properties?: Record<string, unknown>; children?: Hast[]; position?: { start: { line: number } } };
+/** Gathers the blocks of each run of notes (`noteRuns` of the same text) into one `section.note-run`, for the reader
+ *  to fold. Only whole blocks of the text itself: a label in the middle of a paragraph stays where it is. It tells a
+ *  block by the line it starts on, so it runs before any plugin that swaps a block for one with no line (KaTeX). */
+export const rehypeNotes = (runs: [number, number][]) => (tree: Hast) => {
+  const noted = (n: Hast) => n.type === "element" && runs.some(([a, b]) => n.position && n.position.start.line >= a && n.position.start.line <= b);
+  const out: Hast[] = [];
+  let fold: Hast | null = null;
+  for (const n of tree.children ?? []) {
+    if (noted(n)) fold ? fold.children!.push(n) : out.push((fold = { type: "element", tagName: "section", properties: { className: ["note-run"] }, children: [n] }));
+    else if (fold && n.type === "text") fold.children!.push(n); // the line break between two blocks
+    else (fold = null), out.push(n);
+  }
+  tree.children = out;
+};
+
 /** Footnotes (`[^7]` and `[^7]: …`) as links that keep their text, so they work in any slice of a
  *  long body: GFM footnotes only resolve within one parse, and the body renders in slices (`chunks`),
  *  so a marker would show as "[^7]" and its note would vanish. A marker links to `#fn-7`, its note's
@@ -306,7 +359,7 @@ export function footnotes(md: string): string {
     .map((line) => {
       if (/^[ \t]*(?:```|~~~)/.test(line)) fence = !fence;
       if (fence) return line;
-      const def = line.match(/^ {0,3}\[\^([^\]\s]+)\]:/);
+      const def = line.match(NOTE);
       if (def) {
         inNote = true;
         return `[^${def[1]}](#fnref-${encodeURIComponent(def[1]!)})${line.slice(def[0].length)}`.replace(/\[\^([^\]\s]+)\](?![(:])/g, (_, l) => `[^${l}](#fn-${encodeURIComponent(l)})`);
