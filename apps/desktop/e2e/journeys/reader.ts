@@ -2778,7 +2778,7 @@ journey("Reader: keyboard passage selection exposes the named reader and the sel
 }, "webkit");
 
 // docs/design/audiobook-sync.md
-journey("a book with its audiobook plays with each word lit as it is read, and stays a book: its outline, no transcript gutter; Remove audiobook and ⌘Z; Add audiobook is on a text source only", async (page) => {
+journey("a book with its audiobook plays with each word lit as it is read, and stays a book: its outline, no transcript gutter; Remove audiobook and ⌘Z; one in two files plays as one; Add audiobook is on a text source only", async (page) => {
   const items = (await ore("ls")) as { id: string; title: string }[];
   const book = items.find((i) => i.title === TESTING)!;
   const lecture = items.find((i) => i.title.startsWith("Lecture 4"))!;
@@ -2815,6 +2815,35 @@ journey("a book with its audiobook plays with each word lit as it is read, and s
     await page.keyboard.press("Meta+z");
     await player.waitFor();
     await until("the audiobook put back is ready to play", async () => !(await player.locator(".ctl.play").isDisabled()));
+  } finally {
+    await ore("audiobook", book.id, "--remove");
+  }
+  // The same book read in two files (a folder of mp3 parts): one player, one length, and the place he left in the
+  // second part opens that part and lights its words.
+  const wav = join(((await ore("show", lecture.id)) as { dir: string }).dir, "source.wav");
+  const half = (from: number, intro: string) => {
+    let v = "WEBVTT\n\n" + (intro && cue(0, intro));
+    for (let i = from; i < from + 30; i += 6) v += cue((intro ? 2 : 0) + ((i - from) / 6) * 2, words.slice(i, i + 6).join(" "));
+    return v;
+  };
+  for (const [n, v] of [["01", half(0, "This is a recording for Ore.")], ["02", half(30, "")]] as const) {
+    copyFileSync(wav, join(shown.dir, `audiobook-${n}.wav`));
+    writeFileSync(join(shown.dir, `audiobook-${n}.vtt`), v);
+  }
+  try {
+    await openSource(page, AGENTS);
+    await page.evaluate((id) => localStorage.setItem(`ore.video.${id}`, "15"), book.id);
+    await openSource(page, TESTING);
+    const player = page.locator(".player.audio");
+    await until("the book in parts is ready to play", async () => (await player.count()) === 1 && !(await player.locator(".ctl.play").isDisabled()));
+    // Each part ends a breath after its last word: the two make one line of 0:22.
+    await until("the player shows the whole book's length", async () => ((await player.locator(".time .total").textContent()) ?? "").includes("0:22"));
+    await player.locator(".ctl.play").click();
+    const spoken = () => page.evaluate(() => [...((CSS as unknown as { highlights: Map<string, Set<Range>> }).highlights.get("hl-spoken") ?? [])].map(String).join(" "));
+    await until("the second part's words are lit", async () => (await spoken()).includes(words.slice(30, 33).join(" ")), 15_000);
+    // And it is the second file that plays, from his place in it: the clock moves on from 0:15.
+    await until("the second part plays on", async () => /^0:(1[7-9]|2)/.test(((await player.locator(".time").textContent()) ?? "").trim()), 15_000);
+    await player.getByRole("button", { name: "Pause" }).click().catch(() => {});
   } finally {
     await ore("audiobook", book.id, "--remove");
   }
