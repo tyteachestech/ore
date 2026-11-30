@@ -1785,18 +1785,23 @@ describe("import coverage: EPUB", () => {
     // Each note under its own chapter, before the next one starts.
     const [one, two] = b.split("# 2\\. Hills");
     expect(one).toContain("[^1]: Records begin in 1820.");
-    expect(one).toContain("[^2]: It took four hundred workers.");
+    expect(one).toContain("[^2]: 400 workers built it."); // a note starting with a number keeps it
     expect(two).toContain("[^3]: Measured at the north spring.");
     // A mark set in brackets ("[2]") keeps no brackets around its footnote, nor the note around its text.
     expect(b).toContain("Springs appear in April.[^4] Dry years see none.");
     expect(two).toContain("[^4]: Since 1950, three.");
+    expect(two).toContain("[^5]: Written in 1901 by the keeper.");
+    // A short page that gave up one note keeps its lines; a contents page's numbers that link to headings are not notes.
+    expect(b).toContain("Rain on the roof\n\nWind on the hill\n\nNight comes down");
+    expect(b).toContain("# 1\\. Rivers");
+    expect(b).toContain("Where the rivers run, chapter 1");
     // The notes chapter, left with only its labels, is gone.
     expect(b).not.toContain("# Notes");
     expect(b).not.toContain("Chapter 1\n");
     // An index's page numbers link one way: not notes. A numbered list stays a list.
     expect(b).toContain("levee, 3\n\nrivers, 3");
     expect(b).toContain("1\\. Raise the floor.\n\n2\\. Seal the walls.");
-    expect(b.match(/^\[\^\d+\]:/gm)).toHaveLength(4);
+    expect(b.match(/^\[\^\d+\]:/gm)).toHaveLength(5);
   });
 
   test("EPUB: MathML comes in as formulas, from its TeX where the book gives it", async () => {

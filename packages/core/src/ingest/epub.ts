@@ -50,7 +50,7 @@ const MARK = /^\[?(?:\d{1,3}|[*†‡§])\]?$/;
  *  the note links back to the mark, whose id sits on the link, on the <sup> or <span> around it, or on an empty
  *  anchor just before it. The mark sits in running text, so a contents page or a heading's number isn't one, and an
  *  index's page numbers link one way. In 216 of Tyler's books it found 12,160 notes in 89; 70 of 70 checked were
- *  notes (stress test 2026-11-30). The note is the block that holds the link back. */
+ *  notes (stress test 2026-11-30). The note is the block that holds the link back, never a heading. */
 function linkedNote(a: Element, target: Element, from: string, at: string): Element | undefined {
   if (!MARK.test(a.textContent?.trim() ?? "")) return undefined;
   const mark = a.parentElement && /^(?:SUP|SPAN|SMALL)$/.test(a.parentElement.tagName) && a.parentElement.textContent?.trim() === a.textContent?.trim() ? a.parentElement : a;
@@ -73,20 +73,41 @@ function linkedNote(a: Element, target: Element, from: string, at: string): Elem
     for (let x = start; x && !x.textContent?.trim(); x = x.previousSibling) if (x.nodeType === 1 && (x as Element).id) ids.add((x as Element).id);
   }
   if (!ids.size) return undefined;
-  const note = target.textContent?.trim() && !/^(?:A|SPAN|SUP)$/.test(target.tagName) ? target : target.closest("p, li, div, aside, blockquote, dd");
-  if (!note || note.tagName === "BODY") return undefined;
-  const backs = Array.from(note.querySelectorAll("a[href]")).filter((b) => {
-    const [file, id] = (b.getAttribute("href") ?? "").split("#");
-    if (!id) return false;
+  let note = target.textContent?.trim() && !/^(?:A|SPAN|SUP)$/.test(target.tagName) ? target : target.closest("p, li, div, aside, blockquote, dd");
+  // A heading is a chapter's title, linked back from its contents page, never a note.
+  if (!note || note.tagName === "BODY" || note.closest("h1, h2, h3, h4, h5, h6") || note.querySelector("h1, h2, h3, h4, h5, h6")) return undefined;
+  const into = (b: Element, file: string | undefined): boolean => {
     try {
-      return (file ? posix.normalize(posix.join(posix.dirname(at), decodeURIComponent(file))) : at) === from && ids.has(decodeURIComponent(id));
+      return (file ? posix.normalize(posix.join(posix.dirname(at), decodeURIComponent(file))) : at) === from;
     } catch {
       return false;
     }
-  });
-  // One note per block: a block with the labels of several notes is a run of notes, not one.
-  const labels = Array.from(note.querySelectorAll("a[href*='#']")).filter((b) => MARK.test(b.textContent?.trim().replace(/[.)]$/, "") ?? ""));
-  if (!backs.length || labels.length > 1) return undefined;
+  };
+  const back = (b: Element) => {
+    const [file, id] = (b.getAttribute("href") ?? "").split("#");
+    if (!id || !into(b, file)) return false;
+    try {
+      return ids.has(decodeURIComponent(id));
+    } catch {
+      return false;
+    }
+  };
+  let backs = Array.from(note.querySelectorAll("a[href]")).filter(back);
+  if (!backs.length) return undefined;
+  // A wrapper around more than the note (a Kindle <div id="filepos…"> around several paragraphs): the note is the
+  // paragraph that holds the link back.
+  // A note's own paragraphs (a list item with its text and its link back in two) stay whole.
+  const own = backs[0]!.closest("p, li, aside, blockquote, dd");
+  if (note.tagName === "DIV" && own && own !== note && note.contains(own) && note.querySelectorAll("p, li, blockquote, div").length > 1) {
+    note = own;
+    backs = backs.filter((b) => own.contains(b));
+  }
+  // One note per block: a block with the labels of several notes (links back into the text) is a run of notes.
+  const labels = Array.from(note.querySelectorAll("a[href*='#']")).filter((b) => into(b, (b.getAttribute("href") ?? "").split("#")[0]) && MARK.test(b.textContent?.trim().replace(/[.)]$/, "") ?? ""));
+  if (labels.length > 1) return undefined;
+  // A label set in a paragraph of its own, its words in the next: nothing to take.
+  const words = (note.textContent ?? "").replace(backs.map((b) => b.textContent ?? "").join(""), "");
+  if (!/[\p{L}\p{N}]/u.test(words.replace(/^[\s.):\][]+/, ""))) return undefined;
   for (const b of backs) b.setAttribute(BACK, "");
   return note;
 }
@@ -138,20 +159,28 @@ function chapterMarkdown(document: Document, image: (src: string) => string | nu
     const target = note(a);
     if (!target || !target.isConnected) continue;
     const n = next();
+    // A note linked both ways loses its number with its link back; any number left is the note's own ("400 workers").
+    const linked = !!target.querySelector(`[${BACK}]`);
     for (const back of Array.from(target.querySelectorAll("a"))) if (BACKLINK.test(kind(back)) || back.hasAttribute(BACK)) back.remove();
-    const text = td.turndown(target as unknown as HTMLElement).trim().replace(/^\\?\[?\d+\\?\]?\\?[.)]?\s+/, "").replace(/^(?:\\?[.):]|\\\[\s*\\\])\s*/, "").replace(/\s*\n\s*/g, " ");
+    const said = td.turndown(target as unknown as HTMLElement).trim();
+    const text = (linked ? said.replace(/^(?:\\?[.):]|\\\[\s*\\\])\s*/, "") : said.replace(/^\\?\[?\d+\\?\]?\\?[.)]?\s+/, "")).replace(/\s*\n\s*/g, " ");
     // A notes chapter whose notes all went under their own chapters is left with only its labels.
-    target.ownerDocument.body?.setAttribute(EMPTIED, "");
+    const body = target.ownerDocument.body;
+    body?.setAttribute(EMPTIED, String(Number(body.getAttribute(EMPTIED) ?? 0) + 1));
     target.remove();
     // The mark is the link, or the <sup> around it.
-    const sup = a.parentElement?.tagName === "SUP" && a.parentElement.textContent?.trim() === a.textContent?.trim() ? a.parentElement : a;
+    const sup = a.parentElement && /^(?:SUP|SPAN|SMALL)$/.test(a.parentElement.tagName) && a.parentElement.textContent?.trim() === a.textContent?.trim() ? a.parentElement : a;
     sup.replaceWith(document.createTextNode(`ORENOTE${n}ORENOTE`));
     notes.push(`[^${n}]: ${text}`);
   }
   // A notes section left with only its heading is not text to read.
   for (const box of Array.from(document.querySelectorAll("section, aside, div, ol"))) if (/\b(?:doc-)?(?:foot|end|rear)notes\b/.test(kind(box)) && !box.querySelector("li, p, aside")) box.remove();
   // A page its notes were taken from, left with headings and labels ("Chapter 3") and no sentence, is not text to read.
-  if (document.body?.hasAttribute(EMPTIED) && !notes.length && !Array.from(document.body.querySelectorAll("p, li, td, blockquote")).some((e) => (e.textContent?.match(/\S+/g) ?? []).length > 4)) return { md: "", pictures: true };
+  // Mostly notes, then: two taken for each line left, so a short page (a poem) that gave up one note stays.
+  const taken = Number(document.body?.getAttribute(EMPTIED) ?? 0);
+  const BLOCKS = "p, li, td, blockquote, div, dd, dt, section, aside";
+  const left = taken ? Array.from(document.body!.querySelectorAll(BLOCKS)).filter((e) => !e.querySelector(BLOCKS) && !e.closest("h1, h2, h3, h4, h5, h6") && e.textContent?.trim()) : [];
+  if (taken && !notes.length && taken >= 2 * left.length && !left.some((e) => (e.textContent?.match(/\S+/g) ?? []).length > 4)) return { md: "", pictures: true };
   const raw = td.turndown(document.body as unknown as HTMLElement).trim();
   const pictures = !notes.length && !raw.replace(/!\[[^\]]*\]\([^)]*\)|OREGAP\d+OREGAP/g, "").trim();
   // A mark the book sets in brackets ("[12]", Designing for Behavior Change) is a raised number like any other.
@@ -484,12 +513,13 @@ export function epubToDoc(data: Uint8Array): EpubDoc {
       const [file, id] = href.split("#");
       if (!id || /^[a-z]+:/i.test(href)) return undefined;
       let at: string;
+      let target: Element | null | undefined;
       try {
         at = file ? posix.normalize(posix.join(posix.dirname(path), decodeURIComponent(file))) : path;
+        target = docs.get(at)?.getElementById(decodeURIComponent(id));
       } catch {
         return undefined;
       }
-      const target = docs.get(at)?.getElementById(decodeURIComponent(id));
       if (!target) return undefined;
       if (NOTE.test(kind(target))) return target;
       return linkedNote(a, target, path, at);
