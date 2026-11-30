@@ -18,7 +18,7 @@ journey("prequestion: a guess typed but not stored is still there when he comes 
   if (await page.locator(".preq-row.done").filter({ hasText: q }).count()) throw new Error("the draft was marked answered");
 });
 
-journey("prequestion: a guess typed and then a click into the text stores it, as Enter does; Esc still drops it (F-new-prequestion-click-away, D211)", async (page) => {
+journey("prequestion: a guess typed and then a click into the text stores it, as Enter does; Esc still drops it (F1010, D211)", async (page) => {
   const q = "When is an agent the wrong choice?";
   const guess = `When the steps never change (${Date.now() % 100000})`;
   const before = async () => {
@@ -518,7 +518,7 @@ journey("finish: feedback on the recall starts once the quiz's answers are saved
   await page.getByRole("button", { name: "Keep reading", exact: true }).click();
 });
 
-journey("finish: with the source note open, Finish puts the caret in Free recall, so what he types lands there (F-new-finish-note-focus)", async (page) => {
+journey("finish: with the source note open, Finish puts the caret in Free recall, so what he types lands there (F1004)", async (page) => {
   const title = "Recall with the note open";
   await page.getByRole("button", { name: "+ Add" }).click();
   await page.getByLabel("Link, file path or text").fill(`# ${title}\n\nA page finished with its note open beside it.`);

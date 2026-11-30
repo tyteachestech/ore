@@ -589,7 +589,7 @@ export function PlanField({ plan, onSave }: { plan: string; onSave: (v: string) 
   const save = (v: string) => {
     kept.current = v;
     void onSave(v).then((ok) => {
-      // He has typed since: an earlier save landing never puts older words over them (F-new-plan-typed-over).
+      // He has typed since: an earlier save landing never puts older words over them (F1003).
       if (shown.current !== v) return;
       // A failure keeps his words until he types again; the saved plan put back arrives after this.
       if (!ok) return setText(v);
@@ -654,7 +654,7 @@ const REMINDERS = ["", ...TIMES].map((t) => ({ id: t, label: t ? clock(t) : "Off
 
 /** The saved model always shows, by its name once the list has come back. "" with no name is Codex's default. */
 /** The AI that runs: the one ORE_AI forces, else the saved one. `model` is saved for it, so Model lists its models
- *  (F-new-forced-ai-models: listed for the saved one, a pick wrote Claude's "haiku" as Codex's model). */
+ *  (F1002: listed for the saved one, a pick wrote Claude's "haiku" as Codex's model). */
 const running = (data: Data): Vendor => VENDORS.find((v) => v.id === data.ai_env)?.id ?? data.ai;
 function modelOptions(data: Data, list: Model[] | null): Model[] {
   if (list?.some((m) => m.id === data.model)) return list;

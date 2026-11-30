@@ -186,7 +186,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   const [startTry, setStartTry] = useState(0);
   const retryLoad = () => (queue ? setLoadTry : setStartTry)((n) => n + 1);
   /** When the answer showed: the same key again right after it is the confidence key pressed twice, not a rating.
-   *  Another key is his rating, however fast (F-new-fast-rating-key: ⌘⌫ then 1 lost the 1). */
+   *  Another key is his rating, however fast (F1005: ⌘⌫ then 1 lost the 1). */
   const shownAnswerAt = useRef(0);
   const lastKey = useRef("");
   const field = useRef<HTMLTextAreaElement>(null);

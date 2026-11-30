@@ -2,7 +2,7 @@
 
 - Day 1: Step 3 Review — rating Good with a second 3 while the response was delayed 3 s; rating buttons dimmed, with no explicit Saving label; checking receipts for duplicates.
 - Day 1: Step 6 Read — a failed highlight disappeared and only the raw ENOSPC error remained; no retry button, so selecting the passage again is required (two failures).
-- Day 1: Step 6 Read — highlight note failure kept my sentence and explicitly said to reopen the highlight to save again; recovery worked. Source note failure showed only Notes not saved with no Try again (known F-new-note-save-retry still visible in served build).
+- Day 1: Step 6 Read — highlight note failure kept my sentence and explicitly said to reopen the highlight to save again; recovery worked. Source note failure showed only Notes not saved with no Try again (known F999 still visible in served build).
 - Day 1: Step 6 Read — tutor failure retained the question and offered Try again; retry reached a real answer.
 - Day 2: Step 2 Open — next morning Home reset to 0 minutes (499 ms). Day 1 Add retry was not completed: driver used an incorrect accessible button name; excluded as an app failure.
 - Day 2: Step 3 Review — disk-full rating retained my answer and the rating buttons; retry with a 3 s held write plus Command-Z withdrew the intended rating, then Redo restored it.

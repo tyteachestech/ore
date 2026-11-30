@@ -250,7 +250,7 @@ test("a collection renamed or deleted takes its archived skills with it (F621)",
   expect(e.calls.length).toBe(1);
 });
 
-test("Undo on an older collection rename's toast leaves a later rename of another collection alone (F-new-rename-undo-out-of-order)", async () => {
+test("Undo on an older collection rename's toast leaves a later rename of another collection alone (F1011)", async () => {
   // A library that keeps what `skills arrange` writes and answers `skills` from it.
   let saved: Skill[] = [{ id: "a", name: "A", collection: "Work" }, { id: "b", name: "B", collection: "Craft" }];
   const d = await device({

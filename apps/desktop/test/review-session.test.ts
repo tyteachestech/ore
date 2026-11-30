@@ -264,7 +264,7 @@ test("the last rating ends the session on the end screen, and ⌘Z there opens i
   expect(t.closed).toBe(1);
 });
 
-test("Leave or Esc while a rating saves waits for the save, then ends the session once: the press is not lost (F-new-leave-while-saving)", async () => {
+test("Leave or Esc while a rating saves waits for the save, then ends the session once: the press is not lost (F1012)", async () => {
   const t = await open({ slow: ["review"] });
   void t.rate("a");
   await tick();
@@ -432,7 +432,7 @@ test("a goal that closes on a miss gets one likely recall first (D177); the quic
   expect(q.s.end).not.toBeNull();
 });
 
-test("the rating that ends a session never shows the next exercise first: the quick quiz at its goal, two minutes at their end (F-new-next-before-end)", async () => {
+test("the rating that ends a session never shows the next exercise first: the quick quiz at its goal, two minutes at their end (F997)", async () => {
   const q = await open({ today: today({ goal_ms: 1 }), quick: true });
   q.s.clock(5000);
   await q.rate("a");
@@ -655,7 +655,7 @@ test("a session that can't be opened again after an end-screen Undo still takes 
   t.stop(); t.s.gone();
 });
 
-test("time in a source opened from Review is reading, not review: two minutes there add nothing to the exercise's clock (F-new-source-time)", async () => {
+test("time in a source opened from Review is reading, not review: two minutes there add nothing to the exercise's clock (F996)", async () => {
   const t = await open();
   const real = Date.now;
   let now = real();

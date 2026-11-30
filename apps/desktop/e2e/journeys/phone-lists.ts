@@ -1387,7 +1387,7 @@ journey("every-control sweep: a control cut by the side of the screen only for a
 }, "phone");
 
 
-journey("phone search: words pasted in and found in a source's text select the first result, and Return opens it (F-new-phone-search-return)", async (page) => {
+journey("phone search: words pasted in and found in a source's text select the first result, and Return opens it (F1008)", async (page) => {
   await tap(page, page.getByRole("button", { name: "Search" }));
   const search = page.getByRole("dialog", { name: "Search" });
   await search.waitFor();

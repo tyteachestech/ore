@@ -48,7 +48,7 @@ type MyNotes = {
 
 /** Drafts whose save failed, by note, with the text they were edited from: leaving the note keeps
  *  them here, and opening it again shows the draft and saves it, instead of the older text on disk. */
-/** Kept through a reload or a quit too, for a month (F-new-failed-note-reopen: held in the page alone, words written
+/** Kept through a reload or a quit too, for a month (F1013: held in the page alone, words written
  *  while the disk was full were gone once the app was opened again). */
 const unsaved = keptStore<{ text: string; base: string }>("ore.notes-unsaved", 30 * 24 * 3600_000);
 
@@ -162,7 +162,7 @@ export function useNotes(ref: NoteRef, notify: Notify, onKept?: () => void): MyN
       (e) => {
         if (owner.current === key && saved.current === t) saved.current = null; // retry with the next flush
         unsaved.set(key, { text: t, base: at() });
-        // Try again saves what the note holds now (F-new-note-save-retry: the only way to retry was to leave the
+        // Try again saves what the note holds now (F999: the only way to retry was to leave the
         // note and come back, which nothing said). One toast for the note, however often it fails as he types on.
         const again = () => (owner.current === key ? void saveAgain.current() : void notify("Your words are kept. They are saved when you open that note again.", "info"));
         notify(`Notes not saved: ${errorText(e)}`, "error", undefined, undefined, again, true, `note-save ${key}`);

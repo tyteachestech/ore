@@ -831,7 +831,7 @@ export function PhoneApp() {
 
   /** Sources a note's link left, newest last: Back returns to each one's note (Codex UX sweep 9), as iOS pushes. */
   const backTo = useRef<string[]>([]);
-  /** The skill whose note a link left: the last Back out of the sources opens it again (F-new-skill-note-back). */
+  /** The skill whose note a link left: the last Back out of the sources opens it again (F1001). */
   const backToSkillNote = useRef<string | null>(null);
   const open = (id: string, at?: string, fromLink = false) => {
     if (!fromLink) (backTo.current = []), (backToSkillNote.current = null);

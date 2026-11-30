@@ -85,7 +85,7 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
   const sourceScore = (i: Item, query: string) => titleScore(i.title, query) || rankScore(fieldsOf(i), query) / 4;
   const [hits, setHits] = useState<Hit[]>([]);
   /** The words the text search last answered for. Until it has answered for what is typed, the search is still out:
-   *  Ask your library waits, so Enter never sends words to the tutor that a passage holds (F-new-search-before-ask). */
+   *  Ask your library waits, so Enter never sends words to the tutor that a passage holds (F1007). */
   const [answered, setAnswered] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -310,7 +310,7 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
   }
   // A highlight that names no row on screen is the top row's: words pasted into the phone's search emptied the
   // list for a moment, cmdk then reported "nothing selected" after the results were in, and Return did nothing
-  // (F-new-phone-search-return).
+  // (F1008).
   const selected = groups.some((g) => g.rows.some((r) => r.value === picked)) ? picked : first;
 
   const run = async (f: () => void) => {

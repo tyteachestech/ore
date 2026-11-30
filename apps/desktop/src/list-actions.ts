@@ -284,7 +284,7 @@ export function skillActions(env: Lists) {
     if (!v || v === from || isOther(v)) return Promise.resolve(true);
     // Its own step, not a whole layout put back: Undo names this collection back in the layout as it stands (read
     // again, so a rename or a move made since stays), where the layout from before it took later steps with it
-    // (F-new-rename-undo-out-of-order). Written in turn with the other layout writes (`key`).
+    // (F1011). Written in turn with the other layout writes (`key`).
     const name = (l: SkillLayout, on: boolean) => l.map((g) => (g.collection === (on ? from : v) ? { ...g, collection: on ? v : from } : g));
     return env.skillChange({
       message: `Renamed collection “${from}” to “${v}”`,

@@ -147,7 +147,7 @@ try {
     return n;
   });
   if (ink < 300) problems.push(`a scan's Original page drew ${ink} dark pixels: its JPEG 2000 images didn't decode`);
-  // Finish with the source note open (F-new-finish-note-focus): only the built app showed it. The journeys' dev
+  // Finish with the source note open (F1004): only the built app showed it. The journeys' dev
   // build runs every effect twice as a screen mounts (React's strict mode), which gave the recall box the last word.
   at = "Finish with the note open";
   await page.getByRole("button", { name: /^All sources/ }).click();

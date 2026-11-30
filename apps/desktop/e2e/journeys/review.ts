@@ -877,7 +877,7 @@ journey("review: the next card is loaded while he answers, so a rating moves str
   await page.locator(".review").waitFor({ state: "detached" });
 });
 
-journey("review: Again pressed right after No idea rates it; only the key that showed the answer, pressed twice, is let go (F-new-fast-rating-key)", async (page) => {
+journey("review: Again pressed right after No idea rates it; only the key that showed the answer, pressed twice, is let go (F1005)", async (page) => {
   await startReview(page, null);
   for (let n = 0; n < 12 && !(await isFact(page)); n++) {
     await page.getByRole("button", { name: "Later", exact: true }).click();

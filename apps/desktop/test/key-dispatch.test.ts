@@ -90,7 +90,7 @@ describe("KEYS-03 modified Review shortcuts", () => {
     const on = review(scope);
     on(event("e", { code: "KeyE", metaKey: true, target: { tagName: "TEXTAREA" } }));
     on(event("e", { code: "KeyE", metaKey: true, repeat: true, target: surface }));
-    // Right after the answer shows, the key that showed it is let go once more; another key acts (F-new-fast-rating-key).
+    // Right after the answer shows, the key that showed it is let go once more; another key acts (F1005).
     review({ ...scope, shownAnswerAt: { current: Date.now() }, lastKey: { current: "e" } })(event("e", { code: "KeyE", metaKey: true, target: surface }));
     expect(edits).toBe(0);
     review({ ...scope, shownAnswerAt: { current: Date.now() }, lastKey: { current: "Backspace" } })(event("1", { code: "Digit1", target: surface }));

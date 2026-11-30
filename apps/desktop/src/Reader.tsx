@@ -892,7 +892,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const veining = useRef(new Set<Range>());
   /** "Card here" open in the Collected tab: a line he is typing, anchored where he is. */
   const [adding, setAdding] = useState<string | null>(null);
-  /** The group whose count he pressed in the top bar: Collected opens with it unfolded (F-new-highlights-count-folded). */
+  /** The group whose count he pressed in the top bar: Collected opens with it unfolded (F1000). */
   const [openGroup, setOpenGroup] = useState<{ group: string; n: number } | null>(null);
   /** Where Card here was opened: the source offset his line is anchored at. */
   const hereAt = useRef<number | null>(null);
@@ -2008,7 +2008,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (notesShown && PHONE) readerRef.current?.querySelector<HTMLElement>(".mynotes-text")?.focus({ preventScroll: true });
     else if (notesShown && !back) notesField.current?.focus();
     // The panel leaving for Finish isn't him closing the note either: the recall box has the caret, and keeps it
-    // (F-new-finish-note-focus).
+    // (F1004).
     else if (!questionsShown && !closedBook) scrollRef.current?.focus({ preventScroll: true });
   }, [notesShown, questionsShown, closedBook]);
 
@@ -4844,7 +4844,7 @@ function Prequestions({ doc, waiting, onRetry, notify, ask, onKept }: {
                     onChange={(e) => ((settled.current = false), edit(i, e.target.value))}
                     onFocus={() => (settled.current = false)}
                     // A click away stores the guess, as Enter does (D211): typed last and left for the text, it was
-                    // only a draft, gone in a day and never compared at Finish (F-new-prequestion-click-away).
+                    // only a draft, gone in a day and never compared at Finish (F1010).
                     onBlur={() => {
                       if (settled.current || !document.hasFocus()) return;
                       settled.current = true;

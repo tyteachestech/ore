@@ -479,7 +479,7 @@ export class ReviewSession<S> {
 
   /** Ends the session; `endScreen` shows the end screen if he rated anything (never on leaving the quick quiz). */
   async finish(endScreen = true): Promise<void> {
-    // Leave pressed while a rating saves: remembered, and done once it has saved (F-new-leave-while-saving: the
+    // Leave pressed while a rating saves: remembered, and done once it has saved (F1012: the
     // press was dropped, and the next exercise stayed up until he pressed Leave again). While it is ending
     // already, a second press has nothing left to ask for.
     if (this.busy) return void (this.ending || (this.leaving = { endScreen }));

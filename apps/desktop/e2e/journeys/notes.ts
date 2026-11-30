@@ -1890,7 +1890,7 @@ journey("diagram: a big map copied and pasted lands at once, not after seconds (
   await page.keyboard.press("Escape");
 });
 
-journey("source note: a save that fails offers Try again, and pressing it saves his words without leaving the note (F-new-note-save-retry)", async (page) => {
+journey("source note: a save that fails offers Try again, and pressing it saves his words without leaving the note (F999)", async (page) => {
   type W = { __ORE_FAIL?: object };
   const item = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === AGENTS)!.id;
   const { text: was } = (await ore("notes", item)) as { text: string };
@@ -1930,7 +1930,7 @@ journey("source note: a save that fails offers Try again, and pressing it saves 
   }
 });
 
-journey("source note: words whose save failed are still there after the app is opened again, and are saved then (F-new-failed-note-reopen)", async (page) => {
+journey("source note: words whose save failed are still there after the app is opened again, and are saved then (F1013)", async (page) => {
   type W = { __ORE_FAIL?: object };
   const item = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === TESTING)!.id;
   const { text: was } = (await ore("notes", item)) as { text: string };

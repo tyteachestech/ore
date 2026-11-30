@@ -967,7 +967,7 @@ journey("⌘K right after launch: a title typed and Enter before the sources are
   await page.locator(".doc-head").filter({ hasText: TESTING }).waitFor();
 });
 
-journey("⌘K: words from a source's text and Enter before the search answers never asks the tutor; the passage opens once it is in (F-new-search-before-ask)", async (page) => {
+journey("⌘K: words from a source's text and Enter before the search answers never asks the tutor; the passage opens once it is in (F1007)", async (page) => {
   type W = { __ORE_HOLD: Record<string, string[]>; __ORE_RELEASE: (k: string) => void };
   await page.locator(".home-today").waitFor();
   await page.evaluate(() => ((window as unknown as W).__ORE_HOLD = { search: Array(60).fill("manual") }));

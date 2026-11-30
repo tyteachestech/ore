@@ -25,9 +25,9 @@ test("English comes first, human before automatic, and nothing is still nothing"
   expect(pickTrack({ language: null, subtitles: { de: vtt("de"), fr: vtt("fr") } })).toBeUndefined();
 });
 
-// F-new-video-login: Vimeo's "logged-in" refusal reached him as yt-dlp's own line (--cookies, --netrc, a FAQ link)
+// F998: Vimeo's "logged-in" refusal reached him as yt-dlp's own line (--cookies, --netrc, a FAQ link)
 // followed by "run brew upgrade yt-dlp", which fixes nothing about a login.
-test("a video that needs a sign-in says so and what he can do, never the downloader's flags or an upgrade (F-new-video-login)", async () => {
+test("a video that needs a sign-in says so and what he can do, never the downloader's flags or an upgrade (F998)", async () => {
   const { videoError } = await import("../src/ingest/youtube.ts");
   const vimeo = "WARNING: x\nERROR: [vimeo] 76979871: The web client only works when logged-in. Use --cookies, --cookies-from-browser, --username and --password, --netrc-cmd, or --netrc (vimeo) to provide account credentials. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp  for how to manually pass cookies";
   const said = videoError(vimeo);

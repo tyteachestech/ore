@@ -488,7 +488,7 @@ journey("Settings: one job gets its own AI from one menu, saved in skills.yaml; 
   await settled(page);
 });
 
-journey("Settings: with the AI forced by ORE_AI, Model lists that AI's models, not the saved provider's (F-new-forced-ai-models)", async (page) => {
+journey("Settings: with the AI forced by ORE_AI, Model lists that AI's models, not the saved provider's (F1002)", async (page) => {
   // The library says Claude; the app's environment says Codex, so Codex is what runs and what a model is saved for.
   type W = { __ORE_EDIT: Record<string, (j: unknown) => unknown> };
   await page.evaluate(() => ((window as unknown as W).__ORE_EDIT = { settings: (j) => ({ ...(j as object), ai: "claude", ai_env: "codex", model: "" }) }));
@@ -513,7 +513,7 @@ journey("Settings: with the AI forced by ORE_AI, Model lists that AI's models, n
   await settled(page);
 });
 
-journey("Settings: words typed in When you review while an earlier save is still going stay when that save lands (F-new-plan-typed-over)", async (page) => {
+journey("Settings: words typed in When you review while an earlier save is still going stay when that save lands (F1003)", async (page) => {
   const was = (await ore("today")) as { plan: string };
   type W = { __ORE_SLOW: Record<string, number> };
   try {

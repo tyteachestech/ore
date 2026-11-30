@@ -499,7 +499,7 @@ journey("phone: a skill note's link results stay above the keyboard bar and inse
   await pick("Building Effective Agents", "Building Effective Agents");
 }, "phone");
 
-journey("phone: Back from a source opened by a link in a skill's note returns to that note, open (F-new-skill-note-back)", async (page) => {
+journey("phone: Back from a source opened by a link in a skill's note returns to that note, open (F1001)", async (page) => {
   await tap(page, page.getByRole("button", { name: "Open menu" }));
   await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Learning" }));
   await tap(page, page.getByRole("button", { name: "Your note" }));

@@ -22,7 +22,7 @@ Used the supplied Mac release page in shared WebKit at 1280×800, with 2× scree
 
 **Suspected cause:** `apps/desktop/src/Notes.tsx:51` keeps failed drafts in an ordinary in-memory `Map`; `:162` populates it, and `:257` reads it on reopening an editor within the same page. It cannot survive a new page. In contrast, `apps/desktop/src/Reader.tsx:797` uses persistent `kept(...)` storage for failed highlight-note drafts; that recovery worked across reload in this run.
 
-**Related cases and limits:** F803 fixes native Quit failing to flush the last typing; this is a failed-write recovery case, and native Quit was not tested. F-new-note-save-retry concerns retrying without leaving the editor, not persistence across reload. Two additional trials reloaded while `__ORE_HOLD = {notes:["manual"]}` held a save before dispatch; those also lost 46- and 44-character sentences. That hook lives in the page and is destroyed on reload, so those trials alone do not establish native CLI behavior. The two failure-only trials above are the basis of this finding.
+**Related cases and limits:** F803 fixes native Quit failing to flush the last typing; this is a failed-write recovery case, and native Quit was not tested. F999 concerns retrying without leaving the editor, not persistence across reload. Two additional trials reloaded while `__ORE_HOLD = {notes:["manual"]}` held a save before dispatch; those also lost 46- and 44-character sentences. That hook lives in the page and is destroyed on reload, so those trials alone do not establish native CLI behavior. The two failure-only trials above are the basis of this finding.
 
 ### 2. Leave review silently ignores a press while a rating saves
 
@@ -57,7 +57,7 @@ Expected: a failed write replaces the success confirmation. Actual: **Highlight 
 
 Screenshots: [first highlight failure](d1-highlight-failure.png), [raw error](d1-highlight-failure-raw.png), [repeat](d3-highlight-failure-repeat.png), [first note failure](d1-highlight-note-failure.png), [repeat note failure](d3-highlight-note-failure-repeat.png). Current `apps/desktop/src/highlights.ts:193–204` posts the note success before awaiting the write, then adds the error. Its create path similarly forgets the undo step on failure without replacing the success toast. F616's shared `change()` behavior is fixed; these highlight paths still expose the same user-facing contradiction.
 
-### F-new-note-save-retry: the supplied release still has no retry action
+### F999: the supplied release still has no retry action
 
 **S2 · Mac · 2/2 before the reload-loss tests.** Open the source note, fail `notes`, type a sentence, and wait for autosave. The only message is **Notes not saved: …**, with no Try again or explanation that leaving/reopening can retry. Clearing the failure and closing/reopening the pane saves the retained text. [First](d1-note-failure.png) · [Repeat](d2-note-failure-repeat.png).
 

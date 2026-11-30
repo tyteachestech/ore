@@ -4,7 +4,7 @@ Used the supplied Mac release app in shared WebKit at 1280×800, 2× screenshots
 
 ## Findings, ordered by learner cost
 
-### F-new-finisher-prequestion-click-away — The last prequestion guess does not save when the learner starts reading
+### F1010 — The last prequestion guess does not save when the learner starts reading
 
 **S2 · Mac · 2/2 sources; later expiry also confirmed on both.**
 

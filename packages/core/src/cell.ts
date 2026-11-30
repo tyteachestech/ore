@@ -18,7 +18,7 @@ export async function addCellCard(lib: Library, ref: string, f: { row: string; c
   if (!row || !column) throw new Error("name the cell’s row and column: they are the exercise’s question");
   return withLock(paths.lock(lib), () => {
     const item = findItem(lib, ref);
-    // A table in a quotation or a list item is a table too: its rows start `> |` (F-new-quoted-table-cell).
+    // A table in a quotation or a list item is a table too: its rows start `> |` (F1006).
     const lines = item.body.split("\n").filter((l) => /^[\s>]*\|/.test(l)).map(bare);
     if (!lines.some((l) => l.includes(bare(row)) && l.includes(bare(answer)))) throw new Error(`“${row}” and “${answer}” aren’t in one row of a table in ${item.meta.title}`);
     const question = cellQuestion(row, column);
