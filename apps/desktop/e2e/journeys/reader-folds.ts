@@ -1,8 +1,8 @@
 import { join } from "node:path";
 import { FIXTURES, journey, NOTED, NOTED_TEXT, openSource, ore, pointAt, textFile, until } from "../harness";
 
-// The Reader's folds: a book's Front matter and Back matter (D354) and a chapter's Notes (D-new-notes-fold). Out of
-// reader.ts when it passed 3,000 lines and its CI part ran past 15 minutes (F-new-reader-part-over-time).
+// The Reader's folds: a book's Front matter and Back matter (D354) and a chapter's Notes (D378). Out of
+// reader.ts when it passed 3,000 lines and its CI part ran past 15 minutes (F971).
 journey("reader: a book opens on its text, its publisher's pages under one shut row that opens in place, and a click on its cover shows it larger (D354)", async (page) => {
   const made = (await ore("add", join(FIXTURES, "front-matter.epub"), "--no-enrich")) as { id: string };
   try {
@@ -81,7 +81,7 @@ journey("reader: a book opens on its text, its publisher's pages under one shut 
   }
 });
 
-journey("reader: a part's notes sit under one shut Notes row that opens in place; a mark shows its note, a click on it or a search for its words opens the row (D-new-notes-fold)", async (page) => {
+journey("reader: a part's notes sit under one shut Notes row that opens in place; a mark shows its note, a click on it or a search for its words opens the row (D378)", async (page) => {
   const made = (await ore("add", await textFile("noted.md", NOTED_TEXT), "--no-enrich")) as { id: string };
   try {
     await page.reload();
@@ -152,7 +152,7 @@ journey("reader: a part's notes sit under one shut Notes row that opens in place
   }
 });
 
-journey("reader: in a long book with notes, a Notes row opens in place after the scroll bar is dragged far, and the place past the folded notes is kept (F-new-place-stale-after-jump, F-new-place-past-folded)", async (page) => {
+journey("reader: in a long book with notes, a Notes row opens in place after the scroll bar is dragged far, and the place past the folded notes is kept (F966, F965)", async (page) => {
   const title = "A long book with notes";
   // Passages of every length, as a book's are: a block's place in parked text is a guess from its number among them.
   let seed = 7;

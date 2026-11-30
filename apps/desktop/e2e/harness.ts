@@ -895,7 +895,7 @@ export async function phoneWith(page: Page, add: () => Promise<string>, run: () 
 }
 
 /** A text with notes the way a book has them: under each part, one of them two paragraphs long, one with a formula set on its own line, the text going on
- *  after them (the Reader folds each run under one Notes row, D-new-notes-fold). */
+ *  after them (the Reader folds each run under one Notes row, D378). */
 export const NOTED = "The slow lamp and its notes";
 export const NOTED_TEXT = `# ${NOTED}
 
