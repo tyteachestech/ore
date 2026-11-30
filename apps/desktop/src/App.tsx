@@ -2324,7 +2324,9 @@ export function App() {
               if (place === "home" && !skill) comingBackHome();
               setOpenId(null);
             }}
-            onChanged={() => void refresh()}
+            // The Reader's changes are to the source it shows: its row alone is read again. Both whole lists, read
+            // after every open (it stamps `opened_at`), were a second of a short source's 1.5 s at 1,900 sources (F932).
+            onChanged={() => void refresh(openId ? [openId] : undefined)}
             onSkillsChanged={reloadSkills}
             rearchive={rearchive}
             onDone={() => {
