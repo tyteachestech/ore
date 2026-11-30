@@ -463,14 +463,19 @@ export function App() {
    *  skill's page if it's one of them, else the first one's) and Undo (archives what was new). Returns the first error (shown as a toast unless the caller shows it)
    *  and the entries that failed, so the add box can keep only those and a retry never adds the rest twice. */
   /** Follows the feeds of an OPML file (set below, beside ⌘N's Follow). */
-  const feedListRef = useRef<(path: string, to: string[]) => Promise<void>>(async () => {});
+  const feedListRef = useRef<(path: string, to: string[], toastError: boolean) => Promise<string | null>>(async () => null);
   const addSources = useCallback(
     async (all: Entry[], to: string[], toastError = true, forQuestion?: string): Promise<{ failure: string | null; failed: Entry[]; first: string | null; cancelled: boolean }> => {
       // Another reader's export of what he follows: its feeds are followed, the rest added as sources.
       const lists = all.filter(isFeedList);
-      for (const e of lists) await feedListRef.current(e.path, to);
+      const listFailed: Entry[] = [];
+      let listFailure: string | null = null;
+      for (const e of lists) {
+        const why = await feedListRef.current(e.path, to, toastError);
+        if (why) (listFailed.push(e), (listFailure ??= why));
+      }
       const list = all.filter((e) => !isFeedList(e));
-      if (!list.length) return { failure: null, failed: [], first: null, cancelled: false };
+      if (!list.length) return { failure: listFailure, failed: listFailed, first: null, cancelled: false };
       let last: Item | null = null;
       // Cancel on the toast stops the entry being added (`ore` takes out what it wrote) and skips the
       // rest; the entries already in stay, as Finder keeps the files a cancelled copy finished.
@@ -792,20 +797,31 @@ export function App() {
     }
   }, [notify, goFeed]);
   /** An OPML file dropped or picked (another reader's export): follows every feed it lists. Undo unfollows them. */
-  feedListRef.current = async (path: string, to: string[]) => {
+  feedListRef.current = async (path: string, to: string[], toastError: boolean) => {
     progress("Following the feeds in the list…");
     try {
       const r = await ore<FeedImport>("feed", "import", path, ...to.map((k) => opt("skill", k)));
       setFeedTick((n) => n + 1);
       const skipped = r.skipped.length ? `; couldn’t follow ${r.skipped.slice(0, 3).map((x) => x.title).join(", ")}${r.skipped.length > 3 ? ` and ${r.skipped.length - 3} more` : ""}` : "";
       const urls = r.followed.map((f) => f.url);
-      if (!urls.length) return void notify(`${r.already.length ? "Already following every feed in the list" : "Couldn’t follow any feed in the list"}${skipped}`, r.already.length ? "info" : "error", undefined, undefined, goFeed);
-      notify(`Following ${count(urls.length, "feed")}${skipped}`, "info", async () => {
-        for (const u of urls) await ore("feed", "unfollow", u);
+      if (!urls.length) {
+        if (r.already.length) return notify(`Already following every feed in the list${skipped}`, "info", undefined, undefined, goFeed), null;
+        const why = `Couldn’t follow any feed in the list${skipped}`;
+        if (toastError) notify(why, "error");
+        else clearToast();
+        return why;
+      }
+      // Undo unfollows each feed it followed (one he unfollowed since is passed over); Redo puts them back, his names kept.
+      const each = async (args: (f: FeedImport["followed"][number]) => string[]) => {
+        for (const f of r.followed) await ore("feed", ...args(f)).catch(() => {});
         setFeedTick((n) => n + 1);
-      }, () => ore("feed", "import", path, ...to.map((k) => opt("skill", k))).then(() => setFeedTick((n) => n + 1)), goFeed);
+      };
+      notify(`Following ${count(urls.length, "feed")}${skipped}`, "info", () => each((f) => ["unfollow", f.url]), () => each((f) => ["restore", JSON.stringify(f), "--at", "100000"]), goFeed);
+      return null;
     } catch (e) {
-      notify(errorText(e), "error");
+      clearToast();
+      if (toastError) notify(errorText(e), "error");
+      return errorText(e);
     }
   };
   /** Feed posts open as previews; leaving one keeps it if he highlighted or wrote in it, else drops it. */

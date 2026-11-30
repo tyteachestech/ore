@@ -473,6 +473,22 @@ describe("importing an OPML file", () => {
     expect(listFeeds(lib)).toHaveLength(3);
   });
 
+  test("a route listed before the feed it stands for gives way to it; a query names another feed; odd entries say why", async () => {
+    serve(undefined, {
+      "https://howiai.example.com/feed?topic=agents&utm_source=folo": [RSS, "application/rss+xml"],
+    });
+    const lib = await tempLibrary();
+    const r = await importOpml(lib, `<opml version="2.0"><body>
+<outline text="Engineering -> AI &#99999999;" xmlUrl="https://rsshub.app/example/engineering" htmlUrl="https://simonwillison.net/"/>
+<outline text="Simon's blog" xmlUrl="https://simonwillison.net/atom/everything/"/>
+<outline text="How I AI" xmlUrl="https://howiai.example.com/feed"/>
+<outline text="How I AI on agents" xmlUrl="https://howiai.example.com/feed?topic=agents&amp;utm_source=folo"/>
+<outline text="Inside Folo" xmlUrl="rsshub://twitter/user/someone"/>
+</body></opml>`);
+    expect(r.followed.map((f) => f.title)).toEqual(["Simon's blog", "How I AI", "How I AI on agents"]);
+    expect(r.skipped).toEqual([{ title: "Inside Folo", url: "rsshub://twitter/user/someone", reason: "It is an RSSHub route, which Ore doesn’t use." }]);
+  });
+
   test("a file that isn't OPML, or holds no feeds, is refused with what to do", async () => {
     const lib = await tempLibrary();
     expect(importOpml(lib, "<html><body>hi</body></html>")).rejects.toThrow(/OPML/);
