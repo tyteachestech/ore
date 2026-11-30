@@ -258,6 +258,14 @@ export function App() {
   const leaveReview = useRef<(() => Promise<void>) | null>(null);
   // The tutor (D128): open, and the thread so far (kept while he moves around the app).
   const [tutorOpen, setTutorOpen] = useState(false);
+  // What he has selected in the Reader (the highlight whose popup is open), for the tutor's "Selected" chip
+  // (D-new-tutor-selected). The popup shuts as he clicks into the tutor's field, so the last one is kept with when it shut.
+  const [chosen, setChosen] = useState<string | null>(null);
+  const lastChosen = useRef<{ words: string; at: number } | null>(null);
+  const choose = useCallback((words: string | null) => setChosen((was) => {
+    if (was && !words) lastChosen.current = { words: was, at: Date.now() };
+    return words;
+  }), []);
   const [radioOpen, setRadioOpen] = useState(false);
   // Floating over the corner (Notion AI's default) or docked at the right, as he last chose (D128).
   const [tutorDock, setTutorDock] = useState(() => load("ore.tutor.fit") === "dock");
@@ -2340,6 +2348,7 @@ export function App() {
             notesOpen={sideShown}
             sideTab={sideTab}
             onShowSide={showSide}
+            onPicked={choose}
             onCloseSide={() => setSideOpen(false)}
             onToggleSide={toggleSide}
             jumpTo={jumpTo}
@@ -2447,7 +2456,7 @@ export function App() {
         </Box>
         <DropOverlay drop={dropping && ({ kinds: dropping.kinds, skill: dropping.skill ? skillOf(dropping.skill) : null } satisfies Dropping)} />
       </main>
-      {tutorOpen && <Tutor chat={tutor} docked={tutorDock} onFit={() => setTutorDock((d) => (save("ore.tutor.fit", d ? "float" : "dock"), !d))} sources={(items ?? []).map((i) => ({ id: i.id, title: i.title }))} skills={skills.map((k) => ({ id: k.id, name: k.name, icon: k.icon, color: k.color }))} reading={openItem ? { id: openItem.id, title: openItem.title, skills: openItem.skills ?? [] } : null} skillPage={pageSkill} onQuiz={(pick) => startReview(pick.length ? pick : null)} onWrite={(ex, source) => {
+      {tutorOpen && <Tutor chat={tutor} docked={tutorDock} onFit={() => setTutorDock((d) => (save("ore.tutor.fit", d ? "float" : "dock"), !d))} sources={(items ?? []).map((i) => ({ id: i.id, title: i.title }))} skills={skills.map((k) => ({ id: k.id, name: k.name, icon: k.icon, color: k.color }))} reading={openItem ? { id: openItem.id, title: openItem.title, skills: openItem.skills ?? [] } : null} selection={openItem ? chosen : null} lastSelection={() => (openItem && lastChosen.current && Date.now() - lastChosen.current.at < 600 ? lastChosen.current.words : null)} skillPage={pageSkill} onQuiz={(pick) => startReview(pick.length ? pick : null)} onWrite={(ex, source) => {
         // The note takes the room while he writes; the tutor comes back with what he sent (D128.6).
         // The exercise belongs to the source it was asked about: that one opens first if he has moved on.
         const done = (text: string | null) => {

@@ -1,0 +1,125 @@
+{
+  "eval": "tutor",
+  "date": "2026-11-30T05:21:00.166Z",
+  "set": "c16a71b2",
+  "runs": [
+    {
+      "vendor": "claude",
+      "model": "claude-sonnet-5-5",
+      "prompt_version": "tutor@22",
+      "runs": 2,
+      "passed": "6/6",
+      "accuracy": 1,
+      "ci95": [
+        0.6096569663469354,
+        0.9999999999999999
+      ],
+      "flaky": [],
+      "errors": 0,
+      "wall_s": 23.3,
+      "cost_usd": 0.6191540000000001,
+      "input_tokens": 253677,
+      "output_tokens": 5666,
+      "cases": [
+        {
+          "id": "selected-explain",
+          "ok": true,
+          "failed": [],
+          "reply": "Inside a function, Python lets you *read* a variable from outside without any fuss. But if you assign to that name, Python doesn't change the outside one. It makes a brand-new local variable with the same name, and the outer one stays as it was [1].\n\n```python\nx = \"outer\"\ndef f():\n    x = \"inner\"   # new local x\nf()\nprint(x)          # still \"outer\"\n```\n\nTo really change the outer variable, you have to say so with `nonlocal` (for a variable in an enclosing function) or `global` (for a module-level one) [2]. The `spam` example in 9.2.1 shows all three cases side by side.",
+          "ms": 7278,
+          "usage": {
+            "input_tokens": 43068,
+            "output_tokens": 1001,
+            "cost_usd": 0.1459143,
+            "context_tokens": 8806
+          },
+          "evidence": [
+            "But if you assign to that name, Python doesn't change the outside one. It makes a brand-new local variable with the same name, and the outer one stays as it was [1].",
+            "Inside a function, Python lets you *read* a variable from outside without any fuss. But if you assign to that name, Python doesn't change the outside one."
+          ]
+        },
+        {
+          "id": "selected-example",
+          "ok": true,
+          "failed": [],
+          "reply": "Here's a small one:\n\n```python\na = [1, 2, 3]\nb = a          # no copy: b is just a second name for the same list\nb.append(4)\nprint(a)       # [1, 2, 3, 4]\n```\n\nThe line `b = a` doesn't build a new list. It binds the name `b` to the object `a` already points to [1]. So a change through one name shows up through the other. To get an independent list, you'd write `b = a.copy()`.\n\nYour section has the same thing in the `Dog` example. A `tricks = []` class variable is one list, so every dog's `self.tricks` is bound to that same object [2].",
+          "ms": 12779,
+          "usage": {
+            "input_tokens": 42342,
+            "output_tokens": 1363,
+            "cost_usd": 0.14663030000000002,
+            "context_tokens": 8766
+          },
+          "evidence": [
+            "b = a          # no copy: b is just a second name for the same list\nb.append(4)\nprint(a)       # [1, 2, 3, 4]"
+          ]
+        },
+        {
+          "id": "selected-quiz",
+          "ok": true,
+          "failed": [],
+          "reply": "Here's the first one, on the line you selected.\n\nSay a base class has method `a()` that calls `self.b()`, and `b()` is defined in the same base class. A derived class overrides `b()`. When you call `a()` on an instance of the derived class, which `b()` runs, and why?",
+          "ms": 5619,
+          "usage": {
+            "input_tokens": 41420,
+            "output_tokens": 479,
+            "cost_usd": 0.13410229999999998,
+            "context_tokens": 8622
+          },
+          "evidence": [
+            "A derived class overrides `b()`. When you call `a()` on an instance of the derived class, which `b()` runs, and why?"
+          ]
+        },
+        {
+          "id": "selected-explain",
+          "ok": true,
+          "failed": [],
+          "reply": "Inside a function, you can *look at* a variable from outside, but if you assign to that name, Python makes a brand-new local variable instead of changing the outer one. The outer one stays untouched [1].\n\n```python\nx = 1\ndef f():\n    x = 99   # new local x\nf()\nprint(x)     # still 1\n```\n\nTo really change the outer variable, you declare it `nonlocal` (for a enclosing function's variable) or `global` (for a module-level one) [2].\n\nQuick check: in the source's `scope_test` example, why does `do_local()` leave `spam` as \"test spam\"?",
+          "ms": 7415,
+          "usage": {
+            "input_tokens": 43056,
+            "output_tokens": 954,
+            "cost_usd": 0.1453963,
+            "context_tokens": 8791
+          },
+          "evidence": [
+            "Inside a function, you can *look at* a variable from outside, but if you assign to that name, Python makes a brand-new local variable instead of changing the outer one.",
+            "Inside a function, you can *look at* a variable from outside, but if you assign to that name, Python makes a brand-new local variable instead of changing the outer one."
+          ]
+        },
+        {
+          "id": "selected-example",
+          "ok": true,
+          "failed": [],
+          "reply": "Here's a small one:\n\n```python\na = [1, 2, 3]\nb = a          # no copy: b is just a second name for the same list\nb.append(4)\nprint(a)       # [1, 2, 3, 4]\n```\n\n`b = a` doesn't copy the list. It binds the name `b` to the object `a` already points to [1]. The list changed through `b`, so `a` shows the change too. The book calls this aliasing, and says it matters most for mutable objects like lists and dictionaries [2].\n\nTo get an independent list, copy it on purpose: `b = a.copy()`.\n\nThe `Dog` example later in your section is the same idea. `tricks = []` as a class variable is one list, and every dog's name points to it.",
+          "ms": 11660,
+          "usage": {
+            "input_tokens": 42372,
+            "output_tokens": 1395,
+            "cost_usd": 0.028557100000000002,
+            "context_tokens": 8802
+          },
+          "evidence": [
+            "`b = a` doesn't copy the list. It binds the name `b` to the object `a` already points to [1]. The list changed through `b`, so `a` shows the change too."
+          ]
+        },
+        {
+          "id": "selected-quiz",
+          "ok": true,
+          "failed": [],
+          "reply": "Here's the first one, on that line you selected.\n\nSay a base class has a method `greet()` that calls another method in the same class, `name()`. A derived class overrides `name()`. When you call `greet()` on an instance of the derived class, which `name()` runs, and why?",
+          "ms": 4102,
+          "usage": {
+            "input_tokens": 41419,
+            "output_tokens": 474,
+            "cost_usd": 0.0185537,
+            "context_tokens": 8622
+          },
+          "evidence": [
+            "A derived class overrides `name()`. When you call `greet()` on an instance of the derived class, which `name()` runs, and why?"
+          ]
+        }
+      ]
+    }
+  ]
+}

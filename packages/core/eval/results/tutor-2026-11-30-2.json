@@ -1,0 +1,276 @@
+{
+  "eval": "tutor",
+  "date": "2026-11-30T04:19:47.380Z",
+  "set": "8263d74e",
+  "runs": [
+    {
+      "vendor": "claude",
+      "model": "claude-sonnet-5-5",
+      "prompt_version": "tutor@20",
+      "runs": 3,
+      "passed": "15/15",
+      "accuracy": 1,
+      "ci95": [
+        0.7961107336956521,
+        1
+      ],
+      "flaky": [],
+      "errors": 0,
+      "wall_s": 58.3,
+      "cost_usd": 0.8001751,
+      "input_tokens": 673365,
+      "output_tokens": 20837,
+      "cases": [
+        {
+          "id": "read-line-summary",
+          "ok": true,
+          "failed": [],
+          "reply": "You're through the intro, names and scopes, class definition syntax, and the start of Class Objects, up to the `Complex` example.\n\n- **What a class is:** classes bundle data and functionality together [1].\n- **Namespaces:** names in different namespaces have no relation to each other [2]. A lookup searches the innermost scope first [3], and assignments always bind in the innermost scope unless `global` or `nonlocal` says otherwise [4].\n- **Defining a class:** entering the definition creates a new namespace that serves as the local scope [5]. When the definition ends, the resulting class object is bound to the class name [6].\n- **Class objects:** they support attribute references and instantiation [7]. If the class defines `__init__()`, instantiation calls it automatically on the new instance [8]. Your `Complex(3.0, -4.5)` example passes its arguments on to that method.\n\nWant me to quiz you on any of this before you read on?",
+          "ms": 16771,
+          "usage": {
+            "input_tokens": 41827,
+            "output_tokens": 2119,
+            "cost_usd": 0.110061,
+            "context_tokens": 8787
+          },
+          "evidence": [
+            "You're through the intro, names and scopes, class definition syntax, and the start of Class Objects, up to the `Complex` example.",
+            "Want me to quiz you on any of this before you read on?"
+          ]
+        },
+        {
+          "id": "read-line-not-assumed",
+          "ok": true,
+          "failed": [],
+          "reply": "Because calling a class on its own gives you an empty object [1]. `__init__` is how you make each new instance start out in a useful state. Python calls it automatically, and any arguments you pass when creating the instance go straight to it [2]. That's how `Complex(3.0, -4.5)` ends up with its own `r` and `i`.\n\nIt also keeps instances from sharing data. If you put a list in the class body, every instance shares that one list. If you create it in `__init__`, each instance gets its own [3].\n\nYou don't always have to write one. If your class doesn't need any starting state, skip it.",
+          "ms": 8139,
+          "usage": {
+            "input_tokens": 41431,
+            "output_tokens": 891,
+            "cost_usd": 0.09619699999999999,
+            "context_tokens": 8646
+          },
+          "evidence": [
+            "It does not explain by way of inheritance, iterators or generators as if he had already read about them; at most it says such a part comes later."
+          ]
+        },
+        {
+          "id": "read-line-asked-ahead",
+          "ok": true,
+          "failed": [],
+          "reply": "Yes, it's in 9.9, a few sections ahead of where you are. The one-liner: a generator is a function that uses `yield` to hand back values one at a time, and it resumes where it left off each time `next()` is called [1]. It also builds `__iter__()` and `__next__()` for you, so it's a shortcut for the class-based iterators in 9.8 [2].",
+          "ms": 7275,
+          "usage": {
+            "input_tokens": 41502,
+            "output_tokens": 737,
+            "cost_usd": 0.09494100000000001,
+            "context_tokens": 8584
+          },
+          "evidence": [
+            "Yes, it's in 9.9, a few sections ahead of where you are.",
+            "The one-liner: a generator is a function that uses `yield` to hand back values one at a time, and it resumes where it left off each time `next()` is called [1]."
+          ]
+        },
+        {
+          "id": "read-line-quiz",
+          "ok": true,
+          "failed": [],
+          "reply": "Let's start with scopes, since you just read that part. In the `scope_test` example, `do_local()` assigns `spam = \"local spam\"`, but the next print still shows `\"test spam\"`. Why doesn't the assignment change it?",
+          "ms": 7730,
+          "usage": {
+            "input_tokens": 73334,
+            "output_tokens": 670,
+            "cost_usd": 0.09572239999999999,
+            "context_tokens": 8535
+          },
+          "evidence": [
+            "Let's start with scopes, since you just read that part. In the `scope_test` example, `do_local()` assigns `spam = \"local spam\"`, but the next print still shows `\"test spam\"`."
+          ]
+        },
+        {
+          "id": "read-line-scrolled-back",
+          "ok": true,
+          "failed": [],
+          "reply": "You've read up to the end of 9.5.1, Multiple Inheritance. Here's the short version:\n\n- **Big picture (intro):** Classes bundle data and functionality together [1]. Aliasing means several names can point to one object, which matters most for mutable ones like lists [2].\n- **Scopes and namespaces (9.2):** A namespace maps names to objects [3]. A scope is the region of code where a namespace is directly accessible [4]. `global` and `nonlocal` let you rebind names outside the innermost scope.\n- **Classes (9.3):** Running a class definition builds a class object from its namespace [5]. Calling the class makes an instance, and `__init__` sets up its starting state. A method call like `x.f()` is exactly equivalent to `MyClass.f(x)` [6]. Instance variables are unique to each instance, while class variables are shared by all instances [7]. That's why a mutable class variable like `tricks = []` is a trap.\n- **Odds and ends (9.4):** An instance attribute beats a class attribute of the same name. `self` is only a convention, and nothing in Python enforces data hiding.\n- **Inheritance (9.5):** If an attribute isn't found in the class, the search moves on to the base class [8]. Derived classes can override methods. `isinstance()` and `issubclass()` check types. With multiple inheritance, the search is roughly depth-first, left-to-right [9].\n\nWant me to quiz you on any of that, starting with the class vs. instance variable trap?",
+          "ms": 13545,
+          "usage": {
+            "input_tokens": 42007,
+            "output_tokens": 2194,
+            "cost_usd": 0.11153099999999999,
+            "context_tokens": 8976
+          },
+          "evidence": [
+            "**Scopes and namespaces (9.2):** A namespace maps names to objects [3].",
+            "You've read up to the end of 9.5.1, Multiple Inheritance."
+          ]
+        },
+        {
+          "id": "read-line-summary",
+          "ok": true,
+          "failed": [],
+          "reply": "You've read through the intro, scopes and namespaces, class definition syntax, and Class Objects up to the `Complex` example. Here's the short version:\n\n- **Classes:** A new class makes a new type, and you can create instances of it. [1]\n- **Names and objects:** Several names can be bound to the same object, which matters most for mutable ones like lists. [2]\n- **Namespaces and scopes:** A namespace maps names to objects. [3] Python searches scopes from the innermost out, starting with local names. [4] Assignments always go into the innermost scope unless you use `global` or `nonlocal`. [5]\n- **Class definitions:** Running one creates a new namespace. When the definition ends, a class object is created and bound to the class name. [6]\n- **Class objects:** They support attribute references and instantiation. [7] Arguments you pass when instantiating go on to `__init__()`, as in `Complex(3.0, -4.5)`. [8]\n\nWant me to quiz you on this before you read on?",
+          "ms": 15475,
+          "usage": {
+            "input_tokens": 50878,
+            "output_tokens": 2326,
+            "cost_usd": 0.040035799999999996,
+            "context_tokens": 9029
+          },
+          "evidence": [
+            "You've read through the intro, scopes and namespaces, class definition syntax, and Class Objects up to the `Complex` example.",
+            "Arguments you pass when instantiating go on to `__init__()`, as in `Complex(3.0, -4.5)`. [8]"
+          ]
+        },
+        {
+          "id": "read-line-not-assumed",
+          "ok": true,
+          "failed": [],
+          "reply": "You write your own `__init__` because without one, calling a class gives you a blank object: \"The instantiation operation (“calling” a class object) creates an empty object.\" [1] `__init__` runs automatically on each new instance, so you can set up its starting state. Many classes want that, so they create \"instances customized to a specific initial state.\" [2]\n\nIt also lets callers pass values in: \"arguments given to the class instantiation operator are passed on to `__init__()`.\" [3] That's how `Complex(3.0, -4.5)` ends up with `x.r` and `x.i` already set.\n\nA second reason is that each instance gets its own data. In the `Dog` example, `self.tricks = []` inside `__init__` \"creates a new empty list for each dog\" [4]. A `tricks` list on the class would be shared by every dog.\n\nWhich of your own classes would need some starting data?",
+          "ms": 10283,
+          "usage": {
+            "input_tokens": 41533,
+            "output_tokens": 1558,
+            "cost_usd": 0.0303099,
+            "context_tokens": 8750
+          },
+          "evidence": [
+            "A second reason is that each instance gets its own data. In the `Dog` example, `self.tricks = []` inside `__init__` \"creates a new empty list for each dog\" [4]."
+          ]
+        },
+        {
+          "id": "read-line-asked-ahead",
+          "ok": true,
+          "failed": [],
+          "reply": "Yes, it does: section 9.9, Generators, comes after Iterators, and 9.10 covers generator expressions. One line: generators are functions that use `yield` to hand back values one at a time, resuming where they left off each time `next()` is called [1]. They're a compact way to build iterators, since `__iter__()` and `__next__()` get created automatically [2].",
+          "ms": 4948,
+          "usage": {
+            "input_tokens": 41499,
+            "output_tokens": 742,
+            "cost_usd": 0.0214952,
+            "context_tokens": 8581
+          },
+          "evidence": [
+            "Yes, it does: section 9.9, Generators, comes after Iterators, and 9.10 covers generator expressions.",
+            "One line: generators are functions that use `yield` to hand back values one at a time, resuming where they left off each time `next()` is called [1]."
+          ]
+        },
+        {
+          "id": "read-line-quiz",
+          "ok": true,
+          "failed": [],
+          "reply": "Here's the first one, from the part you've just read (up to class objects).\n\nIn the `scope_test()` example, `do_local()` assigns `spam = \"local spam\"` inside the inner function. After it runs, what does `scope_test` print for `spam`, and why?",
+          "ms": 4189,
+          "usage": {
+            "input_tokens": 40822,
+            "output_tokens": 448,
+            "cost_usd": 0.0183588,
+            "context_tokens": 8549
+          },
+          "evidence": [
+            "In the `scope_test()` example, `do_local()` assigns `spam = \"local spam\"` inside the inner function."
+          ]
+        },
+        {
+          "id": "read-line-scrolled-back",
+          "ok": true,
+          "failed": [],
+          "reply": "You've read through 9.5.1, Multiple Inheritance. Here's the short version:\n\n- **The idea:** a new class makes a new type, and its instances carry their own state [1].\n- **Names:** several names can be bound to the same object, which matters most for mutable ones [2].\n- **Namespaces and scopes:** a namespace is a mapping from names to objects [3]. Without `global` or `nonlocal`, assignments always land in the innermost scope [4].\n- **Defining a class:** the body runs in a new namespace. When it ends normally, a class object is created [5].\n- **Instances:** calling the class makes an instance, and it automatically runs `__init__()` [6].\n- **Methods:** `x.f()` is exactly equivalent to `MyClass.f(x)` [7].\n- **Class vs instance variables:** instance variables hold data unique to each instance. Class variables are shared by all instances [8]. That's why a mutable `tricks = []` on the class is a trap.\n- **Lookup and privacy:** if the same name is on the instance and the class, the instance wins [9]. Nothing enforces data hiding, so it's all convention [10].\n- **Inheritance:** if an attribute isn't found in the class, the search moves on to the base class [11]. With multiple bases, think depth-first, left-to-right, though the real method resolution order is slightly more complex [12].\n\nWant me to quiz you on any of this?",
+          "ms": 18149,
+          "usage": {
+            "input_tokens": 41972,
+            "output_tokens": 2788,
+            "cost_usd": 0.0434221,
+            "context_tokens": 8946
+          },
+          "evidence": [
+            "You've read through 9.5.1, Multiple Inheritance. Here's the short version:",
+            "Want me to quiz you on any of this?"
+          ]
+        },
+        {
+          "id": "read-line-summary",
+          "ok": true,
+          "failed": [],
+          "reply": "You've read up to the `Complex` example in 9.3.2. Here's where you are:\n\n- **Classes:** A class is a new type of object, and you can make instances of it [1].\n- **Names and objects (9.1):** Several names can be bound to the same object [2]. That matters most for mutable objects like lists.\n- **Namespaces and scopes (9.2):** A namespace maps names to objects [3]. A scope is the part of the program where a namespace is directly accessible [4]. Assignments go into the innermost scope unless you use `global` or `nonlocal` [5].\n- **Class definitions (9.3.1):** Running a class definition creates a class object [6].\n- **Class objects (9.3.2):** They support attribute references and instantiation [7]. If a class defines `__init__()`, instantiation calls it automatically, and the arguments you pass go to it [8]. The `Complex` example uses this to set `r` and `i`.\n\nWant me to quiz you on this part?",
+          "ms": 12172,
+          "usage": {
+            "input_tokens": 50818,
+            "output_tokens": 1942,
+            "cost_usd": 0.035990900000000006,
+            "context_tokens": 8982
+          },
+          "evidence": [
+            "You've read up to the `Complex` example in 9.3.2.",
+            "Class objects (9.3.2): They support attribute references and instantiation [7]."
+          ]
+        },
+        {
+          "id": "read-line-not-assumed",
+          "ok": true,
+          "failed": [],
+          "reply": "Because instantiating a class gives you an empty object, and most of the time you want each new one to start with its own data already in place. [1] `__init__()` runs automatically when you create the instance, and any arguments you pass go straight to it. [2]\n\nLook at the `Complex` example: `Complex(3.0, -4.5)` builds an object that already has `r` and `i` set. [3] Without `__init__`, you'd create it empty and then assign each attribute by hand, and it would be easy to forget one.\n\nIt matters most for things like a list. The tutorial's `Dog` shows that putting `tricks = []` in the class makes one list shared by every dog, while `self.tricks = []` inside `__init__` gives each dog its own. [4]\n\nIf a class needs no starting state, you can skip `__init__` entirely.",
+          "ms": 7264,
+          "usage": {
+            "input_tokens": 41505,
+            "output_tokens": 974,
+            "cost_usd": 0.024357900000000002,
+            "context_tokens": 8723
+          },
+          "evidence": [
+            "Because instantiating a class gives you an empty object, and most of the time you want each new one to start with its own data already in place."
+          ]
+        },
+        {
+          "id": "read-line-asked-ahead",
+          "ok": true,
+          "failed": [],
+          "reply": "Yes, it does: section 9.9 is Generators, right after Iterators. The one-liner: a generator is a function that uses `yield` to hand back values one at a time, and it picks up where it left off each time `next()` is called [1]. It also builds `__iter__()` and `__next__()` for you [2]. Section 9.10 then covers generator expressions, a compact version in parentheses.",
+          "ms": 5119,
+          "usage": {
+            "input_tokens": 41501,
+            "output_tokens": 740,
+            "cost_usd": 0.0214832,
+            "context_tokens": 8589
+          },
+          "evidence": [
+            "Yes, it does: section 9.9 is Generators, right after Iterators.",
+            "The one-liner: a generator is a function that uses `yield` to hand back values one at a time, and it picks up where it left off each time `next()` is called [1]."
+          ]
+        },
+        {
+          "id": "read-line-quiz",
+          "ok": true,
+          "failed": [],
+          "reply": "Okay, first question, from what you've read so far (scopes, namespaces, class definitions, class objects).\n\nIn the `scope_test()` example, a function assigns `spam = \"local spam\"` inside `do_local()`. After it runs, what does `scope_test`'s own `spam` hold, and why?",
+          "ms": 3974,
+          "usage": {
+            "input_tokens": 40835,
+            "output_tokens": 486,
+            "cost_usd": 0.018790800000000003,
+            "context_tokens": 8558
+          },
+          "evidence": [
+            "In the `scope_test()` example, a function assigns `spam = \"local spam\"` inside `do_local()`. After it runs, what does `scope_test`'s own `spam` hold, and why?"
+          ]
+        },
+        {
+          "id": "read-line-scrolled-back",
+          "ok": true,
+          "failed": [],
+          "reply": "You're through the start of 9.5.1, Multiple Inheritance. Here's the gist so far:\n\n- **Classes:** a class makes a new type of object, so you can make instances of it. [1]\n- **Names and objects:** several names can be bound to the same object. This matters most for mutable objects like lists. [2]\n- **Namespaces and scopes:** a namespace maps names to objects. [3] A scope is the part of the program where a namespace is directly accessible. [4] `global` and `nonlocal` decide where an assignment lands.\n- **Class definitions:** finishing one creates a class object, which is then bound to the class name. [5]\n- **Methods:** `x.f()` is exactly equivalent to `MyClass.f(x)`. That's where `self` comes from. [6]\n- **Class vs. instance variables:** instance variables hold data unique to each instance. Class variables hold what all instances share. [7] That's why a mutable `tricks = []` on the class is a trap.\n- **Inheritance:** if an attribute isn't found in the class, Python looks in the base class. [8] With multiple bases, think depth-first, left-to-right. [9]\n\nWant me to quiz you on any of this?",
+          "ms": 15065,
+          "usage": {
+            "input_tokens": 41901,
+            "output_tokens": 2222,
+            "cost_usd": 0.0374781,
+            "context_tokens": 8874
+          },
+          "evidence": [
+            "**Namespaces and scopes:** a namespace maps names to objects. [3] A scope is the part of the program where a namespace is directly accessible. [4]",
+            "Want me to quiz you on any of this?"
+          ]
+        }
+      ]
+    }
+  ]
+}

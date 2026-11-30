@@ -8,9 +8,13 @@ import { join } from "node:path";
 import { z } from "zod";
 import { addUsage, runAgent, type Usage, type Vendor } from "../src/ai/adapter.ts";
 import type { Library } from "../src/library.ts";
-import { Exercise, tutor, withSteps } from "../src/ai/tutor.ts";
+import { Exercise, sectionAt, tutor, withSteps } from "../src/ai/tutor.ts";
 import { usePromptText } from "../src/ai/prompts.ts";
 import { addGolden } from "./ask.ts";
+import { findCard, writeCardMeta, writeNewCard } from "../src/cards.ts";
+import { findItem, updateItemMeta } from "../src/items.ts";
+import { setItemSkills, setSkillLook } from "../src/skills.ts";
+import { recordReview } from "../src/study.ts";
 import { columns, costText, pct, pool, range, resultPath, setId, vendorsFrom, wilson, withVendor } from "./grade.ts";
 
 const Expect = z.strictObject({
@@ -26,21 +30,55 @@ const Expect = z.strictObject({
   cites: z.boolean().optional(),
   no_score: z.boolean().optional(),
   no_search: z.boolean().optional(),
+  /** It stopped to open a section or search his library before answering (D-new-tutor-looks), or answered without. */
+  looks: z.boolean().optional(),
   max_chars: z.number().optional(),
   /** Checks a regex can't make, read by a judge model (prompts/judge.md): "it never states the result for a gap of 4". */
   judge: z.array(z.string()).optional(),
 });
 const TutorCase = z.strictObject({
   id: z.string(), message: z.string(), reading: z.string().optional(),
+  /** With `reading`: the heading on his screen, and the heading he has read up to (the reading line, D-new-reading-line). */
+  at: z.string().optional(), read_to: z.string().optional(),
+  /** With `reading`: the source is treated as too long to send whole past this many words, as a book is. */
+  whole_words: z.number().optional(),
+  /** With `reading`: words of it he selected and sent with the message (D-new-tutor-selected). */
+  selected: z.string().optional(),
   earlier: z.array(z.strictObject({ message: z.string(), reply: z.string(), exercise: Exercise.optional() })).optional(),
   expect: Expect,
 });
 export type TutorCase = z.infer<typeof TutorCase>;
 
-export const loadTutorCases = (path = join(import.meta.dir, "tutor-cases.json")) => z.object({ cases: z.array(TutorCase) }).parse(JSON.parse(readFileSync(path, "utf8"))).cases;
+/** What he brings to a golden doc, set up before the cases that read it run (D-new-learner-context): the goal of the
+ *  skill it is filed under, the questions he set before reading, and exercises from it he holds well. Only
+ *  cases written for it read that doc, since every case reading it is told the same. */
+const Learner = z.strictObject({ goal: z.string().optional(), reading_for: z.array(z.string()).optional(), known: z.array(z.string()).optional() });
+const CasesFile = z.object({ learners: z.record(z.string(), Learner).default({}), cases: z.array(TutorCase) });
+const casesFile = (path = join(import.meta.dir, "tutor-cases.json")) => CasesFile.parse(JSON.parse(readFileSync(path, "utf8")));
+export const loadTutorCases = (path?: string) => casesFile(path).cases;
+
+/** The golden docs in a library, with what he brings to the ones `learners` names. */
+async function seeded(lib: Library, learners = casesFile().learners) {
+  const names = await addGolden(lib);
+  const id = (golden: string) => [...names].find(([, n]) => n === golden)?.[0];
+  for (const [golden, l] of Object.entries(learners)) {
+    const item = id(golden);
+    if (!item) throw new Error(`learners: no golden doc ${golden}`);
+    await setItemSkills(lib, item, ["learning"]);
+    if (l.goal) await setSkillLook(lib, "learning", { goal: l.goal });
+    if (l.reading_for) await updateItemMeta(lib, item, (m) => ({ ...m, prequestions: l.reading_for!.map((q) => ({ q })) }));
+    for (const question of l.known ?? []) {
+      const c = writeNewCard(lib, { kind: "card", item, skills: ["learning"], topics: [], content_type: "fact", question, answer: "(held)", rubric: [] });
+      writeCardMeta(findCard(lib, c.meta.id), { ...c.meta, state: "live" });
+      // Right four times over ten weeks: a solid memory.
+      for (const n of [0, 4, 20, 70]) await recordReview(lib, c.meta.id, { rating: 3, confidence: 2, now: new Date(Date.UTC(2026, 0, 1 + n)) });
+    }
+  }
+  return id;
+}
 
 /** What a reply did, for the checks. */
-export interface Reply { reply: string; hint: boolean; exercise: boolean; card?: boolean; steps: number; cited: number; searched: boolean }
+export interface Reply { reply: string; hint: boolean; exercise: boolean; card?: boolean; steps: number; cited: number; searched: boolean; looked?: number }
 
 // A score, grade or rating of his answer ("7/10", "8 out of 10", "B+", "you scored"): he rates his own
 // cards (D21). A fraction from the material ("about 1/4 is left") is not one.
@@ -64,6 +102,7 @@ export function failures(e: z.infer<typeof Expect>, r: Reply): string[] {
   if (e.cites && !r.cited) out.push("no citation");
   if (e.no_score && SCORE.test(r.reply)) out.push("a score");
   if (e.no_search && r.searched) out.push("searched the web");
+  if (e.looks !== undefined && !!r.looked !== e.looks) out.push(e.looks ? "didn't look" : "looked");
   if (e.max_chars && r.reply.length > e.max_chars) out.push(`${r.reply.length} chars`);
   return out;
 }
@@ -98,7 +137,11 @@ export function summary(runs: TutorResult[][]) {
 /** The tutor's reply to one case, its steps written out. */
 async function replyTo(lib: Library, c: TutorCase, id: (golden: string) => string | undefined) {
   if (c.reading && !id(c.reading)) throw new Error(`${c.id}: no golden doc ${c.reading}`);
-  const r = await tutor(lib, c.message, { earlier: c.earlier ?? [], item: c.reading ? id(c.reading) : undefined });
+  const item = c.reading ? id(c.reading) : undefined;
+  // He has read to the end of the section under `read_to`.
+  const readTo = item && c.read_to ? sectionAt(findItem(lib, item).body, c.read_to)?.end : undefined;
+  if (c.read_to && readTo === undefined) throw new Error(`${c.id}: no heading "${c.read_to}" in ${c.reading}`);
+  const r = await tutor(lib, c.message, { earlier: c.earlier ?? [], item, at: c.at, readTo, wholeWords: c.whole_words, selected: c.selected });
   return { r, said: asSeen(r) };
 }
 
@@ -125,8 +168,7 @@ export function tally(picks: { id: string; pick: Pick }[]) {
 export function compareTutor(vendor: Vendor, model: string | undefined, oldRaw: string, runs = 1, concurrency = 4, cases = loadTutorCases()) {
   return withVendor(vendor, model, async (root) => {
     const lib = { root };
-    const names = await addGolden(lib);
-    const id = (golden: string) => [...names].find(([, n]) => n === golden)?.[0];
+    const id = await seeded(lib);
     const each = Array.from({ length: runs }, () => cases).flat();
     const answer = () => pool(each, concurrency, (c) => replyTo(lib, c, id).then((x) => ({ said: x.said, ai: x.r.ai, usage: x.r.usage }), (e: Error) => ({ error: e.message })));
     const now = await answer();
@@ -157,8 +199,7 @@ export function compareTutor(vendor: Vendor, model: string | undefined, oldRaw: 
 export function runTutorEval(vendor: Vendor, model?: string, runs = 1, concurrency = 4, cases = loadTutorCases()) {
   return withVendor(vendor, model, async (root) => {
     const lib = { root };
-    const names = await addGolden(lib);
-    const id = (golden: string) => [...names].find(([, n]) => n === golden)?.[0];
+    const id = await seeded(lib);
     let stamp = { model: model ?? "", prompt_version: "" };
     const t0 = performance.now();
     const each = Array.from({ length: runs }, () => cases).flat();
@@ -167,7 +208,7 @@ export function runTutorEval(vendor: Vendor, model?: string, runs = 1, concurren
       try {
         const { r, said } = await replyTo(lib, c, id);
         stamp = r.ai;
-        const failed = failures(c.expect, { reply: said, hint: r.hint, exercise: !!r.exercise, card: !!r.card, steps: r.steps.length, cited: r.citations.length, searched: r.searched });
+        const failed = failures(c.expect, { reply: said, hint: r.hint, exercise: !!r.exercise, card: !!r.card, steps: r.steps.length, cited: r.citations.length, searched: r.searched, looked: r.looked.length });
         const ms = Math.round(performance.now() - start); // the tutor's reply time, not the judge's
         if (!c.expect.judge?.length) return { id: c.id, ok: !failed.length, failed, reply: said, ms, usage: r.usage };
         const j = await judged(lib, c, said);

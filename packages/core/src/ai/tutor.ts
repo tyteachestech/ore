@@ -8,7 +8,8 @@ import { eachMarker, markerNumbers } from "../markers.ts";
 import { AiStamp, findItem, listItems, wordCount, type Item } from "../items.ts";
 import { readAnnotations } from "../annotations.ts";
 import { blankProblem, cardTextProblem, ContentType, hideBlanks, listCards, writeNewCard, type Card } from "../cards.ts";
-import { readReviews } from "../reviews.ts";
+import { readReviews, type Review } from "../reviews.ts";
+import { SOLID_DAYS } from "../today.ts";
 import { chatFilePath } from "../chats.ts";
 import { withIndex } from "../db.ts";
 import { getDiagram, sceneOutline } from "../diagrams.ts";
@@ -17,7 +18,7 @@ import { withLock } from "../lock.ts";
 import { paths } from "../library.ts";
 import { loadSkills } from "../skills.ts";
 import type { Library } from "../library.ts";
-import { aiStampFor, chooseVendor, isWebUrl, partialReply, runAgent, samePage, type Usage } from "./adapter.ts";
+import { addUsage, aiStampFor, chooseVendor, isWebUrl, partialReply, runAgent, samePage, type Usage, type WebSeen } from "./adapter.ts";
 export { partialReply };
 import { nearestSentence, PASSAGES, passageCitation, plainText, retrieve, splitPassages, type Citation, type Passage, type WebCitation } from "./ask.ts";
 import { quoteIn } from "./grade.ts";
@@ -79,6 +80,9 @@ export const Exercise = z.strictObject({
 export type Exercise = z.infer<typeof Exercise>;
 
 export const TutorOutput = z.strictObject({
+  // More of his sources to read before it answers (D-new-tutor-looks): sections by their heading, and searches of his
+  // library in its own words. First, so it is decided before a reply is written; null when it answers now.
+  look: z.strictObject({ open: z.array(z.string()), search: z.array(z.string()) }).nullable().default(null),
   reply: z.string().min(1),
   // `passage` is a passage id, or the URL of a page the web search returned.
   citations: z.array(z.strictObject({ passage: z.string(), quote: z.string().min(1) })),
@@ -117,7 +121,11 @@ export function withDiagrams(lib: Library, item: string | undefined, text: strin
 /** What the tutor is pointed at: the source he is reading, and the sources and skills he @-mentioned. */
 /** `at`: the heading of the section on his screen in the source he is reading (D294). `near`: how far down that
  *  source he is, 0 to 1, which tells two sections with one name apart ("Summary" in every chapter). */
-export interface TutorFocus { item?: string; sources?: string[]; skills?: string[]; at?: string; near?: number }
+/** `readTo`: the furthest place in that source's text the app has seen him read to (a body offset, kept on this device). */
+/** `wholeWords`: how long the open source can be and still go whole, when not WHOLE_WORDS: the eval sets it low, so a
+ *  sample of a few thousand words stands in for a book. `selected`: words of the open source he selected and sent
+ *  with this message. */
+export interface TutorFocus { item?: string; sources?: string[]; skills?: string[]; at?: string; near?: number; readTo?: number; wholeWords?: number; selected?: string }
 
 /** The source he has open goes to the tutor whole up to this many words (about 20k tokens a turn, D290):
  *  "Summarize this", "What's this about?" and Practice share no words with it, and got its opening alone. */
@@ -127,7 +135,7 @@ export const WHOLE_WORDS = 15_000;
 const EARLIER_WORDS = 30_000;
 /** How long a source can be and still go whole. A chat he had elsewhere (D339) is the history the tutor
  *  carries on from, so it goes as a chat handed over does. */
-const wholeUpTo = (it: Item) => (it.meta.chat ? EARLIER_WORDS : WHOLE_WORDS);
+const wholeUpTo = (it: Item, words = WHOLE_WORDS) => (it.meta.chat ? EARLIER_WORDS : words);
 /** A session this large (tokens in front of the model) is left for a new one started from the saved turns: the
  *  source and the turns go again, word for word, and the web searches' bulk stays behind. The vendor's program would
  *  otherwise sum the oldest part up at its own limit, passages and all, and a quote from one could no longer be exact. */
@@ -146,6 +154,8 @@ const TutorState = z.object({
   passages: z.array(z.object({ id: z.string(), item: z.string(), title: z.string(), heading: z.string(), text: z.string(), start: z.number(), end: z.number() })),
   reading: z.record(z.string(), z.unknown()).nullable(),
   missed: z.array(z.string()),
+  /** What it was last told of him (`learnerOf`), as JSON: a session from before this was kept has none. */
+  learner: z.string().default(""),
   /** The source that was open. */
   item: z.string().nullable(),
   /** The pages its web searches have returned so far. */
@@ -170,15 +180,43 @@ const SESSION_GONE = /^(claude: |(claude|codex) failed \(exit \d+\): ).*(no conv
 /** What the tutor is told of the open source: whether its passages hold all of it (its headings when they
  *  don't), the section on his screen, and what he highlighted in it (D294), Key points marked,
  *  each with his note: the parts he chose to keep, in the order they come. */
-export function readingOf(lib: Library, item: string, at?: string) {
+export function readingOf(lib: Library, item: string, at?: string, near?: number, readTo?: number, wholeWords?: number) {
   const it = findItem(lib, item);
   const marked = readAnnotations(it).filter((a) => (a.intent === "keep" || a.intent === "card") && !a.point).slice(0, 40)
     .map((a) => ({ text: cut(plainText(a.exact), 300), ...(a.intent === "card" ? { key: true } : {}), ...(a.note?.trim() ? { note: cut(a.note.trim(), 200) } : {}) }));
-  const whole = wordCount(it.body) <= wholeUpTo(it);
+  const whole = wordCount(it.body) <= wholeUpTo(it, wholeWords);
   // Headings only: a `# comment` inside a code block is not one.
   const outline = whole ? undefined : [...it.body.replace(/^(```|~~~)[\s\S]*?^\1.*$/gm, "").matchAll(/^#{1,6}[ \t]+(.+)$/gm)].map((m) => m[1]!.replace(/\\/g, "").trim()).slice(0, 80);
-  return { title: it.meta.title, whole, ...(outline ? { outline } : {}), ...(at?.trim() ? { at: at.trim() } : {}), ...(marked.length ? { marked } : {}) };
+  const read_to = readLine(it, at, near, readTo);
+  return { title: it.meta.title, whole, ...(outline ? { outline } : {}), ...(at?.trim() ? { at: at.trim() } : {}), ...(read_to ? { read_to } : {}), ...(marked.length ? { marked } : {}) };
 }
+/** How far he has read in a source (D-new-reading-line): the furthest of where the app saw him read to, the start
+ *  of the section on his screen, the end of his last highlight (he read what he marked) and a finish partway
+ *  (D100). "all" once he has finished it or has twenty words or fewer left; else the heading of the section
+ *  that place is in and the words just before it, which place it in a text with no headings. Undefined when
+ *  nothing says where he is. */
+export function readLine(it: Item, at?: string, near?: number, readTo?: number): "all" | { heading?: string; up_to?: string } | undefined {
+  const body = it.body;
+  if (it.meta.status === "done") return "all";
+  const sec = at?.trim() ? sectionAt(body, at, near) : null;
+  const marks = readAnnotations(it).filter((a) => !a.point).map((a) => a.end);
+  const places = [...(readTo !== undefined ? [readTo] : []), ...(sec ? [sec.start] : []), ...marks, ...(it.meta.reached !== undefined ? [it.meta.reached] : [])];
+  if (!places.length) return undefined;
+  const line = Math.min(body.length, Math.max(...places));
+  // Only the section on his screen is known: `at` says that already.
+  if (sec && line === sec.start) return undefined;
+  // What is left is a line or two (a closing sentence, a footer): he has read it.
+  if (wordCount(plainText(body.slice(line))) <= 20) return "all";
+  const text = body.replace(/^(```|~~~)[\s\S]*?^\1.*$/gm, (m) => " ".repeat(m.length));
+  const heading = [...text.matchAll(/^#{1,6}[ \t]+(.+)$/gm)].filter((m) => m.index < line).at(-1);
+  // The words of his paragraph up to that place; none when it is a section's own start.
+  const end = body.slice(0, line).trimEnd().length;
+  const gap = body.lastIndexOf("\n\n", end - 1);
+  const para = body.slice(Math.max(gap < 0 ? 0 : gap + 2, end - 400), end);
+  const words = /^#{1,6}[ \t]/.test(para) ? [] : plainText(para).split(" ").filter(Boolean);
+  return { ...(heading ? { heading: shown(heading[1]!) } : {}), ...(words.length ? { up_to: words.slice(-10).join(" ") } : {}) };
+}
+
 const cut = (s: string, n: number) => (s.length > n ? `${s.slice(0, n).trimEnd()}…` : s);
 
 /** The exercises he got wrong the last time review brought them (D294), newest miss first, question
@@ -209,6 +247,27 @@ export function sectionAt(body: string, at: string, near?: number): { start: num
   return { start: h.start, end: heads.find((n) => n.start > h.start && n.level <= h.level)?.start ?? body.length };
 }
 
+/** Why he is learning this and what he brings to it (D-new-learner-context): the one-line why and the goal of the
+ *  skills in play (the open source's and the ones he named), the questions he set out to answer in the source he is
+ *  reading, and exercises from these sources or skills he holds well (right the last time, and a solid memory: 21
+ *  days of stability, D90), newest first, question only. So an explanation can start from what he knows and aim
+ *  at what he wants it for. */
+export function learnerOf(lib: Library, focus: TutorFocus) {
+  if (!focus.item && !focus.sources?.length && !focus.skills?.length) return {};
+  const open = focus.item ? findItem(lib, focus.item) : undefined;
+  const items = new Set([...(open ? [open.meta.id] : []), ...(focus.sources ?? []).map((id) => findItem(lib, id).meta.id)]);
+  const ids = new Set([...(open?.meta.skills ?? []), ...(focus.skills ?? [])]);
+  const why = loadSkills(lib).skills.filter((s) => ids.has(s.id) && !s.archived && (s.hook?.trim() || s.goal?.trim())).slice(0, 4)
+    .map((s) => ({ skill: s.name, ...(s.hook?.trim() ? { hook: s.hook.trim() } : {}), ...(s.goal?.trim() ? { goal: cut(s.goal.trim(), 300) } : {}) }));
+  const reading_for = (open?.meta.prequestions ?? []).filter((p) => !p.skipped).slice(0, 5).map((p) => cut(p.q, 240));
+  const cards = listCards(lib).filter((c) => c.meta.state !== "retired" && (items.has(c.meta.item) || c.meta.skills.some((s) => focus.skills?.includes(s))));
+  const last = new Map<string, Review>();
+  if (cards.length) for (const r of readReviews(lib)) if (!last.has(r.card) || last.get(r.card)!.ts <= r.ts) last.set(r.card, r);
+  const held = (id: string) => { const r = last.get(id); return !!r && r.rating >= 3 && r.state_after.stability >= SOLID_DAYS; };
+  const known = cards.filter((c) => held(c.meta.id)).sort((a, b) => last.get(b.meta.id)!.ts.localeCompare(last.get(a.meta.id)!.ts)).slice(0, 5).map((c) => cut(c.question, 240));
+  return { ...(why.length ? { why } : {}), ...(reading_for.length ? { reading_for } : {}), ...(known.length ? { known } : {}) };
+}
+
 const titleWords = (text: string) => text.normalize("NFC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
 
 /** The open source and sources named by title can go whole, up to the whole-source budget. Longer and
@@ -234,7 +293,7 @@ export function tutorPassages(lib: Library, query: string, focus: TutorFocus = {
       try { it = findItem(lib, id); } catch (e) { if (explicit.has(id)) throw e; continue; } // gone since indexing
       const all = () => splitPassages(it.body).map((p) => ({ ...p, id: "", item: it.meta.id, title: it.meta.title }));
       const words = wordCount(it.body);
-      if (id === focus.item ? words <= wholeUpTo(it) : !explicit.has(id) && words <= wholeRoom) {
+      if (id === focus.item ? words <= wholeUpTo(it, focus.wholeWords) : !explicit.has(id) && words <= wholeRoom) {
         whole = true;
         wholeRoom -= words;
         here.push(...all());
@@ -270,8 +329,39 @@ export function tutorPassages(lib: Library, query: string, focus: TutorFocus = {
   });
 }
 
-/** While a reply is written: its text so far ("" when a retry starts it over), or a web search starting or done. Codex sends its reply whole, so from it only the search shows. */
-export type TutorProgress = { reply: string } | { searching: boolean } | { ai: AiStamp };
+/** How many times one message's reply may stop to read more: past it, it answers with what it has. */
+const LOOKS = 2;
+
+/** What the tutor asked to read before answering (D-new-tutor-looks): each section it named by heading, from the
+ *  source he has open or one he @-mentioned, whole and in order up to the whole-source budget (one longer goes as
+ *  its first part: a subsection's heading brings the rest), and the best passages of his library for each search.
+ *  `have`: a passage it was already given, so that one is named by its number and not sent twice. */
+export function lookUp(lib: Library, look: { open: string[]; search: string[] }, focus: TutorFocus, have: (p: Passage) => Passage | undefined) {
+  const fresh: Passage[] = [];
+  const idOf = (p: Passage) => {
+    const had = have(p) ?? fresh.find((f) => f.item === p.item && f.start === p.start && f.end === p.end);
+    if (!had) fresh.push(p);
+    return had ?? p;
+  };
+  const sources = [...new Set([...(focus.item ? [focus.item] : []), ...(focus.sources ?? [])])].flatMap((id) => { try { return [findItem(lib, id)]; } catch { return []; } });
+  let room = WHOLE_WORDS;
+  const opened = look.open.filter((h) => h.trim()).slice(0, 4).map((heading) => {
+    for (const it of sources) {
+      const sec = sectionAt(it.body, heading);
+      if (!sec) continue;
+      const all = splitPassages(it.body).filter((p) => p.start >= sec.start && p.end <= sec.end).map((p) => ({ ...p, id: "", item: it.meta.id, title: it.meta.title }));
+      const fit = all.filter((p) => (room -= wordCount(p.text)) >= 0);
+      return { heading, passages: fit.map(idOf), ...(fit.length < all.length ? { partly: true } : {}) };
+    }
+    return { heading, passages: [] as Passage[], missing: true };
+  });
+  const searched = look.search.filter((q) => q.trim()).slice(0, 3).map((query) => ({ query, passages: retrieve(lib, query, 6).map(idOf) }));
+  return { fresh, opened, searched };
+}
+
+/** While a reply is written: its text so far ("" when a retry starts it over), a web search starting or done, or the
+ *  sections and searches it stopped to read first (D-new-tutor-looks). Codex sends its reply whole, so from it only the others show. */
+export type TutorProgress = { reply: string } | { searching: boolean } | { looking: { sections: string[]; library: boolean } } | { ai: AiStamp };
 
 /** What a quote from a web page is checked against: its title as the search gave it, then the results' text,
  *  which lists titles JSON-escaped (a title with "quotes" in it reads \"quotes\" there). */
@@ -314,7 +404,7 @@ export async function tutor(lib: Library, message: string, { earlier = [], files
     const open = earlier.flatMap((t) => { const e = Exercise.safeParse(t.exercise); return e.success ? [e.data] : []; }).at(-1);
     // What a session was told stays told: of the open source, where he is and what he marked go again only as
     // they change (a source he has since closed as null), and the exercises he last missed when that list does.
-    const nowReading = focus.item ? (readingOf(lib, focus.item, focus.at) as Record<string, unknown>) : null;
+    const nowReading = focus.item ? (readingOf(lib, focus.item, focus.at, focus.near, focus.readTo, focus.wholeWords) as Record<string, unknown>) : null;
     const was = st?.reading ?? null;
     let reading: Record<string, unknown> | null | undefined = nowReading ?? (was ? null : undefined);
     if (was && nowReading && st?.item === focus.item) {
@@ -325,6 +415,10 @@ export async function tutor(lib: Library, message: string, { earlier = [], files
     const missedNow = missedIn(lib, focus);
     // To a session the list goes when it changed, empty too (he has since got them right); to a new one when there is any.
     const missedBefore = st ? (JSON.stringify(st.missed) === JSON.stringify(missedNow) ? undefined : missedNow) : missedNow.length ? missedNow : undefined;
+    // What he brings goes once, and again when it changed (a goal he rewrote, an exercise that became solid).
+    const learnerNow = learnerOf(lib, focus);
+    const learnerKey = Object.keys(learnerNow).length ? JSON.stringify(learnerNow) : "";
+    const learner = (st ? st.learner !== learnerKey : !!learnerKey) ? learnerNow : undefined;
     const skillNames = new Map(loadSkills(lib).skills.map((s) => [s.id, s.name]));
     for (const s of focus.skills ?? []) if (!skillNames.has(s)) throw new Error(`no skill "${s}"`);
     const pointed = [...(focus.sources ?? []).map((id) => findItem(lib, id).meta.title), ...(focus.skills ?? []).map((s) => `the skill ${skillNames.get(s)}`)];
@@ -361,25 +455,36 @@ export async function tutor(lib: Library, message: string, { earlier = [], files
     // What is kept goes before the run and comes back with its reply: a turn that fails, or that he stops, leaves
     // half of itself in the session, so the next one starts a new session from the saved turns.
     if (chat) rmSync(stateFile(lib, chat), { force: true });
-    const { data, ai, usage, web, runs, session } = await runAgent(lib, {
+    // The words he selected in the open source go with this message alone (D-new-tutor-selected): "this" means them.
+    const selected = focus.item && focus.selected?.trim() ? cut(focus.selected.trim().replace(/\s+/g, " "), 2000) : "";
+    const input = { message: m, ...(selected ? { selected } : {}), ...(attached.length ? { attached } : {}), ...(before.length ? { before } : {}), ...(st ? {} : { earlier: recent }), ...(open ? { exercise: { heading: open.heading, card: open.card } } : {}), ...(reading !== undefined ? { reading } : {}), ...(missedBefore ? { missed: missedBefore } : {}), ...(learner ? { learner } : {}), ...(pointed.length ? { about: pointed } : {}), passages: passages.map(({ id, title, heading, text }) => ({ id, source: title, heading, text })) };
+    // What it stopped to read this turn (D-new-tutor-looks): numbered on from the passages it has, so a quote from one is
+    // checked and cited as any passage is.
+    const opened: Passage[] = [];
+    const looked: string[] = [];
+    const ask = (input: object, resume: string | undefined, looks: number) => runAgent(lib, {
       prompt: "tutor",
       // With a file to read it starts in chats/files, not the library: what sits in its folder it may read (D292).
       cwd: chat ? home : toRead.length ? dirname(toRead[0]!) : lib.root,
-      ...(chat ? { session: { id: st?.session } } : {}),
+      ...(chat ? { session: { id: resume } } : {}),
       web: true,
       ...(toRead.length ? { files: toRead } : {}),
       onProgress: onProgress && ((p) => {
         if ("searching" in p) return onProgress(p);
         if (!p.partial) return (last = 0), onProgress({ reply: "" });
         // A few updates a second read as smooth; reading the whole JSON again on every token would not be.
-        if (Date.now() - last < 50) return;
+        // A reply that stops to read more is a line for no one: the one written after it is his.
+        if (Date.now() - last < 50 || /"look"\s*:\s*\{/.test(p.partial)) return;
         const reply = partialReply(p.partial);
         if (reply) (last = Date.now()), (firstWords ??= last - started), onProgress({ reply });
       }),
       schema: TutorOutput,
-      input: { message: m, ...(attached.length ? { attached } : {}), ...(before.length ? { before } : {}), ...(st ? {} : { earlier: recent }), ...(open ? { exercise: { heading: open.heading, card: open.card } } : {}), ...(reading !== undefined ? { reading } : {}), ...(missedBefore ? { missed: missedBefore } : {}), ...(pointed.length ? { about: pointed } : {}), passages: passages.map(({ id, title, heading, text }) => ({ id, source: title, heading, text })) },
+      input,
       check: (d, seen, attempt) => {
         repaired = { moved: 0, dropped: 0 };
+        if (d.look && !d.look.open.some((h) => h.trim()) && !d.look.search.some((q) => q.trim())) d.look = null;
+        // The reply beside a look is thrown away, so nothing in it is checked.
+        if (d.look) return looks < LOOKS ? null : "look: null now. Answer with what you have, and say in a few words what you could not find";
         // A citation that fails is mended here, never a reason to write the reply again (D291): a quote a
         // few words off moves to the sentence that says it; one with no such sentence, or naming a passage that
         // wasn't given, goes with its marker, and the reply is then marked as not all from his sources.
@@ -474,7 +579,32 @@ export async function tutor(lib: Library, message: string, { earlier = [], files
       if (!(st && SESSION_GONE.test(why))) log({ error: why.slice(0, 300) });
       throw e;
     });
-    log({ runs, searched: web?.searched ?? false, ...repaired, input_tokens: usage.input_tokens, output_tokens: usage.output_tokens, model: ai.model, prompt: ai.prompt_version });
+    let r = await ask(input, st?.session, 0);
+    let { usage, runs, web } = r;
+    for (let looks = 1; r.data.look; looks++) {
+      const have = (p: Passage) => [...byId.values()].find((k) => k.item === p.item && k.start === p.start && k.end === p.end && k.text === p.text);
+      const found = lookUp(lib, r.data.look, focus, have);
+      const fresh = found.fresh.map((p, i) => ({ ...p, id: `P${sent.length + passages.length + opened.length + i + 1}` }));
+      for (const p of fresh) byId.set(p.id, p);
+      opened.push(...fresh);
+      const ids = (ps: Passage[]) => ps.map((p) => (have(p) ?? p).id);
+      const report = {
+        opened: found.opened.map(({ heading, passages, ...rest }) => ({ heading, passages: ids(passages), ...rest })),
+        searched: found.searched.map(({ query, passages }) => ({ query, passages: ids(passages) })),
+      };
+      const sections = found.opened.filter((o) => o.passages.length).map((o) => o.heading);
+      looked.push(...sections, ...(found.searched.length ? ["your library"] : []));
+      if (sections.length || found.searched.length) onProgress?.({ looking: { sections, library: found.searched.length > 0 } });
+      const more = fresh.map(({ id, title, heading, text }) => ({ id, source: title, heading, text }));
+      // In a session only what is new goes; with none, the message goes again with what it asked for beside it.
+      r = await ask(chat && r.session ? { looked: report, passages: more } : { ...input, looked: report, passages: [...input.passages, ...opened.map(({ id, title, heading, text }) => ({ id, source: title, heading, text }))] }, r.session, looks);
+      usage = addUsage(usage, r.usage);
+      runs += r.runs;
+      const seen: WebSeen | undefined = web;
+      web = r.web && seen ? { ...r.web, searched: seen.searched || r.web.searched, pages: [...seen.pages, ...r.web.pages.filter((p) => !seen.pages.some((q) => samePage(q.url, p.url)))] } : r.web ?? seen;
+    }
+    const { data, ai, session } = r;
+    log({ runs, ...(looked.length ? { looked: looked.length } : {}), searched: web?.searched ?? false, ...repaired, input_tokens: usage.input_tokens, output_tokens: usage.output_tokens, model: ai.model, prompt: ai.prompt_version });
     const citations: (Citation | WebCitation)[] = data.citations.map((c, i) => {
       if (isWebUrl(c.passage)) {
         const page = web?.pages.find((p) => samePage(p.url, c.passage));
@@ -489,7 +619,7 @@ export async function tutor(lib: Library, message: string, { earlier = [], files
     });
     if (chat && session) {
       const pages = [...oldWeb, ...(web?.pages ?? []).filter((p) => !oldWeb.some((o) => samePage(o.url, p.url))).map(({ url, title }) => ({ url, title }))];
-      const next: TutorState = { host: hostname(), vendor, session, turns: turnsKey([...earlier, { message, reply: data.reply }]), passages: [...sent, ...passages], item: focus.item ?? null, reading: nowReading, missed: missedNow, web: pages, context: usage.context_tokens ?? 0 };
+      const next: TutorState = { host: hostname(), vendor, session, turns: turnsKey([...earlier, { message, reply: data.reply }]), passages: [...sent, ...passages, ...opened], item: focus.item ?? null, reading: nowReading, missed: missedNow, learner: learnerKey, web: pages, context: usage.context_tokens ?? 0 };
       mkdirSync(dirname(stateFile(lib, chat)), { recursive: true });
       writeAtomic(stateFile(lib, chat), JSON.stringify(next));
     }
@@ -499,7 +629,7 @@ export async function tutor(lib: Library, message: string, { earlier = [], files
     // Each point of the committed card with its mark and the words of his that earned it (D162), as Review's
     // check shows them (D141): a quote is kept only for a covered point and only when it is in what he wrote.
     const marks = open && data.covered.length ? open.card.rubric.map((point, i) => ({ point, covered: data.covered[i]!, quote: data.covered[i] ? quoteIn(message.trim(), data.evidence[i] ?? "") : "" })) : [];
-    return { message: m, title: earlier.length ? "" : data.title.trim().slice(0, 80), reply: data.reply, citations, general: data.general ?? false, searched: web?.searched ?? false, hint: data.hint, exercise: data.exercise, steps: data.steps, card, marks, repaired, ai, usage: usage as Usage };
+    return { message: m, title: earlier.length ? "" : data.title.trim().slice(0, 80), reply: data.reply, citations, general: data.general ?? false, searched: web?.searched ?? false, hint: data.hint, exercise: data.exercise, steps: data.steps, card, marks, repaired, looked, ai, usage: usage as Usage };
   };
   if (!live) return once(null);
   try {
