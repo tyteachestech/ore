@@ -544,7 +544,7 @@ const notebook: Components = {
 
 const Chunk = memo(function Chunk({ md, video, dir, cells }: { md: string; video: boolean; dir: string; cells?: boolean }) {
   const parts = useMemo(() => withImages(video ? stamped : cells ? notebook : components, dir), [video, dir, cells]);
-  // A run of notes (a chapter's, a page's) folds under one row, where it sits in the text (D378).
+  // A run of notes (a chapter's, a page's) folds under one row, where it sits in the text (D379).
   const rehype = useMemo(() => {
     const runs = noteRuns(md);
     return runs.length ? ([[rehypeNotes, runs], ...rehypePlugins] as typeof rehypePlugins) : rehypePlugins; // first: see rehypeNotes
@@ -1688,7 +1688,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     scroll.addEventListener("scroll", take, { passive: true });
     const doc = docEl.current;
     // And once the text he scrolled to is laid out (slabs.ts): taken on the scroll alone, a place in text still
-    // parked was a guess, and the next reflow put the page there (F966).
+    // parked was a guess, and the next reflow put the page there (F967).
     doc?.addEventListener("slabs", take);
     return () => {
       doc?.removeEventListener("slabs", take);

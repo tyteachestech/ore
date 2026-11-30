@@ -830,7 +830,7 @@ img.doc-thumb { cursor: zoom-in; }
 .doc .fn-caret { display: none; }
 /* A note set where the page put it reads as a note, smaller and quieter than the text (Books, Kindle). */
 .doc p:has(> a.fn-back:first-child) { font-size: 0.86em; color: var(--muted); }
-/* A run of notes folds under one row where it sits in the text (D378), spaced as a paragraph of it. Open,
+/* A run of notes folds under one row where it sits in the text (D379), spaced as a paragraph of it. Open,
    all of it reads as notes: a note's later paragraphs too, which carry no label of their own. */
 .doc .front-matter.notes { margin-bottom: 1.05em; }
 .doc .notes > .front-body { font-size: 0.86em; color: var(--muted); }
