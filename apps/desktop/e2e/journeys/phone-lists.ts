@@ -1300,6 +1300,7 @@ journey("phone: the every-control sweep sees a small tap, a field that zooms, an
       <button id="sw-unseen" style="position:absolute;left:100px;top:300px;width:60px;height:60px;opacity:0">hidden</button>
       <button id="sw-unnamed" style="position:absolute;left:100px;top:400px;width:60px;height:60px"></button>
       <button id="sw-dead" style="position:absolute;left:100px;top:500px;width:60px;height:60px">dead</button>
+      <button id="sw-lift" style="position:absolute;left:200px;top:500px;width:60px;height:60px">lift</button>
       <div id="sw-page" tabindex="-1" style="position:absolute;inset:0;z-index:-1"></div>
       </div>`;
     host.querySelector<HTMLElement>("#sw-zoom")!.style.setProperty("font-size", "12px", "important");
@@ -1308,9 +1309,14 @@ journey("phone: the every-control sweep sees a small tap, a field that zooms, an
   await Bun.sleep(300);
   await tap(page, page.locator("#sw-dead"));
   await Bun.sleep(1300);
+  // The finger lifting after a hold, over the menu the hold opened under it: the app takes that click on purpose
+  // (holdMenu in Menu.tsx), so it is no press and nothing dead (F945).
+  await page.evaluate(() => addEventListener("click", (e) => (e.preventDefault(), e.stopPropagation()), { capture: true, once: true }));
+  await tap(page, page.locator("#sw-lift"));
+  await Bun.sleep(1300);
   const seen = await page.evaluate(() => {
     const w = window as unknown as { __controlsCheck: () => string[]; __controls: Map<string, string> };
-    const found = w.__controlsCheck().filter((f) => /“(x|zoom|hidden|dead)”|button in page|div in page/.test(f));
+    const found = w.__controlsCheck().filter((f) => /“(x|zoom|hidden|dead|lift)”|button in page|div in page/.test(f));
     document.querySelector<HTMLElement>(".phone-app button")?.focus(); // focus goes back to the app before its holder leaves
     document.querySelector("#sw-host")!.remove();
     for (const k of [...w.__controls.keys()]) if (found.some((f) => f.startsWith(k))) w.__controls.delete(k);
@@ -1318,4 +1324,6 @@ journey("phone: the every-control sweep sees a small tap, a field that zooms, an
   });
   for (const [rule, what] of [["small tap", "“x”"], ["zoom field", "“zoom”"], ["unseen", "“hidden”"], ["no name", "button in"], ["dead press", "“dead”"], ["stray ring", "div in"]] as const)
     if (!seen.some((f) => f.startsWith(rule + ":") && f.includes(what))) throw new Error(`the sweep did not report the ${rule} (${what}); it saw: ${seen.join(" | ") || "nothing"}`);
+  const lift = seen.find((f) => f.includes("“lift”"));
+  if (lift) throw new Error(`the sweep called the lift after a hold a press: ${lift}`);
 }, "phone");

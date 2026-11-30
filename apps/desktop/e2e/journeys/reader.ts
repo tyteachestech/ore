@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { type Page } from "playwright";
 import { AGENTS, answered, askFieldIsPlain, BRIDGE, failNext, FIXTURES, highlightMenu, hold, isHeld, journey, loaded, longPassages, openSource, ore, pointAt, release, select, settled, TESTING, until } from "../harness";
@@ -2798,3 +2798,61 @@ journey("Reader: keyboard passage selection exposes the named reader and the sel
   await page.keyboard.press("Escape");
   await until("Escape clears the announcement", async () => (await status.textContent()) === "");
 }, "webkit");
+
+// docs/design/audiobook-sync.md
+journey("a book with its audiobook plays with each word lit as it is read, and stays a book: its outline, no transcript gutter; Remove audiobook and ⌘Z; Add audiobook is on a text source only", async (page) => {
+  const items = (await ore("ls")) as { id: string; title: string }[];
+  const book = items.find((i) => i.title === TESTING)!;
+  const lecture = items.find((i) => i.title.startsWith("Lecture 4"))!;
+  const shown = (await ore("show", book.id)) as { dir: string; body: string };
+  // What a narrator reads: the first long paragraph, heard three words a second after a spoken intro.
+  const para = shown.body.split(/\n\n+/).find((b) => /^[A-Z]/.test(b) && b.length > 200)!.replace(/[*_`[\]]/g, "");
+  const words = para.split(/\s+/).slice(0, 60);
+  const cue = (t: number, text: string) => `00:00:${String(t).padStart(2, "0")}.000 --> 00:00:${String(t + 2).padStart(2, "0")}.000\n${text}\n\n`;
+  let vtt = "WEBVTT\n\n" + cue(0, "This is a recording for Ore.");
+  for (let i = 0; i < words.length; i += 6) vtt += cue(2 + (i / 6) * 2, words.slice(i, i + 6).join(" "));
+  copyFileSync(join(((await ore("show", lecture.id)) as { dir: string }).dir, "source.wav"), join(shown.dir, "audiobook.wav"));
+  writeFileSync(join(shown.dir, "audiobook.vtt"), vtt);
+  try {
+    await openSource(page, AGENTS);
+    await openSource(page, TESTING);
+    const player = page.locator(".player.audio");
+    await player.waitFor();
+    if (await page.locator(".page.video").count()) throw new Error("a book with its audiobook is laid out as a transcript");
+    // The outline (or, without headings, the position bar) a transcript never has.
+    await page.locator(".outline-lines, .position").first().waitFor({ state: "attached" });
+    await until("the audiobook is ready to play", async () => !(await player.locator(".ctl.play").isDisabled()));
+    await player.locator(".ctl.play").click();
+    await until("it plays", async () => (await player.getByRole("button", { name: "Pause" }).count()) === 1);
+    const spoken = () => page.evaluate(() => [...((CSS as unknown as { highlights: Map<string, Set<Range>> }).highlights.get("hl-spoken") ?? [])].map(String).join(" "));
+    await until("the words read so far are lit", async () => (await spoken()).includes(words.slice(0, 3).join(" ")), 15_000);
+    await player.getByRole("button", { name: "Pause" }).click();
+    await page.locator(".doc-head h1").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Replace audiobook…" }).waitFor();
+    if (await page.getByRole("menuitem", { name: "Listen" }).count()) throw new Error("Listen is offered on a book that has its audiobook");
+    // Remove takes the player away, and ⌘Z brings the audiobook back.
+    await page.getByRole("menuitem", { name: "Remove audiobook" }).click();
+    await player.waitFor({ state: "detached" });
+    await page.locator(".toast").filter({ hasText: "Removed the audiobook" }).waitFor();
+    await page.keyboard.press("Meta+z");
+    await player.waitFor();
+    await until("the audiobook put back is ready to play", async () => !(await player.locator(".ctl.play").isDisabled()));
+  } finally {
+    await ore("audiobook", book.id, "--remove");
+  }
+  // A recording has its own sound: nothing to add.
+  await openSource(page, "Lecture 4");
+  await page.locator(".player.audio").waitFor();
+  await page.locator(".doc-head h1").click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Copy path" }).waitFor();
+  if (await page.getByRole("menuitem", { name: /audiobook/ }).count()) throw new Error("Add audiobook is offered on a recording");
+  await page.keyboard.press("Escape");
+  // A file that can't be read is refused in words, and the book is as it was.
+  await openSource(page, AGENTS);
+  await page.evaluate(() => void ((window as unknown as { __ORE_PICK: string }).__ORE_PICK = "/nowhere/book.m4b"));
+  await page.locator(".doc-head h1").click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Add audiobook…" }).click();
+  await page.locator(".toast").filter({ hasText: "No file at /nowhere/book.m4b" }).waitFor();
+  await page.evaluate(() => void delete (window as unknown as { __ORE_PICK?: string }).__ORE_PICK);
+  if (await page.locator(".player.audio").count()) throw new Error("a refused audiobook left a player on the page");
+});

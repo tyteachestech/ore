@@ -1,4 +1,4 @@
-import { Archive, ArrowClockwise, BookOpenText, Circle, ArrowCounterClockwise, ArrowDown, ArrowLeft, ArrowRight, ArrowSquareOut, ArrowUp, ChatCircleDots, Check, Copy, Eraser, Eye, EyeSlash, Folder, Globe, Headphones, Keyboard, LinkSimple, MagnifyingGlass, NotePencil, Path, PencilSimple, Pin, Play, Plus, Quotes, Rss, Scissors, Signpost, Stack, Target, TextAlignLeft, Trash, User, X, type Icon } from "./icons";
+import { Archive, ArrowClockwise, BookOpenText, Circle, ArrowCounterClockwise, ArrowDown, ArrowLeft, ArrowRight, ArrowSquareOut, ArrowUp, ChatCircleDots, Check, Copy, Eraser, Eye, EyeSlash, Folder, Globe, Headphones, Keyboard, LinkSimple, MagnifyingGlass, NotePencil, Paperclip, Path, PencilSimple, Pin, Play, Plus, Quotes, Rss, Scissors, Signpost, Stack, Target, TextAlignLeft, Trash, User, X, type Icon } from "./icons";
 import { PixelBook, PixelGem, PixelPage, PixelQuestion, PixelTry } from "./PixelIcon";
 import type { MenuAction } from "./Menu";
 
@@ -44,6 +44,9 @@ const BY_ID: Record<string, Icon> = {
   reimport: ArrowClockwise,
   "page-text": TextAlignLeft,
   listen: Headphones,
+  // A recording attached to the book: the clip, apart from the headphones of Listen in the same menu.
+  audiobook: Paperclip,
+  "audiobook-remove": Trash,
   "card-here": PixelGem,
   exercise: PixelTry,
   collected: PixelQuestion,

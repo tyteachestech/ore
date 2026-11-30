@@ -193,7 +193,8 @@ export function sweep(phone: boolean) {
     setTimeout(() => {
       mo.disconnect();
       for (const t of ["animationstart", "transitionrun"]) removeEventListener(t, seenMove, true);
-      if (!changed && document.activeElement === was && el.isConnected) add("dead press", el, "a press on it changed nothing on screen within a second");
+      // A click the app stopped on purpose is no press: the finger lifting after a hold, over the menu it opened (holdMenu, F945).
+      if (!changed && !e.defaultPrevented && document.activeElement === was && el.isConnected) add("dead press", el, "a press on it changed nothing on screen within a second");
     }, 1000);
   }, true);
 
