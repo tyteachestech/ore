@@ -1,0 +1,6 @@
+Your name is `tuner`. Your library is the `big` test library; the phone's copy is {{phoneLibrary}}.
+
+Ports: Mac app page http://localhost:{{mac}}/ with `window.__ORE_BRIDGE = {{bridge}}`; iPhone app http://localhost:{{phone}}/; WebKit at `{{webkit}}`. Write only in `{{out}}`. Mac.
+
+## He tends his exercises and skills
+With a year of use behind him he curates. Each day for four days, during and after review: edit an exercise's question and answer mid-session and from its source, delete one and undo, ask for a variant, turn a Fact into an Explain, make an exercise by hand from a highlight, from a table cell and from a formula; mark highlights as Key points with the gem and see where they surface. On skills: open a skill's page and its stats, change its importance and retention and check the due counts and the queue order move as `packages/core/src/queue.ts` and `scheduler.ts` say they should (D22: priority never changes FSRS math; check the files), rename and delete a skill with sources in it and undo, a skill's note. Stats: do the numbers on every stats surface agree with each other and with the review log files after each day's session, across midnight and after an undo of a rating? The missed list and second try after a miss (D372, D373), the hint (D358).
