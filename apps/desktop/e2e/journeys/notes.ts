@@ -1839,12 +1839,14 @@ journey("diagram: a diagram block copied from one note and pasted into another b
   await pm.click();
   await page.keyboard.press("ControlOrMeta+End");
   await page.keyboard.press("Enter");
+  await until("the note has the caret", () => pm.evaluate((e) => e.contains(document.activeElement) || e === document.activeElement));
   await pm.evaluate((el, c) => {
     const dt = new DataTransfer();
     dt.setData("text/plain", c.text);
     dt.setData("text/html", c.html);
-    const at = getSelection()!.anchorNode!;
-    (at instanceof Element ? at : at.parentElement!).dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
+    // On the editor itself: in WebKit the caret's node can be outside it a moment after the click, and a paste
+    // there goes to the page, which adds it as a source.
+    el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
   }, copied);
   // The preview reads the file beside this note: the drawing shows only once it is copied here, under its own name.
   const pasted = page.locator('.note-editor .note-diagram[aria-label="Diagram story-shape, click to edit"]');
