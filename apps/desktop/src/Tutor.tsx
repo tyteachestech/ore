@@ -472,7 +472,8 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
   // leaves it out.
   const [held, setHeld] = useState<string | null>(null);
   const [left, setLeft] = useState<string | null>(null);
-  useEffect(() => { if (selection) setHeld(null); }, [selection]);
+  // A selection made anew, the same words too, is wanted again: what he sent or left out no longer holds it back.
+  useEffect(() => { if (selection) setHeld(null), setLeft(null); }, [selection]);
   useEffect(() => { setHeld(null); setLeft(null); }, [reading?.id]);
   const hold = () => { const words = selection ?? lastSelection(); if (words && words !== left) setHeld(words); };
   const selected = context && (selection ?? held) !== left ? selection ?? held : null;

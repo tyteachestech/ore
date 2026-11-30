@@ -131,7 +131,7 @@ journey("tutor: words he selects in the source ride with his next message as a S
   await chip.waitFor();
   await unchip(tutor, "Leave the selected words out");
   await until("the × took the chip out", async () => !(await chip.count()));
-  // Selected again, it goes with the message, once.
+  // Other words take its place and go with the message, once.
   await select(page, await wordsOf(1));
   await chip.waitFor();
   await field.click();
