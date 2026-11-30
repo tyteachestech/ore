@@ -416,6 +416,11 @@ img.thumb { filter: brightness(0.86); }
 .row:hover .chips-add, .doc-head:hover .chips-add, .chips-add:focus-visible, .chips-add[aria-expanded="true"] { opacity: 1; }
 .skill-picker { width: 240px; }
 .skill-picker [cmdk-item] { gap: 8px; }
+/* A feed's mute words: the picker's shape, the words in place of skills. */
+.mute-words { width: 260px; }
+.mute-words [cmdk-item] { gap: 6px; }
+.mute-words [cmdk-item] .menu-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mute-words [cmdk-empty] { padding: 8px 8px; font-size: 12px; line-height: 1.4; }
 .chip.suggested { border: 1px solid transparent; background: var(--bg-hover); color: var(--muted); padding: 0 3px 0 7px; }
 .chip.suggested button:hover { color: var(--text); }
 .chip.suggested .x { color: var(--faint); padding: 0 2px; }
@@ -1017,6 +1022,8 @@ img.doc-thumb { cursor: zoom-in; }
   animation: hint-in var(--t-1) ease-out;
 }
 .hint kbd { margin-left: 2px; flex: none; white-space: nowrap; }
+/* A list row's hint lies over the row beside it: the pointer goes through to that row. */
+.hint.through { pointer-events: none; }
 @keyframes hint-in { from { opacity: 0; } }
 
 /* Video sources (D48 to D50): the player pinned at the top of the column, the transcript under it.

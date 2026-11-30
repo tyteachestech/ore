@@ -42,6 +42,7 @@ export * from "./ai/adapter.ts";
 export * from "./ai/models.ts";
 export * from "./ai/enrich.ts";
 export * from "./ai/tries.ts";
+export * from "./ai/teach.ts";
 export * from "./ai/dig.ts";
 export * from "./catchup.ts";
 export * from "./ai/grade.ts";

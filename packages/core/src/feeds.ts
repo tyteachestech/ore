@@ -6,7 +6,7 @@ import { loadYaml, parseYaml } from "./frontmatter.ts";
 import { appendJsonl, deviceLog, readLog, writeAtomic } from "./fsutil.ts";
 import { nowIso } from "./ids.ts";
 import { addSource, linkKey } from "./ingest/index.ts";
-import { allItems, findItem, keepPreview, listItems, type Item } from "./items.ts";
+import { allItems, findItem, keepPreview, listItems, type AiStamp, type Item } from "./items.ts";
 import { paths, type Library } from "./library.ts";
 import { withLock } from "./lock.ts";
 import { readNotes } from "./notes.ts";
@@ -15,18 +15,23 @@ import { readNotes } from "./notes.ts";
 // library on their own: opening one reads it as a preview, and only a highlight or a line in its
 // source note keeps it (`keepPreview`). `feeds.yaml` holds the feeds in his order; which posts he has
 // read is a per-device log; the fetched posts are a cache in `.index/`, rebuilt by `refreshFeeds`.
+// A post he put on Later is a per-device log too, each mark with the post itself, so it outlives the cache.
 
 export const FeedSchema = z.object({
   url: z.string(),
   title: z.string(),
   site: z.string().optional(),
   skills: z.array(z.string()).default([]),
+  /** Words and phrases whose posts are left out of the Feed (D383): a sponsor post, a series off his subject. */
+  mute: z.array(z.string()).optional(),
   followed_at: z.string(),
 });
 export type Feed = z.infer<typeof FeedSchema>;
 const FeedsFile = z.object({ feeds: z.array(FeedSchema).default([]) });
 
-export type Post = { feed: string; url: string; title: string; author?: string; published?: string; image?: string };
+/** `summary`: the feed's own first words about the post, as text, cut short. Only the AI's line on what the post
+ *  would teach reads it (D384); the Feed is never sent it. */
+export type Post = { feed: string; url: string; title: string; author?: string; published?: string; image?: string; summary?: string };
 type Cache = { generation?: number; feeds: Record<string, { generation?: number; checked_at: string; error?: string; posts: Post[] }> };
 
 /** Posts older than this leave the Feed, read or not: it never becomes a pile. */
@@ -45,6 +50,10 @@ const PREVIEW_MS = 24 * 3600_000;
 const feedsPath = (lib: Library) => join(lib.root, "feeds.yaml");
 const cachePath = (lib: Library) => join(lib.root, ".index", "feeds.json");
 const readPath = (lib: Library) => join(lib.root, "feeds", "read.jsonl");
+const laterPath = (lib: Library) => join(lib.root, "feeds", "later.jsonl");
+const teachPath = (lib: Library) => join(lib.root, ".index", "feed-teach.json");
+/** The longest summary kept for a post. */
+const SUMMARY_MAX = 300;
 
 export function listFeeds(lib: Library): Feed[] {
   const p = feedsPath(lib);
@@ -201,12 +210,20 @@ export async function parseFeed(xml: string, base: string): Promise<{ title: str
       : value;
     return plain.replace(/\s+/g, " ").trim();
   };
+  const summary = (el: El) => {
+    const html = text(el, "description", "summary", "content:encoded", "content");
+    if (!html) return undefined;
+    // A script or style goes with what is in it; then the tags; then the entities, once, so markup the post wrote
+    // out as text (&lt;details&gt;) stays text.
+    const plain = unescape(oneLine(html.replace(/<(script|style)\b[\s\S]*?<\/\1\s*>/gi, " "))).replace(/\s+/g, " ").trim();
+    return (plain.length > SUMMARY_MAX ? plain.slice(0, SUMMARY_MAX).replace(/\s+\S*$/, "") : plain) || undefined;
+  };
   const seen = new Set<string>();
   const posts = entries
     .flatMap((e): Omit<Post, "feed">[] => {
       const url = link(e);
       if (!url || !/^https?:/.test(url)) return [];
-      return [{ url, title: title(e) || host(url), author: author(e), published: date(text(e, "published", "pubdate", "dc:date", "updated")), image: image(e) }];
+      return [{ url, title: title(e) || host(url), author: author(e), published: date(text(e, "published", "pubdate", "dc:date", "updated")), image: image(e), summary: summary(e) }];
     })
     .sort((a, b) => (b.published ?? "").localeCompare(a.published ?? ""))
     // A post listed twice is one post, so copies never use up the posts a feed keeps (F367).
@@ -459,13 +476,38 @@ export async function arrangeFeeds(lib: Library, order: string[]): Promise<Feed[
   });
 }
 
-export async function setFeed(lib: Library, ref: string, patch: { title?: string; skills?: string[] }): Promise<Feed> {
+/** The longest word or phrase a feed mutes: longer is a sentence, which no title repeats. */
+const MUTE_MAX = 80;
+
+/** A feed's muted words as kept: spaces tidied, each once whatever its case, in his order. */
+function muteList(words: string[]): string[] {
+  const seen = new Set<string>();
+  return words.map((w) => w.replace(/\s+/g, " ").trim()).filter((w) => {
+    if (w.length > MUTE_MAX) throw new Error(`a muted word or phrase is at most ${MUTE_MAX} characters`);
+    return w && !seen.has(w.toLowerCase()) && !!seen.add(w.toLowerCase());
+  });
+}
+
+/** Whether a title holds one of the words: any case, as a whole word or phrase ("sponsor" is not "sponsors",
+ *  "C" is not "C++"), so a short word never hides posts he wants. */
+export function mutes(words: readonly string[] | undefined, title: string): boolean {
+  if (!words?.length) return false;
+  const text = title.replace(/\s+/g, " ");
+  return words.some((w) => new RegExp(`(?<![\\p{L}\\p{N}])${w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}+#])`, "iu").test(text));
+}
+
+export async function setFeed(lib: Library, ref: string, patch: { title?: string; skills?: string[]; mute?: string[] }): Promise<Feed> {
   return withLock(paths.lock(lib), () => {
     const feeds = listFeeds(lib);
     const feed = feedOf(feeds, ref);
     const title = patch.title?.replace(/\s+/g, " ").trim();
     if (patch.title !== undefined && !title) throw new Error("a feed needs a name");
-    const next = { ...feed, ...(title ? { title } : {}), ...(patch.skills ? { skills: patch.skills } : {}) };
+    const next: Feed = { ...feed, ...(title ? { title } : {}), ...(patch.skills ? { skills: patch.skills } : {}) };
+    if (patch.mute) {
+      const mute = muteList(patch.mute);
+      if (mute.length) next.mute = mute;
+      else delete next.mute;
+    }
     writeFeeds(lib, feeds.map((f) => (f === feed ? next : f)));
     return next;
   });
@@ -512,6 +554,7 @@ export async function refreshFeeds(lib: Library, only?: string[]): Promise<{ che
     writeAtomic(cachePath(lib), JSON.stringify(cache));
   });
   await clearPreviews(lib);
+  clearKeptLater(lib);
   return { checked: feeds.length, failed: results.flatMap((r) => ("error" in r ? [{ feed: r.f.url, error: r.error! }] : [])) };
 }
 
@@ -533,31 +576,99 @@ export function markRead(lib: Library, urls: string[], read = true): void {
   for (const url of urls) appendJsonl(deviceLog(readPath(lib)), read ? { url, at } : { url, at, unread: true });
 }
 
-export type FeedPost = Post & { read: boolean; feed_title: string; preview?: string };
+// ---- Later: a post worth learning from that he has no time for today. It stays in the Feed past the
+// fourteen days, until he keeps it as a source or takes it off. The mark carries the post, since the
+// cache drops a post once its feed stops listing it or it turns two weeks old.
+
+type LaterPost = Post & { feed_title: string };
+type LaterMark = { url: string; at: string; off?: boolean; post?: LaterPost };
+
+/** Each post ever put on Later: whether it is on now (the latest mark wins, across devices) and the post as last saved. */
+function laterMarks(lib: Library): Map<string, { on: boolean; post?: LaterPost }> {
+  const last = new Map<string, LaterMark>();
+  const posts = new Map<string, LaterMark>();
+  for (const m of readLog<LaterMark>(laterPath(lib))) {
+    const key = linkKey(m.url);
+    const prev = last.get(key);
+    if (!prev || m.at >= prev.at) last.set(key, m);
+    if (m.post && (!posts.has(key) || m.at >= posts.get(key)!.at)) posts.set(key, m);
+  }
+  return new Map([...last].map(([key, m]) => [key, { on: !m.off, post: posts.get(key)?.post }]));
+}
+
+/** Puts posts on Later, or takes them off. A link that is no post of the Feed is refused, and then none is marked. */
+export function markLater(lib: Library, urls: string[], on = true): void {
+  const at = nowIso();
+  if (!on) return urls.forEach((url) => appendJsonl(deviceLog(laterPath(lib)), { url, at, off: true }));
+  const titles = new Map(listFeeds(lib).map((f) => [f.url, f.title]));
+  const cached = new Map(Object.values(readCache(lib).feeds).flatMap((c) => c.posts).filter((p) => titles.has(p.feed)).map(({ summary: _, ...p }) => [linkKey(p.url), { ...p, feed_title: titles.get(p.feed)! }]));
+  const marks = laterMarks(lib);
+  const posts = urls.map((url) => {
+    const post = cached.get(linkKey(url)) ?? marks.get(linkKey(url))?.post;
+    if (!post) throw new Error(`"${url}" is not a post in the Feed (\`ore feed\` lists them)`);
+    return post;
+  });
+  for (const post of posts) appendJsonl(deviceLog(laterPath(lib)), { url: post.url, at, post } satisfies LaterMark);
+}
+
+/** A Later post he kept as a source is done with Later: its mark is cleared, so it never returns if the source goes. */
+export function clearKeptLater(lib: Library): void {
+  const on = [...laterMarks(lib)].filter(([, m]) => m.on);
+  if (!on.length) return;
+  const kept = new Set(allItems(lib).flatMap((i) => (i.meta.url ? [linkKey(i.meta.url)] : [])));
+  const done = on.filter(([key]) => kept.has(key)).map(([key, m]) => m.post?.url ?? key);
+  if (done.length) markLater(lib, done, false);
+}
+
+/** `teach`: the AI's one line on what the post would teach him, when it has one (D384). */
+export type FeedPost = Post & { read: boolean; feed_title: string; preview?: string; later?: true; teach?: string };
 export type FeedView = { feeds: (Feed & { checked_at?: string; error?: string })[]; posts: FeedPost[] };
 
-/** The Feed: posts from the last two weeks, newest first, without the ones he kept as sources. */
-export function feedView(lib: Library, now = new Date()): FeedView {
+/** The Feed: posts from the last two weeks and the ones he put on Later (`later`), newest first, without the ones he kept as sources. */
+export function feedView(lib: Library, now = new Date(), withSummary = false): FeedView {
   const feeds = listFeeds(lib);
   const cache = readCache(lib);
   const read = readSet(lib);
   // The same link written another way (http, www, tags) is the same post, as when adding it.
   const kept = new Set(allItems(lib).flatMap((i) => (i.meta.url ? [linkKey(i.meta.url)] : [])));
   const previews = new Map(listItems(lib, { preview: true }).flatMap((i) => (i.meta.url ? [[linkKey(i.meta.url), i.meta.id] as const] : [])));
+  const later = new Map([...laterMarks(lib)].filter(([, m]) => m.on));
+  const teach = readTeach(lib).lines;
   const seen = new Set<string>();
   const posts = feeds
-    .flatMap((f) => (cache.feeds[f.url]?.posts ?? []).map((p) => ({ ...p, feed_title: f.title })))
+    // A muted post is left out, unless he put it on Later himself.
+    .flatMap((f) => (cache.feeds[f.url]?.posts ?? []).filter((p) => later.has(linkKey(p.url)) || !mutes(f.mute, p.title)).map((p) => ({ ...p, feed_title: f.title })))
+    // After the feeds' own posts, so a Later post still listed shows as its feed has it now.
+    .concat([...later.values()].flatMap((m) => (m.post ? [{ ...m.post, feed_title: feeds.find((f) => f.url === m.post!.feed)?.title ?? m.post.feed_title }] : [])))
     // A post with no date counts as new until the feed stops listing it.
-    .filter((p) => !kept.has(linkKey(p.url)) && inFeedWindow(p, now.getTime()) && !seen.has(linkKey(p.url)) && seen.add(linkKey(p.url)))
-    .map((p) => ({ ...p, read: read.has(linkKey(p.url)), ...(previews.has(linkKey(p.url)) ? { preview: previews.get(linkKey(p.url)) } : {}) }))
+    .filter((p) => !kept.has(linkKey(p.url)) && (later.has(linkKey(p.url)) || inFeedWindow(p, now.getTime())) && !seen.has(linkKey(p.url)) && seen.add(linkKey(p.url)))
+    .map(({ summary, ...p }): FeedPost => ({ ...p, ...(withSummary && summary ? { summary } : {}), ...(teach[p.url]?.line ? { teach: teach[p.url]!.line } : {}), read: read.has(linkKey(p.url)), ...(previews.has(linkKey(p.url)) ? { preview: previews.get(linkKey(p.url)) } : {}), ...(later.has(linkKey(p.url)) ? { later: true } : {}) }))
     .sort((a, b) => (b.published ?? "").localeCompare(a.published ?? ""));
   return { feeds: feeds.map((f) => ({ ...f, checked_at: cache.feeds[f.url]?.checked_at, error: cache.feeds[f.url]?.error })), posts };
 }
 
+// ---- What a post would teach him: one AI line per post (`ai/teach.ts`), kept here in the disposable index.
+
+/** `started`: when a run began, while it is in flight. `lines`: by post link; an empty line is a post asked about
+ *  that had nothing true to say. */
+export type TeachCache = { started?: string; lines: Record<string, { line: string; ai: AiStamp; at: string }> };
+
+export function readTeach(lib: Library): TeachCache {
+  try {
+    const c = JSON.parse(readFileSync(teachPath(lib), "utf8")) as Partial<TeachCache>;
+    return { ...(typeof c.started === "string" ? { started: c.started } : {}), lines: c.lines && typeof c.lines === "object" ? c.lines : {} };
+  } catch {
+    return { lines: {} };
+  }
+}
+
+export const saveTeach = (lib: Library, update: (c: TeachCache) => TeachCache): Promise<void> =>
+  withLock(paths.lock(lib), () => writeAtomic(teachPath(lib), JSON.stringify(update(readTeach(lib)))));
+
 /** Opens a post to read: marks it read and returns the source to show, a preview unless he already
  *  kept it. Filed under its feed's skills if he keeps it. */
 export async function openPost(lib: Library, url: string): Promise<Item> {
-  const post = Object.values(readCache(lib).feeds).flatMap((c) => c.posts).find((p) => p.url === url);
+  const post = Object.values(readCache(lib).feeds).flatMap((c) => c.posts).find((p) => p.url === url) ?? laterMarks(lib).get(linkKey(url))?.post;
   const feed = post && listFeeds(lib).find((f) => f.url === post.feed);
   const item = await addSource(lib, url, { preview: true, skills: feed?.skills });
   markRead(lib, [url]);
@@ -578,6 +689,7 @@ export async function closePost(lib: Library, id: string): Promise<"kept" | "dro
     return "dropped";
   });
   if (r === "kept") await keepPreview(lib, id);
+  if (r !== "dropped") clearKeptLater(lib);
   return r;
 }
 
