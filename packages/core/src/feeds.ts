@@ -47,11 +47,12 @@ const inFeedWindow = (post: Pick<Post, "published">, now: number, ahead = 0) => 
 /** A feed he just followed shows this many of its newest posts whatever their age, for its first FEED_DAYS: a blog
  *  that last posted a month ago would otherwise follow to an empty Feed, as if nothing happened (D-new-feed-welcome). */
 const WELCOME = 5;
-/** The posts of `feed` the Feed lists: the last two weeks', and a new follow's newest few. */
+/** The posts of `feed` the Feed lists: the last two weeks', and a new follow's newest few. A post dated ahead is
+ *  never one of the few: the window's `ahead` keeps it, and counted here it would take a place and then stay hidden. */
 function listed<P extends Pick<Post, "published">>(feed: Pick<Feed, "followed_at">, posts: P[], now: number, ahead = 0): P[] {
   const fresh = now - Date.parse(feed.followed_at) < FEED_DAYS * 86400_000;
   const at = (p: P) => Date.parse(p.published!);
-  const newest = new Set(fresh ? posts.filter((p) => p.published && at(p) <= now + ahead).sort((a, b) => at(b) - at(a)).slice(0, WELCOME) : []);
+  const newest = new Set(fresh ? posts.filter((p) => p.published && at(p) <= now).sort((a, b) => at(b) - at(a)).slice(0, WELCOME) : []);
   return posts.filter((p) => newest.has(p) || inFeedWindow(p, now, ahead));
 }
 /** A preview left behind (the app quit while it was open) is cleared after a day. */

@@ -82,10 +82,11 @@ describe("a link in ⌘K", () => {
   const feed = { url: "https://felixrieseberg.com/rss/", title: "Felix Rieseberg", posts: 15, newest: "2026-10-27T00:00:00Z" };
   const kinds = (url: string, f: Parameters<typeof linkRows>[1], items: { id: string; url?: string }[] = []) => linkRows(url, f, items).map((r) => r.kind);
 
-  test("the query is a link when it is one link, bare domain or not; words, a question and a file name are not", () => {
+  test("the query is a link with its scheme, a www. or a path; words, a bare dotted word, a question and a file name are not", () => {
     expect(linkOf("https://felixrieseberg.com/?reading=1#posts")).toBe("https://felixrieseberg.com/?reading=1#posts");
     expect(linkOf(" paulgraham.com/greatwork.html ")).toBe("https://paulgraham.com/greatwork.html");
-    for (const q of ["spaced repetition", "what is https://a.com", "README.md", "main.py", "https://a.com https://b.com", ""]) expect(linkOf(q)).toBe(null);
+    expect(linkOf("www.paulgraham.com")).toBe("https://www.paulgraham.com");
+    for (const q of ["spaced repetition", "what is https://a.com", "README.md", "main.py", "https://a.com https://b.com", "", "asp.net", "socket.io"]) expect(linkOf(q)).toBe(null);
   });
 
   test("a site's front page or a feed's own link leads with Follow, at once; an article leads with Add", () => {
@@ -98,8 +99,15 @@ describe("a link in ⌘K", () => {
   });
 
   test("no feed found: only Add; the feed's own link: only Follow; a link already in the library opens", () => {
-    expect(kinds("https://nofeed.example.com/", null)).toEqual(["add"]);
+    expect(kinds("https://nofeed.example.com/post", null)).toEqual(["add"]);
+    // The lookup found nothing or failed: a front page's top row stays, and following it says why.
+    expect(kinds("https://slow.example.com/", null)).toEqual(["follow", "add"]);
     expect(kinds("https://felixrieseberg.com/rss/", feed)).toEqual(["follow"]);
+    // The same address written another way is the same link.
+    expect(kinds("https://felixrieseberg.com/rss", feed)).toEqual(["follow"]);
+    expect(kinds("https://paulgraham.com/greatwork.html", null, [{ id: "a1", url: "http://www.paulgraham.com/greatwork.html" }])).toEqual(["open"]);
+    expect(kinds("https://www.youtube.com/@3blue1brown", undefined)).toEqual(["follow", "add"]);
+    expect(kinds("https://www.youtube.com/watch?v=abc", undefined)).toEqual(["add"]);
     expect(linkRows("https://felixrieseberg.com/claude-code/", feed, [{ id: "a1", url: "https://felixrieseberg.com/claude-code/" }])).toEqual([{ kind: "open", id: "a1" }, { kind: "follow", feed }]);
   });
 });

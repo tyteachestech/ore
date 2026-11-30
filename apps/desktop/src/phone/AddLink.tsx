@@ -107,6 +107,7 @@ export function AddLink({ skill, follow, start, onClose, onAdded, onFollowed }: 
   useEffect(() => {
     if (!start || began.current) return;
     began.current = true;
+    remember(start, null); // a follow that fails and is left is there the next time, as a link he typed is
     void add();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // A file or a photo instead: iOS's own picker (Photo Library, Take Photo, Choose Files), as Notes' attach is.

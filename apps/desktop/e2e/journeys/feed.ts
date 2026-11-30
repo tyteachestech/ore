@@ -754,6 +754,9 @@ journey("⌘K: a blog's link leads with Follow, an article's with Add as a sourc
     await palette.locator("[cmdk-item]", { hasText: "Follow a feed…" }).click();
     await page.getByRole("dialog", { name: "Follow a feed" }).waitFor();
     await page.keyboard.press("Escape");
+    // F-new-add-from-palette-focus: what opened the box (the palette) is gone, and the keys still have a place.
+    await page.getByRole("dialog", { name: "Follow a feed" }).waitFor({ state: "detached" });
+    await until("the box left with Esc gives the keys to the screen, not <body>", () => page.evaluate(() => document.activeElement !== document.body));
   } finally {
     await ore("feed", "unfollow", `${site}feed.xml`).catch(() => {});
     server.stop(true);

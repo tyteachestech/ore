@@ -159,7 +159,7 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
         (feed) => live && setFoundFeed({ from: link, feed }),
         () => live && setFoundFeed({ from: link, feed: null }),
       );
-    }, 150);
+    }, 400); // as the add box waits: a link typed by hand is not looked up at every letter
     return () => {
       live = false;
       clearTimeout(t);
@@ -257,7 +257,7 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
             }),
             // A lesson names its course, as on Home: "Skills" alone doesn't say which course it is from.
             // Last touched first, so among equally good matches the one he had open lately leads (sort is stable).
-            ...byRecent.filter((i) => !link || i.url !== link).map((i) => ({ value: `source ${i.id}`, score: sourceScore(i, query), label: sourceLabel(i), extra: i.course && <span className="sub course-of">{i.course.title}</span>, run: () => onOpen(i.id) })),
+            ...byRecent.filter((i) => !link || !i.url || !sameLink(i.url, link)).map((i) => ({ value: `source ${i.id}`, score: sourceScore(i, query), label: sourceLabel(i), extra: i.course && <span className="sub course-of">{i.course.title}</span>, run: () => onOpen(i.id) })),
           ]
         : [],
       undefined,
@@ -499,24 +499,34 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
   );
 }
 
-/** The one link a query is, as the add box reads it (a bare domain too); null for words, a file or a list. */
+/** The one link a query is: one with its scheme, a www. address, or a bare domain with a path (as the add box
+ *  reads those). A bare "asp.net" or "socket.io" stays words to search for; null too for a file or a list. */
 export const linkOf = (query: string): string | null => {
-  const list = /\s/.test(query.trim()) ? [] : entries(query);
+  const q = query.trim();
+  const list = /\s/.test(q) || !/^(https?:\/\/|www\.)|\//i.test(q) ? [] : entries(q);
   return list.length === 1 && list[0]!.kind === "link" ? list[0]!.url : null;
 };
 const siteOf = (url: string) => (URL.canParse(url) ? new URL(url).hostname.replace(/^www\./, "") : url);
-/** A site's front page or a feed's own address is a thing to follow; a page deeper in is a thing to read. */
-export const followFirst = (url: string) => URL.canParse(url) && /^\/?$|(^|\/)(feed|rss|atom|index)(\.xml)?\/?$|\.(rss|atom)$/i.test(new URL(url).pathname);
+/** The same page written another way (http, www., a closing slash, a #place), as core's `linkKey` reads a link. */
+const pageKey = (url: string) => (URL.canParse(url) ? ((u) => `${u.host.replace(/^www\./, "")}${u.pathname.replace(/\/$/, "")}${u.search}`)(new URL(url)) : url);
+const sameLink = (a: string, b: string) => pageKey(a) === pageKey(b);
+/** A site's front page, a feed's own address or a YouTube channel is a thing to follow; a page deeper in is a thing to read. */
+export const followFirst = (url: string) => {
+  if (!URL.canParse(url)) return false;
+  const u = new URL(url);
+  return /^\/?$|(^|\/)(feed|rss|atom|index)(\.xml)?\/?$|\.(rss|atom)$/i.test(u.pathname) || (/(^|\.)youtube\.com$/i.test(u.hostname) && /^\/(@[^/]+|(channel|c|user)\/[^/]+)(\/(videos|featured)?)?$/.test(u.pathname));
+};
 export type LinkRow = { kind: "open"; id: string } | { kind: "follow"; feed?: FoundFeed } | { kind: "add" };
-/** What a link in ⌘K offers, top first. `feed`: what the lookup found (null: no feed; undefined: still looking).
- *  A link already in the library opens. Follow leads for a front page or a feed, at once, so ↵ never waits on the
- *  lookup and the top row never changes under it; for an article Add leads and Follow joins below once its feed is
- *  known. A feed's own link can't be a source, so Add goes. */
+/** What a link in ⌘K offers, top first. `feed`: what the lookup found (null: none, or it failed; undefined: still
+ *  looking). A link already in the library opens. Follow leads for a front page, a feed or a channel, at once and
+ *  whatever the lookup says, so ↵ never waits on it and the top row never changes under it (a follow that finds no
+ *  feed says why); for an article Add leads and Follow joins below once its feed is known. A feed's own link can't
+ *  be a source, so Add goes. */
 export function linkRows(url: string, feed: FoundFeed | null | undefined, items: Pick<Item, "id" | "url">[]): LinkRow[] {
-  const have = items.find((i) => i.url === url);
+  const have = items.find((i) => i.url && sameLink(i.url, url));
   const lead = followFirst(url);
-  const follow: LinkRow[] = feed ? [{ kind: "follow", feed }] : lead && feed === undefined ? [{ kind: "follow" }] : [];
-  const add: LinkRow[] = have ? [{ kind: "open", id: have.id }] : feed?.url === url ? [] : [{ kind: "add" }];
+  const follow: LinkRow[] = feed ? [{ kind: "follow", feed }] : lead ? [{ kind: "follow" }] : [];
+  const add: LinkRow[] = have ? [{ kind: "open", id: have.id }] : feed && sameLink(feed.url, url) ? [] : [{ kind: "add" }];
   return have || !lead ? [...add, ...follow] : [...follow, ...add];
 }
 
