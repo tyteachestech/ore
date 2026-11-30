@@ -8,6 +8,9 @@
 const GAP_MS = 300;
 /** One move this many screens long is a trip, not reading. */
 const FAR = 2;
+/** And that far within this long: a move that never stops but goes slower (a wheel nudged as he reads, a slow drag,
+ *  a held ↓) is reading, and brought the chip up two screens down the page (F959). */
+const FAST_MS = 4000;
 /** Read on this many screens from where he landed, and he is reading there now. */
 const READ_ON = 3;
 /** Within this much of a screen of the place, he is back. */
@@ -27,6 +30,8 @@ export function wayBack(screen: () => number) {
   let lastAt = -Infinity;
   /** The move under way: where it began, and whether it is a trip. */
   let move = { start: 0, far: false };
+  /** Where the move under way has been in the last `FAST_MS`, oldest first: its start is the oldest of them. */
+  let trail: [at: number, top: number][] = [];
   const drop = () => ((from = null), (away = false));
 
   return {
@@ -56,10 +61,17 @@ export function wayBack(screen: () => number) {
       last = top;
       lastAt = now;
       move = { start: top, far: move.far };
+      trail = [];
     },
     /** The page scrolled to `top`. */
     scroll(top: number, now: number) {
-      if (now - lastAt > GAP_MS) move = { start: last, far: false };
+      if (now - lastAt > GAP_MS) (move = { start: last, far: false }), (trail = []);
+      if (!move.far) {
+        if (!trail.length) trail = [[now, last]];
+        while (trail.length > 1 && now - trail[0]![0] > FAST_MS) trail.shift();
+        move.start = trail[0]![1];
+        trail.push([now, top]);
+      }
       last = top;
       lastAt = now;
       const h = screen();

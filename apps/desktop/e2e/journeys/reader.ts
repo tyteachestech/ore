@@ -547,6 +547,18 @@ journey("reader: after a jump or a long scroll a chip goes back to where he was,
   // Two stops are one trip: the chip goes back to where it started.
   await section(20);
   await chip.waitFor();
+  // The chip's coming leaves the empty toasts box alone (F961): it is marked to stand above the chip only while it holds a toast.
+  await page.locator(".toast").first().waitFor({ state: "detached" });
+  if (await page.locator(".toasts[data-over-chip]").count()) throw new Error("the toasts' box was marked for the chip with no toast in it");
+  await page.evaluate(() => {
+    const t = document.createElement("div");
+    t.className = "toast";
+    document.querySelector(".toasts")!.append(t);
+    window.dispatchEvent(new CustomEvent("ore:way-back", { detail: true }));
+  });
+  const lifted = await page.locator(".toasts").evaluate((el) => [el.hasAttribute("data-over-chip"), getComputedStyle(el).translate]);
+  await page.evaluate(() => document.querySelector(".toasts > div.toast:last-child")!.remove());
+  if (!lifted[0] || lifted[1] === "none") throw new Error(`a toast with the chip up does not stand above it (${lifted})`);
   await section(30);
   await chip.click();
   await until("the chip goes back to where he was", async () => Math.abs((await top()) - from) < 4);
