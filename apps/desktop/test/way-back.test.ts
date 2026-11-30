@@ -1,0 +1,163 @@
+import { expect, test } from "bun:test";
+import { wayBack } from "../src/way-back";
+
+// A screen 800 tall. `glide` is one move of the hand: scroll events a frame apart.
+const SCREEN = 800;
+function reader() {
+  const w = wayBack(() => SCREEN);
+  let now = 0;
+  let top = 0;
+  return {
+    w,
+    get top() {
+      return top;
+    },
+    /** A pause between moves: he reads. */
+    rest: () => (w.settle(top), void (now += 2000)),
+    /** Reading to `to`: short moves with a pause after each. */
+    read(to: number) {
+      while (top !== to) {
+        this.glide(top + Math.sign(to - top) * Math.min(300, Math.abs(to - top)));
+        this.rest();
+      }
+    },
+    glide(to: number) {
+      const step = (to - top) / 10;
+      for (let i = 0; i < 10; i++) w.scroll((top += step), (now += 16));
+    },
+    /** The page is put somewhere for him. */
+    put(to: number) {
+      w.put((top = to), now);
+      w.scroll(top, (now += 16));
+    },
+    /** A jump (a highlight, a section, a link): told first, then the page moves at once. */
+    jump(to: number) {
+      w.jump(top, now);
+      w.scroll((top = to), (now += 16));
+    },
+  };
+}
+
+test("reading down the page offers nothing", () => {
+  const r = reader();
+  for (let y = 300; y <= 9000; y += 300) {
+    r.glide(y);
+    r.rest();
+    expect(r.w.from).toBeNull();
+  }
+});
+
+test("a jump keeps the place he left, and which way it is", () => {
+  const r = reader();
+  r.read(1200);
+  r.jump(200);
+  expect(r.w.from).toBe(1200);
+  expect(r.w.dir(r.top)).toBe("down");
+  r.rest();
+  r.jump(9000);
+  expect(r.w.dir(r.top)).toBe("up");
+});
+
+test("several stops are one trip: it goes back to where the trip started", () => {
+  const r = reader();
+  r.read(1000);
+  r.jump(6000);
+  r.rest();
+  r.jump(3000);
+  r.rest();
+  r.jump(12000);
+  expect(r.w.from).toBe(1000);
+});
+
+test("a jump to something on the same screen leaves nothing behind", () => {
+  const r = reader();
+  r.read(1000);
+  r.jump(1200);
+  expect(r.w.from).toBeNull();
+  r.rest();
+  r.rest();
+  // Reading on half a screen later must not bring it up.
+  r.glide(1700);
+  expect(r.w.from).toBeNull();
+});
+
+test("a long scroll in one move is a trip; rereading there keeps the way back", () => {
+  const r = reader();
+  r.read(4600);
+  r.glide(400); // back up to an earlier paragraph, past where he was, in one move
+  expect(r.w.from).toBe(4600);
+  r.rest();
+  r.glide(4600 + 3000); // and far down past it again
+  r.rest();
+  r.glide(1500);
+  expect(r.w.from).toBe(4600);
+  r.rest();
+  r.glide(1800); // rereading: a short move
+  expect(r.w.from).toBe(4600);
+});
+
+test("scrolling back to the place himself lets it go", () => {
+  const r = reader();
+  r.read(4000);
+  r.jump(500);
+  r.rest();
+  r.glide(3900);
+  expect(r.w.from).toBe(4000); // still moving: it may be on his way past
+  r.rest();
+  expect(r.w.from).toBeNull();
+});
+
+test("reading on from where he landed lets it go", () => {
+  const r = reader();
+  r.read(1000);
+  r.jump(20000);
+  for (let y = 20300; y <= 20000 + 3 * SCREEN; y += 300) {
+    r.rest();
+    r.glide(y);
+    expect(r.w.from).toBe(1000);
+  }
+  r.rest();
+  r.glide(20000 + 3 * SCREEN + 100);
+  expect(r.w.from).toBeNull();
+});
+
+test("pressing the chip ends the trip, and the scroll back does not start one", () => {
+  const r = reader();
+  r.read(1000);
+  r.jump(20000);
+  r.rest();
+  r.w.take(r.top, 1e9);
+  r.w.scroll(1000, 1e9 + 16);
+  expect(r.w.from).toBeNull();
+});
+
+test("the page put somewhere for him (opened at his place, a reflow) is no trip, and the place he left moves with the text", () => {
+  const r = reader();
+  r.put(30000);
+  expect(r.w.from).toBeNull();
+  r.rest();
+  r.jump(1000);
+  r.rest();
+  // The pane narrowed: everything is a tenth further down, the place he left too.
+  r.w.put(1100, 1e6, 33000);
+  r.w.scroll(1100, 1e6 + 16);
+  expect(r.w.from).toBe(33000);
+  expect(r.w.dir(1100)).toBe("down");
+  // Back at the place where it is now, not where it was.
+  r.w.scroll(30000, 2e6);
+  r.w.settle(30000);
+  expect(r.w.from).toBe(33000);
+  r.w.scroll(32900, 3e6);
+  r.w.settle(32900);
+  expect(r.w.from).toBeNull();
+});
+
+test("a page that followed the voice, then scrolled a little by hand, is no trip", () => {
+  const r = reader();
+  r.read(600);
+  // Read aloud: the page is put further on, many times.
+  for (let y = 900; y <= 9000; y += 300) r.put(y);
+  r.rest();
+  r.glide(9200);
+  expect(r.w.from).toBeNull();
+});
