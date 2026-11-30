@@ -157,3 +157,12 @@ The angles still open, and the queue the next pass takes from, are in [codex-cov
 - **A red script per finding, below the screens:** the 11-24 deep scan asked Codex for a reproducing script before a finding counted, and drove core and the CLI instead of pages. 16 of 16 were real, after eighteen UX rounds had ended clean.
 - **Days in a row need one clock:** the 11-25 simulated learners moved days with `page.clock`, which moves the page and not the bridge's `ore`, so no second day's queue was ever checked. Until the bridge takes a date, a multi-day tester can only check what one day shows. Timing every wait on his real library (stopwatch) found what no bug hunt had: the two slow spots are both in his longest book.
 - **Mock limits hide real bugs:** sweep 2 dropped empty AI replies as mock-only, and sweep 6 showed both were real (F329, F330). Prefer real AI or real-shaped faults over the mock's nulls.
+| 11-30 | [real use](2026-11-30-real-use/) bookworm | Codex, test libraries | A long book and its audiobook over several days, highlights before it loads | Mac | 0 (F956 again) | — |
+| 11-30 | [real use](2026-11-30-real-use/) feeder | Codex, test libraries | Feed on Mac and iPhone: follow, Later, mute, unfollow | Mac | 1 (later-no-feeds) | #641 |
+| 11-30 | [real use](2026-11-30-real-use/) tutor | Codex, test libraries | Tutor while reading: Selected chip, chats, citations (canned AI) | Mac | 2 (selected-x-focus, send-while-opening) | #641 |
+| 11-30 | [real use](2026-11-30-real-use/) owner | Codex, test libraries | A week of owning a big library: imports, OPML, Undo | Mac | 2 (lettered-notes, opml-undo-fails) | #641 |
+| 11-30 | [real use](2026-11-30-real-use/) importer | Codex, test libraries | First run on an empty library: every kind of source | Mac | 1 open (podcast-page-speaker) | — |
+| 11-30 | [real use](2026-11-30-real-use/) commuter | Codex, test libraries | Phone-only days on the big library | iPhone | 1 (post-day) | #641 |
+| 11-30 | [real use](2026-11-30-real-use/) tutor-2 | Codex, test libraries | The tutor rerun with real AI (Codex) and moving days | Mac | 1 new (raw-html-link), 1 again | #641 |
+| 11-30 | [real use](2026-11-30-real-use/) owner-2 | Codex, test libraries | The owner rerun with real AI and moving days | Mac | 1 new (audiobook-undo), 1 again | #641 |
+| 11-30 | [real use](2026-11-30-real-use/) diagrammer | Codex, test libraries | Four days thinking in diagrams: source and skill notes, copy, rename, a 728-element map | Mac | 3 (diagram-name-race, diagram-copy fixed; diagram-big-paste open) | #641 |
