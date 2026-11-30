@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { closeFeedPost, feedGroups, markFeedLater, markFeedRead, moveFeed, muteFeedWord, shownPosts, unfollowFeed, type FeedData, type FeedInfo, type FeedPost } from "../src/feed-actions";
+import { closeFeedPost, screenFeedsIo, feedGroups, markFeedLater, markFeedRead, moveFeed, muteFeedWord, shownPosts, unfollowFeed, type FeedData, type FeedInfo, type FeedPost } from "../src/feed-actions";
 import { History } from "../src/history";
 import type { Notify } from "../src/util";
 
@@ -263,6 +263,33 @@ test("leaving a post whose note has not saved keeps its preview for the next lea
   expect(await closeFeedPost(previews, "01B", io)).toBe(false);
   expect(calls).toEqual([]);
   expect(previews.get("01A")).toBe("A post");
+});
+
+test("leaving a post when the close write fails keeps its preview, so the next leave tries again (F-new-feed-close-fail-forgets)", async () => {
+  const { said, notify } = steps();
+  const previews = new Map([["01A", "A post"]]);
+  let fail = true;
+  const io = { notify, settle: async () => true, kept: () => {}, run: async () => { if (fail) throw new Error("The disk is busy."); return { result: "dropped" }; } };
+  expect(await closeFeedPost(previews, "01A", io)).toBe(false);
+  expect(said).toEqual(["error: The disk is busy."]);
+  expect(previews.get("01A")).toBe("A post");
+  fail = false;
+  expect(await closeFeedPost(previews, "01A", io)).toBe(true);
+  expect(previews.size).toBe(0);
+});
+
+test("Move up twice before the screen draws again moves the feed two places (F-new-feed-move-twice)", async () => {
+  const { notify } = steps();
+  const feed = (url: string) => ({ url, title: url, skills: [], followed_at: "2026-11-01" }) as FeedInfo;
+  // A screen: what get() reads is the data as last drawn, and a set lands only when React draws again.
+  const drawn = { current: { feeds: ["A", "B", "C"].map(feed), posts: [] } as FeedData | null };
+  const pending: ((d: FeedData | null) => FeedData | null)[] = [];
+  const writes: string[] = [];
+  const io = screenFeedsIo(drawn, (u) => void pending.push(u), { notify, run: async (...a: string[]) => void writes.push(a.at(-1)!), read: () => {} });
+  const c = drawn.current!.feeds[2]!;
+  await moveFeed(c, -1, io);
+  await moveFeed(c, -1, io);
+  expect(writes.map((w) => JSON.parse(w).join(""))).toEqual(["ACB", "CAB"]);
 });
 
 function feedScreen(data: FeedData) {

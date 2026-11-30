@@ -677,8 +677,15 @@ describe("the Feed on the iPhone (D-new-phone-feed)", () => {
     expect(r.failed).toHaveLength(1);
     expect(r.failed[0]!.error).toContain("HTTP 500");
     expect(r.failed[0]!.error).not.toMatch(/brew|Terminal|yt-dlp/);
-    expect(r.failed[0]!.error).toContain("Your Mac");
+    expect(r.failed[0]!.error).toContain("try again in a moment");
     // Its last posts stay.
     expect(feedView(lib).posts.map((p) => p.title)).toEqual(["Episode 40"]);
+  });
+  test("following a YouTube channel whose feed server fails, on the phone, says to try again, never that a Mac reads it (F-new-phone-yt-feed-mac)", async () => {
+    globalThis.fetch = (async () => new Response("nope", { status: 500 })) as unknown as typeof fetch;
+    const lib = await tempLibrary();
+    const err = await asPhone(() => followFeed(lib, "https://www.youtube.com/feeds/videos.xml?channel_id=UC123")).catch((e: Error) => e);
+    expect(String(err)).toContain("try again in a moment");
+    expect(String(err)).not.toMatch(/Mac|yt-dlp/);
   });
 });

@@ -237,11 +237,11 @@ type Read = { url: string; title: string; site?: string; posts: Omit<Post, "feed
 
 /** A YouTube channel's newest videos through yt-dlp, with the dates YouTube shows ("2 days ago"). */
 async function channelVideos(feedUrl: string, why: string): Promise<Read> {
-  // The iPhone runs no tools (`ORE_NO_TOOLS`): the channel keeps the videos it last read, and says what he can do there.
-  if (process.env.ORE_NO_TOOLS) throw new Error(`${why} YouTube’s feeds often fail for a while: try again in a moment. Your Mac reads the channel another way meanwhile.`);
   const { ytDlp } = await import("./ingest/youtube.ts");
   const bin = ytDlp();
   const channel = YT_FEED.exec(feedUrl)![1]!;
+  // Where Ore runs no tools (`ORE_NO_TOOLS`: the iPhone) installing one is no step he can take; a channel he follows keeps the videos it last read.
+  if (!bin && process.env.ORE_NO_TOOLS) throw new Error(`${why} YouTube’s feeds often fail for a while: try again in a moment.`);
   if (!bin) throw new Error(`${why} Installing yt-dlp lets Ore read the channel another way: run \`brew install yt-dlp\` in Terminal, then try again.`);
   const page = `https://www.youtube.com/channel/${channel}/videos`;
   const proc = Bun.spawn([bin, "-J", "--flat-playlist", "--playlist-end", "15", "--no-warnings", "--extractor-args", "youtubetab:approximate_date", page], { stdout: "pipe", stderr: "pipe" });

@@ -14,7 +14,7 @@ import { Hint } from "./Hint";
 import { inTextField, is, keepKeysIn, label, useKeymap } from "./keys";
 import { MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { change } from "./change";
-import { arrangeFeeds, feedGroups, feedIsStale, FEED_VIEWS as VIEWS, markFeedLater, markFeedRead, moveFeed, postDay as when, muteFeedWord, shownPosts, unfollowFeed, type FeedData, type FeedInfo, type FeedPost, type FeedShow as Show, type FeedViewId as View } from "./feed-actions";
+import { arrangeFeeds, screenFeedsIo, feedGroups, feedIsStale, FEED_VIEWS as VIEWS, markFeedLater, markFeedRead, moveFeed, postDay as when, muteFeedWord, shownPosts, unfollowFeed, type FeedData, type FeedInfo, type FeedPost, type FeedShow as Show, type FeedViewId as View } from "./feed-actions";
 import { ore, opt, type Skill } from "./ore";
 import { SkillChips, SkillPicker, unfile } from "./Skills";
 import { errorText, load, save, singleFlight, typedLast, useLibraryChanges, type Notify } from "./util";
@@ -195,7 +195,7 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
   // The feeds' own changes are written once for the Mac and the iPhone (feed-actions.ts).
   const dataNow = useRef(data);
   dataNow.current = data;
-  const feedsIo = { notify, run: ore, get: () => dataNow.current, set: (update: (d: FeedData) => FeedData) => setData((d) => d && update(d)), read: () => void read() };
+  const feedsIo = screenFeedsIo(dataNow, setData, { notify, run: ore, read: () => void read() });
   const unfollow = (f: FeedInfo) => unfollowFeed(f, feedsIo);
   const arrange = (next: FeedInfo[]) => arrangeFeeds(next, feedsIo);
   const move = (f: FeedInfo, by: -1 | 1) => void moveFeed(f, by, feedsIo);

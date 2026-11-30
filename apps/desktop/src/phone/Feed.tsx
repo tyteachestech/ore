@@ -6,7 +6,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 import { citeSources, copyCited } from "../cite";
 import { PostThumb } from "../Feed";
-import { FEED_VIEWS, feedGroups, feedIsStale, markFeedLater, markFeedRead, moveFeed, muteFeedWord, postDay, shownPosts, unfollowFeed, type FeedData, type FeedInfo, type FeedPost, type FeedShow, type FeedViewId } from "../feed-actions";
+import { FEED_VIEWS, screenFeedsIo, feedGroups, feedIsStale, markFeedLater, markFeedRead, moveFeed, muteFeedWord, postDay, shownPosts, unfollowFeed, type FeedData, type FeedInfo, type FeedPost, type FeedShow, type FeedViewId } from "../feed-actions";
 import { Plus } from "../icons";
 import { MoreButton, WithMenu, type MenuAction } from "../Menu";
 import { ore } from "../ore";
@@ -167,7 +167,7 @@ export function PhoneFeed({ tick, notify, onOpen, onFollow, refresh }: { tick: n
   const groups = useMemo(() => feedGroups(feeds, shown), [feeds, shown]);
 
   const marks = { notify, run: ore, show: (update: (posts: FeedPost[]) => FeedPost[]) => setData((d) => d && { ...d, posts: update(d.posts) }) };
-  const feedsIo = { notify, run: ore, get: () => dataNow.current, set: (update: (d: FeedData) => FeedData) => setData((d) => d && update(d)), read: () => void read() };
+  const feedsIo = screenFeedsIo(dataNow, setData, { notify, run: ore, read: () => void read() });
   // A feed's muted words, as the Mac's Feed keeps them: each step touches only its own word (`muteFeedWord`), and
   // the list as the screen has it is held here by feed, so a write reads it before React has drawn it.
   const muteNow = useRef(new Map<string, string[]>());
@@ -240,6 +240,8 @@ export function PhoneFeed({ tick, notify, onOpen, onFollow, refresh }: { tick: n
     </p>
   );
   const muted = muting ? feeds.find((f) => f.url === muting) : undefined;
+  // Its feed went (unfollowed here or on the Mac): the sheet goes with it, and an Undo never brings it back unasked.
+  if (muting && data && !muted) setMuting(null);
 
   return (
     <div className="phone-sources phone-feed" ref={page}>

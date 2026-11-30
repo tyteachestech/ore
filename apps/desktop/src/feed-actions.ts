@@ -138,6 +138,8 @@ export async function closeFeedPost(previews: Map<string, string>, id: string, i
     }
     return true;
   } catch (e) {
+    // Still a preview: the next leave tries again, as one whose note has not saved does.
+    previews.set(id, title);
     io.notify(errorText(e), "error");
     return false;
   }
@@ -165,6 +167,19 @@ export function unfollowFeed(f: FeedInfo, io: FeedsIo): Promise<boolean> {
     write: async (on) => (on ? (was = (await io.run("feed", "unfollow", f.url)) as { feed: FeedInfo; at: number }) : was && io.run("feed", "restore", JSON.stringify(was.feed), "--at", String(was.at))),
     settled: io.read,
   });
+}
+
+/** A screen's FeedsIo. A change shows in what get() reads at once, before React draws it, so a second step
+ *  pressed before the next draw starts from the first (Move up twice moves two places). */
+export function screenFeedsIo(now: { current: FeedData | null }, setData: (update: (d: FeedData | null) => FeedData | null) => void, io: Pick<FeedsIo, "notify" | "run" | "read">): FeedsIo {
+  return {
+    ...io,
+    get: () => now.current,
+    set: (update) => {
+      if (now.current) now.current = update(now.current);
+      setData((d) => d && update(d));
+    },
+  };
 }
 
 /** The feeds in a new order (By feed), saved whole. */
