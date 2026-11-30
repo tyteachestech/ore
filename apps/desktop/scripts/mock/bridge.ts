@@ -55,7 +55,9 @@ async function answer(req: Request): Promise<Response> {
       return new Response(JSON.stringify(null), { headers: h });
     }
     // No background enrichment unless ORE_MOCK_ENRICH=1: `ore add` would start the real claude or codex CLI and spend real usage.
-    const env = { ...process.env, ORE_NO_ENRICH: process.env.ORE_MOCK_ENRICH ? "" : "1", ...(Math.abs(gap) > 60_000 && { ORE_CLOCK_OFFSET_MS: String(gap) }) };
+    // Real AI is ChatGPT (codex) unless ORE_AI names one (Tyler, 2026-11-30): a run on the bridge tests the app, not
+    // which AI answers, and a seeded library's `ai:` would leave it on claude.
+    const env = { ...process.env, ORE_NO_ENRICH: process.env.ORE_MOCK_ENRICH ? "" : "1", ORE_AI: process.env.ORE_AI || "codex", ...(Math.abs(gap) > 60_000 && { ORE_CLOCK_OFFSET_MS: String(gap) }) };
     const p = Bun.spawn([...RUN, ...args, "--json"], { env, stdin: stdin == null ? "ignore" : new TextEncoder().encode(stdin), stdout: "pipe", stderr: "pipe" });
     if (job) jobs.set(job, p);
     const [out, err, code] = [await new Response(p.stdout).text(), await new Response(p.stderr).text(), await p.exited];
