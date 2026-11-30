@@ -265,10 +265,10 @@ export type Parts = { files: { file: string; at: number }[]; length: number };
 /** The part playing at `t` on the timeline. */
 export const partAt = (parts: Parts, t: number) => Math.max(0, parts.files.findLastIndex((f) => f.at <= t));
 /** Where the timeline is when part `n` is `local` seconds in. A part's file runs past its words (closing music,
- *  silence): the clock waits just short of the next part until the file ends. */
+ *  silence): the clock waits just short of the next part until the file ends, and the last at the book's length. */
 export const lineTime = (parts: Parts, n: number, local: number) => {
-  const next = parts.files[n + 1]?.at ?? Infinity;
-  return Math.min(parts.files[n]!.at + local, next - 0.01);
+  const next = parts.files[n + 1];
+  return Math.min(parts.files[n]!.at + local, next ? next.at - 0.01 : parts.length);
 };
 
 /** A kept podcast or recording (D167): the same player as a video's, on the Mac's own audio element, so the
@@ -298,72 +298,85 @@ export function useAudio(file: string | undefined, id: string, parts?: Parts): P
    *  so the part after one that ended plays without a new click: WebKit lets a started element go on). */
   const now = useRef<(() => number) | null>(null);
   const go = useRef<((t: number) => void) | null>(null);
+  /** A book's part on its way in: where on the line it starts, and whether it plays once read (the part before
+   *  ended, a seek into another). Until then the clock reads `to`, and Play and Pause set `play`: the element
+   *  itself is paused while it loads. */
+  const coming = useRef<{ to: number; play: boolean } | null>(null);
   useEffect(() => {
     if (!file) return;
     moved.current = false;
+    coming.current = null;
+    // His place as last saved: on Try again that is where the part that failed left him, not where he opened it.
+    const from = Math.max(0, Math.floor(Number(load(posKey)) || 0));
     setReady(false);
     setError(null); // another file (an episode's kept audio after its address failed) starts clean
     const url = (f: string) => (/^(https?:|data:|blob:)/i.test(f) ? f : convertFileSrc(f));
-    // The part playing, and where the part coming in starts and whether it plays at once (the one before ended,
-    // a seek into another): until its file is read, the clock reads `to`.
-    let n = line.current ? partAt(line.current, start) : 0;
-    let coming: { to: number; play: boolean } | null = null;
+    let n = line.current ? partAt(line.current, from) : 0;
     const off = () => line.current?.files[n]?.at ?? 0;
     const a = new Audio(url(line.current?.files[n]?.file ?? file));
     a.preload = "metadata";
-    a.playbackRate = savedRate();
+    // The default too: loading a book's next part puts the speed back to it.
+    a.playbackRate = a.defaultPlaybackRate = savedRate();
     el.current = a;
     const total = () => line.current?.length ?? (a.duration || 0);
     const last = () => !line.current || n >= line.current.files.length - 1;
     // Only once the file is read: before then currentTime is 0, not where he stopped.
     let loaded = false;
-    now.current = () => (coming ? coming.to : !(a.duration || moved.current) ? start : line.current ? lineTime(line.current, n, a.currentTime) : a.currentTime);
+    now.current = () => (coming.current ? coming.current.to : !(a.duration || moved.current) ? from : line.current ? lineTime(line.current, n, a.currentTime) : a.currentTime);
     const persist = () => loaded && save(posKey, String(resumeAt(now.current!(), total(), a.ended && last())));
+    // A file that never comes (a stalled disk or address, a part not yet synced) says so after a video's wait,
+    // with Try again (Codex sweep 5).
+    let late: ReturnType<typeof setTimeout> | undefined;
+    const wait = () => {
+      clearTimeout(late);
+      late = setTimeout(() => (!loaded || coming.current) && (setPlaying(false), setError((e) => e ?? -3)), LOAD_WAIT);
+    };
     const part = (k: number, to: number, play: boolean) => {
       n = k;
-      coming = { to, play };
+      coming.current = { to, play };
       a.src = url(line.current!.files[k]!.file);
-      a.playbackRate = savedRate();
       a.load();
+      wait();
     };
     go.current = (t: number) => {
       const all = line.current;
       const to = Math.max(0, all ? Math.min(t, all.length) : Math.min(t, a.duration || t));
       setElapsed(Math.floor(to));
-      if (all && (coming || partAt(all, to) !== n)) part(partAt(all, to), to, coming ? coming.play : !a.paused);
+      if (all && (coming.current || partAt(all, to) !== n)) part(partAt(all, to), to, coming.current ? coming.current.play : !a.paused);
       else a.currentTime = to - off();
       if (all || a.duration) save(posKey, String(resumeAt(to, total(), false)));
     };
     const on: Record<string, () => void> = {
       loadedmetadata: () => {
         setDuration(total());
-        const local = coming ? coming.to - off() : start && !moved.current ? start - off() : 0;
-        const play = coming?.play;
+        const local = coming.current ? coming.current.to - off() : from && !moved.current ? from - off() : 0;
+        const play = coming.current?.play;
         if (local > 0 && local < a.duration) a.currentTime = local;
-        coming = null;
+        coming.current = null;
         loaded = true;
         setReady(true);
         setError((e) => (e === -3 ? null : e));
         if (play) void a.play().catch(() => setPlaying(false));
       },
       play: () => (setPlaying(true), setStarted(true), setEnded(false)),
-      // Not between a book's parts: the next one is on its way, and the player never says it stopped.
-      pause: () => !coming && (setPlaying(false), persist()),
+      // Not between a book's parts (a file that plays out says it paused, then that it ended): the next one is on
+      // its way, and the player never says it stopped.
+      pause: () => !coming.current && !(a.ended && !last()) && (setPlaying(false), persist()),
       ended: () => {
         if (!last()) return part(n + 1, line.current!.files[n + 1]!.at, true);
         setPlaying(false);
         setEnded(true);
         persist();
       },
-      timeupdate: () => !coming && setElapsed(Math.floor(now.current!())),
+      timeupdate: () => !coming.current && setElapsed(Math.floor(now.current!())),
       ratechange: () => setRateState(a.playbackRate),
-      error: () => (setError(-2), setPlaying(false)),
+      // A part that can't be read: his place is kept for Try again.
+      error: () => (setError(-2), setPlaying(false), persist()),
     };
     for (const [k, f] of Object.entries(on)) a.addEventListener(k, f);
     // As a video's: saved every few seconds while it plays, so a quit or crash keeps the place.
     const every = setInterval(() => !a.paused && persist(), 5000);
-    // A file that never comes (a stalled disk or address) says so after a video's wait, with Try again (Codex sweep 5).
-    const late = setTimeout(() => !loaded && setError((e) => e ?? -3), LOAD_WAIT);
+    wait();
     return () => {
       clearInterval(every);
       clearTimeout(late);
@@ -372,7 +385,8 @@ export function useAudio(file: string | undefined, id: string, parts?: Parts): P
       for (const [k, f] of Object.entries(on)) a.removeEventListener(k, f);
       // A file still on its way is let go (after its listeners, so the abort says nothing), so Try again's new
       // element isn't one of two waiting on it.
-      if (!loaded || coming) (a.removeAttribute("src"), a.load());
+      if (!loaded || coming.current) (a.removeAttribute("src"), a.load());
+      coming.current = null;
       el.current = null;
       now.current = go.current = null;
     };
@@ -380,8 +394,14 @@ export function useAudio(file: string | undefined, id: string, parts?: Parts): P
   const retry = useCallback(() => setAttempt((x) => x + 1), []);
   // Before the file is read (and no stamp moved it), it is at the saved place, though currentTime says 0.
   const time = useCallback(() => now.current?.() ?? start, [start]);
-  const play = useCallback(() => void el.current?.play().catch(() => {}), []);
-  const toggle = useCallback(() => (el.current?.paused ? play() : el.current?.pause()), [play]);
+  const press = (on: (was: boolean) => boolean) => {
+    const c = coming.current;
+    if (c) return void ((c.play = on(c.play)), setPlaying(c.play));
+    const a = el.current;
+    if (a) on(!a.paused) ? void a.play().catch(() => {}) : a.pause();
+  };
+  const play = useCallback(() => press(() => true), []);
+  const toggle = useCallback(() => press((was) => !was), []);
   const seek = useCallback((t: number) => {
     if (!go.current) return;
     moved.current = true;
@@ -392,7 +412,7 @@ export function useAudio(file: string | undefined, id: string, parts?: Parts): P
   const skip = useCallback((by: number) => seek(time() + by), [seek, time]);
   const setRate = useCallback((r: number) => {
     const next = clampRate(r);
-    if (el.current) el.current.playbackRate = next;
+    if (el.current) el.current.playbackRate = el.current.defaultPlaybackRate = next;
     setRateState(next);
     save(RATE_KEY, String(next));
   }, []);

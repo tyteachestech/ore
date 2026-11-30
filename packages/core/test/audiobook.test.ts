@@ -219,6 +219,20 @@ describe("attachAudiobook", () => {
     };
     const ours = (dir: string) => readdirSync(dir).filter((f) => f.startsWith("audiobook")).sort();
 
+    test("discs in folders of their own read disc by disc, and a file given twice is one part", async () => {
+      const { lib, id } = await book();
+      process.env.ORE_TRANSCRIBE = standParts({ "01.mp3": ONE, "02.mp3": TWO }).bin;
+      const root = mkdtempSync(join(tmpdir(), "ore-discs-"));
+      for (const [disc, n, byte] of [["Disc 1", "01", 1], ["Disc 1", "02", 2], ["Disc 2", "01", 3]] as const) {
+        mkdirSync(join(root, disc), { recursive: true });
+        writeFileSync(join(root, disc, `${n}.mp3`), new Uint8Array(512 * byte).fill(byte));
+      }
+      const r = await attachAudiobook(lib, id, [join(root, "Disc 2"), join(root, "Disc 1"), join(root, "Disc 1", "02.mp3")]);
+      expect(r.parts).toBe(3);
+      const dir = findItem(lib, id).dir;
+      expect(["01", "02", "03"].map((n) => readFileSync(join(dir, `audiobook-${n}.mp3`))[0])).toEqual([1, 2, 3]);
+    });
+
     test("a folder of parts plays as one book: the parts in their order, each word timed on one timeline", async () => {
       const { lib, id } = await book();
       process.env.ORE_TRANSCRIBE = standParts({ "The Harbour - 2.mp3": ONE, "The Harbour - 10.mp3": TWO }).bin;

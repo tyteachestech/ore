@@ -1,5 +1,5 @@
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
-import { basename, extname, join } from "node:path";
+import { basename, extname, join, resolve } from "node:path";
 import { sha256, writeAtomic } from "./fsutil.ts";
 import { AUDIO_TYPES, canTranscribe, PASTE_STEP, transcribeFile, VIDEO_TYPES } from "./ingest/audio.ts";
 import { vttWords } from "./ingest/youtube.ts";
@@ -197,7 +197,7 @@ export function audiobookWords(item: Item, lib?: Library): BookAudio | null {
 const removedDir = (lib: Library, id: string) => join(lib.root, ".ore", "audiobooks", id);
 const ours = (dir: string) => readdirSync(dir).filter((f) => /^audiobook(-\d+)?\./.test(f));
 
-/** The sound files an audiobook is given as, in reading order: one file, several, or a folder of them ("Book - 02.mp3"
+/** The sound files an audiobook is given as, in reading order: one file, several, or folders of them ("Book - 02.mp3"
  *  before "Book - 10.mp3"; a cover, a cue sheet and the book's PDF beside them are passed over). */
 function recordings(from: string | string[]): string[] {
   const sound = (f: string) => AUDIOBOOK_TYPES.includes(extname(f).slice(1).toLowerCase());
@@ -211,7 +211,8 @@ function recordings(from: string | string[]): string[] {
   });
   if (!files.every(sound)) throw new Error("An audiobook is sound files: m4b, m4a, mp3, wav, aac, aiff or flac. Audible’s own .aax files are locked and can’t be read.");
   const order = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
-  return files.sort((a, b) => order.compare(basename(a), basename(b)));
+  // By the whole path: discs in folders of their own read disc by disc. A file given twice is one part.
+  return [...new Set(files.map((f) => resolve(f)))].sort(order.compare);
 }
 
 /** Attaches a recording of a source being read aloud (an audiobook of its EPUB), in one file or many: the Mac
@@ -250,12 +251,19 @@ export async function attachAudiobook(lib: Library, ref: string, from: string | 
   const coming = files.map((f, i) => ({ part: join(item.dir, `incoming-${name(i)}.${extname(f).slice(1).toLowerCase()}.part`), to: `${name(i)}.${extname(f).slice(1).toLowerCase()}` }));
   try {
     for (const [i, c] of coming.entries()) copyFileSync(files[i]!, c.part);
-    removeAudiobook(lib, item.meta.id);
-    for (const c of coming) renameSync(c.part, join(item.dir, c.to));
+    const had = removeAudiobook(lib, item.meta.id);
+    try {
+      for (const c of coming) renameSync(c.part, join(item.dir, c.to));
+      for (const [i, vtt] of vtts.entries()) writeAtomic(join(item.dir, `${name(i)}.vtt`), vtt);
+    } catch (e) {
+      // Half a book in place is no book: what came in goes, and the one he had comes back.
+      for (const f of ours(item.dir)) rmSync(join(item.dir, f), { force: true });
+      if (had) restoreAudiobook(lib, item.meta.id);
+      throw e;
+    }
   } finally {
     for (const c of coming) rmSync(c.part, { force: true });
   }
-  for (const [i, vtt] of vtts.entries()) writeAtomic(join(item.dir, `${name(i)}.vtt`), vtt);
   rmSync(hearing, { recursive: true, force: true });
   return { id: item.meta.id, title: item.meta.title, matched, heard: share, parts: files.length };
 }
