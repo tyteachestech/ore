@@ -36,3 +36,10 @@ test("a video that needs a sign-in says so and what he can do, never the downloa
   // Anything else keeps its reason and the upgrade step, which is what fixes a site that changed.
   expect(videoError("ERROR: [youtube] abc: Video unavailable")).toBe("Couldn’t get that video: [youtube] abc: Video unavailable. Check the link; if it plays in the browser, run `brew upgrade yt-dlp` and try again.");
 });
+
+test("YouTube's bot check is not called a sign-in: it says to try again shortly", async () => {
+  const { videoError } = await import("../src/ingest/youtube.ts");
+  const said = videoError("ERROR: [youtube] abc: Sign in to confirm you’re not a bot. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ");
+  expect(said).toContain("Try again in a few minutes");
+  expect(said).not.toMatch(/needs a sign-in|--cookies/);
+});

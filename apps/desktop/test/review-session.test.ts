@@ -447,6 +447,36 @@ test("the rating that ends a session never shows the next exercise first: the qu
   expect(on.ids()![0]).toBe("b");
 });
 
+test("a queue held by the rating that ended the session is dropped when that rating is taken back: the next rating's own queue shows, its miss coming back", async () => {
+  const q = await open({ today: today({ goal_ms: 3000 }), quick: true });
+  q.s.clock(5000);
+  await q.rate("a");
+  await tick();
+  expect(q.s.end).not.toBeNull();
+  await q.steps[0]!.undo!();
+  expect(q.ids()).toEqual(["a", "b", "c"]);
+  // Rated again, faster and as a miss: the goal stays open, and the miss is due again in this session.
+  q.s.clock(1000);
+  await q.rate("a", 1);
+  await tick();
+  expect(q.s.end).toBeNull();
+  expect(q.ids()).toContain("a");
+  expect(q.ids()[0]).not.toBe("a");
+});
+
+test("Leave pressed while a rating saves is let go when that save fails: the exercise stays, to rate again", async () => {
+  const t = await open({ slow: ["review"] });
+  const rating = t.s.rate({ card: card("a"), rating: 3, answer: "", grade: null, inHead: false, noteSeen: true, saved: () => {} });
+  await tick();
+  await t.s.finish(false);
+  t.waiting[0]!.fail("The library is locked.");
+  await rating;
+  await tick();
+  expect(t.wrote("session end")).toEqual([]);
+  expect(t.closed).toBe(0);
+  expect(t.ids()).toEqual(["a", "b", "c"]);
+});
+
 test("a two-minute session ends itself at the rating that passes two minutes, after one likely recall if that was a miss (D365)", async () => {
   const t = await open({ queue: [due("a"), due("b"), due("c"), due("d")] });
   t.s.short = 120_000;

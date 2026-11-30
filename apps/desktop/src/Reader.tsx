@@ -3883,7 +3883,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       rectOf={(id) => rangeOf(id)?.getBoundingClientRect()}
       onOpen={(intent) => {
         if (popup) closePopup();
-        setOpenGroup((u) => ({ group: intent, n: (u?.n ?? 0) + 1 }));
+        if (intent) setOpenGroup((u) => ({ group: intent, n: (u?.n ?? 0) + 1 }));
         p.onShowSide("questions", true);
       }}
       fit={fit}
@@ -4567,6 +4567,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
                 actions={highlightActions}
                 filter={sideFilter}
                 unfold={openGroup}
+                onUnfolded={() => setOpenGroup(null)}
                 questions={
                   <QuestionsPanel
                     item={doc.id}
@@ -4783,8 +4784,8 @@ function Prequestions({ doc, waiting, onRetry, notify, ask, onKept }: {
   /** Enter, ? or Esc already settled the line: the blur their focus move causes stores nothing more. */
   const settled = useRef(false);
   const store = (i: number, text: string) => {
-    settled.current = true;
     if (!keep(i, text)) return;
+    settled.current = true;
     const next = qs.findIndex((_, j) => j > i && !vals[j]);
     focusLine.current = next >= 0;
     setAt(next);
@@ -4840,7 +4841,7 @@ function Prequestions({ doc, waiting, onRetry, notify, ask, onKept }: {
                     value={vals[i] ?? ""}
                     placeholder="Your best guess, or ? for no idea"
                     aria-label={q.q}
-                    onChange={(e) => edit(i, e.target.value)}
+                    onChange={(e) => ((settled.current = false), edit(i, e.target.value))}
                     onFocus={() => (settled.current = false)}
                     // A click away stores the guess, as Enter does (D211): typed last and left for the text, it was
                     // only a draft, gone in a day and never compared at Finish (F-new-prequestion-click-away).

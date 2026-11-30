@@ -1159,6 +1159,11 @@ export function PhoneApp() {
   // A skill gone from the library (deleted on the Mac) closes its page and note, as a gone source does.
   const skillGone = loaded && !!skill && !skillOf;
   useEffect(() => void (skillGone && (setSkill(null), setSkillNote(false))), [skillGone]);
+  // However a source was left (Back, archived or deleted from its menu, an error's way out): no note waits behind
+  // the next one he opens.
+  useEffect(() => {
+    if (!openId) (backTo.current = []), (backToSkillNote.current = null);
+  }, [openId]);
   // A course archived or gone (on the Mac) closes its screen.
   const courseGone = loaded && !!course && !courseOf.length;
   useEffect(() => void (courseGone && setCourse(null)), [courseGone]);

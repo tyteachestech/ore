@@ -37,7 +37,8 @@ type Props = {
   /** Where a highlight sits on screen, for the fly-in. */
   rectOf: (id: string) => DOMRect | undefined;
   /** A chip: the Collected tab of the side panel, at that type's group. */
-  onOpen: (intent: Intent) => void;
+  /** The type whose count he pressed; none for the one count that stands for them all. */
+  onOpen: (intent?: Intent) => void;
   /** How much of it fits in the toolbar: a chip per type, one chip for all (as on the phone), or none. */
   fit?: Fit;
 };
@@ -127,7 +128,7 @@ export function Collected({ anns, ready, rectOf, onOpen, fit = "all" }: Props) {
           ref={(el) => INTENTS.forEach((i) => void (el ? chips.current.set(i, el) : chips.current.delete(i)))}
           className={`collected-chip all${pop ? " pop" : ""}`}
           aria-label={`${total} collected`}
-          onClick={() => onOpen(shown[0]!)}
+          onClick={() => onOpen()}
         >
           {pop && <span className="plus" aria-hidden="true">+1</span>}
           Collected {total}
@@ -163,7 +164,7 @@ export function Collected({ anns, ready, rectOf, onOpen, fit = "all" }: Props) {
 /** The side panel's Collected tab (Tyler, 2026-10-29): his cards, then his questions, then his keeps, each
  *  a collapsible group in reading order. A row opens its passage; + on Cards adds one where he is ("Card
  *  here"): a line he types, drafted from the whole source. */
-export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk, takeAddFocus, onAdd, onJump, onAsk, questions, actions, filter, unfold }: {
+export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk, takeAddFocus, onAdd, onJump, onAsk, questions, actions, filter, unfold, onUnfolded }: {
   anns: Annotation[];
   /** A video source: the time each highlight is spoken, for the row's right edge. */
   timeOf?: (a: Annotation) => string | null;
@@ -187,6 +188,8 @@ export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk,
   filter?: string;
   /** The count he pressed in the top bar: its group opens, since one click opens what it shows (`n` bumps per press). */
   unfold?: { group: string; n: number } | null;
+  /** The ask is used up: the panel coming back later (another tab and back) must not unfold a group he shut since. */
+  onUnfolded?: () => void;
 }) {
   // A row's passage as the page shows it, worked out once per passage, not on every render.
   const shownText = useRef(new Map<string, string>());
@@ -213,6 +216,7 @@ export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk,
       save("ore.collected.shut", [...next].join(","));
       return next;
     });
+    onUnfolded?.();
   }, [unfold?.n]); // eslint-disable-line react-hooks/exhaustive-deps
   const find = filter?.trim() ?? "";
   // Filtered, rows keep reading order: a passage has no title to rank by.

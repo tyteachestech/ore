@@ -573,6 +573,8 @@ export class ReviewSession<S> {
         if (this.queue?.[0]?.id === card.id) this.setQueue(afterAnswer(this.queue, false));
       } else this.screen.notify(errorText(e), "error");
     } finally {
+      // A Leave pressed during a save that failed is let go: the exercise stays up with its error, to rate again.
+      if (!saved) this.leaving = null;
       this.setBusy(false);
     }
     // The mole's goal note stays until the next rating; one still waiting behind a moment (a gem cut by the
@@ -662,7 +664,11 @@ export class ReviewSession<S> {
     // on screen while the ending is fetched: moved on, the next question showed for most of a second and was then
     // taken away. `moveOn` shows it after all if the session goes on.
     if (this.endsHere()) this.held = next;
-    else this.setQueue(next);
+    else {
+      // One held by a rating since taken back (Undo on the end screen) is stale: never shown over this one.
+      this.held = undefined;
+      this.setQueue(next);
+    }
   }
   /** The queue after a rating that looked like the session's last, not yet shown. */
   private held: DueEntry[] | null | undefined;
