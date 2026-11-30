@@ -22,7 +22,7 @@ function review(scope: Record<string, unknown> = {}) {
   return callback("Review", "keyRef.current = ", ";\n  useEffect", {
     paused: false, under: false, root: { current: surface }, document: { body: surface, querySelectorAll: () => [] },
     is, inTextField, reviewDigit, s: { busy: false }, phase: "checked", asking: false, end: null, quick: false,
-    card: { id: "A", kind: "card" }, shownAnswerAt: { current: Date.now() - 1000 }, suggested: 3, PHONE: false, passage: null,
+    card: { id: "A", kind: "card" }, shownAnswerAt: { current: Date.now() - 1000 }, lastKey: { current: "" }, suggested: 3, PHONE: false, passage: null,
     ...scope,
   });
 }
@@ -90,7 +90,12 @@ describe("KEYS-03 modified Review shortcuts", () => {
     const on = review(scope);
     on(event("e", { code: "KeyE", metaKey: true, target: { tagName: "TEXTAREA" } }));
     on(event("e", { code: "KeyE", metaKey: true, repeat: true, target: surface }));
-    review({ ...scope, shownAnswerAt: { current: Date.now() } })(event("e", { code: "KeyE", metaKey: true, target: surface }));
+    // Right after the answer shows, the key that showed it is let go once more; another key acts (F-new-fast-rating-key).
+    review({ ...scope, shownAnswerAt: { current: Date.now() }, lastKey: { current: "e" } })(event("e", { code: "KeyE", metaKey: true, target: surface }));
+    expect(edits).toBe(0);
+    review({ ...scope, shownAnswerAt: { current: Date.now() }, lastKey: { current: "Backspace" } })(event("1", { code: "Digit1", target: surface }));
+    expect(ratings).toBe(1);
+    ratings = 0;
     for (const flag of ["metaKey", "ctrlKey", "altKey"]) {
       on(event("3", { code: "Digit3", [flag]: true, target: surface }));
       on(event("Enter", { [flag]: true, target: surface }));
