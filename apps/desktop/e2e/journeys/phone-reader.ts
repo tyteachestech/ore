@@ -1234,7 +1234,7 @@ journey("phone: Back from a note's link returns to that note, and a Linked from 
   await page.locator(".mynotes").filter({ hasText: "Bus link:" }).waitFor();
 }, "phone");
 
-journey("phone: a part's notes sit under one shut Notes row a finger can hit; a tap on a mark shows its note where he reads (D380)", async (page) => {
+journey("phone: a part's notes sit under one shut Notes row a finger can hit; a tap on a mark shows its note where he reads (D383)", async (page) => {
   await phoneWith(page, async () => {
     const file = await textFile("noted.md", NOTED_TEXT);
     const r = JSON.parse(await $`bun ${join(import.meta.dir, "../../../../packages/cli/src/ore.ts")} add ${file} --no-enrich --json`.env({ ...process.env, ORE_LIBRARY: PHONE_LIB, ORE_NO_ENRICH: "1" }).text()) as { path: string };

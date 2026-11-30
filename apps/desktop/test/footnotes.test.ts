@@ -57,7 +57,7 @@ test("the rendered text still lines up with the source, so highlights across a m
   expect(strip(indexText(root as unknown as HTMLElement).chars)).toBe(strip(sourceSkeleton(md).chars));
 });
 
-// A chapter's notes fold under one row (D380): `noteRuns` says which lines are a run of notes,
+// A chapter's notes fold under one row (D383): `noteRuns` says which lines are a run of notes,
 // `rehypeNotes` gathers the blocks on those lines into one section, and a slice never ends inside a run.
 const { noteRuns, rehypeNotes } = await import("../src/text");
 
