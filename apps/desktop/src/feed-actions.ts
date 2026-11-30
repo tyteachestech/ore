@@ -104,11 +104,12 @@ export const PER_GROUP = 5;
 export const FEED_STALE_MS = 30 * 60_000;
 export const feedIsStale = (d: FeedData, now = Date.now()) => d.feeds.some((f) => !f.checked_at || now - Date.parse(f.checked_at) > FEED_STALE_MS);
 
-/** A post's day, as its row says it. */
-export const postDay = (iso?: string) => {
+/** A post's day, as its row says it: calendar days where he is, so last night's post is Yesterday this morning (F-new-post-day). */
+export const postDay = (iso?: string, now = Date.now()) => {
   if (!iso) return "";
   const d = new Date(iso);
-  const days = Math.floor((Date.now() - d.getTime()) / 86400_000);
+  const day = (t: Date) => Date.UTC(t.getFullYear(), t.getMonth(), t.getDate()) / 86400_000;
+  const days = day(new Date(now)) - day(d);
   if (days < 1) return "Today";
   if (days < 2) return "Yesterday";
   return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });

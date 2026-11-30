@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { closeFeedPost, screenFeedsIo, feedGroups, markFeedLater, markFeedRead, moveFeed, muteFeedWord, shownPosts, unfollowFeed, type FeedData, type FeedInfo, type FeedPost } from "../src/feed-actions";
+import { closeFeedPost, postDay, screenFeedsIo, feedGroups, markFeedLater, markFeedRead, moveFeed, muteFeedWord, shownPosts, unfollowFeed, type FeedData, type FeedInfo, type FeedPost } from "../src/feed-actions";
 import { History } from "../src/history";
 import type { Notify } from "../src/util";
 
@@ -328,4 +328,14 @@ test("a feed moved up is saved as the feeds' whole order, with Undo", async () =
   // The first feed has nowhere to go up to.
   await moveFeed(f.data().feeds[0]!, -1, f.io);
   expect(f.calls).toHaveLength(2);
+});
+
+// A post's day is its calendar day where he is, not hours since: a post from last night is Yesterday this morning (F-new-post-day).
+test("a post's day counts calendar days, not 24-hour spans (F-new-post-day)", () => {
+  const now = new Date(2026, 10, 30, 8, 0); // Nov 30, 08:00 local
+  const at = (d: number, h: number) => new Date(2026, 10, d, h, 0).toISOString();
+  expect(postDay(at(30, 7), now.getTime())).toBe("Today");
+  expect(postDay(at(29, 23), now.getTime())).toBe("Yesterday");
+  expect(postDay(at(29, 9), now.getTime())).toBe("Yesterday");
+  expect(postDay(at(28, 22), now.getTime())).not.toMatch(/Today|Yesterday/);
 });
