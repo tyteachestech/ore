@@ -516,6 +516,76 @@ journey("reader: the outline opens after a short rest, and ⌘[ after an outline
   await until("then ⌘[ leaves the source, as before", async () => !(await page.locator(".doc").isVisible()));
 });
 
+journey("reader: after a jump or a long scroll a chip goes back to where he was, by a click or ⌘[; it goes once he is back himself or reads on (D375)", async (page) => {
+  const part = (n: number) => `## Part ${n}\n\n` + `Part ${n} says one thing at length, so the source runs long enough to scroll. `.repeat(12);
+  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByLabel("Link, file path or text").fill(`# A long trip in parts\n\n${Array.from({ length: 40 }, (_, i) => part(i + 1)).join("\n\n")}`);
+  await page.keyboard.press("Enter");
+  await page.locator(".doc").getByText("Part 1 says one thing").first().waitFor();
+  await page.waitForTimeout(500);
+  const top = () => page.evaluate(() => Math.round(document.querySelector(".reader-scroll")?.scrollTop ?? -1000));
+  const chip = page.locator(".way-back");
+  const section = async (n: number) => {
+    await page.locator("nav.outline").hover();
+    await page.locator(".outline-panel button").filter({ hasText: new RegExp(`Part ${n}$`) }).click();
+    await page.mouse.move(420, 300); // over the text, clear of the outline
+    await page.waitForTimeout(400);
+  };
+  /** Reading: a short scroll, then a pause. */
+  const read = async (times: number) => {
+    for (let i = 0; i < times; i++) {
+      await page.mouse.wheel(0, 300);
+      await page.waitForTimeout(450);
+    }
+  };
+  await page.mouse.move(420, 300); // over the text, clear of the outline
+  await read(3);
+  const from = await top();
+  if (from < 600) throw new Error(`reading on scrolled to ${from}`);
+  if (await chip.count()) throw new Error("reading down the page brought up Back to where you were");
+
+  // Two stops are one trip: the chip goes back to where it started.
+  await section(20);
+  await chip.waitFor();
+  await section(30);
+  await chip.click();
+  await until("the chip goes back to where he was", async () => Math.abs((await top()) - from) < 4);
+  await until("and is gone", async () => !(await chip.count()));
+  await page.waitForTimeout(500);
+  if (await chip.count()) throw new Error("the scroll back brought the chip up again");
+
+  // ⌘] goes to where he had got to, and ⌘[ is the chip's key.
+  await page.keyboard.press("Meta+BracketRight");
+  await chip.waitFor();
+  await page.keyboard.press("Meta+BracketLeft");
+  await until("⌘[ goes back to where he was", async () => Math.abs((await top()) - from) < 4);
+  if (!(await page.locator(".doc").isVisible())) throw new Error("⌘[ left the source");
+  await until("and the chip is gone", async () => !(await chip.count()));
+
+  // A long scroll in one move is a trip too; scrolling back himself ends it.
+  await page.waitForTimeout(500);
+  await page.mouse.move(420, 300);
+  await page.mouse.wheel(0, 6000);
+  await chip.waitFor();
+  await page.waitForTimeout(500);
+  // A wheel over the chip scrolls the text under it.
+  await chip.hover();
+  for (let i = 0; i < 3; i++) {
+    await page.mouse.wheel(0, -2000);
+    await page.waitForTimeout(60);
+  }
+  await until(`back there himself, the chip goes (at ${await top()}, from ${from})`, async () => !(await chip.count()));
+
+  // Reading on from where a jump put him ends it.
+  await page.waitForTimeout(500);
+  await section(20);
+  await chip.waitFor();
+  await read(4);
+  if (!(await chip.count())) throw new Error("the chip went after a screen or so of reading");
+  await read(6);
+  await until("three screens read on, the chip goes", async () => !(await chip.count()));
+});
+
 journey("figure zoom: a click opens a figure to fill the window and keys don't reach the page behind; Esc, a click or a scroll puts it back (D144)", async (page) => {
   await openSource(page, AGENTS);
   const fig = page.locator(".doc img").first();

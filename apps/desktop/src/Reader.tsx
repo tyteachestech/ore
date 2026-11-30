@@ -31,7 +31,8 @@ import { Thumb, thumbSrc } from "./Thumb";
 import { useNowPlaying } from "./now-playing";
 import { SkillIcon } from "./IconPicker";
 import { inTextField, is, isLoose, label, useKeymap } from "./keys";
-import { bigger, keepPlace, placeAt, placeOf, smaller, toPlace } from "./reading";
+import { wayBack } from "./way-back";
+import { bigger, keepPlace, placeAt, placeHeld, placeOf, smaller, toPlace } from "./reading";
 import { afterPaint, slicesFor } from "./pace";
 import { againIn, define, lookable, wordAt } from "./lookup";
 import { Explain } from "./Explain";
@@ -1411,7 +1412,13 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     // no longer in the source (citedRange null) jumps nowhere, so it opens there too.
     const y = Number(load(scrollKey) ?? 0);
     const jumps = !!p.jumpTo && !(body !== undefined && citedRange(body, p.jumpTo) === null);
-    if (y > 0 && !jumps && !(docEl.current && toPlace(scrollRef.current, docEl.current, load(placeKey) ?? ""))) scrollRef.current.scrollTop = y;
+    if (y > 0 && !(docEl.current && toPlace(scrollRef.current, docEl.current, load(placeKey) ?? ""))) scrollRef.current.scrollTop = y;
+    // Opened on a passage (a search result, an exercise's quote): his own place is where the chip goes back to.
+    way.current = wayBack(() => scrollRef.current?.clientHeight ?? 0);
+    way.current.put(scrollRef.current.scrollTop, performance.now());
+    origin.current = null;
+    setBackTo(null);
+    if (y > 0 && jumps) markPlace();
     // A long text is drawn in slices, and can be ready a second after it opened: a click into the note meanwhile keeps
     // the keys there, or what he types next lands in the source (CI, F396).
     if (clicked.current && document.activeElement && document.activeElement !== document.body) return;
@@ -1485,6 +1492,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const el = scrollRef.current;
     if (jump && el) {
       jumped.current = p.jumpTo;
+      markPlace();
       toThird(jump);
       paint("hl-active", [jump], MARKS);
     }
@@ -1500,7 +1508,10 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   }, [painted, p.jumpTo]);
 
   // A new text size or width reflows the page: keep the passage at the top where it was (Books).
-  useEffect(() => keepPlace(() => (scrollRef.current && docEl.current ? placeOf(scrollRef.current, docEl.current) : () => {})), []);
+  useEffect(() => keepPlace(() => {
+    const back = scrollRef.current && docEl.current ? placeOf(scrollRef.current, docEl.current) : () => {};
+    return () => (back(), wayPut());
+  }), []);
   // So does a narrower pane (window resize, side panel opened or dragged): the place is taken on
   // each scroll and put back after each resize.
   useEffect(() => {
@@ -1521,7 +1532,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       // Not when the page grew because a folded transcript opened to show a passage: the passage is where he
       // was taken, and putting the old place back threw it off the window (Codex UX sweep 12).
       if (unfolded.current) unfolded.current = false;
-      else back();
+      else back(), wayPut();
       take();
     });
     ro.observe(scroll);
@@ -2062,6 +2073,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (!el || !index || body === undefined || !src) return;
     const r = rangeFor(index, src, body, { exact: m.quote, prefix: "", suffix: "", start: m.start ?? 0 });
     if (!r) return p.notify("Couldn’t find that passage in the text any more.", "error");
+    markPlace();
     toThird(r, "smooth");
     paint("hl-evidence-on", [r], UNDER);
     window.setTimeout(() => unpaint("hl-evidence-on"), 2400);
@@ -2079,6 +2091,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (!opened && range && showTranscriptFor(range.startContainer)) return void requestAnimationFrame(() => requestAnimationFrame(() => jumpToHighlight(id, true)));
     // Its passage gone from the text (a reimport): say so, never a click that does nothing.
     if (!range) return void (annOf(id)?.anchor === null && p.notify("The passage it was marked on is no longer in this source.", "error"));
+    markPlace();
     toThird(range);
     fresh.current = null;
     openPopup(id, range, annOf(id)?.note ?? "");
@@ -3020,8 +3033,73 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const places = useRef<{ back: number[]; fwd: number[] }>({ back: [], fwd: [] });
   const markPlace = () => {
     const el = scrollRef.current;
-    if (el) places.current = { back: [...places.current.back, el.scrollTop], fwd: [] };
+    if (!el) return;
+    if (places.current.back.at(-1) !== el.scrollTop) places.current = { back: [...places.current.back, el.scrollTop], fwd: [] };
+    leave();
   };
+  // Back to where you were (D375, `way-back.ts`): the place a trip through the source started from
+  // (the jumps above, a highlight from Collected, a search result, a long scroll), offered as a chip until he
+  // is back or reads on, as Kindle and Books do. `origin` puts that passage back at the top (a place, not a
+  // distance: the pane narrows when Collected opens); `rested` is where the page last stood still.
+  const way = useRef(wayBack(() => scrollRef.current?.clientHeight ?? 0));
+  const origin = useRef<ReturnType<typeof placeHeld> | null>(null);
+  const rested = useRef<ReturnType<typeof placeHeld> | null>(null);
+  const [backTo, setBackTo] = useState<"up" | "down" | null>(null);
+  const showWay = () => {
+    const el = scrollRef.current;
+    if (!way.current.going) origin.current = null;
+    else origin.current ??= rested.current;
+    setBackTo(el && origin.current && way.current.from !== null ? way.current.dir(el.scrollTop) : null);
+  };
+  /** Just before the page jumps. */
+  const leave = () => {
+    const el = scrollRef.current;
+    if (!el || !docEl.current) return;
+    if (!way.current.going) origin.current = placeHeld(el, docEl.current);
+    way.current.jump(el.scrollTop, performance.now());
+  };
+  /** The page was put back in place after a reflow: no move of his. */
+  const wayPut = () => scrollRef.current && way.current.put(scrollRef.current.scrollTop, performance.now(), origin.current?.top());
+  const goBack = () => {
+    const el = scrollRef.current;
+    if (!el || !origin.current) return;
+    if (popup) closePopup();
+    places.current = { back: [], fwd: [el.scrollTop] };
+    way.current.take(el.scrollTop, performance.now());
+    origin.current.put();
+    origin.current = null;
+    setBackTo(null);
+    el.focus({ preventScroll: true });
+  };
+  const goBackRef = useRef(goBack);
+  goBackRef.current = goBack;
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!ready || !el) return;
+    let t = 0;
+    const rest = () => {
+      way.current.settle(el.scrollTop);
+      if (docEl.current) rested.current = placeHeld(el, docEl.current);
+      showWay();
+    };
+    const onScroll = () => {
+      // Read aloud or played, the page follows the voice: that is no trip of his.
+      if (following.current && (words || speaker.current)) way.current.put(el.scrollTop, performance.now());
+      else way.current.scroll(el.scrollTop, performance.now());
+      showWay();
+      clearTimeout(t);
+      t = window.setTimeout(rest, 300);
+    };
+    rest();
+    el.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      clearTimeout(t);
+      el.removeEventListener("scroll", onScroll);
+    };
+  }, [ready, p.id, words]);
+  // One Find is one trip: the place he opened it from, not each match stepped through.
+  const findMarked = useRef(false);
+  useEffect(() => void (findMarked.current = false), [find.open]);
   useEffect(() => {
     places.current = { back: [], fwd: [] };
     const onKey = (e: KeyboardEvent) => {
@@ -3029,9 +3107,13 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       const el = scrollRef.current;
       // Only from the text: in a diagram beside it ⌘[ is Send backward.
       const t = e.target as Node;
-      if (!by || !el || zoomed.current || inTextField(e) || (t !== document.body && !el.contains(t)) || !places.current[by].length) return;
+      const chip = by === "back" && !!origin.current && way.current.from !== null;
+      if (!by || !el || zoomed.current || inTextField(e) || (t !== document.body && !el.contains(t)) || !(chip || places.current[by].length)) return;
       e.preventDefault();
       e.stopImmediatePropagation();
+      // The chip's key: all the way back to where the trip started, not one stop at a time.
+      if (chip) return goBackRef.current();
+      leave();
       const other = by === "back" ? "fwd" : "back";
       places.current[other].push(el.scrollTop);
       el.scrollTop = places.current[by].pop()!;
@@ -3800,6 +3882,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           onClose={closeFind}
           onJump={() => {
             if (words) following.current = false;
+            if (!findMarked.current) markPlace();
+            findMarked.current = true;
           }}
         />
       )}
@@ -3975,6 +4059,17 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
               <button onClick={() => p.setFinishing(true)}>Finish</button>
             </div>
           )}
+          {/* Back to where you were: in the scrolling text, so a wheel or a finger on it still scrolls the page. */}
+      {backTo && !closedBook && !listen && !words && !(PHONE && panelShown) && (
+          <div className="follow-down">
+        <Hint text="Go back" keys="nav-back" side="top">
+          <button className="back-current way-back" onClick={goBack}>
+            {backTo === "up" ? <CaretUp size={12} aria-hidden="true" /> : <CaretDown size={12} aria-hidden="true" />}
+            Back to where you were
+          </button>
+        </Hint>
+          </div>
+      )}
           {away === "down" && !cardMode && (
             <div className="follow-down">
               <BackToCurrent dir="down" onClick={follow} />
