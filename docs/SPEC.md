@@ -24,7 +24,7 @@ items/<yyyy>/<slug>-<id>/
   diagrams/<name>.excalidraw   # D40, D103: drawings in the source note, Excalidraw's JSON format one element per line, drawn in the app's own editor, linked as ![Diagram](diagrams/<name>.excalidraw); written only through `ore diagram`
 feeds.yaml                     # feeds he follows (D107), in his order: url, title, site, skills, mute (words whose posts are left out, D379)
 feeds/read.<device>.jsonl      # which Feed posts he has read (D107), latest mark per post wins
-feeds/later.<device>.jsonl     # Feed posts he kept for Later (D378): each mark holds the post itself; latest mark per post wins
+feeds/later.<device>.jsonl     # Feed posts he kept for Later (D381): each mark holds the post itself; latest mark per post wins
 skills/<skill-id>/notes.md     # skill note (D41): his writing only, like the source note; images/ beside it
 skills/<skill-id>/digs.json    # the skill's digs (D325), oldest first: id, at, goal, text, ideas[{id (key point), item, source, text, state own|nudge|missed}], asks[{idea, q, answer}], done_at, ai
 cards/<id>.md                  # one review item per file (kind card|prompt)

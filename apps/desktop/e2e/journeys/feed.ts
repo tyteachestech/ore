@@ -362,10 +362,10 @@ journey("feed: a post reads beside the list, J and K step through the posts, and
   }
 });
 
-// F965: J pressed in the list before the first post had shown. That post then showed and took
+// F966: J pressed in the list before the first post had shown. That post then showed and took
 // the keys, and when the next one arrived it left with them: focus sat on <body> until the next post had loaded
 // (about half a second here), so a second J went nowhere. The D289 journey above passed or failed by how long that was.
-journey("feed: a post that shows after J was pressed gives the keys to the list when the next post takes its place, never to <body> (F965)", async (page) => {
+journey("feed: a post that shows after J was pressed gives the keys to the list when the next post takes its place, never to <body> (F966)", async (page) => {
   const stamp = Date.now();
   const titles = [`Keys first ${stamp}`, `Keys second ${stamp}`];
   const server: ReturnType<typeof Bun.serve> = Bun.serve({ port: 0, fetch: (r: Request): Response => {
@@ -527,7 +527,7 @@ journey("Feed: a post open beside the Feed is still there after a review started
   }
 });
 
-journey("Feed: Read later takes a post out of Recent into the Later view, on a pick and by ⇧⌘L too, with Undo; J and K read through Later; Remove from Later empties it (D378)", async (page) => {
+journey("Feed: Read later takes a post out of Recent into the Later view, on a pick and by ⇧⌘L too, with Undo; J and K read through Later; Remove from Later empties it (D381)", async (page) => {
   const stamp = Date.now();
   const titles = [`Later first ${stamp}`, `Later second ${stamp}`, `Later third ${stamp}`];
   const server: ReturnType<typeof Bun.serve> = Bun.serve({ port: 0, fetch: (r: Request): Response => {

@@ -121,7 +121,7 @@ test("Undo restores mixed saved read states after a failed predecessor (feeds-04
   expect([...disk.values()]).toEqual([false, false]);
 });
 
-test("Read later on a pick puts on Later only the posts not there yet, in one write; Undo takes those off again (D378)", async () => {
+test("Read later on a pick puts on Later only the posts not there yet, in one write; Undo takes those off again (D381)", async () => {
   let posts = [{ url: "a", read: false, later: true as boolean | undefined }, { url: "b", read: false, later: undefined }, { url: "c", read: true, later: undefined }];
   const calls: string[][] = [];
   const h = new History();

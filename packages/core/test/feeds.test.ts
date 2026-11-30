@@ -203,7 +203,7 @@ describe("the Feed", () => {
   });
 });
 
-describe("Later: a post he wants to read when he has the time (D378)", () => {
+describe("Later: a post he wants to read when he has the time (D381)", () => {
   const POST = "https://simonwillison.net/2026/Nov/1/injection/";
   const GONE = `<?xml version="1.0" encoding="utf-8"?><feed xmlns="http://www.w3.org/2005/Atom"><title>Simon Willison's Weblog</title><link href="https://simonwillison.net/" rel="alternate"/></feed>`;
   const followed = async () => {

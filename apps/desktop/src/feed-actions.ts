@@ -45,7 +45,7 @@ export const markFeedRead = <T extends { url: string; read: boolean }>(post: T |
   args: (read) => [read ? "read" : "unread"],
 });
 
-/** Puts posts on Later, or takes them off (D378). */
+/** Puts posts on Later, or takes them off (D381). */
 export const markFeedLater = <T extends { url: string; later?: boolean }>(post: T | T[], on: boolean, io: Io<T>): Promise<boolean> => mark(post, on, io, {
   name: "later",
   is: (p) => !!p.later,

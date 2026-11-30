@@ -30,7 +30,7 @@ const TEACH_POLL_MS = 10_000;
 const TEACH_POLLS = 12;
 
 /** Later (Readwise Reader's Later): the posts he kept to read when he has the time. They leave Recent and By feed,
- *  and stay here past the two weeks until he keeps one as a source or takes it off (D378). */
+ *  and stay here past the two weeks until he keeps one as a source or takes it off (D381). */
 type View = "recent" | "byfeed" | "later";
 const VIEWS: Record<View, string> = { recent: "Recent", byfeed: "By feed", later: "Later" };
 type Show = "unread" | "all";
