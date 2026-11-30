@@ -259,7 +259,7 @@ export function PhoneFeed({ tick, notify, onOpen, onFollow, refresh }: { tick: n
             Try again
           </button>
         </p>
-      ) : !data ? null : !feeds.length && view !== "later" ? (
+      ) : !data ? null : !feeds.length && (view !== "later" || !laterKept) ? (
         <div className="phone-empty phone-feed-empty">
           <p>Follow a blog, a newsletter or a YouTube channel. Its posts land here, and only what you highlight is saved.</p>
           <button className="pill-btn" onClick={onFollow}>

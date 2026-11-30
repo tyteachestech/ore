@@ -43,9 +43,11 @@ const BACK_TEXT = /^(?:go to note reference in text|back to (?:the )?(?:text|not
 /** Marks a note's link back to its mark, removed with the note's number; and a page its notes were taken from. */
 const BACK = "data-ore-back";
 const EMPTIED = "data-ore-notes-taken";
-/** A note mark's words: a number, a letter or two (Project Gutenberg's [A], F-new-lettered-notes), or one of the marks
- *  books use for a few notes. A letter is safe beside the other checks: the note must link back to this very mark. */
-const MARK = /^\[?(?:\d{1,3}|[A-Za-z]{1,2}|[*†‡§])\]?$/;
+/** A note mark's words: a number or one of the marks books use for a few notes. */
+const MARK = /^\[?(?:\d{1,3}|[*†‡§])\]?$/;
+/** Or a letter or two, in brackets (Project Gutenberg's [A]) or raised, never a bare word's letter ("Part I", "a"):
+ *  the note must also link back to this very mark (F-new-lettered-notes). */
+const isMark = (a: Element, words = a.textContent?.trim() ?? "") => MARK.test(words) || /^\[[A-Za-z]{1,2}\]$/.test(words) || (/^[A-Za-z]{1,2}$/.test(words) && !!a.closest("sup"));
 
 /** The note a numbered link points at, when the book marks neither as a note (Calibre's and Kindle's conversions):
  *  the note links back to the mark, whose id sits on the link, on the <sup> or <span> around it, or on an empty
@@ -53,7 +55,7 @@ const MARK = /^\[?(?:\d{1,3}|[A-Za-z]{1,2}|[*†‡§])\]?$/;
  *  index's page numbers link one way. In 216 of Tyler's books it found 12,160 notes in 89; 70 of 70 checked were
  *  notes (stress test 2026-11-30). The note is the block that holds the link back, never a heading. */
 function linkedNote(a: Element, target: Element, from: string, at: string): Element | undefined {
-  if (!MARK.test(a.textContent?.trim() ?? "")) return undefined;
+  if (!isMark(a)) return undefined;
   const mark = a.parentElement && /^(?:SUP|SPAN|SMALL)$/.test(a.parentElement.tagName) && a.parentElement.textContent?.trim() === a.textContent?.trim() ? a.parentElement : a;
   // Words before the mark in its block: it is inside a sentence.
   const block = mark.closest("p, li, div, blockquote, td, dd");
@@ -104,6 +106,7 @@ function linkedNote(a: Element, target: Element, from: string, at: string): Elem
     backs = backs.filter((b) => own.contains(b));
   }
   // One note per block: a block with the labels of several notes (links back into the text) is a run of notes.
+  // Numbered labels only: a lettered link in a note is as often a pointer to another note ("as note [A]").
   const labels = Array.from(note.querySelectorAll("a[href*='#']")).filter((b) => into(b, (b.getAttribute("href") ?? "").split("#")[0]) && MARK.test(b.textContent?.trim().replace(/[.)]$/, "") ?? ""));
   if (labels.length > 1) return undefined;
   // A label set in a paragraph of its own, its words in the next: nothing to take.

@@ -841,6 +841,8 @@ journey("tutor chats: a message sent while a picked chat is still opening goes i
     await list.locator("[cmdk-item]", { hasText: "Spacing gaps" }).first().click();
     await field.fill("And how long a gap?");
     await page.keyboard.press("Enter");
+    // It waits on screen while the chat opens, so he sees it is not lost.
+    await tutor.locator(".ask-queued", { hasText: "And how long a gap?" }).waitFor({ timeout: 1200 });
     await page.evaluate(() => ((window as unknown as { __ORE_SLOW: Record<string, number> }).__ORE_SLOW = {}));
     await tutor.getByText("Gaps let forgetting start.").waitFor();
     await until("the follow-up shows in the chat he picked, after its turns", async () => /Gaps let forgetting start[\s\S]*And how long a gap\?/.test(await tutor.innerText()), 6000);
@@ -851,6 +853,25 @@ journey("tutor chats: a message sent while a picked chat is still opening goes i
       const c = (await ore("chat", mine[0]!.id)) as { turns: { message: string }[] };
       return c.turns.map((t) => t.message).join("|") === "Gaps: why space reviews out?|And how long a gap?";
     });
+    // A chat that can't be opened gives back what he sent meanwhile, in the field, never sent where he didn't see.
+    await tutor.getByText("Noted.").waitFor();
+    await fresh.click();
+    let refuse = true;
+    await page.route(/\/ore$/, async (route) => {
+      const args = JSON.parse(route.request().postData() ?? "{}").args as string[] | undefined;
+      if (!refuse || args?.[0] !== "chat" || args.length !== 2) return route.fallback();
+      await new Promise((ok) => setTimeout(ok, 1200));
+      await route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify("Test: chat unreadable") });
+    });
+    await tutor.getByRole("button", { name: /^Chats/ }).click();
+    await list.locator("[cmdk-item]", { hasText: "Spacing gaps" }).first().click();
+    await field.fill("Still there?");
+    await page.keyboard.press("Enter");
+    await page.getByText("Test: chat unreadable").first().waitFor();
+    refuse = false;
+    await until("the message is back in the field", async () => (await field.inputValue()) === "Still there?");
+    if (await tutor.locator(".ask-queued").count()) throw new Error("the message still waits to be sent after it was given back");
+    if (((await ore("chat")) as { title: string }[]).some((c) => c.title.startsWith("Still there"))) throw new Error("the message went into a chat of its own while it was given back");
   } finally {
     await page.unroute(/\/ore$/);
   }

@@ -456,8 +456,8 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
       </div>
     );
   else if (!data) body = null;
-  // Later outlives every feed (D385): with none followed, Later still lists what he kept (F-new-later-no-feeds).
-  else if (!feeds.length && view !== "later")
+  // Later outlives every feed (D385): with none followed, Later still lists what he kept; once it holds nothing, the way to follow one comes back (F-new-later-no-feeds).
+  else if (!feeds.length && (view !== "later" || !data.posts.some((p) => p.later)))
     body = (
       <div className="empty-state">
         <p>

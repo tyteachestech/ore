@@ -157,6 +157,8 @@ async function main() {
       const f = Bun.file(join(dist, path === "/" || path.includes("..") ? "index.html" : path));
       return (await f.exists()) ? new Response(f, { headers: { "content-security-policy": csp } }) : new Response("not found", { status: 404 });
     } });
+    // The bridge's AI and clock come only from sweep.json, never from the shell that started the sweep.
+    for (const k of Object.keys(process.env)) if (/^ORE_(MOCK_|AI|BRIDGE_)/.test(k)) delete process.env[k];
     const bridge = start(["bun", `${mock}/bridge.ts`], `bridge-${t.name}.log`, { env: { ...bridgeEnv, PORT: String(p.bridge), ORE_LIBRARY: lib } });
     const phone = start(["bunx", "vite", "--port", String(p.phone), "--strictPort"], `phone-${t.name}.log`, { cwd: join(root, "apps/desktop"), env: { ORE_PHONE: "1", ORE_PHONE_LIBRARY: `${lib}-phone` } });
     try {

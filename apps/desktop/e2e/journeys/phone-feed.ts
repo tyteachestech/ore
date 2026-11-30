@@ -146,6 +146,10 @@ journey("phone Feed: unfollowing the last feed keeps what he kept for Later in r
   await page.locator(".phone-feed-empty").waitFor();
   await view(page, "Later");
   await until("Later still lists the post kept for later", async () => (await titles(page)).join("|") === "A week of recall");
+  // Taken off Later too, nothing is left: the way to follow a feed comes back, never an empty Later with no way out.
+  await swipeRow(page, post(page, "A week of recall").locator("button"), "left");
+  await page.getByText("Took it off Later").first().waitFor();
+  await page.locator(".phone-feed-empty").waitFor();
 }, "phone");
 
 journey("phone Feed: Mute words in a feed, from a post's long press, hides its posts with the word; Remove brings them back; pulling the list down checks for new posts", async (page) => {
