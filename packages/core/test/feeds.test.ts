@@ -629,7 +629,7 @@ describe("importing an OPML file", () => {
   });
 });
 
-describe("the Feed on the iPhone (D-new-phone-feed)", () => {
+describe("the Feed on the iPhone (D386)", () => {
   const POSTS = ["https://simonwillison.net/2026/Nov/1/injection/", "https://howiai.example.com/p/newest"];
   const asPhone = <T>(run: () => T): T => {
     const [device, tools] = [process.env.ORE_DEVICE, process.env.ORE_NO_TOOLS];
@@ -681,7 +681,7 @@ describe("the Feed on the iPhone (D-new-phone-feed)", () => {
     // Its last posts stay.
     expect(feedView(lib).posts.map((p) => p.title)).toEqual(["Episode 40"]);
   });
-  test("following a YouTube channel whose feed server fails, on the phone, says to try again, never that a Mac reads it (F-new-phone-yt-feed-mac)", async () => {
+  test("following a YouTube channel whose feed server fails, on the phone, says to try again, never that a Mac reads it (F968)", async () => {
     globalThis.fetch = (async () => new Response("nope", { status: 500 })) as unknown as typeof fetch;
     const lib = await tempLibrary();
     const err = await asPhone(() => followFeed(lib, "https://www.youtube.com/feeds/videos.xml?channel_id=UC123")).catch((e: Error) => e);

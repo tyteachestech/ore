@@ -42,7 +42,7 @@ export function phoneEntries(raw: string, pasted: Pasted | null) {
 export type Followed = { feed: { url: string; title: string }; already: boolean; found: FoundFeed };
 
 /** `skill`: added from a skill's page, it is filed there. */
-/** `follow`: the Feed's sheet (D-new-phone-feed). It takes one link, of a blog, a newsletter or a YouTube channel, and
+/** `follow`: the Feed's sheet (D386). It takes one link, of a blog, a newsletter or a YouTube channel, and
  *  follows its feed: nothing is added as a source, as the Mac's Follow box (F385). */
 /** `onAdded`'s `open`: the sheet was still up when it went in, so what it added opens (D109); closed meanwhile, he
  *  has moved on (another sheet, another page) and it only says so. */

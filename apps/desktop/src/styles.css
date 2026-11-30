@@ -4375,7 +4375,7 @@ body:has(.kb-bar) .phone-reader { padding-bottom: var(--kb-bar-inset); }
 /* The last rows clear the bar. */
 .phone-app:has(.pick-bar) .phone-page { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); }
 
-/* The Feed on the iPhone (D-new-phone-feed): the Sources list's rows, each a post's picture, its title, and its feed
+/* The Feed on the iPhone (D386): the Sources list's rows, each a post's picture, its title, and its feed
    and day. A read post dims, as on the Mac: unread is what's new. */
 .phone-post.read .phone-lined > span { color: var(--muted); }
 .phone-post.read .phone-thumb { opacity: 0.55; }

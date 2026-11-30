@@ -1,7 +1,7 @@
 import { type Locator, type Page } from "playwright";
 import { journey, press, slid, swipe, tap, until } from "../harness";
 
-// The Feed on the iPhone (D-new-phone-feed). The phone reads feeds and posts itself (the shell's fetch on the
+// The Feed on the iPhone (D386). The phone reads feeds and posts itself (the shell's fetch on the
 // device; here the page's, answered by the journey), so each journey serves a small blog of its own.
 
 const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*" };
@@ -54,7 +54,7 @@ const view = async (page: Page, pick: string) => {
   await page.locator(".action-sheet").waitFor({ state: "detached" });
 };
 
-journey("phone Feed: Follow from the Feed's sheet lists the blog's posts, each a picture, its title, and its feed and day; a link that is no link is refused in the sheet (D-new-phone-feed)", async (page) => {
+journey("phone Feed: Follow from the Feed's sheet lists the blog's posts, each a picture, its title, and its feed and day; a link that is no link is refused in the sheet (D386)", async (page) => {
   await blog(page, ["Spacing in practice", "Why rereading feels like learning", "A week of recall"]);
   await openFeed(page);
   await page.locator(".phone-feed-empty").getByText("only what you highlight is saved").waitFor();
