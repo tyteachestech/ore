@@ -84,6 +84,9 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
    *  (or a typo) comes below every title that holds the words. */
   const sourceScore = (i: Item, query: string) => titleScore(i.title, query) || rankScore(fieldsOf(i), query) / 4;
   const [hits, setHits] = useState<Hit[]>([]);
+  /** The words the text search last answered for. Until it has answered for what is typed, the search is still out:
+   *  Ask your library waits, so Enter never sends words to the tutor that a passage holds (F-new-search-before-ask). */
+  const [answered, setAnswered] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   /** ⌘ held: the first nine rows show ⌘1–⌘9 and that key runs the row (Raycast). Set only by a ⌘ press
@@ -123,11 +126,13 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
             });
           }
           setHits(out);
+          setAnswered(query);
           setError(null);
         },
         (e) => {
           if (!live) return;
           setHits([]);
+          setAnswered(query);
           // Said in the foot, so a search that failed never reads as "No matches".
           setError(`Couldn’t search the text: ${errorText(e)}`);
         },
@@ -174,6 +179,8 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
   };
 
   const collections = [...new Set(skills.flatMap((s) => (s.collection ? [s.collection] : [])))];
+  /** The text search for these words has not answered yet. */
+  const searching = !page && query.length >= 2 && answered !== query;
   let groups: Group[];
   if (page?.kind === "source") {
     // A source's own actions (Raycast's action panel, Dice UI's command-stack): what its ⋯ menu offers,
@@ -286,7 +293,7 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
         0.01,
       ),
       // Ask your library (Notion's "Ask AI" in search): first when the query reads as a question, else last.
-      group("Ask", onAsk && query.length > 1 && (!loading || asksQuestion(query)) ? [{ value: "ask", label: <>Ask your library: “{query}”</>, run: () => onAsk(query) }] : [], asksQuestion(query) ? 2 : 0.005),
+      group("Ask", onAsk && query.length > 1 && (!(loading || searching) || asksQuestion(query)) ? [{ value: "ask", label: <>Ask your library: “{query}”</>, run: () => onAsk(query) }] : [], asksQuestion(query) ? 2 : 0.005),
     ];
   }
   groups = groups.filter((g) => g.rows.length).sort((a, b) => b.score - a.score);
@@ -295,12 +302,16 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
   const first = groups[0]?.rows[0]?.value ?? "";
   // Set in the same render, not an effect after it: for one paint cmdk held the old row, scrolled it into
   // view, and the list stayed scrolled past its top rows once the highlight moved back up.
-  const [selected, setSelected] = useState(first);
+  const [picked, setSelected] = useState(first);
   const [shownFirst, setShownFirst] = useState(first);
   if (shownFirst !== first) {
     setShownFirst(first);
     setSelected(first);
   }
+  // A highlight that names no row on screen is the top row's: words pasted into the phone's search emptied the
+  // list for a moment, cmdk then reported "nothing selected" after the results were in, and Return did nothing
+  // (F-new-phone-search-return).
+  const selected = groups.some((g) => g.rows.some((r) => r.value === picked)) ? picked : first;
 
   const run = async (f: () => void) => {
     onClose();
@@ -404,7 +415,7 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
           )}
         </div>
         <Command.List ref={more}>
-          {(!page || page.kind === "source") && <Command.Empty>{loading ? "Loading sources…" : "No matches"}</Command.Empty>}
+          {(!page || page.kind === "source") && <Command.Empty>{loading ? "Loading sources…" : searching ? "Searching…" : "No matches"}</Command.Empty>}
           {groups.map((g) => (
             <Command.Group key={g.heading} heading={g.heading || undefined}>
               {g.rows.map((r) => {

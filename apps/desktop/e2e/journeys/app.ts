@@ -966,3 +966,28 @@ journey("⌘K right after launch: a title typed and Enter before the sources are
   await page.keyboard.press("Enter");
   await page.locator(".doc-head").filter({ hasText: TESTING }).waitFor();
 });
+
+journey("⌘K: words from a source's text and Enter before the search answers never asks the tutor; the passage opens once it is in (F-new-search-before-ask)", async (page) => {
+  type W = { __ORE_HOLD: Record<string, string[]>; __ORE_RELEASE: (k: string) => void };
+  await page.locator(".home-today").waitFor();
+  await page.evaluate(() => ((window as unknown as W).__ORE_HOLD = { search: Array(60).fill("manual") }));
+  await page.keyboard.press("Meta+k");
+  const palette = page.getByRole("dialog", { name: "Command palette" });
+  await page.keyboard.type("strengthens the route back");
+  await page.waitForTimeout(250);
+  const rows = await palette.locator("[cmdk-item]").allInnerTexts();
+  const waiting = await palette.innerText();
+  await page.keyboard.press("Enter");
+  await page.waitForTimeout(300);
+  const asked = await page.getByRole("complementary", { name: "Tutor" }).filter({ hasText: "strengthens the route back" }).count();
+  await page.evaluate(() => {
+    (window as unknown as W).__ORE_HOLD = {};
+    (window as unknown as W).__ORE_RELEASE("search");
+  });
+  if (asked) throw new Error("Enter asked the tutor about words the text search had not answered for yet");
+  if (rows.some((r) => r.includes("Ask your library"))) throw new Error("Ask your library was the only row while the text search was still out");
+  if (!waiting.includes("Searching")) throw new Error(`nothing said the search was still going: “${waiting.replace(/\s+/g, " ").slice(0, 120)}”`);
+  await until("the passage is the highlighted row", async () => ((await palette.locator('[cmdk-item][data-selected="true"]').textContent().catch(() => "")) ?? "").includes(TESTING));
+  await page.keyboard.press("Enter");
+  await page.locator(".doc-head").filter({ hasText: TESTING }).waitFor();
+});

@@ -1386,3 +1386,15 @@ journey("every-control sweep: a control cut by the side of the screen only for a
   if (!seen.includes("probe left cut")) throw new Error(`a button left cut by the screen was no finding: ${seen || "none"}`);
 }, "phone");
 
+
+journey("phone search: words pasted in and found in a source's text select the first result, and Return opens it (F-new-phone-search-return)", async (page) => {
+  await tap(page, page.getByRole("button", { name: "Search" }));
+  const search = page.getByRole("dialog", { name: "Search" });
+  await search.waitFor();
+  // Pasted, or put in by dictation: the words arrive in one step, with no shorter search before them.
+  await search.locator("input").fill("strengthens the route back");
+  await search.getByRole("option").first().waitFor();
+  await until("the first result is the selected one", async () => (await search.locator('[role=option][aria-selected="true"]').count()) === 1, 2000);
+  await page.keyboard.press("Enter");
+  await page.locator(".phone-source").waitFor();
+}, "phone");
