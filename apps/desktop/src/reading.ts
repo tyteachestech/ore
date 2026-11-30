@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { rectOf, reveal, slabOf } from "./slabs";
 import { load, save } from "./util";
 
 /** How the reading page looks (Apple Books, Readwise Reader): column width, text size and a light or
@@ -132,7 +133,7 @@ function topBlock(scroll: HTMLElement, doc: HTMLElement): { el: HTMLElement; ind
   let found = -1;
   while (lo <= hi) {
     const mid = (lo + hi) >> 1;
-    if (blocks[mid]!.getBoundingClientRect().top <= top) (found = mid), (lo = mid + 1);
+    if (rectOf(blocks[mid]!).top <= top) (found = mid), (lo = mid + 1);
     else hi = mid - 1;
   }
   const el = blocks[found];
@@ -145,6 +146,7 @@ function topBlock(scroll: HTMLElement, doc: HTMLElement): { el: HTMLElement; ind
 /** Scrolls so the view's top is `at` of the way into `el`. */
 function toBlock(scroll: HTMLElement, el: HTMLElement, at: number): boolean {
   if (el.closest("[hidden]")) return false; // folded away since: nowhere to go back to
+  reveal(el);
   const n = el.getBoundingClientRect();
   scroll.scrollTop += n.top + at * n.height - scroll.getBoundingClientRect().top;
   return true;
@@ -164,24 +166,38 @@ export function placeHeld(scroll: HTMLElement, doc: HTMLElement): { put: () => v
   const b = topBlock(scroll, doc);
   const top = () => {
     if (!b || b.el.closest("[hidden]")) return was;
-    const n = b.el.getBoundingClientRect();
+    const n = rectOf(b.el);
     return scroll.scrollTop + n.top + b.at * n.height - scroll.getBoundingClientRect().top;
   };
-  return { put: () => void (scroll.scrollTop = top()), top };
+  return { put: () => void (b && reveal(b.el), (scroll.scrollTop = top())), top };
 }
 
-/** His place in a source, to save: the block at the top of the view and how far into it, as "index:at". A
- *  passage, never a distance down the page: pictures above it change that distance as they load (F444). */
+/** His place in a source, to save: the block at the top of the view and how far into it. A passage, never a
+ *  distance down the page: pictures above it change that distance as they load (F444). In a long text the block is
+ *  counted within its slab, "s<slab>.<index>:<at>", so the page can go there before the slabs above it are drawn
+ *  (slabs.ts); elsewhere, down the whole text, "<index>:<at>". */
 export function placeAt(scroll: HTMLElement, doc: HTMLElement): string | null {
   const b = topBlock(scroll, doc);
-  return b ? `${b.index}:${+b.at.toFixed(3)}` : null;
+  if (!b) return null;
+  const slab = slabOf(b.el);
+  const at = +b.at.toFixed(3);
+  return slab?.dataset.slab ? `s${slab.dataset.slab}.${[...slab.querySelectorAll(BLOCKS)].indexOf(b.el)}:${at}` : `${b.index}:${at}`;
 }
 
-/** Scrolls to a place `placeAt` saved; false when the text has no such block (nothing saved, or a shorter text now). */
+const PLACE = /^(?:s(\d+)\.)?(\d+):([\d.]+)$/;
+/** The slab a saved place is in, when it says. */
+export const slabOfPlace = (place: string | null | undefined): number | null => {
+  const m = place?.match(PLACE);
+  return m?.[1] ? +m[1] : null;
+};
+
+/** Scrolls to a place `placeAt` saved; false when the text has no such block (nothing saved, a shorter text now, or
+ *  its slab not drawn yet). */
 export function toPlace(scroll: HTMLElement, doc: HTMLElement, place: string): boolean {
-  const m = place.match(/^(\d+):([\d.]+)$/);
-  const el = m && doc.querySelectorAll<HTMLElement>(BLOCKS)[+m[1]!];
-  return !!m && !!el && toBlock(scroll, el, +m[2]!);
+  const m = place.match(PLACE);
+  const within = m?.[1] ? doc.querySelector(`:scope > [data-slab="${m[1]}"]`) : doc;
+  const el = m && within?.querySelectorAll<HTMLElement>(BLOCKS)[+m[2]!];
+  return !!m && !!el && toBlock(scroll, el, +m[3]!);
 }
 
 /** The reading looks now, outside React. */

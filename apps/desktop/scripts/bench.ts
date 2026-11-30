@@ -294,9 +294,11 @@ const phoneSteps: typeof steps = [
   })],
   ["iPhone: open the 6 MB book", async (page) => measure(page, async () => {
     await page.locator(".phone-sources button").filter({ hasText: BIG }).first().tap();
-    await page.locator(".phone-reader .doc").first().waitFor();
-    await page.locator(".phone-reader .marks").first().waitFor({ state: "attached" });
+    // Open is its text on screen, where he left it: the rest of a long book is drawn behind what he reads (slabs.ts).
+    await page.locator(".phone-reader .slab:not(.away)").first().waitFor();
   })],
+  // The whole book drawn: his highlights are tinted, Find and the outline answer.
+  ["iPhone: the 6 MB book's highlights and Find", async (page) => measure(page, () => page.locator(".phone-reader .marks").first().waitFor({ state: "attached" }))],
   ["iPhone: scroll the 6 MB book", async (page) => measure(page, async () => {
     const scroller = page.locator(".phone-reader .reader-scroll");
     for (let i = 0; i < 20; i++) { await scroller.evaluate((el) => el.scrollBy(0, 1500)); await page.waitForTimeout(16); }
@@ -337,9 +339,10 @@ phoneSteps.push(["iPhone: open the 1.5 MB book", async (page) => {
   await row.waitFor();
   return measure(page, async () => {
     await row.tap();
-    await page.locator(".phone-reader .marks").first().waitFor({ state: "attached" });
+    await page.locator(".phone-reader .slab:not(.away)").first().waitFor();
   });
 }]);
+phoneSteps.push(["iPhone: the 1.5 MB book's highlights and Find", async (page) => measure(page, () => page.locator(".phone-reader .marks").first().waitFor({ state: "attached" }))]);
 
 const all = [...steps, ...(STRESS ? [...stressSteps, ...phoneSteps] : [])];
 if (ONLY && !all.some(([n]) => n.includes(ONLY))) {

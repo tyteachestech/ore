@@ -179,6 +179,7 @@ async function openPhone(shellPort?: number): Promise<Page> {
   await page.addInitScript(`window.__TAURI_INTERNALS__ ??= { convertFileSrc: (p) => "/library-file" + p, transformCallback: () => 0, invoke: () => Promise.reject(new Error("no Tauri here")) }`);
   await page.addInitScript(HYGIENE);
   await page.addInitScript(controlsScript(true));
+  if (process.env.ORE_E2E_SLABS) await page.addInitScript(`window.__ORE_SLABS = { slice: 400, reach: 0.5 }`);
   // The check-in before a session (D324) asks once a day about a try last touched before today: marked asked on every
   // load, so a journey that moves the clock meets the session it means to; the check-in's own journeys turn this off.
   await page.addInitScript(`try { if (!localStorage.getItem("e2e.check-in")) localStorage.setItem("ore.try-checkin", new Date().toLocaleDateString("sv")); } catch {}`);
@@ -209,6 +210,7 @@ async function open(url: string, engine: Engine): Promise<Page> {
   await page.addInitScript({ path: join(MOCK, "tauri.js") });
   await page.addInitScript(HYGIENE);
   await page.addInitScript(controlsScript(false));
+  if (process.env.ORE_E2E_SLABS) await page.addInitScript(`window.__ORE_SLABS = { slice: 400, reach: 0.5 }`);
   // The check-in before a session (D324) asks once a day about a try last touched before today: marked asked on every
   // load, so a journey that moves the clock meets the session it means to; the check-in's own journeys turn this off.
   await page.addInitScript(`try { if (!localStorage.getItem("e2e.check-in")) localStorage.setItem("ore.try-checkin", new Date().toLocaleDateString("sv")); } catch {}`);

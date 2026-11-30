@@ -42,7 +42,11 @@ export const Marks = memo(function Marks({ marks }: { marks: Mark[] }) {
     const ro = new ResizeObserver(() => (frame ||= requestAnimationFrame(measure)));
     ro.observe(box);
     ro.observe(article);
+    // A slice of a long text laid out or parked (slabs.ts) moves no box, but its marks now have a place, or none.
+    const again = () => (frame ||= requestAnimationFrame(measure));
+    article.addEventListener("slabs", again);
     return () => {
+      article.removeEventListener("slabs", again);
       ro.disconnect();
       cancelAnimationFrame(frame);
     };

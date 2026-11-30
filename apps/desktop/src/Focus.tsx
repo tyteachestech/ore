@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import { rectOf } from "./slabs";
 
 // Keyboard highlighting (Readwise Reader): a focus that steps through the text one block at a time.
 // The blocks are the rendered Markdown's innermost text blocks; nothing here touches that DOM.
@@ -14,7 +15,7 @@ export function blocksOf(doc: HTMLElement): HTMLElement[] {
 /** The block where the focus starts: the first one reaching past a third of the way down the view. */
 export function startBlock(blocks: HTMLElement[], top: number, height: number): HTMLElement | null {
   const line = top + height / 3;
-  return blocks.find((b) => b.getBoundingClientRect().bottom > line) ?? blocks[blocks.length - 1] ?? null;
+  return blocks.find((b) => rectOf(b).bottom > line) ?? blocks[blocks.length - 1] ?? null;
 }
 
 /** A range over the text of `first` through `last`, skipping a transcript's timestamps and the
