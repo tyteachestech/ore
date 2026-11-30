@@ -132,6 +132,10 @@ export class ReviewSession<S> {
   private closing = false;
   /** Runs once the session is idle again, after it has closed. */
   private whenIdle: (() => void) | null = null;
+  /** Leave asked for while a rating was saving: the session ends once it has. */
+  private leaving: { endScreen: boolean } | null = null;
+  /** `finish` is running: its own wait is not a rating's. */
+  private ending = false;
   /** The goal closed on a miss and one more card was served first (D177): the next answer ends the session. */
   private wonLast = false;
   private goalTold = false;
@@ -201,6 +205,11 @@ export class ReviewSession<S> {
   private setBusy(on: boolean) {
     this.busy = on;
     this.changed();
+    const leave = !on && this.leaving;
+    if (leave) {
+      this.leaving = null;
+      if (this.mounted && !this.closing && !this.end) void this.finish(leave.endScreen);
+    }
     const f = !on && this.whenIdle;
     if (f) {
       this.whenIdle = null;
@@ -470,12 +479,17 @@ export class ReviewSession<S> {
 
   /** Ends the session; `endScreen` shows the end screen if he rated anything (never on leaving the quick quiz). */
   async finish(endScreen = true): Promise<void> {
-    if (this.busy) return;
+    // Leave pressed while a rating saves: remembered, and done once it has saved (F-new-leave-while-saving: the
+    // press was dropped, and the next exercise stayed up until he pressed Leave again). While it is ending
+    // already, a second press has nothing left to ask for.
+    if (this.busy) return void (this.ending || (this.leaving = { endScreen }));
+    this.leaving = null;
     const s = this.session;
     const { quick, run, pick, source } = this;
     // Left before the session began: closing ends it once it has.
     if (!s?.open) return this.close();
     this.keepDraftTime();
+    this.ending = true;
     this.setBusy(true);
     try {
       const receipt = await run<SessionEnd>("session", "end", s.id);
@@ -503,6 +517,7 @@ export class ReviewSession<S> {
       this.screen.notify(errorText(e), "error");
       this.close();
     } finally {
+      this.ending = false;
       this.setBusy(false);
     }
   }

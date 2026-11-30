@@ -264,17 +264,33 @@ test("the last rating ends the session on the end screen, and ⌘Z there opens i
   expect(t.closed).toBe(1);
 });
 
-test("Esc while a rating saves does nothing; after it, the session ends once and closes", async () => {
+test("Leave or Esc while a rating saves waits for the save, then ends the session once: the press is not lost (F-new-leave-while-saving)", async () => {
   const t = await open({ slow: ["review"] });
   void t.rate("a");
   await tick();
   await t.s.finish(false);
+  await t.s.finish(false);
   expect(t.wrote("session end")).toEqual([]);
   t.waiting[0]!.land();
   await tick();
-  await t.s.finish(false);
+  await tick();
+  expect(t.wrote("review")).toHaveLength(1);
   expect(t.wrote("session end")).toEqual(["session end S1"]);
   expect([t.closed, t.s.end]).toEqual([1, null]);
+  // Pressed again after it has ended: nothing more.
+  await t.s.finish(false);
+  expect(t.wrote("session end")).toEqual(["session end S1"]);
+
+  // The Leave button asks for the end screen: it shows once the rating has saved.
+  const u = await open({ slow: ["review"] });
+  void u.rate("a");
+  await tick();
+  await u.s.finish();
+  u.waiting[0]!.land();
+  await tick();
+  await tick();
+  expect(u.wrote("session end")).toEqual(["session end S1"]);
+  expect(u.s.end).not.toBeNull();
 });
 
 test("closed mid-save (a click away from the quick quiz): the session ends by its id, the rating still lands, and its ⌘Z then only changes the log", async () => {

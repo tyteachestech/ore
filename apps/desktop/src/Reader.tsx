@@ -4694,7 +4694,7 @@ function PhoneReadingFor({ qs, onOpen }: { qs: NonNullable<Doc["prequestions"]>;
 }
 
 /** Prequestion guesses typed but not yet stored, by source and question (a rewritten question is another key):
- *  leaving the source or quitting the app keeps them for when he comes back (for a day, `kept`); Enter stores one. */
+ *  quitting the app mid-line keeps them for when he comes back (for a day, `kept`); Enter or a click away stores one. */
 const preqDrafts = kept<string>("ore.preq-drafts");
 
 /** "What do you already know?" — short attempts before reading, stored and never scored (D18). Question rows; the one
@@ -4759,10 +4759,13 @@ function Prequestions({ doc, waiting, onRetry, notify, ask, onKept }: {
     );
 
   // Saved at once so the row turns answered (check + his guess) the moment he moves on; rolled back if it fails.
+  /** What each line last sent to be stored: a blur and the click that caused it store a guess once. */
+  const sent = useRef<string[]>([]);
   const keep = (i: number, text: string) => {
     const t = text.trim();
     if (t) preqDrafts.delete(draftKey(i));
-    if (!t || t === saved[i]) return !!t;
+    if (!t || t === saved[i] || t === sent.current[i]) return !!t;
+    sent.current[i] = t;
     const was = saved[i] ?? "";
     setVals((v) => v.map((x, j) => (j === i ? t : x)));
     setSaved((v) => v.map((x, j) => (j === i ? t : x)));
@@ -4770,13 +4773,17 @@ function Prequestions({ doc, waiting, onRetry, notify, ask, onKept }: {
     onKept(i, t);
     ore("prequestion", doc.id, String(i + 1), "--before", t).catch((e) => {
       onKept(i, was);
+      sent.current[i] = was;
       setSaved((v) => v.map((x, j) => (j === i ? was : x)));
       preqDrafts.set(draftKey(i), t);
       notify(errorText(e), "error");
     });
     return true;
   };
+  /** Enter, ? or Esc already settled the line: the blur their focus move causes stores nothing more. */
+  const settled = useRef(false);
   const store = (i: number, text: string) => {
+    settled.current = true;
     if (!keep(i, text)) return;
     const next = qs.findIndex((_, j) => j > i && !vals[j]);
     focusLine.current = next >= 0;
@@ -4784,6 +4791,7 @@ function Prequestions({ doc, waiting, onRetry, notify, ask, onKept }: {
     if (next < 0) rows.current[i]?.focus();
   };
   const close = (i: number) => {
+    settled.current = true;
     edit(i, saved[i] ?? "");
     setAt(-1);
     rows.current[i]?.focus();
@@ -4833,6 +4841,14 @@ function Prequestions({ doc, waiting, onRetry, notify, ask, onKept }: {
                     placeholder="Your best guess, or ? for no idea"
                     aria-label={q.q}
                     onChange={(e) => edit(i, e.target.value)}
+                    onFocus={() => (settled.current = false)}
+                    // A click away stores the guess, as Enter does (D211): typed last and left for the text, it was
+                    // only a draft, gone in a day and never compared at Finish (F-new-prequestion-click-away).
+                    onBlur={() => {
+                      if (settled.current || !document.hasFocus()) return;
+                      settled.current = true;
+                      keep(i, vals[i] ?? "");
+                    }}
                     onKeyDown={(e) => {
                       if (e.key === "?" && !vals[i]) {
                         e.preventDefault();

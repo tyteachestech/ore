@@ -237,7 +237,8 @@ test("a collection renamed or deleted takes its archived skills with it (F621)",
   await act(async () => void d.skills().renameCollection("Work", "  Job ").then((r) => (ok = r)));
   await tick();
   expect(ok).toBe(true);
-  expect(d.calls).toEqual([`skills arrange ${JSON.stringify([{ collection: "Job", skills: ["b", "gone"] }, { collection: "", skills: ["a"] }])}`]);
+  // Read first: the rename is written into the layout as it stands.
+  expect(d.calls).toEqual(["skills", `skills arrange ${JSON.stringify([{ collection: "Job", skills: ["b", "gone"] }, { collection: "", skills: ["a"] }])}`]);
   expect(d.state.skills.filter((s) => s.collection === "Job").map((s) => s.id)).toEqual(["b", "gone"]);
 
   const e = await device({ skills });
@@ -247,6 +248,29 @@ test("a collection renamed or deleted takes its archived skills with it (F621)",
   // The same name, an empty one or "Other" changes nothing.
   for (const name of ["Work", " ", "Other"]) expect(await e.skills().renameCollection("Work", name)).toBe(true);
   expect(e.calls.length).toBe(1);
+});
+
+test("Undo on an older collection rename's toast leaves a later rename of another collection alone (F-new-rename-undo-out-of-order)", async () => {
+  // A library that keeps what `skills arrange` writes and answers `skills` from it.
+  let saved: Skill[] = [{ id: "a", name: "A", collection: "Work" }, { id: "b", name: "B", collection: "Craft" }];
+  const d = await device({
+    skills: saved,
+    answers: (args) => {
+      if (args[0] === "skills" && args[1] === "arrange") saved = (JSON.parse(args[2]!) as { collection: string; skills: string[] }[]).flatMap((g) => g.skills.map((id) => ({ ...saved.find((s) => s.id === id)!, collection: g.collection || undefined })));
+      return args.length === 1 ? saved : undefined;
+    },
+  });
+  await act(async () => void d.skills().renameCollection("Work", "Workshop"));
+  await tick();
+  await act(async () => void d.skills().renameCollection("Craft", "Writing"));
+  await tick();
+  const older = [...document.querySelectorAll<HTMLElement>(".toast")].find((t) => t.textContent!.includes("“Work”"))!;
+  await act(async () => [...older.querySelectorAll("button")].find((b) => b.textContent === "Undo")!.click());
+  await tick();
+  await tick();
+  const names = (l: Skill[]) => l.map((s) => `${s.id}:${s.collection}`).sort().join(" ");
+  expect(names(d.state.skills)).toBe("a:Work b:Writing");
+  expect(names(saved)).toBe("a:Work b:Writing");
 });
 
 test("a level picked on an archived skill brings it back too, as one step: both written, both taken back", async () => {
