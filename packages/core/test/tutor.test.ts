@@ -3,7 +3,7 @@ import { chmodSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeF
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Citation } from "../src/ai/ask.ts";
-import { addTutorCard, partialReply, tutor, tutorPassages, type TutorCard } from "../src/ai/tutor.ts";
+import { addTutorCard, partialReply, sectionAt, tutor, tutorPassages, type TutorCard } from "../src/ai/tutor.ts";
 import { attachToChat } from "../src/chats.ts";
 import { sceneOutline, setDiagram } from "../src/diagrams.ts";
 import { findCard, listCards, writeCardMeta, writeNewCard } from "../src/cards.ts";
@@ -186,11 +186,53 @@ describe("tutor: replies", () => {
     expect(r.outline).toHaveLength(60);
   });
 
+  test("in a source too long to send whole, the section on his screen goes whole, first and in order, whatever his words", async () => {
+    const lib = await tempLibrary();
+    const para = (i: number, j: number) => `Chapter ${i + 1} paragraph ${j + 1} is about topic${i + 1}. ${"It goes on for a while so that it stands as a passage of its own. ".repeat(4)}`;
+    const part = (i: number) => `## Chapter ${i + 1}\n\n${Array.from({ length: 12 }, (_, j) => para(i, j)).join("\n\n")}`;
+    const a = await createItem(lib, { type: "epub", title: "A long book", body: Array.from({ length: 60 }, (_, i) => part(i)).join("\n\n") });
+    const ps = tutorPassages(lib, "explain this part", { item: a.meta.id, at: "Chapter 37" });
+    const here = ps.filter((p) => p.heading === "Chapter 37");
+    expect(here).toHaveLength(12);
+    expect(ps.slice(0, 12)).toEqual(here);
+    expect(here.map((p) => p.text.match(/^Chapter 37 paragraph \d+/)?.[0])).toEqual(Array.from({ length: 12 }, (_, j) => `Chapter 37 paragraph ${j + 1}`));
+    // His words still bring the part of the book they name, after the section he is in, and nothing twice.
+    const both = tutorPassages(lib, "how does this relate to topic3?", { item: a.meta.id, at: "Chapter 37" });
+    expect(both.slice(0, 12).every((p) => p.heading === "Chapter 37")).toBe(true);
+    expect(both.some((p) => p.heading === "Chapter 3")).toBe(true);
+    expect(new Set(both.map((p) => p.start)).size).toBe(both.length);
+    // The heading comes as the Reader shows it: one written with marks, a link or closing #s is still found.
+    for (const [written, shown] of [["The *big* **idea**", "The big idea"], ["`useEffect` and [friends](https://example.com)", "useEffect and friends"], ["Closed ##", "Closed"], ["Tom \\& Jerry", "Tom & Jerry"]] as const)
+      expect(sectionAt(`# One\n\ntext\n\n## ${written}\n\nbody\n\n## Next\n\nmore`, shown)).toEqual({ start: 13, end: 13 + `## ${written}\n\nbody\n\n`.length });
+    // A heading the source doesn't have (it was edited since) changes nothing.
+    expect(tutorPassages(lib, "topic37", { item: a.meta.id, at: "Gone" })[0]!.heading).toBe("Chapter 37");
+  });
+
+  test("a section's subsections go with it; of two sections with one name, the one nearer his place; a section too long itself, the stretch around his place", async () => {
+    const lib = await tempLibrary();
+    const filler = (name: string, n: number) => Array.from({ length: n }, (_, j) => `${name} paragraph ${j + 1}. ${"These words fill the paragraph out to a passage of its own length. ".repeat(4)}`).join("\n\n");
+    const chapter = (i: number) => `# Chapter ${i}\n\n${filler(`C${i} opening`, 3)}\n\n## Details\n\n${filler(`C${i} details`, 3)}\n\n## Summary\n\n${filler(`C${i} summary`, 2)}`;
+    const body = [...Array.from({ length: 40 }, (_, i) => chapter(i + 1)), `# The long one\n\n${filler("Long", 400)}`].join("\n\n");
+    const a = await createItem(lib, { type: "epub", title: "Nested", body });
+    const ch = tutorPassages(lib, "explain this part", { item: a.meta.id, at: "Chapter 20" }).slice(0, 8);
+    expect(ch.map((p) => p.heading)).toEqual(["Chapter 20", "Chapter 20", "Chapter 20", "Details", "Details", "Details", "Summary", "Summary"]);
+    expect(ch.every((p) => p.text.startsWith("C20 "))).toBe(true);
+    const at = (i: number) => body.indexOf(`C${i} summary`) / body.length;
+    expect(tutorPassages(lib, "explain this part", { item: a.meta.id, at: "Summary", near: at(30) })[0]!.text).toStartWith("C30 summary paragraph 1.");
+    expect(tutorPassages(lib, "explain this part", { item: a.meta.id, at: "Summary" })[0]!.text).toStartWith("C1 summary paragraph 1."); // no place given: the first
+    const long = tutorPassages(lib, "explain this part", { item: a.meta.id, at: "The long one", near: body.indexOf("Long paragraph 200.") / body.length }).filter((p) => p.heading === "The long one");
+    const words = long.reduce((n, p) => n + p.text.split(/\s+/).length, 0);
+    expect(words).toBeGreaterThan(10_000);
+    expect(words).toBeLessThanOrEqual(15_000);
+    expect(long.some((p) => p.text.startsWith("Long paragraph 200."))).toBe(true);
+    expect(long.map((p) => p.start)).toEqual(long.map((p) => p.start).sort((x, y) => x - y));
+  });
+
   test("cites the open source, placed in its doc.md, and sends the title he is reading", async () => {
     const { lib, a } = await library();
     fakeClaude([{ reply: "It drops back to box one [1].", citations: [{ passage: "P2", quote: "A card you miss goes back to the first box." }], general: false, hint: false, steps: [], exercise: null, card: null }]);
     const r = await tutor(lib, "what happens to a card I miss?", { item: a.meta.id });
-    expect(r.ai).toEqual({ vendor: "claude", model: "claude-fake-1", prompt_version: "tutor@18" });
+    expect(r.ai).toEqual({ vendor: "claude", model: "claude-fake-1", prompt_version: "tutor@19" });
     expect(r.general).toBe(false);
     const c = r.citations[0] as Citation;
     expect(c).toMatchObject({ n: 1, item: a.meta.id, heading: "The Leitner system" });
@@ -415,7 +457,7 @@ describe("tutor: replies", () => {
     await expect(tutor(lib, "and then?", { item: a.meta.id })).rejects.toThrow("invalid tutor output twice");
     const lines = readFileSync(join(lib.root, ".ore/logs/tutor.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l));
     expect(lines).toHaveLength(2);
-    expect(lines[0]).toMatchObject({ runs: 2, searched: false, moved: 1, dropped: 0, model: "claude-fake-1", prompt: "tutor@18" });
+    expect(lines[0]).toMatchObject({ runs: 2, searched: false, moved: 1, dropped: 0, model: "claude-fake-1", prompt: "tutor@19" });
     expect(lines[0].ms).toBeGreaterThanOrEqual(0);
     expect(Date.parse(lines[0].ts)).not.toBeNaN();
     expect(lines[1].error).toContain("invalid tutor output twice");

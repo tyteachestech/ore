@@ -25,7 +25,7 @@ import { useSideWidth } from "./Notes";
 import { cancelOre, ore, oreJob, oreWith, opt, type SkillColor } from "./ore";
 import { is, type KeyId } from "./keys";
 import { errorText, type Notify } from "./util";
-import { readingAt } from "./Outline";
+import { readingAt, readingNear } from "./Outline";
 import { Working } from "./Working";
 import { mentionMatches, pointedAt, type Mention } from "./mentions";
 import { glow, pulse } from "./Lamp";
@@ -56,6 +56,8 @@ export type TutorTurn = {
   message: string; item?: string; title?: string; mentions?: Mention[];
   /** The heading of the section on his screen when he asked (D294): "this part" is that part. */
   at?: string;
+  /** How far down the source he was, 0 to 1, which tells two sections of one name apart. */
+  near?: number;
   /** The @ context the request carried: his own @s, else the ones still in effect from before (D128.3), then
    *  the skill whose page he asked from (D191). Try again sends it as it was. */
   pointed?: Mention[];
@@ -223,7 +225,7 @@ export function useTutorChat(notify: Notify) {
       if (!mine()) return; // stopped before the run began
       const pointed = (t.pointed ?? []).map((m) => opt(m.kind, m.id));
       const history = earlier.length ? JSON.stringify(earlier) : null;
-      const r = await oreJob<Reply & { title?: string }>(job, history, "tutor", t.message, ...(t.item ? [opt("item", t.item), ...(t.at ? [opt("at", t.at)] : [])] : []), ...pointed, ...(earlier.length ? [opt("earlier", "-")] : []), opt("chat", chat), ...(t.files?.length ? [opt("files", JSON.stringify(t.files))] : []), opt("stream", t.id));
+      const r = await oreJob<Reply & { title?: string }>(job, history, "tutor", t.message, ...(t.item ? [opt("item", t.item), ...(t.at ? [opt("at", t.at), ...(t.near !== undefined ? [opt("near", String(t.near))] : [])] : [])] : []), ...pointed, ...(earlier.length ? [opt("earlier", "-")] : []), opt("chat", chat), ...(t.files?.length ? [opt("files", JSON.stringify(t.files))] : []), opt("stream", t.id));
       if (!mine()) return;
       // An empty or malformed reply is a failure, said as one with Try again, never a wait that doesn't end.
       if (typeof r?.reply !== "string" || !r.reply.trim()) throw new TypeError("The tutor gave no reply");
@@ -549,7 +551,7 @@ export function Tutor({ docked, onFit, chat, reading, skillPage, sources, skills
     const pointed = mentions.filter((m, i) => message.includes(`@${m.name}`) && mentions.findIndex((x) => x.kind === m.kind && x.id === m.id) === i);
     force.current = true; // what he sends, and its reply, he wants to see
     // What he attached goes with the message he typed, not with a starter or a chip's canned one.
-    const turn = { message, ...(context ? { item: context.id, title: context.title, ...(readingAt() ? { at: readingAt() } : {}) } : {}), ...(pointed.length ? { mentions: pointed } : {}), ...(typed && files.length ? { files } : {}) };
+    const turn = { message, ...(context ? { item: context.id, title: context.title, ...(readingAt() ? { at: readingAt(), near: +readingNear().toFixed(3) } : {}) } : {}), ...(pointed.length ? { mentions: pointed } : {}), ...(typed && files.length ? { files } : {}) };
     if (busy) {
       chat.queue(turn, scope ? [scope] : []);
       requestAnimationFrame(toEnd);
