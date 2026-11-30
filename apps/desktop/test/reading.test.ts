@@ -74,4 +74,94 @@ describe("reading page", () => {
     expect(toPlace(scroll, doc, "9:0.5")).toBe(false);
     expect(toPlace(scroll, doc, "")).toBe(false);
   });
+  // Folded text (a chapter's notes, a book's back matter) is on the page with no place: every block of it measures
+  // as zero. Halfway down a book that read as "above the view", and the place under the search was never found.
+  test("a place past folded notes is kept: the blocks under a shut row count as at the row", () => {
+    const scroll = document.createElement("div");
+    const doc = document.createElement("article");
+    scroll.append(doc);
+    scroll.getBoundingClientRect = () => ({ top: 0 }) as DOMRect;
+    let top = 0;
+    Object.defineProperty(scroll, "scrollTop", { get: () => top, set: (v: number) => (top = v) });
+    // Four 100px paragraphs, a shut fold of eight notes (its row 30px), four more paragraphs.
+    const at = (el: HTMLElement, y: number, height: number) => (el.getBoundingClientRect = () => ({ top: y - top, bottom: y + height - top, height }) as DOMRect);
+    const text = (y: number) => {
+      const p = document.createElement("p");
+      at(p, y, 100);
+      doc.append(p);
+      return p;
+    };
+    const before = [0, 100, 200, 300].map(text);
+    const fold = document.createElement("section");
+    at(fold, 400, 30);
+    const body = document.createElement("div");
+    body.hidden = true;
+    for (let i = 0; i < 8; i++) {
+      const p = document.createElement("p");
+      p.getBoundingClientRect = () => ({ top: 0, bottom: 0, height: 0 }) as DOMRect;
+      body.append(p);
+    }
+    fold.append(body);
+    doc.append(fold);
+    const after = [430, 530, 630, 730].map(text);
+    // Reading the second paragraph, above the fold.
+    top = 150;
+    expect(placeAt(scroll, doc)).toBe("1:0.5");
+    // Reading the last but one, below it.
+    top = 655;
+    expect(placeAt(scroll, doc)).toBe("14:0.25");
+    const back = placeOf(scroll, doc);
+    top = 0;
+    back();
+    expect(top).toBe(655);
+    expect(before.length + after.length).toBe(8);
+    // Left while reading the notes he had opened: the row is shut again when the source opens, and the page goes to it.
+    top = 0;
+    expect(toPlace(scroll, doc, "6:0.5")).toBe(true);
+    expect(top).toBe(400);
+  });
+
+  // A book's last pages are folded whole, and a note among them is folded again inside: its own row has no place either.
+  test("a note inside a book's shut last pages counts as at the row that opens those pages", () => {
+    const scroll = document.createElement("div");
+    const doc = document.createElement("article");
+    scroll.append(doc);
+    scroll.getBoundingClientRect = () => ({ top: 0 }) as DOMRect;
+    let top = 0;
+    Object.defineProperty(scroll, "scrollTop", { get: () => top, set: (v: number) => (top = v) });
+    const at = (el: HTMLElement, y: number, height: number) => (el.getBoundingClientRect = () => ({ top: y - top, bottom: y + height - top, height }) as DOMRect);
+    const none = (el: HTMLElement) => (el.getBoundingClientRect = () => ({ top: 0, bottom: 0, height: 0 }) as DOMRect);
+    for (const y of [0, 100, 200, 300]) {
+      const p = document.createElement("p");
+      at(p, y, 100);
+      doc.append(p);
+    }
+    const back = document.createElement("section");
+    at(back, 400, 30);
+    const head = document.createElement("button");
+    at(head, 400, 30);
+    const pages = document.createElement("div");
+    pages.hidden = true;
+    none(pages);
+    const notes = document.createElement("section");
+    none(notes);
+    const row = document.createElement("button");
+    none(row);
+    const body = document.createElement("div");
+    body.hidden = true;
+    for (let i = 0; i < 8; i++) {
+      const note = document.createElement("p");
+      none(note);
+      body.append(note);
+    }
+    notes.append(row, body);
+    const about = document.createElement("p");
+    none(about);
+    pages.append(about, notes);
+    back.append(head, pages);
+    doc.append(back);
+    // Reading the paragraph before the book's last: the place is in it, not counted from a folded note measured from nowhere.
+    top = 250;
+    expect(placeAt(scroll, doc)).toBe("2:0.5");
+  });
 });

@@ -223,7 +223,7 @@ function usePullToSearch(mainRef: RefObject<HTMLElement | null>, cueRef: RefObje
   }, [mainRef, cueRef]);
 }
 
-/** `loose`: the sources filed under no skill, the Mac sidebar's No skill row (D345). `feed`: the posts of what he follows (D386). */
+/** `loose`: the sources filed under no skill, the Mac sidebar's No skill row (D345). `feed`: the posts of what he follows (D387). */
 type TabId = "today" | "feed" | "sources" | "loose" | "archive";
 /** A list's name, as its title and as the Back that returns to it. */
 const TAB_NAMES: Record<TabId, string> = { today: "Today", feed: "Feed", sources: "Sources", loose: "No skill", archive: "Archive" };

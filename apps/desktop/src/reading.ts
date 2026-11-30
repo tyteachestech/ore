@@ -119,6 +119,24 @@ export function keepPlace(capture: () => () => void): () => void {
 
 const BLOCKS = "p, li, h1, h2, h3, h4, h5, h6, pre, blockquote, tr, img";
 
+/** Where a block starts on the page. One folded away (a chapter's notes, a book's last pages) is in the text with
+ *  no place of its own, and measures as the page's top: it counts as at the foot of the row that opens it, so the
+ *  blocks still run down the page in order. */
+function topOf(el: HTMLElement): number {
+  const fold = foldOf(el);
+  if (!fold) return rectOf(el).top;
+  const row = fold.previousElementSibling;
+  return row ? rectOf(row).bottom : fold.parentElement ? rectOf(fold.parentElement).top : 0;
+}
+
+/** The folded box `el` is in: the outermost, when one sits in another (a note in a book's shut last pages), since
+ *  only that one's row has a place on the page. */
+function foldOf(el: Element): Element | null {
+  let fold = el.closest("[hidden]");
+  for (let up = fold; up; up = up.parentElement?.closest("[hidden]") ?? null) fold = up;
+  return fold;
+}
+
 /** The block at the top of `scroll`'s view inside `doc`: which one, counting down the text, and how far into it
  *  the view's top is (0 its top, 1 its foot). */
 function topBlock(scroll: HTMLElement, doc: HTMLElement): { el: HTMLElement; index: number; at: number } | null {
@@ -133,22 +151,27 @@ function topBlock(scroll: HTMLElement, doc: HTMLElement): { el: HTMLElement; ind
   let found = -1;
   while (lo <= hi) {
     const mid = (lo + hi) >> 1;
-    if (rectOf(blocks[mid]!).top <= top) (found = mid), (lo = mid + 1);
+    if (topOf(blocks[mid]!) <= top) (found = mid), (lo = mid + 1);
     else hi = mid - 1;
   }
+  // Under a shut row he is reading the text before it.
+  while (found >= 0 && blocks[found]!.closest("[hidden]")) found--;
   const el = blocks[found];
-  // Above every block that shows (a book's folded front matter measures as the page's top): no place to keep.
-  if (!el || el.closest("[hidden]")) return null;
+  // Above every block that shows (a book's folded front matter): no place to keep.
+  if (!el) return null;
   const r = rectOf(el);
   return { el, index: found, at: r.height ? (top - r.top) / r.height : 0 };
 }
 
 /** Scrolls so the view's top is `at` of the way into `el`. */
 function toBlock(scroll: HTMLElement, el: HTMLElement, at: number): boolean {
-  if (el.closest("[hidden]")) return false; // folded away since: nowhere to go back to
-  reveal(el);
-  const n = el.getBoundingClientRect();
-  scroll.scrollTop += n.top + at * n.height - scroll.getBoundingClientRect().top;
+  // Folded away since (the notes he was reading are shut again when the source opens): the row that opens them.
+  const fold = foldOf(el);
+  const to = fold ? (fold.previousElementSibling ?? fold.parentElement) : el;
+  if (!to) return false;
+  reveal(to);
+  const n = to.getBoundingClientRect();
+  scroll.scrollTop += n.top + (fold ? 0 : at * n.height) - scroll.getBoundingClientRect().top;
   return true;
 }
 

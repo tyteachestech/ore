@@ -13,7 +13,7 @@ import { FigureView } from "./phone/FigureView";
 import { Collected, CollectedPanel, ICON, LABEL, MEANS, type Fit } from "./Collected";
 import { PixelQuestion } from "./PixelIcon";
 import { FindBar, onceFound } from "./Find";
-import { backStart, frontEnd, unfold, unfoldFor } from "./front";
+import { backStart, frontEnd, unfold, unfoldAcross, unfoldFor } from "./front";
 import { SearchButton, SearchField } from "./HeadSearch";
 import { blocksOf, FocusBox, startBlock, textRange } from "./Focus";
 import { paragraphRange, sentenceRange, snapRange } from "./snap";
@@ -51,7 +51,7 @@ import { highlights } from "./highlights";
 import { INTENTS, ore, opt, PHONE, visible, whileOut, type Annotation, type CardFull, type CardSkills, type ChapterFeedback, type Doc, type Intent, type Item, type Priority, type Skill } from "./ore";
 import { SkillChip, skillMade, SkillPicker, unfile } from "./Skills";
 import { sourceImportanceActions } from "./importance";
-import { chunks, pageChunks, pageOf, footnotes, hitTest, holderOf as holding, indexText, rangeFor, skeletonOffset, sourceHint, sourceQuote, sourceSkeleton, wholeMath, type TextIndex } from "./text";
+import { chunks, pageChunks, pageOf, footnotes, noteRuns, rehypeNotes, shownLength, hitTest, holderOf as holding, indexText, rangeFor, skeletonOffset, sourceHint, sourceQuote, sourceSkeleton, wholeMath, type TextIndex } from "./text";
 import { alignWords, skeletonRange, wordAtOffset, wordAtTime } from "./transcript";
 import { byTime, topLevel } from "./sections";
 import { glow, LampRing, pulse } from "./Lamp";
@@ -161,6 +161,9 @@ const components: Components = {
   },
   table: ({ children }) => <DocTable>{children}</DocTable>,
   th: ({ children, style }) => <ColumnHead style={style}>{children}</ColumnHead>,
+  // A run of notes (`rehypeNotes`) folds under one row. Any other section is GFM's own "Footnotes", for a note set
+  // inside a quote or a list, and stays as it is.
+  section: ({ node: _, className, children, ...rest }) => (className === "note-run" ? <Folded name="Notes" notes>{children}</Folded> : <section className={className} {...rest}>{children}</section>),
 };
 
 // A transcript paragraph opens with "[mm:ss]" (D49): shown in a gutter left of the text, never
@@ -541,8 +544,13 @@ const notebook: Components = {
 
 const Chunk = memo(function Chunk({ md, video, dir, cells }: { md: string; video: boolean; dir: string; cells?: boolean }) {
   const parts = useMemo(() => withImages(video ? stamped : cells ? notebook : components, dir), [video, dir, cells]);
+  // A run of notes (a chapter's, a page's) folds under one row, where it sits in the text (D386).
+  const rehype = useMemo(() => {
+    const runs = noteRuns(md);
+    return runs.length ? ([[rehypeNotes, runs], ...rehypePlugins] as typeof rehypePlugins) : rehypePlugins; // first: see rehypeNotes
+  }, [md]);
   return (
-    <ReactMarkdown remarkPlugins={remarkPlugins} rehypePlugins={rehypePlugins} components={parts} skipHtml>
+    <ReactMarkdown remarkPlugins={remarkPlugins} rehypePlugins={rehype} components={parts} skipHtml>
       {footnotes(md)}
     </ReactMarkdown>
   );
@@ -554,7 +562,7 @@ const Chunk = memo(function Chunk({ md, video, dir, cells }: { md: string; video
 const Slab = memo(function Slab({ n, full, md, from, video, dir, cells }: { n: number; full: boolean; md: string; from: number; video: boolean; dir: string; cells?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    if (ref.current) enter(ref.current, md.length);
+    if (ref.current) enter(ref.current, shownLength(md)); // folded notes take no room
   }, []);
   useLayoutEffect(() => {
     if (full && ref.current) fill(ref.current);
@@ -677,8 +685,8 @@ const Body = memo(function Body({ markdown, video, dir, cells, pages, book, onRe
   );
 });
 
-/** A book's front or back matter: one row, shut, that opens its pages in place. */
-function Folded({ name, children }: { name: string; children: React.ReactNode }) {
+/** A book's front or back matter, or a run of notes in the text (`notes`): one row, shut, that opens it in place. */
+function Folded({ name, notes, children }: { name: string; notes?: boolean; children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -690,7 +698,7 @@ function Folded({ name, children }: { name: string; children: React.ReactNode })
     return () => el.removeEventListener("unfold", show);
   }, []);
   return (
-    <section className="front-matter">
+    <section className={`front-matter${notes ? " notes" : ""}`}>
       <button className="front-head" data-noindex onClick={() => setOpen(!open)} aria-expanded={open}>
         <CaretRight className={`caret${open ? " open" : ""}`} size={12} aria-hidden="true" />
         {name}
@@ -1687,7 +1695,11 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (docEl.current) ro.observe(docEl.current);
     scroll.addEventListener("scroll", take, { passive: true });
     const doc = docEl.current;
+    // And once the text he scrolled to is laid out (slabs.ts): taken on the scroll alone, a place in text still
+    // parked was a guess, and the next reflow put the page there (F969).
+    doc?.addEventListener("slabs", take);
     return () => {
+      doc?.removeEventListener("slabs", take);
       doc?.removeEventListener("unfold", onUnfold);
       ro.disconnect();
       scroll.removeEventListener("scroll", take);
@@ -2337,6 +2349,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const range = wholeMath(sel); // a formula is highlighted whole, as it is saved
     const text = range.toString();
     if (!text.trim()) return;
+    unfoldAcross(range); // notes folded between its ends are in it: he sees what it holds
     const q = sourceQuote(src, doc.body, index, range);
     const args = ["highlight", p.id, opt("exact", q?.exact ?? text.trim()), "--intent", intent];
     if (lookedUp) args.push("--looked-up");
@@ -2504,6 +2517,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const note = popup?.id === id ? popup.note : (a?.note ?? "");
     const same = range.compareBoundaryPoints(Range.START_TO_START, was) === 0 && range.compareBoundaryPoints(Range.END_TO_END, was) === 0;
     if (same || !a || !doc || !src || !index) return openPopup(id, was, note);
+    unfoldAcross(range);
     const q = sourceQuote(src, doc.body, index, range);
     if (!q) {
       ranges.current.set(id, was);
@@ -2723,6 +2737,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       }
       const index = idx.current;
       if (!range || !doc || !src || !index) return null;
+      unfoldAcross(range);
       const q = sourceQuote(src, doc.body, index, range);
       const args = ["highlight", p.id, opt("exact", q?.exact ?? range.toString().trim()), "--intent", "question", opt("note", question)];
       if (q) args.push("--start", String(q.start));

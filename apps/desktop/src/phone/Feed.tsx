@@ -1,4 +1,4 @@
-// The Feed on the iPhone (D386): the posts of what he follows, to read and highlight in spare
+// The Feed on the iPhone (D387): the posts of what he follows, to read and highlight in spare
 // minutes. The same Feed as the Mac's (`../Feed.tsx`), in the phone's own list: rows with Mail's swipes, a long
 // press for a row's menu, sheets for the view and a feed's muted words. What it lists and what each action
 // writes is the Mac's own code (`../feed-actions.ts`); only how he asks differs.

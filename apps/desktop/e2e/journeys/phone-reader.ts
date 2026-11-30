@@ -2,7 +2,7 @@ import { dirname, join } from "node:path";
 import { type Page } from "playwright";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { $ } from "bun";
-import { AGENTS, doubleTap, askFieldIsPlain, fits44, itemFile, journey, keyboardUp, longPassages, macChanges, pasteInto, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, pointAt, press, slid, tap, TESTING, until } from "../harness";
+import { AGENTS, doubleTap, askFieldIsPlain, fits44, itemFile, journey, keyboardUp, longPassages, macChanges, NOTED, NOTED_TEXT, pasteInto, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, pointAt, press, slid, tap, TESTING, textFile, until } from "../harness";
 
 // iPhone sizes, not the Mac's (Tyler 2026-11-13, option A): list titles 17 pt, every tap 44 pt, the bar's buttons round.
 journey("phone: Finish comes straight after a source's text, with the room for the bars under it (F88)", async (page) => {
@@ -1232,6 +1232,37 @@ journey("phone: Back from a note's link returns to that note, and a Linked from 
   await tap(page, page.locator(".phone-full .phone-back").first());
   await page.locator(".reader.noting").waitFor({ timeout: 3000 });
   await page.locator(".mynotes").filter({ hasText: "Bus link:" }).waitFor();
+}, "phone");
+
+journey("phone: a part's notes sit under one shut Notes row a finger can hit; a tap on a mark shows its note where he reads (D386)", async (page) => {
+  await phoneWith(page, async () => {
+    const file = await textFile("noted.md", NOTED_TEXT);
+    const r = JSON.parse(await $`bun ${join(import.meta.dir, "../../../../packages/cli/src/ore.ts")} add ${file} --no-enrich --json`.env({ ...process.env, ORE_LIBRARY: PHONE_LIB, ORE_NO_ENRICH: "1" }).text()) as { path: string };
+    return join(PHONE_LIB, r.path, "..");
+  }, async () => {
+    await phoneSource(page, NOTED);
+    const row = page.locator(".phone-reader .notes > .front-head").first();
+    const body = page.locator(".phone-reader .notes > .front-body").first();
+    await row.waitFor();
+    await fits44(page, ".phone-reader .notes > .front-head", "Notes");
+    if (await body.isVisible()) throw new Error("the notes show before he opens them");
+    // A tap on a mark: its note where he is, the row still shut.
+    await tap(page, page.locator(".phone-reader .doc a.fn").first());
+    await page.locator(".tip.note").getByText("The harbour ledger of 1911 gives the hours").waitFor();
+    if (await body.isVisible()) throw new Error("a tap on a mark opened the notes under it");
+    await tap(page, page.locator(".phone-reader .doc h2").first());
+    await page.locator(".tip.note").waitFor({ state: "detached" });
+    const ink = () => row.evaluate((r) => getComputedStyle(r).color);
+    const rest = await ink();
+    await tap(page, row);
+    await body.getByText("The three who lost resigned").waitFor();
+    // The tap leaves :hover on the row: it reads as it did at rest, not lit as under a pointer.
+    if ((await ink()) !== rest) throw new Error(`the row is ${await ink()} after a tap, ${rest} before it`);
+    const wide = await page.locator(".phone-reader .reader-scroll").evaluate((e) => e.scrollWidth - e.clientWidth);
+    if (wide > 1) throw new Error(`the open notes run ${wide}px past the screen's edge`);
+    await tap(page, row);
+    await until("a second tap shuts it", async () => !(await body.isVisible()));
+  });
 }, "phone");
 
 journey("phone: a book's publisher pages sit under one shut row a finger can hit, and a tap on its cover opens it (D354)", async (page) => {

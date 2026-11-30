@@ -206,7 +206,7 @@ test("Undo of a mute takes off that word and leaves a later one; Undo of an unmu
   expect(one.saved()).toEqual([]);
 });
 
-// ---- What the Mac's Feed and the iPhone's share (D386): which posts a view lists, leaving a post, a feed's changes.
+// ---- What the Mac's Feed and the iPhone's share (D387): which posts a view lists, leaving a post, a feed's changes.
 
 function steps() {
   const h = new History();
@@ -265,7 +265,7 @@ test("leaving a post whose note has not saved keeps its preview for the next lea
   expect(previews.get("01A")).toBe("A post");
 });
 
-test("leaving a post when the close write fails keeps its preview, so the next leave tries again (F969)", async () => {
+test("leaving a post when the close write fails keeps its preview, so the next leave tries again (F976)", async () => {
   const { said, notify } = steps();
   const previews = new Map([["01A", "A post"]]);
   let fail = true;
@@ -278,7 +278,7 @@ test("leaving a post when the close write fails keeps its preview, so the next l
   expect(previews.size).toBe(0);
 });
 
-test("Move up twice before the screen draws again moves the feed two places (F970)", async () => {
+test("Move up twice before the screen draws again moves the feed two places (F977)", async () => {
   const { notify } = steps();
   const feed = (url: string) => ({ url, title: url, skills: [], followed_at: "2026-11-01" }) as FeedInfo;
   // A screen: what get() reads is the data as last drawn, and a set lands only when React draws again.
