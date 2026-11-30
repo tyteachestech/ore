@@ -40,12 +40,84 @@ const NOTE = /\b(?:doc-)?(?:foot|end|rear)?note\b/;
 const BACKLINK = /\b(?:doc-)?backlink\b/;
 const BACK_TEXT = /^(?:go to note reference in text|back to (?:the )?(?:text|note reference)|return to (?:the )?text|↩\uFE0E?|⮌)$/i;
 
+/** Marks a note's link back to its mark, removed with the note's number; and a page its notes were taken from. */
+const BACK = "data-ore-back";
+const EMPTIED = "data-ore-notes-taken";
+/** A note mark's words: a number, or one of the marks books use for a few notes. */
+const MARK = /^\[?(?:\d{1,3}|[*†‡§])\]?$/;
+
+/** The note a numbered link points at, when the book marks neither as a note (Calibre's and Kindle's conversions):
+ *  the note links back to the mark, whose id sits on the link, on the <sup> or <span> around it, or on an empty
+ *  anchor just before it. The mark sits in running text, so a contents page or a heading's number isn't one, and an
+ *  index's page numbers link one way. In 216 of Tyler's books it found 12,160 notes in 89; 70 of 70 checked were
+ *  notes (stress test 2026-11-30). The note is the block that holds the link back, never a heading. */
+function linkedNote(a: Element, target: Element, from: string, at: string): Element | undefined {
+  if (!MARK.test(a.textContent?.trim() ?? "")) return undefined;
+  const mark = a.parentElement && /^(?:SUP|SPAN|SMALL)$/.test(a.parentElement.tagName) && a.parentElement.textContent?.trim() === a.textContent?.trim() ? a.parentElement : a;
+  // Words before the mark in its block: it is inside a sentence.
+  const block = mark.closest("p, li, div, blockquote, td, dd");
+  if (!block || mark.closest("h1, h2, h3, h4, h5, h6")) return undefined;
+  let before = "";
+  const walk = (n: Node): boolean => {
+    if (n === mark) return true;
+    if (n.nodeType === 3) before += n.textContent;
+    for (const c of Array.from(n.childNodes)) if (walk(c)) return true;
+    return false;
+  };
+  walk(block);
+  if ((before.match(/\S+/g) ?? []).length < 2) return undefined;
+  const ids = new Set<string>();
+  for (const e of [a, mark]) if (e.id) ids.add(e.id);
+  // Empty anchors just before it (<a id="filepos…"></a><sup>…), or as the <sup>'s first child.
+  for (const start of [mark.previousSibling, mark === a ? null : a.previousSibling]) {
+    for (let x = start; x && !x.textContent?.trim(); x = x.previousSibling) if (x.nodeType === 1 && (x as Element).id) ids.add((x as Element).id);
+  }
+  if (!ids.size) return undefined;
+  let note = target.textContent?.trim() && !/^(?:A|SPAN|SUP)$/.test(target.tagName) ? target : target.closest("p, li, div, aside, blockquote, dd");
+  // A heading is a chapter's title, linked back from its contents page, never a note.
+  if (!note || note.tagName === "BODY" || note.closest("h1, h2, h3, h4, h5, h6") || note.querySelector("h1, h2, h3, h4, h5, h6")) return undefined;
+  const into = (b: Element, file: string | undefined): boolean => {
+    try {
+      return (file ? posix.normalize(posix.join(posix.dirname(at), decodeURIComponent(file))) : at) === from;
+    } catch {
+      return false;
+    }
+  };
+  const back = (b: Element) => {
+    const [file, id] = (b.getAttribute("href") ?? "").split("#");
+    if (!id || !into(b, file)) return false;
+    try {
+      return ids.has(decodeURIComponent(id));
+    } catch {
+      return false;
+    }
+  };
+  let backs = Array.from(note.querySelectorAll("a[href]")).filter(back);
+  if (!backs.length) return undefined;
+  // A wrapper around more than the note (a Kindle <div id="filepos…"> around several paragraphs): the note is the
+  // paragraph that holds the link back.
+  // A note's own paragraphs (a list item with its text and its link back in two) stay whole.
+  const own = backs[0]!.closest("p, li, aside, blockquote, dd");
+  if (note.tagName === "DIV" && own && own !== note && note.contains(own) && note.querySelectorAll("p, li, blockquote, div").length > 1) {
+    note = own;
+    backs = backs.filter((b) => own.contains(b));
+  }
+  // One note per block: a block with the labels of several notes (links back into the text) is a run of notes.
+  const labels = Array.from(note.querySelectorAll("a[href*='#']")).filter((b) => into(b, (b.getAttribute("href") ?? "").split("#")[0]) && MARK.test(b.textContent?.trim().replace(/[.)]$/, "") ?? ""));
+  if (labels.length > 1) return undefined;
+  // A label set in a paragraph of its own, its words in the next: nothing to take.
+  const words = (note.textContent ?? "").replace(backs.map((b) => b.textContent ?? "").join(""), "");
+  if (!/[\p{L}\p{N}]/u.test(words.replace(/^[\s.):\][]+/, ""))) return undefined;
+  for (const b of backs) b.setAttribute(BACK, "");
+  return note;
+}
+
 /** A chapter as Markdown, its images pointed at saved copies; `image` saves one by its path in the book
  *  (undefined: not one to keep, null: the book names it but doesn't hold it).
  *  A link to a note (`note` finds it, in this file or the book's endnotes) becomes a Markdown footnote,
  *  numbered from `next`, and the note is written under the chapter. `pictures`: the page holds only pictures,
  *  saved or missing (a cover, a plate), and no text. */
-function chapterMarkdown(document: Document, image: (src: string) => string | null | undefined, note: (href: string) => Element | undefined, next: () => number): { md: string; pictures: boolean } {
+function chapterMarkdown(document: Document, image: (src: string) => string | null | undefined, note: (a: Element) => Element | undefined, next: () => number): { md: string; pictures: boolean } {
   // An SVG wrapper around a cover or plate (<svg><image xlink:href>) becomes a plain image.
   for (const svg of Array.from(document.querySelectorAll("svg"))) {
     const href = svg.querySelector("image")?.getAttribute("xlink:href") ?? svg.querySelector("image")?.getAttribute("href");
@@ -84,22 +156,35 @@ function chapterMarkdown(document: Document, image: (src: string) => string | nu
   }
   const notes: string[] = [];
   for (const a of Array.from(document.querySelectorAll("a[href]"))) {
-    const target = note(a.getAttribute("href")!);
+    const target = note(a);
     if (!target || !target.isConnected) continue;
     const n = next();
-    for (const back of Array.from(target.querySelectorAll("a"))) if (BACKLINK.test(kind(back))) back.remove();
-    const text = td.turndown(target as unknown as HTMLElement).trim().replace(/^\\?\[?\d+\\?\]?\\?[.)]?\s+/, "").replace(/\s*\n\s*/g, " ");
+    // A note linked both ways loses its number with its link back; any number left is the note's own ("400 workers").
+    const linked = !!target.querySelector(`[${BACK}]`);
+    for (const back of Array.from(target.querySelectorAll("a"))) if (BACKLINK.test(kind(back)) || back.hasAttribute(BACK)) back.remove();
+    const said = td.turndown(target as unknown as HTMLElement).trim();
+    const text = (linked ? said.replace(/^(?:\\?[.):]|\\\[\s*\\\])\s*/, "") : said.replace(/^\\?\[?\d+\\?\]?\\?[.)]?\s+/, "")).replace(/\s*\n\s*/g, " ");
+    // A notes chapter whose notes all went under their own chapters is left with only its labels.
+    const body = target.ownerDocument.body;
+    body?.setAttribute(EMPTIED, String(Number(body.getAttribute(EMPTIED) ?? 0) + 1));
     target.remove();
     // The mark is the link, or the <sup> around it.
-    const sup = a.parentElement?.tagName === "SUP" && a.parentElement.textContent?.trim() === a.textContent?.trim() ? a.parentElement : a;
+    const sup = a.parentElement && /^(?:SUP|SPAN|SMALL)$/.test(a.parentElement.tagName) && a.parentElement.textContent?.trim() === a.textContent?.trim() ? a.parentElement : a;
     sup.replaceWith(document.createTextNode(`ORENOTE${n}ORENOTE`));
     notes.push(`[^${n}]: ${text}`);
   }
   // A notes section left with only its heading is not text to read.
   for (const box of Array.from(document.querySelectorAll("section, aside, div, ol"))) if (/\b(?:doc-)?(?:foot|end|rear)notes\b/.test(kind(box)) && !box.querySelector("li, p, aside")) box.remove();
+  // A page its notes were taken from, left with headings and labels ("Chapter 3") and no sentence, is not text to read.
+  // Mostly notes, then: two taken for each line left, so a short page (a poem) that gave up one note stays.
+  const taken = Number(document.body?.getAttribute(EMPTIED) ?? 0);
+  const BLOCKS = "p, li, td, blockquote, div, dd, dt, section, aside";
+  const left = taken ? Array.from(document.body!.querySelectorAll(BLOCKS)).filter((e) => !e.querySelector(BLOCKS) && !e.closest("h1, h2, h3, h4, h5, h6") && e.textContent?.trim()) : [];
+  if (taken && !notes.length && taken >= 2 * left.length && !left.some((e) => (e.textContent?.match(/\S+/g) ?? []).length > 4)) return { md: "", pictures: true };
   const raw = td.turndown(document.body as unknown as HTMLElement).trim();
   const pictures = !notes.length && !raw.replace(/!\[[^\]]*\]\([^)]*\)|OREGAP\d+OREGAP/g, "").trim();
-  const md = raw.replace(/ORENOTE(\d+)ORENOTE/g, "[^$1]").replace(/OREGAP(\d+)OREGAP/g, (_, i) => gaps[Number(i)]!);
+  // A mark the book sets in brackets ("[12]", Designing for Behavior Change) is a raised number like any other.
+  const md = raw.replace(/ ?\\\[ORENOTE(\d+)ORENOTE\\\]/g, "ORENOTE$1ORENOTE").replace(/ORENOTE(\d+)ORENOTE/g, "[^$1]").replace(/OREGAP(\d+)OREGAP/g, (_, i) => gaps[Number(i)]!);
   return { md: notes.length ? `${md}\n\n${notes.join("\n\n")}` : md, pictures };
 }
 
@@ -425,12 +510,21 @@ export function epubToDoc(data: Uint8Array): EpubDoc {
     };
     const used = new Map<string, Asset>();
     const seen = new Set<string>(); // the pictures this page names, held or missing
-    const note = (href: string) => {
+    const note = (a: Element) => {
+      const href = a.getAttribute("href")!;
       const [file, id] = href.split("#");
       if (!id || /^[a-z]+:/i.test(href)) return undefined;
-      const doc = docs.get(file ? posix.normalize(posix.join(posix.dirname(path), decodeURIComponent(file))) : path);
-      const target = doc?.getElementById(decodeURIComponent(id));
-      return target && NOTE.test(kind(target)) ? target : undefined;
+      let at: string;
+      let target: Element | null | undefined;
+      try {
+        at = file ? posix.normalize(posix.join(posix.dirname(path), decodeURIComponent(file))) : path;
+        target = docs.get(at)?.getElementById(decodeURIComponent(id));
+      } catch {
+        return undefined;
+      }
+      if (!target) return undefined;
+      if (NOTE.test(kind(target))) return target;
+      return linkedNote(a, target, path, at);
     };
     const page = docs.get(path)!;
     // The page's own kind, from its body and the blocks that hold it: a heading marked "title" names the heading, not the page.
