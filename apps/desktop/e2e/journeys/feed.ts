@@ -334,8 +334,22 @@ journey("feed: a post reads beside the list, J and K step through the posts, and
     await page.locator(".row.post").filter({ hasText: titles[0] }).click();
     const open = page.locator(".feed-col .row.post.open");
     await until("the post opens beside the list, the sidebar folded", async () => (await open.innerText().catch(() => "")).includes(titles[0]!) && (await page.locator(".app.collapsed").count()) === 1);
+    // From J until the next post's text has the keys, focus is never nowhere for a painted frame: the post he left
+    // had taken focus, and went with it (F962).
+    await until("the first post's text has the keys", () => page.evaluate(() => document.activeElement?.matches(".feed-read .reader-scroll") ?? false));
+    await page.evaluate(() => {
+      const w = window as unknown as { __nowhere?: number };
+      w.__nowhere = 0;
+      addEventListener("focusout", () => requestAnimationFrame(() => requestAnimationFrame(() => void ((!document.activeElement || document.activeElement === document.body) && w.__nowhere!++))), true);
+    });
+    // The post's text takes the keys after his J, as it does when it is only then drawn (CI, a slow run).
+    await page.locator(".feed-col .feed-list").focus();
     await page.keyboard.press("j");
+    await page.evaluate(() => document.querySelector<HTMLElement>(".feed-read .reader-scroll")?.focus());
     await until("J in the list opens the next post", async () => (await open.innerText().catch(() => "")).includes(titles[1]!));
+    await until("the next post's text has the keys", () => page.evaluate((t) => document.activeElement?.getAttribute("aria-label") === t && !!document.activeElement.querySelector(".doc"), titles[1]!));
+    const nowhere = await page.evaluate(() => (window as unknown as { __nowhere?: number }).__nowhere);
+    if (nowhere) throw new Error(`focus was nowhere for a frame ${nowhere} time(s) between J and the next post's text`);
     await page.locator(".feed-read p").filter({ hasText: "Space the practice" }).first().click();
     await page.keyboard.press("k");
     await until("K in the post opens the one before", async () => (await open.innerText().catch(() => "")).includes(titles[0]!));

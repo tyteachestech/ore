@@ -1643,6 +1643,33 @@ describe("import coverage: EPUB", () => {
     expect(body).toContain("THE SAILOR'S BEST TOOL");
   });
 
+  test("EPUB: a one-word chapter title spelled in a Roman numeral's letters (Mix, Vivid, Did) is a title, not a number: its subtitle stays its own heading", async () => {
+    // F960: any run of the letters i v x l c d m read as a chapter's number, so "Mix" over a subtitle
+    // heading came in as "# Mix. How Colours Meet". Written for Ore.
+    const lib = await tempLibrary();
+    const xhtml = (body: string) => `<?xml version="1.0" encoding="utf-8"?>\n<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>t</title></head><body>${body}</body></html>`;
+    const para = (t: string) => `<p>${t} The tide came in slowly over the flat grey sand of the bay.</p>`;
+    const pages: [string, string, string][] = [
+      ["a", "Mix", `<h1>Mix</h1><h2>How Colours Meet</h2>${para("Two paints on a plate")}`],
+      ["b", "Vivid", `<h1>Vivid</h1><h2>What the Eye Keeps</h2>${para("A red door in fog")}`],
+      ["c", "Did", `<h1>Did</h1><h2>The Day After</h2>${para("The brushes were dry")}`],
+      ["d", "XII. Varnish", `<h1>XII</h1><h1>Varnish</h1>${para("Last of all")}`],
+    ];
+    const epub = zipSync({
+      mimetype: strToU8("application/epub+zip"),
+      "META-INF/container.xml": strToU8(`<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>`),
+      "OEBPS/content.opf": strToU8(`<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Paint Logic</dc:title><dc:creator>Ada Learner</dc:creator></metadata>
+<manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>${pages.map(([f]) => `<item id="${f}" href="${f}.xhtml" media-type="application/xhtml+xml"/>`).join("")}</manifest>
+<spine>${pages.map(([f]) => `<itemref idref="${f}"/>`).join("")}</spine></package>`),
+      "OEBPS/nav.xhtml": strToU8(xhtml(`<nav epub:type="toc"><ol>${pages.map(([f, label]) => `<li><a href="${f}.xhtml">${label}</a></li>`).join("")}</ol></nav>`)),
+      ...Object.fromEntries(pages.map(([f, , body]) => [`OEBPS/${f}.xhtml`, strToU8(xhtml(body))])),
+    });
+    const path = join(lib.root, "paint.epub");
+    writeFileSync(path, epub);
+    const body = (await addSource(lib, path)).body;
+    expect(body.split("\n").filter((l) => /^#{1,6} /.test(l))).toEqual(["# Mix", "## How Colours Meet", "# Vivid", "## What the Eye Keeps", "# Did", "## The Day After", "# XII. Varnish"]);
+  });
+
   test("EPUB: a small section head the book's styles call plain but sets in bold (a <strong> round it, or a bold class) stays a heading", async () => {
     // Co-Active Coaching (301 headings came in as 47) and Grit's notes (corpus run 2026-11-29). Words rewritten.
     const lib = await tempLibrary();
