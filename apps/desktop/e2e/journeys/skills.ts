@@ -892,10 +892,17 @@ journey("delete skill: the dialog counts its archived sources too, since the del
   const live = await add("# Dovetails by hand\n\nSaw to the line.");
   const gone = await add("# Old plane notes\n\nSharpen first.");
   await ore("archive", gone.id);
+  // Picked before the sources have answered after a launch: the delete waits for them to count, never takes the
+  // skill at once as though it had none (a slow `ls` on a busy runner did, F-new-delete-skill-before-sources).
+  await page.addInitScript(() => ((window as unknown as { __ORE_HOLD?: Record<string, string[]> }).__ORE_HOLD = { ls: Array(8).fill("manual") }));
   try {
     await page.reload();
     await page.locator(".sidebar .side-item", { hasText: "Woodworking" }).first().click({ button: "right" });
     await page.getByRole("menuitem", { name: "Delete skill…" }).click();
+    await until("the sources' read is waiting", () => isHeld(page, "ls"));
+    await page.waitForTimeout(300);
+    if (await page.locator(".toast-msg", { hasText: "Deleted Woodworking" }).count()) throw new Error("deleted before its sources were counted");
+    await release(page, "ls");
     const dialog = page.getByRole("alertdialog", { name: "Delete Woodworking" });
     await dialog.getByText("Its 1 source (and 1 archived)").waitFor();
     await page.keyboard.press("Escape");

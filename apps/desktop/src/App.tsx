@@ -2526,12 +2526,14 @@ export function App() {
           notify={notify}
         />
       )}
-      {deleting && skills.some((s) => s.id === deleting) && (
+      {/* Counted once the sources have answered: picked before that, on a slow launch, it counted none and took the
+          skill at once, never asking what happens to its sources (F-new-delete-skill-before-sources). */}
+      {deleting && items && skills.some((s) => s.id === deleting) && (
         <DeleteSkill
           skill={skillOf(deleting)}
           sources={{
-            all: (items ?? []).filter((i) => i.skills.includes(deleting)).length,
-            only: (items ?? []).filter((i) => i.skills.length === 1 && i.skills[0] === deleting).length,
+            all: items.filter((i) => i.skills.includes(deleting)).length,
+            only: items.filter((i) => i.skills.length === 1 && i.skills[0] === deleting).length,
             archived: archived.filter((i) => i.skills.includes(deleting)).length,
           }}
           onDone={(deleted) => {
