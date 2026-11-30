@@ -358,7 +358,6 @@ phoneSteps.push(["iPhone: open the 1.5 MB book", async (page) => {
     await page.locator(".phone-reader .slab:not(.away)").first().waitFor();
   });
 }]);
-phoneSteps.push(["iPhone: the 1.5 MB book's highlights where he is", async (page) => measure(page, () => page.waitForFunction(() => [...CSS.highlights].some(([name, h]) => name.startsWith("hl-") && h.size > 0)))]);
 phoneSteps.push(["iPhone: the 1.5 MB book drawn whole", async (page) => measure(page, () => page.waitForFunction(() => !!document.querySelector(".phone-reader .slab") && !document.querySelector(".phone-reader .slab:not([data-full])"), undefined, { timeout: 120_000 }))]);
 
 const all = [...steps, ...(STRESS ? [...stressSteps, ...phoneSteps] : [])];

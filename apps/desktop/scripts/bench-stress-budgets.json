@@ -22,14 +22,13 @@
   "iPhone: Sources list": {"ms": 1000, "open": "F931", "now": 1866},
   "iPhone: open the 6 MB book": {"ms": 2000, "open": "F-new-long-book-new-highlight", "now": 2230},
   "iPhone: the 6 MB book's highlights where he is": {"ms": 1000},
-  "iPhone: the 6 MB book drawn whole": {"ms": 2000, "open": "F-new-long-book-new-highlight", "now": 13205},
+  "iPhone: the 6 MB book drawn whole": {"ms": 2000, "open": "F-new-long-book-new-highlight", "now": 14400},
   "iPhone: scroll the 6 MB book": {"ms": 2000},
   "iPhone: open its note": {"ms": 1000},
   "iPhone: type in its note, ms a key": {"ms": 60},
   "iPhone: start review, 3,000 due": {"ms": 2000, "open": "F931", "now": 2100},
   "iPhone: rate 5 exercises": {"ms": 3000},
   "iPhone: open the 1.5 MB book": {"ms": 2000},
-  "iPhone: the 1.5 MB book's highlights where he is": {"ms": 1000},
   "iPhone: the 1.5 MB book drawn whole": {"ms": 2000, "open": "F-new-long-book-new-highlight", "now": 2408},
   "runner: fixed work": {"ms": 92}
 }

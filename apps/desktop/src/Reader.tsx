@@ -4174,7 +4174,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
               <BackToCurrent dir="down" onClick={follow} />
             </div>
           )}
-          {(ready || drawnTick > 0) && <Marks marks={marks} />}
+          {/* The margin's marks wait for the whole text: on the page while a long book was drawn, they made the drawing a sixth slower. */}
+          {ready && <Marks marks={marks} />}
           {ready && popup && !hidden && docEl.current && ranges.current.has(popup.id) && (() => {
             const a = anns.find((x) => sameId(x.id, popup.id));
             if (!a || a.point || popup.id.startsWith("pending-")) return null;
