@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { FIXTURES, journey, NOTED, NOTED_TEXT, openSource, ore, pointAt, textFile, until } from "../harness";
 
-// The Reader's folds: a book's Front matter and Back matter (D354) and a chapter's Notes (D379). Out of
+// The Reader's folds: a book's Front matter and Back matter (D354) and a chapter's Notes (D380). Out of
 // reader.ts when it passed 3,000 lines and its CI part ran past 15 minutes (F972).
 journey("reader: a book opens on its text, its publisher's pages under one shut row that opens in place, and a click on its cover shows it larger (D354)", async (page) => {
   const made = (await ore("add", join(FIXTURES, "front-matter.epub"), "--no-enrich")) as { id: string };
@@ -81,7 +81,7 @@ journey("reader: a book opens on its text, its publisher's pages under one shut 
   }
 });
 
-journey("reader: a part's notes sit under one shut Notes row that opens in place; a mark shows its note, a click on it or a search for its words opens the row (D379)", async (page) => {
+journey("reader: a part's notes sit under one shut Notes row that opens in place; a mark shows its note, a click on it or a search for its words opens the row (D380)", async (page) => {
   const made = (await ore("add", await textFile("noted.md", NOTED_TEXT), "--no-enrich")) as { id: string };
   try {
     await page.reload();
