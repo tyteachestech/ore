@@ -27,6 +27,20 @@ journey("phone: renaming a low Continue reading row on Today keeps the field abo
   });
 }, "phone");
 
+journey("phone: a hold's lift lands on the menu that opened under the finger: no pick, and no press on that item (F945)", async (page) => {
+  // The every-control sweep read the lift's click as a press on the item under the finger, and failed the journey
+  // above whenever its next tap came more than a second later (a slow runner).
+  const rows = page.locator(".home-read");
+  await rows.nth(2).waitFor();
+  await press(page, rows.last());
+  const menu = page.getByRole("menu");
+  await menu.waitFor();
+  await page.waitForTimeout(1300); // past the second the sweep gives a press to show something
+  if (!(await menu.isVisible())) throw new Error("the lift picked an item: the menu closed");
+  await tap(page, page.getByRole("menuitem", { name: "Rename…" }));
+  await page.locator(".home-read input").waitFor();
+}, "phone");
+
 journey("phone: Remove on a link still being read takes it off at once (F79)", async (page) => {
   // The remove waited its turn behind the read of a link that hung, so the tap showed nothing for 15 s.
   const held: Route[] = [];
