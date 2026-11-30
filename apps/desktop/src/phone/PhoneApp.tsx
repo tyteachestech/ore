@@ -584,7 +584,7 @@ export function PhoneApp() {
   const [searching, setSearching] = useState(false);
   const [adding, setAdding] = useState(false);
   /** The Feed's Follow sheet: Add's sheet, taking one link to follow. */
-  const [following, setFollowing] = useState(false);
+  const [following, setFollowing] = useState<boolean | string>(false);
   const [waiting, setWaiting] = useState<Waiting[]>([]);
   /** Links he removed whose remove hasn't run yet: a refresh meanwhile doesn't show them again. */
   const removing = useRef(new Set<string>());
@@ -1459,6 +1459,7 @@ export function PhoneApp() {
             { id: "review", label: "Start review", keywords: ["cards", "quiz"], run: () => setReviewing({ pick: null, run: 0 }) },
             { id: "today", label: "Today", keywords: ["home"], run: () => setTab("today") },
             { id: "feed", label: "Feed", keywords: ["posts", "blogs", "newsletters"], run: () => go("feed") },
+            { id: "follow", label: "Follow a feed…", keywords: ["rss", "newsletter", "blog", "subscribe", "channel"], typed: true, run: () => setFollowing(true) },
             { id: "sources", label: "Sources", keywords: ["library"], run: () => setTab("sources") },
             ...(loose?.length ? [{ id: "loose", label: "No skill", keywords: ["unfiled", "sources"], run: () => setTab("loose") }] : []),
           ]}
@@ -1470,11 +1471,15 @@ export function PhoneApp() {
           onSkill={(id) => setSkill(id)}
           onSkillNote={(id) => (setSkill(id), setSkillNote(true))}
           onOpen={open}
+          onLink={{
+            follow: (url) => setFollowing(url),
+            add: (url) => void ore("inbox", "--add", url).then(() => refresh().then(bringIn), (e) => notify(errorText(e), "error")),
+          }}
           onCreated={(s) => (void refresh(), setSkill(s.id))}
           onClose={() => setSearching(false)}
         />
       )}
-      {following && <AddLink follow onClose={() => setFollowing(false)} onAdded={() => {}} onFollowed={followed} />}
+      {following && <AddLink follow start={following === true ? undefined : following} onClose={() => setFollowing(false)} onAdded={() => {}} onFollowed={followed} />}
       {picking && !over && !searching && !adding && <PickBar n={many.length} actions={manyActions(many)} onClear={() => setPicking(null)} />}
       {adding && <AddLink skill={addTo} onClose={() => (setAdding(false), setAddTo(undefined))} onAdded={(t, show) => void refresh().then(() => (t ? addedText(t, show) : bringIn()))} />}
       {editingSkill && skills.some((s) => s.id === editingSkill) && (

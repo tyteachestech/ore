@@ -1801,6 +1801,8 @@ export function App() {
 
   /** ⌘K follows what is open (a source, a skill page), never what is selected in a list (D178): a row's
    *  actions are on its ⋯ and its right-click. */
+  /** Where the keys go when a layer closes and what opened it is gone (the palette's field, a Home that changed). */
+  const screenFocus = () => [".home .home-go", null, ".reader-scroll", ".home .home-open", "main :is(button, a[href], [tabindex='0'])"].map((q) => (q ? document.querySelector<HTMLElement>(q) : listRef.current)).find(usable) ?? null;
   const actions: Action[] = [
     // An open source: the same actions as its ⋯ menu; "Rename…" edits the title in place.
     ...(openId
@@ -1828,6 +1830,7 @@ export function App() {
     ...(onHome ? [] : [{ id: "home", label: "Go to Home", hint: label(keys.home), run: goHome }]),
     ...(onFeed ? [] : [{ id: "go-feed", label: "Go to Feed", hint: label(keys["go-feed"]), keywords: ["rss", "newsletter", "blog", "follow"], run: goFeed }]),
     { id: "add", label: "Add source", hint: label(keys.add), run: () => setAdding(true) },
+    { id: "follow", label: "Follow a feed…", keywords: ["rss", "newsletter", "blog", "subscribe", "channel"], typed: true, run: () => (setFollowing(true), setAdding(true)) },
     { id: "file", label: "Open file", hint: label(keys.file), run: () => void pickFiles() },
     { id: "add-tab", label: "Add page from browser tab", keywords: ["safari", "chrome", "signed in", "medium", "x"], run: () => void addSources([{ kind: "tab" }], addTo ? [addTo] : []) },
     ...TABS.map((s) => ({ id: s.key, label: `Go to ${s.label}`, hint: label(keys[s.key]), run: () => go(s.id) })),
@@ -2494,7 +2497,7 @@ export function App() {
           // Started from a sheet (What to review) that is gone now, or with nothing focused: Home's Start review,
           // else the list, the reader's text, Home's first row or tile, the page's first control (the first that
           // can take focus; picked again if Home's refresh takes it away).
-          giveBack={() => [".home .home-go", null, ".reader-scroll", ".home .home-open", "main :is(button, a[href], [tabindex='0'])"].map((q) => (q ? document.querySelector<HTMLElement>(q) : listRef.current)).find(usable)}
+          giveBack={screenFocus}
           onLogged={() => setHomeTick((n) => n + 1)}
           notify={notify}
         />
@@ -2529,6 +2532,10 @@ export function App() {
           }}
           onOpen={openSource}
           onAsk={(q) => openTutor(q)}
+          onLink={{
+            follow: (url) => (progress("Finding its feed…"), void followFeed(url, []).then((why) => why && notify(why, "error"))),
+            add: (url) => void addSources([{ kind: "link", url }], addTo ? [addTo] : []),
+          }}
           sourceActions={paletteSourceActions}
           onNewSkill={() => {
             if (collapsed) toggleSidebar();
@@ -2553,7 +2560,7 @@ export function App() {
           following={following}
           onPickFiles={chooseFiles}
           onClose={() => setAdding(false)}
-          giveBack={place === "feed" ? () => document.querySelector<HTMLElement>(".feed-list") : undefined}
+          giveBack={() => [document.querySelector<HTMLElement>(".feed-list")].find(usable) ?? screenFocus()}
           notify={notify}
         />
       )}

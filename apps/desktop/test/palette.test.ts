@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { titleScore, asksQuestion, textHits, snippet } from "../src/Palette";
+import { titleScore, asksQuestion, textHits, snippet, linkOf, linkRows } from "../src/Palette";
 
 test("a title matches only when every query word is in it", () => {
   expect(titleScore("Notes on spaced repetition scheduling (FSRS)", "section")).toBe(0);
@@ -75,4 +75,31 @@ test("a search snippet shows the source's words without its Markdown", () => {
   expect(words("graph TD; cache --> store, [tested] twice")).toBe("<p>graph TD; cache --&gt; store, <mark>tested</mark> twice</p>");
   // A link's own brackets stay, and so does a # or > that is part of the words.
   expect(words("see [the paper](x) on C# and a > b [tests]")).toBe("<p>see [the paper](x) on C# and a &gt; b <mark>tests</mark></p>");
+});
+
+// F-new-palette-link (Tyler, 2026-11-30): a blog's link pasted into ⌘K offered only "Ask your library: <link>".
+describe("a link in ⌘K", () => {
+  const feed = { url: "https://felixrieseberg.com/rss/", title: "Felix Rieseberg", posts: 15, newest: "2026-10-27T00:00:00Z" };
+  const kinds = (url: string, f: Parameters<typeof linkRows>[1], items: { id: string; url?: string }[] = []) => linkRows(url, f, items).map((r) => r.kind);
+
+  test("the query is a link when it is one link, bare domain or not; words, a question and a file name are not", () => {
+    expect(linkOf("https://felixrieseberg.com/?reading=1#posts")).toBe("https://felixrieseberg.com/?reading=1#posts");
+    expect(linkOf(" paulgraham.com/greatwork.html ")).toBe("https://paulgraham.com/greatwork.html");
+    for (const q of ["spaced repetition", "what is https://a.com", "README.md", "main.py", "https://a.com https://b.com", ""]) expect(linkOf(q)).toBe(null);
+  });
+
+  test("a site's front page or a feed's own link leads with Follow, at once; an article leads with Add", () => {
+    expect(kinds("https://felixrieseberg.com/?reading=1#posts", undefined)).toEqual(["follow", "add"]);
+    expect(kinds("https://felixrieseberg.com/?reading=1#posts", feed)).toEqual(["follow", "add"]);
+    expect(kinds("https://felixrieseberg.com/rss/", undefined)).toEqual(["follow", "add"]);
+    // The top row never changes under ↵ when the lookup lands: an article's Follow joins below.
+    expect(kinds("https://felixrieseberg.com/claude-code/", undefined)).toEqual(["add"]);
+    expect(kinds("https://felixrieseberg.com/claude-code/", feed)).toEqual(["add", "follow"]);
+  });
+
+  test("no feed found: only Add; the feed's own link: only Follow; a link already in the library opens", () => {
+    expect(kinds("https://nofeed.example.com/", null)).toEqual(["add"]);
+    expect(kinds("https://felixrieseberg.com/rss/", feed)).toEqual(["follow"]);
+    expect(linkRows("https://felixrieseberg.com/claude-code/", feed, [{ id: "a1", url: "https://felixrieseberg.com/claude-code/" }])).toEqual([{ kind: "open", id: "a1" }, { kind: "follow", feed }]);
+  });
 });

@@ -44,6 +44,16 @@ const PER_FEED = 30;
 // listed at 08:58), so the Feed shows it when its time comes instead of after the next refresh.
 const inFeedWindow = (post: Pick<Post, "published">, now: number, ahead = 0) => !post.published
   || (Date.parse(post.published) >= now - FEED_DAYS * 86400_000 && Date.parse(post.published) <= now + ahead);
+/** A feed he just followed shows this many of its newest posts whatever their age, for its first FEED_DAYS: a blog
+ *  that last posted a month ago would otherwise follow to an empty Feed, as if nothing happened (D-new-feed-welcome). */
+const WELCOME = 5;
+/** The posts of `feed` the Feed lists: the last two weeks', and a new follow's newest few. */
+function listed<P extends Pick<Post, "published">>(feed: Pick<Feed, "followed_at">, posts: P[], now: number, ahead = 0): P[] {
+  const fresh = now - Date.parse(feed.followed_at) < FEED_DAYS * 86400_000;
+  const at = (p: P) => Date.parse(p.published!);
+  const newest = new Set(fresh ? posts.filter((p) => p.published && at(p) <= now + ahead).sort((a, b) => at(b) - at(a)).slice(0, WELCOME) : []);
+  return posts.filter((p) => newest.has(p) || inFeedWindow(p, now, ahead));
+}
 /** A preview left behind (the app quit while it was open) is cleared after a day. */
 const PREVIEW_MS = 24 * 3600_000;
 
@@ -534,7 +544,7 @@ export async function refreshFeeds(lib: Library, only?: string[]): Promise<{ che
     feeds.map(async (f) => {
       try {
         const parsed = await readFeed(f.url);
-        return { f, posts: parsed.posts.filter((p) => inFeedWindow(p, Date.now(), 86400_000)).slice(0, PER_FEED).map((p) => ({ ...p, feed: f.url })) };
+        return { f, posts: listed(f, parsed.posts, Date.now(), 86400_000).slice(0, PER_FEED).map((p) => ({ ...p, feed: f.url })) };
       } catch (e) {
         return { f, error: (e as Error).message };
       }
@@ -639,12 +649,16 @@ export function feedView(lib: Library, now = new Date(), withSummary = false): F
   const seen = new Set<string>();
   const posts = feeds
     // A muted post is left out, unless he put it on Later himself.
-    .flatMap((f) => (cache.feeds[f.url]?.posts ?? []).filter((p) => later.has(linkKey(p.url)) || !mutes(f.mute, p.title)).map((p) => ({ ...p, feed_title: f.title })))
+    .flatMap((f) => {
+      const posts = cache.feeds[f.url]?.posts ?? [];
+      const shown = new Set(listed(f, posts, now.getTime()));
+      return posts.filter((p) => later.has(linkKey(p.url)) || !mutes(f.mute, p.title)).map((p) => ({ ...p, feed_title: f.title, listed: shown.has(p) }));
+    })
     // After the feeds' own posts, so a Later post still listed shows as its feed has it now.
-    .concat([...later.values()].flatMap((m) => (m.post ? [{ ...m.post, feed_title: feeds.find((f) => f.url === m.post!.feed)?.title ?? m.post.feed_title }] : [])))
+    .concat([...later.values()].flatMap((m) => (m.post ? [{ ...m.post, feed_title: feeds.find((f) => f.url === m.post!.feed)?.title ?? m.post.feed_title, listed: false }] : [])))
     // A post with no date counts as new until the feed stops listing it.
-    .filter((p) => !kept.has(linkKey(p.url)) && (later.has(linkKey(p.url)) || inFeedWindow(p, now.getTime())) && !seen.has(linkKey(p.url)) && seen.add(linkKey(p.url)))
-    .map(({ summary, ...p }): FeedPost => ({ ...p, ...(withSummary && summary ? { summary } : {}), ...(teach[p.url]?.line ? { teach: teach[p.url]!.line } : {}), read: read.has(linkKey(p.url)), ...(previews.has(linkKey(p.url)) ? { preview: previews.get(linkKey(p.url)) } : {}), ...(later.has(linkKey(p.url)) ? { later: true } : {}) }))
+    .filter((p) => !kept.has(linkKey(p.url)) && (later.has(linkKey(p.url)) || p.listed) && !seen.has(linkKey(p.url)) && seen.add(linkKey(p.url)))
+    .map(({ summary, listed: _, ...p }): FeedPost => ({ ...p, ...(withSummary && summary ? { summary } : {}), ...(teach[p.url]?.line ? { teach: teach[p.url]!.line } : {}), read: read.has(linkKey(p.url)), ...(previews.has(linkKey(p.url)) ? { preview: previews.get(linkKey(p.url)) } : {}), ...(later.has(linkKey(p.url)) ? { later: true } : {}) }))
     .sort((a, b) => (b.published ?? "").localeCompare(a.published ?? ""));
   return { feeds: feeds.map((f) => ({ ...f, checked_at: cache.feeds[f.url]?.checked_at, error: cache.feeds[f.url]?.error })), posts };
 }
