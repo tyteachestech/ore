@@ -62,6 +62,14 @@ function queueNote<T>(key: string, run: () => Promise<T>): Promise<T> {
   void settled.then(() => { if (writes.get(key) === settled) writes.delete(key); });
   return next;
 }
+/** Every note open now, each a call that saves it and puts its typing on the history. */
+const openNotes = new Set<() => Promise<unknown>>();
+/** Before a change that takes an open note's home away (a skill deleted with its note open): the note's typing
+ *  goes on the history now, under that change, and its save is sent; resolves when the saves have landed. Left to
+ *  the note's close, "Edited the note" landed on top of "Deleted …", and ⌘Z tried to write a note of a skill that
+ *  was gone, failed, and never reached the delete (real-use round 4). */
+export const settleOpenNotes = (): Promise<unknown> => Promise.all([...openNotes].map((settle) => settle().catch(() => {})));
+
 export async function settleNote(key: string): Promise<boolean> {
   while (writes.has(key)) await writes.get(key);
   return !unsaved.get(key);
@@ -182,6 +190,18 @@ export function useNotes(ref: NoteRef, notify: Notify, onKept?: () => void): MyN
     if (owner.current === k) checkpoint(k, now);
   }, [key, flush, checkpoint]);
   useLayoutEffect(() => close, [close]);
+  // A change about to go on the history that takes this note's home away (its skill deleted) settles it first.
+  useEffect(() => {
+    const settle = () => {
+      const k = key;
+      const now = (owner.current === k ? pull.current?.() : null) ?? draft.current ?? undefined;
+      const saved = flush();
+      if (owner.current === k) checkpoint(k, now);
+      return saved;
+    };
+    openNotes.add(settle);
+    return () => void openNotes.delete(settle);
+  }, [key, flush, checkpoint]);
 
   const edit = useCallback(
     (t: string) => {
