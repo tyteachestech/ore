@@ -5,7 +5,7 @@ The one home for merging, reinstalling and parallel work. Project instructions a
 ## Merge as you go
 - Tyler has standing approval for a thread to merge its own PR once CI is green (typecheck, tests, build, e2e), without waiting for his review. Flag anything risky first, such as a change to the library's file format.
 - Before merging, run `/code-review` on the PR's diff and fix what it confirms. Self-merge has no other reviewer.
-- Then merge with `bun run ship --reviewed` from the PR's worktree (`packages/core/scripts/ship.ts`). It brings master in, pushes, refuses while master's last *completed* test run is red (a run cancelled by the next push shows no red, which is how #174's break went unseen until #186), waits for the PR's checks, starts again if master moved meanwhile, then numbers new decisions and findings, fails on any placeholder left, pushes the numbers, squash-merges and pulls `~/Developer/ore`. Merge by hand only when it can't run, and then do those same steps.
+- Then merge with `bun run ship --reviewed` from the PR's worktree (`packages/core/scripts/ship.ts`). It brings master in, pushes, refuses while master's last *completed* test run, or bench run (its stress job runs on master and nightly, not on PRs), is red (a run cancelled by the next push shows no red, which is how #174's break went unseen until #186), waits for the PR's checks, starts again if master moved meanwhile, then numbers new decisions and findings, fails on any placeholder left, pushes the numbers, squash-merges and pulls `~/Developer/ore`. Merge by hand only when it can't run, and then do those same steps.
 - Stacked PRs merge in order, each with master brought in first.
 
 ## After a merge: pull, and the app reinstalls

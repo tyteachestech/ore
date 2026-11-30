@@ -1,0 +1,437 @@
+import { join } from "node:path";
+import { copyFileSync, writeFileSync } from "node:fs";
+import { AGENTS, FIXTURES, highlightMenu, journey, openSource, ore, select, settled, TESTING, until } from "../harness";
+
+// F129
+journey("highlight popup: on a recording, each type's name stays on one line, and Play from here is on the highlight's right-click menu", async (page) => {
+  await openSource(page, "Lecture 4");
+  await page.locator(".page.video").waitFor();
+  await select(page, "testing yourself");
+  // F130: a recording has no video, so its Play says only "Play from here".
+  await highlightMenu(page, "testing yourself", "Play from here");
+  const tall = await page.locator(".popup .intents .intent").evaluateAll((els) =>
+    els
+      .filter((el) => {
+        // The button keeps its height, so a wrapped name shows only as a second line of text.
+        const r = document.createRange();
+        r.selectNodeContents(el.lastChild!);
+        return new Set([...r.getClientRects()].map((c) => Math.round(c.top))).size > 1 || el.scrollWidth > el.clientWidth;
+      })
+      .map((el) => el.textContent),
+  );
+  // Leaves the recording with the highlights it came with: a later journey counts its ticks.
+  await highlightMenu(page, "testing yourself", "Remove highlight");
+  await page.locator(".popup").waitFor({ state: "detached" });
+  if (tall.length) throw new Error(`wrapped or cut: ${tall.join(", ")}`);
+});
+
+journey("PDF tables: read in the background after adding, Undo puts the lines back, one click reads them again", async (page) => {
+  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByLabel("Link, file path or text").fill(join(FIXTURES, "tables.pdf"));
+  await page.keyboard.press("Enter");
+  const doc = page.locator(".doc");
+  await doc.getByText("Each successful review raises S", { exact: false }).waitFor();
+  // The reader is installed, so the PDF's table is read as soon as it is added; the line says so meanwhile.
+  await doc.locator("table").getByText("Spaced").waitFor({ timeout: 15000 });
+  await page.locator(".pdf-tables").waitFor({ state: "detached" });
+  await page.locator(".toast").getByRole("button", { name: "Undo" }).click();
+  await page.locator(".pdf-tables").getByText("Tables in this PDF read as plain text.").waitFor();
+  if (await doc.locator("table").count()) throw new Error("Undo left the table in");
+  await page.locator(".pdf-tables").getByRole("button", { name: "Read them properly" }).click();
+  await doc.locator("table").getByText("Massed").waitFor({ timeout: 15000 });
+});
+
+journey("original: a PDF's side panel has an Original tab that draws its page, follows the page being read, and ‹ › turn to another (D202)", async (page) => {
+  const made = (await ore("add", join(FIXTURES, "textbook.pdf"), "--no-enrich")) as { id: string };
+  const before = await page.evaluate(() => [localStorage.getItem("ore.sidetab"), localStorage.getItem("ore.mynotes")]);
+  try {
+  await page.reload();
+  await openSource(page, "Chapter 1: Learning");
+  const show = page.getByRole("button", { name: "Show side panel" });
+  if (await show.count()) await show.click();
+  await page.getByRole("tab", { name: "Original" }).click();
+  const sheet = page.locator(".original canvas");
+  const pager = page.locator(".original-pager span");
+  const drawn = (n: number) => until(`page ${n} of the original is drawn`, async () => (await sheet.getAttribute("data-page")) === String(n) && (await pager.innerText()) === `${n} / 4`, 15000);
+  await drawn(1);
+  // Something is on the sheet: a drawn page is mostly white, an undrawn canvas is clear.
+  const inked = await sheet.evaluate((c: HTMLCanvasElement) => {
+    const d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
+    let white = 0, dark = 0;
+    for (let i = 0; i < d.length; i += 4) d[i]! > 240 && d[i + 3] === 255 ? white++ : d[i]! < 100 && d[i + 3] === 255 && dark++;
+    return white > dark && dark > 100;
+  });
+  if (!inked) throw new Error("the original's page is blank");
+  // Reading on to page 3's heading brings its page up beside it.
+  await page.locator(".doc h3", { hasText: "Spacing out sessions" }).evaluate((h) => h.scrollIntoView({ block: "start" }));
+  await drawn(3);
+  // The page marks hold no text: a highlight past them still lands where he dragged.
+  await select(page, "Practice spread over days");
+  await page.locator(".popup").waitFor();
+  await page.keyboard.press("Escape");
+  await page.locator(".doc h3", { hasText: "Spacing out sessions" }).evaluate((h) => h.scrollIntoView({ block: "start" }));
+  await drawn(3);
+  // He turns ahead by hand; reading on to another page takes the panel back.
+  await page.getByRole("button", { name: "Next page" }).click();
+  await drawn(4);
+  if (!(await page.getByRole("button", { name: "Next page" }).isDisabled())) throw new Error("Next page is offered past the last page");
+  await page.getByRole("button", { name: "Previous page" }).click();
+  await page.getByRole("button", { name: "Previous page" }).click();
+  await drawn(2);
+  await page.locator(".doc h1, .doc h2").first().evaluate((h) => h.scrollIntoView({ block: "center" }));
+  await drawn(1);
+  // The tab is remembered, and a source that is no PDF has no such tab: its panel opens on the source note.
+  await openSource(page, AGENTS);
+  if (await page.getByRole("tab", { name: "Original" }).count()) throw new Error("an article got an Original tab");
+  await page.locator(".mynotes[aria-label='Source note']").waitFor();
+  } finally {
+    await ore("archive", made.id).catch(() => {});
+    await page.evaluate(([tab, open]) => {
+      tab ? localStorage.setItem("ore.sidetab", tab) : localStorage.removeItem("ore.sidetab");
+      open ? localStorage.setItem("ore.mynotes", open) : localStorage.removeItem("ore.mynotes");
+    }, before);
+  }
+});
+
+journey("a recording plays in place: its player over the transcript, his highlights as ticks, a stamp seeks it, Space plays and pauses (D167)", async (page) => {
+  await openSource(page, "Lecture 4");
+  const player = page.locator(".player.audio");
+  await player.waitFor();
+  if (await player.locator("iframe").count()) throw new Error("a recording drew a video frame");
+  await until("its length is read from the file", async () => (await player.locator(".time").innerText()).includes("1:00"));
+  await until("both highlights are ticks on the bar", async () => (await player.locator(".scrub-tick").count()) === 2);
+  const lefts = await player.locator(".scrub-tick").evaluateAll((ts) => ts.map((t) => parseFloat((t as HTMLElement).style.left)));
+  // "the memory gets stronger" is spoken at about 0:15 (word times spread over its cue), "The gap only shows" at 0:30.
+  if (!(lefts[0]! > 15 && lefts[0]! < 32 && lefts[1]! > 45 && lefts[1]! < 55)) throw new Error(`ticks at ${lefts}`);
+  await page.locator(".doc .ts").filter({ hasText: "00:30" }).click();
+  await until("the stamp seeks the recording", async () => /^0:3\d/.test((await player.locator(".time").innerText()).trim()));
+  await until("and plays it", async () => (await player.getByRole("button", { name: "Pause" }).count()) === 1);
+  await page.mouse.click(5, 300);
+  await page.keyboard.press("Space");
+  await until("Space pauses it", async () => (await player.getByRole("button", { name: "Play", exact: true }).count()) === 1);
+});
+
+journey("a recording whose file is slow says it is loading, and one that never comes says so with Try again (Codex sweep 5)", async (page) => {
+  // The recording's file is held: no bytes and no error, as a stalled disk or address gives.
+  const held: (() => Promise<void>)[] = [];
+  await page.route(/\/file\?p=.*\.wav/, (route) => void held.push(() => route.continue()));
+  await openSource(page, "Lecture 4");
+  const player = page.locator(".player.audio");
+  await player.getByText("Loading the recording…").waitFor();
+  await player.getByText("The recording hasn’t loaded. Its transcript is below.").waitFor({ timeout: 20_000 });
+  if (await player.getByText("Loading the recording…").count()) throw new Error("the loading line stayed beside the message");
+  // Try again asks for it once more, and waits again.
+  const asked = held.length;
+  await player.getByRole("button", { name: "Try again" }).click();
+  await player.getByText("Loading the recording…").waitFor();
+  await until("the file is asked for again", async () => held.length > asked);
+  // It comes: the player is ready and says nothing more.
+  await page.unroute(/\/file\?p=.*\.wav/);
+  for (const go of held.splice(0)) await go().catch(() => {});
+  await until("the recording loads and its length shows", async () => (await player.locator(".time").innerText()).includes("1:00"));
+  if (await player.locator(".video-error").count()) throw new Error("a message stayed once the recording loaded");
+});
+
+journey("a recording: a finger's scroll away from the spoken line stops following it, as the wheel does, and Back to current shows (D49)", async (page) => {
+  await page.setViewportSize({ width: 1000, height: 320 });
+  await openSource(page, "Lecture 4");
+  const size = await page.evaluate(() => localStorage.getItem("ore.size"));
+  for (let i = 0; i < 5; i++) await page.keyboard.press("Meta+Equal"); // the short transcript runs past the window
+  try {
+  const player = page.locator(".player.audio");
+  await player.waitFor();
+  await page.locator(".doc .ts").filter({ hasText: "00:30" }).click();
+  await until("it plays from the stamp", async () => (await player.getByRole("button", { name: "Pause" }).count()) === 1);
+  const box = page.locator(".reader-scroll");
+  await until("it follows the spoken line", async () => (await box.evaluate((el) => el.scrollTop)) > 40);
+  // A finger drags the text back to the top, as on the iPhone: touch events, then the scroll they make.
+  await box.evaluate((el) => {
+    const t = (y: number) => new Touch({ identifier: 1, target: el, clientX: 300, clientY: y });
+    el.dispatchEvent(new TouchEvent("touchstart", { bubbles: true, touches: [t(200)] }));
+    el.scrollTop = 0; // the page moves under the finger, then the move is reported
+    el.dispatchEvent(new TouchEvent("touchmove", { bubbles: true, touches: [t(400)] }));
+    el.dispatchEvent(new TouchEvent("touchend", { bubbles: true, touches: [] }));
+  });
+  await page.waitForTimeout(800);
+  const top = await box.evaluate((el) => el.scrollTop);
+  if (top > 5) throw new Error(`the playing recording pulled the text back to its line (scrollTop ${top})`);
+  await page.locator(".back-current").waitFor();
+  await page.keyboard.press("Space");
+  } finally {
+    // The text size is kept for every later journey: put it back as it was.
+    await page.evaluate((size) => (size === null ? localStorage.removeItem("ore.size") : localStorage.setItem("ore.size", size)), size);
+  }
+}, "chromium"); // Chromium: a desktop WebKit page can't make a Touch to send
+
+journey("a playing source takes YouTube's K J L beside Space and the arrows: K plays and pauses, J back 15 s, L on 30 s, never from a field (D195)", async (page) => {
+  await openSource(page, "Lecture 4");
+  const player = page.locator(".player.audio");
+  await player.waitFor();
+  await until("its length is read from the file", async () => (await player.locator(".time").innerText()).includes("1:00"));
+  const at = async () => (await player.locator(".time").innerText()).trim().split(/\s/)[0]!;
+  const secs = async () => { const [m, s] = (await at()).split(":").map(Number); return m! * 60 + s!; };
+  const paused = async () => (await player.getByRole("button", { name: "Play", exact: true }).count()) === 1;
+  await page.locator(".doc .ts").filter({ hasText: "00:30" }).click();
+  await until("the stamp plays it", async () => (await player.getByRole("button", { name: "Pause" }).count()) === 1);
+  await page.mouse.click(5, 300);
+  await page.keyboard.press("k");
+  await until("K pauses it", paused);
+  const t0 = await secs();
+  await page.keyboard.press("j");
+  await until("J goes back 15 seconds", async () => (await secs()) === Math.max(0, t0 - 15));
+  await page.keyboard.press("j");
+  await page.keyboard.press("j");
+  await until("and stops at the start", async () => (await secs()) === 0);
+  await page.keyboard.press("l");
+  await until("L goes on 30 seconds", async () => (await secs()) === 30);
+  await page.keyboard.press("l");
+  await page.keyboard.press("l");
+  await until("and stops at the end", async () => (await secs()) === 60);
+  await page.keyboard.press("j");
+  await until("J again", async () => (await secs()) === 45);
+  if (!(await paused())) throw new Error("J or L started it playing");
+  // Typed into find, they are letters.
+  await page.keyboard.press("Meta+f");
+  const find = page.locator(".find-bar input");
+  await find.waitFor();
+  await page.keyboard.type("kjl");
+  await page.waitForTimeout(300);
+  if ((await secs()) !== 45 || !(await paused())) throw new Error(`K J L typed into find drove the player (${await at()})`);
+  if ((await find.inputValue()) !== "kjl") throw new Error(`find holds "${await find.inputValue()}"`);
+  await page.keyboard.press("Escape");
+  // Typed into the source note and the tutor's field, too.
+  const still = async (where: string) => {
+    await page.waitForTimeout(300);
+    if ((await secs()) !== 45 || !(await paused())) throw new Error(`K J L typed into ${where} drove the player (${await at()})`);
+  };
+  await page.getByRole("tab", { name: "Source note" }).click();
+  const note = page.locator(".note-editor [contenteditable=true]").first();
+  await note.click();
+  await page.keyboard.type("kjl");
+  await still("the source note");
+  await until("the note holds the letters", async () => (await note.innerText()).includes("kjl"));
+  await page.keyboard.press("Meta+j");
+  const ask = page.getByRole("textbox", { name: "Message the tutor" });
+  await ask.waitFor();
+  await ask.click();
+  await page.keyboard.type("kjl");
+  await still("the tutor");
+  if ((await ask.inputValue()) !== "kjl") throw new Error(`the tutor's field holds "${await ask.inputValue()}"`);
+  await ask.fill("");
+  await page.keyboard.press("Escape");
+  await page.mouse.click(5, 300);
+  await page.keyboard.press("k");
+  await until("K plays it again", async () => (await player.getByRole("button", { name: "Pause" }).count()) === 1);
+  await page.keyboard.press("k");
+  await until("and pauses", paused);
+});
+
+journey("original: a PowerPoint deck's Original tab shows the slide itself, follows the slide being read, and ‹ › turn to another (D307)", async (page) => {
+  const made = (await ore("add", join(FIXTURES, "deck.pptx"), "--no-enrich")) as { id: string };
+  const before = await page.evaluate(() => [localStorage.getItem("ore.sidetab"), localStorage.getItem("ore.mynotes")]);
+  try {
+    await page.reload();
+    await openSource(page, "How memory works");
+    const show = page.getByRole("button", { name: "Show side panel" });
+    if (await show.count()) await show.click();
+    await page.getByRole("tab", { name: "Original" }).click();
+    const slide = page.locator(".original-slide");
+    const pager = page.locator(".original-pager span");
+    const total = async () => Number((await pager.innerText()).split("/")[1]);
+    const shown = (n: number) => until(`slide ${n} of the original is shown`, async () => (await slide.getAttribute("data-slide")) === String(n) && (await pager.innerText()).startsWith(`${n} /`), 15000);
+    await shown(1);
+    // The slide is drawn: its title's words are on it, laid out as PowerPoint does.
+    await until("the slide shows its own text", async () => (await slide.innerText()).includes("Encoding"));
+    const box = (await slide.boundingBox())!;
+    const panel = (await page.locator(".mynotes").boundingBox())!;
+    if (box.width > panel.width) throw new Error(`the slide is ${box.width}px in a ${panel.width}px panel`);
+    // Reading on to Retrieval, the last slide, brings it up beside it: the page's end is as far as he can scroll.
+    await page.locator(".doc h2", { hasText: "Retrieval" }).evaluate((h) => h.scrollIntoView({ block: "start" }));
+    await shown(3);
+    await until("its words are on the slide", async () => (await slide.innerText()).includes("Every recall changes the memory"));
+    if ((await total()) !== 3) throw new Error(`the pager counts ${await total()} slides, not 3`);
+    if (!(await page.getByRole("button", { name: "Next slide" }).isDisabled())) throw new Error("Next slide is offered past the last slide");
+    await page.getByRole("button", { name: "Previous slide" }).click();
+    await shown(2);
+    await page.locator(".doc h2").first().evaluate((h) => h.scrollIntoView({ block: "center" }));
+    await shown(1);
+  } finally {
+    await ore("archive", made.id).catch(() => {});
+    await page.evaluate(([tab, open]) => {
+      tab ? localStorage.setItem("ore.sidetab", tab) : localStorage.removeItem("ore.sidetab");
+      open ? localStorage.setItem("ore.mynotes", open) : localStorage.removeItem("ore.mynotes");
+    }, before);
+  }
+});
+
+journey("original: a click on a passage of the text lights where it sits on the PDF's page, and words the page lacks light nothing (D315)", async (page) => {
+  const made = (await ore("add", join(FIXTURES, "textbook.pdf"), "--no-enrich")) as { id: string };
+  const before = await page.evaluate(() => [localStorage.getItem("ore.sidetab"), localStorage.getItem("ore.mynotes")]);
+  try {
+    await page.reload();
+    await openSource(page, "Chapter 1: Learning");
+    const show = page.getByRole("button", { name: "Show side panel" });
+    if (await show.count()) await show.click();
+    await page.getByRole("tab", { name: "Original" }).click();
+    const sheet = page.locator(".original canvas");
+    const lit = page.locator(".original-lit");
+    await until("page 1 of the original is drawn", async () => (await sheet.getAttribute("data-page")) === "1", 15000);
+    if (await lit.count()) throw new Error("something is lit before he clicked");
+    // A paragraph on page 3, clicked while page 1 shows: the tab turns to its page and marks it there.
+    const para = page.locator(".doc p", { hasText: "Practice spread over days" }).first();
+    await para.scrollIntoViewIfNeeded();
+    await para.click({ position: { x: 20, y: 8 } });
+    await until("the passage is lit on page 3", async () => (await sheet.getAttribute("data-page")) === "3" && (await lit.count()) > 0, 15000);
+    // The marks sit on the page, over ink: inside the sheet, each a line high, not a box over the whole page.
+    const [paper, bars] = [await sheet.boundingBox(), await lit.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().toJSON() as { x: number; y: number; width: number; height: number }))];
+    for (const b of bars) {
+      if (b.x < paper!.x - 1 || b.y < paper!.y - 1 || b.x + b.width > paper!.x + paper!.width + 1 || b.y + b.height > paper!.y + paper!.height + 1) throw new Error("a mark falls off the page");
+      if (b.height > paper!.height / 12 || b.width < 4) throw new Error(`a mark ${Math.round(b.width)}×${Math.round(b.height)} is no line of words`);
+    }
+    // A click is no highlight: nothing was saved, and no popup opened.
+    if (await page.locator(".popup").count()) throw new Error("the click opened the highlight popup");
+    // He turns the page by hand: the mark belongs to page 3 and does not follow.
+    await page.getByRole("button", { name: "Next page" }).click();
+    await until("page 4 shows no mark", async () => (await sheet.getAttribute("data-page")) === "4" && (await lit.count()) === 0, 15000);
+    // Words the page's own text does not hold (the page can't tell where he is): nothing is lit, never a wrong place.
+    await page.evaluate(() => {
+      const p = document.querySelector(".doc p")!;
+      p.textContent = "Zebra quartz vexes the jumping wizard nobody printed here.";
+    });
+    await page.locator(".doc p").first().click({ position: { x: 20, y: 8 } });
+    await until("page 1 shows, with no mark", async () => (await sheet.getAttribute("data-page")) === "1", 15000);
+    await page.waitForTimeout(400);
+    if (await lit.count()) throw new Error("words the page lacks lit something");
+  } finally {
+    await ore("archive", made.id).catch(() => {});
+    await page.evaluate(([tab, open]) => {
+      tab ? localStorage.setItem("ore.sidetab", tab) : localStorage.removeItem("ore.sidetab");
+      open ? localStorage.setItem("ore.mynotes", open) : localStorage.removeItem("ore.mynotes");
+    }, before);
+    await page.reload();
+  }
+});
+
+journey("original: a Korean PDF's page is drawn with its words, not blank (F379)", async (page) => {
+  const made = (await ore("add", join(FIXTURES, "korean.pdf"), "--no-enrich")) as { id: string };
+  const before = await page.evaluate(() => [localStorage.getItem("ore.sidetab"), localStorage.getItem("ore.mynotes")]);
+  try {
+    await page.reload();
+    await openSource(page, "기억을 오래 남기는 방법");
+    const show = page.getByRole("button", { name: "Show side panel" });
+    if (await show.count()) await show.click();
+    await page.getByRole("tab", { name: "Original" }).click();
+    const sheet = page.locator(".original canvas");
+    // A page of text has pixels that aren't white (small type draws grey); one whose font found no CMap is white all over.
+    await until("the page has ink", () => sheet.evaluate((c: HTMLCanvasElement) => {
+      if (!c.width) return false;
+      const d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
+      let inked = 0;
+      for (let i = 0; i < d.length; i += 4) if (d[i + 3]! > 0 && d[i]! + d[i + 1]! + d[i + 2]! < 600) inked++;
+      return inked > 300;
+    }), 15000);
+  } finally {
+    await page.evaluate(([tab, notes]) => {
+      for (const [k, v] of [["ore.sidetab", tab], ["ore.mynotes", notes]] as const) v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v);
+    }, before);
+    await ore("archive", made.id).catch(() => {});
+    await page.reload();
+  }
+});
+
+journey("original: a JPEG 2000 scan's page shows ink, in WebKit, which runs pdf.js's JavaScript decoder", async (page) => {
+  const made = (await ore("add", join(FIXTURES, "laplace-scan-pages19-20.pdf"), "--no-enrich")) as { id: string; title: string };
+  const before = await page.evaluate(() => [localStorage.getItem("ore.sidetab"), localStorage.getItem("ore.mynotes")]);
+  try {
+    await page.reload();
+    await openSource(page, made.title);
+    const show = page.getByRole("button", { name: "Show side panel" });
+    if (await show.count()) await show.click();
+    await page.getByRole("tab", { name: "Original" }).click();
+    // One page: pdf.js's JavaScript decoder took over 30 s for the second on CI's WebKit (about 2 s on the Mac);
+    // the core test decodes both pages' images.
+    for (const n of [1]) {
+      const sheet = page.locator(`.original canvas[data-page="${n}"]`);
+      // A page that failed says so in place of the canvas instead.
+      const failed = page.getByText("This page can’t be shown here");
+      await sheet.or(failed).first().waitFor({ timeout: 30_000 });
+      if (await failed.isVisible()) throw new Error(`page ${n} failed to draw`);
+      const ink = await sheet.evaluate((c: HTMLCanvasElement) => {
+        const pixels = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
+        let inked = 0;
+        for (let i = 0; i < pixels.length; i += 4) {
+          if (pixels[i + 3]! > 0 && pixels[i]! + pixels[i + 1]! + pixels[i + 2]! < 600) inked++;
+        }
+        return inked;
+      });
+      if (ink < 300) throw new Error(`page ${n} has ${ink} dark pixels`);
+    }
+  } finally {
+    await page.evaluate(([tab, notes]) => {
+      for (const [k, v] of [["ore.sidetab", tab], ["ore.mynotes", notes]] as const) v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v);
+    }, before);
+    // No reload after: each journey opens its own page, and a reload cut the reads the archive set off, which WebKit
+    // reports as a page error (CI on #587 and #604).
+    await settled(page);
+    await ore("archive", made.id);
+    await settled(page);
+  }
+}, "webkit");
+
+// docs/design/audiobook-sync.md
+journey("a book with its audiobook plays with each word lit as it is read, and stays a book: its outline, no transcript gutter; Remove audiobook and ⌘Z; Add audiobook is on a text source only", async (page) => {
+  const items = (await ore("ls")) as { id: string; title: string }[];
+  const book = items.find((i) => i.title === TESTING)!;
+  const lecture = items.find((i) => i.title.startsWith("Lecture 4"))!;
+  const shown = (await ore("show", book.id)) as { dir: string; body: string };
+  // What a narrator reads: the first long paragraph, heard three words a second after a spoken intro.
+  const para = shown.body.split(/\n\n+/).find((b) => /^[A-Z]/.test(b) && b.length > 200)!.replace(/[*_`[\]]/g, "");
+  const words = para.split(/\s+/).slice(0, 60);
+  const cue = (t: number, text: string) => `00:00:${String(t).padStart(2, "0")}.000 --> 00:00:${String(t + 2).padStart(2, "0")}.000\n${text}\n\n`;
+  let vtt = "WEBVTT\n\n" + cue(0, "This is a recording for Ore.");
+  for (let i = 0; i < words.length; i += 6) vtt += cue(2 + (i / 6) * 2, words.slice(i, i + 6).join(" "));
+  copyFileSync(join(((await ore("show", lecture.id)) as { dir: string }).dir, "source.wav"), join(shown.dir, "audiobook.wav"));
+  writeFileSync(join(shown.dir, "audiobook.vtt"), vtt);
+  try {
+    await openSource(page, AGENTS);
+    await openSource(page, TESTING);
+    const player = page.locator(".player.audio");
+    await player.waitFor();
+    if (await page.locator(".page.video").count()) throw new Error("a book with its audiobook is laid out as a transcript");
+    // The outline (or, without headings, the position bar) a transcript never has.
+    await page.locator(".outline-lines, .position").first().waitFor({ state: "attached" });
+    await until("the audiobook is ready to play", async () => !(await player.locator(".ctl.play").isDisabled()));
+    await player.locator(".ctl.play").click();
+    await until("it plays", async () => (await player.getByRole("button", { name: "Pause" }).count()) === 1);
+    const spoken = () => page.evaluate(() => [...((CSS as unknown as { highlights: Map<string, Set<Range>> }).highlights.get("hl-spoken") ?? [])].map(String).join(" "));
+    await until("the words read so far are lit", async () => (await spoken()).includes(words.slice(0, 3).join(" ")), 15_000);
+    await player.getByRole("button", { name: "Pause" }).click();
+    await page.locator(".doc-head h1").click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Replace audiobook…" }).waitFor();
+    if (await page.getByRole("menuitem", { name: "Listen" }).count()) throw new Error("Listen is offered on a book that has its audiobook");
+    // Remove takes the player away, and ⌘Z brings the audiobook back.
+    await page.getByRole("menuitem", { name: "Remove audiobook" }).click();
+    await player.waitFor({ state: "detached" });
+    await page.locator(".toast").filter({ hasText: "Removed the audiobook" }).waitFor();
+    await page.keyboard.press("Meta+z");
+    await player.waitFor();
+    await until("the audiobook put back is ready to play", async () => !(await player.locator(".ctl.play").isDisabled()));
+  } finally {
+    await ore("audiobook", book.id, "--remove");
+  }
+  // A recording has its own sound: nothing to add.
+  await openSource(page, "Lecture 4");
+  await page.locator(".player.audio").waitFor();
+  await page.locator(".doc-head h1").click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Copy path" }).waitFor();
+  if (await page.getByRole("menuitem", { name: /audiobook/ }).count()) throw new Error("Add audiobook is offered on a recording");
+  await page.keyboard.press("Escape");
+  // A file that can't be read is refused in words, and the book is as it was.
+  await openSource(page, AGENTS);
+  await page.evaluate(() => void ((window as unknown as { __ORE_PICK: string }).__ORE_PICK = "/nowhere/book.m4b"));
+  await page.locator(".doc-head h1").click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Add audiobook…" }).click();
+  await page.locator(".toast").filter({ hasText: "No file at /nowhere/book.m4b" }).waitFor();
+  await page.evaluate(() => void delete (window as unknown as { __ORE_PICK?: string }).__ORE_PICK);
+  if (await page.locator(".player.audio").count()) throw new Error("a refused audiobook left a player on the page");
+});

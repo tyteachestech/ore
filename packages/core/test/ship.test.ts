@@ -61,6 +61,12 @@ test("refuses without a review, from master, with uncommitted work, or while mas
   expect(red.calls.some((c) => c.startsWith("gh pr merge"))).toBe(false);
 });
 
+test("refuses while master's last stress bench is red: it runs on master, not on PRs, so the next merge is where a slowdown stops", async () => {
+  const red = fake((c) => (c.startsWith("gh run list --workflow bench.yml") ? { out: "https://github.com/x/runs/2" } : undefined));
+  await expect(go(red.sh)).rejects.toThrow("bench");
+  expect(red.calls.some((c) => c.startsWith("gh pr merge"))).toBe(false);
+});
+
 test("waits for the pushed commit's checks to register before watching them", async () => {
   let n = 0;
   const f = fake((c) => (c.includes("/check-runs") ? { out: String(n++ < 2 ? 0 : 3) } : undefined));

@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 // Merges this worktree's PR the one way docs/WORKFLOW.md asks: `bun run ship --reviewed`, after /code-review is clean.
-// It brings master in, pushes, waits for the PR's checks, refuses while master's last finished test run is red,
+// It brings master in, pushes, waits for the PR's checks, refuses while master's last finished test or bench run is red,
 // starts again if master moved meanwhile, then numbers new decisions and findings (`bun run ids`), checks none is
 // left, pushes the numbers and squash-merges, then pulls ~/Developer/ore so the app reinstalls. (Retro 2026-11-15: #429 merged with an unnumbered
 // finding and turned master red until #430.)
@@ -38,10 +38,13 @@ export async function ship({ sh, log, reviewed, wait = Bun.sleep, tries = 3, liv
       must(["git", "merge", "--no-edit", "origin/master"], "Master doesn't merge in cleanly: resolve it, commit, and ship again.");
     }
     must(["git", "push", "-q", "-u", "origin", branch], "git push failed.");
-    // The last run that finished: a cancelled or skipped run says nothing about master.
-    const red = sh(["gh", "run", "list", "--workflow", "test.yml", "--branch", "master", "--status", "completed", "--limit", "20", "--json", "conclusion,url", "-q",
-      '[.[] | select(.conclusion != "cancelled" and .conclusion != "skipped")][0] | select(.conclusion != "success") | .url']).out;
-    if (red) throw new Error(`Master's last finished test run is red (${red}): fix master first.`);
+    // The last run that finished: a cancelled or skipped run says nothing about master. The bench too: its stress job
+    // runs on master and nightly, not on PRs (bench.yml), so a slowdown a merge brought stops the next merge here.
+    for (const [workflow, what] of [["test.yml", "test"], ["bench.yml", "bench"]]) {
+      const red = sh(["gh", "run", "list", "--workflow", workflow!, "--branch", "master", "--status", "completed", "--limit", "20", "--json", "conclusion,url", "-q",
+        '[.[] | select(.conclusion != "cancelled" and .conclusion != "skipped")][0] | select(.conclusion != "success") | .url']).out;
+      if (red) throw new Error(`Master's last finished ${what} run is red (${red}): fix master first.`);
+    }
     log(`waiting for PR #${pr}'s checks…`);
     const pushed = must(["git", "rev-parse", "HEAD"], "No HEAD.");
     for (let t = 0; ; t++) { // the push's checks take a moment to register, longer on a busy Actions queue
