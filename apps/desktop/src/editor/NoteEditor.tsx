@@ -867,7 +867,7 @@ function pickPictures(): Promise<File[]> {
 const barWatch = $prose(() => new Plugin({ view: () => ({ update: (v, prev) => void ((!prev.selection.eq(v.state.selection) || prev.doc !== v.state.doc) && document.dispatchEvent(new Event(EDITOR_UPDATE))) }) }));
 
 /** The diagrams in the blocks he last copied or cut, and the note they live beside: pasted into another note, each
- *  drawing is copied there too, as its link only reaches a file beside its own note (F-new-diagram-copy). */
+ *  drawing is copied there too, as its link only reaches a file beside its own note (F991). */
 let copiedDiagrams: { noteArgs: string[]; names: string[] } | null = null;
 const diagramsOf = (s: Slice) => {
   const names: string[] = [];

@@ -3645,7 +3645,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       if (!paths) return;
       // Minutes pass here, and he may be in another source by then: the book reads itself again (`useAudiobookChanged`).
       // Its own step on ⌘Z: Undo takes the audiobook away (kept aside, as Remove does) and Redo puts it back, never the
-      // change before it (F-new-audiobook-undo). Worded from the add's end, so not a `change()`; and not `whileOut`,
+      // change before it (F994). Worded from the add's end, so not a `change()`; and not `whileOut`,
       // which would hold every ⌘Z for the minutes the Mac listens (as a page's text, D219, isn't). A recording that
       // replaced another has no Undo: the one it replaced is already the one kept aside, and taking the new one away
       // would drop it for good.

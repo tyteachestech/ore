@@ -104,7 +104,7 @@ export const PER_GROUP = 5;
 export const FEED_STALE_MS = 30 * 60_000;
 export const feedIsStale = (d: FeedData, now = Date.now()) => d.feeds.some((f) => !f.checked_at || now - Date.parse(f.checked_at) > FEED_STALE_MS);
 
-/** A post's day, as its row says it: calendar days where he is, so last night's post is Yesterday this morning (F-new-post-day). */
+/** A post's day, as its row says it: calendar days where he is, so last night's post is Yesterday this morning (F988). */
 export const postDay = (iso?: string, now = Date.now()) => {
   if (!iso) return "";
   const d = new Date(iso);

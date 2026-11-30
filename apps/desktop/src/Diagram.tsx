@@ -125,7 +125,7 @@ export default function DiagramEditor({ args, name, loaded, notify, onClose, onF
       const from = nameRef.current;
       if (!to || to === from) return setCurrent(from);
       // In the same line as the saves: a save asked for meanwhile (he draws at once) waits, and writes under the
-      // new name, never the old one the link no longer points at (F-new-diagram-name-race).
+      // new name, never the old one the link no longer points at (F990).
       const step = async () => {
         if (onDisk.current) await ore<Diagram>("diagram", ...args, from, "--rename", to);
         // Nothing saved yet, so only the name changes: never onto a diagram that exists, which the

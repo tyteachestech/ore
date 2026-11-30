@@ -46,7 +46,7 @@ const EMPTIED = "data-ore-notes-taken";
 /** A note mark's words: a number or one of the marks books use for a few notes. */
 const MARK = /^\[?(?:\d{1,3}|[*†‡§])\]?$/;
 /** Or a letter or two, in brackets (Project Gutenberg's [A]) or raised, never a bare word's letter ("Part I", "a"):
- *  the note must also link back to this very mark (F-new-lettered-notes). */
+ *  the note must also link back to this very mark (F985). */
 const isMark = (a: Element, words = a.textContent?.trim() ?? "") => MARK.test(words) || /^\[[A-Za-z]{1,2}\]$/.test(words) || (/^[A-Za-z]{1,2}$/.test(words) && !!a.closest("sup"));
 
 /** The note a numbered link points at, when the book marks neither as a note (Calibre's and Kindle's conversions):

@@ -690,7 +690,7 @@ journey("Feed: hovering a post shows the AI's line on what it would teach him, a
   }
 });
 
-journey("Feed: an OPML file follows its feeds with one Undo; an Undo whose writes fail says so and leaves them followed, and a second Undo takes them off (D377, F-new-opml-undo-fails)", async (page) => {
+journey("Feed: an OPML file follows its feeds with one Undo; an Undo whose writes fail says so and leaves them followed, and a second Undo takes them off (D377, F986)", async (page) => {
   const stamp = Date.now();
   const server: ReturnType<typeof Bun.serve> = Bun.serve({ port: 0, fetch: (r: Request): Response => {
     const n = new URL(r.url).pathname.match(/f(\d)/)?.[1] ?? "0";

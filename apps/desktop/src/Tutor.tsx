@@ -378,7 +378,7 @@ export function useTutorChat(notify: Notify) {
     unqueue();
     // A message he sends while it opens (or while the chat he leaves is saved first) waits on screen, and goes
     // into the opened chat after its turns, never into a chat of its own that the opened one then covers; if the
-    // chat can't be opened it goes back in the field (F-new-send-while-opening).
+    // chat can't be opened it goes back in the field (F984).
     const wait = (opening.current = ++turnSeq);
     let ok = false;
     try {
@@ -756,7 +756,7 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
       aria-label="Tutor"
       style={docked ? { width } : undefined}
       // A press in the message box clears the source's selection before its click lands: the words are held first,
-      // so the Selected chip's × is still there to be clicked, and what it leaves out stays out (F-new-selected-x-focus).
+      // so the Selected chip's × is still there to be clicked, and what it leaves out stays out (F983).
       // A press elsewhere (a reply's text, a menu) leaves them unheld, as before.
       onPointerDownCapture={(e) => selection && (e.target as Element).closest(".ask-input") && hold()}
       onKeyDown={(e) => {

@@ -158,7 +158,7 @@ export function PhoneFeed({ tick, notify, onOpen, onFollow, refresh }: { tick: n
   // it, never <body>, where a key has nothing to act on.
   const page = useRef<HTMLDivElement>(null);
   const none = !!data && !feeds.length;
-  // With no feed left, what he kept for Later is still his (D385): the views stay in reach while any is there (F-new-later-no-feeds).
+  // With no feed left, what he kept for Later is still his (D385): the views stay in reach while any is there (F982).
   const laterKept = !!data?.posts.some((p) => p.later);
   const wasNone = useRef(none);
   useLayoutEffect(() => {

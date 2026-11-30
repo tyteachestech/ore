@@ -136,7 +136,7 @@ journey("phone Feed: swipe right marks a post read, swipe left keeps it for Late
   if ((await post(page, "Spacing in practice").locator("small").textContent()) !== "Yesterday") throw new Error("a By feed row repeats its feed's name");
 }, "phone");
 
-journey("phone Feed: unfollowing the last feed keeps what he kept for Later in reach: the view button stays and Later lists it (D385, F-new-later-no-feeds)", async (page) => {
+journey("phone Feed: unfollowing the last feed keeps what he kept for Later in reach: the view button stays and Later lists it (D385, F982)", async (page) => {
   await blog(page, ["Spacing in practice", "A week of recall"]);
   await follow(page);
   await swipeRow(page, post(page, "A week of recall").locator("button"), "left");

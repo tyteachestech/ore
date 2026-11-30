@@ -1792,7 +1792,7 @@ journey("note table: its controls let go when the table is deleted under them, a
   if (await page.locator(".table-ctl").count()) throw new Error("the table's controls still show with no table");
 });
 
-journey("diagram: a new one named before its first save, then drawn at once, is saved under that name and its link opens it (F-new-diagram-name-race)", async (page) => {
+journey("diagram: a new one named before its first save, then drawn at once, is saved under that name and its link opens it (F990)", async (page) => {
   await openDone(page, "The Story Spine");
   // The check that the name is free is slow, as on a busy Mac: the drawing's first save comes meanwhile.
   await page.route(/\/ore$/, async (route) => {
@@ -1820,7 +1820,7 @@ journey("diagram: a new one named before its first save, then drawn at once, is 
   await until("a reload still shows the drawing under its name", async () => (await board.locator(".note-diagram-view > svg").count()) === 1, 6000);
 });
 
-journey("diagram: a diagram block copied from one note and pasted into another brings its drawing, never an empty one (F-new-diagram-copy)", async (page) => {
+journey("diagram: a diagram block copied from one note and pasted into another brings its drawing, never an empty one (F991)", async (page) => {
   // Story Spine's note holds story-shape, drawn by the journey above.
   await openDone(page, "The Story Spine");
   const board = page.locator('.note-editor .note-diagram[aria-label="Diagram story-shape, click to edit"]');

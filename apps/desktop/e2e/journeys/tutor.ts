@@ -148,7 +148,7 @@ journey("tutor: words he selects in the source ride with his next message as a S
   if (/--selected=/.test((await next).postData() ?? "")) throw new Error("the selected words went again with the next message");
 });
 
-journey("tutor: the Selected chip's ×, pressed while the source's popup is open, leaves the caret in the field and keeps the words out when he types or clicks there (F-new-selected-x-focus)", async (page) => {
+journey("tutor: the Selected chip's ×, pressed while the source's popup is open, leaves the caret in the field and keeps the words out when he types or clicks there (F983)", async (page) => {
   await openSource(page, AGENTS);
   await page.keyboard.press("Meta+j");
   const tutor = page.getByRole("complementary", { name: "Tutor" });
@@ -817,7 +817,7 @@ journey("tutor chats: every chat is saved and listed by day under its name; Find
   await page.keyboard.press("Meta+j");
 });
 
-journey("tutor chats: a message sent while a picked chat is still opening goes into that chat, after its turns (F-new-send-while-opening)", async (page) => {
+journey("tutor chats: a message sent while a picked chat is still opening goes into that chat, after its turns (F984)", async (page) => {
   const reply = (text: string, title: string) => JSON.stringify({ reply: text, citations: [], general: false, hint: false, exercise: null, card: null, title, ai: { vendor: "claude", model: "mock", prompt_version: "tutor@12" } });
   await page.route(/\/ore$/, async (route) => {
     const body = route.request().postData() ?? "";

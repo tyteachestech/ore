@@ -465,7 +465,7 @@ journey("a book with its audiobook plays with each word lit as it is read, and s
   if (await page.locator(".player.audio").count()) throw new Error("a refused audiobook left a player on the page");
 });
 
-journey("Add audiobook… is its own step: ⌘Z takes the audiobook away, never the change before it, and ⇧⌘Z brings it back (F-new-audiobook-undo)", async (page) => {
+journey("Add audiobook… is its own step: ⌘Z takes the audiobook away, never the change before it, and ⇧⌘Z brings it back (F994)", async (page) => {
   const items = (await ore("ls")) as { id: string; title: string }[];
   const book = items.find((i) => i.title === TESTING)!;
   const lecture = items.find((i) => i.title.startsWith("Lecture 4"))!;

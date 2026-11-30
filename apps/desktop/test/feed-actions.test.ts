@@ -330,8 +330,8 @@ test("a feed moved up is saved as the feeds' whole order, with Undo", async () =
   expect(f.calls).toHaveLength(2);
 });
 
-// A post's day is its calendar day where he is, not hours since: a post from last night is Yesterday this morning (F-new-post-day).
-test("a post's day counts calendar days, not 24-hour spans (F-new-post-day)", () => {
+// A post's day is its calendar day where he is, not hours since: a post from last night is Yesterday this morning (F988).
+test("a post's day counts calendar days, not 24-hour spans (F988)", () => {
   const now = new Date(2026, 10, 30, 8, 0); // Nov 30, 08:00 local
   const at = (d: number, h: number) => new Date(2026, 10, d, h, 0).toISOString();
   expect(postDay(at(30, 7), now.getTime())).toBe("Today");
