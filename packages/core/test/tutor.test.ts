@@ -450,7 +450,7 @@ describe("tutor: replies", () => {
     expect(input.missed).toEqual(["Where does a missed card go?"]);
   });
 
-  test("it is told why he is learning this, what he set out to find and what he already holds (D-new-learner-context)", async () => {
+  test("it is told why he is learning this, what he set out to find and what he already holds (D379)", async () => {
     const { lib, a, c } = await library();
     await setItemSkills(lib, a.meta.id, ["learning"]);
     await setSkillLook(lib, "learning", { goal: "Design a review schedule for a course I teach" });
@@ -481,7 +481,7 @@ describe("tutor: replies", () => {
     expect((sent()[2] as unknown as { learner?: { known?: string[] } }).learner).toEqual({ known: ["How long do you knead?"] });
   });
 
-  test("it is told how far he has read: the furthest of where the app saw him, his last highlight and a finish partway; all of it once he has finished (D-new-reading-line)", async () => {
+  test("it is told how far he has read: the furthest of where the app saw him, his last highlight and a finish partway; all of it once he has finished (D382)", async () => {
     const lib = await tempLibrary();
     const body = ["# One", "First part. It says a few plain things about boxes.", "# Two", "Second part. It says more, and ends on this sentence here.", "# Three", "Third part. The twist is that the boxes were empty all along, and nobody had thought to look inside a single one of them before the very last day of the course."].join("\n\n");
     const a = await createItem(lib, { type: "article", title: "Three parts", body });
@@ -513,7 +513,7 @@ describe("tutor: replies", () => {
     expect(await told({ at: "One" })).toBe("all");
   });
 
-  test("the words he selected in the open source go with that message alone, as one line; with no source open, none (D-new-tutor-selected)", async () => {
+  test("the words he selected in the open source go with that message alone, as one line; with no source open, none (D380)", async () => {
     const { lib, a } = await library();
     fakeClaude([OK, OK, OK]);
     await tutor(lib, "Explain this", { chat: "c1", item: a.meta.id, selected: "  A card you miss\n goes back to the first box. " });
@@ -713,7 +713,7 @@ describe("tutor: a chat he had elsewhere (D339)", () => {
   });
 });
 
-describe("tutor: it opens a section and searches his library itself (D-new-tutor-looks)", () => {
+describe("tutor: it opens a section and searches his library itself (D381)", () => {
   const para = (i: number, j: number) => `Chapter ${i + 1} paragraph ${j + 1} is about topic${i + 1}. ${"It goes on for a while so that it stands as a passage of its own. ".repeat(4)}`;
   const book = (lib: Parameters<typeof createItem>[0]) => createItem(lib, { type: "epub", title: "A long book", body: Array.from({ length: 60 }, (_, i) => `## Chapter ${i + 1}\n\n${Array.from({ length: 12 }, (_, j) => para(i, j)).join("\n\n")}`).join("\n\n") });
   const LOOK = { ...OK, reply: "One moment.", look: { open: ["Chapter 52"], search: ["knead dough"] } };

@@ -80,7 +80,7 @@ export const Exercise = z.strictObject({
 export type Exercise = z.infer<typeof Exercise>;
 
 export const TutorOutput = z.strictObject({
-  // More of his sources to read before it answers (D-new-tutor-looks): sections by their heading, and searches of his
+  // More of his sources to read before it answers (D381): sections by their heading, and searches of his
   // library in its own words. First, so it is decided before a reply is written; null when it answers now.
   look: z.strictObject({ open: z.array(z.string()), search: z.array(z.string()) }).nullable().default(null),
   reply: z.string().min(1),
@@ -190,7 +190,7 @@ export function readingOf(lib: Library, item: string, at?: string, near?: number
   const read_to = readLine(it, at, near, readTo);
   return { title: it.meta.title, whole, ...(outline ? { outline } : {}), ...(at?.trim() ? { at: at.trim() } : {}), ...(read_to ? { read_to } : {}), ...(marked.length ? { marked } : {}) };
 }
-/** How far he has read in a source (D-new-reading-line): the furthest of where the app saw him read to, the start
+/** How far he has read in a source (D382): the furthest of where the app saw him read to, the start
  *  of the section on his screen, the end of his last highlight (he read what he marked) and a finish partway
  *  (D100). "all" once he has finished it or has twenty words or fewer left; else the heading of the section
  *  that place is in and the words just before it, which place it in a text with no headings. Undefined when
@@ -247,7 +247,7 @@ export function sectionAt(body: string, at: string, near?: number): { start: num
   return { start: h.start, end: heads.find((n) => n.start > h.start && n.level <= h.level)?.start ?? body.length };
 }
 
-/** Why he is learning this and what he brings to it (D-new-learner-context): the one-line why and the goal of the
+/** Why he is learning this and what he brings to it (D379): the one-line why and the goal of the
  *  skills in play (the open source's and the ones he named), the questions he set out to answer in the source he is
  *  reading, and exercises from these sources or skills he holds well (right the last time, and a solid memory: 21
  *  days of stability, D90), newest first, question only. So an explanation can start from what he knows and aim
@@ -332,7 +332,7 @@ export function tutorPassages(lib: Library, query: string, focus: TutorFocus = {
 /** How many times one message's reply may stop to read more: past it, it answers with what it has. */
 const LOOKS = 2;
 
-/** What the tutor asked to read before answering (D-new-tutor-looks): each section it named by heading, from the
+/** What the tutor asked to read before answering (D381): each section it named by heading, from the
  *  source he has open or one he @-mentioned, whole and in order up to the whole-source budget (one longer goes as
  *  its first part: a subsection's heading brings the rest), and the best passages of his library for each search.
  *  `have`: a passage it was already given, so that one is named by its number and not sent twice. */
@@ -360,7 +360,7 @@ export function lookUp(lib: Library, look: { open: string[]; search: string[] },
 }
 
 /** While a reply is written: its text so far ("" when a retry starts it over), a web search starting or done, or the
- *  sections and searches it stopped to read first (D-new-tutor-looks). Codex sends its reply whole, so from it only the others show. */
+ *  sections and searches it stopped to read first (D381). Codex sends its reply whole, so from it only the others show. */
 export type TutorProgress = { reply: string } | { searching: boolean } | { looking: { sections: string[]; library: boolean } } | { ai: AiStamp };
 
 /** What a quote from a web page is checked against: its title as the search gave it, then the results' text,
@@ -455,10 +455,10 @@ export async function tutor(lib: Library, message: string, { earlier = [], files
     // What is kept goes before the run and comes back with its reply: a turn that fails, or that he stops, leaves
     // half of itself in the session, so the next one starts a new session from the saved turns.
     if (chat) rmSync(stateFile(lib, chat), { force: true });
-    // The words he selected in the open source go with this message alone (D-new-tutor-selected): "this" means them.
+    // The words he selected in the open source go with this message alone (D380): "this" means them.
     const selected = focus.item && focus.selected?.trim() ? cut(focus.selected.trim().replace(/\s+/g, " "), 2000) : "";
     const input = { message: m, ...(selected ? { selected } : {}), ...(attached.length ? { attached } : {}), ...(before.length ? { before } : {}), ...(st ? {} : { earlier: recent }), ...(open ? { exercise: { heading: open.heading, card: open.card } } : {}), ...(reading !== undefined ? { reading } : {}), ...(missedBefore ? { missed: missedBefore } : {}), ...(learner ? { learner } : {}), ...(pointed.length ? { about: pointed } : {}), passages: passages.map(({ id, title, heading, text }) => ({ id, source: title, heading, text })) };
-    // What it stopped to read this turn (D-new-tutor-looks): numbered on from the passages it has, so a quote from one is
+    // What it stopped to read this turn (D381): numbered on from the passages it has, so a quote from one is
     // checked and cited as any passage is.
     const opened: Passage[] = [];
     const looked: string[] = [];

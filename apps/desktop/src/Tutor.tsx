@@ -54,20 +54,20 @@ export type TutorTurn = {
   /** Unique across chats: a reply lands only on the turn that asked for it. */
   id: string;
   message: string; item?: string; title?: string; mentions?: Mention[];
-  /** Words of the source he had selected when he asked (D-new-tutor-selected): "this" is those words. */
+  /** Words of the source he had selected when he asked (D380): "this" is those words. */
   selected?: string;
   /** The heading of the section on his screen when he asked (D294): "this part" is that part. */
   at?: string;
   /** How far down the source he was, 0 to 1, which tells two sections of one name apart. */
   near?: number;
-  /** The furthest place in the source this device has seen him read to (D-new-reading-line), a body offset. */
+  /** The furthest place in the source this device has seen him read to (D382), a body offset. */
   readTo?: number;
   /** The @ context the request carried: his own @s, else the ones still in effect from before (D128.3), then
    *  the skill whose page he asked from (D191). Try again sends it as it was. */
   pointed?: Mention[];
   /** While the reply is written: its text so far, and whether it is searching the web (claude streams both). */
   partial?: string; searching?: boolean;
-  /** While it stops to read more of his sources before answering (D-new-tutor-looks): what it is reading, as the wait says it. */
+  /** While it stops to read more of his sources before answering (D381): what it is reading, as the wait says it. */
   looking?: string;
   /** A web search has run on this turn, so the reply is being written from what it found (D146). */
   searched?: boolean;
@@ -467,7 +467,7 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
   const drop = () => onPage && setDropped((d) => new Set(d).add(onPage));
   const kept = !!onPage && !dropped.has(onPage);
   const context = reading && kept ? reading : null;
-  // What he selected rides with his next message (D-new-tutor-selected, ChatGPT's and Cursor's selection chip): shown
+  // What he selected rides with his next message (D380, ChatGPT's and Cursor's selection chip): shown
   // while its popup is open, and kept once he comes to the field from it. A new selection takes its place; the ×
   // leaves it out.
   const [held, setHeld] = useState<string | null>(null);

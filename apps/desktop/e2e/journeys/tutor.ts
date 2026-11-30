@@ -80,7 +80,7 @@ journey("tutor: a message from a source says which section is on his screen, so 
   await tutor.locator(".ask-versions").last().getByText("2 / 2").waitFor();
 });
 
-journey("tutor: a message from a source says how far he has read, and a jump ahead to look is not reading (D-new-reading-line)", async (page) => {
+journey("tutor: a message from a source says how far he has read, and a jump ahead to look is not reading (D382)", async (page) => {
   await openSource(page, AGENTS);
   const pane = page.locator(".reader-scroll");
   await pane.hover();
@@ -111,7 +111,7 @@ journey("tutor: a message from a source says how far he has read, and a jump ahe
   }
 });
 
-journey("tutor: words he selects in the source ride with his next message as a Selected chip; its × leaves them out, and a sent message shows them (D-new-tutor-selected)", async (page) => {
+journey("tutor: words he selects in the source ride with his next message as a Selected chip; its × leaves them out, and a sent message shows them (D380)", async (page) => {
   await openSource(page, AGENTS);
   await page.keyboard.press("Meta+j");
   const tutor = page.getByRole("complementary", { name: "Tutor" });
@@ -298,7 +298,7 @@ journey("tutor streaming: the reply shows as it is written (markers wait for the
     await until("the call carries its stream id", async () => !!id);
     const emit = (p: object) => page.evaluate(([p]) => (window as any).__emit("ore-progress", p), [p] as const);
     await emit({ stream: "someone-else", reply: "Not this turn's words" });
-    // It stopped to open a chapter first: the wait names it (D-new-tutor-looks).
+    // It stopped to open a chapter first: the wait names it (D381).
     await emit({ stream: id, looking: { sections: ["Chapter 3", "Chapter 4"], library: false } });
     await tutor.getByText("Reading Chapter 3 and 1 more…").waitFor();
     await emit({ stream: id, searching: true });

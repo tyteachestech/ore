@@ -259,7 +259,7 @@ export function App() {
   // The tutor (D128): open, and the thread so far (kept while he moves around the app).
   const [tutorOpen, setTutorOpen] = useState(false);
   // What he has selected in the Reader (the highlight whose popup is open), for the tutor's "Selected" chip
-  // (D-new-tutor-selected). The popup shuts as he clicks into the tutor's field, so the last one is kept with when it shut.
+  // (D380). The popup shuts as he clicks into the tutor's field, so the last one is kept with when it shut.
   const [chosen, setChosen] = useState<string | null>(null);
   const lastChosen = useRef<{ words: string; at: number } | null>(null);
   const choose = useCallback((words: string | null) => setChosen((was) => {

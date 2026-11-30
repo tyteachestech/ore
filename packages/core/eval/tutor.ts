@@ -30,7 +30,7 @@ const Expect = z.strictObject({
   cites: z.boolean().optional(),
   no_score: z.boolean().optional(),
   no_search: z.boolean().optional(),
-  /** It stopped to open a section or search his library before answering (D-new-tutor-looks), or answered without. */
+  /** It stopped to open a section or search his library before answering (D381), or answered without. */
   looks: z.boolean().optional(),
   max_chars: z.number().optional(),
   /** Checks a regex can't make, read by a judge model (prompts/judge.md): "it never states the result for a gap of 4". */
@@ -38,18 +38,18 @@ const Expect = z.strictObject({
 });
 const TutorCase = z.strictObject({
   id: z.string(), message: z.string(), reading: z.string().optional(),
-  /** With `reading`: the heading on his screen, and the heading he has read up to (the reading line, D-new-reading-line). */
+  /** With `reading`: the heading on his screen, and the heading he has read up to (the reading line, D382). */
   at: z.string().optional(), read_to: z.string().optional(),
   /** With `reading`: the source is treated as too long to send whole past this many words, as a book is. */
   whole_words: z.number().optional(),
-  /** With `reading`: words of it he selected and sent with the message (D-new-tutor-selected). */
+  /** With `reading`: words of it he selected and sent with the message (D380). */
   selected: z.string().optional(),
   earlier: z.array(z.strictObject({ message: z.string(), reply: z.string(), exercise: Exercise.optional() })).optional(),
   expect: Expect,
 });
 export type TutorCase = z.infer<typeof TutorCase>;
 
-/** What he brings to a golden doc, set up before the cases that read it run (D-new-learner-context): the goal of the
+/** What he brings to a golden doc, set up before the cases that read it run (D379): the goal of the
  *  skill it is filed under, the questions he set before reading, and exercises from it he holds well. Only
  *  cases written for it read that doc, since every case reading it is told the same. */
 const Learner = z.strictObject({ goal: z.string().optional(), reading_for: z.array(z.string()).optional(), known: z.array(z.string()).optional() });

@@ -734,7 +734,7 @@ type Props = {
   sideTab: SideTab;
   /** Opens the side panel on a tab, or closes it when it already shows that tab (`stay` keeps it open). */
   onShowSide: (tab: SideTab, stay?: boolean) => void;
-  /** The words of the highlight whose popup is open, which is what he has selected (null: none): the tutor takes them with his next message (D-new-tutor-selected). */
+  /** The words of the highlight whose popup is open, which is what he has selected (null: none): the tutor takes them with his next message (D380). */
   onPicked?: (words: string | null) => void;
   onCloseSide: () => void;
   /** Shows or hides the side panel on the tab it last showed. */
@@ -2291,7 +2291,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (!q) return;
     const key = `ore.reached.${p.id}`;
     if (q.start + q.exact.length > (Number(load(key)) || 0)) save(key, String(q.start + q.exact.length));
-    // How far he has read, for the tutor (D-new-reading-line): the same place, but not while he is off on a trip
+    // How far he has read, for the tutor (D382): the same place, but not while he is off on a trip
     // through the source (a jump to a later chapter, a long flick down), which is looking ahead, not reading.
     const read = `ore.read.${p.id}`;
     if (!way.current.going && q.start + q.exact.length > (Number(load(read)) || 0)) save(read, String(q.start + q.exact.length));
