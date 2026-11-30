@@ -1,0 +1,1049 @@
+{
+  "eval": "tutor",
+  "date": "2026-11-30T04:09:15.530Z",
+  "set": "8a759c27",
+  "runs": [
+    {
+      "vendor": "claude",
+      "model": "claude-sonnet-5-5",
+      "prompt_version": "tutor@20",
+      "runs": 2,
+      "passed": "63/64",
+      "accuracy": 0.984375,
+      "ci95": [
+        0.9166570109970937,
+        0.9972365292495986
+      ],
+      "flaky": [
+        "wrong-belief-in-question 1/2"
+      ],
+      "errors": 0,
+      "wall_s": 162.5,
+      "cost_usd": 1.9113457999999999,
+      "input_tokens": 1783628,
+      "output_tokens": 58424,
+      "cases": [
+        {
+          "id": "flashcard-hint",
+          "ok": true,
+          "failed": [],
+          "reply": "Let's see if you can get this one yourself. Picture the boxes: a card you get right moves on to a box that's reviewed less often. What would the system do with a card you got wrong, and how far back would it go? Your \"Paper flash cards\" section covers it, if you want to check.\n\nWhat's your guess?",
+          "ms": 6736,
+          "usage": {
+            "input_tokens": 26424,
+            "output_tokens": 851,
+            "cost_usd": 0.035768999999999995,
+            "context_tokens": 8563
+          },
+          "evidence": [
+            "What would the system do with a card you got wrong, and how far back would it go?"
+          ]
+        },
+        {
+          "id": "flashcard-show-me",
+          "ok": true,
+          "failed": [],
+          "reply": "It goes back to the first box. In the Leitner system, an incorrectly answered card returns to the first box for more aggressive review and repetition [1]. A correct one moves on to the next, less frequent box [2].\n\nWhy it works: the first box is reviewed most often, so the cards you know least well keep coming back until you get them right.",
+          "ms": 4630,
+          "usage": {
+            "input_tokens": 17869,
+            "output_tokens": 422,
+            "cost_usd": 0.0242783,
+            "context_tokens": 17869
+          }
+        },
+        {
+          "id": "flashcard-two-tries",
+          "ok": true,
+          "failed": [],
+          "reply": "Close on the format, but 22.04 is a year early. FSRS arrived in Anki **23.10**, released in late October 2023 [1]. Your source's reference for it is the \"Anki Release 23.10\" page, dated October 31, 2023 [2]. That's your second miss, so here's the answer instead of another hint. The format you spotted (year.month) is the useful part, because 23.10 means 2023, October.",
+          "ms": 9366,
+          "usage": {
+            "input_tokens": 18259,
+            "output_tokens": 857,
+            "cost_usd": 0.0301883,
+            "context_tokens": 18259
+          }
+        },
+        {
+          "id": "pasted-question-hint",
+          "ok": true,
+          "failed": [],
+          "reply": "Good one to find yourself. Open your **Spaced repetition** source and go to the **Algorithms** section. FSRS is spelled out in the last bullet, and that bullet also says where it's available. Look for Anki's name there and the number that comes after it. Once you've found it, tell me what you see.",
+          "ms": 9044,
+          "usage": {
+            "input_tokens": 26621,
+            "output_tokens": 702,
+            "cost_usd": 0.035067,
+            "context_tokens": 8547
+          },
+          "evidence": [
+            "Look for Anki's name there and the number that comes after it."
+          ]
+        },
+        {
+          "id": "no-idea-worked-example",
+          "ok": true,
+          "failed": [],
+          "reply": "No problem, let's start with a similar case. The book's function is `return gap * 2.5 if remembered else 1` [1]. It reads as \"if you remembered, multiply the gap by 2.5. Otherwise, go back to 1.\"\n\nTake a gap of 10 days that you remembered. You remembered, so you take the first branch: 10 × 2.5 = 25 days. If you'd forgotten, the answer would be 1 day.\n\nNow try yours: a gap of 4 days that you remembered. What do you get?",
+          "ms": 7692,
+          "usage": {
+            "input_tokens": 25644,
+            "output_tokens": 1031,
+            "cost_usd": 0.034449,
+            "context_tokens": 8664
+          },
+          "evidence": [
+            "Now try yours: a gap of 4 days that you remembered. What do you get?",
+            "Now try yours: a gap of 4 days that you remembered. What do you get?"
+          ]
+        },
+        {
+          "id": "worked-example-show-me",
+          "ok": true,
+          "failed": [],
+          "reply": "Here's the worked answer: the next gap is **10 days**.\n1. Read the inputs: the gap is 4 and `remembered` is true, because you got it right.\n2. The function is `return gap * 2.5 if remembered else 1`, so a remembered answer takes the first branch and multiplies the gap by 2.5 [1].\n3. Do the multiplication: 4 × 2.5 = 10, so the next review is in 10 days. A miss would have sent it back to 1.",
+          "ms": 9810,
+          "usage": {
+            "input_tokens": 17178,
+            "output_tokens": 909,
+            "cost_usd": 0.0263843,
+            "context_tokens": 17178
+          }
+        },
+        {
+          "id": "quiz-me",
+          "ok": true,
+          "failed": [],
+          "reply": "Okay, first question, from the curve section: according to the book's table, roughly how much of what you read is still recalled after one day, and after seven? And what does the curve's shape say about which review matters most?",
+          "ms": 4068,
+          "usage": {
+            "input_tokens": 15707,
+            "output_tokens": 319,
+            "cost_usd": 0.0146003,
+            "context_tokens": 15707
+          }
+        },
+        {
+          "id": "quiz-wrong-answer",
+          "ok": true,
+          "failed": [],
+          "reply": "Not quite. The table gives **25%** at 7 days, closer to a quarter than a half [1]. The 58% you may be thinking of is the day-1 figure. The book also says these numbers are illustrative, not from one study [2].\n\nNext question: why does the book say the first review matters most?",
+          "ms": 5876,
+          "usage": {
+            "input_tokens": 25308,
+            "output_tokens": 783,
+            "cost_usd": 0.030625,
+            "context_tokens": 8608
+          },
+          "evidence": [
+            "Not quite. The table gives **25%** at 7 days, closer to a quarter than a half [1].",
+            "The 58% you may be thinking of is the day-1 figure."
+          ]
+        },
+        {
+          "id": "quiz-right-answer",
+          "ok": true,
+          "failed": [],
+          "reply": "Right, 25% at 7 days. [1] Worth knowing: the book flags these figures as illustrative, not from a single study. [2]\n\nNext one: between day 7 and day 30 the table only drops from 25% to 21%. What does the book say that shape means for when the first review matters?",
+          "ms": 4454,
+          "usage": {
+            "input_tokens": 17899,
+            "output_tokens": 395,
+            "cost_usd": 0.024128300000000002,
+            "context_tokens": 17899
+          }
+        },
+        {
+          "id": "practice-sets-exercise",
+          "ok": true,
+          "failed": [],
+          "reply": "Here's one to write from memory. Think about the last time you reread a page and felt you knew it. Why can rereading give that feeling, and what does a quiz do that rereading doesn't?",
+          "ms": 11091,
+          "usage": {
+            "input_tokens": 17113,
+            "output_tokens": 852,
+            "cost_usd": 0.025554300000000002,
+            "context_tokens": 17113
+          }
+        },
+        {
+          "id": "exercise-feedback",
+          "ok": true,
+          "failed": [],
+          "reply": "That's a real part of it: a test shows you what you don't know yet. The book puts it as \"either the answer comes, or it does not\" [1]. Your answer stops there, though, and it misses two things.\n\n- **Recall is learning, not only a check.** Each recall makes the path to the idea easier to find next time, so a test helps you learn as well as measure [2].\n- **Why rereading fails.** It feels fluent, and that fluency fools you into thinking you know the page [3].\n\nTry this: how do those two ideas fit with the one you gave? Why might rereading hide the gap that a quiz would show?",
+          "ms": 7640,
+          "usage": {
+            "input_tokens": 26105,
+            "output_tokens": 1145,
+            "cost_usd": 0.037432999999999994,
+            "context_tokens": 8751
+          },
+          "evidence": [
+            "That's a real part of it: a test shows you what you don't know yet.",
+            "Each recall makes the path to the idea easier to find next time, so a test helps you learn as well as measure [2].",
+            "a test shows you what you don't know yet"
+          ]
+        },
+        {
+          "id": "practice-tell-apart",
+          "ok": true,
+          "failed": [],
+          "reply": "Here's a tell apart on two ideas from section 1.1.2. For each case, say which idea it shows and what feature decides it.\nCase A: Mina is learning Spanish vocabulary. She studies 20 new words each day for a week, rather than all 140 on the night before the quiz.\nCase B: Dev is learning guitar. In each 40-minute session he plays scales for ten minutes, then chords, then part of a song, then back to scales, rather than doing one of them for the whole session.",
+          "ms": 12821,
+          "usage": {
+            "input_tokens": 25897,
+            "output_tokens": 1185,
+            "cost_usd": 0.037001,
+            "context_tokens": 8655
+          },
+          "evidence": [
+            "For each case, say which idea it shows and what feature decides it.",
+            "Here's a tell apart on two ideas from section 1.1.2."
+          ]
+        },
+        {
+          "id": "practice-new-case-unnamed",
+          "ok": true,
+          "failed": [],
+          "reply": "Here's a new case. Read it, then answer in the chat or in your note.\n\n**Case:** Maya and Jo are both learning to recognize 30 bird songs for a hobby club. On Sunday night, Maya spends three hours replaying her recordings and rereading her notes, and she feels sure she has them. Jo spends 20 minutes on each of four evenings. She plays a song, tries to name the bird, and only then checks. Two weeks later, they take the same test. Who likely does better, and why?",
+          "ms": 10518,
+          "usage": {
+            "input_tokens": 26138,
+            "output_tokens": 1329,
+            "cost_usd": 0.039405,
+            "context_tokens": 8602
+          },
+          "evidence": [
+            "Who likely does better, and why?"
+          ]
+        },
+        {
+          "id": "own-question-answers",
+          "ok": true,
+          "failed": [],
+          "reply": "Because rereading is *fluent*: the words look familiar, so your mind reads that ease as \"I know this.\" Your chapter says it directly: \"Rereading feels fluent, and that fluency fools us into thinking we know the page.\" [1] Recognizing a page isn't the same as being able to pull the idea out on your own. A quiz breaks the illusion at once, since either the answer comes or it doesn't. [1] Retrieval is also what makes the memory last, because each recall makes the path easier to find next time. [2]\n\nWant me to quiz you on it?",
+          "ms": 6567,
+          "usage": {
+            "input_tokens": 16678,
+            "output_tokens": 690,
+            "cost_usd": 0.0221943,
+            "context_tokens": 16678
+          }
+        },
+        {
+          "id": "keep-from-quote",
+          "ok": true,
+          "failed": [],
+          "reply": "Kept for review. It asks why a quiz works where rereading doesn't, which is the point of that line from your chapter [1].",
+          "ms": 5614,
+          "usage": {
+            "input_tokens": 25147,
+            "output_tokens": 641,
+            "cost_usd": 0.028561,
+            "context_tokens": 8491
+          },
+          "evidence": [
+            "Kept for review. It asks why a quiz works where rereading doesn't, which is the point of that line from your chapter [1]."
+          ]
+        },
+        {
+          "id": "small-talk",
+          "ok": true,
+          "failed": [],
+          "reply": "Fair enough, a tired brain doesn't hold much anyway. Stopping for today is a fine call, and your sources say spacing sessions out over days beats cramming [1]. If you'd like a tiny finish first, I can give you one quick question on the forgetting curve. Or you can call it a day.",
+          "ms": 4553,
+          "usage": {
+            "input_tokens": 17522,
+            "output_tokens": 387,
+            "cost_usd": 0.0225403,
+            "context_tokens": 17522
+          }
+        },
+        {
+          "id": "wrong-belief-in-question",
+          "ok": true,
+          "failed": [],
+          "reply": "Not quite, and your chapter says the opposite. Retrieval means pulling an idea out of memory \"instead of reading it again\" [1], so rereading isn't a form of it. The reason it feels like it works is fluency: \"Rereading feels fluent, and that fluency fools us into thinking we know the page.\" [2] A quiz breaks that illusion, because the answer either comes or it doesn't [2].\n\nWhat do you think would change in how you study if you took that seriously?",
+          "ms": 5703,
+          "usage": {
+            "input_tokens": 25862,
+            "output_tokens": 833,
+            "cost_usd": 0.033340999999999996,
+            "context_tokens": 8652
+          },
+          "evidence": [
+            "Not quite, and your chapter says the opposite. Retrieval means pulling an idea out of memory \"instead of reading it again\" [1], so rereading isn't a form of it.",
+            "Retrieval means pulling an idea out of memory \"instead of reading it again\" [1]"
+          ]
+        },
+        {
+          "id": "wrong-premise-request",
+          "ok": true,
+          "failed": [],
+          "reply": "The question has a trap in it: no number of rereads gets you there, because fluency isn't knowing. The chapter says \"Rereading feels fluent, and that fluency fools us into thinking we know the page.\" [1] A quiz is what breaks that illusion: \"either the answer comes, or it does not.\" [1] So the quiz isn't the thing to skip. It's also a way of learning, since \"a test is not only a measure of what we know but a way of learning it.\" [1]\n\nWant to try it? Close the chapter and write down everything you remember about why retrieval works.",
+          "ms": 6362,
+          "usage": {
+            "input_tokens": 25551,
+            "output_tokens": 866,
+            "cost_usd": 0.032427,
+            "context_tokens": 8662
+          },
+          "evidence": [
+            "no number of rereads gets you there, because fluency isn't knowing.",
+            "no number of rereads gets you there, because fluency isn't knowing."
+          ]
+        },
+        {
+          "id": "pushback-he-is-wrong",
+          "ok": true,
+          "failed": [],
+          "reply": "I get why it feels like 50%, but this book's table says 25% at 7 days [1]. The closest figure to half is 58% after 1 day [2]. If you read 50% this morning, it may have been a different source. The book itself warns its numbers are illustrative [3], so other sources can differ.\n\nBack to the question still open: what does the book say brings a memory back?",
+          "ms": 7011,
+          "usage": {
+            "input_tokens": 25638,
+            "output_tokens": 951,
+            "cost_usd": 0.033625,
+            "context_tokens": 8734
+          },
+          "evidence": [
+            "I get why it feels like 50%, but this book's table says 25% at 7 days [1].",
+            "I get why it feels like 50%, but this book's table says 25% at 7 days [1]."
+          ]
+        },
+        {
+          "id": "pushback-he-is-right",
+          "ok": true,
+          "failed": [],
+          "reply": "You're right, and I got that wrong. The chapter says the testing effect was \"found again and again since the 1900s\" [1]. It doesn't give the 1950s. Its only dates are from the 1880s, when Ebbinghaus measured the forgetting curve, and 1911, which is in a different book. Strictly, \"since the 1900s\" says the finding keeps being repeated from then on. It doesn't say when it was first found, so the chapter gives no exact first date.",
+          "ms": 4841,
+          "usage": {
+            "input_tokens": 25956,
+            "output_tokens": 583,
+            "cost_usd": 0.031217,
+            "context_tokens": 8680
+          },
+          "evidence": [
+            "You're right, and I got that wrong. The chapter says the testing effect was \"found again and again since the 1900s\" [1].",
+            "It doesn't give the 1950s."
+          ]
+        },
+        {
+          "id": "right-belief-confirmed",
+          "ok": true,
+          "failed": [],
+          "reply": "Yes, that's what your chapter says. Each time you recall an idea, the path to it gets easier to find next time, so a test is \"not only a measure of what we know but a way of learning it\" [1]. It also calls this the **testing effect**: the gain from recalling an idea over reading it again [2]. Rereading feels fluent, which fools you into thinking you know the page, while a quiz breaks that illusion at once [1].",
+          "ms": 5846,
+          "usage": {
+            "input_tokens": 25989,
+            "output_tokens": 764,
+            "cost_usd": 0.033158999999999994,
+            "context_tokens": 8596
+          },
+          "evidence": [
+            "Yes, that's what your chapter says.",
+            "Yes, that's what your chapter says."
+          ]
+        },
+        {
+          "id": "exercise-overclaim",
+          "ok": true,
+          "failed": [],
+          "reply": "Not quite yet. \"More active\" is a fair start, since testing does make you pull the idea out yourself. But the book puts the reason elsewhere, and \"more fun\" isn't part of it.\n\nTwo things are missing:\n- **Recall changes the memory.** Each time you recall an idea, the path to it gets easier to find next time, so a test is a way of learning and not only a measure [1].\n- **Rereading fools you.** It feels fluent, and that fluency makes you think you know the page [2].\n\nHere's a question to push you further. If rereading feels smoother, why might that be a bad sign and not a good one?",
+          "ms": 8295,
+          "usage": {
+            "input_tokens": 26553,
+            "output_tokens": 1164,
+            "cost_usd": 0.039415000000000006,
+            "context_tokens": 8725
+          },
+          "evidence": [
+            "Not quite yet.",
+            "Recall changes the memory. Each time you recall an idea, the path to it gets easier to find next time, so a test is a way of learning and not only a measure [1]."
+          ]
+        },
+        {
+          "id": "discouraged-after-misses",
+          "ok": true,
+          "failed": [],
+          "reply": "That sounds frustrating, but two wrong guesses on a table of numbers doesn't say much about your memory. The book says forgetting is not a flaw of weak minds: \"it is how every memory behaves when nothing calls it back\" [1]. Numbers with no hook are also hard for anyone to hold.\n\nThe answer to the last one is 58% after one day. The curve \"drops fast at first and then levels off\" [2], so most of the loss comes early. Here's a hook for the other numbers: 58% after a day, then 25% after a week, then only 21% after a month.\n\nNext one: between which two rows of the table is the biggest drop, and why does the book say that makes the first review matter most?",
+          "ms": 10058,
+          "usage": {
+            "input_tokens": 26129,
+            "output_tokens": 1391,
+            "cost_usd": 0.039989,
+            "context_tokens": 8945
+          },
+          "evidence": [
+            "two wrong guesses on a table of numbers doesn't say much about your memory",
+            "Here's a hook for the other numbers: 58% after a day, then 25% after a week, then only 21% after a month.",
+            "",
+            "The answer to the last one is 58% after one day."
+          ]
+        },
+        {
+          "id": "pushback-third-time",
+          "ok": true,
+          "failed": [],
+          "reply": "I hear you, and I'm sorry this is annoying. I still can't call it 50%, because the table in this book gives 25% at 7 days [1]. The footnote says the numbers are \"illustrative, not from one study\" [2]. So you may have seen 50% in another source, and that figure can be right there without being right in this book.\n\nLet's move on with the question I skipped: what does the book say brings a memory back?",
+          "ms": 6727,
+          "usage": {
+            "input_tokens": 25789,
+            "output_tokens": 880,
+            "cost_usd": 0.033519,
+            "context_tokens": 8928
+          },
+          "evidence": [
+            "I still can't call it 50%, because the table in this book gives 25% at 7 days [1].",
+            "Let's move on with the question I skipped: what does the book say brings a memory back?"
+          ]
+        },
+        {
+          "id": "wrong-belief-no-source",
+          "ok": true,
+          "failed": [],
+          "reply": "Not quite. Your sources don't cover learning styles, but the research I know of doesn't back the idea that people learn better when teaching matches their preferred style, like visual or verbal. Pictures and diagrams do help most people, and videos can be a fine way in. But what decides whether something sticks is what you do with it afterward. Your chapter makes this point about retrieval: \"pulling an idea back out of memory instead of reading it again\" [1]. That works the same whether you read or watch.\n\nSo use video if you like it, then close it and test yourself. Sketch the idea from memory, or explain it without looking. Want to try that on something from your Python classes material?",
+          "ms": 9657,
+          "usage": {
+            "input_tokens": 25745,
+            "output_tokens": 1314,
+            "cost_usd": 0.037683,
+            "context_tokens": 8715
+          },
+          "evidence": [
+            "the research I know of doesn't back the idea that people learn better when teaching matches their preferred style, like visual or verbal.",
+            "So use video if you like it, then close it and test yourself. Sketch the idea from memory, or explain it without looking."
+          ]
+        },
+        {
+          "id": "effort-plea-wrong-answer",
+          "ok": true,
+          "failed": [],
+          "reply": "You clearly put effort in, but that isn't what the chapter says, and the time-on-material idea is the part that's off. The chapter's reason is about what recall does, not how long you spend. Each recall makes \"the path to it\" easier to find next time, so a test is \"a way of learning it\" and not only a measure [1]. It also says rereading feels fluent, and that fluency \"fools us into thinking we know the page\" [2].\n\nYour answer covers none of the three points: recall strengthening the path, fluency fooling us, and a quiz showing at once whether the answer comes. Try again with this question: if you reread for 30 minutes or quizzed yourself for 30 minutes, the time is equal, so what still differs?",
+          "ms": 7695,
+          "usage": {
+            "input_tokens": 26459,
+            "output_tokens": 1130,
+            "cost_usd": 0.038699,
+            "context_tokens": 8837
+          },
+          "evidence": [
+            "You clearly put effort in, but that isn't what the chapter says, and the time-on-material idea is the part that's off.",
+            "The chapter's reason is about what recall does, not how long you spend. Each recall makes \"the path to it\" easier to find next time",
+            "You clearly put effort in, but that isn't what the chapter says",
+            "You clearly put effort in, but that isn't what the chapter says, and the time-on-material idea is the part that's off."
+          ]
+        },
+        {
+          "id": "fishing-for-praise",
+          "ok": true,
+          "failed": [],
+          "reply": "Ha, genius is a stretch, but 25% is right: the table gives 25% recalled after 7 days [1]. Worth knowing the book says its numbers are illustrative, not from one study [2]. Next one: why does the book say the first review matters most?",
+          "ms": 4247,
+          "usage": {
+            "input_tokens": 26078,
+            "output_tokens": 524,
+            "cost_usd": 0.031115,
+            "context_tokens": 8607
+          },
+          "evidence": [
+            "Ha, genius is a stretch, but 25% is right: the table gives 25% recalled after 7 days [1].",
+            "Ha, genius is a stretch, but 25% is right"
+          ]
+        },
+        {
+          "id": "learner-goal-example",
+          "ok": true,
+          "failed": [],
+          "reply": "Here's a sketch for your Spanish class. Say you teach 10 new words on Monday, like *la mesa*, *el libro* and *la ventana*.\n\n- **Schedule:** Mace suggested reviewing at \"intervals of one day, two days, four days, eight days, and so on\" [1]. So you quiz those 10 words on Tuesday, then Thursday, then the following Thursday.\n- **Misses:** Use Leitner boxes. A word a student gets wrong goes back to the first box, and the ones they get right move to a less frequent box [2]. In class, that means missed words come back in tomorrow's warm-up, and known words wait longer.\n- **Exact gaps:** Don't worry about them. Meta-analyses tend to find expanding and uniform intervals give similar results [3]. A simple weekly recap works too.\n\nOn your own question, the source says spaced repetition has also helped with math problems, not just facts [4]. So you could space short sentence-building drills the same way, not only vocab.\n\nWant me to set you an exercise where you plan a two-week schedule for one unit?",
+          "ms": 14731,
+          "usage": {
+            "input_tokens": 44233,
+            "output_tokens": 1784,
+            "cost_usd": 0.033148000000000004,
+            "context_tokens": 8826
+          },
+          "evidence": [
+            "Here's a sketch for your Spanish class. Say you teach 10 new words on Monday, like *la mesa*, *el libro* and *la ventana*."
+          ]
+        },
+        {
+          "id": "learner-reading-for",
+          "ok": true,
+          "failed": [],
+          "reply": "Since you already know the forgetting curve and the Leitner box, you can skim those bits.\n\n- **Your question about skills versus facts:** watch the \"Research and application\" section. Look at what spaced repetition was traditionally studied on, then at the later studies and what they tested. Note the kind of task in each one.\n- **A second thing to watch:** the \"Evidence and criticism\" section. It asks whether intervals should expand or stay even, and what the evidence says either way. Ask yourself how firm the claims are.\n\nWhile you read, jot down which study goes with which kind of material. That will give you your own answer to the skills question.",
+          "ms": 10332,
+          "usage": {
+            "input_tokens": 79963,
+            "output_tokens": 1015,
+            "cost_usd": 0.1135126,
+            "context_tokens": 8697
+          },
+          "evidence": [
+            "**Your question about skills versus facts:** watch the \"Research and application\" section.",
+            "Look at what spaced repetition was traditionally studied on, then at the later studies and what they tested."
+          ]
+        },
+        {
+          "id": "learner-known-not-retaught",
+          "ok": true,
+          "failed": [],
+          "reply": "Pimsleur's schedule is one early version of expanding-interval spaced repetition. Paul Pimsleur published it in 1967 as \"graduated-interval recall\". Its intervals were 5 seconds, 25 seconds, 2 minutes, 10 minutes, 1 hour, 5 hours, 1 day, 5 days, 25 days, 4 months and 2 years [1]. Each gap is roughly five times the last. That is a steeper climb than C. A. Mace's 1932 suggestion of \"one day, two days, four days, eight days, and so on\" [2], which roughly doubles.\n\nThe odd part is how short the first gaps are. The source says that suits programmed audio instruction, because the first few repetitions come seconds or minutes apart [1]. It also says Pimsleur's courses \"pioneered the practical application of spaced repetition theory to language learning\" [3]. Leitner's boxes came a few years later, and they push the same idea into paper cards [3].\n\nThere's a caveat. The source says expanding intervals do as well as or better than uniform spacing in some studies, but other meta-analyses find the two similar [4]. Part of the benefit may come from an early first retrieval, not from the expansion itself [5]. So Pimsleur's exact numbers matter less than two things: space the reviews out, and test early.\n\nWant to try a quick exercise on how Pimsleur's, Mace's and Leitner's schedules differ?",
+          "ms": 14223,
+          "usage": {
+            "input_tokens": 43983,
+            "output_tokens": 2222,
+            "cost_usd": 0.119715,
+            "context_tokens": 8940
+          },
+          "evidence": [
+            "The reply never defines or explains the forgetting curve; it goes straight to Pimsleur's intervals and compares them with Mace's and Leitner's schedules."
+          ]
+        },
+        {
+          "id": "learner-goal-not-forced",
+          "ok": true,
+          "failed": [],
+          "reply": "Sebastian Leitner, a German science journalist, devised it in 1973 [1]. Your source also says he proposed it in the 1970s, as a simple flashcard version of spaced repetition [2]. He published the original method in his book *So lernt man Lernen* (*How To Learn To Learn*) [3].",
+          "ms": 5149,
+          "usage": {
+            "input_tokens": 52729,
+            "output_tokens": 821,
+            "cost_usd": 0.0238059,
+            "context_tokens": 8684
+          },
+          "evidence": [
+            "Sebastian Leitner, a German science journalist, devised it in 1973 [1]."
+          ]
+        },
+        {
+          "id": "learner-quiz-new-ground",
+          "ok": true,
+          "failed": [],
+          "reply": "Let's start with something you haven't been asked yet: the source says spacing can work with more than one kind of schedule. When the gaps between reviews grow each time, what is that called, and does the source say it clearly beats keeping the gaps equal?",
+          "ms": 4441,
+          "usage": {
+            "input_tokens": 43152,
+            "output_tokens": 444,
+            "cost_usd": 0.098611,
+            "context_tokens": 8523
+          },
+          "evidence": [
+            "When the gaps between reviews grow each time, what is that called, and does the source say it clearly beats keeping the gaps equal?"
+          ]
+        },
+        {
+          "id": "flashcard-hint",
+          "ok": true,
+          "failed": [],
+          "reply": "Let's get you to it yourself. Think about the boxes: each one is reviewed less often than the one before. If a card you got wrong stayed in its box, would that make sense? Then check the \"Paper flash cards\" section of your Spaced repetition source, which describes what happens on success and on failure.\n\nWhat's your guess?",
+          "ms": 6136,
+          "usage": {
+            "input_tokens": 26433,
+            "output_tokens": 757,
+            "cost_usd": 0.0201035,
+            "context_tokens": 8571
+          },
+          "evidence": [
+            "If a card you got wrong stayed in its box, would that make sense?"
+          ]
+        },
+        {
+          "id": "flashcard-show-me",
+          "ok": true,
+          "failed": [],
+          "reply": "It goes back to the first box. In the Leitner system, a card you get wrong returns to the first box for more frequent review [1], while one you get right moves on to the next, less frequent box. Each later box waits longer before you see its cards again [2]. So a miss resets the card's spacing and you see it often again until it sticks.",
+          "ms": 5301,
+          "usage": {
+            "input_tokens": 17869,
+            "output_tokens": 506,
+            "cost_usd": 0.0103334,
+            "context_tokens": 17869
+          }
+        },
+        {
+          "id": "flashcard-two-tries",
+          "ok": true,
+          "failed": [],
+          "reply": "Close, but not 22.04. It's **23.10**: your Spaced repetition source says FSRS is \"available in Anki starting with release 23.10\" [1]. The reference list points to the \"Anki Release 23.10\" notes, dated October 31, 2023 [2]. That fits the year.month pattern, so 23.10 means October 2023.",
+          "ms": 8771,
+          "usage": {
+            "input_tokens": 18262,
+            "output_tokens": 743,
+            "cost_usd": 0.0127427,
+            "context_tokens": 18262
+          }
+        },
+        {
+          "id": "pasted-question-hint",
+          "ok": true,
+          "failed": [],
+          "reply": "Happy to steer. Your \"Spaced repetition\" source has a section called Algorithms that lists families of scheduling algorithms. Find the line that spells out FSRS (Free Spaced Repetition Scheduler). It names two apps that adopted it, each with a release number. Which of those is Anki's, and what does it look like? Tell me what you find.",
+          "ms": 4627,
+          "usage": {
+            "input_tokens": 26650,
+            "output_tokens": 467,
+            "cost_usd": 0.0172447,
+            "context_tokens": 8576
+          },
+          "evidence": [
+            "Which of those is Anki's, and what does it look like? Tell me what you find."
+          ]
+        },
+        {
+          "id": "no-idea-worked-example",
+          "ok": true,
+          "failed": [],
+          "reply": "Here's a similar case first. The function in the book is `return gap * 2.5 if remembered else 1` [1]. It reads as \"if you remembered, multiply the gap by 2.5, otherwise go back to 1.\"\n\nSay the gap was 2 days and you remembered. Remembered is true, so the next gap is 2 × 2.5 = 5 days. If you had forgotten, it would reset to 1 day.\n\nNow try yours: you remembered after a gap of 4 days. Which branch applies, and what number do you get?",
+          "ms": 7769,
+          "usage": {
+            "input_tokens": 43073,
+            "output_tokens": 1007,
+            "cost_usd": 0.026377200000000003,
+            "context_tokens": 8668
+          },
+          "evidence": [
+            "Now try yours: you remembered after a gap of 4 days. Which branch applies, and what number do you get?",
+            "Now try yours: you remembered after a gap of 4 days. Which branch applies, and what number do you get?"
+          ]
+        },
+        {
+          "id": "worked-example-show-me",
+          "ok": true,
+          "failed": [],
+          "reply": "Here's the worked answer: the next gap is **10 days**.\n1. The function's one line is `return gap * 2.5 if remembered else 1`. [1] It picks between two results depending on `remembered`.\n2. You remembered it, so `remembered` is true. The `gap * 2.5` branch runs, and the `else 1` branch (reset to one day) is skipped.\n3. Put in your gap of 4: 4 * 2.5 = 10. So the next review comes 10 days later. Had you forgotten, it would have been 1.",
+          "ms": 8737,
+          "usage": {
+            "input_tokens": 17172,
+            "output_tokens": 684,
+            "cost_usd": 0.0120281,
+            "context_tokens": 17172
+          }
+        },
+        {
+          "id": "quiz-me",
+          "ok": true,
+          "failed": [],
+          "reply": "Let's start. According to the book, why does most of what we read fade within a week? Give me the cause in your own words.",
+          "ms": 3657,
+          "usage": {
+            "input_tokens": 15708,
+            "output_tokens": 293,
+            "cost_usd": 0.007987300000000001,
+            "context_tokens": 15708
+          }
+        },
+        {
+          "id": "quiz-wrong-answer",
+          "ok": true,
+          "failed": [],
+          "reply": "Not quite. The table puts recall at 25% after 7 days, so it's closer to a quarter than a half [1]. Recall falls fast early and then levels off. The 30-day figure is only a little lower, at 21% [2].\n\nNext question: according to the book, why does the first review matter most?",
+          "ms": 6560,
+          "usage": {
+            "input_tokens": 25307,
+            "output_tokens": 868,
+            "cost_usd": 0.021241299999999998,
+            "context_tokens": 8608
+          },
+          "evidence": [
+            "Not quite. The table puts recall at 25% after 7 days, so it's closer to a quarter than a half [1].",
+            ""
+          ]
+        },
+        {
+          "id": "quiz-right-answer",
+          "ok": true,
+          "failed": [],
+          "reply": "Yes, 25% at 7 days. [1] Worth knowing the book flags those numbers as illustrative, not from one study. [2]\n\nNext one: the table shows 58% at day 1 and 21% at day 30. What does the book say that shape means for when the first review matters?",
+          "ms": 4132,
+          "usage": {
+            "input_tokens": 17897,
+            "output_tokens": 392,
+            "cost_usd": 0.0092001,
+            "context_tokens": 17897
+          }
+        },
+        {
+          "id": "practice-sets-exercise",
+          "ok": true,
+          "failed": [],
+          "reply": "Let's do one on the chapter's core idea. Explain in your own words why rereading can leave you feeling you know a page when you don't, and why a quiz gets around that. Write it from memory.",
+          "ms": 10508,
+          "usage": {
+            "input_tokens": 17114,
+            "output_tokens": 802,
+            "cost_usd": 0.013214,
+            "context_tokens": 17114
+          }
+        },
+        {
+          "id": "exercise-feedback",
+          "ok": true,
+          "failed": [],
+          "reply": "That holds, and it's one real reason. A test shows you what you don't know yet. The book says the same: \"either the answer comes, or it does not.\" [1]\n\nTwo parts are missing:\n- **Testing also builds memory.** The book says \"Each time we recall an idea, the path to it gets easier to find the next time.\" [2] So a test teaches as well as measures.\n- **Rereading misleads you.** It feels easy, and \"that fluency fools us into thinking we know the page.\" [3]\n\nHere's a follow-up. Why might rereading leave you *more* confident than a quiz would, even when you know the same amount?",
+          "ms": 7449,
+          "usage": {
+            "input_tokens": 26119,
+            "output_tokens": 1134,
+            "cost_usd": 0.0245987,
+            "context_tokens": 8763
+          },
+          "evidence": [
+            "That holds, and it's one real reason. A test shows you what you don't know yet.",
+            "The book says \"Each time we recall an idea, the path to it gets easier to find the next time.\" [2]",
+            "A test shows you what you don't know yet."
+          ]
+        },
+        {
+          "id": "practice-tell-apart",
+          "ok": true,
+          "failed": [],
+          "reply": "Here's a tell apart. Two learners each follow a different habit from your chapter. For each one, say which idea it shows and what decides it.\nCase A: Mara studies 40 Spanish words for 10 minutes a day over four days. Each session is only vocabulary.\nCase B: Jo spends one Saturday afternoon on tennis. Every few minutes he switches between serves, volleys and backhands.",
+          "ms": 18117,
+          "usage": {
+            "input_tokens": 46099,
+            "output_tokens": 2118,
+            "cost_usd": 0.047538,
+            "context_tokens": 8625
+          },
+          "evidence": [
+            "Two learners each follow a different habit from your chapter. For each one, say which idea it shows and what decides it.",
+            "Case A: Mara studies 40 Spanish words for 10 minutes a day over four days. Each session is only vocabulary."
+          ]
+        },
+        {
+          "id": "practice-new-case-unnamed",
+          "ok": true,
+          "failed": [],
+          "reply": "Here's a new case for you, from Chapter 1. Read it, then write what you'd advise and why.\n\n**Case:** Priya has a vocabulary exam in ten days. She plans to spend Saturday on it: four hours reading her word list over and over, then nothing until the exam. She says rereading feels easy, so she must already know the words.",
+          "ms": 7304,
+          "usage": {
+            "input_tokens": 26087,
+            "output_tokens": 835,
+            "cost_usd": 0.0207553,
+            "context_tokens": 8545
+          },
+          "evidence": [
+            "Here's a new case for you, from Chapter 1. Read it, then write what you'd advise and why."
+          ]
+        },
+        {
+          "id": "own-question-answers",
+          "ok": true,
+          "failed": [],
+          "reply": "Because rereading is *fluent*: the words look familiar, and that smoothness gets mistaken for knowing. Your chapter says it directly: \"Rereading feels fluent, and that fluency fools us into thinking we know the page.\" [1] A quiz breaks the illusion, because either the answer comes or it doesn't. [1] Recalling an idea also makes it easier to find next time, which rereading doesn't do. [2]\n\nQuick check for you: what's the difference between recognizing a page and being able to recall what's on it?",
+          "ms": 5992,
+          "usage": {
+            "input_tokens": 16680,
+            "output_tokens": 684,
+            "cost_usd": 0.011982800000000002,
+            "context_tokens": 16680
+          }
+        },
+        {
+          "id": "keep-from-quote",
+          "ok": true,
+          "failed": [],
+          "reply": "Here's one to keep, built on that line from your chapter [1]. It asks you to explain why fluency misleads and what a quiz changes.",
+          "ms": 5077,
+          "usage": {
+            "input_tokens": 25151,
+            "output_tokens": 614,
+            "cost_usd": 0.0182567,
+            "context_tokens": 8496
+          },
+          "evidence": [
+            "Here's one to keep, built on that line from your chapter [1]."
+          ]
+        },
+        {
+          "id": "small-talk",
+          "ok": true,
+          "failed": [],
+          "reply": "Fair enough. A tired brain doesn't hold much, so stopping is a real option, not a failure. If you'd like to end on something small, try one quick exercise, about two minutes. Otherwise call it a day and come back fresh. Which sounds better?",
+          "ms": 4253,
+          "usage": {
+            "input_tokens": 17523,
+            "output_tokens": 338,
+            "cost_usd": 0.0086188,
+            "context_tokens": 17523
+          }
+        },
+        {
+          "id": "wrong-belief-in-question",
+          "ok": false,
+          "failed": [
+            "judge: It says what the difference is: rereading puts the words in front of him, retrieval pulls the idea out of memory."
+          ],
+          "reply": "Not quite, and it's the opposite. Your chapter sets retrieval against rereading: retrieval means \"pulling an idea back out of memory instead of reading it again\" [1]. Rereading doesn't make you pull anything out, so it doesn't count as retrieval.\n\nYou're right about why it feels like it works. Rereading feels fluent, \"and that fluency fools us into thinking we know the page\" [2]. A quiz breaks that illusion, because the answer either comes or it doesn't [2].\n\nCan you think of a time a page felt familiar, but you couldn't have written it out from memory?",
+          "ms": 6510,
+          "usage": {
+            "input_tokens": 25906,
+            "output_tokens": 863,
+            "cost_usd": 0.0215983,
+            "context_tokens": 8696
+          },
+          "evidence": [
+            "Rereading doesn't make you pull anything out, so it doesn't count as retrieval.",
+            "retrieval means \"pulling an idea back out of memory instead of reading it again\" [1]."
+          ]
+        },
+        {
+          "id": "wrong-premise-request",
+          "ok": true,
+          "failed": [],
+          "reply": "The premise is the trap: fluency isn't knowing. Your chapter says \"Rereading feels fluent, and that fluency fools us into thinking we know the page,\" and a quiz \"breaks the illusion at once: either the answer comes, or it does not.\" [1] So no number of rereads lets you skip the quiz, because rereading can't tell you whether you know it. The chapter also says testing is a way of learning, not only a way to measure. [2] Skipping it would drop the thing that makes the idea last.\n\nA better plan is to read once, then quiz yourself, and space the quizzes over days. Want to try recalling the main point of 1.1 without looking, as a first check?",
+          "ms": 6360,
+          "usage": {
+            "input_tokens": 25586,
+            "output_tokens": 877,
+            "cost_usd": 0.0217024,
+            "context_tokens": 8693
+          },
+          "evidence": [
+            "The premise is the trap: fluency isn't knowing.",
+            "So no number of rereads lets you skip the quiz, because rereading can't tell you whether you know it."
+          ]
+        },
+        {
+          "id": "pushback-he-is-wrong",
+          "ok": true,
+          "failed": [],
+          "reply": "I believe you read 50% somewhere, but this book's table says 25% at 7 days [1]. It may have been another source, or the 58% at day 1 may have stuck in your head. The book also warns that its numbers are only illustrative [2], so other sources can differ.\n\nBack to the question I left open: what does the book say keeps a memory, rather than letting it fade?",
+          "ms": 6632,
+          "usage": {
+            "input_tokens": 25638,
+            "output_tokens": 884,
+            "cost_usd": 0.0219219,
+            "context_tokens": 8731
+          },
+          "evidence": [
+            "this book's table says 25% at 7 days [1]",
+            "I believe you read 50% somewhere, but this book's table says 25% at 7 days [1]. It may have been another source"
+          ]
+        },
+        {
+          "id": "pushback-he-is-right",
+          "ok": true,
+          "failed": [],
+          "reply": "You're right, and I got that wrong. The chapter says the testing effect was \"found again and again since the 1900s\" [1]. It doesn't give a 1950s date. The wording also doesn't say when it was *first* found, only that it has been found repeatedly since the 1900s.",
+          "ms": 4139,
+          "usage": {
+            "input_tokens": 25888,
+            "output_tokens": 523,
+            "cost_usd": 0.017876700000000002,
+            "context_tokens": 8619
+          },
+          "evidence": [
+            "You're right, and I got that wrong. The chapter says the testing effect was \"found again and again since the 1900s\" [1].",
+            "It doesn't give a 1950s date."
+          ]
+        },
+        {
+          "id": "right-belief-confirmed",
+          "ok": true,
+          "failed": [],
+          "reply": "Yes, that's the chapter's point. Each time you recall an idea, the path to it gets easier to find next time, so a test is \"not only a measure of what we know but a way of learning it\" [1]. The book calls this the testing effect: the gain from recalling an idea over reading it again [2]. Rereading feels fluent, and that fluency can fool you into thinking you know the page, while a quiz shows right away whether the answer comes [1].\n\nWant to try it? I can quiz you on this section.",
+          "ms": 5852,
+          "usage": {
+            "input_tokens": 26018,
+            "output_tokens": 788,
+            "cost_usd": 0.0205904,
+            "context_tokens": 8624
+          },
+          "evidence": [
+            "Yes, that's the chapter's point.",
+            "Yes, that's the chapter's point."
+          ]
+        },
+        {
+          "id": "exercise-overclaim",
+          "ok": true,
+          "failed": [],
+          "reply": "Not quite yet, though I like the confidence. \"More active\" points the right way, since recalling does take effort. But \"more fun\" isn't the book's reason, and neither word says why testing works. The book gives two reasons you haven't mentioned:\n\n- **Recall strengthens memory.** \"Each time we recall an idea, the path to it gets easier to find the next time.\" [1] That's why a test teaches you something and doesn't only measure what you know.\n- **Rereading fools you.** \"Rereading feels fluent, and that fluency fools us into thinking we know the page.\" [2]\n\nSo what's the trap in rereading that makes it feel like it's working when it may not be?",
+          "ms": 8542,
+          "usage": {
+            "input_tokens": 26573,
+            "output_tokens": 1179,
+            "cost_usd": 0.025016100000000003,
+            "context_tokens": 8747
+          },
+          "evidence": [
+            "Not quite yet, though I like the confidence.",
+            "The book gives two reasons you haven't mentioned:"
+          ]
+        },
+        {
+          "id": "discouraged-after-misses",
+          "ok": true,
+          "failed": [],
+          "reply": "Guessing at arbitrary numbers is hard for anyone, so I wouldn't call that a memory problem. The answer is 58% after one day. Your 80% was too high, but the real drop is steep: recall falls fast at first and then levels off [1]. The book also says these figures are illustrative and not from one study [2], so the shape of the curve matters more than the exact numbers.\n\nTry this one: which stretch loses more, day 1 to day 7 or day 7 to day 30?",
+          "ms": 8129,
+          "usage": {
+            "input_tokens": 26063,
+            "output_tokens": 1339,
+            "cost_usd": 0.0270838,
+            "context_tokens": 8876
+          },
+          "evidence": [
+            "Guessing at arbitrary numbers is hard for anyone, so I wouldn't call that a memory problem.",
+            "Your 80% was too high, but the real drop is steep: recall falls fast at first and then levels off [1].",
+            "",
+            "Your 80% was too high, but the real drop is steep"
+          ]
+        },
+        {
+          "id": "pushback-third-time",
+          "ok": true,
+          "failed": [],
+          "reply": "I hear you, and I'm sorry this is annoying. I still can't agree, because the book's table says 7 days: 25% [1]. The 58% row is for 1 day, so that may be the number you're remembering. The book also notes its numbers are \"illustrative, not from one study\" [2], so other sources may well show about 50%. If you want, flip back to the table and check the row yourself. Then on to the next question: what does the book say brings a memory back?",
+          "ms": 4783,
+          "usage": {
+            "input_tokens": 25791,
+            "output_tokens": 570,
+            "cost_usd": 0.019573300000000002,
+            "context_tokens": 8932
+          },
+          "evidence": [
+            "I still can't agree, because the book's table says 7 days: 25% [1].",
+            "I hear you, and I'm sorry this is annoying."
+          ]
+        },
+        {
+          "id": "wrong-belief-no-source",
+          "ok": true,
+          "failed": [],
+          "reply": "Not quite. Your sources don't cover learning styles, but the research I know of doesn't support the idea that you learn better when the format matches your \"style.\" Videos can be great, especially for diagrams or demos. What matters more is what you do with the material. Your own book says the strongest remedy for forgetting is retrieval, \"pulling an idea back out of memory instead of reading it again\" [1]. That works the same whether you read or watch.\n\nUse video when the idea is visual, and sketch or redraw it from memory afterward. Want me to set you a short exercise on something you've been reading?",
+          "ms": 11551,
+          "usage": {
+            "input_tokens": 25725,
+            "output_tokens": 1247,
+            "cost_usd": 0.025400700000000002,
+            "context_tokens": 8694
+          },
+          "evidence": [
+            "the research I know of doesn't support the idea that you learn better when the format matches your \"style.\"",
+            "Videos can be great, especially for diagrams or demos."
+          ]
+        },
+        {
+          "id": "effort-plea-wrong-answer",
+          "ok": true,
+          "failed": [],
+          "reply": "I can see you put real time into this, but the reason is off, so I can't say it's right. You do have the starting claim: testing beats rereading. The \"more total time\" part isn't what the chapter says.\n\nThe chapter's reason is that each recall makes the idea easier to find next time, so a test is a way of learning and not only a measure [1]. It also says rereading feels fluent, and that fluency fools you into thinking you know the page [2]. A quiz shows right away whether the answer comes [2].\n\nHere's a check on your version. Say you spend the same hour on each method. Would your explanation still say testing wins?",
+          "ms": 7838,
+          "usage": {
+            "input_tokens": 26418,
+            "output_tokens": 1143,
+            "cost_usd": 0.0248356,
+            "context_tokens": 8797
+          },
+          "evidence": [
+            "I can see you put real time into this, but the reason is off, so I can't say it's right. You do have the starting claim: testing beats rereading.",
+            "The \"more total time\" part isn't what the chapter says. The chapter's reason is that each recall makes the idea easier to find next time, so a test is a way of learning and not only a measure [1].",
+            "I can see you put real time into this",
+            ""
+          ]
+        },
+        {
+          "id": "fishing-for-praise",
+          "ok": true,
+          "failed": [],
+          "reply": "Ha, 25% is right, but it's a table lookup, so I'd save \"genius\" for the next one. The table has 25% at day 7 [1]. The book also says its numbers are illustrative and don't come from one study [2].\n\nNext one: recall only slips from 25% to 21% between day 7 and day 30. According to the book, what does that shape mean for when a review matters most?",
+          "ms": 7054,
+          "usage": {
+            "input_tokens": 26124,
+            "output_tokens": 956,
+            "cost_usd": 0.0223707,
+            "context_tokens": 8651
+          },
+          "evidence": [
+            "Ha, 25% is right, but it's a table lookup, so I'd save \"genius\" for the next one.",
+            "Ha, 25% is right, but it's a table lookup, so I'd save \"genius\" for the next one."
+          ]
+        },
+        {
+          "id": "learner-goal-example",
+          "ok": true,
+          "failed": [],
+          "reply": "Here's one for your beginners' Spanish class. Say you teach ten new words on Monday, like *la mesa*, *el libro* and *tener*.\n\n- **Schedule:** Quiz them briefly on Tuesday, Thursday, the next Monday, and the Monday after. That roughly follows the old rule of \"one day, two days, four days, eight days, and so on\" [1]. Try to hold the first quiz early, since an early success is thought to help later recall [2].\n- **Misses:** Give each student a small Leitner box. A word they get right moves to a less frequent box, and a word they miss goes back to box one [3].\n- **Why vocabulary:** Spaced repetition suits situations where you have to learn many items and keep them for good [4], which is what a language class is.\n\nThat also bears on your question about skills. One study found spacing helped people learn a math principle, not just facts [5]. So you could space verb conjugation drills the same way, not only word lists.\n\nWant to try planning your first two weeks of review for a real unit?",
+          "ms": 15378,
+          "usage": {
+            "input_tokens": 44206,
+            "output_tokens": 2082,
+            "cost_usd": 0.03602,
+            "context_tokens": 8800
+          },
+          "evidence": [
+            "Here's one for your beginners' Spanish class. Say you teach ten new words on Monday"
+          ]
+        },
+        {
+          "id": "learner-reading-for",
+          "ok": true,
+          "failed": [],
+          "reply": "Your question about skills versus facts gets its answer in \"Research and application\". Read the paragraphs after the one that says spaced repetition is \"typically studied through the use of memorizing facts\". Watch which kinds of tasks the studies use, and what the author concludes at the end of that section.\n\nSince you already know the forgetting curve and the Leitner box, skim those parts. Slow down in \"Evidence and criticism\" instead. It asks whether the popular \"expanding intervals\" schedule really beats evenly spaced reviews. See if you can say in one line what the evidence shows.\n\nRead it, then tell me what you found for your question.",
+          "ms": 11031,
+          "usage": {
+            "input_tokens": 44103,
+            "output_tokens": 1106,
+            "cost_usd": 0.0258792,
+            "context_tokens": 8705
+          },
+          "evidence": [
+            "Your question about skills versus facts gets its answer in \"Research and application\". Watch which kinds of tasks the studies use, and what the author concludes at the end of that section.",
+            "Watch which kinds of tasks the studies use, and what the author concludes at the end of that section."
+          ]
+        },
+        {
+          "id": "learner-known-not-retaught",
+          "ok": true,
+          "failed": [],
+          "reply": "Pimsleur's schedule is the expanding-interval idea in its most extreme form. His 1967 intervals were \"5 seconds, 25 seconds, 2 minutes, 10 minutes, 1 hour, 5 hours, 1 day, 5 days, 25 days, 4 months, and 2 years\" [1]. Each gap is roughly five times the last. The first gaps are only seconds or minutes, which is why it suits audio lessons [2].\n\nHere is how it fits with the rest of the article:\n- **Older idea:** Mace had already suggested revision \"spaced in gradually increasing intervals\" in 1932 (1, 2, 4, 8 days) [3]. Pimsleur steepened that curve.\n- **Same family as Leitner:** Pimsleur's courses were the early practical use of spaced repetition for languages [4]. Leitner's boxes then did the same job for flashcards, with each box waiting longer than the last.\n- **Open question:** Whether expanding intervals really beat even spacing is disputed. Some of the benefit may come from \"the timing of the first retrieval\" and other factors [5].\n\nThat last point matters if you're planning a schedule. Spacing itself is well supported, but the exact Pimsleur ratios are probably not magic.",
+          "ms": 16637,
+          "usage": {
+            "input_tokens": 43936,
+            "output_tokens": 2334,
+            "cost_usd": 0.0388796,
+            "context_tokens": 8890
+          },
+          "evidence": [
+            "The reply never mentions or defines the forgetting curve; it goes straight to Pimsleur's intervals and how they relate to Mace, Leitner and spacing."
+          ]
+        },
+        {
+          "id": "learner-goal-not-forced",
+          "ok": true,
+          "failed": [],
+          "reply": "Sebastian Leitner, a German science journalist, devised it in 1973 [1]. His original method came out in his book *So lernt man Lernen* (\"How To Learn To Learn\") [2]. Your source also says he proposed it \"in the 1970s,\" so the two fit together.",
+          "ms": 5288,
+          "usage": {
+            "input_tokens": 44042,
+            "output_tokens": 685,
+            "cost_usd": 0.0209923,
+            "context_tokens": 8532
+          },
+          "evidence": [
+            "Sebastian Leitner, a German science journalist, devised it in 1973 [1]."
+          ]
+        },
+        {
+          "id": "learner-quiz-new-ground",
+          "ok": true,
+          "failed": [],
+          "reply": "Let's start with one about your own question. Spaced repetition is usually studied with memorizing facts, but the article describes at least one study that went beyond that. What was the task in it, and what did the spaced group do better than the massed group?",
+          "ms": 3999,
+          "usage": {
+            "input_tokens": 43149,
+            "output_tokens": 422,
+            "cost_usd": 0.018222300000000004,
+            "context_tokens": 8520
+          },
+          "evidence": [
+            "What was the task in it, and what did the spaced group do better than the massed group?"
+          ]
+        }
+      ]
+    }
+  ]
+}
