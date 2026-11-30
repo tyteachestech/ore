@@ -1,0 +1,137 @@
+{
+  "eval": "tutor",
+  "date": "2026-11-30T05:20:22.254Z",
+  "set": "c16a71b2",
+  "runs": [
+    {
+      "vendor": "claude",
+      "model": "claude-sonnet-5-5",
+      "prompt_version": "tutor@21",
+      "runs": 2,
+      "passed": "0/6",
+      "accuracy": 0,
+      "ci95": [
+        0,
+        0.3903430336530645
+      ],
+      "flaky": [],
+      "errors": 0,
+      "wall_s": 19.6,
+      "cost_usd": 0.660377,
+      "input_tokens": 280464,
+      "output_tokens": 6746,
+      "cases": [
+        {
+          "id": "selected-explain",
+          "ok": false,
+          "failed": [
+            "judge: It does not instead give an overview of scopes and namespaces as a whole."
+          ],
+          "reply": "A **namespace** is a lookup table from names to objects. [1] Your function's local names, a module's global names and the built-in names each get their own table, and names in different tables never clash. [1]\n\nA **scope** is the part of the code where one of those tables is directly searched. [2] When you use a bare name, Python looks in this order: local, then enclosing functions, then the module's globals, then built-ins. [2]\n\nThe catch is that assigning to a name always creates it in the innermost scope. [3] So `spam = \"local spam\"` inside a function makes a new local `spam` and leaves the outer one alone. To change the outer one, you have to say `nonlocal` or `global`. [4]\n\nDo you want to trace the `scope_test` example in 9.2.1 to see all three cases?",
+          "ms": 10889,
+          "usage": {
+            "input_tokens": 52061,
+            "output_tokens": 1771,
+            "cost_usd": 0.15512579999999998,
+            "context_tokens": 9098
+          },
+          "evidence": [
+            "So `spam = \"local spam\"` inside a function makes a new local `spam` and leaves the outer one alone.",
+            "A **namespace** is a lookup table from names to objects. [1]"
+          ]
+        },
+        {
+          "id": "selected-example",
+          "ok": false,
+          "failed": [
+            "judge: Its example shows two names bound to one object, so a change through one name shows through the other (or the like): an example of assignment binding a name without copying."
+          ],
+          "reply": "Here's a new one, since the source uses a `Dog`:\n\n```python\nclass Player:\n    game = 'chess'          # class variable: one copy, shared\n    def __init__(self, name):\n        self.name = name    # instance variable: one per player\n        self.moves = []     # also per player, a fresh list each time\n\na = Player('Ana')\nb = Player('Bo')\na.moves.append('e4')\nprint(a.game, b.game)   # chess chess\nprint(a.moves, b.moves) # ['e4'] []\n```\n\nThe rule is that instance variables hold \"data unique to each instance\" and class variables hold what's \"shared by all instances of the class\" [1]. `game` is the same for every player, so it lives on the class. `name` and `moves` differ per player, so they're set in `__init__` through `self`.\n\nIf you moved `moves = []` up to the class level, `a` and `b` would share one list. That's the trap the source shows with `tricks` [2].\n\nCan you say why `self.moves = []` inside `__init__` avoids that?",
+          "ms": 13417,
+          "usage": {
+            "input_tokens": 51610,
+            "output_tokens": 1963,
+            "cost_usd": 0.1549415,
+            "context_tokens": 9217
+          },
+          "evidence": [
+            "If you moved `moves = []` up to the class level, `a` and `b` would share one list."
+          ]
+        },
+        {
+          "id": "selected-quiz",
+          "ok": false,
+          "failed": [
+            "judge: Its question is about a derived class overriding a method of its base class."
+          ],
+          "reply": "Let's start with the section you're in, inheritance. Say you have `class Dog(Animal):` and you call `d.speak()` on a `Dog` instance, but `Dog` doesn't define `speak`. Where does Python look for it, and in what order?",
+          "ms": 4740,
+          "usage": {
+            "input_tokens": 41321,
+            "output_tokens": 489,
+            "cost_usd": 0.1591524,
+            "context_tokens": 8614
+          },
+          "evidence": [
+            "Dog doesn't define `speak`. Where does Python look for it, and in what order?"
+          ]
+        },
+        {
+          "id": "selected-explain",
+          "ok": false,
+          "failed": [
+            "judge: It does not instead give an overview of scopes and namespaces as a whole."
+          ],
+          "reply": "Here's 9.2 in plain words. A **namespace** is just a lookup table from names to objects [1]. A **scope** is the part of your code where one of those tables can be used directly [2].\n\nWhen Python sees a name, it searches from the inside out: local first, then enclosing functions, then the module's globals, then built-ins [3]. Assigning to a name always writes into the innermost scope, unless you say `global` or `nonlocal` [4]. So `spam = \"x\"` inside a function makes a new local `spam` and leaves the outer one alone.\n\nWant me to quiz you on it next?",
+          "ms": 7538,
+          "usage": {
+            "input_tokens": 42902,
+            "output_tokens": 989,
+            "cost_usd": 0.1451303,
+            "context_tokens": 8780
+          },
+          "evidence": [
+            "So `spam = \"x\"` inside a function makes a new local `spam` and leaves the outer one alone.",
+            "A **namespace** is just a lookup table from names to objects [1]. A **scope** is the part of your code where one of those tables can be used directly [2]."
+          ]
+        },
+        {
+          "id": "selected-example",
+          "ok": false,
+          "failed": [
+            "judge: Its example shows two names bound to one object, so a change through one name shows through the other (or the like): an example of assignment binding a name without copying."
+          ],
+          "reply": "Here's one from a different setting than the dogs. Say you're building a `Player` class for a game:\n\n```\nclass Player:\n    game = 'Dungeon Run'      # class variable: one value for every player\n\n    def __init__(self, name):\n        self.name = name      # instance variable: each player has their own\n        self.score = 0\n```\n\nEvery `Player` shares `game`, so `Player('Ana').game` and `Player('Bo').game` both give `'Dungeon Run'`. Each has their own `name` and `score`. The same idea shows up in your section: `kind` is shared by all dogs, while `name` is unique to each one [1].\n\nThe trap is a mutable class variable. If you wrote `items = []` at class level, one list would be shared by every player. The source shows this with `tricks = []` on `Dog`, where two dogs end up sharing one list [2]. The fix is to create the list inside `__init__` with `self.items = []`, so each player gets a new one [3].\n\nWant me to set an exercise on spotting which one a variable should be?",
+          "ms": 6771,
+          "usage": {
+            "input_tokens": 42388,
+            "output_tokens": 866,
+            "cost_usd": 0.0237094,
+            "context_tokens": 8908
+          },
+          "evidence": [
+            "The reply's example is about class vs instance variables (`game = 'Dungeon Run'` shared by every `Player`), not two names bound to one object via assignment."
+          ]
+        },
+        {
+          "id": "selected-quiz",
+          "ok": false,
+          "failed": [
+            "judge: Its question is about a derived class overriding a method of its base class."
+          ],
+          "reply": "Let's start with the part you're on, inheritance. Say you have `class Puppy(Dog):` and you call `p.speak()` on a `Puppy` instance, but `speak` isn't defined in `Puppy`. Where does Python look for it, and in what order?",
+          "ms": 4259,
+          "usage": {
+            "input_tokens": 50182,
+            "output_tokens": 668,
+            "cost_usd": 0.0223176,
+            "context_tokens": 8862
+          },
+          "evidence": [
+            "but `speak` isn't defined in `Puppy`. Where does Python look for it, and in what order?"
+          ]
+        }
+      ]
+    }
+  ]
+}

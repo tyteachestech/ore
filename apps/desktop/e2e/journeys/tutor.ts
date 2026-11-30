@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { type Locator, type Page } from "playwright";
-import { AGENTS, BRIDGE, FIXTURES, journey, LIB, openSource, ore, reveal, settled, startReview, TESTING, unchip, until } from "../harness";
+import { AGENTS, BRIDGE, FIXTURES, journey, LIB, openSource, ore, reveal, select, settled, startReview, TESTING, unchip, until } from "../harness";
 
 journey("tutor mole: it sits at the bottom right on every screen, pages keep room to scroll clear of it, and a quiz panel hides it (D160, D168)", async (page) => {
   const button = page.getByRole("button", { name: "Open the tutor" });
@@ -78,6 +78,74 @@ journey("tutor: a message from a source says which section is on his screen, so 
   await tutor.getByRole("button", { name: "Try another reply" }).click();
   if (!at(await again)) throw new Error("Try another reply dropped the section on his screen");
   await tutor.locator(".ask-versions").last().getByText("2 / 2").waitFor();
+});
+
+journey("tutor: a message from a source says how far he has read, and a jump ahead to look is not reading (D382)", async (page) => {
+  await openSource(page, AGENTS);
+  const pane = page.locator(".reader-scroll");
+  await pane.hover();
+  await page.mouse.wheel(0, 240);
+  await page.waitForFunction(() => Object.keys(localStorage).some((k) => k.startsWith("ore.read.") && Number(localStorage.getItem(k)) > 0));
+  const readTo = (r: { postData(): string | null }) => Number(/--read-to=(\d+)/.exec(r.postData() ?? "")?.[1] ?? 0);
+  await page.keyboard.press("Meta+j");
+  const ask = async (text: string) => {
+    const sent = page.waitForRequest((r) => (r.postData() ?? "").includes(`"tutor","${text}","--item=`));
+    await page.getByRole("textbox", { name: "Message the tutor" }).fill(text);
+    await page.keyboard.press("Enter");
+    const n = readTo(await sent);
+    await page.getByRole("complementary", { name: "Tutor" }).getByRole("button", { name: "Try another reply" }).waitFor();
+    return n;
+  };
+  const first = await ask("How far am I?");
+  if (!(first > 0)) throw new Error("the message did not say how far he has read");
+  // A jump to the end, when the source is long enough for one to be a trip (way-back.ts: two screens in one move).
+  const long = await pane.evaluate((el) => {
+    if (el.scrollHeight < el.clientHeight * 4) return false;
+    el.scrollTop = el.scrollHeight;
+    return true;
+  });
+  if (long) {
+    await page.waitForTimeout(400); // past the Reader's 150 ms wait before it notes where he is
+    const after = await ask("And now?");
+    if (after !== first) throw new Error(`a jump to the end counted as reading: ${first} became ${after}`);
+  }
+});
+
+journey("tutor: words he selects in the source ride with his next message as a Selected chip; its × leaves them out, and a sent message shows them (D380)", async (page) => {
+  await openSource(page, AGENTS);
+  await page.keyboard.press("Meta+j");
+  const tutor = page.getByRole("complementary", { name: "Tutor" });
+  const field = page.getByRole("textbox", { name: "Message the tutor" });
+  const chip = tutor.locator(".tutor-chip", { hasText: "Selected" });
+  await field.waitFor();
+  if (await chip.count()) throw new Error("a Selected chip with nothing selected");
+  // A few words that sit in one run of text, from the nth paragraph long enough to have them.
+  const wordsOf = (n: number) => page.evaluate((n) => {
+    const runs = [...document.querySelectorAll(".doc p")].flatMap((p) => [...p.childNodes].filter((c) => c.nodeType === 3 && c.textContent!.trim().split(/\s+/).length > 8).slice(0, 1));
+    return runs[n]!.textContent!.trim().split(/\s+/).slice(1, 5).join(" ");
+  }, n);
+  await select(page, await wordsOf(0));
+  await chip.waitFor();
+  // He comes to the field from it: the popup shuts and the chip stays.
+  await field.click();
+  await chip.waitFor();
+  await unchip(tutor, "Leave the selected words out");
+  await until("the × took the chip out", async () => !(await chip.count()));
+  // Other words take its place and go with the message, once.
+  await select(page, await wordsOf(1));
+  await chip.waitFor();
+  await field.click();
+  const sent = page.waitForRequest((r) => (r.postData() ?? "").includes('"tutor","What does this mean?"'));
+  await field.fill("What does this mean?");
+  await page.keyboard.press("Enter");
+  if (!/--selected=/.test((await sent).postData() ?? "")) throw new Error("the selected words did not go with the message");
+  await tutor.locator(".ask-selected").waitFor();
+  await tutor.getByRole("button", { name: "Try another reply" }).waitFor();
+  if (await chip.count()) throw new Error("the chip stayed after its message went");
+  const next = page.waitForRequest((r) => (r.postData() ?? "").includes('"tutor","And then?"'));
+  await field.fill("And then?");
+  await page.keyboard.press("Enter");
+  if (/--selected=/.test((await next).postData() ?? "")) throw new Error("the selected words went again with the next message");
 });
 
 journey("tutor: ⌘J opens it over the source it sees, a reply shows its sources, Esc closes it and the thread stays; docked it takes the side panel's place", async (page) => {
@@ -230,6 +298,9 @@ journey("tutor streaming: the reply shows as it is written (markers wait for the
     await until("the call carries its stream id", async () => !!id);
     const emit = (p: object) => page.evaluate(([p]) => (window as any).__emit("ore-progress", p), [p] as const);
     await emit({ stream: "someone-else", reply: "Not this turn's words" });
+    // It stopped to open a chapter first: the wait names it (D381).
+    await emit({ stream: id, looking: { sections: ["Chapter 3", "Chapter 4"], library: false } });
+    await tutor.getByText("Reading Chapter 3 and 1 more…").waitFor();
     await emit({ stream: id, searching: true });
     await tutor.getByText("Searching the web…").waitFor();
     await emit({ stream: id, reply: "Spacing beats [1" });
