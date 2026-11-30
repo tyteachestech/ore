@@ -196,11 +196,13 @@ export function missedIn(lib: Library, focus: TutorFocus): string[] {
 /** Where the section under a heading starts and ends in a source's text: from its heading to the next one of its
  *  level or above, so a chapter takes its subsections with it. Of several with that name, the one nearest `near`
  *  (0 to 1 down the text), else the first; null when the text has no such heading. */
+/** A heading as the Reader shows it, which is how `at` comes: no marks, a link as its text, no closing #s. */
+const shown = (heading: string) => plainText(heading.replace(/[ \t]+#+[ \t]*$/, "")).replace(/\\(?=[^\w\s])/g, "").replace(/(?<![\p{L}\p{N}])_|_(?![\p{L}\p{N}])/gu, "");
 export function sectionAt(body: string, at: string, near?: number): { start: number; end: number } | null {
   // Headings only: a `# comment` inside a code block is not one (blanked, so offsets hold).
   const text = body.replace(/^(```|~~~)[\s\S]*?^\1.*$/gm, (m) => " ".repeat(m.length));
-  const heads = [...text.matchAll(/^(#{1,6})[ \t]+(.+)$/gm)].map((m) => ({ start: m.index, level: m[1]!.length, title: m[2]!.replace(/\\/g, "").trim() }));
-  const named = heads.filter((h) => h.title === at.trim());
+  const heads = [...text.matchAll(/^(#{1,6})[ \t]+(.+)$/gm)].map((m) => ({ start: m.index, level: m[1]!.length, title: shown(m[2]!) }));
+  const named = heads.filter((h) => h.title === shown(at));
   if (!named.length) return null;
   const place = near === undefined ? 0 : near * body.length;
   const h = near === undefined ? named[0]! : named.reduce((a, b) => (Math.abs(b.start - place) < Math.abs(a.start - place) ? b : a));

@@ -3,7 +3,7 @@ import { chmodSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeF
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Citation } from "../src/ai/ask.ts";
-import { addTutorCard, partialReply, tutor, tutorPassages, type TutorCard } from "../src/ai/tutor.ts";
+import { addTutorCard, partialReply, sectionAt, tutor, tutorPassages, type TutorCard } from "../src/ai/tutor.ts";
 import { attachToChat } from "../src/chats.ts";
 import { sceneOutline, setDiagram } from "../src/diagrams.ts";
 import { findCard, listCards, writeCardMeta, writeNewCard } from "../src/cards.ts";
@@ -201,6 +201,9 @@ describe("tutor: replies", () => {
     expect(both.slice(0, 12).every((p) => p.heading === "Chapter 37")).toBe(true);
     expect(both.some((p) => p.heading === "Chapter 3")).toBe(true);
     expect(new Set(both.map((p) => p.start)).size).toBe(both.length);
+    // The heading comes as the Reader shows it: one written with marks, a link or closing #s is still found.
+    for (const [written, shown] of [["The *big* **idea**", "The big idea"], ["`useEffect` and [friends](https://example.com)", "useEffect and friends"], ["Closed ##", "Closed"], ["Tom \\& Jerry", "Tom & Jerry"]] as const)
+      expect(sectionAt(`# One\n\ntext\n\n## ${written}\n\nbody\n\n## Next\n\nmore`, shown)).toEqual({ start: 13, end: 13 + `## ${written}\n\nbody\n\n`.length });
     // A heading the source doesn't have (it was edited since) changes nothing.
     expect(tutorPassages(lib, "topic37", { item: a.meta.id, at: "Gone" })[0]!.heading).toBe("Chapter 37");
   });
