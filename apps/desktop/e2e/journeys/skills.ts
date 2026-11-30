@@ -892,17 +892,10 @@ journey("delete skill: the dialog counts its archived sources too, since the del
   const live = await add("# Dovetails by hand\n\nSaw to the line.");
   const gone = await add("# Old plane notes\n\nSharpen first.");
   await ore("archive", gone.id);
-  // Picked before the sources have answered after a launch: the delete waits for them to count, never takes the
-  // skill at once as though it had none (a slow `ls` on a busy runner did, F-new-delete-skill-before-sources).
-  await page.addInitScript(() => ((window as unknown as { __ORE_HOLD?: Record<string, string[]> }).__ORE_HOLD = { ls: Array(8).fill("manual") }));
   try {
     await page.reload();
     await page.locator(".sidebar .side-item", { hasText: "Woodworking" }).first().click({ button: "right" });
     await page.getByRole("menuitem", { name: "Delete skill…" }).click();
-    await until("the sources' read is waiting", () => isHeld(page, "ls"));
-    await page.waitForTimeout(300);
-    if (await page.locator(".toast-msg", { hasText: "Deleted Woodworking" }).count()) throw new Error("deleted before its sources were counted");
-    await release(page, "ls");
     const dialog = page.getByRole("alertdialog", { name: "Delete Woodworking" });
     await dialog.getByText("Its 1 source (and 1 archived)").waitFor();
     await page.keyboard.press("Escape");
@@ -984,6 +977,30 @@ journey("delete skill dialog: ⇧Tab stays in it, Esc closes it, nothing behind 
     await dialog.waitFor({ state: "detached", timeout: 1500 });
   } finally {
     await ore("skills", "rm", k.id);
+    await ore("archive", made.id);
+  }
+});
+
+journey("delete skill: picked before the sources have been read, it waits for them and still asks Keep or Archive", async (page) => {
+  // CI, a slow run (F963): with no sources read yet it counted none, and deleted at once.
+  const k = (await ore("skills", "add", "Unread yet")) as { id: string };
+  const made = (await fetch(`http://localhost:${BRIDGE}/ore`, { method: "POST", body: JSON.stringify({ args: ["add", "--stdin", "--no-enrich", "--skill", k.id], stdin: "# Dovetails\n\nMark the tails first." }) }).then((r) => r.json())) as { id: string };
+  const slowLs = async (route: import("playwright").Route) => {
+    const args = (route.request().postDataJSON() as { args?: string[] } | null)?.args ?? [];
+    if (args[0] === "ls" && args.length === 1) await new Promise((r) => setTimeout(r, 3000));
+    await route.continue();
+  };
+  try {
+    await page.route("**/ore", slowLs);
+    await page.reload();
+    await page.locator(".sidebar .side-item", { hasText: "Unread yet" }).first().click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Delete skill…" }).click();
+    await page.getByRole("alertdialog", { name: "Delete Unread yet" }).waitFor({ timeout: 8000 });
+    if (!((await ore("skills")) as { id: string }[]).some((s) => s.id === k.id)) throw new Error("the skill was deleted before he was asked");
+    await page.keyboard.press("Escape");
+  } finally {
+    await page.unroute("**/ore", slowLs);
+    await ore("skills", "rm", k.id).catch(() => {});
     await ore("archive", made.id);
   }
 });
