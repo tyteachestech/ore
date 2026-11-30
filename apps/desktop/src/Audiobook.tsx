@@ -27,14 +27,16 @@ export function audiobookChanged(id: string): void {
 }
 export const useAudiobookChanged = (id: string) => useSyncExternalStore((s) => (subs.add(s), () => void subs.delete(s)), () => changed.get(id) ?? 0);
 
-/** The recording he picks in the system's Open panel; null when he cancels. */
-export async function pickAudiobook(): Promise<string | null> {
-  const picked = await openDialog({ multiple: false, directory: false, filters: [{ name: "Audiobook", extensions: TYPES }] });
-  return Array.isArray(picked) ? (picked[0] ?? null) : picked;
+/** The recording he picks in the system's Open panel, or every part of a book kept in many files (⌘A in its
+ *  folder: the panel takes files or folders, not both); null when he cancels. */
+export async function pickAudiobook(): Promise<string[] | null> {
+  const picked = await openDialog({ multiple: true, directory: false, filters: [{ name: "Audiobook", extensions: TYPES }] });
+  const paths = [picked ?? []].flat();
+  return paths.length ? paths : null;
 }
 
-/** Hears `path` as `id`'s audiobook. Null when he stopped it; throws what `ore audiobook` refused it with. */
-export async function addAudiobook(id: string, path: string): Promise<AudiobookAdded | null> {
+/** Hears `paths` (one file, or a book's parts) as `id`'s audiobook. Null when he stopped it; throws what `ore audiobook` refused it with. */
+export async function addAudiobook(id: string, paths: string[]): Promise<AudiobookAdded | null> {
   if (listening) throw new Error("Ore is still listening to another audiobook. Add this one when that is done.");
   listening = id;
   stopped = false;
@@ -45,7 +47,7 @@ export async function addAudiobook(id: string, path: string): Promise<AudiobookA
     if (listening === id && p.label === LABEL && typeof p.done === "number") setFilling({ id, done: p.of ? p.done / p.of : 0, label: LABEL });
   }).catch(() => () => {});
   try {
-    const r = await oreJob<AudiobookAdded>(job(id), null, "audiobook", id, path);
+    const r = await oreJob<AudiobookAdded>(job(id), null, "audiobook", id, ...paths);
     audiobookChanged(id);
     return r;
   } catch (e) {

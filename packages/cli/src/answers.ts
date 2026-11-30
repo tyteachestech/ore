@@ -23,7 +23,7 @@ export type Status = ShownSource["status"];
 export type Item = Any<ListedSource | Omit<ShownSource, "body" | "annotations" | "transcript" | "audio">>;
 /** `ore show`. */
 export type Doc = ShownSource;
-/** `ore audiobook <item> <file>`. */
+/** `ore audiobook <item> <file or folder>...`. */
 export type AudiobookAdded = Awaited<ReturnType<typeof attachAudiobook>>;
 /** `ore show` on a video source: the video and each transcript word's start time, `[seconds, word]`, in body order (D49). */
 export type Transcript = NonNullable<ReturnType<typeof transcriptOf>>;
