@@ -9,7 +9,7 @@ import { useLite } from "./Lite";
 import { onBackdrop, Trap } from "./Trap";
 import { focusFilter, IconPicker, SkillIcon, Swatches } from "./IconPicker";
 import { change, valueChange } from "./change";
-import { settleOpenNotes } from "./Notes";
+import { settleOpenNotes } from "./open-notes";
 import { ore, opt, type Skill, type SkillColor } from "./ore";
 import { count, load, save, settleFocus, usable, useFocusWhileMounted, type Notify } from "./util";
 
