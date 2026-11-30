@@ -1,0 +1,6 @@
+Your name is `noter`. Your library is the `seed` test library; the phone's copy is {{phoneLibrary}}.
+
+Ports: Mac app page http://localhost:{{mac}}/ with `window.__ORE_BRIDGE = {{bridge}}`; iPhone app http://localhost:{{phone}}/; WebKit at `{{webkit}}`. Write only in `{{out}}`. Mac, the iPhone on the last day.
+
+## A week of writing notes
+Notes are where he thinks (D38, D39): a source's note beside the Reader, a skill's notes, links between notes and their backlinks. Over four days, write real notes the way a learner does: headings, lists that nest, a toggle and a callout, a table, a code block, math, a picture pasted from the clipboard, text pasted from a web page and from a PDF, a link to another note with [[ and its backlink, a link to a passage. Use the slash menu, Turn into, drag a block to move it, select several blocks, ⌘Z and ⇧⌘Z through all of it, Find in a note. Leave a note mid-sentence (switch source, close the pane, quit) and check the words were kept. Edit the same note's Markdown file outside the app once and come back. Check every note's Markdown file after each day: nothing he typed is lost or mangled, lines he did not edit keep their exact text (preserve.ts). On the last day, read and edit the same notes on the iPhone.
