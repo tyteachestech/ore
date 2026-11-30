@@ -1,8 +1,32 @@
-{ "testers": [
-  { "name": "bookworm", "seed": "big" },
-  { "name": "feeder", "seed": "seed" },
-  { "name": "tutor", "seed": "seed" },
-  { "name": "owner", "seed": "big" },
-  { "name": "importer", "seed": "init" },
-  { "name": "commuter", "seed": "big" }
-] }
+{
+ "testers": [
+  {
+   "name": "bookworm",
+   "seed": "big"
+  },
+  {
+   "name": "feeder",
+   "seed": "seed"
+  },
+  {
+   "name": "tutor",
+   "seed": "seed"
+  },
+  {
+   "name": "owner",
+   "seed": "big"
+  },
+  {
+   "name": "importer",
+   "seed": "init"
+  },
+  {
+   "name": "commuter",
+   "seed": "big"
+  },
+  {
+   "name": "diagrammer",
+   "seed": "seed"
+  }
+ ]
+}
