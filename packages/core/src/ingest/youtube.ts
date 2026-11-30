@@ -256,8 +256,16 @@ export async function fetchYoutube(url: string, opts: VideoOptions = {}): Promis
 async function ytdlpRun(bin: string, args: string[]): Promise<string> {
   const proc = Bun.spawn([bin, ...args], { stdout: "pipe", stderr: "pipe" });
   const [stdout, stderr, code] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited]);
-  if (code !== 0) throw new Error(`Couldn’t get that video: ${stderr.trim().split("\n").pop()?.replace(/^ERROR:\s*/, "")}. Check the link; if it plays in the browser, run \`brew upgrade yt-dlp\` and try again.`);
+  if (code !== 0) throw new Error(videoError(stderr));
   return stdout;
+}
+
+/** What a failed yt-dlp run tells him (D96: the next step). A video behind a sign-in says that, never the
+ *  downloader's own flags (--cookies, --netrc), which Add has no place for, nor an upgrade, which fixes no login. */
+export function videoError(stderr: string): string {
+  const why = stderr.trim().split("\n").pop()?.replace(/^ERROR:\s*/, "") ?? "";
+  if (/logged[- ]in|log ?in|sign in|registered users|--cookies|account credentials|members[- ]only/i.test(why)) return "That video needs a sign-in to watch, so Ore can’t get it. If it has a transcript, copy it and paste it here instead.";
+  return `Couldn’t get that video: ${why}. Check the link; if it plays in the browser, run \`brew upgrade yt-dlp\` and try again.`;
 }
 
 /** A video's sound, downloaded by yt-dlp (an m4a or mp4 the Mac can open) and transcribed. */

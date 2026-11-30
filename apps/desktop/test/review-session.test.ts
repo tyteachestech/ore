@@ -416,6 +416,21 @@ test("a goal that closes on a miss gets one likely recall first (D177); the quic
   expect(q.s.end).not.toBeNull();
 });
 
+test("the rating that ends a session never shows the next exercise first: the quick quiz at its goal, two minutes at their end (F-new-next-before-end)", async () => {
+  const q = await open({ today: today({ goal_ms: 1 }), quick: true });
+  q.s.clock(5000);
+  await q.rate("a");
+  await tick();
+  expect(q.s.end).not.toBeNull();
+  // The exercise he just rated stayed the one on screen while the ending was fetched: the queue never moved on.
+  expect(q.ids()![0]).toBe("a");
+  // A rating that does not end it moves on as ever.
+  const on = await open({ quick: true });
+  on.s.clock(5000);
+  await on.rate("a");
+  expect(on.ids()![0]).toBe("b");
+});
+
 test("a two-minute session ends itself at the rating that passes two minutes, after one likely recall if that was a miss (D365)", async () => {
   const t = await open({ queue: [due("a"), due("b"), due("c"), due("d")] });
   t.s.short = 120_000;
@@ -592,6 +607,36 @@ test("a session that can't be opened again after an end-screen Undo still takes 
   expect(ratings[1]).not.toContain("--session=");
   expect(t.s.done).toBe(1);
   t.stop(); t.s.gone();
+});
+
+test("time in a source opened from Review is reading, not review: two minutes there add nothing to the exercise's clock (F-new-source-time)", async () => {
+  const t = await open();
+  const real = Date.now;
+  let now = real();
+  Date.now = () => now;
+  try {
+    t.s.clock();
+    now += 19_000;
+    t.s.aside(true); // Open in source: Review is paused under the Reader
+    now += 120_000;
+    t.s.aside(false); // Back to Review
+    now += 1_000;
+    await t.rate("a");
+    expect(t.wrote("review")[0]).toContain("--elapsed-ms=20000");
+    // The window hidden and shown again while he reads the source never restarts the clock.
+    t.s.clock();
+    t.s.aside(true);
+    t.s.away(true);
+    now += 60_000;
+    t.s.away(false);
+    now += 60_000;
+    t.s.aside(false);
+    now += 3_000;
+    await t.rate("b");
+    expect(t.wrote("review")[1]).toContain("--elapsed-ms=3000");
+  } finally {
+    Date.now = real;
+  }
 });
 
 test("time with Ore out of sight is not review time: an hour in the background adds nothing to the exercise's clock (F730)", async () => {

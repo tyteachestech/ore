@@ -350,6 +350,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
     if (card && card.id === entry?.id && nextUp) s.loadAhead(nextUp);
   }, [card, entry, nextUp]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useEffect(() => s.aside(paused), [s, paused]);
   useEffect(() => {
     if (paused) return;
     if (card && phase === "answer") (PHONE ? root.current : card.kind === "prompt" ? field.current : line.current)?.focus({ preventScroll: true });

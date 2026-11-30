@@ -419,7 +419,19 @@ export class ReviewSession<S> {
    *  came back: the time between is not review time. The three-minute cap (D60) was all that held it, so a
    *  glance at a message mid-exercise put three minutes on the day's goal. */
   away(hidden: boolean) {
-    if (hidden) this.awaySince ??= Date.now();
+    this.hidden = hidden;
+    this.pause();
+  }
+  /** Paused under a source he opened from it (Open in source), or back: reading there is not review time either
+   *  (two minutes in the Reader put two minutes on the review-only goal). */
+  aside(on: boolean) {
+    this.reading = on;
+    this.pause();
+  }
+  private hidden = false;
+  private reading = false;
+  private pause() {
+    if (this.hidden || this.reading) this.awaySince ??= Date.now();
     else if (this.awaySince !== null) {
       this.shownAt += Math.max(0, Date.now() - this.awaySince);
       this.awaySince = null;
@@ -551,12 +563,14 @@ export class ReviewSession<S> {
     // The mole's goal note stays until the next rating; one still waiting behind a moment (a gem cut by the
     // rating that closed the goal) gets its turn first.
     if (!saved) return;
+    // One more after a miss (D177) is picked from the queue as it stands after this rating.
+    if (this.winAfter(rating)) this.moveOn();
     if (this.goalTold && a.noteSeen) {
       this.goalSaid = false;
       this.changed();
     }
     if (this.shortOver(rating)) return;
-    if (!goalClosed || this.goalTold) return;
+    if (!goalClosed || this.goalTold) return this.moveOn();
     // D177: a goal that closes on a miss gets one more card first, a likely recall, so its moment doesn't
     // follow a failure. Once only: whatever he answers next, the goal is told.
     const win = !this.practising && rating === 1 && !this.wonLast ? lastWin(this.queue ?? []) : null;
@@ -566,6 +580,7 @@ export class ReviewSession<S> {
     }
     // The quick quiz is a glance: it still ends at the goal. A full session flows on (D246).
     if (this.quick) return void this.finish();
+    this.moveOn();
     this.goalTold = true;
     this.goalSaid = true;
     this.changed();
@@ -627,7 +642,29 @@ export class ReviewSession<S> {
     if (this.ahead) this.ahead.armed = true;
     this.activeMs += Math.min(elapsed, ACTIVE_CAP_MS);
     this.ratedMs += Math.min(elapsed, ACTIVE_CAP_MS);
-    this.setQueue(this.queue && afterAnswer(this.queue, rating === 1, this.practising ? r.due_next : undefined));
+    const next = this.queue && afterAnswer(this.queue, rating === 1, this.practising ? r.due_next : undefined);
+    // The rating that ends the session (the quick quiz at its goal, two minutes at their end) leaves this exercise
+    // on screen while the ending is fetched: moved on, the next question showed for most of a second and was then
+    // taken away. `moveOn` shows it after all if the session goes on.
+    if (this.endsHere()) this.held = next;
+    else this.setQueue(next);
+  }
+  /** The queue after a rating that looked like the session's last, not yet shown. */
+  private held: DueEntry[] | null | undefined;
+  private endsHere(): boolean {
+    if (this.end || this.dayTurned()) return false;
+    const b = this.before;
+    const goal = this.quick && !!b && b.counts && !b.met && !this.goalTold && b.active_ms + this.activeMs >= b.goal_ms;
+    return goal || (!!this.short && this.ratedMs >= this.short);
+  }
+  /** Whether one more comes after this miss before an ending (D177), picked from the queue as the rating left it. */
+  private winAfter = (rating: number) => !this.practising && rating === 1 && !this.wonLast && !!lastWin((this.held !== undefined ? this.held : this.queue) ?? []);
+  /** Shows the queue a rating held back, when the session did not end on it after all (one more after a miss). */
+  private moveOn() {
+    if (this.held === undefined) return;
+    const next = this.held;
+    this.held = undefined;
+    this.setQueue(next);
   }
 
   /** The Undo button: takes the newest rating back as ⌘Z would, so it can be given again. */
@@ -696,7 +733,10 @@ export class ReviewSession<S> {
   private redoRated(id: string, args: string[], rating: number, elapsed: number, again: Again) {
     if (this.end || this.busy || this.queue?.[0]?.id !== id) return null;
     this.setBusy(true);
-    return this.submit(args, rating, elapsed, again).finally(() => this.setBusy(false)).then(() => void this.shortOver(rating));
+    return this.submit(args, rating, elapsed, again).finally(() => this.setBusy(false)).then(() => {
+      if (this.winAfter(rating)) this.moveOn();
+      if (!this.shortOver(rating)) this.moveOn();
+    });
   }
 
   /** A two-minute session (D365) ends itself at the rating, given or given again, that brings its time
