@@ -11,19 +11,26 @@ const inStamp = (idx: TextIndex, at: number) => !!idx.nodes[idx.node[at]!]!.pare
 
 /** Walks the words in order against the rendered text, from the first [mm:ss] on: a page with its
  *  video (D92) has the page's text above the transcript. A word that is not found nearby (the rendered
- *  body can drop a leading title) is skipped; misses widen the next search. */
-export function alignWords(idx: TextIndex, words: Transcript["words"]): WordMap {
+ *  body can drop a leading title) is skipped; misses widen the next search. `book`: the words are the
+ *  text's own (a book with its audiobook), so the first one found must have the next word right after it:
+ *  a dropped title's "The" is never taken for a "The" pages below. */
+export function alignWords(idx: TextIndex, words: Transcript["words"], book = false): WordMap {
   const pos: number[] = [];
   const end: number[] = [];
   const time: number[] = [];
   const stamp = idx.nodes.findIndex((n) => n.parentElement?.closest(".ts"));
   let cursor = stamp < 0 ? 0 : idx.first.get(idx.nodes[stamp]!) ?? 0;
   let miss = 0;
-  for (const [t, w] of words) {
+  for (let k = 0; k < words.length; k++) {
+    const [t, w] = words[k]!;
     const s = plainSkeleton(w);
     if (!s) continue;
     const reach = pos.length ? 200 * (1 + miss) : Infinity;
     let p = idx.chars.indexOf(s, cursor);
+    if (book && !pos.length) {
+      const next = plainSkeleton(words[k + 1]?.[1] ?? "");
+      while (p >= 0 && !idx.chars.startsWith(next, p + s.length)) p = idx.chars.indexOf(s, p + 1);
+    }
     while (p >= 0 && p - cursor <= reach && inStamp(idx, p)) p = idx.chars.indexOf(s, p + 1);
     if (p < 0 || p - cursor > reach) {
       miss++;

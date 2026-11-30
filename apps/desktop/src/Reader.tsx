@@ -63,6 +63,7 @@ import { errorText, focusQuietly, kept, load, readingFor, save, useFocusBack, us
 import { TitleField } from "./TitleField";
 import { popupPlace, type Aim } from "./popup-place";
 import { TablesLine } from "./Tables";
+import { addAudiobook, audiobookChanged, AudiobookLine, pickAudiobook, useAudiobookChanged } from "./Audiobook";
 import { MARKS, UNDER, paint, unpaint, unpaintAll } from "./paint";
 import { Working } from "./Working";
 import { ReadingLooks } from "./phone/ReadingLooks";
@@ -785,6 +786,18 @@ export function Reader(p: Props) {
   failed.current = recording.error !== null;
   const playFrom = useCallback((file: string) => setFrom((f) => (f?.id === p.id && !failed.current ? f : { id: p.id, file })), [p.id]);
   useEffect(() => setFrom((f) => (f?.id === p.id ? f : null)), [p.id]);
+  // Its audiobook was heard, replaced, removed or put back (Audiobook.tsx): the player lets go of the file it
+  // held and the source is read again. Only this source: a book heard while another is open reads fresh when opened.
+  const book = useAudiobookChanged(p.id);
+  const seen = useRef({ id: p.id, book });
+  useEffect(() => {
+    const was = seen.current;
+    seen.current = { id: p.id, book };
+    if (was.id !== p.id || was.book === book) return;
+    setFrom(null);
+    setVersion((v) => v + 1);
+    p.onChanged();
+  }, [p.id, book]);
   return <ReaderView key={version} {...p} reload={() => setVersion((v) => v + 1)} recording={recording} playFrom={playFrom} />;
 }
 
@@ -1013,6 +1026,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   // A kept recording (D167) plays as a video does, on its own audio: the same following, stamps and keys.
   const audio = doc?.transcript ? null : (doc?.audio ?? null);
   const video = useMemo(() => doc?.transcript ?? (audio ? { video: "", words: audio.words } : null), [doc?.transcript, audio]);
+  // A book with its audiobook (docs/design/audiobook-sync.md) plays and follows as a recording does, but its text
+  // is the book's own, not a transcript: it keeps its page layout, its position bar and Remove from source.
+  const asTranscript = !!video && !audio?.book;
   const { onSound } = p;
   useEffect(() => onSound?.(!!video), [onSound, video]);
   const youtube = useYouTube(doc?.transcript?.video, p.id);
@@ -1042,7 +1058,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const spoken = useRef<Range | null>(null);
   const currentWord = useRef(-2);
   const fresh = useRef<string | null>(null);
-  const words = useMemo(() => (ready && idx.current && video?.words.length ? alignWords(idx.current, video.words) : null), [ready, video]);
+  const words = useMemo(() => (ready && idx.current && video?.words.length ? alignWords(idx.current, video.words, !!audio?.book) : null), [ready, video]);
   /** In a video, when a highlight is spoken: the right edge of its row in the Collected tab. */
   const timeOf = words
     ? (a: Annotation) => {
@@ -2141,7 +2157,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (!index || !src || !doc || !docEl.current || !el || shelved()) return null;
     let range: Range | null;
     // A video he has played: the word being spoken. Before it plays, the text he is looking at.
-    if (words && player.started && currentWord.current >= 0) {
+    // In a book with its audiobook, only while it plays: paused, he reads on by eye, and that is his place.
+    if (words && player.started && currentWord.current >= 0 && (asTranscript || player.playing)) {
       const i = currentWord.current;
       range = skeletonRange(index, words.pos[i]!, words.end[i]!);
     } else {
@@ -2159,7 +2176,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const index = idx.current;
     if (!index || !src || !doc || !docEl.current || !scrollRef.current || shelved()) return;
     let range: Range | null = null;
-    if (words) {
+    if (words && (asTranscript || player.playing)) {
       if (!player.started || currentWord.current < 0) return;
       range = skeletonRange(index, words.pos[currentWord.current]!, words.end[currentWord.current]!);
     } else {
@@ -2472,7 +2489,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (!id || !range) return [];
     const el = range.startContainer.nodeType === 1 ? (range.startContainer as Element) : range.startContainer.parentElement;
     const heading = !!el?.closest("h1, h2, h3, h4, h5, h6");
-    const cut = !!el && (!video || cardMode) && !el.closest(".video-card") && !annOf(id)?.point;
+    const cut = !!el && (!asTranscript || cardMode) && !el.closest(".video-card") && !annOf(id)?.point;
     return [
       ...(pdf ? [{ id: "page", label: "Show on the page", run: () => showOnPage(range) }] : []),
       ...(video && words ? [{ id: "play-here", label: "Play from here", run: () => startHere(id) }] : []),
@@ -3493,6 +3510,28 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     }
   };
 
+  /** A book's audiobook (docs/design/audiobook-sync.md): he picks the recording, the Mac hears it, and the book
+   *  then plays as a recording does. A recording it already has is replaced. */
+  const audiobook = async () => {
+    if (!doc) return;
+    const d = doc;
+    try {
+      const path = await pickAudiobook();
+      if (!path) return;
+      // Minutes pass here, and he may be in another source by then: the book reads itself again (`useAudiobookChanged`).
+      if (await addAudiobook(d.id, path)) p.notify(`“${d.title}” plays with its audiobook`);
+    } catch (e) {
+      p.notify(errorText(e), "error");
+    }
+  };
+
+  /** Takes the audiobook away; Undo puts it back (it waits outside the library's files, `ore audiobook --restore`). */
+  const removeAudiobook = () => {
+    if (!doc) return;
+    const id = doc.id;
+    void change(p.notify, { message: "Removed the audiobook", key: id, write: (on) => ore("audiobook", id, on ? "--remove" : "--restore"), settled: () => audiobookChanged(id) });
+  };
+
   /** An episode's own page text, added below its transcript in one step (D219), with Undo and Redo as a
    *  cut's. Snipd's episode screen: the show notes are one tap from the player, never in its way. */
   const [addingPage, setAddingPage] = useState(false);
@@ -3565,7 +3604,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const popupRange = popup && rangeOf(popup.id);
   // Junk can be cut from the text, but not from a transcript: its words are timed to the video (D111).
   const popupEl = popupRange && (popupRange.startContainer.nodeType === 1 ? (popupRange.startContainer as Element) : popupRange.startContainer.parentElement);
-  const canCut = !!popupEl && (!video || cardMode) && !popupEl.closest(".video-card") && !annOf(popup?.id)?.point;
+  const canCut = !!popupEl && (!asTranscript || cardMode) && !popupEl.closest(".video-card") && !annOf(popup?.id)?.point;
   const inHeading = !!popupEl?.closest("h1, h2, h3, h4, h5, h6");
   /** The open source's actions, Readwise Reader's document menu: ⋯ at the top right, right-click on
    *  the title, and ⌘K, each with its shortcut. */
@@ -3602,6 +3641,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         // Not on the phone: it can't fetch a page (its CSP) or reread an original (not in its library), D78; like Listen.
         ...(!PHONE && doc.reimport ? [{ id: "reimport", label: "Reimport", run: () => void reimport() }] : []),
         ...(doc.page_text && !PHONE ? [{ id: "page-text", label: "Add the page’s text", run: () => void addPageText() }] : []),
+        // Heard on the Mac only (the iPhone plays what synced). Not on a source with sound of its own.
+        ...(!PHONE && !asTranscript && !doc.owed?.length && !doc.preview ? [{ id: "audiobook", label: audio?.book ? "Replace audiobook…" : "Add audiobook…", run: () => void audiobook() }] : []),
+        ...(!PHONE && audio?.book ? [{ id: "audiobook-remove", label: "Remove audiobook", run: removeAudiobook }] : []),
         ]),
         ...(PHONE ? [] : [{ id: "find", label: "Find in source…", hint: label(keys.filter), paletteOnly: true, run: openFind }]),
         ...(p.skills.length
@@ -3929,7 +3971,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           {announcedPassage}
         </div>}
         <WithMenu actions={textMenu} native={menuNative}>
-        <div className={`page${video ? " video" : ""}${cardMode ? " vcard" : ""}${video && player.started ? " listening" : ""}`} ref={pageRef} onMouseDown={onMouseDown} onMouseUp={onMouseUp} onClick={onClick} onMouseMove={onMouseMove} {...(PHONE ? { onTouchStart, onTouchMove, onTouchEnd } : {})} onMouseLeave={() => !matchMedia("(hover: none)").matches && setTip(null)}>
+        <div className={`page${asTranscript ? " video" : ""}${cardMode ? " vcard" : ""}${video && player.started ? " listening" : ""}`} ref={pageRef} onMouseDown={onMouseDown} onMouseUp={onMouseUp} onClick={onClick} onMouseMove={onMouseMove} {...(PHONE ? { onTouchStart, onTouchMove, onTouchEnd } : {})} onMouseLeave={() => !matchMedia("(hover: none)").matches && setTip(null)}>
           <header className="doc-head">
             {/* A book's cover or a PDF's first page at the top (D77): the picture is the source. A page's
                 og:image or site logo only repeats what the title says, and a video's picture is its player. */}
@@ -4016,6 +4058,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
               <VideoPlayer
                 player={player}
                 audio={!!audio}
+                book={!!audio?.book}
                 owed={!!doc.owed?.length}
                 ticks={ticks}
                 sections={talkParts}
@@ -4029,6 +4072,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           {/* The phone can't write prequestions (AI runs on the Mac): it shows the ones the Mac wrote. */}
           {/* No text, nothing to ask before reading it. */}
           {!doc.preview && <TablesLine key={doc.id} doc={doc} onRead={tablesRead} />}
+          <AudiobookLine id={doc.id} />
           {doc.page_text && !PHONE && (
             <div className="page-text">
               {addingPage ? (
@@ -4064,7 +4108,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
             </div>
           )}
           <TableCtx.Provider value={tables}>
-            <Body key={doc.id} place={savedPlace} onPlaced={onPlaced} markdown={shownBody ?? ""} video={!!video} dir={doc.dir} cells={/\.ipynb$/i.test(doc.source_file ?? "")} pages={!!pdf || !!deck} book={doc.type === "epub"} onReady={onReady} card={cardMode ? videoCard : undefined} />
+            <Body key={doc.id} place={savedPlace} onPlaced={onPlaced} markdown={shownBody ?? ""} video={asTranscript} dir={doc.dir} cells={/\.ipynb$/i.test(doc.source_file ?? "")} pages={!!pdf || !!deck} book={doc.type === "epub"} onReady={onReady} card={cardMode ? videoCard : undefined} />
           </TableCtx.Provider>
           {!doc.body.trim() && (
             <p className="doc-empty">
@@ -4230,9 +4274,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         </WithMenu>
       </div>
       {/* After the text, so Tab reaches the outline once the source's own head is behind him. */}
-      {!closedBook && !video && !PHONE && <Position scroll={scrollRef} doc={docEl.current} ready={ready} onJump={markPlace} />}
+      {!closedBook && !asTranscript && !PHONE && <Position scroll={scrollRef} doc={docEl.current} ready={ready} onJump={markPlace} />}
       {/* The phone has no room for the rail: the pill at the top says where he is and opens the sections (D152). */}
-      {!closedBook && !video && PHONE && <ReadingPill scroll={scrollRef} doc={docEl.current} ready={ready} onJump={markPlace} />}
+      {!closedBook && !asTranscript && PHONE && <ReadingPill scroll={scrollRef} doc={docEl.current} ready={ready} onJump={markPlace} />}
       {tip && !popup && (
         // A preview stays on screen at a phone's width too. A highlight note's is at most six lines
         // (styles.css), above the pointer when there is no room below; a footnote's is whole, below its

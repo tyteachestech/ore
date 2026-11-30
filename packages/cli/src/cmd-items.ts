@@ -1,4 +1,4 @@
-import { relative } from "node:path";
+import { relative, resolve } from "node:path";
 import { originalViewFile } from "@ore/core";
 import {
   digAnswer, digAsk, digReady, digState, dropDig, endDig, startDig, type Dig,
@@ -23,7 +23,7 @@ import {
   enrichLogs, markEnrichSkipped, type Item, type Library,
   acceptSuggestedSkill, keepPreview, addHighlight, addPoint, backfillSource, courseCoverFile, makeCourseCover, thumbnailFile, wordCount, addSnippet, addSource, addTab, addText, anchorAnnotations, AnnotationStatus, dismissSuggestedSkill, findAnnotation, findItem, Intent, isQuestionOnly, ItemStatus, ItemType, undoSuggestedSkill,
   addCourse, courseLessons, isCourseUrl, planCourse, renameCourse, setCourseArchived, setCourseSkills,
-  appendNote, attachToNote, backlinks, getDiagram, getNotes, linkDiagram, newDiagram, renameDiagram, setDiagram, listItems, answerQuestion, matchQuestion, questionFor, checkSkills, listQuestions, listTries, tryingNow, tryLine, markTried, planTry, addTry, useCount, loadSkills, readNotes, openLibrary, setSkillLook, archiveSkill, addSkill, arrangeSkills, SkillLayoutSchema, removeSkill, restoreSkill, renameItem, setItemAuthor, setItemPriority, checkPriority, setItemArchived, setItemPinned, fileItemSkills, SkillColor, sourceFile, reviseAnnotation, moveHighlight, setItemStatus, markOpened, transcriptOf, setNotes, setPrequestionAttempt, stringifyFrontmatter, audioOf,
+  appendNote, attachToNote, backlinks, getDiagram, getNotes, linkDiagram, newDiagram, renameDiagram, setDiagram, listItems, answerQuestion, matchQuestion, questionFor, checkSkills, listQuestions, listTries, tryingNow, tryLine, markTried, planTry, addTry, useCount, loadSkills, readNotes, openLibrary, setSkillLook, archiveSkill, addSkill, arrangeSkills, SkillLayoutSchema, removeSkill, restoreSkill, renameItem, setItemAuthor, setItemPriority, checkPriority, setItemArchived, setItemPinned, fileItemSkills, SkillColor, sourceFile, reviseAnnotation, moveHighlight, setItemStatus, markOpened, transcriptOf, attachAudiobook, removeAudiobook, restoreAudiobook, setNotes, setPrequestionAttempt, stringifyFrontmatter, audioOf,
   type AnchoredAnnotation, type Annotation, type AnnotationPatch,
 } from "@ore/core";
 import type { Command } from "./types.ts";
@@ -669,6 +669,27 @@ export const itemCommands: Record<string, Command> = {
       const lost = [r.removed.length && `removed ${r.removed.length} highlight(s) no longer in it`, r.unplaced.length && `${r.unplaced.length} question(s) kept, their passage no longer in it`].filter(Boolean).join("; ");
       const text = !r.changed ? `${r.item.meta.title} is up to date` : `Reimported ${r.item.meta.title}${lost ? `; ${lost}` : ""}${r.step ? ` (undo: --undo --step ${r.step})` : ""}`;
       return { data, text };
+    },
+  },
+
+  audiobook: {
+    usage: "<item> <file> | <item> --remove | <item> --restore   attach a recording of a source read aloud (an audiobook of its EPUB: one m4b, m4a or mp3 file): the Mac hears it (macOS 26), checks that it reads this text, and keeps it beside the source, so the source plays with each word lit as it is spoken; a recording that reads another book or edition is refused. --remove takes the recording away (the text, highlights and exercises stay), and --restore puts back the one last taken away or replaced",
+    options: { remove: { type: "boolean" }, restore: { type: "boolean" } },
+    async run([ref, file], f) {
+      const lib = openLibrary();
+      const id = findItem(lib, need(ref, "<item>")).meta.id;
+      if (f.remove) {
+        const had = removeAudiobook(lib, id);
+        return { data: { id, removed: had }, text: had ? "Removed the audiobook" : "This source has no audiobook" };
+      }
+      if (f.restore) {
+        const back = restoreAudiobook(lib, id);
+        return { data: { id, restored: back }, text: back ? "Put the audiobook back" : "There is no removed audiobook to put back" };
+      }
+      // Its own label on every step, so the app can tell this wait from an add's on the same channel.
+      const onProgress = (done: number, label?: string) => progress(Math.round(done * 100), 100, "Listening to the audiobook", label ?? `Listening… ${Math.round(done * 100)}%`);
+      const r = await attachAudiobook(lib, id, resolve(need(file, "<file>")), onProgress);
+      return { data: r, text: `${r.title} plays with its audiobook (${Math.round(r.matched * 100)}% of the text is read aloud)` };
     },
   },
 
