@@ -1,0 +1,46 @@
+- Day 1: Open: Home has no sources or Start review; it tells me to paste a link/file/text with ⌘N. Nine default skills already exist in init.
+- Day 1: Open empty All sources: 90 ms to checked state (action returned 90 ms).
+- Day 1: Open: empty library Start review from palette, second attempt: 50 ms to checked state (action returned 50 ms).
+- Day 1: Open: Start review offered in ⌘K twice; both close the palette with no review and no message after 1.5 s.
+- Day 1: Correction: empty-review attempt 2 did show a toast: No exercises yet. Mark Key points in a source and Finish it: they start the next day. Later snapshot captured it; not a confirmed silent no-op.
+- Day 1: Adding: web article finished by 6003 ms from Enter (upper bound includes inspection gap); Adding and Cancel visible.
+- Day 1: Adding: undo first source: 39 ms to checked state (action returned 32 ms).
+- Day 1: Adding: redo first source: 13 ms to checked state (action returned 13 ms).
+- Day 1: Read: undo first Key point: 11 ms to checked state (action returned 11 ms).
+- Day 1: Read: first Finish: 246 ms to checked state (action returned 246 ms).
+- Day 1: Read: save first recall: 17 ms to checked state (action returned 17 ms).
+- Day 1: Read: quiz question 2 check: 213 ms to checked state (action returned 33 ms).
+- Day 1: Read: quiz question 2 additional AI wait 4 ms; earlier 213 ms measured feedback shell, not final grading.
+- Day 1: Read: quiz question 3 final check: 8057 ms to checked state (action returned 218 ms).
+- Day 1: Read: quiz question 4 final check: 7076 ms to checked state (action returned 213 ms).
+- Day 1: Read: Done first source: 1314 ms to checked state (action returned 23 ms).
+- Day 1: Adding: PDF Enter to reader: 2315 ms to checked state (action returned 19 ms).
+- Day 1: Adding: EPUB Enter to reader: 293 ms to checked state (action returned 9 ms).
+- Day 1: Read: first EPUB open: 37 ms to checked state (action returned 34 ms).
+- Day 1: Review: first Explain grading: 44 ms to checked state (action returned 40 ms).
+- Day 1: Review: remaining first Explain grading: 2306 ms to checked state (action returned 0 ms).
+- Day 1: Review: Undo of first Good returned the first question with an empty answer field; had to reveal/re-answer to change the rating. Checking whether expected before reporting.
+- Day 1: Review: second Explain waiting: 7852 ms to checked state (action returned 3 ms).
+- Day 2: Open: Day 2 reload: 152 ms to checked state (action returned 94 ms).
+- Day 2: Review: Day 2 start: 816 ms to checked state (action returned 37 ms).
+- Day 2: Review: Day 2 Explain check: 10417 ms to checked state (action returned 49 ms).
+- Day 2: Review: second reproduction after a fresh Day 2 reload: Undo Good erases the 116-character typed answer and grade, restores blank question. Re-answering just to change a rating repeats typing and AI wait (first grading 10,417 ms).
+- Day 2: Review: repeat grading after undo: 7909 ms to checked state (action returned 45 ms).
+- Day 2: Review: Day 2 second exercise grade: 8908 ms to checked state (action returned 43 ms).
+- Day 3: Open: Day 3 at 08:00 says nothing due; saved schedules are 08:01, 08:08 and 08:09. No incorrect count observed.
+- Day 3: Review: Day 3 start three due: 811 ms to checked state (action returned 29 ms).
+- Day 3: Review: Day 3 first grade: 9930 ms to checked state (action returned 49 ms).
+- Day 3: Review: Day 3 second grade: 7376 ms to checked state (action returned 42 ms).
+- Day 3: Read: PDF paper.pdf has a two-column Method / Effect size table in Original, but its Reader has three prose lines and zero table elements after background reading completed. The columns cannot be covered or used as table cells. First confirmed Day 3; repeat after reload planned.
+- Day 4: Cue: missed the whole day; app left on about:blank, no reviews, reading, adding or AI requests.
+- Day 5: Open: Day 5 after missed day: 319 ms to checked state (action returned 90 ms).
+- Day 5: Review: Day 5 first grade: 8892 ms to checked state (action returned 43 ms).
+- Day 5: Review: Day 5 second grade: 11397 ms to checked state (action returned 44 ms).
+- Day 5: Read: Day 5 fresh-page repeat: the PDF table is still prose; .doc table count = 0; Original retains the two-column table. No pending Reading pages indicator.
+- Day 5: Close: Day 5 note edit Undo survived reopening; Day 2 failed-save words still present. No saved data loss observed.
+- Day 1 (inspection note): Open / Stats: no standalone Stats control appeared in the empty sidebar or palette. After trying those screens, inspected Palette.tsx:256: stats are part of skill pages. Tested those pages; no claim of a separate Stats journey.
+- Day 1 (measurement clarification): 37 ms EPUB opening measured its title/Opening shell, not finished text; 293 ms import measured Add closing, with Show offered while the previous source stayed open. The 44 ms first Explain measurement was answer/ratings visibility, not completed AI grading. Its grade request took 7,824 ms.
+- Day 2 (recovery evidence): Read / note: injected notes failure retained the typed words and exposed Try again; clearing the hook and pressing it saved them. The exact text reopened on Day 5. This deliberately caused error is not a product defect.
+- Day 3 (recovery evidence): Review: injected failed rating showed the supplied error and kept the answer and rating buttons. Retry after clearing the hook saved exactly once. Leave pressed directly after a successful rating reached the ending.
+- Day 5 (scope): Review ended after two returning exercises. Two new exercises drafted from the PDF source note remained available; I did not force the whole queue empty.
+- Day 5, 09:00 evidence follow-up: the earlier PDF repeat screenshot caught a transition. Reopened in a fresh owned context, waited for Original, confirmed zero tables again and saved d5-pdf-table-repeat-settled.png. Closed that context. No further rating or date change.
