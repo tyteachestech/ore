@@ -1355,13 +1355,20 @@ journey("every-control sweep: a control cut by the side of the screen only for a
     b.style.cssText = `position: fixed; left: -60px; top: ${top}px; width: 120px; height: 48px; z-index: 99999`;
     document.body.appendChild(b);
   }, [name, top] as const);
-  const home = (name: string) => page.evaluate((name) => [...document.querySelectorAll("button")].find((b) => b.textContent === name)!.style.left = "20px", name);
-  await put("probe moving in", 300);
+  // Seen cut, then a jump of the clock (as the review journeys make) while it is still on its way. It comes home 350 ms
+  // after it was put, on the page's real time like a slide: the sweep first looks at it on the jump and checks again
+  // 400 ms later, so home lands first however slow the runner. Sent home from here after the jump, a busy runner's
+  // round trip outlasted the 400 ms and the journey failed, not the sweep (F-new-probe-home-late).
+  await page.evaluate(() => {
+    const b = document.body.appendChild(document.createElement("button"));
+    b.textContent = "probe moving in";
+    b.style.cssText = "position: fixed; left: -60px; top: 300px; width: 120px; height: 48px; z-index: 99999";
+    const dot = document.documentElement.appendChild(document.createElement("i"));
+    void dot.animate([{ opacity: 0 }, { opacity: 0 }], 350).finished.then(() => { dot.remove(); b.style.left = "20px"; });
+  });
   await put("probe left cut", 400);
-  // Seen cut, then a jump of the clock (as the review journeys make) while it is still on its way.
-  await Bun.sleep(250);
   await page.clock.fastForward("00:02");
-  await home("probe moving in");
+  await page.waitForFunction(() => [...document.querySelectorAll("button")].find((b) => b.textContent === "probe moving in")?.style.left === "20px");
   // One cut as the journey's last check starts, home just after.
   await put("probe at the end", 500);
   const seen = await page.evaluate(async () => {
