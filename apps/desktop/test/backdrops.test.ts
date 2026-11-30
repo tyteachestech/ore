@@ -9,6 +9,7 @@ import { join } from "node:path";
 const BARE: Record<string, [number, string]> = {
   "Add.tsx": [1, "the add box: what he typed is an entry, not an edit in place; a click away cancels, as Spotlight's does"],
   "phone/AddLink.tsx": [1, "the phone's add box, as Add.tsx"],
+  "phone/Feed.tsx": [1, "a feed's mute words: a word is muted with Mute or Done, never by a tap away, as the add box"],
   "Palette.tsx": [1, "a search field: nothing to save"],
   "ReviewPick.tsx": [1, "a list of skills to pick: no field"],
   "Outline.tsx": [1, "the sections sheet: a list, no field"],

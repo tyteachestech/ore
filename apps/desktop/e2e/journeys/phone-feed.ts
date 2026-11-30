@@ -1,0 +1,162 @@
+import { type Locator, type Page } from "playwright";
+import { journey, press, slid, swipe, tap, until } from "../harness";
+
+// The Feed on the iPhone (D-new-phone-feed). The phone reads feeds and posts itself (the shell's fetch on the
+// device; here the page's, answered by the journey), so each journey serves a small blog of its own.
+
+const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*" };
+const para = "Spacing a second look at an idea a few days out costs little and keeps it far longer than a second look the same night. ";
+
+/** A blog at example.com/notes: its feed of `titles` (newest first, a day apart from yesterday) and each post's page.
+ *  Returns how many times the feed was read. */
+async function blog(page: Page, titles: string[]) {
+  const slug = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+  const item = (t: string, n: number) => `<item><title>${t}</title><link>https://example.com/notes/${slug(t)}</link><pubDate>${new Date(Date.now() - (n + 1) * 864e5).toUTCString()}</pubDate></item>`;
+  const feed = `<?xml version="1.0"?><rss version="2.0"><channel><title>Field Notes</title><link>https://example.com/notes/</link>${titles.map(item).join("")}</channel></rss>`;
+  const reads = { n: 0 };
+  await page.route("https://example.com/notes/feed.xml", (r) => (reads.n++, r.fulfill({ status: 200, contentType: "application/rss+xml", headers: cors, body: feed })));
+  for (const t of titles)
+    await page.route(`https://example.com/notes/${slug(t)}`, (r) =>
+      r.fulfill({ status: 200, contentType: "text/html; charset=utf-8", headers: cors, body: `<html><head><title>${t}</title></head><body><article><h1>${t}</h1>${`<p>${para.repeat(4)}</p>`.repeat(4)}</article></body></html>` }),
+    );
+  return reads;
+}
+
+async function openFeed(page: Page) {
+  await tap(page, page.getByRole("button", { name: "Open menu" }));
+  await tap(page, page.locator(".phone-drawer button").filter({ hasText: /^Feed$/ }));
+  await page.locator(".phone-feed h1").waitFor();
+}
+
+/** Follows the journey's blog from the Feed's own sheet. */
+async function follow(page: Page) {
+  await openFeed(page);
+  await tap(page, page.locator(".phone-feed-empty").getByRole("button", { name: "Follow" }));
+  await page.locator(".add-link .field").fill("https://example.com/notes/feed.xml");
+  await tap(page, page.locator(".add-link").getByRole("button", { name: "Follow", exact: true }));
+  await page.locator(".add-link").waitFor({ state: "detached" });
+}
+
+const posts = (page: Page) => page.locator(".phone-feed .phone-post");
+const post = (page: Page, title: string) => posts(page).filter({ hasText: title });
+const titles = (page: Page) => posts(page).locator(".phone-lined > span").allTextContents();
+
+/** A finger dragged across a row: past 40% of it, so letting go acts. */
+async function swipeRow(page: Page, row: Locator, to: "left" | "right") {
+  const b = (await row.boundingBox())!;
+  const y = b.y + b.height / 2;
+  await swipe(page, to === "right" ? [b.x + 60, y] : [b.x + b.width - 40, y], to === "right" ? [b.x + 280, y] : [b.x + 60, y], 250);
+}
+
+const view = async (page: Page, pick: string) => {
+  await tap(page, page.locator(".phone-feed .phone-head-tool"));
+  await tap(page, page.locator(".action-sheet .pick-row").filter({ hasText: new RegExp(`^${pick}$`) }));
+  await page.locator(".action-sheet").waitFor({ state: "detached" });
+};
+
+journey("phone Feed: Follow from the Feed's sheet lists the blog's posts, each a picture, its title, and its feed and day; a link that is no link is refused in the sheet (D-new-phone-feed)", async (page) => {
+  await blog(page, ["Spacing in practice", "Why rereading feels like learning", "A week of recall"]);
+  await openFeed(page);
+  await page.locator(".phone-feed-empty").getByText("only what you highlight is saved").waitFor();
+  await tap(page, page.locator(".phone-feed-empty").getByRole("button", { name: "Follow" }));
+  // Words that are no link are never saved as a source from here (the Mac's Follow box, F385).
+  await page.locator(".add-link .field").fill("spacing and recall");
+  await tap(page, page.locator(".add-link").getByRole("button", { name: "Follow", exact: true }));
+  await page.locator(".add-link .phone-error").filter({ hasText: "Paste the link" }).waitFor();
+  if (await page.locator(".add-link-file").count()) throw new Error("the Follow sheet offers a file or a photo: it only follows a link");
+  await page.locator(".add-link .field").fill("https://example.com/notes/feed.xml");
+  await tap(page, page.locator(".add-link").getByRole("button", { name: "Follow", exact: true }));
+  await page.locator(".add-link").waitFor({ state: "detached" });
+  await page.getByText("Following Field Notes").waitFor();
+  await until("the three posts are listed, newest first", async () => (await titles(page)).join("|") === "Spacing in practice|Why rereading feels like learning|A week of recall");
+  const row = post(page, "Spacing in practice");
+  if ((await row.locator("small").textContent()) !== "Field Notes · Yesterday") throw new Error(`the row's line is “${await row.locator("small").textContent()}”, not its feed and day`);
+  if (!(await row.locator(".phone-thumb").count())) throw new Error("the row has no picture");
+  const b = (await row.locator("button").boundingBox())!;
+  if (b.height < 44) throw new Error(`a post's row is ${b.height} pt tall: under a 44 pt tap`);
+  // Nothing is in the library yet: following adds no source.
+  await tap(page, page.getByRole("button", { name: "Open menu" }));
+  await tap(page, page.locator(".phone-drawer button").filter({ hasText: /^Sources$/ }));
+  await page.locator(".phone-sources h1").filter({ hasText: "Sources" }).waitFor();
+  if (await page.locator(".phone-sources").getByText("Spacing in practice").count()) throw new Error("a followed feed's post is listed in Sources");
+}, "phone");
+
+journey("phone Feed: a tap opens the post to read, not saved; Back drops it and its row stays, read; a highlight would keep it (the Mac's preview)", async (page) => {
+  await blog(page, ["Spacing in practice", "Why rereading feels like learning"]);
+  await follow(page);
+  await post(page, "Spacing in practice").waitFor();
+  await tap(page, post(page, "Spacing in practice").locator("button"));
+  await page.locator(".phone-reader .doc").getByText("Spacing a second look").first().waitFor();
+  await slid(page);
+  await page.locator(".phone-reader .unsaved").waitFor();
+  await tap(page, page.locator(".phone-source > .phone-bar .phone-back"));
+  await page.locator(".phone-reader").waitFor({ state: "detached" });
+  // Read now, and still in its place while he is on the Feed (Mail keeps the list still).
+  await until("the post he read stays in the list, dimmed", async () => (await post(page, "Spacing in practice").getAttribute("class"))?.includes("read") ?? false);
+  // Left with no highlight or note: nothing was kept.
+  const kept = await page.evaluate(async () => {
+    const core = (await import("/src/phone/core.ts" as string)) as { run: <T>(args: string[], input: string | null) => Promise<T> };
+    const feed = await core.run<{ posts: { title: string; preview?: string; read: boolean }[] }>(["feed", "--json"], null);
+    const all = await core.run<{ title: string }[]>(["ls", "--json"], null);
+    return { preview: feed.posts.some((p) => p.preview), read: feed.posts.find((p) => p.title === "Spacing in practice")?.read, listed: all.some((i) => i.title === "Spacing in practice") };
+  });
+  if (kept.preview || kept.listed || !kept.read) throw new Error(`after Back the post is ${JSON.stringify(kept)}: want read, with no preview left and no source`);
+}, "phone");
+
+journey("phone Feed: swipe right marks a post read, swipe left keeps it for Later; the view sheet shows Later and All; a long press has the Mac's row menu, each step with Undo", async (page) => {
+  await blog(page, ["Spacing in practice", "Why rereading feels like learning", "A week of recall"]);
+  await follow(page);
+  await post(page, "A week of recall").waitFor();
+  // Mail's leading swipe: read. In Unread it leaves the list.
+  await swipeRow(page, post(page, "Spacing in practice").locator("button"), "right");
+  await page.getByText("Marked read").first().waitFor();
+  await until("the read post left Unread", async () => (await titles(page)).join("|") === "Why rereading feels like learning|A week of recall");
+  // The trailing swipe: Later. It leaves Recent for the Later view.
+  await swipeRow(page, post(page, "A week of recall").locator("button"), "left");
+  await page.getByText("Kept it for later").first().waitFor();
+  await until("the post kept for later left Recent", async () => (await titles(page)).join("|") === "Why rereading feels like learning");
+  await view(page, "Later");
+  await until("Later lists it", async () => (await titles(page)).join("|") === "A week of recall");
+  if ((await page.locator(".phone-feed .phone-head-tool").textContent()) !== "Later") throw new Error("the view's button doesn't name the view it shows");
+  // Its long press is the Mac's row menu.
+  await press(page, post(page, "A week of recall").locator("button"));
+  for (const name of ["Open", "Mark read", "Remove from Later", "Open original", "Copy as Markdown", "Mute words in Field Notes…", "Unfollow Field Notes"]) await page.getByRole("menuitem", { name, exact: true }).waitFor();
+  await tap(page, page.getByRole("menuitem", { name: "Remove from Later" }));
+  await page.locator(".phone-feed .phone-empty").filter({ hasText: "Nothing kept for later" }).waitFor();
+  // All shows the read one again, dimmed; a swipe right on it marks it unread.
+  await view(page, "Recent");
+  await view(page, "All");
+  await until("All lists the three", async () => (await titles(page)).length === 3);
+  if (!(await post(page, "Spacing in practice").getAttribute("class"))!.includes("read")) throw new Error("the read post isn't dimmed in All");
+  await swipeRow(page, post(page, "Spacing in practice").locator("button"), "right");
+  await until("a swipe right on a read post marks it unread", async () => !(await post(page, "Spacing in practice").getAttribute("class"))!.includes("read"));
+  // By feed: under its feed's name, without the name on each row.
+  await view(page, "By feed");
+  await page.locator(".phone-feed section h2").filter({ hasText: "Field Notes" }).waitFor();
+  if ((await post(page, "Spacing in practice").locator("small").textContent()) !== "Yesterday") throw new Error("a By feed row repeats its feed's name");
+}, "phone");
+
+journey("phone Feed: Mute words in a feed, from a post's long press, hides its posts with the word; Remove brings them back; pulling the list down checks for new posts", async (page) => {
+  const reads = await blog(page, ["Spacing in practice", "Sponsor: a new notes app", "A week of recall"]);
+  await follow(page);
+  await post(page, "Sponsor: a new notes app").waitFor();
+  await press(page, post(page, "A week of recall").locator("button"));
+  await tap(page, page.getByRole("menuitem", { name: "Mute words in Field Notes…" }));
+  const sheet = page.locator(".mute-sheet");
+  await sheet.locator(".field").fill("sponsor");
+  const size = await sheet.locator(".field").evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
+  if (size < 16) throw new Error(`the mute field is ${size}px: iOS zooms a field under 16`);
+  await tap(page, sheet.getByRole("button", { name: "Mute", exact: true }));
+  await sheet.locator(".mute-word").filter({ hasText: "sponsor" }).waitFor();
+  await until("the sponsor post is out of the Feed", async () => !(await titles(page)).some((t) => t.startsWith("Sponsor")));
+  await page.getByText("Muted “sponsor” in Field Notes").first().waitFor();
+  await tap(page, sheet.getByRole("button", { name: "Remove sponsor" }));
+  await until("the word taken off, its post is back", async () => (await titles(page)).some((t) => t.startsWith("Sponsor")));
+  await page.mouse.click(195, 80); // a tap on the dimmed page lets the sheet down
+  await sheet.waitFor({ state: "detached" });
+  // Pull to refresh (Mail, News): the feed is read again; Search keeps its button.
+  const before = reads.n;
+  await swipe(page, [195, 260], [195, 420], 250, true);
+  await until("the pull read the feed again", async () => reads.n > before);
+  if (await page.locator(".palette").count()) throw new Error("pulling the Feed down opened Search, not a check for new posts");
+}, "phone");

@@ -14,56 +14,32 @@ import { Hint } from "./Hint";
 import { inTextField, is, keepKeysIn, label, useKeymap } from "./keys";
 import { MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { change } from "./change";
-import { markFeedLater, markFeedRead, muteFeedWord } from "./feed-actions";
+import { arrangeFeeds, feedGroups, feedIsStale, FEED_VIEWS as VIEWS, markFeedLater, markFeedRead, moveFeed, postDay as when, muteFeedWord, shownPosts, unfollowFeed, type FeedData, type FeedInfo, type FeedPost, type FeedShow as Show, type FeedViewId as View } from "./feed-actions";
 import { ore, opt, type Skill } from "./ore";
 import { SkillChips, SkillPicker, unfile } from "./Skills";
-import { count, errorText, load, save, singleFlight, typedLast, useLibraryChanges, type Notify } from "./util";
+import { errorText, load, save, singleFlight, typedLast, useLibraryChanges, type Notify } from "./util";
 import { Working } from "./Working";
 import { citeSources, copyCited } from "./cite";
 import { focusQuietly } from "./focus-near";
 
-export type FeedPost = { feed: string; url: string; title: string; author?: string; published?: string; image?: string; read: boolean; feed_title: string; preview?: string; later?: boolean; /** The AI's one line on what it would teach him (D384). */ teach?: string };
-type FeedInfo = { url: string; title: string; site?: string; skills: string[]; mute?: string[]; followed_at: string; checked_at?: string; error?: string };
-type FeedData = { feeds: FeedInfo[]; posts: FeedPost[]; /** A refresh began writing the posts' lines in the background. */ teaching?: boolean };
+export type { FeedPost };
 /** While the lines are being written (one AI call, well under a minute as a rule), the Feed is asked for them this often, at most this many times. */
 const TEACH_POLL_MS = 10_000;
 const TEACH_POLLS = 12;
 
-/** Later (Readwise Reader's Later): the posts he kept to read when he has the time. They leave Recent and By feed,
- *  and stay here past the two weeks until he keeps one as a source or takes it off (D385). */
-type View = "recent" | "byfeed" | "later";
-const VIEWS: Record<View, string> = { recent: "Recent", byfeed: "By feed", later: "Later" };
-type Show = "unread" | "all";
-/** The By feed view lists each feed's newest posts, so one busy feed never buries the rest. */
-const PER_GROUP = 5;
-/** Feeds are checked when the Feed opens, at most this often (and every few hours from App). */
-const STALE_MS = 30 * 60_000;
-
 /** Where a post's title starts in its row (the row's padding, its picture and the gap): a row's hint lines up with it. */
 const TITLE_LEFT = 79;
 
-const when = (iso?: string) => {
-  if (!iso) return "";
-  const d = new Date(iso);
-  const days = Math.floor((Date.now() - d.getTime()) / 86400_000);
-  if (days < 1) return "Today";
-  if (days < 2) return "Yesterday";
-  return d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
-};
-
-/** What a feed has, so he can tell a link really is a feed before and after following it. */
-export type FoundFeed = { url: string; title: string; posts: number; newest?: string };
-export const feedProof = (f: FoundFeed) =>
-  !f.posts ? "no posts yet" : `${count(f.posts, "post")}${f.newest ? `, newest ${when(f.newest).replace(/^(Today|Yesterday)$/, (d) => d.toLowerCase())}` : ""}`;
+export { feedProof, type FoundFeed } from "./feed-actions";
 
 /** A post's picture: the feed's image, else the icon of what it links to, as source rows have. */
-function PostThumb({ post }: { post: FeedPost }) {
+export function PostThumb({ post, className = "thumb", size = 12 }: { post: FeedPost; /** The iPhone's rows draw it larger. */ className?: string; size?: number }) {
   const [failed, setFailed] = useState(false);
-  if (post.image && !failed) return <img className="thumb" src={post.image} alt="" draggable={false} loading="lazy" onError={() => setFailed(true)} />;
+  if (post.image && !failed) return <img className={className} src={post.image} alt="" draggable={false} loading="lazy" onError={() => setFailed(true)} />;
   const K = /youtube\.com|youtu\.be/.test(post.url) ? YoutubeLogo : Article;
   return (
-    <span className="thumb none" aria-hidden="true">
-      <K size={12} />
+    <span className={`${className} none`} aria-hidden="true">
+      <K size={size} />
     </span>
   );
 }
@@ -166,7 +142,7 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
   const changes = useLibraryChanges();
   useEffect(() => {
     void read().then((d) => {
-      if (d?.feeds.some((f) => !f.checked_at || Date.now() - Date.parse(f.checked_at) > STALE_MS)) void check();
+      if (d && feedIsStale(d)) void check();
     });
   }, [read, check, tick, changes]);
   // Not when it mounts beside a post already open (back with ⌘[): the post keeps the keys.
@@ -191,11 +167,8 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
     wasReading.current = reading;
   }, [reading]);
   // A post on Later is in Later only, read or not; the post open beside the list keeps its row wherever he marks it from.
-  const shown = useMemo(
-    () => (data?.posts ?? []).filter((p) => p.url === reading || (view === "later" ? !!p.later : !p.later && (show === "all" || !p.read || kept.has(p.url)))),
-    [data, view, show, kept, reading],
-  );
-  const groups = useMemo(() => feeds.map((f) => ({ feed: f, posts: shown.filter((p) => p.feed === f.url).slice(0, PER_GROUP) })), [feeds, shown]);
+  const shown = useMemo(() => shownPosts(data?.posts ?? [], { view, show, kept, reading }), [data, view, show, kept, reading]);
+  const groups = useMemo(() => feedGroups(feeds, shown), [feeds, shown]);
   /** The posts in screen order, for the arrow keys. */
   const order = view === "byfeed" ? groups.flatMap((g) => g.posts) : shown;
   const current = keyed ? order.find((p) => p.url === cursor) : undefined;
@@ -219,42 +192,13 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
     show: (update) => setData((d) => d && { ...d, posts: update(d.posts) }),
   });
 
-  const unfollow = (f: FeedInfo) => {
-    const before = data;
-    if (!before) return;
-    let was: { feed: FeedInfo; at: number } | undefined;
-    return change(notify, {
-      message: `Unfollowed ${f.title}`,
-      // Back, it is only this feed and its posts that return, where they were: what he has marked read, renamed or
-      // reordered since stays as it is.
-      show: (on) =>
-        setData((d) => {
-          if (!d) return d;
-          if (on) return { feeds: d.feeds.filter((x) => x.url !== f.url), posts: d.posts.filter((p) => p.feed !== f.url) };
-          if (d.feeds.some((x) => x.url === f.url)) return d;
-          const at = before.feeds.findIndex((x) => x.url === f.url);
-          const posts = before.posts.flatMap((p) => (p.feed === f.url ? [p] : d.posts.filter((x) => x.url === p.url)));
-          return { feeds: [...d.feeds.slice(0, at), f, ...d.feeds.slice(at)], posts: [...posts, ...d.posts.filter((p) => !posts.includes(p))] };
-        }),
-      write: async (on) => (on ? (was = await ore<{ feed: FeedInfo; at: number }>("feed", "unfollow", f.url)) : was && ore("feed", "restore", JSON.stringify(was.feed), "--at", String(was.at))),
-      settled: () => void read(),
-    });
-  };
-
-  const arrange = (next: FeedInfo[]) => {
-    const before = feeds;
-    return change(notify, {
-      message: "Reordered feeds",
-      kind: "quiet",
-      key: "feeds order",
-      show: (on) => setData((d) => d && { ...d, feeds: on ? next : before }),
-      write: (on) => ore("feed", "arrange", JSON.stringify((on ? next : before).map((x) => x.url))),
-    });
-  };
-  const move = (f: FeedInfo, by: -1 | 1) => {
-    const i = feeds.indexOf(f);
-    if (i + by >= 0 && i + by < feeds.length) arrange(arrayMove(feeds, i, i + by));
-  };
+  // The feeds' own changes are written once for the Mac and the iPhone (feed-actions.ts).
+  const dataNow = useRef(data);
+  dataNow.current = data;
+  const feedsIo = { notify, run: ore, get: () => dataNow.current, set: (update: (d: FeedData) => FeedData) => setData((d) => d && update(d)), read: () => void read() };
+  const unfollow = (f: FeedInfo) => unfollowFeed(f, feedsIo);
+  const arrange = (next: FeedInfo[]) => arrangeFeeds(next, feedsIo);
+  const move = (f: FeedInfo, by: -1 | 1) => void moveFeed(f, by, feedsIo);
 
   /** False when the write failed (and a toast said why), so the field keeps what he typed. */
   const retitle = async (f: FeedInfo, before: string, t: string): Promise<boolean> => {
@@ -283,12 +227,10 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
     });
   };
 
-  /** A feed's muted words (D383): each word muted or taken off is one step he can take back, which
+  /** A feed's muted words (D379): each word muted or taken off is one step he can take back, which
    *  touches only its own word (`muteFeedWord`). The list as the screen has it is kept here too, by feed, so a
    *  write reads it at once, before React has drawn it; the library's own takes over once a save has settled. */
   const muteNow = useRef(new Map<string, string[]>());
-  const dataNow = useRef(data);
-  dataNow.current = data;
   const setMute = (f: FeedInfo, word: string, on: boolean) => muteFeedWord(f, word, on, {
     notify,
     run: ore,
@@ -655,7 +597,7 @@ function FeedGroup({ feed, menu, renaming, onRename, onCancelRename, skillsPicke
 
 /** A feed's muted words, in the shape of the skill picker (Linear's label picker): type a word or phrase and Enter
  *  mutes it; the words muted are listed ticked, and picking one takes it off. Posts of that feed with a muted word
- *  in their title stay out of the Feed (D383). */
+ *  in their title stay out of the Feed (D379). */
 function MuteWords({ feed, at, align, onMute, onClose }: { feed: FeedInfo; at: DOMRect; align: "start" | "end"; onMute: (word: string, on: boolean) => void; onClose: () => void }) {
   const [query, setQuery] = useState("");
   const words = feed.mute ?? [];

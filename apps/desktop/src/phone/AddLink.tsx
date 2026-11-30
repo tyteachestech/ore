@@ -10,6 +10,7 @@ import { Trap } from "../Trap";
 import { ore, oreWith, queuePicked, type Waiting } from "../ore";
 import { addArgs, entries, pastedHtml, withHtml, type Pasted } from "../paste";
 import { errorText, useFocusWhileMounted } from "../util";
+import type { FoundFeed } from "../feed-actions";
 import { letDown, sheetLayer, useSwipeDown } from "./sheet";
 
 /** What the importers read from a file (FILE_TYPES in the core, less video, which needs the Mac's tools to hear). */
@@ -22,6 +23,8 @@ export type { Waiting } from "../ore";
  *  keeps his words (D342), and a paste's HTML with them, so its headings and pictures still come in. In memory only:
  *  gone once they go in. */
 const leftLinks = new Map<string, { text: string; pasted: Pasted | null }>();
+/** The Follow sheet's own place among them (no skill is named so). */
+const FOLLOW = "\0follow";
 
 /** A text source the sheet added (`ore add --stdin`), as core reports it: here already, it says what adding it
  *  again did (filed under a new skill, back from Archived). */
@@ -35,11 +38,17 @@ export function phoneEntries(raw: string, pasted: Pasted | null) {
   return withHtml([{ kind: "text" as const, text: raw.trim() }], pasted);
 }
 
+/** `ore feed follow`: the feed a link led to, and what it holds. */
+export type Followed = { feed: { url: string; title: string }; already: boolean; found: FoundFeed };
+
 /** `skill`: added from a skill's page, it is filed there. */
+/** `follow`: the Feed's sheet (D-new-phone-feed). It takes one link, of a blog, a newsletter or a YouTube channel, and
+ *  follows its feed: nothing is added as a source, as the Mac's Follow box (F385). */
 /** `onAdded`'s `open`: the sheet was still up when it went in, so what it added opens (D109); closed meanwhile, he
  *  has moved on (another sheet, another page) and it only says so. */
-export function AddLink({ skill, onClose, onAdded }: { skill?: string; onClose: () => void; onAdded: (text: AddedText | undefined, open: boolean) => void }) {
-  const left = leftLinks.get(skill ?? "");
+export function AddLink({ skill, follow, onClose, onAdded, onFollowed }: { skill?: string; follow?: boolean; onClose: () => void; onAdded: (text: AddedText | undefined, open: boolean) => void; onFollowed?: (r: Followed, link: string) => void }) {
+  const place = follow ? FOLLOW : (skill ?? "");
+  const left = leftLinks.get(place);
   const [url, setUrl] = useState(left?.text ?? "");
   const [pasted, setPasted] = useState<Pasted | null>(left?.pasted ?? null);
   const [busy, setBusy] = useState(false);
@@ -56,13 +65,23 @@ export function AddLink({ skill, onClose, onAdded }: { skill?: string; onClose: 
     up.current = true; // again after React's dev remount
     return () => void (up.current = false);
   }, []);
-  const remember = (text: string, p: Pasted | null) => leftLinks.set(skill ?? "", { text, pasted: p });
+  const remember = (text: string, p: Pasted | null) => leftLinks.set(place, { text, pasted: p });
   const add = async () => {
     if (!url.trim() || busy) return;
     const sent = url;
     setBusy(true);
     const to = skill ? ["--skill", skill] : [];
     try {
+      if (follow) {
+        const link = url.trim();
+        // The words of a link only: anything else is no feed, and is never saved as a source from here.
+        if (/\s/.test(link) || !/^(https?:\/\/)?[^\s/]+\.[^\s/]+/i.test(link)) throw new Error("Paste the link of a blog, a newsletter or a YouTube channel.");
+        const r = await ore<Followed>("feed", "follow", /^https?:\/\//i.test(link) ? link : `https://${link}`);
+        if (leftLinks.get(place)?.text === sent) leftLinks.delete(place);
+        onFollowed?.(r, r.feed.url);
+        if (up.current) onClose();
+        return;
+      }
       let text: AddedText | undefined;
       for (const e of phoneEntries(url, pasted)) {
         if (e.kind === "link") await ore("inbox", "--add", e.url, ...to);
@@ -72,7 +91,7 @@ export function AddLink({ skill, onClose, onAdded }: { skill?: string; onClose: 
         }
       }
       // Only what went in leaves: words typed into a sheet opened since stay.
-      if (leftLinks.get(skill ?? "")?.text === sent) leftLinks.delete(skill ?? "");
+      if (leftLinks.get(place)?.text === sent) leftLinks.delete(place);
       onAdded(text, up.current);
       if (up.current) onClose();
     } catch (e) {
@@ -100,7 +119,7 @@ export function AddLink({ skill, onClose, onAdded }: { skill?: string; onClose: 
   return sheetLayer(
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && letDown(box.current, onClose)}>
       <Trap>
-        <form ref={box} noValidate className="panel sheet add-link" role="dialog" aria-modal="true" aria-label="Add a source" onSubmit={(e) => (e.preventDefault(), void add())} onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), onClose())}>
+        <form ref={box} noValidate className="panel sheet add-link" role="dialog" aria-modal="true" aria-label={follow ? "Follow a feed" : "Add a source"} onSubmit={(e) => (e.preventDefault(), void add())} onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), onClose())}>
           <Grow
             ref={field}
             className="field"
@@ -108,8 +127,9 @@ export function AddLink({ skill, onClose, onAdded }: { skill?: string; onClose: 
             autoCorrect="off"
             spellCheck={false}
             enterKeyHint="go"
-            placeholder="Paste a link or any text"
-            aria-label="Link or text"
+            placeholder={follow ? "Paste a blog, newsletter or channel link" : "Paste a link or any text"}
+            aria-label={follow ? "Link to follow" : "Link or text"}
+            inputMode={follow ? "url" : undefined}
             aria-invalid={!!error}
             aria-describedby={error ? "add-link-error" : undefined}
             value={url}
@@ -135,12 +155,16 @@ export function AddLink({ skill, onClose, onAdded }: { skill?: string; onClose: 
           />
           {error && <p className="phone-error" id="add-link-error" role="alert">{error}</p>}
           <button className="pill-btn" type="submit" disabled={!url.trim() || busy}>
-            {busy ? <Working label="Adding…" /> : "Add"}
+            {busy ? <Working label={follow ? "Finding its feed…" : "Adding…"} stage={follow ? "search" : undefined} /> : follow ? "Follow" : "Add"}
           </button>
-          <button className="add-link-file" type="button" disabled={busy} onClick={() => picker.current?.click()}>
-            Choose a file or photo
-          </button>
-          <input ref={picker} type="file" hidden multiple accept={PICKED} aria-label="File or photo" onChange={(e) => void pick(e.target.files)} />
+          {!follow && (
+            <>
+              <button className="add-link-file" type="button" disabled={busy} onClick={() => picker.current?.click()}>
+                Choose a file or photo
+              </button>
+              <input ref={picker} type="file" hidden multiple accept={PICKED} aria-label="File or photo" onChange={(e) => void pick(e.target.files)} />
+            </>
+          )}
         </form>
       </Trap>
     </div>,
