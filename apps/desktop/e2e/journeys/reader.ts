@@ -72,7 +72,7 @@ journey("PDF footnote: its mark shows the note on hover, and bold stays bold", a
   await page.keyboard.press("Enter");
   const doc = page.locator(".doc");
   await doc.locator("strong", { hasText: "remember" }).waitFor();
-  // The page's notes are under its shut Notes row (D-new-notes-fold); the mark shows one without opening it.
+  // The page's notes are under its shut Notes row (D386); the mark shows one without opening it.
   await doc.locator(".notes > .front-head").first().waitFor();
   await doc.locator("a.fn").first().hover();
   await page.locator(".tip.note").getByText("We are not suggesting that people are irrational").waitFor();
