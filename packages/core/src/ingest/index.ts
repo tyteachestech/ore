@@ -377,6 +377,8 @@ function kindOf(name: string, ctype = ""): string | null {
   if (audio) return ({ mpeg: "mp3", mp4: "m4a", "x-m4a": "m4a", "x-wav": "wav" } as Record<string, string>)[audio] ?? audio;
   const image = ctype.match(/^image\/(png|jpeg|heic|tiff|webp|gif)/)?.[1];
   if (image) return image;
+  // A page's own .html name wins over a plain-text type: raw GitHub serves every file as text/plain (F-new-raw-html-link).
+  if (["html", "htm", "xhtml"].includes(ext)) return "html";
   if (/text\/(plain|markdown)/.test(ctype) || ["md", "markdown", "txt", "text"].includes(ext)) return "markdown";
   if (/html|xhtml/.test(ctype) || ["html", "htm"].includes(ext)) return "html";
   return null;

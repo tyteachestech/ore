@@ -6,7 +6,7 @@ import {
 } from "@milkdown/kit/preset/commonmark";
 import { insertTableCommand } from "@milkdown/kit/preset/gfm";
 import { toggleMark, wrapIn } from "@milkdown/kit/prose/commands";
-import type { Node as PmNode } from "@milkdown/kit/prose/model";
+import type { Node as PmNode, Slice } from "@milkdown/kit/prose/model";
 import { closeHistory, isHistoryTransaction } from "@milkdown/kit/prose/history";
 import { NodeSelection, Plugin, PluginKey, TextSelection, type EditorState } from "@milkdown/kit/prose/state";
 import { Decoration, DecorationSet, type EditorView, type ViewMutationRecord } from "@milkdown/kit/prose/view";
@@ -16,7 +16,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { forwardRef, Fragment, lazy, Suspense, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import type { Scene } from "../Diagram";
 import { CalendarBlank, Callout, CaretRight, CheckSquare, Code, Heading1, Heading2, Heading3, Image, LinkSimple, ListBullets, ListNumbers, Minus, Quotes, Sigma, Table, TextT, TreeStructure, type Icon } from "../icons";
-import { ore, PHONE, type Diagram } from "../ore";
+import { ore, oreWith, PHONE, type Diagram } from "../ore";
 import { usePeek } from "../Peek";
 import { errorText, type Notify } from "../util";
 import { calloutSchema, diagramName, toggleSchema, toggleSummarySchema } from "./blocks";
@@ -866,13 +866,60 @@ function pickPictures(): Promise<File[]> {
  *  the bar without Table actions (F52). */
 const barWatch = $prose(() => new Plugin({ view: () => ({ update: (v, prev) => void ((!prev.selection.eq(v.state.selection) || prev.doc !== v.state.doc) && document.dispatchEvent(new Event(EDITOR_UPDATE))) }) }));
 
+/** The diagrams in the blocks he last copied or cut, and the note they live beside: pasted into another note, each
+ *  drawing is copied there too, as its link only reaches a file beside its own note (F-new-diagram-copy). */
+let copiedDiagrams: { noteArgs: string[]; names: string[] } | null = null;
+const diagramsOf = (s: Slice) => {
+  const names: string[] = [];
+  s.content.descendants((n) => void (n.type.name === "image" && diagramName(String(n.attrs.src)) && names.push(diagramName(String(n.attrs.src))!)));
+  return names;
+};
+/** Copies each pasted drawing beside this note: under its own name when that is free here, else under a free one,
+ *  and the pasted block (the last that links the name) follows it. */
+async function bringDiagrams(live: Live, view: EditorView, from: string[], names: string[]) {
+  const { noteArgs, dir, notify } = live.current.p;
+  for (const name of new Set(names)) {
+    try {
+      const d = await ore<Diagram>("diagram", ...from, name);
+      if (!d.scene) continue;
+      const here = await ore<Diagram>("diagram", ...noteArgs, name);
+      const json = JSON.stringify(d.scene);
+      if (here.scene && JSON.stringify(here.scene) === json) continue;
+      const to = here.scene ? (await ore<Diagram>("diagram", ...noteArgs, "--new")).name : name;
+      await oreWith<Diagram>(json, "diagram", ...noteArgs, to, "--set");
+      lastRead.delete(`${dir}/${to}`);
+      if (to === name) {
+        window.dispatchEvent(new CustomEvent(SAVED, { detail: `${dir}/${to}` }));
+        continue;
+      }
+      let at = -1;
+      view.state.doc.descendants((n, pos) => void (n.type.name === "image" && n.attrs.src === `diagrams/${name}.excalidraw` && (at = pos)));
+      const n = at >= 0 ? view.state.doc.nodeAt(at) : null;
+      if (n) view.dispatch(view.state.tr.setNodeMarkup(at, undefined, { ...n.attrs, src: `diagrams/${to}.excalidraw` }));
+    } catch (e) {
+      notify(`Diagram “${name}” not copied: ${errorText(e)}`, "error");
+    }
+  }
+}
+
 function imagePaste(live: Live) {
+  const copy = (view: EditorView) => {
+    const names = diagramsOf(view.state.selection.content());
+    copiedDiagrams = names.length ? { noteArgs: [...live.current.p.noteArgs], names } : null;
+    return false;
+  };
   return $prose(
     () =>
       new Plugin({
         props: {
+          transformPasted: (slice, view) => {
+            const names = diagramsOf(slice).filter((n) => copiedDiagrams?.names.includes(n));
+            const from = copiedDiagrams?.noteArgs;
+            if (names.length && from && from.join(" ") !== live.current.p.noteArgs.join(" ")) setTimeout(() => void bringDiagrams(live, view, from, names));
+            return slice;
+          },
           // Before the editor's own paste handling (Milkdown's would paste a copied file's name as text).
-          handleDOMEvents: { paste: (view, e) => {
+          handleDOMEvents: { copy: copy, cut: copy, paste: (view, e) => {
             const d = e.clipboardData;
             if (!d || !pastesFiles(d) || view.state.selection.$from.parent.type.spec.code) return false;
             const text = d.getData("text/plain").trim();

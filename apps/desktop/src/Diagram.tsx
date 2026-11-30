@@ -124,13 +124,20 @@ export default function DiagramEditor({ args, name, loaded, notify, onClose, onF
       const to = raw.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
       const from = nameRef.current;
       if (!to || to === from) return setCurrent(from);
-      try {
-        await save();
+      // In the same line as the saves: a save asked for meanwhile (he draws at once) waits, and writes under the
+      // new name, never the old one the link no longer points at (F-new-diagram-name-race).
+      const step = async () => {
         if (onDisk.current) await ore<Diagram>("diagram", ...args, from, "--rename", to);
         // Nothing saved yet, so only the name changes: never onto a diagram that exists, which the
         // first autosave would overwrite.
         else if ((await ore<Diagram>("diagram", ...args, to)).scene) throw new Error(`a diagram named ${to} already exists`);
         nameRef.current = to;
+      };
+      try {
+        await save();
+        const done = chain.current.then(step, step);
+        chain.current = done.catch(() => {});
+        await done;
         setCurrent(to);
         props.current.onRenamed?.(from, to);
       } catch (e) {

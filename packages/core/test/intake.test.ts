@@ -300,6 +300,16 @@ describe("import coverage: web pages", () => {
     expect(item.body.trimEnd()).toEndWith("print(next_gap(1, 2))\n```");
   });
 
+  test("an HTML file served as plain text (a raw GitHub .htm) imports as a web page, with its title and headings, not as Markdown (F-new-raw-html-link)", async () => {
+    const raw = "https://raw.githubusercontent.com/ore-learn/examples/master/11-h/11-h.htm";
+    serve({ [raw]: { body: web("essay.html"), type: "text/plain; charset=utf-8" } });
+    const item = await addSource(await tempLibrary(), raw);
+    expect(item.meta.type).not.toBe("markdown");
+    expect(item.meta.title).toBe("How to Do Great Work");
+    expect(item.body).not.toContain("<html");
+    expect(item.body).not.toContain("```");
+  });
+
   test("a public Google Doc is titled by its name, from the download (F179)", async () => {
     const exp = "https://docs.google.com/document/d/1AbC_dEf/export?format=docx";
     serve({ [exp]: { body: readFileSync(file("google-export.docx")), type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", headers: { "content-disposition": `attachment; filename="Study Guide.docx"; filename*=UTF-8''Constitution%20Study%20Guide.docx` } } });
@@ -1829,9 +1839,11 @@ describe("import coverage: EPUB", () => {
     expect(b).toContain("levee, 3\n\nrivers, 3");
     expect(b).toContain("1\\. Raise the floor.\n\n2\\. Seal the walls.");
     // A lettered mark, Project Gutenberg's, on the page of its note (F-new-lettered-notes).
-    expect(b).toContain("The lake fills from below, as the old maps say.[^6] Its shore moves each year.");
+    expect(b).toContain("The lake fills from below, as the old maps say.[^6] Its shore moves each year.[^7]");
     expect(b).toContain("[^6]: The maps are from 1790.");
-    expect(b.match(/^\[\^\d+\]:/gm)).toHaveLength(6);
+    // A note that points at another note is still one note, not a run of them.
+    expect(b).toMatch(/^\[\^7\]: Measured on the same maps as note .*A/m);
+    expect(b.match(/^\[\^\d+\]:/gm)).toHaveLength(7);
   });
 
   test("EPUB: MathML comes in as formulas, from its TeX where the book gives it", async () => {
