@@ -26,6 +26,8 @@ const HOLD_MS = 1500;
 
 const sizes = new WeakMap<Element, number>();
 const held = new WeakMap<Element, number>();
+/** The one look a text has coming when a held slab's time is up. */
+const again = new WeakMap<Element, ReturnType<typeof setTimeout>>();
 
 /** The slab holding `n`, if the text is in slabs. */
 export const slabOf = (n: Node | null | undefined): HTMLElement | null => (n instanceof Element ? n : n?.parentElement)?.closest<HTMLElement>(".slab") ?? null;
@@ -111,13 +113,15 @@ function measured(all: HTMLElement[], doc: Element) {
   for (const s of all) if (parked(s) && guessed.has(s)) s.style.height = `${(px / n) * sizes.get(s)!}px`;
 }
 
-/** Takes `d` pixels off the parked slabs of `sinks`, nearest first, each giving what it has (a negative `d` goes to
- *  the first). */
+/** Takes `d` pixels off the parked slabs of `sinks`, nearest first (a negative `d` goes to the first). Each keeps
+ *  half the height its text is guessed to need: given all of it, a run of empty slabs would sit inside the reach
+ *  together and be laid out in one pass, the stall slabs are here to end. What none can take, the page takes. */
 function absorb(sinks: HTMLElement[], d: number) {
   for (const s of sinks) {
     if (Math.abs(d) < 0.01) return;
     if (!parked(s)) continue;
-    const took = Math.min(d, heightOf(s));
+    const floor = s.parentElement ? (guess(s.parentElement) * (sizes.get(s) ?? 0)) / 2 : 0;
+    const took = Math.min(d, Math.max(0, heightOf(s) - floor));
     s.style.height = `${heightOf(s) - took}px`;
     d -= took;
   }
@@ -145,7 +149,7 @@ export function tend(doc: HTMLElement, keep?: HTMLElement): boolean {
     if ((r.bottom >= view.top - 2 * reach && r.top <= view.bottom + 2 * reach) || s === keep) continue;
     // Laid out for a jump that is still on its way there: looked at again once that time is up.
     if (now - (held.get(s) ?? -Infinity) > HOLD_MS) hide.push(i);
-    else setTimeout(() => tend(doc), HOLD_MS);
+    else if (!again.has(doc)) again.set(doc, setTimeout(() => (again.delete(doc), doc.isConnected && tend(doc)), HOLD_MS));
   }
   for (let i = firstBelow(all, view.top - reach); i < all.length && see(i).top < view.bottom + reach; i++) if (parked(all[i]!) && full(all[i]!)) show.push(i);
   const kept = keep ? all.indexOf(keep) : -1;
@@ -237,7 +241,28 @@ export function tending(doc: HTMLElement): () => void {
   scroll.addEventListener("scroll", soon, { passive: true });
   const ro = new ResizeObserver(soon);
   ro.observe(scroll);
+  // A copy takes only text that is laid out: the parked slabs his selection crosses are laid out for it, and
+  // parked again once it is taken, the slab he is on held where it is both times.
+  const copy = () => {
+    const sel = getSelection();
+    const range = sel && !sel.isCollapsed ? sel.getRangeAt(0) : null;
+    const away = range ? slabsOf(doc).filter((s) => parked(s) && full(s) && range.intersectsNode(s)) : [];
+    if (!away.length) return;
+    const all = slabsOf(doc);
+    const here = all[Math.min(firstBelow(all, scroll.getBoundingClientRect().top), all.length - 1)]!;
+    const steady = (change: () => void) => {
+      const was = here.getBoundingClientRect().top;
+      change();
+      scroll.scrollTop += here.getBoundingClientRect().top - was;
+    };
+    steady(() => away.forEach(unpark));
+    setTimeout(() => steady(() => away.forEach((s) => s !== here && park(s, s.getBoundingClientRect().height))));
+  };
+  document.addEventListener("copy", copy, true);
   return () => {
+    document.removeEventListener("copy", copy, true);
+    clearTimeout(again.get(doc));
+    again.delete(doc);
     scroll.removeEventListener("scroll", soon);
     ro.disconnect();
     cancelAnimationFrame(frame);

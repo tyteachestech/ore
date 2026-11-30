@@ -139,7 +139,7 @@ function topBlock(scroll: HTMLElement, doc: HTMLElement): { el: HTMLElement; ind
   const el = blocks[found];
   // Above every block that shows (a book's folded front matter measures as the page's top): no place to keep.
   if (!el || el.closest("[hidden]")) return null;
-  const r = el.getBoundingClientRect();
+  const r = rectOf(el);
   return { el, index: found, at: r.height ? (top - r.top) / r.height : 0 };
 }
 

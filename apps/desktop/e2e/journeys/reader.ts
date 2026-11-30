@@ -862,6 +862,27 @@ journey("reader: a long book lays out only the text near him; Find, a highlight 
     await page.getByRole("button", { name: /^All sources/ }).click();
     await openSource(page, "A long book in slabs");
     await until("the book opens where he left it", () => inView("quokkaberry"));
+    // A copy of a selection that runs over parked text takes all of it, and what he reads stays where it is.
+    await page.locator(".marks").first().waitFor({ state: "attached" });
+    const copied = await page.evaluate(() => {
+      getSelection()!.selectAllChildren(document.querySelector("article.doc")!);
+      const before = getSelection()!.toString().includes("The opening line of the long book");
+      document.querySelector("article.doc")!.dispatchEvent(new ClipboardEvent("copy", { bubbles: true }));
+      const s = getSelection()!.toString();
+      getSelection()!.removeAllRanges();
+      return { before, start: s.includes("The opening line of the long book"), end: s.includes("Paragraph 9 of chapter 60") };
+    });
+    if (copied.before) throw new Error("the text far above is laid out: this copy checks nothing");
+    if (!copied.start || !copied.end) throw new Error(`a copy across parked text left some out: ${JSON.stringify(copied)}`);
+    await until("the copy's slabs are parked again, his passage still in view", async () => (await slabs()).away > 10 && (await inView("quokkaberry")));
+    // Back at the very top, then away: it opens at the top, not at the older place further down.
+    await page.locator(".reader-scroll").evaluate((el) => (el.scrollTop = 0));
+    await page.waitForTimeout(400);
+    await page.getByRole("button", { name: /^All sources/ }).click();
+    await openSource(page, "A long book in slabs");
+    await page.locator(".marks").first().waitFor({ state: "attached" });
+    const top = await page.locator(".reader-scroll").evaluate((el) => el.scrollTop);
+    if (top > 5) throw new Error(`left at the top, the book opened ${top}px down at an older place`);
   } finally {
     await ore("archive", made.id).catch(() => {});
     rmSync(dir, { recursive: true, force: true });

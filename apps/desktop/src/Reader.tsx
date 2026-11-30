@@ -607,12 +607,15 @@ const Body = memo(function Body({ markdown, video, dir, cells, pages, book, onRe
     if (place && slabOfPlace(place) !== null && scroll && ref.current && toPlace(scroll, ref.current, place)) onPlaced?.();
   }, []);
   useEffect(() => {
-    if (drawn.size < total)
+    // Counted slice by slice: a text that changed under it (a transcript arriving) has other slices than the set was made for.
+    let left = 0;
+    for (let i = 0; i < total; i++) if (!drawn.has(i)) left++;
+    if (left)
       return afterPaint(() => {
         const p = pace.current;
-        const n = Math.min(total - drawn.size, slicesFor(p.per));
+        const n = Math.min(left, slicesFor(p.per));
         const next: number[] = [];
-        for (const s of ref.current ? wanted(ref.current) : []) if (next.length < n) next.push(top.length + Number(s.dataset.slab));
+        for (const s of ref.current ? wanted(ref.current) : []) if (next.length < n && !drawn.has(top.length + Number(s.dataset.slab))) next.push(top.length + Number(s.dataset.slab));
         for (let i = 0; next.length < n && i < total; i++) if (!drawn.has(i) && !next.includes(i)) next.push(i);
         (p.at = performance.now()), (p.added = next.length);
         startTransition(() => setDrawn((d) => new Set([...d, ...next])));
@@ -1395,7 +1398,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   /** For the tables in the text (D200); a Feed post being read is not a source yet, so it makes no exercises. */
   const tables = useMemo(() => (doc && !doc.preview ? { item: doc.id, notify: ((...a) => notifyNow.current(...a)) as Notify } : null), [doc?.id, doc?.preview]);
   /** Where he left this source, read once as it opens; `placed` once the page is there, ahead of the rest of a long text. */
-  const savedPlace = useMemo(() => load(placeKey) ?? undefined, [placeKey]);
+  // Only with a distance saved too: back at the very top there is no block to save, so the place is an older one.
+  const savedPlace = useMemo(() => (Number(load(scrollKey) ?? 0) > 0 ? (load(placeKey) ?? undefined) : undefined), [placeKey, scrollKey]);
   const placed = useRef("");
   const onPlaced = useCallback(() => void (placed.current = placeKey), [placeKey]);
   const onReady = useCallback((el: HTMLElement) => {
