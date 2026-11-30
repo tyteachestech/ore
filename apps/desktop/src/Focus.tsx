@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import { rectOf } from "./slabs";
 
 // Keyboard highlighting (Readwise Reader): a focus that steps through the text one block at a time.
 // The blocks are the rendered Markdown's innermost text blocks; nothing here touches that DOM.
@@ -14,7 +15,7 @@ export function blocksOf(doc: HTMLElement): HTMLElement[] {
 /** The block where the focus starts: the first one reaching past a third of the way down the view. */
 export function startBlock(blocks: HTMLElement[], top: number, height: number): HTMLElement | null {
   const line = top + height / 3;
-  return blocks.find((b) => b.getBoundingClientRect().bottom > line) ?? blocks[blocks.length - 1] ?? null;
+  return blocks.find((b) => rectOf(b).bottom > line) ?? blocks[blocks.length - 1] ?? null;
 }
 
 /** A range over the text of `first` through `last`, skipping a transcript's timestamps and the
@@ -49,8 +50,8 @@ export function FocusBox({ from, to }: { from: HTMLElement; to: HTMLElement }) {
       frame = 0;
       const p = page.getBoundingClientRect();
       const d = article.getBoundingClientRect();
-      const a = from.getBoundingClientRect();
-      const z = to.getBoundingClientRect();
+      const a = rectOf(from);
+      const z = rectOf(to);
       const top = Math.min(a.top, z.top);
       // A little outside the text on every side, so the box frames it instead of touching it.
       setBox({ top: top - p.top - 4, left: d.left - p.left - 10, width: d.width + 20, height: Math.max(a.bottom, z.bottom) - top + 8 });
@@ -58,7 +59,11 @@ export function FocusBox({ from, to }: { from: HTMLElement; to: HTMLElement }) {
     measure();
     const ro = new ResizeObserver(() => (frame ||= requestAnimationFrame(measure)));
     ro.observe(article);
+    // A slab parked or laid out again (slabs.ts) moves the blocks without resizing the article.
+    const moved = () => (frame ||= requestAnimationFrame(measure));
+    article.addEventListener("slabs", moved);
     return () => {
+      article.removeEventListener("slabs", moved);
       ro.disconnect();
       cancelAnimationFrame(frame);
     };

@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { blockAfter, blockBefore, blockOf, rectOf } from "./slabs";
 import { backStart, frontEnd } from "./front";
 import { Hint } from "./Hint";
 import { Signpost } from "./icons";
@@ -43,9 +44,8 @@ export function findChapterEnds(body: string, src: Skeleton, idx: TextIndex, art
     if (cur.at < front || (back > 0 && cur.at > back)) continue;
     const text = body.slice(cur.text, next.at);
     if (words(text) < MIN_WORDS) continue;
-    let el = renderedNodeAt(src, idx, next.text)?.parentElement ?? null;
-    while (el && el.parentElement !== article) el = el.parentElement;
-    const end = el?.previousElementSibling;
+    const el = blockOf(renderedNodeAt(src, idx, next.text), article);
+    const end = el && blockBefore(el);
     if (end) out.push({ n: cur.n, title: cur.title ?? (clean(text.match(/^#{1,6}[ \t]+(.+)$/m)?.[1] ?? null) || null), end });
   }
   return out;
@@ -81,8 +81,9 @@ export function Margin({ chapters, recalled, handle, onChapter }: Props) {
       const tops = new Map<Element, number>();
       // Centred in the gap between the chapter's last block and the next one (the sign is ~28px).
       for (const x of chapters) {
-        const end = x.end.getBoundingClientRect().bottom;
-        const next = x.end.nextElementSibling?.getBoundingClientRect().top;
+        const end = rectOf(x.end).bottom;
+        const after = blockAfter(x.end);
+        const next = after ? rectOf(after).top : undefined;
         tops.set(x.end, (next !== undefined && next > end + 28 ? (end + next) / 2 - 14 : end + 6) - b.top);
       }
       setGeo({ left: a.left - b.left, width: a.width, tops });
@@ -91,7 +92,11 @@ export function Margin({ chapters, recalled, handle, onChapter }: Props) {
     const ro = new ResizeObserver(() => (frame ||= requestAnimationFrame(measure)));
     ro.observe(box);
     ro.observe(scroll);
+    // A slice of a long text laid out or parked (slabs.ts) moves no box, but what was parked now has a place.
+    const again = () => (frame ||= requestAnimationFrame(measure));
+    article.addEventListener("slabs", again);
     return () => {
+      article.removeEventListener("slabs", again);
       ro.disconnect();
       cancelAnimationFrame(frame);
     };
