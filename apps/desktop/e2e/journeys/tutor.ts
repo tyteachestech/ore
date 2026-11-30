@@ -1578,8 +1578,9 @@ journey("math in a reply: the tutor and Review's Ask draw an AI's formulas, on t
   });
   const drawn = async (where: string, root: ReturnType<typeof page.locator>) => {
     await root.locator(".katex-display .katex").first().waitFor();
-    // The reply is typed out (D321): its last words come within half a second.
-    await root.getByText("a copy", { exact: false }).waitFor({ timeout: 3000 }).catch(() => {});
+    // The reply is typed out (D321): its last words come within half a second, but each frame moves at most 64 ms of
+    // text, so on a loaded runner with few frames a second it crawls (F995).
+    await root.getByText("a copy", { exact: false }).waitFor({ timeout: 15000 }).catch(() => {});
     const text = (await root.innerText()).replace(/\s+/g, " ");
     if (/\$\$|\\frac|\^\{/.test(text)) throw new Error(`${where} shows the TeX: ${text}`);
     if (!(await root.locator(".katex").filter({ hasText: "mc" }).count())) throw new Error(`${where} left inline math as text`);
