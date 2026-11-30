@@ -151,13 +151,20 @@ const steps: [string, (page: Page) => Promise<Result>][] = [
   ["reader: scroll the book", async (page) => measure(page, async () => {
     for (let i = 0; i < 20; i++) { await page.mouse.wheel(0, 2000); await page.waitForTimeout(16); }
   })],
-  ["reader: open short source", async (page) => measure(page, async () => {
-    await page.getByRole("button", { name: /^All sources/ }).click();
-    await page.keyboard.press("Meta+f");
-    await page.getByLabel("Search sources").fill("");
-    await page.locator(".row").nth(3).click();
-    await page.locator(".doc-head").waitFor();
-  })],
+  ["reader: open short source", async (page) => {
+    // Back to the whole list first, settled: the step is the open, from his click on the row ("All sources" is
+    // its own step; timed together, half of this one was the list of 1,900 drawing, F932).
+    await measure(page, async () => {
+      await page.getByRole("button", { name: /^All sources/ }).click();
+      await page.keyboard.press("Meta+f");
+      await page.getByLabel("Search sources").fill("");
+      await page.locator(".row").nth(3).waitFor();
+    });
+    return measure(page, async () => {
+      await page.locator(".row").nth(3).click();
+      await page.locator(".doc-head").waitFor();
+    });
+  }],
   ["note: type 40 chars", async (page) => {
     const note = page.locator(".ProseMirror").first();
     await note.click();
@@ -310,15 +317,20 @@ const phoneSteps: typeof steps = [
     await page.locator(".reader.noting").waitFor();
   })],
   ["iPhone: type in its note, ms a key", async (page) => perKey(page)],
-  ["iPhone: start review, 3,000 due", async (page) => measure(page, async () => {
-    // From Home: the phone opens where he left it (the book), as he would find it.
+  ["iPhone: start review, 3,000 due", async (page) => {
+    // From Home: the phone opens where he left it (the book), as he would find it. The launch is its own step
+    // ("iPhone: open the app"), so this one counts from his tap, as the Mac's does: timed from the reload, it was
+    // the launch twice over (F931).
     await page.evaluate(() => localStorage.removeItem("ore-phone-place"));
     await page.goto(phoneUrl);
     await page.locator(".phone-opening").waitFor({ state: "detached" });
-    await page.getByRole("button", { name: "Start review" }).first().tap();
-    await page.locator(".review-pick").getByRole("button", { name: "Start review" }).tap();
-    await page.getByRole("radio", { name: "Think so" }).or(page.locator(".review-q")).first().waitFor();
-  }, true)],
+    await measure(page, async () => {});
+    return measure(page, async () => {
+      await page.getByRole("button", { name: "Start review" }).first().tap();
+      await page.locator(".review-pick").getByRole("button", { name: "Start review" }).tap();
+      await page.getByRole("radio", { name: "Think so" }).or(page.locator(".review-q")).first().waitFor();
+    });
+  }],
   ["iPhone: rate 5 exercises", async (page) => measure(page, async () => {
     for (let i = 0; i < 5 && (await page.locator(".review-q").isVisible()); i++) {
       const noIdea = page.getByRole("button", { name: "No idea" });
