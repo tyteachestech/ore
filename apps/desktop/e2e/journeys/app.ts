@@ -949,7 +949,7 @@ journey("⌘K right after launch: a title typed and Enter before the sources are
   await page.addInitScript(() => {
     if (sessionStorage.getItem("f993")) return;
     sessionStorage.setItem("f993", "1");
-    (window as unknown as { __ORE_HOLD: Record<string, string[]> }).__ORE_HOLD = { ls: ["manual", "manual"], search: ["manual", "manual", "manual", "manual"] };
+    (window as unknown as { __ORE_HOLD: Record<string, string[]> }).__ORE_HOLD = { ls: ["manual", "manual"], search: Array(60).fill("manual") }; // one a keystroke at the slowest
   });
   await page.reload();
   await page.locator(".home-today").waitFor();
