@@ -1,6 +1,7 @@
 import { AGENTS, failNext, hold, isHeld, journey, LIB, openSource, ore, release, type Rigged, startReview, until } from "../harness";
-import { rmSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { tmpdir } from "node:os";
 
 journey("Feed: ⌘-click and ⇧-click pick posts, ⋯ marks them all read at once, ⇧⌘U marks the selected one, Esc clears (F9)", async (page) => {
   const day = new Date(Date.now() - 864e5).toUTCString();
@@ -685,6 +686,36 @@ journey("Feed: hovering a post shows the AI's line on what it would teach him, a
     rmSync(cache, { force: true });
     await page.evaluate(() => (localStorage.removeItem("ore.feed.show"), localStorage.removeItem("ore.feed.view")));
     await ore("feed", "unfollow", feed).catch(() => {});
+    server.stop(true);
+  }
+});
+
+journey("Feed: an OPML file follows its feeds with one Undo; an Undo whose writes fail says so and leaves them followed, and a second Undo takes them off (D377, F-new-opml-undo-fails)", async (page) => {
+  const stamp = Date.now();
+  const server: ReturnType<typeof Bun.serve> = Bun.serve({ port: 0, fetch: (r: Request): Response => {
+    const n = new URL(r.url).pathname.match(/f(\d)/)?.[1] ?? "0";
+    return new Response(`<?xml version="1.0"?><rss version="2.0"><channel><title>List ${n} ${stamp}</title><link>http://localhost/</link><item><title>Post ${n} ${stamp}</title><link>http://localhost:${server.port}/p${n}.html</link><pubDate>${new Date(Date.now() - 3600_000).toUTCString()}</pubDate></item></channel></rss>`, { headers: { "content-type": "application/rss+xml" } });
+  } });
+  const urls = [1, 2].map((n) => `http://localhost:${server.port}/f${n}.xml`);
+  const opml = join(tmpdir(), `list-${stamp}.opml`);
+  writeFileSync(opml, `<?xml version="1.0"?><opml version="2.0"><head><title>Mine</title></head><body>${urls.map((u, i) => `<outline type="rss" text="Mine ${i + 1}" xmlUrl="${u}"/>`).join("")}</body></opml>`);
+  const followed = async () => urls.filter((u) => { try { return readFileSync(join(LIB, "feeds.yaml"), "utf8").includes(u); } catch { return false; } }).length;
+  try {
+    await page.evaluate((p) => ((window as unknown as { __ORE_PICK: string[] }).__ORE_PICK = [p]), opml);
+    await page.keyboard.press("Meta+o");
+    await page.getByText("Following 2 feeds").first().waitFor();
+    await until("both feeds are followed", async () => (await followed()) === 2);
+    await page.evaluate(() => ((window as unknown as { __ORE_FAIL: Record<string, string> }).__ORE_FAIL = { "feed unfollow": "The disk is read-only" }));
+    await page.locator("body").click({ position: { x: 5, y: 400 } });
+    await page.keyboard.press("Meta+z");
+    await page.getByText("The disk is read-only").first().waitFor();
+    if (await page.getByText("Undone: Following 2 feeds").count()) throw new Error("an Undo whose writes all failed said it was done");
+    if ((await followed()) !== 2) throw new Error("the feeds aren't followed after a failed Undo");
+    await page.evaluate(() => ((window as unknown as { __ORE_FAIL: Record<string, string> }).__ORE_FAIL = {}));
+    await page.keyboard.press("Meta+z");
+    await until("a second Undo unfollows both", async () => (await followed()) === 0);
+  } finally {
+    await page.evaluate(() => void delete (window as unknown as { __ORE_PICK?: string[] }).__ORE_PICK);
     server.stop(true);
   }
 });

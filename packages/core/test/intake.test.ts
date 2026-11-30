@@ -1800,7 +1800,7 @@ describe("import coverage: EPUB", () => {
     expect(item.body).toContain("[^1]: Records begin in 1820.");
   });
 
-  test("EPUB: notes linked both ways with no epub:type become footnotes under their own chapter; an index and a numbered list don't", async () => {
+  test("EPUB: notes linked both ways with no epub:type become footnotes under their own chapter, lettered ones too (F-new-lettered-notes); an index and a numbered list don't", async () => {
     // Calibre and Kindle conversions mark no notes: 66 of the 91 books in Tyler's library that link each note came in
     // with their notes as plain numbered paragraphs at the back (stress test 2026-11-30). A numbered link is a note when
     // the note links back to it, its id on the link, its <sup>, or an empty anchor just before it.
@@ -1828,7 +1828,10 @@ describe("import coverage: EPUB", () => {
     // An index's page numbers link one way: not notes. A numbered list stays a list.
     expect(b).toContain("levee, 3\n\nrivers, 3");
     expect(b).toContain("1\\. Raise the floor.\n\n2\\. Seal the walls.");
-    expect(b.match(/^\[\^\d+\]:/gm)).toHaveLength(5);
+    // A lettered mark, Project Gutenberg's, on the page of its note (F-new-lettered-notes).
+    expect(b).toContain("The lake fills from below, as the old maps say.[^6] Its shore moves each year.");
+    expect(b).toContain("[^6]: The maps are from 1790.");
+    expect(b.match(/^\[\^\d+\]:/gm)).toHaveLength(6);
   });
 
   test("EPUB: MathML comes in as formulas, from its TeX where the book gives it", async () => {

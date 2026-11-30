@@ -43,8 +43,9 @@ const BACK_TEXT = /^(?:go to note reference in text|back to (?:the )?(?:text|not
 /** Marks a note's link back to its mark, removed with the note's number; and a page its notes were taken from. */
 const BACK = "data-ore-back";
 const EMPTIED = "data-ore-notes-taken";
-/** A note mark's words: a number, or one of the marks books use for a few notes. */
-const MARK = /^\[?(?:\d{1,3}|[*†‡§])\]?$/;
+/** A note mark's words: a number, a letter or two (Project Gutenberg's [A], F-new-lettered-notes), or one of the marks
+ *  books use for a few notes. A letter is safe beside the other checks: the note must link back to this very mark. */
+const MARK = /^\[?(?:\d{1,3}|[A-Za-z]{1,2}|[*†‡§])\]?$/;
 
 /** The note a numbered link points at, when the book marks neither as a note (Calibre's and Kindle's conversions):
  *  the note links back to the mark, whose id sits on the link, on the <sup> or <span> around it, or on an empty
