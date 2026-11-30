@@ -1328,9 +1328,9 @@ journey("phone: the every-control sweep sees a small tap, a field that zooms, an
   await page.evaluate(() => addEventListener("click", (e) => (e.preventDefault(), e.stopPropagation()), { capture: true, once: true }));
   await tap(page, page.locator("#sw-lift"));
   await Bun.sleep(1300);
-  const seen = await page.evaluate(() => {
-    const w = window as unknown as { __controlsCheck: () => string[]; __controls: Map<string, string> };
-    const found = w.__controlsCheck().filter((f) => /“(x|zoom|hidden|dead|lift)”|button in page|div in page/.test(f));
+  const seen = await page.evaluate(async () => {
+    const w = window as unknown as { __controlsCheck: () => Promise<string[]>; __controls: Map<string, string> };
+    const found = (await w.__controlsCheck()).filter((f) => /“(x|zoom|hidden|dead|lift)”|button in page|div in page/.test(f));
     document.querySelector<HTMLElement>(".phone-app button")?.focus(); // focus goes back to the app before its holder leaves
     document.querySelector("#sw-host")!.remove();
     for (const k of [...w.__controls.keys()]) if (found.some((f) => f.startsWith(k))) w.__controls.delete(k);
@@ -1341,3 +1341,41 @@ journey("phone: the every-control sweep sees a small tap, a field that zooms, an
   const lift = seen.find((f) => f.includes("“lift”"));
   if (lift) throw new Error(`the sweep called the lift after a hold a press: ${lift}`);
 }, "phone");
+
+journey("every-control sweep: a control cut by the side of the screen only for a moment (a slide's last frames) is no finding, under a faked clock and at the last check too; one left cut is (F951)", async (page) => {
+  // Twice on CI the sweep caught Review in the last frames of its slide over Today and called their buttons cut. Cut
+  // for a moment is on its way somewhere; a bug is a control still cut once a slide would have ended. The review
+  // journeys fake the clock, which fires the page's own timers early, so the clock is faked here too.
+  await page.clock.install();
+  await page.reload();
+  await page.locator(".phone-app").waitFor();
+  const put = (name: string, top: number) => page.evaluate(([name, top]) => {
+    const b = document.createElement("button");
+    b.textContent = name;
+    b.style.cssText = `position: fixed; left: -60px; top: ${top}px; width: 120px; height: 48px; z-index: 99999`;
+    document.body.appendChild(b);
+  }, [name, top] as const);
+  const home = (name: string) => page.evaluate((name) => [...document.querySelectorAll("button")].find((b) => b.textContent === name)!.style.left = "20px", name);
+  await put("probe moving in", 300);
+  await put("probe left cut", 400);
+  // Seen cut, then a jump of the clock (as the review journeys make) while it is still on its way.
+  await Bun.sleep(250);
+  await page.clock.fastForward("00:02");
+  await home("probe moving in");
+  // One cut as the journey's last check starts, home just after.
+  await put("probe at the end", 500);
+  const seen = await page.evaluate(async () => {
+    const w = window as unknown as { __controlsCheck: () => Promise<string[]>; __controls: Map<string, string> };
+    const last = w.__controlsCheck();
+    // 100 ms on real time (the page's timers are the faked clock's).
+    await document.documentElement.appendChild(document.createElement("i")).animate([{ opacity: 0 }, { opacity: 0 }], 100).finished;
+    [...document.querySelectorAll("button")].find((b) => b.textContent === "probe at the end")!.style.left = "20px";
+    const found = (await last).filter((f) => f.includes("probe "));
+    for (const k of [...w.__controls.keys()]) if (k.includes("probe ")) w.__controls.delete(k);
+    for (const b of document.querySelectorAll("button")) if (b.textContent?.startsWith("probe ")) b.remove();
+    return found.join("; ");
+  });
+  for (const brief of ["probe moving in", "probe at the end"]) if (seen.includes(brief)) throw new Error(`a button cut only on its way into place was a finding: ${seen}`);
+  if (!seen.includes("probe left cut")) throw new Error(`a button left cut by the screen was no finding: ${seen || "none"}`);
+}, "phone");
+
