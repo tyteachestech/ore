@@ -163,7 +163,7 @@ export function Collected({ anns, ready, rectOf, onOpen, fit = "all" }: Props) {
 /** The side panel's Collected tab (Tyler, 2026-10-29): his cards, then his questions, then his keeps, each
  *  a collapsible group in reading order. A row opens its passage; + on Cards adds one where he is ("Card
  *  here"): a line he types, drafted from the whole source. */
-export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk, takeAddFocus, onAdd, onJump, onAsk, questions, actions, filter }: {
+export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk, takeAddFocus, onAdd, onJump, onAsk, questions, actions, filter, unfold }: {
   anns: Annotation[];
   /** A video source: the time each highlight is spoken, for the row's right edge. */
   timeOf?: (a: Annotation) => string | null;
@@ -185,6 +185,8 @@ export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk,
   /** What the tab's filter holds (D219): only the rows whose passage, note or key point match, every group
    *  open, a group with none hidden. */
   filter?: string;
+  /** The count he pressed in the top bar: its group opens, since one click opens what it shows (`n` bumps per press). */
+  unfold?: { group: string; n: number } | null;
 }) {
   // A row's passage as the page shows it, worked out once per passage, not on every render.
   const shownText = useRef(new Map<string, string>());
@@ -201,6 +203,17 @@ export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk,
       save("ore.collected.shut", [...next].join(","));
       return next;
     });
+  // Opens, never toggles: run twice (React's strict mode), a toggle would fold it again.
+  useEffect(() => {
+    if (!unfold) return;
+    setShut((cur) => {
+      if (!cur.has(unfold.group)) return cur;
+      const next = new Set(cur);
+      next.delete(unfold.group);
+      save("ore.collected.shut", [...next].join(","));
+      return next;
+    });
+  }, [unfold?.n]); // eslint-disable-line react-hooks/exhaustive-deps
   const find = filter?.trim() ?? "";
   // Filtered, rows keep reading order: a passage has no title to rank by.
   const sorted = [...anns]

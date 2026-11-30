@@ -892,6 +892,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const veining = useRef(new Set<Range>());
   /** "Card here" open in the Collected tab: a line he is typing, anchored where he is. */
   const [adding, setAdding] = useState<string | null>(null);
+  /** The group whose count he pressed in the top bar: Collected opens with it unfolded (F-new-highlights-count-folded). */
+  const [openGroup, setOpenGroup] = useState<{ group: string; n: number } | null>(null);
   /** Where Card here was opened: the source offset his line is anchored at. */
   const hereAt = useRef<number | null>(null);
   // The line he was typing comes back after a relaunch (for a day, `kept`), anchored where it was, into the place he
@@ -3877,8 +3879,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       anns={anns}
       ready={ready}
       rectOf={(id) => rangeOf(id)?.getBoundingClientRect()}
-      onOpen={() => {
+      onOpen={(intent) => {
         if (popup) closePopup();
+        setOpenGroup((u) => ({ group: intent, n: (u?.n ?? 0) + 1 }));
         p.onShowSide("questions", true);
       }}
       fit={fit}
@@ -4561,6 +4564,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
                 onAsk={() => setAsk((n) => n + 1)}
                 actions={highlightActions}
                 filter={sideFilter}
+                unfold={openGroup}
                 questions={
                   <QuestionsPanel
                     item={doc.id}
