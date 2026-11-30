@@ -1651,9 +1651,22 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       toThird(jump);
       paint("hl-active", [jump], MARKS);
       jumpMark.current = { range: jump, tick: drawnTick, ready };
+      toMoment.current = { at: p.jumpTo!, range: jump };
     }
   }, [ready, drawnTick, anns, body, popup?.id, hidden, writing, noteOver, repaint, p.jumpTo]);
   useEffect(() => () => unpaintAll(), []);
+  // In something that plays, the player goes to the passage's moment too, paused: Play then starts at the words an
+  // exercise or a citation sent him to, not where he last listened (real-use round 4). Once per jump, when the
+  // word times and the player are both there (they come after the text).
+  const toMoment = useRef<{ at: string; range: Range } | null>(null);
+  useEffect(() => {
+    const m = toMoment.current;
+    if (!m || !words || !idx.current || !player.ready) return;
+    toMoment.current = null;
+    if (m.at !== p.jumpTo) return;
+    const w = wordAtOffset(words, skeletonOffset(idx.current, m.range.startContainer, m.range.startOffset));
+    if (w >= 0) player.seek(words.time[w]!);
+  }, [words, player.ready, p.jumpTo, drawnTick, ready]);
   // A ⌘K match in a highlight or its note: land on it with its popup open, once its range is painted.
   const landed = useRef<string | undefined>(undefined);
   useEffect(() => {

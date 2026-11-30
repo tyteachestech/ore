@@ -783,8 +783,9 @@ journey("review: Enter activates the focused button (Again, Edit exercise, Open 
   const undo = page.getByRole("button", { name: "Undo last rating" });
   await undo.click();
   await until("the card is back", async () => (await q.isVisible()) && (await q.innerText()) === card);
-  await typeFact(page);
+  // As he answered it, to rate again: never a blank field to type and check a second time (F-new-undo-keeps-answer).
   await good.waitFor();
+  if (await page.getByLabel("Your answer").isVisible()) throw new Error("Undo brought the exercise back unanswered");
   await page.waitForTimeout(350);
   await page.locator(".review").focus();
   await page.keyboard.press("Enter");

@@ -1,6 +1,6 @@
 import { join } from "node:path";
-import { copyFileSync, writeFileSync } from "node:fs";
-import { AGENTS, FIXTURES, highlightMenu, journey, openSource, ore, select, settled, TESTING, until } from "../harness";
+import { copyFileSync, rmSync, writeFileSync } from "node:fs";
+import { AGENTS, FIXTURES, highlightMenu, journey, LIB, openSource, ore, reveal, select, settled, TESTING, until } from "../harness";
 
 // F129
 journey("highlight popup: on a recording, each type's name stays on one line, and Play from here is on the highlight's right-click menu", async (page) => {
@@ -496,5 +496,50 @@ journey("Add audiobook… is its own step: ⌘Z takes the audiobook away, never 
     await page.unroute(/\/ore$/);
     await page.evaluate(() => void delete (window as unknown as { __ORE_PICK?: string }).__ORE_PICK);
     await ore("audiobook", book.id, "--remove").catch(() => {});
+  }
+});
+
+journey("a recording whose file can't be read says so with Try again, and it plays once the file is back (F-new-recording-no-retry)", async (page) => {
+  // The file fails outright (a drive asleep, a sync still bringing it), unlike the stalled one above.
+  await page.route(/\/file\?p=.*\.wav/, (route) => route.abort());
+  await openSource(page, "Lecture 4");
+  const player = page.locator(".player.audio");
+  await player.getByText("This recording won’t play here. Its transcript is below.").waitFor({ timeout: 20_000 });
+  await page.unroute(/\/file\?p=.*\.wav/);
+  await player.getByRole("button", { name: "Try again" }).click();
+  await until("the recording loads and its length shows", async () => (await player.locator(".time").innerText()).includes("1:00"));
+  if (await player.locator(".video-error").count()) throw new Error("a message stayed once the recording loaded");
+});
+
+journey("Open in source on an exercise from a recording puts the player at the passage's moment, not where he last listened (F-new-open-in-source-seek)", async (page) => {
+  const { id } = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title.startsWith("Lecture 4"))!;
+  const { annotations: anns } = (await ore("show", id, "--annotations")) as { annotations: { id: string; exact: string }[] };
+  const ann = anns.find((a) => a.exact === "the memory gets stronger")!;
+  // An exercise on the highlight spoken at about 0:15.
+  const card = join(LIB, "cards", "01M8Q9ZZZZZZZZZZZZZZZZZZZ1.md");
+  writeFileSync(card, `---\nid: 01M8Q9ZZZZZZZZZZZZZZZZZZZ1\nkind: card\nitem: ${id}\nannotation: ${ann.id}\nskills:\n  - learning\ntopics: []\ncontent_type: fact\nstate: live\ncreated: 2026-11-01T00:00:00.000Z\n---\nWhat happens to a memory each time it is pulled out?\n---\nIt gets stronger.\n`);
+  try {
+    await openSource(page, "Lecture 4");
+    const player = page.locator(".player.audio");
+    await until("its length is read from the file", async () => (await player.locator(".time").innerText()).includes("1:00"));
+    // He last listened further on.
+    await page.locator(".doc .ts").filter({ hasText: "00:30" }).click();
+    await until("the stamp seeks the recording", async () => /^0:3\d/.test((await player.locator(".time").innerText()).trim()));
+    await page.mouse.click(5, 300);
+    await page.keyboard.press("Space");
+    await until("Space pauses it", async () => (await player.getByRole("button", { name: "Play", exact: true }).count()) === 1);
+    await page.getByRole("button", { name: "Source actions" }).click();
+    await page.getByRole("menuitem", { name: "Review this source" }).click();
+    await page.locator(".review-q").waitFor();
+    await reveal(page);
+    await page.getByRole("button", { name: /Open in source/ }).click();
+    await page.locator(".doc-head").waitFor();
+    await until("the player is at the passage's moment", async () => /^0:1\d/.test((await player.locator(".time").innerText()).trim()), 6000);
+    if (await player.getByRole("button", { name: "Pause" }).count()) throw new Error("it started playing by itself");
+    await page.keyboard.press("Escape");
+    await page.locator(".review").waitFor();
+    await page.keyboard.press("Escape");
+  } finally {
+    rmSync(card, { force: true });
   }
 });

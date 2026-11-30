@@ -535,7 +535,11 @@ export function VideoPlayer({ player, title, onFinish, onOpen, audio = false, bo
             <button onClick={player.retry}>Try again</button>
           </div>
         ) : player.error !== null ? (
-          <div className="video-error">{owed ? "This episode won’t play here. Its transcript is on its way." : book ? "This audiobook won’t play here." : "This recording won’t play here. Its transcript is below."}</div>
+          <div className="video-error">
+            {owed ? "This episode won’t play here. Its transcript is on its way." : book ? "This audiobook won’t play here." : "This recording won’t play here. Its transcript is below."}
+            {/* A file that could not be read just now (a drive asleep, a sync still bringing it) may read the next time. */}
+            <button onClick={player.retry}>Try again</button>
+          </div>
         ) : (
           loading && <div className="video-error"><Working stage="read" label={book ? "Loading the audiobook…" : "Loading the recording…"} /></div>
         )
