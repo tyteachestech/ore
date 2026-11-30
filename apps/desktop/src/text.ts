@@ -151,7 +151,9 @@ function movedTo(body: string, q: Quote): number {
   return best;
 }
 
-export function rangeFor(idx: TextIndex, src: Skeleton, body: string, q: Quote): Range | null {
+/** `span`: the stretch of the body `idx` is the text of, when it is one slab's and not the whole text's (a long
+ *  text still being drawn, slabs.ts). */
+export function rangeFor(idx: TextIndex, src: Skeleton, body: string, q: Quote, span?: readonly [number, number]): Range | null {
   let needle: string;
   let pre: string;
   let suf: string;
@@ -173,7 +175,8 @@ export function rangeFor(idx: TextIndex, src: Skeleton, body: string, q: Quote):
     suf = sourceSkeleton(q.suffix).chars;
   }
   if (!needle) return null;
-  const hint = ((start >= 0 ? start : q.start) / Math.max(1, body.length)) * idx.chars.length;
+  const [from, to] = span ?? [0, body.length];
+  const hint = (((start >= 0 ? start : q.start) - from) / Math.max(1, to - from)) * idx.chars.length;
   const h = find(idx.chars, pre, needle, suf, hint);
   if (h === null) return null;
   const last = h + needle.length - 1;
