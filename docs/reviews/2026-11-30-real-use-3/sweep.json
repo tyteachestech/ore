@@ -1,0 +1,34 @@
+{
+ "testers": [
+  {
+   "name": "keyboarder",
+   "seed": "big"
+  },
+  {
+   "name": "highlighter",
+   "seed": "big"
+  },
+  {
+   "name": "finisher",
+   "seed": "seed"
+  },
+  {
+   "name": "searcher",
+   "seed": "big"
+  },
+  {
+   "name": "organizer",
+   "seed": "seed"
+  },
+  {
+   "name": "breaker",
+   "seed": "seed"
+  }
+ ],
+ "bridge": {
+  "ORE_MOCK_REAL_AI": "1",
+  "ORE_MOCK_ENRICH": "1",
+  "ORE_AI": "codex",
+  "ORE_BRIDGE_PAGE_CLOCK": "1"
+ }
+}
