@@ -240,7 +240,7 @@ export function tutorPassages(lib: Library, query: string, focus: TutorFocus = {
         here.push(...all());
         continue;
       }
-      // Too long to send whole (D-new-section-whole): the section on his screen goes whole, in order, since "explain this part"
+      // Too long to send whole (D378): the section on his screen goes whole, in order, since "explain this part"
       // shares no words with it; one too long itself goes as the stretch around his place. His words still bring
       // the other parts of the source they name.
       const sec = id === focus.item && focus.at?.trim() ? sectionAt(it.body, focus.at, focus.near) : null;
