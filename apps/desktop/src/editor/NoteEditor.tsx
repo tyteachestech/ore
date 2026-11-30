@@ -591,16 +591,17 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
   };
   /** A diagram renamed in its editor: the note's link follows, and saves with the note. It is one step
    *  of the note's ⌘Z, which renames the file back with it (followRenames). */
-  const renamedDiagram = (from: string, to: string) => {
+  const renamedDiagram = (from: string, to: string): boolean => {
     const v = view();
-    if (!v) return;
+    if (!v) return false;
     let tr = v.state.tr;
     v.state.doc.descendants((n, pos) => {
       if (n.type.name === "image" && n.attrs.src === `diagrams/${from}.excalidraw`) tr = tr.setNodeMarkup(pos, undefined, { ...n.attrs, src: `diagrams/${to}.excalidraw` });
     });
-    if (!tr.docChanged) return;
+    if (!tr.docChanged) return false;
     live.current.renames.add(`${from} ${to}`).add(`${to} ${from}`);
     v.dispatch(closeHistory(tr));
+    return true;
   };
   live.current.p = p;
   live.current.rowsFor = rowsFor;

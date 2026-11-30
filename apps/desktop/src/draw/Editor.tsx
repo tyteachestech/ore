@@ -31,6 +31,12 @@ type View = { x: number; y: number; zoom: number };
 type Editing = { id: string; kind: "label" | "text"; then?: string; from?: string; fresh?: boolean };
 type Files = Record<string, { dataURL?: string; mimeType?: string; id?: string; created?: number }>;
 type Step = { els: El[]; sel: string[] };
+
+/** Each drawing's undo steps since the app opened, kept when its sheet closes (D82: a change can be taken back
+ *  until relaunch; he closes a drawing to check the source and changes his mind). `ids` is the drawing as it was
+ *  left: opened again as something else (another device, a failed save), the steps no longer fit and are dropped. */
+const histories = new Map<string, { past: Step[]; future: Step[]; ids: string }>();
+const idsOf = (els: El[]) => els.map((e) => e.id).sort().join(" ");
 type Gesture =
   | { kind: "move"; start: Pt; before: El[]; ids: Set<string>; box: Box; others: Box[]; dx: number; dy: number; pick?: string[] }
   | { kind: "marquee"; start: Pt; end: Pt; add: string[] }
@@ -127,7 +133,9 @@ function handlesOf(sel: El[], zoom: number): { box: Box; angle: number; at: { h:
   };
 }
 
-export default function Editor({ initial, files: initialFiles, name, notify, onChange, onDone, onLink, expand }: {
+export default function Editor({ initial, files: initialFiles, name, history, notify, onChange, onDone, onLink, expand }: {
+  /** Names this drawing among the app's (its note and its name): its undo steps outlive the sheet under it. */
+  history?: string;
   onLink: (href: string) => void;
   initial: El[];
   files: Files;
@@ -180,6 +188,11 @@ export default function Editor({ initial, files: initialFiles, name, notify, onC
   // Each step keeps the scene and what was selected, so undo brings a deleted box back selected and
   // a run of moves back on the shapes it moved (Excalidraw, Figma).
   const hist = useRef<{ past: Step[]; future: Step[] }>({ past: [], future: [] });
+  useState(() => {
+    const was = history ? histories.get(history) : undefined;
+    if (was && was.ids === idsOf(initial)) hist.current = { past: was.past, future: was.future };
+  });
+  useEffect(() => () => void (history && histories.set(history, { ...hist.current, ids: idsOf(live.current.els) })), [history]);
   const nudging = useRef<string | null>(null); // the selection a run of arrow-key nudges is moving, one undo step
   const live = useRef({ els, sel, view, files, editing, draft, style });
   live.current = { els, sel, view, files, editing, draft, style };
@@ -827,32 +840,40 @@ export default function Editor({ initial, files: initialFiles, name, notify, onC
 
   // ---------- clipboard ----------
   useEffect(() => {
-    const busy = () => document.activeElement !== root.current;
+    // Heard first, on the way down, and stopped here: WebKit sends a clipboard event to where the selection is,
+    // which is still the note the drawing was opened from, and the note would paste the copied boxes as text
+    // (real-use round 4). A field of the drawing's own (a label, its name) keeps its copy and paste.
+    const busy = (e: ClipboardEvent) => {
+      if (document.activeElement === root.current) return (e.stopPropagation(), false);
+      const sheet = root.current?.closest("[role=dialog]") ?? root.current;
+      if (e.target instanceof Node && !sheet?.contains(e.target)) (e.stopPropagation(), e.preventDefault());
+      return true;
+    };
     const onCopy = (e: ClipboardEvent) => {
-      if (busy() || !live.current.sel.length) return;
+      if (busy(e) || !live.current.sel.length) return;
       e.preventDefault();
       e.clipboardData?.setData("text/plain", copyData());
     };
     const onCut = (e: ClipboardEvent) => {
-      if (busy() || !live.current.sel.length) return;
+      if (busy(e) || !live.current.sel.length) return;
       e.preventDefault();
       e.clipboardData?.setData("text/plain", copyData());
       apply(remove(live.current.els, new Set(live.current.sel)), []);
     };
     const onPaste = (e: ClipboardEvent) => {
-      if (busy()) return;
+      if (busy(e)) return;
       e.preventDefault();
       const file = [...(e.clipboardData?.files ?? [])].find((f) => f.type.startsWith("image/"));
       if (file) return pasteImage(file);
       pasteData(e.clipboardData?.getData("text/plain") ?? "");
     };
-    document.addEventListener("copy", onCopy);
-    document.addEventListener("cut", onCut);
-    document.addEventListener("paste", onPaste);
+    document.addEventListener("copy", onCopy, true);
+    document.addEventListener("cut", onCut, true);
+    document.addEventListener("paste", onPaste, true);
     return () => {
-      document.removeEventListener("copy", onCopy);
-      document.removeEventListener("cut", onCut);
-      document.removeEventListener("paste", onPaste);
+      document.removeEventListener("copy", onCopy, true);
+      document.removeEventListener("cut", onCut, true);
+      document.removeEventListener("paste", onPaste, true);
     };
   });
 

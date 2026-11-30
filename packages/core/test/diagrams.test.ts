@@ -35,6 +35,19 @@ describe("diagrams in My notes (D40)", () => {
     expect(getNotes(lib, item.meta.id).text.match(/diagram-1\.excalidraw/g)).toHaveLength(1);
   });
 
+  // Real-use round 4, drawer: renamed, Done, and the note's panel switched away: the file had the new name and the
+  // note's file the old link, so the drawing showed as empty.
+  test("link with the name it had points the note's old link at the renamed file, once", async () => {
+    const lib = await tempLibrary();
+    const { item } = await addSnippet(lib, { text: "x" });
+    await setDiagram(lib, item.meta.id, "diagram-1", scene(2));
+    await setNotes(lib, item.meta.id, "Before.\n\n![Diagram](diagrams/diagram-1.excalidraw)\n\nAfter.\n");
+    await renameDiagram(lib, item.meta.id, "diagram-1", "map");
+    const r = await linkDiagram(lib, item.meta.id, "map", "diagram-1");
+    expect(r.text).toBe("Before.\n\n![Diagram](diagrams/map.excalidraw)\n\nAfter.\n");
+    expect((await linkDiagram(lib, item.meta.id, "map", "diagram-1")).text).toBe(r.text);
+  });
+
   test("an undone rename moves the file back onto the name the note links again", async () => {
     const lib = await tempLibrary();
     const { item } = await addSnippet(lib, { text: "x" });

@@ -1956,3 +1956,129 @@ journey("source note: words whose save failed are still there after the app is o
     await ore("notes", item, `--set=${was}`);
   }
 });
+
+journey("diagram: a new one renamed, closed and its note's panel left at once keeps its link on the renamed file (F-new-rename-panel-strand)", async (page) => {
+  await openDone(page, "The Story Spine");
+  const item = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === "The Story Spine")!.id;
+  // The rename is slow, as on a busy Mac: Done and the panel's tab come before it lands.
+  await page.route(/\/ore$/, async (route) => {
+    const args = JSON.parse(route.request().postData() ?? "{}").args as string[] | undefined;
+    if (args?.[0] === "diagram" && args.includes("--rename")) await new Promise((ok) => setTimeout(ok, 1500));
+    await route.fallback();
+  });
+  try {
+    await drawNew(page);
+    await page.locator(".diagram-name").fill("left-at-once");
+    await page.keyboard.press("Enter");
+    await page.getByRole("tab", { name: "Collected" }).dispatchEvent("mousedown");
+    await until("the drawing goes with its note", async () => (await page.locator(".diagram").count()) === 0);
+    await Bun.sleep(4000);
+  } finally {
+    await page.unroute(/\/ore$/);
+  }
+  const note = ((await ore("notes", item)) as { text: string }).text;
+  if (!note.includes("diagrams/left-at-once.excalidraw")) throw new Error(`the note's file should link the renamed drawing: ${note.slice(-300)}`);
+  await page.reload();
+  await openDone(page, "The Story Spine");
+  await page.getByRole("tab", { name: "Source note" }).click();
+  const board = page.locator('.note-editor .note-diagram[aria-label="Diagram left-at-once, click to edit"]');
+  await until("after a reload the note shows the drawing under its new name", async () => (await board.locator(".note-diagram-view > svg").count()) === 1, 6000);
+});
+
+journey("diagram: a paste while a drawing is open goes into the drawing only, never into the note under it (F-new-diagram-paste-into-note)", async (page) => {
+  await openDone(page, "The Story Spine");
+  const item = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === "The Story Spine")!.id;
+  await drawNew(page);
+  const draw = page.locator(".diagram .draw");
+  await draw.focus();
+  const name = await page.locator(".diagram-name").inputValue();
+  const copied = await page.evaluate(() => {
+    const dt = new DataTransfer();
+    document.querySelector(".diagram .draw")!.dispatchEvent(new ClipboardEvent("copy", { clipboardData: dt, bubbles: true, cancelable: true }));
+    return dt.getData("text/plain");
+  });
+  if (!copied.includes("excalidraw/clipboard")) throw new Error(`the copy holds no box: ${copied.slice(0, 120)}`);
+  // WebKit sends a paste to where the selection is, and that is still the note he opened the drawing from.
+  await page.locator(".note-editor .ProseMirror").first().evaluate((el, text) => {
+    const dt = new DataTransfer();
+    dt.setData("text/plain", text);
+    el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
+  }, copied);
+  await page.locator(".diagram-done").click();
+  await until("Done closes it", async () => (await page.locator(".diagram").count()) === 0);
+  await Bun.sleep(1500); // the note saves
+  const note = ((await ore("notes", item)) as { text: string }).text;
+  if (note.includes("excalidraw/clipboard")) throw new Error("the copied boxes were written into the note as text");
+  const boxes = ((await ore("diagram", item, name)) as { scene: { elements: { type: string }[] } }).scene.elements.filter((e) => e.type === "rectangle").length;
+  if (boxes !== 2) throw new Error(`the drawing should hold the box and its pasted copy, has ${boxes}`);
+});
+
+journey("diagram: boxes whose save failed are still in the drawing after the app is opened again, and are saved then (F-new-diagram-draft-reload)", async (page) => {
+  type W = { __ORE_FAIL?: object };
+  await openDone(page, "The Story Spine");
+  const item = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === "The Story Spine")!.id;
+  await drawNew(page);
+  const name = await page.locator(".diagram-name").inputValue();
+  await page.locator(".diagram-done").click();
+  await until("Done closes it", async () => (await page.locator(".diagram").count()) === 0);
+  const board = page.locator(`.note-editor .note-diagram[aria-label="Diagram ${name}, click to edit"]`);
+  await until("the note shows it", async () => (await board.locator(".note-diagram-view > svg").count()) === 1, 6000);
+  await Bun.sleep(1500); // the note saves
+  const boxes = async () => ((await ore("diagram", item, name)) as { scene: { elements: { type: string }[] } }).scene.elements.filter((e) => e.type === "rectangle").length;
+  // He comes back to it and the disk is full: the second box is not saved, and the app is quit before Retry.
+  await board.click();
+  const sheet = page.locator(".diagram");
+  await sheet.waitFor();
+  await page.evaluate(() => void ((window as unknown as W).__ORE_FAIL = { diagram: "The disk is full." }));
+  const canvas = (await sheet.locator(".draw").boundingBox())!;
+  await sheet.locator(".draw").focus();
+  await page.keyboard.press("r");
+  await page.mouse.move(canvas.x + 260, canvas.y + 240);
+  await page.mouse.down();
+  await page.mouse.move(canvas.x + 380, canvas.y + 320, { steps: 5 });
+  await page.mouse.up();
+  await sheet.locator(".diagram-failed").waitFor({ timeout: 6000 });
+  if ((await boxes()) !== 1) throw new Error("the failed save should have written nothing");
+  await page.reload(); // the fault goes with the page
+  await openDone(page, "The Story Spine");
+  await board.click();
+  await sheet.waitFor();
+  await until("the box is saved now", async () => (await boxes()) === 2, 8000);
+  await page.locator(".diagram-done").click();
+  await until("Done closes it", async () => (await page.locator(".diagram").count()) === 0);
+  await page.reload();
+  if ((await boxes()) !== 2) throw new Error("the drawing should keep both boxes");
+});
+
+journey("diagram: Done says Saving while a slow save lands, and a drawing opened again still undoes what was drawn before it closed (F-new-diagram-done-saving, F-new-diagram-undo-after-close)", async (page) => {
+  type W = { __ORE_SLOW?: object };
+  await openDone(page, "The Story Spine");
+  const item = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === "The Story Spine")!.id;
+  await drawNew(page);
+  const name = await page.locator(".diagram-name").inputValue();
+  const sheet = page.locator(".diagram");
+  await Bun.sleep(1600); // the first save
+  const canvas = (await sheet.locator(".draw").boundingBox())!;
+  await sheet.locator(".draw").focus();
+  await page.keyboard.press("r");
+  await page.mouse.move(canvas.x + 260, canvas.y + 240);
+  await page.mouse.down();
+  await page.mouse.move(canvas.x + 380, canvas.y + 320, { steps: 5 });
+  await page.mouse.up();
+  await page.evaluate(() => void ((window as unknown as W).__ORE_SLOW = { diagram: 2500 }));
+  await page.locator(".diagram-done").click();
+  await until("Done says it is saving", async () => /Saving/.test((await page.locator(".diagram-done").textContent().catch(() => "")) ?? ""), 1500);
+  await until("then it closes", async () => (await sheet.count()) === 0, 6000);
+  await page.evaluate(() => void ((window as unknown as W).__ORE_SLOW = undefined));
+  const boxes = async () => ((await ore("diagram", item, name)) as { scene: { elements: { type: string }[] } }).scene.elements.filter((e) => e.type === "rectangle").length;
+  if ((await boxes()) !== 2) throw new Error("both boxes should be saved");
+  // He checks the source, changes his mind and opens it again: ⌘Z still takes the second box back.
+  await page.locator(`.note-editor .note-diagram[aria-label="Diagram ${name}, click to edit"]`).click();
+  await sheet.waitFor();
+  await until("Undo is still offered", async () => await sheet.getByRole("button", { name: "Undo" }).isEnabled(), 3000);
+  await sheet.locator(".draw").focus();
+  await page.keyboard.press("Meta+z");
+  await page.locator(".diagram-done").click();
+  await until("Done closes it", async () => (await sheet.count()) === 0, 6000);
+  if ((await boxes()) !== 1) throw new Error(`⌘Z after reopening should take the second box back, the file holds ${await boxes()}`);
+});

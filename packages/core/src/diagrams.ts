@@ -79,12 +79,18 @@ export async function setDiagram(lib: Library, ref: NoteRef, name: string, text:
 
 // Links a saved diagram at the end of its note, unless the note links it already. The app does this when
 // the note it was drawn in closed before the first save came back; the note's next save merges it in.
-export async function linkDiagram(lib: Library, ref: NoteRef, name: string): Promise<NotesResult> {
+// `was`: the name it had before a rename the note's editor was not there to follow: that link now names it.
+export async function linkDiagram(lib: Library, ref: NoteRef, name: string, was?: string): Promise<NotesResult> {
   checkName(name);
   return withLock(paths.lock(lib), () => {
     const note = getNotes(lib, ref);
     if (!existsSync(diagramPath(note.dir, name))) throw new Error(`no diagram named ${name}`);
     if (note.text.includes(`diagrams/${name}.excalidraw`)) return note;
+    if (was && note.text.includes(`diagrams/${checkName(was)}.excalidraw`)) {
+      const text = note.text.split(`diagrams/${was}.excalidraw`).join(`diagrams/${name}.excalidraw`);
+      writeAtomic(join(lib.root, note.path), text);
+      return { ...note, text };
+    }
     const link = `![Diagram](diagrams/${name}.excalidraw)`;
     const text = note.text.trim() ? `${note.text.trimEnd()}\n\n${link}\n` : `${link}\n`;
     writeAtomic(join(lib.root, note.path), text);
