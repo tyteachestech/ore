@@ -17,12 +17,21 @@ type Heading = { el: HTMLElement; level: number; title: string; ghost?: number }
 
 const HEADS = "h1, h2, h3";
 const fromDom = (root: HTMLElement): Heading[] => [...root.querySelectorAll<HTMLElement>(HEADS)].map((el) => ({ el, level: Number(el.tagName[1]), title: el.textContent?.trim() ?? "" }));
-const slabHeads = new WeakMap<HTMLElement, { drawn: boolean; heads: Heading[] }>();
+const slabHeads = new WeakMap<HTMLElement, { key: string; heads: Heading[] }>();
+/** The heading of a drawn slab that a ghost stood for: the one at its count when the words agree, else the first with its words. */
+const realHead = (slab: HTMLElement, h: Heading): HTMLElement => {
+  const heads = [...slab.querySelectorAll<HTMLElement>(HEADS)];
+  const same = (x?: HTMLElement) => x?.textContent?.trim() === h.title;
+  return (same(heads[h.ghost!]) ? heads[h.ghost!] : heads.find(same)) ?? heads[h.ghost!] ?? slab;
+};
+/** The one landing still waiting for its slab to be drawn, per pane: the next jump or a scroll of his own ends it. */
+const landings = new WeakMap<HTMLElement, () => void>();
 /** One slab's headings: from the page once it is drawn, before that from its slice of `text`. */
 function headsOf(slab: HTMLElement, text: string): Heading[] {
   const had = slabHeads.get(slab);
   const now = drawn(slab);
-  if (had && had.drawn === now) return had.heads;
+  const key = `${now}:${slab.dataset.from}:${slab.dataset.to}:${text.length}`;
+  if (had && had.key === key) return had.heads;
   let heads: Heading[];
   if (now) heads = fromDom(slab);
   else {
@@ -34,7 +43,7 @@ function headsOf(slab: HTMLElement, text: string): Heading[] {
       if (m) heads.push({ el: slab, level: m[1]!.length, title: passageText(m[2]!).trim(), ghost: heads.length });
     }
   }
-  slabHeads.set(slab, { drawn: now, heads });
+  slabHeads.set(slab, { key, heads });
   return heads;
 }
 
@@ -117,23 +126,29 @@ function jumpTo(scroll: RefObject<HTMLDivElement | null>, h: Heading, onJump?: (
   };
   const slab = h.el;
   const doc = slab.parentElement;
+  landings.get(el)?.();
   if (h.ghost !== undefined && doc && !drawn(slab)) {
     // Its slab is not drawn yet: to where the slab is, drawn next, and onto the heading itself once it is there.
     ask(slab);
     el.scrollTop += rectOf(slab).top - el.getBoundingClientRect().top - covered - 24;
-    const stop = () => (doc.removeEventListener("slabs", land), clearTimeout(timer));
+    const own = ["wheel", "touchmove", "keydown"] as const;
+    const stop = () => {
+      doc.removeEventListener("slabs", land);
+      for (const e of own) el.removeEventListener(e, stop);
+      clearTimeout(timer);
+      landings.delete(el);
+    };
     const land = () => {
       if (!drawn(slab) || slab.classList.contains("away")) return;
       stop();
-      const heads = [...slab.querySelectorAll<HTMLElement>(HEADS)];
-      to(heads.find((x) => x.textContent?.trim() === h.title) ?? heads[h.ghost!] ?? slab);
+      to(realHead(slab, h));
     };
     const timer = window.setTimeout(stop, 5000);
     doc.addEventListener("slabs", land);
-  } else if (h.ghost !== undefined) {
-    const heads = [...slab.querySelectorAll<HTMLElement>(HEADS)];
-    to(heads.find((x) => x.textContent?.trim() === h.title) ?? heads[h.ghost] ?? slab);
-  } else to(h.el);
+    for (const e of own) el.addEventListener(e, stop, { passive: true });
+    landings.set(el, stop);
+  } else if (h.ghost !== undefined) to(realHead(slab, h));
+  else to(h.el);
   el.focus({ preventScroll: true });
 }
 

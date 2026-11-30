@@ -1460,6 +1460,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (!index) slabIndex.current.set(s, (index = indexText(s)));
     return { index, span: [Number(s.dataset.from) + cut, Number(s.dataset.to) + cut] };
   };
+  const jumpMark = useRef<{ range: Range; tick: number; ready: boolean } | null>(null);
   /** Where he was before a jump made while the text was still being drawn, for the way back once it is whole. */
   const earlyFrom = useRef<ReturnType<typeof placeHeld> | null>(null);
 
@@ -1504,14 +1505,21 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     way.current.put(scrollRef.current.scrollTop, performance.now());
     origin.current = null;
     setBackTo(null);
-    const jumpedTo = earlyFrom.current && docEl.current ? placeHeld(scrollRef.current, docEl.current) : null;
-    if (jumpedTo) {
-      // The jump was made while the text was being drawn: the way back starts from where he was then.
-      earlyFrom.current!.put();
-      way.current.put(scrollRef.current.scrollTop, performance.now());
-      markPlace();
-      jumpedTo.put();
-      earlyFrom.current = null;
+    const before = earlyFrom.current;
+    earlyFrom.current = null;
+    if (before) {
+      // He jumped while the text was being drawn: if he is still away, the way back starts from where he was
+      // then. The page and ⌘[ ⌘] are left as they are.
+      const from = before.top();
+      const here = scrollRef.current.scrollTop;
+      if (Math.abs(here - from) >= scrollRef.current.clientHeight / 2) {
+        const now = performance.now();
+        way.current.put(from, now);
+        way.current.jump(from, now);
+        way.current.scroll(here, now);
+        origin.current = before;
+        setBackTo(way.current.dir(here));
+      }
     } else if (y > 0 && jumps) markPlace();
     // A long text is drawn in slices, and can be ready a second after it opened: a click into the note meanwhile keeps
     // the keys there, or what he types next lands in the source (CI, F396).
@@ -1581,7 +1589,11 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       paint(`hl-${i}`, (closedBook && !reveal) || writing || noteOver ? [] : by[i], MARKS);
     }
     const active = popup && map.get(popup.id);
-    paint("hl-active", active ? [active] : [], MARKS);
+    // The passage a jump marked stays marked when this runs again only because more of a long text was drawn.
+    const m = jumpMark.current;
+    const still = !active && m && jumped.current === p.jumpTo && (m.tick !== drawnTick || m.ready !== ready) ? m.range : null;
+    if (m) jumpMark.current = still ? { range: m.range, tick: drawnTick, ready } : null;
+    paint("hl-active", active ? [active] : still ? [still] : [], MARKS);
     // `q:start:end` is a quote a card points to (D99), not a highlight; a citation adds `:n`, a count, so each
     // click is a new jump. No jump (back or forward) forgets the last, so the same one can go again.
     if (!p.jumpTo) jumped.current = undefined;
@@ -1595,6 +1607,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       markPlace();
       toThird(jump);
       paint("hl-active", [jump], MARKS);
+      jumpMark.current = { range: jump, tick: drawnTick, ready };
     }
   }, [ready, drawnTick, anns, body, popup?.id, hidden, writing, noteOver, repaint, p.jumpTo]);
   useEffect(() => () => unpaintAll(), []);
@@ -2134,6 +2147,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const aimRef = useRef<Aim>({});
 
   function openPopup(id: string, range: Range, note: string, aim: Aim = {}) {
+    // A long text still being drawn has his highlights' tints, but the popup is drawn once it is whole: none is
+    // opened unseen, to take his keys.
+    if (!ready) return;
     if (popup && popup.id !== id) keepNote();
     aimRef.current = aim;
     const at = popupAt(range, aim);

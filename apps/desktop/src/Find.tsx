@@ -216,7 +216,7 @@ export function FindBar({ roots, scope, within, query, near, onQuery, focus, onC
     }
     setFound(rs);
     setAt(i);
-    none.current = !!query && !rs.length;
+    none.current = !!query && !rs.length && drawing();
     if (rs[i]) {
       onJump?.();
       reveal(rs[i]!);
@@ -224,31 +224,31 @@ export function FindBar({ roots, scope, within, query, near, onQuery, focus, onC
   }, [query, near]);
   // Nothing found yet in a long book still being drawn (slabs.ts): the first match to arrive is gone to.
   const none = useRef(false);
+  const drawing = () => !!document.querySelector(".reader-scroll:not([data-whole]) .slab");
 
   // The text changed under it (the note typed in, the book still mounting): count again, same place.
   useEffect(() => {
     if (!within) return;
     let t = 0;
-    let waiting = 0;
     const mo = new MutationObserver((ms) => {
       if (ms.every((m) => (m.target as Element).closest?.(".find-bar") || m.target.parentElement?.closest(".find-bar"))) return;
       // With nothing found yet, a text that keeps changing (a long book being drawn) is still looked through
       // once a second: the count waits for the changes to stop only when he already has a match to read.
-      if (none.current && (waiting ||= performance.now()) && performance.now() - waiting < 1000) return void (t ||= window.setTimeout(count, 1000));
-      if (none.current) return;
+      if (none.current && drawing()) return void (t ||= window.setTimeout(count, 1000));
       clearTimeout(t);
       t = window.setTimeout(count, 120);
     });
     const count = () => {
-      t = waiting = 0;
+      t = 0;
       // The latest `roots`: a tab opened or closed beside it changes what is searched (`scope`).
       const rs = search(rootsRef.current().filter((r): r is HTMLElement => !!r), query);
       setFound(rs);
       setAt((i) => Math.min(i, Math.max(0, rs.length - 1)));
-      if (none.current && rs[0]) {
-        none.current = false;
+      const first = none.current && rs[0];
+      if (rs.length || !drawing()) none.current = false;
+      if (first) {
         onJump?.();
-        reveal(rs[0]);
+        reveal(first);
       }
     };
     // A part shown or hidden (a video's transcript folded open) changes what can be found too (Codex UX sweep 10).
