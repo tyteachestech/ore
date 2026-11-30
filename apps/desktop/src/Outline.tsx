@@ -33,6 +33,9 @@ export const sectionName = (headings: { level: number; title: string }[], curren
 // on screen): the tutor is told it with his message, so "this part" means that part (D294).
 let at = "";
 export const readingAt = () => at;
+// How far down that source he is, 0 to 1: it tells two sections of one name apart ("Summary" in every chapter).
+let near = 0;
+export const readingNear = () => near;
 
 type Place = { scroll: RefObject<HTMLDivElement | null>; doc: HTMLElement | null; ready: boolean; onJump?: () => void };
 
@@ -48,7 +51,8 @@ function useReadingPlace({ scroll, doc, ready }: Place) {
     const update = () => {
       frame = 0;
       const max = el.scrollHeight - el.clientHeight;
-      setProgress(max > 0 ? Math.max(0, Math.min(1, el.scrollTop / max)) : 1); // The rubber band takes scrollTop past both ends on the iPhone.
+      near = max > 0 ? Math.max(0, Math.min(1, el.scrollTop / max)) : 1; // The rubber band takes scrollTop past both ends on the iPhone.
+      setProgress(near);
       const edge = el.getBoundingClientRect().top + READ_LINE;
       let now = -1;
       for (const [i, h] of headings.entries()) {

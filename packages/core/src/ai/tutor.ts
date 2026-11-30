@@ -115,8 +115,9 @@ export function withDiagrams(lib: Library, item: string | undefined, text: strin
 }
 
 /** What the tutor is pointed at: the source he is reading, and the sources and skills he @-mentioned. */
-/** `at`: the heading of the section on his screen in the source he is reading (D294). */
-export interface TutorFocus { item?: string; sources?: string[]; skills?: string[]; at?: string }
+/** `at`: the heading of the section on his screen in the source he is reading (D294). `near`: how far down that
+ *  source he is, 0 to 1, which tells two sections with one name apart ("Summary" in every chapter). */
+export interface TutorFocus { item?: string; sources?: string[]; skills?: string[]; at?: string; near?: number }
 
 /** The source he has open goes to the tutor whole up to this many words (about 20k tokens a turn, D290):
  *  "Summarize this", "What's this about?" and Practice share no words with it, and got its opening alone. */
@@ -192,6 +193,20 @@ export function missedIn(lib: Library, focus: TutorFocus): string[] {
   return cards.filter((c) => last.get(c.meta.id)?.rating === 1).sort((a, b) => last.get(b.meta.id)!.ts.localeCompare(last.get(a.meta.id)!.ts)).slice(0, 5).map((c) => cut(c.question, 240));
 }
 
+/** Where the section under a heading starts and ends in a source's text: from its heading to the next one of its
+ *  level or above, so a chapter takes its subsections with it. Of several with that name, the one nearest `near`
+ *  (0 to 1 down the text), else the first; null when the text has no such heading. */
+export function sectionAt(body: string, at: string, near?: number): { start: number; end: number } | null {
+  // Headings only: a `# comment` inside a code block is not one (blanked, so offsets hold).
+  const text = body.replace(/^(```|~~~)[\s\S]*?^\1.*$/gm, (m) => " ".repeat(m.length));
+  const heads = [...text.matchAll(/^(#{1,6})[ \t]+(.+)$/gm)].map((m) => ({ start: m.index, level: m[1]!.length, title: m[2]!.replace(/\\/g, "").trim() }));
+  const named = heads.filter((h) => h.title === at.trim());
+  if (!named.length) return null;
+  const place = near === undefined ? 0 : near * body.length;
+  const h = near === undefined ? named[0]! : named.reduce((a, b) => (Math.abs(b.start - place) < Math.abs(a.start - place) ? b : a));
+  return { start: h.start, end: heads.find((n) => n.start > h.start && n.level <= h.level)?.start ?? body.length };
+}
+
 const titleWords = (text: string) => text.normalize("NFC").toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim();
 
 /** The open source and sources named by title can go whole, up to the whole-source budget. Longer and
@@ -221,6 +236,21 @@ export function tutorPassages(lib: Library, query: string, focus: TutorFocus = {
         whole = true;
         wholeRoom -= words;
         here.push(...all());
+        continue;
+      }
+      // Too long to send whole (D-new-section-whole): the section on his screen goes whole, in order, since "explain this part"
+      // shares no words with it; one too long itself goes as the stretch around his place. His words still bring
+      // the other parts of the source they name.
+      const sec = id === focus.item && focus.at?.trim() ? sectionAt(it.body, focus.at, focus.near) : null;
+      let inSec = sec ? all().filter((p) => p.start >= sec.start && p.end <= sec.end) : [];
+      if (inSec.reduce((n, p) => n + wordCount(p.text), 0) > WHOLE_WORDS) {
+        const place = (focus.near ?? 0) * it.body.length;
+        let room = WHOLE_WORDS;
+        inSec = [...inSec].sort((a, b) => Math.abs(a.start - place) - Math.abs(b.start - place)).filter((p) => (room -= wordCount(p.text)) >= 0).sort((a, b) => a.start - b.start);
+      }
+      if (inSec.length) {
+        whole = true;
+        here.push(...inSec, ...retrieve(lib, query, each, id).filter((p) => !inSec.some((s) => s.start === p.start)));
         continue;
       }
       let ps = retrieve(lib, query, each, id);
