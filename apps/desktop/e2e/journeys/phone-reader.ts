@@ -513,10 +513,19 @@ journey("phone: Back from a source opened by a link in a skill's note returns to
     await link.waitFor();
   }
   for (const round of [1, 2]) {
-    // The title wraps: the tap goes on its first line, not the gap between the two.
-    const at = await link.evaluate((el) => {
+    // The title wraps: the tap goes on its first line, not the gap between the two. Once the note has stopped
+    // moving: a tap aimed while it still slid in landed beside the link (F1029).
+    const place = () => link.evaluate((el) => {
       const r = el.getClientRects()[0]!;
       return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    });
+    let at = await place();
+    await until("the note has come to rest", async () => {
+      await page.waitForTimeout(120);
+      const now = await place();
+      const still = now.x === at.x && now.y === at.y;
+      at = now;
+      return still;
     });
     await page.touchscreen.tap(at.x, at.y);
     await page.locator(".phone-source").waitFor();

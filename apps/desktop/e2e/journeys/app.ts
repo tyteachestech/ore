@@ -1,6 +1,6 @@
 import { type Locator } from "playwright";
 import { join } from "node:path";
-import { AGENTS, BRIDGE, failNext, foundOnScreen, hasCaret, highlightMenu, inLibrary, isHeld, journey, LIB, openSource, ore, pickWithKeys, release, searchPick, select, settled, startReview, TESTING, textFile, until, typeFact } from "../harness";
+import { AGENTS, BRIDGE, failNext, foundOnScreen, hasCaret, highlightMenu, inLibrary, isHeld, journey, LIB, loaded, openSource, ore, pickWithKeys, release, searchPick, select, settled, startReview, TESTING, textFile, until, typeFact } from "../harness";
 import { MAC_WALK, stepBody } from "../../scripts/nightly-walk";
 
 journey("a sheet opened in the same moment as All sources keeps the keys: the list behind never takes them (F64)", async (page) => {
@@ -949,7 +949,7 @@ journey("⌘K right after launch: a title typed and Enter before the sources are
   await page.addInitScript(() => {
     if (sessionStorage.getItem("f993")) return;
     sessionStorage.setItem("f993", "1");
-    (window as unknown as { __ORE_HOLD: Record<string, string[]> }).__ORE_HOLD = { ls: ["manual", "manual"], search: Array(60).fill("manual") }; // one a keystroke at the slowest
+    (window as unknown as { __ORE_HOLD: Record<string, string[]> }).__ORE_HOLD = { ls: Array(12).fill("manual"), search: Array(60).fill("manual") }; // every list asked for until the journey lets them in (two at launch, more on a slow machine: F1029); a search a keystroke at the slowest
   });
   await page.reload();
   await page.locator(".home-today").waitFor();
@@ -958,7 +958,10 @@ journey("⌘K right after launch: a title typed and Enter before the sources are
   await page.keyboard.press("Enter");
   await page.waitForTimeout(300);
   const asked = await page.getByRole("complementary", { name: "Tutor" }).filter({ hasText: TESTING }).count();
-  await page.evaluate(() => ["ls", "search"].forEach((k) => (window as unknown as { __ORE_RELEASE: (k: string) => void }).__ORE_RELEASE(k)));
+  await page.evaluate(() => {
+    (window as unknown as { __ORE_HOLD: object }).__ORE_HOLD = {};
+    ["ls", "search"].forEach((k) => (window as unknown as { __ORE_RELEASE: (k: string) => void }).__ORE_RELEASE(k));
+  });
   if (asked) throw new Error("Enter asked the tutor about the title, before the sources were in");
   const palette = page.getByRole("dialog", { name: "Command palette" });
   if (!(await palette.count())) throw new Error("Enter closed the palette with nothing to open");
@@ -970,6 +973,7 @@ journey("⌘K right after launch: a title typed and Enter before the sources are
 journey("⌘K: words from a source's text and Enter before the search answers never asks the tutor; the passage opens once it is in (F1007)", async (page) => {
   type W = { __ORE_HOLD: Record<string, string[]>; __ORE_RELEASE: (k: string) => void };
   await page.locator(".home-today").waitFor();
+  await loaded(page); // the sources are in: this one is about the text search alone
   await page.evaluate(() => ((window as unknown as W).__ORE_HOLD = { search: Array(60).fill("manual") }));
   await page.keyboard.press("Meta+k");
   const palette = page.getByRole("dialog", { name: "Command palette" });
