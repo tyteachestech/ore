@@ -1,0 +1,56 @@
+- Day 1 · Setup · The seed has no long book: largest doc.md 4,350 bytes. Importing a labelled original synthetic EPUB through each app; this is a setup limitation, not an Ore finding.
+- Day 1 · 6 Read · The 98-second recording of chapters 1–3 was refused twice as only 49% matching. eSpeak substitution after say produced zero audio; speech quality/matcher cause not established.
+- Day 1 · Setup · Mac bridge ignored page time: request 16:01:48Z, saved rating 15:06:53Z. No date/schedule success claim until later-day checks.
+- Day 3 · 6 Read · Phone immediately after an outline jump: double-tap selected nothing on Days 2 and 3; a later double-tap opened the note in 108/119 ms. Code has a 150-ms post-scroll tap guard and requires whole-book readiness; not promoted as a new bug.
+- Day 2 · 6 Read · Mac early highlight waited 835 ms for its popup while book finished drawing (known F956); the selection was saved. Notes mark opened in 30 ms; dragging across a shut Notes row opened it and saved the passage.
+- Day 4 · 6 Read · Three-part playback: earlier wait probes appeared stuck at 0:30; a 10-second sampled ordinary scrub/play run crossed into part 2 and advanced continuously. No repeatable playback failure established.
+- Day 5 · 6 Read · Tutor Explain this simply failed twice with unexpected reply, 47 ms initial / retry recorded. Prequestions also unavailable and both Mac imports returned enrich: skipped: supplied AI setup does not match prompt, so no AI-quality finding.
+- Day 5 · 5 Close · Final Home still reports 54,903 ms review time accumulated on Nov 30, even with the page on Dec 4. No extra minutes came from reading.
+
+## Additional moments retained from the action trace
+
+These entries were consolidated at the end from `commands.log`, screenshots and `timings.jsonl`. They distinguish action completion from time to first feedback; a completion over 100 ms does not itself prove a silent press.
+
+- Day 1 · Setup · macOS say produced empty audio in this sandbox, including an explicit Samantha attempt. Used eSpeak plus ffmpeg; this changed the voice-quality conditions of the audiobook test. Setup time was not recorded.
+- Day 2 · 6 Read · Phone double-tap immediately after outline navigation did nothing; a later double-tap worked. Needed to read Reader.tsx to learn about whole-book readiness and the 150-ms scroll guard. The screen should make a temporarily unavailable highlight action clear. Known F956 remains relevant.
+- Day 3 · 6 Read · A forced source-note write failure showed Notes not saved after 1,522 ms. Leaving and reopening also hit the deliberately failed read command; clearing the hook and retrying recovered the draft. No confirmed loss.
+- Day 4 · 6 Read · Phone double-tap after outline navigation again needed a retry; the successful attempt took 131 ms. The rejected attempt was not independently timed.
+- Day 4 · 6 Read · Global search for Observation 38.17. returned the source with observation as the search term; used Reader Find for the exact numbered passage (80 ms). This was a detour, not a confirmed search defect.
+- Day 4 · 6 Read · Replacing source-note text with one Cmd+A affected a block, not the whole note. A second Cmd+A selected the whole document. Repaired the test text through the editor; not classified as data loss.
+- Day 5 · 6 Read · Wrong-text replacement was refused again in 1,552 ms. Original three-part audio remained; Remove then Undo restored its player in 48 ms and all three original byte hashes matched.
+- Day 1 · 2 Open · Measured action endpoint: Mac initial open — 1,100 ms. Completion timing; first-feedback latency was not separately sampled.
+- Day 1 · 2 Open · Measured action endpoint: Mac initial open — 452 ms. Completion timing; first-feedback latency was not separately sampled.
+- Day 1 · 3 Review · Measured action endpoint: D1 Review first exercise — 236 ms. Completion timing; first-feedback latency was not separately sampled.
+- Day 1 · 6 Read · Measured action endpoint: D1 import EPUB submit to reader — 831 ms. Completion timing; first-feedback latency was not separately sampled.
+- Day 1 · 6 Read · Measured action endpoint: D1 audiobook retry to refusal — 2,295 ms. Completion timing; first-feedback latency was not separately sampled.
+- Day 1 · 2 Open · Measured action endpoint: D1 iPhone initial open — 1,101 ms. Completion timing; first-feedback latency was not separately sampled.
+- Day 1 · 6 Read · Measured action endpoint: D1 phone type source note 54 chars — 112 ms. Completion timing; first-feedback latency was not separately sampled.
+- Day 1 · 6 Read · Measured action endpoint: D1 iPhone reopen fully visible — 294 ms. Completion timing; first-feedback latency was not separately sampled.
+- Day 2 · 6 Read · Measured action endpoint: D2 Mac long book reopen — 236 ms. Completion timing; first-feedback latency was not separately sampled.
+- Day 2 · 6 Read · Measured action endpoint: D2 import short EPUB — 338 ms. Completion timing; first-feedback latency was not separately sampled.
+- Day 2 · 6 Read · Measured action endpoint: D2 iPhone long book reopen — 323 ms. Completion timing; first-feedback latency was not separately sampled.
+- Day 2 · 6 Read · Measured action endpoint: D2 phone highlight settled lantern paragraph — 108 ms. Completion timing; first-feedback latency was not separately sampled.
+- Day 3 · 6 Read · Measured action endpoint: D3 iPhone book reopen — 651 ms. Completion timing; first-feedback latency was not separately sampled.
+- Day 3 · 6 Read · Measured action endpoint: D3 phone outline jump — 404 ms. Completion timing; first-feedback latency was not separately sampled.
+- Day 3 · 6 Read · Measured action endpoint: D3 phone highlight second try — 119 ms. Completion timing; first-feedback latency was not separately sampled.
+- Day 4 · 6 Read · Measured action endpoint: D4 iPhone book reopen — 645 ms. Completion timing; first-feedback latency was not separately sampled.
+- Day 4 · 6 Read · Measured action endpoint: D4 phone outline jump — 442 ms. Completion timing; first-feedback latency was not separately sampled.
+- Day 4 · 6 Read · Measured action endpoint: D4 phone highlight after book ready — 131 ms. Completion timing; first-feedback latency was not separately sampled.
+- Day 5 · 6 Read · Measured action endpoint: D5 iPhone book reopen at notes — 657 ms. Completion timing; first-feedback latency was not separately sampled.
+- Day 5 · 6 Read · Measured action endpoint: D5 phone outline jump — 413 ms. Completion timing; first-feedback latency was not separately sampled.
+- Day 2 · 6 Read · Measured action endpoint: D2 Mac long book open desktop — 261 ms. Completion timing; first-feedback latency was not separately sampled.
+- Day 2 · 6 Read · Measured action endpoint: D2 Mac highlight while book drawing — 835 ms. Completion timing; first-feedback latency was not separately sampled.
+- Day 2 · 6 Read · Measured action endpoint: D2 short audiobook reopen — 232 ms. Completion timing; first-feedback latency was not separately sampled.
+- Day 2 · 6 Read · Measured action endpoint: D2 audio Play to advancing scrubber — 1,039 ms. Completion timing; first-feedback latency was not separately sampled.
+- Day 2 · 6 Read · Measured action endpoint: D2 Remove audiobook Undo — 329 ms. Completion timing; first-feedback latency was not separately sampled.
+- Day 3 · 3 Review · Measured action endpoint: D3 rate Good to next question — 224 ms. Completion timing; first-feedback latency was not separately sampled.
+- Day 3 · 6 Read · Measured action endpoint: D3 Mac long book reopen at Notes — 241 ms. Completion timing; first-feedback latency was not separately sampled.
+- Day 3 · 6 Read · Measured action endpoint: D3 source note error shown — 1,522 ms. Completion timing; first-feedback latency was not separately sampled.
+- Day 3 · 6 Read · Measured action endpoint: D3 replace audiobook with three parts — 1,874 ms. Completion timing; first-feedback latency was not separately sampled.
+- Day 4 · 6 Read · Measured action endpoint: D4 audiobook reopen at paused reading place — 623 ms. Completion timing; first-feedback latency was not separately sampled.
+- Day 4 · 6 Read · Measured action endpoint: D4 different-text audiobook refused — 1,536 ms. Completion timing; first-feedback latency was not separately sampled.
+- Day 4 · 6 Read · Measured action endpoint: D4 Mac long book reopen — 233 ms. Completion timing; first-feedback latency was not separately sampled.
+- Day 4 · 6 Read · Measured action endpoint: D4 library search hit to reader — 129 ms. Completion timing; first-feedback latency was not separately sampled.
+- Day 5 · 6 Read · Measured action endpoint: D5 Mac long book open visible current passage — 205 ms. Completion timing; first-feedback latency was not separately sampled.
+- Day 5 · 6 Read · Measured action endpoint: D5 tutor retry to error — 118 ms. Completion timing; first-feedback latency was not separately sampled.
+- Day 5 · 6 Read · Measured action endpoint: D5 different-text audiobook refused again — 1,552 ms. Completion timing; first-feedback latency was not separately sampled.
