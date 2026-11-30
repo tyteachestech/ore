@@ -1043,6 +1043,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   // source while it is open) still goes (F317).
   const jumped = useRef<string | undefined>(undefined);
   const scrollTimer = useRef(0);
+  const savePlace = useRef(() => {});
   const body = doc?.body;
   const src = useMemo(() => (body === undefined ? null : sourceSkeleton(body)), [body]);
   // The header already shows the title; drop a leading "# <title>" line from the rendered body. The
@@ -3057,7 +3058,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     }
     if ((words || listen) && !following.current) updateAway();
     clearTimeout(scrollTimer.current);
-    scrollTimer.current = window.setTimeout(() => {
+    savePlace.current = () => {
+      scrollTimer.current = 0;
       const el = scrollRef.current;
       if (!el) return;
       // A long text still being drawn behind what he reads: his place is kept all the same, where it can be told
@@ -3071,8 +3073,16 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       // How far down he is, for Continue reading on Home (D58).
       save(`ore.pos.${p.id}`, (el.scrollTop / Math.max(1, el.scrollHeight - el.clientHeight)).toFixed(3));
       noteReached();
-    }, 150);
+    };
+    scrollTimer.current = window.setTimeout(() => savePlace.current(), 150);
   };
+  // He left inside that wait (a jump, then straight out): the place is saved as he goes, while the text is
+  // still on the page, or he comes back to the place before it.
+  useLayoutEffect(() => () => {
+    if (!scrollTimer.current) return;
+    clearTimeout(scrollTimer.current);
+    savePlace.current();
+  }, [p.id]);
 
   // A press anywhere off the popup closes it and keeps the highlight (Notion, Readwise Reader): in the
   // margins beside the text and around the page too, not only on the page (whose press closes it below).

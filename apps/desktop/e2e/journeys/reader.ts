@@ -1203,3 +1203,29 @@ journey("Reader: keyboard passage selection exposes the named reader and the sel
   await page.keyboard.press("Escape");
   await until("Escape clears the announcement", async () => (await status.textContent()) === "");
 }, "webkit");
+
+journey("reader: leaving a source straight after a jump keeps the place he jumped to, not the one before (F-new-place-fast-exit)", async (page) => {
+  const part = (n: number) => `## Leg ${n}\n\n` + `Leg ${n} says one thing at length, so the source runs long enough to scroll. `.repeat(12);
+  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByLabel("Link, file path or text").fill(`# A quick way out\n\n${Array.from({ length: 40 }, (_, i) => part(i + 1)).join("\n\n")}`);
+  await page.keyboard.press("Enter");
+  await page.locator(".doc").getByText("Leg 1 says one thing").first().waitFor();
+  await page.waitForTimeout(500);
+  const top = () => page.evaluate(() => Math.round(document.querySelector(".reader-scroll")?.scrollTop ?? -1000));
+  // He reads far down and rests there: that place is saved.
+  await page.evaluate(() => { document.querySelector(".reader-scroll")!.scrollTop = 9000; });
+  await page.waitForTimeout(600);
+  // Then he goes back up and leaves at once, inside the wait before a place is saved.
+  const left = await page.evaluate(() => {
+    const el = document.querySelector(".reader-scroll")!;
+    el.scrollTop = 3000;
+    el.dispatchEvent(new Event("scroll"));
+    (Array.from(document.querySelectorAll("button")).find((b) => /^All sources/.test(b.textContent ?? "")) as HTMLElement).click();
+    return 3000;
+  });
+  await page.locator(".doc-head").waitFor({ state: "detached" });
+  await openSource(page, "A quick way out");
+  await until("he comes back to where he left", async () => Math.abs((await top()) - left) < 200).catch(async () => {
+    throw new Error(`he left at ${left} and came back at ${await top()}`);
+  });
+});
