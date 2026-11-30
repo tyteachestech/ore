@@ -265,7 +265,7 @@ export function useToast() {
   // Above the Reader's Back to where you were chip while it is up (Reader.tsx says when): the box is marked only
   // while it holds a toast. Marked whenever the chip came, the empty box was styled again at the chip's first frame,
   // and its :has() rules (styles.css) each search the whole page: a scroll of a 6 MB book stalled on the iPhone
-  // (F-new-chip-toast-restyle).
+  // (F961).
   const chipUp = useRef(false);
   const overChip = () => box.current?.toggleAttribute("data-over-chip", chipUp.current && !!box.current.querySelector(".toast"));
   useEffect(() => {

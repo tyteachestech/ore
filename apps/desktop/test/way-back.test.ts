@@ -162,7 +162,7 @@ test("a page that followed the voice, then scrolled a little by hand, is no trip
   expect(r.w.from).toBeNull();
 });
 
-// F-new-chip-steady-scroll: a wheel nudged every half second (WebKit glides each notch for 200 ms, so the events
+// F959: a wheel nudged every half second (WebKit glides each notch for 200 ms, so the events
 // never stop for 300 ms), a slow drag on the trackpad or a held ↓ is reading, however far it gets.
 test("a slow steady scroll is reading however long it runs, and a flick out of it is still a trip from where the flick began", () => {
   const w = wayBack(() => SCREEN);

@@ -982,7 +982,7 @@ journey("delete skill dialog: ⇧Tab stays in it, Esc closes it, nothing behind 
 });
 
 journey("delete skill: picked before the sources have been read, it waits for them and still asks Keep or Archive", async (page) => {
-  // CI, a slow run (F-new-delete-skill-unread): with no sources read yet it counted none, and deleted at once.
+  // CI, a slow run (F963): with no sources read yet it counted none, and deleted at once.
   const k = (await ore("skills", "add", "Unread yet")) as { id: string };
   const made = (await fetch(`http://localhost:${BRIDGE}/ore`, { method: "POST", body: JSON.stringify({ args: ["add", "--stdin", "--no-enrich", "--skill", k.id], stdin: "# Dovetails\n\nMark the tails first." }) }).then((r) => r.json())) as { id: string };
   const slowLs = async (route: import("playwright").Route) => {

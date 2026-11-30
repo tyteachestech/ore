@@ -333,7 +333,7 @@ journey("feed: a post reads beside the list, J and K step through the posts, and
     const open = page.locator(".feed-col .row.post.open");
     await until("the post opens beside the list, the sidebar folded", async () => (await open.innerText().catch(() => "")).includes(titles[0]!) && (await page.locator(".app.collapsed").count()) === 1);
     // From J until the next post's text has the keys, focus is never nowhere for a painted frame: the post he left
-    // had taken focus, and went with it (F-new-focus-gap-opening).
+    // had taken focus, and went with it (F962).
     await until("the first post's text has the keys", () => page.evaluate(() => document.activeElement?.matches(".feed-read .reader-scroll") ?? false));
     await page.evaluate(() => {
       const w = window as unknown as { __nowhere?: number };

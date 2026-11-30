@@ -2567,7 +2567,7 @@ export function App() {
         />
       )}
       {/* Not before the sources are read: with none counted it has nothing to ask and deletes at once, leaving a
-          skill's only sources in no skill, unasked (F-new-delete-skill-unread). */}
+          skill's only sources in no skill, unasked (F963). */}
       {deleting && items && skills.some((s) => s.id === deleting) && (
         <DeleteSkill
           skill={skillOf(deleting)}

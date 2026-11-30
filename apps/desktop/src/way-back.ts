@@ -9,7 +9,7 @@ const GAP_MS = 300;
 /** One move this many screens long is a trip, not reading. */
 const FAR = 2;
 /** And that far within this long: a move that never stops but goes slower (a wheel nudged as he reads, a slow drag,
- *  a held ↓) is reading, and brought the chip up two screens down the page (F-new-chip-steady-scroll). */
+ *  a held ↓) is reading, and brought the chip up two screens down the page (F959). */
 const FAST_MS = 4000;
 /** Read on this many screens from where he landed, and he is reading there now. */
 const READ_ON = 3;

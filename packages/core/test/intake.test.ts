@@ -1644,7 +1644,7 @@ describe("import coverage: EPUB", () => {
   });
 
   test("EPUB: a one-word chapter title spelled in a Roman numeral's letters (Mix, Vivid, Did) is a title, not a number: its subtitle stays its own heading", async () => {
-    // F-new-roman-word: any run of the letters i v x l c d m read as a chapter's number, so "Mix" over a subtitle
+    // F960: any run of the letters i v x l c d m read as a chapter's number, so "Mix" over a subtitle
     // heading came in as "# Mix. How Colours Meet". Written for Ore.
     const lib = await tempLibrary();
     const xhtml = (body: string) => `<?xml version="1.0" encoding="utf-8"?>\n<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>t</title></head><body>${body}</body></html>`;

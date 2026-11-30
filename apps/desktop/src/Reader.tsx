@@ -1556,7 +1556,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   // Focus left nowhere as this source opens (the one before it held the keys and is gone, as a Feed post's does when
   // the next one's opens) is taken at once: by the opening page, then by the text's page the frame it replaces it.
   // `ready` comes a paint later at best, and on a slow machine keys had no place for a quarter second and more
-  // (F-new-focus-gap-opening). The Mac only: the iPhone opens a source on a page of its own (Collected, a note)
+  // (F962). The Mac only: the iPhone opens a source on a page of its own (Collected, a note)
   // that takes focus itself, and the text under it can't.
   const openingRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {

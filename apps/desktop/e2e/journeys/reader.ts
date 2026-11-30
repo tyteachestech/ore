@@ -547,7 +547,7 @@ journey("reader: after a jump or a long scroll a chip goes back to where he was,
   // Two stops are one trip: the chip goes back to where it started.
   await section(20);
   await chip.waitFor();
-  // The chip's coming leaves the empty toasts box alone (F-new-chip-toast-restyle): it is marked to stand above the chip only while it holds a toast.
+  // The chip's coming leaves the empty toasts box alone (F961): it is marked to stand above the chip only while it holds a toast.
   await page.locator(".toast").first().waitFor({ state: "detached" });
   if (await page.locator(".toasts[data-over-chip]").count()) throw new Error("the toasts' box was marked for the chip with no toast in it");
   await page.evaluate(() => {

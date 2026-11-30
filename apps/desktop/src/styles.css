@@ -603,7 +603,7 @@ body:has(.pick-bar) .toasts, body:has(.pick-bar) .toast { bottom: 68px; }
 /* Back to where you were sits at the foot of the text: a toast goes above it, neither over the other. Marked on
    the toasts' own box and only while a toast shows (Toast.tsx), never by a rule the chip's coming sets off: each
    time the box is styled again, the :has() rules here search the whole page for a bar, and with a 6 MB book open
-   that stalled the scroll that brought the chip up (F-new-chip-toast-restyle). */
+   that stalled the scroll that brought the chip up (F961). */
 body .toasts[data-over-chip] { translate: 0 -42px; }
 body:has(.review:not([hidden]) .review-bar) .toasts { bottom: 78px; }
 body:has(.review:not([hidden]) .review-bar .review-guard) .toasts { bottom: 108px; }
