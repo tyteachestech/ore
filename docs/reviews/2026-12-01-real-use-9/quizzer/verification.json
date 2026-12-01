@@ -1,0 +1,427 @@
+{
+  "ratingResponses": [
+    {
+      "card": "01M8REP9PWJGJVQANGC35GXS3V",
+      "ts": "2026-12-01T16:02:01.291Z",
+      "ok": true
+    },
+    {
+      "card": "01M8REP9PQNSE0ZCSEBJM9JA0N",
+      "ts": "2026-12-01T16:02:01.462Z",
+      "ok": true
+    },
+    {
+      "card": "01M8REP9PQNSE0ZCSEBJM9JA0M",
+      "ts": "2026-12-01T16:02:17.100Z",
+      "ok": true
+    },
+    {
+      "card": "01M8REP9PJ0NQ9NMMPRKCVGF93",
+      "ts": "2026-12-01T21:00:54.199Z",
+      "ok": true
+    },
+    {
+      "card": "01M8REP9PR0V1X3X4NNK8S4FG0",
+      "ts": "2026-12-02T16:01:32.583Z",
+      "ok": true
+    },
+    {
+      "card": "01M8REP9PV650H7MZHVXPPWA80",
+      "ts": "2026-12-02T16:01:51.021Z",
+      "ok": true
+    },
+    {
+      "card": "01M8REP9PXP8X1SXK7EJTS9RSM",
+      "ts": "2026-12-02T16:01:51.287Z",
+      "ok": true
+    },
+    {
+      "card": "01M8REP9PGZ3E3393PERRV6YA3",
+      "ts": "2026-12-02T16:01:51.499Z",
+      "ok": true
+    },
+    {
+      "card": "01M8REP9PR0V1X3X4NNK8S4FG0",
+      "ts": "2026-12-02T16:01:57.640Z",
+      "ok": true
+    },
+    {
+      "card": "01M8REP9PGZ3E3393PERRV6YA4",
+      "ts": "2026-12-02T16:05:16.995Z",
+      "ok": true
+    },
+    {
+      "card": "01M8REP9PPZ0WB8DSNFTQYG528",
+      "ts": "2026-12-02T16:08:17.238Z",
+      "ok": true
+    },
+    {
+      "card": "01M8REP9PFEWWQE0F8PY54MHEA",
+      "ts": "2026-12-02T16:11:17.446Z",
+      "ok": true
+    },
+    {
+      "card": "01M8REP9QFV4E6TT3X9DMSF4BS",
+      "ts": "2026-12-02T21:00:14.585Z",
+      "ok": true
+    },
+    {
+      "card": "01M8REP9QGF6Z6H35W14C39T6N",
+      "ts": "2026-12-02T21:00:14.807Z",
+      "ok": true
+    },
+    {
+      "card": "01M8REP9QFV4E6TT3X9DMSF4BV",
+      "ts": "2026-12-02T21:00:15.063Z",
+      "ok": true
+    },
+    {
+      "card": "01M8REP9QFV4E6TT3X9DMSF4BT",
+      "ts": "2026-12-02T21:00:15.321Z",
+      "ok": true
+    },
+    {
+      "card": "01M8REP9QGF6Z6H35W14C39T6K",
+      "ts": "2026-12-02T21:00:15.563Z",
+      "ok": true
+    },
+    {
+      "card": "01M8REP9QGF6Z6H35W14C39T6P",
+      "ts": "2026-12-02T21:00:15.875Z",
+      "ok": true
+    },
+    {
+      "card": "01M8REP9PMDF8GVT1PZNHRH7HZ",
+      "ts": "2026-12-02T21:03:13.323Z",
+      "ok": true
+    },
+    {
+      "card": "01M8REP9PMDF8GVT1PZNHRH7HZ",
+      "ts": "2026-12-02T21:05:47.650Z",
+      "ok": true
+    },
+    {
+      "card": "01M8REP9QBNFSC8086QXTTCSJP",
+      "ts": "2026-12-03T16:01:53.344Z",
+      "ok": true
+    },
+    {
+      "card": "01M8S5CNBCF7APJ8REQWWW6R2R",
+      "ts": "2026-12-03T16:02:45.320Z",
+      "ok": true
+    },
+    {
+      "card": "01M8S5CNBCF7APJ8REQWWW6R2S",
+      "ts": "2026-12-03T16:03:31.776Z",
+      "ok": true
+    },
+    {
+      "card": "01M8REP9PR0V1X3X4NNK8S4FFZ",
+      "ts": "2026-12-03T16:04:09.683Z",
+      "ok": true
+    },
+    {
+      "card": "01M8REP9PMDF8GVT1PZNHRH7HX",
+      "ts": "2026-12-04T16:00:50.364Z",
+      "ok": true
+    },
+    {
+      "card": "01M8VQSM6DZV8R3RRTKEV65GZ5",
+      "ts": "2026-12-04T16:01:40.152Z",
+      "ok": true
+    },
+    {
+      "card": "01M8VQSM6Q9NZHPYWMJ291GD1S",
+      "ts": "2026-12-04T16:02:32.763Z",
+      "ok": true
+    },
+    {
+      "card": "01M8VQSM6Q9NZHPYWMJ291GD1T",
+      "ts": "2026-12-04T16:02:46.037Z",
+      "ok": true
+    },
+    {
+      "card": "01M8S5CNBCF7APJ8REQWWW6R2R",
+      "ts": "2026-12-04T16:03:21.736Z",
+      "ok": true
+    }
+  ],
+  "receipts": [
+    {
+      "id": "01M8S5BXQTWP9PK2H3BZQ5P8AE",
+      "ts": "2026-12-01T16:02:28.512Z",
+      "reviews": 3,
+      "expected": 3,
+      "kept": 2,
+      "expectedKept": 2,
+      "ok": true
+    },
+    {
+      "id": "01M8SPGGE9Q0VXZ8F4PTZ40XJW",
+      "ts": "2026-12-01T21:00:54.559Z",
+      "reviews": 1,
+      "expected": 1,
+      "kept": 1,
+      "expectedKept": 1,
+      "ok": true
+    },
+    {
+      "id": "01M8VQQX6FK5MYZQQV8QE9AQ4H",
+      "ts": "2026-12-02T16:01:32.911Z",
+      "reviews": 1,
+      "expected": 1,
+      "kept": 0,
+      "expectedKept": 0,
+      "ok": true
+    },
+    {
+      "id": "01M8VQTR0Q6ZPFD5T6Z0D7KKX4",
+      "ts": "2026-12-02T16:11:17.546Z",
+      "reviews": 7,
+      "expected": 7,
+      "kept": 7,
+      "expectedKept": 7,
+      "ok": true
+    },
+    {
+      "id": "01M8W8X80JGQS23SN0RVG4YW4K",
+      "ts": "2026-12-02T21:01:23.072Z",
+      "reviews": 6,
+      "expected": 6,
+      "kept": 6,
+      "expectedKept": 6,
+      "ok": true
+    },
+    {
+      "id": "01M8W92CZ2D7DX5KA9T965XXE2",
+      "ts": "2026-12-02T21:03:13.553Z",
+      "reviews": 1,
+      "expected": 1,
+      "kept": 1,
+      "expectedKept": 1,
+      "ok": true
+    },
+    {
+      "id": "01M8W92CZ2D7DX5KA9T965XXE2",
+      "ts": "2026-12-02T21:03:30.100Z",
+      "reviews": 0,
+      "expected": 0,
+      "kept": 0,
+      "expectedKept": 0,
+      "ok": true
+    },
+    {
+      "id": "01M8W93MWDH2K7M2G3VPV5N57X",
+      "ts": "2026-12-02T21:04:51.354Z",
+      "reviews": 0,
+      "expected": 0,
+      "kept": 0,
+      "expectedKept": 0,
+      "ok": true
+    },
+    {
+      "id": "01M8W9648Z162Q51HR246CK0KE",
+      "ts": "2026-12-02T21:05:47.860Z",
+      "reviews": 1,
+      "expected": 1,
+      "kept": 1,
+      "expectedKept": 1,
+      "ok": true
+    },
+    {
+      "id": "01M8W97VSW1HZM5D951PGE3E6R",
+      "ts": "2026-12-02T21:06:07.387Z",
+      "reviews": 0,
+      "expected": 0,
+      "kept": 0,
+      "expectedKept": 0,
+      "ok": true
+    },
+    {
+      "id": "01M8W98P1K48D8G7WZ81MS71EH",
+      "ts": "2026-12-02T21:06:16.137Z",
+      "reviews": 0,
+      "expected": 0,
+      "kept": 0,
+      "expectedKept": 0,
+      "ok": true
+    },
+    {
+      "id": "01M8W99P1F89WHHK3Y31WCET6E",
+      "ts": "2026-12-02T21:06:48.911Z",
+      "reviews": 0,
+      "expected": 0,
+      "kept": 0,
+      "expectedKept": 0,
+      "ok": true
+    },
+    {
+      "id": "01M8YA79NZT5AKS9X729XRBDBV",
+      "ts": "2026-12-03T16:03:57.360Z",
+      "reviews": 3,
+      "expected": 3,
+      "kept": 3,
+      "expectedKept": 3,
+      "ok": true
+    },
+    {
+      "id": "01M8YAC76RTMKV3SC23N82JF2A",
+      "ts": "2026-12-03T16:04:09.880Z",
+      "reviews": 1,
+      "expected": 1,
+      "kept": 1,
+      "expectedKept": 1,
+      "ok": true
+    },
+    {
+      "id": "01M90WHW3VP5AVSYJ5HCWCB3G4",
+      "ts": "2026-12-04T16:00:50.626Z",
+      "reviews": 1,
+      "expected": 1,
+      "kept": 1,
+      "expectedKept": 1,
+      "ok": true
+    },
+    {
+      "id": "01M90WJXJA0JRYD3HZRY8D02BD",
+      "ts": "2026-12-04T16:00:52.150Z",
+      "reviews": 0,
+      "expected": 0,
+      "kept": 0,
+      "expectedKept": 0,
+      "ok": true
+    },
+    {
+      "id": "01M90WKKJ6110KB79EW1EM7WQ4",
+      "ts": "2026-12-04T16:02:46.241Z",
+      "reviews": 3,
+      "expected": 3,
+      "kept": 3,
+      "expectedKept": 3,
+      "ok": true
+    },
+    {
+      "id": "01M90WQ7PSHCP0JEAADMMTEBHB",
+      "ts": "2026-12-04T16:03:21.855Z",
+      "reviews": 1,
+      "expected": 1,
+      "kept": 1,
+      "expectedKept": 1,
+      "ok": true
+    }
+  ],
+  "today": [
+    {
+      "day": 1,
+      "shown": {
+        "active_ms": 84533,
+        "goal_ms": 600000,
+        "due": 159,
+        "new_today": 0
+      },
+      "files": {
+        "ratings": 4,
+        "new": 0,
+        "credit_ms": 84533
+      },
+      "ok": true
+    },
+    {
+      "day": 2,
+      "shown": {
+        "active_ms": 721994,
+        "goal_ms": 600000,
+        "due": 155,
+        "new_today": 4
+      },
+      "files": {
+        "ratings": 15,
+        "new": 4,
+        "credit_ms": 721994
+      },
+      "ok": true
+    },
+    {
+      "day": 3,
+      "shown": {
+        "active_ms": 123057,
+        "goal_ms": 600000,
+        "due": 158,
+        "new_today": 2
+      },
+      "files": {
+        "ratings": 4,
+        "new": 2,
+        "credit_ms": 123057
+      },
+      "ok": true
+    },
+    {
+      "day": 4,
+      "shown": {
+        "active_ms": 148206,
+        "goal_ms": 600000,
+        "due": 159,
+        "new_today": 3
+      },
+      "files": {
+        "ratings": 5,
+        "new": 3,
+        "credit_ms": 148206
+      },
+      "ok": true
+    }
+  ],
+  "phone": {
+    "ratings": 5,
+    "credit_ms": 125171,
+    "dues": [
+      {
+        "card": "01M8REP9PKA67J0C4E4MNZV2MY",
+        "rating": 1,
+        "due": "2026-12-05T16:01:20.045Z"
+      },
+      {
+        "card": "01M8REP9PWJGJVQANGC35GXS3V",
+        "rating": 2,
+        "due": "2026-12-06T16:01:31.508Z"
+      },
+      {
+        "card": "01M8REP9PXP8X1SXK7EJTS9RSM",
+        "rating": 2,
+        "due": "2026-12-09T16:03:05.776Z"
+      },
+      {
+        "card": "01M8REP9PR0V1X3X4NNK8S4FG0",
+        "rating": 2,
+        "due": "2026-12-06T16:03:06.076Z"
+      },
+      {
+        "card": "01M8REP9PKA67J0C4E4MNZV2MY",
+        "rating": 2,
+        "due": "2026-12-05T16:03:14.188Z"
+      }
+    ],
+    "lastReceipt": {
+      "type": "end",
+      "id": "01M90WKRN7CW954210KYTMHRFT",
+      "ts": "2026-12-04T16:03:14.255Z",
+      "reviews": 5,
+      "kept": 3,
+      "rescued": 3,
+      "cut": [],
+      "depth_days": 9,
+      "longest_days": 171,
+      "kept_skills": [
+        {
+          "skill": "teaching",
+          "n": 2
+        },
+        {
+          "skill": "learning",
+          "n": 1
+        }
+      ]
+    }
+  }
+}

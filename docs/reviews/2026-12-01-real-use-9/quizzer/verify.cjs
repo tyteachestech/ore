@@ -1,0 +1,11 @@
+const fs=require('fs');const p=process.cwd()+'/codex-out/quizzer/';
+const raw=fs.readFileSync('codex-out/libs/quizzer/reviews/2026-12.tys-mac.jsonl','utf8').trim().split('\n').map(JSON.parse);
+const ends=fs.readFileSync('codex-out/libs/quizzer/sessions/2026-12.tys-mac.jsonl','utf8').trim().split('\n').map(JSON.parse).filter(r=>r.type==='end');
+const bridge=JSON.parse(fs.readFileSync(p+'bridge-audit.json'));
+const audit=JSON.parse(fs.readFileSync(p+'audit.json'));
+let responseChecks=bridge.filter(e=>e.args[0]==='review'&&e.data?.rating).map(e=>{let r=raw.find(r=>r.ts===e.data.ts&&r.card===e.data.card&&r.rating);return {card:e.data.card,ts:e.data.ts,ok:!!r&&r.rating===e.data.rating&&r.state_after.due===e.data.due_next}});
+let receipts=ends.map(e=>{let before=raw.filter(r=>r.ts<=e.ts),undo=new Set(before.filter(r=>r.undo).map(r=>r.undo));let rs=before.filter(r=>r.rating&&r.session===e.id&&!undo.has(r.ts));let first=new Map;for(let r of rs)if(!first.has(r.card))first.set(r.card,r);let kept=[...first.values()].filter(r=>r.rating>=2).length;return {id:e.id,ts:e.ts,reviews:e.reviews,expected:rs.length,kept:e.kept,expectedKept:kept,ok:e.reviews===rs.length&&e.kept===kept}});
+let today=[1,2,3,4].map(day=>{const x=bridge.filter(e=>e.day===day&&e.args[0]==='today').at(-1)?.data;const d=audit.days['2026-12-0'+day];return {day,shown:x,files:d,ok:x?.active_ms===d.credit_ms&&x?.new_today===d.new}});
+let ph=JSON.parse(fs.readFileSync(p+'phone-audit.json'));let phone={ratings:ph.ratings.length,credit_ms:ph.ratings.reduce((s,r)=>s+Math.min(r.elapsed_ms||0,180000),0),dues:ph.ratings.map(r=>({card:r.card,rating:r.rating,due:r.state_after.due})),lastReceipt:ph.sessions.filter(r=>r.type==='end').at(-1)};
+let result={ratingResponses:responseChecks,receipts,today,phone};fs.writeFileSync(p+'verification.json',JSON.stringify(result,null,2));
+console.log(JSON.stringify({responses:responseChecks.length,responseFailures:responseChecks.filter(x=>!x.ok),receipts:receipts.length,receiptFailures:receipts.filter(x=>!x.ok),today,phone},null,2));

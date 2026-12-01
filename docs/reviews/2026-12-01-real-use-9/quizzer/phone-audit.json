@@ -1,0 +1,265 @@
+{
+  "ratings": [
+    {
+      "ts": "2026-12-04T16:01:20.045Z",
+      "card": "01M8REP9PKA67J0C4E4MNZV2MY",
+      "session": "01M90WKRN7CW954210KYTMHRFT",
+      "confidence": 3,
+      "answer": "Minor third",
+      "rating": 1,
+      "elapsed_ms": 11142,
+      "state_before": {
+        "due": "2026-02-18T14:20:39.643Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 2,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-02-16T14:20:39.643Z"
+      },
+      "state_after": {
+        "due": "2026-12-05T16:01:20.045Z",
+        "stability": 1.24317283,
+        "difficulty": 7.39450274,
+        "elapsed_days": 291,
+        "scheduled_days": 1,
+        "reps": 2,
+        "lapses": 1,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-04T16:01:20.045Z"
+      }
+    },
+    {
+      "ts": "2026-12-04T16:01:31.508Z",
+      "card": "01M8REP9PWJGJVQANGC35GXS3V",
+      "session": "01M90WKRN7CW954210KYTMHRFT",
+      "confidence": 1,
+      "rating": 2,
+      "elapsed_ms": 11430,
+      "state_before": {
+        "due": "2026-08-01T05:28:58.511Z",
+        "stability": 0.212,
+        "difficulty": 6.4133,
+        "elapsed_days": 0,
+        "scheduled_days": 1,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-07-31T05:28:58.511Z"
+      },
+      "state_after": {
+        "due": "2026-12-06T16:01:31.508Z",
+        "stability": 3.38922197,
+        "difficulty": 7.60420977,
+        "elapsed_days": 126,
+        "scheduled_days": 2,
+        "reps": 2,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-04T16:01:31.508Z"
+      }
+    },
+    {
+      "ts": "2026-12-04T16:03:05.776Z",
+      "card": "01M8REP9PXP8X1SXK7EJTS9RSM",
+      "session": "01M90WKRN7CW954210KYTMHRFT",
+      "confidence": 1,
+      "rating": 2,
+      "elapsed_ms": 94239,
+      "state_before": {
+        "due": "2026-06-18T07:02:22.022Z",
+        "stability": 2.2521164,
+        "difficulty": 9.84434642,
+        "elapsed_days": 24,
+        "scheduled_days": 2,
+        "reps": 7,
+        "lapses": 3,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-06-16T07:02:22.022Z"
+      },
+      "state_after": {
+        "due": "2026-12-09T16:03:05.776Z",
+        "stability": 6.45748876,
+        "difficulty": 9.88189827,
+        "elapsed_days": 171,
+        "scheduled_days": 5,
+        "reps": 8,
+        "lapses": 3,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-04T16:03:05.776Z"
+      }
+    },
+    {
+      "ts": "2026-12-04T16:03:06.076Z",
+      "card": "01M8REP9PR0V1X3X4NNK8S4FG0",
+      "session": "01M90WKRN7CW954210KYTMHRFT",
+      "confidence": 1,
+      "rating": 2,
+      "elapsed_ms": 271,
+      "state_before": {
+        "due": "2026-07-10T14:15:04.927Z",
+        "stability": 0.53669775,
+        "difficulty": 9.86219676,
+        "elapsed_days": 5,
+        "scheduled_days": 1,
+        "reps": 7,
+        "lapses": 3,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-07-09T14:15:04.927Z"
+      },
+      "state_after": {
+        "due": "2026-12-06T16:03:06.076Z",
+        "stability": 2.08606734,
+        "difficulty": 9.89374816,
+        "elapsed_days": 148,
+        "scheduled_days": 2,
+        "reps": 8,
+        "lapses": 3,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-04T16:03:06.076Z"
+      }
+    },
+    {
+      "ts": "2026-12-04T16:03:14.188Z",
+      "card": "01M8REP9PKA67J0C4E4MNZV2MY",
+      "session": "01M90WKRN7CW954210KYTMHRFT",
+      "confidence": 2,
+      "answer": "Major third",
+      "rating": 2,
+      "elapsed_ms": 8089,
+      "state_before": {
+        "due": "2026-12-05T16:01:20.045Z",
+        "stability": 1.24317283,
+        "difficulty": 7.39450274,
+        "elapsed_days": 291,
+        "scheduled_days": 1,
+        "reps": 2,
+        "lapses": 1,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-04T16:01:20.045Z"
+      },
+      "state_after": {
+        "due": "2026-12-05T16:03:14.188Z",
+        "stability": 1.24317283,
+        "difficulty": 8.25557787,
+        "elapsed_days": 0,
+        "scheduled_days": 1,
+        "reps": 3,
+        "lapses": 1,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-04T16:03:14.188Z"
+      },
+      "retried": true
+    }
+  ],
+  "sessions": [
+    {
+      "type": "start",
+      "id": "01M90WJP14XZSEGZJVTJ802YWX",
+      "ts": "2026-12-04T16:00:44.068Z"
+    },
+    {
+      "type": "start",
+      "id": "01M90WJP1M9EKXJZ60PWV3W80Z",
+      "ts": "2026-12-04T16:00:44.084Z"
+    },
+    {
+      "type": "end",
+      "id": "01M90WJP14XZSEGZJVTJ802YWX",
+      "ts": "2026-12-04T16:00:44.096Z",
+      "reviews": 0,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "end",
+      "id": "01M90WJP1M9EKXJZ60PWV3W80Z",
+      "ts": "2026-12-04T16:00:56.623Z",
+      "reviews": 0,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M90WKDP8ND5YMJWT2QE5A8WF",
+      "ts": "2026-12-04T16:01:08.296Z"
+    },
+    {
+      "type": "start",
+      "id": "01M90WKDPJJBG7JQVP7TV64SNZ",
+      "ts": "2026-12-04T16:01:08.306Z"
+    },
+    {
+      "type": "end",
+      "id": "01M90WKDP8ND5YMJWT2QE5A8WF",
+      "ts": "2026-12-04T16:01:08.316Z",
+      "reviews": 0,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "end",
+      "id": "01M90WKDPJJBG7JQVP7TV64SNZ",
+      "ts": "2026-12-04T16:01:19.024Z",
+      "reviews": 0,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M90WKRMV7V8SXA4YT7F9B3MJ",
+      "ts": "2026-12-04T16:01:19.515Z"
+    },
+    {
+      "type": "start",
+      "id": "01M90WKRN7CW954210KYTMHRFT",
+      "ts": "2026-12-04T16:01:19.527Z"
+    },
+    {
+      "type": "end",
+      "id": "01M90WKRMV7V8SXA4YT7F9B3MJ",
+      "ts": "2026-12-04T16:01:19.536Z",
+      "reviews": 0,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "end",
+      "id": "01M90WKRN7CW954210KYTMHRFT",
+      "ts": "2026-12-04T16:03:14.255Z",
+      "reviews": 5,
+      "kept": 3,
+      "rescued": 3,
+      "cut": [],
+      "depth_days": 9,
+      "longest_days": 171,
+      "kept_skills": [
+        {
+          "skill": "teaching",
+          "n": 2
+        },
+        {
+          "skill": "learning",
+          "n": 1
+        }
+      ]
+    }
+  ]
+}

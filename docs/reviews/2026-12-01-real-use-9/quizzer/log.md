@@ -1,0 +1,85 @@
+- Day 1 — Open: Enter from Home: 42 ms.
+- Day 1 — Review: typed one-line Fact about agent memory. First start timing invalid because driver waited for wrong selector; excluded.
+- Day 1 — Review: one-line Fact submit: 5 ms.
+- Day 1 — Review: Fact semantic check usable after 12375 ms; Reading your answer shown.
+- Day 1 — Review: Later to next usable exercise: 33 ms.
+- Day 1 — Review: Later kept the first checked Fact unrated; saved its id 01M8REP9PKA67J0C4E4MNZV2MY
+- Day 1 — Review: rating 1 on 01M8REP9PWJGJVQANGC35GXS3V: 123 ms.
+- Day 1 — Review: rating 3 on 01M8REP9PQNSE0ZCSEBJM9JA0N: 198 ms.
+- Day 1 — Review: rating 3 on 01M8REP9PQNSE0ZCSEBJM9JA0M: 126 ms.
+- Day 1 — Review: after two intervening ratings, missed exercise returned: What is the key idea behind sleep and memory?
+- Day 1 — Correction: preceding line labels a return incorrectly; sleep and memory was a different exercise. No return claimed at that point.
+- Day 1 — Close: Escape halfway to ending: 789 ms.
+- Day 1 — Close: keyboard trap on ending: 39 Tabs cycled only close button and two result numbers; Missed, Keep going and Done unreachable. Will repeat before reporting.
+- Day 1 — Close: keyboard-trap candidate excluded: Option-Tab reaches Missed, Keep going and Done. Plain Tab follows this WebKit default; no app failure established.
+- Day 1 — Open: same-day resume: 831 ms.
+- Day 1 — Review: Ask reply arrived after 21756 ms upper bound (includes inspection); Thinking and Stop visible.
+- Day 1 — Review: rating 3 on 01M8REP9PJ0NQ9NMMPRKCVGF93: 211 ms.
+- Day 1 — Review: left another typed answer overnight on 01M8REP9PWJGJVQANGC35GXS3V
+- Day 1 — Close: four ratings saved; 84,533 ms credited (per-card cap); receipt counts 3+1 ratings and 2+1 kept. Keyboard-only session used Enter, confidence 2, Later, No idea, rating digits, slash, Escape, Option-Tab; no mouse.
+- Day 2 — Open: quick quiz to usable exercise: 814 ms.
+- Day 2 — Open: quick quiz restored yesterday morning’s sleep-and-memory draft exactly, before any new typing.
+- Day 2 — Review: quick Fact check: 10337 ms.
+- Day 2 — Review: rating 1 on 01M8REP9PR0V1X3X4NNK8S4FG0: 281 ms.
+- Day 2 — Close: Escape hid quick quiz with typed draft kept.
+- Day 2 — Open: quick reopen field A cue can make me start a habit without thinking about it.; id 01M8REP9PV650H7MZHVXPPWA80.
+- Day 2 — Review: rating 2 on 01M8REP9PV650H7MZHVXPPWA80: 254 ms.
+- Day 2 — Review: rating 3 on 01M8REP9PXP8X1SXK7EJTS9RSM: 133 ms.
+- Day 2 — Review: rating 3 on 01M8REP9PGZ3E3393PERRV6YA3: 128 ms.
+- Day 2 — Review: missed sleep-and-memory Fact returned after three ratings, marked Again; retry is available the same morning.
+- Day 2 — Review: rating 2 on 01M8REP9PR0V1X3X4NNK8S4FG0: 121 ms.
+- Day 2 — Review: quick goal approached with bounded simulated thinking intervals, each three-minute credit cap; transitions [{"id":"01M8REP9PGZ3E3393PERRV6YA4","ms":265},{"id":"01M8REP9PPZ0WB8DSNFTQYG528","ms":119},{"id":"01M8REP9PFEWWQE0F8PY54MHEA","ms":577}]
+- Day 2 — Review: rating 3 on 01M8REP9QFV4E6TT3X9DMSF4BS: 120 ms.
+- Day 2 — Review: rating 3 on 01M8REP9QGF6Z6H35W14C39T6N: 212 ms.
+- Day 2 — Review: rating 3 on 01M8REP9QFV4E6TT3X9DMSF4BV: 209 ms.
+- Day 2 — Review: rating 3 on 01M8REP9QFV4E6TT3X9DMSF4BT: 125 ms.
+- Day 2 — Review: rating 3 on 01M8REP9QGF6Z6H35W14C39T6K: 245 ms.
+- Day 2 — Review: rating 3 on 01M8REP9QGF6Z6H35W14C39T6P: 186 ms.
+- Day 2 — Review: Piano Later returned after 6 other exercises, same id 01M8REP9PMDF8GVT1PZNHRH7HZ, expected 01M8REP9PMDF8GVT1PZNHRH7HZ
+- Day 2 — Review: made a useful short Piano Fact through Edit exercise to exercise one-word errors: four semitones = Major third (controlled scratch content).
+- Day 2 — Review: wrong-by-one-word Fact check: 11 ms.
+- Day 2 — Review: Minor third was immediately treated as Major third; Good suggested.
+- Day 2 — Review: fresh-page minor/major repeated 2/2; suggested Good. Restored confidence initially toggled off by driver; excluded timeout.
+- Day 2 — Review: short wrong answer to second try: 7376 ms.
+- Day 2 — Review: corrected second try: 13 ms.
+- Day 2 — Review: corrected second try suggested Hard
+- Day 2 — Review: Piano with nothing due returned to Home after 1177 ms; no practice control.
+- Day 3 — Read: open attention-residue source: 36 ms.
+- Day 3 — Read: revisited attention-residue source for an example-led explanation; original is synthetic seed prose.
+- Day 3 — Review: rating 3 on 01M8REP9QBNFSC8086QXTTCSJP: 252 ms.
+- Day 3 — Review: real Explain check to editable marks: 9374 ms.
+- Day 3 — Review: change Explain key-point mark: 33 ms.
+- Day 3 — Review: rating 2 on 01M8S5CNBCF7APJ8REQWWW6R2R: 259 ms.
+- Day 3 — Review: Explain without AI to self marks: 48 ms.
+- Day 3 — Review: both manual marks and chosen Good saved; next Explain remains, no end claimed.
+- Day 3 — Review: rating 3 on 01M8REP9PR0V1X3X4NNK8S4FFZ: 202 ms.
+- Day 3 — Close: session ending to Dig: 63 ms.
+- Day 3 — Close: Dig saved my explanation into Learning’s note and asked a follow-up; initial latency not validly measured (wrong driver selector).
+- Day 3 — Close: Dig answer to next step: 32 ms.
+- Day 3 — Close: Dig completion to idea map: 12902 ms.
+- Day 3 — Close: Forge first added try is automatically active; no extra Try this now press needed. Dig and try saved through UI.
+- Day 4 — Review: save Forge check-in to exercise: 1338 ms.
+- Day 4 — Review: rating 2 on 01M8REP9PMDF8GVT1PZNHRH7HX: 318 ms.
+- Day 4 — Review: fresh Day 4 empty-Piano trial did show a no-due toast at 1,024 ms. Silent-close candidate excluded; skill practice remains unavailable (source-only in code).
+- Day 4 — Open: next-day source review restored unfinished Explain 01M8VQSM6DZV8R3RRTKEV65GZ5: I would show the script idea intruding while they inspect the thumbnail, then
+- Day 4 — Review: day-four real Explain check: 11399 ms.
+- Day 4 — Review: second day-four Explain check: 10387 ms.
+- Day 4 — Review: rating 2 on 01M8VQSM6Q9NZHPYWMJ291GD1T: 250 ms.
+- Day 4 — Review: source offered Practise anyway and accepted an early review; Piano skill had no equivalent.
+- Day 4 — Correction: previous source-practice line was premature: another new Explain remained and was rated Hard; practice not entered yet.
+- Day 4 — Review: source practice with nothing due: 201 ms.
+- Day 4 — Review: rating 2 on 01M8S5CNBCF7APJ8REQWWW6R2R: 132 ms.
+- Day 4 — Review: verified Practise anyway now: early exercise 01M8S5CNBCF7APJ8REQWWW6R2R rated Hard.
+- Day 4 — Phone Open: start review: 84 ms.
+- Day 4 — Phone Review: chooser to exercise: 156 ms.
+- Day 4 — Phone Review: minor/major comparison: 48 ms.
+- Day 4 — Phone Review: same false Good suggestion reproduced without AI.
+- Day 4 — Phone Review: minor/major repeat: 377 ms.
+- Day 4 — Phone Review: false Good repeated 2/2; chose Again instead.
+- Day 4 — Phone Review: one rapid No idea → Hard sequence left the same exercise revealed; first tap did not advance. A later tap is being checked; not a finding without repeat.
+- Day 4 — Phone Review: non-advancing Hard candidate excluded: driver selector .rate-2 hit a historical timeline dot, not the rating button. Actual button is button.rate-2. No app bug.
+- Day 4 — Phone Review: wrong short answer to second try: 36 ms.
+- Day 4 — Phone Close: missed list showed the interval question with correct Major third answer; static rows, Back returns to ending.
+- Day 4 — Phone Close: 5 ratings persisted in IndexedDB; 125171 ms review credit.
+- Day 4 — Verification: 29/29 Mac rating responses matched canonical ratings and due dates (one Good later undone); 18/18 ending snapshots matched effective ratings and kept counts; all four days matched saved review credit and new counts. Phone: five persisted ratings, 125171 ms, ending five reviews / three kept. Forge reflection read back from canonical annotation history.
+- Day 4 — Close: four-day journey finished; owned contexts/pages closed. One confirmed S2 lexical false-positive finding, one skill-practice UX gap. All earlier driver-error candidates remain excluded.

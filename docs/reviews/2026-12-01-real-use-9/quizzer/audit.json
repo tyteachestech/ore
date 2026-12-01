@@ -1,0 +1,609 @@
+{
+  "days": {
+    "2026-12-01": {
+      "ratings": 4,
+      "new": 0,
+      "credit_ms": 84533
+    },
+    "2026-12-02": {
+      "ratings": 15,
+      "new": 4,
+      "credit_ms": 721994
+    },
+    "2026-12-03": {
+      "ratings": 4,
+      "new": 2,
+      "credit_ms": 123057
+    },
+    "2026-12-04": {
+      "ratings": 5,
+      "new": 3,
+      "credit_ms": 148206
+    }
+  },
+  "ratings": [
+    {
+      "ts": "2026-12-01T16:02:01.291Z",
+      "card": "01M8REP9PWJGJVQANGC35GXS3V",
+      "rating": 1,
+      "confidence": 1,
+      "elapsed_ms": 15709,
+      "session": "01M8S5BXQTWP9PK2H3BZQ5P8AE",
+      "due": "2026-12-02T16:02:01.291Z",
+      "reps_before": 1
+    },
+    {
+      "ts": "2026-12-01T16:02:01.462Z",
+      "card": "01M8REP9PQNSE0ZCSEBJM9JA0N",
+      "rating": 3,
+      "confidence": 1,
+      "elapsed_ms": 53,
+      "session": "01M8S5BXQTWP9PK2H3BZQ5P8AE",
+      "due": "2026-12-04T16:02:01.462Z",
+      "reps_before": 1
+    },
+    {
+      "ts": "2026-12-01T16:02:17.100Z",
+      "card": "01M8REP9PQNSE0ZCSEBJM9JA0M",
+      "rating": 3,
+      "confidence": 1,
+      "elapsed_ms": 15444,
+      "session": "01M8S5BXQTWP9PK2H3BZQ5P8AE",
+      "due": "2026-12-22T16:02:17.100Z",
+      "reps_before": 1
+    },
+    {
+      "ts": "2026-12-01T21:00:54.199Z",
+      "card": "01M8REP9PJ0NQ9NMMPRKCVGF93",
+      "rating": 3,
+      "confidence": 1,
+      "elapsed_ms": 53327,
+      "session": "01M8SPGGE9Q0VXZ8F4PTZ40XJW",
+      "due": "2027-01-14T21:00:54.199Z",
+      "reps_before": 1
+    },
+    {
+      "ts": "2026-12-02T16:01:32.583Z",
+      "card": "01M8REP9PR0V1X3X4NNK8S4FG0",
+      "rating": 1,
+      "confidence": 2,
+      "elapsed_ms": 103129,
+      "answer": "Sleep helps consolidate what I learned.",
+      "ai": {
+        "vendor": "codex",
+        "model": "gpt-6.2-sol",
+        "prompt_version": "grade@4"
+      },
+      "session": "01M8VQQX6FK5MYZQQV8QE9AQ4H",
+      "due": "2026-12-03T16:01:32.583Z",
+      "reps_before": 7
+    },
+    {
+      "ts": "2026-12-02T16:01:51.021Z",
+      "card": "01M8REP9PV650H7MZHVXPPWA80",
+      "rating": 2,
+      "confidence": 1,
+      "elapsed_ms": 17445,
+      "session": "01M8VQTR0Q6ZPFD5T6Z0D7KKX4",
+      "due": "2026-12-07T16:01:51.021Z",
+      "reps_before": 2
+    },
+    {
+      "ts": "2026-12-02T16:01:51.287Z",
+      "card": "01M8REP9PXP8X1SXK7EJTS9RSM",
+      "rating": 3,
+      "confidence": 1,
+      "elapsed_ms": 21,
+      "session": "01M8VQTR0Q6ZPFD5T6Z0D7KKX4",
+      "due": "2026-12-09T16:01:51.287Z",
+      "reps_before": 7
+    },
+    {
+      "ts": "2026-12-02T16:01:51.499Z",
+      "card": "01M8REP9PGZ3E3393PERRV6YA3",
+      "rating": 3,
+      "confidence": 1,
+      "elapsed_ms": 31,
+      "session": "01M8VQTR0Q6ZPFD5T6Z0D7KKX4",
+      "due": "2026-12-22T16:01:51.499Z",
+      "reps_before": 1
+    },
+    {
+      "ts": "2026-12-02T16:01:57.640Z",
+      "card": "01M8REP9PR0V1X3X4NNK8S4FG0",
+      "rating": 2,
+      "confidence": 1,
+      "elapsed_ms": 5972,
+      "session": "01M8VQTR0Q6ZPFD5T6Z0D7KKX4",
+      "due": "2026-12-03T16:01:57.640Z",
+      "reps_before": 8
+    },
+    {
+      "ts": "2026-12-02T16:05:16.995Z",
+      "card": "01M8REP9PGZ3E3393PERRV6YA4",
+      "rating": 2,
+      "confidence": 1,
+      "elapsed_ms": 199203,
+      "session": "01M8VQTR0Q6ZPFD5T6Z0D7KKX4",
+      "due": "2026-12-04T16:05:16.995Z",
+      "reps_before": 1
+    },
+    {
+      "ts": "2026-12-02T16:08:17.238Z",
+      "card": "01M8REP9PPZ0WB8DSNFTQYG528",
+      "rating": 2,
+      "confidence": 1,
+      "elapsed_ms": 180027,
+      "session": "01M8VQTR0Q6ZPFD5T6Z0D7KKX4",
+      "due": "2026-12-03T16:08:17.238Z",
+      "reps_before": 0
+    },
+    {
+      "ts": "2026-12-02T16:11:17.446Z",
+      "card": "01M8REP9PFEWWQE0F8PY54MHEA",
+      "rating": 2,
+      "confidence": 1,
+      "elapsed_ms": 180040,
+      "session": "01M8VQTR0Q6ZPFD5T6Z0D7KKX4",
+      "due": "2026-12-09T16:11:17.446Z",
+      "reps_before": 5
+    },
+    {
+      "ts": "2026-12-02T21:00:14.585Z",
+      "card": "01M8REP9QFV4E6TT3X9DMSF4BS",
+      "rating": 3,
+      "confidence": 1,
+      "elapsed_ms": 41,
+      "session": "01M8W8X80JGQS23SN0RVG4YW4K",
+      "due": "2026-12-19T21:00:14.585Z",
+      "reps_before": 1
+    },
+    {
+      "ts": "2026-12-02T21:00:14.807Z",
+      "card": "01M8REP9QGF6Z6H35W14C39T6N",
+      "rating": 3,
+      "confidence": 1,
+      "elapsed_ms": 53,
+      "session": "01M8W8X80JGQS23SN0RVG4YW4K",
+      "due": "2027-05-31T21:00:14.807Z",
+      "reps_before": 1
+    },
+    {
+      "ts": "2026-12-02T21:00:15.063Z",
+      "card": "01M8REP9QFV4E6TT3X9DMSF4BV",
+      "rating": 3,
+      "confidence": 1,
+      "elapsed_ms": 50,
+      "session": "01M8W8X80JGQS23SN0RVG4YW4K",
+      "due": "2026-12-20T21:00:15.063Z",
+      "reps_before": 7
+    },
+    {
+      "ts": "2026-12-02T21:00:15.321Z",
+      "card": "01M8REP9QFV4E6TT3X9DMSF4BT",
+      "rating": 3,
+      "confidence": 1,
+      "elapsed_ms": 50,
+      "session": "01M8W8X80JGQS23SN0RVG4YW4K",
+      "due": "2026-12-10T21:00:15.321Z",
+      "reps_before": 0
+    },
+    {
+      "ts": "2026-12-02T21:00:15.563Z",
+      "card": "01M8REP9QGF6Z6H35W14C39T6K",
+      "rating": 3,
+      "confidence": 1,
+      "elapsed_ms": 66,
+      "session": "01M8W8X80JGQS23SN0RVG4YW4K",
+      "due": "2026-12-10T21:00:15.563Z",
+      "reps_before": 0
+    },
+    {
+      "ts": "2026-12-02T21:00:15.875Z",
+      "card": "01M8REP9QGF6Z6H35W14C39T6P",
+      "rating": 3,
+      "confidence": 1,
+      "elapsed_ms": 41,
+      "session": "01M8W8X80JGQS23SN0RVG4YW4K",
+      "due": "2026-12-10T21:00:15.875Z",
+      "reps_before": 0
+    },
+    {
+      "ts": "2026-12-02T21:05:47.650Z",
+      "card": "01M8REP9PMDF8GVT1PZNHRH7HZ",
+      "rating": 2,
+      "confidence": 2,
+      "elapsed_ms": 55095,
+      "answer": "Major third",
+      "ai": {
+        "vendor": "codex",
+        "model": "gpt-6.2-sol",
+        "prompt_version": "grade@4"
+      },
+      "session": "01M8W9648Z162Q51HR246CK0KE",
+      "due": "2027-02-21T21:05:47.650Z",
+      "reps_before": 6
+    },
+    {
+      "ts": "2026-12-03T16:01:53.344Z",
+      "card": "01M8REP9QBNFSC8086QXTTCSJP",
+      "rating": 3,
+      "confidence": 1,
+      "elapsed_ms": 25049,
+      "session": "01M8YA79NZT5AKS9X729XRBDBV",
+      "due": "2027-01-21T16:01:53.344Z",
+      "reps_before": 9
+    },
+    {
+      "ts": "2026-12-03T16:02:45.320Z",
+      "card": "01M8S5CNBCF7APJ8REQWWW6R2R",
+      "rating": 2,
+      "confidence": 2,
+      "elapsed_ms": 51738,
+      "answer": "I would show the creator at the editing timeline while still mentally composing the unfinished email. After viewers recognize that split attention, I would name attention residue.",
+      "ai": {
+        "vendor": "codex",
+        "model": "gpt-6.2-sol",
+        "prompt_version": "grade@4"
+      },
+      "session": "01M8YA79NZT5AKS9X729XRBDBV",
+      "due": "2026-12-07T16:02:45.320Z",
+      "reps_before": 0
+    },
+    {
+      "ts": "2026-12-03T16:03:31.776Z",
+      "card": "01M8S5CNBCF7APJ8REQWWW6R2S",
+      "rating": 3,
+      "confidence": 2,
+      "elapsed_ms": 46198,
+      "answer": "I would put my notes away and explain a concrete example to a friend, checking whether I can explain why the effect happens.",
+      "session": "01M8YA79NZT5AKS9X729XRBDBV",
+      "due": "2026-12-11T16:03:31.776Z",
+      "reps_before": 0
+    },
+    {
+      "ts": "2026-12-03T16:04:09.683Z",
+      "card": "01M8REP9PR0V1X3X4NNK8S4FFZ",
+      "rating": 3,
+      "confidence": 1,
+      "elapsed_ms": 72,
+      "session": "01M8YAC76RTMKV3SC23N82JF2A",
+      "due": "2026-12-30T16:04:09.683Z",
+      "reps_before": 7
+    },
+    {
+      "ts": "2026-12-04T16:00:50.364Z",
+      "card": "01M8REP9PMDF8GVT1PZNHRH7HX",
+      "rating": 2,
+      "confidence": 1,
+      "elapsed_ms": 32121,
+      "session": "01M90WHW3VP5AVSYJ5HCWCB3G4",
+      "due": "2026-12-08T16:00:50.364Z",
+      "reps_before": 13
+    },
+    {
+      "ts": "2026-12-04T16:01:40.152Z",
+      "card": "01M8VQSM6DZV8R3RRTKEV65GZ5",
+      "rating": 3,
+      "confidence": 2,
+      "elapsed_ms": 50699,
+      "answer": "I would show the script idea intruding while they inspect the thumbnail, then name attention residue after the viewer recognizes that the old task is still competing for attention.",
+      "ai": {
+        "vendor": "codex",
+        "model": "gpt-6.2-sol",
+        "prompt_version": "grade@4"
+      },
+      "session": "01M90WKKJ6110KB79EW1EM7WQ4",
+      "due": "2026-12-12T16:01:40.152Z",
+      "reps_before": 0
+    },
+    {
+      "ts": "2026-12-04T16:02:32.763Z",
+      "card": "01M8VQSM6Q9NZHPYWMJ291GD1S",
+      "rating": 3,
+      "confidence": 2,
+      "elapsed_ms": 52343,
+      "answer": "Reading smoothly shows familiarity, but I am not ready to teach from understanding. I should put the notes away, explain the idea in my own words with an example, find the gaps, and practise recalling them again.",
+      "ai": {
+        "vendor": "codex",
+        "model": "gpt-6.2-sol",
+        "prompt_version": "grade@4"
+      },
+      "session": "01M90WKKJ6110KB79EW1EM7WQ4",
+      "due": "2026-12-12T16:02:32.763Z",
+      "reps_before": 0
+    },
+    {
+      "ts": "2026-12-04T16:02:46.037Z",
+      "card": "01M8VQSM6Q9NZHPYWMJ291GD1T",
+      "rating": 2,
+      "confidence": 1,
+      "elapsed_ms": 13010,
+      "session": "01M90WKKJ6110KB79EW1EM7WQ4",
+      "due": "2026-12-08T16:02:46.037Z",
+      "reps_before": 0
+    },
+    {
+      "ts": "2026-12-04T16:03:21.736Z",
+      "card": "01M8S5CNBCF7APJ8REQWWW6R2R",
+      "rating": 2,
+      "confidence": 1,
+      "elapsed_ms": 33,
+      "session": "01M90WQ7PSHCP0JEAADMMTEBHB",
+      "due": "2026-12-15T16:03:21.736Z",
+      "reps_before": 1
+    }
+  ],
+  "sessions": [
+    {
+      "type": "end",
+      "id": "01M8S5BXQTWP9PK2H3BZQ5P8AE",
+      "ts": "2026-12-01T16:02:28.512Z",
+      "reviews": 3,
+      "kept": 2,
+      "rescued": 2,
+      "cut": [
+        "learning"
+      ],
+      "depth_days": 32,
+      "longest_days": 350,
+      "kept_skills": [
+        {
+          "skill": "learning",
+          "n": 2
+        }
+      ]
+    },
+    {
+      "type": "end",
+      "id": "01M8SPGGE9Q0VXZ8F4PTZ40XJW",
+      "ts": "2026-12-01T21:00:54.559Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 1,
+      "cut": [
+        "ai"
+      ],
+      "depth_days": 30,
+      "longest_days": 241,
+      "kept_skills": [
+        {
+          "skill": "ai",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "type": "end",
+      "id": "01M8VQQX6FK5MYZQQV8QE9AQ4H",
+      "ts": "2026-12-02T16:01:32.911Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "end",
+      "id": "01M8VQTR0Q6ZPFD5T6Z0D7KKX4",
+      "ts": "2026-12-02T16:11:17.546Z",
+      "reviews": 7,
+      "kept": 7,
+      "rescued": 5,
+      "cut": [
+        "ai"
+      ],
+      "depth_days": 49,
+      "longest_days": 234,
+      "kept_skills": [
+        {
+          "skill": "ai",
+          "n": 3
+        },
+        {
+          "skill": "learning",
+          "n": 3
+        },
+        {
+          "skill": "teaching",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "type": "end",
+      "id": "01M8W8X80JGQS23SN0RVG4YW4K",
+      "ts": "2026-12-02T21:01:23.072Z",
+      "reviews": 6,
+      "kept": 6,
+      "rescued": 3,
+      "cut": [
+        "piano"
+      ],
+      "depth_days": 46,
+      "depth_extra_days": 46,
+      "longest_days": 133,
+      "kept_skills": [
+        {
+          "skill": "piano",
+          "n": 6
+        }
+      ]
+    },
+    {
+      "type": "end",
+      "id": "01M8W92CZ2D7DX5KA9T965XXE2",
+      "ts": "2026-12-02T21:03:13.553Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 0,
+      "cut": [],
+      "depth_days": 30,
+      "depth_extra_days": 30,
+      "longest_days": 91,
+      "kept_skills": [
+        {
+          "skill": "ai",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "type": "end",
+      "id": "01M8W92CZ2D7DX5KA9T965XXE2",
+      "ts": "2026-12-02T21:03:30.100Z",
+      "reviews": 0,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "end",
+      "id": "01M8W93MWDH2K7M2G3VPV5N57X",
+      "ts": "2026-12-02T21:04:51.354Z",
+      "reviews": 0,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "end",
+      "id": "01M8W9648Z162Q51HR246CK0KE",
+      "ts": "2026-12-02T21:05:47.860Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 0,
+      "cut": [],
+      "depth_days": 30,
+      "depth_extra_days": 30,
+      "longest_days": 91,
+      "kept_skills": [
+        {
+          "skill": "ai",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "type": "end",
+      "id": "01M8W97VSW1HZM5D951PGE3E6R",
+      "ts": "2026-12-02T21:06:07.387Z",
+      "reviews": 0,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "end",
+      "id": "01M8W98P1K48D8G7WZ81MS71EH",
+      "ts": "2026-12-02T21:06:16.137Z",
+      "reviews": 0,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "end",
+      "id": "01M8W99P1F89WHHK3Y31WCET6E",
+      "ts": "2026-12-02T21:06:48.911Z",
+      "reviews": 0,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "end",
+      "id": "01M8YA79NZT5AKS9X729XRBDBV",
+      "ts": "2026-12-03T16:03:57.360Z",
+      "reviews": 3,
+      "kept": 3,
+      "rescued": 1,
+      "cut": [],
+      "depth_days": 15,
+      "longest_days": 254,
+      "kept_skills": [
+        {
+          "skill": "focus-attention",
+          "n": 3
+        }
+      ]
+    },
+    {
+      "type": "end",
+      "id": "01M8YAC76RTMKV3SC23N82JF2A",
+      "ts": "2026-12-03T16:04:09.880Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 1,
+      "cut": [
+        "learning"
+      ],
+      "depth_days": 25,
+      "longest_days": 143,
+      "kept_skills": [
+        {
+          "skill": "learning",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "type": "end",
+      "id": "01M90WHW3VP5AVSYJ5HCWCB3G4",
+      "ts": "2026-12-04T16:00:50.626Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 1,
+      "cut": [],
+      "depth_days": 3,
+      "longest_days": 78,
+      "kept_skills": [
+        {
+          "skill": "ai",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "type": "end",
+      "id": "01M90WJXJA0JRYD3HZRY8D02BD",
+      "ts": "2026-12-04T16:00:52.150Z",
+      "reviews": 0,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "end",
+      "id": "01M90WKKJ6110KB79EW1EM7WQ4",
+      "ts": "2026-12-04T16:02:46.241Z",
+      "reviews": 3,
+      "kept": 3,
+      "rescued": 0,
+      "cut": [],
+      "depth_days": 6,
+      "kept_skills": [
+        {
+          "skill": "focus-attention",
+          "n": 3
+        }
+      ]
+    },
+    {
+      "type": "end",
+      "id": "01M90WQ7PSHCP0JEAADMMTEBHB",
+      "ts": "2026-12-04T16:03:21.855Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 0,
+      "cut": [],
+      "depth_days": 2,
+      "longest_days": 1,
+      "kept_skills": [
+        {
+          "skill": "focus-attention",
+          "n": 1
+        }
+      ]
+    }
+  ]
+}
