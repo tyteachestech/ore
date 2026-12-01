@@ -272,6 +272,46 @@ describe("PDF tables and formulas (D125)", () => {
     expect(body.indexOf("as the memory starts to fade.")).toBeLessThan(body.indexOf("Second, test yourself"));
   });
 
+  test("PDF: a running head and page number above every block the reader saw stay out of the text, as without the reader", async () => {
+    // A book's head over one column and its page number over the other: the reader boxes them as a
+    // header and a number, which Ore keeps no region for. Read in place (F745), the number went into the
+    // right column's first line and the head into the left's, and neither was dropped any more.
+    const data = pdf("running-head.pdf");
+    const regions: Region[] = [1, 2].flatMap((page): Region[] => [
+      { kind: "page", page, box: { l: 0, b: 0, r: 612, t: 792 } },
+      { kind: "text", page, box: { l: 66, r: 300, t: 712, b: 680 }, text: "left" },
+      { kind: "text", page, box: { l: 324, r: 560, t: 712, b: 680 }, text: "right" },
+    ]);
+    const body = (await pdfToDoc(data, regions)).body;
+    expect(body).toBe((await pdfToDoc(data)).body);
+    expect(body).toContain("\n\nA cue that comes at the same time each day is easier to keep.");
+    expect(body).not.toContain("CHAPTER");
+  });
+
+  test("PDF: a paragraph's inline formulas come from the page reader, its words, italics and powers stay the PDF's own", async () => {
+    // The reader read this paragraph because its PDF sets symbols in a math font; it writes them as LaTeX.
+    const regions = await regionsOf("inline-math");
+    expect(regions.find((r) => r.kind === "text")).toMatchObject({ math: true });
+    const body = (await pdfToDoc(pdf("inline-math.pdf"), regions)).body;
+    expect(body).toContain("For each buyer $\\omega \\in \\Omega$, let $v(\\omega)$ denote the *value* of one good. Its mean is $\\mu$ and its spread is $\\sigma^{2}$, so a bundle of many goods is worth close to its mean to every buyer.");
+    // A reading whose words are not the PDF's own changes nothing.
+    const block = (text: string) => regions.map((r): Region => (r.kind === "text" ? { ...r, text } : r));
+    const plain = (await pdfToDoc(pdf("inline-math.pdf"))).body;
+    expect((await pdfToDoc(pdf("inline-math.pdf"), block("Each shopper $\\omega$ pays a price for a single item, and the seller keeps what is left over."))).body).toBe(plain);
+    // A formula that won't draw, or that stands for words set in no math font, is left as the PDF has it.
+    const odd = (await pdfToDoc(pdf("inline-math.pdf"), block("For each buyer $\\omega \\in \\Omega$, let $v(\\omega}$ denote the $value$ of one good. Its mean is $\\mu$ and its spread is $\\sigma^{2}$, so a bundle of many goods is worth close to its mean to every buyer."))).body;
+    expect(odd).toContain("For each buyer $\\omega \\in \\Omega$, let *v*(ω) denote the *value* of one good. Its mean is $\\mu$");
+    // A paragraph that is mostly formulas, one that ends on a formula and its full stop, and a bracket the
+    // PDF sets before the formula: each formula once, its punctuation and brackets once.
+    expect(body).toContain("Let $\\alpha$, $\\beta$ and $\\gamma$ be in $\\Sigma$. Each pair is written as $(\\alpha, \\beta)$ in the text.");
+    // A word the reader read wrong beside a formula is never lost: the formulas around it stay the PDF's.
+    const misread = (await pdfToDoc(pdf("inline-math.pdf"), block("For each buyer $\\omega \\in \\Omega$, lett $v(\\omega)$ denote the value of one good. Its mean is $\\mu$ and its spread is $\\sigma^{2}$, so a bundle of many goods is worth close to its mean to every buyer."))).body;
+    expect(misread).toContain("For each buyer ω ∈ Ω, let *v*(ω) denote the *value* of one good. Its mean is $\\mu$");
+    // A table the reader took for text is still a table though a cell has a math font's sign (F1021).
+    const table = (await regionsOf("paper")).map((r): Region => (r.kind === "text" && r.text.includes("Retrieval practice") ? { ...r, math: true } : r));
+    expect((await pdfToDoc(pdf("paper.pdf"), table)).body).toContain("| Method | Effect size |");
+  });
+
   test("PDF: two headings one after the other stay two, and a page that is one picture and a caption keeps the picture's words in it", async () => {
     const regions = await regionsOf("tables");
     const caption = regions.find((r) => r.kind === "text" && r.text.startsWith("Table 1:"))!;

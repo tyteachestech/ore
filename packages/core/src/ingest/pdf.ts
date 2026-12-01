@@ -622,8 +622,12 @@ function swapRegions(items: Item[], regions: Region[], blocks: string[], scan: b
     // And in what order its blocks are read: a designed page's text is often drawn in another. Text in
     // no block goes before the nearest block below it in its own column, where it sits: the reader
     // sometimes leaves a column's first paragraph out (BERT's page 4), and drawn after a block in the
-    // other column it followed the whole page. With none below (a page number), it stays with the
-    // text drawn before it.
+    // other column it followed the whole page. With none below (a page number), or above every block
+    // (a running head and its page number, which the reader boxes but Ore keeps no region for), it
+    // stays with the text drawn before it, so the running-head rule still finds it on the page's first
+    // line. Moving text above every block in place split the lines of an OCR'd book's page into short
+    // paragraphs, even when limited to the page's first line. A space goes with the word before it.
+    const top = parts.length ? Math.max(...parts.map((r) => r.box.t)) : Infinity;
     const below = (i: Item) => {
       const x = (i.x + i.end) / 2;
       let best = -1;
@@ -632,14 +636,14 @@ function swapRegions(items: Item[], regions: Region[], blocks: string[], scan: b
       });
       return best;
     };
-    let at = -1;
+    let at = -1, last = -1;
     const order = out.map((i) => {
-      if (!i.str.trim()) return at;
+      if (!i.str.trim()) return last;
       const n = parts.findIndex((r) => inside(i, r.box));
-      if (n >= 0) return (at = n);
-      const b = below(i);
+      if (n >= 0) return (last = at = n);
+      const b = i.y > top ? -1 : below(i);
       // Just before that block's own text, whichever the PDF drew first.
-      return b >= 0 ? b - 0.5 : at;
+      return (last = b >= 0 ? b - 0.5 : at);
     });
     // Its order is trusted only where it never climbs back up a column, which reading never does: on
     // a two-column paper the reader's order is sometimes scrambled, and the PDF's own is right.
@@ -660,6 +664,13 @@ function swapRegions(items: Item[], regions: Region[], blocks: string[], scan: b
     const ins = (i: Item) => !!i.str.trim() && !isBlock(i.str) && inside(i, r.box);
     const at = out.findIndex(ins);
     if (r.kind === "formula" && at >= 0 && !formulaKeepsText(r.latex, out.filter(ins))) {
+      after = out.findLastIndex(ins) + 1;
+      continue;
+    }
+    if (r.kind === "text" && r.math && at >= 0 && !scan && !gridOf(out.filter(ins))) {
+      // A paragraph the reader read for its formulas (D392): its LaTeX takes the place of the
+      // symbols set in a math font, and every other word stays the PDF's own.
+      out = spliceMath(out, ins, r.text);
       after = out.findLastIndex(ins) + 1;
       continue;
     }
@@ -686,6 +697,104 @@ function swapRegions(items: Item[], regions: Region[], blocks: string[], scan: b
     after = from + 1;
   }
   return out;
+}
+
+const wordsIn = (t: string) => t.normalize("NFKC").toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+
+/** The reader's inline formulas put into a paragraph in place of the PDF's own symbols for them. The
+ *  reader's text is read as words and `$…$` formulas; its words are lined up with the PDF's words set in
+ *  no math font (the longest common run). Each formula takes the stretch of the PDF between the words
+ *  around it that runs from its first math-font item to its last, widened over brackets, signs and
+ *  single italic letters beside them ("v(ω)"). A stretch that would take a word of the text, or a
+ *  formula KaTeX can't draw, is left as the PDF has it; so is a paragraph whose words are not nine in
+ *  ten the PDF's own. A full stop or comma after a formula stays the PDF's. */
+function spliceMath(items: Item[], ins: (i: Item) => boolean, text: string): Item[] {
+  // Words, formulas, and what stands between two formulas with no word (", " in "$p$, $q$").
+  type Tok = { word: string } | { tex: string } | { sep: string };
+  const toks: Tok[] = [];
+  for (const part of text.split(/(\$[^$\n]+\$)/)) {
+    if (/^\$[^$\n]+\$$/.test(part)) toks.push({ tex: part.slice(1, -1).trim() });
+    else if (wordsIn(part).length) for (const word of wordsIn(part)) toks.push({ word });
+    else if (part) toks.push({ sep: part });
+  }
+  const mine: { word: string; at: number }[] = [];
+  items.forEach((i, at) => {
+    if (ins(i) && !i.math) for (const word of wordsIn(plain(i.str))) mine.push({ word, at });
+  });
+  const theirs = toks.flatMap((t, k) => ("word" in t ? [{ word: t.word, k }] : []));
+  // The longest common run of words, kept as their token's index → my item's index.
+  const m = theirs.length, n = mine.length;
+  const L = Array.from({ length: m + 1 }, () => new Uint16Array(n + 1));
+  for (let a = m - 1; a >= 0; a--) for (let b = n - 1; b >= 0; b--) L[a]![b] = theirs[a]!.word === mine[b]!.word ? L[a + 1]![b + 1]! + 1 : Math.max(L[a + 1]![b]!, L[a]![b + 1]!);
+  const pair = new Map<number, number>();
+  for (let a = 0, b = 0; a < m && b < n; ) {
+    if (theirs[a]!.word === mine[b]!.word) pair.set(theirs[a++]!.k, mine[b++]!.at);
+    else if (L[a + 1]![b]! >= L[a]![b + 1]!) a++;
+    else b++;
+  }
+  if (!m || pair.size < m * 0.9 || pair.size < n * 0.7) return items;
+  /** Text that can stand inside a formula: a math font's, a sign or bracket, or a single italic letter. */
+  const notation = (i: Item) => i.math || !/\p{L}/u.test(plain(i.str)) || (i.italic && /^\s*\p{L}\s*$/u.test(plain(i.str)));
+  const out = [...items];
+  const first = items.findIndex(ins), last = items.findLastIndex(ins);
+  for (let k = 0; k < toks.length; k++) {
+    if (!("tex" in toks[k]!)) continue;
+    // Formulas with no word between them stand for one stretch of the PDF, with what stands between them,
+    // and a closing bracket after the last.
+    let end = k;
+    for (let j = k + 1; j < toks.length && !("word" in toks[j]!); j++) if ("tex" in toks[j]!) end = j;
+    const trail = toks[end + 1] && "sep" in toks[end + 1]! ? ((toks[end + 1] as { sep: string }).sep.match(/^\s*[)\]}]+/)?.[0] ?? "") : "";
+    const tex = (toks.slice(k, end + 1).map((t) => ("tex" in t ? `$${t.tex}$` : "sep" in t ? t.sep : "")).join("") + trail.trim()).replace(/\s+/g, " ").replace(/ ([,;.:!?)\]}])/g, "$1").replace(/([(\[{]) /g, "$1");
+    let before = first - 1, next = last + 1;
+    for (let j = k - 1; j >= 0; j--) if (pair.has(j)) { before = pair.get(j)!; break; }
+    for (let j = end + 1; j < toks.length; j++) if (pair.has(j)) { next = pair.get(j)!; break; }
+    k = end;
+    const gap: number[] = [];
+    out.forEach((i, at) => { if (at > before && at < next && ins(i)) gap.push(at); });
+    // A math font's letter with no Unicode of its own reads as nothing, but still says a formula was there.
+    const marks = gap.filter((at) => out[at]!.math);
+    if (!marks.length || !draws(tex)) continue;
+    let from = gap.indexOf(marks[0]!), to = gap.indexOf(marks.at(-1)!);
+    if (gap.slice(from, to + 1).some((at) => !notation(out[at]!))) continue;
+    while (from > 0 && notation(out[gap[from - 1]!]!) && !/^[\s.,;:!?]*$/.test(out[gap[from - 1]!]!.str)) from--;
+    while (to < gap.length - 1 && notation(out[gap[to + 1]!]!) && !/^[\s.,;:!?]*$/.test(out[gap[to + 1]!]!.str)) to++;
+    gap.slice(from, to + 1).forEach((at, g) => (out[at] = { ...out[at]!, str: g ? "" : tex, bold: undefined, italic: undefined, math: undefined, mono: undefined }));
+    // What the text beside the formula repeats of it: a bracket the word before ends with ("as (": its
+    // "("), or a bracket or number the word after starts with ("v(ω) denote": its ")"; "α < 0 indicates":
+    // its "0").
+    const body = tex.replace(/\$/g, "").replace(/[\s{}]+/g, "");
+    const prev = out[gap[from]! - 1], after = out[gap[to]! + 1];
+    if (prev && ins(prev) && !prev.math) {
+      const tail = prev.str.match(/[^\p{L}\p{N}\s]+\s*$/u)?.[0].trim() ?? "";
+      for (let c = 0; c < tail.length; c++) {
+        if (body.startsWith(tail.slice(c))) {
+          out[gap[from]! - 1] = { ...prev, str: prev.str.replace(/\s*$/, "").slice(0, -(tail.length - c)) + " " };
+          break;
+        }
+      }
+    }
+    if (after && ins(after) && !after.math) {
+      const lead = after.str.match(/^[^\p{L}]*/u)![0];
+      for (let c = lead.length; c > 0; c--) {
+        const bit = lead.slice(0, c).replace(/\s+/g, "");
+        if (bit && !/\s/.test(lead[c - 1]!) && body.endsWith(bit)) {
+          out[gap[to]! + 1] = { ...after, str: after.str.slice(c) };
+          break;
+        }
+      }
+    }
+  }
+  return out;
+}
+
+/** Inline LaTeX that KaTeX draws. */
+function draws(tex: string): boolean {
+  try {
+    for (const m of tex.matchAll(/\$([^$]+)\$/g)) katex.renderToString(m[1]!, { throwOnError: true, strict: "ignore" });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 /** The table in a block of text, when its lines are a table's rows: two or more columns of short cells
