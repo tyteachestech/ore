@@ -1,0 +1,48 @@
+{"name":"D1 selected review Enter","ms":23}
+{"name":"D1 Na+ wrong charge real check","ms":36}
+{"name":"d1-na-charge","ms":37}
+{"name":"d1-na-supercharge","ms":43}
+{"name":"d1-number-spaces","ms":41}
+{"name":"d1-number-plain","ms":39}
+{"name":"d1-title-case","ms":42}
+{"name":"d1-kw-case","ms":43}
+{"name":"d1-seconds","ms":40}
+{"name":"d1-cobalt","ms":43}
+{"name":"d1-sodium-capitals","ms":39}
+{"name":"d1-chloride-charge","ms":44}
+{"name":"d1-chloride-repeat","ms":40}
+{"name":"D1 Settings slow 1","ms":2737}
+{"name":"D1 Settings retry 1","ms":2314}
+{"name":"D1 Settings slow 2","ms":2691}
+{"name":"D1 Settings retry 2","ms":2327}
+{"name":"D1 rich paragraphs into cell","ms":11}
+{"name":"D1 rich paragraphs into cell","ms":6}
+{"name":"D1 chat delete and immediate Undo 1","ms":1536}
+{"name":"D1 chat delete and immediate Undo 2","ms":74}
+{"name":"D2 reload usable","ms":171}
+{"name":"D2 add notebook usable","ms":816}
+{"name":"D2 Find station 36","ms":52}
+{"name":"D2 Find station 37","ms":39}
+{"name":"D3 rich paste selected text 0","ms":9}
+{"name":"D3 rich paste selected text 1","ms":7}
+{"name":"Phone D1 open usable","ms":1206}
+{"name":"phone-d1-sodium-super","ms":51}
+{"name":"phone-d1-sodium-super","ms":387}
+{"name":"phone-d1-sodium-plus","ms":383}
+{"name":"phone-d1-sodium-missing","ms":382}
+{"name":"phone-d1-number-comma","ms":389}
+{"name":"phone-d1-number-plain","ms":389}
+{"name":"phone-d1-title-case","ms":386}
+{"name":"phone-d1-kilowatt","ms":374}
+{"name":"phone-d1-seconds","ms":393}
+{"name":"phone-d1-cobalt","ms":394}
+{"name":"phone-d1-chloride","ms":376}
+{"name":"phone-d1-chloride-repeat","ms":383}
+{"name":"phone-d1-chloride-ascii","ms":389}
+{"name":"Phone D1 add notebook usable","ms":205}
+{"name":"Phone D1 Find station 36","ms":52}
+{"name":"Phone D1 Find station 37","ms":36}
+{"name":"Phone D2 reload usable","ms":367}
+{"name":"Phone D2 rich paste selected text 0","ms":13}
+{"name":"Phone D2 rich paste selected text 1","ms":7}
+{"name":"Phone D3 reload usable","ms":393}

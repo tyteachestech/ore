@@ -1,0 +1,76 @@
+[
+  {
+    "ts": "2026-12-01T16:01:47.332Z",
+    "card": "01M8RV1YR1H5JW9X08E4B4Y9R3",
+    "rating": 3,
+    "elapsed_ms": 435,
+    "due": "2026-12-07T16:01:47.332Z",
+    "receipt": {
+      "type": "end",
+      "id": "01M8S5EEC16FF769EY5MZY4TEW",
+      "ts": "2026-12-01T16:01:47.405Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 1,
+      "cut": [],
+      "depth_days": 5,
+      "longest_days": 8,
+      "kept_skills": [
+        {
+          "skill": "learning",
+          "n": 1
+        }
+      ]
+    }
+  },
+  {
+    "ts": "2026-12-02T16:00:02.506Z",
+    "card": "01M8RV1YR0RB2AJ9Y5VRS52FGP",
+    "rating": 3,
+    "elapsed_ms": 309,
+    "due": "2026-12-18T16:00:02.506Z",
+    "receipt": {
+      "type": "end",
+      "id": "01M8VQQZ42QVNEDZ2P3B4BR7PC",
+      "ts": "2026-12-02T16:00:02.571Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 1,
+      "cut": [
+        "learning"
+      ],
+      "depth_days": 19,
+      "longest_days": 7,
+      "kept_skills": [
+        {
+          "skill": "learning",
+          "n": 1
+        }
+      ]
+    }
+  },
+  {
+    "ts": "2026-12-03T16:00:02.852Z",
+    "card": "01M8RV1YR1H5JW9X08E4B4Y9R5",
+    "rating": 3,
+    "elapsed_ms": 279,
+    "due": "2026-12-11T16:00:02.852Z",
+    "receipt": {
+      "type": "end",
+      "id": "01M8YA4PFW6V2T8M4J7MH5NV3J",
+      "ts": "2026-12-03T16:00:02.918Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 0,
+      "cut": [],
+      "depth_days": 9,
+      "longest_days": 2,
+      "kept_skills": [
+        {
+          "skill": "ai",
+          "n": 1
+        }
+      ]
+    }
+  }
+]

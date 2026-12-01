@@ -1,0 +1,17 @@
+{
+  "learning": {
+    "markdown": "![](images/pasted-2.png)\n\n## Big idea\n\nTesting is a learning event, not just a measurement. The benefit only shows after a delay.\n\n- Effortful > easy\n- Confidence + correction = hypercorrection\n- Three-day recall plan\n  |  Practice                                             |  When       |\n  | :---------------------------------------------------- | :---------- |\n  |  Recall **Check gaps** *Explain again*first           |  Tuesday    |\n  |  Retrieve [Compare](https://example.com)Check errors  |  Wednesday  |\n  Explain before rereading.\n- ![](images/pasted-2.png)\n- ![Diagram](diagrams/diagram-1.excalidraw \"Diagram\")",
+    "images": {
+      "pasted-2.png": "565856a8922f6d514a7577b7135d365f079eb666e4a1b270bb41cc4153b9c482",
+      "pasted.png": "894d056b54416858c7ac0555df41b7f4184260df30acbcd078c658e2eb39617e"
+    }
+  },
+  "teaching": {
+    "markdown": "![](images/pasted-2.png)\n\n## Big idea\n\nTesting is a learning event, not just a measurement. The benefit only shows after a delay.\n\n- Effortful > easy\n- Confidence + correction = hypercorrection\n- Three-day recall plan\n  |  Practice                                             |  When       |\n  | :---------------------------------------------------- | :---------- |\n  |  Recall **Check gaps** *Explain again*first           |  Tuesday    |\n  |  Retrieve [Compare](https://example.com)Check errors  |  Wednesday  |\n  Explain before rereading.\n- ![](images/pasted-2.png)\n- ![Diagram](diagrams/diagram-1.excalidraw \"Diagram\")",
+    "images": {
+      "pasted-2.png": "565856a8922f6d514a7577b7135d365f079eb666e4a1b270bb41cc4153b9c482",
+      "pasted.png": "a1fd333a6e7e6128628d593c019fa5bfb14b0530a7de0b62475e26b687f7c875"
+    }
+  },
+  "source_image_hash": "565856a8922f6d514a7577b7135d365f079eb666e4a1b270bb41cc4153b9c482"
+}
