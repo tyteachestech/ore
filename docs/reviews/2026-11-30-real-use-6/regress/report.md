@@ -4,11 +4,11 @@ Used the supplied big scratch library in release-CSP WebKit at 1280×800, then t
 
 ## Findings, most costly first
 
-**No newly distinct defect or confirmed recurrence of a fixed path.** One substantial reading obstruction reproduced in the supplied Mac release. It is already the round-6 bookworm finding, `F-new-light-page-floats`, marked **fixed #648** in the registry during this run. Do not add another row or reopen #648 from these observations: the Mac release's CSS does not contain that fix. The phone's current page passes the same colour check.
+**No newly distinct defect or confirmed recurrence of a fixed path.** One substantial reading obstruction reproduced in the supplied Mac release. It is already the round-6 bookworm finding, `F1058`, marked **fixed #648** in the registry during this run. Do not add another row or reopen #648 from these observations: the Mac release's CSS does not contain that fix. The phone's current page passes the same colour check.
 
 ### Known obstruction in the served Mac build: Light hides footnotes and the return label
 
-**S2 · Mac · existing `F-new-light-page-floats`, adjacent to F1043.** Reading a cited note or returning from a book link becomes guesswork because the words are nearly invisible. This is functional readability, not visual taste. The lost reading time was not measured; this was the only repeated obstruction that survived checking.
+**S2 · Mac · existing `F1058`, adjacent to F1043.** Reading a cited note or returning from a book link becomes guesswork because the words are nearly invisible. This is functional readability, not visual taste. The lost reading time was not measured; this was the only repeated obstruction that survived checking.
 
 1. Start a fresh Mac page at `http://localhost:1776/`, with bridge 1777 and the supplied Tauri init script. Import `packages/core/test/fixtures/intake/files/linked-notes.epub` through Add if absent.
 2. Open **Linked Notes**. In **Settings → Reading**, choose **Light**, then close Settings. A new browser context does not inherit the previous page setting.
