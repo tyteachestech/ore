@@ -285,7 +285,7 @@ export function Settings({ section: initial, onClose, notify }: { section?: Sect
             {error && (
               <p className="err">
                 {data ? error : `Couldn’t read your settings: ${error}`}
-                {!data && <button className="settings-btn" onClick={() => (ref.current?.focus(), setTries((n) => n + 1))}>Try again</button>}
+                {!data && <button className="settings-btn" style={{ marginLeft: 8 }} onClick={() => (ref.current?.focus(), setTries((n) => n + 1))}>Try again</button>}
               </p>
             )}
             {!data && !error && slow && <p className="loading" role="status">Loading your settings…</p>}

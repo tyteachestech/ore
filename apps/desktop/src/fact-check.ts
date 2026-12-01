@@ -15,15 +15,20 @@ export function factMatches(typed: string, answer: string): boolean {
   const forms = [answer, answer.replace(new RegExp(gloss.source, "g"), " "), ...brackets].filter((f) => norm(f));
   // No slip of the keys is forgiven in one: "width * weight" is another formula than "width * height" (real-use round 9).
   // A flipped minus or a unit's other case is another answer in prose too: "5" for "-5", "5 Ms" for "5 ms" (real-use round 10).
-  return forms.some((f) => (strict ? said === norm(f) && signs(typed) === signs(f) : close(said, norm(f)) && ops(typed) === ops(f)) && minuses(typed) === minuses(f) && units(typed) === units(f) && charges(typed) === charges(f) && sameCase(typed, f));
+  return forms.some((f) => (strict ? said === norm(f) && signs(typed) === signs(f) : close(said, norm(f)) && ops(typed) === ops(f)) && sameMinuses(typed, f) && units(typed) === units(f) && charges(typed) === charges(f) && sameCase(typed, f));
 }
 
 /** Which numbers carry a minus, in order: one right before a digit that follows no letter or digit ("1939-1945" and
  *  "COVID-19" have none). In order, since "5, -3" is not "-5, 3" (real-use round 11). */
 const minuses = (s: string) => [...s.normalize("NFKC").matchAll(/((?<![\p{L}\d])[-−])?\d+(?:[.,]\d+)*/gu)].map((m) => (m[1] ? "-" : "+")).join("");
+/** Where the two write their numbers in other groups ("1 000" and "1,000"), the order can't be read: as many minuses then (code review). */
+const sameMinuses = (a: string, b: string) => {
+  const [x, y] = [minuses(a), minuses(b)];
+  return x.length === y.length ? x === y : x.replace(/\+/g, "") === y.replace(/\+/g, "");
+};
 
 /** An ion's charge: the plus signs closing a symbol ("Na+", "Ca2+"). */
-const charges = (s: string) => (s.match(/(?<=[\p{L}\d])[+⁺]+(?![\p{L}\d+])/gu) ?? []).join(" ");
+const charges = (s: string) => (s.normalize("NFKC").match(/(?<=[\p{L}\d])[+⁺]+(?![\p{L}\d+])/gu) ?? []).join(" ");
 
 /** A short word's capitals are its meaning (Co and CO, pH, kW, s and S): typed in another mix of cases it is another
  *  thing. Typed all in lowercase it is the same word from someone who doesn't reach for Shift, and the capital that
@@ -36,7 +41,10 @@ const sameCase = (typed: string, answer: string) => {
   if (mine.length !== as.length) return true;
   return mine.every((m, i) => {
     const [t, a] = [m[0], as[i]![0]];
-    if (a.length > 3 || t.length !== a.length || t === a || t === t.toLowerCase()) return true;
+    // Only a word the answer itself writes with a capital, or a unit after its number ("5 s" is not "5 S"): "Black
+    // Cat" for "black cat" is his Shift key (code review).
+    const unit = /\d\s*$/.test(as[i]!.input!.slice(0, as[i]!.index));
+    if (a.length > 3 || t.length !== a.length || t === a || t === t.toLowerCase() || (a === a.toLowerCase() && !unit)) return true;
     // The capital that opens his answer.
     return m.index === 0 && t.slice(1) === a.slice(1) && t.slice(1) === t.slice(1).toLowerCase();
   });

@@ -154,4 +154,10 @@ test("another unit, symbol, charge, code name or place for the minus is not the 
   expect(factMatches("-5, 3", "-5, 3")).toBe(true);
   // Typed all in lowercase, or with a sentence's capital, it is the same answer as before.
   for (const [t, a] of [["co", "Co"], ["ph", "pH"], ["5 kw", "5 kW"], ["dna", "DNA"], ["It depends", "it depends"], ["the krebs cycle", "The Krebs cycle"], ["h2o", "H2O"], ["4k", "4K"], ["1939 - 1945", "1939-1945"]] as const) expect(factMatches(t, a)).toBe(true);
+  // Code review: a superscript charge, grouped thousands and Title Case are the same answer.
+  expect(factMatches("Na+", "Na⁺")).toBe(true);
+  expect(factMatches("Ca2+", "Ca²⁺")).toBe(true);
+  expect(factMatches("1 000", "1,000")).toBe(true);
+  expect(factMatches("The Red Sea", "the red sea")).toBe(true);
+  expect(factMatches("Black Cat", "black cat")).toBe(true);
 });
