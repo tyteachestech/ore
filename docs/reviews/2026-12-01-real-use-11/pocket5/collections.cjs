@@ -1,0 +1,10 @@
+global.holdAt=async(loc)=>{await loc.scrollIntoViewIfNeeded();let b=await loc.boundingBox();let t={identifier:9,clientX:b.x+b.width/2,clientY:b.y+b.height/2};await loc.dispatchEvent('touchstart',{touches:[t],changedTouches:[t]});await page.waitForTimeout(600);await loc.dispatchEvent('touchend',{touches:[],changedTouches:[t]});};
+await tap('Open menu');await page.waitForTimeout(350);
+await holdAt(page.locator('.phone-drawer h2').filter({hasText:'Practice'}));
+await page.getByRole('menuitem',{name:'Rename…',exact:true}).tap();
+await page.getByRole('textbox',{name:'Collection name'}).fill('Craft');await page.getByRole('textbox',{name:'Collection name'}).press('Enter');await page.waitForTimeout(100);
+await shot('d5-collection-undo-hidden');
+console.log('undo center hit',await page.getByRole('button',{name:'Undo',exact:true}).evaluate(e=>{let r=e.getBoundingClientRect();return {box:r.toJSON(),hit:document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.outerHTML.slice(0,180)}}));
+await page.touchscreen.tap(360,400);await page.waitForTimeout(300);await tap('Undo');await tap('Open menu');await page.waitForTimeout(300);console.log('headings after Undo',await page.locator('.phone-drawer h2').allTextContents());
+log('6 Collections · Rename Undo hidden behind drawer again (2/2, Days 3 and 5; F979 intentionally puts drawer above toast). Closing drawer exposes Undo, which succeeds. Expected a way to reverse the drawer change where I made it; extra close/reopen needed.');
+await holdAt(page.locator('.phone-drawer h2').filter({hasText:'Practice'}));await page.getByRole('menuitem',{name:'Move up',exact:true}).tap();await page.touchscreen.tap(360,400);await page.waitForTimeout(300);await tap('Undo');

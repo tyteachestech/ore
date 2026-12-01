@@ -1,0 +1,93 @@
+{
+  "reviews": [
+    {
+      "ts": "2026-12-01T16:04:41.079Z",
+      "card": "01M8RP37NJEM09FBD4GM3X6HT3",
+      "rating": 3,
+      "elapsed_ms": 334,
+      "confidence": 3,
+      "answer": "High-confidence errors, once corrected, are remembered better than low-confidence ones.",
+      "ai": null,
+      "due": "2026-12-07T16:04:41.079Z"
+    },
+    {
+      "ts": "2026-12-02T16:00:45.769Z",
+      "card": "01M8RP37NHGA3C62SRJ5705M9C",
+      "rating": 3,
+      "elapsed_ms": 7147,
+      "confidence": 3,
+      "answer": "About 50% more than the rereading group.",
+      "ai": null,
+      "due": "2026-12-18T16:00:45.769Z"
+    },
+    {
+      "ts": "2026-12-03T16:00:37.342Z",
+      "card": "01M8RP37NJEM09FBD4GM3X6HT5",
+      "rating": 3,
+      "elapsed_ms": 28256,
+      "confidence": 2,
+      "answer": "Prompt chaining, routing, parallelization, orchestrator-workers, and evaluator-optimizer.",
+      "ai": {
+        "vendor": "codex",
+        "model": "gpt-6.2-sol",
+        "prompt_version": "grade@4"
+      },
+      "due": "2026-12-11T16:00:37.342Z"
+    }
+  ],
+  "end_receipts": [
+    {
+      "type": "end",
+      "id": "01M8S5KQP10421640436W3CX06",
+      "ts": "2026-12-01T16:04:41.290Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 1,
+      "cut": [],
+      "depth_days": 5,
+      "longest_days": 8,
+      "kept_skills": [
+        {
+          "skill": "learning",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "type": "end",
+      "id": "01M8VQS26RQQBQFRZ8MJ9H38F3",
+      "ts": "2026-12-02T16:00:45.940Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 1,
+      "cut": [
+        "learning"
+      ],
+      "depth_days": 19,
+      "longest_days": 7,
+      "kept_skills": [
+        {
+          "skill": "learning",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "type": "end",
+      "id": "01M8YA4WB09EXRYDQDFJ4WW4M8",
+      "ts": "2026-12-03T16:00:37.554Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 0,
+      "cut": [],
+      "depth_days": 9,
+      "longest_days": 2,
+      "kept_skills": [
+        {
+          "skill": "ai",
+          "n": 1
+        }
+      ]
+    }
+  ]
+}

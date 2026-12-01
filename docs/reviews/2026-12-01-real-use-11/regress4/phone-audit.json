@@ -1,0 +1,164 @@
+[
+  {
+    "path": "/lib/reviews/2026-12.iphone.jsonl",
+    "records": [
+      {
+        "ts": "2026-12-01T16:02:17.386Z",
+        "card": "01M8RP37NJEM09FBD4GM3X6HT3",
+        "session": "01M8S5FBKCEBJVDTBFH6P31J10",
+        "confidence": 3,
+        "answer": "High-confidence errors, once corrected, are remembered better than low-confidence ones.",
+        "rating": 3,
+        "elapsed_ms": 561,
+        "state_before": {
+          "due": "2026-11-26T11:33:30.934Z",
+          "stability": 3.19991987,
+          "difficulty": 9.10220451,
+          "elapsed_days": 1,
+          "scheduled_days": 3,
+          "reps": 8,
+          "lapses": 2,
+          "learning_steps": 0,
+          "state": 2,
+          "last_review": "2026-11-23T11:33:30.934Z"
+        },
+        "state_after": {
+          "due": "2026-12-07T16:02:17.386Z",
+          "stability": 8.02879957,
+          "difficulty": 9.08833067,
+          "elapsed_days": 8,
+          "scheduled_days": 6,
+          "reps": 9,
+          "lapses": 2,
+          "learning_steps": 0,
+          "state": 2,
+          "last_review": "2026-12-01T16:02:17.386Z"
+        }
+      },
+      {
+        "ts": "2026-12-02T16:01:00.688Z",
+        "card": "01M8RP37NHGA3C62SRJ5705M9C",
+        "session": "01M8VQS3CD2PHVPSQ1FPDE5BPD",
+        "confidence": 3,
+        "answer": "About 50% more than the rereading group.",
+        "rating": 3,
+        "elapsed_ms": 21348,
+        "state_before": {
+          "due": "2026-11-27T11:33:30.931Z",
+          "stability": 2.3065,
+          "difficulty": 2.11810397,
+          "elapsed_days": 0,
+          "scheduled_days": 2,
+          "reps": 1,
+          "lapses": 0,
+          "learning_steps": 0,
+          "state": 2,
+          "last_review": "2026-11-25T11:33:30.931Z"
+        },
+        "state_after": {
+          "due": "2026-12-18T16:01:00.688Z",
+          "stability": 21.41139201,
+          "difficulty": 2.11121424,
+          "elapsed_days": 7,
+          "scheduled_days": 16,
+          "reps": 2,
+          "lapses": 0,
+          "learning_steps": 0,
+          "state": 2,
+          "last_review": "2026-12-02T16:01:00.688Z"
+        }
+      },
+      {
+        "ts": "2026-12-03T16:01:53.327Z",
+        "card": "01M8RP37NJEM09FBD4GM3X6HT5",
+        "session": "01M8YA8251DW07FTD0WJTG5B18",
+        "confidence": 3,
+        "answer": "Prompt chaining, routing, parallelisation, orchestrator-workers, evaluator-optimiser.",
+        "rating": 3,
+        "elapsed_ms": 513,
+        "state_before": {
+          "due": "2026-12-03T11:33:30.943Z",
+          "stability": 2.3065,
+          "difficulty": 2.11810397,
+          "elapsed_days": 0,
+          "scheduled_days": 2,
+          "reps": 1,
+          "lapses": 0,
+          "learning_steps": 0,
+          "state": 2,
+          "last_review": "2026-12-01T11:33:30.943Z"
+        },
+        "state_after": {
+          "due": "2026-12-11T16:01:53.327Z",
+          "stability": 10.96433194,
+          "difficulty": 2.11121424,
+          "elapsed_days": 2,
+          "scheduled_days": 8,
+          "reps": 2,
+          "lapses": 0,
+          "learning_steps": 0,
+          "state": 2,
+          "last_review": "2026-12-03T16:01:53.327Z"
+        }
+      }
+    ]
+  },
+  {
+    "path": "/lib/sessions/2026-12.iphone.jsonl",
+    "records": [
+      {
+        "type": "end",
+        "id": "01M8S5FBKCEBJVDTBFH6P31J10",
+        "ts": "2026-12-01T16:02:17.446Z",
+        "reviews": 1,
+        "kept": 1,
+        "rescued": 1,
+        "cut": [],
+        "depth_days": 5,
+        "longest_days": 8,
+        "kept_skills": [
+          {
+            "skill": "learning",
+            "n": 1
+          }
+        ]
+      },
+      {
+        "type": "end",
+        "id": "01M8VQS3CD2PHVPSQ1FPDE5BPD",
+        "ts": "2026-12-02T16:01:00.771Z",
+        "reviews": 1,
+        "kept": 1,
+        "rescued": 1,
+        "cut": [
+          "learning"
+        ],
+        "depth_days": 19,
+        "longest_days": 7,
+        "kept_skills": [
+          {
+            "skill": "learning",
+            "n": 1
+          }
+        ]
+      },
+      {
+        "type": "end",
+        "id": "01M8YA8251DW07FTD0WJTG5B18",
+        "ts": "2026-12-03T16:01:53.388Z",
+        "reviews": 1,
+        "kept": 1,
+        "rescued": 0,
+        "cut": [],
+        "depth_days": 9,
+        "longest_days": 2,
+        "kept_skills": [
+          {
+            "skill": "ai",
+            "n": 1
+          }
+        ]
+      }
+    ]
+  }
+]

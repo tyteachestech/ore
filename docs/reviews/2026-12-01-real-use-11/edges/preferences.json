@@ -1,0 +1,14 @@
+{
+  "ore.page": "light",
+  "ore.voice": "off",
+  "ore.spacing": "loose",
+  "ore.sounds": "off",
+  "ore.tray": "on",
+  "ore.font": "charter",
+  "ore.diagram.style": "panel",
+  "ore.keys": "{}",
+  "ore.width": "wide",
+  "ore.size": "18",
+  "ore.reminder-agent": "08:30",
+  "ore.chips": "icon"
+}

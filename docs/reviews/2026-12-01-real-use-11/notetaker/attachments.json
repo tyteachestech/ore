@@ -1,0 +1,58 @@
+[
+  {
+    "note": "skills/learning/notes.md",
+    "assets": [
+      {
+        "link": "diagrams/diagram-1.excalidraw",
+        "exists": true
+      },
+      {
+        "link": "images/pasted.png",
+        "exists": true
+      }
+    ]
+  },
+  {
+    "note": "skills/teaching/notes.md",
+    "assets": [
+      {
+        "link": "diagrams/diagram-1.excalidraw",
+        "exists": true
+      },
+      {
+        "link": "images/pasted.png",
+        "exists": false
+      }
+    ]
+  },
+  {
+    "note": "skills/habits/notes.md",
+    "assets": [
+      {
+        "link": "diagrams/diagram-1.excalidraw",
+        "exists": false
+      },
+      {
+        "link": "images/pasted.png",
+        "exists": false
+      }
+    ]
+  },
+  {
+    "note": "items/2026/the-testing-effect-why-retrieval-beats-rereading-01M8RQNV4W7652SHFB12W7KX28/notes.md",
+    "assets": [
+      {
+        "link": "images/learning-loop.png",
+        "exists": true
+      },
+      {
+        "link": "diagrams/diagram-1.excalidraw",
+        "exists": false
+      },
+      {
+        "link": "images/pasted.png",
+        "exists": false
+      }
+    ]
+  }
+]

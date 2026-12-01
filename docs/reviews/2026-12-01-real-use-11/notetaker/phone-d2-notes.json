@@ -1,0 +1,16 @@
+[
+  {
+    "path": "/lib/items/2026/the-testing-effect-why-retrieval-beats-rereading-01M8RQNV4W7652SHFB12W7KX28/notes.md",
+    "value": {
+      "text": "## Big idea\n\nTesting is a learning event, not just a measurement. The benefit only shows after a delay.\n\n- Effortful > easy\n- Confidence + correction = hypercorrection\n\n## Retrieval lab\n\nCompare the practice methods before writing tomorrow's lesson.\n\n| Method    | When     |\n| :-------- | :------- |\n| Retrieval | Tomorrow |\n| Reread    | Today    |\n|           |          |\n\n- Effortful > easy\n- Confidence + correction = hypercorrection\n\n> [!note]\n> Do not confuse familiarity with recall.\n\n<details><summary>What should tomorrow begin with?</summary>\n\nA closed-book explanation before checking the source.\n\n</details>\n\n$$R(t)=e^{-t/S}$$ models retention, not effort.\n\n$$\nS_{n+1}=S_n+\\delta\n$$\n\n```\nconst tomorrow = () => recallWithoutNotes();\n```\n\nNext action: teach it once.\n\n![](images/pasted.png)\n",
+      "mtime": 1796140854717
+    }
+  },
+  {
+    "path": "/lib/skills/learning/notes.md",
+    "value": {
+      "text": "### Practice plan\n\n**Recall first.** Then check the *explanation*.\n\n| Day       | Prompt            |\n| :-------- | :---------------- |\n| Tuesday   | Explain retrieval |\n| Wednesday | Teach a friend    |\n\n1. Close notes\n2. Explain aloud\n\n> Effort is useful feedback.\n\nReference: [practice guide](https://example.org/practice).\n\n[The Testing Effect: Why Retrieval Beats Rereading](ore:item/01M8RQNV4W7652SHFB12W7KX28)\n",
+      "mtime": 1796227238903
+    }
+  }
+]

@@ -1,0 +1,24 @@
+const {webkit}=require('playwright');
+const fs=require('fs'); const repl=require('repl');
+const out='codex-out/edges';
+(async()=>{
+ global.browser=await webkit.connect('ws://[::1]:1760/');
+ global.ctx=await browser.newContext({viewport:{width:1280,height:800},deviceScaleFactor:2,colorScheme:'dark'});
+ global.page=await ctx.newPage(); page.setDefaultTimeout(10000);
+ await page.addInitScript('window.__ORE_BRIDGE=1777');
+ await page.addInitScript({path:process.cwd()+'/apps/desktop/scripts/mock/tauri.js'});
+ await page.addInitScript('Math.random=()=>0.1');
+ global.day=1;
+ global.log=(s)=>fs.appendFileSync(out+'/log.md',`- Day ${day} | ${s}\n`);
+ global.snap=async()=>console.log((await page.locator('body').innerText()).slice(0,12500));
+ global.shot=async(n)=>page.screenshot({path:`${out}/${n}.png`});
+ global.focus=async()=>console.log(await page.evaluate(()=>({tag:document.activeElement.tagName,role:document.activeElement.getAttribute('role'),label:document.activeElement.getAttribute('aria-label'),text:document.activeElement.textContent.slice(0,100)})));
+ global.time=async(name,act,ready)=>{let t=performance.now();await act();if(ready)await ready();let ms=Math.round(performance.now()-t);fs.appendFileSync(out+'/timings.jsonl',JSON.stringify({day,name,ms})+'\n');console.log(name,ms);return ms;};
+ global.key=async(k)=>time(k,()=>page.keyboard.press(k));
+ global.audit=()=>{let base='codex-out/libs/edges';let paths=[];const walk=p=>{for(const x of fs.readdirSync(p,{withFileTypes:true})){let f=p+'/'+x.name;if(x.isDirectory()&&!['.index','assets','originals'].includes(x.name))walk(f);else if(x.isFile()&&(/review|session|skills.yaml/.test(f)))paths.push(f);}};walk(base);console.log(paths.slice(0,35));};
+ await page.clock.setSystemTime(new Date('2026-12-01T08:00:00-08:00'));
+ await page.goto('http://localhost:1776/');
+ await page.getByRole('button',{name:'Start review',exact:true}).waitFor();
+ fs.writeFileSync(out+'/log.md','# Edges friction log\n\n');
+ console.log('READY');await snap();repl.start({prompt:'edges> ',useGlobal:true});
+})();

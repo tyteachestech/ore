@@ -1,0 +1,76 @@
+{
+  "mac_reviews": [
+    {
+      "ts": "2026-12-01T16:05:28.331Z",
+      "card": "01M8RPAJ6NGEZK7VX37HX72PAP",
+      "session": "01M8S5MHEXQH0FA3TVAZTZ2QE4",
+      "confidence": 1,
+      "rating": 1,
+      "elapsed_ms": 21164,
+      "state_before": {
+        "due": "2026-11-26T11:37:31.098Z",
+        "stability": 3.19991987,
+        "difficulty": 9.10220451,
+        "elapsed_days": 1,
+        "scheduled_days": 3,
+        "reps": 8,
+        "lapses": 2,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-11-23T11:37:31.098Z"
+      },
+      "state_after": {
+        "due": "2026-12-02T16:05:28.331Z",
+        "stability": 0.79071099,
+        "difficulty": 9.69012909,
+        "elapsed_days": 8,
+        "scheduled_days": 1,
+        "reps": 9,
+        "lapses": 3,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-01T16:05:28.331Z"
+      }
+    }
+  ],
+  "mac_latest_notes": [
+    {
+      "source": "field-notebook-320-pages-01M8S5CH72MV8AMMR73EPK3PEE",
+      "notes": [
+        {
+          "id": "01M8S5J97TS92PQAWQNF1BMSBK",
+          "note": "Keep the original observation and its sampling location together.",
+          "ts": "2026-12-01T16:04:10.581Z",
+          "status": "open"
+        },
+        {
+          "id": "01M8VQRHF9ZE8XJRD8QD9W59AB",
+          "note": "The footnote changes how I should interpret the bank measurement. Compare both stations before explaining the difference.",
+          "ts": "2026-12-03T16:01:30.960Z",
+          "status": "open"
+        },
+        {
+          "id": "01M8VQTC53BABRQT4GF6GBSB61",
+          "note": "Bridge between chapters: repeatability connects observation to evidence.",
+          "ts": "2026-12-02T16:01:21.251Z",
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "source": "river-measurements-320-pages-01M8S5EDTWKHN9V46Z1A4YMAHW",
+      "notes": [
+        {
+          "id": "01M8VQW0S9V4T7153H8YE8KW9T",
+          "note": "The page break does not change the requirement to keep the original evidence.",
+          "ts": "2026-12-02T16:02:15.148Z",
+          "status": "open"
+        }
+      ]
+    }
+  ],
+  "original_hashes": {
+    "field-notebook.epub": "c81b11564b149177066d6696a40623755894e368735fdcf12f164a2fc93e4956",
+    "river-manual.pdf": "a8ec3b6ec275e48ddb14dbb49850163188c09fcdb17ba1023c8e76f019431d05"
+  }
+}

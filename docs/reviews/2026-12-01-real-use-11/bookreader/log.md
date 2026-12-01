@@ -1,0 +1,64 @@
+- Day 1 6 Read: Mac outline required consulting Outline.tsx to discover hover on the thin right-edge marks; existing scholar/bookworm friction.
+- Day 2 6 Read: Find page 181, close Find, reload immediately: returned to the old page-031 passage. Repeat with page 191 also checked; see positions.jsonl. F1026 recurs on page reload (the in-app exit guard is not a pagehide guard).
+- Day 3 6 Read: revised a highlight note while its save was deliberately refused; the app said the note was not saved. Reload recovery checked. Injected failure, not a natural outage.
+- Day 3 6 Read: immediately after reopening the long EPUB, the Highlights list row jumped to the passage but did not open its note. 2/2: still no popup after 2 seconds; a second click opened it. First observations at 560/563 ms. Screenshots d3-collected-first/second-0/1.
+- Day 2 6 Read, iPhone: immediate reload after Find lost PDF destinations twice: pages 181 and 191 both returned to page 041. F1026 reload path, 2/2. Re-finding later took 1,045 ms.
+
+Timing observations recorded during the journeys (usable endpoint, not proof of a blank wait):
+- Day 1 · 6 Read / adding: Mac EPUB open day1 took 400 ms to its recorded endpoint.
+- Day 1 · 6 Read / adding: Mac EPUB outline day1 took 396 ms to its recorded endpoint.
+- Day 1 · 6 Read / adding: Mac PDF open day1 took 253 ms to its recorded endpoint.
+- Day 1 · 6 Read / adding: Mac PDF Find day1 took 511 ms to its recorded endpoint.
+- Day 1 · 6 Read / adding: Mac PDF outline day1 took 392 ms to its recorded endpoint.
+- Day 1 · 6 Read / adding: Outline 1 took 374 ms to its recorded endpoint.
+- Day 1 · 6 Read / adding: Open Field Notebook — 320 Pages took 289 ms to its recorded endpoint.
+- Day 1 · 6 Read / adding: Open Field Notebook — 320 Pages took 255 ms to its recorded endpoint.
+- Day 2 · 6 Read / adding: Open Field Notebook — 320 Pages took 255 ms to its recorded endpoint.
+- Day 2 · 6 Read / adding: Open Field Notebook — 320 Pages took 263 ms to its recorded endpoint.
+- Day 2 · 6 Read / adding: Open Field Notebook — 320 Pages took 321 ms to its recorded endpoint.
+- Day 2 · 6 Read / adding: Mac fast reload Find 1 took 661 ms to its recorded endpoint.
+- Day 2 · 6 Read / adding: Open Field Notebook — 320 Pages took 243 ms to its recorded endpoint.
+- Day 2 · 6 Read / adding: Open River Measurements - 320 Pages took 277 ms to its recorded endpoint.
+- Day 2 · 6 Read / adding: Find Field page 041 took 726 ms to its recorded endpoint.
+- Day 3 · 6 Read / adding: Open River Measurements - 320 Pages took 270 ms to its recorded endpoint.
+- Day 3 · 6 Read / adding: Open Tide Tables for Beginners took 251 ms to its recorded endpoint.
+- Day 3 · 6 Read / adding: Open Field Notebook — 320 Pages took 261 ms to its recorded endpoint.
+- Day 3 · 6 Read / adding: Open Field Notebook — 320 Pages took 318 ms to its recorded endpoint.
+- Day 3 · 6 Read / adding: Open Field Notebook — 320 Pages took 253 ms to its recorded endpoint.
+- Day 3 · 6 Read / adding: Open Field Notebook — 320 Pages took 251 ms to its recorded endpoint.
+- Day 3 · 6 Read / adding: Open Figures in a paper took 233 ms to its recorded endpoint.
+- Day 3 · 6 Read / adding: Open Field Notebook — 320 Pages took 239 ms to its recorded endpoint.
+- Day 4 · 6 Read / adding: Mac EPUB open day4 took 370 ms to its recorded endpoint.
+- Day 4 · 6 Read / adding: Mac EPUB Find day4 took 670 ms to its recorded endpoint.
+- Day 4 · 6 Read / adding: Mac EPUB outline day4 took 386 ms to its recorded endpoint.
+- Day 4 · 6 Read / adding: Mac PDF open day4 took 253 ms to its recorded endpoint.
+- Day 4 · 6 Read / adding: Mac PDF Find day4 took 478 ms to its recorded endpoint.
+- Day 4 · 6 Read / adding: Mac PDF outline day4 took 373 ms to its recorded endpoint.
+- Day 1 · 6 Read / adding: Phone EPUB import took 212 ms to its recorded endpoint.
+- Day 1 · 6 Read / adding: Phone PDF import took 1173 ms to its recorded endpoint.
+- Day 1 · 6 Read / adding: Phone EPUB open day1 took 351 ms to its recorded endpoint.
+- Day 1 · 6 Read / adding: Phone PDF open day1 took 392 ms to its recorded endpoint.
+- Day 1 · 6 Read / adding: Phone PDF Find day1 took 1010 ms to its recorded endpoint.
+- Day 1 · 6 Read / adding: Phone PDF outline day1 took 368 ms to its recorded endpoint.
+- Day 1 · 6 Read / adding: Phone open Field Notebook — 320 Pages took 330 ms to its recorded endpoint.
+- Day 2 · 6 Read / adding: Phone open River Measurements - 320 Pages took 369 ms to its recorded endpoint.
+- Day 2 · 6 Read / adding: Phone fast reload Find 1 took 1076 ms to its recorded endpoint.
+- Day 2 · 6 Read / adding: Phone Find Field page 061 took 1045 ms to its recorded endpoint.
+- Day 3 · 6 Read / adding: Phone open Field Notebook — 320 Pages took 375 ms to its recorded endpoint.
+- Day 3 · 6 Read / adding: Phone front matter fixture import took 106 ms to its recorded endpoint.
+- Day 3 · 6 Read / adding: Phone open Tide Tables for Beginners took 316 ms to its recorded endpoint.
+- Day 3 · 6 Read / adding: Phone open Field Notebook — 320 Pages took 379 ms to its recorded endpoint.
+- Day 4 · 6 Read / adding: Phone EPUB open day4 took 380 ms to its recorded endpoint.
+- Day 4 · 6 Read / adding: Phone EPUB Find day4 took 741 ms to its recorded endpoint.
+- Day 4 · 6 Read / adding: Phone EPUB outline day4 took 398 ms to its recorded endpoint.
+- Day 4 · 6 Read / adding: Phone PDF open day4 took 365 ms to its recorded endpoint.
+- Day 4 · 6 Read / adding: Phone PDF Find day4 took 954 ms to its recorded endpoint.
+- Day 4 · 6 Read / adding: Phone PDF outline day4 took 401 ms to its recorded endpoint.
+- Day 4 · 6 Read / adding: Phone open Field Notebook — 320 Pages took 367 ms to its recorded endpoint.
+- Day 4 2 Open, iPhone day4: Home still shows 0 of 10 min after four reading days; no phone ratings were made. Reading did not count as review.
+
+
+- Day 1 · 6 Read: generated PDF repeated its chart on 32 pages; the import omitted every copy under the documented repeated-image rule. Its repeated body lines also triggered running-header removal. Synthetic-input confound, not a new finding; PDF fidelity is not certified by this run.
+- Day 3 · 6 Read: the Collected two-press observation matches already-open F956 (`openPopup` returns while the book is drawing). No new finding. It remained closed through the 2 s observation window, then a second press worked, 2/2.
+- Day 4 · 6 Read, iPhone: the EPUB figure has naturalWidth 0 at the browser shim's /library-file URL. Earlier bookworm reported the same IndexedDB/asset-serving boundary. Native iPhone images and sync remain unverified.
+- Day 4 · 6 Read: cross-device continuation cannot be exercised between these independent seed copies. D382 also describes reading progress as per device. No sync defect is claimed.
