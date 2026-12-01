@@ -1,0 +1,14 @@
+[
+  {
+    "run": 1,
+    "end": "0:22 / 0:24\n−15\n+30\nFinish",
+    "replay": "0:12 / 0:24\n−15\n+30\n1x",
+    "observation_ms": 830
+  },
+  {
+    "run": 2,
+    "end": "0:00 / 0:24\n−15\n+30\nFinish",
+    "replay": "0:00 / 0:24\n−15\n+30\n1x",
+    "observation_ms": 850
+  }
+]

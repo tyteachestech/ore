@@ -1,0 +1,180 @@
+{
+  "todayChecks": [
+    {
+      "day": "2026-12-02",
+      "now": 1796227235373,
+      "reported": 0,
+      "expected": 0,
+      "match": true,
+      "due": 11,
+      "new_today": 0
+    },
+    {
+      "day": "2026-12-02",
+      "now": 1796227235568,
+      "reported": 0,
+      "expected": 0,
+      "match": true,
+      "due": 11,
+      "new_today": 0
+    },
+    {
+      "day": "2026-12-02",
+      "now": 1796227370062,
+      "reported": 0,
+      "expected": 0,
+      "match": true,
+      "due": 11,
+      "new_today": 0
+    },
+    {
+      "day": "2026-12-02",
+      "now": 1796227370897,
+      "reported": 124825,
+      "expected": 124825,
+      "match": true,
+      "due": 11,
+      "new_today": 1
+    },
+    {
+      "day": "2026-12-03",
+      "now": 1796313600131,
+      "reported": 0,
+      "expected": 0,
+      "match": true,
+      "due": 15,
+      "new_today": 0
+    },
+    {
+      "day": "2026-12-03",
+      "now": 1796313601570,
+      "reported": 0,
+      "expected": 0,
+      "match": true,
+      "due": 15,
+      "new_today": 0
+    },
+    {
+      "day": "2026-12-03",
+      "now": 1796313601761,
+      "reported": 0,
+      "expected": 0,
+      "match": true,
+      "due": 15,
+      "new_today": 0
+    },
+    {
+      "day": "2026-12-03",
+      "now": 1796313661579,
+      "reported": 0,
+      "expected": 0,
+      "match": true,
+      "due": 15,
+      "new_today": 0
+    },
+    {
+      "day": "2026-12-03",
+      "now": 1796313661981,
+      "reported": 57970,
+      "expected": 57970,
+      "match": true,
+      "due": 14,
+      "new_today": 1
+    },
+    {
+      "day": "2026-12-03",
+      "now": 1796313680525,
+      "reported": 57970,
+      "expected": 57970,
+      "match": true,
+      "due": 14,
+      "new_today": 1
+    },
+    {
+      "day": "2026-12-04",
+      "now": 1796400000117,
+      "reported": 0,
+      "expected": 0,
+      "match": true,
+      "due": 15,
+      "new_today": 0
+    },
+    {
+      "day": "2026-12-04",
+      "now": 1796400001292,
+      "reported": 0,
+      "expected": 0,
+      "match": true,
+      "due": 15,
+      "new_today": 0
+    },
+    {
+      "day": "2026-12-04",
+      "now": 1796400001478,
+      "reported": 0,
+      "expected": 0,
+      "match": true,
+      "due": 15,
+      "new_today": 0
+    },
+    {
+      "day": "2026-12-04",
+      "now": 1796400063763,
+      "reported": 0,
+      "expected": 0,
+      "match": true,
+      "due": 15,
+      "new_today": 0
+    },
+    {
+      "day": "2026-12-04",
+      "now": 1796400070149,
+      "reported": 67165,
+      "expected": 67165,
+      "match": true,
+      "due": 14,
+      "new_today": 1
+    },
+    {
+      "day": "2026-12-04",
+      "now": 1796400126365,
+      "reported": 67165,
+      "expected": 67165,
+      "match": true,
+      "due": 14,
+      "new_today": 1
+    },
+    {
+      "day": "2026-12-04",
+      "now": 1796400169087,
+      "reported": 67165,
+      "expected": 67165,
+      "match": true,
+      "due": 14,
+      "new_today": 1
+    },
+    {
+      "day": "2026-12-04",
+      "now": 1796400327114,
+      "reported": 67165,
+      "expected": 67165,
+      "match": true,
+      "due": 15,
+      "new_today": 1
+    }
+  ],
+  "originals": [
+    {
+      "file": "audiobook-01.mp3",
+      "bytes": 41493,
+      "sha256": "5dc31c42569488bc5314f5baddf9ed03a36ca9d7b7d0c71ad34fcee6f12dc761",
+      "matchesFixture": true
+    },
+    {
+      "file": "audiobook-02.mp3",
+      "bytes": 41493,
+      "sha256": "5dc31c42569488bc5314f5baddf9ed03a36ca9d7b7d0c71ad34fcee6f12dc761",
+      "matchesFixture": true
+    }
+  ]
+}
