@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { STROKES,
   addChild, addMap, addMatrix, align, bounds, centre, DEFAULT_STYLE, distribute, duplicate, edgePoint, fitLink, flowDir, fromScene, growMatrix, labelOf,
-  layoutMatrix, minLabelWidth, syncAll, tidy, absPoints as absPointsOf, nearestIn, nextCell, parseMap, remove, reorder, resize, rotate, route, byId, setLabel, shape, snapBox, toScene, topAt, move, type El, type Scene,
+  layoutMatrix, merge3, minLabelWidth, sameDrawing, syncAll, tidy, absPoints as absPointsOf, nearestIn, nextCell, parseMap, remove, reorder, resize, rotate, route, byId, setLabel, shape, snapBox, toScene, topAt, move, type El, type Scene,
 } from "../src/draw/model";
 import { dark } from "../src/draw/render";
 
@@ -339,4 +339,30 @@ describe("selection and arranging", () => {
     near(t!.angle, Math.PI / 2, 1e-9);
     expect(centre(t!)).toEqual(centre(a));
   });
+});
+
+test("a drawing reads the same before a save and after it is opened again, a Duplicate too, so its Undo is kept (real-use round 10)", () => {
+  const b = box(0, 0);
+  const saved = fromScene(toScene(setLabel([b], b.id, "Retrieve", DEFAULT_STYLE), null));
+  const left = duplicate(saved, new Set(saved.map((e) => e.id))).els;
+  expect(left.length).toBe(4);
+  expect(sameDrawing(fromScene(toScene(left, null)))).toBe(sameDrawing(left));
+  // Changed elsewhere, it is another drawing.
+  expect(sameDrawing(left.map((e) => (e.type === "text" ? { ...e, text: "Check", originalText: "Check" } : e)))).not.toBe(sameDrawing(left));
+});
+
+test("two windows on one drawing: each one's additions, changes and deletes are all kept when the second saves (real-use round 10)", () => {
+  const [a, b, c] = [box(0, 0), box(200, 0), box(400, 0)];
+  const base = [a, b, c];
+  const added = box(0, 200);
+  const mine = [{ ...a, x: 50 }, b, added]; // he moved a, deleted c, added one
+  const theirAdd = box(200, 200);
+  const theirs = [a, { ...b, backgroundColor: "#ffc9c9" }, c, theirAdd]; // they recoloured b and added one
+  const out = merge3(base, mine, theirs);
+  expect(out.map((e) => e.id).sort()).toEqual([a.id, b.id, added.id, theirAdd.id].sort());
+  expect(out.find((e) => e.id === a.id)!.x).toBe(50);
+  expect(out.find((e) => e.id === b.id)!.backgroundColor).toBe("#ffc9c9");
+  // What they deleted goes, unless he changed it meanwhile; nothing changed on either side is the file as it is.
+  expect(merge3(base, [a, b, c], [a, b]).map((e) => e.id)).toEqual([a.id, b.id]);
+  expect(merge3(base, [a, b, { ...c, x: 9 }], [a, b]).map((e) => e.id)).toEqual([a.id, b.id, c.id]);
 });

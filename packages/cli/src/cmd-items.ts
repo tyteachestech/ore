@@ -556,8 +556,8 @@ export const itemCommands: Record<string, Command> = {
   },
 
   diagram: {
-    usage: "<item> <name> | --skill <s> <name>  [--set | --rename <new> [--follow-link] | --link [--was <old>]] | <item> --new   diagrams/<name>.excalidraw beside the source note or a skill note: print, or replace with an Excalidraw scene read from stdin; --new picks a free name (writes nothing); --rename <new> renames the file (change the note's link yourself; --follow-link: the note already links <new>, as after an undo); --link adds a link to it at the end of the note unless it has one (--was <old>: the note's link to the name it had before a rename now names it)",
-    options: { skill: { type: "string" }, set: { type: "boolean" }, new: { type: "boolean" }, rename: { type: "string" }, "follow-link": { type: "boolean" }, link: { type: "boolean" }, was: { type: "string" } },
+    usage: "<item> <name> | --skill <s> <name>  [--set [--rev <mark>] | --rename <new> [--follow-link] | --link [--was <old>]] | <item> --new   diagrams/<name>.excalidraw beside the source note or a skill note: print, or replace with an Excalidraw scene read from stdin (--rev <mark>: only if the file still has that `rev`, or `none` for no file yet; refused when it changed elsewhere); --new picks a free name (writes nothing); --rename <new> renames the file (change the note's link yourself; --follow-link: the note already links <new>, as after an undo); --link adds a link to it at the end of the note unless it has one (--was <old>: the note's link to the name it had before a rename now names it)",
+    options: { skill: { type: "string" }, set: { type: "boolean" }, new: { type: "boolean" }, rename: { type: "string" }, "follow-link": { type: "boolean" }, link: { type: "boolean" }, was: { type: "string" }, rev: { type: "string" } },
     async run(args, f) {
       const lib = openLibrary();
       const skill = str(f.skill);
@@ -576,7 +576,8 @@ export const itemCommands: Record<string, Command> = {
         const r = await linkDiagram(lib, note, name, str(f.was));
         return { data: r, text: `Linked in ${r.path}` };
       }
-      const r = f.set ? await setDiagram(lib, note, name, await readStdin()) : getDiagram(lib, note, name);
+      const rev = str(f.rev);
+      const r = f.set ? await setDiagram(lib, note, name, await readStdin(), rev === undefined ? undefined : rev === "none" ? null : rev) : getDiagram(lib, note, name);
       return { data: r, text: f.set ? `Saved ${r.path}` : r.scene ? JSON.stringify(r.scene) : "No diagram yet." };
     },
   },

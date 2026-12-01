@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync, renameSync } from "node:fs";
 import { join, relative } from "node:path";
 import { writeAtomic } from "./fsutil.ts";
@@ -18,7 +19,12 @@ export interface DiagramResult {
   name: string;
   path: string; // relative to the library root
   scene: Scene | null; // null until first saved
+  /** The file as it reads now, as a short mark (null with no file): a write that names the mark it was made on
+   *  is refused once the file has changed since, so one window never replaces another's drawing unseen. */
+  rev: string | null;
 }
+
+const revOf = (path: string): string | null => (existsSync(path) ? createHash("sha256").update(readFileSync(path)).digest("hex").slice(0, 16) : null);
 
 function checkName(name: string): string {
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(name) || name.length > 60) throw new Error(`diagram name must be a kebab-case slug: ${name}`);
@@ -51,6 +57,7 @@ const result = (lib: Library, note: NotesResult, name: string, scene: Scene | nu
   name,
   path: relative(lib.root, diagramPath(note.dir, name)),
   scene,
+  rev: revOf(diagramPath(note.dir, name)),
 });
 
 export function getDiagram(lib: Library, ref: NoteRef, name: string): DiagramResult {
@@ -67,11 +74,15 @@ export function newDiagram(lib: Library, ref: NoteRef): DiagramResult {
   return result(lib, note, `diagram-${n}`, null);
 }
 
-export async function setDiagram(lib: Library, ref: NoteRef, name: string, text: string): Promise<DiagramResult> {
+/** `was`: the mark of the file this scene was drawn on (null: no file yet). Given, the write is refused when the
+ *  file is no longer that one: a whole scene from one window replaced what another had saved since (real-use
+ *  round 10). Left out (the CLI, an agent), it writes whatever is there, as before. */
+export async function setDiagram(lib: Library, ref: NoteRef, name: string, text: string, was?: string | null): Promise<DiagramResult> {
   const scene = parseScene(text);
   checkName(name);
   return withLock(paths.lock(lib), () => {
     const note = getNotes(lib, ref);
+    if (was !== undefined && revOf(diagramPath(note.dir, name)) !== was) throw new Error(`diagram ${name} changed elsewhere since it was opened`);
     writeAtomic(diagramPath(note.dir, name), formatScene(scene));
     return result(lib, note, name, scene);
   });

@@ -19,7 +19,7 @@ import {
   absPoints, addChild, addMap, addMatrix, align, connect, tidy, bindTarget, bounds, boundsOf, byId, cellOf, centre, clone, DEFAULT_STYLE, distribute, duplicate, FILLS,
   fitLink, flip, flowDir, FONT_SIZES, frame, GAP, GRID, group, growMatrix, isLabel, isLinear, isNode, isShape, labelOf, labelWidth, layoutMatrix, linear, lineHeightOf,
   measureText, minLabelWidth, MONO, move, nearestIn, nextCell, pickSet, remove, reorder, reroute, resize, resizeMany, rot, rotate, route, SANS, setLabel, setMeasure,
-  setText, shape, snapBox, snapPoint, STROKES, syncAll, text, topAt, ungroup, uid, union, withLabels, withPoints, wrap, describe,
+  setText, shape, snapBox, snapPoint, STROKES, syncAll, text, topAt, ungroup, uid, union, withLabels, withPoints, wrap, describe, sameDrawing,
   type Box, type Dir, type El, type Guide, type Handle, type Pt, type Shape, type Style, type Tool,
 } from "./model";
 import { dark, Defs, Element, fontOf } from "./render";
@@ -38,7 +38,6 @@ type Step = { els: El[]; sel: string[] };
 const histories = new Map<string, { past: Step[]; future: Step[]; ids: string }>();
 /** What a drawing holds, however its keys are ordered: steps are whole scenes, so they are only given back to
  *  the drawing they were made on, unchanged since (a label rewritten by `ore` or the phone drops them). */
-const idsOf = (els: El[]) => JSON.stringify(els.map((e) => Object.entries(e).filter(([, v]) => v !== undefined).sort(([a], [b]) => (a < b ? -1 : 1))).sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1)));
 type Gesture =
   | { kind: "move"; start: Pt; before: El[]; ids: Set<string>; box: Box; others: Box[]; dx: number; dy: number; pick?: string[] }
   | { kind: "marquee"; start: Pt; end: Pt; add: string[] }
@@ -194,13 +193,13 @@ export default function Editor({ initial, files: initialFiles, name, history, no
   const saved = useRef(initial.length > 0);
   useState(() => {
     const was = history ? histories.get(history) : undefined;
-    if (was && was.ids === idsOf(initial)) (hist.current = { past: was.past, future: was.future }), (saved.current = true);
+    if (was && was.ids === sameDrawing(initial)) (hist.current = { past: was.past, future: was.future }), (saved.current = true);
   });
   // A new drawing left empty keeps none: it leaves no file, and the next new one takes its name. A saved one he
   // emptied keeps its steps, so opening it again can still bring its shapes back (real-use round 9).
   useEffect(() => () => {
     if (!history) return;
-    if (live.current.els.length || saved.current) histories.set(history, { ...hist.current, ids: idsOf(live.current.els) });
+    if (live.current.els.length || saved.current) histories.set(history, { ...hist.current, ids: sameDrawing(live.current.els) });
     else histories.delete(history);
   }, [history]);
   const nudging = useRef<string | null>(null); // the selection a run of arrow-key nudges is moving, one undo step
