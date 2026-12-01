@@ -45,7 +45,7 @@ export function Exercises({ of, sourceOf, notify, onClose }: { of: { item: strin
   const save = async (c: Card) => {
     const was = textOf(c), now = { ...draft, points: points(draft).join("\n") };
     if (!ok || (c.kind === "prompt" && !points(draft).length)) return;
-    if (now.question === was.question && now.answer === was.answer && now.points === was.points) return setEditing(null);
+    if (now.question === was.question && now.answer === was.answer && now.points === was.points) return cancel();
     setBusy(true);
     // Only what changed is written, so a field edited elsewhere meanwhile keeps its edit (F174).
     const write = (to: Text, from: Text) => {
@@ -72,19 +72,22 @@ export function Exercises({ of, sourceOf, notify, onClose }: { of: { item: strin
   };
   // An edit he has not saved (typed, or its save failed) is Review's own kept draft: the editor opens on it again,
   // here or in Review, even after Ore reopens (F1076; real-use round 16), until it saves or he throws it away.
+  /** The saved text the editor opened over: a draft is kept as typed over that, so saved text that changes
+   *  meanwhile (the phone, the CLI) wins when it is opened again, as in Review. */
+  const loaded = useRef<Text>({ question: "", answer: "", points: "" });
   const edit = (c: Card) => {
-    const was = textOf(c), mine = editDrafts.get(c.id);
+    const was = (loaded.current = textOf(c)), mine = editDrafts.get(c.id);
     if (mine && !sameText(mine.was, was)) editDrafts.delete(c.id);
     setDraft(mine && sameText(mine.was, was) ? { question: mine.question, answer: mine.answer, points: mine.points } : was);
     setEditing(c.id);
   };
   const open = cards?.find((c) => c.id === editing);
-  const typed = !!open && !sameText(draft, textOf(open));
+  const typed = !!editing && !sameText(draft, loaded.current);
   useEffect(() => {
-    if (!open || busy) return;
-    if (typed) editDrafts.set(open.id, { ...draft, was: textOf(open) });
-    else editDrafts.delete(open.id);
-  }, [open, draft, typed, busy]);
+    if (!editing || busy) return;
+    if (typed) editDrafts.set(editing, { ...draft, was: loaded.current });
+    else editDrafts.delete(editing);
+  }, [editing, draft, typed, busy]);
   const cancel = () => (editing && editDrafts.delete(editing), setEditing(null));
   const actions = (c: Card): MenuAction[] => [
     { id: "edit-card", label: "Edit exercise", run: () => edit(c) },
@@ -107,7 +110,7 @@ export function Exercises({ of, sourceOf, notify, onClose }: { of: { item: strin
           <header className="exercises-head">
             <h2>Exercises</h2>
             <Hint text={<>Close <kbd>Esc</kbd></>}>
-              <button className="skill-recall-close" aria-label="Close" onClick={onClose}>
+              <button className="skill-recall-close" aria-label="Close" onClick={() => !busy && onClose()}>
                 <X size={14} weight="bold" aria-hidden="true" />
               </button>
             </Hint>

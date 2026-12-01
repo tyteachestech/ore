@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { join, resolve, sep } from "node:path";
+import { basename, join, resolve, sep } from "node:path";
 import { z } from "zod";
 import { paths, type Library } from "./library.ts";
 
@@ -17,12 +17,15 @@ const markOf = (dir: string): string | undefined => {
   try { return readFileSync(join(dir, MARK), "utf8").trim() || undefined; } catch { return undefined; }
 };
 
+/** The skill a folder under skills/ holds: the id it is marked with, else its own name. */
+export const skillIdOf = (dir: string): string => markOf(dir) ?? basename(dir);
+
 /** Every folder under skills/ with the skill it holds: the id it is marked with, else its own name. A marked
  *  folder is still found inside folders he made to group them (skills/Work/learning, real-use round 16: moved
  *  there, its note looked empty); an unmarked one counts only directly under skills/, by its name. */
 export function skillFolders(lib: Library): { id: string; dir: string }[] {
   const root = resolve(paths.skillNotes(lib));
-  const all: { id: string; dir: string; named: string }[] = [];
+  const all: { id: string; dir: string; named: string; depth: number }[] = [];
   const walk = (at: string, depth: number) => {
     let names: string[];
     try { names = readdirSync(at); } catch { return; }
@@ -30,14 +33,18 @@ export function skillFolders(lib: Library): { id: string; dir: string }[] {
       const dir = join(at, n);
       if (n.startsWith(".") || !statSync(dir, { throwIfNoEntry: false })?.isDirectory()) continue;
       const mark = markOf(dir);
-      if (mark || depth === 0) all.push({ id: mark ?? n, dir, named: depth === 0 ? n : "" });
+      if (mark || depth === 0) all.push({ id: mark ?? n, dir, named: depth === 0 ? n : "", depth });
       if (!mark && depth < 3) walk(dir, depth + 1);
     }
   };
   walk(root, 0);
-  // One folder a skill: a folder copied in Finder carries the same mark, and the one named by the id is the skill's.
+  // One folder a skill: a folder copied in Finder carries the same mark, and the one named by the id is the
+  // skill's, else the one nearest skills/ (a copy he put away in a folder is the copy).
   const own = new Map<string, (typeof all)[number]>();
-  for (const f of all) if (!own.has(f.id) || f.named === f.id) own.set(f.id, f);
+  for (const f of all) {
+    const had = own.get(f.id);
+    if (!had || f.named === f.id || (had.named !== had.id && f.depth < had.depth)) own.set(f.id, f);
+  }
   return [...own.values()].map(({ id, dir }) => ({ id, dir }));
 }
 

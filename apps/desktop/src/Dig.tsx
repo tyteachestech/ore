@@ -75,7 +75,7 @@ export function DigPopup({ skill, blocked, append, notify, onPassage, onClose }:
       const mine = was?.dig === last.id ? was : undefined;
       // An old one comes back only while answers of his are kept for it: after a day away they were out of reach,
       // and the next Dig wrote over them (real-use round 16).
-      if (!mine && Date.now() - new Date(last.at).getTime() > 86_400_000) return;
+      if (!(mine?.answers.some((a) => a.trim()) || mine?.answer.trim()) && Date.now() - new Date(last.at).getTime() > 86_400_000) return;
       kept.current = last;
       setDig(last);
       if (!last.asks) return mole(() => ore<Dig | null>("dig", skill.id, "--ask"));
