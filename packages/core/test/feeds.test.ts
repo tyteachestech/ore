@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { appendFileSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { addHighlight } from "../src/annotations.ts";
+import { addHighlight, reviseAnnotation } from "../src/annotations.ts";
 import { cleanDate } from "../src/ingest/check.ts";
-import { arrangeFeeds, clearPreviews, closePost, feedView, findFeed, followFeed, importOpml, listFeeds, markLater, markRead, openPost, parseFeed, refreshFeeds, restoreFeed, setFeed, unfollowFeed } from "../src/feeds.ts";
+import { arrangeFeeds, clearPreviews, closePost, unkeepPost, feedView, findFeed, followFeed, importOpml, listFeeds, markLater, markRead, openPost, parseFeed, refreshFeeds, restoreFeed, setFeed, unfollowFeed } from "../src/feeds.ts";
 import { addSource, linkKey } from "../src/ingest/index.ts";
 import { allItems, createItem, findItem, keepPreview, listItems, updateItemMeta } from "../src/items.ts";
 import { readNotes, setNotes } from "../src/notes.ts";
@@ -282,6 +282,25 @@ describe("Later: a post he wants to read when he has the time (D385)", () => {
     expect(feedView(lib).posts).toEqual([]);
     rmSync(findItem(lib, item.meta.id).dir, { recursive: true, force: true });
     expect(feedView(lib).posts.map((p) => [p.url, p.later])).toEqual([[POST, undefined]]);
+  });
+
+  test("a post kept by a highlight he then cancelled goes back to an unsaved preview; one with a note, or one that was never a post, stays", async () => {
+    // Real-use round 10: Esc on a fresh selection removed the highlight but left the post a source, being enriched.
+    const lib = await followed();
+    const item = await openPost(lib, POST);
+    const a = addHighlight(item, { exact: "enough words", intent: "keep" });
+    await keepPreview(lib, item.meta.id);
+    expect(findItem(lib, item.meta.id).meta.preview).toBeUndefined();
+    // Still highlighted: it stays a source.
+    expect(await unkeepPost(lib, item.meta.id)).toBe(false);
+    reviseAnnotation(findItem(lib, item.meta.id), a, { status: "deleted" });
+    expect(await unkeepPost(lib, item.meta.id)).toBe(true);
+    expect(findItem(lib, item.meta.id).meta.preview).toBeTruthy();
+    expect(await closePost(lib, item.meta.id)).toBe("dropped");
+    // A source he added himself is never made a preview, with nothing of his in it either.
+    const own = await createItem(lib, { type: "article", title: "Mine", url: "https://example.com/mine", body: "Words of a source he added." });
+    expect(await unkeepPost(lib, own.meta.id)).toBe(false);
+    expect(findItem(lib, own.meta.id).meta.preview).toBeUndefined();
   });
 
   test("the mark is cleared the moment the post is kept, before he leaves it or the feeds are checked again", async () => {
