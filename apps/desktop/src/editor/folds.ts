@@ -21,6 +21,14 @@ export function keepFolds(root: HTMLElement, place: string): () => void {
     });
   };
   let last = folds.get(place) ?? [];
+  // Kept before folds knew which of a title was which: the title once for each closed, in order.
+  const again = new Map<string, number>();
+  last = last.map((n) => {
+    if (n.includes("\n")) return n;
+    const k = again.get(n) ?? 0;
+    again.set(n, k + 1);
+    return k ? `${n}\n${k}` : n;
+  });
   const all = toggles(), want = new Set(last);
   names(all).forEach((n, i) => want.has(n) && all[i]!.classList.add("closed"));
   const watch = new MutationObserver(() => {

@@ -2648,7 +2648,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
    *  again, unless something else of his is in it, which the library checks (real-use round 10). Every way of
    *  removing it asks, not only Delete on the popup it was made in: opened again, or removed on the iPhone, it left
    *  an empty source in his library (real-use round 15). */
-  const keptOnly = (id: string) => !!keptBy.current && sameId(keptBy.current, id) && annOf(id)?.intent === "keep" && !annOf(id)?.note && !(popup?.id === id && popup.note.trim());
+  const keptOnly = (id: string) => !!keptBy.current && sameId(keptBy.current, id) && annOf(id)?.intent === "keep" && !annOf(id)?.note && !(popup?.id === id && popup.note.trim())
+    // With another highlight in the post the library keeps it: this one is then removed like any other, with Undo.
+    && annsRef.current.length === 1;
   const letGo = async () => {
     keptBy.current = null;
     const r = await ore<{ preview: boolean }>("feed", "unkeep", p.id).catch(() => null);

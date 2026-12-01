@@ -36,6 +36,9 @@ const drafts = kept<string>("ore.dig-drafts", 30 * 24 * 3600_000);
 /** The mole's questions he was partway through, by skill: the answers he sent and the one in the field. They go to
  *  the mole only after the last one, so an app that quit meanwhile lost them all (real-use round 15). */
 const asking = kept<{ dig: string; answers: string[]; answer: string }>("ore.dig-asks", 30 * 24 * 3600_000);
+/** Digs he closed here: one is still being ended in the library for a moment (the mole reads his answers), and
+ *  opening the Dig again meanwhile must not bring it back at its questions. */
+const closed = new Set<string>();
 const STATE = { own: "Came on its own", nudge: "Came with a nudge", missed: "Didn’t come" } as const;
 
 /** The Dig (D325): the skill's goal done from memory over the blurred page; then the mole asks one
@@ -67,7 +70,7 @@ export function DigPopup({ skill, blocked, append, notify, onPassage, onClose }:
   useEffect(() => {
     if (PHONE) return;
     void ore<{ last: Dig | null }>("dig", skill.id).then(({ last }) => {
-      if (gone.current || !last || last.done_at || Date.now() - new Date(last.at).getTime() > 86_400_000) return;
+      if (gone.current || !last || last.done_at || closed.has(last.id) || Date.now() - new Date(last.at).getTime() > 86_400_000) return;
       const was = asking.get(skill.id);
       const mine = was?.dig === last.id ? was : undefined;
       kept.current = last;
@@ -147,6 +150,7 @@ export function DigPopup({ skill, blocked, append, notify, onPassage, onClose }:
     const d = kept.current;
     if (!d) return;
     kept.current = null;
+    closed.add(d.id);
     asking.delete(skill.id);
     // What he answered goes with it, the one he was still typing too: Esc during the questions lost an answer already
     // sent, and the mole reads them after he has gone (real-use round 14). All sent already: that read is on its way.
