@@ -1,0 +1,99 @@
+# regress4 friction and measurement log
+
+- Day 1 / Review: chooser Start to question — 910 ms.
+- Day 1 / Review: -12 °C vs 12 °C — 36 ms.
+- Day 1 / Review / d1-unit-original: "5 Ms" → []; 36 ms; answer shown
+- Day 1 / Review: 5 Ms for 5 ms rejected; original early helper timing was feedback only, not completion.
+- Day 1 / Review / d1-kilowatt-wrong: "5 KW" → ["Good"]; 41 ms; answer shown
+- Day 1 / Review / d1-cobalt-wrong: "CO" → ["Good"]; 41 ms; answer shown
+- Day 1 / Review / d1-cobalt-repeat: "CO" → ["Good"]; 44 ms; answer shown
+- Day 1 / Review / d1-kw-repeat: "5 KW" → ["Good"]; 40 ms; answer shown
+- Day 1 / Review / d1-code-underscore: "`foo bar`" → ["Good"]; 40 ms; answer shown
+- Day 1 / Review / d1-code-underscore-repeat: "`foo bar`" → ["Good"]; 44 ms; answer shown
+- Day 1 / Review / d1-percent: "10" → ["Good"]; 40 ms; answer shown
+- Day 1 / Review / d1-ion-charge: "Na" → ["Good"]; 39 ms; answer shown
+- Day 1 / Review / d1-minus-original: "5" → []; 40 ms; answer shown
+- Day 1 / Review / d1-operator-original: "x * y" → []; 64 ms; second try
+- Day 1 / Review / d1-words-original: "mass / acceleration" → []; 44 ms; answer shown
+- Day 1 / Review / d1-unit-original-repeat: "5 Ms" → []; 33 ms; answer shown
+- Day 1 / Review / d1-seconds-siemens: "5 S" → ["Hard"]; 128 ms; answer shown
+- Day 1 / Review / d1-seconds-siemens-repeat: "5 S" → ["Hard"]; 226 ms; answer shown
+- Day 1 / Review / d1-ion-repeat: "Na" → ["Hard"]; 229 ms; answer shown
+- Day 1 / Review / d1-modulo: "`x / 2`" → []; 80 ms; answer shown
+- Day 1 / Review / d1-fraction: "1/2" → []; 48 ms; answer shown
+- Day 1 / Review / d1-number-comma: "1,000" → []; 77 ms; answer shown
+- Day 1 / Review / d1-number-exponent: "1e3" → []; 80 ms; answer shown
+- Day 1 / Review / d1-failed-grader: "Memory retention" → []; 127 ms; answer shown
+- Day 1 / Review / d1-failed-grader-repeat: "Memory retention" → []; 70 ms; answer shown
+- Day 1 / Review / d1-restored-answer: "High-confidence errors, once corrected, are remembered better than low-confidence ones." → ["Good"]; 40 ms; answer shown
+- Day 1 / Review → Close: rate restored exercise Good and leave — 938 ms.
+- Day 1 / Read: reopen Forge after interruption — 158 ms.
+- Day 1 / Read: F1104 Forge and try both reopen in place; saved try retained.
+- Day 1 / Read [inconclusive setup]: immediate R after Enter left V selected. Rename was still pending, and the map used constant Math.random. Valid settled-rename checks on Day 4 passed twice; this is not a finding.
+- Day 1 / Read: F1108 Undo enabled after Duplicate/reopen: true
+- Harness: stopped forcing Math.random before diagram tests: constant random caused duplicate shape IDs. Discarded that map, not an app finding. Day 2 begins.
+- Day 2 / Review / d2-retrieval-answer: "About 50% more than the rereading group." → ["Good"]; 56 ms; answer shown
+- Day 2 / Read [discarded targeting attempt]: intended to move Recall in A and Feedback in B; SVG bounding boxes targeted the wrong node. Later DOM-coordinate controls preserved separate-node moves. Use only the subsequent two additions trials as Undo evidence.
+- Day 2 / Read: F1107 trial 1, A adds box then B adds ellipse: 5 → 5 → 7 shapes; merged B Undo enabled=false.
+- Day 2 / Read: Undo after merge trial 1 leaves 7 shapes; wanted remove only B ellipse.
+- Day 2 / Read: F1107 trial 2, A adds box then B adds ellipse: 7 → 7 → 9 shapes; merged B Undo enabled=false.
+- Day 2 / Read: Undo after merge trial 2 leaves 9 shapes; wanted remove only B ellipse.
+- Day 2 / Read: confirmed 2/2 after merge: additions preserved, Undo grey and Command-Z does nothing. Screenshots d2-concurrent-add-1/2. Earlier first-save snapshots were before debounce; final counts are authoritative.
+- Day 2 / Read: concurrent same-node color #e03131 and resize trial 1: saved stroke #e03131 → undefined; width 160 → 214; This diagram changed elsewhere while it was open here. Both sets of changes are kept.
+- Day 2 / Read: concurrent same-node color #1971c2 and resize trial 2: saved stroke #1971c2 → undefined; width 214 → 270; This diagram changed elsewhere while it was open here. Both sets of changes are kept.
+- Day 2 / Read: delete Memory in A while B renames Feedback: final labels ["Recall","Compare\nfeedback"]
+- Day 2 / Read: diagram filename renamed in A, B moved Recall trial 1: linked new x=0, old-file edit x=20; note links old=false, new=true.
+- Day 2 / Read: filename-rename collision repeated: concurrent-renamed-2 remains x=0; unlinked concurrent-renamed-1 recreates x=20. See rename-files.json.
+- Day 2 / Read: F1108 valid duplicate/reopen/Undo trial 1 enabled=true.
+- Day 2 / Read: F1109 cancel name then R trial 1 selected=R.
+- Day 2 / Read: F1108 valid duplicate/reopen/Undo trial 2 enabled=true.
+- Day 2 / Read: F1109 cancel name then R trial 2 selected=R.
+- Day 2 / Read: F1111 failed batch trial 1 — 261 ms.
+- Day 2 / Read: F1111 failed batch trial 2 — 366 ms.
+- Day 3 / Review: real answer check to rating — 7359 ms.
+- Day 3 / Adding: Follow to feed posts — 813 ms.
+- Day 3 / Read: open sqlite-utils post — 819 ms.
+- Day 3 / Read: F1103 cancel feed highlight trial 1 — 808 ms.
+- Day 3 / Read: F1103 left preview 1, saved source directories=["release-sqlite-utils-4-2-2-01M8YA79AJX6EK11JNF4EWR1X2"]
+- Day 3 / Read: F1103 cancel second post — 800 ms.
+- Day 3 / Read: F1103 second cancelled preview left; filesystem check follows after cleanup wait.
+- Day 3 / Adding: short spoken recording import — 1323 ms.
+- Day 3 / Adding: attach multipart audiobook — 1316 ms.
+- Day 3 / Read: F1110 multipart natural ending 1 0:24 / 0:24; replay 0:00 / 0:24; 65 ms to playing; []
+- Day 3 / Read: F1110 multipart natural ending 2 0:24 / 0:24; replay 0:00 / 0:24; 81 ms to playing; []
+- Mac canonical audit: 3 ratings over Dec 1–3; elapsed 334 / 7147 / 28256 ms, each end receipt 1 review/1 kept. Source imports and 2-part attachment saved via app. F1103 previews absent after async cleanup.
+- Phone Day 1 / Review: phone-d1-minus, "5" → , 34 ms; second try
+- Phone Day 1 / Review: phone-d1-operators, "x * y" → , 385 ms; answer shown
+- Phone Day 1 / Review: phone-d1-milliseconds, "5 Ms" → , 376 ms; answer shown
+- Phone Day 1 / Review: phone-d1-cobalt, "CO" → Hard, 382 ms; answer shown
+- Phone Day 1 / Review: phone-d1-cobalt-repeat, "CO" → Hard, 385 ms; answer shown
+- Phone Day 1 / Review: phone-d1-code, "`foo bar`" → Hard, 380 ms; answer shown
+- Phone Day 1 / Review: phone-d1-code-repeat, "`foo bar`" → Hard, 380 ms; answer shown
+- Phone Day 1 / Review: phone-d1-unit, "5 S" → Hard, 397 ms; answer shown
+- Phone Day 1 / Review: phone-d1-unit-repeat, "5 S" → Hard, 394 ms; answer shown
+- Phone Day 1 / Review: phone-d1-ion, "Na" → Hard, 376 ms; answer shown
+- Phone Day 1 / Review: phone-d1-ion-repeat, "Na" → Hard, 383 ms; answer shown
+- Phone Day 1 / Review: phone-d1-comma, "1,000" → , 380 ms; answer shown
+- Phone Day 1 / Review: phone-d1-exponent, "1e3" → , 372 ms; answer shown
+- Phone Day 1 / Review: phone-d1-fraction, "1/2" → , 383 ms; answer shown
+- Phone Day 1 / Review: phone-d1-restored, "High-confidence errors, once corrected, are remembered better than low-confidence ones." → Good, 67 ms; answer shown
+- Phone Day 1 / Read: F1104/F1099 Forge and saved try both reopen in place.
+- Phone Day 2 / Open: previous day try and its plan reopen intact.
+- Phone Day 2 / Read: refused Mark done displayed "Disk temporarily unavailable" and retained "2 picked", Mark done, Skills and Archive. Screenshot phone-d2-batch-result.png. First trial latency not recorded.
+- Phone Day 2 / Read: F1111 refused batch repeat — 36 ms.
+- Phone Day 2 / Read: F1111 held twice; retry succeeds from retained selection; Undo restored both sources.
+- Phone Day 2 / Review: phone-d2-retrieval, "About 50% more than the rereading group." → Good, 46 ms; answer shown
+- Phone Day 2 / Adding: live Simon feed could not be reached in browser harness; clear error and retry field retained. Using a CORS-enabled two-post fixture for F1103, not treating browser network failure as native app bug.
+- Phone Day 2 / Read: F1103 Esc cancels fresh preview selection — 20 ms.
+- Phone Day 2 / Read: F1103 cancellation repeat — 40 ms.
+- Phone Day 2 / Read: Esc on fresh feed highlights passed 2/2; browser selection plus hardware Escape, not native touch handles.
+- Phone Day 3 / Review: phone-d3-sign-position, "5, -3" → Good, 39 ms; answer shown
+- Phone Day 3 / Review: phone-d3-sign-position-repeat, "5, -3" → Good, 378 ms; answer shown
+- Phone Day 3 / Review: phone-d3-restored, "Prompt chaining, routing, parallelisation, orchestrator-workers, evaluator-optimiser." → Good, 41 ms; answer shown
+- Phone canonical IndexedDB audit: Dec 1–3 each saved one Good rating and one kept; elapsed 561 / 21348 / 513 ms; due Dec 7 / Dec 18 / Dec 11. Daily receipts match the three end screens.
+- Day 4 / Read: F1109 Enter trial 1 to Box selection 203 ms; selected R
+- Day 4 / Read: F1109 Enter trial 2 to Box selection 173 ms; selected R
+- Day 4 / Read: closing regression-only return; F1109 Enter and Escape worked twice after name save settled. No review rating committed. An Explain question briefly edited during setup was restored through Save; canonical file verified.
+- Day 1 / Review, Mac and phone: equivalent number spellings 1,000 and 1e3 for 1000 required self-rating; no suggested Good. Two different formats, not two repeats of one input. Optional UX improvement, not a correctness regression.
+- Timing scope: action-to-result uses Node performance.now(), a monotonic clock independent of simulated page dates. Phone tap durations include automation/touch dispatch overhead. Early temperature and first ms/Ms timings measure feedback only. Full reading/adding/lost-time timers were not recorded; do not infer totals from these samples.
+- Final audit: Mac has three run-added ratings and no Day 4 rating; the pre-existing Dec 1 03:33 local seed rating has no elapsed time and was excluded from run totals. All report links resolve. Total non-screenshot artifacts, including inputs, remain below 200 KB. Tracked Git status is clean.
