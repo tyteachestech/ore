@@ -3,7 +3,7 @@ import { copyFileSync, cpSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { findCard, writeCardContent, writeCardMeta, writeNewCard } from "../src/cards.ts";
 import { addSnippet } from "../src/ingest/index.ts";
-import { setItemStatus } from "../src/items.ts";
+import { findItem, setItemStatus } from "../src/items.ts";
 import { appendJsonl } from "../src/fsutil.ts";
 import { localDay } from "../src/ids.ts";
 import { paths } from "../src/library.ts";
@@ -497,6 +497,12 @@ describe("today (D60)", () => {
     }
     writeFileSync(item.docPath, good);
     expect(today(lib).unreadable).toEqual([]);
+  });
+
+  test("opening a source whose doc.md can't be read says which file and what to fix", async () => {
+    const { lib, item } = await library(1);
+    writeFileSync(item.docPath, readFileSync(item.docPath, "utf8").replace(/^title: .*$/m, 'title: "Unclosed title'));
+    expect(() => findItem(lib, item.meta.id)).toThrow(/doc\.md can’t be read.*between the --- lines/);
   });
 
   test("away: two or more days with no review, something due, and none yet today (D365)", async () => {

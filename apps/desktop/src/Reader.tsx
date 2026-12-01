@@ -712,7 +712,8 @@ function Folded({ name, notes, children }: { name: string; notes?: boolean; chil
 }
 
 /** `wide`: the note ran past four lines, so the popup widened for it, and stays so while it is open. */
-type Popup = { id: string; top: number; left: number; below: boolean; note: string; wide?: boolean };
+/** `was`: the saved note the popup opened over (or last saved itself), to tell his typing from a change made elsewhere. */
+type Popup = { id: string; top: number; left: number; below: boolean; note: string; was?: string; wide?: boolean };
 /** Where a highlight's passage sits: in the body (to save) and on the page (to paint). */
 type Span = { exact: string; start: number; range: Range };
 
@@ -1334,6 +1335,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const changes = useLibraryChanges();
   const filling = useFilling(p.id);
   const opened = useRef<string | null>(null);
+  /** The unreadable-file error already said for the open source, so each look back doesn't say it again. */
+  const unreadSaid = useRef("");
   const shownBodyOf = useRef<string | null>(null);
   /** Goes up on "Try again" after a failed open: the read runs once more (F299). */
   const [tries, setTries] = useState(0);
@@ -1357,10 +1360,19 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         // Opening starts it and moves it up To read (D110); a preview isn't listed, so it's left alone.
         if (!d.preview && opened.current !== p.id) ore("opened", p.id).then(p.onChanged, (e) => p.notify(errorText(e), "error"));
         opened.current = p.id;
+        unreadSaid.current = "";
       },
       // A read again after ⌘Z that fails leaves the page as it is: nothing about the open source failed.
       // One gone from the library meanwhile (deleted or moved outside Ore) says so instead of staying on screen.
-      (e) => live && (opened.current !== p.id ? setError(errorText(e)) : /^no item matches/.test(errorText(e)) && setError("This source is no longer in your library: it was moved or deleted outside Ore.")),
+      // One whose file was broken outside Ore keeps the text last read, and says which file to mend, once.
+      (e) => {
+        if (!live) return;
+        const why = errorText(e);
+        if (opened.current !== p.id) return setError(why);
+        if (/^no item matches/.test(why)) return setError("This source is no longer in your library: it was moved or deleted outside Ore.");
+        if (/doc\.md can’t be read/.test(why) && unreadSaid.current !== why) p.notify(`${why}. This is the text Ore last read.`, "error");
+        unreadSaid.current = /doc\.md can’t be read/.test(why) ? why : "";
+      },
     );
     return () => {
       live = false;
@@ -2054,8 +2066,21 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   function keepNote(pop = popupNow.current) {
     const ann = pop && annOf(pop.id);
     if (!pop || !ann) return;
-    const note = pop.note.trim();
-    if (note !== (ann.note ?? "")) void setNoteOf(pop.id, note);
+    let note = pop.note.trim();
+    const saved = ann.note ?? "";
+    // The saved note changed under the open popup (the phone, the /ore skill): one he never typed in writes
+    // nothing, and his typing goes under the newer note instead of over it (real-use round 8).
+    const elsewhere = pop.was !== undefined && saved !== pop.was;
+    if (elsewhere && note === (pop.was ?? "").trim()) return void unsavedNotes.delete(pop.id);
+    if (elsewhere && saved && note && note !== saved) {
+      note = `${saved}\n\n${note}`;
+      p.notify("The note changed elsewhere while you typed. Both are kept.", "info");
+    }
+    if (note !== saved) {
+      void setNoteOf(pop.id, note);
+      // Still open (the phone leaving the app): what it saved is what it now stands over.
+      setPopup((cur) => (cur && cur.id === pop.id ? { ...cur, was: note } : cur));
+    }
     else unsavedNotes.delete(pop.id); // he took the unsaved words back out
   }
 
@@ -2241,7 +2266,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (!at) return;
     const d = unsavedNotes.get(id);
     if (d && d.was !== note) unsavedNotes.delete(id); // the note changed since: his draft no longer fits it
-    setPopup({ id, ...at, note: d && d.was === note ? d.note : note });
+    setPopup({ id, ...at, note: d && d.was === note ? d.note : note, was: note });
     setTip(null);
   }
 

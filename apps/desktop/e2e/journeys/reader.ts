@@ -1,7 +1,7 @@
 import { join } from "node:path";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { AGENTS, BRIDGE, failNext, hold, isHeld, journey, loaded, openSource, ore, release, select, settled, TESTING, until } from "../harness";
+import { AGENTS, awayAndBack, BRIDGE, failNext, hold, isHeld, journey, LIB, loaded, openSource, ore, release, select, settled, TESTING, until } from "../harness";
 
 journey("reader width: a recording's transcript keeps about the column an article gets in a narrow pane (D207)", async (page) => {
   await page.setViewportSize({ width: 1180, height: 800 });
@@ -1280,5 +1280,35 @@ journey("reader: on the Light reading page, every line of text in the source pan
   } finally {
     await page.evaluate(() => localStorage.removeItem("ore.page"));
     await page.reload();
+  }
+});
+
+journey("reader: an open source whose doc.md is broken outside Ore says so, keeps its text, and reads again once mended", async (page) => {
+  const title = `Field notes ${Date.now()}`;
+  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByLabel("Link, file path or text").fill(`# ${title}\n\nA passage he is in the middle of reading. Another sentence follows it.`);
+  await page.keyboard.press("Enter");
+  const text = page.locator(".doc").getByText("A passage he is in the middle of reading");
+  await text.waitFor();
+  await settled(page);
+  const id = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === title)!.id;
+  const year = readdirSync(join(LIB, "items")).filter((y) => /^\d{4}$/.test(y)).find((y) => readdirSync(join(LIB, "items", y)).some((d) => d.endsWith(id)))!;
+  const doc = join(LIB, "items", year, readdirSync(join(LIB, "items", year)).find((d) => d.endsWith(id))!, "doc.md");
+  const good = readFileSync(doc, "utf8");
+  const said = page.locator(".toast", { hasText: "doc.md can’t be read" });
+  try {
+    writeFileSync(doc, good.replace(/^title: .*$/m, 'title: "Unclosed title'));
+    await awayAndBack(page);
+    await said.waitFor();
+    await text.waitFor();
+    // Said once, not on every look away and back.
+    await awayAndBack(page);
+    await settled(page);
+    if ((await said.count()) > 1) throw new Error("the same unreadable file was said twice");
+    writeFileSync(doc, good.replace(/^title: .*$/m, `title: ${title} mended`));
+    await awayAndBack(page);
+    await page.locator(".doc-head").filter({ hasText: `${title} mended` }).waitFor();
+  } finally {
+    writeFileSync(doc, good);
   }
 });

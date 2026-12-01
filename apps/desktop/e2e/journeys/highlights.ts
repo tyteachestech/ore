@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { type Page } from "playwright";
-import { AGENTS, answered, askFieldIsPlain, FIXTURES, highlightMenu, hold, isHeld, journey, loaded, longPassages, openSource, ore, pointAt, release, select, settled, TESTING, until } from "../harness";
+import { AGENTS, answered, askFieldIsPlain, awayAndBack, FIXTURES, highlightMenu, hold, isHeld, journey, loaded, longPassages, openSource, ore, pointAt, release, select, settled, TESTING, until } from "../harness";
 
 journey("highlight: it shows, survives a reload, and ⌘Z takes it back", async (page) => {
   await openSource(page, TESTING);
@@ -810,6 +810,34 @@ async function keyPointWithNote(page: Page, note: string) {
   const slow = (ms: number | null) => page.evaluate((ms) => ((window as unknown as { __ORE_SLOW?: object }).__ORE_SLOW = ms ? { annotate: ms } : undefined), ms);
   return { popup, saved, open, slow };
 }
+
+journey("highlight: a note changed elsewhere while its popup is open is kept when the popup closes", async (page) => {
+  const { popup, saved, open } = await keyPointWithNote(page, "First thought.");
+  const aid = (await saved())[0]!.id;
+  const note = async () => (await saved())[0]?.note ?? "";
+  const outside = async (text: string) => {
+    await ore("annotate", aid, "--note", text);
+    await awayAndBack(page);
+    await settled(page);
+  };
+  // He typed, and the phone (or the /ore skill) corrected the note meanwhile: closing keeps both.
+  await open();
+  await popup.waitFor();
+  await popup.getByLabel("Note").fill("My half thought");
+  await outside("Corrected on the phone.");
+  await page.keyboard.press("Escape");
+  await popup.waitFor({ state: "hidden" });
+  await settled(page);
+  await until("both notes are kept", async () => (await note()) === "Corrected on the phone.\n\nMy half thought");
+  // He only looked: closing writes nothing over the newer note.
+  await open();
+  await popup.waitFor();
+  await outside("Corrected again.");
+  await page.keyboard.press("Escape");
+  await popup.waitFor({ state: "hidden" });
+  await settled(page);
+  if ((await note()) !== "Corrected again.") throw new Error(`a popup he never typed in wrote ${JSON.stringify(await note())}`);
+});
 
 // Review of #442 (F356): the held Undo of a slow removal ran its write once the removal was back,
 // but a Redo pressed meanwhile ran at once, so the Undo's write landed last and the highlight came back on the page
