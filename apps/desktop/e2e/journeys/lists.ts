@@ -1997,7 +1997,7 @@ journey("All sources: a search that finds nothing in this tab says which other t
   }
 });
 
-journey("All sources: Edit exercises… on a source lists its exercises, one is reworded or retired there, and each step is taken back (F-new-edit-exercises)", async (page) => {
+journey("All sources: Edit exercises… on a source lists its exercises, one is reworded or retired there, and each step is taken back (F1163)", async (page) => {
   type C = { id: string; state: string; question: string };
   const before = ((await ore("cards", "--item", ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === TESTING)!.id)) as C[]).filter((c) => c.state !== "retired");
   const one = before.find((c) => /hypercorrection/.test(c.question))!;

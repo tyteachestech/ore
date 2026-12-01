@@ -1461,7 +1461,7 @@ journey("phone search: words pasted in and found in a source's text select the f
   await page.locator(".phone-source").waitFor();
 }, "phone");
 
-journey("phone: Edit exercises… in a source's held menu lists its exercises, and one is reworded there (F-new-edit-exercises)", async (page) => {
+journey("phone: Edit exercises… in a source's held menu lists its exercises, and one is reworded there (F1163)", async (page) => {
   await page.evaluate(() => localStorage.setItem("ore-phone-place", JSON.stringify({ tab: "sources", skill: null, openId: null, review: null })));
   await page.reload();
   await press(page, page.locator(".phone-sources li button", { hasText: TESTING }).first());
