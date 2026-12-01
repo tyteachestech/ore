@@ -283,6 +283,31 @@ journey("Review: Done after the last due exercise leaves focus on a control Home
   }
 });
 
+journey("review: a session under a minute ends on a lit ring and \"<1\" min, as Home says it, never an empty ring and 0 (real-use round 7)", async (page) => {
+  const before = (await ore("today")) as { active_ms: number };
+  if (before.active_ms >= 30_000) throw new Error(`this journey needs a day with under half a minute reviewed: ${before.active_ms} ms`);
+  const app = oreCalls(page);
+  try {
+    await startReview(page, null);
+    await reveal(page);
+    await page.getByRole("button", { name: "Good", exact: true }).click();
+    await until("the rating is saved", async () => app.rated.length === 1);
+    await page.keyboard.press("Escape");
+    await page.locator(".review-foot").getByRole("button", { name: "Done" }).waitFor();
+    const n = page.locator(".end-lap-n");
+    await n.waitFor({ timeout: 15_000 });
+    await page.waitForTimeout(1500); // the count has nothing to count up: the ring settles
+    if (process.env.ORE_E2E_SHOT) await page.locator(".review-end").screenshot({ path: process.env.ORE_E2E_SHOT });
+    const said = await n.getAttribute("aria-label");
+    if (said !== "Under a minute today") throw new Error(`the end screen's minutes read ${JSON.stringify(said)}`);
+    const lit = await page.locator(".review-end .dot-ring circle.on").count();
+    if (!lit) throw new Error("the end ring has no dot lit after a review that counted");
+  } finally {
+    await page.keyboard.press("Escape").catch(() => {});
+    await app.undoAll();
+  }
+});
+
 // F539: with three skills kept the end screen ran past a 1280×800 window and Done sat under its foot.
 // A shorter window shows the same with one skill row.
 journey("review: the end screen's Done stays in sight when the screen runs longer than the window", async (page) => {
