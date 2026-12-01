@@ -1,0 +1,13 @@
+{
+ "testers": [
+  { "name": "highlighter2", "seed": "seed" },
+  { "name": "noter2", "seed": "seed" },
+  { "name": "mixer", "seed": "big" }
+ ],
+ "bridge": {
+  "ORE_MOCK_REAL_AI": "1",
+  "ORE_MOCK_ENRICH": "1",
+  "ORE_AI": "codex",
+  "ORE_BRIDGE_PAGE_CLOCK": "1"
+ }
+}

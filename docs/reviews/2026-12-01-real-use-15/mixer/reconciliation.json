@@ -1,0 +1,164 @@
+{
+  "days": {
+    "2026-12-01": {
+      "ratings": [
+        {
+          "card": "01M8SJFCAG0F1K7FVK289N1MA3",
+          "rating": 1,
+          "answer": null,
+          "due": "2026-12-02T16:00:19.697Z",
+          "session": "01M8S5BD12WPZQSPF7263063CH"
+        },
+        {
+          "card": "01M8SJFCAVW5JS1CMXQ22J0P9F",
+          "rating": 1,
+          "answer": null,
+          "due": "2026-12-02T16:03:53.802Z",
+          "session": "01M8S5HYJMX7AKB668GKR6HYWX"
+        }
+      ],
+      "ms": 23624,
+      "ends": [
+        {
+          "type": "end",
+          "id": "01M8S5BD12WPZQSPF7263063CH",
+          "ts": "2026-12-01T16:00:19.914Z",
+          "reviews": 1,
+          "kept": 0,
+          "rescued": 0,
+          "cut": []
+        },
+        {
+          "type": "end",
+          "id": "01M8S5HYJMX7AKB668GKR6HYWX",
+          "ts": "2026-12-01T16:03:53.938Z",
+          "reviews": 1,
+          "kept": 0,
+          "rescued": 0,
+          "cut": []
+        }
+      ]
+    },
+    "2026-12-02": {
+      "ratings": [
+        {
+          "card": "01M8SJFCAFY6FDH4WBGMBEB9P5",
+          "rating": 3,
+          "answer": "1000",
+          "due": "2027-01-15T16:01:44.015Z",
+          "session": "01M8VQT7TMC3TTDAPCNCHRWE3X"
+        }
+      ],
+      "ms": 26765,
+      "ends": [
+        {
+          "type": "end",
+          "id": "01M8VQT7TMC3TTDAPCNCHRWE3X",
+          "ts": "2026-12-02T16:01:44.271Z",
+          "reviews": 1,
+          "kept": 1,
+          "rescued": 1,
+          "cut": [
+            "ai"
+          ],
+          "depth_days": 30,
+          "longest_days": 242,
+          "kept_skills": [
+            {
+              "skill": "ai",
+              "n": 1
+            }
+          ]
+        }
+      ]
+    },
+    "2026-12-03": {
+      "ratings": [
+        {
+          "card": "01M8SJFCAW8F9S81FMA1H130XK",
+          "rating": 3,
+          "answer": "1 000",
+          "due": "2026-12-13T16:00:04.495Z",
+          "session": "01M8YA4QGJMPZG3MCBH88ZPR7V"
+        }
+      ],
+      "ms": 344,
+      "ends": [
+        {
+          "type": "end",
+          "id": "01M8YA4QGJMPZG3MCBH88ZPR7V",
+          "ts": "2026-12-03T16:00:04.694Z",
+          "reviews": 1,
+          "kept": 1,
+          "rescued": 1,
+          "cut": [],
+          "depth_days": 11,
+          "longest_days": 183,
+          "kept_skills": [
+            {
+              "skill": "teaching",
+              "n": 1
+            }
+          ]
+        }
+      ]
+    },
+    "2026-12-04": {
+      "ratings": [
+        {
+          "card": "01M8SJFCAN56YTG3JW2CXS1GE9",
+          "rating": 3,
+          "answer": "1,000",
+          "due": "2026-12-07T16:01:46.302Z",
+          "session": "01M90WKA86KNNK32SDKKYM249Z"
+        }
+      ],
+      "ms": 57294,
+      "ends": [
+        {
+          "type": "end",
+          "id": "01M90WKA86KNNK32SDKKYM249Z",
+          "ts": "2026-12-04T16:01:46.586Z",
+          "reviews": 1,
+          "kept": 1,
+          "rescued": 1,
+          "cut": [],
+          "depth_days": 4,
+          "longest_days": 20,
+          "kept_skills": [
+            {
+              "skill": "learning",
+              "n": 1
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "imports": [
+    {
+      "title": "Pricing a bundle",
+      "file": "codex-out/libs/mixer/items/2026/pricing-a-bundle-01M8VQV4SBY9HMN6CT3BNWTK4Z/doc.md",
+      "original_matches": true,
+      "closing": 0,
+      "formula_count": 8,
+      "author": "Maya Reed"
+    },
+    {
+      "title": "Cooling, measured",
+      "file": "codex-out/libs/mixer/items/2026/cooling-measured-01M8YA4SCXVF3V74C6ZMFN1EYM/doc.md",
+      "original_matches": true,
+      "closing": 0,
+      "formula_count": 2,
+      "author": "Mara Lindqvist, Jo Chen"
+    },
+    {
+      "title": "\"Cooling Trials: A Lab Guide\"",
+      "file": "codex-out/libs/mixer/items/2026/cooling-trials-a-lab-guide-01M8S5FFX13Z9QP172AGC4DY0M/doc.md",
+      "original_matches": true,
+      "closing": 6,
+      "formula_count": 0,
+      "author": "Mara Lindqvist"
+    }
+  ]
+}

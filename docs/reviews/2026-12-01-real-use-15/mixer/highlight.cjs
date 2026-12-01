@@ -1,0 +1,7 @@
+await page.keyboard.press('Meta+k');await page.getByRole('combobox').fill('Cooling Trials');await page.getByRole('option').filter({hasText:'Cooling Trials'}).first().click();await page.locator('.doc').waitFor();
+for(let trial=1;trial<=2;trial++){
+ const phrase=trial===1?'The temperature drops fastest when the gap is largest.':'A lower k means slower cooling.';
+ const xy=await page.evaluate(phrase=>{const w=document.createTreeWalker(document.querySelector('.doc'),NodeFilter.SHOW_TEXT);for(let n=w.nextNode();n;n=w.nextNode()){let i=n.data.indexOf(phrase);if(i<0)continue;n.parentElement.scrollIntoView({block:'center'});const r=document.createRange();r.setStart(n,i);r.setEnd(n,i+phrase.length);const rs=r.getClientRects(),a=rs[0],z=rs[rs.length-1];return {x1:a.left+1,y1:a.top+a.height/2,x2:z.right-1,y2:z.top+z.height/2}}},phrase);
+ await page.waitForTimeout(200);await page.mouse.move(xy.x1,xy.y1);await page.mouse.down();await page.mouse.move(xy.x2,xy.y2,{steps:8});await page.mouse.up();await page.getByRole('dialog',{name:'Highlight',exact:true}).waitFor();await page.keyboard.press('Escape');await page.getByRole('dialog',{name:'Highlight',exact:true}).waitFor({state:'hidden'});await page.waitForTimeout(300);await shot('d4-highlight-esc-'+trial);log('Read/highlight | Esc closed fresh highlight '+trial+'; canonical annotation checked afterward.');
+}
+await page.reload();await page.locator('.doc').waitFor();await shot('d4-highlight-reopened');

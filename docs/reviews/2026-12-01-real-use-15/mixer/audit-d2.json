@@ -1,0 +1,631 @@
+{
+  "reviews": [
+    {
+      "ts": "2026-12-01T16:00:19.697Z",
+      "card": "01M8SJFCAG0F1K7FVK289N1MA3",
+      "session": "01M8S5BD12WPZQSPF7263063CH",
+      "confidence": 1,
+      "rating": 1,
+      "elapsed_ms": 12009,
+      "state_before": {
+        "due": "2026-02-19T00:46:01.520Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 2,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-02-17T00:46:01.520Z"
+      },
+      "state_after": {
+        "due": "2026-12-02T16:00:19.697Z",
+        "stability": 1.24111113,
+        "difficulty": 7.39450274,
+        "elapsed_days": 287,
+        "scheduled_days": 1,
+        "reps": 2,
+        "lapses": 1,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-01T16:00:19.697Z"
+      }
+    },
+    {
+      "ts": "2026-12-01T16:03:53.802Z",
+      "card": "01M8SJFCAVW5JS1CMXQ22J0P9F",
+      "session": "01M8S5HYJMX7AKB668GKR6HYWX",
+      "confidence": 1,
+      "rating": 1,
+      "elapsed_ms": 11615,
+      "state_before": {
+        "due": "2026-07-06T12:59:30.491Z",
+        "stability": 1.2931,
+        "difficulty": 5.11217071,
+        "elapsed_days": 0,
+        "scheduled_days": 1,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-07-05T12:59:30.491Z"
+      },
+      "state_after": {
+        "due": "2026-12-02T16:03:53.802Z",
+        "stability": 0.76878386,
+        "difficulty": 8.37863212,
+        "elapsed_days": 149,
+        "scheduled_days": 1,
+        "reps": 2,
+        "lapses": 1,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-01T16:03:53.802Z"
+      }
+    },
+    {
+      "ts": "2026-12-02T16:01:44.015Z",
+      "card": "01M8SJFCAFY6FDH4WBGMBEB9P5",
+      "session": "01M8VQT7TMC3TTDAPCNCHRWE3X",
+      "confidence": 3,
+      "answer": "1000",
+      "rating": 3,
+      "elapsed_ms": 26765,
+      "state_before": {
+        "due": "2026-04-06T15:20:07.149Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 2,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-04-04T15:20:07.149Z"
+      },
+      "state_after": {
+        "due": "2027-01-15T16:01:44.015Z",
+        "stability": 60.5183627,
+        "difficulty": 2.11121424,
+        "elapsed_days": 242,
+        "scheduled_days": 44,
+        "reps": 2,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-02T16:01:44.015Z"
+      }
+    }
+  ],
+  "sessions": [
+    {
+      "type": "start",
+      "id": "01M8S5BD12WPZQSPF7263063CH",
+      "ts": "2026-12-01T16:00:07.202Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8S5BD12WPZQSPF7263063CH",
+      "ts": "2026-12-01T16:00:19.914Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M8S5HYJMX7AKB668GKR6HYWX",
+      "ts": "2026-12-01T16:03:41.780Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8S5HYJMX7AKB668GKR6HYWX",
+      "ts": "2026-12-01T16:03:53.938Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M8VQSCKBX4B61GS65W3AV4BP",
+      "ts": "2026-12-02T16:00:48.747Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8VQSCKBX4B61GS65W3AV4BP",
+      "ts": "2026-12-02T16:01:15.979Z",
+      "reviews": 0,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M8VQT7TMC3TTDAPCNCHRWE3X",
+      "ts": "2026-12-02T16:01:16.628Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8VQT7TMC3TTDAPCNCHRWE3X",
+      "ts": "2026-12-02T16:01:44.271Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 1,
+      "cut": [
+        "ai"
+      ],
+      "depth_days": 30,
+      "longest_days": 242,
+      "kept_skills": [
+        {
+          "skill": "ai",
+          "n": 1
+        }
+      ]
+    }
+  ],
+  "imports": [
+    {
+      "file": "items/2026/cooling-trials-a-lab-guide-01M8S5FFX13Z9QP172AGC4DY0M/doc.md",
+      "title": "\"Cooling Trials: A Lab Guide\"",
+      "author": "Mara Lindqvist",
+      "closing": 6,
+      "formulas": 0,
+      "chars": 3790
+    },
+    {
+      "file": "items/2026/pricing-a-bundle-01M8VQV4SBY9HMN6CT3BNWTK4Z/doc.md",
+      "title": "Pricing a bundle",
+      "author": "Maya Reed",
+      "closing": 0,
+      "formulas": 16,
+      "chars": 1060
+    }
+  ],
+  "chats": [
+    {
+      "file": "mx4vvpn0-1.json",
+      "title": "How do retrieval and confidence each affect learning? Pleas…",
+      "turns": [
+        {
+          "message": "How do retrieval and confidence each affect learning? Please connect two passages from The Testing Effect source and cite both together.",
+          "replyChars": 465,
+          "citations": 2,
+          "ai": {
+            "vendor": "codex",
+            "model": "gpt-6.2-sol",
+            "prompt_version": "tutor@22"
+          }
+        }
+      ]
+    }
+  ],
+  "digs": [
+    {
+      "file": "skills/learning/digs.json",
+      "data": [
+        {
+          "id": "01M8S5GH4F8WV6XA1NK7RFQTCM",
+          "at": "2026-12-01T16:02:55.247Z",
+          "goal": "Explain retrieval practice to a beginner and use it in a workshop",
+          "text": "Retrieval means closing the source and explaining the idea from memory. Repeating it over several days should help me keep it. I would ask a workshop participant to explain a paragraph without looking.",
+          "ideas": [
+            {
+              "id": "01M8SJFC2QFGTG0ZRHJBJDQ3YA",
+              "item": "01M8SJFC2NFRNB6DWRWF9FYJBC",
+              "source": "Show, don't tell: a practical guide",
+              "text": "In practice, the first attempt feels slow and awkward, which is a sign it is working.",
+              "state": "missed"
+            },
+            {
+              "id": "01M8SJFC0BDE6VMGA55VT9J1ZD",
+              "item": "01M8SJFC09CR8G6SE7AYX9RJDF",
+              "source": "Why worked examples matters more than you think",
+              "text": "In practice, the first attempt feels slow and awkward, which is a sign it is working.",
+              "state": "missed"
+            },
+            {
+              "id": "01M8SJFC09CR8G6SE7AYX9RJDD",
+              "item": "01M8SJFC078X03BV10NHWF3J8S",
+              "source": "Worked examples: a practical guide",
+              "text": "One common mistake is to measure progress by time spent rather than by what you can recall.",
+              "state": "nudge"
+            },
+            {
+              "id": "01M8SJFC09CR8G6SE7AYX9RJDC",
+              "item": "01M8SJFC078X03BV10NHWF3J8S",
+              "source": "Worked examples: a practical guide",
+              "text": "The trade-off is speed now against durability later, and durability usually wins.",
+              "state": "missed"
+            },
+            {
+              "id": "01M8SJFC05056SPCZD6XBNX4J1",
+              "item": "01M8SJFC0406Q1WBQY8DV09CNP",
+              "source": "Why metacognition matters more than you think (part 34)",
+              "text": "A useful test is whether you can explain metacognition to a friend without notes.",
+              "state": "own"
+            },
+            {
+              "id": "01M8SJFC02B7ERV9E1887AS7PY",
+              "item": "01M8SJFC00VWPJC15K6EMB7HKB",
+              "source": "Why desirable difficulties matters more than you think",
+              "text": "The trade-off is speed now against durability later, and durability usually wins.",
+              "state": "missed"
+            },
+            {
+              "id": "01M8SJFBZRJF519T959MCKJ93X",
+              "item": "01M8SJFBZP844K9WZ0PKZETE2N",
+              "source": "Why sleep and memory matters more than you think (part 26)",
+              "text": "One common mistake is to measure progress by time spent rather than by what you can recall.",
+              "state": "missed"
+            },
+            {
+              "id": "01M8SJFBZQM70FWR6BM9KB2NKJ",
+              "item": "01M8SJFBZP844K9WZ0PKZETE2N",
+              "source": "Why sleep and memory matters more than you think (part 26)",
+              "text": "The simplest version is often good enough, and complexity should be earned.",
+              "state": "missed"
+            },
+            {
+              "id": "01M8SJFBZMYS2MS8NHS39YXBSY",
+              "item": "01M8SJFBZJEJ6XE1T3R68HQH61",
+              "source": "What I learned about sleep and memory",
+              "text": "The trade-off is speed now against durability later, and durability usually wins.",
+              "state": "missed"
+            },
+            {
+              "id": "01M8SJFBZ6JMKM42DSSP4YNH14",
+              "item": "01M8SJFBZ4R6SNV0YZHFQS7KKV",
+              "source": "A beginner's guide to elaborative interrogation (part 16)",
+              "text": "The key idea behind elaborative interrogation is that small, repeated effort beats one big push.",
+              "state": "own"
+            },
+            {
+              "id": "01M8SJFBZ4R6SNV0YZHFQS7KKT",
+              "item": "01M8SJFBZ2453V1Q5BCW31NG2M",
+              "source": "Notes on the forgetting curve",
+              "text": "The simplest version is often good enough, and complexity should be earned.",
+              "state": "missed"
+            },
+            {
+              "id": "01M8SJFBZ2453V1Q5BCW31NG2H",
+              "item": "01M8SJFBZ0E24F46K0BB9NYS1C",
+              "source": "Sleep and memory, explained",
+              "text": "Sleep and memory is easier to understand once you see the problem it solves.",
+              "state": "missed"
+            },
+            {
+              "id": "01M8SJFBZ0E24F46K0BB9NYS1B",
+              "item": "01M8SJFBYY7J201EYGQQNDTXPT",
+              "source": "A beginner's guide to elaborative interrogation",
+              "text": "Experts rarely think about elaborative interrogation directly; they have turned it into habit.",
+              "state": "missed"
+            },
+            {
+              "id": "01M8SJFBYV49R04ZHHDK30CFC8",
+              "item": "01M8SJFBYSECZYS7827BJM07DF",
+              "source": "Desirable difficulties",
+              "text": "The simplest version is often good enough, and complexity should be earned.",
+              "state": "missed"
+            },
+            {
+              "id": "01M8SJFBYSECZYS7827BJM07DD",
+              "item": "01M8SJFBYQTKMZ4MZQ4GAETP98",
+              "source": "Notes on desirable difficulties",
+              "text": "The simplest version is often good enough, and complexity should be earned.",
+              "state": "missed"
+            },
+            {
+              "id": "01M8SJFBYRP3V1P73FFGWQ90EM",
+              "item": "01M8SJFBYQTKMZ4MZQ4GAETP98",
+              "source": "Notes on desirable difficulties",
+              "text": "A useful test is whether you can explain desirable difficulties to a friend without notes.",
+              "state": "own"
+            },
+            {
+              "id": "01M8SJFBYQTKMZ4MZQ4GAETP97",
+              "item": "01M8SJFBYNPGZB32H95WJJMFB9",
+              "source": "Why the forgetting curve matters more than you think",
+              "text": "Most people get the forgetting curve wrong because they start from the definition instead of an example.",
+              "state": "missed"
+            },
+            {
+              "id": "01M8SJFBYQTKMZ4MZQ4GAETP95",
+              "item": "01M8SJFBYNPGZB32H95WJJMFB9",
+              "source": "Why the forgetting curve matters more than you think",
+              "text": "The simplest version is often good enough, and complexity should be earned.",
+              "state": "missed"
+            },
+            {
+              "id": "01M8SJFBYJNNA8XCNPE7E84NKQ",
+              "item": "01M8SJFBYGK0967XDNRR6ESGK0",
+              "source": "Spaced repetition, explained",
+              "text": "The simplest version is often good enough, and complexity should be earned.",
+              "state": "missed"
+            },
+            {
+              "id": "01M8SJFBYGK0967XDNRR6ESGJY",
+              "item": "01M8SJFBYFBF7Z49YQEGCZV7NN",
+              "source": "Why fsrs scheduling matters more than you think",
+              "text": "Experts rarely think about fsrs scheduling directly; they have turned it into habit.",
+              "state": "missed"
+            },
+            {
+              "id": "01M8SJFBYFBF7Z49YQEGCZV7NM",
+              "item": "01M8SJFBYDY95SP3P7M5GA7269",
+              "source": "Spaced repetition",
+              "text": "The trade-off is speed now against durability later, and durability usually wins.",
+              "state": "missed"
+            },
+            {
+              "id": "01M8SJFBYFBF7Z49YQEGCZV7NH",
+              "item": "01M8SJFBYDY95SP3P7M5GA7269",
+              "source": "Spaced repetition",
+              "text": "The simplest version is often good enough, and complexity should be earned.",
+              "state": "missed"
+            },
+            {
+              "id": "01M8SJFBXSQZE14YNC1G5CJ6PS",
+              "item": "01M8SJFBXQCR194VX9XP5RCH1H",
+              "source": "Model routing",
+              "text": "The simplest version is often good enough, and complexity should be earned.",
+              "state": "missed"
+            },
+            {
+              "id": "01M8SJFBXQCR194VX9XP5RCH1G",
+              "item": "01M8SJFBXNEBRSX109JDETE8RV",
+              "source": "Evaluating LLM apps",
+              "text": "One common mistake is to measure progress by time spent rather than by what you can recall.",
+              "state": "missed"
+            },
+            {
+              "id": "01M8SJFBW7HTW9JYC7YT2D031Y",
+              "item": "01M8SJFBW55PX1G71XEMKV511D",
+              "source": "Context windows | Full lecture",
+              "text": "The trade-off is speed now against durability later, and durability usually wins.",
+              "state": "missed"
+            }
+          ],
+          "asks": [
+            {
+              "idea": "01M8SJFC09CR8G6SE7AYX9RJDD",
+              "q": "If two participants spent the same time practicing, how would you tell which one learned more?",
+              "answer": "I would ask them to explain without notes and compare with the passage afterward."
+            },
+            {
+              "idea": "01M8SJFC2QFGTG0ZRHJBJDQ3YA",
+              "q": "What might a participant notice on their first try with the paragraph closed, and what would that tell them?",
+              "answer": "My next attempt would check whether they can use the idea in a new situation."
+            }
+          ],
+          "done_at": "2026-12-01T16:03:26.797Z",
+          "ask_ai": {
+            "vendor": "codex",
+            "model": "gpt-6.2-sol",
+            "prompt_version": "dig@1"
+          },
+          "ai": {
+            "vendor": "codex",
+            "model": "gpt-6.2-sol",
+            "prompt_version": "dig@1"
+          }
+        },
+        {
+          "id": "01M8VQW3M80VXFSJSR5YQA481R",
+          "at": "2026-12-02T16:02:17.864Z",
+          "goal": "Explain retrieval practice to a beginner and use it in a workshop",
+          "text": "I would begin a lesson with a question, let learners try without notes, then check what they recall again tomorrow. A fluent reading is not proof of recall.",
+          "ideas": [
+            {
+              "id": "01M8SJFC2QFGTG0ZRHJBJDQ3YA",
+              "item": "01M8SJFC2NFRNB6DWRWF9FYJBC",
+              "source": "Show, don't tell: a practical guide",
+              "text": "In practice, the first attempt feels slow and awkward, which is a sign it is working.",
+              "state": "missed"
+            },
+            {
+              "id": "01M8SJFC0BDE6VMGA55VT9J1ZD",
+              "item": "01M8SJFC09CR8G6SE7AYX9RJDF",
+              "source": "Why worked examples matters more than you think",
+              "text": "In practice, the first attempt feels slow and awkward, which is a sign it is working.",
+              "state": "missed"
+            },
+            {
+              "id": "01M8SJFC09CR8G6SE7AYX9RJDD",
+              "item": "01M8SJFC078X03BV10NHWF3J8S",
+              "source": "Worked examples: a practical guide",
+              "text": "One common mistake is to measure progress by time spent rather than by what you can recall.",
+              "state": "missed"
+            },
+            {
+              "id": "01M8SJFC09CR8G6SE7AYX9RJDC",
+              "item": "01M8SJFC078X03BV10NHWF3J8S",
+              "source": "Worked examples: a practical guide",
+              "text": "The trade-off is speed now against durability later, and durability usually wins.",
+              "state": "missed"
+            },
+            {
+              "id": "01M8SJFC05056SPCZD6XBNX4J1",
+              "item": "01M8SJFC0406Q1WBQY8DV09CNP",
+              "source": "Why metacognition matters more than you think (part 34)",
+              "text": "A useful test is whether you can explain metacognition to a friend without notes.",
+              "state": "missed"
+            },
+            {
+              "id": "01M8SJFC02B7ERV9E1887AS7PY",
+              "item": "01M8SJFC00VWPJC15K6EMB7HKB",
+              "source": "Why desirable difficulties matters more than you think",
+              "text": "The trade-off is speed now against durability later, and durability usually wins.",
+              "state": "missed"
+            },
+            {
+              "id": "01M8SJFBZRJF519T959MCKJ93X",
+              "item": "01M8SJFBZP844K9WZ0PKZETE2N",
+              "source": "Why sleep and memory matters more than you think (part 26)",
+              "text": "One common mistake is to measure progress by time spent rather than by what you can recall.",
+              "state": "missed"
+            },
+            {
+              "id": "01M8SJFBZQM70FWR6BM9KB2NKJ",
+              "item": "01M8SJFBZP844K9WZ0PKZETE2N",
+              "source": "Why sleep and memory matters more than you think (part 26)",
+              "text": "The simplest version is often good enough, and complexity should be earned.",
+              "state": "missed"
+            },
+            {
+              "id": "01M8SJFBZMYS2MS8NHS39YXBSY",
+              "item": "01M8SJFBZJEJ6XE1T3R68HQH61",
+              "source": "What I learned about sleep and memory",
+              "text": "The trade-off is speed now against durability later, and durability usually wins.",
+              "state": "missed"
+            },
+            {
+              "id": "01M8SJFBZ6JMKM42DSSP4YNH14",
+              "item": "01M8SJFBZ4R6SNV0YZHFQS7KKV",
+              "source": "A beginner's guide to elaborative interrogation (part 16)",
+              "text": "The key idea behind elaborative interrogation is that small, repeated effort beats one big push.",
+              "state": "missed"
+            },
+            {
+              "id": "01M8SJFBZ4R6SNV0YZHFQS7KKT",
+              "item": "01M8SJFBZ2453V1Q5BCW31NG2M",
+              "source": "Notes on the forgetting curve",
+              "text": "The simplest version is often good enough, and complexity should be earned.",
+              "state": "missed"
+            },
+            {
+              "id": "01M8SJFBZ2453V1Q5BCW31NG2H",
+              "item": "01M8SJFBZ0E24F46K0BB9NYS1C",
+              "source": "Sleep and memory, explained",
+              "text": "Sleep and memory is easier to understand once you see the problem it solves.",
+              "state": "missed"
+            },
+            {
+              "id": "01M8SJFBZ0E24F46K0BB9NYS1B",
+              "item": "01M8SJFBYY7J201EYGQQNDTXPT",
+              "source": "A beginner's guide to elaborative interrogation",
+              "text": "Experts rarely think about elaborative interrogation directly; they have turned it into habit.",
+              "state": "missed"
+            },
+            {
+              "id": "01M8SJFBYV49R04ZHHDK30CFC8",
+              "item": "01M8SJFBYSECZYS7827BJM07DF",
+              "source": "Desirable difficulties",
+              "text": "The simplest version is often good enough, and complexity should be earned.",
+              "state": "missed"
+            },
+            {
+              "id": "01M8SJFBYSECZYS7827BJM07DD",
+              "item": "01M8SJFBYQTKMZ4MZQ4GAETP98",
+              "source": "Notes on desirable difficulties",
+              "text": "The simplest version is often good enough, and complexity should be earned.",
+              "state": "missed"
+            },
+            {
+              "id": "01M8SJFBYRP3V1P73FFGWQ90EM",
+              "item": "01M8SJFBYQTKMZ4MZQ4GAETP98",
+              "source": "Notes on desirable difficulties",
+              "text": "A useful test is whether you can explain desirable difficulties to a friend without notes.",
+              "state": "missed"
+            },
+            {
+              "id": "01M8SJFBYQTKMZ4MZQ4GAETP97",
+              "item": "01M8SJFBYNPGZB32H95WJJMFB9",
+              "source": "Why the forgetting curve matters more than you think",
+              "text": "Most people get the forgetting curve wrong because they start from the definition instead of an example.",
+              "state": "missed"
+            },
+            {
+              "id": "01M8SJFBYQTKMZ4MZQ4GAETP95",
+              "item": "01M8SJFBYNPGZB32H95WJJMFB9",
+              "source": "Why the forgetting curve matters more than you think",
+              "text": "The simplest version is often good enough, and complexity should be earned.",
+              "state": "missed"
+            },
+            {
+              "id": "01M8SJFBYJNNA8XCNPE7E84NKQ",
+              "item": "01M8SJFBYGK0967XDNRR6ESGK0",
+              "source": "Spaced repetition, explained",
+              "text": "The simplest version is often good enough, and complexity should be earned.",
+              "state": "missed"
+            },
+            {
+              "id": "01M8SJFBYGK0967XDNRR6ESGJY",
+              "item": "01M8SJFBYFBF7Z49YQEGCZV7NN",
+              "source": "Why fsrs scheduling matters more than you think",
+              "text": "Experts rarely think about fsrs scheduling directly; they have turned it into habit.",
+              "state": "missed"
+            },
+            {
+              "id": "01M8SJFBYFBF7Z49YQEGCZV7NM",
+              "item": "01M8SJFBYDY95SP3P7M5GA7269",
+              "source": "Spaced repetition",
+              "text": "The trade-off is speed now against durability later, and durability usually wins.",
+              "state": "missed"
+            },
+            {
+              "id": "01M8SJFBYFBF7Z49YQEGCZV7NH",
+              "item": "01M8SJFBYDY95SP3P7M5GA7269",
+              "source": "Spaced repetition",
+              "text": "The simplest version is often good enough, and complexity should be earned.",
+              "state": "missed"
+            },
+            {
+              "id": "01M8SJFBXSQZE14YNC1G5CJ6PS",
+              "item": "01M8SJFBXQCR194VX9XP5RCH1H",
+              "source": "Model routing",
+              "text": "The simplest version is often good enough, and complexity should be earned.",
+              "state": "missed"
+            },
+            {
+              "id": "01M8SJFBXQCR194VX9XP5RCH1G",
+              "item": "01M8SJFBXNEBRSX109JDETE8RV",
+              "source": "Evaluating LLM apps",
+              "text": "One common mistake is to measure progress by time spent rather than by what you can recall.",
+              "state": "missed"
+            },
+            {
+              "id": "01M8SJFBW7HTW9JYC7YT2D031Y",
+              "item": "01M8SJFBW55PX1G71XEMKV511D",
+              "source": "Context windows | Full lecture",
+              "text": "The trade-off is speed now against durability later, and durability usually wins.",
+              "state": "missed"
+            },
+            {
+              "id": "01M8SJFBW55PX1G71XEMKV511A",
+              "item": "01M8SJFBW34352G6XPJBDBD994",
+              "source": "A beginner's guide to context windows",
+              "text": "In practice, the first attempt feels slow and awkward, which is a sign it is working.",
+              "state": "missed"
+            }
+          ],
+          "asks": [
+            {
+              "idea": "01M8SJFC2QFGTG0ZRHJBJDQ3YA",
+              "q": "What would you tell a learner who worries that the first question is taking them too long?",
+              "answer": "I would compare the explanation against the source and look for what was missing."
+            },
+            {
+              "idea": "01M8SJFC09CR8G6SE7AYX9RJDC",
+              "q": "Why might you keep the opening question if letting everyone read the material would get you through the lesson faster?",
+              "answer": "Tomorrow I want to return to this answer and finish explaining the workshop example."
+            }
+          ],
+          "ask_ai": {
+            "vendor": "codex",
+            "model": "gpt-6.2-sol",
+            "prompt_version": "dig@1"
+          },
+          "ai": {
+            "vendor": "codex",
+            "model": "gpt-6.2-sol",
+            "prompt_version": "dig@1"
+          },
+          "done_at": "2026-12-02T16:02:49.272Z"
+        }
+      ]
+    }
+  ]
+}

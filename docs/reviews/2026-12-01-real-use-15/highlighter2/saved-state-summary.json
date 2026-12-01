@@ -1,0 +1,125 @@
+[
+  {
+    "path": "codex-out/libs/highlighter2/items/2026/highlighter-field-guide-01M8S5H8F6FR0ZH500B53QCN0X/doc.md",
+    "meta": {
+      "id": "01M8S5H8F6FR0ZH500B53QCN0X",
+      "title": "Highlighter field guide",
+      "status": "reading",
+      "opened_at": "2026-12-04T16:00:01.034Z",
+      "enriched_at": "2026-12-01T16:03:45.593Z"
+    },
+    "annotations": [
+      {
+        "id": "01M8S5HFS8KB5Z5AZZZN8QSTBM",
+        "rev": 5,
+        "ts": "2026-12-03T16:00:28.035Z",
+        "intent": "card",
+        "status": "open",
+        "exact": "Recognition alone can feel fluent without producing an independent explanation.\n\nFeedback repairs a mistaken explanation.",
+        "note": "Day three: compare an explanation with evidence before trusting fluency."
+      },
+      {
+        "id": "01M8S5HG60ES9QNYGVJ126P39N",
+        "rev": 5,
+        "ts": "2026-12-02T16:00:45.358Z",
+        "intent": "apply",
+        "status": "open",
+        "exact": "Close the source and explain",
+        "note": "Try before coffee tomorrow."
+      },
+      {
+        "id": "01M8VQS9NDX0HJ6ZQ15SMN46XS",
+        "rev": 2,
+        "ts": "2026-12-02T16:00:45.987Z",
+        "intent": "keep",
+        "status": "deleted",
+        "exact": "Return after a delay"
+      },
+      {
+        "id": "01M8YA65GPJGGJ1WCZD1RD22PW",
+        "rev": 4,
+        "ts": "2026-12-03T16:00:51.283Z",
+        "intent": "question",
+        "status": "deleted",
+        "exact": "Retrieval is effortful reconstruction.",
+        "note": "What changes if the learner only recognizes"
+      },
+      {
+        "id": "01M8YA66EKBP66D4ZVYAYFCF26",
+        "rev": 3,
+        "ts": "2026-12-03T16:00:52.038Z",
+        "intent": "keep",
+        "status": "deleted",
+        "exact": "Compare an attempt with evidence",
+        "note": "Check the mistaken step before"
+      }
+    ]
+  },
+  {
+    "path": "codex-out/libs/highlighter2/items/2026/release-datasette-charts-0-5a0-01M8VQSFMFM364W5F0WQ4BEQ3W/doc.md",
+    "meta": {
+      "id": "01M8VQSFMFM364W5F0WQ4BEQ3W",
+      "title": "\"Release: datasette-charts 0.5a0\"",
+      "status": "reading",
+      "opened_at": "2026-12-03T16:01:01.856Z",
+      "enriched_at": "2026-12-02T16:02:13.442Z"
+    },
+    "annotations": [
+      {
+        "id": "01M8VQV5HB0XW06615W3S25W8P",
+        "rev": 2,
+        "ts": "2026-12-02T16:01:47.656Z",
+        "intent": "keep",
+        "status": "deleted",
+        "exact": "density of dates over a year"
+      },
+      {
+        "id": "01M8VQV5T5G2TQA7F77C9M9XJ0",
+        "rev": 3,
+        "ts": "2026-12-02T16:01:47.769Z",
+        "intent": "card",
+        "status": "open",
+        "exact": "capturing the variance",
+        "note": "See spread, not only the average."
+      }
+    ]
+  },
+  {
+    "path": "codex-out/libs/highlighter2/items/2026/release-datasette-charts-pie-0-1a0-01M8S5G7S3KF26E98JKZ48R73A/doc.md",
+    "meta": {
+      "id": "01M8S5G7S3KF26E98JKZ48R73A",
+      "title": "\"Release: datasette-charts-pie 0.1a0\"",
+      "status": "inbox",
+      "enriched_at": "2026-12-01T16:03:23.693Z"
+    },
+    "annotations": [
+      {
+        "id": "01M8S5GMZP2EE1GYV7E8848M17",
+        "rev": 2,
+        "ts": "2026-12-01T16:02:59.516Z",
+        "intent": "keep",
+        "status": "deleted",
+        "exact": "I needed to build a plugin"
+      }
+    ]
+  },
+  {
+    "path": "codex-out/libs/highlighter2/items/2026/release-sqlite-utils-4-2-2-01M8S5F0PBTFNFDZ5C8DCXJ2EV/doc.md",
+    "meta": {
+      "id": "01M8S5F0PBTFNFDZ5C8DCXJ2EV",
+      "title": "\"Release: sqlite-utils 4.2.2\"",
+      "status": "inbox",
+      "enriched_at": "2026-12-01T16:02:57.119Z"
+    },
+    "annotations": [
+      {
+        "id": "01M8S5FY41G3ES3P1GG04CRWND",
+        "rev": 2,
+        "ts": "2026-12-01T16:02:36.061Z",
+        "intent": "keep",
+        "status": "deleted",
+        "exact": "A pretty sizable bugfix release"
+      }
+    ]
+  }
+]

@@ -1,0 +1,11 @@
+await page.getByText('The Testing Effect: Why Retrieval Beats Rereading',{exact:true}).first().click();
+await page.getByRole('tab',{name:'Source note'}).click();
+await page.locator('.ProseMirror').click();await page.keyboard.press('Meta+a');await page.keyboard.press('Meta+a');
+await paste('## Big idea\n\nTesting is a learning event, not just a measurement. The benefit only shows after a delay.\n\n- Effortful > easy\n- Confidence + correction = hypercorrection\n\n## Practice plan\n\n<details><summary>Recall first</summary>\n\nClose the source and explain the idea.\n\n</details>\n\n<details><summary>Check afterwards</summary>\n\nCompare the explanation with the source.\n\n</details>\n\n| Method | When |\n| --- | --- |\n| Recall | Before reading |\n| Check | After attempt |\n\nCompare with [[Building Effective Agents]].\n\n```text\n[[Building Effective Agents]]\n```\n\nTomorrow: draw the process.');
+await page.waitForTimeout(700);
+await page.locator('.toggle-caret').first().click();
+console.log(await page.locator('.toggle').evaluateAll(es=>es.map(e=>({t:e.querySelector('.toggle-summary').textContent,c:e.className}))));
+await timed('D1 reload and reopen note',async()=>{await page.reload();await page.getByText('The Testing Effect: Why Retrieval Beats Rereading',{exact:true}).first().click();await page.getByRole('tab',{name:'Source note'}).click();await page.locator('.toggle').first().waitFor()});
+console.log(await page.locator('.toggle').evaluateAll(es=>es.map(e=>({t:e.querySelector('.toggle-summary').textContent,c:e.className}))));await shot('d1-fold-reloaded');
+log('Read/notes: source link pasted in prose resolved; same brackets inside fenced code stayed text. First fold survived reload/reopen.');
+await page.locator('td').first().click({button:'right'});await snap();
