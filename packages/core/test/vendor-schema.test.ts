@@ -6,12 +6,12 @@ import { ChatOutput } from "../src/ai/chat.ts";
 import { CheckOutput, KeyPointsOutput } from "../src/ai/check.ts";
 import { EnrichOutput } from "../src/ai/enrich.ts";
 import { ExplainOutput } from "../src/ai/explain.ts";
-import { GradeOutput } from "../src/ai/grade.ts";
+import { GraderOutput } from "../src/ai/grade.ts";
 import { RecallFeedbackOutput } from "../src/ai/recall.ts";
 import { ResearchOutput } from "../src/ai/research.ts";
 import { TutorOutput } from "../src/ai/tutor.ts";
 
-const SCHEMAS: Record<string, z.ZodType> = { AskLibraryOutput, ChatOutput, CheckOutput, EnrichOutput, ExplainOutput, GradeOutput, KeyPointsOutput, RecallFeedbackOutput, ResearchOutput, TutorOutput };
+const SCHEMAS: Record<string, z.ZodType> = { AskLibraryOutput, ChatOutput, CheckOutput, EnrichOutput, ExplainOutput, GraderOutput, KeyPointsOutput, RecallFeedbackOutput, ResearchOutput, TutorOutput };
 
 /** Every object in a JSON Schema whose properties aren't all required, or that allows other keys. */
 function loose(v: unknown, at: string, out: string[] = []): string[] {

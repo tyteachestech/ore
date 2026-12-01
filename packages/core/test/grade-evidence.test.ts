@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { chmodSync, mkdtempSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { gradeAnswer, quoteIn } from "../src/ai/grade.ts";
+import { finish, gradeAnswer, quoteIn, ratingOf } from "../src/ai/grade.ts";
 import { writeNewCard } from "../src/cards.ts";
 import { addSnippet } from "../src/ingest/index.ts";
 import { tempLibrary } from "./helpers.ts";
@@ -29,8 +29,8 @@ describe("grading quotes his words per key point", () => {
   const savedPath = process.env.PATH;
   beforeEach(() => {
     binDir = mkdtempSync(join(tmpdir(), "ore-fakebin-"));
-    const out = { rating: 2, gaps: ["names effort"], feedback: "Close.", covered: [true, true, false], evidence: ["SOME FORGETTING", "retrieval is easier", "makes retrieval"] };
-    writeFileSync(join(binDir, "claude"), `#!/usr/bin/env bun\nconsole.log(JSON.stringify({ is_error: false, structured_output: ${JSON.stringify(out)}, modelUsage: { "claude-fake-1": { outputTokens: 10 } } }));\n`);
+    const out = { covered: [true, true, false], evidence: ["SOME FORGETTING", "retrieval is easier", "makes retrieval"], false_claim: "", gaps: ["names effort"], feedback: "Close." };
+    writeFileSync(join(binDir, "claude"), `#!/usr/bin/env bun\nrequire("fs").appendFileSync(${JSON.stringify(binDir)} + "/args.jsonl", JSON.stringify(process.argv.slice(2)) + "\\n");\nconsole.log(JSON.stringify({ is_error: false, structured_output: ${JSON.stringify(out)}, modelUsage: { "claude-fake-1": { outputTokens: 10 } } }));\n`);
     chmodSync(join(binDir, "claude"), 0o755);
     process.env.PATH = `${binDir}:${savedPath}`;
     process.env.ORE_AI = "claude";
@@ -47,5 +47,44 @@ describe("grading quotes his words per key point", () => {
     const g = await gradeAnswer(lib, c.meta.id, "Some forgetting makes retrieval harder.");
     // Covered and his words: kept as he wrote them. Covered but not his words: dropped. Not covered: dropped.
     expect(g.evidence).toEqual(["Some forgetting", "", ""]);
+    // A yes it can't back with his words is a no, and code rates the marks: one of three is Hard.
+    expect(g.covered).toEqual([true, false, false]);
+    expect(g.rating).toBe(2);
+    const input = JSON.parse(JSON.parse(readFileSync(join(binDir, "args.jsonl"), "utf8").split("\n")[0]!)[1].replace(/^[^{]*/, "")) as { points: string[] };
+    expect(input.points).toEqual(["names forgetting", "names retrieval", "names effort"]);
+  });
+});
+
+// grade@5: the grader answers yes or no per point; code makes the rating, the same way every time
+// (CheckEval; docs/research/brief-answer-grading.md). Never a rating the grader picked.
+describe("the rating code makes from the marks", () => {
+  const points = ["names forgetting", "names retrieval", "Optionally names Bjork", "Avoids saying cramming works"];
+  test("none required is Again, some Hard, all Good, all and Sure Easy; an Optionally point never counts against him", () => {
+    expect(ratingOf(points, [false, false, true, true], "")).toBe(1);
+    expect(ratingOf(points, [true, false, false, true], "")).toBe(2);
+    expect(ratingOf(points, [true, true, false, true], "")).toBe(3);
+    expect(ratingOf(points, [true, true, false, true], "", true)).toBe(4);
+    // An Avoids point he broke is a required point missed.
+    expect(ratingOf(points, [true, true, true, false], "")).toBe(2);
+  });
+  test("anything false is Again, however much else is right: Hard counts as recalled in FSRS, and a false belief must come back soon", () => {
+    expect(ratingOf(points, [true, true, true, true], "spacing works by fatigue", true)).toBe(1);
+    expect(ratingOf(points, [true, true, true, true], "  ")).toBe(3);
+  });
+  test("only Optionally points: each counts", () => {
+    expect(ratingOf(["Optionally a", "Optionally b"], [true, false], "")).toBe(2);
+  });
+  test("without a rubric the one point is the model answer, and the grade carries no marks of its own", () => {
+    const shown = { kind: "card", question: "Capital of Australia?", model_answer: "Canberra.", rubric: [] };
+    const d = { covered: [true], evidence: ["canberra"], false_claim: "", gaps: [], feedback: "" };
+    expect(finish(shown, "Canberra", d)).toMatchObject({ rating: 3, covered: [], evidence: [] });
+    // Credit he can't be shown in his own words is no credit: a sure-sounding answer gets nothing for sounding sure.
+    expect(finish(shown, "Sydney, I am certain", { ...d, evidence: ["Canberra"] }).rating).toBe(1);
+    expect(finish(shown, "   ", d).rating).toBe(1);
+  });
+  test("an Avoids point needs no quote: avoiding something leaves no words", () => {
+    const shown = { kind: "prompt", question: "q", model_answer: "a", rubric: ["names forgetting", "Avoids saying cramming works"] };
+    const g = finish(shown, "forgetting helps", { covered: [true, true], evidence: ["forgetting", ""], false_claim: "", gaps: [], feedback: "" });
+    expect(g).toMatchObject({ rating: 3, covered: [true, true], evidence: ["forgetting", ""] });
   });
 });

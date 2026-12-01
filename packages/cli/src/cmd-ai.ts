@@ -95,11 +95,11 @@ export const aiCommands: Record<string, Command> = {
   },
 
   grade: {
-    usage: '<card> --answer "<text>" [--variant v]   AI proposes a rating against the rubric (does not log); --variant grades the remixed version shown',
-    options: { answer: { type: "string" }, variant: { type: "string" } },
+    usage: '<card> --answer "<text>" [--variant v] [--confidence 1-3]   AI marks each rubric point and code proposes the rating (does not log); --variant grades the remixed version shown; --confidence 3 (Sure) lets all points be Easy',
+    options: { answer: { type: "string" }, variant: { type: "string" }, confidence: { type: "string" } },
     async run([ref], f) {
       const lib = openLibrary();
-      const r = await gradeAnswer(lib, need(ref, "<card>"), need(str(f.answer), "--answer"), str(f.variant));
+      const r = await gradeAnswer(lib, need(ref, "<card>"), need(str(f.answer), "--answer"), str(f.variant), f.confidence ? Number(f.confidence) : undefined);
       const text = [`Proposed rating: ${r.rating}`, ...(r.gaps.length ? ["Gaps:", ...r.gaps.map((g) => `  - ${g}`)] : ["Gaps: none"]), `Feedback: ${r.feedback}`, `(${r.ai.vendor} ${r.ai.model} ${r.ai.prompt_version})`].join("\n");
       return { data: r, text };
     },

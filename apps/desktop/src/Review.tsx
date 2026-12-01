@@ -500,7 +500,8 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
       setMarks(card.rubric.map(() => undefined));
     };
     try {
-      const g = await ore<Grade>("grade", card.id, opt("answer", answer), ...variantOpt(card));
+      // His Sure tap is what makes all points Easy (grade@5: code rates the marks).
+      const g = await ore<Grade>("grade", card.id, opt("answer", answer), ...(conf ? [opt("confidence", String(conf))] : []), ...variantOpt(card));
       if (stale()) return;
       // Marks that don't line up with the rubric can't be trusted: no suggestion, he marks them himself.
       if (g.covered.length !== card.rubric.length) return failed("Couldn’t check this one: the marks didn’t match the key points.");
