@@ -2088,3 +2088,57 @@ journey("diagram: Done says Saving while a slow save lands, and a drawing opened
   await until("Done closes it", async () => (await sheet.count()) === 0, 6000);
   if ((await boxes()) !== 1) throw new Error(`⌘Z after reopening should take the second box back, the file holds ${await boxes()}`);
 });
+
+journey("source note: with the note still open, ⌘Z after archiving brings the source back and keeps what he wrote in the note (real-use round 5)", async (page) => {
+  const title = `Archived with its note open ${Date.now()}`;
+  await page.reload();
+  await page.locator(".side-item").first().waitFor();
+  await page.keyboard.press("Meta+n");
+  await page.getByRole("textbox", { name: "Link, file path or text" }).fill(`# ${title}\n\nThis source is archived while its note is open.`);
+  await page.keyboard.press("Enter");
+  await page.getByRole("heading", { name: title, exact: true }).waitFor();
+  await until("the import has settled", () => page.evaluate(() => !(window as unknown as { __ORE_PENDING: number }).__ORE_PENDING));
+  const source = (await ore("ls") as { id: string; title: string }[]).find((i) => i.title === title)!;
+  const note = async () => ((await ore("notes", source.id)) as { text: string }).text.trim();
+  const archived = async () => (await ore("ls", "--archived") as { id: string }[]).some((i) => i.id === source.id);
+  try {
+    await page.getByRole("tab", { name: "Source note" }).click();
+    await page.getByRole("textbox", { name: "Source note", exact: true }).click();
+    await page.keyboard.type("Explain the gap before checking.");
+    await until("the note autosaves", async () => (await note()) === "Explain the gap before checking.", 5000);
+    // Back to the page's keys, the note left open beside it.
+    await until("Esc leaves the note for the reader", async () => (await page.keyboard.press("Escape"), page.evaluate(() => !!document.activeElement?.closest(".reader-scroll"))));
+    await page.keyboard.press("Meta+Shift+a");
+    await until("the source is archived", archived);
+    await until("the archive has settled", () => page.evaluate(() => !(window as unknown as { __ORE_PENDING: number }).__ORE_PENDING));
+    await page.keyboard.press("Meta+z");
+    await until("the first ⌘Z brings the source back", async () => !(await archived()), 6000);
+    if ((await note()) !== "Explain the gap before checking.") throw new Error(`the first ⌘Z took the note's words instead: "${await note()}"`);
+    await page.keyboard.press("Meta+z");
+    await until("the next ⌘Z takes back the note's words", async () => (await note()) === "");
+  } finally {
+    await ore("archive", source.id).catch(() => {});
+  }
+});
+
+journey("source note: N pressed while the note is still loading puts the caret in it once it is there (real-use round 5)", async (page) => {
+  await page.reload();
+  await openSource(page, TESTING);
+  const editor = page.locator(".note-editor [contenteditable=true]").first();
+  await page.locator(".note-editor").waitFor({ timeout: 3000 }).catch(() => {});
+  if (await page.locator(".note-editor").count()) await page.keyboard.press("n");
+  await until("the note is shut", async () => (await page.locator(".note-editor").count()) === 0);
+  await page.getByRole("button", { name: "Home", exact: true }).click();
+  await page.locator(".home").waitFor();
+  try {
+    await page.evaluate(() => void ((window as unknown as Rigged).__ORE_SLOW = { notes: 1500 }));
+    await openSource(page, TESTING);
+    await page.keyboard.press("n");
+    await editor.waitFor();
+    await page.evaluate(() => void ((window as unknown as Rigged).__ORE_SLOW = undefined));
+    await until("the caret is in the note once it has loaded", () => editor.evaluate((e) => e.contains(document.activeElement)), 4000);
+  } finally {
+    await page.evaluate(() => void ((window as unknown as Rigged).__ORE_SLOW = undefined));
+    if (!(await page.locator(".note-editor").count())) await page.keyboard.press("n");
+  }
+});

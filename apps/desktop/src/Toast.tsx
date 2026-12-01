@@ -6,6 +6,7 @@ import { Hint } from "./Hint";
 import { is } from "./keys";
 import { X } from "./icons";
 import { errorText, stepLanded, stepMade, type Notify } from "./util";
+import { settleOpenNotes } from "./open-notes";
 
 /** `done`: how much of a long step is finished (0 to 1), drawn as a bar along the toast's foot.
  *  `settled`: a long step's toast that turned into its result, which shows a check or a cross where the
@@ -92,6 +93,11 @@ export function useToast() {
     (message, kind = "info", undo, redo, go, stay, slot) => {
       const step = undo && { message, undo, redo };
       if (step) {
+        // What he typed in a note still open goes on the history first, as its own step under this one: left to
+        // the note's close, "Edited the note" landed on top of an Archive made after it, and ⌘Z took the words
+        // and left the source archived (real-use round 5; a deleted skill's note, round 4). The note's own step
+        // comes through here too, and finds nothing more to settle.
+        void settleOpenNotes();
         stepMade(step);
         history.current.push(step);
         // What was undone before it can no longer be redone, so a toast still up stops offering Redo.

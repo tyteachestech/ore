@@ -2023,11 +2023,26 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     // On the phone the note opens to read; the keyboard waits for a tap, as in Notes: focus goes to the note's page, not
     // the source's, now a screen to the left (Codex sweep 3, a11y).
     if (notesShown && PHONE) readerRef.current?.querySelector<HTMLElement>(".mynotes-text")?.focus({ preventScroll: true });
-    else if (notesShown && !back) notesField.current?.focus();
+    else if (notesShown && !back) {
+      // A note still loading has no editor to take the caret yet: it takes it when it is there (below).
+      if (notesField.current) notesField.current.focus();
+      else wantsNote.current = true;
+    }
     // The panel leaving for Finish isn't him closing the note either: the recall box has the caret, and keeps it
     // (F1004).
     else if (!questionsShown && !closedBook) scrollRef.current?.focus({ preventScroll: true });
   }, [notesShown, questionsShown, closedBook]);
+  // He pressed N while the note was loading: the caret goes into it once it is there, unless he has since
+  // put it somewhere else. Left in the reader, his typing ran the page's keys (real-use round 5).
+  const wantsNote = useRef(false);
+  const noteLoading = notes.text === null || notes.dir === null;
+  useEffect(() => {
+    if (!notesShown) return void (wantsNote.current = false);
+    if (noteLoading || !wantsNote.current) return;
+    wantsNote.current = false;
+    const at = document.activeElement;
+    if (!at || at === document.body || at === scrollRef.current) notesField.current?.focus();
+  }, [noteLoading, notesShown]);
 
 
   /** Writes what he typed in the popup's note, however it closes: a click away, Esc, another
