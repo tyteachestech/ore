@@ -1,0 +1,16 @@
+{
+ "testers": [
+  { "name": "dayrunner", "seed": "big" },
+  { "name": "regress3", "seed": "big" },
+  { "name": "feeder", "seed": "seed" },
+  { "name": "listener", "seed": "seed" },
+  { "name": "diagrammer", "seed": "seed" },
+  { "name": "searcher", "seed": "big" }
+ ],
+ "bridge": {
+  "ORE_MOCK_REAL_AI": "1",
+  "ORE_MOCK_ENRICH": "1",
+  "ORE_AI": "codex",
+  "ORE_BRIDGE_PAGE_CLOCK": "1"
+ }
+}

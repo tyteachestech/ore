@@ -1,0 +1,6 @@
+Your name is `dayrunner`. Your library is the `big` test library at {{library}}; the phone's copy is {{phoneLibrary}}.
+
+Ports: Mac app page http://localhost:{{mac}}/ with `window.__ORE_BRIDGE = {{bridge}}`; iPhone app http://localhost:{{phone}}/; WebKit at `{{webkit}}`. Write only in `{{out}}`. Mac, and the iPhone on two of the days.
+
+## A week of the daily session
+Seven days in a row of the daily session as `docs/design/daily-session.md` describes it, days moved with the clock as the preamble says: open Home, see what is due, review (with Later, a second try, typed Facts and graded Explains), reach the goal and go past it, the end screen, then a skill's stats. Change Settings › Review (goal, new exercises a day) and Settings › AI on day 3 (this run's bridge sets `ORE_AI=codex`, so the AI picker should say it is set by ORE_AI: check it says so plainly, and that the model and a job's own settings save and show; do not switch the run to another AI) and see each Review change take effect the same day or the next as the screen says. Keep a table per day: due at open from the files, what Home says, reviewed, new seen, minutes, the ring and end screen, the skill's level. Check every rating's due date against a ts-fsrs replay, as earlier rounds did. Report any number that is wrong on any day.
