@@ -1,0 +1,30 @@
+[
+  {
+    "path": "/lib/items/2026/recall-one-idea-before-reopening-the-source-01M8SSYNB14NB9AXYFYB1G40AS/annotations.iphone.jsonl",
+    "value": {
+      "text": "{\"id\":\"01M8SSYNB33388S0C8C1VKN973\",\"rev\":1,\"item\":\"01M8SSYNB14NB9AXYFYB1G40AS\",\"ts\":\"2026-12-01T22:00:09.827Z\",\"intent\":\"apply\",\"exact\":\"Recall one idea before reopening the source\",\"prefix\":\"\",\"suffix\":\"\\n\",\"start\":0,\"end\":43,\"note\":\"Recall one idea before reopening the source\",\"status\":\"open\",\"when\":\"I return from a call\",\"point\":true}\n",
+      "mtime": 1796162409830
+    }
+  },
+  {
+    "path": "/lib/reviews/2026-12.iphone.jsonl",
+    "value": {
+      "text": "{\"ts\":\"2026-12-01T19:00:16.380Z\",\"card\":\"01M8SPHJMAX0RQ5RF61XSXD050\",\"session\":\"01M8SFMS7W13HSFJVB7BJRHTYS\",\"confidence\":1,\"rating\":1,\"elapsed_ms\":15957,\"state_before\":{\"due\":\"2026-11-27T21:00:35.339Z\",\"stability\":2.3065,\"difficulty\":2.11810397,\"elapsed_days\":0,\"scheduled_days\":2,\"reps\":1,\"lapses\":0,\"learning_steps\":0,\"state\":2,\"last_review\":\"2026-11-25T21:00:35.339Z\"},\"state_after\":{\"due\":\"2026-12-02T19:00:16.380Z\",\"stability\":0.7012251,\"difficulty\":7.39450274,\"elapsed_days\":6,\"scheduled_days\":1,\"reps\":2,\"lapses\":1,\"learning_steps\":0,\"state\":2,\"last_review\":\"2026-12-01T19:00:16.380Z\"}}\n",
+      "mtime": 1796151616382
+    }
+  },
+  {
+    "path": "/lib/sessions/2026-12.iphone.jsonl",
+    "value": {
+      "text": "{\"type\":\"start\",\"id\":\"01M8S5BNB3SN2KKVKME24KH553\",\"ts\":\"2026-12-01T16:00:15.715Z\"}\n{\"type\":\"start\",\"id\":\"01M8S5BNB633KHV265BD6ZZ5Q8\",\"ts\":\"2026-12-01T16:00:15.718Z\"}\n{\"type\":\"end\",\"id\":\"01M8S5BNB3SN2KKVKME24KH553\",\"ts\":\"2026-12-01T16:00:15.719Z\",\"reviews\":0,\"kept\":0,\"rescued\":0,\"cut\":[]}\n{\"type\":\"start\",\"id\":\"01M8SFMS7T3Z7AFAEHTCC763JP\",\"ts\":\"2026-12-01T19:00:00.378Z\"}\n{\"type\":\"start\",\"id\":\"01M8SFMS7W13HSFJVB7BJRHTYS\",\"ts\":\"2026-12-01T19:00:00.380Z\"}\n{\"type\":\"end\",\"id\":\"01M8SFMS7T3Z7AFAEHTCC763JP\",\"ts\":\"2026-12-01T19:00:00.380Z\",\"reviews\":0,\"kept\":0,\"rescued\":0,\"cut\":[]}\n{\"type\":\"end\",\"id\":\"01M8SFMS7W13HSFJVB7BJRHTYS\",\"ts\":\"2026-12-01T19:00:16.447Z\",\"reviews\":1,\"kept\":0,\"rescued\":0,\"cut\":[]}\n",
+      "mtime": 1796151616453
+    }
+  },
+  {
+    "path": "/lib/skills/learning/notes.md",
+    "value": {
+      "text": "## Dig, 2026-12-01\n\nRecall the idea before looking at the source. Tomorrow I want to explain why this works.\n\nMy phone note was interrupted before I finished this thought.\n",
+      "mtime": 1796184000010
+    }
+  }
+]

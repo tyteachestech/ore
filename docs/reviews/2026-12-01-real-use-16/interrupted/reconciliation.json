@@ -1,0 +1,212 @@
+{
+  "Mac": {
+    "ratings": [
+      {
+        "at": "2026-12-01T19:00:31.462Z",
+        "day": "2026-12-01",
+        "card": "01M8SPHJMAX0RQ5RF61XSXD050",
+        "rating": 1,
+        "elapsed_ms": 23501,
+        "credit_ms": 23501,
+        "due": "2026-12-02T19:00:31.462Z",
+        "fsrs_due_matches": true,
+        "fsrs_stability_matches": true
+      },
+      {
+        "at": "2026-12-03T07:00:09.318Z",
+        "day": "2026-12-02",
+        "card": "01M8SPHJMAX0RQ5RF61XSXD050",
+        "rating": 3,
+        "elapsed_ms": 187733,
+        "credit_ms": 180000,
+        "due": "2026-12-06T07:00:09.318Z",
+        "fsrs_due_matches": true,
+        "fsrs_stability_matches": true
+      },
+      {
+        "at": "2026-12-04T19:00:01.929Z",
+        "day": "2026-12-04",
+        "card": "01M8SPHJMBPN2Y0JBD8J3BRQ4W",
+        "rating": 3,
+        "elapsed_ms": 180482,
+        "credit_ms": 180000,
+        "due": "2026-12-14T19:00:01.929Z",
+        "fsrs_due_matches": true,
+        "fsrs_stability_matches": true
+      }
+    ],
+    "sessionEnds": [
+      {
+        "at": "2026-12-01T19:00:31.864Z",
+        "reviews": 1,
+        "kept": 0,
+        "rescued": 0,
+        "actual_ratings": 1
+      },
+      {
+        "at": "2026-12-03T07:00:09.574Z",
+        "reviews": 1,
+        "kept": 1,
+        "rescued": 0,
+        "depth_days": 3,
+        "actual_ratings": 1
+      },
+      {
+        "at": "2026-12-04T19:00:02.335Z",
+        "reviews": 1,
+        "kept": 1,
+        "rescued": 0,
+        "depth_days": 12,
+        "actual_ratings": 1
+      }
+    ],
+    "byDay": {
+      "1": {
+        "ratings": 1,
+        "credit_ms": 23501,
+        "new": 0
+      },
+      "2": {
+        "ratings": 1,
+        "credit_ms": 180000,
+        "new": 0
+      },
+      "3": {
+        "ratings": 0,
+        "credit_ms": 0,
+        "new": 0
+      },
+      "4": {
+        "ratings": 1,
+        "credit_ms": 180000,
+        "new": 0
+      }
+    }
+  },
+  "iPhone": {
+    "ratings": [
+      {
+        "at": "2026-12-01T19:00:16.380Z",
+        "day": "2026-12-01",
+        "card": "01M8SPHJMAX0RQ5RF61XSXD050",
+        "rating": 1,
+        "elapsed_ms": 15957,
+        "credit_ms": 15957,
+        "due": "2026-12-02T19:00:16.380Z",
+        "fsrs_due_matches": true,
+        "fsrs_stability_matches": true
+      },
+      {
+        "at": "2026-12-03T01:00:18.490Z",
+        "day": "2026-12-02",
+        "card": "01M8SPHJMAX0RQ5RF61XSXD050",
+        "rating": 3,
+        "elapsed_ms": 197969,
+        "credit_ms": 180000,
+        "due": "2026-12-06T01:00:18.490Z",
+        "fsrs_due_matches": true,
+        "fsrs_stability_matches": true
+      },
+      {
+        "at": "2026-12-04T19:00:01.088Z",
+        "day": "2026-12-04",
+        "card": "01M8SPHJMBPN2Y0JBD8J3BRQ4W",
+        "rating": 3,
+        "elapsed_ms": 180527,
+        "credit_ms": 180000,
+        "due": "2026-12-14T19:00:01.088Z",
+        "fsrs_due_matches": true,
+        "fsrs_stability_matches": true
+      }
+    ],
+    "sessionEnds": [
+      {
+        "at": "2026-12-01T16:00:15.719Z",
+        "reviews": 0,
+        "kept": 0,
+        "rescued": 0,
+        "actual_ratings": 0
+      },
+      {
+        "at": "2026-12-01T19:00:00.380Z",
+        "reviews": 0,
+        "kept": 0,
+        "rescued": 0,
+        "actual_ratings": 0
+      },
+      {
+        "at": "2026-12-01T19:00:16.447Z",
+        "reviews": 1,
+        "kept": 0,
+        "rescued": 0,
+        "actual_ratings": 1
+      },
+      {
+        "at": "2026-12-02T22:00:18.644Z",
+        "reviews": 0,
+        "kept": 0,
+        "rescued": 0,
+        "actual_ratings": 0
+      },
+      {
+        "at": "2026-12-03T01:00:00.477Z",
+        "reviews": 0,
+        "kept": 0,
+        "rescued": 0,
+        "actual_ratings": 0
+      },
+      {
+        "at": "2026-12-03T01:00:18.534Z",
+        "reviews": 1,
+        "kept": 1,
+        "rescued": 0,
+        "depth_days": 3,
+        "actual_ratings": 1
+      },
+      {
+        "at": "2026-12-04T16:00:02.182Z",
+        "reviews": 0,
+        "kept": 0,
+        "rescued": 0,
+        "actual_ratings": 0
+      },
+      {
+        "at": "2026-12-04T19:00:00.515Z",
+        "reviews": 0,
+        "kept": 0,
+        "rescued": 0,
+        "actual_ratings": 0
+      },
+      {
+        "at": "2026-12-04T19:00:01.135Z",
+        "reviews": 1,
+        "kept": 1,
+        "rescued": 0,
+        "depth_days": 12,
+        "actual_ratings": 1
+      }
+    ],
+    "byDay": {
+      "1": {
+        "ratings": 1,
+        "credit_ms": 15957,
+        "new": 0
+      },
+      "2": {
+        "ratings": 1,
+        "credit_ms": 180000,
+        "new": 0
+      },
+      "3": {
+        "ratings": 0,
+        "credit_ms": 0,
+        "new": 0
+      },
+      "4": {
+        "ratings": 1,
+        "credit_ms": 180000,
+        "new": 0
+      }
+    }
+  }
+}
