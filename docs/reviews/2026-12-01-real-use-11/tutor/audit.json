@@ -1,0 +1,445 @@
+{
+  "days": {
+    "2026-12-01": {
+      "ratings": [
+        {
+          "card": "01M8RP6WAPPNRB2YR77E5SJWH9",
+          "rating": 1,
+          "ts": "2026-12-01T16:01:03.246Z",
+          "due": "2026-12-02T16:01:03.246Z",
+          "elapsed_ms": 15812
+        }
+      ],
+      "active_ms": 15812
+    },
+    "2026-12-02": {
+      "ratings": [
+        {
+          "card": "01M8RP6WAZC51HVCMK2K9C9BX7",
+          "rating": 1,
+          "ts": "2026-12-02T16:00:35.275Z",
+          "due": "2026-12-03T16:00:35.275Z",
+          "elapsed_ms": 10551
+        }
+      ],
+      "active_ms": 10551
+    },
+    "2026-12-03": {
+      "ratings": [
+        {
+          "card": "01M8RP6WANS2G93WZGAES8WNYA",
+          "rating": 1,
+          "ts": "2026-12-03T16:00:11.165Z",
+          "due": "2026-12-04T16:00:11.165Z",
+          "elapsed_ms": 331
+        }
+      ],
+      "active_ms": 331
+    },
+    "2026-12-04": {
+      "ratings": [
+        {
+          "card": "01M8S5HH434Y3HBBYG2G302GVJ",
+          "rating": 3,
+          "ts": "2026-12-04T16:01:34.515Z",
+          "due": "2026-12-06T16:01:34.515Z",
+          "elapsed_ms": 76103
+        }
+      ],
+      "active_ms": 76103
+    }
+  },
+  "sessions": [
+    {
+      "type": "start",
+      "id": "01M8S5CKQD8VWHAGYYYX5EP6RQ",
+      "ts": "2026-12-01T16:00:46.829Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8S5CKQD8VWHAGYYYX5EP6RQ",
+      "ts": "2026-12-01T16:01:03.460Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M8VQRMEWNW03D8VQSJM0Z1NE",
+      "ts": "2026-12-02T16:00:24.028Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8VQRMEWNW03D8VQSJM0Z1NE",
+      "ts": "2026-12-02T16:00:35.513Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M8YA4XR5PA9ZQ2VDRZHHY8XH",
+      "ts": "2026-12-03T16:00:09.989Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8YA4XR5PA9ZQ2VDRZHHY8XH",
+      "ts": "2026-12-03T16:00:11.293Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M90WHWC1S7YNFS1QWFNHSGV4",
+      "ts": "2026-12-04T16:00:17.793Z"
+    },
+    {
+      "type": "end",
+      "id": "01M90WHWC1S7YNFS1QWFNHSGV4",
+      "ts": "2026-12-04T16:01:34.739Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 0,
+      "cut": [],
+      "depth_days": 2,
+      "kept_skills": [
+        {
+          "skill": "ai",
+          "n": 1
+        }
+      ]
+    }
+  ],
+  "chats": [
+    {
+      "id": "mx4vxuf7-1",
+      "title": "The Arctic retrieval example",
+      "created": "2026-12-01T16:02:19.196Z",
+      "updated": "2026-12-04T16:02:18.801Z",
+      "turns": [
+        {
+          "id": "mx4vxuf7-1",
+          "message": "I have only read the Arctic example. Give me one hint, without the answer: why might correct retrieval still produce a wrong final answer?",
+          "ai": {
+            "vendor": "codex",
+            "model": "gpt-6.2-sol",
+            "prompt_version": "tutor@22"
+          },
+          "citations": [
+            {
+              "n": 1,
+              "item": "01M8S5F519RHV39TZ632PWZ6KH",
+              "title": "Tutor workshop: choosing what to retrieve",
+              "heading": "A concrete search example",
+              "quote": "Retrieval chooses document A; generation uses that evidence to write an answer.",
+              "text": "Retrieval chooses document A; generation uses that evidence to write an answer.",
+              "start": 239,
+              "end": 318
+            }
+          ],
+          "reply": "Assume the tutor already has Document A. Focus on what happens between getting that document and writing the final sentence. [1]"
+        },
+        {
+          "id": "mx4vyas1-4",
+          "message": "Show me",
+          "kept": "01M8S5HH434Y3HBBYG2G302GVJ",
+          "stepsShown": 3,
+          "ai": {
+            "vendor": "codex",
+            "model": "gpt-6.2-sol",
+            "prompt_version": "tutor@22"
+          },
+          "citations": [
+            {
+              "n": 1,
+              "item": "01M8S5F519RHV39TZ632PWZ6KH",
+              "title": "Tutor workshop: choosing what to retrieve",
+              "heading": "A concrete search example",
+              "quote": "Retrieval chooses document A; generation uses that evidence to write an answer.",
+              "text": "Retrieval chooses document A; generation uses that evidence to write an answer.",
+              "start": 239,
+              "end": 318
+            },
+            {
+              "n": 2,
+              "item": "01M8S5F519RHV39TZ632PWZ6KH",
+              "title": "Tutor workshop: choosing what to retrieve",
+              "heading": "A concrete search example",
+              "quote": "Document A says polar bears live in the Arctic.",
+              "text": "Document A says polar bears live in the Arctic.",
+              "start": 146,
+              "end": 193
+            }
+          ],
+          "reply": "Let’s trace how the Arctic example can go wrong."
+        },
+        {
+          "id": "mx6bbsjn-2",
+          "message": "Using the selected example, show precision and recall as rendered mathematical fractions, a small comparison table, and Python code that calculates both. Cite the passage. Keep it short.",
+          "ai": {
+            "vendor": "codex",
+            "model": "gpt-6.2-sol",
+            "prompt_version": "tutor@22"
+          },
+          "citations": [
+            {
+              "n": 1,
+              "item": "01M8S5F519RHV39TZ632PWZ6KH",
+              "title": "Tutor workshop: choosing what to retrieve",
+              "heading": "Precision and recall",
+              "quote": "A search returns three documents, two relevant and one irrelevant.",
+              "text": "A search returns three documents, two relevant and one irrelevant.",
+              "start": 527,
+              "end": 593
+            },
+            {
+              "n": 2,
+              "item": "01M8S5F519RHV39TZ632PWZ6KH",
+              "title": "Tutor workshop: choosing what to retrieve",
+              "heading": "Precision and recall",
+              "quote": "Suppose a library has four relevant documents.",
+              "text": "Suppose a library has four relevant documents.",
+              "start": 480,
+              "end": 526
+            },
+            {
+              "n": 3,
+              "item": "01M8S5F519RHV39TZ632PWZ6KH",
+              "title": "Tutor workshop: choosing what to retrieve",
+              "heading": "Precision and recall",
+              "quote": "Precision measures the relevant share of what was returned.",
+              "text": "Precision measures the relevant share of what was returned.",
+              "start": 630,
+              "end": 689
+            },
+            {
+              "n": 4,
+              "item": "01M8S5F519RHV39TZ632PWZ6KH",
+              "title": "Tutor workshop: choosing what to retrieve",
+              "heading": "Precision and recall",
+              "quote": "Recall measures the retrieved share of all relevant documents.",
+              "text": "Recall measures the retrieved share of all relevant documents.",
+              "start": 690,
+              "end": 752
+            }
+          ],
+          "reply": "The search returns 3 documents, 2 of them relevant. There are 4 relevant documents in all. [1][2]\n\n$$\n\\text{Precision} = \\frac{2}{3}, \\qquad \\text{Recall} = \\frac{2}{4} = \\frac{1}{2}\n$$\n\n| Measure | Numerator | Denominator |\n| --- | --- | --- |\n| Precision | Relevant results (2) | All results (3) [3] |\n| Recall | Relevant results (2) | All relevant documents (4) [4] |\n\n```python\nrelevant_returned, returned, relevant_total = 2, 3, 4\nprecision = relevant_returned / returned\nrecall = relevant_returned / relevant_total\n```"
+        },
+        {
+          "id": "mx6bddj3-8",
+          "message": "Quiz me about just these selected words. One question, wait for my attempt before giving the answer.",
+          "selected": "Suppose a library has four relevant documents. A search returns three documents, two relevant and one irrelevant. Precision is 2/3 and recall is 2/4. Precision measures the relevant share of what was returned. Recall measures the retrieved share of all relevant documents. These are retrieval measures, not a measure of whether the generated answer is true.",
+          "ai": {
+            "vendor": "codex",
+            "model": "gpt-6.2-sol",
+            "prompt_version": "tutor@22"
+          },
+          "citations": [],
+          "reply": "Why do precision and recall use different denominators in this example?"
+        },
+        {
+          "id": "mx6bdzs4-10",
+          "message": "Precision asks how many returned results were useful; recall asks how many useful documents we found out of all useful documents. Is that right?",
+          "ai": {
+            "vendor": "codex",
+            "model": "gpt-6.2-sol",
+            "prompt_version": "tutor@22"
+          },
+          "citations": [
+            {
+              "n": 1,
+              "item": "01M8S5F519RHV39TZ632PWZ6KH",
+              "title": "Tutor workshop: choosing what to retrieve",
+              "heading": "Precision and recall",
+              "quote": "Precision measures the relevant share of what was returned.",
+              "text": "Precision measures the relevant share of what was returned.",
+              "start": 630,
+              "end": 689
+            },
+            {
+              "n": 2,
+              "item": "01M8S5F519RHV39TZ632PWZ6KH",
+              "title": "Tutor workshop: choosing what to retrieve",
+              "heading": "Precision and recall",
+              "quote": "Recall measures the retrieved share of all relevant documents.",
+              "text": "Recall measures the retrieved share of all relevant documents.",
+              "start": 690,
+              "end": 752
+            }
+          ],
+          "reply": "Yes. The passage calls those “relevant” documents. Precision asks what fraction of the returned results were relevant. [1] Recall asks what fraction of all relevant documents the search found. [2]"
+        },
+        {
+          "id": "mx9694pv-2",
+          "message": "Three days ago we discussed the Arctic example. Remind me of the distinction I was practising, in one sentence with a citation.",
+          "ai": {
+            "vendor": "codex",
+            "model": "gpt-6.2-sol",
+            "prompt_version": "tutor@22"
+          },
+          "citations": [
+            {
+              "n": 1,
+              "item": "01M8S5F519RHV39TZ632PWZ6KH",
+              "title": "Tutor workshop: choosing what to retrieve",
+              "heading": "A concrete search example",
+              "quote": "Retrieving a relevant document does not by itself guarantee the final answer is faithful.",
+              "text": "Retrieving a relevant document does not by itself guarantee the final answer is faithful.",
+              "start": 319,
+              "end": 408
+            }
+          ],
+          "reply": "You were distinguishing whether retrieval found the right evidence from whether the generated answer stayed faithful to that evidence. [1]"
+        }
+      ]
+    },
+    {
+      "id": "mx7qr01q-1",
+      "title": "Precision and recall",
+      "created": "2026-12-03T16:00:20.349Z",
+      "updated": "2026-12-03T16:00:34.914Z",
+      "turns": [
+        {
+          "id": "mx7qr01q-1",
+          "message": "What will happen to precision and recall in Tutor workshop Tomorrow improving coverage? I have not read that section yet.",
+          "ai": {
+            "vendor": "codex",
+            "model": "gpt-6.2-sol",
+            "prompt_version": "tutor@22"
+          },
+          "citations": [
+            {
+              "n": 1,
+              "item": "01M8S5F519RHV39TZ632PWZ6KH",
+              "title": "Tutor workshop: choosing what to retrieve",
+              "heading": "Precision and recall",
+              "quote": "Precision is 2/3 and recall is 2/4.",
+              "text": "Precision is 2/3 and recall is 2/4.",
+              "start": 594,
+              "end": 629
+            },
+            {
+              "n": 2,
+              "item": "01M8S5F519RHV39TZ632PWZ6KH",
+              "title": "Tutor workshop: choosing what to retrieve",
+              "heading": "Tomorrow: improving coverage",
+              "quote": "In this toy exercise, adding two missing relevant documents changes recall from 2/4 to 4/4; if the irrelevant one remains, precision becomes 4/5.",
+              "text": "In this toy exercise, adding two missing relevant documents changes recall from 2/4 to 4/4; if the irrelevant one remains, precision becomes 4/5.",
+              "start": 1443,
+              "end": 1588
+            }
+          ],
+          "reply": "Both go up in the workshop example. Precision rises from 2/3 to 4/5, and recall rises from 2/4 to 4/4.[1][2] The search finds both missing relevant documents, and the one irrelevant result stays."
+        }
+      ]
+    },
+    {
+      "id": "mx7qswsa-5",
+      "title": "Finding and using evidence",
+      "created": "2026-12-03T16:01:49.414Z",
+      "updated": "2026-12-03T16:02:15.273Z",
+      "turns": [
+        {
+          "id": "mx7qswsa-5",
+          "message": "Use my blue envelope goal for this AI skill and the Tutor workshop lesson. Give me one short way to practise it, with citations to the goal and the source.",
+          "ai": {
+            "vendor": "codex",
+            "model": "gpt-6.2-sol",
+            "prompt_version": "tutor@22"
+          },
+          "citations": [
+            {
+              "n": 1,
+              "item": "",
+              "title": "AI",
+              "heading": "Your note",
+              "quote": "My blue envelope goal is to demonstrate the difference between finding evidence and writing a faithful answer, without conflating either with retrieval recall.",
+              "text": "My blue envelope goal is to demonstrate the difference between finding evidence and writing a faithful answer, without conflating either with retrieval recall.",
+              "start": 0,
+              "end": 159,
+              "from": "skill",
+              "ref": "ai"
+            },
+            {
+              "n": 2,
+              "item": "01M8S5F519RHV39TZ632PWZ6KH",
+              "title": "Tutor workshop: choosing what to retrieve",
+              "heading": "A concrete search example",
+              "quote": "Retrieving a relevant document does not by itself guarantee the final answer is faithful.",
+              "text": "Retrieving a relevant document does not by itself guarantee the final answer is faithful.",
+              "start": 319,
+              "end": 408
+            }
+          ],
+          "reply": "For your blue envelope goal [1], try this twist on the Tutor workshop example [2]: asked when and where a meeting is, a tutor finds the note that says “Tuesday,” misses the only other note, which says “Room 4,” and answers “Tuesday in Room 9.” From memory, what did it find, which part of its answer does that note support, and what fraction of the relevant notes did it find?"
+        }
+      ]
+    },
+    {
+      "id": "mx7qv25p-9",
+      "title": "Search recall",
+      "created": "2026-12-03T16:03:29.774Z",
+      "updated": "2026-12-04T16:04:12.983Z",
+      "turns": [
+        {
+          "id": "mx7qv25p-9",
+          "message": "What is explained at 00:40? Quote that part with a citation including its timestamp.",
+          "ai": {
+            "vendor": "codex",
+            "model": "gpt-6.2-sol",
+            "prompt_version": "tutor@22"
+          },
+          "citations": [
+            {
+              "n": 1,
+              "item": "01M8YA9QMR9J0YMBW6GVXYPQNE",
+              "title": "Envelope-workshop",
+              "heading": "",
+              "quote": "[00:40] Recall asks how many of all relevant documents were retrieved.",
+              "text": "[00:40] Recall asks how many of all relevant documents were retrieved.",
+              "start": 295,
+              "end": 365
+            },
+            {
+              "n": 2,
+              "item": "01M8YA9QMR9J0YMBW6GVXYPQNE",
+              "title": "Envelope-workshop",
+              "heading": "",
+              "quote": "Two of the four blue envelopes were returned, so recall is one half.",
+              "text": "Two of the four blue envelopes were returned, so recall is one half.",
+              "start": 366,
+              "end": 434
+            }
+          ],
+          "reply": "At 00:40, Envelope-workshop explains search recall. “[00:40] Recall asks how many of all relevant documents were retrieved.”[1] “Two of the four blue envelopes were returned, so recall is one half.”[2]"
+        },
+        {
+          "id": "mx96bjku-2",
+          "message": "Remind me why recall is one half, in one sentence.",
+          "ai": {
+            "vendor": "codex",
+            "model": "gpt-6.2-sol",
+            "prompt_version": "tutor@22"
+          },
+          "citations": [
+            {
+              "n": 1,
+              "item": "01M8YA9QMR9J0YMBW6GVXYPQNE",
+              "title": "Envelope-workshop",
+              "heading": "",
+              "quote": "Two of the four blue envelopes were returned, so recall is one half.",
+              "text": "Two of the four blue envelopes were returned, so recall is one half.",
+              "start": 366,
+              "end": 434
+            }
+          ],
+          "reply": "Recall is one half because the search returned two of the four relevant blue envelopes.[1]"
+        }
+      ]
+    }
+  ]
+}

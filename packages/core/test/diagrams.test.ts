@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { formatScene, getDiagram, linkDiagram, newDiagram, parseScene, renameDiagram, setDiagram } from "../src/diagrams.ts";
+import { formatScene, getDiagram, linkDiagram, movedDiagram, newDiagram, parseScene, renameDiagram, setDiagram } from "../src/diagrams.ts";
 import { addSnippet } from "../src/ingest/index.ts";
 import { getNotes, setNotes } from "../src/notes.ts";
 import { tempLibrary } from "./helpers.ts";
@@ -102,6 +102,18 @@ describe("diagrams in My notes (D40)", () => {
     expect(getDiagram(lib, { skill: "learning" }, "diagram-1").scene?.elements).toHaveLength(1);
     expect(newDiagram(lib, { skill: "learning" }).name).toBe("diagram-2");
     expect(() => newDiagram(lib, { skill: "nope" })).toThrow("unknown skill");
+  });
+
+  test("a drawing renamed elsewhere is found again by the file it was opened on (real-use round 11)", async () => {
+    const lib = await tempLibrary();
+    const { item } = await addSnippet(lib, { text: "Spacing beats massing." });
+    const first = await setDiagram(lib, item.meta.id, "concurrent-map", scene(2), null);
+    await setDiagram(lib, item.meta.id, "another", scene(1), null);
+    await renameDiagram(lib, item.meta.id, "concurrent-map", "concurrent-renamed");
+    expect(movedDiagram(lib, item.meta.id, first.rev!)?.name).toBe("concurrent-renamed");
+    // Renamed and changed since, or gone: there is nothing to follow.
+    await setDiagram(lib, item.meta.id, "concurrent-renamed", scene(3));
+    expect(movedDiagram(lib, item.meta.id, first.rev!)).toBeNull();
   });
 
   test("a write made on a file that changed since it was read is refused, so one window never replaces another's drawing (real-use round 10)", async () => {

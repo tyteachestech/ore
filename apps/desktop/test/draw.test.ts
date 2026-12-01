@@ -366,3 +366,12 @@ test("two windows on one drawing: each one's additions, changes and deletes are 
   expect(merge3(base, [a, b, c], [a, b]).map((e) => e.id)).toEqual([a.id, b.id]);
   expect(merge3(base, [a, b, { ...c, x: 9 }], [a, b]).map((e) => e.id)).toEqual([a.id, b.id, c.id]);
 });
+
+test("two windows on one shape: a resize here and a colour there are both kept, and the same property changed in both is his (real-use round 11)", () => {
+  const a = box(0, 0);
+  const out = merge3([a], [{ ...a, width: 214 }], [{ ...a, strokeColor: "#e03131" }]);
+  expect(out).toHaveLength(1);
+  expect(out[0]!.width).toBe(214);
+  expect(out[0]!.strokeColor).toBe("#e03131");
+  expect(merge3([a], [{ ...a, x: 5 }], [{ ...a, x: 9, y: 7 }])[0]).toMatchObject({ x: 5, y: 7 });
+});

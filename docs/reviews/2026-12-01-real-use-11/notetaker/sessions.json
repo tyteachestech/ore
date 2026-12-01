@@ -1,0 +1,52 @@
+[
+  {
+    "type": "start",
+    "id": "01M8S5BHARC10666BR1X0E2F07",
+    "ts": "2026-12-01T16:00:11.608Z"
+  },
+  {
+    "type": "end",
+    "id": "01M8S5BHARC10666BR1X0E2F07",
+    "ts": "2026-12-01T16:00:35.774Z",
+    "reviews": 1,
+    "kept": 0,
+    "rescued": 0,
+    "cut": []
+  },
+  {
+    "type": "start",
+    "id": "01M8VQS2144EP58FR2PYSWNPHJ",
+    "ts": "2026-12-02T16:00:37.924Z"
+  },
+  {
+    "type": "end",
+    "id": "01M8VQS2144EP58FR2PYSWNPHJ",
+    "ts": "2026-12-02T16:00:52.505Z",
+    "reviews": 1,
+    "kept": 1,
+    "rescued": 0,
+    "cut": [],
+    "depth_days": 1,
+    "longest_days": 1,
+    "kept_skills": [
+      {
+        "skill": "learning",
+        "n": 1
+      }
+    ]
+  },
+  {
+    "type": "start",
+    "id": "01M8YA5E1NHRE3YYMKNK0QN085",
+    "ts": "2026-12-03T16:00:26.677Z"
+  },
+  {
+    "type": "end",
+    "id": "01M8YA5E1NHRE3YYMKNK0QN085",
+    "ts": "2026-12-03T16:00:28.448Z",
+    "reviews": 1,
+    "kept": 0,
+    "rescued": 0,
+    "cut": []
+  }
+]

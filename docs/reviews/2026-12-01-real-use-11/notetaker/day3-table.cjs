@@ -1,0 +1,8 @@
+await ed.locator('table').first().locator('tr').nth(2).locator('td p').first().click();await page.keyboard.press('Meta+ArrowRight');
+console.log('before',await page.evaluate(()=>({anchor:window.getSelection().anchorNode.textContent,offset:window.getSelection().anchorOffset,selected:window.getSelection().toString()})));
+await shot('d3-cell-before');await time('Paste formatted paragraphs into a cell',()=>paste('Check errors\nExplain again','<p><b>Check errors</b></p><p><i>Explain again</i></p>'));await page.waitForTimeout(800);await shot('d3-cell-after');console.log('after',await ed.locator('table').first().innerText());log('Read / table | Add formatted explanation after Reread on fresh reopen | At collapsed caret, bold/italic two-paragraph paste overwrites Reread and Today again (3/3 rich pastes); plain control retained Reread and Today.');
+await page.reload();await openSource();await shot('d3-cell-saved');console.log('after reload',await ed.locator('table').first().innerText());
+// Use the visible text editor to restore the affected learning rows, then confirm normal editing.
+const cells=ed.locator('table').first().locator('td');
+for(const [i,s] of [[0,'Retrieval'],[1,'Tomorrow'],[2,'Reread'],[3,'Today']]){await cells.nth(i).locator('p').click();await page.keyboard.press('Meta+ArrowLeft');await page.keyboard.press('Meta+Shift+ArrowRight');await page.keyboard.type(s)}
+await ed.locator('h2').first().click();await page.keyboard.press('Meta+ArrowDown');await page.keyboard.press('Enter');await page.keyboard.type('Day three: use examples before adding another source.');await page.waitForTimeout(800);await shot('d3-source-final');

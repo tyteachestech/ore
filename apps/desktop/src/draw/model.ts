@@ -1410,8 +1410,17 @@ export function merge3(base: Els, mine: Els, theirs: Els): El[] {
   const changed = (e: El) => !b.has(e.id) || !same(e, b.get(e.id)!);
   const out = theirs.flatMap((e) => {
     const own = m.get(e.id);
-    if (!own) return b.has(e.id) ? [] : [e];
-    return b.has(e.id) && changed(own) ? [own] : [e];
+    const was = b.get(e.id);
+    if (!own) return was ? [] : [e];
+    if (!was || !changed(own)) return [e];
+    // The same shape changed in both: each property he changed is his, the rest theirs, so a resize here keeps
+    // a colour set there (taking his whole shape dropped it, real-use round 11).
+    const both = { ...e } as Record<string, unknown>;
+    for (const k of new Set([...Object.keys(own), ...Object.keys(was)])) {
+      const [mine, old] = [(own as Record<string, unknown>)[k], (was as Record<string, unknown>)[k]];
+      if (JSON.stringify(mine) !== JSON.stringify(old)) both[k] = mine;
+    }
+    return [both as El];
   });
   const kept = mine.filter((e) => !t.has(e.id) && changed(e));
   // A label whose box went with their delete goes too, and the other way round.

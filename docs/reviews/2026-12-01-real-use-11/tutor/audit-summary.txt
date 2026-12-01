@@ -1,0 +1,139 @@
+{
+  "days": {
+    "2026-12-01": {
+      "ratings": [
+        {
+          "card": "01M8RP6WAPPNRB2YR77E5SJWH9",
+          "rating": 1,
+          "ts": "2026-12-01T16:01:03.246Z",
+          "due": "2026-12-02T16:01:03.246Z",
+          "elapsed_ms": 15812
+        }
+      ],
+      "active_ms": 15812
+    },
+    "2026-12-02": {
+      "ratings": [
+        {
+          "card": "01M8RP6WAZC51HVCMK2K9C9BX7",
+          "rating": 1,
+          "ts": "2026-12-02T16:00:35.275Z",
+          "due": "2026-12-03T16:00:35.275Z",
+          "elapsed_ms": 10551
+        }
+      ],
+      "active_ms": 10551
+    },
+    "2026-12-03": {
+      "ratings": [
+        {
+          "card": "01M8RP6WANS2G93WZGAES8WNYA",
+          "rating": 1,
+          "ts": "2026-12-03T16:00:11.165Z",
+          "due": "2026-12-04T16:00:11.165Z",
+          "elapsed_ms": 331
+        }
+      ],
+      "active_ms": 331
+    },
+    "2026-12-04": {
+      "ratings": [
+        {
+          "card": "01M8S5HH434Y3HBBYG2G302GVJ",
+          "rating": 3,
+          "ts": "2026-12-04T16:01:34.515Z",
+          "due": "2026-12-06T16:01:34.515Z",
+          "elapsed_ms": 76103
+        }
+      ],
+      "active_ms": 76103
+    }
+  },
+  "sessions": [
+    {
+      "type": "start",
+      "id": "01M8S5CKQD8VWHAGYYYX5EP6RQ",
+      "ts": "2026-12-01T16:00:46.829Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8S5CKQD8VWHAGYYYX5EP6RQ",
+      "ts": "2026-12-01T16:01:03.460Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M8VQRMEWNW03D8VQSJM0Z1NE",
+      "ts": "2026-12-02T16:00:24.028Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8VQRMEWNW03D8VQSJM0Z1NE",
+      "ts": "2026-12-02T16:00:35.513Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M8YA4XR5PA9ZQ2VDRZHHY8XH",
+      "ts": "2026-12-03T16:00:09.989Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8YA4XR5PA9ZQ2VDRZHHY8XH",
+      "ts": "2026-12-03T16:00:11.293Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M90WHWC1S7YNFS1QWFNHSGV4",
+      "ts": "2026-12-04T16:00:17.793Z"
+    },
+    {
+      "type": "end",
+      "id": "01M90WHWC1S7YNFS1QWFNHSGV4",
+      "ts": "2026-12-04T16:01:34.739Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 0,
+      "cut": [],
+      "depth_days": 2,
+      "kept_skills": [
+        {
+          "skill": "ai",
+          "n": 1
+        }
+      ]
+    }
+  ],
+  "chats": [
+    {
+      "id": "mx4vxuf7-1",
+      "title": "The Arctic retrieval example",
+      "turns": 6
+    },
+    {
+      "id": "mx7qr01q-1",
+      "title": "Precision and recall",
+      "turns": 1
+    },
+    {
+      "id": "mx7qswsa-5",
+      "title": "Finding and using evidence",
+      "turns": 1
+    },
+    {
+      "id": "mx7qv25p-9",
+      "title": "Search recall",
+      "turns": 2
+    }
+  ]
+}

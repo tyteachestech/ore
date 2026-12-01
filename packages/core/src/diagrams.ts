@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { existsSync, readFileSync, renameSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, renameSync } from "node:fs";
 import { join, relative } from "node:path";
 import { writeAtomic } from "./fsutil.ts";
 import { paths, type Library } from "./library.ts";
@@ -86,6 +86,17 @@ export async function setDiagram(lib: Library, ref: NoteRef, name: string, text:
     writeAtomic(diagramPath(note.dir, name), formatScene(scene));
     return result(lib, note, name, scene);
   });
+}
+
+/** The diagram of this note whose file reads as `rev`: where a drawing went when it was renamed elsewhere while
+ *  open here (a rename keeps the file's words). Null when none does: renamed and changed since, or removed. */
+export function movedDiagram(lib: Library, ref: NoteRef, rev: string): DiagramResult | null {
+  const note = getNotes(lib, ref);
+  const dir = join(note.dir, "diagrams");
+  if (!existsSync(dir)) return null;
+  const names = readdirSync(dir).filter((f) => f.endsWith(".excalidraw")).map((f) => f.slice(0, -".excalidraw".length)).filter((n) => revOf(diagramPath(note.dir, n)) === rev);
+  // Two files that read the same (a pasted copy): which one it became can't be told, so neither is written to.
+  return names.length === 1 ? getDiagram(lib, ref, names[0]!) : null;
 }
 
 // Links a saved diagram at the end of its note, unless the note links it already. The app does this when

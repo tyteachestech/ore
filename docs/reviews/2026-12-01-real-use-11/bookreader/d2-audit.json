@@ -1,0 +1,199 @@
+{
+  "rows": [
+    {
+      "folder": "field-notebook-320-pages-01M8S5CH72MV8AMMR73EPK3PEE",
+      "title": "Field Notebook — 320 Pages",
+      "status": "reading",
+      "pages": 320,
+      "chapters": 32,
+      "footnotes": 32,
+      "images": 32,
+      "annotations": [
+        {
+          "id": "01M8S5J97TS92PQAWQNF1BMSBK",
+          "rev": 1,
+          "item": "01M8S5CH72MV8AMMR73EPK3PEE",
+          "ts": "2026-12-01T16:03:52.698Z",
+          "intent": "keep",
+          "exact": "Field page 001. Good observations separate the event from the explanation. A field notebook records the time, the location, and the instrument before proposing a cause. Two observers can agree about a measurement while disagreeing about what it means. Keeping the original observation makes that disagreement useful: tomorrow another reader can examine the same evidence and ask a better question. See the sampling caution[^1] before interpreting this result.",
+          "prefix": "pter 01: Evidence in the field\n\n",
+          "suffix": "\n\nA comparison needs a baseline.",
+          "start": 197,
+          "end": 656,
+          "status": "open"
+        },
+        {
+          "id": "01M8S5J97TS92PQAWQNF1BMSBK",
+          "rev": 2,
+          "item": "01M8S5CH72MV8AMMR73EPK3PEE",
+          "ts": "2026-12-01T16:04:10.581Z",
+          "intent": "keep",
+          "exact": "Field page 001. Good observations separate the event from the explanation. A field notebook records the time, the location, and the instrument before proposing a cause. Two observers can agree about a measurement while disagreeing about what it means. Keeping the original observation makes that disagreement useful: tomorrow another reader can examine the same evidence and ask a better question. See the sampling caution[^1] before interpreting this result.",
+          "prefix": "pter 01: Evidence in the field\n\n",
+          "suffix": "\n\nA comparison needs a baseline.",
+          "start": 197,
+          "end": 656,
+          "note": "Keep the original observation and its sampling location together.",
+          "status": "open"
+        },
+        {
+          "id": "01M8VQRHF9ZE8XJRD8QD9W59AB",
+          "rev": 1,
+          "item": "01M8S5CH72MV8AMMR73EPK3PEE",
+          "ts": "2026-12-02T16:00:20.969Z",
+          "intent": "keep",
+          "exact": "See the sampling caution[^4] before interpreting this result.",
+          "prefix": "ence and ask a better question. ",
+          "suffix": "\n\nA comparison needs a baseline.",
+          "start": 54661,
+          "end": 54722,
+          "status": "open"
+        },
+        {
+          "id": "01M8VQRHF9ZE8XJRD8QD9W59AB",
+          "rev": 2,
+          "item": "01M8S5CH72MV8AMMR73EPK3PEE",
+          "ts": "2026-12-02T16:00:21.167Z",
+          "intent": "keep",
+          "exact": "See the sampling caution[^4] before interpreting this result.",
+          "prefix": "ence and ask a better question. ",
+          "suffix": "\n\nA comparison needs a baseline.",
+          "start": 54661,
+          "end": 54722,
+          "note": "The footnote changes how I should interpret the bank measurement.",
+          "status": "open"
+        },
+        {
+          "id": "01M8VQTC53BABRQT4GF6GBSB61",
+          "rev": 1,
+          "item": "01M8S5CH72MV8AMMR73EPK3PEE",
+          "ts": "2026-12-02T16:01:21.059Z",
+          "intent": "keep",
+          "exact": "the path from the original reading to the conclusion can be inspected and repeated.\n\n## Notes\n\n[^4]: Sampling caution: a bank reading is not always representative of the main channel. Keep the sampling location with the result.\n\n<!-- chapter 6 -->\n\n# Chapter 05: Evidence in the field\n\nField page 041. Good observations separate the event from the explanation. A field",
+          "prefix": "e work becomes trustworthy when ",
+          "suffix": " notebook records the time, the ",
+          "start": 71999,
+          "end": 72367,
+          "status": "open"
+        },
+        {
+          "id": "01M8VQTC53BABRQT4GF6GBSB61",
+          "rev": 2,
+          "item": "01M8S5CH72MV8AMMR73EPK3PEE",
+          "ts": "2026-12-02T16:01:21.251Z",
+          "intent": "keep",
+          "exact": "the path from the original reading to the conclusion can be inspected and repeated.\n\n## Notes\n\n[^4]: Sampling caution: a bank reading is not always representative of the main channel. Keep the sampling location with the result.\n\n<!-- chapter 6 -->\n\n# Chapter 05: Evidence in the field\n\nField page 041. Good observations separate the event from the explanation. A field",
+          "prefix": "e work becomes trustworthy when ",
+          "suffix": " notebook records the time, the ",
+          "start": 71999,
+          "end": 72367,
+          "note": "Bridge between chapters: repeatability connects observation to evidence.",
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "folder": "river-measurements-320-pages-01M8S5EDTWKHN9V46Z1A4YMAHW",
+      "title": "River Measurements - 320 Pages",
+      "status": "reading",
+      "pages": 319,
+      "chapters": 32,
+      "footnotes": 0,
+      "images": 0,
+      "annotations": [
+        {
+          "id": "01M8VQW0S9V4T7153H8YE8KW9T",
+          "rev": 1,
+          "item": "01M8S5EDTWKHN9V46Z1A4YMAHW",
+          "ts": "2026-12-02T16:02:14.953Z",
+          "intent": "keep",
+          "exact": "label the units, and describe any missing observations. A beautiful graph does not\n\n<!-- page 41 -->\n\nField page 041. Good observations separate the event from the",
+          "prefix": "e. Name the location precisely, ",
+          "suffix": " explanation. A field notebook\n\n",
+          "start": 60029,
+          "end": 60192,
+          "status": "open"
+        },
+        {
+          "id": "01M8VQW0S9V4T7153H8YE8KW9T",
+          "rev": 2,
+          "item": "01M8S5EDTWKHN9V46Z1A4YMAHW",
+          "ts": "2026-12-02T16:02:15.148Z",
+          "intent": "keep",
+          "exact": "label the units, and describe any missing observations. A beautiful graph does not\n\n<!-- page 41 -->\n\nField page 041. Good observations separate the event from the",
+          "prefix": "e. Name the location precisely, ",
+          "suffix": " explanation. A field notebook\n\n",
+          "start": 60029,
+          "end": 60192,
+          "note": "The page break does not change the requirement to keep the original evidence.",
+          "status": "open"
+        }
+      ]
+    }
+  ],
+  "reviews": [
+    {
+      "ts": "2026-12-01T11:37:31.106Z",
+      "card": "01M8RPAJ6NGEZK7VX37HX72PAR",
+      "session": "01M8RPAJ71VT97G8NXMZRA7GCM",
+      "confidence": 3,
+      "rating": 3,
+      "state_before": {
+        "due": "2026-12-01T11:37:31.106Z",
+        "stability": 0,
+        "difficulty": 0,
+        "elapsed_days": 0,
+        "scheduled_days": 0,
+        "reps": 0,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 0
+      },
+      "state_after": {
+        "due": "2026-12-03T11:37:31.106Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 2,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-01T11:37:31.106Z"
+      },
+      "finishing": true
+    },
+    {
+      "ts": "2026-12-01T16:05:28.331Z",
+      "card": "01M8RPAJ6NGEZK7VX37HX72PAP",
+      "session": "01M8S5MHEXQH0FA3TVAZTZ2QE4",
+      "confidence": 1,
+      "rating": 1,
+      "elapsed_ms": 21164,
+      "state_before": {
+        "due": "2026-11-26T11:37:31.098Z",
+        "stability": 3.19991987,
+        "difficulty": 9.10220451,
+        "elapsed_days": 1,
+        "scheduled_days": 3,
+        "reps": 8,
+        "lapses": 2,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-11-23T11:37:31.098Z"
+      },
+      "state_after": {
+        "due": "2026-12-02T16:05:28.331Z",
+        "stability": 0.79071099,
+        "difficulty": 9.69012909,
+        "elapsed_days": 8,
+        "scheduled_days": 1,
+        "reps": 9,
+        "lapses": 3,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-01T16:05:28.331Z"
+      }
+    }
+  ]
+}

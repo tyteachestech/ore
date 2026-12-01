@@ -1,0 +1,171 @@
+{
+  "reviews": [
+    {
+      "ts": "2026-12-01T16:00:30.555Z",
+      "card": "01M8RJVFV3FHYQ3MH640XKDT65",
+      "session": "01M8S5BJWRA91VTC1E9937E5BN",
+      "confidence": 1,
+      "rating": 1,
+      "elapsed_ms": 16868,
+      "state_before": {
+        "due": "2026-11-26T10:36:51.432Z",
+        "stability": 3.19991987,
+        "difficulty": 9.10220451,
+        "elapsed_days": 1,
+        "scheduled_days": 3,
+        "reps": 8,
+        "lapses": 2,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-11-23T10:36:51.432Z"
+      },
+      "state_after": {
+        "due": "2026-12-02T16:00:30.555Z",
+        "stability": 0.79071099,
+        "difficulty": 9.69012909,
+        "elapsed_days": 8,
+        "scheduled_days": 1,
+        "reps": 9,
+        "lapses": 3,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-01T16:00:30.555Z"
+      }
+    },
+    {
+      "ts": "2026-12-02T16:04:50.576Z",
+      "card": "01M8RJVFV3FHYQ3MH640XKDT65",
+      "session": "01M8VR0FSBRHZ8577QHASDEKEE",
+      "confidence": 1,
+      "rating": 1,
+      "elapsed_ms": 8656,
+      "state_before": {
+        "due": "2026-12-02T16:00:30.555Z",
+        "stability": 0.79071099,
+        "difficulty": 9.69012909,
+        "elapsed_days": 8,
+        "scheduled_days": 1,
+        "reps": 9,
+        "lapses": 3,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-01T16:00:30.555Z"
+      },
+      "state_after": {
+        "due": "2026-12-03T16:04:50.576Z",
+        "stability": 0.2589904,
+        "difficulty": 9.8833759,
+        "elapsed_days": 1,
+        "scheduled_days": 1,
+        "reps": 10,
+        "lapses": 4,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-02T16:04:50.576Z"
+      }
+    },
+    {
+      "ts": "2026-12-03T16:02:51.473Z",
+      "card": "01M8RJVFV43HWEG7900PCA3MFC",
+      "session": "01M8YA50HXSWME16VEY2FGVCCA",
+      "confidence": 3,
+      "answer": "Prompt chaining, routing, parallelization, orchestrator-workers, evaluator-optimizer",
+      "rating": 3,
+      "elapsed_ms": 158098,
+      "state_before": {
+        "due": "2026-12-03T10:36:51.439Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 2,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-01T10:36:51.439Z"
+      },
+      "state_after": {
+        "due": "2026-12-11T16:02:51.473Z",
+        "stability": 10.96433194,
+        "difficulty": 2.11121424,
+        "elapsed_days": 2,
+        "scheduled_days": 8,
+        "reps": 2,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-03T16:02:51.473Z"
+      }
+    }
+  ],
+  "sessions": [
+    {
+      "type": "start",
+      "id": "01M8S5BJWRA91VTC1E9937E5BN",
+      "ts": "2026-12-01T16:00:13.208Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8S5BJWRA91VTC1E9937E5BN",
+      "ts": "2026-12-01T16:00:30.752Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M8VR0FSBRHZ8577QHASDEKEE",
+      "ts": "2026-12-02T16:04:41.387Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8VR0FSBRHZ8577QHASDEKEE",
+      "ts": "2026-12-02T16:04:50.682Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M8YA50HXSWME16VEY2FGVCCA",
+      "ts": "2026-12-03T16:00:12.861Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8YA50HXSWME16VEY2FGVCCA",
+      "ts": "2026-12-03T16:02:51.646Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 0,
+      "cut": [],
+      "depth_days": 9,
+      "longest_days": 2,
+      "kept_skills": [
+        {
+          "skill": "ai",
+          "n": 1
+        }
+      ]
+    }
+  ],
+  "diagrams": [
+    {
+      "path": "skills/learning/diagrams/diagram-1.excalidraw",
+      "elements": 24
+    },
+    {
+      "path": "skills/learning/diagrams/learning-cycle.excalidraw",
+      "elements": 64
+    },
+    {
+      "path": "items/2026/the-testing-effect-why-retrieval-beats-rereading-01M8RJVES3BNG7W49GBAC37H1Y/diagrams/diagram-1.excalidraw",
+      "elements": 10
+    },
+    {
+      "path": "items/2026/the-testing-effect-why-retrieval-beats-rereading-01M8RJVES3BNG7W49GBAC37H1Y/diagrams/retrieval-copy.excalidraw",
+      "elements": 10
+    }
+  ]
+}

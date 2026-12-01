@@ -1,0 +1,36 @@
+{"day":1,"device":"Mac","name":"Initial Mac Home","ms":950}
+{"day":1,"device":"Mac","name":"Initial Mac Home","ms":450}
+{"day":1,"device":"Mac","name":"Review chooser to exercise","ms":1334}
+{"day":1,"device":"Mac","name":"Mac formula variable rejected","ms":47}
+{"day":1,"device":"Mac","name":"Mac second variable rejected","ms":48}
+{"day":1,"device":"Mac","name":"Mac major minor rejected","ms":8045}
+{"day":1,"device":"Mac","name":"Mac minus omitted 1","ms":50}
+{"day":1,"device":"Mac","name":"Mac minus omitted 2","ms":51}
+{"day":1,"device":"Mac","name":"Mac typo accepted","ms":53}
+{"day":1,"device":"Mac","name":"Mac singular accepted","ms":52}
+{"day":1,"device":"Mac","name":"Mac unit case","ms":53}
+{"day":1,"device":"Mac","name":"Mac Forge reload","ms":948}
+{"day":1,"device":"Mac","name":"Import notebook","ms":811}
+{"day":1,"device":"Mac","name":"Import التعلم بالتذكر — Recall 2026","ms":803}
+{"day":2,"device":"Mac","name":"D2 live coding real check","ms":12441}
+{"day":3,"device":"Mac","name":"Mac bare fraction operator 1","ms":55}
+{"day":3,"device":"Mac","name":"Mac bare expression operator 2","ms":54}
+{"day":3,"device":"Mac","name":"Mac milliseconds unit prefix 1","ms":54}
+{"day":3,"device":"Mac","name":"Mac milliseconds unit prefix 2","ms":53}
+{"day":1,"device":"iPhone","name":"Phone Home","ms":1097}
+{"day":1,"device":"iPhone","name":"Phone variable mismatch","ms":45}
+{"day":1,"device":"iPhone","name":"Phone second variable mismatch","ms":46}
+{"day":1,"device":"iPhone","name":"Phone major minor mismatch","ms":42}
+{"day":1,"device":"iPhone","name":"Phone typo accepted","ms":50}
+{"day":1,"device":"iPhone","name":"Phone singular accepted","ms":52}
+{"day":1,"device":"iPhone","name":"Phone minus omitted 1","ms":51}
+{"day":1,"device":"iPhone","name":"Phone minus omitted 2","ms":51}
+{"day":1,"device":"iPhone","name":"Phone bare fraction operator 1","ms":51}
+{"day":1,"device":"iPhone","name":"Phone bare expression operator 2","ms":50}
+{"day":1,"device":"iPhone","name":"Phone unit prefix 1","ms":51}
+{"day":1,"device":"iPhone","name":"Phone unit prefix 2","ms":50}
+{"day":1,"device":"iPhone","name":"Phone toggle repeat 15pt below","ms":206}
+{"day":2,"device":"iPhone","name":"Phone import Retrieval practice","ms":854}
+{"day":2,"device":"iPhone","name":"Phone open Retrieval practice","ms":84}
+{"day":2,"device":"iPhone","name":"Phone import التعلم بالتذكر — Recall 2026","ms":67}
+{"day":2,"device":"iPhone","name":"Phone open التعلم بالتذكر — Recall 2026","ms":123}

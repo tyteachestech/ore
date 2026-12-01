@@ -1,0 +1,416 @@
+{
+  "days": [
+    {
+      "date": "2026-12-01",
+      "ratings": 5,
+      "new": 1,
+      "credited_ms": 120468,
+      "receipts": [
+        {
+          "reviews": 5,
+          "kept": 5,
+          "depth_days": 64,
+          "caught_up": true
+        }
+      ]
+    },
+    {
+      "date": "2026-12-02",
+      "ratings": 2,
+      "new": 2,
+      "credited_ms": 12320,
+      "receipts": [
+        {
+          "reviews": 2,
+          "kept": 2,
+          "depth_days": 3,
+          "caught_up": true
+        }
+      ]
+    },
+    {
+      "date": "2026-12-03",
+      "ratings": 3,
+      "new": 0,
+      "credited_ms": 17498,
+      "receipts": [
+        {
+          "reviews": 3,
+          "kept": 3,
+          "depth_days": 10,
+          "caught_up": true
+        }
+      ]
+    },
+    {
+      "date": "2026-12-04",
+      "ratings": 1,
+      "new": 0,
+      "credited_ms": 7783,
+      "receipts": [
+        {
+          "reviews": 1,
+          "kept": 1,
+          "depth_days": 5,
+          "caught_up": true
+        }
+      ]
+    },
+    {
+      "date": "2026-12-05",
+      "ratings": 1,
+      "new": 0,
+      "credited_ms": 383,
+      "receipts": [
+        {
+          "reviews": 1,
+          "kept": 1,
+          "depth_days": 4,
+          "caught_up": true
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "id": "01M8RR1D5DATWQNSTW7ZYHKJJQ",
+      "title": "Building Effective Agents",
+      "status": "reading",
+      "skills": [
+        "ai"
+      ],
+      "archived_at": null,
+      "finished_at": null,
+      "recall": null
+    },
+    {
+      "id": "01M8RR1DGHTH4CR86KTN4HEZ91",
+      "title": "Lecture 4 the testing effect",
+      "status": "inbox",
+      "skills": [
+        "learning"
+      ],
+      "archived_at": null,
+      "finished_at": null,
+      "recall": null
+    },
+    {
+      "id": "01M8RR1D5FAMJRD1XARNMDAM4Q",
+      "title": "Notes on spaced repetition scheduling (FSRS)",
+      "status": "done",
+      "skills": [
+        "learning"
+      ],
+      "archived_at": null,
+      "finished_at": "2026-12-01 12:07:28.809000+00:00",
+      "recall": null
+    },
+    {
+      "id": "01M90Y96Q6ZSGZP295KMW0Q3YP",
+      "title": "Offline practice plan",
+      "status": "done",
+      "skills": [],
+      "archived_at": null,
+      "finished_at": "2026-12-04 16:30:46.052000+00:00",
+      "recall": {
+        "text": "Recall with the text closed, then check one gap.",
+        "at": "2026-12-04 16:30:46.004000+00:00"
+      }
+    },
+    {
+      "id": "01M8S5GCECXAMKEMYEC989EZBH",
+      "title": "Pocket practice journal",
+      "status": "done",
+      "skills": [],
+      "archived_at": null,
+      "finished_at": "2026-12-01 16:03:32.148000+00:00",
+      "recall": {
+        "text": "Recall first, compare with the source, correct errors, and apply the idea by teaching it.",
+        "at": "2026-12-01 16:03:23.568000+00:00"
+      }
+    },
+    {
+      "id": "01M93HJ0WCD9TJW7PR588P895E",
+      "title": "Return online practice",
+      "status": "reading",
+      "skills": [],
+      "archived_at": null,
+      "finished_at": null,
+      "recall": null
+    },
+    {
+      "id": "01M8RR1D5EHP1CAA2PZAKS9GZV",
+      "title": "The Story Spine",
+      "status": "done",
+      "skills": [
+        "storytelling-writing"
+      ],
+      "archived_at": null,
+      "finished_at": "2026-12-01 12:07:28.808000+00:00",
+      "recall": null
+    }
+  ],
+  "original_source_bodies_unchanged": [
+    {
+      "title": "Notes on spaced repetition scheduling (FSRS)",
+      "same": true
+    },
+    {
+      "title": "Building Effective Agents",
+      "same": true
+    },
+    {
+      "title": "The Testing Effect: Why Retrieval Beats Rereading",
+      "same": true
+    },
+    {
+      "title": "A very long title about the neuroscience of habit formation and why cue-routine-reward loops are harder to break than to build",
+      "same": true
+    },
+    {
+      "title": "The Story Spine",
+      "same": true
+    },
+    {
+      "title": "Lecture 4 the testing effect",
+      "same": true
+    }
+  ],
+  "ratings": [
+    {
+      "ts": "2026-12-01T16:01:07.443Z",
+      "card": "01M8RR1E6V441J3K5C4DY5WFCC",
+      "rating": 3,
+      "elapsed_ms": 56762,
+      "answer": "Feedback is remembered especially well when it corrects a confident error.",
+      "before_due": "2026-11-26T12:07:29.248Z",
+      "after_due": "2026-12-07T16:01:07.443Z",
+      "due_when_rated": true,
+      "new": false
+    },
+    {
+      "ts": "2026-12-01T16:01:20.702Z",
+      "card": "01M8RR1E6WJ4BA6JCYKK4TH65V",
+      "rating": 3,
+      "elapsed_ms": 13229,
+      "answer": "A workflow follows predefined paths; an agent decides its next actions and tools dynamically.",
+      "before_due": "2026-11-24T12:07:29.249Z",
+      "after_due": "2026-12-19T16:01:20.702Z",
+      "due_when_rated": true,
+      "new": false
+    },
+    {
+      "ts": "2026-12-01T16:01:58.022Z",
+      "card": "01M8RR1E6V441J3K5C4DY5WFCB",
+      "rating": 3,
+      "elapsed_ms": 37292,
+      "answer": "Rereading makes the text familiar, but recognizing it is not recalling it. Testing yourself without looking reveals whether you can retrieve the idea.",
+      "before_due": "2026-11-26T12:07:29.247Z",
+      "after_due": "2026-12-17T16:01:58.022Z",
+      "due_when_rated": true,
+      "new": false
+    },
+    {
+      "ts": "2026-12-01T16:02:06.036Z",
+      "card": "01M8RR1E6V441J3K5C4DY5WFCA",
+      "rating": 3,
+      "elapsed_ms": 7988,
+      "answer": "50 percent",
+      "before_due": "2026-11-27T12:07:29.244Z",
+      "after_due": "2026-12-16T16:02:06.036Z",
+      "due_when_rated": true,
+      "new": false
+    },
+    {
+      "ts": "2026-12-01T16:02:11.253Z",
+      "card": "01M8RR1E7CPG8FT5235PNHY861",
+      "rating": 2,
+      "elapsed_ms": 5197,
+      "answer": "Because",
+      "before_due": "2026-12-01T16:02:11.253Z",
+      "after_due": "2026-12-03T16:02:11.253Z",
+      "due_when_rated": true,
+      "new": true
+    },
+    {
+      "ts": "2026-12-02T16:00:11.557Z",
+      "card": "01M8RR1E6WJ4BA6JCYKK4TH65Y",
+      "rating": 2,
+      "elapsed_ms": 4756,
+      "answer": "Stability and difficulty",
+      "before_due": "2026-12-02T16:00:11.557Z",
+      "after_due": "2026-12-03T16:00:11.557Z",
+      "due_when_rated": true,
+      "new": true
+    },
+    {
+      "ts": "2026-12-02T16:00:19.140Z",
+      "card": "01M8RR1E6WJ4BA6JCYKK4TH65X",
+      "rating": 2,
+      "elapsed_ms": 7564,
+      "answer": "How each event causes the next, not just a list of events.",
+      "before_due": "2026-12-02T16:00:19.140Z",
+      "after_due": "2026-12-04T16:00:19.140Z",
+      "due_when_rated": true,
+      "new": true
+    },
+    {
+      "ts": "2026-12-03T16:15:15.343Z",
+      "card": "01M8RR1E6WJ4BA6JCYKK4TH65Y",
+      "rating": 2,
+      "elapsed_ms": 6052,
+      "answer": "Stability and difficulty",
+      "before_due": "2026-12-03T16:00:11.557Z",
+      "after_due": "2026-12-05T16:15:15.343Z",
+      "due_when_rated": true,
+      "new": false
+    },
+    {
+      "ts": "2026-12-03T16:15:15.755Z",
+      "card": "01M8RR1E6WJ4BA6JCYKK4TH65W",
+      "rating": 2,
+      "elapsed_ms": 391,
+      "answer": "Because",
+      "before_due": "2026-12-03T12:07:29.256Z",
+      "after_due": "2026-12-08T16:15:15.755Z",
+      "due_when_rated": true,
+      "new": false
+    },
+    {
+      "ts": "2026-12-03T16:15:26.829Z",
+      "card": "01M8RR1E7CPG8FT5235PNHY861",
+      "rating": 2,
+      "elapsed_ms": 11055,
+      "answer": "Because",
+      "before_due": "2026-12-03T16:02:11.253Z",
+      "after_due": "2026-12-09T16:15:26.829Z",
+      "due_when_rated": true,
+      "new": false
+    },
+    {
+      "ts": "2026-12-04T16:30:27.957Z",
+      "card": "01M8RR1E6WJ4BA6JCYKK4TH65X",
+      "rating": 3,
+      "elapsed_ms": 7783,
+      "answer": "Cause and effect between events.",
+      "before_due": "2026-12-04T16:00:19.140Z",
+      "after_due": "2026-12-13T16:30:27.957Z",
+      "due_when_rated": true,
+      "new": false
+    },
+    {
+      "ts": "2026-12-05T16:45:12.113Z",
+      "card": "01M8RR1E6WJ4BA6JCYKK4TH65Y",
+      "rating": 3,
+      "elapsed_ms": 383,
+      "answer": "Stability and difficulty.",
+      "before_due": "2026-12-05T16:15:15.343Z",
+      "after_due": "2026-12-10T16:45:12.113Z",
+      "due_when_rated": true,
+      "new": false
+    }
+  ],
+  "highlights": [
+    {
+      "exact": "Close the text and write what you remember.",
+      "note": "Offline note: close the book first.",
+      "intent": "keep"
+    },
+    {
+      "exact": "Try to explain an idea from memory before looking at the answer. Familiarity is not the same as recall.",
+      "note": "Use this before my next lesson.",
+      "intent": "card"
+    }
+  ],
+  "notes": [
+    {
+      "path": "/lib/items/2026/offline-practice-plan-01M90Y96Q6ZSGZP295KMW0Q3YP/notes.md",
+      "text": "## Recall\n\nRecall with the text closed, then check one gap."
+    },
+    {
+      "path": "/lib/items/2026/pocket-practice-journal-01M8S5GCECXAMKEMYEC989EZBH/notes.md",
+      "text": "## Day 3: explain before rereading.Recall\n\nRecall first, compare with the source, correct errors, and apply the idea by teaching it."
+    }
+  ],
+  "skills_equal_seed": false,
+  "skills_final": {
+    "ai": "claude",
+    "skills": [
+      {
+        "id": "ai",
+        "name": "AI",
+        "priority": "P1",
+        "hook": "Build and explain AI systems in my work",
+        "icon": "mc:ai",
+        "color": "purple",
+        "collection": "Ty Teaches Tech"
+      },
+      {
+        "id": "learning",
+        "name": "Learning",
+        "priority": "P1",
+        "hook": "How people learn and remember",
+        "icon": "mc:brain",
+        "color": "pink",
+        "collection": "Ty Teaches Tech"
+      },
+      {
+        "id": "teaching",
+        "name": "Teaching",
+        "priority": "P1",
+        "hook": "Explaining ideas so they land",
+        "icon": "mc:black_board",
+        "color": "blue",
+        "collection": "Ty Teaches Tech",
+        "earned_peak": 2
+      },
+      {
+        "id": "storytelling-writing",
+        "name": "Storytelling & Writing",
+        "priority": "P2",
+        "hook": "Clear, compelling writing and narrative",
+        "icon": "mc:pen_2",
+        "collection": "Craft"
+      },
+      {
+        "id": "distributed-systems-and-consensus-protocols-for-very-large-c",
+        "name": "Distributed Systems and Consensus Protocols for Very Large Clusters",
+        "priority": "P3",
+        "collection": "Craft"
+      },
+      {
+        "id": "habits",
+        "name": "Habits",
+        "priority": "P3",
+        "hook": "Building and breaking habits",
+        "icon": "mc:leaf",
+        "color": "green",
+        "collection": "Life"
+      },
+      {
+        "id": "creator-business",
+        "name": "Creator Business",
+        "priority": "P2",
+        "hook": "Running a creator business"
+      },
+      {
+        "id": "creativity",
+        "name": "Creativity",
+        "priority": "P2",
+        "hook": "Generating and shaping ideas"
+      },
+      {
+        "id": "focus-attention",
+        "name": "Focus & Attention",
+        "priority": "P3",
+        "hook": "Directing attention, deep work"
+      },
+      {
+        "id": "self-regulation-motivation",
+        "name": "Self-Regulation & Motivation",
+        "priority": "P3",
+        "hook": "Managing energy, emotion and drive"
+      }
+    ]
+  }
+}

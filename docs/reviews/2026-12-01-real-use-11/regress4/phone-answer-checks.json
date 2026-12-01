@@ -1,0 +1,130 @@
+[
+  {
+    "a": "-5",
+    "t": "5",
+    "n": "phone-d1-minus",
+    "ms": 34,
+    "suggested": [],
+    "text": "Exercise 1. What is the exact notation?\nLearning\n\nWhat is the exact notation?\n\nNot a match. One more try.\n\nShow answer\nCheck"
+  },
+  {
+    "a": "x / y",
+    "t": "x * y",
+    "n": "phone-d1-operators",
+    "ms": 385,
+    "suggested": [],
+    "text": "Exercise 1. What is the exact notation?. Answer: x / y. Rate your recall.\nLearning\n\nWhat is the exact notation?\n\nYour answer\n\nx * y\n\nAnswer\n\nx / y\n\nThe Testing Effect: Why Retrieval Beats Rereading\nOpen in source\nnext in 6 days\nAgain\nHard\nGood\nEasy"
+  },
+  {
+    "a": "5 ms",
+    "t": "5 Ms",
+    "n": "phone-d1-milliseconds",
+    "ms": 376,
+    "suggested": [],
+    "text": "Exercise 1. What is the exact notation?. Answer: 5 ms. Rate your recall.\nLearning\n\nWhat is the exact notation?\n\nYour answer\n\n5 Ms\n\nAnswer\n\n5 ms\n\nThe Testing Effect: Why Retrieval Beats Rereading\nOpen in source\nnext in 6 days\nAgain\nHard\nGood\nEasy"
+  },
+  {
+    "a": "Co",
+    "t": "CO",
+    "n": "phone-d1-cobalt",
+    "ms": 382,
+    "suggested": [
+      "Hard"
+    ],
+    "text": "Exercise 1. What is the exact notation?. Answer: Co. Rate your recall.\nLearning\n\nWhat is the exact notation?\n\nYour answer\n\nCO\n\nAnswer\n\nCo\n\nYou were sure about this one. Worth a careful look.\n\nThe Testing Effect: Why Retrieval Beats Rereading\nOpen in source\nnext in 4 days\nAgain\nHard\nGood\nEasy"
+  },
+  {
+    "a": "Co",
+    "t": "CO",
+    "n": "phone-d1-cobalt-repeat",
+    "ms": 385,
+    "suggested": [
+      "Hard"
+    ],
+    "text": "Exercise 1. What is the exact notation?. Answer: Co. Rate your recall.\nLearning\n\nWhat is the exact notation?\n\nYour answer\n\nCO\n\nAnswer\n\nCo\n\nYou were sure about this one. Worth a careful look.\n\nThe Testing Effect: Why Retrieval Beats Rereading\nOpen in source\nnext in 4 days\nAgain\nHard\nGood\nEasy"
+  },
+  {
+    "a": "`foo_bar`",
+    "t": "`foo bar`",
+    "n": "phone-d1-code",
+    "ms": 380,
+    "suggested": [
+      "Hard"
+    ],
+    "text": "Exercise 1. What is the exact notation?. Answer: `foo_bar`. Rate your recall.\nLearning\n\nWhat is the exact notation?\n\nYour answer\n\n`foo bar`\n\nAnswer\n\nfoo_bar\n\nYou were sure about this one. Worth a careful look.\n\nThe Testing Effect: Why Retrieval Beats Rereading\nOpen in source\nnext in 4 days\nAgain\nHard\nGood\nEasy"
+  },
+  {
+    "a": "`foo_bar`",
+    "t": "`foo bar`",
+    "n": "phone-d1-code-repeat",
+    "ms": 380,
+    "suggested": [
+      "Hard"
+    ],
+    "text": "Exercise 1. What is the exact notation?. Answer: `foo_bar`. Rate your recall.\nLearning\n\nWhat is the exact notation?\n\nYour answer\n\n`foo bar`\n\nAnswer\n\nfoo_bar\n\nYou were sure about this one. Worth a careful look.\n\nThe Testing Effect: Why Retrieval Beats Rereading\nOpen in source\nnext in 4 days\nAgain\nHard\nGood\nEasy"
+  },
+  {
+    "a": "5 s",
+    "t": "5 S",
+    "n": "phone-d1-unit",
+    "ms": 397,
+    "suggested": [
+      "Hard"
+    ],
+    "text": "Exercise 1. What is the exact notation?. Answer: 5 s. Rate your recall.\nLearning\n\nWhat is the exact notation?\n\nYour answer\n\n5 S\n\nAnswer\n\n5 s\n\nYou were sure about this one. Worth a careful look.\n\nThe Testing Effect: Why Retrieval Beats Rereading\nOpen in source\nnext in 4 days\nAgain\nHard\nGood\nEasy"
+  },
+  {
+    "a": "5 s",
+    "t": "5 S",
+    "n": "phone-d1-unit-repeat",
+    "ms": 394,
+    "suggested": [
+      "Hard"
+    ],
+    "text": "Exercise 1. What is the exact notation?. Answer: 5 s. Rate your recall.\nLearning\n\nWhat is the exact notation?\n\nYour answer\n\n5 S\n\nAnswer\n\n5 s\n\nYou were sure about this one. Worth a careful look.\n\nThe Testing Effect: Why Retrieval Beats Rereading\nOpen in source\nnext in 4 days\nAgain\nHard\nGood\nEasy"
+  },
+  {
+    "a": "Na+",
+    "t": "Na",
+    "n": "phone-d1-ion",
+    "ms": 376,
+    "suggested": [
+      "Hard"
+    ],
+    "text": "Exercise 1. What is the exact notation?. Answer: Na+. Rate your recall.\nLearning\n\nWhat is the exact notation?\n\nYour answer\n\nNa\n\nAnswer\n\nNa+\n\nYou were sure about this one. Worth a careful look.\n\nThe Testing Effect: Why Retrieval Beats Rereading\nOpen in source\nnext in 4 days\nAgain\nHard\nGood\nEasy"
+  },
+  {
+    "a": "Na+",
+    "t": "Na",
+    "n": "phone-d1-ion-repeat",
+    "ms": 383,
+    "suggested": [
+      "Hard"
+    ],
+    "text": "Exercise 1. What is the exact notation?. Answer: Na+. Rate your recall.\nLearning\n\nWhat is the exact notation?\n\nYour answer\n\nNa\n\nAnswer\n\nNa+\n\nYou were sure about this one. Worth a careful look.\n\nThe Testing Effect: Why Retrieval Beats Rereading\nOpen in source\nnext in 4 days\nAgain\nHard\nGood\nEasy"
+  },
+  {
+    "a": "1000",
+    "t": "1,000",
+    "n": "phone-d1-comma",
+    "ms": 380,
+    "suggested": [],
+    "text": "Exercise 1. What is the exact notation?. Answer: 1000. Rate your recall.\nLearning\n\nWhat is the exact notation?\n\nYour answer\n\n1,000\n\nAnswer\n\n1000\n\nThe Testing Effect: Why Retrieval Beats Rereading\nOpen in source\nnext in 6 days\nAgain\nHard\nGood\nEasy"
+  },
+  {
+    "a": "1000",
+    "t": "1e3",
+    "n": "phone-d1-exponent",
+    "ms": 372,
+    "suggested": [],
+    "text": "Exercise 1. What is the exact notation?. Answer: 1000. Rate your recall.\nLearning\n\nWhat is the exact notation?\n\nYour answer\n\n1e3\n\nAnswer\n\n1000\n\nThe Testing Effect: Why Retrieval Beats Rereading\nOpen in source\nnext in 6 days\nAgain\nHard\nGood\nEasy"
+  },
+  {
+    "a": "1/3",
+    "t": "1/2",
+    "n": "phone-d1-fraction",
+    "ms": 383,
+    "suggested": [],
+    "text": "Exercise 1. What is the exact notation?. Answer: 1/3. Rate your recall.\nLearning\n\nWhat is the exact notation?\n\nYour answer\n\n1/2\n\nAnswer\n\n1/3\n\nThe Testing Effect: Why Retrieval Beats Rereading\nOpen in source\nnext in 6 days\nAgain\nHard\nGood\nEasy"
+  }
+]

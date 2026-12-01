@@ -1,0 +1,393 @@
+[
+  {
+    "args": [
+      "today"
+    ],
+    "now": 1796227235373,
+    "result": {
+      "active_ms": 0,
+      "new_today": 0,
+      "due": 11,
+      "goal_minutes": 10,
+      "met": false
+    }
+  },
+  {
+    "args": [
+      "session",
+      "start"
+    ],
+    "now": 1796227235375,
+    "result": {
+      "id": "01M8VQRZMPMXPP4MVW7EKATVH3",
+      "ts": "2026-12-02T16:00:35.478Z"
+    }
+  },
+  {
+    "args": [
+      "due",
+      "--start",
+      "--source=01M8S5F9QZKS4V64KHHXNZMD73"
+    ],
+    "now": 1796227235568,
+    "result": [
+      {
+        "id": "01M8VQRW0XC790YEE36KF5YWSB",
+        "due": null
+      },
+      {
+        "id": "01M8VQRW0YH222B0BEZQKDHDDT",
+        "due": null
+      }
+    ]
+  },
+  {
+    "args": [
+      "today"
+    ],
+    "now": 1796227235568,
+    "result": {
+      "active_ms": 0,
+      "new_today": 0,
+      "due": 11,
+      "goal_minutes": 10,
+      "met": false
+    }
+  },
+  {
+    "args": [
+      "today"
+    ],
+    "now": 1796227370062,
+    "result": {
+      "active_ms": 0,
+      "new_today": 0,
+      "due": 11,
+      "goal_minutes": 10,
+      "met": false
+    }
+  },
+  {
+    "args": [
+      "session",
+      "end",
+      "01M8VQRZMPMXPP4MVW7EKATVH3"
+    ],
+    "now": 1796227370617,
+    "result": {
+      "type": "end",
+      "id": "01M8VQRZMPMXPP4MVW7EKATVH3",
+      "ts": "2026-12-02T16:02:50.714Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 0,
+      "cut": [],
+      "depth_days": 2,
+      "kept_skills": [
+        {
+          "skill": "learning",
+          "n": 1
+        }
+      ],
+      "calibration": null,
+      "missed": []
+    }
+  },
+  {
+    "args": [
+      "today"
+    ],
+    "now": 1796227370897,
+    "result": {
+      "active_ms": 124825,
+      "new_today": 1,
+      "due": 11,
+      "goal_minutes": 10,
+      "met": false
+    }
+  },
+  {
+    "args": [
+      "today"
+    ],
+    "now": 1796313600131,
+    "result": {
+      "active_ms": 0,
+      "new_today": 0,
+      "due": 15,
+      "goal_minutes": 10,
+      "met": false
+    }
+  },
+  {
+    "args": [
+      "today"
+    ],
+    "now": 1796313601570,
+    "result": {
+      "active_ms": 0,
+      "new_today": 0,
+      "due": 15,
+      "goal_minutes": 10,
+      "met": false
+    }
+  },
+  {
+    "args": [
+      "session",
+      "start"
+    ],
+    "now": 1796313601572,
+    "result": {
+      "id": "01M8YA4NM73C15JHHHK05E6WFK",
+      "ts": "2026-12-03T16:00:01.671Z"
+    }
+  },
+  {
+    "args": [
+      "due",
+      "--start",
+      "--source=01M8S5J7PDE8EMJKJ59AW5HC9M"
+    ],
+    "now": 1796313601762,
+    "result": [
+      {
+        "id": "01M8VQVKB9AF35N3TF09SXC5YV",
+        "due": null
+      }
+    ]
+  },
+  {
+    "args": [
+      "today"
+    ],
+    "now": 1796313601761,
+    "result": {
+      "active_ms": 0,
+      "new_today": 0,
+      "due": 15,
+      "goal_minutes": 10,
+      "met": false
+    }
+  },
+  {
+    "args": [
+      "today"
+    ],
+    "now": 1796313661579,
+    "result": {
+      "active_ms": 0,
+      "new_today": 0,
+      "due": 15,
+      "goal_minutes": 10,
+      "met": false
+    }
+  },
+  {
+    "args": [
+      "session",
+      "end",
+      "01M8YA4NM73C15JHHHK05E6WFK"
+    ],
+    "now": 1796313661728,
+    "result": {
+      "type": "end",
+      "id": "01M8YA4NM73C15JHHHK05E6WFK",
+      "ts": "2026-12-03T16:01:01.815Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 0,
+      "cut": [],
+      "depth_days": 1,
+      "kept_skills": [
+        {
+          "skill": "",
+          "n": 1
+        }
+      ],
+      "calibration": null,
+      "missed": []
+    }
+  },
+  {
+    "args": [
+      "today"
+    ],
+    "now": 1796313661981,
+    "result": {
+      "active_ms": 57970,
+      "new_today": 1,
+      "due": 14,
+      "goal_minutes": 10,
+      "met": false
+    }
+  },
+  {
+    "args": [
+      "today"
+    ],
+    "now": 1796313680525,
+    "result": {
+      "active_ms": 57970,
+      "new_today": 1,
+      "due": 14,
+      "goal_minutes": 10,
+      "met": false
+    }
+  },
+  {
+    "args": [
+      "today"
+    ],
+    "now": 1796400000117,
+    "result": {
+      "active_ms": 0,
+      "new_today": 0,
+      "due": 15,
+      "goal_minutes": 10,
+      "met": false
+    }
+  },
+  {
+    "args": [
+      "today"
+    ],
+    "now": 1796400001292,
+    "result": {
+      "active_ms": 0,
+      "new_today": 0,
+      "due": 15,
+      "goal_minutes": 10,
+      "met": false
+    }
+  },
+  {
+    "args": [
+      "session",
+      "start"
+    ],
+    "now": 1796400001294,
+    "result": {
+      "id": "01M90WHCBFXTQA72T8287Y6X0B",
+      "ts": "2026-12-04T16:00:01.391Z"
+    }
+  },
+  {
+    "args": [
+      "today"
+    ],
+    "now": 1796400001478,
+    "result": {
+      "active_ms": 0,
+      "new_today": 0,
+      "due": 15,
+      "goal_minutes": 10,
+      "met": false
+    }
+  },
+  {
+    "args": [
+      "due",
+      "--start",
+      "--source=01M8S5F9QZKS4V64KHHXNZMD73"
+    ],
+    "now": 1796400001478,
+    "result": [
+      {
+        "id": "01M8VQRW0YH222B0BEZQKDHDDT",
+        "due": null
+      }
+    ]
+  },
+  {
+    "args": [
+      "today"
+    ],
+    "now": 1796400063763,
+    "result": {
+      "active_ms": 0,
+      "new_today": 0,
+      "due": 15,
+      "goal_minutes": 10,
+      "met": false
+    }
+  },
+  {
+    "args": [
+      "session",
+      "end",
+      "01M90WHCBFXTQA72T8287Y6X0B"
+    ],
+    "now": 1796400069865,
+    "result": {
+      "type": "end",
+      "id": "01M90WHCBFXTQA72T8287Y6X0B",
+      "ts": "2026-12-04T16:01:09.982Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 0,
+      "cut": [],
+      "depth_days": 2,
+      "kept_skills": [
+        {
+          "skill": "learning",
+          "n": 1
+        }
+      ],
+      "calibration": null,
+      "missed": []
+    }
+  },
+  {
+    "args": [
+      "today"
+    ],
+    "now": 1796400070149,
+    "result": {
+      "active_ms": 67165,
+      "new_today": 1,
+      "due": 14,
+      "goal_minutes": 10,
+      "met": false
+    }
+  },
+  {
+    "args": [
+      "today"
+    ],
+    "now": 1796400126365,
+    "result": {
+      "active_ms": 67165,
+      "new_today": 1,
+      "due": 14,
+      "goal_minutes": 10,
+      "met": false
+    }
+  },
+  {
+    "args": [
+      "today"
+    ],
+    "now": 1796400169087,
+    "result": {
+      "active_ms": 67165,
+      "new_today": 1,
+      "due": 14,
+      "goal_minutes": 10,
+      "met": false
+    }
+  },
+  {
+    "args": [
+      "today"
+    ],
+    "now": 1796400327114,
+    "result": {
+      "active_ms": 67165,
+      "new_today": 1,
+      "due": 15,
+      "goal_minutes": 10,
+      "met": false
+    }
+  }
+]

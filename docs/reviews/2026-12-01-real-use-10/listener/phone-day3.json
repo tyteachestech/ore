@@ -1,0 +1,38 @@
+[
+  {
+    "path": "/lib/inbox/01M8VQZQBNK0MNQG5DJBAM8PHC.file.json",
+    "text": "{\n  \"id\": \"01M8VQZQBNK0MNQG5DJBAM8PHC\",\n  \"url\": \"chaptered.mp3\",\n  \"file\": \"01M8VQZQBNK0MNQG5DJBAM8PHC/chaptered.mp3\",\n  \"skills\": [],\n  \"added\": \"2026-12-02T16:04:16.374Z\",\n  \"device\": \"iphone\",\n  \"error\": \"Transcribing audio works on a Mac only. If it has a transcript, copy it and paste it here instead.\"\n}\n"
+  },
+  {
+    "path": "/lib/inbox/01M8VR00B8WRCE0NQH5KSRFAT2.owed.json",
+    "text": "{\"id\":\"01M8VR00B8WRCE0NQH5KSRFAT2\",\"owed\":[\"transcript\"],\"device\":\"iphone\",\"added\":\"2026-12-02T16:04:25.578Z\"}\n"
+  },
+  {
+    "path": "/lib/inbox/01M8VR070TMQ8C09EHT763RGQ3.link.json",
+    "text": "{\n  \"id\": \"01M8VR070TMQ8C09EHT763RGQ3\",\n  \"url\": \"https://podcasts.ox.ac.uk/probability-puzzle\",\n  \"skills\": [],\n  \"added\": \"2026-12-02T16:04:32.410Z\",\n  \"device\": \"iphone\",\n  \"error\": \"Couldn’t reach podcasts.ox.ac.uk. Check your connection and try again.\"\n}\n"
+  },
+  {
+    "path": "/lib/items/2026/lecture-4-the-testing-effect-01M8RJQP79CXCVEH3342M8GGJA/annotations.iphone.jsonl",
+    "text": "{\"id\":\"01M8RJQPJPD0A52569E7CCW1W9\",\"rev\":2,\"item\":\"01M8RJQP79CXCVEH3342M8GGJA\",\"ts\":\"2026-12-02T16:03:32.745Z\",\"intent\":\"question\",\"exact\":\"The gap only shows after a delay of a day or more.\",\"prefix\":\"ut little of it lasts.\\n\\n[00:30] \",\"suffix\":\" So space your practice tests, a\",\"start\":212,\"end\":262,\"status\":\"open\"}\n{\"id\":\"01M8RJQPJPD0A52569E7CCW1W9\",\"rev\":3,\"item\":\"01M8RJQP79CXCVEH3342M8GGJA\",\"ts\":\"2026-12-02T16:03:39.525Z\",\"intent\":\"card\",\"exact\":\"The gap only shows after a delay of a day or more.\",\"prefix\":\"ut little of it lasts.\\n\\n[00:30] \",\"suffix\":\" So space your practice tests, a\",\"start\":212,\"end\":262,\"status\":\"open\"}\n{\"id\":\"01M8RJQPJPD0A52569E7CCW1W9\",\"rev\":4,\"item\":\"01M8RJQP79CXCVEH3342M8GGJA\",\"ts\":\"2026-12-02T16:03:48.027Z\",\"intent\":\"card\",\"exact\":\"The gap only shows after a delay of a day or more.\",\"prefix\":\"ut little of it lasts.\\n\\n[00:30] \",\"suffix\":\" So space your practice tests, a\",\"start\":212,\"end\":262,\"note\":\"At 00:30: a delayed check reveals whether I really learned it.\",\"status\":\"open\"}\n{\"id\":\"01M8RJQPJPD0A52569E7CCW1W9\",\"rev\":5,\"item\":\"01M8RJQP79CXCVEH3342M8GGJA\",\"ts\":\"2026-12-03T16:02:27.165Z\",\"intent\":\"card\",\"exact\":\"The gap only shows after a delay of a day or more.\",\"prefix\":\"ut little of it lasts.\\n\\n[00:30] \",\"suffix\":\" So space your practice tests, a\",\"start\":212,\"end\":262,\"note\":\"At 00:30: a delayed check reveals whether I really learned it. Tomorrow I will test the explanation without looking.\",\"status\":\"open\"}\n"
+  },
+  {
+    "path": "/lib/items/2026/lecture-4-the-testing-effect-01M8RJQP79CXCVEH3342M8GGJA/doc.md",
+    "front": "\nid: 01M8RJQP79CXCVEH3342M8GGJA\ntype: article\ntitle: Lecture 4 the testing effect\ncaptured_at: 2026-12-01T10:34:46.889Z\ntext_sha256: 2f50dc171710a13fe9ea13c54f299fdd1e0f6010de18f0e9730c86322a2c4d2e\nstatus: done\nfinished_at: 2026-12-03T16:02:44.162Z\nopened_at: 2026-12-03T16:01:59.358Z\nskills:\n  - learning\ntopics: []\nrecall:\n  text: Recall from memory rather than rereading. After a delay, test yourself again and correct errors promptly.\n  at: 2026-12-03T16:02:37.762Z\n"
+  },
+  {
+    "path": "/lib/items/2026/lecture-4-the-testing-effect-01M8RJQP79CXCVEH3342M8GGJA/notes.md",
+    "text": "## Recall\n\nRecall from memory rather than rereading. After a delay, test yourself again and correct errors promptly."
+  },
+  {
+    "path": "/lib/items/2026/the-first-20-hours-how-to-learn-anything-josh-kaufman-tedxcs-01M8VR00B8WRCE0NQH5KSRFAT2/doc.md",
+    "front": "\nid: 01M8VR00B8WRCE0NQH5KSRFAT2\ntype: youtube\ntitle: The first 20 hours -- how to learn anything | Josh Kaufman | TEDxCSU\nurl: https://www.youtube.com/watch?v=5MgBikgcWnY\nauthor: TEDx Talks\nowed:\n  - transcript\ncaptured_at: 2026-12-02T16:04:25.576Z\ntext_sha256: e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\nstatus: inbox\nskills: []\ntopics: []\n"
+  },
+  {
+    "path": "/lib/reviews/2026-12.iphone.jsonl",
+    "text": "{\"ts\":\"2026-12-03T16:03:54.150Z\",\"card\":\"01M8RJQQ91NH3RQ169CX6YJ84Q\",\"session\":\"01M8YAB3WSJ5QEBWA8TND82HXV\",\"confidence\":2,\"answer\":\"Prompt chaining, routing, parallelization, orchestrator-workers, evaluator-optimizer.\",\"rating\":3,\"elapsed_ms\":21235,\"state_before\":{\"due\":\"2026-12-03T10:34:47.985Z\",\"stability\":2.3065,\"difficulty\":2.11810397,\"elapsed_days\":0,\"scheduled_days\":2,\"reps\":1,\"lapses\":0,\"learning_steps\":0,\"state\":2,\"last_review\":\"2026-12-01T10:34:47.985Z\"},\"state_after\":{\"due\":\"2026-12-11T16:03:54.150Z\",\"stability\":10.96433194,\"difficulty\":2.11121424,\"elapsed_days\":2,\"scheduled_days\":8,\"reps\":2,\"lapses\":0,\"learning_steps\":0,\"state\":2,\"last_review\":\"2026-12-03T16:03:54.150Z\"}}\n"
+  },
+  {
+    "path": "/lib/sessions/2026-12.iphone.jsonl",
+    "text": "{\"type\":\"start\",\"id\":\"01M8YAB3WP14R8KMJC0W75SAA5\",\"ts\":\"2026-12-03T16:03:32.886Z\"}\n{\"type\":\"start\",\"id\":\"01M8YAB3WSJ5QEBWA8TND82HXV\",\"ts\":\"2026-12-03T16:03:32.889Z\"}\n{\"type\":\"end\",\"id\":\"01M8YAB3WP14R8KMJC0W75SAA5\",\"ts\":\"2026-12-03T16:03:32.891Z\",\"reviews\":0,\"kept\":0,\"rescued\":0,\"cut\":[]}\n{\"type\":\"end\",\"id\":\"01M8YAB3WSJ5QEBWA8TND82HXV\",\"ts\":\"2026-12-03T16:03:54.514Z\",\"reviews\":1,\"kept\":1,\"rescued\":0,\"cut\":[],\"depth_days\":9,\"longest_days\":2,\"kept_skills\":[{\"skill\":\"ai\",\"n\":1}]}\n"
+  }
+]

@@ -1,0 +1,34 @@
+- Day 1: Step 6 / finding: Escape in a populated Command palette cleared the query rather than closing; a second Escape closed it. Footer said “Esc Close”. Encountered twice while switching between search and sorting; 2 presses instead of 1.
+- Day 1: Correction to previous Escape observation: source code and current footer confirm Esc Clear while a query is present, then Esc Close; intended two-stage behavior, not a finding.
+- Day 1: Step 6 / sorting: Archive 20 took 4720 ms to save; Undo 4418 ms. All 20 archived_at values changed, and Undo restored every tracked field. Optimistic list removed them before save completion.
+- Day 1: Step 6 / sorting: no sort picker in Row details, filters or row menu; D110 says fixed last-touched order with pins first.
+- Day 2: Step 6 / sorting: filing 20 took 5558 ms (Undo 4384); marking done took 4755 ms (Undo 4214). Both changed exactly 20 sources and restored their previous fields. Each successful bulk action cleared the selection, requiring reselection for the next action.
+- Day 3: Step 6 / adding: course import said Reading the course; completion observed by 48328 ms, 14 saved lessons.
+- Day 4: Step 6 / sorting: failed Mark done on 20 sources leaves no selection and no Try again, only Disk temporarily unavailable. Repeated 2/2, 418 ms first. No saved field changed; retry requires selecting the twenty sources again (2 presses for this contiguous block).
+- Day 4: Step 6 / finding: renamed numeric source found by its new title; archive hides it from global search with only Ask remaining. Restored via Undo. Same archive-policy ambiguity noted in round 3; not a new bug. Deleted skill disappeared from search and returned after Undo.
+- Day 2: Phone step 6 / sorting: each bulk action clears the ten selected sources; filing then marking done costs ten more row taps plus Select. Used hardware-keyboard Undo after the toast expired during test inspection.
+- Day 3: Phone step 6 / sorting: Delete collection hides its own Undo behind the still-open drawer, 2/2. F979 deliberately covers toasts while the drawer is open; collection edits made inside it inherit that. Must close drawer before touching Undo, or use a keyboard.
+- Day 4: Phone step 6: source-note search found Silver orchard and opened the note; note and numeric rename survived reload. Created Pocket studies through Edit skill → Collection, moved its skill out, and Undo restored it.
+- Day 4: Step 6 / failure recovery: fresh-page repeat at 10:00 also drops all twenty picks after refused Mark done; now 3/3, saved source fields unchanged.
+- Day 4: Step 6 / final filing audit: the raw whole-library comparison included one unrelated source gaining Learning during the run. Exclude that source from the Piano batch comparison; its two old exercises explain the raw missingPiano=2. All existing exercise skill arrays were restored by Undo.
+
+## Timing and saved-day reconciliation
+
+- Day 1: Step 6 / adding or sorting — Add title 3: 1354 ms to the recorded completion observation. Includes settling/observation allowances documented in felt-slow.md; no claim of a blank wait.
+- Day 1: Step 6 / adding or sorting — Add title 4: 1861 ms to the recorded completion observation. Includes settling/observation allowances documented in felt-slow.md; no claim of a blank wait.
+- Day 1: Step 6 / adding or sorting — Archive 20: 4720 ms to the recorded completion observation. Includes settling/observation allowances documented in felt-slow.md; no claim of a blank wait.
+- Day 1: Step 6 / adding or sorting — Undo archive 20: 4418 ms to the recorded completion observation. Includes settling/observation allowances documented in felt-slow.md; no claim of a blank wait.
+- Day 2: Step 6 / adding or sorting — File 20 under Teaching: 5558 ms to the recorded completion observation. Includes settling/observation allowances documented in felt-slow.md; no claim of a blank wait.
+- Day 2: Step 6 / adding or sorting — Undo file 20: 4384 ms to the recorded completion observation. Includes settling/observation allowances documented in felt-slow.md; no claim of a blank wait.
+- Day 2: Step 6 / adding or sorting — Mark done 20: 4755 ms to the recorded completion observation. Includes settling/observation allowances documented in felt-slow.md; no claim of a blank wait.
+- Day 2: Step 6 / adding or sorting — Undo mark done 20: 4214 ms to the recorded completion observation. Includes settling/observation allowances documented in felt-slow.md; no claim of a blank wait.
+- Day 3: Step 6 / adding or sorting — Course add (completion observation upper bound): 48328 ms to the recorded completion observation. Includes settling/observation allowances documented in felt-slow.md; no claim of a blank wait.
+- Day 3: Step 6 / adding or sorting — Undo course filing: 3421 ms to the recorded completion observation. Includes settling/observation allowances documented in felt-slow.md; no claim of a blank wait.
+- Day 1: Step 2 / open — Phone launch: 1127 ms to the recorded completion observation. Includes settling/observation allowances documented in felt-slow.md; no claim of a blank wait.
+- Day 4: Step 6 / adding or sorting — File20 Piano final: 5202 ms to the recorded completion observation. Includes settling/observation allowances documented in felt-slow.md; no claim of a blank wait.
+- Day 4: Step 6 / adding or sorting — Undo file20 Piano final: 3999 ms to the recorded completion observation. Includes settling/observation allowances documented in felt-slow.md; no claim of a blank wait.
+- Day 1: Steps 3–5 / saved-file check — Mac Again 7961 ms, next due 2026-12-02T16:00:23.442Z; phone Again 455 ms, next due 2026-12-02T16:00:29.095Z. One nonempty receipt per platform; zero memories kept. All four clocks advanced on the intended dates.
+- Day 2: Steps 3–5 / saved-file check — Mac Again 233 ms, next due 2026-12-03T16:00:02.261Z; phone Again 446 ms, next due 2026-12-03T16:00:02.249Z. One nonempty receipt per platform; zero memories kept. All four clocks advanced on the intended dates.
+- Day 3: Steps 3–5 / saved-file check — Mac Again 291 ms, next due 2026-12-04T16:00:02.296Z; phone Again 451 ms, next due 2026-12-04T16:00:02.475Z. One nonempty receipt per platform; zero memories kept. All four clocks advanced on the intended dates.
+- Day 4: Steps 3–5 / saved-file check — Mac Again 560 ms, next due 2026-12-05T16:00:02.194Z; phone Again 454 ms, next due 2026-12-05T16:00:02.123Z. One nonempty receipt per platform; zero memories kept. All four clocks advanced on the intended dates.
+- Day 4: Cleanup — every owned page/context and the interactive driver closed; no shared server started or stopped.

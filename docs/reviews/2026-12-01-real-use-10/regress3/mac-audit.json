@@ -1,0 +1,234 @@
+{
+  "reviews": [
+    {
+      "ts": "2026-12-01T16:02:08.269Z",
+      "card": "01M8RHADF0BPF341CZCB3RZ0JV",
+      "session": "01M8S5ETMHG9APNVT77PM4QZ1P",
+      "confidence": 2,
+      "answer": "5 M",
+      "rating": 1,
+      "elapsed_ms": 8295,
+      "state_before": {
+        "due": "2026-02-18T15:06:35.966Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 2,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-02-16T15:06:35.966Z"
+      },
+      "state_after": {
+        "due": "2026-12-02T16:02:08.269Z",
+        "stability": 1.2416293,
+        "difficulty": 7.39450274,
+        "elapsed_days": 288,
+        "scheduled_days": 1,
+        "reps": 2,
+        "lapses": 1,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-01T16:02:08.269Z"
+      },
+      "current": "\nid: 01M8RHADF0BPF341CZCB3RZ0JV\nkind: card\nitem: 01M8RHAD5N6QTG6K8XKKSJSQH6\nskills:\n  - ai\ntopics: []\ncontent_type: fact\nstate: draft\ncreated: 2026-12-01T10:10:03.360Z\n"
+    },
+    {
+      "ts": "2026-12-02T16:01:15.998Z",
+      "card": "01M8RHADF9BR2Y19TFE9RE06R0",
+      "session": "01M8VQQXQMZWAJV36XRXM9VX3P",
+      "confidence": 2,
+      "answer": "Write a short program while learners watch, make a mistake, and explain how to debug it.",
+      "rating": 3,
+      "elapsed_ms": 74686,
+      "state_before": {
+        "due": "2026-07-06T03:20:04.937Z",
+        "stability": 1.2931,
+        "difficulty": 5.11217071,
+        "elapsed_days": 0,
+        "scheduled_days": 1,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-07-05T03:20:04.937Z"
+      },
+      "state_after": {
+        "due": "2026-12-21T16:01:15.998Z",
+        "stability": 25.54000806,
+        "difficulty": 5.10228691,
+        "elapsed_days": 150,
+        "scheduled_days": 19,
+        "reps": 2,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-02T16:01:15.998Z"
+      },
+      "current": "\nid: 01M8RHADF9BR2Y19TFE9RE06R0\nkind: card\nitem: 01M8RHAD85P7MK05A4WXQ62G3V\nskills:\n  - teaching\ntopics: []\ncontent_type: fact\nstate: draft\ncreated: 2026-12-01T10:10:03.369Z\n"
+    },
+    {
+      "ts": "2026-12-03T16:00:02.212Z",
+      "card": "01M8RHADEZHY5PX09DZ09CKH1V",
+      "session": "01M8YA4N9JWT51QH0BXW0J4YSE",
+      "confidence": 1,
+      "rating": 3,
+      "elapsed_ms": 368,
+      "state_before": {
+        "due": "2026-04-06T05:40:41.595Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 2,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-04-04T05:40:41.595Z"
+      },
+      "state_after": {
+        "due": "2027-01-16T16:00:02.212Z",
+        "stability": 60.56100982,
+        "difficulty": 2.11121424,
+        "elapsed_days": 243,
+        "scheduled_days": 44,
+        "reps": 2,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-03T16:00:02.212Z"
+      },
+      "current": "\nid: 01M8RHADEZHY5PX09DZ09CKH1V\nkind: card\nitem: 01M8RHAD5AW4M17TH2MNMY5SC2\nskills:\n  - ai\ntopics: []\ncontent_type: fact\nstate: draft\ncreated: 2026-12-01T10:10:03.359Z\n"
+    }
+  ],
+  "sessions": [
+    {
+      "type": "start",
+      "id": "01M8S5C0BP5WTPB9J7A80WSHAN",
+      "ts": "2026-12-01T16:00:26.998Z"
+    },
+    {
+      "type": "start",
+      "id": "01M8S5D240XSQD9DH7X1B50E4M",
+      "ts": "2026-12-01T16:01:01.568Z"
+    },
+    {
+      "type": "start",
+      "id": "01M8S5DMW3PKETAXAJVESR8NQQ",
+      "ts": "2026-12-01T16:01:20.771Z"
+    },
+    {
+      "type": "start",
+      "id": "01M8S5DPKZ3HC1RFF13GQDHSFB",
+      "ts": "2026-12-01T16:01:22.559Z"
+    },
+    {
+      "type": "start",
+      "id": "01M8S5ECKHZ5E073RJQXE1V4TT",
+      "ts": "2026-12-01T16:01:45.073Z"
+    },
+    {
+      "type": "start",
+      "id": "01M8S5EECNTBVVANMCP4D6TPRG",
+      "ts": "2026-12-01T16:01:46.901Z"
+    },
+    {
+      "type": "start",
+      "id": "01M8S5EPSM7WE9SJ5DQ5F50Q8T",
+      "ts": "2026-12-01T16:01:55.508Z"
+    },
+    {
+      "type": "start",
+      "id": "01M8S5ERWZE2PD7A7VBADZ1SGN",
+      "ts": "2026-12-01T16:01:57.663Z"
+    },
+    {
+      "type": "start",
+      "id": "01M8S5ETMHG9APNVT77PM4QZ1P",
+      "ts": "2026-12-01T16:01:59.441Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8S5ETMHG9APNVT77PM4QZ1P",
+      "ts": "2026-12-01T16:02:08.559Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M8VQQXQMZWAJV36XRXM9VX3P",
+      "ts": "2026-12-02T16:00:00.756Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8VQQXQMZWAJV36XRXM9VX3P",
+      "ts": "2026-12-02T16:01:16.288Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 1,
+      "cut": [
+        "teaching"
+      ],
+      "depth_days": 24,
+      "longest_days": 150,
+      "kept_skills": [
+        {
+          "skill": "teaching",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "type": "start",
+      "id": "01M8YA4N9JWT51QH0BXW0J4YSE",
+      "ts": "2026-12-03T16:00:01.330Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8YA4N9JWT51QH0BXW0J4YSE",
+      "ts": "2026-12-03T16:00:02.392Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 1,
+      "cut": [
+        "ai"
+      ],
+      "depth_days": 30,
+      "longest_days": 243,
+      "kept_skills": [
+        {
+          "skill": "ai",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "type": "start",
+      "id": "01M8YA6W0FJ1B4285X8C80JEF5",
+      "ts": "2026-12-03T16:01:13.743Z"
+    },
+    {
+      "type": "start",
+      "id": "01M8YA6XNG3JT2J88AJFQ29FDE",
+      "ts": "2026-12-03T16:01:15.440Z"
+    },
+    {
+      "type": "start",
+      "id": "01M8YA6ZDCRZQ8CYSWV0PQXG9A",
+      "ts": "2026-12-03T16:01:17.228Z"
+    },
+    {
+      "type": "start",
+      "id": "01M8YA714HAF937VMSEHTJTHXW",
+      "ts": "2026-12-03T16:01:18.993Z"
+    },
+    {
+      "type": "start",
+      "id": "01M8YA72W26ZW2F8PK3Y2MNVSP",
+      "ts": "2026-12-03T16:01:20.770Z"
+    }
+  ]
+}

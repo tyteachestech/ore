@@ -1,0 +1,18 @@
+- Day 1: Step 6 Read: no Keep command in post menu; saving requires a highlight or note. Kept sqlite-utils by writing a source note; later batch saving cannot be done directly.
+- Day 2: Step 3 Review: real Fact grading took 11104 ms (bridge performance.now log), with Reading your answer visible. Confidence selection was required before Check; first press moved attention there.
+- Day 3: Step 6 Read: returning to Feed restored Later and its saved posts; newsletter kept via note. Batch Later, Undo and Redo worked. Refresh failure retained cached posts and named the failure, but recovery required leaving and reopening Feed; no refresh control was discoverable.
+- Day 1: Step 2 Open, iPhone harness: direct feed follow was refused with connection advice; browser CORS blocks the public feed. Continuing with a relay of unchanged HTTP responses, not certifying native networking.
+- Day 4: Phone step 6: newsletter kept with same note as Mac. YouTube channel URL failed in the browser relay; its official feed URL followed successfully in 327 ms.
+- Day 5: Phone step 6: four kept sources now match the Mac by URL, title and publication date; notes were used to keep them here. Mark read and immediate Undo passed. Failed Julia refresh showed a named error and Try again recovered in 304 ms.
+- Day 5, Mac, step 6 Read, confirmation 1: selected a paragraph in Some more things about Django I've been enjoying, pressed Escape to cancel the fresh highlight, then left. The canceled post was still listed in All sources; no note was written.
+- Day 5, Mac, step 6 Read, confirmation 2: selected a paragraph in Moving away from Tailwind, and learning to structure my CSS, pressed Escape to cancel the fresh highlight, then left. The canceled post was still listed in All sources; no note was written.
+- Day 4, Mac, step 6 Read, found during final reconciliation: Escape deleted the fresh SQLite highlight but the article stayed a source with no note. This led to the two day-five confirmations, not a claim that the highlight survived.
+- Day 1, measured wait, step 2 Open/6 Read: D1 OPML import took 1308 ms to its recorded endpoint. Included in Felt slow; this alone does not establish a silent wait.
+- Day 3, measured wait, step 2 Open/6 Read: D3 newsletter opens took 1316 ms to its recorded endpoint. Included in Felt slow; this alone does not establish a silent wait.
+- Day 5, measured wait, step 2 Open/6 Read: D5 retry feed delayed took 1326 ms to its recorded endpoint. Included in Felt slow; this alone does not establish a silent wait.
+- Day 1, measured wait, step 2 Open/6 Read: Phone D1 follow with relay took 1358 ms to its recorded endpoint. Included in Felt slow; this alone does not establish a silent wait.
+- Day 4, measured wait, step 2 Open/6 Read: Phone follow https://jvns.ca/ took 1144 ms to its recorded endpoint. Included in Felt slow; this alone does not establish a silent wait.
+- Day 4, measured wait, step 2 Open/6 Read: Phone follow https://www.oneusefulthing.org/feed took 1161 ms to its recorded endpoint. Included in Felt slow; this alone does not establish a silent wait.
+- Day 5, measured wait, step 2 Open/6 Read: Mac confirm preview 2 took 1321 ms to its recorded endpoint. Included in Felt slow; this alone does not establish a silent wait.
+- Day 2, iPhone, mute Undo check: the toast had expired by the time it was targeted after inspection. No Undo failure is claimed; immediate read-mark Undo passed on day five.
+- Day 5, reconciliation: all four shared article titles and publication dates match across independent libraries. Additional canceled-selection checks left two Mac-only articles. No sync was exercised.

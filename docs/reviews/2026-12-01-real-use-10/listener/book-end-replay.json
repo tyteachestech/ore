@@ -1,0 +1,12 @@
+{
+  "ui": "0:00 / 0:24\n−15\n+30\n1.5x",
+  "audio": [
+    {
+      "file": "audiobook-02.mp3",
+      "ended": false,
+      "paused": false,
+      "time": 0.8347258049270514,
+      "duration": 10.266122448979592
+    }
+  ]
+}

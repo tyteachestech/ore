@@ -1,0 +1,12 @@
+await p.getByRole('button',{name:'Done Esc'}).click();
+await p.locator('.note-diagram').first().click();
+await p.locator('.draw-tool[aria-label=Box]').waitFor();
+await p.mouse.click(700,600);await p.keyboard.press('Meta+a');await p.keyboard.press('Meta+c');
+await measure('D1 selected paste within',()=>p.keyboard.press('Meta+v'));
+console.log('labels after paste',await p.locator('.diagram').getByText('Recall',{exact:true}).count());
+await p.keyboard.press('Meta+z');await p.keyboard.press('Meta+Shift+z');await p.keyboard.press('Meta+z');
+await p.getByRole('button',{name:'Done Esc'}).click();
+await p.locator('[contenteditable=true] p').last().click();await p.keyboard.press('Meta+ArrowRight');await p.keyboard.press('Enter');await p.keyboard.type('/diagram');await p.keyboard.press('Enter');
+await p.locator('.draw-tool[aria-label=Box]').waitFor();await p.mouse.click(700,600);
+await measure('D1 selected paste across',()=>p.keyboard.press('Meta+v'),()=>p.locator('.diagram').getByText('Recall',{exact:true}).waitFor());
+await shot('d1-copied-scene');await p.getByRole('button',{name:'Done Esc'}).click();

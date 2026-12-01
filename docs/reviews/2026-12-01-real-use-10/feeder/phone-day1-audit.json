@@ -1,0 +1,20 @@
+{
+  "/lib/feeds.yaml": {
+    "text": "feeds:\n  - url: https://simonwillison.net/atom/everything/\n    title: Simon Willison's Weblog\n    site: http://simonwillison.net/\n    skills: []\n    followed_at: 2026-12-01T16:01:06.367Z\n",
+    "mtime": 1796140866371
+  },
+  "/lib/feeds/later.iphone.jsonl": {
+    "text": "{\"url\":\"https://simonwillison.net/2026/Nov/30/week-progress/\",\"at\":\"2026-12-01T16:02:11.728Z\",\"post\":{\"url\":\"https://simonwillison.net/2026/Nov/30/week-progress/\",\"title\":\"Week Progress\",\"published\":\"2026-11-30T19:57:27.000Z\",\"image\":\"https://static.simonwillison.net/static/2026-11-30/image_crop_1896x888_w1896_q1.0.webp\",\"feed\":\"https://simonwillison.net/atom/everything/\",\"feed_title\":\"Simon Willison's Weblog\"}}\n",
+    "mtime": 1796140931729
+  },
+  "/lib/feeds/read.iphone.jsonl": {
+    "text": "{\"url\":\"https://simonwillison.net/2026/Nov/29/sqlite-utils/\",\"at\":\"2026-12-01T16:01:31.754Z\"}\n",
+    "mtime": 1796140891758
+  },
+  "/lib/items/2026/release-sqlite-utils-4-2-2-01M8S5DZK8K5NW5YZXS5HN5EQ3/doc.md": {
+    "text": "---\nid: 01M8S5DZK8K5NW5YZXS5HN5EQ3\ntype: article\ntitle: \"Release: sqlite-utils 4.2.2\"\nurl: https://simonwillison.net/2026/Nov/29/sqlite-utils/\nauthor: Simon Willison\npublished: 2026-11-29T22:28:22.000Z\ncaptured_at: 2026-12-01T16:01:31.752Z\ntext_sha256: 8578b2b4937866007ea55eb9737d76c3af72deb9e6b5b4a2fb7dbac8f4c3450b\nstatus: inbox\nskills: []\ntopics: []\n"
+  },
+  "/lib/items/2026/release-sqlite-utils-4-2-2-01M8S5DZK8K5NW5YZXS5HN5EQ3/notes.md": {
+    "text": "Check sqlite-utils when maintaining local learning databases."
+  }
+}

@@ -1,0 +1,91 @@
+{
+  "sources": 258,
+  "course": [
+    {
+      "id": "01M8YA8JZSEG3CVFQ74JY20J2Q",
+      "part": 6,
+      "title": "Searcher course 🧭",
+      "archived": false
+    },
+    {
+      "id": "01M8YA8NXS704PD40GE59PK9MV",
+      "part": 8,
+      "title": "Searcher course 🧭",
+      "archived": false
+    },
+    {
+      "id": "01M8YA8YYFW9XAZ408VG3TXPMQ",
+      "part": 12,
+      "title": "Searcher course 🧭",
+      "archived": false
+    },
+    {
+      "id": "01M8YA8VQ1HF8YZVE35H6XHCMG",
+      "part": 10,
+      "title": "Searcher course 🧭",
+      "archived": false
+    },
+    {
+      "id": "01M8YA922293K36HT7TEJS6GVK",
+      "part": 14,
+      "title": "Searcher course 🧭",
+      "archived": false
+    },
+    {
+      "id": "01M8YA8G6PAY9JM9B32EABTN2A",
+      "part": 5,
+      "title": "Searcher course 🧭",
+      "archived": false
+    },
+    {
+      "id": "01M8YA91TGQMV63JXRGS576KM8",
+      "part": 13,
+      "title": "Searcher course 🧭",
+      "archived": false
+    },
+    {
+      "id": "01M8YA8RKHQDR7CCGKTQW7B6WN",
+      "part": 9,
+      "title": "Searcher course 🧭",
+      "archived": false
+    },
+    {
+      "id": "01M8YA8D50Z1JW4H4C3SKV4FYT",
+      "part": 4,
+      "title": "Searcher course 🧭",
+      "archived": false
+    },
+    {
+      "id": "01M8YA834RW17RN8J3GF7E3A8G",
+      "part": 1,
+      "title": "Searcher course 🧭",
+      "archived": false
+    },
+    {
+      "id": "01M8YA8K71F3WBTBT31X79D6D1",
+      "part": 7,
+      "title": "Searcher course 🧭",
+      "archived": false
+    },
+    {
+      "id": "01M8YA89R64K3QBH7QVVQ3GDJQ",
+      "part": 3,
+      "title": "Searcher course 🧭",
+      "archived": false
+    },
+    {
+      "id": "01M8YA8VZY9ZT648Y77ZNCTDAF",
+      "part": 11,
+      "title": "Searcher course 🧭",
+      "archived": false
+    },
+    {
+      "id": "01M8YA866BT3CX4AQKQTNJQJ47",
+      "part": 2,
+      "title": "Searcher course 🧭",
+      "archived": false
+    }
+  ],
+  "reviews": "{\"ts\":\"2026-12-01T16:00:23.442Z\",\"card\":\"01M8RKC80E3WQ4QJEBC7QTRY35\",\"session\":\"01M8S5BMFYTQEE3H2P43GAC7XW\",\"confidence\":1,\"rating\":1,\"elapsed_ms\":7961,\"state_before\":{\"due\":\"2026-02-18T15:42:33.046Z\",\"stability\":2.3065,\"difficulty\":2.11810397,\"elapsed_days\":0,\"scheduled_days\":2,\"reps\":1,\"lapses\":0,\"learning_steps\":0,\"state\":2,\"last_review\":\"2026-02-16T15:42:33.046Z\"},\"state_after\":{\"due\":\"2026-12-02T16:00:23.442Z\",\"stability\":1.2416293,\"difficulty\":7.39450274,\"elapsed_days\":288,\"scheduled_days\":1,\"reps\":2,\"lapses\":1,\"learning_steps\":0,\"state\":2,\"last_review\":\"2026-12-01T16:00:23.442Z\"}}\n{\"ts\":\"2026-12-02T16:00:02.261Z\",\"card\":\"01M8RKC80Q1KAC26BKVJ19HVE4\",\"session\":\"01M8VQQY6DWJHKXHTGZCKKRPMD\",\"confidence\":1,\"rating\":1,\"elapsed_ms\":233,\"state_before\":{\"due\":\"2026-07-06T03:56:02.017Z\",\"stability\":1.2931,\"difficulty\":5.11217071,\"elapsed_days\":0,\"scheduled_days\":1,\"reps\":1,\"lapses\":0,\"learning_steps\":0,\"state\":2,\"last_review\":\"2026-07-05T03:56:02.017Z\"},\"state_after\":{\"due\":\"2026-12-03T16:00:02.261Z\",\"stability\":0.76940798,\"difficulty\":8.37863212,\"elapsed_days\":150,\"scheduled_days\":1,\"reps\":2,\"lapses\":1,\"learning_steps\":0,\"state\":2,\"last_review\":\"2026-12-02T16:00:02.261Z\"}}\n{\"ts\":\"2026-12-03T16:00:02.296Z\",\"card\":\"01M8RKC80DVTDJNDEG7YBT736W\",\"session\":\"01M8YA4N1AFMX7256BA0BDSMW7\",\"confidence\":1,\"rating\":1,\"elapsed_ms\":291,\"state_before\":{\"due\":\"2026-04-06T06:16:38.675Z\",\"stability\":2.3065,\"difficulty\":2.11810397,\"elapsed_days\":0,\"scheduled_days\":2,\"reps\":1,\"lapses\":0,\"learning_steps\":0,\"state\":2,\"last_review\":\"2026-04-04T06:16:38.675Z\"},\"state_after\":{\"due\":\"2026-12-04T16:00:02.296Z\",\"stability\":1.21626957,\"difficulty\":7.39450274,\"elapsed_days\":243,\"scheduled_days\":1,\"reps\":2,\"lapses\":1,\"learning_steps\":0,\"state\":2,\"last_review\":\"2026-12-03T16:00:02.296Z\"}}\n{\"ts\":\"2026-12-04T16:00:02.194Z\",\"card\":\"01M8RKC80Q1KAC26BKVJ19HVE9\",\"session\":\"01M90WHBYJ30FZJXGX4Z14C390\",\"confidence\":1,\"rating\":1,\"elapsed_ms\":560,\"state_before\":{\"due\":\"2026-06-03T12:43:40.105Z\",\"stability\":1.74795697,\"difficulty\":8.79895532,\"elapsed_days\":12,\"scheduled_days\":1,\"reps\":4,\"lapses\":1,\"learning_steps\":0,\"state\":2,\"last_review\":\"2026-06-02T12:43:40.105Z\"},\"state_after\":{\"due\":\"2026-12-05T16:00:02.194Z\",\"stability\":0.9188083,\"difficulty\":9.59045315,\"elapsed_days\":185,\"scheduled_days\":1,\"reps\":5,\"lapses\":2,\"learning_steps\":0,\"state\":2,\"last_review\":\"2026-12-04T16:00:02.194Z\"}}\n",
+  "sessions": "{\"type\":\"start\",\"id\":\"01M8S5BMFYTQEE3H2P43GAC7XW\",\"ts\":\"2026-12-01T16:00:14.846Z\"}\n{\"type\":\"end\",\"id\":\"01M8S5BMFYTQEE3H2P43GAC7XW\",\"ts\":\"2026-12-01T16:00:23.671Z\",\"reviews\":1,\"kept\":0,\"rescued\":0,\"cut\":[]}\n{\"type\":\"start\",\"id\":\"01M8VQQY6DWJHKXHTGZCKKRPMD\",\"ts\":\"2026-12-02T16:00:01.229Z\"}\n{\"type\":\"end\",\"id\":\"01M8VQQY6DWJHKXHTGZCKKRPMD\",\"ts\":\"2026-12-02T16:00:02.411Z\",\"reviews\":1,\"kept\":0,\"rescued\":0,\"cut\":[]}\n{\"type\":\"start\",\"id\":\"01M8YA4N1AFMX7256BA0BDSMW7\",\"ts\":\"2026-12-03T16:00:01.066Z\"}\n{\"type\":\"end\",\"id\":\"01M8YA4N1AFMX7256BA0BDSMW7\",\"ts\":\"2026-12-03T16:00:02.527Z\",\"reviews\":1,\"kept\":0,\"rescued\":0,\"cut\":[]}\n{\"type\":\"start\",\"id\":\"01M90WHBYJ30FZJXGX4Z14C390\",\"ts\":\"2026-12-04T16:00:00.978Z\"}\n{\"type\":\"end\",\"id\":\"01M90WHBYJ30FZJXGX4Z14C390\",\"ts\":\"2026-12-04T16:00:02.413Z\",\"reviews\":1,\"kept\":0,\"rescued\":0,\"cut\":[]}\n"
+}

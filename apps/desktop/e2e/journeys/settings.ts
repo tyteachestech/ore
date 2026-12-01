@@ -598,3 +598,37 @@ journey("Settings: words typed in When you review while an earlier save is still
     await ore("goal", "--plan", was.plan);
   }
 });
+
+journey("Settings: while the saved settings are being read it says so, and a read that fails offers Try again in place (real-use round 11)", async (page) => {
+  type Hooks = { __ORE_SLOW?: Record<string, number>; __ORE_FAIL?: Record<string, string> };
+  try {
+    await page.evaluate(() => ((window as unknown as Hooks).__ORE_SLOW = { settings: 2500 }));
+    await page.keyboard.press("Meta+Comma");
+    const settings = page.getByRole("dialog", { name: "Settings" });
+    await settings.getByRole("tab", { name: "Review" }).click();
+    // Half of Review (the device's own switches) shows at once: the rest is said to be on its way.
+    await settings.getByText("Loading your settings").waitFor({ timeout: 2000 });
+    await settings.getByText("Minutes a day").first().waitFor({ timeout: 12000 });
+    if (await settings.getByText("Loading your settings").count()) throw new Error("it still says loading with the settings shown");
+    await page.keyboard.press("Escape");
+    await page.evaluate(() => {
+      (window as unknown as Hooks).__ORE_SLOW = {};
+      (window as unknown as Hooks).__ORE_FAIL = { settings: "Test: library unavailable" };
+    });
+    await page.keyboard.press("Meta+Comma");
+    await settings.getByText("Test: library unavailable").waitFor({ timeout: 4000 });
+    await page.evaluate(() => ((window as unknown as Hooks).__ORE_FAIL = {}));
+    const again = settings.getByRole("button", { name: "Try again" });
+    await again.focus();
+    await page.keyboard.press("Enter");
+    await settings.getByText("Minutes a day").first().waitFor({ timeout: 8000 });
+    if (await settings.getByText("Test: library unavailable").count()) throw new Error("the error stays after the settings were read");
+    if (!(await settings.evaluate((el) => el.contains(document.activeElement)))) throw new Error("focus left Settings when Try again went away");
+  } finally {
+    await page.evaluate(() => {
+      (window as unknown as Hooks).__ORE_SLOW = {};
+      (window as unknown as Hooks).__ORE_FAIL = {};
+    });
+    await page.keyboard.press("Escape");
+  }
+});

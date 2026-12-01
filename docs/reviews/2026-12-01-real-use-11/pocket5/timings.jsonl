@@ -1,0 +1,137 @@
+{"day":1,"name":"Start review","ms":44}
+{"day":1,"name":"Check","ms":31}
+{"day":1,"name":"Good","ms":66}
+{"day":1,"name":"Check","ms":38}
+{"day":1,"name":"Good","ms":54}
+{"day":1,"name":"Explain Check to manual marks","ms":55}
+{"day":1,"name":"Names fluency or familiarity. Mark as got","ms":27}
+{"day":1,"name":"Links it to misjudging what they know. Mark as got","ms":45}
+{"day":1,"name":"Good","ms":66}
+{"day":1,"name":"Check","ms":41}
+{"day":1,"name":"Good","ms":57}
+{"day":1,"name":"Check","ms":39}
+{"day":1,"name":"Hard","ms":96}
+{"day":1,"name":"Done","ms":70}
+{"day":1,"name":"Add a source","ms":49}
+{"day":1,"name":"Paste Add to reader","ms":140}
+{"day":1,"name":"Key point","ms":45}
+{"day":1,"name":"Finish","ms":45}
+{"day":1,"name":"Continue","ms":39}
+{"day":1,"name":"Done","ms":22}
+{"day":2,"name":"Next-day reload","ms":217}
+{"day":2,"name":"Start review","ms":267}
+{"day":2,"name":"Not yet","ms":55}
+{"day":2,"name":"Check","ms":38}
+{"day":2,"name":"Hard","ms":59}
+{"day":2,"name":"Check","ms":38}
+{"day":2,"name":"Hard","ms":78}
+{"day":2,"name":"Done","ms":54}
+{"day":2,"name":"Open menu","ms":41}
+{"day":2,"name":"Sources","ms":401}
+{"day":2,"name":"Select","ms":357}
+{"day":2,"name":"Bulk Mark done to Undo","ms":32}
+{"day":2,"name":"Undo","ms":33}
+{"day":2,"name":"Select","ms":28}
+{"day":2,"name":"Skills","ms":262}
+{"day":2,"name":"Bulk file under Teaching","ms":32}
+{"day":2,"name":"Select","ms":23}
+{"day":2,"name":"Skills","ms":232}
+{"day":2,"name":"Select","ms":25}
+{"day":2,"name":"Skills","ms":227}
+{"day":2,"name":"Select","ms":32}
+{"day":2,"name":"Bulk archive to Undo","ms":252}
+{"day":2,"name":"Undo","ms":32}
+{"day":2,"name":"Source actions","ms":379}
+{"day":2,"name":"Back","ms":234}
+{"day":2,"name":"Add a source","ms":355}
+{"day":2,"name":"Add","ms":388}
+{"day":2,"name":"Playlist Add response","ms":1593}
+{"day":3,"name":"Next-day reload","ms":182}
+{"day":3,"name":"Open menu","ms":38}
+{"day":3,"name":"Today","ms":464}
+{"day":3,"name":"Start review","ms":56}
+{"day":3,"name":"Not yet","ms":45}
+{"day":3,"name":"Check","ms":43}
+{"day":3,"name":"Hard","ms":68}
+{"day":3,"name":"Check","ms":42}
+{"day":3,"name":"Hard","ms":58}
+{"day":3,"name":"Check","ms":40}
+{"day":3,"name":"Hard","ms":83}
+{"day":3,"name":"Done","ms":44}
+{"day":3,"name":"Open menu","ms":35}
+{"day":3,"name":"Sources","ms":31}
+{"day":3,"name":"Select","ms":22}
+{"day":3,"name":"Mark done","ms":246}
+{"day":3,"name":"Undo","ms":40}
+{"day":3,"name":"1 collected","ms":35}
+{"day":3,"name":"Source","ms":46}
+{"day":3,"name":"Note","ms":371}
+{"day":3,"name":"Source","ms":46}
+{"day":3,"name":"Back","ms":47}
+{"day":4,"name":"Next-day reload","ms":247}
+{"day":4,"name":"Open menu","ms":54}
+{"day":4,"name":"Back","ms":21}
+{"day":4,"name":"Today","ms":59}
+{"day":4,"name":"Start review","ms":57}
+{"day":4,"name":"Not yet","ms":35}
+{"day":4,"name":"Check","ms":43}
+{"day":4,"name":"Good","ms":82}
+{"day":4,"name":"Done","ms":51}
+{"day":4,"name":"Add a source","ms":47}
+{"day":4,"name":"Add Offline practice plan to reader","ms":451}
+{"day":4,"name":"Finish","ms":40}
+{"day":4,"name":"Continue","ms":39}
+{"day":4,"name":"Done","ms":51}
+{"day":4,"name":"Open menu","ms":277}
+{"day":4,"name":"Sources","ms":353}
+{"day":4,"name":"Select","ms":43}
+{"day":4,"name":"Mark done","ms":237}
+{"day":4,"name":"Undo","ms":48}
+{"day":4,"name":"Select","ms":29}
+{"day":4,"name":"Skills","ms":227}
+{"day":4,"name":"Undo","ms":36}
+{"day":4,"name":"Select","ms":31}
+{"day":4,"name":"Open menu","ms":42}
+{"day":4,"name":"Select","ms":29}
+{"day":4,"name":"Restore","ms":31}
+{"day":4,"name":"Undo","ms":31}
+{"day":4,"name":"Select","ms":28}
+{"day":4,"name":"Restore","ms":236}
+{"day":4,"name":"Open menu","ms":29}
+{"day":4,"name":"Add a source","ms":44}
+{"day":4,"name":"Add","ms":394}
+{"day":4,"name":"Offline URL to Mac fallback","ms":421}
+{"day":5,"name":"Next-day reload","ms":373}
+{"day":5,"name":"Open menu","ms":25}
+{"day":5,"name":"Today","ms":391}
+{"day":5,"name":"Start review","ms":56}
+{"day":5,"name":"Not yet","ms":47}
+{"day":5,"name":"Check","ms":43}
+{"day":5,"name":"Good","ms":72}
+{"day":5,"name":"Done","ms":66}
+{"day":5,"name":"Reconnect reload to imported row","ms":610}
+{"day":5,"name":"Back","ms":41}
+{"day":5,"name":"Open menu","ms":33}
+{"day":5,"name":"Sources","ms":365}
+{"day":5,"name":"Open menu","ms":33}
+{"day":5,"name":"Undo","ms":56}
+{"day":5,"name":"Open menu","ms":39}
+{"day":5,"name":"Undo","ms":50}
+{"day":5,"name":"Open menu","ms":25}
+{"day":5,"name":"Undo","ms":61}
+{"day":5,"name":"Open menu","ms":25}
+{"day":5,"name":"Sources","ms":354}
+{"day":5,"name":"Select","ms":23}
+{"day":5,"name":"To read","ms":31}
+{"day":5,"name":"Undo","ms":45}
+{"day":5,"name":"Bulk To read then Undo","ms":77}
+{"day":5,"name":"Open menu","ms":44}
+{"day":5,"name":"Undo","ms":69}
+{"day":5,"name":"Note","ms":38}
+{"day":5,"name":"Source","ms":41}
+{"day":5,"name":"Back","ms":27}
+{"day":5,"name":"Source actions","ms":24}
+{"day":5,"name":"Review this source","ms":381}
+{"day":5,"name":"Back","ms":22}
+{"day":5,"name":"Open menu","ms":31}
+{"day":5,"name":"Today","ms":416}

@@ -1,7 +1,7 @@
 import { InputRule, undoInputRule } from "@milkdown/kit/prose/inputrules";
 import { keydownHandler, keymap } from "@milkdown/kit/prose/keymap";
 import { lift, setBlockType } from "@milkdown/kit/prose/commands";
-import type { ResolvedPos } from "@milkdown/kit/prose/model";
+import { Fragment, Slice, type Node as PMNode, type ResolvedPos } from "@milkdown/kit/prose/model";
 import { splitListItem } from "@milkdown/kit/prose/schema-list";
 import { type Command, type EditorState, NodeSelection, Plugin, TextSelection } from "@milkdown/kit/prose/state";
 import { Decoration, DecorationSet } from "@milkdown/kit/prose/view";
@@ -394,8 +394,15 @@ export const pastePlain = $prose(
   () =>
     new Plugin({
       props: {
-        handlePaste: (view, e) => {
+        handlePaste: (view, e, pasted) => {
           const text = e.clipboardData?.getData("text/plain") ?? "";
+          const html = e.clipboardData?.getData("text/html") ?? "";
+          // Copied cells keep the tables' own paste.
+          const flat = html && !/<(?:table|tr|td|th)\b/i.test(html) ? oneLine(view.state, pasted) : null;
+          if (flat) {
+            view.dispatch(view.state.tr.replaceSelection(flat).scrollIntoView());
+            return true;
+          }
           const { schema, selection } = view.state;
           if (!/[\t\r\n]/.test(text) || e.clipboardData?.getData("text/html") || e.clipboardData?.getData("vscode-editor-data") || selection.$from.parent.type.spec.code) return false;
           const lines = linesOf(text);
@@ -420,6 +427,24 @@ export const pastePlain = $prose(
       },
     }),
 );
+
+/** Formatted blocks pasted at a caret in a table cell (two paragraphs, a list): the tables' paste laid them over
+ *  that cell and the ones after it, words and all (real-use round 11). They go in on the cell's one line, formatting
+ *  kept. Null for one run of text, which the editor pastes itself. (The slice was parsed for a cell, so each
+ *  paragraph already sits in a cell of its own.) */
+function oneLine({ schema, selection }: EditorState, slice: Slice): Slice | null {
+  if (!selection.empty || !inTable(selection.$from)) return null;
+  const runs: PMNode[][] = [];
+  slice.content.descendants((n) => {
+    if (!n.isTextblock) return true;
+    const run: PMNode[] = [];
+    n.forEach((c) => void run.push(c.type.name === "hardbreak" ? schema.text(" ") : c));
+    if (run.length) runs.push(run);
+    return false;
+  });
+  if (runs.length < 2) return null;
+  return new Slice(Fragment.from(schema.nodes.paragraph!.create(null, runs.flatMap((r, i) => (i ? [schema.text(" "), ...r] : r)))), 1, 1);
+}
 
 const inTable = ($p: ResolvedPos) => {
   for (let d = $p.depth; d > 0; d--) if ($p.node(d).type.name === "table") return true;

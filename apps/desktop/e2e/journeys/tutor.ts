@@ -811,7 +811,20 @@ journey("tutor chats: every chat is saved and listed by day under its name; Find
     await chats.click();
     await list.locator("[cmdk-item]", { hasText: "Interleaving" }).click();
     await tutor.getByText("Mixing topics helps you choose.").waitFor();
+    // ⌘Z pressed while the delete is still being written waits for it and takes it back: it was dropped, and the
+    // chat stayed deleted (real-use round 11).
+    const saved = async () => ((await fetch(`http://localhost:${BRIDGE}/ore`, { method: "POST", body: JSON.stringify({ args: ["chat"] }) }).then((x) => x.json())) as { title: string }[]).some((c) => c.title === "Interleaving");
+    await chats.click();
+    await list.locator("[cmdk-item]", { hasText: "Interleaving" }).hover();
+    await page.evaluate(() => void ((window as unknown as { __ORE_SLOW?: object }).__ORE_SLOW = { chat: 1500 }));
+    await list.getByRole("button", { name: "Delete “Interleaving”" }).click();
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Meta+z");
+    await page.locator(".toast", { hasText: "Chat deleted" }).waitFor();
+    await page.evaluate(() => void ((window as unknown as { __ORE_SLOW?: object }).__ORE_SLOW = {}));
+    await until("the early ⌘Z brought the chat back once its delete landed", saved, 6000);
   } finally {
+    await page.evaluate(() => void ((window as unknown as { __ORE_SLOW?: object }).__ORE_SLOW = {}));
     await page.unroute(/\/ore$/);
   }
   await page.keyboard.press("Meta+j");

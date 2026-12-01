@@ -1,0 +1,6 @@
+const fs=require('fs'),path=require('path');const root=path.resolve(__dirname,'../libs/tutor');
+const readLines=d=>fs.readdirSync(root+'/'+d).filter(n=>n.endsWith('.jsonl')).flatMap(n=>fs.readFileSync(root+'/'+d+'/'+n,'utf8').trim().split('\n').filter(Boolean).map(x=>JSON.parse(x)));
+const rev=readLines('reviews').filter(r=>r.ts>='2026-12-01T16:00:00Z');const sess=readLines('sessions').filter(r=>r.ts>='2026-12-01T16:00:00Z');
+const days={};for(const r of rev){const d=new Date(r.ts).toLocaleDateString('en-CA',{timeZone:'America/Los_Angeles'});const a=days[d]??={ratings:[],active_ms:0};a.ratings.push({card:r.card,rating:r.rating,ts:r.ts,due:r.state_after?.due,elapsed_ms:r.elapsed_ms});a.active_ms+=Math.min(r.elapsed_ms??0,180000);}
+const chats=fs.existsSync(root+'/chats')?fs.readdirSync(root+'/chats').filter(n=>n.endsWith('.json')).map(n=>{let j=JSON.parse(fs.readFileSync(root+'/chats/'+n));return {id:j.id,title:j.title,created:j.created,updated:j.updated,turns:j.turns.map(t=>({id:t.id,message:t.message,selected:t.selected,kept:t.kept,stepsShown:t.stepsShown,ai:t.ai,citations:t.citations,error:t.error,reply:t.reply}))}}):[];
+const result={days,sessions:sess,chats};fs.writeFileSync(__dirname+'/audit.json',JSON.stringify(result,null,2));console.log(JSON.stringify({days,sessions:sess,chats:chats.map(c=>({id:c.id,title:c.title,turns:c.turns.length}))},null,2));

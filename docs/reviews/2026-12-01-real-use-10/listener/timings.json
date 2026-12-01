@@ -1,0 +1,123 @@
+[
+  {
+    "day": 1,
+    "label": "Start review",
+    "ms": 66
+  },
+  {
+    "day": 1,
+    "label": "seed Play feedback",
+    "ms": 35
+  },
+  {
+    "day": 1,
+    "label": "Add chaptered.mp3",
+    "ms": 1306
+  },
+  {
+    "day": 1,
+    "label": "Add watch?v=5MgBikgcWnY",
+    "ms": 4829
+  },
+  {
+    "day": 1,
+    "label": "Add probability-puzzle",
+    "ms": 53693
+  },
+  {
+    "day": 1,
+    "label": "podcast Find neutron",
+    "ms": 7013,
+    "invalid": "waited for nonexistent .find selector; exclude"
+  },
+  {
+    "day": 1,
+    "label": "Add listener-book.md",
+    "ms": 812
+  },
+  {
+    "day": 1,
+    "label": "attach two-part audiobook",
+    "ms": 1319
+  },
+  {
+    "day": 1,
+    "label": "phone Play feedback",
+    "ms": 379
+  },
+  {
+    "day": 1,
+    "label": "audio Finish question 2 check",
+    "ms": 7861
+  },
+  {
+    "day": 2,
+    "label": "day reload",
+    "ms": 110
+  },
+  {
+    "day": 2,
+    "label": "D2 confidence choice to answer reveal",
+    "ms": 324
+  },
+  {
+    "day": 2,
+    "label": "D2 Open in source",
+    "ms": 240
+  },
+  {
+    "day": 2,
+    "label": "phone Find gap",
+    "ms": 29
+  },
+  {
+    "day": 2,
+    "label": "phone highlight Play from here",
+    "ms": 56
+  },
+  {
+    "day": 2,
+    "label": "phone YouTube queued",
+    "ms": 427
+  },
+  {
+    "day": 2,
+    "label": "podcast highlight Play from here",
+    "ms": 252
+  },
+  {
+    "day": 3,
+    "label": "day reload",
+    "ms": 95
+  },
+  {
+    "day": 3,
+    "label": "D3 Explain full grading",
+    "ms": 12715
+  },
+  {
+    "day": 3,
+    "label": "phone Fact check",
+    "ms": 46
+  },
+  {
+    "day": 4,
+    "label": "day reload",
+    "ms": 89
+  },
+  {
+    "day": 4,
+    "label": "D4 Check before confidence",
+    "ms": 32
+  },
+  {
+    "day": 4,
+    "label": "D4 grading after confidence",
+    "ms": 13207
+  },
+  {
+    "day": 4,
+    "label": "video Find frustration",
+    "ms": 33
+  }
+]

@@ -3148,6 +3148,19 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     clearTimeout(scrollTimer.current);
     savePlace.current();
   }, [p.id]);
+  // The app itself going away inside that wait (a quit, a reload, the iPhone app put away) runs no cleanup: the
+  // place is saved as the page hides, or a jump made a moment before is forgotten (real-use round 11).
+  useEffect(() => {
+    const flush = () => {
+      if (!scrollTimer.current) return;
+      clearTimeout(scrollTimer.current);
+      savePlace.current();
+    };
+    const hidden = () => document.visibilityState === "hidden" && flush();
+    addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", hidden);
+    return () => (removeEventListener("pagehide", flush), document.removeEventListener("visibilitychange", hidden));
+  }, []);
 
   // A press anywhere off the popup closes it and keeps the highlight (Notion, Readwise Reader): in the
   // margins beside the text and around the page too, not only on the page (whose press closes it below).

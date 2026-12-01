@@ -1,0 +1,22 @@
+const {webkit}=require('playwright');
+const fs=require('fs'); const {performance}=require('perf_hooks');
+const out=__dirname; let day=1;
+(async()=>{
+ const browser=await webkit.connect('ws://[::1]:1760/');
+ const context=await browser.newContext({viewport:{width:1280,height:800},deviceScaleFactor:2,hasTouch:true,isMobile:true,colorScheme:'dark',timezoneId:'America/Los_Angeles'});
+ const page=await context.newPage();
+ await page.addInitScript('window.__ORE_BRIDGE=1771');
+ await page.addInitScript({path:process.cwd()+'/apps/desktop/scripts/mock/tauri.js'});
+ await page.clock.setSystemTime(new Date('2026-12-01T08:00:00-08:00'));
+ await page.goto('http://localhost:1770/');
+ const logs=[]; const timings=[];
+ const log=(step,msg)=>{fs.appendFileSync(out+'/log.md',`- Day ${day} · ${step} · ${msg}\n`);};
+ const shot=async name=>page.screenshot({path:out+'/'+name+'.png'});
+ const snap=async(p=page)=>console.log((await p.locator('body').innerText()).slice(0,14500));
+ const time=async(label,fn)=>{let t=performance.now();let result=await fn();let ms=Math.round(performance.now()-t);timings.push({day,label,ms});fs.writeFileSync(out+'/timings.json',JSON.stringify(timings,null,2));console.log(label,ms+'ms');return result;};
+ const next=async(n)=>{day=n;await page.clock.setSystemTime(new Date(`2026-12-0${n}T08:00:00-08:00`));await time('day reload',()=>page.reload());};
+ const repl=require('repl').start({prompt:'listener> ',useGlobal:true});
+ Object.assign(repl.context,{browser,context,page,fs,out,snap,shot,time,log,next,timings});
+ repl.on('exit',async()=>{await context.close();await browser.close();process.exit(0)});
+ await snap();
+})();

@@ -1,0 +1,266 @@
+{
+  "day": 4,
+  "sources": [
+    {
+      "folder": "items/2026/release-sqlite-utils-4-2-2-01M8S5DY87RKPQDNQW41CB5JR4",
+      "metadata": {
+        "id": "01M8S5DY87RKPQDNQW41CB5JR4",
+        "title": "\"Release: sqlite-utils 4.2.2\"",
+        "status": "reading",
+        "published": "2026-11-29T22:28:22.000Z",
+        "captured_at": "2026-12-01T16:01:30.375Z",
+        "feed_preview": null
+      },
+      "note": "Check sqlite-utils when maintaining local learning databases."
+    },
+    {
+      "folder": "items/2026/the-story-spine-01M8RHE2A7GX1HWFDB1RDSKB39",
+      "metadata": {
+        "id": "01M8RHE2A7GX1HWFDB1RDSKB39",
+        "title": "The Story Spine",
+        "status": "done",
+        "published": null,
+        "captured_at": "2026-12-01T10:12:03.015Z",
+        "feed_preview": null
+      },
+      "note": null
+    },
+    {
+      "folder": "items/2026/lecture-4-the-testing-effect-01M8RHE2MR4AXHN313JRMZ66M5",
+      "metadata": {
+        "id": "01M8RHE2MR4AXHN313JRMZ66M5",
+        "title": "Lecture 4 the testing effect",
+        "status": "inbox",
+        "published": null,
+        "captured_at": "2026-12-01T10:12:03.352Z",
+        "feed_preview": null
+      },
+      "note": null
+    },
+    {
+      "folder": "items/2026/the-testing-effect-why-retrieval-beats-rereading-01M8RHE2A41KK5KBV2TJBHTQ78",
+      "metadata": {
+        "id": "01M8RHE2A41KK5KBV2TJBHTQ78",
+        "title": "\"The Testing Effect: Why Retrieval Beats Rereading\"",
+        "status": "reading",
+        "published": null,
+        "captured_at": "2026-12-01T10:12:03.012Z",
+        "feed_preview": null
+      },
+      "note": "## Big idea\n\nTesting is a learning event, not just a measurement. The benefit only shows after a delay.\n\n- Effortful > easy\n- Confidence + correction = hypercorrection\n"
+    },
+    {
+      "folder": "items/2026/notes-on-spaced-repetition-scheduling-fsrs-01M8RHE2A9A9M9S9TMX3P3V2T5",
+      "metadata": {
+        "id": "01M8RHE2A9A9M9S9TMX3P3V2T5",
+        "title": "Notes on spaced repetition scheduling (FSRS)",
+        "status": "done",
+        "published": null,
+        "captured_at": "2026-12-01T10:12:03.017Z",
+        "feed_preview": null
+      },
+      "note": null
+    },
+    {
+      "folder": "items/2026/the-organizational-ai-gap-01M8YA5EMVMYQFM8YFYXVX6PF6",
+      "metadata": {
+        "id": "01M8YA5EMVMYQFM8YFYXVX6PF6",
+        "title": "The Organizational AI Gap",
+        "status": "inbox",
+        "published": "2026-11-30T22:03:20+00:00",
+        "captured_at": "2026-12-03T16:00:27.291Z",
+        "feed_preview": null
+      },
+      "note": "Individual AI gains need workflows and shared organizational practices to translate into team gains."
+    },
+    {
+      "folder": "items/2026/a-very-long-title-about-the-neuroscience-of-habit-formation-01M8RHE2A8BGHCD0XEVTVX91Z6",
+      "metadata": {
+        "id": "01M8RHE2A8BGHCD0XEVTVX91Z6",
+        "title": "A very long title about the neuroscience of habit formation and why cue-routine-reward loops are harder to break than to build",
+        "status": "inbox",
+        "published": null,
+        "captured_at": "2026-12-01T10:12:03.016Z",
+        "feed_preview": null
+      },
+      "note": null
+    },
+    {
+      "folder": "items/2026/building-effective-agents-01M8RHE2A6E40R8WY7QV1CFVMZ",
+      "metadata": {
+        "id": "01M8RHE2A6E40R8WY7QV1CFVMZ",
+        "title": "Building Effective Agents",
+        "status": "inbox",
+        "published": "2024-12-19",
+        "captured_at": "2026-12-01T10:12:03.014Z",
+        "feed_preview": null
+      },
+      "note": null
+    },
+    {
+      "folder": "items/2026/learning-a-few-things-about-running-sqlite-01M90WJ28K59J0NKCK4T7V2AFR",
+      "metadata": {
+        "id": "01M90WJ28K59J0NKCK4T7V2AFR",
+        "title": "Learning a few things about running SQLite",
+        "status": "inbox",
+        "published": "2026-07-17T00:00:00",
+        "captured_at": "2026-12-04T16:00:23.827Z",
+        "feed_preview": null
+      },
+      "note": null
+    },
+    {
+      "folder": "items/2026/tool-week-progress-01M8VQRAJCPTKNRFXWC2CYFM74",
+      "metadata": {
+        "id": "01M8VQRAJCPTKNRFXWC2CYFM74",
+        "title": "\"Tool: Week Progress\"",
+        "status": "inbox",
+        "published": "2026-11-30T19:57:27.000Z",
+        "captured_at": "2026-12-02T16:00:13.900Z",
+        "feed_preview": null
+      },
+      "note": "Compare quota used against the fraction of a week elapsed."
+    }
+  ],
+  "reviews": [
+    {
+      "ts": "2026-12-02T16:02:55.493Z",
+      "card": "01M8RHE3B4V77SQ20088G1P13Q",
+      "session": "01M8VQSX93XT02NGJF5Z911FE8",
+      "confidence": 3,
+      "answer": "High-confidence errors are often corrected more effectively after feedback than low-confidence errors.",
+      "ai_rating": 3,
+      "ai": {
+        "vendor": "codex",
+        "model": "gpt-6.2-sol",
+        "prompt_version": "grade@4"
+      },
+      "rating": 3,
+      "elapsed_ms": 109015,
+      "state_before": {
+        "due": "2026-11-26T10:12:04.072Z",
+        "stability": 3.19991987,
+        "difficulty": 9.10220451,
+        "elapsed_days": 1,
+        "scheduled_days": 3,
+        "reps": 8,
+        "lapses": 2,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-11-23T10:12:04.072Z"
+      },
+      "state_after": {
+        "due": "2026-12-08T16:02:55.493Z",
+        "stability": 8.35030824,
+        "difficulty": 9.08833067,
+        "elapsed_days": 9,
+        "scheduled_days": 6,
+        "reps": 9,
+        "lapses": 2,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-02T16:02:55.493Z"
+      }
+    }
+  ],
+  "sessions": [
+    {
+      "type": "start",
+      "id": "01M8VQSX93XT02NGJF5Z911FE8",
+      "ts": "2026-12-02T16:01:05.827Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8VQSX93XT02NGJF5Z911FE8",
+      "ts": "2026-12-02T16:02:55.894Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 1,
+      "cut": [],
+      "depth_days": 5,
+      "longest_days": 9,
+      "kept_skills": [
+        {
+          "skill": "learning",
+          "n": 1
+        }
+      ]
+    }
+  ],
+  "feed_marks": {
+    "later.tys-mac.jsonl": [
+      {
+        "url": "https://simonwillison.net/2026/Nov/30/week-progress/",
+        "at": "2026-12-02T16:00:22.529Z",
+        "off": true
+      },
+      {
+        "url": "https://www.oneusefulthing.org/p/the-organizational-ai-gap",
+        "at": "2026-12-03T16:00:27.945Z",
+        "off": true
+      },
+      {
+        "url": "https://simonwillison.net/2026/Nov/29/lennys-podcast/",
+        "at": "2026-12-03T16:00:26.563Z",
+        "post": {
+          "url": "https://simonwillison.net/2026/Nov/29/lennys-podcast/",
+          "title": "Lenny's Podcast: Coding is solved\u2014now what do we do? - Simon Willison",
+          "published": "2026-11-29T23:58:09.000Z",
+          "feed": "https://simonwillison.net/atom/everything/",
+          "feed_title": "Simon Willison's Weblog"
+        }
+      }
+    ],
+    "read.tys-mac.jsonl": [
+      {
+        "url": "https://simonwillison.net/2026/Nov/29/sqlite-utils/",
+        "at": "2026-12-01T16:01:30.396Z"
+      },
+      {
+        "url": "https://simonwillison.net/2026/Nov/30/week-progress/",
+        "at": "2026-12-02T16:00:13.921Z"
+      },
+      {
+        "url": "https://www.oneusefulthing.org/p/the-organizational-ai-gap",
+        "at": "2026-12-03T16:00:27.389Z"
+      },
+      {
+        "url": "https://jvns.ca/blog/2026/09/27/replacing-the-old-battery-on-rechargeable-bike-lights/",
+        "at": "2026-12-04T16:00:14.433Z",
+        "unread": true
+      },
+      {
+        "url": "https://jvns.ca/blog/2026/07/17/learning-about-running-sqlite/",
+        "at": "2026-12-04T16:00:23.841Z"
+      }
+    ]
+  },
+  "subscriptions": "feeds:\n  - url: https://simonwillison.net/atom/everything/\n    title: Simon Willison's Weblog\n    site: http://simonwillison.net/\n    skills: []\n    mute:\n      - Quoting\n    followed_at: 2026-12-01T16:01:06.016Z\n  - url: https://www.oneusefulthing.org/feed\n    title: Useful AI\n    site: https://www.oneusefulthing.org/\n    skills: []\n    followed_at: 2026-12-01T16:01:13.277Z\n  - url: https://www.youtube.com/feeds/videos.xml?channel_id=UC9-y-6csu5WGm29I7JiwpnA\n    title: Computing videos\n    site: https://www.youtube.com/channel/UC9-y-6csu5WGm29I7JiwpnA\n    skills: []\n    followed_at: 2026-12-01T16:01:13.277Z\n  - url: https://changelog.com/podcast/feed\n    title: Software conversations\n    site: https://changelog.com/podcast\n    skills: []\n    followed_at: 2026-12-01T16:01:13.277Z\n  - url: https://jvns.ca/atom.xml\n    title: Julia Evans\n    site: https://jvns.ca/\n    skills: []\n    followed_at: 2026-12-04T16:00:13.392Z\n",
+  "cache": {
+    "https://jvns.ca/atom.xml": {
+      "checked_at": "2026-12-04T16:00:13.450Z",
+      "n": 5,
+      "newest": "2026-09-27T00:00:00.000Z"
+    },
+    "https://simonwillison.net/atom/everything/": {
+      "checked_at": "2026-12-04T16:00:03.199Z",
+      "n": 26,
+      "newest": "2026-11-30T19:57:27.000Z"
+    },
+    "https://www.oneusefulthing.org/feed": {
+      "checked_at": "2026-12-04T16:00:03.199Z",
+      "n": 5,
+      "newest": "2026-11-30T22:03:20.000Z"
+    },
+    "https://www.youtube.com/feeds/videos.xml?channel_id=UC9-y-6csu5WGm29I7JiwpnA": {
+      "checked_at": "2026-12-04T16:00:03.199Z",
+      "n": 5,
+      "newest": "2026-11-24T19:07:58.000Z"
+    },
+    "https://changelog.com/podcast/feed": {
+      "checked_at": "2026-12-04T16:00:03.199Z",
+      "n": 5,
+      "newest": "2026-11-24T20:00:00.000Z"
+    }
+  }
+}

@@ -1,0 +1,15 @@
+globalThis.scenePath=root+'/codex-out/libs/diagrammer/skills/learning/diagrams/learning-cycle.excalidraw';
+globalThis.readScene=()=>JSON.parse(fs.readFileSync(scenePath,'utf8'));
+globalThis.labels=()=>readScene().elements.filter(e=>e.type==='text').map(e=>e.text);
+globalThis.addText=async(q,text,x,y)=>{await q.getByRole('button',{name:'Text',exact:true}).click();await q.mouse.click(x,y);await q.keyboard.type(text);await q.keyboard.press('Escape');};
+globalThis.p2=await context.newPage();await p2.addInitScript('window.__ORE_BRIDGE = 1774');await p2.addInitScript({path:root+'/apps/desktop/scripts/mock/tauri.js'});await p2.clock.setSystemTime(new Date(await p.evaluate(()=>Date.now())));await p2.goto('http://localhost:1773/');p2.setDefaultTimeout(6000);
+await p.locator('.note-diagram').click();await p.locator('.draw-tool[aria-label=Box]').waitFor();
+await p2.getByRole('button',{name:'Learning',exact:true}).first().click();
+if(await p2.locator('.note-diagram').count()===0)await p2.getByText('Your note',{exact:true}).click();
+await p2.locator('.note-diagram').click();await p2.locator('.draw-tool[aria-label=Box]').waitFor();
+await addText(p,'First window: spaced tomorrow',300,675);await p.waitForTimeout(1600);
+console.log('after A',labels());fs.appendFileSync(out+'/concurrent.jsonl',JSON.stringify({round:1,after:'A',labels:labels()})+'\n');
+await addText(p2,'Second window: explain to a friend',700,675);await p2.waitForTimeout(1600);
+console.log('after B',labels());fs.appendFileSync(out+'/concurrent.jsonl',JSON.stringify({round:1,after:'B',labels:labels()})+'\n');
+await shot('d2-window-a-unsaved-loss',p);await shot('d2-window-b-overwrite',p2);
+log('6 Read | Two windows of learning-cycle: first added spaced tomorrow, second added explain to a friend. After each 1.6 s save settling, disk kept only the second addition; first window still showed its missing addition without a conflict warning (1/1 so far).');

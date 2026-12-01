@@ -1,0 +1,63 @@
+# Tutor friction log — December 1–4, 2026
+
+Each timed line uses Node performance.now(). Day 1 reply timings stop when Stop disappears; later reply timings also wait for the animated text to finish. Brief automation setup/selector errors are not product waits. These are compressed learning visits, not four full-length human sessions.
+
+- Day 1 | Open | launch to Home | 955 ms.
+- Day 1 | Open | launch to Home | 401 ms.
+- Day 1 | Review | chosen topics to first question | 1344 ms.
+- Day 1 | Read / tutor | sent hint before answer
+- Day 1 | Read / tutor | hint reply available (Stop gone): 12634 ms; visible working state.
+- Day 1 | Read | hint source citation | 49 ms.
+- Day 1 | Read / tutor | show answer reply available (Stop gone): 15921 ms; visible working state.
+- Day 1 | Read | keep tutor exercise | 24 ms.
+- Day 1 | Read | answer citation 1 | 42 ms.
+- Day 1 | Read | answer citation 2 | 37 ms.
+- Day 1 | Read / organise chat | Tried to rename Arctic chat; row menu offers only Delete chat. Read code/known F321 to learn renaming is intentionally absent (D172); not a new finding.
+- Day 2 | Read | Yesterday’s Arctic chat reopened with both turns, all three worked steps and kept exercise.
+- Day 2 | Read / tutor | sent math code table (source context; selection was not retained on this first attempt)
+- Day 2 | Read / tutor | math code table (source context; selection was not retained on this first attempt) complete usable reply: 19840 ms; working state shown.
+- Day 2 | Read / citations | The math reply groups two references as one source-title +1 button. Opened Sources to follow the second passage: one extra press and a list scan. The screen should expose each reference from the group.
+- Day 2 | Read | formatted answer citation 1 | 40 ms.
+- Day 2 | Read | formatted answer citation 2 | 35 ms.
+- Day 2 | Read | formatted answer citation 3 | 26 ms.
+- Day 2 | Read | formatted answer citation 4 | 19 ms.
+- Day 2 | Read / tutor | sent selected quiz
+- Day 2 | Read / tutor | selected quiz complete usable reply: 10732 ms; working state shown.
+- Day 2 | Read / tutor | sent quiz answer with failure
+- Day 2 | Read / tutor | injected tutor failure to visible error: 70 ms; original answer retained and Try again shown.
+- Day 2 | Read / tutor | injected failure repeat to visible error: 64 ms; original answer retained and Try again shown.
+- Day 2 | Read / tutor | retry with 3s injected delay complete usable reply: 14737 ms; working state shown.
+- Day 2 | Read | quiz feedback citation 0 | 54 ms.
+- Day 2 | Read | quiz feedback citation 1 | 40 ms.
+- Day 2 | Read / tutor | sent Home Ask notes
+- Day 2 | Read / tutor | Home Ask notes complete usable reply: 15147 ms; working state shown.
+- Day 2 | Read | Home answer source-note citation | 44 ms.
+- Day 2 | Read | Home answer highlight-note citation | 91 ms.
+- Day 2 | Read | Home Ask found both saved notes; source-note citation closed the tutor and selected the note, highlight-note citation opened its populated note popup.
+- Day 3 | Read / tutor | Command K unread section complete usable reply: 15177 ms; working state shown.
+- Day 3 | Read | unread section citation 0 | 51 ms.
+- Day 3 | Read | unread section citation 1 | 33 ms.
+- Day 3 | Read / tutor | sent skill goal
+- Day 3 | Read / tutor | skill goal complete usable reply: 26862 ms; working state shown.
+- Day 3 | Read | skill-note citation | 42 ms.
+- Day 3 | Read | skill answer source citation | 56 ms.
+- Day 3 | Read / tutor | sent timestamp
+- Day 3 | Read / tutor | timestamp complete usable reply: 20784 ms; working state shown.
+- Day 3 | Read | timestamp citation 0 | 40 ms.
+- Day 3 | Read | timestamp citation 1 | 45 ms.
+- Day 3 | Read / organise chat | Deleted violet-envelope chat, immediately Esc and Command-Z; later file audit still showed it missing. Earlier automation misidentified the reopened chat. Confirmed in two controlled Day 4 repeats below.
+- Day 4 | Review | Check to answer/rating controls: 63 ms; AI still checking, not a completed grade
+- Day 4 | Review | complete grade (Checking gone): 10579 ms, including inspection gap
+- Day 4 | Read / tutor | sent resume three-day-old chat
+- Day 4 | Read / tutor | resume three-day-old chat complete usable reply: 13236 ms; working state shown.
+- Day 4 | Read / organise chats | Delete Precision and recall, Esc and Command-Z at 58 ms (chat response delayed 1500 ms). File exists after delete settled: false; focus {"tag":"BUTTON","label":"Chats"}.
+- Day 4 | Read / organise chats | Delete Search recall, Esc and Command-Z at 56 ms (chat response delayed 1500 ms). File exists after delete settled: false; focus {"tag":"BUTTON","label":"Chats"}.
+- Day 4 | Read / organise chats | A later Command-Z restores each delayed deletion; restored Search recall opens its original answer and two citations. Fast Undo lost 2/2 (58 and 56 ms).
+- Day 4 | Read / tutor | sent failure while waiting
+- Day 4 | Read / tutor | failure after 2.5s bridge wait complete usable reply: 2598 ms; working state shown.
+- Day 4 | Read / tutor | mid-reply failure retry complete usable reply: 11745 ms; working state shown.
+- Day 4 | Read | retry answer timestamp citation | 62 ms.
+- Day 4 | Close | Home shows 1 of 10 min after one Good on the tutor-created exercise; canonical rating and due date checked.
+- Day 4 | Phone Open | launch | 1097 ms.
+- Day 4 | Phone Read / resume chat | Search for Arctic question says No matches; Home and Reader offer no tutor/Ask/chat history. Same-chat continuation unavailable in phone build and its independent seed. D227/D382 already specify Mac-only tutor; not a new defect.
+- Day 4 | Phone Read | Skill page also has no tutor entry; no ratings, note edits or AI calls were requested. Ordinary reading navigation may save progress.

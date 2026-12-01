@@ -1,0 +1,26 @@
+[
+  {
+    "key": "/lib/items/2026/field-notebook-320-pages-01M8S5BVHX52E0GTMB25AKBXQ4/annotations.iphone.jsonl",
+    "text": "{\"id\":\"01M8S5FDQK436B487S19AZ6MX2\",\"rev\":1,\"item\":\"01M8S5BVHX52E0GTMB25AKBXQ4\",\"ts\":\"2026-12-01T16:02:18.995Z\",\"intent\":\"keep\",\"exact\":\"See the sampling caution[^1] before interpreting this result.\",\"prefix\":\"ence and ask a better question. \",\"suffix\":\"\\n\\nA comparison needs a baseline.\",\"start\":595,\"end\":656,\"status\":\"open\"}\n{\"id\":\"01M8S5FDQK436B487S19AZ6MX2\",\"rev\":2,\"item\":\"01M8S5BVHX52E0GTMB25AKBXQ4\",\"ts\":\"2026-12-01T16:02:19.058Z\",\"intent\":\"keep\",\"exact\":\"See the sampling caution[^1] before interpreting this result.\",\"prefix\":\"ence and ask a better question. \",\"suffix\":\"\\n\\nA comparison needs a baseline.\",\"start\":595,\"end\":656,\"note\":\"Phone: keep the sampling location beside the observation.\",\"status\":\"open\"}\n{\"id\":\"01M8VQQYRGN1PRHGS3MVT5TRAF\",\"rev\":1,\"item\":\"01M8S5BVHX52E0GTMB25AKBXQ4\",\"ts\":\"2026-12-02T16:00:01.808Z\",\"intent\":\"keep\",\"exact\":\"Field page 041. Good observations separate the event from the explanation. A field notebook records the time, the location, and the instrument before proposing a cause. Two observers can agree about a measurement while disagreeing about what it means. Keeping the original observation makes that disagreement useful: tomorrow another reader can examine the same evidence and ask a better question. See the sampling caution[^5] before interpreting this result.\",\"prefix\":\"pter 05: Evidence in the field\\n\\n\",\"suffix\":\"\\n\\nA comparison needs a baseline.\",\"start\":72285,\"end\":72744,\"status\":\"open\"}\n{\"id\":\"01M8VQQYRGN1PRHGS3MVT5TRAF\",\"rev\":2,\"item\":\"01M8S5BVHX52E0GTMB25AKBXQ4\",\"ts\":\"2026-12-02T16:00:02.250Z\",\"intent\":\"keep\",\"exact\":\"Field page 041. Good observations separate the event from the explanation. A field notebook records the time, the location, and the instrument before proposing a cause. Two observers can agree about a measurement while disagreeing about what it means. Keeping the original observation makes that disagreement useful: tomorrow another reader can examine the same evidence and ask a better question. See the sampling caution[^5] before interpreting this result.\",\"prefix\":\"pter 05: Evidence in the field\\n\\n\",\"suffix\":\"\\n\\nA comparison needs a baseline.\",\"start\":72285,\"end\":72744,\"note\":\"Phone chapter five: explanation must follow observation.\",\"status\":\"open\"}\n"
+  },
+  {
+    "key": "/lib/items/2026/field-notebook-320-pages-01M8S5BVHX52E0GTMB25AKBXQ4/doc.md",
+    "title": "Field Notebook — 320 Pages",
+    "status": "reading",
+    "pages": 320,
+    "images": 32,
+    "footnotes": 32
+  },
+  {
+    "key": "/lib/items/2026/river-measurements-320-pages-01M8S5C611XDEGS935HH1KKC4M/annotations.iphone.jsonl",
+    "text": "{\"id\":\"01M8VQR1KXGSB24T2Z5AV8W0R9\",\"rev\":1,\"item\":\"01M8S5C611XDEGS935HH1KKC4M\",\"ts\":\"2026-12-02T16:00:04.733Z\",\"intent\":\"keep\",\"exact\":\"label the units, and describe any missing observations. A beautiful graph does not\\n\\n<!-- page 41 -->\\n\\nField page 041. Good observations separate the event from the\",\"prefix\":\"e. Name the location precisely, \",\"suffix\":\" explanation. A field notebook\\n\\n\",\"start\":60029,\"end\":60192,\"status\":\"open\"}\n{\"id\":\"01M8VQR1KXGSB24T2Z5AV8W0R9\",\"rev\":2,\"item\":\"01M8S5C611XDEGS935HH1KKC4M\",\"ts\":\"2026-12-02T16:00:04.779Z\",\"intent\":\"keep\",\"exact\":\"label the units, and describe any missing observations. A beautiful graph does not\\n\\n<!-- page 41 -->\\n\\nField page 041. Good observations separate the event from the\",\"prefix\":\"e. Name the location precisely, \",\"suffix\":\" explanation. A field notebook\\n\\n\",\"start\":60029,\"end\":60192,\"note\":\"Phone: keep the reasoning together across the printed page.\",\"status\":\"open\"}\n"
+  },
+  {
+    "key": "/lib/items/2026/river-measurements-320-pages-01M8S5C611XDEGS935HH1KKC4M/doc.md",
+    "title": "River Measurements - 320 Pages",
+    "status": "reading",
+    "pages": 319,
+    "images": 0,
+    "footnotes": 0
+  }
+]

@@ -139,3 +139,25 @@ test("a flipped sign, another operator between names, or a unit in another case 
   // A word after a number that is no milli or mega reads the same in either case.
   for (const [t, a] of [["h2o", "H2O"], ["3d printing", "3D printing"], ["4k", "4K"], ["5g", "5G"], ["2 kb", "2 KB"]] as const) expect(factMatches(t, a)).toBe(true);
 });
+
+test("another unit, symbol, charge, code name or place for the minus is not the answer; lowercase typing still is (real-use round 11)", () => {
+  expect(factMatches("5 KW", "5 kW")).toBe(false);
+  expect(factMatches("5 S", "5 s")).toBe(false);
+  expect(factMatches("CO", "Co")).toBe(false);
+  expect(factMatches("Co", "CO")).toBe(false);
+  expect(factMatches("PH", "pH")).toBe(false);
+  expect(factMatches("Na", "Na+")).toBe(false);
+  expect(factMatches("Na+", "Na+")).toBe(true);
+  expect(factMatches("foo bar", "`foo_bar`")).toBe(false);
+  expect(factMatches("foo_bar", "`foo_bar`")).toBe(true);
+  expect(factMatches("5, -3", "-5, 3")).toBe(false);
+  expect(factMatches("-5, 3", "-5, 3")).toBe(true);
+  // Typed all in lowercase, or with a sentence's capital, it is the same answer as before.
+  for (const [t, a] of [["co", "Co"], ["ph", "pH"], ["5 kw", "5 kW"], ["dna", "DNA"], ["It depends", "it depends"], ["the krebs cycle", "The Krebs cycle"], ["h2o", "H2O"], ["4k", "4K"], ["1939 - 1945", "1939-1945"]] as const) expect(factMatches(t, a)).toBe(true);
+  // Code review: a superscript charge, grouped thousands and Title Case are the same answer.
+  expect(factMatches("Na+", "Na⁺")).toBe(true);
+  expect(factMatches("Ca2+", "Ca²⁺")).toBe(true);
+  expect(factMatches("1 000", "1,000")).toBe(true);
+  expect(factMatches("The Red Sea", "the red sea")).toBe(true);
+  expect(factMatches("Black Cat", "black cat")).toBe(true);
+});

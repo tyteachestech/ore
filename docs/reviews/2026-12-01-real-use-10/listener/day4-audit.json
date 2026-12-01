@@ -1,0 +1,298 @@
+{
+  "days": {
+    "2026-12-01": {
+      "count": 1,
+      "active_ms": 13915,
+      "ratings": [
+        {
+          "card": "01M8RJQQ91NH3RQ169CX6YJ84N",
+          "rating": 1,
+          "ts": "2026-12-01T16:00:31.672Z",
+          "due": "2026-12-02T16:00:31.672Z",
+          "ms": 13915
+        }
+      ]
+    },
+    "2026-12-02": {
+      "count": 1,
+      "active_ms": 124825,
+      "ratings": [
+        {
+          "card": "01M8VQRW0XC790YEE36KF5YWSB",
+          "rating": 3,
+          "ai_rating": 4,
+          "ts": "2026-12-02T16:02:50.206Z",
+          "due": "2026-12-04T16:02:50.206Z",
+          "ms": 124825,
+          "finishing": true
+        }
+      ]
+    },
+    "2026-12-03": {
+      "count": 1,
+      "active_ms": 57970,
+      "ratings": [
+        {
+          "card": "01M8VQVKB9AF35N3TF09SXC5YV",
+          "rating": 2,
+          "ai_rating": 2,
+          "ts": "2026-12-03T16:01:01.716Z",
+          "due": "2026-12-05T16:01:01.716Z",
+          "ms": 57970,
+          "finishing": true
+        }
+      ]
+    },
+    "2026-12-04": {
+      "count": 1,
+      "active_ms": 67165,
+      "ratings": [
+        {
+          "card": "01M8VQRW0YH222B0BEZQKDHDDT",
+          "rating": 3,
+          "ai_rating": 2,
+          "ts": "2026-12-04T16:01:09.762Z",
+          "due": "2026-12-06T16:01:09.762Z",
+          "ms": 67165,
+          "finishing": true
+        }
+      ]
+    }
+  },
+  "sessions": [
+    {
+      "type": "start",
+      "id": "01M8S5BPTWX67NAECREEAA3SXT",
+      "ts": "2026-12-01T16:00:17.244Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8S5BPTWX67NAECREEAA3SXT",
+      "ts": "2026-12-01T16:00:32.158Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M8VQRZMPMXPP4MVW7EKATVH3",
+      "ts": "2026-12-02T16:00:35.478Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8VQRZMPMXPP4MVW7EKATVH3",
+      "ts": "2026-12-02T16:02:50.714Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 0,
+      "cut": [],
+      "depth_days": 2,
+      "kept_skills": [
+        {
+          "skill": "learning",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "type": "start",
+      "id": "01M8YA4NM73C15JHHHK05E6WFK",
+      "ts": "2026-12-03T16:00:01.671Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8YA4NM73C15JHHHK05E6WFK",
+      "ts": "2026-12-03T16:01:01.815Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 0,
+      "cut": [],
+      "depth_days": 1,
+      "kept_skills": [
+        {
+          "skill": "",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "type": "start",
+      "id": "01M90WHCBFXTQA72T8287Y6X0B",
+      "ts": "2026-12-04T16:00:01.391Z"
+    },
+    {
+      "type": "end",
+      "id": "01M90WHCBFXTQA72T8287Y6X0B",
+      "ts": "2026-12-04T16:01:09.982Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 0,
+      "cut": [],
+      "depth_days": 2,
+      "kept_skills": [
+        {
+          "skill": "learning",
+          "n": 1
+        }
+      ]
+    }
+  ],
+  "sources": [
+    {
+      "id": "01M8RJQNVG2AZD6F7PZPE3GCHM",
+      "title": "A very long title about the neuroscience of habit formation and why cue-routine-reward loops are harder to break than to build",
+      "status": "inbox",
+      "captured_at": "2026-12-01T10:34:46.512Z",
+      "files": [
+        ".DS_Store",
+        "doc.md",
+        "source.md"
+      ],
+      "annotations": []
+    },
+    {
+      "id": "01M8RJQNVEVVCWN504846434T1",
+      "title": "Building Effective Agents",
+      "status": "inbox",
+      "captured_at": "2026-12-01T10:34:46.510Z",
+      "files": [
+        "annotations.tys-mac.jsonl",
+        "assets",
+        "doc.md",
+        "source.md"
+      ],
+      "annotations": []
+    },
+    {
+      "id": "01M8S5F9QZKS4V64KHHXNZMD73",
+      "title": "Chaptered Audio Learning",
+      "status": "done",
+      "captured_at": "2026-12-01T16:02:14.911Z",
+      "finished_at": "2026-12-01T16:02:59.500Z",
+      "files": [
+        "doc.md",
+        "notes.md",
+        "source.mp3",
+        "transcript.vtt"
+      ],
+      "recall": "2026-12-01T16:00:46.957Z",
+      "annotations": []
+    },
+    {
+      "id": "01M8RJQP79CXCVEH3342M8GGJA",
+      "title": "Lecture 4 the testing effect",
+      "status": "reading",
+      "captured_at": "2026-12-01T10:34:46.889Z",
+      "files": [
+        "annotations.tys-mac.jsonl",
+        "doc.md",
+        "source.wav",
+        "transcript.vtt"
+      ],
+      "annotations": []
+    },
+    {
+      "id": "01M8S5KTVTQ7VM8GEVYW34SK74",
+      "title": "Listener practice book",
+      "status": "reading",
+      "captured_at": "2026-12-01T16:04:43.514Z",
+      "files": [
+        "audiobook-01.mp3",
+        "audiobook-01.vtt",
+        "audiobook-02.mp3",
+        "audiobook-02.vtt",
+        "doc.md",
+        "source.md"
+      ],
+      "annotations": []
+    },
+    {
+      "id": "01M8RJQNVHA4K52N8M112MWB70",
+      "title": "Notes on spaced repetition scheduling (FSRS)",
+      "status": "done",
+      "captured_at": "2026-12-01T10:34:46.513Z",
+      "finished_at": "2026-12-01T10:34:47.262Z",
+      "files": [
+        "doc.md",
+        "source.md"
+      ],
+      "annotations": []
+    },
+    {
+      "id": "01M8S5G3S3CJHNXBA0VXQ9RBJ6",
+      "title": "The first 20 hours -- how to learn anything | Josh Kaufman | TEDxCSU",
+      "status": "reading",
+      "captured_at": "2026-12-01T16:02:41.571Z",
+      "files": [
+        "doc.md",
+        "source.vtt",
+        "thumbnail.jpg"
+      ],
+      "annotations": []
+    },
+    {
+      "id": "01M8S5J7PDE8EMJKJ59AW5HC9M",
+      "title": "The Probability Puzzle",
+      "status": "reading",
+      "captured_at": "2026-12-01T16:03:51.117Z",
+      "files": [
+        "annotations.tys-mac.jsonl",
+        "doc.md",
+        "page.html",
+        "source.mp3",
+        "transcript.vtt"
+      ],
+      "annotations": [
+        {
+          "id": "01M8S5KCE1YGX6433HMCBRNR2Z",
+          "rev": 1,
+          "ts": "2026-12-01T16:04:28.737Z",
+          "intent": "keep",
+          "exact": "The probability per minute of a neutron decaying is 0.068."
+        },
+        {
+          "id": "01M8S5KCE1YGX6433HMCBRNR2Z",
+          "rev": 2,
+          "ts": "2026-12-01T16:04:37.034Z",
+          "intent": "card",
+          "exact": "The probability per minute of a neutron decaying is 0.068."
+        },
+        {
+          "id": "01M8S5KCE1YGX6433HMCBRNR2Z",
+          "rev": 3,
+          "ts": "2026-12-01T16:04:42.939Z",
+          "intent": "card",
+          "exact": "The probability per minute of a neutron decaying is 0.068.",
+          "note": "At 08:54: distinguish an objective decay rate from my uncertainty. Revisit the inferential link."
+        }
+      ]
+    },
+    {
+      "id": "01M8RJQNVFXA6JC7EW0B43GR8M",
+      "title": "The Story Spine",
+      "status": "done",
+      "captured_at": "2026-12-01T10:34:46.511Z",
+      "finished_at": "2026-12-01T10:34:47.261Z",
+      "files": [
+        "annotations.tys-mac.jsonl",
+        "doc.md",
+        "source.md"
+      ],
+      "annotations": []
+    },
+    {
+      "id": "01M8RJQNVCPD9BRA7BX3E4DJ9Q",
+      "title": "The Testing Effect: Why Retrieval Beats Rereading",
+      "status": "reading",
+      "captured_at": "2026-12-01T10:34:46.508Z",
+      "files": [
+        "annotations.tys-mac.jsonl",
+        "doc.md",
+        "notes.md",
+        "source.md"
+      ],
+      "annotations": []
+    }
+  ]
+}
