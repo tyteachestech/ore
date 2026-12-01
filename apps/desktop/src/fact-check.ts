@@ -50,7 +50,7 @@ const close = (a: string, b: string) => {
   const [as, bs] = [a.split(" "), b.split(" ")];
   if (as.length !== bs.length) return as.join("") === bs.join("");
   return as.every((w, i) => {
-    const n = Math.max(w.length, bs[i]!.length);
+    const n = bs[i]!.length; // the answer's word: "seven" is no slip of "even"
     const allowed = n >= 10 ? 2 : n >= 5 ? 1 : 0;
     return w === bs[i] || (allowed > 0 && distance(w, bs[i]!, allowed) <= allowed);
   });

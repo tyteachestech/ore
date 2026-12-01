@@ -108,4 +108,7 @@ test("a slip of the keys is forgiven word by word, so another word of the same s
   // One word typed as two, or two as one, is still the answer; a missing word is not.
   expect(factMatches("photo synthesis", "Photosynthesis")).toBe(true);
   expect(factMatches("third", "Major third")).toBe(false);
+  // The room for a slip is the answer's word's, not a longer typed one's (code review).
+  expect(factMatches("seven", "even")).toBe(false);
+  expect(factMatches("least", "east")).toBe(false);
 });
