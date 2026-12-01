@@ -1,0 +1,47 @@
+[
+  {
+    "title": "Some more things about Django I've been enjoying",
+    "path": "codex-out/libs/feeder/items/2026/some-more-things-about-django-i-ve-been-enjoying-01M93GN0GZERGTBA1SA8CCJ7SE/doc.md",
+    "id": "01M93GN0GZERGTBA1SA8CCJ7SE",
+    "preview": false,
+    "note_exists": false,
+    "annotation_latest": [
+      {
+        "id": "01M93GN12TWE6ZDGNDPDVXP3MK",
+        "status": "deleted",
+        "ts": "2026-12-05T16:30:01.999Z"
+      }
+    ],
+    "exercise_files": []
+  },
+  {
+    "title": "Moving away from Tailwind, and learning to structure my CSS",
+    "path": "codex-out/libs/feeder/items/2026/moving-away-from-tailwind-and-learning-to-structure-my-css-01M93GN3J1QYX831FEK4001N94/doc.md",
+    "id": "01M93GN3J1QYX831FEK4001N94",
+    "preview": false,
+    "note_exists": false,
+    "annotation_latest": [
+      {
+        "id": "01M93GN4DM1VCMRH2FY0M4X174",
+        "status": "deleted",
+        "ts": "2026-12-05T16:30:05.439Z"
+      }
+    ],
+    "exercise_files": []
+  },
+  {
+    "title": "Learning a few things about running SQLite",
+    "path": "codex-out/libs/feeder/items/2026/learning-a-few-things-about-running-sqlite-01M90WJ28K59J0NKCK4T7V2AFR/doc.md",
+    "id": "01M90WJ28K59J0NKCK4T7V2AFR",
+    "preview": false,
+    "note_exists": false,
+    "annotation_latest": [
+      {
+        "id": "01M90WJCSG2JX50MGDXKQ2NXSR",
+        "status": "deleted",
+        "ts": "2026-12-04T16:01:09.400Z"
+      }
+    ],
+    "exercise_files": []
+  }
+]

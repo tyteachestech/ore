@@ -1,0 +1,90 @@
+[
+  {
+    "url": "https://simonwillison.net/2026/Nov/29/sqlite-utils/",
+    "mac": {
+      "id": "01M8S5DY87RKPQDNQW41CB5JR4",
+      "title": "\"Release: sqlite-utils 4.2.2\"",
+      "url": "https://simonwillison.net/2026/Nov/29/sqlite-utils/",
+      "published": "2026-11-29T22:28:22.000Z",
+      "captured_at": "2026-12-01T16:01:30.375Z",
+      "feed_preview": null,
+      "status": "reading"
+    },
+    "phone": {
+      "id": "01M8S5DZK8K5NW5YZXS5HN5EQ3",
+      "title": "\"Release: sqlite-utils 4.2.2\"",
+      "url": "https://simonwillison.net/2026/Nov/29/sqlite-utils/",
+      "published": "2026-11-29T22:28:22.000Z",
+      "captured_at": "2026-12-01T16:01:31.752Z",
+      "feed_preview": null,
+      "status": "inbox"
+    },
+    "same_title_date": true
+  },
+  {
+    "url": "https://www.oneusefulthing.org/p/the-organizational-ai-gap",
+    "mac": {
+      "id": "01M8YA5EMVMYQFM8YFYXVX6PF6",
+      "title": "The Organizational AI Gap",
+      "url": "https://www.oneusefulthing.org/p/the-organizational-ai-gap",
+      "published": "2026-11-30T22:03:20+00:00",
+      "captured_at": "2026-12-03T16:00:27.291Z",
+      "feed_preview": null,
+      "status": "inbox"
+    },
+    "phone": {
+      "id": "01M90WJTPZMRHBMVCGV482C38H",
+      "title": "The Organizational AI Gap",
+      "url": "https://www.oneusefulthing.org/p/the-organizational-ai-gap",
+      "published": "2026-11-30T22:03:20+00:00",
+      "captured_at": "2026-12-04T16:00:48.863Z",
+      "feed_preview": null,
+      "status": "inbox"
+    },
+    "same_title_date": true
+  },
+  {
+    "url": "https://jvns.ca/blog/2026/07/17/learning-about-running-sqlite/",
+    "mac": {
+      "id": "01M90WJ28K59J0NKCK4T7V2AFR",
+      "title": "Learning a few things about running SQLite",
+      "url": "https://jvns.ca/blog/2026/07/17/learning-about-running-sqlite/",
+      "published": "2026-07-17T00:00:00",
+      "captured_at": "2026-12-04T16:00:23.827Z",
+      "feed_preview": null,
+      "status": "inbox"
+    },
+    "phone": {
+      "id": "01M93EZ1H320DZT6WBREH3YPS9",
+      "title": "Learning a few things about running SQLite",
+      "url": "https://jvns.ca/blog/2026/07/17/learning-about-running-sqlite/",
+      "published": "2026-07-17T00:00:00",
+      "captured_at": "2026-12-05T16:00:32.291Z",
+      "feed_preview": null,
+      "status": "inbox"
+    },
+    "same_title_date": true
+  },
+  {
+    "url": "https://simonwillison.net/2026/Nov/30/week-progress/",
+    "mac": {
+      "id": "01M8VQRAJCPTKNRFXWC2CYFM74",
+      "title": "\"Tool: Week Progress\"",
+      "url": "https://simonwillison.net/2026/Nov/30/week-progress/",
+      "published": "2026-11-30T19:57:27.000Z",
+      "captured_at": "2026-12-02T16:00:13.900Z",
+      "feed_preview": null,
+      "status": "inbox"
+    },
+    "phone": {
+      "id": "01M8VQQYBF475PP4G8030WMECZ",
+      "title": "\"Tool: Week Progress\"",
+      "url": "https://simonwillison.net/2026/Nov/30/week-progress/",
+      "published": "2026-11-30T19:57:27.000Z",
+      "captured_at": "2026-12-02T16:00:01.391Z",
+      "feed_preview": null,
+      "status": "inbox"
+    },
+    "same_title_date": true
+  }
+]
