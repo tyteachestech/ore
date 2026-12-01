@@ -1,0 +1,899 @@
+{
+  "returning_run_queue_checks": [
+    {
+      "day": 3,
+      "id": "01M8QEQTK03F4ZK06CTCJHB8QH",
+      "queue_due": "2026-12-01T16:00:48.397Z",
+      "saved_due": "2026-12-01T16:00:48.397Z",
+      "matches": true
+    },
+    {
+      "day": 4,
+      "id": "01M8QEQTK1GR6R0QFVVBS3TDBH",
+      "queue_due": "2026-12-02T16:11:45.057Z",
+      "saved_due": "2026-12-02T16:11:45.057Z",
+      "matches": true
+    }
+  ],
+  "days": [
+    {
+      "day": 1,
+      "date": "2026-11-30",
+      "ratings": 1,
+      "active_ms": 36331,
+      "new": 0,
+      "last_today_ms": 36331,
+      "last_new": 1,
+      "agrees": true
+    },
+    {
+      "day": 2,
+      "date": "2026-12-01",
+      "ratings": 4,
+      "active_ms": 662937,
+      "new": 2,
+      "last_today_ms": 662937,
+      "last_new": 2,
+      "agrees": true
+    },
+    {
+      "day": 3,
+      "date": "2026-12-02",
+      "ratings": 1,
+      "active_ms": 8718,
+      "new": 0,
+      "last_today_ms": 8718,
+      "last_new": 0,
+      "agrees": true
+    },
+    {
+      "day": 4,
+      "date": "2026-12-03",
+      "ratings": 2,
+      "active_ms": 9941,
+      "new": 0,
+      "last_today_ms": 9941,
+      "last_new": 0,
+      "agrees": true
+    }
+  ],
+  "rating_checks": [
+    {
+      "card": "01M8QEQTK03F4ZK06CTCJHB8QH",
+      "ts": "2026-11-30T16:00:48.397Z",
+      "matches": true
+    },
+    {
+      "card": "01M8QEQTK1GR6R0QFVVBS3TDBD",
+      "ts": "2026-12-01T16:03:11.543Z",
+      "matches": true
+    },
+    {
+      "card": "01M8QEQTK1GR6R0QFVVBS3TDBD",
+      "ts": "2026-12-01T16:03:12.755Z",
+      "matches": true
+    },
+    {
+      "card": "01M8QEQTK03F4ZK06CTCJHB8QJ",
+      "ts": "2026-12-01T16:06:33.081Z",
+      "matches": true
+    },
+    {
+      "card": "01M8QEQTK1GR6R0QFVVBS3TDBG",
+      "ts": "2026-12-01T16:09:09.036Z",
+      "matches": true
+    },
+    {
+      "card": "01M8QEQTK1GR6R0QFVVBS3TDBH",
+      "ts": "2026-12-01T16:11:45.057Z",
+      "matches": true
+    },
+    {
+      "card": "01M8QEQTK03F4ZK06CTCJHB8QH",
+      "ts": "2026-12-02T16:00:25.427Z",
+      "matches": true
+    },
+    {
+      "card": "01M8QEQTK03F4ZK06CTCJHB8QH",
+      "ts": "2026-12-02T16:01:22.102Z",
+      "matches": true
+    },
+    {
+      "card": "01M8QEQTK1GR6R0QFVVBS3TDBH",
+      "ts": "2026-12-03T16:00:26.889Z",
+      "matches": true
+    },
+    {
+      "card": "01M8QEQTK1GR6R0QFVVBS3TDBF",
+      "ts": "2026-12-03T16:00:28.068Z",
+      "matches": true
+    }
+  ],
+  "session_ends": [
+    {
+      "day": 1,
+      "session": "01M8PJYTEHVCR84YTPYKRVXJ9M",
+      "reviews": 1,
+      "actual": 1,
+      "kept": 0,
+      "actual_kept": 0,
+      "depth_days": 0
+    },
+    {
+      "day": 2,
+      "session": "01M8S5BRZ90RQF8ZFMZ4PVDHG9",
+      "reviews": 4,
+      "actual": 4,
+      "kept": 4,
+      "actual_kept": 4,
+      "depth_days": 27
+    },
+    {
+      "day": 3,
+      "session": "01M8VQRCS2X2VZ1SCBHN9HM1MY",
+      "reviews": 1,
+      "actual": 1,
+      "kept": 1,
+      "actual_kept": 1,
+      "depth_days": 3
+    },
+    {
+      "day": 4,
+      "session": "01M8YA54V7G2YTSV0FE0TWF605",
+      "reviews": 2,
+      "actual": 2,
+      "kept": 2,
+      "actual_kept": 2,
+      "depth_days": 10
+    }
+  ],
+  "queue_checks": [
+    {
+      "day": 1,
+      "id": "01M8QEQTK03F4ZK06CTCJHB8QH",
+      "queue_due": "2026-11-27T00:05:42.625Z",
+      "saved_due": "2026-11-27T00:05:42.625Z",
+      "matches": true
+    },
+    {
+      "day": 1,
+      "id": "01M8QEQTK1GR6R0QFVVBS3TDBE",
+      "queue_due": "2026-11-24T00:05:42.630Z",
+      "saved_due": "2026-11-24T00:05:42.630Z",
+      "matches": true
+    },
+    {
+      "day": 1,
+      "id": "01M8QEQTK03F4ZK06CTCJHB8QJ",
+      "queue_due": "2026-11-26T00:05:42.628Z",
+      "saved_due": "2026-11-26T00:05:42.628Z",
+      "matches": true
+    },
+    {
+      "day": 1,
+      "id": "01M8QEQTK1GR6R0QFVVBS3TDBD",
+      "queue_due": "2026-11-26T00:05:42.629Z",
+      "saved_due": "2026-11-25T00:05:42.629Z",
+      "matches": false
+    },
+    {
+      "day": 2,
+      "id": "01M8QEQTK1GR6R0QFVVBS3TDBD",
+      "queue_due": "2026-11-26T00:05:42.629Z",
+      "saved_due": "2026-11-25T00:05:42.629Z",
+      "matches": false
+    },
+    {
+      "day": 2,
+      "id": "01M8QEQTK1GR6R0QFVVBS3TDBE",
+      "queue_due": "2026-11-24T00:05:42.630Z",
+      "saved_due": "2026-11-24T00:05:42.630Z",
+      "matches": true
+    },
+    {
+      "day": 2,
+      "id": "01M8QEQTK03F4ZK06CTCJHB8QJ",
+      "queue_due": "2026-11-26T00:05:42.628Z",
+      "saved_due": "2026-11-26T00:05:42.628Z",
+      "matches": true
+    },
+    {
+      "day": 3,
+      "id": "01M8QEQTK03F4ZK06CTCJHB8QH",
+      "queue_due": "2026-12-01T16:00:48.397Z",
+      "saved_due": "2026-12-01T16:00:48.397Z",
+      "matches": true
+    },
+    {
+      "day": 3,
+      "id": "01M8QEQTK1GR6R0QFVVBS3TDBE",
+      "queue_due": "2026-11-24T00:05:42.630Z",
+      "saved_due": "2026-11-24T00:05:42.630Z",
+      "matches": true
+    },
+    {
+      "day": 4,
+      "id": "01M8QEQTK1GR6R0QFVVBS3TDBH",
+      "queue_due": "2026-12-02T16:11:45.057Z",
+      "saved_due": "2026-12-02T16:11:45.057Z",
+      "matches": true
+    },
+    {
+      "day": 4,
+      "id": "01M8QEQTK1GR6R0QFVVBS3TDBE",
+      "queue_due": "2026-11-24T00:05:42.630Z",
+      "saved_due": "2026-11-24T00:05:42.630Z",
+      "matches": true
+    },
+    {
+      "day": 4,
+      "id": "01M8QEQTK1GR6R0QFVVBS3TDBF",
+      "queue_due": "2026-12-03T00:05:42.637Z",
+      "saved_due": "2026-12-03T00:05:42.637Z",
+      "matches": true
+    }
+  ],
+  "today_checks": [
+    {
+      "day": 1,
+      "now": 1796054400148,
+      "expected": 0,
+      "actual": 0,
+      "matches": true
+    },
+    {
+      "day": 1,
+      "now": 1796054400134,
+      "expected": 0,
+      "actual": 0,
+      "matches": true
+    },
+    {
+      "day": 1,
+      "now": 1796054411747,
+      "expected": 0,
+      "actual": 0,
+      "matches": true
+    },
+    {
+      "day": 1,
+      "now": 1796054467575,
+      "expected": 36331,
+      "actual": 36331,
+      "matches": true
+    },
+    {
+      "day": 1,
+      "now": 1796054483636,
+      "expected": 36331,
+      "actual": 36331,
+      "matches": true
+    },
+    {
+      "day": 1,
+      "now": 1796054606624,
+      "expected": 36331,
+      "actual": 36331,
+      "matches": true
+    },
+    {
+      "day": 2,
+      "now": 1796140800118,
+      "expected": 0,
+      "actual": 0,
+      "matches": true
+    },
+    {
+      "day": 2,
+      "now": 1796140819535,
+      "expected": 0,
+      "actual": 0,
+      "matches": true
+    },
+    {
+      "day": 2,
+      "now": 1796141505895,
+      "expected": 662937,
+      "actual": 662937,
+      "matches": true
+    },
+    {
+      "day": 2,
+      "now": 1796141507741,
+      "expected": 662937,
+      "actual": 662937,
+      "matches": true
+    },
+    {
+      "day": 2,
+      "now": 1796141652094,
+      "expected": 662937,
+      "actual": 662937,
+      "matches": true
+    },
+    {
+      "day": 2,
+      "now": 1796141681287,
+      "expected": 662937,
+      "actual": 662937,
+      "matches": true
+    },
+    {
+      "day": 3,
+      "now": 1796227200120,
+      "expected": 0,
+      "actual": 0,
+      "matches": true
+    },
+    {
+      "day": 3,
+      "now": 1796227216276,
+      "expected": 0,
+      "actual": 0,
+      "matches": true
+    },
+    {
+      "day": 3,
+      "now": 1796227226291,
+      "expected": 8718,
+      "actual": 8718,
+      "matches": true
+    },
+    {
+      "day": 3,
+      "now": 1796227232605,
+      "expected": 8718,
+      "actual": 8718,
+      "matches": true
+    },
+    {
+      "day": 3,
+      "now": 1796227272233,
+      "expected": 8718,
+      "actual": 8718,
+      "matches": true
+    },
+    {
+      "day": 3,
+      "now": 1796227272459,
+      "expected": 8718,
+      "actual": 8718,
+      "matches": true
+    },
+    {
+      "day": 3,
+      "now": 1796227273151,
+      "expected": 8718,
+      "actual": 8718,
+      "matches": true
+    },
+    {
+      "day": 3,
+      "now": 1796227273735,
+      "expected": 8718,
+      "actual": 8718,
+      "matches": true
+    },
+    {
+      "day": 3,
+      "now": 1796227274316,
+      "expected": 8718,
+      "actual": 8718,
+      "matches": true
+    },
+    {
+      "day": 3,
+      "now": 1796227274879,
+      "expected": 8718,
+      "actual": 8718,
+      "matches": true
+    },
+    {
+      "day": 3,
+      "now": 1796227275595,
+      "expected": 8718,
+      "actual": 8718,
+      "matches": true
+    },
+    {
+      "day": 3,
+      "now": 1796227275993,
+      "expected": 8718,
+      "actual": 8718,
+      "matches": true
+    },
+    {
+      "day": 3,
+      "now": 1796227276570,
+      "expected": 8718,
+      "actual": 8718,
+      "matches": true
+    },
+    {
+      "day": 3,
+      "now": 1796227277139,
+      "expected": 8718,
+      "actual": 8718,
+      "matches": true
+    },
+    {
+      "day": 3,
+      "now": 1796227277717,
+      "expected": 0,
+      "actual": 0,
+      "matches": true
+    },
+    {
+      "day": 3,
+      "now": 1796227282238,
+      "expected": 8718,
+      "actual": 8718,
+      "matches": true
+    },
+    {
+      "day": 3,
+      "now": 1796227282792,
+      "expected": 8718,
+      "actual": 8718,
+      "matches": true
+    },
+    {
+      "day": 3,
+      "now": 1796227283349,
+      "expected": 8718,
+      "actual": 8718,
+      "matches": true
+    },
+    {
+      "day": 3,
+      "now": 1796227283909,
+      "expected": 8718,
+      "actual": 8718,
+      "matches": true
+    },
+    {
+      "day": 3,
+      "now": 1796227284645,
+      "expected": 8718,
+      "actual": 8718,
+      "matches": true
+    },
+    {
+      "day": 3,
+      "now": 1796227285102,
+      "expected": 8718,
+      "actual": 8718,
+      "matches": true
+    },
+    {
+      "day": 3,
+      "now": 1796227285641,
+      "expected": 8718,
+      "actual": 8718,
+      "matches": true
+    },
+    {
+      "day": 3,
+      "now": 1796227286196,
+      "expected": 8718,
+      "actual": 8718,
+      "matches": true
+    },
+    {
+      "day": 3,
+      "now": 1796227286775,
+      "expected": 8718,
+      "actual": 8718,
+      "matches": true
+    },
+    {
+      "day": 3,
+      "now": 1796227338652,
+      "expected": 8718,
+      "actual": 8718,
+      "matches": true
+    },
+    {
+      "day": 4,
+      "now": 1796313600215,
+      "expected": 0,
+      "actual": 0,
+      "matches": true
+    },
+    {
+      "day": 4,
+      "now": 1796313617367,
+      "expected": 0,
+      "actual": 0,
+      "matches": true
+    },
+    {
+      "day": 4,
+      "now": 1796313628865,
+      "expected": 9941,
+      "actual": 9941,
+      "matches": true
+    },
+    {
+      "day": 4,
+      "now": 1796313635197,
+      "expected": 9941,
+      "actual": 9941,
+      "matches": true
+    },
+    {
+      "day": 4,
+      "now": 1796313665027,
+      "expected": 9941,
+      "actual": 9941,
+      "matches": true
+    },
+    {
+      "day": 4,
+      "now": 1796313675889,
+      "expected": 9941,
+      "actual": 9941,
+      "matches": true
+    },
+    {
+      "day": 4,
+      "now": 1796313703090,
+      "expected": 9941,
+      "actual": 9941,
+      "matches": true
+    },
+    {
+      "day": 4,
+      "now": 1796313748690,
+      "expected": 9941,
+      "actual": 9941,
+      "matches": true
+    },
+    {
+      "day": 4,
+      "now": 1796313748890,
+      "expected": 9941,
+      "actual": 9941,
+      "matches": true
+    },
+    {
+      "day": 4,
+      "now": 1796313749545,
+      "expected": 9941,
+      "actual": 9941,
+      "matches": true
+    },
+    {
+      "day": 4,
+      "now": 1796313749918,
+      "expected": 9941,
+      "actual": 9941,
+      "matches": true
+    },
+    {
+      "day": 4,
+      "now": 1796313750337,
+      "expected": 9941,
+      "actual": 9941,
+      "matches": true
+    },
+    {
+      "day": 4,
+      "now": 1796313750757,
+      "expected": 9941,
+      "actual": 9941,
+      "matches": true
+    },
+    {
+      "day": 4,
+      "now": 1796313751188,
+      "expected": 9941,
+      "actual": 9941,
+      "matches": true
+    },
+    {
+      "day": 4,
+      "now": 1796313751762,
+      "expected": 9941,
+      "actual": 9941,
+      "matches": true
+    },
+    {
+      "day": 4,
+      "now": 1796313752027,
+      "expected": 9941,
+      "actual": 9941,
+      "matches": true
+    },
+    {
+      "day": 4,
+      "now": 1796313752435,
+      "expected": 9941,
+      "actual": 9941,
+      "matches": true
+    },
+    {
+      "day": 4,
+      "now": 1796313752872,
+      "expected": 9941,
+      "actual": 9941,
+      "matches": true
+    },
+    {
+      "day": 4,
+      "now": 1796313753459,
+      "expected": 9941,
+      "actual": 9941,
+      "matches": true
+    },
+    {
+      "day": 4,
+      "now": 1796313757374,
+      "expected": 9941,
+      "actual": 9941,
+      "matches": true
+    },
+    {
+      "day": 4,
+      "now": 1796313757628,
+      "expected": 9941,
+      "actual": 9941,
+      "matches": true
+    },
+    {
+      "day": 4,
+      "now": 1796313758035,
+      "expected": 9941,
+      "actual": 9941,
+      "matches": true
+    },
+    {
+      "day": 4,
+      "now": 1796313758461,
+      "expected": 9941,
+      "actual": 9941,
+      "matches": true
+    },
+    {
+      "day": 4,
+      "now": 1796313759043,
+      "expected": 9941,
+      "actual": 9941,
+      "matches": true
+    },
+    {
+      "day": 4,
+      "now": 1796313759315,
+      "expected": 9941,
+      "actual": 9941,
+      "matches": true
+    },
+    {
+      "day": 4,
+      "now": 1796313759757,
+      "expected": 9941,
+      "actual": 9941,
+      "matches": true
+    },
+    {
+      "day": 4,
+      "now": 1796313760185,
+      "expected": 9941,
+      "actual": 9941,
+      "matches": true
+    },
+    {
+      "day": 4,
+      "now": 1796313760573,
+      "expected": 9941,
+      "actual": 9941,
+      "matches": true
+    },
+    {
+      "day": 4,
+      "now": 1796313761006,
+      "expected": 9941,
+      "actual": 9941,
+      "matches": true
+    },
+    {
+      "day": 4,
+      "now": 1796313780087,
+      "expected": 9941,
+      "actual": 9941,
+      "matches": true
+    },
+    {
+      "day": 4,
+      "now": 1796313804947,
+      "expected": 9941,
+      "actual": 9941,
+      "matches": true
+    },
+    {
+      "day": 4,
+      "now": 1796313884785,
+      "expected": 9941,
+      "actual": 9941,
+      "matches": true
+    },
+    {
+      "day": 4,
+      "now": 1796313885508,
+      "expected": 9941,
+      "actual": 9941,
+      "matches": true
+    },
+    {
+      "day": 4,
+      "now": 1796313909336,
+      "expected": 9941,
+      "actual": 9941,
+      "matches": true
+    },
+    {
+      "day": 4,
+      "now": 1796313943114,
+      "expected": 9941,
+      "actual": 9941,
+      "matches": true
+    },
+    {
+      "day": 4,
+      "now": 1796313956057,
+      "expected": 9941,
+      "actual": 9941,
+      "matches": true
+    },
+    {
+      "day": 4,
+      "now": 1796313986252,
+      "expected": 9941,
+      "actual": 9941,
+      "matches": true
+    },
+    {
+      "day": 4,
+      "now": 1796314000462,
+      "expected": 9941,
+      "actual": 9941,
+      "matches": true
+    }
+  ],
+  "chain_checks": {
+    "undo_returns_baseline": true,
+    "redo_returns_changed": true
+  },
+  "chain_states": {
+    "chain3-baseline": {
+      "title": "Keyboard practice journal final",
+      "author": "Keys learner",
+      "skills": [
+        "learning"
+      ],
+      "priority": "P3",
+      "status": "done",
+      "pinned": true,
+      "archived": false,
+      "note": "## Recall\n\nRecall first, then compare the answer to the source. Confidence is separate from accuracy. Revisit the missing idea after a delay.\n\nDay three: explain the gap before checking.\n\nOrder probe B: keep this thought.\n\nDay four: a confident answer still needs evidence.\n",
+      "highlights": {
+        "01M8VQRY2XNB4086J07SYJ1KVS": {
+          "id": "01M8VQRY2XNB4086J07SYJ1KVS",
+          "item": "01M8S64B2A3K3FT2R7RTRAHSTA",
+          "intent": "card",
+          "exact": "Confidence is not the same as accuracy. Write down what is missing, then attempt the idea again after a delay.",
+          "prefix": "it tomorrow.\n\n## A useful check\n",
+          "suffix": "\n",
+          "start": 159,
+          "end": 269,
+          "note": "Start with recall, then verify.",
+          "status": "open"
+        }
+      }
+    },
+    "chain3-before-undo": {
+      "title": "Keyboard practice journal audited",
+      "author": "Keys learner revised",
+      "skills": [
+        "learning",
+        "teaching"
+      ],
+      "priority": null,
+      "status": "done",
+      "pinned": false,
+      "archived": true,
+      "note": "## Recall\n\nRecall first, then compare the answer to the source. Confidence is separate from accuracy. Revisit the missing idea after a delay.\n\nDay three: explain the gap before checking.\n\nOrder probe B: keep this thought.\n\nDay four: a confident answer still needs evidence.\n\nFinal chain note: compare recall with evidence.\n",
+      "highlights": {
+        "01M8VQRY2XNB4086J07SYJ1KVS": {
+          "id": "01M8VQRY2XNB4086J07SYJ1KVS",
+          "item": "01M8S64B2A3K3FT2R7RTRAHSTA",
+          "intent": "card",
+          "exact": "Confidence is not the same as accuracy. Write down what is missing, then attempt the idea again after a delay.",
+          "prefix": "it tomorrow.\n\n## A useful check\n",
+          "suffix": "\n",
+          "start": 159,
+          "end": 269,
+          "note": "Start with recall, then verify.",
+          "status": "open"
+        },
+        "01M8YA8XZ2EGFVY9JDGWT7F6XE": {
+          "id": "01M8YA8XZ2EGFVY9JDGWT7F6XE",
+          "item": "01M8S64B2A3K3FT2R7RTRAHSTA",
+          "intent": "question",
+          "exact": "A useful check",
+          "prefix": ", then revisit it tomorrow.\n\n## ",
+          "suffix": "\nConfidence is not the same as a",
+          "start": 144,
+          "end": 158,
+          "note": "Try this at breakfast.",
+          "status": "open"
+        }
+      }
+    },
+    "chain3-undo-10": {
+      "title": "Keyboard practice journal final",
+      "author": "Keys learner",
+      "skills": [
+        "learning"
+      ],
+      "priority": "P3",
+      "status": "done",
+      "pinned": true,
+      "archived": false,
+      "note": "## Recall\n\nRecall first, then compare the answer to the source. Confidence is separate from accuracy. Revisit the missing idea after a delay.\n\nDay three: explain the gap before checking.\n\nOrder probe B: keep this thought.\n\nDay four: a confident answer still needs evidence.\n",
+      "highlights": {
+        "01M8VQRY2XNB4086J07SYJ1KVS": {
+          "id": "01M8VQRY2XNB4086J07SYJ1KVS",
+          "item": "01M8S64B2A3K3FT2R7RTRAHSTA",
+          "intent": "card",
+          "exact": "Confidence is not the same as accuracy. Write down what is missing, then attempt the idea again after a delay.",
+          "prefix": "it tomorrow.\n\n## A useful check\n",
+          "suffix": "\n",
+          "start": 159,
+          "end": 269,
+          "note": "Start with recall, then verify.",
+          "status": "open"
+        }
+      }
+    },
+    "chain3-redo-10": {
+      "title": "Keyboard practice journal audited",
+      "author": "Keys learner revised",
+      "skills": [
+        "learning",
+        "teaching"
+      ],
+      "priority": null,
+      "status": "done",
+      "pinned": false,
+      "archived": true,
+      "note": "## Recall\n\nRecall first, then compare the answer to the source. Confidence is separate from accuracy. Revisit the missing idea after a delay.\n\nDay three: explain the gap before checking.\n\nOrder probe B: keep this thought.\n\nDay four: a confident answer still needs evidence.\n\nFinal chain note: compare recall with evidence.\n",
+      "highlights": {
+        "01M8VQRY2XNB4086J07SYJ1KVS": {
+          "id": "01M8VQRY2XNB4086J07SYJ1KVS",
+          "item": "01M8S64B2A3K3FT2R7RTRAHSTA",
+          "intent": "card",
+          "exact": "Confidence is not the same as accuracy. Write down what is missing, then attempt the idea again after a delay.",
+          "prefix": "it tomorrow.\n\n## A useful check\n",
+          "suffix": "\n",
+          "start": 159,
+          "end": 269,
+          "note": "Start with recall, then verify.",
+          "status": "open"
+        },
+        "01M8YA8XZ2EGFVY9JDGWT7F6XE": {
+          "id": "01M8YA8XZ2EGFVY9JDGWT7F6XE",
+          "item": "01M8S64B2A3K3FT2R7RTRAHSTA",
+          "intent": "question",
+          "exact": "A useful check",
+          "prefix": ", then revisit it tomorrow.\n\n## ",
+          "suffix": "\nConfidence is not the same as a",
+          "start": 144,
+          "end": 158,
+          "note": "Try this at breakfast.",
+          "status": "open"
+        }
+      }
+    }
+  }
+}
