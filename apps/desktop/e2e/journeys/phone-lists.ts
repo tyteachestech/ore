@@ -284,6 +284,20 @@ journey("phone: a link added is read on the phone itself; one it can't read wait
   await tap(page, page.getByRole("button", { name: "Open menu" }));
   await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Today" }));
   await row.getByText("Your Mac will try it.").waitFor();
+  // Try again reads it here once the page answers: waiting for the Mac was the only way on (real-use rounds 8 to 13).
+  await page.unroute("https://example.com/articles/offline");
+  let tries = 0;
+  await page.route("https://example.com/articles/offline", (r) => (tries++, r.abort()));
+  await tap(page, row.getByRole("button", { name: "Try again" }));
+  await until("Try again read the link again", async () => tries > 0);
+  await row.getByRole("button", { name: "Try again" }).waitFor();
+  // An empty file is refused in the sheet, never left waiting for an import that can't read it.
+  await tap(page, page.getByRole("button", { name: "Add a source", exact: true }));
+  await page.locator(".add-link input[type=file]").setInputFiles({ name: "blank.pdf", mimeType: "application/pdf", buffer: Buffer.alloc(0) });
+  await page.locator(".add-link .phone-error").filter({ hasText: "“blank.pdf” is empty" }).waitFor();
+  await page.keyboard.press("Escape");
+  await page.locator(".add-link").waitFor({ state: "detached" });
+  if (await page.locator(".phone-waiting").filter({ hasText: "blank.pdf" }).count()) throw new Error("the empty file is listed as coming in");
   await tap(page, row.getByRole("button", { name: "Remove" }));
   await row.waitFor({ state: "detached" });
 }, "phone");
@@ -1172,7 +1186,15 @@ journey("phone: a collection in the drawer renames, moves and deletes from a lon
   await press(page, page.locator(".phone-drawer h2", { hasText: first }).first());
   await tap(page, page.getByRole("menuitem", { name: "Delete collection" }));
   await until("it is gone", async () => !(await heads()).includes(first));
-  await page.keyboard.press("Meta+z");
+  // Its Undo is in reach with the drawer still open: under the drawer, it took closing it first (real-use round 10).
+  const undo = page.locator(".toast").filter({ hasText: "collection" }).getByRole("button", { name: "Undo" });
+  await undo.waitFor();
+  const onTop = await undo.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+  });
+  if (!onTop) throw new Error("the open drawer covers the Undo of a change made in it");
+  await tap(page, undo);
   await until("Undo brought it back", async () => (await heads()).includes(first));
 }, "phone");
 
@@ -1289,6 +1311,13 @@ journey("phone: Select picks several sources and the bar at the foot archives th
     const k = (await btn.boundingBox())!;
     if (k.width < 44 || k.height < 44) throw new Error(`a bar button is a ${Math.round(k.width)}×${Math.round(k.height)} pt tap`);
   }
+  // A change that leaves them in the list keeps them picked for the next one (real-use round 11: three taps to pick the pair again).
+  await tap(page, bar.getByRole("button", { name: "Mark done" }));
+  await bar.getByRole("button", { name: "To read" }).waitFor();
+  await bar.getByText("2 picked").waitFor();
+  await tap(page, bar.getByRole("button", { name: "To read" }));
+  await bar.getByRole("button", { name: "Mark done" }).waitFor();
+  await bar.getByText("2 picked").waitFor();
   await tap(page, bar.getByRole("button", { name: "Archive" }));
   await until("both left the list and the pick ended", async () => !(await row(AGENTS).count()) && !(await row(TESTING).count()) && !(await bar.count()));
   await page.keyboard.press("Meta+z");

@@ -1026,12 +1026,16 @@ export function PhoneApp() {
   const manyActions = (sel: Item[]): MenuAction[] => {
     if (!sel.length) return [];
     const what = count(sel.length, "source");
-    // A change the library refused gives the pick back, as on the Mac: the same tap tries again (real-use round 10).
+    // A change that takes them out of this list ends the pick; one the library refused gives it back, as on the Mac:
+    // the same tap tries again (real-use round 10).
     const act = (run: () => Promise<boolean>) => () => (setPicking(null), void run().then((ok) => !ok && setPicking((now) => now ?? sel.map((i) => i.id))));
+    // One that leaves them here (Done, a skill) keeps them picked for the next: picking the same pair again was
+    // three taps (real-use round 11), and the Mac's pick stays too.
+    const stay = (run: () => Promise<boolean>) => () => void run();
     if (sel.every((i) => i.archived_at)) return [{ id: "restore", label: `Restore ${what}`, run: act(() => sources.restoreMany(sel)) }];
     const to: Item["status"] = sel.every((i) => i.status === "done") ? "reading" : "done";
     return [
-      { id: to === "done" ? "done" : "toread", label: `Move ${what} to ${to === "done" ? "Done" : "To read"}`, run: act(() => sources.moveMany(sel, to)) },
+      { id: to === "done" ? "done" : "toread", label: `Move ${what} to ${to === "done" ? "Done" : "To read"}`, run: stay(() => sources.moveMany(sel, to)) },
       ...(skills.length
         ? [{
             id: "skills",
@@ -1039,7 +1043,7 @@ export function PhoneApp() {
             run: () => {},
             sub: skills.map((k) => {
               const all = sel.every((i) => i.skills.includes(k.id));
-              return { id: k.id, label: k.name, icon: <SkillIcon icon={k.icon} color={k.color} dot className="palette-icon" />, checked: all, run: act(() => sources.fileMany(sel, k, !all)) };
+              return { id: k.id, label: k.name, icon: <SkillIcon icon={k.icon} color={k.color} dot className="palette-icon" />, checked: all, run: stay(() => sources.fileMany(sel, k, !all)) };
             }),
           }]
         : []),
@@ -1240,7 +1244,7 @@ export function PhoneApp() {
             {/* A share's Open lands here: what is still downloading or being heard shows where he is looking. */}
             {tab === "today" && waiting.length > 0 && (
               <div className="phone-sources phone-coming">
-                <WaitingLinks links={waiting} reading={reading} onRemove={removeWaiting} />
+                <WaitingLinks links={waiting} reading={reading} onRemove={removeWaiting} onRetry={() => void bringIn()} />
               </div>
             )}
             {tab === "feed" ? (
@@ -1287,7 +1291,7 @@ export function PhoneApp() {
                           ))}
                         </div>
                       )}
-                      <WaitingLinks links={waiting} reading={reading} onRemove={removeWaiting} />
+                      <WaitingLinks links={waiting} reading={reading} onRemove={removeWaiting} onRetry={() => void bringIn()} />
                     </>
                   )
                 }
@@ -1441,7 +1445,7 @@ export function PhoneApp() {
                 const coming = q || skillTab !== "toread" ? [] : waiting.filter((l) => l.skills.includes(skill));
                 return (
                   <div className="phone-sources">
-                    <WaitingLinks links={coming} reading={reading} onRemove={removeWaiting} />
+                    <WaitingLinks links={coming} reading={reading} onRemove={removeWaiting} onRetry={() => void bringIn()} />
                     {!lines.length ? (
                       coming.length > 0 ? null : <p className="quiet">{q ? `No sources match “${q}”.` : skillTab === "done" ? "Nothing done yet." : "Nothing to read. Add one with +."}</p>
                     ) : (

@@ -393,7 +393,7 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
       hits.sort((a, b) => Number(!a.title.toLowerCase().startsWith(q)) - Number(!b.title.toLowerCase().startsWith(q)));
       return hits.slice(0, 8).map((t) => ({
         label: t.title,
-        sub: t.kind === "skill" ? "Skill note" : undefined,
+        sub: t.kind === "skill" ? "Skill" : undefined,
         run: () => {
           const v = clear(menu);
           if (!v) return;
