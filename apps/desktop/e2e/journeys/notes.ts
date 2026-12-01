@@ -896,7 +896,7 @@ async function drawNew(page: Page, before?: () => Promise<void>) {
 
 journey("diagram: a new one left before its first save comes back is linked once, and one whose save fails is kept with Try again or let go with its ×", async (page) => {
   type W = { __ORE_SLOW?: object; __ORE_FAIL?: object };
-  await openDone(page, "The Story Spine"); // no other journey draws here
+  await openDone(page, "The Story Spine"); // no journey above draws here (the last one in this file does, after)
   const drawings = page.locator(".note-editor .note-diagram-view > svg");
   // The first save is slow, and the note closes under the drawing right after (the source closes, a
   // quit; the sheet covers the tabs, so the tab is pressed from code).
@@ -2172,4 +2172,35 @@ journey("diagram: in a drawing just made, a box whose save failed is still there
   await until("the second box is back and saved now", async () => (await boxes()) === 2, 8000);
   await page.locator(".diagram-done").click();
   await until("Done closes it", async () => (await page.locator(".diagram").count()) === 0);
+});
+
+journey("diagram: a paste while a new drawing is still opening is not written into the note under it, and the sheet says it is opening (real-use round 6)", async (page) => {
+  await openDone(page, "The Story Spine");
+  const item = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === "The Story Spine")!.id;
+  const note = page.locator(".note-editor [contenteditable=true]").first();
+  await until("the note takes the caret", async () => (await note.click({ position: { x: 8, y: 8 } }), await note.evaluate((e) => e.contains(document.activeElement))));
+  await page.keyboard.press("Meta+ArrowDown");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("/diagram");
+  await page.locator(".note-menu-row.on").filter({ hasText: "Diagram" }).waitFor();
+  await page.evaluate(() => void ((window as unknown as { __ORE_SLOW?: object }).__ORE_SLOW = { diagram: 1500 }));
+  await page.keyboard.press("Enter");
+  const sheet = page.locator(".diagram");
+  await sheet.waitFor();
+  if (await sheet.locator(".draw").count()) throw new Error("the canvas is up before its file was read");
+  await sheet.getByText("Opening…").waitFor();
+  const stopped = await page.locator(".note-editor .ProseMirror").first().evaluate((el) => {
+    const dt = new DataTransfer();
+    dt.setData("text/plain", '{"type":"excalidraw/clipboard","elements":[]}');
+    const e = new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true });
+    el.dispatchEvent(e);
+    return e.defaultPrevented;
+  });
+  await sheet.locator(".draw").waitFor();
+  await page.evaluate(() => void delete (window as unknown as { __ORE_SLOW?: object }).__ORE_SLOW);
+  await page.locator(".diagram-done").click();
+  await until("Done closes it", async () => (await page.locator(".diagram").count()) === 0);
+  await Bun.sleep(1500); // the note saves
+  const text = ((await ore("notes", item)) as { text: string }).text;
+  if (!stopped || text.includes("excalidraw/clipboard")) throw new Error("the paste went into the note under the opening drawing");
 });

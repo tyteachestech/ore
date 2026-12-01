@@ -1,0 +1,33 @@
+{
+  "gps": {
+    "url": "https://ciechanow.ski/gps/",
+    "title": [
+      "GPS \u2013 Bartosz Ciechanowski"
+    ],
+    "audio": [],
+    "canvas_tags": 0,
+    "widget_divs": 101
+  },
+  "sleep": {
+    "url": "https://podcasts.ox.ac.uk/learning-part-1-sleep-success",
+    "title": [
+      "&#039;Learning&#039; part 1 - Sleep for success | University of Oxford Podcasts"
+    ],
+    "audio": [
+      "https://media.podcasts.ox.ac.uk/mpls/sparks/oxfordsparks-ep11-p1-teensleep.mp3"
+    ],
+    "canvas_tags": 0,
+    "widget_divs": 1
+  },
+  "stimulating": {
+    "url": "https://podcasts.ox.ac.uk/learning-part-2-stimulating-learning",
+    "title": [
+      "&#039;Learning&#039; part 2 - Stimulating learning | University of Oxford Podcasts"
+    ],
+    "audio": [
+      "https://media.podcasts.ox.ac.uk/mpls/sparks/ep11-p2-brainstim.mp3"
+    ],
+    "canvas_tags": 0,
+    "widget_divs": 1
+  }
+}

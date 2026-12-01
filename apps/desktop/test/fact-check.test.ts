@@ -54,3 +54,22 @@ test("an equation, a formula or code must match as written; words, names, dates 
   for (const a of ["E = mc^2", "$a^2 + b^2 = c^2$", "`git rebase -i`", "2 + 2", "x > 3", "\\frac{1}{2}"]) expect(exactOnly(a)).toBe(true);
   for (const a of ["Because.", "The hippocampus", "In 1492", "About 7 items (plus or minus 2)", "Spacing beats cramming"]) expect(exactOnly(a)).toBe(false);
 });
+
+test("an equation with another operator is not its answer: the signs count, the spacing and the times sign's shape don't (real-use round 6)", () => {
+  expect(factMatches("F = m / a", "F = m * a")).toBe(false);
+  expect(factMatches("F = m + a", "F = m * a")).toBe(false);
+  expect(factMatches("F=m*a", "F = m * a")).toBe(true);
+  expect(factMatches("f = m × a", "F = m * a")).toBe(true);
+  expect(factMatches("x >= 3", "x <= 3")).toBe(false);
+  expect(factMatches("2^10", "2^10 (1,024)")).toBe(true);
+  expect(factMatches("a - b", "(a + b)^2")).toBe(false);
+  expect(factMatches("a + b", "(a + b)^2")).toBe(false);
+  expect(factMatches("`git rebase -i`", "git rebase -i")).toBe(true);
+  expect(factMatches("git rebase i", "`git rebase -i`")).toBe(false);
+  // Money, a date and a fraction in words are not formulas to type sign for sign (code review).
+  expect(factMatches("5 billion", "$5 billion")).toBe(true);
+  expect(factMatches("9/11 attacks", "The 9/11 attacks")).toBe(true);
+  expect(factMatches("E = mc^2", "E = mc^2.")).toBe(true);
+  expect(factMatches("one third", "1/3 (one third)")).toBe(true);
+  expect(factMatches("9-11 attacks", "The 9/11 attacks")).toBe(false);
+});

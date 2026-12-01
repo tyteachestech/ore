@@ -1,0 +1,106 @@
+[
+  {
+    "file": "codex-out/libs/feeder/items/2026/the-organizational-ai-gap-01M8YA580R7XDPN1SPAHRS6T4Y/doc.md",
+    "title": "The Organizational AI Gap",
+    "feed_date": "2026-11-30T22:03:20.000Z",
+    "doc_date": "2026-11-30T22:03:20+00:00",
+    "feed_author": "Ethan Mollick",
+    "doc_author": "Ethan Mollick",
+    "doc_images": [
+      [
+        "",
+        "assets/f6d813fbc25731be.webp"
+      ],
+      [
+        "",
+        "assets/a94d855eda05470e.webp"
+      ],
+      [
+        "",
+        "assets/867c9c23572e745e.webp"
+      ],
+      [
+        "",
+        "assets/e08094352aaa870a.webp"
+      ],
+      [
+        "",
+        "assets/f706030f7bf23761.webp"
+      ],
+      [
+        "",
+        "assets/563a34b908a169a4.webp"
+      ],
+      [
+        "",
+        "assets/611371c9903748ef.webp"
+      ],
+      [
+        "",
+        "assets/f1428b9bf1c541b1.webp"
+      ]
+    ],
+    "source_chart_images": [],
+    "headings": [
+      "## Four kinds of multiplayer",
+      "#### AI as a Teammate",
+      "#### Skills and expertise",
+      "#### Dark and Twilight Factories",
+      "#### Organizational Operating Systems",
+      "## The Challenge of Multiplayer"
+    ],
+    "words": 3682,
+    "code_blocks": 0,
+    "status": "done"
+  },
+  {
+    "file": "codex-out/libs/feeder/items/2026/release-datasette-charts-pie-0-1a0-01M8VQRMQQW5N980J3WD3V9KRS/doc.md",
+    "title": "\"Release: datasette-charts-pie 0.1a0\"",
+    "feed_date": "2026-11-28T06:28:23.000Z",
+    "doc_date": null,
+    "feed_author": null,
+    "doc_author": "Simon Willison",
+    "doc_images": [
+      [
+        "Pie chart",
+        "assets/b8d96292b6989c2c.png"
+      ],
+      [
+        "Donut chart",
+        "assets/3f2bd1a21b53c89d.png"
+      ],
+      [
+        "Rose chart",
+        "assets/cad648cc5d985819.png"
+      ]
+    ],
+    "source_chart_images": [
+      "Pie chart",
+      "Donut chart",
+      "Sunburst chart",
+      "Rose chart"
+    ],
+    "headings": [
+      "## Recent articles"
+    ],
+    "words": 341,
+    "code_blocks": 0,
+    "status": "done"
+  },
+  {
+    "file": "codex-out/libs/feeder/items/2026/release-sqlite-utils-4-2-2-01M8S5BV5F959VRJ1F6Q9M6SS5/doc.md",
+    "title": "\"Release: sqlite-utils 4.2.2\"",
+    "feed_date": "2026-11-29T22:28:22.000Z",
+    "doc_date": null,
+    "feed_author": null,
+    "doc_author": "Simon Willison",
+    "doc_images": [],
+    "source_chart_images": [],
+    "headings": [
+      "## Recent articles"
+    ],
+    "words": 256,
+    "code_blocks": 0,
+    "status": "done"
+  }
+]

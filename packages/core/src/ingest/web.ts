@@ -80,6 +80,21 @@ function videoLinks(document: Document, url: string) {
     }
     video.replaceWith(block);
   }
+  // A figure the page's script draws (a canvas; ciechanow.ski's empty drawing boxes) can't come in: a line stands
+  // where it stood, as for a video with no file, so the words that point at it don't point at nothing (D96).
+  // Why not every empty box with an id: ad slots are those too. Reopen with the next site whose boxes are missed.
+  for (const drawn of document.querySelectorAll("canvas, div.drawer_container:empty")) {
+    // Not a figure: one that is hidden or has no size (a measuring canvas), one laid over the page (confetti), one
+    // inside a line of text.
+    const style = drawn.getAttribute("style") ?? "";
+    if (drawn.closest("[hidden], [aria-hidden=true], a, span, button, nav, header, footer") || /display\s*:\s*none|visibility\s*:\s*hidden|position\s*:\s*(?:fixed|absolute)|pointer-events\s*:\s*none/i.test(style) || ["width", "height"].some((d) => /^0(?:px)?$/.test(drawn.getAttribute(d) ?? ""))) continue;
+    if (drawn.textContent?.trim() || drawn.querySelector("img, picture, svg")) continue;
+    const p = document.createElement("p");
+    const em = document.createElement("em");
+    em.textContent = "An interactive figure was here. Open the original page to use it.";
+    p.append(em);
+    drawn.replaceWith(p);
+  }
 }
 
 /** Footnotes in a list Defuddle doesn't know (Wait But Why's second, "footnotes2" list): marked the
@@ -554,6 +569,12 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     const paper = paperAuthors(document as unknown as Document);
     // linkedom's window is the real one where there is one (the iPhone's web view), and its
     // getComputedStyle throws on a parsed element: without a window Defuddle reads styles as it does on the Mac.
+    // Defuddle takes out of the text the picture the page names as its share image (og:image), as a cover said
+    // twice. Ore draws no cover apart from the text, so that left an article one picture short (real-use round 6:
+    // one of four charts). The page's share image is named as none while Defuddle reads; a thumbnail reads the
+    // HTML itself (`pageImage`).
+    for (const m of document.querySelectorAll('meta[property="og:image"], meta[name="twitter:image"], meta[name="sailthru.image.full"]')) m.remove();
+    document.head?.insertAdjacentHTML("afterbegin", '<meta property="og:image" content="https://ore.invalid/none">');
     Object.defineProperty(document, "defaultView", { value: null });
     const r = await quiet(() => Defuddle(document as unknown as Document, url, { markdown: true }));
     const markdown = chartLinks(inlineMath(htmlTables(r.content.trim())));

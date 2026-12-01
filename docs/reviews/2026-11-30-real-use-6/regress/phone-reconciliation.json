@@ -1,0 +1,74 @@
+[
+  {
+    "date": "2026-11-30",
+    "ratings": [
+      {
+        "card": "01M8QT0PW2XTJH1DZ8VPEKJRH9",
+        "rating": 1,
+        "elapsed_ms": 456,
+        "due": "2026-12-01T16:00:21.628Z"
+      }
+    ],
+    "credited_ms": 456,
+    "end_receipts": [
+      {
+        "reviews": 1,
+        "kept": 0
+      }
+    ]
+  },
+  {
+    "date": "2026-12-01",
+    "ratings": [
+      {
+        "card": "01M8QT0PWCJ2MZC7YNBD24PQ0Y",
+        "rating": 1,
+        "elapsed_ms": 418,
+        "due": "2026-12-02T16:00:29.679Z"
+      }
+    ],
+    "credited_ms": 418,
+    "end_receipts": [
+      {
+        "reviews": 1,
+        "kept": 0
+      }
+    ]
+  },
+  {
+    "date": "2026-12-02",
+    "ratings": [
+      {
+        "card": "01M8QT0PW1807PVZSSM552SDC6",
+        "rating": 1,
+        "elapsed_ms": 442,
+        "due": "2026-12-03T16:00:02.073Z"
+      }
+    ],
+    "credited_ms": 442,
+    "end_receipts": [
+      {
+        "reviews": 1,
+        "kept": 0
+      }
+    ]
+  },
+  {
+    "date": "2026-12-03",
+    "ratings": [
+      {
+        "card": "01M8QT0PWDKW744SB8B5MR8PW9",
+        "rating": 2,
+        "elapsed_ms": 25226,
+        "due": "2026-12-09T16:00:38.839Z"
+      }
+    ],
+    "credited_ms": 25226,
+    "end_receipts": [
+      {
+        "reviews": 1,
+        "kept": 1
+      }
+    ]
+  }
+]

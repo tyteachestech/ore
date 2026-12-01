@@ -89,6 +89,8 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
   const listRef = useRef<HTMLDivElement>(null);
 
   const awaitLinesNow = useRef(() => {});
+  /** Try again was pressed and its read is out: the button says so (the old error stayed, as if nothing was pressed). */
+  const [trying, setTrying] = useState(false);
   const read = useCallback(async () => {
     try {
       const d = await ore<FeedData>("feed");
@@ -450,12 +452,13 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
     body = (
       <div className="empty-state err" role="alert">
         <p>{loadError}</p>
-        <button className="pill-btn" onClick={() => void read()}>
-          Try again
+        <button className="pill-btn" aria-busy={trying} onClick={() => (setTrying(true), void read().finally(() => setTrying(false)))}>
+          {trying ? "Trying again…" : "Try again"}
         </button>
       </div>
     );
-  else if (!data) body = null;
+  // The first read, when it takes a moment: an empty screen looked as if the Feed had not opened.
+  else if (!data) body = <div className="empty-state late"><Working stage="read" label="Opening your feeds…" /></div>;
   // Later outlives every feed (D385): with none followed, Later still lists what he kept; once it holds nothing, the way to follow one comes back (F982).
   else if (!feeds.length && (view !== "later" || !data.posts.some((p) => p.later)))
     body = (

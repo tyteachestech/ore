@@ -762,3 +762,26 @@ journey("⌘K: a blog's link leads with Follow, an article's with Add as a sourc
     server.stop(true);
   }
 });
+
+journey("feed: a slow first read says it is opening, and Try again says it is trying while its read is out (real-use round 6)", async (page) => {
+  type W = { __ORE_FAIL?: Record<string, string> };
+  await page.keyboard.press("Meta+1");
+  await hold(page, "feed");
+  await page.keyboard.press("Meta+3");
+  await until("the feed's read is out", () => isHeld(page, "feed"));
+  await page.getByText("Opening your feeds…").waitFor();
+  await release(page, "feed");
+  await page.getByText("Opening your feeds…").waitFor({ state: "detached" });
+  // It fails, and he tries again on a slow line.
+  await page.keyboard.press("Meta+1");
+  await page.evaluate(() => void ((window as unknown as W).__ORE_FAIL = { feed: "The network is down." }));
+  await page.keyboard.press("Meta+3");
+  const again = page.getByRole("button", { name: "Try again" });
+  await again.waitFor();
+  await page.evaluate(() => void delete (window as unknown as W).__ORE_FAIL);
+  await hold(page, "feed");
+  await again.click();
+  await page.getByRole("button", { name: "Trying again…" }).waitFor();
+  await release(page, "feed");
+  await page.getByRole("alert").filter({ hasText: "The network is down." }).waitFor({ state: "detached" });
+});

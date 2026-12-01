@@ -43,6 +43,8 @@ export interface AddOptions {
   onProgress?: (done: number, label?: string) => void;
   /** A Feed post opened to read, not kept until he highlights or writes in it. */
   preview?: boolean;
+  /** The date the feed gave a post, used when its page names none: a post's page often shows its date only in words. */
+  published?: string;
   /** A PDF's tables and formulas as the page reader read them (D125), swapped into pdf.js's text. */
   regions?: Region[];
   /** The PDF `regions` were read from: they describe its pages only, so other bytes are read without them. */
@@ -636,6 +638,7 @@ export async function addSource(lib: Library, input: string, opts: AddOptions = 
   if (had && opts.preview) return had;
   if (had) return keep(lib, had, opts);
   const draft = isUrl ? await arxivListing(input, await fromUrl(input, opts)) : await fromFile(resolve(input), opts, input);
+  if (isUrl && !draft.published && opts.published) draft.published = cleanDate(opts.published);
   if (!draft.body.trim() && !draft.owed?.length) throw new Error("Found no text to read in that. Copy the text and paste it here instead.");
   const ready = await withImages(draft, opts.imagesIn);
   // The same file added again (dropped twice, or a copy) is the source already here.

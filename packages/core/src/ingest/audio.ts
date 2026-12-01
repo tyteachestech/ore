@@ -295,6 +295,10 @@ export function pageAudio(html: string, url: string, player = false): string | u
     if (MEGAPHONE_ID.test(id)) add(`https://traffic.megaphone.fm/${id}.mp3`);
   }
   if (player) return [...found.values()][0];
+  // A player drawn by script holds its recording on its own element (Oxford's `<div class="…-audio" data-url="….mp3">`).
+  // Only on an element named for a player or audio: a card for another episode can carry one too. Two naming two
+  // recordings is a list, not an episode: the count below refuses it.
+  if (found.size === 0) for (const m of html.matchAll(/<[a-z][^>]*\sdata-url\s*=\s*(?:"([^"]+)"|'([^']+)')[^>]*>/gi)) if (/\bclass\s*=\s*["'][^"']*(?:audio|player)/i.test(m[0])) add(abs(m[1] ?? m[2]));
   // A page can offer the recording as a download beside a video of the same episode, both under one name
   // (Oxford's `…/talk.mp3` and `…/talk.mp4`). A lone audio link (a series page's latest, a story's clip) is not
   // enough: only one with its video twin is the episode.

@@ -1,0 +1,195 @@
+{
+  "days": {
+    "2026-11-30": {
+      "count": 2,
+      "credit_ms": 147173,
+      "ratings": [
+        {
+          "ts": "2026-11-30T16:01:29.024Z",
+          "card": "01M8QSF3QW21A0CB64F7J78G4K",
+          "answer": "They recalled roughly fifty percent more after a week.",
+          "rating": 3,
+          "ai_rating": 4,
+          "elapsed_ms": 77520,
+          "state_after": {
+            "due": "2026-12-13T16:01:29.024Z",
+            "stability": 18.1678499,
+            "difficulty": 2.11121424,
+            "elapsed_days": 5,
+            "scheduled_days": 13,
+            "reps": 2,
+            "lapses": 0,
+            "learning_steps": 0,
+            "state": 2,
+            "last_review": "2026-11-30T16:01:29.024Z"
+          },
+          "session": "01M8PJYSTQ7BJ015CG42D69BHP",
+          "ai": {
+            "vendor": "codex",
+            "model": "gpt-6.2-sol",
+            "prompt_version": "grade@4"
+          }
+        },
+        {
+          "ts": "2026-11-30T16:15:58.194Z",
+          "card": "01M8QSF3QX7AS2G09ZNDEN5MF7",
+          "answer": null,
+          "rating": 1,
+          "ai_rating": null,
+          "elapsed_ms": 69653,
+          "state_after": {
+            "due": "2026-12-01T16:15:58.194Z",
+            "stability": 0.77531601,
+            "difficulty": 9.69012909,
+            "elapsed_days": 7,
+            "scheduled_days": 1,
+            "reps": 9,
+            "lapses": 3,
+            "learning_steps": 0,
+            "state": 2,
+            "last_review": "2026-11-30T16:15:58.194Z"
+          },
+          "session": "01M8PKSJCWYY64X19VY3VX4A5T",
+          "ai": null
+        }
+      ]
+    },
+    "2026-12-01": {
+      "count": 2,
+      "credit_ms": 134520,
+      "ratings": [
+        {
+          "ts": "2026-12-01T16:00:54.283Z",
+          "card": "01M8QSF3QX7AS2G09ZNDEN5MF6",
+          "answer": "Familiar text becomes easy to process, so I confuse that fluency with being able to retrieve the idea without looking.",
+          "rating": 3,
+          "ai_rating": 4,
+          "elapsed_ms": 53076,
+          "state_after": {
+            "due": "2026-12-17T16:00:54.283Z",
+            "stability": 21.41139201,
+            "difficulty": 2.11121424,
+            "elapsed_days": 7,
+            "scheduled_days": 16,
+            "reps": 2,
+            "lapses": 0,
+            "learning_steps": 0,
+            "state": 2,
+            "last_review": "2026-12-01T16:00:54.283Z"
+          },
+          "session": "01M8S5B6MN8BV3VF9TD911J005",
+          "ai": {
+            "vendor": "codex",
+            "model": "gpt-6.2-sol",
+            "prompt_version": "grade@4"
+          }
+        },
+        {
+          "ts": "2026-12-01T16:02:15.940Z",
+          "card": "01M8QSF3QX7AS2G09ZNDEN5MF8",
+          "answer": "The modle chooses its own steps and tools; a workflw runs a fixed path in code.",
+          "rating": 3,
+          "ai_rating": 4,
+          "elapsed_ms": 81444,
+          "state_after": {
+            "due": "2026-12-19T16:02:15.940Z",
+            "stability": 23.9930422,
+            "difficulty": 2.11121424,
+            "elapsed_days": 9,
+            "scheduled_days": 18,
+            "reps": 2,
+            "lapses": 0,
+            "learning_steps": 0,
+            "state": 2,
+            "last_review": "2026-12-01T16:02:15.940Z"
+          },
+          "session": "01M8S5B6MN8BV3VF9TD911J005",
+          "ai": {
+            "vendor": "codex",
+            "model": "gpt-6.2-sol",
+            "prompt_version": "grade@4"
+          }
+        }
+      ]
+    }
+  },
+  "notes": {
+    "skills/learning/notes.md": "My sapphire ladder learning plan pairs Noor with Ellis every Wednesday at 18:20. We use blank postcards for recall.",
+    "skills/ai/notes.md": "My obsidian sail AI test budget is eleven sandbox runs per Friday. The reviewer is Jules, and the release password hint is the paper crane.",
+    "items/2026/building-effective-agents-01M8QSF2HSAVRETKHAT2T7FZ60/notes.md": "My cobalt harbor deployment uses a routing workflow named Heron, with a hard limit of seven tool calls. Our team calls this an agent, although the source defines agents as model-directed.",
+    "items/2026/the-story-spine-01M8QSF2HTTBMH764NDMKN391W/notes.md": "My violet orchard story opens with a missing brass key. Mara returns the key to her sister at the lighthouse. Causality is the thread I will revise on Thursday.",
+    "items/2026/the-testing-effect-why-retrieval-beats-rereading-01M8QSF2HPQ7389WGDD9NZY8H5/notes.md": "## Big idea\n\nTesting is a learning event, not just a measurement. The benefit only shows after a delay.\n\nMy amber lantern plan: retrieve aloud at 08:15 before breakfast. In my workshop, the tested group remembered only 20% more after one week; this is my local observation, not the study result.\n\nEffortful > easy\n\nConfidence + correction = hypercorrection\n"
+  },
+  "highlight_notes": [
+    {
+      "id": "01M8QSF3MRDE634SZ89AW2W3VS",
+      "item": "01M8QSF2HSAVRETKHAT2T7FZ60",
+      "exact": "Start with the simplest solution possible",
+      "note": "My pearl otter prototype uses one retrieval call and no autonomous loop.",
+      "status": "open"
+    },
+    {
+      "id": "01M8PKJMD3GQ1K0RV37031DQDD",
+      "item": "01M8QSF2HSAVRETKHAT2T7FZ60",
+      "exact": "Routing classifies an input",
+      "note": "My cedar kite classifier routes invoices to Iris and receipts to Rowan.",
+      "status": "open"
+    },
+    {
+      "id": "01M8PKJMTNTQ3A1GE8K1F9J41A",
+      "item": "01M8QSF2HSAVRETKHAT2T7FZ60",
+      "exact": "Parallelisation runs subtasks at once",
+      "note": "My golden fern evaluation runs exactly four independent checks.",
+      "status": "open"
+    },
+    {
+      "id": "01M8PKJNG43NJ2GPJ3QMX2RRN8",
+      "item": "01M8QSF2HTTBMH764NDMKN391W",
+      "exact": "Once upon a time",
+      "note": "My turquoise fox opening is set in a flooded observatory.",
+      "status": "open"
+    },
+    {
+      "id": "01M8PKJNXK9Z3S7XFVG81YAWYX",
+      "item": "01M8QSF2HTTBMH764NDMKN391W",
+      "exact": "Until finally",
+      "note": "My crimson willow ending has Mara ring the bronze bell twice.",
+      "status": "open"
+    },
+    {
+      "id": "01M8PKJHGZK37XRYPNXZSB602N",
+      "item": "01M8QSF2HPQ7389WGDD9NZY8H5",
+      "exact": "Each successful retrieval changes the memory itself.",
+      "note": "My silver acorn demo uses a blank postcard, not slides.",
+      "status": "deleted"
+    },
+    {
+      "id": "01M8PKJHZ4DY590RTW34MYT1F1",
+      "item": "01M8QSF2HPQ7389WGDD9NZY8H5",
+      "exact": "It strengthens the route back to the information",
+      "note": "My jade compass cue is a green sticky note beside the kettle.",
+      "status": "open"
+    },
+    {
+      "id": "01M8PKJJE2K28M3CYBMSKTR623",
+      "item": "01M8QSF2HPQ7389WGDD9NZY8H5",
+      "exact": "Effortful retrieval",
+      "note": "My scarlet finch workshop starts with a ninety-second silent recall.",
+      "status": "open"
+    },
+    {
+      "id": "01M8PKJJWFFCD4RMFV53QDG9AY",
+      "item": "01M8QSF2HPQ7389WGDD9NZY8H5",
+      "exact": "Space the tests out",
+      "note": "My copper meadow schedule repeats on Tuesday and Friday.",
+      "status": "open"
+    },
+    {
+      "id": "01M8PKJKAZ1BDAPT7PHGSV34AM",
+      "item": "01M8QSF2HPQ7389WGDD9NZY8H5",
+      "exact": "Confidence matters as much as accuracy.",
+      "note": "My indigo bridge rubric records confidence before correction.",
+      "status": "open"
+    }
+  ]
+}

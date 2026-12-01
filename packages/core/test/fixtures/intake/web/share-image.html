@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Four ways to draw a share of a whole</title>
+<meta name="author" content="Ore fixtures">
+<meta property="article:published_time" content="2026-11-28T09:00:00+00:00">
+<meta name="twitter:image" content="https://charts.example/shots/sunburst.png">
+<meta property="og:image" content="https://charts.example/shots/sunburst.png">
+<meta property="og:title" content="Four ways to draw a share of a whole">
+</head>
+<body>
+<article>
+<h1>Four ways to draw a share of a whole</h1>
+<p>Written for Ore's import tests. A page often names one of its own pictures as the image to show when it is shared, and that picture is still part of the article: here it is the third of four charts the text compares, so a reader who gets only three cannot follow the comparison at all.</p>
+<p>The pie chart shows each part as a slice of one circle, which reads well for two or three parts and badly for ten. The donut chart is the same drawing with its middle cut out, leaving room there for the total. Both ask the eye to compare angles, which people do poorly, and that is the usual case against them.</p>
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px;">
+  <img src="https://charts.example/shots/pie.png" alt="Pie chart" style="width: 100%; height: auto;">
+  <img src="https://charts.example/shots/donut.png" alt="Donut chart" style="width: 100%; height: auto;">
+  <img src="https://charts.example/shots/sunburst.png" alt="Sunburst chart" style="width: 100%; height: auto;">
+  <img src="https://charts.example/shots/rose.png" alt="Rose chart" style="width: 100%; height: auto;">
+</div>
+<p>The sunburst chart adds a second ring, so each slice of the inner circle is split again by another column: authors inside, their repositories outside. The rose chart keeps every slice the same angle and changes how far it reaches, which suits counts by hour of the day, where the circle is the clock itself.</p>
+<p>None of the four is the right default. A sorted bar chart answers the same question faster in nearly every case; these earn their place when the whole matters as much as its parts, and the last line of the comparison is that the sunburst is the only one that shows two levels at once.</p>
+</article>
+</body>
+</html>

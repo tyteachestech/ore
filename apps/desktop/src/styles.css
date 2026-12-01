@@ -963,6 +963,11 @@ img.doc-thumb { cursor: zoom-in; }
   --c-orange: #c25e00;
   --c-green: #17884a;
   /* A key on the light page is a light cap with the page's dark letters: the dark cap left them unreadable. */
+  /* What floats over the light page (the way-back chip, a footnote's preview, the outline) is a white sheet
+     with the page's dark text: the dark sheet left that text unreadable. */
+  --bg-float: #ffffff;
+  --float-hover: #efefec;
+  --float-active: #e6e6e2;
   --key: #e9e9e5;
   --key-hover: #dfdfda;
   --key-lip: #bdbdb6;
@@ -2153,6 +2158,12 @@ button.try-stone:hover .stone { opacity: 1; }
 }
 .diagram-done:hover, .diagram-done:focus-visible { background: var(--bg-hover); }
 .diagram-canvas { position: relative; flex: 1; min-height: 0; }
+/* Shown only once the read has taken a moment: a quick open never flashes it. */
+.diagram-opening { margin: 0; padding: 24px; color: var(--muted); font: 13px var(--font); }
+/* A wait's line that shows only once the wait has taken a moment, so a quick read never flashes it. */
+.late { visibility: hidden; animation: late 0s var(--t-4) forwards; }
+@media (prefers-reduced-motion: reduce) { .late { visibility: visible; } }
+@keyframes late { to { visibility: visible; } }
 .diagram-expand {
   margin-left: auto; display: grid; place-items: center; width: 26px; height: 26px; color: var(--muted);
   background: transparent; border: 1px solid transparent; border-radius: 6px;

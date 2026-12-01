@@ -21,7 +21,11 @@ export function fileKind(path: string): FileKind | null {
 /** Text pasted from a page (a ChatGPT answer) carries its HTML too, which keeps what the plain text loses. */
 export type Entry = { kind: "link"; url: string } | { kind: "file"; path: string } | { kind: "text"; text: string; html?: string } | { kind: "tab" };
 
-const FILE = new RegExp(`^(/|~/)\\S.*\\.(${FILE_TYPES.join("|")})$`, "i");
+/** Files Ore can't read but knows for files: their path is a file, which `ore add` refuses with the next step.
+ *  Taken as text, a ZIP's path was saved as a source holding only the path. A list, not any ending: a line of his
+ *  own that starts with a slash and ends in a dotted word ("/api/v2/users.json") is still his text. */
+const UNREAD = ["zip", "rar", "7z", "tar", "gz", "tgz", "dmg", "pkg", "key", "pages", "numbers", "doc", "ppt", "xls", "odt", "odp", "ods", "mobi", "azw3", "djvu", "psd", "sketch", "fig", "webm", "mkv", "avi", "ogg", "opus", "wma"];
+const FILE = new RegExp(`^(/|~/)\\S.*\\.(${[...FILE_TYPES, ...UNREAD].join("|")})$`, "i");
 const WWW = /^www\.[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i;
 /** A domain typed bare (paulgraham.com/x): a link, unless its ending names a file or code (README.md, main.py). */
 const SITE = /^[a-z0-9-]+(\.[a-z0-9-]+)*\.([a-z]{2,})(\/\S*)?$/i;

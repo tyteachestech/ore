@@ -1,0 +1,63 @@
+# Feeder friction log — four mornings
+
+- D1 / Add: pasted blog URL into requested ⌘K; only Ask your library appeared after 1.2 s, no Follow. Decisions D107 says ⌘N. Screen did not route a URL to Add. Will use ⌘N.
+- D1 Add / blog discovery: 1315 ms.
+- D1 Add / follow Julia Evans: 802 ms.
+- D1 Add / discover One Useful Thing: 1296 ms.
+- D1 Add / follow One Useful Thing: 1299 ms.
+- D1 Add / follow Simon Atom: 829 ms.
+- D1 Add / discover Computerphile: 1292 ms.
+- D1 Add / follow Computerphile: 1299 ms.
+- D1 / Add: Syntax RSS discovery failed silently; Add box only said Link · syntax.fm. The auto-discovery command failed in 938 ms. No refusal/next step unless using explicit Follow. Not counted as successful podcast.
+- D1 Add / discover Changelog podcast: 1806 ms.
+- D1 Add / follow Changelog podcast: 1809 ms.
+- D1 Add / no-feed refusal: 1318 ms.
+- D1 Add / no-feed refusal repeated: 1297 ms.
+- D1 Add / discover duplicate blog: 1292 ms.
+- D1 Add / follow duplicate blog: 815 ms.
+- D1 Add / discover tracking blog: 1305 ms.
+- D1 Add / follow tracking blog: 806 ms.
+- D1 / Add: five canonical feeds saved; duplicate and utm-tagged Julia links say Already following. Explicit no-feed Follow refuses with Kill the Newsletter next step, twice. Podcast Follow undo/redo passed. Discovery waits have no checking label in Add.
+- D2 Open / open Feed: 214 ms.
+- D2 Read / sqlite-utils post opens: 1391 ms.
+- D2 Read / submit recall to wait state: 38 ms.
+- D2 / Read→Finish: sqlite-utils short post kept by highlight. Recall feedback failed after 14,052 ms: prequestions changed while feedback was running. Background enrichment added prequestions after I had read and submitted. Done still saved source. Need second reproduction.
+- D2 Add / discover refollow Computerphile: 1802 ms.
+- D2 Add / follow refollow Computerphile: 1309 ms.
+- D2 repeat Read / mark 33 posts read: 523 ms.
+- D2 / Read: two posts read; sqlite-utils highlighted/finished; six exercises added. Read marks, rename, follow, unfollow and batch read Undo/Redo persisted. Mark all via first/last selection; already-open read rows stay until leaving Feed, as designed.
+- D3 Open / repeated slow Feed blank until data: 3451 ms.
+- D3 / Open: Feed body stayed blank with only Recent while its initial read waited 3 s; no loading text at 150 ms or 1.1 s, twice. Initial feed command 3175 ms. Once loaded, refresh had Checking feedback (4812 ms). No dismissed posts reappeared.
+- D3 Read / datasette-charts-pie opens: 1891 ms.
+- D3 / Read→Finish: second short post feedback succeeded (14,123 ms backend). First failure not yet repeated. Chart post preserved three of four source pictures: Sunburst missing; publication date missing again.
+- D3 / Read: reimport again omitted Sunburst (3 images versus 4 in original). Original Sunburst loads in browser; no missing-image notice. Learner cannot compare all four types.
+- D3 Read / datasette-charts 0.5a0 opens: 1932 ms.
+- D3 Add / discover refollow: 1826 ms.
+- D3 Add / follow refollow: 1313 ms.
+- D3 Open / failed Feed retry: 3500 ms.
+- D3 / Open: failed Feed read exposes reason and Try again. Retry with feed delayed 3 s leaves the old error and unchanged button on screen; no pending feedback.
+- D3 Open / failed Feed retry repeat: 3491 ms.
+- D4 Open / failed refresh shown: 314 ms.
+- D4 Open / slow refresh and read: 7026 ms.
+- D4 Read / newsletter opens: 1843 ms.
+- D4 Read / datasette-mcp opens: 41 ms.
+- D4 / Read: newsletter saved and finished with accurate-looking recall feedback (19,622 ms backend); title, author, publication date, 8 images and full ending retained. Datasette MCP second-post 41 ms timing is INVALID: previous reader still visible; exclude it.
+- D4 Add / discover refollow: 1815 ms.
+- D4 Add / follow refollow: 1308 ms.
+- D4 / Read: first cleanup sequence stopped on a harness wait for every command (background enrich still running). Unfollow confirmation has NOT yet run; repeat with feed-only wait. No new unread posts.
+- D4 Add / discover confirmed refollow: 1304 ms.
+- D4 Add / follow confirmed refollow: 1324 ms.
+- D4 / Read: repeated with feed-only waits: Computerphile group count 0 after unfollow, 1 after Undo; unfollowed again and followed successfully. Unread stays All read.
+- D4 Phone / follow Simon refusal: 850 ms.
+- D4 Phone / follow refusal repeat: 49 ms.
+- D4 / Phone Open: separate seed has no Mac follows (no sync in supplied setup). Direct Follow fails twice with Could not reach simonwillison.net (850 ms first); native fetch absent under no-Tauri shim. Network limitation, not product finding.
+- D4 Phone / follow via network relay: 2140 ms.
+- D4 Phone / follow Julia: 1156 ms.
+- D4 Phone / follow newsletter: 1684 ms.
+- D4 Phone / follow podcast: 1863 ms.
+- D4 Phone / read sqlite post: 827 ms.
+- D4 / Phone: four same feeds followed through unchanged-response CORS relay; YouTube still could not be reached. By feed groups readable; sqlite preview opens (827 ms), Back removes unkept preview. Synthetic hold → Read later → Later → Undo restores empty Later. No AI needed for these actions.
+
+- Validation: the 49 ms phone retry measurement reused an existing error, so is invalid as response latency. Phone relay success, not native network support, is what was tested afterward.
+- Limits: Julia Evans discovery resolved to Atom, not RSS; Substack and Changelog covered RSS parsing. No review ratings were made. Reading-only goal stayed 0 of 10 min; saved reviews (12) and session receipts (2) did not change.
+- D3/D4: no genuinely new live posts arrived after the first day rollover. Dismissed posts stayed read across reloads and refollows; kept sources were absent from Feed even in All. No synthetic new posts were injected.

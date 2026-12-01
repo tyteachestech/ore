@@ -1,0 +1,26 @@
+- Day 1: F1012: Escape during delayed Again saved then ended (1828 ms); no second press.
+- Day 1: F1031 archive via Source actions with edited note open: one Cmd-Z restored source and retained Copper compass sentence.
+- Day 1: F1032: N during 1500ms note read transferred focus to editor after loading; full sentence entered.
+- Day 1: F1040 saved highlight note survived reload with popup open, exact sentence restored.
+- Day 1: F1046 and F1049: tutor quoted saved source note; same citation reopened Source note after switching to Collected, twice.
+- Day 2: F1033: older AI move Undo leaves the later Life Studies rename in place.
+- Day 2: F1035: Context windows seeded unpin Undo returned original pin; no ISO-time error.
+- Day 2: F1017: after settled reopen Undo remained enabled and pointer Undo removed last box. Initial rapid Cmd-Z attempt inconclusive; repeat passed.
+- Day 2: F1014/F1039: new drawing saved two map boxes, failed third box recovered on reload. F1015/F1016/F1018/F1019: paste stayed in drawing, renamed link kept working, label found by search, delayed Done said Saving.
+- Day 2: F1034: source dragged after 620px list scroll was filed under AI; canonical source has AI.
+- Day 3: F1038: Home Try again showed Trying again during delay and restored Home.
+- Day 3: F1041: rejected If plan survived reload and could be resubmitted.
+- Day 3: F1028: Linked Notes index links navigate; examined hrefs target existing headings. F1047 omitted-page branch not certified.
+- Day 3: F1037: after reload, Move to To read on finished Linked Notes restored prequestions with no crash.
+- Day 3: F1021: completed page reader produced Method/Effect size table with 0.61 and 0.13 intact; original table is no longer paragraphs.
+- Day 3: F1042: Recall Experiment Dig saved its one idea with no state and displayed no missed stone.
+- Day 4: F1036 Mac: no-exercise Linked Notes explicitly says it has none, mark Key points and Finish, next-day availability.
+- Day 4: F1044: late real Fact grading after No idea did not reopen second attempt or change revealed answer.
+- Day 4: F1020: after completed Explain grade, Good -> Cmd-Z restored answer and feedback; changed to Hard without typing or checking again.
+- Day 4: F1013: failed source note recovered after reload and saved on reopening.
+- Day 4: F1009: Ask from Home retrieved and cited Copper compass source note in big library.
+- Day 4: Phone day 4: a differently worded Fact reveals answer and self-rating without forcing a mismatch when AI is unavailable.
+- Day 4: Phone F1036 repeated on days 2 and 4: no exercises and the Mac drafting step stated. F1037 touch neighbour returned done text source to To read without a crash.
+- Day 4: Phone source note retained after archive/Undo and reload; saved highlight note retained across reload; skill note retained after reload.
+- Day 4: F1011 exact two-rename case: undo older Craft->Workshop retained later Life Practice rename. F1024: delete Teaching with edited note open, one Cmd-Z restored Teaching with sentence intact. F1010: final prequestion guess clicked away was written as before in canonical doc.
+- Day 4: F1046 skill neighbour: Teaching tutor quoted the exact saved exit-tickets sentence.

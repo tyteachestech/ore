@@ -1,0 +1,368 @@
+{
+  "day": "d2",
+  "subscriptions": "feeds:\n  - url: https://jvns.ca/atom.xml\n    title: Julia — systems notes\n    site: https://jvns.ca/\n    skills: []\n    followed_at: 2026-11-30T16:00:43.973Z\n  - url: https://www.oneusefulthing.org/feed\n    title: One Useful Thing\n    site: https://www.oneusefulthing.org/\n    skills: []\n    followed_at: 2026-11-30T16:01:09.014Z\n  - url: https://simonwillison.net/atom/everything/\n    title: Simon Willison's Weblog\n    site: http://simonwillison.net/\n    skills: []\n    followed_at: 2026-11-30T16:02:09.427Z\n  - url: https://changelog.com/podcast/feed\n    title: \"The Changelog: Software Development, Open Source\"\n    site: https://changelog.com/podcast\n    skills: []\n    followed_at: 2026-11-30T16:03:20.459Z\n  - url: https://www.youtube.com/feeds/videos.xml?channel_id=UC9-y-6csu5WGm29I7JiwpnA\n    title: Computerphile\n    site: https://www.youtube.com/channel/UC9-y-6csu5WGm29I7JiwpnA\n    skills: []\n    followed_at: 2026-12-01T16:02:27.217Z\n",
+  "cached": [
+    {
+      "url": "https://jvns.ca/atom.xml",
+      "checked_at": "2026-12-01T16:00:22.548Z",
+      "count": 0,
+      "titles": []
+    },
+    {
+      "url": "https://www.oneusefulthing.org/feed",
+      "checked_at": "2026-12-01T16:00:22.548Z",
+      "count": 1,
+      "titles": [
+        "The Organizational AI Gap"
+      ]
+    },
+    {
+      "url": "https://simonwillison.net/atom/everything/",
+      "checked_at": "2026-12-01T16:00:22.548Z",
+      "count": 30,
+      "titles": [
+        "Week Progress",
+        "Lenny's Podcast: Coding is solved—now what do we do? - Simon Willison",
+        "sqlite-utils 4.2.2",
+        "Code-driven AI illustrations are more useful than images from dedicated image models",
+        "datasette-charts-pie 0.1a0",
+        "datasette-charts 0.5a0",
+        "datasette-charts 0.4a0",
+        "datasette-mcp 0.4",
+        "Quoting Jack Despain Zhou",
+        "sqlite3_rsync: Database Remote-Copy Tool For SQLite",
+        "The New York Times warns photographers not to update Photoshop over AI features",
+        "Quoting Scott Aaronson",
+        "datasette-charts 0.3a0",
+        "Three LLM inflection points in twelve months",
+        "GPT 6.2 Astra Solves a Historical Mystery",
+        "datasette-charts 0.2a1",
+        "datasette-charts 0.2a0",
+        "datasette-agent 0.7a1",
+        "GLM-5.4: Toward Generalized Coding with Our First Loop Transformer",
+        "Ladybird's first alpha release",
+        "llm-glm 0.1",
+        "datasette-charts 0.1a0",
+        "Select Styling Specimens",
+        "Muru",
+        "Quoting Ravi Vakil",
+        "Quoting Levent Alpöge",
+        "llm-gemini 0.38.1",
+        "Token fraud is here and it’s BAD (YouTube)",
+        "PostgreSQL 19 Released",
+        "llm-gemini 0.38"
+      ]
+    },
+    {
+      "url": "https://www.youtube.com/feeds/videos.xml?channel_id=UC9-y-6csu5WGm29I7JiwpnA",
+      "checked_at": "2026-12-01T16:02:27.260Z",
+      "count": 1,
+      "titles": [
+        "Java4Shell Exploit - Computerphile"
+      ]
+    },
+    {
+      "url": "https://changelog.com/podcast/feed",
+      "checked_at": "2026-12-01T16:00:22.548Z",
+      "count": 3,
+      "titles": [
+        "Warp bets on the software factory (Interview)",
+        "A seminal moment in computing (Interview)",
+        "Orbin' with Amp (Interview)"
+      ]
+    }
+  ],
+  "readMarks": {
+    "https://simonwillison.net/2026/Nov/29/sqlite-utils/": {
+      "url": "https://simonwillison.net/2026/Nov/29/sqlite-utils/",
+      "at": "2026-12-01T16:00:21.704Z"
+    },
+    "https://simonwillison.net/2026/Nov/26/jack-despain-zhou/": {
+      "url": "https://simonwillison.net/2026/Nov/26/jack-despain-zhou/",
+      "at": "2026-12-01T16:01:53.018Z"
+    },
+    "https://www.youtube.com/watch?v=4nFA4zntF7I": {
+      "url": "https://www.youtube.com/watch?v=4nFA4zntF7I",
+      "at": "2026-12-01T16:02:04.839Z"
+    },
+    "https://www.oneusefulthing.org/p/the-organizational-ai-gap": {
+      "url": "https://www.oneusefulthing.org/p/the-organizational-ai-gap",
+      "at": "2026-12-01T16:03:36.898Z"
+    },
+    "https://simonwillison.net/2026/Nov/30/week-progress/": {
+      "url": "https://simonwillison.net/2026/Nov/30/week-progress/",
+      "at": "2026-12-01T16:03:36.898Z"
+    },
+    "https://simonwillison.net/2026/Nov/29/lennys-podcast/": {
+      "url": "https://simonwillison.net/2026/Nov/29/lennys-podcast/",
+      "at": "2026-12-01T16:03:36.898Z"
+    },
+    "https://simonwillison.net/2026/Nov/28/code-driven-ai-illustrations/": {
+      "url": "https://simonwillison.net/2026/Nov/28/code-driven-ai-illustrations/",
+      "at": "2026-12-01T16:03:36.898Z"
+    },
+    "https://simonwillison.net/2026/Nov/28/datasette-charts-pie/": {
+      "url": "https://simonwillison.net/2026/Nov/28/datasette-charts-pie/",
+      "at": "2026-12-01T16:03:36.898Z"
+    },
+    "https://simonwillison.net/2026/Nov/28/datasette-charts/": {
+      "url": "https://simonwillison.net/2026/Nov/28/datasette-charts/",
+      "at": "2026-12-01T16:03:36.898Z"
+    },
+    "https://simonwillison.net/2026/Nov/27/datasette-charts/": {
+      "url": "https://simonwillison.net/2026/Nov/27/datasette-charts/",
+      "at": "2026-12-01T16:03:36.898Z"
+    },
+    "https://simonwillison.net/2026/Nov/27/datasette-mcp/": {
+      "url": "https://simonwillison.net/2026/Nov/27/datasette-mcp/",
+      "at": "2026-12-01T16:03:36.898Z"
+    },
+    "https://simonwillison.net/2026/Nov/26/sqlite3-rsync/": {
+      "url": "https://simonwillison.net/2026/Nov/26/sqlite3-rsync/",
+      "at": "2026-12-01T16:03:36.898Z"
+    },
+    "https://simonwillison.net/2026/Nov/26/hn-50651685/": {
+      "url": "https://simonwillison.net/2026/Nov/26/hn-50651685/",
+      "at": "2026-12-01T16:03:36.898Z"
+    },
+    "https://simonwillison.net/2026/Nov/25/scott-aaronson/": {
+      "url": "https://simonwillison.net/2026/Nov/25/scott-aaronson/",
+      "at": "2026-12-01T16:03:36.898Z"
+    },
+    "https://simonwillison.net/2026/Nov/25/datasette-charts/": {
+      "url": "https://simonwillison.net/2026/Nov/25/datasette-charts/",
+      "at": "2026-12-01T16:03:36.898Z"
+    },
+    "https://simonwillison.net/2026/Nov/24/llm-inflection-points/": {
+      "url": "https://simonwillison.net/2026/Nov/24/llm-inflection-points/",
+      "at": "2026-12-01T16:03:36.898Z"
+    },
+    "https://changelog.com/podcast/693": {
+      "url": "https://changelog.com/podcast/693",
+      "at": "2026-12-01T16:03:36.898Z"
+    },
+    "https://simonwillison.net/2026/Nov/24/astra-historical-mystery/": {
+      "url": "https://simonwillison.net/2026/Nov/24/astra-historical-mystery/",
+      "at": "2026-12-01T16:03:36.898Z"
+    },
+    "https://simonwillison.net/2026/Nov/24/datasette-charts-2/": {
+      "url": "https://simonwillison.net/2026/Nov/24/datasette-charts-2/",
+      "at": "2026-12-01T16:03:36.898Z"
+    },
+    "https://simonwillison.net/2026/Nov/24/datasette-charts/": {
+      "url": "https://simonwillison.net/2026/Nov/24/datasette-charts/",
+      "at": "2026-12-01T16:03:36.898Z"
+    },
+    "https://simonwillison.net/2026/Nov/24/datasette-agent/": {
+      "url": "https://simonwillison.net/2026/Nov/24/datasette-agent/",
+      "at": "2026-12-01T16:03:36.898Z"
+    },
+    "https://simonwillison.net/2026/Nov/23/glm-54/": {
+      "url": "https://simonwillison.net/2026/Nov/23/glm-54/",
+      "at": "2026-12-01T16:03:36.898Z"
+    },
+    "https://simonwillison.net/2026/Nov/23/ladybird/": {
+      "url": "https://simonwillison.net/2026/Nov/23/ladybird/",
+      "at": "2026-12-01T16:03:36.898Z"
+    },
+    "https://simonwillison.net/2026/Nov/23/llm-glm/": {
+      "url": "https://simonwillison.net/2026/Nov/23/llm-glm/",
+      "at": "2026-12-01T16:03:36.898Z"
+    },
+    "https://simonwillison.net/2026/Nov/23/datasette-charts/": {
+      "url": "https://simonwillison.net/2026/Nov/23/datasette-charts/",
+      "at": "2026-12-01T16:03:36.898Z"
+    },
+    "https://simonwillison.net/2026/Nov/22/select-styling/": {
+      "url": "https://simonwillison.net/2026/Nov/22/select-styling/",
+      "at": "2026-12-01T16:03:36.898Z"
+    },
+    "https://simonwillison.net/2026/Nov/21/muru/": {
+      "url": "https://simonwillison.net/2026/Nov/21/muru/",
+      "at": "2026-12-01T16:03:36.898Z"
+    },
+    "https://changelog.com/podcast/692": {
+      "url": "https://changelog.com/podcast/692",
+      "at": "2026-12-01T16:03:36.898Z"
+    },
+    "https://simonwillison.net/2026/Nov/20/ravi-vakil/": {
+      "url": "https://simonwillison.net/2026/Nov/20/ravi-vakil/",
+      "at": "2026-12-01T16:03:36.898Z"
+    },
+    "https://simonwillison.net/2026/Nov/20/levent-alpoge/": {
+      "url": "https://simonwillison.net/2026/Nov/20/levent-alpoge/",
+      "at": "2026-12-01T16:03:36.898Z"
+    },
+    "https://simonwillison.net/2026/Nov/20/llm-gemini/": {
+      "url": "https://simonwillison.net/2026/Nov/20/llm-gemini/",
+      "at": "2026-12-01T16:03:36.898Z"
+    },
+    "https://simonwillison.net/2026/Nov/20/token-fraud-is-here-and-its-bad/": {
+      "url": "https://simonwillison.net/2026/Nov/20/token-fraud-is-here-and-its-bad/",
+      "at": "2026-12-01T16:03:36.898Z"
+    },
+    "https://simonwillison.net/2026/Nov/19/postgresql-19/": {
+      "url": "https://simonwillison.net/2026/Nov/19/postgresql-19/",
+      "at": "2026-12-01T16:03:36.898Z"
+    },
+    "https://simonwillison.net/2026/Nov/18/llm-gemini/": {
+      "url": "https://simonwillison.net/2026/Nov/18/llm-gemini/",
+      "at": "2026-12-01T16:03:36.898Z"
+    },
+    "https://changelog.com/podcast/691": {
+      "url": "https://changelog.com/podcast/691",
+      "at": "2026-12-01T16:03:36.898Z"
+    }
+  },
+  "docs": [
+    {
+      "path": "codex-out/libs/feeder/items/2026/a-very-long-title-about-the-neuroscience-of-habit-formation-01M8QRDMW2VDS57HSRW8F7GFW9/doc.md",
+      "title": "A very long title about the neuroscience of habit formation and why cue-routine-reward loops are harder to break than to build",
+      "status": "inbox",
+      "captured": "2026-12-01T02:54:54.850Z",
+      "highlights": 0
+    },
+    {
+      "path": "codex-out/libs/feeder/items/2026/building-effective-agents-01M8QRDMW0T5Y0WMHKHQEY6W69/doc.md",
+      "title": "Building Effective Agents",
+      "url": "https://www.anthropic.com/research/building-effective-agents",
+      "status": "inbox",
+      "captured": "2026-12-01T02:54:54.848Z",
+      "highlights": 1
+    },
+    {
+      "path": "codex-out/libs/feeder/items/2026/lecture-4-the-testing-effect-01M8QRDN89Z790GYJE63EB6BBY/doc.md",
+      "title": "Lecture 4 the testing effect",
+      "status": "inbox",
+      "captured": "2026-12-01T02:54:55.241Z",
+      "highlights": 2
+    },
+    {
+      "path": "codex-out/libs/feeder/items/2026/notes-on-spaced-repetition-scheduling-fsrs-01M8QRDMW3C5Z80C333AT1A24K/doc.md",
+      "title": "Notes on spaced repetition scheduling (FSRS)",
+      "status": "done",
+      "captured": "2026-12-01T02:54:54.851Z",
+      "highlights": 0
+    },
+    {
+      "path": "codex-out/libs/feeder/items/2026/release-sqlite-utils-4-2-2-01M8S5BV5F959VRJ1F6Q9M6SS5/doc.md",
+      "title": "\"Release: sqlite-utils 4.2.2\"",
+      "url": "https://simonwillison.net/2026/Nov/29/sqlite-utils/",
+      "status": "done",
+      "captured": "2026-12-01T16:00:21.679Z",
+      "highlights": 2
+    },
+    {
+      "path": "codex-out/libs/feeder/items/2026/the-story-spine-01M8QRDMW1SQGE9E30FST3FHZM/doc.md",
+      "title": "The Story Spine",
+      "status": "done",
+      "captured": "2026-12-01T02:54:54.849Z",
+      "highlights": 1
+    },
+    {
+      "path": "codex-out/libs/feeder/items/2026/the-testing-effect-why-retrieval-beats-rereading-01M8QRDMVY2TY637E7P81J3QFX/doc.md",
+      "title": "\"The Testing Effect: Why Retrieval Beats Rereading\"",
+      "status": "reading",
+      "captured": "2026-12-01T02:54:54.846Z",
+      "highlights": 3
+    }
+  ],
+  "cards": 14,
+  "reviews": [
+    {
+      "ts": "2026-10-02T02:54:55.965Z",
+      "card": "01M8QRDNYQ49SREPVZNE8ET300",
+      "rating": 3,
+      "due": "2026-12-25T02:54:55.964Z"
+    },
+    {
+      "ts": "2026-10-05T02:54:55.966Z",
+      "card": "01M8QRDNYQ49SREPVZNE8ET300",
+      "rating": 3,
+      "due": "2027-02-08T02:54:55.964Z"
+    },
+    {
+      "ts": "2026-10-12T02:54:55.967Z",
+      "card": "01M8QRDNYQ49SREPVZNE8ET300",
+      "rating": 1,
+      "due": "2026-12-04T02:54:55.964Z"
+    },
+    {
+      "ts": "2026-10-13T02:54:55.968Z",
+      "card": "01M8QRDNYQ49SREPVZNE8ET300",
+      "rating": 3,
+      "due": "2026-12-10T02:54:55.964Z"
+    },
+    {
+      "ts": "2026-10-20T02:54:55.968Z",
+      "card": "01M8QRDNYQ49SREPVZNE8ET300",
+      "rating": 3,
+      "due": "2026-12-24T02:54:55.964Z"
+    },
+    {
+      "ts": "2026-11-25T02:54:55.960Z",
+      "card": "01M8QRDNYPW387QAS4MG48WMMS",
+      "rating": 3,
+      "due": "2026-11-27T02:54:55.960Z"
+    },
+    {
+      "ts": "2026-11-24T02:54:55.963Z",
+      "card": "01M8QRDNYQ49SREPVZNE8ET2ZZ",
+      "rating": 3,
+      "due": "2026-11-26T02:54:55.963Z"
+    },
+    {
+      "ts": "2026-11-23T02:54:55.964Z",
+      "card": "01M8QRDNYQ49SREPVZNE8ET300",
+      "rating": 3,
+      "due": "2026-11-25T02:54:55.964Z"
+    },
+    {
+      "ts": "2026-11-22T02:54:55.965Z",
+      "card": "01M8QRDNYQ49SREPVZNE8ET301",
+      "rating": 3,
+      "due": "2026-11-24T02:54:55.965Z"
+    },
+    {
+      "ts": "2026-11-01T02:54:55.969Z",
+      "card": "01M8QRDNYQ49SREPVZNE8ET300",
+      "rating": 3,
+      "due": "2027-01-02T02:54:55.964Z"
+    },
+    {
+      "ts": "2026-11-22T02:54:55.970Z",
+      "card": "01M8QRDNYQ49SREPVZNE8ET300",
+      "rating": 1,
+      "due": "2026-11-26T02:54:55.964Z"
+    },
+    {
+      "ts": "2026-12-01T02:54:55.972Z",
+      "card": "01M8QRDNYQ49SREPVZNE8ET302",
+      "rating": 3,
+      "due": "2026-12-03T02:54:55.972Z"
+    }
+  ],
+  "sessions": [
+    {
+      "type": "start",
+      "id": "01M8QRDNZ3QTM8HQWSHVFW82NC",
+      "ts": "2026-12-01T02:54:55.971Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8QRDNZ3QTM8HQWSHVFW82NC",
+      "ts": "2026-12-01T02:54:55.973Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 0,
+      "cut": [],
+      "depth_days": 2,
+      "kept_skills": [
+        {
+          "skill": "ai",
+          "n": 1
+        }
+      ]
+    }
+  ]
+}
