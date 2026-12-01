@@ -1,7 +1,7 @@
 # Makes files/running-head.pdf: two pages from two chapters of a two-column book, each with its
 # chapter's running head over the left column and the page number over the right, drawn first. The page reader boxes the
 # head and the number as a header and a page number, which Ore keeps no region for, so their words are
-# in no block (F-new-running-head-leak). Written for Ore; the words are invented.
+# in no block (F1066). Written for Ore; the words are invented.
 # Run: python3 make-running-head-pdf.py (needs reportlab).
 from reportlab.lib.pagesizes import letter
 from reportlab.pdfgen import canvas
