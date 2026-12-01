@@ -83,3 +83,12 @@ describe("waits show they are working", () => {
     expect(bad.map(([k]) => k)).toEqual([]);
   });
 });
+
+test("a wait says how long it usually takes after 5 s, and that it is running long once well past that (real-use rounds 8 to 13)", async () => {
+  const { slowLine } = await import("../src/Working");
+  expect(slowLine(false, false, "This can take about 20 seconds.")).toBeUndefined();
+  expect(slowLine(true, false, "This can take about 20 seconds.")).toBe("This can take about 20 seconds.");
+  expect(slowLine(true, true, "This can take about 20 seconds.", "You can rate it yourself.")).toBe("This is taking longer than usual. You can rate it yourself.");
+  expect(slowLine(true, true, "This can take about 20 seconds.")).toBe("This is taking longer than usual.");
+  expect(slowLine(true, true)).toBeUndefined();
+});

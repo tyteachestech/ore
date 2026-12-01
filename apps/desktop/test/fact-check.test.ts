@@ -179,3 +179,11 @@ test("a missing or changed negative charge is not the answer (real-use round 12)
   expect(factMatches("from 1990", "from 1990-")).toBe(true);
   expect(factMatches("1939 to 1945", "1939-1945 (1939 to 1945)")).toBe(true);
 });
+
+test("a number is the same with or without its thousands separators (Tyler, 2026-12-01)", () => {
+  for (const [t, a] of [["1000", "1,000"], ["1,000", "1000"], ["1 000", "1000"], ["1000", "1 000"], ["1000 km", "1,000 km"], ["about 12500", "About 12,500"], ["1,234,567", "1234567"], ["-1000", "-1,000"]] as const) expect(factMatches(t, a)).toBe(true);
+  // Another number stays another number: a decimal comma or point is not a separator, nor are two numbers one.
+  for (const [t, a] of [["15", "1.5"], ["1000", "1,00"], ["1,5", "15"], ["12", "1, 2"], ["1000", "-1,000"], ["2000", "1,000"], ["10000", "1,000"]] as const) expect(factMatches(t, a)).toBe(false);
+  // A formula's commas are its own.
+  expect(factMatches("f(1000)", "f(1,000) = x + 1")).toBe(false);
+});

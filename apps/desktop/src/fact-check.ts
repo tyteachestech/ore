@@ -4,6 +4,9 @@
  *  brackets is optional; one slip of the keys is forgiven in each word of 5 letters or more, two from 10, never in
  *  a number or a formula. */
 export function factMatches(typed: string, answer: string): boolean {
+  // A number is the same with or without its thousands separators ("1,000", "1 000", "1000"; Tyler, 2026-12-01).
+  // Not in a formula or code, whose commas are its own ("f(1,000)").
+  if (!exactOnly(answer)) [typed, answer] = [ungroup(typed), ungroup(answer)];
   const said = norm(typed);
   if (!said) return false;
   // An equation, a formula or code (D388): its signs are part of the answer. Read as words alone, "m / a" was
@@ -17,6 +20,10 @@ export function factMatches(typed: string, answer: string): boolean {
   // A flipped minus or a unit's other case is another answer in prose too: "5" for "-5", "5 Ms" for "5 ms" (real-use round 10).
   return forms.some((f) => (strict ? said === norm(f) && signs(typed) === signs(f) : close(said, norm(f)) && ops(typed) === ops(f)) && sameMinuses(typed, f) && units(typed) === units(f) && charges(typed) === charges(f) && sameCase(typed, f));
 }
+
+/** Digits grouped in threes by commas or single spaces, joined: "1,234,567" and "12 500". A decimal comma ("1,5"),
+ *  a list ("1, 2") and a year after a number ("in 12 2024" has no group of three before it) stay as written. */
+const ungroup = (s: string) => s.replace(/(?<![\d.,])\d{1,3}(?:[,\u00a0\u202f ]\d{3})+(?![\d])/g, (n) => n.replace(/[^\d]/g, ""));
 
 /** Which numbers carry a minus, in order: one right before a digit that follows no letter or digit ("1939-1945" and
  *  "COVID-19" have none). In order, since "5, -3" is not "-5, 3" (real-use round 11). */

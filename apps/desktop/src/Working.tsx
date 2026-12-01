@@ -9,8 +9,16 @@ export type Stage = "work" | "read" | "search" | "write" | "check";
  *  looks frozen and he knows where the answer is coming from. `slow` is said once the wait passes
  *  5 s, so a long one says how long it takes instead of leaving him to guess. Reduced motion keeps
  *  the matrix still. */
-export function Working({ label, children, slow, stage = "work" }: { label: string; children?: ReactNode; slow?: string; stage?: Stage }) {
+/** What a wait says under its label: nothing at first, how long it usually takes once it has run 5 s, and once it
+ *  has run well past that (45 s), that it is taking longer than usual and what he can do meanwhile (`long`). The
+ *  estimate alone stayed up through waits of one to three minutes (real-use rounds 8 to 13). */
+export const slowLine = (late: boolean, over: boolean, slow?: string, long?: string): string | undefined =>
+  !slow ? undefined : over ? `This is taking longer than usual.${long ? ` ${long}` : ""}` : late ? slow : undefined;
+
+export function Working({ label, children, slow, long, stage = "work" }: { label: string; children?: ReactNode; slow?: string; /** What he can do while a wait runs long. */ long?: string; stage?: Stage }) {
   const late = useLate(!!slow);
+  const over = useLate(!!slow, OVER_MS);
+  const line = slowLine(late, over, slow, long);
   return (
     <>
       <span className="working" role="status">
@@ -18,10 +26,11 @@ export function Working({ label, children, slow, stage = "work" }: { label: stri
         {label}
       </span>
       {children && <> {children}</>}
-      {late && <span className="working-slow"> {slow}</span>}
+      {line && <span className="working-slow"> {line}</span>}
     </>
   );
 }
+export const OVER_MS = 45_000;
 
 /** True once a wait passes 5 s, for a wait drawn its own way that still says how long it takes. With `ms`, once it
  *  has taken a moment: a wait said only then, so a quick one never flashes it. A timer, not a delayed

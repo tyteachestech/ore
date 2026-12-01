@@ -108,6 +108,22 @@ test("a failed lookup for early reviews still says nothing from the source is du
   stop();
 });
 
+test("one skill with nothing due offers Practise anyway, as a source does; a pick of several does not (real-use round 13)", async () => {
+  for (const [pick, offered] of [[["s"], true], [["s", "t"], false]] as const) {
+    const t = await open({ begin: false, slow: ["due"] });
+    t.s.pick = [...pick];
+    const stop = t.s.begin();
+    await tick();
+    t.waiting[0]!.land([]);
+    await tick();
+    t.waiting[1]?.land([due("a")]);
+    await tick();
+    expect(t.s.canPractise).toBe(offered);
+    if (offered) expect(t.calls.at(-1)).toBe("due --skill=s --early");
+    stop();
+  }
+});
+
 test("practice reads the same source and skill filters before and after it starts", async () => {
   const t = await open({ begin: false, slow: ["due"] });
   t.s.source = "I";
@@ -313,6 +329,20 @@ test("a session whose ending fails to save says his ratings are kept and offers 
   await tick();
   expect(t.wrote("session end")).toEqual(["session end S1", "session end S1", "session end S1"]);
   expect(t.said[2]).toBe("Session ended.");
+});
+
+test("while a session's end is being saved it says it is finishing, and no longer once it has (real-use round 13)", async () => {
+  const t = await open({ slow: ["session"] });
+  t.waiting[0]!.land();
+  await tick();
+  await t.rate("a");
+  expect(t.s.finishing).toBe(false);
+  const ending = t.s.finish();
+  await tick();
+  expect(t.s.finishing).toBe(true);
+  t.waiting[1]!.land();
+  await ending;
+  expect(t.s.finishing).toBe(false);
 });
 
 test("Leave or Esc while a rating saves waits for the save, then ends the session once: the press is not lost (F1012)", async () => {

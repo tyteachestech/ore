@@ -10,7 +10,7 @@ import { is } from "./keys";
 import { ore, opt, PHONE, whileOut, type Annotation, type Doc, type Evidence, type Feedback, type Notes, type Prequestion, type Skill } from "./ore";
 import { stampBefore } from "./transcript";
 import { errorText, focusPicked, kept, stepLabel, type Notify } from "./util";
-import { Matrix, useLate, Working } from "./Working";
+import { Matrix, OVER_MS, useLate, Working } from "./Working";
 import { PixelBurst } from "./Burst";
 
 /** What Finish and ChapterRecall need from the source note: wait for a pending edit before the CLI
@@ -493,6 +493,7 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
   // Still waiting on the AI: the badge spins, and past 5 s it says how long this takes.
   const waiting = isChecked && !verdict && !failed;
   const late = useLate(waiting);
+  const over = useLate(waiting, OVER_MS);
 
   return (
     <QuizPanel segments={step <= n ? segments : segments.map(() => "done")} onClose={close} panelRef={panel}>
@@ -600,6 +601,8 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
                         : failed
                         ? // Why (Codex missing, Claude signed out), so he knows whether a retry can work, as Review says it.
                           `${why}${/[.!?]$/.test(why!) ? "" : "."} The source is open; compare your answer with it, or `
+                        : over
+                          ? "This is taking longer than usual. The source is open; have a look meanwhile."
                         : late
                           ? `${q.points ? "This can take about 20 seconds" : "This can take up to a minute"}. The source is open; have a look meanwhile.`
                           : "The source is open; have a look meanwhile."}
