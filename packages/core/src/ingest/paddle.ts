@@ -166,7 +166,7 @@ def math_marks(text):
     return out
 
 def mathy(box):
-    """A block whose box holds a letter set in a math font: the reader writes its formulas as LaTeX (D392)."""
+    """A block whose box holds a letter set in a math font: the reader writes its formulas as LaTeX (D-new-inline-math)."""
     if cur["turned"]: return False
     s, l, t = cur["scale"], cur["l"], cur["t"]
     x0, x1, y0, y1 = l + box[0] / s, l + box[2] / s, t - box[3] / s, t - box[1] / s

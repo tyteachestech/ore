@@ -668,7 +668,7 @@ function swapRegions(items: Item[], regions: Region[], blocks: string[], scan: b
       continue;
     }
     if (r.kind === "text" && r.math && at >= 0 && !scan && !gridOf(out.filter(ins))) {
-      // A paragraph the reader read for its formulas (D392): its LaTeX takes the place of the
+      // A paragraph the reader read for its formulas (D-new-inline-math): its LaTeX takes the place of the
       // symbols set in a math font, and every other word stays the PDF's own.
       out = spliceMath(out, ins, r.text);
       after = out.findLastIndex(ins) + 1;
