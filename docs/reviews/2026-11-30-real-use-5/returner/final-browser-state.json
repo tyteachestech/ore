@@ -1,0 +1,14 @@
+{
+  "url": "http://localhost:1761/",
+  "date": "2026-12-16T16:07:44.332Z",
+  "log": [
+    "grade 01M8VQSTGHVJHRA8WR1GBY6E3W 10061 ms",
+    "review 01M8VQSTGHVJHRA8WR1GBY6E3W 179 ms",
+    "session end 286 ms",
+    "today 110 ms",
+    "dig --ready 157 ms",
+    "ls 126 ms",
+    "today 121 ms",
+    "ls --archived 184 ms"
+  ]
+}

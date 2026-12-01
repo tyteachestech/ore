@@ -1,0 +1,1660 @@
+{
+  "ratings": [
+    {
+      "ts": "2026-12-01T16:04:54.351Z",
+      "card": "01M8QEM59W5JDNTBW24N21WBCC",
+      "session": "01M8S5EXRRDQM1QA99MK78W5N5",
+      "confidence": 1,
+      "rating": 1,
+      "elapsed_ms": 171166,
+      "state_before": {
+        "due": "2026-11-26T00:03:42.529Z",
+        "stability": 3.19991987,
+        "difficulty": 9.10220451,
+        "elapsed_days": 1,
+        "scheduled_days": 3,
+        "reps": 8,
+        "lapses": 2,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-11-23T00:03:42.529Z"
+      },
+      "state_after": {
+        "due": "2026-12-02T16:04:54.351Z",
+        "stability": 0.79071099,
+        "difficulty": 9.69012909,
+        "elapsed_days": 8,
+        "scheduled_days": 1,
+        "reps": 9,
+        "lapses": 3,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-01T16:04:54.351Z"
+      }
+    },
+    {
+      "ts": "2026-12-01T16:06:20.794Z",
+      "card": "01M8QEM59W5JDNTBW24N21WBCD",
+      "session": "01M8S5EXRRDQM1QA99MK78W5N5",
+      "confidence": 3,
+      "answer": "In an agent the model directs its own process and tool use; a workflow follows predefined code paths.",
+      "rating": 3,
+      "elapsed_ms": 86227,
+      "state_before": {
+        "due": "2026-11-24T00:03:42.531Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 2,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-11-22T00:03:42.531Z"
+      },
+      "state_after": {
+        "due": "2026-12-19T16:06:20.794Z",
+        "stability": 23.9930422,
+        "difficulty": 2.11121424,
+        "elapsed_days": 9,
+        "scheduled_days": 18,
+        "reps": 2,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-01T16:06:20.794Z"
+      }
+    },
+    {
+      "ts": "2026-12-01T16:09:05.817Z",
+      "card": "01M8QEM59W5JDNTBW24N21WBCA",
+      "session": "01M8S5T6ADEEHWV6SP1DNQJDX1",
+      "confidence": 3,
+      "answer": "About 50% more than the rereading group.",
+      "rating": 3,
+      "elapsed_ms": 53826,
+      "state_before": {
+        "due": "2026-11-27T00:03:42.525Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 2,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-11-25T00:03:42.525Z"
+      },
+      "state_after": {
+        "due": "2026-12-16T16:09:05.817Z",
+        "stability": 19.89210157,
+        "difficulty": 2.11121424,
+        "elapsed_days": 6,
+        "scheduled_days": 15,
+        "reps": 2,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-01T16:09:05.817Z"
+      }
+    },
+    {
+      "ts": "2026-12-04T16:03:21.325Z",
+      "card": "01M8QEM59XFRBMV78V0WEG8182",
+      "session": "01M90WHK9ZWKMRRS33RHMSZ0JF",
+      "confidence": 1,
+      "rating": 2,
+      "elapsed_ms": 192185,
+      "state_before": {
+        "due": "2026-12-03T00:03:42.539Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 2,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-01T00:03:42.539Z"
+      },
+      "state_after": {
+        "due": "2026-12-11T16:03:21.325Z",
+        "stability": 9.23487052,
+        "difficulty": 4.75285849,
+        "elapsed_days": 3,
+        "scheduled_days": 7,
+        "reps": 2,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-04T16:03:21.325Z"
+      }
+    },
+    {
+      "ts": "2026-12-04T16:05:32.827Z",
+      "card": "01M8QEM59W5JDNTBW24N21WBCB",
+      "session": "01M90WHK9ZWKMRRS33RHMSZ0JF",
+      "confidence": 3,
+      "answer": "Familiar words feel easy to process; I mistake that fluency for knowing them without the text.",
+      "ai_rating": 4,
+      "ai": {
+        "vendor": "codex",
+        "model": "gpt-6.2-sol",
+        "prompt_version": "grade@4"
+      },
+      "rating": 3,
+      "elapsed_ms": 131377,
+      "state_before": {
+        "due": "2026-11-26T00:03:42.528Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 2,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-11-24T00:03:42.528Z"
+      },
+      "state_after": {
+        "due": "2026-12-22T16:05:32.827Z",
+        "stability": 25.10871981,
+        "difficulty": 2.11121424,
+        "elapsed_days": 10,
+        "scheduled_days": 18,
+        "reps": 2,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-04T16:05:32.827Z"
+      }
+    },
+    {
+      "ts": "2026-12-04T16:07:11.159Z",
+      "card": "01M8QEM59W5JDNTBW24N21WBCC",
+      "session": "01M90WX6WN5DMXZ6RVZFSCK6V2",
+      "confidence": 1,
+      "rating": 1,
+      "elapsed_ms": 41644,
+      "state_before": {
+        "due": "2026-12-02T16:04:54.351Z",
+        "stability": 0.79071099,
+        "difficulty": 9.69012909,
+        "elapsed_days": 8,
+        "scheduled_days": 1,
+        "reps": 9,
+        "lapses": 3,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-01T16:04:54.351Z"
+      },
+      "state_after": {
+        "due": "2026-12-05T16:07:11.159Z",
+        "stability": 0.3033291,
+        "difficulty": 9.8833759,
+        "elapsed_days": 3,
+        "scheduled_days": 1,
+        "reps": 10,
+        "lapses": 4,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-04T16:07:11.159Z"
+      }
+    },
+    {
+      "ts": "2026-12-14T16:03:59.988Z",
+      "card": "01M8QEM59XFRBMV78V0WEG8182",
+      "session": "01M9TMHG2GN5YFYRP9753ATTJM",
+      "confidence": 3,
+      "answer": "Prompt chaining, routing, parallelisation, orchestrator-workers, evaluator-optimiser.",
+      "rating": 3,
+      "elapsed_ms": 207651,
+      "state_before": {
+        "due": "2026-12-11T16:03:21.325Z",
+        "stability": 9.23487052,
+        "difficulty": 4.75285849,
+        "elapsed_days": 3,
+        "scheduled_days": 7,
+        "reps": 2,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-04T16:03:21.325Z"
+      },
+      "state_after": {
+        "due": "2027-01-06T16:03:59.988Z",
+        "stability": 31.94129192,
+        "difficulty": 4.743334,
+        "elapsed_days": 10,
+        "scheduled_days": 23,
+        "reps": 3,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-14T16:03:59.988Z"
+      }
+    },
+    {
+      "ts": "2026-12-14T16:07:00.477Z",
+      "card": "01M8QEM59W5JDNTBW24N21WBCC",
+      "session": "01M9TMHG2GN5YFYRP9753ATTJM",
+      "confidence": 3,
+      "answer": "High-confidence errors, once corrected, are remembered better than low-confidence ones.",
+      "rating": 3,
+      "elapsed_ms": 180367,
+      "state_before": {
+        "due": "2026-12-05T16:07:11.159Z",
+        "stability": 0.3033291,
+        "difficulty": 9.8833759,
+        "elapsed_days": 3,
+        "scheduled_days": 1,
+        "reps": 10,
+        "lapses": 4,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-04T16:07:11.159Z"
+      },
+      "state_after": {
+        "due": "2026-12-16T16:07:00.477Z",
+        "stability": 1.36284815,
+        "difficulty": 9.86872089,
+        "elapsed_days": 10,
+        "scheduled_days": 2,
+        "reps": 11,
+        "lapses": 4,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-14T16:07:00.477Z"
+      }
+    },
+    {
+      "ts": "2026-12-14T16:10:27.479Z",
+      "card": "01M8S5FRQ6GJR37NKH472BMP8S",
+      "session": "01M9TMHG2GN5YFYRP9753ATTJM",
+      "confidence": 3,
+      "answer": "Testing yourself helps you remember more than rereading.",
+      "rating": 3,
+      "elapsed_ms": 206810,
+      "state_before": {
+        "due": "2026-12-14T16:10:27.479Z",
+        "stability": 0,
+        "difficulty": 0,
+        "elapsed_days": 0,
+        "scheduled_days": 0,
+        "reps": 0,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 0
+      },
+      "state_after": {
+        "due": "2026-12-16T16:10:27.479Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 2,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-14T16:10:27.479Z"
+      },
+      "finishing": true
+    },
+    {
+      "ts": "2026-12-14T16:13:49.674Z",
+      "card": "01M8S5FRQ70CGCPN8NGF2S34FY",
+      "session": "01M9TMHG2GN5YFYRP9753ATTJM",
+      "confidence": 3,
+      "answer": "I would give both groups the same delayed recall test after a week, with the source hidden, and compare how much each remembers. An immediate test alone can favor rereading.",
+      "ai_rating": 4,
+      "ai": {
+        "vendor": "codex",
+        "model": "gpt-6.2-sol",
+        "prompt_version": "grade@4"
+      },
+      "rating": 3,
+      "elapsed_ms": 201981,
+      "state_before": {
+        "due": "2026-12-14T16:13:49.674Z",
+        "stability": 0,
+        "difficulty": 0,
+        "elapsed_days": 0,
+        "scheduled_days": 0,
+        "reps": 0,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 0
+      },
+      "state_after": {
+        "due": "2026-12-16T16:13:49.674Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 2,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-14T16:13:49.674Z"
+      },
+      "finishing": true
+    },
+    {
+      "ts": "2026-12-14T16:17:58.325Z",
+      "card": "01M8S5FRQ70CGCPN8NGF2S34FZ",
+      "session": "01M9TMHG2GN5YFYRP9753ATTJM",
+      "confidence": 3,
+      "answer": "Hide the answer first. Ask the learner to explain the idea from memory and apply it to a small new example, then show feedback after they attempt it.",
+      "ai_rating": 2,
+      "ai": {
+        "vendor": "codex",
+        "model": "gpt-6.2-sol",
+        "prompt_version": "grade@4"
+      },
+      "rating": 3,
+      "elapsed_ms": 248441,
+      "state_before": {
+        "due": "2026-12-14T16:17:58.325Z",
+        "stability": 0,
+        "difficulty": 0,
+        "elapsed_days": 0,
+        "scheduled_days": 0,
+        "reps": 0,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 0
+      },
+      "state_after": {
+        "due": "2026-12-16T16:17:58.325Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 2,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-14T16:17:58.325Z"
+      },
+      "finishing": true
+    },
+    {
+      "ts": "2026-12-14T16:21:09.008Z",
+      "card": "01M8S5FRQ6GJR37NKH472BMP8R",
+      "session": "01M9TMHG2GN5YFYRP9753ATTJM",
+      "confidence": 3,
+      "answer": "Actively recalling information from memory.",
+      "rating": 3,
+      "elapsed_ms": 190468,
+      "state_before": {
+        "due": "2026-12-14T16:21:09.008Z",
+        "stability": 0,
+        "difficulty": 0,
+        "elapsed_days": 0,
+        "scheduled_days": 0,
+        "reps": 0,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 0
+      },
+      "state_after": {
+        "due": "2026-12-16T16:21:09.008Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 2,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-14T16:21:09.008Z"
+      },
+      "finishing": true
+    },
+    {
+      "ts": "2026-12-14T16:24:09.543Z",
+      "card": "01M8QEM59XFRBMV78V0WEG8184",
+      "session": "01M9TMHG2GN5YFYRP9753ATTJM",
+      "confidence": 3,
+      "answer": "Stability and difficulty.",
+      "rating": 3,
+      "elapsed_ms": 180336,
+      "state_before": {
+        "due": "2026-12-14T16:24:09.543Z",
+        "stability": 0,
+        "difficulty": 0,
+        "elapsed_days": 0,
+        "scheduled_days": 0,
+        "reps": 0,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 0
+      },
+      "state_after": {
+        "due": "2026-12-16T16:24:09.543Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 2,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-14T16:24:09.543Z"
+      },
+      "finishing": true
+    },
+    {
+      "ts": "2026-12-15T16:02:31.476Z",
+      "card": "01M8VQRSX6W56Z9AXHZQ21EEW3",
+      "session": "01M9X6X8T9AD6R9XWA59GG5QJD",
+      "confidence": 3,
+      "answer": "They have different memory stability and difficulty based on their review histories. The schedule aims at target retention, so a stronger memory can wait longer.",
+      "ai_rating": 4,
+      "ai": {
+        "vendor": "codex",
+        "model": "gpt-6.2-sol",
+        "prompt_version": "grade@4"
+      },
+      "rating": 3,
+      "elapsed_ms": 150305,
+      "state_before": {
+        "due": "2026-12-15T16:02:31.476Z",
+        "stability": 0,
+        "difficulty": 0,
+        "elapsed_days": 0,
+        "scheduled_days": 0,
+        "reps": 0,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 0
+      },
+      "state_after": {
+        "due": "2026-12-17T16:02:31.476Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 2,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-15T16:02:31.476Z"
+      },
+      "finishing": true
+    },
+    {
+      "ts": "2026-12-15T16:06:02.002Z",
+      "card": "01M8VQRSXH29TDCJBWYTVXCVTT",
+      "session": "01M9X6X8T9AD6R9XWA59GG5QJD",
+      "confidence": 3,
+      "answer": "It would hide differences between individual memories: some are easy to retain and others consistently difficult. A deck average cannot schedule each memory appropriately.",
+      "ai_rating": 4,
+      "ai": {
+        "vendor": "codex",
+        "model": "gpt-6.2-sol",
+        "prompt_version": "grade@4"
+      },
+      "rating": 3,
+      "elapsed_ms": 210316,
+      "state_before": {
+        "due": "2026-12-15T16:06:02.002Z",
+        "stability": 0,
+        "difficulty": 0,
+        "elapsed_days": 0,
+        "scheduled_days": 0,
+        "reps": 0,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 0
+      },
+      "state_after": {
+        "due": "2026-12-17T16:06:02.002Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 2,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-15T16:06:02.002Z"
+      },
+      "finishing": true
+    },
+    {
+      "ts": "2026-12-15T16:09:17.269Z",
+      "card": "01M8QEM59XFRBMV78V0WEG8183",
+      "session": "01M9X6X8T9AD6R9XWA59GG5QJD",
+      "confidence": 3,
+      "answer": "Cause and effect between events.",
+      "rating": 3,
+      "elapsed_ms": 195043,
+      "state_before": {
+        "due": "2026-12-15T16:09:17.269Z",
+        "stability": 0,
+        "difficulty": 0,
+        "elapsed_days": 0,
+        "scheduled_days": 0,
+        "reps": 0,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 0
+      },
+      "state_after": {
+        "due": "2026-12-18T16:09:17.269Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 3,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-15T16:09:17.269Z"
+      },
+      "finishing": true
+    },
+    {
+      "ts": "2026-12-15T16:12:17.739Z",
+      "card": "01M8QEM5AFQB33AVE6TN23NBB1",
+      "session": "01M9X6X8T9AD6R9XWA59GG5QJD",
+      "confidence": 3,
+      "answer": "Because.",
+      "rating": 3,
+      "elapsed_ms": 180308,
+      "state_before": {
+        "due": "2026-12-15T16:12:17.739Z",
+        "stability": 0,
+        "difficulty": 0,
+        "elapsed_days": 0,
+        "scheduled_days": 0,
+        "reps": 0,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 0
+      },
+      "state_after": {
+        "due": "2026-12-18T16:12:17.739Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 3,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-15T16:12:17.739Z"
+      },
+      "finishing": true
+    },
+    {
+      "ts": "2026-12-16T16:03:54.563Z",
+      "card": "01M8VQSTGGZTKCMMHRCGBEQ5XM",
+      "session": "01M9ZSAT3B67E64W5VARWMA4ZB",
+      "confidence": 3,
+      "answer": "It establishes normal life and expectations. When the inciting event disrupts that routine, the audience can see what changed and why the character needs to respond.",
+      "ai_rating": 4,
+      "ai": {
+        "vendor": "codex",
+        "model": "gpt-6.2-sol",
+        "prompt_version": "grade@4"
+      },
+      "rating": 3,
+      "elapsed_ms": 206277,
+      "state_before": {
+        "due": "2026-12-16T16:03:54.563Z",
+        "stability": 0,
+        "difficulty": 0,
+        "elapsed_days": 0,
+        "scheduled_days": 0,
+        "reps": 0,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 0
+      },
+      "state_after": {
+        "due": "2026-12-19T16:03:54.563Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 3,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-16T16:03:54.563Z"
+      },
+      "finishing": true
+    },
+    {
+      "ts": "2026-12-16T16:06:38.067Z",
+      "card": "01M8VQSTGHVJHRA8WR1GBY6E3W",
+      "session": "01M9ZSAT3B67E64W5VARWMA4ZB",
+      "confidence": 3,
+      "answer": "Make the test reveal that the bot gives unsupported answers. Because of that result, add source citations, then test again to see whether the citations support the answer. The problem in the first scene causes the change in the second.",
+      "ai_rating": 4,
+      "ai": {
+        "vendor": "codex",
+        "model": "gpt-6.2-sol",
+        "prompt_version": "grade@4"
+      },
+      "rating": 3,
+      "elapsed_ms": 163310,
+      "state_before": {
+        "due": "2026-12-16T16:06:38.067Z",
+        "stability": 0,
+        "difficulty": 0,
+        "elapsed_days": 0,
+        "scheduled_days": 0,
+        "reps": 0,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 0
+      },
+      "state_after": {
+        "due": "2026-12-19T16:06:38.067Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 3,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-16T16:06:38.067Z"
+      },
+      "finishing": true
+    }
+  ],
+  "days": [
+    {
+      "date": "2026-12-01",
+      "ratings": 3,
+      "active_ms": 311219,
+      "new": 0
+    },
+    {
+      "date": "2026-12-04",
+      "ratings": 3,
+      "active_ms": 353021,
+      "new": 0
+    },
+    {
+      "date": "2026-12-14",
+      "ratings": 7,
+      "active_ms": 1260000,
+      "new": 5
+    },
+    {
+      "date": "2026-12-15",
+      "ratings": 4,
+      "active_ms": 690305,
+      "new": 4
+    },
+    {
+      "date": "2026-12-16",
+      "ratings": 2,
+      "active_ms": 343310,
+      "new": 2
+    }
+  ],
+  "today": [
+    {
+      "day": 1,
+      "at": "2026-12-01T16:00:00.244Z",
+      "active": 0,
+      "expected": 0,
+      "match": true,
+      "new": 0,
+      "expectedNew": 0,
+      "newMatch": true,
+      "due": 7,
+      "away": false
+    },
+    {
+      "day": 1,
+      "at": "2026-12-01T16:00:00.145Z",
+      "active": 0,
+      "expected": 0,
+      "match": true,
+      "new": 0,
+      "expectedNew": 0,
+      "newMatch": true,
+      "due": 7,
+      "away": false
+    },
+    {
+      "day": 1,
+      "at": "2026-12-01T16:02:02.751Z",
+      "active": 0,
+      "expected": 0,
+      "match": true,
+      "new": 0,
+      "expectedNew": 0,
+      "newMatch": true,
+      "due": 7,
+      "away": false
+    },
+    {
+      "day": 1,
+      "at": "2026-12-01T16:06:21.230Z",
+      "active": 257393,
+      "expected": 257393,
+      "match": true,
+      "new": 0,
+      "expectedNew": 0,
+      "newMatch": true,
+      "due": 6,
+      "away": false
+    },
+    {
+      "day": 1,
+      "at": "2026-12-01T16:06:36.845Z",
+      "active": 257393,
+      "expected": 257393,
+      "match": true,
+      "new": 0,
+      "expectedNew": 0,
+      "newMatch": true,
+      "due": 6,
+      "away": false
+    },
+    {
+      "day": 1,
+      "at": "2026-12-01T16:07:10.194Z",
+      "active": 257393,
+      "expected": 257393,
+      "match": true,
+      "new": 0,
+      "expectedNew": 0,
+      "newMatch": true,
+      "due": 6,
+      "away": false
+    },
+    {
+      "day": 1,
+      "at": "2026-12-01T16:07:10.493Z",
+      "active": 257393,
+      "expected": 257393,
+      "match": true,
+      "new": 0,
+      "expectedNew": 0,
+      "newMatch": true,
+      "due": 6,
+      "away": false
+    },
+    {
+      "day": 1,
+      "at": "2026-12-01T16:08:11.373Z",
+      "active": 257393,
+      "expected": 257393,
+      "match": true,
+      "new": 0,
+      "expectedNew": 0,
+      "newMatch": true,
+      "due": 6,
+      "away": false
+    },
+    {
+      "day": 1,
+      "at": "2026-12-01T16:08:11.968Z",
+      "active": 257393,
+      "expected": 257393,
+      "match": true,
+      "new": 0,
+      "expectedNew": 0,
+      "newMatch": true,
+      "due": 6,
+      "away": false
+    },
+    {
+      "day": 1,
+      "at": "2026-12-01T17:00:00.136Z",
+      "active": 311219,
+      "expected": 311219,
+      "match": true,
+      "new": 0,
+      "expectedNew": 0,
+      "newMatch": true,
+      "due": 5,
+      "away": false
+    },
+    {
+      "day": 2,
+      "at": "2026-12-02T16:00:00.110Z",
+      "active": 0,
+      "expected": 0,
+      "match": true,
+      "new": 0,
+      "expectedNew": 0,
+      "newMatch": true,
+      "due": 8,
+      "away": false
+    },
+    {
+      "day": 3,
+      "at": "2026-12-03T16:00:00.084Z",
+      "active": 0,
+      "expected": 0,
+      "match": true,
+      "new": 0,
+      "expectedNew": 0,
+      "newMatch": true,
+      "due": 10,
+      "away": false
+    },
+    {
+      "day": 4,
+      "at": "2026-12-04T16:00:00.092Z",
+      "active": 0,
+      "expected": 0,
+      "match": true,
+      "new": 0,
+      "expectedNew": 0,
+      "newMatch": true,
+      "due": 10,
+      "away": true
+    },
+    {
+      "day": 4,
+      "at": "2026-12-04T16:00:07.843Z",
+      "active": 0,
+      "expected": 0,
+      "match": true,
+      "new": 0,
+      "expectedNew": 0,
+      "newMatch": true,
+      "due": 10,
+      "away": true
+    },
+    {
+      "day": 4,
+      "at": "2026-12-04T16:00:08.623Z",
+      "active": 0,
+      "expected": 0,
+      "match": true,
+      "new": 0,
+      "expectedNew": 0,
+      "newMatch": true,
+      "due": 10,
+      "away": true
+    },
+    {
+      "day": 4,
+      "at": "2026-12-04T16:05:33.139Z",
+      "active": 311377,
+      "expected": 311377,
+      "match": true,
+      "new": 0,
+      "expectedNew": 0,
+      "newMatch": true,
+      "due": 11,
+      "away": false
+    },
+    {
+      "day": 4,
+      "at": "2026-12-04T16:05:37.928Z",
+      "active": 311377,
+      "expected": 311377,
+      "match": true,
+      "new": 0,
+      "expectedNew": 0,
+      "newMatch": true,
+      "due": 11,
+      "away": false
+    },
+    {
+      "day": 4,
+      "at": "2026-12-04T16:06:29.032Z",
+      "active": 311377,
+      "expected": 311377,
+      "match": true,
+      "new": 0,
+      "expectedNew": 0,
+      "newMatch": true,
+      "due": 11,
+      "away": false
+    },
+    {
+      "day": 5,
+      "at": "2026-12-05T16:00:00.158Z",
+      "active": 0,
+      "expected": 0,
+      "match": true,
+      "new": 0,
+      "expectedNew": 0,
+      "newMatch": true,
+      "due": 11,
+      "away": false
+    },
+    {
+      "day": 6,
+      "at": "2026-12-06T16:00:00.082Z",
+      "active": 0,
+      "expected": 0,
+      "match": true,
+      "new": 0,
+      "expectedNew": 0,
+      "newMatch": true,
+      "due": 11,
+      "away": false
+    },
+    {
+      "day": 7,
+      "at": "2026-12-07T16:00:00.097Z",
+      "active": 0,
+      "expected": 0,
+      "match": true,
+      "new": 0,
+      "expectedNew": 0,
+      "newMatch": true,
+      "due": 11,
+      "away": true
+    },
+    {
+      "day": 8,
+      "at": "2026-12-08T16:00:00.086Z",
+      "active": 0,
+      "expected": 0,
+      "match": true,
+      "new": 0,
+      "expectedNew": 0,
+      "newMatch": true,
+      "due": 11,
+      "away": true
+    },
+    {
+      "day": 9,
+      "at": "2026-12-09T16:00:00.095Z",
+      "active": 0,
+      "expected": 0,
+      "match": true,
+      "new": 0,
+      "expectedNew": 0,
+      "newMatch": true,
+      "due": 11,
+      "away": true
+    },
+    {
+      "day": 10,
+      "at": "2026-12-10T16:00:00.109Z",
+      "active": 0,
+      "expected": 0,
+      "match": true,
+      "new": 0,
+      "expectedNew": 0,
+      "newMatch": true,
+      "due": 11,
+      "away": true
+    },
+    {
+      "day": 11,
+      "at": "2026-12-11T16:00:00.103Z",
+      "active": 0,
+      "expected": 0,
+      "match": true,
+      "new": 0,
+      "expectedNew": 0,
+      "newMatch": true,
+      "due": 11,
+      "away": true
+    },
+    {
+      "day": 12,
+      "at": "2026-12-12T16:00:00.107Z",
+      "active": 0,
+      "expected": 0,
+      "match": true,
+      "new": 0,
+      "expectedNew": 0,
+      "newMatch": true,
+      "due": 12,
+      "away": true
+    },
+    {
+      "day": 13,
+      "at": "2026-12-13T16:00:00.086Z",
+      "active": 0,
+      "expected": 0,
+      "match": true,
+      "new": 0,
+      "expectedNew": 0,
+      "newMatch": true,
+      "due": 12,
+      "away": true
+    },
+    {
+      "day": 14,
+      "at": "2026-12-14T16:00:00.096Z",
+      "active": 0,
+      "expected": 0,
+      "match": true,
+      "new": 0,
+      "expectedNew": 0,
+      "newMatch": true,
+      "due": 12,
+      "away": true
+    },
+    {
+      "day": 14,
+      "at": "2026-12-14T16:00:09.979Z",
+      "active": 0,
+      "expected": 0,
+      "match": true,
+      "new": 0,
+      "expectedNew": 0,
+      "newMatch": true,
+      "due": 12,
+      "away": true
+    },
+    {
+      "day": 14,
+      "at": "2026-12-14T16:00:31.417Z",
+      "active": 0,
+      "expected": 0,
+      "match": true,
+      "new": 0,
+      "expectedNew": 0,
+      "newMatch": true,
+      "due": 12,
+      "away": true
+    },
+    {
+      "day": 14,
+      "at": "2026-12-14T16:00:31.924Z",
+      "active": 0,
+      "expected": 0,
+      "match": true,
+      "new": 0,
+      "expectedNew": 0,
+      "newMatch": true,
+      "due": 12,
+      "away": true
+    },
+    {
+      "day": 14,
+      "at": "2026-12-14T16:24:10.039Z",
+      "active": 1260000,
+      "expected": 1260000,
+      "match": true,
+      "new": 5,
+      "expectedNew": 5,
+      "newMatch": true,
+      "due": 5,
+      "away": false
+    },
+    {
+      "day": 14,
+      "at": "2026-12-14T16:24:14.689Z",
+      "active": 1260000,
+      "expected": 1260000,
+      "match": true,
+      "new": 5,
+      "expectedNew": 5,
+      "newMatch": true,
+      "due": 5,
+      "away": false
+    },
+    {
+      "day": 14,
+      "at": "2026-12-14T16:24:42.769Z",
+      "active": 1260000,
+      "expected": 1260000,
+      "match": true,
+      "new": 5,
+      "expectedNew": 5,
+      "newMatch": true,
+      "due": 0,
+      "away": false
+    },
+    {
+      "day": 14,
+      "at": "2026-12-14T18:00:00.168Z",
+      "active": 1260000,
+      "expected": 1260000,
+      "match": true,
+      "new": 5,
+      "expectedNew": 5,
+      "newMatch": true,
+      "due": 0,
+      "away": false
+    },
+    {
+      "day": 15,
+      "at": "2026-12-15T16:00:00.135Z",
+      "active": 0,
+      "expected": 0,
+      "match": true,
+      "new": 0,
+      "expectedNew": 0,
+      "newMatch": true,
+      "due": 5,
+      "away": false
+    },
+    {
+      "day": 15,
+      "at": "2026-12-15T16:00:00.934Z",
+      "active": 0,
+      "expected": 0,
+      "match": true,
+      "new": 0,
+      "expectedNew": 0,
+      "newMatch": true,
+      "due": 5,
+      "away": false
+    },
+    {
+      "day": 15,
+      "at": "2026-12-15T16:12:18.206Z",
+      "active": 690305,
+      "expected": 690305,
+      "match": true,
+      "new": 4,
+      "expectedNew": 4,
+      "newMatch": true,
+      "due": 1,
+      "away": false
+    },
+    {
+      "day": 16,
+      "at": "2026-12-16T16:00:00.119Z",
+      "active": 0,
+      "expected": 0,
+      "match": true,
+      "new": 0,
+      "expectedNew": 0,
+      "newMatch": true,
+      "due": 3,
+      "away": false
+    },
+    {
+      "day": 16,
+      "at": "2026-12-16T16:00:27.862Z",
+      "active": 0,
+      "expected": 0,
+      "match": true,
+      "new": 0,
+      "expectedNew": 0,
+      "newMatch": true,
+      "due": 3,
+      "away": false
+    },
+    {
+      "day": 16,
+      "at": "2026-12-16T16:07:05.981Z",
+      "active": 343310,
+      "expected": 343310,
+      "match": true,
+      "new": 2,
+      "expectedNew": 2,
+      "newMatch": true,
+      "due": 2,
+      "away": false
+    },
+    {
+      "day": 16,
+      "at": "2026-12-16T16:07:43.013Z",
+      "active": 343310,
+      "expected": 343310,
+      "match": true,
+      "new": 2,
+      "expectedNew": 2,
+      "newMatch": true,
+      "due": 2,
+      "away": false
+    }
+  ],
+  "queues": [
+    {
+      "day": 1,
+      "at": "2026-12-01T16:02:02.751Z",
+      "args": [
+        "due",
+        "--start"
+      ],
+      "ids": [
+        "01M8QEM59W5JDNTBW24N21WBCC",
+        "01M8QEM59W5JDNTBW24N21WBCD",
+        "01M8QEM59W5JDNTBW24N21WBCB",
+        "01M8QEM59W5JDNTBW24N21WBCA",
+        "01M8QEM59XFRBMV78V0WEG8184",
+        "01M8QEM59XFRBMV78V0WEG8183",
+        "01M8QEM5AFQB33AVE6TN23NBB1"
+      ],
+      "expectedIds": [
+        "01M8QEM59W5JDNTBW24N21WBCC",
+        "01M8QEM59W5JDNTBW24N21WBCD",
+        "01M8QEM59W5JDNTBW24N21WBCB",
+        "01M8QEM59W5JDNTBW24N21WBCA",
+        "01M8QEM59XFRBMV78V0WEG8184",
+        "01M8QEM59XFRBMV78V0WEG8183",
+        "01M8QEM5AFQB33AVE6TN23NBB1"
+      ],
+      "orderMatch": true,
+      "dueChecks": [
+        {
+          "id": "01M8QEM59W5JDNTBW24N21WBCC",
+          "reported": "2026-11-26T00:03:42.529Z",
+          "replayed": "2026-11-26T00:03:42.529Z",
+          "match": true
+        },
+        {
+          "id": "01M8QEM59W5JDNTBW24N21WBCD",
+          "reported": "2026-11-24T00:03:42.531Z",
+          "replayed": "2026-11-24T00:03:42.531Z",
+          "match": true
+        },
+        {
+          "id": "01M8QEM59W5JDNTBW24N21WBCB",
+          "reported": "2026-11-26T00:03:42.528Z",
+          "replayed": "2026-11-26T00:03:42.528Z",
+          "match": true
+        },
+        {
+          "id": "01M8QEM59W5JDNTBW24N21WBCA",
+          "reported": "2026-11-27T00:03:42.525Z",
+          "replayed": "2026-11-27T00:03:42.525Z",
+          "match": true
+        }
+      ],
+      "newPositions": [
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "day": 1,
+      "at": "2026-12-01T16:07:10.493Z",
+      "args": [
+        "due",
+        "--start"
+      ],
+      "ids": [
+        "01M8QEM59W5JDNTBW24N21WBCA",
+        "01M8QEM59W5JDNTBW24N21WBCB",
+        "01M8QEM59W5JDNTBW24N21WBCC",
+        "01M8QEM59XFRBMV78V0WEG8184",
+        "01M8QEM59XFRBMV78V0WEG8183",
+        "01M8QEM5AFQB33AVE6TN23NBB1"
+      ],
+      "expectedIds": [
+        "01M8QEM59W5JDNTBW24N21WBCA",
+        "01M8QEM59W5JDNTBW24N21WBCB",
+        "01M8QEM59W5JDNTBW24N21WBCC",
+        "01M8QEM59XFRBMV78V0WEG8184",
+        "01M8QEM59XFRBMV78V0WEG8183",
+        "01M8QEM5AFQB33AVE6TN23NBB1"
+      ],
+      "orderMatch": true,
+      "dueChecks": [
+        {
+          "id": "01M8QEM59W5JDNTBW24N21WBCA",
+          "reported": "2026-11-27T00:03:42.525Z",
+          "replayed": "2026-11-27T00:03:42.525Z",
+          "match": true
+        },
+        {
+          "id": "01M8QEM59W5JDNTBW24N21WBCB",
+          "reported": "2026-11-26T00:03:42.528Z",
+          "replayed": "2026-11-26T00:03:42.528Z",
+          "match": true
+        },
+        {
+          "id": "01M8QEM59W5JDNTBW24N21WBCC",
+          "reported": "2026-12-02T16:04:54.351Z",
+          "replayed": "2026-12-02T16:04:54.351Z",
+          "match": true
+        }
+      ],
+      "newPositions": [
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "day": 1,
+      "at": "2026-12-01T16:08:11.968Z",
+      "args": [
+        "due",
+        "--start"
+      ],
+      "ids": [
+        "01M8QEM59W5JDNTBW24N21WBCA",
+        "01M8QEM59W5JDNTBW24N21WBCB",
+        "01M8QEM59W5JDNTBW24N21WBCC",
+        "01M8QEM59XFRBMV78V0WEG8184",
+        "01M8QEM59XFRBMV78V0WEG8183",
+        "01M8QEM5AFQB33AVE6TN23NBB1"
+      ],
+      "expectedIds": [
+        "01M8QEM59W5JDNTBW24N21WBCA",
+        "01M8QEM59W5JDNTBW24N21WBCB",
+        "01M8QEM59W5JDNTBW24N21WBCC",
+        "01M8QEM59XFRBMV78V0WEG8184",
+        "01M8QEM59XFRBMV78V0WEG8183",
+        "01M8QEM5AFQB33AVE6TN23NBB1"
+      ],
+      "orderMatch": true,
+      "dueChecks": [
+        {
+          "id": "01M8QEM59W5JDNTBW24N21WBCA",
+          "reported": "2026-11-27T00:03:42.525Z",
+          "replayed": "2026-11-27T00:03:42.525Z",
+          "match": true
+        },
+        {
+          "id": "01M8QEM59W5JDNTBW24N21WBCB",
+          "reported": "2026-11-26T00:03:42.528Z",
+          "replayed": "2026-11-26T00:03:42.528Z",
+          "match": true
+        },
+        {
+          "id": "01M8QEM59W5JDNTBW24N21WBCC",
+          "reported": "2026-12-02T16:04:54.351Z",
+          "replayed": "2026-12-02T16:04:54.351Z",
+          "match": true
+        }
+      ],
+      "newPositions": [
+        4,
+        5,
+        6
+      ]
+    },
+    {
+      "day": 4,
+      "at": "2026-12-04T16:00:08.623Z",
+      "args": [
+        "due",
+        "--start"
+      ],
+      "ids": [
+        "01M8QEM59XFRBMV78V0WEG8182",
+        "01M8QEM59W5JDNTBW24N21WBCB",
+        "01M8QEM59W5JDNTBW24N21WBCC",
+        "01M8QEM59XFRBMV78V0WEG8184",
+        "01M8QEM59XFRBMV78V0WEG8183",
+        "01M8QEM5AFQB33AVE6TN23NBB1",
+        "01M8S5FRQ6GJR37NKH472BMP8S",
+        "01M8S5FRQ70CGCPN8NGF2S34FY",
+        "01M8S5FRQ70CGCPN8NGF2S34FZ",
+        "01M8S5FRQ6GJR37NKH472BMP8R"
+      ],
+      "expectedIds": [
+        "01M8QEM59XFRBMV78V0WEG8182",
+        "01M8QEM59W5JDNTBW24N21WBCB",
+        "01M8QEM59W5JDNTBW24N21WBCC",
+        "01M8QEM59XFRBMV78V0WEG8184",
+        "01M8QEM59XFRBMV78V0WEG8183",
+        "01M8QEM5AFQB33AVE6TN23NBB1",
+        "01M8S5FRQ6GJR37NKH472BMP8S",
+        "01M8S5FRQ70CGCPN8NGF2S34FY",
+        "01M8S5FRQ70CGCPN8NGF2S34FZ",
+        "01M8S5FRQ6GJR37NKH472BMP8R"
+      ],
+      "orderMatch": true,
+      "dueChecks": [
+        {
+          "id": "01M8QEM59XFRBMV78V0WEG8182",
+          "reported": "2026-12-03T00:03:42.539Z",
+          "replayed": "2026-12-03T00:03:42.539Z",
+          "match": true
+        },
+        {
+          "id": "01M8QEM59W5JDNTBW24N21WBCB",
+          "reported": "2026-11-26T00:03:42.528Z",
+          "replayed": "2026-11-26T00:03:42.528Z",
+          "match": true
+        },
+        {
+          "id": "01M8QEM59W5JDNTBW24N21WBCC",
+          "reported": "2026-12-02T16:04:54.351Z",
+          "replayed": "2026-12-02T16:04:54.351Z",
+          "match": true
+        }
+      ],
+      "newPositions": [
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10
+      ]
+    },
+    {
+      "day": 4,
+      "at": "2026-12-04T16:06:29.032Z",
+      "args": [
+        "due"
+      ],
+      "ids": [
+        "01M8QEM59W5JDNTBW24N21WBCC",
+        "01M8QEM59XFRBMV78V0WEG8184",
+        "01M8VQRSX6W56Z9AXHZQ21EEW3",
+        "01M8VQRSXH29TDCJBWYTVXCVTT",
+        "01M8QEM59XFRBMV78V0WEG8183",
+        "01M8QEM5AFQB33AVE6TN23NBB1",
+        "01M8S5FRQ6GJR37NKH472BMP8S",
+        "01M8S5FRQ70CGCPN8NGF2S34FY",
+        "01M8S5FRQ70CGCPN8NGF2S34FZ",
+        "01M8S5FRQ6GJR37NKH472BMP8R",
+        "01M8VQSTGGZTKCMMHRCGBEQ5XM"
+      ],
+      "expectedIds": [
+        "01M8QEM59W5JDNTBW24N21WBCC",
+        "01M8QEM59XFRBMV78V0WEG8184",
+        "01M8VQRSX6W56Z9AXHZQ21EEW3",
+        "01M8VQRSXH29TDCJBWYTVXCVTT",
+        "01M8QEM59XFRBMV78V0WEG8183",
+        "01M8QEM5AFQB33AVE6TN23NBB1",
+        "01M8S5FRQ6GJR37NKH472BMP8S",
+        "01M8S5FRQ70CGCPN8NGF2S34FY",
+        "01M8S5FRQ70CGCPN8NGF2S34FZ",
+        "01M8S5FRQ6GJR37NKH472BMP8R",
+        "01M8VQSTGGZTKCMMHRCGBEQ5XM"
+      ],
+      "orderMatch": true,
+      "dueChecks": [
+        {
+          "id": "01M8QEM59W5JDNTBW24N21WBCC",
+          "reported": "2026-12-02T16:04:54.351Z",
+          "replayed": "2026-12-02T16:04:54.351Z",
+          "match": true
+        }
+      ],
+      "newPositions": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ]
+    },
+    {
+      "day": 14,
+      "at": "2026-12-14T16:00:31.924Z",
+      "args": [
+        "due",
+        "--start"
+      ],
+      "ids": [
+        "01M8QEM59XFRBMV78V0WEG8182",
+        "01M8QEM59W5JDNTBW24N21WBCC",
+        "01M8S5FRQ6GJR37NKH472BMP8S",
+        "01M8S5FRQ70CGCPN8NGF2S34FY",
+        "01M8S5FRQ70CGCPN8NGF2S34FZ",
+        "01M8S5FRQ6GJR37NKH472BMP8R",
+        "01M8QEM59XFRBMV78V0WEG8184",
+        "01M8VQRSX6W56Z9AXHZQ21EEW3",
+        "01M8VQRSXH29TDCJBWYTVXCVTT",
+        "01M8QEM59XFRBMV78V0WEG8183",
+        "01M8QEM5AFQB33AVE6TN23NBB1",
+        "01M8VQSTGGZTKCMMHRCGBEQ5XM"
+      ],
+      "expectedIds": [
+        "01M8QEM59XFRBMV78V0WEG8182",
+        "01M8QEM59W5JDNTBW24N21WBCC",
+        "01M8S5FRQ6GJR37NKH472BMP8S",
+        "01M8S5FRQ70CGCPN8NGF2S34FY",
+        "01M8S5FRQ70CGCPN8NGF2S34FZ",
+        "01M8S5FRQ6GJR37NKH472BMP8R",
+        "01M8QEM59XFRBMV78V0WEG8184",
+        "01M8VQRSX6W56Z9AXHZQ21EEW3",
+        "01M8VQRSXH29TDCJBWYTVXCVTT",
+        "01M8QEM59XFRBMV78V0WEG8183",
+        "01M8QEM5AFQB33AVE6TN23NBB1",
+        "01M8VQSTGGZTKCMMHRCGBEQ5XM"
+      ],
+      "orderMatch": true,
+      "dueChecks": [
+        {
+          "id": "01M8QEM59XFRBMV78V0WEG8182",
+          "reported": "2026-12-11T16:03:21.325Z",
+          "replayed": "2026-12-11T16:03:21.325Z",
+          "match": true
+        },
+        {
+          "id": "01M8QEM59W5JDNTBW24N21WBCC",
+          "reported": "2026-12-05T16:07:11.159Z",
+          "replayed": "2026-12-05T16:07:11.159Z",
+          "match": true
+        }
+      ],
+      "newPositions": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12
+      ]
+    },
+    {
+      "day": 15,
+      "at": "2026-12-15T16:00:00.935Z",
+      "args": [
+        "due",
+        "--start"
+      ],
+      "ids": [
+        "01M8VQRSX6W56Z9AXHZQ21EEW3",
+        "01M8VQRSXH29TDCJBWYTVXCVTT",
+        "01M8QEM59XFRBMV78V0WEG8183",
+        "01M8QEM5AFQB33AVE6TN23NBB1",
+        "01M8VQSTGGZTKCMMHRCGBEQ5XM"
+      ],
+      "expectedIds": [
+        "01M8VQRSX6W56Z9AXHZQ21EEW3",
+        "01M8VQRSXH29TDCJBWYTVXCVTT",
+        "01M8QEM59XFRBMV78V0WEG8183",
+        "01M8QEM5AFQB33AVE6TN23NBB1",
+        "01M8VQSTGGZTKCMMHRCGBEQ5XM"
+      ],
+      "orderMatch": true,
+      "dueChecks": [],
+      "newPositions": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    {
+      "day": 16,
+      "at": "2026-12-16T16:00:27.862Z",
+      "args": [
+        "due",
+        "--start"
+      ],
+      "ids": [
+        "01M8VQSTGGZTKCMMHRCGBEQ5XM",
+        "01M8VQSTGHVJHRA8WR1GBY6E3W",
+        "01M8VQSTGHVJHRA8WR1GBY6E3X"
+      ],
+      "expectedIds": [
+        "01M8VQSTGGZTKCMMHRCGBEQ5XM",
+        "01M8VQSTGHVJHRA8WR1GBY6E3W",
+        "01M8VQSTGHVJHRA8WR1GBY6E3X"
+      ],
+      "orderMatch": true,
+      "dueChecks": [],
+      "newPositions": [
+        1,
+        2,
+        3
+      ]
+    }
+  ],
+  "sessions": [
+    {
+      "id": "01M8S5EXRRDQM1QA99MK78W5N5",
+      "ts": "2026-12-01T16:06:21.066Z",
+      "reviews": 2,
+      "expectedReviews": 2,
+      "kept": 1,
+      "expectedKept": 1,
+      "depth": 22,
+      "expectedDepth": 22,
+      "active_ms": 257393
+    },
+    {
+      "id": "01M90WHK9ZWKMRRS33RHMSZ0JF",
+      "ts": "2026-12-04T16:05:33.105Z",
+      "reviews": 2,
+      "expectedReviews": 2,
+      "kept": 2,
+      "expectedKept": 2,
+      "depth": 30,
+      "expectedDepth": 30,
+      "active_ms": 311377
+    },
+    {
+      "id": "01M9TMHG2GN5YFYRP9753ATTJM",
+      "ts": "2026-12-14T16:24:09.857Z",
+      "reviews": 7,
+      "expectedReviews": 7,
+      "kept": 7,
+      "expectedKept": 7,
+      "depth": 35,
+      "expectedDepth": 35,
+      "active_ms": 1260000
+    },
+    {
+      "id": "01M9X6X8T9AD6R9XWA59GG5QJD",
+      "ts": "2026-12-15T16:12:18.042Z",
+      "reviews": 4,
+      "expectedReviews": 4,
+      "kept": 4,
+      "expectedKept": 4,
+      "depth": 9,
+      "expectedDepth": 9,
+      "active_ms": 690305
+    },
+    {
+      "id": "01M9ZSAT3B67E64W5VARWMA4ZB",
+      "ts": "2026-12-16T16:07:05.788Z",
+      "reviews": 2,
+      "expectedReviews": 2,
+      "kept": 2,
+      "expectedKept": 2,
+      "depth": 5,
+      "expectedDepth": 5,
+      "active_ms": 343310
+    }
+  ]
+}

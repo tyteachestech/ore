@@ -1,0 +1,72 @@
+Home
+Feed
+All sources
+Creator Business
+Creativity
+Focus & Attention
+Self-Regulation & Motivation
+Ty Teaches Tech
+AI
+Learning
+Teaching
+Craft
+Storytelling & Writing
+Distributed Systems and Consensus Protocols for Very Large Clusters
+Life
+Habits
++ Add
+0 of 10 min
+Plan when you review
+M
+T
+W
+T
+F
+S
+S
+Start review
+Continue reading
+The Testing Effect: Why Retrieval Beats Rereading
+1 min left
+Learning
+Teaching
+Ty Teaches Tech
+AI
+2
+Learning
+1
+Teaching
+1
+Craft
+Storytelling & Writing
+0
+Life
+Habits
+0
+Exercise 2. In spaced repetition, what would a single difficulty estimate for an entire flashcard deck hide?. Answer: It would hide differences between cards. Even a deck that feels easy overall can contain a few cards you struggle with. FSRS represents that variation by estimating difficulty for each card... Marked 2 of 2 key points
+Learning
+New
+
+In spaced repetition, what would a single difficulty estimate for an entire flashcard deck hide?
+
+Your answer
+
+It would hide differences between individual memories: some are easy to retain and others consistently difficult. A deck average cannot schedule each memory appropriately.
+
+Answer
+
+It would hide differences between cards. Even a deck that feels easy overall can contain a few cards you struggle with. FSRS represents that variation by estimating difficulty for each card.
+
+Key points
+Identifies variation in difficulty among cards in the same deck.
+Explains how an overall estimate can mask individual cards that are especially hard or easy.
+
+A deck average can hide which cards are easy to remember and which consistently give you trouble. Those differences matter when scheduling each card.
+
+Notes on spaced repetition scheduling (FSRS)
+Open in source
+Again
+Hard
+Good
+Easy
+Rating

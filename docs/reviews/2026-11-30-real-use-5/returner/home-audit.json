@@ -1,0 +1,146 @@
+[
+  {
+    "day": 1,
+    "reported": 7,
+    "expected": 7,
+    "due": 4,
+    "eligibleNew": 3,
+    "limit": 10,
+    "match": true
+  },
+  {
+    "day": 2,
+    "reported": 8,
+    "expected": 8,
+    "due": 1,
+    "eligibleNew": 7,
+    "limit": 10,
+    "match": true
+  },
+  {
+    "day": 3,
+    "reported": 10,
+    "expected": 10,
+    "due": 3,
+    "eligibleNew": 7,
+    "limit": 10,
+    "match": true
+  },
+  {
+    "day": 4,
+    "reported": 10,
+    "expected": 10,
+    "due": 3,
+    "eligibleNew": 7,
+    "limit": 10,
+    "match": true
+  },
+  {
+    "day": 5,
+    "reported": 11,
+    "expected": 11,
+    "due": 1,
+    "eligibleNew": 12,
+    "limit": 10,
+    "match": true
+  },
+  {
+    "day": 6,
+    "reported": 11,
+    "expected": 11,
+    "due": 1,
+    "eligibleNew": 12,
+    "limit": 10,
+    "match": true
+  },
+  {
+    "day": 7,
+    "reported": 11,
+    "expected": 11,
+    "due": 1,
+    "eligibleNew": 12,
+    "limit": 10,
+    "match": true
+  },
+  {
+    "day": 8,
+    "reported": 11,
+    "expected": 11,
+    "due": 1,
+    "eligibleNew": 12,
+    "limit": 10,
+    "match": true
+  },
+  {
+    "day": 9,
+    "reported": 11,
+    "expected": 11,
+    "due": 1,
+    "eligibleNew": 12,
+    "limit": 10,
+    "match": true
+  },
+  {
+    "day": 10,
+    "reported": 11,
+    "expected": 11,
+    "due": 1,
+    "eligibleNew": 12,
+    "limit": 10,
+    "match": true
+  },
+  {
+    "day": 11,
+    "reported": 11,
+    "expected": 11,
+    "due": 1,
+    "eligibleNew": 12,
+    "limit": 10,
+    "match": true
+  },
+  {
+    "day": 12,
+    "reported": 12,
+    "expected": 12,
+    "due": 2,
+    "eligibleNew": 12,
+    "limit": 10,
+    "match": true
+  },
+  {
+    "day": 13,
+    "reported": 12,
+    "expected": 12,
+    "due": 2,
+    "eligibleNew": 12,
+    "limit": 10,
+    "match": true
+  },
+  {
+    "day": 14,
+    "reported": 12,
+    "expected": 12,
+    "due": 2,
+    "eligibleNew": 12,
+    "limit": 10,
+    "match": true
+  },
+  {
+    "day": 15,
+    "reported": 5,
+    "expected": 5,
+    "due": 0,
+    "eligibleNew": 7,
+    "limit": 5,
+    "match": true
+  },
+  {
+    "day": 16,
+    "reported": 3,
+    "expected": 3,
+    "due": 0,
+    "eligibleNew": 3,
+    "limit": 5,
+    "match": true
+  }
+]

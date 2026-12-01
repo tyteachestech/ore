@@ -1,0 +1,84 @@
+Home
+Feed
+All sources
+Creator Business
+Creativity
+Focus & Attention
+Self-Regulation & Motivation
+Ty Teaches Tech
+AI
+Learning
+Teaching
+Craft
+Storytelling & Writing
+Distributed Systems and Consensus Protocols for Very Large Clusters
+Life
+Habits
++ Add
+0 of 10 min
+
+Two minutes is plenty today.
+
+Plan when you review
+M
+T
+W
+T
+F
+S
+S
+2 minutes
+Start review
+Continue reading
+The Testing Effect: Why Retrieval Beats Rereading
+1 min left
+Learning
+Teaching
+Ty Teaches Tech
+AI
+1
+1
+Learning
+1
+Teaching
+1
+Craft
+Storytelling & Writing
+0
+Life
+Habits
+0
+Exercise 5. Your AI tutorial ends with a practice question while the answer is still on screen. How would you revise the question so learners have to work a little to recall the idea?. Answer: Hide the answer and ask learners to explain one idea from the lesson in their own words. Keep the question focused enough that they can bring the idea to mind with some effort, then show the answer for them to check... Marked 2 of 3 key points
+
+Goal met. The rest is extra.
+Done
+Learning
+Teaching
+New
+
+Your AI tutorial ends with a practice question while the answer is still on screen. How would you revise the question so learners have to work a little to recall the idea?
+
+Your answer
+
+Hide the answer first. Ask the learner to explain the idea from memory and apply it to a small new example, then show feedback after they attempt it.
+
+Answer
+
+Hide the answer and ask learners to explain one idea from the lesson in their own words. Keep the question focused enough that they can bring the idea to mind with some effort, then show the answer for them to check.
+
+Key points
+Keeps the tutorial answer out of view during the attempt.
+Uses a focused prompt that requires learners to reconstruct the idea from memory.
+Reveals the answer after learners have attempted it.
+
+Hiding the answer and asking for an explanation from memory makes the learner recall the idea. Show the answer afterward so they can check their response.
+
+You were sure about this one. Worth a careful look.
+
+The Testing Effect: Why Retrieval Beats Rereading
+Open in source
+Again
+Hard
+Good
+Easy
+Rating 
