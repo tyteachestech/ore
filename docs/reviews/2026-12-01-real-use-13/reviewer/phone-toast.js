@@ -1,0 +1,6 @@
+global.toastTrials=[];for(let trial=1;trial<=2;trial++){
+ if(trial===2){await page.reload();await page.getByRole('button',{name:'Start review',exact:true}).waitFor();await pstart('1 repeat');}
+ await prate('1 toast','Good',5);await tap('Undo last rating');await page.getByRole('button',{name:'Redo',exact:true}).waitFor();await tap('Redo');await wait(200);
+ const no=page.getByRole('button',{name:'No idea',exact:true});await no.waitFor();const probe=await no.evaluate(el=>{let r=el.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2,h=document.elementFromPoint(x,y);return {rect:{x:r.x,y:r.y,w:r.width,h:r.height},hit:h?.outerHTML.slice(0,400),blocked:!el.contains(h)}});
+ await shot('phone-toast-'+trial);const id=await current();let t=await page.evaluate(()=>performance.now());await no.tap({force:true});await wait(150);const outcome={trial,probe,questionUnchanged:id===await current(),answerRevealed:await page.getByRole('button',{name:'Good',exact:true}).isVisible(),ms:Math.round(await page.evaluate(()=>performance.now())-t)};toastTrials.push(outcome);console.log(outcome);await wait(6200);
+}fs.writeFileSync(OUT+'/toast-trials.json',JSON.stringify(toastTrials,null,2));await paudit(1);

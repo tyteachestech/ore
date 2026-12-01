@@ -1,0 +1,397 @@
+{
+  "sessions": [
+    {
+      "id": "01M8S5BQVJ8VAZZNDDYHHBGCFP",
+      "ts": "2026-12-01T16:02:42.867Z",
+      "saved": 3,
+      "actual": 3,
+      "kept": 2,
+      "depth": 47
+    },
+    {
+      "id": "01M8VQRVRR21GFS3NPDN102KBR",
+      "ts": "2026-12-02T16:09:10.541Z",
+      "saved": 5,
+      "actual": 5,
+      "kept": 5,
+      "depth": 60
+    },
+    {
+      "id": "01M8YATHM1K2ES4KWXVW4E9DGX",
+      "ts": "2026-12-03T16:18:00.096Z",
+      "saved": 2,
+      "actual": 2,
+      "kept": 2,
+      "depth": 39
+    },
+    {
+      "id": "01M90WKMXNXAY6P2SGMRKABR38",
+      "ts": "2026-12-04T16:01:46.709Z",
+      "saved": 1,
+      "actual": 1,
+      "kept": 1,
+      "depth": 30
+    },
+    {
+      "id": "01M93EZ29AVY0PJRF5R04CQEK7",
+      "ts": "2026-12-05T16:01:04.222Z",
+      "saved": 1,
+      "actual": 1,
+      "kept": 1,
+      "depth": 30
+    },
+    {
+      "id": "01M93F01RM0MT4MWY4Y8QYF01C",
+      "ts": "2026-12-05T16:02:42.048Z",
+      "saved": 1,
+      "actual": 1,
+      "kept": 1,
+      "depth": 30
+    },
+    {
+      "id": "01M961ASYH6HYR731XNB76MW3D",
+      "ts": "2026-12-06T16:02:57.395Z",
+      "saved": 4,
+      "actual": 3,
+      "kept": 3,
+      "depth": 37
+    },
+    {
+      "id": "01M98M0P71PBHW7WW6PB26W2R4",
+      "ts": "2026-12-07T16:08:46.352Z",
+      "saved": 2,
+      "actual": 2,
+      "kept": 2,
+      "depth": 23
+    }
+  ],
+  "checked": 28,
+  "errors": [],
+  "days": {
+    "2026-12-01": {
+      "ratings": 3,
+      "ms": 106956,
+      "new": 0,
+      "variants": 0,
+      "hints": 1,
+      "retried": 0
+    },
+    "2026-12-02": {
+      "ratings": 5,
+      "ms": 382548,
+      "new": 0,
+      "variants": 0,
+      "hints": 0,
+      "retried": 1
+    },
+    "2026-12-03": {
+      "ratings": 7,
+      "ms": 1074304,
+      "new": 1,
+      "variants": 0,
+      "hints": 0,
+      "retried": 0
+    },
+    "2026-12-04": {
+      "ratings": 4,
+      "ms": 283385,
+      "new": 2,
+      "variants": 0,
+      "hints": 0,
+      "retried": 0
+    },
+    "2026-12-05": {
+      "ratings": 3,
+      "ms": 144281,
+      "new": 0,
+      "variants": 0,
+      "hints": 0,
+      "retried": 0
+    },
+    "2026-12-06": {
+      "ratings": 4,
+      "ms": 171080,
+      "new": 0,
+      "variants": 0,
+      "hints": 0,
+      "retried": 0
+    },
+    "2026-12-07": {
+      "ratings": 2,
+      "ms": 219288,
+      "new": 0,
+      "variants": 0,
+      "hints": 0,
+      "retried": 0
+    }
+  },
+  "undone": [
+    {
+      "card": "01M8S2AYZ6KED3JKNEWTR05FA8",
+      "reviewAt": "2026-12-01T16:01:10.041Z",
+      "undoneAt": "2026-12-01T16:01:10.252Z"
+    },
+    {
+      "card": "01M8S2AYZBEK2C893BC7PAQ022",
+      "reviewAt": "2026-12-01T16:02:15.100Z",
+      "undoneAt": "2026-12-01T16:02:18.081Z"
+    },
+    {
+      "card": "01M8S2AYZGFF9BGSA368CX0SMP",
+      "reviewAt": "2026-12-02T16:01:34.679Z",
+      "undoneAt": "2026-12-02T16:01:36.867Z"
+    },
+    {
+      "card": "01M8S2AYZBEK2C893BC7PAQ020",
+      "reviewAt": "2026-12-06T16:00:32.229Z",
+      "undoneAt": "2026-12-06T16:00:35.116Z"
+    },
+    {
+      "card": "01M8S2AYZHR3PSMZX26KNEP5D7",
+      "reviewAt": "2026-12-06T16:02:57.148Z",
+      "undoneAt": "2026-12-06T16:03:04.708Z"
+    },
+    {
+      "card": "01M8S5FPQ24615MCGQK84A96B4",
+      "reviewAt": "2026-12-07T16:07:31.597Z",
+      "undoneAt": "2026-12-07T16:07:31.865Z"
+    },
+    {
+      "card": "01M8S5FPQ24615MCGQK84A96B5",
+      "reviewAt": "2026-12-07T16:07:33.839Z",
+      "undoneAt": "2026-12-07T16:07:36.486Z"
+    }
+  ],
+  "ratings": [
+    {
+      "card": "01M8S2AYZ6KED3JKNEWTR05FA8",
+      "ts": "2026-12-01T16:01:10.991Z",
+      "rating": 3,
+      "elapsed_ms": 51196,
+      "due": "2027-01-16T16:01:10.991Z",
+      "session": "01M8S5BQVJ8VAZZNDDYHHBGCFP",
+      "cued": 2
+    },
+    {
+      "card": "01M8S2AYZBEK2C893BC7PAQ023",
+      "ts": "2026-12-01T16:01:54.705Z",
+      "rating": 1,
+      "elapsed_ms": 35480,
+      "due": "2026-12-02T16:01:54.705Z",
+      "session": "01M8S5BQVJ8VAZZNDDYHHBGCFP"
+    },
+    {
+      "card": "01M8S2AYZBEK2C893BC7PAQ022",
+      "ts": "2026-12-01T16:02:18.800Z",
+      "rating": 2,
+      "elapsed_ms": 20280,
+      "due": "2026-12-14T16:02:18.800Z",
+      "session": "01M8S5BQVJ8VAZZNDDYHHBGCFP"
+    },
+    {
+      "card": "01M8S2AYZ5BEJJBX0AX04F312V",
+      "ts": "2026-12-02T16:01:14.820Z",
+      "rating": 2,
+      "elapsed_ms": 42772,
+      "due": "2026-12-29T16:01:14.820Z",
+      "session": "01M8VQRVRR21GFS3NPDN102KBR",
+      "retried": true
+    },
+    {
+      "card": "01M8S2AYZGFF9BGSA368CX0SMP",
+      "ts": "2026-12-02T16:01:39.025Z",
+      "rating": 3,
+      "elapsed_ms": 19586,
+      "due": "2026-12-06T16:01:39.025Z",
+      "session": "01M8VQRVRR21GFS3NPDN102KBR"
+    },
+    {
+      "card": "01M8S2AYZGFF9BGSA368CX0SMV",
+      "ts": "2026-12-02T16:05:59.010Z",
+      "rating": 4,
+      "elapsed_ms": 137887,
+      "due": "2026-12-13T16:05:59.010Z",
+      "session": "01M8VQRVRR21GFS3NPDN102KBR"
+    },
+    {
+      "card": "01M8S2AYZCMZEEV1KQ9MH0002A",
+      "ts": "2026-12-02T16:07:59.511Z",
+      "rating": 3,
+      "elapsed_ms": 120285,
+      "due": "2026-12-05T16:07:59.511Z",
+      "session": "01M8VQRVRR21GFS3NPDN102KBR"
+    },
+    {
+      "card": "01M8S2AYZE85SEW811ATCHPE1S",
+      "ts": "2026-12-02T16:09:10.398Z",
+      "rating": 3,
+      "elapsed_ms": 62018,
+      "due": "2026-12-09T16:09:10.398Z",
+      "session": "01M8VQRVRR21GFS3NPDN102KBR"
+    },
+    {
+      "card": "01M8S2AYZ3C77EX44C3FZR7GNA",
+      "ts": "2026-12-03T16:03:02.009Z",
+      "rating": 3,
+      "elapsed_ms": 180381,
+      "due": "2026-12-19T16:03:02.009Z",
+      "session": "01M8YA4N190RAFD884MHK8BVAW"
+    },
+    {
+      "card": "01M8S2AYZ3C77EX44C3FZR7GNE",
+      "ts": "2026-12-03T16:06:02.469Z",
+      "rating": 3,
+      "elapsed_ms": 180324,
+      "due": "2026-12-23T16:06:02.469Z",
+      "session": "01M8YA4N190RAFD884MHK8BVAW"
+    },
+    {
+      "card": "01M8S2AYZ4WKCC4JYRB01RDFJC",
+      "ts": "2026-12-03T16:09:02.991Z",
+      "rating": 3,
+      "elapsed_ms": 180314,
+      "due": "2026-12-06T16:09:02.991Z",
+      "session": "01M8YA4N190RAFD884MHK8BVAW"
+    },
+    {
+      "card": "01M8S2AYZ2C93CV4GGVW892HDR",
+      "ts": "2026-12-03T16:10:33.490Z",
+      "rating": 3,
+      "elapsed_ms": 90303,
+      "due": "2026-12-13T16:10:33.490Z",
+      "session": "01M8YA4N190RAFD884MHK8BVAW"
+    },
+    {
+      "card": "01M8S2AYZAS8V2D1F12P9C4V5J",
+      "ts": "2026-12-03T16:11:57.712Z",
+      "rating": 1,
+      "elapsed_ms": 84001,
+      "due": "2026-12-04T16:11:57.712Z",
+      "session": "01M8YA4N190RAFD884MHK8BVAW"
+    },
+    {
+      "card": "01M8S2AYZFY2P7P6YVA2SZK00Y",
+      "ts": "2026-12-03T16:14:59.323Z",
+      "rating": 3,
+      "elapsed_ms": 180312,
+      "due": "2027-04-02T16:14:59.323Z",
+      "session": "01M8YATHM1K2ES4KWXVW4E9DGX"
+    },
+    {
+      "card": "01M8S2AYZ9K4WAVRQHANH9400B",
+      "ts": "2026-12-03T16:17:59.848Z",
+      "rating": 3,
+      "elapsed_ms": 180316,
+      "due": "2026-12-10T16:17:59.848Z",
+      "session": "01M8YATHM1K2ES4KWXVW4E9DGX"
+    },
+    {
+      "card": "01M8S2AYZN2YVB9YVJAD4F9V49",
+      "ts": "2026-12-04T16:00:55.998Z",
+      "rating": 3,
+      "elapsed_ms": 45258,
+      "due": "2026-12-13T16:00:55.998Z",
+      "session": "01M90WHMYDMW6B7GFDN1MYF0NW"
+    },
+    {
+      "card": "01M8S2AYZD0ACSD4ZEAGGBF717",
+      "ts": "2026-12-04T16:01:46.579Z",
+      "rating": 3,
+      "elapsed_ms": 30375,
+      "due": "2027-01-19T16:01:46.579Z",
+      "session": "01M90WKMXNXAY6P2SGMRKABR38"
+    },
+    {
+      "card": "01M8S5FPQ24615MCGQK84A96B4",
+      "ts": "2026-12-04T16:03:34.046Z",
+      "rating": 3,
+      "elapsed_ms": 157826,
+      "due": "2026-12-07T16:03:34.046Z",
+      "session": "01M90WHMYDMW6B7GFDN1MYF0NW"
+    },
+    {
+      "card": "01M8S5FPQ24615MCGQK84A96B5",
+      "ts": "2026-12-04T16:04:24.302Z",
+      "rating": 3,
+      "elapsed_ms": 49926,
+      "due": "2026-12-07T16:04:24.302Z",
+      "session": "01M90WHMYDMW6B7GFDN1MYF0NW"
+    },
+    {
+      "card": "01M8S2AYZCMZEEV1KQ9MH00026",
+      "ts": "2026-12-05T16:00:32.020Z",
+      "rating": 3,
+      "elapsed_ms": 30396,
+      "due": "2026-12-17T16:00:32.020Z",
+      "session": "01M93EY2VCPCWTC7H7NFW067TA"
+    },
+    {
+      "card": "01M8S2AYZAS8V2D1F12P9C4V5M",
+      "ts": "2026-12-05T16:01:01.859Z",
+      "rating": 3,
+      "elapsed_ms": 28243,
+      "due": "2027-04-03T16:01:01.859Z",
+      "session": "01M93EZ29AVY0PJRF5R04CQEK7"
+    },
+    {
+      "card": "01M8S2AYZE85SEW811ATCHPE1H",
+      "ts": "2026-12-05T16:02:41.747Z",
+      "rating": 3,
+      "elapsed_ms": 85642,
+      "due": "2027-01-20T16:02:41.747Z",
+      "session": "01M93F01RM0MT4MWY4Y8QYF01C"
+    },
+    {
+      "card": "01M8S2AYZBEK2C893BC7PAQ020",
+      "ts": "2026-12-06T16:00:36.049Z",
+      "rating": 3,
+      "elapsed_ms": 30528,
+      "due": "2026-12-22T16:00:36.049Z",
+      "session": "01M961ASYH6HYR731XNB76MW3D"
+    },
+    {
+      "card": "01M8S2AYZGFF9BGSA368CX0SMJ",
+      "ts": "2026-12-06T16:01:51.232Z",
+      "rating": 2,
+      "elapsed_ms": 74971,
+      "due": "2026-12-18T16:01:51.232Z",
+      "session": "01M961ASYH6HYR731XNB76MW3D"
+    },
+    {
+      "card": "01M8S2AYZGFF9BGSA368CX0SMQ",
+      "ts": "2026-12-06T16:02:16.645Z",
+      "rating": 1,
+      "elapsed_ms": 25282,
+      "due": "2026-12-07T16:02:16.645Z",
+      "session": "01M961ASYH6HYR731XNB76MW3D"
+    },
+    {
+      "card": "01M8S2AYZHR3PSMZX26KNEP5D7",
+      "ts": "2026-12-06T16:03:05.401Z",
+      "rating": 3,
+      "elapsed_ms": 40299,
+      "due": "2026-12-09T16:03:05.401Z"
+    },
+    {
+      "card": "01M8S5FPQ24615MCGQK84A96B4",
+      "ts": "2026-12-07T16:07:32.548Z",
+      "rating": 3,
+      "elapsed_ms": 149692,
+      "due": "2026-12-25T16:07:32.548Z",
+      "session": "01M98M0P71PBHW7WW6PB26W2R4",
+      "ai": {
+        "vendor": "codex",
+        "model": "gpt-6.2-sol",
+        "prompt_version": "grade@4"
+      }
+    },
+    {
+      "card": "01M8S5FPQ24615MCGQK84A96B5",
+      "ts": "2026-12-07T16:08:46.137Z",
+      "rating": 3,
+      "elapsed_ms": 69596,
+      "due": "2026-12-25T16:08:46.137Z",
+      "session": "01M98M0P71PBHW7WW6PB26W2R4"
+    }
+  ]
+}

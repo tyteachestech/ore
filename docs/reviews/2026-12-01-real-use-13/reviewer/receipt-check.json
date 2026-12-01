@@ -1,0 +1,333 @@
+{
+  "mac": [
+    {
+      "id": "01M8S5BQVJ8VAZZNDDYHHBGCFP",
+      "ts": "2026-12-01T16:02:15.331Z",
+      "count": 3,
+      "savedCount": 3,
+      "kept": 2,
+      "savedKept": 2,
+      "depth": 47,
+      "savedDepth": 47,
+      "ok": true
+    },
+    {
+      "id": "01M8S5BQVJ8VAZZNDDYHHBGCFP",
+      "ts": "2026-12-01T16:02:42.867Z",
+      "count": 3,
+      "savedCount": 3,
+      "kept": 2,
+      "savedKept": 2,
+      "depth": 47,
+      "savedDepth": 47,
+      "ok": true
+    },
+    {
+      "id": "01M8VQRVRR21GFS3NPDN102KBR",
+      "ts": "2026-12-02T16:09:10.541Z",
+      "count": 5,
+      "savedCount": 5,
+      "kept": 5,
+      "savedKept": 5,
+      "depth": 60,
+      "savedDepth": 60,
+      "ok": true
+    },
+    {
+      "id": "01M8YATHM1K2ES4KWXVW4E9DGX",
+      "ts": "2026-12-03T16:18:00.096Z",
+      "count": 2,
+      "savedCount": 2,
+      "kept": 2,
+      "savedKept": 2,
+      "depth": 39,
+      "savedDepth": 39,
+      "ok": true
+    },
+    {
+      "id": "01M93EZ29AVY0PJRF5R04CQEK7",
+      "ts": "2026-12-05T16:01:04.222Z",
+      "count": 1,
+      "savedCount": 1,
+      "kept": 1,
+      "savedKept": 1,
+      "depth": 30,
+      "savedDepth": 30,
+      "ok": true
+    },
+    {
+      "id": "01M93F01RM0MT4MWY4Y8QYF01C",
+      "ts": "2026-12-05T16:02:42.048Z",
+      "count": 1,
+      "savedCount": 1,
+      "kept": 1,
+      "savedKept": 1,
+      "depth": 30,
+      "savedDepth": 30,
+      "ok": true
+    },
+    {
+      "id": "01M961ASYH6HYR731XNB76MW3D",
+      "ts": "2026-12-06T16:00:32.403Z",
+      "count": 1,
+      "savedCount": 1,
+      "kept": 1,
+      "savedKept": 1,
+      "depth": 19,
+      "savedDepth": 19,
+      "ok": true
+    },
+    {
+      "id": "01M961ASYH6HYR731XNB76MW3D",
+      "ts": "2026-12-06T16:02:57.395Z",
+      "count": 4,
+      "savedCount": 4,
+      "kept": 3,
+      "savedKept": 3,
+      "depth": 37,
+      "savedDepth": 37,
+      "ok": true
+    },
+    {
+      "id": "01M98M0P71PBHW7WW6PB26W2R4",
+      "ts": "2026-12-07T16:07:34.434Z",
+      "count": 2,
+      "savedCount": 2,
+      "kept": 2,
+      "savedKept": 2,
+      "depth": 23,
+      "savedDepth": 23,
+      "ok": true
+    },
+    {
+      "id": "01M98M0P71PBHW7WW6PB26W2R4",
+      "ts": "2026-12-07T16:08:46.352Z",
+      "count": 2,
+      "savedCount": 2,
+      "kept": 2,
+      "savedKept": 2,
+      "depth": 23,
+      "savedDepth": 23,
+      "ok": true
+    }
+  ],
+  "phone": [
+    {
+      "id": "01M8S5BFPFSJWBKABP3BJAVD21",
+      "ts": "2026-12-01T16:00:09.957Z",
+      "count": 0,
+      "savedCount": 0,
+      "kept": 0,
+      "savedKept": 0,
+      "depth": 0,
+      "ok": true
+    },
+    {
+      "id": "01M8S5EG7J4WWD31F11BZXH0HW",
+      "ts": "2026-12-01T16:01:48.810Z",
+      "count": 0,
+      "savedCount": 0,
+      "kept": 0,
+      "savedKept": 0,
+      "depth": 0,
+      "ok": true
+    },
+    {
+      "id": "01M8S5GFSCXMVQ9GC6NGE1EQSG",
+      "ts": "2026-12-01T16:02:53.886Z",
+      "count": 0,
+      "savedCount": 0,
+      "kept": 0,
+      "savedKept": 0,
+      "depth": 0,
+      "ok": true
+    },
+    {
+      "id": "01M8S5GFSN0WMMHF56W8EKWMKX",
+      "ts": "2026-12-01T16:03:12.043Z",
+      "count": 0,
+      "savedCount": 0,
+      "kept": 0,
+      "savedKept": 0,
+      "depth": 0,
+      "ok": true
+    },
+    {
+      "id": "01M8S5HEGSYTB1CWA6N4T83DFF",
+      "ts": "2026-12-01T16:03:25.358Z",
+      "count": 0,
+      "savedCount": 0,
+      "kept": 0,
+      "savedKept": 0,
+      "depth": 0,
+      "ok": true
+    },
+    {
+      "id": "01M8S5HEH42MY5PFRHMSEQ8QBC",
+      "ts": "2026-12-01T16:03:55.891Z",
+      "count": 1,
+      "savedCount": 1,
+      "kept": 1,
+      "savedKept": 1,
+      "depth": 15,
+      "savedDepth": 15,
+      "ok": true
+    },
+    {
+      "id": "01M8VQQYJFC21WTANT9Y649FRN",
+      "ts": "2026-12-02T16:00:01.640Z",
+      "count": 0,
+      "savedCount": 0,
+      "kept": 0,
+      "savedKept": 0,
+      "depth": 0,
+      "ok": true
+    },
+    {
+      "id": "01M8VQQYJVQQ9G7872WNP2X2Q1",
+      "ts": "2026-12-02T16:00:50.367Z",
+      "count": 0,
+      "savedCount": 0,
+      "kept": 0,
+      "savedKept": 0,
+      "depth": 0,
+      "ok": true
+    },
+    {
+      "id": "01M8VQSEQYVQZ6PH8SNAQ63967",
+      "ts": "2026-12-02T16:00:50.974Z",
+      "count": 0,
+      "savedCount": 0,
+      "kept": 0,
+      "savedKept": 0,
+      "depth": 0,
+      "ok": true
+    },
+    {
+      "id": "01M8VQSERGC2J11AGAXX6RM8GW",
+      "ts": "2026-12-02T16:02:12.329Z",
+      "count": 3,
+      "savedCount": 3,
+      "kept": 2,
+      "savedKept": 2,
+      "depth": 35,
+      "savedDepth": 35,
+      "ok": true
+    },
+    {
+      "id": "01M8YA4NG12A4732VVG5AZS6Q7",
+      "ts": "2026-12-03T16:00:01.553Z",
+      "count": 0,
+      "savedCount": 0,
+      "kept": 0,
+      "savedKept": 0,
+      "depth": 0,
+      "ok": true
+    },
+    {
+      "id": "01M8YA4NG91ZJ7QB7ZSS3HGW43",
+      "ts": "2026-12-03T16:12:03.773Z",
+      "count": 6,
+      "savedCount": 6,
+      "kept": 6,
+      "savedKept": 6,
+      "depth": 60,
+      "savedDepth": 60,
+      "ok": true
+    },
+    {
+      "id": "01M90WHBZQ6RJ8S4181SG5KZQX",
+      "ts": "2026-12-04T16:00:01.030Z",
+      "count": 0,
+      "savedCount": 0,
+      "kept": 0,
+      "savedKept": 0,
+      "depth": 0,
+      "ok": true
+    },
+    {
+      "id": "01M90WHBZZK1ZANE03ACEX9KVB",
+      "ts": "2026-12-04T16:01:09.617Z",
+      "count": 3,
+      "savedCount": 3,
+      "kept": 2,
+      "savedKept": 2,
+      "depth": 29,
+      "savedDepth": 29,
+      "ok": true
+    },
+    {
+      "id": "01M93EY3G0Z59AJ2FX13KPTZP7",
+      "ts": "2026-12-05T16:00:01.553Z",
+      "count": 0,
+      "savedCount": 0,
+      "kept": 0,
+      "savedKept": 0,
+      "depth": 0,
+      "ok": true
+    },
+    {
+      "id": "01M93EY41B2AD8JG8JY76BH2QW",
+      "ts": "2026-12-05T16:00:02.118Z",
+      "count": 0,
+      "savedCount": 0,
+      "kept": 0,
+      "savedKept": 0,
+      "depth": 0,
+      "ok": true
+    },
+    {
+      "id": "01M93EY41Z76XKET2D903CCAW6",
+      "ts": "2026-12-05T16:01:03.612Z",
+      "count": 3,
+      "savedCount": 3,
+      "kept": 2,
+      "savedKept": 2,
+      "depth": 35,
+      "savedDepth": 35,
+      "ok": true
+    },
+    {
+      "id": "01M961AT0RQC34Z0NVRW8D927V",
+      "ts": "2026-12-06T16:00:01.064Z",
+      "count": 0,
+      "savedCount": 0,
+      "kept": 0,
+      "savedKept": 0,
+      "depth": 0,
+      "ok": true
+    },
+    {
+      "id": "01M961AT10G1TMM9MF68SYGPRJ",
+      "ts": "2026-12-06T16:01:02.258Z",
+      "count": 3,
+      "savedCount": 3,
+      "kept": 2,
+      "savedKept": 2,
+      "depth": 44,
+      "savedDepth": 44,
+      "ok": true
+    },
+    {
+      "id": "01M98KQH00SM51M7MVZVD61ZB9",
+      "ts": "2026-12-07T16:00:01.041Z",
+      "count": 0,
+      "savedCount": 0,
+      "kept": 0,
+      "savedKept": 0,
+      "depth": 0,
+      "ok": true
+    },
+    {
+      "id": "01M98KQH09PHCTZEH1K615R3MT",
+      "ts": "2026-12-07T16:12:02.666Z",
+      "count": 4,
+      "savedCount": 4,
+      "kept": 4,
+      "savedKept": 4,
+      "depth": 47,
+      "savedDepth": 47,
+      "ok": true
+    }
+  ]
+}

@@ -1,0 +1,180 @@
+{
+  "todayChecks": 54,
+  "todayFailures": [],
+  "dueChecks": 19,
+  "dueFailures": [],
+  "paired": [
+    {
+      "card": "01M8S2AYZ6KED3JKNEWTR05FA8",
+      "date": "2026-12-01",
+      "rating": 3,
+      "mac": 46,
+      "phone": 46,
+      "stabilityEqual": true
+    },
+    {
+      "card": "01M8S2AYZ5BEJJBX0AX04F312V",
+      "date": "2026-12-02",
+      "rating": 2,
+      "mac": 27,
+      "phone": 27,
+      "stabilityEqual": true
+    },
+    {
+      "card": "01M8S2AYZGFF9BGSA368CX0SMP",
+      "date": "2026-12-02",
+      "rating": 3,
+      "mac": 4,
+      "phone": 4,
+      "stabilityEqual": true
+    },
+    {
+      "card": "01M8S2AYZ2C93CV4GGVW892HDR",
+      "date": "2026-12-03",
+      "rating": 3,
+      "mac": 10,
+      "phone": 10,
+      "stabilityEqual": true
+    },
+    {
+      "card": "01M8S2AYZAS8V2D1F12P9C4V5M",
+      "date": "2026-12-05",
+      "rating": 3,
+      "mac": 119,
+      "phone": 119,
+      "stabilityEqual": true
+    },
+    {
+      "card": "01M8S2AYZGFF9BGSA368CX0SMQ",
+      "date": "2026-12-06",
+      "rating": 1,
+      "mac": 1,
+      "phone": 1,
+      "stabilityEqual": true
+    }
+  ],
+  "sessionReceipts": [
+    {
+      "id": "01M8S5BQVJ8VAZZNDDYHHBGCFP",
+      "ts": "2026-12-01T16:02:42.867Z",
+      "saved": 3,
+      "actual": 3,
+      "kept": 2,
+      "depth": 47
+    },
+    {
+      "id": "01M8VQRVRR21GFS3NPDN102KBR",
+      "ts": "2026-12-02T16:09:10.541Z",
+      "saved": 5,
+      "actual": 5,
+      "kept": 5,
+      "depth": 60
+    },
+    {
+      "id": "01M8YATHM1K2ES4KWXVW4E9DGX",
+      "ts": "2026-12-03T16:18:00.096Z",
+      "saved": 2,
+      "actual": 2,
+      "kept": 2,
+      "depth": 39
+    },
+    {
+      "id": "01M90WKMXNXAY6P2SGMRKABR38",
+      "ts": "2026-12-04T16:01:46.709Z",
+      "saved": 1,
+      "actual": 1,
+      "kept": 1,
+      "depth": 30
+    },
+    {
+      "id": "01M93EZ29AVY0PJRF5R04CQEK7",
+      "ts": "2026-12-05T16:01:04.222Z",
+      "saved": 1,
+      "actual": 1,
+      "kept": 1,
+      "depth": 30
+    },
+    {
+      "id": "01M93F01RM0MT4MWY4Y8QYF01C",
+      "ts": "2026-12-05T16:02:42.048Z",
+      "saved": 1,
+      "actual": 1,
+      "kept": 1,
+      "depth": 30
+    },
+    {
+      "id": "01M961ASYH6HYR731XNB76MW3D",
+      "ts": "2026-12-06T16:02:57.395Z",
+      "saved": 4,
+      "actual": 3,
+      "kept": 3,
+      "depth": 37
+    },
+    {
+      "id": "01M98M0P71PBHW7WW6PB26W2R4",
+      "ts": "2026-12-07T16:08:46.352Z",
+      "saved": 2,
+      "actual": 2,
+      "kept": 2,
+      "depth": 23
+    }
+  ],
+  "phoneObservedDays": [
+    {
+      "n": 1,
+      "home": [
+        "<1 of 10 min"
+      ]
+    },
+    {
+      "n": 1,
+      "home": [
+        "<1 of 10 min"
+      ]
+    },
+    {
+      "n": 1,
+      "home": [
+        "1 of 10 min"
+      ]
+    },
+    {
+      "n": 2,
+      "home": [
+        "1 of 10 min"
+      ]
+    },
+    {
+      "n": 3,
+      "home": [
+        "12 of 10 min",
+        "Goal met. The rest is extra."
+      ]
+    },
+    {
+      "n": 4,
+      "home": [
+        "1 of 10 min"
+      ]
+    },
+    {
+      "n": 5,
+      "home": [
+        "1 of 10 min"
+      ]
+    },
+    {
+      "n": 6,
+      "home": [
+        "1 of 10 min"
+      ]
+    },
+    {
+      "n": 7,
+      "home": [
+        "12 of 10 min",
+        "Goal met. The rest is extra."
+      ]
+    }
+  ]
+}

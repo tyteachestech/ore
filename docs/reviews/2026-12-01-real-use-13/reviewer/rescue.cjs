@@ -1,0 +1,1 @@
+const {webkit}=require('playwright');(async()=>{const b=await webkit.connect('ws://[::1]:1760/');for(const c of b.contexts())for(const p of c.pages())if(p.url()==='http://localhost:1764/'){console.log(await p.locator('.review').innerText());console.log(await p.locator('.review button').evaluateAll(es=>es.map(e=>({t:e.innerText,disabled:e.disabled}))));}await b.close()})();
