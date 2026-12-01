@@ -300,15 +300,15 @@ journey("tutor citation: a pill for two passages opens its list on a press, by k
     const active = () => page.evaluate(() => [...(CSS.highlights.get("hl-active") ?? [])].map((r) => r.toString()).join("|"));
     await until("the second passage is marked", async () => (await active()) === quote2);
     await until("the list is put away", async () => (await rows.count()) === 0);
-    // The source takes the keys once its text is drawn, as one opened from a list does; a press on the pill before
-    // that lost them to the source, whose Esc went Home (CI's WebKit, F-new-cite-esc).
-    await until("the source has the keys", () => page.evaluate(() => !!document.activeElement?.closest(".reader-scroll[data-whole]")));
     // Esc puts the list away and the keys are back on the pill.
     await pill.focus();
     await page.keyboard.press("Enter");
     await rows.first().waitFor();
     await page.keyboard.press("Escape");
     await until("Esc closes the list, back on the pill", async () => (await rows.count()) === 0 && (await pill.evaluate((e) => e === document.activeElement)));
+    // Only the list: the source behind it stays open (on CI's WebKit the same Esc closed it too, F-new-cite-esc).
+    await page.waitForTimeout(300);
+    if (!(await page.locator(".doc-head").filter({ hasText: TESTING }).count())) throw new Error("Esc on the list closed the source behind it too");
   } finally {
     await page.unroute(/\/ore$/);
   }
