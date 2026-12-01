@@ -1,0 +1,426 @@
+{
+  "ratings": [
+    {
+      "day": 1,
+      "card": "01M8QT0PW2XTJH1DZ8VPEKJRH9",
+      "ts": "2026-11-30T16:00:26.129Z",
+      "rating": 1,
+      "matches_file": true,
+      "undone": false,
+      "elapsed_ms": 17401,
+      "due_next": "2026-12-01T16:00:26.129Z"
+    },
+    {
+      "day": 2,
+      "card": "01M8QT0PWCJ2MZC7YNBD24PQ0Y",
+      "ts": "2026-12-01T16:00:18.426Z",
+      "rating": 1,
+      "matches_file": true,
+      "undone": false,
+      "elapsed_ms": 16641,
+      "due_next": "2026-12-02T16:00:18.426Z"
+    },
+    {
+      "day": 3,
+      "card": "01M8QT0PW1807PVZSSM552SDC6",
+      "ts": "2026-12-02T16:00:17.922Z",
+      "rating": 1,
+      "matches_file": true,
+      "undone": false,
+      "elapsed_ms": 14786,
+      "due_next": "2026-12-03T16:00:17.922Z"
+    },
+    {
+      "day": 4,
+      "card": "01M8QT0PWDKW744SB8B5MR8PW9",
+      "ts": "2026-12-03T16:01:49.519Z",
+      "rating": 1,
+      "matches_file": true,
+      "undone": false,
+      "elapsed_ms": 55663,
+      "due_next": "2026-12-04T16:01:49.519Z"
+    },
+    {
+      "day": 4,
+      "card": "01M8PKDK6PH814XN7V0CVWP4DP",
+      "ts": "2026-12-03T16:02:18.962Z",
+      "rating": 3,
+      "matches_file": true,
+      "undone": true,
+      "elapsed_ms": 27881,
+      "due_next": "2026-12-11T16:02:18.962Z"
+    },
+    {
+      "day": 4,
+      "card": "01M8PKDK6PH814XN7V0CVWP4DP",
+      "ts": "2026-12-03T16:03:50.671Z",
+      "rating": 3,
+      "matches_file": true,
+      "undone": true,
+      "elapsed_ms": 118723,
+      "due_next": "2026-12-11T16:03:50.671Z"
+    },
+    {
+      "day": 4,
+      "card": "01M8PKDK6PH814XN7V0CVWP4DP",
+      "ts": "2026-12-03T16:03:51.634Z",
+      "rating": 2,
+      "matches_file": true,
+      "undone": false,
+      "elapsed_ms": 118929,
+      "due_next": "2026-12-07T16:03:51.634Z"
+    }
+  ],
+  "days": [
+    {
+      "day": 1,
+      "ratings": 1,
+      "credited_ms": 17401,
+      "first_today": {
+        "new_per_day": 10,
+        "active_ms": 17401,
+        "goal_ms": 600000,
+        "met": false,
+        "due": 160,
+        "new_today": 0
+      },
+      "last_today": {
+        "new_per_day": 10,
+        "active_ms": 17401,
+        "goal_ms": 600000,
+        "met": false,
+        "due": 160,
+        "new_today": 0
+      }
+    },
+    {
+      "day": 2,
+      "ratings": 1,
+      "credited_ms": 16641,
+      "first_today": {
+        "new_per_day": 10,
+        "active_ms": 0,
+        "goal_ms": 600000,
+        "met": false,
+        "due": 171,
+        "new_today": 0,
+        "week": [
+          {
+            "date": "2026-11-30",
+            "status": "short",
+            "active_ms": 17401
+          },
+          {
+            "date": "2026-12-01",
+            "status": "open",
+            "active_ms": 0
+          },
+          {
+            "date": "2026-12-02",
+            "status": "open",
+            "active_ms": 0
+          },
+          {
+            "date": "2026-12-03",
+            "status": "open",
+            "active_ms": 0
+          },
+          {
+            "date": "2026-12-04",
+            "status": "open",
+            "active_ms": 0
+          },
+          {
+            "date": "2026-12-05",
+            "status": "open",
+            "active_ms": 0
+          },
+          {
+            "date": "2026-12-06",
+            "status": "open",
+            "active_ms": 0
+          }
+        ]
+      },
+      "last_today": {
+        "new_per_day": 10,
+        "active_ms": 16641,
+        "goal_ms": 600000,
+        "met": false,
+        "due": 172,
+        "new_today": 0,
+        "week": [
+          {
+            "date": "2026-11-30",
+            "status": "short",
+            "active_ms": 17401
+          },
+          {
+            "date": "2026-12-01",
+            "status": "short",
+            "active_ms": 16641
+          },
+          {
+            "date": "2026-12-02",
+            "status": "open",
+            "active_ms": 0
+          },
+          {
+            "date": "2026-12-03",
+            "status": "open",
+            "active_ms": 0
+          },
+          {
+            "date": "2026-12-04",
+            "status": "open",
+            "active_ms": 0
+          },
+          {
+            "date": "2026-12-05",
+            "status": "open",
+            "active_ms": 0
+          },
+          {
+            "date": "2026-12-06",
+            "status": "open",
+            "active_ms": 0
+          }
+        ]
+      }
+    },
+    {
+      "day": 3,
+      "ratings": 1,
+      "credited_ms": 14786,
+      "first_today": {
+        "new_per_day": 10,
+        "active_ms": 0,
+        "goal_ms": 600000,
+        "met": false,
+        "due": 172,
+        "new_today": 0,
+        "week": [
+          {
+            "date": "2026-11-30",
+            "status": "short",
+            "active_ms": 17401
+          },
+          {
+            "date": "2026-12-01",
+            "status": "short",
+            "active_ms": 16641
+          },
+          {
+            "date": "2026-12-02",
+            "status": "open",
+            "active_ms": 0
+          },
+          {
+            "date": "2026-12-03",
+            "status": "open",
+            "active_ms": 0
+          },
+          {
+            "date": "2026-12-04",
+            "status": "open",
+            "active_ms": 0
+          },
+          {
+            "date": "2026-12-05",
+            "status": "open",
+            "active_ms": 0
+          },
+          {
+            "date": "2026-12-06",
+            "status": "open",
+            "active_ms": 0
+          }
+        ]
+      },
+      "last_today": {
+        "new_per_day": 10,
+        "active_ms": 14786,
+        "goal_ms": 600000,
+        "met": false,
+        "due": 173,
+        "new_today": 0,
+        "week": [
+          {
+            "date": "2026-11-30",
+            "status": "short",
+            "active_ms": 17401
+          },
+          {
+            "date": "2026-12-01",
+            "status": "short",
+            "active_ms": 16641
+          },
+          {
+            "date": "2026-12-02",
+            "status": "short",
+            "active_ms": 14786
+          },
+          {
+            "date": "2026-12-03",
+            "status": "open",
+            "active_ms": 0
+          },
+          {
+            "date": "2026-12-04",
+            "status": "open",
+            "active_ms": 0
+          },
+          {
+            "date": "2026-12-05",
+            "status": "open",
+            "active_ms": 0
+          },
+          {
+            "date": "2026-12-06",
+            "status": "open",
+            "active_ms": 0
+          }
+        ]
+      }
+    },
+    {
+      "day": 4,
+      "ratings": 2,
+      "credited_ms": 174592,
+      "first_today": {
+        "new_per_day": 10,
+        "active_ms": 0,
+        "goal_ms": 600000,
+        "met": false,
+        "due": 172,
+        "new_today": 0,
+        "week": [
+          {
+            "date": "2026-11-30",
+            "status": "short",
+            "active_ms": 17401
+          },
+          {
+            "date": "2026-12-01",
+            "status": "short",
+            "active_ms": 16641
+          },
+          {
+            "date": "2026-12-02",
+            "status": "short",
+            "active_ms": 14786
+          },
+          {
+            "date": "2026-12-03",
+            "status": "open",
+            "active_ms": 0
+          },
+          {
+            "date": "2026-12-04",
+            "status": "open",
+            "active_ms": 0
+          },
+          {
+            "date": "2026-12-05",
+            "status": "open",
+            "active_ms": 0
+          },
+          {
+            "date": "2026-12-06",
+            "status": "open",
+            "active_ms": 0
+          }
+        ]
+      },
+      "last_today": {
+        "new_per_day": 10,
+        "active_ms": 174592,
+        "goal_ms": 600000,
+        "met": false,
+        "due": 172,
+        "new_today": 1,
+        "week": [
+          {
+            "date": "2026-11-30",
+            "status": "short",
+            "active_ms": 17401
+          },
+          {
+            "date": "2026-12-01",
+            "status": "short",
+            "active_ms": 16641
+          },
+          {
+            "date": "2026-12-02",
+            "status": "short",
+            "active_ms": 14786
+          },
+          {
+            "date": "2026-12-03",
+            "status": "short",
+            "active_ms": 174592
+          },
+          {
+            "date": "2026-12-04",
+            "status": "open",
+            "active_ms": 0
+          },
+          {
+            "date": "2026-12-05",
+            "status": "open",
+            "active_ms": 0
+          },
+          {
+            "date": "2026-12-06",
+            "status": "open",
+            "active_ms": 0
+          }
+        ]
+      }
+    }
+  ],
+  "sessions": [
+    {
+      "day": 1,
+      "id": "01M8PJYQ5XRRCX0Y2MFA99D6S9",
+      "reviews": 1,
+      "kept": 0,
+      "missed": 1
+    },
+    {
+      "day": 2,
+      "id": "01M8S5B6VFE3Z9MPW61PXT1991",
+      "reviews": 1,
+      "kept": 0,
+      "missed": 1
+    },
+    {
+      "day": 3,
+      "id": "01M8VQQZ9PDR32B02610SZQ8PG",
+      "reviews": 1,
+      "kept": 0,
+      "missed": 1
+    },
+    {
+      "day": 3,
+      "id": "01M8VQS3FKBW295VSN6QMXPHF7",
+      "reviews": 0,
+      "kept": 0,
+      "missed": 0
+    },
+    {
+      "day": 4,
+      "id": "01M8YA4N55WHPJYW2X9QX79F0B",
+      "reviews": 0,
+      "kept": 0,
+      "missed": 0
+    },
+    {
+      "day": 4,
+      "id": "01M8YA67NQVMPDPYJETXPTEYSJ",
+      "reviews": 2,
+      "kept": 1,
+      "missed": 1
+    }
+  ]
+}
