@@ -569,6 +569,14 @@ export function PhoneApp() {
   }, [skill]);
   const skillBack = () => {
     if (skillSub) return setSkillSub(skillSub === "forge" ? null : "forge");
+    const from = backToSourceNote.current;
+    backToSourceNote.current = null;
+    if (from) {
+      setSkill(null);
+      open(from, undefined, true);
+      setSide("note");
+      return setNoting(true);
+    }
     // A page that held focus (a skill just made puts it on Back) hands it to the menu button as it closes,
     // not to <body>, where keys have nothing to act on (F399).
     const held = !!document.activeElement?.closest(".phone-full");
@@ -613,7 +621,7 @@ export function PhoneApp() {
   const [picking, setPicking] = useState<string[] | null>(null);
   // A pick belongs to the list it was made in: another list, or a source or review opened over it, ends it.
   useEffect(() => setPicking(null), [tab, skill, course, openId, reviewing, skillTab]);
-  const go = (t: TabId) => (setTab(t), setSkill(null), setCourse(null), setDrawer(false), setFilters([]));
+  const go = (t: TabId) => ((backToSourceNote.current = null), setTab(t), setSkill(null), setCourse(null), setDrawer(false), setFilters([]));
 
   useEffect(() => {
     try {
@@ -847,8 +855,10 @@ export function PhoneApp() {
   const backTo = useRef<string[]>([]);
   /** The skill whose note a link left: the last Back out of the sources opens it again (F1001). */
   const backToSkillNote = useRef<string | null>(null);
+  /** The source whose note a link to a skill left: that skill's Back opens it again, on its note (real-use round 13). */
+  const backToSourceNote = useRef<string | null>(null);
   const open = (id: string, at?: string, fromLink = false) => {
-    if (!fromLink) (backTo.current = []), (backToSkillNote.current = null);
+    if (!fromLink) (backTo.current = []), (backToSkillNote.current = null), (backToSourceNote.current = null);
     // A source he opens himself is never held back, the saved one included.
     setStartKnown(true);
     // As on the Mac: the same place asked for again is a new jump.
@@ -915,6 +925,7 @@ export function PhoneApp() {
     } else {
       backTo.current = [];
       backToSkillNote.current = null;
+      backToSourceNote.current = from;
       setOpenId(null);
       setSkill(t.id);
       // A Linked from row quoting a skill's note opens that note (Codex UX sweep 9).
@@ -1391,7 +1402,7 @@ export function PhoneApp() {
       {/* A skill's page (D46 in one column), pushed from Today or the drawer; a source opens over it. */}
       {skill && skillOf && (
         <Screen className="phone-full" onBack={skillBack} stay={!!skillSub}>
-          <Back label={skillSub === "forge" ? skillOf.name : skillSub ? "Forge" : TAB_NAMES[tab]} stay={!!skillSub} onClick={skillBack} />
+          <Back label={skillSub === "forge" ? skillOf.name : skillSub ? "Forge" : backToSourceNote.current ? "Back" : TAB_NAMES[tab]} stay={!!skillSub} onClick={skillBack} />
           <div className="phone-page phone-skill">
             <SkillPage
               key={skill}
