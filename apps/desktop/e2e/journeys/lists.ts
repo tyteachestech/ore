@@ -591,7 +591,14 @@ journey("All sources: a row dragged from a long list he has scrolled down still 
     await page.getByRole("button", { name: /^All sources/ }).click();
     await page.locator(".row").first().waitFor();
     const row = page.locator(".row:not(.lesson)").last();
-    await row.scrollIntoViewIfNeeded();
+    // Scrolled with the wheel, as he does: a scroll from script is not his, so the list's own putting back of
+    // where it was left (a place kept by a journey above, the list still loading) takes it back in WebKit.
+    await page.locator(".list").hover();
+    await until("the list is scrolled to its last row", async () => {
+      await page.mouse.wheel(0, 2000);
+      const r = (await row.boundingBox())!;
+      return r.y + r.height <= (page.viewportSize()?.height ?? 0);
+    });
     const title = (await row.locator(".title").first().innerText()).trim();
     const under = ((await ore("ls")) as { id: string; title: string; skills: string[] }[]).find((i) => i.title === title)!;
     const id = under.id;
@@ -640,29 +647,37 @@ journey("pinned sources: Move up and a drag put them in his order; ⌘Z takes a 
     await page.getByRole("menuitem", { name: item }).click();
   };
   const pinned = () => page.locator(".row.pinned .title").allInnerTexts();
-  // A list read that answers after the move was read before it: it must not undo the move on screen.
-  await page.evaluate(() => ((window as unknown as { __ORE_SLOW: object }).__ORE_SLOW = { ls: 1200 }));
-  await menu(AGENTS, "Pin to top");
-  await menu(TESTING, "Pin to top");
-  await until("pinned in the order pinned", async () => (await pinned()).join("|") === [AGENTS, TESTING].join("|"));
-  await menu(TESTING, "Move up");
-  await page.waitForTimeout(2000);
-  await page.evaluate(() => ((window as unknown as { __ORE_SLOW?: object }).__ORE_SLOW = undefined));
-  await until("Move up puts it first", async () => (await pinned()).join("|") === [TESTING, AGENTS].join("|"));
-  await page.waitForTimeout(300);
-  await page.keyboard.press("Meta+z");
-  await until("⌘Z puts it back", async () => (await pinned()).join("|") === [AGENTS, TESTING].join("|"));
-  const from = (await row(TESTING).boundingBox())!;
-  const to = (await row(AGENTS).boundingBox())!;
-  await page.mouse.move(from.x + 60, from.y + from.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(from.x + 60, to.y + 4, { steps: 8 });
-  await page.locator(".row-drop").waitFor();
-  await page.mouse.up();
-  await until("the drag puts it first", async () => (await pinned()).join("|") === [TESTING, AGENTS].join("|"));
-  await menu(TESTING, "Unpin");
-  await menu(AGENTS, "Unpin");
-  await until("unpinned again", async () => (await pinned()).length === 0);
+  try {
+    // A list read that answers after the move was read before it: it must not undo the move on screen.
+    await page.evaluate(() => ((window as unknown as { __ORE_SLOW: object }).__ORE_SLOW = { ls: 1200 }));
+    await menu(AGENTS, "Pin to top");
+    await menu(TESTING, "Pin to top");
+    await until("pinned in the order pinned", async () => (await pinned()).join("|") === [AGENTS, TESTING].join("|"));
+    await menu(TESTING, "Move up");
+    await page.waitForTimeout(2000);
+    await page.evaluate(() => ((window as unknown as { __ORE_SLOW?: object }).__ORE_SLOW = undefined));
+    await until("Move up puts it first", async () => (await pinned()).join("|") === [TESTING, AGENTS].join("|"));
+    await page.waitForTimeout(300);
+    await page.keyboard.press("Meta+z");
+    await until("⌘Z puts it back", async () => (await pinned()).join("|") === [AGENTS, TESTING].join("|"));
+    const from = (await row(TESTING).boundingBox())!;
+    const to = (await row(AGENTS).boundingBox())!;
+    await page.mouse.move(from.x + 60, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 60, to.y + 4, { steps: 8 });
+    await page.locator(".row-drop").waitFor();
+    await page.mouse.up();
+    await until("the drag puts it first", async () => (await pinned()).join("|") === [TESTING, AGENTS].join("|")).catch(async (e) => {
+      throw new Error(`${(e as Error).message} (drop line: ${await page.locator(".row-drop").count()}, carried title: ${await page.locator(".row-ghost").count()})`);
+    });
+    await menu(TESTING, "Unpin");
+    await menu(AGENTS, "Unpin");
+    await until("unpinned again", async () => (await pinned()).length === 0);
+  } finally {
+    // Unpinned for the journeys after this one, whatever happened above: left pinned, they failed two more (CI, F943).
+    await page.mouse.up().catch(() => {});
+    for (const i of (await ore("ls")) as { id: string; title: string; pinned_at?: string }[]) if (i.pinned_at && (i.title === AGENTS || i.title === TESTING)) await ore("pin", i.id, "--undo");
+  }
 });
 
 journey("row menu by keyboard: ↓ and ↵ stay in the menu, never move or open the list under it; Rename… opens the title in place", async (page) => {
@@ -1126,13 +1141,16 @@ journey("Home: Done after meeting the goal keeps Continue reading still from its
     });
     await page.locator(".review-foot").getByRole("button", { name: "Done", exact: true }).click();
     await page.locator(".home-goal-text p").filter({ hasText: "Goal met" }).waitFor();
-    await page.waitForTimeout(250);
+    // Home's first paint is once Review has gone, which a busy WebKit takes longer than a fixed wait over; then past
+    // the slowed refresh of Today (500 ms), which is what could move the rows.
+    await page.locator(".review").waitFor({ state: "detached" });
+    await page.waitForTimeout(800);
     const frames = await page.evaluate(() => {
       const w = window as unknown as { homeFrames: number[]; stopHomeFrames: boolean };
       w.stopHomeFrames = true;
       return w.homeFrames;
     });
-    if (frames.length < 2) throw new Error("no first and settled Home paints measured");
+    if (frames.length < 2) throw new Error(`no first and settled Home paints measured (${frames.length} frames; Continue reading rows: ${await page.locator(".home-read").count()}, hidden: ${await page.evaluate(() => document.hidden)})`);
     console.log(`      Continue reading first=${frames[0]}, settled=${frames.at(-1)}, range=${Math.max(...frames) - Math.min(...frames)}px (${frames.length} frames)`);
     if (Math.max(...frames) - Math.min(...frames) > 0.5) throw new Error(`Continue reading moved after Done: ${JSON.stringify(frames)}`);
     if (process.env.ORE_E2E_SHOT) await page.screenshot({ path: process.env.ORE_E2E_SHOT });

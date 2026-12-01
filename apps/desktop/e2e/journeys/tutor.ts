@@ -1358,7 +1358,8 @@ journey("tutor: put away with ⌘J while he types in the note, the words stay in
   await page.keyboard.press("Meta+j");
   await page.getByLabel("Message the tutor").waitFor();
   const note = page.locator(".note-editor [contenteditable=true]").first();
-  await until("the note takes the caret", async () => (await note.click(), await note.evaluate((e) => e.contains(document.activeElement))));
+  // On its first line, as he would: the floating tutor covers the note's lower half, and in WebKit's line heights its middle.
+  await until("the note takes the caret", async () => (await note.click({ position: { x: 24, y: 8 } }), await note.evaluate((e) => e.contains(document.activeElement))));
   await page.keyboard.press("Meta+ArrowDown");
   await page.keyboard.type("Typed before ");
   await page.keyboard.press("Meta+j");
