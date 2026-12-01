@@ -1,0 +1,41 @@
+- Day 1 Step 3 Review — reworded 50% answer: grade wait 10915 ms; see result screenshot.
+- Day 1 Step 6 Read — saved three source notes, ten highlight notes, and two skill notes through the app.
+- Day 1 Step 6 Ask — amber lantern source-note lookup waited 16051 ms (visible working state).
+- Day 1 Step 6 Ask — source, conflicting note, highlight note and absent fact waited 30060 ms (visible working state).
+- Day 1 Step 6 Read — source-note citation opens Find at 1/1 but floating tutor covers the cited words; closing tutor is an extra press. Twice on the amber note and again on the workshop note. Source and highlight citations opened their expected text twice.
+- Day 1 Step 6 Ask — skill-note lookup from Learning waited 14964 ms (visible working state).
+- Day 1 Step 3 Review Ask — indigo bridge question wait 32935 ms; see screenshot.
+- Day 1 Step 6 Ask — archived Story Spine note waited 12416 ms (visible working state).
+- Day 2 Step 3 Review — Explain grading took 13920 ms with Checking shown; 2/2 points, rating remains mine.
+- Day 2 Step 3 Review — typo paraphrase accepted after 10901 ms visible Reading your answer.
+- Day 2 Step 3 Review Ask — retry with injected 3 s delay waited 23536 ms, thinking shown.
+- Day 2 Step 6 Read — deleted silver acorn citation twice left source open without a note popup or missing-highlight explanation (1.1 s observations). Edited amber citation correctly says Not found.
+- Day 2 Step 6 Ask — edited note and jade compass waited 13920 ms (visible working state).
+- Day 2 Step 6 Ask — AI skill note and source distinction waited 21578 ms (visible working state).
+- Day 2 Step 6 Ask — Day 2 archived note, source and absence waited 18032 ms (visible working state).
+- Day 3 Step 3 Review — Spanish paraphrase accepted in 8392 ms.
+- Day 3 Step 3 Review — half answer Stability took 9375 ms and correctly asked for another try; model identified missing difficulty.
+- Day 3 Step 3 Review Ask — FSRS miss plus highlight notes waited 29062 ms.
+- Day 3 Step 3 Review Ask — reply names missing difficulty, but says exercise text lacks my copper meadow dates and scarlet finch activity, although both notes are saved. Scope limitation, not yet a finding.
+- Day 3 Step 6 Read — fresh Day 3 reload and saved-chat reopen: deleted silver acorn citation again gives no missing-note message or popup; three observed clicks across two days.
+- Day 3 Step 6 Ask — tutor retry with injected 5 s delay waited 19996 ms (visible working state).
+- Day 3 Step 6 Ask — Learning skill, highlight notes and source waited 20493 ms (visible working state).
+- Day 3 Step 6 Ask — Day 3 archived highlight notes and absence waited 21512 ms (visible working state).
+- Day 4 Step 3 Review — correct list plus irrelevant nonsense reached timeout fallback at 12404 ms; no rating suggested. Late AI reply graded 3 and flagged the false penguin claim, but did not change the screen.
+- Day 4 Step 3 Review — two injected grader failures fell back to the answer and manual ratings; no failure explanation, no rating suggested. No rating was auto-written.
+- Day 4 Step 3 Review — 15 s injected grade delay: input is read-only, No idea responds and late grade leaves the revealed answer and Again suggestion alone.
+- Day 4 Step 3 Review — Later during delayed grade advances; late reading does not change the new exercise.
+- Day 4 Step 3 Review — while Reading your answer, E did not open an editor; input stayed read-only. Edit is available after the answer is revealed.
+- Day 4 Step 3 Review — Leave during delayed grade returned Home; late reply saved no rating and reopened no review.
+- Day 4 Step 3 Review — controlled equation Fact: F = a * m receives a second try against F = m * a, consistent with exact-equation policy. No grader called.
+- Day 4 Step 3 Review — wrong equation F = m / a was immediately suggested Hard against F = m * a; no AI wait. Fresh reload trial 1.
+- Day 4 Step 3 Review — wrong equation F = m + a was immediately suggested Hard against F = m * a; no AI wait. Fresh reload trial 2.
+- Day 4 Step 3 Review Ask — repeated notes request waited 39128 ms.
+- Day 4 Step 3 Review Ask — says it checked saved Ore highlights and found no copper meadow or scarlet finch matches; both remain in saved annotations and the full tutor answered them on Day 3.
+- Day 4 Step 3 Review Ask — explicit-source repeat waited 29567 ms.
+- Day 4 Step 3 Review Ask — explicit-source repeat again denied the copper meadow note and claimed the Testing Effect source was absent, mentioning a Learning Science chapter not in this seed. Saved source/notes and successful full-tutor citations contradict that claim.
+- Day 4 Step 6 Ask — Day 4 source, own notes, disagreement and absence waited 26050 ms (visible working state).
+- Day 4 Step 6 Ask — Day 4 AI skill note waited 14965 ms (visible working state).
+- Day 4 Step 6 Ask — Day 4 current source note and archive waited 11443 ms (visible working state).
+- Day 4 Step 6 Read — source-note citation still opens behind floating tutor on Day 4; one Meta+J makes the actual note readable.
+- Day 4 Step 6 Read — latest 08:15 citation: Find 1/1 selects the right note, but tutor covers it; closing tutor exposes the selection (paired screenshots).
