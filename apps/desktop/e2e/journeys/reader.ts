@@ -1246,6 +1246,27 @@ journey("reader: leaving a source straight after a jump keeps the place he jumpe
   });
 });
 
+journey("reader: the app going away straight after a jump keeps the place he jumped to, not the one before (real-use round 11)", async (page) => {
+  // F1026 kept it when he left through the app; a quit or reload inside the same wait ran no cleanup, and a Find
+  // jump 140 pages on was forgotten.
+  await openSource(page, "A quick way out");
+  const top = () => page.evaluate(() => Math.round(document.querySelector(".reader-scroll")?.scrollTop ?? -1000));
+  await page.evaluate(() => { document.querySelector(".reader-scroll")!.scrollTop = 9000; });
+  await page.waitForTimeout(600);
+  await page.evaluate(() => {
+    const el = document.querySelector(".reader-scroll")!;
+    el.scrollTop = 5000;
+    el.dispatchEvent(new Event("scroll"));
+    location.reload();
+  });
+  await page.waitForLoadState("domcontentloaded");
+  await page.getByRole("button", { name: /^All sources/ }).waitFor();
+  await openSource(page, "A quick way out");
+  await until("he comes back to where he was when the app went", async () => Math.abs((await top()) - 5000) < 200).catch(async () => {
+    throw new Error(`the app went away at 5000 and he came back at ${await top()}`);
+  });
+});
+
 journey("reader: on the Light reading page, every line of text in the source pane can be read: Finish, the way-back chip, what floats over the page (real-use round 6)", async (page) => {
   await page.evaluate(() => localStorage.setItem("ore.page", "light"));
   try {
