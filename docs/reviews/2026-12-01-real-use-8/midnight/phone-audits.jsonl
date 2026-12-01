@@ -1,0 +1,12 @@
+{"label":"D6-open","at":"2026-12-10T04:55:12.567Z","zone":"America/Los_Angeles","scheduled":170,"newEligible":10,"retry":0,"due":180,"reviewed":0,"active_ms":0,"firstToday":0,"checks":0,"mismatches":[]}
+{"label":"D6-rating","at":"2026-12-10T04:57:14.519Z","zone":"America/Los_Angeles","scheduled":169,"newEligible":10,"retry":0,"due":179,"reviewed":1,"active_ms":20527,"firstToday":0,"checks":1,"mismatches":[]}
+{"label":"D6-end","at":"2026-12-10T04:57:24.655Z","zone":"America/Los_Angeles","scheduled":169,"newEligible":10,"retry":0,"due":179,"reviewed":1,"active_ms":20527,"firstToday":0,"checks":1,"mismatches":[]}
+{"label":"D7-zone-open","at":"2026-12-10T05:05:01.380Z","zone":"America/New_York","scheduled":169,"newEligible":10,"retry":0,"due":179,"reviewed":0,"active_ms":0,"firstToday":0,"checks":1,"mismatches":[]}
+{"label":"D7-rating","at":"2026-12-10T13:00:22.363Z","zone":"America/New_York","scheduled":169,"newEligible":10,"retry":0,"due":179,"reviewed":1,"active_ms":20461,"firstToday":0,"checks":2,"mismatches":[]}
+{"label":"D7-end","at":"2026-12-10T13:00:32.195Z","zone":"America/New_York","scheduled":169,"newEligible":10,"retry":0,"due":179,"reviewed":1,"active_ms":20461,"firstToday":0,"checks":2,"mismatches":[]}
+{"label":"D8-open","at":"2027-03-10T13:00:01.157Z","zone":"America/New_York","scheduled":206,"newEligible":10,"retry":0,"due":216,"reviewed":0,"active_ms":0,"firstToday":0,"checks":2,"mismatches":[]}
+{"label":"D8-end","at":"2027-03-10T13:02:12.433Z","zone":"America/New_York","scheduled":205,"newEligible":10,"retry":0,"due":215,"reviewed":1,"active_ms":121446,"firstToday":0,"checks":3,"mismatches":[]}
+{"label":"D9-open","at":"2027-03-11T13:00:01.072Z","zone":"America/New_York","scheduled":205,"newEligible":10,"retry":0,"due":215,"reviewed":0,"active_ms":0,"firstToday":0,"checks":3,"mismatches":[]}
+{"label":"D9-rating","at":"2027-03-11T13:00:12.301Z","zone":"America/New_York","scheduled":204,"newEligible":10,"retry":0,"due":214,"reviewed":1,"active_ms":10443,"firstToday":0,"checks":4,"mismatches":[]}
+{"label":"D9-end","at":"2027-03-11T13:00:22.262Z","zone":"America/New_York","scheduled":204,"newEligible":10,"retry":0,"due":214,"reviewed":1,"active_ms":10443,"firstToday":0,"checks":4,"mismatches":[]}
+{"label":"phone-final","at":"2027-03-11T13:00:43.973Z","zone":"America/New_York","scheduled":204,"newEligible":10,"retry":0,"due":214,"reviewed":1,"active_ms":10443,"firstToday":0,"checks":4,"mismatches":[]}

@@ -1,0 +1,150 @@
+{
+  "today": {
+    "active_ms": 237084,
+    "due": 4,
+    "new_today": 0,
+    "new_waiting": 4,
+    "exercises": 12,
+    "goal_minutes": 10,
+    "new_per_day": 10,
+    "week": [
+      {
+        "date": "2026-11-30",
+        "status": "short",
+        "active_ms": 0
+      },
+      {
+        "date": "2026-12-01",
+        "status": "short",
+        "active_ms": 237084
+      },
+      {
+        "date": "2026-12-02",
+        "status": "open",
+        "active_ms": 0
+      },
+      {
+        "date": "2026-12-03",
+        "status": "open",
+        "active_ms": 0
+      },
+      {
+        "date": "2026-12-04",
+        "status": "open",
+        "active_ms": 0
+      },
+      {
+        "date": "2026-12-05",
+        "status": "open",
+        "active_ms": 0
+      },
+      {
+        "date": "2026-12-06",
+        "status": "open",
+        "active_ms": 0
+      }
+    ]
+  },
+  "due": [
+    {
+      "id": "01M8R6JZK5HQRS38825C2WWJ7P",
+      "kind": "card",
+      "state": "live",
+      "content_type": "fact",
+      "item": "01M8R6JYG6JZECTG364MJ3JGD4",
+      "skills": [
+        "learning"
+      ],
+      "topics": [],
+      "priority": "P1",
+      "question": "In Roediger & Karpicke (2006), how much more did the tested group remember after one week?",
+      "due": "2026-11-27T07:02:29.735Z",
+      "retrievability": 0.8225,
+      "relearn": false
+    },
+    {
+      "id": "01M8R6JZK78TCSA9ZH94BM37MC",
+      "kind": "card",
+      "state": "draft",
+      "content_type": "fact",
+      "item": "01M8R6JYGCV81MGRB3MNN9K22Y",
+      "skills": [
+        "learning"
+      ],
+      "topics": [],
+      "priority": "P1",
+      "question": "Which two variables does FSRS track per card?",
+      "due": null,
+      "retrievability": 0,
+      "relearn": false
+    },
+    {
+      "id": "01M8R6JZK78TCSA9ZH94BM37MB",
+      "kind": "card",
+      "state": "draft",
+      "content_type": "fact",
+      "item": "01M8R6JYGACCKAXQBXKYTTPMGH",
+      "skills": [
+        "storytelling-writing"
+      ],
+      "topics": [],
+      "priority": "P2",
+      "question": "What does the Story Spine force a writer to show?",
+      "due": null,
+      "retrievability": 0,
+      "relearn": false
+    },
+    {
+      "id": "01M8R6JZKRQ3MVCJTC86E1XFVN",
+      "kind": "card",
+      "state": "draft",
+      "content_type": "fact",
+      "item": "01M8R6JYGACCKAXQBXKYTTPMGH",
+      "skills": [
+        "storytelling-writing"
+      ],
+      "topics": [],
+      "priority": "P2",
+      "question": "Which word links the Story Spine's middle beats?",
+      "due": null,
+      "retrievability": 0,
+      "relearn": false
+    }
+  ],
+  "note": "## Big idea\n\nTesting is a learning event, not just a measurement. The benefit only shows after a delay.\n\nMy unfinished thought: retrieval should happen before I reopen the text.\n\n- Effortful > easy\n- Confidence + correction = hypercorrection\n\nOutside editor: quiz before rereading the chapter.\n",
+  "annotations": [
+    {
+      "id": "01M8R6JZ7J1ZZC1MV0Y6NA4KNJ",
+      "rev": 1
+    },
+    {
+      "id": "01M8R6JZAEWHEHKNXA308CFZKS",
+      "rev": 1
+    },
+    {
+      "id": "01M8R6JZDECVNCEC3D15638CZ6",
+      "rev": 1,
+      "note": "Does this hold for kids?"
+    },
+    {
+      "id": "01M8R6JZ7J1ZZC1MV0Y6NA4KNJ",
+      "rev": 2,
+      "note": "External highlight correction 1"
+    },
+    {
+      "id": "01M8R6JZ7J1ZZC1MV0Y6NA4KNJ",
+      "rev": 3,
+      "note": "My partial highlight thought 1"
+    },
+    {
+      "id": "01M8R6JZ7J1ZZC1MV0Y6NA4KNJ",
+      "rev": 4,
+      "note": "External highlight correction 2"
+    },
+    {
+      "id": "01M8R6JZ7J1ZZC1MV0Y6NA4KNJ",
+      "rev": 5,
+      "note": "My partial highlight thought 2"
+    }
+  ]
+}

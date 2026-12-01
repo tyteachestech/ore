@@ -20,7 +20,7 @@ None confirmed. The specified open exclusions were not refiled. In the paths rea
 - F982 held: Later remained accessible after unfollowing the last feed. [Screenshot](d2-unfollow-later.png).
 - F1008 held: a pasted search phrase found the saved article and Return opened it.
 - F1036 held: a finished source with zero exercises explained the missing drafting step, instead of saying only that nothing was due.
-- The short-session end screen showed **<1 minute**, as Home did. It did not show the zero-minute behavior described in the concurrently updated `F-new-end-under-a-minute` row. [Day 3](d3-end.png), [Day 4](d4-end.png).
+- The short-session end screen showed **<1 minute**, as Home did. It did not show the zero-minute behavior described in the concurrently updated `F1070` row. [Day 3](d3-end.png), [Day 4](d4-end.png).
 
 ## What passed
 

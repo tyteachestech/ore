@@ -1,8 +1,8 @@
 import { constants, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { z } from "zod";
 import { parseFrontmatter, stringifyFrontmatter } from "./frontmatter.ts";
-import { sha256, subdirs, writeAtomic } from "./fsutil.ts";
+import { errorLine, sha256, subdirs, writeAtomic } from "./fsutil.ts";
 import { nowIso, slugify, ulid } from "./ids.ts";
 import { paths, type Library } from "./library.ts";
 import { withLock } from "./lock.ts";
@@ -312,7 +312,17 @@ export function findItem(lib: Library, ref: string): Item {
     if (one) return one;
   }
   if (hits.length > 1) throw new Error(`"${ref}" matches ${hits.length} items; use more of the id`);
-  if (hits.length === 1) return readItemDir(hits[0]!);
+  if (hits.length === 1) {
+    try {
+      return readItemDir(hits[0]!);
+    } catch (e) {
+      // A hand edit or a sync conflict broke its frontmatter: say which file and where, not the parser's words alone
+      // (real-use round 8: "YAML Parse error: Unexpected character" on a note save named no file).
+      // One he has no permission to read already says where and what to check.
+      if (["EACCES", "EPERM"].includes((e as { code?: string } | null)?.code ?? "")) throw new Error(errorLine(e));
+      throw new Error(`This source’s doc.md can’t be read (${errorLine(e)}). Fix the lines between the --- lines at the top of ${basename(hits[0]!)}/doc.md`);
+    }
+  }
   // A folder renamed in Finder no longer ends in its id, but its doc.md still names it.
   const renamed = readable(folders.filter((d) => !ID_END.test(d) && existsSync(join(d, "doc.md"))), readItemDir).filter((i) => i.meta.id === key || i.meta.id.startsWith(key) || i.meta.id.endsWith(key));
   if (renamed.length === 1) return renamed[0]!;

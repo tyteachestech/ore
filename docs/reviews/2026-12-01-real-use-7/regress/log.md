@@ -11,7 +11,7 @@
 - Day 3: Step 6 Read: GPS explainer has explicit interactive-figure warnings instead of silent omissions.
 - Day 3: Step 6 Read: removed-highlight citation explained that the highlight was removed on both presses, including after first toast expired. Tutor retrieval of the highlight note took 10,325 ms.
 - Day 4: Step 3 Review: original F1063 operators hold: division gets one more try, addition gets no suggested rating; times sign, spacing, case and trailing full stop accepted (Hard on second attempt). Restored source exercise, chose Again.
-- Day 4: Step 5 Close: days 3 and 4 settled end screens still show an empty ring and 0 min for positive saved review time; Home says <1. Matches already-listed F-new-end-under-a-minute; served-build recurrence, not a new row.
+- Day 4: Step 5 Close: days 3 and 4 settled end screens still show an empty ring and 0 min for positive saved review time; Home says <1. Matches already-listed F1070; served-build recurrence, not a new row.
 - Day 4: Step 6 Finish: key-point preparation took 26,307 ms and the real answer check took 16,943 ms (bridge); feedback arrived with editable marks.
 - Day 1: Phone Step 6: Light footnote, Sections, return chip, source menu and Find were readable. One-tap actions worked.
 - Day 2: Phone Step 3: if (!ready) run(); for if (ready) run(); suggests Good too, without AI. Same meaning-reversal as Mac.

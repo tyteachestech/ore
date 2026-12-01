@@ -1,0 +1,175 @@
+{
+  "today": {
+    "active_ms": 322,
+    "due": 7,
+    "new_today": 0,
+    "new_waiting": 4,
+    "exercises": 16,
+    "goal_minutes": 10,
+    "new_per_day": 10,
+    "week": [
+      {
+        "date": "2026-11-30",
+        "status": "short",
+        "active_ms": 0
+      },
+      {
+        "date": "2026-12-01",
+        "status": "short",
+        "active_ms": 237084
+      },
+      {
+        "date": "2026-12-02",
+        "status": "short",
+        "active_ms": 322
+      },
+      {
+        "date": "2026-12-03",
+        "status": "open",
+        "active_ms": 0
+      },
+      {
+        "date": "2026-12-04",
+        "status": "open",
+        "active_ms": 0
+      },
+      {
+        "date": "2026-12-05",
+        "status": "open",
+        "active_ms": 0
+      },
+      {
+        "date": "2026-12-06",
+        "status": "open",
+        "active_ms": 0
+      }
+    ]
+  },
+  "due": [
+    {
+      "id": "01M8R6JZK78TCSA9ZH94BM37MC",
+      "kind": "card",
+      "state": "draft",
+      "content_type": "fact",
+      "item": "01M8R6JYGCV81MGRB3MNN9K22Y",
+      "skills": [
+        "learning"
+      ],
+      "topics": [],
+      "priority": "P1",
+      "question": "Which two variables does FSRS track per card?",
+      "due": null,
+      "retrievability": 0,
+      "relearn": false
+    },
+    {
+      "id": "01M8R6JZK78TCSA9ZH94BM37MB",
+      "kind": "card",
+      "state": "draft",
+      "content_type": "fact",
+      "item": "01M8R6JYGACCKAXQBXKYTTPMGH",
+      "skills": [
+        "storytelling-writing"
+      ],
+      "topics": [],
+      "priority": "P2",
+      "question": "What does the Story Spine force a writer to show?",
+      "due": null,
+      "retrievability": 0,
+      "relearn": false
+    },
+    {
+      "id": "01M8R6JZKRQ3MVCJTC86E1XFVN",
+      "kind": "card",
+      "state": "draft",
+      "content_type": "fact",
+      "item": "01M8R6JYGACCKAXQBXKYTTPMGH",
+      "skills": [
+        "storytelling-writing"
+      ],
+      "topics": [],
+      "priority": "P2",
+      "question": "Which word links the Story Spine's middle beats?",
+      "due": null,
+      "retrievability": 0,
+      "relearn": false
+    },
+    {
+      "id": "01M8S5GCWCMCP6BXAKG893F67F",
+      "kind": "card",
+      "state": "draft",
+      "content_type": "definition",
+      "item": "01M8R6JYG6JZECTG364MJ3JGD4",
+      "skills": [
+        "learning",
+        "teaching"
+      ],
+      "topics": [
+        "retrieval-practice"
+      ],
+      "priority": "P1",
+      "question": "What is the testing effect in learning science?",
+      "due": null,
+      "retrievability": 0,
+      "relearn": false
+    },
+    {
+      "id": "01M8S5GCWCMCP6BXAKG893F67G",
+      "kind": "prompt",
+      "state": "draft",
+      "content_type": "procedure",
+      "item": "01M8R6JYG6JZECTG364MJ3JGD4",
+      "skills": [
+        "learning",
+        "teaching"
+      ],
+      "topics": [
+        "retrieval-practice"
+      ],
+      "priority": "P1",
+      "question": "One version of your AI lesson ends with a practice quiz. Another spends the same time having learners reread the lesson. How would you test which version helped learners remember more?",
+      "due": null,
+      "retrievability": 0,
+      "relearn": false
+    },
+    {
+      "id": "01M8S5GCWD0TN6QR3NHAQCBN9M",
+      "kind": "prompt",
+      "state": "draft",
+      "content_type": "procedure",
+      "item": "01M8R6JYG6JZECTG364MJ3JGD4",
+      "skills": [
+        "learning",
+        "teaching"
+      ],
+      "topics": [
+        "retrieval-practice"
+      ],
+      "priority": "P1",
+      "question": "In your AI video, viewers can pick the definition of a token because the wrong choices are obvious. How would you rewrite the question to make recall more effortful?",
+      "due": null,
+      "retrievability": 0,
+      "relearn": false
+    },
+    {
+      "id": "01M8S5GCWBWQ0X44V7DPZ8PV5M",
+      "kind": "card",
+      "state": "draft",
+      "content_type": "definition",
+      "item": "01M8R6JYG6JZECTG364MJ3JGD4",
+      "skills": [
+        "learning",
+        "teaching"
+      ],
+      "topics": [
+        "retrieval-practice"
+      ],
+      "priority": "P1",
+      "question": "What does a learner do during retrieval practice?",
+      "due": null,
+      "retrievability": 0,
+      "relearn": false
+    }
+  ],
+  "source_note": "## Big idea\n\nTesting is a learning event, not just a measurement. The benefit only shows after a delay.\n\nMy unfinished thought: retrieval should happen before I reopen the text. Still writing after the move. Folder moves should keep this sentence.\n\n- Effortful > easy\n- Confidence + correction = hypercorrection\n\nOutside editor: quiz before rereading the chapter.\n"
+}

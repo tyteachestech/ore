@@ -1,0 +1,16 @@
+{
+ "testers": [
+  { "name": "midnight", "seed": "big" },
+  { "name": "editor", "seed": "seed" },
+  { "name": "outsider", "seed": "seed" },
+  { "name": "stretcher", "seed": "seed" },
+  { "name": "offline", "seed": "seed" },
+  { "name": "pocket3", "seed": "seed" }
+ ],
+ "bridge": {
+  "ORE_MOCK_REAL_AI": "1",
+  "ORE_MOCK_ENRICH": "1",
+  "ORE_AI": "codex",
+  "ORE_BRIDGE_PAGE_CLOCK": "1"
+ }
+}

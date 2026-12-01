@@ -27,3 +27,13 @@ test("an AI answer that failed Ore's check twice is said in plain words, never t
   expect(errorText(new Error(raw), "write prequestions")).toBe("Couldn’t write prequestions: got an unexpected reply. Try again, or carry on without it.");
   expect(errorText("disk full")).toBe("disk full");
 });
+
+test("a full disk, an unreachable site and a timeout are said in plain words, never as a raw code", () => {
+  // Real-use round 8 (offline): a rating showed "ENOSPC: no space left on device", Add "getaddrinfo ENOTFOUND example.com".
+  expect(errorText("ENOSPC: no space left on device, write")).toBe("Your disk is full, so this wasn’t saved. Free some space, then try again.");
+  expect(errorText(new Error("getaddrinfo ENOTFOUND example.com"))).toBe("Couldn’t reach that site. Check your connection, then try again.");
+  expect(errorText("ETIMEDOUT")).toBe("That took too long and was stopped. Try again.");
+  expect(errorText("ETIMEDOUT", "answer that")).toBe("Couldn’t answer that: that took too long and was stopped. Try again.");
+  // Words that already say what to do are left alone.
+  expect(errorText("Claude is signed out.")).toBe("Claude is signed out.");
+});

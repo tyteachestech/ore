@@ -170,7 +170,7 @@ export class ReviewSession<S> {
   private awaySince: number | null = null;
   /** ⌘Z presses while a rating saved or the session wrapped up: they go to the history once that is
    *  done, so they take back the newest steps (that rating first), never an older card's meanwhile. */
-  private waiting: { n: number; key: KeyboardEventInit } = { n: 0, key: {} };
+  private waiting: KeyboardEventInit[] = [];
   private watchers = new Set<() => void>();
   private settling = false;
 
@@ -204,7 +204,7 @@ export class ReviewSession<S> {
     // Again once the last rating has saved: the queue can empty while it still is (the phone's `ore` runs in the
     // page, so the rating saves inside the tap's own event and the queue is empty before it is done).
     if (this.queue && !this.queue.length && !this.end && !this.busy && !this.canPractise && !(this.quick && !this.reviewed)) void this.finish();
-    if (!this.busy && this.waiting.n) this.sendUndos();
+    if (!this.busy && this.waiting.length) this.sendUndos();
   }
 
   private setBusy(on: boolean) {
@@ -314,22 +314,18 @@ export class ReviewSession<S> {
     for (const f of this.laterSteps) f();
     this.laterSteps.clear();
     // Closed with presses still waiting (a click away from the quick quiz): the history still gets them.
-    if (!this.waiting.n) return;
+    if (!this.waiting.length) return;
     if (this.busy) this.whenIdle = this.sendUndos;
     else setTimeout(this.sendUndos);
   }
 
-  /** A ⌘Z pressed while a write is out: it waits for it. */
+  /** A ⌘Z or ⇧⌘Z pressed while a write is out: it waits for it, in the order pressed. */
   holdUndo(key: KeyboardEventInit) {
-    this.waiting.n++;
-    this.waiting.key = key;
+    this.waiting.push(key);
   }
   private sendUndos = () => {
-    const w = this.waiting;
-    const n = w.n;
-    w.n = 0;
     // While the first is taken back the session is busy again, so the rest queue up anew and wait their turn.
-    for (let i = 0; i < n; i++) this.screen.press(w.key);
+    for (const key of this.waiting.splice(0)) this.screen.press(key);
   };
 
   // The day and its goal.

@@ -1,0 +1,35 @@
+[
+  {
+    "path": "#snapshot",
+    "bytes": 0
+  },
+  {
+    "path": "#snapshot-files",
+    "bytes": 0
+  },
+  {
+    "path": "/lib/inbox/.01M8VQSVQ86Y2QRNY8V9DDTVJY.link.json.1.1796227607560.tmp",
+    "bytes": 251,
+    "text": "{\n  \"id\": \"01M8VQSVQ86Y2QRNY8V9DDTVJY\",\n  \"url\": \"https://www.gutenberg.org/ebooks/11\",\n  \"skills\": [],\n  \"added\": \"2026-12-02T16:01:04.232Z\",\n  \"device\": \"iphone\",\n  \"error\": \"Couldn’t reach www.gutenberg.org. Check your connection and try again.\"\n}\n"
+  },
+  {
+    "path": "/lib/inbox/01M8VQSVQ86Y2QRNY8V9DDTVJY.link.json",
+    "bytes": 251,
+    "text": "{\n  \"id\": \"01M8VQSVQ86Y2QRNY8V9DDTVJY\",\n  \"url\": \"https://www.gutenberg.org/ebooks/11\",\n  \"skills\": [],\n  \"added\": \"2026-12-02T16:01:04.232Z\",\n  \"device\": \"iphone\",\n  \"error\": \"Couldn’t reach www.gutenberg.org. Check your connection and try again.\"\n}\n"
+  },
+  {
+    "path": "/lib/items/2026/pocket-field-guide-to-learning-01M8VQW5YREFRGRX233PH5F0XT/annotations.iphone.jsonl",
+    "bytes": 2335,
+    "text": "{\"id\":\"01M8VR15PZSKPC59MH6WXP4KTT\",\"rev\":1,\"item\":\"01M8VQW5YREFRGRX233PH5F0XT\",\"ts\":\"2026-12-02T16:05:03.839Z\",\"intent\":\"keep\",\"exact\":\"or reward effort alone. A confident answer can still need a correction.\\n\\nPractice 04-01. Choose one detail from the observation and explain\",\"prefix\":\"hat changed, not to count pages \",\"suffix\":\" why it matters. Compare a remem\",\"start\":23306,\"end\":23445,\"status\":\"open\"}\n{\"id\":\"01M8VR15PZSKPC59MH6WXP4KTT\",\"rev\":2,\"item\":\"01M8VQW5YREFRGRX233PH5F0XT\",\"ts\":\"2026-12-02T16:05:21.693Z\",\"intent\":\"question\",\"exact\":\"or reward effort alone. A confident answer can still need a correction.\\n\\nPractice 04-01. Choose one detail from the observation and explain\",\"prefix\":\"hat changed, not to count pages \",\"suffix\":\" why it matters. Compare a remem\",\"start\":23306,\"end\":23445,\"status\":\"open\"}\n{\"id\":\"01M8VR15PZSKPC59MH6WXP4KTT\",\"rev\":3,\"item\":\"01M8VQW5YREFRGRX233PH5F0XT\",\"ts\":\"2026-12-02T16:05:21.738Z\",\"intent\":\"question\",\"exact\":\"or reward effort alone. A confident answer can still need a correction.\\n\\nPractice 04-01. Choose one detail from the observation and explain\",\"prefix\":\"hat changed, not to count pages \",\"suffix\":\" why it matters. Compare a remem\",\"start\":23306,\"end\":23445,\"note\":\"Day 1: What evidence would distinguish confident recall from a correct prediction?\",\"status\":\"open\"}\n{\"id\":\"01M8VR15PZSKPC59MH6WXP4KTT\",\"rev\":4,\"item\":\"01M8VQW5YREFRGRX233PH5F0XT\",\"ts\":\"2026-12-02T16:07:22.448Z\",\"intent\":\"apply\",\"exact\":\"or reward effort alone. A confident answer can still need a correction.\\n\\nPractice 04-01. Choose one detail from the observation and explain\",\"prefix\":\"hat changed, not to count pages \",\"suffix\":\" why it matters. Compare a remem\",\"start\":23306,\"end\":23445,\"note\":\"Day 1: What evidence would distinguish confident recall from a correct prediction?\",\"status\":\"open\"}\n{\"id\":\"01M8VR15PZSKPC59MH6WXP4KTT\",\"rev\":5,\"item\":\"01M8VQW5YREFRGRX233PH5F0XT\",\"ts\":\"2026-12-02T16:07:22.506Z\",\"intent\":\"card\",\"exact\":\"or reward effort alone. A confident answer can still need a correction.\\n\\nPractice 04-01. Choose one detail from the observation and explain\",\"prefix\":\"hat changed, not to count pages \",\"suffix\":\" why it matters. Compare a remem\",\"start\":23306,\"end\":23445,\"note\":\"Day 1: What evidence would distinguish confident recall from a correct prediction?\",\"status\":\"open\"}\n"
+  },
+  {
+    "path": "/lib/items/2026/pocket-field-guide-to-learning-01M8VQW5YREFRGRX233PH5F0XT/doc.md",
+    "bytes": 183308,
+    "front": "\nid: 01M8VQW5YREFRGRX233PH5F0XT\ntype: markdown\ntitle: Pocket Field Guide to Learning\ncaptured_at: 2026-12-02T16:02:20.248Z\ntext_sha256: 4701b9b7e62239c06f857ef111cde4da62251f509af9ac78e3203ebd5f52414d\nstatus: reading\nopened_at: 2026-12-02T16:02:20.364Z\nskills: []\ntopics: []\n",
+    "last": "tion and a correct prediction are different kinds of evidence. Check both before deciding that the principle transfers.\n"
+  },
+  {
+    "path": "/lib/items/2026/pocket-field-guide-to-learning-01M8VQW5YREFRGRX233PH5F0XT/source.md",
+    "bytes": 183026
+  }
+]

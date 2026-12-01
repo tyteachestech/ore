@@ -1066,6 +1066,18 @@ describe("import coverage: awkward files", () => {
     expect(rule.body).toContain("Just prose after a rule.");
   });
 
+  test("a Markdown file's inline $ math becomes the reader's own form, prices and code left alone", async () => {
+    // math-note.md: written for Ore (real-use round 8, stretcher: `$R(t)=e^{-t/S}$` from a file showed as typed).
+    const lib = await tempLibrary();
+    const item = await addSource(lib, file("math-note.md"));
+    expect(item.meta).toMatchObject({ type: "markdown", title: "Memory models" });
+    for (const p of ["Retention is $$R(t)=e^{-t/S}$$, where $$S$$ is stability and $$t$$ is the time", "Two weights add up: $$0.8+0.2=1$$.", "\n$$\nR(t) = \\left(1 + \\frac{t}{9S}\\right)^{-1}\n$$\n", "costs $5 a month and $10 for the pair", 'echo "$HOME and $PATH stay as they are"', "with `$HOME/bin:$PATH`, and run echo $A and $B.", "This line ends the note."]) expect(item.body).toContain(p);
+    // The original is kept as it came, so a better reader can read it again.
+    expect(readFileSync(join(item.dir, "source.md"), "utf8")).toBe(readFileSync(file("math-note.md"), "utf8"));
+    // Pasted, it reads the same.
+    expect((await addText(lib, readFileSync(file("math-note.md"), "utf8").replace("# Memory models", "# Memory models, pasted"))).body).toContain("where $$S$$ is stability");
+  });
+
   test("a pasted ChatGPT answer keeps its headings, tables, math, code and images", async () => {
     // What ⌘C on a ChatGPT answer puts on the clipboard as HTML (ore add --stdin --html).
     const png = readFileSync(file("screenshot.png"));

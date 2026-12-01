@@ -734,3 +734,73 @@ journey("Home: back after days away the mole offers two minutes; one tap starts 
     await page.reload();
   }
 });
+
+journey("review: an exercise edit whose save failed is still in the editor after Ore reopens", async (page) => {
+  await startReview(page, /Teaching/);
+  const entry = ((await ore("due")) as { id: string; question: string }[]).find((e) => e.question.startsWith("Explain why rereading"))!;
+  const show = async () => (await ore("card", "show", entry.id)) as { question: string; answer: string };
+  const original = await show();
+  const mine = `${original.question} (my wording)`;
+  const fail = (f: Record<string, string>) => page.evaluate((x) => ((window as unknown as { __ORE_FAIL: Record<string, string> }).__ORE_FAIL = x), f);
+  const field = page.locator(".review textarea").first();
+  try {
+    await reveal(page);
+    await page.getByRole("button", { name: "Edit exercise" }).click();
+    await until("the editor has the question", async () => (await field.inputValue()) === original.question);
+    await field.fill(mine);
+    await fail({ "card set": "Disk temporarily unavailable" });
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await page.getByText("Disk temporarily unavailable").first().waitFor();
+    await page.reload();
+    await startReview(page, /Teaching/);
+    await reveal(page);
+    await page.getByRole("button", { name: "Edit exercise" }).click();
+    await until("the editor has what he typed before the save failed", async () => (await field.inputValue()) === mine);
+    // Saved this time, it is kept no longer: the editor opens on the saved exercise.
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await until("the edit saved", async () => (await show()).question === mine);
+    await ore("card", "set", entry.id, "--question", original.question, "--answer", original.answer);
+    await page.reload();
+    await startReview(page, /Teaching/);
+    await reveal(page);
+    await page.getByRole("button", { name: "Edit exercise" }).click();
+    await until("a saved edit is not offered again", async () => (await field.inputValue()) === original.question);
+    // Esc throws an edit away (D211): it does not come back either.
+    await field.fill(mine);
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Edit exercise" }).click();
+    await until("an edit thrown away with Esc stays gone", async () => (await field.inputValue()) === original.question);
+  } finally {
+    await fail({});
+    await ore("card", "set", entry.id, "--question", original.question, "--answer", original.answer);
+    await page.reload();
+  }
+});
+
+journey("review: ⌘Z then ⇧⌘Z while an exercise edit saves end on the edit", async (page) => {
+  await startReview(page, /Teaching/);
+  const entry = ((await ore("due")) as { id: string; question: string }[]).find((e) => e.question.startsWith("Explain why rereading"))!;
+  const show = async () => (await ore("card", "show", entry.id)) as { question: string; answer: string };
+  const original = await show();
+  const mine = `${original.question} In my own words.`;
+  try {
+    await reveal(page);
+    await page.getByRole("button", { name: "Edit exercise" }).click();
+    const field = page.locator(".review textarea").first();
+    await until("the editor has the question", async () => (await field.inputValue()) === original.question);
+    await field.fill(mine);
+    await hold(page, "card set");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await until("the save is out", () => isHeld(page, "card set"));
+    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+    await page.keyboard.press("Meta+z");
+    await page.keyboard.press("Shift+Meta+z");
+    await release(page, "card set");
+    await page.locator(".toast", { hasText: "Exercise edit" }).getByRole("button", { name: "Undo" }).waitFor();
+    await until("the edit is what is saved", async () => (await show()).question === mine);
+    await page.locator(".quiz-q, .review").getByText("In my own words.").first().waitFor();
+  } finally {
+    await ore("card", "set", entry.id, "--question", original.question, "--answer", original.answer);
+    await page.reload();
+  }
+});

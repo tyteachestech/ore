@@ -209,6 +209,37 @@ journey("finish: when drafting the cards fails, a toast says why and Try again d
   }, AGENTS);
 });
 
+journey("finish: a drafting retry answered with nonsense keeps Try again, and one that drafts nothing never says drafted", async (page) => {
+  // Real-use round 8 (offline): Try again answered with `{}` said "No exercises came" and "drafted." at once, and
+  // the way back to the exercises was gone.
+  const item = ((await ore("ls")) as { id: string; title: string; status: string }[]).find((i) => i.title === AGENTS)!;
+  const set = (name: "__ORE_FAIL" | "__ORE_REPLY", v: Record<string, unknown>) => page.evaluate(([n, x]) => void ((window as unknown as Record<string, unknown>)[n as string] = x), [name, v] as const);
+  try {
+    await openSource(page, AGENTS);
+    await set("__ORE_FAIL", { enrich: "Claude is signed out." });
+    await page.getByRole("button", { name: "Finish", exact: true }).click();
+    await page.getByRole("button", { name: "Just mark done" }).click();
+    await page.getByRole("button", { name: "Done", exact: true }).click();
+    const failed = page.locator(".toast").filter({ hasText: "weren’t drafted" });
+    await failed.filter({ hasText: "Claude is signed out." }).waitFor();
+    await set("__ORE_FAIL", {});
+    await set("__ORE_REPLY", { enrich: { answer: "Not an enrich result" } });
+    await failed.getByRole("button", { name: "Try again" }).click();
+    await failed.filter({ hasText: "unexpected reply" }).getByRole("button", { name: "Try again" }).waitFor();
+    if (await page.locator(".toast").filter({ hasText: "drafted." }).count()) throw new Error("nonsense for an answer was called drafted");
+    // A real answer with nothing in it: said as that, and never as drafted.
+    await set("__ORE_REPLY", { enrich: { item: "x", title: "x", prequestions: [], skills: [], topics: [], topics_created: [], cards: [] } });
+    await failed.getByRole("button", { name: "Try again" }).click();
+    await page.locator(".toast").filter({ hasText: "No exercises came from" }).waitFor();
+    await page.waitForTimeout(300);
+    if (await page.locator(".toast").filter({ hasText: /drafted\.|Drafting/ }).count()) throw new Error("a run that drafted nothing still says drafting or drafted");
+  } finally {
+    await set("__ORE_FAIL", {});
+    await set("__ORE_REPLY", {});
+    await ore("status", item.id, item.status);
+  }
+});
+
 journey("finish: nothing can be typed into the recall while it saves, so no words are lost behind a save", async (page) => {
   await page.getByRole("button", { name: "+ Add" }).click();
   await page.getByLabel("Link, file path or text").fill("# Recall while saving\n\nA page whose recall saves slowly.");

@@ -66,7 +66,9 @@ const dropDraft = (id: string) => (drafts.delete(id), keptDrafts.delete(id));
 
 /** Sources whose cards failed to draft, each with its retry: one toast says them all (the latest reason),
  *  and its Try again drafts them all, so a second failure never hides the first one's way back. */
-const undrafted = new Map<string, { title: string; run: () => Promise<boolean> }>();
+/** How a drafting run ended: with exercises (or rightly skipped), with nothing to draft from, or failed. */
+type Drafted = "drafted" | "none" | false;
+const undrafted = new Map<string, { title: string; run: () => Promise<Drafted> }>();
 function sayUndrafted(notify: Notify, why: string) {
   const left = [...undrafted.values()];
   if (!left.length) return;
@@ -78,7 +80,8 @@ function sayUndrafted(notify: Notify, why: string) {
     undrafted.clear();
     notify(`Drafting ${what.replace(/^E/, "e")}…`, "progress", undefined, undefined, undefined, false, "drafting");
     void Promise.all(runs.map((r) => r.run())).then((ok) => {
-      if (ok.every(Boolean)) notify(`${what} drafted.`, "info", undefined, undefined, undefined, false, "drafting");
+      // Only what was drafted is called drafted: a run that had nothing to draft from says so itself, in this slot.
+      if (ok.every(Boolean) && ok.includes("drafted")) notify(`${what} drafted.`, "info", undefined, undefined, undefined, false, "drafting");
     });
   };
   notify(`${what} weren’t drafted: ${why}`, "error", undefined, undefined, again, true, "drafting");
@@ -216,12 +219,19 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
     // feedback so the prompts' rubrics include what he missed.
     // Run in the app, not detached, so a failure says why at once, wherever he has gone, with a retry.
     // Its Try again is the only way back to the cards, so the failure stays until he acts on it.
-    const run = (): Promise<boolean> =>
-      drafting(doc.id, ore<{ cards?: unknown[]; skipped?: string } | null>("enrich", doc.id)).then(
+    const run = (): Promise<Drafted> =>
+      drafting(doc.id, ore<{ item?: unknown; cards?: unknown[]; skipped?: string } | null>("enrich", doc.id).then((r) => {
+        // An answer that is no drafting result (real-use round 8) is a failure, with its Try again, never "drafted".
+        // (No answer at all is the mock with its AI off; the CLI always prints one.)
+        if (r && !r.skipped && (typeof r.item !== "string" || !Array.isArray(r.cards))) throw new TypeError("ore enrich gave no drafting result");
+        return r;
+      })).then(
         (r) => {
+          undrafted.delete(doc.id);
           // A run with something to draft from that drafted nothing: say so, and what gives it something.
-          if (r && !r.skipped && !r.cards?.length) void back.then(() => notify(`No exercises came from “${doc.title}”: mark a Key point to draft some.`, "info"));
-          return undrafted.delete(doc.id) || true;
+          const none = !!r && !r.skipped && !r.cards?.length;
+          if (none) void back.then(() => notify(`No exercises came from “${doc.title}”: mark a Key point to draft some.`, "info", undefined, undefined, undefined, false, "drafting"));
+          return none ? "none" : "drafted";
         },
         (e) => {
           undrafted.set(doc.id, { title: doc.title, run });

@@ -1,0 +1,229 @@
+{
+  "today": {
+    "active_ms": 37248,
+    "due": 10,
+    "new_today": 0,
+    "new_waiting": 3,
+    "exercises": 18,
+    "goal_minutes": 10,
+    "new_per_day": 10,
+    "week": [
+      {
+        "date": "2026-11-30",
+        "status": "short",
+        "active_ms": 0
+      },
+      {
+        "date": "2026-12-01",
+        "status": "short",
+        "active_ms": 237084
+      },
+      {
+        "date": "2026-12-02",
+        "status": "short",
+        "active_ms": 322
+      },
+      {
+        "date": "2026-12-03",
+        "status": "short",
+        "active_ms": 37248
+      },
+      {
+        "date": "2026-12-04",
+        "status": "open",
+        "active_ms": 0
+      },
+      {
+        "date": "2026-12-05",
+        "status": "open",
+        "active_ms": 0
+      },
+      {
+        "date": "2026-12-06",
+        "status": "open",
+        "active_ms": 0
+      }
+    ]
+  },
+  "due": [
+    {
+      "id": "01M8R6JZK78TCSA9ZH94BM37MC",
+      "kind": "card",
+      "state": "draft",
+      "content_type": "fact",
+      "item": "01M8R6JYGCV81MGRB3MNN9K22Y",
+      "skills": [
+        "learning"
+      ],
+      "topics": [],
+      "priority": "P1",
+      "question": "Which two variables does FSRS track per card?",
+      "due": null,
+      "retrievability": 0,
+      "relearn": false
+    },
+    {
+      "id": "01M8VQSRK2BKRAVMNF0SHDH2EW",
+      "kind": "prompt",
+      "state": "draft",
+      "content_type": "concept",
+      "item": "01M8R6JYGCV81MGRB3MNN9K22Y",
+      "skills": [
+        "learning"
+      ],
+      "topics": [
+        "spaced-repetition-scheduling"
+      ],
+      "priority": "P1",
+      "question": "You're building a review app with FSRS. A learner recalls a flashcard about video editing. How should the app use that result across cards on the same topic?",
+      "due": null,
+      "retrievability": 0,
+      "relearn": false
+    },
+    {
+      "id": "01M8VQSRK55ZRBF1X1C0JSHB51",
+      "kind": "prompt",
+      "state": "draft",
+      "content_type": "concept",
+      "item": "01M8R6JYGCV81MGRB3MNN9K22Y",
+      "skills": [
+        "learning"
+      ],
+      "topics": [
+        "spaced-repetition-scheduling"
+      ],
+      "priority": "P1",
+      "question": "In an FSRS deck for your AI course, two cards have the same estimated difficulty. You tend to forget the tokenization card sooner than the context-window card. How would you space their reviews to give yourself the same chance of recalling either one?",
+      "due": null,
+      "retrievability": 0,
+      "relearn": false
+    },
+    {
+      "id": "01M8R6JZK78TCSA9ZH94BM37MB",
+      "kind": "card",
+      "state": "draft",
+      "content_type": "fact",
+      "item": "01M8R6JYGACCKAXQBXKYTTPMGH",
+      "skills": [
+        "storytelling-writing"
+      ],
+      "topics": [],
+      "priority": "P2",
+      "question": "What does the Story Spine force a writer to show?",
+      "due": null,
+      "retrievability": 0,
+      "relearn": false
+    },
+    {
+      "id": "01M8R6JZKRQ3MVCJTC86E1XFVN",
+      "kind": "card",
+      "state": "draft",
+      "content_type": "fact",
+      "item": "01M8R6JYGACCKAXQBXKYTTPMGH",
+      "skills": [
+        "storytelling-writing"
+      ],
+      "topics": [],
+      "priority": "P2",
+      "question": "Which word links the Story Spine's middle beats?",
+      "due": null,
+      "retrievability": 0,
+      "relearn": false
+    },
+    {
+      "id": "01M8S5GCWCMCP6BXAKG893F67F",
+      "kind": "card",
+      "state": "draft",
+      "content_type": "definition",
+      "item": "01M8R6JYG6JZECTG364MJ3JGD4",
+      "skills": [
+        "learning",
+        "teaching"
+      ],
+      "topics": [
+        "retrieval-practice"
+      ],
+      "priority": "P1",
+      "question": "What is the testing effect in learning science?",
+      "due": null,
+      "retrievability": 0,
+      "relearn": false
+    },
+    {
+      "id": "01M8S5GCWCMCP6BXAKG893F67G",
+      "kind": "prompt",
+      "state": "draft",
+      "content_type": "procedure",
+      "item": "01M8R6JYG6JZECTG364MJ3JGD4",
+      "skills": [
+        "learning",
+        "teaching"
+      ],
+      "topics": [
+        "retrieval-practice"
+      ],
+      "priority": "P1",
+      "question": "One version of your AI lesson ends with a practice quiz. Another spends the same time having learners reread the lesson. How would you test which version helped learners remember more?",
+      "due": null,
+      "retrievability": 0,
+      "relearn": false
+    },
+    {
+      "id": "01M8S5GCWD0TN6QR3NHAQCBN9M",
+      "kind": "prompt",
+      "state": "draft",
+      "content_type": "procedure",
+      "item": "01M8R6JYG6JZECTG364MJ3JGD4",
+      "skills": [
+        "learning",
+        "teaching"
+      ],
+      "topics": [
+        "retrieval-practice"
+      ],
+      "priority": "P1",
+      "question": "In your AI video, viewers can pick the definition of a token because the wrong choices are obvious. How would you rewrite the question to make recall more effortful?",
+      "due": null,
+      "retrievability": 0,
+      "relearn": false
+    },
+    {
+      "id": "01M8VQW52149Y788EP16DJ2JSZ",
+      "kind": "prompt",
+      "state": "draft",
+      "content_type": "procedure",
+      "item": "01M8R6JYG6JZECTG364MJ3JGD4",
+      "skills": [
+        "learning",
+        "teaching"
+      ],
+      "topics": [
+        "retrieval-practice"
+      ],
+      "priority": "P1",
+      "question": "You're rehearsing an AI video about why chatbots can lose track of earlier instructions. How would you use your script to check which parts you can explain from memory?",
+      "due": null,
+      "retrievability": 0,
+      "relearn": false
+    },
+    {
+      "id": "01M8VQW52149Y788EP16DJ2JT0",
+      "kind": "prompt",
+      "state": "draft",
+      "content_type": "procedure",
+      "item": "01M8R6JYG6JZECTG364MJ3JGD4",
+      "skills": [
+        "learning",
+        "teaching"
+      ],
+      "topics": [
+        "retrieval-practice"
+      ],
+      "priority": "P1",
+      "question": "You're making an AI workshop quiz about context windows. How would you set up the quiz so learners can spot and correct mistakes they made with high confidence?",
+      "due": null,
+      "retrievability": 0,
+      "relearn": false
+    }
+  ]
+}

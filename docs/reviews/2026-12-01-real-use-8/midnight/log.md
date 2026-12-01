@@ -1,0 +1,42 @@
+- D1 · 3 Review: Rate Again → next exercise 321 ms; answer/save transition available; no proven silent wait.
+- D1 · 3 Review: Rate Good → next exercise 331 ms; answer/save transition available; no proven silent wait.
+- D1 · 3 Review: Rate Hard → next exercise 223 ms; answer/save transition available; no proven silent wait.
+- D2 · 3 Review: Rate Good → next exercise 335 ms; answer/save transition available; no proven silent wait.
+- D2 · 3 Review: Rate Good → next exercise 218 ms; answer/save transition available; no proven silent wait.
+- D2 · 3 Review: Rate Good → next exercise 332 ms; answer/save transition available; no proven silent wait.
+- D2 · 3 Review: Rate Good → next exercise 329 ms; answer/save transition available; no proven silent wait.
+- D3 · 3 Review: Rate Good → next exercise 327 ms; answer/save transition available; no proven silent wait.
+- D3 · 3 Review: Rate Good → next exercise 219 ms; answer/save transition available; no proven silent wait.
+- D4 · 3 Review: Rate Good → next exercise 218 ms; answer/save transition available; no proven silent wait.
+- D1 · 3 Review: I needed the implementation to establish that each rating credits its elapsed exercise time (capped at 180 s), all to the date of the rating; the Markdown has no saved due field. This is audit context, not a learner-facing defect.
+- D2 · 5 Close: The cross-midnight ending said 2 min (147,565 ms saved on Dec 2), while its memory tally covered the whole four-rating session. Next-morning Home also said 2 of 10 min. No loss; different scopes checked against files.
+- D2 · 3 Review: Goal met at 23:58 with 687,565 ms for the day; continued into Dec 3. The goal message cleared and Dec 3's ending used 127,469 ms, rather than yesterday's goal. Passed.
+- D3–D4 · 3 Review: Quick quiz retained its question across midnight. Its ring reset to 0 of 10 minutes after the day poll; the test waited 31 s (the implementation polls every 30 s). Rating and Esc saved the work. Quick Esc dismisses directly, so no end-ring assertion on that dismissal.
+- D5 · 3 Review: Rate Good → next exercise 232 ms; answer/save transition available; no proven silent wait.
+- D6 · 3 Review: After four days the typed answer survived; real AI check showed Reading your answer. Observed completion within 14803 ms (upper bound).
+- D6 · 3 Review: Rate Again → next exercise 325 ms; answer/save transition available; no proven silent wait.
+- D4–D5 · 6 Read: Reading and two note paragraphs crossed midnight. Both paragraphs persisted in the source's notes.md; Home and review files stayed at zero for Dec 5. No review time was added by reading.
+- D6 · 3 Review: The visible-page four-day clock jump credited 180,000 ms to the first resumed rating, although the answer was already typed. Native sleep/visibility events were not simulated, so this is an unresolved sleep-accounting check, not a confirmed product finding.
+- D7 · 2 Open, iPhone: Changed from Los Angeles (Dec 9 20:57) to New York (Dec 10 00:05), carrying the same browser storage into the replacement context. Home reset to 0; yesterday's half-day dot and rating survived. No wrong-day credit.
+- D8 · 2 Open, iPhone: After 90 daily clock advances, Today offered “Two minutes is plenty today.” No overdue count, streak reset or guilt text. The short session ended at its 2-minute threshold and preserved the rating.
+- D7 · 3 Review: Rate Good → next exercise 229 ms; answer/save transition available; no proven silent wait.
+- D8 · 3 Review: Rate Good → next exercise 228 ms; answer/save transition available; no proven silent wait.
+- D8 · 3 Review: Rate Good → next exercise 869 ms; answer/save transition available; no proven silent wait.
+- D8 · 3 Review: Rate Good → next exercise 345 ms; answer/save transition available; no proven silent wait.
+- D8 · 3 Review: Rate Again → next exercise 851 ms; answer/save transition available; no proven silent wait.
+- D8 · 3 Review: Rate Good → next exercise 219 ms; answer/save transition available; no proven silent wait.
+- D9 · 3 Review: Rate Good → next exercise 222 ms; answer/save transition available; no proven silent wait.
+- D9 · 3 Review: Rate Good → next exercise 333 ms; answer/save transition available; no proven silent wait.
+- D9 · 3 Review: Rate Good → next exercise 221 ms; answer/save transition available; no proven silent wait.
+- D10 · Any time / Add: Started the add-only block at 00:05; source 1 submitted at 00:07:02; visible title in 847 ms. Background AI was not awaited.
+- D10 · Any time / Add: The second source saved at 00:07:03 while the first reader stayed open. The automation incorrectly waited for it to open automatically and timed out; this 60 s selector wait is excluded from learner latency. Both source files contain the submitted text.
+- D2 and D10 · 5 Close: The end ring says only min, although it is today's total, while the memories below cover the whole session. The midnight session showed 2 min for 494,646 ms across both dates; a session left after midnight without a new rating showed 0 min beside one kept memory. Reading the time code clarified the scope. Suggested UX change: say today beside minutes only when a session spans dates.
+
+Additional measured waits, grouped from the action ledger:
+- D7 · 3 Review: Picker Start to usable exercise took 1859 ms. Completion measured; no repeated silent-wait defect established.
+- D8 · 3 Review: Picker Start to usable exercise took 1391 ms. Completion measured; no repeated silent-wait defect established.
+- D8 · 5 Close: Leave review to end controls took 1389 ms. Completion measured; no repeated silent-wait defect established.
+- D2 · 3 Review: Picker Start to usable exercise took 1357 ms. Completion measured; no repeated silent-wait defect established.
+- D8 · 5 Close: Mac short-session rating to end took 1356 ms. Completion measured; no repeated silent-wait defect established.
+- D9 · 3 Review: Picker Start to usable exercise took 1354 ms. Completion measured; no repeated silent-wait defect established.
+- D10 · 2 Open: After two text sources were saved and verified, Home still showed 0 of 10 minutes; files held no March 12 rating. The second source reopened through search.
