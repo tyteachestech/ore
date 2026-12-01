@@ -1,4 +1,4 @@
-import { skillDir } from "./skill-path.ts";
+import { markSkillDir, skillDir } from "./skill-path.ts";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, extname, join, relative } from "node:path";
 import { diff3Merge } from "node-diff3";
@@ -102,6 +102,8 @@ function noteFile(lib: Library, ref: NoteRef): { path: string; key: { item: stri
   return { path: skillNotesPath(lib, ref.skill), key: { skill: ref.skill } };
 }
 
+/** A skill's folder says whose it is once Ore has written into it, so a rename in Finder is followed (F1080). */
+const marked = (lib: Library, f: ReturnType<typeof noteFile>) => "skill" in f.key && markSkillDir(lib, f.key.skill);
 const read = (path: string) => (existsSync(path) ? readFileSync(path, "utf8") : "");
 const result = (lib: Library, f: ReturnType<typeof noteFile>, text: string): NotesResult => ({ ...f.key, text, path: relative(lib.root, f.path), dir: dirname(f.path) });
 
@@ -148,6 +150,7 @@ export async function setNotes(lib: Library, ref: NoteRef, text: string, base?: 
     const merged = base !== undefined && current !== base && current !== text;
     const next = merged ? mergeNotes(text, base, current) : text;
     writeAtomic(f.path, next);
+    marked(lib, f);
     return { ...result(lib, f, next), merged };
   });
 }
@@ -162,6 +165,7 @@ export async function appendNote(lib: Library, ref: NoteRef, text: string, headi
     const current = read(f.path);
     const next = appendNoteText(current, text, heading, grows);
     if (next !== current) writeAtomic(f.path, next);
+    marked(lib, f);
     return result(lib, f, next);
   });
 }

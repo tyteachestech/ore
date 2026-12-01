@@ -1,3 +1,4 @@
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve, sep } from "node:path";
 import { z } from "zod";
 import { paths, type Library } from "./library.ts";
@@ -7,10 +8,41 @@ import { paths, type Library } from "./library.ts";
 // folder is refused: empty, `.` or `..`, or holding a slash (deep scan 4, EDGES-03).
 export const SkillId = z.string().refine((id) => id.trim() !== "" && id !== "." && id !== ".." && !/[\/\\\0]/.test(id), "skill id can't be empty or hold a slash; fix skills.yaml");
 
+/** The file in a skill's folder that holds its id, so the folder is still that skill's after a rename in Finder
+ *  (F1080, Tyler 2026-12-01: "record the id in the folder"; a source's folder is followed by the id in its doc.md,
+ *  and a skill's note is his writing only, with no place for one). Hidden, so Finder carries it with the folder. */
+const MARK = ".skill";
+
+const markOf = (dir: string): string | undefined => {
+  try { return readFileSync(join(dir, MARK), "utf8").trim() || undefined; } catch { return undefined; }
+};
+
+/** Every folder under skills/ with the skill it holds: the id it is marked with, else its own name. */
+export function skillFolders(lib: Library): { id: string; dir: string }[] {
+  const root = resolve(paths.skillNotes(lib));
+  let names: string[];
+  try { names = readdirSync(root); } catch { return []; }
+  return names.filter((n) => !n.startsWith(".") && statSync(join(root, n), { throwIfNoEntry: false })?.isDirectory()).map((n) => ({ id: markOf(join(root, n)) ?? n, dir: join(root, n) }));
+}
+
+/** Marks a skill's folder as its own, once it exists. Never throws: a library that can't be written still reads. */
+export function markSkillDir(lib: Library, id: string): void {
+  const dir = skillDir(lib, id);
+  try { if (existsSync(dir) && !existsSync(join(dir, MARK))) writeFileSync(join(dir, MARK), `${id}\n`); } catch { /* read-only: followed by name as before */ }
+}
+
+/** Marks every listed skill's folder that has none yet (a library from before F1080). */
+export function markSkillFolders(lib: Library, ids?: string[]): void {
+  for (const f of skillFolders(lib)) if ((!ids || ids.includes(f.id)) && !existsSync(join(f.dir, MARK))) markSkillDir(lib, f.id);
+}
+
+/** A skill's folder: the one named by its id, or, once that is gone or is another skill's, the one marked with it. */
 export function skillDir(lib: Library, id: string): string {
   SkillId.parse(id);
   const root = resolve(paths.skillNotes(lib));
   const dir = resolve(join(root, id));
   if (!dir.startsWith(root + sep)) throw new Error("skill folder must stay inside skills/");
-  return dir;
+  const mark = markOf(dir);
+  if (mark === id || (mark === undefined && existsSync(dir))) return dir;
+  return skillFolders(lib).find((f) => f.id === id && markOf(f.dir) === id)?.dir ?? dir;
 }

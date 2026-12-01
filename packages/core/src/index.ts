@@ -13,6 +13,7 @@ export { originalViewFile } from "./original-view.ts";
 export * from "./library.ts";
 export * from "./lock.ts";
 export * from "./notes.ts";
+export { markSkillFolders, skillFolders } from "./skill-path.ts";
 export * from "./questions.ts";
 export * from "./tries.ts";
 export * from "./digs.ts";

@@ -8,7 +8,9 @@ import { doctor } from "../src/doctor.ts";
 import { appendJsonl, readJsonl } from "../src/fsutil.ts";
 import { addSnippet } from "../src/ingest/index.ts";
 import { findItem, listItems, setItemPriority } from "../src/items.ts";
-import { setNotes } from "../src/notes.ts";
+import { getNotes, setNotes } from "../src/notes.ts";
+import { markSkillFolders } from "../src/skill-path.ts";
+import { noteFiles } from "../src/links.ts";
 import { recordReview } from "../src/study.ts";
 import { openLibrary, paths } from "../src/library.ts";
 import { readReviews } from "../src/reviews.ts";
@@ -113,6 +115,29 @@ describe("a damaged library", () => {
     renameSync(item.dir, join(dirname(item.dir), "My agents notes"));
     expect(findItem(lib, item.meta.id).meta.title).toBe(item.meta.title);
     expect((await doctor(lib)).issues.some((i) => i.message.includes(`rename it back to end in -${item.meta.id}`))).toBe(true);
+  });
+
+  test("a skill's folder renamed in Finder keeps its note, and what he writes next goes into it (F1080)", async () => {
+    const lib = await tempLibrary();
+    await setNotes(lib, { skill: "learning" }, "Spacing beats cramming.\n");
+    const dir = join(paths.skillNotes(lib), "learning");
+    renameSync(dir, join(paths.skillNotes(lib), "Learning (old name)"));
+    expect(getNotes(lib, { skill: "learning" }).text).toBe("Spacing beats cramming.\n");
+    await setNotes(lib, { skill: "learning" }, "Spacing beats cramming.\n\nAnd sleep.\n");
+    expect(existsSync(dir)).toBe(false);
+    expect(readFileSync(join(paths.skillNotes(lib), "Learning (old name)", "notes.md"), "utf8")).toContain("And sleep.");
+    await rebuildIndex(lib);
+    expect(noteFiles(lib).some((n) => n.from.kind === "skill" && n.from.id === "learning")).toBe(true);
+  });
+
+  test("a skill folder from before Ore marked them is marked when the skills are next listed, so a rename after that is followed (F1080)", async () => {
+    const lib = await tempLibrary();
+    const dir = join(paths.skillNotes(lib), "learning");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "notes.md"), "An old note.\n");
+    markSkillFolders(lib);
+    renameSync(dir, join(paths.skillNotes(lib), "renamed"));
+    expect(getNotes(lib, { skill: "learning" }).text).toBe("An old note.\n");
   });
 
   test("a source folder renamed in Finder stays in the index, with its notes and the importance its exercises are scheduled by (F561)", async () => {

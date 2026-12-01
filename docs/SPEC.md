@@ -27,6 +27,7 @@ feeds/read.<device>.jsonl      # which Feed posts he has read (D107), latest mar
 feeds/later.<device>.jsonl     # Feed posts he kept for Later (D385): each mark holds the post itself; latest mark per post wins
 skills/<skill-id>/notes.md     # skill note (D41): his writing only, like the source note; images/ beside it
 skills/<skill-id>/digs.json    # the skill's digs (D325), oldest first: id, at, goal, text, ideas[{id (key point), item, source, text, state own|nudge|missed}], asks[{idea, q, answer}], done_at, ai
+skills/<skill-id>/.skill        # the skill's id, written once Ore writes into the folder or lists the skills: a folder renamed in Finder is still that skill's (F1080)
 cards/<id>.md                  # one review item per file (kind card|prompt)
 cards/<id>.variants.jsonl      # remixed versions of that card (D66), append-only with `rev` like annotations.jsonl
 reviews/<yyyy>-<mm>.<device>.jsonl    # append-only review log, one per device (D78); source of truth for scheduling
