@@ -1,0 +1,201 @@
+[
+  {
+    "file": "arabic.md",
+    "bytes": 682,
+    "words": 84,
+    "sha256": "5bad8007ee6982b583138a76cd0e8ce51eccd984427320a741da7ddd14cad92f",
+    "matches": [
+      {
+        "dir": "retrieval-2026-01M8PK4DYG4S9ND7JQVC09542D",
+        "title": "التعلم بالتذكر — Retrieval 2026",
+        "bodyWords": 84,
+        "bodyCharacters": 513,
+        "bodyMatchesInput": true,
+        "status": "done"
+      }
+    ]
+  },
+  {
+    "file": "big.md",
+    "bytes": 3203841,
+    "words": 400000,
+    "sha256": "62881ef5b7d059a31dc7d88250dabf7c4f91634334be45235412f67e9b80ca0f",
+    "matches": [
+      {
+        "dir": "four-hundred-thousand-words-01M8S5E7YNMG0N2N9TQCP8C09K",
+        "title": "Four hundred thousand words",
+        "bodyWords": 400000,
+        "bodyCharacters": 3203841,
+        "bodyMatchesInput": true,
+        "status": "done"
+      }
+    ]
+  },
+  {
+    "file": "chinese.md",
+    "bytes": 386,
+    "words": 8,
+    "sha256": "05c8deeb36e3f22081787034aa9a7d60091fe64cdb609f1fec1cf55876339c25",
+    "matches": [
+      {
+        "dir": "untitled-01M8PK7MREK3501QCGQ3W208EB",
+        "title": "学习与记忆：主动回忆比反复阅读更有效",
+        "bodyWords": 8,
+        "bodyCharacters": 139,
+        "bodyMatchesInput": true,
+        "status": "done"
+      }
+    ]
+  },
+  {
+    "file": "code.md",
+    "bytes": 25061,
+    "words": 4027,
+    "sha256": "829f36c327a0332482b1b779854623efc086d8f0ff59a2bc7d0c7d5915679145",
+    "matches": [
+      {
+        "dir": "five-hundred-lines-of-code-01M8S5DD47S16YGF28T85G9H4V",
+        "title": "Five hundred lines of code",
+        "bodyWords": 4027,
+        "bodyCharacters": 25060,
+        "bodyMatchesInput": true,
+        "status": "done"
+      }
+    ]
+  },
+  {
+    "file": "emoji.md",
+    "bytes": 428,
+    "words": 61,
+    "sha256": "1ea03d782dc50ff8b735e2445d76e7ec8a9a4549a145aa3a020e8818f783fd01",
+    "matches": [
+      {
+        "dir": "learning-01M8PK9ZM8KP6H562JY80T3SKK",
+        "title": "🧠📚👩🏽‍🔬 Learning 🧪🔁",
+        "bodyWords": 61,
+        "bodyCharacters": 381,
+        "bodyMatchesInput": true,
+        "status": "done"
+      }
+    ]
+  },
+  {
+    "file": "empty.md",
+    "bytes": 0,
+    "words": 0,
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "matches": []
+  },
+  {
+    "file": "hebrew.md",
+    "bytes": 639,
+    "words": 82,
+    "sha256": "ab7c71032b076fb157d133a1c7315057d6d7c4a9bae7e44988369c784d0d090d",
+    "matches": [
+      {
+        "dir": "recall-2026-01M8PK7KTYX60MJRJ95X2MYJHF",
+        "title": "למידה וזיכרון — Recall 2026",
+        "bodyWords": 82,
+        "bodyCharacters": 489,
+        "bodyMatchesInput": true,
+        "status": "done"
+      }
+    ]
+  },
+  {
+    "file": "japanese.md",
+    "bytes": 434,
+    "words": 8,
+    "sha256": "6afbcf48248cdb792472155290a8c19b760832a0c09c10b4cf0e1f02efc9651f",
+    "matches": [
+      {
+        "dir": "untitled-01M8PK8K1D8G3Q79D5MREJ9WTY",
+        "title": "学習と記憶：思い出す練習の仕組み",
+        "bodyWords": 8,
+        "bodyCharacters": 155,
+        "bodyMatchesInput": true,
+        "status": "done"
+      }
+    ]
+  },
+  {
+    "file": "long.md",
+    "bytes": 647,
+    "words": 89,
+    "sha256": "b29ea72da11564da07b0d0ee8fb90e51cb469a5a32ed197213440df057c11e50",
+    "matches": [
+      {
+        "dir": "learning-recall-across-languages-and-representations-learnin-01M8PK3AF0CWW69YHAPSJTQSD4",
+        "title": "Learning recall across languages and representations Learning recall across languages and representations Learning recall across languages and representations Learning recall across languages and representations Learning recall across languages and representations Learning recall across languages an",
+        "bodyWords": 89,
+        "bodyCharacters": 646,
+        "bodyMatchesInput": true,
+        "status": "done"
+      }
+    ]
+  },
+  {
+    "file": "math-native.md",
+    "bytes": 795,
+    "words": 55,
+    "sha256": "b1098d90698147053629b6e3b402b5e209e2fec1fd9dd9da6b1b005283b865c6",
+    "matches": [
+      {
+        "dir": "native-math-with-matrices-and-fractions-01M8S5HNB78K6ZDT2SD2317PCR",
+        "title": "Native math with matrices and fractions",
+        "bodyWords": 55,
+        "bodyCharacters": 794,
+        "bodyMatchesInput": true,
+        "status": "done"
+      }
+    ]
+  },
+  {
+    "file": "math.md",
+    "bytes": 777,
+    "words": 48,
+    "sha256": "6be04f2efa0f9e64d2bd65e8a6b2cc076590d75916c9be6c90dea827a53cfc28",
+    "matches": [
+      {
+        "dir": "memory-models-and-heavy-mathematics-01M8S5DF49G1BACVZ89HT1NF21",
+        "title": "Memory models and heavy mathematics",
+        "bodyWords": 48,
+        "bodyCharacters": 776,
+        "bodyMatchesInput": true,
+        "status": "reading"
+      }
+    ]
+  },
+  {
+    "file": "table.md",
+    "bytes": 1141,
+    "words": 115,
+    "sha256": "c087662c16ac82a6fc68c09e36697d96fe3f77b3462bb123f0385cf5a764d30b",
+    "matches": [
+      {
+        "dir": "forty-column-memory-table-01M8PKA0C9T0EECJ56NPZ38JE3",
+        "title": "Forty-column memory table",
+        "bodyWords": 115,
+        "bodyCharacters": 1140,
+        "bodyMatchesInput": true,
+        "status": "done"
+      }
+    ]
+  },
+  {
+    "file": "wordless.md",
+    "bytes": 31,
+    "words": 7,
+    "sha256": "a0cfca62504de2848b2495d32a15bf6d08ddae91723cefd6ef4eb01d3b376ec8",
+    "matches": [
+      {
+        "dir": "wordless-01M8S5H8F7DFS8S08KH2731JXM",
+        "title": "wordless",
+        "bodyWords": 7,
+        "bodyCharacters": 19,
+        "bodyMatchesInput": true,
+        "status": "done"
+      }
+    ]
+  }
+]

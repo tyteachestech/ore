@@ -1,0 +1,371 @@
+{
+  "sources": [
+    {
+      "path": "/lib/items/2026/five-hundred-lines-of-code-01M8S5CA5AKY08ETDN73A9XKN7/doc.md",
+      "id": "01M8S5CA5AKY08ETDN73A9XKN7",
+      "title": "Five hundred lines of code",
+      "status": "reading",
+      "words": 4027,
+      "bodySHA256": "04d080839734ca3487ca9f2525a347e54e724b9de567de98deba5953302b2223",
+      "finalMarker": false
+    },
+    {
+      "path": "/lib/items/2026/forty-column-memory-table-01M8PK2WDM62P5H604J78FFHH5/doc.md",
+      "id": "01M8PK2WDM62P5H604J78FFHH5",
+      "title": "Forty-column memory table",
+      "status": "reading",
+      "words": 115,
+      "bodySHA256": "2b2a5c292e7f7a78da80a99a86441233b2f24e9aea5c6edf2c9cfbf212406dfd",
+      "finalMarker": false
+    },
+    {
+      "path": "/lib/items/2026/four-hundred-thousand-words-01M8S5CCC14V0225Q8YR6R39NY/doc.md",
+      "id": "01M8S5CCC14V0225Q8YR6R39NY",
+      "title": "Four hundred thousand words",
+      "status": "reading",
+      "words": 400000,
+      "bodySHA256": "62881ef5b7d059a31dc7d88250dabf7c4f91634334be45235412f67e9b80ca0f",
+      "finalMarker": true
+    },
+    {
+      "path": "/lib/items/2026/learning-01M8PK1DDMP4TCK2C15XFNRE84/doc.md",
+      "id": "01M8PK1DDMP4TCK2C15XFNRE84",
+      "title": "🧠📚👩🏽‍🔬 Learning 🧪🔁",
+      "status": "reading",
+      "words": 61,
+      "bodySHA256": "c748b44c775390a5e5547eb7a7ca81bbe5c629b1a27bde791d338920e9a4ea6f",
+      "finalMarker": false
+    },
+    {
+      "path": "/lib/items/2026/learning-recall-across-languages-and-representations-learnin-01M8PK061K00DB35C899EAGP8K/doc.md",
+      "id": "01M8PK061K00DB35C899EAGP8K",
+      "title": "Learning recall across languages and representations Learning recall across languages and representations Learning recall across languages and representations Learning recall across languages and representations Learning recall across languages and representations Learning recall across languages an",
+      "status": "reading",
+      "words": 89,
+      "bodySHA256": "e323b0d9c1275dd270c7715e0c99b4ff01b5e7a6c197e14e706f28bd42246ce8",
+      "finalMarker": false
+    },
+    {
+      "path": "/lib/items/2026/memory-models-and-heavy-mathematics-01M8S5B6DGE8TQQNYC4DEQSWVT/doc.md",
+      "id": "01M8S5B6DGE8TQQNYC4DEQSWVT",
+      "title": "Memory models and heavy mathematics",
+      "status": "reading",
+      "words": 48,
+      "bodySHA256": "085dae653f5aa441c2f8c417741094e58036a4ee895f7b598b9731cc29b362ed",
+      "finalMarker": false
+    },
+    {
+      "path": "/lib/items/2026/native-math-with-matrices-and-fractions-01M8S5B6Y3YX58Z480ZF2QRDF7/doc.md",
+      "id": "01M8S5B6Y3YX58Z480ZF2QRDF7",
+      "title": "Native math with matrices and fractions",
+      "status": "reading",
+      "words": 55,
+      "bodySHA256": "625536ca0c00053aecb5afd65aaee5927e04a94baefddfb6430a99425aa64192",
+      "finalMarker": false
+    },
+    {
+      "path": "/lib/items/2026/recall-2026-01M8PK1CMJW60SC4A1X1NEGVA8/doc.md",
+      "id": "01M8PK1CMJW60SC4A1X1NEGVA8",
+      "title": "למידה וזיכרון — Recall 2026",
+      "status": "reading",
+      "words": 82,
+      "bodySHA256": "01581add7f71e2ad8d50217e13725a56560ae75d5a5b54d6f4ad15a901329670",
+      "finalMarker": false
+    },
+    {
+      "path": "/lib/items/2026/retrieval-2026-01M8PK1C9XQTW974E5DNHGGN5P/doc.md",
+      "id": "01M8PK1C9XQTW974E5DNHGGN5P",
+      "title": "التعلم بالتذكر — Retrieval 2026",
+      "status": "reading",
+      "words": 84,
+      "bodySHA256": "e4f498e4af045e6ac221fce5519f86bb72dc83f37fdce89abedb6f441f97ce51",
+      "finalMarker": false
+    },
+    {
+      "path": "/lib/items/2026/untitled-01M8PK1CWXNW3JQ5DM2H4V46KX/doc.md",
+      "id": "01M8PK1CWXNW3JQ5DM2H4V46KX",
+      "title": "学习与记忆：主动回忆比反复阅读更有效",
+      "status": "reading",
+      "words": 8,
+      "bodySHA256": "395a7cc50fa3542be859186df809502ba79aaec898f7b716de03f552a3f89687",
+      "finalMarker": false
+    },
+    {
+      "path": "/lib/items/2026/untitled-01M8PK1D5VG4F7CCEZFYW1B0HF/doc.md",
+      "id": "01M8PK1D5VG4F7CCEZFYW1B0HF",
+      "title": "学習と記憶：思い出す練習の仕組み",
+      "status": "reading",
+      "words": 8,
+      "bodySHA256": "ae363c32aa07212e1f69885690b533c59151c99b7d7ca81b796d7145b6e7506e",
+      "finalMarker": false
+    },
+    {
+      "path": "/lib/items/2026/wordless-01M8S5EKA5D2BVTQNY3FKXN05P/doc.md",
+      "id": "01M8S5EKA5D2BVTQNY3FKXN05P",
+      "title": "wordless",
+      "status": "reading",
+      "words": 7,
+      "bodySHA256": "a0cfca62504de2848b2495d32a15bf6d08ddae91723cefd6ef4eb01d3b376ec8",
+      "finalMarker": false
+    }
+  ],
+  "reviews": [
+    {
+      "ts": "2026-11-30T16:00:45.912Z",
+      "card": "01M8R7PY66H4TBDV9DA34Y339C",
+      "session": "01M8PJZVPS7ZYW8FDVWM13PVC5",
+      "confidence": 1,
+      "rating": 1,
+      "elapsed_ms": 105,
+      "state_before": {
+        "due": "2026-11-27T07:22:07.943Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 2,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-11-25T07:22:07.943Z"
+      },
+      "state_after": {
+        "due": "2026-12-01T16:00:45.912Z",
+        "stability": 0.68259825,
+        "difficulty": 7.39450274,
+        "elapsed_days": 5,
+        "scheduled_days": 1,
+        "reps": 2,
+        "lapses": 1,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-11-30T16:00:45.912Z"
+      }
+    },
+    {
+      "ts": "2026-12-01T16:03:56.269Z",
+      "card": "01M8R7PY66H4TBDV9DA34Y339C",
+      "session": "01M8S5JCKZ4XK98S2V2KBX3RZN",
+      "confidence": 1,
+      "rating": 1,
+      "elapsed_ms": 94,
+      "state_before": {
+        "due": "2026-12-01T16:00:45.912Z",
+        "stability": 0.68259825,
+        "difficulty": 7.39450274,
+        "elapsed_days": 5,
+        "scheduled_days": 1,
+        "reps": 2,
+        "lapses": 1,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-11-30T16:00:45.912Z"
+      },
+      "state_after": {
+        "due": "2026-12-02T16:03:56.269Z",
+        "stability": 0.23762817,
+        "difficulty": 9.12881914,
+        "elapsed_days": 1,
+        "scheduled_days": 1,
+        "reps": 3,
+        "lapses": 2,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-01T16:03:56.269Z"
+      }
+    },
+    {
+      "ts": "2026-12-02T16:07:42.171Z",
+      "card": "01M8R7PY66H4TBDV9DA34Y339E",
+      "session": "01M8VR5PFRV8K7WE03HEKQBQG7",
+      "confidence": 1,
+      "rating": 1,
+      "elapsed_ms": 10064,
+      "state_before": {
+        "due": "2026-11-26T07:22:07.947Z",
+        "stability": 3.19991987,
+        "difficulty": 9.10220451,
+        "elapsed_days": 1,
+        "scheduled_days": 3,
+        "reps": 8,
+        "lapses": 2,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-11-23T07:22:07.947Z"
+      },
+      "state_after": {
+        "due": "2026-12-03T16:07:42.171Z",
+        "stability": 0.80486588,
+        "difficulty": 9.69012909,
+        "elapsed_days": 9,
+        "scheduled_days": 1,
+        "reps": 9,
+        "lapses": 3,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-02T16:07:42.171Z"
+      }
+    }
+  ],
+  "sessions": [
+    {
+      "type": "start",
+      "id": "01M8PJZVPNWTK7KAV46G2KBRHZ",
+      "ts": "2026-11-30T16:00:45.781Z"
+    },
+    {
+      "type": "start",
+      "id": "01M8PJZVPS7ZYW8FDVWM13PVC5",
+      "ts": "2026-11-30T16:00:45.785Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8PJZVPNWTK7KAV46G2KBRHZ",
+      "ts": "2026-11-30T16:00:45.787Z",
+      "reviews": 0,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "end",
+      "id": "01M8PJZVPS7ZYW8FDVWM13PVC5",
+      "ts": "2026-11-30T16:00:45.959Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M8S5JCKXTZ5APE1DY807RFDH",
+      "ts": "2026-12-01T16:03:56.157Z"
+    },
+    {
+      "type": "start",
+      "id": "01M8S5JCKZ4XK98S2V2KBX3RZN",
+      "ts": "2026-12-01T16:03:56.159Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8S5JCKXTZ5APE1DY807RFDH",
+      "ts": "2026-12-01T16:03:56.160Z",
+      "reviews": 0,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "end",
+      "id": "01M8S5JCKZ4XK98S2V2KBX3RZN",
+      "ts": "2026-12-01T16:03:56.334Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M8VQSF1AMVQ496RPP22Q0ZT0",
+      "ts": "2026-12-02T16:00:51.242Z"
+    },
+    {
+      "type": "start",
+      "id": "01M8VQSF1D85XAHYZQNFCSS13F",
+      "ts": "2026-12-02T16:00:51.245Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8VQSF1AMVQ496RPP22Q0ZT0",
+      "ts": "2026-12-02T16:00:51.247Z",
+      "reviews": 0,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "end",
+      "id": "01M8VQSF1D85XAHYZQNFCSS13F",
+      "ts": "2026-12-02T16:00:51.262Z",
+      "reviews": 0,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M8VR5PFP0NY4N7YEZ0ZGH9PP",
+      "ts": "2026-12-02T16:07:32.086Z"
+    },
+    {
+      "type": "start",
+      "id": "01M8VR5PFRV8K7WE03HEKQBQG7",
+      "ts": "2026-12-02T16:07:32.088Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8VR5PFP0NY4N7YEZ0ZGH9PP",
+      "ts": "2026-12-02T16:07:32.089Z",
+      "reviews": 0,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "end",
+      "id": "01M8VR5PFRV8K7WE03HEKQBQG7",
+      "ts": "2026-12-02T16:08:23.393Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    }
+  ],
+  "highlights": [
+    {
+      "id": "01M8S5E2AA74XDJAE13WH9H17T",
+      "rev": 1,
+      "item": "01M8S5CCC14V0225Q8YR6R39NY",
+      "ts": "2026-12-01T16:01:34.538Z",
+      "intent": "keep",
+      "exact": {
+        "length": 9734,
+        "end": "consolidation consolidation consolidation FINALSTRETCHMARKER"
+      },
+      "prefix": " uses spaced recall endmark100\n\n",
+      "suffix": "",
+      "start": 3194107,
+      "end": 3203841,
+      "status": "open"
+    },
+    {
+      "id": "01M8S5E2AA74XDJAE13WH9H17T",
+      "rev": 2,
+      "item": "01M8S5CCC14V0225Q8YR6R39NY",
+      "ts": "2026-12-01T16:01:51.861Z",
+      "intent": "keep",
+      "exact": {
+        "length": 9734,
+        "end": "consolidation consolidation consolidation FINALSTRETCHMARKER"
+      },
+      "prefix": " uses spaced recall endmark100\n\n",
+      "suffix": "",
+      "start": 3194107,
+      "end": 3203841,
+      "note": "Phone: I reached the final paragraph.",
+      "status": "open"
+    }
+  ],
+  "queues": [
+    {
+      "path": "/lib/inbox/01M8S5G2JYH3XNS42EBZB9EPPF.file.json",
+      "characters": 274,
+      "snippet": "{\n  \"id\": \"01M8S5G2JYH3XNS42EBZB9EPPF\",\n  \"url\": \"empty.md\",\n  \"file\": \"01M8S5G2JYH3XNS42EBZB9EPPF/empty.md\",\n  \"skills\": [],\n  \"added\": \"2026-12-01T16:02:40.350Z\",\n  \"device\": \"iphone\",\n  \"error\": \"Found no text to read in that. Copy the text and paste it here instead.\"\n}\n"
+    },
+    {
+      "path": "/lib/inbox/01M8S5H7RF1PA615KP8WA9RNDZ.file.json",
+      "characters": 274,
+      "snippet": "{\n  \"id\": \"01M8S5H7RF1PA615KP8WA9RNDZ\",\n  \"url\": \"empty.md\",\n  \"file\": \"01M8S5H7RF1PA615KP8WA9RNDZ/empty.md\",\n  \"skills\": [],\n  \"added\": \"2026-12-01T16:03:18.415Z\",\n  \"device\": \"iphone\",\n  \"error\": \"Found no text to read in that. Copy the text and paste it here instead.\"\n}\n"
+    }
+  ]
+}

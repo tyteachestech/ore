@@ -1,0 +1,101 @@
+{
+  "reviews": [
+    {
+      "ts": "2026-11-30T16:02:20.190Z",
+      "card": "01M8R7PY66H4TBDV9DA34Y339C",
+      "session": "01M8PK22AG6FA942ZD38JPBSA9",
+      "confidence": 1,
+      "rating": 1,
+      "elapsed_ms": 21773,
+      "state_before": {
+        "due": "2026-11-27T07:22:07.943Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 2,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-11-25T07:22:07.943Z"
+      },
+      "state_after": {
+        "due": "2026-12-01T16:02:20.190Z",
+        "stability": 0.68259825,
+        "difficulty": 7.39450274,
+        "elapsed_days": 5,
+        "scheduled_days": 1,
+        "reps": 2,
+        "lapses": 1,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-11-30T16:02:20.190Z"
+      }
+    },
+    {
+      "ts": "2026-12-01T16:01:11.849Z",
+      "card": "01M8PKAMBC6CPSQYSKKSDJ3CW2",
+      "session": "01M8S5BV7NVT64N4W4X4VMNQSG",
+      "confidence": 3,
+      "answer": "40",
+      "rating": 3,
+      "elapsed_ms": 49480,
+      "state_before": {
+        "due": "2026-12-01T16:01:11.849Z",
+        "stability": 0,
+        "difficulty": 0,
+        "elapsed_days": 0,
+        "scheduled_days": 0,
+        "reps": 0,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 0
+      },
+      "state_after": {
+        "due": "2026-12-04T16:01:11.849Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 3,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-01T16:01:11.849Z"
+      },
+      "finishing": true
+    }
+  ],
+  "sessions": [
+    {
+      "type": "end",
+      "id": "01M8PK22AG6FA942ZD38JPBSA9",
+      "ts": "2026-11-30T16:02:20.369Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M8S5BV7NVT64N4W4X4VMNQSG",
+      "ts": "2026-12-01T16:00:21.749Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8S5BV7NVT64N4W4X4VMNQSG",
+      "ts": "2026-12-01T16:01:12.041Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 0,
+      "cut": [],
+      "depth_days": 2,
+      "kept_skills": [
+        {
+          "skill": "",
+          "n": 1
+        }
+      ]
+    }
+  ]
+}
