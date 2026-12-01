@@ -1,0 +1,43 @@
+[
+  {
+    "source": "watching-a-seed-sprout-01M90WM2KV9GH9HS97J28NPSAJ",
+    "originalParagraphsOver60Characters": 3,
+    "literalParagraphMatches": 3,
+    "mismatchStarts": []
+  },
+  {
+    "source": "some-blogging-myths-01M8S5CR0NTNPZERVRA76HHPTH",
+    "originalParagraphsOver60Characters": 40,
+    "literalParagraphMatches": 30,
+    "mismatchStarts": [
+      "A few years ago I gave a short talk ( slides ) about myths that discourage people from blogging. I was chattin",
+      "I think the reason I keep writing these blog posts encouraging people to blog is that I love reading people\u2019s ",
+      "So I would love to read a story about how someone is using tracing tools to debug on their Mac in 2023! I foun",
+      "I try to my make my posts mostly correct, and I\u2019ve gotten a bit better at that over time.",
+      "I think people are replacing \u201chow many golf balls can fit in the Empire State Building\u201d with more concrete [in",
+      "The problem is that you end up writing something that feels like it wasn\u2019t written for anyone : beginners will",
+      "I found that the easiest way to start was to pick one person and write for them .",
+      "Hey, @b0rk. Just wanted to let you know that this post really helped me to improve my skill of understanding a",
+      "Probably I\u2019ll write another meta post about blogging in a couple of years since apparently that\u2019s what I do :)",
+      "New playground: memory spy New zine: How Integers and Floats Work"
+    ]
+  },
+  {
+    "source": "why-is-dns-still-hard-to-learn-01M8S5FDG3EZ2D32Z6EWBN4TYZ",
+    "originalParagraphsOver60Characters": 30,
+    "literalParagraphMatches": 19,
+    "mismatchStarts": [
+      "When I finally learned how to troubleshoot DNS problems, my reaction was \u201cwhat, that was it???? that\u2019s not tha",
+      "So \u2013 if DNS is not all that complicated, why did it take me so many years to figure out how to troubleshoot pr",
+      "Here I\u2019ve requested a nonexistent domain, and I got the extended error EDE: 12 (NSEC Missing): (Invalid denial",
+      "I did have to install a newer version of dig to get the above to work.",
+      "Even though a lot of DNS stuff is hidden, there are a lot of ways to figure out what\u2019s going on by using dig .",
+      "For example, you can use dig +norecurse to figure out if a given DNS resolver has a particular record in its c",
+      "Here you can see we got a normal NOERROR response for google.com (which is in 8.8.8.8 \u2019s cache) but a SERVFAIL",
+      "In general dig \u2019s output has the feeling of a script someone wrote in an adhoc way that grew organically over ",
+      "One quick note on dig: newer versions of dig do have a +yaml output format which feels a little clearer to me,",
+      "DNS has some weird stuff that\u2019s relatively common to run into, but pretty hard to learn about if nobody tells ",
+      "Lima: a nice way to run Linux VMs on Mac Behind \"Hello World\" on Linux"
+    ]
+  }
+]

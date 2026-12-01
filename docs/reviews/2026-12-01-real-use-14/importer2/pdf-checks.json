@@ -1,0 +1,31 @@
+[
+  {
+    "title": "Cooling field guide",
+    "missingInterpretationPages": [
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24
+    ],
+    "tableCount": 24,
+    "markersPresent": true,
+    "sameOriginal": true,
+    "bodyHash": "1fcaa073cfeb1b8181a661488d261201a02e99a0632b2e6ab0b3eaef6dadc68b"
+  },
+  {
+    "title": "Pricing a bundle",
+    "literalSingleDollarMath": 16,
+    "body": "<!-- page 1 -->\n\nFor each buyer $\\omega \\in \\Omega$, let $v(\\omega)$ denote the *value* of one good. Its mean is $\\mu$ and its spread is $\\sigma^2$, so a bundle of many goods is worth close to its mean to every buyer.\n\nLet $\\alpha, \\beta$ and $\\gamma$ be in $\\Sigma$. Each pair is written as $(\\alpha,\\beta)$ in the text."
+  }
+]

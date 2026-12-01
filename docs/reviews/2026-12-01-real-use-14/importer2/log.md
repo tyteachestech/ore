@@ -1,0 +1,52 @@
+# Importer2 friction log
+
+Seven consecutive simulated days, December 1–7, 2026. Durations are wall-clock action measurements, including browser automation overhead.
+
+- Day 1: Read: blogging article usable in 812 ms, title/author/date and all 12 outline headings present; prequestions visibly working.
+- Day 1: Read/Finish: recall submitted; Finding the key points remains visible while AI works. Continued to another article rather than waiting.
+- Day 1: Read/add: DNS article opened; see timings.
+- Day 2: Open: advanced to December 2 08:00 Pacific and reloaded.
+- Day 2: Read/add: 24-page cooling PDF opened; see timings.
+- Day 2: Read/add: inline formula paper opened; see timings.
+- Day 2: Read: after PDF page processing, Pricing a bundle changed readable Greek symbols into visible $\omega$ / $\sigma^2$ markup. First observation; will reopen and reimport.
+- Day 2: Read: after processing, all 24 tables exist, but lessons 10–24 lose the first line of their interpretation paragraph; lesson 24 begins with bare "24 ends with…". Comparing the retained original exposed the loss.
+- Day 3: Open: advanced to December 3 08:00 Pacific and reloaded.
+- Day 3: Read/add: table EPUB opened; see timings.
+- Day 3: Read/add: linked notes EPUB opened; see timings.
+- Day 3: Review: real Explain feedback arrived by the 19.3-second observation; own answer and source passage shown.
+- Day 4: Open: advanced to December 4 08:00 Pacific and reloaded.
+- Day 4: Read/add: Josh Kaufman video opened; see timings.
+- Day 4: Read: YouTube transcript opened in 4,847 ms, with title/channel/date, chapters, and timestamp links. Native player is unavailable in the supplied bridge; playback is a harness limit.
+- Day 4: Read/add: saved HTML lesson opened; see timings.
+- Day 5: Open: advanced to December 5 08:00 Pacific and reloaded.
+- Day 5: Read/add: Sleep for success podcast opened; see timings.
+- Day 5: Read/add: chaptered MP3 opened; see timings.
+- Day 5: Read: podcast player advanced to 0:08 / 9:23 and paused; 17 transcript passages include the final credits. Reimport took 13,119 ms. Missing speaker metadata remains the known F987 limitation.
+- Day 6: Open: advanced to December 6 08:00 Pacific and reloaded.
+- Day 6: Read/add: cooling notebook opened; see timings.
+- Day 6: Read: notebook inline formulas render; prices and $HOME remain literal, and the dataframe is a real table with 1/82 and 7/61. Prior F1093/F1094 paths passed.
+- Day 6: Read/add: screenshot opened; see timings.
+- Day 6: Read: screenshot OCR matches both original sentences; reimport reports already up to date. Its timing was not captured because the script matched two success toasts.
+- Day 7: Open: advanced to December 7 08:00 Pacific and reloaded.
+- Day 7: Add/refusal: login: login only shows this page to signed-in visitors. Open it in your browser and add it from the browser (Browser tab in the add box, or `ore add --tab`), or paste its text here instead.
+- Day 7: Add/refusal: empty: This HTML file is empty. Open the page in your browser and save a fresh copy, or paste its text here.
+- Day 7: Add/refusal: broken: That file isn’t a readable PDF: it may be damaged or only partly downloaded. Download it again, or open it in Preview and choose File › Export as PDF.
+- Day 7: Read/search: teleported found Some blogging myths
+- Day 7: Read/search: THERMAL24 found Cooling field guide: 24 trials
+- Day 7: Read/search: tonight found Signs and Lines
+- Day 7: Read/search: biological clock found 'Learning' part 1 - Sleep for success
+- Day 7: Read/search: twenty-one found Cooling, measured
+- Day 7: Read/search: Quiz yourself found The testing effect
+- Day 7: Read/search: ukulele found The first 20 hours -- how to learn anything | Josh Kaufman | TEDxCSU
+- Day 7: Read/search: getaddrinfo found Why is DNS still hard to learn?
+- Day 7: Read/search: wet paper found Watching a seed sprout
+- Day 7: Read/search: levee found Linked Notes
+- Day 7: Read/search: general names found Chaptered Audio Learning
+- Day 7: Read/search: buyer found Pricing a bundle
+- Day 7: Read/reopen: Pricing a bundle still shows eight literal dollar-delimited formulas after Day 7 reload; zero rendered formulas. Reproduced 2/2 settled visits, plus Reimport.
+- Day 7: Read/reopen: lesson 24 still starts its interpretation with "24 ends with…" on Day 7 after Reimport. Body-loss reproduced 2/2 settled visits.
+- Day 7: Read/reimport: DNS article reports already up to date; saved Key point and Done status retained.
+- Day 7: Review: returned two days after the saved due date; real check took 10,426 ms. Chose Good, then left on the next new exercise.
+- Day 7: Read/phone: notebook formula and numeric output table render, currency and code remain literal. EPUB text/table/poem intact, but newly imported picture URL /library-file/lib/... fails in browser harness; investigating before treating as product.
+- Day 7: Read/phone: saved doc.md bodies for EPUB and notebook match the Mac exactly. The EPUB picture is stored in IndexedDB; browser /library-file serves only seed files (vite.config.ts:115), so its failed load is excluded as a harness limitation.
+- Day 7: Read/phone: left and reopened both sources on the same page; text, table and formulas persisted. No AI or review attempted on phone.
