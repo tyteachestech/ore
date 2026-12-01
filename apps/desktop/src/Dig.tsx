@@ -39,6 +39,11 @@ const asking = kept<{ dig: string; answers: string[]; answer: string }>("ore.dig
 /** Digs he closed here: one is still being ended in the library for a moment (the mole reads his answers), and
  *  opening the Dig again meanwhile must not bring it back at its questions. */
 const closed = new Set<string>();
+/** Whether a Dig of this skill waits half done on this device: words in its explanation, or answers to the mole. */
+export const digLeft = (skill: string): boolean => {
+  const a = asking.get(skill);
+  return !!drafts.get(skill)?.trim() || !!a?.answer.trim() || !!a?.answers.some((x) => x.trim());
+};
 const STATE = { own: "Came on its own", nudge: "Came with a nudge", missed: "Didn’t come" } as const;
 
 /** The Dig (D325): the skill's goal done from memory over the blurred page; then the mole asks one

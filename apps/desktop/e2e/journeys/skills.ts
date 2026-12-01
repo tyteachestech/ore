@@ -769,7 +769,8 @@ journey("dig: the app opened again during the mole's questions comes back to the
     // The app quits (a restart, a crash): no Esc, no Close.
     await page.reload();
     await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
-    await page.getByRole("button", { name: "Dig", exact: true }).click();
+    // The button says his Dig is waiting (real-use round 16).
+    await page.getByRole("button", { name: "Continue Dig", exact: true }).click();
     await dig.getByText("all your quizzing in one evening").waitFor().catch(() => { throw new Error("the Dig opened blank: the question he was on is gone"); });
     if ((await dig.getByLabel("Your answer").inputValue()) !== "Spread it over the week.") throw new Error("the answer he was typing is gone");
     await dig.getByRole("button", { name: /^Answer/ }).click();
@@ -1503,7 +1504,7 @@ journey("dig and forge: an explanation and a write-up he was typing, and a try n
     await page.getByLabel("I’ll…").fill("");
     await page.keyboard.press("Escape");
     await skill(/^Learning$/);
-    await page.getByRole("button", { name: "Dig", exact: true }).click();
+    await page.getByRole("button", { name: "Continue Dig", exact: true }).click();
     await until("the explanation he was writing is back in the Dig", async () => (await dig.getByLabel("What you remember").inputValue()) === "Spacing works because the forgetting between");
     await dig.getByLabel("What you remember").fill("");
     await page.keyboard.press("Escape");
