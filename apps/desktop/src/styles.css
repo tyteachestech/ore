@@ -1889,6 +1889,8 @@ button.try-stone:hover .stone { opacity: 1; }
 .try-mole { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 8px; padding: 0 8px 0 22px; font-size: 13px; line-height: 1.45; color: var(--muted); }
 .try-mole svg { flex: none; margin-top: -3px; }
 .try-card { margin-left: 0; padding-left: 8px; border-left: 0; border-radius: 8px; }
+button.try-card { width: 100%; border: 0; background: none; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+button.try-card:hover { background: var(--bg-hover); }
 .try-card:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus); }
 .plan { display: grid; gap: 8px; }
 .plan-line { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: center; }

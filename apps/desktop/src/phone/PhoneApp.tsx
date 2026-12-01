@@ -1421,6 +1421,7 @@ export function PhoneApp() {
             <SkillPage
               key={skill}
               skill={skillOf}
+              onReview={(item) => setReviewing({ pick: null, source: item, run: 0 })}
               view={<HeadTabs label="Sources shown" tabs={SKILL_TABS} value={skillTab} onChange={(v) => (setSkillTab(v), setSkillAll(false))} />}
               search={{ value: skillQuery, set: setSkillQuery, keys: () => {} }}
               targets={targets}

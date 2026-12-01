@@ -2456,6 +2456,7 @@ export function App() {
           <SkillPage
             key={skill}
             skill={skillOf(skill)}
+            onReview={(item) => startReview(null, item)}
             view={view}
             search={{ value: query, set: (v) => (setQuery(v), setCursor(null)), keys: searchKeys }}
             targets={targets}

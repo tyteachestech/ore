@@ -1,5 +1,6 @@
 import { type Page } from "playwright";
-import { AGENTS, answered, awayAndBack, BRIDGE, failNext, hold, isHeld, journey, loaded, openSource, ore, oreCalls, release, reveal, type Rigged, searchPick, select, settled, startReview, TESTING, type TryRec, until } from "../harness";
+import { openLibrary, writeNewCard } from "../../../../packages/core/src/index";
+import { AGENTS, answered, awayAndBack, BRIDGE, failNext, hold, isHeld, journey, LIB, loaded, openSource, ore, oreCalls, release, reveal, type Rigged, searchPick, select, settled, startReview, TESTING, type TryRec, until } from "../harness";
 
 journey("skill page: To read's and Questions' heads line up, caret over caret and icon over icon", async (page) => {
   await page.getByRole("button", { name: /^Learning/ }).first().click();
@@ -337,6 +338,23 @@ journey("forge: a use written up keeps its moment, the mole says one line under 
   } finally {
     await page.locator(".sidebar .side-item").first().click().catch(() => {}); // off the try's page before it goes
     await ore("annotate", id, "--status", "deleted");
+  }
+});
+
+journey("try it: the exercise made from a try opens a review of its source, where it is answered (real-use round 14)", async (page) => {
+  const PLAN = "Quiz myself before each edit session";
+  const t = ((await ore("tries")) as { id: string; item: string; note?: string }[]).find((x) => x.note === PLAN)!;
+  const made = writeNewCard(openLibrary(LIB), { kind: "card", item: t.item, skills: ["learning"], topics: [], content_type: "fact", question: "What did quizzing before an edit session change?", answer: "It got faster each time.", rubric: [], annotation: t.id });
+  try {
+    await page.reload();
+    await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+    await page.getByRole("button", { name: "Forge" }).click();
+    await page.locator(".forge-open").filter({ hasText: PLAN }).click();
+    await page.getByRole("button", { name: "What did quizzing before an edit session change?" }).click();
+    await page.locator(".review-q").waitFor();
+    await page.keyboard.press("Escape");
+  } finally {
+    await ore("card", "retire", made.meta.id);
   }
 });
 
