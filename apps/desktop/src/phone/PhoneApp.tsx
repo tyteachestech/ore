@@ -2,6 +2,7 @@ import { mergeSourceRows } from "../source-rows";
 // The iPhone shell (phase 0 feel test): the Mac's screens in a phone layout. A drawer for Today, Sources
 // and the skills, as in Obsidian; a source and Review open full screen over it, with a way back.
 // Everything inside the screens is the Mac app's own code.
+import { settleOpenNotes } from "../open-notes";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { Archive, ArrowClockwise, BookOpen, CaretLeft, CaretRight, Check, FileText, GearSix, GraduationCap, House, MagnifyingGlass, Plus, Rss, SidebarSimple, XSmall } from "../icons";
 import { flushSync } from "react-dom";
@@ -94,6 +95,9 @@ function Screen({ onBack, onForward, stay, className, children }: { onBack: () =
   const leave = useCallback((done: () => void, dx = 0) => {
     const el = ref.current;
     if (leaving.current) return;
+    // A note on the leaving screen puts its step on the history now, not when the slide ends and the screen is
+    // taken away: a ⌘Z during the slide took back the step before it (real-use round 9).
+    void settleOpenNotes();
     const going = el && slide(el, `translateX(${dx}px)`, "translateX(100%)");
     if (!el || !going) return done();
     leaving.current = true;

@@ -831,6 +831,35 @@ journey("phone: a skill's note opens again where he was in it, and the Dig's but
   if (small) throw new Error(`${small} of the Dig's buttons are under 44 pt`);
 }, "phone");
 
+journey("phone: ⌘Z pressed while a skill's note slides away undoes the note, not the step before it (real-use round 9)", async (page) => {
+  // The note's step went on the history when its screen was taken away, after the slide: a ⌘Z during the slide
+  // (a keyboard on the iPhone) reached the history first and took back the rename before it.
+  await tap(page, page.getByRole("button", { name: "Open menu" }));
+  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Learning" }));
+  const h1 = page.locator(".phone-skill h1").first();
+  await tap(page, h1.getByRole("button").first());
+  await page.getByLabel("Rename Learning").fill("Learning two");
+  await page.keyboard.press("Enter");
+  await until("the rename shows", async () => (await h1.innerText()).trim() === "Learning two");
+  await settled(page);
+  await tap(page, page.getByRole("button", { name: "Your note" }));
+  const editor = page.getByRole("textbox", { name: "Skill note" });
+  await editor.click();
+  await page.keyboard.insertText("Typed just before Back.");
+  await tap(page, page.locator(".phone-full .phone-back").first());
+  await page.keyboard.press("Meta+z");
+  await page.waitForTimeout(800);
+  await settled(page);
+  if ((await h1.innerText()).trim() !== "Learning two") throw new Error(`⌘Z during the slide took back the rename: the skill is “${(await h1.innerText()).trim()}”`);
+  await tap(page, page.getByRole("button", { name: "Your note" }));
+  await until("the note's words are taken back out", async () => !(await editor.innerText()).includes("Typed just before Back."));
+  await tap(page, page.locator(".phone-full .phone-back").first());
+  // The rename is the next step back, which leaves the skill as the journeys below expect it.
+  await page.waitForTimeout(600);
+  await page.keyboard.press("Meta+z");
+  await until("the rename is undone", async () => (await h1.innerText()).trim() === "Learning");
+}, "phone");
+
 journey("phone: a tap on an exercise's history line lists each review's rating and date (Codex UX sweep 9)", async (page) => {
   await tap(page, page.getByRole("button", { name: "Start review" }).first());
   await tap(page, page.locator(".review-pick").getByRole("button", { name: "Start review" }));
