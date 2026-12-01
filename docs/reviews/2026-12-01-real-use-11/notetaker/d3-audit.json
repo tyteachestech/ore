@@ -1,0 +1,77 @@
+{
+  "day": "3",
+  "notes": [
+    {
+      "path": "items/2026/the-testing-effect-why-retrieval-beats-rereading-01M8RQNV4W7652SHFB12W7KX28/notes.md",
+      "bytes": 1533,
+      "sha256": "9dcb38dc10bdab23a2a7edc7a0fb7300feafa85c18d0383c77cb4cd222b1c660",
+      "assets": [
+        {
+          "link": "images/learning-loop.png",
+          "exists": true
+        },
+        {
+          "link": "diagrams/diagram-1.excalidraw",
+          "exists": false
+        },
+        {
+          "link": "images/pasted.png",
+          "exists": false
+        }
+      ]
+    },
+    {
+      "path": "skills/learning/notes.md",
+      "bytes": 523,
+      "sha256": "6ad642c681a99e6c2a2f0ae016aad67b79cbc1275e1abf61a51db8090a98760f",
+      "assets": [
+        {
+          "link": "diagrams/diagram-1.excalidraw",
+          "exists": true
+        },
+        {
+          "link": "images/pasted.png",
+          "exists": true
+        }
+      ]
+    },
+    {
+      "path": "skills/teaching/notes.md",
+      "bytes": 568,
+      "sha256": "b9e390fa779474c755735c62f654587f964c71e1e6fe3394f590a317421a8302",
+      "assets": [
+        {
+          "link": "diagrams/diagram-1.excalidraw",
+          "exists": true
+        },
+        {
+          "link": "images/pasted.png",
+          "exists": false
+        }
+      ]
+    }
+  ],
+  "reviews": [
+    {
+      "ts": "2026-12-01T16:00:35.274Z",
+      "card": "01M8RQNW67057QKJ8GPERNV2EA",
+      "rating": 1,
+      "elapsed_ms": 23192,
+      "due": "2026-12-02T16:00:35.274Z"
+    },
+    {
+      "ts": "2026-12-02T16:00:51.722Z",
+      "card": "01M8RQNW67057QKJ8GPERNV2EA",
+      "rating": 3,
+      "elapsed_ms": 13286,
+      "due": "2026-12-04T16:00:51.722Z"
+    },
+    {
+      "ts": "2026-12-03T16:00:27.532Z",
+      "card": "01M8RQNW68BAV82XE9R0QDD477",
+      "rating": 1,
+      "elapsed_ms": 310,
+      "due": "2026-12-04T16:00:27.532Z"
+    }
+  ]
+}
