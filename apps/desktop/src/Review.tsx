@@ -76,6 +76,11 @@ type AnswerDraft = { text: string; conf?: number; asked: string; elapsedMs?: num
 // A month lets him recover unfinished work after a break without keeping abandoned attempts indefinitely.
 const ANSWER_RETENTION_MS = 30 * DRAFT_MS;
 const drafts = kept<AnswerDraft>("ore.review-drafts", ANSWER_RETENTION_MS);
+type EditText = { question: string; answer: string; points: string };
+/** An exercise edit not saved yet (typed, or its save failed), by exercise: the editor opens on it again, even
+ *  after Ore reopens. `was` is the saved text it was typed over; saved text that has changed since wins. */
+const editDrafts = kept<EditText & { was: EditText }>("ore.exercise-edit-drafts", ANSWER_RETENTION_MS);
+const sameText = (a: EditText, b: EditText) => a.question === b.question && a.answer === b.answer && a.points === b.points;
 /** A draft belongs to the exact question he saw, including its remixed version (D66). */
 const askedOf = (c: CardFull) => `${c.variant ?? ""}\n${c.question}`;
 
@@ -686,7 +691,9 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   const edit = () => {
     if (!card) return;
     loaded.current = { question: card.question, answer: card.answer, points: card.rubric.join("\n") };
-    setDraft(loaded.current);
+    const mine = editDrafts.get(card.id);
+    if (mine && !sameText(mine.was, loaded.current)) editDrafts.delete(card.id);
+    setDraft(mine && sameText(mine.was, loaded.current) ? { question: mine.question, answer: mine.answer, points: mine.points } : loaded.current);
     setPhase("edit");
   };
 
@@ -729,6 +736,13 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
     }
   };
 
+  // What he has typed in the editor is kept until it saves or he throws it away (Esc).
+  useEffect(() => {
+    if (phase !== "edit" || !card) return;
+    if (sameText(draft, loaded.current)) editDrafts.delete(card.id);
+    else editDrafts.set(card.id, { ...draft, was: loaded.current });
+  }, [phase, card, draft]);
+
   const draftPoints = draft.points.split("\n").map((p) => p.trim()).filter(Boolean);
   const draftOk = !!draft.question.trim() && !!draft.answer.trim() && (card?.kind !== "prompt" || draftPoints.length > 0);
 
@@ -737,11 +751,18 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
     await s.hold(async () => {
       try {
         await setText(card, draft.question, draft.answer, card.kind === "prompt" ? draftPoints : undefined);
+        editDrafts.delete(card.id);
         setPhase("checked");
       } catch (e) {
         notify(errorText(e), "error");
       }
     });
+  };
+
+  /** Esc or Cancel throws the edit away (D211). */
+  const cancelEdit = () => {
+    if (card) editDrafts.delete(card.id);
+    setPhase("checked");
   };
 
   const pickSure = (n: number) => {
@@ -766,8 +787,9 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
     // Whatever has focus: in the frame before the sheet takes it, the key's target is the page (F61).
     const here = root.current;
     if ([...document.querySelectorAll('[aria-modal="true"], [data-own-keys]')].some((m) => !here?.contains(m) && !m.contains(here))) return;
-    if (is(e, "undo") && s.busy && !((e.target as HTMLElement).isContentEditable || ownsUndo(e.target))) {
-      // The step it should take back isn't on the history yet (or is being taken back): it waits.
+    if ((is(e, "undo") || is(e, "redo")) && s.busy && !((e.target as HTMLElement).isContentEditable || ownsUndo(e.target))) {
+      // The step it should take back isn't on the history yet (or is being taken back): it waits, and a ⇧⌘Z after it
+      // waits behind it, so the two land in the order he pressed them.
       e.preventDefault();
       e.stopPropagation();
       s.holdUndo({ code: e.code, key: e.key, metaKey: e.metaKey, ctrlKey: e.ctrlKey, altKey: e.altKey, shiftKey: e.shiftKey });
@@ -776,7 +798,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
     if (e.key === "Escape") {
       e.preventDefault();
       if (phase === "edit") {
-        if (!busy) setPhase("checked");
+        if (!busy) cancelEdit();
       }
       else if (asking) {
         setAsking(false);
@@ -1039,7 +1061,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
             </div>
 
             {phase === "edit" ? (
-              <EditCard draft={draft} setDraft={setDraft} points={card.kind === "prompt"} ok={draftOk} busy={busy} onSave={() => void saveEdit()} onCancel={() => setPhase("checked")} />
+              <EditCard draft={draft} setDraft={setDraft} points={card.kind === "prompt"} ok={draftOk} busy={busy} onSave={() => void saveEdit()} onCancel={cancelEdit} />
             ) : (
               <div className="review-q" role="heading" aria-level={1}><ExerciseText text={card.question} dir={card.source_dir} /></div>
             )}

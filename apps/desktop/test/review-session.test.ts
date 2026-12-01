@@ -263,6 +263,19 @@ test("a ⌘Z pressed while a rating saves waits, and goes to the history once it
   expect(t.pressed).toEqual([key, key]);
 });
 
+test("⌘Z then ⇧⌘Z pressed while a save is out go to the history in that order", async () => {
+  const t = await open({ slow: ["review"] });
+  void t.rate("a");
+  await tick();
+  const undo = { key: "z", metaKey: true };
+  const redo = { key: "z", metaKey: true, shiftKey: true };
+  t.s.holdUndo(undo);
+  t.s.holdUndo(redo);
+  t.waiting[0]!.land();
+  await tick();
+  expect(t.pressed).toEqual([undo, redo]);
+});
+
 test("the last rating ends the session on the end screen, and ⌘Z there opens it again on that exercise", async () => {
   const t = await open({ queue: [due("a")] });
   await t.rate("a");
