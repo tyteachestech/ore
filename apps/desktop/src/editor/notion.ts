@@ -353,6 +353,10 @@ export const pasteLink = $prose(
           const text = e.clipboardData?.getData("text/plain").trim() ?? "";
           const link = view.state.schema.marks.link;
           const { selection: s } = view.state;
+          // Boxes copied in a drawing are not text for a note: pasted before the drawing he opened was up (its
+          // own clipboard guard starts with its canvas), they filled the note with raw drawing data (real-use
+          // round 6). Dropped anywhere but a code block, where he may mean the text.
+          if (text.startsWith('{"type":"excalidraw/clipboard"') && !s.$from.parent.type.spec.code) return true;
           if (!link || !/^https?:\/\/\S+$/.test(text) || s.$from.parent.type.spec.code) return false;
           const mark = link.create({ href: text });
           if (!s.empty && s.$from.sameParent(s.$to)) view.dispatch(view.state.tr.addMark(s.from, s.to, mark));
