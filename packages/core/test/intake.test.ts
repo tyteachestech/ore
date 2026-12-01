@@ -1071,7 +1071,7 @@ describe("import coverage: awkward files", () => {
     const lib = await tempLibrary();
     const item = await addSource(lib, file("math-note.md"));
     expect(item.meta).toMatchObject({ type: "markdown", title: "Memory models" });
-    for (const p of ["Retention is $$R(t)=e^{-t/S}$$, where $$S$$ is stability and $$t$$ is the time", "Two weights add up: $$0.8+0.2=1$$.", "\n$$\nR(t) = \\left(1 + \\frac{t}{9S}\\right)^{-1}\n$$\n", "costs $5 a month and $10 for the pair", 'echo "$HOME and $PATH stay as they are"', "This line ends the note."]) expect(item.body).toContain(p);
+    for (const p of ["Retention is $$R(t)=e^{-t/S}$$, where $$S$$ is stability and $$t$$ is the time", "Two weights add up: $$0.8+0.2=1$$.", "\n$$\nR(t) = \\left(1 + \\frac{t}{9S}\\right)^{-1}\n$$\n", "costs $5 a month and $10 for the pair", 'echo "$HOME and $PATH stay as they are"', "with `$HOME/bin:$PATH`, and run echo $A and $B.", "This line ends the note."]) expect(item.body).toContain(p);
     // The original is kept as it came, so a better reader can read it again.
     expect(readFileSync(join(item.dir, "source.md"), "utf8")).toBe(readFileSync(file("math-note.md"), "utf8"));
     // Pasted, it reads the same.

@@ -12,4 +12,6 @@ The course costs $5 a month and $10 for the pair; neither price is a formula.
 echo "$HOME and $PATH stay as they are"
 ```
 
+Put it on your path with `$HOME/bin:$PATH`, and run echo $A and $B.
+
 This line ends the note.

@@ -318,6 +318,8 @@ export function findItem(lib: Library, ref: string): Item {
     } catch (e) {
       // A hand edit or a sync conflict broke its frontmatter: say which file and where, not the parser's words alone
       // (real-use round 8: "YAML Parse error: Unexpected character" on a note save named no file).
+      // One he has no permission to read already says where and what to check.
+      if (["EACCES", "EPERM"].includes((e as { code?: string } | null)?.code ?? "")) throw new Error(errorLine(e));
       throw new Error(`This source’s doc.md can’t be read (${errorLine(e)}). Fix the lines between the --- lines at the top of ${basename(hits[0]!)}/doc.md`);
     }
   }

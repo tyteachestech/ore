@@ -223,7 +223,7 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
       drafting(doc.id, ore<{ item?: unknown; cards?: unknown[]; skipped?: string } | null>("enrich", doc.id).then((r) => {
         // An answer that is no drafting result (real-use round 8) is a failure, with its Try again, never "drafted".
         // (No answer at all is the mock with its AI off; the CLI always prints one.)
-        if (r && (typeof r.item !== "string" || !Array.isArray(r.cards))) throw new TypeError("ore enrich gave no drafting result");
+        if (r && !r.skipped && (typeof r.item !== "string" || !Array.isArray(r.cards))) throw new TypeError("ore enrich gave no drafting result");
         return r;
       })).then(
         (r) => {
