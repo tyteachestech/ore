@@ -1030,12 +1030,14 @@ export function PhoneApp() {
     // the same tap tries again (real-use round 10).
     const act = (run: () => Promise<boolean>) => () => (setPicking(null), void run().then((ok) => !ok && setPicking((now) => now ?? sel.map((i) => i.id))));
     // One that leaves them here (Done, a skill) keeps them picked for the next: picking the same pair again was
-    // three taps (real-use round 11), and the Mac's pick stays too.
+    // three taps (real-use round 11), and the Mac's pick stays too. A skill's page lists by To read and Done, so
+    // there a move takes them off the tab, and the pick ends with it.
     const stay = (run: () => Promise<boolean>) => () => void run();
+    const moved = skill ? act : stay;
     if (sel.every((i) => i.archived_at)) return [{ id: "restore", label: `Restore ${what}`, run: act(() => sources.restoreMany(sel)) }];
     const to: Item["status"] = sel.every((i) => i.status === "done") ? "reading" : "done";
     return [
-      { id: to === "done" ? "done" : "toread", label: `Move ${what} to ${to === "done" ? "Done" : "To read"}`, run: stay(() => sources.moveMany(sel, to)) },
+      { id: to === "done" ? "done" : "toread", label: `Move ${what} to ${to === "done" ? "Done" : "To read"}`, run: moved(() => sources.moveMany(sel, to)) },
       ...(skills.length
         ? [{
             id: "skills",

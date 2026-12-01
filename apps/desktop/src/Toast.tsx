@@ -78,7 +78,7 @@ export function useToast() {
       let item: Toast;
       if (i >= 0) {
         const was = ts[i]!;
-        item = { ...t, id: was.id, settled: was.kind === "progress" && t.kind !== "progress" ? (t.kind === "error" ? "bad" : "ok") : was.settled };
+        item = { ...t, id: was.id, over: was.over, settled: was.kind === "progress" && t.kind !== "progress" ? (t.kind === "error" ? "bad" : "ok") : was.settled };
         commit(ts.map((x, j) => (j === i ? item : x)));
       } else {
         item = { ...t, id: ++next.current, over: PHONE && !!document.querySelector(".phone-shell.open") };

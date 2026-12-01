@@ -3598,7 +3598,8 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 /* Above the chip, which stands 106 pt up whatever bar is under it: as on the Mac above. */
 .phone .toasts[data-over-chip] { translate: 0 -104px; }
 /* The open drawer covers the page and what stands on it, a toast too, as a sheet does: over it, a toast hid the drawer's last row from a tap (F979).
-   One made by a change in the drawer itself (a collection deleted) stands over it: under it, its Undo took closing the drawer first. */
+   One made by a change in the drawer itself (a collection deleted) stands over it: under it, its Undo took closing the drawer first.
+   The stack is one layer, so an older toast rides up with it for the seconds both last. */
 :root.phone body:has(.phone-shell.open) :is(.toasts:not(:has(.toast[data-over])), .toast:not([data-over])) { z-index: 8; }
 .phone .phone-app:has(.phone-source .reader:not(:is(.bars-hidden, .dragging, .noting)) .phone-tools) .toasts[data-over-chip] { translate: 0 -52px; }
 /* Toast buttons are finger-sized on the phone, without growing the toast. */
