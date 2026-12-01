@@ -949,7 +949,7 @@ journey("⌘K right after launch: a title typed and Enter before the sources are
   await page.addInitScript(() => {
     if (sessionStorage.getItem("f993")) return;
     sessionStorage.setItem("f993", "1");
-    (window as unknown as { __ORE_HOLD: Record<string, string[]> }).__ORE_HOLD = { ls: ["manual", "manual"], search: Array(60).fill("manual") }; // one a keystroke at the slowest
+    (window as unknown as { __ORE_HOLD: Record<string, string[]> }).__ORE_HOLD = { ls: Array(8).fill("manual"), search: Array(60).fill("manual") }; // every read of the sources at launch (two, each twice under StrictMode: held only twice, the second pair let the sources in after a second, F-new-f993-journey-race); a search a keystroke at the slowest
   });
   await page.reload();
   await page.locator(".home-today").waitFor();
@@ -958,7 +958,12 @@ journey("⌘K right after launch: a title typed and Enter before the sources are
   await page.keyboard.press("Enter");
   await page.waitForTimeout(300);
   const asked = await page.getByRole("complementary", { name: "Tutor" }).filter({ hasText: TESTING }).count();
-  await page.evaluate(() => ["ls", "search"].forEach((k) => (window as unknown as { __ORE_RELEASE: (k: string) => void }).__ORE_RELEASE(k)));
+  // The holds not used up go too, or a later read of the sources would wait for good.
+  await page.evaluate(() => {
+    const w = window as unknown as { __ORE_HOLD: Record<string, string[]>; __ORE_RELEASE: (k: string) => void };
+    w.__ORE_HOLD = {};
+    ["ls", "search"].forEach((k) => w.__ORE_RELEASE(k));
+  });
   if (asked) throw new Error("Enter asked the tutor about the title, before the sources were in");
   const palette = page.getByRole("dialog", { name: "Command palette" });
   if (!(await palette.count())) throw new Error("Enter closed the palette with nothing to open");
