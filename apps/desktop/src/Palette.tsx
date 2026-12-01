@@ -52,7 +52,7 @@ type Source = Pick<Item, "id" | "title" | "type" | "thumbnail">;
 const sourceLabel = (i: Source) => (
   <>
     <Thumb item={i} />
-    <span className="palette-title">{i.title}</span>
+    <span className="palette-title" dir="auto">{i.title}</span>
   </>
 );
 
@@ -248,7 +248,7 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
                         <GraduationCap size={12} />
                       </span>
                     )}
-                    <span className="palette-title">{c.title}</span>
+                    <span className="palette-title" dir="auto">{c.title}</span>
                   </>
                 ),
                 extra: <span className="sub course-of">course</span>,

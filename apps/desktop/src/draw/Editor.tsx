@@ -190,14 +190,17 @@ export default function Editor({ initial, files: initialFiles, name, history, no
   // Each step keeps the scene and what was selected, so undo brings a deleted box back selected and
   // a run of moves back on the shapes it moved (Excalidraw, Figma).
   const hist = useRef<{ past: Step[]; future: Step[] }>({ past: [], future: [] });
+  /** It held something when it opened, or its steps came from an earlier opening: a saved drawing, not a new one. */
+  const saved = useRef(initial.length > 0);
   useState(() => {
     const was = history ? histories.get(history) : undefined;
-    if (was && was.ids === idsOf(initial)) hist.current = { past: was.past, future: was.future };
+    if (was && was.ids === idsOf(initial)) (hist.current = { past: was.past, future: was.future }), (saved.current = true);
   });
-  // An empty drawing keeps none: a new one left empty leaves no file, and the next new one takes its name.
+  // A new drawing left empty keeps none: it leaves no file, and the next new one takes its name. A saved one he
+  // emptied keeps its steps, so opening it again can still bring its shapes back (real-use round 9).
   useEffect(() => () => {
     if (!history) return;
-    if (live.current.els.length) histories.set(history, { ...hist.current, ids: idsOf(live.current.els) });
+    if (live.current.els.length || saved.current) histories.set(history, { ...hist.current, ids: idsOf(live.current.els) });
     else histories.delete(history);
   }, [history]);
   const nudging = useRef<string | null>(null); // the selection a run of arrow-key nudges is moving, one undo step

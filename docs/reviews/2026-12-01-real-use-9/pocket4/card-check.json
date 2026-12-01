@@ -1,0 +1,14 @@
+[
+  {
+    "path": "/lib/cards/01M8RF42X4CG8G5BD41NYNV7FA.md",
+    "identicalToSeed": true,
+    "beforeFrontmatter": "\nid: 01M8RF42X4CG8G5BD41NYNV7FA\nkind: card\nitem: 01M8RF41RBPX370SNPEYAV1VVT\nskills:\n  - ai\ntopics: []\ncontent_type: fact\nstate: draft\ncreated: 2026-12-01T09:31:38.788Z\n",
+    "afterFrontmatter": "\nid: 01M8RF42X4CG8G5BD41NYNV7FA\nkind: card\nitem: 01M8RF41RBPX370SNPEYAV1VVT\nskills:\n  - ai\ntopics: []\ncontent_type: fact\nstate: draft\ncreated: 2026-12-01T09:31:38.788Z\n"
+  },
+  {
+    "path": "/lib/cards/01M8RF42X594THJRM68XW59Z2B.md",
+    "identicalToSeed": true,
+    "beforeFrontmatter": "\nid: 01M8RF42X594THJRM68XW59Z2B\nkind: card\nitem: 01M8RF41RBPX370SNPEYAV1VVT\nskills:\n  - ai\ntopics: []\ncontent_type: fact\nstate: draft\ncreated: 2026-12-01T09:31:38.789Z\n",
+    "afterFrontmatter": "\nid: 01M8RF42X594THJRM68XW59Z2B\nkind: card\nitem: 01M8RF41RBPX370SNPEYAV1VVT\nskills:\n  - ai\ntopics: []\ncontent_type: fact\nstate: draft\ncreated: 2026-12-01T09:31:38.789Z\n"
+  }
+]

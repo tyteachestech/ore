@@ -1,0 +1,2577 @@
+[
+  {
+    "day": 1,
+    "args": [
+      "review",
+      "01M8REP9PWJGJVQANGC35GXS3V",
+      "--rating=1",
+      "--confidence=1",
+      "--elapsed-ms=15709",
+      "--session=01M8S5BXQTWP9PK2H3BZQ5P8AE"
+    ],
+    "data": {
+      "card": "01M8REP9PWJGJVQANGC35GXS3V",
+      "ts": "2026-12-01T16:02:01.291Z",
+      "rating": 1,
+      "due_next": "2026-12-02T16:02:01.291Z",
+      "state_after": {
+        "due": "2026-12-02T16:02:01.291Z",
+        "stability": 0.19196593,
+        "difficulty": 8.80630447,
+        "elapsed_days": 123,
+        "scheduled_days": 1,
+        "reps": 2,
+        "lapses": 1,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-01T16:02:01.291Z"
+      },
+      "finishing": false,
+      "session": "01M8S5BXQTWP9PK2H3BZQ5P8AE"
+    }
+  },
+  {
+    "day": 1,
+    "args": [
+      "review",
+      "01M8REP9PQNSE0ZCSEBJM9JA0N",
+      "--rating=3",
+      "--confidence=1",
+      "--elapsed-ms=53",
+      "--session=01M8S5BXQTWP9PK2H3BZQ5P8AE"
+    ],
+    "data": {
+      "card": "01M8REP9PQNSE0ZCSEBJM9JA0N",
+      "ts": "2026-12-01T16:02:01.462Z",
+      "rating": 3,
+      "due_next": "2026-12-04T16:02:01.462Z",
+      "state_after": {
+        "due": "2026-12-04T16:02:01.462Z",
+        "stability": 4.12572292,
+        "difficulty": 6.40211507,
+        "elapsed_days": 17,
+        "scheduled_days": 3,
+        "reps": 2,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-01T16:02:01.462Z"
+      },
+      "finishing": false,
+      "session": "01M8S5BXQTWP9PK2H3BZQ5P8AE"
+    }
+  },
+  {
+    "day": 1,
+    "args": [
+      "review",
+      "01M8REP9PQNSE0ZCSEBJM9JA0M",
+      "--rating=3",
+      "--confidence=1",
+      "--elapsed-ms=15444",
+      "--session=01M8S5BXQTWP9PK2H3BZQ5P8AE"
+    ],
+    "data": {
+      "card": "01M8REP9PQNSE0ZCSEBJM9JA0M",
+      "ts": "2026-12-01T16:02:17.100Z",
+      "rating": 3,
+      "due_next": "2026-12-22T16:02:17.100Z",
+      "state_after": {
+        "due": "2026-12-22T16:02:17.100Z",
+        "stability": 28.96403726,
+        "difficulty": 5.10228691,
+        "elapsed_days": 350,
+        "scheduled_days": 21,
+        "reps": 2,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-01T16:02:17.100Z"
+      },
+      "finishing": false,
+      "session": "01M8S5BXQTWP9PK2H3BZQ5P8AE"
+    }
+  },
+  {
+    "day": 1,
+    "args": [
+      "session",
+      "end",
+      "01M8S5BXQTWP9PK2H3BZQ5P8AE"
+    ],
+    "data": {
+      "id": "01M8S5BXQTWP9PK2H3BZQ5P8AE",
+      "ts": "2026-12-01T16:02:28.512Z",
+      "reviews": 3,
+      "kept": 2,
+      "missed": [
+        {
+          "card": "01M8REP9PWJGJVQANGC35GXS3V",
+          "question": "Why does it matter: designing exercises?",
+          "answer": "Most people get designing exercises wrong because they start from the definition instead of an example."
+        }
+      ]
+    }
+  },
+  {
+    "day": 1,
+    "args": [
+      "today"
+    ],
+    "data": {
+      "active_ms": 31206,
+      "goal_ms": 600000,
+      "due": 160,
+      "new_today": 0
+    }
+  },
+  {
+    "day": 1,
+    "args": [
+      "due",
+      "--all"
+    ],
+    "data": {
+      "total": 222,
+      "rated": [
+        {
+          "id": "01M8REP9PR0V1X3X4NNK8S4FG0",
+          "due": "2026-07-10T14:15:04.927Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9PWJGJVQANGC35GXS3V",
+          "due": "2026-12-02T16:02:01.291Z",
+          "relearn": true
+        },
+        {
+          "id": "01M8REP9PV650H7MZHVXPPWA80",
+          "due": "2026-07-14T10:22:11.729Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9PXP8X1SXK7EJTS9RSM",
+          "due": "2026-06-18T07:02:22.022Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9PGZ3E3393PERRV6YA3",
+          "due": "2026-04-12T21:15:57.833Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9PPZ0WB8DSNFTQYG528",
+          "due": null,
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9PGZ3E3393PERRV6YA4",
+          "due": "2026-10-29T23:17:39.031Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9PFEWWQE0F8PY54MHEA",
+          "due": "2026-06-28T04:15:39.187Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9PJ0NQ9NMMPRKCVGF93",
+          "due": "2026-04-06T04:54:45.272Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9PMDF8GVT1PZNHRH7HX",
+          "due": "2026-09-18T09:11:09.074Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8S5CNBCF7APJ8REQWWW6R2R",
+          "due": null,
+          "relearn": false
+        },
+        {
+          "id": "01M8S5CNBCF7APJ8REQWWW6R2S",
+          "due": null,
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9PR0V1X3X4NNK8S4FFZ",
+          "due": "2026-07-22T10:05:44.628Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9QFV4E6TT3X9DMSF4BS",
+          "due": "2026-09-14T03:29:49.017Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9QFV4E6TT3X9DMSF4BT",
+          "due": null,
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9QGF6Z6H35W14C39T6K",
+          "due": null,
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9QBNFSC8086QXTTCSJP",
+          "due": "2026-04-03T10:25:26.279Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9QGF6Z6H35W14C39T6N",
+          "due": "2026-07-30T13:43:28.467Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9QGF6Z6H35W14C39T6P",
+          "due": null,
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9PMDF8GVT1PZNHRH7HZ",
+          "due": "2026-10-19T18:52:46.654Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9QFV4E6TT3X9DMSF4BV",
+          "due": "2026-11-21T11:44:57.257Z",
+          "relearn": false
+        }
+      ]
+    }
+  },
+  {
+    "day": 1,
+    "args": [
+      "today"
+    ],
+    "data": {
+      "active_ms": 31206,
+      "goal_ms": 600000,
+      "due": 160,
+      "new_today": 0
+    }
+  },
+  {
+    "day": 1,
+    "args": [
+      "due"
+    ],
+    "data": {
+      "total": 160,
+      "rated": [
+        {
+          "id": "01M8REP9PR0V1X3X4NNK8S4FG0",
+          "due": "2026-07-10T14:15:04.927Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9PWJGJVQANGC35GXS3V",
+          "due": "2026-12-02T16:02:01.291Z",
+          "relearn": true
+        },
+        {
+          "id": "01M8REP9PV650H7MZHVXPPWA80",
+          "due": "2026-07-14T10:22:11.729Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9PXP8X1SXK7EJTS9RSM",
+          "due": "2026-06-18T07:02:22.022Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9PGZ3E3393PERRV6YA3",
+          "due": "2026-04-12T21:15:57.833Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9PGZ3E3393PERRV6YA4",
+          "due": "2026-10-29T23:17:39.031Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9PFEWWQE0F8PY54MHEA",
+          "due": "2026-06-28T04:15:39.187Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9PJ0NQ9NMMPRKCVGF93",
+          "due": "2026-04-06T04:54:45.272Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9PMDF8GVT1PZNHRH7HX",
+          "due": "2026-09-18T09:11:09.074Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9PR0V1X3X4NNK8S4FFZ",
+          "due": "2026-07-22T10:05:44.628Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9QFV4E6TT3X9DMSF4BS",
+          "due": "2026-09-14T03:29:49.017Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9QBNFSC8086QXTTCSJP",
+          "due": "2026-04-03T10:25:26.279Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9QGF6Z6H35W14C39T6N",
+          "due": "2026-07-30T13:43:28.467Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9PMDF8GVT1PZNHRH7HZ",
+          "due": "2026-10-19T18:52:46.654Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9QFV4E6TT3X9DMSF4BV",
+          "due": "2026-11-21T11:44:57.257Z",
+          "relearn": false
+        }
+      ]
+    }
+  },
+  {
+    "day": 1,
+    "args": [
+      "today"
+    ],
+    "data": {
+      "active_ms": 31206,
+      "goal_ms": 600000,
+      "due": 160,
+      "new_today": 0
+    }
+  },
+  {
+    "day": 1,
+    "args": [
+      "today"
+    ],
+    "data": {
+      "active_ms": 31206,
+      "goal_ms": 600000,
+      "due": 160,
+      "new_today": 0
+    }
+  },
+  {
+    "day": 1,
+    "args": [
+      "today"
+    ],
+    "data": {
+      "active_ms": 31206,
+      "goal_ms": 600000,
+      "due": 160,
+      "new_today": 0
+    }
+  },
+  {
+    "day": 1,
+    "args": [
+      "today"
+    ],
+    "data": {
+      "active_ms": 31206,
+      "goal_ms": 600000,
+      "due": 160,
+      "new_today": 0
+    }
+  },
+  {
+    "day": 1,
+    "args": [
+      "due",
+      "--start"
+    ],
+    "data": {
+      "total": 160,
+      "rated": [
+        {
+          "id": "01M8REP9PJ0NQ9NMMPRKCVGF93",
+          "due": "2026-04-06T04:54:45.272Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9PWJGJVQANGC35GXS3V",
+          "due": "2026-12-02T16:02:01.291Z",
+          "relearn": true
+        },
+        {
+          "id": "01M8REP9PR0V1X3X4NNK8S4FG0",
+          "due": "2026-07-10T14:15:04.927Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9PXP8X1SXK7EJTS9RSM",
+          "due": "2026-06-18T07:02:22.022Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9PV650H7MZHVXPPWA80",
+          "due": "2026-07-14T10:22:11.729Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9PGZ3E3393PERRV6YA3",
+          "due": "2026-04-12T21:15:57.833Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9PFEWWQE0F8PY54MHEA",
+          "due": "2026-06-28T04:15:39.187Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9PGZ3E3393PERRV6YA4",
+          "due": "2026-10-29T23:17:39.031Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9PMDF8GVT1PZNHRH7HX",
+          "due": "2026-09-18T09:11:09.074Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9PR0V1X3X4NNK8S4FFZ",
+          "due": "2026-07-22T10:05:44.628Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9QFV4E6TT3X9DMSF4BS",
+          "due": "2026-09-14T03:29:49.017Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9QBNFSC8086QXTTCSJP",
+          "due": "2026-04-03T10:25:26.279Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9QGF6Z6H35W14C39T6N",
+          "due": "2026-07-30T13:43:28.467Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9PMDF8GVT1PZNHRH7HZ",
+          "due": "2026-10-19T18:52:46.654Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9QFV4E6TT3X9DMSF4BV",
+          "due": "2026-11-21T11:44:57.257Z",
+          "relearn": false
+        }
+      ]
+    }
+  },
+  {
+    "day": 1,
+    "args": [
+      "review",
+      "01M8REP9PJ0NQ9NMMPRKCVGF93",
+      "--rating=3",
+      "--confidence=1",
+      "--elapsed-ms=53327",
+      "--session=01M8SPGGE9Q0VXZ8F4PTZ40XJW"
+    ],
+    "data": {
+      "card": "01M8REP9PJ0NQ9NMMPRKCVGF93",
+      "ts": "2026-12-01T21:00:54.199Z",
+      "rating": 3,
+      "due_next": "2027-01-14T21:00:54.199Z",
+      "state_after": {
+        "due": "2027-01-14T21:00:54.199Z",
+        "stability": 60.47552234,
+        "difficulty": 2.11121424,
+        "elapsed_days": 241,
+        "scheduled_days": 44,
+        "reps": 2,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-01T21:00:54.199Z"
+      },
+      "finishing": false,
+      "session": "01M8SPGGE9Q0VXZ8F4PTZ40XJW"
+    }
+  },
+  {
+    "day": 1,
+    "args": [
+      "session",
+      "end",
+      "01M8SPGGE9Q0VXZ8F4PTZ40XJW"
+    ],
+    "data": {
+      "id": "01M8SPGGE9Q0VXZ8F4PTZ40XJW",
+      "ts": "2026-12-01T21:00:54.559Z",
+      "reviews": 1,
+      "kept": 1,
+      "missed": []
+    }
+  },
+  {
+    "day": 1,
+    "args": [
+      "today"
+    ],
+    "data": {
+      "active_ms": 84533,
+      "goal_ms": 600000,
+      "due": 159,
+      "new_today": 0
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "review",
+      "01M8REP9PR0V1X3X4NNK8S4FG0",
+      "--rating=1",
+      "--confidence=2",
+      "--answer=Sleep helps consolidate what I learned.",
+      "--ai-rating=1",
+      "--ai-by=codex gpt-6.2-sol grade@4",
+      "--elapsed-ms=103129",
+      "--session=01M8VQQX6FK5MYZQQV8QE9AQ4H"
+    ],
+    "data": {
+      "card": "01M8REP9PR0V1X3X4NNK8S4FG0",
+      "ts": "2026-12-02T16:01:32.583Z",
+      "rating": 1,
+      "due_next": "2026-12-03T16:01:32.583Z",
+      "state_after": {
+        "due": "2026-12-03T16:01:32.583Z",
+        "stability": 0.39941534,
+        "difficulty": 9.93993338,
+        "elapsed_days": 146,
+        "scheduled_days": 1,
+        "reps": 8,
+        "lapses": 4,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-02T16:01:32.583Z"
+      },
+      "finishing": false,
+      "session": "01M8VQQX6FK5MYZQQV8QE9AQ4H"
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "session",
+      "end",
+      "01M8VQQX6FK5MYZQQV8QE9AQ4H"
+    ],
+    "data": {
+      "id": "01M8VQQX6FK5MYZQQV8QE9AQ4H",
+      "ts": "2026-12-02T16:01:32.911Z",
+      "reviews": 1,
+      "kept": 0,
+      "missed": [
+        {
+          "card": "01M8REP9PR0V1X3X4NNK8S4FG0",
+          "question": "What is the key idea behind sleep and memory?",
+          "answer": "The simplest version is often good enough, and complexity should be earned."
+        }
+      ]
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "today"
+    ],
+    "data": {
+      "active_ms": 103129,
+      "goal_ms": 600000,
+      "due": 168,
+      "new_today": 0
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "due"
+    ],
+    "data": {
+      "total": 168,
+      "rated": [
+        {
+          "id": "01M8REP9PV650H7MZHVXPPWA80",
+          "due": "2026-07-14T10:22:11.729Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9PXP8X1SXK7EJTS9RSM",
+          "due": "2026-06-18T07:02:22.022Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9PGZ3E3393PERRV6YA3",
+          "due": "2026-04-12T21:15:57.833Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9PR0V1X3X4NNK8S4FG0",
+          "due": "2026-12-03T16:01:32.583Z",
+          "relearn": true
+        },
+        {
+          "id": "01M8REP9PGZ3E3393PERRV6YA4",
+          "due": "2026-10-29T23:17:39.031Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9PPZ0WB8DSNFTQYG528",
+          "due": null,
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9PFEWWQE0F8PY54MHEA",
+          "due": "2026-06-28T04:15:39.187Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9PMDF8GVT1PZNHRH7HX",
+          "due": "2026-09-18T09:11:09.074Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9PR0V1X3X4NNK8S4FFZ",
+          "due": "2026-07-22T10:05:44.628Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8S5CNBCF7APJ8REQWWW6R2R",
+          "due": null,
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9QFV4E6TT3X9DMSF4BS",
+          "due": "2026-09-14T03:29:49.017Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9QBNFSC8086QXTTCSJP",
+          "due": "2026-04-03T10:25:26.279Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9QGF6Z6H35W14C39T6N",
+          "due": "2026-07-30T13:43:28.467Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9PMDF8GVT1PZNHRH7HZ",
+          "due": "2026-10-19T18:52:46.654Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9QFV4E6TT3X9DMSF4BV",
+          "due": "2026-11-21T11:44:57.257Z",
+          "relearn": false
+        }
+      ]
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "review",
+      "01M8REP9PV650H7MZHVXPPWA80",
+      "--rating=2",
+      "--confidence=1",
+      "--elapsed-ms=17445",
+      "--session=01M8VQTR0Q6ZPFD5T6Z0D7KKX4"
+    ],
+    "data": {
+      "card": "01M8REP9PV650H7MZHVXPPWA80",
+      "ts": "2026-12-02T16:01:51.021Z",
+      "rating": 2,
+      "due_next": "2026-12-07T16:01:51.021Z",
+      "state_after": {
+        "due": "2026-12-07T16:01:51.021Z",
+        "stability": 6.29820252,
+        "difficulty": 8.25557787,
+        "elapsed_days": 142,
+        "scheduled_days": 5,
+        "reps": 3,
+        "lapses": 1,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-02T16:01:51.021Z"
+      },
+      "finishing": false,
+      "session": "01M8VQTR0Q6ZPFD5T6Z0D7KKX4"
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "review",
+      "01M8REP9PXP8X1SXK7EJTS9RSM",
+      "--rating=3",
+      "--confidence=1",
+      "--elapsed-ms=21",
+      "--session=01M8VQTR0Q6ZPFD5T6Z0D7KKX4"
+    ],
+    "data": {
+      "card": "01M8REP9PXP8X1SXK7EJTS9RSM",
+      "ts": "2026-12-02T16:01:51.287Z",
+      "rating": 3,
+      "due_next": "2026-12-09T16:01:51.287Z",
+      "state_after": {
+        "due": "2026-12-09T16:01:51.287Z",
+        "stability": 9.22881622,
+        "difficulty": 9.82973044,
+        "elapsed_days": 169,
+        "scheduled_days": 7,
+        "reps": 8,
+        "lapses": 3,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-02T16:01:51.287Z"
+      },
+      "finishing": false,
+      "session": "01M8VQTR0Q6ZPFD5T6Z0D7KKX4"
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "review",
+      "01M8REP9PGZ3E3393PERRV6YA3",
+      "--rating=3",
+      "--confidence=1",
+      "--elapsed-ms=31",
+      "--session=01M8VQTR0Q6ZPFD5T6Z0D7KKX4"
+    ],
+    "data": {
+      "card": "01M8REP9PGZ3E3393PERRV6YA3",
+      "ts": "2026-12-02T16:01:51.499Z",
+      "rating": 3,
+      "due_next": "2026-12-22T16:01:51.499Z",
+      "state_after": {
+        "due": "2026-12-22T16:01:51.499Z",
+        "stability": 27.38767735,
+        "difficulty": 5.10228691,
+        "elapsed_days": 235,
+        "scheduled_days": 20,
+        "reps": 2,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-02T16:01:51.499Z"
+      },
+      "finishing": false,
+      "session": "01M8VQTR0Q6ZPFD5T6Z0D7KKX4"
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "review",
+      "01M8REP9PR0V1X3X4NNK8S4FG0",
+      "--rating=2",
+      "--confidence=1",
+      "--elapsed-ms=5972",
+      "--session=01M8VQTR0Q6ZPFD5T6Z0D7KKX4"
+    ],
+    "data": {
+      "card": "01M8REP9PR0V1X3X4NNK8S4FG0",
+      "ts": "2026-12-02T16:01:57.640Z",
+      "rating": 2,
+      "due_next": "2026-12-03T16:01:57.640Z",
+      "state_after": {
+        "due": "2026-12-03T16:01:57.640Z",
+        "stability": 0.39941534,
+        "difficulty": 9.94535334,
+        "elapsed_days": 0,
+        "scheduled_days": 1,
+        "reps": 9,
+        "lapses": 4,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-02T16:01:57.640Z"
+      },
+      "finishing": false,
+      "session": "01M8VQTR0Q6ZPFD5T6Z0D7KKX4"
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "review",
+      "01M8REP9PGZ3E3393PERRV6YA4",
+      "--rating=2",
+      "--confidence=1",
+      "--elapsed-ms=199203",
+      "--session=01M8VQTR0Q6ZPFD5T6Z0D7KKX4"
+    ],
+    "data": {
+      "card": "01M8REP9PGZ3E3393PERRV6YA4",
+      "ts": "2026-12-02T16:05:16.995Z",
+      "rating": 2,
+      "due_next": "2026-12-04T16:05:16.995Z",
+      "state_after": {
+        "due": "2026-12-04T16:05:16.995Z",
+        "stability": 2.88052361,
+        "difficulty": 7.60420977,
+        "elapsed_days": 35,
+        "scheduled_days": 2,
+        "reps": 2,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-02T16:05:16.995Z"
+      },
+      "finishing": false,
+      "session": "01M8VQTR0Q6ZPFD5T6Z0D7KKX4"
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "review",
+      "01M8REP9PPZ0WB8DSNFTQYG528",
+      "--rating=2",
+      "--confidence=1",
+      "--elapsed-ms=180027",
+      "--session=01M8VQTR0Q6ZPFD5T6Z0D7KKX4"
+    ],
+    "data": {
+      "card": "01M8REP9PPZ0WB8DSNFTQYG528",
+      "ts": "2026-12-02T16:08:17.238Z",
+      "rating": 2,
+      "due_next": "2026-12-03T16:08:17.238Z",
+      "state_after": {
+        "due": "2026-12-03T16:08:17.238Z",
+        "stability": 1.2931,
+        "difficulty": 5.11217071,
+        "elapsed_days": 0,
+        "scheduled_days": 1,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-02T16:08:17.238Z"
+      },
+      "finishing": true,
+      "session": "01M8VQTR0Q6ZPFD5T6Z0D7KKX4"
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "review",
+      "01M8REP9PFEWWQE0F8PY54MHEA",
+      "--rating=2",
+      "--confidence=1",
+      "--elapsed-ms=180040",
+      "--session=01M8VQTR0Q6ZPFD5T6Z0D7KKX4"
+    ],
+    "data": {
+      "card": "01M8REP9PFEWWQE0F8PY54MHEA",
+      "ts": "2026-12-02T16:11:17.446Z",
+      "rating": 2,
+      "due_next": "2026-12-09T16:11:17.446Z",
+      "state_after": {
+        "due": "2026-12-09T16:11:17.446Z",
+        "stability": 9.07209252,
+        "difficulty": 9.4483374,
+        "elapsed_days": 159,
+        "scheduled_days": 7,
+        "reps": 6,
+        "lapses": 1,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-02T16:11:17.446Z"
+      },
+      "finishing": false,
+      "session": "01M8VQTR0Q6ZPFD5T6Z0D7KKX4"
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "session",
+      "end",
+      "01M8VQTR0Q6ZPFD5T6Z0D7KKX4"
+    ],
+    "data": {
+      "id": "01M8VQTR0Q6ZPFD5T6Z0D7KKX4",
+      "ts": "2026-12-02T16:11:17.546Z",
+      "reviews": 7,
+      "kept": 7,
+      "missed": []
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "today"
+    ],
+    "data": {
+      "active_ms": 666598,
+      "goal_ms": 600000,
+      "due": 162,
+      "new_today": 1
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "today"
+    ],
+    "data": {
+      "active_ms": 666598,
+      "goal_ms": 600000,
+      "due": 162,
+      "new_today": 1
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "today"
+    ],
+    "data": {
+      "active_ms": 666598,
+      "goal_ms": 600000,
+      "due": 162,
+      "new_today": 1
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "due",
+      "--start",
+      "--skill=piano"
+    ],
+    "data": {
+      "total": 7,
+      "rated": [
+        {
+          "id": "01M8REP9PMDF8GVT1PZNHRH7HZ",
+          "due": "2026-10-19T18:52:46.654Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9QFV4E6TT3X9DMSF4BS",
+          "due": "2026-09-14T03:29:49.017Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9QGF6Z6H35W14C39T6N",
+          "due": "2026-07-30T13:43:28.467Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9QFV4E6TT3X9DMSF4BV",
+          "due": "2026-11-21T11:44:57.257Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9QFV4E6TT3X9DMSF4BT",
+          "due": null,
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9QGF6Z6H35W14C39T6K",
+          "due": null,
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9QGF6Z6H35W14C39T6P",
+          "due": null,
+          "relearn": false
+        }
+      ]
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "review",
+      "01M8REP9QFV4E6TT3X9DMSF4BS",
+      "--rating=3",
+      "--confidence=1",
+      "--elapsed-ms=41",
+      "--session=01M8W8X80JGQS23SN0RVG4YW4K"
+    ],
+    "data": {
+      "card": "01M8REP9QFV4E6TT3X9DMSF4BS",
+      "ts": "2026-12-02T21:00:14.585Z",
+      "rating": 3,
+      "due_next": "2026-12-19T21:00:14.585Z",
+      "state_after": {
+        "due": "2026-12-19T21:00:14.585Z",
+        "stability": 5.20744327,
+        "difficulty": 6.40211507,
+        "elapsed_days": 80,
+        "scheduled_days": 17,
+        "reps": 2,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-02T21:00:14.585Z"
+      },
+      "finishing": false,
+      "session": "01M8W8X80JGQS23SN0RVG4YW4K"
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "review",
+      "01M8REP9QGF6Z6H35W14C39T6N",
+      "--rating=3",
+      "--confidence=1",
+      "--elapsed-ms=53",
+      "--session=01M8W8X80JGQS23SN0RVG4YW4K"
+    ],
+    "data": {
+      "card": "01M8REP9QGF6Z6H35W14C39T6N",
+      "ts": "2026-12-02T21:00:14.807Z",
+      "rating": 3,
+      "due_next": "2027-05-31T21:00:14.807Z",
+      "state_after": {
+        "due": "2027-05-31T21:00:14.807Z",
+        "stability": 54.17714129,
+        "difficulty": 2.11121424,
+        "elapsed_days": 133,
+        "scheduled_days": 180,
+        "reps": 2,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-02T21:00:14.807Z"
+      },
+      "finishing": false,
+      "session": "01M8W8X80JGQS23SN0RVG4YW4K"
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "review",
+      "01M8REP9QFV4E6TT3X9DMSF4BV",
+      "--rating=3",
+      "--confidence=1",
+      "--elapsed-ms=50",
+      "--session=01M8W8X80JGQS23SN0RVG4YW4K"
+    ],
+    "data": {
+      "card": "01M8REP9QFV4E6TT3X9DMSF4BV",
+      "ts": "2026-12-02T21:00:15.063Z",
+      "rating": 3,
+      "due_next": "2026-12-20T21:00:15.063Z",
+      "state_after": {
+        "due": "2026-12-20T21:00:15.063Z",
+        "stability": 5.45165756,
+        "difficulty": 9.57913867,
+        "elapsed_days": 16,
+        "scheduled_days": 18,
+        "reps": 8,
+        "lapses": 2,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-02T21:00:15.063Z"
+      },
+      "finishing": false,
+      "session": "01M8W8X80JGQS23SN0RVG4YW4K"
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "review",
+      "01M8REP9QFV4E6TT3X9DMSF4BT",
+      "--rating=3",
+      "--confidence=1",
+      "--elapsed-ms=50",
+      "--session=01M8W8X80JGQS23SN0RVG4YW4K"
+    ],
+    "data": {
+      "card": "01M8REP9QFV4E6TT3X9DMSF4BT",
+      "ts": "2026-12-02T21:00:15.321Z",
+      "rating": 3,
+      "due_next": "2026-12-10T21:00:15.321Z",
+      "state_after": {
+        "due": "2026-12-10T21:00:15.321Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 8,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-02T21:00:15.321Z"
+      },
+      "finishing": true,
+      "session": "01M8W8X80JGQS23SN0RVG4YW4K"
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "review",
+      "01M8REP9QGF6Z6H35W14C39T6K",
+      "--rating=3",
+      "--confidence=1",
+      "--elapsed-ms=66",
+      "--session=01M8W8X80JGQS23SN0RVG4YW4K"
+    ],
+    "data": {
+      "card": "01M8REP9QGF6Z6H35W14C39T6K",
+      "ts": "2026-12-02T21:00:15.563Z",
+      "rating": 3,
+      "due_next": "2026-12-10T21:00:15.563Z",
+      "state_after": {
+        "due": "2026-12-10T21:00:15.563Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 8,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-02T21:00:15.563Z"
+      },
+      "finishing": true,
+      "session": "01M8W8X80JGQS23SN0RVG4YW4K"
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "review",
+      "01M8REP9QGF6Z6H35W14C39T6P",
+      "--rating=3",
+      "--confidence=1",
+      "--elapsed-ms=41",
+      "--session=01M8W8X80JGQS23SN0RVG4YW4K"
+    ],
+    "data": {
+      "card": "01M8REP9QGF6Z6H35W14C39T6P",
+      "ts": "2026-12-02T21:00:15.875Z",
+      "rating": 3,
+      "due_next": "2026-12-10T21:00:15.875Z",
+      "state_after": {
+        "due": "2026-12-10T21:00:15.875Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 8,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-02T21:00:15.875Z"
+      },
+      "finishing": true,
+      "session": "01M8W8X80JGQS23SN0RVG4YW4K"
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "session",
+      "end",
+      "01M8W8X80JGQS23SN0RVG4YW4K"
+    ],
+    "data": {
+      "id": "01M8W8X80JGQS23SN0RVG4YW4K",
+      "ts": "2026-12-02T21:01:23.072Z",
+      "reviews": 6,
+      "kept": 6,
+      "missed": []
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "today"
+    ],
+    "data": {
+      "active_ms": 666899,
+      "goal_ms": 600000,
+      "due": 156,
+      "new_today": 4
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "today"
+    ],
+    "data": {
+      "active_ms": 666899,
+      "goal_ms": 600000,
+      "due": 156,
+      "new_today": 4
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "today"
+    ],
+    "data": {
+      "active_ms": 666899,
+      "goal_ms": 600000,
+      "due": 156,
+      "new_today": 4
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "today"
+    ],
+    "data": {
+      "active_ms": 666899,
+      "goal_ms": 600000,
+      "due": 156,
+      "new_today": 4
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "due",
+      "--start",
+      "--skill=piano"
+    ],
+    "data": {
+      "total": 1,
+      "rated": [
+        {
+          "id": "01M8REP9PMDF8GVT1PZNHRH7HZ",
+          "due": "2026-10-19T18:52:46.654Z",
+          "relearn": false
+        }
+      ]
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "today"
+    ],
+    "data": {
+      "active_ms": 666899,
+      "goal_ms": 600000,
+      "due": 156,
+      "new_today": 4
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "today"
+    ],
+    "data": {
+      "active_ms": 666899,
+      "goal_ms": 600000,
+      "due": 156,
+      "new_today": 4
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "due",
+      "--start",
+      "--skill=piano"
+    ],
+    "data": {
+      "total": 1,
+      "rated": [
+        {
+          "id": "01M8REP9PMDF8GVT1PZNHRH7HZ",
+          "due": "2026-10-19T18:52:46.654Z",
+          "relearn": false
+        }
+      ]
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "review",
+      "01M8REP9PMDF8GVT1PZNHRH7HZ",
+      "--rating=3",
+      "--confidence=1",
+      "--answer=Minor third",
+      "--elapsed-ms=98908",
+      "--session=01M8W92CZ2D7DX5KA9T965XXE2"
+    ],
+    "data": {
+      "card": "01M8REP9PMDF8GVT1PZNHRH7HZ",
+      "ts": "2026-12-02T21:03:13.323Z",
+      "rating": 3,
+      "due_next": "2027-03-15T21:03:13.323Z",
+      "state_after": {
+        "due": "2027-03-15T21:03:13.323Z",
+        "stability": 140.22846122,
+        "difficulty": 7.54245421,
+        "elapsed_days": 91,
+        "scheduled_days": 103,
+        "reps": 7,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-02T21:03:13.323Z"
+      },
+      "finishing": false,
+      "session": "01M8W92CZ2D7DX5KA9T965XXE2"
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "session",
+      "end",
+      "01M8W92CZ2D7DX5KA9T965XXE2"
+    ],
+    "data": {
+      "id": "01M8W92CZ2D7DX5KA9T965XXE2",
+      "ts": "2026-12-02T21:03:13.553Z",
+      "reviews": 1,
+      "kept": 1,
+      "missed": []
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "today"
+    ],
+    "data": {
+      "active_ms": 765807,
+      "goal_ms": 600000,
+      "due": 155,
+      "new_today": 4
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "review",
+      "01M8REP9PMDF8GVT1PZNHRH7HZ",
+      "--undo=2026-12-02T21:03:13.323Z"
+    ],
+    "data": {
+      "card": "01M8REP9PMDF8GVT1PZNHRH7HZ",
+      "undone": "2026-12-02T21:03:13.323Z"
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "session",
+      "end",
+      "01M8W92CZ2D7DX5KA9T965XXE2"
+    ],
+    "data": {
+      "id": "01M8W92CZ2D7DX5KA9T965XXE2",
+      "ts": "2026-12-02T21:03:30.100Z",
+      "reviews": 0,
+      "kept": 0,
+      "missed": []
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "today"
+    ],
+    "data": {
+      "active_ms": 666899,
+      "goal_ms": 600000,
+      "due": 156,
+      "new_today": 4
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "today"
+    ],
+    "data": {
+      "active_ms": 666899,
+      "goal_ms": 600000,
+      "due": 156,
+      "new_today": 4
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "today"
+    ],
+    "data": {
+      "active_ms": 666899,
+      "goal_ms": 600000,
+      "due": 156,
+      "new_today": 4
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "due",
+      "--start"
+    ],
+    "data": {
+      "total": 156,
+      "rated": [
+        {
+          "id": "01M8REP9PMDF8GVT1PZNHRH7HX",
+          "due": "2026-09-18T09:11:09.074Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9PR0V1X3X4NNK8S4FFZ",
+          "due": "2026-07-22T10:05:44.628Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9PWJGJVQANGC35GXS3V",
+          "due": "2026-12-02T16:02:01.291Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9QBNFSC8086QXTTCSJP",
+          "due": "2026-04-03T10:25:26.279Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9PMDF8GVT1PZNHRH7HZ",
+          "due": "2026-10-19T18:52:46.654Z",
+          "relearn": false
+        }
+      ]
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "session",
+      "end",
+      "01M8W93MWDH2K7M2G3VPV5N57X"
+    ],
+    "data": {
+      "id": "01M8W93MWDH2K7M2G3VPV5N57X",
+      "ts": "2026-12-02T21:04:51.354Z",
+      "reviews": 0,
+      "kept": 0,
+      "missed": []
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "today"
+    ],
+    "data": {
+      "active_ms": 666899,
+      "goal_ms": 600000,
+      "due": 156,
+      "new_today": 4
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "today"
+    ],
+    "data": {
+      "active_ms": 666899,
+      "goal_ms": 600000,
+      "due": 156,
+      "new_today": 4
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "today"
+    ],
+    "data": {
+      "active_ms": 666899,
+      "goal_ms": 600000,
+      "due": 156,
+      "new_today": 4
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "due",
+      "--start",
+      "--skill=piano"
+    ],
+    "data": {
+      "total": 1,
+      "rated": [
+        {
+          "id": "01M8REP9PMDF8GVT1PZNHRH7HZ",
+          "due": "2026-10-19T18:52:46.654Z",
+          "relearn": false
+        }
+      ]
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "review",
+      "01M8REP9PMDF8GVT1PZNHRH7HZ",
+      "--rating=2",
+      "--confidence=2",
+      "--answer=Major third",
+      "--ai-rating=1",
+      "--ai-by=codex gpt-6.2-sol grade@4",
+      "--elapsed-ms=55095",
+      "--retried",
+      "--session=01M8W9648Z162Q51HR246CK0KE"
+    ],
+    "data": {
+      "card": "01M8REP9PMDF8GVT1PZNHRH7HZ",
+      "ts": "2026-12-02T21:05:47.650Z",
+      "rating": 2,
+      "due_next": "2027-02-21T21:05:47.650Z",
+      "state_after": {
+        "due": "2027-02-21T21:05:47.650Z",
+        "stability": 110.04630715,
+        "difficulty": 8.36197779,
+        "elapsed_days": 91,
+        "scheduled_days": 81,
+        "reps": 7,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-02T21:05:47.650Z"
+      },
+      "finishing": false,
+      "session": "01M8W9648Z162Q51HR246CK0KE"
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "session",
+      "end",
+      "01M8W9648Z162Q51HR246CK0KE"
+    ],
+    "data": {
+      "id": "01M8W9648Z162Q51HR246CK0KE",
+      "ts": "2026-12-02T21:05:47.860Z",
+      "reviews": 1,
+      "kept": 1,
+      "missed": []
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "today"
+    ],
+    "data": {
+      "active_ms": 721994,
+      "goal_ms": 600000,
+      "due": 155,
+      "new_today": 4
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "today"
+    ],
+    "data": {
+      "active_ms": 721994,
+      "goal_ms": 600000,
+      "due": 155,
+      "new_today": 4
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "today"
+    ],
+    "data": {
+      "active_ms": 721994,
+      "goal_ms": 600000,
+      "due": 155,
+      "new_today": 4
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "today"
+    ],
+    "data": {
+      "active_ms": 721994,
+      "goal_ms": 600000,
+      "due": 155,
+      "new_today": 4
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "due",
+      "--start"
+    ],
+    "data": {
+      "total": 155,
+      "rated": [
+        {
+          "id": "01M8REP9PMDF8GVT1PZNHRH7HX",
+          "due": "2026-09-18T09:11:09.074Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9PR0V1X3X4NNK8S4FFZ",
+          "due": "2026-07-22T10:05:44.628Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9PWJGJVQANGC35GXS3V",
+          "due": "2026-12-02T16:02:01.291Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9QBNFSC8086QXTTCSJP",
+          "due": "2026-04-03T10:25:26.279Z",
+          "relearn": false
+        }
+      ]
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "session",
+      "end",
+      "01M8W97VSW1HZM5D951PGE3E6R"
+    ],
+    "data": {
+      "id": "01M8W97VSW1HZM5D951PGE3E6R",
+      "ts": "2026-12-02T21:06:07.387Z",
+      "reviews": 0,
+      "kept": 0,
+      "missed": []
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "today"
+    ],
+    "data": {
+      "active_ms": 721994,
+      "goal_ms": 600000,
+      "due": 155,
+      "new_today": 4
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "today"
+    ],
+    "data": {
+      "active_ms": 721994,
+      "goal_ms": 600000,
+      "due": 155,
+      "new_today": 4
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "today"
+    ],
+    "data": {
+      "active_ms": 721994,
+      "goal_ms": 600000,
+      "due": 155,
+      "new_today": 4
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "due",
+      "--start",
+      "--skill=piano"
+    ],
+    "data": {
+      "total": 0,
+      "rated": []
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "session",
+      "end",
+      "01M8W98P1K48D8G7WZ81MS71EH"
+    ],
+    "data": {
+      "id": "01M8W98P1K48D8G7WZ81MS71EH",
+      "ts": "2026-12-02T21:06:16.137Z",
+      "reviews": 0,
+      "kept": 0,
+      "missed": []
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "today"
+    ],
+    "data": {
+      "active_ms": 721994,
+      "goal_ms": 600000,
+      "due": 155,
+      "new_today": 4
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "today"
+    ],
+    "data": {
+      "active_ms": 721994,
+      "goal_ms": 600000,
+      "due": 155,
+      "new_today": 4
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "today"
+    ],
+    "data": {
+      "active_ms": 721994,
+      "goal_ms": 600000,
+      "due": 155,
+      "new_today": 4
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "due",
+      "--start",
+      "--skill=piano"
+    ],
+    "data": {
+      "total": 0,
+      "rated": []
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "session",
+      "end",
+      "01M8W99P1F89WHHK3Y31WCET6E"
+    ],
+    "data": {
+      "id": "01M8W99P1F89WHHK3Y31WCET6E",
+      "ts": "2026-12-02T21:06:48.911Z",
+      "reviews": 0,
+      "kept": 0,
+      "missed": []
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "today"
+    ],
+    "data": {
+      "active_ms": 721994,
+      "goal_ms": 600000,
+      "due": 155,
+      "new_today": 4
+    }
+  },
+  {
+    "day": 2,
+    "args": [
+      "today"
+    ],
+    "data": {
+      "active_ms": 721994,
+      "goal_ms": 600000,
+      "due": 155,
+      "new_today": 4
+    }
+  },
+  {
+    "day": 3,
+    "args": [
+      "today"
+    ],
+    "data": {
+      "active_ms": 0,
+      "goal_ms": 600000,
+      "due": 161,
+      "new_today": 0
+    }
+  },
+  {
+    "day": 3,
+    "args": [
+      "today"
+    ],
+    "data": {
+      "active_ms": 0,
+      "goal_ms": 600000,
+      "due": 161,
+      "new_today": 0
+    }
+  },
+  {
+    "day": 3,
+    "args": [
+      "today"
+    ],
+    "data": {
+      "active_ms": 0,
+      "goal_ms": 600000,
+      "due": 161,
+      "new_today": 0
+    }
+  },
+  {
+    "day": 3,
+    "args": [
+      "due",
+      "--start",
+      "--source=01M8REP9KZ4XRAEE1XAXVNRSXR"
+    ],
+    "data": {
+      "total": 6,
+      "rated": [
+        {
+          "id": "01M8REP9QBNFSC8086QXTTCSJP",
+          "due": "2026-04-03T10:25:26.279Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8S5CNBCF7APJ8REQWWW6R2R",
+          "due": null,
+          "relearn": false
+        },
+        {
+          "id": "01M8S5CNBCF7APJ8REQWWW6R2S",
+          "due": null,
+          "relearn": false
+        },
+        {
+          "id": "01M8VQSM6DZV8R3RRTKEV65GZ5",
+          "due": null,
+          "relearn": false
+        },
+        {
+          "id": "01M8VQSM6Q9NZHPYWMJ291GD1S",
+          "due": null,
+          "relearn": false
+        },
+        {
+          "id": "01M8VQSM6Q9NZHPYWMJ291GD1T",
+          "due": null,
+          "relearn": false
+        }
+      ]
+    }
+  },
+  {
+    "day": 3,
+    "args": [
+      "review",
+      "01M8REP9QBNFSC8086QXTTCSJP",
+      "--rating=3",
+      "--confidence=1",
+      "--elapsed-ms=25049",
+      "--session=01M8YA79NZT5AKS9X729XRBDBV"
+    ],
+    "data": {
+      "card": "01M8REP9QBNFSC8086QXTTCSJP",
+      "ts": "2026-12-03T16:01:53.344Z",
+      "rating": 3,
+      "due_next": "2027-01-21T16:01:53.344Z",
+      "state_after": {
+        "due": "2027-01-21T16:01:53.344Z",
+        "stability": 14.64538618,
+        "difficulty": 9.49151988,
+        "elapsed_days": 254,
+        "scheduled_days": 49,
+        "reps": 10,
+        "lapses": 1,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-03T16:01:53.344Z"
+      },
+      "finishing": false,
+      "session": "01M8YA79NZT5AKS9X729XRBDBV"
+    }
+  },
+  {
+    "day": 3,
+    "args": [
+      "review",
+      "01M8S5CNBCF7APJ8REQWWW6R2R",
+      "--rating=2",
+      "--confidence=2",
+      "--answer=I would show the creator at the editing timeline while still mentally composing the unfinished email. After viewers recognize that split attention, I would name attention residue.",
+      "--ai-rating=4",
+      "--ai-by=codex gpt-6.2-sol grade@4",
+      "--elapsed-ms=51738",
+      "--session=01M8YA79NZT5AKS9X729XRBDBV"
+    ],
+    "data": {
+      "card": "01M8S5CNBCF7APJ8REQWWW6R2R",
+      "ts": "2026-12-03T16:02:45.320Z",
+      "rating": 2,
+      "due_next": "2026-12-07T16:02:45.320Z",
+      "state_after": {
+        "due": "2026-12-07T16:02:45.320Z",
+        "stability": 1.2931,
+        "difficulty": 5.11217071,
+        "elapsed_days": 0,
+        "scheduled_days": 4,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-03T16:02:45.320Z"
+      },
+      "finishing": true,
+      "session": "01M8YA79NZT5AKS9X729XRBDBV"
+    }
+  },
+  {
+    "day": 3,
+    "args": [
+      "review",
+      "01M8S5CNBCF7APJ8REQWWW6R2S",
+      "--rating=3",
+      "--confidence=2",
+      "--answer=I would put my notes away and explain a concrete example to a friend, checking whether I can explain why the effect happens.",
+      "--elapsed-ms=46198",
+      "--session=01M8YA79NZT5AKS9X729XRBDBV"
+    ],
+    "data": {
+      "card": "01M8S5CNBCF7APJ8REQWWW6R2S",
+      "ts": "2026-12-03T16:03:31.776Z",
+      "rating": 3,
+      "due_next": "2026-12-11T16:03:31.776Z",
+      "state_after": {
+        "due": "2026-12-11T16:03:31.776Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 8,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-03T16:03:31.776Z"
+      },
+      "finishing": true,
+      "session": "01M8YA79NZT5AKS9X729XRBDBV"
+    }
+  },
+  {
+    "day": 3,
+    "args": [
+      "session",
+      "end",
+      "01M8YA79NZT5AKS9X729XRBDBV"
+    ],
+    "data": {
+      "id": "01M8YA79NZT5AKS9X729XRBDBV",
+      "ts": "2026-12-03T16:03:57.360Z",
+      "reviews": 3,
+      "kept": 3,
+      "missed": []
+    }
+  },
+  {
+    "day": 3,
+    "args": [
+      "today"
+    ],
+    "data": {
+      "active_ms": 122985,
+      "goal_ms": 600000,
+      "due": 159,
+      "new_today": 2
+    }
+  },
+  {
+    "day": 3,
+    "args": [
+      "today"
+    ],
+    "data": {
+      "active_ms": 122985,
+      "goal_ms": 600000,
+      "due": 159,
+      "new_today": 2
+    }
+  },
+  {
+    "day": 3,
+    "args": [
+      "due",
+      "--start",
+      "--skill=learning"
+    ],
+    "data": {
+      "total": 43,
+      "rated": [
+        {
+          "id": "01M8REP9PR0V1X3X4NNK8S4FFZ",
+          "due": "2026-07-22T10:05:44.628Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9PR0V1X3X4NNK8S4FG0",
+          "due": "2026-12-03T16:01:57.640Z",
+          "relearn": false
+        }
+      ]
+    }
+  },
+  {
+    "day": 3,
+    "args": [
+      "review",
+      "01M8REP9PR0V1X3X4NNK8S4FFZ",
+      "--rating=3",
+      "--confidence=1",
+      "--elapsed-ms=72",
+      "--session=01M8YAC76RTMKV3SC23N82JF2A"
+    ],
+    "data": {
+      "card": "01M8REP9PR0V1X3X4NNK8S4FFZ",
+      "ts": "2026-12-03T16:04:09.683Z",
+      "rating": 3,
+      "due_next": "2026-12-30T16:04:09.683Z",
+      "state_after": {
+        "due": "2026-12-30T16:04:09.683Z",
+        "stability": 36.85868593,
+        "difficulty": 9.35026881,
+        "elapsed_days": 143,
+        "scheduled_days": 27,
+        "reps": 8,
+        "lapses": 2,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-03T16:04:09.683Z"
+      },
+      "finishing": false,
+      "session": "01M8YAC76RTMKV3SC23N82JF2A"
+    }
+  },
+  {
+    "day": 3,
+    "args": [
+      "session",
+      "end",
+      "01M8YAC76RTMKV3SC23N82JF2A"
+    ],
+    "data": {
+      "id": "01M8YAC76RTMKV3SC23N82JF2A",
+      "ts": "2026-12-03T16:04:09.880Z",
+      "reviews": 1,
+      "kept": 1,
+      "missed": []
+    }
+  },
+  {
+    "day": 3,
+    "args": [
+      "today"
+    ],
+    "data": {
+      "active_ms": 123057,
+      "goal_ms": 600000,
+      "due": 158,
+      "new_today": 2
+    }
+  },
+  {
+    "day": 4,
+    "args": [
+      "today"
+    ],
+    "data": {
+      "active_ms": 0,
+      "goal_ms": 600000,
+      "due": 162,
+      "new_today": 0
+    }
+  },
+  {
+    "day": 4,
+    "args": [
+      "due",
+      "--start"
+    ],
+    "data": {
+      "total": 162,
+      "rated": [
+        {
+          "id": "01M8REP9PMDF8GVT1PZNHRH7HX",
+          "due": "2026-09-18T09:11:09.074Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9PWJGJVQANGC35GXS3V",
+          "due": "2026-12-02T16:02:01.291Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9PR0V1X3X4NNK8S4FG0",
+          "due": "2026-12-03T16:01:57.640Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9PPZ0WB8DSNFTQYG528",
+          "due": "2026-12-03T16:08:17.238Z",
+          "relearn": false
+        }
+      ]
+    }
+  },
+  {
+    "day": 4,
+    "args": [
+      "today"
+    ],
+    "data": {
+      "active_ms": 0,
+      "goal_ms": 600000,
+      "due": 162,
+      "new_today": 0
+    }
+  },
+  {
+    "day": 4,
+    "args": [
+      "review",
+      "01M8REP9PMDF8GVT1PZNHRH7HX",
+      "--rating=2",
+      "--confidence=1",
+      "--elapsed-ms=32121",
+      "--session=01M90WHW3VP5AVSYJ5HCWCB3G4"
+    ],
+    "data": {
+      "card": "01M8REP9PMDF8GVT1PZNHRH7HX",
+      "ts": "2026-12-04T16:00:50.364Z",
+      "rating": 2,
+      "due_next": "2026-12-08T16:00:50.364Z",
+      "state_after": {
+        "due": "2026-12-08T16:00:50.364Z",
+        "stability": 4.8119928,
+        "difficulty": 9.87187359,
+        "elapsed_days": 78,
+        "scheduled_days": 4,
+        "reps": 14,
+        "lapses": 3,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-04T16:00:50.364Z"
+      },
+      "finishing": false,
+      "session": "01M90WHW3VP5AVSYJ5HCWCB3G4"
+    }
+  },
+  {
+    "day": 4,
+    "args": [
+      "session",
+      "end",
+      "01M90WHW3VP5AVSYJ5HCWCB3G4"
+    ],
+    "data": {
+      "id": "01M90WHW3VP5AVSYJ5HCWCB3G4",
+      "ts": "2026-12-04T16:00:50.626Z",
+      "reviews": 1,
+      "kept": 1,
+      "missed": []
+    }
+  },
+  {
+    "day": 4,
+    "args": [
+      "today"
+    ],
+    "data": {
+      "active_ms": 32121,
+      "goal_ms": 600000,
+      "due": 161,
+      "new_today": 0
+    }
+  },
+  {
+    "day": 4,
+    "args": [
+      "today"
+    ],
+    "data": {
+      "active_ms": 32121,
+      "goal_ms": 600000,
+      "due": 161,
+      "new_today": 0
+    }
+  },
+  {
+    "day": 4,
+    "args": [
+      "due",
+      "--start",
+      "--skill=piano"
+    ],
+    "data": {
+      "total": 0,
+      "rated": []
+    }
+  },
+  {
+    "day": 4,
+    "args": [
+      "session",
+      "end",
+      "01M90WJXJA0JRYD3HZRY8D02BD"
+    ],
+    "data": {
+      "id": "01M90WJXJA0JRYD3HZRY8D02BD",
+      "ts": "2026-12-04T16:00:52.150Z",
+      "reviews": 0,
+      "kept": 0,
+      "missed": []
+    }
+  },
+  {
+    "day": 4,
+    "args": [
+      "due",
+      "--start",
+      "--source=01M8REP9KZ4XRAEE1XAXVNRSXR"
+    ],
+    "data": {
+      "total": 3,
+      "rated": [
+        {
+          "id": "01M8VQSM6DZV8R3RRTKEV65GZ5",
+          "due": null,
+          "relearn": false
+        },
+        {
+          "id": "01M8VQSM6Q9NZHPYWMJ291GD1S",
+          "due": null,
+          "relearn": false
+        },
+        {
+          "id": "01M8VQSM6Q9NZHPYWMJ291GD1T",
+          "due": null,
+          "relearn": false
+        }
+      ]
+    }
+  },
+  {
+    "day": 4,
+    "args": [
+      "today"
+    ],
+    "data": {
+      "active_ms": 32121,
+      "goal_ms": 600000,
+      "due": 161,
+      "new_today": 0
+    }
+  },
+  {
+    "day": 4,
+    "args": [
+      "review",
+      "01M8VQSM6DZV8R3RRTKEV65GZ5",
+      "--rating=3",
+      "--confidence=2",
+      "--answer=I would show the script idea intruding while they inspect the thumbnail, then name attention residue after the viewer recognizes that the old task is still competing for attention.",
+      "--ai-rating=3",
+      "--ai-by=codex gpt-6.2-sol grade@4",
+      "--elapsed-ms=50699",
+      "--session=01M90WKKJ6110KB79EW1EM7WQ4"
+    ],
+    "data": {
+      "card": "01M8VQSM6DZV8R3RRTKEV65GZ5",
+      "ts": "2026-12-04T16:01:40.152Z",
+      "rating": 3,
+      "due_next": "2026-12-12T16:01:40.152Z",
+      "state_after": {
+        "due": "2026-12-12T16:01:40.152Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 8,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-04T16:01:40.152Z"
+      },
+      "finishing": true,
+      "session": "01M90WKKJ6110KB79EW1EM7WQ4"
+    }
+  },
+  {
+    "day": 4,
+    "args": [
+      "review",
+      "01M8VQSM6Q9NZHPYWMJ291GD1S",
+      "--rating=3",
+      "--confidence=2",
+      "--answer=Reading smoothly shows familiarity, but I am not ready to teach from understanding. I should put the notes away, explain the idea in my own words with an example, find the gaps, and practise recalling them again.",
+      "--ai-rating=2",
+      "--ai-by=codex gpt-6.2-sol grade@4",
+      "--elapsed-ms=52343",
+      "--session=01M90WKKJ6110KB79EW1EM7WQ4"
+    ],
+    "data": {
+      "card": "01M8VQSM6Q9NZHPYWMJ291GD1S",
+      "ts": "2026-12-04T16:02:32.763Z",
+      "rating": 3,
+      "due_next": "2026-12-12T16:02:32.763Z",
+      "state_after": {
+        "due": "2026-12-12T16:02:32.763Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 8,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-04T16:02:32.763Z"
+      },
+      "finishing": true,
+      "session": "01M90WKKJ6110KB79EW1EM7WQ4"
+    }
+  },
+  {
+    "day": 4,
+    "args": [
+      "review",
+      "01M8VQSM6Q9NZHPYWMJ291GD1T",
+      "--rating=2",
+      "--confidence=1",
+      "--elapsed-ms=13010",
+      "--session=01M90WKKJ6110KB79EW1EM7WQ4"
+    ],
+    "data": {
+      "card": "01M8VQSM6Q9NZHPYWMJ291GD1T",
+      "ts": "2026-12-04T16:02:46.037Z",
+      "rating": 2,
+      "due_next": "2026-12-08T16:02:46.037Z",
+      "state_after": {
+        "due": "2026-12-08T16:02:46.037Z",
+        "stability": 1.2931,
+        "difficulty": 5.11217071,
+        "elapsed_days": 0,
+        "scheduled_days": 4,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-04T16:02:46.037Z"
+      },
+      "finishing": true,
+      "session": "01M90WKKJ6110KB79EW1EM7WQ4"
+    }
+  },
+  {
+    "day": 4,
+    "args": [
+      "session",
+      "end",
+      "01M90WKKJ6110KB79EW1EM7WQ4"
+    ],
+    "data": {
+      "id": "01M90WKKJ6110KB79EW1EM7WQ4",
+      "ts": "2026-12-04T16:02:46.241Z",
+      "reviews": 3,
+      "kept": 3,
+      "missed": []
+    }
+  },
+  {
+    "day": 4,
+    "args": [
+      "today"
+    ],
+    "data": {
+      "active_ms": 148173,
+      "goal_ms": 600000,
+      "due": 159,
+      "new_today": 3
+    }
+  },
+  {
+    "day": 4,
+    "args": [
+      "today"
+    ],
+    "data": {
+      "active_ms": 148173,
+      "goal_ms": 600000,
+      "due": 159,
+      "new_today": 3
+    }
+  },
+  {
+    "day": 4,
+    "args": [
+      "due",
+      "--start",
+      "--source=01M8REP9KZ4XRAEE1XAXVNRSXR"
+    ],
+    "data": {
+      "total": 0,
+      "rated": []
+    }
+  },
+  {
+    "day": 4,
+    "args": [
+      "due",
+      "--source=01M8REP9KZ4XRAEE1XAXVNRSXR",
+      "--early"
+    ],
+    "data": {
+      "total": 6,
+      "rated": [
+        {
+          "id": "01M8S5CNBCF7APJ8REQWWW6R2R",
+          "due": "2026-12-07T16:02:45.320Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8VQSM6Q9NZHPYWMJ291GD1T",
+          "due": "2026-12-08T16:02:46.037Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8S5CNBCF7APJ8REQWWW6R2S",
+          "due": "2026-12-11T16:03:31.776Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8VQSM6DZV8R3RRTKEV65GZ5",
+          "due": "2026-12-12T16:01:40.152Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8VQSM6Q9NZHPYWMJ291GD1S",
+          "due": "2026-12-12T16:02:32.763Z",
+          "relearn": false
+        },
+        {
+          "id": "01M8REP9QBNFSC8086QXTTCSJP",
+          "due": "2027-01-21T16:01:53.344Z",
+          "relearn": false
+        }
+      ]
+    }
+  },
+  {
+    "day": 4,
+    "args": [
+      "review",
+      "01M8S5CNBCF7APJ8REQWWW6R2R",
+      "--rating=2",
+      "--confidence=1",
+      "--elapsed-ms=33",
+      "--session=01M90WQ7PSHCP0JEAADMMTEBHB"
+    ],
+    "data": {
+      "card": "01M8S5CNBCF7APJ8REQWWW6R2R",
+      "ts": "2026-12-04T16:03:21.736Z",
+      "rating": 2,
+      "due_next": "2026-12-15T16:03:21.736Z",
+      "state_after": {
+        "due": "2026-12-15T16:03:21.736Z",
+        "stability": 3.24941173,
+        "difficulty": 6.74045952,
+        "elapsed_days": 1,
+        "scheduled_days": 11,
+        "reps": 2,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-04T16:03:21.736Z"
+      },
+      "finishing": false,
+      "session": "01M90WQ7PSHCP0JEAADMMTEBHB"
+    }
+  },
+  {
+    "day": 4,
+    "args": [
+      "session",
+      "end",
+      "01M90WQ7PSHCP0JEAADMMTEBHB"
+    ],
+    "data": {
+      "id": "01M90WQ7PSHCP0JEAADMMTEBHB",
+      "ts": "2026-12-04T16:03:21.855Z",
+      "reviews": 1,
+      "kept": 1,
+      "missed": []
+    }
+  },
+  {
+    "day": 4,
+    "args": [
+      "today"
+    ],
+    "data": {
+      "active_ms": 148206,
+      "goal_ms": 600000,
+      "due": 159,
+      "new_today": 3
+    }
+  }
+]

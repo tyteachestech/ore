@@ -2089,6 +2089,40 @@ journey("diagram: Done says Saving while a slow save lands, and a drawing opened
   if ((await boxes()) !== 1) throw new Error(`⌘Z after reopening should take the second box back, the file holds ${await boxes()}`);
 });
 
+journey("diagram: a saved drawing he emptied and closed still undoes the clearing when opened again", async (page) => {
+  // Real-use round 9 (historian): ⌘A, Delete, Done left a 0-element file and, opened again, no Undo: the history
+  // of a drawing closed empty was dropped, which was meant for a new one never drawn in.
+  await openDone(page, "The Story Spine");
+  const item = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === "The Story Spine")!.id;
+  await drawNew(page);
+  const name = await page.locator(".diagram-name").inputValue();
+  const sheet = page.locator(".diagram");
+  await Bun.sleep(1600); // the first save
+  const done = async () => {
+    await page.locator(".diagram-done").click();
+    await until("Done closes it", async () => (await sheet.count()) === 0, 6000);
+  };
+  const open = async () => {
+    await page.locator(`.note-editor .note-diagram[aria-label="Diagram ${name}, click to edit"]`).click();
+    await sheet.waitFor();
+    await sheet.locator(".draw").focus();
+  };
+  const shapes = async () => ((await ore("diagram", item, name)) as { scene: { elements: unknown[] } }).scene.elements.length;
+  await done();
+  const had = await shapes();
+  if (!had) throw new Error("the new drawing should have been saved with its box");
+  await open();
+  await page.keyboard.press("Meta+a");
+  await page.keyboard.press("Delete");
+  await done();
+  if (await shapes()) throw new Error(`the emptied drawing still holds ${await shapes()}`);
+  await open();
+  await until("Undo is still offered on the emptied drawing", async () => await sheet.getByRole("button", { name: "Undo" }).isEnabled(), 3000);
+  await page.keyboard.press("Meta+z");
+  await done();
+  if ((await shapes()) !== had) throw new Error(`⌘Z after reopening should bring the ${had} back, the file holds ${await shapes()}`);
+});
+
 journey("source note: with the note still open, ⌘Z after archiving brings the source back and keeps what he wrote in the note (real-use round 5)", async (page) => {
   const title = `Archived with its note open ${Date.now()}`;
   await page.reload();

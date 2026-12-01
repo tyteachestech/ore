@@ -18,7 +18,7 @@ import { setTray, trayOn } from "./quick";
 import { ShortcutEditor } from "./Shortcuts";
 import { setStyleControls, STYLE_CONTROLS, useStyleControls, type StyleControls } from "./draw/quick";
 import { CHIP_LOOKS, chipLook, setChipLook, type ChipLook } from "./Skills";
-import { errorText, inOrder, load, save, useFocusWhileMounted, useLibraryChanges, useNarrow, type Notify } from "./util";
+import { errorText, inOrder, kept, load, save, useFocusWhileMounted, useLibraryChanges, useNarrow, type Notify } from "./util";
 import { bigger, DEFAULT_SIZE, FONTS, PAGES, setFont, setPage, setSize, setSpacing, setWidth, SIZES, smaller, SPACINGS, useReading, WIDTHS, type Font, type Page, type Spacing, type Width } from "./reading";
 import * as RadioGroup from "@radix-ui/react-radio-group";
 
@@ -574,15 +574,28 @@ export function Row({ title, text, htmlFor, children }: { title: string; text?: 
   );
 }
 
+/** Words typed in When you review and not yet sent, with the saved cue they were typed over: the app closed or the
+ *  phone left mid-word, and they were in the field alone (real-use round 9). A cue saved elsewhere since wins. */
+const planDraft = kept<{ text: string; was: string }>("ore.plan-draft");
+
 /** "After ___, I review." Enter or clicking away saves, Esc keeps what was there (D211). */
 export function PlanField({ plan, onSave }: { plan: string; onSave: (v: string) => Promise<boolean> }) {
-  const [text, show] = useState(plan);
+  const [left] = useState(() => {
+    const d = planDraft.get("plan");
+    return d && d.was === plan && d.text !== plan ? d.text : null;
+  });
+  const [text, show] = useState(left ?? plan);
   /** What the field holds now, for a save that lands later: words typed since it started are his, and stay. */
-  const shown = useRef(plan);
-  const setText = (t: string) => ((shown.current = t), show(t));
+  const shown = useRef(left ?? plan);
+  const setText = (t: string) => {
+    shown.current = t;
+    show(t);
+    if (t !== latest.current) planDraft.set("plan", { text: t, was: latest.current });
+    else planDraft.delete("plan");
+  };
   // While his words save, or he types, the saved cue moving under them (shown at once, put back on a failure)
   // leaves them be; a save that failed (and said why) keeps them, to try again (D211).
-  const kept = useRef<string | null>(null);
+  const kept = useRef<string | null>(left);
   const latest = useRef(plan);
   latest.current = plan;
   useEffect(() => void (kept.current === null && setText(plan)), [plan]);

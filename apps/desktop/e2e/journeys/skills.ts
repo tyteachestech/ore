@@ -737,6 +737,30 @@ journey("skill recall: a warm-up saved to the skill note is a step, so ⌘Z take
   }
 });
 
+journey("skill recall: a warm-up he typed and closed is still there after the app restarts (real-use round 9)", async (page) => {
+  const k = (await ore("skills", "add", "Knot tying")) as { id: string };
+  try {
+    await page.reload();
+    await page.locator(".sidebar .side-item", { hasText: "Knot tying" }).first().click();
+    await page.locator(".warm-up").getByRole("button").first().click();
+    const dialog = page.getByRole("dialog").filter({ hasText: "Warm up from memory" });
+    await dialog.getByRole("textbox").fill("A bowline makes a loop that will not slip.");
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "detached" });
+    await page.waitForTimeout(600);
+    await page.reload();
+    await page.locator(".sidebar .side-item", { hasText: "Knot tying" }).first().click();
+    await page.locator(".warm-up").getByRole("button").first().click();
+    const said = await dialog.getByRole("textbox").inputValue();
+    if (said !== "A bowline makes a loop that will not slip.") throw new Error(`after a restart the warm-up box holds ${JSON.stringify(said)}`);
+    // Emptied, it is forgotten.
+    await dialog.getByRole("textbox").fill("");
+    await page.keyboard.press("Escape");
+  } finally {
+    await ore("skills", "rm", k.id).catch(() => {});
+  }
+});
+
 journey("skill picker: two skills added in a source, then ⌘Z twice takes both off, picker open or closed", async (page) => {
   const item = () => ore("ls").then((ls) => (ls as { id: string; title: string; skills: string[] }[]).find((i) => i.title === TESTING)!);
   const start = (await item()).skills;

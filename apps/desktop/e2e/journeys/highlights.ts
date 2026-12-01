@@ -839,6 +839,27 @@ journey("highlight: a note changed elsewhere while its popup is open is kept whe
   if ((await note()) !== "Corrected again.") throw new Error(`a popup he never typed in wrote ${JSON.stringify(await note())}`);
 });
 
+journey("highlight: a note corrected in another window a moment ago is kept above what he typed, before the app has read it", async (page) => {
+  // Real-use round 9: the round 8 fix compared against what the app had read, and it reads again only after ten
+  // seconds away; a second window's correction inside that was still written over.
+  const { popup, saved, open } = await keyPointWithNote(page, "First thought.");
+  const aid = (await saved())[0]!.id;
+  await open();
+  await popup.waitFor();
+  await popup.getByLabel("Note").fill("My half thought");
+  await ore("annotate", aid, "--note", "Corrected in the other window.");
+  await page.keyboard.press("Escape");
+  await popup.waitFor({ state: "hidden" });
+  await settled(page);
+  await until("both notes are kept", async () => (await saved())[0]?.note === "Corrected in the other window.\n\nMy half thought");
+  await page.getByText("The note changed elsewhere while you typed. Both are kept.").first().waitFor();
+  // The popup opens on what is saved.
+  await open();
+  await popup.waitFor();
+  await until("the popup shows both", async () => (await popup.getByLabel("Note").inputValue()) === "Corrected in the other window.\n\nMy half thought");
+  await page.keyboard.press("Escape");
+});
+
 journey("highlight: a note typed and never saved is saved when its source opens again, so Collected shows it", async (page) => {
   // Real-use round 8 (pocket3): the app closed with the popup open; the words waited in the popup alone, and
   // Collected showed the older note.

@@ -1,0 +1,18 @@
+{"day":1,"device":"Mac","name":"Home start to picker","ms":115}
+{"day":1,"device":"Mac","name":"Start review to exercise","ms":1346}
+{"day":1,"device":"Mac","name":"Failed exercise save to plain-language error","ms":57}
+{"day":1,"device":"Mac","name":"Save Undo Redo with 1500ms held write","ms":4042}
+{"day":1,"device":"Mac","name":"Good rating to next exercise","ms":332}
+{"day":2,"device":"Mac","name":"Add Markdown to title visible","ms":813}
+{"day":2,"device":"Mac","name":"Tutor source-note citation","ms":80}
+{"day":2,"device":"Mac","name":"Malformed draft retry to retained error","ms":185}
+{"day":3,"device":"Mac","name":"Fact check: v = x + y * z","ms":168}
+{"day":3,"device":"Mac","name":"Fact check: if (!ready) run();","ms":166}
+{"day":3,"device":"Mac","name":"Fact check: area = width * weight","ms":171}
+{"day":3,"device":"Mac","name":"Fact check: total = x + z","ms":172}
+{"day":3,"device":"Mac","name":"Add Hebrew Markdown","ms":838}
+{"day":3,"device":"Mac","name":"Real Explain grade to rating controls","ms":51}
+{"day":1,"device":"iPhone","name":"Phone launch to Start review","ms":1080}
+{"day":1,"device":"iPhone","name":"Phone review picker to exercise","ms":156}
+{"day":1,"device":"iPhone","name":"Phone pasted source import","ms":547}
+{"day":2,"device":"iPhone","name":"Phone wrong-variable Fact check","ms":48}

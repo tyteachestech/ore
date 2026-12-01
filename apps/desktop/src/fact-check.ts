@@ -1,8 +1,8 @@
 /** Whether what he typed for a Fact exercise is its answer (D359), so ↵ suggests Good only then.
  *  Strict on purpose: a right answer worded differently says no and he rates it himself, but a wrong one never
  *  says yes. Case, spacing, punctuation, accents and a leading article don't count; what the answer puts in
- *  brackets is optional; one slip of the keys is forgiven in a word of 5 letters or more, two from 10, never in
- *  a number. */
+ *  brackets is optional; one slip of the keys is forgiven in each word of 5 letters or more, two from 10, never in
+ *  a number or a formula. */
 export function factMatches(typed: string, answer: string): boolean {
   const said = norm(typed);
   if (!said) return false;
@@ -13,7 +13,8 @@ export function factMatches(typed: string, answer: string): boolean {
   const gloss = strict ? /\s\(([^()]*)\)\s*\.?\s*$/ : /\(([^)]*)\)/g;
   const brackets = [...answer.matchAll(new RegExp(gloss.source, "g"))].map((m) => m[1]!);
   const forms = [answer, answer.replace(new RegExp(gloss.source, "g"), " "), ...brackets].filter((f) => norm(f));
-  return forms.some((f) => close(said, norm(f)) && (!strict || signs(typed) === signs(f)));
+  // No slip of the keys is forgiven in one: "width * weight" is another formula than "width * height" (real-use round 9).
+  return forms.some((f) => (strict ? said === norm(f) && signs(typed) === signs(f) : close(said, norm(f))));
 }
 
 /** Whether a Fact's answer is one that must be typed as written (Tyler, 2026-11-30): an equation, a formula, code.
@@ -41,12 +42,18 @@ const norm = (s: string) => {
   return bare || plain;
 };
 
+/** Word by word, each by its own length: counted over the whole phrase, two slips made "minor third" a typo of
+ *  "major third" (real-use round 9). A word typed as two, or two as one, is the same words. */
 const close = (a: string, b: string) => {
   if (a === b) return true;
   if (/\d/.test(a) || /\d/.test(b)) return false;
-  const n = Math.min(a.length, b.length);
-  const allowed = n >= 10 ? 2 : n >= 5 ? 1 : 0;
-  return allowed > 0 && distance(a, b, allowed) <= allowed;
+  const [as, bs] = [a.split(" "), b.split(" ")];
+  if (as.length !== bs.length) return as.join("") === bs.join("");
+  return as.every((w, i) => {
+    const n = bs[i]!.length; // the answer's word: "seven" is no slip of "even"
+    const allowed = n >= 10 ? 2 : n >= 5 ? 1 : 0;
+    return w === bs[i] || (allowed > 0 && distance(w, bs[i]!, allowed) <= allowed);
+  });
 };
 
 /** Edits between two strings (a swap of two letters is one), stopping once past `max`. */

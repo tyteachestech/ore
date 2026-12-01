@@ -1,0 +1,1 @@
+await page.getByRole('button',{name:'Next',exact:true}).click();await page.getByRole('button',{name:'No idea',exact:true}).click();await wait(200);console.log(await page.locator('.quiz').ariaSnapshot());

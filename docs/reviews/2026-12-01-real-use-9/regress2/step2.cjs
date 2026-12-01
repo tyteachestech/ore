@@ -1,0 +1,5 @@
+await page.evaluate(()=>window.__ORE_HOLD={'card set':[1500]});
+await timed('Save Undo Redo with 1500ms held write',async()=>{await page.getByRole('button',{name:'Save',exact:true}).click();await page.keyboard.press('Meta+z');await page.keyboard.press('Meta+Shift+z');await page.getByRole('button',{name:'Edit exercise',exact:true}).waitFor();await wait(2200)});
+console.log((await page.locator('body').innerText()).slice(-1500));await shot('d1-redo-held');
+await page.keyboard.press('e');await page.locator('textarea').nth(0).fill(originalEdit[0]);await page.locator('textarea').nth(1).fill(originalEdit[1]);await page.getByRole('button',{name:'Save',exact:true}).click();await page.getByRole('button',{name:'Edit exercise',exact:true}).waitFor();
+await timed('Good rating to next exercise',async()=>{await page.getByRole('button',{name:/^Good/}).click();await page.getByRole('button',{name:'No idea',exact:true}).waitFor()});await page.keyboard.press('Escape');await wait(2300);console.log((await page.locator('body').innerText()).slice(-1600));await shot('d1-end');

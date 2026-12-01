@@ -1,0 +1,40 @@
+{
+  "day": 3,
+  "date": "2026-12-03T16:04:54.905Z",
+  "seedCounts": {
+    "cards": 8,
+    "reviews": 3,
+    "sessions": 1
+  },
+  "changedReviewOrSessionFiles": [
+    "/lib/cards/01M8RF42X4CG8G5BD41NYNV7FA.md",
+    "/lib/cards/01M8RF42X594THJRM68XW59Z2B.md"
+  ],
+  "docs": [
+    {
+      "path": "/lib/items/2026/building-effective-agents-01M8RF41RBPX370SNPEYAV1VVT/doc.md",
+      "frontmatter": "\nid: 01M8RF41RBPX370SNPEYAV1VVT\ntype: markdown\ntitle: Building Effective Agents\nurl: https://www.anthropic.com/research/building-effective-agents\nauthor: Erik Schluntz and Barry Zhang\npublished: 2024-12-19\ncaptured_at: 2026-12-01T09:31:37.611Z\ntext_sha256: ec9cd6c0b59397163690854ba2e501fec4d395d34a468586d015e15c8cfb1f71\nstatus: reading\nskills:\n  - ai\ntopics: []\nprequestions:\n  - q: When is an agent the wrong choice?\n  - q: How does a workflow differ from an agent?\n"
+    },
+    {
+      "path": "/lib/items/2026/explain-retrieval-without-my-notes-01M8S5J09ZNZYTJ02X6JV74T7M/doc.md",
+      "frontmatter": "\nid: 01M8S5J09ZNZYTJ02X6JV74T7M\ntype: snippet\ntitle: Explain retrieval without my notes\ncaptured_at: 2026-12-01T16:03:43.551Z\ntext_sha256: 6d913f3c79ea0950c5bfd4b4f9c1aaedd15e48645729637a2ba93a57773fe81a\nstatus: inbox\nskills:\n  - learning\ntopics: []\n"
+    },
+    {
+      "path": "/lib/items/2026/lecture-4-the-testing-effect-01M8RF422JT0A1H75VZMG6CXS2/doc.md",
+      "frontmatter": "\nid: 01M8RF422JT0A1H75VZMG6CXS2\ntype: article\ntitle: Lecture 4 the testing effect\ncaptured_at: 2026-12-01T09:31:37.939Z\ntext_sha256: 2f50dc171710a13fe9ea13c54f299fdd1e0f6010de18f0e9730c86322a2c4d2e\nstatus: inbox\nskills:\n  - learning\ntopics: []\n"
+    },
+    {
+      "path": "/lib/items/2026/the-testing-effect-why-retrieval-beats-rereading-01M8RF41R9TS7VQPYPJWK7NHWV/doc.md",
+      "frontmatter": "\nid: 01M8RF41R9TS7VQPYPJWK7NHWV\ntype: markdown\ntitle: \"The Testing Effect: Why Retrieval Beats Rereading\"\ncaptured_at: 2026-12-01T09:31:37.609Z\ntext_sha256: 32700440d9de1a3a56fa6b1fe45112fa30121d3bcaf6d11a1e7b848cbf380bcc\nstatus: reading\nopened_at: 2026-12-01T16:02:01.854Z\nskills:\n  - learning\n  - teaching\ntopics: []\nprequestions:\n  - q: Why does rereading feel effective even when it isn't?\n  - q: When does the testing effect show up, and when doesn't it?\n  - q: What makes a retrieval attempt more useful?\n"
+    }
+  ],
+  "notes": {
+    "/lib/skills/learning/notes.md": "Retrieval helps me notice what I cannot explain.\n\n- Close the book\n- Explain in my own words\n\n<details><summary>Why this works</summary>\n\nTrying to retrieve exposes\n\n**Check after trying.** gaps.[The Testing Effect: Why Retrieval Beats Rereading](ore:item/01M8RF41R9TS7VQPYPJWK7NHWV)\n\n</details>\n\n## Dig, 2026-12-01\n\nRetrieval makes me reconstruct the idea. Familiarity from rereading can hide gaps."
+  },
+  "feedFiles": {
+    "/lib/feeds.yaml": "feeds: []\n",
+    "/lib/feeds/later.iphone.jsonl": "{\"url\":\"https://pocket4.example.org/pause\",\"at\":\"2026-12-03T16:01:04.066Z\",\"post\":{\"url\":\"https://pocket4.example.org/pause\",\"title\":\"A pause before checking\",\"published\":\"2026-12-02T16:00:00.000Z\",\"feed\":\"https://pocket4.example.org/feed.xml\",\"feed_title\":\"Pocket practice\"}}\n",
+    "/lib/feeds/read.iphone.jsonl": "{\"url\":\"https://pocket4.example.org/pause\",\"at\":\"2026-12-03T16:02:03.432Z\"}\n"
+  },
+  "settings": "# Skills (D25). Priority maps to desired retention (P1 0.92, P2 0.88, P3 0.80)\n# and breaks ties in the review queue. It never changes FSRS math.\n# ai: claude | codex   (the AI for every job; ORE_AI overrides. One job can have its own under `jobs:`, e.g. jobs: {grade: {ai: codex}})\nai: claude\nskills:\n  - id: ai\n    name: AI\n    priority: P1\n    hook: Build and explain AI systems in my work\n    icon: mc:ai\n    color: purple\n    collection: Ty Teaches Tech\n  - id: learning\n    name: Learning\n    priority: P1\n    hook: How people learn and remember\n    icon: mc:brain\n    color: pink\n    collection: Ty Teaches Tech\n    goal: Explain retrieval practice to a colleague\n    earned_peak: 1\n  - id: teaching\n    name: Teaching\n    priority: P1\n    hook: Explaining ideas so they land\n    icon: mc:black_board\n    color: blue\n    collection: Ty Teaches Tech\n  - id: storytelling-writing\n    name: Storytelling & Writing\n    priority: P2\n    hook: Clear, compelling writing and narrative\n    icon: mc:pen_2\n    collection: Craft\n  - id: creator-business\n    name: Creator Business\n    priority: P2\n    hook: Running a creator business\n  - id: creativity\n    name: Creativity\n    priority: P2\n    hook: Generating and shaping ideas\n  - id: habits\n    name: Habits\n    priority: P3\n    hook: Building and breaking habits\n    icon: mc:leaf\n    color: green\n    collection: Life\n  - id: focus-attention\n    name: Focus & Attention\n    priority: P3\n    hook: Directing attention, deep work\n  - id: self-regulation-motivation\n    name: Self-Regulation & Motivation\n    priority: P3\n    hook: Managing energy, emotion and drive\n  - id: distributed-systems-and-consensus-protocols-for-very-large-c\n    name: Distributed Systems and Consensus Protocols for Very Large Clusters\n    priority: P3\n    collection: Craft\nreview:\n  goal_minutes: 15\n  weekdays_only: true\n  new_per_day: 5\n  reminder: 08:30\n  plan: walking the dog\n"
+}

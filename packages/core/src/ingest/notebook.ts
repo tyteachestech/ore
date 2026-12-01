@@ -1,11 +1,12 @@
 // A Jupyter notebook (.ipynb, a file or a link through GitHub or nbviewer): its Markdown cells as
-// text, code cells as code blocks in the notebook's language, and their output after each: its text,
-// and the plots it drew, saved as images (D122).
+// text (inline `$` math as the reader's own form), code cells as code blocks in the notebook's language, and
+// their output after each: its text, a table it showed, and the plots it drew, saved as images (D122).
 import { existsSync } from "node:fs";
 import type { Asset } from "../items.ts";
 import { assetName } from "./assets.ts";
 // `fenced`: a fence longer than any run of backticks inside, so a cell that prints Markdown (or holds a ``` string) stays one block.
 import { fenced, rewriteImageUrls, td } from "./markdown.ts";
+import { inlineMath } from "./inline-math.ts";
 
 export interface NotebookDoc {
   title?: string;
@@ -60,7 +61,7 @@ export function notebookToDoc(json: string, base?: string): NotebookDoc {
   for (const c of nb.cells ?? []) {
     const src = joined(c.source).trim();
     if (c.cell_type === "markdown" && src) {
-      parts.push(rewriteImageUrls(htmlImages(src), (url) => {
+      parts.push(inlineMath(rewriteImageUrls(htmlImages(src), (url) => {
         if (!url.startsWith("attachment:")) {
           if (!base || /^[a-z][\w+.-]*:|^\/\/|^#/i.test(url)) return;
           try {
@@ -80,7 +81,7 @@ export function notebookToDoc(json: string, base?: string): NotebookDoc {
         const saved = assetName(data, ext);
         assets.set(saved, { name: saved, data });
         return `assets/${saved}`;
-      }));
+      })));
       // `# Title`, or `Title` underlined with `===`; else a first cell that is one bold line
       // ("**Chapter 4 – Training Models**", before a "# Setup").
       title ??= src.match(/^#\s+(.+)$|^(\S.*)\n=+\s*$/m)?.slice(1).find(Boolean)?.trim();
@@ -109,7 +110,9 @@ export function notebookToDoc(json: string, base?: string): NotebookDoc {
         flushText();
         text = (o.traceback?.length ? o.traceback.join("\n") : [o.ename, o.evalue].filter(Boolean).join(": ")).replace(/\x1b\[[0-9;]*m/g, "");
         flushText();
-      } else if (o.data?.["text/html"] && !o.data["text/plain"]) {
+      } else if (o.data?.["text/html"] && (!o.data["text/plain"] || /<table\b/i.test(joined(o.data["text/html"])))) {
+        // A result with a plain-text twin keeps the plain form, but for a table (a pandas DataFrame): its twin is
+        // columns held apart by spaces, which the reader cannot show as one (real-use round 9).
         flushText();
         const html = td.turndown(joined(o.data["text/html"])).trim();
         if (html) parts.push(html);

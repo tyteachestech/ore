@@ -831,6 +831,96 @@ journey("phone: a skill's note opens again where he was in it, and the Dig's but
   if (small) throw new Error(`${small} of the Dig's buttons are under 44 pt`);
 }, "phone");
 
+journey("phone: ⌘Z pressed while a skill's note slides away undoes the note, not the step before it (real-use round 9)", async (page) => {
+  // The note's step went on the history when its screen was taken away, after the slide: a ⌘Z during the slide
+  // (a keyboard on the iPhone) reached the history first and took back the rename before it.
+  await tap(page, page.getByRole("button", { name: "Open menu" }));
+  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Learning" }));
+  const h1 = page.locator(".phone-skill h1").first();
+  await tap(page, h1.getByRole("button").first());
+  await page.getByLabel("Rename Learning").fill("Learning two");
+  await page.keyboard.press("Enter");
+  await until("the rename shows", async () => (await h1.innerText()).trim() === "Learning two");
+  await settled(page);
+  await tap(page, page.getByRole("button", { name: "Your note" }));
+  const editor = page.getByRole("textbox", { name: "Skill note" });
+  await editor.click();
+  await page.keyboard.insertText("Typed just before Back.");
+  await tap(page, page.locator(".phone-full .phone-back").first());
+  await page.keyboard.press("Meta+z");
+  await page.waitForTimeout(800);
+  await settled(page);
+  if ((await h1.innerText()).trim() !== "Learning two") throw new Error(`⌘Z during the slide took back the rename: the skill is “${(await h1.innerText()).trim()}”`);
+  await tap(page, page.getByRole("button", { name: "Your note" }));
+  await until("the note's words are taken back out", async () => !(await editor.innerText()).includes("Typed just before Back."));
+  await tap(page, page.locator(".phone-full .phone-back").first());
+  // The rename is the next step back, which leaves the skill as the journeys below expect it.
+  await page.waitForTimeout(600);
+  await page.keyboard.press("Meta+z");
+  await until("the rename is undone", async () => (await h1.innerText()).trim() === "Learning");
+}, "phone");
+
+journey("phone: a toggle's arrow in a note answers a tap anywhere in 44 pt, not only on its glyph (real-use round 9)", async (page) => {
+  await tap(page, page.getByRole("button", { name: "Open menu" }));
+  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Learning" }));
+  await tap(page, page.getByRole("button", { name: "Your note" }));
+  const editor = page.getByRole("textbox", { name: "Skill note" });
+  await editor.click();
+  await page.keyboard.press("Meta+a");
+  await page.keyboard.press("Backspace");
+  await page.keyboard.insertText("> ");
+  await page.keyboard.insertText("A summary line");
+  await page.keyboard.press("Enter");
+  await page.keyboard.insertText("The hidden body.");
+  const toggle = page.locator(".phone-note .toggle").first();
+  await toggle.waitFor();
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  const caret = toggle.locator(".toggle-caret");
+  const closed = () => toggle.evaluate((e) => e.classList.contains("closed"));
+  for (const [dx, dy] of [[0, 20], [-20, 0], [0, 0]] as const) {
+    const was = await closed();
+    const b = (await caret.boundingBox())!;
+    await page.touchscreen.tap(b.x + b.width / 2 + dx, b.y + b.height / 2 + dy);
+    await until(`a tap ${dx}, ${dy} pt off the arrow's centre folds or unfolds it`, async () => (await closed()) !== was, 2000);
+  }
+  // Beside it, a tap on the summary still places the caret there.
+  const sum = (await toggle.locator(".toggle-body > :first-child").boundingBox())!;
+  const was = await closed();
+  await page.touchscreen.tap(sum.x + 60, sum.y + sum.height / 2);
+  await page.waitForTimeout(300);
+  if ((await closed()) !== was) throw new Error("a tap on the summary's words folded the toggle");
+  await page.keyboard.press("Meta+a");
+  await page.keyboard.press("Backspace");
+  await tap(page, page.locator(".phone-full .phone-back").first());
+}, "phone");
+
+journey("phone: the app reopens in the Forge or on the try he was on, not back on the skill's page (real-use round 9)", async (page) => {
+  await tap(page, page.getByRole("button", { name: "Open menu" }));
+  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Learning" }));
+  await tap(page, page.locator(".phone-skill .forge-door"));
+  await page.locator(".phone-skill .forge").waitFor();
+  await page.reload();
+  await page.locator(".phone-app").waitFor();
+  await page.locator(".phone-skill .forge").waitFor({ timeout: 5000 }).catch(() => { throw new Error("a reload in the Forge came back to the skill's page"); });
+  await tap(page, page.getByRole("button", { name: "Add something to try" }));
+  await page.getByLabel("I’ll…").fill("Sketch the idea from memory before rereading");
+  await page.getByLabel("When…").fill("After the morning standup");
+  await tap(page, page.locator(".forge-add").getByRole("button", { name: "Add" }));
+  await tap(page, page.locator(".phone-skill .forge .forge-open").filter({ hasText: "Sketch the idea" }).first());
+  await page.locator(".phone-skill .try-main").waitFor();
+  const title = (await page.locator(".phone-skill .try-title").innerText()).trim();
+  await page.reload();
+  await page.locator(".phone-app").waitFor();
+  await page.locator(".phone-skill .try-main").waitFor({ timeout: 5000 }).catch(() => { throw new Error("a reload on a try came back to the skill's page"); });
+  if ((await page.locator(".phone-skill .try-title").innerText()).trim() !== title) throw new Error("it reopened on another try");
+  // Back still goes up one at a time: the Forge, then the skill's page.
+  await tap(page, page.locator(".phone-full .phone-back").first());
+  await page.locator(".phone-skill .forge").waitFor();
+  await tap(page, page.locator(".phone-full .phone-back").first());
+  await page.locator(".phone-skill .forge-door").waitFor();
+  await tap(page, page.locator(".phone-full .phone-back").first());
+}, "phone");
+
 journey("phone: a tap on an exercise's history line lists each review's rating and date (Codex UX sweep 9)", async (page) => {
   await tap(page, page.getByRole("button", { name: "Start review" }).first());
   await tap(page, page.locator(".review-pick").getByRole("button", { name: "Start review" }));

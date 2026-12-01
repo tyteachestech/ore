@@ -101,7 +101,7 @@ test("a type and a note given before the save lands are kept through it, and wri
   expect(t.hl.list()[0]).toMatchObject({ id: "b", intent: "card", note: "why it matters" });
   (await t.last("annotate b --intent card")).ok();
   await tick();
-  (await t.last("annotate b --note=why it matters")).ok();
+  (await t.last("annotate b --note=why it matters --note-was=")).ok();
   await tick();
   expect(t.said()).toEqual(["Highlighted", "Changed to Key point", "Highlight note saved"]);
   expect(t.landed()).toBe(2);
@@ -191,7 +191,7 @@ test("a note that fails to save is kept for the next time its highlight opens", 
   const t = open([ann("a", { note: "old" })]);
   const done = t.hl.setNote("a", "new words");
   expect(t.hl.list()[0]!.note).toBe("new words");
-  (await t.last("annotate a --note=new words")).fail("offline");
+  (await t.last("annotate a --note=new words --note-was=old")).fail("offline");
   await done;
   expect(t.hl.list()[0]!.note).toBe("old");
   expect(t.unsaved.get("a")).toEqual({ note: "new words", was: "old" });
@@ -203,7 +203,7 @@ test("a note that fails to save is kept for the next time its highlight opens", 
   expect(t.steps[0]!.forgotten).toBe(true);
   expect(t.steps.filter((s) => s.undo && !s.forgotten)).toHaveLength(1);
   expect(t.steps.at(-1)!.held).toBeInstanceOf(Promise);
-  (await t.last("annotate a --note=new words")).ok();
+  (await t.last("annotate a --note=new words --note-was=old")).ok();
   await again;
   expect(t.unsaved.has("a")).toBe(false);
   expect(t.steps.at(-1)!.message).toBe("Highlight note saved");
@@ -499,7 +499,7 @@ test("the closing count waits for every change still saving, the ones begun mean
   t.sent[0]!.ok();
   await tick();
   expect(done).toBe(false);
-  (await t.last("annotate a --note=why")).fail("offline"); // a failed write has settled too
+  (await t.last("annotate a --note=why --note-was=")).fail("offline"); // a failed write has settled too
   await tick();
   await tick();
   expect(done).toBe(true);
@@ -564,7 +564,7 @@ test("an older note failure on a stand-in cannot hide an edit under its saved id
 test("Undo of a note change leaves a note restored since, and says so", async () => {
   const t = open([ann("a", { note: "B" })]);
   const done = t.hl.setNote("a", "C");
-  (await t.last("annotate a --note=C")).ok(ann("a", { rev: 2, note: "C" }));
+  (await t.last("annotate a --note=C --note-was=B")).ok(ann("a", { rev: 2, note: "C" }));
   await done;
   t.hl.read([ann("a", { rev: 1, note: "A" })], false); // git checkout <sha> -- annotations, then the window comes back
   expect(t.hl.list()[0]!.note).toBe("A");
@@ -573,4 +573,20 @@ test("Undo of a note change leaves a note restored since, and says so", async ()
   await tick();
   expect(t.sent.length).toBe(sentBefore);
   expect(t.hl.list()[0]!.note).toBe("A");
+});
+
+// Real-use round 9: the library kept another window's note above his words. The screen shows what was stored, and
+// ⌘Z of that step leaves both rather than writing his older note over the other window's.
+test("a note the library kept above another window's shows as stored, and its Undo leaves both and says so", async () => {
+  const t = open([ann("a", { note: "old" })]);
+  const done = t.hl.setNote("a", "mine");
+  (await t.last("annotate a --note=mine --note-was=old")).ok({ ...ann("a", { rev: 3, note: "theirs\n\nmine" }), merged: true });
+  await done;
+  expect(t.hl.list()[0]!.note).toBe("theirs\n\nmine");
+  expect(t.steps.some((s) => s.message.includes("Both are kept"))).toBe(true);
+  const sentBefore = t.sent.length;
+  await expect(t.steps.find((s) => s.undo)!.undo!()).rejects.toThrow("changed since");
+  await tick();
+  expect(t.sent.length).toBe(sentBefore);
+  expect(t.hl.list()[0]!.note).toBe("theirs\n\nmine");
 });

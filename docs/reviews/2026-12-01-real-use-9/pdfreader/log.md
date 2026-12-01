@@ -1,0 +1,49 @@
+- Day 1 | Review → begin selected skills | 829 ms
+- Day 1 | Review → real answer check | 12423 ms
+- Day 1 | Review → Good and leave | 833 ms
+- Day 1 | Add → paper.pdf | 1825 ms
+- Day 1 | Add → textbook.pdf | 1304 ms
+- Day 1 | Read → compare paper to Original | F1021 table is restored after background reading; bullet list instead shows two missing-glyph squares on one prose line. First sight, needs repeat.
+- Day 1 | Add → scan.pdf | 3322 ms
+- Day 1 | Add → deck.pptx | 797 ms
+- Day 1 | Read → finish scan | 299 ms
+- Day 1 | Close → Day 1 | paper, textbook, scan and slides imported. Scan recall and quiz completed; one Fact review rated Good.
+- Day 2 | Add → field-book.epub | 802 ms
+- Day 2 | INVALID instrumentation → Find Observation 23 | 1516 ms includes an absent-selector wait; exclude from product timings
+- Day 2 | Add → river-lab.ipynb | 795 ms
+- Day 2 | Read → notebook formula | River Recall Lab displays raw $\bar{x}=(2.5+1.5)/2=2.0$ and no rendered math (0 .katex); formula meaning requires decoding TeX. Author metadata also absent although notebook metadata.authors names Maya Reader.
+- Day 2 | Read → notebook confirmed on reopen | 2/2 visits show literal inline math; author is also absent in header on both.
+- Day 2 | Add → river-log.xlsx | 797 ms
+- Day 2 | Read → spreadsheet cell exercise | 533 ms
+- Day 2 | Add → river-scan.pdf | 2305 ms
+- Day 2 | Read → keeping a plain highlight | Esc removed the newly selected passage, even after pressing 1. Needed code (Reader.tsx 3076) to learn Enter/click keeps it; D15 intentional, UX friction only. Repeated table and PDF selection with a click into Collected; both saved.
+- Day 2 | Add → front-matter.epub | 798 ms
+- Day 2 | Read → Find Observation 23 (valid count) | 8 ms
+- Day 2 | Read → Find/reopen | Observation 23 found in 8 ms; reading position 4561 px.
+- Day 3 | Open → missed day | Dec 3: Home checked only; no review or reading.
+- Day 4 | Read → paper list repeat | After fresh reload on Dec 4, Short gaps first / Longer gaps later remain one paragraph with U+F0B7 squares. Original has two separate bullets; 2/2 settled visits.
+- Day 4 | Read → source note save failure injected | Clear Notes not saved and Try again; new text remains.
+- Day 4 | Read → next visit | EPUB reopened on Observation 23; notebook failed-save draft recovered after reload; original-file opening only verified as native invocation because shell is mocked.
+- Day phone 1 | Phone Add → textbook.pdf | 144 ms
+- Day phone 1 | Phone Add → deck.pptx | 93 ms
+- Day phone 1 | Phone Add → scan.pdf | Observed 1277 ms after selection (includes 1200 ms inspection wait)
+- Day phone 1 | Read → phone scan | Queued with clear Mac-required instruction.
+- Day phone 2 | Phone Add → river-lab.ipynb | 171 ms
+- Day phone 2 | Phone Read → notebook | The same raw $\bar{x}=(2.5+1.5)/2=2.0$ formula appears on phone; 0 rendered math nodes.
+- Day phone 2 | Phone Add → river-log.xlsx | 122 ms
+- Day phone 2 | Phone Add → field-book.epub | 116 ms
+- Day phone 2 | Phone Read → Find Observation 23 | 25 ms
+- Day phone 2 | Phone Read → notebook repeat | Reopened same notebook after reading another source; raw TeX persists, 2/2 visits.
+- Day phone 2 | Phone Add → river-results.ipynb | 56 ms
+- Day phone 2 | Phone Read → notebook result | Pandas-style output supplies both HTML table and plain fallback; reader shows the fallback in Output with no cell-learning controls there; a separate Markdown table elsewhere remains.
+- Day phone 2 | Phone Add → front-matter.epub | 57 ms
+- Day phone 3 | Open → missed phone day | No actions.
+- Day phone 4 | Phone Read → paper repeat | Same joined bullets, 2/2 visits separated by reload.
+- Day phone 4 | Read → notebook output correction | One separate Markdown table under Results is present; only display(results) Output loses its HTML table and uses plaintext. Expanded Output observed twice.
+- Day 4 | Add → river-results.ipynb | 795 ms
+- Day 4 | Read → notebook output Mac | HTML results table replaced with plain text fallback, unlike the separate Markdown table below; cannot cover result cells or create an exercise from them.
+- Day 4 | Read → notebook output Mac repeat | Fresh reload and reopening gives same plaintext output; 2/2.
+- Day 4 | Add → tables.pdf | 1800 ms
+- Day 4 | Read → PDF table/formula | Spacing and recall settled into 4-column table with correct 412/398/120 and percentages, and rendered R(t) and S_n+1 formulas; compared Original.
+- Day 4 | Close → file reconciliation | 11/11 retained originals match input hashes; 3 active annotations still match the saved source body. Mac review credit: 109715 / 16286 / 0 / 10898 ms across Dec 1–4.
+- Day 4 | Close → limits | No full phone Original-view confirmation; no matching real multipart audiobook fixture. Early screenshots and selector/input-debug waits are not findings. All owned browser resources and driver closed.

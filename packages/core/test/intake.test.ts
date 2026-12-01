@@ -714,6 +714,18 @@ describe("import coverage: files", () => {
     expect(b).toContain("it does not.\n\n1 Ebbinghaus measured the curve on himself in the 1880s, with lists of nonsense syllables.\n\n2 A later replication");
   });
 
+  test("PDF: bullets set in a symbol font (Word's) are a list, an item's second line with it", async () => {
+    // symbol-bullets.pdf (make-symbol-bullets-pdf.py): each bullet reads as U+F0B7, a private-use letter, not "•";
+    // the list came in as one paragraph with a square before each item (real-use round 9).
+    const item = await addSource(await tempLibrary(), file("symbol-bullets.pdf"));
+    expect(item.meta.title).toBe("Three Habits of a Tidy Workshop");
+    expect(item.meta.author).toBe("Ines Okafor");
+    expect(item.body).toContain("The three below are the ones most shops agree on.\n\n- They put each tool back before picking up the next.\n");
+    expect(item.body).toContain("- They sweep the floor at the end of every job, so the next one starts on a clean bench and nothing small goes missing in the dust.\n");
+    expect(item.body).toContain("- They label every drawer on its front.\n\nNone of the three takes long, which is why they are easy to put off.");
+    expect(item.body).not.toMatch(/[\uF000-\uF0FF]/);
+  });
+
   test("PDF: a textbook's margin glossary keeps each definition, after the page's text; a note that only repeats its term goes", async () => {
     // glossary.pdf (make-glossary-pdf.py): bold terms in the text, their definitions in small type in
     // the margin beside them, as biology and psychology textbooks set them (D319, F389).
@@ -814,6 +826,21 @@ describe("import coverage: files", () => {
     expect(item.body).toStartWith('````python\n# Load the survey\nimport pandas as pd\nfence = "```"\n````');
     expect(item.body).toContain("## Cleaning the columns\nRename first, then drop the empty ones.");
     expect(item.body).toEndWith("````text\n```md\n# Report\n```\n````\n");
+  });
+
+  test("notebook: inline $ math in its Markdown becomes the reader's own form, and a result that is a table comes in as one", async () => {
+    // Real-use round 9: its Markdown kept raw dollars, and a pandas result (HTML with a plain-text twin) came in as a block of spaces.
+    const item = await addSource(await tempLibrary(), file("math-table.ipynb"));
+    expect(item.meta.title).toBe("Cooling, measured");
+    expect(item.body).toContain("A cup cools as $$T = T_0 e^{-kt}$$, where $$k$$ is the rate.");
+    expect(item.body).toContain("A mug costs $5 and a kettle $10; set `$HOME/notes` first.");
+    expect(item.body).toContain("|  | minutes | celsius |");
+    expect(item.body).toContain("| 1 | 7 | 61 |");
+    expect(item.body).not.toContain("vertical-align");
+    expect(item.body).not.toContain("minutes  celsius");
+    // A result that is not a table keeps its plain form, as before.
+    expect(item.body).toContain("```text\n<IPython.core.display.HTML object>\n```");
+    expect(item.body).toEndWith("## What the table says\nSix minutes took twenty-one degrees.\n");
   });
 
   test("notebook: its title from a heading underlined with ===, or a first cell that is one bold line", async () => {

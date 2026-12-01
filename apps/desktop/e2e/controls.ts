@@ -146,7 +146,8 @@ export function sweep(phone: boolean) {
     if (phone && document.documentElement.scrollWidth > innerWidth + 1) add("off screen", document.documentElement, `the page is ${document.documentElement.scrollWidth} px wide on a ${innerWidth} px screen`);
     for (const el of document.querySelectorAll(CONTROLS)) {
       if (!live(el) || moving(el)) continue;
-      const inText = !!el.closest(TEXT) && !el.matches("input, textarea, select");
+      // A note's own controls sit in its text but are not text: a toggle's arrow is a button to tap (real-use round 9).
+      const inText = !!el.closest(TEXT) && !el.matches("input, textarea, select, .toggle-caret");
       if (!inText && el.closest('[role="menu"], [role="listbox"], [role="dialog"], .phone-app, .app') && !named(el)) add("no name", el, "nothing for VoiceOver to read out");
       if (!phone) continue;
       const { b, v, whole } = seen(el);

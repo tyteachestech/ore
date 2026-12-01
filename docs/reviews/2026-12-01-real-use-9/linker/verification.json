@@ -1,0 +1,114 @@
+{
+  "notes": [
+    {
+      "path": "items/2026/notes-on-spaced-repetition-scheduling-fsrs-01M8RF082Y1GZG720PJS1BHA4C/notes.md",
+      "text": "Revisit \\[\\[Learning]] tomorrow."
+    },
+    {
+      "path": "items/2026/retrieval-workshop-notebook-01M8S5SR581KWQ91VDFWZPHXJX/notes.md",
+      "text": "Plan from [Learning](ore:skill/learning)."
+    },
+    {
+      "path": "items/2026/the-testing-effect-why-retrieval-beats-rereading-01M8RF082R3QAR8CZDSAJSCVH8/notes.md",
+      "text": "## Big idea\n\nTesting is a learning event, not just a measurement. The benefit only shows after a delay.\n\n- Effortful > easy\n- Confidence + correction = hypercorrection\n\nApply this in [Learning](ore:skill/learning) by asking before showing the answer.\n"
+    },
+    {
+      "path": "skills/habits/notes.md",
+      "text": "## Week 1\n\nKept the morning walk most days; missed it when the day started late.\n\n## Week 2\n\nKept the morning walk most days; missed it when the day started late.\n\n## Week 3\n\nKept the morning walk most days; missed it when the day started late.\n\n## Week 4\n\nKept the morning walk most days; missed it when the day started late.\n\n## Week 5\n\nKept the morning walk most days; missed it when the day started late.\n\n## Week 6\n\nKept the morning walk most days; missed it when the day started late.\n\n## Week 7\n\nKept the morning walk most days; missed it when the day started late.\n\n## Week 8\n\nKept the morning walk most days; missed it when the day started late.\n\n## Week 9\n\nKept the morning walk most days; missed it when the day started late.\n\n## Week 10\n\nKept the morning walk most days; missed it when the day started late.\n\n## Week 11\n\nKept the morning walk most days; missed it when the day started late.\n\n## Week 12\n\nKept the morning walk most days; missed it when the day started late.\n\n## Week 13\n\nKept the morning walk most days; missed it when the day started late.\n\n## Week 14\n\nKept the morning walk most days; missed it when the day started late.\n\n## What worked\n\nStacking the walk onto the first coffee made it stick.\n"
+    },
+    {
+      "path": "skills/learning/notes.md",
+      "text": "Retrieval is effort with feedback. Evidence: [The Testing Effect: Why Retrieval Beats Rereading](ore:item/01M8RF082R3QAR8CZDSAJSCVH8). First-window observation 1. First-window observation 2.\n\n> [!note]\n> Explain it with the source closed. Second-window feedback 1. Second-window feedback 2.\n\nConnect this to [[skill/teaching|Teaching]] and [the scheduling note](ore:item/01M8RF082Y1GZG720PJS1BHA4C).\n\nSee \\[\\[Teaching]] for a lesson plan.\n\n![](images/pasted.png)\n\n<details><summary>Why recall feels harder</summary>\n\nDifficulty is useful when the answer can still be retrieved.\n\n</details>\n"
+    }
+  ],
+  "sessions": [
+    {
+      "type": "start",
+      "id": "01M8S5CSYEN7XJ4K2XDMQKN423",
+      "ts": "2026-12-01T16:00:53.198Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8S5CSYEN7XJ4K2XDMQKN423",
+      "ts": "2026-12-01T16:02:20.167Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 1,
+      "cut": [],
+      "depth_days": 5,
+      "longest_days": 8,
+      "kept_skills": [
+        {
+          "skill": "learning",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "type": "start",
+      "id": "01M8VQRSBV3AJYPGTHZ6560BRZ",
+      "ts": "2026-12-02T16:00:29.051Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8VQRSBV3AJYPGTHZ6560BRZ",
+      "ts": "2026-12-02T16:00:30.066Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M8YA56J9QRWAXQMP97V4NJG0",
+      "ts": "2026-12-03T16:00:19.017Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8YA56J9QRWAXQMP97V4NJG0",
+      "ts": "2026-12-03T16:00:21.647Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    }
+  ],
+  "metadata": [
+    {
+      "path": "items/2026/a-very-long-title-about-the-neuroscience-of-habit-formation-01M8RF082XT9993DTCCCSVYYGF/doc.md",
+      "frontmatter": "\nid: 01M8RF082XT9993DTCCCSVYYGF\ntype: markdown\ntitle: A very long title about the neuroscience of habit formation and why cue-routine-reward loops are harder to break than to build\ncaptured_at: 2026-12-01T09:29:33.021Z\ntext_sha256: 32e1e6cf630d04593d693c6a1428615d9bf5cd5b8b30234f922996a420e38ba3\nstatus: inbox\nskills:\n  - habits\ntopics:\n  - habit-loops\nprequestions:\n  - q: How can an everyday cue help a repeated action become a habit?\n  - q: What would you expect to happen to a habit that’s still forming if the payoff after its usual cue became unpredictable?\nenriched_at: 2026-12-01T16:00:28.793Z\nai:\n  vendor: codex\n  model: gpt-6.2-sol\n  prompt_version: enrich@17\n"
+    },
+    {
+      "path": "items/2026/building-effective-agents-01M8RF082VXCPZSWBF6T7C4K4Z/doc.md",
+      "frontmatter": "\nid: 01M8RF082VXCPZSWBF6T7C4K4Z\ntype: markdown\ntitle: Building Effective Agents\nurl: https://www.anthropic.com/research/building-effective-agents\nauthor: Erik Schluntz and Barry Zhang\npublished: 2024-12-19\ncaptured_at: 2026-12-01T09:29:33.019Z\ntext_sha256: ec9cd6c0b59397163690854ba2e501fec4d395d34a468586d015e15c8cfb1f71\nstatus: inbox\nskills:\n  - ai\ntopics:\n  - llm-workflow-patterns\n  - llm-agent-design\nprequestions:\n  - q: How would you decide whether a task needs more than a single AI model call?\n  - q: How should dependencies between subtasks shape the design of an AI workflow?\n  - q: How could you build feedback into an AI workflow so it improves on its first draft?\nenriched_at: 2026-12-01T16:00:52.035Z\nai:\n  vendor: codex\n  model: gpt-6.2-sol\n  prompt_version: enrich@17\n"
+    },
+    {
+      "path": "items/2026/lecture-4-the-testing-effect-01M8RF08CFC5AWN8RQDT4GWFGM/doc.md",
+      "frontmatter": "\nid: 01M8RF08CFC5AWN8RQDT4GWFGM\ntype: article\ntitle: Lecture 4 the testing effect\ncaptured_at: 2026-12-01T09:29:33.327Z\ntext_sha256: 2f50dc171710a13fe9ea13c54f299fdd1e0f6010de18f0e9730c86322a2c4d2e\nstatus: inbox\nskills:\n  - learning\ntopics:\n  - retrieval-practice\n  - spaced-practice\nprequestions:\n  - q: How might the gap between self-testing and rereading change as more time passes after studying?\n  - q: How would you build self-testing into a study routine for material you want to remember later?\nenriched_at: 2026-12-01T16:01:16.338Z\nai:\n  vendor: codex\n  model: gpt-6.2-sol\n  prompt_version: enrich@17\n"
+    },
+    {
+      "path": "items/2026/linking-practice-journal-01M8VQWE9WKV2F27Z9S8MFXVQY/doc.md",
+      "frontmatter": "\nid: 01M8VQWE9WKV2F27Z9S8MFXVQY\ntype: markdown\ntitle: Linking practice journal\ncaptured_at: 2026-12-02T16:02:28.797Z\ntext_sha256: 7a9f1d3a4071d100f4a8ae933dd4cb5e8365f3811f0eb026dba78435130ae0fe\nstatus: reading\nopened_at: 2026-12-03T16:00:24.970Z\nskills:\n  - learning\ntopics:\n  - retrieval-practice\n  - corrective-feedback\n  - spaced-practice\nprequestions:\n  - q: What can you learn about your understanding by trying to explain a concept before rereading it?\n  - q: How could an answer you gave confidently but got wrong shape what you practice a day later?\n  - q: How could you set up a practice note so you can quickly find the evidence when you revisit it?\nenriched_at: 2026-12-02T16:02:52.129Z\nai:\n  vendor: codex\n  model: gpt-6.2-sol\n  prompt_version: enrich@17\n"
+    },
+    {
+      "path": "items/2026/notes-on-spaced-repetition-scheduling-fsrs-01M8RF082Y1GZG720PJS1BHA4C/doc.md",
+      "frontmatter": "\nid: 01M8RF082Y1GZG720PJS1BHA4C\ntype: markdown\ntitle: Notes on spaced repetition scheduling (FSRS)\ncaptured_at: 2026-12-01T09:29:33.022Z\ntext_sha256: 5cc2c150ce5643a5036002ede6e2a616ad1e73b787789d2f70b6a4300b8dc171\nstatus: done\nfinished_at: 2026-12-01T09:29:33.625Z\nopened_at: 2026-12-02T16:01:43.978Z\nskills:\n  - learning\ntopics:\n  - spaced-practice\nprequestions:\n  - q: Why might a review scheduler track how hard a flashcard is to learn separately from how long its answer stays in memory?\n  - q: If two flashcards were last reviewed on the same day, why might a review scheduler give them different review dates?\nnotes_drafted: 80fc09188a363781a61b49592b4f3c73a64513c23081313ef130503d3179d912\nenriched_at: 2026-12-01T16:01:35.236Z\nai:\n  vendor: codex\n  model: gpt-6.2-sol\n  prompt_version: enrich@17\n"
+    },
+    {
+      "path": "items/2026/retrieval-workshop-notebook-01M8S5SR581KWQ91VDFWZPHXJX/doc.md",
+      "frontmatter": "\nid: 01M8S5SR581KWQ91VDFWZPHXJX\ntype: markdown\ntitle: Retrieval workshop notebook\ncaptured_at: 2026-12-01T16:07:57.352Z\ntext_sha256: c3dfb6f3afde00ff59a3101b36bde7e330b2f629250b1f30b9f3728b20f254ad\nstatus: reading\nopened_at: 2026-12-02T16:01:52.142Z\nskills:\n  - learning\ntopics:\n  - retrieval-practice\n  - spaced-practice\n  - corrective-feedback\nprequestions:\n  - q: How can you tell whether you can explain an idea yourself when the explanation already feels familiar?\n  - q: How should a wrong answer shape your next practice attempt?\n  - q: How could you build a quick follow-up into your study routine to check whether an idea stuck?\nnotes_drafted: f89f74697f52d6f6cc3687fc40c32a8dda7f4a1f639dc361c2d4d1ad0b148295\nenriched_at: 2026-12-01T16:08:26.294Z\nai:\n  vendor: codex\n  model: gpt-6.2-sol\n  prompt_version: enrich@17\n"
+    },
+    {
+      "path": "items/2026/the-story-spine-01M8RF082WZXZHWQFVYA88P5S8/doc.md",
+      "frontmatter": "\nid: 01M8RF082WZXZHWQFVYA88P5S8\ntype: markdown\ntitle: The Story Spine\ncaptured_at: 2026-12-01T09:29:33.020Z\ntext_sha256: feb49bdd17a9638f3e30322784eb0e98181f627fd3288751a0e5cb2ad6f976cc\nstatus: done\nfinished_at: 2026-12-01T09:29:33.625Z\nskills:\n  - storytelling-writing\ntopics:\n  - story-structure\nprequestions:\n  - q: Why can showing a character’s usual routine make a turning point easier to understand?\n  - q: If the middle of your story reads like a timeline, how could you revise the link between two scenes?\n  - q: How could you end a story so the reader sees what the decisive event changed in the character’s everyday life?\nenriched_at: 2026-12-01T16:01:58.661Z\nai:\n  vendor: codex\n  model: gpt-6.2-sol\n  prompt_version: enrich@17\n"
+    },
+    {
+      "path": "items/2026/the-testing-effect-why-retrieval-beats-rereading-01M8RF082R3QAR8CZDSAJSCVH8/doc.md",
+      "frontmatter": "\nid: 01M8RF082R3QAR8CZDSAJSCVH8\ntype: markdown\ntitle: Retrieval beats rereading\ncaptured_at: 2026-12-01T09:29:33.017Z\ntext_sha256: 32700440d9de1a3a56fa6b1fe45112fa30121d3bcaf6d11a1e7b848cbf380bcc\nstatus: reading\nopened_at: 2026-12-03T16:01:18.635Z\nskills:\n  - learning\n  - teaching\ntopics:\n  - retrieval-practice\nprequestions:\n  - q: How might answering a question from memory change what you can recall the next time?\n  - q: How could the time between studying and checking your memory change which study method looks more effective?\n  - q: Why might a practice question that takes some effort help you remember more than one you can answer instantly?\nquestion_matches:\n  - question: 01M8RF08NJ2SDMWDKMWB7SQGVF\n    quote: The advantage only appears after a delay, which is why students rarely notice it on their own.\n    start: 613\nplanned:\n  - 01M8RF08RH5TZTWMDY7KZTD8JC\nnotes_drafted: de2538a9338e45dff462c333e3fcc3bbdb247e4d5962e68759f5bcb20e328d99\nenriched_at: 2026-12-01T16:02:55.935Z\nai:\n  vendor: codex\n  model: gpt-6.2-sol\n  prompt_version: enrich@17\n"
+    }
+  ],
+  "image": {
+    "bytes": 3328,
+    "sha256": "303a3ddca1196751881ad8eed684bbc16bd8c62e28767012e06c6436f6f6f7f9"
+  }
+}

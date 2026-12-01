@@ -1,0 +1,87 @@
+[
+  {
+    "day": 1,
+    "label": "D1 rate Good",
+    "ms": 828
+  },
+  {
+    "day": 1,
+    "label": "D1 archive source",
+    "ms": 96
+  },
+  {
+    "day": 1,
+    "label": "D1 undo archive from Home",
+    "ms": 12
+  },
+  {
+    "day": 1,
+    "label": "D1 remove highlight",
+    "ms": 131
+  },
+  {
+    "day": 1,
+    "label": "D1 undo highlight from Home",
+    "ms": 114
+  },
+  {
+    "day": 2,
+    "label": "D2 save exercise edit",
+    "ms": 313
+  },
+  {
+    "day": 2,
+    "label": "D2 delete skill and archive source",
+    "ms": 59
+  },
+  {
+    "day": 2,
+    "label": "D2 restore deleted skill from All sources",
+    "ms": 802
+  },
+  {
+    "day": 2,
+    "label": "D2 empty drawing save 2",
+    "ms": 208
+  },
+  {
+    "day": 2,
+    "label": "D2 empty drawing save 3",
+    "ms": 210
+  },
+  {
+    "day": 3,
+    "label": "D3 restore source after reload",
+    "ms": 37
+  },
+  {
+    "day": 3,
+    "label": "D3 phone open source",
+    "ms": 127
+  },
+  {
+    "day": 3,
+    "label": "D3 phone undo removed highlight",
+    "ms": 149
+  },
+  {
+    "day": 3,
+    "label": "D3 phone restore archive toast",
+    "ms": 76
+  },
+  {
+    "day": 3,
+    "label": "D3 phone restore after reload",
+    "ms": 36
+  },
+  {
+    "day": 3,
+    "label": "D3 phone quick Undo after Back 1",
+    "ms": 137
+  },
+  {
+    "day": 3,
+    "label": "D3 phone quick Undo after Back 2",
+    "ms": 132
+  }
+]

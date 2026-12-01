@@ -1,0 +1,16 @@
+[
+  {
+    "path": "/lib/items/2026/the-testing-effect-why-retrieval-beats-rereading-01M8RF082R3QAR8CZDSAJSCVH8/notes.md",
+    "value": {
+      "text": "## Big idea\n\nTesting is a learning event, not just a measurement. The benefit only shows after a delay.\n\n- Effortful > easy\n- Confidence + correction = hypercorrection\n\nApply in [Learning](ore:skill/learning).\n",
+      "mtime": 1796313866003
+    }
+  },
+  {
+    "path": "/lib/skills/learning/notes.md",
+    "value": {
+      "text": "Check the evidence: [The Testing Effect: Why Retrieval Beats Rereading](ore:item/01M8RF082R3QAR8CZDSAJSCVH8).\n\nSee \\[\\[Teaching]] too.",
+      "mtime": 1796313644939
+    }
+  }
+]

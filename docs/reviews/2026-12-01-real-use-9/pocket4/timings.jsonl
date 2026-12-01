@@ -1,0 +1,96 @@
+{"day":1,"action":"getByRole('button', { name: 'Learning', exact: true }).first()","ms":95}
+{"day":1,"action":"getByRole('button', { name: 'Your note', exact: true })","ms":58}
+{"day":1,"action":"locator('[role=option]').filter({ hasText: /^Toggle>$/ })","ms":39}
+{"day":1,"action":"getByRole('option').filter({ hasText: 'The Testing Effect: Why Retrieval Beats Rereading' })","ms":17}
+{"day":1,"action":"locator('.ProseMirror a')","ms":123}
+{"day":1,"action":"getByRole('button', { name: 'Back', exact: true })","ms":22}
+{"day":1,"action":"locator('.phone-full').last().locator('button').first()","ms":18}
+{"day":1,"action":"getByRole('button', { name: 'What could you show you can do?', exact: true })","ms":18}
+{"day":1,"action":"getByRole('button', { name: 'Forge', exact: true })","ms":48}
+{"day":1,"action":"getByRole('button', { name: 'Add something to try' })","ms":21}
+{"day":1,"action":"getByRole('button', { name: 'Forge', exact: true })","ms":31}
+{"day":1,"action":"getByRole('button', { name: 'Add something to try' })","ms":38}
+{"day":1,"action":"getByRole('button', { name: 'Add', exact: true })","ms":47}
+{"day":1,"action":"getByRole('button', { name: 'Explain retrieval without my notes After morning coffee' })","ms":35}
+{"day":1,"action":"getByRole('button', { name: 'I did it', exact: true })","ms":48}
+{"day":1,"action":"getByRole('button', { name: 'Forge', exact: true })","ms":58}
+{"day":1,"action":"getByRole('button').filter({ hasText: /^Explain retrieval without my notes/ })","ms":52}
+{"day":1,"action":"getByRole('button', { name: 'I did it', exact: true })","ms":41}
+{"day":1,"action":"getByRole('button', { name: 'Again', exact: true })","ms":42}
+{"day":1,"action":"locator('.phone-full').last().locator('button').first()","ms":24}
+{"day":1,"action":"locator('.phone-full').last().locator('button').first()","ms":52}
+{"day":1,"action":"getByRole('button', { name: 'What could you show you can do?', exact: true })","ms":31}
+{"day":1,"action":"getByRole('button', { name: 'Dig', exact: true })","ms":29}
+{"day":1,"action":"getByRole('button', { name: 'Dig', exact: true })","ms":52}
+{"day":1,"action":"getByRole('button', { name: 'Done', exact: true })","ms":69}
+{"day":2,"action":"locator('.phone-full').last().locator('button').first()","ms":42}
+{"day":2,"action":"getByRole('button', { name: 'Open menu' })","ms":55}
+{"day":2,"action":"getByRole('button', { name: 'Sources', exact: true })","ms":371}
+{"day":2,"action":"getByRole('menuitem', { name: 'Pin to top', exact: true })","ms":30}
+{"day":2,"action":"getByRole('menuitem', { name: 'Unpin', exact: true })","ms":261}
+{"day":2,"action":"getByRole('menuitem', { name: 'Move to Done', exact: true })","ms":344}
+{"day":2,"action":"getByRole('menuitem', { name: 'Move to To read', exact: true })","ms":47}
+{"day":2,"action":"getByRole('menuitem', { name: 'Skills', exact: true })","ms":260}
+{"day":2,"action":"getByRole('menuitemcheckbox', { name: 'Learning', exact: true })","ms":32}
+{"day":2,"action":"getByRole('menuitem', { name: 'Skills', exact: true })","ms":275}
+{"day":2,"action":"getByRole('menuitemcheckbox', { name: 'Learning', exact: true })","ms":359}
+{"day":2,"action":"getByRole('button', { name: 'Select', exact: true })","ms":31}
+{"day":2,"action":"getByRole('button', { name: /^Building Effective Agents/ })","ms":49}
+{"day":2,"action":"getByRole('button', { name: /^Lecture 4/ })","ms":32}
+{"day":2,"action":"getByRole('button', { name: 'Mark done', exact: true })","ms":24}
+{"day":2,"action":"getByRole('button', { name: 'Undo', exact: true }).last()","ms":30}
+{"day":2,"action":"getByRole('button', { name: 'Select', exact: true })","ms":16}
+{"day":2,"action":"getByRole('button', { name: /^Building Effective Agents/ })","ms":37}
+{"day":2,"action":"getByRole('button', { name: /^Lecture 4/ })","ms":30}
+{"day":2,"action":"getByRole('button', { name: 'Skills', exact: true })","ms":238}
+{"day":2,"action":"getByRole('checkbox', { name: 'Teaching', exact: true })","ms":33}
+{"day":2,"action":"getByRole('button', { name: 'Undo', exact: true }).last()","ms":27}
+{"day":2,"action":"getByRole('button', { name: 'Select', exact: true })","ms":24}
+{"day":2,"action":"getByRole('button', { name: /^Building Effective Agents/ })","ms":33}
+{"day":2,"action":"getByRole('button', { name: /^Lecture 4/ })","ms":32}
+{"day":2,"action":"getByRole('button', { name: 'Archive', exact: true }).last()","ms":241}
+{"day":2,"action":"getByRole('button', { name: 'Undo', exact: true }).last()","ms":29}
+{"day":2,"action":"getByRole('menuitem', { name: 'Archive', exact: true })","ms":35}
+{"day":2,"action":"getByRole('button', { name: 'Open menu' })","ms":19}
+{"day":2,"action":"getByRole('button', { name: 'Archive', exact: true })","ms":353}
+{"day":2,"action":"getByRole('menuitem', { name: 'Restore', exact: true })","ms":29}
+{"day":2,"action":"getByRole('button', { name: 'Open menu' })","ms":26}
+{"day":2,"action":"getByRole('button', { name: 'Settings', exact: true })","ms":367}
+{"day":2,"action":"getByRole('radiogroup', { name: 'Minutes a day', exact: true }).getByRole('radio', { name: '15', exact: true })","ms":30}
+{"day":2,"action":"locator('#weekdays')","ms":43}
+{"day":2,"action":"getByRole('radiogroup', { name: 'New exercises a day', exact: true }).getByRole('radio', { name: '5', exact: true })","ms":32}
+{"day":2,"action":"locator('#reminder')","ms":32}
+{"day":2,"action":"locator('#sounds')","ms":23}
+{"day":2,"action":"locator('#voice')","ms":31}
+{"day":2,"action":"locator('.phone-full').last().locator('button').first()","ms":32}
+{"day":2,"action":"getByRole('button', { name: 'Search', exact: true })","ms":108}
+{"day":2,"action":"getByRole('button', { name: 'Search', exact: true })","ms":42}
+{"day":3,"action":"locator('.phone-full').last().locator('button').first()","ms":31}
+{"day":3,"action":"locator('.phone-full').last().locator('button').first()","ms":129}
+{"day":3,"action":"getByRole('button', { name: 'Open menu' })","ms":100}
+{"day":3,"action":"getByRole('button', { name: 'Feed', exact: true })","ms":355}
+{"day":3,"action":"getByRole('button', { name: 'Follow', exact: true })","ms":31}
+{"day":3,"action":"getByRole('button', { name: 'Follow', exact: true })","ms":37}
+{"day":3,"action":"getByRole('menuitem', { name: 'Read later', exact: true })","ms":31}
+{"day":3,"action":"getByRole('button', { name: 'Feed view: Recent' })","ms":25}
+{"day":3,"action":"getByText('Later', { exact: true })","ms":15}
+{"day":3,"action":"getByRole('button', { name: 'Feed view: Later' })","ms":28}
+{"day":3,"action":"getByRole('button', { name: /^A pause before checking/ })","ms":17}
+{"day":3,"action":"getByRole('button', { name: 'Back', exact: true })","ms":37}
+{"day":3,"action":"getByRole('menuitem', { name: 'Unfollow Pocket practice', exact: true })","ms":240}
+{"day":3,"action":"getByRole('button', { name: 'Open menu' })","ms":27}
+{"day":3,"action":"getByRole('button', { name: 'Learning', exact: true })","ms":431}
+{"day":3,"action":"getByRole('button', { name: 'Your note', exact: true })","ms":65}
+{"day":3,"action":"getByRole('button', { name: 'Collapse or expand' })","ms":39}
+{"day":3,"action":"getByRole('button', { name: 'Collapse or expand' })","ms":35}
+{"day":3,"action":"locator('.phone-full').last().locator('button').first()","ms":27}
+{"day":3,"action":"getByRole('button', { name: 'Forge', exact: true })","ms":115}
+{"day":3,"action":"locator('.phone-full').last().locator('button').first()","ms":25}
+{"day":3,"action":"getByRole('button', { name: 'Open menu' })","ms":76}
+{"day":3,"action":"getByRole('button', { name: 'Settings', exact: true })","ms":370}
+{"day":3,"action":"locator('.phone-full').last().locator('button').first()","ms":22}
+{"day":3,"action":"getByRole('button', { name: 'Open menu' })","ms":98}
+{"day":3,"action":"getByRole('button', { name: 'Today', exact: true })","ms":394}
+{"day": 2, "action": "Search note phrase to Learning result", "ms": 188}
+{"day": 3, "action": "Reload Forge to usable Learning page (wrong destination)", "ms": 567}
+{"day": 3, "action": "Off-center toggle tap and 150 ms observation; unchanged", "ms": 164}

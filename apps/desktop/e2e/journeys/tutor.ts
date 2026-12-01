@@ -1583,7 +1583,19 @@ journey("math in a reply: the tutor and Review's Ask draw an AI's formulas, on t
     await root.getByText("a copy", { exact: false }).waitFor({ timeout: 15000 }).catch(() => {});
     const text = (await root.innerText()).replace(/\s+/g, " ");
     if (/\$\$|\\frac|\^\{/.test(text)) throw new Error(`${where} shows the TeX: ${text}`);
-    if (!(await root.locator(".katex").filter({ hasText: "mc" }).count())) throw new Error(`${where} left inline math as text`);
+    if (!(await root.locator(".katex").filter({ hasText: "mc" }).count())) {
+      // Seen twice on CI with the reply stopped part-way and the mole still typing (F995, then master after #652):
+      // what the page says about its frames, to tell a starved page from a typing that stopped.
+      const frames = await page.evaluate(() => new Promise<string>((done) => {
+        let n = 0;
+        const t0 = performance.now();
+        const tick = () => (n++, performance.now() - t0 < 1000 ? requestAnimationFrame(tick) : done(`${n} frames in 1 s`));
+        requestAnimationFrame(tick);
+        setTimeout(() => done(`${n} frames in 3 s (no frame came)`), 3000);
+      }));
+      const state = await page.evaluate(() => `${document.visibilityState}, focus ${document.hasFocus()}`);
+      throw new Error(`${where} left inline math as text: shows ${JSON.stringify(text)}; ${frames}; page ${state}; typing ${await root.locator(".typing").count()}`);
+    }
     if (!text.includes("for $5 a copy")) throw new Error(`${where} took a price for math`);
   };
   try {

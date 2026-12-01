@@ -1,0 +1,215 @@
+{
+  "mac_ratings": [
+    {
+      "at": "2026-12-01T16:02:20.882Z",
+      "card": "01M8RD2W0X6B97TAMQ73ED1W5H",
+      "rating": 3,
+      "elapsed_ms": 109715,
+      "due": "2026-12-07T16:02:20.882Z",
+      "first_review": false,
+      "finishing": false
+    },
+    {
+      "at": "2026-12-02T16:01:07.154Z",
+      "card": "01M8RD2W0W508F2CR1JRWB7FG6",
+      "rating": 1,
+      "elapsed_ms": 16286,
+      "due": "2026-12-03T16:01:07.154Z",
+      "first_review": false,
+      "finishing": false
+    },
+    {
+      "at": "2026-12-04T16:00:12.191Z",
+      "card": "01M8VQY71T5SDR3KS9JGS5MHDA",
+      "rating": 3,
+      "elapsed_ms": 10898,
+      "due": "2026-12-07T16:00:12.191Z",
+      "first_review": true,
+      "finishing": true
+    }
+  ],
+  "mac_endings": [
+    {
+      "type": "end",
+      "id": "01M8S5C3VFP9PBZ2WMH1DXXJ4Z",
+      "ts": "2026-12-01T16:02:21.073Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 1,
+      "cut": [],
+      "depth_days": 5,
+      "longest_days": 8,
+      "kept_skills": [
+        {
+          "skill": "learning",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "type": "end",
+      "id": "01M8VQSE76M8XBDF3Z9G0J064Q",
+      "ts": "2026-12-02T16:01:07.266Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "end",
+      "id": "01M90WHBR4YDHV06JEAKHV267A",
+      "ts": "2026-12-04T16:00:12.291Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 0,
+      "cut": [],
+      "depth_days": 2,
+      "kept_skills": [
+        {
+          "skill": "",
+          "n": 1
+        }
+      ]
+    }
+  ],
+  "phone_ratings": [
+    {
+      "at": "2026-12-01T16:01:03.128Z",
+      "rating": 1,
+      "elapsed_ms": 440,
+      "due": "2026-12-02T16:01:03.128Z"
+    }
+  ],
+  "phone_endings": [
+    {
+      "type": "end",
+      "id": "01M8S5D36696QQBRM0HQ1X5WTM",
+      "ts": "2026-12-01T16:01:02.666Z",
+      "reviews": 0,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "end",
+      "id": "01M8S5D368WG7JJZ6YZTDT8YNX",
+      "ts": "2026-12-01T16:01:11.110Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    }
+  ],
+  "days": {
+    "1": {
+      "mac_review_ms": 109715,
+      "mac_new_ratings": 0,
+      "mac_ratings": 1,
+      "phone_review_ms": 440
+    },
+    "2": {
+      "mac_review_ms": 16286,
+      "mac_new_ratings": 0,
+      "mac_ratings": 1,
+      "phone_review_ms": 0
+    },
+    "3": {
+      "mac_review_ms": 0,
+      "mac_new_ratings": 0,
+      "mac_ratings": 0,
+      "phone_review_ms": 0
+    },
+    "4": {
+      "mac_review_ms": 10898,
+      "mac_new_ratings": 1,
+      "mac_ratings": 1,
+      "phone_review_ms": 0
+    }
+  },
+  "sources": [
+    {
+      "folder": "retrieval-practice-01M8S5G4GWMCMMAXTZATTYBVHD",
+      "title": "Retrieval practice",
+      "original_matches": "packages/core/test/fixtures/intake/files/paper.pdf",
+      "active_highlights": []
+    },
+    {
+      "folder": "chapter-1-learning-01M8S5J3CFNTQGF4CY99ZZV1A8",
+      "title": "\"Chapter 1: Learning\"",
+      "original_matches": "packages/core/test/fixtures/intake/files/textbook.pdf",
+      "active_highlights": [
+        {
+          "intent": "keep",
+          "exact": "Each one asks the mind to rebuild the idea, and rebuilding is what makes it last.\n\n<!-- page 3 -->\n\n3 Section 1.1Why Retrieval Works\n\n### 1.1.2 Spacing out sessions\n\nPractice spread over days",
+          "in_body": true
+        }
+      ]
+    },
+    {
+      "folder": "river-results-table-01M90ZZ6YKVJ397PJZ34T526JR",
+      "title": "River Results Table",
+      "original_matches": "codex-out/pdfreader/inputs/river-results.ipynb",
+      "active_highlights": []
+    },
+    {
+      "folder": "how-memory-works-01M8S5M7HDAZ3HDBBKZWGQHESQ",
+      "title": "How memory works",
+      "original_matches": "packages/core/test/fixtures/intake/files/deck.pptx",
+      "active_highlights": []
+    },
+    {
+      "folder": "river-recall-lab-01M8VQVV79FCNRHFWEVXG0T4W4",
+      "title": "River Recall Lab",
+      "original_matches": "codex-out/pdfreader/inputs/river-lab.ipynb",
+      "active_highlights": []
+    },
+    {
+      "folder": "spacing-and-recall-01M9100TBY4DZQDX31K9GE6H4X",
+      "title": "Spacing and recall",
+      "original_matches": "packages/core/test/fixtures/intake/files/tables.pdf",
+      "active_highlights": []
+    },
+    {
+      "folder": "river-calibration-log-01M8VQXK87J7A3MHZQCWYTCP55",
+      "title": "River Calibration Log",
+      "original_matches": "codex-out/pdfreader/inputs/river-log.xlsx",
+      "active_highlights": [
+        {
+          "intent": "keep",
+          "exact": "West | 2.5 | 62.5% | 2026-11-20 |\n| East | 1.5",
+          "in_body": true
+        }
+      ]
+    },
+    {
+      "folder": "the-slow-lamp-01M8VR0G7M5QKZANBQ3Z1Q67KB",
+      "title": "The Slow Lamp",
+      "original_matches": "packages/core/test/fixtures/intake/files/front-matter.epub",
+      "active_highlights": []
+    },
+    {
+      "folder": "a-field-book-of-remembering-01M8VQT0CFHABA79NT2VFVFHDW",
+      "title": "A Field Book of Remembering",
+      "original_matches": "codex-out/pdfreader/inputs/field-book.epub",
+      "active_highlights": []
+    },
+    {
+      "folder": "river-field-notes-01M8VQZQNFDYQKZM5KP4NSYY6J",
+      "title": "River Field Notes",
+      "original_matches": "codex-out/pdfreader/inputs/river-scan.pdf",
+      "active_highlights": []
+    },
+    {
+      "folder": "the-testing-effect-01M8S5K19P9GMR6DDSJ68BVZ2S",
+      "title": "The testing effect",
+      "original_matches": "packages/core/test/fixtures/intake/files/scan.pdf",
+      "active_highlights": [
+        {
+          "intent": "card",
+          "exact": "Retrieving a memory makes it stronger",
+          "in_body": true
+        }
+      ]
+    }
+  ]
+}

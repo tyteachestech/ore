@@ -89,3 +89,26 @@ test("an equation or code regrouped or negated is not its answer: brackets and !
   expect(factMatches("2^10 (1,024)", "2^10 (1,024)")).toBe(true);
   expect(factMatches("eureka", "Eureka!")).toBe(true);
 });
+
+test("a formula with another name in it is not its answer: no slip of the keys is forgiven there (real-use round 9)", () => {
+  expect(factMatches("area = width * weight", "area = width * height")).toBe(false);
+  expect(factMatches("total = x + z", "total = x + y")).toBe(false);
+  expect(factMatches("area = width × height", "area = width * height")).toBe(true);
+  // Prose still forgives one.
+  expect(factMatches("photosynthesys", "Photosynthesis")).toBe(true);
+});
+
+test("a slip of the keys is forgiven word by word, so another word of the same shape is not the answer (real-use round 9)", () => {
+  // Two edits across the phrase made "minor third" a typo of "major third": 103 days on a wrong answer.
+  expect(factMatches("Minor third", "Major third")).toBe(false);
+  expect(factMatches("Major thrid", "Major third")).toBe(true);
+  expect(factMatches("majr third", "Major third")).toBe(true);
+  expect(factMatches("retreival practice", "Retrieval practice")).toBe(true);
+  expect(factMatches("spaced repitition", "Spaced repetition")).toBe(true);
+  // One word typed as two, or two as one, is still the answer; a missing word is not.
+  expect(factMatches("photo synthesis", "Photosynthesis")).toBe(true);
+  expect(factMatches("third", "Major third")).toBe(false);
+  // The room for a slip is the answer's word's, not a longer typed one's (code review).
+  expect(factMatches("seven", "even")).toBe(false);
+  expect(factMatches("least", "east")).toBe(false);
+});

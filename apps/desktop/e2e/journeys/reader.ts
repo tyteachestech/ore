@@ -611,6 +611,17 @@ journey("reader: Arabic and Hebrew read right to left, their list numbers on the
     if ((await dirOf(".doc p", "English")) !== "ltr") throw new Error("English beside them turned right to left");
     // The title too, by its first letter, its English words still left to right inside it (real-use round 8).
     if ((await dirOf(".doc-head h1", "دروس")) !== "rtl") throw new Error("an Arabic title reads left to right");
+    // And in ⌘K, where its row is found by that title (real-use round 9).
+    await page.keyboard.press("Meta+k");
+    await page.keyboard.type("دروس");
+    await page.locator("[cmdk-item] .palette-title", { hasText: "دروس" }).first().waitFor();
+    if ((await dirOf("[cmdk-item] .palette-title", "دروس")) !== "rtl") throw new Error("an Arabic title in ⌘K reads left to right");
+    // Esc empties the box, then closes it.
+    await until("⌘K closes", async () => {
+      if (!(await page.getByRole("dialog", { name: "Command palette" }).count())) return true;
+      await page.keyboard.press("Escape");
+      return false;
+    });
     await page.getByRole("button", { name: /^All sources/ }).click();
     await openSource(page, TESTING);
     if ((await page.locator(".doc-head h1").first().evaluate((e) => getComputedStyle(e).direction)) !== "ltr") throw new Error("an English title turned right to left");

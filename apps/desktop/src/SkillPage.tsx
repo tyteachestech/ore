@@ -23,7 +23,7 @@ import { depthText, levelProgress, ore, opt, PHONE, type Question, type Research
 import { AnswerBox, AskQuestion, announce, questionText, typedQuestion, useQuestionEdits } from "./Questions";
 import { SkillChip, SkillName } from "./Skills";
 import { Roll } from "./Roll";
-import { errorText, focusQuietly, load, save, usable, useFocusBack, useFocusWhileMounted, useLibraryChanges, type Notify } from "./util";
+import { errorText, focusQuietly, kept, load, save, usable, useFocusBack, useFocusWhileMounted, useLibraryChanges, type Notify } from "./util";
 import { Trap } from "./Trap";
 import { Forge, Tools, TryingNow, TryPage, useTries, type Sub } from "./Forge";
 import { passageText } from "./text";
@@ -909,7 +909,8 @@ function QuestionRow({ q, skill, onQuestion, onOpenSource, onAdded, onStatus, on
   );
 }
 
-const recallDrafts = new Map<string, string>();
+// Kept past a quit, as a dig's and a try's words are: held in memory alone, a restart lost them (real-use round 9).
+const recallDrafts = kept<string>("ore.skill-recall-drafts", 30 * 24 * 3600_000);
 
 /** D41: a closed-book recall across what he has read, saved as the skill note's first draft. A popup
  *  over the page, which is blurred out of reading range while he writes (D34.4); Close, Esc or a click
@@ -921,7 +922,8 @@ function SkillRecall({ skill, blocked, append, onClose }: { skill: Skill; blocke
   const [text, setTextState] = useState(() => recallDrafts.get(key) ?? "");
   const setText = (t: string) => {
     setTextState(t);
-    recallDrafts.set(key, t);
+    if (t) recallDrafts.set(key, t);
+    else recallDrafts.delete(key);
   };
   const [saving, setSaving] = useState(false);
   const field = useRef<HTMLTextAreaElement>(null);
