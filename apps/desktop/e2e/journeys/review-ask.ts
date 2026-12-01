@@ -165,7 +165,8 @@ journey("review Ask: reopening the same exercise restores its chat and resumes i
   await page.reload(); // a new app instance has to read the chat from the library
   await startReview(page, null);
   if (await question.innerText() !== exercise) throw new Error("Review opened a different exercise");
-  await answerAndOpen();
+  // It comes back checked, as he left it (F1183): Ask is there with no second answer.
+  await toggle.click();
   await ask.getByText(message, { exact: true }).waitFor();
   await ask.getByText(reply, { exact: true }).waitFor();
   await field.fill(followUp);

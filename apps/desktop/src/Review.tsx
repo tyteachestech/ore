@@ -79,6 +79,9 @@ const drafts = kept<AnswerDraft>("ore.review-drafts", ANSWER_RETENTION_MS);
 /** An exercise he checked and has not rated yet, by exercise: the app opened again shows it checked, its ratings
  *  there, with no second Check (F1183). For the question as it was asked; gone once it is rated or he answers again. */
 const checkedKept = kept<{ asked: string; shown: Omit<Shown, "card" | "passage" | "passageGone" | "quoteAt" | "asking"> }>("ore.review-checked", DRAFT_MS);
+/** The exercises shown since the app opened. A kept check is for the app opened again: in one run an exercise that
+ *  comes round again (after Later, a miss, a rating given again) is asked afresh, and ⌘Z has its own copy (D192). */
+const shownThisRun = new Set<string>();
 /** What a kept check was made against: the question as asked, its answer and its key points. */
 const checkedOf = (c: CardFull) => [askedOf(c), c.answer, ...c.rubric].join("\n");
 type EditText = { question: string; answer: string; points: string };
@@ -359,7 +362,9 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
         const checked = checkedKept.get(c.id);
         // Rated since it was kept (on the phone, by ⇧⌘Z), or its answer or key points edited: it is asked afresh.
         const ratedSince = Math.max(0, ...(c.history?.reviews ?? []).map((r) => Date.parse(r.ts))) > (checkedKept.at(c.id) ?? 0);
-        if (checked && checked.asked === checkedOf(c) && !ratedSince) {
+        const reopened = !shownThisRun.has(c.id);
+        shownThisRun.add(c.id);
+        if (checked && reopened && checked.asked === checkedOf(c) && !ratedSince) {
           s.clock(draft?.elapsedMs);
           return showAgain({ ...checked.shown, card: c, passage: null, passageGone: null, quoteAt: 0, asking: false });
         }
