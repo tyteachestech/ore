@@ -1,0 +1,129 @@
+{
+  "at": "d1",
+  "skills": [
+    {
+      "id": "ai",
+      "name": "AI",
+      "collection": "Ty Teaches Tech",
+      "cards": 59
+    },
+    {
+      "id": "learning",
+      "name": "Learning",
+      "collection": "Ty Teaches Tech",
+      "cards": 57
+    },
+    {
+      "id": "teaching",
+      "name": "Teaching",
+      "collection": "Ty Teaches Tech",
+      "cards": 28
+    },
+    {
+      "id": "creator-business",
+      "name": "Creator Business",
+      "collection": "Ty Teaches Tech",
+      "cards": 36
+    },
+    {
+      "id": "storytelling-writing",
+      "name": "Storytelling & Writing",
+      "collection": "Craft",
+      "cards": 24
+    },
+    {
+      "id": "creativity",
+      "name": "Creativity",
+      "collection": "Craft",
+      "cards": 11
+    },
+    {
+      "id": "distributed-systems",
+      "name": "Distributed Systems",
+      "collection": "Craft",
+      "cards": 19
+    },
+    {
+      "id": "habits",
+      "name": "Habits",
+      "collection": "Life",
+      "cards": 11
+    },
+    {
+      "id": "focus-attention",
+      "name": "Focus & Attention",
+      "collection": "Life",
+      "cards": 17
+    },
+    {
+      "id": "self-regulation-motivation",
+      "name": "Self-Regulation & Motivation",
+      "collection": "Life",
+      "cards": 11
+    },
+    {
+      "id": "spanish",
+      "name": "Spanish",
+      "collection": "Life",
+      "cards": 26
+    },
+    {
+      "id": "piano",
+      "name": "Piano",
+      "collection": "Life",
+      "cards": 8
+    },
+    {
+      "id": "personal-finance",
+      "name": "Personal Finance",
+      "collection": "Life",
+      "cards": 20
+    },
+    {
+      "id": "stoicism",
+      "name": "Stoicism",
+      "collection": "Life",
+      "cards": 14
+    },
+    {
+      "id": "facilitation",
+      "name": "Facilitation",
+      "collection": "Teaching Lab",
+      "cards": 0
+    },
+    {
+      "id": "workshop-practice",
+      "name": "Workshop Design",
+      "collection": "Teaching Lab",
+      "cards": 0
+    }
+  ],
+  "reviews": [
+    {
+      "ts": "2026-12-01T16:01:46.850Z",
+      "card": "01M8RV98K9D87R49T2326XPRGK",
+      "rating": 1,
+      "elapsed_ms": 33741,
+      "due_before": "2026-02-18T18:00:43.925Z",
+      "due_after": "2026-12-02T16:01:46.850Z",
+      "first": false
+    }
+  ],
+  "sessions": [
+    {
+      "type": "start",
+      "id": "01M8S5DCT2PE6CQ699Q0J267EG",
+      "ts": "2026-12-01T16:01:12.514Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8S5DCT2PE6CQ699Q0J267EG",
+      "ts": "2026-12-01T16:01:47.062Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    }
+  ],
+  "audit_note": "Initial traversal omitted the nested year folders; source counts in this snapshot are not evidence. See final reconciliation for ratings."
+}

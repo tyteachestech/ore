@@ -1,0 +1,14 @@
+const fs=require('fs'),path=require('path'),YAML=require('../../packages/core/node_modules/yaml');
+const root=path.resolve('codex-out/libs/skillkeeper');
+const read=p=>fs.existsSync(p)?fs.readFileSync(p,'utf8'):'';
+const fm=p=>{const s=read(p);try{return YAML.parse(s.split(/^---\s*$/m)[1]||'')||{}}catch{return {}}};
+const lines=p=>read(p).trim().split('\n').filter(Boolean).map(s=>JSON.parse(s));
+const skills=YAML.parse(read(root+'/skills.yaml')).skills;
+const reviews=lines(root+'/reviews/2026-12.tys-mac.jsonl');
+const sessions=lines(root+'/sessions/2026-12.tys-mac.jsonl');
+const cardFiles=fs.readdirSync(root+'/cards').filter(x=>x.endsWith('.md'));
+const cards=cardFiles.map(x=>fm(root+'/cards/'+x));
+const items=fs.readdirSync(root+'/items',{recursive:true}).filter(x=>x.endsWith('/doc.md')).map(x=>fm(root+'/items/'+x));
+const data={at:process.argv[2],skills:skills.map(s=>({id:s.id,name:s.name,collection:s.collection,archived:s.archived,sources:items.filter(i=>i.skills?.includes(s.id)&&!i.archived_at).length,cards:cards.filter(c=>c.skills?.includes(s.id)&&!c.retired).length})),reviews:reviews.map(r=>({ts:r.ts,card:r.card,rating:r.rating,elapsed_ms:r.elapsed_ms,due_before:r.state_before?.due,due_after:r.state_after?.due,first:r.state_before?.reps===0})),sessions};
+fs.writeFileSync(path.resolve('codex-out/skillkeeper/'+process.argv[2]+'-audit.json'),JSON.stringify(data,null,2));
+console.log(JSON.stringify(data));

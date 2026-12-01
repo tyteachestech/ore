@@ -1,0 +1,180 @@
+{
+  "days": {
+    "2026-12-01": {
+      "ratings": 1,
+      "active_ms": 33741,
+      "first": 0
+    },
+    "2026-12-02": {
+      "ratings": 1,
+      "active_ms": 11174,
+      "first": 0
+    },
+    "2026-12-03": {
+      "ratings": 1,
+      "active_ms": 277,
+      "first": 0
+    },
+    "2026-12-04": {
+      "ratings": 1,
+      "active_ms": 430,
+      "first": 0
+    },
+    "2026-12-05": {
+      "ratings": 1,
+      "active_ms": 484,
+      "first": 0
+    },
+    "2026-12-06": {
+      "ratings": 2,
+      "active_ms": 39761,
+      "first": 0
+    },
+    "2026-12-07": {
+      "ratings": 1,
+      "active_ms": 506,
+      "first": 0
+    }
+  },
+  "allPreviouslyDue": true,
+  "allDatesForward": true,
+  "receipts": [
+    {
+      "id": "01M8S5DCT2PE6CQ699Q0J267EG",
+      "reviews": 1,
+      "actual": 1,
+      "kept": 0,
+      "cut": []
+    },
+    {
+      "id": "01M8VQQXNP74VKHBXX065VK5G9",
+      "reviews": 1,
+      "actual": 1,
+      "kept": 0,
+      "cut": []
+    },
+    {
+      "id": "01M8YA4MJY0M61AMZMKMBTZ41Q",
+      "reviews": 1,
+      "actual": 1,
+      "kept": 0,
+      "cut": []
+    },
+    {
+      "id": "01M90WHBM6NV4T372WC7GAJP5B",
+      "reviews": 1,
+      "actual": 1,
+      "kept": 0,
+      "cut": []
+    },
+    {
+      "id": "01M93EY2NH20N1TMCW8PGHPX86",
+      "reviews": 1,
+      "actual": 1,
+      "kept": 0,
+      "cut": []
+    },
+    {
+      "id": "01M961ASM3N50EQYPAK9Y6TJ0Y",
+      "reviews": 1,
+      "actual": 1,
+      "kept": 0,
+      "cut": []
+    },
+    {
+      "id": "01M961MB2S3W4PE2QF8H093NB6",
+      "reviews": 1,
+      "actual": 1,
+      "kept": 1,
+      "cut": []
+    },
+    {
+      "id": "01M98KQGMR0K4JK0MDMEHJDYGY",
+      "reviews": 1,
+      "actual": 1,
+      "kept": 0,
+      "cut": []
+    }
+  ],
+  "workshop": [
+    {
+      "id": "01M8RV98K5NSDR8VSXFC9NHAGB",
+      "kind": "card",
+      "state": "draft",
+      "latest": {
+        "due": "2026-10-29T13:25:17.809Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 2,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-10-27T13:25:17.809Z"
+      }
+    },
+    {
+      "id": "01M8RV98KY0AQ6SDH87Y4853V1",
+      "kind": "card",
+      "state": "draft",
+      "latest": {
+        "due": "2026-12-07T16:00:01.433Z",
+        "stability": 0.81028298,
+        "difficulty": 7.39450274,
+        "elapsed_days": 15,
+        "scheduled_days": 1,
+        "reps": 2,
+        "lapses": 1,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-06T16:00:01.433Z"
+      }
+    },
+    {
+      "id": "01M8RV98KY0AQ6SDH87Y4853V2",
+      "kind": "card",
+      "state": "draft",
+      "latest": {
+        "due": "2026-11-24T12:46:12.229Z",
+        "stability": 1.2931,
+        "difficulty": 5.11217071,
+        "elapsed_days": 0,
+        "scheduled_days": 2,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-11-22T12:46:12.229Z"
+      }
+    },
+    {
+      "id": "01M8RV98M3A0SRHNFQN99D730Q",
+      "kind": "card",
+      "state": "draft"
+    },
+    {
+      "id": "01M8RV98M3A0SRHNFQN99D730R",
+      "kind": "card",
+      "state": "draft"
+    }
+  ],
+  "notes": [
+    {
+      "path": "skills/workshop-practice/notes.md",
+      "text": "Workshop sequence: first recall, then feedback, then a new example.\n\n![Diagram](diagrams/recall-flow.excalidraw)\n",
+      "diagramElements": 4,
+      "labels": [
+        "Recall"
+      ]
+    },
+    {
+      "path": "items/2026/context-windows-full-lecture-01M8RV987EHAR1B93Y5H8E5WC5/notes.md",
+      "text": "Workshop sequence: first recall, then feedback, then a new example.\n\n![Diagram](diagrams/recall-flow.excalidraw \"Diagram\")\n",
+      "diagramElements": 3,
+      "labels": [
+        "Recall"
+      ]
+    }
+  ]
+}
