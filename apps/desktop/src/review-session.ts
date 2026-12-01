@@ -1,4 +1,4 @@
-import { isDrafting } from "./drafting";
+import { draftAgain, isDrafting } from "./drafting";
 import { rememberToday } from "./ReviewPick";
 import { waiting } from "./Home";
 import { newSession, rated, sfx, warm } from "./sfx";
@@ -503,7 +503,11 @@ export class ReviewSession<S> {
         // Left before rating anything while cards were waiting: just close, they stay due.
         if (this.queue?.length || this.canPractise || this.practising) return this.close();
         // Nothing came up (all caught up, or the picked skills have nothing due): say so, never just vanish.
-        this.screen.notify(nothingDue(this.before, pick, source, this.none));
+        // Finished, and still no exercise: drafting them failed or never ran, and the advice to mark and Finish is
+        // for a source that hasn't been (real-use round 12). It is offered here; the Mac drafts (D78.3).
+        const shown = source && this.none && !PHONE ? await run<{ title: string; status?: string } | null>("show", source).catch(() => null) : null;
+        if (source && shown?.status === "done") this.screen.notify(`“${shown.title}” is finished, but no exercises were drafted from it.`, "error", undefined, undefined, () => draftAgain(source, shown.title, run, this.screen.notify), true, "drafting");
+        else this.screen.notify(nothingDue(this.before, pick, source, this.none));
         return this.close();
       }
       // So is the dig a finished session may offer (D325): one skill, of the ones he reviewed; the Mac's mole reads it.

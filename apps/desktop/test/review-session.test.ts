@@ -21,7 +21,7 @@ const tick = () => new Promise<void>((r) => setTimeout(r, 0));
 
 type Call = { args: string[]; land: (v?: unknown) => void; fail: (why: string) => void };
 /** A session on a fake library and a fake history. Commands in `slow` wait until the test lands or fails them. */
-async function open(o: { queue?: DueEntry[]; quick?: boolean; slow?: string[]; today?: Today; begin?: boolean; failReopen?: boolean; retired?: string[]; deleted?: string[]; dueNext?: string } = {}) {
+async function open(o: { queue?: DueEntry[]; quick?: boolean; slow?: string[]; today?: Today; begin?: boolean; failReopen?: boolean; retired?: string[]; deleted?: string[]; dueNext?: string; shown?: unknown; enrich?: () => unknown } = {}) {
   const calls: string[] = [];
   const waiting: Call[] = [];
   const slow = new Set(o.slow ?? []);
@@ -31,6 +31,8 @@ async function open(o: { queue?: DueEntry[]; quick?: boolean; slow?: string[]; t
     if (a === "session" && b === "start") return { id: "S1" };
     if (a === "session" && b === "end") return receipt;
     if (a === "today") return o.today ?? today();
+    if (a === "show") return o.shown ?? null;
+    if (a === "enrich") return o.enrich?.() ?? null;
     if (a === "due") return o.queue ?? [due("a"), due("b"), due("c")];
     if (a === "review" && !args.some((x) => x.startsWith("--undo"))) return { ts: `t${++n}`, due_next: o.dueNext };
     if (a === "card" && b === "show") return o.retired?.includes(args[2]!) ? { ...card(args[2]!), state: "retired" } : card(args[2]!);
@@ -47,12 +49,15 @@ async function open(o: { queue?: DueEntry[]; quick?: boolean; slow?: string[]; t
   const steps: { name: string; undo?: () => Promise<unknown>; redo?: () => Promise<unknown>; gone?: boolean }[] = [];
   const said: string[] = [];
   const pressed: unknown[] = [];
+  /** The button a message came with (Try again), newest last. */
+  const offered: (() => void)[] = [];
   let closed = 0, logged = 0;
   let shown: { id: string; shown: string; answered?: boolean } | null = null;
   const s = new ReviewSession<string>(!!o.quick, run);
   s.screen = {
-    notify: (name, kind, undo, redo) => {
+    notify: (name, kind, undo, redo, show) => {
       const step: (typeof steps)[number] = { name, undo, redo };
+      if (show) offered.push(show);
       if (undo) steps.push(step);
       else said.push(`${kind === "error" ? "error: " : ""}${name}`);
       return Object.assign(() => void (step.gone = true), { undo: () => void undo?.(), hold() {} }) as Forget;
@@ -66,7 +71,7 @@ async function open(o: { queue?: DueEntry[]; quick?: boolean; slow?: string[]; t
   const stop = o.begin === false ? () => {} : s.begin();
   await tick();
   return {
-    s, calls, waiting, steps, said, pressed, stop,
+    s, calls, waiting, steps, said, pressed, stop, offered,
     get closed() { return closed; },
     get logged() { return logged; },
     ids: () => s.queue?.map((e) => e.id) ?? null,
@@ -831,4 +836,30 @@ test("RATING_GONE matches both of core's words for a rating Undo that can never 
   const said = [...core.slice(core.indexOf("export async function undoReview")).matchAll(/throw new Error\("([^"]+)"\)/g)].slice(0, 2).map((m) => m[1]!);
   expect(said).toEqual(["that rating is no longer in the library", "it was rated again after that"]);
   for (const s of said) expect(RATING_GONE.test(s)).toBe(true);
+});
+
+test("Review this source on a finished source with no exercises offers to draft them, and says how that went (real-use round 12)", async () => {
+  let fail = true;
+  const t = await open({ begin: false, queue: [], shown: { title: "DNS", status: "done" }, enrich: () => (fail ? Promise.reject(new Error("codex took too long")) : { item: "K", cards: [{}] }) });
+  t.s.source = "K";
+  const stop = t.s.begin();
+  for (let i = 0; i < 6; i++) await tick();
+  expect(t.closed).toBe(1);
+  expect(t.said).toEqual(["error: “DNS” is finished, but no exercises were drafted from it."]);
+  // Try again drafts them; a failure says why, with the way back still there.
+  t.offered.at(-1)!();
+  for (let i = 0; i < 6; i++) await tick();
+  expect(t.calls.filter((c) => c.startsWith("enrich"))).toEqual(["enrich K"]);
+  expect(t.said.at(-1)).toBe("error: Exercises for “DNS” weren’t drafted: codex took too long");
+  fail = false;
+  t.offered.at(-1)!();
+  for (let i = 0; i < 6; i++) await tick();
+  expect(t.said.at(-1)).toBe("Exercises for “DNS” drafted. They start tomorrow.");
+  stop();
+  // Not finished yet: the advice, as before.
+  const u = await open({ begin: false, queue: [], shown: { title: "DNS", status: "toread" } });
+  u.s.source = "K";
+  u.s.begin();
+  for (let i = 0; i < 6; i++) await tick();
+  expect(u.said).toEqual(["This source has no exercises yet. Mark Key points in it and Finish it: they start the next day."]);
 });
