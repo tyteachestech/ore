@@ -718,6 +718,12 @@ function SelectMenu({ label, value, options, disabled, onChange }: { label: stri
       list.current.style.translate = `0 ${popUpShift({ triggerTop: trigger.top, triggerHeight: trigger.height, listTop: box.top, rowTop, rowHeight: row.height / scale, listHeight: list.current.offsetHeight, viewport: innerHeight })}px`;
     });
   };
+  // Rows that arrive under an open menu (the models, asked when Settings opens) redraw the row he was on: the
+  // keys go back to the current choice, where they fell to the page and ↑ ↓ did nothing (F1112).
+  useEffect(() => {
+    const menu = list.current;
+    if (menu && !menu.querySelector('[role="menuitemradio"]:focus')) (menu.querySelector<HTMLElement>('[data-state="checked"]') ?? menu.querySelector<HTMLElement>('[role="menuitemradio"]'))?.focus({ preventScroll: true });
+  }, [options.map((o) => `${o.id} ${o.description ? 1 : 0}`).join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
   const current = options.find((o) => o.id === value)?.label ?? value;
   return (
     <DropdownMenu.Root onOpenChange={open}>

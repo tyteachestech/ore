@@ -110,7 +110,7 @@ journey("review: a wrong typed Fact with a short answer gets one more try before
     const retry = page.locator(".review-retry");
     await retry.waitFor();
     // The same line says "Reading your answer…" first, while the grader reads other wording (D388).
-    await until("the line asks for one more try", async () => (await retry.innerText()) === "Not a match. One more try.");
+    await until("the line asks for one more try", async () => (await retry.innerText()) === "Couldn’t check your wording. One more try."); // the journeys' AI is off: only code compared it
     if (await page.locator(".review-answer").count()) throw new Error("the answer showed before his second try");
     if ((await box.getAttribute("data-tried")) === null) throw new Error("the box isn't marked as a second try");
     await until("the box has focus again", () => box.evaluate((b) => b === document.activeElement));
@@ -254,7 +254,7 @@ journey("review: a Fact answered in other words is read by the grader: right sug
   }
 });
 
-journey("review: a Fact in other words that the grader could not read shows the answer for him to rate, never Not a match (real-use round 10)", async (page) => {
+journey("review: a Fact in other words that the grader could not read is never called Not a match: the line says it could not be checked (real-use round 10)", async (page) => {
   type W = { __ORE_FAIL?: Record<string, string> };
   const calls = oreCalls(page);
   const short = async () => {
@@ -275,9 +275,13 @@ journey("review: a Fact in other words that the grader could not read shows the 
     if (!answer) throw new Error("no Fact exercise with a short answer came up");
     await page.evaluate(() => void ((window as unknown as W).__ORE_FAIL = { grade: "ETIMEDOUT" }));
     await typeFact(page, `${answer.replace(/[.!?]+$/, "")} of that kind`);
-    await until("the answer shows, or the second try", async () => (await page.locator(".review-answer, .review-retry").count()) > 0);
-    if (await page.locator(".review-retry").count()) throw new Error("a check that never ran called his answer Not a match and spent his second try");
-    if (await page.locator(".rate.suggested, [class*=rate-].suggested").count()) throw new Error("a rating was suggested with no reading behind it");
+    const retry = page.locator(".review-retry");
+    await until("the second try's line", async () => /One more try/.test(await retry.innerText().catch(() => "")));
+    if ((await retry.innerText()) !== "Couldn’t check your wording. One more try.") throw new Error(`a check that never ran said “${await retry.innerText()}”`);
+    // The same words again show the answer for him to rate, with nothing suggested: nothing read them.
+    await page.keyboard.press("Enter");
+    await page.locator(".review-answer").waitFor();
+    if (await page.locator("[class*=rate-].suggested").count()) throw new Error("a rating was suggested with no reading behind it");
   } finally {
     await page.evaluate(() => void delete (window as unknown as W).__ORE_FAIL);
     await calls.undoAll();
