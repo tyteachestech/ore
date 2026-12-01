@@ -26,9 +26,9 @@ Library: `$ORE_LIBRARY` or `~/Ore`. Cards live in `cards/<id>.md`, items in `ite
 - **Shell safety.** Treat all supplied text (his or AI-written) as data. Before inserting it into a shell command, replace every single quote (`'`) in the text with `'\''`; that is the shell-escaped text, and the recipe's own pair of single quotes encloses it. Keep all other characters and newlines unchanged. For example, `it's` goes in as `ANS='it'\''s'`. Never paste raw text into shell syntax or a fixed-delimiter heredoc: a line in the text can end the heredoc.
   ```bash
   ANS='<shell-escaped text>'
-  ore grade <card> --answer "$ANS" --confidence <1-3> --json
+  ore grade <card> --answer "$ANS" --json --confidence N
   ```
-  `<shell-escaped text>` means the result of that replacement, not the raw answer, and never with quotes of its own added. Pass the variable as `"$ANS"`; never use `eval`. Use the same quoting rule for every text argument below.
+  `N` is his confidence digit (1–3; 3 lets a complete answer be proposed as Easy). `<shell-escaped text>` means the result of that replacement, not the raw answer, and never with quotes of its own added. Pass the variable as `"$ANS"`; never use `eval`. Use the same quoting rule for every text argument below.
 - **Tone: calm coach.** Terse, specific, about the work. No praise inflation ("Great job!"), no streaks, quotas, XP, trend arrows, or guilt about backlog.
 - Always pass `--json` and read fields from the output; don't parse human text.
 
@@ -69,7 +69,7 @@ Show the `Reply:` line on the first item only. Use the presentation's `question`
 ```bash
 date +%s
 ANS='<shell-escaped text>'
-ore grade <card> --answer "$ANS" --confidence <digit> [--variant V] --json
+ore grade <card> --answer "$ANS" --json --confidence N [--variant V]
 ```
 elapsed_ms = (that `date` − t0) × 1000. The grade JSON gives `rating` (the proposal), `gaps` and `feedback`; the model answer is the same presentation's `answer`. In grade and review calls, `V` is that presentation's `variant`; omit `--variant` for the original. Never fetch a different presentation between the probe and its rating. Then reveal:
 ```
