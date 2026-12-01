@@ -184,6 +184,8 @@ test("a number is the same with or without its thousands separators (Tyler, 2026
   for (const [t, a] of [["1000", "1,000"], ["1,000", "1000"], ["1 000", "1000"], ["1000", "1 000"], ["1000 km", "1,000 km"], ["about 12500", "About 12,500"], ["1,234,567", "1234567"], ["-1000", "-1,000"]] as const) expect(factMatches(t, a)).toBe(true);
   // Another number stays another number: a decimal comma or point is not a separator, nor are two numbers one.
   for (const [t, a] of [["15", "1.5"], ["1000", "1,00"], ["1,5", "15"], ["12", "1, 2"], ["1000", "-1,000"], ["2000", "1,000"], ["10000", "1,000"]] as const) expect(factMatches(t, a)).toBe(false);
+  // Three numbers set apart by spaces are still three numbers (code review).
+  expect(factMatches("100, 200, 300", "100 200 300")).toBe(true);
   // A formula's commas are its own.
   expect(factMatches("f(1000)", "f(1,000) = x + 1")).toBe(false);
 });

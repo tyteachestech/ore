@@ -5,8 +5,11 @@
  *  a number or a formula. */
 export function factMatches(typed: string, answer: string): boolean {
   // A number is the same with or without its thousands separators ("1,000", "1 000", "1000"; Tyler, 2026-12-01).
-  // Not in a formula or code, whose commas are its own ("f(1,000)").
-  if (!exactOnly(answer)) [typed, answer] = [ungroup(typed), ungroup(answer)];
+  // Not in a formula or code, whose commas are its own ("f(1,000)"). Tried beside the answer as written, never in
+  // its place: "100 200 300" is three numbers, and still matches "100, 200, 300" (code review).
+  return matches(typed, answer) || (!exactOnly(answer) && matches(ungroup(typed), ungroup(answer)));
+}
+function matches(typed: string, answer: string): boolean {
   const said = norm(typed);
   if (!said) return false;
   // An equation, a formula or code (D388): its signs are part of the answer. Read as words alone, "m / a" was
