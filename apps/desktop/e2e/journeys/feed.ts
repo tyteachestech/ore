@@ -306,6 +306,16 @@ journey("feed: Keep as source saves a post with no highlight or note, Undo lets 
     await until("it is in his library", listed);
     await page.keyboard.press("Meta+z");
     await until("Undo: not saved again", async () => !!(await page.getByText("Not saved", { exact: true }).count()) && !(await listed()), 6000);
+    // A narrow window's bar has no room for the button (it ran under the top bar's radio): the source's ⋯ keeps it.
+    const size = page.viewportSize()!;
+    await page.setViewportSize({ width: 720, height: 480 });
+    await until("the button is out of a narrow bar", async () => !(await keep.isVisible()));
+    await page.getByRole("button", { name: "Source actions" }).click();
+    await page.getByRole("menuitem", { name: "Keep as source" }).click();
+    await until("kept from the menu", listed);
+    await page.setViewportSize(size);
+    await page.keyboard.press("Meta+z");
+    await until("and taken back", async () => !(await listed()), 6000);
     await keep.click();
     await until("kept again", async () => !(await page.getByText("Not saved", { exact: true }).count()));
     await page.getByRole("button", { name: "Show sidebar" }).click();

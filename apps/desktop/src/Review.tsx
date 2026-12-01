@@ -1892,7 +1892,7 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
             {speaks && <MoleSays className="end-says" lines={said.slice(0, 1)} blip={!aloud} />}
             <div className="end-ring" data-staged={!!staged || onStage === -3 || undefined}>
               {ring}
-              {away ? <LapCentre min={lap.min} under={under} /> : cluster}
+              {away ? <LapCentre min={lap.min} under={under} today={end.turned} /> : cluster}
               {staged && <SkillStage key={staged.skill} row={staged} here={prog.cut[onStage!]!} leaving={leaving} size={END_RING} was={b?.skills ?? t.skills} now={t.skills} skills={skills} />}
             </div>
           </div>

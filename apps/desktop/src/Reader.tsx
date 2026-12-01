@@ -3863,6 +3863,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const actions: MenuAction[] = !doc
     ? []
     : [
+        ...(doc.preview ? [{ id: "keep", label: "Keep as source", run: keepPost }] : []),
         { id: "rename", label: "Rename…", hint: label(keys.rename), run: () => setRenaming(true) },
         { id: "author", label: doc.author ? "Edit author…" : "Add author…", run: () => setAuthoring(true) },
         ...(doc.archived_at ? [] : [{ id: "pin", label: doc.pinned_at ? "Unpin" : "Pin to top", hint: label(keys.pin), run: pin }]),
@@ -4145,8 +4146,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
               <Hint text="Not in your library yet. A highlight, a note or Keep as source keeps it; leave with none and it’s gone.">
                 <span className="unsaved">Not saved</span>
               </Hint>
-              {/* The iPhone's bar has room for one word beside "Not saved". */}
-              <button className="pill-btn small" aria-label="Keep as source" onClick={keepPost}>{PHONE ? "Keep" : "Keep as source"}</button>
+              {/* The iPhone's bar has room for one word beside "Not saved"; a narrow Mac window has room for none
+                  (the bar ran under the top bar's radio), and its ⋯ keeps the post there. */}
+              <button className={`pill-btn small${PHONE ? "" : " keep-post"}`} aria-label="Keep as source" onClick={keepPost}>{PHONE ? "Keep" : "Keep as source"}</button>
             </>
           )}
           {/* What he has collected sits in the toolbar (Reeder's article tools), never over the text he reads. */}

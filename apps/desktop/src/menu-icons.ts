@@ -15,6 +15,7 @@ const BY_ID: Record<string, Icon> = {
   review: Play,
   rename: PencilSimple,
   exercises: NotePencil,
+  keep: Plus,
   "edit-card": PencilSimple,
   "retire-card": Archive,
   edit: PencilSimple,

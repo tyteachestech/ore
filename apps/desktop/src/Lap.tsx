@@ -67,11 +67,13 @@ export function useLap(plan: Lap, go: boolean): { min: number; hit: number } {
  *  own dots with a white centre; the memories kept are under it, skill by skill (`SkillRows`). */
 /** `under`: the day's review is under a minute, which reads "<1" as on Home, never 0: a quick review ended on
  *  "0 min", as if nothing had counted (real-use round 7). */
-export function LapCentre({ min, under = false }: { min: number; under?: boolean }) {
+/** `today`: the session crossed midnight, so the minutes are the new day's and less than the session's: the unit
+ *  says so (real-use round 8: "0 min" beside "1 memory kept"). */
+export function LapCentre({ min, under = false, today = false }: { min: number; under?: boolean; today?: boolean }) {
   return (
     <div className="end-lap">
       <span className="end-lap-n" role="img" aria-label={under ? "Under a minute today" : `${min} ${min === 1 ? "minute" : "minutes"} today`}><DotNumber value={under ? "<1" : min} height={56} trim /></span>
-      <span className="end-lap-min">min</span>
+      <span className="end-lap-min">{today ? "min today" : "min"}</span>
     </div>
   );
 }
