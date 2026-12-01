@@ -1,0 +1,6 @@
+(async()=>{
+global.audioProbe=()=>{window.__audioStarts=[];const old=AudioBufferSourceNode.prototype.start;AudioBufferSourceNode.prototype.start=function(...args){window.__audioStarts.push({at:performance.now(),duration:this.buffer?.duration});return old.apply(this,args)}};
+await page.evaluate(audioProbe);
+await page.keyboard.press('Control+Alt+Shift+q');log('3 Review / quick quiz','Native shortcut configured and retained as Ctrl+Alt+Shift+Q. The browser mock does not implement native registration/window opening; exercised quiz-open event instead, not a confirmed system-wide shortcut.');
+global.quick=await ctx.newPage();await quick.setViewportSize({width:540,height:720});quick.setDefaultTimeout(6000);await quick.addInitScript('window.__ORE_BRIDGE=1768;window.__ORE_LABEL="quiz"');await quick.addInitScript({path:root+'/apps/desktop/scripts/mock/tauri.js'});await quick.addInitScript(audioProbe);await quick.clock.setSystemTime(new Date(await page.evaluate(()=>Date.now())));await quick.goto('http://localhost:1767/');await quick.waitForFunction(()=>!!window.__emit);await quick.evaluate(()=>window.__emit('quiz-open'));await quick.getByRole('button',{name:'No idea',exact:true}).waitFor();console.log(await snap('d7-quick-alone',quick));
+})();

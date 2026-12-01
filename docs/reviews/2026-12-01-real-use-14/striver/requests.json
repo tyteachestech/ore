@@ -1,0 +1,1927 @@
+[
+  {
+    "day": 4,
+    "cmd": [
+      "stats",
+      "--skill=learning"
+    ],
+    "ms": 269,
+    "ok": true
+  },
+  {
+    "day": 4,
+    "cmd": [
+      "dig",
+      "learning"
+    ],
+    "ms": 201,
+    "ok": true
+  },
+  {
+    "day": 4,
+    "cmd": [
+      "dig",
+      "learning"
+    ],
+    "ms": 14305,
+    "ok": true
+  },
+  {
+    "day": 4,
+    "cmd": [
+      "dig",
+      "learning"
+    ],
+    "ms": 248,
+    "ok": true
+  },
+  {
+    "day": 4,
+    "cmd": [
+      "tried",
+      "01M8S5DTQCH3PNWJT88GYYQ243"
+    ],
+    "ms": 227,
+    "ok": true
+  },
+  {
+    "day": 4,
+    "cmd": [
+      "tried",
+      "01M8S5DTQCH3PNWJT88GYYQ243"
+    ],
+    "ms": 7401,
+    "ok": true
+  },
+  {
+    "day": 4,
+    "cmd": [
+      "session",
+      "start"
+    ],
+    "ms": 222,
+    "ok": true
+  },
+  {
+    "day": 4,
+    "cmd": [
+      "today"
+    ],
+    "ms": 161,
+    "ok": true,
+    "today": {
+      "active_ms": 0,
+      "goal_minutes": 5,
+      "goal_ms": 300000,
+      "met": false,
+      "new_today": 0,
+      "new_per_day": 10,
+      "due": 172,
+      "days_met": 1,
+      "week": [
+        {
+          "date": "2026-11-30",
+          "status": "short",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-01",
+          "status": "short",
+          "active_ms": 17429
+        },
+        {
+          "date": "2026-12-02",
+          "status": "short",
+          "active_ms": 48284
+        },
+        {
+          "date": "2026-12-03",
+          "status": "met",
+          "active_ms": 360000
+        },
+        {
+          "date": "2026-12-04",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-05",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-06",
+          "status": "open",
+          "active_ms": 0
+        }
+      ],
+      "skills": [
+        {
+          "skill": "ai",
+          "due": 41,
+          "solid": 23,
+          "growing": 27,
+          "ready": 16,
+          "ready_today": 16,
+          "new": 12,
+          "win_back": 7,
+          "mended": 4,
+          "polished": 0,
+          "depth": 1312,
+          "peak": 23,
+          "level": 2,
+          "next_level_at": 45
+        },
+        {
+          "skill": "learning",
+          "due": 41,
+          "solid": 22,
+          "growing": 25,
+          "ready": 18,
+          "ready_today": 17,
+          "new": 32,
+          "win_back": 7,
+          "mended": 2,
+          "polished": 0,
+          "depth": 1778,
+          "peak": 22,
+          "level": 2,
+          "next_level_at": 45
+        }
+      ]
+    }
+  },
+  {
+    "day": 4,
+    "cmd": [
+      "grade",
+      "01M8SAE1KKPARRTJF7QH6H72V1"
+    ],
+    "ms": 9235,
+    "ok": true
+  },
+  {
+    "day": 4,
+    "cmd": [
+      "review",
+      "01M8SAE1KKPARRTJF7QH6H72V1"
+    ],
+    "ms": 224,
+    "ok": true
+  },
+  {
+    "day": 4,
+    "cmd": [
+      "session",
+      "end"
+    ],
+    "ms": 395,
+    "ok": true
+  },
+  {
+    "day": 4,
+    "cmd": [
+      "today"
+    ],
+    "ms": 127,
+    "ok": true,
+    "today": {
+      "active_ms": 64144,
+      "goal_minutes": 5,
+      "goal_ms": 300000,
+      "met": false,
+      "new_today": 0,
+      "new_per_day": 10,
+      "due": 171,
+      "days_met": 1,
+      "week": [
+        {
+          "date": "2026-11-30",
+          "status": "short",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-01",
+          "status": "short",
+          "active_ms": 17429
+        },
+        {
+          "date": "2026-12-02",
+          "status": "short",
+          "active_ms": 48284
+        },
+        {
+          "date": "2026-12-03",
+          "status": "met",
+          "active_ms": 360000
+        },
+        {
+          "date": "2026-12-04",
+          "status": "short",
+          "active_ms": 64144
+        },
+        {
+          "date": "2026-12-05",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-06",
+          "status": "open",
+          "active_ms": 0
+        }
+      ],
+      "skills": [
+        {
+          "skill": "ai",
+          "due": 40,
+          "solid": 24,
+          "growing": 26,
+          "ready": 15,
+          "ready_today": 15,
+          "new": 12,
+          "win_back": 7,
+          "mended": 4,
+          "polished": 0,
+          "depth": 1349,
+          "peak": 24,
+          "level": 2,
+          "next_level_at": 45
+        },
+        {
+          "skill": "learning",
+          "due": 40,
+          "solid": 23,
+          "growing": 24,
+          "ready": 17,
+          "ready_today": 16,
+          "new": 32,
+          "win_back": 7,
+          "mended": 2,
+          "polished": 0,
+          "depth": 1816,
+          "peak": 23,
+          "level": 2,
+          "next_level_at": 45
+        }
+      ]
+    }
+  },
+  {
+    "day": 4,
+    "cmd": [
+      "dig",
+      "--ready"
+    ],
+    "ms": 189,
+    "ok": true
+  },
+  {
+    "day": 4,
+    "cmd": [
+      "stats",
+      "--skill=learning"
+    ],
+    "ms": 248,
+    "ok": true
+  },
+  {
+    "day": 4,
+    "cmd": [
+      "today"
+    ],
+    "ms": 365,
+    "ok": true,
+    "today": {
+      "active_ms": 64144,
+      "goal_minutes": 5,
+      "goal_ms": 300000,
+      "met": false,
+      "new_today": 0,
+      "new_per_day": 10,
+      "due": 171,
+      "days_met": 1,
+      "week": [
+        {
+          "date": "2026-11-30",
+          "status": "short",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-01",
+          "status": "short",
+          "active_ms": 17429
+        },
+        {
+          "date": "2026-12-02",
+          "status": "short",
+          "active_ms": 48284
+        },
+        {
+          "date": "2026-12-03",
+          "status": "met",
+          "active_ms": 360000
+        },
+        {
+          "date": "2026-12-04",
+          "status": "short",
+          "active_ms": 64144
+        },
+        {
+          "date": "2026-12-05",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-06",
+          "status": "open",
+          "active_ms": 0
+        }
+      ],
+      "skills": [
+        {
+          "skill": "ai",
+          "due": 40,
+          "solid": 24,
+          "growing": 26,
+          "ready": 15,
+          "ready_today": 15,
+          "new": 12,
+          "win_back": 7,
+          "mended": 4,
+          "polished": 0,
+          "depth": 1349,
+          "peak": 24,
+          "level": 2,
+          "next_level_at": 45
+        },
+        {
+          "skill": "learning",
+          "due": 40,
+          "solid": 23,
+          "growing": 24,
+          "ready": 17,
+          "ready_today": 16,
+          "new": 32,
+          "win_back": 7,
+          "mended": 2,
+          "polished": 0,
+          "depth": 1816,
+          "peak": 23,
+          "level": 2,
+          "next_level_at": 45
+        }
+      ]
+    }
+  },
+  {
+    "day": 5,
+    "cmd": [
+      "today"
+    ],
+    "ms": 266,
+    "ok": true,
+    "today": {
+      "active_ms": 0,
+      "goal_minutes": 5,
+      "goal_ms": 300000,
+      "met": false,
+      "new_today": 0,
+      "new_per_day": 10,
+      "due": 173,
+      "days_met": 1,
+      "week": [
+        {
+          "date": "2026-11-30",
+          "status": "short",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-01",
+          "status": "short",
+          "active_ms": 17429
+        },
+        {
+          "date": "2026-12-02",
+          "status": "short",
+          "active_ms": 48284
+        },
+        {
+          "date": "2026-12-03",
+          "status": "met",
+          "active_ms": 360000
+        },
+        {
+          "date": "2026-12-04",
+          "status": "short",
+          "active_ms": 64144
+        },
+        {
+          "date": "2026-12-05",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-06",
+          "status": "open",
+          "active_ms": 0
+        }
+      ],
+      "skills": [
+        {
+          "skill": "ai",
+          "due": 40,
+          "solid": 24,
+          "growing": 26,
+          "ready": 15,
+          "ready_today": 15,
+          "new": 12,
+          "win_back": 7,
+          "mended": 4,
+          "polished": 0,
+          "depth": 1349,
+          "peak": 24,
+          "level": 2,
+          "next_level_at": 45
+        },
+        {
+          "skill": "learning",
+          "due": 42,
+          "solid": 23,
+          "growing": 24,
+          "ready": 17,
+          "ready_today": 16,
+          "new": 32,
+          "win_back": 7,
+          "mended": 2,
+          "polished": 0,
+          "depth": 1816,
+          "peak": 23,
+          "level": 2,
+          "next_level_at": 45
+        }
+      ]
+    }
+  },
+  {
+    "day": 6,
+    "cmd": [
+      "today"
+    ],
+    "ms": 173,
+    "ok": true,
+    "today": {
+      "active_ms": 0,
+      "goal_minutes": 5,
+      "goal_ms": 300000,
+      "met": false,
+      "new_today": 0,
+      "new_per_day": 10,
+      "due": 173,
+      "days_met": 1,
+      "week": [
+        {
+          "date": "2026-11-30",
+          "status": "short",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-01",
+          "status": "short",
+          "active_ms": 17429
+        },
+        {
+          "date": "2026-12-02",
+          "status": "short",
+          "active_ms": 48284
+        },
+        {
+          "date": "2026-12-03",
+          "status": "met",
+          "active_ms": 360000
+        },
+        {
+          "date": "2026-12-04",
+          "status": "short",
+          "active_ms": 64144
+        },
+        {
+          "date": "2026-12-05",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-06",
+          "status": "open",
+          "active_ms": 0
+        }
+      ],
+      "skills": [
+        {
+          "skill": "ai",
+          "due": 40,
+          "solid": 24,
+          "growing": 26,
+          "ready": 15,
+          "ready_today": 15,
+          "new": 12,
+          "win_back": 7,
+          "mended": 4,
+          "polished": 0,
+          "depth": 1349,
+          "peak": 24,
+          "level": 2,
+          "next_level_at": 45
+        },
+        {
+          "skill": "learning",
+          "due": 42,
+          "solid": 23,
+          "growing": 24,
+          "ready": 17,
+          "ready_today": 16,
+          "new": 32,
+          "win_back": 7,
+          "mended": 2,
+          "polished": 0,
+          "depth": 1816,
+          "peak": 23,
+          "level": 2,
+          "next_level_at": 45
+        }
+      ]
+    }
+  },
+  {
+    "day": 6,
+    "cmd": [
+      "stats",
+      "--skill=learning"
+    ],
+    "ms": 214,
+    "ok": true
+  },
+  {
+    "day": 6,
+    "cmd": [
+      "dig",
+      "learning"
+    ],
+    "ms": 215,
+    "ok": true
+  },
+  {
+    "day": 6,
+    "cmd": [
+      "dig",
+      "learning"
+    ],
+    "ms": 17628,
+    "ok": true
+  },
+  {
+    "day": 6,
+    "cmd": [
+      "dig",
+      "learning"
+    ],
+    "ms": 286,
+    "ok": true
+  },
+  {
+    "day": 6,
+    "cmd": [
+      "session",
+      "start"
+    ],
+    "ms": 205,
+    "ok": true
+  },
+  {
+    "day": 6,
+    "cmd": [
+      "stats",
+      "--skill=learning"
+    ],
+    "ms": 223,
+    "ok": true
+  },
+  {
+    "day": 6,
+    "cmd": [
+      "today"
+    ],
+    "ms": 139,
+    "ok": true,
+    "today": {
+      "active_ms": 0,
+      "goal_minutes": 5,
+      "goal_ms": 300000,
+      "met": false,
+      "new_today": 0,
+      "new_per_day": 10,
+      "due": 173,
+      "days_met": 1,
+      "week": [
+        {
+          "date": "2026-11-30",
+          "status": "short",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-01",
+          "status": "short",
+          "active_ms": 17429
+        },
+        {
+          "date": "2026-12-02",
+          "status": "short",
+          "active_ms": 48284
+        },
+        {
+          "date": "2026-12-03",
+          "status": "met",
+          "active_ms": 360000
+        },
+        {
+          "date": "2026-12-04",
+          "status": "short",
+          "active_ms": 64144
+        },
+        {
+          "date": "2026-12-05",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-06",
+          "status": "open",
+          "active_ms": 0
+        }
+      ],
+      "skills": [
+        {
+          "skill": "ai",
+          "due": 40,
+          "solid": 24,
+          "growing": 26,
+          "ready": 15,
+          "ready_today": 15,
+          "new": 12,
+          "win_back": 7,
+          "mended": 4,
+          "polished": 0,
+          "depth": 1349,
+          "peak": 24,
+          "level": 2,
+          "next_level_at": 45
+        },
+        {
+          "skill": "learning",
+          "due": 42,
+          "solid": 23,
+          "growing": 24,
+          "ready": 17,
+          "ready_today": 16,
+          "new": 32,
+          "win_back": 7,
+          "mended": 2,
+          "polished": 0,
+          "depth": 1816,
+          "peak": 23,
+          "level": 2,
+          "next_level_at": 45
+        }
+      ]
+    }
+  },
+  {
+    "day": 6,
+    "cmd": [
+      "grade",
+      "01M8VQSKDVT7BNC0JSGA4WJVEE"
+    ],
+    "ms": 14284,
+    "ok": true
+  },
+  {
+    "day": 6,
+    "cmd": [
+      "review",
+      "01M8VQSKDVT7BNC0JSGA4WJVEE"
+    ],
+    "ms": 260,
+    "ok": true
+  },
+  {
+    "day": 6,
+    "cmd": [
+      "session",
+      "end"
+    ],
+    "ms": 294,
+    "ok": true
+  },
+  {
+    "day": 6,
+    "cmd": [
+      "today"
+    ],
+    "ms": 200,
+    "ok": true,
+    "today": {
+      "active_ms": 31887,
+      "goal_minutes": 5,
+      "goal_ms": 300000,
+      "met": false,
+      "new_today": 1,
+      "new_per_day": 10,
+      "due": 172,
+      "days_met": 1,
+      "week": [
+        {
+          "date": "2026-11-30",
+          "status": "short",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-01",
+          "status": "short",
+          "active_ms": 17429
+        },
+        {
+          "date": "2026-12-02",
+          "status": "short",
+          "active_ms": 48284
+        },
+        {
+          "date": "2026-12-03",
+          "status": "met",
+          "active_ms": 360000
+        },
+        {
+          "date": "2026-12-04",
+          "status": "short",
+          "active_ms": 64144
+        },
+        {
+          "date": "2026-12-05",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-06",
+          "status": "short",
+          "active_ms": 31887
+        }
+      ],
+      "skills": [
+        {
+          "skill": "ai",
+          "due": 40,
+          "solid": 24,
+          "growing": 26,
+          "ready": 15,
+          "ready_today": 15,
+          "new": 12,
+          "win_back": 7,
+          "mended": 4,
+          "polished": 0,
+          "depth": 1349,
+          "peak": 24,
+          "level": 2,
+          "next_level_at": 45
+        },
+        {
+          "skill": "learning",
+          "due": 42,
+          "solid": 23,
+          "growing": 25,
+          "ready": 17,
+          "ready_today": 16,
+          "new": 31,
+          "win_back": 7,
+          "mended": 2,
+          "polished": 0,
+          "depth": 1819,
+          "peak": 23,
+          "level": 2,
+          "next_level_at": 45
+        }
+      ]
+    }
+  },
+  {
+    "day": 6,
+    "cmd": [
+      "today"
+    ],
+    "ms": 222,
+    "ok": true,
+    "today": {
+      "active_ms": 31887,
+      "goal_minutes": 5,
+      "goal_ms": 300000,
+      "met": false,
+      "new_today": 1,
+      "new_per_day": 10,
+      "due": 172,
+      "days_met": 1,
+      "week": [
+        {
+          "date": "2026-11-30",
+          "status": "short",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-01",
+          "status": "short",
+          "active_ms": 17429
+        },
+        {
+          "date": "2026-12-02",
+          "status": "short",
+          "active_ms": 48284
+        },
+        {
+          "date": "2026-12-03",
+          "status": "met",
+          "active_ms": 360000
+        },
+        {
+          "date": "2026-12-04",
+          "status": "short",
+          "active_ms": 64144
+        },
+        {
+          "date": "2026-12-05",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-06",
+          "status": "short",
+          "active_ms": 31887
+        }
+      ],
+      "skills": [
+        {
+          "skill": "ai",
+          "due": 40,
+          "solid": 24,
+          "growing": 26,
+          "ready": 15,
+          "ready_today": 15,
+          "new": 12,
+          "win_back": 7,
+          "mended": 4,
+          "polished": 0,
+          "depth": 1349,
+          "peak": 24,
+          "level": 2,
+          "next_level_at": 45
+        },
+        {
+          "skill": "learning",
+          "due": 42,
+          "solid": 23,
+          "growing": 25,
+          "ready": 17,
+          "ready_today": 16,
+          "new": 31,
+          "win_back": 7,
+          "mended": 2,
+          "polished": 0,
+          "depth": 1819,
+          "peak": 23,
+          "level": 2,
+          "next_level_at": 45
+        }
+      ]
+    }
+  },
+  {
+    "day": 7,
+    "cmd": [
+      "today"
+    ],
+    "ms": 250,
+    "ok": true,
+    "today": {
+      "active_ms": 0,
+      "goal_minutes": 5,
+      "goal_ms": 300000,
+      "met": false,
+      "new_today": 0,
+      "new_per_day": 10,
+      "due": 173,
+      "days_met": 1,
+      "week": [
+        {
+          "date": "2026-12-07",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-08",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-09",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-10",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-11",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-12",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-13",
+          "status": "open",
+          "active_ms": 0
+        }
+      ],
+      "skills": [
+        {
+          "skill": "ai",
+          "due": 41,
+          "solid": 24,
+          "growing": 26,
+          "ready": 15,
+          "ready_today": 15,
+          "new": 15,
+          "win_back": 7,
+          "mended": 4,
+          "polished": 0,
+          "depth": 1349,
+          "peak": 24,
+          "level": 2,
+          "next_level_at": 45
+        },
+        {
+          "skill": "learning",
+          "due": 43,
+          "solid": 23,
+          "growing": 25,
+          "ready": 17,
+          "ready_today": 16,
+          "new": 34,
+          "win_back": 7,
+          "mended": 2,
+          "polished": 0,
+          "depth": 1819,
+          "peak": 23,
+          "level": 2,
+          "next_level_at": 45
+        }
+      ]
+    }
+  },
+  {
+    "day": 7,
+    "cmd": [
+      "today"
+    ],
+    "ms": 183,
+    "ok": true,
+    "today": {
+      "active_ms": 0,
+      "goal_minutes": 5,
+      "goal_ms": 300000,
+      "met": false,
+      "new_today": 0,
+      "new_per_day": 10,
+      "due": 173,
+      "days_met": 1,
+      "week": [
+        {
+          "date": "2026-12-07",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-08",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-09",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-10",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-11",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-12",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-13",
+          "status": "open",
+          "active_ms": 0
+        }
+      ],
+      "skills": [
+        {
+          "skill": "ai",
+          "due": 41,
+          "solid": 24,
+          "growing": 26,
+          "ready": 15,
+          "ready_today": 15,
+          "new": 15,
+          "win_back": 7,
+          "mended": 4,
+          "polished": 0,
+          "depth": 1349,
+          "peak": 24,
+          "level": 2,
+          "next_level_at": 45
+        },
+        {
+          "skill": "learning",
+          "due": 43,
+          "solid": 23,
+          "growing": 25,
+          "ready": 17,
+          "ready_today": 16,
+          "new": 34,
+          "win_back": 7,
+          "mended": 2,
+          "polished": 0,
+          "depth": 1819,
+          "peak": 23,
+          "level": 2,
+          "next_level_at": 45
+        }
+      ]
+    }
+  },
+  {
+    "day": 7,
+    "cmd": [
+      "today"
+    ],
+    "ms": 196,
+    "ok": true,
+    "today": {
+      "active_ms": 13514,
+      "goal_minutes": 5,
+      "goal_ms": 300000,
+      "met": false,
+      "new_today": 0,
+      "new_per_day": 10,
+      "due": 173,
+      "days_met": 1,
+      "week": [
+        {
+          "date": "2026-12-07",
+          "status": "short",
+          "active_ms": 13514
+        },
+        {
+          "date": "2026-12-08",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-09",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-10",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-11",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-12",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-13",
+          "status": "open",
+          "active_ms": 0
+        }
+      ],
+      "skills": [
+        {
+          "skill": "ai",
+          "due": 41,
+          "solid": 24,
+          "growing": 26,
+          "ready": 15,
+          "ready_today": 15,
+          "new": 15,
+          "win_back": 7,
+          "mended": 4,
+          "polished": 0,
+          "depth": 1349,
+          "peak": 24,
+          "level": 2,
+          "next_level_at": 45
+        },
+        {
+          "skill": "learning",
+          "due": 43,
+          "solid": 23,
+          "growing": 25,
+          "ready": 17,
+          "ready_today": 16,
+          "new": 34,
+          "win_back": 7,
+          "mended": 2,
+          "polished": 0,
+          "depth": 1819,
+          "peak": 23,
+          "level": 2,
+          "next_level_at": 45
+        }
+      ]
+    }
+  },
+  {
+    "day": 7,
+    "cmd": [
+      "today"
+    ],
+    "ms": 205,
+    "ok": true,
+    "today": {
+      "active_ms": 13514,
+      "goal_minutes": 5,
+      "goal_ms": 300000,
+      "met": false,
+      "new_today": 0,
+      "new_per_day": 10,
+      "due": 173,
+      "days_met": 1,
+      "week": [
+        {
+          "date": "2026-12-07",
+          "status": "short",
+          "active_ms": 13514
+        },
+        {
+          "date": "2026-12-08",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-09",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-10",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-11",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-12",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-13",
+          "status": "open",
+          "active_ms": 0
+        }
+      ],
+      "skills": [
+        {
+          "skill": "ai",
+          "due": 41,
+          "solid": 24,
+          "growing": 26,
+          "ready": 15,
+          "ready_today": 15,
+          "new": 15,
+          "win_back": 7,
+          "mended": 4,
+          "polished": 0,
+          "depth": 1349,
+          "peak": 24,
+          "level": 2,
+          "next_level_at": 45
+        },
+        {
+          "skill": "learning",
+          "due": 43,
+          "solid": 23,
+          "growing": 25,
+          "ready": 17,
+          "ready_today": 16,
+          "new": 34,
+          "win_back": 7,
+          "mended": 2,
+          "polished": 0,
+          "depth": 1819,
+          "peak": 23,
+          "level": 2,
+          "next_level_at": 45
+        }
+      ]
+    }
+  },
+  {
+    "day": 7,
+    "cmd": [
+      "session",
+      "start"
+    ],
+    "ms": 304,
+    "ok": true
+  },
+  {
+    "day": 7,
+    "cmd": [
+      "today"
+    ],
+    "ms": 141,
+    "ok": true,
+    "today": {
+      "active_ms": 13514,
+      "goal_minutes": 5,
+      "goal_ms": 300000,
+      "met": false,
+      "new_today": 0,
+      "new_per_day": 10,
+      "due": 173,
+      "days_met": 1,
+      "week": [
+        {
+          "date": "2026-12-07",
+          "status": "short",
+          "active_ms": 13514
+        },
+        {
+          "date": "2026-12-08",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-09",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-10",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-11",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-12",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-13",
+          "status": "open",
+          "active_ms": 0
+        }
+      ],
+      "skills": [
+        {
+          "skill": "ai",
+          "due": 41,
+          "solid": 24,
+          "growing": 26,
+          "ready": 15,
+          "ready_today": 15,
+          "new": 15,
+          "win_back": 7,
+          "mended": 4,
+          "polished": 0,
+          "depth": 1349,
+          "peak": 24,
+          "level": 2,
+          "next_level_at": 45
+        },
+        {
+          "skill": "learning",
+          "due": 43,
+          "solid": 23,
+          "growing": 25,
+          "ready": 17,
+          "ready_today": 16,
+          "new": 34,
+          "win_back": 7,
+          "mended": 2,
+          "polished": 0,
+          "depth": 1819,
+          "peak": 23,
+          "level": 2,
+          "next_level_at": 45
+        }
+      ]
+    }
+  },
+  {
+    "day": 7,
+    "cmd": [
+      "today"
+    ],
+    "ms": 152,
+    "ok": true,
+    "today": {
+      "active_ms": 21505,
+      "goal_minutes": 5,
+      "goal_ms": 300000,
+      "met": false,
+      "new_today": 0,
+      "new_per_day": 10,
+      "due": 173,
+      "days_met": 1,
+      "week": [
+        {
+          "date": "2026-12-07",
+          "status": "short",
+          "active_ms": 21505
+        },
+        {
+          "date": "2026-12-08",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-09",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-10",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-11",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-12",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-13",
+          "status": "open",
+          "active_ms": 0
+        }
+      ],
+      "skills": [
+        {
+          "skill": "ai",
+          "due": 41,
+          "solid": 24,
+          "growing": 26,
+          "ready": 15,
+          "ready_today": 15,
+          "new": 18,
+          "win_back": 7,
+          "mended": 4,
+          "polished": 0,
+          "depth": 1349,
+          "peak": 24,
+          "level": 2,
+          "next_level_at": 45
+        },
+        {
+          "skill": "learning",
+          "due": 43,
+          "solid": 23,
+          "growing": 25,
+          "ready": 16,
+          "ready_today": 15,
+          "new": 37,
+          "win_back": 7,
+          "mended": 2,
+          "polished": 0,
+          "depth": 1818,
+          "peak": 23,
+          "level": 2,
+          "next_level_at": 45
+        }
+      ]
+    }
+  },
+  {
+    "day": 7,
+    "cmd": [
+      "today"
+    ],
+    "ms": 159,
+    "ok": true,
+    "today": {
+      "active_ms": 21505,
+      "goal_minutes": 5,
+      "goal_ms": 300000,
+      "met": false,
+      "new_today": 0,
+      "new_per_day": 10,
+      "due": 173,
+      "days_met": 1,
+      "week": [
+        {
+          "date": "2026-12-07",
+          "status": "short",
+          "active_ms": 21505
+        },
+        {
+          "date": "2026-12-08",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-09",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-10",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-11",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-12",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-13",
+          "status": "open",
+          "active_ms": 0
+        }
+      ],
+      "skills": [
+        {
+          "skill": "ai",
+          "due": 41,
+          "solid": 24,
+          "growing": 26,
+          "ready": 15,
+          "ready_today": 15,
+          "new": 18,
+          "win_back": 7,
+          "mended": 4,
+          "polished": 0,
+          "depth": 1349,
+          "peak": 24,
+          "level": 2,
+          "next_level_at": 45
+        },
+        {
+          "skill": "learning",
+          "due": 43,
+          "solid": 23,
+          "growing": 25,
+          "ready": 16,
+          "ready_today": 15,
+          "new": 37,
+          "win_back": 7,
+          "mended": 2,
+          "polished": 0,
+          "depth": 1818,
+          "peak": 23,
+          "level": 2,
+          "next_level_at": 45
+        }
+      ]
+    }
+  },
+  {
+    "day": 7,
+    "cmd": [
+      "review",
+      "01M8SAE1KVSFVZT20SBZZBZMFE"
+    ],
+    "ms": 244,
+    "ok": true
+  },
+  {
+    "day": 7,
+    "cmd": [
+      "session",
+      "end"
+    ],
+    "ms": 267,
+    "ok": true
+  },
+  {
+    "day": 7,
+    "cmd": [
+      "today"
+    ],
+    "ms": 125,
+    "ok": true,
+    "today": {
+      "active_ms": 46246,
+      "goal_minutes": 5,
+      "goal_ms": 300000,
+      "met": false,
+      "new_today": 0,
+      "new_per_day": 10,
+      "due": 173,
+      "days_met": 1,
+      "week": [
+        {
+          "date": "2026-12-07",
+          "status": "short",
+          "active_ms": 46246
+        },
+        {
+          "date": "2026-12-08",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-09",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-10",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-11",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-12",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-13",
+          "status": "open",
+          "active_ms": 0
+        }
+      ],
+      "skills": [
+        {
+          "skill": "ai",
+          "due": 41,
+          "solid": 24,
+          "growing": 26,
+          "ready": 15,
+          "ready_today": 15,
+          "new": 18,
+          "win_back": 7,
+          "mended": 4,
+          "polished": 0,
+          "depth": 1349,
+          "peak": 24,
+          "level": 2,
+          "next_level_at": 45
+        },
+        {
+          "skill": "learning",
+          "due": 43,
+          "solid": 23,
+          "growing": 25,
+          "ready": 15,
+          "ready_today": 14,
+          "new": 37,
+          "win_back": 7,
+          "mended": 2,
+          "polished": 0,
+          "depth": 1809,
+          "peak": 23,
+          "level": 2,
+          "next_level_at": 45
+        }
+      ]
+    }
+  },
+  {
+    "day": 7,
+    "cmd": [
+      "dig",
+      "--ready"
+    ],
+    "ms": 173,
+    "ok": true
+  },
+  {
+    "day": 7,
+    "cmd": [
+      "today"
+    ],
+    "ms": 154,
+    "ok": true,
+    "today": {
+      "active_ms": 46246,
+      "goal_minutes": 5,
+      "goal_ms": 300000,
+      "met": false,
+      "new_today": 0,
+      "new_per_day": 10,
+      "due": 173,
+      "days_met": 1,
+      "week": [
+        {
+          "date": "2026-12-07",
+          "status": "short",
+          "active_ms": 46246
+        },
+        {
+          "date": "2026-12-08",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-09",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-10",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-11",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-12",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-13",
+          "status": "open",
+          "active_ms": 0
+        }
+      ],
+      "skills": [
+        {
+          "skill": "ai",
+          "due": 41,
+          "solid": 24,
+          "growing": 26,
+          "ready": 15,
+          "ready_today": 15,
+          "new": 18,
+          "win_back": 7,
+          "mended": 4,
+          "polished": 0,
+          "depth": 1349,
+          "peak": 24,
+          "level": 2,
+          "next_level_at": 45
+        },
+        {
+          "skill": "learning",
+          "due": 43,
+          "solid": 23,
+          "growing": 25,
+          "ready": 15,
+          "ready_today": 14,
+          "new": 37,
+          "win_back": 7,
+          "mended": 2,
+          "polished": 0,
+          "depth": 1809,
+          "peak": 23,
+          "level": 2,
+          "next_level_at": 45
+        }
+      ]
+    }
+  },
+  {
+    "day": 7,
+    "cmd": [
+      "today"
+    ],
+    "ms": 155,
+    "ok": true,
+    "today": {
+      "active_ms": 46246,
+      "goal_minutes": 5,
+      "goal_ms": 300000,
+      "met": false,
+      "new_today": 0,
+      "new_per_day": 10,
+      "due": 173,
+      "days_met": 1,
+      "week": [
+        {
+          "date": "2026-12-07",
+          "status": "short",
+          "active_ms": 46246
+        },
+        {
+          "date": "2026-12-08",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-09",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-10",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-11",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-12",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-13",
+          "status": "open",
+          "active_ms": 0
+        }
+      ],
+      "skills": [
+        {
+          "skill": "ai",
+          "due": 41,
+          "solid": 24,
+          "growing": 26,
+          "ready": 15,
+          "ready_today": 15,
+          "new": 18,
+          "win_back": 7,
+          "mended": 4,
+          "polished": 0,
+          "depth": 1349,
+          "peak": 24,
+          "level": 2,
+          "next_level_at": 45
+        },
+        {
+          "skill": "learning",
+          "due": 43,
+          "solid": 23,
+          "growing": 25,
+          "ready": 15,
+          "ready_today": 14,
+          "new": 37,
+          "win_back": 7,
+          "mended": 2,
+          "polished": 0,
+          "depth": 1809,
+          "peak": 23,
+          "level": 2,
+          "next_level_at": 45
+        }
+      ]
+    }
+  },
+  {
+    "day": 7,
+    "cmd": [
+      "stats",
+      "--skill=learning"
+    ],
+    "ms": 198,
+    "ok": true
+  },
+  {
+    "day": 7,
+    "cmd": [
+      "today"
+    ],
+    "ms": 272,
+    "ok": true,
+    "today": {
+      "active_ms": 46246,
+      "goal_minutes": 5,
+      "goal_ms": 300000,
+      "met": false,
+      "new_today": 0,
+      "new_per_day": 10,
+      "due": 173,
+      "days_met": 1,
+      "week": [
+        {
+          "date": "2026-12-07",
+          "status": "short",
+          "active_ms": 46246
+        },
+        {
+          "date": "2026-12-08",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-09",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-10",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-11",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-12",
+          "status": "open",
+          "active_ms": 0
+        },
+        {
+          "date": "2026-12-13",
+          "status": "open",
+          "active_ms": 0
+        }
+      ],
+      "skills": [
+        {
+          "skill": "ai",
+          "due": 41,
+          "solid": 24,
+          "growing": 26,
+          "ready": 15,
+          "ready_today": 15,
+          "new": 18,
+          "win_back": 7,
+          "mended": 4,
+          "polished": 0,
+          "depth": 1349,
+          "peak": 24,
+          "level": 2,
+          "next_level_at": 45
+        },
+        {
+          "skill": "learning",
+          "due": 43,
+          "solid": 23,
+          "growing": 25,
+          "ready": 15,
+          "ready_today": 14,
+          "new": 37,
+          "win_back": 7,
+          "mended": 2,
+          "polished": 0,
+          "depth": 1809,
+          "peak": 23,
+          "level": 2,
+          "next_level_at": 45
+        }
+      ]
+    }
+  }
+]
