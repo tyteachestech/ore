@@ -116,7 +116,16 @@ const settled = ({ partial: _p, searching: _s, looking: _l, kept, ...t }: TutorT
 /** The question he was typing, and a chat whose save failed, kept on this device: both were only on screen, so a
  *  relaunch lost the question and the whole chat with its reply (real-use round 14). */
 const typed = kept<Pick<TutorDraft, "input" | "mentions">>("ore.tutor-draft", 30 * 24 * 3600_000);
-const unsavedChat = kept<SavedChat>("ore.tutor-unsaved", 30 * 24 * 3600_000);
+const unsavedChats = kept<Record<string, SavedChat>>("ore.tutor-unsaved", 30 * 24 * 3600_000);
+/** By chat, so one still waiting from an earlier launch is not written over by the next one that fails. */
+const unsavedChat = {
+  all: () => Object.values(unsavedChats.get("chats") ?? {}),
+  set: (c: SavedChat) => unsavedChats.set("chats", { ...unsavedChats.get("chats"), [c.id]: c }),
+  delete: (id: string) => {
+    const { [id]: gone, ...rest } = unsavedChats.get("chats") ?? {};
+    if (gone) Object.keys(rest).length ? unsavedChats.set("chats", rest) : unsavedChats.delete("chats");
+  },
+};
 
 /** The tutor's chat, his draft and its requests, held in App so closing the panel or moving around the
  *  app loses nothing and never asks twice. Every chat is saved in the library (D172, `ore chat`) after each
@@ -179,14 +188,13 @@ export function useTutorChat(notify: Notify) {
     const chat = { ...m, carry: carryNow.current, turns: now.current.map(settled) };
     const ok = await write(() => oreWith(JSON.stringify(chat), "chat", "--set", "--merge"));
     if (ok && unsaved.current === m.id) unsaved.current = stuck.current = null;
-    if (ok && unsavedChat.get("chat")?.id === m.id) unsavedChat.delete("chat");
-    if (!ok) (unsaved.current = m.id), unsavedChat.set("chat", chat);
+    if (ok) unsavedChat.delete(m.id);
+    else (unsaved.current = m.id), unsavedChat.set(chat);
   };
   // A chat whose save failed before the app closed is saved now, into the list of chats; if the write fails again
   // it stays kept for the next time.
   useEffect(() => {
-    const c = unsavedChat.get("chat");
-    if (c) void serial(() => oreWith(JSON.stringify(c), "chat", "--set", "--merge")).then(() => unsavedChat.get("chat")?.id === c.id && unsavedChat.delete("chat"), () => {});
+    for (const c of unsavedChat.all()) void serial(() => oreWith(JSON.stringify(c), "chat", "--set", "--merge")).then(() => unsavedChat.delete(c.id), () => {});
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   /** Before the chat on screen gives way to another: one whose save failed is saved again first, and stays on
    *  screen (with the error) if that fails too, so leaving it never loses it (Codex UX sweep 2). */
@@ -383,7 +391,7 @@ export function useTutorChat(notify: Notify) {
   };
   const clear = () => {
     // Left unsaved by his own second ask: it is not brought back at the next launch.
-    if (unsaved.current) unsavedChat.delete("chat");
+    if (unsaved.current) unsavedChat.delete(unsaved.current);
     unsaved.current = null;
     stuck.current = null;
     unqueue();
@@ -404,7 +412,7 @@ export function useTutorChat(notify: Notify) {
     let ok = false;
     try {
       if (!(await savedFirst())) return void (ok = true);
-      if (unsaved.current) unsavedChat.delete("chat"); // left unsaved by his second ask
+      if (unsaved.current) unsavedChat.delete(unsaved.current); // left unsaved by his second ask
       const c = await serial(() => ore<SavedChat & { root?: string }>("chat", id));
       if (c.root) libraryRoot = c.root;
       update(() => c.turns.map((t) => (t.reply === undefined && !t.error && !flying.current.has(t.id) ? { ...t, error: "No reply came: Ore closed before it did." } : t)));
