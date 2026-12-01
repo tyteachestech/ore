@@ -1,0 +1,33 @@
+{
+  "day": 3,
+  "n": 2,
+  "id": "01M8QEVET0YVP296JX94T9Y6Q4",
+  "title": "A beginner's guide to worked examples",
+  "before": [
+    "learning"
+  ],
+  "after": [
+    "learning"
+  ],
+  "ms": 1002,
+  "state": {
+    "hit": "ai",
+    "carry": [
+      {
+        "class": "row dragged",
+        "rect": {
+          "x": 226,
+          "y": 377.765625,
+          "width": 1044,
+          "height": 72.171875,
+          "top": 377.765625,
+          "right": 1270,
+          "bottom": 449.9375,
+          "left": 226
+        },
+        "text": "A beginner's guide to worked examplesSam OkaforLearningText"
+      }
+    ],
+    "scroll": 1948
+  }
+}
