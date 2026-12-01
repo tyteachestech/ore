@@ -357,7 +357,11 @@ journey("ore down at launch: Home's Try again brings back the skills and the sou
   const said = await page.locator(".toast").filter({ hasText: "isn’t installed" }).count();
   if (said > 1) throw new Error(`${said} toasts say the same failure`);
   await page.evaluate(() => ((window as unknown as { __ORE_FAIL: Record<string, string> }).__ORE_FAIL = {}));
+  // A slow answer: the press shows at once that it is trying (real-use round 5: five seconds of the old error).
+  await page.evaluate(() => ((window as unknown as { __ORE_SLOW: Record<string, number> }).__ORE_SLOW = { today: 1500 }));
   await retry.click();
+  await page.locator(".home-today").getByRole("button", { name: "Trying again…" }).waitFor({ timeout: 1000 });
+  await page.evaluate(() => delete (window as unknown as { __ORE_SLOW?: unknown }).__ORE_SLOW);
   await page.locator(".home-goal").waitFor();
   await until("the sidebar lists the skills again", async () => (await skillRows.count()) === skills);
   await page.getByRole("button", { name: /^All sources/ }).click();

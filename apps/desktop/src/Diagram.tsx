@@ -23,11 +23,16 @@ type Files = Record<string, { dataURL?: string }>;
  *  file they were drawn on; a file changed since (the phone, `ore`) wins. Never a new drawing's: nothing links
  *  it, and the next new one would take its name and its boxes. */
 const unsaved = kept<{ els: El[]; files: Files; base: string }>("ore.diagram-unsaved", 30 * 24 * 3600_000);
+/** A value with every object's keys in one order, so the same drawing marks alike however it was written. */
+const ordered = (v: unknown): unknown =>
+  Array.isArray(v) ? v.map(ordered) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, ordered((v as Record<string, unknown>)[k])])) : v;
 const mark = (written: string) => {
-  // The file as it reads when opened: what a save wrote has its keys in the editor's order, the same drawing
-  // read back has them in the reader's, and the two must mark alike.
+  // The file as it reads when opened, its keys in one order: a new drawing's first save has them in the editor's
+  // order and the same drawing read back in the file's, and the two must mark alike, or the boxes kept from a
+  // failed save are thrown away as drawn on another file (real-use round 5; F1014 fixed this for a drawing
+  // opened again, whose keys already came from the file).
   const scene = written ? (JSON.parse(written) as Scene) : null;
-  const json = scene ? JSON.stringify(toScene(fromScene(scene as never), scene as never)) : "";
+  const json = scene ? JSON.stringify(ordered(toScene(fromScene(scene as never), scene as never))) : "";
   let h = 0;
   for (let i = 0; i < json.length; i++) h = (h * 31 + json.charCodeAt(i)) | 0;
   return `${json.length}:${h}`;

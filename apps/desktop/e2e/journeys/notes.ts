@@ -2142,3 +2142,34 @@ journey("source note: N pressed while the note is still loading puts the caret i
     if (!(await page.locator(".note-editor").count())) await page.keyboard.press("n");
   }
 });
+
+journey("diagram: in a drawing just made, a box whose save failed is still there after the app is opened again, and is saved then (real-use round 5)", async (page) => {
+  type W = { __ORE_FAIL?: object };
+  await openDone(page, "The Story Spine");
+  const item = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === "The Story Spine")!.id;
+  await drawNew(page);
+  const sheet = page.locator(".diagram");
+  const name = await page.locator(".diagram-name").inputValue();
+  const boxes = async () => ((await ore("diagram", item, name).catch(() => null)) as { scene?: { elements: { type: string }[] } } | null)?.scene?.elements.filter((e) => e.type === "rectangle").length ?? 0;
+  // Its first save lands, and it stays open: never closed and opened again, as F1014's drawing was.
+  await until("the first box is saved", async () => (await boxes()) === 1, 8000);
+  await Bun.sleep(1500); // the note saves its link
+  await page.evaluate(() => void ((window as unknown as W).__ORE_FAIL = { diagram: "The disk is full." }));
+  const canvas = (await sheet.locator(".draw").boundingBox())!;
+  await sheet.locator(".draw").focus();
+  await page.keyboard.press("r");
+  await page.mouse.move(canvas.x + 400, canvas.y + 240);
+  await page.mouse.down();
+  await page.mouse.move(canvas.x + 490, canvas.y + 320, { steps: 5 });
+  await page.mouse.up();
+  await sheet.locator(".diagram-failed").waitFor({ timeout: 6000 });
+  await page.waitForTimeout(600);
+  if ((await boxes()) !== 1) throw new Error("the failed save should have written nothing");
+  await page.reload(); // the fault goes with the page
+  await openDone(page, "The Story Spine");
+  await page.locator(`.note-editor .note-diagram[aria-label="Diagram ${name}, click to edit"]`).click();
+  await sheet.waitFor();
+  await until("the second box is back and saved now", async () => (await boxes()) === 2, 8000);
+  await page.locator(".diagram-done").click();
+  await until("Done closes it", async () => (await page.locator(".diagram").count()) === 0);
+});

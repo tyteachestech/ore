@@ -148,6 +148,9 @@ export function Home({ items, empty, skills, skillsLoading = false, recent, relo
   useLayoutEffect(() => { const t = lastToday(); if (t) setToday(t); }, [reload]);
 
   const todayReads = useRef(readGuard()).current;
+  /** Try again was pressed and its read is still out: the button says so, where the old error would sit
+   *  unchanged for as long as the library takes (real-use round 5). */
+  const [trying, setTrying] = useState(false);
   const refresh = useCallback(() => {
     const read = todayReads.begin();
     ore<Today>("today").then(
@@ -156,8 +159,13 @@ export function Home({ items, empty, skills, skillsLoading = false, recent, relo
         rememberToday(t);
         setToday(t);
         setError(null);
+        setTrying(false);
       },
-      (e) => { if (read.newest()) setError(errorText(e)); },
+      (e) => {
+        if (!read.newest()) return;
+        setError(errorText(e));
+        setTrying(false);
+      },
     );
   }, []);
   const changes = useLibraryChanges();
@@ -417,8 +425,8 @@ export function Home({ items, empty, skills, skillsLoading = false, recent, relo
           <div role="alert">
             <p className="err">{error}</p>
             {/* The first screen: once he fixes what it names (the `ore` command, Bun), it comes back without a relaunch. */}
-            <button className="pill-btn" onClick={() => (refresh(), onRetry?.())}>
-              Try again
+            <button className="pill-btn" aria-busy={trying} onClick={() => (setTrying(true), refresh(), onRetry?.())}>
+              {trying ? "Trying again…" : "Try again"}
             </button>
           </div>
         )}

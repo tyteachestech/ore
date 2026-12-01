@@ -4379,8 +4379,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
                 onChange={(e) => {
                   const note = fromBullets(e.target.value);
                   setPopup((cur) => cur && { ...cur, note });
-                  // On the phone, kept as he types: iOS may end the app with the popup open, before a save lands.
-                  const ann = PHONE && !popup.id.startsWith("pending-") && annOf(popup.id);
+                  // Kept as he types: iOS may end the app with the popup open before a save lands, and on the Mac a
+                  // quit, a crash or a reload does the same (real-use round 5: 85 typed letters gone in two tries).
+                  const ann = !popup.id.startsWith("pending-") && annOf(popup.id);
                   if (ann) unsavedNotes.set(popup.id, { note, was: ann.note ?? "" });
                 }}
                 // "- " or "* " shows as a bullet (saved as "- "); ⇧↵ on a bullet or "1. " line starts the next item, as in Claude's and ChatGPT's chat boxes; ↵ still closes.
@@ -4782,6 +4783,12 @@ function Prequestions({ doc, waiting, onRetry, notify, ask, onKept }: {
   const [open, setOpen] = useState(() => qs.some((_, i) => preqDrafts.get(draftKey(i)) !== undefined) || (qs.some((q) => !q.before) && doc.status !== "reading" && !doc.annotations?.length));
   // The row he just answered plays a short check-in, so the move from typing to answered reads as done.
   const [just, setJust] = useState(-1);
+  /** What each line last sent to be stored: a blur and the click that caused it store a guess once. */
+  const sent = useRef<string[]>([]);
+  /** Enter, ? or Esc already settled the line: the blur their focus move causes stores nothing more. */
+  const settled = useRef(false);
+  // Every hook is above this line: a source that leaves Done (Move to To read) shows its questions again, and a
+  // hook below an early return then ran for the first time and took the reader down (real-use round 5).
   if (!qs.length && !waiting && !onRetry) return null;
   // Once read, unanswered prequestions are moot (they work before reading); answered ones stay to compare.
   if (doc.status === "done" && !qs.some((q) => q.before)) return null;
@@ -4801,8 +4808,6 @@ function Prequestions({ doc, waiting, onRetry, notify, ask, onKept }: {
     );
 
   // Saved at once so the row turns answered (check + his guess) the moment he moves on; rolled back if it fails.
-  /** What each line last sent to be stored: a blur and the click that caused it store a guess once. */
-  const sent = useRef<string[]>([]);
   const keep = (i: number, text: string) => {
     const t = text.trim();
     if (t) preqDrafts.delete(draftKey(i));
@@ -4822,8 +4827,6 @@ function Prequestions({ doc, waiting, onRetry, notify, ask, onKept }: {
     });
     return true;
   };
-  /** Enter, ? or Esc already settled the line: the blur their focus move causes stores nothing more. */
-  const settled = useRef(false);
   const store = (i: number, text: string) => {
     if (!keep(i, text)) return;
     settled.current = true;

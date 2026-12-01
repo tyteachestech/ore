@@ -735,6 +735,14 @@ test("time with Ore out of sight is not review time: an hour in the background a
   }
 });
 
+test("Review this source on a source with no exercises says it has none and what makes them, not that none are due (real-use round 5)", async () => {
+  const { nothingDue } = await import("../src/review-session");
+  expect(nothingDue(null, null, "K")).toBe("Nothing from this source is due right now.");
+  expect(nothingDue(null, null, "K", true)).toBe("This source has no exercises yet. Mark Key points in it and Finish it: they start the next day.");
+  // Only for a source: the whole library's own line stands.
+  expect(nothingDue(null, null, undefined, true)).toBe("All caught up. Nothing is due right now.");
+});
+
 test("Review this source while its exercises are still being drafted says so, not that nothing is due (F734)", async () => {
   const { nothingDue } = await import("../src/review-session");
   const { drafting } = await import("../src/drafting");
