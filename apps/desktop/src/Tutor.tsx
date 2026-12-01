@@ -24,7 +24,7 @@ import { escTaken, Hint, onlyTabbed } from "./Hint";
 import { useSideWidth } from "./Notes";
 import { cancelOre, ore, oreJob, oreWith, opt, whileOut, type SkillColor } from "./ore";
 import { is, type KeyId } from "./keys";
-import { errorText, load, type Notify } from "./util";
+import { errorText, kept, load, type Notify } from "./util";
 import { readingAt, readingNear } from "./Outline";
 import { Working } from "./Working";
 import { mentionMatches, pointedAt, type Mention } from "./mentions";
@@ -113,15 +113,25 @@ const firstLine = (m: string) => { const s = m.replace(/\s+/g, " ").trim(); retu
 /** What is saved of a turn: not the words of a reply still being written. */
 const settled = ({ partial: _p, searching: _s, looking: _l, kept, ...t }: TutorTurn): TutorTurn => (kept && kept !== "adding" ? { ...t, kept } : t);
 
+/** The question he was typing, and a chat whose save failed, kept on this device: both were only on screen, so a
+ *  relaunch lost the question and the whole chat with its reply (real-use round 14). */
+const typed = kept<Pick<TutorDraft, "input" | "mentions">>("ore.tutor-draft", 30 * 24 * 3600_000);
+const unsavedChat = kept<SavedChat>("ore.tutor-unsaved", 30 * 24 * 3600_000);
+
 /** The tutor's chat, his draft and its requests, held in App so closing the panel or moving around the
  *  app loses nothing and never asks twice. Every chat is saved in the library (D172, `ore chat`) after each
  *  message and reply, so New chat sets nothing aside to lose: the old one is in the list of chats, and a
  *  reply still being written for it lands in its file. */
 export function useTutorChat(notify: Notify) {
   const [turns, setTurns] = useState<TutorTurn[]>([]);
-  const [draft, setDraftState] = useState<TutorDraft>({ input: "", mentions: [] });
+  const [draft, setDraftState] = useState<TutorDraft>(() => ({ input: "", mentions: [], ...typed.get("draft") }));
   const draftNow = useRef(draft);
-  const setDraft = (f: (d: TutorDraft) => TutorDraft) => setDraftState((draftNow.current = f(draftNow.current)));
+  const setDraft = (f: (d: TutorDraft) => TutorDraft) => {
+    const d = (draftNow.current = f(draftNow.current));
+    if (d.input.trim()) typed.set("draft", { input: d.input, mentions: d.mentions });
+    else typed.delete("draft");
+    setDraftState(d);
+  };
   /** Holds a message typed while a reply is being written, to send when it lands (Claude's and ChatGPT's
    *  queued message). A second one joins the first: one message waits, never a stack. */
   const hold = (turn: Omit<TutorTurn, "id" | "pointed">, page: Mention[]) =>
@@ -152,7 +162,8 @@ export function useTutorChat(notify: Notify) {
     serial(f).then(
       () => true,
       (e) => {
-        notify(errorText(e, "save the chat"), "error");
+        // Says what wasn't saved: beside a whole answer, the bare reason read as nothing lost (real-use round 14).
+        notify(`Chat not saved: ${errorText(e)}`, "error");
         return false;
       },
     );
@@ -168,8 +179,15 @@ export function useTutorChat(notify: Notify) {
     const chat = { ...m, carry: carryNow.current, turns: now.current.map(settled) };
     const ok = await write(() => oreWith(JSON.stringify(chat), "chat", "--set", "--merge"));
     if (ok && unsaved.current === m.id) unsaved.current = stuck.current = null;
-    if (!ok) unsaved.current = m.id;
+    if (ok && unsavedChat.get("chat")?.id === m.id) unsavedChat.delete("chat");
+    if (!ok) (unsaved.current = m.id), unsavedChat.set("chat", chat);
   };
+  // A chat whose save failed before the app closed is saved now, into the list of chats; if the write fails again
+  // it stays kept for the next time.
+  useEffect(() => {
+    const c = unsavedChat.get("chat");
+    if (c) void serial(() => oreWith(JSON.stringify(c), "chat", "--set", "--merge")).then(() => unsavedChat.get("chat")?.id === c.id && unsavedChat.delete("chat"), () => {});
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   /** Before the chat on screen gives way to another: one whose save failed is saved again first, and stays on
    *  screen (with the error) if that fails too, so leaving it never loses it (Codex UX sweep 2). */
   const savedFirst = async () => {
@@ -364,6 +382,8 @@ export function useTutorChat(notify: Notify) {
     if ((await savedFirst()) && now.current.length === n) clear();
   };
   const clear = () => {
+    // Left unsaved by his own second ask: it is not brought back at the next launch.
+    if (unsaved.current) unsavedChat.delete("chat");
     unsaved.current = null;
     stuck.current = null;
     unqueue();
@@ -384,6 +404,7 @@ export function useTutorChat(notify: Notify) {
     let ok = false;
     try {
       if (!(await savedFirst())) return void (ok = true);
+      if (unsaved.current) unsavedChat.delete("chat"); // left unsaved by his second ask
       const c = await serial(() => ore<SavedChat & { root?: string }>("chat", id));
       if (c.root) libraryRoot = c.root;
       update(() => c.turns.map((t) => (t.reply === undefined && !t.error && !flying.current.has(t.id) ? { ...t, error: "No reply came: Ore closed before it did." } : t)));

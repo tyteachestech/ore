@@ -16,7 +16,7 @@ import { addHighlight, addPoint, findAnnotation, readAnnotations, reviseAnnotati
 import { markTried, planTry } from "../src/tries.ts";
 import { tryLine } from "../src/ai/tries.ts";
 import { digAnswer, digAsk } from "../src/ai/dig.ts";
-import { readDigs, startDig } from "../src/digs.ts";
+import { endDig, readDigs, startDig } from "../src/digs.ts";
 import { setSkillLook } from "../src/skills.ts";
 import { findCard, listCards, writeNewCard } from "../src/cards.ts";
 import { addSnippet, addText } from "../src/ingest/index.ts";
@@ -1283,6 +1283,19 @@ describe("the Dig: the mole reads a skill explained from memory (D325)", () => {
     expect(done.ai).toEqual({ vendor: "claude", model: "claude-fake-1", prompt_version: "dig@1" });
     expect(readDigs(lib, "learning")[0]!.done_at).toBeDefined();
     await expect(digAnswer(lib, "learning", ["More."])).rejects.toThrow(/finished/);
+  });
+
+  test("an answer to the mole's question is kept before the mole reads it, so a read that fails loses none (real-use round 14)", async () => {
+    const lib = await dug();
+    // The check names an idea that wasn't asked about, twice: the mole's read fails.
+    fakeClaude([{ came: [3], asks: [{ n: 2, q: "When do you do the next one?" }, { n: 1, q: "Three subjects in one evening?" }] }, { came: [3], asks: [] }, { came: [3], asks: [] }]);
+    await digAsk(lib, "learning");
+    await expect(digAnswer(lib, "learning", ["A few days later.", "Mix them."])).rejects.toThrow();
+    const kept = readDigs(lib, "learning")[0]!;
+    expect(kept.asks!.map((a) => a.answer)).toEqual(["A few days later.", "Mix them."]);
+    expect(kept.done_at).toBeUndefined();
+    // Ended without the mole, they stay.
+    expect((await endDig(lib, "learning", kept.id)).asks!.map((a) => a.answer)).toEqual(["A few days later.", "Mix them."]);
   });
 
   test("nothing central left out: no question, and the dig is done; an idea may not be both in his text and asked about", async () => {

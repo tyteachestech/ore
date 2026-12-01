@@ -2172,12 +2172,24 @@ journey("diagram: after its name is committed or cancelled the drawing takes the
   await Bun.sleep(300);
   await page.keyboard.press("r");
   await until("R picks Box after Enter in the name", async () => (await sheet.locator('.draw-tool[aria-label^="Box"], .draw-tool[aria-label^="Rectangle"]').first().getAttribute("aria-pressed")) === "true", 2000);
+  // A slow rename that lands after he has gone on leaves the keys where he took them: it moved them to the drawing
+  // mid-label, and the rest of his words ran as shortcuts (real-use round 14).
+  await sheet.getByRole("button", { name: "Select" }).first().click();
+  await name.click();
+  await name.fill("slow to land");
+  await page.evaluate(() => ((window as unknown as { __ORE_SLOW: Record<string, number> }).__ORE_SLOW = { diagram: 900 }));
+  await page.keyboard.press("Enter");
+  await sheet.getByRole("button", { name: "Select" }).first().focus();
+  await until("the slow rename lands", async () => (await name.inputValue()) === "slow-to-land", 5000);
+  await page.evaluate(() => ((window as unknown as { __ORE_SLOW: Record<string, number> }).__ORE_SLOW = {}));
+  await Bun.sleep(300);
+  if (!(await sheet.getByRole("button", { name: "Select" }).first().evaluate((b) => b === document.activeElement))) throw new Error("the rename landing took the keys from where he had gone");
   // Esc in the name throws the edit away and gives the keys back too: the next Esc closes the diagram.
   await sheet.getByRole("button", { name: "Select" }).first().click();
   await name.click();
   await name.fill("thrown away");
   await page.keyboard.press("Escape");
-  if ((await name.inputValue()) !== "keys-after-a-name") throw new Error("Esc should keep the old name");
+  if ((await name.inputValue()) !== "slow-to-land") throw new Error("Esc should keep the old name");
   await page.keyboard.press("Escape");
   await until("Esc closes the diagram", async () => (await sheet.count()) === 0, 6000);
 });

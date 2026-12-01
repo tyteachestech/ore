@@ -998,7 +998,7 @@ journey("tutor chats: deleting a chat while its reply is being written keeps it 
     await page.waitForTimeout(800);
     const names = await listed();
     if (names.includes("Doomed question") || names.includes("Doomed chat")) throw new Error("the late reply saved the deleted chat back");
-    if (await page.locator(".toast", { hasText: "save the chat" }).count()) throw new Error("the late reply showed a save error");
+    if (await page.locator(".toast", { hasText: "Chat not saved" }).count()) throw new Error("the late reply showed a save error");
     if (await tutor.getByText("Late reply").count()) throw new Error("the late reply landed in the new chat");
   } finally {
     release?.();
@@ -1432,6 +1432,37 @@ journey("tutor: a chat whose save keeps failing stays at the first New chat, and
   }
 });
 
+journey("tutor: a chat whose save failed and a question he had not sent are both there after the app opens again (real-use round 14)", async (page) => {
+  await page.getByRole("button", { name: "Open the tutor" }).click();
+  await page.evaluate(() => {
+    const g = window as unknown as Record<string, unknown>;
+    g.__ORE_FAIL = { chat: "Test: chat write refused" };
+    g.__ORE_REPLY = { tutor: { reply: "Test yourself the next morning.", citations: [], general: true, steps: [], marks: [], title: "Kept through a restart", ai: { vendor: "codex", model: "mock", prompt: "tutor", version: 1 } } };
+  });
+  try {
+    const field = page.getByRole("textbox", { name: "Message the tutor" });
+    await field.fill("When should I test myself?");
+    await page.getByRole("button", { name: "Send", exact: true }).click();
+    await page.getByText("Test yourself the next morning.").waitFor();
+    await page.locator("[role=alert], .toast").filter({ hasText: /chat write refused/ }).first().waitFor();
+    await field.fill("And how long should the gap after that be?");
+    await page.waitForTimeout(500);
+    // The app opens again: the write goes through now.
+    await page.reload();
+    await page.getByRole("button", { name: "Open the tutor" }).click();
+    await until("the question he had not sent is in the field", async () => (await page.getByRole("textbox", { name: "Message the tutor" }).inputValue()) === "And how long should the gap after that be?");
+    await until("the chat is saved now", async () => ((await ore("chat")) as { title: string }[]).some((c) => c.title === "Kept through a restart"));
+    await page.getByRole("button", { name: "Chats", exact: true }).click();
+    await page.getByText("Kept through a restart").first().waitFor({ timeout: 4000 });
+    await page.getByText("Kept through a restart").first().click();
+    await page.getByText("Test yourself the next morning.").waitFor();
+  } finally {
+    await page.evaluate(() => { const g = window as unknown as Record<string, unknown>; g.__ORE_FAIL = {}; delete g.__ORE_REPLY; });
+    await page.getByRole("textbox", { name: "Message the tutor" }).fill("").catch(() => {});
+    await page.keyboard.press("Escape").catch(() => {});
+  }
+});
+
 journey("tutor: a chat list that can't be read says so with Try again, not No chats yet (Codex UX sweep 9)", async (page) => {
   await page.getByRole("button", { name: "Open the tutor" }).click();
   await page.evaluate(() => ((window as unknown as Record<string, unknown>).__ORE_FAIL = { chat: "The library is busy" }));
@@ -1593,7 +1624,15 @@ journey("math in a reply: the tutor and Review's Ask draw an AI's formulas, on t
     await root.locator(".katex-display .katex").first().waitFor();
     // The reply is typed out (D321): its last words come within half a second, but each frame moves at most 64 ms of
     // text, so on a loaded runner with few frames a second it crawls (F995).
-    await root.getByText("a copy", { exact: false }).waitFor({ timeout: 15000 }).catch(() => {});
+    // Third sighting (#660): the page drew 62 frames a second, visible and focused, the reply read "The logistic
+    // curve" after the 15 s, and was whole in the picture taken a moment later. So what the reply showed is kept as
+    // it goes, to say whether the typing stood still, went back, or another turn stood last (F1102).
+    const seen: string[] = [];
+    for (const t0 = Date.now(); Date.now() - t0 < 15000; await page.waitForTimeout(250)) {
+      const now = await root.evaluate((el) => `${(el as HTMLElement).innerText.length}${el.querySelector(".typing") ? "t" : ""}/${el.parentElement?.querySelectorAll(".ask-ai").length ?? "?"}`).catch(() => "gone");
+      if (seen.at(-1)?.split("×")[0] !== now) seen.push(`${now}×${Math.round((Date.now() - t0) / 100) / 10}s`);
+      if (await root.getByText("a copy", { exact: false }).count()) break;
+    }
     const text = (await root.innerText()).replace(/\s+/g, " ");
     if (/\$\$|\\frac|\^\{/.test(text)) throw new Error(`${where} shows the TeX: ${text}`);
     if (!(await root.locator(".katex").filter({ hasText: "mc" }).count())) {
@@ -1607,7 +1646,7 @@ journey("math in a reply: the tutor and Review's Ask draw an AI's formulas, on t
         setTimeout(() => done(`${n} frames in 3 s (no frame came)`), 3000);
       }));
       const state = await page.evaluate(() => `${document.visibilityState}, focus ${document.hasFocus()}`);
-      throw new Error(`${where} left inline math as text: shows ${JSON.stringify(text)}; ${frames}; page ${state}; typing ${await root.locator(".typing").count()}`);
+      throw new Error(`${where} left inline math as text: shows ${JSON.stringify(text)}; ${frames}; page ${state}; typing ${await root.locator(".typing").count()}; letters shown, t while typing, over the replies in the chat, at the second it changed: ${seen.join(" ")}`);
     }
     if (!text.includes("for $5 a copy")) throw new Error(`${where} took a price for math`);
   };

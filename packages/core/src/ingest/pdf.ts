@@ -248,9 +248,18 @@ function dropRunning(pages: Line[][], body: number, typical: number): Line[][] {
   // is one only when turned or among a page's first or last three: in the body, a label ("Worked example") or a
   // table's header row comes back on every page and is the text's.
   const same = (l: Line) => plain(l.text).replace(/\s+/g, " ").trim().toLowerCase();
+  // And only when it stands apart from the text: a stamp has more than a line's step between it (or the stamps
+  // beside it) and the body, where a sentence the author ends every lesson on is a line of its paragraph (real-use
+  // round 14: a handout lost that line on 15 of 24 pages).
   const edge = (p: Line[]) => {
     const byY = [...p].sort((a, b) => b.y - a.y);
-    return new Set([...byY.slice(0, 3), ...byY.slice(-3)]);
+    const apart = (a: Line | undefined, b: Line | undefined) => !a || !b || a.y - b.y > typical * 1.5;
+    let top = 0, foot = 0;
+    for (let k = 1; k <= 3; k++) {
+      if (k <= byY.length && apart(byY[k - 1], byY[k])) top = k;
+      if (k <= byY.length && apart(byY.at(-k - 1), byY.at(-k))) foot = k;
+    }
+    return new Set([...byY.slice(0, top), ...(foot ? byY.slice(-foot) : [])]);
   };
   const candidates = pages.map((p) => {
     const ends = edge(p);
@@ -748,7 +757,7 @@ function spliceMath(items: Item[], ins: (i: Item) => boolean, text: string): Ite
     let end = k;
     for (let j = k + 1; j < toks.length && !("word" in toks[j]!); j++) if ("tex" in toks[j]!) end = j;
     const trail = toks[end + 1] && "sep" in toks[end + 1]! ? ((toks[end + 1] as { sep: string }).sep.match(/^\s*[)\]}]+/)?.[0] ?? "") : "";
-    const tex = (toks.slice(k, end + 1).map((t) => ("tex" in t ? `$${t.tex}$` : "sep" in t ? t.sep : "")).join("") + trail.trim()).replace(/\s+/g, " ").replace(/ ([,;.:!?)\]}])/g, "$1").replace(/([(\[{]) /g, "$1");
+    const tex = (toks.slice(k, end + 1).map((t) => ("tex" in t ? `$$${t.tex}$$` : "sep" in t ? t.sep : "")).join("") + trail.trim()).replace(/\s+/g, " ").replace(/ ([,;.:!?)\]}])/g, "$1").replace(/([(\[{]) /g, "$1");
     let before = first - 1, next = last + 1;
     for (let j = k - 1; j >= 0; j--) if (pair.has(j)) { before = pair.get(j)!; break; }
     for (let j = end + 1; j < toks.length; j++) if (pair.has(j)) { next = pair.get(j)!; break; }

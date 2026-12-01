@@ -98,11 +98,16 @@ export function DigPopup({ skill, blocked, append, notify, onPassage, onClose }:
     }
   };
 
+  /** His answers so far and the one in the field, for a Dig left partway; `sent` once they have all gone to the mole. */
+  const said = useRef<string[]>([]);
+  said.current = [...answers, ...(answer.trim() ? [answer] : [])];
+  const sent = useRef(false);
   const reply = (a: string) => {
     const all = [...answers, a.trim()];
     setAnswers(all);
     setAnswer("");
     if (all.length < dig!.asks!.length) return;
+    sent.current = true;
     mole(() => (all.some(Boolean) ? ore<Dig | null>("dig", skill.id, ...all.map((x) => opt("answer", x))) : ore<Dig>("dig", skill.id, "--done")));
   };
 
@@ -115,7 +120,11 @@ export function DigPopup({ skill, blocked, append, notify, onPassage, onClose }:
     const d = kept.current;
     if (!d) return;
     kept.current = null;
-    const end = d.done_at || done.current ? Promise.resolve() : ore("dig", skill.id, "--done").catch(() => {});
+    // What he answered goes with it, the one he was still typing too: Esc during the questions lost an answer already
+    // sent, and the mole reads them after he has gone (real-use round 14). All sent already: that read is on its way.
+    const all = said.current.map((x) => x.trim());
+    const ended = () => ore("dig", skill.id, "--done").catch(() => {});
+    const end = d.done_at || done.current ? Promise.resolve() : all.some(Boolean) && !sent.current ? ore("dig", skill.id, ...all.map((x) => opt("answer", x))).catch(ended) : ended();
     void end.then(() => notify("Dig kept, in your note under today’s date", "quiet", () => ore("dig", skill.id, opt("drop", d.id))));
   };
   const close = () => (left(), onClose());

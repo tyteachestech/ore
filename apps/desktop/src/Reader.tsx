@@ -3072,23 +3072,23 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           noteRef.current?.focus();
         } else if (is(e, "remove")) {
           e.preventDefault();
-          void remove();
+          const id = popup?.id;
+          // The selection that kept a Feed post, removed before he did anything with it: the post is not saved
+          // again (D107), unless he has put something else of his in it since, which the library checks (real-use
+          // round 10). It goes quietly: an Undo would put a highlight on a post that is no longer kept.
+          if (id && keptBy.current && sameId(keptBy.current, id) && sameId(fresh.current, id) && !popup.note.trim() && annOf(id)?.intent === "keep") {
+            void remove(false).then(async () => {
+              keptBy.current = null;
+              const r = await ore<{ preview: boolean }>("feed", "unkeep", p.id).catch(() => null);
+              if (r?.preview) (setDoc((cur) => cur && { ...cur, preview: new Date().toISOString() }), p.onChanged());
+            });
+          } else void remove();
         } else if (is(e, "cut-text") && canCut) {
           e.preventDefault();
           void cutOut();
-        } else if (plain && e.key === "Escape" && popup && sameId(fresh.current, popup.id) && !popup.note.trim() && annOf(popup.id)?.intent === "keep") {
-          // Esc cancels: a selection he just made and didn't touch goes away; Enter or a click keeps it (D15).
-          e.preventDefault();
-          const id = popup.id;
-          void remove(false).then(async () => {
-            // That selection was what kept a Feed post: cancelled, the post is not saved again (D107), unless he has
-            // put something else of his in it since, which the library checks (real-use round 10).
-            if (!keptBy.current || !sameId(keptBy.current, id)) return;
-            keptBy.current = null;
-            const r = await ore<{ preview: boolean }>("feed", "unkeep", p.id).catch(() => null);
-            if (r?.preview) (setDoc((cur) => cur && { ...cur, preview: new Date().toISOString() }), p.onChanged());
-          });
         } else if (plain && (e.key === "Escape" || e.key === "Enter")) {
+          // Esc closes the popup and keeps the highlight, as Enter does (Tyler, 2026-12-01: it used to take a
+          // highlight he had just made away with no word); Delete or ⌘Z takes one back.
           e.preventDefault();
           closePopup();
         }

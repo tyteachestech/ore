@@ -3129,6 +3129,16 @@ describe("import coverage: PDF, deep import pass", () => {
     expect(item.body).toMatch(/On day 135 of the survey the gobies in pool\n$/);
   });
 
+  test("PDF: a sentence the author ends every page's lesson on stays, in its paragraph, on every page (real-use round 14)", async () => {
+    // repeated-line.pdf (make-repeated-line-pdf.py): one whole line near each page's foot is the same on all six
+    // pages. It is a line of a paragraph, not a stamp set apart from the text.
+    const item = await addSource(await tempLibrary(), file("repeated-line.pdf"));
+    expect(item.meta.title).toBe("Cooling Trials: A Lab Guide");
+    expect(item.body.match(/The temperature drops fastest when the gap is largest\. A lower k means slower cooling\. Trial \d ends with a final reminder/g)?.length).toBe(6);
+    expect(item.body.match(/Check the interpretation/g)?.length).toBe(6);
+    expect(item.body).toContain("Lesson 6: A cup in a draught");
+  });
+
   test("PDF: a scan's text layer set at a slight tilt is the page's text, not margin to drop", async () => {
     const item = await addSource(await tempLibrary(), file("skewed.pdf"));
     const tilted = item.body.split("<!-- page 2 -->")[0]!;

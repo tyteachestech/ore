@@ -667,6 +667,42 @@ journey("dig: a finished session offers one skill's dig; he explains the goal fr
   }
 });
 
+journey("dig: Esc during the mole's questions keeps the answer he sent and the one he was typing (real-use round 14)", async (page) => {
+  const GOAL = "Explain how to study to a new teacher, from memory";
+  const src = ((await ore("ls", "--skill", "learning")) as { id: string; title: string }[]).find((i) => i.title.startsWith("The Testing Effect"))!;
+  const note = ((await ore("notes", "--skill", "learning")) as { text: string }).text;
+  const marks: { id: string }[] = [];
+  for (const exact of ["Effortful retrieval, the kind that feels a little hard, produces larger gains than easy retrieval.", "The advantage only appears after a delay"]) marks.push((await ore("highlight", src.id, "--exact", exact, "--intent", "card")) as { id: string });
+  await ore("skills", "set", "learning", "--goal", GOAL);
+  const calls = oreCalls(page);
+  try {
+    await page.reload();
+    await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+    await page.getByRole("button", { name: "Dig", exact: true }).click();
+    const dig = page.getByRole("dialog", { name: GOAL });
+    await dig.getByLabel("What you remember").fill("Quiz yourself instead of rereading.");
+    await page.keyboard.press("Meta+Enter");
+    await dig.getByText("Which quiz does more for you").waitFor();
+    await until("the keys are in the answer", () => page.evaluate(() => document.activeElement?.getAttribute("aria-label") === "Your answer"));
+    await page.keyboard.type("The hard one, the effort is what builds it.");
+    await page.keyboard.press("Meta+Enter");
+    await dig.getByText("all your quizzing in one evening").waitFor();
+    await until("the keys are in the next answer", () => page.evaluate(() => document.activeElement?.getAttribute("aria-label") === "Your answer"));
+    await page.keyboard.type("Spread it over the week.");
+    await page.keyboard.press("Escape");
+    await dig.waitFor({ state: "detached" });
+    // The mock's mole answers from a file, so the library is not what to read here: the call that leaves is
+    // (`digAnswer` keeping them is the core's test).
+    await until("both answers go to the library as he leaves", async () => calls.calls.some((c) => c[0] === "dig" && c.some((a) => a.includes("The hard one, the effort is what builds it.")) && c.some((a) => a.includes("Spread it over the week."))));
+  } finally {
+    const last = ((await ore("dig", "learning")) as { last: { id: string } | null }).last;
+    if (last) await ore("dig", "learning", "--drop", last.id);
+    await ore("skills", "set", "learning", "--goal", "");
+    await ore("notes", "--skill", "learning", "--set", note);
+    for (const m of marks) await ore("annotate", m.id, "--status", "deleted").catch(() => {});
+  }
+});
+
 journey("bulk filing under an archived skill brings it back in the sidebar, and ⌘Z archives it again (D173)", async (page) => {
   const k = (await ore("skills", "add", "Lathe work")) as { id: string };
   await ore("skills", "archive", k.id);
