@@ -418,6 +418,10 @@ export const AGENTS = "Building Effective Agents";
 /** Opens a source from All sources, by its title. */
 export async function openSource(page: Page, title: string) {
   await page.getByRole("button", { name: /^All sources/ }).click();
+  // Once the list has read itself again, as he sees it: the source just read moves up then, and a click begun
+  // before that landed on whatever row had moved under it (CI, WebKit).
+  await page.locator(".row").first().waitFor();
+  await loaded(page);
   await page.locator(".row").filter({ hasText: title }).first().click();
   await page.locator(".doc-head").filter({ hasText: title }).waitFor();
 }

@@ -1135,14 +1135,14 @@ journey("Home: Done after meeting the goal keeps Continue reading still from its
       const frame = () => {
         const row = document.querySelector(".home-read");
         if (!document.querySelector(".review") && row) w.homeFrames.push(row.getBoundingClientRect().y);
-        if (!w.stopHomeFrames) requestAnimationFrame(frame);
+        if (!w.stopHomeFrames) setTimeout(frame, 10);
       };
-      requestAnimationFrame(frame);
+      // Sampled on a timer, not each frame: WebKit headless on CI ran one animation frame for a still Home and no more.
+      setTimeout(frame, 10);
     });
     await page.locator(".review-foot").getByRole("button", { name: "Done", exact: true }).click();
     await page.locator(".home-goal-text p").filter({ hasText: "Goal met" }).waitFor();
-    // Home's first paint is once Review has gone, which a busy WebKit takes longer than a fixed wait over; then past
-    // the slowed refresh of Today (500 ms), which is what could move the rows.
+    // Once Review has gone, then past the slowed refresh of Today (500 ms), which is what could move the rows.
     await page.locator(".review").waitFor({ state: "detached" });
     await page.waitForTimeout(800);
     const frames = await page.evaluate(() => {
