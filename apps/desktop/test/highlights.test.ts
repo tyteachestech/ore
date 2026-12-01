@@ -574,3 +574,19 @@ test("Undo of a note change leaves a note restored since, and says so", async ()
   expect(t.sent.length).toBe(sentBefore);
   expect(t.hl.list()[0]!.note).toBe("A");
 });
+
+// Real-use round 9: the library kept another window's note above his words. The screen shows what was stored, and
+// ⌘Z of that step leaves both rather than writing his older note over the other window's.
+test("a note the library kept above another window's shows as stored, and its Undo leaves both and says so", async () => {
+  const t = open([ann("a", { note: "old" })]);
+  const done = t.hl.setNote("a", "mine");
+  (await t.last("annotate a --note=mine --note-was=old")).ok({ ...ann("a", { rev: 3, note: "theirs\n\nmine" }), merged: true });
+  await done;
+  expect(t.hl.list()[0]!.note).toBe("theirs\n\nmine");
+  expect(t.steps.some((s) => s.message.includes("Both are kept"))).toBe(true);
+  const sentBefore = t.sent.length;
+  await expect(t.steps.find((s) => s.undo)!.undo!()).rejects.toThrow("changed since");
+  await tick();
+  expect(t.sent.length).toBe(sentBefore);
+  expect(t.hl.list()[0]!.note).toBe("theirs\n\nmine");
+});
