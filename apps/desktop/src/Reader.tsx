@@ -453,13 +453,15 @@ function DocTable({ children }: { children?: ReactNode }) {
   const actions = (): MenuAction[] => {
     const cell = at.current;
     if (!cell || !table.current?.contains(cell)) return [];
-    // Only a covered cell has this menu: anywhere else in the text right-click is the Mac's own (D83).
-    if (!cell.classList.contains("covered")) return [];
     const i = cell.cellIndex;
+    const make: MenuAction[] = ctx && i > 0 && cellText(cell) ? [{ id: "exercise", label: "Make an exercise of this cell", divider: true, run: () => void exercise(cell) }] : [];
+    // A cell he has not covered offers the same exercise, with no words selected (native-menu.ts): covering the
+    // column first was a step nobody found (real-use round 12). Selected words keep the Mac's own menu (D83).
+    if (!cell.classList.contains("covered")) return make.length ? [{ id: "column", label: "Cover this column", run: () => toggle(i) }, ...make] : [];
     return [
       { id: "show", label: "Show", run: () => show(cell) },
       { id: "column", label: "Show this column", run: () => toggle(i) },
-      ...(ctx && i > 0 ? [{ id: "exercise", label: "Make an exercise of this cell", divider: true, run: () => void exercise(cell) }] : []),
+      ...make,
     ];
   };
   const cols = useMemo(() => ({ covered, toggle }), [covered, toggle]);
