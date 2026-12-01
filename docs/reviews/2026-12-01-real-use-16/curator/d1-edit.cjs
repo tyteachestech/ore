@@ -1,0 +1,8 @@
+global.originalQ=await page.getByLabel('Question',{exact:true}).inputValue();global.originalA=await page.getByLabel('Answer',{exact:true}).inputValue();global.editedQ='What trade-off does this retrieval-augmented generation source emphasize?';global.editedA='Speed now against durability later.';
+await page.getByLabel('Question',{exact:true}).fill(editedQ);await page.getByLabel('Answer',{exact:true}).fill(editedA);
+await measure('D1 / Read / Save Q and A',()=>page.getByRole('button',{name:'Save',exact:true}).click(),()=>page.locator('.exercise-row').waitFor());
+await page.keyboard.press('Meta+z'); await page.waitForFunction(q=>document.querySelector('.exercise-q')?.textContent===q,originalQ);
+await page.keyboard.press('Meta+Shift+z');await page.waitForFunction(q=>document.querySelector('.exercise-q')?.textContent===q,editedQ);
+log('- D1 / Read / Saved source question and answer, Undo and Redo both updated the row.');await shot('d1-edited-redone');
+await page.locator('.exercise-row').click();await page.getByLabel('Question',{exact:true}).fill('Unfinished correction: distinguish retrieval from repetition.');await page.mouse.click(15,400);
+await page.getByRole('button',{name:'Source actions',exact:true}).click();await page.getByRole('menuitem',{name:'Edit exercises…',exact:true}).click();await page.locator('.exercise-row').click();console.log('REOPENED',await page.getByLabel('Question',{exact:true}).inputValue());await shot('d1-draft-lost');log('- D1 / Read / Clicked outside the Exercises sheet mid-edit; reopening lost the unfinished question without warning (first observation).');

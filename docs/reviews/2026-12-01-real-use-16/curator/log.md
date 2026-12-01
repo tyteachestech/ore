@@ -1,0 +1,58 @@
+# Curator friction and journey log
+
+Four compressed days, December 1–4, 2026. Action timings use page performance.now; automation and inspection time is not human learning time.
+- D1 / Review / Confirm selection: 860 ms.
+- D1 / Review / Again to next exercise: 211 ms.
+- D1 / Read / Source Edit exercises opens: 222 ms.
+- D1 / Read / Save Q and A: 215 ms.
+- D1 / Read / Saved source question and answer, Undo and Redo both updated the row.
+- D1 / Read / Clicked outside the Exercises sheet mid-edit; reopening lost the unfinished question without warning (first observation).
+- D1 / Read / Reload mid-edit also loses question and answer; reopening has the prior saved wording. Draft loss now 2/2 (outside click, reload).
+- D1 / Read / Source exercise retirement, Undo, Redo and final restore all worked; empty state reads No exercises yet.
+- D1 / Add / River field guide import: 831 ms.
+- D1 / Read / New source Exercises sheet says No exercises yet, but gives no next step.
+- D1 / Read / Make Alder depth exercise: 435 ms.
+- D1 / Read / Covered Depth, left Birch blank, revealed Alder, made depth exercise; linked Open cell also offered and made an exercise without navigating.
+- D1 / Read / Grouped-row flow cell offered Make an exercise but failed: missing row. The blank site continues North reach as explained directly above the table.
+- D2 / Open / Home starts at 0 of 10 min after clock advance and reload.
+- D2 / Review / Check table answer 2.5 metres: 46 ms.
+- D2 / Review / Check table answer Open: 49 ms.
+- D2 / Review / Both table exercises appeared as New with correct text and answers; typed both exactly, chose Good.
+- D2 / Read / After reopening the grouped-row cell fails again with missing --row <the row’s name> (2/2).
+- D2 / Read / Skill Exercises opens: 347 ms.
+- D2 / Read / AI sheet lists 59 exercises without source names, search, heading or close control. Several identical question titles make choosing the intended source guesswork.
+- D2 / Read / Skill exercise save press to another row being available: 62 ms (optimistic UI, not disk completion).
+- D2 / Read / Skill edit Undo/Redo and retirement Undo/Redo/restore worked; 59→58→59→58→59 rows.
+- D2 / Read / Controlled slow cards read 1: blank sheet still has no status after 1100 ms; rows usable at 2251 ms (1800 ms injected).
+- D2 / Read / Controlled slow cards read 2: blank sheet still has no status after 1100 ms; rows usable at 2254 ms (1800 ms injected).
+- D3 / Review / One due exercise revealed and rated Good; ending saved and Home today reset before review.
+- D3 / Read / Long question saved and reopened. A quick attempt to edit another row during save was blocked by readonly fields; saved text survived.
+- D3 / Read / Failed skill-sheet save then reload lost attempted rewrite (F1076 recurrence on new sheet). Older long saved wording retained.
+- D4 / Review / One due exercise rated Good; 0 min on opening and subminute ending consistent with saved review.
+- D4 / Read / Failed rewrite then reload again loses attempted edit; F1076 recurrence on sheet confirmed 2/2.
+- D4 / Read / Cards read failure 1 says error but has zero controls, no Retry; required close and reopen.
+- D4 / Read / Cards read failure 2 says error but has zero controls, no Retry; required close and reopen.
+- D4 / Read / Skill strength before/retired/restored: {"before":"23\n16\n7","retired":"22\n16\n7","restored":"23\n16\n7"}.
+- Phone D1 / Review / Start review picker: 106 ms.
+- Phone D1 / Read / Source Q/A edit saved; keyboard Undo/Redo worked. No hardware keyboard or native shake was tested.
+- Phone D1 / Read / Tapping outside sheet mid-edit loses unfinished correction with no warning, as on Mac.
+- Phone D1 / Read / Perfectly stationary pointer hold opened retirement menu; retire and keyboard Undo/Redo/restore worked.
+- Phone D1 / Add / River field guide: 156 ms.
+- Phone D1 / Read / New source sheet has No exercises yet, no close button or generation next step; tapping the background closes it.
+- Phone D1 / Read / Stationary touch-pointer hold on two different value cells opens an empty 8px-high menu with zero actions (2/2); no way to make the cell exercise through that hold. This is browser touch-event coverage, not a native iOS device.
+- Phone D1 / Read / Depth cover/reveal works and leaves empty Birch cell blank. Diagnostic contextmenu event (mouse workaround, not touch success) exposes Make an exercise; tapped it for Alder depth and linked status.
+- Phone D2 / Review / Both diagnostic-created table exercises arrived as New; correct answers and Good ratings saved without AI.
+- Phone D2 / Review / Edited source question and answer carried into Review and rated Good.
+- Phone D2 / Read / Reload mid-edit loses replacement question; phone draft loss 2/2 across backdrop and reload.
+- Phone D2 / Read / Finding skill Exercises took leaving the skill for Today, opening drawer, holding AI, then Edit exercises (4 actions). I read PhoneApp.tsx to discover the drawer-only route; expected the skill page to offer its own actions.
+- Phone D2 / Read / Long skill question and answer save/reopen/edit-again works. Edit Undo/Redo and retirement Undo/Redo/restore work (59↔58 rows). Long question takes most of the sheet; other exercises require scrolling.
+- Phone D3 / Review / Date advanced; one due exercise rated Good; ending saved.
+- Phone D3 / Read / Fresh reload still opens a blank table-cell menu: [{"text":"","height":7.988250732421875}]. Third observation; no diagnostic contextmenu event before this hold.
+- Phone D3 / Read / Diagnostic menu on grouped row refuses with a plain row/column naming message; Mac leaks CLI flags for the same case.
+- Phone D4 / Review / One due exercise rated Good; ending saved.
+- Phone D4 / Verification / Read phone IndexedDB overlays for changed cards, reviews and sessions; audit saved separately from the untouched disk seed.
+- Phone D4 / Read / Skill strength before/retired/restored: {"before":"23167","retired":"22167","restored":"23167"}.
+- Phone D4 / Verification / Read phone IndexedDB overlays for changed cards, reviews and sessions; audit saved separately from the untouched disk seed.
+
+- Final evidence review / End screenshots were captured during the entrance animation. Saved session receipts and daily review totals were checked; final ring numerals in these screenshots are not certified. The earlier wording “subminute ending consistent” refers to the saved total, not verified final pixels.
+- Final verification / All curator pages and contexts closed; driver exited. No product files changed. No full-length study session, missed calendar day, goal/bonus lap, daily new-limit saturation, Explain rubric editing/real grading, native iOS keyboard, sync or diagram journey was completed.
