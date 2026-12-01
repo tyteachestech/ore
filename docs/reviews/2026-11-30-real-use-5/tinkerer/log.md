@@ -1,0 +1,42 @@
+- Day 1 | Settings: Icon only | 20 ms
+- Day 1 | Settings: Always shown | 40 ms
+- Day 1 | Settings Minutes a day 5 | 292 ms
+- Day 1 | Settings Minutes a day 60 | 266 ms
+- Day 1 | Settings New exercises a day 0 | 283 ms
+- Day 1 | Settings New exercises a day 20 | 282 ms
+- Day 1 | Settings | Provider and all four By job controls are disabled by ORE_AI=codex; cannot exercise them without changing supplied environment.
+- Day 1 | Read | open Testing Effect at largest reader text | 241 ms
+- Day 1 | Read | quiz failure shown | 212 ms
+- Day 1 | Review | confirm selected skills | 837 ms
+- Day 1 | Review | tutor after miss: 11986 ms
+- Day 2 | Read/apply | Dig saved recall and showed one idea with no instruction about the next action; clicked the idea to discover its marking behavior.
+- Day 2 | Apply | add a try in Forge | 53 ms
+- Day 2 | Apply | failed If draft after reload and reopen is ""
+- Day 2 | Apply | Dig save including injected 30 s: 31103 ms
+- Day 2 | Add | own three-chapter EPUB | 819 ms
+- Day 2 | Read | chapter recall absent in the short EPUB. Had to read Margin.tsx to learn it requires 500 words per chapter; no screen explained that threshold. Using a longer original example to exercise recall.
+- Day 2 | Review | real Explain retry with injected 30 s: 39669 ms
+- Day 2 | Review | tutor retry with injected 30 s: 39189 ms
+- Day 2 | Review | wrong short Fact to second try: 39 ms
+- Day 3 | Apply | failed If plan lost again after reopen: "If interrupted, I will save one sentence."
+- Day 3 | Apply | Dig calls the sole idea Didn’t come even though the recall repeats that idea verbatim. No AI check ran.
+- Day 3 | Apply | real Dig retry: 13331 ms
+- Day 3 | Read | chapter feedback retry with injected 30 s: 47020 ms
+- Day 3 | Read | Explain retry including injected 30 s: 39417 ms
+- Day 3 | Read | Light page makes Finish label dark on a dark button; inspecting a second source before reporting.
+- Day 3 | Review | concept grade: 67 ms
+- Day 3 | Review | 67 ms above was answer reveal, not completed grading; real grade call took 12847 ms with Checking visible.
+- Day 4 | Apply | Dig repeats the false Didn’t come label for the sole idea quoted in my recall; 2/2 across days.
+- Day 4 | Review | wrong Fact reaches second try, repeat | 36 ms
+- Day 4 | Review | real Explain grade: 9391 ms
+- Day 4 | Read | Light Finish label repeats after reload on third source.
+- Day 4 | Read | reader quiz real check: 34 ms
+- Day 4 | Read | reader quiz completed check (34 ms above was initial Saving feedback): 24420 ms
+- Day 4 | Review | try-derived Explain grade call: 9256 ms with Checking visible.
+- Day 4 | Review | early-practice Explain grade call: 13947 ms with Checking visible.
+- Day 4 | Review | variant retry including injected 30 s: 41768 ms
+- Day 4 | Review | second real variant check: 11429 ms
+- Day 4 | Read | key-point generation request: 30597 ms; quiz showed Finding the key points.
+- Day 4 | Read | source recall feedback request: 23193 ms; showed Reading your recall.
+- Day 4 | Read | background enrichment request: 50369 ms; source was already saved, not an extra sequential wait.
+- Day 4 | Review | six ratings today total 297158 ms credited; settled end ring shows 4 minutes today, matching floor below the 5-minute goal.

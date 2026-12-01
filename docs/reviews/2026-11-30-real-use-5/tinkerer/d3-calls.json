@@ -1,0 +1,183 @@
+[
+  {
+    "args": [
+      "ls",
+      "--archived"
+    ],
+    "ms": 118
+  },
+  {
+    "args": [
+      "ls"
+    ],
+    "ms": 120
+  },
+  {
+    "args": [
+      "today"
+    ],
+    "ms": 127
+  },
+  {
+    "args": [
+      "skills"
+    ],
+    "ms": 171
+  },
+  {
+    "args": [
+      "search",
+      "The Testing Effect: Why Retrieval Beats Rereading",
+      "--limit",
+      "20"
+    ],
+    "ms": 140
+  },
+  {
+    "args": [
+      "inbox",
+      "--import"
+    ],
+    "ms": 167
+  },
+  {
+    "args": [
+      "settings"
+    ],
+    "ms": 138
+  },
+  {
+    "args": [
+      "show",
+      "01M8QGTY9D6SHEP6XM672H71HT",
+      "--annotations"
+    ],
+    "ms": 206
+  },
+  {
+    "args": [
+      "notes",
+      "01M8QGTY9D6SHEP6XM672H71HT"
+    ],
+    "ms": 261
+  },
+  {
+    "args": [
+      "opened",
+      "01M8QGTY9D6SHEP6XM672H71HT"
+    ],
+    "ms": 135
+  },
+  {
+    "args": [
+      "backlinks",
+      "01M8QGTY9D6SHEP6XM672H71HT"
+    ],
+    "ms": 193
+  },
+  {
+    "args": [
+      "ls",
+      "--ids",
+      "01M8QGTY9D6SHEP6XM672H71HT"
+    ],
+    "ms": 152
+  },
+  {
+    "args": [
+      "today"
+    ],
+    "ms": 139
+  },
+  {
+    "args": [
+      "session",
+      "start"
+    ],
+    "ms": 195
+  },
+  {
+    "args": [
+      "due",
+      "--start",
+      "--source=01M8QGTY9D6SHEP6XM672H71HT"
+    ],
+    "ms": 107
+  },
+  {
+    "args": [
+      "today"
+    ],
+    "ms": 161
+  },
+  {
+    "args": [
+      "card",
+      "show",
+      "01M8PKAN4X3X1WDP4DR0DTXRHS",
+      "--review"
+    ],
+    "ms": 142
+  },
+  {
+    "args": [
+      "card",
+      "show",
+      "01M8PKAN4WASEF46985ZR5QNWR",
+      "--review"
+    ],
+    "ms": 147
+  },
+  {
+    "args": [
+      "show",
+      "01M8QGTY9D6SHEP6XM672H71HT"
+    ],
+    "ms": 247
+  },
+  {
+    "args": [
+      "grade",
+      "01M8PKAN4X3X1WDP4DR0DTXRHS",
+      "--answer=Retrieving changes the memory itself, strengthens the route back to it and adds cues for the next retrieval."
+    ],
+    "ms": 12847
+  },
+  {
+    "args": [
+      "review",
+      "01M8PKAN4X3X1WDP4DR0DTXRHS",
+      "--rating=3",
+      "--confidence=3",
+      "--answer=Retrieving changes the memory itself, strengthens the route back to it and adds cues for the next retrieval.",
+      "--ai-rating=4",
+      "--ai-by=codex gpt-6.2-sol grade@4",
+      "--elapsed-ms=40386",
+      "--session=01M8VR9ZNZJBZ7PMCWG61C4ZZQ"
+    ],
+    "ms": 237
+  },
+  {
+    "args": [
+      "card",
+      "show",
+      "01M8PKAN4X3X1WDP4DR0DTXRHQ",
+      "--review"
+    ],
+    "ms": 154
+  },
+  {
+    "args": [
+      "session",
+      "end",
+      "01M8VR9ZNZJBZ7PMCWG61C4ZZQ"
+    ],
+    "ms": 259
+  },
+  {
+    "args": [
+      "today"
+    ],
+    "ms": 150
+  }
+]
