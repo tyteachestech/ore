@@ -1,0 +1,14 @@
+{"day":1,"label":"Mac first open","ms":414}
+{"day":1,"label":"D1 review picker","ms":42}
+{"day":1,"label":"D1 open retrieval source","ms":252}
+{"day":1,"label":"D1 reload and reopen note","ms":632}
+{"day":1,"label":"D1 table Insert row below","ms":56}
+{"day":1,"label":"D1 table Insert column right","ms":268}
+{"day":1,"label":"D1 table Delete row","ms":258}
+{"day":1,"label":"D1 table Delete column","ms":249}
+{"day":2,"label":"D2 diagram Done after slow rename","ms":840}
+{"day":2,"label":"D2 reopen skill folds","ms":466}
+{"day":3,"label":"D3 diagram Done after slow rename","ms":37}
+{"day":3,"label":"Phone initial open","ms":1307}
+{"day":3,"label":"Phone open note","ms":49}
+{"day":3,"label":"Phone reload note","ms":632}
