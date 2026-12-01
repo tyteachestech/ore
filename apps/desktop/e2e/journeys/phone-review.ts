@@ -1030,3 +1030,34 @@ journey("phone: a window turned on its side is not read as a keyboard, so Review
     await page.setViewportSize({ width: 390, height: 844 });
   }
 }, "phone");
+
+journey("phone: a toast never covers No idea or Check on the next exercise (real-use round 13)", async (page) => {
+  // After Redo the next exercise is unanswered and the "Rating / Undo" toast stood on its No idea: a tap there
+  // took the rating back instead of showing the answer.
+  await tap(page, page.getByRole("button", { name: "Start review" }).first());
+  await page.locator(".review-pick").waitFor();
+  await tap(page, page.locator(".review-pick").getByRole("button", { name: "Start review" }));
+  const q = page.locator(".review-q");
+  await q.waitFor();
+  const first = await q.innerText();
+  const typed = await page.locator(".phone-full .quiz-answer-line").count();
+  if (typed) await tapFact(page);
+  else await tap(page, page.getByRole("button", { name: "No idea" }));
+  await tap(page, page.getByRole("button", { name: typed ? "Good" : "Again", exact: true }));
+  await until("the next exercise", async () => (await q.innerText()) !== first);
+  await tap(page, page.getByRole("button", { name: "Undo last rating" }));
+  await tap(page, page.locator(".toast").getByRole("button", { name: "Redo" }));
+  await until("the next exercise again", async () => (await q.innerText()) !== first);
+  await page.locator(".toast").getByRole("button", { name: "Undo" }).waitFor();
+  const hit = await page.evaluate(() => {
+    const out: string[] = [];
+    for (const b of document.querySelectorAll<HTMLElement>(".phone-full .review-card .review-foot button, .phone-full #review-check, .phone-full #review-sure button")) {
+      const r = b.getBoundingClientRect();
+      if (!r.width) continue;
+      const at = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      if (at && !b.contains(at) && at.closest(".toast")) out.push(b.innerText.trim());
+    }
+    return out;
+  });
+  if (hit.length) throw new Error(`the toast covers ${hit.join(", ")}`);
+}, "phone");

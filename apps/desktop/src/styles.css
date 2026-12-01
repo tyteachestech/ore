@@ -3494,6 +3494,9 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 .phone .review-bar { padding: 10px 24px var(--foot); }
 .phone .review:has(.review-bar) .review-body { padding-bottom: 16px; }
 :root.phone body:has(.review:not([hidden]) .review-bar) .toasts { bottom: calc(max(32px, env(safe-area-inset-bottom, 0px) + 16px) + 62px); }
+/* Before the answer the foot is the exercise's own (How sure, Hint, No idea, Check): a toast stands above all of it.
+   On them, a tap on No idea hit the toast's Undo and took the last rating back (real-use round 13). */
+:root.phone body:has(.review:not([hidden]) .review-card > .review-foot) .toasts { bottom: calc(max(32px, env(safe-area-inset-bottom, 0px) + 16px) + 132px); }
 :root.phone body:has(.review:not([hidden]) .review-bar .review-guard) .toasts { bottom: calc(max(32px, env(safe-area-inset-bottom, 0px) + 16px) + 92px); }
 .phone .review-card > .review-passage, .phone .review-card > .review-part[data-part="answer"] { margin-bottom: 24px; }
 .phone .review-part + .quiz-kicker { margin-top: 0; }
