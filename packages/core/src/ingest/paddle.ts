@@ -33,7 +33,7 @@ export interface Cell {
  *  model's guess; a block's own `text` is used only where the page has none there (a scan, a table
  *  that is a picture). A `page` region names the reader and model that read it (`by`), as all AI
  *  output does. */
-export type Region = { page: number; box: Box } & ({ kind: "table"; rows: number; cols: number; cells: Cell[] } | { kind: "formula"; latex: string } | { kind: "text"; text: string; head?: true; caption?: true } | { kind: "page"; by?: string });
+export type Region = { page: number; box: Box } & ({ kind: "table"; rows: number; cols: number; cells: Cell[] } | { kind: "formula"; latex: string } | { kind: "text"; text: string; head?: true; caption?: true; math?: true } | { kind: "page"; by?: string });
 
 /** A page as PaddleOCR-VL read it: its picture's size in pixels and its blocks, each with a label
  *  ("text", "paragraph_title", "table", "display_formula", …), its content (a table as HTML, a formula
@@ -42,7 +42,7 @@ export interface PaddlePage {
   page: number;
   width: number;
   height: number;
-  blocks: { label: string; content: string; bbox: [number, number, number, number] }[];
+  blocks: { label: string; content: string; bbox: [number, number, number, number]; math?: boolean }[];
 }
 
 const unescape = (t: string) => t.replace(/<[^>]+>/g, " ").replace(/&(amp|lt|gt|quot|#39|nbsp);/g, (_, e: string) => ({ amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'", nbsp: " " })[e]!).replace(/\s+/g, " ").trim();
@@ -100,7 +100,7 @@ export function regionsFrom(pages: PaddlePage[], views: number[][]): Region[] {
         const latex = tidyLatex(b.content.replace(/^\s*(?:\$\$|\\\[)|(?:\$\$|\\\])\s*$/g, ""));
         if (latex) out.push({ kind: "formula", page: p.page, box: box(b.bbox), latex });
       } else if (b.label === "paragraph_title" || b.label === "doc_title") out.push({ kind: "text", page: p.page, box: box(b.bbox), text: prose(b.content.replace(/^#+\s*/, "")), head: true });
-      else if (!NOT_TEXT.has(b.label) && b.content.trim()) out.push({ kind: "text", page: p.page, box: box(b.bbox), text: prose(b.content), ...((b.label === "figure_title" || b.label === "vision_footnote") && { caption: true as const }) });
+      else if (!NOT_TEXT.has(b.label) && b.content.trim()) out.push({ kind: "text", page: p.page, box: box(b.bbox), text: prose(b.content), ...(b.math && { math: true as const }), ...((b.label === "figure_title" || b.label === "vision_footnote") && { caption: true as const }) });
     }
   }
   return out;
@@ -141,7 +141,7 @@ export { paddleHome, paddlePath } from "./paddle-path.ts";
  *  with text. The page is pictured by the
  *  pipeline's own PDF reader, so its blocks are the ones it finds when handed the whole PDF. */
 export const DRIVER = `
-import json, os, signal, socket, subprocess, sys, time
+import ctypes, json, os, re, signal, socket, subprocess, sys, time
 signal.signal(signal.SIGTERM, lambda *a: sys.exit(1))  # a stopped read still stops its server
 MODEL = "PaddlePaddle/PaddleOCR-VL-1.6"
 PICTURE = ("table", "image", "chart", "seal", "header_image", "footer_image")  # never filled with the PDF's text
@@ -149,6 +149,27 @@ mlx = sys.platform == "darwin" and os.uname().machine == "arm64"
 warm = sys.argv[1] == "--warm"
 srv = None
 cur = {}  # the page being read: its own text, the picture's pixels per point, its left and top edges in points
+
+# The faces a formula is set in (pdf.ts's MATH_FONT): a paragraph with one is read for its formulas.
+MATH_FONT = re.compile(r"^(?:cmmi|cmsy|cmex|cmbsy|msam|msbm|eufm|rsfs|stmary|wasy)|math|symbol", re.I)
+
+def math_marks(text):
+    """The centres, in points, of the letters a page sets in a math font."""
+    buf = ctypes.create_string_buffer(256); flags = ctypes.c_int(); out = []
+    for i in range(text.count_chars()):
+        n = pdfium_c.FPDFText_GetFontInfo(text.raw, i, buf, 256, ctypes.byref(flags))
+        name = re.sub(r"^[A-Z]{6}\\+", "", buf.raw[:max(n - 1, 0)].decode("utf-8", "ignore"))
+        if name and MATH_FONT.search(name) and text.get_text_range(i, 1).strip():
+            l, b, r, t = text.get_charbox(i)
+            out.append(((l + r) / 2, (b + t) / 2))
+    return out
+
+def mathy(box):
+    """A block whose box holds a letter set in a math font: the reader writes its formulas as LaTeX (D-new-inline-math)."""
+    if cur["turned"]: return False
+    s, l, t = cur["scale"], cur["l"], cur["t"]
+    x0, x1, y0, y1 = l + box[0] / s, l + box[2] / s, t - box[3] / s, t - box[1] / s
+    return any(x0 <= x <= x1 and y0 <= y <= y1 for x, y in cur["math"])
 
 def own(box):
     """The PDF's own text inside a block's box, which is in the picture's pixels. Nothing on a page turned on
@@ -177,6 +198,7 @@ try:
         pipe = PaddleOCRVL(pipeline_version="v1.6")
     if not warm:
         import pypdfium2 as pdfium
+        import pypdfium2.raw as pdfium_c
         from paddlex.inference.utils.io.readers import PDFReaderBackend
         inner = pipe.paddlex_pipeline
         while "_pipeline" in vars(inner): inner = inner._pipeline
@@ -184,8 +206,9 @@ try:
         def needed(page_idx, blocks, imgs, cfg):
             entries, spotting, drop = collect(page_idx, blocks, imgs, cfg)
             # An entry is (page, block, picture, prompt, ...): "OCR:" is plain text, a table or a formula has its own
-            # prompt. Plain text the PDF has its own words for is not read, and takes those words below.
-            return [e for e in entries if e[3] != "OCR:" or not own(blocks[e[1]]["box"])], spotting, drop
+            # prompt. Plain text the PDF has its own words for is not read, and takes those words below, unless
+            # it sets a formula in a math font: then its LaTeX is wanted.
+            return [e for e in entries if e[3] != "OCR:" or not own(blocks[e[1]]["box"]) or mathy(blocks[e[1]]["box"])], spotting, drop
         inner._paddleocr_vl_collect_page_vlm_entries_core = needed
         render = PDFReaderBackend()
         doc = pdfium.PdfDocument(sys.argv[1])
@@ -194,8 +217,9 @@ try:
             page = doc[n]; img = render._render_page(page, page_index=n + 1); text = page.get_textpage()
             l, _, _, t = page.get_cropbox()
             cur.update(text=text, scale=img.shape[1] / page.get_width(), l=l, t=t, turned=page.get_rotation() != 0)
+            cur.update(math=math_marks(text))
             j = next(iter(pipe.predict(img))).json; j = j.get("res", j)
-            pages.append({"page": n + 1, "width": j["width"], "height": j["height"], "blocks": [{"label": b["block_label"], "content": b["block_content"] or ("" if b["block_label"] in PICTURE or "formula" in b["block_label"] else own(b["block_bbox"])), "bbox": b["block_bbox"]} for b in j["parsing_res_list"]]})
+            pages.append({"page": n + 1, "width": j["width"], "height": j["height"], "blocks": [{"label": b["block_label"], "content": b["block_content"] or ("" if b["block_label"] in PICTURE or "formula" in b["block_label"] else own(b["block_bbox"])), "bbox": b["block_bbox"], **({"math": True} if b["block_label"] not in PICTURE and "formula" not in b["block_label"] and b["block_content"] and own(b["block_bbox"]) and mathy(b["block_bbox"]) else {})} for b in j["parsing_res_list"]]})
         json.dump(pages, open(sys.argv[2], "w"))
 finally:
     if srv: srv.terminate()

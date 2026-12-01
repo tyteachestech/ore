@@ -288,6 +288,21 @@ describe("PDF tables and formulas (D125)", () => {
     expect(body).not.toContain("CHAPTER");
   });
 
+  test("PDF: a paragraph's inline formulas come from the page reader, its words, italics and powers stay the PDF's own", async () => {
+    // The reader read this paragraph because its PDF sets symbols in a math font; it writes them as LaTeX.
+    const regions = await regionsOf("inline-math");
+    expect(regions.find((r) => r.kind === "text")).toMatchObject({ math: true });
+    const body = (await pdfToDoc(pdf("inline-math.pdf"), regions)).body;
+    expect(body).toContain("For each buyer $\\omega \\in \\Omega$, let $v(\\omega)$ denote the *value* of one good. Its mean is $\\mu$ and its spread is $\\sigma^{2}$, so a bundle of many goods is worth close to its mean to every buyer.");
+    // A reading whose words are not the PDF's own changes nothing.
+    const block = (text: string) => regions.map((r): Region => (r.kind === "text" ? { ...r, text } : r));
+    const plain = (await pdfToDoc(pdf("inline-math.pdf"))).body;
+    expect((await pdfToDoc(pdf("inline-math.pdf"), block("Each shopper $\\omega$ pays a price for a single item, and the seller keeps what is left over."))).body).toBe(plain);
+    // A formula that won't draw, or that stands for words set in no math font, is left as the PDF has it.
+    const odd = (await pdfToDoc(pdf("inline-math.pdf"), block("For each buyer $\\omega \\in \\Omega$, let $v(\\omega}$ denote the $value$ of one good. Its mean is $\\mu$ and its spread is $\\sigma^{2}$, so a bundle of many goods is worth close to its mean to every buyer."))).body;
+    expect(odd).toContain("For each buyer $\\omega \\in \\Omega$, let *v*(ω) denote the *value* of one good. Its mean is $\\mu$");
+  });
+
   test("PDF: two headings one after the other stay two, and a page that is one picture and a caption keeps the picture's words in it", async () => {
     const regions = await regionsOf("tables");
     const caption = regions.find((r) => r.kind === "text" && r.text.startsWith("Table 1:"))!;
