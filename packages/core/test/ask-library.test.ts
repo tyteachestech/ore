@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { addHighlight } from "../src/annotations.ts";
+import { notesPath, skillNotesPath } from "../src/notes.ts";
+import { addSkill } from "../src/skills.ts";
 import { askLibrary, NOT_FOUND, queryTerms, retrieve, splitPassages } from "../src/ai/ask.ts";
 import { createItem, findItem, setItemArchived } from "../src/items.ts";
 import { tempLibrary } from "./helpers.ts";
@@ -199,5 +202,31 @@ describe("Ask your library: how a quote reads", () => {
     const c = (await askLibrary(lib, "What is spaced repetition?")).citations[0]!;
     expect(c.quote).toBe(quote);
     expect(c.text).toBe("Spaced repetition is an evidence-based learning technique done with flashcards.");
+  });
+});
+
+describe("Ask your library: his own notes (F1009)", () => {
+  test("a source note and a highlight's note are passages too, and a citation says which it came from", async () => {
+    const { lib, a } = await library();
+    writeFileSync(notesPath(a), "Reminder to self: the copper compass lives in the hallway drawer.\n");
+    const h = addHighlight(findItem(lib, a.meta.id), { exact: "A card you miss goes back to the first box.", intent: "keep", note: "My zebra crossing mnemonic: stripes mean start over." });
+    const note = retrieve(lib, "Where is my copper compass?");
+    expect(note[0]).toMatchObject({ item: a.meta.id, title: "Flashcard boxes", heading: "Your note", from: "note" });
+    const mark = retrieve(lib, "what was my zebra mnemonic");
+    expect(mark[0]).toMatchObject({ item: a.meta.id, from: "highlight", ref: h.id, text: "My zebra crossing mnemonic: stripes mean start over." });
+    // In one source too (the tutor's "this source").
+    expect(retrieve(lib, "copper compass", 5, a.meta.id)[0]).toMatchObject({ from: "note" });
+    fakeClaude([{ found: true, answer: "In the hallway drawer [1].", citations: [{ passage: "P1", quote: "the copper compass lives in the hallway drawer" }] }]);
+    const r = await askLibrary(lib, "Where is my copper compass?");
+    expect(r.citations[0]).toMatchObject({ item: a.meta.id, from: "note", text: "the copper compass lives in the hallway drawer" });
+    expect(sent()[0]!.passages[0]).toMatchObject({ source: "Flashcard boxes", heading: "Your note" });
+  });
+
+  test("a skill's note is a passage, named for the skill", async () => {
+    const { lib } = await library();
+    const skill = await addSkill(lib, "Seafaring");
+    mkdirSync(dirname(skillNotesPath(lib, skill.id)), { recursive: true });
+    writeFileSync(skillNotesPath(lib, skill.id), "Knots to practise: the bowline before the sheepshank.\n");
+    expect(retrieve(lib, "which knots should I practise, bowline?")[0]).toMatchObject({ item: "", title: "Seafaring", heading: "Your note", from: "skill", ref: skill.id });
   });
 });

@@ -209,3 +209,43 @@ journey("review: the four ratings sit in the bottom bar and do not move when the
   await page.keyboard.press("Escape");
   await page.locator(".review").waitFor({ state: "detached" });
 });
+
+// Tyler, 2026-11-30: a Fact is right when it shows the knowledge, however he words it ("Because of that" for
+// "Because." was "Not a match", F1025). What code can't match the grader reads before anything calls it a miss.
+journey("review: a Fact answered in other words is read by the grader: right suggests Good with no second try, wrong gets the second try (F1025)", async (page) => {
+  type W = { __ORE_REPLY?: object };
+  const calls = oreCalls(page);
+  const short = async () => {
+    if (!(await isFact(page))) return null;
+    const { answer } = (await ore("card", "show", (await page.locator(".review-card").getAttribute("data-id"))!)) as { answer: string };
+    return answer.trim().split(/\s+/).length <= 3 && !/[\d=$`]/.test(answer) ? answer : null;
+  };
+  const grade = (rating: number) => page.evaluate((rating) => void ((window as unknown as W).__ORE_REPLY = { grade: { rating, gaps: [], feedback: "", covered: [], evidence: [] } }), rating);
+  try {
+    await startReview(page, null);
+    await page.locator(".review-q").waitFor();
+    let answer = await short();
+    for (let n = 0; n < 14 && !answer; n++) {
+      const was = await page.locator(".review-card").getAttribute("data-id");
+      await page.keyboard.press("Meta+KeyL");
+      await until("the next exercise", async () => (await page.locator(".review-card").getAttribute("data-id")) !== was);
+      answer = await short();
+    }
+    if (!answer) throw new Error("no Fact exercise with a short answer came up");
+    // Wrong, the grader says: the second try, as before.
+    await grade(1);
+    await typeFact(page, "wrongword entirely");
+    await page.locator(".review-retry", { hasText: "Not a match. One more try." }).waitFor();
+    // Right in his own words on that try: the answer shows and Hard is suggested (a second try, D372), not nothing.
+    await grade(3);
+    await page.keyboard.type(`${answer.replace(/[.!?]+$/, "")} of that kind`);
+    await page.keyboard.press("Enter");
+    await page.locator(".review-answer").waitFor();
+    await until("right in other words is suggested as a match is", async () => (await page.locator(".rate-2.suggested").count()) === 1);
+  } finally {
+    await page.evaluate(() => void delete (window as unknown as W).__ORE_REPLY);
+    await calls.undoAll();
+    if (await page.locator(".review").count()) await page.keyboard.press("Escape");
+    await page.locator(".review").waitFor({ state: "detached" }).catch(() => {});
+  }
+});

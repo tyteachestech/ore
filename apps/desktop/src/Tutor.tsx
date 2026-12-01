@@ -41,7 +41,8 @@ export type Citation = { n: number; item: string; title: string; heading: string
 type WebCitation = { n: number; url: string; title: string; site: string; quote: string; text: string };
 type AnyCitation = Citation | WebCitation;
 /** The first of his own sources a reply cites: where a card from it belongs. */
-const firstSource = (cs: AnyCitation[] | undefined) => cs?.find((c): c is Citation => !("url" in c))?.item;
+/** A skill's note is cited with no source (F1009): never the source an exercise is kept under. */
+const firstSource = (cs: AnyCitation[] | undefined) => cs?.find((c): c is Citation => !("url" in c) && !!c.item)?.item;
 /** One exchange. `item`/`title` is the source it was asked about (the context chip at the time). */
 type TutorCard = { kind: "card" | "prompt"; content_type: string; question: string; answer: string; rubric: string[] };
 type Ai = { vendor: string; model: string; prompt_version: string };
