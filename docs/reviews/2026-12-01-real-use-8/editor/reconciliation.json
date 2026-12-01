@@ -1,0 +1,199 @@
+{
+  "days": {
+    "2026-12-01": {
+      "ratings": 1,
+      "active_ms": 21937,
+      "new": 0,
+      "cards": [
+        "01M8R6DFJDNFW486TQH8GY31QD"
+      ]
+    },
+    "2026-12-02": {
+      "ratings": 1,
+      "active_ms": 416,
+      "new": 0,
+      "cards": [
+        "01M8R6DFJDNFW486TQH8GY31QC"
+      ]
+    },
+    "2026-12-03": {
+      "ratings": 3,
+      "active_ms": 156585,
+      "new": 3,
+      "cards": [
+        "01M8VR1B6ECZ167X2H5M9F8CSS",
+        "01M8VQXMFVXRCAJZAE2EEH14VN",
+        "01M8VR1B5QWWQQT44BYXAKHWT5"
+      ]
+    },
+    "2026-12-04": {
+      "ratings": 1,
+      "active_ms": 25941,
+      "new": 0,
+      "cards": [
+        "01M8R6DFJDNFW486TQH8GY31QA"
+      ]
+    }
+  },
+  "session_checks": [
+    {
+      "id": "01M8S5CM5N98RZ82SM8WAXAZR6",
+      "shown_reviews": 1,
+      "effective_reviews": 1,
+      "kept": 1,
+      "matches": true
+    },
+    {
+      "id": "01M8VQTGW9TW5AB2WF1Z01AG3E",
+      "shown_reviews": 1,
+      "effective_reviews": 1,
+      "kept": 1,
+      "matches": true
+    },
+    {
+      "id": "01M8VR17GDG40XTX9HV07RXR8N",
+      "shown_reviews": 0,
+      "effective_reviews": 0,
+      "kept": 0,
+      "matches": true
+    },
+    {
+      "id": "01M8YA4N675CTHX7QT5GGWSVBT",
+      "shown_reviews": 3,
+      "effective_reviews": 3,
+      "kept": 3,
+      "matches": true
+    },
+    {
+      "id": "01M90WHGCY4RRRGEBXESCMVPAF",
+      "shown_reviews": 1,
+      "effective_reviews": 1,
+      "kept": 1,
+      "matches": true
+    },
+    {
+      "id": "01M90WK884698M62RN51M4D7J9",
+      "shown_reviews": 0,
+      "effective_reviews": 0,
+      "kept": 0,
+      "matches": true
+    }
+  ],
+  "latest_due": {
+    "01M8R6DFJDNFW486TQH8GY31QC": "2026-12-07T16:01:26.947Z",
+    "01M8R6DFJDNFW486TQH8GY31QD": "2026-12-19T16:01:54.787Z",
+    "01M8R6DFJDNFW486TQH8GY31QB": "2026-11-26T06:59:29.489Z",
+    "01M8R6DFJDNFW486TQH8GY31QA": "2026-12-15T16:00:32.991Z",
+    "01M8R6DFJE97AV1XTG44TN9G8R": "2026-12-03T06:59:29.498Z",
+    "01M8VR1B6ECZ167X2H5M9F8CSS": "2026-12-04T16:00:43.576Z",
+    "01M8VQXMFVXRCAJZAE2EEH14VN": "2026-12-05T16:02:01.389Z",
+    "01M8VR1B5QWWQQT44BYXAKHWT5": "2026-12-05T16:02:41.026Z"
+  },
+  "cards": [
+    {
+      "id": "01M8R6DFJE97AV1XTG44TN9G8S",
+      "kind": "card",
+      "state": "draft"
+    },
+    {
+      "id": "01M8S5G8PVD56DDVVJTA69YZW5",
+      "kind": "card",
+      "state": "draft"
+    },
+    {
+      "id": "01M8R6DFJE97AV1XTG44TN9G8R",
+      "kind": "card",
+      "state": "draft"
+    },
+    {
+      "id": "01M8S5G8PWZ7JNJE05PXKWHQ9H",
+      "kind": "prompt",
+      "state": "draft"
+    },
+    {
+      "id": "01M8VQTJF5Y27XBRANTWT5XPFY",
+      "kind": "prompt",
+      "state": "draft"
+    },
+    {
+      "id": "01M8VR1B5QWWQQT44BYXAKHWT5",
+      "kind": "prompt",
+      "state": "draft"
+    },
+    {
+      "id": "01M8R6DFJYNZC6HF83B8T9YG4W",
+      "kind": "card",
+      "state": "draft"
+    },
+    {
+      "id": "01M8R6DFJDNFW486TQH8GY31QD",
+      "kind": "card",
+      "state": "draft"
+    },
+    {
+      "id": "01M8S5G8PWZ7JNJE05PXKWHQ9G",
+      "kind": "prompt",
+      "state": "draft"
+    },
+    {
+      "id": "01M8VQXMFVXRCAJZAE2EEH14VN",
+      "kind": "card",
+      "state": "draft"
+    },
+    {
+      "id": "01M8VR1B6D89059QP7T9KF98JK",
+      "kind": "prompt",
+      "state": "retired"
+    },
+    {
+      "id": "01M8VQTJF3FVB1MVNW2QMTN03V",
+      "kind": "prompt",
+      "state": "draft"
+    },
+    {
+      "id": "01M8R6DFJDNFW486TQH8GY31QA",
+      "kind": "card",
+      "state": "draft"
+    },
+    {
+      "id": "01M8VQSBJQGMYMMNNZGH4F141C",
+      "kind": "prompt",
+      "state": "draft"
+    },
+    {
+      "id": "01M8R6DFJDNFW486TQH8GY31QB",
+      "kind": "prompt",
+      "state": "draft"
+    },
+    {
+      "id": "01M8R6DFJDNFW486TQH8GY31QC",
+      "kind": "card",
+      "state": "live"
+    },
+    {
+      "id": "01M8VQTJF45ZAS4A7HXBP7SHX5",
+      "kind": "prompt",
+      "state": "draft"
+    },
+    {
+      "id": "01M8VR1B6ECZ167X2H5M9F8CSR",
+      "kind": "prompt",
+      "state": "retired"
+    },
+    {
+      "id": "01M8VR1B6ECZ167X2H5M9F8CSS",
+      "kind": "prompt",
+      "state": "draft"
+    },
+    {
+      "id": "01M8R6DFJE97AV1XTG44TN9G8T",
+      "kind": "card",
+      "state": "draft"
+    },
+    {
+      "id": "01M8VQSBKB16NZRX7KA2E2YA8D",
+      "kind": "prompt",
+      "state": "draft"
+    }
+  ]
+}
