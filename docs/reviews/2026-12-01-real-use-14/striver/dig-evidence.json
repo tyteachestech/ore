@@ -1,0 +1,52 @@
+[
+  {
+    "id": "01M8YA5WV2XTV0NZDFV8RYP89V",
+    "at": "2026-12-03T16:00:41.826Z",
+    "text": "Retrieval is reconstructing an idea without looking. It strengthens later access and exposes gaps that rereading hides.",
+    "asks": [
+      {
+        "idea": "01M8SAE1EGGBXS3PR72YCPFEYR",
+        "q": "What would you tell a beginner who stumbles on their first try at reconstructing an idea without looking?",
+        "answer": "A difficult first recall is useful: try to retrieve, then check feedback and correct the gap. Struggling now does not mean learning failed."
+      },
+      {
+        "idea": "01M8SAE1C8491YPDKPW4KNH1PF",
+        "q": "You said retrieval helps people remember later. How would you tell whether the workshop helped them learn?",
+        "answer": "Ask them to explain the ideas a week later without notes and compare that delayed recall with immediate performance."
+      }
+    ],
+    "done_at": "2026-12-03T16:00:55.016Z"
+  },
+  {
+    "id": "01M90WHZSVHRVAHGFWQ4PNSEW3",
+    "at": "2026-12-04T16:00:21.307Z",
+    "text": "Retrieval means reconstructing ideas without the source. Feedback corrects the mistakes revealed by the attempt.",
+    "asks": [
+      {
+        "idea": "01M8SAE1C2GM4PF4S529FTJ4KS",
+        "q": "Why ask people to reconstruct the ideas if the workshop could cover more material by letting them keep the source open?"
+      },
+      {
+        "idea": "01M8SAE1C8491YPDKPW4KNH1PF",
+        "q": "After people make an attempt and get feedback, what would you look for to tell whether the workshop helped them learn?"
+      }
+    ],
+    "done_at": "2026-12-04T16:00:46.620Z"
+  },
+  {
+    "id": "01M961AT3PT3CZQZMXH0A1JCXE",
+    "at": "2026-12-06T16:00:01.142Z",
+    "text": "For a useful workshop, ask learners to recall without notes, give feedback, and check again after a delay.",
+    "asks": [
+      {
+        "idea": "01M8SAE1C2GM4PF4S529FTJ4KS",
+        "q": "Why give learners time to remember on their own if showing the answers would get everyone through the workshop faster?"
+      },
+      {
+        "idea": "01M8SAE1C8491YPDKPW4KNH1PF",
+        "q": "What would you look for in that later check to tell whether the workshop worked?"
+      }
+    ],
+    "done_at": "2026-12-06T16:00:33.009Z"
+  }
+]

@@ -1,0 +1,162 @@
+[
+  {
+    "day": 1,
+    "name": "D1 Start review",
+    "ms": 36
+  },
+  {
+    "day": 1,
+    "name": "D1 Review usable",
+    "ms": 809
+  },
+  {
+    "day": 1,
+    "name": "D1 End screen usable",
+    "ms": 829
+  },
+  {
+    "day": 1,
+    "name": "D1 Open reading",
+    "ms": 230
+  },
+  {
+    "day": 1,
+    "name": "D1 Diagram opens",
+    "ms": 258
+  },
+  {
+    "day": 1,
+    "name": "D1 Diagram Done",
+    "ms": 217
+  },
+  {
+    "day": 1,
+    "name": "Bridge {\"args\":[\"chat\",\"--set\",\"--merge\"],\"stdin\":\"{\\\"id\\\":\\\"mx4vxx48-1\\\",\\\"title\\\":\\\"Why rereading feels e",
+    "ms": 95
+  },
+  {
+    "day": 1,
+    "name": "D1 Follow passage citation",
+    "ms": 58
+  },
+  {
+    "day": 1,
+    "name": "D1 Follow-up acknowledged",
+    "ms": 48
+  },
+  {
+    "day": 1,
+    "name": "Bridge {\"args\":[\"chat\",\"--set\",\"--merge\"],\"stdin\":\"{\\\"id\\\":\\\"mx4vxx48-1\\\",\\\"title\\\":\\\"Why rereading feels e",
+    "ms": 100
+  },
+  {
+    "day": 1,
+    "name": "Bridge {\"args\":[\"tutor\",\"Walk me through a concrete five-step example of using this idea to learn a technic",
+    "ms": 1858
+  },
+  {
+    "day": 1,
+    "name": "Bridge {\"args\":[\"chat\",\"--set\",\"--merge\"],\"stdin\":\"{\\\"id\\\":\\\"mx4vxx48-1\\\",\\\"title\\\":\\\"Why rereading feels e",
+    "ms": 105
+  },
+  {
+    "day": 1,
+    "name": "D1 Chat delete",
+    "ms": 51
+  },
+  {
+    "day": 1,
+    "name": "Bridge {\"args\":[\"chat\",\"--set\",\"--keep-time\"],\"stdin\":\"{\\\"id\\\":\\\"mx4vxx48-1\\\",\\\"title\\\":\\\"Why rereading fee",
+    "ms": 92
+  },
+  {
+    "day": 2,
+    "name": "Bridge {\"args\":[\"grade\",\"01M8SAADADQ1V18FZEKA5ZYK6S\",\"--answer=High-confidence mistakes are remembered bett",
+    "ms": 10797
+  },
+  {
+    "day": 2,
+    "name": "D2 Answer check",
+    "ms": 10908
+  },
+  {
+    "day": 2,
+    "name": "Bridge {\"args\":[\"review\",\"01M8SAADADQ1V18FZEKA5ZYK6S\",\"--rating=3\",\"--confidence=3\",\"--answer=High-confiden",
+    "ms": 249
+  },
+  {
+    "day": 2,
+    "name": "D2 End usable",
+    "ms": 844
+  },
+  {
+    "day": 2,
+    "name": "Bridge {\"args\":[\"tutor\",\"What makes rereading feel effective even when it is not? Answer from my library an",
+    "ms": 15018
+  },
+  {
+    "day": 2,
+    "name": "Bridge {\"args\":[\"chat\",\"--set\",\"--merge\"],\"stdin\":\"{\\\"id\\\":\\\"mx6bd47b-1\\\",\\\"title\\\":\\\"Why rereading feels e",
+    "ms": 208
+  },
+  {
+    "day": 2,
+    "name": "D2 Home library answer full usable (includes controller gap)",
+    "ms": 15655
+  },
+  {
+    "day": 2,
+    "name": "Bridge {\"args\":[\"chat\",\"--set\",\"--merge\"],\"stdin\":\"{\\\"id\\\":\\\"mx6bd47b-1\\\",\\\"title\\\":\\\"Why rereading feels e",
+    "ms": 194
+  },
+  {
+    "day": 2,
+    "name": "Bridge {\"args\":[\"tutor\",\"What is the serial number of my blue notebook?\",\"--earlier=-\",\"--chat=mx6bd47b-1\",",
+    "ms": 12367
+  },
+  {
+    "day": 2,
+    "name": "Bridge {\"args\":[\"chat\",\"--set\",\"--merge\"],\"stdin\":\"{\\\"id\\\":\\\"mx6bd47b-1\\\",\\\"title\\\":\\\"Why rereading feels e",
+    "ms": 170
+  },
+  {
+    "day": 3,
+    "name": "Bridge {\"args\":[\"tutor\",\"Give me one practical way to check whether I really remember a paragraph. Use only",
+    "ms": 15162
+  },
+  {
+    "day": 3,
+    "name": "Bridge {\"args\":[\"tutor\",\"Remind me why spacing my retrieval attempts is useful. Keep it to one sentence fro",
+    "ms": 16710
+  },
+  {
+    "day": 4,
+    "name": "D4 End usable",
+    "ms": 822
+  },
+  {
+    "day": 4,
+    "name": "D4 Selected question acknowledged",
+    "ms": 45
+  },
+  {
+    "day": 4,
+    "name": "Bridge {\"args\":[\"tutor\",\"Does this mean recognising the words is different from recalling the idea? Explain",
+    "ms": 12797
+  },
+  {
+    "day": 4,
+    "name": "Bridge {\"args\":[\"chat\",\"--set\",\"--merge\"],\"stdin\":\"{\\\"id\\\":\\\"mx966yws-1\\\",\\\"title\\\":\\\"Recognition and recal",
+    "ms": 174
+  },
+  {
+    "day": 4,
+    "name": "D4 Diagram Done (1500ms artificial delay)",
+    "ms": 2219
+  },
+  {
+    "day": 4,
+    "name": "Phone launch usable",
+    "ms": 1220
+  }
+]

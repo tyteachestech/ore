@@ -1,0 +1,466 @@
+{
+  "reviews": [
+    {
+      "ts": "2026-12-01T16:00:34.972Z",
+      "card": "01M8SAE1KPJJ9V1SHWA6BVW1QX",
+      "session": "01M8S5BPS3RFPFFF09CB9R3KNN",
+      "confidence": 1,
+      "rating": 1,
+      "elapsed_ms": 17429,
+      "state_before": {
+        "due": "2026-02-18T22:25:29.268Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 2,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-02-16T22:25:29.268Z"
+      },
+      "state_after": {
+        "due": "2026-12-02T16:00:34.972Z",
+        "stability": 1.2416293,
+        "difficulty": 7.39450274,
+        "elapsed_days": 288,
+        "scheduled_days": 1,
+        "reps": 2,
+        "lapses": 1,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-01T16:00:34.972Z"
+      }
+    },
+    {
+      "ts": "2026-12-02T16:01:09.708Z",
+      "card": "01M8SAE1KVSFVZT20SBZZBZMFB",
+      "session": "01M8VQRH0Y1YAPZ3DMT6MD3031",
+      "confidence": 2,
+      "answer": "Ask why a claim is true and connect the explanation to what you already know.",
+      "ai_rating": 4,
+      "ai": {
+        "vendor": "codex",
+        "model": "gpt-6.2-sol",
+        "prompt_version": "grade@4"
+      },
+      "rating": 3,
+      "elapsed_ms": 48284,
+      "state_before": {
+        "due": "2026-08-15T16:31:29.513Z",
+        "stability": 3.13073576,
+        "difficulty": 9.01425391,
+        "elapsed_days": 22,
+        "scheduled_days": 2,
+        "reps": 7,
+        "lapses": 2,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-08-13T16:31:29.513Z"
+      },
+      "state_after": {
+        "due": "2026-12-14T16:01:09.708Z",
+        "stability": 16.54702335,
+        "difficulty": 9.00046803,
+        "elapsed_days": 111,
+        "scheduled_days": 12,
+        "reps": 8,
+        "lapses": 2,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-02T16:01:09.708Z"
+      }
+    },
+    {
+      "ts": "2026-12-03T16:05:05.465Z",
+      "card": "01M8SAE1KSY7DA311D0TGEP5FM",
+      "session": "01M8YA7WR28ETY6NAX9M7T0YYZ",
+      "confidence": 1,
+      "rating": 1,
+      "elapsed_ms": 197637,
+      "state_before": {
+        "due": "2026-05-21T04:05:34.539Z",
+        "stability": 9.20006154,
+        "difficulty": 9.83562703,
+        "elapsed_days": 14,
+        "scheduled_days": 7,
+        "reps": 8,
+        "lapses": 3,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-05-14T04:05:34.539Z"
+      },
+      "state_after": {
+        "due": "2026-12-04T16:05:05.465Z",
+        "stability": 2.03562733,
+        "difficulty": 9.93120009,
+        "elapsed_days": 203,
+        "scheduled_days": 1,
+        "reps": 9,
+        "lapses": 4,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-03T16:05:05.465Z"
+      }
+    },
+    {
+      "ts": "2026-12-03T16:08:12.858Z",
+      "card": "01M8SAE1KVSFVZT20SBZZBZMFF",
+      "session": "01M8YA7WR28ETY6NAX9M7T0YYZ",
+      "confidence": 1,
+      "rating": 1,
+      "elapsed_ms": 187163,
+      "state_before": {
+        "due": "2026-07-10T22:19:54.552Z",
+        "stability": 0.53508431,
+        "difficulty": 9.86219676,
+        "elapsed_days": 5,
+        "scheduled_days": 1,
+        "reps": 7,
+        "lapses": 3,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-07-09T22:19:54.552Z"
+      },
+      "state_after": {
+        "due": "2026-12-04T16:08:12.858Z",
+        "stability": 0.39880169,
+        "difficulty": 9.93993338,
+        "elapsed_days": 147,
+        "scheduled_days": 1,
+        "reps": 8,
+        "lapses": 4,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-03T16:08:12.858Z"
+      }
+    },
+    {
+      "ts": "2026-12-04T16:02:48.034Z",
+      "card": "01M8SAE1KKPARRTJF7QH6H72V1",
+      "session": "01M90WMFVTE2XARNVX2B9XYSB1",
+      "confidence": 3,
+      "answer": "The context window is the limited amount of text the model can attend to in one request, including instructions and the conversation.",
+      "ai_rating": 1,
+      "ai": {
+        "vendor": "codex",
+        "model": "gpt-6.2-sol",
+        "prompt_version": "grade@4"
+      },
+      "rating": 3,
+      "elapsed_ms": 64144,
+      "state_before": {
+        "due": "2026-10-29T17:50:03.152Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 2,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-10-27T17:50:03.152Z"
+      },
+      "state_after": {
+        "due": "2027-01-02T16:02:48.034Z",
+        "stability": 40.13261945,
+        "difficulty": 2.11121424,
+        "elapsed_days": 38,
+        "scheduled_days": 29,
+        "reps": 2,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-04T16:02:48.034Z"
+      }
+    },
+    {
+      "ts": "2026-12-06T16:01:56.925Z",
+      "card": "01M8VQSKDVT7BNC0JSGA4WJVEE",
+      "session": "01M961DBHRRWHF4GXN6VZK3PPM",
+      "confidence": 3,
+      "answer": "Ask everyone to close their notes. Give ten seconds of quiet recall, then ask them to write two ideas about writing prompts and one example prompt that applies an idea. Invite a few examples, then show feedback so they can correct gaps.",
+      "ai_rating": 3,
+      "ai": {
+        "vendor": "codex",
+        "model": "gpt-6.2-sol",
+        "prompt_version": "grade@4"
+      },
+      "rating": 3,
+      "elapsed_ms": 31887,
+      "state_before": {
+        "due": "2026-12-06T16:01:56.925Z",
+        "stability": 0,
+        "difficulty": 0,
+        "elapsed_days": 0,
+        "scheduled_days": 0,
+        "reps": 0,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 0
+      },
+      "state_after": {
+        "due": "2026-12-08T16:01:56.925Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 2,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-06T16:01:56.925Z"
+      },
+      "finishing": true
+    },
+    {
+      "ts": "2026-12-07T16:00:34.208Z",
+      "card": "01M8SAE1M05QEMSGMHHTESN9XD",
+      "session": "01M98KR3QW9QAFGG61YAD506TZ",
+      "confidence": 1,
+      "rating": 1,
+      "elapsed_ms": 13514,
+      "state_before": {
+        "due": "2026-08-01T13:33:48.136Z",
+        "stability": 0.212,
+        "difficulty": 6.4133,
+        "elapsed_days": 0,
+        "scheduled_days": 1,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-07-31T13:33:48.136Z"
+      },
+      "state_after": {
+        "due": "2026-12-08T16:00:34.208Z",
+        "stability": 0.19283674,
+        "difficulty": 8.80630447,
+        "elapsed_days": 129,
+        "scheduled_days": 1,
+        "reps": 2,
+        "lapses": 1,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-07T16:00:34.208Z"
+      }
+    },
+    {
+      "ts": "2026-12-07T16:01:01.688Z",
+      "card": "01M8SAE1KT9TTBF7VPTP9V709W",
+      "session": "01M98KS3YH04131J9J2V22W1N3",
+      "confidence": 1,
+      "rating": 1,
+      "elapsed_ms": 7991,
+      "state_before": {
+        "due": "2025-12-17T16:58:09.571Z",
+        "stability": 1.2931,
+        "difficulty": 5.11217071,
+        "elapsed_days": 0,
+        "scheduled_days": 1,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2025-12-16T16:58:09.571Z"
+      },
+      "state_after": {
+        "due": "2026-12-08T16:01:01.688Z",
+        "stability": 0.84900435,
+        "difficulty": 8.37863212,
+        "elapsed_days": 356,
+        "scheduled_days": 1,
+        "reps": 2,
+        "lapses": 1,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-07T16:01:01.688Z"
+      }
+    },
+    {
+      "ts": "2026-12-07T16:01:11.418Z",
+      "card": "01M8SAE1KVSFVZT20SBZZBZMFE",
+      "session": "01M98KRWYK7TZNVBXZ52ZW5S5D",
+      "confidence": 1,
+      "rating": 1,
+      "elapsed_ms": 24741,
+      "state_before": {
+        "due": "2026-07-22T18:10:34.253Z",
+        "stability": 11.56513061,
+        "difficulty": 9.36440485,
+        "elapsed_days": 1,
+        "scheduled_days": 9,
+        "reps": 7,
+        "lapses": 2,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-07-13T18:10:34.253Z"
+      },
+      "state_after": {
+        "due": "2026-12-09T16:01:11.418Z",
+        "stability": 2.10669692,
+        "difficulty": 9.77631256,
+        "elapsed_days": 147,
+        "scheduled_days": 2,
+        "reps": 8,
+        "lapses": 3,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-07T16:01:11.418Z"
+      }
+    }
+  ],
+  "sessions": [
+    {
+      "type": "start",
+      "id": "01M8S5BPS3RFPFFF09CB9R3KNN",
+      "ts": "2026-12-01T16:00:17.187Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8S5BPS3RFPFFF09CB9R3KNN",
+      "ts": "2026-12-01T16:00:35.153Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M8VQRH0Y1YAPZ3DMT6MD3031",
+      "ts": "2026-12-02T16:00:20.510Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8VQRH0Y1YAPZ3DMT6MD3031",
+      "ts": "2026-12-02T16:01:09.995Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 1,
+      "cut": [],
+      "depth_days": 13,
+      "longest_days": 110,
+      "kept_skills": [
+        {
+          "skill": "learning",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "type": "start",
+      "id": "01M8YA7WR28ETY6NAX9M7T0YYZ",
+      "ts": "2026-12-03T16:01:47.266Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8YA7WR28ETY6NAX9M7T0YYZ",
+      "ts": "2026-12-03T16:08:13.127Z",
+      "reviews": 2,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M90WMFVTE2XARNVX2B9XYSB1",
+      "ts": "2026-12-04T16:01:43.290Z"
+    },
+    {
+      "type": "end",
+      "id": "01M90WMFVTE2XARNVX2B9XYSB1",
+      "ts": "2026-12-04T16:02:48.330Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 1,
+      "cut": [
+        "ai"
+      ],
+      "depth_days": 30,
+      "longest_days": 37,
+      "kept_skills": [
+        {
+          "skill": "ai",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "type": "start",
+      "id": "01M961DBHRRWHF4GXN6VZK3PPM",
+      "ts": "2026-12-06T16:01:24.536Z"
+    },
+    {
+      "type": "end",
+      "id": "01M961DBHRRWHF4GXN6VZK3PPM",
+      "ts": "2026-12-06T16:01:57.135Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 0,
+      "cut": [],
+      "depth_days": 2,
+      "kept_skills": [
+        {
+          "skill": "learning",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "type": "start",
+      "id": "01M98KQYG3V4QCMSBB747Y6RPY",
+      "ts": "2026-12-07T16:00:14.851Z"
+    },
+    {
+      "type": "start",
+      "id": "01M98KR3QW9QAFGG61YAD506TZ",
+      "ts": "2026-12-07T16:00:20.220Z"
+    },
+    {
+      "type": "end",
+      "id": "01M98KQYG3V4QCMSBB747Y6RPY",
+      "ts": "2026-12-07T16:00:20.221Z",
+      "reviews": 0,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "end",
+      "id": "01M98KR3QW9QAFGG61YAD506TZ",
+      "ts": "2026-12-07T16:00:34.488Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M98KRWYK7TZNVBXZ52ZW5S5D",
+      "ts": "2026-12-07T16:00:46.035Z"
+    },
+    {
+      "type": "start",
+      "id": "01M98KS3YH04131J9J2V22W1N3",
+      "ts": "2026-12-07T16:00:53.201Z"
+    },
+    {
+      "type": "end",
+      "id": "01M98KS3YH04131J9J2V22W1N3",
+      "ts": "2026-12-07T16:01:01.882Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "end",
+      "id": "01M98KRWYK7TZNVBXZ52ZW5S5D",
+      "ts": "2026-12-07T16:01:11.692Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    }
+  ]
+}

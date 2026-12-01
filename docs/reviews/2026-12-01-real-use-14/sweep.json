@@ -1,0 +1,13 @@
+{
+ "testers": [
+  { "name": "importer2", "seed": "init" },
+  { "name": "maker", "seed": "seed" },
+  { "name": "striver", "seed": "big" }
+ ],
+ "bridge": {
+  "ORE_MOCK_REAL_AI": "1",
+  "ORE_MOCK_ENRICH": "1",
+  "ORE_AI": "codex",
+  "ORE_BRIDGE_PAGE_CLOCK": "1"
+ }
+}

@@ -1,0 +1,25 @@
+{
+  "day": 1,
+  "label": "Day 1 after DNS Finish",
+  "docs": [
+    {
+      "path": "items/2026/some-blogging-myths-01M8S5CR0NTNPZERVRA76HHPTH/doc.md",
+      "title": "Some blogging myths",
+      "status": "reading",
+      "captured": "2026-12-01T16:00:51.221Z",
+      "words": 2679,
+      "headings": 12,
+      "tableRows": 0
+    },
+    {
+      "path": "items/2026/why-is-dns-still-hard-to-learn-01M8S5FDG3EZ2D32Z6EWBN4TYZ/doc.md",
+      "title": "Why is DNS still hard to learn?",
+      "status": "done",
+      "captured": "2026-12-01T16:02:18.755Z",
+      "finished": "2026-12-01T16:02:30.642Z",
+      "words": 2276,
+      "headings": 12,
+      "tableRows": 0
+    }
+  ]
+}
