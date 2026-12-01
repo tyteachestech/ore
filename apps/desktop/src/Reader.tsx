@@ -1357,6 +1357,13 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         // Read again (a wake), what he made or changed here that is still saving stays as he has it.
         const server = (d.annotations ?? []).filter(visible);
         hl.read(server, opened.current === p.id, since);
+        // A note typed and never saved (the app closed with its popup open, or the save failed) is saved as the
+        // source opens, so Collected and the page show his latest words; one whose saved note changed since waits
+        // in its popup instead (real-use round 8).
+        if (opened.current !== p.id) for (const a of server) {
+          const mine = unsavedNotes.get(a.id);
+          if (mine && mine.was === (a.note ?? "") && mine.note.trim() !== mine.was) void hl.setNote(a.id, mine.note.trim(), false).catch(() => {});
+        }
         // Opening starts it and moves it up To read (D110); a preview isn't listed, so it's left alone.
         if (!d.preview && opened.current !== p.id) ore("opened", p.id).then(p.onChanged, (e) => p.notify(errorText(e), "error"));
         opened.current = p.id;
@@ -4190,6 +4197,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
                 {/* One click renames it in place, as the skill page's name does (Notion's page title);
                     a drag across it still selects the words to copy. */}
                 <h1
+                  // By its own first letter, as each block of the text is: an Arabic or Hebrew title reads from the right.
+                  dir="auto"
                   className={PHONE ? (wholeTitle ? "whole" : undefined) : "renamable"}
                   // On the phone a long title stops at four lines; a tap shows the rest, and another folds it.
                   onClick={() => (PHONE ? setWholeTitle((v) => !v) : getSelection()?.isCollapsed !== false && setRenaming(true))}

@@ -22,6 +22,18 @@ export type Notify = (message: string, kind?: "info" | "error" | "progress" | "q
  *  it); its undo and redo wait for that write, and one that fails takes the step off (history.ts `hold`). */
 export type Forget = (() => void) & { undo: () => void; hold: (write: Promise<unknown>) => void };
 
+/** The system's own codes for the failures he meets most, in words that say what to do next (real-use round 8: a
+ *  rating on a full disk said "ENOSPC: no space left on device"). */
+const PLAIN: [RegExp, string][] = [
+  [/\bENOSPC\b|no space left on device/i, "Your disk is full, so this wasn’t saved. Free some space, then try again."],
+  [/\b(ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ENETUNREACH|EHOSTUNREACH)\b/, "Couldn’t reach that site. Check your connection, then try again."],
+  [/\bETIMEDOUT\b/, "That took too long and was stopped. Try again."],
+];
+const plain = (text: string, action?: string) => {
+  const said = PLAIN.find(([code]) => code.test(text))?.[1];
+  return !said ? text : action ? `Couldn’t ${action}: ${said[0]!.toLowerCase()}${said.slice(1)}` : said;
+};
+
 /** What went wrong, in words he can act on. A JS fault (usually an empty or malformed AI reply) never
  *  reaches the UI as "Cannot read properties of null". */
 export const errorText = (e: unknown, action?: string) =>
@@ -29,9 +41,7 @@ export const errorText = (e: unknown, action?: string) =>
   // output twice: no skills and no suggested_skill…"), which tell him nothing he can act on (F804).
   e instanceof TypeError || e instanceof SyntaxError || /returned invalid [\w-]+ output twice/.test(String(e))
     ? `${action ? `Couldn’t ${action}: g` : "G"}ot an unexpected reply. Try again, or carry on without it.`
-    : e instanceof Error
-      ? e.message
-      : String(e);
+    : plain(e instanceof Error ? e.message : String(e), action);
 
 // localStorage holds only per-viewer conveniences (scroll positions, recent sources); it can throw or be empty.
 export function load(key: string): string | null {

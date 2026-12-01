@@ -839,6 +839,21 @@ journey("highlight: a note changed elsewhere while its popup is open is kept whe
   if ((await note()) !== "Corrected again.") throw new Error(`a popup he never typed in wrote ${JSON.stringify(await note())}`);
 });
 
+journey("highlight: a note typed and never saved is saved when its source opens again, so Collected shows it", async (page) => {
+  // Real-use round 8 (pocket3): the app closed with the popup open; the words waited in the popup alone, and
+  // Collected showed the older note.
+  const { popup, saved, open } = await keyPointWithNote(page, "Original saved note.");
+  await open();
+  await popup.waitFor();
+  await popup.getByLabel("Note").fill("Original saved note. New unfinished thought.");
+  await page.waitForTimeout(400); // the kept text is written a moment after the last key
+  await page.reload();
+  await page.getByRole("button", { name: /^All sources/ }).click();
+  await page.locator(".row").filter({ hasText: "Pending removal" }).first().click();
+  await page.locator(".doc").getByText("Another sentence provides context").waitFor();
+  await until("the unfinished note is saved", async () => (await saved())[0]?.note === "Original saved note. New unfinished thought.");
+});
+
 // Review of #442 (F356): the held Undo of a slow removal ran its write once the removal was back,
 // but a Redo pressed meanwhile ran at once, so the Undo's write landed last and the highlight came back on the page
 // and in the library, while the history said it was removed.

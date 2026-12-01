@@ -361,6 +361,27 @@ journey("phone: a rich paste left in Add keeps its headings, list and code when 
   await doc.locator("pre").filter({ hasText: "const gap" }).waitFor();
 }, "phone");
 
+journey("phone: text typed in Add and never sent is there after the app reopens", async (page) => {
+  // Real-use round 8 (pocket3): iOS ended the app with Add open, and a long paste was gone.
+  await tap(page, page.getByRole("button", { name: "Add a source", exact: true }));
+  const field = page.locator(".add-link .field");
+  await field.fill("# Pocket interruption check\n\nA paragraph he has not added yet.");
+  await page.waitForTimeout(400); // the kept text is written a moment after the last key
+  await page.reload();
+  await tap(page, page.getByRole("button", { name: "Add a source", exact: true }));
+  await until("Add opens on what he had typed", async () => (await field.inputValue()).startsWith("# Pocket interruption check"));
+  // Cleared, it is gone for good.
+  await field.fill("");
+  await page.keyboard.press("Escape");
+  await page.locator(".add-link").waitFor({ state: "detached" });
+  await page.waitForTimeout(400);
+  await page.reload();
+  await tap(page, page.getByRole("button", { name: "Add a source", exact: true }));
+  await field.waitFor();
+  if (await field.inputValue()) throw new Error(`a cleared Add came back with ${JSON.stringify(await field.inputValue())}`);
+  await page.keyboard.press("Escape");
+}, "phone");
+
 journey("phone: dragging down in a long paste scrolls it back up instead of closing Add (F554)", async (page) => {
   // Codex test of #519 (UX-3): the sheet's swipe down took a drag meant for the text, and closed the sheet.
   await tap(page, page.getByRole("button", { name: "Add a source", exact: true }));

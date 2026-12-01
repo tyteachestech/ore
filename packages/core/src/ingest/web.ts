@@ -1,4 +1,6 @@
 import { Readability } from "@mozilla/readability";
+import { inlineMath } from "./inline-math.ts";
+export { inlineMath };
 import { Defuddle } from "defuddle/node";
 import { parseHTML } from "linkedom";
 import type { Asset } from "../items.ts";
@@ -256,21 +258,6 @@ function htmlTables(md: string): string {
     }
   }
   return out + md.slice(pos);
-}
-
-/** Inline math as `$$…$$`, which the reader renders, so a plain `$` (prices) never reads as math.
- *  A span is math as Pandoc reads it: no space inside either `$`, no digit after the closing one
- *  ("$5 and $10" stays). Code is left alone. */
-export function inlineMath(md: string): string {
-  let fence = false;
-  return md
-    .split("\n")
-    .map((line) => {
-      if (/^\s*(```|~~~)/.test(line)) fence = !fence;
-      if (fence || !line.includes("$")) return line;
-      return line.replace(/(^|[^$\\])\$(?!\$)(\S(?:[^$\n]*?\S)?)\$(?![$\d])/g, (_, pre, tex) => `${pre}$$${tex}$$`);
-    })
-    .join("\n");
 }
 
 /** Defuddle's extractors log fetch failures (Reddit's feed) as stack traces; the add says what failed. */

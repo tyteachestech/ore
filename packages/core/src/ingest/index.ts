@@ -1,4 +1,5 @@
 import { constants, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { inlineMath } from "./inline-math.ts";
 import type { Region } from "./paddle.ts";
 import { paddlePath } from "./paddle-path.ts";
 import { homedir } from "node:os";
@@ -76,7 +77,8 @@ async function markdownFile(text: string, fallback: string): Promise<{ title: st
     } catch { /* not frontmatter after all */ }
   }
   const one = (v: unknown) => (typeof v === "string" ? v : v instanceof Date ? v.toISOString() : Array.isArray(v) && v.every((x) => typeof x === "string") ? v.join(", ") : undefined);
-  body = body.replace(/^\n+/, "");
+  // Inline `$…$` math in the reader's own `$$…$$` (D38), as a web page's is; prices and code stay as written.
+  body = inlineMath(body.replace(/^\n+/, ""));
   // Raw HTML the reader would hide (Codex sweep 4); turndown loads only for a file that has some.
   if (/<(ruby|p|div|section|article|aside|figure|table|ul|ol|dl|blockquote|details|h[1-6]|center)\b/i.test(body)) body = (await import("./markdown.ts")).htmlBlocksToMarkdown(body);
   return {

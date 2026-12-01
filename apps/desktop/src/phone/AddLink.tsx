@@ -9,7 +9,7 @@ import { Grow } from "../Grow";
 import { Trap } from "../Trap";
 import { ore, oreWith, queuePicked, type Waiting } from "../ore";
 import { addArgs, entries, pastedHtml, withHtml, type Pasted } from "../paste";
-import { errorText, useFocusWhileMounted } from "../util";
+import { errorText, kept, useFocusWhileMounted } from "../util";
 import type { FoundFeed } from "../feed-actions";
 import { letDown, sheetLayer, useSwipeDown } from "./sheet";
 
@@ -20,9 +20,10 @@ export type { Waiting } from "../ore";
 
 /** Words typed or pasted and left with a tap outside, a swipe down or Esc, by where it was typed (a skill's page files
  *  it there): that sheet opens with them selected, so Add takes them and typing replaces them, as the Mac's Add box
- *  keeps his words (D342), and a paste's HTML with them, so its headings and pictures still come in. In memory only:
- *  gone once they go in. */
-const leftLinks = new Map<string, { text: string; pasted: Pasted | null }>();
+ *  keeps his words (D342), and a paste's HTML with them, so its headings and pictures still come in. Kept through a
+ *  relaunch too (iOS ends the app when it likes: a long paste was gone, real-use round 8); gone once they go in or
+ *  he clears the field. */
+const leftLinks = kept<{ text: string; pasted: Pasted | null }>("ore.phone-add-drafts");
 /** The Follow sheet's own place among them (no skill is named so). */
 const FOLLOW = "\0follow";
 
@@ -67,7 +68,7 @@ export function AddLink({ skill, follow, start, onClose, onAdded, onFollowed }: 
     up.current = true; // again after React's dev remount
     return () => void (up.current = false);
   }, []);
-  const remember = (text: string, p: Pasted | null) => leftLinks.set(place, { text, pasted: p });
+  const remember = (text: string, p: Pasted | null) => (text ? leftLinks.set(place, { text, pasted: p }) : leftLinks.delete(place));
   const add = async () => {
     if (!url.trim() || busy) return;
     const sent = url;
