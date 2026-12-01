@@ -254,6 +254,38 @@ journey("review: a Fact answered in other words is read by the grader: right sug
   }
 });
 
+journey("review: a Fact in other words that the grader could not read shows the answer for him to rate, never Not a match (real-use round 10)", async (page) => {
+  type W = { __ORE_FAIL?: Record<string, string> };
+  const calls = oreCalls(page);
+  const short = async () => {
+    if (!(await isFact(page))) return null;
+    const { answer } = (await ore("card", "show", (await page.locator(".review-card").getAttribute("data-id"))!)) as { answer: string };
+    return answer.trim().split(/\s+/).length <= 3 && !/[\d=$`]/.test(answer) ? answer : null;
+  };
+  try {
+    await startReview(page, null);
+    await page.locator(".review-q").waitFor();
+    let answer = await short();
+    for (let n = 0; n < 14 && !answer; n++) {
+      const was = await page.locator(".review-card").getAttribute("data-id");
+      await page.keyboard.press("Meta+KeyL");
+      await until("the next exercise", async () => (await page.locator(".review-card").getAttribute("data-id")) !== was);
+      answer = await short();
+    }
+    if (!answer) throw new Error("no Fact exercise with a short answer came up");
+    await page.evaluate(() => void ((window as unknown as W).__ORE_FAIL = { grade: "ETIMEDOUT" }));
+    await typeFact(page, `${answer.replace(/[.!?]+$/, "")} of that kind`);
+    await until("the answer shows, or the second try", async () => (await page.locator(".review-answer, .review-retry").count()) > 0);
+    if (await page.locator(".review-retry").count()) throw new Error("a check that never ran called his answer Not a match and spent his second try");
+    if (await page.locator(".rate.suggested, [class*=rate-].suggested").count()) throw new Error("a rating was suggested with no reading behind it");
+  } finally {
+    await page.evaluate(() => void delete (window as unknown as W).__ORE_FAIL);
+    await calls.undoAll();
+    if (await page.locator(".review").count()) await page.keyboard.press("Escape");
+    await page.locator(".review").waitFor({ state: "detached" }).catch(() => {});
+  }
+});
+
 journey("review: No idea pressed while the grader is still reading his Fact shows the answer, and the late reading changes nothing (real-use round 5)", async (page) => {
   type W = { __ORE_REPLY?: object };
   const calls = oreCalls(page);

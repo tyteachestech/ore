@@ -431,6 +431,8 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
     // On a second try too (↵ there shows the answer whatever he typed): only an emptied box has nothing to read.
     let means: number | null = null;
     let by: Grade | null = null;
+    // The grader was asked and gave no reading (it failed, or took too long): nothing has called his answer a miss.
+    let unread = false;
     if (!noIdea && card.kind === "card" && !PHONE && answer.trim() && answer !== firstTry.current && !factMatches(answer, card.answer) && !exactOnly(card.answer)) {
       if (readingNow.current) return;
       const at = showing.current;
@@ -439,7 +441,9 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
       try {
         const g = await Promise.race([ore<Grade | null>("grade", card.id, opt("answer", answer), ...variantOpt(card)), new Promise<null>((ok) => setTimeout(() => ok(null), 12_000))]);
         if (g && typeof g.rating === "number") means = Math.min((by = g).rating, 3);
+        else unread = true;
       } catch {
+        unread = true;
         // No AI just now: as before it, he sees the answer and rates it himself.
       } finally {
         readingNow.current = false;
@@ -450,8 +454,9 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
       setRead(by);
     }
     // D372: a typed Fact that misses a short answer gets one more try before the answer shows.
-    // Once only, and never after No idea; how sure he was stays as he said it.
-    if (!noIdea && !show && card.kind === "card" && !tried && (means ?? 0) < 3 && secondTry(answer, card.answer)) {
+    // Once only, and never after No idea; how sure he was stays as he said it. Never after a check that did not
+    // run: "Not a match" for a right answer in his own words spent his second try (F-new-grade-failed-not-a-match).
+    if (!noIdea && !show && card.kind === "card" && !tried && !unread && (means ?? 0) < 3 && secondTry(answer, card.answer)) {
       firstTry.current = answer;
       setTried(true);
       keepDraft(card, answer, conf, answer);
