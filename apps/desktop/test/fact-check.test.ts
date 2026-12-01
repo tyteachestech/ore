@@ -130,6 +130,12 @@ test("a flipped sign, another operator between names, or a unit in another case 
   expect(factMatches("5 am", "5 AM")).toBe(true);
   expect(factMatches("and or", "and/or")).toBe(true);
   expect(factMatches("in 44 bc", "In 44 BC")).toBe(true);
-  for (const a of ["x / y", "mass * acceleration", "a × b", "rate + drift"]) expect(exactOnly(a)).toBe(true);
-  for (const a of ["and/or", "COVID-19", "5 km/h", "C++", "-5 °C"]) expect(exactOnly(a)).toBe(false);
+  for (const a of ["x / y", "mass * acceleration", "a × b", "n + k"]) expect(exactOnly(a)).toBe(true);
+  for (const a of ["and/or", "and / or", "COVID-19", "5 km/h", "C++", "-5 °C", "the *in vivo* result"]) expect(exactOnly(a)).toBe(false);
+  // Words joined by a slash or plus are prose the grader may read, but another operator there is still no match (code review).
+  expect(factMatches("distance * time", "distance / time")).toBe(false);
+  expect(factMatches("distance / time", "distance / time")).toBe(true);
+  expect(factMatches("in vivo result", "the *in vivo* result")).toBe(true);
+  // A word after a number that is no milli or mega reads the same in either case.
+  for (const [t, a] of [["h2o", "H2O"], ["3d printing", "3D printing"], ["4k", "4K"], ["5g", "5G"], ["2 kb", "2 KB"]] as const) expect(factMatches(t, a)).toBe(true);
 });
