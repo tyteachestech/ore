@@ -1,0 +1,16 @@
+{
+ "testers": [
+  { "name": "returner", "seed": "seed" },
+  { "name": "keys", "seed": "seed" },
+  { "name": "organizer", "seed": "big" },
+  { "name": "interrupter", "seed": "seed" },
+  { "name": "thumbs", "seed": "seed" },
+  { "name": "tinkerer", "seed": "seed" }
+ ],
+ "bridge": {
+  "ORE_MOCK_REAL_AI": "1",
+  "ORE_MOCK_ENRICH": "1",
+  "ORE_AI": "codex",
+  "ORE_BRIDGE_PAGE_CLOCK": "1"
+ }
+}
