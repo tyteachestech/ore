@@ -1,0 +1,6 @@
+Your name is `regress`. Your library is the `big` test library; the phone's copy is {{phoneLibrary}}.
+
+Ports: Mac app page http://localhost:{{mac}}/ with `window.__ORE_BRIDGE = {{bridge}}`; iPhone app http://localhost:{{phone}}/; WebKit at `{{webkit}}`. Write only in `{{out}}`. Mac, then the iPhone page.
+
+## He does again what broke before
+Four ordinary days on a big library (the `big` seed), doing as part of real use each thing rounds 4 and 5 fixed, to see it holds and what sits beside it: read rows F1009 to F1049 in `docs/reviews/findings.md` and build each into the days (archive with a note open then ⌘Z; N while a note loads; undo an old move after a rename; drag from a scrolled list; Review this source on one with no exercises; Move to To read on a done source; Try again with `ore` down; a new drawing's failed save; a highlight's note and a try's plan across a quit; Dig on a one-idea skill; the Light reading page: every button, menu, popup and field in the source pane for contrast, not only Finish; a book's links; a citation clicked twice; a PDF table). For each, also try its neighbours: the same act one step away (another screen, the iPhone page, the keyboard instead of the pointer, twice quickly). Report only what is still wrong or newly wrong, and say plainly which fixed rows you confirmed.
