@@ -18,7 +18,7 @@ import { tempLibrary } from "./helpers.ts";
 
 /** Drafts wait until the day after they were written (D65), so queue checks run a day later. */
 // Tomorrow at midday, not at this minute: a test that steps a few minutes on must stay in the same day. Run at
-// 23:59:43 UTC, "two minutes later" was the day after and its new exercise no longer counted (F-new-today-test-midnight).
+// 23:59:43 UTC, "two minutes later" was the day after and its new exercise no longer counted (F1053).
 const T = () => new Date(new Date(Date.now() + 864e5).setHours(12, 0, 0, 0));
 
 async function library(n: number, skills = ["learning"]) {

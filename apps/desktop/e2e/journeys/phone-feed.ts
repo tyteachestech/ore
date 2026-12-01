@@ -177,7 +177,7 @@ journey("phone Feed: Mute words in a feed, from a post's long press, hides its p
   if (await page.locator(".palette").count()) throw new Error("pulling the Feed down opened Search, not a check for new posts");
 }, "phone");
 
-// F-new-palette-link: the Mac's ⌘K rows for a link, in the phone's Search.
+// F1050: the Mac's ⌘K rows for a link, in the phone's Search.
 journey("phone Search: a feed's link offers Follow by the feed's name, not a search for its letters, and a tap follows it", async (page) => {
   await blog(page, ["Spacing in practice"]);
   await tap(page, page.getByRole("button", { name: "Search" }));

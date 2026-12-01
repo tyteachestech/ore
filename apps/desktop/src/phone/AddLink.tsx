@@ -46,7 +46,7 @@ export type Followed = { feed: { url: string; title: string }; already: boolean;
  *  follows its feed: nothing is added as a source, as the Mac's Follow box (F385). */
 /** `onAdded`'s `open`: the sheet was still up when it went in, so what it added opens (D109); closed meanwhile, he
  *  has moved on (another sheet, another page) and it only says so. */
-/** `start`: a link picked in Search (D-new-palette-link): the sheet opens on it and follows it at once, so the wait
+/** `start`: a link picked in Search (D390): the sheet opens on it and follows it at once, so the wait
  *  and a refusal show here, where he can fix the link. */
 export function AddLink({ skill, follow, start, onClose, onAdded, onFollowed }: { skill?: string; follow?: boolean; start?: string; onClose: () => void; onAdded: (text: AddedText | undefined, open: boolean) => void; onFollowed?: (r: Followed, link: string) => void }) {
   const place = follow ? FOLLOW : (skill ?? "");

@@ -33,7 +33,7 @@ type Props = {
   onOpen: (item: string, at?: string) => void;
   /** Ask your library: the query as a question to his sources. Left out on the phone (AI runs on the Mac). */
   onAsk?: (question: string) => void;
-  /** A link typed or pasted as the query (D-new-palette-link): follow the feed behind it, or add it as a source. */
+  /** A link typed or pasted as the query (D390): follow the feed behind it, or add it as a source. */
   onLink?: { follow: (url: string) => void; add: (url: string) => void };
   /** What can be done with a source, for its row's action page (Tab on the row, D302). */
   sourceActions?: (id: string) => Action[];

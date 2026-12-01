@@ -77,7 +77,7 @@ test("a search snippet shows the source's words without its Markdown", () => {
   expect(words("see [the paper](x) on C# and a > b [tests]")).toBe("<p>see [the paper](x) on C# and a &gt; b <mark>tests</mark></p>");
 });
 
-// F-new-palette-link (Tyler, 2026-11-30): a blog's link pasted into ⌘K offered only "Ask your library: <link>".
+// F1050 (Tyler, 2026-11-30): a blog's link pasted into ⌘K offered only "Ask your library: <link>".
 describe("a link in ⌘K", () => {
   const feed = { url: "https://felixrieseberg.com/rss/", title: "Felix Rieseberg", posts: 15, newest: "2026-10-27T00:00:00Z" };
   const kinds = (url: string, f: Parameters<typeof linkRows>[1], items: { id: string; url?: string }[] = []) => linkRows(url, f, items).map((r) => r.kind);

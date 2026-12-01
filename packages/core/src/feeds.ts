@@ -45,7 +45,7 @@ const PER_FEED = 30;
 const inFeedWindow = (post: Pick<Post, "published">, now: number, ahead = 0) => !post.published
   || (Date.parse(post.published) >= now - FEED_DAYS * 86400_000 && Date.parse(post.published) <= now + ahead);
 /** A feed he just followed shows this many of its newest posts whatever their age, for its first FEED_DAYS: a blog
- *  that last posted a month ago would otherwise follow to an empty Feed, as if nothing happened (D-new-feed-welcome). */
+ *  that last posted a month ago would otherwise follow to an empty Feed, as if nothing happened (D391). */
 const WELCOME = 5;
 /** The posts of `feed` the Feed lists: the last two weeks', and a new follow's newest few. A post dated ahead is
  *  never one of the few: the window's `ahead` keeps it, and counted here it would take a place and then stay hidden. */

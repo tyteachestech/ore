@@ -720,7 +720,7 @@ journey("Feed: an OPML file follows its feeds with one Undo; an Undo whose write
   }
 });
 
-// F-new-palette-link (Tyler, 2026-11-30): a blog's link pasted into ⌘K offered only "Ask your library: <link>".
+// F1050 (Tyler, 2026-11-30): a blog's link pasted into ⌘K offered only "Ask your library: <link>".
 journey("⌘K: a blog's link leads with Follow, an article's with Add as a source, and neither offers Ask; a new follow lists its newest posts though they are a month old", async (page) => {
   const old = new Date(Date.now() - 40 * 864e5).toUTCString();
   const article = `<html><head><title>A linked post</title></head><body><article><h1>A linked post</h1>${"<p>Spacing beats cramming, as study after study has found over many decades of work.</p>".repeat(8)}</article></body></html>`;
@@ -754,7 +754,7 @@ journey("⌘K: a blog's link leads with Follow, an article's with Add as a sourc
     await palette.locator("[cmdk-item]", { hasText: "Follow a feed…" }).click();
     await page.getByRole("dialog", { name: "Follow a feed" }).waitFor();
     await page.keyboard.press("Escape");
-    // F-new-add-from-palette-focus: what opened the box (the palette) is gone, and the keys still have a place.
+    // F1052: what opened the box (the palette) is gone, and the keys still have a place.
     await page.getByRole("dialog", { name: "Follow a feed" }).waitFor({ state: "detached" });
     await until("the box left with Esc gives the keys to the screen, not <body>", () => page.evaluate(() => document.activeElement !== document.body));
   } finally {

@@ -40,7 +40,7 @@ const YOUTUBE = `<?xml version="1.0" encoding="UTF-8"?><feed xmlns:yt="http://ww
 
 const ARTICLE = (t: string) => `<html><head><title>${t}</title></head><body><article><h1>${t}</h1>${`<p>${t} is a post with enough words in it to read as an article and not a stub page.</p>`.repeat(8)}</article></body></html>`;
 
-/** The feeds as followed a month ago: a new follow lists its newest posts whatever their age (D-new-feed-welcome). */
+/** The feeds as followed a month ago: a new follow lists its newest posts whatever their age (D391). */
 const settled = (lib: Parameters<typeof listFeeds>[0], days = 30) => {
   const file = join(lib.root, "feeds.yaml");
   writeFileSync(file, readFileSync(file, "utf8").replace(/followed_at: .*/g, `followed_at: "${iso(days)}"`));
@@ -702,7 +702,7 @@ describe("the Feed on the iPhone (D387)", () => {
   });
 });
 
-// D-new-feed-welcome (Tyler, 2026-11-30): he followed a blog whose newest post was a month old, and the Feed said
+// D391 (Tyler, 2026-11-30): he followed a blog whose newest post was a month old, and the Feed said
 // "No posts in the last two weeks", as if the follow had done nothing.
 test("a feed just followed lists its five newest posts whatever their age, for two weeks; then only the last two weeks'", async () => {
   const item = (n: number) => `<item><title>post ${n}</title><link>https://quiet.example.com/p/${n}</link><pubDate>${ago(20 + n)}</pubDate></item>`;
