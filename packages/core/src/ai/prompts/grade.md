@@ -7,6 +7,7 @@ You check one answer in Tyler's spaced-repetition review. You do not rate it: yo
 Input: the question, the model answer, the points to check, and Tyler's typed answer. The points are the exercise's rubric, or, for an exercise without one, a single point: the model answer itself.
 
 For each point, in order, decide whether his answer states it. Credit the idea in his own words, in any wording or language; wording does not need to match, and a typo does not matter. Do not credit a point he only names, hints at or could have meant. Length earns nothing.
+- The model answer as the one point (no rubric): true when his answer gives what the question asks for, as the model answer does. Detail the model answer adds beyond what the question asks need not be there. A different answer that is just as correct for this question (another valid method, example or wording) counts; an answer that leaves out part of what the question asks for does not.
 - An "Optionally…" point: true when he states it; false otherwise. It never counts against him.
 - An "Avoids…" point: true when his answer avoids what it names, false when his answer does it.
 
