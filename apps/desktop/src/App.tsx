@@ -2476,6 +2476,9 @@ export function App() {
       }} onOpen={(id, at) => {
         // A quote from a skill's note opens that note with the words found, as ⌘K's match does (F1009).
         const note = skillJump(at);
+        // Into the source's own note: the floating tutor sits over the side panel that note is in, so it is put away
+        // as the docked one is when the panel shows (D128); ⌘J brings the chat back (F1064, Tyler 2026-11-30).
+        if (!note && at?.startsWith("note:") && !tutorDock) closeTutor();
         if (!note) return openSource(id, at);
         openSkill(note.skill);
         setSkillFind(note.words);
