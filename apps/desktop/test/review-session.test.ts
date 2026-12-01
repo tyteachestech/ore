@@ -21,7 +21,7 @@ const tick = () => new Promise<void>((r) => setTimeout(r, 0));
 
 type Call = { args: string[]; land: (v?: unknown) => void; fail: (why: string) => void };
 /** A session on a fake library and a fake history. Commands in `slow` wait until the test lands or fails them. */
-async function open(o: { queue?: DueEntry[]; quick?: boolean; slow?: string[]; today?: Today; begin?: boolean; failReopen?: boolean; retired?: string[]; deleted?: string[]; dueNext?: string; shown?: unknown; enrich?: () => unknown } = {}) {
+async function open(o: { queue?: DueEntry[]; quick?: boolean; slow?: string[]; today?: Today; begin?: boolean; failReopen?: boolean; retired?: string[]; deleted?: string[]; dueNext?: string; shown?: unknown; enrich?: () => unknown; failEnd?: number } = {}) {
   const calls: string[] = [];
   const waiting: Call[] = [];
   const slow = new Set(o.slow ?? []);
@@ -40,6 +40,7 @@ async function open(o: { queue?: DueEntry[]; quick?: boolean; slow?: string[]; t
   };
   const run = ((...args: string[]) => {
     calls.push(args.join(" "));
+    if (args[0] === "session" && args[1] === "end" && (o.failEnd ?? 0) > 0) return o.failEnd!--, Promise.reject(new Error("Session disk unavailable"));
     if (o.failReopen && args[0] === "session" && args[1] === "reopen") return Promise.reject(new Error("reopen refused"));
     if (args[0] === "card" && args[1] === "show" && o.deleted?.includes(args[2]!)) return Promise.reject(new Error(`no card matches "${args[2]}"`));
     if (!slow.has(args[0]!)) return Promise.resolve(answer(args));
@@ -296,6 +297,22 @@ test("the last rating ends the session on the end screen, and ⌘Z there opens i
   await t.s.finish();
   expect(t.wrote("session end")).toHaveLength(2);
   expect(t.closed).toBe(1);
+});
+
+test("a session whose ending fails to save says his ratings are kept and offers Try again, which ends the same session (real-use round 13)", async () => {
+  const t = await open({ failEnd: 2 });
+  await t.rate("a");
+  await t.s.finish();
+  expect(t.said).toEqual(["error: Your ratings are saved, but this session’s end wasn’t: Session disk unavailable"]);
+  expect([t.closed, t.offered.length]).toEqual([1, 1]);
+  // Still failing: said again, with another Try again.
+  t.offered[0]!();
+  await tick();
+  expect([t.said.length, t.offered.length]).toEqual([2, 2]);
+  t.offered[1]!();
+  await tick();
+  expect(t.wrote("session end")).toEqual(["session end S1", "session end S1", "session end S1"]);
+  expect(t.said[2]).toBe("Session ended.");
 });
 
 test("Leave or Esc while a rating saves waits for the save, then ends the session once: the press is not lost (F1012)", async () => {

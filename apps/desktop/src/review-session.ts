@@ -521,12 +521,29 @@ export class ReviewSession<S> {
       this.end = { session: receipt, today, before: this.before, dig: await dig };
       this.changed();
     } catch (e) {
-      this.screen.notify(errorText(e), "error");
+      // The end itself wasn't written: his ratings and minutes are, and Try again ends this same session, so it
+      // is not left open with no receipt (real-use round 13). Review still closes: he asked to leave.
+      if (s.open) this.endFailed(s, e);
+      else this.screen.notify(errorText(e), "error");
       this.close();
     } finally {
       this.ending = false;
       this.setBusy(false);
     }
+  }
+
+  private endFailed(s: { id: string; open: boolean }, e: unknown): void {
+    const { run } = this, { notify } = this.screen;
+    const again = (): void =>
+      void run("session", "end", s.id).then(
+        () => {
+          s.open = false;
+          notify("Session ended.", "info", undefined, undefined, undefined, false, "session-end");
+        },
+        (e) => say(e),
+      );
+    const say = (e: unknown) => void notify(`Your ratings are saved, but this session’s end wasn’t: ${errorText(e)}`, "error", undefined, undefined, again, true, "session-end");
+    say(e);
   }
 
   /** Records his rating and moves on. A second press while it saves does nothing; one that fails to save says

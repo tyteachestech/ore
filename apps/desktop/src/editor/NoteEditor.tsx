@@ -965,10 +965,12 @@ function imagePaste(live: Live) {
             const srcs = c && c.noteArgs.join(" ") !== live.current.p.noteArgs.join(" ") ? c.images.filter((i) => html.includes(`"${i}"`)) : [];
             if (c && srcs.length && !view.state.selection.$from.parent.type.spec.code) {
               e.preventDefault();
-              // One that could not be copied keeps its link as copied, and onAttach says why.
-              void Promise.all(srcs.map(async (src) => [src, (await live.current.p.onAttach(`${c.dir}/${decodeURI(src)}`).catch(() => null)) ?? src] as const)).then((pairs) => {
+              // One that could not be copied stops the whole paste: left with its link as copied, it showed whatever
+              // picture this note already had under that file name (real-use round 13). The clipboard is still his.
+              void Promise.all(srcs.map(async (src) => [src, await live.current.p.onAttach(`${c.dir}/${decodeURI(src)}`).catch(() => null)] as const)).then((pairs) => {
                 if (view.isDestroyed) return;
-                landed = new Map(pairs);
+                if (pairs.some(([, to]) => !to)) return live.current.p.notify("Nothing was pasted: a picture in it couldn’t be copied. Paste again to retry.", "error");
+                landed = new Map(pairs.map(([src, to]) => [src, to ?? src]));
                 try {
                   view.pasteHTML(html);
                 } finally {

@@ -1893,12 +1893,22 @@ journey("note: a whole note copied into another brings its picture and its drawi
   await page.keyboard.press("ControlOrMeta+End");
   await page.keyboard.press("Enter");
   await until("the note has the caret", () => note.evaluate((e) => e.contains(document.activeElement) || e === document.activeElement));
-  await note.evaluate((el, c) => {
+  const paste = () => note.evaluate((el, c) => {
     const dt = new DataTransfer();
     dt.setData("text/plain", c.text);
     dt.setData("text/html", c.html);
     el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
   }, copied);
+  // A picture that can't be copied (the disk, offline): nothing is pasted, or its link would show this note's own
+  // picture of the same file name (real-use round 13). Pasted again, it goes in.
+  const before = await note.evaluate((el) => el.querySelectorAll("img").length);
+  await page.evaluate(() => ((window as unknown as { __ORE_FAIL: Record<string, string> }).__ORE_FAIL = { notes: "Attachment disk unavailable" }));
+  await paste();
+  await page.locator(".toast").filter({ hasText: "Nothing was pasted" }).waitFor({ timeout: 5000 });
+  await page.evaluate(() => ((window as unknown as { __ORE_FAIL: Record<string, string> }).__ORE_FAIL = {}));
+  if ((await note.evaluate((el) => el.querySelectorAll("img").length)) !== before) throw new Error("a paste whose picture could not be copied still went in");
+  await note.evaluate((el) => (el as HTMLElement).focus());
+  await paste();
   const drawn = page.locator('.note-editor .note-diagram[aria-label="Diagram round-eleven, click to edit"]');
   await until("the pasted drawing shows, not an empty one", async () => (await drawn.locator(".note-diagram-view > svg").count()) === 1, 8000);
   // Every picture the saved note links is a file beside it.
