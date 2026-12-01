@@ -1,0 +1,10 @@
+[
+  {
+    "path": "/lib/items/2026/checking-examples-before-remembering-them-01M8PK07JSEE943YA98ETRJDVV/doc.md",
+    "text": "\nid: 01M8PK07JSEE943YA98ETRJDVV\ntype: markdown\ntitle: Checking examples before remembering them\ncaptured_at: 2026-11-30T16:00:57.945Z\ntext_sha256: 0806affa70f6347cbfd500e5d6f0bd1be6812bf3a962c38be9c3d3ff8d655c62\nstatus: done\nfinished_at: 2026-12-02T16:03:45.777Z\nopened_at: 2026-12-03T16:01:10.520Z\nskills: []\ntopics: []\nrecall:\n  text: Grouping changes the result. Negation reverses the condition.\n  at: 2026-12-02T16:01:51.642Z\n"
+  },
+  {
+    "path": "/lib/items/2026/checking-examples-before-remembering-them-01M8PK07JSEE943YA98ETRJDVV/notes.md",
+    "text": "## Recall\n\nGrouping changes the result. Negation reverses the condition."
+  }
+]

@@ -1,0 +1,23 @@
+{
+  "day": 4,
+  "now": 1796313809742,
+  "args": [
+    "due",
+    "--skill=focus-attention",
+    "--limit=3"
+  ],
+  "value": [
+    {
+      "id": "01M8R2KJQAR5VAV5XKSJX37XPA",
+      "due": "2026-01-22T16:14:13.393Z"
+    },
+    {
+      "id": "01M8R2KJQXJ7MG7KHKBX9WVP48",
+      "due": "2026-04-03T06:54:14.118Z"
+    },
+    {
+      "id": "01M8R2KJQ5MEAFBFBQA3MYZ26Q",
+      "due": "2026-10-09T12:12:58.541Z"
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+[
+  [
+    "/lib/feeds.yaml",
+    {
+      "text": "feeds: []\n",
+      "mtime": 1796227358709
+    }
+  ],
+  [
+    "/lib/feeds/later.iphone.jsonl",
+    {
+      "text": "{\"url\":\"https://pocket2.example.org/post2.html\",\"at\":\"2026-12-02T16:02:37.523Z\",\"post\":{\"url\":\"https://pocket2.example.org/post2.html\",\"title\":\"Walking recall 2\",\"published\":\"2026-12-01T07:00:00.000Z\",\"feed\":\"https://pocket2.example.org/feed.xml\",\"feed_title\":\"Pocket learning\"}}\n",
+      "mtime": 1796227357524
+    }
+  ],
+  [
+    "/lib/items/2026/walking-recall-01M8VQTK7RB2KFCZT44XMN8D0F/annotations.iphone.jsonl",
+    {
+      "text": "{\"id\":\"01M8VQTTH4S9JJ2D3QRDXKSY1Y\",\"rev\":1,\"item\":\"01M8VQTK7RB2KFCZT44XMN8D0F\",\"ts\":\"2026-12-02T16:01:35.780Z\",\"intent\":\"keep\",\"exact\":\"Retrieval is an attempt to recall an idea before reading its answer. On my walk I try to explain one idea from memory, compare it with the source and correct any missing detail.\",\"prefix\":\"\",\"suffix\":\"\\n\\n## Make the attempt\\n\\nA familia\",\"start\":0,\"end\":177,\"status\":\"open\"}\n{\"id\":\"01M8VQTTH4S9JJ2D3QRDXKSY1Y\",\"rev\":2,\"item\":\"01M8VQTK7RB2KFCZT44XMN8D0F\",\"ts\":\"2026-12-02T16:01:41.905Z\",\"intent\":\"card\",\"exact\":\"Retrieval is an attempt to recall an idea before reading its answer. On my walk I try to explain one idea from memory, compare it with the source and correct any missing detail.\",\"prefix\":\"\",\"suffix\":\"\\n\\n## Make the attempt\\n\\nA familia\",\"start\":0,\"end\":177,\"status\":\"open\"}\n",
+      "mtime": 1796227301905
+    }
+  ],
+  [
+    "/lib/skills/habits/notes.md",
+    {
+      "text": "## A walk gives me a regular place to practise recall.Week 1\n\n/\n\nKept the morning walk most days; missed it when the day started late.\n\n## Week 2\n\nKept the morning walk most days; missed it when the day started late.\n\n## Week 3\n\nKept the morning walk most days; missed it when the day started late.\n\n## Week 4\n\nKept the morning walk most days; missed it when the day started late.\n\n## Week 5\n\nKept the morning walk most days; missed it when the day started late.\n\n## Week 6\n\nKept the morning walk most days; missed it when the day started late.\n\n## Week 7\n\nKept the morning walk most days; missed it when the day started late.\n\n## Week 8\n\nKept the morning walk most days; missed it when the day started late.\n\n## Week 9\n\nKept the morning walk most days; missed it when the day started late.\n\n## Week 10\n\nKept the morning walk most days; missed it when the day started late.\n\n## Week 11\n\nKept the morning walk most days; missed it when the day started late.\n\n## Week 12\n\nKept the morning walk most days; missed it when the day started late.\n\n## Week 13\n\nKept the morning walk most days; missed it when the day started late.\n\n## Week 14\n\nKept the morning walk most days; missed it when the day started late.\n\n## What worked\n\nStacking the walk onto the first coffee made it stick.\n",
+      "mtime": 1796227479459
+    }
+  ]
+]

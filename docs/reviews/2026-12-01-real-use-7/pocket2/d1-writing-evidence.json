@@ -1,0 +1,16 @@
+[
+  [
+    "/lib/items/2026/learning-on-a-walk-01M8S5KGHP5XNMNT4XBZPKVQS1/annotations.iphone.jsonl",
+    {
+      "text": "{\"id\":\"01M8S5ND9SMM5GTF7B849604M2\",\"rev\":1,\"item\":\"01M8S5KGHP5XNMNT4XBZPKVQS1\",\"ts\":\"2026-12-01T16:05:35.162Z\",\"intent\":\"keep\",\"exact\":\"Retrieval means trying to produce an answer before looking. This attempt shows what you can recall and what needs another look. In chapter 1, I practise recalling yesterday's idea while walking.\\n\\nSpacing means returning to the idea after time has passed. A short effort today can be more useful than another long reread. I use a concrete example, then compare it with the original explanation.\",\"prefix\":\"ter](#chapter-8)\\n\\n## Chapter 1\\n\\n\",\"suffix\":\"\\n\\nThe coffee cue starts the rout\",\"start\":76,\"end\":469,\"status\":\"open\"}\n{\"id\":\"01M8S5ND9SMM5GTF7B849604M2\",\"rev\":2,\"item\":\"01M8S5KGHP5XNMNT4XBZPKVQS1\",\"ts\":\"2026-12-01T16:05:41.394Z\",\"intent\":\"question\",\"exact\":\"Retrieval means trying to produce an answer before looking. This attempt shows what you can recall and what needs another look. In chapter 1, I practise recalling yesterday's idea while walking.\\n\\nSpacing means returning to the idea after time has passed. A short effort today can be more useful than another long reread. I use a concrete example, then compare it with the original explanation.\",\"prefix\":\"ter](#chapter-8)\\n\\n## Chapter 1\\n\\n\",\"suffix\":\"\\n\\nThe coffee cue starts the rout\",\"start\":76,\"end\":469,\"status\":\"open\"}\n{\"id\":\"01M8S5ND9SMM5GTF7B849604M2\",\"rev\":3,\"item\":\"01M8S5KGHP5XNMNT4XBZPKVQS1\",\"ts\":\"2026-12-01T16:05:41.445Z\",\"intent\":\"card\",\"exact\":\"Retrieval means trying to produce an answer before looking. This attempt shows what you can recall and what needs another look. In chapter 1, I practise recalling yesterday's idea while walking.\\n\\nSpacing means returning to the idea after time has passed. A short effort today can be more useful than another long reread. I use a concrete example, then compare it with the original explanation.\",\"prefix\":\"ter](#chapter-8)\\n\\n## Chapter 1\\n\\n\",\"suffix\":\"\\n\\nThe coffee cue starts the rout\",\"start\":76,\"end\":469,\"status\":\"open\"}\n{\"id\":\"01M8S5ND9SMM5GTF7B849604M2\",\"rev\":4,\"item\":\"01M8S5KGHP5XNMNT4XBZPKVQS1\",\"ts\":\"2026-12-01T16:05:48.139Z\",\"intent\":\"card\",\"exact\":\"Retrieval means trying to produce an answer before looking. This attempt shows what you can recall and what needs another look. In chapter 1, I practise recalling yesterday's idea while walking.\\n\\nSpacing means returning to the idea after time has passed. A short effort today can be more useful than another long reread. I use a concrete example, then compare it with the original explanation.\",\"prefix\":\"ter](#chapter-8)\\n\\n## Chapter 1\\n\\n\",\"suffix\":\"\\n\\nThe coffee cue starts the rout\",\"start\":76,\"end\":469,\"note\":\"Before opening the answer, I will try to explain the idea on my walk.\",\"status\":\"open\"}\n",
+      "mtime": 1796141148139
+    }
+  ],
+  [
+    "/lib/items/2026/learning-on-a-walk-01M8S5KGHP5XNMNT4XBZPKVQS1/notes.md",
+    {
+      "text": "My walk starts with one question. I compare my answer after trying, and stop without chasing a backlog.",
+      "mtime": 1796141160083
+    }
+  ]
+]

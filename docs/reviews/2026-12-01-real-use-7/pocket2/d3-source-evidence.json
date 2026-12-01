@@ -1,0 +1,30 @@
+[
+  [
+    "/lib/inbox/01M8YA5M6YB1M0146WV6KV34WD.link.json",
+    {
+      "text": "{\n  \"id\": \"01M8YA5M6YB1M0146WV6KV34WD\",\n  \"url\": \"https://pocket2.example.org/offline.html\",\n  \"skills\": [],\n  \"added\": \"2026-12-03T16:00:32.990Z\",\n  \"device\": \"iphone\",\n  \"error\": \"Couldn’t reach pocket2.example.org. Check your connection and try again.\"\n}\n",
+      "mtime": 1796313717268
+    }
+  ],
+  [
+    "/lib/items/2026/day-three-recall-01M8YA86HY9C6QQFFCJ5GBPA66/doc.md",
+    {
+      "text": "---\nid: 01M8YA86HY9C6QQFFCJ5GBPA66\ntype: markdown\ntitle: Day three recall\ncaptured_at: 2026-12-03T16:01:57.310Z\ntext_sha256: 03ffdc908543664262ad4ce7571a70c9bbbbdc9f9762a88c571f9b5f3da238e8\nstatus: done\nfinished_at: 2026-12-03T16:02:20.247Z\nopened_at: 2026-12-03T16:01:57.336Z\nskills: []\ntopics: []\nrecall:\n  text: Try recalling before opening the answer. Then compare and repair what was missing.\n  at: 2026-12-03T16:02:14.841Z\n---\n# Day three recall\n\nRetrieval comes before reading the answer. The comparison corrects an incomplete memory.\n",
+      "mtime": 1796313740250
+    }
+  ],
+  [
+    "/lib/items/2026/day-three-recall-01M8YA86HY9C6QQFFCJ5GBPA66/notes.md",
+    {
+      "text": "## Recall\n\nTry recalling before opening the answer. Then compare and repair what was missing.",
+      "mtime": 1796313734851
+    }
+  ],
+  [
+    "/lib/items/2026/walking-recall-01M8YA86HQK5TTEPJTX73NVPC0/doc.md",
+    {
+      "text": "---\nid: 01M8YA86HQK5TTEPJTX73NVPC0\ntype: article\ntitle: Walking recall\nurl: https://pocket2.example.org/post3.html\nauthor: Pocket learner\ncaptured_at: 2026-12-03T16:01:57.303Z\ntext_sha256: 7f05cc589bea335616e82d47325f871300eaddb685bc3bcf01fabffade448a3c\nstatus: inbox\nskills: []\ntopics: []\n---\nRetrieval is an attempt to recall an idea before reading its answer. On my walk I try to explain one idea from memory, compare it with the source and correct any missing detail.\n\n## Make the attempt\n\nA familiar paragraph can be easy to read without being easy to remember. Closing it before answering separates those skills. The next session begins with another attempt, not with a punishment for a missed day.\n",
+      "mtime": 1796313717309
+    }
+  ]
+]

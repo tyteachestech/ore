@@ -1,0 +1,23 @@
+# Regress friction log
+
+- Day 1: Step 3 Review: why/RAG follow-up took 20,147 ms (bridge); visible waiting dots, answer used another named source. Initial 248 ms timing was submit-only, not completion.
+- Day 1: Step 6 Read: all four illustrations loaded; floating and docked note citations reveal cobalt heron note; Cmd+J restores chat.
+- Day 1: Step 6 notes: twice Cmd+V while a new drawing opened (injected 1500 ms). Opening label visible; raw clipboard absent from note.
+- Day 2: Step 3 Review: typed v = x + y * z for v = (x + y) * z; Check suggested Good in 45 ms. Lost grouping changes the result.
+- Day 2: Step 3 Review: grouped-equation false Good reproduced after reload with no spaces and trailing full stop. Repeat completion timing invalid because confidence selection completed a queued check.
+- Day 2: Step 3 Review: adding ! negation to if (ready) run(); also suggested Good; this reverses the condition.
+- Day 2: Step 3 Review: own-note question took 10,808 ms; correctly returned Sunburst/Rose and Thursday 09:20 from saved note.
+- Day 2: Step 6 reading Feed: 4316 ms first load including injected 3 s, Opening shown. Both retries showed Trying again. Kept sqlite-utils post displays Nov 29.
+- Day 3: Step 6 Read: GPS explainer has explicit interactive-figure warnings instead of silent omissions.
+- Day 3: Step 6 Read: removed-highlight citation explained that the highlight was removed on both presses, including after first toast expired. Tutor retrieval of the highlight note took 10,325 ms.
+- Day 4: Step 3 Review: original F1063 operators hold: division gets one more try, addition gets no suggested rating; times sign, spacing, case and trailing full stop accepted (Hard on second attempt). Restored source exercise, chose Again.
+- Day 4: Step 5 Close: days 3 and 4 settled end screens still show an empty ring and 0 min for positive saved review time; Home says <1. Matches already-listed F-new-end-under-a-minute; served-build recurrence, not a new row.
+- Day 4: Step 6 Finish: key-point preparation took 26,307 ms and the real answer check took 16,943 ms (bridge); feedback arrived with editable marks.
+- Day 1: Phone Step 6: Light footnote, Sections, return chip, source menu and Find were readable. One-tap actions worked.
+- Day 2: Phone Step 3: if (!ready) run(); for if (ready) run(); suggests Good too, without AI. Same meaning-reversal as Mac.
+- Day 3: Phone Step 6: source Finish saved recall without AI grading; no invented feedback was shown.
+- Day 1: Step 6 Read/add: chart capture took 2,303 ms; tutor source-note call took 8,711 ms before its final reply paint. Follow completed in 859 ms. These are measured waits, with feedback, not additional defects.
+- Day 1: Phone Step 2 Open: Home usable in 1,266 ms; later records confirm the first chosen rating persisted.
+- Day 4: Step 6 Read: chart Reimport completed in 816 ms and retained all four illustrations. Feed post date and notes still present.
+- Day 4: Phone Step 6 return: finished sample has no exercises; Review this source explicitly says AI runs on Mac and drafts after Finish. Blog Search leads Follow; article Search leads Add.
+- Day 4: Audit/close: Mac credited review milliseconds 70,208 / 28,728 / 248 / 45,760 across the four days; phone 597 / 27,151 / 233 / 151. One chosen Again per device per day; no false Good accepted. Both owned pages and contexts closed.

@@ -1,0 +1,55 @@
+{
+  "at": "d1-review",
+  "reviews": [
+    {
+      "ts": "2026-11-30T16:01:53.054Z",
+      "card": "01M8R2KJQ25PJXY6PY03TV8T1V",
+      "session": "01M8PJZRB8W5A6QWMN3BMNWA8P",
+      "confidence": 1,
+      "rating": 1,
+      "elapsed_ms": 70208,
+      "state_before": {
+        "due": "2026-02-18T10:49:27.482Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 2,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-02-16T10:49:27.482Z"
+      },
+      "state_after": {
+        "due": "2026-12-01T16:01:53.054Z",
+        "stability": 1.24111113,
+        "difficulty": 7.39450274,
+        "elapsed_days": 287,
+        "scheduled_days": 1,
+        "reps": 2,
+        "lapses": 1,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-11-30T16:01:53.054Z"
+      }
+    }
+  ],
+  "sessions": [
+    {
+      "type": "start",
+      "id": "01M8PJZRB8W5A6QWMN3BMNWA8P",
+      "ts": "2026-11-30T16:00:42.344Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8PJZRB8W5A6QWMN3BMNWA8P",
+      "ts": "2026-11-30T16:01:53.188Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    }
+  ],
+  "totalReviews": 1217,
+  "totalSessions": 2
+}

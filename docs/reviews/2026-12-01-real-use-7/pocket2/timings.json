@@ -1,0 +1,127 @@
+[
+  {
+    "day": 1,
+    "label": "Open day 1",
+    "ms": 1147
+  },
+  {
+    "day": 1,
+    "label": "Typed Fact check without AI",
+    "ms": 62
+  },
+  {
+    "day": 1,
+    "label": "Later",
+    "ms": 63
+  },
+  {
+    "day": 1,
+    "label": "Again to next exercise",
+    "ms": 60
+  },
+  {
+    "day": 1,
+    "label": "Wrong Fact check",
+    "ms": 81
+  },
+  {
+    "day": 1,
+    "label": "Short Fact wrong check",
+    "ms": 34
+  },
+  {
+    "day": 1,
+    "label": "External link fallback",
+    "ms": 877
+  },
+  {
+    "day": 1,
+    "label": "Paste long reading source",
+    "ms": 526
+  },
+  {
+    "day": 1,
+    "label": "Outline chapter 8",
+    "ms": 18
+  },
+  {
+    "day": 2,
+    "label": "Open day 2",
+    "ms": 731
+  },
+  {
+    "day": 2,
+    "label": "Follow controlled feed",
+    "ms": 68
+  },
+  {
+    "day": 2,
+    "label": "Open feed post",
+    "ms": 149
+  },
+  {
+    "day": 2,
+    "label": "Search saved feed article",
+    "ms": 35
+  },
+  {
+    "day": 3,
+    "label": "Open day 3",
+    "ms": 762
+  },
+  {
+    "day": 3,
+    "label": "Mid-add network failure feedback",
+    "ms": 38
+  },
+  {
+    "day": 3,
+    "label": "Mid-feed network failure feedback",
+    "ms": 9
+  },
+  {
+    "day": 3,
+    "label": "Follow retry after reconnect",
+    "ms": 104
+  },
+  {
+    "day": 3,
+    "label": "Add controlled article link",
+    "ms": 381
+  },
+  {
+    "day": 3,
+    "label": "Finish recall without AI",
+    "ms": 78
+  },
+  {
+    "day": 3,
+    "label": "Empty source review explanation",
+    "ms": 458
+  },
+  {
+    "day": 4,
+    "label": "Open day 4",
+    "ms": 2537
+  },
+  {
+    "day": 4,
+    "label": "Controlled link to readable source",
+    "ms": 632
+  },
+  {
+    "day": 4,
+    "label": "Repeat mid-add failure feedback",
+    "ms": 30
+  },
+  {
+    "day": 4,
+    "label": "Repeat mid-feed failure feedback",
+    "ms": 4
+  },
+  {
+    "day": 4,
+    "label": "Repeat Follow retry",
+    "ms": 53
+  }
+]

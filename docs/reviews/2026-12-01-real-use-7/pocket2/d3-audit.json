@@ -1,0 +1,136 @@
+[
+  {
+    "path": "/lib/reviews/2026-12.iphone.jsonl",
+    "rows": [
+      {
+        "ts": "2026-12-03T16:00:16.594Z",
+        "card": "01M8R2A734KHGRD7Z3FTQ9HGHD",
+        "session": "01M8YA53WFAHFM00WHRSK0S22W",
+        "confidence": 1,
+        "rating": 2,
+        "elapsed_ms": 297,
+        "state_before": {
+          "due": "2026-12-03T05:47:48.209Z",
+          "stability": 2.3065,
+          "difficulty": 2.11810397,
+          "elapsed_days": 0,
+          "scheduled_days": 2,
+          "reps": 1,
+          "lapses": 0,
+          "learning_steps": 0,
+          "state": 2,
+          "last_review": "2026-12-01T05:47:48.209Z"
+        },
+        "state_after": {
+          "due": "2026-12-08T16:00:16.594Z",
+          "stability": 7.51332013,
+          "difficulty": 4.75285849,
+          "elapsed_days": 2,
+          "scheduled_days": 5,
+          "reps": 2,
+          "lapses": 0,
+          "learning_steps": 0,
+          "state": 2,
+          "last_review": "2026-12-03T16:00:16.594Z"
+        }
+      }
+    ]
+  },
+  {
+    "path": "/lib/sessions/2026-12.iphone.jsonl",
+    "rows": [
+      {
+        "type": "start",
+        "id": "01M8YA53WBSV2413NDYAFDR5YS",
+        "ts": "2026-12-03T16:00:16.267Z"
+      },
+      {
+        "type": "start",
+        "id": "01M8YA53WFAHFM00WHRSK0S22W",
+        "ts": "2026-12-03T16:00:16.271Z"
+      },
+      {
+        "type": "end",
+        "id": "01M8YA53WBSV2413NDYAFDR5YS",
+        "ts": "2026-12-03T16:00:16.273Z",
+        "reviews": 0,
+        "kept": 0,
+        "rescued": 0,
+        "cut": []
+      },
+      {
+        "type": "end",
+        "id": "01M8YA53WFAHFM00WHRSK0S22W",
+        "ts": "2026-12-03T16:00:16.658Z",
+        "reviews": 1,
+        "kept": 1,
+        "rescued": 0,
+        "cut": [],
+        "depth_days": 5,
+        "longest_days": 2,
+        "kept_skills": [
+          {
+            "skill": "ai",
+            "n": 1
+          }
+        ]
+      },
+      {
+        "type": "start",
+        "id": "01M8YA9AQ342XGZYCAHE5FY1A3",
+        "ts": "2026-12-03T16:02:34.339Z"
+      },
+      {
+        "type": "start",
+        "id": "01M8YA9AQ67JKTG44K8W5SM942",
+        "ts": "2026-12-03T16:02:34.342Z"
+      },
+      {
+        "type": "end",
+        "id": "01M8YA9AQ342XGZYCAHE5FY1A3",
+        "ts": "2026-12-03T16:02:34.344Z",
+        "reviews": 0,
+        "kept": 0,
+        "rescued": 0,
+        "cut": []
+      },
+      {
+        "type": "end",
+        "id": "01M8YA9AQ67JKTG44K8W5SM942",
+        "ts": "2026-12-03T16:02:34.363Z",
+        "reviews": 0,
+        "kept": 0,
+        "rescued": 0,
+        "cut": []
+      },
+      {
+        "type": "start",
+        "id": "01M8YAA1VNK0VR8DZ39FM2KF2G",
+        "ts": "2026-12-03T16:02:58.037Z"
+      },
+      {
+        "type": "start",
+        "id": "01M8YAA1VST0AF8MKX8XZN41GA",
+        "ts": "2026-12-03T16:02:58.041Z"
+      },
+      {
+        "type": "end",
+        "id": "01M8YAA1VNK0VR8DZ39FM2KF2G",
+        "ts": "2026-12-03T16:02:58.042Z",
+        "reviews": 0,
+        "kept": 0,
+        "rescued": 0,
+        "cut": []
+      },
+      {
+        "type": "end",
+        "id": "01M8YAA1VST0AF8MKX8XZN41GA",
+        "ts": "2026-12-03T16:02:58.059Z",
+        "reviews": 0,
+        "kept": 0,
+        "rescued": 0,
+        "cut": []
+      }
+    ]
+  }
+]
