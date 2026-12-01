@@ -769,11 +769,14 @@ export function PhoneApp() {
   useEffect(() => {
     const vv = window.visualViewport;
     if (!vv) return;
-    let full = innerHeight;
+    let full = innerHeight, wide = innerWidth;
     let kb = 0;
     const fit = () => {
       // Against the full screen: with some fields iOS also shrinks innerHeight, while fixed screens still
-      // lay out on the whole screen (portrait only, so its height doesn't change).
+      // lay out on the whole screen. The app is portrait only, so its height doesn't change; a browser window
+      // turned or resized is a new screen, measured afresh: its old height read as a keyboard 454 pt tall and
+      // Review collapsed to nothing (real-use round 7).
+      if (innerWidth !== wide) (wide = innerWidth), (full = innerHeight);
       full = Math.max(full, innerHeight);
       kb = Math.max(0, Math.round(full - vv.height));
       document.documentElement.style.setProperty("--keyboard", `${kb}px`);
