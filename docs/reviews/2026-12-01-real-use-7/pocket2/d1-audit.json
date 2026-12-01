@@ -1,0 +1,356 @@
+[
+  {
+    "path": "/lib/reviews/2026-12.iphone.jsonl",
+    "rows": [
+      {
+        "ts": "2026-12-01T16:01:30.353Z",
+        "card": "01M8R2A733KPMCCP32YRN8K52J",
+        "session": "01M8S5DE97P91HHPRJAR1NKJAA",
+        "confidence": 3,
+        "answer": "High-confidence errors are more likely to be corrected.",
+        "rating": 3,
+        "elapsed_ms": 16305,
+        "state_before": {
+          "due": "2026-11-26T05:47:48.200Z",
+          "stability": 3.19991987,
+          "difficulty": 9.10220451,
+          "elapsed_days": 1,
+          "scheduled_days": 3,
+          "reps": 8,
+          "lapses": 2,
+          "learning_steps": 0,
+          "state": 2,
+          "last_review": "2026-11-23T05:47:48.200Z"
+        },
+        "state_after": {
+          "due": "2026-12-07T16:01:30.353Z",
+          "stability": 8.02879957,
+          "difficulty": 9.08833067,
+          "elapsed_days": 8,
+          "scheduled_days": 6,
+          "reps": 9,
+          "lapses": 2,
+          "learning_steps": 0,
+          "state": 2,
+          "last_review": "2026-12-01T16:01:30.353Z"
+        }
+      },
+      {
+        "ts": "2026-12-01T16:01:49.371Z",
+        "card": "01M8R2A733KPMCCP32YRN8K52H",
+        "session": "01M8S5DE97P91HHPRJAR1NKJAA",
+        "confidence": 1,
+        "rating": 1,
+        "elapsed_ms": 6193,
+        "state_before": {
+          "due": "2026-11-26T05:47:48.199Z",
+          "stability": 2.3065,
+          "difficulty": 2.11810397,
+          "elapsed_days": 0,
+          "scheduled_days": 2,
+          "reps": 1,
+          "lapses": 0,
+          "learning_steps": 0,
+          "state": 2,
+          "last_review": "2026-11-24T05:47:48.199Z"
+        },
+        "state_after": {
+          "due": "2026-12-02T16:01:49.371Z",
+          "stability": 0.71785277,
+          "difficulty": 7.39450274,
+          "elapsed_days": 7,
+          "scheduled_days": 1,
+          "reps": 2,
+          "lapses": 1,
+          "learning_steps": 0,
+          "state": 2,
+          "last_review": "2026-12-01T16:01:49.371Z"
+        }
+      },
+      {
+        "ts": "2026-12-01T16:02:03.468Z",
+        "card": "01M8R2A733KPMCCP32YRN8K52G",
+        "session": "01M8S5DE97P91HHPRJAR1NKJAA",
+        "confidence": 1,
+        "answer": "5%",
+        "rating": 1,
+        "elapsed_ms": 14065,
+        "state_before": {
+          "due": "2026-11-27T05:47:48.196Z",
+          "stability": 2.3065,
+          "difficulty": 2.11810397,
+          "elapsed_days": 0,
+          "scheduled_days": 2,
+          "reps": 1,
+          "lapses": 0,
+          "learning_steps": 0,
+          "state": 2,
+          "last_review": "2026-11-25T05:47:48.196Z"
+        },
+        "state_after": {
+          "due": "2026-12-02T16:02:03.468Z",
+          "stability": 0.7012251,
+          "difficulty": 7.39450274,
+          "elapsed_days": 6,
+          "scheduled_days": 1,
+          "reps": 2,
+          "lapses": 1,
+          "learning_steps": 0,
+          "state": 2,
+          "last_review": "2026-12-01T16:02:03.468Z"
+        }
+      },
+      {
+        "ts": "2026-12-01T16:02:10.050Z",
+        "card": "01M8R2A734KHGRD7Z3FTQ9HGHF",
+        "session": "01M8S5DE97P91HHPRJAR1NKJAA",
+        "confidence": 3,
+        "answer": "Stability and difficulty",
+        "rating": 3,
+        "elapsed_ms": 6554,
+        "state_before": {
+          "due": "2026-12-01T16:02:10.050Z",
+          "stability": 0,
+          "difficulty": 0,
+          "elapsed_days": 0,
+          "scheduled_days": 0,
+          "reps": 0,
+          "lapses": 0,
+          "learning_steps": 0,
+          "state": 0
+        },
+        "state_after": {
+          "due": "2026-12-03T16:02:10.050Z",
+          "stability": 2.3065,
+          "difficulty": 2.11810397,
+          "elapsed_days": 0,
+          "scheduled_days": 2,
+          "reps": 1,
+          "lapses": 0,
+          "learning_steps": 0,
+          "state": 2,
+          "last_review": "2026-12-01T16:02:10.050Z"
+        },
+        "finishing": true
+      },
+      {
+        "ts": "2026-12-01T16:02:21.113Z",
+        "card": "01M8R2A734KHGRD7Z3FTQ9HGHE",
+        "session": "01M8S5DE97P91HHPRJAR1NKJAA",
+        "confidence": 2,
+        "answer": "Cause and effect between events",
+        "rating": 3,
+        "elapsed_ms": 11029,
+        "state_before": {
+          "due": "2026-12-01T16:02:21.113Z",
+          "stability": 0,
+          "difficulty": 0,
+          "elapsed_days": 0,
+          "scheduled_days": 0,
+          "reps": 0,
+          "lapses": 0,
+          "learning_steps": 0,
+          "state": 0
+        },
+        "state_after": {
+          "due": "2026-12-04T16:02:21.113Z",
+          "stability": 2.3065,
+          "difficulty": 2.11810397,
+          "elapsed_days": 0,
+          "scheduled_days": 3,
+          "reps": 1,
+          "lapses": 0,
+          "learning_steps": 0,
+          "state": 2,
+          "last_review": "2026-12-01T16:02:21.113Z"
+        },
+        "finishing": true
+      },
+      {
+        "ts": "2026-12-01T16:02:26.470Z",
+        "card": "01M8R2A733KPMCCP32YRN8K52H",
+        "session": "01M8S5DE97P91HHPRJAR1NKJAA",
+        "confidence": 2,
+        "answer": "Therefore",
+        "rating": 2,
+        "elapsed_ms": 5332,
+        "state_before": {
+          "due": "2026-12-02T16:01:49.371Z",
+          "stability": 0.71785277,
+          "difficulty": 7.39450274,
+          "elapsed_days": 7,
+          "scheduled_days": 1,
+          "reps": 2,
+          "lapses": 1,
+          "learning_steps": 0,
+          "state": 2,
+          "last_review": "2026-12-01T16:01:49.371Z"
+        },
+        "state_after": {
+          "due": "2026-12-02T16:02:26.470Z",
+          "stability": 0.71785277,
+          "difficulty": 8.25557787,
+          "elapsed_days": 0,
+          "scheduled_days": 1,
+          "reps": 3,
+          "lapses": 1,
+          "learning_steps": 0,
+          "state": 2,
+          "last_review": "2026-12-01T16:02:26.470Z"
+        }
+      },
+      {
+        "ts": "2026-12-01T16:02:32.317Z",
+        "card": "01M8R2A733KPMCCP32YRN8K52G",
+        "session": "01M8S5DE97P91HHPRJAR1NKJAA",
+        "confidence": 3,
+        "answer": "About 50% more than the rereading group.",
+        "rating": 3,
+        "elapsed_ms": 5821,
+        "state_before": {
+          "due": "2026-12-02T16:02:03.468Z",
+          "stability": 0.7012251,
+          "difficulty": 7.39450274,
+          "elapsed_days": 6,
+          "scheduled_days": 1,
+          "reps": 2,
+          "lapses": 1,
+          "learning_steps": 0,
+          "state": 2,
+          "last_review": "2026-12-01T16:02:03.468Z"
+        },
+        "state_after": {
+          "due": "2026-12-03T16:02:32.317Z",
+          "stability": 0.75420114,
+          "difficulty": 7.38233661,
+          "elapsed_days": 0,
+          "scheduled_days": 2,
+          "reps": 3,
+          "lapses": 1,
+          "learning_steps": 0,
+          "state": 2,
+          "last_review": "2026-12-01T16:02:32.317Z"
+        }
+      },
+      {
+        "ts": "2026-12-01T16:02:57.523Z",
+        "card": "01M8R2A73NMPCEWNFWW0YS82JX",
+        "session": "01M8S5DE97P91HHPRJAR1NKJAA",
+        "confidence": 2,
+        "answer": "Because",
+        "rating": 2,
+        "elapsed_ms": 25186,
+        "state_before": {
+          "due": "2026-12-01T16:02:57.523Z",
+          "stability": 0,
+          "difficulty": 0,
+          "elapsed_days": 0,
+          "scheduled_days": 0,
+          "reps": 0,
+          "lapses": 0,
+          "learning_steps": 0,
+          "state": 0
+        },
+        "state_after": {
+          "due": "2026-12-03T16:02:57.523Z",
+          "stability": 1.2931,
+          "difficulty": 5.11217071,
+          "elapsed_days": 0,
+          "scheduled_days": 2,
+          "reps": 1,
+          "lapses": 0,
+          "learning_steps": 0,
+          "state": 2,
+          "last_review": "2026-12-01T16:02:57.523Z"
+        },
+        "finishing": true,
+        "retried": true
+      },
+      {
+        "ts": "2026-12-01T16:03:03.733Z",
+        "card": "01M8R2A733KPMCCP32YRN8K52K",
+        "session": "01M8S5DE97P91HHPRJAR1NKJAA",
+        "confidence": 3,
+        "answer": "An agent chooses its own steps and tools, whereas a workflow follows code-defined steps.",
+        "rating": 3,
+        "elapsed_ms": 6190,
+        "state_before": {
+          "due": "2026-11-24T05:47:48.201Z",
+          "stability": 2.3065,
+          "difficulty": 2.11810397,
+          "elapsed_days": 0,
+          "scheduled_days": 2,
+          "reps": 1,
+          "lapses": 0,
+          "learning_steps": 0,
+          "state": 2,
+          "last_review": "2026-11-22T05:47:48.201Z"
+        },
+        "state_after": {
+          "due": "2026-12-19T16:03:03.733Z",
+          "stability": 23.9930422,
+          "difficulty": 2.11121424,
+          "elapsed_days": 9,
+          "scheduled_days": 18,
+          "reps": 2,
+          "lapses": 0,
+          "learning_steps": 0,
+          "state": 2,
+          "last_review": "2026-12-01T16:03:03.733Z"
+        }
+      }
+    ]
+  },
+  {
+    "path": "/lib/sessions/2026-12.iphone.jsonl",
+    "rows": [
+      {
+        "type": "start",
+        "id": "01M8S5DE931KWXVMB848NZ5D5J",
+        "ts": "2026-12-01T16:01:14.019Z"
+      },
+      {
+        "type": "start",
+        "id": "01M8S5DE97P91HHPRJAR1NKJAA",
+        "ts": "2026-12-01T16:01:14.023Z"
+      },
+      {
+        "type": "end",
+        "id": "01M8S5DE931KWXVMB848NZ5D5J",
+        "ts": "2026-12-01T16:01:14.024Z",
+        "reviews": 0,
+        "kept": 0,
+        "rescued": 0,
+        "cut": []
+      },
+      {
+        "type": "end",
+        "id": "01M8S5DE97P91HHPRJAR1NKJAA",
+        "ts": "2026-12-01T16:03:03.754Z",
+        "reviews": 9,
+        "kept": 5,
+        "rescued": 2,
+        "cut": [
+          "ai"
+        ],
+        "depth_days": 32,
+        "longest_days": 9,
+        "kept_skills": [
+          {
+            "skill": "storytelling-writing",
+            "n": 2
+          },
+          {
+            "skill": "learning",
+            "n": 2
+          },
+          {
+            "skill": "ai",
+            "n": 1
+          }
+        ],
+        "caught_up": true
+      }
+    ]
+  }
+]

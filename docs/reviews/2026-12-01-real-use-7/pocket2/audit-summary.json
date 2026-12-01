@@ -1,0 +1,228 @@
+{
+  "seed": {
+    "cardFiles": 8
+  },
+  "days": [
+    {
+      "day": 1,
+      "ratings": 9,
+      "creditedMs": 96675,
+      "newExercises": 3,
+      "receipts": [
+        {
+          "type": "end",
+          "id": "01M8S5DE97P91HHPRJAR1NKJAA",
+          "ts": "2026-12-01T16:03:03.754Z",
+          "reviews": 9,
+          "kept": 5,
+          "rescued": 2,
+          "cut": [
+            "ai"
+          ],
+          "depth_days": 32,
+          "longest_days": 9,
+          "kept_skills": [
+            {
+              "skill": "storytelling-writing",
+              "n": 2
+            },
+            {
+              "skill": "learning",
+              "n": 2
+            },
+            {
+              "skill": "ai",
+              "n": 1
+            }
+          ],
+          "caught_up": true
+        }
+      ],
+      "ratingsAndDue": [
+        {
+          "card": "01M8R2A733KPMCCP32YRN8K52J",
+          "ts": "2026-12-01T16:01:30.353Z",
+          "rating": 3,
+          "elapsed_ms": 16305,
+          "finishing": false,
+          "retried": false,
+          "priorDue": "2026-11-26T05:47:48.200Z",
+          "nextDue": "2026-12-07T16:01:30.353Z",
+          "repeatInSession": false
+        },
+        {
+          "card": "01M8R2A733KPMCCP32YRN8K52H",
+          "ts": "2026-12-01T16:01:49.371Z",
+          "rating": 1,
+          "elapsed_ms": 6193,
+          "finishing": false,
+          "retried": false,
+          "priorDue": "2026-11-26T05:47:48.199Z",
+          "nextDue": "2026-12-02T16:01:49.371Z",
+          "repeatInSession": false
+        },
+        {
+          "card": "01M8R2A733KPMCCP32YRN8K52G",
+          "ts": "2026-12-01T16:02:03.468Z",
+          "rating": 1,
+          "elapsed_ms": 14065,
+          "finishing": false,
+          "retried": false,
+          "priorDue": "2026-11-27T05:47:48.196Z",
+          "nextDue": "2026-12-02T16:02:03.468Z",
+          "repeatInSession": false
+        },
+        {
+          "card": "01M8R2A734KHGRD7Z3FTQ9HGHF",
+          "ts": "2026-12-01T16:02:10.050Z",
+          "rating": 3,
+          "elapsed_ms": 6554,
+          "finishing": true,
+          "retried": false,
+          "priorDue": "2026-12-01T16:02:10.050Z",
+          "nextDue": "2026-12-03T16:02:10.050Z",
+          "repeatInSession": false
+        },
+        {
+          "card": "01M8R2A734KHGRD7Z3FTQ9HGHE",
+          "ts": "2026-12-01T16:02:21.113Z",
+          "rating": 3,
+          "elapsed_ms": 11029,
+          "finishing": true,
+          "retried": false,
+          "priorDue": "2026-12-01T16:02:21.113Z",
+          "nextDue": "2026-12-04T16:02:21.113Z",
+          "repeatInSession": false
+        },
+        {
+          "card": "01M8R2A733KPMCCP32YRN8K52H",
+          "ts": "2026-12-01T16:02:26.470Z",
+          "rating": 2,
+          "elapsed_ms": 5332,
+          "finishing": false,
+          "retried": false,
+          "priorDue": "2026-12-02T16:01:49.371Z",
+          "nextDue": "2026-12-02T16:02:26.470Z",
+          "repeatInSession": true
+        },
+        {
+          "card": "01M8R2A733KPMCCP32YRN8K52G",
+          "ts": "2026-12-01T16:02:32.317Z",
+          "rating": 3,
+          "elapsed_ms": 5821,
+          "finishing": false,
+          "retried": false,
+          "priorDue": "2026-12-02T16:02:03.468Z",
+          "nextDue": "2026-12-03T16:02:32.317Z",
+          "repeatInSession": true
+        },
+        {
+          "card": "01M8R2A73NMPCEWNFWW0YS82JX",
+          "ts": "2026-12-01T16:02:57.523Z",
+          "rating": 2,
+          "elapsed_ms": 25186,
+          "finishing": true,
+          "retried": true,
+          "priorDue": "2026-12-01T16:02:57.523Z",
+          "nextDue": "2026-12-03T16:02:57.523Z",
+          "repeatInSession": false
+        },
+        {
+          "card": "01M8R2A733KPMCCP32YRN8K52K",
+          "ts": "2026-12-01T16:03:03.733Z",
+          "rating": 3,
+          "elapsed_ms": 6190,
+          "finishing": false,
+          "retried": false,
+          "priorDue": "2026-11-24T05:47:48.201Z",
+          "nextDue": "2026-12-19T16:03:03.733Z",
+          "repeatInSession": false
+        }
+      ]
+    },
+    {
+      "day": 2,
+      "ratings": 0,
+      "creditedMs": 0,
+      "newExercises": 0,
+      "receipts": [],
+      "ratingsAndDue": []
+    },
+    {
+      "day": 3,
+      "ratings": 1,
+      "creditedMs": 297,
+      "newExercises": 0,
+      "receipts": [
+        {
+          "type": "end",
+          "id": "01M8YA53WFAHFM00WHRSK0S22W",
+          "ts": "2026-12-03T16:00:16.658Z",
+          "reviews": 1,
+          "kept": 1,
+          "rescued": 0,
+          "cut": [],
+          "depth_days": 5,
+          "longest_days": 2,
+          "kept_skills": [
+            {
+              "skill": "ai",
+              "n": 1
+            }
+          ]
+        }
+      ],
+      "ratingsAndDue": [
+        {
+          "card": "01M8R2A734KHGRD7Z3FTQ9HGHD",
+          "ts": "2026-12-03T16:00:16.594Z",
+          "rating": 2,
+          "elapsed_ms": 297,
+          "finishing": false,
+          "retried": false,
+          "priorDue": "2026-12-03T05:47:48.209Z",
+          "nextDue": "2026-12-08T16:00:16.594Z",
+          "repeatInSession": false
+        }
+      ]
+    },
+    {
+      "day": 4,
+      "ratings": 1,
+      "creditedMs": 316,
+      "newExercises": 0,
+      "receipts": [
+        {
+          "type": "end",
+          "id": "01M90WJ1VGVP6K6MBHJH4AY1KX",
+          "ts": "2026-12-04T16:00:23.817Z",
+          "reviews": 1,
+          "kept": 1,
+          "rescued": 0,
+          "cut": [],
+          "depth_days": 12,
+          "longest_days": 3,
+          "kept_skills": [
+            {
+              "skill": "ai",
+              "n": 1
+            }
+          ]
+        }
+      ],
+      "ratingsAndDue": [
+        {
+          "card": "01M8R2A734KHGRD7Z3FTQ9HGHD",
+          "ts": "2026-12-04T16:00:23.753Z",
+          "rating": 3,
+          "elapsed_ms": 316,
+          "finishing": false,
+          "retried": false,
+          "priorDue": "2026-12-03T05:47:48.209Z",
+          "nextDue": "2026-12-14T16:00:23.753Z",
+          "repeatInSession": false
+        }
+      ]
+    }
+  ]
+}
