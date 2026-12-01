@@ -14,7 +14,7 @@ import { Hint } from "./Hint";
 import { inTextField, is, keepKeysIn, label, useKeymap } from "./keys";
 import { MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { change } from "./change";
-import { arrangeFeeds, screenFeedsIo, feedGroups, feedIsStale, FEED_VIEWS as VIEWS, markFeedLater, markFeedRead, moveFeed, postDay as when, muteFeedWord, shownPosts, unfollowFeed, type FeedData, type FeedInfo, type FeedPost, type FeedShow as Show, type FeedViewId as View } from "./feed-actions";
+import { arrangeFeeds, feedReads, screenFeedsIo, feedGroups, feedIsStale, FEED_VIEWS as VIEWS, markFeedLater, markFeedRead, moveFeed, postDay as when, muteFeedWord, shownPosts, unfollowFeed, type FeedData, type FeedInfo, type FeedPost, type FeedShow as Show, type FeedViewId as View } from "./feed-actions";
 import { ore, opt, type Skill } from "./ore";
 import { SkillChips, SkillPicker, unfile } from "./Skills";
 import { errorText, load, save, singleFlight, typedLast, useLibraryChanges, type Notify } from "./util";
@@ -93,9 +93,10 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
   const awaitLinesNow = useRef(() => {});
   /** Try again was pressed and its read is out: the button says so (the old error stayed, as if nothing was pressed). */
   const [trying, setTrying] = useState(false);
+  const reads = useRef(feedReads()).current;
   const read = useCallback(async () => {
     try {
-      const d = await ore<FeedData>("feed");
+      const d = await reads.read(() => ore<FeedData>("feed"));
       setData(d);
       setLoadError(null);
       // A run started by a follow, an import or the app's own check every few hours is writing the lines.
@@ -133,7 +134,7 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
     singleFlight(async () => {
       setChecking(true);
       try {
-        const d = await ore<FeedData>("feed", "--refresh");
+        const d = await reads.read((again) => ore<FeedData>("feed", ...(again ? [] : ["--refresh"])));
         setData(d);
         if (d.teaching) awaitLines();
       } catch (e) {
@@ -185,15 +186,15 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
   /** Marks one post, or a pick of them at once with one Undo (F9). One write for the whole pick. */
   const setRead = (post: FeedPost | FeedPost[], on: boolean) => markFeedRead(post, on, {
     notify,
-    run: ore,
-    show: (update) => setData((d) => d && { ...d, posts: update(d.posts) }),
+    run: reads.run(ore),
+    show: (update) => (reads.marked(), setData((d) => d && { ...d, posts: update(d.posts) })),
   });
 
   /** Puts one post, or a pick of them, on Later, or takes them off, with one Undo. */
   const setLater = (post: FeedPost | FeedPost[], on: boolean) => markFeedLater(post, on, {
     notify,
-    run: ore,
-    show: (update) => setData((d) => d && { ...d, posts: update(d.posts) }),
+    run: reads.run(ore),
+    show: (update) => (reads.marked(), setData((d) => d && { ...d, posts: update(d.posts) })),
   });
 
   // The feeds' own changes are written once for the Mac and the iPhone (feed-actions.ts).
