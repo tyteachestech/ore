@@ -1,0 +1,14 @@
+{
+  "/lib/feeds.yaml": {
+    "text": "feeds:\n  - url: https://simonwillison.net/atom/everything/\n    title: Simon Willison's Weblog\n    site: http://simonwillison.net/\n    skills: []\n    followed_at: 2026-12-03T16:01:00.187Z\n  - url: https://jvns.ca/atom.xml\n    title: Julia Evans\n    site: https://jvns.ca/\n    skills: []\n    followed_at: 2026-12-03T16:02:05.808Z\n  - url: https://www.oneusefulthing.org/feed\n    title: One Useful Thing\n    site: https://www.oneusefulthing.org/\n    skills: []\n    followed_at: 2026-12-03T16:02:07.545Z\n  - url: https://changelog.com/podcast/feed\n    title: \"The Changelog: Software Development, Open Source\"\n    site: https://changelog.com/podcast\n    skills: []\n    followed_at: 2026-12-03T16:02:23.796Z\n",
+    "mtime": 1796313743799
+  },
+  "/lib/feeds/later.iphone.jsonl": {
+    "text": "{\"url\":\"https://www.oneusefulthing.org/p/the-organizational-ai-gap\",\"at\":\"2026-12-03T16:03:59.927Z\",\"post\":{\"url\":\"https://www.oneusefulthing.org/p/the-organizational-ai-gap\",\"title\":\"The Organizational AI Gap\",\"author\":\"Ethan Mollick\",\"published\":\"2026-11-30T22:03:20.000Z\",\"image\":\"https://substackcdn.com/image/fetch/$s_!XU5y!,f_auto,q_auto:good,fl_progressive:steep/https%3A%2F%2Fsubstack-post-media.s3.amazonaws.com%2Fpublic%2Fimages%2F22485fdb-55c4-414b-bacb-6a0819912be8_2400x1260.png\",\"feed\":\"https://www.oneusefulthing.org/feed\",\"feed_title\":\"One Useful Thing\"}}\n{\"url\":\"https://www.oneusefulthing.org/p/the-organizational-ai-gap\",\"at\":\"2026-12-03T16:04:00.437Z\",\"off\":true}\n",
+    "mtime": 1796313840437
+  },
+  "/lib/feeds/read.iphone.jsonl": {
+    "text": "{\"url\":\"https://simonwillison.net/2026/Nov/29/sqlite-utils/\",\"at\":\"2026-12-03T16:03:21.530Z\"}\n",
+    "mtime": 1796313801532
+  }
+}
