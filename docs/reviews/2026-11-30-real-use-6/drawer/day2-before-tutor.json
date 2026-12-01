@@ -1,0 +1,158 @@
+{
+  "at": "2026-12-01T03:01:07.642Z",
+  "diagrams": [
+    {
+      "path": "items/2026/the-testing-effect-why-retrieval-beats-rereading-01M8QR9ZNXSSP1RHJN5889XHJ6/diagrams/diagram-1.excalidraw",
+      "elements": 6,
+      "types": {
+        "rectangle": 2,
+        "text": 3,
+        "arrow": 1
+      },
+      "labels": [
+        "Wrong + confident",
+        "Remember correction",
+        "correct"
+      ],
+      "images": 0,
+      "uniqueIds": 6
+    },
+    {
+      "path": "items/2026/the-testing-effect-why-retrieval-beats-rereading-01M8QR9ZNXSSP1RHJN5889XHJ6/diagrams/diagram-2.excalidraw",
+      "elements": 12,
+      "types": {
+        "rectangle": 4,
+        "text": 6,
+        "arrow": 2
+      },
+      "labels": [
+        "Delay",
+        "Familiarity",
+        "Recall",
+        "What is missing",
+        "reduces",
+        "reveals"
+      ],
+      "images": 0,
+      "uniqueIds": 12
+    },
+    {
+      "path": "items/2026/the-testing-effect-why-retrieval-beats-rereading-01M8QR9ZNXSSP1RHJN5889XHJ6/diagrams/retrieval-cycle.excalidraw",
+      "elements": 30,
+      "types": {
+        "rectangle": 8,
+        "text": 15,
+        "arrow": 5,
+        "freedraw": 1,
+        "image": 1
+      },
+      "labels": [
+        "Read",
+        "Recall",
+        "Feedback",
+        "Retrieval",
+        "Memory",
+        "close book",
+        "compare",
+        "wait",
+        "strengthens",
+        "Effort matters",
+        "Check only after trying",
+        "Spacing",
+        "Fluency illusion",
+        "avoids",
+        "Memory route 20"
+      ],
+      "images": 1,
+      "uniqueIds": 30
+    },
+    {
+      "path": "skills/learning/diagrams/learning-cycle.excalidraw",
+      "elements": 28,
+      "types": {
+        "rectangle": 8,
+        "text": 14,
+        "arrow": 5,
+        "freedraw": 1
+      },
+      "labels": [
+        "Read",
+        "Recall",
+        "Feedback",
+        "Retrieval",
+        "Memory",
+        "close book",
+        "compare",
+        "wait",
+        "strengthens",
+        "Effort matters",
+        "Check only after trying",
+        "Effort",
+        "Attempt before checking",
+        "requires"
+      ],
+      "images": 0,
+      "uniqueIds": 28
+    }
+  ],
+  "notes": [
+    {
+      "path": "items/2026/the-testing-effect-why-retrieval-beats-rereading-01M8QR9ZNXSSP1RHJN5889XHJ6/notes.md",
+      "bytes": 572,
+      "text": "## Big idea\n\nTesting is a learning event, not just a measurement. The benefit only shows after a delay.\n\n![Diagram|333x196](diagrams/retrieval-cycle.excalidraw)\n\n- Effortful > easy\n- Confidence + correction = hypercorrection\n- Before the second map: high confidence makes correction memorable.\n- Before the second map: high confidence makes correction memorable.\n- ![Diagram](diagrams/diagram-1.excalidraw)\n- After the map: compare the first attempt with feedback.\n\n<details><summary>Why delayed tests help</summary>\n\n![Diagram](diagrams/diagram-2.excalidraw)\n\n</details>\n",
+      "links": [
+        {
+          "link": "diagrams/retrieval-cycle.excalidraw",
+          "exists": true
+        },
+        {
+          "link": "diagrams/diagram-1.excalidraw",
+          "exists": true
+        },
+        {
+          "link": "diagrams/diagram-2.excalidraw",
+          "exists": true
+        }
+      ]
+    },
+    {
+      "path": "skills/habits/notes.md",
+      "bytes": 1224,
+      "text": "## Week 1\n\nKept the morning walk most days; missed it when the day started late.\n\n## Week 2\n\nKept the morning walk most days; missed it when the day started late.\n\n## Week 3\n\nKept the morning walk most days; missed it when the day started late.\n\n## Week 4\n\nKept the morning walk most days; missed it when the day started late.\n\n## Week 5\n\nKept the morning walk most days; missed it when the day started late.\n\n## Week 6\n\nKept the morning walk most days; missed it when the day started late.\n\n## Week 7\n\nKept the morning walk most days; missed it when the day started late.\n\n## Week 8\n\nKept the morning walk most days; missed it when the day started late.\n\n## Week 9\n\nKept the morning walk most days; missed it when the day started late.\n\n## Week 10\n\nKept the morning walk most days; missed it when the day started late.\n\n## Week 11\n\nKept the morning walk most days; missed it when the day started late.\n\n## Week 12\n\nKept the morning walk most days; missed it when the day started late.\n\n## Week 13\n\nKept the morning walk most days; missed it when the day started late.\n\n## Week 14\n\nKept the morning walk most days; missed it when the day started late.\n\n## What worked\n\nStacking the walk onto the first coffee made it stick.\n",
+      "links": []
+    },
+    {
+      "path": "skills/learning/notes.md",
+      "bytes": 212,
+      "text": "My plan: draw the route, hide it, redraw from memory.\n\nMy plan: draw the route, hide it, redraw from memory.\n\nMy plan: draw the route, hide it, redraw from memory.\n\n![Diagram](diagrams/learning-cycle.excalidraw)\n",
+      "links": [
+        {
+          "link": "diagrams/learning-cycle.excalidraw",
+          "exists": true
+        }
+      ]
+    }
+  ],
+  "reviews": [
+    {
+      "ts": "2026-11-30T16:00:16.142Z",
+      "card": "01M8QRA0V84T1W7SS9GMGH9A15",
+      "rating": 3,
+      "elapsed_ms": 11431,
+      "due": "2026-12-13T16:00:16.142Z"
+    },
+    {
+      "ts": "2026-12-01T02:52:56.054Z",
+      "card": "01M8QRA0V9SGKBJVGQ9TSQJ0FE",
+      "rating": 3,
+      "due": "2026-12-03T02:52:56.054Z"
+    },
+    {
+      "ts": "2026-12-01T16:00:45.006Z",
+      "card": "01M8QRA0V84T1W7SS9GMGH9A17",
+      "rating": 2,
+      "elapsed_ms": 7076,
+      "due": "2026-12-05T16:00:45.006Z"
+    }
+  ]
+}
