@@ -1772,3 +1772,37 @@ journey("Tutor: keeping an exercise by keyboard moves focus to the composer (run
     await page.unroute(path);
   }
 }, "webkit");
+
+journey("tutor citation: a quote from his own source note opens that note with the words found, and one from a skill's note opens the skill's note (F1009)", async (page) => {
+  const item = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === TESTING)!;
+  const was = ((await ore("notes", item.id)) as { text: string }).text;
+  const skillWas = ((await ore("notes", "--skill=habits")) as { text: string }).text;
+  await ore("notes", item.id, `--set=${was}\n\nReminder to self: the copper compass lives in the hallway drawer.\n`);
+  await ore("notes", "--skill=habits", `--set=${skillWas}\n\nKnots to practise: the bowline before the sheepshank.\n`);
+  const path = /\/ore$/;
+  await page.route(path, async (route) => {
+    if (!(route.request().postData() ?? "").includes('"tutor",')) return route.fallback();
+    const note = { n: 1, item: item.id, title: TESTING, heading: "Your note", quote: "the copper compass lives in the hallway drawer", text: "the copper compass lives in the hallway drawer", start: 0, end: 10, from: "note" };
+    const skill = { n: 2, item: "", title: "Habits", heading: "Your note", quote: "the bowline before the sheepshank", text: "the bowline before the sheepshank", start: 0, end: 10, from: "skill", ref: "habits" };
+    await route.fulfill({ contentType: "application/json", body: JSON.stringify({ reply: "In the hallway drawer [1]. Bowline first [2].", citations: [note, skill], general: false, hint: false, exercise: null, card: null, ai: { vendor: "claude", model: "mock", prompt_version: "tutor@1" } }) });
+  });
+  try {
+    await page.keyboard.press("Meta+j");
+    const tutor = page.getByRole("complementary", { name: "Tutor" });
+    const fresh = tutor.getByRole("button", { name: "New chat" });
+    if (await fresh.isEnabled()) await fresh.click();
+    await page.getByRole("textbox", { name: "Message the tutor" }).fill("Where is my copper compass?");
+    await page.keyboard.press("Enter");
+    await tutor.getByRole("button", { name: `Source 1: ${TESTING}` }).click();
+    await page.locator(".doc-head").filter({ hasText: TESTING }).waitFor();
+    await until("the source note is open on the words", async () => ((await page.locator(".mynotes-text").innerText().catch(() => "")) ?? "").includes("copper compass"));
+    if (await page.evaluate(() => (CSS.highlights.get("hl-active")?.size ?? 0) > 0)) throw new Error("a note's quote marked words in the source's own text");
+    await tutor.getByRole("button", { name: "Source 2: Habits" }).click();
+    await until("the skill's note is open on the words", async () => ((await page.locator(".skill-note").first().innerText().catch(() => "")) ?? "").includes("bowline"));
+    if (await page.locator(".doc-head").count()) throw new Error("a skill note's quote left the source open");
+  } finally {
+    await page.unroute(path);
+    await ore("notes", item.id, `--set=${was}`);
+    await ore("notes", "--skill=habits", `--set=${skillWas}`);
+  }
+});

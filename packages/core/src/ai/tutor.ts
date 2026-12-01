@@ -20,7 +20,7 @@ import { loadSkills } from "../skills.ts";
 import type { Library } from "../library.ts";
 import { addUsage, aiStampFor, chooseVendor, isWebUrl, partialReply, runAgent, samePage, type Usage, type WebSeen } from "./adapter.ts";
 export { partialReply };
-import { nearestSentence, PASSAGES, passageCitation, plainText, retrieve, splitPassages, type Citation, type Passage, type WebCitation } from "./ask.ts";
+import { nearestSentence, PASSAGES, passageCitation, passageText, plainText, retrieve, samePassage, splitPassages, type Citation, type Passage, type WebCitation } from "./ask.ts";
 import { quoteIn } from "./grade.ts";
 import { anchorEvidence } from "./check.ts";
 
@@ -151,7 +151,7 @@ const TutorState = z.object({
   session: z.string(),
   /** What he has asked in it, as one key: saved turns that end otherwise (an edit, Try again, another Mac) don't match. */
   turns: z.string(),
-  passages: z.array(z.object({ id: z.string(), item: z.string(), title: z.string(), heading: z.string(), text: z.string(), start: z.number(), end: z.number() })),
+  passages: z.array(z.object({ id: z.string(), item: z.string(), title: z.string(), heading: z.string(), text: z.string(), start: z.number(), end: z.number(), from: z.enum(["note", "highlight", "skill"]).optional(), ref: z.string().optional() })),
   reading: z.record(z.string(), z.unknown()).nullable(),
   missed: z.array(z.string()),
   /** What it was last told of him (`learnerOf`), as JSON: a session from before this was kept has none. */
@@ -311,7 +311,7 @@ export function tutorPassages(lib: Library, query: string, focus: TutorFocus = {
       }
       if (inSec.length) {
         whole = true;
-        here.push(...inSec, ...retrieve(lib, query, each, id).filter((p) => !inSec.some((s) => s.start === p.start)));
+        here.push(...inSec, ...retrieve(lib, query, each, id).filter((p) => !inSec.some((s) => samePassage({ ...s, id: "" }, p))));
         continue;
       }
       let ps = retrieve(lib, query, each, id);
@@ -339,7 +339,7 @@ const LOOKS = 2;
 export function lookUp(lib: Library, look: { open: string[]; search: string[] }, focus: TutorFocus, have: (p: Passage) => Passage | undefined) {
   const fresh: Passage[] = [];
   const idOf = (p: Passage) => {
-    const had = have(p) ?? fresh.find((f) => f.item === p.item && f.start === p.start && f.end === p.end);
+    const had = have(p) ?? fresh.find((f) => samePassage(f, p));
     if (!had) fresh.push(p);
     return had ?? p;
   };
@@ -428,10 +428,11 @@ export async function tutor(lib: Library, message: string, { earlier = [], files
     // counted and is sent again, as it now reads, under a new number.
     const sent = st?.passages ?? [];
     const bodies = new Map<string, string>();
-    const bodyOf = (item: string) => { if (!bodies.has(item)) { try { bodies.set(item, findItem(lib, item).body); } catch { bodies.set(item, ""); } } return bodies.get(item)!; };
-    const known = sent.filter((p) => bodyOf(p.item).slice(p.start, p.end) === p.text);
+    // A note he has edited since is sent again too: what it is cut from is the note, not the source (F1009).
+    const bodyOf = (p: Passage) => { const k = `${p.item} ${p.from ?? ""} ${p.ref ?? ""}`; if (!bodies.has(k)) bodies.set(k, passageText(lib, p)); return bodies.get(k)!; };
+    const known = sent.filter((p) => bodyOf(p).slice(p.start, p.end) === p.text);
     const passages = tutorPassages(lib, [...earlier.slice(-2).map((t) => t.message), m].join(" "), focus)
-      .filter((p) => !known.some((k) => k.item === p.item && k.start === p.start && k.end === p.end && k.text === p.text))
+      .filter((p) => !known.some((k) => samePassage(k, p) && k.text === p.text))
       .map((p, i) => ({ ...p, id: `P${sent.length + i + 1}` }));
     const oldWeb = st?.web ?? [];
     let last = 0;
@@ -582,7 +583,7 @@ export async function tutor(lib: Library, message: string, { earlier = [], files
     let r = await ask(input, st?.session, 0);
     let { usage, runs, web } = r;
     for (let looks = 1; r.data.look; looks++) {
-      const have = (p: Passage) => [...byId.values()].find((k) => k.item === p.item && k.start === p.start && k.end === p.end && k.text === p.text);
+      const have = (p: Passage) => [...byId.values()].find((k) => samePassage(k, p) && k.text === p.text);
       const found = lookUp(lib, r.data.look, focus, have);
       const fresh = found.fresh.map((p, i) => ({ ...p, id: `P${sent.length + passages.length + opened.length + i + 1}` }));
       for (const p of fresh) byId.set(p.id, p);
@@ -641,7 +642,7 @@ export async function tutor(lib: Library, message: string, { earlier = [], files
   }
 }
 
-const CitedPassage = z.object({ item: z.string(), quote: z.string().min(1), start: z.number().int().nonnegative() });
+const CitedPassage = z.object({ item: z.string(), quote: z.string().min(1), start: z.number().int().nonnegative(), from: z.string().optional() });
 
 /** Keeps a card the tutor proposed (D128, D9: it goes into review like any draft). It belongs to the
  *  source it came from (the first one cited, else the one he was reading) and takes that source's
@@ -655,7 +656,8 @@ export async function addTutorCard(lib: Library, item: string, card: TutorCard, 
   const stamp = AiStamp.safeParse(ai);
   if (!stamp.success) throw new Error(`--ai: ${stamp.error.issues.map((i) => `${i.path.join(".")} ${i.message}`).join("; ")}`);
   // A citation that doesn't read as a passage (an empty quote, an old chat's) is left out; the rest still anchor.
-  const passages = citations.flatMap((c) => { const r = CitedPassage.safeParse(c); return r.success ? [r.data] : []; });
+  // Nor is a quote from his own note: an exercise's evidence is a place in the source's text (F1009).
+  const passages = citations.flatMap((c) => { const r = CitedPassage.safeParse(c); return r.success && !r.data.from ? [r.data] : []; });
   return withLock(paths.lock(lib), () => {
     const it = findItem(lib, item);
     return writeNewCard(lib, {

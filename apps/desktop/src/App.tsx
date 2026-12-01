@@ -51,6 +51,7 @@ import { courseGroups, lineAfter, lineKey, type Line } from "./lines";
 import { TYPE_GAP, typeJump, typesTitle } from "./typeahead";
 import { readGuard } from "./reads";
 import { change, type Change } from "./change";
+import { skillJump } from "./cite-pills";
 import { skillActions, sourceActions, statusArgs, type Lists } from "./list-actions";
 import { useMenu } from "./menubar";
 import { setQuizShortcut, setTray, trayOn } from "./quick";
@@ -2468,7 +2469,13 @@ export function App() {
         readerPractice.pending = { item: source.id, exercise: ex, done };
         setTutorOpen(false);
         openSource(source.id);
-      }} onOpen={openSource} onClose={closeTutor} />}
+      }} onOpen={(id, at) => {
+        // A quote from a skill's note opens that note with the words found, as ⌘K's match does (F1009).
+        const note = skillJump(at);
+        if (!note) return openSource(id, at);
+        openSkill(note.skill);
+        setSkillFind(note.words);
+      }} onClose={closeTutor} />}
 
       {reviewing && (
         <Boundary key={reviewing.run} onBack={() => endReview()}>

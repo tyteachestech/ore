@@ -25,7 +25,17 @@ export const citeRuns = (text: string, has: (n: number) => boolean = () => false
 
 /** Where a citation into his source lands (Reader's `jumpTo`): `q:start:end:n`, `n` a count so each click is a
  *  new jump, then its quote on the next line, so a source reimported since still lands on the words it quoted. */
-export const citeJump = (c: { start: number; end: number; quote?: string }, n: number) => `q:${c.start}:${c.end}:${n}${c.quote ? `\n${c.quote}` : ""}`;
+export const citeJump = (c: { start: number; end: number; quote?: string; text?: string; from?: "note" | "highlight" | "skill"; ref?: string }, n: number) =>
+  // A quote from his own writing (F1009) lands there: the source's note with the words found, the highlight with
+  // its note open, a skill's note (`skill:<id>`, the words on the next line; it has no source to open).
+  c.from === "note" ? `note:${c.text ?? ""}` : c.from === "highlight" ? `ann:${c.ref}` : c.from === "skill" ? `skill:${c.ref}\n${c.text ?? ""}`
+  : `q:${c.start}:${c.end}:${n}${c.quote ? `\n${c.quote}` : ""}`;
+
+/** A `skill:` jump's skill and the words to find in its note, or null for any other jump. */
+export const skillJump = (at: string | undefined): { skill: string; words: string } | null => {
+  const m = at?.match(/^skill:([^\n]*)\n?([\s\S]*)$/);
+  return m ? { skill: m[1]!, words: m[2]! } : null;
+};
 
 /** The range a `q:` jump marks in `body`: its offsets while they still hold its quote, else the quote where it now
  *  is (the one nearest where it was), else null, so a quote reimported away marks nothing rather than other words.

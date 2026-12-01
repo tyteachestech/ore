@@ -55,3 +55,11 @@ test("a citation opened after its source changed marks the words it quoted where
   expect(citedRange("abcdef", "q:1:3")).toEqual([1, 3]);
   expect(citedRange("abcdef", "find:abc")).toBeUndefined();
 });
+
+test("a citation of his own note lands in that note, not at its offsets in the source (F1009)", () => {
+  const c = { start: 3, end: 20, quote: "the **copper** compass", text: "the copper compass" };
+  expect(citeJump({ ...c, from: "note" }, 1)).toBe("note:the copper compass");
+  expect(citeJump({ ...c, from: "highlight", ref: "h1" }, 1)).toBe("ann:h1");
+  expect(citeJump({ ...c, from: "skill", ref: "seafaring" }, 1)).toBe("skill:seafaring\nthe copper compass");
+  expect(citeJump(c, 4)).toBe("q:3:20:4\nthe **copper** compass");
+});

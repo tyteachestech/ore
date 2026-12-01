@@ -308,6 +308,16 @@ export class LibraryIndex {
       .map((r) => r.item);
   }
 
+  /** His own writing that holds any of these word stems, best first (Ask your library, F1009): a source's note,
+   *  a highlight's note (`ref` its id) and a skill's note (`ref` the skill, no source). */
+  notesMatching(stems: string[], limit: number): { kind: "notes" | "annotation" | "skill-notes"; ref: string; item: string | null }[] {
+    if (searchLater(this.db)) buildSearch(this.db, this.lib);
+    const match = stems.map((t) => `"${t.replace(/"/g, "")}"*`).join(" OR ");
+    return this.db
+      .query<{ kind: "notes" | "annotation" | "skill-notes"; ref: string; item: string | null }, [string, number]>("select kind, ref, item from fts where fts match ? and kind in ('notes', 'annotation', 'skill-notes') order by bm25(fts, 0, 0, 0, 5, 1) limit ?")
+      .all(match, limit);
+  }
+
   close(): void {
     this.db.close();
   }
