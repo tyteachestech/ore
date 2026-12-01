@@ -387,16 +387,18 @@ export function Settings({ section: initial, onClose, notify }: { section?: Sect
                 <Row title="Diagram style controls" text="A diagram's colours and widths in a picker by the pointer (S), or a panel at the canvas's edge whenever something is picked.">
                   <Seg label="Diagram style controls" value={styleCtl} options={STYLE_CONTROLS} onChange={(v) => setStyleControls(v as StyleControls)} />
                 </Row>
-                {data && (
-                    <Row title="Library folder" text="Your sources, notes and exercises, kept as plain files.">
-                      <Hint text={data.library}>
-                        <span className="settings-path">{home(data.library)}</span>
-                      </Hint>
-                      <button className="settings-btn" onClick={() => openPath(data.library).catch((e) => notify(errorText(e), "error"))}>
-                        Show in Finder
-                      </button>
-                    </Row>
-                )}
+                {/* Drawn before the library's settings are in, so the rows under it don't move as they land and a
+                    click on a switch as Settings opens isn't lost (F-new-settings-shift). */}
+                <Row title="Library folder" text="Your sources, notes and exercises, kept as plain files.">
+                  {data && (
+                    <Hint text={data.library}>
+                      <span className="settings-path">{home(data.library)}</span>
+                    </Hint>
+                  )}
+                  <button className="settings-btn" disabled={!data} onClick={() => data && openPath(data.library).catch((e) => notify(errorText(e), "error"))}>
+                    Show in Finder
+                  </button>
+                </Row>
               </Group>
               <Group title="Sound">
                 <Row title="Sound effects" text="A short sound when you show an answer, rate it, reach your goal and finish." htmlFor="sounds">
