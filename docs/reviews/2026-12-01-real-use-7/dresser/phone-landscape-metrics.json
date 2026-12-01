@@ -1,0 +1,46 @@
+{
+  "inner": [
+    844,
+    390
+  ],
+  "vv": {
+    "w": 844,
+    "h": 390,
+    "top": 0
+  },
+  "keyboard": "454px",
+  "review": [
+    {
+      "cls": "review",
+      "style": "",
+      "h": "0px",
+      "padding": "0px",
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "width": 844,
+        "height": 0,
+        "top": 0,
+        "right": 844,
+        "bottom": 0,
+        "left": 0
+      }
+    },
+    {
+      "cls": "review-body",
+      "style": "",
+      "h": "40px",
+      "padding": "8px 24px 32px",
+      "rect": {
+        "x": 0,
+        "y": 52,
+        "width": 844,
+        "height": 40,
+        "top": 52,
+        "right": 844,
+        "bottom": 92,
+        "left": 0
+      }
+    }
+  ]
+}

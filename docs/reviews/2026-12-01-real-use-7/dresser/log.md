@@ -1,0 +1,15 @@
+- Day 1: Setup: provider and four By job choices disabled by ORE_AI; Model offers only known picks, no custom nonexistent model entry. Changed Codex default to GPT-6.2-Sol.
+- Day 1: 6 Read: Finish recall waited 19713 ms for key points; visible Finding the key points status.
+- Day 2: 3 Review: paraphrased Fact Check waited 12409 ms, with Reading your answer status.
+- Day 2: 6 Read: tutor example: 15495 ms UI timer stopped when I closed the tutor, so it is NOT a reply-completion measurement. The command completed in 16882 ms; visible progress and a later reply notification were present. Appearance changed while answering.
+- Day 3: 6 Read: real tutor retry took 24076 ms with progress; settings changed during its reply and the question remained.
+- Day 4: 6 Read → 2 Open: Just mark done, then Home showed the finished Habits source in Continue reading; repeat underway.
+- Day 4: 6 Read → 2 Open follow-up: repeated Just mark done → Home on the same source after Move to To read; source was absent correctly. Initial stale row not reproduced twice, excluded as a finding.
+- Day 4: Phone / 5 Close: landscape end screen twice showed only clipped Done; second persisted after 2.5 s. review-body 40 px high, scrollTop 447; ring and Keep going outside its visible area.
+- Day 4: Phone / 6 Read: after reload, 26 px / Loose / Wide margins / Charter / Light persisted; saved note and recall both reopened. Landscape scope: native Info.ios.plist is portrait-only; observed failure is confined to the requested browser rotation test.
+- Day 1: 5 Close (screenshot reconciliation): 45,218 ms of rated review saved, but the end ring showed 0 min; Home showed <1. Same known issue as F-new-end-under-a-minute, now marked fixed #649.
+- Day 1: 6 Read: quiz check command waits were 6923 and 7644 ms; command times, not independently timed first paint. The flow allowed continuing while checking.
+- Day 2: Setup: AI model discovery commands took 1133 and 1061 ms; no separate first-paint measurement, so no silent-wait claim.
+- Day 3: Setup: model discovery took 1914 ms; no separate first-paint measurement.
+- Day 4: 3 Review: Good to the next usable question took 834 ms; this is full completion, not proof that the first 100 ms had no response.
+- Day 4: Phone / 5 Close (screenshot reconciliation): with 43,449 ms saved today, the portrait end ring showed 0 min. This confirms the known sub-minute display behavior in another supplied build; source now includes its fix, so this is not evidence of a regression after that fix.
