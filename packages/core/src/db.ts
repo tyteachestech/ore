@@ -9,6 +9,7 @@ import { readCardFile } from "./cards.ts";
 import { parseFrontmatter } from "./frontmatter.ts";
 import { ID_END, readItemDir } from "./items.ts";
 import { paths, type Library } from "./library.ts";
+import { diagramPath, parseScene, sceneOutline } from "./diagrams.ts";
 import { readReviews, type FsrsState, type Review } from "./reviews.ts";
 import { loadParams, replay } from "./scheduler.ts";
 import { desiredRetention, loadSkills, type Priority } from "./skills.ts";
@@ -58,6 +59,20 @@ function sourceDirs(lib: Library): Map<string, string> {
   return dirs;
 }
 
+/** A note as search reads it: its words, then the words in each diagram it links (a label he wrote in a drawing
+ *  is his note too; real-use round 4). A drawing that can't be read adds nothing. */
+function noteBody(path: string): string {
+  const text = readFileSync(path, "utf8");
+  const drawn = [...new Set([...text.matchAll(/\]\(diagrams\/([^)\s]+)\.excalidraw\)/g)].map((m) => m[1]!))].map((name) => {
+    try {
+      return sceneOutline(parseScene(readFileSync(diagramPath(dirname(path), name), "utf8")));
+    } catch {
+      return "";
+    }
+  });
+  return [text, ...drawn.filter(Boolean)].join("\n");
+}
+
 function scan(lib: Library, dirs: Map<string, string>): FileStat[] {
   const out: FileStat[] = [];
   const add = (path: string, kind: FileKind) => {
@@ -66,16 +81,22 @@ function scan(lib: Library, dirs: Map<string, string>): FileStat[] {
     out.push({ path, kind, mtime: s.mtimeMs, size: s.size });
   };
   const ls = visible;
+  /** A note with its drawings: one entry, which changes when a drawing does (as a highlight log's device files). */
+  const addNote = (path: string, kind: FileKind) => {
+    if (!existsSync(path)) return;
+    const stats = [path, ...ls(join(dirname(path), "diagrams")).filter((f) => f.endsWith(".excalidraw")).map((f) => join(dirname(path), "diagrams", f))].map((f) => statSync(f));
+    out.push({ path, kind, mtime: Math.max(...stats.map((s) => s.mtimeMs)), size: stats.reduce((t, s) => t + s.size, 0) });
+  };
   for (const dir of dirs.keys()) {
     add(join(dir, "doc.md"), "doc");
     // One entry for a source's highlight log however many device files it spans (they are indexed together).
     const logs = logFiles(annotationsPath(dir)).map((f) => statSync(f));
     if (logs.length) out.push({ path: annotationsPath(dir), kind: "ann", mtime: Math.max(...logs.map((s) => s.mtimeMs)), size: logs.reduce((t, s) => t + s.size, 0) });
-    add(join(dir, "notes.md"), "notes");
+    addNote(join(dir, "notes.md"), "notes");
   }
   // A removed skill's notes stay on disk for recovery, but out of search: they can't be opened.
   const skills = new Set(loadSkills(lib).skills.map((s) => s.id));
-  for (const s of subdirs(paths.skillNotes(lib)).filter((s) => skills.has(s))) add(join(skillDir(lib, s), "notes.md"), "skill-notes");
+  for (const s of subdirs(paths.skillNotes(lib)).filter((s) => skills.has(s))) addNote(join(skillDir(lib, s), "notes.md"), "skill-notes");
   for (const f of ls(paths.cards(lib))) if (/^[0-9A-HJKMNP-TV-Z]{26}\.md$/.test(f)) add(join(paths.cards(lib), f), "card");
   for (const f of ls(paths.topics(lib))) if (f.endsWith(".md")) add(join(paths.topics(lib), f), "topic");
   for (const f of ls(paths.reviews(lib))) if (f.endsWith(".jsonl")) add(join(paths.reviews(lib), f), "review");
@@ -287,6 +308,16 @@ export class LibraryIndex {
       .map((r) => r.item);
   }
 
+  /** His own writing that holds any of these word stems, best first (Ask your library, F1009): a source's note,
+   *  a highlight's note (`ref` its id) and a skill's note (`ref` the skill, no source). */
+  notesMatching(stems: string[], limit: number): { kind: "notes" | "annotation" | "skill-notes"; ref: string; item: string | null }[] {
+    if (searchLater(this.db)) buildSearch(this.db, this.lib);
+    const match = stems.map((t) => `"${t.replace(/"/g, "")}"*`).join(" OR ");
+    return this.db
+      .query<{ kind: "notes" | "annotation" | "skill-notes"; ref: string; item: string | null }, [string, number]>("select kind, ref, item from fts where fts match ? and kind in ('notes', 'annotation', 'skill-notes') order by bm25(fts, 0, 0, 0, 5, 1) limit ?")
+      .all(match, limit);
+  }
+
   close(): void {
     this.db.close();
   }
@@ -390,11 +421,11 @@ function indexFile(db: Database, lib: Library, f: Pick<FileStat, "path" | "kind"
     }
   } else if (f.kind === "notes") {
     const item = readItemDir(dir);
-    addFts(db, ["notes", item.meta.id, item.meta.id, `My notes: ${item.meta.title}`, readFileSync(f.path, "utf8")]);
+    addFts(db, ["notes", item.meta.id, item.meta.id, `My notes: ${item.meta.title}`, noteBody(f.path)]);
   } else if (f.kind === "skill-notes") {
     const id = basename(dir);
     const name = loadSkills(lib).skills.find((s) => s.id === id)?.name ?? id;
-    addFts(db, ["skill-notes", id, null, `Notes: ${name}`, readFileSync(f.path, "utf8")]);
+    addFts(db, ["skill-notes", id, null, `Notes: ${name}`, noteBody(f.path)]);
   } else if (f.kind === "topic") {
     const { data, body } = parseFrontmatter<{ name?: string; aliases?: string[] }>(readFileSync(f.path, "utf8"));
     const slug = f.path.split("/").pop()!.replace(/\.md$/, "");

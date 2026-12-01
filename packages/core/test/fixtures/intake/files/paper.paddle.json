@@ -1,0 +1,99 @@
+[
+ {
+  "page": 1,
+  "width": 1224,
+  "height": 1584,
+  "blocks": [
+   {
+    "label": "paragraph_title",
+    "content": "Retrieval practice",
+    "bbox": [
+     176,
+     195,
+     389,
+     226
+    ]
+   },
+   {
+    "label": "text",
+    "content": "Testing yourself beats rereading because each retrieval strengthens the memory trace and shows what you have not learned yet. Testing yourself beats rereading because each retrieval strengthens the memory trace and shows what you have not learned yet. Testing yourself beats rereading because each retrieval strengthens the memory trace and shows what you have not learned yet.",
+    "bbox": [
+     174,
+     231,
+     1037,
+     376
+    ]
+   },
+   {
+    "label": "paragraph_title",
+    "content": "Spacing",
+    "bbox": [
+     176,
+     400,
+     267,
+     428
+    ]
+   },
+   {
+    "label": "text",
+    "content": "Space reviews out over days rather than cramming them into one sitting.",
+    "bbox": [
+     174,
+     433,
+     834,
+     462
+    ]
+   },
+   {
+    "label": "text",
+    "content": " Short gaps first",
+    "bbox": [
+     174,
+     482,
+     358,
+     508
+    ]
+   },
+   {
+    "label": "text",
+    "content": " Longer gaps later",
+    "bbox": [
+     174,
+     512,
+     375,
+     539
+    ]
+   },
+   {
+    "label": "text",
+    "content": "Method Effect size Retrieval practice 0.61 Rereading 0.13",
+    "bbox": [
+     175,
+     557,
+     708,
+     687
+    ]
+   },
+   {
+    "label": "paragraph_title",
+    "content": "Interleaving",
+    "bbox": [
+     176,
+     730,
+     314,
+     758
+    ]
+   },
+   {
+    "label": "text",
+    "content": "Mix problem types so you practise choosing the method, not only applying it.",
+    "bbox": [
+     174,
+     764,
+     871,
+     793
+    ]
+   }
+  ]
+ }
+]

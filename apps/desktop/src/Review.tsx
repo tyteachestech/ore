@@ -3,7 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import * as ToggleGroup from "@radix-ui/react-toggle-group";
 import { Children, useEffect, useReducer, useRef, useState, type MutableRefObject } from "react";
 import { Grow } from "./Grow";
-import { factMatches, secondTry } from "./fact-check";
+import { exactOnly, factMatches, secondTry } from "./fact-check";
 import { Ask, type useAskChats } from "./Ask";
 import { Cutting, Gem } from "./Gem";
 import { EndMark } from "./EndMark";
@@ -66,7 +66,7 @@ type Phase = "answer" | "checked" | "edit";
 type Passage = { item: string; title: string; quotes: { text: string; at: string; time?: string }[] };
 /** An exercise as he had it on screen when he put it off: ⌘Z brings it back so (D192). */
 type Shown = {
-  card: CardFull; phase: "answer" | "checked"; answer: string; conf?: number; inHead: boolean; cued: number; tried: boolean; firstTry: string; grade: Grade | null; marks: (boolean | undefined)[] | null;
+  card: CardFull; phase: "answer" | "checked"; answer: string; conf?: number; inHead: boolean; cued: number; tried: boolean; firstTry: string; grade: Grade | null; read: Grade | null; marks: (boolean | undefined)[] | null;
   remark: boolean; gradeError: string | null; passage: Passage | null; quoteAt: number; passageGone: string | null; asking: boolean;
 };
 type Rating = 1 | 2 | 3 | 4;
@@ -153,6 +153,12 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   const [cued, setCued] = useState(0);
   // D372: his first Check of a typed Fact missed, so the box is his again for one more try.
   const [tried, setTried] = useState(false);
+  /** A typed Fact that code could not match, as the grader read it (F1025): its rating once it answers, and
+   *  `reading` while he waits for it. Never recorded by itself (D21). */
+  const [read, setRead] = useState<Grade | null>(null);
+  const meant = read ? Math.min(read.rating, 3) : null;
+  const [reading, setReading] = useState(false);
+  const readingNow = useRef(false);
   /** What he typed on that first Check: Show answer on an emptied box shows it as his answer. */
   const firstTry = useRef("");
   /** What answers the card in its source, shown after the answer: the passage it came from, or for a line
@@ -211,7 +217,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   const keymap = useKeymap();
 
   // What a Later keeps for ⌘Z, and where a waiting ⌘Z or the history's own keys are sent on.
-  const shownNowRef = useRef<() => { id: string; shown: Shown } | null>(() => null);
+  const shownNowRef = useRef<() => { id: string; shown: Shown; answered?: boolean } | null>(() => null);
   s.screen = {
     notify,
     onClose,
@@ -282,6 +288,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
     setInHead(false);
     setCued(0);
     setTried(false);
+    setRead(null);
     setPassage(null);
     setPassageGone(null);
     setAsking(false);
@@ -300,6 +307,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
     setTried(s.tried);
     firstTry.current = s.firstTry;
     setGrade(s.grade);
+    setRead(s.read);
     setMarks(s.marks);
     setRemark(s.remark);
     setGradeError(s.gradeError);
@@ -412,9 +420,33 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
       sureRef.current?.querySelector<HTMLButtonElement>("button")?.focus();
       return;
     }
+    // A Fact in words is right when it shows the knowledge, however he puts it (Tyler, 2026-11-30): what code
+    // can't match the grader reads, before anything calls it a miss. Not an equation or code, which must match
+    // as written, nor on the iPhone, which has no AI; a grader that fails or takes too long leaves it to him.
+    // On a second try too (↵ there shows the answer whatever he typed): only an emptied box has nothing to read.
+    let means: number | null = null;
+    let by: Grade | null = null;
+    if (!noIdea && card.kind === "card" && !PHONE && answer.trim() && answer !== firstTry.current && !factMatches(answer, card.answer) && !exactOnly(card.answer)) {
+      if (readingNow.current) return;
+      const at = showing.current;
+      readingNow.current = true;
+      setReading(true);
+      try {
+        const g = await Promise.race([ore<Grade | null>("grade", card.id, opt("answer", answer), ...variantOpt(card)), new Promise<null>((ok) => setTimeout(() => ok(null), 12_000))]);
+        if (g && typeof g.rating === "number") means = Math.min((by = g).rating, 3);
+      } catch {
+        // No AI just now: as before it, he sees the answer and rates it himself.
+      } finally {
+        readingNow.current = false;
+        setReading(false);
+      }
+      // He moved on while it read (No idea, an answer in his head, the editor): the late reading changes nothing.
+      if (at !== showing.current || now.current.phase !== "answer") return;
+      setRead(by);
+    }
     // D372: a typed Fact that misses a short answer gets one more try before the answer shows.
     // Once only, and never after No idea; how sure he was stays as he said it.
-    if (!noIdea && !show && card.kind === "card" && !tried && secondTry(answer, card.answer)) {
+    if (!noIdea && !show && card.kind === "card" && !tried && (means ?? 0) < 3 && secondTry(answer, card.answer)) {
       firstTry.current = answer;
       setTried(true);
       keepDraft(card, answer, conf, answer);
@@ -478,7 +510,8 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
     if (!card || phase !== "checked") return undefined;
     // D359: a typed Fact suggests Good only when code finds it is the answer; otherwise he rates it.
     // Right on the second try is a weaker recall, as one after a hint is: Hard (D372).
-    if (card.kind === "card") return !answer.trim() ? 1 : factMatches(answer, card.answer) ? (tried ? 2 : 3) : undefined;
+    // One the grader read (F1025): right in his own words counts as a match does; a miss is suggested as it rated it.
+    if (card.kind === "card") return !answer.trim() ? 1 : factMatches(answer, card.answer) || (meant ?? 0) >= 3 ? (tried ? 2 : 3) : meant ?? undefined;
     if (inHead || gradeError) {
       // His own marks decide; nothing is suggested until he marks one.
       if (remark || !marks || marks.every((m) => m === undefined)) return undefined;
@@ -595,7 +628,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
     const after = momentFor(card.history, rating as 1 | 2 | 3 | 4, { sure: conf === 3, remix: !!card.variant });
     const color = entry ? skillOf(entry.skills[0] ?? "").color : undefined;
     void s.rate({
-      card, rating, conf, answer, grade, inHead, cued, retried: tried && answer.trim() !== firstTry.current.trim(),
+      card, rating, conf, answer, grade: grade ?? read, inHead, cued, retried: tried && answer.trim() !== firstTry.current.trim(),
       noteSeen: !moment,
       saved: () => {
         // An everyday rating leaves a moment still showing to run its time.
@@ -608,7 +641,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   /** What he has on screen, for ⌘Z after a Later. An Explain answer still being checked comes back to check
    *  again (that grade is dropped as it moves on), with what he typed and how sure he was. */
   const shownNow = (c: CardFull): Shown => {
-    const base = { card: c, answer, conf, cued, tried, firstTry: firstTry.current };
+    const base = { card: c, answer, conf, cued, tried, firstTry: firstTry.current, read };
     if (phase !== "checked" || (c.kind === "prompt" && !inHead && !marks && !gradeError))
       return { ...base, phase: "answer", inHead: false, grade: null, marks: null, remark: false, gradeError: null, passage: null, quoteAt: 0, passageGone: null, asking: false };
     // Ask open (D192): it comes back open, its chat kept as closing and opening it keeps it.
@@ -616,7 +649,8 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   };
 
   // Later (D192): the session puts it off; this is the exercise as he has it, kept for ⌘Z. None while it loads or its editor is open.
-  shownNowRef.current = () => (card && card.id === entry?.id && phase !== "edit" ? { id: card.id, shown: shownNow(card) } : null);
+  // `answered`: he typed an answer or it was checked, so ⌘Z on its rating brings it back as it is (review-session.ts).
+  shownNowRef.current = () => (card && card.id === entry?.id && phase !== "edit" ? { id: card.id, shown: shownNow(card), answered: phase === "checked" && (!!answer.trim() || !!grade || !!marks) } : null);
   const later = () => s.later();
 
   const retire = async () => {
@@ -1067,7 +1101,8 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
                   className="field quiz-answer quiz-answer-line"
                   data-tried={tried || undefined}
                   aria-label="Your answer"
-                  aria-describedby={tried ? "review-retry" : earlier ? "review-draft-status" : undefined}
+                  aria-describedby={tried || reading ? "review-retry" : earlier ? "review-draft-status" : undefined}
+                  readOnly={reading}
                   placeholder="Your answer…"
                   autoComplete="off"
                   autoCorrect="off"
@@ -1087,7 +1122,9 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
                   }}
                 />
                 {earlierLine}
-                {tried ? (
+                {reading ? (
+                  <p className="review-retry" id="review-retry" role="status">Reading your answer…</p>
+                ) : tried ? (
                   // How sure he was is already said: the second try asks only for the answer.
                   <p className="review-retry" id="review-retry" role="status">Not a match. One more try.</p>
                 ) : (

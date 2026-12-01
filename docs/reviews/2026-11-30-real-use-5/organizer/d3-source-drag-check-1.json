@@ -1,0 +1,33 @@
+{
+  "day": 3,
+  "n": 1,
+  "id": "01M8QEVF0ZM0HCVR753QVK9Y3S",
+  "title": "The complete guide to the subjunctive (with examples, pitfalls, and a worked case study from a real project)",
+  "before": [
+    "spanish"
+  ],
+  "after": [
+    "spanish"
+  ],
+  "ms": 1021,
+  "state": {
+    "hit": "ai",
+    "carry": [
+      {
+        "class": "row dragged",
+        "rect": {
+          "x": 226,
+          "y": 414.71875,
+          "width": 1044,
+          "height": 72.171875,
+          "top": 414.71875,
+          "right": 1270,
+          "bottom": 486.890625,
+          "left": 226
+        },
+        "text": "The complete guide to the subjunctive (with examples, pitfalls, and a worked case study from a real "
+      }
+    ],
+    "scroll": 467
+  }
+}

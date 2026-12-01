@@ -1,0 +1,46 @@
+- Day 1: Step 2 Open → Start review: 79 ms to checked state.
+- Day 1: Step 3 Again rating: 38 ms to checked state.
+- Day 1: Step 6 YouTube added with real captions/chapters. Player says: The app’s video player could not start. Quit and reopen Ore, or watch it on YouTube. Supplied relay port is null; playback unavailable in harness, not product regression.
+- Day 1: Step 6 Add https://podcasts.ox.ac.uk/probability-puzzle: 43019 ms to checked state.
+- Day 1: Step 6 Open podcast: 430 ms to checked state.
+- Day 1: Step 6 Podcast Play → Pause control: 43 ms to checked state.
+- Day 1: Step 6 Podcast keyboard K pause: 15 ms to checked state.
+- Day 1: Step 6 Podcast timestamp 01:50: 63 ms to checked state.
+- Day 1: Step 6 Highlight podcast while playing: 256 ms to checked state.
+- Day 1: Step 6 Podcast plays, K pauses, stamp seeks and plays, highlight note saves while playing; J/L move -15/+30 and ] sets 1.25x. Leaving mid-way for tomorrow.
+- Day 1: Step 6 Add /Users/tylerpoelking/Developer/ore-wt/realuse/packages/core/test/fixtures/intake/audio/chaptered.mp3: 803 ms to checked state.
+- Day 1: Step 6 Direct audio play: 31 ms to checked state.
+- Day 1: Step 6 Add /Users/tylerpoelking/Developer/ore-wt/realuse/codex-out/listener/listener-practice.epub: 795 ms to checked state.
+- Day 1: Step 6 Add audiobook via Reader menu: 1350 ms to checked state.
+- Day 2: Step 2 Day 2 reload: 376 ms to checked state.
+- Day 2: Step 6 Reopen podcast next day: 394 ms to checked state.
+- Day 2: Step 6 Finish audio recall Continue: 38 ms to checked state.
+- Day 2: Step 6 Audio answer check: observed settled feedback after 13667 ms (upper bound includes inspection).
+- Day 2: Step 6 Audio spacing answer AI check: 6149 ms to checked state.
+- Day 2: Step 6 Remove audiobook: 431 ms to checked state.
+- Day 2: Step 6 Undo audiobook removal: 794 ms to checked state.
+- Day 3: Step 2 Day 3 reload: 345 ms to checked state.
+- Day 3: Step 3 Audio Explain confidence → revealed answer: 48 ms to checked state.
+- Day 3: Step 3 Open in source from audio Explain: 231 ms to checked state.
+- Day 3: Step 3 Open in source quotes Retrieval practice at 00:00, but player reopens at 00:04; Play starts the spacing passage instead. Observed {"t":4.173737687530048,"paused":false}. First occurrence; repeat pending.
+- Day 3: Step 3 Spacing exercise Open in source repeat: 317 ms to checked state.
+- Day 3: Step 3 Second source-link check: spacing exercise cites 00:04 passage, but after previously pausing at 00:00, Open in source leaves player at 0.000 seconds. Same mismatch in opposite direction.
+- Day 3: Step 6 Finish a playing podcast: audio paused=true
+- Day 3: Step 6 Media failure: recording says it will not play, controls disabled, no Try again. Restoring access leaves error in place. First trial.
+- Day 3: Step 6 Reopen after file access restored: 332 ms to checked state.
+- Day 3: Step 6 Book follow painted ["Listener practice book\nRecall\nRetrieval"]
+- Day 4: Step 2 Day 4 reload: 330 ms to checked state.
+- Day 4: Step 6 Media failure repeated after next-day reload: same permanent-sounding message, no retry, Play disabled after access restored. 2/2.
+- Day 4: Step 6 Recover player after second failure: 313 ms to checked state.
+- Day 4: Step 6 Retained podcast plays without external network: 45 ms to checked state.
+- Day 4: Step 6 Book remove repeat: 551 ms to checked state.
+- Day 4: Step 6 Book remove Undo repeat: 788 ms to checked state.
+- Day 4: Step 3 At 08:02 the audio source says Nothing from this source is due right now; its missed exercise is due at 08:07:18, so this is correct. Player is paused after leaving its reader.
+- Day 4: Step 3 At 08:08 the missed audio exercise is due; completed real grading in 7891 ms and rated Good.
+- Day 3 — audit correction: the spacing-exercise source-link line above is NOT a valid second reproduction. Its review screenshot has no quoted passage, so 00:04 was inferred from the question. Excluded from finding counts. The valid repeat is Day 4 below.
+- Day 4 — Step 3: fresh context at 08:04, paused the recording at 00:04, then Practise anyway → Later → the retrieval exercise. Its visible quote is “Retrieval practice strengthens memory.” at 00:00. Open in source kept 4.000 s; Play advanced from there to 4.403 s. Confirms the first Day 3 mismatch, 2/2. See source-repeat.json and repeat-source.cjs.
+- Day 4 — Step 5: after the due spacing exercise, waited 5.5 seconds for the ending to settle. It showed 0 whole minutes, 1 memory kept and +2 days for this session; daily saved review time was 17.226 seconds. This matched the files.
+- Day 3 — Step 3, interpretation correction: the initial Explain Check highlighted “How sure are you?” in orange. Confidence was required. The long wait came from the test waiting for a rating instead of choosing confidence, then looking for a button rather than a radio. Excluded from Felt slow and product findings; its residence time remains in the app's actual saved review time.
+- Day 1 — Step 6, unconfirmed: the first drag over the short recording did not open a highlight popup. A later drag while playing succeeded. No repeatable learner defect established; excluded from findings.
+- Day 3 — Step 6, unconfirmed: searching the question-shaped YouTube title and pressing Enter too early opened Ask your library. Subsequent exact source-result clicks worked. Existing question-search behavior and an automation readiness mistake were not filed as a new search regression.
+- All days — measurement limit: successful action totals include locator/action overhead. Initial feedback was not separately sampled for every action, so >100 ms completion does not establish a dead press. No >1-second blank wait was confirmed. Real AI showed progress while working.

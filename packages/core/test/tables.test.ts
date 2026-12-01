@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { addHighlight, readAnnotations } from "../src/annotations.ts";
 import { cellsFrom, regionsFrom, tidyLatex, type PaddlePage, type Region } from "../src/ingest/paddle.ts";
-import { pageViews, pdfToDoc } from "../src/ingest/pdf.ts";
+import { gridOf, pageViews, pdfToDoc } from "../src/ingest/pdf.ts";
 import { addSource, addText, readTables, tablesState, reimportSource, undoReimport } from "../src/ingest/index.ts";
 import { findItem, updateItemMeta } from "../src/items.ts";
 import { tempLibrary } from "./helpers.ts";
@@ -322,6 +322,26 @@ describe("PDF tables and formulas (D125)", () => {
     const regions = (await regionsOf("scan")).map((region) => ({ ...region, page: 2 }));
     const { body } = await pdfToDoc(pdf("mixed-scan.pdf"), regions);
     expect(body).toContain("<!-- page 2 -->\n\n### The testing effect\n\nRetrieving a memory makes it stronger than reading it again. Quiz yourself before you feel ready.\n\n<!-- page 3 -->");
+  });
+
+  test("PDF: a table the page reader took for one block of text is still a table: its lines share their columns (F1021)", async () => {
+    // paper.paddle.json is the reader's real reading of paper.pdf on Tyler's Mac (2026-12-01): the
+    // Method / Effect size table is one `text` block.
+    const regions = await regionsOf("paper");
+    expect(regions.some((r) => r.kind === "table")).toBe(false);
+    const { body } = await pdfToDoc(pdf("paper.pdf"), regions);
+    expect(body).toContain("| Method | Effect size |\n| --- | --- |\n| Retrieval practice | 0.61 |\n| Rereading | 0.13 |\n\n### Interleaving");
+    expect(body).not.toContain("Retrieval practice 0.61");
+    // Its prose, headings and list are as they were without the reader: their lines share no columns.
+    const [before, after] = body.split(/\| Method[\s\S]*0\.13 \|/);
+    const plain = (await pdfToDoc(pdf("paper.pdf"))).body.split(/Method Effect size[\s\S]*Rereading 0\.13/);
+    expect([before, after]).toEqual(plain);
+  });
+
+  test("PDF: a formula's \"where\" lines, a symbol and what it means in two columns, stay prose; two columns with figures are a table (real-use round 5)", () => {
+    const lines = (rows: [string, string][]) => rows.flatMap(([a, b], n) => [{ str: a, x: 72, end: 72 + a.length * 5, y: 700 - n * 14, size: 10 }, { str: b, x: 240, end: 240 + b.length * 5, y: 700 - n * 14, size: 10 }]);
+    expect(gridOf(lines([["x", "the input vector"], ["y", "the output label"], ["W", "the weight matrix"]]))).toBeUndefined();
+    expect(gridOf(lines([["Method", "Effect size"], ["Retrieval practice", "0.61"], ["Rereading", "0.13"]]))).toMatchObject({ rows: 3, cols: 2 });
   });
 
   test("PDF: on a page with its own text, what the reader wrote in a block of prose or a heading changes nothing, so it is not asked to read them (D357)", async () => {

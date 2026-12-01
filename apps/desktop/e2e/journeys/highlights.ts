@@ -641,6 +641,44 @@ journey("highlight note: what he types is kept when he clicks away or presses Es
   await reopen("decomposes a task", "Each step feeds the next");
 });
 
+journey("highlight note: words typed in a highlight's note are still there after the app is quit with the note open (real-use round 5)", async (page) => {
+  // The note saved when its popup closed: a reload, a crash or a quit with it open lost what he had typed (the
+  // phone kept it as he typed, F76; the Mac did not).
+  await openSource(page, AGENTS);
+  const note = page.getByRole("dialog", { name: "Highlight" }).getByLabel("Note");
+  const clickOn = async (phrase: string) => {
+    const at = await page.evaluate((phrase) => {
+      const walk = document.createTreeWalker(document.querySelector(".doc")!, NodeFilter.SHOW_TEXT);
+      for (let n = walk.nextNode() as Text | null; n; n = walk.nextNode() as Text | null) {
+        const i = n.data.indexOf(phrase);
+        if (i < 0) continue;
+        n.parentElement!.scrollIntoView({ block: "center" });
+        const r = document.createRange();
+        r.setStart(n, i);
+        r.setEnd(n, i + phrase.length);
+        const b = r.getClientRects()[0]!;
+        return { x: b.left + b.width / 2, y: b.top + b.height / 2 };
+      }
+      return null;
+    }, phrase);
+    if (!at) throw new Error(`“${phrase}” is not in the reader`);
+    await page.mouse.click(at.x, at.y);
+  };
+  await select(page, "Start with the simplest solution possible");
+  await note.waitFor();
+  await page.keyboard.press("Escape");
+  await until("the highlight is saved", () => page.evaluate(() => !(window as unknown as { __ORE_PENDING: number }).__ORE_PENDING));
+  await clickOn("Start with the simplest solution possible");
+  await note.click();
+  await page.keyboard.type("A half-typed reflection is still my work");
+  await page.reload();
+  await page.locator(".side-item").first().waitFor();
+  await openSource(page, AGENTS);
+  await clickOn("Start with the simplest solution possible");
+  await until("the note has the words he typed before the quit", async () => (await note.isVisible()) && (await note.inputValue()) === "A half-typed reflection is still my work");
+  await page.keyboard.press("Escape");
+});
+
 journey("highlight note: a note whose save fails is kept, and saves when the highlight next closes", async (page) => {
   await openSource(page, AGENTS);
   const note = page.getByRole("dialog", { name: "Highlight" }).getByLabel("Note");

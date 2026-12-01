@@ -9,6 +9,7 @@ import { Hint } from "./Hint";
 import { usePeek } from "./Peek";
 import { change } from "./change";
 import { ore, opt, oreWith, type Backlink, type Notes } from "./ore";
+import { openNotes } from "./open-notes";
 import { errorText, kept as keptStore, LIBRARY_BACK, load, onLeave, save, useLibraryChanges, type Notify } from "./util";
 
 /** Which note: a source note (D31) or a skill note (D41). */
@@ -182,6 +183,18 @@ export function useNotes(ref: NoteRef, notify: Notify, onKept?: () => void): MyN
     if (owner.current === k) checkpoint(k, now);
   }, [key, flush, checkpoint]);
   useLayoutEffect(() => close, [close]);
+  // A change about to go on the history that takes this note's home away (its skill deleted) settles it first.
+  useEffect(() => {
+    const settle = () => {
+      const k = key;
+      const now = (owner.current === k ? pull.current?.() : null) ?? draft.current ?? undefined;
+      const saved = flush();
+      if (owner.current === k) checkpoint(k, now);
+      return saved;
+    };
+    openNotes.add(settle);
+    return () => void openNotes.delete(settle);
+  }, [key, flush, checkpoint]);
 
   const edit = useCallback(
     (t: string) => {

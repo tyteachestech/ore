@@ -1,0 +1,45 @@
+[
+  {
+    "day": 1,
+    "recorded_ms": 72324,
+    "ui_ms": 72324,
+    "match": true,
+    "ratings": 2,
+    "session_ratings": 2,
+    "new_ratings": 0,
+    "variants": []
+  },
+  {
+    "day": 2,
+    "recorded_ms": 240360,
+    "ui_ms": 240360,
+    "match": true,
+    "ratings": 3,
+    "session_ratings": 3,
+    "new_ratings": 1,
+    "variants": []
+  },
+  {
+    "day": 3,
+    "recorded_ms": 48956,
+    "ui_ms": 48956,
+    "match": true,
+    "ratings": 2,
+    "session_ratings": 2,
+    "new_ratings": 1,
+    "variants": []
+  },
+  {
+    "day": 4,
+    "recorded_ms": 297158,
+    "ui_ms": 297158,
+    "match": true,
+    "ratings": 6,
+    "session_ratings": 6,
+    "new_ratings": 1,
+    "variants": [
+      "01M8YAHETTGTPC989V0PQW16Z5",
+      "01M8YAJYBMJB1020W6K74YH51P"
+    ]
+  }
+]

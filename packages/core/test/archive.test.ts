@@ -207,6 +207,14 @@ describe("pin a source", () => {
     await expect(setItemPinned(lib, id, true, "tomorrow")).rejects.toThrow(/ISO time/);
     expect(findItem(lib, id).meta.pinned_at).toBe("2020-01-01T00:00:00.000Z");
   });
+
+  test("a pin time saved without milliseconds goes back as it was: Undo of an unpin sends the saved time (real-use round 5)", async () => {
+    const lib = await tempLibrary();
+    const { item } = await addSnippet(lib, { text: "A pin written by another tool or by hand." });
+    await setItemPinned(lib, item.meta.id, false);
+    expect((await setItemPinned(lib, item.meta.id, true, "2026-11-25T00:07:41Z")).pinned_at).toBe("2026-11-25T00:07:41Z");
+    await expect(setItemPinned(lib, item.meta.id, true, "2026")).rejects.toThrow(/ISO time/);
+  });
 });
 
 describe("search index with several ore processes at once", () => {

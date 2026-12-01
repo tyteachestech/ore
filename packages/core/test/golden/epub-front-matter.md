@@ -4,14 +4,14 @@ type: epub
 title: The Slow Lamp
 author: Ada Learner
 captured_at: <time>
-text_sha256: 79018844a0fc7b7a1f337dfcbfdcb7f0ee954202383e75c25a7c0a1473c25a62
+text_sha256: a36d1f4922b99db95b4ab0131bfad9e3b5ac08bac991cd0c8d2e3f24f3c665b2
 status: inbox
 skills: []
 topics: []
 ---
 <!-- chapter 1 -->
 
-Begin Reading
+[Begin Reading](#prologue-the-first-evening)
 
 Table of Contents
 

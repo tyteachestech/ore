@@ -1,0 +1,140 @@
+- button "Hide sidebar" [expanded]
+- button "Back"
+- button "Forward" [disabled]
+- separator "Resize the sidebar"
+- navigation "Skills":
+  - button "Home" [pressed]
+  - button "Feed"
+  - button "All sources"
+  - button "No skill"
+  - group "Ty Teaches Tech":
+    - button "Ty Teaches Tech" [expanded]
+    - button "Actions for Ty Teaches Tech"
+    - button "New skill in Ty Teaches Tech"
+    - button "AI"
+    - button "Actions for AI"
+    - button "Learning"
+    - button "Actions for Learning"
+    - button "Teaching"
+    - button "Actions for Teaching"
+    - button "Creator Business"
+    - button "Actions for Creator Business"
+  - group "Craft":
+    - button "Craft" [expanded]
+    - button "Actions for Craft"
+    - button "New skill in Craft"
+    - button "Storytelling & Writing"
+    - button "Actions for Storytelling & Writing"
+    - button "Creativity"
+    - button "Actions for Creativity"
+    - button "Distributed Systems"
+    - button "Actions for Distributed Systems"
+  - group "Daily Life 1":
+    - button "Daily Life 1" [expanded]
+    - button "Actions for Daily Life 1"
+    - button "New skill in Daily Life 1"
+    - button "Habits"
+    - button "Actions for Habits"
+    - button "Focus & Attention"
+    - button "Actions for Focus & Attention"
+    - button "Self-Regulation & Motivation"
+    - button "Actions for Self-Regulation & Motivation"
+    - button "Spanish"
+    - button "Actions for Spanish"
+    - button "Piano"
+    - button "Actions for Piano"
+    - button "Personal Finance"
+    - button "Actions for Personal Finance"
+    - button "Stoicism"
+    - button "Actions for Stoicism"
+  - group "Workshop Projects":
+    - button "Workshop Projects" [expanded]
+    - button "Actions for Workshop Projects"
+    - button "New skill in Workshop Projects"
+    - button "Facilitation"
+    - button "Actions for Facilitation"
+    - button "Workshop"
+    - button "Actions for Workshop"
+  - status
+- main:
+  - button "+ Add"
+  - button "Ambience"
+  - status
+  - region "Today":
+    - img "0 of 10 minutes today"
+    - heading "<1 of 10 min" [level=1]
+    - button "Plan when you review"
+    - img "0 of 7 days met this week, 4 part done": M T W T F S S
+    - button "Start review"
+    - button "Review settings"
+  - region "Continue reading":
+    - heading "Continue reading" [level=2]
+    - button "Introduction to AI Fluency"
+    - text: "8 min left ·AI Fluency: Framework and foundations"
+    - button "Skills for Introduction to AI Fluency": AI Workshop
+    - button "Spacing a workshop"
+    - text: 1 min left
+    - button "Skills for Spacing a workshop": Workshop Teaching +1
+    - button "A beginner's guide to building in public"
+    - text: 2 min left
+    - button "Skills for A beginner's guide to building in public": Creator Business
+    - button "Structured outputs, explained"
+    - text: 2 min left ·J. Chen
+    - button "Skills for Structured outputs, explained": AI
+    - button "Notes on journaling like marcus aurelius"
+    - text: 1 min left ·example.com
+    - button "Skills for Notes on journaling like marcus aurelius": Stoicism
+  - separator "Resize columns"
+  - region "Skills":
+    - heading "Ty Teaches Tech" [level=2]
+    - button "AI"
+    - 'img "24 cut gems: things you''d still recall three weeks from now · 4 since level 2 · 14 nearly cut: cut if you recall them at the next review (14 due today) · 7 came loose: missed since, review to win them back"': 24 14
+    - button "Learning"
+    - 'img "26 cut gems: things you''d still recall three weeks from now · 6 since level 2 · 24 nearly cut: cut if you recall them at the next review (24 due today) · 8 came loose: missed since, review to win them back"': 26 24
+    - button "Teaching"
+    - 'img "14 cut gems: things you''d still recall three weeks from now · 6 to level 2 · 15 nearly cut: cut if you recall them at the next review (13 due today) · 3 came loose: missed since, review to win them back"': 14 13
+    - button "Creator Business"
+    - 'img "13 cut gems: things you''d still recall three weeks from now · 7 to level 2 · 13 nearly cut: cut if you recall them at the next review (10 due today) · 7 came loose: missed since, review to win them back"': 13 10
+    - heading "Craft" [level=2]
+    - button "Storytelling & Writing"
+    - 'img "8 cut gems: things you''d still recall three weeks from now · 3 since level 1 · 3 nearly cut: cut if you recall them at the next review (3 due today) · 4 came loose: missed since, review to win them back"': 8 3
+    - button "Creativity"
+    - 'img "4 cut gems: things you''d still recall three weeks from now · 1 to level 1 · 2 nearly cut: cut if you recall them at the next review (2 due today)"': 4 2
+    - button "Distributed Systems"
+    - 'img "6 cut gems: things you''d still recall three weeks from now · 1 since level 1 · 6 nearly cut: cut if you recall them at the next review (4 due today) · 1 came loose: missed since, review to win it back"': 6 4
+    - heading "Daily Life 1" [level=2]
+    - button "Habits"
+    - 'img "4 cut gems: things you''d still recall three weeks from now · 16 to level 2 · 3 nearly cut: cut if you recall them at the next review (3 due today) · 4 came loose: missed since, review to win them back"': 4 3
+    - button "Focus & Attention"
+    - 'img "9 cut gems: things you''d still recall three weeks from now · 4 since level 1 · 1 nearly cut: cut if you recall it at the next review (1 due today) · 2 came loose: missed since, review to win them back"': 9 1
+    - button "Self-Regulation & Motivation"
+    - 'img "3 cut gems: things you''d still recall three weeks from now · 2 to level 1 · 3 nearly cut: cut if you recall them at the next review (2 due today) · 2 came loose: missed since, review to win them back"': 3 2
+    - button "Spanish"
+    - 'img "10 cut gems: things you''d still recall three weeks from now · 5 since level 1 · 7 nearly cut: cut if you recall them at the next review (5 due today) · 7 came loose: missed since, review to win them back"': 10 5
+    - button "Piano"
+    - 'img "2 cut gems: things you''d still recall three weeks from now · 3 to level 1 · 1 nearly cut: cut if you recall it at the next review (1 due today) · 1 came loose: missed since, review to win it back"': 2 1
+    - button "Personal Finance"
+    - 'img "8 cut gems: things you''d still recall three weeks from now · 3 since level 1 · 4 nearly cut: cut if you recall them at the next review (4 due today) · 3 came loose: missed since, review to win them back"': 8 4
+    - button "Stoicism"
+    - 'img "5 cut gems: things you''d still recall three weeks from now · 15 to level 2 · 1 nearly cut: cut if you recall it at the next review (1 due today) · 2 came loose: missed since, review to win them back"': 5 1
+    - heading "Workshop Projects" [level=2]
+    - button "Workshop"
+    - 'img "0 cut gems: things you''d still recall three weeks from now · 5 to level 1"': "0"
+- dialog "Review":
+  - button "Leave review"
+  - text: Exercise 1. Give an example of sleep and memory? Learning
+  - heading "Give an example of sleep and memory?" [level=1]:
+    - paragraph: Give an example of sleep and memory?
+  - textbox "Your answer":
+    - /placeholder: Your answer…
+  - text: How sure are you?
+  - radiogroup "How sure are you?":
+    - radio "Guess"
+    - radio "Think so"
+    - radio "Sure"
+  - button "Hint"
+  - button "No idea"
+  - button "Check" [disabled]
+- text: Rating Archived 50 sources
+- button "Undo"
+- status

@@ -9,6 +9,7 @@ import { useLite } from "./Lite";
 import { onBackdrop, Trap } from "./Trap";
 import { focusFilter, IconPicker, SkillIcon, Swatches } from "./IconPicker";
 import { change, valueChange } from "./change";
+import { settleOpenNotes } from "./open-notes";
 import { ore, opt, type Skill, type SkillColor } from "./ore";
 import { count, load, save, settleFocus, usable, useFocusWhileMounted, type Notify } from "./util";
 
@@ -531,12 +532,14 @@ export function DeleteSkill({ skill, sources, onDone, onChanged, onFailed, notif
     if (busy) return;
     setBusy(true);
     let removed: unknown = null;
+    // His typing in the skill's open note first, as its own step under this one, and saved before the skill goes.
+    const noted = settleOpenNotes();
     // In the slot of the toast that said it was deleted; a delete that fails brings the skill back, and Delete
     // skill… tries again.
     void change(notify, {
       message: `Deleted ${skill.name}`,
       slot: `delete-skill:${skill.id}`,
-      write: async (on) => (on ? (removed = (await ore<{ removed: unknown }>("skills", "rm", skill.id, ...(archive ? ["--archive"] : []))).removed) : ore("skills", "restore", JSON.stringify(removed))),
+      write: async (on) => (on ? (await noted, (removed = (await ore<{ removed: unknown }>("skills", "rm", skill.id, ...(archive ? ["--archive"] : []))).removed)) : ore("skills", "restore", JSON.stringify(removed))),
       settled: onChanged,
     }).then((ok) => ok || onFailed());
     // Focus is often on the skill's own sidebar row (the menu gives it back there), which goes now: it moves

@@ -654,6 +654,8 @@ export async function showAnswer(page: Page) {
 
 /** Shows the answer of the exercise on screen: No idea on an Explain one, its own answer typed on a Fact one. */
 export async function reveal(page: Page) {
+  // Brought back by ⌘Z as he answered it (his words and the check, F1020): it is revealed already.
+  if (!(await page.getByLabel("Your answer").isVisible()) && (await page.getByRole("button", { name: "Good", exact: true }).isVisible()) && !(await page.getByRole("button", { name: "No idea" }).isVisible()) && !(await page.getByRole("radio", { name: "Think so" }).isVisible())) return;
   if (await isFact(page)) {
     await typeFact(page);
     await page.getByRole("button", { name: "Good", exact: true }).waitFor();

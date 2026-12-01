@@ -48,6 +48,7 @@ import { Position, ReadingPill } from "./Outline";
 import { openOriginal, playerLink, originalLabel, pathOf, pubDate, revealInFinder } from "./original";
 import { change, keepNewer } from "./change";
 import { highlights } from "./highlights";
+import { headingFor } from "./heading-link";
 import { INTENTS, ore, opt, PHONE, visible, whileOut, type Annotation, type CardFull, type CardSkills, type ChapterFeedback, type Doc, type Intent, type Item, type Priority, type Skill } from "./ore";
 import { SkillChip, skillMade, SkillPicker, unfile } from "./Skills";
 import { sourceImportanceActions } from "./importance";
@@ -1043,6 +1044,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   // source while it is open) still goes (F317).
   const jumped = useRef<string | undefined>(undefined);
   const scrollTimer = useRef(0);
+  const savePlace = useRef(() => {});
   const body = doc?.body;
   const src = useMemo(() => (body === undefined ? null : sourceSkeleton(body)), [body]);
   // The header already shows the title; drop a leading "# <title>" line from the rendered body. The
@@ -1651,13 +1653,29 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       toThird(jump);
       paint("hl-active", [jump], MARKS);
       jumpMark.current = { range: jump, tick: drawnTick, ready };
+      toMoment.current = { at: p.jumpTo!, range: jump };
     }
   }, [ready, drawnTick, anns, body, popup?.id, hidden, writing, noteOver, repaint, p.jumpTo]);
   useEffect(() => () => unpaintAll(), []);
+  // In something that plays, the player goes to the passage's moment too, paused: Play then starts at the words an
+  // exercise or a citation sent him to, not where he last listened (real-use round 4). Once per jump, when the
+  // word times and the player are both there (they come after the text).
+  const toMoment = useRef<{ at: string; range: Range } | null>(null);
+  useEffect(() => {
+    const m = toMoment.current;
+    if (!m || !words || !idx.current || !player.ready) return;
+    toMoment.current = null;
+    if (m.at !== p.jumpTo) return;
+    const w = wordAtOffset(words, skeletonOffset(idx.current, m.range.startContainer, m.range.startOffset));
+    // Only a recording at rest: one that plays keeps playing where it is, and YouTube's player starts by itself
+    // on a seek before its first Play.
+    if (w >= 0 && audio && !player.playing) player.seek(words.time[w]!, true);
+  }, [words, player.ready, p.jumpTo, drawnTick, ready]);
   // A ⌘K match in a highlight or its note: land on it with its popup open, once its range is painted.
   const landed = useRef<string | undefined>(undefined);
   useEffect(() => {
     const at = p.jumpTo;
+    if (!at) landed.current = undefined; // asked for again later, it lands again
     if (!at?.startsWith("ann:") || landed.current === at || !ranges.current.has(at.slice(4))) return;
     landed.current = at;
     jumpToHighlight(at.slice(4));
@@ -2006,11 +2024,26 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     // On the phone the note opens to read; the keyboard waits for a tap, as in Notes: focus goes to the note's page, not
     // the source's, now a screen to the left (Codex sweep 3, a11y).
     if (notesShown && PHONE) readerRef.current?.querySelector<HTMLElement>(".mynotes-text")?.focus({ preventScroll: true });
-    else if (notesShown && !back) notesField.current?.focus();
+    else if (notesShown && !back) {
+      // A note still loading has no editor to take the caret yet: it takes it when it is there (below).
+      if (notesField.current) notesField.current.focus();
+      else wantsNote.current = true;
+    }
     // The panel leaving for Finish isn't him closing the note either: the recall box has the caret, and keeps it
     // (F1004).
     else if (!questionsShown && !closedBook) scrollRef.current?.focus({ preventScroll: true });
   }, [notesShown, questionsShown, closedBook]);
+  // He pressed N while the note was loading: the caret goes into it once it is there, unless he has since
+  // put it somewhere else. Left in the reader, his typing ran the page's keys (real-use round 5).
+  const wantsNote = useRef(false);
+  const noteLoading = notes.text === null || notes.dir === null;
+  useEffect(() => {
+    if (!notesShown) return void (wantsNote.current = false);
+    if (noteLoading || !wantsNote.current) return;
+    wantsNote.current = false;
+    const at = document.activeElement;
+    if (!at || at === document.body || at === scrollRef.current) notesField.current?.focus();
+  }, [noteLoading, notesShown]);
 
 
   /** Writes what he typed in the popup's note, however it closes: a click away, Esc, another
@@ -3044,7 +3077,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     }
     if ((words || listen) && !following.current) updateAway();
     clearTimeout(scrollTimer.current);
-    scrollTimer.current = window.setTimeout(() => {
+    savePlace.current = () => {
+      scrollTimer.current = 0;
       const el = scrollRef.current;
       if (!el) return;
       // A long text still being drawn behind what he reads: his place is kept all the same, where it can be told
@@ -3058,8 +3092,16 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       // How far down he is, for Continue reading on Home (D58).
       save(`ore.pos.${p.id}`, (el.scrollTop / Math.max(1, el.scrollHeight - el.clientHeight)).toFixed(3));
       noteReached();
-    }, 150);
+    };
+    scrollTimer.current = window.setTimeout(() => savePlace.current(), 150);
   };
+  // He left inside that wait (a jump, then straight out): the place is saved as he goes, while the text is
+  // still on the page, or he comes back to the place before it.
+  useLayoutEffect(() => () => {
+    if (!scrollTimer.current) return;
+    clearTimeout(scrollTimer.current);
+    savePlace.current();
+  }, [p.id]);
 
   // A press anywhere off the popup closes it and keeps the highlight (Notion, Readwise Reader): in the
   // margins beside the text and around the page too, not only on the page (whose press closes it below).
@@ -3175,12 +3217,12 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (href.startsWith("#")) {
       const id = href.slice(1);
       const el = docEl.current;
-      const slug = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
       const ids = el ? Array.from(el.querySelectorAll("[id]")).filter((n) => n.id === id || n.id === dec(id)) : [];
       // A book's chapters number their footnotes from 1 again: a mark goes to the next note with its
       // number, a note back to the last mark before it.
       const byId = (from && (id.startsWith("fnref-") ? ids.findLast((n) => n.compareDocumentPosition(from) & Node.DOCUMENT_POSITION_FOLLOWING) : noteFor(from))) || ids[0];
-      const heading = !byId && el ? Array.from(el.querySelectorAll("h1, h2, h3, h4, h5, h6")).find((h) => slug(h.textContent ?? "") === slug(dec(id))) : undefined;
+      const heads = !byId && el ? Array.from(el.querySelectorAll("h1, h2, h3, h4, h5, h6")) : [];
+      const heading = heads[headingFor(heads.map((h) => h.textContent ?? ""), dec(id))];
       if (byId || heading) {
         markPlace();
         unfold(byId ?? heading);
@@ -4338,8 +4380,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
                 onChange={(e) => {
                   const note = fromBullets(e.target.value);
                   setPopup((cur) => cur && { ...cur, note });
-                  // On the phone, kept as he types: iOS may end the app with the popup open, before a save lands.
-                  const ann = PHONE && !popup.id.startsWith("pending-") && annOf(popup.id);
+                  // Kept as he types: iOS may end the app with the popup open before a save lands, and on the Mac a
+                  // quit, a crash or a reload does the same (real-use round 5: 85 typed letters gone in two tries).
+                  const ann = !popup.id.startsWith("pending-") && annOf(popup.id);
                   if (ann) unsavedNotes.set(popup.id, { note, was: ann.note ?? "" });
                 }}
                 // "- " or "* " shows as a bullet (saved as "- "); ⇧↵ on a bullet or "1. " line starts the next item, as in Claude's and ChatGPT's chat boxes; ↵ still closes.
@@ -4741,6 +4784,12 @@ function Prequestions({ doc, waiting, onRetry, notify, ask, onKept }: {
   const [open, setOpen] = useState(() => qs.some((_, i) => preqDrafts.get(draftKey(i)) !== undefined) || (qs.some((q) => !q.before) && doc.status !== "reading" && !doc.annotations?.length));
   // The row he just answered plays a short check-in, so the move from typing to answered reads as done.
   const [just, setJust] = useState(-1);
+  /** What each line last sent to be stored: a blur and the click that caused it store a guess once. */
+  const sent = useRef<string[]>([]);
+  /** Enter, ? or Esc already settled the line: the blur their focus move causes stores nothing more. */
+  const settled = useRef(false);
+  // Every hook is above this line: a source that leaves Done (Move to To read) shows its questions again, and a
+  // hook below an early return then ran for the first time and took the reader down (real-use round 5).
   if (!qs.length && !waiting && !onRetry) return null;
   // Once read, unanswered prequestions are moot (they work before reading); answered ones stay to compare.
   if (doc.status === "done" && !qs.some((q) => q.before)) return null;
@@ -4760,8 +4809,6 @@ function Prequestions({ doc, waiting, onRetry, notify, ask, onKept }: {
     );
 
   // Saved at once so the row turns answered (check + his guess) the moment he moves on; rolled back if it fails.
-  /** What each line last sent to be stored: a blur and the click that caused it store a guess once. */
-  const sent = useRef<string[]>([]);
   const keep = (i: number, text: string) => {
     const t = text.trim();
     if (t) preqDrafts.delete(draftKey(i));
@@ -4781,8 +4828,6 @@ function Prequestions({ doc, waiting, onRetry, notify, ask, onKept }: {
     });
     return true;
   };
-  /** Enter, ? or Esc already settled the line: the blur their focus move causes stores nothing more. */
-  const settled = useRef(false);
   const store = (i: number, text: string) => {
     if (!keep(i, text)) return;
     settled.current = true;

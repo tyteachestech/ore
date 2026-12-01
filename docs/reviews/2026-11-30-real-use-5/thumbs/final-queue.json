@@ -1,0 +1,371 @@
+{
+  "today": {
+    "goal_minutes": 10,
+    "weekdays_only": false,
+    "new_per_day": 10,
+    "remix": true,
+    "plan": "",
+    "reminder": "",
+    "counts": true,
+    "active_ms": 10130,
+    "goal_ms": 600000,
+    "met": false,
+    "caught_up": false,
+    "due": 8,
+    "no_skill_due": 0,
+    "new_today": 0,
+    "new_waiting": 0,
+    "exercises": 8,
+    "estimate_ms": 230000,
+    "slice_ms": 230000,
+    "week": [
+      {
+        "date": "2026-11-30",
+        "status": "short",
+        "active_ms": 0
+      },
+      {
+        "date": "2026-12-01",
+        "status": "open",
+        "active_ms": 0
+      },
+      {
+        "date": "2026-12-02",
+        "status": "open",
+        "active_ms": 0
+      },
+      {
+        "date": "2026-12-03",
+        "status": "open",
+        "active_ms": 0
+      },
+      {
+        "date": "2026-12-04",
+        "status": "short",
+        "active_ms": 29224
+      },
+      {
+        "date": "2026-12-05",
+        "status": "short",
+        "active_ms": 10130
+      },
+      {
+        "date": "2026-12-06",
+        "status": "open",
+        "active_ms": 0
+      }
+    ],
+    "days_met": 0,
+    "away": false,
+    "skills": [
+      {
+        "skill": "ai",
+        "due": 2,
+        "solid": 0,
+        "growing": 2,
+        "ready": 0,
+        "ready_today": 0,
+        "new": 0,
+        "win_back": 0,
+        "mended": 0,
+        "polished": 0,
+        "depth": 3,
+        "peak": 0,
+        "level": 0,
+        "next_level_at": 5
+      },
+      {
+        "skill": "learning",
+        "due": 4,
+        "solid": 0,
+        "growing": 3,
+        "ready": 2,
+        "ready_today": 2,
+        "new": 1,
+        "win_back": 1,
+        "mended": 0,
+        "polished": 0,
+        "depth": 8,
+        "peak": 1,
+        "level": 0,
+        "next_level_at": 5
+      },
+      {
+        "skill": "teaching",
+        "due": 1,
+        "solid": 0,
+        "growing": 1,
+        "ready": 1,
+        "ready_today": 1,
+        "new": 0,
+        "win_back": 0,
+        "mended": 0,
+        "polished": 0,
+        "depth": 2,
+        "peak": 0,
+        "level": 0,
+        "next_level_at": 5
+      },
+      {
+        "skill": "storytelling-writing",
+        "due": 2,
+        "solid": 0,
+        "growing": 0,
+        "ready": 0,
+        "ready_today": 0,
+        "new": 2,
+        "win_back": 0,
+        "mended": 0,
+        "polished": 0,
+        "depth": 0,
+        "peak": 0,
+        "level": 0,
+        "next_level_at": 5
+      },
+      {
+        "skill": "distributed-systems-and-consensus-protocols-for-very-large-c",
+        "due": 0,
+        "solid": 0,
+        "growing": 0,
+        "ready": 0,
+        "ready_today": 0,
+        "new": 0,
+        "win_back": 0,
+        "mended": 0,
+        "polished": 0,
+        "depth": 0,
+        "peak": 0,
+        "level": 0,
+        "next_level_at": 5
+      },
+      {
+        "skill": "habits",
+        "due": 0,
+        "solid": 0,
+        "growing": 0,
+        "ready": 0,
+        "ready_today": 0,
+        "new": 0,
+        "win_back": 0,
+        "mended": 0,
+        "polished": 0,
+        "depth": 0,
+        "peak": 0,
+        "level": 0,
+        "next_level_at": 5
+      },
+      {
+        "skill": "field-practice",
+        "due": 0,
+        "solid": 0,
+        "growing": 0,
+        "ready": 0,
+        "ready_today": 0,
+        "new": 0,
+        "win_back": 0,
+        "mended": 0,
+        "polished": 0,
+        "depth": 0,
+        "peak": 0,
+        "level": 0,
+        "next_level_at": 5
+      },
+      {
+        "skill": "creator-business",
+        "due": 0,
+        "solid": 0,
+        "growing": 0,
+        "ready": 0,
+        "ready_today": 0,
+        "new": 0,
+        "win_back": 0,
+        "mended": 0,
+        "polished": 0,
+        "depth": 0,
+        "peak": 0,
+        "level": 0,
+        "next_level_at": 5
+      },
+      {
+        "skill": "creativity",
+        "due": 0,
+        "solid": 0,
+        "growing": 0,
+        "ready": 0,
+        "ready_today": 0,
+        "new": 0,
+        "win_back": 0,
+        "mended": 0,
+        "polished": 0,
+        "depth": 0,
+        "peak": 0,
+        "level": 0,
+        "next_level_at": 5
+      },
+      {
+        "skill": "focus-attention",
+        "due": 0,
+        "solid": 0,
+        "growing": 0,
+        "ready": 0,
+        "ready_today": 0,
+        "new": 0,
+        "win_back": 0,
+        "mended": 0,
+        "polished": 0,
+        "depth": 0,
+        "peak": 0,
+        "level": 0,
+        "next_level_at": 5
+      },
+      {
+        "skill": "self-regulation-motivation",
+        "due": 0,
+        "solid": 0,
+        "growing": 0,
+        "ready": 0,
+        "ready_today": 0,
+        "new": 0,
+        "win_back": 0,
+        "mended": 0,
+        "polished": 0,
+        "depth": 0,
+        "peak": 0,
+        "level": 0,
+        "next_level_at": 5
+      }
+    ],
+    "unreadable": []
+  },
+  "due": [
+    {
+      "id": "01M8QG83VPMM35EE9VM9DEVGGN",
+      "kind": "prompt",
+      "state": "live",
+      "content_type": "concept",
+      "item": "01M8QG82MSSTCDNH0W2QWBHP0B",
+      "skills": [
+        "learning",
+        "teaching"
+      ],
+      "topics": [],
+      "priority": "P1",
+      "question": "Explain why rereading creates an illusion of competence.",
+      "due": "2026-11-26T00:32:04.987Z",
+      "retrievability": 0.7651,
+      "relearn": false
+    },
+    {
+      "id": "01M8QG83VNCW0110F5BKWY2Y1J",
+      "kind": "card",
+      "state": "live",
+      "content_type": "fact",
+      "item": "01M8QG82MSSTCDNH0W2QWBHP0B",
+      "skills": [
+        "learning"
+      ],
+      "topics": [],
+      "priority": "P1",
+      "question": "In Roediger & Karpicke (2006), how much more did the tested group remember after one week?",
+      "due": "2026-11-27T00:32:04.984Z",
+      "retrievability": 0.7744,
+      "relearn": false
+    },
+    {
+      "id": "01M8QG83VPMM35EE9VM9DEVGGP",
+      "kind": "card",
+      "state": "live",
+      "content_type": "fact",
+      "item": "01M8QG82MSSTCDNH0W2QWBHP0B",
+      "skills": [
+        "learning"
+      ],
+      "topics": [],
+      "priority": "P1",
+      "question": "What is the hypercorrection effect?",
+      "due": "2026-11-26T00:32:04.988Z",
+      "retrievability": 0.7883,
+      "relearn": false
+    },
+    {
+      "id": "01M8QG83VPMM35EE9VM9DEVGGQ",
+      "kind": "card",
+      "state": "live",
+      "content_type": "fact",
+      "item": "01M8QG82MV8133H16BBN2RH98G",
+      "skills": [
+        "ai"
+      ],
+      "topics": [],
+      "priority": "P1",
+      "question": "What distinguishes an agent from a workflow?",
+      "due": "2026-12-06T16:15:24.232Z",
+      "retrievability": 1,
+      "relearn": true
+    },
+    {
+      "id": "01M8QG83VQPNK1BPX8CRQXBSQE",
+      "kind": "card",
+      "state": "live",
+      "content_type": "fact",
+      "item": "01M8QG82MV8133H16BBN2RH98G",
+      "skills": [
+        "ai"
+      ],
+      "topics": [],
+      "priority": "P1",
+      "question": "Which five workflow patterns does the source list?",
+      "due": "2026-12-03T00:32:04.999Z",
+      "retrievability": 0.858,
+      "relearn": false
+    },
+    {
+      "id": "01M8QG83VQPNK1BPX8CRQXBSQG",
+      "kind": "card",
+      "state": "draft",
+      "content_type": "fact",
+      "item": "01M8QG82N04XDDFZBBAMSH2PG8",
+      "skills": [
+        "learning"
+      ],
+      "topics": [],
+      "priority": "P1",
+      "question": "Which two variables does FSRS track per card?",
+      "due": null,
+      "retrievability": 0,
+      "relearn": false
+    },
+    {
+      "id": "01M8QG83VQPNK1BPX8CRQXBSQF",
+      "kind": "card",
+      "state": "draft",
+      "content_type": "fact",
+      "item": "01M8QG82MYZBS8H2VG7B8VHYPB",
+      "skills": [
+        "storytelling-writing"
+      ],
+      "topics": [],
+      "priority": "P2",
+      "question": "What does the Story Spine force a writer to show?",
+      "due": null,
+      "retrievability": 0,
+      "relearn": false
+    },
+    {
+      "id": "01M8QG83WCVW0502N15E4TECCD",
+      "kind": "card",
+      "state": "draft",
+      "content_type": "fact",
+      "item": "01M8QG82MYZBS8H2VG7B8VHYPB",
+      "skills": [
+        "storytelling-writing"
+      ],
+      "topics": [],
+      "priority": "P2",
+      "question": "Which word links the Story Spine's middle beats?",
+      "due": null,
+      "retrievability": 0,
+      "relearn": false
+    }
+  ]
+}

@@ -46,7 +46,7 @@ export type Screen<S> = {
   /** A rating taken back (⌘Z) or given again after Review closed: today's numbers changed. */
   onLogged?: () => void;
   /** The exercise on screen as he has it, for Later; null when none can be put off (still loading, its editor open). */
-  shown: () => { id: string; shown: S } | null;
+  shown: () => { id: string; shown: S; answered?: boolean } | null;
   /** Keeps the time on an unfinished draft when Review leaves the exercise. */
   keepDraftTime?: (elapsedMs: number) => void;
   /** A rating is being taken back: its moment goes at once. */
@@ -59,7 +59,7 @@ export type Screen<S> = {
  *  `elapsed`: the exercise's clock so far. */
 type Put<S> = { id: string; after: DueEntry[] | null; off: Set<string>; won: boolean; shown: S; elapsed: number; forget?: Forget };
 /** A rating of this session, with the session as it was before it. */
-type Rated = { card: string; ts: string; queue: DueEntry[]; done: number; activeMs: number; off: Set<string>; won: boolean; told: boolean; forget: Forget; day: string; ms: number };
+type Rated<S> = { card: string; ts: string; queue: DueEntry[]; done: number; activeMs: number; off: Set<string>; won: boolean; told: boolean; forget: Forget; day: string; ms: number; answered?: { shown: S; elapsed: number } };
 type Again = { forget: Forget; setTs: (ts: string) => void };
 
 /** What `ore due` is asked for: the picked skills, or one source. */
@@ -70,8 +70,11 @@ export const variantOpt = (c: CardFull) => (c.variant ? [opt("variant", c.varian
 
 /** Why a session has no cards, honestly: the pick leaves out skills with cards due, or the daily limits hold
  *  new cards back (D65), and only then "nothing is due". */
-export function nothingDue(t: Today | null, pick: string[] | null, source?: string): string {
-  if (source) return isDrafting(source) ? "This source’s exercises are still being drafted." : "Nothing from this source is due right now.";
+export function nothingDue(t: Today | null, pick: string[] | null, source?: string, none = false): string {
+  if (source && isDrafting(source)) return "This source’s exercises are still being drafted.";
+  // No exercises at all is not "none due": waiting won't bring one, so it says what does (real-use round 5, iPhone).
+  if (source && none) return `This source has no exercises yet. ${PHONE ? "AI runs on your Mac for now: it drafts them after you Finish the source." : "Mark Key points in it and Finish it: they start the next day."}`;
+  if (source) return "Nothing from this source is due right now.";
   if (pick && t && t.due > 0) return `Nothing is due in the skills you picked today. ${t.due} ${t.due === 1 ? "exercise waits" : "exercises wait"} in the others.`;
   if (t && !t.exercises) return "No exercises yet. Mark Key points in a source and Finish it: they start the next day.";
   return t?.new_waiting ? `All caught up. ${waiting(t)}` : "All caught up. Nothing is due right now.";
@@ -111,6 +114,8 @@ export class ReviewSession<S> {
   activeMs = 0;
   reviewed = 0;
   private practiceQueue: DueEntry[] = [];
+  /** The source he asked to review has no exercises at all. */
+  private none = false;
   private practising = false;
   get canPractise() {
     return this.practiceQueue.length > 0;
@@ -146,7 +151,7 @@ export class ReviewSession<S> {
    *  `newDay` takes it as this session's, never as none (review of #443). */
   private turnedMs = 0;
   /** The ratings of this session, newest last, to take back with ⌘Z one after another (Anki's Undo). */
-  private undos: Rated[] = [];
+  private undos: Rated<S>[] = [];
   /** Cards retired in this session: taking back a rating before one brings the queue back without it. */
   private retired = new Set<string>();
   /** Exercises put off this session (D192), by id: once every one left is, the session ends. A rating takes its own off. */
@@ -262,9 +267,11 @@ export class ReviewSession<S> {
           // Let Today explain an empty queue. A source with future reviews can offer those in place.
           await t;
           if (this.source && !quick && !isDrafting(this.source)) {
-            const future = await run<DueEntry[]>("due", ...args, "--early").catch(() => []);
+            const future = await run<DueEntry[]>("due", ...args, "--early").catch(() => null);
             if (!live || this.closing) return;
-            this.practiceQueue = future;
+            this.practiceQueue = future ?? [];
+            // Asked by source, the two queues hold every exercise it has: both empty, it has none.
+            this.none = future?.length === 0;
           }
         }
         if (live && !this.closing) this.setQueue(q);
@@ -500,7 +507,7 @@ export class ReviewSession<S> {
         // Left before rating anything while cards were waiting: just close, they stay due.
         if (this.queue?.length || this.canPractise || this.practising) return this.close();
         // Nothing came up (all caught up, or the picked skills have nothing due): say so, never just vanish.
-        this.screen.notify(nothingDue(this.before, pick, source));
+        this.screen.notify(nothingDue(this.before, pick, source, this.none));
         return this.close();
       }
       // So is the dig a finished session may offer (D325): one skill, of the ones he reviewed; the Mac's mole reads it.
@@ -652,7 +659,11 @@ export class ReviewSession<S> {
           (this.mounted && this.redoRated(id, args, rating, elapsed, { forget, setTs })) ||
           run<{ ts: string }>("review", ...args.filter((a) => !a.startsWith("--session="))).then((x) => (setTs(x.ts), this.screen.onLogged?.())),
       );
-    this.undos = [...this.undos, { card: id, ts: r.ts, ...was, forget, day: this.beforeDay, ms: Math.min(elapsed, ACTIVE_CAP_MS) }];
+    // What he typed and its check go with the step: ⌘Z to change a rating brings them back, never a blank field to
+    // type and check again (real-use round 4). One he only revealed comes back unanswered, as Anki's does.
+    const on = this.screen.shown();
+    const answered = on?.id === id && on.answered ? { shown: on.shown, elapsed } : undefined;
+    this.undos = [...this.undos, { card: id, ts: r.ts, ...was, forget, day: this.beforeDay, ms: Math.min(elapsed, ACTIVE_CAP_MS), answered }];
     // Every rating is a step, a miss too: a rating always moves "Exercise N of M" on, and a miss adds its retry
     // as one more step (D59).
     this.done++;
@@ -736,6 +747,7 @@ export class ReviewSession<S> {
       }
       this.done = last.done;
       this.undos = this.undos.slice(0, -1);
+      if (last.answered) this.restore = { id: last.card, ...last.answered };
       this.setQueue(last.queue.filter((e) => !this.retired.has(e.id)));
     } finally {
       // A failure goes to the history, which says why and puts the step back (one that can never apply, `Stale`, leaves it).

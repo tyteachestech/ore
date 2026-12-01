@@ -1,6 +1,6 @@
 import { type Locator } from "playwright";
 import { join } from "node:path";
-import { AGENTS, BRIDGE, failNext, foundOnScreen, hasCaret, highlightMenu, inLibrary, isHeld, journey, LIB, openSource, ore, pickWithKeys, release, searchPick, select, settled, startReview, TESTING, textFile, until, typeFact } from "../harness";
+import { AGENTS, BRIDGE, failNext, foundOnScreen, hasCaret, highlightMenu, inLibrary, isHeld, journey, LIB, loaded, openSource, ore, pickWithKeys, release, searchPick, select, settled, startReview, TESTING, textFile, until, typeFact } from "../harness";
 import { MAC_WALK, stepBody } from "../../scripts/nightly-walk";
 
 journey("a sheet opened in the same moment as All sources keeps the keys: the list behind never takes them (F64)", async (page) => {
@@ -357,7 +357,11 @@ journey("ore down at launch: Home's Try again brings back the skills and the sou
   const said = await page.locator(".toast").filter({ hasText: "isn’t installed" }).count();
   if (said > 1) throw new Error(`${said} toasts say the same failure`);
   await page.evaluate(() => ((window as unknown as { __ORE_FAIL: Record<string, string> }).__ORE_FAIL = {}));
+  // A slow answer: the press shows at once that it is trying (real-use round 5: five seconds of the old error).
+  await page.evaluate(() => ((window as unknown as { __ORE_SLOW: Record<string, number> }).__ORE_SLOW = { today: 1500 }));
   await retry.click();
+  await page.locator(".home-today").getByRole("button", { name: "Trying again…" }).waitFor({ timeout: 1000 });
+  await page.evaluate(() => delete (window as unknown as { __ORE_SLOW?: unknown }).__ORE_SLOW);
   await page.locator(".home-goal").waitFor();
   await until("the sidebar lists the skills again", async () => (await skillRows.count()) === skills);
   await page.getByRole("button", { name: /^All sources/ }).click();
@@ -949,7 +953,7 @@ journey("⌘K right after launch: a title typed and Enter before the sources are
   await page.addInitScript(() => {
     if (sessionStorage.getItem("f993")) return;
     sessionStorage.setItem("f993", "1");
-    (window as unknown as { __ORE_HOLD: Record<string, string[]> }).__ORE_HOLD = { ls: Array(8).fill("manual"), search: Array(60).fill("manual") }; // every read of the sources at launch (two, each twice under StrictMode: held only twice, the second pair let the sources in after a second, F-new-f993-journey-race); a search a keystroke at the slowest
+    (window as unknown as { __ORE_HOLD: Record<string, string[]> }).__ORE_HOLD = { ls: Array(12).fill("manual"), search: Array(60).fill("manual") }; // every list asked for until the journey lets them in (two at launch, more on a slow machine: F1029); a search a keystroke at the slowest
   });
   await page.reload();
   await page.locator(".home-today").waitFor();
@@ -958,11 +962,9 @@ journey("⌘K right after launch: a title typed and Enter before the sources are
   await page.keyboard.press("Enter");
   await page.waitForTimeout(300);
   const asked = await page.getByRole("complementary", { name: "Tutor" }).filter({ hasText: TESTING }).count();
-  // The holds not used up go too, or a later read of the sources would wait for good.
   await page.evaluate(() => {
-    const w = window as unknown as { __ORE_HOLD: Record<string, string[]>; __ORE_RELEASE: (k: string) => void };
-    w.__ORE_HOLD = {};
-    ["ls", "search"].forEach((k) => w.__ORE_RELEASE(k));
+    (window as unknown as { __ORE_HOLD: object }).__ORE_HOLD = {};
+    ["ls", "search"].forEach((k) => (window as unknown as { __ORE_RELEASE: (k: string) => void }).__ORE_RELEASE(k));
   });
   if (asked) throw new Error("Enter asked the tutor about the title, before the sources were in");
   const palette = page.getByRole("dialog", { name: "Command palette" });
@@ -975,6 +977,7 @@ journey("⌘K right after launch: a title typed and Enter before the sources are
 journey("⌘K: words from a source's text and Enter before the search answers never asks the tutor; the passage opens once it is in (F1007)", async (page) => {
   type W = { __ORE_HOLD: Record<string, string[]>; __ORE_RELEASE: (k: string) => void };
   await page.locator(".home-today").waitFor();
+  await loaded(page); // the sources are in: this one is about the text search alone
   await page.evaluate(() => ((window as unknown as W).__ORE_HOLD = { search: Array(60).fill("manual") }));
   await page.keyboard.press("Meta+k");
   const palette = page.getByRole("dialog", { name: "Command palette" });

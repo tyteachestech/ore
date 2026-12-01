@@ -1,0 +1,6 @@
+Your name is `scholar`. Your library is the `seed` test library; the phone's copy is {{phoneLibrary}}.
+
+Ports: Mac app page http://localhost:{{mac}}/ with `window.__ORE_BRIDGE = {{bridge}}`; iPhone app http://localhost:{{phone}}/; WebKit at `{{webkit}}`. Write only in `{{out}}`. Mac.
+
+## He studies a textbook and a paper
+Add a long PDF textbook chapter, a two-column paper with formulas, tables and figures, slides, and an EPUB book from `packages/core/test/fixtures/intake/` (use the largest of each). Over four days he studies them the way a student does: the outline and jumping by it, Find (⌘F) across a long text including text in a part not yet drawn (`apps/desktop/src/slabs.ts`), the back chip after a jump, footnotes and internal links, a figure opened large, a table too wide for the column, a formula highlighted, code copied, a highlight across two paragraphs, front matter folded (cover click), Open original, the prequestions before a chapter and the chapter recall after, the reader's quiz and Explain on a selection, reading progress per chapter and Continue reading on Home the next day landing on the right line, Finish on a book versus a chapter, reimport and what survives it (his highlights and notes). Check after each day that every highlight still sits on the words he marked, in the app and in the file.

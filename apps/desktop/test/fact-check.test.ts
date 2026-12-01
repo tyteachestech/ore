@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { factMatches, secondTry } from "../src/fact-check";
+import { exactOnly, factMatches, secondTry } from "../src/fact-check";
 
 // D359: a Fact exercise is typed, and code says whether what he typed is the answer, so ↵ suggests
 // Good only when it is. It may say "no" to a right answer worded differently (he rates it himself then), but
@@ -46,4 +46,11 @@ test("a second try: a typed answer that misses a short answer, never a sentence,
   // A sentence can be right in other words, and code can't tell: it is shown at once, as before.
   expect(secondTry("the model picks its own steps", "In an agent the model directs its own process and tool use; a workflow follows predefined code paths.")).toBe(false);
   expect(secondTry("four words is long", "one two three four")).toBe(false);
+});
+
+// Tyler, 2026-11-30: only things like equations must be typed as they are; any other answer is right when it
+// shows the knowledge, in any wording, so the grader reads it when code can't match it (F1025).
+test("an equation, a formula or code must match as written; words, names, dates and numbers in a sentence need not", () => {
+  for (const a of ["E = mc^2", "$a^2 + b^2 = c^2$", "`git rebase -i`", "2 + 2", "x > 3", "\\frac{1}{2}"]) expect(exactOnly(a)).toBe(true);
+  for (const a of ["Because.", "The hippocampus", "In 1492", "About 7 items (plus or minus 2)", "Spacing beats cramming"]) expect(exactOnly(a)).toBe(false);
 });

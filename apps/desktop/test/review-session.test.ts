@@ -48,7 +48,7 @@ async function open(o: { queue?: DueEntry[]; quick?: boolean; slow?: string[]; t
   const said: string[] = [];
   const pressed: unknown[] = [];
   let closed = 0, logged = 0;
-  let shown: { id: string; shown: string } | null = null;
+  let shown: { id: string; shown: string; answered?: boolean } | null = null;
   const s = new ReviewSession<string>(!!o.quick, run);
   s.screen = {
     notify: (name, kind, undo, redo) => {
@@ -70,7 +70,7 @@ async function open(o: { queue?: DueEntry[]; quick?: boolean; slow?: string[]; t
     get closed() { return closed; },
     get logged() { return logged; },
     ids: () => s.queue?.map((e) => e.id) ?? null,
-    on: (id: string | null, as = "as he had it") => void (shown = id ? { id, shown: as } : null),
+    on: (id: string | null, as = "as he had it", answered = false) => void (shown = id ? { id, shown: as, answered } : null),
     rate: (id: string, rating = 3) => s.rate({ card: card(id), rating, answer: "", grade: null, inHead: false, noteSeen: true }),
     wrote: (what: string) => calls.filter((c) => c.startsWith(what)),
   };
@@ -232,6 +232,22 @@ test("⌘Z takes the newest rating back and shows that exercise again; ⇧⌘Z g
   // Given again, its new line is the one a second ⌘Z takes back.
   await t.steps[1]!.undo!();
   expect(t.wrote("review b --undo").at(-1)).toBe("review b --undo=t3");
+});
+
+// Real-use round 4, newcomer: ⌘Z on an Explain rating brought the question back blank, so changing Good to Hard
+// meant typing 116 characters again and a second 8 s check.
+test("⌘Z on a rating brings the exercise back as he answered it (his words, the check), to rate again; one only revealed comes back unanswered", async () => {
+  const t = await open();
+  t.on("a", "typed and checked", true);
+  await t.rate("a");
+  t.on("b", "revealed in his head");
+  await t.rate("b");
+  await t.steps[1]!.undo!();
+  expect(t.s.takeRestored("b")).toBeNull();
+  await t.steps[0]!.undo!();
+  expect(t.ids()).toEqual(["a", "b", "c"]);
+  expect(t.s.takeRestored("a")).toBe("typed and checked");
+  expect(t.s.takeRestored("a")).toBeNull();
 });
 
 test("a ⌘Z pressed while a rating saves waits, and goes to the history once it has", async () => {
@@ -717,6 +733,14 @@ test("time with Ore out of sight is not review time: an hour in the background a
   } finally {
     Date.now = real;
   }
+});
+
+test("Review this source on a source with no exercises says it has none and what makes them, not that none are due (real-use round 5)", async () => {
+  const { nothingDue } = await import("../src/review-session");
+  expect(nothingDue(null, null, "K")).toBe("Nothing from this source is due right now.");
+  expect(nothingDue(null, null, "K", true)).toBe("This source has no exercises yet. Mark Key points in it and Finish it: they start the next day.");
+  // Only for a source: the whole library's own line stands.
+  expect(nothingDue(null, null, undefined, true)).toBe("All caught up. Nothing is due right now.");
 });
 
 test("Review this source while its exercises are still being drafted says so, not that nothing is due (F734)", async () => {
