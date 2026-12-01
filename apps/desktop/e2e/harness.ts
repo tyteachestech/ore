@@ -387,12 +387,11 @@ export let running = "";
 
 export const browser = await chromium.launch();
 
-/** The Mac app runs in WebKit (WKWebView), not Chromium: a journey about what only WebKit does (its native
- *  undo in a text field) says "webkit". `ORE_E2E_MAC=webkit` runs every Mac journey there, which is how a field's
- *  ⌘Z that never came back to the app was found (F942); the ones that say "chromium" need something
- *  Playwright does only there (grant the clipboard, a DevTools session). WebKit is not the default yet: on CI's
- *  runners each whole run in it failed a few journeys on timeouts, different ones each time
- *  (F943). "phone" is the iPhone build in WebKit with touch (openPhone). */
+/** The Mac app runs in WebKit (WKWebView), so every Mac journey runs there by default: a bug only WebKit has (a
+ *  field's own ⌘Z that never came back to the app, F942) slipped past the Chromium runs. A journey that says
+ *  "chromium" needs something Playwright does only there (grant the clipboard, a DevTools session).
+ *  `ORE_E2E_MAC=chromium` runs the rest in Chromium too, to tell an engine difference from an app bug.
+ *  "phone" is the iPhone build in WebKit with touch (openPhone). */
 type Engine = "chromium" | "webkit" | "phone";
 
 let safari: Browser | undefined;
@@ -410,7 +409,7 @@ const journeys: [name: string, run: (page: Page) => Promise<void>, engine: Engin
 let file = "";
 export const from = (name: string) => void (file = name);
 
-export const journey = (name: string, run: (page: Page) => Promise<void>, engine: Engine = process.env.ORE_E2E_MAC === "webkit" ? "webkit" : "chromium") => void journeys.push([name, run, engine, file]);
+export const journey = (name: string, run: (page: Page) => Promise<void>, engine: Engine = process.env.ORE_E2E_MAC === "chromium" ? "chromium" : "webkit") => void journeys.push([name, run, engine, file]);
 
 export const TESTING = "The Testing Effect: Why Retrieval Beats Rereading";
 
