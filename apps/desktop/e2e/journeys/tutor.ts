@@ -1813,3 +1813,30 @@ journey("tutor citation: a quote from his own source note opens that note with t
     await ore("notes", "--skill=habits", `--set=${skillWas}`);
   }
 });
+
+journey("tutor citation: one to a highlight he has since removed says the highlight is gone, never a press that does nothing (real-use round 6)", async (page) => {
+  const item = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === TESTING)!;
+  const path = /\/ore$/;
+  await page.route(path, async (route) => {
+    if (!(route.request().postData() ?? "").includes('"tutor",')) return route.fallback();
+    const gone = { n: 1, item: item.id, title: TESTING, heading: "Your highlight", quote: "a blank postcard, not slides", text: "My silver acorn demo uses a blank postcard, not slides.", start: 0, end: 10, from: "highlight", ref: "01HZZZZZZZZZZZZZZZZZZZZZZZ" };
+    await route.fulfill({ contentType: "application/json", body: JSON.stringify({ reply: "A blank postcard [1].", citations: [gone], general: false, hint: false, exercise: null, card: null, ai: { vendor: "claude", model: "mock", prompt_version: "tutor@1" } }) });
+  });
+  try {
+    await page.keyboard.press("Meta+j");
+    const tutor = page.getByRole("complementary", { name: "Tutor" });
+    const fresh = tutor.getByRole("button", { name: "New chat" });
+    if (await fresh.isEnabled()) await fresh.click();
+    await page.getByRole("textbox", { name: "Message the tutor" }).fill("What prop does my silver acorn demo use?");
+    await page.keyboard.press("Enter");
+    await tutor.getByRole("button", { name: `Source 1: ${TESTING}` }).click();
+    await page.locator(".doc-head").filter({ hasText: TESTING }).waitFor();
+    await page.locator(".toast", { hasText: "highlight was removed" }).waitFor({ timeout: 5000 });
+    // Asked again once the message has gone, it says so again.
+    await page.locator(".toast", { hasText: "highlight was removed" }).waitFor({ state: "detached", timeout: 15000 });
+    await tutor.getByRole("button", { name: `Source 1: ${TESTING}` }).click();
+    await page.locator(".toast", { hasText: "highlight was removed" }).waitFor({ timeout: 5000 });
+  } finally {
+    await page.unroute(path);
+  }
+});

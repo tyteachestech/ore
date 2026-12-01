@@ -5,6 +5,7 @@ import type { Library } from "../library.ts";
 import type { AiStamp } from "../items.ts";
 import { findVariant } from "../remix.ts";
 import { chooseVendor, parseOutput, runChatTurn, vendorSchema } from "./adapter.ts";
+import { retrieve } from "./ask.ts";
 import { loadPrompt } from "./prompts.ts";
 
 export const ChatOutput = z.strictObject({
@@ -52,6 +53,10 @@ export async function askAboutCard(lib: Library, cardRef: string, a: { message: 
     const context = { ...shown, kind: kind === "prompt" ? "Explain" : "Fact", his_answer: a.answer?.trim() || "(no idea)", passage, ...original };
     message = `Exercise (JSON):\n${JSON.stringify(context, null, 2)}\n\nHis message:\n${message}`;
   }
+  // What his library holds on what he asked, his notes and highlights among it, goes with every turn: left with only
+  // the exercise, the chat told him it had searched and that his notes and their source did not exist.
+  const held = retrieve(lib, a.message, 6).map((p) => ({ source: p.title, what: p.from === "note" ? "his note" : p.from === "highlight" ? "his highlight and its note" : p.from === "skill" ? "his note on a skill" : "the source's text", text: p.text.length > 700 ? `${p.text.slice(0, 700)}…` : p.text }));
+  if (held.length) message += `\n\nFrom his library, for this message (JSON):\n${JSON.stringify(held, null, 2)}`;
   const onProgress = a.onProgress && ((p: { reply: string; session: string; model: string }) => a.onProgress!({
     reply: p.reply,
     session: `${vendor}:${p.session}`,

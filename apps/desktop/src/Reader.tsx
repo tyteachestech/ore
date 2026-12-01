@@ -1676,10 +1676,13 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   useEffect(() => {
     const at = p.jumpTo;
     if (!at) landed.current = undefined; // asked for again later, it lands again
-    if (!at?.startsWith("ann:") || landed.current === at || !ranges.current.has(at.slice(4))) return;
+    if (!at?.startsWith("ann:") || landed.current === at) return;
+    // A saved chat's citation to a highlight he has since removed: say so, never a press that does nothing.
+    if (ready && !annOf(at.slice(4))) return void ((landed.current = at), p.notify("That highlight was removed, so there is nothing to open.", "info"));
+    if (!ranges.current.has(at.slice(4))) return;
     landed.current = at;
     jumpToHighlight(at.slice(4));
-  }, [painted, p.jumpTo]);
+  }, [painted, p.jumpTo, ready]);
 
   // A new text size or width reflows the page: keep the passage at the top where it was (Books).
   useEffect(() => keepPlace(() => {

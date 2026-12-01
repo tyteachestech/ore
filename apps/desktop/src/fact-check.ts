@@ -4,6 +4,9 @@
  *  brackets is optional; one slip of the keys is forgiven in a word of 5 letters or more, two from 10, never in
  *  a number. */
 export function factMatches(typed: string, answer: string): boolean {
+  // An equation, a formula or code (D388): its signs are the answer, so only spacing, case, the shape of a times
+  // or minus sign and the marks around it ($, `) are forgiven. Read as words, "m / a" was "m * a".
+  if (exactOnly(answer)) return !!exact(typed) && [answer, answer.replace(/\s+\([^()]*\)\s*$/, "")].some((f) => exact(f) === exact(typed));
   const said = norm(typed);
   if (!said) return false;
   const brackets = [...answer.matchAll(/\(([^)]*)\)/g)].map((m) => m[1]!);
@@ -24,6 +27,8 @@ export function secondTry(typed: string, answer: string): boolean {
   const words = norm(answer.replace(/\([^)]*\)/g, " ")).split(" ").filter(Boolean).length;
   return words > 0 && words <= 3;
 }
+
+const exact = (s: string) => s.normalize("NFKC").toLowerCase().replace(/[×·⋅]/g, "*").replace(/÷/g, "/").replace(/[−–]/g, "-").replace(/^\s*([$`]+)(.*)\1\s*$/s, "$2").replace(/\s+/g, "");
 
 const norm = (s: string) => {
   const plain = s.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}.]+/gu, " ").replace(/(?<!\d)\.|\.(?!\d)/g, " ").trim().replace(/\s+/g, " ");

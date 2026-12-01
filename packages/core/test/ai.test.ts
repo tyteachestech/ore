@@ -6,6 +6,7 @@ import { z } from "zod";
 import { runAgent, runChatTurn, vendorFailure } from "../src/ai/adapter.ts";
 import { aiModel, listModels, parseCodexModels, savedModel, setAiModel } from "../src/ai/models.ts";
 import { askAboutCard } from "../src/ai/chat.ts";
+import { loadPrompt } from "../src/ai/prompts.ts";
 import { explainTerm, paragraphAt } from "../src/ai/explain.ts";
 import { research } from "../src/ai/research.ts";
 import { enrichError, enrichItem, needsEnrich, pendingHighlights, pendingItems, pendingPrequestions } from "../src/ai/enrich.ts";
@@ -88,6 +89,22 @@ describe("Ask about this (D61)", () => {
     expect(plain![plain!.indexOf("--output-format") + 1]).toBe("json");
   });
 
+  // Real-use round 6: asked about his own notes, Review's chat said it had searched and found none, then that the
+  // source did not exist. It had been given the exercise and one passage, and nothing else.
+  test("each turn carries what his library holds on what he asked (his notes too), so the chat answers from it and never claims a search", async () => {
+    const lib = await tempLibrary();
+    const { item } = await addSnippet(lib, { text: "Retrieval practice changes what is stored. Space the tests out over days, and each one takes effort." });
+    addHighlight(item, { exact: "Space the tests out", intent: "keep", note: "My copper meadow schedule repeats on Tuesday and Friday." });
+    const card = writeNewCard(lib, { kind: "card", item: item.meta.id, skills: [], topics: [], content_type: "fact", question: "What does retrieval change?", answer: "What is stored.", rubric: [] });
+    fakeClaude([{ reply: "It changes what is stored.", card: null }, { reply: "Tuesday and Friday.", card: null }]);
+    const first = await askAboutCard(lib, card.meta.id, { message: "Why?", answer: "x" });
+    await askAboutCard(lib, card.meta.id, { message: "What does my copper meadow schedule note say?", session: first.session });
+    const [, b] = readFileSync(join(binDir, "args.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l) as string[]);
+    expect(b![1]).toContain("My copper meadow schedule repeats on Tuesday and Friday.");
+    expect(b![1]).toContain("What does my copper meadow schedule note say?");
+    expect(loadPrompt("chat").text).toMatch(/never say you searched/i);
+  });
+
   test("the first turn sends the card, his answer and the passage under a new session; a follow-up resumes it", async () => {
     const lib = await tempLibrary();
     const { item, annotation } = await addSnippet(lib, { text: "Retrieval practice changes what is stored." });
@@ -95,7 +112,7 @@ describe("Ask about this (D61)", () => {
     const proposal = { question: "What does recall do?", answer: "Strengthens it.", rubric: ["Explains that recall strengthens memory"] };
     fakeClaude([{ reply: "Because recall rewrites.", card: null }, { reply: "Try this.", card: proposal }]);
     const first = await askAboutCard(lib, card.meta.id, { message: "Why?", answer: "effort" });
-    expect(first).toMatchObject({ reply: "Because recall rewrites.", proposal: null, ai: { vendor: "claude", prompt_version: "chat@4" } });
+    expect(first).toMatchObject({ reply: "Because recall rewrites.", proposal: null, ai: { vendor: "claude", prompt_version: "chat@5" } });
     const next = await askAboutCard(lib, card.meta.id, { message: "Clearer card?", session: first.session });
     expect(next.proposal).toEqual(proposal);
     const [a, b] = readFileSync(join(binDir, "args.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l) as string[]);
@@ -119,7 +136,7 @@ describe("Ask about this (D61)", () => {
     fakeClaude([{ reply: "Try this wording.", card: proposal }]);
     const r = await askAboutCard(lib, card.meta.id, { message: "Make this exercise clearer" });
     expect(r.proposal).toEqual(proposal);
-    expect(r.ai.prompt_version).toBe("chat@4");
+    expect(r.ai.prompt_version).toBe("chat@5");
   });
 
   test.each([
