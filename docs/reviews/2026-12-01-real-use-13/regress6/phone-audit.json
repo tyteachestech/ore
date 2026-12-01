@@ -1,0 +1,541 @@
+[
+  {
+    "key": "/lib/items/2026/building-effective-agents-01M8S279DEFR2RT6ZHHCSHZ1ZY/notes.md",
+    "text": "| Method       | Day       |\n| :----------- | :-------- |\n| Recall first | Tuesday   |\n| Recall again | Wednesday |\n\nKeep this note."
+  },
+  {
+    "key": "/lib/reviews/2026-12.iphone.jsonl",
+    "rows": [
+      {
+        "ts": "2026-12-01T16:07:43.483Z",
+        "card": "01M8S27ADM6YNRC1PJT525744T",
+        "session": "01M8S5RYQWRK27EDB8R9S3C2M7",
+        "confidence": 3,
+        "answer": "High-confidence errors, once corrected, are remembered better than low-confidence ones.",
+        "rating": 3,
+        "elapsed_ms": 12140,
+        "state_before": {
+          "due": "2026-11-26T15:05:27.736Z",
+          "stability": 3.19991987,
+          "difficulty": 9.10220451,
+          "elapsed_days": 1,
+          "scheduled_days": 3,
+          "reps": 8,
+          "lapses": 2,
+          "learning_steps": 0,
+          "state": 2,
+          "last_review": "2026-11-23T15:05:27.736Z"
+        },
+        "state_after": {
+          "due": "2026-12-07T16:07:43.483Z",
+          "stability": 8.02879957,
+          "difficulty": 9.08833067,
+          "elapsed_days": 8,
+          "scheduled_days": 6,
+          "reps": 9,
+          "lapses": 2,
+          "learning_steps": 0,
+          "state": 2,
+          "last_review": "2026-12-01T16:07:43.483Z"
+        }
+      },
+      {
+        "ts": "2026-12-02T16:00:49.168Z",
+        "card": "01M8S27ADM6YNRC1PJT525744R",
+        "session": "01M8VQSCPXQ077GS8Y40FQ87Q3",
+        "confidence": 1,
+        "rating": 1,
+        "elapsed_ms": 283,
+        "state_before": {
+          "due": "2026-11-27T15:05:27.733Z",
+          "stability": 2.3065,
+          "difficulty": 2.11810397,
+          "elapsed_days": 0,
+          "scheduled_days": 2,
+          "reps": 1,
+          "lapses": 0,
+          "learning_steps": 0,
+          "state": 2,
+          "last_review": "2026-11-25T15:05:27.733Z"
+        },
+        "state_after": {
+          "due": "2026-12-03T16:00:49.168Z",
+          "stability": 0.71785277,
+          "difficulty": 7.39450274,
+          "elapsed_days": 7,
+          "scheduled_days": 1,
+          "reps": 2,
+          "lapses": 1,
+          "learning_steps": 0,
+          "state": 2,
+          "last_review": "2026-12-02T16:00:49.168Z"
+        }
+      },
+      {
+        "ts": "2026-12-03T16:00:01.544Z",
+        "card": "01M8S27ADNWQPTA0DKN890DHFZ",
+        "session": "01M8YA4N6GXF80N3FN334NYN4T",
+        "confidence": 1,
+        "rating": 1,
+        "elapsed_ms": 291,
+        "state_before": {
+          "due": "2026-12-03T15:05:27.744Z",
+          "stability": 2.3065,
+          "difficulty": 2.11810397,
+          "elapsed_days": 0,
+          "scheduled_days": 2,
+          "reps": 1,
+          "lapses": 0,
+          "learning_steps": 0,
+          "state": 2,
+          "last_review": "2026-12-01T15:05:27.744Z"
+        },
+        "state_after": {
+          "due": "2026-12-04T16:00:01.544Z",
+          "stability": 0.6075801,
+          "difficulty": 7.39450274,
+          "elapsed_days": 2,
+          "scheduled_days": 1,
+          "reps": 2,
+          "lapses": 1,
+          "learning_steps": 0,
+          "state": 2,
+          "last_review": "2026-12-03T16:00:01.544Z"
+        }
+      }
+    ]
+  },
+  {
+    "key": "/lib/sessions/2026-12.iphone.jsonl",
+    "rows": [
+      {
+        "type": "start",
+        "id": "01M8S5BS87YJ5DCBW03WCRYR03",
+        "ts": "2026-12-01T16:00:19.719Z"
+      },
+      {
+        "type": "start",
+        "id": "01M8S5BS8A8B6WQ9BS019A6XDC",
+        "ts": "2026-12-01T16:00:19.722Z"
+      },
+      {
+        "type": "end",
+        "id": "01M8S5BS87YJ5DCBW03WCRYR03",
+        "ts": "2026-12-01T16:00:19.723Z",
+        "reviews": 0,
+        "kept": 0,
+        "rescued": 0,
+        "cut": []
+      },
+      {
+        "type": "end",
+        "id": "01M8S5BS8A8B6WQ9BS019A6XDC",
+        "ts": "2026-12-01T16:00:44.344Z",
+        "reviews": 0,
+        "kept": 0,
+        "rescued": 0,
+        "cut": []
+      },
+      {
+        "type": "start",
+        "id": "01M8S5CQMBEE6FHF7NZ8CHVH4C",
+        "ts": "2026-12-01T16:00:50.827Z"
+      },
+      {
+        "type": "start",
+        "id": "01M8S5CQMDWVRJVPZZSZ0MWJFM",
+        "ts": "2026-12-01T16:00:50.829Z"
+      },
+      {
+        "type": "end",
+        "id": "01M8S5CQMBEE6FHF7NZ8CHVH4C",
+        "ts": "2026-12-01T16:00:50.830Z",
+        "reviews": 0,
+        "kept": 0,
+        "rescued": 0,
+        "cut": []
+      },
+      {
+        "type": "end",
+        "id": "01M8S5CQMDWVRJVPZZSZ0MWJFM",
+        "ts": "2026-12-01T16:01:46.260Z",
+        "reviews": 0,
+        "kept": 0,
+        "rescued": 0,
+        "cut": []
+      },
+      {
+        "type": "start",
+        "id": "01M8S5EM3SDC1ZFMJBNBJKKATV",
+        "ts": "2026-12-01T16:01:52.761Z"
+      },
+      {
+        "type": "start",
+        "id": "01M8S5EM3VX3YH5HVJKHQZAJGN",
+        "ts": "2026-12-01T16:01:52.763Z"
+      },
+      {
+        "type": "end",
+        "id": "01M8S5EM3SDC1ZFMJBNBJKKATV",
+        "ts": "2026-12-01T16:01:52.764Z",
+        "reviews": 0,
+        "kept": 0,
+        "rescued": 0,
+        "cut": []
+      },
+      {
+        "type": "end",
+        "id": "01M8S5EM3VX3YH5HVJKHQZAJGN",
+        "ts": "2026-12-01T16:02:44.362Z",
+        "reviews": 0,
+        "kept": 0,
+        "rescued": 0,
+        "cut": []
+      },
+      {
+        "type": "start",
+        "id": "01M8S5GCTNTCEKN3J6EHN4WE77",
+        "ts": "2026-12-01T16:02:50.837Z"
+      },
+      {
+        "type": "start",
+        "id": "01M8S5GCTQM25Z9ZY4STJEFGD9",
+        "ts": "2026-12-01T16:02:50.839Z"
+      },
+      {
+        "type": "end",
+        "id": "01M8S5GCTNTCEKN3J6EHN4WE77",
+        "ts": "2026-12-01T16:02:50.840Z",
+        "reviews": 0,
+        "kept": 0,
+        "rescued": 0,
+        "cut": []
+      },
+      {
+        "type": "end",
+        "id": "01M8S5GCTQM25Z9ZY4STJEFGD9",
+        "ts": "2026-12-01T16:03:15.530Z",
+        "reviews": 0,
+        "kept": 0,
+        "rescued": 0,
+        "cut": []
+      },
+      {
+        "type": "start",
+        "id": "01M8S5HB9NY2V7PBW3DX7SJAFE",
+        "ts": "2026-12-01T16:03:22.037Z"
+      },
+      {
+        "type": "start",
+        "id": "01M8S5HB9Q5XDW5GBXN5NNE5J0",
+        "ts": "2026-12-01T16:03:22.039Z"
+      },
+      {
+        "type": "end",
+        "id": "01M8S5HB9NY2V7PBW3DX7SJAFE",
+        "ts": "2026-12-01T16:03:22.041Z",
+        "reviews": 0,
+        "kept": 0,
+        "rescued": 0,
+        "cut": []
+      },
+      {
+        "type": "end",
+        "id": "01M8S5HB9Q5XDW5GBXN5NNE5J0",
+        "ts": "2026-12-01T16:03:46.710Z",
+        "reviews": 0,
+        "kept": 0,
+        "rescued": 0,
+        "cut": []
+      },
+      {
+        "type": "start",
+        "id": "01M8S5J9PDHEEHEPCERZRREVCF",
+        "ts": "2026-12-01T16:03:53.165Z"
+      },
+      {
+        "type": "start",
+        "id": "01M8S5J9PE96R8VP7M9KHZJGC6",
+        "ts": "2026-12-01T16:03:53.166Z"
+      },
+      {
+        "type": "end",
+        "id": "01M8S5J9PDHEEHEPCERZRREVCF",
+        "ts": "2026-12-01T16:03:53.168Z",
+        "reviews": 0,
+        "kept": 0,
+        "rescued": 0,
+        "cut": []
+      },
+      {
+        "type": "end",
+        "id": "01M8S5J9PE96R8VP7M9KHZJGC6",
+        "ts": "2026-12-01T16:04:17.827Z",
+        "reviews": 0,
+        "kept": 0,
+        "rescued": 0,
+        "cut": []
+      },
+      {
+        "type": "start",
+        "id": "01M8S5K82XYS95TTKWA335T8SJ",
+        "ts": "2026-12-01T16:04:24.285Z"
+      },
+      {
+        "type": "start",
+        "id": "01M8S5K82ZH6SCRZMPV4EB4WQ3",
+        "ts": "2026-12-01T16:04:24.287Z"
+      },
+      {
+        "type": "end",
+        "id": "01M8S5K82XYS95TTKWA335T8SJ",
+        "ts": "2026-12-01T16:04:24.288Z",
+        "reviews": 0,
+        "kept": 0,
+        "rescued": 0,
+        "cut": []
+      },
+      {
+        "type": "end",
+        "id": "01M8S5K82ZH6SCRZMPV4EB4WQ3",
+        "ts": "2026-12-01T16:04:49.172Z",
+        "reviews": 0,
+        "kept": 0,
+        "rescued": 0,
+        "cut": []
+      },
+      {
+        "type": "start",
+        "id": "01M8S5M6QCPVPFPJMEPWERGZ1W",
+        "ts": "2026-12-01T16:04:55.660Z"
+      },
+      {
+        "type": "start",
+        "id": "01M8S5M6QEQP11ASR9DB5X43R0",
+        "ts": "2026-12-01T16:04:55.662Z"
+      },
+      {
+        "type": "end",
+        "id": "01M8S5M6QCPVPFPJMEPWERGZ1W",
+        "ts": "2026-12-01T16:04:55.664Z",
+        "reviews": 0,
+        "kept": 0,
+        "rescued": 0,
+        "cut": []
+      },
+      {
+        "type": "end",
+        "id": "01M8S5M6QEQP11ASR9DB5X43R0",
+        "ts": "2026-12-01T16:05:20.310Z",
+        "reviews": 0,
+        "kept": 0,
+        "rescued": 0,
+        "cut": []
+      },
+      {
+        "type": "start",
+        "id": "01M8S5N531Q9HJFDYDJAHN3C1Y",
+        "ts": "2026-12-01T16:05:26.753Z"
+      },
+      {
+        "type": "start",
+        "id": "01M8S5N532TSV4ZQN1299R8TEJ",
+        "ts": "2026-12-01T16:05:26.754Z"
+      },
+      {
+        "type": "end",
+        "id": "01M8S5N531Q9HJFDYDJAHN3C1Y",
+        "ts": "2026-12-01T16:05:26.755Z",
+        "reviews": 0,
+        "kept": 0,
+        "rescued": 0,
+        "cut": []
+      },
+      {
+        "type": "end",
+        "id": "01M8S5N532TSV4ZQN1299R8TEJ",
+        "ts": "2026-12-01T16:05:51.416Z",
+        "reviews": 0,
+        "kept": 0,
+        "rescued": 0,
+        "cut": []
+      },
+      {
+        "type": "start",
+        "id": "01M8S5P3G93XTW6V70AXYHJMXG",
+        "ts": "2026-12-01T16:05:57.897Z"
+      },
+      {
+        "type": "start",
+        "id": "01M8S5P3GBK77PKBJ500KYRWBZ",
+        "ts": "2026-12-01T16:05:57.899Z"
+      },
+      {
+        "type": "end",
+        "id": "01M8S5P3G93XTW6V70AXYHJMXG",
+        "ts": "2026-12-01T16:05:57.900Z",
+        "reviews": 0,
+        "kept": 0,
+        "rescued": 0,
+        "cut": []
+      },
+      {
+        "type": "end",
+        "id": "01M8S5P3GBK77PKBJ500KYRWBZ",
+        "ts": "2026-12-01T16:06:22.562Z",
+        "reviews": 0,
+        "kept": 0,
+        "rescued": 0,
+        "cut": []
+      },
+      {
+        "type": "start",
+        "id": "01M8S5Q1XVYMCXHA6N10DNTFQQ",
+        "ts": "2026-12-01T16:06:29.051Z"
+      },
+      {
+        "type": "start",
+        "id": "01M8S5Q1XW6N2N4S3Q9A8A1XNV",
+        "ts": "2026-12-01T16:06:29.052Z"
+      },
+      {
+        "type": "end",
+        "id": "01M8S5Q1XVYMCXHA6N10DNTFQQ",
+        "ts": "2026-12-01T16:06:29.053Z",
+        "reviews": 0,
+        "kept": 0,
+        "rescued": 0,
+        "cut": []
+      },
+      {
+        "type": "end",
+        "id": "01M8S5Q1XW6N2N4S3Q9A8A1XNV",
+        "ts": "2026-12-01T16:06:53.712Z",
+        "reviews": 0,
+        "kept": 0,
+        "rescued": 0,
+        "cut": []
+      },
+      {
+        "type": "start",
+        "id": "01M8S5R0AQ6RH4C0BZAJ92TBVW",
+        "ts": "2026-12-01T16:07:00.183Z"
+      },
+      {
+        "type": "start",
+        "id": "01M8S5R0AS05EM07JAHWCVMVM7",
+        "ts": "2026-12-01T16:07:00.185Z"
+      },
+      {
+        "type": "end",
+        "id": "01M8S5R0AQ6RH4C0BZAJ92TBVW",
+        "ts": "2026-12-01T16:07:00.186Z",
+        "reviews": 0,
+        "kept": 0,
+        "rescued": 0,
+        "cut": []
+      },
+      {
+        "type": "end",
+        "id": "01M8S5R0AS05EM07JAHWCVMVM7",
+        "ts": "2026-12-01T16:07:24.861Z",
+        "reviews": 0,
+        "kept": 0,
+        "rescued": 0,
+        "cut": []
+      },
+      {
+        "type": "start",
+        "id": "01M8S5RYQVS8JFP7BHSBJP6B8H",
+        "ts": "2026-12-01T16:07:31.323Z"
+      },
+      {
+        "type": "start",
+        "id": "01M8S5RYQWRK27EDB8R9S3C2M7",
+        "ts": "2026-12-01T16:07:31.324Z"
+      },
+      {
+        "type": "end",
+        "id": "01M8S5RYQVS8JFP7BHSBJP6B8H",
+        "ts": "2026-12-01T16:07:31.325Z",
+        "reviews": 0,
+        "kept": 0,
+        "rescued": 0,
+        "cut": []
+      },
+      {
+        "type": "end",
+        "id": "01M8S5RYQWRK27EDB8R9S3C2M7",
+        "ts": "2026-12-01T16:07:49.541Z",
+        "reviews": 1,
+        "kept": 1,
+        "rescued": 1,
+        "cut": [],
+        "depth_days": 5,
+        "longest_days": 8,
+        "kept_skills": [
+          {
+            "skill": "learning",
+            "n": 1
+          }
+        ]
+      },
+      {
+        "type": "start",
+        "id": "01M8VQSCPS7GSXRQM3FD0R09D0",
+        "ts": "2026-12-02T16:00:48.857Z"
+      },
+      {
+        "type": "start",
+        "id": "01M8VQSCPXQ077GS8Y40FQ87Q3",
+        "ts": "2026-12-02T16:00:48.861Z"
+      },
+      {
+        "type": "end",
+        "id": "01M8VQSCPS7GSXRQM3FD0R09D0",
+        "ts": "2026-12-02T16:00:48.863Z",
+        "reviews": 0,
+        "kept": 0,
+        "rescued": 0,
+        "cut": []
+      },
+      {
+        "type": "end",
+        "id": "01M8VQSCPXQ077GS8Y40FQ87Q3",
+        "ts": "2026-12-02T16:00:49.231Z",
+        "reviews": 1,
+        "kept": 0,
+        "rescued": 0,
+        "cut": []
+      },
+      {
+        "type": "start",
+        "id": "01M8YA4N6EXT7N61FFGX2QE30A",
+        "ts": "2026-12-03T16:00:01.230Z"
+      },
+      {
+        "type": "start",
+        "id": "01M8YA4N6GXF80N3FN334NYN4T",
+        "ts": "2026-12-03T16:00:01.232Z"
+      },
+      {
+        "type": "end",
+        "id": "01M8YA4N6EXT7N61FFGX2QE30A",
+        "ts": "2026-12-03T16:00:01.234Z",
+        "reviews": 0,
+        "kept": 0,
+        "rescued": 0,
+        "cut": []
+      },
+      {
+        "type": "end",
+        "id": "01M8YA4N6GXF80N3FN334NYN4T",
+        "ts": "2026-12-03T16:00:01.608Z",
+        "reviews": 1,
+        "kept": 0,
+        "rescued": 0,
+        "cut": []
+      }
+    ]
+  }
+]

@@ -1,0 +1,1 @@
+module.exports=async()=>{await sourceReview();await p.waitForTimeout(1800);console.log('DRAFT',await p.locator('.toast').allTextContents());await shot('d3-drafting-later');log('Day 3 / Review: retry after '+Math.round(performance.now()-draftAt)+' ms: '+(await p.locator('.toast').allTextContents()).join(';'));};

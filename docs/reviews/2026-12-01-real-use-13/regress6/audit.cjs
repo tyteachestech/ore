@@ -1,0 +1,6 @@
+const fs=require('fs'),path=require('path'),crypto=require('crypto');
+const root=process.cwd(),out=root+'/codex-out/regress6',lib=root+'/codex-out/libs/regress6';
+const reviews=fs.readFileSync(lib+'/reviews/2026-12.tys-mac.jsonl','utf8').trim().split('\n').map(JSON.parse).filter(x=>!x.finishing);
+const sessions=fs.readFileSync(lib+'/sessions/2026-12.tys-mac.jsonl','utf8').trim().split('\n').map(JSON.parse).filter(x=>x.type==='end'&&reviews.some(r=>r.session===x.id));
+const imgs=[];for(const dir of ['skills/learning','skills/teaching',...fs.readdirSync(lib+'/items/2026').filter(d=>d.startsWith('the-story-spine')).map(d=>'items/2026/'+d)]){let n=fs.readFileSync(lib+'/'+dir+'/notes.md','utf8');imgs.push({dir,note:n,images:fs.readdirSync(lib+'/'+dir+'/images').map(f=>({name:f,sha256:crypto.createHash('sha256').update(fs.readFileSync(lib+'/'+dir+'/images/'+f)).digest('hex')}))})}
+fs.writeFileSync(out+'/audit.json',JSON.stringify({reviews:reviews.map(r=>({ts:r.ts,card:r.card,rating:r.rating,elapsed_ms:r.elapsed_ms,answer:r.answer,due:r.state_after.due})),sessions,images:imgs},null,2));console.log(JSON.stringify({reviews:reviews.map(r=>({day:r.ts.slice(0,10),ms:r.elapsed_ms,rating:r.rating,due:r.state_after.due})),sessions},null,2));

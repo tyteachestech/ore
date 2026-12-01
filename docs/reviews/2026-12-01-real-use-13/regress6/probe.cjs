@@ -1,0 +1,1 @@
+const {webkit}=require('playwright');(async()=>{let b=await webkit.connect('ws://[::1]:1760/');console.log('contexts',b.contexts().length);for(const c of b.contexts())for(const p of c.pages()){if(p.url().startsWith('http://localhost:1763'))console.log((await p.locator('body').innerText({timeout:3000})).slice(-1600))}process.exit(0)})();

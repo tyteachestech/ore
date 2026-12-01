@@ -1,0 +1,1 @@
+module.exports=async()=>{await p.getByRole('button',{name:'No idea',exact:false}).click();await p.getByRole('button',{name:'Edit exercise',exact:false}).click();console.log(await body());console.log(await p.locator('textarea,input').evaluateAll(es=>es.map(e=>({label:e.getAttribute('aria-label'),value:e.value,placeholder:e.placeholder}))));};
