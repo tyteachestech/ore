@@ -1229,3 +1229,28 @@ journey("reader: leaving a source straight after a jump keeps the place he jumpe
     throw new Error(`he left at ${left} and came back at ${await top()}`);
   });
 });
+
+journey("reader: on the Light reading page, Finish is light with dark letters he can read (real-use round 5)", async (page) => {
+  await page.evaluate(() => localStorage.setItem("ore.page", "light"));
+  try {
+    await page.reload();
+    await openSource(page, TESTING);
+    const ratio = await page.locator(".reader-pane .note-toggle", { hasText: "Finish" }).evaluate((el) => {
+      const ctx = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d")!;
+      const lum = (color: string) => {
+        ctx.fillStyle = color;
+        ctx.fillRect(0, 0, 1, 1);
+        return [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3).reduce((v, c, i) => {
+          const s = c / 255;
+          return v + (s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4) * [0.2126, 0.7152, 0.0722][i]!;
+        }, 0);
+      };
+      const a = lum(getComputedStyle(el).color), b = lum(getComputedStyle(el).backgroundColor);
+      return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    });
+    if (ratio < 4.5) throw new Error(`Finish on the Light page reads at ${ratio.toFixed(2)}:1`);
+  } finally {
+    await page.evaluate(() => localStorage.removeItem("ore.page"));
+    await page.reload();
+  }
+});

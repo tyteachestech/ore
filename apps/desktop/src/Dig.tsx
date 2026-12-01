@@ -135,7 +135,9 @@ export function DigPopup({ skill, blocked, append, notify, onPassage, onClose }:
   });
 
   const ask = step === "ask" && !busy && !failed ? dig!.asks![answers.length] : undefined;
-  const veins = [...new Set((dig?.ideas ?? []).map((i) => i.source))].map((source) => ({ source, ideas: dig!.ideas.filter((i) => i.source === source) }));
+  // An idea with no state was never checked (a skill with one key point has nothing to check a dig against): it gets no stone, never "Didn't come".
+  const checked = (dig?.ideas ?? []).filter((i) => i.state);
+  const veins = [...new Set(checked.map((i) => i.source))].map((source) => ({ source, ideas: checked.filter((i) => i.source === source) }));
   return (
     <Trap>
       <div className="overlay recall" data-color={skill.color} onMouseDown={(e) => e.target === e.currentTarget && step === "write" && !text.trim() && onClose()}>
@@ -199,9 +201,9 @@ export function DigPopup({ skill, blocked, append, notify, onPassage, onClose }:
                       <small>{v.source}</small>
                       <span>
                         {v.ideas.map((i) => (
-                          <Hint key={i.id} text={`${STATE[i.state ?? "missed"]}: “${passageText(i.text)}”`}>
-                            <button className="dig-idea" data-state={i.state ?? "missed"} aria-label={`${STATE[i.state ?? "missed"]}: ${passageText(i.text)}`} onClick={() => (close(), onPassage({ item: i.item, id: i.id }))}>
-                              <Stone size={16} uses={i.state === "own" ? 2 : 0} waiting={(i.state ?? "missed") === "missed"} />
+                          <Hint key={i.id} text={`${STATE[i.state!]}: “${passageText(i.text)}”`}>
+                            <button className="dig-idea" data-state={i.state} aria-label={`${STATE[i.state!]}: ${passageText(i.text)}`} onClick={() => (close(), onPassage({ item: i.item, id: i.id }))}>
+                              <Stone size={16} uses={i.state === "own" ? 2 : 0} waiting={i.state === "missed"} />
                             </button>
                           </Hint>
                         ))}

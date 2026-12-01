@@ -1250,3 +1250,55 @@ journey("delete skill: with its note open and just edited, ⌘Z still puts the s
     await ore("skills", "rm", k.id).catch(() => {});
   }
 });
+
+journey("try: a plan line whose save failed is still in its field after the app is opened again (real-use round 5)", async (page) => {
+  const PLAN = "Explain the idea aloud before rereading";
+  await page.reload();
+  await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+  await page.getByRole("button", { name: "Forge" }).click();
+  await page.getByRole("button", { name: "Add something to try" }).click();
+  await page.getByLabel("I’ll…").fill(PLAN);
+  await page.keyboard.press("Enter");
+  const open = async () => {
+    await page.locator(".forge-open").filter({ hasText: PLAN }).click();
+    await page.locator(".try-title").filter({ hasText: PLAN }).waitFor();
+  };
+  await open();
+  await page.evaluate(() => ((window as unknown as { __ORE_FAIL: Record<string, string> }).__ORE_FAIL = { try: "The library is read-only." }));
+  await page.getByLabel("When").fill("the meeting starts");
+  await page.keyboard.press("Enter");
+  await page.locator(".toast[role=alert]").filter({ hasText: "The library is read-only." }).waitFor();
+  await page.evaluate(() => window.dispatchEvent(new Event("pagehide"))); // the app quits
+  await page.reload();
+  await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+  await page.getByRole("button", { name: "Forge" }).click();
+  await open();
+  if ((await page.getByLabel("When").inputValue()) !== "the meeting starts") throw new Error(`the line he typed is gone: "${await page.getByLabel("When").inputValue()}"`);
+  // Saved this time, and nothing is kept behind it.
+  await page.getByLabel("When").focus();
+  await page.keyboard.press("Enter");
+  await until("the cue is saved", async () => ((await ore("tries")) as { note?: string; when?: string }[]).some((t) => t.note === PLAN && t.when === "the meeting starts"));
+});
+
+journey("dig: in a skill with one key point nothing is checked, so no stone says it didn't come (real-use round 5)", async (page) => {
+  const state = (await ore("dig", "learning")) as { ideas?: number };
+  await ore("skills", "set", "learning", "--goal", "Explain the delayed benefit to a beginner");
+  try {
+    await page.reload();
+    await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+    await page.getByRole("button", { name: "Dig", exact: true }).click();
+    const dig = page.getByRole("dialog", { name: "Explain the delayed benefit to a beginner" });
+    await dig.getByLabel("What you remember").fill("Space the sessions out, days apart.");
+    await page.keyboard.press("Meta+Enter");
+    await dig.getByRole("button", { name: "Done" }).waitFor();
+    const last = ((await ore("dig", "learning")) as { last: { ideas: { state?: string }[] } }).last;
+    if (last.ideas.length !== 1 || last.ideas[0]!.state) throw new Error(`this journey needs a skill with one key point, unchecked: ${JSON.stringify([state, last.ideas])}`);
+    const said = await dig.locator(".dig-idea").evaluateAll((all) => all.map((b) => b.getAttribute("aria-label")));
+    if (said.some((s) => s?.startsWith("Didn’t come"))) throw new Error(`an idea nothing checked reads ${JSON.stringify(said)}`);
+    await page.keyboard.press("Escape");
+  } finally {
+    const last = ((await ore("dig", "learning")) as { last: { id: string } | null }).last;
+    if (last) await ore("dig", "learning", "--drop", last.id);
+    await ore("skills", "set", "learning", "--goal", "");
+  }
+});

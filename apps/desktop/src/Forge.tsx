@@ -9,7 +9,7 @@ import { Mole } from "./Mole";
 import { change } from "./change";
 import { ore, opt, PHONE, type CardFull, type Skill, type Try } from "./ore";
 import { passageText } from "./text";
-import { errorText, useFocusWhileMounted, useLibraryChanges, type Notify } from "./util";
+import { errorText, kept, useFocusWhileMounted, useLibraryChanges, type Notify } from "./util";
 
 // The apply half of a skill (D322). An idea he marked to try is a stone: it waits, then it is the one
 // he is trying now, and each use swells its dots; once it is his it is a tool, a pickaxe beside the skill's
@@ -441,8 +441,9 @@ function AddTry({ skill, onAdd, onClose }: { skill: string; onAdd: (plan: string
 }
 
 /** One line of the plan, edited in place: Enter or a click away saves, Esc puts back what was there (D211). */
-/** A plan line whose save failed, by try and line: it opens on his words again (Codex UX sweep 5: Back dropped them). */
-const planDrafts = new Map<string, { from: string; to: string }>();
+/** A plan line whose save failed, by try and line: it opens on his words again (Codex UX sweep 5: Back dropped them),
+ *  after the app is opened again too (real-use round 5: kept in memory, a relaunch lost them). */
+const planDrafts = kept<{ from: string; to: string }>("ore.try-plan-unsaved");
 
 function PlanField({ label, hint, value, draftKey, onSave }: { label: string; hint: string; value: string; draftKey: string; onSave: (v: string) => Promise<boolean> }) {
   const [v, setV] = useState(() => planDrafts.get(draftKey)?.to ?? value);
