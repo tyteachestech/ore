@@ -48,6 +48,7 @@ import { Position, ReadingPill } from "./Outline";
 import { openOriginal, playerLink, originalLabel, pathOf, pubDate, revealInFinder } from "./original";
 import { change, keepNewer } from "./change";
 import { highlights } from "./highlights";
+import { headingFor } from "./heading-link";
 import { INTENTS, ore, opt, PHONE, visible, whileOut, type Annotation, type CardFull, type CardSkills, type ChapterFeedback, type Doc, type Intent, type Item, type Priority, type Skill } from "./ore";
 import { SkillChip, skillMade, SkillPicker, unfile } from "./Skills";
 import { sourceImportanceActions } from "./importance";
@@ -3200,12 +3201,12 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (href.startsWith("#")) {
       const id = href.slice(1);
       const el = docEl.current;
-      const slug = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
       const ids = el ? Array.from(el.querySelectorAll("[id]")).filter((n) => n.id === id || n.id === dec(id)) : [];
       // A book's chapters number their footnotes from 1 again: a mark goes to the next note with its
       // number, a note back to the last mark before it.
       const byId = (from && (id.startsWith("fnref-") ? ids.findLast((n) => n.compareDocumentPosition(from) & Node.DOCUMENT_POSITION_FOLLOWING) : noteFor(from))) || ids[0];
-      const heading = !byId && el ? Array.from(el.querySelectorAll("h1, h2, h3, h4, h5, h6")).find((h) => slug(h.textContent ?? "") === slug(dec(id))) : undefined;
+      const heads = !byId && el ? Array.from(el.querySelectorAll("h1, h2, h3, h4, h5, h6")) : [];
+      const heading = heads[headingFor(heads.map((h) => h.textContent ?? ""), dec(id))];
       if (byId || heading) {
         markPlace();
         unfold(byId ?? heading);
