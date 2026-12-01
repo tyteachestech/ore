@@ -169,5 +169,7 @@ test("a missing or changed negative charge is not the answer (real-use round 12)
   expect(factMatches("Cl-", "Cl⁻")).toBe(true);
   // A hyphen inside a word or between years is no charge.
   expect(factMatches("well known", "well-known")).toBe(true);
+  expect(factMatches("pre and post synaptic", "pre- and post-synaptic")).toBe(true);
+  expect(factMatches("from 1990", "from 1990-")).toBe(true);
   expect(factMatches("1939 to 1945", "1939-1945 (1939 to 1945)")).toBe(true);
 });

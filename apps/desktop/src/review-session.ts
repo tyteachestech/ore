@@ -505,7 +505,7 @@ export class ReviewSession<S> {
         // Nothing came up (all caught up, or the picked skills have nothing due): say so, never just vanish.
         // Finished, and still no exercise: drafting them failed or never ran, and the advice to mark and Finish is
         // for a source that hasn't been (real-use round 12). It is offered here; the Mac drafts (D78.3).
-        const shown = source && this.none && !PHONE ? await run<{ title: string; status?: string } | null>("show", source).catch(() => null) : null;
+        const shown = source && this.none && !PHONE && !isDrafting(source) ? await run<{ title: string; status?: string } | null>("show", source).catch(() => null) : null;
         if (source && shown?.status === "done") this.screen.notify(`“${shown.title}” is finished, but no exercises were drafted from it.`, "error", undefined, undefined, () => draftAgain(source, shown.title, run, this.screen.notify), true, "drafting");
         else this.screen.notify(nothingDue(this.before, pick, source, this.none));
         return this.close();

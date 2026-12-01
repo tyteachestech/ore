@@ -891,21 +891,8 @@ const imagesOf = (s: Slice) => {
   s.content.descendants((n) => void (n.type.name === "image" && /^images\//.test(String(n.attrs.src)) && srcs.push(String(n.attrs.src))));
   return srcs;
 };
-/** Copies each pasted picture beside this note, and the pasted block takes the name it got here. Only the pasted
- *  blocks: they carry a mark of this paste on their link until then, or a picture this note already had under the
- *  same file name was pointed at the pasted one (real-use round 12). */
-let pastes = 0;
-const PASTED = /#ore-paste-\d+$/;
-async function bringImages(live: Live, view: EditorView, dir: string, marked: string[]) {
-  for (const mark of new Set(marked)) {
-    const src = mark.replace(PASTED, "");
-    // A picture that could not be copied keeps its link as copied, and onAttach says why.
-    const to = (await live.current.p.onAttach(`${dir}/${decodeURI(src)}`).catch(() => null)) ?? src;
-    let tr = view.state.tr;
-    view.state.doc.descendants((n, pos) => void (n.type.name === "image" && n.attrs.src === mark && (tr = tr.setNodeMarkup(pos, undefined, { ...n.attrs, src: to }))));
-    if (tr.docChanged) view.dispatch(tr.setMeta("addToHistory", false));
-  }
-}
+/** The names the pictures of the paste now running got beside this note (below). */
+let landed: Map<string, string> | null = null;
 /** The slice with each of its picture links through `to`. */
 const mapImages = (f: PmFragment, to: (src: string) => string): PmFragment => {
   const out: PmNode[] = [];
@@ -962,16 +949,34 @@ function imagePaste(live: Live) {
             if (!c || c.noteArgs.join(" ") === live.current.p.noteArgs.join(" ")) return slice;
             const names = diagramsOf(slice).filter((n) => c.names.includes(n));
             if (names.length) setTimeout(() => void bringDiagrams(live, view, c.noteArgs, names));
-            if (!imagesOf(slice).some((i) => c.images.includes(i))) return slice;
-            const mark = `#ore-paste-${++pastes}`;
-            const marked: string[] = [];
-            const content = mapImages(slice.content, (src) => (c.images.includes(src) ? (marked.push(src + mark), src + mark) : src));
-            setTimeout(() => void bringImages(live, view, c.dir, marked));
+            const to = landed;
+            if (!to) return slice;
+            const content = mapImages(slice.content, (src) => to.get(src) ?? src);
             return new Slice(content, slice.openStart, slice.openEnd);
           },
           // Before the editor's own paste handling (Milkdown's would paste a copied file's name as text).
           handleDOMEvents: { copy: copy, cut: copy, paste: (view, e) => {
             const d = e.clipboardData;
+            // Blocks copied from another note with its pictures: each picture is copied beside this note first, then
+            // the paste goes in with the names they got here, as one step. Renamed after the paste, a picture this
+            // note already had under the same file name was pointed at the pasted one (real-use round 12).
+            const html = d?.getData("text/html") ?? "";
+            const c = html ? copiedFrom() : null;
+            const srcs = c && c.noteArgs.join(" ") !== live.current.p.noteArgs.join(" ") ? c.images.filter((i) => html.includes(`"${i}"`)) : [];
+            if (c && srcs.length && !view.state.selection.$from.parent.type.spec.code) {
+              e.preventDefault();
+              // One that could not be copied keeps its link as copied, and onAttach says why.
+              void Promise.all(srcs.map(async (src) => [src, (await live.current.p.onAttach(`${c.dir}/${decodeURI(src)}`).catch(() => null)) ?? src] as const)).then((pairs) => {
+                if (view.isDestroyed) return;
+                landed = new Map(pairs);
+                try {
+                  view.pasteHTML(html);
+                } finally {
+                  landed = null;
+                }
+              });
+              return true;
+            }
             if (!d || !pastesFiles(d) || view.state.selection.$from.parent.type.spec.code) return false;
             const text = d.getData("text/plain").trim();
             const files = [...d.files].filter((f) => f.type.startsWith("image/") && f.size > 0);

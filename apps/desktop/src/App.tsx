@@ -1833,7 +1833,7 @@ export function App() {
       ? readerActions.current.flatMap((a): Action[] =>
           a.sub
             ? subActions(a)
-            : [{ id: a.id, label: a.id === "rename" ? "Rename source…" : a.id === "archive" ? "Archive source" : a.label, hint: a.hint, run: a.id === "rename" ? () => setRenameSource((n) => n + 1) : a.run }],
+            : [{ id: a.id, label: a.id === "rename" ? "Rename source…" : a.id === "archive" ? `${a.label} source` : a.label, hint: a.hint, run: a.id === "rename" ? () => setRenameSource((n) => n + 1) : a.run }],
         )
       : []),
     // The day's main job comes first among the app-wide actions, as Raycast puts the likely one on top.
