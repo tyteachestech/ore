@@ -4,7 +4,7 @@ type: article
 title: Cooling, measured
 author: Ines Varga, Tomas Reyes
 captured_at: <time>
-text_sha256: a73f71d6771f549089c3c7baf95da411afec1f0bbd97f238f9746ebfc95135eb
+text_sha256: 1bf6c677788cc54d74926851691a99cad059d917a2bdd3750045035fa06df5f5
 status: inbox
 skills: []
 topics: []
@@ -29,9 +29,7 @@ from IPython.display import HTML
 HTML('<b>done</b>')
 ```
 
-```text
-<IPython.core.display.HTML object>
-```
+**done**
 
 ## What the table says
 Six minutes took twenty-one degrees.
