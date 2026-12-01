@@ -182,7 +182,7 @@ journey("phone Search: a feed's link offers Follow by the feed's name, not a sea
   await blog(page, ["Spacing in practice"]);
   await tap(page, page.getByRole("button", { name: "Search" }));
   await page.locator("[cmdk-input]").fill("https://example.com/notes/feed.xml");
-  const row = page.locator(".palette [cmdk-item]").first();
+  const row = page.locator("[cmdk-item]").first();
   await until("the first row follows Field Notes", async () => /^Follow Field Notes/.test((await row.textContent()) ?? ""));
   await tap(page, row);
   await page.getByText(/ollowing Field Notes/).first().waitFor();
