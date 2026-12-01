@@ -10,6 +10,9 @@ export function PickBar({ n, actions, onClear }: { n: number; actions: MenuActio
   const move = by("done") ?? by("toread") ?? by("restore");
   const skills = by("skills");
   const archive = by("archive");
+  // What the bar has no room to name: on the iPhone it is the only way to them (the Mac has the right-click and ⌥⌘P).
+  const pin = by("pin");
+  const more: MenuAction[] = [...(pin ? [pin] : []), ...(by("importance")?.sub ?? []).map((a, i) => ({ ...a, label: a.id === "level:" ? "Importance: same as their skills" : `Importance: ${a.label}`, divider: i === 0 }))];
   return (
     <div className="pick-bar" role="toolbar" aria-label={`Actions for ${n} picked sources`} data-none={n ? undefined : true}>
       {/* The iPhone's Select starts with none picked (Mail): the bar says what a tap does. */}
@@ -34,6 +37,7 @@ export function PickBar({ n, actions, onClear }: { n: number; actions: MenuActio
           </button>
         </Hint>
       )}
+      {more.length > 0 && <MoreButton label="More actions" className="pick-x pick-more" actions={more} align="start" />}
       <i className="pick-sep" aria-hidden="true" />
       <Hint text={<>Clear the pick <kbd>Esc</kbd></>}>
         <button className="pick-x" aria-label="Clear the pick" onClick={onClear}>

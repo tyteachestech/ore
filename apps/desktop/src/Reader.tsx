@@ -953,6 +953,16 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     p.onChanged();
   };
   const notes = useSourceNote(p.id, p.notify, markKept);
+  /** Keep as source on a Feed post (D107 as amended): saved without a highlight or a note, for one he wants whole.
+   *  Undo lets it go unsaved again, which the library allows only while nothing of his is in it. */
+  const keepPost = () => {
+    const unkeep = async () => {
+      const r = await ore<{ preview: boolean }>("feed", "unkeep", p.id);
+      if (r.preview) (setDoc((cur) => cur && { ...cur, preview: new Date().toISOString() }), p.onChanged());
+    };
+    const keep = () => ore("feed", "keep", p.id).then(markKept);
+    void keep().then(() => p.notify(`Kept “${doc?.title ?? "this post"}” as a source`, "info", unkeep, keep), (e) => p.notify(errorText(e), "error"));
+  };
   // D34.4: the finish step hides the text, highlights, notes and the source note.
   const closedBook = p.finishing;
   /** iPhone: the note (or Collected, or the original) slid over the source: `panelShown`, below. Its tints go as it
@@ -4126,9 +4136,13 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           )}
           {/* A Feed post isn't saved until he keeps something from it; this says so, where Finish sits. */}
           {doc?.preview && (
-            <Hint text="Not in your library yet. A highlight or a note keeps it; leave with neither and it’s gone.">
-              <span className="unsaved">Not saved</span>
-            </Hint>
+            <>
+              <Hint text="Not in your library yet. A highlight, a note or Keep as source keeps it; leave with none and it’s gone.">
+                <span className="unsaved">Not saved</span>
+              </Hint>
+              {/* The iPhone's bar has room for one word beside "Not saved". */}
+              <button className="pill-btn small" aria-label="Keep as source" onClick={keepPost}>{PHONE ? "Keep" : "Keep as source"}</button>
+            </>
           )}
           {/* What he has collected sits in the toolbar (Reeder's article tools), never over the text he reads. */}
           {readingFor && !PHONE && <ReadingFor qs={doc.prequestions!} onOpen={() => setPreqAsk((n) => n + 1)} />}

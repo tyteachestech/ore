@@ -1318,6 +1318,18 @@ journey("phone: Select picks several sources and the bar at the foot archives th
   await tap(page, bar.getByRole("button", { name: "To read" }));
   await bar.getByRole("button", { name: "Mark done" }).waitFor();
   await bar.getByText("2 picked").waitFor();
+  // Pin and importance for the pair, from the bar's ⋯: the iPhone has no right-click (real-use rounds 8 to 13).
+  await tap(page, bar.getByRole("button", { name: "More actions" }));
+  await tap(page, page.getByRole("dialog", { name: "More actions" }).getByRole("button", { name: "Pin 2 sources to top" }));
+  await page.locator(".toast").filter({ hasText: "Pinned 2 sources" }).waitFor();
+  await bar.getByText("2 picked").waitFor();
+  await tap(page, bar.getByRole("button", { name: "More actions" }));
+  await tap(page, page.getByRole("dialog", { name: "More actions" }).getByRole("checkbox", { name: "Importance: Focus" }));
+  await page.locator(".toast").filter({ hasText: "2 sources: Focus" }).waitFor();
+  await page.keyboard.press("Meta+z");
+  await page.locator(".toast").filter({ hasText: "2 sources: Focus" }).filter({ hasText: /Undid|Undone/ }).waitFor({ timeout: 3000 }).catch(() => {});
+  await page.keyboard.press("Meta+z");
+  await page.waitForTimeout(600);
   await tap(page, bar.getByRole("button", { name: "Archive" }));
   await until("both left the list and the pick ended", async () => !(await row(AGENTS).count()) && !(await row(TESTING).count()) && !(await bar.count()));
   await page.keyboard.press("Meta+z");

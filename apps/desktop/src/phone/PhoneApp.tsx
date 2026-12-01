@@ -35,7 +35,7 @@ import { Palette } from "../Palette";
 import { SkillEditor, sidebarGroups, skillMade } from "../Skills";
 import { TitleField } from "../TitleField";
 import { skillMenu } from "./skill-menu";
-import { sourceImportanceActions } from "../importance";
+import { manyImportanceActions, sourceImportanceActions } from "../importance";
 import { courseThumb, fillOwed, lessonsOf, opt, ore, pullFromMac, searchFieldsOf, shareOpen, shareSkills, type Item, type Skill, touched } from "../ore";
 import { Reader } from "../Reader";
 import { Review } from "../Review";
@@ -1049,6 +1049,8 @@ export function PhoneApp() {
             }),
           }]
         : []),
+      { id: "pin", label: sel.every((i) => i.pinned_at) ? `Unpin ${what}` : `Pin ${what} to top`, run: stay(() => sources.pinMany(sel)) },
+      { id: "importance", label: "Importance", run: () => {}, sub: manyImportanceActions(sel, skills, (p) => void sources.importanceMany(sel, p)) },
       { id: "archive", label: `Archive ${what}`, danger: true, run: act(() => sources.archiveMany(sel)) },
     ];
   };

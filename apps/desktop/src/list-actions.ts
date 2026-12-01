@@ -187,6 +187,18 @@ export function sourceActions(env: Lists) {
   const restoreMany = (sel: Item[]) => batch(`Restored ${count(sel.length, "source")}`, sel, (f) => away(sel, !f), (i, f) => ore("archive", i.id, ...(f ? ["--undo"] : [])));
   const moveMany = (sel: Item[], to: Item["status"]) =>
     batch(`Moved ${count(sel.length, "source")} to ${to === "done" ? "Done" : "To read"}`, sel, each(sel, "status", () => to), (i, f) => ore("status", i.id, ...statusArgs(i, f ? to : i.status)));
+  /** How much each of these matters, set at once ("" hands each back to its skills); Undo gives each its own back. */
+  const importanceMany = (sel: Item[], p: Priority | "") =>
+    batch(`${count(sel.length, "source")}: ${p ? LEVELS.find((l) => l.p === p)!.label : "same as their skills"}`, sel, each(sel, "priority", () => p || undefined), (i, f) => ore("edit", i.id, opt("priority", f ? p : (i.priority ?? ""))));
+  /** Pins those of these not pinned yet, in the list's order under the ones already pinned; when all are pinned,
+   *  unpins them. Undo puts each back where it was among the pinned. */
+  const pinMany = (sel: Item[]) => {
+    const on = !sel.every((i) => i.pinned_at);
+    const acts = on ? sel.filter((i) => !i.pinned_at) : sel;
+    const base = Date.now();
+    const at = new Map(acts.map((i, k) => [i.id, on ? new Date(base + k).toISOString() : i.pinned_at!]));
+    return batch(`${on ? "Pinned" : "Unpinned"} ${count(acts.length, "source")}`, acts, each(acts, "pinned_at", (i) => (on ? at.get(i.id) : undefined)), (i, f) => ore("pin", i.id, ...(f === on ? ["--at", at.get(i.id)!] : ["--undo"])));
+  };
   /** Puts `k` on each of these sources, or takes it off, each keeping its other skills. `what` names them. */
   const fileItems = (sel: Item[], what: string, k: Skill, on: boolean) => {
     const next = (i: Item) => (on ? [...new Set([...i.skills, k.id])] : i.skills.filter((s) => s !== k.id));
@@ -241,7 +253,7 @@ export function sourceActions(env: Lists) {
     });
   };
 
-  return { archive, restore, moveTo, pin, movePinned, pinMoves, retitle, setImportance, refile, fileUnder, archiveMany, restoreMany, moveMany, fileItems, fileMany, archiveCourse, rearchive };
+  return { archive, restore, moveTo, pin, movePinned, pinMoves, retitle, setImportance, refile, fileUnder, archiveMany, restoreMany, moveMany, fileItems, fileMany, importanceMany, pinMany, archiveCourse, rearchive };
 }
 
 /** A layout from an earlier step, under the names its collections have now: a collection of `to` that no longer

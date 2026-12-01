@@ -15,12 +15,12 @@ import { listen } from "@tauri-apps/api/event";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { AUDIOBOOK_LABEL } from "./Audiobook";
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type HTMLAttributes, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type Ref } from "react";
+import { Fragment, memo, useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type HTMLAttributes, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type Ref } from "react";
 import { flushSync } from "react-dom";
 import { inTextField, is, isNotes, label, useKeymap, type KeyId } from "./keys";
 import { AddBox, DropOverlay, type Dropping } from "./Add";
 import { copiedFiles, pastesFiles, watchCopies } from "./copied";
-import { cancelOre, courseThumb, landing, lessonsOf, loadSkills, ore, oreWith, searchFieldsOf, oreJob, opt, PHONE, type FeedImport, type Item, type Question as QuestionView, type SearchHit, type Skill, type Tab, type Today, inTab, touched } from "./ore";
+import { cancelOre, courseThumb, landing, lessonsOf, loadSkills, ore, oreWith, searchFieldsOf, oreJob, opt, PHONE, type FeedImport, type Item, type Priority, type Question as QuestionView, type SearchHit, type Skill, type Tab, type Today, inTab, touched } from "./ore";
 import { openOriginal, pathOf, revealInFinder } from "./original";
 import { Palette, snippet, type Action } from "./Palette";
 import { Tutor, TutorBubble, useTutorChat, useUnheard } from "./Tutor";
@@ -62,7 +62,7 @@ import { Sidebar } from "./Sidebar";
 import { Thumb } from "./Thumb";
 import { FilterButton, FilterTags } from "./FilterBar";
 import { kindLabel, kindOf, NO_SKILL, onlyNoSkill, passes, type Filter } from "./filters";
-import { importanceActions, LEVELS, sourceImportanceActions } from "./importance";
+import { importanceActions, LEVELS, manyImportanceActions, sourceImportanceActions } from "./importance";
 import { CHIP_LOOKS, chipLook, DeleteSkill, setChipLook, SkillChips, SkillEditor, skillMade, SkillPicker } from "./Skills";
 import type { Sub } from "./Forge";
 import { addArgs, dropPoint, entries, entryName, FILE_TYPES, fileKind, isFeedList, manyAdded, noteImage, pastedHtml, withHtml, type Entry, type FileKind } from "./paste";
@@ -1017,6 +1017,8 @@ export function App() {
   const autoHide = feedSplit || (!!openId && (sideShown || tutorDocked) && narrow);
   const [showAnyway, setShowAnyway] = useState(false);
   const [newSkill, setNewSkill] = useState(0);
+  /** A collection ⌘K found, for the sidebar to go to or rename. */
+  const [collectionAsk, setCollectionAsk] = useState<{ name: string; rename: boolean; n: number } | null>(null);
   useEffect(() => setShowAnyway(false), [autoHide]);
   const collapsed = hideSidebar || (autoHide && !showAnyway);
   // A right-hand panel gives back what the shown sidebar takes past 216 (D193).
@@ -1262,6 +1264,17 @@ export function App() {
   const titled = useMemo(() => new Set(byTitle), [byTitle]);
   /** The rows a match in the text can add, in the list's order (one per line, `--within`): the first ones get their line. */
   const rest = useMemo(() => (q ? tabRows.flatMap((r) => (titled.has(r) ? [] : [r.id])).join("\n") : ""), [q, tabRows, titled]);
+  /** The other tabs that hold a source known by the words, when this one has none: the search says where it is
+   *  (an archived source he looked for read as gone, real-use rounds 8 to 13). By name only, as the first rows are. */
+  const elsewhere = useMemo(() => {
+    if (!q || byTitle.length) return [];
+    const tabs: { id: Tab; label: string; rows: Item[] }[] = [...TABS.map((t) => ({ id: t.id, label: t.label, rows: inSkill.filter((i) => inTab(i.status, t.id)) })), { id: "archived", label: "Archived", rows: archivedInSkill }];
+    return tabs.flatMap((t) => {
+      const rows = t.id === status ? [] : filters.length ? t.rows.filter((i) => passes(i, filters)) : t.rows;
+      const n = ranked(rows, q, searchFieldsOf(rows, skills)).length;
+      return n ? [{ id: t.id, label: t.label, n }] : [];
+    });
+  }, [q, byTitle, inSkill, archivedInSkill, status, filters, skills]);
   /** Rows past those, shown without their line, ask for it as they near the screen. */
   const asked = useRef(new Set<string>());
   const wanted = useRef(new Set<string>());
@@ -1584,6 +1597,9 @@ export function App() {
     } else if (is(e.nativeEvent, "rename") && keyed) {
       e.preventDefault();
       setRenamingRow(lineKey(currentLine));
+    } else if (is(e.nativeEvent, "pin") && many.length > 1 && !many.some((i) => i.archived_at)) {
+      e.preventDefault();
+      pinMany();
     } else if (is(e.nativeEvent, "pin") && keyed && many.length < 2 && currentLine.kind === "item" && !currentLine.item.archived_at) {
       e.preventDefault();
       void pinSource(currentLine.item);
@@ -1721,6 +1737,9 @@ export function App() {
   const restoreMany = (sel = many) => onPick(sel, (s) => sourceList.restoreMany(s));
   const moveMany = (to: Item["status"], sel = many) => onPick(sel, (s) => sourceList.moveMany(s, to));
   const fileMany = (k: Skill, on: boolean, sel = many) => onPick(sel, (s) => sourceList.fileMany(s, k, on));
+  // These two leave the rows where they are, so the pick stays for the next one.
+  const pinMany = (sel = many) => void sourceList.pinMany(sel);
+  const importanceMany = (p: Priority | "", sel = many) => void sourceList.importanceMany(sel, p);
   /** The picked sources' actions: the same as one row's that make sense for many, named for the count. */
   const manyActions = (sel = many): MenuAction[] => {
     const what = count(sel.length, "source");
@@ -1740,6 +1759,8 @@ export function App() {
             }),
           }]
         : []),
+      { id: "pin", label: sel.every((i) => i.pinned_at) ? `Unpin ${what}` : `Pin ${what} to top`, hint: label(keys.pin), run: () => pinMany(sel) },
+      { id: "importance", label: "Importance", run: () => {}, sub: manyImportanceActions(sel, skills, (p) => importanceMany(p, sel)) },
       { id: "copy", label: `Copy ${what} as Markdown`, hint: label(keys.copy), divider: true, run: () => copySources(sel) },
       { id: "path", label: "Copy paths", hint: label(keys.path), run: () => copyPaths(sel) },
       showMenu,
@@ -2141,7 +2162,13 @@ export function App() {
         </div>
       ) : <div className="empty-state">{empty(status, keys)}</div>)}
       {q && hits.q === q && hits.error && <div className="empty-state err" role="alert">Couldn’t search the text: {hits.error} Titles still filter.</div>}
-      {q && hits.q === q && !hits.error && rows.length === 0 && <div className="empty-state">Nothing in {TABS.find((s) => s.id === status)?.label ?? "Archived"} matches “{q}”. <button className="link" onClick={() => setQuery("")}>Clear the search</button></div>}
+      {q && hits.q === q && !hits.error && rows.length === 0 && (
+        <div className="empty-state">
+          Nothing in {TABS.find((s) => s.id === status)?.label ?? "Archived"} matches “{q}”.{" "}
+          {elsewhere.map((t) => <Fragment key={t.id}><button className="link" onClick={() => go(t.id)}>{t.n} in {t.label}</button>{" "}</Fragment>)}
+          <button className="link" onClick={() => setQuery("")}>Clear the search</button>
+        </div>
+      )}
       {/* A grid, not a listbox: a row holds its own controls (chips, ⋯), which an option may not (ARIA's layout grid). */}
       {rows.length > 0 && <div role="grid" aria-multiselectable="true" aria-label="Sources">
       <DndContext
@@ -2303,6 +2330,7 @@ export function App() {
         onOpen={(id) => (id ? openSkill(id) : openAll())}
         menu={skillMenu}
         newSkill={newSkill}
+        collection={collectionAsk ?? undefined}
         onCreated={(s, open = true) => {
           reloadSkills();
           madeSkill(s);
@@ -2575,6 +2603,10 @@ export function App() {
           onNewSkill={() => {
             if (collapsed) toggleSidebar();
             setNewSkill((n) => n + 1);
+          }}
+          onCollection={(name, rename) => {
+            if (collapsed) toggleSidebar();
+            setCollectionAsk((c) => ({ name, rename, n: (c?.n ?? 0) + 1 }));
           }}
           onCreated={(s) => {
             reloadSkills();

@@ -1,4 +1,4 @@
-import { AGENTS, failNext, hold, isHeld, journey, LIB, openSource, ore, release, type Rigged, select, startReview, until } from "../harness";
+import { AGENTS, failNext, hold, isHeld, journey, LIB, openSource, ore, release, type Rigged, select, startReview, until, oreCalls } from "../harness";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -287,6 +287,34 @@ journey("feed: Delete on a fresh selection in a post leaves it not saved, and le
     await page.getByRole("button", { name: /^All sources/ }).click();
     await until("leaving drops it", async () => !((await ore("ls")) as { title: string }[]).some((i) => i.title === feed.title));
   } finally {
+    await ore("feed", "unfollow", feed.url).catch(() => {});
+    feed.server.stop();
+  }
+});
+
+journey("feed: Keep as source saves a post with no highlight or note, Undo lets it go unsaved again, and kept it stays after he leaves (D107 as amended)", async (page) => {
+  const feed = noteFeed();
+  const listed = async () => ((await ore("ls")) as { title: string }[]).some((i) => i.title === feed.title);
+  try {
+    await ore("feed", "follow", feed.url);
+    await page.getByRole("button", { name: "Feed", exact: true }).click();
+    await page.locator(".row.post").filter({ hasText: feed.title }).click();
+    await page.getByText("Not saved", { exact: true }).waitFor();
+    const keep = page.getByRole("button", { name: "Keep as source" });
+    await keep.click();
+    await until("kept: Finish sits where Not saved was", async () => !(await page.getByText("Not saved", { exact: true }).count()) && !!(await page.getByRole("button", { name: "Finish", exact: true }).count()));
+    await until("it is in his library", listed);
+    await page.keyboard.press("Meta+z");
+    await until("Undo: not saved again", async () => !!(await page.getByText("Not saved", { exact: true }).count()) && !(await listed()), 6000);
+    await keep.click();
+    await until("kept again", async () => !(await page.getByText("Not saved", { exact: true }).count()));
+    await page.getByRole("button", { name: "Show sidebar" }).click();
+    await page.getByRole("button", { name: /^All sources/ }).click();
+    await page.waitForTimeout(800);
+    if (!(await listed())) throw new Error("leaving dropped a post he had kept");
+  } finally {
+    const id = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === feed.title)?.id;
+    if (id) await ore("archive", id).catch(() => {});
     await ore("feed", "unfollow", feed.url).catch(() => {});
     feed.server.stop();
   }
@@ -813,4 +841,29 @@ journey("feed: a slow first read says it is opening, and Try again says it is tr
   await page.getByRole("button", { name: "Trying again…" }).waitFor();
   await letGo();
   await page.getByRole("alert").filter({ hasText: "The network is down." }).waitFor({ state: "detached" });
+});
+
+journey("feed: Check for new posts is in the Feed's view menu, and a check that fails stays said with Try again (real-use rounds 8 to 13)", async (page) => {
+  type W = { __ORE_FAIL?: Record<string, string> };
+  await page.keyboard.press("Meta+1");
+  await page.keyboard.press("Meta+3");
+  const menu = page.locator(".list-bar .view-menu");
+  await menu.waitFor();
+  const calls = oreCalls(page);
+  try {
+    await page.evaluate(() => void ((window as unknown as W).__ORE_FAIL = { "feed --refresh": "The network is down." }));
+    await menu.click();
+    await page.getByRole("menuitem", { name: "Check for new posts" }).click();
+    const said = page.getByRole("alert").filter({ hasText: "Couldn’t check for new posts: The network is down." });
+    await said.waitFor();
+    // Said in the Feed until a check works, not in a toast that goes: the posts he has stay under it.
+    await page.waitForTimeout(600);
+    await page.evaluate(() => void delete (window as unknown as W).__ORE_FAIL);
+    const before = calls.calls.filter((c) => c[0] === "feed" && c.includes("--refresh")).length;
+    await said.getByRole("button", { name: "Try again" }).click();
+    await said.waitFor({ state: "detached" });
+    if (calls.calls.filter((c) => c[0] === "feed" && c.includes("--refresh")).length !== before + 1) throw new Error("Try again did not check the feeds");
+  } finally {
+    await page.evaluate(() => void delete (window as unknown as W).__ORE_FAIL);
+  }
 });
