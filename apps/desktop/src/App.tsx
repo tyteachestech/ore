@@ -449,7 +449,8 @@ export function App() {
   useEffect(() => save("ore.view", JSON.stringify({ status, skill })), [status, skill]);
 
   const openSource = useCallback((id: string, at?: string) => {
-    setJumpTo(at);
+    // The same place asked for again (a citation or search match clicked twice) is a new jump: the Reader lands on a change.
+    setJumpTo((was) => (at && was === at ? (requestAnimationFrame(() => setJumpTo(at)), undefined) : at));
     setCursor(id);
     setFinishing(false);
     setOpenId(id);

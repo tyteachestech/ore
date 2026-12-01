@@ -322,7 +322,11 @@ export function tutorPassages(lib: Library, query: string, focus: TutorFocus = {
       }
       here.push(...ps);
     }
-    const rest = (inSkills?.size === 0 ? [] : retrieve(lib, query, PASSAGES, inSkills ? [...inSkills] : undefined, index)).filter((p) => !focused.has(p.item));
+    // What he wrote on a focused source comes with it (its text may have gone whole, with no search of its notes),
+    // and a skill's own note when he asks from the skill (real-use round 5).
+    const mine = (p: Passage) => !!p.from && !here.some((h) => samePassage(h, p));
+    const rest = (inSkills?.size === 0 ? [] : retrieve(lib, query, PASSAGES, inSkills ? [...inSkills] : undefined, index)).filter((p) => (focused.has(p.item) ? mine(p) : true));
+    if (inSkills) rest.unshift(...retrieve(lib, query, PASSAGES, undefined, index).filter((p) => p.from === "skill" && focus.skills!.includes(p.ref!)));
     // A whole source can fill the count alone: a few of the library's still come, so "how does this connect to…" has them.
     const room = Math.max(PASSAGES - here.length, whole ? 6 : 0);
     return [...here, ...rest.slice(0, room)].map((p, i) => ({ ...p, id: `P${i + 1}` }));

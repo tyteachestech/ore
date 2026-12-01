@@ -271,6 +271,19 @@ function joinNumbered(docs: Map<string, Document>, toc: { file: string; label: s
  *  which the Reader follows; a heading whose words an earlier one already has is `#heading-1`, `-2`, ….
  *  A link in a heading (a chapter title that leads back to the contents), around a picture, or to a
  *  place under no heading keeps its words only, as before. Notes are taken before this is read. */
+/** The book's text with each `#` link that has no heading to land on (its page was left out: a cover, a notes page
+ *  emptied when its notes moved under their chapters) back to plain words. Read as the Reader reads one
+ *  (`headingFor`, apps/desktop/src/heading-link.ts). */
+export function liveLinks(body: string): string {
+  const slugs = [...body.matchAll(/^#{1,6}\s+(.+)$/gm)].map((m) => headingSlug(m[1]!));
+  const lands = (id: string) => {
+    if (slugs.includes(id)) return true;
+    const m = /^(.+)-(\d+)$/.exec(id);
+    return !!m && slugs.filter((s) => s === m[1]).length > Number(m[2]);
+  };
+  return body.replace(/(?<!!)\[([^\]\n]+)\]\(#([^)\s]+)\)/g, (all, words: string, id: string) => (lands(id) ? all : words));
+}
+
 function linkPlaces(docs: Map<string, Document>): void {
   const HEADS = "h1, h2, h3, h4, h5, h6";
   const seen = new Map<string, number>();
@@ -628,5 +641,5 @@ export function epubToDoc(data: Uint8Array): EpubDoc {
   const back = backPages(facts, names, front);
   if (back < chapters.length) chapters[back] = `${BACK_START}\n\n${chapters[back]}`;
   if (front) chapters[front] = `${FRONT_END}\n\n${chapters[front]}`;
-  return { title: cleanTitle(text("dc:title")[0], { numbers: true }), author: authorList(creators), published: cleanDate(text("dc:date")[0]), body: chapters.join("\n\n") + "\n", assets: [...assets.values()] };
+  return { title: cleanTitle(text("dc:title")[0], { numbers: true }), author: authorList(creators), published: cleanDate(text("dc:date")[0]), body: liveLinks(chapters.join("\n\n") + "\n"), assets: [...assets.values()] };
 }

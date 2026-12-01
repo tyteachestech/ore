@@ -692,7 +692,7 @@ function swapRegions(items: Item[], regions: Region[], blocks: string[], scan: b
  *  set more than a letter's height apart, the same number on every line, each column starting or ending
  *  at one place, and six cells or more. Prose has no such gaps, a list has one column, and a cell that
  *  wraps onto a second line is left as text, as before. Each cell is placed, so it reads the PDF's words. */
-function gridOf(items: Item[]): { rows: number; cols: number; cells: Cell[] } | undefined {
+export function gridOf(items: Pick<Item, "str" | "x" | "end" | "y" | "size">[]): { rows: number; cols: number; cells: Cell[] } | undefined {
   const rows: { y: number; cells: { l: number; r: number; text: string; size: number }[] }[] = [];
   for (const i of items) {
     if (!i.str.trim() || !i.size) continue;
@@ -710,6 +710,10 @@ function gridOf(items: Item[]): { rows: number; cols: number; cells: Cell[] } | 
   if (!rows.every((w) => w.cells.length === cols && w.cells.every((c) => c.text.trim().length <= 32))) return;
   if (!first.every((c, k) => rows.every((w) => Math.abs(w.cells[k]!.l - c.l) < 4) || rows.every((w) => Math.abs(w.cells[k]!.r - c.r) < 4))) return;
   if (!rows.some((w) => w.cells.some((c) => /\p{L}{2}/u.test(c.text)))) return;
+  // Two columns are a table only when one of them is figures under its heading: a formula's "where" lines
+  // (a symbol, then what it means) and a glossary line up the same way and are prose.
+  const figures = (k: number) => rows.slice(1).every((w) => /^[\s\d.,%±+\-−–()<>=~×*$€£]+$/u.test(w.cells[k]!.text) && /\d/.test(w.cells[k]!.text));
+  if (cols === 2 && !figures(0) && !figures(1)) return;
   // A list whose numbers or bullets stand apart from its lines is a list.
   if (rows.every((w) => /^\s*(?:\(?[\p{L}\p{N}]{1,3}[.)]|[^\p{L}\p{N}\s])\s*$/u.test(w.cells[0]!.text))) return;
   return { rows: rows.length, cols, cells: rows.flatMap((w, row) => w.cells.map((c, col) => ({ row, col, rows: 1, cols: 1, header: row === 0, text: c.text.trim(), box: { l: c.l, r: c.r, b: w.y, t: w.y + c.size } }))) };

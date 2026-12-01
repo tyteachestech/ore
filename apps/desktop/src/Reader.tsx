@@ -1675,6 +1675,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const landed = useRef<string | undefined>(undefined);
   useEffect(() => {
     const at = p.jumpTo;
+    if (!at) landed.current = undefined; // asked for again later, it lands again
     if (!at?.startsWith("ann:") || landed.current === at || !ranges.current.has(at.slice(4))) return;
     landed.current = at;
     jumpToHighlight(at.slice(4));

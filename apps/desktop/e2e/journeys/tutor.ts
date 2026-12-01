@@ -1797,6 +1797,13 @@ journey("tutor citation: a quote from his own source note opens that note with t
     await page.locator(".doc-head").filter({ hasText: TESTING }).waitFor();
     await until("the source note is open on the words", async () => ((await page.locator(".mynotes-text").innerText().catch(() => "")) ?? "").includes("copper compass"));
     if (await page.evaluate(() => (CSS.highlights.get("hl-active")?.size ?? 0) > 0)) throw new Error("a note's quote marked words in the source's own text");
+    // The same pill again, after he shut Find: it opens on the words again (a second click did nothing).
+    await page.locator(".find-bar").waitFor();
+    await page.locator(".find-bar input").focus();
+    await page.keyboard.press("Escape");
+    await page.locator(".find-bar").waitFor({ state: "detached" });
+    await tutor.getByRole("button", { name: `Source 1: ${TESTING}` }).click();
+    await page.locator(".find-bar").waitFor();
     await tutor.getByRole("button", { name: "Source 2: Habits" }).click();
     await until("the skill's note is open on the words", async () => ((await page.locator(".skill-note").first().innerText().catch(() => "")) ?? "").includes("bowline"));
     if (await page.locator(".doc-head").count()) throw new Error("a skill note's quote left the source open");

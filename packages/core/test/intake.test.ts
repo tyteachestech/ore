@@ -30,6 +30,7 @@ import { parseHTML } from "linkedom";
 import { chapterLines } from "../src/ai/recall.ts";
 import { srtToVtt, vttToBody } from "../src/ingest/youtube.ts";
 import { strFromU8, strToU8, unzlibSync, unzipSync, zipSync } from "fflate";
+import { liveLinks } from "../src/ingest/epub.ts";
 import { tempLibrary } from "./helpers.ts";
 import { paths } from "../src/library.ts";
 
@@ -1368,6 +1369,8 @@ describe("import coverage: EPUB", () => {
     const { body } = await addSource(lib, path);
     // A page: its first heading. An anchor set before a heading: that heading, the second "Summary" in the
     // book. An anchor in a line of text: the heading above it.
+    // A link whose heading did not come in (its page was a cover, or emptied when its notes moved) keeps its words.
+    expect(liveLinks("# One\n\n[Notes](#notes), [One](#one) and [again](#one-1).\n\n## One\n")).toBe("# One\n\nNotes, [One](#one) and [again](#one-1).\n\n## One\n");
     expect(body).toContain("[Begin Reading](#one)");
     expect(body).toContain("[The second summary](#summary-1)");
     expect(body).toContain("See [page 12](#two) and [the site](https://example.org/more).");

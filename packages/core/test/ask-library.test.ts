@@ -222,6 +222,14 @@ describe("Ask your library: his own notes (F1009)", () => {
     expect(sent()[0]!.passages[0]).toMatchObject({ source: "Flashcard boxes", heading: "Your note" });
   });
 
+  test("a note is still found when a much-highlighted source shares a word with the question (real-use round 5)", async () => {
+    const { lib, a } = await library();
+    const mine = await createItem(lib, { type: "article", title: "Copper mining", body: Array.from({ length: 30 }, (_, i) => `Copper compass reminder ${i}: copper seams run under the ridge.`).join("\n\n") });
+    for (let i = 0; i < 30; i++) addHighlight(findItem(lib, mine.meta.id), { exact: `Copper compass reminder ${i}: copper seams run under the ridge.`, intent: "keep" });
+    writeFileSync(notesPath(a), "Reminder to self: the copper compass lives in the hallway drawer.\n");
+    expect(retrieve(lib, "Where is my copper compass reminder?").some((p) => p.from === "note" && p.item === a.meta.id)).toBe(true);
+  });
+
   test("a skill's note is a passage, named for the skill", async () => {
     const { lib } = await library();
     const skill = await addSkill(lib, "Seafaring");

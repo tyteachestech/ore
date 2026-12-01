@@ -67,13 +67,18 @@ export function passageText(lib: Library, p: Pick<Passage, "item" | "from" | "re
 function notePassages(lib: Library, terms: string[], only: string[] | undefined, index?: LibraryIndex): (Omit<Passage, "id"> & { archived: boolean })[] {
   const rows = only
     ? only.flatMap((item) => [{ kind: "notes" as const, ref: item, item }, { kind: "annotation" as const, ref: "", item }])
-    : withIndex(lib, index, (idx) => idx.notesMatching(terms, 24));
+    // More rows than are kept: a highlight is indexed by its words and its source's title too, and one with no note
+    // gives nothing, so 24 of those must not crowd a real note out (real-use round 5).
+    : withIndex(lib, index, (idx) => idx.notesMatching(terms, 400));
   const out: (Omit<Passage, "id"> & { archived: boolean })[] = [];
   const cut = (text: string, base: Omit<Passage, "id" | "heading" | "text" | "start" | "end"> & { archived: boolean }) => {
     for (const p of splitPassages(text)) out.push({ ...base, heading: NOTE_HEADING, text: p.text, start: p.start, end: p.end });
   };
   const seen = new Set<string>();
+  let gave = 0;
   for (const r of rows) {
+    if (!only && gave >= 24) break;
+    const before = out.length;
     try {
       if (r.kind === "skill-notes") {
         const skill = loadSkills(lib).skills.find((s) => s.id === r.ref);
@@ -90,6 +95,7 @@ function notePassages(lib: Library, terms: string[], only: string[] | undefined,
         out.push({ ...base, from: "highlight", ref: h.id, heading: NOTE_HEADING, text: h.note.trim(), start: h.note.indexOf(h.note.trim()), end: h.note.indexOf(h.note.trim()) + h.note.trim().length });
       }
     } catch { /* gone since the index was built */ }
+    if (out.length > before) gave++;
   }
   return out;
 }
@@ -147,10 +153,13 @@ export function retrieve(lib: Library, question: string, max = PASSAGES, only?: 
     cands.push({ ...p, id: "", tf, len: ts.length, around: words(p.title), note: false, archived });
   }
   const has = (ws: Set<string>, t: string) => [...ws].some((w) => w.startsWith(t));
-  const idf = new Map(terms.map((t) => [t, Math.log(1 + cands.length / (1 + cands.filter((c) => c.tf.get(t)).length))]));
+  // How rare a word is, and how long a passage runs, are measured on the sources' own text: his notes are scored
+  // by the same measure and never change how two passages of a source rank against each other.
+  const texts = cands.some((c) => !c.from) ? cands.filter((c) => !c.from) : cands;
+  const idf = new Map(terms.map((t) => [t, Math.log(1 + texts.length / (1 + texts.filter((c) => c.tf.get(t)).length))]));
   // BM25 over passages: a word said again counts for less each time, and a long passage's matches count
   // for less than a short one's, so a passage about the question beats a long one that mentions it once.
-  const avg = cands.reduce((s, c) => s + c.len, 0) / (cands.length || 1);
+  const avg = texts.reduce((s, c) => s + c.len, 0) / (texts.length || 1);
   const k1 = 1.2;
   const b = 0.75;
   const bm25 = (c: (typeof cands)[number], t: string) => {
@@ -168,11 +177,15 @@ export function retrieve(lib: Library, question: string, max = PASSAGES, only?: 
     .filter((x) => x.score > 0 && terms.some((t) => x.c.tf.get(t)))
     .sort((a, b) => b.score - a.score || Number(a.c.archived) - Number(b.c.archived));
   const per = new Map<string, number>();
+  let notes = 0;
   const out: Passage[] = [];
   for (const { c } of scored) {
     if (out.length >= max) break;
     const of = c.item || `skill ${c.ref}`;
     if (typeof only !== "string" && (per.get(of) ?? 0) >= 5) continue;
+    // His notes take a third of the places at most across the library: many on one topic must not push the
+    // sources' own evidence out.
+    if (only === undefined && c.from && (notes += 1) > Math.ceil(max / 3)) continue;
     per.set(of, (per.get(of) ?? 0) + 1);
     const { tf: _, len: __, around: ___, note: ____, archived: _archived, ...p } = c;
     out.push({ ...p, id: `P${out.length + 1}` });

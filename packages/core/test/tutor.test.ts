@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { chmodSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { notesPath, skillNotesPath } from "../src/notes.ts";
 import type { Citation } from "../src/ai/ask.ts";
 import { addTutorCard, partialReply, sectionAt, tutor, tutorPassages, type TutorCard } from "../src/ai/tutor.ts";
 import { attachToChat } from "../src/chats.ts";
@@ -10,7 +11,7 @@ import { findCard, listCards, writeCardMeta, writeNewCard } from "../src/cards.t
 import { addHighlight } from "../src/annotations.ts";
 import { recordReview } from "../src/study.ts";
 import { createItem, findItem, renameItem, setItemArchived, updateItemMeta } from "../src/items.ts";
-import { setItemSkills, setSkillLook } from "../src/skills.ts";
+import { addSkill, setItemSkills, setSkillLook } from "../src/skills.ts";
 import { tempLibrary } from "./helpers.ts";
 
 // A fake `claude` that replays canned outputs in order and keeps what it was sent.
@@ -73,6 +74,17 @@ async function library() {
 const OK = { reply: "Yes.", citations: [], general: null, hint: false, steps: [], exercise: null, card: null, title: "A chat" };
 
 describe("tutor: what it sees", () => {
+  test("his note on the open source reaches the tutor when the source goes whole, and a skill's note when he asks from the skill (real-use round 5)", async () => {
+    const { lib, a } = await library();
+    writeFileSync(notesPath(a), "Ask Dana about the copper compass.\n");
+    const ps = tutorPassages(lib, "what did I note here about the compass?", { item: a.meta.id });
+    expect(ps.filter((p) => p.from === "note" && p.item === a.meta.id).length).toBe(1);
+    const skill = await addSkill(lib, "Seafaring");
+    mkdirSync(dirname(skillNotesPath(lib, skill.id)), { recursive: true });
+    writeFileSync(skillNotesPath(lib, skill.id), "Knots to practise: the bowline before the sheepshank.\n");
+    expect(tutorPassages(lib, "which knots should I practise, bowline?", { skills: [skill.id] }).some((p) => p.from === "skill" && p.ref === skill.id)).toBe(true);
+  });
+
   test("the open source's passages come first, then the library's; unrelated sources stay out", async () => {
     const { lib, a, b } = await library();
     const ps = tutorPassages(lib, "card box", { item: a.meta.id });

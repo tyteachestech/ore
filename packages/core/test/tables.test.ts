@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { addHighlight, readAnnotations } from "../src/annotations.ts";
 import { cellsFrom, regionsFrom, tidyLatex, type PaddlePage, type Region } from "../src/ingest/paddle.ts";
-import { pageViews, pdfToDoc } from "../src/ingest/pdf.ts";
+import { gridOf, pageViews, pdfToDoc } from "../src/ingest/pdf.ts";
 import { addSource, addText, readTables, tablesState, reimportSource, undoReimport } from "../src/ingest/index.ts";
 import { findItem, updateItemMeta } from "../src/items.ts";
 import { tempLibrary } from "./helpers.ts";
@@ -336,6 +336,12 @@ describe("PDF tables and formulas (D125)", () => {
     const [before, after] = body.split(/\| Method[\s\S]*0\.13 \|/);
     const plain = (await pdfToDoc(pdf("paper.pdf"))).body.split(/Method Effect size[\s\S]*Rereading 0\.13/);
     expect([before, after]).toEqual(plain);
+  });
+
+  test("PDF: a formula's \"where\" lines, a symbol and what it means in two columns, stay prose; two columns with figures are a table (real-use round 5)", () => {
+    const lines = (rows: [string, string][]) => rows.flatMap(([a, b], n) => [{ str: a, x: 72, end: 72 + a.length * 5, y: 700 - n * 14, size: 10 }, { str: b, x: 240, end: 240 + b.length * 5, y: 700 - n * 14, size: 10 }]);
+    expect(gridOf(lines([["x", "the input vector"], ["y", "the output label"], ["W", "the weight matrix"]]))).toBeUndefined();
+    expect(gridOf(lines([["Method", "Effect size"], ["Retrieval practice", "0.61"], ["Rereading", "0.13"]]))).toMatchObject({ rows: 3, cols: 2 });
   });
 
   test("PDF: on a page with its own text, what the reader wrote in a block of prose or a heading changes nothing, so it is not asked to read them (D357)", async () => {
