@@ -963,6 +963,11 @@ img.doc-thumb { cursor: zoom-in; }
   --c-orange: #c25e00;
   --c-green: #17884a;
   /* A key on the light page is a light cap with the page's dark letters: the dark cap left them unreadable. */
+  /* What floats over the light page (the way-back chip, a footnote's preview, the outline) is a white sheet
+     with the page's dark text: the dark sheet left that text unreadable. */
+  --bg-float: #ffffff;
+  --float-hover: #efefec;
+  --float-active: #e6e6e2;
   --key: #e9e9e5;
   --key-hover: #dfdfda;
   --key-lip: #bdbdb6;

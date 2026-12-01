@@ -1230,25 +1230,53 @@ journey("reader: leaving a source straight after a jump keeps the place he jumpe
   });
 });
 
-journey("reader: on the Light reading page, Finish is light with dark letters he can read (real-use round 5)", async (page) => {
+journey("reader: on the Light reading page, every line of text in the source pane can be read: Finish, the way-back chip, what floats over the page (real-use round 6)", async (page) => {
   await page.evaluate(() => localStorage.setItem("ore.page", "light"));
   try {
     await page.reload();
-    await openSource(page, TESTING);
-    const ratio = await page.locator(".reader-pane .note-toggle", { hasText: "Finish" }).evaluate((el) => {
-      const ctx = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d")!;
-      const lum = (color: string) => {
+    const part = (n: number) => `## Part ${n}\n\n` + `Part ${n} says one thing at length, so the source runs long enough to scroll. `.repeat(12);
+    await page.getByRole("button", { name: "+ Add" }).click();
+    await page.getByLabel("Link, file path or text").fill(`# A light trip in parts\n\n${Array.from({ length: 40 }, (_, i) => part(i + 1)).join("\n\n").replace("## Part 30\n\nPart 30 says one thing", "## Part 30\n\nPart 30 says one thing[^1]")}\n\n[^1]: A note under the page, shown over it.\n`);
+    await page.keyboard.press("Enter");
+    await page.locator(".doc").getByText("Part 1 says one thing").first().waitFor();
+    await page.waitForTimeout(500);
+    // The chip that leads back after a jump.
+    await page.locator("nav.outline").hover();
+    await page.locator(".outline-panel button").filter({ hasText: /Part 30$/ }).click();
+    await page.mouse.move(420, 300);
+    await page.locator(".way-back").waitFor();
+    // A footnote's preview, over the page.
+    await page.locator(".doc a.fn").first().hover();
+    await page.locator(".reader-pane .tip.note").getByText("A note under the page").waitFor();
+    const low = await page.locator(".reader-pane").evaluate((pane) => {
+      const ctx = Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true })!;
+      const rgba = (color: string) => {
+        ctx.clearRect(0, 0, 1, 1);
         ctx.fillStyle = color;
         ctx.fillRect(0, 0, 1, 1);
-        return [...ctx.getImageData(0, 0, 1, 1).data].slice(0, 3).reduce((v, c, i) => {
-          const s = c / 255;
-          return v + (s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4) * [0.2126, 0.7152, 0.0722][i]!;
-        }, 0);
+        return [...ctx.getImageData(0, 0, 1, 1).data];
       };
-      const a = lum(getComputedStyle(el).color), b = lum(getComputedStyle(el).backgroundColor);
-      return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+      const lum = (c: number[]) => c.slice(0, 3).reduce((v, x, i) => {
+        const s = x / 255;
+        return v + (s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4) * [0.2126, 0.7152, 0.0722][i]!;
+      }, 0);
+      const out: string[] = [];
+      for (const el of pane.querySelectorAll<HTMLElement>("*")) {
+        const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent!.trim());
+        const r = el.getBoundingClientRect();
+        const cs = getComputedStyle(el);
+        if (!own || !r.width || !r.height || cs.visibility === "hidden" || +cs.opacity === 0 || (el as HTMLButtonElement).disabled) continue;
+        let bg = [255, 255, 255];
+        const layers: number[][] = [];
+        for (let e: Element | null = el; e; e = e.parentElement) layers.unshift(rgba(getComputedStyle(e).backgroundColor));
+        for (const l of layers) bg = bg.map((v, i) => (l[i]! * l[3]!) / 255 + v * (1 - l[3]! / 255));
+        const a = lum(rgba(cs.color)), b = lum(bg);
+        const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+        if (ratio < 3) out.push(`${el.className || el.tagName} "${el.textContent!.trim().slice(0, 24)}" ${ratio.toFixed(2)}`);
+      }
+      return out;
     });
-    if (ratio < 4.5) throw new Error(`Finish on the Light page reads at ${ratio.toFixed(2)}:1`);
+    if (low.length) throw new Error(`text on the Light page under 3:1: ${JSON.stringify(low.slice(0, 12))}`);
   } finally {
     await page.evaluate(() => localStorage.removeItem("ore.page"));
     await page.reload();

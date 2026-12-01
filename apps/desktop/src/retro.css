@@ -294,7 +294,7 @@
    where it does a job (D329's list, a field's focus).
    A button that does something is a key: the fill of a key cap on a hard lip it drops into when pressed, the
    small brother of Review's rating keys. A chip or a picker is the same fill with no lip. */
-:root { --key: #343434; --key-hover: #3d3d3d; --key-lip: #101010; --bg-float: #282828; --float: 0 1px 2px rgba(0, 0, 0, 0.4), 0 14px 44px rgba(0, 0, 0, 0.62); }
+:root { --key: #343434; --key-hover: #3d3d3d; --key-lip: #101010; --bg-float: #282828; --float-hover: #303030; --float-active: #363636; --float: 0 1px 2px rgba(0, 0, 0, 0.4), 0 14px 44px rgba(0, 0, 0, 0.62); }
 :is(.warm-start, .note-toggle, .settings-btn, .pdf-tables-btn, .page-text-btn, .qa-actions button:not(.primary), .question-actions button:not(.more), .found button, .answered-toggle, .diagram-failed button) {
   border: 0; background: var(--key); color: var(--text); font-family: var(--mono); box-shadow: 0 3px 0 var(--key-lip); transform: translateY(-1px);
 }
@@ -310,7 +310,7 @@
    (D369, Tyler's pick 2A of three, 2026-11-28: the menu had a border, a ring and a shadow all
    saying "I float"). Rows inside light one step brighter so they still show on the brighter fill. */
 :is(.popover, .panel, .reading-for-card, .pick-bar, .touch-highlight, .phone-tools, .tutor-mention) { border: 0; }
-.popover, .reading-for-card, .tutor-mention, .popup, .toast, .tip, .hint, .note-menu, .confirm, .quiz, .collected, .back-current, .outline-panel, .side-taken, .tutor-down, .tutor-sel, .skill-fan, .review-moment, .draw-quick, .draw-find, .listen-bar, .settings-sheet { background: var(--bg-float); --bg-hover: #303030; --bg-active: #363636; }
+.popover, .reading-for-card, .tutor-mention, .popup, .toast, .tip, .hint, .note-menu, .confirm, .quiz, .collected, .back-current, .outline-panel, .side-taken, .tutor-down, .tutor-sel, .skill-fan, .review-moment, .draw-quick, .draw-find, .listen-bar, .settings-sheet { background: var(--bg-float); --bg-hover: var(--float-hover); --bg-active: var(--float-active); }
 
 /* The skill's icon stands inside its level ring (D370, Tyler's pick 4B of three, 2026-11-28): a
    tinted rounded tile behind an icon holds nothing, the ring says how far the level is. Home's rows keep their
