@@ -1,0 +1,201 @@
+{
+  "tag": "d2",
+  "at": "2026-12-01T17:35:07.854Z",
+  "diagrams": [
+    {
+      "file": "codex-out/libs/maker/items/2026/the-testing-effect-why-retrieval-beats-rereading-01M8SAABYYW2G169AGE011S1YF/diagrams/retrieval-practice-loop.excalidraw",
+      "elements": [
+        {
+          "type": "rectangle",
+          "link": "ore:skill/learning"
+        },
+        {
+          "type": "text",
+          "text": "Recall"
+        },
+        {
+          "type": "rectangle"
+        },
+        {
+          "type": "text",
+          "text": "Check"
+        },
+        {
+          "type": "arrow"
+        },
+        {
+          "type": "text",
+          "text": "Space the next attempt"
+        },
+        {
+          "type": "text",
+          "text": "Use a new example"
+        },
+        {
+          "type": "text",
+          "text": "Explain aloud"
+        }
+      ]
+    }
+  ],
+  "chats": [
+    {
+      "file": "codex-out/libs/maker/chats/mx4vxx48-1.json",
+      "id": "mx4vxx48-1",
+      "title": "Why rereading feels effective",
+      "turns": [
+        {
+          "message": "Why does this familiarity fool me? Explain in two sentences and cite the passage.",
+          "replyChars": 218,
+          "citations": [
+            {
+              "title": "The Testing Effect: Why Retrieval Beats Rereading",
+              "n": 1
+            },
+            {
+              "title": "The Testing Effect: Why Retrieval Beats Rereading",
+              "n": 2
+            }
+          ],
+          "ai": {
+            "vendor": "codex",
+            "model": "gpt-6.2-sol",
+            "prompt_version": "tutor@22"
+          }
+        },
+        {
+          "message": "Walk me through a concrete five-step example of using this idea to learn a technical process.",
+          "stopped": true,
+          "error": "Stopped."
+        }
+      ]
+    },
+    {
+      "file": "codex-out/libs/maker/chats/mx6bd47b-1.json",
+      "id": "mx6bd47b-1",
+      "title": "What makes rereading feel effective even when it is not? An\u2026",
+      "turns": [
+        {
+          "message": "What makes rereading feel effective even when it is not? Answer from my library and cite it."
+        }
+      ]
+    }
+  ],
+  "reviews": [
+    {
+      "ts": "2026-12-01T17:26:57.626Z",
+      "card": "01M8SAADADQ1V18FZEKA5ZYK6V",
+      "session": "01M8SAADASCQX3K62SMVD78KKH",
+      "rating": 3,
+      "next_due": "2026-12-03T17:26:57.626Z"
+    },
+    {
+      "ts": "2026-12-01T16:01:19.855Z",
+      "card": "01M8SAADAC4QVRDRXZFWYN5E90",
+      "session": "01M8S5D7JY5K555WZ787H3YZYN",
+      "rating": 1,
+      "elapsed_ms": 12377,
+      "next_due": "2026-12-02T16:01:19.855Z"
+    },
+    {
+      "ts": "2026-12-02T16:00:49.817Z",
+      "card": "01M8SAADADQ1V18FZEKA5ZYK6S",
+      "session": "01M8VQRESXVQG52NG8A6W8HC5N",
+      "rating": 3,
+      "elapsed_ms": 31053,
+      "ai_rating": 2,
+      "ai": {
+        "vendor": "codex",
+        "model": "gpt-6.2-sol",
+        "prompt_version": "grade@4"
+      },
+      "next_due": "2026-12-08T16:00:49.817Z"
+    }
+  ],
+  "sessions": [
+    {
+      "type": "start",
+      "id": "01M8SAADASCQX3K62SMVD78KKH",
+      "ts": "2026-12-01T17:26:57.625Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8SAADASCQX3K62SMVD78KKH",
+      "ts": "2026-12-01T17:26:57.627Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 0,
+      "cut": [],
+      "depth_days": 2,
+      "kept_skills": [
+        {
+          "skill": "ai",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "type": "start",
+      "id": "01M8S5D7JY5K555WZ787H3YZYN",
+      "ts": "2026-12-01T16:01:07.166Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8S5D7JY5K555WZ787H3YZYN",
+      "ts": "2026-12-01T16:01:19.949Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M8VQRESXVQG52NG8A6W8HC5N",
+      "ts": "2026-12-02T16:00:18.237Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8VQRESXVQG52NG8A6W8HC5N",
+      "ts": "2026-12-02T16:00:50.051Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 1,
+      "cut": [],
+      "depth_days": 5,
+      "longest_days": 8,
+      "kept_skills": [
+        {
+          "skill": "learning",
+          "n": 1
+        }
+      ]
+    }
+  ],
+  "notes": [
+    {
+      "file": "codex-out/libs/maker/items/2026/the-testing-effect-why-retrieval-beats-rereading-01M8SAABYYW2G169AGE011S1YF/notes.md",
+      "chars_in_checked_excerpt": 226,
+      "excerpt_sha256": "bb25f2792ebe421f37fc9bf0cd2af079503a68e072bc2d4a599098073551c9db",
+      "diagram_links": [
+        "diagrams/retrieval-practice-loop.excalidraw"
+      ],
+      "internal_links": []
+    },
+    {
+      "file": "codex-out/libs/maker/skills/habits/notes.md",
+      "chars_in_checked_excerpt": 1224,
+      "excerpt_sha256": "3db467968f3a09c3d742263eeddd14035641adfdb413eb6e6c913567d1b8e168",
+      "diagram_links": [],
+      "internal_links": []
+    },
+    {
+      "file": "codex-out/libs/maker/skills/learning/notes.md",
+      "chars_in_checked_excerpt": 141,
+      "excerpt_sha256": "dd6f2f9532138a4128c06cf46f91d487e4b37581ec7e9ba1c4eebb4ef138fa7a",
+      "diagram_links": [],
+      "internal_links": [
+        "ore:item/01M8SAACN92N4D4HG4E9R6F6NZ"
+      ]
+    }
+  ]
+}
