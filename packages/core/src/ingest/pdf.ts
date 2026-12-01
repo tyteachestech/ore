@@ -622,8 +622,11 @@ function swapRegions(items: Item[], regions: Region[], blocks: string[], scan: b
     // And in what order its blocks are read: a designed page's text is often drawn in another. Text in
     // no block goes before the nearest block below it in its own column, where it sits: the reader
     // sometimes leaves a column's first paragraph out (BERT's page 4), and drawn after a block in the
-    // other column it followed the whole page. With none below (a page number), it stays with the
-    // text drawn before it.
+    // other column it followed the whole page. With none below (a page number), or above every block
+    // (a running head and its page number, which the reader boxes but Ore keeps no region for), it
+    // stays with the text drawn before it, so the running-head rule still finds it on the page's first
+    // line. A space goes with the word before it.
+    const top = Math.max(...parts.map((r) => r.box.t));
     const below = (i: Item) => {
       const x = (i.x + i.end) / 2;
       let best = -1;
@@ -632,14 +635,14 @@ function swapRegions(items: Item[], regions: Region[], blocks: string[], scan: b
       });
       return best;
     };
-    let at = -1;
+    let at = -1, last = -1;
     const order = out.map((i) => {
-      if (!i.str.trim()) return at;
+      if (!i.str.trim()) return last;
       const n = parts.findIndex((r) => inside(i, r.box));
-      if (n >= 0) return (at = n);
-      const b = below(i);
+      if (n >= 0) return (last = at = n);
+      const b = i.y > top ? -1 : below(i);
       // Just before that block's own text, whichever the PDF drew first.
-      return b >= 0 ? b - 0.5 : at;
+      return (last = b >= 0 ? b - 0.5 : at);
     });
     // Its order is trusted only where it never climbs back up a column, which reading never does: on
     // a two-column paper the reader's order is sometimes scrambled, and the PDF's own is right.

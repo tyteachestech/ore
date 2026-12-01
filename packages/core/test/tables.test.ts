@@ -272,6 +272,22 @@ describe("PDF tables and formulas (D125)", () => {
     expect(body.indexOf("as the memory starts to fade.")).toBeLessThan(body.indexOf("Second, test yourself"));
   });
 
+  test("PDF: a running head and page number above every block the reader saw stay out of the text, as without the reader", async () => {
+    // A book's head over one column and its page number over the other: the reader boxes them as a
+    // header and a number, which Ore keeps no region for. Read in place (F745), the number went into the
+    // right column's first line and the head into the left's, and neither was dropped any more.
+    const data = pdf("running-head.pdf");
+    const regions: Region[] = [1, 2].flatMap((page): Region[] => [
+      { kind: "page", page, box: { l: 0, b: 0, r: 612, t: 792 } },
+      { kind: "text", page, box: { l: 66, r: 300, t: 712, b: 680 }, text: "left" },
+      { kind: "text", page, box: { l: 324, r: 560, t: 712, b: 680 }, text: "right" },
+    ]);
+    const body = (await pdfToDoc(data, regions)).body;
+    expect(body).toBe((await pdfToDoc(data)).body);
+    expect(body).toContain("\n\nA cue that comes at the same time each day is easier to keep.");
+    expect(body).not.toContain("CHAPTER");
+  });
+
   test("PDF: two headings one after the other stay two, and a page that is one picture and a caption keeps the picture's words in it", async () => {
     const regions = await regionsOf("tables");
     const caption = regions.find((r) => r.kind === "text" && r.text.startsWith("Table 1:"))!;
