@@ -1,0 +1,47 @@
+{
+  "Recall Measurements": {
+    "path": "codex-out/libs/regress3/items/2026/recall-measurements-01M8S5KWBVY76ZZ8FVH6T60PEH/doc.md",
+    "title": "Recall Measurements",
+    "body": "\n# Recall Measurements\n## Sampling\nThe mean is $$\\bar{x}=(2.5+1.5)/2=2.0$$ metres. Measure height consistently before comparing samples. The result is not the total.\nKeep $5 and $10 prices literal; code `$HOME` stays literal.\n## Procedure\nRecall the two readings before consulting the result. Compare your answer and explain any mismatch.\n\n```\ndisplay(results)\n```\n\n| Gauge | Height |\n| --- | --- |\n| West | 2.5 |\n| East | 1.5 |\n",
+    "note": null
+  },
+  "التعلم بالتذكر — Recall 2026": {
+    "path": "codex-out/libs/regress3/items/2026/recall-2026-01M8S5NFG69MG6TY63PJH9H2VC/doc.md",
+    "title": "التعلم بالتذكر — Recall 2026",
+    "body": "\n# التعلم بالتذكر — Recall 2026\n\n## Feedback\n\nFeedback identifies the difference between what you recalled and what the source supports. Close the book, retrieve the idea, and then compare the evidence. Use the correction on a fresh example rather than copying the source again.\n\n## Transfer\n\nA new example tests whether the relationship was learned. Describe the relationship in your own words and state when it applies. If the conditions change, check whether the same conclusion follows.\n",
+    "note": "Apply this in [Learning](ore:skill/learning)",
+    "lastAnnotation": {
+      "id": "01M8S5NWS63KMTFV71N6TY5DWT",
+      "rev": 6,
+      "item": "01M8S5NFG69MG6TY63PJH9H2VC",
+      "ts": "2026-12-01T16:06:55.976Z",
+      "intent": "keep",
+      "exact": "Feedback identifies the difference between what you recalled and what the source supports. Close the book, retrieve the idea, and then compare the evidence. Use the correction on a fresh example rather than copying the source again.",
+      "prefix": "ذكر — Recall 2026\n\n## Feedback\n\n",
+      "suffix": "\n\n## Transfer\n\nA new example tes",
+      "start": 45,
+      "end": 277,
+      "note": "Other window 1: conditions matter.\n\nLocal thought 1: retrieve before checking.\n\nOther window 2: conditions matter.\n\nLocal thought 2: retrieve before checking.",
+      "status": "open"
+    }
+  },
+  "Retrieval practice": {
+    "path": "codex-out/libs/regress3/items/2026/retrieval-practice-01M8S5MXXQ8RYMG0GPA7M5K83E/doc.md",
+    "title": "Retrieval practice",
+    "body": "\n<!-- page 1 -->\n\n### Retrieval practice\n\nTesting yourself beats rereading because each retrieval strengthens the memory trace and shows what you have not learned yet. Testing yourself beats rereading because each retrieval strengthens the memory trace and shows what you have not learned yet. Testing yourself beats rereading because each retrieval strengthens the memory trace and shows what you have not learned yet.\n\n### Spacing\n\nSpace reviews out over days rather than cramming them into one sitting.\n\n- Short gaps first\n\n- Longer gaps later\n\n| Method | Effect size |\n| --- | --- |\n| Retrieval practice | 0.61 |\n| Rereading | 0.13 |\n\n### Interleaving\n\nMix problem types so you practise choosing the method, not only applying it.\n",
+    "note": null
+  },
+  "diagram": {
+    "path": "codex-out/libs/regress3/skills/habits/diagrams/diagram-1.excalidraw",
+    "elements": 10,
+    "labels": [
+      "Coffee",
+      "Recall",
+      "Memory",
+      "cues",
+      "strengthens"
+    ]
+  },
+  "learning note": "Check the evidence before using the idea.\n\n<details><summary>Why recall feels hard</summary>\n\nEffort can reveal the missing relation.\n\n</details>",
+  "habits note": "![Diagram](diagrams/diagram-1.excalidraw)"
+}

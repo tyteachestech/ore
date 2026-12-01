@@ -1,0 +1,440 @@
+{
+  "reviews": [
+    {
+      "ts": "2026-12-01T16:01:31.930Z",
+      "card": "01M8RHADF0BPF341CZCB3RZ0JV",
+      "session": "01M8S5DYM32XF0HGM4FMGNV6C9",
+      "confidence": 2,
+      "answer": "8 Ms",
+      "rating": 1,
+      "elapsed_ms": 1077,
+      "state_before": {
+        "due": "2026-02-18T15:06:35.966Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 2,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-02-16T15:06:35.966Z"
+      },
+      "state_after": {
+        "due": "2026-12-02T16:01:31.930Z",
+        "stability": 1.2416293,
+        "difficulty": 7.39450274,
+        "elapsed_days": 288,
+        "scheduled_days": 1,
+        "reps": 2,
+        "lapses": 1,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-01T16:01:31.930Z"
+      }
+    },
+    {
+      "ts": "2026-12-02T16:00:56.437Z",
+      "card": "01M8RHADF9BR2Y19TFE9RE06R0",
+      "session": "01M8VQSKS7J55W16HBFDFFYNKY",
+      "confidence": 1,
+      "rating": 1,
+      "elapsed_ms": 283,
+      "state_before": {
+        "due": "2026-07-06T03:20:04.937Z",
+        "stability": 1.2931,
+        "difficulty": 5.11217071,
+        "elapsed_days": 0,
+        "scheduled_days": 1,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-07-05T03:20:04.937Z"
+      },
+      "state_after": {
+        "due": "2026-12-03T16:00:56.437Z",
+        "stability": 0.76940798,
+        "difficulty": 8.37863212,
+        "elapsed_days": 150,
+        "scheduled_days": 1,
+        "reps": 2,
+        "lapses": 1,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-02T16:00:56.437Z"
+      }
+    },
+    {
+      "ts": "2026-12-03T16:00:03.449Z",
+      "card": "01M8RHADEZHY5PX09DZ09CKH1V",
+      "session": "01M8YA4Q1HPBX5CX1XY1HFK9YF",
+      "confidence": 1,
+      "rating": 1,
+      "elapsed_ms": 283,
+      "state_before": {
+        "due": "2026-04-06T05:40:41.595Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 2,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-04-04T05:40:41.595Z"
+      },
+      "state_after": {
+        "due": "2026-12-04T16:00:03.449Z",
+        "stability": 1.21626957,
+        "difficulty": 7.39450274,
+        "elapsed_days": 243,
+        "scheduled_days": 1,
+        "reps": 2,
+        "lapses": 1,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-03T16:00:03.449Z"
+      }
+    }
+  ],
+  "sessions": [
+    {
+      "type": "start",
+      "id": "01M8S5BCM9GJ1R8Z7ASGPNS7BH",
+      "ts": "2026-12-01T16:00:06.793Z"
+    },
+    {
+      "type": "start",
+      "id": "01M8S5BCMMX3MA9S04KC85MXHS",
+      "ts": "2026-12-01T16:00:06.804Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8S5BCM9GJ1R8Z7ASGPNS7BH",
+      "ts": "2026-12-01T16:00:06.814Z",
+      "reviews": 0,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M8S5C51APQ2J56FZMQSB9QSB",
+      "ts": "2026-12-01T16:00:31.786Z"
+    },
+    {
+      "type": "start",
+      "id": "01M8S5C5202K9GBWWN8JJWX4TW",
+      "ts": "2026-12-01T16:00:31.808Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8S5C51APQ2J56FZMQSB9QSB",
+      "ts": "2026-12-01T16:00:31.817Z",
+      "reviews": 0,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M8S5DEG7VX8VN8HPX0XAGKP0",
+      "ts": "2026-12-01T16:01:14.247Z"
+    },
+    {
+      "type": "start",
+      "id": "01M8S5DEGVDJNDZJPC33VNX5PR",
+      "ts": "2026-12-01T16:01:14.267Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8S5DEG7VX8VN8HPX0XAGKP0",
+      "ts": "2026-12-01T16:01:14.275Z",
+      "reviews": 0,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M8S5DG3MJS60QXBSWJCZ74S7",
+      "ts": "2026-12-01T16:01:15.892Z"
+    },
+    {
+      "type": "start",
+      "id": "01M8S5DG3X2M5G48W15P999DWV",
+      "ts": "2026-12-01T16:01:15.901Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8S5DG3MJS60QXBSWJCZ74S7",
+      "ts": "2026-12-01T16:01:15.909Z",
+      "reviews": 0,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M8S5DHRSH1KY1TX0ZTKV3GKR",
+      "ts": "2026-12-01T16:01:17.593Z"
+    },
+    {
+      "type": "start",
+      "id": "01M8S5DHS21M4DPSJNXW7PT7JH",
+      "ts": "2026-12-01T16:01:17.602Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8S5DHRSH1KY1TX0ZTKV3GKR",
+      "ts": "2026-12-01T16:01:17.616Z",
+      "reviews": 0,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M8S5DK9KQJGX6HWYDPC7T1GZ",
+      "ts": "2026-12-01T16:01:19.155Z"
+    },
+    {
+      "type": "start",
+      "id": "01M8S5DKA9DTY0342Y7FXGE8FM",
+      "ts": "2026-12-01T16:01:19.177Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8S5DK9KQJGX6HWYDPC7T1GZ",
+      "ts": "2026-12-01T16:01:19.185Z",
+      "reviews": 0,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M8S5DMZ71DDJ8D8HDD2EGW78",
+      "ts": "2026-12-01T16:01:20.871Z"
+    },
+    {
+      "type": "start",
+      "id": "01M8S5DMZRVT02QAPFC8NYSKGK",
+      "ts": "2026-12-01T16:01:20.888Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8S5DMZ71DDJ8D8HDD2EGW78",
+      "ts": "2026-12-01T16:01:20.896Z",
+      "reviews": 0,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M8S5DPNEBWV0QA2ZC3THXFAM",
+      "ts": "2026-12-01T16:01:22.606Z"
+    },
+    {
+      "type": "start",
+      "id": "01M8S5DPPGNZANEG9DTEG2G9DJ",
+      "ts": "2026-12-01T16:01:22.640Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8S5DPNEBWV0QA2ZC3THXFAM",
+      "ts": "2026-12-01T16:01:22.649Z",
+      "reviews": 0,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M8S5DRA02D3TJFEHCPZJHBVW",
+      "ts": "2026-12-01T16:01:24.288Z"
+    },
+    {
+      "type": "start",
+      "id": "01M8S5DRA9SF8GFX8X51E4F3ZC",
+      "ts": "2026-12-01T16:01:24.297Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8S5DRA02D3TJFEHCPZJHBVW",
+      "ts": "2026-12-01T16:01:24.309Z",
+      "reviews": 0,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M8S5DSV6832787WGJNSYKH5D",
+      "ts": "2026-12-01T16:01:25.862Z"
+    },
+    {
+      "type": "start",
+      "id": "01M8S5DSVEGCY51Z5S0SZFJD1R",
+      "ts": "2026-12-01T16:01:25.870Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8S5DSV6832787WGJNSYKH5D",
+      "ts": "2026-12-01T16:01:25.877Z",
+      "reviews": 0,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M8S5DVJ7MXAKMJ4DQJXN4GB9",
+      "ts": "2026-12-01T16:01:27.623Z"
+    },
+    {
+      "type": "start",
+      "id": "01M8S5DVJGBGPQFY63Y5R97RTW",
+      "ts": "2026-12-01T16:01:27.632Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8S5DVJ7MXAKMJ4DQJXN4GB9",
+      "ts": "2026-12-01T16:01:27.640Z",
+      "reviews": 0,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M8S5DX1NM3EZE5GHPDJ34NA3",
+      "ts": "2026-12-01T16:01:29.141Z"
+    },
+    {
+      "type": "start",
+      "id": "01M8S5DX1YYPQTEN9YQ0VDNZ71",
+      "ts": "2026-12-01T16:01:29.150Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8S5DX1NM3EZE5GHPDJ34NA3",
+      "ts": "2026-12-01T16:01:29.158Z",
+      "reviews": 0,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M8S5DYKTN4G7PKQTPC2PHYM1",
+      "ts": "2026-12-01T16:01:30.746Z"
+    },
+    {
+      "type": "start",
+      "id": "01M8S5DYM32XF0HGM4FMGNV6C9",
+      "ts": "2026-12-01T16:01:30.755Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8S5DYKTN4G7PKQTPC2PHYM1",
+      "ts": "2026-12-01T16:01:30.768Z",
+      "reviews": 0,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "end",
+      "id": "01M8S5DYM32XF0HGM4FMGNV6C9",
+      "ts": "2026-12-01T16:01:31.988Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M8VQSKRSMZ131HFXAK5M2VJJ",
+      "ts": "2026-12-02T16:00:56.089Z"
+    },
+    {
+      "type": "start",
+      "id": "01M8VQSKS7J55W16HBFDFFYNKY",
+      "ts": "2026-12-02T16:00:56.103Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8VQSKRSMZ131HFXAK5M2VJJ",
+      "ts": "2026-12-02T16:00:56.117Z",
+      "reviews": 0,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "end",
+      "id": "01M8VQSKS7J55W16HBFDFFYNKY",
+      "ts": "2026-12-02T16:00:56.500Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M8YA4Q14JCZBPQM0ZE10GZV8",
+      "ts": "2026-12-03T16:00:03.108Z"
+    },
+    {
+      "type": "start",
+      "id": "01M8YA4Q1HPBX5CX1XY1HFK9YF",
+      "ts": "2026-12-03T16:00:03.121Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8YA4Q14JCZBPQM0ZE10GZV8",
+      "ts": "2026-12-03T16:00:03.131Z",
+      "reviews": 0,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "end",
+      "id": "01M8YA4Q1HPBX5CX1XY1HFK9YF",
+      "ts": "2026-12-03T16:00:03.514Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    }
+  ],
+  "notes": {
+    "/lib/items/2026/recall-2026-01M8VQVEW6R2QDQ787FFXMG2FM/notes.md": "Apply this in [Learning](ore:skill/learning) and [Habits](ore:skill/habits).\n\nInterrupted thought: apply feedback to a different example.\n",
+    "/lib/skills/learning/notes.md": "<details><summary>Recall before checking</summary>\n\nEvidence: [التعلم بالتذكر — Recall 2026](ore:item/01M8VQVEW6R2QDQ787FFXMG2FM)Compare the evidence and correct the missing condition.\n\n</details>"
+  },
+  "annotations": {
+    "/lib/items/2026/recall-the-relationship-before-opening-the-reading-01M8S5HAEJJTH1T1RF1GNNS13S/annotations.iphone.jsonl": [
+      {
+        "id": "01M8S5HAEM1JC9C6PC600RHCS3",
+        "rev": 1,
+        "item": "01M8S5HAEJJTH1T1RF1GNNS13S",
+        "ts": "2026-12-01T16:03:21.172Z",
+        "intent": "apply",
+        "exact": "Recall the relationship before opening the reading",
+        "prefix": "",
+        "suffix": "\n",
+        "start": 0,
+        "end": 50,
+        "note": "Recall the relationship before opening the reading",
+        "status": "open",
+        "when": "after morning coffee",
+        "point": true
+      }
+    ]
+  },
+  "settings": "lection: Ty Teaches Tech\n  - id: storytelling-writing\n    name: Storytelling & Writing\n    priority: P2\n    hook: Clear, compelling writing and narrative\n    icon: mc:pen_2\n    collection: Craft\n  - id: creator-business\n    name: Creator Business\n    priority: P2\n    hook: Running a creator business\n    icon: mc:briefcase\n    color: orange\n    collection: Ty Teaches Tech\n  - id: creativity\n    name: Creativity\n    priority: P2\n    hook: Generating and shaping ideas\n    icon: mc:palette\n    color: yellow\n    collection: Craft\n  - id: habits\n    name: Habits\n    priority: P3\n    hook: Building and breaking habits\n    icon: mc:leaf\n    color: green\n    collection: Life\n  - id: focus-attention\n    name: Focus & Attention\n    priority: P3\n    hook: Directing attention, deep work\n    icon: mc:target\n    color: red\n    collection: Life\n  - id: self-regulation-motivation\n    name: Self-Regulation & Motivation\n    priority: P3\n    hook: Managing energy, emotion and drive\n    icon: mc:battery_2\n    collection: Life\n  - id: spanish\n    name: Spanish\n    priority: P3\n    collection: Life\n    icon: mc:translate\n    color: red\n  - id: piano\n    name: Piano\n    priority: P3\n    collection: Life\n    icon: mc:music\n    color: gray\n  - id: distributed-systems\n    name: Distributed Systems\n    priority: P3\n    collection: Craft\n    icon: mc:server\n    color: teal\n  - id: personal-finance\n    name: Personal Finance\n    priority: P3\n    collection: Life\n    icon: mc:coin\n    color: green\n  - id: stoicism\n    name: Stoicism\n    priority: P3\n    collection: Life\n    icon: mc:bank\n    color: gray\n"
+}
