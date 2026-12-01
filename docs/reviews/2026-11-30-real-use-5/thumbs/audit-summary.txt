@@ -1,0 +1,200 @@
+{
+  "days": [
+    {
+      "day": 1,
+      "date": "2026-12-01",
+      "ratings": [],
+      "active_ms": 0,
+      "receipts": [],
+      "notebook_exercises": 0
+    },
+    {
+      "day": 2,
+      "date": "2026-12-02",
+      "ratings": [],
+      "active_ms": 0,
+      "receipts": [],
+      "notebook_exercises": 0
+    },
+    {
+      "day": 3,
+      "date": "2026-12-03",
+      "ratings": [],
+      "active_ms": 0,
+      "receipts": [],
+      "notebook_exercises": 0
+    },
+    {
+      "day": 4,
+      "date": "2026-12-04",
+      "ratings": [
+        {
+          "ts": "2026-12-04T16:05:38.408Z",
+          "card": "01M8QG83VPMM35EE9VM9DEVGGQ",
+          "session": "01M90WSW7N2FXZ6VB9SP22SVHW",
+          "confidence": 1,
+          "rating": 1,
+          "elapsed_ms": 29224,
+          "state_before": {
+            "due": "2026-11-24T00:32:04.989Z",
+            "stability": 2.3065,
+            "difficulty": 2.11810397,
+            "elapsed_days": 0,
+            "scheduled_days": 2,
+            "reps": 1,
+            "lapses": 0,
+            "learning_steps": 0,
+            "state": 2,
+            "last_review": "2026-11-22T00:32:04.989Z"
+          },
+          "state_after": {
+            "due": "2026-12-05T16:05:38.408Z",
+            "stability": 0.78165146,
+            "difficulty": 7.39450274,
+            "elapsed_days": 12,
+            "scheduled_days": 1,
+            "reps": 2,
+            "lapses": 1,
+            "learning_steps": 0,
+            "state": 2,
+            "last_review": "2026-12-04T16:05:38.408Z"
+          }
+        }
+      ],
+      "active_ms": 29224,
+      "receipts": [
+        {
+          "type": "end",
+          "id": "01M90WSW7N2FXZ6VB9SP22SVHW",
+          "ts": "2026-12-04T16:05:38.472Z",
+          "reviews": 1,
+          "kept": 0,
+          "rescued": 0,
+          "cut": []
+        }
+      ],
+      "notebook_exercises": 0
+    },
+    {
+      "day": 5,
+      "date": "2026-12-05",
+      "ratings": [
+        {
+          "ts": "2026-12-05T16:15:24.232Z",
+          "card": "01M8QG83VPMM35EE9VM9DEVGGQ",
+          "session": "01M93FSYMY913RYMHN17BMJ6G7",
+          "confidence": 1,
+          "rating": 1,
+          "elapsed_ms": 10130,
+          "state_before": {
+            "due": "2026-12-05T16:05:38.408Z",
+            "stability": 0.78165146,
+            "difficulty": 7.39450274,
+            "elapsed_days": 12,
+            "scheduled_days": 1,
+            "reps": 2,
+            "lapses": 1,
+            "learning_steps": 0,
+            "state": 2,
+            "last_review": "2026-12-04T16:05:38.408Z"
+          },
+          "state_after": {
+            "due": "2026-12-06T16:15:24.232Z",
+            "stability": 0.26122942,
+            "difficulty": 9.12881914,
+            "elapsed_days": 1,
+            "scheduled_days": 1,
+            "reps": 3,
+            "lapses": 2,
+            "learning_steps": 0,
+            "state": 2,
+            "last_review": "2026-12-05T16:15:24.232Z"
+          }
+        }
+      ],
+      "active_ms": 10130,
+      "receipts": [
+        {
+          "type": "end",
+          "id": "01M93FSYMY913RYMHN17BMJ6G7",
+          "ts": "2026-12-05T16:15:24.277Z",
+          "reviews": 1,
+          "kept": 0,
+          "rescued": 0,
+          "cut": []
+        }
+      ],
+      "notebook_exercises": 0
+    }
+  ],
+  "seed_cards": 8,
+  "final_cards": 8,
+  "note_checks": {
+    "My plan for retrieval": true,
+    "- [ ] Explain the mechanism": true,
+    "## Why this matters": true,
+    "<details>": true,
+    "> [!note]": true,
+    "**effort**": true,
+    "*feedback*": true,
+    "Reflection 20": true,
+    "Day five: save this explanation even if storage is interrupted.": true,
+    "Second interrupted draft survives reopening.": true
+  },
+  "source_status": "done",
+  "source_finished": "2026-12-03T16:02:23.560Z",
+  "source_pin": "2026-12-04T16:00:53.710Z",
+  "source_archived": null,
+  "source_skills_field_practice": true,
+  "queue_checks": [
+    {
+      "id": "01M8QG83VPMM35EE9VM9DEVGGN",
+      "due": "2026-11-26T00:32:04.987Z",
+      "matches_a_saved_state": true,
+      "relearn": false
+    },
+    {
+      "id": "01M8QG83VNCW0110F5BKWY2Y1J",
+      "due": "2026-11-27T00:32:04.984Z",
+      "matches_a_saved_state": true,
+      "relearn": false
+    },
+    {
+      "id": "01M8QG83VPMM35EE9VM9DEVGGP",
+      "due": "2026-11-26T00:32:04.988Z",
+      "matches_a_saved_state": true,
+      "relearn": false
+    },
+    {
+      "id": "01M8QG83VPMM35EE9VM9DEVGGQ",
+      "due": "2026-12-06T16:15:24.232Z",
+      "matches_a_saved_state": true,
+      "relearn": true
+    },
+    {
+      "id": "01M8QG83VQPNK1BPX8CRQXBSQE",
+      "due": "2026-12-03T00:32:04.999Z",
+      "matches_a_saved_state": true,
+      "relearn": false
+    },
+    {
+      "id": "01M8QG83VQPNK1BPX8CRQXBSQG",
+      "due": null,
+      "matches_a_saved_state": true,
+      "relearn": false
+    },
+    {
+      "id": "01M8QG83VQPNK1BPX8CRQXBSQF",
+      "due": null,
+      "matches_a_saved_state": true,
+      "relearn": false
+    },
+    {
+      "id": "01M8QG83WCVW0502N15E4TECCD",
+      "due": null,
+      "matches_a_saved_state": true,
+      "relearn": false
+    }
+  ],
+  "edited_card_restored": true
+}

@@ -1,0 +1,188 @@
+[
+  {
+    "day": 1,
+    "category": "adding",
+    "name": "Open day 1",
+    "ms": 730
+  },
+  {
+    "day": 1,
+    "category": "adding",
+    "name": "Open Add",
+    "ms": 44
+  },
+  {
+    "day": 1,
+    "category": "adding",
+    "name": "Failed link to fallback",
+    "ms": 271
+  },
+  {
+    "day": 1,
+    "category": "adding",
+    "name": "Open source note",
+    "ms": 35
+  },
+  {
+    "day": 1,
+    "category": "read / write",
+    "name": "Type source note",
+    "ms": 383
+  },
+  {
+    "day": 1,
+    "category": "adding",
+    "name": "Duplicate file to Home",
+    "ms": 78
+  },
+  {
+    "day": 1,
+    "category": "adding",
+    "name": "Add temporary text",
+    "ms": 450
+  },
+  {
+    "day": 2,
+    "category": "adding",
+    "name": "Open day 2",
+    "ms": 1327
+  },
+  {
+    "day": 2,
+    "category": "read / write",
+    "name": "Paste rich text",
+    "ms": 33
+  },
+  {
+    "day": 2,
+    "category": "read / write",
+    "name": "Paste long plain note",
+    "ms": 20
+  },
+  {
+    "day": 2,
+    "category": "read / write",
+    "name": "Create skill",
+    "ms": 121
+  },
+  {
+    "day": 2,
+    "category": "read / write",
+    "name": "Type skill note",
+    "ms": 163
+  },
+  {
+    "day": 3,
+    "category": "read / write",
+    "name": "Open day 3",
+    "ms": 675
+  },
+  {
+    "day": 3,
+    "category": "read / highlight",
+    "name": "Hold and drag across two paragraphs",
+    "ms": 711
+  },
+  {
+    "day": 3,
+    "category": "read / highlight",
+    "name": "Review newly highlighted source",
+    "ms": 191
+  },
+  {
+    "day": 4,
+    "category": "read / highlight",
+    "name": "Open day 4",
+    "ms": 1336
+  },
+  {
+    "day": 4,
+    "category": "organising",
+    "name": "Review phone source next day",
+    "ms": 120
+  },
+  {
+    "day": 4,
+    "category": "organising",
+    "name": "Swipe source left to archive",
+    "ms": 435
+  },
+  {
+    "day": 4,
+    "category": "organising",
+    "name": "Start review day 4",
+    "ms": 379
+  },
+  {
+    "day": 4,
+    "category": "organising",
+    "name": "Save edited exercise",
+    "ms": 105
+  },
+  {
+    "day": 4,
+    "category": "organising",
+    "name": "Rate Again day 4",
+    "ms": 74
+  },
+  {
+    "day": 5,
+    "category": "organising",
+    "name": "Open day 5",
+    "ms": 681
+  },
+  {
+    "day": 5,
+    "category": "read / write",
+    "name": "Failed source note save to error",
+    "ms": 1869
+  },
+  {
+    "day": 5,
+    "category": "read / write",
+    "name": "Retry note save",
+    "ms": 48
+  },
+  {
+    "day": 5,
+    "category": "read / write",
+    "name": "Second failed source note save",
+    "ms": 1356
+  },
+  {
+    "day": 5,
+    "category": "read / write",
+    "name": "Reload navigation completes (not full note readiness)",
+    "ms": 189
+  },
+  {
+    "day": 5,
+    "category": "read / write",
+    "name": "Queue real link; Add sheet closes",
+    "ms": 385
+  },
+  {
+    "day": 5,
+    "category": "read / write",
+    "name": "Queue EPUB; Add sheet closes",
+    "ms": 232
+  },
+  {
+    "day": 5,
+    "category": "read / write",
+    "name": "Import fold reading to usable row",
+    "ms": 86
+  },
+  {
+    "day": 5,
+    "category": "read / write",
+    "name": "Drag across a closed Notes fold",
+    "ms": 705
+  },
+  {
+    "day": 5,
+    "category": "read / write",
+    "name": "Rate Again day 5",
+    "ms": 61
+  }
+]

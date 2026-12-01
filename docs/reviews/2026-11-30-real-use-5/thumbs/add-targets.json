@@ -1,0 +1,58 @@
+[
+  {
+    "name": "Link or text",
+    "rect": {
+      "x": 8,
+      "y": 672.0889892578125,
+      "width": 374,
+      "height": 44,
+      "top": 672.0889892578125,
+      "right": 382,
+      "bottom": 716.0889892578125,
+      "left": 8
+    },
+    "font": "12.24px"
+  },
+  {
+    "name": "Add",
+    "rect": {
+      "x": 8,
+      "y": 728.0889892578125,
+      "width": 374,
+      "height": 44,
+      "top": 728.0889892578125,
+      "right": 382,
+      "bottom": 772.0889892578125,
+      "left": 8
+    },
+    "font": "9.945px"
+  },
+  {
+    "name": "Choose a file or photo",
+    "rect": {
+      "x": 8,
+      "y": 784.0889892578125,
+      "width": 374,
+      "height": 44,
+      "top": 784.0889892578125,
+      "right": 382,
+      "bottom": 828.0889892578125,
+      "left": 8
+    },
+    "font": "11.475px"
+  },
+  {
+    "name": "File or photo",
+    "rect": {
+      "x": 0,
+      "y": 0,
+      "width": 0,
+      "height": 0,
+      "top": 0,
+      "right": 0,
+      "bottom": 0,
+      "left": 0
+    },
+    "font": "12.24px"
+  }
+]
