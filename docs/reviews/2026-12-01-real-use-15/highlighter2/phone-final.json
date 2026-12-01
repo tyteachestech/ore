@@ -1,0 +1,105 @@
+[
+  {
+    "path": "/lib/items/2026/highlighter-field-guide-01M90WJS3AN45DGHEHTHG57AQ1/annotations.iphone.jsonl",
+    "annotations": [
+      {
+        "id": "01M90WK0SE6MH249HMH5A5RFH2",
+        "rev": 2,
+        "ts": "2026-12-04T16:00:55.137Z",
+        "intent": "keep",
+        "status": "open",
+        "exact": "Recognition alone can feel fluent without producing an independent explanation.\n\nFeedback repairs a mistaken explanation.",
+        "note": "Fluency needs a check, and the"
+      },
+      {
+        "id": "01M90WK1NFW2PFMP4VHGX6EBXQ",
+        "rev": 3,
+        "ts": "2026-12-04T16:02:46.869Z",
+        "intent": "apply",
+        "status": "deleted",
+        "exact": "Close the source and explain",
+        "note": "Try before coffee tomorrow."
+      },
+      {
+        "id": "01M90WPVS07R6JBMHK4HKEPKWC",
+        "rev": 3,
+        "ts": "2026-12-04T16:03:01.106Z",
+        "intent": "card",
+        "status": "open",
+        "exact": "Recognition alone can feel fluent",
+        "note": "Fluency needs a check, and feedback repairs errors."
+      },
+      {
+        "id": "01M90WQW76RBA3X49AB282CWN5",
+        "rev": 2,
+        "ts": "2026-12-04T16:03:34.283Z",
+        "intent": "keep",
+        "status": "open",
+        "exact": "Tomorrow I will recall one idea before opening my notes.",
+        "note": "Morning plan: recall before reading."
+      },
+      {
+        "id": "01M90WQX27H2ZEJK9X49YS9DW0",
+        "rev": 1,
+        "ts": "2026-12-04T16:03:35.111Z",
+        "intent": "keep",
+        "status": "open",
+        "exact": "recall one idea"
+      }
+    ]
+  },
+  {
+    "path": "/lib/items/2026/highlighter-field-guide-01M90WJS3AN45DGHEHTHG57AQ1/doc.md",
+    "meta": {
+      "id": "01M90WJS3AN45DGHEHTHG57AQ1",
+      "title": "Highlighter field guide",
+      "status": "reading",
+      "captured_at": "2026-12-04T16:00:47.210Z",
+      "opened_at": "2026-12-04T16:00:47.305Z"
+    }
+  },
+  {
+    "path": "/lib/items/2026/release-sqlite-utils-4-2-2-01M90WNT048AVJ5NM4B2JP1XXE/annotations.iphone.jsonl",
+    "annotations": [
+      {
+        "id": "01M90WNTR5GJ9XZREV4MWR0KB0",
+        "rev": 2,
+        "ts": "2026-12-04T16:02:27.330Z",
+        "intent": "keep",
+        "status": "deleted",
+        "exact": "A pretty sizable bugfix release"
+      }
+    ]
+  },
+  {
+    "path": "/lib/items/2026/release-sqlite-utils-4-2-2-01M90WNT048AVJ5NM4B2JP1XXE/doc.md",
+    "meta": {
+      "id": "01M90WNT048AVJ5NM4B2JP1XXE",
+      "title": "\"Release: sqlite-utils 4.2.2\"",
+      "status": "inbox",
+      "captured_at": "2026-12-04T16:02:26.436Z"
+    }
+  },
+  {
+    "path": "/lib/items/2026/tool-week-progress-01M90WNG8Y6QEWE01VCRE5FZY3/annotations.iphone.jsonl",
+    "annotations": [
+      {
+        "id": "01M90WNGPNK95CW3FF7TCV2BTV",
+        "rev": 2,
+        "ts": "2026-12-04T16:02:17.016Z",
+        "intent": "keep",
+        "status": "deleted",
+        "exact": "my Anthropic subscription limits reset every Wednesday at 11am"
+      }
+    ]
+  },
+  {
+    "path": "/lib/items/2026/tool-week-progress-01M90WNG8Y6QEWE01VCRE5FZY3/doc.md",
+    "meta": {
+      "id": "01M90WNG8Y6QEWE01VCRE5FZY3",
+      "title": "\"Tool: Week Progress\"",
+      "status": "inbox",
+      "captured_at": "2026-12-04T16:02:16.478Z"
+    }
+  }
+]

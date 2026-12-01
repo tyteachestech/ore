@@ -1,0 +1,63 @@
+# Highlighter2 friction log
+
+Four compressed learner visits, December 1–4, 2026, 08:00 America/Los_Angeles. Existing seed library, release Mac page, one WebKit context. Step 6 (Read) is the assigned focus. Browser times move forward with setSystemTime; timers remain live. Timings are performance.now() around actions; automation overhead is included. File checks are read-only.
+
+- Day 1 · step 6 Read · Select The advantage only appears after a delay: 181 ms.
+- Day 1 · step 6 Read · Esc closes untouched highlight: 23 ms.
+- Day 1 · step 6 Read · Select The advantage only appears after a delay: 51 ms.
+- Day 1 · step 6 Read · Delete reopened plain highlight: 21 ms.
+- Day 1 · step 6 Read · Select Each successful retrieval changes the memory : 59 ms.
+- Day 1 · step 6 Read · Select Rereading, by contrast, creates fluency: 67 ms.
+- Day 1 · step 6 Read · Follow Simon feed: 802 ms.
+- Day 1 · step 6 Read · Open Feed Week Progress: 859 ms.
+- Day 1 · step 6 Read · Select my Anthropic subscription limits reset every : 89 ms.
+- Day 1 · step 6 Read · Delete first Feed highlight immediately: 300 ms.
+- Day 1 · step 6 Read · First Feed highlight saved Week Progress; immediate Delete restored Not saved; leaving removed the preview. Passed.
+- Day 1 · step 6 Read · Select A pretty sizable bugfix release: 88 ms.
+- Day 1 · step 6 Read · Select A pretty sizable bugfix release: 46 ms.
+- Day 1 · step 6 Read · sqlite-utils: selected, Esc, reopened, Delete. Highlight removed but Not saved did not return (first observation).
+- Day 1 · step 6 Read · Select I needed to build a plugin: 60 ms.
+- Day 1 · step 6 Read · Select I needed to build a plugin: 70 ms.
+- Day 1 · step 6 Read · datasette-charts-pie repeats Esc → reopen → Delete retaining an otherwise empty source, 2/2 with sqlite-utils. Immediate Delete control passed. Two unnecessary sources remain.
+- Day 1 · step 6 Read · Add original reading with table: 797 ms.
+- Day 1 · step 6 Read · Select Recognition alone can feel fluent: 32 ms.
+- Day 1 · step 6 Read · Select Close the source and explain: 47 ms.
+- Day 2 · step 6 Read · Day 2 reopen Highlighter field guide: 244 ms.
+- Day 2 · step 6 Read · Select Close the source and explain: 57 ms.
+- Day 2 · step 6 Read · Select Recognition alone can feel fluent: 43 ms.
+- Day 2 · step 6 Read · Select Close the source and explain: 39 ms.
+- Day 2 · step 6 Read · Undo deleted table Try it: 28 ms.
+- Day 2 · step 6 Read · Select Close the source and explain: 37 ms.
+- Day 2 · step 6 Read · Select Return after a delay: 44 ms.
+- Day 2 · step 6 Read · Select Return after a delay: 44 ms.
+- Day 2 · step 6 Read · Table Try it deletion and Undo restored its note and kind; plain table highlight survived Esc and could be deleted. Cross-paragraph note completed and changed to Key point.
+- Day 2 · step 6 Read · Select density of dates over a year: 66 ms.
+- Day 2 · step 6 Read · Select capturing the variance: 72 ms.
+- Day 2 · step 6 Read · Select density of dates over a year: 53 ms.
+- Day 2 · step 6 Read · Feed second Key point and note survived deleting the first highlight. Link-text drag on Calendar heatmaps made no highlight; plain text beside it worked. Isolated link-drag check remains unconfirmed.
+- Day 3 · step 6 Read · Day 3 reload to Home: 341 ms.
+- Day 3 · step 6 Read · Select Recognition alone can feel fluent: 35 ms.
+- Day 3 · step 6 Read · Esc with failed highlight-note save: 29 ms.
+- Day 3 · step 6 Read · Select Recognition alone can feel fluent: 45 ms.
+- Day 3 · step 6 Read · Injected annotate failure: error arrived in 29 ms and explicitly said the note is kept and how to retry. Reload and reopen recovered the 72-character note; library then saved it. No data loss.
+- Day 3 · step 6 Read · Select Retrieval is effortful reconstruction.: 43 ms.
+- Day 3 · step 6 Read · Select Retrieval is effortful reconstruction.: 27 ms.
+- Day 3 · step 6 Read · Select Compare an attempt with evidence: 41 ms.
+- Day 3 · step 6 Read · Select Compare an attempt with evidence: 34 ms.
+- Day 3 · step 6 Read · Question with a half-typed note and plain table highlight with a half-typed note both survived Esc, then removed cleanly with Delete.
+- Day 3 · step 6 Read · Select capturing the variance: 31 ms.
+- Day 3 · step 6 Read · The Feed second highlight reopened as Key point with See spread, not only the average.; first highlight stayed deleted. Two empty sources from Day 1 still remained in All sources.
+- Day 4 · step 6 Read · Day 4 reload to Home: 554 ms.
+- Day 4 · step 6 Read · Select Recognition alone can feel fluent: 62 ms.
+- Day 4 · step 6 Read · Cross-paragraph Key point retained the recovered Day 3 note; Try it table highlight remained; deleted Question/plain-cell highlights stayed deleted. Both unwanted Day 1 Feed sources still visible after reload.
+- Day 4 · step 6 Read · Phone add same reading: 167 ms.
+- Day 4 · step 6 Read · Phone select cross-paragraph highlight: 51 ms.
+- Day 4 · step 6 Read · Phone reload: 340 ms.
+- Day 4 · step 6 Read · Phone: same cross-paragraph and table highlights survived Esc. Reload returned directly to Reader; an automation attempt to open the covered Home row was invalid. Reloaded notes/removal verification follows. Touch controls used; text ranges selected programmatically (native selection handles not tested).
+- Day 4 · step 6 Read · Phone open Week Progress: 834 ms.
+- Day 4 · step 6 Read · Phone immediately remove first Feed highlight: 74 ms.
+- Day 4 · step 6 Read · Phone immediate Remove highlight on first untouched Feed highlight left post saved, twice (Week Progress, sqlite-utils); unlike Mac immediate Delete. Both survive leaving. Same F1103 save-release gap through touch removal.
+- Day 4 · step 6 Read · Phone post-reload verification completed: table Try it note unchanged, Remove deleted it; cross-paragraph original remained, but selecting part of it created a new highlight with a blank note (investigation below).
+- Day 4 · step 6 Read · Phone: selecting a smaller span inside an existing noted highlight and tapping Highlight opens a blank note and adds a second highlight, instead of reopening the existing one as Mac does. Seen on the cross-paragraph passage and on the morning-plan sentence, 2/2; original notes remain stored. Earlier log claim that the cross-paragraph note was edited in place is corrected here.
+- Day 4 · step 6 Read · Phone Feed second Key point and its note survived deletion of first highlight and reload; saved post correctly remained.
+- Day 4 · step 6 Read · Code lookup: Reader.tsx 3079/4473 explained the Feed removal mismatch; 3590 versus 2476 explained why phone sub-selection opened a blank note. The screen should consistently release an empty auto-kept post and reopen an existing annotation, without requiring these internal rules.
