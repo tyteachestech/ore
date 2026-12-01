@@ -769,11 +769,14 @@ journey("dig: the app opened again during the mole's questions comes back to the
     // The app quits (a restart, a crash): no Esc, no Close.
     await page.reload();
     await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
-    await page.getByRole("button", { name: "Dig", exact: true }).click();
+    // The button says his Dig is waiting (real-use round 16).
+    await page.getByRole("button", { name: "Continue Dig", exact: true }).click();
     await dig.getByText("all your quizzing in one evening").waitFor().catch(() => { throw new Error("the Dig opened blank: the question he was on is gone"); });
     if ((await dig.getByLabel("Your answer").inputValue()) !== "Spread it over the week.") throw new Error("the answer he was typing is gone");
     await dig.getByRole("button", { name: /^Answer/ }).click();
     await until("both answers go to the library", async () => calls.calls.some((c) => c[0] === "dig" && c.some((a) => a.includes("The hard one, the effort is what builds it.")) && c.some((a) => a.includes("Spread it over the week."))));
+    // Ended: nothing of it is kept, so the button of the journeys below says Dig again.
+    await until("the ended Dig's answers are no longer kept", () => page.evaluate(() => !(localStorage.getItem("ore.dig-asks") ?? "").includes("Spread it over the week.")));
   } finally {
     const last = ((await ore("dig", "learning")) as { last: { id: string } | null }).last;
     if (last) await ore("dig", "learning", "--drop", last.id);
@@ -1503,7 +1506,7 @@ journey("dig and forge: an explanation and a write-up he was typing, and a try n
     await page.getByLabel("I’ll…").fill("");
     await page.keyboard.press("Escape");
     await skill(/^Learning$/);
-    await page.getByRole("button", { name: "Dig", exact: true }).click();
+    await page.getByRole("button", { name: "Continue Dig", exact: true }).click();
     await until("the explanation he was writing is back in the Dig", async () => (await dig.getByLabel("What you remember").inputValue()) === "Spacing works because the forgetting between");
     await dig.getByLabel("What you remember").fill("");
     await page.keyboard.press("Escape");

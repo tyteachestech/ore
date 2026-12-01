@@ -76,6 +76,14 @@ type AnswerDraft = { text: string; conf?: number; asked: string; elapsedMs?: num
 // A month lets him recover unfinished work after a break without keeping abandoned attempts indefinitely.
 const ANSWER_RETENTION_MS = 30 * DRAFT_MS;
 const drafts = kept<AnswerDraft>("ore.review-drafts", ANSWER_RETENTION_MS);
+/** An exercise he checked and has not rated yet, by exercise: the app opened again shows it checked, its ratings
+ *  there, with no second Check (F1183). For the question as it was asked; gone once it is rated or he answers again. */
+const checkedKept = kept<{ asked: string; shown: Omit<Shown, "card" | "passage" | "passageGone" | "quoteAt" | "asking"> }>("ore.review-checked", DRAFT_MS);
+/** The exercises shown since the app opened. A kept check is for the app opened again: in one run an exercise that
+ *  comes round again (after Later, a miss, a rating given again) is asked afresh, and ⌘Z has its own copy (D192). */
+const shownThisRun = new Set<string>();
+/** What a kept check was made against: the question as asked, its answer and its key points. */
+const checkedOf = (c: CardFull) => [askedOf(c), c.answer, ...c.rubric].join("\n");
 type EditText = { question: string; answer: string; points: string };
 /** An exercise edit not saved yet (typed, or its save failed), by exercise: the editor opens on it again, even
  *  after Ore reopens. `was` is the saved text it was typed over; saved text that has changed since wins. */
@@ -351,6 +359,16 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
         const saved = drafts.get(c.id);
         if (saved && saved.asked !== askedOf(c)) drafts.delete(c.id);
         const { active: draft } = answerDrafts(c);
+        const checked = checkedKept.get(c.id);
+        // Rated since it was kept (on the phone, by ⇧⌘Z), or its answer or key points edited: it is asked afresh.
+        const ratedSince = Math.max(0, ...(c.history?.reviews ?? []).map((r) => Date.parse(r.ts))) > (checkedKept.at(c.id) ?? 0);
+        const reopened = !shownThisRun.has(c.id);
+        shownThisRun.add(c.id);
+        if (checked && reopened && checked.asked === checkedOf(c) && !ratedSince) {
+          s.clock(draft?.elapsedMs);
+          return showAgain({ ...checked.shown, card: c, passage: null, passageGone: null, quoteAt: 0, asking: false });
+        }
+        if (checked) checkedKept.delete(c.id);
         setAnswer(draft?.text ?? "");
         setConf(draft?.conf);
         // A second try he left is still his one second try when the exercise comes back.
@@ -650,6 +668,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
         // An everyday rating leaves a moment still showing to run its time.
         if (after) setMoment({ ...after, n: Date.now(), color });
         drafts.delete(card.id);
+        checkedKept.delete(card.id);
       },
     });
   };
@@ -664,6 +683,15 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
     return { ...base, phase: "checked", inHead, grade, marks, remark, gradeError, passage, quoteAt, passageGone, asking };
   };
 
+  // Checked and not yet rated: kept as it is on screen (F1183). Back at its answer, nothing is kept.
+  useEffect(() => {
+    if (!card || card.id !== entry?.id || phase === "edit") return;
+    const shown = shownNow(card);
+    if (shown.phase !== "checked") return checkedKept.delete(card.id);
+    const { card: _c, passage: _p, passageGone: _g, quoteAt: _q, asking: _a, ...rest } = shown;
+    checkedKept.set(card.id, { asked: checkedOf(card), shown: rest });
+  }, [card, entry, phase, answer, conf, cued, tried, read, inHead, grade, marks, remark, gradeError]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Later (D192): the session puts it off; this is the exercise as he has it, kept for ⌘Z. None while it loads or its editor is open.
   // `answered`: he typed an answer or it was checked, so ⌘Z on its rating brings it back as it is (review-session.ts).
   shownNowRef.current = () => (card && card.id === entry?.id && phase !== "edit" ? { id: card.id, shown: shownNow(card), answered: phase === "checked" && (!!answer.trim() || !!grade || !!marks) } : null);
@@ -672,7 +700,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   const retire = async () => {
     if (!card) return;
     // What he typed goes with it.
-    if (await s.retire(card, entry?.state === "draft")) drafts.delete(card.id);
+    if (await s.retire(card, entry?.state === "draft")) (drafts.delete(card.id), checkedKept.delete(card.id));
   };
 
   /** B, Bad version (D66): drops the remix without logging a review and shows the original. */

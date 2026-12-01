@@ -326,3 +326,39 @@ journey("review: No idea pressed while the grader is still reading his Fact show
     await page.locator(".review").waitFor({ state: "detached" }).catch(() => {});
   }
 });
+
+journey("review: a checked Fact he left before rating comes back checked after the app reopens, its ratings there, with no second Check (F1183)", async (page) => {
+  const calls = oreCalls(page);
+  const find = async () => {
+    await startReview(page, null);
+    await page.locator(".review-q").waitFor();
+    for (let n = 0; n < 14 && !(await isFact(page)); n++) {
+      const was = await page.locator(".review-card").getAttribute("data-id");
+      await page.keyboard.press("Meta+KeyL");
+      await until("the next exercise", async () => (await page.locator(".review-card").getAttribute("data-id")) !== was);
+    }
+    if (!(await isFact(page))) throw new Error("no Fact exercise came up");
+  };
+  try {
+    await find();
+    const id = await page.locator(".review-card").getAttribute("data-id");
+    await typeFact(page, undefined, "Sure");
+    await page.locator(".review-answer").waitFor();
+    await page.getByRole("button", { name: "Good", exact: true }).waitFor();
+    await page.waitForTimeout(400);
+    // The app quits with the ratings on screen.
+    await page.reload();
+    await find();
+    if ((await page.locator(".review-card").getAttribute("data-id")) !== id) throw new Error("another exercise came up");
+    await page.locator(".review-answer").waitFor({ timeout: 4000 }).catch(() => { throw new Error("the checked exercise came back unchecked: he has to Check again"); });
+    await passageIn(page);
+    await page.getByRole("button", { name: "Good", exact: true }).click();
+    await until("the rating is sent once, as Sure", async () => calls.calls.filter((a) => a[0] === "review" && a.includes(id!)).length === 1 && calls.calls.some((a) => a[0] === "review" && a.includes("--rating=3")));
+    // Rated: nothing of it is kept for a later day.
+    await until("the rated exercise's check is no longer kept", () => page.evaluate((id) => !(localStorage.getItem("ore.review-checked") ?? "").includes(id!), id));
+  } finally {
+    await calls.undoAll();
+    if (await page.locator(".review").count()) await page.keyboard.press("Escape");
+    await page.locator(".review").waitFor({ state: "detached" }).catch(() => {});
+  }
+});

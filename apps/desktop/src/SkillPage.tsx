@@ -28,7 +28,7 @@ import { Trap } from "./Trap";
 import { Forge, Tools, TryingNow, TryPage, useTries, type Sub } from "./Forge";
 import { passageText } from "./text";
 import { ExerciseText } from "./ExerciseText";
-import { askDig, DigPopup, useDigAsked } from "./Dig";
+import { askDig, digLeft, DigPopup, useDigAsked } from "./Dig";
 
 type Props = {
   skill: Skill;
@@ -489,7 +489,8 @@ function Goal({ skill, lastTry, onTry, onChanged, notify, tools }: { skill: Skil
       {skill.goal && (
         <Hint text={lastTry ? `Do it from memory · last dig ${shortDate(lastTry)}` : "Do it from memory; the mole checks it against your key points"}>
           <button className="pill-btn small" onClick={onTry}>
-            Dig
+            {/* One he left half done says so: nothing else told him his words were waiting (real-use round 16). */}
+            {digLeft(skill.id) ? "Continue Dig" : "Dig"}
           </button>
         </Hint>
       )}
