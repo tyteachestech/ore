@@ -11,7 +11,9 @@ export function nativeMenu(target: EventTarget | null, selection: Selection | nu
   // A covered cell of a table (D200) shows no text to look up: its menu is the cover's.
   if (el.closest(".doc td.covered")) return false;
   // A value cell of a source's table with no words selected: cover its column, make an exercise of it (D200).
-  if (el.closest(".doc table[data-cells] td:not(:first-child)")?.textContent?.trim() && !el.closest("a[href]") && (!selection || selection.isCollapsed)) return false;
+  // On the iPhone a press on words is how he selects them to highlight, so a cell there keeps iOS's own press; its
+  // exercise is offered once he has covered it (real-use round 16: the held menu came up empty).
+  if (!el.closest(".phone") && el.closest(".doc table[data-cells] td:not(:first-child)")?.textContent?.trim() && !el.closest("a[href]") && (!selection || selection.isCollapsed)) return false;
   // A cell of a note's table with no words selected: its row's and column's actions (Notion). Selected words keep the Mac's.
   if (el.closest(".note-editor .note-table :is(td, th)") && (!selection || selection.isCollapsed)) return false;
   if (el.closest("input, textarea, [contenteditable]:not([contenteditable=false])")) return true;

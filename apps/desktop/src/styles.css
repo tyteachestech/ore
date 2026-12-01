@@ -4453,5 +4453,9 @@ body:has(.kb-bar) .phone-reader { padding-bottom: var(--kb-bar-inset); }
 .exercise-q { color: var(--text); }
 .exercise-a { color: var(--muted); font-size: 13px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .exercises-none { margin: 0; padding: 8px; color: var(--muted); }
+div.exercises-none { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.exercises-head { display: flex; align-items: center; padding: 0 0 4px 8px; }
+.exercises-head h2 { margin: 0; font-size: 13px; font-weight: 500; color: var(--muted); }
+.exercise-from { color: var(--faint); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .phone .overlay:has(> .panel.exercises) { padding: 8vh 8px 16px; }
 .phone .exercise-row { min-height: 44px; }

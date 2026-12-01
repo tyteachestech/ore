@@ -1495,7 +1495,7 @@ export function PhoneApp() {
         </Screen>
       )}
       {over}
-      {exercisesOf && <Exercises of={exercisesOf} notify={notify} onClose={() => setExercisesOf(null)} />}
+      {exercisesOf && <Exercises of={exercisesOf} sourceOf={(id) => items?.find((i) => i.id === id)?.title} notify={notify} onClose={() => setExercisesOf(null)} />}
       {searching && (
         <Palette
           actions={[

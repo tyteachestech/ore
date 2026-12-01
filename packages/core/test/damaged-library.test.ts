@@ -153,6 +153,72 @@ describe("a damaged library", () => {
     expect(getNotes(lib, { skill: "learning" }).text).toBe("An old note.\n");
   });
 
+  test("a skill's folder moved into a folder of his own under skills/ keeps its note, and search still finds it (real-use round 16)", async () => {
+    const lib = await tempLibrary();
+    await setNotes(lib, { skill: "learning" }, "Spacing beats nestedneedle cramming.\n");
+    mkdirSync(join(paths.skillNotes(lib), "Work"));
+    renameSync(join(paths.skillNotes(lib), "learning"), join(paths.skillNotes(lib), "Work", "workshop-learning"));
+    expect(getNotes(lib, { skill: "learning" }).text).toBe("Spacing beats nestedneedle cramming.\n");
+    rebuildIndex(lib);
+    const index = openIndex(lib);
+    try {
+      expect(index.search("nestedneedle").map((h) => [h.kind, h.ref])).toEqual([["skill-notes", "learning"]]);
+    } finally {
+      index.close();
+    }
+  });
+
+  test("search opens a renamed skill folder's note by the skill's id and shows the skill's name, not the folder's (real-use round 16)", async () => {
+    const lib = await tempLibrary();
+    await setNotes(lib, { skill: "learning" }, "Tinkerneedle workshop plan.\n");
+    renameSync(join(paths.skillNotes(lib), "learning"), join(paths.skillNotes(lib), "workshop-learning"));
+    rebuildIndex(lib);
+    const index = openIndex(lib);
+    try {
+      expect(index.search("tinkerneedle").map((h) => [h.kind, h.ref, h.title])).toEqual([["skill-notes", "learning", "Notes: Learning"]]);
+    } finally {
+      index.close();
+    }
+  });
+
+  test("a renamed skill folder's note edited again, then its folder deleted, leaves one search row and then none (real-use round 16)", async () => {
+    const lib = await tempLibrary();
+    await setNotes(lib, { skill: "learning" }, "Staleneedle one.\n");
+    const hits = () => {
+      const index = openIndex(lib);
+      try { return index.search("staleneedle").map((h) => h.ref); } finally { index.close(); }
+    };
+    expect(hits()).toEqual(["learning"]);
+    const dir = join(paths.skillNotes(lib), "workshop-learning");
+    renameSync(join(paths.skillNotes(lib), "learning"), dir);
+    expect(hits()).toEqual(["learning"]);
+    await setNotes(lib, { skill: "learning" }, "Staleneedle two, longer.\n");
+    expect(hits()).toEqual(["learning"]);
+    rmSync(dir, { recursive: true });
+    expect(hits()).toEqual([]);
+  });
+
+  test("a copy of a skill's folder kept in a folder of his own is not taken for the skill's (real-use round 16)", async () => {
+    const lib = await tempLibrary();
+    await setNotes(lib, { skill: "learning" }, "The live note.\n");
+    const live = join(paths.skillNotes(lib), "workshop-learning");
+    renameSync(join(paths.skillNotes(lib), "learning"), live);
+    mkdirSync(join(paths.skillNotes(lib), "Archive"));
+    cpSync(live, join(paths.skillNotes(lib), "Archive", "learning-old"), { recursive: true });
+    writeFileSync(join(paths.skillNotes(lib), "Archive", "learning-old", "notes.md"), "An old copy.\n");
+    expect(getNotes(lib, { skill: "learning" }).text).toBe("The live note.\n");
+  });
+
+  test("a source whose folder he renamed and then copied still opens, as the one the lists show (real-use round 16)", async () => {
+    const lib = await tempLibrary();
+    const { item } = await addSnippet(lib, { text: "Retrieval practice beats rereading.", skills: ["learning"] });
+    const renamed = join(dirname(item.dir), "retrieval-workshop");
+    renameSync(item.dir, renamed);
+    cpSync(renamed, join(dirname(item.dir), "Backup-retrieval"), { recursive: true });
+    expect(listItems(lib).filter((i) => i.meta.id === item.meta.id).length).toBe(1);
+    expect(findItem(lib, item.meta.id).dir).toBe(listItems(lib).find((i) => i.meta.id === item.meta.id)!.dir);
+  });
+
   test("a source folder renamed in Finder stays in the index, with its notes and the importance its exercises are scheduled by (F561)", async () => {
     const lib = await tempLibrary();
     const { item } = await addSnippet(lib, { text: "Retrieval practice beats rereading.", skills: ["learning"] });

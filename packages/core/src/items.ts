@@ -326,6 +326,8 @@ export function findItem(lib: Library, ref: string): Item {
   // A folder renamed in Finder no longer ends in its id, but its doc.md still names it.
   const renamed = readable(folders.filter((d) => !ID_END.test(d) && existsSync(join(d, "doc.md"))), readItemDir).filter((i) => i.meta.id === key || i.meta.id.startsWith(key) || i.meta.id.endsWith(key));
   if (renamed.length === 1) return renamed[0]!;
+  // A renamed folder he then copied: one source, the one the lists show (real-use round 16, as F176).
+  if (renamed.length > 1 && new Set(renamed.map((i) => i.meta.id)).size === 1) return oncePerId(renamed)[0]!;
   if (renamed.length > 1) throw new Error(`"${ref}" matches ${renamed.length} items; use more of the id`);
   throw new Error(`no item matches "${ref}"`);
 }

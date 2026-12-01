@@ -454,10 +454,14 @@ function DocTable({ children }: { children?: ReactNode }) {
     const cell = at.current;
     if (!cell || !table.current?.contains(cell)) return [];
     const i = cell.cellIndex;
-    const make: MenuAction[] = ctx && i > 0 && cellText(cell) ? [{ id: "exercise", label: "Make an exercise of this cell", divider: true, run: () => void exercise(cell) }] : [];
+    // The row's first cell is the question's half: a row with none (a grouped table's continued rows) has no
+    // exercise to offer, only the cover (real-use round 16: "missing --row").
+    const named = !!cellText((cell.parentElement as HTMLTableRowElement).cells[0]);
+    const cover: MenuAction[] = ctx && i > 0 && cellText(cell) ? [{ id: "column", label: "Cover this column", run: () => toggle(i) }] : [];
+    const make: MenuAction[] = cover.length && named ? [{ id: "exercise", label: "Make an exercise of this cell", divider: true, run: () => void exercise(cell) }] : [];
     // A cell he has not covered offers the same exercise, with no words selected (native-menu.ts): covering the
     // column first was a step nobody found (real-use round 12). Selected words keep the Mac's own menu (D83).
-    if (!cell.classList.contains("covered")) return make.length ? [{ id: "column", label: "Cover this column", run: () => toggle(i) }, ...make] : [];
+    if (!cell.classList.contains("covered")) return [...cover, ...make];
     return [
       { id: "show", label: "Show", run: () => show(cell) },
       { id: "column", label: "Show this column", run: () => toggle(i) },
@@ -467,12 +471,15 @@ function DocTable({ children }: { children?: ReactNode }) {
   const cols = useMemo(() => ({ covered, toggle }), [covered, toggle]);
   return (
     <ColumnsCtx.Provider value={cols}>
-      <WithMenu actions={actions}>
+      <WithMenu actions={actions} hold>
         <table
           ref={table}
           // His library's source, whose cells make exercises: their right-click is ours (native-menu.ts).
           data-cells={ctx ? "" : undefined}
-          onContextMenuCapture={(e) => (at.current = (e.target as Element).closest("td"))}
+          // A phone's hold on a covered cell opens the menu from the table itself (Menu.tsx), so the cell is the
+          // one the finger went down on (real-use round 16: the held menu was empty).
+          onTouchStartCapture={(e) => (at.current = (e.target as Element).closest("td"))}
+          onContextMenuCapture={(e) => (at.current = (e.target as Element).closest("td") ?? (e.isTrusted ? null : at.current))}
           onClick={(e) => {
             const td = coveredAt(e);
             if (td) show(td);
