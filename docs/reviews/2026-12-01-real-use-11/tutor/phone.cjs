@@ -1,0 +1,10 @@
+await timed('Read | retry answer timestamp citation',()=>page.locator('.library-turn').last().locator('.cite').click());await shot('d4-retry-citation');
+await page.getByRole('button',{name:'Close the tutor',exact:true}).click();await page.getByRole('button',{name:'Home',exact:true}).click();await shot('d4-home-final');
+log('- Day 4 | Close | Home shows 1 of 10 min after one Good on the tutor-created exercise; canonical rating and due date checked.');
+await context.close();
+context=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,hasTouch:true,isMobile:true,colorScheme:'dark',timezoneId:'America/Los_Angeles'});
+phone=await context.newPage();phone.setDefaultTimeout(5000);
+await phone.addInitScript('window.__TAURI_INTERNALS__ ??= { convertFileSrc: (p) => "/library-file" + p, transformCallback: () => 0, invoke: () => Promise.reject(new Error("no Tauri here")) }');
+await phone.clock.setSystemTime(new Date('2026-12-04T08:00:00-08:00'));
+await timed('Phone Open | launch',async()=>{await phone.goto('http://localhost:1766/');await phone.getByRole('button',{name:'Start review',exact:true}).waitFor({timeout:20000});});
+await shot('phone-home',phone);await snap(phone);

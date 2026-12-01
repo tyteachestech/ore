@@ -1,0 +1,18 @@
+const target='Precision and recall',id='mx7qr01q-1';
+await page.getByRole('button',{name:/^Chats/}).click();
+await page.getByRole('option',{name:target,exact:true}).waitFor();
+await page.getByRole('option',{name:target,exact:true}).hover();
+await page.evaluate(()=>window.__ORE_SLOW={chat:1500});
+const s=performance.now();
+await page.getByRole('button',{name:`Delete “${target}”`,exact:true}).click();
+await page.keyboard.press('Escape');
+const focused=await page.evaluate(()=>({tag:document.activeElement.tagName,label:document.activeElement.getAttribute('aria-label')}));
+await page.keyboard.press('Meta+z');const undoMs=Math.round(performance.now()-s);
+await page.getByText('Chat deleted',{exact:true}).waitFor({timeout:10000});
+await page.waitForTimeout(200);
+const exists=fs.existsSync(process.cwd()+'/codex-out/libs/tutor/chats/'+id+'.json');
+console.log({target,undoMs,focused,exists});
+log(`- Day 4 | Read / organise chats | Delete ${target}, Esc and Command-Z at ${undoMs} ms (chat response delayed 1500 ms). File exists after delete settled: ${exists}; focus ${JSON.stringify(focused)}.`);
+await shot('d4-delete-fast-undo');
+console.log((await page.locator('body').innerText()).slice(-600));
+await page.evaluate(()=>window.__ORE_SLOW={});
