@@ -1,0 +1,756 @@
+[
+  {
+    "id": "01M90WRRHRTCX9TVDPASPB11PV",
+    "title": "Building makemore Part 2: MLP",
+    "type": "youtube",
+    "author": "Andrej Karpathy",
+    "published": "2022-09-12",
+    "status": "done",
+    "headings": {
+      "count": 20,
+      "first": [
+        "### intro",
+        "### Bengio et al. 2003 (MLP language model) paper walkthrough",
+        "### (re-)building our training dataset"
+      ],
+      "last": [
+        "### sampling from the model",
+        "### google collab (new!!) notebook advertisement",
+        "## From the description"
+      ]
+    },
+    "images": [],
+    "tables": 0,
+    "code_fences": 0,
+    "stamps": {
+      "count": 138,
+      "first": "[00:00]",
+      "last": "[75:34]"
+    },
+    "originals": [
+      "source.vtt"
+    ],
+    "chars": 72223,
+    "start": "### intro\n\n[00:00] Hi everyone. Today we are continuing our implementation of makemore. Now in the l",
+    "end": "nclusion  \n01:13:24 sampling from the model  \n01:14:55 google collab (new!!) notebook advertisement\n"
+  },
+  {
+    "id": "01M90WRVQZ5Z0RKJV2A3XSTRQ2",
+    "title": "Building makemore Part 3: Activations & Gradients, BatchNorm",
+    "type": "youtube",
+    "author": "Andrej Karpathy",
+    "published": "2022-10-04",
+    "status": "done",
+    "headings": {
+      "count": 18,
+      "first": [
+        "### intro",
+        "### starter code",
+        "### fixing the initial loss"
+      ],
+      "last": [
+        "### bringing back batchnorm, looking at the visualizations",
+        "### summary of the lecture for real this time",
+        "## From the description"
+      ]
+    },
+    "images": [],
+    "tables": 0,
+    "code_fences": 0,
+    "stamps": {
+      "count": 125,
+      "first": "[00:00]",
+      "last": "[115:39]"
+    },
+    "originals": [
+      "source.vtt"
+    ],
+    "chars": 117844,
+    "start": "### intro\n\n[00:00] hi everyone today we are continuing our implementation of make more now in the la",
+    "end": " back batchnorm, looking at the visualizations  \n01:51:34 summary of the lecture for real this time\n"
+  },
+  {
+    "id": "01M90WRZ2H1TPZB2GRRZY1N4K0",
+    "title": "Building makemore Part 4: Becoming a Backprop Ninja",
+    "type": "youtube",
+    "author": "Andrej Karpathy",
+    "published": "2022-10-11",
+    "status": "done",
+    "headings": [
+      "### intro: why you should care & fun history",
+      "### starter code",
+      "### exercise 1: backproping the atomic compute graph",
+      "### brief digression: bessel’s correction in batchnorm",
+      "### exercise 2: cross entropy loss backward pass",
+      "### exercise 3: batch norm layer backward pass",
+      "### exercise 4: putting it all together",
+      "### outro",
+      "## From the description"
+    ],
+    "images": [],
+    "tables": 0,
+    "code_fences": 0,
+    "stamps": {
+      "count": 119,
+      "first": "[00:00]",
+      "last": "[114:25]"
+    },
+    "originals": [
+      "source.vtt"
+    ],
+    "chars": 109818,
+    "start": "### intro: why you should care & fun history\n\n[00:00] hi everyone so today we are once again continu",
+    "end": "e 3: batch norm layer backward pass  \n01:50:02 exercise 4: putting it all together  \n01:54:24 outro\n"
+  },
+  {
+    "id": "01M90WS25XQ5H5TP8W71CRQGNM",
+    "title": "Building makemore Part 5: Building a WaveNet",
+    "type": "youtube",
+    "author": "Andrej Karpathy",
+    "published": "2022-11-21",
+    "status": "done",
+    "headings": {
+      "count": 19,
+      "first": [
+        "### intro",
+        "### starter code walkthrough",
+        "### let’s fix the learning rate plot"
+      ],
+      "last": [
+        "### going forward",
+        "### improve on my loss! how far can we improve a WaveNet on this data?",
+        "## From the description"
+      ]
+    },
+    "images": [],
+    "tables": 0,
+    "code_fences": 0,
+    "stamps": {
+      "count": 65,
+      "first": "[00:00]",
+      "last": "[55:27]"
+    },
+    "originals": [
+      "source.vtt"
+    ],
+    "chars": 57951,
+    "start": "### intro\n\n[00:00] hi everyone today we are continuing our implementation of make more our favorite ",
+    "end": "0:54:17 going forward  \n00:55:26 improve on my loss! how far can we improve a WaveNet on this data?\n"
+  },
+  {
+    "id": "01M93EYKHJE1BZJGARSNW98M0G",
+    "title": "Chaptered Audio Learning",
+    "type": "article",
+    "author": "Ore Fixture Author",
+    "published": null,
+    "status": "done",
+    "headings": [
+      "### Recall chapter",
+      "### Spacing chapter"
+    ],
+    "images": [],
+    "tables": 0,
+    "code_fences": 0,
+    "stamps": {
+      "count": 2,
+      "first": "[00:00]",
+      "last": "[00:04]"
+    },
+    "originals": [
+      "source.mp3",
+      "transcript.vtt"
+    ],
+    "chars": 247,
+    "start": "### Recall chapter\n\n[00:00] Retrieval practice strengthens memory. Close your book and explain what ",
+    "end": "hasing practice across general names helps you remember, this is the end of the learning recording.\n"
+  },
+  {
+    "id": "01M98KVBZXHXMDDRMQRG2VQ9KP",
+    "title": "Cooling, measured",
+    "type": "article",
+    "author": null,
+    "published": null,
+    "status": "done",
+    "headings": [
+      "# Cooling, measured",
+      "## What the table says"
+    ],
+    "images": [],
+    "tables": 3,
+    "code_fences": 6,
+    "stamps": {
+      "count": 0
+    },
+    "originals": [
+      "source.ipynb"
+    ],
+    "chars": 483,
+    "start": "# Cooling, measured\nA cup cools as $$T = T_0 e^{-kt}$$, where $$k$$ is the rate.\n\nA mug costs $5 and",
+    "end": "<IPython.core.display.HTML object>\n```\n\n## What the table says\nSix minutes took twenty-one degrees.\n"
+  },
+  {
+    "id": "01M961ECZ06CEPHQBV61PH7EXG",
+    "title": "'Learning' part 1 - Sleep for success",
+    "type": "article",
+    "author": null,
+    "published": "2016-05-05",
+    "status": "done",
+    "headings": [],
+    "images": [],
+    "tables": 0,
+    "code_fences": 0,
+    "stamps": {
+      "count": 17,
+      "first": "[00:00]",
+      "last": "[08:48]"
+    },
+    "originals": [
+      "source.mp3",
+      "transcript.vtt"
+    ],
+    "chars": 10501,
+    "start": "[00:00] The Oxford Sparks podcast. Episode 11. Learning. Part one. There's a stereotape of teenagers",
+    "end": "ersity of Oxford by Steve Pritchard. For more fascinating science, visit www.oxfordsparks.ox.ac.uk.\n"
+  },
+  {
+    "id": "01M90WS5DSQTRPS2D8FAQBENWQ",
+    "title": "Let's build GPT: from scratch, in code, spelled out.",
+    "type": "youtube",
+    "author": "Andrej Karpathy",
+    "published": "2023-01-17",
+    "status": "done",
+    "headings": {
+      "count": 31,
+      "first": [
+        "### intro: ChatGPT, Transformers, nanoGPT, Shakespeare",
+        "### reading and exploring the data",
+        "### tokenization, train/val split"
+      ],
+      "last": [
+        "### back to ChatGPT, GPT-3, pretraining vs. finetuning, RLHF",
+        "### conclusions",
+        "## From the description"
+      ]
+    },
+    "images": [],
+    "tables": 0,
+    "code_fences": 0,
+    "stamps": {
+      "count": 127,
+      "first": "[00:00]",
+      "last": "[115:33]"
+    },
+    "originals": [
+      "source.vtt"
+    ],
+    "chars": 116695,
+    "start": "### intro: ChatGPT, Transformers, nanoGPT, Shakespeare\n\n[00:00] hi everyone so by now you have proba",
+    "end": " not \"past\". Sorry! :)  \n01:20:05 Oops I should be using the head_size for the normalization, not C\n"
+  },
+  {
+    "id": "01M90WSBGMM77AF6VJ25Y0A8BV",
+    "title": "Let's build the GPT Tokenizer",
+    "type": "youtube",
+    "author": "Andrej Karpathy",
+    "published": "2024-02-20",
+    "status": "done",
+    "headings": {
+      "count": 25,
+      "first": [
+        "### intro: Tokenization, GPT-2 paper, tokenization-related issues",
+        "### tokenization by example in a Web UI (tiktokenizer)",
+        "### strings in Python, Unicode code points"
+      ],
+      "last": [
+        "### revisiting and explaining the quirks of LLM tokenization",
+        "### final recommendations",
+        "## From the description"
+      ]
+    },
+    "images": [],
+    "tables": 0,
+    "code_fences": 0,
+    "stamps": {
+      "count": 143,
+      "first": "[00:00]",
+      "last": "[133:24]"
+    },
+    "originals": [
+      "source.vtt"
+    ],
+    "chars": 133091,
+    "start": "### intro: Tokenization, GPT-2 paper, tokenization-related issues\n\n[00:00] hi everyone so in this vi",
+    "end": "://github.com/openai/tiktoken  \n- sentencepiece from Google https://github.com/google/sentencepiece\n"
+  },
+  {
+    "id": "01M90WSEMHPHQYH330CBEQK07J",
+    "title": "Let's reproduce GPT-2 (124M)",
+    "type": "youtube",
+    "author": "Andrej Karpathy",
+    "published": "2024-06-09",
+    "status": "done",
+    "headings": {
+      "count": 32,
+      "first": [
+        "### intro: Let’s reproduce GPT-2 (124M)",
+        "### exploring the GPT-2 (124M) OpenAI checkpoint",
+        "### SECTION 1: implementing the GPT-2 nn.Module"
+      ],
+      "last": [
+        "### shoutout to llm.c, equivalent but faster code in raw C/CUDA",
+        "### summary, phew, build-nanogpt github repo",
+        "## From the description"
+      ]
+    },
+    "images": [],
+    "tables": 0,
+    "code_fences": 0,
+    "stamps": {
+      "count": 252,
+      "first": "[00:00]",
+      "last": "[240:41]"
+    },
+    "originals": [
+      "source.vtt"
+    ],
+    "chars": 230598,
+    "start": "### intro: Let’s reproduce GPT-2 (124M)\n\n[00:00] hi everyone so today we are going to be continuing ",
+    "end": "Totally optional and only use if rich. All revenue goes to to supporting my work in AI + Education.\n"
+  },
+  {
+    "id": "01M93F2MFKE992NEPZYRQ3SDFY",
+    "title": "Memory models",
+    "type": "markdown",
+    "author": null,
+    "published": null,
+    "status": "reading",
+    "headings": [
+      "# Memory models"
+    ],
+    "images": [],
+    "tables": 0,
+    "code_fences": 2,
+    "stamps": {
+      "count": 0
+    },
+    "originals": [
+      "source.md"
+    ],
+    "chars": 428,
+    "start": "# Memory models\n\nRetention is $$R(t)=e^{-t/S}$$, where $$S$$ is stability and $$t$$ is the time sinc",
+    "end": "\n```\n\nPut it on your path with `$HOME/bin:$PATH`, and run echo $A and $B.\n\nThis line ends the note.\n"
+  },
+  {
+    "id": "01M8S5FY1W3EW8K8CDK1B7JWF8",
+    "title": "Retrieval notebook",
+    "type": "markdown",
+    "author": null,
+    "published": null,
+    "status": "done",
+    "headings": [
+      "# Retrieval notebook",
+      "## A short practice"
+    ],
+    "images": [],
+    "tables": 1,
+    "code_fences": 2,
+    "stamps": {
+      "count": 0
+    },
+    "originals": [
+      "source.md"
+    ],
+    "chars": 356,
+    "start": "# Retrieval notebook\n\n## A short practice\n\nRetrieval practice means trying to recall before looking ",
+    "end": "etention is $$R(t)=e^{-t/S}$$.\n\n```python\nprint(\"recall, then check\")\n```\n\nEnd of my practice note.\n"
+  },
+  {
+    "id": "01M8VQQYTSEDWM1QSJ2YGRA91N",
+    "title": "Retrieval practice",
+    "type": "pdf",
+    "author": null,
+    "published": null,
+    "status": "done",
+    "headings": [
+      "### Retrieval practice",
+      "### Spacing",
+      "### Interleaving"
+    ],
+    "images": [],
+    "tables": 1,
+    "code_fences": 0,
+    "stamps": {
+      "count": 0
+    },
+    "originals": [
+      "source.pdf"
+    ],
+    "chars": 733,
+    "start": "<!-- page 1 -->\n\n### Retrieval practice\n\nTesting yourself beats rereading because each retrieval str",
+    "end": "3 |\n\n### Interleaving\n\nMix problem types so you practise choosing the method, not only applying it.\n"
+  },
+  {
+    "id": "01M8YA4M960PGE1QWAAVCBBZ4P",
+    "title": "Signs and Lines",
+    "type": "epub",
+    "author": "Ore Fixtures",
+    "published": null,
+    "status": "done",
+    "headings": [
+      "# Signs",
+      "## Scene one"
+    ],
+    "images": [
+      "![up](assets/b858aa98ca55800b.png)"
+    ],
+    "tables": 1,
+    "code_fences": 0,
+    "stamps": {
+      "count": 0
+    },
+    "originals": [
+      "source.epub"
+    ],
+    "chars": 239,
+    "start": "<!-- chapter 1 -->\n\n# Signs\n\n| Metric | Trend |\n| --- | --- |\n| Visits | ![up](assets/b858aa98ca5580",
+    "end": "he gate tonight?  \nThe wind, my lord, and I.  \nThen bar it well,  \nand sleep beside it.\n\nExit both.\n"
+  },
+  {
+    "id": "01M8YA9J8PN1JJWKW57X5W34WT",
+    "title": "Small retrieval habits",
+    "type": "markdown",
+    "author": "Ore Importer",
+    "published": "2026-10-01",
+    "status": "done",
+    "headings": [
+      "# Small retrieval habits",
+      "## First recall",
+      "## Then return"
+    ],
+    "images": [],
+    "tables": 0,
+    "code_fences": 2,
+    "stamps": {
+      "count": 0
+    },
+    "originals": [
+      "source.md"
+    ],
+    "chars": 262,
+    "start": "# Small retrieval habits\n\n## First recall\nClose the lesson and write what you remember before checki",
+    "end": " takes some effort.\n\n```js\nconst habit = 'recall first';\n```\n\nThat is the end of this dropped note.\n"
+  },
+  {
+    "id": "01M961GAS3E9ZS251KES1YBY8K",
+    "title": "Spacing and recall",
+    "type": "pdf",
+    "author": "A. Reader",
+    "published": null,
+    "status": "reading",
+    "headings": [
+      "## Spacing and recall"
+    ],
+    "images": [],
+    "tables": 1,
+    "code_fences": 0,
+    "stamps": {
+      "count": 0
+    },
+    "originals": [
+      "source.pdf"
+    ],
+    "chars": 674,
+    "start": "<!-- page 1 -->\n\n## Spacing and recall\n\nLearners who spread their reviews out remembered more a mont",
+    "end": "dot(1+\\alpha)\n$$\n\nEach successful review raises S, so the next gap can be longer than the last one.\n"
+  },
+  {
+    "id": "01M90WS8GE1AXNWF862JGC0V2B",
+    "title": "State of GPT | BRK216HFS",
+    "type": "youtube",
+    "author": "Microsoft Developer",
+    "published": "2023-05-25",
+    "status": "done",
+    "headings": {
+      "count": 13,
+      "first": [
+        "### Intro",
+        "### GPT Assistant training pipeline",
+        "### Data collection"
+      ],
+      "last": [
+        "### Tool use / Plugins",
+        "### Default recommendations",
+        "## From the description"
+      ]
+    },
+    "images": [],
+    "tables": 0,
+    "code_fences": 0,
+    "stamps": {
+      "count": 79,
+      "first": "[00:00]",
+      "last": "[41:20]"
+    },
+    "originals": [
+      "source.vtt"
+    ],
+    "chars": 44959,
+    "start": "### Intro\n\n[00:00] [MUSIC] ANNOUNCER: Please welcome AI researcher and founding member of OpenAI, An",
+    "end": " about Microsoft Build at https://build.microsoft.com \n  \nBRK216HFS | English (US) | AI\n  \n#MSBuild\n"
+  },
+  {
+    "id": "01M90WPM1QXAQB7DTR3N62HN1P",
+    "title": "The first 20 hours -- how to learn anything | Josh Kaufman | TEDxCSU",
+    "type": "youtube",
+    "author": "TEDx Talks",
+    "published": "2013-03-14",
+    "status": "done",
+    "headings": {
+      "count": 13,
+      "first": [
+        "### Introduction",
+        "### The 10000 hour rule",
+        "### The learning curve"
+      ],
+      "last": [
+        "### Gangnam Style",
+        "### Conclusion",
+        "## From the description"
+      ]
+    },
+    "images": [],
+    "tables": 0,
+    "code_fences": 0,
+    "stamps": {
+      "count": 38,
+      "first": "[00:00]",
+      "last": "[18:55]"
+    },
+    "originals": [
+      "source.vtt"
+    ],
+    "chars": 16532,
+    "start": "### Introduction\n\n[00:00] Transcriber: Gustavo Rocha Reviewer: Marssi Draw Hi everyone. Two year ago",
+    "end": "rogram, but individual TEDx events are self-organized.* (*Subject to certain rules and regulations)\n"
+  },
+  {
+    "id": "01M90WRNEJ5NXHK00YYA9FR0R1",
+    "title": "The spelled-out intro to language modeling: building makemore",
+    "type": "youtube",
+    "author": "Andrej Karpathy",
+    "published": "2022-09-07",
+    "status": "done",
+    "headings": {
+      "count": 25,
+      "first": [
+        "### intro",
+        "### reading and exploring the dataset",
+        "### exploring the bigrams in the dataset"
+      ],
+      "last": [
+        "### sampling from the neural net",
+        "### conclusion",
+        "## From the description"
+      ]
+    },
+    "images": [],
+    "tables": 0,
+    "code_fences": 0,
+    "stamps": {
+      "count": 208,
+      "first": "[00:00]",
+      "last": "[117:35]"
+    },
+    "originals": [
+      "source.vtt"
+    ],
+    "chars": 109978,
+    "start": "### intro\n\n[00:00] Hi everyone. Hope you're well. And uh next up what I'd like to do is I'd like to ",
+    "end": "odel smoothing as regularization loss  \n01:54:31 sampling from the neural net  \n01:56:16 conclusion\n"
+  },
+  {
+    "id": "01M90WRJBE8KG3Z1K1G46FTAMS",
+    "title": "The spelled-out intro to neural networks and backpropagation: building micrograd",
+    "type": "youtube",
+    "author": "Andrej Karpathy",
+    "published": "2022-08-16",
+    "status": "done",
+    "headings": {
+      "count": 23,
+      "first": [
+        "### intro",
+        "### micrograd overview",
+        "### derivative of a simple function with one input"
+      ],
+      "last": [
+        "### conclusion",
+        "### outtakes :)",
+        "## From the description"
+      ]
+    },
+    "images": [],
+    "tables": 0,
+    "code_fences": 0,
+    "stamps": {
+      "count": 155,
+      "first": "[00:00]",
+      "last": "[145:22]"
+    },
+    "originals": [
+      "source.vtt"
+    ],
+    "chars": 128028,
+    "start": "### intro\n\n[00:00] hello my name is andre and i've been training deep neural networks for a bit more",
+    "end": "ing into PyTorch, finding their backward pass for tanh  \n02:24:39 conclusion  \n02:25:20 outtakes :)\n"
+  },
+  {
+    "id": "01M8VQSYBTXJ559P4GKV13W6ED",
+    "title": "The testing effect",
+    "type": "pdf",
+    "author": null,
+    "published": null,
+    "status": "done",
+    "headings": [
+      "### The testing effect"
+    ],
+    "images": [],
+    "tables": 0,
+    "code_fences": 0,
+    "stamps": {
+      "count": 0
+    },
+    "originals": [
+      "source.pdf"
+    ],
+    "chars": 139,
+    "start": "<!-- page 1 -->\n\n### The testing effect\n\nRetrieving a memory makes it stronger than reading it again",
+    "end": "\n\nRetrieving a memory makes it stronger than reading it again. Quiz yourself before you feel ready.\n"
+  },
+  {
+    "id": "01M8YA6BCPVQQ3E9ND4BBJM9EZ",
+    "title": "The testing effect",
+    "type": "article",
+    "author": null,
+    "published": null,
+    "status": "done",
+    "headings": [],
+    "images": [
+      "![](assets/7f82852cfe75e6db.png)"
+    ],
+    "tables": 0,
+    "code_fences": 0,
+    "stamps": {
+      "count": 0
+    },
+    "originals": [
+      "source.png"
+    ],
+    "chars": 152,
+    "start": "![](assets/7f82852cfe75e6db.png)\n\nThe testing effect\n\nRetrieving a memory makes it stronger than rea",
+    "end": "\n\nRetrieving a memory makes it stronger than reading it again. Quiz yourself before you feel ready.\n"
+  },
+  {
+    "id": "01M8VQS7WN9CBAWEW0J4AHCNYB",
+    "title": "Two ways to practise",
+    "type": "pdf",
+    "author": "Ore Importer",
+    "published": null,
+    "status": "done",
+    "headings": [
+      "### Recall before checking",
+      "### Space the next attempt"
+    ],
+    "images": [],
+    "tables": 0,
+    "code_fences": 0,
+    "stamps": {
+      "count": 0
+    },
+    "originals": [
+      "source.pdf"
+    ],
+    "chars": 213,
+    "start": "<!-- page 1 -->\n\n### Recall before checking\n\nClose the book and explain the idea. Then compare with ",
+    "end": "\n\n<!-- page 2 -->\n\n### Space the next attempt\n\nReturn on another day. A gap makes recall effortful.\n"
+  },
+  {
+    "id": "01M98KVAXMNG2MG92JMZS5MT5N",
+    "title": "Watching a seed sprout",
+    "type": "article",
+    "author": null,
+    "published": null,
+    "status": "done",
+    "headings": [],
+    "images": [
+      "![The bean jar on day three](assets/7f82852cfe75e6db.png)"
+    ],
+    "tables": 0,
+    "code_fences": 0,
+    "stamps": {
+      "count": 0
+    },
+    "originals": [
+      "source.html"
+    ],
+    "chars": 668,
+    "start": "We planted a bean in a glass jar lined with wet paper, so the root could be seen from the first day.",
+    "end": " the root and the shoot grew, and what that says about where a young plant spends its first energy.\n"
+  },
+  {
+    "id": "01M8YA86ZZWC59QFJYE7134WDW",
+    "title": "Weekend practice",
+    "type": "markdown",
+    "author": null,
+    "published": null,
+    "status": "reading",
+    "headings": [
+      "# Weekend practice"
+    ],
+    "images": [],
+    "tables": 0,
+    "code_fences": 0,
+    "stamps": {
+      "count": 0
+    },
+    "originals": [
+      "source.md"
+    ],
+    "chars": 68,
+    "start": "# Weekend practice\n\nRecall a definition before checking the source.\n",
+    "end": "# Weekend practice\n\nRecall a definition before checking the source.\n"
+  },
+  {
+    "id": "01M8S5DJBA8H623S83D441TYJF",
+    "title": "Why is DNS still hard to learn?",
+    "type": "article",
+    "author": "Julia Evans",
+    "published": "2023-07-28T09:40:04",
+    "status": "done",
+    "headings": [
+      "### it’s not because DNS is super hard",
+      "### a lot of the system is hidden",
+      "### dealing with hidden systems",
+      "### Extended DNS Errors seem cool",
+      "### confusing tools",
+      "### dealing with confusing tools",
+      "### dig +yaml",
+      "### weird gotchas",
+      "### dealing with weird gotchas",
+      "### infrequent exposure",
+      "### it’s hard to experiment with",
+      "### that’s all for now"
+    ],
+    "images": [],
+    "tables": 0,
+    "code_fences": 8,
+    "stamps": {
+      "count": 0
+    },
+    "originals": [
+      "source.html"
+    ],
+    "chars": 13593,
+    "start": "I write a lot about technologies that I found hard to learn about. A while back my friend Sumana ask",
+    "end": "o hear other thoughts about what makes DNS (or your favourite mysterious technology) hard to learn.\n"
+  }
+]

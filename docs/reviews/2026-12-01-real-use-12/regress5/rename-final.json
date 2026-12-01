@@ -1,0 +1,22 @@
+[
+  {
+    "before": 40,
+    "after": 60,
+    "next": "rename-final-1",
+    "shown": "rename-final-1",
+    "labels": [
+      "Diagram rename-final-1, click to edit"
+    ],
+    "oldExists": false
+  },
+  {
+    "before": 60,
+    "after": 80,
+    "next": "rename-final-2",
+    "shown": "rename-final-2",
+    "labels": [
+      "Diagram rename-final-2, click to edit"
+    ],
+    "oldExists": false
+  }
+]

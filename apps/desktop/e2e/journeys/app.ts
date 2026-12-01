@@ -246,6 +246,33 @@ journey("⌘K is the same whatever row is selected: it follows what is open, nev
   await page.keyboard.press("Escape");
 });
 
+journey("⌘K on an archived source offers Restore source, found by its name, and it restores it (real-use round 12)", async (page) => {
+  const id = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === AGENTS)!.id;
+  const archived = async () => ((await ore("ls", "--archived")) as { id: string }[]).some((i) => i.id === id);
+  await openSource(page, AGENTS);
+  await page.keyboard.press("Meta+k");
+  await page.locator("[cmdk-input]").fill("archive source");
+  await page.locator("[cmdk-item]", { hasText: "Archive source" }).first().waitFor();
+  await page.keyboard.press("Enter");
+  await until("the source is archived", archived, 6000);
+  try {
+    await page.getByRole("button", { name: /^All sources/ }).click();
+    await page.getByRole("tab", { name: "Archived" }).click();
+    await page.locator(".row").filter({ hasText: AGENTS }).first().click();
+    await page.locator(".doc-head").filter({ hasText: AGENTS }).waitFor();
+    await page.keyboard.press("Meta+k");
+    await page.locator("[cmdk-input]").fill("restore");
+    await page.locator("[cmdk-item]", { hasText: "Restore source" }).first().waitFor({ timeout: 4000 });
+    if (await page.locator("[cmdk-item]", { hasText: "Archive source" }).count()) throw new Error("an archived source is still offered Archive source");
+    await page.keyboard.press("Enter");
+    await until("Restore source restored it", async () => !(await archived()), 6000);
+  } finally {
+    if (await archived()) await ore("restore", id).catch(() => {});
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+  }
+});
+
 journey("⌘K: Esc clears what was typed first, then closes", async (page) => {
   await page.keyboard.press("Meta+k");
   const input = page.locator("[cmdk-input]");

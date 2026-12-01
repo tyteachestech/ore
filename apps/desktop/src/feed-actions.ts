@@ -86,6 +86,33 @@ export function muteFeedWord(feed: { url: string; title: string }, word: string,
   });
 }
 
+/** Keeps a read of the Feed from drawing over a mark made while it was out (read, Later): a read set off by closing
+ *  a post answered after "Remove from Later" was shown and put the post back for good (real-use round 13, a row in findings.md).
+ *  A mark tells it when it is shown (`marked`) and written (`run`); `read` waits for the writes, asks, and asks
+ *  again if a mark came meanwhile, so what it gives back is never older than what is on screen. */
+export function feedReads() {
+  let stamp = 0;
+  let writes: Promise<unknown> = Promise.resolve();
+  return {
+    marked: () => void stamp++,
+    run: <A extends unknown[], R>(run: (...args: A) => Promise<R>) => (...args: A): Promise<R> => {
+      stamp++;
+      const p = run(...args);
+      writes = Promise.allSettled([writes, p]);
+      return p;
+    },
+    /** `again`: asked a second time, where a plain read does (a check of the sites is made once). */
+    read: async <T,>(fetch: (again: boolean) => Promise<T>): Promise<T> => {
+      for (let again = false; ; again = true) {
+        await writes;
+        const at = stamp;
+        const d = await fetch(again);
+        if (stamp === at) return d;
+      }
+    },
+  };
+}
+
 // ---- The Feed's data and what it does, once for the Mac (`Feed.tsx`) and the iPhone (`phone/Feed.tsx`,
 // D387). A device keeps how he asks (keys, hover and right-click; swipes, long presses and sheets).
 

@@ -1,4 +1,4 @@
-import { isDrafting } from "./drafting";
+import { draftAgain, isDrafting } from "./drafting";
 import { rememberToday } from "./ReviewPick";
 import { waiting } from "./Home";
 import { newSession, rated, sfx, warm } from "./sfx";
@@ -503,7 +503,11 @@ export class ReviewSession<S> {
         // Left before rating anything while cards were waiting: just close, they stay due.
         if (this.queue?.length || this.canPractise || this.practising) return this.close();
         // Nothing came up (all caught up, or the picked skills have nothing due): say so, never just vanish.
-        this.screen.notify(nothingDue(this.before, pick, source, this.none));
+        // Finished, and still no exercise: drafting them failed or never ran, and the advice to mark and Finish is
+        // for a source that hasn't been (real-use round 12). It is offered here; the Mac drafts (D78.3).
+        const shown = source && this.none && !PHONE && !isDrafting(source) ? await run<{ title: string; status?: string } | null>("show", source).catch(() => null) : null;
+        if (source && shown?.status === "done") this.screen.notify(`“${shown.title}” is finished, but no exercises were drafted from it.`, "error", undefined, undefined, () => draftAgain(source, shown.title, run, this.screen.notify), true, "drafting");
+        else this.screen.notify(nothingDue(this.before, pick, source, this.none));
         return this.close();
       }
       // So is the dig a finished session may offer (D325): one skill, of the ones he reviewed; the Mac's mole reads it.
@@ -517,12 +521,29 @@ export class ReviewSession<S> {
       this.end = { session: receipt, today, before: this.before, dig: await dig };
       this.changed();
     } catch (e) {
-      this.screen.notify(errorText(e), "error");
+      // The end itself wasn't written: his ratings and minutes are, and Try again ends this same session, so it
+      // is not left open with no receipt (real-use round 13). Review still closes: he asked to leave.
+      if (s.open) this.endFailed(s, e);
+      else this.screen.notify(errorText(e), "error");
       this.close();
     } finally {
       this.ending = false;
       this.setBusy(false);
     }
+  }
+
+  private endFailed(s: { id: string; open: boolean }, e: unknown): void {
+    const { run } = this, { notify } = this.screen;
+    const again = (): void =>
+      void run("session", "end", s.id).then(
+        () => {
+          s.open = false;
+          notify("Session ended.", "info", undefined, undefined, undefined, false, "session-end");
+        },
+        (e) => say(e),
+      );
+    const say = (e: unknown) => void notify(`Your ratings are saved, but this session’s end wasn’t: ${errorText(e)}`, "error", undefined, undefined, again, true, "session-end");
+    say(e);
   }
 
   /** Records his rating and moves on. A second press while it saves does nothing; one that fails to save says

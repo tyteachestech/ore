@@ -1,0 +1,2 @@
+let audit=await phone.evaluate(()=>new Promise(ok=>{let r=indexedDB.open('ore-phone');r.onsuccess=()=>{let db=r.result;let q=db.transaction('files').objectStore('files').openCursor();let out={};q.onsuccess=()=>{let c=q.result;if(!c){db.close();return ok(out)}if(/\/reviews\/|\/sessions\/|\/skills.yaml$|pocket-practice\/notes/.test(c.key))out[c.key]=c.value;c.continue()}}}));
+fs.writeFileSync(out+'/d'+day+'-phone-audit.json',JSON.stringify(audit,null,2));console.log(audit);

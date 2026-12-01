@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { closeFeedPost, postDay, screenFeedsIo, feedGroups, markFeedLater, markFeedRead, moveFeed, muteFeedWord, shownPosts, unfollowFeed, type FeedData, type FeedInfo, type FeedPost } from "../src/feed-actions";
+import { closeFeedPost, feedReads, postDay, screenFeedsIo, feedGroups, markFeedLater, markFeedRead, moveFeed, muteFeedWord, shownPosts, unfollowFeed, type FeedData, type FeedInfo, type FeedPost } from "../src/feed-actions";
 import { History } from "../src/history";
 import type { Notify } from "../src/util";
 
@@ -338,4 +338,31 @@ test("a post's day counts calendar days, not 24-hour spans (F988)", () => {
   expect(postDay(at(29, 23), now.getTime())).toBe("Yesterday");
   expect(postDay(at(29, 9), now.getTime())).toBe("Yesterday");
   expect(postDay(at(28, 22), now.getTime())).not.toMatch(/Today|Yesterday/);
+});
+
+test("a read of the Feed that left before a mark never draws over it: it is asked again once the mark is written (real-use round 13)", async () => {
+  // The Later journey failed once in CI: a read set off by closing a post answered after "Remove from Later" was
+  // shown, and put the post back on Later for good.
+  const disk = { later: true };
+  const g = feedReads();
+  let land!: () => void;
+  const fetches: (() => void)[] = [];
+  const fetch = () => new Promise<{ later: boolean }>((r) => {
+    const seen = { ...disk };
+    fetches.push(() => r(seen));
+  });
+  const reading = g.read(fetch);
+  await tick();
+  // He takes it off Later while that read is out: shown at once, the write still on its way.
+  g.marked();
+  const write = g.run(() => new Promise<void>((r) => (land = () => ((disk.later = false), r()))))();
+  fetches[0]!();
+  await tick();
+  expect(fetches).toHaveLength(1);
+  land();
+  await write;
+  await tick();
+  expect(fetches).toHaveLength(2);
+  fetches[1]!();
+  expect(await reading).toEqual({ later: false });
 });

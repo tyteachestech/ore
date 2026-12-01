@@ -1,0 +1,113 @@
+{
+  "reviews": [
+    {
+      "ts": "2026-12-01T16:05:46.901Z",
+      "card": "01M8RV1YR1H5JW9X08E4B4Y9R3",
+      "rating": 3,
+      "elapsed_ms": 259,
+      "after": {
+        "due": "2026-12-07T16:05:46.901Z",
+        "stability": 8.02879957,
+        "difficulty": 9.08833067,
+        "elapsed_days": 8,
+        "scheduled_days": 6,
+        "reps": 9,
+        "lapses": 2,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-01T16:05:46.901Z"
+      }
+    },
+    {
+      "ts": "2026-12-02T16:00:39.399Z",
+      "card": "01M8RV1YR0RB2AJ9Y5VRS52FGP",
+      "rating": 3,
+      "elapsed_ms": 383,
+      "after": {
+        "due": "2026-12-18T16:00:39.399Z",
+        "stability": 21.41139201,
+        "difficulty": 2.11121424,
+        "elapsed_days": 7,
+        "scheduled_days": 16,
+        "reps": 2,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-02T16:00:39.399Z"
+      }
+    },
+    {
+      "ts": "2026-12-03T16:01:03.420Z",
+      "card": "01M8RV1YR1H5JW9X08E4B4Y9R5",
+      "rating": 3,
+      "elapsed_ms": 373,
+      "after": {
+        "due": "2026-12-11T16:01:03.420Z",
+        "stability": 10.96433194,
+        "difficulty": 2.11121424,
+        "elapsed_days": 2,
+        "scheduled_days": 8,
+        "reps": 2,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-03T16:01:03.420Z"
+      }
+    }
+  ],
+  "sessions": [
+    {
+      "type": "end",
+      "id": "01M8S5NR2CC57A0Q1TMSEQM7Q2",
+      "ts": "2026-12-01T16:05:46.997Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 1,
+      "cut": [],
+      "depth_days": 5,
+      "longest_days": 8,
+      "kept_skills": [
+        {
+          "skill": "learning",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "type": "end",
+      "id": "01M8VQS2NE7M9B42897RS7JWHG",
+      "ts": "2026-12-02T16:00:39.501Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 1,
+      "cut": [
+        "learning"
+      ],
+      "depth_days": 19,
+      "longest_days": 7,
+      "kept_skills": [
+        {
+          "skill": "learning",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "type": "end",
+      "id": "01M8YA6H1KXRXAKV1YEVKMN8M6",
+      "ts": "2026-12-03T16:01:03.593Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 0,
+      "cut": [],
+      "depth_days": 9,
+      "longest_days": 2,
+      "kept_skills": [
+        {
+          "skill": "ai",
+          "n": 1
+        }
+      ]
+    }
+  ]
+}

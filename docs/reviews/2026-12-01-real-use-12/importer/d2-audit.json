@@ -1,0 +1,32 @@
+[
+  {
+    "path": "items/2026/retrieval-notebook-01M8S5FY1W3EW8K8CDK1B7JWF8/doc.md",
+    "head": "\nid: 01M8S5FY1W3EW8K8CDK1B7JWF8\ntype: markdown\ntitle: Retrieval notebook\ncaptured_at: 2026-12-01T16:02:35.708Z\ntext_sha256: ed481b6ee69053b0f7c2f615df6783a32288ce927bc5e688b11513394b1f16c7\nstatus: done\nfinished_at: 2026-12-01T16:03:35.971Z\nopened_at: 2026-12-01T16:03:14.058Z\nskills: []\ntopics: []\n",
+    "chars": 661,
+    "body": "\n# Retrieval notebook\n\n## A short practice\n\nRetrieval practice means trying to recall before looking at the answer. Spacing distributes those attempts across days.\n\n| Method | Action |\n| --- | --- |\n| Retrieval | Recall first |\n| Spacing | Return later |\n\nRetention is $$R(t)=e^{-t/S}$$.\n\n```python\nprint(\"recall, then check\")\n```\n\nEnd of my practice note.\n"
+  },
+  {
+    "path": "items/2026/retrieval-practice-01M8VQQYTSEDWM1QSJ2YGRA91N/doc.md",
+    "head": "\nid: 01M8VQQYTSEDWM1QSJ2YGRA91N\ntype: pdf\ntitle: Retrieval practice\ncaptured_at: 2026-12-02T16:00:01.881Z\ntext_sha256: 41b800e1a1b9865d584fa0dbb1b2d30e19117959e998c4c375f8d07b9f36b7e0\nstatus: done\nfinished_at: 2026-12-02T16:00:43.366Z\nopened_at: 2026-12-02T16:00:02.747Z\nskills: []\ntopics: []\n",
+    "chars": 1033,
+    "body": "\n<!-- page 1 -->\n\n### Retrieval practice\n\nTesting yourself beats rereading because each retrieval strengthens the memory trace and shows what you have not learned yet. Testing yourself beats rereading because each retrieval strengthens the memory trace and shows what you have not learned yet. Testing yourself beats rereading because each retrieval strengthens the memory trace and shows what you have not learned yet.\n\n### Spacing\n\nSpace reviews out over days rather than cramming them into one"
+  },
+  {
+    "path": "items/2026/the-testing-effect-01M8VQSYBTXJ559P4GKV13W6ED/doc.md",
+    "head": "\nid: 01M8VQSYBTXJ559P4GKV13W6ED\ntype: pdf\ntitle: The testing effect\ncaptured_at: 2026-12-02T16:01:06.938Z\ntext_sha256: aa048a8c8e1ca38defaf106543a35530a7b0d59f05283b28f0ed373aa09c0bc4\nstatus: done\nfinished_at: 2026-12-02T16:01:32.633Z\nopened_at: 2026-12-02T16:01:07.658Z\nskills: []\ntopics: []\n",
+    "chars": 439,
+    "body": "\n<!-- page 1 -->\n\n### The testing effect\n\nRetrieving a memory makes it stronger than reading it again. Quiz yourself before you feel ready.\n"
+  },
+  {
+    "path": "items/2026/two-ways-to-practise-01M8VQS7WN9CBAWEW0J4AHCNYB/doc.md",
+    "head": "\nid: 01M8VQS7WN9CBAWEW0J4AHCNYB\ntype: pdf\ntitle: Two ways to practise\nauthor: Ore Importer\ncaptured_at: 2026-12-02T16:00:43.925Z\ntext_sha256: 6ef8b142fea8a3dc59207d442aad9454fb8a5ab17f66f0727a290941c58ab5d9\nstatus: done\nfinished_at: 2026-12-02T16:01:04.645Z\nopened_at: 2026-12-02T16:00:44.666Z\nskills: []\ntopics: []\n",
+    "chars": 536,
+    "body": "\n<!-- page 1 -->\n\n### Recall before checking\n\nClose the book and explain the idea. Then compare with the original.\n\n<!-- page 2 -->\n\n### Space the next attempt\n\nReturn on another day. A gap makes recall effortful.\n"
+  },
+  {
+    "path": "items/2026/why-is-dns-still-hard-to-learn-01M8S5DJBA8H623S83D441TYJF/doc.md",
+    "head": "\nid: 01M8S5DJBA8H623S83D441TYJF\ntype: article\ntitle: Why is DNS still hard to learn?\nurl: https://jvns.ca/blog/2023/07/28/why-is-dns-still-hard-to-learn/\nauthor: Julia Evans\npublished: 2023-07-28T09:40:04\ncaptured_at: 2026-12-01T16:01:18.186Z\ntext_sha256: cadb7046b3785dfcd1b0ef909d5fc0f5841a9570b14b9400a4e4e799a82e66e2\nstatus: done\nfinished_at: 2026-12-01T16:02:35.678Z\nopened_at: 2026-12-01T16:01:18.702Z\nskills: []\ntopics: []\nrecall:\n  text: DNS is hard because resolver caches and different DNS libraries are hidden. A resolver checks its cache, then queries authoritative nameservers. Debugging tools show these pieces poorly.\n  at: 2026-12-01T16:02:10.665Z\n",
+    "chars": 14264,
+    "body": "\nI write a lot about technologies that I found hard to learn about. A while back my friend Sumana asked me an interesting question – why are these things so hard to learn about? Why do they seem so mysterious?\n\nFor example, take DNS. We’ve been using DNS since the [80s](https://www.ietf.org/rfc/rfc1034.txt) (for more than 35 years!). It’s used in every website on the internet. And it’s pretty stable – in a lot of ways, it works the exact same way it did 30 years ago.\n\nBut it took me YEARS to"
+  }
+]

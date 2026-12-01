@@ -400,7 +400,10 @@ export const pastePlain = $prose(
           // Copied cells keep the tables' own paste.
           const flat = html && !/<(?:table|tr|td|th)\b/i.test(html) ? oneLine(view.state, pasted) : null;
           if (flat) {
-            view.dispatch(view.state.tr.replaceSelection(flat).scrollIntoView());
+            // Over a word picked in the cell, that word; a selection that runs on into other cells ends with this
+            // cell's words, so the cells after it keep theirs and the table stays whole (real-use round 12).
+            const { $from, to } = view.state.selection;
+            view.dispatch(view.state.tr.replaceRange($from.pos, Math.min(to, $from.end()), flat).scrollIntoView());
             return true;
           }
           const { schema, selection } = view.state;
@@ -433,7 +436,7 @@ export const pastePlain = $prose(
  *  kept. Null for one run of text, which the editor pastes itself. (The slice was parsed for a cell, so each
  *  paragraph already sits in a cell of its own.) */
 function oneLine({ schema, selection }: EditorState, slice: Slice): Slice | null {
-  if (!selection.empty || !inTable(selection.$from)) return null;
+  if (!(selection instanceof TextSelection) || !selection.$from.parent.isTextblock || !inTable(selection.$from)) return null;
   const runs: PMNode[][] = [];
   slice.content.descendants((n) => {
     if (!n.isTextblock) return true;

@@ -118,3 +118,18 @@ test("formatted paragraphs pasted at the caret in a table cell go into that cell
   expect(rows(await reopen(out.markdown))).toEqual(expected);
   expect(out.markdown).toContain("**Check errors**");
 });
+
+test("formatted paragraphs pasted over a word picked in a table cell replace that word only (real-use round 12)", async () => {
+  const out = await paste("| A | B |\n| --- | --- |\n| KEEP Recall | Tuesday |\n", "Check gaps\nExplain again", "<p><b>Check gaps</b></p><p><i>Explain again</i></p>", 4);
+  const expected = [["A", "B"], ["Check gaps Explain again Recall", "Tuesday"]];
+  expect(rows(out.doc)).toEqual(expected);
+  expect(rows(await reopen(out.markdown))).toEqual(expected);
+});
+
+test("a formatted list pasted over a selection that runs into the next cell stays in the first cell, and the table stays whole (real-use round 12)", async () => {
+  const out = await paste("| A | B |\n| --- | --- |\n| KEEP one | Tuesday |\n| two | Wednesday |\n", "Retrieve\nCompare", '<ul><li>Retrieve</li><li><a href="https://example.com">Compare</a></li></ul>', 14);
+  expect(rows(out.doc).length).toBe(3);
+  expect(rows(out.doc)[2]).toEqual(["two", "Wednesday"]);
+  expect(rows(out.doc)[1]![0]).toBe("Retrieve Compare");
+  expect(out.doc.childCount).toBeLessThanOrEqual(2);
+});

@@ -1867,6 +1867,11 @@ journey("note: a whole note copied into another brings its picture and its drawi
   writeFileSync(file, Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64"));
   const src = ((await ore("notes", from, "--attach", file)) as { attached: string }).attached;
   await ore("notes", from, "--append", `![](${src})`, "--heading", "Pictures");
+  // The note it goes into has a picture of its own under the same file name: another picture (real-use round 12).
+  const own = join(mkdtempSync(join(tmpdir(), "ore-copy-")), "Round eleven.png");
+  writeFileSync(own, Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64"));
+  const kept = ((await ore("notes", to, "--attach", own)) as { attached: string }).attached;
+  await ore("notes", to, "--append", `![](${kept})`, "--heading", "Its own picture");
   await openDone(page, "The Story Spine");
   const pm = page.locator(".note-editor .ProseMirror").first();
   await until("the picture shows", async () => (await pm.locator("img.note-image").count()) >= 1, 6000);
@@ -1888,12 +1893,22 @@ journey("note: a whole note copied into another brings its picture and its drawi
   await page.keyboard.press("ControlOrMeta+End");
   await page.keyboard.press("Enter");
   await until("the note has the caret", () => note.evaluate((e) => e.contains(document.activeElement) || e === document.activeElement));
-  await note.evaluate((el, c) => {
+  const paste = () => note.evaluate((el, c) => {
     const dt = new DataTransfer();
     dt.setData("text/plain", c.text);
     dt.setData("text/html", c.html);
     el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
   }, copied);
+  // A picture that can't be copied (the disk, offline): nothing is pasted, or its link would show this note's own
+  // picture of the same file name (real-use round 13). Pasted again, it goes in.
+  const before = await note.evaluate((el) => el.querySelectorAll("img").length);
+  await page.evaluate(() => ((window as unknown as { __ORE_FAIL: Record<string, string> }).__ORE_FAIL = { notes: "Attachment disk unavailable" }));
+  await paste();
+  await page.locator(".toast").filter({ hasText: "Nothing was pasted" }).waitFor({ timeout: 5000 });
+  await page.evaluate(() => ((window as unknown as { __ORE_FAIL: Record<string, string> }).__ORE_FAIL = {}));
+  if ((await note.evaluate((el) => el.querySelectorAll("img").length)) !== before) throw new Error("a paste whose picture could not be copied still went in");
+  await note.evaluate((el) => (el as HTMLElement).focus());
+  await paste();
   const drawn = page.locator('.note-editor .note-diagram[aria-label="Diagram round-eleven, click to edit"]');
   await until("the pasted drawing shows, not an empty one", async () => (await drawn.locator(".note-diagram-view > svg").count()) === 1, 8000);
   // Every picture the saved note links is a file beside it.
@@ -1903,6 +1918,8 @@ journey("note: a whole note copied into another brings its picture and its drawi
     return links.length ? links.filter((l) => !existsSync(join(n.dir, decodeURI(l)))).join(" ") : "no picture linked yet";
   };
   await until("the pasted picture's file is beside the note it was pasted into", async () => (await missing()) === "", 8000).catch(async () => { throw new Error(`pictures linked with no file: ${await missing()}`); });
+  const pictures = async () => [...((await ore("notes", to)) as { text: string }).text.matchAll(/!\[[^\]]*\]\((images\/[^)\s]+)\)/g)].map((m) => m[1]!).sort().join(" ");
+  await until("its own picture keeps its link, and the pasted one has a name of its own", async () => (await pictures()) === [kept, kept.replace(".png", "-2.png")].sort().join(" "), 8000).catch(async () => { throw new Error(`the note links ${await pictures()}`); });
   await until("the pasted picture shows", () => note.evaluate((el) => [...el.querySelectorAll<HTMLImageElement>("img.note-image")].every((i) => i.naturalWidth > 0)), 6000);
 });
 

@@ -1,0 +1,22 @@
+const {webkit}=require('playwright');
+const fs=require('fs');
+const readline=require('readline');
+const out=__dirname;
+(async()=>{
+ global.b=await webkit.connect('ws://[::1]:1760/');
+ global.c=await b.newContext({viewport:{width:1280,height:800},deviceScaleFactor:2});
+ global.p=await c.newPage();
+ await p.addInitScript('window.__ORE_BRIDGE = 1768');
+ await p.addInitScript({path:process.cwd()+'/apps/desktop/scripts/mock/tauri.js'});
+ await p.clock.setSystemTime(new Date('2026-12-01T08:00:00-08:00'));
+ global.day=1;
+ global.log=(s)=>fs.appendFileSync(out+'/log.md',`- Day ${day}: ${s}\n`);
+ global.snap=async()=>console.log((await p.locator('body').innerText()).slice(0,11000));
+ global.shot=async(name)=>{await p.screenshot({path:out+'/'+name+'.png'});console.log(name+'.png')};
+ global.act=async(label,fn)=>{let t=performance.now();await fn();let ms=Math.round(performance.now()-t);log(label+' — '+ms+' ms to checked state.');console.log(label,ms+'ms')};
+ global.goDay=async(n)=>{day=n;await p.clock.setSystemTime(new Date(`2026-12-${String(n).padStart(2,'0')}T08:00:00-08:00`));await p.reload();await p.getByRole('button',{name:'Home',exact:true}).waitFor();log('Open: advanced to December '+n+', 08:00 Pacific and reloaded.');};
+ await p.goto('http://localhost:1767/');
+ console.log('READY');
+ let chain=Promise.resolve();
+ readline.createInterface({input:process.stdin}).on('line',line=>{chain=chain.then(async()=>{fs.appendFileSync(out+'/commands.txt',line+'\n');try{console.log(await eval('(async()=>{'+line+'})()'));}catch(e){console.log('ERROR',e.message)}console.log('END')})});
+})();

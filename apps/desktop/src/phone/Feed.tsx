@@ -6,7 +6,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 import { citeSources, copyCited } from "../cite";
 import { PostThumb } from "../Feed";
-import { FEED_VIEWS, screenFeedsIo, feedGroups, feedIsStale, markFeedLater, markFeedRead, moveFeed, muteFeedWord, postDay, shownPosts, unfollowFeed, type FeedData, type FeedInfo, type FeedPost, type FeedShow, type FeedViewId } from "../feed-actions";
+import { FEED_VIEWS, feedReads, screenFeedsIo, feedGroups, feedIsStale, markFeedLater, markFeedRead, moveFeed, muteFeedWord, postDay, shownPosts, unfollowFeed, type FeedData, type FeedInfo, type FeedPost, type FeedShow, type FeedViewId } from "../feed-actions";
 import { Plus } from "../icons";
 import { MoreButton, WithMenu, type MenuAction } from "../Menu";
 import { ore } from "../ore";
@@ -114,9 +114,11 @@ export function PhoneFeed({ tick, notify, onOpen, onFollow, refresh }: { tick: n
   /** Posts read while he is on the Feed stay in Unread, dimmed, until he leaves it: the list keeps its place (Mail). */
   const [kept, setKept] = useState<ReadonlySet<string>>(new Set());
 
+  // As on the Mac: a read never draws over a mark made while it was out.
+  const reads = useRef(feedReads()).current;
   const read = useCallback(async () => {
     try {
-      const d = await ore<FeedData>("feed");
+      const d = await reads.read(() => ore<FeedData>("feed"));
       setData(d);
       setLoadError(null);
       return d;
@@ -132,7 +134,7 @@ export function PhoneFeed({ tick, notify, onOpen, onFollow, refresh }: { tick: n
     singleFlight(async () => {
       setChecking(true);
       try {
-        setData(await ore<FeedData>("feed", "--refresh"));
+        setData(await reads.read((again) => ore<FeedData>("feed", ...(again ? [] : ["--refresh"]))));
         setLoadError(null);
       } catch (e) {
         notifyNow.current(errorText(e), "error");
@@ -168,7 +170,7 @@ export function PhoneFeed({ tick, notify, onOpen, onFollow, refresh }: { tick: n
   const shown = useMemo(() => shownPosts(data?.posts ?? [], { view, show, kept }), [data, view, show, kept]);
   const groups = useMemo(() => feedGroups(feeds, shown), [feeds, shown]);
 
-  const marks = { notify, run: ore, show: (update: (posts: FeedPost[]) => FeedPost[]) => setData((d) => d && { ...d, posts: update(d.posts) }) };
+  const marks = { notify, run: reads.run(ore), show: (update: (posts: FeedPost[]) => FeedPost[]) => (reads.marked(), setData((d) => d && { ...d, posts: update(d.posts) })) };
   const feedsIo = screenFeedsIo(dataNow, setData, { notify, run: ore, read: () => void read() });
   // A feed's muted words, as the Mac's Feed keeps them: each step touches only its own word (`muteFeedWord`), and
   // the list as the screen has it is held here by feed, so a write reads it before React has drawn it.
