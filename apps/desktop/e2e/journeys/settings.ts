@@ -513,6 +513,40 @@ journey("Settings: with the AI forced by ORE_AI, Model lists that AI's models, n
   await settled(page);
 });
 
+journey("Settings: words typed in When you review and never sent are still there after the app restarts (real-use round 9)", async (page) => {
+  const was = (await ore("today")) as { plan: string };
+  const open = async () => {
+    await page.keyboard.press("Meta+Comma");
+    await page.getByRole("tab", { name: "Review" }).click();
+  };
+  try {
+    await open();
+    const field = page.getByLabel("After what do you review?");
+    await field.fill("walking the dog");
+    await page.waitForTimeout(600); // kept a moment after the last key
+    await page.reload();
+    await open();
+    if ((await field.inputValue()) !== "walking the dog") throw new Error(`after a restart the field holds “${await field.inputValue()}”`);
+    if (((await ore("today")) as { plan: string }).plan !== was.plan) throw new Error("the unsent words were saved by the restart");
+    // Esc drops them, for good.
+    await field.click();
+    await field.press("Escape");
+    await page.waitForTimeout(600);
+    await page.reload();
+    await open();
+    if ((await field.inputValue()) !== was.plan) throw new Error(`words dropped with Esc came back: “${await field.inputValue()}”`);
+    // Enter saves them, and nothing is left waiting.
+    await field.fill("after lunch");
+    await field.press("Enter");
+    await until("the cue saved", async () => ((await ore("today")) as { plan: string }).plan === "after lunch");
+    await page.waitForTimeout(600);
+    if (await page.evaluate(() => (localStorage.getItem("ore.plan-draft") ?? "").includes("after lunch"))) throw new Error("a saved cue is still kept as a draft");
+  } finally {
+    await page.keyboard.press("Escape");
+    await ore("goal", "--plan", was.plan);
+  }
+});
+
 journey("Settings: words typed in When you review while an earlier save is still going stay when that save lands (F1003)", async (page) => {
   const was = (await ore("today")) as { plan: string };
   type W = { __ORE_SLOW: Record<string, number> };

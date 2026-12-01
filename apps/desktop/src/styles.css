@@ -3790,6 +3790,9 @@ body:has(.kb-bar) .phone-reader { padding-bottom: var(--kb-bar-inset); }
    selected row's ::after is its tint. */
 .phone .note-editor li[data-item-type="task"]:not(.block-sel)::after { content: ""; position: absolute; left: calc(-0.875em - 20.5px); right: 100%; top: calc(0.775em - 20.5px); height: 44px; }
 .phone .note-editor li[data-item-type="task"] + li[data-item-type="task"]:not(.block-sel)::after { top: calc(1.5px - 0.125em); height: calc(0.9em + 22px); }
+/* A toggle's arrow answers a touch 44pt square: out into the page's margin on its left, down beside its own body,
+   and no further right than the gap before the summary's words, so a tap on them still places the caret. */
+.phone .note-editor .toggle-caret::after { content: ""; position: absolute; left: calc(1.1em + 3px - 44px); right: -3px; top: -6px; height: 44px; }
 .kb-bar .sel-bar.docked { position: static; flex: 1; height: 44px; border: 0; box-shadow: none; background: none; overflow-x: auto; justify-content: space-between; animation: none; }
 .kb-bar .sel-bar.docked button { min-width: 40px; height: 40px; }
 

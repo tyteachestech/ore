@@ -1272,6 +1272,32 @@ journey("phone: Back from a note's link returns to that note, and a Linked from 
   await page.locator(".mynotes").filter({ hasText: "Bus link:" }).waitFor();
 }, "phone");
 
+journey("phone: a skill's note lists the notes that link to it under Linked from, and a row opens that note (real-use round 9)", async (page) => {
+  // The Mac's skill page drew Linked from under its note; the phone's skill note drew the note alone.
+  await phoneSource(page, AGENTS);
+  await tap(page, page.locator(".phone-tools > :nth-child(2)"));
+  await page.locator(".reader.noting").waitFor();
+  const editor = page.locator(".phone-reader [contenteditable=true]").first();
+  await editor.click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(" Apply this in [[Learn");
+  await tap(page, page.getByRole("option", { name: /^Learning/ }).first());
+  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
+  await Bun.sleep(600); // the note saves
+  await page.reload();
+  await page.locator(".phone-app").waitFor();
+  await tap(page, page.locator(".phone-full .phone-back").first()).catch(() => {});
+  await tap(page, page.locator(".phone-full .phone-back").first()).catch(() => {});
+  await tap(page, page.getByRole("button", { name: "Open menu" }));
+  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Learning" }));
+  await tap(page, page.getByRole("button", { name: "Your note" }));
+  const row = page.locator(".phone-note .linked-from .backlink").filter({ hasText: AGENTS }).first();
+  await row.waitFor({ timeout: 5000 }).catch(() => { throw new Error("the skill's note shows no Linked from row for the note that links to it"); });
+  await tap(page, row);
+  await page.locator(".reader.noting").waitFor({ timeout: 3000 });
+  await page.locator(".mynotes").filter({ hasText: "Apply this in" }).waitFor();
+}, "phone");
+
 journey("phone: a part's notes sit under one shut Notes row a finger can hit; a tap on a mark shows its note where he reads (D386)", async (page) => {
   await phoneWith(page, async () => {
     const file = await textFile("noted.md", NOTED_TEXT);

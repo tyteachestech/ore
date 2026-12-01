@@ -24,7 +24,7 @@ import { planReminders } from "./reminder";
 import { followAppearance } from "./appearance";
 import { useNativeUndo } from "./native-undo";
 import { SkillIcon } from "../IconPicker";
-import { NoteBody, settleNote, useNotes, type SideTab } from "../Notes";
+import { LinkedFrom, NoteBody, settleNote, useNotes, type SideTab } from "../Notes";
 import { PixelBook, PixelNote } from "../PixelIcon";
 import type { LinkTarget, NoteEditorHandle } from "../editor/NoteEditor";
 import { MoreButton, WithMenu, type MenuAction } from "../Menu";
@@ -233,7 +233,7 @@ type TabId = "today" | "feed" | "sources" | "loose" | "archive";
 const TAB_NAMES: Record<TabId, string> = { today: "Today", feed: "Feed", sources: "Sources", loose: "No skill", archive: "Archive" };
 
 /** Where he was, so a relaunch comes back to it, as Apple's apps do. */
-type Place = { tab: TabId; skill: string | null; skillNote?: boolean; course?: string | null; settings?: boolean; openId: string | null; /** The source open is a Feed post not kept yet: its title. */ preview?: string; noting?: boolean; side?: SideTab; finishing?: boolean; review: { pick: string[] | null; source?: string; short?: boolean } | null };
+type Place = { tab: TabId; skill: string | null; /** The skill's Forge, or one try's page, open over its page. */ skillSub?: Sub; skillNote?: boolean; course?: string | null; settings?: boolean; openId: string | null; /** The source open is a Feed post not kept yet: its title. */ preview?: string; noting?: boolean; side?: SideTab; finishing?: boolean; review: { pick: string[] | null; source?: string; short?: boolean } | null };
 export const PLACE = "ore-phone-place";
 function loadPlace(): Place {
   try {
@@ -397,7 +397,7 @@ const skillNoteAt = new Map<string, number>();
 
 /** A skill's note on its own screen (Tyler 2026-11-06, B): the whole page to write in, as in Apple
  *  Notes, with the keyboard bar under it; Back or the edge swipe returns to the skill. */
-function SkillNote({ skill, notify, targets, onOpen }: { skill: string; notify: Notify; targets: LinkTarget[]; onOpen: (t: Omit<LinkTarget, "title">) => void }) {
+function SkillNote({ skill, notify, targets, onOpen }: { skill: string; notify: Notify; targets: LinkTarget[]; onOpen: (t: Omit<LinkTarget, "title">, note?: boolean) => void }) {
   const ref = useMemo(() => ({ skill }), [skill]);
   const notes = useNotes(ref, notify);
   const editor = useRef<NoteEditorHandle>(null);
@@ -427,6 +427,8 @@ function SkillNote({ skill, notify, targets, onOpen }: { skill: string; notify: 
   return (
     <div className="phone-page phone-note" ref={page} onScroll={(e) => restoring.current || skillNoteAt.set(skill, e.currentTarget.scrollTop)}>
       <NoteBody notes={notes} editorRef={editor} targets={targets} onOpen={onOpen} label="Skill note" placeholder="What you know so far. Type / for blocks." />
+      {/* The notes that link to this one (D39), as under the Mac's skill note and the phone's source notes. */}
+      <LinkedFrom target={ref} onOpen={onOpen} />
     </div>
   );
 }
@@ -558,8 +560,13 @@ export function PhoneApp() {
   /** The skill page's sources: To read or Done (D226's tabs), and what its search narrows them to (D203). */
   const [skillTab, setSkillTab] = useState<"toread" | "done">("toread");
   /** Where the skill's page is: itself, its Forge, or one try's page. Back goes up one. */
-  const [skillSub, setSkillSub] = useState<Sub>(null);
-  useEffect(() => setSkillSub(null), [skill]);
+  const [skillSub, setSkillSub] = useState<Sub>(start.skill ? (start.skillSub ?? null) : null);
+  // Another skill starts on its own page; the one the app reopened on keeps the Forge or try he was in.
+  const subOf = useRef(skill);
+  useEffect(() => {
+    if (subOf.current !== skill) setSkillSub(null);
+    subOf.current = skill;
+  }, [skill]);
   const skillBack = () => {
     if (skillSub) return setSkillSub(skillSub === "forge" ? null : "forge");
     // A page that held focus (a skill just made puts it on Back) hands it to the menu button as it closes,
@@ -610,9 +617,9 @@ export function PhoneApp() {
 
   useEffect(() => {
     try {
-      localStorage.setItem(PLACE, JSON.stringify({ tab, skill, skillNote, course, settings, openId, preview: (openId && previews.current.get(openId)) || undefined, noting, side, finishing: finishing && !recorded, review: reviewing && { pick: reviewing.pick, source: reviewing.source, short: reviewing.short } } satisfies Place));
+      localStorage.setItem(PLACE, JSON.stringify({ tab, skill, skillSub, skillNote, course, settings, openId, preview: (openId && previews.current.get(openId)) || undefined, noting, side, finishing: finishing && !recorded, review: reviewing && { pick: reviewing.pick, source: reviewing.source, short: reviewing.short } } satisfies Place));
     } catch {}
-  }, [tab, skill, skillNote, course, settings, openId, noting, side, finishing, recorded, reviewing]);
+  }, [tab, skill, skillSub, skillNote, course, settings, openId, noting, side, finishing, recorded, reviewing]);
   /** The Mac's changes have come in: every screen reads again, and the reminders follow a goal met there. */
   const pulled = () => {
     setTick((t) => t + 1);
