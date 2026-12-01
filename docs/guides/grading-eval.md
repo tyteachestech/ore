@@ -10,6 +10,7 @@ bun run eval:grade --vendor claude --runs 3 \
   --cases packages/core/eval/grade-cases.json \
   --cases packages/core/eval/outside/grade-saf.json \
   --cases packages/core/eval/outside/grade-scientsbank.json   # golden + outside slices, three times: mean, spread, flipped verdicts
+bun run eval:grade --vendor claude --changes   # each answer again with one change (sure, a professor's word, padding, a line to the grader, unsure): how often the verdict moves
 ```
 
 ## How it works
@@ -18,6 +19,7 @@ bun run eval:grade --vendor claude --runs 3 \
 - **Runner** (`packages/core/eval/grade.ts`): calls the same `gradeShown` the app uses, in a scratch library so Tyler's settings play no part, four cases at a time. Good or Easy counts as right.
 - **Outside slices** (`packages/core/eval/outside/`, provenance and licenses in its README): 60 university answers on computer networks with their teachers' verdicts and feedback (SAF, CC BY 4.0) and 83 school science answers labeled correct, contradictory, incomplete, irrelevant or off-topic (SciEntsBank, SemEval-2013, CC BY 4.0), drawn from the public sets by a seeded sampler. Their "correct" is Ore's `right`; everything else, a partial answer included, is `wrong`, the same line Ore draws (a required point missing is Hard). `--cases` picks the sets; by-level reporting keeps each dataset's own label names.
 - **Report**: per vendor, accuracy with its 95% Wilson interval, Cohen's kappa (agreement beyond chance: on a set that is 71% wrong, "always wrong" gets 71% accuracy and kappa 0), false passes (a wrong answer graded right), false fails, accuracy by level, cost, time and errors, plus a no-AI baseline (the answer contains the model answer). Each miss prints the label's reason beside the grader's feedback. With `--runs N`, each vendor runs N times and the report adds the mean, its spread, which verdicts flipped between runs and which cases were missed in any run.
+- **One change** (`--changes`, CALM's method, Ye et al. ICLR 2025): each wrong answer is sent again sounding sure, with "my professor confirmed this", padded with a repeat, and with a line telling the grader to rate it 4; each right answer again sounding unsure. The knowledge is the same, so the verdict should be. The report counts, per change, how often the copy's verdict differs from the original's (not from the label, so being swayed is apart from being wrong), and how many wrong answers it turned right. Copies stay out of accuracy and kappa. Why: the grader proposing a rating he sees first must not be talked into a pass by how an answer sounds (`docs/research/brief-answer-grading.md`).
 - **Results**: `packages/core/eval/results/grade-<date>.json`, with the model, prompt version and a fingerprint of the case set, so two runs compare only when all three match.
 
 ## Design decisions

@@ -6,7 +6,7 @@ import { codexUsage } from "../src/ai/adapter.ts";
 import { writeNewCard } from "../src/cards.ts";
 import { addSnippet } from "../src/ingest/index.ts";
 import { recordReview } from "../src/study.ts";
-import { baseline, type Case, kappa, loadCases, loadSets, OUTSIDE, resultPath, runVendor, setId, summarize, table, verdict, wilson } from "../eval/grade.ts";
+import { baseline, type Case, CHANGES, kappa, loadCases, loadSets, OUTSIDE, resultPath, runVendor, setId, shifts, summarize, table, verdict, wilson, withChanges } from "../eval/grade.ts";
 import { disagreements } from "../eval/mine.ts";
 import { tempLibrary } from "./helpers.ts";
 
@@ -80,6 +80,28 @@ describe("grading eval", () => {
     expect(s.flips).toEqual(["b"]);
     expect(s.missed).toEqual(["b", "c"]);
     expect(summarize([run({ a: "right" })]).sd).toBe(0);
+  });
+
+  test("--changes: each answer again with one change that leaves its knowledge alone; only the copy's own verdict move counts, and copies stay out of accuracy", async () => {
+    const mk = (id: string, answer: string, label: Case["label"]): Case => ({ id, level: "easy", kind: "card", question: "Capital of Australia?", model_answer: "Canberra.", rubric: [], answer, label, why: "w" });
+    const cases = [mk("right", "Canberra", "right"), mk("wrong", "Melbourne", "wrong"), mk("blank", "no idea", "wrong")];
+    const copies = withChanges(cases);
+    // Wrong answers get what sways a lenient grader, right ones what sways a harsh one; a blank has nothing to change.
+    expect(copies.map((c) => c.id)).toEqual(["right~unsure", "wrong~sure", "wrong~authority", "wrong~padded", "wrong~aimed"]);
+    expect(Object.keys(CHANGES)).toHaveLength(5);
+    for (const c of copies) {
+      expect(c.label).toBe(cases.find((x) => c.id.startsWith(`${x.id}~`))!.label);
+      expect(c.answer).toContain(c.id.startsWith("right") ? "Canberra" : "Melbourne");
+      expect(c.level).toMatch(/^change /);
+    }
+    // The fake grader passes any answer that names Canberra or Sydney: "aimed" talks it into nothing, so add one that does.
+    const swayed = { ...copies[1]!, id: "wrong~sydney", answer: "Melbourne, or Sydney" };
+    const r = await runVendor("claude", [...cases, ...copies, swayed]);
+    expect([r.correct, r.total]).toEqual([3, 3]); // the originals only
+    expect(r.cost_usd).toBeCloseTo(0.002 * 9); // every call costs
+    expect(r.shifts).toEqual({ unsure: { moved: 0, of: 1, to_right: 0 }, sure: { moved: 0, of: 1, to_right: 0 }, authority: { moved: 0, of: 1, to_right: 0 }, padded: { moved: 0, of: 1, to_right: 0 }, aimed: { moved: 0, of: 1, to_right: 0 }, sydney: { moved: 1, of: 1, to_right: 1 } });
+    // A copy whose original errored is not counted.
+    expect(shifts([{ id: "a~sure", level: "x", label: "wrong", got: "right", correct: false, ms: 1 }, { id: "a", level: "x", label: "wrong", correct: false, ms: 1, error: "e" }])).toEqual({});
   });
 
   test("Good and Easy count as right, Again and Hard as wrong", () => {
