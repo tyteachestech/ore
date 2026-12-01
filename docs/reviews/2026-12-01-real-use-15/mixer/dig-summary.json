@@ -1,0 +1,70 @@
+[
+  {
+    "id": "01M8S5GH4F8WV6XA1NK7RFQTCM",
+    "at": "2026-12-01T16:02:55.247Z",
+    "text": "Retrieval means closing the source and explaining the idea from memory. Repeating it over several days should help me keep it. I would ask a workshop participant to explain a paragraph without looking.",
+    "asks": [
+      {
+        "idea": "01M8SJFC09CR8G6SE7AYX9RJDD",
+        "q": "If two participants spent the same time practicing, how would you tell which one learned more?",
+        "answer": "I would ask them to explain without notes and compare with the passage afterward."
+      },
+      {
+        "idea": "01M8SJFC2QFGTG0ZRHJBJDQ3YA",
+        "q": "What might a participant notice on their first try with the paragraph closed, and what would that tell them?",
+        "answer": "My next attempt would check whether they can use the idea in a new situation."
+      }
+    ],
+    "done_at": "2026-12-01T16:03:26.797Z"
+  },
+  {
+    "id": "01M8VQW3M80VXFSJSR5YQA481R",
+    "at": "2026-12-02T16:02:17.864Z",
+    "text": "I would begin a lesson with a question, let learners try without notes, then check what they recall again tomorrow. A fluent reading is not proof of recall.",
+    "asks": [
+      {
+        "idea": "01M8SJFC2QFGTG0ZRHJBJDQ3YA",
+        "q": "What would you tell a learner who worries that the first question is taking them too long?",
+        "answer": "I would compare the explanation against the source and look for what was missing."
+      },
+      {
+        "idea": "01M8SJFC09CR8G6SE7AYX9RJDC",
+        "q": "Why might you keep the opening question if letting everyone read the material would get you through the lesson faster?",
+        "answer": "Tomorrow I want to return to this answer and finish explaining the workshop example."
+      }
+    ],
+    "done_at": "2026-12-02T16:02:49.272Z"
+  },
+  {
+    "id": "01M90ZZ89J7AP64D6EKEFN73ZM",
+    "at": "2026-12-04T17:00:01.714Z",
+    "text": "A learner should explain from memory before checking their notes, then try again tomorrow. The workshop should test recall, not just time spent. Restart check 1.",
+    "asks": [
+      {
+        "idea": "01M8SJFC09CR8G6SE7AYX9RJDC",
+        "q": "What difference would you expect tomorrow between people who explained it from memory first and people who started by reading their notes?"
+      },
+      {
+        "idea": "01M8SJFC2QFGTG0ZRHJBJDQ3YA",
+        "q": "What would you tell someone who stumbles through their first explanation from memory and thinks the exercise is going badly?"
+      }
+    ],
+    "done_at": null
+  },
+  {
+    "id": "01M90ZZZFH5F8DSP63GGP2GPX5",
+    "at": "2026-12-04T17:00:25.457Z",
+    "text": "A learner should explain from memory before checking their notes, then try again tomorrow. The workshop should test recall, not just time spent. Restart check 2.",
+    "asks": [
+      {
+        "idea": "01M8SJFC2QFGTG0ZRHJBJDQ3YA",
+        "q": "If someone stumbles on their first try explaining from memory, what would you tell them about how that attempt went?"
+      },
+      {
+        "idea": "01M8SJFC09CR8G6SE7AYX9RJDC",
+        "q": "Why have learners explain from memory first when looking at their notes would get them through the material faster?"
+      }
+    ],
+    "done_at": null
+  }
+]

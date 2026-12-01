@@ -1,5 +1,5 @@
 import { relative, resolve } from "node:path";
-import { originalViewFile } from "@ore/core";
+import { markSkillFolders, originalViewFile } from "@ore/core";
 import {
   digAnswer, digAsk, digReady, digState, dropDig, endDig, startDig, type Dig,
   reimportSource,
@@ -808,6 +808,8 @@ export const itemCommands: Record<string, Command> = {
       }
       if (sub) throw new Error(`unknown subcommand "${sub}" (add|rm|restore|set|archive|arrange)`);
       const { skills } = loadSkills(lib);
+      // A folder from before Ore marked them gets its mark here, the list the app reads as it opens (F1080).
+      markSkillFolders(lib, skills.map((s) => s.id));
       return { data: skills, text: table(skills.map((s) => [s.id, s.priority, s.icon ?? "", s.collection ?? "", s.name])) };
     },
   },

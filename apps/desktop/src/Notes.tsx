@@ -331,10 +331,12 @@ type EditorProps = {
   label: string;
   /** Keeps the caret for when this note opens again (NoteEditor's `place`). */
   place?: string;
+  /** Keeps its folds alone (NoteEditor's `folds`). */
+  folds?: string;
 };
 
 /** The block editor over a loaded note; reloads when text arrives from outside it. */
-export function NoteBody({ notes, editorRef, targets, onOpen, placeholder, label, place }: EditorProps) {
+export function NoteBody({ notes, editorRef, targets, onOpen, placeholder, label, place, folds }: EditorProps) {
   // Its pane closing (Collected, the side panel shut) closes the editor and its own ⌘Z history.
   const close = useRef(notes.close);
   close.current = notes.close;
@@ -366,6 +368,7 @@ export function NoteBody({ notes, editorRef, targets, onOpen, placeholder, label
       placeholder={placeholder}
       label={label}
       place={place}
+      folds={folds}
     />
   );
 }
@@ -536,7 +539,7 @@ export function SidePanel({ away, tab, onTab, onFold, original, tool, bar, bodyR
 
 /** The source note tab: his note on this source, then what links to it. It keeps where it was scrolled and its
  *  caret, by source, for coming back from Collected, the docked tutor or another source (and a relaunch, for the scroll). */
-export function SourceNoteBody({ id, notes, editorRef, targets, onOpen, tail, scroller }: Omit<EditorProps, "placeholder" | "label" | "place"> & { id: string; tail?: ReactNode; scroller: RefObject<HTMLDivElement | null> }) {
+export function SourceNoteBody({ id, notes, editorRef, targets, onOpen, tail, scroller }: Omit<EditorProps, "placeholder" | "label" | "place" | "folds"> & { id: string; tail?: ReactNode; scroller: RefObject<HTMLDivElement | null> }) {
   const target = useMemo(() => ({ item: id }), [id]);
   const key = `ore.sourcenote.scroll.${id}`;
   const loaded = notes.text !== null;

@@ -75,6 +75,9 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
   const slowOpen = useLate(!data, 300);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
+  /** Why the last check for new posts failed: said in the Feed with Try again until one works. A toast went
+   *  after a few seconds and left no way to try but to wait for the next check (real-use rounds 8 to 13). */
+  const [checkError, setCheckError] = useState<string | null>(null);
   const [view, setViewState] = useState<View>(() => {
     const v = load("ore.feed.view");
     return v === "byfeed" || v === "later" ? v : "recent";
@@ -107,10 +110,7 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
       return null;
     }
   }, []);
-  // One refresh at a time: a read again while one runs (a wake, Check now) gets that one, never a second. Made
-  // once for the screen, so a new `notify` never brings a second, idle guard with it.
-  const notifyNow = useRef(notify);
-  notifyNow.current = notify;
+  // One refresh at a time: a read again while one runs (a wake, Check for new posts) gets that one, never a second.
   // The lines on what each post would teach are written after the posts are read: while a run is writing them,
   // the Feed is asked again and only the lines are taken from the answer, so a mark he has just made (read, Later,
   // a muted word) is never drawn over by a read that left before it. It stops when the run is over or the time is
@@ -136,9 +136,10 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
       try {
         const d = await reads.read((again) => ore<FeedData>("feed", ...(again ? [] : ["--refresh"])));
         setData(d);
+        setCheckError(null);
         if (d.teaching) awaitLines();
       } catch (e) {
-        notifyNow.current(errorText(e), "error");
+        setCheckError(errorText(e));
       } finally {
         setChecking(false);
       }
@@ -530,9 +531,17 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
   return (
     <>
       <div className="list-bar">
-        <FeedViewMenu view={view} show={show} setView={setView} setShow={setShow} />
+        <FeedViewMenu view={view} show={show} setView={setView} setShow={setShow} check={checking ? undefined : () => void check()} />
         {checking && !!shown.length && <Working label="Checking…" />}
       </div>
+      {checkError && (
+        <div className="feed-error" role="alert">
+          <span className="err">Couldn’t check for new posts: {checkError}</span>
+          <button className="pill-btn" onClick={() => void check()} disabled={checking}>
+            {checking ? "Trying again…" : "Try again"}
+          </button>
+        </div>
+      )}
       {/* Right-click on the list offers its create action (Finder's New Folder), as the sources list does. */}
       <WithMenu actions={[{ id: "follow", label: "Follow a blog or newsletter…", hint: label(keys.add), run: onFollow }]}>
         <div
@@ -639,7 +648,7 @@ function MuteWords({ feed, at, align, onMute, onClose }: { feed: FeedInfo; at: D
 }
 
 /** Recent or By feed, and Unread or All for both: the list title's menu, as Linear's view menu. */
-function FeedViewMenu({ view, show, setView, setShow }: { view: View; show: Show; setView: (v: View) => void; setShow: (s: Show) => void }) {
+function FeedViewMenu({ view, show, setView, setShow, check }: { view: View; show: Show; setView: (v: View) => void; setShow: (s: Show) => void; /** Checks the feeds for new posts now; none while a check runs. */ check?: () => void }) {
   const item = (value: string, text: string) => (
     <DropdownMenu.RadioItem value={value} className="menu-item check">
       <span className="menu-tick">
@@ -683,6 +692,11 @@ function FeedViewMenu({ view, show, setView, setShow }: { view: View; show: Show
               </DropdownMenu.RadioItem>
             ))}
           </DropdownMenu.RadioGroup>}
+          <DropdownMenu.Separator className="menu-sep" />
+          <DropdownMenu.Item className="menu-item check" disabled={!check} onSelect={check}>
+            <span className="menu-tick" />
+            <span className="menu-label">{check ? "Check for new posts" : "Checking…"}</span>
+          </DropdownMenu.Item>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>

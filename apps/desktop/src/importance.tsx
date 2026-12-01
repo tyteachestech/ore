@@ -32,6 +32,17 @@ export function skillsLevel(ids: string[], skills: Skill[]): Priority {
   return (live.length ? live : own).map((s) => s.priority ?? "P2").sort()[0] ?? "P2";
 }
 
+/** Importance ▸ for several sources picked at once: a level is ticked when every one has it now; picking one sets
+ *  it on each. A last row hands them back to their skills once any has a setting of its own. */
+export function manyImportanceActions(sel: Pick<Item, "skills" | "priority">[], skills: Skill[], set: (p: Priority | "") => void): MenuAction[] {
+  const now = sel.map((i) => i.priority ?? skillsLevel(i.skills, skills));
+  const shared = now.every((p) => p === now[0]) ? now[0] : null;
+  return [
+    ...LEVELS.map((l) => ({ id: `level:${l.p}`, label: l.label, icon: <l.Icon size={16} aria-hidden="true" />, checked: shared === l.p, run: () => set(l.p) })),
+    ...(sel.some((i) => i.priority) ? [{ id: "level:", label: "Same as their skills", checked: false, run: () => set("") }] : []),
+  ];
+}
+
 /** A source's Importance ▸: the levels, ticked at the one its exercises have now (his own setting, else its
  *  skills'). Picking one sets it on the source, over its skills. Once he has set one on a source that has
  *  skills, a last row hands it back to them; with no skill, Normal is that. `set("")` clears his setting. */

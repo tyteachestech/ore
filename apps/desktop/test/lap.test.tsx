@@ -245,3 +245,13 @@ test("the minutes' ticks climb a semitone each step the count shows, up to an oc
     expect(ups).toEqual(ups.map((_, i) => Math.min(12, i + 1)));
   }
 });
+
+// Real-use round 8 (midnight): a session that crossed midnight ended on the new day's "2 min" over a whole session's
+// memories, and nothing visible said the minutes were today's.
+test("after a session that crossed midnight the ring's minutes say they are today's", async () => {
+  const end = (turned: boolean) => ({ session: { id: "s", reviews: 4, kept: 4, rescued: 0, cut: [], kept_skills: [{ skill: "ai", n: 4 }] }, today: today(2), before: today(0), turned }) as never;
+  const same = await mount(<EndScreen end={end(false)} skills={skills} onDone={() => {}} onAgain={() => {}} />);
+  expect(same.querySelector(".end-lap-min")!.textContent).toBe("min");
+  const crossed = await mount(<EndScreen end={end(true)} skills={skills} onDone={() => {}} onAgain={() => {}} />);
+  expect(crossed.querySelector(".end-lap-min")!.textContent).toBe("min today");
+});

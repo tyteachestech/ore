@@ -455,6 +455,39 @@ journey("All sources: a change to several picked sources that fails keeps them p
   }
 });
 
+journey("All sources: several picked sources are pinned and given an importance at once, from the right-click and ⌥⌘P; each is one step ⌘Z takes back (real-use rounds 8 to 13)", async (page) => {
+  await page.getByRole("button", { name: /^All sources/ }).click();
+  const rows = page.locator(".list .row");
+  await rows.nth(2).waitFor();
+  const titles = async () => (await rows.locator(".title").allInnerTexts()).slice(0, 4).join(" | ");
+  const was = await titles();
+  await rows.nth(1).click({ modifiers: ["Meta"] });
+  await rows.nth(2).click({ modifiers: ["Meta"] });
+  const bar = page.locator(".pick-bar");
+  await bar.filter({ hasText: "2 picked" }).waitFor();
+  const calls = oreCalls(page);
+  try {
+    await rows.nth(2).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Pin 2 sources to top" }).click();
+    await page.locator(".toast").filter({ hasText: "Pinned 2 sources" }).waitFor();
+    await until("the two lead the list, in the order they had", async () => (await titles()).startsWith(was.split(" | ").slice(1, 3).join(" | ")));
+    await bar.filter({ hasText: "2 picked" }).waitFor();
+    // ⌥⌘P on the pick unpins them: all are pinned now.
+    await page.keyboard.press("Alt+Meta+p");
+    await page.locator(".toast").filter({ hasText: "Unpinned 2 sources" }).waitFor();
+    await until("the list is as it was", async () => (await titles()) === was);
+    await rows.nth(2).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Importance" }).hover();
+    await page.getByRole("menuitemcheckbox", { name: "Focus" }).click();
+    await page.locator(".toast").filter({ hasText: "2 sources: Focus" }).waitFor();
+    await until("each was written", async () => calls.calls.filter((c) => c[0] === "edit" && c.includes("--priority=P1")).length === 2);
+  } finally {
+    await page.keyboard.press("Meta+z");
+    await page.locator(".toast").filter({ hasText: /2 sources: Focus/ }).filter({ hasText: /Undid|Undone/ }).waitFor({ timeout: 3000 }).catch(() => {});
+    await page.keyboard.press("Escape");
+  }
+});
+
 // WebKit leaves a clicked button unfocused, so the first ⇧↓ after a ⌘-click found no row to grow from (F45).
 journey("Home: after a ⌘-click picks a row, the first ⇧↓ grows the pick (Finder)", async (page) => {
   await openSource(page, AGENTS);
@@ -578,6 +611,21 @@ journey("sidebar: renaming a collection to a name another one has is refused in 
   await until("typing clears the refusal", async () => (await page.getByRole("alert").filter({ hasText: "is taken" }).count()) === 0);
   await page.keyboard.press("Escape");
   await until("Esc keeps the old name, and Life is still its own", async () => (await page.locator(".side-label-text").allInnerTexts()).filter((t) => /^(craft|life)$/i.test(t)).length === 2);
+});
+
+journey("⌘K finds a collection by its name: its row goes to it in the sidebar, and Rename opens its name there (real-use rounds 8 to 13)", async (page) => {
+  const focusOn = (name: string) => page.evaluate((n) => !!document.activeElement?.matches("button.side-label") && document.activeElement.textContent?.trim().toLowerCase() === n, name.toLowerCase());
+  await page.keyboard.press("Meta+k");
+  await page.locator("[cmdk-input]").fill("life");
+  await page.locator("[cmdk-item]").filter({ hasText: /^Life\s*collection$/i }).click();
+  await until("the keys are on Life in the sidebar", () => focusOn("Life"));
+  await page.keyboard.press("Meta+k");
+  await page.locator("[cmdk-input]").fill("rename craft");
+  await page.locator("[cmdk-item]").filter({ hasText: "Rename collection “Craft”…" }).click();
+  const field = page.getByLabel("Collection name");
+  await until("its name is open to type over", async () => (await field.inputValue().catch(() => "")).toLowerCase() === "craft" && (await field.evaluate((e) => e === document.activeElement)));
+  await page.keyboard.press("Escape");
+  await until("Esc keeps the name", async () => (await page.locator(".side-label-text").allInnerTexts()).some((t) => /^craft$/i.test(t)));
 });
 
 journey("All sources: a row dragged from a long list he has scrolled down still lands on the sidebar skill under the pointer (real-use round 5)", async (page) => {
@@ -1942,4 +1990,59 @@ journey("sidebar: a collection brought back with ⌘Z stays back when an earlier
     await settled(page);
     if (!(await craft.count())) await page.reload();
   }
+});
+
+journey("All sources: a search that finds nothing in this tab says which other tab holds a source by that name, and a press goes there (real-use rounds 8 to 13)", async (page) => {
+  const made = (await ore("add", await textFile("quokka-field-notes.txt", "Quokka field notes\n\nQuokkas are small wallabies of Rottnest Island.\n"), "--no-enrich")) as { id: string };
+  await ore("archive", made.id);
+  try {
+    await page.reload();
+    await page.getByRole("button", { name: /^All sources/ }).click();
+    await page.keyboard.press("Meta+f");
+    await page.getByLabel("Search sources").fill("quokka");
+    const empty = page.locator(".empty-state", { hasText: "Nothing in To read matches “quokka”." });
+    await empty.waitFor();
+    await empty.getByRole("button", { name: "1 in Archived" }).click();
+    await page.locator(".list .row .title", { hasText: /quokka/i }).waitFor();
+    if ((await page.getByLabel("Search sources").inputValue()) !== "quokka") throw new Error("going to the other tab dropped the search");
+    // A word no source is named by offers no tab.
+    await page.getByLabel("Search sources").fill("zzqxv");
+    await page.locator(".empty-state", { hasText: "matches “zzqxv”." }).waitFor();
+    if (await page.locator(".empty-state button", { hasText: " in " }).count()) throw new Error("a tab was offered for a word nothing matches");
+  } finally {
+    await page.getByLabel("Search sources").fill("").catch(() => {});
+    await page.reload(); // it stays archived, out of the other journeys' lists
+  }
+});
+
+journey("All sources: Edit exercises… on a source lists its exercises, one is reworded or retired there, and each step is taken back (F1163)", async (page) => {
+  type C = { id: string; state: string; question: string };
+  const before = ((await ore("cards", "--item", ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === TESTING)!.id)) as C[]).filter((c) => c.state !== "retired");
+  const one = before.find((c) => /hypercorrection/.test(c.question))!;
+  await page.reload();
+  await page.getByRole("button", { name: /^All sources/ }).click();
+  await page.locator(".list .row", { hasText: TESTING }).first().click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Edit exercises…" }).click();
+  const box = page.getByRole("dialog", { name: "Exercises" });
+  const rows = box.locator(".exercise-row");
+  await until("its exercises are listed", async () => (await rows.count()) === before.length);
+  // Reworded in place, with Review's own editor.
+  await rows.filter({ hasText: one.question }).click();
+  await box.getByLabel("Question").fill("What is hypercorrection?");
+  await box.getByRole("button", { name: "Save" }).click();
+  await rows.filter({ hasText: "What is hypercorrection?" }).waitFor();
+  if (((await ore("card", "show", one.id)) as C).question !== "What is hypercorrection?") throw new Error("the new wording was not saved");
+  await page.keyboard.press("Meta+z");
+  await rows.filter({ hasText: one.question }).waitFor();
+  await until("⌘Z put the old wording back", async () => ((await ore("card", "show", one.id)) as C).question === one.question);
+  // Retired from its row's menu, and brought back.
+  await rows.filter({ hasText: one.question }).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Retire exercise" }).click();
+  await until("the retired one leaves the list", async () => (await rows.count()) === before.length - 1);
+  await until("it is retired", async () => ((await ore("card", "show", one.id)) as C).state === "retired");
+  await page.keyboard.press("Meta+z");
+  await until("⌘Z brings it back", async () => (await rows.count()) === before.length);
+  await until("in the state it had", async () => ((await ore("card", "show", one.id)) as C).state === one.state);
+  await page.keyboard.press("Escape");
+  await box.waitFor({ state: "detached" });
 });

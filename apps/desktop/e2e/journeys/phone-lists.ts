@@ -1318,6 +1318,18 @@ journey("phone: Select picks several sources and the bar at the foot archives th
   await tap(page, bar.getByRole("button", { name: "To read" }));
   await bar.getByRole("button", { name: "Mark done" }).waitFor();
   await bar.getByText("2 picked").waitFor();
+  // Pin and importance for the pair, from the bar's ⋯: the iPhone has no right-click (real-use rounds 8 to 13).
+  await tap(page, bar.getByRole("button", { name: "More actions" }));
+  await tap(page, page.getByRole("dialog", { name: "More actions" }).getByRole("button", { name: "Pin 2 sources to top" }));
+  await page.locator(".toast").filter({ hasText: "Pinned 2 sources" }).waitFor();
+  await bar.getByText("2 picked").waitFor();
+  await tap(page, bar.getByRole("button", { name: "More actions" }));
+  await tap(page, page.getByRole("dialog", { name: "More actions" }).getByRole("checkbox", { name: "Importance: Focus" }));
+  await page.locator(".toast").filter({ hasText: "2 sources: Focus" }).waitFor();
+  await page.keyboard.press("Meta+z");
+  await page.locator(".toast").filter({ hasText: "2 sources: Focus" }).filter({ hasText: /Undid|Undone/ }).waitFor({ timeout: 3000 }).catch(() => {});
+  await page.keyboard.press("Meta+z");
+  await page.waitForTimeout(600);
   await tap(page, bar.getByRole("button", { name: "Archive" }));
   await until("both left the list and the pick ended", async () => !(await row(AGENTS).count()) && !(await row(TESTING).count()) && !(await bar.count()));
   await page.keyboard.press("Meta+z");
@@ -1447,4 +1459,22 @@ journey("phone search: words pasted in and found in a source's text select the f
   await until("the first result is the selected one", async () => (await search.locator('[role=option][aria-selected="true"]').count()) === 1, 2000);
   await page.keyboard.press("Enter");
   await page.locator(".phone-source").waitFor();
+}, "phone");
+
+journey("phone: Edit exercises… in a source's held menu lists its exercises, and one is reworded there (F1163)", async (page) => {
+  await page.evaluate(() => localStorage.setItem("ore-phone-place", JSON.stringify({ tab: "sources", skill: null, openId: null, review: null })));
+  await page.reload();
+  await press(page, page.locator(".phone-sources li button", { hasText: TESTING }).first());
+  await tap(page, page.getByRole("menuitem", { name: "Edit exercises…" }));
+  const box = page.getByRole("dialog", { name: "Exercises" });
+  const row = box.locator(".exercise-row", { hasText: "hypercorrection" });
+  await row.waitFor();
+  await fits44(page, ".exercise-row", "an exercise's row");
+  await tap(page, row);
+  await box.getByLabel("Question").fill("What is hypercorrection?");
+  await tap(page, box.getByRole("button", { name: "Save" }));
+  await box.locator(".exercise-row", { hasText: "What is hypercorrection?" }).waitFor();
+  // A tap outside the sheet closes it.
+  await page.touchscreen.tap(195, 20);
+  await box.waitFor({ state: "detached" });
 }, "phone");

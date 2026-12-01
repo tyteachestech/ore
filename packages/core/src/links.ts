@@ -1,9 +1,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { subdirs } from "./fsutil.ts";
+import { skillFolders } from "./skill-path.ts";
 import { ID_END, itemDirs, readable, readItemDir } from "./items.ts";
-import { paths, type Library } from "./library.ts";
-import { skillNotesPath } from "./notes.ts";
+import { type Library } from "./library.ts";
 import { loadSkills } from "./skills.ts";
 
 // Links between notes (D39): a plain Markdown link whose URL names the target by ID,
@@ -84,9 +83,8 @@ export function noteFiles(lib: Library): NoteFile[] {
     out.push({ from: { kind: "item", id: item.meta.id, title: item.meta.title }, path });
   }
   const names = new Map(loadSkills(lib).skills.map((s) => [s.id, s.name]));
-  const root = paths.skillNotes(lib);
-  for (const id of subdirs(root)) {
-    const path = skillNotesPath(lib, id);
+  for (const { id, dir } of skillFolders(lib)) {
+    const path = join(dir, "notes.md");
     const title = names.get(id);
     if (title !== undefined && existsSync(path)) out.push({ from: { kind: "skill", id, title }, path });
   }

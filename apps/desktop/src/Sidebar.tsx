@@ -46,7 +46,9 @@ const SETTLE: DropAnimation = { duration: 180, easing: "cubic-bezier(0.2, 0, 0, 
  *  where it will land and the other rows slide aside; a skill drops into, out of and within any
  *  collection. Icons sit bare (Dia, Notion); the open skill's row takes its color, as Dia tints a space,
  *  and holds a fainter tint while one of its sources is open. */
-export function Sidebar({ skills, skill, within, home, onHome, feed, onFeed, loose, noSkill, onNoSkill, hidden, peek, drop, onPointer, onOpen, menu, onCreated, onError, newSkill: asked, onArrange, onDeleteCollection }: {
+export function Sidebar({ skills, skill, within, home, onHome, feed, onFeed, loose, noSkill, onNoSkill, hidden, peek, drop, onPointer, onOpen, menu, onCreated, onError, newSkill: asked, collection: wanted, onArrange, onDeleteCollection }: {
+  /** A collection ⌘K found: the keys go to its header, or its name opens to rename. `n` counts the asks. */
+  collection?: { name: string; rename: boolean; n: number };
   skills: Skill[];
   skill: string | null;
   /** A source is open: the selected row is where it sits, so it takes a quieter tint than its own page. */
@@ -236,6 +238,20 @@ export function Sidebar({ skills, skill, within, home, onHome, feed, onFeed, loo
   useEffect(() => {
     if (asked) newSkill();
   }, [asked]);
+  // Each ask once: a sidebar mounted again later never replays the last one.
+  const answered = useRef(wanted?.n);
+  useEffect(() => {
+    if (!wanted || wanted.n === answered.current || !groups.some((g) => g.collection === wanted.name)) return;
+    answered.current = wanted.n;
+    if (wanted.rename) return setRenaming(wanted.name);
+    // After the palette has given the keys back to where they were.
+    const t = setTimeout(() => {
+      const head = [...document.querySelectorAll<HTMLElement>(".sidebar button.side-label")].find((h) => h.querySelector(".side-label-text")?.textContent === wanted.name);
+      head?.scrollIntoView({ block: "nearest" });
+      head?.focus({ preventScroll: true });
+    }, 60);
+    return () => clearTimeout(t);
+  }, [wanted?.n]);
   // Right-click on the sidebar around the rows, as on Finder's or Notion's sidebar.
   const spaceMenu: MenuAction[] = [
     { id: "new-skill", label: "New skill", run: newSkill },

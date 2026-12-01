@@ -543,6 +543,8 @@ journey("Settings: a Model menu opened before the models have come keeps the key
 journey("Settings: words typed in When you review and never sent are still there after the app restarts (real-use round 9)", async (page) => {
   const was = (await ore("today")) as { plan: string };
   const open = async () => {
+    // The page takes keys only once it has drawn: ⌘, pressed as a reload returned opened nothing (F750, and here).
+    await loaded(page);
     await page.keyboard.press("Meta+Comma");
     await page.getByRole("tab", { name: "Review" }).click();
   };

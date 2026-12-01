@@ -35,7 +35,8 @@ import { Palette } from "../Palette";
 import { SkillEditor, sidebarGroups, skillMade } from "../Skills";
 import { TitleField } from "../TitleField";
 import { skillMenu } from "./skill-menu";
-import { sourceImportanceActions } from "../importance";
+import { Exercises } from "../Exercises";
+import { manyImportanceActions, sourceImportanceActions } from "../importance";
 import { courseThumb, fillOwed, lessonsOf, opt, ore, pullFromMac, searchFieldsOf, shareOpen, shareSkills, type Item, type Skill, touched } from "../ore";
 import { Reader } from "../Reader";
 import { Review } from "../Review";
@@ -426,7 +427,7 @@ function SkillNote({ skill, notify, targets, onOpen }: { skill: string; notify: 
   }, [loaded, skill]);
   return (
     <div className="phone-page phone-note" ref={page} onScroll={(e) => restoring.current || skillNoteAt.set(skill, e.currentTarget.scrollTop)}>
-      <NoteBody notes={notes} editorRef={editor} targets={targets} onOpen={onOpen} label="Skill note" placeholder="What you know so far. Type / for blocks." />
+      <NoteBody notes={notes} editorRef={editor} targets={targets} onOpen={onOpen} folds={`skill:${skill}`} label="Skill note" placeholder="What you know so far. Type / for blocks." />
       {/* The notes that link to this one (D39), as under the Mac's skill note and the phone's source notes. */}
       <LinkedFrom target={ref} onOpen={onOpen} />
     </div>
@@ -553,6 +554,7 @@ export function PhoneApp() {
   useEffect(() => void (finishing || setRecorded(false)), [finishing]);
   /** `source`: Review this source, only its exercises. */
   const [reviewing, setReviewing] = useState<{ pick: string[] | null; source?: string; short?: boolean; run: number } | null>(start.review && { pick: start.review.pick, source: start.review.source, short: start.review.short, run: 0 });
+  const [exercisesOf, setExercisesOf] = useState<{ item: string } | { skill: string } | null>(null);
   /** The skill whose editor (name, icon, colour, collection) is open. */
   const [editingSkill, setEditingSkill] = useState<string | null>(null);
   /** The course whose lessons are open, pushed over the list it was tapped in. */
@@ -1014,6 +1016,7 @@ export function PhoneApp() {
     actions: skillActions(lists),
     open: (s) => (setSkill(s.id), setDrawer(false)),
     review: (s) => (setDrawer(false), setReviewing({ pick: [s.id], run: 0 })),
+    exercises: (s) => (setDrawer(false), setExercisesOf({ skill: s.id })),
     edit: (s) => (setDrawer(false), setEditingSkill(s.id)),
   });
   /** A course archived from its menu: every lesson, at once, with Undo; out of its lessons' list too. */
@@ -1049,6 +1052,8 @@ export function PhoneApp() {
             }),
           }]
         : []),
+      { id: "pin", label: sel.every((i) => i.pinned_at) ? `Unpin ${what}` : `Pin ${what} to top`, run: stay(() => sources.pinMany(sel)) },
+      { id: "importance", label: "Importance", run: () => {}, sub: manyImportanceActions(sel, skills, (p) => void sources.importanceMany(sel, p)) },
       { id: "archive", label: `Archive ${what}`, danger: true, run: act(() => sources.archiveMany(sel)) },
     ];
   };
@@ -1093,6 +1098,7 @@ export function PhoneApp() {
       // Each list types the new title on its own row: SwipeRow and Today's Home set what Rename… runs (F48).
       { id: "rename", label: "Rename…", run: () => {} },
       { id: "review-source", label: "Review this source", run: () => setReviewing({ pick: null, source: item.id, run: 0 }) },
+      { id: "exercises", label: "Edit exercises…", run: () => setExercisesOf({ item: item.id }) },
       { id: "pin", label: item.pinned_at ? "Unpin" : "Pin to top", run: () => void pin(item) },
       ...pinMoves(item),
       { id: "move", label: item.status === "done" ? "Move to To read" : "Move to Done", run: () => row.toggle(item) },
@@ -1163,6 +1169,7 @@ export function PhoneApp() {
             onOpenLesson={(id) => open(id)}
             onPin={(item) => void pin(item)}
             onReview={(item) => setReviewing({ pick: null, source: item.id, run: 0 })}
+            onExercises={(item) => setExercisesOf({ item: item.id })}
             onMove={(item, to) => void moveTo(item, to)}
             jumpTo={jumpTo}
             blocked={false}
@@ -1414,6 +1421,7 @@ export function PhoneApp() {
             <SkillPage
               key={skill}
               skill={skillOf}
+              onReview={(item) => setReviewing({ pick: null, source: item, run: 0 })}
               view={<HeadTabs label="Sources shown" tabs={SKILL_TABS} value={skillTab} onChange={(v) => (setSkillTab(v), setSkillAll(false))} />}
               search={{ value: skillQuery, set: setSkillQuery, keys: () => {} }}
               targets={targets}
@@ -1487,6 +1495,7 @@ export function PhoneApp() {
         </Screen>
       )}
       {over}
+      {exercisesOf && <Exercises of={exercisesOf} notify={notify} onClose={() => setExercisesOf(null)} />}
       {searching && (
         <Palette
           actions={[

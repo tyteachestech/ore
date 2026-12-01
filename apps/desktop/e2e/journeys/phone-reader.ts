@@ -1494,3 +1494,42 @@ journey("phone: Finish holds the questions it has no key points for: the recall 
   await tap(page, page.locator(".phone-tools button").filter({ hasText: "Note" }));
   await page.locator(".mynotes").filter({ hasText: "Testing yourself beats rereading" }).waitFor({ timeout: 5000 });
 }, "phone");
+
+journey("phone: words selected inside a highlight he already made open that highlight, its note there, instead of a second one (F1169)", async (page) => {
+  await phoneSource(page, TESTING);
+  // The system's selection, as a long press and its handles leave it.
+  const pick = (phrase: string) => page.evaluate((phrase) => {
+    const walk = document.createTreeWalker(document.querySelector(".doc")!, NodeFilter.SHOW_TEXT);
+    for (let n = walk.nextNode() as Text | null; n; n = walk.nextNode() as Text | null) {
+      const i = n.data.indexOf(phrase);
+      if (i < 0) continue;
+      n.parentElement!.scrollIntoView({ block: "center" });
+      const r = document.createRange();
+      r.setStart(n, i);
+      r.setEnd(n, i + phrase.length);
+      const sel = getSelection()!;
+      sel.removeAllRanges();
+      sel.addRange(r);
+      return;
+    }
+    throw new Error(`“${phrase}” is not in the text`);
+  }, phrase);
+  const bar = page.getByRole("group", { name: "Highlight as" });
+  const field = page.locator(".popup .field");
+  // One he made here, on the phone, with a note.
+  await pick("Each successful retrieval changes the memory itself");
+  await bar.waitFor();
+  await tap(page, bar.getByRole("button", { name: "Highlight", exact: true }));
+  await field.waitFor();
+  await field.fill("Morning plan: recall before reading.");
+  await page.keyboard.press("Escape");
+  await field.waitFor({ state: "detached" });
+  await pick("successful retrieval");
+  await bar.waitFor();
+  await tap(page, bar.getByRole("button", { name: "Highlight", exact: true }));
+  await field.waitFor();
+  if ((await field.inputValue()) !== "Morning plan: recall before reading.") throw new Error(`the popup's note is “${await field.inputValue()}”: a second highlight was made inside the first`);
+  await page.keyboard.press("Escape");
+  // Three in the seed and the one he made: no fifth.
+  await until("Collected counts one new highlight, not two", async () => /Collected 4$/.test((await page.locator(".phone-tools > :first-child").innerText()).trim()));
+}, "phone");

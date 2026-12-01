@@ -129,6 +129,9 @@ type Props = {
   pull?: { current: (() => string | null) | null };
   /** Names the note: its caret is kept when the editor closes and put back when it opens again. */
   place?: string;
+  /** Names the note for its folds alone (folds.ts), where its caret is not kept: a skill's note, which opens
+   *  with its page and must not take the keys. */
+  folds?: string;
 };
 
 // The diagram editor loads only when a diagram is shown or drawn (D40, D103).
@@ -308,7 +311,8 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
         dom.setAttribute("aria-label", live.current.p.label);
         dom.setAttribute("aria-multiline", "true");
       });
-      if (live.current.p.place) unfold = keepFolds(el, live.current.p.place);
+      const folds = live.current.p.folds ?? live.current.p.place;
+      if (folds) unfold = keepFolds(el, folds);
       base = markdownOf(e);
       const b = base;
       if (live.current.p.pull) live.current.p.pull.current = read = () => keepUnedited(original, b, markdownOf(e));

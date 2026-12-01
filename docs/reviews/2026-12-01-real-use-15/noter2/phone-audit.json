@@ -1,0 +1,16 @@
+[
+  {
+    "path": "/lib/items/2026/the-testing-effect-why-retrieval-beats-rereading-01M8SJBPNKQGBX70X0K9MEZVER/notes.md",
+    "value": {
+      "text": "## Big idea\n\nTesting is a learning event, not just a measurement. The benefit only shows after a delay.\n\n- Effortful > easy\n- Confidence + correction = hypercorrection\n\n## Practice plan\n\n<details><summary>Recall without looking</summary>\n\nClose the source and explain the idea.\n\n</details>\n\n<details><summary>Check afterwards</summary>\n\nCompare the explanation with the source.\n\n</details>\n\n|    | When          |\n| :- | :------------ |\n|    |               |\n|    | After attempt |\n\nCompare with [Building Effective Agents](ore:item/01M8SJBPNPYNNTVHWHZVNHVN88).\n\n```text\n[[Building Effective Agents]]\n```\n\nTomorrow: draw the process.\n\n## Teaching\n\n<details><summary>Example</summary>\n\nExplain spacing to a colleague.\n\n</details>\n\n## Building\n\n<details><summary>Example</summary>\n\nRebuild an agent from memory.\n\n</details>\n",
+      "mtime": 1796313654029
+    }
+  },
+  {
+    "path": "/lib/skills/learning/notes.md",
+    "value": {
+      "text": "## My retrieval routine\n\n<details><summary>Recall without looking</summary>\n\nWrite what I know first.\n\n</details>\n\n<details><summary>Check afterwards</summary>\n\nRead only after the first attempt.\n\n</details>\n\n## For teaching\n\n<details><summary>Example</summary>\n\nExplain spacing to a colleague.\n\n</details>\n\n## For building\n\n<details><summary>Example</summary>\n\nRebuild the agent workflow from memory.\n\n</details>",
+      "mtime": 1796313704956
+    }
+  }
+]

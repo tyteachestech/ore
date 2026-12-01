@@ -41,6 +41,8 @@ type Props = {
   onOpen: (t: Omit<LinkTarget, "title">) => void;
   /** Opens a question's source at its passage. */
   onQuestion: (q: Pick<Question, "item" | "id">) => void;
+  /** Review this source: only its exercises. */
+  onReview: (item: string) => void;
   /** Opens a source that answers, or may answer, a question (D75). */
   onOpenSource: (id: string) => void;
   /** After a source was added from a question's research, or a question was added. */
@@ -68,7 +70,7 @@ type Props = {
 
 /** A skill's page (D46): the D23 stats as chips in the header, then two equal columns that each
  *  scroll on their own, so a long note (D41) never buries his questions (D47) and sources. */
-export function SkillPage({ skill, view, search, targets, blocked, onOpen, onQuestion, onOpenSource, onAdded, onAddSource, onSkillChanged, importance, onBringBack, notify, findInNote, onFound, children, noteRow, sub, onSub }: Props) {
+export function SkillPage({ skill, view, search, targets, blocked, onOpen, onQuestion, onReview, onOpenSource, onAdded, onAddSource, onSkillChanged, importance, onBringBack, notify, findInNote, onFound, children, noteRow, sub, onSub }: Props) {
   const tries = useTries(skill.id, notify);
   const ref = useMemo(() => ({ skill: skill.id }), [skill.id]);
   const notes = useNotes(ref, notify);
@@ -199,7 +201,7 @@ export function SkillPage({ skill, view, search, targets, blocked, onOpen, onQue
   if (onSubPage)
     return (
       <div className="skill-page sub" data-color={skill.color} ref={subRef} tabIndex={-1}>
-        {shown ? <TryPage skill={skill} t={shown} tries={tries} onSub={onSub} onPassage={onQuestion} /> : <Forge skill={skill} tries={tries} onSub={onSub} />}
+        {shown ? <TryPage skill={skill} t={shown} tries={tries} onSub={onSub} onPassage={onQuestion} onReview={onReview} /> : <Forge skill={skill} tries={tries} onSub={onSub} />}
       </div>
     );
   return (
@@ -273,7 +275,7 @@ export function SkillPage({ skill, view, search, targets, blocked, onOpen, onQue
                 </Hint>
               </div>
             )}
-            <NoteBody notes={notes} editorRef={editor} targets={targets} onOpen={onOpen} label="Skill note" placeholder={notes.text === "" ? "Or just start writing. Type / for blocks." : "Type / for blocks, [[ to link."} />
+            <NoteBody notes={notes} editorRef={editor} targets={targets} onOpen={onOpen} folds={`skill:${skill.id}`} label="Skill note" placeholder={notes.text === "" ? "Or just start writing. Type / for blocks." : "Type / for blocks, [[ to link."} />
             <LinkedFrom target={ref} onOpen={onOpen} />
           </section>
         </div>

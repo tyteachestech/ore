@@ -453,13 +453,15 @@ function DocTable({ children }: { children?: ReactNode }) {
   const actions = (): MenuAction[] => {
     const cell = at.current;
     if (!cell || !table.current?.contains(cell)) return [];
-    // Only a covered cell has this menu: anywhere else in the text right-click is the Mac's own (D83).
-    if (!cell.classList.contains("covered")) return [];
     const i = cell.cellIndex;
+    const make: MenuAction[] = ctx && i > 0 && cellText(cell) ? [{ id: "exercise", label: "Make an exercise of this cell", divider: true, run: () => void exercise(cell) }] : [];
+    // A cell he has not covered offers the same exercise, with no words selected (native-menu.ts): covering the
+    // column first was a step nobody found (real-use round 12). Selected words keep the Mac's own menu (D83).
+    if (!cell.classList.contains("covered")) return make.length ? [{ id: "column", label: "Cover this column", run: () => toggle(i) }, ...make] : [];
     return [
       { id: "show", label: "Show", run: () => show(cell) },
       { id: "column", label: "Show this column", run: () => toggle(i) },
-      ...(ctx && i > 0 ? [{ id: "exercise", label: "Make an exercise of this cell", divider: true, run: () => void exercise(cell) }] : []),
+      ...make,
     ];
   };
   const cols = useMemo(() => ({ covered, toggle }), [covered, toggle]);
@@ -468,6 +470,8 @@ function DocTable({ children }: { children?: ReactNode }) {
       <WithMenu actions={actions}>
         <table
           ref={table}
+          // His library's source, whose cells make exercises: their right-click is ours (native-menu.ts).
+          data-cells={ctx ? "" : undefined}
           onContextMenuCapture={(e) => (at.current = (e.target as Element).closest("td"))}
           onClick={(e) => {
             const td = coveredAt(e);
@@ -771,6 +775,8 @@ type Props = {
   actionsRef: { current: MenuAction[] };
   /** Review this source: a session of only its exercises. */
   onReview?: (item: Item) => void;
+  /** Edit exercises…: its exercises, to reword or retire. */
+  onExercises?: (item: Item) => void;
   /** Set by the reader: opens the tutor's exercise in the source note (D128.6); `done` gets what he
    *  wrote under its heading when he sends it (⌘↵), or null when he leaves with Esc. */
   practiceRef?: PracticeRef;
@@ -969,6 +975,16 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     p.onChanged();
   };
   const notes = useSourceNote(p.id, p.notify, markKept);
+  /** Keep as source on a Feed post (D107 as amended): saved without a highlight or a note, for one he wants whole.
+   *  Undo lets it go unsaved again, which the library allows only while nothing of his is in it. */
+  const keepPost = () => {
+    const unkeep = async () => {
+      const r = await ore<{ preview: boolean }>("feed", "unkeep", p.id);
+      if (r.preview) (setDoc((cur) => cur && { ...cur, preview: new Date().toISOString() }), p.onChanged());
+    };
+    const keep = () => ore("feed", "keep", p.id).then(markKept);
+    void keep().then(() => p.notify(`Kept “${doc?.title ?? "this post"}” as a source`, "info", unkeep, keep), (e) => p.notify(errorText(e), "error"));
+  };
   // D34.4: the finish step hides the text, highlights, notes and the source note.
   const closedBook = p.finishing;
   /** iPhone: the note (or Collected, or the original) slid over the source: `panelShown`, below. Its tints go as it
@@ -2644,10 +2660,24 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
 
   const setNoteOf = hl.setNote;
 
+  /** The highlight that kept a Feed post (D107), still a plain one with no note: taken away, the post is not saved
+   *  again, unless something else of his is in it, which the library checks (real-use round 10). Every way of
+   *  removing it asks, not only Delete on the popup it was made in: opened again, or removed on the iPhone, it left
+   *  an empty source in his library (real-use round 15). */
+  const keptOnly = (id: string) => !!keptBy.current && sameId(keptBy.current, id) && annOf(id)?.intent === "keep" && !annOf(id)?.note && !(popup?.id === id && popup.note.trim())
+    // With another highlight in the post the library keeps it: this one is then removed like any other, with Undo.
+    && annsRef.current.length === 1;
+  const letGo = async () => {
+    keptBy.current = null;
+    const r = await ore<{ preview: boolean }>("feed", "unkeep", p.id).catch(() => null);
+    if (r?.preview) (setDoc((cur) => cur && { ...cur, preview: new Date().toISOString() }), p.onChanged());
+  };
+
   /** `undoable` false: a selection made only to point (Start from here) goes quietly. */
   async function remove(undoable = true) {
     if (!popup) return;
     const id = popup.id;
+    const only = keptOnly(id);
     unsavedNotes.delete(id); // what he typed goes with the highlight
     closePopup(false);
     let rid: string;
@@ -2656,13 +2686,17 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     } catch {
       return; // creating it failed; already cleaned up
     }
-    await hl.remove(rid, undoable);
+    // The one that kept a post goes quietly: an Undo would put a highlight on a post that is no longer kept.
+    await hl.remove(rid, undoable && !only);
+    if (only) await letGo();
   }
 
   /** Removes a saved highlight from outside its popup (the Collected tab's menu); Undo brings it back. */
   async function removeSaved(id: string) {
+    const only = keptOnly(id);
     if (popup?.id === id) closePopup(false);
-    await hl.remove(id);
+    await hl.remove(id, !only);
+    if (only) await letGo();
   }
 
   /** A highlight's menu in the Collected tab: its type, copy, remove, as in its popup. */
@@ -3088,17 +3122,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           noteRef.current?.focus();
         } else if (is(e, "remove")) {
           e.preventDefault();
-          const id = popup?.id;
-          // The selection that kept a Feed post, removed before he did anything with it: the post is not saved
-          // again (D107), unless he has put something else of his in it since, which the library checks (real-use
-          // round 10). It goes quietly: an Undo would put a highlight on a post that is no longer kept.
-          if (id && keptBy.current && sameId(keptBy.current, id) && sameId(fresh.current, id) && !popup.note.trim() && annOf(id)?.intent === "keep") {
-            void remove(false).then(async () => {
-              keptBy.current = null;
-              const r = await ore<{ preview: boolean }>("feed", "unkeep", p.id).catch(() => null);
-              if (r?.preview) (setDoc((cur) => cur && { ...cur, preview: new Date().toISOString() }), p.onChanged());
-            });
-          } else void remove();
+          void remove();
         } else if (is(e, "cut-text") && canCut) {
           e.preventDefault();
           void cutOut();
@@ -3603,7 +3627,15 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     touchRange.current = null;
     setTouchSel(false);
     if (!r || r.collapsed) return;
-    createHighlight(snapRange(r), intent);
+    // Inside a highlight he already made, that one opens with its note, as on the Mac (it made a second, empty one
+    // inside the first: real-use round 15). A kind he tapped is given to it; plain Highlight leaves its kind.
+    const inside = holderOf(r);
+    if (inside) {
+      const ann = annsRef.current.find((a) => a.id === inside[0]);
+      fresh.current = null;
+      openPopup(inside[0], inside[1], ann?.note ?? "");
+      if (intent !== "keep" && ann?.intent !== intent) void setIntentOf(inside[0], intent);
+    } else createHighlight(snapRange(r), intent);
     window.getSelection()?.removeAllRanges();
   };
 
@@ -3865,6 +3897,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const actions: MenuAction[] = !doc
     ? []
     : [
+        ...(doc.preview ? [{ id: "keep", label: "Keep as source", run: keepPost }] : []),
         { id: "rename", label: "Rename…", hint: label(keys.rename), run: () => setRenaming(true) },
         { id: "author", label: doc.author ? "Edit author…" : "Add author…", run: () => setAuthoring(true) },
         ...(doc.archived_at ? [] : [{ id: "pin", label: doc.pinned_at ? "Unpin" : "Pin to top", hint: label(keys.pin), run: pin }]),
@@ -3877,6 +3910,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           : doc.preview ? []
           : [{ id: "finish", label: "Finish source", hint: label(keys["finish-source"]), run: () => p.setFinishing(true) }]),
         ...(p.onReview ? [{ id: "review-source", label: "Review this source", run: () => p.onReview!(doc) }] : []),
+        ...(p.onExercises && !doc.preview ? [{ id: "exercises", label: "Edit exercises…", run: () => p.onExercises!(doc) }] : []),
         { id: "card-here", label: "Add a key point here…", hint: label(keys.card), run: cardHere },
         ...(video || PHONE ? [] : [{ id: "listen", label: listen ? "Stop listening" : "Listen", hint: label(keys.listen), run: () => (listen ? stopListening() : startListening()) }]),
         { id: "collected", label: questionsShown ? "Close collected" : "Collected", hint: label(keys.collected), run: () => p.onShowSide("questions") },
@@ -4142,9 +4176,14 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           )}
           {/* A Feed post isn't saved until he keeps something from it; this says so, where Finish sits. */}
           {doc?.preview && (
-            <Hint text="Not in your library yet. A highlight or a note keeps it; leave with neither and it’s gone.">
-              <span className="unsaved">Not saved</span>
-            </Hint>
+            <>
+              <Hint text="Not in your library yet. A highlight, a note or Keep as source keeps it; leave with none and it’s gone.">
+                <span className="unsaved">Not saved</span>
+              </Hint>
+              {/* The iPhone's bar has room for one word beside "Not saved"; a narrow Mac window has room for none
+                  (the bar ran under the top bar's radio), and its ⋯ keeps the post there. */}
+              <button className={`pill-btn small${PHONE ? "" : " keep-post"}`} aria-label="Keep as source" onClick={keepPost}>{PHONE ? "Keep" : "Keep as source"}</button>
+            </>
           )}
           {/* What he has collected sits in the toolbar (Reeder's article tools), never over the text he reads. */}
           {readingFor && !PHONE && <ReadingFor qs={doc.prequestions!} onOpen={() => setPreqAsk((n) => n + 1)} />}

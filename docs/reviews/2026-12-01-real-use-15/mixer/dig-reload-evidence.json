@@ -1,0 +1,36 @@
+[
+  {
+    "n": 1,
+    "id": "01M90ZZ89J7AP64D6EKEFN73ZM",
+    "first": "I would ask for a fresh explanation without notes, restart check 1.",
+    "second": "I was still typing my example before the interruption, restart check 1.",
+    "returned": "",
+    "asks": [
+      {
+        "idea": "01M8SJFC09CR8G6SE7AYX9RJDC",
+        "q": "What difference would you expect tomorrow between people who explained it from memory first and people who started by reading their notes?"
+      },
+      {
+        "idea": "01M8SJFC2QFGTG0ZRHJBJDQ3YA",
+        "q": "What would you tell someone who stumbles through their first explanation from memory and thinks the exercise is going badly?"
+      }
+    ]
+  },
+  {
+    "n": 2,
+    "id": "01M90ZZZFH5F8DSP63GGP2GPX5",
+    "first": "I would ask for a fresh explanation without notes, restart check 2.",
+    "second": "I was still typing my example before the interruption, restart check 2.",
+    "returned": "",
+    "asks": [
+      {
+        "idea": "01M8SJFC2QFGTG0ZRHJBJDQ3YA",
+        "q": "If someone stumbles on their first try explaining from memory, what would you tell them about how that attempt went?"
+      },
+      {
+        "idea": "01M8SJFC09CR8G6SE7AYX9RJDC",
+        "q": "Why have learners explain from memory first when looking at their notes would get them through the material faster?"
+      }
+    ]
+  }
+]

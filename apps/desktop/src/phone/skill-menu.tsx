@@ -9,11 +9,12 @@ import type { skillActions } from "../list-actions";
  *  the Mac where a slip can't take a skill's exercises with it. With it, a collection heading's menu and its
  *  rename: the Mac sidebar's Rename…, Move up, Move down and Delete collection (parity by default, Tyler
  *  2026-11-22). What each does is the Mac's own (list-actions.ts): at once, with Undo. */
-export function skillMenu({ skills, actions, open, review, edit }: {
+export function skillMenu({ skills, actions, open, review, exercises, edit }: {
   skills: Skill[];
   actions: ReturnType<typeof skillActions>;
   open: (s: Skill) => void;
   review: (s: Skill) => void;
+  exercises: (s: Skill) => void;
   edit: (s: Skill) => void;
 }) {
   const { move: moveSkill, setImportance, archive } = actions;
@@ -51,6 +52,7 @@ export function skillMenu({ skills, actions, open, review, edit }: {
     return [
     { id: "open", label: "Open", run: () => open(s) },
     { id: "review", label: "Review this skill", run: () => review(s) },
+    { id: "exercises", label: "Edit exercises…", run: () => exercises(s) },
     { id: "edit", label: "Edit skill…", run: () => edit(s) },
     ...(at.i > 0 ? [{ id: "up", label: "Move up", run: () => nudgeSkill(s, -1) }] : []),
     ...(at.i < at.n - 1 ? [{ id: "down", label: "Move down", run: () => nudgeSkill(s, 1) }] : []),

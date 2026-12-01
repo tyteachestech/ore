@@ -455,3 +455,34 @@ test("importance Undo leaves an importance set outside since (a restore from the
   expect(disk).toBe("P3");
   expect(document.body.textContent).toContain("changed since");
 });
+
+test("several sources given an importance, or pinned, as one step: one Undo gives each back what it had (real-use rounds 8 to 13)", async () => {
+  const d = await device({ items: [item("a", { priority: "P3" } as Partial<Item>), item("b"), item("c", { pinned_at: "2026-11-01T00:00:00.000Z" })] });
+  await act(async () => void d.sources().importanceMany(d.state.items.slice(0, 2), "P1"));
+  expect(d.state.items.map((i) => i.priority)).toEqual(["P1", "P1", undefined]);
+  await tick();
+  await act(async () => d.t.undo());
+  await tick();
+  expect(d.state.items.map((i) => i.priority)).toEqual(["P3", undefined, undefined]);
+  expect(d.calls).toEqual(["edit a --priority=P1", "edit b --priority=P1", "edit a --priority=P3", "edit b --priority="]);
+  d.calls.length = 0;
+  // Pin: those not pinned yet, in the list's order; the one already pinned keeps its place.
+  await act(async () => void d.sources().pinMany(d.state.items));
+  const at = d.state.items.map((i) => i.pinned_at);
+  expect(at[2]).toBe("2026-11-01T00:00:00.000Z");
+  expect(at[0]! < at[1]!).toBe(true);
+  await tick();
+  expect(d.calls).toEqual([`pin a --at ${at[0]}`, `pin b --at ${at[1]}`]);
+  await act(async () => d.t.undo());
+  await tick();
+  expect(d.state.items.map((i) => i.pinned_at)).toEqual([undefined, undefined, "2026-11-01T00:00:00.000Z"]);
+  expect(d.calls.slice(2)).toEqual(["pin a --undo", "pin b --undo"]);
+  // All pinned: the same action unpins them, and Undo puts each back where it was.
+  d.calls.length = 0;
+  await act(async () => void d.sources().pinMany([d.state.items[2]!]));
+  expect(d.state.items[2]!.pinned_at).toBeUndefined();
+  await tick();
+  await act(async () => d.t.undo());
+  await tick();
+  expect(d.calls).toEqual(["pin c --undo", "pin c --at 2026-11-01T00:00:00.000Z"]);
+});
