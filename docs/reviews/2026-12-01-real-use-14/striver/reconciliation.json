@@ -1,0 +1,511 @@
+{
+  "method": "Replay each new rating from its canonical state_before with ts-fsrs at retention derived from skills.yaml and source priority; no fuzz or learning/relearning steps. Seed histories are synthetic, so no claim of replaying seed generation from an empty card.",
+  "days": {
+    "2026-12-01": {
+      "ratings": 1,
+      "credited_ms": 17429,
+      "allDueMatch": true
+    },
+    "2026-12-02": {
+      "ratings": 1,
+      "credited_ms": 48284,
+      "allDueMatch": true
+    },
+    "2026-12-03": {
+      "ratings": 2,
+      "credited_ms": 360000,
+      "allDueMatch": true
+    },
+    "2026-12-04": {
+      "ratings": 1,
+      "credited_ms": 64144,
+      "allDueMatch": true
+    },
+    "2026-12-06": {
+      "ratings": 1,
+      "credited_ms": 31887,
+      "allDueMatch": true
+    },
+    "2026-12-07": {
+      "ratings": 3,
+      "credited_ms": 46246,
+      "allDueMatch": true
+    }
+  },
+  "phoneDays": {
+    "2026-12-03": {
+      "ratings": 1,
+      "credited_ms": 6324,
+      "allDueMatch": true
+    },
+    "2026-12-06": {
+      "ratings": 1,
+      "credited_ms": 6150,
+      "allDueMatch": true
+    }
+  },
+  "checks": [
+    {
+      "card": "01M8SAE1KPJJ9V1SHWA6BVW1QX",
+      "ts": "2026-12-01T16:00:34.972Z",
+      "rating": 1,
+      "retention": 0.92,
+      "elapsed_ms": 17429,
+      "credited_ms": 17429,
+      "session": "01M8S5BPS3RFPFFF09CB9R3KNN",
+      "due": "2026-12-02T16:00:34.972Z",
+      "computed_due": "2026-12-02T16:00:34.972Z",
+      "matches": true
+    },
+    {
+      "card": "01M8SAE1KVSFVZT20SBZZBZMFB",
+      "ts": "2026-12-02T16:01:09.708Z",
+      "rating": 3,
+      "retention": 0.92,
+      "elapsed_ms": 48284,
+      "credited_ms": 48284,
+      "session": "01M8VQRH0Y1YAPZ3DMT6MD3031",
+      "due": "2026-12-14T16:01:09.708Z",
+      "computed_due": "2026-12-14T16:01:09.708Z",
+      "matches": true,
+      "ai": {
+        "vendor": "codex",
+        "model": "gpt-6.2-sol",
+        "prompt_version": "grade@4"
+      }
+    },
+    {
+      "card": "01M8SAE1KSY7DA311D0TGEP5FM",
+      "ts": "2026-12-03T16:05:05.465Z",
+      "rating": 1,
+      "retention": 0.92,
+      "elapsed_ms": 197637,
+      "credited_ms": 180000,
+      "session": "01M8YA7WR28ETY6NAX9M7T0YYZ",
+      "due": "2026-12-04T16:05:05.465Z",
+      "computed_due": "2026-12-04T16:05:05.465Z",
+      "matches": true
+    },
+    {
+      "card": "01M8SAE1KVSFVZT20SBZZBZMFF",
+      "ts": "2026-12-03T16:08:12.858Z",
+      "rating": 1,
+      "retention": 0.92,
+      "elapsed_ms": 187163,
+      "credited_ms": 180000,
+      "session": "01M8YA7WR28ETY6NAX9M7T0YYZ",
+      "due": "2026-12-04T16:08:12.858Z",
+      "computed_due": "2026-12-04T16:08:12.858Z",
+      "matches": true
+    },
+    {
+      "card": "01M8SAE1KKPARRTJF7QH6H72V1",
+      "ts": "2026-12-04T16:02:48.034Z",
+      "rating": 3,
+      "retention": 0.92,
+      "elapsed_ms": 64144,
+      "credited_ms": 64144,
+      "session": "01M90WMFVTE2XARNVX2B9XYSB1",
+      "due": "2027-01-02T16:02:48.034Z",
+      "computed_due": "2027-01-02T16:02:48.034Z",
+      "matches": true,
+      "ai": {
+        "vendor": "codex",
+        "model": "gpt-6.2-sol",
+        "prompt_version": "grade@4"
+      }
+    },
+    {
+      "card": "01M8VQSKDVT7BNC0JSGA4WJVEE",
+      "ts": "2026-12-06T16:01:56.925Z",
+      "rating": 3,
+      "retention": 0.92,
+      "elapsed_ms": 31887,
+      "credited_ms": 31887,
+      "session": "01M961DBHRRWHF4GXN6VZK3PPM",
+      "due": "2026-12-08T16:01:56.925Z",
+      "computed_due": "2026-12-08T16:01:56.925Z",
+      "matches": true,
+      "ai": {
+        "vendor": "codex",
+        "model": "gpt-6.2-sol",
+        "prompt_version": "grade@4"
+      }
+    },
+    {
+      "card": "01M8SAE1M05QEMSGMHHTESN9XD",
+      "ts": "2026-12-07T16:00:34.208Z",
+      "rating": 1,
+      "retention": 0.92,
+      "elapsed_ms": 13514,
+      "credited_ms": 13514,
+      "session": "01M98KR3QW9QAFGG61YAD506TZ",
+      "due": "2026-12-08T16:00:34.208Z",
+      "computed_due": "2026-12-08T16:00:34.208Z",
+      "matches": true
+    },
+    {
+      "card": "01M8SAE1KT9TTBF7VPTP9V709W",
+      "ts": "2026-12-07T16:01:01.688Z",
+      "rating": 1,
+      "retention": 0.92,
+      "elapsed_ms": 7991,
+      "credited_ms": 7991,
+      "session": "01M98KS3YH04131J9J2V22W1N3",
+      "due": "2026-12-08T16:01:01.688Z",
+      "computed_due": "2026-12-08T16:01:01.688Z",
+      "matches": true
+    },
+    {
+      "card": "01M8SAE1KVSFVZT20SBZZBZMFE",
+      "ts": "2026-12-07T16:01:11.418Z",
+      "rating": 1,
+      "retention": 0.92,
+      "elapsed_ms": 24741,
+      "credited_ms": 24741,
+      "session": "01M98KRWYK7TZNVBXZ52ZW5S5D",
+      "due": "2026-12-09T16:01:11.418Z",
+      "computed_due": "2026-12-09T16:01:11.418Z",
+      "matches": true
+    }
+  ],
+  "phoneChecks": [
+    {
+      "card": "01M8SAE1KPJJ9V1SHWA6BVW1QX",
+      "ts": "2026-12-03T16:00:54.084Z",
+      "rating": 1,
+      "retention": 0.92,
+      "elapsed_ms": 6324,
+      "credited_ms": 6324,
+      "session": "01M8YA62JRXRF8K8EJWP9P6PDP",
+      "due": "2026-12-04T16:00:54.084Z",
+      "computed_due": "2026-12-04T16:00:54.084Z",
+      "matches": true
+    },
+    {
+      "card": "01M8SAE1KZQEVFAPBJCV00QZ1K",
+      "ts": "2026-12-06T16:01:04.740Z",
+      "rating": 1,
+      "retention": 0.92,
+      "elapsed_ms": 6150,
+      "credited_ms": 6150,
+      "session": "01M961CJ59RPYK97DGK506HY3A",
+      "due": "2026-12-07T16:01:04.740Z",
+      "computed_due": "2026-12-07T16:01:04.740Z",
+      "matches": true
+    }
+  ],
+  "sessionEnds": [
+    {
+      "type": "end",
+      "id": "01M8S5BPS3RFPFFF09CB9R3KNN",
+      "ts": "2026-12-01T16:00:35.153Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": [],
+      "expectedReviews": 1,
+      "expectedKept": 0,
+      "countsMatch": true
+    },
+    {
+      "type": "end",
+      "id": "01M8VQRH0Y1YAPZ3DMT6MD3031",
+      "ts": "2026-12-02T16:01:09.995Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 1,
+      "cut": [],
+      "depth_days": 13,
+      "longest_days": 110,
+      "kept_skills": [
+        {
+          "skill": "learning",
+          "n": 1
+        }
+      ],
+      "expectedReviews": 1,
+      "expectedKept": 1,
+      "countsMatch": true
+    },
+    {
+      "type": "end",
+      "id": "01M8YA7WR28ETY6NAX9M7T0YYZ",
+      "ts": "2026-12-03T16:08:13.127Z",
+      "reviews": 2,
+      "kept": 0,
+      "rescued": 0,
+      "cut": [],
+      "expectedReviews": 2,
+      "expectedKept": 0,
+      "countsMatch": true
+    },
+    {
+      "type": "end",
+      "id": "01M90WMFVTE2XARNVX2B9XYSB1",
+      "ts": "2026-12-04T16:02:48.330Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 1,
+      "cut": [
+        "ai"
+      ],
+      "depth_days": 30,
+      "longest_days": 37,
+      "kept_skills": [
+        {
+          "skill": "ai",
+          "n": 1
+        }
+      ],
+      "expectedReviews": 1,
+      "expectedKept": 1,
+      "countsMatch": true
+    },
+    {
+      "type": "end",
+      "id": "01M961DBHRRWHF4GXN6VZK3PPM",
+      "ts": "2026-12-06T16:01:57.135Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 0,
+      "cut": [],
+      "depth_days": 2,
+      "kept_skills": [
+        {
+          "skill": "learning",
+          "n": 1
+        }
+      ],
+      "expectedReviews": 1,
+      "expectedKept": 1,
+      "countsMatch": true
+    },
+    {
+      "type": "end",
+      "id": "01M98KQYG3V4QCMSBB747Y6RPY",
+      "ts": "2026-12-07T16:00:20.221Z",
+      "reviews": 0,
+      "kept": 0,
+      "rescued": 0,
+      "cut": [],
+      "expectedReviews": 0,
+      "expectedKept": 0,
+      "countsMatch": true
+    },
+    {
+      "type": "end",
+      "id": "01M98KR3QW9QAFGG61YAD506TZ",
+      "ts": "2026-12-07T16:00:34.488Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": [],
+      "expectedReviews": 1,
+      "expectedKept": 0,
+      "countsMatch": true
+    },
+    {
+      "type": "end",
+      "id": "01M98KS3YH04131J9J2V22W1N3",
+      "ts": "2026-12-07T16:01:01.882Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": [],
+      "expectedReviews": 1,
+      "expectedKept": 0,
+      "countsMatch": true
+    },
+    {
+      "type": "end",
+      "id": "01M98KRWYK7TZNVBXZ52ZW5S5D",
+      "ts": "2026-12-07T16:01:11.692Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": [],
+      "expectedReviews": 1,
+      "expectedKept": 0,
+      "countsMatch": true
+    }
+  ],
+  "finalSkillCounts": {
+    "ai": {
+      "solid": 24,
+      "ready": 15,
+      "ready_today": 15
+    },
+    "learning": {
+      "solid": 23,
+      "ready": 15,
+      "ready_today": 14
+    }
+  },
+  "dailyUi": {
+    "4": {
+      "active_ms": 64144,
+      "goal_ms": 300000,
+      "met": false,
+      "new_today": 0,
+      "due": 171,
+      "skills": [
+        {
+          "skill": "ai",
+          "due": 40,
+          "solid": 24,
+          "growing": 26,
+          "ready": 15,
+          "ready_today": 15,
+          "new": 12,
+          "win_back": 7,
+          "mended": 4,
+          "polished": 0,
+          "depth": 1349,
+          "peak": 24,
+          "level": 2,
+          "next_level_at": 45
+        },
+        {
+          "skill": "learning",
+          "due": 40,
+          "solid": 23,
+          "growing": 24,
+          "ready": 17,
+          "ready_today": 16,
+          "new": 32,
+          "win_back": 7,
+          "mended": 2,
+          "polished": 0,
+          "depth": 1816,
+          "peak": 23,
+          "level": 2,
+          "next_level_at": 45
+        }
+      ]
+    },
+    "5": {
+      "active_ms": 0,
+      "goal_ms": 300000,
+      "met": false,
+      "new_today": 0,
+      "due": 173,
+      "skills": [
+        {
+          "skill": "ai",
+          "due": 40,
+          "solid": 24,
+          "growing": 26,
+          "ready": 15,
+          "ready_today": 15,
+          "new": 12,
+          "win_back": 7,
+          "mended": 4,
+          "polished": 0,
+          "depth": 1349,
+          "peak": 24,
+          "level": 2,
+          "next_level_at": 45
+        },
+        {
+          "skill": "learning",
+          "due": 42,
+          "solid": 23,
+          "growing": 24,
+          "ready": 17,
+          "ready_today": 16,
+          "new": 32,
+          "win_back": 7,
+          "mended": 2,
+          "polished": 0,
+          "depth": 1816,
+          "peak": 23,
+          "level": 2,
+          "next_level_at": 45
+        }
+      ]
+    },
+    "6": {
+      "active_ms": 31887,
+      "goal_ms": 300000,
+      "met": false,
+      "new_today": 1,
+      "due": 172,
+      "skills": [
+        {
+          "skill": "ai",
+          "due": 40,
+          "solid": 24,
+          "growing": 26,
+          "ready": 15,
+          "ready_today": 15,
+          "new": 12,
+          "win_back": 7,
+          "mended": 4,
+          "polished": 0,
+          "depth": 1349,
+          "peak": 24,
+          "level": 2,
+          "next_level_at": 45
+        },
+        {
+          "skill": "learning",
+          "due": 42,
+          "solid": 23,
+          "growing": 25,
+          "ready": 17,
+          "ready_today": 16,
+          "new": 31,
+          "win_back": 7,
+          "mended": 2,
+          "polished": 0,
+          "depth": 1819,
+          "peak": 23,
+          "level": 2,
+          "next_level_at": 45
+        }
+      ]
+    },
+    "7": {
+      "active_ms": 46246,
+      "goal_ms": 300000,
+      "met": false,
+      "new_today": 0,
+      "due": 173,
+      "skills": [
+        {
+          "skill": "ai",
+          "due": 41,
+          "solid": 24,
+          "growing": 26,
+          "ready": 15,
+          "ready_today": 15,
+          "new": 18,
+          "win_back": 7,
+          "mended": 4,
+          "polished": 0,
+          "depth": 1349,
+          "peak": 24,
+          "level": 2,
+          "next_level_at": 45
+        },
+        {
+          "skill": "learning",
+          "due": 43,
+          "solid": 23,
+          "growing": 25,
+          "ready": 15,
+          "ready_today": 14,
+          "new": 37,
+          "win_back": 7,
+          "mended": 2,
+          "polished": 0,
+          "depth": 1809,
+          "peak": 23,
+          "level": 2,
+          "next_level_at": 45
+        }
+      ]
+    }
+  }
+}
