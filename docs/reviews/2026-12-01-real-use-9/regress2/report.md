@@ -28,7 +28,7 @@ Suspected cause: `apps/desktop/src/SkillPage.tsx:912`, the module-level `recallD
 
 ### 2. A quick second-window correction is still overwritten by an open highlight note
 
-**S1 · Mac · incomplete coverage of F-new-note-over-newer · 2/2.** The newer saved correction disappears from the current note without a conflict notice. Older revisions remain in the annotation journal, so this is active-note loss rather than destruction of every recoverable copy.
+**S1 · Mac · incomplete coverage of F1078 · 2/2.** The newer saved correction disappears from the current note without a conflict notice. Older revisions remain in the annotation journal, so this is active-note loss rather than destruction of every recoverable copy.
 
 From a fresh Mac page:
 
@@ -75,7 +75,7 @@ Test cleanup: restored the original exercise wording and deliberately rated Agai
 
 ### 4. Search still changes the reading order of mixed Arabic/Hebrew titles
 
-**S3 · Mac and iPhone · neighbor of F-new-rtl-title · 2/2 languages on Mac, Hebrew confirmed on phone.** The text is intact, but the source's language and English suffix swap their visual order between the reader and search, costing recognition when returning to reading.
+**S3 · Mac and iPhone · neighbor of F1087 · 2/2 languages on Mac, Hebrew confirmed on phone.** The text is intact, but the source's language and English suffix swap their visual order between the reader and search, costing recognition when returning to reading.
 
 From a fresh page:
 
@@ -110,22 +110,22 @@ Read the round 7/8 original reports and PR 652's table before these journeys. �
 | F1071 — prequestion evidence | Partial: two newly drafted Markdown prequestion Explain exercises showed quotes; Open in source landed on the first one's evidence. Their files contain two and three passages. Original video timestamp seeking was not replayed. |
 | F1072 — browser rotation | Holds twice: at 844×390 the phone's --keyboard stayed 0px, Review height was 390px, and Done was reachable. Native app behavior not claimed. |
 | F1073 — formula grouping/negation | Original examples hold; changed-variable neighbor fails (finding 3). |
-| F-new-edit-draft-lost | Holds: injected ENOSPC failed save; both edited fields returned after reload. |
-| F-new-redo-before-held-undo | Holds: Save → Undo → Redo with a 1,500 ms held write ended on edited wording. |
-| F-new-note-over-newer | Holds after refresh from a >10-second absence. Still overwrites on the unrefreshed path (finding 2). |
-| F-new-broken-doc-silent | Not tested: creating malformed canonical frontmatter requires a direct library write, prohibited here. A simulated generic failure would not verify this parser-specific fix. |
-| F-new-phone-add-draft | Holds after reload and a day change. Tested ordinary pasted text, not the original 183,027-character paste or OS termination. |
-| F-new-unsaved-note-collected | Holds: Mac recovered the unfinished annotation; phone Key point notes showed the latest retained text in Collected on two separate days. |
-| F-new-draft-retry-nonsense | Holds for both `{}` and `{answer: "not a drafting result"}`: failure and Try again remained, without a false drafted success. Real retry subsequently created two exercises. |
-| F-new-raw-error-codes | Holds for ENOSPC in Edit exercise and Source note, and ETIMEDOUT during Finish. ENOTFOUND and every command were not exhaustively replayed. |
-| F-new-markdown-inline-math | Holds on Mac and phone: inline math rendered, prices and inline code stayed literal. |
-| F-new-rtl-title | Reader fix holds. Search neighbor fails (finding 4). |
+| F1076 | Holds: injected ENOSPC failed save; both edited fields returned after reload. |
+| F1077 | Holds: Save → Undo → Redo with a 1,500 ms held write ended on edited wording. |
+| F1078 | Holds after refresh from a >10-second absence. Still overwrites on the unrefreshed path (finding 2). |
+| F1079 | Not tested: creating malformed canonical frontmatter requires a direct library write, prohibited here. A simulated generic failure would not verify this parser-specific fix. |
+| F1082 | Holds after reload and a day change. Tested ordinary pasted text, not the original 183,027-character paste or OS termination. |
+| F1083 | Holds: Mac recovered the unfinished annotation; phone Key point notes showed the latest retained text in Collected on two separate days. |
+| F1084 | Holds for both `{}` and `{answer: "not a drafting result"}`: failure and Try again remained, without a false drafted success. Real retry subsequently created two exercises. |
+| F1085 | Holds for ENOSPC in Edit exercise and Source note, and ETIMEDOUT during Finish. ENOTFOUND and every command were not exhaustively replayed. |
+| F1086 | Holds on Mac and phone: inline math rendered, prices and inline code stayed literal. |
+| F1087 | Reader fix holds. Search neighbor fails (finding 4). |
 
 Additional passes: F1064's source-note citation hid the floating tutor and opened the note; ⌘J restored the conversation. F1065's actual highlight-note citation, after removal of that highlight, stated “That highlight was removed, so there is nothing to open.” The saved citation was verified as `from: highlight`, not just a citation to the same source paragraph. Failed Source note writing also survived reload (F1013/F999 neighborhood).
 
-**Known-row recurrence:** finding 2 is a remaining path within F-new-note-over-newer's protection promise. Findings 1, 3, and 4 are neighboring gaps, not claims that the original fixed examples reverted. No other known-row recurrence was confirmed. Early screenshots named `d2-deleted-citation*` were an invalid equivalent: that answer cited original source text, which remains usable after a highlight is removed. They are explicitly excluded from findings.
+**Known-row recurrence:** finding 2 is a remaining path within F1078's protection promise. Findings 1, 3, and 4 are neighboring gaps, not claims that the original fixed examples reverted. No other known-row recurrence was confirmed. Early screenshots named `d2-deleted-citation*` were an invalid equivalent: that answer cited original source text, which remains usable after a highlight is removed. They are explicitly excluded from findings.
 
-The current registry still labels `F-new-skill-folder-moved` and `F-new-phone-import-blocks` open, although the run prompt broadly describes all twelve round-8 rows as fixed. I did not refile them. F1066 and F1074 are CI issues, outside the learner replay.
+The current registry still labels `F1080` and `F1081` open, although the run prompt broadly describes all twelve round-8 rows as fixed. I did not refile them. F1066 and F1074 are CI issues, outside the learner replay.
 
 ## Saved-state check
 

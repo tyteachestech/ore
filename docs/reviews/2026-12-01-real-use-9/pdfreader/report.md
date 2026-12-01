@@ -24,7 +24,7 @@ A formula in the explanation requires reading its markup rather than its mathema
 
 **Suggested fix:** normalize inline math in notebook Markdown cells using the existing converter, leaving code and code-output text untouched. Replace the grid's n/a with a notebook case containing both prose math and literal code.
 
-**Prior findings:** adjacent to **F-new-markdown-inline-math**. That row fixed `.md` input; this is a newly verified `.ipynb` path, not evidence that the exact Markdown fix regressed.
+**Prior findings:** adjacent to **F1086**. That row fixed `.md` input; this is a newly verified `.ipynb` path, not evidence that the exact Markdown fix regressed.
 
 ### 2. A notebook result's HTML table loses its learning controls
 

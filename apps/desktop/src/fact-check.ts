@@ -1,7 +1,7 @@
 /** Whether what he typed for a Fact exercise is its answer (D359), so ↵ suggests Good only then.
  *  Strict on purpose: a right answer worded differently says no and he rates it himself, but a wrong one never
  *  says yes. Case, spacing, punctuation, accents and a leading article don't count; what the answer puts in
- *  brackets is optional; one slip of the keys is forgiven in a word of 5 letters or more, two from 10, never in
+ *  brackets is optional; one slip of the keys is forgiven in each word of 5 letters or more, two from 10, never in
  *  a number or a formula. */
 export function factMatches(typed: string, answer: string): boolean {
   const said = norm(typed);
@@ -42,12 +42,18 @@ const norm = (s: string) => {
   return bare || plain;
 };
 
+/** Word by word, each by its own length: counted over the whole phrase, two slips made "minor third" a typo of
+ *  "major third" (real-use round 9). A word typed as two, or two as one, is the same words. */
 const close = (a: string, b: string) => {
   if (a === b) return true;
   if (/\d/.test(a) || /\d/.test(b)) return false;
-  const n = Math.min(a.length, b.length);
-  const allowed = n >= 10 ? 2 : n >= 5 ? 1 : 0;
-  return allowed > 0 && distance(a, b, allowed) <= allowed;
+  const [as, bs] = [a.split(" "), b.split(" ")];
+  if (as.length !== bs.length) return as.join("") === bs.join("");
+  return as.every((w, i) => {
+    const n = Math.max(w.length, bs[i]!.length);
+    const allowed = n >= 10 ? 2 : n >= 5 ? 1 : 0;
+    return w === bs[i] || (allowed > 0 && distance(w, bs[i]!, allowed) <= allowed);
+  });
 };
 
 /** Edits between two strings (a swap of two letters is one), stopping once past `max`. */

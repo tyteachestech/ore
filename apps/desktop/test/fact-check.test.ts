@@ -97,3 +97,15 @@ test("a formula with another name in it is not its answer: no slip of the keys i
   // Prose still forgives one.
   expect(factMatches("photosynthesys", "Photosynthesis")).toBe(true);
 });
+
+test("a slip of the keys is forgiven word by word, so another word of the same shape is not the answer (real-use round 9)", () => {
+  // Two edits across the phrase made "minor third" a typo of "major third": 103 days on a wrong answer.
+  expect(factMatches("Minor third", "Major third")).toBe(false);
+  expect(factMatches("Major thrid", "Major third")).toBe(true);
+  expect(factMatches("majr third", "Major third")).toBe(true);
+  expect(factMatches("retreival practice", "Retrieval practice")).toBe(true);
+  expect(factMatches("spaced repitition", "Spaced repetition")).toBe(true);
+  // One word typed as two, or two as one, is still the answer; a missing word is not.
+  expect(factMatches("photo synthesis", "Photosynthesis")).toBe(true);
+  expect(factMatches("third", "Major third")).toBe(false);
+});
