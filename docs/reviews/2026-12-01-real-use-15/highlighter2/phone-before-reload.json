@@ -1,0 +1,35 @@
+[
+  {
+    "path": "/lib/items/2026/highlighter-field-guide-01M90WJS3AN45DGHEHTHG57AQ1/annotations.iphone.jsonl",
+    "annotations": [
+      {
+        "id": "01M90WK0SE6MH249HMH5A5RFH2",
+        "rev": 2,
+        "ts": "2026-12-04T16:00:55.137Z",
+        "intent": "keep",
+        "status": "open",
+        "exact": "Recognition alone can feel fluent without producing an independent explanation.\n\nFeedback repairs a mistaken explanation.",
+        "note": "Fluency needs a check, and the"
+      },
+      {
+        "id": "01M90WK1NFW2PFMP4VHGX6EBXQ",
+        "rev": 2,
+        "ts": "2026-12-04T16:00:56.018Z",
+        "intent": "apply",
+        "status": "open",
+        "exact": "Close the source and explain",
+        "note": "Try before coffee tomorrow."
+      }
+    ]
+  },
+  {
+    "path": "/lib/items/2026/highlighter-field-guide-01M90WJS3AN45DGHEHTHG57AQ1/doc.md",
+    "meta": {
+      "id": "01M90WJS3AN45DGHEHTHG57AQ1",
+      "title": "Highlighter field guide",
+      "status": "reading",
+      "captured_at": "2026-12-04T16:00:47.210Z",
+      "opened_at": "2026-12-04T16:00:47.305Z"
+    }
+  }
+]

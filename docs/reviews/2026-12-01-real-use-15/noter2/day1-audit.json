@@ -1,0 +1,117 @@
+{
+  "day": "1",
+  "note": "## Big idea\n\nTesting is a learning event, not just a measurement. The benefit only shows after a delay.\n\n- Effortful > easy\n- Confidence + correction = hypercorrection\n\n## Practice plan\n\n<details><summary>Recall first</summary>\n\nClose the source and explain the idea.\n\n</details>\n\n<details><summary>Check afterwards</summary>\n\nCompare the explanation with the source.\n\n</details>\n\n|    | When          |\n| :- | :------------ |\n|    |               |\n|    | After attempt |\n\nCompare with [Building Effective Agents](ore:item/01M8SJBPNPYNNTVHWHZVNHVN88).\n\n```text\n[[Building Effective Agents]]\n```\n\nTomorrow: draw the process.\n\n![Diagram](diagrams/retrieval-loop.excalidraw)\n",
+  "diagrams": [
+    {
+      "file": "items/2026/the-testing-effect-why-retrieval-beats-rereading-01M8SJBPNKQGBX70X0K9MEZVER/diagrams/retrieval-loop.excalidraw",
+      "labels": [
+        "Recall",
+        "Check",
+        "then"
+      ],
+      "count": 6
+    }
+  ],
+  "reviews": [
+    {
+      "ts": "2026-12-01T19:47:29.803Z",
+      "card": "01M8SJBQVVXMQR8PS0MGE1CBJY",
+      "session": "01M8SJBQWAHMH007EJJZC29FMZ",
+      "confidence": 3,
+      "rating": 3,
+      "state_before": {
+        "due": "2026-12-01T19:47:29.803Z",
+        "stability": 0,
+        "difficulty": 0,
+        "elapsed_days": 0,
+        "scheduled_days": 0,
+        "reps": 0,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 0
+      },
+      "state_after": {
+        "due": "2026-12-03T19:47:29.803Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 2,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-01T19:47:29.803Z"
+      },
+      "finishing": true
+    },
+    {
+      "ts": "2026-12-01T16:00:53.268Z",
+      "card": "01M8SJBQVS6HKRBP37KX6KS8B7",
+      "session": "01M8S5C50DY6ZJ7DTZB05AXAND",
+      "confidence": 1,
+      "rating": 1,
+      "elapsed_ms": 21014,
+      "state_before": {
+        "due": "2026-11-27T19:47:29.788Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 2,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-11-25T19:47:29.788Z"
+      },
+      "state_after": {
+        "due": "2026-12-02T16:00:53.268Z",
+        "stability": 0.7012251,
+        "difficulty": 7.39450274,
+        "elapsed_days": 6,
+        "scheduled_days": 1,
+        "reps": 2,
+        "lapses": 1,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-01T16:00:53.268Z"
+      }
+    }
+  ],
+  "sessions": [
+    {
+      "type": "start",
+      "id": "01M8SJBQWAHMH007EJJZC29FMZ",
+      "ts": "2026-12-01T19:47:29.802Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8SJBQWAHMH007EJJZC29FMZ",
+      "ts": "2026-12-01T19:47:29.804Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 0,
+      "cut": [],
+      "depth_days": 2,
+      "kept_skills": [
+        {
+          "skill": "ai",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "type": "start",
+      "id": "01M8S5C50DY6ZJ7DTZB05AXAND",
+      "ts": "2026-12-01T16:00:31.757Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8S5C50DY6ZJ7DTZB05AXAND",
+      "ts": "2026-12-01T16:00:53.525Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    }
+  ]
+}
