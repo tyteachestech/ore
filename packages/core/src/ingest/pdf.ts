@@ -625,8 +625,9 @@ function swapRegions(items: Item[], regions: Region[], blocks: string[], scan: b
     // other column it followed the whole page. With none below (a page number), or above every block
     // (a running head and its page number, which the reader boxes but Ore keeps no region for), it
     // stays with the text drawn before it, so the running-head rule still finds it on the page's first
-    // line. A space goes with the word before it.
-    const top = Math.max(...parts.map((r) => r.box.t));
+    // line. Moving text above every block in place split the lines of an OCR'd book's page into short
+    // paragraphs, even when limited to the page's first line. A space goes with the word before it.
+    const top = parts.length ? Math.max(...parts.map((r) => r.box.t)) : Infinity;
     const below = (i: Item) => {
       const x = (i.x + i.end) / 2;
       let best = -1;
