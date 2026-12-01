@@ -1,0 +1,15 @@
+{"day":1,"name":"D1 start review","ms":50}
+{"day":1,"name":"D1 rate Again and leave","ms":837}
+{"day":1,"name":"D1 create diagram","ms":290}
+{"day":1,"name":"D1 undo move","ms":3}
+{"day":1,"name":"D1 redo move","ms":4}
+{"day":1,"name":"D1 paste within drawing","ms":13}
+{"day":1,"name":"D1 paste between drawings","ms":39}
+{"day":1,"name":"D1 selected paste within","ms":7}
+{"day":1,"name":"D1 selected paste across","ms":9}
+{"day":2,"name":"D2 reload skill note","ms":1011}
+{"day":2,"name":"D2 rename then R attempt 1","ms":1}
+{"day":2,"name":"D2 rename then R attempt 2","ms":2}
+{"day":2,"name":"D2 rate Again and leave","ms":848}
+{"day":3,"name":"D3 close with injected 2500 ms save","ms":2721}
+{"day":3,"name":"D3 source diagram link to Learning","ms":83}

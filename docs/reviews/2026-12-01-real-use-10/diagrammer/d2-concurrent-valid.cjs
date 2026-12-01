@@ -1,0 +1,10 @@
+if(await p.getByRole('button',{name:'Full window',exact:true}).count())await p.getByRole('button',{name:'Full window',exact:true}).click();
+globalThis.p2=await context.newPage();await p2.addInitScript('window.__ORE_BRIDGE = 1774');await p2.addInitScript({path:root+'/apps/desktop/scripts/mock/tauri.js'});await p2.clock.setSystemTime(new Date(await p.evaluate(()=>Date.now())));await p2.goto('http://localhost:1773/');p2.setDefaultTimeout(6000);
+await p2.locator('.note-diagram').first().click();await p2.locator('.draw-tool[aria-label=Box]').waitFor();if(await p2.getByRole('button',{name:'Full window',exact:true}).count())await p2.getByRole('button',{name:'Full window',exact:true}).click();
+await addText(p,'First window: interleave topics',300,570);await p.waitForTimeout(1600);
+console.log('A2 valid',labels());fs.appendFileSync(out+'/concurrent.jsonl',JSON.stringify({round:'2-valid',after:'A',labels:labels()})+'\n');
+await addText(p2,'Second window: check misconceptions',700,570);await p2.waitForTimeout(1600);
+console.log('B2 valid',labels());fs.appendFileSync(out+'/concurrent.jsonl',JSON.stringify({round:'2-valid',after:'B',labels:labels()})+'\n');
+await shot('d2-valid-window-a-loss-repeat');await shot('d2-valid-window-b-loss-repeat',p2);
+log('6 Read | Valid second repeat in full-window canvas: interleave topics saved on disk, then disappeared after second window saved check misconceptions. 2/2 valid two-window tests; one intervening invalid coordinate attempt excluded.');
+await p.getByRole('button',{name:'Done Esc'}).click();await p2.getByRole('button',{name:'Done Esc'}).click();await p2.close();await p.reload();await p.locator('.note-diagram').first().click();await p.locator('.draw-tool[aria-label=Box]').waitFor();await shot('d2-reopened-loss');

@@ -1,0 +1,10 @@
+if(await p.getByRole('button',{name:'Full window',exact:true}).count())await p.getByRole('button',{name:'Full window',exact:true}).click();
+await p.evaluate(()=>window.__ORE_FAIL={diagram:'Disk temporarily unavailable'});
+await addText(p,'Keep the effortful retrieval step',300,600);
+await p.getByRole('button',{name:'Done Esc'}).click();await p.getByRole('button',{name:'Retry',exact:true}).waitFor();await shot('d3-failed-save');
+await p.reload();await openDraw();await p.locator('.draw-canvas').getByText('Keep the effortful retrieval step',{exact:true}).waitFor();await closeDraw();console.log('recovered draft',labels().includes('Keep the effortful retrieval step'));
+log('6 Read | Injected diagram save failure: Not saved/Retry appeared; reloading and reopening recovered the new label and saved it. F1014/F1039 held for this saved map.');
+await openDraw();if(await p.getByRole('button',{name:'Full window',exact:true}).count())await p.getByRole('button',{name:'Full window',exact:true}).click();
+await p.evaluate(()=>window.__ORE_SLOW={diagram:2500});await addText(p,'Practice again next week',300,640);
+await measure('D3 close with injected 2500 ms save',async()=>{await p.getByRole('button',{name:'Done Esc'}).click();await p.getByText('Saving…',{exact:true}).waitFor();await shot('d3-saving');},()=>p.locator('.diagram').waitFor({state:'hidden',timeout:15000}));await p.evaluate(()=>window.__ORE_SLOW={});
+log('6 Read | With a 2500 ms injected diagram delay, Done visibly changed to Saving… before closing. This is a fault-test wait, not natural slowness.');

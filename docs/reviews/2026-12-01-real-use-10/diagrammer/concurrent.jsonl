@@ -1,0 +1,6 @@
+{"round":1,"after":"A","labels":["Recall","Check answer","Feedback","Retrieve later","Wait","Explain aloud","First window: spaced tomorrow"]}
+{"round":1,"after":"B","labels":["Recall","Check answer","Feedback","Retrieve later","Wait","Explain aloud","Second window: explain to a friend"]}
+{"round":2,"after":"A","labels":["Recall","Check answer","Feedback","Retrieve later","Wait","Explain aloud","Second window: explain to a friend"]}
+{"round":2,"after":"B","labels":["Recall","Check answer","Feedback","Retrieve later","Wait","Explain aloud","Second window: explain to a friend"]}
+{"round":"2-valid","after":"A","labels":["Recall","Check answer","Feedback","Retrieve later","Wait","Explain aloud","Second window: explain to a friend","First window: interleave topics"]}
+{"round":"2-valid","after":"B","labels":["Recall","Check answer","Feedback","Retrieve later","Wait","Explain aloud","Second window: explain to a friend","Second window: check misconceptions"]}
