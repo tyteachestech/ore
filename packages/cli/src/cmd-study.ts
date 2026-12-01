@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { relative } from "node:path";
 import {
-  checkAiModel,
+  checkAiModel, prequestionEvidence,
   AiStamp, CardState, cardStates, calibration, raterStats, loadParams, addCellCard, addFigureCard, figureFile, findItem, findItemDir, cardsToRemix, firstEndThisWeek, readReviews, doctor, findVariant, inHeadOk, cardHistory, loadSkills, rejectVariant, remixCard, restoreVariant, remixStats, reviewVersion, setVariant, dueQueue, endSession, sessionMissed, findCard, libraryStats, listCards, openIndex, openLibrary, optimize, paths,
   mergedReviews, readCardFile, rebuildIndex, recordReview, reminderNote, reviewSettings, skillsFileProblems, setAiVendor, setAiModel, setJobAi, jobAi, AI_JOBS, savedModel, listModels, chooseVendor, setReviewSettings, skillGrowth, skillStrength, snapshot, historyPaused, startSession, reopenSession, today, undoReview, withLock, writeCardContent, writeCardMeta, type AiJob, type Card, type Library, type LibraryIndex, type QueueEntry, type EndReceipt, type SkillStats, type Variant,
 } from "@ore/core";
@@ -33,7 +33,19 @@ const shownJson = (lib: Library, c: Card, v?: Variant | null) => ({
   ...(v ? variantJson(lib, c, v) : { ...cardJson(lib, c), ...figureJson(lib, c), in_head_ok: inHeadOk(lib, c) }),
   history: cardHistory(lib, c.meta.id),
   ...sourceDir(lib, c),
+  ...passages(lib, c),
 });
+/** An exercise drafted from a prequestion before it kept its passages has none of its own: its prequestion's are
+ *  read from the source, so the ones already in his library quote and open their passage too (real-use round 7). */
+const passages = (lib: Library, c: Card) => {
+  if (c.meta.evidence?.length || c.meta.from !== "prequestion" || !c.meta.prequestion) return {};
+  try {
+    const evidence = prequestionEvidence(findItem(lib, c.meta.item), c.meta.prequestion);
+    return evidence.length ? { evidence } : {};
+  } catch {
+    return {}; // its source is gone
+  }
+};
 /** source_dir: the source's folder, where the images its question and answer name are, as the reader finds them. */
 export type ShownCard = ReturnType<typeof shownJson>;
 const sourceDir = (lib: Library, c: Card) => {

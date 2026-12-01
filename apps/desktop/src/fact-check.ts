@@ -19,7 +19,7 @@ export function factMatches(typed: string, answer: string): boolean {
 /** Whether a Fact's answer is one that must be typed as written (Tyler, 2026-11-30): an equation, a formula, code.
  *  Any other answer is right when it shows the knowledge in any wording, so one that `factMatches` can't match
  *  is read by the grader before it is called a miss (F1025). */
-export const exactOnly = (answer: string): boolean => /[$`=^\\]|[+×÷*/<>]\s*\d|\d\s*[+×÷*/<>]|[<>]\s*\p{L}\b|\b\p{L}\s*[<>]/u.test(answer);
+export const exactOnly = (answer: string): boolean => /[$`=^\\]|[+×÷*/<>]\s*\d|\d\s*[+×÷*/<>]|[<>]\s*\p{L}\b|\b\p{L}\s*[<>]|(?<![\p{L}\d])![\p{L}(]|&&|\|\|/u.test(answer);
 
 /** Whether a typed Fact that missed gets a second try before its answer shows (D372): only where code
  *  can tell a miss from the same thing in other words, which is an answer of at most three words (what it puts in
@@ -30,8 +30,10 @@ export function secondTry(typed: string, answer: string): boolean {
   return words > 0 && words <= 3;
 }
 
-/** The signs of a formula, in order: the shape of a times or minus sign aside, and a hyphen inside a word left out. */
-const signs = (s: string) => s.normalize("NFKC").replace(/[×·⋅]/g, "*").replace(/÷/g, "/").replace(/[−–]/g, "-").replace(/(?<=\p{L})-(?=\p{L})/gu, "").replace(/[^=+\-*/^<>]/g, "");
+/** The signs of a formula, in order: the shape of a times or minus sign aside, and a hyphen inside a word left out.
+ *  Its brackets and a "not" are signs too: "x + y * z" passed for "(x + y) * z", and "if (ready)" for
+ *  "if (!ready)" (real-use round 7). */
+const signs = (s: string) => s.normalize("NFKC").replace(/[×·⋅]/g, "*").replace(/÷/g, "/").replace(/[−–]/g, "-").replace(/(?<=\p{L})-(?=\p{L})/gu, "").replace(/[^=+\-*/^<>()[\]{}!&|~]/g, "");
 
 const norm = (s: string) => {
   const plain = s.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}.]+/gu, " ").replace(/(?<!\d)\.|\.(?!\d)/g, " ").trim().replace(/\s+/g, " ");

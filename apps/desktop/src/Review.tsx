@@ -1818,6 +1818,8 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
   });
   const lap = useLap(plan, !quick && full && away);
   const counted = lap.min === plan.to;
+  // Under a minute today: the ring keeps the dot any progress lights and the count says "<1", as Home does.
+  const under = plan.to === 0 && t.active_ms > 0;
   // The count crosses the goal on screen: then the dots it throws are the moment, and the burst stays out of it.
   const crossing = !calm && plan.goal > 0 && plan.from < plan.goal && plan.to >= plan.goal;
   const over = quick ? 0 : overDots(plan.goal ? lap.min - plan.goal : 0, plan.goal, ringDots(END_RING));
@@ -1826,7 +1828,7 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
     ? <Ring value={part(full ? t : b)} from={part(b)} met={full ? t.met : !!b?.met} burst={closed && full} size={72} label={goalLabel} />
     : (
       // The ring follows the count, minute by minute; crossing the goal in the count is the moment (the dots it throws), so the burst is for a goal the count never crossed.
-      <Ring step={away && plan.goal > 0} value={!full ? part(b) : !away || !plan.goal ? part(t) : lap.min / plan.goal} from={part(b)} met={!full ? !!b?.met : !away || counted ? t.met : false} burst={closed && full && !crossing} over={over} hit={lap.hit} size={END_RING} label={goalLabel}>
+      <Ring step={away && plan.goal > 0} value={!full ? part(b) : !away || !plan.goal || under ? part(t) : lap.min / plan.goal} from={part(b)} met={!full ? !!b?.met : !away || counted ? t.met : false} burst={closed && full && !crossing} over={over} hit={lap.hit} size={END_RING} label={goalLabel}>
         {counted && <Sparkles over={over} n={ringDots(END_RING)} />}
       </Ring>
     );
@@ -1856,7 +1858,7 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
             {speaks && <MoleSays className="end-says" lines={said.slice(0, 1)} blip={!aloud} />}
             <div className="end-ring" data-staged={!!staged || onStage === -3 || undefined}>
               {ring}
-              {away ? <LapCentre min={lap.min} /> : cluster}
+              {away ? <LapCentre min={lap.min} under={under} /> : cluster}
               {staged && <SkillStage key={staged.skill} row={staged} here={prog.cut[onStage!]!} leaving={leaving} size={END_RING} was={b?.skills ?? t.skills} now={t.skills} skills={skills} />}
             </div>
           </div>

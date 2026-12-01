@@ -6,7 +6,15 @@ import { join, relative } from "node:path";
 
 const root = join(import.meta.dir, "../../../..");
 const baselinePath = join(import.meta.dir, "impeccable-baseline.json");
-const run = Bun.spawnSync([join(root, ".claude/skills/impeccable/scripts/impeccable"), "detect", "apps/desktop/src", "--no-advisory", "--json"], { cwd: root });
+const detect = () => Bun.spawnSync([join(root, ".claude/skills/impeccable/scripts/impeccable"), "detect", "apps/desktop/src", "--no-advisory", "--json"], { cwd: root });
+let run = detect();
+// Its engine comes from a GitHub release the first time. A download that fails is the network, not a finding: it is
+// tried again, twice, a little later (it failed the test job twice in one evening, F1074). CI keeps the engine between runs.
+for (let n = 0; n < 2 && run.exitCode === 127 && /download|cannot verify|network/i.test(run.stderr.toString()); n++) {
+  console.log(`impeccable's engine did not download; trying again: ${run.stderr.toString().slice(0, 200)}`);
+  await Bun.sleep(15_000);
+  run = detect();
+}
 // The detector exits 0 when clean and 2 with findings; anything else (or no JSON) means it didn't run.
 if (![0, 2].includes(run.exitCode ?? -1) || !run.stdout.toString().trim().startsWith("[")) {
   console.log(`impeccable did not run (exit ${run.exitCode}): ${run.stderr.toString().slice(0, 500)}`);

@@ -18,7 +18,7 @@ import { arrangeFeeds, screenFeedsIo, feedGroups, feedIsStale, FEED_VIEWS as VIE
 import { ore, opt, type Skill } from "./ore";
 import { SkillChips, SkillPicker, unfile } from "./Skills";
 import { errorText, load, save, singleFlight, typedLast, useLibraryChanges, type Notify } from "./util";
-import { Working } from "./Working";
+import { useLate, Working } from "./Working";
 import { citeSources, copyCited } from "./cite";
 import { focusQuietly } from "./focus-near";
 
@@ -71,6 +71,8 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
     void Promise.resolve(onOpen(p)).finally(() => setOpening(null));
   };
   const [data, setData] = useState<FeedData | null>(null);
+  /** The first read has taken a moment: only then is it said, so a quick one never flashes. */
+  const slowOpen = useLate(!data, 300);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
   const [view, setViewState] = useState<View>(() => {
@@ -458,7 +460,7 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
       </div>
     );
   // The first read, when it takes a moment: an empty screen looked as if the Feed had not opened.
-  else if (!data) body = <div className="empty-state late"><Working stage="read" label="Opening your feeds…" /></div>;
+  else if (!data) body = slowOpen ? <div className="empty-state"><Working stage="read" label="Opening your feeds…" /></div> : null;
   // Later outlives every feed (D385): with none followed, Later still lists what he kept; once it holds nothing, the way to follow one comes back (F982).
   else if (!feeds.length && (view !== "later" || !data.posts.some((p) => p.later)))
     body = (

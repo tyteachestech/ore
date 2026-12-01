@@ -178,7 +178,8 @@ export function useTries(skill: string, notify: Notify) {
 export type Tries = ReturnType<typeof useTries>;
 
 /** Unsent "How did it go?" boxes, per try, kept when the box closes. */
-const drafts = new Map<string, string>();
+/** A write-up he was typing, by try: kept through a closed panel and an app opened again (real-use round 7). */
+const drafts = kept<string>("ore.try-use-drafts", 30 * 24 * 3600_000);
 
 /** "How did it go?" after a use (Linear's inline edit): Enter keeps it in the works, and from the third use
  *  "It's mine" makes it a tool. Esc closes and keeps the draft. */
@@ -398,7 +399,7 @@ export function Forge({ skill, tries, onSub }: { skill: Skill; tries: Tries; onS
 /** A try typed here, with no passage behind it: what he'll do, and when. Enter or Add adds it, Esc closes. */
 /** A try being typed and left (Back, Esc, or another screen), by skill: the form opens on it again, as the Add box
  *  keeps his words (D342; Codex UX sweep 5). */
-const addDrafts = new Map<string, { plan: string; when: string }>();
+const addDrafts = kept<{ plan: string; when: string }>("ore.try-add-drafts", 30 * 24 * 3600_000);
 
 function AddTry({ skill, onAdd, onClose }: { skill: string; onAdd: (plan: string, when: string) => Promise<boolean>; onClose: () => void }) {
   const [plan, setPlanState] = useState(() => addDrafts.get(skill)?.plan ?? "");

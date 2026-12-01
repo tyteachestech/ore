@@ -1,0 +1,292 @@
+{
+  "items": [
+    {
+      "id": "01M8R0BXMD0Z10ZB5GRGJX51MX",
+      "title": "Notes on spaced repetition scheduling (FSRS)",
+      "status": "done",
+      "skills": [
+        "learning"
+      ]
+    },
+    {
+      "id": "01M8PK9Q158CF5Y4EW1G2H37TF",
+      "title": "Japanese retrieval practice",
+      "status": "inbox",
+      "skills": [
+        "日本語の練習",
+        "retrieval-practice"
+      ]
+    },
+    {
+      "id": "01M8R0BXMCFKX23SXVR2KJNM0E",
+      "title": "A very long title about the neuroscience of habit formation and why cue-routine-reward loops are harder to break than to build",
+      "status": "inbox",
+      "skills": [
+        "habits"
+      ]
+    },
+    {
+      "id": "01M8R0BY150QJYGW5QT3JWEB1H",
+      "title": "Lecture 4 the testing effect",
+      "status": "inbox",
+      "skills": [
+        "learning",
+        "visual-reasoning",
+        "retrieval-practice"
+      ]
+    },
+    {
+      "id": "01M8R0BXMCFKX23SXVR2KJNM0D",
+      "title": "The Story Spine",
+      "status": "done",
+      "skills": [
+        "storytelling-writing"
+      ]
+    },
+    {
+      "id": "01M8PK4TNMBV09B5VCZTDM6JG8",
+      "title": "Close the source and explain the main idea aloud",
+      "status": "inbox",
+      "skills": [
+        "learning",
+        "retrieval-practice"
+      ]
+    },
+    {
+      "id": "01M8R0BXM88RN0KJQXJQ9RRH8C",
+      "title": "The Testing Effect: Why Retrieval Beats Rereading",
+      "status": "reading",
+      "skills": [
+        "teaching",
+        "retrieval-practice",
+        "visual-reasoning"
+      ]
+    },
+    {
+      "id": "01M8R0BXMBN6T6N6VA122M734T",
+      "title": "Building Effective Agents",
+      "status": "inbox",
+      "skills": [
+        "ai",
+        "systems-thinking-for-reliable-learning-across-busy-weeks"
+      ]
+    }
+  ],
+  "cards": [
+    {
+      "id": "01M8R0BYRE31PD1263GP4HAH7J",
+      "item": "01M8R0BXMCFKX23SXVR2KJNM0D",
+      "skills": [
+        "storytelling-writing"
+      ]
+    },
+    {
+      "id": "01M8VQSYT5XMK4F3HSNNZ7J6YK",
+      "item": "01M8R0BXMCFKX23SXVR2KJNM0D",
+      "skills": [
+        "storytelling-writing"
+      ]
+    },
+    {
+      "id": "01M8R0BYRDQ6T4XWPPRXJWN5R2",
+      "item": "01M8R0BXMBN6T6N6VA122M734T",
+      "skills": [
+        "ai",
+        "systems-thinking-for-reliable-learning-across-busy-weeks"
+      ]
+    },
+    {
+      "id": "01M8R0BYRE31PD1263GP4HAH7K",
+      "item": "01M8R0BXMD0Z10ZB5GRGJX51MX",
+      "skills": [
+        "learning"
+      ]
+    },
+    {
+      "id": "01M8R0BYRZQ4W175QNTXB2XWXV",
+      "item": "01M8R0BXMCFKX23SXVR2KJNM0D",
+      "skills": [
+        "storytelling-writing"
+      ]
+    },
+    {
+      "id": "01M8S5KR4YWRQ2KAFY5E39VNN8",
+      "item": "01M8R0BXM88RN0KJQXJQ9RRH8C",
+      "skills": [
+        "teaching",
+        "retrieval-practice",
+        "visual-reasoning"
+      ]
+    },
+    {
+      "id": "01M8VQS1BHZ5GECEV9B1P1QJG0",
+      "item": "01M8R0BXMD0Z10ZB5GRGJX51MX",
+      "skills": [
+        "learning"
+      ]
+    },
+    {
+      "id": "01M8VQS1B6QGT3AVDHFX0VZXY2",
+      "item": "01M8R0BXMD0Z10ZB5GRGJX51MX",
+      "skills": [
+        "learning"
+      ]
+    },
+    {
+      "id": "01M8S5KR4YWRQ2KAFY5E39VNN9",
+      "item": "01M8R0BXM88RN0KJQXJQ9RRH8C",
+      "skills": [
+        "teaching",
+        "retrieval-practice",
+        "visual-reasoning"
+      ]
+    },
+    {
+      "id": "01M8VQSYT6N2VFZVHB1HNM22VP",
+      "item": "01M8R0BXMCFKX23SXVR2KJNM0D",
+      "skills": [
+        "storytelling-writing"
+      ]
+    },
+    {
+      "id": "01M8VQTA2WP5AXBNC61KMYM2J5",
+      "item": "01M8PK4TNMBV09B5VCZTDM6JG8",
+      "skills": [
+        "learning",
+        "retrieval-practice"
+      ]
+    },
+    {
+      "id": "01M8VQSYT6N2VFZVHB1HNM22VQ",
+      "item": "01M8R0BXMCFKX23SXVR2KJNM0D",
+      "skills": [
+        "storytelling-writing"
+      ]
+    },
+    {
+      "id": "01M8R0BYRDQ6T4XWPPRXJWN5R0",
+      "item": "01M8R0BXM88RN0KJQXJQ9RRH8C",
+      "skills": [
+        "teaching",
+        "retrieval-practice",
+        "visual-reasoning"
+      ]
+    },
+    {
+      "id": "01M8R0BYRCN0NSW03M5V196HD1",
+      "item": "01M8R0BXM88RN0KJQXJQ9RRH8C",
+      "skills": [
+        "retrieval-practice",
+        "visual-reasoning"
+      ]
+    },
+    {
+      "id": "01M8R0BYRE31PD1263GP4HAH7H",
+      "item": "01M8R0BXMBN6T6N6VA122M734T",
+      "skills": [
+        "ai",
+        "systems-thinking-for-reliable-learning-across-busy-weeks"
+      ]
+    },
+    {
+      "id": "01M8S5KR4X7N15MYW27T7NX9D3",
+      "item": "01M8R0BXM88RN0KJQXJQ9RRH8C",
+      "skills": [
+        "teaching",
+        "retrieval-practice",
+        "visual-reasoning"
+      ]
+    },
+    {
+      "id": "01M8R0BYRDQ6T4XWPPRXJWN5R1",
+      "item": "01M8R0BXM88RN0KJQXJQ9RRH8C",
+      "skills": [
+        "retrieval-practice",
+        "visual-reasoning"
+      ]
+    }
+  ],
+  "reviews": [
+    {
+      "ts": "2026-11-30T16:03:20.527Z",
+      "id": "01M8R0BYRCN0NSW03M5V196HD1",
+      "rating": 1,
+      "ms": 15607,
+      "due": "2026-12-01T16:03:20.527Z",
+      "stability": 0.68259825,
+      "ai": null
+    },
+    {
+      "ts": "2026-12-01T16:03:38.191Z",
+      "id": "01M8R0BYRDQ6T4XWPPRXJWN5R1",
+      "rating": 3,
+      "ms": 139369,
+      "due": "2026-12-07T16:03:38.191Z",
+      "stability": 8.02879957,
+      "ai": {
+        "vendor": "codex",
+        "model": "gpt-6.2-sol",
+        "prompt_version": "grade@4"
+      }
+    },
+    {
+      "ts": "2026-12-02T16:01:19.716Z",
+      "id": "01M8R0BYRCN0NSW03M5V196HD1",
+      "rating": 3,
+      "ms": 6981,
+      "due": "2026-12-05T16:01:19.716Z",
+      "stability": 3.44222132,
+      "ai": null
+    },
+    {
+      "ts": "2026-12-03T16:01:02.916Z",
+      "id": "01M8R0BYRDQ6T4XWPPRXJWN5R0",
+      "rating": 3,
+      "ms": 39016,
+      "due": "2026-12-21T16:01:02.916Z",
+      "stability": 23.9930422,
+      "ai": {
+        "vendor": "codex",
+        "model": "gpt-6.2-sol",
+        "prompt_version": "grade@4"
+      }
+    },
+    {
+      "ts": "2026-12-03T16:02:14.856Z",
+      "id": "01M8R0BYRE31PD1263GP4HAH7H",
+      "rating": 3,
+      "ms": 8325,
+      "due": "2026-12-11T16:02:14.856Z",
+      "stability": 10.96433194,
+      "ai": null
+    }
+  ],
+  "diagrams": [
+    {
+      "skill": "visual-reasoning",
+      "elements": 12,
+      "unique_ids": 12,
+      "labels": [
+        "Recall",
+        "Compare",
+        "check",
+        "Recall",
+        "Compare",
+        "check"
+      ]
+    },
+    {
+      "skill": "retrieval-practice",
+      "elements": 14,
+      "unique_ids": 14,
+      "labels": [
+        "Recall",
+        "Compare",
+        "check",
+        "Recall",
+        "Compare",
+        "check"
+      ]
+    }
+  ]
+}

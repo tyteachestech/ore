@@ -1,0 +1,825 @@
+{
+  "taken": "2026-12-01T05:37:23.748Z",
+  "docs": [
+    {
+      "folder": "a-closer-look-at-delegation-01M8S5QAWNVM5D1YZG3MTW7N56",
+      "metadata": "id: 01M8S5QAWNVM5D1YZG3MTW7N56\ntype: article\ntitle: A closer look at Delegation\ncaptured_at: 2026-12-01T16:06:38.229Z\nstatus: inbox",
+      "words": 1540,
+      "timestamps": 9,
+      "headings": [
+        "## Video transcript",
+        "### Introduction to delegation",
+        "### Problem awareness",
+        "### Platform awareness",
+        "### Strategic task delegation",
+        "### Delegation recap",
+        "## From the description",
+        "## Key takeaways",
+        "## Exercises",
+        "### Analyze tasks with an AI assistant",
+        "### Reflection",
+        "## What's next"
+      ],
+      "files": [
+        "doc.md",
+        "source.html",
+        "thumbnail.jpg",
+        "transcript.vtt"
+      ],
+      "notes": null
+    },
+    {
+      "folder": "a-closer-look-at-description-01M8S5QEH1GRY4WNH7MQ2WJ0MR",
+      "metadata": "id: 01M8S5QEH1GRY4WNH7MQ2WJ0MR\ntype: article\ntitle: A closer look at Description\ncaptured_at: 2026-12-01T16:06:41.953Z\nstatus: inbox",
+      "words": 1307,
+      "timestamps": 9,
+      "headings": [
+        "## Video transcript",
+        "### Introduction to description",
+        "### Product description",
+        "### Process description",
+        "### Performance description",
+        "### Conclusion and takeaways",
+        "## From the description",
+        "## Key takeaways",
+        "## Exercises",
+        "### Bad Prompt Makeover",
+        "### Reflection",
+        "## What’s next"
+      ],
+      "files": [
+        "doc.md",
+        "source.html",
+        "thumbnail.jpg",
+        "transcript.vtt"
+      ],
+      "notes": null
+    },
+    {
+      "folder": "a-closer-look-at-diligence-01M8S5QRJQZ8Q3BMXWDS36R66C",
+      "metadata": "id: 01M8S5QRJQZ8Q3BMXWDS36R66C\ntype: article\ntitle: A closer look at Diligence\ncaptured_at: 2026-12-01T16:06:52.247Z\nstatus: inbox",
+      "words": 1890,
+      "timestamps": 9,
+      "headings": [
+        "## Video transcript",
+        "### Understanding AI diligence",
+        "### Creation and transparency",
+        "### Deployment and accountability",
+        "### Guidelines and conclusion",
+        "## From the description",
+        "## Video: A closer look at diligence",
+        "## Key takeaways",
+        "## Exercises",
+        "### Creating a Diligence Statement",
+        "### Step 1: Understand Diligence Statements",
+        "### Step 2: Reflect on Your AI Collaboration",
+        "### Step 3: Draft Your Diligence Statement",
+        "### Step 4: Add Your Statement to Your Project",
+        "## Reflection",
+        "## What’s next"
+      ],
+      "files": [
+        "doc.md",
+        "source.html",
+        "thumbnail.jpg",
+        "transcript.vtt"
+      ],
+      "notes": null
+    },
+    {
+      "folder": "a-closer-look-at-discernment-01M8S5QN2XREYNV16EABR7P69Y",
+      "metadata": "id: 01M8S5QN2XREYNV16EABR7P69Y\ntype: article\ntitle: A closer look at Discernment\ncaptured_at: 2026-12-01T16:06:48.669Z\nstatus: inbox",
+      "words": 1731,
+      "timestamps": 8,
+      "headings": [
+        "## Video transcript",
+        "### Introduction",
+        "### What is discernment",
+        "### Recognition process discernment",
+        "### Performance discernment",
+        "### Feedback discernment",
+        "### Recap",
+        "## From the description",
+        "## Key takeaways",
+        "## Exercises",
+        "#### Activity Goal",
+        "#### Instructions",
+        "### Reflection",
+        "## What’s next"
+      ],
+      "files": [
+        "doc.md",
+        "source.html",
+        "thumbnail.jpg",
+        "transcript.vtt"
+      ],
+      "notes": null
+    },
+    {
+      "folder": "a-very-long-title-about-the-neuroscience-of-habit-formation-01M8R088FX6BZPHJM6QANBJHKW",
+      "metadata": "id: 01M8R088FX6BZPHJM6QANBJHKW\ntype: markdown\ntitle: A very long title about the neuroscience of habit formation and why cue-routine-reward loops are harder to break than to build\ncaptured_at: 2026-12-01T05:11:46.941Z\nstatus: inbox",
+      "words": 125,
+      "timestamps": 0,
+      "headings": [
+        "# A very long title about the neuroscience of habit formation and why cue-routine-reward loops are harder to break than to build",
+        "## Loops"
+      ],
+      "files": [
+        ".DS_Store",
+        "doc.md",
+        "source.md"
+      ],
+      "notes": null
+    },
+    {
+      "folder": "additional-activities-01M8S5QWENHJNVBHJKW5FPV75P",
+      "metadata": "id: 01M8S5QWENHJNVBHJKW5FPV75P\ntype: article\ntitle: Additional activities\ncaptured_at: 2026-12-01T16:06:56.213Z\nstatus: inbox",
+      "words": 1088,
+      "timestamps": 0,
+      "headings": [
+        "## Build a personal AI fluency plan",
+        "## Build a personal prompt & pattern library",
+        "## Game night!",
+        "### Swap Riddles",
+        "### Co-operative crosswords",
+        "### Word association",
+        "### More game suggestions"
+      ],
+      "files": [
+        "doc.md",
+        "source.html",
+        "thumbnail.png"
+      ],
+      "notes": null
+    },
+    {
+      "folder": "building-effective-agents-01M8R088FVJHBR4CGVC1RH0Q1V",
+      "metadata": "id: 01M8R088FVJHBR4CGVC1RH0Q1V\ntype: markdown\ntitle: Building Effective Agents\nauthor: Erik Schluntz and Barry Zhang\npublished: 2024-12-19\ncaptured_at: 2026-12-01T05:11:46.939Z\nstatus: inbox",
+      "words": 239,
+      "timestamps": 0,
+      "headings": [
+        "# Building Effective Agents",
+        "## Workflows and agents",
+        "## Patterns"
+      ],
+      "files": [
+        "annotations.tys-mac.jsonl",
+        "assets",
+        "doc.md",
+        "source.md"
+      ],
+      "notes": null
+    },
+    {
+      "folder": "capabilities-limitations-01M8S5Q7FRDYWSMYJJB4EPKACQ",
+      "metadata": "id: 01M8S5Q7FRDYWSMYJJB4EPKACQ\ntype: article\ntitle: Capabilities & limitations\ncaptured_at: 2026-12-01T16:06:34.744Z\nstatus: inbox",
+      "words": 1598,
+      "timestamps": 10,
+      "headings": [
+        "## Video transcript",
+        "### AI capabilities",
+        "### AI limitations",
+        "### Future and human collaboration",
+        "## From the description",
+        "## Key takeaways",
+        "## Exercises",
+        "### Reflection",
+        "## What's next"
+      ],
+      "files": [
+        "doc.md",
+        "source.html",
+        "thumbnail.jpg",
+        "transcript.vtt"
+      ],
+      "notes": null
+    },
+    {
+      "folder": "chaptered-audio-learning-01M8PK9749NTS6AS5J3C5GY1M7",
+      "metadata": "id: 01M8PK9749NTS6AS5J3C5GY1M7\ntype: article\ntitle: Chaptered Audio Learning\nauthor: Ore Fixture Author\ncaptured_at: 2026-11-30T16:05:52.393Z\nstatus: inbox",
+      "words": 108,
+      "timestamps": 2,
+      "headings": [
+        "### Recall chapter",
+        "### Spacing chapter"
+      ],
+      "files": [
+        "doc.md",
+        "source.mp3",
+        "transcript.vtt"
+      ],
+      "notes": null
+    },
+    {
+      "folder": "conclusion-01M8S5QW3T4BQA6ZT7AVPQJ9TT",
+      "metadata": "id: 01M8S5QW3T4BQA6ZT7AVPQJ9TT\ntype: article\ntitle: Conclusion\ncaptured_at: 2026-12-01T16:06:55.866Z\nstatus: inbox",
+      "words": 1589,
+      "timestamps": 9,
+      "headings": [
+        "## Video transcript",
+        "### Course conclusion",
+        "### The 4D framework",
+        "### AI interaction methods",
+        "### Key takeaways",
+        "### Developing fluency",
+        "### Final steps and closing",
+        "## From the description",
+        "## Video: Conclusion",
+        "## Key takeaways",
+        "## Exercises",
+        "### Discuss the AI Fluency Course with Claude",
+        "### Reflection",
+        "## What’s next"
+      ],
+      "files": [
+        "doc.md",
+        "source.html",
+        "thumbnail.jpg",
+        "transcript.vtt"
+      ],
+      "notes": null
+    },
+    {
+      "folder": "effective-prompting-techniques-01M8S5QHXCWRZ0ZXT424KW16E8",
+      "metadata": "id: 01M8S5QHXCWRZ0ZXT424KW16E8\ntype: article\ntitle: Effective prompting techniques\ncaptured_at: 2026-12-01T16:06:45.420Z\nstatus: inbox",
+      "words": 2713,
+      "timestamps": 17,
+      "headings": [
+        "## Video transcript",
+        "### Introduction to prompting",
+        "### Giving context to AI",
+        "### Using examples for output",
+        "### Setting output constraints",
+        "### Breaking down complex tasks",
+        "### Thinking before acting",
+        "### Defining roles and personas",
+        "### Iterative prompting tips",
+        "### Refining and practicing",
+        "## From the description",
+        "## Key takeaways",
+        "## Exercises",
+        "### Reflection",
+        "## What’s next"
+      ],
+      "files": [
+        "doc.md",
+        "source.html",
+        "thumbnail.jpg",
+        "transcript.vtt"
+      ],
+      "notes": null
+    },
+    {
+      "folder": "episode-11-learning-part-1-teenage-sleep-01M8PK2MJD17DZG4MN4GNFG9N7",
+      "metadata": "id: 01M8PK2MJD17DZG4MN4GNFG9N7\ntype: article\ntitle: \"Episode 11: Learning, Part 1: Teenage Sleep\"\nauthor: Oxford Sparks Podcast\ncaptured_at: 2026-11-30T16:02:16.781Z\nstatus: reading",
+      "words": 1929,
+      "timestamps": 17,
+      "headings": [],
+      "files": [
+        "annotations.tys-mac.jsonl",
+        "doc.md",
+        "source.mp3",
+        "transcript.vtt"
+      ],
+      "notes": null
+    },
+    {
+      "folder": "generative-ai-fundamentals-01M8S5Q45MP5W1GAS8FW13FVPQ",
+      "metadata": "id: 01M8S5Q45MP5W1GAS8FW13FVPQ\ntype: youtube\ntitle: Generative AI fundamentals\nauthor: Anthropic\npublished: 2025-06-12\ncaptured_at: 2026-12-01T16:06:31.348Z\nstatus: inbox",
+      "words": 1147,
+      "timestamps": 10,
+      "headings": [
+        "### Introduction to gen AI",
+        "### Three pillars of development",
+        "### How language models work",
+        "### Interaction and future",
+        "## From the description"
+      ],
+      "files": [
+        "doc.md",
+        "source.vtt",
+        "thumbnail.jpg"
+      ],
+      "notes": null
+    },
+    {
+      "folder": "introduction-to-ai-fluency-01M8S5PT4HB05H5SGPSEAM4042",
+      "metadata": "id: 01M8S5PT4HB05H5SGPSEAM4042\ntype: article\ntitle: Introduction to AI Fluency\ncaptured_at: 2026-12-01T16:06:21.073Z\nstatus: reading",
+      "words": 1297,
+      "timestamps": 6,
+      "headings": [
+        "## Video transcript",
+        "## From the description",
+        "## Key takeaways",
+        "## Exercises",
+        "### Putting things into practice",
+        "### Reflection",
+        "## What’s next"
+      ],
+      "files": [
+        "course-cover.png",
+        "doc.md",
+        "source.html",
+        "thumbnail.jpg",
+        "transcript.vtt"
+      ],
+      "notes": null
+    },
+    {
+      "folder": "lecture-4-the-testing-effect-01M8R088VEYF9P81B150P867M6",
+      "metadata": "id: 01M8R088VEYF9P81B150P867M6\ntype: article\ntitle: Lecture 4 the testing effect\ncaptured_at: 2026-12-01T05:11:47.310Z\nstatus: inbox",
+      "words": 137,
+      "timestamps": 2,
+      "headings": [],
+      "files": [
+        "annotations.tys-mac.jsonl",
+        "doc.md",
+        "source.wav",
+        "transcript.vtt"
+      ],
+      "notes": null
+    },
+    {
+      "folder": "marty-lobdell-study-less-study-smart-01M8PK1ENPEHR28C0ERTAV5CMZ",
+      "metadata": "id: 01M8PK1ENPEHR28C0ERTAV5CMZ\ntype: youtube\ntitle: Marty Lobdell - Study Less Study Smart\nauthor: Pierce College District WA\npublished: 2011-07-22\ncaptured_at: 2026-11-30T16:01:37.974Z\nstatus: reading",
+      "words": 9582,
+      "timestamps": 65,
+      "headings": [
+        "### The limits of concentration",
+        "### Ineffective study habits",
+        "### Optimizing study efficiency",
+        "### Post-study rewards",
+        "### Environmental cues",
+        "### Creating a dedicated space",
+        "### Deep processing and meaning",
+        "### Active learning strategies",
+        "### Textbook utilization and review",
+        "### The role of sleep",
+        "### Active recitation techniques",
+        "### The SQ3R study method",
+        "### Using mnemonics",
+        "## From the description"
+      ],
+      "files": [
+        "doc.md",
+        "source.vtt",
+        "thumbnail.jpg"
+      ],
+      "notes": null
+    },
+    {
+      "folder": "notes-on-spaced-repetition-scheduling-fsrs-01M8R088FZ81HQYADZHSCA6G2G",
+      "metadata": "id: 01M8R088FZ81HQYADZHSCA6G2G\ntype: markdown\ntitle: Notes on spaced repetition scheduling (FSRS)\ncaptured_at: 2026-12-01T05:11:46.943Z\nstatus: done\nfinished_at: 2026-12-01T05:11:47.613Z",
+      "words": 99,
+      "timestamps": 0,
+      "headings": [
+        "# Notes on spaced repetition scheduling (FSRS)",
+        "## Stability"
+      ],
+      "files": [
+        "doc.md",
+        "source.md"
+      ],
+      "notes": null
+    },
+    {
+      "folder": "project-planning-and-delegation-01M8S5QB68K11AYJFMDH6JNBRE",
+      "metadata": "id: 01M8S5QB68K11AYJFMDH6JNBRE\ntype: article\ntitle: Project planning and Delegation\ncaptured_at: 2026-12-01T16:06:38.536Z\nstatus: inbox",
+      "words": 696,
+      "timestamps": 0,
+      "headings": [
+        "## Project planning and delegation",
+        "### Step 1: Choose your project",
+        "### Step 2: Project vision and goals",
+        "### Step 3: Task breakdown and delegation analysis",
+        "## Reflection",
+        "## What's next"
+      ],
+      "files": [
+        "doc.md",
+        "source.html",
+        "thumbnail.png"
+      ],
+      "notes": null
+    },
+    {
+      "folder": "recall-while-commuting-01M8PKCCMQNNMDMHZBWNT28AVN",
+      "metadata": "id: 01M8PKCCMQNNMDMHZBWNT28AVN\ntype: epub\ntitle: Recall while commuting\nauthor: Watcher\ncaptured_at: 2026-11-30T16:07:36.343Z\nstatus: reading",
+      "words": 116,
+      "timestamps": 0,
+      "headings": [
+        "# Recall",
+        "# Spacing"
+      ],
+      "files": [
+        "audiobook.mp3",
+        "audiobook.vtt",
+        "doc.md",
+        "source.epub"
+      ],
+      "notes": null
+    },
+    {
+      "folder": "the-4d-framework-01M8S5Q0SWR30RPKSX3Y11S2KD",
+      "metadata": "id: 01M8S5Q0SWR30RPKSX3Y11S2KD\ntype: article\ntitle: The 4D Framework\ncaptured_at: 2026-12-01T16:06:27.900Z\nstatus: inbox",
+      "words": 1568,
+      "timestamps": 10,
+      "headings": [
+        "## Video transcript",
+        "### Introduction to AI fluency",
+        "### Delegation and task sharing",
+        "### Description and communication",
+        "### Discernment in evaluation",
+        "### Diligence and responsibility",
+        "### Conclusion and takeaways",
+        "## From the description",
+        "## Key takeaways",
+        "## Exercises",
+        "### Apply the 4D's",
+        "#### Communication project",
+        "#### Research project",
+        "#### Creative project",
+        "### Reflection",
+        "## What's next"
+      ],
+      "files": [
+        "doc.md",
+        "source.html",
+        "thumbnail.jpg",
+        "transcript.vtt"
+      ],
+      "notes": null
+    },
+    {
+      "folder": "the-description-discernment-loop-01M8S5QND8H2Z1BJRY7ZQVRCQ4",
+      "metadata": "id: 01M8S5QND8H2Z1BJRY7ZQVRCQ4\ntype: article\ntitle: The Description-Discernment loop\ncaptured_at: 2026-12-01T16:06:49.000Z\nstatus: inbox",
+      "words": 627,
+      "timestamps": 0,
+      "headings": [
+        "## Exercises",
+        "### Project execution with description-discernment loops",
+        "#### Step 1: Review your project plan",
+        "#### Step 2: Prepare your description approach",
+        "#### Step 3: Execute your project using description-discernment loops",
+        "### Reflection",
+        "## What's next"
+      ],
+      "files": [
+        "doc.md",
+        "source.html",
+        "thumbnail.png"
+      ],
+      "notes": null
+    },
+    {
+      "folder": "the-first-20-hours-how-to-learn-anything-josh-kaufman-tedxcs-01M8PK0HWX13EPHABN0QV3XSCH",
+      "metadata": "id: 01M8PK0HWX13EPHABN0QV3XSCH\ntype: youtube\ntitle: The first 20 hours -- how to learn anything | Josh Kaufman | TEDxCSU\nauthor: TEDx Talks\npublished: 2013-03-14\ncaptured_at: 2026-11-30T16:01:08.509Z\nstatus: done\nfinished_at: 2026-12-01T16:06:15.165Z",
+      "words": 4168,
+      "timestamps": 45,
+      "headings": [
+        "### Introduction",
+        "### The 10000 hour rule",
+        "### The learning curve",
+        "### Research",
+        "### Method",
+        "### Deconstruct",
+        "### Remove barriers",
+        "### Practice for 20 hours",
+        "### Ukulele",
+        "### How to play songs",
+        "### Gangnam Style",
+        "### Conclusion",
+        "## From the description"
+      ],
+      "files": [
+        "diagrams",
+        "doc.md",
+        "notes.md",
+        "source.vtt",
+        "thumbnail.jpg"
+      ],
+      "notes": "Practice sequence: choose a skill, break it into parts, practise the useful parts.\n\n![Diagram](diagrams/diagram-1.excalidraw)\n\n## Recall\n\nExpert performance can take years, but becoming useful at a skill is faster. Deconstruct the skill, learn enough to self-correct, remove distractions, and practise deliberately for twenty hours through the frustrating beginning."
+    },
+    {
+      "folder": "the-probability-puzzle-01M8PK4RNBR8DZT381XW8VE89W",
+      "metadata": "id: 01M8PK4RNBR8DZT381XW8VE89W\ntype: article\ntitle: The Probability Puzzle\npublished: 2015-01-07\ncaptured_at: 2026-11-30T16:03:26.507Z\nstatus: reading",
+      "words": 6673,
+      "timestamps": 66,
+      "headings": [],
+      "files": [
+        "doc.md",
+        "page.html",
+        "source.mp3",
+        "transcript.vtt"
+      ],
+      "notes": null
+    },
+    {
+      "folder": "the-story-spine-01M8R088FW6XSABPBG3PDNDCN1",
+      "metadata": "id: 01M8R088FW6XSABPBG3PDNDCN1\ntype: markdown\ntitle: The Story Spine\ncaptured_at: 2026-12-01T05:11:46.940Z\nstatus: done\nfinished_at: 2026-12-01T05:11:47.612Z",
+      "words": 138,
+      "timestamps": 0,
+      "headings": [
+        "# The Story Spine",
+        "## The pattern"
+      ],
+      "files": [
+        "annotations.tys-mac.jsonl",
+        "doc.md",
+        "source.md"
+      ],
+      "notes": null
+    },
+    {
+      "folder": "the-testing-effect-why-retrieval-beats-rereading-01M8R088FRSB0WRER6S6Z2QT1M",
+      "metadata": "id: 01M8R088FRSB0WRER6S6Z2QT1M\ntype: markdown\ntitle: \"The Testing Effect: Why Retrieval Beats Rereading\"\ncaptured_at: 2026-12-01T05:11:46.936Z\nstatus: reading",
+      "words": 392,
+      "timestamps": 0,
+      "headings": [
+        "# The Testing Effect: Why Retrieval Beats Rereading",
+        "## What the testing effect is",
+        "## Why it works",
+        "## Using it well"
+      ],
+      "files": [
+        "annotations.tys-mac.jsonl",
+        "doc.md",
+        "notes.md",
+        "source.md"
+      ],
+      "notes": "## Big idea\n\nTesting is a learning event, not just a measurement. The benefit only shows after a delay.\n\n- Effortful > easy\n- Confidence + correction = hypercorrection\n"
+    },
+    {
+      "folder": "watcher-practice-book-01M8PK4S91BGSKBTTTT2JGY0S6",
+      "metadata": "id: 01M8PK4S91BGSKBTTTT2JGY0S6\ntype: epub\ntitle: Watcher practice book\nauthor: Watcher\ncaptured_at: 2026-11-30T16:03:27.137Z\nstatus: reading",
+      "words": 101,
+      "timestamps": 0,
+      "headings": [
+        "# Recall",
+        "# Spacing"
+      ],
+      "files": [
+        "doc.md",
+        "source.epub"
+      ],
+      "notes": null
+    },
+    {
+      "folder": "why-do-we-need-ai-fluency-01M8S5PXER3WXEBKHQ5NFYJQB9",
+      "metadata": "id: 01M8S5PXER3WXEBKHQ5NFYJQB9\ntype: article\ntitle: Why do we need AI Fluency?\ncaptured_at: 2026-12-01T16:06:24.472Z\nstatus: inbox",
+      "words": 1237,
+      "timestamps": 10,
+      "headings": [
+        "## Video transcript",
+        "### Introduction to AI fluency",
+        "### Defining AI fluency",
+        "### Automation mode",
+        "### Augmentation mode",
+        "### Agency mode",
+        "### Framework overview",
+        "## From the description"
+      ],
+      "files": [
+        "doc.md",
+        "source.html",
+        "thumbnail.jpg",
+        "transcript.vtt"
+      ],
+      "notes": null
+    }
+  ],
+  "reviews": [
+    {
+      "ts": "2026-10-02T05:11:48.078Z",
+      "card": "01M8R089K7DQCTPF0MPSNK2RD7",
+      "rating": 3,
+      "confidence": 2,
+      "due": "2026-12-25T05:11:48.076Z"
+    },
+    {
+      "ts": "2026-10-05T05:11:48.079Z",
+      "card": "01M8R089K7DQCTPF0MPSNK2RD7",
+      "rating": 3,
+      "confidence": 2,
+      "due": "2027-02-08T05:11:48.076Z"
+    },
+    {
+      "ts": "2026-10-12T05:11:48.080Z",
+      "card": "01M8R089K7DQCTPF0MPSNK2RD7",
+      "rating": 1,
+      "confidence": 2,
+      "due": "2026-12-04T05:11:48.076Z"
+    },
+    {
+      "ts": "2026-10-13T05:11:48.081Z",
+      "card": "01M8R089K7DQCTPF0MPSNK2RD7",
+      "rating": 3,
+      "confidence": 2,
+      "due": "2026-12-10T05:11:48.076Z"
+    },
+    {
+      "ts": "2026-10-20T05:11:48.081Z",
+      "card": "01M8R089K7DQCTPF0MPSNK2RD7",
+      "rating": 3,
+      "confidence": 2,
+      "due": "2026-12-24T05:11:48.076Z"
+    },
+    {
+      "ts": "2026-11-25T05:11:48.072Z",
+      "card": "01M8R089K6AE117AF3QCY2KM6B",
+      "rating": 3,
+      "confidence": 2,
+      "due": "2026-11-27T05:11:48.072Z",
+      "finishing": true
+    },
+    {
+      "ts": "2026-11-24T05:11:48.075Z",
+      "card": "01M8R089K7DQCTPF0MPSNK2RD6",
+      "rating": 3,
+      "confidence": 2,
+      "due": "2026-11-26T05:11:48.075Z",
+      "finishing": true
+    },
+    {
+      "ts": "2026-11-23T05:11:48.076Z",
+      "card": "01M8R089K7DQCTPF0MPSNK2RD7",
+      "rating": 3,
+      "confidence": 2,
+      "due": "2026-11-25T05:11:48.076Z",
+      "finishing": true
+    },
+    {
+      "ts": "2026-11-22T05:11:48.077Z",
+      "card": "01M8R089K7DQCTPF0MPSNK2RD8",
+      "rating": 3,
+      "confidence": 2,
+      "due": "2026-11-24T05:11:48.077Z",
+      "finishing": true
+    },
+    {
+      "ts": "2026-11-01T05:11:48.082Z",
+      "card": "01M8R089K7DQCTPF0MPSNK2RD7",
+      "rating": 3,
+      "confidence": 2,
+      "due": "2027-01-02T05:11:48.076Z"
+    },
+    {
+      "ts": "2026-11-22T05:11:48.083Z",
+      "card": "01M8R089K7DQCTPF0MPSNK2RD7",
+      "rating": 1,
+      "confidence": 2,
+      "due": "2026-11-26T05:11:48.076Z"
+    },
+    {
+      "ts": "2026-11-30T16:09:13.004Z",
+      "card": "01M8R089K6AE117AF3QCY2KM6B",
+      "session": "01M8PKEDP88AKM6C1QJMTJR1BB",
+      "rating": 1,
+      "confidence": 1,
+      "elapsed_ms": 29705,
+      "due": "2026-12-01T16:09:13.004Z"
+    },
+    {
+      "ts": "2026-12-01T05:11:48.085Z",
+      "card": "01M8R089K7DQCTPF0MPSNK2RD9",
+      "session": "01M8R089KMGVBXT2JH1Q6M4RHD",
+      "rating": 3,
+      "confidence": 3,
+      "due": "2026-12-03T05:11:48.085Z",
+      "finishing": true
+    },
+    {
+      "ts": "2026-12-02T16:00:37.220Z",
+      "card": "01M8S5FZ3KCNR7ZB4DXB4RS210",
+      "session": "01M8VQQYF95RRW8QDYQPTF4RJ7",
+      "rating": 3,
+      "confidence": 3,
+      "elapsed_ms": 35088,
+      "due": "2026-12-04T16:00:37.220Z",
+      "finishing": true
+    },
+    {
+      "ts": "2026-12-02T16:00:56.085Z",
+      "card": "01M8S5FZ3MEA50H6SPRCM7DW0B",
+      "session": "01M8VQQYF95RRW8QDYQPTF4RJ7",
+      "rating": 3,
+      "confidence": 2,
+      "elapsed_ms": 18592,
+      "due": "2026-12-04T16:00:56.085Z",
+      "finishing": true
+    },
+    {
+      "ts": "2026-12-03T16:00:49.608Z",
+      "card": "01M8S5QYJW6FCHKKYF3JGKZXHE",
+      "session": "01M8YA5MPCJSXJ985RE9CV64TW",
+      "rating": 1,
+      "confidence": 1,
+      "elapsed_ms": 15656,
+      "due": "2026-12-04T16:00:49.608Z",
+      "finishing": true
+    },
+    {
+      "ts": "2026-12-03T16:01:42.157Z",
+      "card": "01M8S5QYJW6FCHKKYF3JGKZXHF",
+      "session": "01M8YA5MPCJSXJ985RE9CV64TW",
+      "rating": 3,
+      "confidence": 2,
+      "elapsed_ms": 51711,
+      "due": "2026-12-05T16:01:42.157Z",
+      "finishing": true
+    }
+  ],
+  "sessions": [
+    {
+      "type": "start",
+      "id": "01M8PKEDP88AKM6C1QJMTJR1BB",
+      "ts": "2026-11-30T16:08:42.952Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8PKEDP88AKM6C1QJMTJR1BB",
+      "ts": "2026-11-30T16:09:13.133Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M8R089KMGVBXT2JH1Q6M4RHD",
+      "ts": "2026-12-01T05:11:48.084Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8R089KMGVBXT2JH1Q6M4RHD",
+      "ts": "2026-12-01T05:11:48.086Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 0,
+      "cut": [],
+      "depth_days": 2,
+      "kept_skills": [
+        {
+          "skill": "ai",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "type": "start",
+      "id": "01M8VQQYF95RRW8QDYQPTF4RJ7",
+      "ts": "2026-12-02T16:00:01.513Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8VQQYF95RRW8QDYQPTF4RJ7",
+      "ts": "2026-12-02T16:00:56.465Z",
+      "reviews": 2,
+      "kept": 2,
+      "rescued": 0,
+      "cut": [],
+      "depth_days": 5,
+      "kept_skills": [
+        {
+          "skill": "learning",
+          "n": 2
+        }
+      ]
+    },
+    {
+      "type": "start",
+      "id": "01M8YA5MPCJSXJ985RE9CV64TW",
+      "ts": "2026-12-03T16:00:33.484Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8YA5MPCJSXJ985RE9CV64TW",
+      "ts": "2026-12-03T16:01:42.377Z",
+      "reviews": 2,
+      "kept": 1,
+      "rescued": 0,
+      "cut": [],
+      "depth_days": 2,
+      "kept_skills": [
+        {
+          "skill": "learning",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "type": "start",
+      "id": "01M8YAA1XQMKY66AP12F2BBZ7B",
+      "ts": "2026-12-03T16:02:58.103Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8YAA1XQMKY66AP12F2BBZ7B",
+      "ts": "2026-12-03T16:03:34.392Z",
+      "reviews": 0,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    }
+  ]
+}

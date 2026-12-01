@@ -1,0 +1,34 @@
+{
+ "testers": [
+  {
+   "name": "watcher",
+   "seed": "seed"
+  },
+  {
+   "name": "skiller",
+   "seed": "seed"
+  },
+  {
+   "name": "dresser",
+   "seed": "seed"
+  },
+  {
+   "name": "longhaul",
+   "seed": "big"
+  },
+  {
+   "name": "pocket2",
+   "seed": "seed"
+  },
+  {
+   "name": "regress",
+   "seed": "big"
+  }
+ ],
+ "bridge": {
+  "ORE_MOCK_REAL_AI": "1",
+  "ORE_MOCK_ENRICH": "1",
+  "ORE_AI": "codex",
+  "ORE_BRIDGE_PAGE_CLOCK": "1"
+ }
+}

@@ -27,6 +27,12 @@ export function anchorEvidence(body: string, quotes: (string | { quote: string; 
   return out;
 }
 
+/** The passages prequestion `n`'s key points were found in (D56), found again in the text as it is now: what an
+ *  exercise drafted from that prequestion quotes after the answer and opens in the source. Without them Review had
+ *  no quote to show and Open in source went to wherever he last was (real-use round 7). */
+export const prequestionEvidence = (item: { body: string; meta: { prequestions?: { points?: { evidence: Evidence[] }[] }[] } }, n: number): Evidence[] =>
+  anchorEvidence(item.body, (item.meta.prequestions?.[n - 1]?.points ?? []).flatMap((k) => k.evidence.map((e) => ({ quote: e.exact, start: e.start }))));
+
 // D56: the key points of every prequestion that has none yet, each with the passages that support
 // it. Runs when the quiz opens, while Tyler writes his free recall.
 export async function writeKeyPoints(lib: Library, ref: string) {
