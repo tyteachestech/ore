@@ -23,15 +23,17 @@ export function Working({ label, children, slow, stage = "work" }: { label: stri
   );
 }
 
-/** True once a wait passes 5 s, for a wait drawn its own way that still says how long it takes. */
-export function useLate(on = true) {
+/** True once a wait passes 5 s, for a wait drawn its own way that still says how long it takes. With `ms`, once it
+ *  has taken a moment: a wait said only then, so a quick one never flashes it. A timer, not a delayed
+ *  CSS reveal, which needed a second rule for Reduce Motion. */
+export function useLate(on = true, ms = 5000) {
   const [late, setLate] = useState(false);
   useEffect(() => {
     setLate(false);
     if (!on) return;
-    const t = setTimeout(() => setLate(true), 5000);
+    const t = setTimeout(() => setLate(true), ms);
     return () => clearTimeout(t);
-  }, [on]);
+  }, [on, ms]);
   return late;
 }
 

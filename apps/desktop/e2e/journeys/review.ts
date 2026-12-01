@@ -216,6 +216,25 @@ journey("retiring an exercise in Review updates the strength of the skill page l
   await page.keyboard.press("Escape");
 });
 
+journey("a rating in Review updates the strength of the skill page left open under it once he leaves Review (real-use round 7)", async (page) => {
+  await page.getByRole("button", { name: /^Learning/ }).first().click();
+  await page.locator(".hero-strength").waitFor();
+  const app = oreCalls(page);
+  try {
+    await startReview(page, /Learning/, true);
+    await reveal(page);
+    await page.getByRole("button", { name: "Good", exact: true }).click();
+    await until("the rating is saved", async () => app.rated.length === 1);
+    const from = app.calls.length;
+    await page.keyboard.press("Escape");
+    await page.locator(".review-foot").getByRole("button", { name: "Done" }).click({ timeout: 3000 }).catch(() => {});
+    await page.locator(".review").waitFor({ state: "detached" });
+    await until("the skill page reads its strength again", async () => app.calls.slice(from).some((c) => c[0] === "stats" && c.includes("--skill=learning")));
+  } finally {
+    await app.undoAll();
+  }
+});
+
 journey("Review: Esc gives focus back to Start review when it started there, and from ⌘R with nothing focused to Home's own place", async (page) => {
   const go = page.getByRole("button", { name: "Start review" });
   const pick = page.getByRole("dialog", { name: "What to review" });
@@ -260,6 +279,31 @@ journey("Review: Done after the last due exercise leaves focus on a control Home
     await page.keyboard.press("ArrowDown");
     await until("↓ moves on from it", async () => !!(await on()) && (await on()) !== first);
   } finally {
+    await app.undoAll();
+  }
+});
+
+journey("review: a session under a minute ends on a lit ring and <1 min, as Home says it, never an empty ring and 0 (real-use round 7)", async (page) => {
+  const before = (await ore("today")) as { active_ms: number };
+  if (before.active_ms >= 30_000) throw new Error(`this journey needs a day with under half a minute reviewed: ${before.active_ms} ms`);
+  const app = oreCalls(page);
+  try {
+    await startReview(page, null);
+    await reveal(page);
+    await page.getByRole("button", { name: "Good", exact: true }).click();
+    await until("the rating is saved", async () => app.rated.length === 1);
+    await page.keyboard.press("Escape");
+    await page.locator(".review-foot").getByRole("button", { name: "Done" }).waitFor();
+    const n = page.locator(".end-lap-n");
+    await n.waitFor({ timeout: 15_000 });
+    await page.waitForTimeout(1500); // the count has nothing to count up: the ring settles
+    if (process.env.ORE_E2E_SHOT) await page.locator(".review-end").screenshot({ path: process.env.ORE_E2E_SHOT });
+    const said = await n.getAttribute("aria-label");
+    if (said !== "Under a minute today") throw new Error(`the end screen's minutes read ${JSON.stringify(said)}`);
+    const lit = await page.locator(".review-end .dot-ring circle.on").count();
+    if (!lit) throw new Error("the end ring has no dot lit after a review that counted");
+  } finally {
+    await page.keyboard.press("Escape").catch(() => {});
     await app.undoAll();
   }
 });

@@ -73,3 +73,19 @@ test("an equation with another operator is not its answer: the signs count, the 
   expect(factMatches("one third", "1/3 (one third)")).toBe(true);
   expect(factMatches("9-11 attacks", "The 9/11 attacks")).toBe(false);
 });
+
+test("an equation or code regrouped or negated is not its answer: brackets and ! are signs too (real-use round 7)", () => {
+  expect(factMatches("v = x + y * z", "v = (x + y) * z")).toBe(false);
+  expect(factMatches("v = (x + y) * z", "v = (x + y) * z")).toBe(true);
+  expect(factMatches("v=(x+y)×z", "v = (x + y) * z")).toBe(true);
+  expect(factMatches("if (ready)", "`if (!ready)`")).toBe(false);
+  expect(factMatches("if (ready)", "if (!ready)")).toBe(false);
+  expect(factMatches("if (!ready)", "if (!ready)")).toBe(true);
+  expect(factMatches("a && b", "`a || b`")).toBe(false);
+  expect(factMatches("xs[0]", "`xs[1:]`")).toBe(false);
+  expect(factMatches("len(xs)", "`len(xs)`")).toBe(true);
+  // A gloss at its end is still optional, typed or not; prose keeps its exclamation mark out of it.
+  expect(factMatches("2^10", "2^10 (1,024)")).toBe(true);
+  expect(factMatches("2^10 (1,024)", "2^10 (1,024)")).toBe(true);
+  expect(factMatches("eureka", "Eureka!")).toBe(true);
+});

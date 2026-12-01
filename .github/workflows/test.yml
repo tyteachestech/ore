@@ -27,6 +27,12 @@ jobs:
       - run: bun run --cwd apps/desktop build
       # The iPhone bundle has its own Vite setup (D78): a core import only Bun understands breaks it and nothing else.
       - run: mkdir -p /tmp/empty-library && cd apps/desktop && ORE_PHONE=1 ORE_PHONE_LIBRARY=/tmp/empty-library bunx vite build
+      # Impeccable's engine is downloaded from its GitHub release on first use and checked against a hash beside it.
+      # Kept between runs: that download failed twice in an evening (2026-12-01, F1074) and failed the whole job.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.impeccable
+          key: impeccable-${{ runner.os }}-${{ hashFiles('.claude/skills/impeccable/scripts/impeccable') }}
       - run: bun apps/desktop/scripts/mock/impeccable-gate.ts
   # The journeys in eight runners side by side, each taking whole files of them (apps/desktop/e2e/journeys/), every file on its own fresh library,
   # shared out by the time each file took (e2e/timings.json). One runner took 14 min (2026-11-20); six shared out by journey count
@@ -36,7 +42,9 @@ jobs:
   e2e:
     name: e2e (${{ matrix.shard }}/8)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # A guard against a hang, not a budget: a part is about 11 min with setup, but a slow runner took one of 590 s
+    # to 787 s and the old limit of 15 cancelled it as its last journey passed (2026-12-01).
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:

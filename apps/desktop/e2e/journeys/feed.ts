@@ -765,12 +765,18 @@ journey("⌘K: a blog's link leads with Follow, an article's with Add as a sourc
 
 journey("feed: a slow first read says it is opening, and Try again says it is trying while its read is out (real-use round 6)", async (page) => {
   type W = { __ORE_FAIL?: Record<string, string> };
+  // Every read is held, not only the first: leaving the Feed asks it to read again once the post he left is put
+  // away, and that second read, answered while the first was still held, drew the Feed before the line (F1066).
+  const letGo = async () => {
+    await page.evaluate(() => void delete (window as unknown as { __ORE_HOLD?: Record<string, unknown> }).__ORE_HOLD?.feed);
+    await release(page, "feed");
+  };
   await page.keyboard.press("Meta+1");
-  await hold(page, "feed");
+  await hold(page, "feed", 8);
   await page.keyboard.press("Meta+3");
   await until("the feed's read is out", () => isHeld(page, "feed"));
   await page.getByText("Opening your feeds…").waitFor();
-  await release(page, "feed");
+  await letGo();
   await page.getByText("Opening your feeds…").waitFor({ state: "detached" });
   // It fails, and he tries again on a slow line.
   await page.keyboard.press("Meta+1");
@@ -779,9 +785,9 @@ journey("feed: a slow first read says it is opening, and Try again says it is tr
   const again = page.getByRole("button", { name: "Try again" });
   await again.waitFor();
   await page.evaluate(() => void delete (window as unknown as W).__ORE_FAIL);
-  await hold(page, "feed");
+  await hold(page, "feed", 8);
   await again.click();
   await page.getByRole("button", { name: "Trying again…" }).waitFor();
-  await release(page, "feed");
+  await letGo();
   await page.getByRole("alert").filter({ hasText: "The network is down." }).waitFor({ state: "detached" });
 });

@@ -1302,3 +1302,80 @@ journey("dig: in a skill with one key point nothing is checked, so no stone says
     await ore("skills", "set", "learning", "--goal", "");
   }
 });
+
+journey("dig and forge: an explanation and a write-up he was typing, and a try not yet added, are still in their fields after the app is opened again (real-use round 7)", async (page) => {
+  await ore("skills", "set", "learning", "--goal", "Explain the delayed benefit to a beginner");
+  let id: string | null = null;
+  const skill = (name: RegExp) => page.locator(".sidebar .side-item", { hasText: name }).first().click();
+  const dig = page.getByRole("dialog", { name: "Explain the delayed benefit to a beginner" });
+  try {
+    await page.reload();
+    // A Dig he was writing, closed before Done.
+    await skill(/^Learning$/);
+    await page.getByRole("button", { name: "Dig", exact: true }).click();
+    await dig.getByLabel("What you remember").fill("Spacing works because the forgetting between");
+    await page.keyboard.press("Escape");
+    await dig.waitFor({ state: "detached" });
+    // A try made, done, and its write-up left half typed: in a skill with nothing being tried, so it is the one tried now.
+    await skill(/^Focus & Attention$/);
+    await page.getByRole("button", { name: "Forge" }).click();
+    await page.getByRole("button", { name: "Add something to try" }).click();
+    await page.getByLabel("I’ll…").fill("Quiz myself before rereading");
+    await page.keyboard.press("Enter");
+    const row = page.locator(".forge-row").filter({ hasText: "Quiz myself before rereading" });
+    await row.locator(".forge-open").click();
+    id = await page.locator(".try-page").getAttribute("data-try");
+    await page.getByRole("button", { name: "I did it" }).click();
+    await page.getByLabel("How did it go?").fill("Got three of five, the rest");
+    await page.keyboard.press("Escape");
+    // A try typed in another skill and not added.
+    await skill(/^Creativity$/);
+    await page.getByRole("button", { name: "Forge" }).click();
+    await page.getByRole("button", { name: "Add something to try" }).click();
+    await page.getByLabel("I’ll…").fill("Sketch it before naming it");
+    await page.keyboard.press("Escape");
+
+    await page.reload();
+    await skill(/^Creativity$/);
+    await page.getByRole("button", { name: "Forge" }).click();
+    await page.getByRole("button", { name: "Add something to try" }).click();
+    await until("the try he was typing is back in its field", async () => (await page.getByLabel("I’ll…").inputValue()) === "Sketch it before naming it");
+    await page.getByLabel("I’ll…").fill("");
+    await page.keyboard.press("Escape");
+    await skill(/^Learning$/);
+    await page.getByRole("button", { name: "Dig", exact: true }).click();
+    await until("the explanation he was writing is back in the Dig", async () => (await dig.getByLabel("What you remember").inputValue()) === "Spacing works because the forgetting between");
+    await dig.getByLabel("What you remember").fill("");
+    await page.keyboard.press("Escape");
+    await dig.waitFor({ state: "detached" });
+    await skill(/^Focus & Attention$/);
+    await page.getByRole("button", { name: "Forge" }).click();
+    await row.locator(".forge-open").click();
+    await page.getByRole("button", { name: "I did it" }).click();
+    await until("the write-up he was typing is back", async () => (await page.getByLabel("How did it go?").inputValue()) === "Got three of five, the rest");
+    await page.getByLabel("How did it go?").fill("");
+    await page.keyboard.press("Escape");
+  } finally {
+    await page.locator(".sidebar .side-item").first().click().catch(() => {});
+    if (id) await ore("annotate", id, "--status", "deleted");
+    await ore("skills", "set", "learning", "--goal", "");
+  }
+});
+
+journey("a skill's menu in the sidebar has Review this skill, which starts a review of that skill alone, and ⌘K offers it on the skill's page (real-use round 7)", async (page) => {
+  const app = oreCalls(page);
+  const row = page.locator(".sidebar .side-item", { hasText: /^Learning$/ }).first();
+  await row.click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Review this skill" }).click();
+  await page.locator(".review-q").waitFor();
+  if (await page.getByRole("dialog", { name: "What to review" }).count()) throw new Error("Review this skill asked what to review");
+  const due = app.calls.filter((c) => c[0] === "due");
+  if (!due.length || due.some((c) => !c.includes("--skill=learning"))) throw new Error(`the review asked for ${JSON.stringify(due)}, not the one skill`);
+  await page.keyboard.press("Escape");
+  await page.locator(".review").waitFor({ state: "detached" });
+  await row.click();
+  await page.keyboard.press("Meta+k");
+  await page.keyboard.type("Review Learning");
+  await page.getByRole("option", { name: "Review Learning" }).waitFor();
+  await page.keyboard.press("Escape");
+});

@@ -1,0 +1,24 @@
+{
+  "sums": {
+    "2026-11-30": {
+      "ratings": 1,
+      "ms": 15607,
+      "rows": [
+        {
+          "card": "01M8R0BYRCN0NSW03M5V196HD1",
+          "rating": 1,
+          "due": "2026-12-01T16:03:20.527Z",
+          "ms": 15607
+        }
+      ]
+    }
+  },
+  "notes": [
+    "habits",
+    "retrieval-practice",
+    "systems-thinking-for-reliable-learning-across-busy-weeks",
+    "visual-reasoning",
+    "日本語の練習"
+  ],
+  "skills": "# Skills (D25). Priority maps to desired retention (P1 0.92, P2 0.88, P3 0.80)\n# and breaks ties in the review queue. It never changes FSRS math.\n# ai: claude | codex   (the AI for every job; ORE_AI overrides. One job can have its own under `jobs:`, e.g. jobs: {grade: {ai: codex}})\nai: claude\nskills:\n  - id: ai\n    name: AI\n    priority: P1\n    hook: Build and explain AI systems in my work\n    icon: mc:ai\n    color: purple\n    collection: Ty Teaches Tech\n  - id: learning\n    name: Learning\n    priority: P1\n    hook: How people learn and remember\n    icon: mc:brain\n    color: pink\n    collection: Ty Teaches Tech\n    goal: Explain why retrieval practice beats rereading after a week\n  - id: teaching\n    name: Teaching\n    priority: P1\n    hook: Explaining ideas so they land\n    icon: mc:black_board\n    color: blue\n    collection: Ty Teaches Tech\n  - id: storytelling-writing\n    name: Storytelling & Writing\n    priority: P2\n    hook: Clear, compelling writing and narrative\n    icon: mc:pen_2\n    collection: Craft\n  - id: creator-business\n    name: Creator Business\n    priority: P2\n    hook: Running a creator business\n  - id: creativity\n    name: Creativity\n    priority: P2\n    hook: Generating and shaping ideas\n  - id: habits\n    name: Habits\n    priority: P3\n    hook: Building and breaking habits\n    icon: mc:leaf\n    color: green\n    collection: Life\n  - id: focus-attention\n    name: Focus & Attention\n    priority: P3\n    hook: Directing attention, deep work\n  - id: self-regulation-motivation\n    name: Self-Regulation & Motivation\n    priority: P3\n    hook: Managing energy, emotion and drive\n  - id: distributed-systems-and-consensus-protocols-for-very-large-c\n    name: Distributed Systems and Consensus Protocols for Very Large Clusters\n    priority: P3\n    collection: Craft\n  - id: retrieval-practice\n    name: Retrieval Practice\n    priority: P1\n    icon: mc:brain\n    color: teal\n  - id: systems-thinking-for-reliable-learning-across-busy-weeks\n    name: Systems Thinking for Reliable Learning Across Busy Weeks\n    priority: P3\n    icon: mc:science\n    color: blue\n  - id: 日本語の練習\n    name: 日本語の練習\n    priority: P3\n    icon: mc:translate\n    color: green\n  - id: visual-reasoning\n    name: Visual Reasoning\n    priority: P3\n    icon: mc:bulb\n    color: orange\n"
+}

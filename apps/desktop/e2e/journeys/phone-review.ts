@@ -926,3 +926,17 @@ journey("phone: under an answer longer than the screen the four ratings stay at 
     if (h < 44) throw new Error(`a rating is ${h} pt tall`);
   }
 }, "phone");
+
+// Real-use round 7: the keyboard's height is the tallest screen seen less what shows now, so a window turned on
+// its side (a browser; the app itself is portrait only) read as a keyboard 454 pt tall and Review collapsed to nothing.
+journey("phone: a window turned on its side is not read as a keyboard, so Review keeps its height (real-use round 7)", async (page) => {
+  const keyboard = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--keyboard").trim());
+  try {
+    await page.setViewportSize({ width: 844, height: 390 });
+    await until("no keyboard is counted after the turn", async () => ["", "0px"].includes(await keyboard()));
+    await page.waitForTimeout(300);
+    if (!["", "0px"].includes(await keyboard())) throw new Error(`turned on its side, the keyboard reads ${await keyboard()}`);
+  } finally {
+    await page.setViewportSize({ width: 390, height: 844 });
+  }
+}, "phone");

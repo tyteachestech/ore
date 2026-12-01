@@ -1,6 +1,7 @@
 // Diagrams in the source note (D40, D103): the in-house editor in an overlay, and the static preview the
 // note shows. Loaded only when a note has a diagram or one is being drawn, so it stays out of the main bundle.
 import { createElement, useCallback, useEffect, useRef, useState } from "react";
+import { useLate } from "./Working";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createPortal } from "react-dom";
 import Editor from "./draw/Editor";
@@ -71,6 +72,7 @@ export default function DiagramEditor({ args, name, loaded, notify, onClose, onF
   const nameRef = useRef(name);
   const [failed, setFailed] = useState<string | null>(null);
   const [initial, setInitial] = useState<{ els: El[]; files: Files } | null>(null);
+  const opening = useLate(!initial, 300);
   const onDisk = useRef<Scene | null>(null);
   /** Whether the note links the file: a new diagram's first save links it, by the open note or its file. */
   const linked = useRef(true);
@@ -303,7 +305,7 @@ export default function DiagramEditor({ args, name, loaded, notify, onClose, onF
       </div>
       <div className="diagram-canvas">
         {/* A wait says so: a slow read left the sheet blank. */}
-        {!initial && <p className="diagram-opening late" role="status">Opening…</p>}
+        {opening && <p className="diagram-opening" role="status">Opening…</p>}
         {initial && (
           <Editor
             initial={initial.els}

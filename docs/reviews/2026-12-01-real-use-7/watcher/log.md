@@ -1,0 +1,48 @@
+# Watcher friction log
+
+Compressed days: November 30–December 3, 2026. Timings use page performance.now and include automation overhead; completion times are not blank-screen durations. Pass/context lines are retained to explain what happened next. No continuous reading-time measurement.
+
+- Day 1 · Mac · Step 6 Add chaptered YouTube: 5357 ms (completion, includes browser automation)
+- Day 1 · Mac · Step 6 · Chaptered YouTube imported in 5.357 s, captions and chapters visible. Native player relay absent; player gives explicit quit/reopen or YouTube option (harness limit).
+- Day 1 · Mac · Step 6 Add long lecture: 4318 ms (completion, includes browser automation)
+- Day 1 · Mac · Step 6 Add direct MP3 sleep episode: 14873 ms (completion, includes browser automation)
+- Day 1 · Mac · Step 6 Add podcast page: 44549 ms (completion, includes browser automation)
+- Day 1 · Mac · Step 6 Add practice EPUB: 806 ms (completion, includes browser automation)
+- Day 1 · Mac · Step 6 Add chaptered MP3: 798 ms (completion, includes browser automation)
+- Day 1 · Mac · Step 6 Add matching EPUB: 294 ms (completion, includes browser automation)
+- Day 1 · Mac · Step 6 Attach matching audiobook: 1047 ms (completion, includes browser automation)
+- Day 1 · Mac · Step 6 · Book audio attached in 1.047 s and played at shared 1.25x; original attempt correctly refused mismatched wording (21%). Input fixture corrected, not a product bug.
+- Day 1 · Mac · Step 3–5 · One seed Fact rated Again; left session. Day 1 audio highlight and note saved while playing; cross-timestamp attempt needed a repeat; MP3 paused at 73.871 s, speed 1.25x. Diagram created in chaptered video note.
+- Day 2 · Mac · Step 2 Day 2 reload: 203 ms (completion, includes browser automation)
+- Day 2 · Mac · Step 6 · MP3 resumes paused at 73 s at 1.25x. Note reopens intact. Day 1 selection was shifted by the automation scrolling during follow, so cross-timestamp coverage is not claimed from that attempt. Repeated after manual wheel stops following.
+- Day 2 · Mac · Step 6 · Video diagram reopened with its Deconstruct the skill box. MP3 manual scroll offered Back to current; it returned to the playing passage.
+- Day 2 · Mac · Step 6 Video quiz Check: 11874 ms (completion, includes browser automation)
+- Day 2 · Mac · Step 6 Video quiz 2: 7360 ms (completion, includes browser automation)
+- Day 2 · Mac · Step 6 Video quiz 3: 8364 ms (completion, includes browser automation)
+- Day 2 · Mac · Step 6 Video quiz 4: 8359 ms (completion, includes browser automation)
+- Day 2 · Mac · Step 6 · Finished chaptered YouTube from its transcript: recall saved, all four quiz responses returned in 7.36–11.874 s with checking feedback. Playback itself remained unavailable.
+- Day 2 · Mac · Step 6 Add embedded video lesson for folded transcript: 41541 ms (completion, includes browser automation)
+- Day 2 · Mac · Step 6 · Find professor in folded lesson transcript says Not found; Enter does not unfold it, although professor is in its first spoken paragraph. Had to open the transcript manually. First sighting; checked against F525 below.
+- Day 2 · Mac · Step 6 · Listen bar appeared on article; leaving stopped speech. Folded Find control updated to 1/1 as soon as transcript opened: F525 fixed case holds; hidden-only searching is an existing scope limitation, not a confirmed recurrence.
+- Day 3 · Mac · Step 6 Retry missing audio: 188 ms (completion, includes browser automation)
+- Day 3 · Mac · Step 6 · Aborted audio-file fetch produced Try again; restoring access and retrying recovered playback. F1023 held.
+- Day 3 · Mac · Step 6 · Podcast timestamp 01:50 sought and played; scrubber key worked. Long-video Find reached calgon. Book reopened paused at its earlier place. Delayed source read was visibly Opening; leaving MP3 during play stopped it.
+- Day 3 · Mac · Step 3–5 · Two video exercises rated Good, two kept and +5 days on end screen. Explain reveal was 57 ms; final AI grade timing was not captured. Step 6 delayed source opened in 2144 ms with Opening shown. Scrub moved 110.63 to 111 s; ] while slider focused did not change speed.
+- Day 4 · Mac · Step 6 Retry missing audio: 130 ms (completion, includes browser automation)
+- Day 4 · Mac · Step 6 · Aborted audio-file fetch produced Try again; restoring access and retrying recovered playback. F1023 held.
+- Day 4 · Mac · Step 3 Video Explain completed check: 12432 ms (completion, includes browser automation)
+- Day 4 · Mac · Step 3 Open in source from video exercise: 349 ms (completion, includes browser automation)
+- Day 4 · Mac · Step 3–6 · Video Explain checked in 12.432 s; Open in source opened the source but no supporting text was marked (investigated below). Player moment untestable without YouTube relay (F1022 known open half). Again and Good saved; interrupted audio resumed at 86 s. Missing-file retry passed again, retaining 111 s. Folded Find again needed manual unfolding, then updated to 1/1 without retyping; no F525 recurrence.
+- Day 4 · Mac · Step 3 · Open in source on two video exercises drafted from prequestions showed no quoted passage and reopened the old 11:39 passage, instead of deconstruction at 09:47 or self-correction at 10:21/10:57. Reproduced after reload with a different exercise (2/2). Needed transcript Find to recover context. Distinct from F1022: text itself is unanchored.
+- Day 1 · iPhone · Step 6 · Seed recording played, timestamp 00:30 sought to 30.318 s; source note saved. Same chaptered YouTube added but transcript explicitly waits for Mac and relay is absent. Direct MP3 could not be fetched in this browser and was queued for Mac; same-source phone parity is limited by the separate unsynced seed.
+- Day 2 · iPhone · Step 6 · Reopened at 30 s paused; note intact and revised. Changed speed to 1.5x, rotated landscape, scrolled transcript. Leaving during playback paused the recording.
+- Day 3 · iPhone · Step 6 Phone missing-file retry: 242 ms (completion, includes browser automation)
+- Day 3 · iPhone · Step 6 · Day 3 resumed at 31 s and 1.5x, revised note intact. Aborted recording fetch gave Try again; recovery resumed playback.
+- Day 3 · iPhone · Step 6 · Finish saved recall and showed the no-quiz summary; kept reading for the next commute. Forced landscape hid transcript text, but native phone is portrait-only (prior round documented this), so excluded from findings.
+- Day 4 · iPhone · Step 6 Phone reopen lecture: 994 ms (completion, includes browser automation)
+- Day 4 · iPhone · Step 6 Phone missing-file retry: 276 ms (completion, includes browser automation)
+- Day 4 · iPhone · Step 6 · Recording resumed at 31 s, 1.5x, with revised note and recall. Portrait player stayed pinned while content scrolled. Second missing-file failure recovered through Try again. Finish saved recall and marked source done without AI.
+- Day 4 · iPhone · Steps 3–5 · One seed Fact answered and rated Good, checked in 54 ms without AI. Left the next exercise unrated. End-screen and saved-file totals checked below.
+- Day 4 · iPhone · Steps 3–5 · Saved phone rating elapsed_ms=18654, Good, due December 11 at 08:01:52 local; end shows 1 kept and +9 days, matching its saved session. Home shows <1 of 10 min. Reading-only days credited zero.
+- Day 1–4 · Mac · Steps 2–5 audit · Task ratings credit 29.705 s, 0 s, 53.680 s, 67.367 s by day; saved sessions end with 1/0, 0/0, 2/2, 2/1 reviewed/kept (Day 2 has no session). A later Day 4 source-link repeat ended with zero ratings. The seeded history was excluded.
+- Day 1 · iPhone · Step 6 · Podcast episode page also failed to fetch and stayed queued for Mac. No completed phone podcast import is claimed.

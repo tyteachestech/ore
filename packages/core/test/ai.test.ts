@@ -21,7 +21,7 @@ import { setSkillLook } from "../src/skills.ts";
 import { findCard, listCards, writeNewCard } from "../src/cards.ts";
 import { addSnippet, addText } from "../src/ingest/index.ts";
 import { sha256 } from "../src/fsutil.ts";
-import { createItem, findItem, setItemStatus, setPrequestionAttempt, updateItemMeta } from "../src/items.ts";
+import { createItem, findItem, setItemStatus, setPrequestionAttempt, updateItemMeta, updatePrequestion } from "../src/items.ts";
 import { appendNote, setChapterRecall, setNotes, setRecall } from "../src/notes.ts";
 import { acceptSuggestedSkill, addSkill, archiveSkill, dismissSuggestedSkill, loadSkills, setItemSkills, undoSuggestedSkill } from "../src/skills.ts";
 import { readTopic } from "../src/topics.ts";
@@ -891,6 +891,26 @@ describe("AI adapter", () => {
     expect(needsEnrich(findItem(lib, id), listCards(lib))).toBe(false);
     expect((await enrichItem(lib, id)).skipped).toBeDefined();
     expect(calls()).toBe(3);
+  });
+
+  // Real-use round 7: an exercise drafted from a prequestion had no passage, so Review showed no quote after the
+  // answer and Open in source went to wherever he last was in it (a video, 11:39 instead of 09:47).
+  test("a prequestion's exercise keeps the passages its key points were found in", async () => {
+    const lib = await tempLibrary();
+    const { item } = await addSnippet(lib, { text: "Workflows follow predefined code paths. Agents direct their own tool use." });
+    const id = item.meta.id;
+    fakeClaude([enrichOut(["Why do agents differ?", "When is a workflow better?"]), enrichOut(["X?", "Y?"], [preqDraft(1, "In LLM systems, why do agents differ from workflows?"), preqDraft(2, "In LLM systems, when is a workflow better than an agent?")])]);
+    await enrichItem(lib, id);
+    const body = findItem(lib, id).body;
+    const evidence = anchorEvidence(body, ["Agents direct their own tool use."]);
+    expect(evidence).toHaveLength(1);
+    await updatePrequestion(lib, id, 1, (p) => ({ ...p, points: [{ text: "Agents choose their steps", evidence }, { text: "Again, the same passage", evidence }] }));
+    await setItemStatus(lib, id, "done");
+    await enrichItem(lib, id);
+    const [one, two] = listCards(lib);
+    expect(one!.meta.evidence).toEqual(evidence);
+    // No key points found yet for the second: it is drafted as before, with no passage.
+    expect(two!.meta.evidence).toBeUndefined();
   });
 
   // The plan folds a highlight whose idea a prequestion already asks into that prequestion's prompt, so

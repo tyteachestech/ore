@@ -1,0 +1,52 @@
+- Day 1: 2 Open command palette: 32 ms
+- Day 1: 6 Add skill Retrieval Practice: 426 ms
+- Day 1: 6 Add skill Systems Thinking for Reliable Learning Across Busy Weeks: 401 ms
+- Day 1: 6 Add skill 日本語の練習: 399 ms
+- Day 1: 6 Add skill Visual Reasoning: 384 ms
+- Day 1: 6 Four new skill notes, icons and colours saved through the app.
+- Day 1: 3 Start review from Learning with Cmd R: 109 ms
+- Day 1: 3 Reveal first answer: 45 ms
+- Day 1: 3 Rate Again and leave: 502 ms
+- Day 1: 6 Diagram copy paste: 8 ms
+- Day 1: 6 Close drawing save: 206 ms
+- Day 1: 6 Drew two labelled boxes, connected and labelled arrow, copied/pasted and five undo/redo steps.
+- Day 1: 6 Diagram copy paste: 6 ms
+- Day 1: 6 Close drawing save: 201 ms
+- Day 1: 6 Drew two labelled boxes, connected and labelled arrow, copied/pasted and five undo/redo steps.
+- Day 1: 6 Drag Agents to Systems: 365 ms
+- Day 1: 6 Add Japanese source saved: 312 ms
+- Day 1: 3 No visible Review entry on Learning; used Cmd R general picker. D59 says skill header starts review.
+- Day 1: Harness correction: fixed Math.random for cart ending also made diagram IDs identical. Excluding those drawings; recreate with normal random IDs. Not an Ore finding.
+- Day 1: 6 Diagram copy paste: 4 ms
+- Day 1: 6 Close drawing save: 193 ms
+- Day 1: 6 Drew two labelled boxes, connected and labelled arrow, copied/pasted and five undo/redo steps.
+- Day 1: 6 Diagram copy paste: 4 ms
+- Day 1: 6 Close drawing save: 206 ms
+- Day 1: 6 Drew two labelled boxes, connected and labelled arrow, copied/pasted and five undo/redo steps.
+- Day 2: 6 Resume yesterday Dig: field empty after Esc then next-day reload; 110-character attempt not available. Checking whether Cancel intentionally discards.
+- Day 2: 6 Dig check completes: 817 ms
+- Day 2: 6 Dig draft survives Close/reopen, but reload discards it. Reproduced second time; no warning or recovery.
+- Day 2: 3 Day2 open review picker: 295 ms
+- Day 2: 3 Rename skill during review: 514 ms
+- Day 2: 3 Check Fact result: 20039 ms
+- Day 2: 3 Correction: 20039 ms used an incorrect completion selector. Actual grade command 9804 ms, with reading feedback; not a 20-second UI wait.
+- Day 2: 3 Failed exercise save shows error: 44 ms
+- Day 2: 3 Slow exercise save: 2311 ms
+- Day 2: 6 Slow skill importance save: 237 ms
+- Day 2: 6 Delete skill with exercises then Cmd Z restored Retrieval Practice and its note/diagram.
+- Day 3: 6 Forge return: yesterday unfinished How did it go text is empty after reload; plan itself kept.
+- Day 3: 6 Forge reflection second reproduction: empty after reopening Forge following reload.
+- Day 3: 6 Save Forge reflection: 827 ms
+- Day 3: 3 Second skill has no Review entry; Cmd R opens general selection instead of current skill (D59).
+- Day 3: 3 Check recalled Fact: 52 ms
+- Day 3: 6 Close drawing mid-save (injected 2200 ms): 2824 ms
+- Day 3: 6 Diagram failed save says Not saved and Retry; retry and close worked. Slow Done waited for save.
+- Day 3: 6 Reorder Visual Reasoning: 109 ms
+- Day 3: 6 Reorder Craft: 97 ms
+- Day 4: 3 Start only Retrieval Practice: 215 ms
+- Day 4: 3 Explain feedback completed: 11391 ms
+- Day 4: 3 Rate Explain Good and end: 884 ms
+- Day 4: 5 After Explain became a gem, Retrieval Practice still shows 0 cut, 1 nearly cut, 1 missed, 1 rough, 4 new. No stats reread observed after rating.
+- Day 4: 5 Second stale skill-page result after rating: reopen skill to refresh. See before/after stats in counts.jsonl.
+- Day 4: 5 Final reconciliation: Today active_ms 47341 equals the two saved ratings (39016 + 8325); Home <1 of 10 min. Empty-session exit showed no receipt, so no final settled-ring claim.
+- Day 4: Cleanup: no commands in flight, failure/delay hooks cleared, owned context and connection closed. Project Git status clean.

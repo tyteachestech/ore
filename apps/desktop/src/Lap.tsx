@@ -65,10 +65,12 @@ export function useLap(plan: Lap, go: boolean): { min: number; hit: number } {
 /** What stands in the end screen's ring: the day's minutes in the ring's own dots, over "min", and nothing
  *  else (Tyler, 2026-11-19: "the wording in the circle feels cramped"). Minutes past the goal are the ring's
  *  own dots with a white centre; the memories kept are under it, skill by skill (`SkillRows`). */
-export function LapCentre({ min }: { min: number }) {
+/** `under`: the day's review is under a minute, which reads "<1" as on Home, never 0: a quick review ended on
+ *  "0 min", as if nothing had counted (real-use round 7). */
+export function LapCentre({ min, under = false }: { min: number; under?: boolean }) {
   return (
     <div className="end-lap">
-      <span className="end-lap-n" role="img" aria-label={`${min} ${min === 1 ? "minute" : "minutes"} today`}><DotNumber value={min} height={56} trim /></span>
+      <span className="end-lap-n" role="img" aria-label={under ? "Under a minute today" : `${min} ${min === 1 ? "minute" : "minutes"} today`}><DotNumber value={under ? "<1" : min} height={56} trim /></span>
       <span className="end-lap-min">min</span>
     </div>
   );

@@ -1,0 +1,326 @@
+{
+  "reviews": [
+    {
+      "ts": "2026-11-30T16:02:23.727Z",
+      "card": "01M8R1MXSKEAZS2YH4ESXVFZFR",
+      "session": "01M8PK1G1DADZNF1CCV8N596C4",
+      "confidence": 2,
+      "answer": "80%",
+      "ai_rating": 1,
+      "ai": {
+        "vendor": "codex",
+        "model": "gpt-6.2-sol",
+        "prompt_version": "grade@4"
+      },
+      "rating": 1,
+      "elapsed_ms": 34728,
+      "state_before": {
+        "due": "2026-11-27T05:36:10.549Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 2,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-11-25T05:36:10.549Z"
+      },
+      "state_after": {
+        "due": "2026-12-01T16:02:23.727Z",
+        "stability": 0.68259825,
+        "difficulty": 7.39450274,
+        "elapsed_days": 5,
+        "scheduled_days": 1,
+        "reps": 2,
+        "lapses": 1,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-11-30T16:02:23.727Z"
+      }
+    },
+    {
+      "ts": "2026-11-30T16:02:34.350Z",
+      "card": "01M8R1MXSMZ9E381E5B523EKP9",
+      "session": "01M8PK1G1DADZNF1CCV8N596C4",
+      "confidence": 1,
+      "rating": 2,
+      "elapsed_ms": 10490,
+      "state_before": {
+        "due": "2026-11-24T05:36:10.554Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 2,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-11-22T05:36:10.554Z"
+      },
+      "state_after": {
+        "due": "2026-12-11T16:02:34.350Z",
+        "stability": 14.61215456,
+        "difficulty": 4.75285849,
+        "elapsed_days": 8,
+        "scheduled_days": 11,
+        "reps": 2,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-11-30T16:02:34.350Z"
+      }
+    },
+    {
+      "ts": "2026-12-01T16:01:07.795Z",
+      "card": "01M8R1MXSMZ9E381E5B523EKP8",
+      "session": "01M8S5C8PZRSENWHWDT9XMMP76",
+      "confidence": 3,
+      "answer": "Confident mistakes are remembered better after correction.",
+      "rating": 3,
+      "elapsed_ms": 31691,
+      "state_before": {
+        "due": "2026-11-26T05:36:10.553Z",
+        "stability": 3.19991987,
+        "difficulty": 9.10220451,
+        "elapsed_days": 1,
+        "scheduled_days": 3,
+        "reps": 8,
+        "lapses": 2,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-11-23T05:36:10.553Z"
+      },
+      "state_after": {
+        "due": "2026-12-07T16:01:07.795Z",
+        "stability": 8.02879957,
+        "difficulty": 9.08833067,
+        "elapsed_days": 8,
+        "scheduled_days": 6,
+        "reps": 9,
+        "lapses": 2,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-01T16:01:07.795Z"
+      }
+    },
+    {
+      "ts": "2026-12-01T16:01:38.292Z",
+      "card": "01M8R1MXSMZ9E381E5B523EKP7",
+      "session": "01M8S5C8PZRSENWHWDT9XMMP76",
+      "confidence": 2,
+      "answer": "The words feel familiar during rereading, which is easier than recalling them without cues. We mistake fluency for being able to retrieve later.",
+      "rating": 3,
+      "elapsed_ms": 30204,
+      "state_before": {
+        "due": "2026-11-26T05:36:10.552Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 2,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-11-24T05:36:10.552Z"
+      },
+      "state_after": {
+        "due": "2026-12-17T16:01:38.292Z",
+        "stability": 21.41139201,
+        "difficulty": 2.11121424,
+        "elapsed_days": 7,
+        "scheduled_days": 16,
+        "reps": 2,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-01T16:01:38.292Z"
+      }
+    },
+    {
+      "ts": "2026-12-02T16:00:20.485Z",
+      "card": "01M8R1MXSKEAZS2YH4ESXVFZFR",
+      "session": "01M8VQRANF301HCE5P2HEG10MD",
+      "confidence": 3,
+      "answer": "About 50% more than the rereading group.",
+      "rating": 3,
+      "elapsed_ms": 5959,
+      "state_before": {
+        "due": "2026-12-01T16:02:23.727Z",
+        "stability": 0.68259825,
+        "difficulty": 7.39450274,
+        "elapsed_days": 5,
+        "scheduled_days": 1,
+        "reps": 2,
+        "lapses": 1,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-11-30T16:02:23.727Z"
+      },
+      "state_after": {
+        "due": "2026-12-05T16:00:20.485Z",
+        "stability": 3.44222132,
+        "difficulty": 7.38233661,
+        "elapsed_days": 2,
+        "scheduled_days": 3,
+        "reps": 3,
+        "lapses": 1,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-02T16:00:20.485Z"
+      }
+    },
+    {
+      "ts": "2026-12-02T16:00:29.676Z",
+      "card": "01M8R1MXSNZR5A7FTGGC4DC404",
+      "session": "01M8VQRANF301HCE5P2HEG10MD",
+      "confidence": 1,
+      "rating": 1,
+      "elapsed_ms": 9069,
+      "state_before": {
+        "due": "2026-12-02T16:00:29.676Z",
+        "stability": 0,
+        "difficulty": 0,
+        "elapsed_days": 0,
+        "scheduled_days": 0,
+        "reps": 0,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 0
+      },
+      "state_after": {
+        "due": "2026-12-03T16:00:29.676Z",
+        "stability": 0.212,
+        "difficulty": 6.4133,
+        "elapsed_days": 0,
+        "scheduled_days": 1,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-02T16:00:29.676Z"
+      },
+      "finishing": true
+    }
+  ],
+  "sessions": [
+    {
+      "type": "start",
+      "id": "01M8PK1G1DADZNF1CCV8N596C4",
+      "ts": "2026-11-30T16:01:39.373Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8PK1G1DADZNF1CCV8N596C4",
+      "ts": "2026-11-30T16:02:34.453Z",
+      "reviews": 2,
+      "kept": 1,
+      "rescued": 1,
+      "cut": [],
+      "depth_days": 12,
+      "longest_days": 8,
+      "kept_skills": [
+        {
+          "skill": "ai",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "type": "start",
+      "id": "01M8S5C8PZRSENWHWDT9XMMP76",
+      "ts": "2026-12-01T16:00:35.551Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8S5C8PZRSENWHWDT9XMMP76",
+      "ts": "2026-12-01T16:01:38.520Z",
+      "reviews": 2,
+      "kept": 2,
+      "rescued": 2,
+      "cut": [
+        "learning"
+      ],
+      "depth_days": 24,
+      "longest_days": 8,
+      "kept_skills": [
+        {
+          "skill": "learning",
+          "n": 2
+        }
+      ]
+    },
+    {
+      "type": "start",
+      "id": "01M8VQRANF301HCE5P2HEG10MD",
+      "ts": "2026-12-02T16:00:13.999Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8VQRANF301HCE5P2HEG10MD",
+      "ts": "2026-12-02T16:00:29.873Z",
+      "reviews": 2,
+      "kept": 1,
+      "rescued": 0,
+      "cut": [],
+      "depth_days": 3,
+      "longest_days": 1,
+      "kept_skills": [
+        {
+          "skill": "learning",
+          "n": 1
+        }
+      ]
+    }
+  ],
+  "totals": {
+    "2026-11-30": {
+      "n": 2,
+      "ms": 45218,
+      "ratings": [
+        {
+          "card": "01M8R1MXSKEAZS2YH4ESXVFZFR",
+          "rating": 1,
+          "due": "2026-12-01T16:02:23.727Z"
+        },
+        {
+          "card": "01M8R1MXSMZ9E381E5B523EKP9",
+          "rating": 2,
+          "due": "2026-12-11T16:02:34.350Z"
+        }
+      ]
+    },
+    "2026-12-01": {
+      "n": 2,
+      "ms": 61895,
+      "ratings": [
+        {
+          "card": "01M8R1MXSMZ9E381E5B523EKP8",
+          "rating": 3,
+          "due": "2026-12-07T16:01:07.795Z"
+        },
+        {
+          "card": "01M8R1MXSMZ9E381E5B523EKP7",
+          "rating": 3,
+          "due": "2026-12-17T16:01:38.292Z"
+        }
+      ]
+    },
+    "2026-12-02": {
+      "n": 2,
+      "ms": 15028,
+      "ratings": [
+        {
+          "card": "01M8R1MXSKEAZS2YH4ESXVFZFR",
+          "rating": 3,
+          "due": "2026-12-05T16:00:20.485Z"
+        },
+        {
+          "card": "01M8R1MXSNZR5A7FTGGC4DC404",
+          "rating": 1,
+          "due": "2026-12-03T16:00:29.676Z"
+        }
+      ]
+    }
+  }
+}

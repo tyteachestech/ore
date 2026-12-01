@@ -1,0 +1,26 @@
+[
+  {
+    "path": "/lib/items/2026/lecture-4-the-testing-effect-01M8R088VEYF9P81B150P867M6/doc.md",
+    "text": "id: 01M8R088VEYF9P81B150P867M6\ntype: article\ntitle: Lecture 4 the testing effect\ncaptured_at: 2026-12-01T05:11:47.310Z\nstatus: done\nfinished_at: 2026-12-03T16:00:29.015Z"
+  },
+  {
+    "path": "/lib/items/2026/lecture-4-the-testing-effect-01M8R088VEYF9P81B150P867M6/notes.md",
+    "text": "At 00:30: retrieve, wait, retrieve again. Day 2: check immediately to correct errors.\n\n## Recall\n\nRetrieving from memory strengthens it; space the attempts and correct errors immediately.\n\nRetrieve, wait, retrieve again. Correct each attempt."
+  },
+  {
+    "path": "/lib/items/2026/marty-lobdell-study-less-study-smart-01M8PK48T02Q6FFKZ8WCEQX0Q3/doc.md",
+    "text": "id: 01M8PK48T02Q6FFKZ8WCEQX0Q3\ntype: youtube\ntitle: Marty Lobdell - Study Less Study Smart\nowed:\ncaptured_at: 2026-11-30T16:03:10.272Z\nstatus: inbox"
+  },
+  {
+    "path": "/lib/items/2026/the-first-20-hours-how-to-learn-anything-josh-kaufman-tedxcs-01M8PK1JAX3YY1SD7YXYTP8056/doc.md",
+    "text": "id: 01M8PK1JAX3YY1SD7YXYTP8056\ntype: youtube\ntitle: The first 20 hours -- how to learn anything | Josh Kaufman | TEDxCSU\nowed:\ncaptured_at: 2026-11-30T16:01:41.725Z\nstatus: reading"
+  },
+  {
+    "path": "/lib/reviews/2026-12.iphone.jsonl",
+    "text": "{\"ts\":\"2026-12-03T16:01:52.399Z\",\"card\":\"01M8R089K7DQCTPF0MPSNK2RD9\",\"session\":\"01M8YA7FGK634G6ETFVNX0DJK0\",\"confidence\":2,\"answer\":\"Prompt chaining, routing, parallelization, orchestrator workers, evaluator optimizer.\",\"rating\":3,\"elapsed_ms\":18654,\"state_before\":{\"due\":\"2026-12-03T05:11:48.085Z\",\"stability\":2.3065,\"difficulty\":2.11810397,\"elapsed_days\":0,\"scheduled_days\":2,\"reps\":1,\"lapses\":0,\"learning_steps\":0,\"state\":2,\"last_review\":\"2026-12-01T05:11:48.085Z\"},\"state_after\":{\"due\":\"2026-12-11T16:01:52.399Z\",\"stability\":10.96433194,\"difficulty\":2.11121424,\"elapsed_days\":2,\"scheduled_days\":8,\"reps\":2,\"lapses\":0,\"learning_steps\":0,\"state\":2,\"last_review\":\"2026-12-03T16:01:52.399Z\"}}\n"
+  },
+  {
+    "path": "/lib/sessions/2026-12.iphone.jsonl",
+    "text": "{\"type\":\"start\",\"id\":\"01M8YA7FGG7B449RX11XWSR56Q\",\"ts\":\"2026-12-03T16:01:33.712Z\"}\n{\"type\":\"start\",\"id\":\"01M8YA7FGK634G6ETFVNX0DJK0\",\"ts\":\"2026-12-03T16:01:33.715Z\"}\n{\"type\":\"end\",\"id\":\"01M8YA7FGG7B449RX11XWSR56Q\",\"ts\":\"2026-12-03T16:01:33.717Z\",\"reviews\":0,\"kept\":0,\"rescued\":0,\"cut\":[]}\n{\"type\":\"end\",\"id\":\"01M8YA7FGK634G6ETFVNX0DJK0\",\"ts\":\"2026-12-03T16:02:06.064Z\",\"reviews\":1,\"kept\":1,\"rescued\":0,\"cut\":[],\"depth_days\":9,\"longest_days\":2,\"kept_skills\":[{\"skill\":\"ai\",\"n\":1}]}\n"
+  }
+]
