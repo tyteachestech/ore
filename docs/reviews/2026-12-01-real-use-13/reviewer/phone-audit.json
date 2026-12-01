@@ -1,0 +1,285 @@
+{
+  "checked": 24,
+  "errors": [],
+  "days": {
+    "2026-12-01": {
+      "ratings": 2,
+      "ms": 78580,
+      "new": 0
+    },
+    "2026-12-02": {
+      "ratings": 3,
+      "ms": 81199,
+      "new": 0
+    },
+    "2026-12-03": {
+      "ratings": 6,
+      "ms": 721984,
+      "new": 1
+    },
+    "2026-12-04": {
+      "ratings": 3,
+      "ms": 67225,
+      "new": 0
+    },
+    "2026-12-05": {
+      "ratings": 3,
+      "ms": 61313,
+      "new": 0
+    },
+    "2026-12-06": {
+      "ratings": 3,
+      "ms": 61041,
+      "new": 0
+    },
+    "2026-12-07": {
+      "ratings": 4,
+      "ms": 720000,
+      "new": 0
+    }
+  },
+  "ratings": [
+    {
+      "card": "01M8S2AYZ6KED3JKNEWTR05FA8",
+      "ts": "2026-12-01T16:00:58.649Z",
+      "rating": 3,
+      "elapsed_ms": 48141,
+      "due": "2027-01-16T16:00:58.649Z",
+      "new": false,
+      "cued": 2,
+      "stability": 62.30522161,
+      "scheduled_days": 46
+    },
+    {
+      "card": "01M8S2AYZGFF9BGSA368CX0SMJ",
+      "ts": "2026-12-01T16:03:55.829Z",
+      "rating": 2,
+      "elapsed_ms": 30439,
+      "due": "2026-12-13T16:03:55.829Z",
+      "new": false,
+      "stability": 15.85830003,
+      "scheduled_days": 12
+    },
+    {
+      "card": "01M8S2AYZ5BEJJBX0AX04F312V",
+      "ts": "2026-12-02T16:01:21.580Z",
+      "rating": 2,
+      "elapsed_ms": 30568,
+      "due": "2026-12-29T16:01:21.580Z",
+      "new": false,
+      "retried": true,
+      "stability": 37.31511423,
+      "scheduled_days": 27
+    },
+    {
+      "card": "01M8S2AYZGFF9BGSA368CX0SMP",
+      "ts": "2026-12-02T16:01:51.935Z",
+      "rating": 3,
+      "elapsed_ms": 30322,
+      "due": "2026-12-06T16:01:51.935Z",
+      "new": false,
+      "stability": 5.48514373,
+      "scheduled_days": 4
+    },
+    {
+      "card": "01M8S2AYZBEK2C893BC7PAQ023",
+      "ts": "2026-12-02T16:02:12.271Z",
+      "rating": 1,
+      "elapsed_ms": 20309,
+      "due": "2026-12-03T16:02:12.271Z",
+      "new": false,
+      "stability": 0.15523013,
+      "scheduled_days": 1
+    },
+    {
+      "card": "01M8S2AYZGFF9BGSA368CX0SMV",
+      "ts": "2026-12-03T16:02:02.025Z",
+      "rating": 3,
+      "elapsed_ms": 120441,
+      "due": "2026-12-10T16:02:02.025Z",
+      "new": false,
+      "stability": 9.14049038,
+      "scheduled_days": 7
+    },
+    {
+      "card": "01M8S2AYZCMZEEV1KQ9MH0002A",
+      "ts": "2026-12-03T16:04:02.325Z",
+      "rating": 3,
+      "elapsed_ms": 120272,
+      "due": "2026-12-06T16:04:02.325Z",
+      "new": false,
+      "stability": 3.10354657,
+      "scheduled_days": 3
+    },
+    {
+      "card": "01M8S2AYZBEK2C893BC7PAQ022",
+      "ts": "2026-12-03T16:06:02.625Z",
+      "rating": 3,
+      "elapsed_ms": 120270,
+      "due": "2026-12-24T16:06:02.625Z",
+      "new": false,
+      "stability": 28.98614921,
+      "scheduled_days": 21
+    },
+    {
+      "card": "01M8S2AYZ2C93CV4GGVW892HDR",
+      "ts": "2026-12-03T16:08:03.000Z",
+      "rating": 3,
+      "elapsed_ms": 120341,
+      "due": "2026-12-13T16:08:03.000Z",
+      "new": false,
+      "stability": 13.52823725,
+      "scheduled_days": 10
+    },
+    {
+      "card": "01M8S2AYZAS8V2D1F12P9C4V5J",
+      "ts": "2026-12-03T16:10:03.349Z",
+      "rating": 3,
+      "elapsed_ms": 120324,
+      "due": "2026-12-05T16:10:03.349Z",
+      "new": true,
+      "stability": 2.3065,
+      "scheduled_days": 2
+    },
+    {
+      "card": "01M8S2AYZE85SEW811ATCHPE1S",
+      "ts": "2026-12-03T16:12:03.711Z",
+      "rating": 3,
+      "elapsed_ms": 120336,
+      "due": "2026-12-10T16:12:03.711Z",
+      "new": false,
+      "stability": 10.04394349,
+      "scheduled_days": 7
+    },
+    {
+      "card": "01M8S2AYZ3C77EX44C3FZR7GNE",
+      "ts": "2026-12-04T16:00:28.869Z",
+      "rating": 3,
+      "elapsed_ms": 26594,
+      "due": "2026-12-24T16:00:28.869Z",
+      "new": false,
+      "stability": 27.4047963,
+      "scheduled_days": 20
+    },
+    {
+      "card": "01M8S2AYZ4WKCC4JYRB01RDFJC",
+      "ts": "2026-12-04T16:00:49.223Z",
+      "rating": 2,
+      "elapsed_ms": 20325,
+      "due": "2026-12-06T16:00:49.223Z",
+      "new": false,
+      "stability": 2.89240565,
+      "scheduled_days": 2
+    },
+    {
+      "card": "01M8S2AYZHR3PSMZX26KNEP5DA",
+      "ts": "2026-12-04T16:01:09.554Z",
+      "rating": 1,
+      "elapsed_ms": 20306,
+      "due": "2026-12-05T16:01:09.554Z",
+      "new": false,
+      "stability": 1.11880956,
+      "scheduled_days": 1
+    },
+    {
+      "card": "01M8S2AYZAS8V2D1F12P9C4V5M",
+      "ts": "2026-12-05T16:00:22.818Z",
+      "rating": 3,
+      "elapsed_ms": 20657,
+      "due": "2027-04-03T16:00:22.818Z",
+      "new": false,
+      "stability": 162.87664339,
+      "scheduled_days": 119
+    },
+    {
+      "card": "01M8S2AYZ9K4WAVRQHANH9400B",
+      "ts": "2026-12-05T16:00:43.152Z",
+      "rating": 2,
+      "elapsed_ms": 20304,
+      "due": "2026-12-09T16:00:43.152Z",
+      "new": false,
+      "stability": 5.94654645,
+      "scheduled_days": 4
+    },
+    {
+      "card": "01M8S2AYZD0ACSD4ZEAGGBF717",
+      "ts": "2026-12-05T16:01:03.531Z",
+      "rating": 1,
+      "elapsed_ms": 20352,
+      "due": "2026-12-06T16:01:03.531Z",
+      "new": false,
+      "stability": 1.25162236,
+      "scheduled_days": 1
+    },
+    {
+      "card": "01M8S2AYZCMZEEV1KQ9MH00026",
+      "ts": "2026-12-06T16:00:21.528Z",
+      "rating": 3,
+      "elapsed_ms": 20432,
+      "due": "2026-12-18T16:00:21.528Z",
+      "new": false,
+      "stability": 16.66089067,
+      "scheduled_days": 12
+    },
+    {
+      "card": "01M8S2AYZE85SEW811ATCHPE1H",
+      "ts": "2026-12-06T16:00:41.825Z",
+      "rating": 2,
+      "elapsed_ms": 20269,
+      "due": "2027-01-03T16:00:41.825Z",
+      "new": false,
+      "stability": 38.63949052,
+      "scheduled_days": 28
+    },
+    {
+      "card": "01M8S2AYZGFF9BGSA368CX0SMQ",
+      "ts": "2026-12-06T16:01:02.192Z",
+      "rating": 1,
+      "elapsed_ms": 20340,
+      "due": "2026-12-07T16:01:02.192Z",
+      "new": false,
+      "stability": 0.92002207,
+      "scheduled_days": 1
+    },
+    {
+      "card": "01M8S2AYZAS8V2D1F12P9C4V5N",
+      "ts": "2026-12-07T16:03:01.540Z",
+      "rating": 3,
+      "elapsed_ms": 180465,
+      "due": "2026-12-26T16:03:01.540Z",
+      "new": false,
+      "stability": 26.38706447,
+      "scheduled_days": 19
+    },
+    {
+      "card": "01M8S2AYZHR3PSMZX26KNEP5D7",
+      "ts": "2026-12-07T16:06:01.903Z",
+      "rating": 3,
+      "elapsed_ms": 180331,
+      "due": "2026-12-10T16:06:01.903Z",
+      "new": false,
+      "stability": 3.9233297,
+      "scheduled_days": 3
+    },
+    {
+      "card": "01M8S2AYZ3C77EX44C3FZR7GNA",
+      "ts": "2026-12-07T16:09:02.236Z",
+      "rating": 3,
+      "elapsed_ms": 180309,
+      "due": "2026-12-23T16:09:02.236Z",
+      "new": false,
+      "stability": 22.42757341,
+      "scheduled_days": 16
+    },
+    {
+      "card": "01M8S2AYZ9K4WAVRQHANH94006",
+      "ts": "2026-12-07T16:12:02.592Z",
+      "rating": 3,
+      "elapsed_ms": 180327,
+      "due": "2026-12-12T16:12:02.592Z",
+      "new": false,
+      "stability": 6.88688881,
+      "scheduled_days": 5
+    }
+  ]
+}

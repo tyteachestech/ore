@@ -1,0 +1,117 @@
+{"label":"D1 start picker","ms":94}
+{"label":"D1 review usable","ms":50}
+{"label":"D1 hint","ms":23}
+{"label":"D1 picker","ms":129}
+{"label":"D1 first exercise","ms":841}
+{"label":"D1 hint","ms":20}
+{"label":"D1 second hint","ms":34}
+{"label":"D1 confidence resumes check","ms":43}
+{"label":"D1 rate Good","ms":250}
+{"label":"D1 rate Again","ms":161}
+{"label":"D1 rate Hard","ms":237}
+{"label":"d1 end","ms":836}
+{"label":"d1-final end","ms":806}
+{"label":"D2 picker","ms":113}
+{"label":"D2 first exercise","ms":847}
+{"label":"D2 reopen picker","ms":107}
+{"label":"D2 reopen first exercise","ms":845}
+{"label":"D2 real Fact grade","ms":12473}
+{"label":"D2 second try","ms":63}
+{"label":"D2 rate Hard","ms":259}
+{"label":"D2 failed rating","ms":231}
+{"label":"D2 rate Easy","ms":259}
+{"label":"D2 rate Good","ms":243}
+{"label":"D2 delete new exercise","ms":176}
+{"label":"D2 rate Good","ms":148}
+{"label":"d2 end","ms":827}
+{"label":"D3 start retry","ms":835}
+{"label":"D3 rate Good","ms":176}
+{"label":"D3 rate Good","ms":262}
+{"label":"D3 rate Good","ms":243}
+{"label":"D3 rate Good","ms":248}
+{"label":"D3 rate Again","ms":295}
+{"label":"D3 failed ending","ms":67}
+{"label":"D3 later visit picker","ms":82}
+{"label":"D3 later visit first exercise","ms":827}
+{"label":"D3 rate Good","ms":250}
+{"label":"D3 rate Good","ms":247}
+{"label":"d3 end","ms":833}
+{"label":"D4 rate Good","ms":257}
+{"label":"D4 quick rate Good","ms":165}
+{"label":"D4 rate Good","ms":320}
+{"label":"D4 rate Good","ms":326}
+{"label":"D5 picker","ms":117}
+{"label":"D5 first exercise","ms":1343}
+{"label":"D5 rate Good","ms":166}
+{"label":"D5 resume picker","ms":115}
+{"label":"D5 resume first exercise","ms":843}
+{"label":"D5 return picker","ms":82}
+{"label":"D5 return first exercise","ms":844}
+{"label":"D5 rate Good","ms":327}
+{"label":"D5 ending delayed session","ms":3969}
+{"label":"D6 picker","ms":104}
+{"label":"D6 first exercise","ms":1347}
+{"label":"D6 rate Good","ms":282}
+{"label":"d6-first end","ms":832}
+{"label":"D6 rate Hard","ms":171}
+{"label":"D6 rate Again","ms":246}
+{"label":"D6 rate Good","ms":257}
+{"label":"D6 ending delayed session","ms":3652}
+{"label":"D7 real Explain grade observation (lower bound if still checking)","ms":15054,"pending":false}
+{"label":"D7 rate Good","ms":310}
+{"label":"D7 pending rate Good","ms":968}
+{"label":"D7 rate Good","ms":272}
+{"label":"Phone D1 picker","ms":99}
+{"label":"Phone D1 first exercise","ms":506}
+{"label":"Phone D1 hint","ms":37}
+{"label":"Phone D1 rate Good","ms":101}
+{"label":"Phone D1 toast rate Good","ms":76}
+{"label":"Phone D1 toast rate Good","ms":104}
+{"label":"Phone D1 toast rate Good","ms":85}
+{"label":"Phone D1 picker","ms":68}
+{"label":"Phone D1 first exercise","ms":456}
+{"label":"Phone D1 rate Hard","ms":66}
+{"label":"Phone D1 end","ms":105}
+{"label":"Phone D2 picker","ms":94}
+{"label":"Phone D2 first exercise","ms":540}
+{"label":"Phone D2 picker","ms":89}
+{"label":"Phone D2 first exercise","ms":499}
+{"label":"Phone D2 no-AI wording check","ms":38}
+{"label":"Phone D2 rate Hard","ms":73}
+{"label":"Phone D2 rate Good","ms":71}
+{"label":"Phone D2 rate Again","ms":82}
+{"label":"Phone D2 end","ms":78}
+{"label":"Phone D3 picker","ms":74}
+{"label":"Phone D3 first exercise","ms":465}
+{"label":"Phone D3 rate Good","ms":76}
+{"label":"Phone D3 rate Good","ms":67}
+{"label":"Phone D3 rate Good","ms":77}
+{"label":"Phone D3 rate Good","ms":80}
+{"label":"Phone D3 rate Good","ms":74}
+{"label":"Phone D3 rate Good","ms":89}
+{"label":"Phone D3 end","ms":80}
+{"label":"Phone D4 picker","ms":68}
+{"label":"Phone D4 first exercise","ms":494}
+{"label":"Phone D4 rate Good","ms":80}
+{"label":"Phone D4 rate Hard","ms":70}
+{"label":"Phone D4 rate Again","ms":74}
+{"label":"Phone D4 end","ms":79}
+{"label":"Phone D5 picker","ms":85}
+{"label":"Phone D5 first exercise","ms":471}
+{"label":"Phone D5 rate Good","ms":88}
+{"label":"Phone D5 rate Hard","ms":75}
+{"label":"Phone D5 rate Again","ms":78}
+{"label":"Phone D5 end","ms":99}
+{"label":"Phone D6 picker","ms":95}
+{"label":"Phone D6 first exercise","ms":479}
+{"label":"Phone D6 rate Good","ms":75}
+{"label":"Phone D6 rate Hard","ms":75}
+{"label":"Phone D6 rate Again","ms":80}
+{"label":"Phone D6 end","ms":99}
+{"label":"Phone D7 picker","ms":70}
+{"label":"Phone D7 first exercise","ms":501}
+{"label":"Phone D7 rate Good","ms":84}
+{"label":"Phone D7 rate Good","ms":66}
+{"label":"Phone D7 rate Good","ms":71}
+{"label":"Phone D7 rate Good","ms":80}
+{"label":"Phone D7 end","ms":99}

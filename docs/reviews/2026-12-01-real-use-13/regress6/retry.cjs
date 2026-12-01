@@ -1,0 +1,8 @@
+module.exports=async()=>{
+ await p.getByRole('button',{name:'Just mark done',exact:true}).click();await p.waitForTimeout(600);await p.reload();await openSource('A very long title about the neuroscience');
+ global.sourceReview=async()=>{await p.getByRole('button',{name:'Source actions',exact:true}).last().click();await p.getByRole('menuitem',{name:'Review this source',exact:false}).click()};
+ for(let i=0;i<2;i++){
+  await step('Day 3 / Review: finished source without exercises offers retry '+(i+1),async()=>{await sourceReview();await p.locator('.toast').filter({hasText:'no exercises were drafted'}).waitFor()});await shot('d3-no-exercises-'+i);await p.evaluate(()=>window.__ORE_FAIL={enrich:'Controlled drafting unavailable'});await step('Day 3 / Review: failing enrich retry '+(i+1),async()=>{await p.locator('.toast').filter({hasText:'no exercises were drafted'}).getByRole('button',{name:'Try again'}).click();await p.locator('.toast').filter({hasText:'weren’t drafted'}).waitFor()});log('Day 3 / Review: retry failure '+(await p.locator('.toast').allTextContents()).join(';'));await shot('d3-retry-failed-'+i);await p.reload();await openSource('A very long title about the neuroscience');
+ }
+ await sourceReview();await p.locator('.toast').filter({hasText:'no exercises were drafted'}).waitFor();await p.evaluate(()=>{window.__ORE_FAIL={};window.__ORE_SLOW={enrich:2500}});global.draftAt=performance.now();await p.locator('.toast').filter({hasText:'no exercises were drafted'}).getByRole('button',{name:'Try again'}).click();await sourceReview();await p.locator('.toast').filter({hasText:'still being drafted'}).waitFor();await shot('d3-already-drafting');log('Day 3 / Review: during retry '+(await p.locator('.toast').allTextContents()).join(';'));
+};

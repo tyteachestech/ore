@@ -1,0 +1,44 @@
+[
+  {
+    "trial": 1,
+    "probe": {
+      "rect": {
+        "x": 214.6875,
+        "y": 768,
+        "w": 63.96875,
+        "h": 44
+      },
+      "hit": "<div aria-live=\"polite\" class=\"toasts\"><span class=\"sr-only\">Rating&nbsp;</span><div class=\"toast\" data-id=\"2\" data-kind=\"info\"><span class=\"toast-msg\">Rating</span><button class=\"toast-undo\" data-state=\"closed\">Undo</button></div></div>",
+      "blocked": true
+    },
+    "questionUnchanged": false,
+    "answerRevealed": false,
+    "ms": 193
+  },
+  {
+    "trial": 2,
+    "probe": {
+      "x": 246.671875,
+      "y": 790,
+      "hit": "<div aria-live=\"polite\" class=\"toasts\"><span class=\"sr-only\">Rating</span><div class=\"toast\" data-id=\"1\" data-kind=\"info\"><span class=\"toast-msg\">Rating</span><button class=\"toast-undo\" data-state=\"closed\">Undo</button></div></div>",
+      "blocked": true
+    },
+    "before": "01M8S2AYZGFF9BGSA368CX0SMP",
+    "after": "01M8S2AYZGFF9BGSA368CX0SMJ",
+    "answerRevealed": false,
+    "ms": 196
+  },
+  {
+    "trial": 3,
+    "probe": {
+      "x": 246.671875,
+      "y": 790,
+      "hit": "<div aria-live=\"polite\" class=\"toasts\"><span class=\"sr-only\">Rating</span><div class=\"toast\" data-id=\"1\" data-kind=\"info\"><span class=\"toast-msg\">Rating</span><button class=\"toast-undo\" data-state=\"closed\">Undo</button></div></div>",
+      "blocked": true
+    },
+    "before": "01M8S2AYZGFF9BGSA368CX0SMP",
+    "after": "01M8S2AYZGFF9BGSA368CX0SMJ",
+    "answerRevealed": false,
+    "ms": 199
+  }
+]

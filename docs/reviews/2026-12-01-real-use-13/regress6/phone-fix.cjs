@@ -1,0 +1,1 @@
+module.exports=async()=>{global.phoneStart=async()=>{await tap(p.getByRole('button',{name:'Start review',exact:true}));await tap(p.locator('.review-pick').getByRole('button',{name:'Start review'}));await p.getByRole('button',{name:/^(No idea|Show answer)$/}).waitFor()};console.log((await body()).slice(-650));};

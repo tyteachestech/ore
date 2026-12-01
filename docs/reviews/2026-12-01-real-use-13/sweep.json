@@ -1,0 +1,13 @@
+{
+ "testers": [
+  { "name": "regress6", "seed": "seed" },
+  { "name": "reviewer", "seed": "big" },
+  { "name": "finder", "seed": "big" }
+ ],
+ "bridge": {
+  "ORE_MOCK_REAL_AI": "1",
+  "ORE_MOCK_ENRICH": "1",
+  "ORE_AI": "codex",
+  "ORE_BRIDGE_PAGE_CLOCK": "1"
+ }
+}

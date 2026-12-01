@@ -1,0 +1,31 @@
+{
+  "day": 2,
+  "date": "2026-12-02",
+  "ratings": [
+    {
+      "card": "01M8S2EM6PWP7K0235SMJXZP8W",
+      "rating": 1,
+      "elapsed_ms": 8115,
+      "ts": "2026-12-02T16:00:18.600Z",
+      "due_before": "2026-07-06T08:19:28.738Z",
+      "due_after": "2026-12-03T16:00:18.600Z"
+    }
+  ],
+  "credited_ms": 8115,
+  "sessions": [
+    {
+      "type": "start",
+      "id": "01M8VQR6NKWH801FGBTV4MP2FH",
+      "ts": "2026-12-02T16:00:09.907Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8VQR6NKWH801FGBTV4MP2FH",
+      "ts": "2026-12-02T16:00:18.782Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    }
+  ]
+}

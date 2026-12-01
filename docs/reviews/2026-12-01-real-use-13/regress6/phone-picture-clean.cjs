@@ -1,0 +1,1 @@
+module.exports=async()=>{await p.locator('.ProseMirror:visible').focus();await p.keyboard.press('Meta+z');await p.waitForTimeout(700);log('Phone Day 2 / Read: image smoke check excluded: generated image is in browser storage but /library-file serves the disk seed, naturalWidth=0. Picture copying cannot be visually certified in this harness. Undo removed the test image.');};

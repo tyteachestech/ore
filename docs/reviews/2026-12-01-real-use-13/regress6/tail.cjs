@@ -1,0 +1,1 @@
+module.exports=async()=>{console.log((await body()).slice(-1800));console.log(await p.locator('button').evaluateAll(es=>es.slice(-15).map(e=>({text:e.textContent,label:e.getAttribute('aria-label'),cls:e.className}))));await shot('current');};
