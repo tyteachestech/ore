@@ -283,7 +283,7 @@ journey("Review: Done after the last due exercise leaves focus on a control Home
   }
 });
 
-journey("review: a session under a minute ends on a lit ring and \"<1\" min, as Home says it, never an empty ring and 0 (real-use round 7)", async (page) => {
+journey("review: a session under a minute ends on a lit ring and <1 min, as Home says it, never an empty ring and 0 (real-use round 7)", async (page) => {
   const before = (await ore("today")) as { active_ms: number };
   if (before.active_ms >= 30_000) throw new Error(`this journey needs a day with under half a minute reviewed: ${before.active_ms} ms`);
   const app = oreCalls(page);
