@@ -174,12 +174,15 @@ function empty(status: Tab, keys: Record<KeyId, string>): ReactNode {
 }
 
 /** The tab and skill filter the app reopens on (To read on first run). */
-function lastView(): { status: Tab; skill: string | null } {
+function lastView(): { status: Tab; skill: string | null; sub: Sub } {
   try {
     const v = JSON.parse(load("ore.view") ?? "{}");
-    return { status: v.status === "done" ? "done" : "toread", skill: typeof v.skill === "string" ? v.skill : null };
+    const skill = typeof v.skill === "string" ? v.skill : null;
+    // The skill's Forge or a try's page, as the iPhone keeps (F-new-mac-forge-reopen); a try that is gone opens the Forge (SkillPage).
+    const sub: Sub = skill && typeof v.sub === "string" && (v.sub === "forge" || v.sub.startsWith("try:")) ? v.sub : null;
+    return { status: v.status === "done" ? "done" : "toread", skill, sub };
   } catch {
-    return { status: "toread", skill: null };
+    return { status: "toread", skill: null, sub: null };
   }
 }
 
@@ -197,7 +200,7 @@ export function App() {
   const [archived, setArchived] = useState<Item[]>([]);
   const [skill, setSkill] = useState<string | null>(() => lastView().skill);
   /** Where a skill's page is (its Forge, a try's page): kept with its skill, so another skill opens on its own page. */
-  const [subOf, setSubOf] = useState<{ skill: string | null; sub: Sub }>({ skill: null, sub: null });
+  const [subOf, setSubOf] = useState<{ skill: string | null; sub: Sub }>(() => ({ skill: lastView().skill, sub: lastView().sub }));
   const sub = subOf.skill === skill ? subOf.sub : null;
   const setSub = useCallback((s: Sub) => setSubOf({ skill: subSkill.current, sub: s }), []);
   const subSkill = useRef(skill);
@@ -446,7 +449,7 @@ export function App() {
     return () => (clearTimeout(first), removeEventListener("blur", away), removeEventListener("focus", back));
   }, [notify, reload]);
 
-  useEffect(() => save("ore.view", JSON.stringify({ status, skill })), [status, skill]);
+  useEffect(() => save("ore.view", JSON.stringify({ status, skill, sub })), [status, skill, sub]);
 
   const openSource = useCallback((id: string, at?: string) => {
     // The same place asked for again (a citation or search match clicked twice) is a new jump: the Reader lands on a change.

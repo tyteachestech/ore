@@ -1840,6 +1840,7 @@ button.try-stone:hover .stone { opacity: 1; }
 .tool-btn:hover { background: var(--bg-hover); }
 /* The Forge and a try's page: one column of bands, each under a label. */
 .skill-page.sub { display: block; overflow-y: auto; }
+.skill-page.sub:focus { outline: none; }
 .forge { max-width: 760px; margin: 0 auto; padding: 26px 32px var(--mole-room); }
 .forge.try-page { max-width: 1040px; }
 .forge-head { display: flex; align-items: center; justify-content: space-between; min-height: 28px; }

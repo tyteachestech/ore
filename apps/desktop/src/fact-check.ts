@@ -14,13 +14,20 @@ export function factMatches(typed: string, answer: string): boolean {
   const brackets = [...answer.matchAll(new RegExp(gloss.source, "g"))].map((m) => m[1]!);
   const forms = [answer, answer.replace(new RegExp(gloss.source, "g"), " "), ...brackets].filter((f) => norm(f));
   // No slip of the keys is forgiven in one: "width * weight" is another formula than "width * height" (real-use round 9).
-  return forms.some((f) => (strict ? said === norm(f) && signs(typed) === signs(f) : close(said, norm(f))));
+  // A flipped minus or a unit's other case is another answer in prose too: "5" for "-5", "5 Ms" for "5 ms" (real-use round 10).
+  return forms.some((f) => (strict ? said === norm(f) && signs(typed) === signs(f) : close(said, norm(f))) && minuses(typed) === minuses(f) && units(typed) === units(f));
 }
+
+/** How many numbers carry a minus: one right before a digit that follows no letter or digit ("1939-1945" and "COVID-19" have none). */
+const minuses = (s: string) => (s.normalize("NFKC").match(/(?<![\p{L}\d])[-−]\d/gu) ?? []).length;
+
+/** The short unit after each number, in its own case (ms and Ms, mW and MW); a time of day or an era reads the same in either. */
+const units = (s: string) => [...s.normalize("NFKC").matchAll(/\d\s*(\p{L}{1,2})(?![\p{L}\d])/gu)].map((m) => (/^(am|pm|ad|bc|ce)$/i.test(m[1]!) ? m[1]!.toLowerCase() : m[1]!)).join(" ");
 
 /** Whether a Fact's answer is one that must be typed as written (Tyler, 2026-11-30): an equation, a formula, code.
  *  Any other answer is right when it shows the knowledge in any wording, so one that `factMatches` can't match
  *  is read by the grader before it is called a miss (F1025). */
-export const exactOnly = (answer: string): boolean => /[$`=^\\]|[+×÷*/<>]\s*\d|\d\s*[+×÷*/<>]|[<>]\s*\p{L}\b|\b\p{L}\s*[<>]|(?<![\p{L}\d])![\p{L}(]|&&|\|\|/u.test(answer);
+export const exactOnly = (answer: string): boolean => /[$`=^\\]|[+×÷*/<>]\s*\d|\d\s*[+×÷*/<>]|[<>]\s*\p{L}\b|\b\p{L}\s*[<>]|(?<![\p{L}\d])![\p{L}(]|&&|\|\||\p{L}\s*[*×÷]\s*\p{L}|\p{L}\s+[/+]\s+\p{L}/u.test(answer);
 
 /** Whether a typed Fact that missed gets a second try before its answer shows (D372): only where code
  *  can tell a miss from the same thing in other words, which is an answer of at most three words (what it puts in

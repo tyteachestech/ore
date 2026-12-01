@@ -737,6 +737,26 @@ journey("skill recall: a warm-up saved to the skill note is a step, so ⌘Z take
   }
 });
 
+journey("skill page: the app reopens in the Forge or on the try he was on, as the iPhone does (real-use round 10)", async (page) => {
+  await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+  await page.locator(".skill-page .forge-door").click();
+  await page.locator(".skill-page .forge").waitFor();
+  await page.reload();
+  await page.locator(".skill-page .forge").waitFor({ timeout: 6000 }).catch(() => { throw new Error("a reload in the Forge came back to the skill's page"); });
+  await page.getByRole("button", { name: "Add something to try" }).click();
+  await page.getByLabel("I’ll…").fill("Draw the idea from memory before rereading");
+  await page.getByLabel("When…").fill("After the morning standup");
+  await page.locator(".forge-add").getByRole("button", { name: "Add" }).click();
+  await page.locator(".skill-page .forge .forge-open").filter({ hasText: "Draw the idea" }).first().click();
+  await page.locator(".skill-page .try-main").waitFor();
+  await page.reload();
+  await page.locator(".skill-page .try-main").waitFor({ timeout: 6000 }).catch(() => { throw new Error("a reload on a try came back to the skill's page"); });
+  if (!(await page.locator(".skill-page .try-title").innerText()).includes("Draw the idea")) throw new Error("it reopened on another try");
+  // Another skill still opens on its own page.
+  await page.locator(".sidebar .side-item", { hasText: "Teaching" }).first().click();
+  await page.locator(".skill-page .forge-door").waitFor();
+});
+
 journey("skill recall: a warm-up he typed and closed is still there after the app restarts (real-use round 9)", async (page) => {
   const k = (await ore("skills", "add", "Knot tying")) as { id: string };
   try {
