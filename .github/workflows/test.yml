@@ -36,7 +36,9 @@ jobs:
   e2e:
     name: e2e (${{ matrix.shard }}/8)
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # A guard against a hang, not a budget: a part is about 11 min with setup, but a slow runner took one of 590 s
+    # to 787 s and the old limit of 15 cancelled it as its last journey passed (2026-12-01).
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:

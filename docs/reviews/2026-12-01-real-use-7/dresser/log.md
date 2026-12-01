@@ -7,7 +7,7 @@
 - Day 4: 6 Read → 2 Open follow-up: repeated Just mark done → Home on the same source after Move to To read; source was absent correctly. Initial stale row not reproduced twice, excluded as a finding.
 - Day 4: Phone / 5 Close: landscape end screen twice showed only clipped Done; second persisted after 2.5 s. review-body 40 px high, scrollTop 447; ring and Keep going outside its visible area.
 - Day 4: Phone / 6 Read: after reload, 26 px / Loose / Wide margins / Charter / Light persisted; saved note and recall both reopened. Landscape scope: native Info.ios.plist is portrait-only; observed failure is confined to the requested browser rotation test.
-- Day 1: 5 Close (screenshot reconciliation): 45,218 ms of rated review saved, but the end ring showed 0 min; Home showed <1. Same known issue as F-new-end-under-a-minute, now marked fixed #649.
+- Day 1: 5 Close (screenshot reconciliation): 45,218 ms of rated review saved, but the end ring showed 0 min; Home showed <1. Same known issue as F1070, now marked fixed #649.
 - Day 1: 6 Read: quiz check command waits were 6923 and 7644 ms; command times, not independently timed first paint. The flow allowed continuing while checking.
 - Day 2: Setup: AI model discovery commands took 1133 and 1061 ms; no separate first-paint measurement, so no silent-wait claim.
 - Day 3: Setup: model discovery took 1914 ms; no separate first-paint measurement.

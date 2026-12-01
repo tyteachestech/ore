@@ -30,7 +30,7 @@ No new, twice-reproduced defect was established within the supported Mac layouts
 
 ## Known rows observed in the supplied builds
 
-**F-new-end-under-a-minute, now fixed #649:** the Mac Day 1 ending showed 0 min after 45,218 ms of saved review, and the phone portrait ending showed 0 min after 43,449 ms that day. Home represented the Mac amount as <1. This matches the existing row, so do not create a duplicate. Evidence: [Mac](d1-end.png), [phone](phone-portrait-end-control.png), [Mac records](final-audit.json), [phone records](phone-audit.json). Current source has the under-a-minute branch in `Lap.tsx`; the supplied built pages still exhibited the old behavior. A post-fix rebuild regression was not established.
+**F1070, now fixed #649:** the Mac Day 1 ending showed 0 min after 45,218 ms of saved review, and the phone portrait ending showed 0 min after 43,449 ms that day. Home represented the Mac amount as <1. This matches the existing row, so do not create a duplicate. Evidence: [Mac](d1-end.png), [phone](phone-portrait-end-control.png), [Mac records](final-audit.json), [phone records](phone-audit.json). Current source has the under-a-minute branch in `Lap.tsx`; the supplied built pages still exhibited the old behavior. A post-fix rebuild regression was not established.
 
 No other known row was confirmed to have returned. A finished source briefly remained in Continue reading on Day 4, but a second identical finish → Home sequence did not reproduce it (1/2); excluded from findings. Several early screenshots catch entrance animations and are not evidence of lasting clipping.
 
