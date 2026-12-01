@@ -1316,7 +1316,8 @@ journey("dig and forge: an explanation and a write-up he was typing, and a try n
     await dig.getByLabel("What you remember").fill("Spacing works because the forgetting between");
     await page.keyboard.press("Escape");
     await dig.waitFor({ state: "detached" });
-    // A try made, done, and its write-up left half typed.
+    // A try made, done, and its write-up left half typed: in a skill with nothing being tried, so it is the one tried now.
+    await skill(/^Focus & Attention$/);
     await page.getByRole("button", { name: "Forge" }).click();
     await page.getByRole("button", { name: "Add something to try" }).click();
     await page.getByLabel("I’ll…").fill("Quiz myself before rereading");
@@ -1347,6 +1348,7 @@ journey("dig and forge: an explanation and a write-up he was typing, and a try n
     await dig.getByLabel("What you remember").fill("");
     await page.keyboard.press("Escape");
     await dig.waitFor({ state: "detached" });
+    await skill(/^Focus & Attention$/);
     await page.getByRole("button", { name: "Forge" }).click();
     await row.locator(".forge-open").click();
     await page.getByRole("button", { name: "I did it" }).click();
