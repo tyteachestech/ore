@@ -1,0 +1,90 @@
+{
+  "books": {
+    "川の観察 — 記憶と証拠": {
+      "status": "reading",
+      "body_sha256": "a616c6150ed3dfa60dca8375b991beca7484c0287eb7bfeba4c37605a115fff9",
+      "headings": 7,
+      "footnotes": 0,
+      "pictures": 0,
+      "end_marker": false
+    },
+    "Nested Atlas — Long Chapter Titles": {
+      "status": "done",
+      "body_sha256": "4feed8990a6fffd3f26e796dbc07edd5a7434a1d11c44b266246fdcccefa80da",
+      "headings": 22,
+      "footnotes": 0,
+      "pictures": 0,
+      "end_marker": false
+    },
+    "River Evidence — Forty Chapters": {
+      "status": "reading",
+      "body_sha256": "42e55f237e1e3e5c6b15b2a1c0c6ac4ddba9c835156add08cb45a2e3d2042ce5",
+      "headings": 41,
+      "footnotes": 40,
+      "pictures": 40,
+      "end_marker": true
+    }
+  },
+  "original_sha256": {
+    "川の観察 — 記憶と証拠": "c4cc7a17ed6adcc7df092838e4c1bdbc6fd93bcf39f5d455bbd85e0cd8509965",
+    "Nested Atlas — Long Chapter Titles": "faebd39b8db3943c00774dd2f2798f2e20c1745938798806c4c23601193eef2b",
+    "River Evidence — Forty Chapters": "0c309ab442053715585036ca615aa0a12a5bd13547b951401e4982a129600b7a"
+  },
+  "fixture_sha256": {
+    "japanese.epub": "c4cc7a17ed6adcc7df092838e4c1bdbc6fd93bcf39f5d455bbd85e0cd8509965",
+    "nested.epub": "faebd39b8db3943c00774dd2f2798f2e20c1745938798806c4c23601193eef2b",
+    "river.epub": "0c309ab442053715585036ca615aa0a12a5bd13547b951401e4982a129600b7a"
+  },
+  "new_ratings": [
+    {
+      "ts": "2026-12-02T16:01:41.657Z",
+      "card": "01M8S5J6TJ0W5ZENN7H0T14K0P",
+      "rating": 1,
+      "elapsed_ms": 50275,
+      "state_after": {
+        "due": "2026-12-03T16:01:41.657Z",
+        "stability": 0.212,
+        "difficulty": 6.4133,
+        "elapsed_days": 0,
+        "scheduled_days": 1,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-02T16:01:41.657Z"
+      }
+    }
+  ],
+  "phone_image": {
+    "status": 404,
+    "naturalWidth": 0,
+    "stored_asset_bytes": 265,
+    "reproduced": 2
+  },
+  "light_controls": {
+    "foreground": [
+      42,
+      44,
+      49
+    ],
+    "background": [
+      40,
+      40,
+      40
+    ],
+    "phone_repeat_days": [
+      3,
+      4
+    ],
+    "mac_note_repeat_days": [
+      1,
+      2
+    ]
+  },
+  "day_endpoint_ms": {
+    "1": 2491,
+    "2": 40004,
+    "3": 1946,
+    "4": 2414
+  }
+}

@@ -1,0 +1,391 @@
+{
+  "books": [
+    {
+      "dir": "codex-out/libs/bookworm/items/2026/untitled-01M8PK0GMRBKMYZAE7C4M6R2JA",
+      "body_sha": "a616c6150ed3dfa60dca8375b991beca7484c0287eb7bfeba4c37605a115fff9",
+      "headings": 7,
+      "footnotes": 0,
+      "pictures": 0,
+      "tables": 0,
+      "last_marker": false,
+      "other": {},
+      "originals": {
+        "source.epub": "c4cc7a17ed6adcc7df092838e4c1bdbc6fd93bcf39f5d455bbd85e0cd8509965"
+      },
+      "metadata": {
+        "id": "01M8PK0GMRBKMYZAE7C4M6R2JA",
+        "title": "川の観察 — 記憶と証拠",
+        "author": "Bookworm Test Author",
+        "published": "2026-11-30",
+        "status": "inbox",
+        "captured_at": "2026-11-30T16:01:07.225Z"
+      },
+      "ai_provenance": [
+        "vendor: codex",
+        "model: gpt-6.2-sol",
+        "prompt_version: enrich@17"
+      ]
+    },
+    {
+      "dir": "codex-out/libs/bookworm/items/2026/nested-atlas-long-chapter-titles-01M8PK0GGQ6V8TKBHYPXT9K8YZ",
+      "body_sha": "4feed8990a6fffd3f26e796dbc07edd5a7434a1d11c44b266246fdcccefa80da",
+      "headings": 22,
+      "footnotes": 0,
+      "pictures": 0,
+      "tables": 0,
+      "last_marker": false,
+      "other": {
+        "notes.md": "## Recall\n\nObservations need their conditions recorded. Compare measurements over time, allow for rain upstream, and keep the explanation separate from the evidence."
+      },
+      "originals": {
+        "source.epub": "faebd39b8db3943c00774dd2f2798f2e20c1745938798806c4c23601193eef2b"
+      },
+      "metadata": {
+        "id": "01M8PK0GGQ6V8TKBHYPXT9K8YZ",
+        "title": "Nested Atlas — Long Chapter Titles",
+        "author": "Bookworm Test Author",
+        "published": "2026-11-30",
+        "status": "done",
+        "captured_at": "2026-11-30T16:01:07.095Z",
+        "opened_at": "2026-12-02T16:00:10.505Z",
+        "finished_at": "2026-12-01T16:02:42.451Z"
+      },
+      "ai_provenance": [
+        "vendor: codex",
+        "model: gpt-6.2-sol",
+        "prompt_version: enrich@17"
+      ]
+    },
+    {
+      "dir": "codex-out/libs/bookworm/items/2026/river-evidence-forty-chapters-01M8PK0GCF1K6TZ6DC9M31MQ56",
+      "body_sha": "42e55f237e1e3e5c6b15b2a1c0c6ac4ddba9c835156add08cb45a2e3d2042ce5",
+      "headings": 41,
+      "footnotes": 40,
+      "pictures": 40,
+      "tables": 40,
+      "last_marker": true,
+      "other": {
+        "annotations.tys-mac.jsonl": "{\"id\":\"01M8YAAYAT2080K9ZW6TTKGQ3B\",\"rev\":1,\"item\":\"01M8PK0GCF1K6TZ6DC9M31MQ56\",\"ts\":\"2026-12-03T16:03:27.195Z\",\"intent\":\"keep\",\"exact\":\"memory quietly replaced uncertain details with a cleaner story. Reading slowly made room for those\\n\\nObservation 02-11 river marker. Mara watched the river before she opened her notebook. A single measurement could\",\"prefix\":\"ck. The record mattered because \",\"suffix\":\" describe this morning but could\",\"start\":28327,\"end\":28540,\"status\":\"open\"}\n{\"id\":\"01M8YAAYAT2080K9ZW6TTKGQ3B\",\"rev\":2,\"item\":\"01M8PK0GCF1K6TZ6DC9M31MQ56\",\"ts\":\"2026-12-03T16:03:27.428Z\",\"intent\":\"keep\",\"exact\":\"memory quietly replaced uncertain details with a cleaner story. Reading slowly made room for those\\n\\nObservation 02-11 river marker. Mara watched the river before she opened her notebook. A single measurement could\",\"prefix\":\"ck. The record mattered because \",\"suffix\":\" describe this morning but could\",\"start\":28327,\"end\":28540,\"note\":\"Mac comparison: keep observations separate from explanations.\",\"status\":\"open\"}\n"
+      },
+      "originals": {
+        "source.epub": "0c309ab442053715585036ca615aa0a12a5bd13547b951401e4982a129600b7a"
+      },
+      "metadata": {
+        "id": "01M8PK0GCF1K6TZ6DC9M31MQ56",
+        "title": "River Evidence — Forty Chapters",
+        "author": "Bookworm Test Author",
+        "published": "2026-11-30",
+        "status": "reading",
+        "captured_at": "2026-11-30T16:01:06.959Z",
+        "opened_at": "2026-12-03T16:01:27.498Z"
+      },
+      "ai_provenance": [
+        "vendor: codex",
+        "model: gpt-6.2-sol",
+        "prompt_version: enrich@17"
+      ]
+    }
+  ],
+  "reviews": {
+    "2026-11.tys-mac.jsonl": [
+      {
+        "ts": "2026-11-25T02:56:56.080Z",
+        "card": "01M8QRHB8FCKY72SCGVZF0YH8N",
+        "confidence": 2,
+        "rating": 3,
+        "state_before": {
+          "due": "2026-11-25T02:56:56.080Z",
+          "stability": 0,
+          "difficulty": 0,
+          "elapsed_days": 0,
+          "scheduled_days": 0,
+          "reps": 0,
+          "lapses": 0,
+          "learning_steps": 0,
+          "state": 0
+        },
+        "state_after": {
+          "due": "2026-11-27T02:56:56.080Z",
+          "stability": 2.3065,
+          "difficulty": 2.11810397,
+          "elapsed_days": 0,
+          "scheduled_days": 2,
+          "reps": 1,
+          "lapses": 0,
+          "learning_steps": 0,
+          "state": 2,
+          "last_review": "2026-11-25T02:56:56.080Z"
+        },
+        "finishing": true
+      },
+      {
+        "ts": "2026-11-24T02:56:56.083Z",
+        "card": "01M8QRHB8FCKY72SCGVZF0YH8P",
+        "confidence": 2,
+        "rating": 3,
+        "state_before": {
+          "due": "2026-11-24T02:56:56.083Z",
+          "stability": 0,
+          "difficulty": 0,
+          "elapsed_days": 0,
+          "scheduled_days": 0,
+          "reps": 0,
+          "lapses": 0,
+          "learning_steps": 0,
+          "state": 0
+        },
+        "state_after": {
+          "due": "2026-11-26T02:56:56.083Z",
+          "stability": 2.3065,
+          "difficulty": 2.11810397,
+          "elapsed_days": 0,
+          "scheduled_days": 2,
+          "reps": 1,
+          "lapses": 0,
+          "learning_steps": 0,
+          "state": 2,
+          "last_review": "2026-11-24T02:56:56.083Z"
+        },
+        "finishing": true
+      },
+      {
+        "ts": "2026-11-23T02:56:56.084Z",
+        "card": "01M8QRHB8FCKY72SCGVZF0YH8Q",
+        "confidence": 2,
+        "rating": 3,
+        "state_before": {
+          "due": "2026-11-23T02:56:56.084Z",
+          "stability": 0,
+          "difficulty": 0,
+          "elapsed_days": 0,
+          "scheduled_days": 0,
+          "reps": 0,
+          "lapses": 0,
+          "learning_steps": 0,
+          "state": 0
+        },
+        "state_after": {
+          "due": "2026-11-25T02:56:56.084Z",
+          "stability": 2.3065,
+          "difficulty": 2.11810397,
+          "elapsed_days": 0,
+          "scheduled_days": 2,
+          "reps": 1,
+          "lapses": 0,
+          "learning_steps": 0,
+          "state": 2,
+          "last_review": "2026-11-23T02:56:56.084Z"
+        },
+        "finishing": true
+      },
+      {
+        "ts": "2026-11-22T02:56:56.085Z",
+        "card": "01M8QRHB8GZTMSMAWW14MRCZHV",
+        "confidence": 2,
+        "rating": 3,
+        "state_before": {
+          "due": "2026-11-22T02:56:56.085Z",
+          "stability": 0,
+          "difficulty": 0,
+          "elapsed_days": 0,
+          "scheduled_days": 0,
+          "reps": 0,
+          "lapses": 0,
+          "learning_steps": 0,
+          "state": 0
+        },
+        "state_after": {
+          "due": "2026-11-24T02:56:56.085Z",
+          "stability": 2.3065,
+          "difficulty": 2.11810397,
+          "elapsed_days": 0,
+          "scheduled_days": 2,
+          "reps": 1,
+          "lapses": 0,
+          "learning_steps": 0,
+          "state": 2,
+          "last_review": "2026-11-22T02:56:56.085Z"
+        },
+        "finishing": true
+      },
+      {
+        "ts": "2026-11-01T02:56:56.091Z",
+        "card": "01M8QRHB8FCKY72SCGVZF0YH8Q",
+        "confidence": 2,
+        "rating": 3,
+        "state_before": {
+          "due": "2026-12-24T02:56:56.084Z",
+          "stability": 42.53304404,
+          "difficulty": 7.35578302,
+          "elapsed_days": 34,
+          "scheduled_days": 31,
+          "reps": 6,
+          "lapses": 1,
+          "learning_steps": 0,
+          "state": 2,
+          "last_review": "2026-11-23T02:56:56.084Z"
+        },
+        "state_after": {
+          "due": "2027-01-02T02:56:56.084Z",
+          "stability": 54.46213276,
+          "difficulty": 7.34365561,
+          "elapsed_days": 22,
+          "scheduled_days": 40,
+          "reps": 7,
+          "lapses": 1,
+          "learning_steps": 0,
+          "state": 2,
+          "last_review": "2026-11-23T02:56:56.084Z"
+        }
+      },
+      {
+        "ts": "2026-11-22T02:56:56.091Z",
+        "card": "01M8QRHB8FCKY72SCGVZF0YH8Q",
+        "confidence": 2,
+        "rating": 1,
+        "state_before": {
+          "due": "2027-01-02T02:56:56.084Z",
+          "stability": 54.46213276,
+          "difficulty": 7.34365561,
+          "elapsed_days": 22,
+          "scheduled_days": 40,
+          "reps": 7,
+          "lapses": 1,
+          "learning_steps": 0,
+          "state": 2,
+          "last_review": "2026-11-23T02:56:56.084Z"
+        },
+        "state_after": {
+          "due": "2026-11-26T02:56:56.084Z",
+          "stability": 3.19991987,
+          "difficulty": 9.10220451,
+          "elapsed_days": 1,
+          "scheduled_days": 3,
+          "reps": 8,
+          "lapses": 2,
+          "learning_steps": 0,
+          "state": 2,
+          "last_review": "2026-11-23T02:56:56.084Z"
+        }
+      }
+    ],
+    "2026-12.tys-mac.jsonl": [
+      {
+        "ts": "2026-12-01T02:56:56.093Z",
+        "card": "01M8QRHB8GZTMSMAWW14MRCZHW",
+        "session": "01M8QRHB8X0VQCVBR9Z2AXDTXJ",
+        "confidence": 3,
+        "rating": 3,
+        "state_before": {
+          "due": "2026-12-01T02:56:56.093Z",
+          "stability": 0,
+          "difficulty": 0,
+          "elapsed_days": 0,
+          "scheduled_days": 0,
+          "reps": 0,
+          "lapses": 0,
+          "learning_steps": 0,
+          "state": 0
+        },
+        "state_after": {
+          "due": "2026-12-03T02:56:56.093Z",
+          "stability": 2.3065,
+          "difficulty": 2.11810397,
+          "elapsed_days": 0,
+          "scheduled_days": 2,
+          "reps": 1,
+          "lapses": 0,
+          "learning_steps": 0,
+          "state": 2,
+          "last_review": "2026-12-01T02:56:56.093Z"
+        },
+        "finishing": true
+      },
+      {
+        "ts": "2026-12-02T16:01:41.657Z",
+        "card": "01M8S5J6TJ0W5ZENN7H0T14K0P",
+        "session": "01M8VQSDFTT0RTJTRKG9JC7MYP",
+        "confidence": 1,
+        "rating": 1,
+        "elapsed_ms": 50275,
+        "state_before": {
+          "due": "2026-12-02T16:01:41.657Z",
+          "stability": 0,
+          "difficulty": 0,
+          "elapsed_days": 0,
+          "scheduled_days": 0,
+          "reps": 0,
+          "lapses": 0,
+          "learning_steps": 0,
+          "state": 0
+        },
+        "state_after": {
+          "due": "2026-12-03T16:01:41.657Z",
+          "stability": 0.212,
+          "difficulty": 6.4133,
+          "elapsed_days": 0,
+          "scheduled_days": 1,
+          "reps": 1,
+          "lapses": 0,
+          "learning_steps": 0,
+          "state": 2,
+          "last_review": "2026-12-02T16:01:41.657Z"
+        },
+        "finishing": true
+      }
+    ]
+  },
+  "sessions": {
+    "2026-12.tys-mac.jsonl": [
+      {
+        "type": "start",
+        "id": "01M8QRHB8X0VQCVBR9Z2AXDTXJ",
+        "ts": "2026-12-01T02:56:56.093Z"
+      },
+      {
+        "type": "end",
+        "id": "01M8QRHB8X0VQCVBR9Z2AXDTXJ",
+        "ts": "2026-12-01T02:56:56.094Z",
+        "reviews": 1,
+        "kept": 1,
+        "rescued": 0,
+        "cut": [],
+        "depth_days": 2,
+        "kept_skills": [
+          {
+            "skill": "ai",
+            "n": 1
+          }
+        ]
+      },
+      {
+        "type": "start",
+        "id": "01M8VQRCH5E8NA9ZPQBKBTGXD7",
+        "ts": "2026-12-02T16:00:15.909Z"
+      },
+      {
+        "type": "end",
+        "id": "01M8VQRCH5E8NA9ZPQBKBTGXD7",
+        "ts": "2026-12-02T16:00:16.891Z",
+        "reviews": 0,
+        "kept": 0,
+        "rescued": 0,
+        "cut": []
+      },
+      {
+        "type": "start",
+        "id": "01M8VQSDFTT0RTJTRKG9JC7MYP",
+        "ts": "2026-12-02T16:00:49.658Z"
+      },
+      {
+        "type": "end",
+        "id": "01M8VQSDFTT0RTJTRKG9JC7MYP",
+        "ts": "2026-12-02T16:01:42.386Z",
+        "reviews": 1,
+        "kept": 0,
+        "rescued": 0,
+        "cut": []
+      }
+    ]
+  }
+}
