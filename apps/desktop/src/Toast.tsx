@@ -282,7 +282,24 @@ export function useToast() {
     window.addEventListener("ore:way-back", on);
     return () => window.removeEventListener("ore:way-back", on);
   }, []);
-  useLayoutEffect(() => void overChip(), [toasts.length]);
+  // Review's ending tells where its foot is (Review.tsx): a toast that would lie over it stands just above it,
+  // so Done takes the press. Measured, since the foot sits wherever the ending's own length puts it.
+  const foot = useRef<{ top: number; bottom: number } | null>(null);
+  const overFoot = () => {
+    const b = box.current;
+    if (!b) return;
+    b.style.removeProperty("bottom");
+    const f = foot.current;
+    if (!f || !b.querySelector(".toast")) return;
+    const r = b.getBoundingClientRect();
+    if (r.top < f.bottom + 8 && r.bottom > f.top - 8) b.style.bottom = `${window.innerHeight - f.top + 8}px`;
+  };
+  useEffect(() => {
+    const on = (e: Event) => ((foot.current = (e as CustomEvent<{ top: number; bottom: number } | null>).detail), overFoot());
+    window.addEventListener("ore:end-foot", on);
+    return () => window.removeEventListener("ore:end-foot", on);
+  }, []);
+  useLayoutEffect(() => (overChip(), overFoot()), [toasts.length]);
 
   // Always mounted, even empty, so VoiceOver reads each toast as it comes: a live region that appears with its words often
   // stays silent. An error is an alert: the nearest live region decides, so it is read once, at once.

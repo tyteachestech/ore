@@ -1618,6 +1618,21 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
   // D190: the cart tips this session's ore into the ring, once, when there is something to tip: ring dots this
   // session lit, or gems it cut. Not in the quick quiz, on the phone, or under Reduce Motion.
   const [host, setHost] = useState<HTMLDivElement | null>(null);
+  // Where its foot is, told to the toasts (Toast.tsx), which stand clear of it: the foot follows the ending as it
+  // fills, so no fixed place is clear of Done (real-use round 17: a toast still up covered it, and held under the pointer).
+  useEffect(() => {
+    if (!host) return;
+    const tell = (gone?: boolean) => {
+      const f = gone ? null : host.querySelector(".review-foot")?.getBoundingClientRect();
+      window.dispatchEvent(new window.CustomEvent("ore:end-foot", { detail: f ? { top: f.top, bottom: f.bottom } : null }));
+    };
+    const say = () => tell();
+    const seen = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(say);
+    seen?.observe(host);
+    window.addEventListener("resize", say);
+    say();
+    return () => (seen?.disconnect(), window.removeEventListener("resize", say), tell(true));
+  }, [host]);
   const shown = (s.cut ?? []).slice(0, CUT_SHOWN);
   const [pour] = useState(() => {
     const dots = oreFor(part(b), part(t), ringDots(END_RING));
