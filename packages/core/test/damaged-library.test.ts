@@ -130,6 +130,19 @@ describe("a damaged library", () => {
     expect(noteFiles(lib).some((n) => n.from.kind === "skill" && n.from.id === "learning")).toBe(true);
   });
 
+  test("a skill's folder renamed onto another skill's id is not taken for that skill's, and a copy of a folder is not a second note (F1080)", async () => {
+    const lib = await tempLibrary();
+    await addSkill(lib, "Chess");
+    await setNotes(lib, { skill: "learning" }, "Spacing beats cramming.\n");
+    renameSync(join(paths.skillNotes(lib), "learning"), join(paths.skillNotes(lib), "chess"));
+    expect(getNotes(lib, { skill: "chess" }).text).toBe("");
+    await setNotes(lib, { skill: "chess" }, "Openings.\n");
+    expect(getNotes(lib, { skill: "learning" }).text).toBe("Spacing beats cramming.\n");
+    expect(getNotes(lib, { skill: "chess" }).text).toBe("Openings.\n");
+    cpSync(join(paths.skillNotes(lib), "chess"), join(paths.skillNotes(lib), "chess copy"), { recursive: true });
+    expect(noteFiles(lib).filter((n) => n.from.kind === "skill" && n.from.id === "learning").length).toBe(1);
+  });
+
   test("a skill folder from before Ore marked them is marked when the skills are next listed, so a rename after that is followed (F1080)", async () => {
     const lib = await tempLibrary();
     const dir = join(paths.skillNotes(lib), "learning");

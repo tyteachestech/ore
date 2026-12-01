@@ -1,6 +1,6 @@
 import { markSkillDir, skillDir } from "./skill-path.ts";
 import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { z } from "zod";
 import { readAnnotations } from "./annotations.ts";
 import { writeAtomic } from "./fsutil.ts";
@@ -56,7 +56,11 @@ export function readDigs(lib: Library, skill: string): Dig[] {
   if (!all.success) throw new Error(`${path} is not a list of digs: ${all.error.issues[0]?.message}`);
   return all.data;
 }
-const writeDigs = (lib: Library, skill: string, digs: Dig[]) => (writeAtomic(digsPath(lib, skill), `${JSON.stringify(digs, null, 2)}\n`), markSkillDir(lib, skill));
+const writeDigs = (lib: Library, skill: string, digs: Dig[]) => {
+  const path = digsPath(lib, skill);
+  writeAtomic(path, `${JSON.stringify(digs, null, 2)}\n`);
+  markSkillDir(dirname(path), skill);
+};
 
 /** The skill's ideas as they stand now: the key points of its sources, newest first. */
 export function digIdeas(lib: Library, skill: string): DigIdea[] {

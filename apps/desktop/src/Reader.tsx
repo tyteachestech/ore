@@ -470,6 +470,8 @@ function DocTable({ children }: { children?: ReactNode }) {
       <WithMenu actions={actions}>
         <table
           ref={table}
+          // His library's source, whose cells make exercises: their right-click is ours (native-menu.ts).
+          data-cells={ctx ? "" : undefined}
           onContextMenuCapture={(e) => (at.current = (e.target as Element).closest("td"))}
           onClick={(e) => {
             const td = coveredAt(e);

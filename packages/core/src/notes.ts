@@ -103,7 +103,7 @@ function noteFile(lib: Library, ref: NoteRef): { path: string; key: { item: stri
 }
 
 /** A skill's folder says whose it is once Ore has written into it, so a rename in Finder is followed (F1080). */
-const marked = (lib: Library, f: ReturnType<typeof noteFile>) => "skill" in f.key && markSkillDir(lib, f.key.skill);
+const marked = (_lib: Library, f: ReturnType<typeof noteFile>) => "skill" in f.key && markSkillDir(dirname(f.path), f.key.skill);
 const read = (path: string) => (existsSync(path) ? readFileSync(path, "utf8") : "");
 const result = (lib: Library, f: ReturnType<typeof noteFile>, text: string): NotesResult => ({ ...f.key, text, path: relative(lib.root, f.path), dir: dirname(f.path) });
 

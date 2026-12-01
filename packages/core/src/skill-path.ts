@@ -22,18 +22,22 @@ export function skillFolders(lib: Library): { id: string; dir: string }[] {
   const root = resolve(paths.skillNotes(lib));
   let names: string[];
   try { names = readdirSync(root); } catch { return []; }
-  return names.filter((n) => !n.startsWith(".") && statSync(join(root, n), { throwIfNoEntry: false })?.isDirectory()).map((n) => ({ id: markOf(join(root, n)) ?? n, dir: join(root, n) }));
+  const all = names.filter((n) => !n.startsWith(".") && statSync(join(root, n), { throwIfNoEntry: false })?.isDirectory()).map((n) => ({ id: markOf(join(root, n)) ?? n, dir: join(root, n), named: n }));
+  // One folder a skill: a folder copied in Finder carries the same mark, and the one named by the id is the skill's.
+  const own = new Map<string, (typeof all)[number]>();
+  for (const f of all) if (!own.has(f.id) || f.named === f.id) own.set(f.id, f);
+  return [...own.values()].map(({ id, dir }) => ({ id, dir }));
 }
 
-/** Marks a skill's folder as its own, once it exists. Never throws: a library that can't be written still reads. */
-export function markSkillDir(lib: Library, id: string): void {
-  const dir = skillDir(lib, id);
+/** Marks the folder Ore has just written a skill's file into as that skill's. Never throws: a library that can't
+ *  be written still reads. */
+export function markSkillDir(dir: string, id: string): void {
   try { if (existsSync(dir) && !existsSync(join(dir, MARK))) writeFileSync(join(dir, MARK), `${id}\n`); } catch { /* read-only: followed by name as before */ }
 }
 
 /** Marks every listed skill's folder that has none yet (a library from before F1080). */
 export function markSkillFolders(lib: Library, ids?: string[]): void {
-  for (const f of skillFolders(lib)) if ((!ids || ids.includes(f.id)) && !existsSync(join(f.dir, MARK))) markSkillDir(lib, f.id);
+  for (const f of skillFolders(lib)) if ((!ids || ids.includes(f.id)) && !existsSync(join(f.dir, MARK))) markSkillDir(f.dir, f.id);
 }
 
 /** A skill's folder: the one named by its id, or, once that is gone or is another skill's, the one marked with it. */
@@ -44,5 +48,9 @@ export function skillDir(lib: Library, id: string): string {
   if (!dir.startsWith(root + sep)) throw new Error("skill folder must stay inside skills/");
   const mark = markOf(dir);
   if (mark === id || (mark === undefined && existsSync(dir))) return dir;
-  return skillFolders(lib).find((f) => f.id === id && markOf(f.dir) === id)?.dir ?? dir;
+  const marked = skillFolders(lib).find((f) => f.id === id && markOf(f.dir) === id)?.dir;
+  if (marked || mark === undefined) return marked ?? dir;
+  // The folder with its name is another skill's (renamed onto it) and none is marked as its own: a folder beside
+  // it, never the other skill's note.
+  for (let n = 2; ; n++) if (!existsSync(`${dir}-${n}`)) return `${dir}-${n}`;
 }

@@ -43,10 +43,15 @@ export function Exercises({ of, notify, onClose }: { of: { item: string } | { sk
     if (now.question === was.question && now.answer === was.answer && now.points === was.points) return setEditing(null);
     setBusy(true);
     // Only what changed is written, so a field edited elsewhere meanwhile keeps its edit (F174).
-    const write = (to: Text, from: Text) => ore("card", "set", c.id,
-      ...(to.question !== from.question ? [opt("question", to.question)] : []),
-      ...(to.answer !== from.answer ? [opt("answer", to.answer)] : []),
-      ...(to.points !== from.points ? points(to).map((p) => opt("point", p)) : []));
+    const write = (to: Text, from: Text) => {
+      const set = [
+        ...(to.question !== from.question ? [opt("question", to.question)] : []),
+        ...(to.answer !== from.answer ? [opt("answer", to.answer)] : []),
+        ...(to.points !== from.points ? points(to).map((p) => opt("point", p)) : []),
+      ];
+      // Key points can be changed, never emptied (`card set`): an exercise that had none keeps the ones he gave it.
+      return set.length ? ore("card", "set", c.id, ...set) : Promise.resolve();
+    };
     const saved = await change(notify, { message: "Exercise edit", kind: "quiet", key: c.id, show: (on) => put(c.id, on ? now : was), write: (on) => (on ? write(now, was) : write(was, now)) });
     setBusy(false);
     if (saved) setEditing(null);
