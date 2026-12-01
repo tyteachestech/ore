@@ -1,0 +1,54 @@
+# Interrupter friction log
+
+Four compressed Mac visits: Day 1 Nov 30, Day 2 Dec 1, Day 3 Dec 2, Day 4 Dec 3, 2026. Times use Node performance.now around named actions unless a browser sample is named. Injected delays are stated. Selector failures are test-driver errors, not app waits. Files and screenshots override provisional observations; corrections are explicit below.
+
+- Day 1: Review: start selected topics — 829 ms
+- Day 1: Review: reload and resume half answer — 1174 ms
+- Day 1: Review: half-typed answer after reload = About 50% more than
+- Day 1: Review: 5 s delayed rating followed by Later kept one rating and advanced once; Later during save did not move the following exercise.
+- Day 1: Review: grade starts before interruption — 48 ms
+- Day 1: Review: reload during real AI check retained answer text; the reopened exercise needs Check again, with no resumed checking indicator.
+- Day 1: Review: real Explain retry — 10850 ms
+- Day 1: Review: failed grade retained answer and offered manual marking/try again; failed rating retained checked answer but error only says Disk unavailable.
+- Day 1: Close: slow Good then Leave — 5881 ms
+- Day 1: Close: reload end screen — 379 ms
+- Day 1: Read: immediate reload mid-sentence retained = true
+- Day 1: Read: failed draft after reload = true
+- Day 1: Read: 42-character highlight note lost on reload; returned empty.
+- Day 1: Read: failed highlight note recovered = D1 retained highlight note despite a failed save.
+- Day 2: Review: first window rates Good — 316 ms
+- Day 2: Review: second window rates same exercise Hard — 541 ms
+- Day 2: Review: two windows each rated the same two exercises, first Good then stale Hard; each advanced with Rating toast and no stale-state message.
+- Day 2: Read: 43-character new highlight note lost on reload; returned the previously saved D1 note instead. 2/2 loss, 85 new characters total.
+- Day 2: Read: independent paragraphs typed in two windows during a 5 s note save; checking canonical merged file.
+- Day 2: Read: reload mid-rename discards uncommitted title, original title kept.
+- Day 2: Read: reload after submitting 5 s delayed rename kept new title once.
+- Day 2: Read: reopened note contains both window paragraphs = true (verified in d2-merged-note-reopened.txt; initial logger used a constant false and was corrected).
+- Day 2: Adding: failed paste — 360 ms
+- Day 2: Adding: failure retained all 433 characters.
+- Day 2: Adding: Add then Enter during a 20 s response delay, followed by reload, left one complete new source. Pending toast did not survive reload; source appeared on Home.
+- Day 3: Open: Today failure offered Try again; delayed retry usable after 5440 ms
+- Day 3: Review: double Good followed by reload during a 5 s response delay; checking file for exactly one rating.
+- Day 3: Read: drawing trial excluded: forced Math.random=0.1 gave every drawn box the same ID. No preservation conclusion from this trial.
+- Day 3: Read: drawing Done waits for slow save — 5436 ms
+- Day 3: Read: held drawing drag/reload executed, but duplicate-ID scene makes preservation result inconclusive.
+- Day 3: Read: outside CLI note edit after away/back visible = true
+- Day 3: Read: next UI save retained external note = true
+- Day 3: Read: failed text search kept query but offered Ask, with only a raw search error; no Try again.
+- Day 3: Read: first real Finish answer checked correctly; completion timing invalid because driver waited for Next instead of Next question.
+- Day 4: Open: repeat silent Today retry — 5621 ms
+- Day 4: Open: retry unchanged at 107 ms, disabled=false; 1100 ms, disabled=false; 4103 ms, disabled=false
+- Day 4: Open: failed skill rename kept typed name; slow retry then Undo checked against skills.yaml.
+- Day 4: Review: retry unavailable exercise — 310 ms
+- Day 4: Read: first random-ID drawing trial excluded: failure began before first autosave; it was never linked. Repeated with a verified first save.
+- Day 4: Read: newly saved drawing: after first box saved, second box failed and was lost on reload. Screenshot and file comparison corrected the initial optimistic logger.
+- Day 4: Read: control on a drawing opened again: failed second box DID recover (2 saved boxes). First failure only concerns edits in the session that created the drawing; needs fresh-drawing repeat.
+- Day 4: Read: Move to To read — 277 ms
+- Day 4: Read: finished source moved to To read crashed twice, including after fresh reload, React error 310.
+- Day 4: Read: fresh-drawing repeat also lost the failed second box: diagram-3 stayed at one element. 2/2 loss in newly saved drawings; previously reopened drawing recovered correctly. Hash check showed only scene-property ordering differed (F1014 recurrence).
+- Day 4: Read: exercise drafting retry with 5 s response delay — 5421 ms; CLI said already enriched, and three drafts existed. This is a successful idempotent retry, not measured AI generation.
+- Day 4: Read: source renamed in one window, author changed from stale second window; reopened source retained both fields.
+- Day 4: Close: four day run complete; final Home and canonical files saved.
+
+- Day 4: Audit: nine rating records, one undone, eight effective; all 56 eligible Today responses matched capped saved times. Four completed receipts matched their effective rating counts. Day 3 double Good wrote once.
+- Day 4: Audit: physical source-folder deletion was not run: the allowed app/core/CLI has archive, not a source-folder delete command; direct library filesystem writes were prohibited. Native file watching was not inferred from the bridge.

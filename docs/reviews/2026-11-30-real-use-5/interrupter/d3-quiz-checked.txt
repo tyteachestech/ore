@@ -1,0 +1,50 @@
+Home
+Feed
+All sources
+Creator Business
+Creativity
+Focus & Attention
+Self-Regulation & Motivation
+Ty Teaches Tech
+AI
+Learning
+Teaching
+Craft
+Storytelling & Writing
+Distributed Systems and Consensus Protocols for Very Large Clusters
+Life
+Habits
+Interruptions and retrieval
+Author
+Learning
+source.md ↗
+What do you already know?
+What could you leave yourself when a study session gets interrupted so you can pick it up by testing your memory?
+Why try to answer from memory before rereading when you return to a study session?
+Why might it help to note how sure you are of an answer before you check it?
+
+When a study session is interrupted, write the next question before leaving. On return, try to retrieve the answer before rereading the paragraph.
+
+Restarting
+
+A short attempt at recall reveals what is still available in memory. Then compare the answer with the source and correct the gaps.
+
+Confidence
+
+Record confidence before feedback. A confident error deserves careful correction, not shame.
+
+You got it
+Every key point is in your answer.
+What could you leave yourself when a study session gets interrupted so you can pick it up by testing your memory?
+
+Leave myself the next question, so I can try to retrieve the answer when I return.
+
+Key points
+Write down the next question before you leave.
+Use that question to test your memory before rereading.
+In the source
+1 of 2
+Next question
+Edited the note
+Next question · the source hides again
+⌘↵

@@ -1,0 +1,25 @@
+{
+  "item": "01M8QFYK0JV9C14HXRW3HV88Y0",
+  "name": "diagram-2",
+  "path": "items/2026/the-testing-effect-why-retrieval-beats-rereading-01M8QFYK0JV9C14HXRW3HV88Y0/diagrams/diagram-2.excalidraw",
+  "scene": {
+    "type": "excalidraw",
+    "elements": [
+      {
+        "id": "67qqFa28XRcHJAPPVE5i",
+        "type": "rectangle",
+        "x": -318,
+        "y": -100,
+        "width": 120,
+        "height": 70,
+        "roughness": 0
+      }
+    ],
+    "files": {},
+    "version": 2,
+    "source": "ore",
+    "appState": {
+      "viewBackgroundColor": "#ffffff"
+    }
+  }
+}

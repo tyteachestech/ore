@@ -1,0 +1,894 @@
+{
+  "by_day": {
+    "2026-11-30": {
+      "ratings": 2,
+      "credit_ms": 78230,
+      "cards": [
+        {
+          "id": "01M8QFYMEWRTF10EBGRTWA8E6M",
+          "rating": 3,
+          "due": "2026-12-13T16:00:38.327Z",
+          "ts": "2026-11-30T16:00:38.327Z",
+          "session": "01M8PJYX5TFPDTD2XKDMB1J8KW"
+        },
+        {
+          "id": "01M8QFYMEXM1079EBNXNZ35Y5X",
+          "rating": 3,
+          "due": "2026-12-15T16:01:43.299Z",
+          "ts": "2026-11-30T16:01:43.299Z",
+          "session": "01M8PK0CW66K1M1HVJZQMQKDMG"
+        }
+      ]
+    },
+    "2026-12-01": {
+      "ratings": 4,
+      "credit_ms": 84937,
+      "cards": [
+        {
+          "id": "01M8QFYMEXM1079EBNXNZ35Y5Y",
+          "rating": 3,
+          "due": "2026-12-07T16:00:33.627Z",
+          "ts": "2026-12-01T16:00:33.627Z",
+          "session": "01M8S5BKCSTKA872SJTG07JTMG"
+        },
+        {
+          "id": "01M8QFYMEXM1079EBNXNZ35Y5Y",
+          "rating": 2,
+          "due": "2026-12-07T16:00:34.000Z",
+          "ts": "2026-12-01T16:00:34.000Z",
+          "session": "01M8S5C5S2H5917FT1P8Q819FC"
+        },
+        {
+          "id": "01M8QFYMEXM1079EBNXNZ35Y5Z",
+          "rating": 3,
+          "due": "2026-12-19T16:01:06.230Z",
+          "ts": "2026-12-01T16:01:06.230Z",
+          "session": "01M8S5BKCSTKA872SJTG07JTMG"
+        },
+        {
+          "id": "01M8QFYMEXM1079EBNXNZ35Y5Z",
+          "rating": 2,
+          "due": "2026-12-19T16:01:06.583Z",
+          "ts": "2026-12-01T16:01:06.583Z",
+          "session": "01M8S5C5S2H5917FT1P8Q819FC"
+        }
+      ]
+    },
+    "2026-12-02": {
+      "ratings": 1,
+      "credit_ms": 13104,
+      "cards": [
+        {
+          "id": "01M8QFYMEYX59BHQ0S5WK4YC1R",
+          "rating": 3,
+          "due": "2026-12-04T16:00:43.051Z",
+          "ts": "2026-12-02T16:00:43.051Z",
+          "session": "01M8VQRMYMWE2G0PA252JQD5S7"
+        }
+      ]
+    },
+    "2026-12-03": {
+      "ratings": 1,
+      "credit_ms": 14787,
+      "cards": [
+        {
+          "id": "01M8QFYMEXM1079EBNXNZ35Y60",
+          "rating": 2,
+          "due": "2026-12-08T16:01:28.523Z",
+          "ts": "2026-12-03T16:01:28.523Z",
+          "session": "01M8YA5ZWEDNTS5H7WC7P1EX1H"
+        }
+      ]
+    }
+  },
+  "reviews": [
+    {
+      "ts": "2026-11-30T16:00:38.327Z",
+      "card": "01M8QFYMEWRTF10EBGRTWA8E6M",
+      "session": "01M8PJYX5TFPDTD2XKDMB1J8KW",
+      "confidence": 3,
+      "answer": "About 50% more than the rereading group.",
+      "rating": 3,
+      "elapsed_ms": 30632,
+      "state_before": {
+        "due": "2026-11-27T00:26:54.302Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 2,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-11-25T00:26:54.302Z"
+      },
+      "state_after": {
+        "due": "2026-12-13T16:00:38.327Z",
+        "stability": 18.1678499,
+        "difficulty": 2.11121424,
+        "elapsed_days": 5,
+        "scheduled_days": 13,
+        "reps": 2,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-11-30T16:00:38.327Z"
+      }
+    },
+    {
+      "ts": "2026-11-30T16:01:43.299Z",
+      "card": "01M8QFYMEXM1079EBNXNZ35Y5X",
+      "session": "01M8PK0CW66K1M1HVJZQMQKDMG",
+      "confidence": 3,
+      "answer": "Rereading builds familiarity with the words. That fluent feeling is mistaken for being able to recall the idea without the text.",
+      "ai_rating": 4,
+      "ai": {
+        "vendor": "codex",
+        "model": "gpt-6.2-sol",
+        "prompt_version": "grade@4"
+      },
+      "rating": 3,
+      "elapsed_ms": 47598,
+      "state_before": {
+        "due": "2026-11-26T00:26:54.307Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 2,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-11-24T00:26:54.307Z"
+      },
+      "state_after": {
+        "due": "2026-12-15T16:01:43.299Z",
+        "stability": 19.89210157,
+        "difficulty": 2.11121424,
+        "elapsed_days": 6,
+        "scheduled_days": 15,
+        "reps": 2,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-11-30T16:01:43.299Z"
+      }
+    },
+    {
+      "ts": "2026-12-01T16:00:33.627Z",
+      "card": "01M8QFYMEXM1079EBNXNZ35Y5Y",
+      "session": "01M8S5BKCSTKA872SJTG07JTMG",
+      "confidence": 3,
+      "answer": "High-confidence errors, once corrected, are remembered better than low-confidence ones.",
+      "rating": 3,
+      "elapsed_ms": 19229,
+      "state_before": {
+        "due": "2026-11-26T00:26:54.309Z",
+        "stability": 3.19991987,
+        "difficulty": 9.10220451,
+        "elapsed_days": 1,
+        "scheduled_days": 3,
+        "reps": 8,
+        "lapses": 2,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-11-23T00:26:54.309Z"
+      },
+      "state_after": {
+        "due": "2026-12-07T16:00:33.627Z",
+        "stability": 8.02879957,
+        "difficulty": 9.08833067,
+        "elapsed_days": 8,
+        "scheduled_days": 6,
+        "reps": 9,
+        "lapses": 2,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-01T16:00:33.627Z"
+      }
+    },
+    {
+      "ts": "2026-12-01T16:00:34.000Z",
+      "card": "01M8QFYMEXM1079EBNXNZ35Y5Y",
+      "session": "01M8S5C5S2H5917FT1P8Q819FC",
+      "confidence": 3,
+      "answer": "High-confidence errors, once corrected, are remembered better than low-confidence ones.",
+      "rating": 2,
+      "elapsed_ms": 989,
+      "state_before": {
+        "due": "2026-12-07T16:00:33.627Z",
+        "stability": 8.02879957,
+        "difficulty": 9.08833067,
+        "elapsed_days": 8,
+        "scheduled_days": 6,
+        "reps": 9,
+        "lapses": 2,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-01T16:00:33.627Z"
+      },
+      "state_after": {
+        "due": "2026-12-07T16:00:34.000Z",
+        "stability": 8.02879957,
+        "difficulty": 9.38001978,
+        "elapsed_days": 0,
+        "scheduled_days": 6,
+        "reps": 10,
+        "lapses": 2,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-01T16:00:34.000Z"
+      }
+    },
+    {
+      "ts": "2026-12-01T16:01:06.230Z",
+      "card": "01M8QFYMEXM1079EBNXNZ35Y5Z",
+      "session": "01M8S5BKCSTKA872SJTG07JTMG",
+      "confidence": 3,
+      "answer": "In an agent the model directs its own process and tool use; a workflow follows predefined code paths.",
+      "rating": 3,
+      "elapsed_ms": 32392,
+      "state_before": {
+        "due": "2026-11-24T00:26:54.314Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 2,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-11-22T00:26:54.314Z"
+      },
+      "state_after": {
+        "due": "2026-12-19T16:01:06.230Z",
+        "stability": 23.9930422,
+        "difficulty": 2.11121424,
+        "elapsed_days": 9,
+        "scheduled_days": 18,
+        "reps": 2,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-01T16:01:06.230Z"
+      }
+    },
+    {
+      "ts": "2026-12-01T16:01:06.583Z",
+      "card": "01M8QFYMEXM1079EBNXNZ35Y5Z",
+      "session": "01M8S5C5S2H5917FT1P8Q819FC",
+      "confidence": 3,
+      "answer": "In an agent the model directs its own process and tool use; a workflow follows predefined code paths.",
+      "rating": 2,
+      "elapsed_ms": 32327,
+      "state_before": {
+        "due": "2026-12-19T16:01:06.230Z",
+        "stability": 23.9930422,
+        "difficulty": 2.11121424,
+        "elapsed_days": 9,
+        "scheduled_days": 18,
+        "reps": 2,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-01T16:01:06.230Z"
+      },
+      "state_after": {
+        "due": "2026-12-19T16:01:06.583Z",
+        "stability": 23.9930422,
+        "difficulty": 4.74828477,
+        "elapsed_days": 0,
+        "scheduled_days": 18,
+        "reps": 3,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-01T16:01:06.583Z"
+      }
+    },
+    {
+      "ts": "2026-12-02T16:00:43.051Z",
+      "card": "01M8QFYMEYX59BHQ0S5WK4YC1R",
+      "session": "01M8VQRMYMWE2G0PA252JQD5S7",
+      "confidence": 3,
+      "answer": "Stability and difficulty.",
+      "rating": 3,
+      "elapsed_ms": 13104,
+      "state_before": {
+        "due": "2026-12-02T16:00:43.051Z",
+        "stability": 0,
+        "difficulty": 0,
+        "elapsed_days": 0,
+        "scheduled_days": 0,
+        "reps": 0,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 0
+      },
+      "state_after": {
+        "due": "2026-12-04T16:00:43.051Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 2,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-02T16:00:43.051Z"
+      },
+      "finishing": true
+    },
+    {
+      "ts": "2026-12-03T16:01:28.523Z",
+      "card": "01M8QFYMEXM1079EBNXNZ35Y60",
+      "session": "01M8YA5ZWEDNTS5H7WC7P1EX1H",
+      "confidence": 3,
+      "answer": "Prompt chaining, routing, parallelisation, orchestrator-workers, evaluator-optimiser.",
+      "rating": 2,
+      "elapsed_ms": 14787,
+      "state_before": {
+        "due": "2026-12-03T00:26:54.326Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 2,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-01T00:26:54.326Z"
+      },
+      "state_after": {
+        "due": "2026-12-08T16:01:28.523Z",
+        "stability": 7.51332013,
+        "difficulty": 4.75285849,
+        "elapsed_days": 2,
+        "scheduled_days": 5,
+        "reps": 2,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-03T16:01:28.523Z"
+      }
+    }
+  ],
+  "ending_receipts": [
+    {
+      "type": "end",
+      "id": "01M8PK0CW66K1M1HVJZQMQKDMG",
+      "ts": "2026-11-30T16:01:48.395Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 1,
+      "cut": [],
+      "depth_days": 18,
+      "longest_days": 6,
+      "kept_skills": [
+        {
+          "skill": "learning",
+          "n": 1
+        }
+      ],
+      "observed_ratings": 1,
+      "observed_credit_ms": 47598
+    },
+    {
+      "type": "end",
+      "id": "01M8S5BKCSTKA872SJTG07JTMG",
+      "ts": "2026-12-01T16:01:06.905Z",
+      "reviews": 2,
+      "kept": 2,
+      "rescued": 2,
+      "cut": [
+        "ai"
+      ],
+      "depth_days": 27,
+      "longest_days": 9,
+      "kept_skills": [
+        {
+          "skill": "ai",
+          "n": 1
+        },
+        {
+          "skill": "learning",
+          "n": 1
+        }
+      ],
+      "observed_ratings": 2,
+      "observed_credit_ms": 51621
+    },
+    {
+      "type": "end",
+      "id": "01M8S5C5S2H5917FT1P8Q819FC",
+      "ts": "2026-12-01T16:01:10.471Z",
+      "reviews": 2,
+      "kept": 2,
+      "rescued": 0,
+      "cut": [
+        "ai"
+      ],
+      "kept_skills": [
+        {
+          "skill": "ai",
+          "n": 1
+        },
+        {
+          "skill": "learning",
+          "n": 1
+        }
+      ],
+      "observed_ratings": 2,
+      "observed_credit_ms": 33316
+    },
+    {
+      "type": "end",
+      "id": "01M8YA5ZWEDNTS5H7WC7P1EX1H",
+      "ts": "2026-12-03T16:01:28.862Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 0,
+      "cut": [],
+      "depth_days": 5,
+      "longest_days": 2,
+      "kept_skills": [
+        {
+          "skill": "ai",
+          "n": 1
+        }
+      ],
+      "observed_ratings": 1,
+      "observed_credit_ms": 14787
+    }
+  ],
+  "today_checks": [
+    {
+      "day": 1,
+      "at": 1796054400147,
+      "expected_ms": 0,
+      "actual_ms": 0,
+      "due": 5,
+      "new_today": 1
+    },
+    {
+      "day": 1,
+      "at": 1796054400150,
+      "expected_ms": 0,
+      "actual_ms": 0,
+      "due": 5,
+      "new_today": 1
+    },
+    {
+      "day": 1,
+      "at": 1796054400142,
+      "expected_ms": 0,
+      "actual_ms": 0,
+      "due": 5,
+      "new_today": 1
+    },
+    {
+      "day": 1,
+      "at": 1796054406574,
+      "expected_ms": 0,
+      "actual_ms": 0,
+      "due": 5,
+      "new_today": 1
+    },
+    {
+      "day": 1,
+      "at": 1796054414027,
+      "expected_ms": 0,
+      "actual_ms": 0,
+      "due": 5,
+      "new_today": 1
+    },
+    {
+      "day": 1,
+      "at": 1796054414537,
+      "expected_ms": 0,
+      "actual_ms": 0,
+      "due": 5,
+      "new_today": 1
+    },
+    {
+      "day": 1,
+      "at": 1796054462773,
+      "expected_ms": 30632,
+      "actual_ms": 30632,
+      "due": 4,
+      "new_today": 1
+    },
+    {
+      "day": 1,
+      "at": 1796054463381,
+      "expected_ms": 30632,
+      "actual_ms": 30632,
+      "due": 4,
+      "new_today": 1
+    },
+    {
+      "day": 1,
+      "at": 1796054508573,
+      "expected_ms": 78230,
+      "actual_ms": 78230,
+      "due": 3,
+      "new_today": 1
+    },
+    {
+      "day": 1,
+      "at": 1796054511051,
+      "expected_ms": 78230,
+      "actual_ms": 78230,
+      "due": 3,
+      "new_today": 1
+    },
+    {
+      "day": 1,
+      "at": 1796054575891,
+      "expected_ms": 78230,
+      "actual_ms": 78230,
+      "due": 3,
+      "new_today": 1
+    },
+    {
+      "day": 1,
+      "at": 1796054577900,
+      "expected_ms": 78230,
+      "actual_ms": 78230,
+      "due": 3,
+      "new_today": 1
+    },
+    {
+      "day": 1,
+      "at": 1796054617704,
+      "expected_ms": 78230,
+      "actual_ms": 78230,
+      "due": 3,
+      "new_today": 1
+    },
+    {
+      "day": 1,
+      "at": 1796054618941,
+      "expected_ms": 78230,
+      "actual_ms": 78230,
+      "due": 3,
+      "new_today": 1
+    },
+    {
+      "day": 1,
+      "at": 1796054619553,
+      "expected_ms": 78230,
+      "actual_ms": 78230,
+      "due": 3,
+      "new_today": 1
+    },
+    {
+      "day": 1,
+      "at": 1796054619625,
+      "expected_ms": 78230,
+      "actual_ms": 78230,
+      "due": 3,
+      "new_today": 1
+    },
+    {
+      "day": 2,
+      "at": 1796140800117,
+      "expected_ms": 0,
+      "actual_ms": 0,
+      "due": 5,
+      "new_today": 0
+    },
+    {
+      "day": 2,
+      "at": 1796140813867,
+      "expected_ms": 0,
+      "actual_ms": 0,
+      "due": 5,
+      "new_today": 0
+    },
+    {
+      "day": 2,
+      "at": 1796140832118,
+      "expected_ms": 0,
+      "actual_ms": 0,
+      "due": 5,
+      "new_today": 0
+    },
+    {
+      "day": 2,
+      "at": 1796140832647,
+      "expected_ms": 0,
+      "actual_ms": 0,
+      "due": 5,
+      "new_today": 0
+    },
+    {
+      "day": 2,
+      "at": 1796140867080,
+      "expected_ms": 84937,
+      "actual_ms": 84937,
+      "due": 3,
+      "new_today": 0
+    },
+    {
+      "day": 2,
+      "at": 1796140869617,
+      "expected_ms": 84937,
+      "actual_ms": 84937,
+      "due": 3,
+      "new_today": 0
+    },
+    {
+      "day": 2,
+      "at": 1796140870501,
+      "expected_ms": 84937,
+      "actual_ms": 84937,
+      "due": 3,
+      "new_today": 0
+    },
+    {
+      "day": 2,
+      "at": 1796140873104,
+      "expected_ms": 84937,
+      "actual_ms": 84937,
+      "due": 3,
+      "new_today": 0
+    },
+    {
+      "day": 2,
+      "at": 1796140875439,
+      "expected_ms": 84937,
+      "actual_ms": 84937,
+      "due": 3,
+      "new_today": 0
+    },
+    {
+      "day": 2,
+      "at": 1796140911826,
+      "expected_ms": 84937,
+      "actual_ms": 84937,
+      "due": 3,
+      "new_today": 0
+    },
+    {
+      "day": 2,
+      "at": 1796140914472,
+      "expected_ms": 84937,
+      "actual_ms": 84937,
+      "due": 3,
+      "new_today": 0
+    },
+    {
+      "day": 2,
+      "at": 1796140915332,
+      "expected_ms": 84937,
+      "actual_ms": 84937,
+      "due": 3,
+      "new_today": 0
+    },
+    {
+      "day": 2,
+      "at": 1796140956804,
+      "expected_ms": 84937,
+      "actual_ms": 84937,
+      "due": 3,
+      "new_today": 0
+    },
+    {
+      "day": 3,
+      "at": 1796227217915,
+      "expected_ms": 0,
+      "actual_ms": 0,
+      "due": 8,
+      "new_today": 0
+    },
+    {
+      "day": 3,
+      "at": 1796227224626,
+      "expected_ms": 0,
+      "actual_ms": 0,
+      "due": 8,
+      "new_today": 0
+    },
+    {
+      "day": 3,
+      "at": 1796227243055,
+      "expected_ms": 13104,
+      "actual_ms": 13104,
+      "due": 7,
+      "new_today": 1
+    },
+    {
+      "day": 3,
+      "at": 1796227313701,
+      "expected_ms": 13104,
+      "actual_ms": 13104,
+      "due": 7,
+      "new_today": 1
+    },
+    {
+      "day": 3,
+      "at": 1796227321764,
+      "expected_ms": 13104,
+      "actual_ms": 13104,
+      "due": 7,
+      "new_today": 1
+    },
+    {
+      "day": 3,
+      "at": 1796227345918,
+      "expected_ms": 13104,
+      "actual_ms": 13104,
+      "due": 7,
+      "new_today": 1
+    },
+    {
+      "day": 3,
+      "at": 1796227547018,
+      "expected_ms": 13104,
+      "actual_ms": 13104,
+      "due": 7,
+      "new_today": 1
+    },
+    {
+      "day": 4,
+      "at": 1796313600229,
+      "expected_ms": 0,
+      "actual_ms": 0,
+      "due": 11,
+      "new_today": 0
+    },
+    {
+      "day": 4,
+      "at": 1796313643916,
+      "expected_ms": 0,
+      "actual_ms": 0,
+      "due": 11,
+      "new_today": 0
+    },
+    {
+      "day": 4,
+      "at": 1796313645037,
+      "expected_ms": 0,
+      "actual_ms": 0,
+      "due": 11,
+      "new_today": 0
+    },
+    {
+      "day": 4,
+      "at": 1796313649033,
+      "expected_ms": 0,
+      "actual_ms": 0,
+      "due": 11,
+      "new_today": 0
+    },
+    {
+      "day": 4,
+      "at": 1796313649034,
+      "expected_ms": 0,
+      "actual_ms": 0,
+      "due": 11,
+      "new_today": 0
+    },
+    {
+      "day": 4,
+      "at": 1796313689053,
+      "expected_ms": 14787,
+      "actual_ms": 14787,
+      "due": 10,
+      "new_today": 0
+    },
+    {
+      "day": 4,
+      "at": 1796313691686,
+      "expected_ms": 14787,
+      "actual_ms": 14787,
+      "due": 10,
+      "new_today": 0
+    },
+    {
+      "day": 4,
+      "at": 1796313719411,
+      "expected_ms": 14787,
+      "actual_ms": 14787,
+      "due": 10,
+      "new_today": 0
+    },
+    {
+      "day": 4,
+      "at": 1796313721464,
+      "expected_ms": 14787,
+      "actual_ms": 14787,
+      "due": 10,
+      "new_today": 0
+    },
+    {
+      "day": 4,
+      "at": 1796313787446,
+      "expected_ms": 14787,
+      "actual_ms": 14787,
+      "due": 10,
+      "new_today": 0
+    },
+    {
+      "day": 4,
+      "at": 1796313849982,
+      "expected_ms": 14787,
+      "actual_ms": 14787,
+      "due": 10,
+      "new_today": 0
+    },
+    {
+      "day": 4,
+      "at": 1796313875335,
+      "expected_ms": 14787,
+      "actual_ms": 14787,
+      "due": 10,
+      "new_today": 0
+    },
+    {
+      "day": 4,
+      "at": 1796313908282,
+      "expected_ms": 14787,
+      "actual_ms": 14787,
+      "due": 10,
+      "new_today": 0
+    },
+    {
+      "day": 4,
+      "at": 1796313925799,
+      "expected_ms": 14787,
+      "actual_ms": 14787,
+      "due": 10,
+      "new_today": 0
+    },
+    {
+      "day": 4,
+      "at": 1796313926835,
+      "expected_ms": 14787,
+      "actual_ms": 14787,
+      "due": 10,
+      "new_today": 0
+    },
+    {
+      "day": 4,
+      "at": 1796313968904,
+      "expected_ms": 14787,
+      "actual_ms": 14787,
+      "due": 10,
+      "new_today": 0
+    },
+    {
+      "day": 4,
+      "at": 1796313994419,
+      "expected_ms": 14787,
+      "actual_ms": 14787,
+      "due": 10,
+      "new_today": 0
+    },
+    {
+      "day": 4,
+      "at": 1796314055735,
+      "expected_ms": 14787,
+      "actual_ms": 14787,
+      "due": 10,
+      "new_today": 0
+    },
+    {
+      "day": 4,
+      "at": 1796314079968,
+      "expected_ms": 14787,
+      "actual_ms": 14787,
+      "due": 10,
+      "new_today": 0
+    },
+    {
+      "day": 4,
+      "at": 1796314080325,
+      "expected_ms": 14787,
+      "actual_ms": 14787,
+      "due": 10,
+      "new_today": 0
+    }
+  ]
+}
