@@ -1678,7 +1678,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (!at) landed.current = undefined; // asked for again later, it lands again
     if (!at?.startsWith("ann:") || landed.current === at) return;
     // A saved chat's citation to a highlight he has since removed: say so, never a press that does nothing.
-    if (ready && !annOf(at.slice(4))) return void ((landed.current = at), p.notify("That highlight was removed, so there is nothing to open.", "info"));
+    if (ready && /^ann:[0-9A-HJKMNP-TV-Z]{26}$/i.test(at) && !annOf(at.slice(4))) return void ((landed.current = at), p.notify("That highlight was removed, so there is nothing to open.", "info"));
     if (!ranges.current.has(at.slice(4))) return;
     landed.current = at;
     jumpToHighlight(at.slice(4));

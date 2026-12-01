@@ -66,4 +66,10 @@ test("an equation with another operator is not its answer: the signs count, the 
   expect(factMatches("a + b", "(a + b)^2")).toBe(false);
   expect(factMatches("`git rebase -i`", "git rebase -i")).toBe(true);
   expect(factMatches("git rebase i", "`git rebase -i`")).toBe(false);
+  // Money, a date and a fraction in words are not formulas to type sign for sign (code review).
+  expect(factMatches("5 billion", "$5 billion")).toBe(true);
+  expect(factMatches("9/11 attacks", "The 9/11 attacks")).toBe(true);
+  expect(factMatches("E = mc^2", "E = mc^2.")).toBe(true);
+  expect(factMatches("one third", "1/3 (one third)")).toBe(true);
+  expect(factMatches("9-11 attacks", "The 9/11 attacks")).toBe(false);
 });

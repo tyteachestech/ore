@@ -136,4 +136,5 @@ test("a pasted path to a file Ore can't read (a ZIP) goes in as that file, so it
   // Words after a slash are still his text.
   expect(entries("/ what he typed about v2.0")[0]!.kind).toBe("text");
   expect(entries("/tmp/a folder with no ending")[0]!.kind).toBe("text");
+  for (const t of ["/usr/local/bin is where I keep node.js", "/api/v2/users.json", "/diagram then draw the flow in v2.beta"]) expect(entries(t)[0]!.kind).toBe("text");
 });

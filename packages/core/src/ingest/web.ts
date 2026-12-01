@@ -83,7 +83,11 @@ function videoLinks(document: Document, url: string) {
   // A figure the page's script draws (a canvas; ciechanow.ski's empty drawing boxes) can't come in: a line stands
   // where it stood, as for a video with no file, so the words that point at it don't point at nothing (D96).
   // Why not every empty box with an id: ad slots are those too. Reopen with the next site whose boxes are missed.
-  for (const drawn of document.querySelectorAll("canvas, .drawer_container")) {
+  for (const drawn of document.querySelectorAll("canvas, div.drawer_container:empty")) {
+    // Not a figure: one that is hidden or has no size (a measuring canvas), one laid over the page (confetti), one
+    // inside a line of text.
+    const style = drawn.getAttribute("style") ?? "";
+    if (drawn.closest("[hidden], [aria-hidden=true], a, span, button, nav, header, footer") || /display\s*:\s*none|visibility\s*:\s*hidden|position\s*:\s*(?:fixed|absolute)|pointer-events\s*:\s*none/i.test(style) || ["width", "height"].some((d) => /^0(?:px)?$/.test(drawn.getAttribute(d) ?? ""))) continue;
     if (drawn.textContent?.trim() || drawn.querySelector("img, picture, svg")) continue;
     const p = document.createElement("p");
     const em = document.createElement("em");

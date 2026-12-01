@@ -896,7 +896,7 @@ async function drawNew(page: Page, before?: () => Promise<void>) {
 
 journey("diagram: a new one left before its first save comes back is linked once, and one whose save fails is kept with Try again or let go with its ×", async (page) => {
   type W = { __ORE_SLOW?: object; __ORE_FAIL?: object };
-  await openDone(page, "The Story Spine"); // no other journey draws here
+  await openDone(page, "The Story Spine"); // no journey above draws here (the last one in this file does, after)
   const drawings = page.locator(".note-editor .note-diagram-view > svg");
   // The first save is slow, and the note closes under the drawing right after (the source closes, a
   // quit; the sheet covers the tabs, so the tab is pressed from code).

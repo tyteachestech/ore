@@ -4,14 +4,16 @@
  *  brackets is optional; one slip of the keys is forgiven in a word of 5 letters or more, two from 10, never in
  *  a number. */
 export function factMatches(typed: string, answer: string): boolean {
-  // An equation, a formula or code (D388): its signs are the answer, so only spacing, case, the shape of a times
-  // or minus sign and the marks around it ($, `) are forgiven. Read as words, "m / a" was "m * a".
-  if (exactOnly(answer)) return !!exact(typed) && [answer, answer.replace(/\s+\([^()]*\)\s*$/, "")].some((f) => exact(f) === exact(typed));
   const said = norm(typed);
   if (!said) return false;
-  const brackets = [...answer.matchAll(/\(([^)]*)\)/g)].map((m) => m[1]!);
-  const forms = [answer, answer.replace(/\([^)]*\)/g, " "), ...brackets].map(norm).filter(Boolean);
-  return forms.some((f) => close(said, f));
+  // An equation, a formula or code (D388): its signs are part of the answer. Read as words alone, "m / a" was
+  // "m * a". What it puts in brackets is optional only as a gloss at its end ("1/3 (one third)"), never the
+  // brackets of the formula itself ("(a + b)^2").
+  const strict = exactOnly(answer);
+  const gloss = strict ? /\s\(([^()]*)\)\s*\.?\s*$/ : /\(([^)]*)\)/g;
+  const brackets = [...answer.matchAll(new RegExp(gloss.source, "g"))].map((m) => m[1]!);
+  const forms = [answer, answer.replace(new RegExp(gloss.source, "g"), " "), ...brackets].filter((f) => norm(f));
+  return forms.some((f) => close(said, norm(f)) && (!strict || signs(typed) === signs(f)));
 }
 
 /** Whether a Fact's answer is one that must be typed as written (Tyler, 2026-11-30): an equation, a formula, code.
@@ -28,7 +30,8 @@ export function secondTry(typed: string, answer: string): boolean {
   return words > 0 && words <= 3;
 }
 
-const exact = (s: string) => s.normalize("NFKC").toLowerCase().replace(/[×·⋅]/g, "*").replace(/÷/g, "/").replace(/[−–]/g, "-").replace(/^\s*([$`]+)(.*)\1\s*$/s, "$2").replace(/\s+/g, "");
+/** The signs of a formula, in order: the shape of a times or minus sign aside, and a hyphen inside a word left out. */
+const signs = (s: string) => s.normalize("NFKC").replace(/[×·⋅]/g, "*").replace(/÷/g, "/").replace(/[−–]/g, "-").replace(/(?<=\p{L})-(?=\p{L})/gu, "").replace(/[^=+\-*/^<>]/g, "");
 
 const norm = (s: string) => {
   const plain = s.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}.]+/gu, " ").replace(/(?<!\d)\.|\.(?!\d)/g, " ").trim().replace(/\s+/g, " ");

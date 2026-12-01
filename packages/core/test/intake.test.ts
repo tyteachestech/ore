@@ -166,6 +166,9 @@ describe("import coverage: web pages", () => {
     expect(d.markdown).toMatch(/Card’s a index learn[^\n]*\n\n\*An interactive figure was here\. Open the original page to use it\.\*\n\nThis exercise may learn/);
     const plain = await htmlToDoc("<html><head><title>One drawn chart</title></head><body><article><h1>One drawn chart</h1><p>The chart below moves as you drag it, and this sentence is here so the page has words enough to be an article.</p><canvas id=c width=600 height=300></canvas><p>After the chart, the page goes on with more words, enough of them that a reader would call it text.</p></article></body></html>", "https://charts.example/drawn/");
     expect(plain.markdown.split(mark).length - 1).toBe(1);
+    // Not figures: a hidden measuring canvas, confetti laid over the page, a canvas with no size (code review).
+    const none = await htmlToDoc('<html><head><title>No drawn chart</title></head><body><article><h1>No drawn chart</h1><p>This page has words enough to be an article, and it draws nothing a reader would miss in its text at all.</p><canvas hidden></canvas><canvas style="position: fixed; pointer-events: none"></canvas><canvas width="0" height="0"></canvas><p>After that, the page goes on with more words, enough of them that a reader would call it text.</p></article></body></html>', "https://charts.example/none/");
+    expect(none.markdown).not.toContain("interactive figure");
   });
 
   for (const c of PAGES)
@@ -2592,6 +2595,8 @@ describe("import coverage: audio and podcasts", () => {
     expect(item.body.trimEnd()).toEndWith("[01:00] Thanks for listening.");
     expect(readFileSync(join(item.dir, "source.mp3"))).toEqual(recording);
     expect(hasPageText(item)).toBe(true);
+    // A card for another episode can carry a data-url too: only a player's own counts (code review).
+    expect(pageAudio('<html><head><title>Latest</title></head><body><a class="card" data-url="https://media.podcasts.ox.ac.uk/x/other.mp3">Play</a></body></html>', "https://podcasts.ox.ac.uk/some-series")).toBeUndefined();
   });
 
   // F987: the page has no date in its own markup, but links the show's feed, whose item for this recording has one.
