@@ -108,12 +108,20 @@ journey("phone: a highlight's note being typed is still there after the app is q
   await page.reload();
   await phoneReaderReady(page);
   const kept = page.locator("aside.mynotes button").filter({ hasText: /A note typed on the bus|after one week/ });
-  // The reader comes back where he was, its bars maybe hidden: back to the top brings them, then Collected.
-  await Bun.sleep(500);
-  if (!(await kept.first().isVisible())) {
-    await page.evaluate(() => document.querySelector(".phone-reader .reader-scroll")?.scrollTo({ top: 0 }));
-    await tap(page, page.locator(".phone-tools > :first-child"));
-  }
+  // The reader comes back where he was, its bars hidden. They come back as the text is scrolled to its top, and
+  // only then is Collected tapped: a tap while they are still away lands on the text behind, which hides them
+  // again (F1128). A scroll to the top from the top moves nothing, so it goes down first.
+  const scroll = (top: number) => page.evaluate((t) => document.querySelector(".phone-reader .reader-scroll")?.scrollTo({ top: t }), top);
+  await until("the bars are back at the top of the text", async () => {
+    if (await page.locator(".phone-reader .reader:not(.bars-hidden)").count()) return true;
+    await scroll(200);
+    await Bun.sleep(150);
+    await scroll(0);
+    await Bun.sleep(250);
+    return false;
+  }, 10000);
+  await tap(page, page.locator(".phone-tools > :first-child"));
+  await kept.first().waitFor({ timeout: 6000 });
   await tap(page, kept);
   if ((await field.inputValue()) !== "A note typed on the bus, then the app was quit.") throw new Error(`the note came back as “${await field.inputValue()}”`);
 }, "phone");
