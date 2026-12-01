@@ -455,7 +455,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
     }
     // D372: a typed Fact that misses a short answer gets one more try before the answer shows.
     // Once only, and never after No idea; how sure he was stays as he said it. Never after a check that did not
-    // run: "Not a match" for a right answer in his own words spent his second try (F-new-grade-failed-not-a-match).
+    // run: "Not a match" for a right answer in his own words spent his second try (F1106).
     if (!noIdea && !show && card.kind === "card" && !tried && !unread && (means ?? 0) < 3 && secondTry(answer, card.answer)) {
       firstTry.current = answer;
       setTried(true);

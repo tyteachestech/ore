@@ -178,7 +178,7 @@ function lastView(): { status: Tab; skill: string | null; sub: Sub } {
   try {
     const v = JSON.parse(load("ore.view") ?? "{}");
     const skill = typeof v.skill === "string" ? v.skill : null;
-    // The skill's Forge or a try's page, as the iPhone keeps (F-new-mac-forge-reopen); a try that is gone opens the Forge (SkillPage).
+    // The skill's Forge or a try's page, as the iPhone keeps (F1104); a try that is gone opens the Forge (SkillPage).
     const sub: Sub = skill && typeof v.sub === "string" && (v.sub === "forge" || v.sub.startsWith("try:")) ? v.sub : null;
     return { status: v.status === "done" ? "done" : "toread", skill, sub };
   } catch {
