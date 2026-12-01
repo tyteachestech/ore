@@ -1,0 +1,37 @@
+{
+  "label": "baseline",
+  "file_count": 103,
+  "review_count": 12,
+  "session_count": 2,
+  "seed_today_review": {
+    "ts": "2026-12-01T07:24:28.066Z",
+    "card": "01M8R7V70N02DHJK1BK8VSRNBK",
+    "session": "01M8R7V711KBBCKF6FNHZ2N9SE",
+    "confidence": 3,
+    "rating": 3,
+    "state_before": {
+      "due": "2026-12-01T07:24:28.066Z",
+      "stability": 0,
+      "difficulty": 0,
+      "elapsed_days": 0,
+      "scheduled_days": 0,
+      "reps": 0,
+      "lapses": 0,
+      "learning_steps": 0,
+      "state": 0
+    },
+    "state_after": {
+      "due": "2026-12-03T07:24:28.066Z",
+      "stability": 2.3065,
+      "difficulty": 2.11810397,
+      "elapsed_days": 0,
+      "scheduled_days": 2,
+      "reps": 1,
+      "lapses": 0,
+      "learning_steps": 0,
+      "state": 2,
+      "last_review": "2026-12-01T07:24:28.066Z"
+    },
+    "finishing": true
+  }
+}

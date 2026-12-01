@@ -1,0 +1,27 @@
+- Day 1 · 3 Review · Good failed twice with raw ENOSPC and no next step; answer stayed; first immediate screenshot at 124 ms preceded error.
+- Day 1 · 3 Review · Explain check failed twice: raw missing Codex message, but answer kept and manual marks / try again offered.
+- Day 1 · 4 Edit · Exercise edit denied twice: EACCES raw error; changed question stays in editor.
+- Day 1 · 3 Review · Reword needed 70534 ms with 60 s injected delay.
+- Day 1 · 6 Read · Actual read-only library: note retained, Finder permission instructions and Try again shown; restoration + Try again saved. Injected ENOSPC note failure kept second sentence.
+- Day 1 · 6 Read · F616 recurrence twice: Highlighted beside failed ENOSPC highlight, then success toast outlived error.
+- Day 1 · Any time Add · Link failed twice in 0.3–0.5 s with raw getaddrinfo ENOTFOUND; URL retained, no plain-language next step.
+- Day 1 · Any time Add · Video import twice retained URL but only raw ENOTFOUND; Add remains available.
+- Day 1 · Any time Add · Clearing network hook let the neural-network video import successfully in the same Add box; transcript now readable.
+- Day 1 · 6 Read · Correction after screenshot inspection: Highlighted is a quiet accessibility announcement, not a visible success toast. Do not report the visible F616 regression claimed in earlier log line.
+- Day 2 · 2 Open / Feed · Failed automatic refresh twice kept five cached posts; raw ENOTFOUND toast has no retry action. Retry requires leaving and reopening Feed.
+- Day 2 · 6 Read / tutor · Missing AI, timeout, empty/wrong JSON, paragraph and 5 MB malformed reply each kept question with Try again; no view crash.
+- Day 2 · 6 Read / Finish · Enrich missing AI and timeout kept finished source and recall with retry. Empty JSON retry consumed error and reports No exercises came: mark a Key point although one is already marked.
+- Day 2 · 6 Read / Finish · Second malformed enrich reply (wrong fields) again says No exercises came and drafted, removes Try again. Zero source cards found on disk.
+- Day 2 · 6 Read · Title edit under ENOSPC failed twice; kept full new title in field, Enter saved after clearing fault.
+- Day 2 · 6 Read / Ask your library · At 51.5 s (performance.now measurement), wait still says A reply takes about 10 seconds; Stop is available and reading elsewhere remains usable.
+- Day 2 · 6 Read / Ask your library · At 72,043 ms the same wait still estimates 10 seconds; repeats the slow-tutor mismatch.
+- Day 2 · 6 Read · Recovered enrich created three exercises; library question answered after 76,161 ms, still in the same session.
+- Day 3 · 6 Read · Actual read-only exercise edit and highlight both failed clearly, preserved edit / rolled back highlight, then worked after permission restoration without restart.
+- Day 3 · 6 Read · Day-one note sentences and both recovered highlights still present on day three.
+- Day 1 phone · Any time Add · Offline phone link saved pending item; tells Check your connection and try again, but only Remove is offered. Initial unloaded importer said Importing a module script failed (browser harness limitation).
+- Day 1 phone · Any time Add · Same phone page recovered link import with real ncase.me bytes relayed past browser CORS; source present by 11,895 ms (upper bound). No reload.
+- Day 1 phone · Any time Add · Offline video twice queued safely for Mac but says only Load failed, with Remove and no retry on phone.
+- Day 2 phone · 2 Open / Feed · Phone offline refresh twice kept all five cached posts and offered Try again; online retry recovered in 361 ms via real Atom/CORS relay.
+- Day 2 phone · 3 Review · Offline phone rating saved exactly once in IndexedDB: 513 ms, Good, next due Dec 7; receipt 1 kept +5 days. Video recovered to named source with transcript waiting on Mac after online re-add with real YouTube relay.
+- Day 2 · Timing correction · Enrich wait helper raced before the command began (40 ms); the actual instrumented command took 107,751 ms. Use command timing. Tutor 107,261 ms observer includes queued follow-up; first reply alone took 90,089 ms.
+- Day 3 · 3 Review · New exercise from yesterday appeared with New; 5 MB invalid grade and wrong-length marks preserved answer and manual fallback. Real retry succeeded and Good saved once.
