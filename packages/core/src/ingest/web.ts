@@ -80,6 +80,17 @@ function videoLinks(document: Document, url: string) {
     }
     video.replaceWith(block);
   }
+  // A figure the page's script draws (a canvas; ciechanow.ski's empty drawing boxes) can't come in: a line stands
+  // where it stood, as for a video with no file, so the words that point at it don't point at nothing (D96).
+  // Why not every empty box with an id: ad slots are those too. Reopen with the next site whose boxes are missed.
+  for (const drawn of document.querySelectorAll("canvas, .drawer_container")) {
+    if (drawn.textContent?.trim() || drawn.querySelector("img, picture, svg")) continue;
+    const p = document.createElement("p");
+    const em = document.createElement("em");
+    em.textContent = "An interactive figure was here. Open the original page to use it.";
+    p.append(em);
+    drawn.replaceWith(p);
+  }
 }
 
 /** Footnotes in a list Defuddle doesn't know (Wait But Why's second, "footnotes2" list): marked the

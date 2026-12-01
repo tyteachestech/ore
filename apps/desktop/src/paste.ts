@@ -21,7 +21,9 @@ export function fileKind(path: string): FileKind | null {
 /** Text pasted from a page (a ChatGPT answer) carries its HTML too, which keeps what the plain text loses. */
 export type Entry = { kind: "link"; url: string } | { kind: "file"; path: string } | { kind: "text"; text: string; html?: string } | { kind: "tab" };
 
-const FILE = new RegExp(`^(/|~/)\\S.*\\.(${FILE_TYPES.join("|")})$`, "i");
+/** A path to a file, whatever its type: one Ore can't read (a ZIP, a Keynote) is still a file, which `ore add`
+ *  refuses with the next step. Taken as text, it was saved as a source holding only its path. */
+const FILE = /^(\/|~\/)\S.*\.(?=[a-z0-9]*[a-z])[a-z0-9]{1,8}$/i;
 const WWW = /^www\.[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i;
 /** A domain typed bare (paulgraham.com/x): a link, unless its ending names a file or code (README.md, main.py). */
 const SITE = /^[a-z0-9-]+(\.[a-z0-9-]+)*\.([a-z]{2,})(\/\S*)?$/i;

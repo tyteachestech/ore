@@ -155,6 +155,19 @@ describe("import coverage: web pages", () => {
     expect([...d.markdown.matchAll(/!\[([^\]]*)\]/g)].map((m) => m[1])).toEqual(["Pie chart", "Donut chart", "Sunburst chart", "Rose chart"]);
   });
 
+  // Real-use round 6: an explainer whose figures are drawn by script into empty boxes (ciechanow.ski) read as whole
+  // while its words pointed at pictures that were not there.
+  test("a figure drawn by the page's script (a canvas, an empty drawing box) leaves a line saying it was here, where it stood", async () => {
+    const d = await htmlToDoc(web("drawn-figures.html"), "https://ciechanow.ski/gps/");
+    expect(d.title).toBe("GPS");
+    const mark = "*An interactive figure was here. Open the original page to use it.*";
+    expect(d.markdown.split(mark).length - 1).toBe(7); // the hero above the first words goes with its backdrop: nothing points at it
+    // Each where its figure stood: the first under the heading's first paragraph, before the next.
+    expect(d.markdown).toMatch(/Card’s a index learn[^\n]*\n\n\*An interactive figure was here\. Open the original page to use it\.\*\n\nThis exercise may learn/);
+    const plain = await htmlToDoc("<html><head><title>One drawn chart</title></head><body><article><h1>One drawn chart</h1><p>The chart below moves as you drag it, and this sentence is here so the page has words enough to be an article.</p><canvas id=c width=600 height=300></canvas><p>After the chart, the page goes on with more words, enough of them that a reader would call it text.</p></article></body></html>", "https://charts.example/drawn/");
+    expect(plain.markdown.split(mark).length - 1).toBe(1);
+  });
+
   for (const c of PAGES)
     test(c.name, async () => {
       serve({ [c.url]: { body: web(c.fixture), type: HTML } });
@@ -2562,6 +2575,22 @@ describe("import coverage: audio and podcasts", () => {
     expect(readFileSync(join(item.dir, "source.mp3"))).toEqual(recording);
     expect(readFileSync(join(item.dir, "transcript.vtt"), "utf8")).toBe(VTT);
     expect(readFileSync(join(item.dir, "page.html"), "utf8")).toBe(html);
+    expect(hasPageText(item)).toBe(true);
+  });
+
+  // Real-use round 6: the episode's player holds its recording in `data-url`, beside one audio download and no video.
+  test("a podcast host's episode whose player names its recording (data-url), with no video beside it, keeps its audio and timed transcript", async () => {
+    const url = "https://podcasts.ox.ac.uk/learning-part-1-sleep-success";
+    const audio = "https://media.podcasts.ox.ac.uk/mpls/sparks/oxfordsparks-ep11-p1-teensleep.mp3";
+    const html = readFileSync(join(FIX, "audio", "oxford-audio-only-page.html"), "utf8");
+    const recording = readFileSync(join(FIX, "audio", "chaptered.mp3"));
+    serve({ [url]: { body: html, type: HTML }, [audio]: { body: recording, type: "audio/mpeg" } });
+    const item = await addSource(await tempLibrary(), url);
+    expect(item.meta).toMatchObject({ title: "'Learning' part 1 - Sleep for success", url });
+    expect(audioOf(item)).toMatchObject({ file: join(item.dir, "source.mp3") });
+    expect(item.body).toContain("[00:00] Welcome back to the show.");
+    expect(item.body.trimEnd()).toEndWith("[01:00] Thanks for listening.");
+    expect(readFileSync(join(item.dir, "source.mp3"))).toEqual(recording);
     expect(hasPageText(item)).toBe(true);
   });
 

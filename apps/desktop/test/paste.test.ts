@@ -129,3 +129,11 @@ test("an OPML file is a feed list: dropped or picked, its feeds are followed, ne
   expect(isFeedList({ kind: "file", path: "/a/notes.md" })).toBe(false);
   expect(copiedWhat({ kind: "file", path: "/a/folo.opml" })).toBe("feed list");
 });
+
+test("a pasted path to a file Ore can't read (a ZIP) goes in as that file, so it is refused with the next step, never saved as a source holding the path (real-use round 6)", () => {
+  expect(entries("/Users/t/Downloads/lessons.zip")).toEqual([{ kind: "file", path: "/Users/t/Downloads/lessons.zip" }]);
+  expect(entries("~/Desktop/My lessons.key")).toEqual([{ kind: "file", path: "~/Desktop/My lessons.key" }]);
+  // Words after a slash are still his text.
+  expect(entries("/ what he typed about v2.0")[0]!.kind).toBe("text");
+  expect(entries("/tmp/a folder with no ending")[0]!.kind).toBe("text");
+});
