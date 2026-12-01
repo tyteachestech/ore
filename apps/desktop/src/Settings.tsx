@@ -107,15 +107,21 @@ export function Settings({ section: initial, onClose, notify }: { section?: Sect
   useFocusWhileMounted(ref);
 
   const changes = useLibraryChanges();
+  // Until the saved settings are read a section shows only this device's own switches, which looked like the whole
+  // of Review (real-use round 11): a read taking a while says so, and one that failed is tried again in place.
+  const [tries, setTries] = useState(0);
+  const [slow, setSlow] = useState(false);
   useEffect(() => {
     let live = true;
     const before = dataRef.current;
+    setError(null);
+    const late = setTimeout(() => setSlow(true), 500);
     inOrder(SETTINGS, () => ore<Data>("settings")).then(
       (r) => { if (live && dataRef.current === before) { dataRef.current = r; setData(r); } },
       (e) => live && setError(errorText(e)),
     );
-    return () => { live = false; };
-  }, [changes]);
+    return () => { live = false; clearTimeout(late); };
+  }, [changes, tries]);
 
   // The models to pick from, asked of each provider's own CLI each time Settings opens, so a new model
   // shows up by itself. Until one answers, its menus show only the saved pick.
@@ -276,7 +282,13 @@ export function Settings({ section: initial, onClose, notify }: { section?: Sect
             <div className="settings-title">
               <h1>{title}</h1>
             </div>
-            {error && <p className="err">{error}</p>}
+            {error && (
+              <p className="err">
+                {data ? error : `Couldn’t read your settings: ${error}`}
+                {!data && <button className="settings-btn" onClick={() => (ref.current?.focus(), setTries((n) => n + 1))}>Try again</button>}
+              </p>
+            )}
+            {!data && !error && slow && <p className="loading" role="status">Loading your settings…</p>}
             {data?.problems?.map((p) => <p key={p} className="err">skills.yaml in your library: {p}. Fix it in a text editor.</p>)}
 
             <Tabs.Content value="reading" tabIndex={-1}>

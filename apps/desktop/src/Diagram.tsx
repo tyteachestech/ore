@@ -4,7 +4,7 @@ import { createElement, useCallback, useEffect, useRef, useState } from "react";
 import { useLate } from "./Working";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createPortal } from "react-dom";
-import Editor from "./draw/Editor";
+import Editor, { rebaseHistory } from "./draw/Editor";
 import { svgMarkup } from "./draw/export";
 import { fromScene, merge3, toScene, type El } from "./draw/model";
 import { Hint } from "./Hint";
@@ -76,6 +76,8 @@ export default function DiagramEditor({ args, name, loaded, notify, onClose, onF
   const onDisk = useRef<Scene | null>(null);
   /** The mark of the file as last read or written here: a save names it, and is refused if the file changed elsewhere. */
   const rev = useRef<string | null>(null);
+  /** It was renamed elsewhere while open here, and followed to its new name: the name it was opened under. */
+  const followed = useRef<string | null>(null);
   /** Counts the times the drawing was put onto one changed elsewhere: the editor starts again on the merged one. */
   const [merged, setMerged] = useState(0);
   /** Whether the note links the file: a new diagram's first save links it, by the open note or its file. */
@@ -142,8 +144,23 @@ export default function DiagramEditor({ args, name, loaded, notify, onClose, onF
           // Another window (or the phone) saved this drawing since it was opened here: his changes go onto theirs,
           // never over them, and the editor starts again on both (real-use round 10). The next save writes it.
           const theirs = await ore<Diagram>("diagram", ...args, nameRef.current);
+          if (!theirs.scene && onDisk.current) {
+            // The file is gone from under its name: renamed elsewhere, and found again by what it holds, or the
+            // save stops and says so. Written again under the old name it was a file no note links (real-use round 11).
+            const moved = rev.current ? await ore<Diagram | null>("diagram", ...args, "--moved", rev.current) : null;
+            if (!moved) throw new Error("this diagram was renamed or removed elsewhere, so what you drew since has nowhere to go");
+            const from = nameRef.current;
+            nameRef.current = moved.name;
+            setCurrent(moved.name);
+            // The note's file already links the new name (the rename wrote it): the note here reads it again
+            // once this sheet closes, since reading it now would close the sheet under him.
+            followed.current ??= from;
+            return run(again + 1);
+          }
           const els = fromScene(theirs.scene as never);
-          const both = theirs.scene ? merge3(fromScene(onDisk.current as never), l.els, els) : l.els;
+          const base = fromScene(onDisk.current as never);
+          const both = theirs.scene ? merge3(base, l.els, els) : l.els;
+          if (theirs.scene) rebaseHistory(`${key} ${nameRef.current}`, (step) => merge3(base, step, els), both);
           onDisk.current = theirs.scene;
           rev.current = theirs.rev;
           written.current = theirs.scene ? JSON.stringify(toScene(els, theirs.scene as never)) : "";
@@ -249,7 +266,14 @@ export default function DiagramEditor({ args, name, loaded, notify, onClose, onF
       if (closing.current) return closing.current;
       const slow = window.setTimeout(() => setSaving(true), 300);
       return (closing.current = save().then(
-        (s) => (clearTimeout(slow), props.current.onClose(s, nameRef.current), true),
+        (s) => {
+          clearTimeout(slow);
+          props.current.onClose(s, nameRef.current);
+          // Followed to a new name: the note's file already links it, so the note is read again once the sheet has
+          // gone (renaming the link here as well left two, one from each window).
+          if (followed.current) setTimeout(() => window.dispatchEvent(new CustomEvent(NOTE_WRITTEN, { detail: key })));
+          return true;
+        },
         (e) => {
           clearTimeout(slow);
           setSaving(false);

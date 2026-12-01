@@ -23,7 +23,7 @@ import {
   enrichLogs, markEnrichSkipped, type Item, type Library,
   acceptSuggestedSkill, keepPreview, addHighlight, addPoint, backfillSource, courseCoverFile, makeCourseCover, thumbnailFile, wordCount, addSnippet, addSource, addTab, addText, anchorAnnotations, AnnotationStatus, dismissSuggestedSkill, findAnnotation, findItem, Intent, isQuestionOnly, ItemStatus, ItemType, undoSuggestedSkill,
   addCourse, courseLessons, isCourseUrl, planCourse, renameCourse, setCourseArchived, setCourseSkills,
-  appendNote, attachToNote, backlinks, getDiagram, getNotes, linkDiagram, newDiagram, renameDiagram, setDiagram, listItems, answerQuestion, matchQuestion, questionFor, checkSkills, listQuestions, listTries, tryingNow, tryLine, markTried, planTry, addTry, useCount, loadSkills, readNotes, openLibrary, setSkillLook, archiveSkill, addSkill, arrangeSkills, SkillLayoutSchema, removeSkill, restoreSkill, renameItem, setItemAuthor, setItemPriority, checkPriority, setItemArchived, setItemPinned, fileItemSkills, SkillColor, sourceFile, reviseAnnotation, moveHighlight, setItemStatus, markOpened, transcriptOf, attachAudiobook, removeAudiobook, restoreAudiobook, setNotes, setPrequestionAttempt, stringifyFrontmatter, audioOf,
+  appendNote, attachToNote, backlinks, getDiagram, getNotes, linkDiagram, movedDiagram, newDiagram, renameDiagram, setDiagram, listItems, answerQuestion, matchQuestion, questionFor, checkSkills, listQuestions, listTries, tryingNow, tryLine, markTried, planTry, addTry, useCount, loadSkills, readNotes, openLibrary, setSkillLook, archiveSkill, addSkill, arrangeSkills, SkillLayoutSchema, removeSkill, restoreSkill, renameItem, setItemAuthor, setItemPriority, checkPriority, setItemArchived, setItemPinned, fileItemSkills, SkillColor, sourceFile, reviseAnnotation, moveHighlight, setItemStatus, markOpened, transcriptOf, attachAudiobook, removeAudiobook, restoreAudiobook, setNotes, setPrequestionAttempt, stringifyFrontmatter, audioOf,
   type AnchoredAnnotation, type Annotation, type AnnotationPatch,
 } from "@ore/core";
 import type { Command } from "./types.ts";
@@ -556,8 +556,8 @@ export const itemCommands: Record<string, Command> = {
   },
 
   diagram: {
-    usage: "<item> <name> | --skill <s> <name>  [--set [--rev <mark>] | --rename <new> [--follow-link] | --link [--was <old>]] | <item> --new   diagrams/<name>.excalidraw beside the source note or a skill note: print, or replace with an Excalidraw scene read from stdin (--rev <mark>: only if the file still has that `rev`, or `none` for no file yet; refused when it changed elsewhere); --new picks a free name (writes nothing); --rename <new> renames the file (change the note's link yourself; --follow-link: the note already links <new>, as after an undo); --link adds a link to it at the end of the note unless it has one (--was <old>: the note's link to the name it had before a rename now names it)",
-    options: { skill: { type: "string" }, set: { type: "boolean" }, new: { type: "boolean" }, rename: { type: "string" }, "follow-link": { type: "boolean" }, link: { type: "boolean" }, was: { type: "string" }, rev: { type: "string" } },
+    usage: "<item> <name> | --skill <s> <name>  [--set [--rev <mark>] | --rename <new> [--follow-link] | --link [--was <old>]] | <item> --new | <item> --moved <mark>   diagrams/<name>.excalidraw beside the source note or a skill note: print, or replace with an Excalidraw scene read from stdin (--rev <mark>: only if the file still has that `rev`, or `none` for no file yet; refused when it changed elsewhere); --new picks a free name (writes nothing); --moved <mark> prints the diagram whose file has that `rev` (where one went when renamed); --rename <new> renames the file (change the note's link yourself; --follow-link: the note already links <new>, as after an undo); --link adds a link to it at the end of the note unless it has one (--was <old>: the note's link to the name it had before a rename now names it)",
+    options: { skill: { type: "string" }, set: { type: "boolean" }, new: { type: "boolean" }, rename: { type: "string" }, "follow-link": { type: "boolean" }, link: { type: "boolean" }, was: { type: "string" }, rev: { type: "string" }, moved: { type: "string" } },
     async run(args, f) {
       const lib = openLibrary();
       const skill = str(f.skill);
@@ -565,6 +565,11 @@ export const itemCommands: Record<string, Command> = {
       if (f.new) {
         const r = newDiagram(lib, note);
         return { data: r, text: r.name };
+      }
+      const moved = str(f.moved);
+      if (moved !== undefined) {
+        const r = movedDiagram(lib, note, moved);
+        return { data: r, text: r ? r.name : "No diagram reads as that mark." };
       }
       const name = need(args[0], "<name>");
       const to = str(f.rename);

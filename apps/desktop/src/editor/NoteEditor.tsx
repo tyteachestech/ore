@@ -867,14 +867,48 @@ function pickPictures(): Promise<File[]> {
  *  the bar without Table actions (F52). */
 const barWatch = $prose(() => new Plugin({ view: () => ({ update: (v, prev) => void ((!prev.selection.eq(v.state.selection) || prev.doc !== v.state.doc) && document.dispatchEvent(new Event(EDITOR_UPDATE))) }) }));
 
-/** The diagrams in the blocks he last copied or cut, and the note they live beside: pasted into another note, each
- *  drawing is copied there too, as its link only reaches a file beside its own note (F991). */
-let copiedDiagrams: { noteArgs: string[]; names: string[] } | null = null;
+/** The diagrams and pictures in the blocks he last copied or cut, and the note they live beside: pasted into another
+ *  note, each is copied there too, as its link only reaches a file beside its own note (F991). Kept on this Mac, not
+ *  in memory: the clipboard outlives the app, and a paste after a reopen left the files behind (real-use round 11). */
+type Copied = { noteArgs: string[]; dir: string; names: string[]; images: string[] };
+const COPIED = "ore.note.copied";
+const copiedFrom = (): Copied | null => {
+  try {
+    const c = JSON.parse(localStorage.getItem(COPIED) ?? "null") as Partial<Copied> | null;
+    return c && Array.isArray(c.noteArgs) && typeof c.dir === "string" && Array.isArray(c.names) && Array.isArray(c.images) ? (c as Copied) : null;
+  } catch {
+    return null;
+  }
+};
 const diagramsOf = (s: Slice) => {
   const names: string[] = [];
   s.content.descendants((n) => void (n.type.name === "image" && diagramName(String(n.attrs.src)) && names.push(diagramName(String(n.attrs.src))!)));
   return names;
 };
+/** The pictures a slice links that are files beside its note (`images/…`). */
+const imagesOf = (s: Slice) => {
+  const srcs: string[] = [];
+  s.content.descendants((n) => void (n.type.name === "image" && /^images\//.test(String(n.attrs.src)) && srcs.push(String(n.attrs.src))));
+  return srcs;
+};
+/** Copies each pasted picture beside this note, and the pasted block follows the name it got here. */
+async function bringImages(live: Live, view: EditorView, dir: string, srcs: string[]) {
+  for (const src of new Set(srcs)) {
+    try {
+      const to = await live.current.p.onAttach(`${dir}/${decodeURI(src)}`);
+      if (!to) continue;
+      // Every block that links it, drawn again now its file is here.
+      const at: number[] = [];
+      view.state.doc.descendants((n, pos) => void (n.type.name === "image" && n.attrs.src === src && at.push(pos)));
+      let tr = view.state.tr;
+      for (const pos of at) tr = tr.setNodeMarkup(pos, undefined, { ...view.state.doc.nodeAt(pos)!.attrs, src: to });
+      if (at.length && to !== src) view.dispatch(tr);
+      else for (const img of view.dom.querySelectorAll<HTMLImageElement>("img.note-image")) if (img.getAttribute("src") && !img.naturalWidth) img.src = img.src; // asked for before its file came
+    } catch (e) {
+      live.current.p.notify(`A picture wasn’t copied with the note: ${errorText(e)}`, "error");
+    }
+  }
+}
 /** Copies each pasted drawing beside this note: under its own name when that is free here, else under a free one,
  *  and the pasted block (the last that links the name) follows it. */
 async function bringDiagrams(live: Live, view: EditorView, from: string[], names: string[]) {
@@ -905,8 +939,14 @@ async function bringDiagrams(live: Live, view: EditorView, from: string[], names
 
 function imagePaste(live: Live) {
   const copy = (view: EditorView) => {
-    const names = diagramsOf(view.state.selection.content());
-    copiedDiagrams = names.length ? { noteArgs: [...live.current.p.noteArgs], names } : null;
+    const sel = view.state.selection.content();
+    const c: Copied = { noteArgs: [...live.current.p.noteArgs], dir: live.current.p.dir, names: diagramsOf(sel), images: imagesOf(sel) };
+    try {
+      if (c.names.length || c.images.length) localStorage.setItem(COPIED, JSON.stringify(c));
+      else localStorage.removeItem(COPIED);
+    } catch {
+      // no storage: a paste into another note finds no files to bring, as before
+    }
     return false;
   };
   return $prose(
@@ -914,9 +954,12 @@ function imagePaste(live: Live) {
       new Plugin({
         props: {
           transformPasted: (slice, view) => {
-            const names = diagramsOf(slice).filter((n) => copiedDiagrams?.names.includes(n));
-            const from = copiedDiagrams?.noteArgs;
-            if (names.length && from && from.join(" ") !== live.current.p.noteArgs.join(" ")) setTimeout(() => void bringDiagrams(live, view, from, names));
+            const c = copiedFrom();
+            if (!c || c.noteArgs.join(" ") === live.current.p.noteArgs.join(" ")) return slice;
+            const names = diagramsOf(slice).filter((n) => c.names.includes(n));
+            const images = imagesOf(slice).filter((i) => c.images.includes(i));
+            if (names.length) setTimeout(() => void bringDiagrams(live, view, c.noteArgs, names));
+            if (images.length) setTimeout(() => void bringImages(live, view, c.dir, images));
             return slice;
           },
           // Before the editor's own paste handling (Milkdown's would paste a copied file's name as text).

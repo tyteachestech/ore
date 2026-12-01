@@ -15,11 +15,32 @@ export function factMatches(typed: string, answer: string): boolean {
   const forms = [answer, answer.replace(new RegExp(gloss.source, "g"), " "), ...brackets].filter((f) => norm(f));
   // No slip of the keys is forgiven in one: "width * weight" is another formula than "width * height" (real-use round 9).
   // A flipped minus or a unit's other case is another answer in prose too: "5" for "-5", "5 Ms" for "5 ms" (real-use round 10).
-  return forms.some((f) => (strict ? said === norm(f) && signs(typed) === signs(f) : close(said, norm(f)) && ops(typed) === ops(f)) && minuses(typed) === minuses(f) && units(typed) === units(f));
+  return forms.some((f) => (strict ? said === norm(f) && signs(typed) === signs(f) : close(said, norm(f)) && ops(typed) === ops(f)) && minuses(typed) === minuses(f) && units(typed) === units(f) && charges(typed) === charges(f) && sameCase(typed, f));
 }
 
-/** How many numbers carry a minus: one right before a digit that follows no letter or digit ("1939-1945" and "COVID-19" have none). */
-const minuses = (s: string) => (s.normalize("NFKC").match(/(?<![\p{L}\d])[-−]\d/gu) ?? []).length;
+/** Which numbers carry a minus, in order: one right before a digit that follows no letter or digit ("1939-1945" and
+ *  "COVID-19" have none). In order, since "5, -3" is not "-5, 3" (real-use round 11). */
+const minuses = (s: string) => [...s.normalize("NFKC").matchAll(/((?<![\p{L}\d])[-−])?\d+(?:[.,]\d+)*/gu)].map((m) => (m[1] ? "-" : "+")).join("");
+
+/** An ion's charge: the plus signs closing a symbol ("Na+", "Ca2+"). */
+const charges = (s: string) => (s.match(/(?<=[\p{L}\d])[+⁺]+(?![\p{L}\d+])/gu) ?? []).join(" ");
+
+/** A short word's capitals are its meaning (Co and CO, pH, kW, s and S): typed in another mix of cases it is another
+ *  thing. Typed all in lowercase it is the same word from someone who doesn't reach for Shift, and the capital that
+ *  opens what he typed is a sentence's. Longer words are names and prose, where case never counted. */
+const sameCase = (typed: string, answer: string) => {
+  const words = (s: string) => [...s.normalize("NFKC").replace(/\([^)]*\)/g, " ").matchAll(/\p{L}+/gu)];
+  const [ts, as] = [words(typed), words(answer.replace(/^(the|a|an) /i, ""))];
+  const from = words(typed.replace(/^(the|a|an) /i, ""));
+  const mine = from.length === as.length ? from : ts;
+  if (mine.length !== as.length) return true;
+  return mine.every((m, i) => {
+    const [t, a] = [m[0], as[i]![0]];
+    if (a.length > 3 || t.length !== a.length || t === a || t === t.toLowerCase()) return true;
+    // The capital that opens his answer.
+    return m.index === 0 && t.slice(1) === a.slice(1) && t.slice(1) === t.slice(1).toLowerCase();
+  });
+};
 
 /** The unit after each whole number where its case is its meaning: milli or mega (ms and Ms, mW and MW). Any other
  *  word after a number reads the same in either case ("3D", "4K", "5 am"; code review). */
@@ -46,7 +67,7 @@ export function secondTry(typed: string, answer: string): boolean {
 /** The signs of a formula, in order: the shape of a times or minus sign aside, and a hyphen inside a word left out.
  *  Its brackets and a "not" are signs too: "x + y * z" passed for "(x + y) * z", and "if (ready)" for
  *  "if (!ready)" (real-use round 7). */
-const signs = (s: string) => s.normalize("NFKC").replace(/[×·⋅]/g, "*").replace(/÷/g, "/").replace(/[−–]/g, "-").replace(/(?<=\p{L})-(?=\p{L})/gu, "").replace(/[^=+\-*/^<>()[\]{}!&|~]/g, "");
+const signs = (s: string) => s.normalize("NFKC").replace(/[×·⋅]/g, "*").replace(/÷/g, "/").replace(/[−–]/g, "-").replace(/(?<=\p{L})-(?=\p{L})/gu, "").replace(/[^=+\-*/^<>()[\]{}!&|~_]/g, "");
 
 const norm = (s: string) => {
   const plain = s.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}.]+/gu, " ").replace(/(?<!\d)\.|\.(?!\d)/g, " ").trim().replace(/\s+/g, " ");

@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { type Page } from "playwright";
 import { AGENTS, awayAndBack, BRIDGE, FIXTURES, hold, isHeld, journey, LIB, loaded, openSource, ore, release, type Rigged, select, TESTING, until } from "../harness";
@@ -1854,6 +1854,58 @@ journey("diagram: a diagram block copied from one note and pasted into another b
   await until("the pasted block shows the drawing, not an empty one", async () => (await pasted.locator(".note-diagram-view > svg").count()) === 1, 6000);
 });
 
+journey("note: a whole note copied into another brings its picture and its drawing, also when the app was reopened in between (real-use round 11)", async (page) => {
+  const list = (await ore("ls")) as { id: string; title: string }[];
+  const from = list.find((i) => i.title === "The Story Spine")!.id;
+  const to = list.find((i) => i.title.startsWith("Notes on spaced repetition scheduling"))!.id;
+  // Story Spine's note gets a drawing and a picture.
+  const scene = JSON.stringify({ type: "excalidraw", version: 2, elements: [{ id: "a", type: "rectangle", x: 0, y: 0, width: 160, height: 70 }], appState: {}, files: {} });
+  const set = await fetch(`http://localhost:${BRIDGE}/ore`, { method: "POST", body: JSON.stringify({ args: ["diagram", from, "round-eleven", "--set", "--json"], stdin: scene }) });
+  if (!set.ok) throw new Error(await set.text());
+  await ore("diagram", from, "round-eleven", "--link");
+  const file = join(mkdtempSync(join(tmpdir(), "ore-copy-")), "Round eleven.png");
+  writeFileSync(file, Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64"));
+  const src = ((await ore("notes", from, "--attach", file)) as { attached: string }).attached;
+  await ore("notes", from, "--append", `![](${src})`, "--heading", "Pictures");
+  await openDone(page, "The Story Spine");
+  const pm = page.locator(".note-editor .ProseMirror").first();
+  await until("the picture shows", async () => (await pm.locator("img.note-image").count()) >= 1, 6000);
+  await pm.evaluate((el) => (el as HTMLElement).focus());
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.press("ControlOrMeta+a");
+  const copied = await pm.evaluate((el) => {
+    const dt = new DataTransfer();
+    el.dispatchEvent(new ClipboardEvent("copy", { clipboardData: dt, bubbles: true, cancelable: true }));
+    return { text: dt.getData("text/plain"), html: dt.getData("text/html") };
+  });
+  if (!copied.html.includes("round-eleven") || !copied.html.includes(src)) throw new Error(`the copy holds no diagram or no picture: ${copied.html.slice(0, 300)}`);
+  // The clipboard outlives the app: quit, reopen, paste.
+  await page.reload();
+  await loaded(page);
+  await openDone(page, "Notes on spaced repetition scheduling");
+  const note = page.locator(".note-editor .ProseMirror").first();
+  await note.evaluate((el) => (el as HTMLElement).focus());
+  await page.keyboard.press("ControlOrMeta+End");
+  await page.keyboard.press("Enter");
+  await until("the note has the caret", () => note.evaluate((e) => e.contains(document.activeElement) || e === document.activeElement));
+  await note.evaluate((el, c) => {
+    const dt = new DataTransfer();
+    dt.setData("text/plain", c.text);
+    dt.setData("text/html", c.html);
+    el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
+  }, copied);
+  const drawn = page.locator('.note-editor .note-diagram[aria-label="Diagram round-eleven, click to edit"]');
+  await until("the pasted drawing shows, not an empty one", async () => (await drawn.locator(".note-diagram-view > svg").count()) === 1, 8000);
+  // Every picture the saved note links is a file beside it.
+  const missing = async () => {
+    const n = (await ore("notes", to)) as { text: string; dir: string };
+    const links = [...n.text.matchAll(/!\[[^\]]*\]\((images\/[^)\s]+)\)/g)].map((m) => m[1]!);
+    return links.length ? links.filter((l) => !existsSync(join(n.dir, decodeURI(l)))).join(" ") : "no picture linked yet";
+  };
+  await until("the pasted picture's file is beside the note it was pasted into", async () => (await missing()) === "", 8000).catch(async () => { throw new Error(`pictures linked with no file: ${await missing()}`); });
+  await until("the pasted picture shows", () => note.evaluate((el) => [...el.querySelectorAll<HTMLImageElement>("img.note-image")].every((i) => i.naturalWidth > 0)), 6000);
+});
+
 journey("diagram: a big map copied and pasted lands at once, not after seconds (F992)", async (page) => {
   await openDone(page, "The Story Spine");
   await drawNew(page);
@@ -2138,10 +2190,49 @@ journey("diagram: a drawing saved elsewhere while it is open here keeps both set
   const kinds = async () => ((await ore("diagram", item, name)) as { scene: { elements: { type: string }[] } }).scene.elements.map((e) => e.type).sort().join(" ");
   await until("the file holds both windows' shapes", async () => (await kinds()) === "ellipse rectangle rectangle", 8000).catch(async () => { throw new Error(`the file holds ${await kinds()}`); });
   await page.locator(".toast").filter({ hasText: "Both sets of changes are kept" }).waitFor();
+  // ⌘Z still takes back his own last change, the second box, and keeps what the other window drew (real-use round 11).
+  await sheet.locator(".draw").focus();
+  await until("Undo is still offered after the merge", async () => await sheet.getByRole("button", { name: "Undo" }).isEnabled(), 3000);
+  await page.keyboard.press("Meta+z");
+  await until("⌘Z took his box back and kept the ellipse", async () => (await kinds()) === "ellipse rectangle", 8000).catch(async () => { throw new Error(`after ⌘Z the file holds ${await kinds()}`); });
+  await page.keyboard.press("Shift+Meta+z");
   // What he sees is what is saved, and the next change builds on it.
   await page.locator(".diagram-done").click();
   await until("Done closes it", async () => (await sheet.count()) === 0, 6000);
   if ((await kinds()) !== "ellipse rectangle rectangle") throw new Error(`after Done the file holds ${await kinds()}`);
+});
+
+journey("diagram: a drawing renamed elsewhere while it is open here is followed: what he draws next is saved in the renamed file, never an unlinked one (real-use round 11)", async (page) => {
+  await openDone(page, "The Story Spine");
+  const item = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === "The Story Spine")!.id;
+  await drawNew(page);
+  const name = await page.locator(".diagram-name").inputValue();
+  const sheet = page.locator(".diagram");
+  // The note may link drawings of the journeys above too.
+  const links = async () => (((await ore("notes", item)) as { text: string }).text.match(/diagrams\/[a-z0-9-]+/g) ?? []).map((l) => l.slice(9)).filter((l) => l === name || l === "renamed-elsewhere").join(" ");
+  await until("the drawing and the note's link to it are saved", async () => (await links()) === name && !!((await ore("diagram", item, name)) as { scene: unknown }).scene, 8000);
+  // The other window renames it, link and all.
+  await ore("diagram", item, name, "--rename", "renamed-elsewhere");
+  await ore("diagram", item, "renamed-elsewhere", "--link", "--was", name);
+  const canvas = (await sheet.locator(".draw").boundingBox())!;
+  await sheet.locator(".draw").focus();
+  await page.keyboard.press("r");
+  await page.mouse.move(canvas.x + 260, canvas.y + 240);
+  await page.mouse.down();
+  await page.mouse.move(canvas.x + 380, canvas.y + 320, { steps: 5 });
+  await page.mouse.up();
+  const boxes = async (n: string) => ((await ore("diagram", item, n)) as { scene: { elements: { type: string }[] } | null }).scene?.elements.filter((e) => e.type === "rectangle").length ?? -1;
+  await until("his new box is saved in the renamed file", async () => (await boxes("renamed-elsewhere")) === 2, 8000).catch(async () => { throw new Error(`the renamed file holds ${await boxes("renamed-elsewhere")} boxes, a file under the old name ${await boxes(name)}`); });
+  if ((await boxes(name)) !== -1) throw new Error("a file came back under the old name, which no note links");
+  // The note read again with its new link may have closed the sheet; still open, it shows the new name.
+  if (await sheet.count()) {
+    const shown = await page.locator(".diagram-name").inputValue({ timeout: 1000 }).catch(() => "renamed-elsewhere");
+    if (shown !== "renamed-elsewhere") throw new Error(`the sheet still shows ${shown}`);
+    await page.locator(".diagram-done").click({ timeout: 1000 }).catch(() => {});
+  }
+  await until("the sheet is closed", async () => (await sheet.count()) === 0, 6000);
+  if ((await boxes("renamed-elsewhere")) !== 2 || (await boxes(name)) !== -1) throw new Error("closing it moved the drawing");
+  await until("the note links the renamed file once, and the old name no more", async () => (await links()) === "renamed-elsewhere", 6000).catch(async () => { throw new Error(`the note links: ${await links()}`); });
 });
 
 journey("diagram: a saved drawing he emptied and closed still undoes the clearing when opened again", async (page) => {

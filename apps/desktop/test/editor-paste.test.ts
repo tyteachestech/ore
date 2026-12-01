@@ -110,3 +110,11 @@ test("pasted paragraphs and row spans are normalized together without moving nei
   expect(rows(out.doc)).toEqual(expected);
   expect(rows(await reopen(out.markdown))).toEqual(expected);
 });
+
+test("formatted paragraphs pasted at the caret in a table cell go into that cell, and its neighbour keeps its words (real-use round 11)", async () => {
+  const out = await paste("| A | B |\n| --- | --- |\n| KEEP Reread | Today |\n", "Check errors\nExplain again", "<p><b>Check errors</b></p><p><i>Explain again</i></p>");
+  const expected = [["A", "B"], ["Check errors Explain againKEEP Reread", "Today"]];
+  expect(rows(out.doc)).toEqual(expected);
+  expect(rows(await reopen(out.markdown))).toEqual(expected);
+  expect(out.markdown).toContain("**Check errors**");
+});

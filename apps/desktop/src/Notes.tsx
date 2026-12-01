@@ -148,7 +148,9 @@ export function useNotes(ref: NoteRef, notify: Notify, onKept?: () => void): MyN
         if (shown != null && shown !== t) draft.current = shown;
         // An agent or a recall changed the file meanwhile and the CLI merged it in. With no newer
         // typing, show the merged text; otherwise keep his draft and merge again on the next save.
-        if (owner.current === key && r.merged && draft.current === t) {
+        // A drawing open over the note stays open: showing the merged text replaces the editor under it, which
+        // closed the sheet mid-stroke (real-use round 11). His draft is kept and merged again once it closes.
+        if (owner.current === key && r.merged && draft.current === t && !document.querySelector(".diagram")) {
           // An outside change merged in doesn't start a new run: his typing before it stays one step.
           const run = opened.current.get(key);
           apply(r.text);

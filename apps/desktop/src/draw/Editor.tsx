@@ -38,6 +38,19 @@ type Step = { els: El[]; sel: string[] };
 const histories = new Map<string, { past: Step[]; future: Step[]; ids: string }>();
 /** What a drawing holds, however its keys are ordered: steps are whole scenes, so they are only given back to
  *  the drawing they were made on, unchanged since (a label rewritten by `ore` or the phone drops them). */
+/** The open drawings' steps, and the ones just put onto a drawing that changed elsewhere (`rebaseHistory`). */
+const openHists = new Map<string, { current: { past: Step[]; future: Step[] } }>();
+const rebased = new Set<string>();
+/** The open drawing was put onto one that changed elsewhere, and its editor starts again on the result `now`: its
+ *  steps are put onto theirs the same way (`onto`), so ⌘Z still takes back his own last change and keeps what the
+ *  other window drew. Dropped, he had to find and delete his own new shape by hand (real-use round 11). */
+export function rebaseHistory(key: string, onto: (els: El[]) => El[], now: El[]) {
+  const h = openHists.get(key)?.current;
+  if (!h) return;
+  const put = (s: Step): Step => ({ ...s, els: onto(s.els) });
+  histories.set(key, { past: h.past.map(put), future: h.future.map(put), ids: sameDrawing(now) });
+  rebased.add(key);
+}
 type Gesture =
   | { kind: "move"; start: Pt; before: El[]; ids: Set<string>; box: Box; others: Box[]; dx: number; dy: number; pick?: string[] }
   | { kind: "marquee"; start: Pt; end: Pt; add: string[] }
@@ -197,10 +210,16 @@ export default function Editor({ initial, files: initialFiles, name, history, no
   });
   // A new drawing left empty keeps none: it leaves no file, and the next new one takes its name. A saved one he
   // emptied keeps its steps, so opening it again can still bring its shapes back (real-use round 9).
-  useEffect(() => () => {
-    if (!history) return;
-    if (live.current.els.length || saved.current) histories.set(history, { ...hist.current, ids: sameDrawing(live.current.els) });
-    else histories.delete(history);
+  useEffect(() => {
+    if (history) openHists.set(history, hist);
+    return () => {
+      if (!history) return;
+      if (openHists.get(history) === hist) openHists.delete(history);
+      // Its steps were just put onto the merged drawing, for the editor that takes over: not written over here.
+      if (rebased.delete(history)) return;
+      if (live.current.els.length || saved.current) histories.set(history, { ...hist.current, ids: sameDrawing(live.current.els) });
+      else histories.delete(history);
+    };
   }, [history]);
   const nudging = useRef<string | null>(null); // the selection a run of arrow-key nudges is moving, one undo step
   const live = useRef({ els, sel, view, files, editing, draft, style });
