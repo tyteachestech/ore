@@ -1,0 +1,47 @@
+{
+  "notes": [
+    {
+      "path": "items/2026/the-testing-effect-why-retrieval-beats-rereading-01M8RF082R3QAR8CZDSAJSCVH8/notes.md",
+      "text": "## Big idea\n\nTesting is a learning event, not just a measurement. The benefit only shows after a delay.\n\n- Effortful > easy\n- Confidence + correction = hypercorrection\n\nApply this in [Learning](ore:skill/learning) by asking before showing the answer.\n"
+    },
+    {
+      "path": "skills/learning/notes.md",
+      "text": "Retrieval is effort with feedback. Evidence: [The Testing Effect: Why Retrieval Beats Rereading](ore:item/01M8RF082R3QAR8CZDSAJSCVH8). First-window observation 1. First-window observation 2.\n\n> [!note]\n> Explain it with the source closed. Second-window feedback 1. Second-window feedback 2.\n\nConnect this to [[skill/teaching|Teaching]] and [the scheduling note](ore:item/01M8RF082Y1GZG720PJS1BHA4C).\n\nSee \\[\\[Teaching]] for a lesson plan.\n\n![](images/pasted.png)\n\n<details><summary>Why recall feels harder</summary>\n\nDifficulty is useful when the answer can still be retrieved.\n\n</details>\n"
+    }
+  ],
+  "reviews": [
+    {
+      "ts": "2026-12-01T16:02:19.970Z",
+      "card": "01M8RF0932YHS0K7PFEDMCT8TK",
+      "rating": 3,
+      "elapsed_ms": 86263,
+      "due": "2026-12-07T16:02:19.970Z",
+      "ai": {
+        "vendor": "codex",
+        "model": "gpt-6.2-sol",
+        "prompt_version": "grade@4"
+      },
+      "answer": "High-confidence errors are corrected more strongly after feedback."
+    },
+    {
+      "ts": "2026-12-02T16:00:29.868Z",
+      "card": "01M8RF0932YHS0K7PFEDMCT8TH",
+      "rating": 1,
+      "elapsed_ms": 379,
+      "due": "2026-12-03T16:00:29.868Z"
+    },
+    {
+      "ts": "2026-12-03T16:00:21.348Z",
+      "card": "01M8RF09331JXB0THGAY64NZXM",
+      "rating": 1,
+      "elapsed_ms": 1822,
+      "due": "2026-12-04T16:00:21.348Z"
+    }
+  ],
+  "images": [
+    {
+      "path": "skills/learning/images/pasted.png",
+      "bytes": 3328
+    }
+  ]
+}

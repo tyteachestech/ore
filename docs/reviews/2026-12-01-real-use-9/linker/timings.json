@@ -1,0 +1,87 @@
+[
+  {
+    "day": 1,
+    "label": "Open Mac home",
+    "ms": 369
+  },
+  {
+    "day": 1,
+    "label": "Day 1 start selected review",
+    "ms": 802
+  },
+  {
+    "day": 1,
+    "label": "Day 1 save Good",
+    "ms": 34
+  },
+  {
+    "day": 1,
+    "label": "Open retrieval article",
+    "ms": 233
+  },
+  {
+    "day": 1,
+    "label": "Source link to Learning",
+    "ms": 360
+  },
+  {
+    "day": 1,
+    "label": "Skill link to retrieval article",
+    "ms": 229
+  },
+  {
+    "day": 1,
+    "label": "Back to skill writing",
+    "ms": 321
+  },
+  {
+    "day": 1,
+    "label": "Paste note image",
+    "ms": 207
+  },
+  {
+    "day": 1,
+    "label": "Add workshop source",
+    "ms": 798
+  },
+  {
+    "day": 2,
+    "label": "Rename linked source",
+    "ms": 289
+  },
+  {
+    "day": 3,
+    "label": "Distant footnote usable",
+    "ms": 49
+  },
+  {
+    "day": 3,
+    "label": "Way-back return",
+    "ms": 40
+  },
+  {
+    "day": 3,
+    "label": "Follow deleted skill link",
+    "ms": 255
+  },
+  {
+    "day": 3,
+    "label": "Phone skill link 1",
+    "ms": 217
+  },
+  {
+    "day": 3,
+    "label": "Phone Back returns to skill note 1",
+    "ms": 1156
+  },
+  {
+    "day": 3,
+    "label": "Phone skill link 2",
+    "ms": 92
+  },
+  {
+    "day": 3,
+    "label": "Phone Back returns to skill note 2",
+    "ms": 1155
+  }
+]
