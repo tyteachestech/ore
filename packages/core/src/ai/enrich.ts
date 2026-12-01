@@ -16,7 +16,7 @@ import { pendingNotes } from "../notes.ts";
 import { cardPriority, loadSkills, matchSkill } from "../skills.ts";
 import { ensureTopic, listTopics } from "../topics.ts";
 import { runAgent, type Usage } from "./adapter.ts";
-import { anchorEvidence, finishScope } from "./check.ts";
+import { anchorEvidence, finishScope, prequestionEvidence } from "./check.ts";
 
 export const EnrichOutput = z.strictObject({
   prequestions: z.array(z.string().min(1)).min(2).max(4),
@@ -324,7 +324,7 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
           kind: d.kind, item: meta.id, ...source(d), also: d.from_notes ? undefined : d.also.filter((id) => id !== d.annotation), skills: meta.skills,
           topics: ts.length ? ts : meta.topics.slice(0, 1), content_type: d.content_type, question: d.question, answer: d.answer,
           rubric: d.kind === "prompt" ? d.rubric : [], ai,
-          evidence: d.annotation && points.has(d.annotation) ? anchorEvidence(fresh.body, d.evidence) : undefined,
+          evidence: d.annotation && points.has(d.annotation) ? anchorEvidence(fresh.body, d.evidence) : d.prequestion !== null ? prequestionEvidence(fresh, d.prequestion) : undefined,
         });
       });
     return {

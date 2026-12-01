@@ -6,7 +6,8 @@ import { join, relative } from "node:path";
 import { findCard, writeNewCard } from "../src/cards.ts";
 import { doctor } from "../src/doctor.ts";
 import { addText } from "../src/ingest/index.ts";
-import { findItem, listItems } from "../src/items.ts";
+import { findItem, listItems, updateItemMeta } from "../src/items.ts";
+import { anchorEvidence } from "../src/ai/check.ts";
 import { paths } from "../src/library.ts";
 import { readReviews } from "../src/reviews.ts";
 import { tempLibrary } from "./helpers.ts";
@@ -94,6 +95,17 @@ describe("the CLI as an agent drives it", () => {
     const hint = JSON.parse(r.out).error.match(/`?ore (feed[^`;.]*)`?/)?.[1]?.trim().split(/\s+/) ?? [];
     expect(hint.length).toBeGreaterThan(0);
     expect((await ore(lib.root, [...hint, "--json"])).code).toBe(0);
+  });
+
+  // Real-use round 7: an exercise drafted from a prequestion before it kept its passages has none in its file.
+  test("card show gives a prequestion's exercise the passages its prequestion's key points were found in", async () => {
+    const lib = await tempLibrary();
+    const item = await addText(lib, "# Agents\n\nWorkflows follow predefined code paths. Agents direct their own tool use.");
+    const evidence = anchorEvidence(findItem(lib, item.meta.id).body, ["Agents direct their own tool use."]);
+    await updateItemMeta(lib, item.meta.id, (m) => ({ ...m, prequestions: [{ q: "Why do agents differ?", points: [{ text: "Agents choose their steps", evidence }] }] }));
+    const card = writeNewCard(lib, { kind: "prompt", item: item.meta.id, from: "prequestion", prequestion: 1, skills: [], topics: [], content_type: "concept", question: "Why do agents differ from workflows?", answer: "They choose their steps.", rubric: ["Agent chooses steps", "Workflow is fixed"] });
+    expect(findCard(lib, card.meta.id).meta.evidence).toBeUndefined();
+    for (const args of [["--review"], []]) expect(JSON.parse((await ore(lib.root, ["card", "show", card.meta.id, ...args, "--json"])).out).evidence).toEqual(evidence);
   });
 
   // F332: Review shows what `card set` answers, so it carries what `card show --review`
