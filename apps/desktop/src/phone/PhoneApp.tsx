@@ -571,9 +571,9 @@ export function PhoneApp() {
     if (skillSub) return setSkillSub(skillSub === "forge" ? null : "forge");
     const from = backToSourceNote.current;
     backToSourceNote.current = null;
-    if (from) {
+    if (from && from.skill === skill) {
       setSkill(null);
-      open(from, undefined, true);
+      open(from.source, undefined, true);
       setSide("note");
       return setNoting(true);
     }
@@ -855,8 +855,9 @@ export function PhoneApp() {
   const backTo = useRef<string[]>([]);
   /** The skill whose note a link left: the last Back out of the sources opens it again (F1001). */
   const backToSkillNote = useRef<string | null>(null);
-  /** The source whose note a link to a skill left: that skill's Back opens it again, on its note (real-use round 13). */
-  const backToSourceNote = useRef<string | null>(null);
+  /** The source whose note a link to a skill left: that skill's Back opens it again, on its note (real-use round 13).
+   *  Only that skill's: another one reached since has its own way back. */
+  const backToSourceNote = useRef<{ source: string; skill: string } | null>(null);
   const open = (id: string, at?: string, fromLink = false) => {
     if (!fromLink) (backTo.current = []), (backToSkillNote.current = null), (backToSourceNote.current = null);
     // A source he opens himself is never held back, the saved one included.
@@ -925,7 +926,7 @@ export function PhoneApp() {
     } else {
       backTo.current = [];
       backToSkillNote.current = null;
-      backToSourceNote.current = from;
+      backToSourceNote.current = from ? { source: from, skill: t.id } : null;
       setOpenId(null);
       setSkill(t.id);
       // A Linked from row quoting a skill's note opens that note (Codex UX sweep 9).
@@ -1402,7 +1403,7 @@ export function PhoneApp() {
       {/* A skill's page (D46 in one column), pushed from Today or the drawer; a source opens over it. */}
       {skill && skillOf && (
         <Screen className="phone-full" onBack={skillBack} stay={!!skillSub}>
-          <Back label={skillSub === "forge" ? skillOf.name : skillSub ? "Forge" : backToSourceNote.current ? "Back" : TAB_NAMES[tab]} stay={!!skillSub} onClick={skillBack} />
+          <Back label={skillSub === "forge" ? skillOf.name : skillSub ? "Forge" : backToSourceNote.current?.skill === skill ? "Back" : TAB_NAMES[tab]} stay={!!skillSub} onClick={skillBack} />
           <div className="phone-page phone-skill">
             <SkillPage
               key={skill}

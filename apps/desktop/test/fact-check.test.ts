@@ -170,6 +170,9 @@ test("a missing or changed negative charge is not the answer (real-use round 12)
   expect(factMatches("NO3-", "NO3−")).toBe(true);
   expect(factMatches("Cl-", "Cl−")).toBe(true);
   expect(factMatches("Cl-", "Cl⁻")).toBe(true);
+  expect(factMatches("OH", "OH−")).toBe(false);
+  // A hyphen left hanging after an abbreviation is prose (code review).
+  expect(factMatches("DNA and RNA based", "DNA- and RNA-based")).toBe(true);
   // A hyphen inside a word or between years is no charge.
   expect(factMatches("well known", "well-known")).toBe(true);
   expect(factMatches("pre and post synaptic", "pre- and post-synaptic")).toBe(true);
