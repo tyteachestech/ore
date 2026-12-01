@@ -22,7 +22,7 @@ import { SkillIcon } from "./IconPicker";
 import { Grow } from "./Grow";
 import { escTaken, Hint, onlyTabbed } from "./Hint";
 import { useSideWidth } from "./Notes";
-import { cancelOre, ore, oreJob, oreWith, opt, type SkillColor } from "./ore";
+import { cancelOre, ore, oreJob, oreWith, opt, whileOut, type SkillColor } from "./ore";
 import { is, type KeyId } from "./keys";
 import { errorText, load, type Notify } from "./util";
 import { readingAt, readingNear } from "./Outline";
@@ -414,7 +414,9 @@ export function useTutorChat(notify: Notify) {
     const wasOpen = metaNow.current?.id === id;
     if (wasOpen) clear();
     try {
-      const c = await serial(() => ore<SavedChat>("chat", id, "--delete"));
+      // Out until it lands: its Undo step exists only then, and ⌘Z pressed meanwhile waits for it, where it was
+      // dropped and the chat stayed deleted (real-use round 11).
+      const c = await whileOut(serial(() => ore<SavedChat>("chat", id, "--delete")));
       notify(
         "Chat deleted",
         "info",
