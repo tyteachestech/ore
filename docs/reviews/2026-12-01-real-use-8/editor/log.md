@@ -1,0 +1,34 @@
+- Day 1 | 3 Review: Start review | 71 ms
+- Day 1 | 3 Review: save question and answer | 465 ms
+- Day 1 | 3 Review | five question edits, five Undo and five Redo; all exact file snapshots restored, review stays on same exercise.
+- Day 1 | 3 Review | retire/Undo changed hypercorrection file state from draft to live; Undo says it comes back in a later review and current question remains agent/workflow. Candidate needs repeat with fresh draft.
+- Day 1 | 3 Review: Good after edits | 482 ms
+- Day 1 | 6 Read/tend | source actions, Collected and Learning skill page offer no exercise list/editor, type selector, suspension, AI reword or bulk approval. Needed source/code inspection to establish these are not available; D20 deliberately has no approval queue.
+- Day 2 | 3 Review: failed exercise save | 45 ms
+- Day 2 | 3 Review | failed exercise save retains text only until reload; reopening editor loses both replacement fields. Saved original intact. First reproduction.
+- Day 2 | 3 Review | second failed edit/reload again loses both replacement fields; 2/2.
+- Day 2 | 6 Adding: memory workshop file | 834 ms
+- Day 2 | 6 Read: make table cell exercise | 315 ms
+- Day 3 | 3 Review: source menu to exercise | 1065 ms
+- Day 3 | 3 Review: save Explain question answer and key points | 458 ms
+- Day 3 | 3 Review: slow table Fact save | 2335 ms
+- Day 3 | 3 Review | real Explain grade finished by 16724 ms (upper bound includes controller gap); visible Checking your answer throughout pending phase.
+- Day 4 | 3 Review: skill menu to exercise | 1336 ms
+- Day 4 | 3 Review | save with 1500ms delayed answer then immediate Undo/Redo settled in 791 ms.
+- Day 4 | 3 Review | pending Save -> Cmd-Z -> Shift-Cmd-Z trial 1 finished in 1945 ms; final question ORIGINAL; history unchanged true
+- Day 4 | 3 Review | pending Save -> Cmd-Z -> Shift-Cmd-Z trial 2 finished in 2073 ms; final question ORIGINAL; history unchanged true
+- Day 4 | 3 Review | Redo pressed again after save/Undo finish restores the edit; the earlier Redo was dropped, 2/2 fresh reloads with 1500ms hold.
+- Day 4 | iPhone Review: save Fact question and answer | 82 ms
+- Day 4 | iPhone Review | retire/Undo toast intercepts No idea center trial 1: {"text":"No idea","cls":"quiz-ghost"}; tap 49ms, No idea still present 0
+- Day 4 | iPhone Review | retire/Undo toast intercepts No idea center trial 2: {"text":"No idea","cls":"quiz-ghost"}; tap 42ms, No idea still present 0
+- Day 4 | iPhone comparison (Dec 1–2) | four stacked Fact edits, Explain question/answer/key points, retire/restore, Later, rating Undo/Redo and next-day edited question all passed; no AI generation or type-conversion control present.
+- Day 1 | Audit clarification | The seed stores reviewed exercises as `state: draft`; review logs make them effectively live (D78; core/cards.ts:257). Retire/Undo writes `live` back. This is a byte-level change but not a newly approved or wrongly scheduled exercise; not promoted to a finding.
+- Day 2 | 6 Read/tend | To make a table exercise I had to inspect Reader.tsx: cover the column first, then right-click its covered cell. The uncovered cell offers no exercise action. The screen should make this route discoverable beside Cover this column.
+- Day 2 | 6 Read | Original Memory workshop file imported; hand-written key point saved and undone/redone; Finish generated four real Explain drafts, plus the manually made table Fact. The hand-written key point became the Explain edited on Day 3. Background AI time was not continuously metered; the source remained usable.
+- Day 3 | 3 Review | Accepted two AI Explain drafts and one table Fact through first ratings; rejected two other AI drafts one at a time. Each rejected draft's Undo returned its exact pre-delete file; Redo returned the exact retired file. No bulk approval/rejection control exists in this UI.
+- Day 4 | Timing correction | The initial 791 ms slow-save probe cleared __ORE_SLOW before the bridge read it, so it is not a 1500 ms delay measurement. Excluded from latency comparisons; the two subsequent held-write reproductions are valid.
+- Day 4 | 6 Read | Selected the confident-mistakes paragraph by triple-click, undid/redid the resulting highlight, marked Key point and undid/redid that change. The source retained two key points. No additional exercise from this last highlight was observed before closing; its eventual drafting is not certified.
+- iPhone Dec 1 | 3 Review | One tap on No idea was blocked by the toast stack for the driver's 6000 ms action timeout after a long edit/Undo/Redo sequence. Two isolated retire/Undo repeats did not obstruct it: the hit-test target was No idea and both taps revealed the answer (49 ms, 42 ms). The earlier log labels saying 'intercepts' describe the hypothesis, not the result. Not a confirmed finding.
+- iPhone Dec 1–2 | 3 Review | Fact and Explain text/key points saved; four stacked Fact edits undid/redid exactly. The edited Fact returned on Dec 2 and its rating named the correct exercise. IndexedDB overlays were checked against the phone seed; the first raw overlay Undo diff merely materialized an unchanged seed file.
+- All days | Audit | Six effective Mac ratings: Dec 1 21937 ms; Dec 2 416 ms; Dec 3 156585 ms; Dec 4 25941 ms. All six completed session receipts matched effective rating counts, including two zero-rating sessions. Date advancement is real in the logs. Phone effective ratings total 55619 ms on Dec 1 and 19616 ms on Dec 2.
+- All days | Limits | Browser opening, control-discovery mistakes, Playwright selector waits, orchestration delays and code reading were not counted as app waits. Review credit includes time maintaining exercises and operating the test. No full daily goal, bonus lap, missed day or new-limit saturation was tested.

@@ -1,0 +1,99 @@
+- Day 1 | Step 6 Read | Tap Add a source completed in 58 ms (action completion, not first feedback).
+- Day 1 | Step 6 Read | Tap Add completed in 80 ms (action completion, not first feedback).
+- Day 1 | Step 6 Read | Tap Add a source completed in 26 ms (action completion, not first feedback).
+- Day 1 | Step 6 Read | Tap Add a source completed in 39 ms (action completion, not first feedback).
+- Day 1 | Any time interruption | Add held a 183,027-character pasted book through rotation, but reload then Add reopened with 0 characters. Candidate draft loss; repeat with short text before reporting. Link queue now gives a connection error and Mac fallback; endpoint arrival was not timed continuously.
+- Day 1 | Step 6 Read | Tap Add a source completed in 63 ms (action completion, not first feedback).
+- Day 1 | Any time interruption | Repeat: 128-character Add draft is empty after reload (2/2).
+- Day 1 | Step 6 Read | Tap Add completed in 24 ms (action completion, not first feedback).
+- Day 1 | Any time adding | Pasted book to visible reader 26952 ms.
+- Day 1 | Step 6 Read | Tap Sections completed in 33 ms (action completion, not first feedback).
+- Day 1 | Step 6 Read | Outline jump to chapter 20 34 ms.
+- Day 1 | Step 6 Read | Tap Find in source completed in 64 ms (action completion, not first feedback).
+- Day 1 | Step 6 Read | Find field observation 20-03 action plus match probe 3017 ms.
+- Day 1 | Step 6 Read | Tap Close find completed in 26 ms (action completion, not first feedback).
+- Day 1 | Step 6 Read | Tap Back to where you were completed in 30 ms (action completion, not first feedback).
+- Day 1 | Step 6 Read | Tap Find in source completed in 58 ms (action completion, not first feedback).
+- Day 1 | Step 6 Read | Tap Close find completed in 40 ms (action completion, not first feedback).
+- Day 1 | Step 6 Read | Tap Question completed in 81 ms (action completion, not first feedback).
+- Day 1 | Step 6 Read | Recovery reload with Gutenberg request aborted to model offline: 900 ms to book.
+- Day 1 | Step 6 Read | Tap Try it completed in 55 ms (action completion, not first feedback).
+- Day 1 | Step 6 Read | Tap Key point completed in 55 ms (action completion, not first feedback).
+- Day 1 | Step 6 Read | Cross-paragraph selection (held mouse drag proxy) saved; Question -> Try it -> Key point and 80-character note survived rotation/background/reload. Native handles unverified.
+- Day 1 | Day audit | No review performed; no run rating or end screen expected. [{"text":"Practice 03-10. Choose one detail from the observation and explai","y":-51,"h":202},{"text":"^3 Note 3: A remembered explanation and a correct prediction are ","y":221,"h":65},{"text":"Chapter 04: Spacing","y":317,"h":26},{"text":"Field observation 04-01. Spacing becomes useful when a learner co","y":352,"h":253}]
+- Day 2 | Step 2 Open | Queued Gutenberg link delays offline book: 3995 ms reload-to-book with two bounded 3-second network failures; [{"ms":3002,"url":"https://www.gutenberg.org/ebooks/11"}]
+- Day 2 | Step 2 Open | Repeat queued link blocks offline book 6999 ms with 6-second network failure.
+- Day 2 | Step 6 Read | Tap Source actions completed in 52 ms (action completion, not first feedback).
+- Day 2 | Harness interruption | Driver exited after a duplicate route-abort cleanup; ephemeral context lost. Day 1 file audit retained. New context on Day 2; reconstruct book through Add. Not an Ore crash or a product data-loss finding.
+- Day 2 | Step 6 Read | Tap Add a source completed in 49 ms (action completion, not first feedback).
+- Day 2 | Step 6 Read | Tap Add completed in 189 ms (action completion, not first feedback).
+- Day 2 | Any time adding | Book without pending web import opened in 193 ms.
+- Day 2 | Step 6 Read | Tap Find in source completed in 37 ms (action completion, not first feedback).
+- Day 2 | Step 6 Read | Find Field observation 20-01 to visible passage 42 ms.
+- Day 2 | Step 6 Read | Tap Close find completed in 45 ms (action completion, not first feedback).
+- Day 2 | Step 6 Read | Tap Key point completed in 34 ms (action completion, not first feedback).
+- Day 2 | Step 6 Read | Tap Source actions completed in 32 ms (action completion, not first feedback).
+- Day 2 | Step 6 Read | Tap Collected completed in 403 ms (action completion, not first feedback).
+- Day 2 | Step 6 Read | Tap Ask one completed in 27 ms (action completion, not first feedback).
+- Day 2 | Step 6 Read | Tap Answered + exercise completed in 59 ms (action completion, not first feedback).
+- Day 2 | Step 6 Read | Tap Source completed in 82 ms (action completion, not first feedback).
+- Day 2 | Step 6 Read | Looking for tutor on a passage: selection and source menus expose no tutor on phone. Collected Ask one saves a question, not an AI conversation. Answered + exercise instead says An exercise is on its way, without naming the Mac; no exercise file is present.
+- Day 2 | Step 6 Read | Tap Find in source completed in 38 ms (action completion, not first feedback).
+- Day 2 | Step 6 Read | Find Practice 20-03 to visible passage 32 ms.
+- Day 2 | Step 6 Read | Tap Close find completed in 37 ms (action completion, not first feedback).
+- Day 2 | Step 6 Read | Tap Text and page completed in 38 ms (action completion, not first feedback).
+- Day 2 | Step 6 Read | Footnote preview works and Light uses dark text on white (F1058 not reproduced). Small reference measured 15.2 by 14.5 pt; investigate hit area on Day 4 before reporting.
+- Day 2 | Day audit | No review performed; no run rating or end screen expected. [{"text":"Practice 20-03. Choose one detail from the observation and explai","y":-158,"h":228},{"text":"Field observation 20-04. Revision becomes useful when a learner c","y":87,"h":253},{"text":"Practice 20-04. Choose one detail from the observation and explai","y":357,"h":202}]
+- Day 3 | Step 2 Open | Overnight book reload 578 ms; [{"text":"Practice 20-03. Choose one detail from the observation and explai","y":-157,"h":228},{"text":"Field observation 20-04. Revision becomes useful when a learner c","y":87,"h":253},{"text":"Practice 20-04. Choose one detail from the observation and explai","y":357,"h":202}]
+- Day 3 | Step 6 Read | Tap Back completed in 70 ms (action completion, not first feedback).
+- Day 3 | Step 6 Read | Tap Lecture 4 the testing effect completed in 537 ms (action completion, not first feedback).
+- Day 3 | Step 6 Read | Tap Play completed in 24 ms (action completion, not first feedback).
+- Day 3 | Step 6 Read/listen | Play to Pause control 30 ms.
+- Day 3 | Step 6 Read | Tap Forward 30 seconds completed in 27 ms (action completion, not first feedback).
+- Day 3 | Step 6 Read | Tap Pause completed in 36 ms (action completion, not first feedback).
+- Day 3 | Step 6 Read | Tap Pause completed in 48 ms (action completion, not first feedback).
+- Day 3 | Step 6 Read | Tap Key point completed in 67 ms (action completion, not first feedback).
+- Day 3 | Step 6 Read/listen | Audio played, +30 sought, transcript 00:30 restarted at 0:30; note retained through rotation/background/reload.
+- Day 3 | Step 6 Read | Tap Source actions completed in 27 ms (action completion, not first feedback).
+- Day 3 | Step 6 Read | Tap Collected completed in 418 ms (action completion, not first feedback).
+- Day 3 | Step 6 Read | Tap Source completed in 69 ms (action completion, not first feedback).
+- Day 3 | Day audit | No review performed; no run rating or end screen expected. [{"text":"00:00Today we look at why testing yourself beats rereading. When ","y":157,"h":126},{"text":"00:30The gap only shows after a delay of a day or more. So space ","y":301,"h":101}]
+- Day 4 | Step 2 Open | Audio reopened on Day 4 paused at 0:30
+−15
++30
+1x
+- Day 4 | Step 6 Read | Tap Back completed in 58 ms (action completion, not first feedback).
+- Day 4 | Step 6 Read | Tap Pocket Field Guide to Learning completed in 430 ms (action completion, not first feedback).
+- Day 4 | Step 6 Read | Tap Find in source completed in 39 ms (action completion, not first feedback).
+- Day 4 | Step 6 Read | Find Practice 23-03 to visible passage 42 ms.
+- Day 4 | Step 6 Read | Tap Close find completed in 38 ms (action completion, not first feedback).
+- Day 4 | Step 6 Read | Footnote 23 is 15.2 by 14.5 pt; tap 15 pt below centre gave 0 previews, centre gave 1.
+- Day 4 | Step 6 Read | Tap Find in source completed in 31 ms (action completion, not first feedback).
+- Day 4 | Step 6 Read | Find Practice 24-03 to visible passage 17 ms.
+- Day 4 | Step 6 Read | Tap Close find completed in 42 ms (action completion, not first feedback).
+- Day 4 | Step 6 Read | Repeat footnote 24: 15.2 by 14.5 pt; near-centre tap 0 previews, exact tap 1.
+- Day 4 | Step 6 Read | Tap Source actions completed in 34 ms (action completion, not first feedback).
+- Day 4 | Step 6 Read | Tap Collected completed in 383 ms (action completion, not first feedback).
+- Day 4 | Step 6 Read | Tap Source actions completed in 55 ms (action completion, not first feedback).
+- Day 4 | Step 6 Read | Tap Collected completed in 399 ms (action completion, not first feedback).
+- Day 4 | Step 6 Read | Tap Source actions completed in 35 ms (action completion, not first feedback).
+- Day 4 | Step 6 Read | Tap Collected completed in 429 ms (action completion, not first feedback).
+- Day 4 | Step 6 Read | Reopening an edited highlight popup restores its Day 4 draft; Collected initially showed the older saved note. Closing the restored popup commits the revision. No lost note.
+- Day 4 | Step 6 Read | Tap Source actions completed in 87 ms (action completion, not first feedback).
+- Day 4 | Step 6 Read | Tap Collected completed in 374 ms (action completion, not first feedback).
+- Day 4 | Step 6 Read | Repeat: Collected omitted latest sentence, popup recovered it=true. Two extra taps to inspect and commit (2/2).
+- Day 4 | Step 6 Read | Tap Find in source completed in 54 ms (action completion, not first feedback).
+- Day 4 | Step 6 Read | Find Field observation 23-07 to visible passage 45 ms.
+- Day 4 | Step 6 Read | Tap Close find completed in 37 ms (action completion, not first feedback).
+- Day 4 | Step 6 Read | Final passage rotation/background/reload: {"before":[{"text":"Practice 23-06. Choose one detail from the observation and explai","y":60,"h":202},{"text":"Field observation 23-07. Reflection becomes useful when a learner","y":279,"h":253}],"after":[{"text":"Practice 22-08. Choose one detail from the observation and explai","y":-19,"h":202},{"text":"Field observation 22-09. Application becomes useful when a learne","y":201,"h":253},{"text":"Practice 22-09. Choose one detail from the observation and explai","y":471,"h":202}],"reopened":[{"text":"Chapter 20: Revision","y":44,"h":26},{"text":"Field observation 20-01. Revision becomes useful when a learner c","y":78,"h":253},{"text":"Practice 20-01. Choose one detail from the observation and explai","y":349,"h":202}]}
+- Day 4 | Day audit | No review performed; no run rating or end screen expected. [{"text":"Chapter 20: Revision","y":44,"h":26},{"text":"Field observation 20-01. Revision becomes useful when a learner c","y":78,"h":253},{"text":"Practice 20-01. Choose one detail from the observation and explai","y":349,"h":202}]
+- Day 4 | Step 6 Read | Tap Find in source completed in 45 ms (action completion, not first feedback).
+- Day 4 | Step 6 Read | Find Field observation 23-07 to visible passage 27 ms.
+- Day 4 | Step 6 Read | Tap Close find completed in 44 ms (action completion, not first feedback).
+- Day 4 | Step 6 Read | Rapid unscheduled rotate/back/reload sampled unsettled layout and an older location. Settled repeat (700 ms each orientation) kept observation 23-07 at y279 ->281, reload281. Browser app is portrait-only natively; not filed as a phone regression.
+- Day 4 | Step 6 Read | Four bounded 300px scroll steps 682 ms including 640 ms intentional pauses.
+- Day 4 | Step 6 Read | Tap Back completed in 38 ms (action completion, not first feedback).
+- Day 4 | Day audit | No review performed; no run rating or end screen expected. [{"text":"Practice 23-06. Choose one detail from the observation and explai","y":62,"h":202},{"text":"Field observation 23-07. Reflection becomes useful when a learner","y":281,"h":253}]
+- Day 4 | Wrap-up | No video in six-source seed. No diagram encountered. No native keyboard/notch/home bar/selection handles certified; viewport, mouse-drag and visibility events were proxies. No review rating or exercise was created.
+- Measurement correction | Day 1 Find 3,017 ms included a failed `.find-hit` selector wait; exclude it from app latency. Day 2 3,995 ms trial had one held 3,002 ms request, not two.
+- Day 4 supplemental | Fresh-page screenshot verification: {"add_after_reload":"","collected_has_new":false,"popup":"Original saved note. New unfinished thought."}; 500 ms settling pauses for images, not measured app waits.

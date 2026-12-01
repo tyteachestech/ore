@@ -1,0 +1,248 @@
+{
+  "day1": {
+    "changed_review_files": [],
+    "changed_session_files": [],
+    "changed_exercise_files": [],
+    "latest_annotation_revisions": [
+      {
+        "path": "/lib/items/2026/pocket-field-guide-to-learning-01M8VQW5YREFRGRX233PH5F0XT/annotations.iphone.jsonl",
+        "last": {
+          "id": "01M8VR15PZSKPC59MH6WXP4KTT",
+          "rev": 5,
+          "item": "01M8VQW5YREFRGRX233PH5F0XT",
+          "ts": "2026-12-02T16:07:22.506Z",
+          "intent": "card",
+          "exact": "or reward effort alone. A confident answer can still need a correction.\n\nPractice 04-01. Choose one detail from the observation and explain",
+          "prefix": "hat changed, not to count pages ",
+          "suffix": " why it matters. Compare a remem",
+          "start": 23306,
+          "end": 23445,
+          "note": "Day 1: What evidence would distinguish confident recall from a correct prediction?",
+          "status": "open"
+        }
+      }
+    ],
+    "sources": [
+      {
+        "path": "/lib/items/2026/pocket-field-guide-to-learning-01M8VQW5YREFRGRX233PH5F0XT/doc.md",
+        "front": "\nid: 01M8VQW5YREFRGRX233PH5F0XT\ntype: markdown\ntitle: Pocket Field Guide to Learning\ncaptured_at: 2026-12-02T16:02:20.248Z\ntext_sha256: 4701b9b7e62239c06f857ef111cde4da62251f509af9ac78e3203ebd5f52414d\nstatus: reading\nopened_at: 2026-12-02T16:02:20.364Z\nskills: []\ntopics: []\n"
+      }
+    ]
+  },
+  "day2": {
+    "changed_review_files": [],
+    "changed_session_files": [],
+    "changed_exercise_files": [],
+    "latest_annotation_revisions": [
+      {
+        "path": "/lib/items/2026/how-does-the-passage-distinguish-recall-from-prediction-01M8YA6RE77J71B8347FP9G8B6/annotations.iphone.jsonl",
+        "last": {
+          "id": "01M8YA6RE9Z479H3KT8FB74NMJ",
+          "rev": 2,
+          "item": "01M8YA6RE77J71B8347FP9G8B6",
+          "ts": "2026-12-03T16:01:38.763Z",
+          "intent": "question",
+          "exact": "How does the passage distinguish recall from prediction?",
+          "prefix": "",
+          "suffix": "\n",
+          "start": 0,
+          "end": 56,
+          "status": "done",
+          "answers": [
+            {
+              "ts": "2026-12-03T16:01:38.763Z",
+              "text": "Recall restates what I learned. Prediction checks whether the explanation works in a new case.",
+              "item": "01M8YA51SSF4CRQSW4RVNEBHEX"
+            }
+          ],
+          "card": true
+        }
+      },
+      {
+        "path": "/lib/items/2026/pocket-field-guide-to-learning-01M8YA51SSF4CRQSW4RVNEBHEX/annotations.iphone.jsonl",
+        "last": {
+          "id": "01M8YA5SSPBR2JY0203N8DJ4NA",
+          "rev": 3,
+          "item": "01M8YA51SSF4CRQSW4RVNEBHEX",
+          "ts": "2026-12-03T16:00:38.872Z",
+          "intent": "card",
+          "exact": "or reward effort alone. A confident answer can still need a correction.\n\nPractice 20-01. Choose one detail from the observation and explain",
+          "prefix": "hat changed, not to count pages ",
+          "suffix": " why it matters. Compare a remem",
+          "start": 145252,
+          "end": 145391,
+          "note": "Day 2: Compare the prediction with what actually happened. Revise the explanation when the evidence disagrees.",
+          "status": "open"
+        }
+      }
+    ],
+    "sources": [
+      {
+        "path": "/lib/items/2026/how-does-the-passage-distinguish-recall-from-prediction-01M8YA6RE77J71B8347FP9G8B6/doc.md",
+        "front": "\nid: 01M8YA6RE77J71B8347FP9G8B6\ntype: snippet\ntitle: How does the passage distinguish recall from prediction?\ncaptured_at: 2026-12-03T16:01:10.087Z\ntext_sha256: d50a21a766b5b9ceaf0d4f958085a5cf7f78fea49c3c300aeaf308b0633d8a8b\nstatus: inbox\nskills: []\ntopics: []\n"
+      },
+      {
+        "path": "/lib/items/2026/pocket-field-guide-to-learning-01M8YA51SSF4CRQSW4RVNEBHEX/doc.md",
+        "front": "\nid: 01M8YA51SSF4CRQSW4RVNEBHEX\ntype: markdown\ntitle: Pocket Field Guide to Learning\ncaptured_at: 2026-12-03T16:00:14.137Z\ntext_sha256: 4701b9b7e62239c06f857ef111cde4da62251f509af9ac78e3203ebd5f52414d\nstatus: reading\nopened_at: 2026-12-03T16:00:14.262Z\nskills: []\ntopics: []\nquestion_matches:\n  - question: 01M8YA6RE9Z479H3KT8FB74NMJ\n"
+      }
+    ]
+  },
+  "day3": {
+    "changed_review_files": [],
+    "changed_session_files": [],
+    "changed_exercise_files": [],
+    "latest_annotation_revisions": [
+      {
+        "path": "/lib/items/2026/how-does-the-passage-distinguish-recall-from-prediction-01M8YA6RE77J71B8347FP9G8B6/annotations.iphone.jsonl",
+        "last": {
+          "id": "01M8YA6RE9Z479H3KT8FB74NMJ",
+          "rev": 2,
+          "item": "01M8YA6RE77J71B8347FP9G8B6",
+          "ts": "2026-12-03T16:01:38.763Z",
+          "intent": "question",
+          "exact": "How does the passage distinguish recall from prediction?",
+          "prefix": "",
+          "suffix": "\n",
+          "start": 0,
+          "end": 56,
+          "status": "done",
+          "answers": [
+            {
+              "ts": "2026-12-03T16:01:38.763Z",
+              "text": "Recall restates what I learned. Prediction checks whether the explanation works in a new case.",
+              "item": "01M8YA51SSF4CRQSW4RVNEBHEX"
+            }
+          ],
+          "card": true
+        }
+      },
+      {
+        "path": "/lib/items/2026/lecture-4-the-testing-effect-01M8R864XSDTHJQYJD5EQX10DX/annotations.iphone.jsonl",
+        "last": {
+          "id": "01M8R8656E70A8R0H08R0TDQ7T",
+          "rev": 4,
+          "item": "01M8R864XSDTHJQYJD5EQX10DX",
+          "ts": "2026-12-04T16:01:05.141Z",
+          "intent": "card",
+          "exact": "The gap only shows after a delay of a day or more.",
+          "prefix": "ut little of it lasts.\n\n[00:30] ",
+          "suffix": " So space your practice tests, a",
+          "start": 212,
+          "end": 262,
+          "note": "Day 3: Wait a day before comparing retrieval and rereading.",
+          "status": "open"
+        }
+      },
+      {
+        "path": "/lib/items/2026/pocket-field-guide-to-learning-01M8YA51SSF4CRQSW4RVNEBHEX/annotations.iphone.jsonl",
+        "last": {
+          "id": "01M8YA5SSPBR2JY0203N8DJ4NA",
+          "rev": 3,
+          "item": "01M8YA51SSF4CRQSW4RVNEBHEX",
+          "ts": "2026-12-03T16:00:38.872Z",
+          "intent": "card",
+          "exact": "or reward effort alone. A confident answer can still need a correction.\n\nPractice 20-01. Choose one detail from the observation and explain",
+          "prefix": "hat changed, not to count pages ",
+          "suffix": " why it matters. Compare a remem",
+          "start": 145252,
+          "end": 145391,
+          "note": "Day 2: Compare the prediction with what actually happened. Revise the explanation when the evidence disagrees.",
+          "status": "open"
+        }
+      }
+    ],
+    "sources": [
+      {
+        "path": "/lib/items/2026/how-does-the-passage-distinguish-recall-from-prediction-01M8YA6RE77J71B8347FP9G8B6/doc.md",
+        "front": "\nid: 01M8YA6RE77J71B8347FP9G8B6\ntype: snippet\ntitle: How does the passage distinguish recall from prediction?\ncaptured_at: 2026-12-03T16:01:10.087Z\ntext_sha256: d50a21a766b5b9ceaf0d4f958085a5cf7f78fea49c3c300aeaf308b0633d8a8b\nstatus: inbox\nskills: []\ntopics: []\n"
+      },
+      {
+        "path": "/lib/items/2026/lecture-4-the-testing-effect-01M8R864XSDTHJQYJD5EQX10DX/doc.md",
+        "front": "\nid: 01M8R864XSDTHJQYJD5EQX10DX\ntype: article\ntitle: Lecture 4 the testing effect\ncaptured_at: 2026-12-01T07:30:26.361Z\ntext_sha256: 2f50dc171710a13fe9ea13c54f299fdd1e0f6010de18f0e9730c86322a2c4d2e\nstatus: reading\nopened_at: 2026-12-04T16:00:01.089Z\nskills:\n  - learning\ntopics: []\n"
+      },
+      {
+        "path": "/lib/items/2026/pocket-field-guide-to-learning-01M8YA51SSF4CRQSW4RVNEBHEX/doc.md",
+        "front": "\nid: 01M8YA51SSF4CRQSW4RVNEBHEX\ntype: markdown\ntitle: Pocket Field Guide to Learning\ncaptured_at: 2026-12-03T16:00:14.137Z\ntext_sha256: 4701b9b7e62239c06f857ef111cde4da62251f509af9ac78e3203ebd5f52414d\nstatus: reading\nopened_at: 2026-12-04T16:00:00.463Z\nskills: []\ntopics: []\nquestion_matches:\n  - question: 01M8YA6RE9Z479H3KT8FB74NMJ\n"
+      }
+    ]
+  },
+  "day4": {
+    "changed_review_files": [],
+    "changed_session_files": [],
+    "changed_exercise_files": [],
+    "latest_annotation_revisions": [
+      {
+        "path": "/lib/items/2026/how-does-the-passage-distinguish-recall-from-prediction-01M8YA6RE77J71B8347FP9G8B6/annotations.iphone.jsonl",
+        "last": {
+          "id": "01M8YA6RE9Z479H3KT8FB74NMJ",
+          "rev": 2,
+          "item": "01M8YA6RE77J71B8347FP9G8B6",
+          "ts": "2026-12-03T16:01:38.763Z",
+          "intent": "question",
+          "exact": "How does the passage distinguish recall from prediction?",
+          "prefix": "",
+          "suffix": "\n",
+          "start": 0,
+          "end": 56,
+          "status": "done",
+          "answers": [
+            {
+              "ts": "2026-12-03T16:01:38.763Z",
+              "text": "Recall restates what I learned. Prediction checks whether the explanation works in a new case.",
+              "item": "01M8YA51SSF4CRQSW4RVNEBHEX"
+            }
+          ],
+          "card": true
+        }
+      },
+      {
+        "path": "/lib/items/2026/lecture-4-the-testing-effect-01M8R864XSDTHJQYJD5EQX10DX/annotations.iphone.jsonl",
+        "last": {
+          "id": "01M8R8656E70A8R0H08R0TDQ7T",
+          "rev": 4,
+          "item": "01M8R864XSDTHJQYJD5EQX10DX",
+          "ts": "2026-12-04T16:01:05.141Z",
+          "intent": "card",
+          "exact": "The gap only shows after a delay of a day or more.",
+          "prefix": "ut little of it lasts.\n\n[00:30] ",
+          "suffix": " So space your practice tests, a",
+          "start": 212,
+          "end": 262,
+          "note": "Day 3: Wait a day before comparing retrieval and rereading.",
+          "status": "open"
+        }
+      },
+      {
+        "path": "/lib/items/2026/pocket-field-guide-to-learning-01M8YA51SSF4CRQSW4RVNEBHEX/annotations.iphone.jsonl",
+        "last": {
+          "id": "01M8YA5SSPBR2JY0203N8DJ4NA",
+          "rev": 5,
+          "item": "01M8YA51SSF4CRQSW4RVNEBHEX",
+          "ts": "2026-12-05T16:03:17.311Z",
+          "intent": "card",
+          "exact": "or reward effort alone. A confident answer can still need a correction.\n\nPractice 20-01. Choose one detail from the observation and explain",
+          "prefix": "hat changed, not to count pages ",
+          "suffix": " why it matters. Compare a remem",
+          "start": 145252,
+          "end": 145391,
+          "note": "Day 2: Compare the prediction with what actually happened. Revise the explanation when the evidence disagrees. Day 4: A confident explanation still needs a test. Keep the contrary example.",
+          "status": "open"
+        }
+      }
+    ],
+    "sources": [
+      {
+        "path": "/lib/items/2026/how-does-the-passage-distinguish-recall-from-prediction-01M8YA6RE77J71B8347FP9G8B6/doc.md",
+        "front": "\nid: 01M8YA6RE77J71B8347FP9G8B6\ntype: snippet\ntitle: How does the passage distinguish recall from prediction?\ncaptured_at: 2026-12-03T16:01:10.087Z\ntext_sha256: d50a21a766b5b9ceaf0d4f958085a5cf7f78fea49c3c300aeaf308b0633d8a8b\nstatus: inbox\nskills: []\ntopics: []\n"
+      },
+      {
+        "path": "/lib/items/2026/lecture-4-the-testing-effect-01M8R864XSDTHJQYJD5EQX10DX/doc.md",
+        "front": "\nid: 01M8R864XSDTHJQYJD5EQX10DX\ntype: article\ntitle: Lecture 4 the testing effect\ncaptured_at: 2026-12-01T07:30:26.361Z\ntext_sha256: 2f50dc171710a13fe9ea13c54f299fdd1e0f6010de18f0e9730c86322a2c4d2e\nstatus: reading\nopened_at: 2026-12-05T16:00:00.478Z\nskills:\n  - learning\ntopics: []\n"
+      },
+      {
+        "path": "/lib/items/2026/pocket-field-guide-to-learning-01M8YA51SSF4CRQSW4RVNEBHEX/doc.md",
+        "front": "\nid: 01M8YA51SSF4CRQSW4RVNEBHEX\ntype: markdown\ntitle: Pocket Field Guide to Learning\ncaptured_at: 2026-12-03T16:00:14.137Z\ntext_sha256: 4701b9b7e62239c06f857ef111cde4da62251f509af9ac78e3203ebd5f52414d\nstatus: reading\nopened_at: 2026-12-05T16:00:01.023Z\nskills: []\ntopics: []\nquestion_matches:\n  - question: 01M8YA6RE9Z479H3KT8FB74NMJ\n"
+      }
+    ]
+  }
+}

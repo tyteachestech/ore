@@ -1,0 +1,548 @@
+{
+  "reviews": [
+    {
+      "ts": "2026-11-30T16:02:20.190Z",
+      "card": "01M8R7PY66H4TBDV9DA34Y339C",
+      "session": "01M8PK22AG6FA942ZD38JPBSA9",
+      "confidence": 1,
+      "rating": 1,
+      "elapsed_ms": 21773,
+      "state_before": {
+        "due": "2026-11-27T07:22:07.943Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 2,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-11-25T07:22:07.943Z"
+      },
+      "state_after": {
+        "due": "2026-12-01T16:02:20.190Z",
+        "stability": 0.68259825,
+        "difficulty": 7.39450274,
+        "elapsed_days": 5,
+        "scheduled_days": 1,
+        "reps": 2,
+        "lapses": 1,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-11-30T16:02:20.190Z"
+      }
+    },
+    {
+      "ts": "2026-12-01T16:01:11.849Z",
+      "card": "01M8PKAMBC6CPSQYSKKSDJ3CW2",
+      "session": "01M8S5BV7NVT64N4W4X4VMNQSG",
+      "confidence": 3,
+      "answer": "40",
+      "rating": 3,
+      "elapsed_ms": 49480,
+      "state_before": {
+        "due": "2026-12-01T16:01:11.849Z",
+        "stability": 0,
+        "difficulty": 0,
+        "elapsed_days": 0,
+        "scheduled_days": 0,
+        "reps": 0,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 0
+      },
+      "state_after": {
+        "due": "2026-12-04T16:01:11.849Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 3,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-01T16:01:11.849Z"
+      },
+      "finishing": true
+    },
+    {
+      "ts": "2026-12-02T16:00:50.657Z",
+      "card": "01M8S5KZJ1H3J6YQKENJH34CMR",
+      "session": "01M8VQQYDRMFZADAGJ7Z2TE20R",
+      "confidence": 3,
+      "answer": "Increasing stability slows forgetting. At the same elapsed time, a more stable memory has a higher chance of recall. In R(t)=exp(-t/S), increasing S makes the negative exponent closer to zero, so retention is higher.",
+      "ai_rating": 4,
+      "ai": {
+        "vendor": "codex",
+        "model": "gpt-6.2-sol",
+        "prompt_version": "grade@4"
+      },
+      "rating": 3,
+      "elapsed_ms": 48697,
+      "state_before": {
+        "due": "2026-12-02T16:00:50.657Z",
+        "stability": 0,
+        "difficulty": 0,
+        "elapsed_days": 0,
+        "scheduled_days": 0,
+        "reps": 0,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 0
+      },
+      "state_after": {
+        "due": "2026-12-05T16:00:50.657Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 3,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-02T16:00:50.657Z"
+      },
+      "finishing": true
+    },
+    {
+      "ts": "2026-12-02T16:02:16.131Z",
+      "card": "01M8S5MTWC9ABTQ6SZTDW3VTKV",
+      "session": "01M8VQW0WC0BDTF5JVY1N045ZN",
+      "confidence": 1,
+      "rating": 1,
+      "elapsed_ms": 668,
+      "state_before": {
+        "due": "2026-12-02T16:02:16.131Z",
+        "stability": 0,
+        "difficulty": 0,
+        "elapsed_days": 0,
+        "scheduled_days": 0,
+        "reps": 0,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 0
+      },
+      "state_after": {
+        "due": "2026-12-03T16:02:16.131Z",
+        "stability": 0.212,
+        "difficulty": 6.4133,
+        "elapsed_days": 0,
+        "scheduled_days": 1,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-02T16:02:16.131Z"
+      },
+      "finishing": true
+    },
+    {
+      "ts": "2026-12-02T16:02:18.329Z",
+      "card": "01M8S5MX7E47S049AMZSA5RFH5",
+      "session": "01M8VQW368RQZGY3T3K8DMSZG5",
+      "confidence": 1,
+      "rating": 1,
+      "elapsed_ms": 474,
+      "state_before": {
+        "due": "2026-12-02T16:02:18.329Z",
+        "stability": 0,
+        "difficulty": 0,
+        "elapsed_days": 0,
+        "scheduled_days": 0,
+        "reps": 0,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 0
+      },
+      "state_after": {
+        "due": "2026-12-03T16:02:18.329Z",
+        "stability": 0.212,
+        "difficulty": 6.4133,
+        "elapsed_days": 0,
+        "scheduled_days": 1,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-02T16:02:18.329Z"
+      },
+      "finishing": true
+    },
+    {
+      "ts": "2026-12-02T16:02:20.530Z",
+      "card": "01M8S5N7Z5GCQ7K3T1AP21Y95X",
+      "session": "01M8VQW5967GB6B4AGRT0QNGRC",
+      "confidence": 1,
+      "rating": 1,
+      "elapsed_ms": 419,
+      "state_before": {
+        "due": "2026-12-02T16:02:20.530Z",
+        "stability": 0,
+        "difficulty": 0,
+        "elapsed_days": 0,
+        "scheduled_days": 0,
+        "reps": 0,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 0
+      },
+      "state_after": {
+        "due": "2026-12-03T16:02:20.530Z",
+        "stability": 0.212,
+        "difficulty": 6.4133,
+        "elapsed_days": 0,
+        "scheduled_days": 1,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-02T16:02:20.530Z"
+      },
+      "finishing": true
+    },
+    {
+      "ts": "2026-12-02T16:02:23.031Z",
+      "card": "01M8S5NSS2HCPR1GWZNKWQ87Z3",
+      "session": "01M8VQW7VJD3R58EMM4SHASRKF",
+      "confidence": 1,
+      "rating": 1,
+      "elapsed_ms": 475,
+      "state_before": {
+        "due": "2026-12-02T16:02:23.031Z",
+        "stability": 0,
+        "difficulty": 0,
+        "elapsed_days": 0,
+        "scheduled_days": 0,
+        "reps": 0,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 0
+      },
+      "state_after": {
+        "due": "2026-12-03T16:02:23.031Z",
+        "stability": 0.212,
+        "difficulty": 6.4133,
+        "elapsed_days": 0,
+        "scheduled_days": 1,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-02T16:02:23.031Z"
+      },
+      "finishing": true
+    },
+    {
+      "ts": "2026-12-02T16:02:25.157Z",
+      "card": "01M8S5P0VW9HJRX5CVJ2BJ1DA0",
+      "session": "01M8VQW9XV6R5MTRY8N8XBMEBA",
+      "confidence": 1,
+      "rating": 1,
+      "elapsed_ms": 468,
+      "state_before": {
+        "due": "2026-12-02T16:02:25.157Z",
+        "stability": 0,
+        "difficulty": 0,
+        "elapsed_days": 0,
+        "scheduled_days": 0,
+        "reps": 0,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 0
+      },
+      "state_after": {
+        "due": "2026-12-03T16:02:25.157Z",
+        "stability": 0.212,
+        "difficulty": 6.4133,
+        "elapsed_days": 0,
+        "scheduled_days": 1,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-02T16:02:25.157Z"
+      },
+      "finishing": true
+    },
+    {
+      "ts": "2026-12-02T16:02:27.385Z",
+      "card": "01M8S5Q7PBACA8M6E8NV4S37C9",
+      "session": "01M8VQWC2A6CFHBRYBXCPK6JAN",
+      "confidence": 1,
+      "rating": 1,
+      "elapsed_ms": 326,
+      "state_before": {
+        "due": "2026-12-02T16:02:27.385Z",
+        "stability": 0,
+        "difficulty": 0,
+        "elapsed_days": 0,
+        "scheduled_days": 0,
+        "reps": 0,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 0
+      },
+      "state_after": {
+        "due": "2026-12-03T16:02:27.385Z",
+        "stability": 0.212,
+        "difficulty": 6.4133,
+        "elapsed_days": 0,
+        "scheduled_days": 1,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-02T16:02:27.385Z"
+      },
+      "finishing": true
+    },
+    {
+      "ts": "2026-12-02T16:02:30.043Z",
+      "card": "01M8S5KWN0YVA7CJ05AXM0X9AF",
+      "session": "01M8VQWEPAXR2RYE2AHR11NZBD",
+      "confidence": 1,
+      "rating": 1,
+      "elapsed_ms": 405,
+      "state_before": {
+        "due": "2026-12-02T16:02:30.043Z",
+        "stability": 0,
+        "difficulty": 0,
+        "elapsed_days": 0,
+        "scheduled_days": 0,
+        "reps": 0,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 0
+      },
+      "state_after": {
+        "due": "2026-12-03T16:02:30.043Z",
+        "stability": 0.212,
+        "difficulty": 6.4133,
+        "elapsed_days": 0,
+        "scheduled_days": 1,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-02T16:02:30.043Z"
+      },
+      "finishing": true
+    },
+    {
+      "ts": "2026-12-02T16:02:32.201Z",
+      "card": "01M8S5QW3VHCJE0KHQ908K0FG1",
+      "session": "01M8VQWGT3W58YMBJ26GJTWQ9C",
+      "confidence": 1,
+      "rating": 1,
+      "elapsed_ms": 399,
+      "state_before": {
+        "due": "2026-12-02T16:02:32.201Z",
+        "stability": 0,
+        "difficulty": 0,
+        "elapsed_days": 0,
+        "scheduled_days": 0,
+        "reps": 0,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 0
+      },
+      "state_after": {
+        "due": "2026-12-03T16:02:32.201Z",
+        "stability": 0.212,
+        "difficulty": 6.4133,
+        "elapsed_days": 0,
+        "scheduled_days": 1,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-02T16:02:32.201Z"
+      },
+      "finishing": true
+    }
+  ],
+  "sessions": [
+    {
+      "type": "end",
+      "id": "01M8PK22AG6FA942ZD38JPBSA9",
+      "ts": "2026-11-30T16:02:20.369Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M8S5BV7NVT64N4W4X4VMNQSG",
+      "ts": "2026-12-01T16:00:21.749Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8S5BV7NVT64N4W4X4VMNQSG",
+      "ts": "2026-12-01T16:01:12.041Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 0,
+      "cut": [],
+      "depth_days": 2,
+      "kept_skills": [
+        {
+          "skill": "",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "type": "start",
+      "id": "01M8VQQYDRMFZADAGJ7Z2TE20R",
+      "ts": "2026-12-02T16:00:01.464Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8VQQYDRMFZADAGJ7Z2TE20R",
+      "ts": "2026-12-02T16:00:50.841Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 0,
+      "cut": [],
+      "depth_days": 2,
+      "kept_skills": [
+        {
+          "skill": "",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "type": "start",
+      "id": "01M8VQSQ2DD4GT125Q7T6J6R7K",
+      "ts": "2026-12-02T16:00:59.469Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8VQSQ2DD4GT125Q7T6J6R7K",
+      "ts": "2026-12-02T16:01:47.633Z",
+      "reviews": 0,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M8VQW0WC0BDTF5JVY1N045ZN",
+      "ts": "2026-12-02T16:02:15.052Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8VQW0WC0BDTF5JVY1N045ZN",
+      "ts": "2026-12-02T16:02:16.232Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M8VQW368RQZGY3T3K8DMSZG5",
+      "ts": "2026-12-02T16:02:17.416Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8VQW368RQZGY3T3K8DMSZG5",
+      "ts": "2026-12-02T16:02:18.443Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M8VQW5967GB6B4AGRT0QNGRC",
+      "ts": "2026-12-02T16:02:19.558Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8VQW5967GB6B4AGRT0QNGRC",
+      "ts": "2026-12-02T16:02:20.662Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M8VQW7VJD3R58EMM4SHASRKF",
+      "ts": "2026-12-02T16:02:22.194Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8VQW7VJD3R58EMM4SHASRKF",
+      "ts": "2026-12-02T16:02:23.131Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M8VQW9XV6R5MTRY8N8XBMEBA",
+      "ts": "2026-12-02T16:02:24.315Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8VQW9XV6R5MTRY8N8XBMEBA",
+      "ts": "2026-12-02T16:02:25.265Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M8VQWC2A6CFHBRYBXCPK6JAN",
+      "ts": "2026-12-02T16:02:26.506Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8VQWC2A6CFHBRYBXCPK6JAN",
+      "ts": "2026-12-02T16:02:27.487Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M8VQWEPAXR2RYE2AHR11NZBD",
+      "ts": "2026-12-02T16:02:29.194Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8VQWEPAXR2RYE2AHR11NZBD",
+      "ts": "2026-12-02T16:02:30.144Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M8VQWGT3W58YMBJ26GJTWQ9C",
+      "ts": "2026-12-02T16:02:31.363Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8VQWGT3W58YMBJ26GJTWQ9C",
+      "ts": "2026-12-02T16:02:32.303Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M8VQXZA38A3KG8HYNHXV6RFG",
+      "ts": "2026-12-02T16:03:18.979Z"
+    }
+  ]
+}

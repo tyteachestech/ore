@@ -1,0 +1,482 @@
+{
+  "label": "d1",
+  "files": [
+    {
+      "p": ".git/COMMIT_EDITMSG",
+      "bytes": 34,
+      "hash": "c797cf4eef48"
+    },
+    {
+      "p": ".git/index",
+      "bytes": 6561,
+      "hash": "48e8a259984e"
+    },
+    {
+      "p": ".git/logs/HEAD",
+      "bytes": 493,
+      "hash": "8dab5aabc1c0"
+    },
+    {
+      "p": ".git/logs/refs/heads/master",
+      "bytes": 493,
+      "hash": "8dab5aabc1c0"
+    },
+    {
+      "p": ".git/objects/0e/ca314f3fdf9cf6d2d8231cddd286d4e0c6f590",
+      "bytes": 286,
+      "hash": "1869edcd6a94"
+    },
+    {
+      "p": ".git/objects/15/e352ef99c220db4a7162cada976ae0652e7dcc",
+      "bytes": 10438,
+      "hash": "aa3ef032a9cd"
+    },
+    {
+      "p": ".git/objects/17/9434f990d555eacbdc3815f1e1e28a012c7dc9",
+      "bytes": 228,
+      "hash": "4add682af19f"
+    },
+    {
+      "p": ".git/objects/1a/f18a43fa2c371ec2142c1ee0d379c5d66e6606",
+      "bytes": 270,
+      "hash": "5bdd3c6c1527"
+    },
+    {
+      "p": ".git/objects/1e/49a56edf67ae348f5a7e425004c75930703731",
+      "bytes": 801,
+      "hash": "4caa43dc45f8"
+    },
+    {
+      "p": ".git/objects/20/c93be9d0f657acadf8189af015474b27e138ae",
+      "bytes": 165,
+      "hash": "affd68e91800"
+    },
+    {
+      "p": ".git/objects/23/7767927faa0a77ec9698285d5a8d624074ec2d",
+      "bytes": 48,
+      "hash": "c6f28399b8c1"
+    },
+    {
+      "p": ".git/objects/25/479a9e56b1298c531becb7c6ffa661a16c40e2",
+      "bytes": 334,
+      "hash": "1646110b5aba"
+    },
+    {
+      "p": ".git/objects/26/56de950a47eacc83bd5a881a7a5b2664e2bc2c",
+      "bytes": 378,
+      "hash": "84c16b471b25"
+    },
+    {
+      "p": ".git/objects/29/99c70df51c5764f216f79f99ff3651f4585e7f",
+      "bytes": 255,
+      "hash": "7d53087cf7f9"
+    },
+    {
+      "p": ".git/objects/34/ff211b27785fc3e2630fb1aa07575aec2ec981",
+      "bytes": 92,
+      "hash": "1bee0cf80ee4"
+    },
+    {
+      "p": ".git/objects/36/f431531c9fa0da5c90c2768a656f8e375a4e72",
+      "bytes": 123,
+      "hash": "d5dc9a20f997"
+    },
+    {
+      "p": ".git/objects/39/b5d6e6120af972c7194e9a1866f35524f2ef18",
+      "bytes": 47,
+      "hash": "06fbd7f9c186"
+    },
+    {
+      "p": ".git/objects/41/d26941a39033d3773cb1360b32888823727b97",
+      "bytes": 300,
+      "hash": "0a1dd71d2bd8"
+    },
+    {
+      "p": ".git/objects/41/f4cd662a753cf4e1cdaee36f0e4665f3507f51",
+      "bytes": 80,
+      "hash": "562cab5800fb"
+    },
+    {
+      "p": ".git/objects/43/67754261d8ec714a12404981995def6cafbca1",
+      "bytes": 547,
+      "hash": "ebde6f843092"
+    },
+    {
+      "p": ".git/objects/44/da3402ff43c3a7db889366dc58f4759535849a",
+      "bytes": 131,
+      "hash": "a8c1c882d456"
+    },
+    {
+      "p": ".git/objects/46/d36309bb225488599918095c6fe01d510843a5",
+      "bytes": 168,
+      "hash": "cd63936ec857"
+    },
+    {
+      "p": ".git/objects/48/e00aa0032232033fe839e67ff1264addd7afc9",
+      "bytes": 358,
+      "hash": "d81161671ac1"
+    },
+    {
+      "p": ".git/objects/49/9ab2e5548a4fce7439faa59845eda7e140cd42",
+      "bytes": 173,
+      "hash": "07322277bd92"
+    },
+    {
+      "p": ".git/objects/4d/b66ece9191e97610dd008637da89db1655df39",
+      "bytes": 249,
+      "hash": "52cc1125b70b"
+    },
+    {
+      "p": ".git/objects/52/b41dd279e2a8894f80f5e7668f35d92eb19f54",
+      "bytes": 239,
+      "hash": "a3ddce99991f"
+    },
+    {
+      "p": ".git/objects/56/f5e60c6b5011c6eaf903a4b2a30b8e570c99ff",
+      "bytes": 670,
+      "hash": "bb8c5cbbced1"
+    },
+    {
+      "p": ".git/objects/5a/376225f21b721a3e01865ed2c1953aea96ecff",
+      "bytes": 36,
+      "hash": "f3e13193b234"
+    },
+    {
+      "p": ".git/objects/5c/0e0bf4b9302b48d2ac7f6a62b9988b477cbfc4",
+      "bytes": 1175,
+      "hash": "ea724c8d8269"
+    },
+    {
+      "p": ".git/objects/5e/9edf3c0b3b5d79d0ec844d1e747e42ce026dea",
+      "bytes": 584,
+      "hash": "939810373a45"
+    },
+    {
+      "p": ".git/objects/5f/e535faf02d34ee6b1e9764a7736f5a3a4de458",
+      "bytes": 162,
+      "hash": "b9e4043c9e96"
+    },
+    {
+      "p": ".git/objects/5f/f11b4e13ade863677c71f8a95e62c3a107eb70",
+      "bytes": 145,
+      "hash": "87716934c1e5"
+    },
+    {
+      "p": ".git/objects/65/73572710589c220ffba6314215135baccf8783",
+      "bytes": 280,
+      "hash": "40e736c52bb5"
+    },
+    {
+      "p": ".git/objects/65/7435fd7d64ff06c0ece695b97fd92d9a970b86",
+      "bytes": 192,
+      "hash": "46b9b6fb6936"
+    },
+    {
+      "p": ".git/objects/67/686072d453bf7c8ee4fec3c302fdb73d7d175f",
+      "bytes": 199,
+      "hash": "118532d1b4dc"
+    },
+    {
+      "p": ".git/objects/6f/c8c84bf5a2c9591a16f926f29318bf8ac40fed",
+      "bytes": 161,
+      "hash": "774304bcd0de"
+    },
+    {
+      "p": ".git/objects/7a/f29ce1b1a654a414ecad1a93d0fb60fe3944c7",
+      "bytes": 79,
+      "hash": "99ee73f32b08"
+    },
+    {
+      "p": ".git/objects/7c/185da3807b4cd02ee1e424c4bd927789667ab8",
+      "bytes": 396,
+      "hash": "103fb75cfe29"
+    },
+    {
+      "p": ".git/objects/82/c7b165698b058a3e4e13689e1b4840f64e52c3",
+      "bytes": 292,
+      "hash": "328a282e2f6b"
+    },
+    {
+      "p": ".git/objects/90/5059b6b846646254ddb13f9e33895070b40181",
+      "bytes": 939,
+      "hash": "f02a8a3108b7"
+    },
+    {
+      "p": ".git/objects/95/cc96c68119dc122cd6413e61167dffdd349ab3",
+      "bytes": 1198,
+      "hash": "885dc0c6e061"
+    },
+    {
+      "p": ".git/objects/96/2bbea9a9d23e41b8001a9cdd54cf1b53db5c75",
+      "bytes": 178,
+      "hash": "ec975979bf6d"
+    },
+    {
+      "p": ".git/objects/96/4a71c5d4b13ea1e781d8222d7d68a35ece3401",
+      "bytes": 307,
+      "hash": "8da0ea0794bf"
+    },
+    {
+      "p": ".git/objects/99/77cba92b56db6db43c9f198448cbedb899d5ca",
+      "bytes": 507,
+      "hash": "b21ab35a9c43"
+    },
+    {
+      "p": ".git/objects/9d/0bae47368dfc47cd533c4b8e69a56a5f7a3ca5",
+      "bytes": 286,
+      "hash": "1ba188e97c1c"
+    },
+    {
+      "p": ".git/objects/9e/dba5cbf249ca9dfb5392cec41354d942de9f20",
+      "bytes": 131,
+      "hash": "8fe1d16c89d9"
+    },
+    {
+      "p": ".git/objects/a4/7fe6253a00865be4f78dd23417a3c1b403e065",
+      "bytes": 124,
+      "hash": "6901d3adc626"
+    },
+    {
+      "p": ".git/objects/aa/cacf87b68733844edc7a6e97ddfeda7b4996ac",
+      "bytes": 250,
+      "hash": "887db8bf0168"
+    },
+    {
+      "p": ".git/objects/ab/a6499ed7a798cd87b5d0485b0c309fc590c8e7",
+      "bytes": 46,
+      "hash": "2a08009022a6"
+    },
+    {
+      "p": ".git/objects/c9/e0ba731b41834def856f97d463c2646762e4df",
+      "bytes": 82,
+      "hash": "ebd27f6709da"
+    },
+    {
+      "p": ".git/objects/ca/bfd0d5e8206252fc2d9ef3c30b561afd46f312",
+      "bytes": 120,
+      "hash": "0f3d4bf0d1dc"
+    },
+    {
+      "p": ".git/objects/d3/2f201c646f3214cd908825798f2856d7f0037b",
+      "bytes": 262,
+      "hash": "4c0ed320fe20"
+    },
+    {
+      "p": ".git/objects/d4/2d96337e3f025b39aaa8bfc45bda6c9f1ef877",
+      "bytes": 11283,
+      "hash": "1d000e6bbd86"
+    },
+    {
+      "p": ".git/objects/d7/70e31bc091d518e7a8a72697d5fc7ee9b6aa17",
+      "bytes": 333,
+      "hash": "28bf69c27ad3"
+    },
+    {
+      "p": ".git/objects/d9/c4d33e97e43f182bb66d20ae499482206842cd",
+      "bytes": 928,
+      "hash": "8aa00f750f0b"
+    },
+    {
+      "p": ".git/objects/dd/557f2ee8fb63246faf1cc3612b8c6891eab127",
+      "bytes": 166,
+      "hash": "a57a7d9577dc"
+    },
+    {
+      "p": ".git/objects/df/c77dce4a4a74349130fea22c7d95ec98b7119c",
+      "bytes": 36782,
+      "hash": "1d8631e92261"
+    },
+    {
+      "p": ".git/objects/e1/ff769be0866c9c290c3ce9b37b51c26f3101be",
+      "bytes": 271,
+      "hash": "9815a0c4478c"
+    },
+    {
+      "p": ".git/objects/e7/80b52cab7a3497efc2d32693152f595b100a6c",
+      "bytes": 180,
+      "hash": "acf9b33a2111"
+    },
+    {
+      "p": ".git/objects/f0/77fdb0d66d542aa3b6007a7840542c26faa292",
+      "bytes": 498,
+      "hash": "247d696d161a"
+    },
+    {
+      "p": ".git/objects/f0/94cc5a462fb63652c0e00db97a2d646f93e3d4",
+      "bytes": 285,
+      "hash": "3b68872fb6a0"
+    },
+    {
+      "p": ".git/objects/f2/97f5db484cc9654393537500f6b5ad19413abd",
+      "bytes": 53,
+      "hash": "199bbbb273b8"
+    },
+    {
+      "p": ".git/refs/heads/master",
+      "bytes": 41,
+      "hash": "2d2b198447bc"
+    },
+    {
+      "p": "cards/01M8R7V70N02DHJK1BK8VSRNBG.md",
+      "bytes": 460,
+      "hash": "0c62a19c3774"
+    },
+    {
+      "p": "chats/ask-01M8R7V70N02DHJK1BK8VSRNBG.json",
+      "bytes": 1571,
+      "hash": "21b8a7cc91b3"
+    },
+    {
+      "p": "feeds.yaml",
+      "bytes": 148,
+      "hash": "1a62c0a430c4"
+    },
+    {
+      "p": "items/2026/but-what-is-a-neural-network-deep-learning-chapter-1-01M8PKCVX65MH6CZDBGPAPMVX0/doc.md",
+      "bytes": 23540,
+      "hash": "68b372aed0de"
+    },
+    {
+      "p": "items/2026/but-what-is-a-neural-network-deep-learning-chapter-1-01M8PKCVX65MH6CZDBGPAPMVX0/source.vtt",
+      "bytes": 27333,
+      "hash": "b7c03fd6e3ab"
+    },
+    {
+      "p": "items/2026/but-what-is-a-neural-network-deep-learning-chapter-1-01M8PKCVX65MH6CZDBGPAPMVX0/thumbnail.jpg",
+      "bytes": 37443,
+      "hash": "86d2ddbfda29"
+    },
+    {
+      "p": "items/2026/the-testing-effect-why-retrieval-beats-rereading-01M8R7V5RBJM2XE1A8522K12HX/annotations.tys-mac.jsonl",
+      "bytes": 1327,
+      "hash": "6c9336c6bb5f"
+    },
+    {
+      "p": "items/2026/the-testing-effect-why-retrieval-beats-rereading-01M8R7V5RBJM2XE1A8522K12HX/doc.md",
+      "bytes": 2162,
+      "hash": "7aec1e25d454"
+    },
+    {
+      "p": "items/2026/the-testing-effect-why-retrieval-beats-rereading-01M8R7V5RBJM2XE1A8522K12HX/notes.md",
+      "bytes": 253,
+      "hash": "67fb69fa007c"
+    },
+    {
+      "p": "reviews/2026-11.tys-mac.jsonl",
+      "bytes": 4495,
+      "hash": "0235e3053601"
+    },
+    {
+      "p": "sessions/2026-11.tys-mac.jsonl",
+      "bytes": 282,
+      "hash": "41773333fced"
+    },
+    {
+      "p": "topics/neural-network-layers.md",
+      "bytes": 370,
+      "hash": "e9654b3c83fa"
+    },
+    {
+      "p": "topics/weights-biases-and-activations.md",
+      "bytes": 382,
+      "hash": "b28538947408"
+    }
+  ],
+  "reviews": [
+    {
+      "ts": "2026-11-30T16:01:46.412Z",
+      "card": "01M8R7V70MJ70YRBCGBHM9MWSF",
+      "session": "01M8PK046VJVHTNXWNSV1K8JCN",
+      "confidence": 1,
+      "rating": 3,
+      "elapsed_ms": 51465,
+      "state_before": {
+        "due": "2026-11-27T07:24:28.054Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 2,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-11-25T07:24:28.054Z"
+      },
+      "state_after": {
+        "due": "2026-12-13T16:01:46.412Z",
+        "stability": 18.1678499,
+        "difficulty": 2.11121424,
+        "elapsed_days": 5,
+        "scheduled_days": 13,
+        "reps": 2,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-11-30T16:01:46.412Z"
+      }
+    },
+    {
+      "ts": "2026-11-30T16:04:21.188Z",
+      "card": "01M8R7V70N02DHJK1BK8VSRNBG",
+      "session": "01M8PK046VJVHTNXWNSV1K8JCN",
+      "confidence": 2,
+      "answer": "Rereading makes the words familiar, which feels like knowing them. Recalling without looking tests whether I can retrieve the idea.",
+      "ai_rating": 4,
+      "ai": {
+        "vendor": "codex",
+        "model": "gpt-6.2-sol",
+        "prompt_version": "grade@4"
+      },
+      "rating": 3,
+      "elapsed_ms": 148602,
+      "state_before": {
+        "due": "2026-11-26T07:24:28.056Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 2,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-11-24T07:24:28.056Z"
+      },
+      "state_after": {
+        "due": "2026-12-15T16:04:21.188Z",
+        "stability": 19.89210157,
+        "difficulty": 2.11121424,
+        "elapsed_days": 6,
+        "scheduled_days": 15,
+        "reps": 2,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-11-30T16:04:21.188Z"
+      }
+    }
+  ],
+  "sessions": [
+    {
+      "type": "start",
+      "id": "01M8PK046VJVHTNXWNSV1K8JCN",
+      "ts": "2026-11-30T16:00:54.491Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8PK046VJVHTNXWNSV1K8JCN",
+      "ts": "2026-11-30T16:04:21.535Z",
+      "reviews": 2,
+      "kept": 2,
+      "rescued": 2,
+      "cut": [],
+      "depth_days": 33,
+      "longest_days": 6,
+      "kept_skills": [
+        {
+          "skill": "learning",
+          "n": 2
+        }
+      ]
+    }
+  ]
+}

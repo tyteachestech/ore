@@ -1,0 +1,72 @@
+{
+  "titles": {
+    "long": "Learning recall across languages and representations Learning recall across languages and representations Learning recall across languages and representations Learning recall across languages and representations Learning recall across languages and representations Learning recall across languages an",
+    "emoji": "🧠📚👩🏽‍🔬 Learning 🧪🔁",
+    "arabic": "التعلم بالتذكر — Retrieval 2026",
+    "hebrew": "למידה וזיכרון — Recall 2026",
+    "chinese": "学习与记忆：主动回忆比反复阅读更有效",
+    "japanese": "学習と記憶：思い出す練習の仕組み"
+  },
+  "files": [
+    {
+      "name": "arabic.md",
+      "bytes": 682,
+      "words": 84
+    },
+    {
+      "name": "big.md",
+      "bytes": 3203841,
+      "words": 400000
+    },
+    {
+      "name": "chinese.md",
+      "bytes": 386,
+      "words": 8
+    },
+    {
+      "name": "code.md",
+      "bytes": 25061,
+      "words": 4027
+    },
+    {
+      "name": "emoji.md",
+      "bytes": 428,
+      "words": 61
+    },
+    {
+      "name": "empty.md",
+      "bytes": 0,
+      "words": 0
+    },
+    {
+      "name": "hebrew.md",
+      "bytes": 639,
+      "words": 82
+    },
+    {
+      "name": "japanese.md",
+      "bytes": 434,
+      "words": 8
+    },
+    {
+      "name": "long.md",
+      "bytes": 647,
+      "words": 89
+    },
+    {
+      "name": "math.md",
+      "bytes": 777,
+      "words": 48
+    },
+    {
+      "name": "table.md",
+      "bytes": 1141,
+      "words": 115
+    },
+    {
+      "name": "wordless.md",
+      "bytes": 31,
+      "words": 7
+    }
+  ]
+}

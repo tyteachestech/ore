@@ -1,0 +1,47 @@
+[
+  {
+    "path": "#snapshot",
+    "bytes": 0
+  },
+  {
+    "path": "#snapshot-files",
+    "bytes": 0
+  },
+  {
+    "path": "/lib/items/2026/how-does-the-passage-distinguish-recall-from-prediction-01M8YA6RE77J71B8347FP9G8B6/annotations.iphone.jsonl",
+    "bytes": 718,
+    "text": "{\"id\":\"01M8YA6RE9Z479H3KT8FB74NMJ\",\"rev\":1,\"item\":\"01M8YA6RE77J71B8347FP9G8B6\",\"ts\":\"2026-12-03T16:01:10.089Z\",\"intent\":\"question\",\"exact\":\"How does the passage distinguish recall from prediction?\",\"prefix\":\"\",\"suffix\":\"\\n\",\"start\":0,\"end\":56,\"status\":\"open\"}\n{\"id\":\"01M8YA6RE9Z479H3KT8FB74NMJ\",\"rev\":2,\"item\":\"01M8YA6RE77J71B8347FP9G8B6\",\"ts\":\"2026-12-03T16:01:38.763Z\",\"intent\":\"question\",\"exact\":\"How does the passage distinguish recall from prediction?\",\"prefix\":\"\",\"suffix\":\"\\n\",\"start\":0,\"end\":56,\"status\":\"done\",\"answers\":[{\"ts\":\"2026-12-03T16:01:38.763Z\",\"text\":\"Recall restates what I learned. Prediction checks whether the explanation works in a new case.\",\"item\":\"01M8YA51SSF4CRQSW4RVNEBHEX\"}],\"card\":true}\n"
+  },
+  {
+    "path": "/lib/items/2026/how-does-the-passage-distinguish-recall-from-prediction-01M8YA6RE77J71B8347FP9G8B6/doc.md",
+    "bytes": 326,
+    "front": "\nid: 01M8YA6RE77J71B8347FP9G8B6\ntype: snippet\ntitle: How does the passage distinguish recall from prediction?\ncaptured_at: 2026-12-03T16:01:10.087Z\ntext_sha256: d50a21a766b5b9ceaf0d4f958085a5cf7f78fea49c3c300aeaf308b0633d8a8b\nstatus: inbox\nskills: []\ntopics: []\n",
+    "last": "3c300aeaf308b0633d8a8b\nstatus: inbox\nskills: []\ntopics: []\n---\nHow does the passage distinguish recall from prediction?\n"
+  },
+  {
+    "path": "/lib/items/2026/lecture-4-the-testing-effect-01M8R864XSDTHJQYJD5EQX10DX/annotations.iphone.jsonl",
+    "bytes": 1024,
+    "text": "{\"id\":\"01M8R8656E70A8R0H08R0TDQ7T\",\"rev\":2,\"item\":\"01M8R864XSDTHJQYJD5EQX10DX\",\"ts\":\"2026-12-04T16:00:54.644Z\",\"intent\":\"question\",\"exact\":\"The gap only shows after a delay of a day or more.\",\"prefix\":\"ut little of it lasts.\\n\\n[00:30] \",\"suffix\":\" So space your practice tests, a\",\"start\":212,\"end\":262,\"status\":\"open\"}\n{\"id\":\"01M8R8656E70A8R0H08R0TDQ7T\",\"rev\":3,\"item\":\"01M8R864XSDTHJQYJD5EQX10DX\",\"ts\":\"2026-12-04T16:01:05.125Z\",\"intent\":\"card\",\"exact\":\"The gap only shows after a delay of a day or more.\",\"prefix\":\"ut little of it lasts.\\n\\n[00:30] \",\"suffix\":\" So space your practice tests, a\",\"start\":212,\"end\":262,\"status\":\"open\"}\n{\"id\":\"01M8R8656E70A8R0H08R0TDQ7T\",\"rev\":4,\"item\":\"01M8R864XSDTHJQYJD5EQX10DX\",\"ts\":\"2026-12-04T16:01:05.141Z\",\"intent\":\"card\",\"exact\":\"The gap only shows after a delay of a day or more.\",\"prefix\":\"ut little of it lasts.\\n\\n[00:30] \",\"suffix\":\" So space your practice tests, a\",\"start\":212,\"end\":262,\"note\":\"Day 3: Wait a day before comparing retrieval and rereading.\",\"status\":\"open\"}\n"
+  },
+  {
+    "path": "/lib/items/2026/lecture-4-the-testing-effect-01M8R864XSDTHJQYJD5EQX10DX/doc.md",
+    "bytes": 674,
+    "front": "\nid: 01M8R864XSDTHJQYJD5EQX10DX\ntype: article\ntitle: Lecture 4 the testing effect\ncaptured_at: 2026-12-01T07:30:26.361Z\ntext_sha256: 2f50dc171710a13fe9ea13c54f299fdd1e0f6010de18f0e9730c86322a2c4d2e\nstatus: reading\nopened_at: 2026-12-05T16:00:00.478Z\nskills:\n  - learning\ntopics: []\n",
+    "last": " space your practice tests, and check each answer right away. That's the whole lecture: retrieve, wait, retrieve again.\n"
+  },
+  {
+    "path": "/lib/items/2026/pocket-field-guide-to-learning-01M8YA51SSF4CRQSW4RVNEBHEX/annotations.iphone.jsonl",
+    "bytes": 2549,
+    "text": "{\"id\":\"01M8YA5SSPBR2JY0203N8DJ4NA\",\"rev\":1,\"item\":\"01M8YA51SSF4CRQSW4RVNEBHEX\",\"ts\":\"2026-12-03T16:00:38.710Z\",\"intent\":\"keep\",\"exact\":\"or reward effort alone. A confident answer can still need a correction.\\n\\nPractice 20-01. Choose one detail from the observation and explain\",\"prefix\":\"hat changed, not to count pages \",\"suffix\":\" why it matters. Compare a remem\",\"start\":145252,\"end\":145391,\"status\":\"open\"}\n{\"id\":\"01M8YA5SSPBR2JY0203N8DJ4NA\",\"rev\":2,\"item\":\"01M8YA51SSF4CRQSW4RVNEBHEX\",\"ts\":\"2026-12-03T16:00:38.756Z\",\"intent\":\"card\",\"exact\":\"or reward effort alone. A confident answer can still need a correction.\\n\\nPractice 20-01. Choose one detail from the observation and explain\",\"prefix\":\"hat changed, not to count pages \",\"suffix\":\" why it matters. Compare a remem\",\"start\":145252,\"end\":145391,\"status\":\"open\"}\n{\"id\":\"01M8YA5SSPBR2JY0203N8DJ4NA\",\"rev\":3,\"item\":\"01M8YA51SSF4CRQSW4RVNEBHEX\",\"ts\":\"2026-12-03T16:00:38.872Z\",\"intent\":\"card\",\"exact\":\"or reward effort alone. A confident answer can still need a correction.\\n\\nPractice 20-01. Choose one detail from the observation and explain\",\"prefix\":\"hat changed, not to count pages \",\"suffix\":\" why it matters. Compare a remem\",\"start\":145252,\"end\":145391,\"note\":\"Day 2: Compare the prediction with what actually happened. Revise the explanation when the evidence disagrees.\",\"status\":\"open\"}\n{\"id\":\"01M8YA5SSPBR2JY0203N8DJ4NA\",\"rev\":4,\"item\":\"01M8YA51SSF4CRQSW4RVNEBHEX\",\"ts\":\"2026-12-05T16:01:45.076Z\",\"intent\":\"card\",\"exact\":\"or reward effort alone. A confident answer can still need a correction.\\n\\nPractice 20-01. Choose one detail from the observation and explain\",\"prefix\":\"hat changed, not to count pages \",\"suffix\":\" why it matters. Compare a remem\",\"start\":145252,\"end\":145391,\"note\":\"Day 2: Compare the prediction with what actually happened. Revise the explanation when the evidence disagrees. Day 4: A confident explanation still needs a test.\",\"status\":\"open\"}\n{\"id\":\"01M8YA5SSPBR2JY0203N8DJ4NA\",\"rev\":5,\"item\":\"01M8YA51SSF4CRQSW4RVNEBHEX\",\"ts\":\"2026-12-05T16:03:17.311Z\",\"intent\":\"card\",\"exact\":\"or reward effort alone. A confident answer can still need a correction.\\n\\nPractice 20-01. Choose one detail from the observation and explain\",\"prefix\":\"hat changed, not to count pages \",\"suffix\":\" why it matters. Compare a remem\",\"start\":145252,\"end\":145391,\"note\":\"Day 2: Compare the prediction with what actually happened. Revise the explanation when the evidence disagrees. Day 4: A confident explanation still needs a test. Keep the contrary example.\",\"status\":\"open\"}\n"
+  },
+  {
+    "path": "/lib/items/2026/pocket-field-guide-to-learning-01M8YA51SSF4CRQSW4RVNEBHEX/doc.md",
+    "bytes": 183367,
+    "front": "\nid: 01M8YA51SSF4CRQSW4RVNEBHEX\ntype: markdown\ntitle: Pocket Field Guide to Learning\ncaptured_at: 2026-12-03T16:00:14.137Z\ntext_sha256: 4701b9b7e62239c06f857ef111cde4da62251f509af9ac78e3203ebd5f52414d\nstatus: reading\nopened_at: 2026-12-05T16:00:01.023Z\nskills: []\ntopics: []\nquestion_matches:\n  - question: 01M8YA6RE9Z479H3KT8FB74NMJ\n",
+    "last": "tion and a correct prediction are different kinds of evidence. Check both before deciding that the principle transfers.\n"
+  },
+  {
+    "path": "/lib/items/2026/pocket-field-guide-to-learning-01M8YA51SSF4CRQSW4RVNEBHEX/source.md",
+    "bytes": 183026
+  }
+]
