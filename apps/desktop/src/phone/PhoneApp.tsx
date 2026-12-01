@@ -427,7 +427,7 @@ function SkillNote({ skill, notify, targets, onOpen }: { skill: string; notify: 
   }, [loaded, skill]);
   return (
     <div className="phone-page phone-note" ref={page} onScroll={(e) => restoring.current || skillNoteAt.set(skill, e.currentTarget.scrollTop)}>
-      <NoteBody notes={notes} editorRef={editor} targets={targets} onOpen={onOpen} label="Skill note" placeholder="What you know so far. Type / for blocks." />
+      <NoteBody notes={notes} editorRef={editor} targets={targets} onOpen={onOpen} folds={`skill:${skill}`} label="Skill note" placeholder="What you know so far. Type / for blocks." />
       {/* The notes that link to this one (D39), as under the Mac's skill note and the phone's source notes. */}
       <LinkedFrom target={ref} onOpen={onOpen} />
     </div>

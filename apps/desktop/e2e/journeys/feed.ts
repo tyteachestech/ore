@@ -292,6 +292,33 @@ journey("feed: Delete on a fresh selection in a post leaves it not saved, and le
   }
 });
 
+journey("feed: the highlight that kept a post, closed with Esc, opened again and removed, leaves the post not saved (F-new-feed-unkeep)", async (page) => {
+  const feed = noteFeed();
+  try {
+    await ore("feed", "follow", feed.url);
+    await page.getByRole("button", { name: "Feed", exact: true }).click();
+    await page.locator(".row.post").filter({ hasText: feed.title }).click();
+    await page.getByText("Not saved", { exact: true }).waitFor();
+    await select(page, "Compare your prediction with the evidence");
+    await until("the selection keeps the post", async () => !(await page.getByText("Not saved", { exact: true }).count()));
+    await page.keyboard.press("Escape");
+    await page.getByRole("dialog", { name: "Highlight" }).waitFor({ state: "detached" });
+    // Selected again, the same words open the highlight they already are; Delete takes it away.
+    await select(page, "Compare your prediction with the evidence");
+    await page.getByRole("dialog", { name: "Highlight" }).waitFor();
+    await page.keyboard.press("Backspace");
+    await until("with nothing of his left in it, the post is not saved again", async () => !!(await page.getByText("Not saved", { exact: true }).count()), 6000);
+    await page.getByRole("button", { name: "Show sidebar" }).click();
+    await page.getByRole("button", { name: /^All sources/ }).click();
+    await until("leaving drops it", async () => !((await ore("ls")) as { title: string }[]).some((i) => i.title === feed.title));
+  } finally {
+    const id = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === feed.title)?.id;
+    if (id) await ore("archive", id).catch(() => {});
+    await ore("feed", "unfollow", feed.url).catch(() => {});
+    feed.server.stop();
+  }
+});
+
 journey("feed: Keep as source saves a post with no highlight or note, Undo lets it go unsaved again, and kept it stays after he leaves (D107 as amended)", async (page) => {
   const feed = noteFeed();
   const listed = async () => ((await ore("ls")) as { title: string }[]).some((i) => i.title === feed.title);

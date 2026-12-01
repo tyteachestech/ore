@@ -2644,10 +2644,22 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
 
   const setNoteOf = hl.setNote;
 
+  /** The highlight that kept a Feed post (D107), still a plain one with no note: taken away, the post is not saved
+   *  again, unless something else of his is in it, which the library checks (real-use round 10). Every way of
+   *  removing it asks, not only Delete on the popup it was made in: opened again, or removed on the iPhone, it left
+   *  an empty source in his library (real-use round 15). */
+  const keptOnly = (id: string) => !!keptBy.current && sameId(keptBy.current, id) && annOf(id)?.intent === "keep" && !annOf(id)?.note && !(popup?.id === id && popup.note.trim());
+  const letGo = async () => {
+    keptBy.current = null;
+    const r = await ore<{ preview: boolean }>("feed", "unkeep", p.id).catch(() => null);
+    if (r?.preview) (setDoc((cur) => cur && { ...cur, preview: new Date().toISOString() }), p.onChanged());
+  };
+
   /** `undoable` false: a selection made only to point (Start from here) goes quietly. */
   async function remove(undoable = true) {
     if (!popup) return;
     const id = popup.id;
+    const only = keptOnly(id);
     unsavedNotes.delete(id); // what he typed goes with the highlight
     closePopup(false);
     let rid: string;
@@ -2656,13 +2668,17 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     } catch {
       return; // creating it failed; already cleaned up
     }
-    await hl.remove(rid, undoable);
+    // The one that kept a post goes quietly: an Undo would put a highlight on a post that is no longer kept.
+    await hl.remove(rid, undoable && !only);
+    if (only) await letGo();
   }
 
   /** Removes a saved highlight from outside its popup (the Collected tab's menu); Undo brings it back. */
   async function removeSaved(id: string) {
+    const only = keptOnly(id);
     if (popup?.id === id) closePopup(false);
-    await hl.remove(id);
+    await hl.remove(id, !only);
+    if (only) await letGo();
   }
 
   /** A highlight's menu in the Collected tab: its type, copy, remove, as in its popup. */
@@ -3088,17 +3104,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           noteRef.current?.focus();
         } else if (is(e, "remove")) {
           e.preventDefault();
-          const id = popup?.id;
-          // The selection that kept a Feed post, removed before he did anything with it: the post is not saved
-          // again (D107), unless he has put something else of his in it since, which the library checks (real-use
-          // round 10). It goes quietly: an Undo would put a highlight on a post that is no longer kept.
-          if (id && keptBy.current && sameId(keptBy.current, id) && sameId(fresh.current, id) && !popup.note.trim() && annOf(id)?.intent === "keep") {
-            void remove(false).then(async () => {
-              keptBy.current = null;
-              const r = await ore<{ preview: boolean }>("feed", "unkeep", p.id).catch(() => null);
-              if (r?.preview) (setDoc((cur) => cur && { ...cur, preview: new Date().toISOString() }), p.onChanged());
-            });
-          } else void remove();
+          void remove();
         } else if (is(e, "cut-text") && canCut) {
           e.preventDefault();
           void cutOut();
@@ -3603,7 +3609,15 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     touchRange.current = null;
     setTouchSel(false);
     if (!r || r.collapsed) return;
-    createHighlight(snapRange(r), intent);
+    // Inside a highlight he already made, that one opens with its note, as on the Mac (it made a second, empty one
+    // inside the first: real-use round 15). A kind he tapped is given to it; plain Highlight leaves its kind.
+    const inside = holderOf(r);
+    if (inside) {
+      const ann = annsRef.current.find((a) => a.id === inside[0]);
+      fresh.current = null;
+      openPopup(inside[0], inside[1], ann?.note ?? "");
+      if (intent !== "keep" && ann?.intent !== intent) void setIntentOf(inside[0], intent);
+    } else createHighlight(snapRange(r), intent);
     window.getSelection()?.removeAllRanges();
   };
 
