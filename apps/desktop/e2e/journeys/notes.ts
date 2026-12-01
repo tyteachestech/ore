@@ -814,7 +814,8 @@ journey("note format bar: select words, highlight them blue from the bar, and it
   await page.locator(".sel-bar button[aria-label=Colour]").click();
   await page.getByRole("button", { name: "Highlight: Blue" }).click();
   const marked = () => page.locator('.note-editor mark[data-color="blue"]', { hasText: "learning event" }).isVisible();
-  await until("the words are highlighted", marked);
+  // Once failed on CI in WebKit with only "learning " selected: say what was selected and marked (F943).
+  await until("the words are highlighted", marked).catch(async () => { throw new Error(`no blue mark on "learning event": selected “${await page.evaluate(() => String(getSelection()))}”, marks ${JSON.stringify(await page.locator(".note-editor mark").evaluateAll((ms) => ms.map((m) => `${m.getAttribute("data-color")}:${m.textContent}`)))}`); });
   await page.waitForTimeout(600); // the note saves after a pause
   await page.reload();
   await openSource(page, TESTING);
@@ -1076,7 +1077,8 @@ journey("diagram: S styles at the pointer, keys stay on the canvas, Space never 
     await page.mouse.move(c.x + 640, c.y + 420);
     await page.keyboard.press("s");
     const quick = page.locator(".draw-quick");
-    await quick.waitFor();
+    // Once failed on CI in WebKit with the box picked and no picker: say where the keys were (F943).
+    await quick.waitFor().catch(async () => { throw new Error(`S opened no picker; the keys were on ${await page.evaluate(() => { const a = document.activeElement; return a ? `${a.tagName.toLowerCase()}.${[...a.classList].join(".")}` : "nothing"; })}`); });
     const qb = (await quick.boundingBox())!;
     if (Math.hypot(qb.x - (c.x + 640), qb.y + qb.height - (c.y + 420)) > 60) throw new Error(`the picker opened at ${qb.x},${qb.y}, not by the pointer`);
     await page.keyboard.press("2");
