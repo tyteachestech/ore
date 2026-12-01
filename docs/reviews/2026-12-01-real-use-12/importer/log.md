@@ -1,0 +1,34 @@
+- Day 1 | 6 Read | Added DNS article in 921 ms; Adding and Cancel visible at the 120 ms sample.
+- Day 1 | 6 Read | Finish shows Reading your recall against the source; prequestions still Writing… after several minutes of reading/navigation (not a clean timed interval). I can continue without waiting.
+- Day 1 | 5 Close | Both sources saved done on Dec 1; source finished says New exercises tomorrow while no exercise files exist yet. Recheck tomorrow before classifying.
+- Day 2 | 2 Open | Day 2 Home says All caught up despite both Day 1 Finish screens promising exercises tomorrow; no card files yet. AI setup still unverified.
+- Day 2 | 6 Read | Paper 2437 ms, slides 938 ms, scan 1433 ms to Add closure/reader visible; each shows Adding feedback. All three read, Key point saved, Finish completed. Paper table and symbol bullets now intact.
+- Day 3 | 6 Add | Forced full-disk Add failed in 795 ms with plain recovery text; complete draft remained.
+- Day 3 | 6 Read | Duplicate DNS article reopened existing Done source (422 ms to sheet close, Opening shown). Reimport completed with no observed content change/error; saved key point and recall retained (not a timed toast assertion).
+- Day 3 | 6 Read | EPUB, image and dropped Markdown read and finished; table/image/poem structure, OCR text, author/date/code retained. Drop to usable reader 796 ms.
+- Day 4 | 3 Review | Explain feedback still pending after 93676 ms; Checking shown throughout. I self-rated Good to continue.
+- Day 4 | 6 Read | YouTube import closed Add after 4443 ms; transcript, chapters, TEDx author/date retained. Native player unavailable in this bridge (player_port null), so playback skipped; useful Open on YouTube next step shown.
+- Day 4 | 6 Add | Playlist takes 34647 ms with Reading the course and Cancel; ten lessons saved, Show offered.
+- Day 4 | 6 Read | Course lesson 1 finished; Next lesson opens Lesson 2 of 10 directly.
+- Day 5 | 6 Add | Cancel on delayed MP3 result was too late: import had saved before the 700 ms cancellation. It opened the complete source after the artificial delay; no partial source. Need a genuinely running import for cancellation check.
+- Day 5 | 6 Read | Day 5 Home resumes course at lesson 2; Finish Next lesson reaches lesson 3. MP3 retained tagged title/author and two timed chapters; Play/Pause respond.
+- Day 5 | 6 Add | Slow Markdown import used a 2500 ms reply delay; Adding and Cancel stayed visible; inline/display math, prices and shell code survived.
+- Day 6 | 6 Add | Podcast cancelled twice before completion; first Cancel answered in 42 ms at import +172 ms. Both leave no episode source and preserve the URL.
+- Day 6 | 6 Read | Podcast retry 13512 ms; full 9:23 audio/timed transcript arrived, May 5 2016 date retained. Known speaker-attribution limitation remains.
+- Day 6 | 6 Read | Searching the question-shaped DNS title and pressing Return promptly opened Ask your library instead of the saved source; I switched to All sources. Selector-driven timing, not yet a confirmed search finding.
+- Day 6 | 3 Review | DNS review returned to source with toast: This source has no exercises yet. Mark Key points in it and Finish it. Source is already Done with a Key point; its saved enrichment error says Codex timed out. No retry is offered after restart.
+- Day 6 | 3 Review | Second source Retrieval notebook after reload has identical no-exercises advice, no retry, despite Done and saved Key point; natural Codex timeout is on disk. Confirmed 2/2 sources.
+- Day 6 | 6 Read | Skimmed course lesson 3, Finish completed; Next lesson opens 4. Full video playback unavailable.
+- Day 6 | 6 Read | Skimmed course lesson 4, Finish completed; Next lesson opens 5. Full video playback unavailable.
+- Day 6 | 6 Read | Skimmed course lesson 5, Finish completed; Next lesson opens 6. Full video playback unavailable.
+- Day 6 | 6 Add | Table/formula PDF took 2440 ms to Add closure; initial plain reading was later replaced by the table and formulas. Day 7 reopened view confirms the richer content.
+- Day 7 | 3 Review | Second real Explain check still pending at 68003 ms; chose Good myself to continue.
+- Day 7 | 6 Read | Skimmed course lesson 6, Finish completed; Next lesson opens 7. Full video playback unavailable.
+- Day 7 | 6 Read | Skimmed course lesson 7, Finish completed; Next lesson opens 8. Full video playback unavailable.
+- Day 7 | 6 Read | Skimmed course lesson 8, Finish completed; Next lesson opens 9. Full video playback unavailable.
+- Day 7 | 6 Read | Skimmed course lesson 9, Finish completed; Next lesson opens 10. Full video playback unavailable.
+- Day 7 | 6 Read | Skimmed course lesson 10, Finish completed; course finished. Full video playback unavailable.
+- Day 7 | 6 Read | All ten course lessons saved Done in order; Done tab groups the completed course after reload. Notebook and saved HTML also read, Key point saved and Finished.
+- Day 7 | 3 Review | Reconfirmed notebook failure after waiting for its body to load; same advice and no retry. Day 7 screenshot replaces the earlier Opening-transition capture.
+- Day 7 | 6 Read | Saved HTML and notebook additions took 924 and 930 ms to Add closure; local image, math, code and dataframe values retained.
+- Day 7 | 5 Close | Saved review time is 94371 ms (Home 1 of 10 min); Day 4 141694 ms (2 min), Day 6 218 ms (<1 min). AI waits are part of recorded exercise time.

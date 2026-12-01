@@ -1,0 +1,5 @@
+for(let i=1;i<2;i++){
+ await p.locator('.ProseMirror:visible').waitFor();
+ const c=p.locator('.ProseMirror:visible td').nth(i*2);await p.tap('.ProseMirror:visible td >> nth='+(i*2));await c.evaluate(el=>{const n=el.querySelector('p').firstChild;const r=document.createRange();r.setStart(n,7);r.setEnd(n,12);const s=getSelection();s.removeAllRanges();s.addRange(r);document.dispatchEvent(new Event('selectionchange'))});await p.waitForTimeout(50);console.log('selection',await p.evaluate(()=>getSelection().toString()));await shot('phone-d2-table-before-'+i);await time('Phone D2 rich paste selected text '+i,()=>paste('<p><b>Check gaps</b></p><p><i>Explain again</i></p>','Check gaps\nExplain again'));await p.waitForTimeout(1400);const rows=await p.locator('.ProseMirror:visible tr').allTextContents();console.log(rows);fs.appendFileSync('codex-out/regress5/table-results.jsonl',JSON.stringify({device:'iPhone',i,rows})+'\n');await shot('phone-d2-table-after-'+i);log('- Phone Day 2 / Read-notes: select one word in a cell, rich paragraph paste overwrites its unselected neighbor, '+(i+1)+'/2; same F1119 gap as Mac.');
+}
+await phoneAudit('phone-d2-audit');

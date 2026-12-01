@@ -1,0 +1,130 @@
+[
+  {
+    "merged": [
+      {
+        "id": "Z0FbX1SU50a5ruhixhDZ",
+        "x": 40,
+        "y": 20,
+        "w": 160,
+        "h": 64
+      },
+      {
+        "id": "ce7DIP4gr1961iMyxhsD",
+        "x": 270,
+        "y": 0,
+        "w": 160,
+        "h": 64
+      }
+    ],
+    "undone": [
+      {
+        "id": "Z0FbX1SU50a5ruhixhDZ",
+        "x": 40,
+        "y": 20,
+        "w": 160,
+        "h": 64
+      },
+      {
+        "id": "ce7DIP4gr1961iMyxhsD",
+        "x": 270,
+        "y": 0,
+        "w": 160,
+        "h": 64
+      },
+      {
+        "id": "EmKn8bCqLZgTmBaX09jf",
+        "x": 540,
+        "y": 0,
+        "w": 160,
+        "h": 64
+      }
+    ],
+    "undoBoth": [
+      {
+        "id": "Z0FbX1SU50a5ruhixhDZ",
+        "x": 40,
+        "y": 0,
+        "w": 160,
+        "h": 64
+      },
+      {
+        "id": "ce7DIP4gr1961iMyxhsD",
+        "x": 270,
+        "y": 0,
+        "w": 160,
+        "h": 64
+      },
+      {
+        "id": "EmKn8bCqLZgTmBaX09jf",
+        "x": 540,
+        "y": 0,
+        "w": 160,
+        "h": 64
+      }
+    ]
+  },
+  {
+    "merged": [
+      {
+        "id": "Z0FbX1SU50a5ruhixhDZ",
+        "x": 40,
+        "y": 20,
+        "w": 160,
+        "h": 64
+      },
+      {
+        "id": "ce7DIP4gr1961iMyxhsD",
+        "x": 270,
+        "y": 0,
+        "w": 160,
+        "h": 64
+      }
+    ],
+    "undone": [
+      {
+        "id": "Z0FbX1SU50a5ruhixhDZ",
+        "x": 40,
+        "y": 20,
+        "w": 160,
+        "h": 64
+      },
+      {
+        "id": "ce7DIP4gr1961iMyxhsD",
+        "x": 270,
+        "y": 0,
+        "w": 160,
+        "h": 64
+      },
+      {
+        "id": "EmKn8bCqLZgTmBaX09jf",
+        "x": 540,
+        "y": 0,
+        "w": 160,
+        "h": 64
+      }
+    ],
+    "undoBoth": [
+      {
+        "id": "Z0FbX1SU50a5ruhixhDZ",
+        "x": 40,
+        "y": 0,
+        "w": 160,
+        "h": 64
+      },
+      {
+        "id": "ce7DIP4gr1961iMyxhsD",
+        "x": 270,
+        "y": 0,
+        "w": 160,
+        "h": 64
+      },
+      {
+        "id": "EmKn8bCqLZgTmBaX09jf",
+        "x": 540,
+        "y": 0,
+        "w": 160,
+        "h": 64
+      }
+    ]
+  }
+]

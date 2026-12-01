@@ -1,0 +1,44 @@
+[
+  {
+    "input": "packages/core/test/fixtures/intake/files/paper.pdf",
+    "original_matches": [
+      "items/2026/retrieval-practice-01M8VQQYTSEDWM1QSJ2YGRA91N/source.pdf"
+    ],
+    "sha256": "a8a19414ab9eebcfadd17b42010d846b12b45786b580bd0e2bdaff04a357ed6d"
+  },
+  {
+    "input": "packages/core/test/fixtures/intake/files/scan.pdf",
+    "original_matches": [
+      "items/2026/the-testing-effect-01M8VQSYBTXJ559P4GKV13W6ED/source.pdf"
+    ],
+    "sha256": "1833f16cc7a8774eb9aad6718f1ed0e9dfae20cb8bd7e2dfa6aa46bcf2254574"
+  },
+  {
+    "input": "codex-out/importer/inputs/retrieval-slides.pdf",
+    "original_matches": [
+      "items/2026/two-ways-to-practise-01M8VQS7WN9CBAWEW0J4AHCNYB/source.pdf"
+    ],
+    "sha256": "69c7a5dc0b24b815f764c8fb614e94858d886268f6fb2b9a846f9e4fd3e54937"
+  },
+  {
+    "input": "packages/core/test/fixtures/intake/files/table-book.epub",
+    "original_matches": [
+      "items/2026/signs-and-lines-01M8YA4M960PGE1QWAAVCBBZ4P/source.epub"
+    ],
+    "sha256": "8243254093169bed2abce6c6ce45f404c0fb3677e45aa235be686be067040e33"
+  },
+  {
+    "input": "packages/core/test/fixtures/intake/files/screenshot.png",
+    "original_matches": [
+      "items/2026/the-testing-effect-01M8YA6BCPVQQ3E9ND4BBJM9EZ/source.png"
+    ],
+    "sha256": "7f82852cfe75e6db39d41afe007aa6448d0e92752145165cf25124a367ae5158"
+  },
+  {
+    "input": "codex-out/importer/inputs/drop-note.md",
+    "original_matches": [
+      "items/2026/small-retrieval-habits-01M8YA9J8PN1JJWKW57X5W34WT/source.md"
+    ],
+    "sha256": "d56f2bb76e9a984ca4620024aff0e35e442ec2be1ce756895572bbf8145ee988"
+  }
+]

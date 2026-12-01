@@ -1,0 +1,373 @@
+{
+  "day": 6,
+  "docs": [
+    {
+      "id": "01M90WRRHRTCX9TVDPASPB11PV",
+      "title": "Building makemore Part 2: MLP",
+      "type": "youtube",
+      "status": "done",
+      "captured_at": "2026-12-04T16:04:03.256Z",
+      "finished_at": "2026-12-06T16:07:56.820Z",
+      "course": {
+        "id": "01M90WREYK513NE57HNBDKZQVK",
+        "title": "Neural Networks: Zero to Hero",
+        "part": 3,
+        "url": "https://www.youtube.com/playlist?list=PLAqhIrjkxbuWI23v9cThsA9GvCAUhRvKZ"
+      },
+      "chars": 72807,
+      "headings": 20
+    },
+    {
+      "id": "01M90WRVQZ5Z0RKJV2A3XSTRQ2",
+      "title": "Building makemore Part 3: Activations & Gradients, BatchNorm",
+      "type": "youtube",
+      "status": "done",
+      "captured_at": "2026-12-04T16:04:06.527Z",
+      "finished_at": "2026-12-06T16:07:57.520Z",
+      "course": {
+        "id": "01M90WREYK513NE57HNBDKZQVK",
+        "title": "Neural Networks: Zero to Hero",
+        "part": 4,
+        "url": "https://www.youtube.com/playlist?list=PLAqhIrjkxbuWI23v9cThsA9GvCAUhRvKZ"
+      },
+      "chars": 118459,
+      "headings": 18
+    },
+    {
+      "id": "01M90WRZ2H1TPZB2GRRZY1N4K0",
+      "title": "Building makemore Part 4: Becoming a Backprop Ninja",
+      "type": "youtube",
+      "status": "done",
+      "captured_at": "2026-12-04T16:04:09.937Z",
+      "finished_at": "2026-12-06T16:07:58.706Z",
+      "course": {
+        "id": "01M90WREYK513NE57HNBDKZQVK",
+        "title": "Neural Networks: Zero to Hero",
+        "part": 5,
+        "url": "https://www.youtube.com/playlist?list=PLAqhIrjkxbuWI23v9cThsA9GvCAUhRvKZ"
+      },
+      "chars": 110424,
+      "headings": 9
+    },
+    {
+      "id": "01M90WS25XQ5H5TP8W71CRQGNM",
+      "title": "Building makemore Part 5: Building a WaveNet",
+      "type": "youtube",
+      "status": "inbox",
+      "captured_at": "2026-12-04T16:04:13.117Z",
+      "course": {
+        "id": "01M90WREYK513NE57HNBDKZQVK",
+        "title": "Neural Networks: Zero to Hero",
+        "part": 6,
+        "url": "https://www.youtube.com/playlist?list=PLAqhIrjkxbuWI23v9cThsA9GvCAUhRvKZ"
+      },
+      "chars": 58477,
+      "headings": 19
+    },
+    {
+      "id": "01M93EYKHJE1BZJGARSNW98M0G",
+      "title": "Chaptered Audio Learning",
+      "type": "article",
+      "status": "done",
+      "captured_at": "2026-12-05T16:00:17.970Z",
+      "finished_at": "2026-12-05T16:01:22.782Z",
+      "chars": 584,
+      "headings": 2
+    },
+    {
+      "id": "01M961ECZ06CEPHQBV61PH7EXG",
+      "title": "'Learning' part 1 - Sleep for success",
+      "type": "article",
+      "status": "done",
+      "captured_at": "2026-12-06T16:01:58.752Z",
+      "finished_at": "2026-12-06T16:02:59.979Z",
+      "chars": 10909,
+      "headings": 0
+    },
+    {
+      "id": "01M90WS5DSQTRPS2D8FAQBENWQ",
+      "title": "Let's build GPT: from scratch, in code, spelled out.",
+      "type": "youtube",
+      "status": "inbox",
+      "captured_at": "2026-12-04T16:04:16.441Z",
+      "course": {
+        "id": "01M90WREYK513NE57HNBDKZQVK",
+        "title": "Neural Networks: Zero to Hero",
+        "part": 7,
+        "url": "https://www.youtube.com/playlist?list=PLAqhIrjkxbuWI23v9cThsA9GvCAUhRvKZ"
+      },
+      "chars": 117229,
+      "headings": 31
+    },
+    {
+      "id": "01M90WSBGMM77AF6VJ25Y0A8BV",
+      "title": "Let's build the GPT Tokenizer",
+      "type": "youtube",
+      "status": "inbox",
+      "captured_at": "2026-12-04T16:04:22.676Z",
+      "course": {
+        "id": "01M90WREYK513NE57HNBDKZQVK",
+        "title": "Neural Networks: Zero to Hero",
+        "part": 9,
+        "url": "https://www.youtube.com/playlist?list=PLAqhIrjkxbuWI23v9cThsA9GvCAUhRvKZ"
+      },
+      "chars": 133600,
+      "headings": 25
+    },
+    {
+      "id": "01M90WSEMHPHQYH330CBEQK07J",
+      "title": "Let's reproduce GPT-2 (124M)",
+      "type": "youtube",
+      "status": "inbox",
+      "captured_at": "2026-12-04T16:04:25.873Z",
+      "course": {
+        "id": "01M90WREYK513NE57HNBDKZQVK",
+        "title": "Neural Networks: Zero to Hero",
+        "part": 10,
+        "url": "https://www.youtube.com/playlist?list=PLAqhIrjkxbuWI23v9cThsA9GvCAUhRvKZ"
+      },
+      "chars": 231107,
+      "headings": 32
+    },
+    {
+      "id": "01M93F2MFKE992NEPZYRQ3SDFY",
+      "title": "Memory models",
+      "type": "markdown",
+      "status": "reading",
+      "captured_at": "2026-12-05T16:02:30.003Z",
+      "chars": 693,
+      "headings": 1
+    },
+    {
+      "id": "01M8S5FY1W3EW8K8CDK1B7JWF8",
+      "title": "Retrieval notebook",
+      "type": "markdown",
+      "status": "done",
+      "captured_at": "2026-12-01T16:02:35.708Z",
+      "finished_at": "2026-12-01T16:03:35.971Z",
+      "chars": 661,
+      "headings": 2
+    },
+    {
+      "id": "01M8VQQYTSEDWM1QSJ2YGRA91N",
+      "title": "Retrieval practice",
+      "type": "pdf",
+      "status": "done",
+      "captured_at": "2026-12-02T16:00:01.881Z",
+      "finished_at": "2026-12-02T16:00:43.366Z",
+      "enriched_at": "2026-12-02T16:02:35.379Z",
+      "chars": 1523,
+      "headings": 3
+    },
+    {
+      "id": "01M8YA4M960PGE1QWAAVCBBZ4P",
+      "title": "Signs and Lines",
+      "type": "epub",
+      "status": "done",
+      "captured_at": "2026-12-03T16:00:00.294Z",
+      "finished_at": "2026-12-03T16:00:33.491Z",
+      "enriched_at": "2026-12-03T16:01:15.900Z",
+      "chars": 914,
+      "headings": 2
+    },
+    {
+      "id": "01M8YA9J8PN1JJWKW57X5W34WT",
+      "title": "Small retrieval habits",
+      "type": "markdown",
+      "status": "done",
+      "captured_at": "2026-12-03T16:02:42.070Z",
+      "finished_at": "2026-12-03T16:03:00.432Z",
+      "enriched_at": "2026-12-03T16:10:50.171Z",
+      "chars": 957,
+      "headings": 3
+    },
+    {
+      "id": "01M961GAS3E9ZS251KES1YBY8K",
+      "title": "Spacing and recall",
+      "type": "pdf",
+      "status": "reading",
+      "captured_at": "2026-12-06T16:03:02.051Z",
+      "chars": 979,
+      "headings": 1
+    },
+    {
+      "id": "01M90WS8GE1AXNWF862JGC0V2B",
+      "title": "State of GPT | BRK216HFS",
+      "type": "youtube",
+      "status": "inbox",
+      "captured_at": "2026-12-04T16:04:19.598Z",
+      "course": {
+        "id": "01M90WREYK513NE57HNBDKZQVK",
+        "title": "Neural Networks: Zero to Hero",
+        "part": 8,
+        "url": "https://www.youtube.com/playlist?list=PLAqhIrjkxbuWI23v9cThsA9GvCAUhRvKZ"
+      },
+      "chars": 45467,
+      "headings": 13
+    },
+    {
+      "id": "01M90WPM1QXAQB7DTR3N62HN1P",
+      "title": "The first 20 hours -- how to learn anything | Josh Kaufman | TEDxCSU",
+      "type": "youtube",
+      "status": "done",
+      "captured_at": "2026-12-04T16:02:53.111Z",
+      "finished_at": "2026-12-04T16:03:40.543Z",
+      "chars": 16976,
+      "headings": 13
+    },
+    {
+      "id": "01M90WRNEJ5NXHK00YYA9FR0R1",
+      "title": "The spelled-out intro to language modeling: building makemore",
+      "type": "youtube",
+      "status": "done",
+      "captured_at": "2026-12-04T16:04:00.082Z",
+      "finished_at": "2026-12-05T16:02:08.598Z",
+      "course": {
+        "id": "01M90WREYK513NE57HNBDKZQVK",
+        "title": "Neural Networks: Zero to Hero",
+        "part": 2,
+        "url": "https://www.youtube.com/playlist?list=PLAqhIrjkxbuWI23v9cThsA9GvCAUhRvKZ"
+      },
+      "chars": 110594,
+      "headings": 25
+    },
+    {
+      "id": "01M90WRJBE8KG3Z1K1G46FTAMS",
+      "title": "The spelled-out intro to neural networks and backpropagation: building micrograd",
+      "type": "youtube",
+      "status": "done",
+      "captured_at": "2026-12-04T16:03:56.910Z",
+      "finished_at": "2026-12-04T16:05:17.370Z",
+      "enriched_at": "2026-12-04T16:08:28.645Z",
+      "course": {
+        "id": "01M90WREYK513NE57HNBDKZQVK",
+        "title": "Neural Networks: Zero to Hero",
+        "part": 1,
+        "url": "https://www.youtube.com/playlist?list=PLAqhIrjkxbuWI23v9cThsA9GvCAUhRvKZ"
+      },
+      "chars": 129238,
+      "headings": 23
+    },
+    {
+      "id": "01M8VQSYBTXJ559P4GKV13W6ED",
+      "title": "The testing effect",
+      "type": "pdf",
+      "status": "done",
+      "captured_at": "2026-12-02T16:01:06.938Z",
+      "finished_at": "2026-12-02T16:01:32.633Z",
+      "enriched_at": "2026-12-02T16:12:36.357Z",
+      "chars": 810,
+      "headings": 1
+    },
+    {
+      "id": "01M8YA6BCPVQQ3E9ND4BBJM9EZ",
+      "title": "The testing effect",
+      "type": "article",
+      "status": "done",
+      "captured_at": "2026-12-03T16:00:56.726Z",
+      "finished_at": "2026-12-03T16:01:11.414Z",
+      "enriched_at": "2026-12-03T16:10:57.861Z",
+      "chars": 825,
+      "headings": 0
+    },
+    {
+      "id": "01M8VQS7WN9CBAWEW0J4AHCNYB",
+      "title": "Two ways to practise",
+      "type": "pdf",
+      "status": "done",
+      "captured_at": "2026-12-02T16:00:43.925Z",
+      "finished_at": "2026-12-02T16:01:04.645Z",
+      "chars": 536,
+      "headings": 2
+    },
+    {
+      "id": "01M8YA86ZZWC59QFJYE7134WDW",
+      "title": "Weekend practice",
+      "type": "markdown",
+      "status": "reading",
+      "captured_at": "2026-12-03T16:01:57.759Z",
+      "enriched_at": "2026-12-03T16:10:55.641Z",
+      "chars": 670,
+      "headings": 1
+    },
+    {
+      "id": "01M8S5DJBA8H623S83D441TYJF",
+      "title": "Why is DNS still hard to learn?",
+      "type": "article",
+      "status": "done",
+      "captured_at": "2026-12-01T16:01:18.186Z",
+      "finished_at": "2026-12-01T16:02:35.678Z",
+      "enriched_at": "2026-12-01T16:06:37.921Z",
+      "chars": 14954,
+      "headings": 12
+    }
+  ],
+  "cards": 3,
+  "reviews": [
+    {
+      "ts": "2026-12-04T16:02:29.605Z",
+      "card": "01M8YA6Y3XSTX3BZVGX4A8F469",
+      "session": "01M90WHJ8HDK8ZX4X35XZ3Y86R",
+      "confidence": 2,
+      "answer": "Who will pack the last cases? Just me, if this oven of a room does not cook me first.",
+      "rating": 3,
+      "elapsed_ms": 141694,
+      "state_before": {
+        "due": "2026-12-04T16:02:29.605Z",
+        "stability": 0,
+        "difficulty": 0,
+        "elapsed_days": 0,
+        "scheduled_days": 0,
+        "reps": 0,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 0
+      },
+      "state_after": {
+        "due": "2026-12-07T16:02:29.605Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 3,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-04T16:02:29.605Z"
+      },
+      "finishing": true
+    },
+    {
+      "ts": "2026-12-06T16:01:12.937Z",
+      "card": "01M90X0VQ8JFX0TGE78RF9BMMA",
+      "session": "01M961CZK1ZCJ13NH7TP7PFR7F",
+      "confidence": 1,
+      "rating": 1,
+      "elapsed_ms": 218,
+      "state_before": {
+        "due": "2026-12-06T16:01:12.937Z",
+        "stability": 0,
+        "difficulty": 0,
+        "elapsed_days": 0,
+        "scheduled_days": 0,
+        "reps": 0,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 0
+      },
+      "state_after": {
+        "due": "2026-12-07T16:01:12.937Z",
+        "stability": 0.212,
+        "difficulty": 6.4133,
+        "elapsed_days": 0,
+        "scheduled_days": 1,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-06T16:01:12.937Z"
+      },
+      "finishing": true
+    }
+  ]
+}

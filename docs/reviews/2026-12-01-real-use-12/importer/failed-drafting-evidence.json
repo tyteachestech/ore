@@ -1,0 +1,32 @@
+[
+  {
+    "id": "01M8S5DJBA8H623S83D441TYJF",
+    "path": "items/2026/why-is-dns-still-hard-to-learn-01M8S5DJBA8H623S83D441TYJF/doc.md",
+    "status": "done",
+    "finished_at": "2026-12-01T16:02:35.678Z",
+    "error": "codex took over 15 minutes and was stopped; try again",
+    "key_points": [
+      {
+        "id": "01M8S5DYG7DSANX9PJ3VDBGCHP",
+        "exact": "the resolver checks its cache",
+        "status": "open"
+      }
+    ],
+    "exercises": 0
+  },
+  {
+    "id": "01M8S5FY1W3EW8K8CDK1B7JWF8",
+    "path": "items/2026/retrieval-notebook-01M8S5FY1W3EW8K8CDK1B7JWF8/doc.md",
+    "status": "done",
+    "finished_at": "2026-12-01T16:03:35.971Z",
+    "error": "codex took over 15 minutes and was stopped; try again",
+    "key_points": [
+      {
+        "id": "01M8S5HRFKEYSZAYQD0N6S9R98",
+        "exact": "Spacing distributes those attempts across days.",
+        "status": "open"
+      }
+    ],
+    "exercises": 0
+  }
+]

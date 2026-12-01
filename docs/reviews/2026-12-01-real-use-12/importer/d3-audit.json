@@ -1,0 +1,56 @@
+[
+  {
+    "path": "items/2026/retrieval-notebook-01M8S5FY1W3EW8K8CDK1B7JWF8/doc.md",
+    "head": "\nid: 01M8S5FY1W3EW8K8CDK1B7JWF8\ntype: markdown\ntitle: Retrieval notebook\ncaptured_at: 2026-12-01T16:02:35.708Z\ntext_sha256: ed481b6ee69053b0f7c2f615df6783a32288ce927bc5e688b11513394b1f16c7\nstatus: done\nfinished_at: 2026-12-01T16:03:35.971Z\nopened_at: 2026-12-01T16:03:14.058Z\nskills: []\ntopics: []\n",
+    "chars": 661,
+    "body": "\n# Retrieval notebook\n\n## A short practice\n\nRetrieval practice means trying to recall before looking at the answer. Spacing distributes those attempts across days.\n\n| Method | Action |\n| --- | --- |\n| Retrieval | Recall first |\n| Spacing | Return later |\n\nRetention is $$R(t)=e^{-t/S}$$.\n\n```python\nprint(\"recall, then check\")\n```\n\nEnd of my practice note.\n"
+  },
+  {
+    "path": "items/2026/retrieval-practice-01M8VQQYTSEDWM1QSJ2YGRA91N/doc.md",
+    "head": "\nid: 01M8VQQYTSEDWM1QSJ2YGRA91N\ntype: pdf\ntitle: Retrieval practice\ncaptured_at: 2026-12-02T16:00:01.881Z\ntext_sha256: 41b800e1a1b9865d584fa0dbb1b2d30e19117959e998c4c375f8d07b9f36b7e0\nstatus: done\nfinished_at: 2026-12-02T16:00:43.366Z\nopened_at: 2026-12-02T16:00:02.747Z\nskills:\n  - learning\ntopics:\n  - retrieval-practice\n  - spaced-review\n  - interleaving\nprequestions:\n  - q: How might explaining an idea with your notes closed change what you get out of a review?\n  - q: How would you space out a few short reviews to remember something you learned today?\n  - q: How might mixing different problem types in one practice session prepare you to solve an unfamiliar problem?\nenriched_at: 2026-12-02T16:02:35.379Z\nai:\n  vendor: codex\n  model: gpt-6.2-sol\n  prompt_version: enrich@17\n",
+    "chars": 1523,
+    "body": "\n<!-- page 1 -->\n\n### Retrieval practice\n\nTesting yourself beats rereading because each retrieval strengthens the memory trace and shows what you have not learned yet. Testing yourself beats rereading because each retrieval strengthens the memory trace and shows what you have not learned yet. Testing yourself beats rereading because each retrieval strengthens the memory trace and shows what you have not learned yet.\n\n### Spacing\n\nSpace reviews out over days rather than cramming them into one"
+  },
+  {
+    "path": "items/2026/signs-and-lines-01M8YA4M960PGE1QWAAVCBBZ4P/doc.md",
+    "head": "\nid: 01M8YA4M960PGE1QWAAVCBBZ4P\ntype: epub\ntitle: Signs and Lines\nauthor: Ore Fixtures\ncaptured_at: 2026-12-03T16:00:00.294Z\ntext_sha256: ea5c1cb0774f024b5f94793f534bed3a6106d4601fb1ab413a45370517de8ec3\nstatus: done\nfinished_at: 2026-12-03T16:00:33.491Z\nopened_at: 2026-12-03T16:00:00.842Z\nskills:\n  - storytelling-writing\ntopics:\n  - dramatic-dialogue\nprequestions:\n  - q: How can a brief exchange show which character has authority without explaining their roles?\n  - q: How can a character’s reply make a setting feel present without a separate description?\nenriched_at: 2026-12-03T16:01:15.900Z\nai:\n  vendor: codex\n  model: gpt-6.2-sol\n  prompt_version: enrich@17\n",
+    "chars": 914,
+    "body": "\n<!-- chapter 1 -->\n\n# Signs\n\n| Metric | Trend |\n| --- | --- |\n| Visits | ![up](assets/b858aa98ca55800b.png) |\n\n## Scene one\n\n1\n\nWho keeps the gate tonight?  \nThe wind, my lord, and I.  \nThen bar it well,  \nand sleep beside it.\n\nExit both.\n"
+  },
+  {
+    "path": "items/2026/small-retrieval-habits-01M8YA9J8PN1JJWKW57X5W34WT/doc.md",
+    "head": "\nid: 01M8YA9J8PN1JJWKW57X5W34WT\ntype: markdown\ntitle: Small retrieval habits\nauthor: Ore Importer\npublished: 2026-10-01\ncaptured_at: 2026-12-03T16:02:42.070Z\ntext_sha256: eb802527ca13d1213c5e35f279e3d86b615cf8986d54e876390b873faadc22e9\nstatus: done\nfinished_at: 2026-12-03T16:03:00.432Z\nopened_at: 2026-12-03T16:02:42.595Z\nskills: []\ntopics: []\n",
+    "chars": 614,
+    "body": "\n# Small retrieval habits\n\n## First recall\nClose the lesson and write what you remember before checking.\n\n## Then return\nReturn on a later day so the act of recall takes some effort.\n\n```js\nconst habit = 'recall first';\n```\n\nThat is the end of this dropped note.\n"
+  },
+  {
+    "path": "items/2026/the-testing-effect-01M8VQSYBTXJ559P4GKV13W6ED/doc.md",
+    "head": "\nid: 01M8VQSYBTXJ559P4GKV13W6ED\ntype: pdf\ntitle: The testing effect\ncaptured_at: 2026-12-02T16:01:06.938Z\ntext_sha256: aa048a8c8e1ca38defaf106543a35530a7b0d59f05283b28f0ed373aa09c0bc4\nstatus: done\nfinished_at: 2026-12-02T16:01:32.633Z\nopened_at: 2026-12-02T16:01:07.658Z\nskills: []\ntopics: []\n",
+    "chars": 439,
+    "body": "\n<!-- page 1 -->\n\n### The testing effect\n\nRetrieving a memory makes it stronger than reading it again. Quiz yourself before you feel ready.\n"
+  },
+  {
+    "path": "items/2026/the-testing-effect-01M8YA6BCPVQQ3E9ND4BBJM9EZ/doc.md",
+    "head": "\nid: 01M8YA6BCPVQQ3E9ND4BBJM9EZ\ntype: article\ntitle: The testing effect\ncaptured_at: 2026-12-03T16:00:56.726Z\ntext_sha256: 717e6e59e175e3444694c9476d2fd6b3109d5b5fc66963b0cdaa92997289fc63\nstatus: done\nfinished_at: 2026-12-03T16:01:11.414Z\nopened_at: 2026-12-03T16:00:57.376Z\nskills: []\ntopics: []\n",
+    "chars": 456,
+    "body": "\n![](assets/7f82852cfe75e6db.png)\n\nThe testing effect\n\nRetrieving a memory makes it stronger than reading it again. Quiz yourself before you feel ready.\n"
+  },
+  {
+    "path": "items/2026/two-ways-to-practise-01M8VQS7WN9CBAWEW0J4AHCNYB/doc.md",
+    "head": "\nid: 01M8VQS7WN9CBAWEW0J4AHCNYB\ntype: pdf\ntitle: Two ways to practise\nauthor: Ore Importer\ncaptured_at: 2026-12-02T16:00:43.925Z\ntext_sha256: 6ef8b142fea8a3dc59207d442aad9454fb8a5ab17f66f0727a290941c58ab5d9\nstatus: done\nfinished_at: 2026-12-02T16:01:04.645Z\nopened_at: 2026-12-02T16:00:44.666Z\nskills: []\ntopics: []\n",
+    "chars": 536,
+    "body": "\n<!-- page 1 -->\n\n### Recall before checking\n\nClose the book and explain the idea. Then compare with the original.\n\n<!-- page 2 -->\n\n### Space the next attempt\n\nReturn on another day. A gap makes recall effortful.\n"
+  },
+  {
+    "path": "items/2026/weekend-practice-01M8YA86ZZWC59QFJYE7134WDW/doc.md",
+    "head": "\nid: 01M8YA86ZZWC59QFJYE7134WDW\ntype: markdown\ntitle: Weekend practice\ncaptured_at: 2026-12-03T16:01:57.759Z\ntext_sha256: 91be088cdadc9681afa4d38113f0e65084d6ee9406a1ffc23c59a5d8f7f352c1\nstatus: reading\nopened_at: 2026-12-03T16:01:58.454Z\nskills: []\ntopics: []\n",
+    "chars": 336,
+    "body": "\n# Weekend practice\n\nRecall a definition before checking the source.\n"
+  },
+  {
+    "path": "items/2026/why-is-dns-still-hard-to-learn-01M8S5DJBA8H623S83D441TYJF/doc.md",
+    "head": "\nid: 01M8S5DJBA8H623S83D441TYJF\ntype: article\ntitle: Why is DNS still hard to learn?\nurl: https://jvns.ca/blog/2023/07/28/why-is-dns-still-hard-to-learn/\nauthor: Julia Evans\npublished: 2023-07-28T09:40:04\ncaptured_at: 2026-12-01T16:01:18.186Z\ntext_sha256: cadb7046b3785dfcd1b0ef909d5fc0f5841a9570b14b9400a4e4e799a82e66e2\nstatus: done\nfinished_at: 2026-12-01T16:02:35.678Z\nopened_at: 2026-12-03T16:01:59.375Z\nskills:\n  - teaching\n  - learning\ntopics:\n  - dns-troubleshooting\n  - diagnostic-tool-design\n  - teaching-technical-troubleshooting\nprequestions:\n  - q: When your browser and a command-line tool give different answers for the same domain, what might explain the disagreement?\n  - q: How would you make a DNS diagnostic report easier to read while keeping all the details it contains?\n  - q: How would you decide which DNS surprises to warn beginners about in a guide to setting up their first domain?\n  - q: How could someone practice diagnosing DNS problems without risking a website people already use?\nrecall:\n  text: DNS is hard because resolver caches and different DNS libraries are hidden. A resolver checks its cache, then queries authoritative nameservers. Debugging tools show these pieces poorly.\n  at: 2026-12-01T16:02:10.665Z\nenriched_at: 2026-12-01T16:06:37.921Z\nai:\n  vendor: codex\n  model: gpt-6.2-sol\n  prompt_version: enrich@17\n",
+    "chars": 14954,
+    "body": "\nI write a lot about technologies that I found hard to learn about. A while back my friend Sumana asked me an interesting question – why are these things so hard to learn about? Why do they seem so mysterious?\n\nFor example, take DNS. We’ve been using DNS since the [80s](https://www.ietf.org/rfc/rfc1034.txt) (for more than 35 years!). It’s used in every website on the internet. And it’s pretty stable – in a lot of ways, it works the exact same way it did 30 years ago.\n\nBut it took me YEARS to"
+  }
+]

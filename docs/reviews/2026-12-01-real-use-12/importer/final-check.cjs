@@ -1,0 +1,12 @@
+const fs=require('fs'),path=require('path'),crypto=require('crypto');
+const R=process.cwd(),O=R+'/codex-out/importer',L=R+'/codex-out/libs/importer';
+const yaml=require(require.resolve('yaml',{paths:[R+'/packages/core']}));
+const docs=fs.readdirSync(L+'/items/2026').map(n=>{const dir=L+'/items/2026/'+n,t=fs.readFileSync(dir+'/doc.md','utf8');return {dir,m:yaml.parse(t.split('---')[1]),body:t.slice(t.indexOf('\n---',4)+5)};});
+const sha=p=>crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
+const inputs=['packages/core/test/fixtures/intake/files/paper.pdf','packages/core/test/fixtures/intake/files/scan.pdf','codex-out/importer/inputs/retrieval-slides.pdf','packages/core/test/fixtures/intake/files/table-book.epub','packages/core/test/fixtures/intake/files/screenshot.png','codex-out/importer/inputs/drop-note.md','packages/core/test/fixtures/intake/audio/chaptered.mp3','packages/core/test/fixtures/intake/files/math-note.md','packages/core/test/fixtures/intake/files/tables.pdf','packages/core/test/fixtures/intake/files/saved-lesson/lesson.html','packages/core/test/fixtures/intake/files/math-table.ipynb'];
+const originals=docs.flatMap(d=>fs.readdirSync(d.dir).filter(n=>n.startsWith('source.')).map(n=>d.dir+'/'+n));
+const checks=inputs.map(p=>({input:p,exists:fs.existsSync(R+'/'+p),matches:fs.existsSync(R+'/'+p)?originals.filter(o=>sha(o)===sha(R+'/'+p)).map(o=>o.slice(L.length+1)):[]}));
+const reviews=fs.readFileSync(L+'/reviews/2026-12.tys-mac.jsonl','utf8').trim().split('\n').map(JSON.parse);
+const result={sources:docs.length,done:docs.filter(d=>d.m.status==='done').length,course:docs.filter(d=>d.m.course).map(d=>({part:d.m.course.part,status:d.m.status,finished_at:d.m.finished_at})).sort((a,b)=>a.part-b.part),reviews:reviews.map(r=>({ts:r.ts,rating:r.rating,elapsed_ms:r.elapsed_ms,due:r.state_after.due,card:r.card})),originals:checks};
+fs.writeFileSync(O+'/final-checks.json',JSON.stringify(result,null,2));
+console.log(JSON.stringify(result));
