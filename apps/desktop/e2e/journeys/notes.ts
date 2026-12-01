@@ -702,7 +702,9 @@ journey("note drag to select: a drag down the gutter boxes the blocks it passes,
   const picked = () => page.locator(".note-editor .block-sel").allInnerTexts();
   await openSource(page, AGENTS);
   const note = page.locator(".note-editor [contenteditable=true]").first();
-  await until("the note takes the caret", async () => (await note.click({ position: { x: 8, y: 8 } }), await note.evaluate((e) => e.contains(document.activeElement))));
+  // On a line's words: the note's top left corner is the caret of the toggle the journeys above leave first,
+  // which folds it and leaves the keys where they were (CI's WebKit, F-new-webkit-journeys).
+  await until("the note takes the caret", async () => (await note.locator("p").first().click(), await note.evaluate((e) => e.contains(document.activeElement))));
   // From an empty note (⌘A twice takes every block): left as the journeys above leave it, the note ends inside a
   // toggle in WebKit and after a table in Chromium, and lines typed inside a toggle have no gutter (F943).
   await page.keyboard.press("ControlOrMeta+a");
