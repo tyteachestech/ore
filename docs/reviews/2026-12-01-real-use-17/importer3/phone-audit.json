@@ -1,0 +1,22 @@
+[
+  {
+    "path": "/lib/items/2026/a-small-book-of-remembering-01M8S5CH5TZ8NQ8MDXFZNG5MST/assets/c414cd0e204de974.png",
+    "assetBytes": 69
+  },
+  {
+    "path": "/lib/items/2026/a-small-book-of-remembering-01M8S5CH5TZ8NQ8MDXFZNG5MST/doc.md",
+    "text": "---\nid: 01M8S5CH5TZ8NQ8MDXFZNG5MST\ntype: epub\ntitle: A Small Book of Remembering\nauthor: Ada Learner, Ben Reviewer\npublished: 2024-03-01\ncaptured_at: 2026-12-01T16:00:44.218Z\ntext_sha256: c6fc26f3e0678a23a5e20b60256c49d3b03ea09b8826dab30b9f864724ce6817\nstatus: reading\nopened_at: 2026-12-02T16:00:00.383Z\nskills: []\ntopics: []\n---\n<!-- chapter 1 -->\n\n# 1\\. Forgetting\n\nMost of what we read is gone within a week. That is not a flaw of *weak* minds; it is how **every** memory behaves when nothing calls it back.[^1]\n\n## The curve\n\nRecall drops fast at first and then levels off, so the first review matters most.\n\n![A forgetting curve falling and then flattening](assets/c414cd0e204de974.png)\n\nFigure 1.1 How recall fades without review.\n\n| Days since reading | Recalled |\n| --- | --- |\n| 1 | 58% |\n| 7 | 25% |\n| 30 | 21% |\n\n[^1]: The numbers here are illustrative, not from one study.\n\n<!-- chapter 2 -->\n\n# 2\\. Practice\n\nCalling a memory back, rather than rereading it, is what keeps it. The effort is the point.[^2]\n\n## Scheduling reviews\n\nA review scheduler only needs the last gap and how the answer went:\n\n```\ndef next_gap(gap, remembered):\n    return gap * 2.5 if remembered else 1\n```\n\n> Test yourself before you feel ready.\n\n-   Spread sessions out.\n-   Mix topics within a session.\n\nThe last line of the book.\n\n[^2]: Psychologists call this the *testing effect*.\n"
+  },
+  {
+    "path": "/lib/items/2026/cooling-measured-01M8S5BXEG94K1B4WFKFYDG8PG/doc.md",
+    "text": "---\nid: 01M8S5BXEG94K1B4WFKFYDG8PG\ntype: article\ntitle: Cooling, measured\nauthor: Ines Varga, Tomas Reyes\ncaptured_at: 2026-12-01T16:00:24.016Z\ntext_sha256: a73f71d6771f549089c3c7baf95da411afec1f0bbd97f238f9746ebfc95135eb\nstatus: done\nfinished_at: 2026-12-02T16:00:27.639Z\nopened_at: 2026-12-02T16:00:00.897Z\nskills: []\ntopics: []\nrecall:\n  text: The cup temperature follows exponential cooling. It fell from 82 to 61 degrees between minute 1 and minute 7.\n  at: 2026-12-02T16:00:27.527Z\n---\n# Cooling, measured\nA cup cools as $$T = T_0 e^{-kt}$$, where $$k$$ is the rate.\n\nA mug costs $5 and a kettle $10; set `$HOME/notes` first.\n\n```python\nimport pandas as pd\npd.DataFrame({'minutes': [1, 7], 'celsius': [82, 61]})\n```\n\n|  | minutes | celsius |\n| --- | --- | --- |\n| 0 | 1 | 82 |\n| 1 | 7 | 61 |\n\n```python\nfrom IPython.display import HTML\nHTML('<b>done</b>')\n```\n\n```text\n<IPython.core.display.HTML object>\n```\n\n## What the table says\nSix minutes took twenty-one degrees.\n"
+  },
+  {
+    "path": "/lib/items/2026/cooling-measured-01M8S5BXEG94K1B4WFKFYDG8PG/notes.md",
+    "text": "## Recall\n\nThe cup temperature follows exponential cooling. It fell from 82 to 61 degrees between minute 1 and minute 7."
+  },
+  {
+    "path": "/lib/sessions/2026-12.iphone.jsonl",
+    "text": "{\"type\":\"start\",\"id\":\"01M8VQVCCAX3APBC81PTB5AP7K\",\"ts\":\"2026-12-02T16:01:54.058Z\"}\n{\"type\":\"start\",\"id\":\"01M8VQVCCCSYJP31V5XGPDNTPB\",\"ts\":\"2026-12-02T16:01:54.060Z\"}\n{\"type\":\"end\",\"id\":\"01M8VQVCCAX3APBC81PTB5AP7K\",\"ts\":\"2026-12-02T16:01:54.061Z\",\"reviews\":0,\"kept\":0,\"rescued\":0,\"cut\":[],\"caught_up\":true}\n{\"type\":\"end\",\"id\":\"01M8VQVCCCSYJP31V5XGPDNTPB\",\"ts\":\"2026-12-02T16:01:54.074Z\",\"reviews\":0,\"kept\":0,\"rescued\":0,\"cut\":[],\"caught_up\":true}\n"
+  }
+]

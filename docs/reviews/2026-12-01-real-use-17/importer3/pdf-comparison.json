@@ -1,0 +1,52 @@
+[
+  {
+    "title": "Encoding",
+    "pages": [
+      {
+        "page": 1,
+        "chunks": 5,
+        "missing": []
+      },
+      {
+        "page": 2,
+        "chunks": 3,
+        "missing": []
+      },
+      {
+        "page": 3,
+        "chunks": 5,
+        "missing": []
+      }
+    ]
+  },
+  {
+    "title": "Retrieval practice",
+    "pages": [
+      {
+        "page": 1,
+        "chunks": 20,
+        "missing": []
+      }
+    ]
+  },
+  {
+    "title": "Spacing in Code",
+    "pages": [
+      {
+        "page": 1,
+        "chunks": 21,
+        "missing": []
+      }
+    ]
+  },
+  {
+    "title": "The testing effect",
+    "pages": [
+      {
+        "page": 1,
+        "chunks": 0,
+        "missing": []
+      }
+    ]
+  }
+]
