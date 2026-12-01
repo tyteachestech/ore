@@ -53,6 +53,7 @@ bun run eval:grade --vendor claude --runs 3 \
 - `--runs` measures how often a verdict flips, but two runs is the floor: more runs for a tighter spread.
 - One labeler (Tyler's standard, written by Claude); no second labeler to measure agreement.
 - Codex runs on a subscription, so its cost shows as tokens, not dollars.
+- What comes next, from the 2026-12-01 research (checklist questions in place of a rating, code that parses numbers and formulas, a "one change" bias slice): `docs/research/brief-answer-grading.md`.
 
 ## Borrowed from Anthropic's skill-creator
 
