@@ -1401,7 +1401,7 @@ function Sure({ refEl, conf, onPick }: { refEl: React.RefObject<HTMLDivElement |
   );
 }
 
-function EditCard({ draft, setDraft, points, ok, busy, onSave, onCancel }: {
+export function EditCard({ draft, setDraft, points, ok, busy, onSave, onCancel }: {
   draft: { question: string; answer: string; points: string };
   setDraft: (d: { question: string; answer: string; points: string }) => void;
   /** An Explain card: its key points, what his answer is marked against, are edited too. */

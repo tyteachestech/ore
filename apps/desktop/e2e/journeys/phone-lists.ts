@@ -1460,3 +1460,21 @@ journey("phone search: words pasted in and found in a source's text select the f
   await page.keyboard.press("Enter");
   await page.locator(".phone-source").waitFor();
 }, "phone");
+
+journey("phone: Edit exercises… in a source's held menu lists its exercises, and one is reworded there (F-new-edit-exercises)", async (page) => {
+  await page.evaluate(() => localStorage.setItem("ore-phone-place", JSON.stringify({ tab: "sources", skill: null, openId: null, review: null })));
+  await page.reload();
+  await press(page, page.locator(".phone-sources li button", { hasText: TESTING }).first());
+  await tap(page, page.getByRole("menuitem", { name: "Edit exercises…" }));
+  const box = page.getByRole("dialog", { name: "Exercises" });
+  const row = box.locator(".exercise-row", { hasText: "hypercorrection" });
+  await row.waitFor();
+  await fits44(page, ".exercise-row", "an exercise's row");
+  await tap(page, row);
+  await box.getByLabel("Question").fill("What is hypercorrection?");
+  await tap(page, box.getByRole("button", { name: "Save" }));
+  await box.locator(".exercise-row", { hasText: "What is hypercorrection?" }).waitFor();
+  // A tap outside the sheet closes it.
+  await page.touchscreen.tap(195, 20);
+  await box.waitFor({ state: "detached" });
+}, "phone");

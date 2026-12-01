@@ -44,6 +44,7 @@ import { Boundary } from "./Boundary";
 import { comingBackHome, Home } from "./Home";
 import { Feed, feedProof, type FeedPost, type FoundFeed } from "./Feed";
 import { closeFeedPost } from "./feed-actions";
+import { Exercises } from "./Exercises";
 import { dueSkills, lastToday, rememberToday, ReviewPick } from "./ReviewPick";
 import { Review } from "./Review";
 import { useAskChats } from "./Ask";
@@ -303,6 +304,8 @@ export function App() {
   const [following, setFollowing] = useState(false);
   useEffect(() => void (adding || setFollowing(false)), [adding]);
   const [help, setHelp] = useState(false);
+  /** Edit exercises…: the exercises of one source or skill, from its menu. */
+  const [exercisesOf, setExercisesOf] = useState<{ item: string } | { skill: string } | null>(null);
   /** Settings (⌘,) and the section it opens on (undefined: the last one he looked at). */
   const [settings, setSettings] = useState<false | { section?: SettingsSection }>(false);
   const [editing, setEditing] = useState<string | null>(null);
@@ -1663,6 +1666,7 @@ export function App() {
     // That skill alone, with no "What to review" (D59; the iPhone's menu has it, D228): from a skill, ⌘R asked
     // about every skill and he had to untick the rest (real-use round 7).
     ...(s.archived ? [] : [{ id: "review", label: "Review this skill", run: () => startReview([s.id]) }]),
+    { id: "exercises", label: "Edit exercises…", run: () => setExercisesOf({ skill: s.id }) },
     // One dialog holds the name, icon, color and collection, so one item opens it, name ready to type.
     { id: "edit", label: "Edit skill…", divider: true, run: () => editSkill(s.id, true) },
     ...(collections.some((c) => c !== s.collection) || s.collection
@@ -1801,6 +1805,7 @@ export function App() {
   const rowActions = (r: Item): MenuAction[] => [
     { id: "open", label: "Open", hint: "↵", run: () => openRow(r.id) },
     { id: "review-source", label: "Review this source", run: () => startReview(null, r.id) },
+    { id: "exercises", label: "Edit exercises…", run: () => setExercisesOf({ item: r.id }) },
     { id: "rename", divider: true, label: "Rename…", hint: label(keys.rename), run: () => setRenamingRow(r.id) },
     ...(r.archived_at ? [] : [{ id: "pin", label: r.pinned_at ? "Unpin" : "Pin to top", hint: label(keys.pin), run: () => void pinSource(r) }]),
     ...pinMoves(r),
@@ -2398,6 +2403,7 @@ export function App() {
             priority={openItem?.priority}
             onImportance={(item, p) => void setSourceImportance(item, p)}
             onReview={(item) => startReview(null, item.id)}
+            onExercises={(item) => setExercisesOf({ item: item.id })}
             onMove={(item, to) => void moveSource(item, to)}
             notesOpen={sideShown}
             sideTab={sideTab}
@@ -2632,6 +2638,7 @@ export function App() {
         />
       )}
       {help && <Shortcuts onClose={() => setHelp(false)} notify={notify} />}
+      {exercisesOf && <Exercises of={exercisesOf} notify={notify} onClose={() => setExercisesOf(null)} />}
       {settings && <Settings section={settings.section} onClose={closeSettings} notify={notify} />}
       {editing && skills.some((s) => s.id === editing) && (
         <SkillEditor

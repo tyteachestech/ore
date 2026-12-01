@@ -35,6 +35,7 @@ import { Palette } from "../Palette";
 import { SkillEditor, sidebarGroups, skillMade } from "../Skills";
 import { TitleField } from "../TitleField";
 import { skillMenu } from "./skill-menu";
+import { Exercises } from "../Exercises";
 import { manyImportanceActions, sourceImportanceActions } from "../importance";
 import { courseThumb, fillOwed, lessonsOf, opt, ore, pullFromMac, searchFieldsOf, shareOpen, shareSkills, type Item, type Skill, touched } from "../ore";
 import { Reader } from "../Reader";
@@ -553,6 +554,7 @@ export function PhoneApp() {
   useEffect(() => void (finishing || setRecorded(false)), [finishing]);
   /** `source`: Review this source, only its exercises. */
   const [reviewing, setReviewing] = useState<{ pick: string[] | null; source?: string; short?: boolean; run: number } | null>(start.review && { pick: start.review.pick, source: start.review.source, short: start.review.short, run: 0 });
+  const [exercisesOf, setExercisesOf] = useState<{ item: string } | { skill: string } | null>(null);
   /** The skill whose editor (name, icon, colour, collection) is open. */
   const [editingSkill, setEditingSkill] = useState<string | null>(null);
   /** The course whose lessons are open, pushed over the list it was tapped in. */
@@ -1014,6 +1016,7 @@ export function PhoneApp() {
     actions: skillActions(lists),
     open: (s) => (setSkill(s.id), setDrawer(false)),
     review: (s) => (setDrawer(false), setReviewing({ pick: [s.id], run: 0 })),
+    exercises: (s) => (setDrawer(false), setExercisesOf({ skill: s.id })),
     edit: (s) => (setDrawer(false), setEditingSkill(s.id)),
   });
   /** A course archived from its menu: every lesson, at once, with Undo; out of its lessons' list too. */
@@ -1095,6 +1098,7 @@ export function PhoneApp() {
       // Each list types the new title on its own row: SwipeRow and Today's Home set what Rename… runs (F48).
       { id: "rename", label: "Rename…", run: () => {} },
       { id: "review-source", label: "Review this source", run: () => setReviewing({ pick: null, source: item.id, run: 0 }) },
+      { id: "exercises", label: "Edit exercises…", run: () => setExercisesOf({ item: item.id }) },
       { id: "pin", label: item.pinned_at ? "Unpin" : "Pin to top", run: () => void pin(item) },
       ...pinMoves(item),
       { id: "move", label: item.status === "done" ? "Move to To read" : "Move to Done", run: () => row.toggle(item) },
@@ -1165,6 +1169,7 @@ export function PhoneApp() {
             onOpenLesson={(id) => open(id)}
             onPin={(item) => void pin(item)}
             onReview={(item) => setReviewing({ pick: null, source: item.id, run: 0 })}
+            onExercises={(item) => setExercisesOf({ item: item.id })}
             onMove={(item, to) => void moveTo(item, to)}
             jumpTo={jumpTo}
             blocked={false}
@@ -1489,6 +1494,7 @@ export function PhoneApp() {
         </Screen>
       )}
       {over}
+      {exercisesOf && <Exercises of={exercisesOf} notify={notify} onClose={() => setExercisesOf(null)} />}
       {searching && (
         <Palette
           actions={[

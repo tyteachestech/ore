@@ -1996,3 +1996,35 @@ journey("All sources: a search that finds nothing in this tab says which other t
     await page.reload(); // it stays archived, out of the other journeys' lists
   }
 });
+
+journey("All sources: Edit exercises… on a source lists its exercises, one is reworded or retired there, and each step is taken back (F-new-edit-exercises)", async (page) => {
+  type C = { id: string; state: string; question: string };
+  const before = ((await ore("cards", "--item", ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === TESTING)!.id)) as C[]).filter((c) => c.state !== "retired");
+  const one = before.find((c) => /hypercorrection/.test(c.question))!;
+  await page.reload();
+  await page.getByRole("button", { name: /^All sources/ }).click();
+  await page.locator(".list .row", { hasText: TESTING }).first().click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Edit exercises…" }).click();
+  const box = page.getByRole("dialog", { name: "Exercises" });
+  const rows = box.locator(".exercise-row");
+  await until("its exercises are listed", async () => (await rows.count()) === before.length);
+  // Reworded in place, with Review's own editor.
+  await rows.filter({ hasText: one.question }).click();
+  await box.getByLabel("Question").fill("What is hypercorrection?");
+  await box.getByRole("button", { name: "Save" }).click();
+  await rows.filter({ hasText: "What is hypercorrection?" }).waitFor();
+  if (((await ore("card", "show", one.id)) as C).question !== "What is hypercorrection?") throw new Error("the new wording was not saved");
+  await page.keyboard.press("Meta+z");
+  await rows.filter({ hasText: one.question }).waitFor();
+  await until("⌘Z put the old wording back", async () => ((await ore("card", "show", one.id)) as C).question === one.question);
+  // Retired from its row's menu, and brought back.
+  await rows.filter({ hasText: one.question }).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Retire exercise" }).click();
+  await until("the retired one leaves the list", async () => (await rows.count()) === before.length - 1);
+  await until("it is retired", async () => ((await ore("card", "show", one.id)) as C).state === "retired");
+  await page.keyboard.press("Meta+z");
+  await until("⌘Z brings it back", async () => (await rows.count()) === before.length);
+  await until("in the state it had", async () => ((await ore("card", "show", one.id)) as C).state === one.state);
+  await page.keyboard.press("Escape");
+  await box.waitFor({ state: "detached" });
+});

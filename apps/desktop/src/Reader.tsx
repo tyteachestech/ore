@@ -757,6 +757,8 @@ type Props = {
   actionsRef: { current: MenuAction[] };
   /** Review this source: a session of only its exercises. */
   onReview?: (item: Item) => void;
+  /** Edit exercises…: its exercises, to reword or retire. */
+  onExercises?: (item: Item) => void;
   /** Set by the reader: opens the tutor's exercise in the source note (D128.6); `done` gets what he
    *  wrote under its heading when he sends it (⌘↵), or null when he leaves with Esc. */
   practiceRef?: PracticeRef;
@@ -3873,6 +3875,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           : doc.preview ? []
           : [{ id: "finish", label: "Finish source", hint: label(keys["finish-source"]), run: () => p.setFinishing(true) }]),
         ...(p.onReview ? [{ id: "review-source", label: "Review this source", run: () => p.onReview!(doc) }] : []),
+        ...(p.onExercises && !doc.preview ? [{ id: "exercises", label: "Edit exercises…", run: () => p.onExercises!(doc) }] : []),
         { id: "card-here", label: "Add a key point here…", hint: label(keys.card), run: cardHere },
         ...(video || PHONE ? [] : [{ id: "listen", label: listen ? "Stop listening" : "Listen", hint: label(keys.listen), run: () => (listen ? stopListening() : startListening()) }]),
         { id: "collected", label: questionsShown ? "Close collected" : "Collected", hint: label(keys.collected), run: () => p.onShowSide("questions") },

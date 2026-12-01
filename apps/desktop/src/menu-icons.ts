@@ -14,6 +14,9 @@ const BY_ID: Record<string, Icon> = {
   "review-source": Play,
   review: Play,
   rename: PencilSimple,
+  exercises: NotePencil,
+  "edit-card": PencilSimple,
+  "retire-card": Archive,
   edit: PencilSimple,
   author: User,
   // The iPhone's Filter sheet (Kind, Skill, Author) and a row's Select.

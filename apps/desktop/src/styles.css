@@ -4436,3 +4436,18 @@ body:has(.kb-bar) .phone-reader { padding-bottom: var(--kb-bar-inset); }
 .mute-word { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 17px; }
 .mute-word .phone-back { flex: none; min-height: 44px; font-size: 15px; }
 .mute-none { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.4; }
+
+/* Edit exercises… (Exercises.tsx): one source's or skill's exercises in a sheet, a row a question over its answer. */
+.panel.exercises { padding: 8px; }
+.panel.exercises:focus-visible { outline: none; }
+.exercises-list { list-style: none; margin: 0; padding: 0; }
+.exercises-list .review-edit { padding: 8px; }
+.exercises-list .field.quiz-answer { min-height: 0; }
+.exercise-row { display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 8px; border: 0; border-radius: 8px; background: none; text-align: left; }
+.exercise-row:hover, .exercise-row[data-state="open"] { background: var(--bg-hover); }
+.exercise-row:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.exercise-q { color: var(--text); }
+.exercise-a { color: var(--muted); font-size: 13px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.exercises-none { margin: 0; padding: 8px; color: var(--muted); }
+.phone .overlay:has(> .panel.exercises) { padding: 8vh 8px 16px; }
+.phone .exercise-row { min-height: 44px; }
