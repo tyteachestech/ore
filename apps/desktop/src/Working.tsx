@@ -25,7 +25,7 @@ export function Working({ label, children, slow, stage = "work" }: { label: stri
 
 /** True once a wait passes 5 s, for a wait drawn its own way that still says how long it takes. With `ms`, once it
  *  has taken a moment: a wait said only then, so a quick one never flashes it. A timer, not a CSS delay: the delayed
- *  reveal by animation stayed hidden through a whole 8 s wait once in CI (F-new-late-reveal-stuck). */
+ *  reveal by animation stayed hidden through a whole 8 s wait once in CI (F1066). */
 export function useLate(on = true, ms = 5000) {
   const [late, setLate] = useState(false);
   useEffect(() => {

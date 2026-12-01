@@ -1,7 +1,7 @@
-import { useLate } from "./Working";
 // Diagrams in the source note (D40, D103): the in-house editor in an overlay, and the static preview the
 // note shows. Loaded only when a note has a diagram or one is being drawn, so it stays out of the main bundle.
 import { createElement, useCallback, useEffect, useRef, useState } from "react";
+import { useLate } from "./Working";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createPortal } from "react-dom";
 import Editor from "./draw/Editor";
