@@ -672,7 +672,7 @@ export const saveTeach = (lib: Library, update: (c: TeachCache) => TeachCache): 
 export async function openPost(lib: Library, url: string): Promise<Item> {
   const post = Object.values(readCache(lib).feeds).flatMap((c) => c.posts).find((p) => p.url === url) ?? laterMarks(lib).get(linkKey(url))?.post;
   const feed = post && listFeeds(lib).find((f) => f.url === post.feed);
-  const item = await addSource(lib, url, { preview: true, skills: feed?.skills });
+  const item = await addSource(lib, url, { preview: true, skills: feed?.skills, published: post?.published });
   markRead(lib, [url]);
   return item;
 }

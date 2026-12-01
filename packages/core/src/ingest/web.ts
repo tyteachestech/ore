@@ -554,6 +554,12 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     const paper = paperAuthors(document as unknown as Document);
     // linkedom's window is the real one where there is one (the iPhone's web view), and its
     // getComputedStyle throws on a parsed element: without a window Defuddle reads styles as it does on the Mac.
+    // Defuddle takes out of the text the picture the page names as its share image (og:image), as a cover said
+    // twice. Ore draws no cover apart from the text, so that left an article one picture short (real-use round 6:
+    // one of four charts). The page's share image is named as none while Defuddle reads; a thumbnail reads the
+    // HTML itself (`pageImage`).
+    for (const m of document.querySelectorAll('meta[property="og:image"], meta[name="twitter:image"], meta[name="sailthru.image.full"]')) m.remove();
+    document.head?.insertAdjacentHTML("afterbegin", '<meta property="og:image" content="https://ore.invalid/none">');
     Object.defineProperty(document, "defaultView", { value: null });
     const r = await quiet(() => Defuddle(document as unknown as Document, url, { markdown: true }));
     const markdown = chartLinks(inlineMath(htmlTables(r.content.trim())));

@@ -303,7 +303,7 @@ export default function DiagramEditor({ args, name, loaded, notify, onClose, onF
       </div>
       <div className="diagram-canvas">
         {/* A wait says so: a slow read left the sheet blank. */}
-        {!initial && <p className="diagram-opening" role="status">Opening…</p>}
+        {!initial && <p className="diagram-opening late" role="status">Opening…</p>}
         {initial && (
           <Editor
             initial={initial.els}

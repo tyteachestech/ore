@@ -2,6 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { appendFileSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { addHighlight } from "../src/annotations.ts";
+import { cleanDate } from "../src/ingest/check.ts";
 import { arrangeFeeds, clearPreviews, closePost, feedView, findFeed, followFeed, importOpml, listFeeds, markLater, markRead, openPost, parseFeed, refreshFeeds, restoreFeed, setFeed, unfollowFeed } from "../src/feeds.ts";
 import { addSource, linkKey } from "../src/ingest/index.ts";
 import { allItems, createItem, findItem, keepPreview, listItems, updateItemMeta } from "../src/items.ts";
@@ -242,6 +243,13 @@ describe("Later: a post he wants to read when he has the time (D385)", () => {
     expect(later(lib)).toEqual([POST]);
     // It still opens to read, filed under its feed's skills if he keeps it.
     expect((await openPost(lib, POST)).meta.skills).toEqual(["ai"]);
+  });
+
+  test("a post opened from the Feed keeps the date its feed gave, when its page names none (real-use round 6)", async () => {
+    const lib = await followed();
+    const post = feedView(lib).posts.find((p) => p.url === POST)!;
+    expect(post.published).toBeTruthy();
+    expect((await openPost(lib, POST)).meta.published).toBe(cleanDate(post.published)!);
   });
 
   test("the latest mark wins across devices, as read marks do", async () => {

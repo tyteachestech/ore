@@ -144,6 +144,17 @@ const PAGES: Case[] = [
 ];
 
 describe("import coverage: web pages", () => {
+  test("a page's own share picture (og:image) stays in the article with its other pictures", async () => {
+    const url = "https://charts.example/four-ways/";
+    const d = await htmlToDoc(web("share-image.html"), url);
+    expect(d.title).toBe("Four ways to draw a share of a whole");
+    expect(d.author).toBe("Ore fixtures");
+    expect(d.published).toBe("2026-11-28T09:00:00+00:00");
+    expect(d.markdown).toContain("A page often names one of its own pictures");
+    expect(d.markdown).toContain("the only one that shows two levels at once.");
+    expect([...d.markdown.matchAll(/!\[([^\]]*)\]/g)].map((m) => m[1])).toEqual(["Pie chart", "Donut chart", "Sunburst chart", "Rose chart"]);
+  });
+
   for (const c of PAGES)
     test(c.name, async () => {
       serve({ [c.url]: { body: web(c.fixture), type: HTML } });
