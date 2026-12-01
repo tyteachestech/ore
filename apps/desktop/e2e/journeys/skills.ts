@@ -1511,7 +1511,7 @@ journey("dig and forge: an explanation and a write-up he was typing, and a try n
     await skill(/^Focus & Attention$/);
     await page.getByRole("button", { name: "Forge" }).click();
     await row.locator(".forge-open").click();
-    await page.getByRole("button", { name: "I did it" }).click();
+    // The page opens on the write-up he left (F1182): no "I did it" to press first.
     await until("the write-up he was typing is back", async () => (await page.getByLabel("How did it go?").inputValue()) === "Got three of five, the rest");
     await page.getByLabel("How did it go?").fill("");
     await page.keyboard.press("Escape");
