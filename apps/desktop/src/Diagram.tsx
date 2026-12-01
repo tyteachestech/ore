@@ -322,7 +322,10 @@ export default function DiagramEditor({ args, name, loaded, notify, onClose, onF
             if (e.key === "Enter") {
               e.preventDefault();
               nameSettled.current = true;
-              void rename(current).then(toCanvas);
+              // The drawing takes the keys once the name lands, unless he has gone on meanwhile (into a label):
+              // landing then took them mid-word, and the rest ran as shortcuts (real-use round 14).
+              const field = e.currentTarget;
+              void rename(current).then(() => (document.activeElement === field || document.activeElement === document.body) && toCanvas());
             }
             if (e.key === "Escape") {
               e.preventDefault();

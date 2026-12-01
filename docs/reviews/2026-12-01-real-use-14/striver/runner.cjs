@@ -1,0 +1,16 @@
+const {webkit}=require('playwright');
+const fs=require('fs'); const readline=require('readline'); const {performance}=require('perf_hooks');
+const root=process.cwd(),out=root+'/codex-out/striver',lib=root+'/codex-out/libs/striver';
+const walk=(d)=>fs.readdirSync(d,{withFileTypes:true}).flatMap(x=>x.isDirectory()?walk(d+'/'+x.name):[d+'/'+x.name]);
+const rows=d=>walk(lib+'/'+d).filter(x=>x.endsWith('.jsonl')).flatMap(f=>fs.readFileSync(f,'utf8').trim().split('\n').filter(Boolean).map(x=>JSON.parse(x)));
+const baseline=rows('reviews');fs.writeFileSync(out+'/baseline.json',JSON.stringify({count:baseline.length}));
+(async()=>{global.browser=await webkit.connect('ws://[::1]:1760/');global.ctx=await browser.newContext({viewport:{width:1280,height:800},deviceScaleFactor:2,timezoneId:'America/Los_Angeles'});global.page=await ctx.newPage();page.setDefaultTimeout(12000);
+await page.addInitScript('window.__ORE_BRIDGE=1768; Math.random=()=>0.1');await page.addInitScript({path:root+'/apps/desktop/scripts/mock/tauri.js'});await page.clock.setSystemTime(new Date('2026-12-01T08:00:00-08:00'));
+global.day=1; global.metrics=[];global.snap=async(name,p=page)=>{await p.screenshot({path:out+'/'+name+'.png'});return (await p.locator('body').innerText()).slice(0,16000)};
+global.log=(step,msg)=>fs.appendFileSync(out+'/log.md',`- Day ${day} | ${step} | ${msg}\n`);
+global.measure=async(label,fn)=>{const start=performance.now();const res=await fn();const ms=Math.round(performance.now()-start);metrics.push({day,label,ms});fs.writeFileSync(out+'/timings.json',JSON.stringify(metrics,null,2));console.log('TIME',label,ms);return res};
+global.audit=()=>{const base=new Set(baseline.map(x=>x.id||x.ts+':'+x.card));const r=rows('reviews').filter(x=>!base.has(x.id||x.ts+':'+x.card));const s=rows('sessions');fs.writeFileSync(out+`/day${day}-audit.json`,JSON.stringify({reviews:r,sessions:s},null,2));return r.map(x=>({card:x.card,ts:x.ts,rating:x.rating,elapsed_ms:x.elapsed_ms,due:x.state_after?.due}))};
+fs.writeFileSync(out+'/log.md','# Striver friction log\n\nSeven forward-only days, December 1–7, 2026. Waits measured around UI actions with performance.now(); deliberate clock advances identified separately.\n\n');
+await measure('Day 1 initial Home',async()=>{await page.goto('http://localhost:1767/');await page.getByRole('button',{name:'Start review',exact:true}).waitFor()});console.log(await snap('d1-home'));
+const rl=readline.createInterface({input:process.stdin,terminal:false});for await(const line of rl){try{let result=await eval('(async()=>{'+line+'})()');if(result!==undefined)console.log(typeof result==='string'?result:JSON.stringify(result));}catch(e){console.log('ERR',e.stack)}console.log('READY')} await ctx.close(); await browser.close();
+})();

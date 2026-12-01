@@ -28,7 +28,7 @@ import { DotNumber, minutes, minutesText, Ring, ringDots } from "./Ring";
 import { endPlan, type EndProg, LapCentre, lapPlan, lapTickUp, levelAt, SkillRows, SkillStage, overDots, Sparkles, useLap } from "./Lap";
 import { SkillChip } from "./Skills";
 import { beforeFlushKept, DRAFT_MS, errorText, focusPicked, missedOf, kept, LIBRARY_BACK, useDay, useFocusWhileMounted, useLibraryChanges, type Notify } from "./util";
-import { Working } from "./Working";
+import { useLate, Working } from "./Working";
 import { Timeline } from "./Timeline";
 import { ExerciseText } from "./ExerciseText";
 import { MOMENT_MOOD, momentFor, type Moment } from "./moment";
@@ -138,6 +138,8 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   const [, draw] = useReducer((n: number) => n + 1, 0);
   useEffect(() => s.watch(draw), [s]);
   const { queue, done, busy, end, start } = s;
+  // Said only once the save has taken a moment, so a quick end never flashes it.
+  const finishing = useLate(s.finishing, 600);
   const [card, setCard] = useState<CardFull | null>(null);
   const [phase, setPhase] = useState<Phase>("answer");
   const [answer, setAnswer] = useState("");
@@ -976,6 +978,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
           // that a miss set back, and the session never ended on it. The spacer keeps the buttons to the right.
           <span className="review-head-gap" />
         )}
+        {finishing && <span className="loading"><Working label="Finishing…" /></span>}
         {s.canUndo && (
           <Hint text="Undo last rating" keys="undo">
             <button className="quiz-close" aria-label="Undo last rating" disabled={busy} onClick={() => s.undoLast()}>
@@ -1095,7 +1098,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
                 />
                 {earlierLine}
                 <div className={`quiz-label${askSure ? " ask" : ""}`} id="review-sure">
-                  How sure are you?
+                  {askSure ? SURE_FIRST : "How sure are you?"}
                 </div>
                 <Sure refEl={sureRef} conf={conf} onPick={(n) => (conf === n ? (setConf(undefined), keepDraft(card, answer)) : pickSure(n))} />
                 <div className="review-foot">
@@ -1161,7 +1164,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
                 ) : (
                   <>
                     <div className={`quiz-label${askSure ? " ask" : ""}`} id="review-sure">
-                      How sure are you?
+                      {askSure ? SURE_FIRST : "How sure are you?"}
                     </div>
                     <Sure refEl={sureRef} conf={conf} onPick={(n) => (conf === n ? (setConf(undefined), keepDraft(card, answer)) : pickSure(n))} />
                   </>
@@ -1228,7 +1231,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
                   </>
                 )}
                 {card.kind === "prompt" && !marks && !gradeError && (
-                  <p className="loading review-grading"><Working stage="check" label="Checking your answer…" slow="This can take about 20 seconds." /></p>
+                  <p className="loading review-grading"><Working stage="check" label="Checking your answer…" slow="This can take about 20 seconds." long="You can compare it with the answer and rate it yourself." /></p>
                 )}
                 {grade?.feedback && <div className="review-feedback"><ExerciseText text={grade.feedback} /></div>}
                 {gradeError && PHONE ? (
@@ -2035,6 +2038,10 @@ function useCheckIn(pick: string[] | null, source: string | undefined, quick: bo
 
 /** Review, with one question first on the days it applies: did he use the thing he is trying? It is asked where he
  *  reliably is, takes how it went, and one key ("Not yet", Esc) goes past it. */
+/** Check pressed with no confidence picked: the label says what is missing; orange alone read as nothing happening
+ *  (real-use rounds 10 and 13). */
+const SURE_FIRST = "How sure are you? Pick one to check.";
+
 export function Review(props: Parameters<typeof Session>[0]) {
   // Two minutes after days away start on an exercise, no question first: the check-in waits for his next full session.
   const [t, pass] = useCheckIn(props.pick, props.source, !!props.quick || !!props.short);

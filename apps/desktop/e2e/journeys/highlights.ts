@@ -236,7 +236,7 @@ journey("highlight: a selection snaps to whole words and the full stop, ⌥ keep
   await select(page, "ach successful retrieval changes the memory its");
   await popup.waitFor();
   await until("it snaps out to whole words", async () => (await active()) === "Each successful retrieval changes the memory itself.");
-  await page.keyboard.press("Escape"); // drops the fresh one
+  await page.keyboard.press("Backspace"); // takes the fresh one away (Esc keeps it, D393)
   await popup.waitFor({ state: "hidden" });
   // At once, before the reader has finished with the first drag: on a busy Mac its clearing of that selection came
   // after this press and took the new one with it (the Highlight popup never came, 16 runs in 20).
@@ -260,7 +260,7 @@ journey("highlight: a double click keeps its sentence in one step, ⌥ double cl
   await popup.waitFor();
   await until("the sentence is the highlight", async () => (await active()) === "It strengthens the route back to the information and adds new cues, so the next retrieval is easier.");
   if (writes.length !== 1) throw new Error(`a double click wrote ${writes.length} times`);
-  await page.keyboard.press("Escape"); // drops the fresh one
+  await page.keyboard.press("Backspace"); // takes the fresh one away (Esc keeps it, D393)
   await popup.waitFor({ state: "hidden" });
   const other = await pointAt(page, "Effortful");
   await page.keyboard.down("Alt");
@@ -393,7 +393,7 @@ journey("highlight: a triple click whose selection runs past the text keeps the 
   await until("the sentence is highlighted", async () => (await kept()).some((t) => t.startsWith("Decades of laboratory") && t.endsWith("no feedback is given.")));
 });
 
-journey("highlight: an edge move that fails to save leaves it untouched, so Esc still drops it", async (page) => {
+journey("highlight: Esc on one he just made closes its popup and keeps it, and an edge move that fails to save puts the edge back", async (page) => {
   await openSource(page, AGENTS);
   const kept = () => page.evaluate(() => [...(CSS.highlights.get("hl-keep") ?? [])].map((r) => r.toString()));
   const popup = page.getByRole("dialog", { name: "Highlight" });
@@ -412,8 +412,11 @@ journey("highlight: an edge move that fails to save leaves it untouched, so Esc 
   await until("the move fails and says so", async () => (await page.locator(".toast").allInnerTexts()).some((t) => t.includes("The library is busy.")));
   await fail(false);
   await until("the edge is back where it was", async () => (await kept()).includes("Agents are systems where the model"));
+  // Esc closes the popup and keeps the highlight, as Enter does (D393): it used to take it away with no word.
   await page.keyboard.press("Escape");
-  await until("Esc drops the untouched highlight", async () => !(await kept()).some((t) => t.startsWith("Agents are systems")));
+  await popup.waitFor({ state: "hidden" });
+  await page.waitForTimeout(400);
+  if (!(await kept()).includes("Agents are systems where the model")) throw new Error("Esc took the highlight he had just made");
 });
 
 journey("highlight: an edge he dragged is his, so Esc keeps the highlight and ⌘Z moves the edge back", async (page) => {
@@ -499,7 +502,7 @@ async function selectPastTheEdge(page: Page, knob = false) {
     await page.mouse.up();
     const beyond = `Passage ${at.last + 2} `;
     await until("the highlight runs from where the drag began into the next screen", async () => (await kept()).some((t) => t.startsWith(`Passage ${at.from} `) && t.includes(beyond)));
-    await page.keyboard.press("Escape");
+    await page.keyboard.press("Backspace"); // the same text comes in again for the next journey: nothing of this one stays on it
   } finally {
     await ore("archive", made.id).catch(() => {});
     rmSync(dir, { recursive: true, force: true });

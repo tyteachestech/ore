@@ -1,0 +1,87 @@
+[
+  {
+    "day": 1,
+    "label": "Day 1 initial Home",
+    "ms": 409
+  },
+  {
+    "day": 1,
+    "label": "Day 1 reveal answer",
+    "ms": 40
+  },
+  {
+    "day": 1,
+    "label": "Day 1 rating Again",
+    "ms": 229
+  },
+  {
+    "day": 1,
+    "label": "Day 1 add practice plan",
+    "ms": 49
+  },
+  {
+    "day": 2,
+    "label": "Day 2 Home reload",
+    "ms": 344
+  },
+  {
+    "day": 2,
+    "label": "Day 2 check-in reflection saved",
+    "ms": 1359
+  },
+  {
+    "day": 2,
+    "label": "Day 2 Fact AI check (upper bound: observer attached after click)",
+    "ms": 9070
+  },
+  {
+    "day": 2,
+    "label": "Day 2 Good save",
+    "ms": 342
+  },
+  {
+    "day": 2,
+    "label": "Day 2 leave to usable ending",
+    "ms": 798
+  },
+  {
+    "day": 3,
+    "label": "Day 3 phone Home",
+    "ms": 1150
+  },
+  {
+    "day": 4,
+    "label": "Day 4 Home reload",
+    "ms": 360
+  },
+  {
+    "day": 4,
+    "label": "Day 4 Dig asks ready",
+    "ms": 15421
+  },
+  {
+    "day": 4,
+    "label": "Day 4 make try mine",
+    "ms": 824
+  },
+  {
+    "day": 4,
+    "label": "Day 4 Fact AI check",
+    "ms": 9377
+  },
+  {
+    "day": 6,
+    "label": "Day 6 Dig asks ready",
+    "ms": 18455
+  },
+  {
+    "day": 6,
+    "label": "Day 6 phone Dig save without AI",
+    "ms": 86
+  },
+  {
+    "day": 6,
+    "label": "Day 6 Explain answer reveal (grading still running)",
+    "ms": 42
+  }
+]

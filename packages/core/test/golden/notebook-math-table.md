@@ -2,6 +2,7 @@
 id: <id>
 type: article
 title: Cooling, measured
+author: Ines Varga, Tomas Reyes
 captured_at: <time>
 text_sha256: a73f71d6771f549089c3c7baf95da411afec1f0bbd97f238f9746ebfc95135eb
 status: inbox

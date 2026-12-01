@@ -309,7 +309,7 @@ export function announce(q: Question, s: Saved, how: "contribution" | "done" | "
     if (added) added = r.answers?.at(-1)?.ts;
     onUndone();
   };
-  notify(how === "contribution" ? "Added to your answer" : how === "card" ? "Answered. An exercise is on its way" : "Answered", "info", undo, s.again ? redo : undefined);
+  notify(how === "contribution" ? "Added to your answer" : how === "card" ? (PHONE ? "Answered. Your Mac will draft the exercise" : "Answered. An exercise is on its way") : "Answered", "info", undo, s.again ? redo : undefined);
 }
 
 /** Mark answered / Reopen and Delete on a list of questions, the same on the skill page and in the

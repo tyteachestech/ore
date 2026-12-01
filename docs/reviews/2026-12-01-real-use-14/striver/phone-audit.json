@@ -1,0 +1,132 @@
+[
+  {
+    "ts": "2026-12-03T16:00:54.084Z",
+    "card": "01M8SAE1KPJJ9V1SHWA6BVW1QX",
+    "session": "01M8YA62JRXRF8K8EJWP9P6PDP",
+    "confidence": 1,
+    "rating": 1,
+    "elapsed_ms": 6324,
+    "state_before": {
+      "due": "2026-02-18T22:25:29.268Z",
+      "stability": 2.3065,
+      "difficulty": 2.11810397,
+      "elapsed_days": 0,
+      "scheduled_days": 2,
+      "reps": 1,
+      "lapses": 0,
+      "learning_steps": 0,
+      "state": 2,
+      "last_review": "2026-02-16T22:25:29.268Z"
+    },
+    "state_after": {
+      "due": "2026-12-04T16:00:54.084Z",
+      "stability": 1.24266014,
+      "difficulty": 7.39450274,
+      "elapsed_days": 290,
+      "scheduled_days": 1,
+      "reps": 2,
+      "lapses": 1,
+      "learning_steps": 0,
+      "state": 2,
+      "last_review": "2026-12-03T16:00:54.084Z"
+    },
+    "path": "/lib/reviews/2026-12.iphone.jsonl"
+  },
+  {
+    "ts": "2026-12-06T16:01:04.740Z",
+    "card": "01M8SAE1KZQEVFAPBJCV00QZ1K",
+    "session": "01M961CJ59RPYK97DGK506HY3A",
+    "confidence": 1,
+    "rating": 1,
+    "elapsed_ms": 6150,
+    "state_before": {
+      "due": "2026-07-06T10:38:58.239Z",
+      "stability": 1.2931,
+      "difficulty": 5.11217071,
+      "elapsed_days": 0,
+      "scheduled_days": 1,
+      "reps": 1,
+      "lapses": 0,
+      "learning_steps": 0,
+      "state": 2,
+      "last_review": "2026-07-05T10:38:58.239Z"
+    },
+    "state_after": {
+      "due": "2026-12-07T16:01:04.740Z",
+      "stability": 0.77186263,
+      "difficulty": 8.37863212,
+      "elapsed_days": 154,
+      "scheduled_days": 1,
+      "reps": 2,
+      "lapses": 1,
+      "learning_steps": 0,
+      "state": 2,
+      "last_review": "2026-12-06T16:01:04.740Z"
+    },
+    "path": "/lib/reviews/2026-12.iphone.jsonl"
+  },
+  {
+    "type": "start",
+    "id": "01M8YA62J8H49VRA3D35W9TQQF",
+    "ts": "2026-12-03T16:00:47.688Z",
+    "path": "/lib/sessions/2026-12.iphone.jsonl"
+  },
+  {
+    "type": "start",
+    "id": "01M8YA62JRXRF8K8EJWP9P6PDP",
+    "ts": "2026-12-03T16:00:47.704Z",
+    "path": "/lib/sessions/2026-12.iphone.jsonl"
+  },
+  {
+    "type": "end",
+    "id": "01M8YA62J8H49VRA3D35W9TQQF",
+    "ts": "2026-12-03T16:00:47.717Z",
+    "reviews": 0,
+    "kept": 0,
+    "rescued": 0,
+    "cut": [],
+    "path": "/lib/sessions/2026-12.iphone.jsonl"
+  },
+  {
+    "type": "end",
+    "id": "01M8YA62JRXRF8K8EJWP9P6PDP",
+    "ts": "2026-12-03T16:01:00.165Z",
+    "reviews": 1,
+    "kept": 0,
+    "rescued": 0,
+    "cut": [],
+    "path": "/lib/sessions/2026-12.iphone.jsonl"
+  },
+  {
+    "type": "start",
+    "id": "01M961CJ4STCQH4TQ8X3RKT2XT",
+    "ts": "2026-12-06T16:00:58.521Z",
+    "path": "/lib/sessions/2026-12.iphone.jsonl"
+  },
+  {
+    "type": "start",
+    "id": "01M961CJ59RPYK97DGK506HY3A",
+    "ts": "2026-12-06T16:00:58.537Z",
+    "path": "/lib/sessions/2026-12.iphone.jsonl"
+  },
+  {
+    "type": "end",
+    "id": "01M961CJ4STCQH4TQ8X3RKT2XT",
+    "ts": "2026-12-06T16:00:58.548Z",
+    "reviews": 0,
+    "kept": 0,
+    "rescued": 0,
+    "cut": [],
+    "path": "/lib/sessions/2026-12.iphone.jsonl"
+  },
+  {
+    "type": "end",
+    "id": "01M961CJ59RPYK97DGK506HY3A",
+    "ts": "2026-12-06T16:01:04.820Z",
+    "reviews": 1,
+    "kept": 0,
+    "rescued": 0,
+    "cut": [],
+    "path": "/lib/sessions/2026-12.iphone.jsonl"
+  }
+]

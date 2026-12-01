@@ -24,7 +24,7 @@ import { escTaken, Hint, onlyTabbed } from "./Hint";
 import { useSideWidth } from "./Notes";
 import { cancelOre, ore, oreJob, oreWith, opt, whileOut, type SkillColor } from "./ore";
 import { is, type KeyId } from "./keys";
-import { errorText, load, type Notify } from "./util";
+import { errorText, kept, load, type Notify } from "./util";
 import { readingAt, readingNear } from "./Outline";
 import { Working } from "./Working";
 import { mentionMatches, pointedAt, type Mention } from "./mentions";
@@ -113,15 +113,34 @@ const firstLine = (m: string) => { const s = m.replace(/\s+/g, " ").trim(); retu
 /** What is saved of a turn: not the words of a reply still being written. */
 const settled = ({ partial: _p, searching: _s, looking: _l, kept, ...t }: TutorTurn): TutorTurn => (kept && kept !== "adding" ? { ...t, kept } : t);
 
+/** The question he was typing, and a chat whose save failed, kept on this device: both were only on screen, so a
+ *  relaunch lost the question and the whole chat with its reply (real-use round 14). */
+const typed = kept<Pick<TutorDraft, "input" | "mentions">>("ore.tutor-draft", 30 * 24 * 3600_000);
+const unsavedChats = kept<Record<string, SavedChat>>("ore.tutor-unsaved", 30 * 24 * 3600_000);
+/** By chat, so one still waiting from an earlier launch is not written over by the next one that fails. */
+const unsavedChat = {
+  all: () => Object.values(unsavedChats.get("chats") ?? {}),
+  set: (c: SavedChat) => unsavedChats.set("chats", { ...unsavedChats.get("chats"), [c.id]: c }),
+  delete: (id: string) => {
+    const { [id]: gone, ...rest } = unsavedChats.get("chats") ?? {};
+    if (gone) Object.keys(rest).length ? unsavedChats.set("chats", rest) : unsavedChats.delete("chats");
+  },
+};
+
 /** The tutor's chat, his draft and its requests, held in App so closing the panel or moving around the
  *  app loses nothing and never asks twice. Every chat is saved in the library (D172, `ore chat`) after each
  *  message and reply, so New chat sets nothing aside to lose: the old one is in the list of chats, and a
  *  reply still being written for it lands in its file. */
 export function useTutorChat(notify: Notify) {
   const [turns, setTurns] = useState<TutorTurn[]>([]);
-  const [draft, setDraftState] = useState<TutorDraft>({ input: "", mentions: [] });
+  const [draft, setDraftState] = useState<TutorDraft>(() => ({ input: "", mentions: [], ...typed.get("draft") }));
   const draftNow = useRef(draft);
-  const setDraft = (f: (d: TutorDraft) => TutorDraft) => setDraftState((draftNow.current = f(draftNow.current)));
+  const setDraft = (f: (d: TutorDraft) => TutorDraft) => {
+    const d = (draftNow.current = f(draftNow.current));
+    if (d.input.trim()) typed.set("draft", { input: d.input, mentions: d.mentions });
+    else typed.delete("draft");
+    setDraftState(d);
+  };
   /** Holds a message typed while a reply is being written, to send when it lands (Claude's and ChatGPT's
    *  queued message). A second one joins the first: one message waits, never a stack. */
   const hold = (turn: Omit<TutorTurn, "id" | "pointed">, page: Mention[]) =>
@@ -152,7 +171,8 @@ export function useTutorChat(notify: Notify) {
     serial(f).then(
       () => true,
       (e) => {
-        notify(errorText(e, "save the chat"), "error");
+        // Says what wasn't saved: beside a whole answer, the bare reason read as nothing lost (real-use round 14).
+        notify(`Chat not saved: ${errorText(e)}`, "error");
         return false;
       },
     );
@@ -168,8 +188,14 @@ export function useTutorChat(notify: Notify) {
     const chat = { ...m, carry: carryNow.current, turns: now.current.map(settled) };
     const ok = await write(() => oreWith(JSON.stringify(chat), "chat", "--set", "--merge"));
     if (ok && unsaved.current === m.id) unsaved.current = stuck.current = null;
-    if (!ok) unsaved.current = m.id;
+    if (ok) unsavedChat.delete(m.id);
+    else (unsaved.current = m.id), unsavedChat.set(chat);
   };
+  // A chat whose save failed before the app closed is saved now, into the list of chats; if the write fails again
+  // it stays kept for the next time.
+  useEffect(() => {
+    for (const c of unsavedChat.all()) void serial(() => oreWith(JSON.stringify(c), "chat", "--set", "--merge")).then(() => unsavedChat.delete(c.id), () => {});
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   /** Before the chat on screen gives way to another: one whose save failed is saved again first, and stays on
    *  screen (with the error) if that fails too, so leaving it never loses it (Codex UX sweep 2). */
   const savedFirst = async () => {
@@ -364,6 +390,8 @@ export function useTutorChat(notify: Notify) {
     if ((await savedFirst()) && now.current.length === n) clear();
   };
   const clear = () => {
+    // Left unsaved by his own second ask: it is not brought back at the next launch.
+    if (unsaved.current) unsavedChat.delete(unsaved.current);
     unsaved.current = null;
     stuck.current = null;
     unqueue();
@@ -384,6 +412,7 @@ export function useTutorChat(notify: Notify) {
     let ok = false;
     try {
       if (!(await savedFirst())) return void (ok = true);
+      if (unsaved.current) unsavedChat.delete(unsaved.current); // left unsaved by his second ask
       const c = await serial(() => ore<SavedChat & { root?: string }>("chat", id));
       if (c.root) libraryRoot = c.root;
       update(() => c.turns.map((t) => (t.reply === undefined && !t.error && !flying.current.has(t.id) ? { ...t, error: "No reply came: Ore closed before it did." } : t)));
@@ -867,7 +896,7 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
                 ) : t.reply === undefined || typing(t) ? (
                   // What it is doing, as far as the stream says (D146): his sources come first (D137), a web search
                   // is reported as it starts and ends, and after one the reply is written from what it found.
-                  <Working stage={t.searching ? "search" : t.searched ? "write" : "read"} label={t.searching ? "Searching the web…" : t.looking ?? (t.searched ? "Writing…" : "Reading your sources…")} slow={t.searching ? "A search takes about 10 seconds." : "A reply takes about 10 seconds."} />
+                  <Working stage={t.searching ? "search" : t.searched ? "write" : "read"} label={t.searching ? "Searching the web…" : t.looking ?? (t.searched ? "Writing…" : "Reading your sources…")} slow={t.searching ? "A search takes about 10 seconds." : "A reply takes about 10 seconds."} long="You can keep reading, or stop it and ask again." />
                 ) : (
                   <>
                     {/* Copy (ChatGPT, Claude, Notion AI): beside the bubble, shown for the newest reply and on hover. */}
@@ -1121,20 +1150,54 @@ function marked(text: string, mentions: Mention[]) {
 const citeName = (c: AnyCitation) => ("url" in c ? siteName(c.site) : c.title);
 
 /** One run of citations as a pill named for its first source, "+1" for each more; its card on hover
- *  says where each is and quotes it, and a click opens it. Every source is also under Sources. */
+ *  says where each is and quotes it, and a click opens it. A pill for several lists them on a press and holds
+ *  the list open, since a press that opened the first left the others to a pointer's hover: no way to them by
+ *  keyboard or on the iPhone (real-use rounds 8 to 13). Arrows move in the list, Enter opens, Esc or a press
+ *  elsewhere puts it away. Every source is also under Sources. */
 function Pill({ run, open }: { run: AnyCitation[]; open: (c: AnyCitation) => void }) {
+  const [hover, setHover] = useState(false);
+  const [held, setHeld] = useState(false);
+  const pill = useRef<HTMLButtonElement>(null);
+  const card = useRef<HTMLDivElement>(null);
+  const many = run.length > 1;
+  // A press by keyboard (no pointer in the click) puts the keys in the list.
+  const press = (keys: boolean) => {
+    if (!many) return open(run[0]!);
+    setHeld(!held);
+    if (!held && keys) requestAnimationFrame(() => card.current?.querySelector("button")?.focus());
+  };
+  const away = (back: boolean) => {
+    setHeld(false);
+    setHover(false);
+    if (back) pill.current?.focus();
+  };
   return (
-    <Tooltip.Root delayDuration={150}>
+    <Tooltip.Root delayDuration={150} open={hover || held} onOpenChange={setHover}>
       <Tooltip.Trigger asChild onFocus={onlyTabbed}>
-        <button className="cite" aria-label={run.map((c) => `Source ${c.n}: ${"url" in c ? (c.title ? `${c.title} (${c.site})` : c.site) : c.title}`).join("; ")} onClick={() => open(run[0]!)}>
+        <button ref={pill} className="cite" aria-expanded={many ? held : undefined} aria-label={run.map((c) => `Source ${c.n}: ${"url" in c ? (c.title ? `${c.title} (${c.site})` : c.site) : c.title}`).join("; ")} onClick={(e) => press(e.detail === 0)}>
           <span className="cite-name">{citeName(run[0]!)}</span>
-          {run.length > 1 && <span className="cite-more">+{run.length - 1}</span>}
+          {many && <span className="cite-more">+{run.length - 1}</span>}
         </button>
       </Tooltip.Trigger>
       <Tooltip.Portal>
-        <Tooltip.Content className="cite-card" side="top" align="start" sideOffset={6} collisionPadding={8}>
+        <Tooltip.Content
+          ref={card}
+          className="cite-card"
+          side="top"
+          align="start"
+          sideOffset={6}
+          collisionPadding={8}
+          onEscapeKeyDown={() => away(card.current?.contains(document.activeElement) ?? false)}
+          onPointerDownOutside={(e) => (pill.current?.contains(e.target as Node) ? e.preventDefault() : away(false))}
+          onKeyDown={(e) => {
+            if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+            e.preventDefault();
+            const rows = [...e.currentTarget.querySelectorAll("button")];
+            rows[(rows.indexOf(document.activeElement as HTMLButtonElement) + (e.key === "ArrowDown" ? 1 : rows.length - 1)) % rows.length]?.focus();
+          }}
+        >
           {run.map((c) => (
-            <button key={c.n} tabIndex={-1} onClick={() => open(c)}>
+            <button key={c.n} tabIndex={held ? 0 : -1} onClick={() => (away(false), open(c))}>
               <span className="cite-where">{"url" in c ? c.site : c.heading ? `Your source › ${c.heading}` : "Your source"}</span>
               {c.title && <span className="cite-title">{c.title}</span>}
               <span className="cite-quote">{c.text}</span>

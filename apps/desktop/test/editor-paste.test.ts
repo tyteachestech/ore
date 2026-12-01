@@ -133,3 +133,28 @@ test("a formatted list pasted over a selection that runs into the next cell stay
   expect(rows(out.doc)[1]![0]).toBe("Retrieve Compare");
   expect(out.doc.childCount).toBeLessThanOrEqual(2);
 });
+
+test("pasted [[Title]] text becomes the link typing makes, for a title that is exactly one source's or skill's (real-use rounds 9 to 13)", async () => {
+  const { linkTitles } = await import("../src/editor/paste-links");
+  const root = document.createElement("div");
+  document.body.append(root);
+  const editor = await ed.createEditor(root, "See [[the testing effect]] and [[Nothing Called This]], [[Twice]] and `[[Learning]]`, then [[Learning]].", () => {});
+  try {
+    const view = editor.action((ctx) => ctx.get(core.editorViewCtx));
+    const targets = [
+      { kind: "item" as const, id: "01A", title: "The Testing Effect" },
+      { kind: "skill" as const, id: "learning", title: "Learning" },
+      { kind: "item" as const, id: "01B", title: "Twice" },
+      { kind: "item" as const, id: "01C", title: "Twice" },
+    ];
+    const linked = view.state.doc.copy(linkTitles(view.state.doc.content, view.state.schema.marks.link!, targets));
+    const links: [string, string][] = [];
+    linked.descendants((n) => void n.marks.forEach((m) => m.type.name === "link" && links.push([n.text ?? "", String(m.attrs.href)])));
+    // The source's own capitals; a title no source has, one two sources share, and one in code stay as pasted.
+    expect(links).toEqual([["The Testing Effect", "ore:item/01A"], ["Learning", "ore:skill/learning"]]);
+    expect(linked.textContent).toBe("See The Testing Effect and [[Nothing Called This]], [[Twice]] and [[Learning]], then Learning.");
+  } finally {
+    await editor.destroy();
+    root.remove();
+  }
+});

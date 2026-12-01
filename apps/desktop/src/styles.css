@@ -833,6 +833,9 @@ img.doc-thumb { cursor: zoom-in; }
 .doc a.fn, .doc a.fn-back { border-bottom: none; font-variant-numeric: tabular-nums; }
 .doc a.fn { font-size: 0.72em; vertical-align: super; line-height: 0; padding: 0 1px; }
 .doc .fn-caret { display: none; }
+/* A finger's tap on a mark the size of a comma: it takes taps from a little around it, the line unmoved. */
+.phone .doc a.fn { position: relative; }
+.phone .doc a.fn::after { content: ""; position: absolute; inset: -14px -10px; }
 /* A note set where the page put it reads as a note, smaller and quieter than the text (Books, Kindle). */
 .doc p:has(> a.fn-back:first-child) { font-size: 0.86em; color: var(--muted); }
 /* A run of notes folds under one row where it sits in the text (D386), spaced as a paragraph of it. Open,
@@ -2232,6 +2235,8 @@ button.try-stone:hover .stone { opacity: 1; }
   caret-color: var(--accent); transform-origin: center; min-width: 8px;
 }
 .draw-text::placeholder { color: var(--faint); font-size: 0.75em; }
+/* An empty link label sits on its arrow: the cue is read over the canvas, not through the line. */
+.draw-text[aria-label="Link label"]:placeholder-shown { background: var(--bg); }
 .draw-empty { position: absolute; inset: 0; display: grid; place-content: center; gap: 8px; text-align: center; pointer-events: none; color: var(--faint); font-size: 13px; }
 .draw-empty p { margin: 0; }
 .draw-empty .keys-line { display: flex; gap: 6px; align-items: center; justify-content: center; font-size: 12px; }
@@ -3594,8 +3599,10 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 .phone .phone-app:has(.phone-source .reader:not(:is(.bars-hidden, .dragging, .noting)) .phone-tools) .toasts { bottom: calc(env(safe-area-inset-bottom, 0px) + 46px + var(--tools-lift) + var(--audio-bar)); }
 /* Above the chip, which stands 106 pt up whatever bar is under it: as on the Mac above. */
 .phone .toasts[data-over-chip] { translate: 0 -104px; }
-/* The open drawer covers the page and what stands on it, a toast too, as a sheet does: over it, a toast hid the drawer's last row from a tap (F979). */
-:root.phone body:has(.phone-shell.open) :is(.toasts, .toast) { z-index: 8; }
+/* The open drawer covers the page and what stands on it, a toast too, as a sheet does: over it, a toast hid the drawer's last row from a tap (F979).
+   One made by a change in the drawer itself (a collection deleted) stands over it: under it, its Undo took closing the drawer first.
+   The stack is one layer, so an older toast rides up with it for the seconds both last. */
+:root.phone body:has(.phone-shell.open) :is(.toasts:not(:has(.toast[data-over])), .toast:not([data-over])) { z-index: 8; }
 .phone .phone-app:has(.phone-source .reader:not(:is(.bars-hidden, .dragging, .noting)) .phone-tools) .toasts[data-over-chip] { translate: 0 -52px; }
 /* Toast buttons are finger-sized on the phone, without growing the toast. */
 /* The last-resort crash screen (main.tsx): its one way back is a 44pt tap. */

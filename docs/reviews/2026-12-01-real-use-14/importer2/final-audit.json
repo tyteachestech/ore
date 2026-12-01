@@ -1,0 +1,384 @@
+{
+  "summaries": [
+    {
+      "title": "Chaptered Audio Learning",
+      "type": "article",
+      "id": "01M93EZJWTQZF14T9GJ7AQK688",
+      "status": "reading",
+      "captured": "2026-12-05T16:00:50.074Z",
+      "author": "Ore Fixture Author",
+      "bodyHash": "531a4c7bae987b76e24e70cb822f7aecc55654b423047e74269cf150f5ab170c",
+      "bodyCharacters": 248,
+      "headings": 2,
+      "tables": 0,
+      "timestamps": 2,
+      "originalMatches": true,
+      "kept": [
+        "source.mp3",
+        "transcript.vtt"
+      ]
+    },
+    {
+      "title": "Cooling field guide: 24 trials",
+      "type": "pdf",
+      "id": "01M8VQQYAR27ZWCNGN3DFBCF06",
+      "status": "reading",
+      "captured": "2026-12-02T16:00:01.368Z",
+      "author": "Ore Importer2",
+      "bodyHash": "1fcaa073cfeb1b8181a661488d261201a02e99a0632b2e6ab0b3eaef6dadc68b",
+      "bodyCharacters": 17070,
+      "headings": 48,
+      "tables": 24,
+      "timestamps": 0,
+      "originalMatches": true,
+      "kept": [
+        "layout.json",
+        "source.pdf"
+      ]
+    },
+    {
+      "title": "Cooling, measured",
+      "type": "article",
+      "id": "01M961ASAJNGA470FM7BJ2NN2K",
+      "status": "reading",
+      "captured": "2026-12-06T16:00:00.338Z",
+      "bodyHash": "1e647216a59adf0f655260a7e9bdd241acc7987d40c1947c3848aefcb9e43e51",
+      "bodyCharacters": 484,
+      "headings": 2,
+      "tables": 1,
+      "timestamps": 0,
+      "originalMatches": true,
+      "kept": [
+        "source.ipynb"
+      ]
+    },
+    {
+      "title": "'Learning' part 1 - Sleep for success",
+      "type": "article",
+      "id": "01M93EYERB8ZDGR0JP1VPK6QB1",
+      "status": "reading",
+      "captured": "2026-12-05T16:00:13.068Z",
+      "published": "2016-05-05",
+      "bodyHash": "5c92d6988b85c837c408b7539a02baf4c18cffcde8b1c2854775bc225925de18",
+      "bodyCharacters": 10502,
+      "headings": 0,
+      "tables": 0,
+      "timestamps": 17,
+      "originalMatches": null,
+      "kept": [
+        "page.html",
+        "source.mp3",
+        "transcript.vtt"
+      ]
+    },
+    {
+      "title": "Linked Notes",
+      "type": "epub",
+      "id": "01M8YA5FDJ5WTZT9JW3G34PRWD",
+      "status": "reading",
+      "captured": "2026-12-03T16:00:28.082Z",
+      "author": "Ore Fixtures",
+      "bodyHash": "c8397cb3c7adeb2d582f48bbe8ae1005b254df88b2a539b6200e5d210137c3b5",
+      "bodyCharacters": 1028,
+      "headings": 6,
+      "tables": 0,
+      "timestamps": 0,
+      "originalMatches": true,
+      "kept": [
+        "source.epub"
+      ]
+    },
+    {
+      "title": "Pricing a bundle",
+      "type": "pdf",
+      "id": "01M8VQSMY32J2AQZWEQ49BQCE6",
+      "status": "reading",
+      "captured": "2026-12-02T16:00:57.283Z",
+      "author": "Maya Reed",
+      "bodyHash": "80a8bc0a27aff7c897ddefda0f4f6664053dfb4678bbc735c4d0ad72fa964dcc",
+      "bodyCharacters": 323,
+      "headings": 0,
+      "tables": 0,
+      "timestamps": 0,
+      "originalMatches": true,
+      "kept": [
+        "layout.json",
+        "source.pdf"
+      ]
+    },
+    {
+      "title": "Signs and Lines",
+      "type": "epub",
+      "id": "01M8YA4MAGXX9A8WS8K904Q936",
+      "status": "reading",
+      "captured": "2026-12-03T16:00:00.336Z",
+      "author": "Ore Fixtures",
+      "bodyHash": "fbbd6fa7964732ce22f38a1bcf28f44f62098243dfabc7d4f94dddabc3ea7101",
+      "bodyCharacters": 240,
+      "headings": 2,
+      "tables": 1,
+      "timestamps": 0,
+      "originalMatches": true,
+      "kept": [
+        "source.epub"
+      ]
+    },
+    {
+      "title": "Some blogging myths",
+      "type": "article",
+      "id": "01M8S5CR0NTNPZERVRA76HHPTH",
+      "status": "reading",
+      "captured": "2026-12-01T16:00:51.221Z",
+      "author": "Julia Evans",
+      "published": "2023-06-05T07:30:34",
+      "bodyHash": "d445ccc75c54a4687cb8b6563d0936fc961b3ce887414b8863bd82693c92957c",
+      "bodyCharacters": 10905,
+      "headings": 12,
+      "tables": 0,
+      "timestamps": 0,
+      "originalMatches": null,
+      "kept": [
+        "source.html"
+      ]
+    },
+    {
+      "title": "The first 20 hours -- how to learn anything | Josh Kaufman | TEDxCSU",
+      "type": "youtube",
+      "id": "01M90WHF0RDJAJ19R6ZBME0Z4V",
+      "status": "reading",
+      "captured": "2026-12-04T16:00:04.120Z",
+      "author": "TEDx Talks",
+      "published": "2013-03-14",
+      "bodyHash": "ca54074c65a225a74a6920dec6e663da51f269c74ec626c2aa4d5194bec74a19",
+      "bodyCharacters": 16533,
+      "headings": 13,
+      "tables": 0,
+      "timestamps": 38,
+      "originalMatches": null,
+      "kept": [
+        "source.vtt"
+      ]
+    },
+    {
+      "title": "The testing effect",
+      "type": "article",
+      "id": "01M961BGZAZAGEV5FDMAG2WVTJ",
+      "status": "reading",
+      "captured": "2026-12-06T16:00:24.554Z",
+      "bodyHash": "6c7ff3b03715e19d3745ab4f26d9ce6fc3fa6e7965578b85f0ff5b1f204b94c4",
+      "bodyCharacters": 153,
+      "headings": 0,
+      "tables": 0,
+      "timestamps": 0,
+      "originalMatches": true,
+      "kept": [
+        "source.png"
+      ]
+    },
+    {
+      "title": "Watching a seed sprout",
+      "type": "article",
+      "id": "01M90WM2KV9GH9HS97J28NPSAJ",
+      "status": "reading",
+      "captured": "2026-12-04T16:01:29.723Z",
+      "bodyHash": "73f36f5809826f431dfd57df5b48d35abebfa0f9e7c95ac3aad138ad38b139b2",
+      "bodyCharacters": 669,
+      "headings": 0,
+      "tables": 0,
+      "timestamps": 0,
+      "originalMatches": true,
+      "kept": [
+        "source.html"
+      ]
+    },
+    {
+      "title": "Why is DNS still hard to learn?",
+      "type": "article",
+      "id": "01M8S5FDG3EZ2D32Z6EWBN4TYZ",
+      "status": "done",
+      "captured": "2026-12-01T16:02:18.755Z",
+      "finished": "2026-12-01T16:02:30.642Z",
+      "author": "Julia Evans",
+      "published": "2023-07-28T09:40:04",
+      "bodyHash": "695fe32a5389cf649d6e06e9abb71b1c337b2d737397a5e37b377e4b5a7b8f05",
+      "bodyCharacters": 13594,
+      "headings": 12,
+      "tables": 0,
+      "timestamps": 0,
+      "originalMatches": null,
+      "kept": [
+        "source.html"
+      ]
+    }
+  ],
+  "reviews": [
+    {
+      "ts": "2026-12-03T16:01:58.485Z",
+      "card": "01M8S5HCZY712ECET6PJWA41A1",
+      "session": "01M8YA6G0A5E33KB532TC4TNKW",
+      "confidence": 2,
+      "answer": "Show a readable timeline of attempted deliveries, errors, and the next retry. Explain each log field and let learners trigger a failure safely in a test app, then diagnose it from the evidence.",
+      "ai_rating": 4,
+      "ai": {
+        "vendor": "codex",
+        "model": "gpt-6.2-sol",
+        "prompt_version": "grade@4"
+      },
+      "rating": 3,
+      "elapsed_ms": 56561,
+      "state_before": {
+        "due": "2026-12-03T16:01:58.485Z",
+        "stability": 0,
+        "difficulty": 0,
+        "elapsed_days": 0,
+        "scheduled_days": 0,
+        "reps": 0,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 0
+      },
+      "state_after": {
+        "due": "2026-12-05T16:01:58.485Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 2,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-03T16:01:58.485Z"
+      },
+      "finishing": true
+    },
+    {
+      "ts": "2026-12-07T16:03:23.561Z",
+      "card": "01M8S5HCZY712ECET6PJWA41A1",
+      "session": "01M98KVJQPCN1SEF66VW1BEXKM",
+      "confidence": 3,
+      "answer": "Make hidden delivery attempts visible in a timeline: when attempted, the error, and when retry is scheduled. Explain the log and have the learner deliberately trigger a safe failure in a sandbox so they can practise diagnosing it.",
+      "ai_rating": 4,
+      "ai": {
+        "vendor": "codex",
+        "model": "gpt-6.2-sol",
+        "prompt_version": "grade@4"
+      },
+      "rating": 3,
+      "elapsed_ms": 69246,
+      "state_before": {
+        "due": "2026-12-05T16:01:58.485Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 2,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-03T16:01:58.485Z"
+      },
+      "state_after": {
+        "due": "2026-12-19T16:03:23.561Z",
+        "stability": 16.17726312,
+        "difficulty": 2.11121424,
+        "elapsed_days": 4,
+        "scheduled_days": 12,
+        "reps": 2,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-07T16:03:23.561Z"
+      }
+    }
+  ],
+  "sessions": [
+    {
+      "type": "start",
+      "id": "01M8YA6G0A5E33KB532TC4TNKW",
+      "ts": "2026-12-03T16:01:01.450Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8YA6G0A5E33KB532TC4TNKW",
+      "ts": "2026-12-03T16:01:58.678Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 0,
+      "cut": [],
+      "depth_days": 2,
+      "kept_skills": [
+        {
+          "skill": "teaching",
+          "n": 1
+        }
+      ],
+      "caught_up": true
+    },
+    {
+      "type": "start",
+      "id": "01M98KVJQPCN1SEF66VW1BEXKM",
+      "ts": "2026-12-07T16:02:13.878Z"
+    },
+    {
+      "type": "end",
+      "id": "01M98KVJQPCN1SEF66VW1BEXKM",
+      "ts": "2026-12-07T16:04:08.202Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 0,
+      "cut": [],
+      "depth_days": 14,
+      "longest_days": 4,
+      "kept_skills": [
+        {
+          "skill": "teaching",
+          "n": 1
+        }
+      ]
+    }
+  ],
+  "days": [
+    {
+      "day": "2026-12-01",
+      "sourcesCaptured": 2,
+      "ratings": 0,
+      "activeMs": 0
+    },
+    {
+      "day": "2026-12-02",
+      "sourcesCaptured": 2,
+      "ratings": 0,
+      "activeMs": 0
+    },
+    {
+      "day": "2026-12-03",
+      "sourcesCaptured": 2,
+      "ratings": 1,
+      "activeMs": 56561
+    },
+    {
+      "day": "2026-12-04",
+      "sourcesCaptured": 2,
+      "ratings": 0,
+      "activeMs": 0
+    },
+    {
+      "day": "2026-12-05",
+      "sourcesCaptured": 2,
+      "ratings": 0,
+      "activeMs": 0
+    },
+    {
+      "day": "2026-12-06",
+      "sourcesCaptured": 2,
+      "ratings": 0,
+      "activeMs": 0
+    },
+    {
+      "day": "2026-12-07",
+      "sourcesCaptured": 0,
+      "ratings": 1,
+      "activeMs": 69246
+    }
+  ]
+}

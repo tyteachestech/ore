@@ -1,0 +1,97 @@
+{
+  "day": 5,
+  "label": "Day 5 podcast and MP3",
+  "docs": [
+    {
+      "path": "items/2026/chaptered-audio-learning-01M93EZJWTQZF14T9GJ7AQK688/doc.md",
+      "title": "Chaptered Audio Learning",
+      "status": "reading",
+      "captured": "2026-12-05T16:00:50.074Z",
+      "words": 63,
+      "headings": 2,
+      "tableRows": 0
+    },
+    {
+      "path": "items/2026/cooling-field-guide-24-trials-01M8VQQYAR27ZWCNGN3DFBCF06/doc.md",
+      "title": "\"Cooling field guide: 24 trials\"",
+      "status": "reading",
+      "captured": "2026-12-02T16:00:01.368Z",
+      "words": 3382,
+      "headings": 48,
+      "tableRows": 120
+    },
+    {
+      "path": "items/2026/learning-part-1-sleep-for-success-01M93EYERB8ZDGR0JP1VPK6QB1/doc.md",
+      "title": "\"'Learning' part 1 - Sleep for success\"",
+      "status": "reading",
+      "captured": "2026-12-05T16:00:13.068Z",
+      "words": 1916,
+      "headings": 0,
+      "tableRows": 0
+    },
+    {
+      "path": "items/2026/linked-notes-01M8YA5FDJ5WTZT9JW3G34PRWD/doc.md",
+      "title": "Linked Notes",
+      "status": "reading",
+      "captured": "2026-12-03T16:00:28.082Z",
+      "words": 258,
+      "headings": 6,
+      "tableRows": 0
+    },
+    {
+      "path": "items/2026/pricing-a-bundle-01M8VQSMY32J2AQZWEQ49BQCE6/doc.md",
+      "title": "Pricing a bundle",
+      "status": "reading",
+      "captured": "2026-12-02T16:00:57.283Z",
+      "words": 144,
+      "headings": 0,
+      "tableRows": 0
+    },
+    {
+      "path": "items/2026/signs-and-lines-01M8YA4MAGXX9A8WS8K904Q936/doc.md",
+      "title": "Signs and Lines",
+      "status": "reading",
+      "captured": "2026-12-03T16:00:00.336Z",
+      "words": 120,
+      "headings": 2,
+      "tableRows": 3
+    },
+    {
+      "path": "items/2026/some-blogging-myths-01M8S5CR0NTNPZERVRA76HHPTH/doc.md",
+      "title": "Some blogging myths",
+      "status": "reading",
+      "captured": "2026-12-01T16:00:51.221Z",
+      "words": 2681,
+      "headings": 12,
+      "tableRows": 0
+    },
+    {
+      "path": "items/2026/the-first-20-hours-how-to-learn-anything-josh-kaufman-tedxcs-01M90WHF0RDJAJ19R6ZBME0Z4V/doc.md",
+      "title": "The first 20 hours -- how to learn anything | Josh Kaufman | TEDxCSU",
+      "status": "reading",
+      "captured": "2026-12-04T16:00:04.120Z",
+      "words": 3102,
+      "headings": 13,
+      "tableRows": 0
+    },
+    {
+      "path": "items/2026/watching-a-seed-sprout-01M90WM2KV9GH9HS97J28NPSAJ/doc.md",
+      "title": "Watching a seed sprout",
+      "status": "reading",
+      "captured": "2026-12-04T16:01:29.723Z",
+      "words": 235,
+      "headings": 0,
+      "tableRows": 0
+    },
+    {
+      "path": "items/2026/why-is-dns-still-hard-to-learn-01M8S5FDG3EZ2D32Z6EWBN4TYZ/doc.md",
+      "title": "Why is DNS still hard to learn?",
+      "status": "done",
+      "captured": "2026-12-01T16:02:18.755Z",
+      "finished": "2026-12-01T16:02:30.642Z",
+      "words": 2276,
+      "headings": 12,
+      "tableRows": 0
+    }
+  ]
+}

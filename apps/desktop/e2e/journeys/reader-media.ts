@@ -68,7 +68,9 @@ journey("original: a PDF's side panel has an Original tab that draws its page, f
   // The page marks hold no text: a highlight past them still lands where he dragged.
   await select(page, "Practice spread over days");
   await page.locator(".popup").waitFor();
-  await page.keyboard.press("Escape");
+  // Taken back (Esc keeps a new highlight, D393): the journey below adds this PDF again and clicks these words.
+  await page.keyboard.press("Backspace");
+  await page.locator(".popup").waitFor({ state: "detached" });
   await page.locator(".doc h3", { hasText: "Spacing out sessions" }).evaluate((h) => h.scrollIntoView({ block: "start" }));
   await drawn(3);
   // He turns ahead by hand; reading on to another page takes the panel back.
@@ -289,7 +291,11 @@ journey("original: a click on a passage of the text lights where it sits on the 
       if (b.height > paper!.height / 12 || b.width < 4) throw new Error(`a mark ${Math.round(b.width)}×${Math.round(b.height)} is no line of words`);
     }
     // A click is no highlight: nothing was saved, and no popup opened.
-    if (await page.locator(".popup").count()) throw new Error("the click opened the highlight popup");
+    if (await page.locator(".popup").count()) {
+      // Say what opened and what was selected: a highlight an earlier journey left on these words reads as this.
+      const seen = await page.evaluate(() => ({ popup: [...document.querySelectorAll(".popup")].map((e) => `${e.className}: ${(e.textContent ?? "").slice(0, 80)}`), selected: String(getSelection()).slice(0, 120), marks: [...(CSS.highlights?.keys() ?? [])].join(" ") }));
+      throw new Error(`the click opened the highlight popup: ${JSON.stringify(seen)}`);
+    }
     // He turns the page by hand: the mark belongs to page 3 and does not follow.
     await page.getByRole("button", { name: "Next page" }).click();
     await until("page 4 shows no mark", async () => (await sheet.getAttribute("data-page")) === "4" && (await lit.count()) === 0, 15000);

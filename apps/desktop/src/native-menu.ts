@@ -10,6 +10,8 @@ export function nativeMenu(target: EventTarget | null, selection: Selection | nu
   if (el.closest(".note-diagram")) return false;
   // A covered cell of a table (D200) shows no text to look up: its menu is the cover's.
   if (el.closest(".doc td.covered")) return false;
+  // A cell of a note's table with no words selected: its row's and column's actions (Notion). Selected words keep the Mac's.
+  if (el.closest(".note-editor .note-table :is(td, th)") && (!selection || selection.isCollapsed)) return false;
   if (el.closest("input, textarea, [contenteditable]:not([contenteditable=false])")) return true;
   if (selection && !selection.isCollapsed && selection.rangeCount && selection.getRangeAt(0).intersectsNode(el)) return true;
   return !!el.closest(".doc") && !el.closest("a[href]");

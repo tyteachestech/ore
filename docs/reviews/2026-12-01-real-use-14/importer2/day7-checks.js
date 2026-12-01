@@ -1,0 +1,11 @@
+await findSource('ukulele','The first 20 hours -- how to learn anything | Josh Kaufman | TEDxCSU');
+await findSource('getaddrinfo','Why is DNS still hard to learn?');
+await findSource('wet paper','Watching a seed sprout');
+await findSource('levee','Linked Notes');
+await findSource('general names','Chaptered Audio Learning');
+await findSource('buyer','Pricing a bundle');
+await openSource('Pricing a bundle');await p.mouse.move(500,750);await shot('d7-formula-repeat');
+console.log('Katex count',await p.locator('.doc .katex').count());
+note('Read/reopen: Pricing a bundle still shows eight literal dollar-delimited formulas after Day 7 reload; zero rendered formulas. Reproduced 2/2 settled visits, plus Reimport.');
+await openSource('Cooling field guide: 24 trials');await p.getByRole('navigation',{name:'Outline'}).hover();await p.getByRole('button',{name:'Lesson 24: Cooling trial 24',exact:true}).click();await p.mouse.move(450,740);await shot('d7-pdf-repeat');
+note('Read/reopen: lesson 24 still starts its interpretation with "24 ends with…" on Day 7 after Reimport. Body-loss reproduced 2/2 settled visits.');

@@ -1,4 +1,5 @@
 import { lastKey } from "./input-mode";
+import { isDrafting } from "./drafting";
 import { mergeSourceRows } from "./source-rows";
 import { ranked } from "./match";
 import { Archive, ArrowLeft, ArrowRight, CaretDown, CaretRight, Check, Folder, GraduationCap, Tick, MagnifyingGlass, QuestionMark, SidebarSimple, X } from "./icons";
@@ -2413,7 +2414,7 @@ export function App() {
                 setFinishing(false);
               }
               void refresh();
-              if (item) notify(`Finished “${item.title}” · exercises start tomorrow`, "info", () => writeStatus(item, "reading").finally(() => void refresh()), () => writeStatus(item, "done").finally(() => void refresh()));
+              if (item) notify(`Finished “${item.title}”${isDrafting(item.id) ? " · drafting its exercises" : ""}`, "info", () => writeStatus(item, "reading").finally(() => void refresh()), () => writeStatus(item, "done").finally(() => void refresh()));
             }}
             notify={notify}
           />

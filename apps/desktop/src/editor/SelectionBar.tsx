@@ -222,7 +222,7 @@ function PageLink({ v, sel, targets }: { v: EditorView; sel: Sel; targets: LinkT
               {hits.map((t) => (
                 <Command.Item key={`${t.kind}/${t.id}`} value={`${t.kind}/${t.id}`} onSelect={() => link(t)}>
                   <span className="label">{t.title}</span>
-                  {t.kind === "skill" && <span className="sub">Skill note</span>}
+                  {t.kind === "skill" && <span className="sub">Skill</span>}
                 </Command.Item>
               ))}
               {!hits.length && <div className="note-menu-empty">No source or skill by that name</div>}

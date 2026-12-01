@@ -1,0 +1,4 @@
+(async()=>{
+global.phoneAudit=async()=>{const data=await phone.evaluate(()=>new Promise(resolve=>{const r=indexedDB.open('ore-phone');r.onsuccess=()=>{const db=r.result,c=db.transaction('files').objectStore('files').openCursor(),out=[];c.onsuccess=()=>{const x=c.result;if(!x){db.close();resolve(out);return}if(/\/(reviews|sessions)\//.test(String(x.key)))out.push({path:x.key,text:typeof x.value==='string'?x.value:x.value.text});x.continue()}}}));const parsed=data.flatMap(f=>typeof f.text==='string'?f.text.split('\n').filter(Boolean).map(x=>{try{return {...JSON.parse(x),path:f.path}}catch{return null}}).filter(Boolean):[]).filter(x=>x.ts>='2026-12-03T16:00:00Z'||x.started>='2026-12-03T16:00:00Z');fs.writeFileSync(out+'/phone-audit.json',JSON.stringify(parsed,null,2));return parsed};
+console.log(await phoneAudit());
+})();
