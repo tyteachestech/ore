@@ -75,8 +75,10 @@ export function DigPopup({ skill, blocked, append, notify, onPassage, onClose }:
   useEffect(() => {
     if (PHONE) return;
     void ore<{ last: Dig | null }>("dig", skill.id).then(({ last }) => {
-      if (gone.current || !last || last.done_at || closed.has(last.id)) return;
       const was = asking.get(skill.id);
+      // Answers kept for a Dig that has since ended, or is no longer the last: nothing waits for them.
+      if (was && (!last || last.done_at || was.dig !== last.id)) asking.delete(skill.id);
+      if (gone.current || !last || last.done_at || closed.has(last.id)) return;
       const mine = was?.dig === last.id ? was : undefined;
       // An old one comes back only while answers of his are kept for it: after a day away they were out of reach,
       // and the next Dig wrote over them (real-use round 16).

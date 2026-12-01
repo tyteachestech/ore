@@ -775,6 +775,8 @@ journey("dig: the app opened again during the mole's questions comes back to the
     if ((await dig.getByLabel("Your answer").inputValue()) !== "Spread it over the week.") throw new Error("the answer he was typing is gone");
     await dig.getByRole("button", { name: /^Answer/ }).click();
     await until("both answers go to the library", async () => calls.calls.some((c) => c[0] === "dig" && c.some((a) => a.includes("The hard one, the effort is what builds it.")) && c.some((a) => a.includes("Spread it over the week."))));
+    // Ended: nothing of it is kept, so the button of the journeys below says Dig again.
+    await until("the ended Dig's answers are no longer kept", () => page.evaluate(() => !(localStorage.getItem("ore.dig-asks") ?? "").includes("Spread it over the week.")));
   } finally {
     const last = ((await ore("dig", "learning")) as { last: { id: string } | null }).last;
     if (last) await ore("dig", "learning", "--drop", last.id);

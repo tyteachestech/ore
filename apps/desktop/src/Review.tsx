@@ -79,6 +79,8 @@ const drafts = kept<AnswerDraft>("ore.review-drafts", ANSWER_RETENTION_MS);
 /** An exercise he checked and has not rated yet, by exercise: the app opened again shows it checked, its ratings
  *  there, with no second Check (F1183). For the question as it was asked; gone once it is rated or he answers again. */
 const checkedKept = kept<{ asked: string; shown: Omit<Shown, "card" | "passage" | "passageGone" | "quoteAt" | "asking"> }>("ore.review-checked", DRAFT_MS);
+/** What a kept check was made against: the question as asked, its answer and its key points. */
+const checkedOf = (c: CardFull) => [askedOf(c), c.answer, ...c.rubric].join("\n");
 type EditText = { question: string; answer: string; points: string };
 /** An exercise edit not saved yet (typed, or its save failed), by exercise: the editor opens on it again, even
  *  after Ore reopens. `was` is the saved text it was typed over; saved text that has changed since wins. */
@@ -355,7 +357,9 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
         if (saved && saved.asked !== askedOf(c)) drafts.delete(c.id);
         const { active: draft } = answerDrafts(c);
         const checked = checkedKept.get(c.id);
-        if (checked && checked.asked === askedOf(c)) {
+        // Rated since it was kept (on the phone, by ⇧⌘Z), or its answer or key points edited: it is asked afresh.
+        const ratedSince = Math.max(0, ...(c.history?.reviews ?? []).map((r) => Date.parse(r.ts))) > (checkedKept.at(c.id) ?? 0);
+        if (checked && checked.asked === checkedOf(c) && !ratedSince) {
           s.clock(draft?.elapsedMs);
           return showAgain({ ...checked.shown, card: c, passage: null, passageGone: null, quoteAt: 0, asking: false });
         }
@@ -680,7 +684,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
     const shown = shownNow(card);
     if (shown.phase !== "checked") return checkedKept.delete(card.id);
     const { card: _c, passage: _p, passageGone: _g, quoteAt: _q, asking: _a, ...rest } = shown;
-    checkedKept.set(card.id, { asked: askedOf(card), shown: rest });
+    checkedKept.set(card.id, { asked: checkedOf(card), shown: rest });
   }, [card, entry, phase, answer, conf, cued, tried, read, inHead, grade, marks, remark, gradeError]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Later (D192): the session puts it off; this is the exercise as he has it, kept for ⌘Z. None while it loads or its editor is open.
