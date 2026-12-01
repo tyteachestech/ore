@@ -14,13 +14,25 @@ export function factMatches(typed: string, answer: string): boolean {
   const brackets = [...answer.matchAll(new RegExp(gloss.source, "g"))].map((m) => m[1]!);
   const forms = [answer, answer.replace(new RegExp(gloss.source, "g"), " "), ...brackets].filter((f) => norm(f));
   // No slip of the keys is forgiven in one: "width * weight" is another formula than "width * height" (real-use round 9).
-  return forms.some((f) => (strict ? said === norm(f) && signs(typed) === signs(f) : close(said, norm(f))));
+  // A flipped minus or a unit's other case is another answer in prose too: "5" for "-5", "5 Ms" for "5 ms" (real-use round 10).
+  return forms.some((f) => (strict ? said === norm(f) && signs(typed) === signs(f) : close(said, norm(f)) && ops(typed) === ops(f)) && minuses(typed) === minuses(f) && units(typed) === units(f));
 }
+
+/** How many numbers carry a minus: one right before a digit that follows no letter or digit ("1939-1945" and "COVID-19" have none). */
+const minuses = (s: string) => (s.normalize("NFKC").match(/(?<![\p{L}\d])[-−]\d/gu) ?? []).length;
+
+/** The unit after each whole number where its case is its meaning: milli or mega (ms and Ms, mW and MW). Any other
+ *  word after a number reads the same in either case ("3D", "4K", "5 am"; code review). */
+const units = (s: string) => [...s.normalize("NFKC").matchAll(/(?<![\p{L}\d.,])\d+(?:[.,]\d+)?\s*([mM]\p{L})(?![\p{L}\d])/gu)].map((m) => m[1]!).join(" ");
+
+/** The operators standing between words, in order: "distance / time" is not "distance * time", in prose too. A slash
+ *  or plus inside a word ("and/or", "C++") and a star round a word (Markdown's italics) are not operators. */
+const ops = (s: string) => (s.normalize("NFKC").match(/(?<=\s)[*×÷/+](?=\s)|(?<=\p{L})[*×÷](?=\p{L})/gu) ?? []).join("").replace(/×/g, "*").replace(/÷/g, "/");
 
 /** Whether a Fact's answer is one that must be typed as written (Tyler, 2026-11-30): an equation, a formula, code.
  *  Any other answer is right when it shows the knowledge in any wording, so one that `factMatches` can't match
  *  is read by the grader before it is called a miss (F1025). */
-export const exactOnly = (answer: string): boolean => /[$`=^\\]|[+×÷*/<>]\s*\d|\d\s*[+×÷*/<>]|[<>]\s*\p{L}\b|\b\p{L}\s*[<>]|(?<![\p{L}\d])![\p{L}(]|&&|\|\|/u.test(answer);
+export const exactOnly = (answer: string): boolean => /[$`=^\\]|[+×÷*/<>]\s*\d|\d\s*[+×÷*/<>]|[<>]\s*\p{L}\b|\b\p{L}\s*[<>]|(?<![\p{L}\d])![\p{L}(]|&&|\|\||\p{L}[*×÷]\p{L}|\p{L}\s+[*×÷]\s+\p{L}|(?<!\p{L})\p{L}\s+[/+]\s+\p{L}|\p{L}\s+[/+]\s+\p{L}(?!\p{L})/u.test(answer);
 
 /** Whether a typed Fact that missed gets a second try before its answer shows (D372): only where code
  *  can tell a miss from the same thing in other words, which is an answer of at most three words (what it puts in

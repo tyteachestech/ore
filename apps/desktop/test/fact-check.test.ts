@@ -112,3 +112,30 @@ test("a slip of the keys is forgiven word by word, so another word of the same s
   expect(factMatches("seven", "even")).toBe(false);
   expect(factMatches("least", "east")).toBe(false);
 });
+
+test("a flipped sign, another operator between names, or a unit in another case is not the answer (real-use round 10)", () => {
+  expect(factMatches("5", "-5")).toBe(false);
+  expect(factMatches("-5", "5")).toBe(false);
+  expect(factMatches("12 °C", "-12 °C")).toBe(false);
+  expect(factMatches("−12 °C", "-12 °C")).toBe(true);
+  expect(factMatches("x * y", "x / y")).toBe(false);
+  expect(factMatches("mass / acceleration", "mass * acceleration")).toBe(false);
+  expect(factMatches("mass × acceleration", "mass * acceleration")).toBe(true);
+  expect(factMatches("5 Ms", "5 ms")).toBe(false);
+  expect(factMatches("5 ms", "5 ms")).toBe(true);
+  expect(factMatches("3 mW", "3 MW")).toBe(false);
+  // What is not a sign or a unit still matches as before: a range, a hyphened word, a time of day, a slash in a word.
+  expect(factMatches("1939 - 1945", "1939-1945")).toBe(true);
+  expect(factMatches("covid 19", "COVID-19")).toBe(true);
+  expect(factMatches("5 am", "5 AM")).toBe(true);
+  expect(factMatches("and or", "and/or")).toBe(true);
+  expect(factMatches("in 44 bc", "In 44 BC")).toBe(true);
+  for (const a of ["x / y", "mass * acceleration", "a × b", "n + k"]) expect(exactOnly(a)).toBe(true);
+  for (const a of ["and/or", "and / or", "COVID-19", "5 km/h", "C++", "-5 °C", "the *in vivo* result"]) expect(exactOnly(a)).toBe(false);
+  // Words joined by a slash or plus are prose the grader may read, but another operator there is still no match (code review).
+  expect(factMatches("distance * time", "distance / time")).toBe(false);
+  expect(factMatches("distance / time", "distance / time")).toBe(true);
+  expect(factMatches("in vivo result", "the *in vivo* result")).toBe(true);
+  // A word after a number that is no milli or mega reads the same in either case.
+  for (const [t, a] of [["h2o", "H2O"], ["3d printing", "3D printing"], ["4k", "4K"], ["5g", "5G"], ["2 kb", "2 KB"]] as const) expect(factMatches(t, a)).toBe(true);
+});

@@ -1014,7 +1014,8 @@ export function PhoneApp() {
   const manyActions = (sel: Item[]): MenuAction[] => {
     if (!sel.length) return [];
     const what = count(sel.length, "source");
-    const act = (run: () => unknown) => () => (setPicking(null), void run());
+    // A change the library refused gives the pick back, as on the Mac: the same tap tries again (real-use round 10).
+    const act = (run: () => Promise<boolean>) => () => (setPicking(null), void run().then((ok) => !ok && setPicking((now) => now ?? sel.map((i) => i.id))));
     if (sel.every((i) => i.archived_at)) return [{ id: "restore", label: `Restore ${what}`, run: act(() => sources.restoreMany(sel)) }];
     const to: Item["status"] = sel.every((i) => i.status === "done") ? "reading" : "done";
     return [

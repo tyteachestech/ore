@@ -104,6 +104,24 @@ describe("diagrams in My notes (D40)", () => {
     expect(() => newDiagram(lib, { skill: "nope" })).toThrow("unknown skill");
   });
 
+  test("a write made on a file that changed since it was read is refused, so one window never replaces another's drawing (real-use round 10)", async () => {
+    const lib = await tempLibrary();
+    const { item } = await addSnippet(lib, { text: "Spacing beats massing." });
+    expect(getDiagram(lib, item.meta.id, "diagram-1").rev).toBeNull();
+    const first = await setDiagram(lib, item.meta.id, "diagram-1", scene(1), null);
+    expect(first.rev).toBe(getDiagram(lib, item.meta.id, "diagram-1").rev);
+    // Window B writes on what both opened; window A, still on the first, is told instead of written.
+    const b = await setDiagram(lib, item.meta.id, "diagram-1", scene(2), first.rev);
+    expect(b.rev).not.toBe(first.rev);
+    await expect(setDiagram(lib, item.meta.id, "diagram-1", scene(3), first.rev)).rejects.toThrow("changed elsewhere");
+    await expect(setDiagram(lib, item.meta.id, "diagram-1", scene(3), null)).rejects.toThrow("changed elsewhere");
+    expect(getDiagram(lib, item.meta.id, "diagram-1").scene?.elements.length).toBe(2);
+    // On the file as it is now, and with no rev at all (the CLI, an agent), it writes as before.
+    await setDiagram(lib, item.meta.id, "diagram-1", scene(3), b.rev);
+    await setDiagram(lib, item.meta.id, "diagram-1", scene(1));
+    expect(getDiagram(lib, item.meta.id, "diagram-1").scene?.elements.length).toBe(1);
+  });
+
   test("rejects bad names, non-JSON and non-scene input", async () => {
     const lib = await tempLibrary();
     const { item } = await addSnippet(lib, { text: "x" });

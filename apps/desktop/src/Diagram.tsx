@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { createPortal } from "react-dom";
 import Editor from "./draw/Editor";
 import { svgMarkup } from "./draw/export";
-import { fromScene, toScene, type El } from "./draw/model";
+import { fromScene, merge3, toScene, type El } from "./draw/model";
 import { Hint } from "./Hint";
 import { Trap } from "./Trap";
 import { Collapse, CornersOut, Expand } from "./icons";
@@ -74,6 +74,10 @@ export default function DiagramEditor({ args, name, loaded, notify, onClose, onF
   const [initial, setInitial] = useState<{ els: El[]; files: Files } | null>(null);
   const opening = useLate(!initial, 300);
   const onDisk = useRef<Scene | null>(null);
+  /** The mark of the file as last read or written here: a save names it, and is refused if the file changed elsewhere. */
+  const rev = useRef<string | null>(null);
+  /** Counts the times the drawing was put onto one changed elsewhere: the editor starts again on the merged one. */
+  const [merged, setMerged] = useState(0);
   /** Whether the note links the file: a new diagram's first save links it, by the open note or its file. */
   const linked = useRef(true);
   const latest = useRef<{ els: El[]; files: Files } | null>(null);
@@ -98,6 +102,7 @@ export default function DiagramEditor({ args, name, loaded, notify, onClose, onF
       (d) => {
         if (!live) return;
         onDisk.current = d.scene;
+        rev.current = d.rev ?? null;
         linked.current = !!d.scene;
         const els = fromScene(d.scene as never);
         written.current = d.scene ? JSON.stringify(toScene(els, d.scene as never)) : "";
@@ -123,14 +128,31 @@ export default function DiagramEditor({ args, name, loaded, notify, onClose, onF
    *  saved and still empty is not written, so an abandoned new diagram leaves no file. */
   const save = useCallback((): Promise<Scene | null> => {
     clearTimeout(timer.current);
-    const run = async () => {
+    const run = async (again = 0): Promise<Scene | null> => {
       const l = latest.current;
       if (!l) return onDisk.current;
       if (!onDisk.current && !l.els.length) return onDisk.current;
       const scene = toScene(l.els, { ...(onDisk.current ?? { type: "excalidraw", elements: [] }), files: { ...((onDisk.current?.files as Files) ?? {}), ...l.files } } as never);
       const json = JSON.stringify(scene);
       if (json !== written.current) {
-        await oreWith<Diagram>(json, "diagram", ...args, nameRef.current, "--set");
+        try {
+          rev.current = (await oreWith<Diagram>(json, "diagram", ...args, nameRef.current, "--set", "--rev", rev.current ?? "none")).rev;
+        } catch (e) {
+          if (again > 2 || !/changed elsewhere/.test(errorText(e))) throw e;
+          // Another window (or the phone) saved this drawing since it was opened here: his changes go onto theirs,
+          // never over them, and the editor starts again on both (real-use round 10). The next save writes it.
+          const theirs = await ore<Diagram>("diagram", ...args, nameRef.current);
+          const els = fromScene(theirs.scene as never);
+          const both = theirs.scene ? merge3(fromScene(onDisk.current as never), l.els, els) : l.els;
+          onDisk.current = theirs.scene;
+          rev.current = theirs.rev;
+          written.current = theirs.scene ? JSON.stringify(toScene(els, theirs.scene as never)) : "";
+          latest.current = { els: both, files: { ...((theirs.scene?.files ?? {}) as Files), ...l.files } };
+          setInitial(latest.current);
+          setMerged((n) => n + 1);
+          props.current.notify("This diagram changed elsewhere while it was open here. Both sets of changes are kept.");
+          return run(again + 1);
+        }
         written.current = json;
         onDisk.current = scene as Scene;
       }
@@ -146,7 +168,7 @@ export default function DiagramEditor({ args, name, loaded, notify, onClose, onF
       unsaved.delete(`${key} ${nameRef.current}`);
       return onDisk.current;
     };
-    const next = chain.current.then(run, run);
+    const next = chain.current.then(() => run(), () => run());
     chain.current = next.catch((e) => {
       setFailed(errorText(e));
       const l = latest.current;
@@ -162,6 +184,8 @@ export default function DiagramEditor({ args, name, loaded, notify, onClose, onF
   /** Renames the file (once one is saved) and the note's link; the name is a slug, as files are. */
   /** Enter or Esc settled the name: the blur they end with saves nothing more. */
   const nameSettled = useRef(false);
+  /** The name settled, the drawing takes the keys again: a bare blur left them on the page, where R drew nothing and Esc closed nothing (real-use round 10). */
+  const toCanvas = () => box.current?.querySelector<HTMLElement>(".draw")?.focus({ preventScroll: true });
   const rename = useCallback(
     async (raw: string) => {
       const to = raw.trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60);
@@ -274,13 +298,13 @@ export default function DiagramEditor({ args, name, loaded, notify, onClose, onF
             if (e.key === "Enter") {
               e.preventDefault();
               nameSettled.current = true;
-              void rename(current).then(() => (e.target as HTMLInputElement).blur());
+              void rename(current).then(toCanvas);
             }
             if (e.key === "Escape") {
               e.preventDefault();
               nameSettled.current = true;
               setCurrent(nameRef.current);
-              (e.target as HTMLInputElement).blur();
+              toCanvas();
             }
           }}
           onFocus={() => (nameSettled.current = false)}
@@ -308,6 +332,7 @@ export default function DiagramEditor({ args, name, loaded, notify, onClose, onF
         {opening && <p className="diagram-opening" role="status">Opening…</p>}
         {initial && (
           <Editor
+            key={merged}
             initial={initial.els}
             files={initial.files}
             name={name}

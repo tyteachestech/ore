@@ -1391,8 +1391,11 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   // A Feed post being read is not enriched until he keeps it.
   const waiting = !!doc && !doc.preview && !doc.enriched_at && !doc.prequestions?.length && !gaveUp;
   /** His first highlight kept a Feed post: it is a source now, and its prequestions are on the way. */
+  const keptBy = useRef<string | null>(null);
   const keptFromFeed = (ann: Annotation) => {
-    if (ann.kept_from_feed) markKept();
+    if (!ann.kept_from_feed) return;
+    keptBy.current = ann.id;
+    markKept();
   };
   useEffect(() => {
     if (!waiting) return;
@@ -3076,7 +3079,15 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         } else if (plain && e.key === "Escape" && popup && sameId(fresh.current, popup.id) && !popup.note.trim() && annOf(popup.id)?.intent === "keep") {
           // Esc cancels: a selection he just made and didn't touch goes away; Enter or a click keeps it (D15).
           e.preventDefault();
-          void remove(false);
+          const id = popup.id;
+          void remove(false).then(async () => {
+            // That selection was what kept a Feed post: cancelled, the post is not saved again (D107), unless he has
+            // put something else of his in it since, which the library checks (real-use round 10).
+            if (!keptBy.current || !sameId(keptBy.current, id)) return;
+            keptBy.current = null;
+            const r = await ore<{ preview: boolean }>("feed", "unkeep", p.id).catch(() => null);
+            if (r?.preview) (setDoc((cur) => cur && { ...cur, preview: new Date().toISOString() }), p.onChanged());
+          });
         } else if (plain && (e.key === "Escape" || e.key === "Enter")) {
           e.preventDefault();
           closePopup();

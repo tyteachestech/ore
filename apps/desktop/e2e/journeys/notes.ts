@@ -2089,6 +2089,61 @@ journey("diagram: Done says Saving while a slow save lands, and a drawing opened
   if ((await boxes()) !== 1) throw new Error(`⌘Z after reopening should take the second box back, the file holds ${await boxes()}`);
 });
 
+journey("diagram: after its name is committed or cancelled the drawing takes the keys again, so R picks Box and Esc closes it (real-use round 10)", async (page) => {
+  await openDone(page, "The Story Spine");
+  await drawNew(page);
+  const sheet = page.locator(".diagram");
+  await Bun.sleep(1600); // the first save
+  await sheet.getByRole("button", { name: "Select" }).first().click();
+  const name = sheet.locator(".diagram-name");
+  await name.click();
+  await name.fill("keys after a name");
+  await page.keyboard.press("Enter");
+  await until("the rename lands", async () => (await name.inputValue()) === "keys-after-a-name", 4000);
+  await Bun.sleep(300);
+  await page.keyboard.press("r");
+  await until("R picks Box after Enter in the name", async () => (await sheet.locator('.draw-tool[aria-label^="Box"], .draw-tool[aria-label^="Rectangle"]').first().getAttribute("aria-pressed")) === "true", 2000);
+  // Esc in the name throws the edit away and gives the keys back too: the next Esc closes the diagram.
+  await sheet.getByRole("button", { name: "Select" }).first().click();
+  await name.click();
+  await name.fill("thrown away");
+  await page.keyboard.press("Escape");
+  if ((await name.inputValue()) !== "keys-after-a-name") throw new Error("Esc should keep the old name");
+  await page.keyboard.press("Escape");
+  await until("Esc closes the diagram", async () => (await sheet.count()) === 0, 6000);
+});
+
+journey("diagram: a drawing saved elsewhere while it is open here keeps both sets of changes, and says so (real-use round 10)", async (page) => {
+  // Two windows on one diagram: the second to save wrote its whole scene over the first one's additions.
+  await openDone(page, "The Story Spine");
+  const item = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === "The Story Spine")!.id;
+  await drawNew(page);
+  const name = await page.locator(".diagram-name").inputValue();
+  const sheet = page.locator(".diagram");
+  await Bun.sleep(1600); // the first save
+  // The other window adds an ellipse and saves, as it would: on the file it opened.
+  const there = (await ore("diagram", item, name)) as { rev: string; scene: { elements: { id: string; type: string }[] } };
+  const box = there.scene.elements.find((e) => e.type === "rectangle")!;
+  const scene = { ...there.scene, elements: [...there.scene.elements, { ...box, id: "from-the-other-window", type: "ellipse", x: 900, y: 600 }] };
+  const sent = await fetch(`http://localhost:${BRIDGE}/ore`, { method: "POST", body: JSON.stringify({ args: ["diagram", item, name, "--set", "--rev", there.rev, "--json"], stdin: JSON.stringify(scene) }) });
+  if (!sent.ok) throw new Error(`the other window's save failed: ${await sent.text()}`);
+  // He draws a second box here, in a window that never saw the ellipse.
+  const canvas = (await sheet.locator(".draw").boundingBox())!;
+  await sheet.locator(".draw").focus();
+  await page.keyboard.press("r");
+  await page.mouse.move(canvas.x + 260, canvas.y + 240);
+  await page.mouse.down();
+  await page.mouse.move(canvas.x + 380, canvas.y + 320, { steps: 5 });
+  await page.mouse.up();
+  const kinds = async () => ((await ore("diagram", item, name)) as { scene: { elements: { type: string }[] } }).scene.elements.map((e) => e.type).sort().join(" ");
+  await until("the file holds both windows' shapes", async () => (await kinds()) === "ellipse rectangle rectangle", 8000).catch(async () => { throw new Error(`the file holds ${await kinds()}`); });
+  await page.locator(".toast").filter({ hasText: "Both sets of changes are kept" }).waitFor();
+  // What he sees is what is saved, and the next change builds on it.
+  await page.locator(".diagram-done").click();
+  await until("Done closes it", async () => (await sheet.count()) === 0, 6000);
+  if ((await kinds()) !== "ellipse rectangle rectangle") throw new Error(`after Done the file holds ${await kinds()}`);
+});
+
 journey("diagram: a saved drawing he emptied and closed still undoes the clearing when opened again", async (page) => {
   // Real-use round 9 (historian): ⌘A, Delete, Done left a 0-element file and, opened again, no Undo: the history
   // of a drawing closed empty was dropped, which was meant for a new one never drawn in.

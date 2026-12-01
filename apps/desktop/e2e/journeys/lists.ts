@@ -430,6 +430,31 @@ journey("Home: ⇧↓ grows the pick on Continue reading, a click on empty space
   if (!shown.includes("⌘R")) throw new Error(`Home's menu shows no Rename key: “${shown}”`);
 });
 
+journey("All sources: a change to several picked sources that fails keeps them picked, so the same press tries again (real-use round 10)", async (page) => {
+  type W = { __ORE_FAIL?: Record<string, string> };
+  await page.getByRole("button", { name: /^All sources/ }).click();
+  const rows = page.locator(".list .row");
+  await rows.nth(2).waitFor();
+  await rows.nth(0).click({ modifiers: ["Meta"] });
+  await rows.nth(2).click({ modifiers: ["Shift"] });
+  const bar = page.locator(".pick-bar");
+  await bar.filter({ hasText: "3 picked" }).waitFor();
+  try {
+    await page.evaluate(() => void ((window as unknown as W).__ORE_FAIL = { status: "Disk temporarily unavailable" }));
+    await bar.getByRole("button", { name: "Mark done" }).click();
+    await page.locator(".toast").filter({ hasText: "Disk temporarily unavailable" }).waitFor();
+    await until("the three are picked again, nothing having changed", async () => (await bar.filter({ hasText: "3 picked" }).count()) === 1, 4000);
+    await page.evaluate(() => void delete (window as unknown as W).__ORE_FAIL);
+    await bar.getByRole("button", { name: "Mark done" }).click();
+    await page.locator(".toast").filter({ hasText: "Moved 3 sources to Done" }).waitFor();
+    await until("a change that lands ends the pick", async () => (await bar.count()) === 0);
+  } finally {
+    await page.evaluate(() => void delete (window as unknown as W).__ORE_FAIL);
+    await page.keyboard.press("Meta+z");
+    await page.locator(".toast").filter({ hasText: /Undid|Undo/ }).first().waitFor({ timeout: 4000 }).catch(() => {});
+  }
+});
+
 // WebKit leaves a clicked button unfocused, so the first ⇧↓ after a ⌘-click found no row to grow from (F45).
 journey("Home: after a ⌘-click picks a row, the first ⇧↓ grows the pick (Finder)", async (page) => {
   await openSource(page, AGENTS);

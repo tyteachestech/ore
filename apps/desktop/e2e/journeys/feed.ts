@@ -1,4 +1,4 @@
-import { AGENTS, failNext, hold, isHeld, journey, LIB, openSource, ore, release, type Rigged, startReview, until } from "../harness";
+import { AGENTS, failNext, hold, isHeld, journey, LIB, openSource, ore, release, type Rigged, select, startReview, until } from "../harness";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -265,6 +265,28 @@ journey("feed: leaving and reopening waits for the pending note (F143)", async (
   } finally {
     await release(page, "notes");
     await ore("feed", "unfollow", feed.url);
+    feed.server.stop();
+  }
+});
+
+journey("feed: Esc on a fresh selection in a post leaves it not saved, and leaving drops it (real-use round 10)", async (page) => {
+  // The selection is saved as a highlight at once, which keeps the post; Esc removed the highlight and left the post
+  // a source in his library, being enriched.
+  const feed = noteFeed();
+  try {
+    await ore("feed", "follow", feed.url);
+    await page.getByRole("button", { name: "Feed", exact: true }).click();
+    await page.locator(".row.post").filter({ hasText: feed.title }).click();
+    await page.getByText("Not saved", { exact: true }).waitFor();
+    await select(page, "Compare your prediction with the evidence");
+    await until("the selection keeps the post", async () => !(await page.getByText("Not saved", { exact: true }).count()));
+    await page.keyboard.press("Escape");
+    await until("cancelled, the post is not saved again", async () => !!(await page.getByText("Not saved", { exact: true }).count()), 6000);
+    await page.getByRole("button", { name: "Show sidebar" }).click();
+    await page.getByRole("button", { name: /^All sources/ }).click();
+    await until("leaving drops it", async () => !((await ore("ls")) as { title: string }[]).some((i) => i.title === feed.title));
+  } finally {
+    await ore("feed", "unfollow", feed.url).catch(() => {});
     feed.server.stop();
   }
 });

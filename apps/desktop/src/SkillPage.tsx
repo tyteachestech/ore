@@ -144,6 +144,12 @@ export function SkillPage({ skill, view, search, targets, blocked, onOpen, onQue
   const split = useSplit("ore.skill-split");
   const stats = useStats(skill.id);
   const pageRef = useRef<HTMLDivElement>(null);
+  // A Forge or try he reopens the app on takes the keys: the list that held them is not on this page.
+  const subRef = useRef<HTMLDivElement>(null);
+  const onSubPage = !!sub && (sub === "forge" || !!tries.ts);
+  useEffect(() => {
+    if (onSubPage && document.activeElement === document.body) subRef.current?.focus({ preventScroll: true });
+  }, [onSubPage]);
   /** `note`: opened by ⌘K on a match in the skill note, so it searches only there. */
   const [find, setFind] = useState({ open: false, query: "", focus: 0, note: false });
   useEffect(() => {
@@ -190,9 +196,9 @@ export function SkillPage({ skill, view, search, targets, blocked, onOpen, onQue
   );
   const shown = typeof sub === "string" && sub.startsWith("try:") ? tries.ts?.find((t) => t.id === sub.slice(4)) : undefined;
   // A try's page, or the Forge: also for a try that is gone (removed, or a link from before), once the tries are read.
-  if (sub && (sub === "forge" || tries.ts))
+  if (onSubPage)
     return (
-      <div className="skill-page sub" data-color={skill.color}>
+      <div className="skill-page sub" data-color={skill.color} ref={subRef} tabIndex={-1}>
         {shown ? <TryPage skill={skill} t={shown} tries={tries} onSub={onSub} onPassage={onQuestion} /> : <Forge skill={skill} tries={tries} onSub={onSub} />}
       </div>
     );

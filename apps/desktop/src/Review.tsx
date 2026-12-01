@@ -158,6 +158,8 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   const [cued, setCued] = useState(0);
   // D372: his first Check of a typed Fact missed, so the box is his again for one more try.
   const [tried, setTried] = useState(false);
+  /** That second try follows a check the grader never made (no AI just now): the line says so, not "Not a match". */
+  const [unchecked, setUnchecked] = useState(false);
   /** A typed Fact that code could not match, as the grader read it (F1025): its rating once it answers, and
    *  `reading` while he waits for it. Never recorded by itself (D21). */
   const [read, setRead] = useState<Grade | null>(null);
@@ -293,6 +295,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
     setInHead(false);
     setCued(0);
     setTried(false);
+    setUnchecked(false);
     setRead(null);
     setPassage(null);
     setPassageGone(null);
@@ -431,15 +434,19 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
     // On a second try too (↵ there shows the answer whatever he typed): only an emptied box has nothing to read.
     let means: number | null = null;
     let by: Grade | null = null;
+    // The grader was asked and gave no reading (it failed, or took too long): only code has compared his answer.
+    let unread = false;
     if (!noIdea && card.kind === "card" && !PHONE && answer.trim() && answer !== firstTry.current && !factMatches(answer, card.answer) && !exactOnly(card.answer)) {
       if (readingNow.current) return;
       const at = showing.current;
       readingNow.current = true;
       setReading(true);
       try {
-        const g = await Promise.race([ore<Grade | null>("grade", card.id, opt("answer", answer), ...variantOpt(card)), new Promise<null>((ok) => setTimeout(() => ok(null), 12_000))]);
-        if (g && typeof g.rating === "number") means = Math.min((by = g).rating, 3);
+        const g = await Promise.race([ore<Grade | null>("grade", card.id, opt("answer", answer), ...variantOpt(card)), new Promise<"late">((ok) => setTimeout(() => ok("late"), 12_000))]);
+        if (g === "late") unread = true;
+        else if (g && typeof g.rating === "number") means = Math.min((by = g).rating, 3);
       } catch {
+        unread = true;
         // No AI just now: as before it, he sees the answer and rates it himself.
       } finally {
         readingNow.current = false;
@@ -450,9 +457,11 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
       setRead(by);
     }
     // D372: a typed Fact that misses a short answer gets one more try before the answer shows.
-    // Once only, and never after No idea; how sure he was stays as he said it.
+    // Once only, and never after No idea; how sure he was stays as he said it. After a check that did not run
+    // the line says so: "Not a match" was said of a right answer in his own words that nothing had read (F1106).
     if (!noIdea && !show && card.kind === "card" && !tried && (means ?? 0) < 3 && secondTry(answer, card.answer)) {
       firstTry.current = answer;
+      setUnchecked(unread);
       setTried(true);
       keepDraft(card, answer, conf, answer);
       line.current?.focus({ preventScroll: true });
@@ -1148,7 +1157,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
                   <p className="review-retry" id="review-retry" role="status">Reading your answer…</p>
                 ) : tried ? (
                   // How sure he was is already said: the second try asks only for the answer.
-                  <p className="review-retry" id="review-retry" role="status">Not a match. One more try.</p>
+                  <p className="review-retry" id="review-retry" role="status">{unchecked ? "Couldn’t check your wording. One more try." : "Not a match. One more try."}</p>
                 ) : (
                   <>
                     <div className={`quiz-label${askSure ? " ask" : ""}`} id="review-sure">

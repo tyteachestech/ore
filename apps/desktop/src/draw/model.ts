@@ -1394,3 +1394,28 @@ export function describe(els: Els): string {
   }
   return lines.join("\n");
 }
+
+/** What a drawing holds, as a string to compare: in the form a save and a reopen give it, so the drawing he
+ *  closed and the one that opens again read the same unless something else changed it. Compared raw, a Duplicate
+ *  never matched (a copy has no `boundElements` until the save recomputes them), and its Undo was dropped (real-use round 10). */
+export const sameDrawing = (els: Els) =>
+  JSON.stringify(fromScene(toScene(els, null)).map((e) => Object.entries(e).filter(([, v]) => v !== undefined).sort(([a], [b]) => (a < b ? -1 : 1))).sort((a, b) => (JSON.stringify(a) < JSON.stringify(b) ? -1 : 1)));
+
+/** His drawing put onto one that changed elsewhere since he opened it (another window, the phone): theirs, less
+ *  what he deleted, with what he changed as he has it and what he added on top. What they deleted goes, unless
+ *  he changed it meanwhile. `base` is the drawing both started from (real-use round 10). */
+export function merge3(base: Els, mine: Els, theirs: Els): El[] {
+  const same = (a: El, b: El) => sameDrawing([a]) === sameDrawing([b]);
+  const [b, m, t] = [byId(base), byId(mine), byId(theirs)];
+  const changed = (e: El) => !b.has(e.id) || !same(e, b.get(e.id)!);
+  const out = theirs.flatMap((e) => {
+    const own = m.get(e.id);
+    if (!own) return b.has(e.id) ? [] : [e];
+    return b.has(e.id) && changed(own) ? [own] : [e];
+  });
+  const kept = mine.filter((e) => !t.has(e.id) && changed(e));
+  // A label whose box went with their delete goes too, and the other way round.
+  const all = [...out, ...kept];
+  const ids = new Set(all.map((e) => e.id));
+  return all.filter((e) => !e.containerId || ids.has(e.containerId));
+}

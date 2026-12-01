@@ -513,6 +513,33 @@ journey("Settings: with the AI forced by ORE_AI, Model lists that AI's models, n
   await settled(page);
 });
 
+journey("Settings: a Model menu opened before the models have come keeps the keys when they arrive under it (F1112)", async (page) => {
+  // CI, 2026-12-01: the saved pick's row was redrawn when the list landed, and focus fell to the page: ↑ ↓ did nothing.
+  type W = { __ORE_SLOW?: Record<string, number>; __ORE_RELEASE?: (k: string) => void };
+  const settings = page.getByRole("dialog", { name: "Settings" });
+  try {
+    await page.evaluate(() => void ((window as unknown as W).__ORE_SLOW = { models: 60_000 }));
+    await page.keyboard.press("Meta+Comma");
+    await settings.getByRole("tab", { name: "AI" }).click();
+    const model = settings.getByRole("button", { name: "Model", exact: true });
+    await model.click();
+    const menu = page.getByRole("menu");
+    await menu.waitFor();
+    const before = await menu.getByRole("menuitemradio").count();
+    await until("the saved pick has the keys", () => page.evaluate(() => document.activeElement?.getAttribute("role") === "menuitemradio"));
+    await page.evaluate(() => (((window as unknown as W).__ORE_SLOW = {}), (window as unknown as W).__ORE_RELEASE?.("models")));
+    await until("the models arrive under the open menu", async () => (await menu.getByRole("menuitemradio").count()) > before, 6000);
+    await page.waitForTimeout(200);
+    const on = await page.evaluate(() => document.activeElement?.getAttribute("role") ?? document.activeElement?.tagName);
+    if (on !== "menuitemradio") throw new Error(`once the models arrived the keys were on ${on}, not on a row of the menu`);
+    await page.keyboard.press("Escape");
+  } finally {
+    await page.evaluate(() => (((window as unknown as W).__ORE_SLOW = {}), (window as unknown as W).__ORE_RELEASE?.("models")));
+    await page.keyboard.press("Escape");
+  }
+  await settled(page);
+});
+
 journey("Settings: words typed in When you review and never sent are still there after the app restarts (real-use round 9)", async (page) => {
   const was = (await ore("today")) as { plan: string };
   const open = async () => {
