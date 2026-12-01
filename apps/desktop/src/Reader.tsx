@@ -626,9 +626,25 @@ const Body = memo(function Body({ markdown, video, dir, cells, pages, book, onRe
     if (ref.current) onDrawn?.(ref.current);
   }, [drawn]);
   // His place, as soon as its slice is drawn: he reads there while the rest of a long book is drawn behind it.
+  // Held there until he moves: a picture above it that loads before the page's own hold is set up (the reader's,
+  // once the text is ready) pushed the passage down a screen or more, and WebKit, the app's engine, has no scroll
+  // anchoring to keep it (F-new-webkit-place).
   useLayoutEffect(() => {
     const scroll = ref.current?.closest<HTMLElement>(".reader-scroll");
-    if (place && slabOfPlace(place) !== null && scroll && ref.current && toPlace(scroll, ref.current, place)) onPlaced?.();
+    const doc = ref.current;
+    if (!place || slabOfPlace(place) === null || !scroll || !doc || !toPlace(scroll, doc, place)) return;
+    onPlaced?.();
+    let at = scroll.scrollTop;
+    const ro = new ResizeObserver(() => {
+      if (Math.abs(scroll.scrollTop - at) > 1) return stop();
+      toPlace(scroll, doc, place);
+      at = scroll.scrollTop;
+    });
+    const moved = () => void (Math.abs(scroll.scrollTop - at) > 1 && stop());
+    const stop = () => (ro.disconnect(), scroll.removeEventListener("scroll", moved));
+    ro.observe(doc);
+    scroll.addEventListener("scroll", moved, { passive: true });
+    return stop;
   }, []);
   useEffect(() => {
     // Counted slice by slice: a text that changed under it (a transcript arriving) has other slices than the set was made for.

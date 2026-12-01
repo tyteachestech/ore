@@ -1353,14 +1353,17 @@ journey("tutor versions: Try another reply keeps the first under ‹ 1 / 2 ›, 
   await ore("chat", id, "--delete");
 });
 
+// The end of a note: ⌘↓ on a Mac; WebKit and Chromium on Linux (CI) move nowhere on it, and take Ctrl+End.
+const END = process.platform === "darwin" ? "Meta+ArrowDown" : "Control+End";
+
 journey("tutor: put away with ⌘J while he types in the note, the words stay in the note; Esc gives focus back to the mole that opened it, or opened from nothing", async (page) => {
   await openSource(page, TESTING);
   await page.keyboard.press("Meta+j");
   await page.getByLabel("Message the tutor").waitFor();
   const note = page.locator(".note-editor [contenteditable=true]").first();
-  // On its first line, as he would: the floating tutor covers the note's lower half, and in WebKit's line heights its middle.
+  // On its first line: the floating tutor covers the note's lower half, its middle with it.
   await until("the note takes the caret", async () => (await note.click({ position: { x: 24, y: 8 } }), await note.evaluate((e) => e.contains(document.activeElement))));
-  await page.keyboard.press("Meta+ArrowDown");
+  await page.keyboard.press(END);
   await page.keyboard.type("Typed before ");
   await page.keyboard.press("Meta+j");
   await page.locator("aside.tutor").waitFor({ state: "detached" });
@@ -1379,7 +1382,7 @@ journey("tutor: put away with ⌘J while he types in the note, the words stay in
   await until("opened from nothing, Esc gives focus to the mole", () => mole.evaluate((el) => el === document.activeElement));
   // Leave the note as it was.
   await note.click();
-  await page.keyboard.press("Meta+ArrowDown");
+  await page.keyboard.press(END);
   await page.keyboard.press("Backspace", { delay: 0 });
   for (let n = 1; n < "Typed before and after.".length; n++) await page.keyboard.press("Backspace");
   await until("the note is as it was", async () => !(await note.innerText()).includes("Typed before"));

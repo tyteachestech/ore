@@ -190,11 +190,12 @@ journey("reader: after a jump or a long scroll a chip goes back to where he was,
     await page.mouse.move(420, 300); // over the text, clear of the outline
     await page.waitForTimeout(400);
   };
-  /** Reading: a short scroll, then a pause. */
+  /** Reading: a short scroll, then a pause. WebKit, the app's engine, glides a wheel's scroll over about 400 ms, so
+   *  a shorter pause ran the scrolls together into one steady move, which at that pace is skimming, not reading. */
   const read = async (times: number) => {
     for (let i = 0; i < times; i++) {
       await page.mouse.wheel(0, 300);
-      await page.waitForTimeout(450);
+      await page.waitForTimeout(900);
     }
   };
   await page.mouse.move(420, 300); // over the text, clear of the outline
