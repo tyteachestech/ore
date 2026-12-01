@@ -1,0 +1,261 @@
+[
+  {
+    "file": "reviews/2026-12.tys-mac.jsonl",
+    "ts": "2026-12-01T16:02:03.209Z",
+    "card": "01M8RCVGTX2799VM53T14BRQAB",
+    "session": "01M8S5E4GMS3GQW6BMH14HJ44B",
+    "confidence": 1,
+    "rating": 3,
+    "elapsed_ms": 25859,
+    "state_before": {
+      "due": "2026-02-18T13:48:33.608Z",
+      "stability": 2.3065,
+      "difficulty": 2.11810397,
+      "elapsed_days": 0,
+      "scheduled_days": 2,
+      "reps": 1,
+      "lapses": 0,
+      "learning_steps": 0,
+      "state": 2,
+      "last_review": "2026-02-16T13:48:33.608Z"
+    },
+    "state_after": {
+      "due": "2027-01-16T16:02:03.209Z",
+      "stability": 62.30522161,
+      "difficulty": 2.11121424,
+      "elapsed_days": 288,
+      "scheduled_days": 46,
+      "reps": 2,
+      "lapses": 0,
+      "learning_steps": 0,
+      "state": 2,
+      "last_review": "2026-12-01T16:02:03.209Z"
+    }
+  },
+  {
+    "file": "reviews/2026-12.tys-mac.jsonl",
+    "ts": "2026-12-02T16:00:38.573Z",
+    "card": "01M8RCVGV3BMA5KBFDHF9KDH9J",
+    "session": "01M8VQS1TRVGQ577WQQE1FV92T",
+    "confidence": 1,
+    "rating": 3,
+    "elapsed_ms": 245,
+    "state_before": {
+      "due": "2026-08-15T07:54:33.853Z",
+      "stability": 3.11692658,
+      "difficulty": 9.01425391,
+      "elapsed_days": 22,
+      "scheduled_days": 2,
+      "reps": 7,
+      "lapses": 2,
+      "learning_steps": 0,
+      "state": 2,
+      "last_review": "2026-08-13T07:54:33.853Z"
+    },
+    "state_after": {
+      "due": "2026-12-14T16:00:38.573Z",
+      "stability": 16.49805571,
+      "difficulty": 9.00046803,
+      "elapsed_days": 111,
+      "scheduled_days": 12,
+      "reps": 8,
+      "lapses": 2,
+      "learning_steps": 0,
+      "state": 2,
+      "last_review": "2026-12-02T16:00:38.573Z"
+    }
+  },
+  {
+    "file": "reviews/2026-12.tys-mac.jsonl",
+    "ts": "2026-12-03T16:01:36.238Z",
+    "card": "01M8RCVGV8W5GMG0S1W7XX7BBP",
+    "session": "01M8YA7GESZZ7M76X2J97E4PHS",
+    "confidence": 2,
+    "answer": "total = x + z",
+    "rating": 1,
+    "elapsed_ms": 969,
+    "state_before": {
+      "due": "2026-07-06T02:02:02.579Z",
+      "stability": 1.2931,
+      "difficulty": 5.11217071,
+      "elapsed_days": 0,
+      "scheduled_days": 1,
+      "reps": 1,
+      "lapses": 0,
+      "learning_steps": 0,
+      "state": 2,
+      "last_review": "2026-07-05T02:02:02.579Z"
+    },
+    "state_after": {
+      "due": "2026-12-04T16:01:36.238Z",
+      "stability": 0.77002787,
+      "difficulty": 8.37863212,
+      "elapsed_days": 151,
+      "scheduled_days": 1,
+      "reps": 2,
+      "lapses": 1,
+      "learning_steps": 0,
+      "state": 2,
+      "last_review": "2026-12-03T16:01:36.238Z"
+    }
+  },
+  {
+    "file": "reviews/2026-12.tys-mac.jsonl",
+    "ts": "2026-12-03T16:03:00.235Z",
+    "card": "01M8VRBVRSF2AWH6EYWWZ3548D",
+    "session": "01M8YA8NQG3P7NMTZ5F4733VKM",
+    "confidence": 3,
+    "answer": "Rereading supplied the explanation so recognition felt like understanding. With the guide closed I had to reconstruct why proxies help, which exposed a gap in recall.",
+    "ai_rating": 4,
+    "ai": {
+      "vendor": "codex",
+      "model": "gpt-6.2-sol",
+      "prompt_version": "grade@4"
+    },
+    "rating": 3,
+    "elapsed_ms": 46483,
+    "state_before": {
+      "due": "2026-12-03T16:03:00.235Z",
+      "stability": 0,
+      "difficulty": 0,
+      "elapsed_days": 0,
+      "scheduled_days": 0,
+      "reps": 0,
+      "lapses": 0,
+      "learning_steps": 0,
+      "state": 0
+    },
+    "state_after": {
+      "due": "2026-12-05T16:03:00.235Z",
+      "stability": 2.3065,
+      "difficulty": 2.11810397,
+      "elapsed_days": 0,
+      "scheduled_days": 2,
+      "reps": 1,
+      "lapses": 0,
+      "learning_steps": 0,
+      "state": 2,
+      "last_review": "2026-12-03T16:03:00.235Z"
+    },
+    "finishing": true
+  },
+  {
+    "file": "sessions/2026-12.tys-mac.jsonl",
+    "type": "start",
+    "id": "01M8S5C0ERA5YSEK9FV093YQNS",
+    "ts": "2026-12-01T16:00:27.096Z"
+  },
+  {
+    "file": "sessions/2026-12.tys-mac.jsonl",
+    "type": "start",
+    "id": "01M8S5E4GMS3GQW6BMH14HJ44B",
+    "ts": "2026-12-01T16:01:36.788Z"
+  },
+  {
+    "file": "sessions/2026-12.tys-mac.jsonl",
+    "type": "end",
+    "id": "01M8S5E4GMS3GQW6BMH14HJ44B",
+    "ts": "2026-12-01T16:02:03.514Z",
+    "reviews": 1,
+    "kept": 1,
+    "rescued": 1,
+    "cut": [
+      "ai"
+    ],
+    "depth_days": 30,
+    "longest_days": 288,
+    "kept_skills": [
+      {
+        "skill": "ai",
+        "n": 1
+      }
+    ]
+  },
+  {
+    "file": "sessions/2026-12.tys-mac.jsonl",
+    "type": "start",
+    "id": "01M8VQS1TRVGQ577WQQE1FV92T",
+    "ts": "2026-12-02T16:00:37.720Z"
+  },
+  {
+    "file": "sessions/2026-12.tys-mac.jsonl",
+    "type": "end",
+    "id": "01M8VQS1TRVGQ577WQQE1FV92T",
+    "ts": "2026-12-02T16:00:38.764Z",
+    "reviews": 1,
+    "kept": 1,
+    "rescued": 1,
+    "cut": [],
+    "depth_days": 13,
+    "longest_days": 111,
+    "kept_skills": [
+      {
+        "skill": "learning",
+        "n": 1
+      }
+    ]
+  },
+  {
+    "file": "sessions/2026-12.tys-mac.jsonl",
+    "type": "start",
+    "id": "01M8YA575MJE72QBDH6WRDPGYQ",
+    "ts": "2026-12-03T16:00:19.636Z"
+  },
+  {
+    "file": "sessions/2026-12.tys-mac.jsonl",
+    "type": "start",
+    "id": "01M8YA5N04ZT6XJZ29RVPNYN3T",
+    "ts": "2026-12-03T16:00:33.796Z"
+  },
+  {
+    "file": "sessions/2026-12.tys-mac.jsonl",
+    "type": "start",
+    "id": "01M8YA6X9AAQWQH6WSQVAH0AHX",
+    "ts": "2026-12-03T16:01:15.050Z"
+  },
+  {
+    "file": "sessions/2026-12.tys-mac.jsonl",
+    "type": "start",
+    "id": "01M8YA7EMSHB4T64751JX7QHXK",
+    "ts": "2026-12-03T16:01:32.825Z"
+  },
+  {
+    "file": "sessions/2026-12.tys-mac.jsonl",
+    "type": "start",
+    "id": "01M8YA7GESZZ7M76X2J97E4PHS",
+    "ts": "2026-12-03T16:01:34.681Z"
+  },
+  {
+    "file": "sessions/2026-12.tys-mac.jsonl",
+    "type": "end",
+    "id": "01M8YA7GESZZ7M76X2J97E4PHS",
+    "ts": "2026-12-03T16:01:36.526Z",
+    "reviews": 1,
+    "kept": 0,
+    "rescued": 0,
+    "cut": []
+  },
+  {
+    "file": "sessions/2026-12.tys-mac.jsonl",
+    "type": "start",
+    "id": "01M8YA8NQG3P7NMTZ5F4733VKM",
+    "ts": "2026-12-03T16:02:12.848Z"
+  },
+  {
+    "file": "sessions/2026-12.tys-mac.jsonl",
+    "type": "end",
+    "id": "01M8YA8NQG3P7NMTZ5F4733VKM",
+    "ts": "2026-12-03T16:03:00.734Z",
+    "reviews": 1,
+    "kept": 1,
+    "rescued": 0,
+    "cut": [],
+    "depth_days": 2,
+    "kept_skills": [
+      {
+        "skill": "learning",
+        "n": 1
+      }
+    ]
+  }
+]

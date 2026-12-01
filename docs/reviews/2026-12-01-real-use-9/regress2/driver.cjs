@@ -1,0 +1,10 @@
+const {webkit}=require('playwright');
+const fs=require('fs');const {performance}=require('perf_hooks');const readline=require('readline');
+const out=__dirname;let browser,context,page,phone;let day=1;let device='Mac';
+const log=(s)=>fs.appendFileSync(out+'/log.md',`- Day ${day} · ${device} · ${s}\n`);
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const snap=async(p=page)=>console.log((await p.locator('body').innerText()).slice(0,14000));
+const shot=async(name,p=page)=>{await p.screenshot({path:out+'/'+name+'.png'});console.log('SHOT '+name)};
+const timed=async(name,fn)=>{let t=performance.now();let r=await fn();let ms=Math.round(performance.now()-t);fs.appendFileSync(out+'/timings.jsonl',JSON.stringify({day,device,name,ms})+'\n');console.log('TIME '+name+' '+ms+' ms');return r};
+(async()=>{browser=await webkit.connect('ws://[::1]:1760/');context=await browser.newContext({viewport:{width:1280,height:800},deviceScaleFactor:2,colorScheme:'dark',hasTouch:true});page=await context.newPage();page.setDefaultTimeout(8000);await page.addInitScript('window.__ORE_BRIDGE=1762');await page.addInitScript({path:process.cwd()+'/apps/desktop/scripts/mock/tauri.js'});await page.addInitScript('Math.random=()=>0.1');await page.clock.setSystemTime(new Date('2026-12-01T08:00:00-08:00'));await page.goto('http://localhost:1761/');await wait(1200);await snap();console.log('READY');
+let n=0;for await(const line of readline.createInterface({input:process.stdin})){if(++n>230||line==='EXIT')break;try {await eval('(async()=>{'+line+'})()')}catch(e){console.log('ERROR '+e.stack)}console.log('READY');}await context.close();process.exit(0);})();
