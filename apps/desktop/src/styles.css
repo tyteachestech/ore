@@ -2160,10 +2160,6 @@ button.try-stone:hover .stone { opacity: 1; }
 .diagram-canvas { position: relative; flex: 1; min-height: 0; }
 /* Shown only once the read has taken a moment: a quick open never flashes it. */
 .diagram-opening { margin: 0; padding: 24px; color: var(--muted); font: 13px var(--font); }
-/* A wait's line that shows only once the wait has taken a moment, so a quick read never flashes it. */
-.late { visibility: hidden; animation: late 0s var(--t-4) forwards; }
-@media (prefers-reduced-motion: reduce) { .late { visibility: visible; } }
-@keyframes late { to { visibility: visible; } }
 .diagram-expand {
   margin-left: auto; display: grid; place-items: center; width: 26px; height: 26px; color: var(--muted);
   background: transparent; border: 1px solid transparent; border-radius: 6px;
