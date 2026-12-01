@@ -11,6 +11,8 @@ import { Thumb } from "./Thumb";
 import { useSwipeDown } from "./phone/sheet";
 import { errorText, useFocusWhileMounted } from "./util";
 import { Trap } from "./Trap";
+import { entries } from "./paste";
+import { feedProof, type FoundFeed } from "./feed-actions";
 
 /** `typed`: a row found only once he types (F136), so one of a set, like an ambience channel, never crowds the list ⌘K opens on. */
 export type Action = { id: string; label: string; hint?: string; keywords?: string[]; typed?: boolean; run: () => void };
@@ -31,6 +33,8 @@ type Props = {
   onOpen: (item: string, at?: string) => void;
   /** Ask your library: the query as a question to his sources. Left out on the phone (AI runs on the Mac). */
   onAsk?: (question: string) => void;
+  /** A link typed or pasted as the query (D390): follow the feed behind it, or add it as a source. */
+  onLink?: { follow: (url: string) => void; add: (url: string) => void };
   /** What can be done with a source, for its row's action page (Tab on the row, D302). */
   sourceActions?: (id: string) => Action[];
   /** A skill made from the palette (New skill, New collection). */
@@ -73,7 +77,7 @@ export const textHits = <H extends Pick<Hit, "item">>(hits: H[], listed: Pick<It
 
 /** ⌘K: recent sources, actions, skills, sources and courses by title, then sources whose text matches
  *  (`ore search`, SQLite FTS5) in their own group below. */
-export function Palette({ actions, recent, items, loading, skills, skill, onSkill, onSkillNote, onOpen, onAsk, sourceActions, onCreated, onNewSkill, onClose, leave }: Props) {
+export function Palette({ actions, recent, items, loading, skills, skill, onSkill, onSkillNote, onOpen, onAsk, onLink, sourceActions, onCreated, onNewSkill, onClose, leave }: Props) {
   const [q, setQ] = useState("");
   const [page, setPage] = useState<Page | null>(null);
   const byRecent = useMemo(() => [...items].sort((a, b) => touched(b).localeCompare(touched(a))), [items]);
@@ -143,6 +147,24 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
       clearTimeout(t);
     };
   }, [q, page]);
+
+  /** The query is one link: the rows are what to do with it. */
+  const link = !page && onLink ? linkOf(q) : null;
+  const [foundFeed, setFoundFeed] = useState<{ from: string; feed: FoundFeed | null } | null>(null);
+  useEffect(() => {
+    if (!link) return;
+    let live = true;
+    const t = setTimeout(() => {
+      ore<FoundFeed>("feed", "find", link).then(
+        (feed) => live && setFoundFeed({ from: link, feed }),
+        () => live && setFoundFeed({ from: link, feed: null }),
+      );
+    }, 400); // as the add box waits: a link typed by hand is not looked up at every letter
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [link]);
 
   const open = (p: Page | null) => {
     setPage(p);
@@ -235,14 +257,24 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
             }),
             // A lesson names its course, as on Home: "Skills" alone doesn't say which course it is from.
             // Last touched first, so among equally good matches the one he had open lately leads (sort is stable).
-            ...byRecent.map((i) => ({ value: `source ${i.id}`, score: sourceScore(i, query), label: sourceLabel(i), extra: i.course && <span className="sub course-of">{i.course.title}</span>, run: () => onOpen(i.id) })),
+            ...byRecent.filter((i) => !link || !i.url || !sameLink(i.url, link)).map((i) => ({ value: `source ${i.id}`, score: sourceScore(i, query), label: sourceLabel(i), extra: i.course && <span className="sub course-of">{i.course.title}</span>, run: () => onOpen(i.id) })),
           ]
         : [],
       undefined,
       TITLES,
     );
     const listed = byTitle.rows.flatMap((r) => (r.value.startsWith("source ") ? items.filter((i) => i.id === r.value.slice(7)) : []));
+    const linked = link ? linkRows(link, foundFeed?.from === link ? foundFeed.feed : undefined, items) : [];
     groups = [
+      // A link (Raycast and Arc put what a pasted link can do first): the source it already is, its feed, adding it.
+      group("Link", linked.map((r): Row => {
+        const have = r.kind === "open" ? items.find((i) => i.id === r.id) : undefined;
+        return have
+          ? { value: `source ${have.id}`, label: sourceLabel(have), run: () => onOpen(have.id) }
+          : r.kind === "follow"
+            ? { value: "link follow", label: <>Follow {r.feed?.title ?? siteOf(link!)}</>, extra: r.feed && <span className="sub">{feedProof(r.feed)}</span>, run: () => onLink!.follow(link!) }
+            : { value: "link add", label: "Add as a source", run: () => onLink!.add(link!) };
+      }), 3),
       group("Recent", query ? [] : recent.map((r) => ({ value: `source ${r.id}`, label: sourceLabel(r), run: () => onOpen(r.id) })), 2),
       byTitle,
       group(
@@ -293,7 +325,7 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
         0.01,
       ),
       // Ask your library (Notion's "Ask AI" in search): first when the query reads as a question, else last.
-      group("Ask", onAsk && query.length > 1 && (!(loading || searching) || asksQuestion(query)) ? [{ value: "ask", label: <>Ask your library: “{query}”</>, run: () => onAsk(query) }] : [], asksQuestion(query) ? 2 : 0.005),
+      group("Ask", onAsk && !link && query.length > 1 && (!(loading || searching) || asksQuestion(query)) ? [{ value: "ask", label: <>Ask your library: “{query}”</>, run: () => onAsk(query) }] : [], asksQuestion(query) ? 2 : 0.005),
     ];
   }
   groups = groups.filter((g) => g.rows.length).sort((a, b) => b.score - a.score);
@@ -465,6 +497,37 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
     </div>
     </Trap>
   );
+}
+
+/** The one link a query is: one with its scheme, a www. address, or a bare domain with a path (as the add box
+ *  reads those). A bare "asp.net" or "socket.io" stays words to search for; null too for a file or a list. */
+export const linkOf = (query: string): string | null => {
+  const q = query.trim();
+  const list = /\s/.test(q) || !/^(https?:\/\/|www\.)|\//i.test(q) ? [] : entries(q);
+  return list.length === 1 && list[0]!.kind === "link" ? list[0]!.url : null;
+};
+const siteOf = (url: string) => (URL.canParse(url) ? new URL(url).hostname.replace(/^www\./, "") : url);
+/** The same page written another way (http, www., a closing slash, a #place), as core's `linkKey` reads a link. */
+const pageKey = (url: string) => (URL.canParse(url) ? ((u) => `${u.host.replace(/^www\./, "")}${u.pathname.replace(/\/$/, "")}${u.search}`)(new URL(url)) : url);
+const sameLink = (a: string, b: string) => pageKey(a) === pageKey(b);
+/** A site's front page, a feed's own address or a YouTube channel is a thing to follow; a page deeper in is a thing to read. */
+export const followFirst = (url: string) => {
+  if (!URL.canParse(url)) return false;
+  const u = new URL(url);
+  return /^\/?$|(^|\/)(feed|rss|atom|index)(\.xml)?\/?$|\.(rss|atom)$/i.test(u.pathname) || (/(^|\.)youtube\.com$/i.test(u.hostname) && /^\/(@[^/]+|(channel|c|user)\/[^/]+)(\/(videos|featured)?)?$/.test(u.pathname));
+};
+export type LinkRow = { kind: "open"; id: string } | { kind: "follow"; feed?: FoundFeed } | { kind: "add" };
+/** What a link in ⌘K offers, top first. `feed`: what the lookup found (null: none, or it failed; undefined: still
+ *  looking). A link already in the library opens. Follow leads for a front page, a feed or a channel, at once and
+ *  whatever the lookup says, so ↵ never waits on it and the top row never changes under it (a follow that finds no
+ *  feed says why); for an article Add leads and Follow joins below once its feed is known. A feed's own link can't
+ *  be a source, so Add goes. */
+export function linkRows(url: string, feed: FoundFeed | null | undefined, items: Pick<Item, "id" | "url">[]): LinkRow[] {
+  const have = items.find((i) => i.url && sameLink(i.url, url));
+  const lead = followFirst(url);
+  const follow: LinkRow[] = feed ? [{ kind: "follow", feed }] : lead ? [{ kind: "follow" }] : [];
+  const add: LinkRow[] = have ? [{ kind: "open", id: have.id }] : feed && sameLink(feed.url, url) ? [] : [{ kind: "add" }];
+  return have || !lead ? [...add, ...follow] : [...follow, ...add];
 }
 
 /** A query that reads as a question: it ends in "?", or starts with a question word and has three words or more. */
