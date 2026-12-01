@@ -10,6 +10,8 @@ import { inlineMath } from "./inline-math.ts";
 
 export interface NotebookDoc {
   title?: string;
+  /** The names in the notebook's own `metadata.authors` (Jupyter's field: a list of `{ name }`). */
+  author?: string;
   body: string;
   assets: Asset[];
 }
@@ -46,7 +48,7 @@ function htmlImages(md: string): string {
 /** `base`: where the notebook is (its link, or its file as a file:// URL), so a picture its Markdown shows
  *  from beside it ("images/neuron.png") is found and saved like any other. */
 export function notebookToDoc(json: string, base?: string): NotebookDoc {
-  let nb: { cells?: Cell[]; metadata?: { language_info?: { name?: string }; kernelspec?: { language?: string } } };
+  let nb: { cells?: Cell[]; metadata?: { language_info?: { name?: string }; kernelspec?: { language?: string }; authors?: unknown } };
   try {
     nb = JSON.parse(json);
   } catch {
@@ -121,5 +123,9 @@ export function notebookToDoc(json: string, base?: string): NotebookDoc {
     flushText();
   }
   if (!parts.length) throw new Error("This notebook has no cells to read.");
-  return { title: bold ?? title, body: parts.join("\n\n") + "\n", assets: [...assets.values()] };
+  const names = (Array.isArray(nb.metadata?.authors) ? nb.metadata.authors : []).flatMap((a) => {
+    const n = typeof a === "string" ? a : a && typeof a === "object" && typeof (a as { name?: unknown }).name === "string" ? (a as { name: string }).name : "";
+    return n.trim() ? [n.trim()] : [];
+  });
+  return { title: bold ?? title, ...(names.length && { author: names.join(", ") }), body: parts.join("\n\n") + "\n", assets: [...assets.values()] };
 }

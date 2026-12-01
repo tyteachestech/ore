@@ -293,20 +293,20 @@ describe("PDF tables and formulas (D125)", () => {
     const regions = await regionsOf("inline-math");
     expect(regions.find((r) => r.kind === "text")).toMatchObject({ math: true });
     const body = (await pdfToDoc(pdf("inline-math.pdf"), regions)).body;
-    expect(body).toContain("For each buyer $\\omega \\in \\Omega$, let $v(\\omega)$ denote the *value* of one good. Its mean is $\\mu$ and its spread is $\\sigma^{2}$, so a bundle of many goods is worth close to its mean to every buyer.");
+    expect(body).toContain("For each buyer $$\\omega \\in \\Omega$$, let $$v(\\omega)$$ denote the *value* of one good. Its mean is $$\\mu$$ and its spread is $$\\sigma^{2}$$, so a bundle of many goods is worth close to its mean to every buyer.");
     // A reading whose words are not the PDF's own changes nothing.
     const block = (text: string) => regions.map((r): Region => (r.kind === "text" ? { ...r, text } : r));
     const plain = (await pdfToDoc(pdf("inline-math.pdf"))).body;
     expect((await pdfToDoc(pdf("inline-math.pdf"), block("Each shopper $\\omega$ pays a price for a single item, and the seller keeps what is left over."))).body).toBe(plain);
     // A formula that won't draw, or that stands for words set in no math font, is left as the PDF has it.
     const odd = (await pdfToDoc(pdf("inline-math.pdf"), block("For each buyer $\\omega \\in \\Omega$, let $v(\\omega}$ denote the $value$ of one good. Its mean is $\\mu$ and its spread is $\\sigma^{2}$, so a bundle of many goods is worth close to its mean to every buyer."))).body;
-    expect(odd).toContain("For each buyer $\\omega \\in \\Omega$, let *v*(ω) denote the *value* of one good. Its mean is $\\mu$");
+    expect(odd).toContain("For each buyer $$\\omega \\in \\Omega$$, let *v*(ω) denote the *value* of one good. Its mean is $$\\mu$$");
     // A paragraph that is mostly formulas, one that ends on a formula and its full stop, and a bracket the
     // PDF sets before the formula: each formula once, its punctuation and brackets once.
-    expect(body).toContain("Let $\\alpha$, $\\beta$ and $\\gamma$ be in $\\Sigma$. Each pair is written as $(\\alpha, \\beta)$ in the text.");
+    expect(body).toContain("Let $$\\alpha$$, $$\\beta$$ and $$\\gamma$$ be in $$\\Sigma$$. Each pair is written as $$(\\alpha, \\beta)$$ in the text.");
     // A word the reader read wrong beside a formula is never lost: the formulas around it stay the PDF's.
     const misread = (await pdfToDoc(pdf("inline-math.pdf"), block("For each buyer $\\omega \\in \\Omega$, lett $v(\\omega)$ denote the value of one good. Its mean is $\\mu$ and its spread is $\\sigma^{2}$, so a bundle of many goods is worth close to its mean to every buyer."))).body;
-    expect(misread).toContain("For each buyer ω ∈ Ω, let *v*(ω) denote the *value* of one good. Its mean is $\\mu$");
+    expect(misread).toContain("For each buyer ω ∈ Ω, let *v*(ω) denote the *value* of one good. Its mean is $$\\mu$$");
     // A table the reader took for text is still a table though a cell has a math font's sign (F1021).
     const table = (await regionsOf("paper")).map((r): Region => (r.kind === "text" && r.text.includes("Retrieval practice") ? { ...r, math: true } : r));
     expect((await pdfToDoc(pdf("paper.pdf"), table)).body).toContain("| Method | Effect size |");

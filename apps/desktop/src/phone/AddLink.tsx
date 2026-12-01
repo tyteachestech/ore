@@ -115,6 +115,9 @@ export function AddLink({ skill, follow, start, onClose, onAdded, onFollowed }: 
   const picker = useRef<HTMLInputElement>(null);
   const pick = async (list: FileList | null) => {
     if (!list?.length || busy) return;
+    // Nothing in it to read: said here, at once, not after it has sat under Coming in for an import to refuse.
+    const empty = [...list].find((f) => !f.size);
+    if (empty) return setError(`“${empty.name}” is empty, so there is nothing to add.`);
     setBusy(true);
     try {
       for (const f of list) await queuePicked(f.name, new Uint8Array(await f.arrayBuffer()), skill);
@@ -220,7 +223,7 @@ export function phoneReason(error: string): string {
 
 /** Links on their way in: one this phone is reading says so, and one it couldn't read says why and that
  *  the Mac tries it. */
-export function WaitingLinks({ links, reading, onRemove }: { links: Waiting[]; reading: boolean; onRemove: (l: Waiting) => void }) {
+export function WaitingLinks({ links, reading, onRemove, onRetry }: { links: Waiting[]; reading: boolean; onRemove: (l: Waiting) => void; onRetry: () => void }) {
   if (!links.length) return null;
   return (
     <section>
@@ -229,12 +232,16 @@ export function WaitingLinks({ links, reading, onRemove }: { links: Waiting[]; r
         {links.map((l) => (
           <li key={l.id} className="phone-waiting">
             <span className="phone-title">{l.url.replace(/^https?:\/\/(www\.)?/, "")}</span>
-            {l.error ? (
-              macOnly(l.error) ? (
-                <span className="phone-waiting-note phone-waiting-why">{macOnly(l.error)}</span>
-              ) : (
+            {l.error && macOnly(l.error) ? (
+              <span className="phone-waiting-note phone-waiting-why">{macOnly(l.error)}</span>
+            ) : l.error && !reading ? (
+              <>
                 <span className="phone-error">{phoneReason(l.error)} Your Mac will try it.</span>
-              )
+                {/* An import tries every one that failed again, so one tap does (a train's tunnel, a site that was down). */}
+                <button className="phone-back" onClick={onRetry}>
+                  Try again
+                </button>
+              </>
             ) : (
               reading && (
                 <span className="phone-waiting-note">

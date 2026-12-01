@@ -141,6 +141,10 @@ export class ReviewSession<S> {
   private leaving: { endScreen: boolean } | null = null;
   /** `finish` is running: its own wait is not a rating's. */
   private ending = false;
+  /** The session's end is being saved: a slow one says so, where the dimmed next exercise said nothing. */
+  get finishing(): boolean {
+    return this.ending;
+  }
   /** The goal closed on a miss and one more card was served first (D177): the next answer ends the session. */
   private wonLast = false;
   private goalTold = false;
@@ -266,12 +270,14 @@ export class ReviewSession<S> {
         if (!q.length) {
           // Let Today explain an empty queue. A source with future reviews can offer those in place.
           await t;
-          if (this.source && !quick && !isDrafting(this.source)) {
+          // One skill asked for (its page's Review) can offer them too: with nothing due it only said so, where a
+          // source offered practice (real-use round 13). A pick of several is the day's choice, not a wish to practise.
+          if ((this.source ? !isDrafting(this.source) : this.pick?.length === 1) && !quick) {
             const future = await run<DueEntry[]>("due", ...args, "--early").catch(() => null);
             if (!live || this.closing) return;
             this.practiceQueue = future ?? [];
             // Asked by source, the two queues hold every exercise it has: both empty, it has none.
-            this.none = future?.length === 0;
+            this.none = !!this.source && future?.length === 0;
           }
         }
         if (live && !this.closing) this.setQueue(q);

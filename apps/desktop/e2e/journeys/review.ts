@@ -54,6 +54,8 @@ journey("review: a Fact exercise is typed: keys go in the box, ↵ asks how sure
   if (await page.locator(".review-answer").count()) throw new Error("a key showed the answer before he checked");
   await page.keyboard.press("Enter");
   await until("↵ asks how sure first", async () => (await page.locator("#review-sure.ask").count()) > 0);
+  // In words, not by colour alone (real-use rounds 10 and 13).
+  await until("and says to pick one", async () => (await page.locator("#review-sure").innerText()).includes("Pick one to check"));
   await page.keyboard.press("2");
   await page.locator(".review-answer").waitFor();
   if (!(await page.locator(".quiz-yours").innerText()).includes("2 wrong guess")) throw new Error("his answer isn't shown beside the answer");

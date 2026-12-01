@@ -65,6 +65,9 @@ type Gesture =
   | { kind: "pan"; start: [number, number]; view: View };
 
 const LOCK = "ore.diagram.keep-tool";
+/** What the empty field of a link made by Tab shows: Tab makes the next box, but the words typed first label the
+ *  link to it, and with no cue they read as the box's (real-use round 10). The box's own field says "Idea". */
+const LINK_CUE = "Link label, ↵ to skip";
 const TOOLS: { tool: Tool; key: KeyId; label: string; icon: ReactNode }[] = [
   { tool: "select", key: "d-select", label: "Select", icon: <CursorClick size={16} /> },
   { tool: "hand", key: "d-hand", label: "Hand", icon: <Hand size={16} /> },
@@ -1687,7 +1690,8 @@ export default function Editor({ initial, files: initialFiles, name, history, no
       const lines = wrapped.split("\n").length;
       const c = isLinear(e) ? midOfPts(absPoints(e)) : centre(e);
       if (e.type === "rectangle" && lbl?.verticalAlign === "top") c[1] = lbl.y + (lines * lh) / 2;
-      const width = isLinear(e) ? Math.max(60, measureText(wrapped, fs, fam).width + 12) : w;
+      // An empty link label is as wide as its cue (drawn at three quarters of the size).
+      const width = isLinear(e) ? Math.max(60, measureText(wrapped, fs, fam).width + 12, draft || !editing.then ? 0 : measureText(LINK_CUE, fs * 0.75, fam).width + 4) : w;
       return { left: (c[0] - width / 2 - view.x) * z, top: (c[1] - (lines * lh) / 2 - view.y) * z, width: width * z, height: lines * lh * z, font: fs * z, fam, align: (e.type === "rectangle" ? lbl?.textAlign ?? "center" : "center") as "left" | "center" | "right", angle: isLinear(e) ? 0 : e.angle, colour: dark(e.strokeColor), wrap: true };
     }
     const m = measureText(draft || " ", fs, fam);
@@ -1820,6 +1824,7 @@ export default function Editor({ initial, files: initialFiles, name, history, no
           className="draw-text"
           value={draft}
           aria-label={editing?.then ? "Link label" : "Text"}
+          placeholder={editing?.then ? LINK_CUE : editing?.from ? "Idea" : undefined}
           onChange={(e) => {
             setDraft(e.target.value);
             live.current.draft = e.target.value;

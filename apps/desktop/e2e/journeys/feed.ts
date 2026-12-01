@@ -269,7 +269,7 @@ journey("feed: leaving and reopening waits for the pending note (F143)", async (
   }
 });
 
-journey("feed: Esc on a fresh selection in a post leaves it not saved, and leaving drops it (real-use round 10)", async (page) => {
+journey("feed: Delete on a fresh selection in a post leaves it not saved, and leaving drops it (real-use round 10)", async (page) => {
   // The selection is saved as a highlight at once, which keeps the post; Esc removed the highlight and left the post
   // a source in his library, being enriched.
   const feed = noteFeed();
@@ -280,8 +280,9 @@ journey("feed: Esc on a fresh selection in a post leaves it not saved, and leavi
     await page.getByText("Not saved", { exact: true }).waitFor();
     await select(page, "Compare your prediction with the evidence");
     await until("the selection keeps the post", async () => !(await page.getByText("Not saved", { exact: true }).count()));
-    await page.keyboard.press("Escape");
-    await until("cancelled, the post is not saved again", async () => !!(await page.getByText("Not saved", { exact: true }).count()), 6000);
+    // Esc keeps a new highlight now (D393), so Delete on it, untouched, is what lets the post go.
+    await page.keyboard.press("Backspace");
+    await until("removed, the post is not saved again", async () => !!(await page.getByText("Not saved", { exact: true }).count()), 6000);
     await page.getByRole("button", { name: "Show sidebar" }).click();
     await page.getByRole("button", { name: /^All sources/ }).click();
     await until("leaving drops it", async () => !((await ore("ls")) as { title: string }[]).some((i) => i.title === feed.title));

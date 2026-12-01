@@ -60,6 +60,12 @@ export async function digAnswer(lib: Library, skill: string, answers: string[]):
   const askAi = d.ask_ai ?? d.ai; // A still-open legacy dig has only its first-stage stamp.
   let ai = d.ai;
   if (answered.length) {
+    // His answers are kept before the mole reads them: a read that fails, or a Dig he leaves meanwhile, loses none
+    // (real-use round 14: Esc during the questions lost one already sent).
+    await reviseDig(lib, skill, d.id, (cur) => {
+      if (cur.done_at || cur.text !== d.text) throw new Error("the dig changed while the mole was reading");
+      return { ...cur, asks };
+    });
     const r = await runAgent(lib, {
       prompt: "dig",
       cwd: lib.root,

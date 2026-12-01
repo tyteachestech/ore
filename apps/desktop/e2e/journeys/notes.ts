@@ -116,6 +116,23 @@ journey("note: / makes a toggle heading and @ writes a date; both are still ther
   await until("both survive a reload", kept);
 });
 
+journey("note: a toggle he closed is still closed after a reload, and open again once he opens it (real-use rounds 8 to 13)", async (page) => {
+  const toggle = page.locator(".note-editor .toggle", { hasText: "Why agents" });
+  await openSource(page, AGENTS);
+  await toggle.locator(".toggle-caret").click();
+  await until("it closes", async () => (await toggle.getAttribute("class"))?.includes("closed") === true);
+  await page.reload();
+  await openSource(page, AGENTS);
+  await toggle.waitFor();
+  await page.waitForTimeout(300);
+  await until("it is still closed", async () => (await toggle.getAttribute("class"))?.includes("closed") === true);
+  await toggle.locator(".toggle-caret").click();
+  await until("it opens", async () => (await toggle.getAttribute("class"))?.includes("closed") === false);
+  await page.reload();
+  await openSource(page, AGENTS);
+  await toggle.locator("p", { hasText: "Plan first" }).waitFor();
+});
+
 journey("note shortcuts as in Notion: # in a numbered item makes a heading; Markdown pasted into the note comes in as blocks and adds no source", async (page) => {
   const html = () => page.locator(".note-editor .ProseMirror").innerHTML();
   await openSource(page, AGENTS);
@@ -150,6 +167,44 @@ journey("note shortcuts as in Notion: # in a numbered item makes a heading; Mark
   await page.waitForTimeout(400);
   if (await page.locator(".toast", { hasText: "Added" }).count()) throw new Error("the paste also added a source");
   await page.locator(".doc-head").filter({ hasText: AGENTS }).waitFor();
+});
+
+journey("note: pasted text that names a source as he would type it, [[Title]], is a link to it (real-use rounds 9 to 13)", async (page) => {
+  const pm = page.locator(".note-editor .ProseMirror").first();
+  await openSource(page, AGENTS);
+  const id = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === AGENTS)!.id;
+  const was = ((await ore("notes", id)) as { text: string }).text;
+  try {
+    await pm.click();
+    await page.keyboard.press("ControlOrMeta+End");
+    await page.keyboard.press("Enter");
+    await pm.evaluate((el, title) => {
+      const dt = new DataTransfer();
+      dt.setData("text/plain", `Compare with [[${title.toLowerCase()}]] and [[No Source Called This]].`);
+      const at = getSelection()!.anchorNode!;
+      (at instanceof Element ? at : (at.parentElement ?? el)).dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
+    }, TESTING);
+    const target = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === TESTING)!.id;
+    await until("the title is a link, in the source's own capitals, and the other stays as pasted", async () => {
+      const text = ((await ore("notes", id)) as { text: string }).text;
+      return text.includes(`[${TESTING}](ore:item/${target})`) && text.includes("No Source Called This") && !text.includes(`ore:item/${target}) and [No Source`);
+    });
+    // In a code block the same words stay as pasted: code holds no link.
+    await page.keyboard.press("ControlOrMeta+End");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("```");
+    await page.keyboard.press("Enter");
+    await pm.locator("pre").last().waitFor();
+    await pm.evaluate((el, title) => {
+      const dt = new DataTransfer();
+      dt.setData("text/plain", `see [[${title}]]`);
+      const at = getSelection()!.anchorNode!;
+      (at instanceof Element ? at : (at.parentElement ?? el)).dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
+    }, TESTING);
+    await until("the code keeps its brackets", async () => ((await ore("notes", id)) as { text: string }).text.includes(`see [[${TESTING}]]`));
+  } finally {
+    await ore("notes", id, "--set", was).catch(() => {});
+  }
 });
 
 journey("note images: a pasted screenshot and an image dropped from Finder go into the note, not the library, and ⌘Z takes one out", async (page) => {
@@ -1792,6 +1847,39 @@ journey("note table: its controls let go when the table is deleted under them, a
   if (await page.locator(".table-ctl").count()) throw new Error("the table's controls still show with no table");
 });
 
+journey("note table: a right-click on a cell adds a row and deletes a column, and on words he selected keeps the Mac's own menu (real-use rounds 8 to 13)", async (page) => {
+  const pm = page.locator(".note-editor .ProseMirror").first();
+  const size = async () => `${await pm.locator(".note-table tr").count()}x${await pm.locator(".note-table tr").first().locator("th, td").count()}`;
+  await openSource(page, AGENTS);
+  await pm.click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.press("Backspace");
+  await until("the note is empty", async () => ((await pm.textContent()) ?? "").trim() === "");
+  await page.keyboard.type("/table");
+  await page.locator(".note-menu-row.on", { hasText: "Table" }).waitFor();
+  await page.keyboard.press("Enter");
+  await pm.locator(".note-table td").first().waitFor();
+  const was = await size();
+  const [r, c] = was.split("x").map(Number) as [number, number];
+  await page.keyboard.type("alpha");
+  await pm.locator(".note-table td").first().click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Insert row below" }).click();
+  await until("a row more", async () => (await size()) === `${r + 1}x${c}`);
+  await pm.locator(".note-table td").nth(1).click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Delete column" }).click();
+  await until("a column fewer", async () => (await size()) === `${r + 1}x${c - 1}`);
+  await page.keyboard.press("ControlOrMeta+z");
+  await until("⌘Z brings the column back", async () => (await size()) === `${r + 1}x${c}`);
+  // Words he selected in a cell: the right-click is for them (Copy, Look Up), so ours stays away.
+  const word = pm.locator(".note-table :is(td, th)", { hasText: "alpha" }).first();
+  await word.dblclick({ position: { x: 26, y: 18 } });
+  await until("the word is selected", () => page.evaluate(() => String(getSelection()) === "alpha"));
+  await word.click({ button: "right" });
+  await page.waitForTimeout(300);
+  if (await page.getByRole("menuitem", { name: "Insert row below" }).count()) throw new Error("the table's menu opened over selected words");
+});
+
 journey("diagram: a new one named before its first save, then drawn at once, is saved under that name and its link opens it (F990)", async (page) => {
   await openDone(page, "The Story Spine");
   // The check that the name is free is slow, as on a busy Mac: the drawing's first save comes meanwhile.
@@ -2172,14 +2260,50 @@ journey("diagram: after its name is committed or cancelled the drawing takes the
   await Bun.sleep(300);
   await page.keyboard.press("r");
   await until("R picks Box after Enter in the name", async () => (await sheet.locator('.draw-tool[aria-label^="Box"], .draw-tool[aria-label^="Rectangle"]').first().getAttribute("aria-pressed")) === "true", 2000);
+  // A slow rename that lands after he has gone on leaves the keys where he took them: it moved them to the drawing
+  // mid-label, and the rest of his words ran as shortcuts (real-use round 14).
+  await sheet.getByRole("button", { name: "Select" }).first().click();
+  await name.click();
+  await name.fill("slow to land");
+  await page.evaluate(() => ((window as unknown as { __ORE_SLOW: Record<string, number> }).__ORE_SLOW = { diagram: 900 }));
+  await page.keyboard.press("Enter");
+  await sheet.getByRole("button", { name: "Select" }).first().focus();
+  await until("the slow rename lands", async () => (await name.inputValue()) === "slow-to-land", 5000);
+  await page.evaluate(() => ((window as unknown as { __ORE_SLOW: Record<string, number> }).__ORE_SLOW = {}));
+  await Bun.sleep(300);
+  if (!(await sheet.getByRole("button", { name: "Select" }).first().evaluate((b) => b === document.activeElement))) throw new Error("the rename landing took the keys from where he had gone");
   // Esc in the name throws the edit away and gives the keys back too: the next Esc closes the diagram.
   await sheet.getByRole("button", { name: "Select" }).first().click();
   await name.click();
   await name.fill("thrown away");
   await page.keyboard.press("Escape");
-  if ((await name.inputValue()) !== "keys-after-a-name") throw new Error("Esc should keep the old name");
+  if ((await name.inputValue()) !== "slow-to-land") throw new Error("Esc should keep the old name");
   await page.keyboard.press("Escape");
   await until("Esc closes the diagram", async () => (await sheet.count()) === 0, 6000);
+});
+
+journey("diagram: after Tab on a box the field says its words label the link, and the next one says they name the box (real-use round 10)", async (page) => {
+  await openDone(page, "The Story Spine");
+  await drawNew(page);
+  const sheet = page.locator(".diagram");
+  await sheet.locator(".draw").focus();
+  const c = (await sheet.locator(".draw-canvas").boundingBox())!;
+  await page.keyboard.press("r");
+  await page.mouse.click(c.x + 200, c.y + 150);
+  await page.keyboard.type("Memory");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Tab");
+  const field = sheet.locator(".draw-text");
+  await until("the link's field says what it is", async () => (await field.getAttribute("placeholder").catch(() => null)) === "Link label, ↵ to skip");
+  const box = (await field.boundingBox())!;
+  const need = await field.evaluate((e) => e.scrollWidth);
+  if (need > Math.ceil(box.width) + 1) throw new Error(`the cue is cut: it needs ${need}px of ${box.width}`);
+  await page.keyboard.press("Enter");
+  await until("the box's field says what it is", async () => (await field.getAttribute("placeholder").catch(() => null)) === "Idea");
+  await page.keyboard.type("Recall");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Escape");
+  await sheet.locator(".diagram-done").click();
 });
 
 journey("diagram: a drawing saved elsewhere while it is open here keeps both sets of changes, and says so (real-use round 10)", async (page) => {

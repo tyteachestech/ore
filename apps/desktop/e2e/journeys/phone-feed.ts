@@ -57,7 +57,7 @@ const view = async (page: Page, pick: string) => {
 journey("phone Feed: Follow from the Feed's sheet lists the blog's posts, each a picture, its title, and its feed and day; a link that is no link is refused in the sheet (D387)", async (page) => {
   await blog(page, ["Spacing in practice", "Why rereading feels like learning", "A week of recall"]);
   await openFeed(page);
-  await page.locator(".phone-feed-empty").getByText("only what you highlight is saved").waitFor();
+  await page.locator(".phone-feed-empty").getByText("only one you highlight or write a note on is saved").waitFor();
   await tap(page, page.locator(".phone-feed-empty").getByRole("button", { name: "Follow" }));
   // Words that are no link are never saved as a source from here (the Mac's Follow box, F385).
   await page.locator(".add-link .field").fill("spacing and recall");

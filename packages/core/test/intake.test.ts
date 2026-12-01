@@ -820,6 +820,13 @@ describe("import coverage: files", () => {
     expect(item.body).toContain("## Broadcasting");
   });
 
+  test("notebook: the authors its own metadata names are the source's (real-use round 9)", async () => {
+    // Jupyter's `metadata.authors` is a list of { name }: math-table.ipynb names two.
+    const item = await addSource(await tempLibrary(), file("math-table.ipynb"));
+    expect(item.meta.author).toBe("Ines Varga, Tomas Reyes");
+    expect((await addSource(await tempLibrary(), file("numpy.ipynb"))).meta.author).toBeUndefined();
+  });
+
   test("notebook: a # comment in code is not the title; code holding ``` stays one block", async () => {
     const item = await addSource(await tempLibrary(), file("pandas-notes.ipynb"));
     expect(item.meta.title).toBe("pandas-notes");
@@ -3127,6 +3134,16 @@ describe("import coverage: PDF, deep import pass", () => {
     // A short label on every page, mid-page, is the text's own: only a page's edge or margin holds stamps.
     expect(item.body.match(/Worked example/g)?.length).toBe(5);
     expect(item.body).toMatch(/On day 135 of the survey the gobies in pool\n$/);
+  });
+
+  test("PDF: a sentence the author ends every page's lesson on stays, in its paragraph, on every page (real-use round 14)", async () => {
+    // repeated-line.pdf (make-repeated-line-pdf.py): one whole line near each page's foot is the same on all six
+    // pages. It is a line of a paragraph, not a stamp set apart from the text.
+    const item = await addSource(await tempLibrary(), file("repeated-line.pdf"));
+    expect(item.meta.title).toBe("Cooling Trials: A Lab Guide");
+    expect(item.body.match(/The temperature drops fastest when the gap is largest\. A lower k means slower cooling\. Trial \d ends with a final reminder/g)?.length).toBe(6);
+    expect(item.body.match(/Check the interpretation/g)?.length).toBe(6);
+    expect(item.body).toContain("Lesson 6: A cup in a draught");
   });
 
   test("PDF: a scan's text layer set at a slight tilt is the page's text, not margin to drop", async () => {

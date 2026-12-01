@@ -341,6 +341,8 @@ journey("finish: drafting that fails after Done stays in front of “Finished”
   await page.getByRole("button", { name: "Skip", exact: true }).click();
   await page.getByRole("button", { name: "Done", exact: true }).click();
   await page.locator(".toast").filter({ hasText: "Finished “Drafting that fails”" }).waitFor();
+  // Nothing was drafted, so nothing starts tomorrow (real-use rounds 11 to 13: said before drafting had worked).
+  if (await page.locator(".toast").filter({ hasText: "Finished “Drafting that fails”" }).filter({ hasText: "start tomorrow" }).count()) throw new Error("Finished says its exercises start tomorrow though drafting failed");
   const failure = page.locator(".toast").filter({ hasText: "weren’t drafted: Codex isn’t installed." });
   await failure.waitFor();
   await page.waitForTimeout(300);
