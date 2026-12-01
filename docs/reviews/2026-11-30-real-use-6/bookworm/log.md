@@ -1,0 +1,69 @@
+- Day 1 · Read (step 6) · Imported three EPUBs: river 306 ms, nested 49 ms, Japanese 40 ms; file imports returned to Home and needed Search to open the older book. Long-book opening 236 ms to DOM, animation still moving in first screenshot; settled capture is authoritative. Contents chapter 02 and Back each 42 ms. Footnote preview 53 ms.
+- Day 1 · Read (step 6) · Day1 Notes expanded/collapsed, Find 73/47 ms. Text size increase 97 ms; colour change retained position. Portrait→landscape→portrait returned to same paragraph within 2 px. No rating made; imported docs only in phone changed-file audit.
+- Day 2 · Read (step 6) · Next-day reopen 954 ms; returned to Observation 02-10 at y=129 exactly (prior day y=129). Chapter03 outline jump 431 ms. Cross-paragraph highlight and note succeeded; native keyboard represented by 390×500 viewport, not real iOS.
+- Day 2 · Read (step 6) · Review this source explained that no exercises exist yet and that AI runs on the Mac; no misleading due-date message.
+- Day 3 · Read (step 6) · The Back to where you were chip is dark on the Light page with very dark lettering (seen in Day2 note screenshot and Day3 normal reading); measuring and repeating before reporting. Whole-screen selection saved through a DOM-range proxy; this does not certify native selection handles.
+- Day 3 · Read (step 6) · Day3 return restored Observation 04-15 at y=158 exactly. Nested book opened in 417 ms; nested destination jump 32 ms. Finish saved recall and said AI runs on the Mac; Done 62 ms. No rating made.
+- Day 4 · Read (step 6) · Long book reopened in 880 ms; Observation 05-14 returned at y=289 vs y=288 on Day3. Light return chip repeat: rgb(42,44,49) on rgb(40,40,40); Dark control rgb(207,207,204) on same background. Japanese opening 475 ms, chapter jump 373 ms; Japanese Find succeeded. No review ratings were made, so reading should add zero review minutes.
+- Day 1 · Read (step 6) · Mac comparison: long book opened in 359 ms; distant Find 49 ms; contents jump 52 ms. Light-page return chip has the same unreadable colours as phone. Cross-paragraph highlight note saved.
+- Day 2 · Read (step 6) · Mac outline required code inspection to learn that the thin right-edge marks open on a 300 ms hover. Phone has an explicit Sections control. This repeated earlier scholar friction, not a new bug.
+- Day 2 · Read (step 6) · Mac finish quiz prepared key points in 23,154 ms (page bridge performance timer); Finding the key points was visible. Footnote previews repeat the Light-page dark-on-dark issue, same cause as return chip.
+- Day 2 · Read (step 6) · Mac answer check took 12,251 ms, showed checking feedback, and marked one point missed. The mark can be corrected. The automation expected Next instead of Next question; its 55-second selector timeout is excluded from learner waits.
+- Day 3 · Read (step 6) · Mac source-review retry opened a newly drafted exercise once background drafting finished (3 exercise files now exist). Revealed it with No idea and deliberately chose Again. First attempted review arrived before drafts; its transient status was not captured, so no defect inferred.
+- Day 4 · Read (step 6) · Supplemental image verification: Mac SVG loads at 400×150; phone imported SVG has naturalWidth=0, /library-file request fails. Reopening repeats it. This URL maps to the server seed, while imported assets live in IndexedDB: checking harness boundary before calling it a product issue.
+
+## Measured action ledger
+
+- Day 1 · Read (step 6) · Mac batch import acknowledgement: 818 ms.
+- Day 1 · Read (step 6) · Phone river import: 306 ms.
+- Day 1 · Read (step 6) · Phone import nested: 49 ms.
+- Day 1 · Read (step 6) · Phone import japanese: 40 ms.
+- Day 1 · Read (step 6) · Phone long book open from search: 236 ms.
+- Day 1 · Read (step 6) · Phone contents chapter 02 jump: 42 ms.
+- Day 1 · Read (step 6) · Phone return from contents: 42 ms.
+- Day 1 · Read (step 6) · Phone outline chapter 01 jump: 80 ms.
+- Day 1 · Read (step 6) · Phone footnote preview: 53 ms.
+- Day 1 · Read (step 6) · Phone Find chapter end: 73 ms.
+- Day 1 · Read (step 6) · Phone increase text size: 97 ms.
+- Day 1 · Read (step 6) · Phone Find day1 reading place: 47 ms.
+- Day 2 · Read (step 6) · Phone day2 reopen long book: 954 ms.
+- Day 2 · Read (step 6) · Phone day2 chapter03 outline open: 72 ms.
+- Day 2 · Read (step 6) · Phone day2 chapter03 jump: 431 ms.
+- Day 2 · Read (step 6) · Phone day2 Find reading: 45 ms.
+- Day 2 · Read (step 6) · Phone write highlight note: 57 ms.
+- Day 2 · Read (step 6) · Phone day2 chapter04 outline open: 72 ms.
+- Day 2 · Read (step 6) · Phone day2 chapter04 jump: 425 ms.
+- Day 2 · Read (step 6) · Phone fast scroll 12 swipes proxy (includes 960 ms dwell): 1051 ms.
+- Day 2 · Review (step 3) · Phone source review empty feedback: 206 ms.
+- Day 3 · Read (step 6) · Phone day3 chapter05 outline open: 82 ms.
+- Day 3 · Read (step 6) · Phone day3 chapter05 jump: 436 ms.
+- Day 3 · Read (step 6) · Phone day3 Find: 39 ms.
+- Day 3 · Read (step 6) · Phone nested book opening: 417 ms.
+- Day 3 · Read (step 6) · Phone nested detailed case jump: 32 ms.
+- Day 3 · Read (step 6) · Phone finish recall continue: 50 ms.
+- Day 3 · Read (step 6) · Phone finish nested Done: 62 ms.
+- Day 4 · Read (step 6) · Phone day4 long-book reopen: 880 ms.
+- Day 4 · Read (step 6) · Phone day4 chapter06 outline open: 49 ms.
+- Day 4 · Read (step 6) · Phone day4 chapter06 jump: 444 ms.
+- Day 4 · Read (step 6) · Phone day4 Find end of chapter: 41 ms.
+- Day 4 · Read (step 6) · Phone Japanese book opening: 475 ms.
+- Day 4 · Read (step 6) · Phone Japanese chapter02 outline open: 36 ms.
+- Day 4 · Read (step 6) · Phone Japanese chapter02 jump: 373 ms.
+- Day 4 · Read (step 6) · Phone Japanese Find first match: 22 ms.
+- Day 1 · Read (step 6) · Mac long-book opening: 359 ms.
+- Day 1 · Read (step 6) · Mac Find distant first match: 49 ms.
+- Day 1 · Read (step 6) · Mac contents chapter02 jump: 52 ms.
+- Day 1 · Read (step 6) · Mac Find footnote paragraph: 71 ms.
+- Day 1 · Read (step 6) · Mac Find notes fold: 42 ms.
+- Day 1 · Read (step 6) · Mac Find chapter02: 35 ms.
+- Day 2 · Read (step 6) · Mac day2 long-book reopen: 503 ms.
+- Day 2 · Read (step 6) · Mac day2 footnote Find: 31 ms.
+- Day 2 · Read (step 6) · Mac outline reveal by hover: 420 ms.
+- Day 2 · Read (step 6) · Mac finish key-points backend (visible wait): 23154 ms.
+- Day 2 · Read (step 6) · Mac finish answer check backend: 12251 ms.
+- Day 2 · Read (step 6) · Mac finish Done to finished: 332 ms.
+- Day 3 · Review (step 3) · Mac source-review Again save: 809 ms.
+- Day 3 · Read (step 6) · Mac Japanese Find chapter03: 19 ms.
+- Day 4 · Read (step 6) · Mac Find figure and table: 23 ms.
+- Day 4 · Read (step 6) · Phone Find figure and table: 52 ms.
+- Day 4 · Read (step 6) · Phone image reopen Find: 19 ms.
