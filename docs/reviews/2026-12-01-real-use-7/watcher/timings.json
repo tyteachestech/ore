@@ -1,0 +1,164 @@
+[
+  {
+    "day": 1,
+    "platform": "Mac",
+    "name": "Step 6 Add chaptered YouTube",
+    "ms": 5357
+  },
+  {
+    "day": 1,
+    "platform": "Mac",
+    "name": "Step 6 Add long lecture",
+    "ms": 4318
+  },
+  {
+    "day": 1,
+    "platform": "Mac",
+    "name": "Step 6 Add direct MP3 sleep episode",
+    "ms": 14873
+  },
+  {
+    "day": 1,
+    "platform": "Mac",
+    "name": "Step 6 Add podcast page",
+    "ms": 44549
+  },
+  {
+    "day": 1,
+    "platform": "Mac",
+    "name": "Step 6 Add practice EPUB",
+    "ms": 806
+  },
+  {
+    "day": 1,
+    "platform": "Mac",
+    "name": "Step 6 Add chaptered MP3",
+    "ms": 798
+  },
+  {
+    "day": 1,
+    "platform": "Mac",
+    "name": "Step 6 MP3 Play",
+    "ms": 61
+  },
+  {
+    "day": 1,
+    "platform": "Mac",
+    "name": "Step 6 Add matching EPUB",
+    "ms": 294
+  },
+  {
+    "day": 1,
+    "platform": "Mac",
+    "name": "Step 6 Attach matching audiobook",
+    "ms": 1047
+  },
+  {
+    "day": 2,
+    "platform": "Mac",
+    "name": "Step 2 Day 2 reload",
+    "ms": 203
+  },
+  {
+    "day": 2,
+    "platform": "Mac",
+    "name": "Step 6 Video quiz Check",
+    "ms": 11874
+  },
+  {
+    "day": 2,
+    "platform": "Mac",
+    "name": "Step 6 Video quiz 2",
+    "ms": 7360
+  },
+  {
+    "day": 2,
+    "platform": "Mac",
+    "name": "Step 6 Video quiz 3",
+    "ms": 8364
+  },
+  {
+    "day": 2,
+    "platform": "Mac",
+    "name": "Step 6 Video quiz 4",
+    "ms": 8359
+  },
+  {
+    "day": 2,
+    "platform": "Mac",
+    "name": "Step 6 Add embedded video lesson for folded transcript",
+    "ms": 41541
+  },
+  {
+    "day": 3,
+    "platform": "Mac",
+    "name": "Step 3 Video Explain reveal (grade still running)",
+    "ms": 57
+  },
+  {
+    "day": 3,
+    "platform": "Mac",
+    "name": "Step 6 Retry missing audio",
+    "ms": 188
+  },
+  {
+    "day": 3,
+    "platform": "Mac",
+    "name": "Step 6 Delayed source opening (1600 ms injected)",
+    "ms": 2144
+  },
+  {
+    "day": 4,
+    "platform": "Mac",
+    "name": "Step 6 Retry missing audio",
+    "ms": 130
+  },
+  {
+    "day": 4,
+    "platform": "Mac",
+    "name": "Step 3 Video Explain completed check",
+    "ms": 12432
+  },
+  {
+    "day": 4,
+    "platform": "Mac",
+    "name": "Step 3 Open in source from video exercise",
+    "ms": 349
+  },
+  {
+    "day": 1,
+    "platform": "iPhone",
+    "name": "Step 6 Phone Play",
+    "ms": 31
+  },
+  {
+    "day": 1,
+    "platform": "iPhone",
+    "name": "Step 6 Phone add same YouTube",
+    "ms": 80
+  },
+  {
+    "day": 3,
+    "platform": "iPhone",
+    "name": "Step 6 Phone missing-file retry",
+    "ms": 242
+  },
+  {
+    "day": 4,
+    "platform": "iPhone",
+    "name": "Step 6 Phone reopen lecture",
+    "ms": 994
+  },
+  {
+    "day": 4,
+    "platform": "iPhone",
+    "name": "Step 6 Phone missing-file retry",
+    "ms": 276
+  },
+  {
+    "day": 4,
+    "platform": "iPhone",
+    "name": "Step 3 Phone check without AI",
+    "ms": 54
+  }
+]
