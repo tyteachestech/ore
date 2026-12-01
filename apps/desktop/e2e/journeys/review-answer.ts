@@ -109,7 +109,8 @@ journey("review: a wrong typed Fact with a short answer gets one more try before
     await typeFact(page, "wrongword");
     const retry = page.locator(".review-retry");
     await retry.waitFor();
-    if ((await retry.innerText()) !== "Not a match. One more try.") throw new Error(`the line reads: ${await retry.innerText()}`);
+    // The same line says "Reading your answer…" first, while the grader reads other wording (D388).
+    await until("the line asks for one more try", async () => (await retry.innerText()) === "Not a match. One more try.");
     if (await page.locator(".review-answer").count()) throw new Error("the answer showed before his second try");
     if ((await box.getAttribute("data-tried")) === null) throw new Error("the box isn't marked as a second try");
     await until("the box has focus again", () => box.evaluate((b) => b === document.activeElement));
