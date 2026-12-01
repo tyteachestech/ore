@@ -1,0 +1,317 @@
+{
+  "notes": [
+    {
+      "path": "/lib/items/2026/finder-field-guide-to-learning-01M8S5CFRN5KZXSHP8DGNVMM0N/notes.md",
+      "text": "Phone copper compass: retrieve an example before rereading.\n\nConnect to [Learning](ore:skill/learning)\n"
+    },
+    {
+      "path": "/lib/skills/learning/notes.md",
+      "text": "Phone practice route: [Finder Field Guide to Learning](ore:item/01M8S5CFRN5KZXSHP8DGNVMM0N)"
+    }
+  ],
+  "book": [
+    {
+      "path": "/lib/items/2026/finder-field-guide-to-learning-01M8S5CFRN5KZXSHP8DGNVMM0N/doc.md",
+      "headings": 40,
+      "first": true,
+      "last": true,
+      "internalLink": "The final synthesis is in [Chapter 40](#chapter-40-transfer)."
+    }
+  ],
+  "days": [
+    {
+      "day": 1,
+      "ratings": [
+        {
+          "card": "01M8S2EM6DBYT094PBEDDY0NND",
+          "ts": "2026-12-01T16:00:31.964Z",
+          "rating": 1,
+          "elapsed_ms": 6077,
+          "due": "2026-12-02T16:00:31.964Z"
+        }
+      ],
+      "sessions": [
+        {
+          "type": "start",
+          "id": "01M8S5BZ6T6MDRTVGM4GCKNNMP",
+          "ts": "2026-12-01T16:00:25.818Z"
+        },
+        {
+          "type": "start",
+          "id": "01M8S5BZ76PPJCCKVBNRZMZQ45",
+          "ts": "2026-12-01T16:00:25.830Z"
+        },
+        {
+          "type": "end",
+          "id": "01M8S5BZ6T6MDRTVGM4GCKNNMP",
+          "ts": "2026-12-01T16:00:25.846Z",
+          "reviews": 0,
+          "kept": 0,
+          "rescued": 0,
+          "cut": []
+        },
+        {
+          "type": "end",
+          "id": "01M8S5BZ76PPJCCKVBNRZMZQ45",
+          "ts": "2026-12-01T16:00:32.043Z",
+          "reviews": 1,
+          "kept": 0,
+          "rescued": 0,
+          "cut": []
+        }
+      ]
+    },
+    {
+      "day": 2,
+      "ratings": [
+        {
+          "card": "01M8S2EM6PWP7K0235SMJXZP8W",
+          "ts": "2026-12-02T16:00:38.533Z",
+          "rating": 1,
+          "elapsed_ms": 434,
+          "due": "2026-12-03T16:00:38.533Z"
+        }
+      ],
+      "sessions": [
+        {
+          "type": "start",
+          "id": "01M8VQS24MYCTA22FY9AZXJ7CP",
+          "ts": "2026-12-02T16:00:38.036Z"
+        },
+        {
+          "type": "start",
+          "id": "01M8VQS2538MJ75XREZ2WHQ2SE",
+          "ts": "2026-12-02T16:00:38.051Z"
+        },
+        {
+          "type": "end",
+          "id": "01M8VQS24MYCTA22FY9AZXJ7CP",
+          "ts": "2026-12-02T16:00:38.063Z",
+          "reviews": 0,
+          "kept": 0,
+          "rescued": 0,
+          "cut": []
+        },
+        {
+          "type": "end",
+          "id": "01M8VQS2538MJ75XREZ2WHQ2SE",
+          "ts": "2026-12-02T16:00:38.595Z",
+          "reviews": 1,
+          "kept": 0,
+          "rescued": 0,
+          "cut": []
+        }
+      ]
+    },
+    {
+      "day": 3,
+      "ratings": [
+        {
+          "card": "01M8S2EM6CME6QKWF6N03X1Y3D",
+          "ts": "2026-12-03T16:00:08.681Z",
+          "rating": 1,
+          "elapsed_ms": 432,
+          "due": "2026-12-04T16:00:08.681Z"
+        }
+      ],
+      "sessions": [
+        {
+          "type": "start",
+          "id": "01M8YA4W04YPH2M2E81QBTM7F8",
+          "ts": "2026-12-03T16:00:08.196Z"
+        },
+        {
+          "type": "start",
+          "id": "01M8YA4W0G7GA1G03D7GVTPGSF",
+          "ts": "2026-12-03T16:00:08.208Z"
+        },
+        {
+          "type": "end",
+          "id": "01M8YA4W04YPH2M2E81QBTM7F8",
+          "ts": "2026-12-03T16:00:08.217Z",
+          "reviews": 0,
+          "kept": 0,
+          "rescued": 0,
+          "cut": []
+        },
+        {
+          "type": "end",
+          "id": "01M8YA4W0G7GA1G03D7GVTPGSF",
+          "ts": "2026-12-03T16:00:08.744Z",
+          "reviews": 1,
+          "kept": 0,
+          "rescued": 0,
+          "cut": []
+        }
+      ]
+    },
+    {
+      "day": 4,
+      "ratings": [
+        {
+          "card": "01M8S2EM6PWP7K0235SMJXZP91",
+          "ts": "2026-12-04T16:00:08.572Z",
+          "rating": 1,
+          "elapsed_ms": 442,
+          "due": "2026-12-05T16:00:08.572Z"
+        }
+      ],
+      "sessions": [
+        {
+          "type": "start",
+          "id": "01M90WHJWJGPP5RZECR0CKHYZE",
+          "ts": "2026-12-04T16:00:08.082Z"
+        },
+        {
+          "type": "start",
+          "id": "01M90WHJWV77DV5AGV5KSFT6JA",
+          "ts": "2026-12-04T16:00:08.091Z"
+        },
+        {
+          "type": "end",
+          "id": "01M90WHJWJGPP5RZECR0CKHYZE",
+          "ts": "2026-12-04T16:00:08.099Z",
+          "reviews": 0,
+          "kept": 0,
+          "rescued": 0,
+          "cut": []
+        },
+        {
+          "type": "end",
+          "id": "01M90WHJWV77DV5AGV5KSFT6JA",
+          "ts": "2026-12-04T16:00:08.634Z",
+          "reviews": 1,
+          "kept": 0,
+          "rescued": 0,
+          "cut": []
+        }
+      ]
+    },
+    {
+      "day": 5,
+      "ratings": [
+        {
+          "card": "01M8S2EM6HX7P7R5KQS5D3DEJK",
+          "ts": "2026-12-05T16:00:24.135Z",
+          "rating": 1,
+          "elapsed_ms": 461,
+          "due": "2026-12-06T16:00:24.135Z"
+        }
+      ],
+      "sessions": [
+        {
+          "type": "start",
+          "id": "01M93EYS29VX056XMCW4N4BAFE",
+          "ts": "2026-12-05T16:00:23.625Z"
+        },
+        {
+          "type": "start",
+          "id": "01M93EYS2K25PFQ63DDM1NDYXN",
+          "ts": "2026-12-05T16:00:23.635Z"
+        },
+        {
+          "type": "end",
+          "id": "01M93EYS29VX056XMCW4N4BAFE",
+          "ts": "2026-12-05T16:00:23.643Z",
+          "reviews": 0,
+          "kept": 0,
+          "rescued": 0,
+          "cut": []
+        },
+        {
+          "type": "end",
+          "id": "01M93EYS2K25PFQ63DDM1NDYXN",
+          "ts": "2026-12-05T16:00:24.197Z",
+          "reviews": 1,
+          "kept": 0,
+          "rescued": 0,
+          "cut": []
+        }
+      ]
+    },
+    {
+      "day": 6,
+      "ratings": [
+        {
+          "card": "01M8S2EM6Q6S6RBV16JJJX3MKZ",
+          "ts": "2026-12-06T16:00:05.049Z",
+          "rating": 1,
+          "elapsed_ms": 443,
+          "due": "2026-12-07T16:00:05.049Z"
+        }
+      ],
+      "sessions": [
+        {
+          "type": "start",
+          "id": "01M961AXE8AP3BW60RAQTTEPVY",
+          "ts": "2026-12-06T16:00:04.552Z"
+        },
+        {
+          "type": "start",
+          "id": "01M961AXEJ7YTB1RS5DG0QM17A",
+          "ts": "2026-12-06T16:00:04.562Z"
+        },
+        {
+          "type": "end",
+          "id": "01M961AXE8AP3BW60RAQTTEPVY",
+          "ts": "2026-12-06T16:00:04.571Z",
+          "reviews": 0,
+          "kept": 0,
+          "rescued": 0,
+          "cut": []
+        },
+        {
+          "type": "end",
+          "id": "01M961AXEJ7YTB1RS5DG0QM17A",
+          "ts": "2026-12-06T16:00:05.110Z",
+          "reviews": 1,
+          "kept": 0,
+          "rescued": 0,
+          "cut": []
+        }
+      ]
+    },
+    {
+      "day": 7,
+      "ratings": [
+        {
+          "card": "01M8S2EM69BWN0TS08QMTB2KRZ",
+          "ts": "2026-12-07T16:00:07.828Z",
+          "rating": 1,
+          "elapsed_ms": 437,
+          "due": "2026-12-08T16:00:07.828Z"
+        }
+      ],
+      "sessions": [
+        {
+          "type": "start",
+          "id": "01M98KQQ5CC2FR2E8NTECEP7F8",
+          "ts": "2026-12-07T16:00:07.340Z"
+        },
+        {
+          "type": "start",
+          "id": "01M98KQQ5PTH66JPFEBJJBGSR1",
+          "ts": "2026-12-07T16:00:07.350Z"
+        },
+        {
+          "type": "end",
+          "id": "01M98KQQ5CC2FR2E8NTECEP7F8",
+          "ts": "2026-12-07T16:00:07.359Z",
+          "reviews": 0,
+          "kept": 0,
+          "rescued": 0,
+          "cut": []
+        },
+        {
+          "type": "end",
+          "id": "01M98KQQ5PTH66JPFEBJJBGSR1",
+          "ts": "2026-12-07T16:00:07.889Z",
+          "reviews": 1,
+          "kept": 0,
+          "rescued": 0,
+          "cut": []
+        }
+      ]
+    }
+  ]
+}

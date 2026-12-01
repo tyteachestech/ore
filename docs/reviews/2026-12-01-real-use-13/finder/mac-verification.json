@@ -1,0 +1,100 @@
+[
+  {
+    "path": "codex-out/libs/finder/items/2026/finder-field-guide-to-learning-01M8S5GN9J2YEVRAHCPKEEEDBF/doc.md",
+    "headings": 40,
+    "first": true,
+    "last": true,
+    "link": "The final synthesis is in [Chapter 40](#chapter-40-transfer).",
+    "note": "My cedar lantern plan: ask for an example before rereading. Connect this to [Learning](ore:skill/learning).\n\nExample to revisit: [Learning a few things about running SQLite](ore:item/01M93EYGVWZWD5C92N9BHTVXAV).\n\n![Diagram](diagrams/diagram-1.excalidraw)\n",
+    "annotationEvents": [
+      {
+        "id": "01M8VQSV1NDMRMGB2FHRH5MYRD",
+        "rev": 1,
+        "item": "01M8S5GN9J2YEVRAHCPKEEEDBF",
+        "ts": "2026-12-02T16:01:03.541Z",
+        "intent": "keep",
+        "exact": "Field observation 20-12.",
+        "prefix": "issing link in your own words.\n\n",
+        "suffix": " Recall starts with a question. ",
+        "start": 118788,
+        "end": 118812,
+        "status": "open"
+      },
+      {
+        "id": "01M8VQSV1NDMRMGB2FHRH5MYRD",
+        "rev": 2,
+        "item": "01M8S5GN9J2YEVRAHCPKEEEDBF",
+        "ts": "2026-12-02T16:01:15.593Z",
+        "intent": "card",
+        "exact": "Field observation 20-12.",
+        "prefix": "issing link in your own words.\n\n",
+        "suffix": " Recall starts with a question. ",
+        "start": 118788,
+        "end": 118812,
+        "status": "open"
+      },
+      {
+        "id": "01M8VQSV1NDMRMGB2FHRH5MYRD",
+        "rev": 3,
+        "item": "01M8S5GN9J2YEVRAHCPKEEEDBF",
+        "ts": "2026-12-02T16:01:15.818Z",
+        "intent": "card",
+        "exact": "Field observation 20-12.",
+        "prefix": "issing link in your own words.\n\n",
+        "suffix": " Recall starts with a question. ",
+        "start": 118788,
+        "end": 118812,
+        "note": "Cedar lantern reminder: compare the recalled answer before scheduling another practice.",
+        "status": "open"
+      }
+    ],
+    "diagramBytes": 2719,
+    "skillNote": "Practice route: [Finder Field Guide to Learning](ore:item/01M8S5GN9J2YEVRAHCPKEEEDBF)."
+  },
+  {
+    "path": "codex-out/libs/finder/items/2026/learning-a-few-things-about-running-sqlite-01M93EYGVWZWD5C92N9BHTVXAV/doc.md",
+    "frontmatter": "\nid: 01M93EYGVWZWD5C92N9BHTVXAV\ntype: article\ntitle: Learning a few things about running SQLite\nurl: https://jvns.ca/blog/2026/07/17/learning-about-running-sqlite/\nauthor: Julia Evans\npublished: 2026-07-17T00:00:00\ncaptured_at: 2026-12-05T16:00:15.228Z\ntext_sha256: c602228ebdc024feb4167ab611ba8510f9c64f57bee85be46436da1a7d071f6b\nstatus: reading\nopened_at: 2026-12-06T16:00:29.783Z\nskills: []\ntopics: []\n",
+    "annotationEvents": [
+      {
+        "id": "01M93EYXH5YYHSW0KHCR07DNXA",
+        "rev": 1,
+        "item": "01M93EYGVWZWD5C92N9BHTVXAV",
+        "ts": "2026-12-05T16:00:28.197Z",
+        "intent": "keep",
+        "exact": "ANALYZE` generates \u201cstatistics\u201d (I guess about the number of rows in each table?",
+        "prefix": "quadratic.tumblr.com/) thing.\n\n`",
+        "suffix": " and presumably other things?) s",
+        "start": 1598,
+        "end": 1678,
+        "status": "open"
+      },
+      {
+        "id": "01M93EYXH5YYHSW0KHCR07DNXA",
+        "rev": 2,
+        "item": "01M93EYGVWZWD5C92N9BHTVXAV",
+        "ts": "2026-12-05T16:00:28.547Z",
+        "intent": "card",
+        "exact": "ANALYZE` generates \u201cstatistics\u201d (I guess about the number of rows in each table?",
+        "prefix": "quadratic.tumblr.com/) thing.\n\n`",
+        "suffix": " and presumably other things?) s",
+        "start": 1598,
+        "end": 1678,
+        "status": "open"
+      },
+      {
+        "id": "01M93EYXH5YYHSW0KHCR07DNXA",
+        "rev": 3,
+        "item": "01M93EYGVWZWD5C92N9BHTVXAV",
+        "ts": "2026-12-05T16:00:28.790Z",
+        "intent": "card",
+        "exact": "ANALYZE` generates \u201cstatistics\u201d (I guess about the number of rows in each table?",
+        "prefix": "quadratic.tumblr.com/) thing.\n\n`",
+        "suffix": " and presumably other things?) s",
+        "start": 1598,
+        "end": 1678,
+        "note": "Query planner reminder: run ANALYZE before guessing at the index.",
+        "status": "open"
+      }
+    ]
+  }
+]
