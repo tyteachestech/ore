@@ -667,7 +667,7 @@ function swapRegions(items: Item[], regions: Region[], blocks: string[], scan: b
       after = out.findLastIndex(ins) + 1;
       continue;
     }
-    if (r.kind === "text" && r.math && at >= 0 && !scan) {
+    if (r.kind === "text" && r.math && at >= 0 && !scan && !gridOf(out.filter(ins))) {
       // A paragraph the reader read for its formulas (D-new-inline-math): its LaTeX takes the place of the
       // symbols set in a math font, and every other word stays the PDF's own.
       out = spliceMath(out, ins, r.text);
@@ -702,10 +702,12 @@ function swapRegions(items: Item[], regions: Region[], blocks: string[], scan: b
 const wordsIn = (t: string) => t.normalize("NFKC").toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
 
 /** The reader's inline formulas put into a paragraph in place of the PDF's own symbols for them. The
- *  reader's text is read as words and `$…$` formulas; its words are lined up with the PDF's (the longest
- *  common run), and each formula takes the PDF's text between the words around it, but only where that
- *  text is whole items, at least one of them set in a math font, and the formula draws. A paragraph
- *  whose words are not nine in ten the PDF's own is left as it is, as is every formula that fails. */
+ *  reader's text is read as words and `$…$` formulas; its words are lined up with the PDF's words set in
+ *  no math font (the longest common run). Each formula takes the stretch of the PDF between the words
+ *  around it that runs from its first math-font item to its last, widened over brackets, signs and
+ *  single italic letters beside them ("v(ω)"). A stretch that would take a word of the text, or a
+ *  formula KaTeX can't draw, is left as the PDF has it; so is a paragraph whose words are not nine in
+ *  ten the PDF's own. A full stop or comma after a formula stays the PDF's. */
 function spliceMath(items: Item[], ins: (i: Item) => boolean, text: string): Item[] {
   // Words, formulas, and what stands between two formulas with no word (", " in "$p$, $q$").
   type Tok = { word: string } | { tex: string } | { sep: string };
@@ -713,11 +715,11 @@ function spliceMath(items: Item[], ins: (i: Item) => boolean, text: string): Ite
   for (const part of text.split(/(\$[^$\n]+\$)/)) {
     if (/^\$[^$\n]+\$$/.test(part)) toks.push({ tex: part.slice(1, -1).trim() });
     else if (wordsIn(part).length) for (const word of wordsIn(part)) toks.push({ word });
-    else if (part) toks.push({ sep: part.trim() });
+    else if (part) toks.push({ sep: part });
   }
   const mine: { word: string; at: number }[] = [];
   items.forEach((i, at) => {
-    if (ins(i)) for (const word of wordsIn(plain(i.str))) mine.push({ word, at });
+    if (ins(i) && !i.math) for (const word of wordsIn(plain(i.str))) mine.push({ word, at });
   });
   const theirs = toks.flatMap((t, k) => ("word" in t ? [{ word: t.word, k }] : []));
   // The longest common run of words, kept as their token's index → my item's index.
@@ -731,14 +733,18 @@ function spliceMath(items: Item[], ins: (i: Item) => boolean, text: string): Ite
     else b++;
   }
   if (!m || pair.size < m * 0.9 || pair.size < n * 0.7) return items;
+  /** Text that can stand inside a formula: a math font's, a sign or bracket, or a single italic letter. */
+  const notation = (i: Item) => i.math || !/\p{L}/u.test(plain(i.str)) || (i.italic && /^\s*\p{L}\s*$/u.test(plain(i.str)));
   const out = [...items];
   const first = items.findIndex(ins), last = items.findLastIndex(ins);
   for (let k = 0; k < toks.length; k++) {
     if (!("tex" in toks[k]!)) continue;
-    // Formulas with no word between them stand for one stretch of the PDF.
+    // Formulas with no word between them stand for one stretch of the PDF, with what stands between them,
+    // and a closing bracket after the last.
     let end = k;
     for (let j = k + 1; j < toks.length && !("word" in toks[j]!); j++) if ("tex" in toks[j]!) end = j;
-    const tex = toks.slice(k, end + 1).map((t) => ("tex" in t ? `$${t.tex}$` : "sep" in t && t.sep ? `${t.sep} ` : " ")).join("").replace(/ {2,}/g, " ");
+    const trail = toks[end + 1] && "sep" in toks[end + 1]! ? ((toks[end + 1] as { sep: string }).sep.match(/^\s*[)\]}]+/)?.[0] ?? "") : "";
+    const tex = (toks.slice(k, end + 1).map((t) => ("tex" in t ? `$${t.tex}$` : "sep" in t ? t.sep : "")).join("") + trail.trim()).replace(/\s+/g, " ").replace(/ ([,;.:!?)\]}])/g, "$1").replace(/([(\[{]) /g, "$1");
     let before = first - 1, next = last + 1;
     for (let j = k - 1; j >= 0; j--) if (pair.has(j)) { before = pair.get(j)!; break; }
     for (let j = end + 1; j < toks.length; j++) if (pair.has(j)) { next = pair.get(j)!; break; }
@@ -746,18 +752,35 @@ function spliceMath(items: Item[], ins: (i: Item) => boolean, text: string): Ite
     const gap: number[] = [];
     out.forEach((i, at) => { if (at > before && at < next && ins(i)) gap.push(at); });
     // A math font's letter with no Unicode of its own reads as nothing, but still says a formula was there.
-    if (!gap.some((at) => out[at]!.math) || !draws(tex)) continue;
-    gap.forEach((at, g) => (out[at] = { ...out[at]!, str: g ? "" : tex, bold: undefined, italic: undefined, math: undefined, mono: undefined }));
-    // What the word after starts with that the formula already ends with: a bracket ("v(ω) denote": its
-    // ")") or a number set in the text's own face ("α < 0 indicates": its "0").
-    const after = out[next];
-    const lead = after && ins(after) ? after.str.match(/^[^\p{L}]*/u)![0] : "";
-    const body = tex.slice(0, -1).replace(/[\s}]+/g, "");
-    for (let c = lead.length; c > 0; c--) {
-      const bit = lead.slice(0, c).replace(/\s+/g, "");
-      if (bit && !/\s/.test(lead[c - 1]!) && body.endsWith(bit)) {
-        out[next] = { ...after!, str: after!.str.slice(c) };
-        break;
+    const marks = gap.filter((at) => out[at]!.math);
+    if (!marks.length || !draws(tex)) continue;
+    let from = gap.indexOf(marks[0]!), to = gap.indexOf(marks.at(-1)!);
+    if (gap.slice(from, to + 1).some((at) => !notation(out[at]!))) continue;
+    while (from > 0 && notation(out[gap[from - 1]!]!) && !/^[\s.,;:!?]*$/.test(out[gap[from - 1]!]!.str)) from--;
+    while (to < gap.length - 1 && notation(out[gap[to + 1]!]!) && !/^[\s.,;:!?]*$/.test(out[gap[to + 1]!]!.str)) to++;
+    gap.slice(from, to + 1).forEach((at, g) => (out[at] = { ...out[at]!, str: g ? "" : tex, bold: undefined, italic: undefined, math: undefined, mono: undefined }));
+    // What the text beside the formula repeats of it: a bracket the word before ends with ("as (": its
+    // "("), or a bracket or number the word after starts with ("v(ω) denote": its ")"; "α < 0 indicates":
+    // its "0").
+    const body = tex.replace(/\$/g, "").replace(/[\s{}]+/g, "");
+    const prev = out[gap[from]! - 1], after = out[gap[to]! + 1];
+    if (prev && ins(prev) && !prev.math) {
+      const tail = prev.str.match(/[^\p{L}\p{N}\s]+\s*$/u)?.[0].trim() ?? "";
+      for (let c = 0; c < tail.length; c++) {
+        if (body.startsWith(tail.slice(c))) {
+          out[gap[from]! - 1] = { ...prev, str: prev.str.replace(/\s*$/, "").slice(0, -(tail.length - c)) + " " };
+          break;
+        }
+      }
+    }
+    if (after && ins(after) && !after.math) {
+      const lead = after.str.match(/^[^\p{L}]*/u)![0];
+      for (let c = lead.length; c > 0; c--) {
+        const bit = lead.slice(0, c).replace(/\s+/g, "");
+        if (bit && !/\s/.test(lead[c - 1]!) && body.endsWith(bit)) {
+          out[gap[to]! + 1] = { ...after, str: after.str.slice(c) };
+          break;
+        }
       }
     }
   }

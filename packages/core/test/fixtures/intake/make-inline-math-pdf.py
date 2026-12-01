@@ -26,4 +26,6 @@ def line(y, runs):
 line(700, [(R, "For each buyer "), (S, "ω ∈ Ω"), (R, ", let "), (I, "v"), (R, "("), (S, "ω"), (R, ") denote the "), (I, "value"), (R, " of one good.")])
 line(686, [(R, "Its mean is "), (S, "μ"), (R, " and its spread is "), (S, "σ"), ("up", "2"), (R, ", so a bundle of many goods")])
 line(672, [(R, "is worth close to its mean to every buyer.")])
+line(640, [(R, "Let "), (S, "α"), (R, ", "), (S, "β"), (R, " and "), (S, "γ"), (R, " be in "), (S, "Σ"), (R, ".")])
+line(626, [(R, "Each pair is written as ("), (S, "α"), (R, ", "), (S, "β"), (R, ") in the text.")])
 c.save()

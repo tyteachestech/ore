@@ -158,8 +158,9 @@ def math_marks(text):
     buf = ctypes.create_string_buffer(256); flags = ctypes.c_int(); out = []
     for i in range(text.count_chars()):
         n = pdfium_c.FPDFText_GetFontInfo(text.raw, i, buf, 256, ctypes.byref(flags))
-        name = re.sub(r"^[A-Z]{6}\\+", "", buf.raw[:max(n - 1, 0)].decode("utf-8", "ignore"))
-        if name and MATH_FONT.search(name) and text.get_text_range(i, 1).strip():
+        name = re.sub(r"^[A-Z]{6}\\+", "", buf.raw[:min(max(n - 1, 0), 255)].decode("utf-8", "ignore"))
+        # A bullet a word processor sets in Symbol is not a formula.
+        if name and MATH_FONT.search(name) and text.get_text_range(i, 1).strip() not in ("", "\u2022", "\u25cf", "\u25e6", "\u25aa", "\u00b7", "\uf0b7", "\uf0a7"):
             l, b, r, t = text.get_charbox(i)
             out.append(((l + r) / 2, (b + t) / 2))
     return out

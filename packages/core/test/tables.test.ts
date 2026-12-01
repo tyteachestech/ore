@@ -301,6 +301,15 @@ describe("PDF tables and formulas (D125)", () => {
     // A formula that won't draw, or that stands for words set in no math font, is left as the PDF has it.
     const odd = (await pdfToDoc(pdf("inline-math.pdf"), block("For each buyer $\\omega \\in \\Omega$, let $v(\\omega}$ denote the $value$ of one good. Its mean is $\\mu$ and its spread is $\\sigma^{2}$, so a bundle of many goods is worth close to its mean to every buyer."))).body;
     expect(odd).toContain("For each buyer $\\omega \\in \\Omega$, let *v*(ω) denote the *value* of one good. Its mean is $\\mu$");
+    // A paragraph that is mostly formulas, one that ends on a formula and its full stop, and a bracket the
+    // PDF sets before the formula: each formula once, its punctuation and brackets once.
+    expect(body).toContain("Let $\\alpha$, $\\beta$ and $\\gamma$ be in $\\Sigma$. Each pair is written as $(\\alpha, \\beta)$ in the text.");
+    // A word the reader read wrong beside a formula is never lost: the formulas around it stay the PDF's.
+    const misread = (await pdfToDoc(pdf("inline-math.pdf"), block("For each buyer $\\omega \\in \\Omega$, lett $v(\\omega)$ denote the value of one good. Its mean is $\\mu$ and its spread is $\\sigma^{2}$, so a bundle of many goods is worth close to its mean to every buyer."))).body;
+    expect(misread).toContain("For each buyer ω ∈ Ω, let *v*(ω) denote the *value* of one good. Its mean is $\\mu$");
+    // A table the reader took for text is still a table though a cell has a math font's sign (F1021).
+    const table = (await regionsOf("paper")).map((r): Region => (r.kind === "text" && r.text.includes("Retrieval practice") ? { ...r, math: true } : r));
+    expect((await pdfToDoc(pdf("paper.pdf"), table)).body).toContain("| Method | Effect size |");
   });
 
   test("PDF: two headings one after the other stay two, and a page that is one picture and a caption keeps the picture's words in it", async () => {
