@@ -1,0 +1,210 @@
+[
+  {
+    title: 'Building makemore Part 2: MLP',
+    chars: 72223,
+    stamps: { count: 138, first: '[00:00]', last: '[75:34]' },
+    tables: 0,
+    images: 0,
+    code: 0
+  },
+  {
+    title: 'Building makemore Part 3: Activations & Gradients, BatchNorm',
+    chars: 117844,
+    stamps: { count: 125, first: '[00:00]', last: '[115:39]' },
+    tables: 0,
+    images: 0,
+    code: 0
+  },
+  {
+    title: 'Building makemore Part 4: Becoming a Backprop Ninja',
+    chars: 109818,
+    stamps: { count: 119, first: '[00:00]', last: '[114:25]' },
+    tables: 0,
+    images: 0,
+    code: 0
+  },
+  {
+    title: 'Building makemore Part 5: Building a WaveNet',
+    chars: 57951,
+    stamps: { count: 65, first: '[00:00]', last: '[55:27]' },
+    tables: 0,
+    images: 0,
+    code: 0
+  },
+  {
+    title: 'Chaptered Audio Learning',
+    chars: 247,
+    stamps: { count: 2, first: '[00:00]', last: '[00:04]' },
+    tables: 0,
+    images: 0,
+    code: 0
+  },
+  {
+    title: 'Cooling, measured',
+    chars: 483,
+    stamps: { count: 0, first: undefined, last: undefined },
+    tables: 3,
+    images: 0,
+    code: 3
+  },
+  {
+    title: "'Learning' part 1 - Sleep for success",
+    chars: 10501,
+    stamps: { count: 17, first: '[00:00]', last: '[08:48]' },
+    tables: 0,
+    images: 0,
+    code: 0
+  },
+  {
+    title: "Let's build GPT: from scratch, in code, spelled out.",
+    chars: 116695,
+    stamps: { count: 127, first: '[00:00]', last: '[115:33]' },
+    tables: 0,
+    images: 0,
+    code: 0
+  },
+  {
+    title: "Let's build the GPT Tokenizer",
+    chars: 133091,
+    stamps: { count: 143, first: '[00:00]', last: '[133:24]' },
+    tables: 0,
+    images: 0,
+    code: 0
+  },
+  {
+    title: "Let's reproduce GPT-2 (124M)",
+    chars: 230598,
+    stamps: { count: 252, first: '[00:00]', last: '[240:41]' },
+    tables: 0,
+    images: 0,
+    code: 0
+  },
+  {
+    title: 'Memory models',
+    chars: 428,
+    stamps: { count: 0, first: undefined, last: undefined },
+    tables: 0,
+    images: 0,
+    code: 1
+  },
+  {
+    title: 'Retrieval notebook',
+    chars: 356,
+    stamps: { count: 0, first: undefined, last: undefined },
+    tables: 1,
+    images: 0,
+    code: 1
+  },
+  {
+    title: 'Retrieval practice',
+    chars: 733,
+    stamps: { count: 0, first: undefined, last: undefined },
+    tables: 1,
+    images: 0,
+    code: 0
+  },
+  {
+    title: 'Signs and Lines',
+    chars: 239,
+    stamps: { count: 0, first: undefined, last: undefined },
+    tables: 1,
+    images: 1,
+    code: 0
+  },
+  {
+    title: 'Small retrieval habits',
+    chars: 262,
+    stamps: { count: 0, first: undefined, last: undefined },
+    tables: 0,
+    images: 0,
+    code: 1
+  },
+  {
+    title: 'Spacing and recall',
+    chars: 674,
+    stamps: { count: 0, first: undefined, last: undefined },
+    tables: 1,
+    images: 0,
+    code: 0
+  },
+  {
+    title: 'State of GPT | BRK216HFS',
+    chars: 44959,
+    stamps: { count: 79, first: '[00:00]', last: '[41:20]' },
+    tables: 0,
+    images: 0,
+    code: 0
+  },
+  {
+    title: 'The first 20 hours -- how to learn anything | Josh Kaufman | TEDxCSU',
+    chars: 16532,
+    stamps: { count: 38, first: '[00:00]', last: '[18:55]' },
+    tables: 0,
+    images: 0,
+    code: 0
+  },
+  {
+    title: 'The spelled-out intro to language modeling: building makemore',
+    chars: 109978,
+    stamps: { count: 208, first: '[00:00]', last: '[117:35]' },
+    tables: 0,
+    images: 0,
+    code: 0
+  },
+  {
+    title: 'The spelled-out intro to neural networks and backpropagation: building micrograd',
+    chars: 128028,
+    stamps: { count: 155, first: '[00:00]', last: '[145:22]' },
+    tables: 0,
+    images: 0,
+    code: 0
+  },
+  {
+    title: 'The testing effect',
+    chars: 139,
+    stamps: { count: 0, first: undefined, last: undefined },
+    tables: 0,
+    images: 0,
+    code: 0
+  },
+  {
+    title: 'The testing effect',
+    chars: 152,
+    stamps: { count: 0, first: undefined, last: undefined },
+    tables: 0,
+    images: 1,
+    code: 0
+  },
+  {
+    title: 'Two ways to practise',
+    chars: 213,
+    stamps: { count: 0, first: undefined, last: undefined },
+    tables: 0,
+    images: 0,
+    code: 0
+  },
+  {
+    title: 'Watching a seed sprout',
+    chars: 668,
+    stamps: { count: 0, first: undefined, last: undefined },
+    tables: 0,
+    images: 1,
+    code: 0
+  },
+  {
+    title: 'Weekend practice',
+    chars: 68,
+    stamps: { count: 0, first: undefined, last: undefined },
+    tables: 0,
+    images: 0,
+    code: 0
+  },
+  {
+    title: 'Why is DNS still hard to learn?',
+    chars: 13593,
+    stamps: { count: 0, first: undefined, last: undefined },
+    tables: 0,
+    images: 0,
+    code: 4
+  }
+]

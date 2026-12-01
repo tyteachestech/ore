@@ -1,0 +1,14 @@
+[
+  {
+    "path": "items/2026/retrieval-notebook-01M8S5FY1W3EW8K8CDK1B7JWF8/doc.md",
+    "head": "\nid: 01M8S5FY1W3EW8K8CDK1B7JWF8\ntype: markdown\ntitle: Retrieval notebook\ncaptured_at: 2026-12-01T16:02:35.708Z\ntext_sha256: ed481b6ee69053b0f7c2f615df6783a32288ce927bc5e688b11513394b1f16c7\nstatus: done\nfinished_at: 2026-12-01T16:03:35.971Z\nopened_at: 2026-12-01T16:03:14.058Z\nskills: []\ntopics: []\n",
+    "chars": 661,
+    "body": "\n# Retrieval notebook\n\n## A short practice\n\nRetrieval practice means trying to recall before looking at the answer. Spacing distributes those attempts across days.\n\n| Method | Action |\n| --- | --- |\n| Retrieval | Recall first |\n| Spacing | Return later |\n\nRetention is $$R(t)=e^{-t/S}$$.\n\n```python\nprint(\"recall, then check\")\n```\n\nEnd of my practice note.\n"
+  },
+  {
+    "path": "items/2026/why-is-dns-still-hard-to-learn-01M8S5DJBA8H623S83D441TYJF/doc.md",
+    "head": "\nid: 01M8S5DJBA8H623S83D441TYJF\ntype: article\ntitle: Why is DNS still hard to learn?\nurl: https://jvns.ca/blog/2023/07/28/why-is-dns-still-hard-to-learn/\nauthor: Julia Evans\npublished: 2023-07-28T09:40:04\ncaptured_at: 2026-12-01T16:01:18.186Z\ntext_sha256: cadb7046b3785dfcd1b0ef909d5fc0f5841a9570b14b9400a4e4e799a82e66e2\nstatus: done\nfinished_at: 2026-12-01T16:02:35.678Z\nopened_at: 2026-12-01T16:01:18.702Z\nskills: []\ntopics: []\nrecall:\n  text: DNS is hard because resolver caches and different DNS libraries are hidden. A resolver checks its cache, then queries authoritative nameservers. Debugging tools show these pieces poorly.\n  at: 2026-12-01T16:02:10.665Z\n",
+    "chars": 14264,
+    "body": "\nI write a lot about technologies that I found hard to learn about. A while back my friend Sumana asked me an interesting question – why are these things so hard to learn about? Why do they seem so mysterious?\n\nFor example, take DNS. We’ve been using DNS since the [80s](https://www.ietf.org/rfc/rfc1034.txt) (for more than 35 years!). It’s used in every website on the internet. And it’s pretty stable – in a lot of ways, it works the exact same way it did 30 years ago.\n\nBut it took me YEARS to"
+  }
+]

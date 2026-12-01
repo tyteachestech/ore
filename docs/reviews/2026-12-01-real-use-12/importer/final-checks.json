@@ -1,0 +1,158 @@
+{
+  "sources": 26,
+  "done": 23,
+  "course": [
+    {
+      "part": 1,
+      "status": "done",
+      "finished_at": "2026-12-04T16:05:17.370Z"
+    },
+    {
+      "part": 2,
+      "status": "done",
+      "finished_at": "2026-12-05T16:02:08.598Z"
+    },
+    {
+      "part": 3,
+      "status": "done",
+      "finished_at": "2026-12-06T16:07:56.820Z"
+    },
+    {
+      "part": 4,
+      "status": "done",
+      "finished_at": "2026-12-06T16:07:57.520Z"
+    },
+    {
+      "part": 5,
+      "status": "done",
+      "finished_at": "2026-12-06T16:07:58.706Z"
+    },
+    {
+      "part": 6,
+      "status": "done",
+      "finished_at": "2026-12-07T16:06:25.547Z"
+    },
+    {
+      "part": 7,
+      "status": "done",
+      "finished_at": "2026-12-07T16:06:26.240Z"
+    },
+    {
+      "part": 8,
+      "status": "done",
+      "finished_at": "2026-12-07T16:06:27.376Z"
+    },
+    {
+      "part": 9,
+      "status": "done",
+      "finished_at": "2026-12-07T16:06:28.655Z"
+    },
+    {
+      "part": 10,
+      "status": "done",
+      "finished_at": "2026-12-07T16:06:30.479Z"
+    }
+  ],
+  "reviews": [
+    {
+      "ts": "2026-12-04T16:02:29.605Z",
+      "rating": 3,
+      "elapsed_ms": 141694,
+      "due": "2026-12-07T16:02:29.605Z",
+      "card": "01M8YA6Y3XSTX3BZVGX4A8F469"
+    },
+    {
+      "ts": "2026-12-06T16:01:12.937Z",
+      "rating": 1,
+      "elapsed_ms": 218,
+      "due": "2026-12-07T16:01:12.937Z",
+      "card": "01M90X0VQ8JFX0TGE78RF9BMMA"
+    },
+    {
+      "ts": "2026-12-07T16:01:54.898Z",
+      "rating": 3,
+      "elapsed_ms": 94371,
+      "due": "2026-12-09T16:01:54.898Z",
+      "card": "01M8VREZMPD10RM5K1DJSY2SSW"
+    }
+  ],
+  "originals": [
+    {
+      "input": "packages/core/test/fixtures/intake/files/paper.pdf",
+      "exists": true,
+      "matches": [
+        "items/2026/retrieval-practice-01M8VQQYTSEDWM1QSJ2YGRA91N/source.pdf"
+      ]
+    },
+    {
+      "input": "packages/core/test/fixtures/intake/files/scan.pdf",
+      "exists": true,
+      "matches": [
+        "items/2026/the-testing-effect-01M8VQSYBTXJ559P4GKV13W6ED/source.pdf"
+      ]
+    },
+    {
+      "input": "codex-out/importer/inputs/retrieval-slides.pdf",
+      "exists": true,
+      "matches": [
+        "items/2026/two-ways-to-practise-01M8VQS7WN9CBAWEW0J4AHCNYB/source.pdf"
+      ]
+    },
+    {
+      "input": "packages/core/test/fixtures/intake/files/table-book.epub",
+      "exists": true,
+      "matches": [
+        "items/2026/signs-and-lines-01M8YA4M960PGE1QWAAVCBBZ4P/source.epub"
+      ]
+    },
+    {
+      "input": "packages/core/test/fixtures/intake/files/screenshot.png",
+      "exists": true,
+      "matches": [
+        "items/2026/the-testing-effect-01M8YA6BCPVQQ3E9ND4BBJM9EZ/source.png"
+      ]
+    },
+    {
+      "input": "codex-out/importer/inputs/drop-note.md",
+      "exists": true,
+      "matches": [
+        "items/2026/small-retrieval-habits-01M8YA9J8PN1JJWKW57X5W34WT/source.md"
+      ]
+    },
+    {
+      "input": "packages/core/test/fixtures/intake/audio/chaptered.mp3",
+      "exists": true,
+      "matches": [
+        "items/2026/chaptered-audio-learning-01M93EYKHJE1BZJGARSNW98M0G/source.mp3"
+      ]
+    },
+    {
+      "input": "packages/core/test/fixtures/intake/files/math-note.md",
+      "exists": true,
+      "matches": [
+        "items/2026/memory-models-01M93F2MFKE992NEPZYRQ3SDFY/source.md"
+      ]
+    },
+    {
+      "input": "packages/core/test/fixtures/intake/files/tables.pdf",
+      "exists": true,
+      "matches": [
+        "items/2026/spacing-and-recall-01M961GAS3E9ZS251KES1YBY8K/source.pdf"
+      ]
+    },
+    {
+      "input": "packages/core/test/fixtures/intake/files/saved-lesson/lesson.html",
+      "exists": true,
+      "matches": [
+        "items/2026/watching-a-seed-sprout-01M98KVAXMNG2MG92JMZS5MT5N/source.html"
+      ]
+    },
+    {
+      "input": "packages/core/test/fixtures/intake/files/math-table.ipynb",
+      "exists": true,
+      "matches": [
+        "items/2026/cooling-measured-01M98KVBZXHXMDDRMQRG2VQ9KP/source.ipynb"
+      ]
+    }
+  ]
+}
