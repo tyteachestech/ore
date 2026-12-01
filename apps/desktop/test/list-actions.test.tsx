@@ -273,6 +273,28 @@ test("Undo on an older collection rename's toast leaves a later rename of anothe
   expect(names(saved)).toBe("a:Work b:Writing");
 });
 
+test("Undo on an older skill move's toast leaves a later rename of another collection alone (real-use round 5)", async () => {
+  let saved: Skill[] = [{ id: "a", name: "A", collection: "AI" }, { id: "b", name: "B", collection: "Craft" }, { id: "c", name: "C", collection: "Life" }];
+  const d = await device({
+    skills: saved,
+    answers: (args) => {
+      if (args[0] === "skills" && args[1] === "arrange") saved = (JSON.parse(args[2]!) as { collection: string; skills: string[] }[]).flatMap((g) => g.skills.map((id) => ({ ...saved.find((s) => s.id === id)!, collection: g.collection || undefined })));
+      return args.length === 1 ? saved : undefined;
+    },
+  });
+  await act(async () => void d.skills().move(d.state.skills[0]!, "Craft"));
+  await tick();
+  await act(async () => void d.skills().renameCollection("Life", "Life Shelf"));
+  await tick();
+  const older = [...document.querySelectorAll<HTMLElement>(".toast")].find((t) => t.textContent!.includes("Moved"))!;
+  await act(async () => [...older.querySelectorAll("button")].find((b) => b.textContent === "Undo")!.click());
+  await tick();
+  await tick();
+  const names = (l: Skill[]) => l.map((s) => `${s.id}:${s.collection}`).sort().join(" ");
+  expect(names(d.state.skills)).toBe("a:AI b:Craft c:Life Shelf");
+  expect(names(saved)).toBe("a:AI b:Craft c:Life Shelf");
+});
+
 test("a level picked on an archived skill brings it back too, as one step: both written, both taken back", async () => {
   const d = await device({ skills: [{ id: "a", name: "A", archived: true, priority: "P3" }] });
   await act(async () => d.skills().setImportance(d.state.skills[0]!, "P1"));

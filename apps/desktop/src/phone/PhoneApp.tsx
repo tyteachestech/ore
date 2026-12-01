@@ -837,7 +837,8 @@ export function PhoneApp() {
     if (!fromLink) (backTo.current = []), (backToSkillNote.current = null);
     // A source he opens himself is never held back, the saved one included.
     setStartKnown(true);
-    setJumpTo(at);
+    // As on the Mac: the same place asked for again is a new jump.
+    setJumpTo((was) => (at && was === at ? (requestAnimationFrame(() => setJumpTo(at)), undefined) : at));
     setFinishing(false);
     setNoting(false);
     setOpenId(id);

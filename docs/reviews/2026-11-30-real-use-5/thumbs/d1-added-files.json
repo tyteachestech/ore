@@ -1,0 +1,50 @@
+{
+  "#snapshot": "8c7c2cc7a2065a5164fc6a5c69663c6f961c0c03e260859e28b63bbdaedf14c3",
+  "#snapshot-files": {
+    "/lib/AGENTS.md": "1y2aylt5pv",
+    "/lib/CLAUDE.md": "1y2aylt5pv",
+    "/lib/cards/01M8QG83VNCW0110F5BKWY2Y1J.md": "ttg6an9w",
+    "/lib/cards/01M8QG83VPMM35EE9VM9DEVGGN.md": "18ujj7ccb",
+    "/lib/cards/01M8QG83VPMM35EE9VM9DEVGGP.md": "1lqmqep8l",
+    "/lib/cards/01M8QG83VPMM35EE9VM9DEVGGQ.md": "1xxtadk92",
+    "/lib/cards/01M8QG83VQPNK1BPX8CRQXBSQE.md": "fayedv8a",
+    "/lib/cards/01M8QG83VQPNK1BPX8CRQXBSQF.md": "4wlozv7s",
+    "/lib/cards/01M8QG83VQPNK1BPX8CRQXBSQG.md": "1twfz4c75",
+    "/lib/cards/01M8QG83WCVW0502N15E4TECCD.md": "1s7e24794",
+    "/lib/items/2026/a-very-long-title-about-the-neuroscience-of-habit-formation-01M8QG82MZS94PBDQD0XBMAB9Q/doc.md": "7n6vuhez",
+    "/lib/items/2026/a-very-long-title-about-the-neuroscience-of-habit-formation-01M8QG82MZS94PBDQD0XBMAB9Q/source.md": "q4y1by5b",
+    "/lib/items/2026/building-effective-agents-01M8QG82MV8133H16BBN2RH98G/annotations.tys-mac.jsonl": "1abipcm8o",
+    "/lib/items/2026/building-effective-agents-01M8QG82MV8133H16BBN2RH98G/doc.md": "fl263w16q",
+    "/lib/items/2026/building-effective-agents-01M8QG82MV8133H16BBN2RH98G/source.md": "15hb3wotk",
+    "/lib/items/2026/lecture-4-the-testing-effect-01M8QG830QHSW52KPA6QEXMTE6/annotations.tys-mac.jsonl": "1cpp1k2gg",
+    "/lib/items/2026/lecture-4-the-testing-effect-01M8QG830QHSW52KPA6QEXMTE6/doc.md": "1wjsnwxho",
+    "/lib/items/2026/lecture-4-the-testing-effect-01M8QG830QHSW52KPA6QEXMTE6/transcript.vtt": "32dwjkfl",
+    "/lib/items/2026/notes-on-spaced-repetition-scheduling-fsrs-01M8QG82N04XDDFZBBAMSH2PG8/doc.md": "1djr2spbn",
+    "/lib/items/2026/notes-on-spaced-repetition-scheduling-fsrs-01M8QG82N04XDDFZBBAMSH2PG8/source.md": "1rlxvei36",
+    "/lib/items/2026/the-story-spine-01M8QG82MYZBS8H2VG7B8VHYPB/annotations.tys-mac.jsonl": "o6n7d0a1",
+    "/lib/items/2026/the-story-spine-01M8QG82MYZBS8H2VG7B8VHYPB/doc.md": "ih4459fm",
+    "/lib/items/2026/the-story-spine-01M8QG82MYZBS8H2VG7B8VHYPB/source.md": "otlyxu7m",
+    "/lib/items/2026/the-testing-effect-why-retrieval-beats-rereading-01M8QG82MSSTCDNH0W2QWBHP0B/annotations.tys-mac.jsonl": "q1f7icry",
+    "/lib/items/2026/the-testing-effect-why-retrieval-beats-rereading-01M8QG82MSSTCDNH0W2QWBHP0B/doc.md": "1d6xxo91n2",
+    "/lib/items/2026/the-testing-effect-why-retrieval-beats-rereading-01M8QG82MSSTCDNH0W2QWBHP0B/notes.md": "y3fezq4o",
+    "/lib/items/2026/the-testing-effect-why-retrieval-beats-rereading-01M8QG82MSSTCDNH0W2QWBHP0B/source.md": "17g2jf419o",
+    "/lib/reviews/2026-10.tys-mac.jsonl": "1w3h93g23s",
+    "/lib/reviews/2026-11.tys-mac.jsonl": "1uqhu1u2db",
+    "/lib/reviews/2026-12.tys-mac.jsonl": "hvfbuceu",
+    "/lib/sessions/2026-12.tys-mac.jsonl": "d3blmr76",
+    "/lib/skills/habits/notes.md": "14iq05iy0",
+    "/lib/skills.yaml": "bah9d61c5"
+  },
+  "/lib/inbox/01M8S5BNXN0F0EN46WGYSRJTQE.link.json": {
+    "text": "{\n  \"id\": \"01M8S5BNXN0F0EN46WGYSRJTQE\",\n  \"url\": \"https://example.invalid/thumbs-learning\",\n  \"skills\": [],\n  \"added\": \"2026-12-01T16:00:16.309Z\",\n  \"device\": \"iphone\",\n  \"error\": \"Couldn’t reach example.invalid. Check your connection and try again.\"\n}\n",
+    "mtime": 1796140816455
+  },
+  "/lib/items/2026/thumbs-field-notebook-01M8S5C0T4P33WEVFA8Z4R5P6M/doc.md": {
+    "text": "---\nid: 01M8S5C0T4P33WEVFA8Z4R5P6M\ntype: markdown\ntitle: Thumbs field notebook\ncaptured_at: 2026-12-01T16:00:27.460Z\ntext_sha256: f9af70e5aaf8af66a2c2c3cd872cf9123e9d5520ca117a2476ae02db41bc1315\nstatus: reading\nopened_at: 2026-12-01T16:00:27.540Z\nskills: []\ntopics: []\n---\n# Thumbs field notebook\n\n## Retrieval\n\nRetrieval practice means trying to recall an idea before reading it again. The effort exposes what I cannot yet explain.\n\nA useful test asks for a reason and an example. Spacing the next attempt makes practice harder but helps the idea last.\n\n## Practice plan\n\nAfter coffee, explain one idea without looking. Then check the source and correct the missing detail.\n\n### Notes\n\nA pause is not failure. Returning to the idea tomorrow is part of learning.\n\nFinal marker: copper compass.\n",
+    "mtime": 1796140827543
+  },
+  "/lib/items/2026/thumbs-field-notebook-01M8S5C0T4P33WEVFA8Z4R5P6M/source.md": {
+    "text": "# Thumbs field notebook\n\n## Retrieval\n\nRetrieval practice means trying to recall an idea before reading it again. The effort exposes what I cannot yet explain.\n\nA useful test asks for a reason and an example. Spacing the next attempt makes practice harder but helps the idea last.\n\n## Practice plan\n\nAfter coffee, explain one idea without looking. Then check the source and correct the missing detail.\n\n### Notes\n\nA pause is not failure. Returning to the idea tomorrow is part of learning.\n\nFinal marker: copper compass.\n",
+    "mtime": 1796140827463
+  }
+}

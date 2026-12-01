@@ -402,7 +402,7 @@ export async function setItemArchived(lib: Library, id: string, archived: boolea
 /** Pins a source to the top of every list it is in (Raycast's Pinned); `false` unpins it. Pinned
  *  sources list in `pinned_at` order, so `at` (a time between two others) moves it among them. */
 export async function setItemPinned(lib: Library, id: string, pinned: boolean, at?: string): Promise<ItemMeta> {
-  if (at !== undefined && (!pinned || Number.isNaN(Date.parse(at)) || new Date(Date.parse(at)).toISOString() !== at)) throw new Error(`pin: --at needs an ISO time like 2026-11-07T08:00:00.000Z, not "${at}"`);
+  if (at !== undefined && (!pinned || !/^\d{4}-\d\d-\d\dT/.test(at) || Number.isNaN(Date.parse(at)))) throw new Error(`pin: --at needs an ISO time like 2026-11-07T08:00:00.000Z, not "${at}"`);
   return updateItemMeta(lib, id, (m) => ({ ...m, pinned_at: pinned ? (at ?? m.pinned_at ?? nowIso()) : undefined }));
 }
 

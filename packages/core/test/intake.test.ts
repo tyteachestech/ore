@@ -30,6 +30,7 @@ import { parseHTML } from "linkedom";
 import { chapterLines } from "../src/ai/recall.ts";
 import { srtToVtt, vttToBody } from "../src/ingest/youtube.ts";
 import { strFromU8, strToU8, unzlibSync, unzipSync, zipSync } from "fflate";
+import { liveLinks } from "../src/ingest/epub.ts";
 import { tempLibrary } from "./helpers.ts";
 import { paths } from "../src/library.ts";
 
@@ -1349,6 +1350,35 @@ describe("import coverage: what the reader shows", () => {
 });
 
 describe("import coverage: EPUB", () => {
+  test("EPUB: a link to another place in the book lands on the heading there; one with nowhere to land keeps its words (F1028)", async () => {
+    const lib = await tempLibrary();
+    const xhtml = (body: string) => `<?xml version="1.0" encoding="utf-8"?>\n<html xmlns="http://www.w3.org/1999/xhtml"><head><title>t</title></head><body>${body}</body></html>`;
+    const epub = zipSync({
+      mimetype: strToU8("application/epub+zip"),
+      "META-INF/container.xml": strToU8(`<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>`),
+      "OEBPS/content.opf": strToU8(`<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:title>Links</dc:title></metadata>
+<manifest><item id="s" href="start.xhtml" media-type="application/xhtml+xml"/><item id="c1" href="text/ch1.xhtml" media-type="application/xhtml+xml"/><item id="c2" href="text/ch2.xhtml" media-type="application/xhtml+xml"/></manifest>
+<spine><itemref idref="s"/><itemref idref="c1"/><itemref idref="c2"/></spine></package>`),
+      "OEBPS/start.xhtml": strToU8(xhtml(`<h1>Welcome</h1><p><a href="text/ch1.xhtml">Begin Reading</a></p><p><a href="text/ch2.xhtml#sec">The second summary</a></p><p>See <a href="text/ch2.xhtml#mid">page 12</a> and <a href="https://example.org/more">the site</a>.</p><p><a href="gone.xhtml">A page the book lost</a></p>`)),
+      // A chapter title that leads back to the contents stays a plain heading.
+      "OEBPS/text/ch1.xhtml": strToU8(xhtml(`<h1><a href="../start.xhtml">One</a></h1><p>The first chapter's text.</p><h2>Summary</h2><p>What one said.</p>`)),
+      "OEBPS/text/ch2.xhtml": strToU8(xhtml(`<h1>Two</h1><p>The second chapter's <a id="mid"/>text.</p><a id="sec"/><h2>Summary</h2><p>What two said. <a href="#nowhere">Up</a> and <a href="ch1.xhtml">back to one</a>.</p>`)),
+    });
+    const path = join(lib.root, "links.epub");
+    writeFileSync(path, epub);
+    const { body } = await addSource(lib, path);
+    // A page: its first heading. An anchor set before a heading: that heading, the second "Summary" in the
+    // book. An anchor in a line of text: the heading above it.
+    // A link whose heading did not come in (its page was a cover, or emptied when its notes moved) keeps its words.
+    expect(liveLinks("# One\n\n[Notes](#notes), [One](#one) and [again](#one-1).\n\n## One\n")).toBe("# One\n\nNotes, [One](#one) and [again](#one-1).\n\n## One\n");
+    expect(body).toContain("[Begin Reading](#one)");
+    expect(body).toContain("[The second summary](#summary-1)");
+    expect(body).toContain("See [page 12](#two) and [the site](https://example.org/more).");
+    expect(body).toContain("\n\nA page the book lost\n\n");
+    expect(body).toContain("# One\n\nThe first chapter's text.");
+    expect(body).toContain("What two said. Up and [back to one](#one).");
+  });
+
   test("EPUB: a note's link back to the text (\"GO TO NOTE REFERENCE IN TEXT\" under each note) is not kept as a line of text", async () => {
     const lib = await tempLibrary();
     const xhtml = (body: string) => `<?xml version="1.0" encoding="utf-8"?>\n<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"><head><title>t</title></head><body>${body}</body></html>`;
@@ -1831,12 +1861,12 @@ describe("import coverage: EPUB", () => {
     // A short page that gave up one note keeps its lines; a contents page's numbers that link to headings are not notes.
     expect(b).toContain("Rain on the roof\n\nWind on the hill\n\nNight comes down");
     expect(b).toContain("# 1\\. Rivers");
-    expect(b).toContain("Where the rivers run, chapter 1");
+    expect(b).toContain("Where the rivers run, chapter [1](#1-rivers)");
     // The notes chapter, left with only its labels, is gone.
     expect(b).not.toContain("# Notes");
     expect(b).not.toContain("Chapter 1\n");
     // An index's page numbers link one way: not notes. A numbered list stays a list.
-    expect(b).toContain("levee, 3\n\nrivers, 3");
+    expect(b).toContain("levee, [3](#1-rivers)\n\nrivers, [3](#1-rivers)");
     expect(b).toContain("1\\. Raise the floor.\n\n2\\. Seal the walls.");
     // A lettered mark, Project Gutenberg's, on the page of its note (F985).
     expect(b).toContain("The lake fills from below, as the old maps say.[^6] Its shore moves each year.[^7]");

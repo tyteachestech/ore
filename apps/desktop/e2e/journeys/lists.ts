@@ -555,6 +555,58 @@ journey("sidebar: renaming a collection to a name another one has is refused in 
   await until("Esc keeps the old name, and Life is still its own", async () => (await page.locator(".side-label-text").allInnerTexts()).filter((t) => /^(craft|life)$/i.test(t)).length === 2);
 });
 
+journey("All sources: a row dragged from a long list he has scrolled down still lands on the sidebar skill under the pointer (real-use round 5)", async (page) => {
+  const size = page.viewportSize()!;
+  const made: string[] = [];
+  try {
+    // A long list: a dozen more sources, in a short window.
+    for (let n = 1; n <= 12; n++) made.push(((await ore("add", await textFile(`long-list-${n}.md`, `# Long list source ${n}\n\nOne of many.`), "--no-enrich")) as { id: string }).id);
+    await page.reload();
+    await page.setViewportSize({ width: size.width, height: 460 });
+    await page.getByRole("button", { name: /^All sources/ }).click();
+    await page.locator(".row").first().waitFor();
+    const row = page.locator(".row:not(.lesson)").last();
+    await row.scrollIntoViewIfNeeded();
+    const title = (await row.locator(".title").first().innerText()).trim();
+    const under = ((await ore("ls")) as { id: string; title: string; skills: string[] }[]).find((i) => i.title === title)!;
+    const id = under.id;
+    const targets = page.locator(".sidebar .side-item[data-drop-skill]:not([data-drop-skill=''])");
+    const ids = await targets.evaluateAll((els) => els.map((el) => el.getAttribute("data-drop-skill")!));
+    const k = ids.findIndex((x) => !under.skills.includes(x));
+    const from = (await row.boundingBox())!;
+    const to = (await targets.nth(k).boundingBox())!;
+    const scrolled = () => row.evaluate((el) => {
+      for (let up = el.parentElement; up; up = up.parentElement) if (up.scrollTop > 0) return up.scrollTop;
+      return 0;
+    });
+    const was = await scrolled();
+    if (!was) throw new Error("the list is not scrolled: the window is too tall for this journey");
+    await page.mouse.move(from.x + 60, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(from.x + 100, from.y + from.height / 2, { steps: 4 });
+    await page.locator(".row-ghost").waitFor();
+    // Up the list first, as a hand does on its way to a skill near the top: near the list's top edge the list
+    // scrolls under the drag, and the drag's own count of how far it moved takes that scroll in.
+    const top = await row.evaluate((el) => {
+      for (let up = el.parentElement; up; up = up.parentElement) if (up.scrollTop > 0) return up.getBoundingClientRect().top;
+      return 0;
+    });
+    await page.mouse.move(from.x + 100, top + 12, { steps: 6 });
+    await page.waitForTimeout(500);
+    await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 8 });
+    await page.waitForTimeout(150);
+    if ((await scrolled()) === was) throw new Error("the list did not scroll under the drag: the journey shows nothing");
+    await page.mouse.up();
+    await until("the source is filed under the skill it was dropped on", async () => ((await ore("show", id)) as { skills: string[] }).skills.includes(ids[k]!), 5000);
+    await page.keyboard.press("Meta+KeyZ");
+    await until("⌘Z takes the drop back", async () => !((await ore("show", id)) as { skills: string[] }).skills.includes(ids[k]!));
+  } finally {
+    await page.mouse.up().catch(() => {});
+    await page.setViewportSize(size);
+    for (const id of made) await ore("archive", id).catch(() => {});
+  }
+});
+
 journey("pinned sources: Move up and a drag put them in his order; ⌘Z takes a move back", async (page) => {
   await page.getByRole("button", { name: /^All sources/ }).click();
   const row = (t: string) => page.locator(".row").filter({ hasText: t }).first();

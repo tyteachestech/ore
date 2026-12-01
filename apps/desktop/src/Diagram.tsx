@@ -23,11 +23,19 @@ type Files = Record<string, { dataURL?: string }>;
  *  file they were drawn on; a file changed since (the phone, `ore`) wins. Never a new drawing's: nothing links
  *  it, and the next new one would take its name and its boxes. */
 const unsaved = kept<{ els: El[]; files: Files; base: string }>("ore.diagram-unsaved", 30 * 24 * 3600_000);
-const mark = (written: string) => {
-  // The file as it reads when opened: what a save wrote has its keys in the editor's order, the same drawing
-  // read back has them in the reader's, and the two must mark alike.
+/** A value with every object's keys in one order, so the same drawing marks alike however it was written. */
+const ordered = (v: unknown): unknown =>
+  Array.isArray(v) ? v.map(ordered) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, ordered((v as Record<string, unknown>)[k])])) : v;
+const mark = (written: string, asBefore = false) => {
+  // The file as it reads when opened, its keys in one order: a new drawing's first save has them in the editor's
+  // order and the same drawing read back in the file's, and the two must mark alike, or the boxes kept from a
+  // failed save are thrown away as drawn on another file (real-use round 5; F1014 fixed this for a drawing
+  // opened again, whose keys already came from the file).
+  // `asBefore`: the mark as it was made before 2026-12-01, keys unordered. Boxes kept then still open on their
+  // drawing; they last 30 days, so this can go in January 2027.
   const scene = written ? (JSON.parse(written) as Scene) : null;
-  const json = scene ? JSON.stringify(toScene(fromScene(scene as never), scene as never)) : "";
+  const now = scene ? toScene(fromScene(scene as never), scene as never) : null;
+  const json = now ? JSON.stringify(asBefore ? now : ordered(now)) : "";
   let h = 0;
   for (let i = 0; i < json.length; i++) h = (h * 31 + json.charCodeAt(i)) | 0;
   return `${json.length}:${h}`;
@@ -92,7 +100,7 @@ export default function DiagramEditor({ args, name, loaded, notify, onClose, onF
         const els = fromScene(d.scene as never);
         written.current = d.scene ? JSON.stringify(toScene(els, d.scene as never)) : "";
         const draft = unsaved.get(`${key} ${name}`);
-        if (draft && d.scene && draft.base === mark(written.current)) {
+        if (draft && d.scene && (draft.base === mark(written.current) || draft.base === mark(written.current, true))) {
           latest.current = { els: draft.els, files: { ...((d.scene.files ?? {}) as Files), ...draft.files } };
           setInitial(latest.current);
           void save().catch(() => {});

@@ -35,9 +35,18 @@ td.addRule("bare-pre", {
   filter: (n) => n.nodeName === "PRE" && n.firstElementChild?.nodeName !== "CODE",
   replacement: (_c, n) => `\n\n${fenced("", ((n as HTMLElement).textContent ?? "").replace(/^\n/, "").replace(/\s+$/, ""))}\n\n`,
 });
+/** Set on a link to another place in the same source by the reader that knows where it lands (an EPUB's
+ *  own pages, F1028): the heading there, as the `#slug` the Reader follows. */
+export const LINK_TO = "data-ore-to";
+/** A heading's words as the Reader matches a `#` link to it. */
+export const headingSlug = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
+// Any other link that is not a web address has nowhere to land in doc.md: its words stay.
 td.addRule("internal-link", {
   filter: (n) => n.nodeName === "A" && !/^https?:/i.test(n.getAttribute("href") ?? ""),
-  replacement: (content) => content,
+  replacement: (content, n) => {
+    const to = (n as HTMLElement).getAttribute(LINK_TO);
+    return to && content.trim() ? `[${content}](#${to})` : content;
+  },
 });
 // Tables as GFM tables (the first row is the header), each cell's text on one line. Only the table's
 // own rows and cells count: a table nested in a cell (a layout table) is that cell's text, not more rows.

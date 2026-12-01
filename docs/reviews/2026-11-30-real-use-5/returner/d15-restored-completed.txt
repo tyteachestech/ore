@@ -1,0 +1,71 @@
+Home
+Feed
+All sources
+Creator Business
+Creativity
+Focus & Attention
+Self-Regulation & Motivation
+Ty Teaches Tech
+AI
+Learning
+Teaching
+Craft
+Storytelling & Writing
+Distributed Systems and Consensus Protocols for Very Large Clusters
+Life
+Habits
++ Add
+0 of 10 min
+Plan when you review
+M
+T
+W
+T
+F
+S
+S
+Start review
+Continue reading
+The Testing Effect: Why Retrieval Beats Rereading
+1 min left
+Learning
+Teaching
+Ty Teaches Tech
+AI
+2
+Learning
+1
+Teaching
+1
+Craft
+Storytelling & Writing
+0
+Life
+Habits
+0
+Exercise 1. In FSRS, why might two flashcards you answer correctly today be due again on different days?. Answer: FSRS estimates memory stability for each card. Both answers can be correct today even if one memory is likely to last longer, so the card with higher stability can wait longer for its next review... Marked 2 of 2 key points
+Learning
+New
+
+In FSRS, why might two flashcards you answer correctly today be due again on different days?
+
+Your answer
+
+They have different memory stability and difficulty based on their review histories. The schedule aims at target retention, so a stronger memory can wait longer.
+
+Answer
+
+FSRS estimates memory stability for each card. Both answers can be correct today even if one memory is likely to last longer, so the card with higher stability can wait longer for its next review.
+
+Key points
+Explains that two cards recalled correctly today can still differ in how long the memories are likely to last.
+Connects higher memory stability to a longer wait before the next review.
+
+Both cards can be recalled correctly today even if one memory is likely to last longer. At the same target retention, the card with higher stability can wait longer for its next review.
+
+Notes on spaced repetition scheduling (FSRS)
+Open in source
+Again
+Hard
+Good
+Easy

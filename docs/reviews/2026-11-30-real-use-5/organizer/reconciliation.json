@@ -1,0 +1,119 @@
+{
+  "initial": {
+    "items": 238,
+    "archived": 25,
+    "cards": 290
+  },
+  "final": {
+    "items": 253,
+    "archived": 25,
+    "cards": 408,
+    "courseLessons": 14
+  },
+  "days": {
+    "2026-11-30": {
+      "ratings": [
+        {
+          "card": "01M8QEVF2E28K1W7SEV1JZNRPK",
+          "rating": 3,
+          "elapsed_ms": 24093,
+          "due": "2027-01-15T16:00:46.123Z",
+          "session": "01M8PJZ44VQ8MT049NJPBPY59Y"
+        }
+      ],
+      "active_ms": 24093
+    },
+    "2026-12-01": {
+      "ratings": [
+        {
+          "card": "01M8QEVF2QC8D1B54J84EVDXHQ",
+          "rating": 2,
+          "elapsed_ms": 26186,
+          "due": "2026-12-13T16:00:28.250Z",
+          "session": "01M8S5B7A3WMBCYNB0PASX4XX0"
+        }
+      ],
+      "active_ms": 26186
+    },
+    "2026-12-02": {
+      "ratings": [
+        {
+          "card": "01M8QEVF2CEAEC0EAJXRSQSFF2",
+          "rating": 1,
+          "elapsed_ms": 14868,
+          "due": "2026-12-03T16:00:16.413Z",
+          "session": "01M8VQQXXW05WP9QRNRNXW7FDQ"
+        }
+      ],
+      "active_ms": 14868
+    },
+    "2026-12-03": {
+      "ratings": [
+        {
+          "card": "01M8QEVF2QC8D1B54J84EVDXHW",
+          "rating": 3,
+          "elapsed_ms": 27586,
+          "due": "2026-12-13T16:00:29.598Z",
+          "session": "01M8YA4N620CT91JM6M1ZG2HVC"
+        }
+      ],
+      "active_ms": 27586
+    }
+  },
+  "checks": [
+    {
+      "name": "archive undo restores flags",
+      "changed": 0,
+      "ids": []
+    },
+    {
+      "name": "failure on source 21 restores all flags",
+      "changed": 0,
+      "ids": []
+    },
+    {
+      "name": "Teaching deletion undo source skills",
+      "changed": 0,
+      "ids": []
+    },
+    {
+      "name": "Teaching deletion undo exercise skills",
+      "changed": 0
+    }
+  ],
+  "todayReadCount": 87,
+  "todayMismatch": [],
+  "ends": [
+    {
+      "id": "01M8PJZ44VQ8MT049NJPBPY59Y",
+      "ts": "2026-11-30T16:00:46.235Z",
+      "reviews": 1,
+      "kept": 1,
+      "depth_days": 30,
+      "matchingRatings": 1
+    },
+    {
+      "id": "01M8S5B7A3WMBCYNB0PASX4XX0",
+      "ts": "2026-12-01T16:00:28.467Z",
+      "reviews": 1,
+      "kept": 1,
+      "depth_days": 15,
+      "matchingRatings": 1
+    },
+    {
+      "id": "01M8VQQXXW05WP9QRNRNXW7FDQ",
+      "ts": "2026-12-02T16:00:23.501Z",
+      "reviews": 1,
+      "kept": 0,
+      "matchingRatings": 1
+    },
+    {
+      "id": "01M8YA4N620CT91JM6M1ZG2HVC",
+      "ts": "2026-12-03T16:00:29.762Z",
+      "reviews": 1,
+      "kept": 1,
+      "depth_days": 12,
+      "matchingRatings": 1
+    }
+  ]
+}

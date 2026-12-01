@@ -1,0 +1,104 @@
+{
+  "returning_run_queue_checks": [
+    {
+      "day": 3,
+      "id": "01M8QEQTK03F4ZK06CTCJHB8QH",
+      "queue_due": "2026-12-01T16:00:48.397Z",
+      "saved_due": "2026-12-01T16:00:48.397Z",
+      "matches": true
+    },
+    {
+      "day": 4,
+      "id": "01M8QEQTK1GR6R0QFVVBS3TDBH",
+      "queue_due": "2026-12-02T16:11:45.057Z",
+      "saved_due": "2026-12-02T16:11:45.057Z",
+      "matches": true
+    }
+  ],
+  "days": [
+    {
+      "day": 1,
+      "date": "2026-11-30",
+      "ratings": 1,
+      "active_ms": 36331,
+      "new": 0,
+      "last_today_ms": 36331,
+      "last_new": 1,
+      "agrees": true
+    },
+    {
+      "day": 2,
+      "date": "2026-12-01",
+      "ratings": 4,
+      "active_ms": 662937,
+      "new": 2,
+      "last_today_ms": 662937,
+      "last_new": 2,
+      "agrees": true
+    },
+    {
+      "day": 3,
+      "date": "2026-12-02",
+      "ratings": 1,
+      "active_ms": 8718,
+      "new": 0,
+      "last_today_ms": 8718,
+      "last_new": 0,
+      "agrees": true
+    },
+    {
+      "day": 4,
+      "date": "2026-12-03",
+      "ratings": 2,
+      "active_ms": 9941,
+      "new": 0,
+      "last_today_ms": 9941,
+      "last_new": 0,
+      "agrees": true
+    }
+  ],
+  "session_ends": [
+    {
+      "day": 1,
+      "session": "01M8PJYTEHVCR84YTPYKRVXJ9M",
+      "reviews": 1,
+      "actual": 1,
+      "kept": 0,
+      "actual_kept": 0,
+      "depth_days": 0
+    },
+    {
+      "day": 2,
+      "session": "01M8S5BRZ90RQF8ZFMZ4PVDHG9",
+      "reviews": 4,
+      "actual": 4,
+      "kept": 4,
+      "actual_kept": 4,
+      "depth_days": 27
+    },
+    {
+      "day": 3,
+      "session": "01M8VQRCS2X2VZ1SCBHN9HM1MY",
+      "reviews": 1,
+      "actual": 1,
+      "kept": 1,
+      "actual_kept": 1,
+      "depth_days": 3
+    },
+    {
+      "day": 4,
+      "session": "01M8YA54V7G2YTSV0FE0TWF605",
+      "reviews": 2,
+      "actual": 2,
+      "kept": 2,
+      "actual_kept": 2,
+      "depth_days": 10
+    }
+  ],
+  "chain_checks": {
+    "undo_returns_baseline": true,
+    "redo_returns_changed": true
+  }
+}
+Ratings matched 10 / 10 queue 10 / 12 today 75 / 75
+Today mismatches []

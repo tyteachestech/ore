@@ -8,7 +8,7 @@ import { assetName } from "./assets.ts";
 import { pdfData } from "./pdf-data.ts";
 import { authorList, cleanTitle, lineBreakSpace } from "./check.ts";
 import { recognizedPages } from "./ocr.ts";
-import type { Box, Region } from "./paddle.ts";
+import type { Box, Cell, Region } from "./paddle.ts";
 import { pageFigures, png } from "./pdf-figures.ts";
 
 export interface PdfDoc {
@@ -655,7 +655,7 @@ function swapRegions(items: Item[], regions: Region[], blocks: string[], scan: b
   const tables = regions.filter((r) => r.kind === "table");
   /** Where the block before this one ended, so a block the PDF has no text for lands after it. */
   let after = 0;
-  for (const r of parts) {
+  for (let r of parts) {
     if (r.kind === "formula" && tables.some((t) => within(r.box, t.box))) continue;
     const ins = (i: Item) => !!i.str.trim() && !isBlock(i.str) && inside(i, r.box);
     const at = out.findIndex(ins);
@@ -664,8 +664,13 @@ function swapRegions(items: Item[], regions: Region[], blocks: string[], scan: b
       continue;
     }
     if (r.kind === "text" && at >= 0 && !scan) {
-      after = out.findLastIndex(ins) + 1;
-      continue;
+      // A table the reader took for a block of text (F1021) is still one, built from the PDF's own words.
+      const grid = r.head || r.caption ? undefined : gridOf(out.filter(ins));
+      if (!grid) {
+        after = out.findLastIndex(ins) + 1;
+        continue;
+      }
+      r = { kind: "table", page: r.page, box: r.box, ...grid };
     }
     // Where the PDF has no text of its own (a scanned page, a table that is a picture), the reader's.
     // Prose only in a picture (a screenshot's words) stays in the picture; a scanned page is all picture.
@@ -681,6 +686,37 @@ function swapRegions(items: Item[], regions: Region[], blocks: string[], scan: b
     after = from + 1;
   }
   return out;
+}
+
+/** The table in a block of text, when its lines are a table's rows: two or more columns of short cells
+ *  set more than a letter's height apart, the same number on every line, each column starting or ending
+ *  at one place, and six cells or more. Prose has no such gaps, a list has one column, and a cell that
+ *  wraps onto a second line is left as text, as before. Each cell is placed, so it reads the PDF's words. */
+export function gridOf(items: Pick<Item, "str" | "x" | "end" | "y" | "size">[]): { rows: number; cols: number; cells: Cell[] } | undefined {
+  const rows: { y: number; cells: { l: number; r: number; text: string; size: number }[] }[] = [];
+  for (const i of items) {
+    if (!i.str.trim() || !i.size) continue;
+    let row = rows.find((w) => Math.abs(w.y - i.y) < i.size / 2);
+    if (!row) rows.push((row = { y: i.y, cells: [] }));
+    const c = row.cells.findLast((k) => k.l <= i.x);
+    if (c && i.x - c.r <= i.size) Object.assign(c, { r: Math.max(c.r, i.end), text: c.text + i.str });
+    else row.cells.push({ l: i.x, r: i.end, text: i.str, size: i.size });
+  }
+  rows.sort((a, b) => b.y - a.y);
+  for (const w of rows) w.cells.sort((a, b) => a.l - b.l);
+  const cols = rows[0]?.cells.length ?? 0;
+  if (rows.length < 2 || cols < 2 || rows.length * cols < 6) return;
+  const first = rows[0]!.cells;
+  if (!rows.every((w) => w.cells.length === cols && w.cells.every((c) => c.text.trim().length <= 32))) return;
+  if (!first.every((c, k) => rows.every((w) => Math.abs(w.cells[k]!.l - c.l) < 4) || rows.every((w) => Math.abs(w.cells[k]!.r - c.r) < 4))) return;
+  if (!rows.some((w) => w.cells.some((c) => /\p{L}{2}/u.test(c.text)))) return;
+  // Two columns are a table only when one of them is figures under its heading: a formula's "where" lines
+  // (a symbol, then what it means) and a glossary line up the same way and are prose.
+  const figures = (k: number) => rows.slice(1).every((w) => /^[\s\d.,%±+\-−–()<>=~×*$€£]+$/u.test(w.cells[k]!.text) && /\d/.test(w.cells[k]!.text));
+  if (cols === 2 && !figures(0) && !figures(1)) return;
+  // A list whose numbers or bullets stand apart from its lines is a list.
+  if (rows.every((w) => /^\s*(?:\(?[\p{L}\p{N}]{1,3}[.)]|[^\p{L}\p{N}\s])\s*$/u.test(w.cells[0]!.text))) return;
+  return { rows: rows.length, cols, cells: rows.flatMap((w, row) => w.cells.map((c, col) => ({ row, col, rows: 1, cols: 1, header: row === 0, text: c.text.trim(), box: { l: c.l, r: c.r, b: w.y, t: w.y + c.size } }))) };
 }
 
 /** The letters and digits of a text, for matching a reader's cell to pdf.js's items whatever their

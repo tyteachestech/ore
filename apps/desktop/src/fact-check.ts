@@ -11,6 +11,11 @@ export function factMatches(typed: string, answer: string): boolean {
   return forms.some((f) => close(said, f));
 }
 
+/** Whether a Fact's answer is one that must be typed as written (Tyler, 2026-11-30): an equation, a formula, code.
+ *  Any other answer is right when it shows the knowledge in any wording, so one that `factMatches` can't match
+ *  is read by the grader before it is called a miss (F1025). */
+export const exactOnly = (answer: string): boolean => /[$`=^\\]|[+×÷*/<>]\s*\d|\d\s*[+×÷*/<>]|[<>]\s*\p{L}\b|\b\p{L}\s*[<>]/u.test(answer);
+
 /** Whether a typed Fact that missed gets a second try before its answer shows (D372): only where code
  *  can tell a miss from the same thing in other words, which is an answer of at most three words (what it puts in
  *  brackets aside). A sentence can be right in many wordings, so it is shown at once, as before. */

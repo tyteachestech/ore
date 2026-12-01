@@ -1,0 +1,819 @@
+[
+  {
+    "args": [
+      "skills"
+    ],
+    "ms": 148
+  },
+  {
+    "args": [
+      "ls"
+    ],
+    "ms": 153
+  },
+  {
+    "args": [
+      "today"
+    ],
+    "ms": 167
+  },
+  {
+    "args": [
+      "ls",
+      "--archived"
+    ],
+    "ms": 211
+  },
+  {
+    "args": [
+      "inbox",
+      "--import"
+    ],
+    "ms": 175
+  },
+  {
+    "args": [
+      "settings"
+    ],
+    "ms": 140
+  },
+  {
+    "args": [
+      "show",
+      "01M8S5NCNZCCC2ERG5PTKK6GRH",
+      "--annotations"
+    ],
+    "ms": 152
+  },
+  {
+    "args": [
+      "notes",
+      "01M8S5NCNZCCC2ERG5PTKK6GRH"
+    ],
+    "ms": 254
+  },
+  {
+    "args": [
+      "backlinks",
+      "01M8S5NCNZCCC2ERG5PTKK6GRH"
+    ],
+    "ms": 110
+  },
+  {
+    "args": [
+      "opened",
+      "01M8S5NCNZCCC2ERG5PTKK6GRH"
+    ],
+    "ms": 158
+  },
+  {
+    "args": [
+      "ls",
+      "--ids",
+      "01M8S5NCNZCCC2ERG5PTKK6GRH"
+    ],
+    "ms": 156
+  },
+  {
+    "args": [
+      "recall",
+      "01M8S5NCNZCCC2ERG5PTKK6GRH",
+      "--text=Retrieve before looking, space practice across days, and explain to another person. Check what was missing and record one adjustment after a try."
+    ],
+    "ms": 208
+  },
+  {
+    "args": [
+      "prequestion",
+      "01M8S5NCNZCCC2ERG5PTKK6GRH",
+      "1",
+      "--after=Let them finish first, ask which part felt uncertain, then compare their explanation to the source and have them explain the correction in their own words.",
+      "--confidence=3"
+    ],
+    "ms": 210
+  },
+  {
+    "args": [
+      "key-points",
+      "01M8S5NCNZCCC2ERG5PTKK6GRH"
+    ],
+    "ms": 30597
+  },
+  {
+    "args": [
+      "check",
+      "01M8S5NCNZCCC2ERG5PTKK6GRH",
+      "1"
+    ],
+    "ms": 9127
+  },
+  {
+    "args": [
+      "prequestion",
+      "01M8S5NCNZCCC2ERG5PTKK6GRH",
+      "2",
+      "--after=no idea"
+    ],
+    "ms": 334
+  },
+  {
+    "args": [
+      "prequestion",
+      "01M8S5NCNZCCC2ERG5PTKK6GRH",
+      "3",
+      "--after=no idea"
+    ],
+    "ms": 192
+  },
+  {
+    "args": [
+      "show",
+      "01M8S5NCNZCCC2ERG5PTKK6GRH"
+    ],
+    "ms": 171
+  },
+  {
+    "args": [
+      "check",
+      "01M8S5NCNZCCC2ERG5PTKK6GRH",
+      "2"
+    ],
+    "ms": 7234
+  },
+  {
+    "args": [
+      "check",
+      "01M8S5NCNZCCC2ERG5PTKK6GRH",
+      "3"
+    ],
+    "ms": 8271
+  },
+  {
+    "args": [
+      "status",
+      "01M8S5NCNZCCC2ERG5PTKK6GRH",
+      "done"
+    ],
+    "ms": 255
+  },
+  {
+    "args": [
+      "search",
+      "Close the source and explain",
+      "--limit",
+      "20"
+    ],
+    "ms": 174
+  },
+  {
+    "args": [
+      "recall",
+      "01M8S5NCNZCCC2ERG5PTKK6GRH",
+      "--feedback"
+    ],
+    "ms": 23193
+  },
+  {
+    "args": [
+      "ls"
+    ],
+    "ms": 111
+  },
+  {
+    "args": [
+      "today"
+    ],
+    "ms": 121
+  },
+  {
+    "args": [
+      "ls",
+      "--archived"
+    ],
+    "ms": 166
+  },
+  {
+    "args": [
+      "show",
+      "01M8S5DN76A64Q118MTEKENYSG",
+      "--annotations"
+    ],
+    "ms": 114
+  },
+  {
+    "args": [
+      "notes",
+      "01M8S5DN76A64Q118MTEKENYSG"
+    ],
+    "ms": 178
+  },
+  {
+    "args": [
+      "backlinks",
+      "01M8S5DN76A64Q118MTEKENYSG"
+    ],
+    "ms": 115
+  },
+  {
+    "args": [
+      "opened",
+      "01M8S5DN76A64Q118MTEKENYSG"
+    ],
+    "ms": 191
+  },
+  {
+    "args": [
+      "ls",
+      "--ids",
+      "01M8S5DN76A64Q118MTEKENYSG"
+    ],
+    "ms": 152
+  },
+  {
+    "args": [
+      "today"
+    ],
+    "ms": 155
+  },
+  {
+    "args": [
+      "session",
+      "start"
+    ],
+    "ms": 231
+  },
+  {
+    "args": [
+      "today"
+    ],
+    "ms": 110
+  },
+  {
+    "args": [
+      "due",
+      "--start",
+      "--source=01M8S5DN76A64Q118MTEKENYSG"
+    ],
+    "ms": 168
+  },
+  {
+    "args": [
+      "card",
+      "show",
+      "01M8S5G90J4WB429QX2EF6DA9P",
+      "--review"
+    ],
+    "ms": 160
+  },
+  {
+    "args": [
+      "show",
+      "01M8S5DN76A64Q118MTEKENYSG"
+    ],
+    "ms": 205
+  },
+  {
+    "args": [
+      "grade",
+      "01M8S5G90J4WB429QX2EF6DA9P",
+      "--answer=I would keep the guide closed for longer, try to finish the explanation aloud in my own words, and use the place I got stuck to choose the section to check when I reopen it."
+    ],
+    "ms": 9256
+  },
+  {
+    "args": [
+      "enrich",
+      "01M8S5NCNZCCC2ERG5PTKK6GRH"
+    ],
+    "ms": 50369
+  },
+  {
+    "args": [
+      "review",
+      "01M8S5G90J4WB429QX2EF6DA9P",
+      "--rating=3",
+      "--confidence=3",
+      "--answer=I would keep the guide closed for longer, try to finish the explanation aloud in my own words, and use the place I got stuck to choose the section to check when I reopen it.",
+      "--ai-rating=4",
+      "--ai-by=codex gpt-6.2-sol grade@4",
+      "--elapsed-ms=95306",
+      "--session=01M8YACD9PF5BZ2JEZ8QM9MEJ1"
+    ],
+    "ms": 236
+  },
+  {
+    "args": [
+      "session",
+      "end",
+      "01M8YACD9PF5BZ2JEZ8QM9MEJ1"
+    ],
+    "ms": 228
+  },
+  {
+    "args": [
+      "today"
+    ],
+    "ms": 143
+  },
+  {
+    "args": [
+      "ls"
+    ],
+    "ms": 148
+  },
+  {
+    "args": [
+      "notes",
+      "01M8S5DN76A64Q118MTEKENYSG"
+    ],
+    "ms": 138
+  },
+  {
+    "args": [
+      "show",
+      "01M8S5DN76A64Q118MTEKENYSG",
+      "--annotations"
+    ],
+    "ms": 144
+  },
+  {
+    "args": [
+      "ls",
+      "--archived"
+    ],
+    "ms": 205
+  },
+  {
+    "args": [
+      "backlinks",
+      "01M8S5DN76A64Q118MTEKENYSG"
+    ],
+    "ms": 107
+  },
+  {
+    "args": [
+      "search",
+      "Close the source and explain",
+      "--limit",
+      "20"
+    ],
+    "ms": 103
+  },
+  {
+    "args": [
+      "opened",
+      "01M8S5DN76A64Q118MTEKENYSG"
+    ],
+    "ms": 157
+  },
+  {
+    "args": [
+      "ls",
+      "--ids",
+      "01M8S5DN76A64Q118MTEKENYSG"
+    ],
+    "ms": 143
+  },
+  {
+    "args": [
+      "today"
+    ],
+    "ms": 108
+  },
+  {
+    "args": [
+      "session",
+      "start"
+    ],
+    "ms": 175
+  },
+  {
+    "args": [
+      "today"
+    ],
+    "ms": 100
+  },
+  {
+    "args": [
+      "due",
+      "--start",
+      "--source=01M8S5DN76A64Q118MTEKENYSG"
+    ],
+    "ms": 148
+  },
+  {
+    "args": [
+      "due",
+      "--source=01M8S5DN76A64Q118MTEKENYSG",
+      "--early"
+    ],
+    "ms": 144
+  },
+  {
+    "args": [
+      "card",
+      "show",
+      "01M8S5G90J4WB429QX2EF6DA9P",
+      "--review"
+    ],
+    "ms": 191
+  },
+  {
+    "args": [
+      "show",
+      "01M8S5DN76A64Q118MTEKENYSG"
+    ],
+    "ms": 192
+  },
+  {
+    "args": [
+      "grade",
+      "01M8S5G90J4WB429QX2EF6DA9P",
+      "--answer=Keep it closed and try explaining aloud for a little longer. Then open it to check exactly the uncertain part where I got stuck."
+    ],
+    "ms": 13947
+  },
+  {
+    "args": [
+      "review",
+      "01M8S5G90J4WB429QX2EF6DA9P",
+      "--rating=3",
+      "--confidence=3",
+      "--answer=Keep it closed and try explaining aloud for a little longer. Then open it to check exactly the uncertain part where I got stuck.",
+      "--ai-rating=4",
+      "--ai-by=codex gpt-6.2-sol grade@4",
+      "--elapsed-ms=19956",
+      "--session=01M8YAFCN23QE1S3VHTSNH7RR6"
+    ],
+    "ms": 221
+  },
+  {
+    "args": [
+      "session",
+      "end",
+      "01M8YAFCN23QE1S3VHTSNH7RR6"
+    ],
+    "ms": 245
+  },
+  {
+    "args": [
+      "today"
+    ],
+    "ms": 144
+  },
+  {
+    "args": [
+      "show",
+      "01M8S5DN76A64Q118MTEKENYSG",
+      "--annotations"
+    ],
+    "ms": 166
+  },
+  {
+    "args": [
+      "ls",
+      "--archived"
+    ],
+    "ms": 178
+  },
+  {
+    "args": [
+      "ls"
+    ],
+    "ms": 192
+  },
+  {
+    "args": [
+      "notes",
+      "01M8S5DN76A64Q118MTEKENYSG"
+    ],
+    "ms": 224
+  },
+  {
+    "args": [
+      "backlinks",
+      "01M8S5DN76A64Q118MTEKENYSG"
+    ],
+    "ms": 102
+  },
+  {
+    "args": [
+      "opened",
+      "01M8S5DN76A64Q118MTEKENYSG"
+    ],
+    "ms": 154
+  },
+  {
+    "args": [
+      "ls",
+      "--ids",
+      "01M8S5DN76A64Q118MTEKENYSG"
+    ],
+    "ms": 142
+  },
+  {
+    "args": [
+      "search",
+      "Close the source and explain",
+      "--limit",
+      "20"
+    ],
+    "ms": 243
+  },
+  {
+    "args": [
+      "session",
+      "start"
+    ],
+    "ms": 109
+  },
+  {
+    "args": [
+      "today"
+    ],
+    "ms": 208
+  },
+  {
+    "args": [
+      "due",
+      "--start",
+      "--source=01M8S5DN76A64Q118MTEKENYSG"
+    ],
+    "ms": 114
+  },
+  {
+    "args": [
+      "today"
+    ],
+    "ms": 169
+  },
+  {
+    "args": [
+      "due",
+      "--source=01M8S5DN76A64Q118MTEKENYSG",
+      "--early"
+    ],
+    "ms": 176
+  },
+  {
+    "args": [
+      "card",
+      "show",
+      "01M8S5G90J4WB429QX2EF6DA9P",
+      "--review"
+    ],
+    "ms": 151
+  },
+  {
+    "args": [
+      "grade",
+      "01M8S5G90J4WB429QX2EF6DA9P",
+      "--answer=Keep the lesson closed and give recall another chance, explain the feedback aloud in my own words, then reopen it to check what feedback should include.",
+      "--variant=01M8YAHETTGTPC989V0PQW16Z5"
+    ],
+    "ms": 8
+  },
+  {
+    "args": [
+      "show",
+      "01M8S5DN76A64Q118MTEKENYSG"
+    ],
+    "ms": 326
+  },
+  {
+    "args": [
+      "grade",
+      "01M8S5G90J4WB429QX2EF6DA9P",
+      "--answer=Keep the lesson closed and give recall another chance, explain the feedback aloud in my own words, then reopen it to check what feedback should include.",
+      "--variant=01M8YAHETTGTPC989V0PQW16Z5"
+    ],
+    "ms": 41520
+  },
+  {
+    "args": [
+      "review",
+      "01M8S5G90J4WB429QX2EF6DA9P",
+      "--rating=3",
+      "--confidence=3",
+      "--answer=Keep the lesson closed and give recall another chance, explain the feedback aloud in my own words, then reopen it to check what feedback should include.",
+      "--ai-rating=4",
+      "--ai-by=codex gpt-6.2-sol grade@4",
+      "--elapsed-ms=94128",
+      "--variant=01M8YAHETTGTPC989V0PQW16Z5",
+      "--session=01M8YAJ2H89MHV322GCJHXDJGH"
+    ],
+    "ms": 219
+  },
+  {
+    "args": [
+      "session",
+      "end",
+      "01M8YAJ2H89MHV322GCJHXDJGH"
+    ],
+    "ms": 236
+  },
+  {
+    "args": [
+      "today"
+    ],
+    "ms": 142
+  },
+  {
+    "args": [
+      "ls"
+    ],
+    "ms": 128
+  },
+  {
+    "args": [
+      "notes",
+      "01M8S5DN76A64Q118MTEKENYSG"
+    ],
+    "ms": 122
+  },
+  {
+    "args": [
+      "show",
+      "01M8S5DN76A64Q118MTEKENYSG",
+      "--annotations"
+    ],
+    "ms": 130
+  },
+  {
+    "args": [
+      "ls",
+      "--archived"
+    ],
+    "ms": 181
+  },
+  {
+    "args": [
+      "backlinks",
+      "01M8S5DN76A64Q118MTEKENYSG"
+    ],
+    "ms": 104
+  },
+  {
+    "args": [
+      "opened",
+      "01M8S5DN76A64Q118MTEKENYSG"
+    ],
+    "ms": 150
+  },
+  {
+    "args": [
+      "search",
+      "Close the source and explain",
+      "--limit",
+      "20"
+    ],
+    "ms": 102
+  },
+  {
+    "args": [
+      "ls",
+      "--ids",
+      "01M8S5DN76A64Q118MTEKENYSG"
+    ],
+    "ms": 138
+  },
+  {
+    "args": [
+      "session",
+      "start"
+    ],
+    "ms": 121
+  },
+  {
+    "args": [
+      "today"
+    ],
+    "ms": 232
+  },
+  {
+    "args": [
+      "today"
+    ],
+    "ms": 131
+  },
+  {
+    "args": [
+      "due",
+      "--start",
+      "--source=01M8S5DN76A64Q118MTEKENYSG"
+    ],
+    "ms": 194
+  },
+  {
+    "args": [
+      "due",
+      "--source=01M8S5DN76A64Q118MTEKENYSG",
+      "--early"
+    ],
+    "ms": 150
+  },
+  {
+    "args": [
+      "card",
+      "show",
+      "01M8S5G90J4WB429QX2EF6DA9P",
+      "--review"
+    ],
+    "ms": 164
+  },
+  {
+    "args": [
+      "show",
+      "01M8S5DN76A64Q118MTEKENYSG"
+    ],
+    "ms": 222
+  },
+  {
+    "args": [
+      "grade",
+      "01M8S5G90J4WB429QX2EF6DA9P",
+      "--answer=Give myself a little more time with the lesson closed. Try to explain aloud why that example belongs first in my own words. Then check that specific uncertain reason against the lesson.",
+      "--variant=01M8YAJYBMJB1020W6K74YH51P"
+    ],
+    "ms": 11206
+  },
+  {
+    "args": [
+      "review",
+      "01M8S5G90J4WB429QX2EF6DA9P",
+      "--rating=3",
+      "--confidence=3",
+      "--answer=Give myself a little more time with the lesson closed. Try to explain aloud why that example belongs first in my own words. Then check that specific uncertain reason against the lesson.",
+      "--ai-rating=4",
+      "--ai-by=codex gpt-6.2-sol grade@4",
+      "--elapsed-ms=43608",
+      "--variant=01M8YAJYBMJB1020W6K74YH51P",
+      "--session=01M8YAN143R6K06G0SZMZ3EV5P"
+    ],
+    "ms": 221
+  },
+  {
+    "args": [
+      "session",
+      "end",
+      "01M8YAN143R6K06G0SZMZ3EV5P"
+    ],
+    "ms": 230
+  },
+  {
+    "args": [
+      "today"
+    ],
+    "ms": 140
+  },
+  {
+    "args": [
+      "show",
+      "01M8S5DN76A64Q118MTEKENYSG",
+      "--annotations"
+    ],
+    "ms": 150
+  },
+  {
+    "args": [
+      "ls",
+      "--archived"
+    ],
+    "ms": 164
+  },
+  {
+    "args": [
+      "ls"
+    ],
+    "ms": 180
+  },
+  {
+    "args": [
+      "notes",
+      "01M8S5DN76A64Q118MTEKENYSG"
+    ],
+    "ms": 208
+  },
+  {
+    "args": [
+      "backlinks",
+      "01M8S5DN76A64Q118MTEKENYSG"
+    ],
+    "ms": 96
+  },
+  {
+    "args": [
+      "opened",
+      "01M8S5DN76A64Q118MTEKENYSG"
+    ],
+    "ms": 150
+  },
+  {
+    "args": [
+      "ls",
+      "--ids",
+      "01M8S5DN76A64Q118MTEKENYSG"
+    ],
+    "ms": 135
+  }
+]

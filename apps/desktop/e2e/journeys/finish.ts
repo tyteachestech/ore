@@ -1,6 +1,28 @@
 import { type Page } from "playwright";
 import { AGENTS, BRIDGE, hold, isHeld, journey, loaded, openSource, ore, release, type Rigged, select, TESTING, until } from "../harness";
 
+journey("Done source with prequestions he never answered: Move to To read from its menu keeps the reader open, the questions back (real-use round 5)", async (page) => {
+  const item = ((await ore("ls")) as { id: string; title: string; status: string }[]).find((i) => i.title === AGENTS)!;
+  await ore("status", item.id, "done");
+  try {
+    await page.reload();
+    await loaded(page);
+    await page.getByRole("button", { name: /^All sources/ }).click();
+    await page.keyboard.press("Meta+2");
+    await page.locator(".list .row", { hasText: AGENTS }).first().click();
+    await page.getByRole("button", { name: "Source actions" }).first().waitFor();
+    if (await page.locator(".preq").count()) throw new Error("a done source shows prequestions he never answered");
+    await page.getByRole("button", { name: "Source actions" }).first().click();
+    await page.getByRole("menuitem", { name: "Move to To read" }).click();
+    await until("the source is back in To read", async () => ((await ore("show", item.id)) as { status: string }).status !== "done");
+    await page.locator(".preq").waitFor();
+    if (await page.getByText("hit a snag").count()) throw new Error("the reader crashed when the source left Done");
+  } finally {
+    await ore("status", item.id, item.status);
+    await page.reload();
+  }
+});
+
 journey("prequestion: a guess typed but not stored is still there when he comes back to the source, and not marked answered", async (page) => {
   const q = "When is an agent the wrong choice?";
   const guess = `When a fixed workflow does the job (${Date.now() % 100000})`;

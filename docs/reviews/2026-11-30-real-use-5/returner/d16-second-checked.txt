@@ -1,0 +1,73 @@
+Home
+Feed
+All sources
+Creator Business
+Creativity
+Focus & Attention
+Self-Regulation & Motivation
+Ty Teaches Tech
+AI
+Learning
+Teaching
+Craft
+Storytelling & Writing
+Distributed Systems and Consensus Protocols for Very Large Clusters
+Life
+Habits
++ Add
+0 of 10 min
+Plan when you review
+M
+T
+W
+T
+F
+S
+S
+Start review
+Continue reading
+The Testing Effect: Why Retrieval Beats Rereading
+1 min left
+Learning
+Teaching
+Ty Teaches Tech
+AI
+2
+Learning
+1
+1
+Teaching
+1
+Craft
+Storytelling & Writing
+0
+Life
+Habits
+0
+Exercise 2. In a video script, you test an AI support bot in one scene and add source citations in another. The scenes can trade places without changing the story. How would you rewrite them so their order matters?. Answer: Show the bot giving a refund answer you can’t verify against the company policy. That result gives you a reason to add citations so future answers point to the policy they rely on... Marked 2 of 2 key points
+Storytelling & Writing
+New
+
+In a video script, you test an AI support bot in one scene and add source citations in another. The scenes can trade places without changing the story. How would you rewrite them so their order matters?
+
+Your answer
+
+Make the test reveal that the bot gives unsupported answers. Because of that result, add source citations, then test again to see whether the citations support the answer. The problem in the first scene causes the change in the second.
+
+Answer
+
+Show the bot giving a refund answer you can’t verify against the company policy. That result gives you a reason to add citations so future answers point to the policy they rely on.
+
+Key points
+The test reveals a concrete problem, such as an answer whose source you can’t verify.
+Adding citations responds to that problem, so the edit follows from what happened in the test.
+
+The test exposes unsupported answers and gives you a reason to add citations. The follow-up test checks whether the citations actually support the answer.
+
+The Story Spine
+Open in source
+Again
+Hard
+Good
+Easy
+Rating

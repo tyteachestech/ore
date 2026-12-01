@@ -1,0 +1,94 @@
+{
+  "days": [
+    {
+      "date": "2026-12-01",
+      "ratings": 3,
+      "active_ms": 311219,
+      "new": 0
+    },
+    {
+      "date": "2026-12-04",
+      "ratings": 3,
+      "active_ms": 353021,
+      "new": 0
+    },
+    {
+      "date": "2026-12-14",
+      "ratings": 7,
+      "active_ms": 1260000,
+      "new": 5
+    },
+    {
+      "date": "2026-12-15",
+      "ratings": 4,
+      "active_ms": 690305,
+      "new": 4
+    },
+    {
+      "date": "2026-12-16",
+      "ratings": 2,
+      "active_ms": 343310,
+      "new": 2
+    }
+  ],
+  "today": [],
+  "queueMismatch": [],
+  "dueMismatch": [],
+  "sessions": [
+    {
+      "id": "01M8S5EXRRDQM1QA99MK78W5N5",
+      "ts": "2026-12-01T16:06:21.066Z",
+      "reviews": 2,
+      "expectedReviews": 2,
+      "kept": 1,
+      "expectedKept": 1,
+      "depth": 22,
+      "expectedDepth": 22,
+      "active_ms": 257393
+    },
+    {
+      "id": "01M90WHK9ZWKMRRS33RHMSZ0JF",
+      "ts": "2026-12-04T16:05:33.105Z",
+      "reviews": 2,
+      "expectedReviews": 2,
+      "kept": 2,
+      "expectedKept": 2,
+      "depth": 30,
+      "expectedDepth": 30,
+      "active_ms": 311377
+    },
+    {
+      "id": "01M9TMHG2GN5YFYRP9753ATTJM",
+      "ts": "2026-12-14T16:24:09.857Z",
+      "reviews": 7,
+      "expectedReviews": 7,
+      "kept": 7,
+      "expectedKept": 7,
+      "depth": 35,
+      "expectedDepth": 35,
+      "active_ms": 1260000
+    },
+    {
+      "id": "01M9X6X8T9AD6R9XWA59GG5QJD",
+      "ts": "2026-12-15T16:12:18.042Z",
+      "reviews": 4,
+      "expectedReviews": 4,
+      "kept": 4,
+      "expectedKept": 4,
+      "depth": 9,
+      "expectedDepth": 9,
+      "active_ms": 690305
+    },
+    {
+      "id": "01M9ZSAT3B67E64W5VARWMA4ZB",
+      "ts": "2026-12-16T16:07:05.788Z",
+      "reviews": 2,
+      "expectedReviews": 2,
+      "kept": 2,
+      "expectedKept": 2,
+      "depth": 5,
+      "expectedDepth": 5,
+      "active_ms": 343310
+    }
+  ]
+}

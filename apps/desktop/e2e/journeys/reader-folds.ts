@@ -81,6 +81,27 @@ journey("reader: a book opens on its text, its publisher's pages under one shut 
   }
 });
 
+journey("reader: a book's own link (its Begin Reading) goes to that page's heading, out of the opened front matter (F1028)", async (page) => {
+  const made = (await ore("add", join(FIXTURES, "front-matter.epub"), "--no-enrich")) as { id: string };
+  try {
+    await page.reload();
+    await openSource(page, "The Slow Lamp");
+    await page.locator(".front-head").first().click();
+    const link = page.locator(".front-body a", { hasText: "Begin Reading" }).first();
+    await link.waitFor();
+    await page.waitForTimeout(300);
+    await link.click();
+    const prologue = page.locator(".doc h1", { hasText: "Prologue: The First Evening" });
+    await until("Begin Reading brings the prologue's heading to the top of the page", async () => {
+      const [h, pane] = await Promise.all([prologue.boundingBox(), page.locator(".reader-scroll").boundingBox()]);
+      return !!h && !!pane && h.y >= pane.y - 2 && h.y < pane.y + pane.height / 2;
+    });
+    if (await page.locator(".toast.error").count()) throw new Error(`the link said: ${await page.locator(".toast.error").first().textContent()}`);
+  } finally {
+    await ore("archive", made.id).catch(() => {});
+  }
+});
+
 journey("reader: a part's notes sit under one shut Notes row that opens in place; a mark shows its note, a click on it or a search for its words opens the row (D386)", async (page) => {
   const made = (await ore("add", await textFile("noted.md", NOTED_TEXT), "--no-enrich")) as { id: string };
   try {

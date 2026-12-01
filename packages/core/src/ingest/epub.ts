@@ -6,7 +6,7 @@ import type { Asset } from "../items.ts";
 import { assetName } from "./assets.ts";
 import { authorList, cleanDate, cleanTitle } from "./check.ts";
 import { BACK_START, FRONT_END, backPages, frontPages, type PageFacts } from "./front-matter.ts";
-import { td } from "./markdown.ts";
+import { headingSlug, LINK_TO, td } from "./markdown.ts";
 
 export interface EpubDoc {
   title?: string;
@@ -265,6 +265,75 @@ function joinNumbered(docs: Map<string, Document>, toc: { file: string; label: s
   }
 }
 
+/** A link to another place in the book (its "Begin Reading", a contents page, "see Chapter 4") came in as
+ *  plain words, since doc.md has no anchors (F1028). It lands on a heading instead: the one its target
+ *  is, holds or sits just before, else the last one above it. The link is written `[words](#heading)`,
+ *  which the Reader follows; a heading whose words an earlier one already has is `#heading-1`, `-2`, ….
+ *  A link in a heading (a chapter title that leads back to the contents), around a picture, or to a
+ *  place under no heading keeps its words only, as before. Notes are taken before this is read. */
+/** The book's text with each `#` link that has no heading to land on (its page was left out: a cover, a notes page
+ *  emptied when its notes moved under their chapters) back to plain words. Read as the Reader reads one
+ *  (`headingFor`, apps/desktop/src/heading-link.ts). */
+export function liveLinks(body: string): string {
+  const slugs = [...body.matchAll(/^#{1,6}\s+(.+)$/gm)].map((m) => headingSlug(m[1]!));
+  const lands = (id: string) => {
+    if (slugs.includes(id)) return true;
+    const m = /^(.+)-(\d+)$/.exec(id);
+    return !!m && slugs.filter((s) => s === m[1]).length > Number(m[2]);
+  };
+  return body.replace(/(?<!!)\[([^\]\n]+)\]\(#([^)\s]+)\)/g, (all, words: string, id: string) => (lands(id) ? all : words));
+}
+
+function linkPlaces(docs: Map<string, Document>): void {
+  const HEADS = "h1, h2, h3, h4, h5, h6";
+  const seen = new Map<string, number>();
+  const slugs = new Map<Element, string>();
+  // Each page's elements in reading order, so "before" and "between" are numbers: a book's index has
+  // thousands of links.
+  const pages = new Map<Document, { at: Map<Element, number>; heads: Element[]; lines: number[] }>();
+  for (const page of docs.values()) {
+    const all = Array.from(page.querySelectorAll("*"));
+    const at = new Map(all.map((e, n) => [e, n]));
+    const heads = all.filter((h) => /^h[1-6]$/i.test(h.tagName) && !h.closest("figure, div.figure, nav") && headingSlug(h.textContent ?? ""));
+    // The lines of text that are not headings: one between an anchor and the next heading means the anchor is not that heading's.
+    const lines = all.filter((b) => b.matches(BLOCK) && !/^h[1-6]$/i.test(b.tagName) && !b.querySelector(BLOCK) && !!b.textContent?.trim()).map((b) => at.get(b)!);
+    pages.set(page, { at, heads, lines });
+    for (const h of heads) {
+      const slug = headingSlug(h.textContent ?? "");
+      const n = seen.get(slug) ?? 0;
+      seen.set(slug, n + 1);
+      slugs.set(h, n ? `${slug}-${n}` : slug);
+    }
+  }
+  for (const [from, page] of docs) {
+    for (const a of Array.from(page.querySelectorAll("a[href]"))) {
+      const href = a.getAttribute("href")!;
+      if (/^[a-z][a-z0-9+.-]*:/i.test(href) || a.closest(HEADS) || a.querySelector("img") || !a.textContent?.trim()) continue;
+      const [file, id] = href.split("#");
+      let to: Document | undefined;
+      let target: Element | null | undefined;
+      try {
+        to = file ? docs.get(posix.normalize(posix.join(posix.dirname(from), decodeURIComponent(file)))) : page;
+        target = id ? to?.getElementById(decodeURIComponent(id)) : to?.body;
+      } catch {
+        continue;
+      }
+      const { at, heads, lines } = (to && pages.get(to)) || {};
+      const t = target && at?.get(target);
+      if (!target || !at || !heads || !lines || t == null) continue;
+      // The heading the target is or holds, or the first one after it.
+      const next = heads.find((h) => at.get(h)! >= t);
+      const n = next ? at.get(next)! : -1;
+      const own = !!next && (next === target || target.contains(next));
+      // An anchor in a line of text is under the heading above it; one set just before a heading names that heading.
+      const line = target.closest("p, li, blockquote, td, dd, dt");
+      const inText = !!line && line !== target && !!line.textContent?.trim();
+      const head = own || (next && !inText && !lines.some((l) => l > t && l < n)) ? next : heads.findLast((h) => at.get(h)! < t);
+      if (head && !head.contains(a)) a.setAttribute(LINK_TO, slugs.get(head)!);
+    }
+  }
+}
+
 /** A book that sets its chapter titles as styled paragraphs (`<p class="ct">Book 10</p>`), not headings,
  *  came in with no outline at all: 29 of 184 books in Tyler's library (corpus run 2026-11-28). The book's own
  *  table of contents names each title and where it is, so the line there that says that title becomes a
@@ -486,6 +555,7 @@ export function epubToDoc(data: Uint8Array): EpubDoc {
   }
   joinNumbered(docs, toc);
   outlineFromToc(docs, toc);
+  linkPlaces(docs);
   const facts: PageFacts[] = [];
   let notes = 0;
   // Picture pages before the first page of words: a title plate or two is not the book, but a run of them
@@ -571,5 +641,5 @@ export function epubToDoc(data: Uint8Array): EpubDoc {
   const back = backPages(facts, names, front);
   if (back < chapters.length) chapters[back] = `${BACK_START}\n\n${chapters[back]}`;
   if (front) chapters[front] = `${FRONT_END}\n\n${chapters[front]}`;
-  return { title: cleanTitle(text("dc:title")[0], { numbers: true }), author: authorList(creators), published: cleanDate(text("dc:date")[0]), body: chapters.join("\n\n") + "\n", assets: [...assets.values()] };
+  return { title: cleanTitle(text("dc:title")[0], { numbers: true }), author: authorList(creators), published: cleanDate(text("dc:date")[0]), body: liveLinks(chapters.join("\n\n") + "\n"), assets: [...assets.values()] };
 }

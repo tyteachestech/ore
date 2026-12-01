@@ -51,6 +51,7 @@ import { courseGroups, lineAfter, lineKey, type Line } from "./lines";
 import { TYPE_GAP, typeJump, typesTitle } from "./typeahead";
 import { readGuard } from "./reads";
 import { change, type Change } from "./change";
+import { skillJump } from "./cite-pills";
 import { skillActions, sourceActions, statusArgs, type Lists } from "./list-actions";
 import { useMenu } from "./menubar";
 import { setQuizShortcut, setTray, trayOn } from "./quick";
@@ -448,7 +449,8 @@ export function App() {
   useEffect(() => save("ore.view", JSON.stringify({ status, skill })), [status, skill]);
 
   const openSource = useCallback((id: string, at?: string) => {
-    setJumpTo(at);
+    // The same place asked for again (a citation or search match clicked twice) is a new jump: the Reader lands on a change.
+    setJumpTo((was) => (at && was === at ? (requestAnimationFrame(() => setJumpTo(at)), undefined) : at));
     setCursor(id);
     setFinishing(false);
     setOpenId(id);
@@ -2468,7 +2470,13 @@ export function App() {
         readerPractice.pending = { item: source.id, exercise: ex, done };
         setTutorOpen(false);
         openSource(source.id);
-      }} onOpen={openSource} onClose={closeTutor} />}
+      }} onOpen={(id, at) => {
+        // A quote from a skill's note opens that note with the words found, as ⌘K's match does (F1009).
+        const note = skillJump(at);
+        if (!note) return openSource(id, at);
+        openSkill(note.skill);
+        setSkillFind(note.words);
+      }} onClose={closeTutor} />}
 
       {reviewing && (
         <Boundary key={reviewing.run} onBack={() => endReview()}>
@@ -2671,10 +2679,16 @@ function pinGap(at: { x: number; y: number }, list: HTMLElement | null): PinGap 
   return { index, y, left: first.left, width: first.width };
 }
 
-/** The sidebar skill under the pointer while a source row is dragged (its position is where the drag began plus how far it moved). */
+/** Where the pointer is, kept as it moves. A drag's own count of how far it moved also takes in how far the
+ *  list scrolled under it (a long list scrolls as the pointer nears its edge), so where it began plus that
+ *  count is not the pointer once the list has scrolled: the drop missed the skill under it and the carried
+ *  title sat above the hand (real-use round 5). */
+let pointer: { x: number; y: number } | undefined;
+if (typeof window !== "undefined") window.addEventListener("pointermove", (e) => void (pointer = { x: e.clientX, y: e.clientY }), true);
+/** The pointer while a source row is dragged; before it has moved, where the drag began plus how far it moved. */
 function pointerOf(e: DragMoveEvent): { x: number; y: number } {
   const start = e.activatorEvent as PointerEvent;
-  return { x: start.clientX + e.delta.x, y: start.clientY + e.delta.y };
+  return pointer ?? { x: start.clientX + e.delta.x, y: start.clientY + e.delta.y };
 }
 function skillUnder(e: DragMoveEvent): string | null {
   const { x, y } = pointerOf(e);
