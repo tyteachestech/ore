@@ -24,7 +24,7 @@ export interface DiagramResult {
   rev: string | null;
 }
 
-const revOf = (path: string): string | null => (existsSync(path) ? createHash("sha256").update(readFileSync(path)).digest("hex").slice(0, 16) : null);
+const revOf = (path: string): string | null => (existsSync(path) ? createHash("sha256").update(readFileSync(path, "utf8")).digest("hex").slice(0, 16) : null);
 
 function checkName(name: string): string {
   if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(name) || name.length > 60) throw new Error(`diagram name must be a kebab-case slug: ${name}`);

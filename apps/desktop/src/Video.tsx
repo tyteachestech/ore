@@ -303,6 +303,7 @@ export function useAudio(file: string | undefined, id: string, parts?: Parts): P
    *  ended, a seek into another). Until then the clock reads `to`, and Play and Pause set `play`: the element
    *  itself is paused while it loads. */
   const coming = useRef<{ to: number; play: boolean } | null>(null);
+  const again = useRef<(() => boolean) | null>(null);
   useEffect(() => {
     if (!file) return;
     moved.current = false;
@@ -367,6 +368,8 @@ export function useAudio(file: string | undefined, id: string, parts?: Parts): P
         if (!last()) return part(n + 1, line.current!.files[n + 1]!.at, true);
         setPlaying(false);
         setEnded(true);
+        // The whole length, as done: the clock stopped a breath short of it, at the last word.
+        setElapsed(Math.floor(total()));
         persist();
       },
       timeupdate: () => !coming.current && setElapsed(Math.floor(now.current!())),
@@ -374,6 +377,9 @@ export function useAudio(file: string | undefined, id: string, parts?: Parts): P
       // A part that can't be read: his place is kept for Try again.
       error: () => (setError(-2), setPlaying(false), persist()),
     };
+    // Play on a book that played to its end starts the book again: the element alone starts its last file
+    // again, which is only the last part (real-use round 10).
+    again.current = () => !!line.current && line.current.files.length > 1 && a.ended && last() && !coming.current && (setElapsed(0), part(0, 0, true), true);
     for (const [k, f] of Object.entries(on)) a.addEventListener(k, f);
     // As a video's: saved every few seconds while it plays, so a quit or crash keeps the place.
     const every = setInterval(() => !a.paused && persist(), 5000);
@@ -389,7 +395,7 @@ export function useAudio(file: string | undefined, id: string, parts?: Parts): P
       if (!loaded || coming.current) (a.removeAttribute("src"), a.load());
       coming.current = null;
       el.current = null;
-      now.current = go.current = null;
+      now.current = go.current = again.current = null;
     };
   }, [file, posKey, start, attempt]);
   const retry = useCallback(() => setAttempt((x) => x + 1), []);
@@ -399,6 +405,7 @@ export function useAudio(file: string | undefined, id: string, parts?: Parts): P
     const c = coming.current;
     if (c) return void ((c.play = on(c.play)), setPlaying(c.play));
     const a = el.current;
+    if (a && on(!a.paused) && again.current?.()) return;
     if (a) on(!a.paused) ? void a.play().catch(() => {}) : a.pause();
   };
   const play = useCallback(() => press(() => true), []);

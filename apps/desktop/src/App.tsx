@@ -1710,10 +1710,16 @@ export function App() {
   /** One path per line, as Finder's Copy as Pathname does for several files. */
   const copyPaths = (list: Item[]) =>
     void navigator.clipboard.writeText(list.map(pathOf).join("\n")).then(() => notify(list.length > 1 ? `Copied ${list.length} paths` : "Path copied"), (e) => notify(errorText(e), "error"));
-  const archiveMany = (sel = many) => void sourceList.archiveMany(acting(sel));
-  const restoreMany = (sel = many) => void sourceList.restoreMany(acting(sel));
-  const moveMany = (to: Item["status"], sel = many) => void sourceList.moveMany(acting(sel), to);
-  const fileMany = (k: Skill, on: boolean, sel = many) => void sourceList.fileMany(acting(sel), k, on);
+  /** A change the library refused gives the pick back: nothing changed, so the same press can try again, where it
+   *  used to leave him picking twenty rows a second time (real-use round 10). Not over a pick made since. */
+  const onPick = (sel: Item[], run: (sel: Item[]) => Promise<boolean>) => {
+    const mine = sel === many;
+    void run(acting(sel)).then((ok) => !ok && mine && setPicked((now) => (now.length ? now : sel.map((i) => i.id))));
+  };
+  const archiveMany = (sel = many) => onPick(sel, (s) => sourceList.archiveMany(s));
+  const restoreMany = (sel = many) => onPick(sel, (s) => sourceList.restoreMany(s));
+  const moveMany = (to: Item["status"], sel = many) => onPick(sel, (s) => sourceList.moveMany(s, to));
+  const fileMany = (k: Skill, on: boolean, sel = many) => onPick(sel, (s) => sourceList.fileMany(s, k, on));
   /** The picked sources' actions: the same as one row's that make sense for many, named for the count. */
   const manyActions = (sel = many): MenuAction[] => {
     const what = count(sel.length, "source");

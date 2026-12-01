@@ -465,6 +465,51 @@ journey("a book with its audiobook plays with each word lit as it is read, and s
   if (await page.locator(".player.audio").count()) throw new Error("a refused audiobook left a player on the page");
 });
 
+journey("an audiobook in two files that played to its end starts again from its first part on Play, and shows its whole length as done (real-use round 10)", async (page) => {
+  const items = (await ore("ls")) as { id: string; title: string }[];
+  const book = items.find((i) => i.title === TESTING)!;
+  const lecture = items.find((i) => i.title.startsWith("Lecture 4"))!;
+  const shown = (await ore("show", book.id)) as { dir: string; body: string };
+  const words = shown.body.split(/\n\n+/).find((b) => /^[A-Z]/.test(b) && b.length > 200)!.replace(/[*_`[\]]/g, "").split(/\s+/).slice(0, 60);
+  const cue = (t: number, text: string) => `00:00:${String(t).padStart(2, "0")}.000 --> 00:00:${String(t + 2).padStart(2, "0")}.000\n${text}\n\n`;
+  const wav = join(((await ore("show", lecture.id)) as { dir: string }).dir, "source.wav");
+  for (const [n, from] of [["01", 0], ["02", 30]] as const) {
+    let v = "WEBVTT\n\n";
+    for (let i = from; i < from + 30; i += 6) v += cue(((i - from) / 6) * 2, words.slice(i, i + 6).join(" "));
+    copyFileSync(wav, join(shown.dir, `audiobook-${n}.wav`));
+    writeFileSync(join(shown.dir, `audiobook-${n}.vtt`), v);
+  }
+  let restore: () => Promise<unknown> = async () => {};
+  try {
+    await openSource(page, AGENTS);
+    // At his fastest speed: the recording runs on well past its last word.
+    const rate = await page.evaluate(() => localStorage.getItem("ore.video.rate"));
+    await page.evaluate((id) => (localStorage.setItem(`ore.video.${id}`, "17"), localStorage.setItem("ore.video.rate", "3")), book.id);
+    restore = () => page.evaluate((r) => (r === null ? localStorage.removeItem("ore.video.rate") : localStorage.setItem("ore.video.rate", r)), rate);
+    await openSource(page, TESTING);
+    const player = page.locator(".player.audio");
+    await until("the book in parts is ready to play", async () => (await player.count()) === 1 && !(await player.locator(".ctl.play").isDisabled()));
+    const total = ((await player.locator(".time .total").textContent()) ?? "").trim();
+    const clock = async () => ((await player.locator(".time").textContent()) ?? "").trim();
+    // Near the end of the second part, then let it play out.
+    await player.locator(".ctl.play").click();
+    await until("it plays", async () => (await player.getByRole("button", { name: "Pause" }).count()) === 1);
+    await until("it plays to its end", async () => (await player.getByRole("button", { name: "Pause" }).count()) === 0, 120_000);
+    await until("the clock shows the whole book done", async () => (await clock()).startsWith(total.replace(/^\D*/, "")), 3000).catch(async () => { throw new Error(`at its end the clock reads ${await clock()}, of ${total}`); });
+    await player.locator(".ctl.play").click();
+    await until("it plays again", async () => (await player.getByRole("button", { name: "Pause" }).count()) === 1);
+    await Bun.sleep(1500);
+    const at = await clock();
+    if (!/^0:0[0-5]/.test(at)) throw new Error(`Play after the end started at ${at}, not at the book's beginning`);
+    const spoken = () => page.evaluate(() => [...((CSS as unknown as { highlights: Map<string, Set<Range>> }).highlights.get("hl-spoken") ?? [])].map(String).join(" "));
+    await until("the first part's words are lit", async () => (await spoken()).includes(words.slice(0, 3).join(" ")), 10_000);
+    await player.getByRole("button", { name: "Pause" }).click().catch(() => {});
+  } finally {
+    await restore();
+    await ore("audiobook", book.id, "--remove");
+  }
+});
+
 journey("Add audiobook… is its own step: ⌘Z takes the audiobook away, never the change before it, and ⇧⌘Z brings it back (F994)", async (page) => {
   const items = (await ore("ls")) as { id: string; title: string }[];
   const book = items.find((i) => i.title === TESTING)!;
