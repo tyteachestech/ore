@@ -88,3 +88,22 @@ describe("the rating code makes from the marks", () => {
     expect(g).toMatchObject({ rating: 3, covered: [true, true], evidence: ["forgetting", ""] });
   });
 });
+
+describe("code review of grade@5", () => {
+  test("a quote with his typos mended still finds his words, so a right answer misspelled keeps its credit; other words still don't", () => {
+    const answer = "spaced repitition lets some forgeting happen";
+    expect(quoteIn(answer, "some forgetting happen")).toBe("some forgeting happen");
+    expect(quoteIn(answer, "spaced repetition")).toBe("spaced repitition");
+    expect(quoteIn(answer, "some remembering happen")).toBe("");
+    expect(quoteIn("about 40 percent", "about 41 percent")).toBe(""); // never a slip in a number
+    const shown = { kind: "card", question: "Why space?", model_answer: "Some forgetting happens.", rubric: [] };
+    expect(finish(shown, answer, { covered: [true], evidence: ["some forgetting happen"], false_claim: "", gaps: [], feedback: "" }).rating).toBe(3);
+  });
+  test("a rubric of only Avoids points asks the model answer too: avoiding a mistake is no answer", () => {
+    const shown = { kind: "prompt", question: "q", model_answer: "Retrieval strengthens memory.", rubric: ["Avoids saying rereading works"] };
+    const said = finish(shown, "dunno lol", { covered: [false, true], evidence: ["", ""], false_claim: "", gaps: [], feedback: "" });
+    expect(said).toMatchObject({ rating: 1, covered: [true], evidence: [""] });
+    const knew = finish(shown, "retrieving it strengthens memory", { covered: [true, true], evidence: ["strengthens memory", ""], false_claim: "", gaps: [], feedback: "" });
+    expect(knew.rating).toBe(3);
+  });
+});

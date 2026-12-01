@@ -1,4 +1,5 @@
 import { Archive, ArrowCounterClockwise, ArrowSquareOut, CaretLeft, CaretRight, ChatCircleDots, Check, Circle, Clock, PencilSimple, ThumbsDown, Trash, X } from "./icons";
+import { ratingOf } from "../../../packages/core/src/ai/rating";
 import { listen } from "@tauri-apps/api/event";
 import * as ToggleGroup from "@radix-ui/react-toggle-group";
 import { Children, useEffect, useReducer, useRef, useState, type MutableRefObject } from "react";
@@ -536,8 +537,8 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
     if (!answer.trim()) return 1;
     if (!grade || !marks) return undefined;
     if (marks.every((m, i) => m === grade.covered[i])) return grade.rating;
-    const got = marks.filter(Boolean).length;
-    return got === marks.length ? Math.max(3, grade.rating) : got ? 2 : 1;
+    // His own marks, rated the way the grade was (D-new-grade-checklist): what the grader found false still counts.
+    return ratingOf(card.rubric, marks.map(Boolean), grade.false_claim ?? "", conf === 3);
   })();
   // Recalled with a hint is a weaker recall: the suggestion goes no higher than Hard; his pick stands (D21).
   const suggested = cued && uncapped ? Math.min(uncapped, 2) : uncapped;

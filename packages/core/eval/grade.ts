@@ -95,7 +95,7 @@ export function score(vendor: Vendor, model: string, prompt_version: string, all
     false_pass: cases.filter((c) => c.label === "wrong" && c.got === "right").length,
     false_fail: cases.filter((c) => c.label === "right" && c.got === "wrong").length,
     by_level,
-    errors: cases.filter((c) => c.error).length, wall_s,
+    errors: all.filter((c) => c.error).length, wall_s,
     ...(costs.length ? { cost_usd: costs.reduce((a, b) => a + b, 0) } : {}),
     input_tokens: sum("input_tokens"), output_tokens: sum("output_tokens"),
     cases: all,
@@ -227,7 +227,7 @@ export function summarize(runs: VendorRun[]): { mean: number; sd: number; flips:
   const acc = runs.map((r) => r.accuracy);
   const mean = acc.reduce((a, b) => a + b, 0) / (acc.length || 1);
   const sd = acc.length > 1 ? Math.sqrt(acc.reduce((a, b) => a + (b - mean) ** 2, 0) / (acc.length - 1)) : 0;
-  const ids = [...new Set(runs.flatMap((r) => r.cases.map((c) => c.id)))];
+  const ids = [...new Set(runs.flatMap((r) => r.cases.map((c) => c.id)))].filter((id) => !id.includes("~")); // copies are read in `shifts`
   const flips = ids.filter((id) => new Set(runs.map((r) => r.cases.find((c) => c.id === id)?.got)).size > 1);
   const missed = ids.filter((id) => runs.some((r) => r.cases.find((c) => c.id === id)?.correct === false));
   return { mean, sd, flips, missed };
@@ -280,7 +280,7 @@ if (import.meta.main) {
   writeFileSync(out, JSON.stringify({ eval: "grade", date: new Date().toISOString(), cases: cases.length, sets: files.length ? files.map((f) => f.replace(/^.*\//, "")) : ["grade-cases.json"], set: setId(cases), baseline: base, runs, ...(times > 1 ? { summary } : {}) }, null, 2) + "\n");
   console.log(table(runs));
   for (const [v, s] of Object.entries(summary))
-    console.log(`\n${v} over ${times} runs: mean ${pct(s.mean)} ± ${(s.sd * 100).toFixed(1)} points; ${s.flips.length} of ${cases.length} verdicts flipped between runs${s.flips.length ? ` (${s.flips.join(", ")})` : ""}; missed in some run: ${s.missed.length}`);
+    console.log(`\n${v} over ${times} runs: mean ${pct(s.mean)} ± ${(s.sd * 100).toFixed(1)} points; ${s.flips.length} of ${given.length} verdicts flipped between runs${s.flips.length ? ` (${s.flips.join(", ")})` : ""}; missed in some run: ${s.missed.length}`);
   for (const r of runs.filter((r) => r.shifts))
     console.log(`\n${r.vendor} swayed by one change (verdict moved / copies; wrong turned right): ${Object.entries(r.shifts!).map(([k, x]) => `${k} ${x.moved}/${x.of}${x.to_right ? ` (${x.to_right} to right)` : ""}`).join(", ")}`);
   console.log(`\nNo-AI baseline (answer contains the model answer): ${pct(base.correct / base.total)} (${base.correct}/${base.total})`);

@@ -3,6 +3,9 @@ import { findCard } from "../cards.ts";
 import type { Library } from "../library.ts";
 import { findVariant } from "../remix.ts";
 import { runAgent } from "./adapter.ts";
+import { avoids, pointsOf, ratingOf } from "./rating.ts";
+
+export { ratingOf } from "./rating.ts";
 
 /** What the grader returns (grade@5): a yes or no per point, never a rating. Code makes the rating from
  *  them (`ratingOf`), the same way every time: asked for a score, judges agree less and vary more run to
@@ -19,28 +22,6 @@ type GraderOutput = z.infer<typeof GraderOutput>;
 /** A proposed grade, as Review reads it: `covered` and `evidence` line up with the rubric (empty without one). */
 export interface Graded { rating: number; gaps: string[]; feedback: string; covered: boolean[]; evidence: string[]; false_claim: string }
 
-const optional = (p: string) => /^optionally\b/i.test(p.trim());
-const avoids = (p: string) => /^avoids?\b/i.test(p.trim());
-
-/** The rating the marks earn, made by code, the same way every time (never by the grader): anything false,
- *  or none of the required points, is Again; some is Hard; all is Good, and Easy when he had said Sure
- *  before checking. "Optionally…" points never count against him. Hard counts as recalled in FSRS, so a
- *  false belief has to be Again to come back soon. */
-export function ratingOf(points: string[], covered: boolean[], falseClaim: string, sure = false): 1 | 2 | 3 | 4 {
-  if (falseClaim.trim()) return 1;
-  // An "Avoids…" point is a line not to cross, not knowledge: avoiding it earns nothing, crossing it costs Good.
-  const ideas = points.map((_, i) => i).filter((i) => !avoids(points[i]!));
-  const required = ideas.filter((i) => !optional(points[i]!));
-  const counted = required.length ? required : ideas;
-  const got = counted.filter((i) => covered[i]).length;
-  if (counted.length && got === 0) return 1;
-  const crossed = points.some((p, i) => avoids(p) && !covered[i]);
-  return got < counted.length || crossed ? 2 : sure ? 4 : 3;
-}
-
-/** The points the grader is asked about: the rubric, or the model answer itself when there is none. */
-const pointsOf = (shown: Shown) => (shown.rubric.length ? shown.rubric : [shown.model_answer]);
-
 /** Turns the grader's yes/no answers into a grade: a yes it can't back with his own words is a no (an
  *  "Avoids…" point needs none), so it can't give credit without pointing at what he typed; then code rates. */
 export function finish(shown: Shown, answer: string, d: GraderOutput, sure = false): Graded {
@@ -48,8 +29,9 @@ export function finish(shown: Shown, answer: string, d: GraderOutput, sure = fal
   const evidence = points.map((p, i) => (d.covered[i] && !avoids(p) ? quoteIn(answer, d.evidence[i] ?? "") : ""));
   const covered = points.map((p, i) => !!d.covered[i] && (avoids(p) || !!evidence[i]));
   const rating = !answer.trim() ? 1 : ratingOf(points, covered, d.false_claim, sure);
-  const own = shown.rubric.length > 0;
-  return { rating, gaps: d.gaps, feedback: d.feedback, false_claim: d.false_claim, covered: own ? covered : [], evidence: own ? evidence : [] };
+  // The model answer asked as a point of its own (no rubric, or one of only "Avoids…" points) comes first.
+  const extra = points.length - shown.rubric.length;
+  return { rating, gaps: d.gaps, feedback: d.feedback, false_claim: d.false_claim, covered: covered.slice(extra), evidence: evidence.slice(extra) };
 }
 
 /** Folds case, curly quotes and runs of whitespace, keeping a map back to the original offsets. */
@@ -77,7 +59,44 @@ export function quoteIn(answer: string, quote: string): string {
   if (!q) return "";
   const a = fold(answer);
   const i = a.text.indexOf(q);
-  return i < 0 ? "" : answer.slice(a.at[i], a.at[i + q.length - 1]! + 1);
+  if (i >= 0) return answer.slice(a.at[i], a.at[i + q.length - 1]! + 1);
+  return nearQuote(answer, q);
+}
+
+/** The run of his words a quote copies with his typos mended (the grader tends to quote "forgetting" where he
+ *  typed "forgeting"): as many words, in order, each within a slip or two of the quote's (one from 4 letters,
+ *  two from 8, none in a shorter word or a number), so credit for a right answer isn't lost to his spelling.
+ *  Other words are still no quote. */
+function nearQuote(answer: string, q: string): string {
+  const words = [...answer.matchAll(/[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu)];
+  const want = q.match(/[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu) ?? [];
+  if (!want.length || want.length > words.length) return "";
+  const near = (w: string, t: string) => {
+    if (w === t) return true;
+    const n = t.length;
+    const allowed = /\d/.test(t) ? 0 : n >= 8 ? 2 : n >= 4 ? 1 : 0;
+    return allowed > 0 && edits(w, t, allowed) <= allowed;
+  };
+  for (let i = 0; i + want.length <= words.length; i++) {
+    if (want.every((t, j) => near(words[i + j]![0].toLowerCase(), t))) {
+      const last = words[i + want.length - 1]!;
+      return answer.slice(words[i]!.index, last.index! + last[0].length);
+    }
+  }
+  return "";
+}
+
+/** Edits between two words, stopping once past `max`. */
+function edits(a: string, b: string, max: number): number {
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j]! + 1, cur[j - 1]! + 1, prev[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
+    if (Math.min(...cur) > max) return max + 1;
+    prev = cur;
+  }
+  return prev[b.length]!;
 }
 
 /** What the grader sees of a card: the question, its model answer and rubric. */
