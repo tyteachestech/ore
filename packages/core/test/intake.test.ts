@@ -820,6 +820,13 @@ describe("import coverage: files", () => {
     expect(item.body).toContain("## Broadcasting");
   });
 
+  test("notebook: the authors its own metadata names are the source's (real-use round 9)", async () => {
+    // Jupyter's `metadata.authors` is a list of { name }: math-table.ipynb names two.
+    const item = await addSource(await tempLibrary(), file("math-table.ipynb"));
+    expect(item.meta.author).toBe("Ines Varga, Tomas Reyes");
+    expect((await addSource(await tempLibrary(), file("numpy.ipynb"))).meta.author).toBeUndefined();
+  });
+
   test("notebook: a # comment in code is not the title; code holding ``` stays one block", async () => {
     const item = await addSource(await tempLibrary(), file("pandas-notes.ipynb"));
     expect(item.meta.title).toBe("pandas-notes");

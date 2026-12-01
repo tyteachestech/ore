@@ -265,6 +265,53 @@ journey("tutor citation: a numbered source in a reply opens that source at the q
   await page.keyboard.press("Escape");
 });
 
+journey("tutor citation: a pill for two passages opens its list on a press, by keyboard too, and the second passage opens from there (real-use rounds 8 to 13)", async (page) => {
+  const bridge = (args: string[]) => fetch(`http://localhost:${BRIDGE}/ore`, { method: "POST", body: JSON.stringify({ args }) }).then((r) => r.json());
+  const item = ((await bridge(["ls"])) as { id: string; title: string }[]).find((i) => i.title === TESTING)!;
+  const body = ((await bridge(["show", item.id])) as { body: string }).body;
+  const quote = "Each successful retrieval changes the memory itself.";
+  const quote2 = "Confidence matters as much as accuracy.";
+  const [start, start2] = [body.indexOf(quote), body.indexOf(quote2)];
+  if (start < 0 || start2 < 0) throw new Error("the seeded source no longer holds the quotes");
+  await page.route(/\/ore$/, async (route) => {
+    if (!(route.request().postData() ?? "").includes('"tutor",')) return route.fallback();
+    const cite = { n: 1, item: item.id, title: TESTING, heading: "", quote, text: quote, start, end: start + quote.length };
+    const cite2 = { n: 2, item: item.id, title: TESTING, heading: "Using it well", quote: quote2, text: quote2, start: start2, end: start2 + quote2.length };
+    await route.fulfill({ contentType: "application/json", body: JSON.stringify({ reply: "Retrieval and confidence both count [1][2].", citations: [cite, cite2], general: false, hint: false, exercise: null, card: null, ai: { vendor: "claude", model: "mock", prompt_version: "tutor@4" } }) });
+  });
+  try {
+    await page.keyboard.press("Meta+j");
+    const tutor = page.getByRole("complementary", { name: "Tutor" });
+    const fresh = tutor.getByRole("button", { name: "New chat" });
+    if (await fresh.isEnabled()) await fresh.click();
+    await page.getByRole("textbox", { name: "Message the tutor" }).fill("What counts?");
+    await page.keyboard.press("Enter");
+    const pill = tutor.getByRole("button", { name: `Source 1: ${TESTING}; Source 2: ${TESTING}` });
+    await pill.waitFor();
+    // By keyboard, where no pointer can rest on it: Enter lists both, the arrow goes to the second, Enter opens it.
+    await pill.focus();
+    await page.keyboard.press("Enter");
+    const rows = page.locator(".cite-card button");
+    await until("the list is open on its first passage", async () => (await rows.count()) === 2 && (await rows.first().evaluate((e) => e === document.activeElement)));
+    if (await page.locator(".doc-head").filter({ hasText: TESTING }).count()) throw new Error("the press opened the first passage instead of the list");
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("Enter");
+    await page.locator(".doc-head").filter({ hasText: TESTING }).waitFor();
+    const active = () => page.evaluate(() => [...(CSS.highlights.get("hl-active") ?? [])].map((r) => r.toString()).join("|"));
+    await until("the second passage is marked", async () => (await active()) === quote2);
+    await until("the list is put away", async () => (await rows.count()) === 0);
+    // Esc puts the list away and the keys are back on the pill.
+    await pill.focus();
+    await page.keyboard.press("Enter");
+    await rows.first().waitFor();
+    await page.keyboard.press("Escape");
+    await until("Esc closes the list, back on the pill", async () => (await rows.count()) === 0 && (await pill.evaluate((e) => e === document.activeElement)));
+  } finally {
+    await page.unroute(/\/ore$/);
+  }
+  await page.keyboard.press("Escape");
+});
+
 journey("tutor web citation: a page the tutor found on the web is a pill named for its site, shows the words on hover and opens in the browser", async (page) => {
   const url = "https://www.britannica.com/biography/Hermann-Ebbinghaus";
   await page.route(/\/ore$/, async (route) => {

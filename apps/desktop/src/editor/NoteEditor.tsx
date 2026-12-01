@@ -1,3 +1,5 @@
+import { keepFolds } from "./folds";
+import { linkTitles } from "./paste-links";
 import type { Editor } from "@milkdown/kit/core";
 import { editorViewCtx, serializerCtx } from "@milkdown/kit/core";
 import {
@@ -279,6 +281,7 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
     let gone = false;
     let base: string | null = null;
     let read: (() => string) | null = null;
+    let unfold = () => {};
     const original = live.current.p.text;
     // Only the same note's next editor (text from outside remounts it): another note's never takes the keys (F158).
     const caret = handoff && handoff.note === live.current.p.noteArgs?.join(" ") && performance.now() - handoff.at < 500 ? handoff.pos : null;
@@ -305,6 +308,7 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
         dom.setAttribute("aria-label", live.current.p.label);
         dom.setAttribute("aria-multiline", "true");
       });
+      if (live.current.p.place) unfold = keepFolds(el, live.current.p.place);
       base = markdownOf(e);
       const b = base;
       if (live.current.p.pull) live.current.p.pull.current = read = () => keepUnedited(original, b, markdownOf(e));
@@ -331,6 +335,7 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
       gone = true;
       const pull = live.current.p.pull;
       if (pull && pull.current === read) pull.current = null;
+      unfold();
       el.remove();
       editor.current?.destroy();
       editor.current = null;
@@ -609,6 +614,8 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
   /** The diagram preview under the last right-click, and its menu: open it, or take it out of the
    *  note (⌘Z puts it back; the drawing's file stays beside the note). */
   const rightClicked = useRef<HTMLElement | null>(null);
+  /** What a right-click on a table's cell offers (TableControls sets it). */
+  const tableMenu = useRef<(cell: HTMLElement) => MenuAction[]>(() => []);
   const diagramActions = (): MenuAction[] => {
     const v = view();
     const dom = rightClicked.current;
@@ -746,13 +753,13 @@ export const NoteEditor = forwardRef<NoteEditorHandle, Props>(function NoteEdito
           <pre className="note-raw">{unread}</pre>
         </>
       )}
-      <WithMenu actions={diagramActions}>
-        <div ref={root} onContextMenuCapture={(e) => (rightClicked.current = (e.target as HTMLElement).closest?.(".note-diagram") ?? null)} />
+      <WithMenu actions={() => (rightClicked.current?.matches("td, th") ? tableMenu.current(rightClicked.current) : diagramActions())} keepFocus>
+        <div ref={root} onContextMenuCapture={(e) => (rightClicked.current = (e.target as HTMLElement).closest?.<HTMLElement>(".note-diagram, .note-table td, .note-table th") ?? null)} />
       </WithMenu>
       {math && <MathField key={math.pos} at={math} view={view} onClose={() => setMath(null)} />}
       {dropLine && <div className="block-drop" style={{ left: dropLine.x, top: dropLine.y, width: dropLine.w }} />}
       {!PHONE && <BlockHandle view={view} host={host} />}
-      {!PHONE && <TableControls view={view} host={host} />}
+      {!PHONE && <TableControls view={view} host={host} menu={tableMenu} />}
       {PHONE && <KeyboardBar view={view} targets={p.targets} onPicture={() => void live.current.putImages([undefined])} />}
       {sel && !menu && <SelectionBar key={`${sel.from}-${sel.to}`} view={view} sel={sel} targets={p.targets} onDone={() => showSel(null)} askLink={askLink} linkNow={linkNow} />}
       {menu && (menu.kind !== "date" || rows.length > 0) && (
@@ -940,9 +947,33 @@ function imagePaste(live: Live) {
     }
     return false;
   };
+  /** True from a paste's event until the editor has put it in: what it changes then is the pasted text. */
+  let pasting = false;
   return $prose(
     () =>
       new Plugin({
+        // A title pasted as he would type it, [[Title]], is the link typing makes (paste-links.ts). After the paste
+        // is in, whichever way it went in: the editor reads plain text as Markdown itself, past `transformPasted`.
+        appendTransaction: (trs, _old, state) => {
+          const link = state.schema.marks.link;
+          if (!pasting || !link || !trs.some((t) => t.docChanged)) return null;
+          let from = Infinity, to = 0;
+          trs.forEach((t, k) => t.mapping.maps.forEach((m, i) => m.forEach((_a, _b, start, end) => {
+            const later = (pos: number, side: number) => trs.slice(k + 1).reduce((p, x) => x.mapping.map(p, side), t.mapping.slice(i + 1).map(pos, side));
+            from = Math.min(from, later(start, -1));
+            to = Math.max(to, later(end, 1));
+          })));
+          if (from >= to) return null;
+          const tr = state.tr;
+          const found: { at: number; node: PmNode }[] = [];
+          // Not in code, or anywhere else a link can't be: the brackets stay as pasted there.
+          state.doc.nodesBetween(Math.max(0, from), Math.min(state.doc.content.size, to), (node, at, parent) => void (node.isText && parent && !parent.type.spec.code && parent.type.allowsMarkType(link) && found.push({ at, node })));
+          for (const { at, node } of found.reverse()) {
+            const linked = linkTitles(PmFragment.from(node), link, live.current.p.targets);
+            if (linked.childCount !== 1 || linked.firstChild !== node) tr.replaceWith(at, at + node.nodeSize, linked);
+          }
+          return tr.docChanged ? tr : null;
+        },
         props: {
           transformPasted: (slice, view) => {
             const c = copiedFrom();
@@ -956,6 +987,8 @@ function imagePaste(live: Live) {
           },
           // Before the editor's own paste handling (Milkdown's would paste a copied file's name as text).
           handleDOMEvents: { copy: copy, cut: copy, paste: (view, e) => {
+            pasting = true;
+            setTimeout(() => (pasting = false));
             const d = e.clipboardData;
             // Blocks copied from another note with its pictures: each picture is copied beside this note first, then
             // the paste goes in with the names they got here, as one step. Renamed after the paste, a picture this
@@ -971,10 +1004,12 @@ function imagePaste(live: Live) {
                 if (view.isDestroyed) return;
                 if (pairs.some(([, to]) => !to)) return live.current.p.notify("Nothing was pasted: a picture in it couldn’t be copied. Paste again to retry.", "error");
                 landed = new Map(pairs.map(([src, to]) => [src, to ?? src]));
+                pasting = true; // this is the paste, a moment after its event
                 try {
                   view.pasteHTML(html);
                 } finally {
                   landed = null;
+                  pasting = false;
                 }
               });
               return true;

@@ -238,7 +238,7 @@ async function fromBytes(bytes: Uint8Array, kind: string, name: string, url?: st
   }
   if (kind === "ipynb") {
     const n = (await import("./notebook.ts")).notebookToDoc(text, base && /^https?:/.test(base) ? base : existsSync(name) ? `file://${resolve(name).split("/").map(encodeURIComponent).join("/")}` : undefined);
-    return { type: "article", title: n.title ?? fileStem(name), url, body: n.body, source: { ext: "ipynb", data: bytes }, assets: n.assets };
+    return { type: "article", title: n.title ?? fileStem(name), author: n.author, url, body: n.body, source: { ext: "ipynb", data: bytes }, assets: n.assets };
   }
   if (kind === "srt" || kind === "vtt") {
     const vtt = kind === "srt" ? srtToVtt(text) : text;

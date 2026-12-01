@@ -467,7 +467,7 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
     body = (
       <div className="empty-state">
         <p>
-          Follow a blog, newsletter or YouTube channel: paste its link with <b>{label(keys.add)}</b>. Posts land here; only what you highlight is saved.
+          Follow a blog, newsletter or YouTube channel: paste its link with <b>{label(keys.add)}</b>. Posts land here; only one you highlight or write a note on is saved.
         </p>
         <button className="pill-btn" onClick={onFollow}>
           <Plus size={12} weight="bold" aria-hidden="true" /> Follow

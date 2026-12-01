@@ -1150,20 +1150,54 @@ function marked(text: string, mentions: Mention[]) {
 const citeName = (c: AnyCitation) => ("url" in c ? siteName(c.site) : c.title);
 
 /** One run of citations as a pill named for its first source, "+1" for each more; its card on hover
- *  says where each is and quotes it, and a click opens it. Every source is also under Sources. */
+ *  says where each is and quotes it, and a click opens it. A pill for several lists them on a press and holds
+ *  the list open, since a press that opened the first left the others to a pointer's hover: no way to them by
+ *  keyboard or on the iPhone (real-use rounds 8 to 13). Arrows move in the list, Enter opens, Esc or a press
+ *  elsewhere puts it away. Every source is also under Sources. */
 function Pill({ run, open }: { run: AnyCitation[]; open: (c: AnyCitation) => void }) {
+  const [hover, setHover] = useState(false);
+  const [held, setHeld] = useState(false);
+  const pill = useRef<HTMLButtonElement>(null);
+  const card = useRef<HTMLDivElement>(null);
+  const many = run.length > 1;
+  // A press by keyboard (no pointer in the click) puts the keys in the list.
+  const press = (keys: boolean) => {
+    if (!many) return open(run[0]!);
+    setHeld(!held);
+    if (!held && keys) requestAnimationFrame(() => card.current?.querySelector("button")?.focus());
+  };
+  const away = (back: boolean) => {
+    setHeld(false);
+    setHover(false);
+    if (back) pill.current?.focus();
+  };
   return (
-    <Tooltip.Root delayDuration={150}>
+    <Tooltip.Root delayDuration={150} open={hover || held} onOpenChange={setHover}>
       <Tooltip.Trigger asChild onFocus={onlyTabbed}>
-        <button className="cite" aria-label={run.map((c) => `Source ${c.n}: ${"url" in c ? (c.title ? `${c.title} (${c.site})` : c.site) : c.title}`).join("; ")} onClick={() => open(run[0]!)}>
+        <button ref={pill} className="cite" aria-expanded={many ? held : undefined} aria-label={run.map((c) => `Source ${c.n}: ${"url" in c ? (c.title ? `${c.title} (${c.site})` : c.site) : c.title}`).join("; ")} onClick={(e) => press(e.detail === 0)}>
           <span className="cite-name">{citeName(run[0]!)}</span>
-          {run.length > 1 && <span className="cite-more">+{run.length - 1}</span>}
+          {many && <span className="cite-more">+{run.length - 1}</span>}
         </button>
       </Tooltip.Trigger>
       <Tooltip.Portal>
-        <Tooltip.Content className="cite-card" side="top" align="start" sideOffset={6} collisionPadding={8}>
+        <Tooltip.Content
+          ref={card}
+          className="cite-card"
+          side="top"
+          align="start"
+          sideOffset={6}
+          collisionPadding={8}
+          onEscapeKeyDown={() => away(card.current?.contains(document.activeElement) ?? false)}
+          onPointerDownOutside={(e) => (pill.current?.contains(e.target as Node) ? e.preventDefault() : away(false))}
+          onKeyDown={(e) => {
+            if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+            e.preventDefault();
+            const rows = [...e.currentTarget.querySelectorAll("button")];
+            rows[(rows.indexOf(document.activeElement as HTMLButtonElement) + (e.key === "ArrowDown" ? 1 : rows.length - 1)) % rows.length]?.focus();
+          }}
+        >
           {run.map((c) => (
-            <button key={c.n} tabIndex={-1} onClick={() => open(c)}>
+            <button key={c.n} tabIndex={held ? 0 : -1} onClick={() => (away(false), open(c))}>
               <span className="cite-where">{"url" in c ? c.site : c.heading ? `Your source › ${c.heading}` : "Your source"}</span>
               {c.title && <span className="cite-title">{c.title}</span>}
               <span className="cite-quote">{c.text}</span>

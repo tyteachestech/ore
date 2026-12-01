@@ -23,7 +23,7 @@ type At = {
  *  the column's top edge open their menus (insert, move, delete), and the + under and right of the
  *  table add a row or a column at the end. Each is one editor step, so ⌘Z takes it back. The header
  *  row has no grip: it stays on top. Not on the phone: no pointer to hover. */
-export function TableControls({ view, host }: { view: () => EditorView | undefined; host: RefObject<HTMLElement | null> }) {
+export function TableControls({ view, host, menu }: { view: () => EditorView | undefined; host: RefObject<HTMLElement | null>; /** Set to what a right-click on a cell offers: its row's and its column's actions, named for each (Notion). */ menu?: { current: (cell: HTMLElement) => MenuAction[] } }) {
   const [at, setAt] = useState<At | null>(null);
   const [open, setOpen] = useState<"row" | "col" | null>(null);
   /** Where a dragged row or column would land: a line between two of them (BlockHandle's drop line). */
@@ -65,24 +65,32 @@ export function TableControls({ view, host }: { view: () => EditorView | undefin
     };
   }, [host]);
 
-  if (!at) return null;
-  const run = (edit: TableEdit, row = at.row, col = at.col) => () => {
+  const run = (edit: TableEdit, a: At, row = a.row, col = a.col) => () => {
     const v = view();
     const el = host.current;
     // The controls can outlive their table until the pointer moves: a press on one then lets go of them.
-    if (v && !tableAt(v, at.table)) return setAt(null);
-    const tr = v && editTable(v.state, at.table, row, col, edit);
+    if (v && !tableAt(v, a.table)) return setAt(null);
+    const tr = v && editTable(v.state, a.table, row, col, edit);
     if (!v || !el || !tr) return;
     v.dispatch(tr);
     v.focus();
     // The controls stay on the table, so the + adds a run of rows (Notion).
-    requestAnimationFrame(() => setAt(again(v, el, at)));
+    requestAnimationFrame(() => setAt(again(v, el, a)));
   };
-  const can = (edit: TableEdit) => canEdit(at.rows, at.cols, at.row, at.col, edit);
-  const actions = (list: [TableEdit, string][]): MenuAction[] =>
-    list.filter(([e]) => can(e)).map(([e, label]) => ({ id: e, label, run: run(e), danger: e.endsWith("delete"), divider: e.endsWith("delete") }));
-  const rowActions = () => actions([["row-above", "Insert above"], ["row-below", "Insert below"], ["row-up", "Move up"], ["row-down", "Move down"], ["row-delete", "Delete row"]]);
-  const colActions = () => actions([["col-left", "Insert left"], ["col-right", "Insert right"], ["col-move-left", "Move left"], ["col-move-right", "Move right"], ["col-delete", "Delete column"]]);
+  const actions = (a: At, list: [TableEdit, string][]): MenuAction[] =>
+    list.filter(([e]) => canEdit(a.rows, a.cols, a.row, a.col, e)).map(([e, label]) => ({ id: e, label, run: run(e, a), danger: e.endsWith("delete"), divider: e.endsWith("delete") }));
+  if (menu)
+    menu.current = (cell) => {
+      const v = view();
+      const a = v && host.current && v.dom.contains(cell) ? spot(v, host.current, cell as HTMLTableCellElement) : null;
+      if (!a) return [];
+      const list = actions(a, [["row-above", "Insert row above"], ["row-below", "Insert row below"], ["col-left", "Insert column left"], ["col-right", "Insert column right"], ["row-up", "Move row up"], ["row-down", "Move row down"], ["col-move-left", "Move column left"], ["col-move-right", "Move column right"], ["row-delete", "Delete row"], ["col-delete", "Delete column"]]);
+      // One line before the two deletes, not one before each.
+      return list.map((x) => (x.id === "col-delete" && list.some((y) => y.id === "row-delete") ? { ...x, divider: false } : x));
+    };
+  if (!at) return null;
+  const rowActions = () => actions(at, [["row-above", "Insert above"], ["row-below", "Insert below"], ["row-up", "Move up"], ["row-down", "Move down"], ["row-delete", "Delete row"]]);
+  const colActions = () => actions(at, [["col-left", "Insert left"], ["col-right", "Insert right"], ["col-move-left", "Move left"], ["col-move-right", "Move right"], ["col-delete", "Delete column"]]);
   // A drag on a grip moves its row or column (Notion): press, move past 4 px, release where the line
   // shows; Esc cancels. A press that never moved is a click, which opens the menu.
   const onGripDown = (kind: "row" | "col") => (e: ReactPointerEvent<HTMLButtonElement>) => {
@@ -157,13 +165,13 @@ export function TableControls({ view, host }: { view: () => EditorView | undefin
       {at.rowGrip && grip("row", at.rowGrip, rowActions)}
       {at.colGrip && grip("col", at.colGrip, colActions)}
       <Hint text="Add a row">
-        <button className="table-ctl table-add rows" style={{ left: at.addRow.x, top: at.addRow.y, width: at.addRow.w }} aria-label="Add a row" onMouseDown={(e) => e.preventDefault()} onClick={run("row-below", at.rows - 1, 0)}>
+        <button className="table-ctl table-add rows" style={{ left: at.addRow.x, top: at.addRow.y, width: at.addRow.w }} aria-label="Add a row" onMouseDown={(e) => e.preventDefault()} onClick={run("row-below", at, at.rows - 1, 0)}>
           <Plus size={12} weight="bold" aria-hidden="true" />
         </button>
       </Hint>
       {at.addCol && (
         <Hint text="Add a column">
-          <button className="table-ctl table-add cols" style={{ left: at.addCol.x, top: at.addCol.y, height: at.addCol.h }} aria-label="Add a column" onMouseDown={(e) => e.preventDefault()} onClick={run("col-right", 0, at.cols - 1)}>
+          <button className="table-ctl table-add cols" style={{ left: at.addCol.x, top: at.addCol.y, height: at.addCol.h }} aria-label="Add a column" onMouseDown={(e) => e.preventDefault()} onClick={run("col-right", at, 0, at.cols - 1)}>
             <Plus size={12} weight="bold" aria-hidden="true" />
           </button>
         </Hint>
