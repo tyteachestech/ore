@@ -211,7 +211,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   const keymap = useKeymap();
 
   // What a Later keeps for ⌘Z, and where a waiting ⌘Z or the history's own keys are sent on.
-  const shownNowRef = useRef<() => { id: string; shown: Shown } | null>(() => null);
+  const shownNowRef = useRef<() => { id: string; shown: Shown; answered?: boolean } | null>(() => null);
   s.screen = {
     notify,
     onClose,
@@ -616,7 +616,8 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   };
 
   // Later (D192): the session puts it off; this is the exercise as he has it, kept for ⌘Z. None while it loads or its editor is open.
-  shownNowRef.current = () => (card && card.id === entry?.id && phase !== "edit" ? { id: card.id, shown: shownNow(card) } : null);
+  // `answered`: he typed an answer or it was checked, so ⌘Z on its rating brings it back as it is (review-session.ts).
+  shownNowRef.current = () => (card && card.id === entry?.id && phase !== "edit" ? { id: card.id, shown: shownNow(card), answered: phase === "checked" && (!!answer.trim() || !!grade || !!marks) } : null);
   const later = () => s.later();
 
   const retire = async () => {

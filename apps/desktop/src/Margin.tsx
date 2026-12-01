@@ -15,7 +15,8 @@ export type ChapterEnd = { n: number; title: string | null; end: Element };
 const MIN_WORDS = 500;
 
 const words = (s: string) => s.split(/\s+/).filter(Boolean).length;
-const clean = (s: string | null) => (s ?? "").replace(/\s+/g, " ").trim();
+/** A heading's words as the page shows them: Markdown's own backslashes (`1\. Forgetting`) are not his. */
+const clean = (s: string | null) => (s ?? "").replace(/\\([!-/:-@[-`{-~])/g, "$1").replace(/\s+/g, " ").trim();
 
 /** Where each chapter starts in the source text: a division the author made (D115). An EPUB's
  *  chapters are marked `<!-- chapter N -->`; a YouTube video's own chapter list became its `###`

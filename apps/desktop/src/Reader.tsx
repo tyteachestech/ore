@@ -1043,6 +1043,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   // source while it is open) still goes (F317).
   const jumped = useRef<string | undefined>(undefined);
   const scrollTimer = useRef(0);
+  const savePlace = useRef(() => {});
   const body = doc?.body;
   const src = useMemo(() => (body === undefined ? null : sourceSkeleton(body)), [body]);
   // The header already shows the title; drop a leading "# <title>" line from the rendered body. The
@@ -1651,9 +1652,24 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       toThird(jump);
       paint("hl-active", [jump], MARKS);
       jumpMark.current = { range: jump, tick: drawnTick, ready };
+      toMoment.current = { at: p.jumpTo!, range: jump };
     }
   }, [ready, drawnTick, anns, body, popup?.id, hidden, writing, noteOver, repaint, p.jumpTo]);
   useEffect(() => () => unpaintAll(), []);
+  // In something that plays, the player goes to the passage's moment too, paused: Play then starts at the words an
+  // exercise or a citation sent him to, not where he last listened (real-use round 4). Once per jump, when the
+  // word times and the player are both there (they come after the text).
+  const toMoment = useRef<{ at: string; range: Range } | null>(null);
+  useEffect(() => {
+    const m = toMoment.current;
+    if (!m || !words || !idx.current || !player.ready) return;
+    toMoment.current = null;
+    if (m.at !== p.jumpTo) return;
+    const w = wordAtOffset(words, skeletonOffset(idx.current, m.range.startContainer, m.range.startOffset));
+    // Only a recording at rest: one that plays keeps playing where it is, and YouTube's player starts by itself
+    // on a seek before its first Play.
+    if (w >= 0 && audio && !player.playing) player.seek(words.time[w]!, true);
+  }, [words, player.ready, p.jumpTo, drawnTick, ready]);
   // A ⌘K match in a highlight or its note: land on it with its popup open, once its range is painted.
   const landed = useRef<string | undefined>(undefined);
   useEffect(() => {
@@ -3044,7 +3060,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     }
     if ((words || listen) && !following.current) updateAway();
     clearTimeout(scrollTimer.current);
-    scrollTimer.current = window.setTimeout(() => {
+    savePlace.current = () => {
+      scrollTimer.current = 0;
       const el = scrollRef.current;
       if (!el) return;
       // A long text still being drawn behind what he reads: his place is kept all the same, where it can be told
@@ -3058,8 +3075,16 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       // How far down he is, for Continue reading on Home (D58).
       save(`ore.pos.${p.id}`, (el.scrollTop / Math.max(1, el.scrollHeight - el.clientHeight)).toFixed(3));
       noteReached();
-    }, 150);
+    };
+    scrollTimer.current = window.setTimeout(() => savePlace.current(), 150);
   };
+  // He left inside that wait (a jump, then straight out): the place is saved as he goes, while the text is
+  // still on the page, or he comes back to the place before it.
+  useLayoutEffect(() => () => {
+    if (!scrollTimer.current) return;
+    clearTimeout(scrollTimer.current);
+    savePlace.current();
+  }, [p.id]);
 
   // A press anywhere off the popup closes it and keeps the highlight (Notion, Readwise Reader): in the
   // margins beside the text and around the page too, not only on the page (whose press closes it below).

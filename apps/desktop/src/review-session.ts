@@ -46,7 +46,7 @@ export type Screen<S> = {
   /** A rating taken back (⌘Z) or given again after Review closed: today's numbers changed. */
   onLogged?: () => void;
   /** The exercise on screen as he has it, for Later; null when none can be put off (still loading, its editor open). */
-  shown: () => { id: string; shown: S } | null;
+  shown: () => { id: string; shown: S; answered?: boolean } | null;
   /** Keeps the time on an unfinished draft when Review leaves the exercise. */
   keepDraftTime?: (elapsedMs: number) => void;
   /** A rating is being taken back: its moment goes at once. */
@@ -59,7 +59,7 @@ export type Screen<S> = {
  *  `elapsed`: the exercise's clock so far. */
 type Put<S> = { id: string; after: DueEntry[] | null; off: Set<string>; won: boolean; shown: S; elapsed: number; forget?: Forget };
 /** A rating of this session, with the session as it was before it. */
-type Rated = { card: string; ts: string; queue: DueEntry[]; done: number; activeMs: number; off: Set<string>; won: boolean; told: boolean; forget: Forget; day: string; ms: number };
+type Rated<S> = { card: string; ts: string; queue: DueEntry[]; done: number; activeMs: number; off: Set<string>; won: boolean; told: boolean; forget: Forget; day: string; ms: number; answered?: { shown: S; elapsed: number } };
 type Again = { forget: Forget; setTs: (ts: string) => void };
 
 /** What `ore due` is asked for: the picked skills, or one source. */
@@ -146,7 +146,7 @@ export class ReviewSession<S> {
    *  `newDay` takes it as this session's, never as none (review of #443). */
   private turnedMs = 0;
   /** The ratings of this session, newest last, to take back with ⌘Z one after another (Anki's Undo). */
-  private undos: Rated[] = [];
+  private undos: Rated<S>[] = [];
   /** Cards retired in this session: taking back a rating before one brings the queue back without it. */
   private retired = new Set<string>();
   /** Exercises put off this session (D192), by id: once every one left is, the session ends. A rating takes its own off. */
@@ -652,7 +652,11 @@ export class ReviewSession<S> {
           (this.mounted && this.redoRated(id, args, rating, elapsed, { forget, setTs })) ||
           run<{ ts: string }>("review", ...args.filter((a) => !a.startsWith("--session="))).then((x) => (setTs(x.ts), this.screen.onLogged?.())),
       );
-    this.undos = [...this.undos, { card: id, ts: r.ts, ...was, forget, day: this.beforeDay, ms: Math.min(elapsed, ACTIVE_CAP_MS) }];
+    // What he typed and its check go with the step: ⌘Z to change a rating brings them back, never a blank field to
+    // type and check again (real-use round 4). One he only revealed comes back unanswered, as Anki's does.
+    const on = this.screen.shown();
+    const answered = on?.id === id && on.answered ? { shown: on.shown, elapsed } : undefined;
+    this.undos = [...this.undos, { card: id, ts: r.ts, ...was, forget, day: this.beforeDay, ms: Math.min(elapsed, ACTIVE_CAP_MS), answered }];
     // Every rating is a step, a miss too: a rating always moves "Exercise N of M" on, and a miss adds its retry
     // as one more step (D59).
     this.done++;
@@ -736,6 +740,7 @@ export class ReviewSession<S> {
       }
       this.done = last.done;
       this.undos = this.undos.slice(0, -1);
+      if (last.answered) this.restore = { id: last.card, ...last.answered };
       this.setQueue(last.queue.filter((e) => !this.retired.has(e.id)));
     } finally {
       // A failure goes to the history, which says why and puts the step back (one that can never apply, `Stale`, leaves it).

@@ -1228,3 +1228,25 @@ journey("skill goal: a long goal wraps in its field, the letters left show near 
   await page.locator("button.skill-goal").filter({ hasText: long.slice(0, 140).trim() }).waitFor();
   await page.keyboard.press("Meta+z");
 });
+
+journey("delete skill: with its note open and just edited, ⌘Z still puts the skill back, and the next ⌘Z takes the note's edit (F1024)", async (page) => {
+  const k = (await ore("skills", "add", "Tended lately")) as { id: string };
+  try {
+    await page.reload();
+    const row = page.locator(".sidebar .side-item", { hasText: "Tended lately" }).first();
+    await row.click();
+    const note = page.locator(".note-editor [contenteditable=true]").first();
+    await until("the skill's note takes the caret", async () => (await note.click(), await note.evaluate((e) => e.contains(document.activeElement))));
+    await page.keyboard.type("Use exit tickets to decide what to teach next.");
+    await row.click({ button: "right" });
+    await page.getByRole("menuitem", { name: /^Delete skill/ }).click();
+    await until("the skill goes", async () => (await page.locator(".sidebar .side-item", { hasText: "Tended lately" }).count()) === 0);
+    await page.waitForTimeout(600);
+    await page.keyboard.press("Meta+z");
+    await until("⌘Z puts the skill back", async () => (await page.locator(".sidebar .side-item", { hasText: "Tended lately" }).count()) > 0, 6000);
+    if (await page.locator(".toast").filter({ hasText: "Couldn’t undo" }).count()) throw new Error("⌘Z tried the note's edit first, on a skill that was gone");
+    if (!((await ore("skills")) as { id: string }[]).some((s) => s.id === k.id)) throw new Error("the skill is not back in the library");
+  } finally {
+    await ore("skills", "rm", k.id).catch(() => {});
+  }
+});

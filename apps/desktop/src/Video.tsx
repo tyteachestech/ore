@@ -39,7 +39,8 @@ export type Player = {
   time: () => number;
   toggle: () => void;
   play: () => void;
-  seek: (t: number) => void;
+  /** `look`: a place shown to him, not one he went to: where he was listening stays saved until he plays from it. */
+  seek: (t: number, look?: boolean) => void;
   skip: (by: number) => void;
   setRate: (r: number) => void;
   /** A recording's file asked for again, after it never came (error -3). */
@@ -297,7 +298,7 @@ export function useAudio(file: string | undefined, id: string, parts?: Parts): P
   /** The recording's clock and its seek, as the element of the moment gives them (a book's parts share one element,
    *  so the part after one that ended plays without a new click: WebKit lets a started element go on). */
   const now = useRef<(() => number) | null>(null);
-  const go = useRef<((t: number) => void) | null>(null);
+  const go = useRef<((t: number, look?: boolean) => void) | null>(null);
   /** A book's part on its way in: where on the line it starts, and whether it plays once read (the part before
    *  ended, a seek into another). Until then the clock reads `to`, and Play and Pause set `play`: the element
    *  itself is paused while it loads. */
@@ -338,13 +339,13 @@ export function useAudio(file: string | undefined, id: string, parts?: Parts): P
       a.load();
       wait();
     };
-    go.current = (t: number) => {
+    go.current = (t: number, look = false) => {
       const all = line.current;
       const to = Math.max(0, all ? Math.min(t, all.length) : Math.min(t, a.duration || t));
       setElapsed(Math.floor(to));
       if (all && (coming.current || partAt(all, to) !== n)) part(partAt(all, to), to, coming.current ? coming.current.play : !a.paused);
       else a.currentTime = to - off();
-      if (all || a.duration) save(posKey, String(resumeAt(to, total(), false)));
+      if (!look && (all || a.duration)) save(posKey, String(resumeAt(to, total(), false)));
     };
     const on: Record<string, () => void> = {
       loadedmetadata: () => {
@@ -402,10 +403,10 @@ export function useAudio(file: string | undefined, id: string, parts?: Parts): P
   };
   const play = useCallback(() => press(() => true), []);
   const toggle = useCallback(() => press((was) => !was), []);
-  const seek = useCallback((t: number) => {
+  const seek = useCallback((t: number, look = false) => {
     if (!go.current) return;
     moved.current = true;
-    go.current(t);
+    go.current(t, look);
     setStarted(true);
     setEnded(false);
   }, []);
@@ -535,7 +536,11 @@ export function VideoPlayer({ player, title, onFinish, onOpen, audio = false, bo
             <button onClick={player.retry}>Try again</button>
           </div>
         ) : player.error !== null ? (
-          <div className="video-error">{owed ? "This episode won’t play here. Its transcript is on its way." : book ? "This audiobook won’t play here." : "This recording won’t play here. Its transcript is below."}</div>
+          <div className="video-error">
+            {owed ? "This episode won’t play here. Its transcript is on its way." : book ? "This audiobook won’t play here." : "This recording won’t play here. Its transcript is below."}
+            {/* A file that could not be read just now (a drive asleep, a sync still bringing it) may read the next time. */}
+            <button onClick={player.retry}>Try again</button>
+          </div>
         ) : (
           loading && <div className="video-error"><Working stage="read" label={book ? "Loading the audiobook…" : "Loading the recording…"} /></div>
         )

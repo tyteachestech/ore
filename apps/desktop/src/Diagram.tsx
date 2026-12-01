@@ -10,13 +10,28 @@ import { Hint } from "./Hint";
 import { Trap } from "./Trap";
 import { Collapse, CornersOut, Expand } from "./icons";
 import { ore, oreWith, PHONE, type Diagram } from "./ore";
-import { errorText, type Notify } from "./util";
+import { errorText, kept, type Notify } from "./util";
 
 /** Tells the open note (Notes.tsx) its file changed outside its editor; detail is the note's CLI args, joined. */
 const NOTE_WRITTEN = "ore:note-written";
 
 export type Scene = NonNullable<Diagram["scene"]>;
 type Files = Record<string, { dataURL?: string }>;
+
+/** A saved drawing's changes whose write failed, kept on the device as a note's unsaved words are (Notes.tsx), so
+ *  quitting before Retry does not lose them: opened again, the drawing shows them and saves. `base` marks the
+ *  file they were drawn on; a file changed since (the phone, `ore`) wins. Never a new drawing's: nothing links
+ *  it, and the next new one would take its name and its boxes. */
+const unsaved = kept<{ els: El[]; files: Files; base: string }>("ore.diagram-unsaved", 30 * 24 * 3600_000);
+const mark = (written: string) => {
+  // The file as it reads when opened: what a save wrote has its keys in the editor's order, the same drawing
+  // read back has them in the reader's, and the two must mark alike.
+  const scene = written ? (JSON.parse(written) as Scene) : null;
+  const json = scene ? JSON.stringify(toScene(fromScene(scene as never), scene as never)) : "";
+  let h = 0;
+  for (let i = 0; i < json.length; i++) h = (h * 31 + json.charCodeAt(i)) | 0;
+  return `${json.length}:${h}`;
+};
 
 /** SVG markup of a saved scene, for the note's preview. */
 export function preview(scene: Scene): string {
@@ -40,7 +55,8 @@ export default function DiagramEditor({ args, name, loaded, notify, onClose, onF
   /** The first write of a new diagram, so the note links it even if the panel closes before Done; false
    *  when the note's editor has gone meanwhile, and the link is written into the note's file instead. */
   onFirstSave?: (name: string) => boolean;
-  onRenamed?: (from: string, to: string) => void;
+  /** False when the note's editor could not move the link (it has gone, or the link is not in it). */
+  onRenamed?: (from: string, to: string) => boolean;
   onLink?: (href: string) => void;
 }) {
   const [current, setCurrent] = useState(name);
@@ -75,6 +91,14 @@ export default function DiagramEditor({ args, name, loaded, notify, onClose, onF
         linked.current = !!d.scene;
         const els = fromScene(d.scene as never);
         written.current = d.scene ? JSON.stringify(toScene(els, d.scene as never)) : "";
+        const draft = unsaved.get(`${key} ${name}`);
+        if (draft && d.scene && draft.base === mark(written.current)) {
+          latest.current = { els: draft.els, files: { ...((d.scene.files ?? {}) as Files), ...draft.files } };
+          setInitial(latest.current);
+          void save().catch(() => {});
+          return;
+        }
+        if (draft) unsaved.delete(`${key} ${name}`);
         setInitial({ els, files: ((d.scene?.files ?? {}) as Files) });
       },
       (e) => {
@@ -109,10 +133,19 @@ export default function DiagramEditor({ args, name, loaded, notify, onClose, onF
         linked.current = true;
       }
       setFailed(null);
+      unsaved.delete(`${key} ${nameRef.current}`);
       return onDisk.current;
     };
     const next = chain.current.then(run, run);
-    chain.current = next.catch((e) => setFailed(errorText(e)));
+    chain.current = next.catch((e) => {
+      setFailed(errorText(e));
+      const l = latest.current;
+      // Only the pictures the file does not hold yet go with it: the rest are on disk.
+      if (l && onDisk.current) {
+        const have = (onDisk.current.files ?? {}) as Files;
+        unsaved.set(`${key} ${nameRef.current}`, { els: l.els, files: Object.fromEntries(Object.entries(l.files).filter(([id]) => !(id in have))), base: mark(written.current) });
+      }
+    });
     return next;
   }, [key, name]);
 
@@ -139,10 +172,22 @@ export default function DiagramEditor({ args, name, loaded, notify, onClose, onF
         chain.current = done.catch(() => {});
         await done;
         setCurrent(to);
-        props.current.onRenamed?.(from, to);
+        // The note's editor has gone meanwhile (its panel's tab, the source closed), or never had the link: the
+        // note's file takes the new name instead, or the drawing would show as empty under its old link.
       } catch (e) {
         setCurrent(from);
         props.current.notify(`Couldn't rename: ${errorText(e)}`, "error");
+        return;
+      }
+      if (!onDisk.current || props.current.onRenamed?.(from, to) !== false) return;
+      // The rename itself is done, so a failure here is said as what it is: the name stays, the link is owed.
+      // The closed note's last words land first, or the old link is not in the file yet and a second one is added.
+      try {
+        await (await import("./Notes")).settleNote(key); // asked for here: Notes draws the editor that draws this
+        await ore("diagram", ...args, to, "--link", "--was", from);
+        window.dispatchEvent(new CustomEvent(NOTE_WRITTEN, { detail: key }));
+      } catch (e) {
+        props.current.notify(`Renamed, but the note still links ${from}: ${errorText(e)}`, "error");
       }
     },
     [key, save],
@@ -163,16 +208,23 @@ export default function DiagramEditor({ args, name, loaded, notify, onClose, onF
   // A second Esc or Done while the save is in flight waits for the same close, so the note gets
   // one link to a new diagram, not two.
   const closing = useRef<Promise<boolean> | null>(null);
+  /** Done was pressed and its save is taking a while: the button says so, or a slow disk reads as a dead press. */
+  const [saving, setSaving] = useState(false);
   const close = useCallback(
-    () =>
-      (closing.current ??= save().then(
-        (s) => (props.current.onClose(s, nameRef.current), true),
+    () => {
+      if (closing.current) return closing.current;
+      const slow = window.setTimeout(() => setSaving(true), 300);
+      return (closing.current = save().then(
+        (s) => (clearTimeout(slow), props.current.onClose(s, nameRef.current), true),
         (e) => {
+          clearTimeout(slow);
+          setSaving(false);
           closing.current = null;
           props.current.notify(`Diagram not saved: ${errorText(e)}. Press Esc to try again.`, "error");
           return false;
         },
-      )),
+      ));
+    },
     [save],
   );
   props.current.close = close;
@@ -238,7 +290,7 @@ export default function DiagramEditor({ args, name, loaded, notify, onClose, onF
           </Hint>
         )}
         <button className="diagram-done" onClick={() => void close()}>
-          Done <kbd>Esc</kbd>
+          {saving ? "Saving…" : <>Done <kbd>Esc</kbd></>}
         </button>
       </div>
       <div className="diagram-canvas">
@@ -247,6 +299,7 @@ export default function DiagramEditor({ args, name, loaded, notify, onClose, onF
             initial={initial.els}
             files={initial.files}
             name={name}
+            history={`${key} ${current}`}
             notify={notify}
             onChange={(els, files) => {
               latest.current = { els, files };
