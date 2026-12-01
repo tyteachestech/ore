@@ -2678,10 +2678,16 @@ function pinGap(at: { x: number; y: number }, list: HTMLElement | null): PinGap 
   return { index, y, left: first.left, width: first.width };
 }
 
-/** The sidebar skill under the pointer while a source row is dragged (its position is where the drag began plus how far it moved). */
+/** Where the pointer is, kept as it moves. A drag's own count of how far it moved also takes in how far the
+ *  list scrolled under it (a long list scrolls as the pointer nears its edge), so where it began plus that
+ *  count is not the pointer once the list has scrolled: the drop missed the skill under it and the carried
+ *  title sat above the hand (real-use round 5). */
+let pointer: { x: number; y: number } | undefined;
+if (typeof window !== "undefined") window.addEventListener("pointermove", (e) => void (pointer = { x: e.clientX, y: e.clientY }), true);
+/** The pointer while a source row is dragged; before it has moved, where the drag began plus how far it moved. */
 function pointerOf(e: DragMoveEvent): { x: number; y: number } {
   const start = e.activatorEvent as PointerEvent;
-  return { x: start.clientX + e.delta.x, y: start.clientY + e.delta.y };
+  return pointer ?? { x: start.clientX + e.delta.x, y: start.clientY + e.delta.y };
 }
 function skillUnder(e: DragMoveEvent): string | null {
   const { x, y } = pointerOf(e);

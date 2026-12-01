@@ -244,6 +244,20 @@ export function sourceActions(env: Lists) {
   return { archive, restore, moveTo, pin, movePinned, pinMoves, retitle, setImportance, refile, fileUnder, archiveMany, restoreMany, moveMany, fileItems, fileMany, archiveCourse, rearchive };
 }
 
+/** A layout from an earlier step, under the names its collections have now: a collection of `to` that no longer
+ *  exists by that name takes the name of the collection that holds most of its skills today, when that one is
+ *  not in `to` under its own name (it was renamed since). */
+export function renamed(to: SkillLayout, now: SkillLayout): SkillLayout {
+  const wanted = new Set(to.map((g) => g.collection));
+  const have = new Set(now.map((g) => g.collection));
+  return to.map((g) => {
+    if (!g.collection || have.has(g.collection)) return g;
+    const mine = new Set(g.skills);
+    const as = now.find((c) => c.collection && !wanted.has(c.collection) && c.skills.filter((id) => mine.has(id)).length * 2 > Math.max(c.skills.length, g.skills.length));
+    return as ? { ...g, collection: as.collection } : g;
+  });
+}
+
 export function skillActions(env: Lists) {
   const { ore } = env;
   /** Every skill, the archived ones in their collections too, so a layout written never loses one. */
@@ -253,14 +267,23 @@ export function skillActions(env: Lists) {
   const arrange = (message: string, layout: SkillLayout, kind: "info" | "quiet" = "info") => {
     const before = whole();
     // From the skills as they are now: one made or renamed since the step keeps its place and its name.
-    const show = (l: SkillLayout) =>
+    const show = (to: SkillLayout) =>
       env.setSkills((all) => {
+        const l = renamed(to, layoutOf(skillGroups(all)));
         const byId = new Map(all.map((s) => [s.id, s]));
         const placed = l.flatMap((g) => g.skills.flatMap((id) => (byId.has(id) ? [{ ...byId.get(id)!, collection: g.collection || undefined }] : [])));
         const ids = new Set(placed.map((s) => s.id));
         return [...placed, ...all.filter((s) => !ids.has(s.id))];
       });
-    return env.skillChange(valueChange({ message, kind, key: "sidebar layout", field: "sidebar layout", before, after: layout, show, write: (value) => ore("skills", "arrange", JSON.stringify(value)) }));
+    // Undo and Redo put a whole layout back, under the names its collections have now: one renamed since the step
+    // keeps its new name (an older move's Undo took a later rename back with it, real-use round 5).
+    let first = true;
+    const write = async (value: SkillLayout) => {
+      const now = first ? value : renamed(value, layoutOf(skillGroups((await ore<Skill[] | undefined>("skills")) ?? env.skills)));
+      first = false;
+      return ore("skills", "arrange", JSON.stringify(now));
+    };
+    return env.skillChange(valueChange({ message, kind, key: "sidebar layout", field: "sidebar layout", before, after: layout, show, write }));
   };
   /** Files a skill under another collection (or none), at the end of it. */
   const move = (s: Skill, collection: string) => {
