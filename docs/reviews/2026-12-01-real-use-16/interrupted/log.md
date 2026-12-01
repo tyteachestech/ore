@@ -1,0 +1,31 @@
+- Day 1 · 3 Review — reload mid-rating returned Home; two presses reopened the same revealed answer, with no rating yet.
+- Day 1 · Correction to preceding line: same QUESTION returned, but the revealed answer did NOT; another No idea press was needed.
+- Day 1 · 6 Read/apply — first Dig ended without questions or an explanation why. Read Dig.tsx and the saved Dig: this seed has only one Key point; at least two are required. Screen should say what happened.
+- Day 1 · 6 Apply — Forge returns to the correct try, but hides 112-character reflection behind I did it (1 extra press); draft intact.
+- Day 1 · 6 Tutor — sent question kept in Chats after reload (3 presses to find it); reply interrupted, Try again offered. Bridge-specific error on aborted fetch is harness-only.
+- Day 1 · 6 Dig — questions usable after 71084 ms (observer started after press).
+- Day 1 · 6 Dig — submitted first answer and unfinished second survived same-day reload; one Dig press required to see resume, no cue on skill.
+- Day 2 · 2 Open / Dig — same-day and next morning resume preserved question 2 and its exact unfinished answer (F1167 passed within 24 h).
+- Day 2 · 6 Notes — skill folds, repeated Example titles and closed-toggle rename survived reload, with second Example still closed.
+- Day 2 · 6 Add — import interrupted while Adding with an 8 s delayed response; reload lists exactly one complete source.
+- Day 2 · 6 Dig — at 27 h from creation, unfinished Dig opens a blank explanation; both first answer and second draft inaccessible despite successful resume this morning. First occurrence.
+- Day 2 · 3 Review — checked Fact returns as an unchecked draft after reload; words and confidence stay, but Check needed again. First typed-answer occurrence.
+- Day 3 · 6 Forge — repeat: mid-reflection reload returns to try but hides draft behind I did it (2/2).
+- Day 3 · 6 Notes — moving a closed toggle with Move block changes it to open immediately; fold remains lost on reload. First repeat under examination.
+- Day 3 · Correction: unique-title move kept its closed state. The earlier failure involved identical titles; isolating that case.
+- Day 3 · 6 Notes — confirmed 2/2 controlled duplicate-title moves: closed first Before a meeting becomes open when moved below its open namesake; unique-title control passed.
+- Day 3 · 6 Tutor — repeat reload opens New chat, so recovering the sent question costs Open tutor > Chats > title (3 presses, 2/2); question intact.
+- Day 3 · 6 Dig — second unfinished Dig opens blank after 26.5 h; typed at 23:10 yesterday, so latest answer is only 24h20 old. 2/2 expired resumes.
+- Day 4 · 3 Review — repeat on a different Fact: checked answer and confidence retained, but rating phase lost and Check required again, 2/2. No duplicate rating.
+- Day 4 · 6 Notes — failed write kept the exact new sentence across reload and retried successfully.
+- Day 1 · 3 Phone review — reload returns straight to the same exercise (Mac went Home), but revealed state resets; no rating recorded until I choose.
+- Day 1 · 6 Phone Forge — returned to correct try, but reflection hidden behind I did it; all words preserved.
+- Day 1 · 6 Phone Dig and note — unfinished explanation and mid-typing note survived same-day reload; Dig saved dated note once, no AI claimed.
+- Day 2 · 6 Phone notes — unique rename and duplicates survive reload; Move block down with duplicate title loses fold 2/2 using attached-keyboard shortcut.
+- Day 2 · 6 Phone Add — 5 s delayed web response interrupted by reload; Coming in resumed with Reading, then exactly one Rejoining learning source appeared.
+- Day 3 · 6 Phone Forge — second interrupted reflection intact but hidden, 2/2.
+- Day 4 · 3 Phone Review — both checked Facts return as unchecked drafts after interruption, 2/2. Final rating saved once each. Day 3 intentionally had no review.
+- Day 4 · 6 Phone AI boundary — no tutor control on Today, skill or reader; mid-reply tutor cannot be exercised in this phone build. Dig saves writing only.
+- Day 2 · 6 Dig — second real wait was 75,263 ms after the press returned, again showing only the mole with no visible long-wait guidance. Combined with Day 1, 2/2 waits over a minute.
+- Day 4 · Audit — all six human ratings saved once; due dates and stability replay match ts-fsrs. End counts match rating rows. Three-minute credits on Days 2/4 contain artificial clock jumps and are not observed study duration.
+- Day 4 · Cleanup — working contexts and pages closed. Initial noninteractive setup connection remains idle; sandbox denied process inspection and exact-script termination could not enumerate processes.
