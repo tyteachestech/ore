@@ -1,6 +1,6 @@
 import { more } from "./more";
 import { fold, rankScore, WORDS } from "./match";
-import { GraduationCap, X } from "./icons";
+import { Folder, GraduationCap, X } from "./icons";
 import { Command } from "cmdk";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { SkillIcon } from "./IconPicker";
@@ -42,6 +42,9 @@ type Props = {
   /** New skill… on the Mac: the sidebar's own name field opens at its top, so the palette guesses no
    *  collection for it. Left out on the phone, which names the skill here. */
   onNewSkill?: () => void;
+  /** A collection found by its name: go to it in the sidebar, or open its name there to rename (the Mac; a
+   *  collection has no page of its own, so the sidebar is where it is). */
+  onCollection?: (collection: string, rename: boolean) => void;
   onClose: () => void;
   /** Over Review (controls-08): leaves it as Esc does before an action runs, as if he had closed it first. */
   leave?: () => Promise<void> | undefined;
@@ -77,7 +80,7 @@ export const textHits = <H extends Pick<Hit, "item">>(hits: H[], listed: Pick<It
 
 /** ⌘K: recent sources, actions, skills, sources and courses by title, then sources whose text matches
  *  (`ore search`, SQLite FTS5) in their own group below. */
-export function Palette({ actions, recent, items, loading, skills, skill, onSkill, onSkillNote, onOpen, onAsk, onLink, sourceActions, onCreated, onNewSkill, onClose, leave }: Props) {
+export function Palette({ actions, recent, items, loading, skills, skill, onSkill, onSkillNote, onOpen, onAsk, onLink, sourceActions, onCreated, onNewSkill, onCollection, onClose, leave }: Props) {
   const [q, setQ] = useState("");
   const [page, setPage] = useState<Page | null>(null);
   const byRecent = useMemo(() => [...items].sort((a, b) => touched(b).localeCompare(touched(a))), [items]);
@@ -285,6 +288,11 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
           { value: "New collection…", label: "New collection…", keywords: ["section", "group", "folder", "create collection"], run: () => open({ kind: "collection" }) },
         ],
       ),
+      // Collections come up by name only: nothing to show before he types one (the sidebar lists them).
+      group("Collections", query && onCollection ? collections.flatMap((c): Row[] => [
+        { value: `collection ${c}`, keywords: [c], label: <><Folder size={16} className="palette-icon" aria-hidden="true" />{c}</>, extra: <span className="sub">collection</span>, run: () => onCollection(c, false) },
+        { value: `Rename collection ${c}`, keywords: [c, "rename"], label: <>Rename collection “{c}”…</>, run: () => onCollection(c, true) },
+      ]) : []),
       // Skill pages (D46): stats, skill note, questions and sources.
       group("Skills", [
         ...(skill ? [{ value: "All sources", label: "All sources", run: () => onSkill(null) }] : []),

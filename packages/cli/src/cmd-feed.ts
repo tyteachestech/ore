@@ -1,14 +1,14 @@
 import { readFileSync } from "node:fs";
-import { arrangeFeeds, closePost, unkeepPost, feedView, findFeed, followFeed, FeedSchema, importOpml, markLater, markRead, openLibrary, openPost, refreshFeeds, restoreFeed, setFeed, teachRunning, unfollowFeed, writeTeachLines } from "@ore/core";
-import { startTeach } from "./background.ts";
+import { arrangeFeeds, closePost, unkeepPost, feedView, findFeed, followFeed, FeedSchema, importOpml, keepPreview, markLater, markRead, openLibrary, openPost, refreshFeeds, restoreFeed, setFeed, teachRunning, unfollowFeed, writeTeachLines } from "@ore/core";
+import { startEnrich, startTeach } from "./background.ts";
 import type { Command } from "./types.ts";
 import { int, need, str, strs, table } from "./util.ts";
 
-const SUBS = ["find", "follow", "import", "unfollow", "restore", "arrange", "set", "read", "unread", "later", "open", "close", "unkeep", "teach"] as const;
+const SUBS = ["find", "follow", "import", "unfollow", "restore", "arrange", "set", "read", "unread", "later", "open", "close", "keep", "unkeep", "teach"] as const;
 
 export const feedCommands: Record<string, Command> = {
   feed: {
-    usage: `[--refresh] | find <url> | follow <url> [--skill s] | import <file.opml> [--skill s] | unfollow <feed> | restore '<feed json>' --at N | arrange '["<feed url>",…]' | set <feed> [--name n] [--skill s] [--mute word] | read|unread <post url>… | later [--undo] <post url>… | open <post url> | close <item> | unkeep <item> | teach   the Feed: posts of the last 14 days from the feeds he follows (--refresh fetches them first). A post opened is a preview, kept as a source only once he highlights or writes in it; close drops it otherwise. import follows every feed another reader's OPML export lists, under the names it gives them (RSSHub routes are read from the site's own feed, or skipped with why). later keeps a post in the Feed past the 14 days until he keeps it or takes it off (--undo). set --mute (repeat it; "" clears) leaves out that feed's posts whose title holds the word or phrase. teach asks the AI, in one call, for a line on what each unread post would teach him (a refresh on the Mac starts it in the background)`,
+    usage: `[--refresh] | find <url> | follow <url> [--skill s] | import <file.opml> [--skill s] | unfollow <feed> | restore '<feed json>' --at N | arrange '["<feed url>",…]' | set <feed> [--name n] [--skill s] [--mute word] | read|unread <post url>… | later [--undo] <post url>… | open <post url> | close <item> | keep <item> | unkeep <item> | teach   the Feed: posts of the last 14 days from the feeds he follows (--refresh fetches them first). A post opened is a preview, kept as a source once he highlights or writes in it, or by keep; close drops it otherwise. import follows every feed another reader's OPML export lists, under the names it gives them (RSSHub routes are read from the site's own feed, or skipped with why). later keeps a post in the Feed past the 14 days until he keeps it or takes it off (--undo). set --mute (repeat it; "" clears) leaves out that feed's posts whose title holds the word or phrase. teach asks the AI, in one call, for a line on what each unread post would teach him (a refresh on the Mac starts it in the background)`,
     options: { refresh: { type: "boolean" }, skill: { type: "string", multiple: true }, name: { type: "string" }, at: { type: "string" }, undo: { type: "boolean" }, mute: { type: "string", multiple: true }, run: { type: "string" } },
     async run([sub, ...args], f) {
       const lib = openLibrary();
@@ -63,6 +63,12 @@ export const feedCommands: Record<string, Command> = {
       if (sub === "close") {
         const r = await closePost(lib, need(args[0], "<item>"));
         return { data: { result: r }, text: r === "kept" ? "Kept as a source" : r === "dropped" ? "Nothing kept; not saved" : "Already a source" };
+      }
+      if (sub === "keep") {
+        // Keep as source on a post he is reading (D107 as amended): what a highlight or a note line does, asked for.
+        const kept = await keepPreview(lib, need(args[0], "<item>"));
+        if (kept) startEnrich(lib, args[0]!);
+        return { data: { kept }, text: kept ? "Kept as a source" : "Already a source" };
       }
       if (sub === "unkeep") {
         // The highlight that kept a post was cancelled (Esc on a fresh selection): an unsaved preview again.

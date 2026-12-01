@@ -489,7 +489,7 @@ function PlanField({ label, hint, value, draftKey, onSave }: { label: string; hi
 const day = (ts: string) => new Date(ts).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 
 /** One try's page: its plan (when, what, and what might get in the way), where it came from, and each time he used it. */
-export function TryPage({ skill, t, tries, onSub, onPassage }: { skill: Skill; t: Try; tries: Tries; onSub: (s: Sub) => void; onPassage: (t: Pick<Try, "item" | "id">) => void }) {
+export function TryPage({ skill, t, tries, onSub, onPassage, onReview }: { skill: Skill; t: Try; tries: Tries; onSub: (s: Sub) => void; onPassage: (t: Pick<Try, "item" | "id">) => void; /** A review of that source's exercises, the try's own among them. */ onReview: (item: string) => void }) {
   const [did, setDid] = useState(false);
   const mine = t.status === "done";
   // It became his while this page was open: the tool lands with a pop.
@@ -575,10 +575,12 @@ export function TryPage({ skill, t, tries, onSub, onPassage }: { skill: Skill; t
           {card && (
             <section className="forge-band" aria-label="Exercise">
               <h2>Exercise</h2>
-              <Hint text={card.state === "draft" ? "Drafted from how it went: review brings it in as new" : "From how it went: review brings it back"}>
-                <p className="try-round try-card" tabIndex={0}>
+              {/* Its question opens a review of its source, where it is answered: shown as words only, he clicked
+                  it and nothing opened (real-use round 14). */}
+              <Hint text={card.state === "draft" ? "Drafted from how it went. Review this source to answer it" : "From how it went. Review this source to answer it"}>
+                <button className="try-round try-card" onClick={() => onReview(t.item)}>
                   <span>{card.question}</span>
-                </p>
+                </button>
               </Hint>
             </section>
           )}

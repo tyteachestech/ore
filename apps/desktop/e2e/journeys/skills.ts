@@ -1,5 +1,8 @@
 import { type Page } from "playwright";
-import { AGENTS, answered, awayAndBack, BRIDGE, failNext, hold, isHeld, journey, loaded, openSource, ore, oreCalls, release, reveal, type Rigged, searchPick, select, settled, startReview, TESTING, type TryRec, until } from "../harness";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { openLibrary, writeNewCard } from "../../../../packages/core/src/index";
+import { AGENTS, answered, awayAndBack, BRIDGE, failNext, hold, isHeld, journey, LIB, loaded, openSource, ore, oreCalls, release, reveal, type Rigged, searchPick, select, settled, startReview, TESTING, type TryRec, until } from "../harness";
 
 journey("skill page: To read's and Questions' heads line up, caret over caret and icon over icon", async (page) => {
   await page.getByRole("button", { name: /^Learning/ }).first().click();
@@ -337,6 +340,23 @@ journey("forge: a use written up keeps its moment, the mole says one line under 
   } finally {
     await page.locator(".sidebar .side-item").first().click().catch(() => {}); // off the try's page before it goes
     await ore("annotate", id, "--status", "deleted");
+  }
+});
+
+journey("try it: the exercise made from a try opens a review of its source, where it is answered (real-use round 14)", async (page) => {
+  const PLAN = "Quiz myself before each edit session";
+  const t = ((await ore("tries")) as { id: string; item: string; note?: string }[]).find((x) => x.note === PLAN)!;
+  const made = writeNewCard(openLibrary(LIB), { kind: "card", item: t.item, skills: ["learning"], topics: [], content_type: "fact", question: "What did quizzing before an edit session change?", answer: "It got faster each time.", rubric: [], annotation: t.id });
+  try {
+    await page.reload();
+    await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+    await page.getByRole("button", { name: "Forge" }).click();
+    await page.locator(".forge-open").filter({ hasText: PLAN }).click();
+    await page.getByRole("button", { name: "What did quizzing before an edit session change?" }).click();
+    await page.locator(".review-q").waitFor();
+    await page.keyboard.press("Escape");
+  } finally {
+    await ore("card", "retire", made.meta.id);
   }
 });
 
@@ -694,6 +714,58 @@ journey("dig: Esc during the mole's questions keeps the answer he sent and the o
     // The mock's mole answers from a file, so the library is not what to read here: the call that leaves is
     // (`digAnswer` keeping them is the core's test).
     await until("both answers go to the library as he leaves", async () => calls.calls.some((c) => c[0] === "dig" && c.some((a) => a.includes("The hard one, the effort is what builds it.")) && c.some((a) => a.includes("Spread it over the week."))));
+  } finally {
+    const last = ((await ore("dig", "learning")) as { last: { id: string } | null }).last;
+    if (last) await ore("dig", "learning", "--drop", last.id);
+    await ore("skills", "set", "learning", "--goal", "");
+    await ore("notes", "--skill", "learning", "--set", note);
+    for (const m of marks) await ore("annotate", m.id, "--status", "deleted").catch(() => {});
+  }
+});
+
+journey("dig: the app opened again during the mole's questions comes back to the question he was on, his sent answer and the one he was typing kept (F1167)", async (page) => {
+  const GOAL = "Explain how to study to a new teacher, from memory";
+  const src = ((await ore("ls", "--skill", "learning")) as { id: string; title: string }[]).find((i) => i.title.startsWith("The Testing Effect"))!;
+  const note = ((await ore("notes", "--skill", "learning")) as { text: string }).text;
+  const marks: { id: string }[] = [];
+  for (const exact of ["Effortful retrieval, the kind that feels a little hard, produces larger gains than easy retrieval.", "The advantage only appears after a delay"]) marks.push((await ore("highlight", src.id, "--exact", exact, "--intent", "card")) as { id: string });
+  await ore("skills", "set", "learning", "--goal", GOAL);
+  const calls = oreCalls(page);
+  try {
+    await page.reload();
+    await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+    await page.getByRole("button", { name: "Dig", exact: true }).click();
+    const dig = page.getByRole("dialog", { name: GOAL });
+    await dig.getByLabel("What you remember").fill("Quiz yourself instead of rereading.");
+    await page.keyboard.press("Meta+Enter");
+    await dig.getByText("Which quiz does more for you").waitFor();
+    await until("the keys are in the answer", () => page.evaluate(() => document.activeElement?.getAttribute("aria-label") === "Your answer"));
+    await page.keyboard.type("The hard one, the effort is what builds it.");
+    await page.keyboard.press("Meta+Enter");
+    await dig.getByText("all your quizzing in one evening").waitFor();
+    await until("the keys are in the next answer", () => page.evaluate(() => document.activeElement?.getAttribute("aria-label") === "Your answer"));
+    await page.keyboard.type("Spread it over the week.");
+    await page.waitForTimeout(300);
+    // The mock's mole answers from a file and writes nothing, under an id of its own: its questions are put in the
+    // library's dig, and his kept answers under that dig's id, as the real mole leaves them.
+    const real = ((await ore("dig", "learning")) as { last: { id: string } }).last.id;
+    const file = join(LIB, "skills", "learning", "digs.json");
+    const digs = JSON.parse(readFileSync(file, "utf8")) as { asks?: unknown }[];
+    digs.at(-1)!.asks = (JSON.parse(readFileSync(join(import.meta.dir, "..", "ai", "dig.ask.json"), "utf8")) as { asks: unknown }).asks;
+    writeFileSync(file, JSON.stringify(digs, null, 2));
+    await page.evaluate((id) => {
+      const rows = JSON.parse(localStorage.getItem("ore.dig-asks")!) as [string, { v: { dig: string } }][];
+      for (const [, r] of rows) r.v.dig = id;
+      localStorage.setItem("ore.dig-asks", JSON.stringify(rows));
+    }, real);
+    // The app quits (a restart, a crash): no Esc, no Close.
+    await page.reload();
+    await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
+    await page.getByRole("button", { name: "Dig", exact: true }).click();
+    await dig.getByText("all your quizzing in one evening").waitFor().catch(() => { throw new Error("the Dig opened blank: the question he was on is gone"); });
+    if ((await dig.getByLabel("Your answer").inputValue()) !== "Spread it over the week.") throw new Error("the answer he was typing is gone");
+    await dig.getByRole("button", { name: /^Answer/ }).click();
+    await until("both answers go to the library", async () => calls.calls.some((c) => c[0] === "dig" && c.some((a) => a.includes("The hard one, the effort is what builds it.")) && c.some((a) => a.includes("Spread it over the week."))));
   } finally {
     const last = ((await ore("dig", "learning")) as { last: { id: string } | null }).last;
     if (last) await ore("dig", "learning", "--drop", last.id);

@@ -38,6 +38,7 @@ items/<yyyy>/<slug>-<id>/
   images/                      images in the source note, linked by relative path
   diagrams/<name>.excalidraw   his drawings in the source note (Excalidraw's JSON format), linked as ![Diagram](diagrams/<name>.excalidraw); write only through `ore diagram`
 skills/<id>/notes.md           skill note: Tyler's own Markdown about one skill, across sources (absent until he writes)
+skills/<id>/.skill             the skill's id, so the folder is found after a rename; leave it
 cards/<id>.md                  one review item per file; kind card (Q --- A) or prompt (Q --- model answer + ## Rubric)
 cards/<id>.variants.jsonl      remixed versions of that card, append-only; write only through `ore`
 reviews/<yyyy>-<mm>[.<device>].jsonl   append-only review log, one file per device; the source of truth for scheduling

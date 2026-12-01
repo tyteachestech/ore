@@ -33,6 +33,12 @@ export const useDigAsked = () =>
 /** What he was writing, by skill: kept through a closed panel and an app opened again, as every draft is
  *  (a Dig left on day one was empty on day two, real-use round 7). */
 const drafts = kept<string>("ore.dig-drafts", 30 * 24 * 3600_000);
+/** The mole's questions he was partway through, by skill: the answers he sent and the one in the field. They go to
+ *  the mole only after the last one, so an app that quit meanwhile lost them all (real-use round 15). */
+const asking = kept<{ dig: string; answers: string[]; answer: string }>("ore.dig-asks", 30 * 24 * 3600_000);
+/** Digs he closed here: one is still being ended in the library for a moment (the mole reads his answers), and
+ *  opening the Dig again meanwhile must not bring it back at its questions. */
+const closed = new Set<string>();
 const STATE = { own: "Came on its own", nudge: "Came with a nudge", missed: "Didn’t come" } as const;
 
 /** The Dig (D325): the skill's goal done from memory over the blurred page; then the mole asks one
@@ -54,11 +60,33 @@ export function DigPopup({ skill, blocked, append, notify, onPassage, onClose }:
   // Closing gives the keys back to what opened it; opened from a finished session, to the goal's Dig button.
   useFocusWhileMounted(panel, () => document.querySelector<HTMLElement>(".skill-goal-row .pill-btn"), true, false);
   const step = !dig ? "write" : dig.done_at ? "map" : dig.asks ? "ask" : "read";
-  useEffect(() => field.current?.focus(), [step, answers.length]);
 
   // Closed while a step was still on its way: nothing more is asked of the mole or of him.
   const gone = useRef(false);
   useEffect(() => ((gone.current = false), () => void (gone.current = true)), []);
+  // A dig the app quit in the middle of (begun in the last day, never ended) opens where he was, not blank.
+  const [looked, setLooked] = useState(PHONE);
+  useEffect(() => field.current?.focus(), [step, answers.length, looked]);
+  useEffect(() => {
+    if (PHONE) return;
+    void ore<{ last: Dig | null }>("dig", skill.id).then(({ last }) => {
+      if (gone.current || !last || last.done_at || closed.has(last.id) || Date.now() - new Date(last.at).getTime() > 86_400_000) return;
+      const was = asking.get(skill.id);
+      const mine = was?.dig === last.id ? was : undefined;
+      kept.current = last;
+      setDig(last);
+      if (!last.asks) return mole(() => ore<Dig | null>("dig", skill.id, "--ask"));
+      const all = (mine?.answers ?? []).slice(0, last.asks.length);
+      setAnswers(all);
+      setAnswer(mine?.answer ?? "");
+      // Every answer was given and the app quit as they left: they go again.
+      if (last.asks.length && all.length === last.asks.length) send(all);
+    }, () => {}).finally(() => gone.current || setLooked(true));
+  }, []);
+  useEffect(() => {
+    if (dig && !dig.done_at && dig.asks) asking.set(skill.id, { dig: dig.id, answers, answer });
+    else if (dig?.done_at) asking.delete(skill.id);
+  }, [dig, answers, answer]);
   /** One call to the mole; a null answer (he is not there) is a failure like any other. */
   const mole = (run: () => Promise<Dig | null>) => {
     const go = async () => {
@@ -106,7 +134,9 @@ export function DigPopup({ skill, blocked, append, notify, onPassage, onClose }:
     const all = [...answers, a.trim()];
     setAnswers(all);
     setAnswer("");
-    if (all.length < dig!.asks!.length) return;
+    if (all.length >= dig!.asks!.length) send(all);
+  };
+  const send = (all: string[]) => {
     sent.current = true;
     mole(() => (all.some(Boolean) ? ore<Dig | null>("dig", skill.id, ...all.map((x) => opt("answer", x))) : ore<Dig>("dig", skill.id, "--done")));
   };
@@ -120,11 +150,13 @@ export function DigPopup({ skill, blocked, append, notify, onPassage, onClose }:
     const d = kept.current;
     if (!d) return;
     kept.current = null;
+    closed.add(d.id);
+    asking.delete(skill.id);
     // What he answered goes with it, the one he was still typing too: Esc during the questions lost an answer already
     // sent, and the mole reads them after he has gone (real-use round 14). All sent already: that read is on its way.
     const all = said.current.map((x) => x.trim());
     const ended = () => ore("dig", skill.id, "--done").catch(() => {});
-    const tell = () => notify("Dig kept, in your note under today’s date", "quiet", () => ore("dig", skill.id, opt("drop", d.id)));
+    const tell = () => notify("Dig kept. What you explained is in your note under today’s date", "quiet", () => ore("dig", skill.id, opt("drop", d.id)));
     if (d.done_at || done.current) return tell();
     // The mole's read of his answers can take a quarter of a minute: the word that it is kept does not wait for it.
     if (all.some(Boolean) && !sent.current) return void ore("dig", skill.id, ...all.map((x) => opt("answer", x))).catch(ended), tell();
@@ -166,7 +198,7 @@ export function DigPopup({ skill, blocked, append, notify, onPassage, onClose }:
             </Hint>
           </header>
           <h2 id="dig-title">{skill.goal}</h2>
-          {step === "write" && (
+          {step === "write" && looked && (
             <>
               <Grow ref={field} className="field" aria-label="What you remember" value={text} onChange={(e) => setText(e.target.value)} readOnly={!!busy} spellCheck />
               <div className="skill-recall-foot">

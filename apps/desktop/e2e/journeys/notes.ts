@@ -133,6 +133,28 @@ journey("note: a toggle he closed is still closed after a reload, and open again
   await toggle.locator("p", { hasText: "Plan first" }).waitFor();
 });
 
+journey("skill note: a toggle he closed is still closed after a reload, and of two with one title the one he closed (F1170)", async (page) => {
+  const was = ((await ore("notes", "--skill", "teaching")) as { text: string }).text;
+  await ore("notes", "--skill", "teaching", "--set", "<details><summary>Example</summary>\n\nExplain spacing to a colleague.\n\n</details>\n\n<details><summary>Example</summary>\n\nRebuild an agent from memory.\n\n</details>\n");
+  const open = async () => {
+    await page.reload();
+    await page.locator(".sidebar .side-item", { hasText: "Teaching" }).first().click();
+    await page.locator(".skill-note .note-editor .toggle").nth(1).waitFor();
+    await page.waitForTimeout(300);
+  };
+  const closed = () => page.locator(".skill-note .note-editor .toggle").evaluateAll((ts) => ts.map((t) => t.classList.contains("closed")));
+  try {
+    await open();
+    await page.locator(".skill-note .note-editor .toggle").nth(1).locator(".toggle-caret").click();
+    await until("the second closes", async () => (await closed()).join() === "false,true");
+    await open();
+    await until("the second is the closed one after a reload", async () => (await closed()).join() === "false,true").catch(async () => { throw new Error(`after a reload the toggles are closed: ${(await closed()).join()} (want false,true)`); });
+  } finally {
+    await ore("notes", "--skill", "teaching", "--set", was);
+    await page.evaluate(() => localStorage.removeItem("ore.note-folds"));
+  }
+});
+
 journey("note shortcuts as in Notion: # in a numbered item makes a heading; Markdown pasted into the note comes in as blocks and adds no source", async (page) => {
   const html = () => page.locator(".note-editor .ProseMirror").innerHTML();
   await openSource(page, AGENTS);

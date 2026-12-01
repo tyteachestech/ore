@@ -433,6 +433,15 @@ journey("tables: a heading's button covers its column, a click or Enter shows a 
     await page.getByRole("menuitem", { name: "Show", exact: true }).waitFor();
     if (await page.getByRole("menuitem", { name: "Make an exercise of this cell" }).count()) throw new Error("the row's own name offers an exercise");
     await page.keyboard.press("Escape");
+    // A cell he has not covered offers the exercise too, with no words selected (real-use round 3: he had to
+    // find out that covering the column comes first).
+    const open = table.locator("tbody tr").first().locator("td").nth(1);
+    await open.click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Make an exercise of this cell" }).click();
+    await page.locator(".toast", { hasText: "Exercise made" }).waitFor();
+    await until("the open cell's exercise asks it", async () => (await cards()).some((c) => c.question === "Temperature · What it changes?"));
+    await page.locator(".toast", { hasText: "Exercise made" }).getByRole("button", { name: "Undo" }).click();
+    await until("Undo retires it", async () => (await cards()).length === 0);
   } finally {
     await ore("archive", made.id).catch(() => {});
   }

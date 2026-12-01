@@ -19,7 +19,7 @@ const ACTIVE_CAP_MS = 3 * 60_000;
 
 /** The session receipt, and today before and after it (for the ring and level-ups). `dig`: a skill ready to be
  *  explained whole (D325), offered once on the end screen; null when none. */
-export type End = { session: SessionEnd; today: Today; before: Today | null; dig?: { skill: string; goal: string } | null };
+export type End = { session: SessionEnd; today: Today; before: Today | null; dig?: { skill: string; goal: string } | null; /** It crossed midnight: the ring's minutes are the new day's alone, and say so. */ turned?: boolean };
 
 /** A rating as he gave it: the exercise, his answer and how sure he was, and the AI's grade if it gave one (D21). */
 export type Answer = {
@@ -339,7 +339,10 @@ export class ReviewSession<S> {
   /** Past midnight the day's minutes start again: `t` is the new day's Today, read as if just before this session,
    *  with `add` ms of this session already in it (F184, F365). A skill's level is no day's, so
    *  the session's level-ups still count from where it started. */
+  /** The session has crossed midnight. */
+  private turned = false;
   private newDay(t: Today, add: number) {
+    this.turned = true;
     this.turnedMs = 0;
     this.before = { ...t, skills: this.before?.skills ?? t.skills, active_ms: t.active_ms - add, met: t.active_ms - add >= t.goal_ms };
     this.beforeDay = localDay();
@@ -524,7 +527,7 @@ export class ReviewSession<S> {
       rememberToday(today);
       // Left after midnight: the ring is the new day's, which this session added only what it rated since to.
       if (this.dayTurned()) this.newDay(today, Math.min(this.turnedMs, today.active_ms));
-      this.end = { session: receipt, today, before: this.before, dig: await dig };
+      this.end = { session: receipt, today, before: this.before, dig: await dig, turned: this.turned };
       this.changed();
     } catch (e) {
       // The end itself wasn't written: his ratings and minutes are, and Try again ends this same session, so it

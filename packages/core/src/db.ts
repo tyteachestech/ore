@@ -1,5 +1,5 @@
 import { tryWithLock } from "./lock.ts";
-import { skillDir } from "./skill-path.ts";
+import { skillFolders } from "./skill-path.ts";
 import { Database } from "bun:sqlite";
 import { existsSync, mkdirSync, readFileSync, statSync, unlinkSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
@@ -96,7 +96,7 @@ function scan(lib: Library, dirs: Map<string, string>): FileStat[] {
   }
   // A removed skill's notes stay on disk for recovery, but out of search: they can't be opened.
   const skills = new Set(loadSkills(lib).skills.map((s) => s.id));
-  for (const s of subdirs(paths.skillNotes(lib)).filter((s) => skills.has(s))) addNote(join(skillDir(lib, s), "notes.md"), "skill-notes");
+  for (const f of skillFolders(lib).filter((f) => skills.has(f.id))) addNote(join(f.dir, "notes.md"), "skill-notes");
   for (const f of ls(paths.cards(lib))) if (/^[0-9A-HJKMNP-TV-Z]{26}\.md$/.test(f)) add(join(paths.cards(lib), f), "card");
   for (const f of ls(paths.topics(lib))) if (f.endsWith(".md")) add(join(paths.topics(lib), f), "topic");
   for (const f of ls(paths.reviews(lib))) if (f.endsWith(".jsonl")) add(join(paths.reviews(lib), f), "review");
