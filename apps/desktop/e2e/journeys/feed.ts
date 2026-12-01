@@ -292,7 +292,7 @@ journey("feed: Delete on a fresh selection in a post leaves it not saved, and le
   }
 });
 
-journey("feed: the highlight that kept a post, closed with Esc, opened again and removed, leaves the post not saved (F-new-feed-unkeep)", async (page) => {
+journey("feed: the highlight that kept a post, closed with Esc, opened again and removed, leaves the post not saved (F1168)", async (page) => {
   const feed = noteFeed();
   try {
     await ore("feed", "follow", feed.url);

@@ -133,7 +133,7 @@ journey("note: a toggle he closed is still closed after a reload, and open again
   await toggle.locator("p", { hasText: "Plan first" }).waitFor();
 });
 
-journey("skill note: a toggle he closed is still closed after a reload, and of two with one title the one he closed (F-new-skill-folds)", async (page) => {
+journey("skill note: a toggle he closed is still closed after a reload, and of two with one title the one he closed (F1170)", async (page) => {
   const was = ((await ore("notes", "--skill", "teaching")) as { text: string }).text;
   await ore("notes", "--skill", "teaching", "--set", "<details><summary>Example</summary>\n\nExplain spacing to a colleague.\n\n</details>\n\n<details><summary>Example</summary>\n\nRebuild an agent from memory.\n\n</details>\n");
   const open = async () => {

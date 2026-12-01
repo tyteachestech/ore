@@ -723,7 +723,7 @@ journey("dig: Esc during the mole's questions keeps the answer he sent and the o
   }
 });
 
-journey("dig: the app opened again during the mole's questions comes back to the question he was on, his sent answer and the one he was typing kept (F-new-dig-reload)", async (page) => {
+journey("dig: the app opened again during the mole's questions comes back to the question he was on, his sent answer and the one he was typing kept (F1167)", async (page) => {
   const GOAL = "Explain how to study to a new teacher, from memory";
   const src = ((await ore("ls", "--skill", "learning")) as { id: string; title: string }[]).find((i) => i.title.startsWith("The Testing Effect"))!;
   const note = ((await ore("notes", "--skill", "learning")) as { text: string }).text;

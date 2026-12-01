@@ -1495,7 +1495,7 @@ journey("phone: Finish holds the questions it has no key points for: the recall 
   await page.locator(".mynotes").filter({ hasText: "Testing yourself beats rereading" }).waitFor({ timeout: 5000 });
 }, "phone");
 
-journey("phone: words selected inside a highlight he already made open that highlight, its note there, instead of a second one (F-new-phone-inside)", async (page) => {
+journey("phone: words selected inside a highlight he already made open that highlight, its note there, instead of a second one (F1169)", async (page) => {
   await phoneSource(page, TESTING);
   // The system's selection, as a long press and its handles leave it.
   const pick = (phrase: string) => page.evaluate((phrase) => {
