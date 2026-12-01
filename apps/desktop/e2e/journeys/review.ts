@@ -216,6 +216,25 @@ journey("retiring an exercise in Review updates the strength of the skill page l
   await page.keyboard.press("Escape");
 });
 
+journey("a rating in Review updates the strength of the skill page left open under it once he leaves Review (real-use round 7)", async (page) => {
+  await page.getByRole("button", { name: /^Learning/ }).first().click();
+  await page.locator(".hero-strength").waitFor();
+  const app = oreCalls(page);
+  try {
+    await startReview(page, /Learning/, true);
+    await reveal(page);
+    await page.getByRole("button", { name: "Good", exact: true }).click();
+    await until("the rating is saved", async () => app.rated.length === 1);
+    const from = app.calls.length;
+    await page.keyboard.press("Escape");
+    await page.locator(".review-foot").getByRole("button", { name: "Done" }).click({ timeout: 3000 }).catch(() => {});
+    await page.locator(".review").waitFor({ state: "detached" });
+    await until("the skill page reads its strength again", async () => app.calls.slice(from).some((c) => c[0] === "stats" && c.includes("--skill=learning")));
+  } finally {
+    await app.undoAll();
+  }
+});
+
 journey("Review: Esc gives focus back to Start review when it started there, and from ⌘R with nothing focused to Home's own place", async (page) => {
   const go = page.getByRole("button", { name: "Start review" });
   const pick = page.getByRole("dialog", { name: "What to review" });

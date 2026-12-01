@@ -10,7 +10,7 @@ import { ore, opt, PHONE, type Skill } from "./ore";
 import { SkillChip } from "./Skills";
 import { passageText } from "./text";
 import { Trap } from "./Trap";
-import { errorText, useFocusWhileMounted, type Notify } from "./util";
+import { errorText, kept, useFocusWhileMounted, type Notify } from "./util";
 
 type Idea = { id: string; item: string; source: string; text: string; state?: "own" | "nudge" | "missed" };
 export type Dig = { id: string; at: string; goal: string; text: string; ideas: Idea[]; asks?: { idea: string; q: string; answer?: string }[]; done_at?: string };
@@ -30,7 +30,9 @@ export const useDigAsked = () =>
     () => asked,
   );
 
-const drafts = new Map<string, string>();
+/** What he was writing, by skill: kept through a closed panel and an app opened again, as every draft is
+ *  (a Dig left on day one was empty on day two, real-use round 7). */
+const drafts = kept<string>("ore.dig-drafts", 30 * 24 * 3600_000);
 const STATE = { own: "Came on its own", nudge: "Came with a nudge", missed: "Didn’t come" } as const;
 
 /** The Dig (D325): the skill's goal done from memory over the blurred page; then the mole asks one

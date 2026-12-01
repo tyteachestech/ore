@@ -65,7 +65,7 @@ import { importanceActions, LEVELS, sourceImportanceActions } from "./importance
 import { CHIP_LOOKS, chipLook, DeleteSkill, setChipLook, SkillChips, SkillEditor, skillMade, SkillPicker } from "./Skills";
 import type { Sub } from "./Forge";
 import { addArgs, dropPoint, entries, entryName, FILE_TYPES, fileKind, isFeedList, manyAdded, noteImage, pastedHtml, withHtml, type Entry, type FileKind } from "./paste";
-import { count, errorText, focusQuietly, keepScroll, keptScrolls, load, save, usable, wakeScreens, useNarrow } from "./util";
+import { count, errorText, focusQuietly, keepScroll, keptScrolls, load, save, usable, wakeOpenScreens, wakeScreens, useNarrow } from "./util";
 import { questionText } from "./Questions";
 import { byline, DETAILS, loadDetails, saveDetails, siteOf, type Detail } from "./details";
 import { bigger, DEFAULT_SIZE, FONTS, PAGES, setFont, setPage, setSize, setSpacing, setWidth, smaller, SPACINGS, useReading, WIDTHS } from "./reading";
@@ -755,8 +755,9 @@ export function App() {
       setReviewing(null);
       openSource(payload.item, payload.at ?? undefined);
     });
-    const closed = listen("quiz-closed", () => setHomeTick((n) => n + 1));
-    const changed = listen("ratings-changed", () => setHomeTick((n) => n + 1));
+    // The quick quiz is its own window over this one, so a rating there shows here at once.
+    const closed = listen("quiz-closed", () => (setHomeTick((n) => n + 1), wakeOpenScreens()));
+    const changed = listen("ratings-changed", () => (setHomeTick((n) => n + 1), wakeOpenScreens()));
     return () => {
       for (const p of [opened, closed, changed]) void p.then((un) => un());
     };
@@ -928,6 +929,15 @@ export function App() {
     },
     [refresh],
   );
+
+  // Review closed, by any way out: the screens left open under it read again. A rating changes a skill's gems and
+  // depth, and its page showed the old ones until he left it and came back (real-use round 7). Once, as it closes,
+  // not on every rating: nothing under Review is seen while it is up.
+  const wasReviewing = useRef(false);
+  useEffect(() => {
+    if (wasReviewing.current && !reviewing) wakeOpenScreens();
+    wasReviewing.current = !!reviewing;
+  }, [reviewing]);
 
   // Leaving the source he opened from a card (Esc, the Back pill, a link) goes back to Review, on that card.
   useEffect(() => {
@@ -1630,6 +1640,9 @@ export function App() {
   /** A skill's actions: the sidebar's right-click and ⋯. */
   const skillMenu = (s: Skill): MenuAction[] => [
     { id: "open", label: "Open", run: () => openSkill(s.id) },
+    // That skill alone, with no "What to review" (D59; the iPhone's menu has it, D228): from a skill, ⌘R asked
+    // about every skill and he had to untick the rest (real-use round 7).
+    ...(s.archived ? [] : [{ id: "review", label: "Review this skill", run: () => startReview([s.id]) }]),
     // One dialog holds the name, icon, color and collection, so one item opens it, name ready to type.
     { id: "edit", label: "Edit skill…", divider: true, run: () => editSkill(s.id, true) },
     ...(collections.some((c) => c !== s.collection) || s.collection
@@ -1839,6 +1852,7 @@ export function App() {
     ...(archived.length ? [{ id: "go-archived", label: "Go to Archived", run: () => go("archived") }] : []),
     ...(skill
       ? [
+          ...(skillOf(skill).archived ? [] : [{ id: "review-skill", label: `Review ${skillOf(skill).name}`, keywords: ["quiz", "practice", "exercises"], run: () => startReview([skill]) }]),
           { id: "edit-skill", label: `Edit skill ${skillOf(skill).name}…`, keywords: ["rename", "icon", "color", "collection"], run: () => editSkill(skill, true) },
           // "Move to" from the sidebar's ⋯, one entry per collection.
           ...(skillMenu(skillOf(skill)).find((a) => a.id === "move")?.sub ?? []).map((b) => ({
