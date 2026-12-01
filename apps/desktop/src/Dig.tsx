@@ -70,9 +70,12 @@ export function DigPopup({ skill, blocked, append, notify, onPassage, onClose }:
   useEffect(() => {
     if (PHONE) return;
     void ore<{ last: Dig | null }>("dig", skill.id).then(({ last }) => {
-      if (gone.current || !last || last.done_at || closed.has(last.id) || Date.now() - new Date(last.at).getTime() > 86_400_000) return;
+      if (gone.current || !last || last.done_at || closed.has(last.id)) return;
       const was = asking.get(skill.id);
       const mine = was?.dig === last.id ? was : undefined;
+      // An old one comes back only while answers of his are kept for it: after a day away they were out of reach,
+      // and the next Dig wrote over them (real-use round 16).
+      if (!mine && Date.now() - new Date(last.at).getTime() > 86_400_000) return;
       kept.current = last;
       setDig(last);
       if (!last.asks) return mole(() => ore<Dig | null>("dig", skill.id, "--ask"));
@@ -212,8 +215,10 @@ export function DigPopup({ skill, blocked, append, notify, onPassage, onClose }:
             </>
           )}
           {busy === "read" && (
-            <p className="dig-mole" role="status" aria-label="The mole is reading">
+            <p className="dig-mole" role="status">
               <Mole bare size={32} mood="thinking" />
+              {/* A minute or more with a real mole: what he is waiting for, in words (real-use round 16). */}
+              <span>{answers.length ? "The mole is reading your answers…" : "The mole is reading what you wrote…"}</span>
             </p>
           )}
           {failed && (

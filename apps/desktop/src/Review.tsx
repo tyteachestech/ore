@@ -79,8 +79,8 @@ const drafts = kept<AnswerDraft>("ore.review-drafts", ANSWER_RETENTION_MS);
 type EditText = { question: string; answer: string; points: string };
 /** An exercise edit not saved yet (typed, or its save failed), by exercise: the editor opens on it again, even
  *  after Ore reopens. `was` is the saved text it was typed over; saved text that has changed since wins. */
-const editDrafts = kept<EditText & { was: EditText }>("ore.exercise-edit-drafts", ANSWER_RETENTION_MS);
-const sameText = (a: EditText, b: EditText) => a.question === b.question && a.answer === b.answer && a.points === b.points;
+export const editDrafts = kept<EditText & { was: EditText }>("ore.exercise-edit-drafts", ANSWER_RETENTION_MS);
+export const sameText = (a: EditText, b: EditText) => a.question === b.question && a.answer === b.answer && a.points === b.points;
 /** A draft belongs to the exact question he saw, including its remixed version (D66). */
 const askedOf = (c: CardFull) => `${c.variant ?? ""}\n${c.question}`;
 

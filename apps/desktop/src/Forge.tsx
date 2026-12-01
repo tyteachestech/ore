@@ -490,8 +490,9 @@ const day = (ts: string) => new Date(ts).toLocaleDateString(undefined, { month: 
 
 /** One try's page: its plan (when, what, and what might get in the way), where it came from, and each time he used it. */
 export function TryPage({ skill, t, tries, onSub, onPassage, onReview }: { skill: Skill; t: Try; tries: Tries; onSub: (s: Sub) => void; onPassage: (t: Pick<Try, "item" | "id">) => void; /** A review of that source's exercises, the try's own among them. */ onReview: (item: string) => void }) {
-  const [did, setDid] = useState(false);
   const mine = t.status === "done";
+  // A write-up he left half-written opens with the page: behind "I did it" it looked lost (real-use round 16).
+  const [did, setDid] = useState(() => !mine && !!drafts.get(t.id)?.trim());
   // It became his while this page was open: the tool lands with a pop.
   const was = useRef(mine);
   const forged = mine && !was.current;

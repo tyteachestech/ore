@@ -1,38 +1,43 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { change } from "./change";
-import { escTaken } from "./Hint";
+import { escTaken, Hint } from "./Hint";
 import { is } from "./keys";
 import { WithMenu, type MenuAction } from "./Menu";
 import { ore, opt, type CardFull } from "./ore";
-import { EditCard } from "./Review";
+import { X } from "./icons";
+import { EditCard, editDrafts, sameText } from "./Review";
 import { onBackdrop, Trap } from "./Trap";
 import { errorText, useFocusWhileMounted, useLibraryChanges, type Notify } from "./util";
 
-type Card = Pick<CardFull, "id" | "state" | "kind" | "question" | "answer" | "rubric">;
+type Card = Pick<CardFull, "id" | "state" | "kind" | "question" | "answer" | "rubric" | "item">;
 type Text = { question: string; answer: string; points: string };
 const textOf = (c: Card): Text => ({ question: c.question, answer: c.answer, points: c.rubric.join("\n") });
 
 /** The exercises of one source or skill, to reword or retire outside a review (Tyler, 2026-12-01: a few clicks
  *  away, never in his face): opened from that source's or skill's menu, never shown on its page. A row opens
  *  Review's own editor; its right-click retires it. Every step is on the history. */
-export function Exercises({ of, notify, onClose }: { of: { item: string } | { skill: string }; notify: Notify; onClose: () => void }) {
+export function Exercises({ of, sourceOf, notify, onClose }: { of: { item: string } | { skill: string }; sourceOf?: (item: string) => string | undefined; notify: Notify; onClose: () => void }) {
   const [cards, setCards] = useState<Card[] | null>(null);
   const [error, setError] = useState("");
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState<Text>({ question: "", answer: "", points: "" });
   const [busy, setBusy] = useState(false);
+  const [slow, setSlow] = useState(false);
+  const [again, setAgain] = useState(0);
   const panel = useRef<HTMLDivElement>(null);
   useFocusWhileMounted(panel);
   const changes = useLibraryChanges();
   const key = "item" in of ? `--item=${of.item}` : `--skill=${of.skill}`;
   useEffect(() => {
     let live = true;
+    // A read that takes a moment says so: an empty sheet looked broken (real-use round 16).
+    const wait = setTimeout(() => live && setSlow(true), 400);
     ore<Card[]>("cards", key).then(
       (all) => live && (setError(""), setCards(all.filter((c) => c.state !== "retired"))),
       (e) => live && setError(errorText(e)),
-    );
-    return () => void (live = false);
-  }, [key, changes]);
+    ).finally(() => (clearTimeout(wait), live && setSlow(false)));
+    return () => void ((live = false), clearTimeout(wait));
+  }, [key, changes, again]);
 
   const put = (id: string, t: Text) => setCards((cs) => cs && cs.map((c) => (c.id === id ? { ...c, question: t.question, answer: t.answer, rubric: t.points.split("\n").map((p) => p.trim()).filter(Boolean) } : c)));
   const points = (t: Text) => t.points.split("\n").map((p) => p.trim()).filter(Boolean);
@@ -54,7 +59,7 @@ export function Exercises({ of, notify, onClose }: { of: { item: string } | { sk
     };
     const saved = await change(notify, { message: "Exercise edit", kind: "quiet", key: c.id, show: (on) => put(c.id, on ? now : was), write: (on) => (on ? write(now, was) : write(was, now)) });
     setBusy(false);
-    if (saved) setEditing(null);
+    if (saved) (editDrafts.delete(c.id), setEditing(null));
   };
   const retire = (c: Card) => {
     const at = cards?.findIndex((x) => x.id === c.id) ?? 0;
@@ -65,41 +70,70 @@ export function Exercises({ of, notify, onClose }: { of: { item: string } | { sk
       write: (on) => (on ? ore("card", "retire", c.id) : ore("card", "restore", c.id, opt("state", c.state))),
     });
   };
-  const edit = (c: Card) => (setDraft(textOf(c)), setEditing(c.id));
+  // An edit he has not saved (typed, or its save failed) is Review's own kept draft: the editor opens on it again,
+  // here or in Review, even after Ore reopens (F1076; real-use round 16), until it saves or he throws it away.
+  const edit = (c: Card) => {
+    const was = textOf(c), mine = editDrafts.get(c.id);
+    if (mine && !sameText(mine.was, was)) editDrafts.delete(c.id);
+    setDraft(mine && sameText(mine.was, was) ? { question: mine.question, answer: mine.answer, points: mine.points } : was);
+    setEditing(c.id);
+  };
+  const open = cards?.find((c) => c.id === editing);
+  const typed = !!open && !sameText(draft, textOf(open));
+  useEffect(() => {
+    if (!open || busy) return;
+    if (typed) editDrafts.set(open.id, { ...draft, was: textOf(open) });
+    else editDrafts.delete(open.id);
+  }, [open, draft, typed, busy]);
+  const cancel = () => (editing && editDrafts.delete(editing), setEditing(null));
   const actions = (c: Card): MenuAction[] => [
     { id: "edit-card", label: "Edit exercise", run: () => edit(c) },
     { id: "retire-card", label: "Retire exercise", divider: true, run: () => void retire(c) },
   ];
   const onKeyDown = (e: ReactKeyboardEvent) => {
-    const open = cards?.find((c) => c.id === editing);
     if (open && is(e.nativeEvent, "finish")) return e.preventDefault(), void save(open);
     if (e.key !== "Escape" || escTaken(e.nativeEvent)) return;
     e.preventDefault();
     e.stopPropagation();
     if (busy) return;
     // Esc throws the edit away (D211), then closes the list.
-    if (editing) setEditing(null);
+    if (editing) cancel();
     else onClose();
   };
   return (
-    <div className="overlay" onMouseDown={onBackdrop(onClose)}>
+    <div className="overlay" onMouseDown={onBackdrop(() => !typed && !busy && onClose())}>
       <Trap>
         <div ref={panel} tabIndex={-1} className="panel exercises" role="dialog" aria-modal="true" aria-label="Exercises" onKeyDown={onKeyDown}>
+          <header className="exercises-head">
+            <h2>Exercises</h2>
+            <Hint text={<>Close <kbd>Esc</kbd></>}>
+              <button className="skill-recall-close" aria-label="Close" onClick={onClose}>
+                <X size={14} weight="bold" aria-hidden="true" />
+              </button>
+            </Hint>
+          </header>
           {error ? (
-            <p className="exercises-none" role="alert">Couldn’t read the exercises: {error}</p>
-          ) : !cards ? null : !cards.length ? (
+            <div className="exercises-none" role="alert">
+              <span>Couldn’t read the exercises: {error}</span>
+              <button className="settings-btn" onClick={() => (setError(""), setAgain((n) => n + 1))}>Try again</button>
+            </div>
+          ) : !cards ? (
+            slow && <p className="exercises-none" role="status">Opening…</p>
+          ) : !cards.length ? (
             <p className="exercises-none">No exercises yet.</p>
           ) : (
             <ul className="exercises-list">
               {cards.map((c) => (
                 <li key={c.id}>
                   {editing === c.id ? (
-                    <EditCard draft={draft} setDraft={setDraft} points={c.kind === "prompt"} ok={ok} busy={busy} onSave={() => void save(c)} onCancel={() => setEditing(null)} />
+                    <EditCard draft={draft} setDraft={setDraft} points={c.kind === "prompt"} ok={ok} busy={busy} onSave={() => void save(c)} onCancel={cancel} />
                   ) : (
                     <WithMenu actions={() => actions(c)}>
                       <button className="exercise-row" onClick={() => edit(c)}>
                         <span className="exercise-q">{c.question}</span>
                         <span className="exercise-a">{c.answer}</span>
+                        {/* A skill's exercises come from many sources, some worded alike: which one a row is from. */}
+                        {"skill" in of && sourceOf?.(c.item ?? "") && <span className="exercise-from">{sourceOf(c.item!)}</span>}
                       </button>
                     </WithMenu>
                   )}

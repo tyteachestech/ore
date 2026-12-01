@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { type Locator, type Page } from "playwright";
-import { AGENTS, answered, BRIDGE, foundOnScreen, hasCaret, hold, inLibrary, isHeld, journey, LIB, loaded, openSource, ore, oreCalls, pickWithKeys, release, reveal, settled, startReview, TESTING, textFile, until } from "../harness";
+import { AGENTS, answered, BRIDGE, failNext, foundOnScreen, hasCaret, hold, inLibrary, isHeld, journey, LIB, loaded, openSource, ore, oreCalls, pickWithKeys, release, reveal, settled, startReview, TESTING, textFile, until } from "../harness";
 
 // —— journeys ——
 
@@ -2027,4 +2027,67 @@ journey("All sources: Edit exercises… on a source lists its exercises, one is 
   await until("in the state it had", async () => ((await ore("card", "show", one.id)) as C).state === one.state);
   await page.keyboard.press("Escape");
   await box.waitFor({ state: "detached" });
+});
+
+journey("Edit exercises…: a rewording whose save failed is there after Ore reopens, a press beside the sheet keeps it, and Cancel throws it away (F1076 in the sheet, real-use round 16)", async (page) => {
+  await page.reload();
+  await page.getByRole("button", { name: /^All sources/ }).click();
+  const openSheet = async () => {
+    await page.locator(".list .row", { hasText: TESTING }).first().click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Edit exercises…" }).click();
+  };
+  await openSheet();
+  const box = page.getByRole("dialog", { name: "Exercises" });
+  const rows = box.locator(".exercise-row");
+  await rows.first().waitFor();
+  // It says what it is and closes with a button (the phone has no Esc).
+  await box.getByRole("heading", { name: "Exercises" }).waitFor();
+  const was = (await rows.first().locator(".exercise-q").textContent())!;
+  await rows.first().click();
+  await box.getByLabel("Question").fill("A rewording the disk refused");
+  await failNext(page, "card set", "Disk temporarily unavailable");
+  await box.getByRole("button", { name: "Save" }).click();
+  await page.locator(".toast", { hasText: "Disk temporarily unavailable" }).waitFor();
+  await failNext(page, "card set", null);
+  // A press beside the sheet does not close it over his words.
+  await page.mouse.click(4, 4);
+  await page.waitForTimeout(200);
+  if (!(await box.getByLabel("Question").count())) throw new Error("a press beside the sheet closed it over an unsaved rewording");
+  await page.reload();
+  await page.getByRole("button", { name: /^All sources/ }).click();
+  await openSheet();
+  await rows.filter({ hasText: was }).first().click();
+  await until("the rewording is back in the field", async () => (await box.getByLabel("Question").inputValue()) === "A rewording the disk refused");
+  // Cancel throws it away.
+  await box.getByRole("button", { name: /Cancel/ }).click();
+  await rows.filter({ hasText: was }).first().click();
+  await until("the saved wording is back", async () => (await box.getByLabel("Question").inputValue()) === was);
+  await page.keyboard.press("Escape");
+  await box.getByRole("button", { name: "Close" }).click();
+  await box.waitFor({ state: "detached" });
+});
+
+journey("Edit exercises…: a slow read says it is opening, a failed one offers Try again in place, and a skill's rows name their source (real-use round 16)", async (page) => {
+  await page.reload();
+  await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().waitFor();
+  const openSheet = async () => {
+    await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Edit exercises…" }).click();
+  };
+  const box = page.getByRole("dialog", { name: "Exercises" });
+  await page.evaluate(() => void ((window as unknown as { __ORE_SLOW?: Record<string, number> }).__ORE_SLOW = { cards: 1500 }));
+  await openSheet();
+  await box.getByRole("status").filter({ hasText: "Opening…" }).waitFor();
+  await page.evaluate(() => void ((window as unknown as { __ORE_SLOW?: Record<string, number> }).__ORE_SLOW = {}));
+  await box.locator(".exercise-row").first().waitFor();
+  await box.locator(".exercise-row .exercise-from", { hasText: TESTING }).first().waitFor();
+  await box.getByRole("button", { name: "Close" }).click();
+  await box.waitFor({ state: "detached" });
+  await failNext(page, "cards", "Disk temporarily unavailable");
+  await openSheet();
+  await box.getByRole("alert").filter({ hasText: "Disk temporarily unavailable" }).waitFor();
+  await failNext(page, "cards", null);
+  await box.getByRole("button", { name: "Try again" }).click();
+  await box.locator(".exercise-row").first().waitFor();
+  await box.getByRole("button", { name: "Close" }).click();
 });

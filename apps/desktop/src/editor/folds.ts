@@ -31,8 +31,22 @@ export function keepFolds(root: HTMLElement, place: string): () => void {
   });
   const all = toggles(), want = new Set(last);
   names(all).forEach((n, i) => want.has(n) && all[i]!.classList.add("closed"));
+  /** The toggles as last seen, and whether each was closed. */
+  let seen = toggles().map((el) => ({ el, title: title(el), closed: el.classList.contains("closed") }));
   const watch = new MutationObserver(() => {
     const ts = toggles();
+    // A block he moves is drawn again as a new element, open: it takes the fold of the one that left (the one
+    // with its title, or the only one), so a closed toggle moved past its namesake stays the closed one
+    // (real-use round 16).
+    const gone = seen.filter((p) => !ts.includes(p.el));
+    const came = ts.filter((t) => !seen.some((p) => p.el === t));
+    if (came.length && came.length === gone.length) {
+      for (const t of came) {
+        const i = gone.length === 1 ? 0 : gone.findIndex((g) => g.title === title(t));
+        if (i >= 0 && gone.splice(i, 1)[0]!.closed) t.classList.add("closed");
+      }
+    }
+    seen = ts.map((el) => ({ el, title: title(el), closed: el.classList.contains("closed") }));
     const now = names(ts).filter((_, i) => ts[i]!.classList.contains("closed"));
     if (now.join("\n\n") === last.join("\n\n")) return;
     last = now;

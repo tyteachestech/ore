@@ -273,6 +273,12 @@ journey("try it: 4 marks a technique, the Forge makes it the one he is trying, e
   await page.locator(".try-go", { hasText: "I did it" }).click();
   const field = page.getByLabel("How did it go?");
   await field.fill("Caught two gaps before recording");
+  // Left half-written (a reload, a restart): the try opens on his words, not on "I did it" again (real-use round 16).
+  await Bun.sleep(500);
+  await page.reload();
+  await openTry();
+  await field.waitFor({ timeout: 5000 }).catch(() => { throw new Error("the try came back with his half-written write-up hidden behind I did it"); });
+  if ((await field.inputValue()) !== "Caught two gaps before recording") throw new Error("the half-written write-up is gone");
   await page.evaluate(() => ((window as unknown as { __ORE_FAIL: Record<string, string> }).__ORE_FAIL = { tried: "The library is read-only." }));
   await page.keyboard.press("Enter");
   await page.locator(".toast[role=alert]").filter({ hasText: "The library is read-only." }).waitFor();
@@ -723,7 +729,7 @@ journey("dig: Esc during the mole's questions keeps the answer he sent and the o
   }
 });
 
-journey("dig: the app opened again during the mole's questions comes back to the question he was on, his sent answer and the one he was typing kept (F1167)", async (page) => {
+journey("dig: the app opened again during the mole's questions comes back to the question he was on, his sent answer and the one he was typing kept, two days later too (F1167)", async (page) => {
   const GOAL = "Explain how to study to a new teacher, from memory";
   const src = ((await ore("ls", "--skill", "learning")) as { id: string; title: string }[]).find((i) => i.title.startsWith("The Testing Effect"))!;
   const note = ((await ore("notes", "--skill", "learning")) as { text: string }).text;
@@ -750,7 +756,9 @@ journey("dig: the app opened again during the mole's questions comes back to the
     // library's dig, and his kept answers under that dig's id, as the real mole leaves them.
     const real = ((await ore("dig", "learning")) as { last: { id: string } }).last.id;
     const file = join(LIB, "skills", "learning", "digs.json");
-    const digs = JSON.parse(readFileSync(file, "utf8")) as { asks?: unknown }[];
+    const digs = JSON.parse(readFileSync(file, "utf8")) as { asks?: unknown; at: string }[];
+    // He comes back two evenings later: his answers are still kept, so the Dig is still his to finish (real-use round 16).
+    digs.at(-1)!.at = new Date(Date.now() - 2 * 86_400_000).toISOString();
     digs.at(-1)!.asks = (JSON.parse(readFileSync(join(import.meta.dir, "..", "ai", "dig.ask.json"), "utf8")) as { asks: unknown }).asks;
     writeFileSync(file, JSON.stringify(digs, null, 2));
     await page.evaluate((id) => {

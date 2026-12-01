@@ -2,7 +2,7 @@ import { tryWithLock } from "./lock.ts";
 import { skillFolders } from "./skill-path.ts";
 import { Database } from "bun:sqlite";
 import { existsSync, mkdirSync, readFileSync, statSync, unlinkSync } from "node:fs";
-import { basename, dirname, join, relative } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import { annotationsPath, readAnnotations } from "./annotations.ts";
 import { errorLine, logFiles, subdirs, visible } from "./fsutil.ts";
 import { readCardFile } from "./cards.ts";
@@ -423,7 +423,8 @@ function indexFile(db: Database, lib: Library, f: Pick<FileStat, "path" | "kind"
     const item = readItemDir(dir);
     addFts(db, ["notes", item.meta.id, item.meta.id, `My notes: ${item.meta.title}`, noteBody(f.path)]);
   } else if (f.kind === "skill-notes") {
-    const id = basename(dir);
+    // The skill the folder is marked as: after a rename in Finder its name is no longer the id (real-use round 16).
+    const id = skillFolders(lib).find((s) => s.dir === resolve(dir))?.id ?? basename(dir);
     const name = loadSkills(lib).skills.find((s) => s.id === id)?.name ?? id;
     addFts(db, ["skill-notes", id, null, `Notes: ${name}`, noteBody(f.path)]);
   } else if (f.kind === "topic") {
