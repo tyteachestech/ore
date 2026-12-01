@@ -165,6 +165,9 @@ test("another unit, symbol, charge, code name or place for the minus is not the 
 test("a missing or changed negative charge is not the answer (real-use round 12)", () => {
   for (const a of ["Cl−", "Cl-", "Cl⁻", "SO4 2-"]) expect(factMatches(a.replace(/[-−⁻]$/, ""), a)).toBe(false);
   expect(factMatches("Cl+", "Cl−")).toBe(false);
+  // A whole formula before its charge (real-use round 13).
+  for (const [t, ans] of [["SO4", "SO4−"], ["NO3", "NO3-"], ["Fe(OH)4", "Fe(OH)4−"]] as const) expect(factMatches(t, ans)).toBe(false);
+  expect(factMatches("NO3-", "NO3−")).toBe(true);
   expect(factMatches("Cl-", "Cl−")).toBe(true);
   expect(factMatches("Cl-", "Cl⁻")).toBe(true);
   // A hyphen inside a word or between years is no charge.
