@@ -1,0 +1,30 @@
+{
+  "note": "Read at end of run; exact served build commit not independently established. Registry now marks Light floats fixed #648; not proof of recurrence after that fix.",
+  "checkout_head": "d4fc99f38175b76aeb068ba6beba24c0659c0c46",
+  "files": [
+    {
+      "path": "apps/desktop/dist/index.html",
+      "sha256": "278260e9356040b064353a821a5236b41aca750bfb957091809363056c033599",
+      "mtime": 1796093574.480802
+    },
+    {
+      "path": "apps/desktop/dist/assets/index-CSuyLSDg.js",
+      "sha256": "0dd22f36c041b1bfb7ef2366b7b622a8954888a465b69de3ed93567b0528414d",
+      "mtime": 1796093574.4581285
+    },
+    {
+      "path": "apps/desktop/dist/assets/index-CrcqrYVw.css",
+      "sha256": "67f70247c8105eb0986c01e0afec766740b1cee9a5bbb46257f60884c73f4946",
+      "mtime": 1796093574.4649057
+    }
+  ],
+  "served_mac_light_rule_has_bg_float_override": false,
+  "observed_phone_light_floats": {
+    "foreground": "rgb(42, 44, 49)",
+    "background": "rgb(255, 255, 255)",
+    "days": [
+      3,
+      4
+    ]
+  }
+}
