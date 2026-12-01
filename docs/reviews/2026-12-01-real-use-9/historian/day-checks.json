@@ -1,0 +1,167 @@
+{
+  "reviews": [
+    {
+      "ts": "2026-12-01T16:01:52.264Z",
+      "card": "01M8RCZ6RT3C3D8ARNVAWSJ4X1",
+      "session": "01M8S5BVKGDNJMRV8QVW9Q193K",
+      "confidence": 2,
+      "answer": "High-confidence mistakes are remembered better after correction.",
+      "rating": 3,
+      "elapsed_ms": 89596,
+      "state_before": {
+        "due": "2026-11-26T08:54:01.758Z",
+        "stability": 3.19991987,
+        "difficulty": 9.10220451,
+        "elapsed_days": 1,
+        "scheduled_days": 3,
+        "reps": 8,
+        "lapses": 2,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-11-23T08:54:01.758Z"
+      },
+      "state_after": {
+        "due": "2026-12-07T16:01:52.264Z",
+        "stability": 8.02879957,
+        "difficulty": 9.08833067,
+        "elapsed_days": 8,
+        "scheduled_days": 6,
+        "reps": 9,
+        "lapses": 2,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-01T16:01:52.264Z"
+      }
+    },
+    {
+      "ts": "2026-12-02T16:08:09.881Z",
+      "card": "01M8RCZ6RS14Z0S0TY0VFQB8CT",
+      "session": "01M8VR6TGV9R21MQ76ZXNHHRSC",
+      "confidence": 1,
+      "rating": 1,
+      "elapsed_ms": 356,
+      "state_before": {
+        "due": "2026-11-27T08:54:01.755Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 2,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-11-25T08:54:01.755Z"
+      },
+      "state_after": {
+        "due": "2026-12-03T16:08:09.881Z",
+        "stability": 0.71785277,
+        "difficulty": 7.39450274,
+        "elapsed_days": 7,
+        "scheduled_days": 1,
+        "reps": 2,
+        "lapses": 1,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-02T16:08:09.881Z"
+      }
+    },
+    {
+      "ts": "2026-12-03T16:01:30.491Z",
+      "card": "01M8RCZ6RT3C3D8ARNVAWSJ4X3",
+      "session": "01M8YA7BH6XAJ6Q586MHFTJM28",
+      "confidence": 1,
+      "rating": 1,
+      "elapsed_ms": 272,
+      "state_before": {
+        "due": "2026-12-03T08:54:01.767Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 2,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-01T08:54:01.767Z"
+      },
+      "state_after": {
+        "due": "2026-12-04T16:01:30.491Z",
+        "stability": 0.6075801,
+        "difficulty": 7.39450274,
+        "elapsed_days": 2,
+        "scheduled_days": 1,
+        "reps": 2,
+        "lapses": 1,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-03T16:01:30.491Z"
+      }
+    }
+  ],
+  "sessions": [
+    {
+      "type": "start",
+      "id": "01M8S5BVKGDNJMRV8QVW9Q193K",
+      "ts": "2026-12-01T16:00:22.128Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8S5BVKGDNJMRV8QVW9Q193K",
+      "ts": "2026-12-01T16:01:52.996Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 1,
+      "cut": [],
+      "depth_days": 5,
+      "longest_days": 8,
+      "kept_skills": [
+        {
+          "skill": "learning",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "type": "start",
+      "id": "01M8VQS9DJWACT7YS67YHDZ8TM",
+      "ts": "2026-12-02T16:00:45.490Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8VQS9DJWACT7YS67YHDZ8TM",
+      "ts": "2026-12-02T16:01:59.302Z",
+      "reviews": 0,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M8VR6TGV9R21MQ76ZXNHHRSC",
+      "ts": "2026-12-02T16:08:08.987Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8VR6TGV9R21MQ76ZXNHHRSC",
+      "ts": "2026-12-02T16:08:10.132Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M8YA7BH6XAJ6Q586MHFTJM28",
+      "ts": "2026-12-03T16:01:29.638Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8YA7BH6XAJ6Q586MHFTJM28",
+      "ts": "2026-12-03T16:01:30.614Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    }
+  ]
+}

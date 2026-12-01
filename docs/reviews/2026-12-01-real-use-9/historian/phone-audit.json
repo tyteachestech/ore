@@ -1,0 +1,194 @@
+{
+  "changed": [
+    {
+      "path": "/lib/cards/01M8RCZ6RT3C3D8ARNVAWSJ4X3.md",
+      "sha": "b4f65e27f9da"
+    },
+    {
+      "path": "/lib/items/2026/the-testing-effect-why-retrieval-beats-rereading-01M8RCZ5ND5GXDHWN1DA0HW2GA/annotations.iphone.jsonl",
+      "sha": "c851bf0b10ad"
+    },
+    {
+      "path": "/lib/items/2026/the-testing-effect-why-retrieval-beats-rereading-01M8RCZ5ND5GXDHWN1DA0HW2GA/doc.md",
+      "sha": "c9176873f361"
+    },
+    {
+      "path": "/lib/items/2026/the-testing-effect-why-retrieval-beats-rereading-01M8RCZ5ND5GXDHWN1DA0HW2GA/notes.md",
+      "sha": "d3fc0258b0c0"
+    },
+    {
+      "path": "/lib/reviews/2026-12.iphone.jsonl",
+      "sha": "205a2500050d"
+    },
+    {
+      "path": "/lib/sessions/2026-12.iphone.jsonl",
+      "sha": "0df323f38cc8"
+    },
+    {
+      "path": "/lib/skills.yaml",
+      "sha": "a31099ec13e1"
+    },
+    {
+      "path": "/lib/skills/habits/notes.md",
+      "sha": "f5b556722dec"
+    }
+  ],
+  "notes": [
+    {
+      "path": "/lib/items/2026/the-testing-effect-why-retrieval-beats-rereading-01M8RCZ5ND5GXDHWN1DA0HW2GA/notes.md",
+      "preview": "## Big idea\n\nTesting is a learning event, not just a measurement. The benefit only shows after a delay.\n\n- Effortful > easy\n- Confidence + correction = hypercorrection\n"
+    },
+    {
+      "path": "/lib/skills/habits/notes.md",
+      "preview": "## Phone fast undo run 1.\n"
+    }
+  ],
+  "annotations": [
+    {
+      "id": "01M8RCZ6E1B5S04Y5XGP89CABB",
+      "rev": 2,
+      "item": "01M8RCZ5ND5GXDHWN1DA0HW2GA",
+      "ts": "2026-12-03T16:01:25.706Z",
+      "intent": "card",
+      "exact": "Retrieval practice is the act of pulling information out of memory rather than putting it back in.",
+      "prefix": "\n## What the testing effect is\n\n",
+      "suffix": " Decades of laboratory and class",
+      "start": 84,
+      "end": 182,
+      "status": "open"
+    },
+    {
+      "id": "01M8RCZ6E1B5S04Y5XGP89CABB",
+      "rev": 3,
+      "item": "01M8RCZ5ND5GXDHWN1DA0HW2GA",
+      "ts": "2026-12-03T16:01:25.731Z",
+      "intent": "card",
+      "exact": "Retrieval practice is the act of pulling information out of memory rather than putting it back in.",
+      "prefix": "\n## What the testing effect is\n\n",
+      "suffix": " Decades of laboratory and class",
+      "start": 84,
+      "end": 182,
+      "note": "Phone historian highlight note",
+      "status": "open"
+    },
+    {
+      "id": "01M8RCZ6E1B5S04Y5XGP89CABB",
+      "rev": 4,
+      "item": "01M8RCZ5ND5GXDHWN1DA0HW2GA",
+      "ts": "2026-12-03T16:01:27.210Z",
+      "intent": "card",
+      "exact": "Retrieval practice is the act of pulling information out of memory rather than putting it back in.",
+      "prefix": "\n## What the testing effect is\n\n",
+      "suffix": " Decades of laboratory and class",
+      "start": 84,
+      "end": 182,
+      "note": "Phone historian highlight note",
+      "status": "deleted"
+    },
+    {
+      "id": "01M8RCZ6E1B5S04Y5XGP89CABB",
+      "rev": 5,
+      "item": "01M8RCZ5ND5GXDHWN1DA0HW2GA",
+      "ts": "2026-12-03T16:01:27.254Z",
+      "intent": "card",
+      "exact": "Retrieval practice is the act of pulling information out of memory rather than putting it back in.",
+      "prefix": "\n## What the testing effect is\n\n",
+      "suffix": " Decades of laboratory and class",
+      "start": 84,
+      "end": 182,
+      "note": "Phone historian highlight note",
+      "status": "open"
+    },
+    {
+      "id": "01M8RCZ6E1B5S04Y5XGP89CABB",
+      "rev": 6,
+      "item": "01M8RCZ5ND5GXDHWN1DA0HW2GA",
+      "ts": "2026-12-03T16:01:27.794Z",
+      "intent": "card",
+      "exact": "Retrieval practice is the act of pulling information out of memory rather than putting it back in.",
+      "prefix": "\n## What the testing effect is\n\n",
+      "suffix": " Decades of laboratory and class",
+      "start": 84,
+      "end": 182,
+      "status": "open"
+    },
+    {
+      "id": "01M8RCZ6E1B5S04Y5XGP89CABB",
+      "rev": 7,
+      "item": "01M8RCZ5ND5GXDHWN1DA0HW2GA",
+      "ts": "2026-12-03T16:01:28.019Z",
+      "intent": "card",
+      "exact": "Retrieval practice is the act of pulling information out of memory rather than putting it back in.",
+      "prefix": "\n## What the testing effect is\n\n",
+      "suffix": " Decades of laboratory and class",
+      "start": 84,
+      "end": 182,
+      "note": "Phone historian highlight note",
+      "status": "open"
+    }
+  ],
+  "reviews": [
+    {
+      "ts": "2026-12-03T16:06:47.446Z",
+      "card": "01M8RCZ6RT3C3D8ARNVAWSJ4X2",
+      "session": "01M8YAEVYP12QCH3ZWQBFAV1S2",
+      "confidence": 1,
+      "rating": 1,
+      "elapsed_ms": 42070,
+      "state_before": {
+        "due": "2026-11-24T08:54:01.759Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 2,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-11-22T08:54:01.759Z"
+      },
+      "state_after": {
+        "due": "2026-12-04T16:06:47.446Z",
+        "stability": 0.77081031,
+        "difficulty": 7.39450274,
+        "elapsed_days": 11,
+        "scheduled_days": 1,
+        "reps": 2,
+        "lapses": 1,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-03T16:06:47.446Z"
+      }
+    }
+  ],
+  "sessions": [
+    {
+      "type": "start",
+      "id": "01M8YAEVYK3WE75DJEK9BGZDKE",
+      "ts": "2026-12-03T16:05:35.827Z"
+    },
+    {
+      "type": "start",
+      "id": "01M8YAEVYP12QCH3ZWQBFAV1S2",
+      "ts": "2026-12-03T16:05:35.830Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8YAEVYK3WE75DJEK9BGZDKE",
+      "ts": "2026-12-03T16:05:35.831Z",
+      "reviews": 0,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "end",
+      "id": "01M8YAEVYP12QCH3ZWQBFAV1S2",
+      "ts": "2026-12-03T16:06:47.509Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    }
+  ]
+}

@@ -1,0 +1,37 @@
+{"day":1,"label":"source note version one","diff":[{"file":"items/2026/the-testing-effect-why-retrieval-beats-rereading-01M8RCZ5ND5GXDHWN1DA0HW2GA/notes.md","before":"d3fc0258b0c0","after":"40ba55dd49ba"}]}
+{"day":1,"label":"same-screen undo note compared original","diff":[]}
+{"day":1,"label":"redo note compared v1","diff":[]}
+{"day":1,"label":"source archived","diff":[{"file":"items/2026/the-testing-effect-why-retrieval-beats-rereading-01M8RCZ5ND5GXDHWN1DA0HW2GA/doc.md","before":"83e1cdcfe3f7","after":"15ea10fbd30d"}]}
+{"day":1,"label":"archive undone compared prearchive","diff":[]}
+{"day":1,"label":"highlight note and kind saved","diff":[{"file":"items/2026/the-testing-effect-why-retrieval-beats-rereading-01M8RCZ5ND5GXDHWN1DA0HW2GA/annotations.tys-mac.jsonl","before":"75607faa2fcd","after":"7dfce7062071"}]}
+{"day":1,"label":"highlight removed","diff":[{"file":"items/2026/the-testing-effect-why-retrieval-beats-rereading-01M8RCZ5ND5GXDHWN1DA0HW2GA/annotations.tys-mac.jsonl","before":"7dfce7062071","after":"013e62ab5281"}]}
+{"day":1,"label":"highlight undo from Home","diff":[{"file":"items/2026/the-testing-effect-why-retrieval-beats-rereading-01M8RCZ5ND5GXDHWN1DA0HW2GA/annotations.tys-mac.jsonl","before":"7dfce7062071","after":"394b030e9254"}]}
+{"day":1,"label":"noted highlight remove undo","diff":[{"file":"items/2026/the-testing-effect-why-retrieval-beats-rereading-01M8RCZ5ND5GXDHWN1DA0HW2GA/annotations.tys-mac.jsonl","before":"7dfce7062071","after":"1dda43457c99"}]}
+{"day":1,"label":"note version 2","diff":[]}
+{"day":1,"label":"note version 3","diff":[]}
+{"day":1,"label":"two note edits undo to v1","diff":[{"file":"items/2026/the-testing-effect-why-retrieval-beats-rereading-01M8RCZ5ND5GXDHWN1DA0HW2GA/annotations.tys-mac.jsonl","before":"75607faa2fcd","after":"1dda43457c99"}]}
+{"day":1,"label":"two note edits redo to v3","diff":[]}
+{"day":2,"label":"exercise edited","diff":[{"file":"cards/01M8RCZ6RS14Z0S0TY0VFQB8CT.md","before":"1261185c011c","after":"b382fed7600b"}]}
+{"day":2,"label":"exercise edit undo","diff":[]}
+{"day":2,"label":"exercise edit redo","diff":[]}
+{"day":2,"label":"exercise retired","diff":[{"file":"cards/01M8RCZ6RS14Z0S0TY0VFQB8CT.md","before":"b382fed7600b","after":"300d0c96eed0"}]}
+{"day":2,"label":"exercise restored same screen","diff":[{"file":"cards/01M8RCZ6RS14Z0S0TY0VFQB8CT.md","before":"b382fed7600b","after":"27b74ab9a603"}]}
+{"day":2,"label":"restore retired from another screen","diff":[{"file":"cards/01M8RCZ6RS14Z0S0TY0VFQB8CT.md","before":"b382fed7600b","after":"27b74ab9a603"},{"file":"cards/01M8RCZ6RT3C3D8ARNVAWSJ4X2.md","before":"f53376340b93","after":"e8f8a827b899"},{"file":"items/2026/the-testing-effect-why-retrieval-beats-rereading-01M8RCZ5ND5GXDHWN1DA0HW2GA/doc.md","before":"83e1cdcfe3f7","after":"e3aad3fa5edb"},{"file":"sessions/2026-12.tys-mac.jsonl","before":"7ffb52726be9","after":"ba15ffc58474"}]}
+{"day":2,"label":"skill note overwrite","diff":[{"file":"skills/habits/notes.md","before":"3db467968f3a","after":"43dadecb6d09"}]}
+{"day":2,"label":"skill note undo from Home","diff":[]}
+{"day":2,"label":"skill note redo","diff":[]}
+{"day":2,"label":"skill deleted with archive source","diff":[{"file":"items/2026/a-very-long-title-about-the-neuroscience-of-habit-formation-01M8RCZ5NH42WWH8THME0ZBAEK/doc.md","before":"3cc69ebf4f2e","after":"5b30e1842745"},{"file":"skills.yaml","before":"a31099ec13e1","after":"81762d8d2022"},{"file":"topics/habit-loops.md","before":"16ffcc6332b7","after":"e2f4abca3bac"}]}
+{"day":2,"label":"skill restored with note and source","diff":[]}
+{"day":2,"label":"undo skill restore by redo delete","diff":[{"file":"items/2026/a-very-long-title-about-the-neuroscience-of-habit-formation-01M8RCZ5NH42WWH8THME0ZBAEK/doc.md","before":"5b30e1842745","after":"644aaffadcca"}]}
+{"day":2,"label":"restore skill twice","diff":[]}
+{"day":2,"label":"diagram delete undo","diff":[]}
+{"day":2,"label":"diagram changes undo from Home","diff":[{"file":"skills/habits/notes.md","before":"9814a96d267a","after":"43dadecb6d09"}]}
+{"day":2,"label":"diagram all objects removed","diff":[]}
+{"day":2,"label":"diagram all objects restored","diff":[]}
+{"day":2,"label":"diagram undo after navigate and reopen","diff":[{"file":"skills/habits/diagrams/diagram-1.excalidraw","before":"aa61aefed64a","after":"bf02da9be166"}]}
+{"day":3,"label":"D3 source restored","diff":[{"file":"items/2026/the-testing-effect-why-retrieval-beats-rereading-01M8RCZ5ND5GXDHWN1DA0HW2GA/doc.md","before":"b0923c4638e9","after":"a657e94bd8ef"}]}
+{"day":3,"label":"D3 undo source restore","diff":[{"file":"items/2026/the-testing-effect-why-retrieval-beats-rereading-01M8RCZ5ND5GXDHWN1DA0HW2GA/doc.md","before":"b0923c4638e9","after":"734ae1d8bf79"}]}
+{"day":3,"label":"D3 redo source restore","diff":[]}
+{"day":3,"label":"D3 restore highlight after parent archived and restored","diff":[{"file":"items/2026/the-testing-effect-why-retrieval-beats-rereading-01M8RCZ5ND5GXDHWN1DA0HW2GA/annotations.tys-mac.jsonl","before":"1dda43457c99","after":"66d906c6dec4"}]}
+{"day":3,"label":"failed archive undo leaves files unchanged","diff":[]}
+{"day":3,"label":"retry archive undo","diff":[{"file":"items/2026/the-testing-effect-why-retrieval-beats-rereading-01M8RCZ5ND5GXDHWN1DA0HW2GA/doc.md","before":"a515e0328c0a","after":"e1f5259195f7"}]}
