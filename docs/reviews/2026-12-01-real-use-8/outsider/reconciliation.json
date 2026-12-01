@@ -1,0 +1,178 @@
+[
+  {
+    "day": "2026-12-01",
+    "ratings": 3,
+    "credited_ms": 237084,
+    "today_active_ms": 237084,
+    "matches": true,
+    "due_count": 4,
+    "queue_returned": 4,
+    "new_today": 0,
+    "ratings_detail": [
+      {
+        "card": "01M8R6JZK66N3JMYQ9TGZ2JXV8",
+        "rating": 3,
+        "ts": "2026-12-01T16:02:09.241Z",
+        "due_next": "2026-12-07T16:02:09.241Z",
+        "elapsed_ms": 15000,
+        "absent_from_due": true
+      },
+      {
+        "card": "01M8R6JZK66N3JMYQ9TGZ2JXV9",
+        "rating": 3,
+        "ts": "2026-12-01T16:03:32.081Z",
+        "due_next": "2026-12-19T16:03:32.081Z",
+        "elapsed_ms": 71282,
+        "absent_from_due": true
+      },
+      {
+        "card": "01M8R6JZK66N3JMYQ9TGZ2JXV7",
+        "rating": 3,
+        "ts": "2026-12-01T16:06:03.156Z",
+        "due_next": "2026-12-17T16:06:03.156Z",
+        "elapsed_ms": 150802,
+        "absent_from_due": true
+      }
+    ],
+    "session_receipts": [
+      {
+        "type": "end",
+        "id": "01M8R6JZKKMZKBKEKKFPHD0Z98",
+        "ts": "2026-12-01T07:02:29.748Z",
+        "reviews": 1,
+        "kept": 1,
+        "rescued": 0,
+        "cut": [],
+        "depth_days": 2,
+        "kept_skills": [
+          {
+            "skill": "ai",
+            "n": 1
+          }
+        ]
+      },
+      {
+        "type": "end",
+        "id": "01M8S5E52HQYZR3BXM4JBW3TB5",
+        "ts": "2026-12-01T16:06:03.360Z",
+        "reviews": 3,
+        "kept": 3,
+        "rescued": 3,
+        "cut": [
+          "learning",
+          "ai"
+        ],
+        "depth_days": 46,
+        "longest_days": 9,
+        "kept_skills": [
+          {
+            "skill": "learning",
+            "n": 2
+          },
+          {
+            "skill": "ai",
+            "n": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "day": "2026-12-02",
+    "ratings": 1,
+    "credited_ms": 322,
+    "today_active_ms": 322,
+    "matches": true,
+    "due_count": 7,
+    "queue_returned": 7,
+    "new_today": 0,
+    "ratings_detail": [
+      {
+        "card": "01M8R6JZK5HQRS38825C2WWJ7P",
+        "rating": 3,
+        "ts": "2026-12-02T16:00:57.886Z",
+        "due_next": "2026-12-18T16:00:57.886Z",
+        "elapsed_ms": 322,
+        "absent_from_due": true
+      }
+    ],
+    "session_receipts": [
+      {
+        "type": "end",
+        "id": "01M8VQSMPRK0HGW9BVNT7Z8VPF",
+        "ts": "2026-12-02T16:00:57.993Z",
+        "reviews": 1,
+        "kept": 1,
+        "rescued": 1,
+        "cut": [
+          "learning"
+        ],
+        "depth_days": 19,
+        "longest_days": 7,
+        "kept_skills": [
+          {
+            "skill": "learning",
+            "n": 1
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "day": "2026-12-03",
+    "ratings": 1,
+    "credited_ms": 37248,
+    "today_active_ms": 37248,
+    "matches": true,
+    "due_count": 10,
+    "queue_returned": 10,
+    "new_today": 0,
+    "ratings_detail": [
+      {
+        "card": "01M8R6JZK66N3JMYQ9TGZ2JXVA",
+        "rating": 3,
+        "ts": "2026-12-03T16:07:10.888Z",
+        "due_next": "2026-12-11T16:07:10.888Z",
+        "elapsed_ms": 37248,
+        "absent_from_due": true
+      }
+    ],
+    "session_receipts": [
+      {
+        "type": "end",
+        "id": "01M8YADQMXA59AKNEY4QDQNKTR",
+        "ts": "2026-12-03T16:06:00.863Z",
+        "reviews": 0,
+        "kept": 0,
+        "rescued": 0,
+        "cut": []
+      },
+      {
+        "type": "end",
+        "id": "01M8YAGKST82FF1DQRANQQ42RS",
+        "ts": "2026-12-03T16:07:11.694Z",
+        "reviews": 1,
+        "kept": 1,
+        "rescued": 0,
+        "cut": [],
+        "depth_days": 9,
+        "longest_days": 2,
+        "kept_skills": [
+          {
+            "skill": "ai",
+            "n": 1
+          }
+        ]
+      },
+      {
+        "type": "end",
+        "id": "01M8YAK5CY6Y57F4F72EMM2HWV",
+        "ts": "2026-12-03T16:09:00.477Z",
+        "reviews": 0,
+        "kept": 0,
+        "rescued": 0,
+        "cut": []
+      }
+    ]
+  }
+]
