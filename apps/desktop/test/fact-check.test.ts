@@ -89,3 +89,11 @@ test("an equation or code regrouped or negated is not its answer: brackets and !
   expect(factMatches("2^10 (1,024)", "2^10 (1,024)")).toBe(true);
   expect(factMatches("eureka", "Eureka!")).toBe(true);
 });
+
+test("a formula with another name in it is not its answer: no slip of the keys is forgiven there (real-use round 9)", () => {
+  expect(factMatches("area = width * weight", "area = width * height")).toBe(false);
+  expect(factMatches("total = x + z", "total = x + y")).toBe(false);
+  expect(factMatches("area = width × height", "area = width * height")).toBe(true);
+  // Prose still forgives one.
+  expect(factMatches("photosynthesys", "Photosynthesis")).toBe(true);
+});

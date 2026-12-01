@@ -2,7 +2,7 @@
  *  Strict on purpose: a right answer worded differently says no and he rates it himself, but a wrong one never
  *  says yes. Case, spacing, punctuation, accents and a leading article don't count; what the answer puts in
  *  brackets is optional; one slip of the keys is forgiven in a word of 5 letters or more, two from 10, never in
- *  a number. */
+ *  a number or a formula. */
 export function factMatches(typed: string, answer: string): boolean {
   const said = norm(typed);
   if (!said) return false;
@@ -13,7 +13,8 @@ export function factMatches(typed: string, answer: string): boolean {
   const gloss = strict ? /\s\(([^()]*)\)\s*\.?\s*$/ : /\(([^)]*)\)/g;
   const brackets = [...answer.matchAll(new RegExp(gloss.source, "g"))].map((m) => m[1]!);
   const forms = [answer, answer.replace(new RegExp(gloss.source, "g"), " "), ...brackets].filter((f) => norm(f));
-  return forms.some((f) => close(said, norm(f)) && (!strict || signs(typed) === signs(f)));
+  // No slip of the keys is forgiven in one: "width * weight" is another formula than "width * height" (real-use round 9).
+  return forms.some((f) => (strict ? said === norm(f) && signs(typed) === signs(f) : close(said, norm(f))));
 }
 
 /** Whether a Fact's answer is one that must be typed as written (Tyler, 2026-11-30): an equation, a formula, code.

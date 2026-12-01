@@ -48,6 +48,25 @@ test("annotate validates every flag before moving a passage (JSON-04)", async ()
   expect(findAnnotation(lib, a.id).annotation).toMatchObject({ exact: "Spacing practice helps retention.", status: "done", note: "Keep practicing" });
 });
 
+test("annotate --note-was: a note changed since the writer read it is kept above the new one, never written over (real-use round 9)", async () => {
+  const lib = await tempLibrary();
+  const item = await createItem(lib, { type: "markdown", title: "Learning", body: "Recall improves memory." });
+  const a = addHighlight(item, { exact: "Recall improves memory.", intent: "card", note: "First thought." });
+  const note = () => findAnnotation(lib, a.id).annotation.note;
+  // Unchanged since he read it: his note replaces it.
+  let r = await ore(lib, ["annotate", a.id, "--note", "Second thought.", "--note-was", "First thought."]);
+  expect(r.data.merged).toBeUndefined();
+  expect(note()).toBe("Second thought.");
+  // Changed in another window meanwhile: both are kept, and the answer says so.
+  r = await ore(lib, ["annotate", a.id, "--note", "My half thought", "--note-was", "First thought."]);
+  expect(r.data).toMatchObject({ merged: true, note: "Second thought.\n\nMy half thought" });
+  expect(note()).toBe("Second thought.\n\nMy half thought");
+  // The same words from both, or his box emptied over a newer note: the newer note stands.
+  r = await ore(lib, ["annotate", a.id, "--note", "", "--note-was", "First thought."]);
+  expect(note()).toBe("Second thought.\n\nMy half thought");
+  expect(r.data.merged).toBe(true);
+});
+
 test("course set refuses invalid filing before renaming any lesson (JSON-05)", async () => {
   const lib = await tempLibrary();
   for (const part of [1, 2]) {

@@ -332,15 +332,22 @@ export const itemCommands: Record<string, Command> = {
   },
 
   annotate: {
-    usage: '<annotation> [--note n] [--intent i] [--status open|done|deleted] [--exact "<text>" [--start N]] [--looked-up]   appends a new rev; deleted hides the highlight; --exact moves its passage (edges dragged); --looked-up: he opened Explain on it',
-    options: { note: { type: "string" }, intent: { type: "string" }, status: { type: "string" }, exact: { type: "string" }, start: { type: "string" }, "looked-up": { type: "boolean" } },
+    usage: '<annotation> [--note n [--note-was w]] [--intent i] [--status open|done|deleted] [--exact "<text>" [--start N]] [--looked-up]   appends a new rev; deleted hides the highlight; --exact moves its passage (edges dragged); --looked-up: he opened Explain on it; --note-was: the note as the writer last read it, so one changed since is kept above the new one (merged: true), never written over',
+    options: { note: { type: "string" }, "note-was": { type: "string" }, intent: { type: "string" }, status: { type: "string" }, exact: { type: "string" }, start: { type: "string" }, "looked-up": { type: "boolean" } },
     async run([ref], f) {
       const lib = openLibrary();
       const found = findAnnotation(lib, need(ref, "<annotation>"));
       const { item } = found;
       let annotation = found.annotation;
       const patch: AnnotationPatch = {};
-      if (f.note !== undefined) patch.note = str(f.note) || undefined;
+      // Two windows on one note (real-use round 9): the app reads the library again only after a while away, so the
+      // writer says what it read, and a note changed since stays, above the new words.
+      let merged = false;
+      if (f.note !== undefined) {
+        const note = (str(f.note) ?? "").trim(), stored = (annotation.note ?? "").trim();
+        merged = f["note-was"] !== undefined && !!stored && stored !== (str(f["note-was"]) ?? "").trim() && stored !== note;
+        patch.note = (merged ? (note ? `${stored}\n\n${note}` : stored) : note) || undefined;
+      }
       if (f.intent !== undefined) patch.intent = oneOf(f.intent, INTENTS, "intent");
       if (f.status !== undefined) patch.status = oneOf(f.status, AnnotationStatus.options, "status");
       if (f.exact !== undefined) annotation = moveHighlight(item, annotation, need(str(f.exact), "--exact"), int(f.start, "start"));
@@ -350,7 +357,7 @@ export const itemCommands: Record<string, Command> = {
         throw new Error("nothing to change (--note, --intent, --status, --exact or --looked-up)");
       }
       const next = reviseAnnotation(item, annotation, patch);
-      return { data: next, text: `Annotation ${next.id} rev ${next.rev}` };
+      return { data: merged ? { ...next, merged } : next, text: `Annotation ${next.id} rev ${next.rev}${merged ? "\nThe note had changed since: both are kept" : ""}` };
     },
   },
 

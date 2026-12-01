@@ -187,7 +187,12 @@ export function highlights(io: {
       let rid = id;
       const write = whileOut((async () => {
         rid = await realId(id);
-        await annotateWaking(wake, rid, opt("note", note));
+        // What this screen last read goes with it: a note changed in another window since is kept above his words,
+        // never written over (the library is read again only after a while away; real-use round 9).
+        const r = await annotateWaking<{ note?: string; merged?: boolean } | null>(wake, rid, opt("note", note), opt("note-was", was));
+        if (!r?.merged) return;
+        if (current()) set((l) => l.map((a) => (same(a.id, id) ? { ...a, note: r.note ?? "" } : a)));
+        if (note) io.notify("The note changed elsewhere while you typed. Both are kept.", "info");
       })());
       // Register when he types, before a later Remove or edit can overtake this step.
       const forget = undoable ? io.notify(note ? "Highlight note saved" : "Removed the highlight note", "quiet", () => setNote(rid, was, false, note), () => setNote(rid, note, false, was)) : undefined;

@@ -277,7 +277,11 @@ function dropRunning(pages: Line[][], body: number, typical: number): Line[][] {
   });
 }
 
-const BULLET = /^[•◦▪‣·●○■□–]\s*/;
+// With the bullets of Word's symbol fonts, which read as private-use letters (Symbol's dot U+F0B7, Wingdings'
+// square, arrow, check and diamond): left as they were, a list was one paragraph with a square before each item.
+const BULLETS = "[•◦▪‣·●○■□–\uF0B7\uF0A7\uF0D8\uF0FC\uF076]";
+const BULLET = new RegExp(`^${BULLETS}\\s*`);
+const MARKED_BULLET = new RegExp(`^([\\uE000-\\uE005]*)${BULLETS}\\s*`);
 /** A section number before a heading's words: "1.1.1 Acting humanly", "2. Methods". */
 const NUMBERED = /^\d+(?:\.\d+)*\.?\s+\p{L}/u;
 /** A footnote's first line: its number or mark, then its text. */
@@ -401,7 +405,7 @@ function paragraphs(lines: Line[], body = 0, typical = 12, words = new Set<strin
       push();
       if (!bullet) item = ended || gap > typical * 1.4 || gap < 0 ? null : item;
     }
-    const text = bullet ? "- " + l.text.replace(/^([\uE000-\uE005]*)[•◦▪‣·●○■□–]\s*/, "$1") : l.text;
+    const text = bullet ? "- " + l.text.replace(MARKED_BULLET, "$1") : l.text;
     if (bullet) item = l.x + 4;
     if (!para) inNote = note;
     para = para ? join(para, text, words) : text;
