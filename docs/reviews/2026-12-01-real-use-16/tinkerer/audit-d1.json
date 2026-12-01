@@ -1,0 +1,121 @@
+{
+  "items": [
+    {
+      "path": "items/2026/a-very-long-title-about-the-neuroscience-of-habit-formation-01M8SPDRTKDH32BPYFB4F7FPMN",
+      "id": "01M8SPDRTKDH32BPYFB4F7FPMN",
+      "title": "A very long title about the neuroscience of habit formation and why cue-routine-reward loops are harder to break than to build",
+      "status": "inbox",
+      "skills": [
+        "habits"
+      ]
+    },
+    {
+      "path": "items/2026/building-effective-agents-01M8SPDRTHQZ3KS1QD71WHM881",
+      "id": "01M8SPDRTHQZ3KS1QD71WHM881",
+      "title": "Building Effective Agents",
+      "status": "inbox",
+      "skills": [
+        "ai"
+      ]
+    },
+    {
+      "path": "items/2026/lecture-4-the-testing-effect-01M8SPDVEREA9HXRC777K0SSAB",
+      "id": "01M8SPDVEREA9HXRC777K0SSAB",
+      "title": "Lecture 4 the testing effect",
+      "status": "inbox",
+      "skills": [
+        "learning"
+      ]
+    },
+    {
+      "path": "items/2026/notes-on-spaced-repetition-scheduling-fsrs-01M8SPDRTMRJQWYDRZ8X8Y5QST",
+      "id": "01M8SPDRTMRJQWYDRZ8X8Y5QST",
+      "title": "Notes on spaced repetition scheduling (FSRS)",
+      "status": "done",
+      "skills": [
+        "learning"
+      ]
+    },
+    {
+      "path": "items/2026/the-story-spine-01M8SPDRTJEY14X90PN19YMZ0A",
+      "id": "01M8SPDRTJEY14X90PN19YMZ0A",
+      "title": "The Story Spine",
+      "status": "done",
+      "skills": [
+        "storytelling-writing"
+      ]
+    },
+    {
+      "path": "items/2026/the-testing-effect-why-retrieval-beats-rereading-01M8SPDRTFVGFDZDA4CPCNPFRR",
+      "id": "01M8SPDRTFVGFDZDA4CPCNPFRR",
+      "title": "The Testing Effect: Why Retrieval Beats Rereading",
+      "status": "reading",
+      "skills": [
+        "learning",
+        "teaching"
+      ]
+    }
+  ],
+  "notes": [
+    {
+      "path": "skills/habits/notes.md",
+      "bytes": 1420,
+      "hash": "9203ff592aed",
+      "tinkerer": [
+        "Tinkerer day one: after coffee, recall one idea before checking."
+      ]
+    },
+    {
+      "path": "skills/learning/notes.md",
+      "bytes": 601,
+      "hash": "e9264b0f1216",
+      "tinkerer": [
+        "Tinkerer workshop plan: retrieval first, feedback next. See Habits for a cue."
+      ]
+    }
+  ],
+  "reviews": [
+    {
+      "ts": "2026-12-01T16:01:05.126Z",
+      "card": "01M8SPDW6VB7AMNRT7436GK0J8",
+      "rating": 1,
+      "elapsed_ms": 19711,
+      "session": "01M8S5CJ19A5VKA1Y9W02HNQ5W",
+      "due": "2026-12-02T16:01:05.126Z"
+    }
+  ],
+  "sessions": [
+    {
+      "type": "start",
+      "id": "01M8S5CJ19A5VKA1Y9W02HNQ5W",
+      "ts": "2026-12-01T16:00:45.097Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8S5CJ19A5VKA1Y9W02HNQ5W",
+      "ts": "2026-12-01T16:01:05.300Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    }
+  ],
+  "digs": [
+    {
+      "path": "skills/learning/digs.json",
+      "digs": [
+        {
+          "id": "01M8S5GXSH0CY9FGYY7MWE19SV",
+          "at": "2026-12-01T16:03:08.209Z",
+          "done_at": "2026-12-01T16:03:08.209Z",
+          "text": "Retrieval practice asks learners to bring an idea back from memory before rereading. That effort strengthens later recall and exposes gaps, whereas familiar words on the page can create an illusion of understanding. In a workshop I would ask people to explain a concept with the slides hidden, then show feedback and repeat it a few days later."
+        },
+        {
+          "id": "01M8S5JVGKSTFSS4Z75BMZS128",
+          "at": "2026-12-01T16:04:11.411Z",
+          "text": "Retrieval strengthens memory by making me recall without the source. I would hide my workshop slides, ask for an explanation, and only then show the answer."
+        }
+      ]
+    }
+  ]
+}

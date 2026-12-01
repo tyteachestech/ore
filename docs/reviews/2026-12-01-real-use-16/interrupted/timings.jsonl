@@ -1,0 +1,41 @@
+{"day":1,"label":"D1 start review","ms":46}
+{"day":1,"label":"D1 review usable","ms":823}
+{"day":1,"label":"reload 2026-12-01T11:00:00-08:00","ms":92}
+{"day":1,"label":"D1 rate Again","ms":436}
+{"day":1,"label":"reload 2026-12-01T14:00:00-08:00","ms":84}
+{"day":1,"label":"reload 2026-12-01T16:00:00-08:00","ms":73}
+{"day":1,"label":"D1 tutor send acknowledgement","ms":45}
+{"day":1,"label":"reload 2026-12-01T18:00:00-08:00","ms":81}
+{"day":1,"label":"Dig questions after click","ms":71084}
+{"day":1,"label":"reload 2026-12-01T21:00:00-08:00","ms":83}
+{"day":2,"label":"reload 2026-12-02T08:00:00-08:00","ms":72}
+{"day":2,"label":"reload 2026-12-02T11:00:00-08:00","ms":86}
+{"day":2,"label":"D2 import press","ms":24}
+{"day":2,"label":"reload 2026-12-02T14:00:00-08:00","ms":91}
+{"day":2,"label":"reload 2026-12-02T21:00:00-08:00","ms":69}
+{"day":2,"label":"D2 Dig questions","ms":75263}
+{"day":2,"label":"D2 exact Fact checked","ms":47}
+{"day":2,"label":"reload 2026-12-02T23:00:00-08:00","ms":109}
+{"day":3,"label":"reload 2026-12-03T08:00:00-08:00","ms":84}
+{"day":3,"label":"reload 2026-12-03T11:00:00-08:00","ms":78}
+{"day":3,"label":"reload 2026-12-03T14:00:00-08:00","ms":103}
+{"day":3,"label":"reload 2026-12-03T23:30:00-08:00","ms":86}
+{"day":4,"label":"reload 2026-12-04T08:00:00-08:00","ms":93}
+{"day":4,"label":"D4 checked answer","ms":50}
+{"day":4,"label":"reload 2026-12-04T11:00:00-08:00","ms":96}
+{"day":4,"label":"reload 2026-12-04T14:00:00-08:00","ms":92}
+{"day":1,"label":"Phone D1 launch usable","ms":1124}
+{"day":1,"label":"Phone D1 start review usable","ms":97}
+{"day":1,"label":"reload 2026-12-01T11:00:00-08:00","ms":161}
+{"day":1,"label":"reload 2026-12-01T14:00:00-08:00","ms":161}
+{"day":1,"label":"reload 2026-12-01T17:00:00-08:00","ms":163}
+{"day":1,"label":"reload 2026-12-01T20:00:00-08:00","ms":169}
+{"day":2,"label":"reload 2026-12-02T08:00:00-08:00","ms":197}
+{"day":2,"label":"reload 2026-12-02T11:00:00-08:00","ms":153}
+{"day":2,"label":"reload 2026-12-02T14:00:00-08:00","ms":275}
+{"day":2,"label":"reload 2026-12-02T17:00:00-08:00","ms":234}
+{"day":3,"label":"reload 2026-12-03T08:00:00-08:00","ms":263}
+{"day":3,"label":"reload 2026-12-03T11:00:00-08:00","ms":308}
+{"day":3,"label":"reload 2026-12-03T14:00:00-08:00","ms":219}
+{"day":4,"label":"reload 2026-12-04T08:00:00-08:00","ms":254}
+{"day":4,"label":"reload 2026-12-04T11:00:00-08:00","ms":267}

@@ -1,0 +1,155 @@
+{
+  "day": "d2-mid",
+  "reviews": [
+    {
+      "ts": "2026-12-01T19:00:31.462Z",
+      "card": "01M8SPHJMAX0RQ5RF61XSXD050",
+      "session": "01M8SFN0BDTTTAZZRVAVB9KXE4",
+      "confidence": 1,
+      "rating": 1,
+      "elapsed_ms": 23501,
+      "state_before": {
+        "due": "2026-11-27T21:00:35.339Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 2,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-11-25T21:00:35.339Z"
+      },
+      "state_after": {
+        "due": "2026-12-02T19:00:31.462Z",
+        "stability": 0.7012251,
+        "difficulty": 7.39450274,
+        "elapsed_days": 6,
+        "scheduled_days": 1,
+        "reps": 2,
+        "lapses": 1,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-01T19:00:31.462Z"
+      }
+    }
+  ],
+  "sessions": [
+    {
+      "type": "start",
+      "id": "01M8S5C0N5GFVZK2J3MGM7S6RW",
+      "ts": "2026-12-01T16:00:27.301Z"
+    },
+    {
+      "type": "start",
+      "id": "01M8SFN0BDTTTAZZRVAVB9KXE4",
+      "ts": "2026-12-01T19:00:07.661Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8SFN0BDTTTAZZRVAVB9KXE4",
+      "ts": "2026-12-01T19:00:31.864Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    }
+  ],
+  "digs": [
+    {
+      "id": "01M8SFPPR89Y2F58C0N60WCAW1",
+      "at": "2026-12-01T19:01:03.368Z",
+      "goal": "Explain retrieval practice to a beginner and use it in a workshop",
+      "text": "Retrieval practice means recalling the material before looking. I would ask workshop participants to explain the main point from memory.",
+      "ideas": [
+        {
+          "id": "01M8SPHJC17TAVD1J7DGZTZCD6",
+          "item": "01M8SPHE1QQRER7MB7WE8DWZKX",
+          "source": "The Testing Effect: Why Retrieval Beats Rereading",
+          "text": "after one week the tested group remembered roughly 50% more"
+        }
+      ],
+      "done_at": "2026-12-01T19:01:03.368Z"
+    },
+    {
+      "id": "01M8T7S8QQ8E58Z7GEJJKXEFCC",
+      "at": "2026-12-02T02:01:53.143Z",
+      "goal": "Explain retrieval practice to a beginner and use it in a workshop",
+      "text": "Retrieval is trying to recall an idea without the page. I can ask a learner to explain it.",
+      "ideas": [
+        {
+          "id": "01M8T7S7F0FHCX86T10B0TFG87",
+          "item": "01M8SPHE1QQRER7MB7WE8DWZKX",
+          "source": "The Testing Effect: Why Retrieval Beats Rereading",
+          "text": "Space the tests out, mix topics together, and check answers after each attempt."
+        },
+        {
+          "id": "01M8T7QSSEYT537SEMGNWRRQ23",
+          "item": "01M8SPHE1QQRER7MB7WE8DWZKX",
+          "source": "The Testing Effect: Why Retrieval Beats Rereading",
+          "text": "Effortful retrieval, the kind that feels a little hard, produces larger gains than easy retrieval."
+        },
+        {
+          "id": "01M8SPHJC17TAVD1J7DGZTZCD6",
+          "item": "01M8SPHE1QQRER7MB7WE8DWZKX",
+          "source": "The Testing Effect: Why Retrieval Beats Rereading",
+          "text": "after one week the tested group remembered roughly 50% more"
+        }
+      ],
+      "asks": [
+        {
+          "idea": "01M8T7S7F0FHCX86T10B0TFG87",
+          "q": "Once a learner explains an idea, what would you do next, and how would you set up later rounds?"
+        },
+        {
+          "idea": "01M8T7QSSEYT537SEMGNWRRQ23",
+          "q": "What would you change if learners could explain every idea right away, and why?"
+        }
+      ],
+      "ask_ai": {
+        "vendor": "codex",
+        "model": "gpt-6.2-sol",
+        "prompt_version": "dig@1"
+      },
+      "ai": {
+        "vendor": "codex",
+        "model": "gpt-6.2-sol",
+        "prompt_version": "dig@1"
+      }
+    }
+  ],
+  "notes": [
+    {
+      "path": "skills/habits/notes.md",
+      "text": "## Week 1\n\nKept the morning walk most days; missed it when the day started late.\n\n## Week 2\n\nKept the morning walk most days; missed it when the day started late.\n\n## Week 3\n\nKept the morning walk most days; missed it when the day started late.\n\n## Week 4\n\nKept the morning walk most days; missed it when the day started late.\n\n## Week 5\n\nKept the morning walk most days; missed it when the day started late.\n\n## Week 6\n\nKept the morning walk most days; missed it when the day started late.\n\n## Week 7\n\nKept the morning walk most days; missed it when the day started late.\n\n## Week 8\n\nKept the morning walk most days; missed it when the day started late.\n\n## Week 9\n\nKept the morning walk most days; missed it when the day started late.\n\n## Week 10\n\nKept the morning walk most days; missed it when the day started late.\n\n## Week 11\n\nKept the morning walk most days; missed it when the day started late.\n\n## Week 12\n\nKept the morning walk most days; missed it when the day started late.\n\n## Week 13\n\nKept the morning walk most days; missed it when the day started late.\n\n## Week 14\n\nKept the morning walk most days; missed it when the day started late.\n\n## What worked\n\nStacking the walk onto the first coffee made it stick.\n"
+    },
+    {
+      "path": "skills/learning/notes.md",
+      "text": "## Dig, 2026-12-01\n\nRetrieval practice means recalling the material before looking. I would ask workshop participants t\n\nInterruptions are why I need a clear cue to restart. This sentence is unfinished becauseo explain the main point from memory.\n\nRetrieval is trying to recall an idea without the page. I can ask a learner to explain it.\n\n<details><summary>Before a meeting</summary>\n\nWrite the next question.\n\n</details>\n\n<details><summary>Before a meeting</summary>\n\nRecall the last idea.\n\n</details>\n\n<details><summary>Example</summary>\n\nFirst example stays open.\n\n</details>\n\n<details><summary>Example</summary>\n\nSecond example stays closed.\n\n</details>\n"
+    }
+  ],
+  "chats": [
+    {
+      "file": "mx5d0hfu-1.json",
+      "id": "mx5d0hfu-1",
+      "title": "How could I resume a retrieval practice workshop after an i…",
+      "carry": [],
+      "turns": [
+        {
+          "id": "mx5d0hfu-1",
+          "message": "How could I resume a retrieval practice workshop after an interruption? Give me one concrete next action using my learning sources.",
+          "pointed": [
+            {
+              "kind": "skill",
+              "id": "learning",
+              "name": "Learning"
+            }
+          ],
+          "error": "The mock bridge isn’t answering on port 1768. Start it: PORT=1768 bun scripts/mock/bridge.ts"
+        }
+      ],
+      "created": "2026-12-02T00:00:15.805Z",
+      "updated": "2026-12-02T02:00:00.110Z"
+    }
+  ]
+}

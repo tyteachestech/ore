@@ -1,0 +1,185 @@
+{
+  "before": "23\n16\n7",
+  "retired": "22\n16\n7",
+  "restored": "23\n16\n7",
+  "responses": [
+    {
+      "args": [
+        "stats",
+        "--skill=ai"
+      ],
+      "result": [
+        {
+          "skill": "ai",
+          "name": "AI",
+          "priority": "P1",
+          "items_read": 22,
+          "items_live": 32,
+          "cards_live": 50,
+          "reviews": 247,
+          "retention": 0.6814159292035398,
+          "retention_n": 113,
+          "retention_own_words": null,
+          "retention_own_words_n": 0,
+          "retention_no_note": null,
+          "retention_no_note_n": 0,
+          "session_starts": 2,
+          "strength": {
+            "solid": 22,
+            "growing": 28,
+            "ready": 16,
+            "ready_today": 16,
+            "new": 8,
+            "win_back": 7,
+            "mended": 4,
+            "polished": 0,
+            "depth": 1207,
+            "peak": 23,
+            "level": 2,
+            "next_level_at": 45,
+            "explain": []
+          },
+          "growth": [
+            {
+              "week_end": "2026-09-18",
+              "solid": 15
+            },
+            {
+              "week_end": "2026-09-25",
+              "solid": 15
+            },
+            {
+              "week_end": "2026-10-02",
+              "solid": 13
+            },
+            {
+              "week_end": "2026-10-09",
+              "solid": 13
+            },
+            {
+              "week_end": "2026-10-16",
+              "solid": 13
+            },
+            {
+              "week_end": "2026-10-23",
+              "solid": 12
+            },
+            {
+              "week_end": "2026-10-30",
+              "solid": 14
+            },
+            {
+              "week_end": "2026-11-06",
+              "solid": 14
+            },
+            {
+              "week_end": "2026-11-13",
+              "solid": 17
+            },
+            {
+              "week_end": "2026-11-20",
+              "solid": 17
+            },
+            {
+              "week_end": "2026-11-27",
+              "solid": 20
+            },
+            {
+              "week_end": "2026-12-04",
+              "solid": 22
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "args": [
+        "stats",
+        "--skill=ai"
+      ],
+      "result": [
+        {
+          "skill": "ai",
+          "name": "AI",
+          "priority": "P1",
+          "items_read": 22,
+          "items_live": 32,
+          "cards_live": 51,
+          "reviews": 247,
+          "retention": 0.6814159292035398,
+          "retention_n": 113,
+          "retention_own_words": null,
+          "retention_own_words_n": 0,
+          "retention_no_note": null,
+          "retention_no_note_n": 0,
+          "session_starts": 2,
+          "strength": {
+            "solid": 23,
+            "growing": 28,
+            "ready": 16,
+            "ready_today": 16,
+            "new": 8,
+            "win_back": 7,
+            "mended": 4,
+            "polished": 0,
+            "depth": 1316,
+            "peak": 23,
+            "level": 2,
+            "next_level_at": 45,
+            "explain": []
+          },
+          "growth": [
+            {
+              "week_end": "2026-09-18",
+              "solid": 16
+            },
+            {
+              "week_end": "2026-09-25",
+              "solid": 16
+            },
+            {
+              "week_end": "2026-10-02",
+              "solid": 14
+            },
+            {
+              "week_end": "2026-10-09",
+              "solid": 14
+            },
+            {
+              "week_end": "2026-10-16",
+              "solid": 14
+            },
+            {
+              "week_end": "2026-10-23",
+              "solid": 13
+            },
+            {
+              "week_end": "2026-10-30",
+              "solid": 15
+            },
+            {
+              "week_end": "2026-11-06",
+              "solid": 15
+            },
+            {
+              "week_end": "2026-11-13",
+              "solid": 18
+            },
+            {
+              "week_end": "2026-11-20",
+              "solid": 18
+            },
+            {
+              "week_end": "2026-11-27",
+              "solid": 21
+            },
+            {
+              "week_end": "2026-12-04",
+              "solid": 23
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

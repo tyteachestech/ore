@@ -1,0 +1,173 @@
+{
+  "days": {
+    "2026-12-01": {
+      "ratings": [
+        {
+          "card": "01M8SPA407YP06Y42HW03V74T2",
+          "rating": 1,
+          "ts": "2026-12-01T16:01:22.518Z",
+          "due": "2026-12-02T16:01:22.518Z",
+          "elapsed_ms": 13413
+        },
+        {
+          "card": "01M8SPA405ZRXS103KRMJZXHZ8",
+          "rating": 3,
+          "ts": "2026-12-01T16:03:52.036Z",
+          "due": "2026-12-03T16:03:52.036Z",
+          "elapsed_ms": 22023,
+          "finishing": true
+        }
+      ],
+      "activeMs": 35436
+    },
+    "2026-12-02": {
+      "ratings": [
+        {
+          "card": "01M8S5P8BMF01Q0H5V5MTP67GG",
+          "rating": 3,
+          "ts": "2026-12-02T16:00:54.990Z",
+          "due": "2026-12-05T16:00:54.990Z",
+          "elapsed_ms": 53180,
+          "finishing": true
+        },
+        {
+          "card": "01M8S5P8TT9JWWY2W9BVYJXKYC",
+          "rating": 3,
+          "ts": "2026-12-02T16:00:55.587Z",
+          "due": "2026-12-05T16:00:55.587Z",
+          "elapsed_ms": 359,
+          "finishing": true
+        }
+      ],
+      "activeMs": 53539
+    },
+    "2026-12-03": {
+      "ratings": [
+        {
+          "card": "01M8SPA40FX9BH20ZHH2YXG3YM",
+          "rating": 3,
+          "ts": "2026-12-03T16:00:28.498Z",
+          "due": "2026-12-22T16:00:28.498Z",
+          "elapsed_ms": 503
+        }
+      ],
+      "activeMs": 503
+    },
+    "2026-12-04": {
+      "ratings": [
+        {
+          "card": "01M8SPA40G9YWSN81RF0AZ31XB",
+          "rating": 3,
+          "ts": "2026-12-04T16:00:01.743Z",
+          "due": "2026-12-14T16:00:01.743Z",
+          "elapsed_ms": 296
+        }
+      ],
+      "activeMs": 296
+    }
+  },
+  "sessions": [
+    {
+      "type": "start",
+      "id": "01M8S5D92ZB9HCNBVF9EPFPZGM",
+      "ts": "2026-12-01T16:01:08.703Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8S5D92ZB9HCNBVF9EPFPZGM",
+      "ts": "2026-12-01T16:01:22.695Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M8S5HJRN4T5GMRSH74NE9E7M",
+      "ts": "2026-12-01T16:03:29.685Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8S5HJRN4T5GMRSH74NE9E7M",
+      "ts": "2026-12-01T16:03:52.144Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 0,
+      "cut": [],
+      "depth_days": 2,
+      "kept_skills": [
+        {
+          "skill": "ai",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "type": "start",
+      "id": "01M8VQQY7393AX45EPFZVNBVKF",
+      "ts": "2026-12-02T16:00:01.251Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8VQQY7393AX45EPFZVNBVKF",
+      "ts": "2026-12-02T16:00:55.779Z",
+      "reviews": 2,
+      "kept": 2,
+      "rescued": 0,
+      "cut": [],
+      "depth_days": 5,
+      "kept_skills": [
+        {
+          "skill": "",
+          "n": 2
+        }
+      ]
+    },
+    {
+      "type": "start",
+      "id": "01M8YA5ERB68VHGW1R50876FT6",
+      "ts": "2026-12-03T16:00:27.403Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8YA5ERB68VHGW1R50876FT6",
+      "ts": "2026-12-03T16:00:28.673Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 1,
+      "cut": [
+        "teaching"
+      ],
+      "depth_days": 24,
+      "longest_days": 151,
+      "kept_skills": [
+        {
+          "skill": "teaching",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "type": "start",
+      "id": "01M90WHBTS409JJZPCHMVJ0DHZ",
+      "ts": "2026-12-04T16:00:00.857Z"
+    },
+    {
+      "type": "end",
+      "id": "01M90WHBTS409JJZPCHMVJ0DHZ",
+      "ts": "2026-12-04T16:00:02.028Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 1,
+      "cut": [],
+      "depth_days": 11,
+      "longest_days": 184,
+      "kept_skills": [
+        {
+          "skill": "teaching",
+          "n": 1
+        }
+      ]
+    }
+  ]
+}
