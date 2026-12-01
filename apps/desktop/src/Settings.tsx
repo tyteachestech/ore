@@ -281,6 +281,9 @@ export function Settings({ section: initial, onClose, notify }: { section?: Sect
           <div className="settings-page">
             <div className="settings-title">
               <h1>{title}</h1>
+              {/* Beside the title, where it takes no height: on a line of its own it pushed the page down as it came
+                  and up as it went, under a click (F-new-settings-shift). */}
+              {!data && !error && slow && <p className="loading" role="status">Loading your settings…</p>}
             </div>
             {error && (
               <p className="err">
@@ -288,7 +291,6 @@ export function Settings({ section: initial, onClose, notify }: { section?: Sect
                 {!data && <button className="settings-btn" style={{ marginLeft: 8 }} onClick={() => (ref.current?.focus(), setTries((n) => n + 1))}>Try again</button>}
               </p>
             )}
-            {!data && !error && slow && <p className="loading" role="status">Loading your settings…</p>}
             {data?.problems?.map((p) => <p key={p} className="err">skills.yaml in your library: {p}. Fix it in a text editor.</p>)}
 
             <Tabs.Content value="reading" tabIndex={-1}>

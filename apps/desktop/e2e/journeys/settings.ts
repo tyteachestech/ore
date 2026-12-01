@@ -61,10 +61,12 @@ journey("Settings: General's switches hold their place while the library's setti
   try {
     await page.keyboard.press("Meta+Comma");
     await page.getByRole("tab", { name: "General" }).click();
+    // Measured once it says it is loading: that line came and went too.
+    await page.getByText("Loading your settings").waitFor();
     const before = (await sw.boundingBox())!.y;
     await page.locator(".settings-path").waitFor();
     const after = (await sw.boundingBox())!.y;
-    if (Math.abs(after - before) > 1) throw new Error(`Sound effects moved ${Math.round(after - before)} px down as the settings came in: a click there as Settings opened missed it`);
+    if (Math.abs(after - before) > 1) throw new Error(`Sound effects moved ${Math.round(after - before)} px as the settings came in: a click there as Settings opened missed it`);
   } finally {
     await page.evaluate(() => void ((window as unknown as { __ORE_SLOW?: object }).__ORE_SLOW = undefined));
   }
