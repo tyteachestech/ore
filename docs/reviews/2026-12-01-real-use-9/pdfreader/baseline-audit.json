@@ -1,0 +1,35 @@
+{
+  "reviews": [
+    {
+      "ts": "2026-12-01T08:56:01.835Z",
+      "card": "01M8RD2W0X6B97TAMQ73ED1W5K",
+      "session": "01M8RD2W1AY0PS597KF9WTAEN2",
+      "confidence": 3,
+      "rating": 3,
+      "state_before": {
+        "due": "2026-12-01T08:56:01.835Z",
+        "stability": 0,
+        "difficulty": 0,
+        "elapsed_days": 0,
+        "scheduled_days": 0,
+        "reps": 0,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 0
+      },
+      "state_after": {
+        "due": "2026-12-03T08:56:01.835Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 2,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-01T08:56:01.835Z"
+      },
+      "finishing": true
+    }
+  ]
+}
