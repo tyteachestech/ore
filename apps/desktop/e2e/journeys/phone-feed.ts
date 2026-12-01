@@ -176,3 +176,16 @@ journey("phone Feed: Mute words in a feed, from a post's long press, hides its p
   await until("the pull read the feed again", async () => reads.n > before);
   if (await page.locator(".palette").count()) throw new Error("pulling the Feed down opened Search, not a check for new posts");
 }, "phone");
+
+// F1050: the Mac's ⌘K rows for a link, in the phone's Search.
+journey("phone Search: a feed's link offers Follow by the feed's name, not a search for its letters, and a tap follows it", async (page) => {
+  await blog(page, ["Spacing in practice"]);
+  await tap(page, page.getByRole("button", { name: "Search" }));
+  await page.locator("[cmdk-input]").fill("https://example.com/notes/feed.xml");
+  const row = page.locator("[cmdk-item]").first();
+  await until("the first row follows Field Notes", async () => /^Follow Field Notes/.test((await row.textContent()) ?? ""));
+  await tap(page, row);
+  await page.getByText(/ollowing Field Notes/).first().waitFor();
+  await openFeed(page);
+  await post(page, "Spacing in practice").waitFor();
+}, "phone");

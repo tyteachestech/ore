@@ -29,6 +29,7 @@ const WAITS: Record<string, string> = {
   "phone/PhoneApp.tsx feed open": "phone/Feed.tsx: Opening…",
   "phone/AddLink.tsx feed follow": "Finding its feed…",
   "Add.tsx feed find": "background: only offers Follow once a feed is found",
+  "Palette.tsx feed find": "background: Follow is named by its site until the feed answers",
   "Settings.tsx models": "background: the saved model shows until the list arrives",
   // The page reader reads a PDF's headings, tables and formulas (D125); its download (oreJob) shows "Downloading the PDF page reader".
   "Tables.tsx tables": "Reading the ",

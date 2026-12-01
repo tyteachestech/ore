@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { appendFileSync, readFileSync, rmSync } from "node:fs";
+import { appendFileSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { addHighlight } from "../src/annotations.ts";
 import { arrangeFeeds, clearPreviews, closePost, feedView, findFeed, followFeed, importOpml, listFeeds, markLater, markRead, openPost, parseFeed, refreshFeeds, restoreFeed, setFeed, unfollowFeed } from "../src/feeds.ts";
@@ -39,6 +39,12 @@ const YOUTUBE = `<?xml version="1.0" encoding="UTF-8"?><feed xmlns:yt="http://ww
 </feed>`;
 
 const ARTICLE = (t: string) => `<html><head><title>${t}</title></head><body><article><h1>${t}</h1>${`<p>${t} is a post with enough words in it to read as an article and not a stub page.</p>`.repeat(8)}</article></body></html>`;
+
+/** The feeds as followed a month ago: a new follow lists its newest posts whatever their age (D391). */
+const settled = (lib: Parameters<typeof listFeeds>[0], days = 30) => {
+  const file = join(lib.root, "feeds.yaml");
+  writeFileSync(file, readFileSync(file, "utf8").replace(/followed_at: .*/g, `followed_at: "${iso(days)}"`));
+};
 
 const realFetch = globalThis.fetch;
 afterEach(() => {
@@ -137,6 +143,7 @@ describe("the Feed", () => {
     const lib = await tempLibrary();
     await followFeed(lib, "https://simonwillison.net/");
     await followFeed(lib, "https://howiai.example.com/");
+    settled(lib);
     await refreshFeeds(lib);
     const v = feedView(lib);
     expect(v.posts.map((p) => p.title)).toEqual(["Newest", "Prompt injection & you", "Claire on agents"]);
@@ -151,6 +158,7 @@ describe("the Feed", () => {
     serve();
     const lib = await tempLibrary();
     await followFeed(lib, "https://simonwillison.net/");
+    settled(lib);
     await refreshFeeds(lib);
     serve(new Set(["simonwillison.net"]));
     const r = await refreshFeeds(lib);
@@ -210,6 +218,7 @@ describe("Later: a post he wants to read when he has the time (D385)", () => {
     serve();
     const lib = await tempLibrary();
     await followFeed(lib, "https://simonwillison.net/", { skills: ["ai"] });
+    settled(lib);
     await refreshFeeds(lib);
     return lib;
   };
@@ -296,6 +305,7 @@ describe("mute words: a feed's posts that won't teach him anything are left out 
     const lib = await tempLibrary();
     await followFeed(lib, "https://mixed.example.com/");
     await followFeed(lib, "https://howiai.example.com/");
+    settled(lib);
     await refreshFeeds(lib);
     return lib;
   };
@@ -361,6 +371,7 @@ describe("previews: a post is saved only once he keeps something from it", () =>
     serve();
     const lib = await tempLibrary();
     await followFeed(lib, "https://simonwillison.net/", { skills: ["ai"] });
+    settled(lib);
     await refreshFeeds(lib);
     const item = await openPost(lib, "https://simonwillison.net/2026/Nov/1/injection/");
     addHighlight(item, { exact: "enough words", intent: "keep" });
@@ -540,6 +551,7 @@ test("future dates cannot consume the last-two-weeks cache or hide today's post 
   serve(new Set(), { [url]: [xml, "application/rss+xml"] });
   const lib = await tempLibrary();
   await followFeed(lib, url);
+  settled(lib);
   await refreshFeeds(lib);
   expect(feedView(lib, now).posts.map((p) => p.title)).toEqual(["today", "undated"]);
   const path = join(lib.root, ".index/feeds.json");
@@ -688,4 +700,22 @@ describe("the Feed on the iPhone (D387)", () => {
     expect(String(err)).toContain("try again in a moment");
     expect(String(err)).not.toMatch(/Mac|yt-dlp/);
   });
+});
+
+// D391 (Tyler, 2026-11-30): he followed a blog whose newest post was a month old, and the Feed said
+// "No posts in the last two weeks", as if the follow had done nothing.
+test("a feed just followed lists its five newest posts whatever their age, for two weeks; then only the last two weeks'", async () => {
+  const item = (n: number) => `<item><title>post ${n}</title><link>https://quiet.example.com/p/${n}</link><pubDate>${ago(20 + n)}</pubDate></item>`;
+  const url = "https://quiet.example.com/feed";
+  serve(new Set(), { [url]: [`<?xml version="1.0"?><rss version="2.0"><channel><title>Quiet</title><link>https://quiet.example.com</link>${[3, 1, 7, 2, 6, 4, 5].map(item).join("")}</channel></rss>`, "application/rss+xml"] });
+  const lib = await tempLibrary();
+  await followFeed(lib, url);
+  await refreshFeeds(lib);
+  expect(feedView(lib).posts.map((p) => p.title)).toEqual(["post 1", "post 2", "post 3", "post 4", "post 5"]);
+  // Thirteen days on they are still there; a day later they have left, as any old post does.
+  expect(feedView(lib, new Date(Date.now() + 13 * day)).posts.length).toBe(5);
+  expect(feedView(lib, new Date(Date.now() + 15 * day)).posts).toEqual([]);
+  settled(lib);
+  await refreshFeeds(lib);
+  expect(feedView(lib).posts).toEqual([]);
 });

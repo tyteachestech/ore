@@ -719,3 +719,46 @@ journey("Feed: an OPML file follows its feeds with one Undo; an Undo whose write
     server.stop(true);
   }
 });
+
+// F1050 (Tyler, 2026-11-30): a blog's link pasted into ⌘K offered only "Ask your library: <link>".
+journey("⌘K: a blog's link leads with Follow, an article's with Add as a source, and neither offers Ask; a new follow lists its newest posts though they are a month old", async (page) => {
+  const old = new Date(Date.now() - 40 * 864e5).toUTCString();
+  const article = `<html><head><title>A linked post</title></head><body><article><h1>A linked post</h1>${"<p>Spacing beats cramming, as study after study has found over many decades of work.</p>".repeat(8)}</article></body></html>`;
+  const server: ReturnType<typeof Bun.serve> = Bun.serve({ port: 0, fetch: (r: Request): Response => {
+    const path = new URL(r.url).pathname;
+    if (path === "/feed.xml") return new Response(`<?xml version="1.0"?><rss version="2.0"><channel><title>Link Notes</title><link>http://localhost:${server.port}/</link><item><title>A month-old post</title><link>http://localhost:${server.port}/old.html</link><pubDate>${old}</pubDate></item></channel></rss>`, { headers: { "content-type": "application/rss+xml" } });
+    if (path === "/") return new Response(`<html><head><title>Link Notes</title><link rel="alternate" type="application/rss+xml" href="/feed.xml"></head><body>A blog</body></html>`, { headers: { "content-type": "text/html" } });
+    return new Response(article, { headers: { "content-type": "text/html" } });
+  } });
+  const site = `http://localhost:${server.port}/`;
+  const palette = page.getByRole("dialog", { name: "Command palette" });
+  const rows = () => palette.locator("[cmdk-item]").allTextContents();
+  try {
+    await page.keyboard.press("Meta+k");
+    await palette.locator("input").fill(`${site}?reading=1#posts`);
+    await until("Follow names the feed and what it holds, above Add as a source", async () => /^Follow Link Notes1 post.*\|Add as a source$/.test((await rows()).join("|")));
+    if ((await rows()).some((r) => /Ask your library/.test(r))) throw new Error("a link is offered to Ask your library");
+    await page.keyboard.press("Enter");
+    await page.getByText(/^Following Link Notes/).first().waitFor();
+    await page.getByRole("button", { name: /^Feed/ }).click();
+    await page.locator(".row.post", { hasText: "A month-old post" }).waitFor();
+    // An article: adding it is what ↵ does, and its blog can be followed from the row below.
+    await page.keyboard.press("Meta+k");
+    await palette.locator("input").fill(`${site}linked.html`);
+    await until("Add as a source leads, Follow joins below", async () => /^Add as a source\|Follow Link Notes/.test((await rows()).join("|")));
+    await page.keyboard.press("Enter");
+    await until("the article is in the library", async () => ((await ore("ls")) as { title: string }[]).some((i) => i.title === "A linked post"));
+    // Typing the word finds the box that follows a link.
+    await page.keyboard.press("Meta+k");
+    await palette.locator("input").fill("follow");
+    await palette.locator("[cmdk-item]", { hasText: "Follow a feed…" }).click();
+    await page.getByRole("dialog", { name: "Follow a feed" }).waitFor();
+    await page.keyboard.press("Escape");
+    // F1052: what opened the box (the palette) is gone, and the keys still have a place.
+    await page.getByRole("dialog", { name: "Follow a feed" }).waitFor({ state: "detached" });
+    await until("the box left with Esc gives the keys to the screen, not <body>", () => page.evaluate(() => document.activeElement !== document.body));
+  } finally {
+    await ore("feed", "unfollow", `${site}feed.xml`).catch(() => {});
+    server.stop(true);
+  }
+});

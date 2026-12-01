@@ -46,10 +46,12 @@ export type Followed = { feed: { url: string; title: string }; already: boolean;
  *  follows its feed: nothing is added as a source, as the Mac's Follow box (F385). */
 /** `onAdded`'s `open`: the sheet was still up when it went in, so what it added opens (D109); closed meanwhile, he
  *  has moved on (another sheet, another page) and it only says so. */
-export function AddLink({ skill, follow, onClose, onAdded, onFollowed }: { skill?: string; follow?: boolean; onClose: () => void; onAdded: (text: AddedText | undefined, open: boolean) => void; onFollowed?: (r: Followed, link: string) => void }) {
+/** `start`: a link picked in Search (D390): the sheet opens on it and follows it at once, so the wait
+ *  and a refusal show here, where he can fix the link. */
+export function AddLink({ skill, follow, start, onClose, onAdded, onFollowed }: { skill?: string; follow?: boolean; start?: string; onClose: () => void; onAdded: (text: AddedText | undefined, open: boolean) => void; onFollowed?: (r: Followed, link: string) => void }) {
   const place = follow ? FOLLOW : (skill ?? "");
   const left = leftLinks.get(place);
-  const [url, setUrl] = useState(left?.text ?? "");
+  const [url, setUrl] = useState(start ?? left?.text ?? "");
   const [pasted, setPasted] = useState<Pasted | null>(left?.pasted ?? null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -101,6 +103,13 @@ export function AddLink({ skill, follow, onClose, onAdded, onFollowed }: { skill
       field.current?.focus(); // back on the link he can fix, as the Mac's Add does (Codex sweep 3, a11y)
     }
   };
+  const began = useRef(false);
+  useEffect(() => {
+    if (!start || began.current) return;
+    began.current = true;
+    remember(start, null); // a follow that fails and is left is there the next time, as a link he typed is
+    void add();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // A file or a photo instead: iOS's own picker (Photo Library, Take Photo, Choose Files), as Notes' attach is.
   const picker = useRef<HTMLInputElement>(null);
   const pick = async (list: FileList | null) => {
