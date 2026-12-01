@@ -1,0 +1,109 @@
+{
+  "release-datasette-charts-pie-0-1a0-01M8PK2Q516RT8N82J71QPDWHR": {
+    "title": "\"Release: datasette-charts-pie 0.1a0\"",
+    "published": [],
+    "status": [
+      "reading"
+    ],
+    "images": 4,
+    "interactive_warnings": 0,
+    "timed_paragraphs": 0,
+    "files": [
+      "doc.md",
+      "thumbnail.png",
+      "source.html",
+      "notes.md"
+    ],
+    "note": "My cobalt heron plan compares the Sunburst and Rose charts on Thursday at 09:20.\n\n![Diagram](diagrams/diagram-1.excalidraw)\n",
+    "finished_at": []
+  },
+  "release-sqlite-utils-4-2-2-01M8S5GJNWNXSJ5SNSKNW5XZK7": {
+    "title": "\"Release: sqlite-utils 4.2.2\"",
+    "published": [
+      "2026-11-29T22:28:22.000Z"
+    ],
+    "status": [
+      "inbox"
+    ],
+    "images": 0,
+    "interactive_warnings": 0,
+    "timed_paragraphs": 0,
+    "files": [
+      "doc.md",
+      "source.html",
+      "notes.md"
+    ],
+    "note": "Compare the release date to the installed sqlite-utils version before adopting it.",
+    "finished_at": []
+  },
+  "checking-examples-before-remembering-them-01M8S5JHQAGH1HRYJ8R82VMFG4": {
+    "title": "Checking examples before remembering them",
+    "published": [],
+    "status": [
+      "done"
+    ],
+    "images": 0,
+    "interactive_warnings": 0,
+    "timed_paragraphs": 0,
+    "files": [
+      "doc.md",
+      "annotations.tys-mac.jsonl",
+      "source.md",
+      "notes.md"
+    ],
+    "note": "## Recall\n\nGrouping changes order: (2+3)*4 is 20, while 2+3*4 is 14. Negation reverses a code condition.",
+    "finished_at": [
+      "2026-12-03T16:03:27.348Z"
+    ]
+  },
+  "learning-part-1-sleep-for-success-01M8S5JGBWSCZ4GBN240XX4JRE": {
+    "title": "\"'Learning' part 1 - Sleep for success\"",
+    "published": [
+      "2016-05-05"
+    ],
+    "status": [
+      "reading"
+    ],
+    "images": 0,
+    "interactive_warnings": 0,
+    "timed_paragraphs": 17,
+    "files": [
+      "doc.md",
+      "page.html",
+      "source.mp3",
+      "transcript.vtt"
+    ],
+    "finished_at": []
+  },
+  "gps-01M8VQR1QPDKFXQAJNRQ0W7D6P": {
+    "title": "GPS",
+    "published": [],
+    "status": [
+      "reading"
+    ],
+    "images": 0,
+    "interactive_warnings": 61,
+    "timed_paragraphs": 0,
+    "files": [
+      "doc.md",
+      "thumbnail.png",
+      "source.html"
+    ],
+    "finished_at": []
+  },
+  "api-v2-users-json-01M8S5J0GP7KDC5GNV5J8H884R": {
+    "title": "/api/v2/users.json",
+    "published": [],
+    "status": [
+      "reading"
+    ],
+    "images": 0,
+    "interactive_warnings": 0,
+    "timed_paragraphs": 0,
+    "files": [
+      "doc.md",
+      "source.md"
+    ],
+    "finished_at": []
+  }
+}

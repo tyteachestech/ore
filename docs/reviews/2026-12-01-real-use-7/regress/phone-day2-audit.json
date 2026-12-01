@@ -1,0 +1,162 @@
+[
+  {
+    "path": "/lib/reviews/2026-11.iphone.jsonl",
+    "rows": [
+      {
+        "ts": "2026-11-30T16:00:31.456Z",
+        "card": "01M8R2KJQ25PJXY6PY03TV8T1V",
+        "session": "01M8PJZD27EFDBP4QCNZD1QEKR",
+        "confidence": 1,
+        "rating": 1,
+        "elapsed_ms": 597,
+        "state_before": {
+          "due": "2026-02-18T10:49:27.482Z",
+          "stability": 2.3065,
+          "difficulty": 2.11810397,
+          "elapsed_days": 0,
+          "scheduled_days": 2,
+          "reps": 1,
+          "lapses": 0,
+          "learning_steps": 0,
+          "state": 2,
+          "last_review": "2026-02-16T10:49:27.482Z"
+        },
+        "state_after": {
+          "due": "2026-12-01T16:00:31.456Z",
+          "stability": 1.24111113,
+          "difficulty": 7.39450274,
+          "elapsed_days": 287,
+          "scheduled_days": 1,
+          "reps": 2,
+          "lapses": 1,
+          "learning_steps": 0,
+          "state": 2,
+          "last_review": "2026-11-30T16:00:31.456Z"
+        }
+      }
+    ]
+  },
+  {
+    "path": "/lib/reviews/2026-12.iphone.jsonl",
+    "rows": [
+      {
+        "ts": "2026-12-01T16:02:09.102Z",
+        "card": "01M8R2KJQBZBWX0YAKTAEH6T6F",
+        "session": "01M8S5E9F1YS3D7CYTNY5DV6YV",
+        "confidence": 2,
+        "answer": "if (!ready) run();",
+        "rating": 1,
+        "elapsed_ms": 27151,
+        "state_before": {
+          "due": "2026-07-05T23:02:56.453Z",
+          "stability": 1.2931,
+          "difficulty": 5.11217071,
+          "elapsed_days": 0,
+          "scheduled_days": 1,
+          "reps": 1,
+          "lapses": 0,
+          "learning_steps": 0,
+          "state": 2,
+          "last_review": "2026-07-04T23:02:56.453Z"
+        },
+        "state_after": {
+          "due": "2026-12-02T16:02:09.102Z",
+          "stability": 0.76940798,
+          "difficulty": 8.37863212,
+          "elapsed_days": 150,
+          "scheduled_days": 1,
+          "reps": 2,
+          "lapses": 1,
+          "learning_steps": 0,
+          "state": 2,
+          "last_review": "2026-12-01T16:02:09.102Z"
+        }
+      }
+    ]
+  },
+  {
+    "path": "/lib/sessions/2026-11.iphone.jsonl",
+    "rows": [
+      {
+        "type": "start",
+        "id": "01M8PJZD1MV388D7N4HGZBECCZ",
+        "ts": "2026-11-30T16:00:30.772Z"
+      },
+      {
+        "type": "start",
+        "id": "01M8PJZD27EFDBP4QCNZD1QEKR",
+        "ts": "2026-11-30T16:00:30.791Z"
+      },
+      {
+        "type": "end",
+        "id": "01M8PJZD1MV388D7N4HGZBECCZ",
+        "ts": "2026-11-30T16:00:30.806Z",
+        "reviews": 0,
+        "kept": 0,
+        "rescued": 0,
+        "cut": []
+      },
+      {
+        "type": "end",
+        "id": "01M8PJZD27EFDBP4QCNZD1QEKR",
+        "ts": "2026-11-30T16:00:31.584Z",
+        "reviews": 1,
+        "kept": 0,
+        "rescued": 0,
+        "cut": []
+      }
+    ]
+  },
+  {
+    "path": "/lib/sessions/2026-12.iphone.jsonl",
+    "rows": [
+      {
+        "type": "start",
+        "id": "01M8S5C3JB36RSKFWV0P5K813D",
+        "ts": "2026-12-01T16:00:30.283Z"
+      },
+      {
+        "type": "start",
+        "id": "01M8S5C3JY8SWA3YZ0FD5RQEKX",
+        "ts": "2026-12-01T16:00:30.302Z"
+      },
+      {
+        "type": "end",
+        "id": "01M8S5C3JB36RSKFWV0P5K813D",
+        "ts": "2026-12-01T16:00:30.319Z",
+        "reviews": 0,
+        "kept": 0,
+        "rescued": 0,
+        "cut": []
+      },
+      {
+        "type": "start",
+        "id": "01M8S5E9E8FQCAW7Q5H5PB2F0R",
+        "ts": "2026-12-01T16:01:41.832Z"
+      },
+      {
+        "type": "start",
+        "id": "01M8S5E9F1YS3D7CYTNY5DV6YV",
+        "ts": "2026-12-01T16:01:41.857Z"
+      },
+      {
+        "type": "end",
+        "id": "01M8S5E9E8FQCAW7Q5H5PB2F0R",
+        "ts": "2026-12-01T16:01:41.866Z",
+        "reviews": 0,
+        "kept": 0,
+        "rescued": 0,
+        "cut": []
+      },
+      {
+        "type": "end",
+        "id": "01M8S5E9F1YS3D7CYTNY5DV6YV",
+        "ts": "2026-12-01T16:02:09.252Z",
+        "reviews": 1,
+        "kept": 0,
+        "rescued": 0,
+        "cut": []
+      }
+    ]
+  }
+]

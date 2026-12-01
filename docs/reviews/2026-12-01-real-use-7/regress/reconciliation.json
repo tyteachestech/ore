@@ -1,0 +1,115 @@
+{
+  "days": [
+    {
+      "day": 1,
+      "date": "2026-11-30",
+      "ratings": [
+        {
+          "card": "01M8R2KJQ25PJXY6PY03TV8T1V",
+          "rating": 1,
+          "ts": "2026-11-30T16:01:53.054Z",
+          "elapsed_ms": 70208,
+          "due": "2026-12-01T16:01:53.054Z"
+        }
+      ],
+      "credited_ms": 70208,
+      "today": null,
+      "receipt": [
+        {
+          "reviews": 1,
+          "kept": 0,
+          "ts": "2026-11-30T16:01:53.188Z"
+        }
+      ]
+    },
+    {
+      "day": 2,
+      "date": "2026-12-01",
+      "ratings": [
+        {
+          "card": "01M8R2KJQBZBWX0YAKTAEH6T6F",
+          "rating": 1,
+          "ts": "2026-12-01T16:02:47.270Z",
+          "elapsed_ms": 28728,
+          "due": "2026-12-02T16:02:47.270Z"
+        }
+      ],
+      "credited_ms": 28728,
+      "today": {
+        "active_ms": 28728,
+        "new_today": 0,
+        "due": 173
+      },
+      "receipt": [
+        {
+          "reviews": 1,
+          "kept": 0,
+          "ts": "2026-12-01T16:02:47.620Z"
+        }
+      ]
+    },
+    {
+      "day": 3,
+      "date": "2026-12-02",
+      "ratings": [
+        {
+          "card": "01M8R2KJQ02WPWCRGMCSFEAXA7",
+          "rating": 1,
+          "ts": "2026-12-02T16:00:02.690Z",
+          "elapsed_ms": 248,
+          "due": "2026-12-03T16:00:02.690Z"
+        }
+      ],
+      "credited_ms": 248,
+      "today": {
+        "active_ms": 248,
+        "new_today": 0,
+        "due": 173
+      },
+      "receipt": [
+        {
+          "reviews": 1,
+          "kept": 0,
+          "ts": "2026-12-02T16:00:02.807Z"
+        }
+      ]
+    },
+    {
+      "day": 4,
+      "date": "2026-12-03",
+      "ratings": [
+        {
+          "card": "01M8R2KJQCPZTE9G3CTMG9Y1GN",
+          "rating": 1,
+          "ts": "2026-12-03T16:00:52.150Z",
+          "elapsed_ms": 45760,
+          "due": "2026-12-04T16:00:52.150Z"
+        }
+      ],
+      "credited_ms": 45760,
+      "today": {
+        "active_ms": 45760,
+        "new_today": 0,
+        "due": 174
+      },
+      "receipt": [
+        {
+          "reviews": 1,
+          "kept": 0,
+          "ts": "2026-12-03T16:00:52.378Z"
+        }
+      ]
+    }
+  ],
+  "dueCheck": {
+    "at": 1796313809742,
+    "checked": 3,
+    "mismatches": []
+  },
+  "reviewCount": 4,
+  "earlier_full_queue_check": {
+    "checked": 164,
+    "mismatches": 0,
+    "note": "Compared live returned due times to latest canonical review states before the source-specific due query; recorded in execution output."
+  }
+}

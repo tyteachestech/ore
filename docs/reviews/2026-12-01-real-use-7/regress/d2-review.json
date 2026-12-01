@@ -1,0 +1,117 @@
+{
+  "at": "d2-review",
+  "reviews": [
+    {
+      "ts": "2026-11-30T16:01:53.054Z",
+      "card": "01M8R2KJQ25PJXY6PY03TV8T1V",
+      "session": "01M8PJZRB8W5A6QWMN3BMNWA8P",
+      "confidence": 1,
+      "rating": 1,
+      "elapsed_ms": 70208,
+      "state_before": {
+        "due": "2026-02-18T10:49:27.482Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 2,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-02-16T10:49:27.482Z"
+      },
+      "state_after": {
+        "due": "2026-12-01T16:01:53.054Z",
+        "stability": 1.24111113,
+        "difficulty": 7.39450274,
+        "elapsed_days": 287,
+        "scheduled_days": 1,
+        "reps": 2,
+        "lapses": 1,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-11-30T16:01:53.054Z"
+      }
+    },
+    {
+      "ts": "2026-12-01T16:02:47.270Z",
+      "card": "01M8R2KJQBZBWX0YAKTAEH6T6F",
+      "session": "01M8S5FCFEV9EHJ63SZEKHQH5E",
+      "confidence": 2,
+      "answer": "if (!ready) run();",
+      "rating": 1,
+      "elapsed_ms": 28728,
+      "state_before": {
+        "due": "2026-07-05T23:02:56.453Z",
+        "stability": 1.2931,
+        "difficulty": 5.11217071,
+        "elapsed_days": 0,
+        "scheduled_days": 1,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-07-04T23:02:56.453Z"
+      },
+      "state_after": {
+        "due": "2026-12-02T16:02:47.270Z",
+        "stability": 0.76940798,
+        "difficulty": 8.37863212,
+        "elapsed_days": 150,
+        "scheduled_days": 1,
+        "reps": 2,
+        "lapses": 1,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-01T16:02:47.270Z"
+      }
+    }
+  ],
+  "sessions": [
+    {
+      "type": "start",
+      "id": "01M8PJZRB8W5A6QWMN3BMNWA8P",
+      "ts": "2026-11-30T16:00:42.344Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8PJZRB8W5A6QWMN3BMNWA8P",
+      "ts": "2026-11-30T16:01:53.188Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M8S5B6ZRAG75GZ5QY81BY014",
+      "ts": "2026-12-01T16:00:01.016Z"
+    },
+    {
+      "type": "start",
+      "id": "01M8S5C7A9BCJ280Y4D92A6KXG",
+      "ts": "2026-12-01T16:00:34.121Z"
+    },
+    {
+      "type": "start",
+      "id": "01M8S5D7HC3013JYV3KMFY9FET",
+      "ts": "2026-12-01T16:01:07.116Z"
+    },
+    {
+      "type": "start",
+      "id": "01M8S5FCFEV9EHJ63SZEKHQH5E",
+      "ts": "2026-12-01T16:02:17.710Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8S5FCFEV9EHJ63SZEKHQH5E",
+      "ts": "2026-12-01T16:02:47.620Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    }
+  ],
+  "totalReviews": 1218,
+  "totalSessions": 7
+}

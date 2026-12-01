@@ -1,0 +1,26 @@
+{
+  "day": 4,
+  "now": 1796313652267,
+  "args": [
+    "session",
+    "end",
+    "01M8YA65AQ5G9DBVFWSKYSTACP"
+  ],
+  "value": {
+    "type": "end",
+    "id": "01M8YA65AQ5G9DBVFWSKYSTACP",
+    "ts": "2026-12-03T16:00:52.378Z",
+    "reviews": 1,
+    "kept": 0,
+    "rescued": 0,
+    "cut": [],
+    "calibration": null,
+    "missed": [
+      {
+        "card": "01M8R2KJQCPZTE9G3CTMG9Y1GN",
+        "question": "What's a common mistake with cognitive load theory?",
+        "answer": "The simplest version is often good enough, and complexity should be earned."
+      }
+    ]
+  }
+}
