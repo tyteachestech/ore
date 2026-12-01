@@ -6,7 +6,7 @@ import {
 } from "@milkdown/kit/preset/commonmark";
 import { insertTableCommand } from "@milkdown/kit/preset/gfm";
 import { toggleMark, wrapIn } from "@milkdown/kit/prose/commands";
-import type { Node as PmNode, Slice } from "@milkdown/kit/prose/model";
+import { Fragment as PmFragment, Slice, type Node as PmNode } from "@milkdown/kit/prose/model";
 import { closeHistory, isHistoryTransaction } from "@milkdown/kit/prose/history";
 import { NodeSelection, Plugin, PluginKey, TextSelection, type EditorState } from "@milkdown/kit/prose/state";
 import { Decoration, DecorationSet, type EditorView, type ViewMutationRecord } from "@milkdown/kit/prose/view";
@@ -891,24 +891,28 @@ const imagesOf = (s: Slice) => {
   s.content.descendants((n) => void (n.type.name === "image" && /^images\//.test(String(n.attrs.src)) && srcs.push(String(n.attrs.src))));
   return srcs;
 };
-/** Copies each pasted picture beside this note, and the pasted block follows the name it got here. */
-async function bringImages(live: Live, view: EditorView, dir: string, srcs: string[]) {
-  for (const src of new Set(srcs)) {
-    try {
-      const to = await live.current.p.onAttach(`${dir}/${decodeURI(src)}`);
-      if (!to) continue;
-      // Every block that links it, drawn again now its file is here.
-      const at: number[] = [];
-      view.state.doc.descendants((n, pos) => void (n.type.name === "image" && n.attrs.src === src && at.push(pos)));
-      let tr = view.state.tr;
-      for (const pos of at) tr = tr.setNodeMarkup(pos, undefined, { ...view.state.doc.nodeAt(pos)!.attrs, src: to });
-      if (at.length && to !== src) view.dispatch(tr);
-      else for (const img of view.dom.querySelectorAll<HTMLImageElement>("img.note-image")) if (img.getAttribute("src") && !img.naturalWidth) img.src = img.src; // asked for before its file came
-    } catch (e) {
-      live.current.p.notify(`A picture wasn’t copied with the note: ${errorText(e)}`, "error");
-    }
+/** Copies each pasted picture beside this note, and the pasted block takes the name it got here. Only the pasted
+ *  blocks: they carry a mark of this paste on their link until then, or a picture this note already had under the
+ *  same file name was pointed at the pasted one (real-use round 12). */
+let pastes = 0;
+const PASTED = /#ore-paste-\d+$/;
+async function bringImages(live: Live, view: EditorView, dir: string, marked: string[]) {
+  for (const mark of new Set(marked)) {
+    const src = mark.replace(PASTED, "");
+    // A picture that could not be copied keeps its link as copied, and onAttach says why.
+    const to = (await live.current.p.onAttach(`${dir}/${decodeURI(src)}`).catch(() => null)) ?? src;
+    let tr = view.state.tr;
+    view.state.doc.descendants((n, pos) => void (n.type.name === "image" && n.attrs.src === mark && (tr = tr.setNodeMarkup(pos, undefined, { ...n.attrs, src: to }))));
+    if (tr.docChanged) view.dispatch(tr.setMeta("addToHistory", false));
   }
 }
+/** The slice with each of its picture links through `to`. */
+const mapImages = (f: PmFragment, to: (src: string) => string): PmFragment => {
+  const out: PmNode[] = [];
+  f.forEach((n) => void out.push(n.type.name === "image" ? n.type.create({ ...n.attrs, src: to(String(n.attrs.src)) }, null, n.marks) : n.copy(mapImages(n.content, to))));
+  return PmFragment.fromArray(out);
+};
+
 /** Copies each pasted drawing beside this note: under its own name when that is free here, else under a free one,
  *  and the pasted block (the last that links the name) follows it. */
 async function bringDiagrams(live: Live, view: EditorView, from: string[], names: string[]) {
@@ -957,10 +961,13 @@ function imagePaste(live: Live) {
             const c = copiedFrom();
             if (!c || c.noteArgs.join(" ") === live.current.p.noteArgs.join(" ")) return slice;
             const names = diagramsOf(slice).filter((n) => c.names.includes(n));
-            const images = imagesOf(slice).filter((i) => c.images.includes(i));
             if (names.length) setTimeout(() => void bringDiagrams(live, view, c.noteArgs, names));
-            if (images.length) setTimeout(() => void bringImages(live, view, c.dir, images));
-            return slice;
+            if (!imagesOf(slice).some((i) => c.images.includes(i))) return slice;
+            const mark = `#ore-paste-${++pastes}`;
+            const marked: string[] = [];
+            const content = mapImages(slice.content, (src) => (c.images.includes(src) ? (marked.push(src + mark), src + mark) : src));
+            setTimeout(() => void bringImages(live, view, c.dir, marked));
+            return new Slice(content, slice.openStart, slice.openEnd);
           },
           // Before the editor's own paste handling (Milkdown's would paste a copied file's name as text).
           handleDOMEvents: { copy: copy, cut: copy, paste: (view, e) => {

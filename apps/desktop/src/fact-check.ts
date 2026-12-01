@@ -27,8 +27,9 @@ const sameMinuses = (a: string, b: string) => {
   return x.length === y.length ? x === y : x.replace(/\+/g, "") === y.replace(/\+/g, "");
 };
 
-/** An ion's charge: the plus signs closing a symbol ("Na+", "Ca2+"). */
-const charges = (s: string) => (s.normalize("NFKC").match(/(?<=[\p{L}\d])[+⁺]+(?![\p{L}\d+])/gu) ?? []).join(" ");
+/** An ion's charge: the plus or minus signs closing a symbol ("Na+", "Ca2+", "Cl−"; real-use round 12). A hyphen
+ *  inside a word or between numbers closes nothing. */
+const charges = (s: string) => (s.normalize("NFKC").match(/(?<=[\p{L}\d])[+\-−]+(?![\p{L}\d+\-−])/gu) ?? []).join(" ").replace(/−/g, "-");
 
 /** A short word's capitals are its meaning (Co and CO, pH, kW, s and S): typed in another mix of cases it is another
  *  thing. Typed all in lowercase it is the same word from someone who doesn't reach for Shift, and the capital that

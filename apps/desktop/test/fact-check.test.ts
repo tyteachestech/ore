@@ -161,3 +161,13 @@ test("another unit, symbol, charge, code name or place for the minus is not the 
   expect(factMatches("The Red Sea", "the red sea")).toBe(true);
   expect(factMatches("Black Cat", "black cat")).toBe(true);
 });
+
+test("a missing or changed negative charge is not the answer (real-use round 12)", () => {
+  for (const a of ["Cl−", "Cl-", "Cl⁻", "SO4 2-"]) expect(factMatches(a.replace(/[-−⁻]$/, ""), a)).toBe(false);
+  expect(factMatches("Cl+", "Cl−")).toBe(false);
+  expect(factMatches("Cl-", "Cl−")).toBe(true);
+  expect(factMatches("Cl-", "Cl⁻")).toBe(true);
+  // A hyphen inside a word or between years is no charge.
+  expect(factMatches("well known", "well-known")).toBe(true);
+  expect(factMatches("1939 to 1945", "1939-1945 (1939 to 1945)")).toBe(true);
+});

@@ -1867,6 +1867,11 @@ journey("note: a whole note copied into another brings its picture and its drawi
   writeFileSync(file, Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64"));
   const src = ((await ore("notes", from, "--attach", file)) as { attached: string }).attached;
   await ore("notes", from, "--append", `![](${src})`, "--heading", "Pictures");
+  // The note it goes into has a picture of its own under the same file name: another picture (real-use round 12).
+  const own = join(mkdtempSync(join(tmpdir(), "ore-copy-")), "Round eleven.png");
+  writeFileSync(own, Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64"));
+  const kept = ((await ore("notes", to, "--attach", own)) as { attached: string }).attached;
+  await ore("notes", to, "--append", `![](${kept})`, "--heading", "Its own picture");
   await openDone(page, "The Story Spine");
   const pm = page.locator(".note-editor .ProseMirror").first();
   await until("the picture shows", async () => (await pm.locator("img.note-image").count()) >= 1, 6000);
@@ -1903,6 +1908,8 @@ journey("note: a whole note copied into another brings its picture and its drawi
     return links.length ? links.filter((l) => !existsSync(join(n.dir, decodeURI(l)))).join(" ") : "no picture linked yet";
   };
   await until("the pasted picture's file is beside the note it was pasted into", async () => (await missing()) === "", 8000).catch(async () => { throw new Error(`pictures linked with no file: ${await missing()}`); });
+  const pictures = async () => [...((await ore("notes", to)) as { text: string }).text.matchAll(/!\[[^\]]*\]\((images\/[^)\s]+)\)/g)].map((m) => m[1]!).sort().join(" ");
+  await until("its own picture keeps its link, and the pasted one has a name of its own", async () => (await pictures()) === [kept, kept.replace(".png", "-2.png")].sort().join(" "), 8000).catch(async () => { throw new Error(`the note links ${await pictures()}`); });
   await until("the pasted picture shows", () => note.evaluate((el) => [...el.querySelectorAll<HTMLImageElement>("img.note-image")].every((i) => i.naturalWidth > 0)), 6000);
 });
 
