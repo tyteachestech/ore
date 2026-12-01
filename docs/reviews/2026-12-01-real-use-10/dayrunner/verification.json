@@ -1,0 +1,184 @@
+{
+  "macRatings": 84,
+  "macMismatches": [],
+  "phoneRatings": 15,
+  "phoneMismatches": [],
+  "todayChecks": 63,
+  "todayFailures": [],
+  "receipts": [
+    {
+      "day": "2026-12-01",
+      "id": "01M8S5DKA23VJQAVJZ9EEQ8ARF",
+      "reviews": 10,
+      "kept": 8,
+      "depth": 118,
+      "ok": true
+    },
+    {
+      "day": "2026-12-02",
+      "id": "01M8VQQY9CY2S6J681WAAXQ7B3",
+      "reviews": 10,
+      "kept": 10,
+      "depth": 159,
+      "ok": true
+    },
+    {
+      "day": "2026-12-02",
+      "id": "01M8VREKVQTJHVDBXAG049YRA4",
+      "reviews": 2,
+      "kept": 2,
+      "depth": 14,
+      "ok": true
+    },
+    {
+      "day": "2026-12-03",
+      "id": "01M8YA6BAE5V9V9JDWTZ6HB319",
+      "reviews": 29,
+      "kept": 27,
+      "depth": 474,
+      "ok": true
+    },
+    {
+      "day": "2026-12-04",
+      "id": "01M90WHCDTJBNZC60GWHDQ4RAV",
+      "reviews": 7,
+      "kept": 7,
+      "depth": 103,
+      "ok": true
+    },
+    {
+      "day": "2026-12-05",
+      "id": "01M93EY3KKTDAJD0VY7Z9FWCVN",
+      "reviews": 10,
+      "kept": 10,
+      "depth": 178,
+      "ok": true
+    },
+    {
+      "day": "2026-12-06",
+      "id": "01M961ATBXC42D0BNAGATYVAHB",
+      "reviews": 7,
+      "kept": 7,
+      "depth": 112,
+      "ok": true
+    },
+    {
+      "day": "2026-12-07",
+      "id": "01M98KQHE24BFKKTB34DVNZM55",
+      "reviews": 7,
+      "kept": 7,
+      "depth": 115,
+      "ok": true
+    },
+    {
+      "day": "2026-12-07",
+      "id": "01M98MD6JFABYDDV3P9TRQXH2M",
+      "reviews": 0,
+      "kept": 0,
+      "depth": 0,
+      "ok": true
+    },
+    {
+      "day": "2026-12-07",
+      "id": "01M98MH9VZJWG32N421FBW8E94",
+      "reviews": 1,
+      "kept": 1,
+      "depth": 2,
+      "ok": true
+    },
+    {
+      "day": "2026-12-07",
+      "id": "01M98MK0S7YTV050R5PZT7EA66",
+      "reviews": 1,
+      "kept": 1,
+      "depth": 0,
+      "ok": true
+    }
+  ],
+  "daily": [
+    {
+      "day": 1,
+      "date": "2026-12-01",
+      "dueFiles": 162,
+      "dueHome": 162,
+      "reviewed": 10,
+      "newRated": 0,
+      "minutes": 12.9137,
+      "goal": 10,
+      "ring": "13 minutes today",
+      "learning": "2"
+    },
+    {
+      "day": 2,
+      "date": "2026-12-02",
+      "dueFiles": 163,
+      "dueHome": 163,
+      "reviewed": 12,
+      "newRated": 3,
+      "minutes": 11.93665,
+      "goal": 10,
+      "ring": "12 minutes today",
+      "learning": "2"
+    },
+    {
+      "day": 3,
+      "date": "2026-12-03",
+      "dueFiles": 156,
+      "dueHome": 156,
+      "reviewed": 29,
+      "newRated": 5,
+      "minutes": 19.20095,
+      "goal": 5,
+      "ring": "19 minutes today",
+      "learning": "2"
+    },
+    {
+      "day": 4,
+      "date": "2026-12-04",
+      "dueFiles": 130,
+      "dueHome": 130,
+      "reviewed": 7,
+      "newRated": 1,
+      "minutes": 7.2511833333333335,
+      "goal": 5,
+      "ring": "7 minutes today",
+      "learning": "2"
+    },
+    {
+      "day": 5,
+      "date": "2026-12-05",
+      "dueFiles": 129,
+      "dueHome": 129,
+      "reviewed": 10,
+      "newRated": 2,
+      "minutes": 7.142283333333333,
+      "goal": 5,
+      "ring": "7 minutes today",
+      "learning": "2"
+    },
+    {
+      "day": 6,
+      "date": "2026-12-06",
+      "dueFiles": 124,
+      "dueHome": 124,
+      "reviewed": 7,
+      "newRated": 1,
+      "minutes": 7.197933333333333,
+      "goal": 5,
+      "ring": "7 minutes today",
+      "learning": "2"
+    },
+    {
+      "day": 7,
+      "date": "2026-12-07",
+      "dueFiles": 123,
+      "dueHome": 123,
+      "reviewed": 9,
+      "newRated": 1,
+      "minutes": 9.717933333333333,
+      "goal": 5,
+      "ring": "10 minutes today",
+      "learning": "2"
+    }
+  ]
+}

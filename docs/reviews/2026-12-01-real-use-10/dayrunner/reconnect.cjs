@@ -1,0 +1,7 @@
+h.daily[1].skill=(await page.locator('main').innerText()).slice(0,400);await shot('d2-learning');await h.read();h.save();await context.storageState({path:out+'/storage.json'});await context.close();
+globalThis.ctx=await browser.newContext({viewport:{width:1280,height:800},deviceScaleFactor:2,timezoneId:'America/Los_Angeles',colorScheme:'dark',hasTouch:true,isMobile:true,storageState:out+'/storage.json'});
+globalThis.p=await ctx.newPage();await p.addInitScript('window.__ORE_BRIDGE=1762');await p.addInitScript({path:path.resolve('apps/desktop/scripts/mock/tauri.js')});await p.addInitScript('Math.random=()=>0.1');p.setDefaultTimeout(8000);
+p.on('response',async r=>{if(r.url()==='http://localhost:1762/ore'){try{let q=JSON.parse(r.request().postData()),a=await r.json();if(['review','today','session','due','grade','goal','settings','models'].includes(q.args[0]))commands.push({day,args:q.args,now:q.now,a});}catch{}}});
+await p.clock.setSystemTime(new Date('2026-12-02T09:00:00-08:00'));await p.goto('http://localhost:1761/');
+globalThis.oldh=h;h=require('./helpers.cjs')({page:p,context:ctx,commands,timed,shot:async(n,pg=p)=>shot(n,pg),log,getDay:()=>day,out});h.daily=oldh.daily;h.seen=oldh.seen;h.ratings=oldh.ratings;
+delete require.cache[require.resolve('./week.cjs')];require('./week.cjs')({h,page:p,commands,timed,shot:async(n,pg=p)=>shot(n,pg),log,getDay:()=>day,setDay:v=>day=v,out});console.log('RECONNECTED');
