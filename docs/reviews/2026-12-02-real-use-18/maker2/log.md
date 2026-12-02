@@ -1,0 +1,22 @@
+- Day 1 | Read/apply | Saved first Forge reflection; no lost words.
+- Day 1 | Read/Dig | Sent explanation; waiting for its result. The later file audit showed only one idea, so no normal AI check ran.
+- Day 1 | Read/Dig | Completed in at most 15947 ms, no follow-up questions or exercises shown. Screen did not say why.
+- Day 1 | Read | Two Key points and Try it saved from guide; table exercise created in 338 ms.
+- Day 1 | New exercise | Edited question; retired and restored table exercise.
+- Day 2 | Read/Dig | Questions usable after 10956 ms.
+- Day 2 | Instrumentation | Dig feedback was already present 23 ms after the observer attached; this is not the AI latency.
+- Day 2 | New exercise | Mole rewrite ready after 9434 ms.
+- Day 2 | Instrumentation | Explain rating buttons appeared after 42 ms while grading continued; this is not completed grading latency.
+- Day 2 | Review | Reload then reopen source review restored completed Explain check, 3/3 points (F1183 pass).
+- Day 3 | Close | Main goal announces again after Undo/Redo; two simulated 160 s intervals.
+- Day 3 | Review | Forge Explain grading response 15544 ms.
+- Day 4 | Close | Quick quiz original and redone goal both ended; Undo reopened rated Explain.
+- Day 4 | Read/apply | Used the Try it highlight and saved a reflection. Table question returned with the mole rewrite and correct answer.
+- Day 5 | New exercise | Recreating the previously edited silent-recall cell created a second exercise, 1st reproduction.
+- Day 5 | New exercise | Pair explanation also duplicated after edit/reload, 2/2 cells.
+- Day 5 | New exercise | Failed edit survived reload; successful retry saved it (F1176 pass).
+- Day 5 | Close | Second quick-quiz Redo reached Goal met; verified after Undo completed.
+- Day 5 | Review | Highlight Try it check 14834 ms.
+- Day 5 | Review | New exercise from the Try it highlight graded 3/3 and saved Good.
+- Day 5 | New exercise | The cell notification only says Exercise made, as on Day 1; I read study.ts to confirm when new exercises enter review. Suggested UX: say starts tomorrow in that transient message.
+- Day 5 | Close/audit | 15 effective ratings matched independent FSRS transitions; final Home showed 7 of 5 minutes. No lost canonical exercise text.

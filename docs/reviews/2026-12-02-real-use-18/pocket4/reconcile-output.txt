@@ -1,0 +1,129 @@
+{
+  "days": [
+    {
+      "day": 1,
+      "date": "2026-12-01",
+      "ratings": 2,
+      "newExercises": 0,
+      "reviewMs": 66834,
+      "receipts": [
+        {
+          "id": "01M8S5C6ZTZN3Q3X21P1X3BZJA",
+          "reviews": 2,
+          "kept": 2,
+          "depthDays": 36,
+          "caughtUp": false,
+          "countMatches": true,
+          "keptMatches": true
+        }
+      ]
+    },
+    {
+      "day": 2,
+      "date": "2026-12-02",
+      "ratings": 3,
+      "newExercises": 2,
+      "reviewMs": 27551,
+      "receipts": [
+        {
+          "id": "01M8VQRGN3QMRCFHHV19Z32Y9Z",
+          "reviews": 3,
+          "kept": 3,
+          "depthDays": 24,
+          "caughtUp": false,
+          "countMatches": true,
+          "keptMatches": true
+        }
+      ]
+    },
+    {
+      "day": 3,
+      "date": "2026-12-03",
+      "ratings": 1,
+      "newExercises": 0,
+      "reviewMs": 8946,
+      "receipts": [
+        {
+          "id": "01M8YA53RAK0MH2P1AB39HTAR0",
+          "reviews": 1,
+          "kept": 0,
+          "depthDays": 0,
+          "caughtUp": false,
+          "countMatches": true,
+          "keptMatches": true
+        }
+      ]
+    },
+    {
+      "day": 4,
+      "date": "2026-12-04",
+      "ratings": 3,
+      "newExercises": 1,
+      "reviewMs": 54397,
+      "receipts": [
+        {
+          "id": "01M90WJQAM2H8BBY8ZJ55C0QRA",
+          "reviews": 3,
+          "kept": 3,
+          "depthDays": 12,
+          "caughtUp": false,
+          "countMatches": true,
+          "keptMatches": true
+        }
+      ]
+    },
+    {
+      "day": 5,
+      "date": "2026-12-05",
+      "ratings": 3,
+      "newExercises": 0,
+      "reviewMs": 107605,
+      "receipts": [
+        {
+          "id": "01M93EYA4JSAH8YFSR9A9CYA9S",
+          "reviews": 1,
+          "kept": 0,
+          "depthDays": 0,
+          "caughtUp": false,
+          "countMatches": true,
+          "keptMatches": true
+        },
+        {
+          "id": "01M93F1FSXVCXPDV2RC06PK68E",
+          "reviews": 2,
+          "kept": 2,
+          "depthDays": 12,
+          "caughtUp": true,
+          "countMatches": true,
+          "keptMatches": true
+        }
+      ]
+    }
+  ],
+  "totalEffectiveRatings": 12,
+  "totalRatingWrites": 18,
+  "fsrsMismatches": [],
+  "newSources": [
+    {
+      "title": "A five-minute retrieval walk",
+      "status": "done"
+    },
+    {
+      "title": "Practice note 1",
+      "status": "inbox"
+    },
+    {
+      "title": "Practice note 2",
+      "status": "inbox"
+    },
+    {
+      "title": "Practice note 3",
+      "status": "reading"
+    }
+  ],
+  "remainingInbox": [
+    "/lib/inbox/01M8VQSZC7V192NDXBXD2ZGVAJ.link.json"
+  ],
+  "learningCollection": "Ty Teaches Tech",
+  "skillNote": "Explain from memory, check the source, then try it in a real task."
+}

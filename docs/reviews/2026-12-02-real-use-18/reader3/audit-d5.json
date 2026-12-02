@@ -1,0 +1,93 @@
+{
+  "day": 5,
+  "reviews": [
+    {
+      "ts": "2026-12-05T16:01:26.879Z",
+      "card": "01M90WPT9G0GSV8VKR4FD9YVGS",
+      "rating": 2,
+      "elapsed_ms": 55264,
+      "state_after": {
+        "due": "2026-12-06T16:01:26.879Z",
+        "stability": 1.2931,
+        "difficulty": 5.11217071,
+        "elapsed_days": 0,
+        "scheduled_days": 1,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-05T16:01:26.879Z"
+      }
+    }
+  ],
+  "credited_ms": 55264,
+  "items": [
+    {
+      "path": "codex-out/libs/reader3/items/2026/linked-notes-01M8YA835PX042W7SEHE617VBN/doc.md",
+      "frontmatter": "\nid: 01M8YA835PX042W7SEHE617VBN\ntype: epub\ntitle: Linked Notes\nauthor: Ore Fixtures\ncaptured_at: 2026-12-03T16:01:53.846Z\ntext_sha256: cd633d0af4aa99ee9c1eaa4e92d468d930ff4ccd4cbff06cd9a53c1965cfed58\nstatus: reading\nopened_at: 2026-12-03T16:01:54.838Z\nskills: []\nsuggested_skill:\n  name: Hydrology\n  hook: How water moves through landscapes\ntopics:\n  - flood-protection\n  - seasonal-water-patterns\nprequestions:\n  - q: How would you prepare a house to stay dry near a river that floods every spring?\n  - q: How might a dry year change whether springs appear in hills that usually hold rainwater for weeks?\nenriched_at: 2026-12-03T16:02:16.358Z\nai:\n  vendor: codex\n  model: gpt-6.2-sol\n  prompt_version: enrich@17\n",
+      "words": 263,
+      "annotations": []
+    },
+    {
+      "path": "codex-out/libs/reader3/items/2026/fieldwork-a-learning-notebook-01M8S5DBW3R2G97G6V6J31S060/doc.md",
+      "frontmatter": "\nid: 01M8S5DBW3R2G97G6V6J31S060\ntype: epub\ntitle: \"Fieldwork: A Learning Notebook\"\nauthor: Ore Test Author\ncaptured_at: 2026-12-01T16:01:11.555Z\ntext_sha256: b091ac231d0546a4b8e059a9a933f73dade8051ebabae37ebb8c9b1b0a7d3983\nstatus: reading\nopened_at: 2026-12-05T16:15:00.745Z\nskills:\n  - learning\ntopics:\n  - observation-and-inference\n  - testing-explanations\nprequestions:\n  - q: Why is it worth keeping your original observations after you revise an explanation?\n  - q: How can comparing two situations help you figure out which details matter?\n  - q: When you have a plausible explanation for something you observed, what would make a quick test of it informative?\nquestion_matches:\n  - question: 01M8VQV7NK1ZBQ8MPJGMMGJFCK\nplanned:\n  - 01M8S5G9W53GVPGQBGBYCBWBTH\nnotes_drafted: 640e1d329024b9d0c571a4ae169920f3b067a3b390ed6654a251da509183f018\nenriched_at: 2026-12-01T16:01:47.372Z\nai:\n  vendor: codex\n  model: gpt-6.2-sol\n  prompt_version: enrich@17\n",
+      "words": 36986,
+      "annotations": [
+        {
+          "id": "01M8S5E3ZYX32AJXMT1SEF9M2K",
+          "ts": "2026-12-02T16:01:43.647Z",
+          "intent": "card",
+          "exact": "Her first explanation is a possibility to examine, not a conclusion to defend.",
+          "note": "Treat explanations as testable guesses. Write down what each result would mean before checking.",
+          "status": "open"
+        },
+        {
+          "id": "01M8S5G9W53GVPGQBGBYCBWBTH",
+          "ts": "2026-12-01T16:02:47.814Z",
+          "intent": "keep",
+          "exact": "Workshop 06, case 15.",
+          "note": null,
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "path": "codex-out/libs/reader3/items/2026/field-notes-01M8S5H7M863JVVBNSNBWP4HNA/doc.md",
+      "frontmatter": "\nid: 01M8S5H7M863JVVBNSNBWP4HNA\ntype: pdf\ntitle: field-notes\ncaptured_at: 2026-12-01T16:03:18.280Z\ntext_sha256: 3750fbee068070be939c14b456e6f02de15ee040248e7598aa1aeb5b86b7a657\nstatus: reading\nopened_at: 2026-12-05T16:15:01.637Z\nskills: []\nsuggested_skill:\n  name: Critical Thinking\n  hook: Weigh evidence, test explanations, and revise my conclusions\ntopics:\n  - observation-and-inference\n  - testing-explanations\nprequestions:\n  - q: Why keep a record of what you observed when you revise your explanation?\n  - q: How can comparing two situations help you decide which details matter?\n  - q: What makes a quick check worth running when you\u2019re unsure why something happened?\nplanned:\n  - 01M8S5MZTM24XZSEPRQJ8GJJ5M\nenriched_at: 2026-12-01T16:03:44.168Z\nai:\n  vendor: codex\n  model: gpt-6.2-sol\n  prompt_version: enrich@17\n",
+      "words": 12474,
+      "annotations": [
+        {
+          "id": "01M8S5MZTM24XZSEPRQJ8GJJ5M",
+          "ts": "2026-12-01T16:05:21.456Z",
+          "intent": "keep",
+          "exact": "Her first explanation is a possibility to examine, not a conclusion to defend.",
+          "note": "PDF: compare the observation with the proposed cause.",
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "path": "codex-out/libs/reader3/items/2026/the-first-20-hours-how-to-learn-anything-josh-kaufman-tedxcs-01M8S5N4HGZC3NM9NH1WRJ030R/doc.md",
+      "frontmatter": "\nid: 01M8S5N4HGZC3NM9NH1WRJ030R\ntype: youtube\ntitle: The first 20 hours -- how to learn anything | Josh Kaufman | TEDxCSU\nurl: https://www.youtube.com/watch?v=5MgBikgcWnY\nauthor: TEDx Talks\npublished: 2013-03-14\ncaptured_at: 2026-12-01T16:05:26.192Z\ntext_sha256: ffcdd46f6ec1e90fe3e790a25fec5106d8a644566f74d9d66c3343fc424c84b4\nstatus: done\nfinished_at: 2026-12-04T16:01:55.962Z\nopened_at: 2026-12-05T16:00:30.718Z\nskills:\n  - learning\ntopics:\n  - early-skill-acquisition\n  - practice-design\nprequestions:\n  - q: Why might the time it takes to reach expert performance tell you little about how soon you can use a new skill?\n    after: Useful beginner performance is a smaller goal than expert performance. You can practice a few essential subskills and reach that goal much sooner.\n    confidence: 3\n    points:\n      - text: The 10,000-hour figure comes from research on expert performance.\n        evidence:\n          - exact: The 10,000 hour rule came out of studies of expert-level performance.\n            prefix: \"at I found, here's the wrinkle: \"\n            suffix: |-\n              \n\n              [04:19] There's a professor at\n            start: 3230\n            end: 3299\n      - text: Beginners can become reasonably good quickly because early practice brings fast improvement.\n        evidence:\n          - exact: With a little bit of practice, you get really good, really quick.\n            prefix: \" you know it, right? (Laughter) \"\n            suffix: \" So that early level of improvem\"\n            start: 6715\n            end: 6780\n      - text: Further gains take more time once improvement levels off.\n        evidence:\n          - exact: And then at a certain point you reach a ",
+      "words": 4112,
+      "annotations": [
+        {
+          "id": "01M8VQYP0AXMR9RDEZ22Z73A99",
+          "ts": "2026-12-03T16:00:25.841Z",
+          "intent": "card",
+          "exact": "learn enough to self correct.",
+          "note": "Keep just enough reference material to detect an error during practice.",
+          "status": "open"
+        },
+        {
+          "id": "01M8YA69P612BJS0E7KJJA7N8J",
+          "ts": "2026-12-03T16:01:12.392Z",
+          "intent": "keep",
+          "exact": "frustration barrier.",
+          "note": null,
+          "status": "open"
+        }
+      ]
+    }
+  ]
+}

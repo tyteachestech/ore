@@ -1,0 +1,123 @@
+{"day":1,"label":"tap Start review","ms":42.4}
+{"day":1,"label":"picker to question","ms":108.5}
+{"day":1,"label":"tap Check","ms":49.1}
+{"day":1,"label":"tap Exercise actions","ms":38.3}
+{"day":1,"label":"tap Good","ms":300.1}
+{"day":1,"label":"tap Check","ms":42.5}
+{"day":1,"label":"tap Good","ms":69.5}
+{"day":1,"label":"tap Undo last rating","ms":53.5}
+{"day":1,"label":"tap Redo","ms":63.7}
+{"day":1,"label":"tap Leave review","ms":68.2}
+{"day":1,"label":"ending Done to Home","ms":64}
+{"day":1,"label":"tap Add a source","ms":45.4}
+{"day":1,"label":"tap Choose a file or photo","ms":37.2}
+{"day":1,"label":"tap A five-minute retrieval walk","ms":108}
+{"day":1,"label":"tap Key point","ms":43.7}
+{"day":1,"label":"tap Finish","ms":116.3}
+{"day":1,"label":"tap Continue","ms":40.1}
+{"day":1,"label":"tap Done","ms":35.7}
+{"day":2,"label":"tap Start review","ms":62.8}
+{"day":2,"label":"tap Not yet","ms":55.7}
+{"day":2,"label":"tap Exercise actions","ms":18.6}
+{"day":2,"label":"tap Later","ms":372.5}
+{"day":2,"label":"tap Check","ms":54.1}
+{"day":2,"label":"tap Names fluency or familiarity. Mark as got","ms":18.3}
+{"day":2,"label":"tap Links it to misjudging what they know. Mark as got","ms":31.7}
+{"day":2,"label":"tap Good","ms":78}
+{"day":2,"label":"tap Check","ms":38.4}
+{"day":2,"label":"tap Good","ms":58.6}
+{"day":2,"label":"tap Check","ms":35.9}
+{"day":2,"label":"tap Good","ms":46.2}
+{"day":2,"label":"tap Undo last rating","ms":44.3}
+{"day":2,"label":"tap Redo","ms":49.3}
+{"day":2,"label":"tap Leave review","ms":66.1}
+{"day":2,"label":"tap Done","ms":60.7}
+{"day":2,"label":"tap Add a source","ms":38.2}
+{"day":2,"label":"tap Add","ms":71.4}
+{"day":2,"label":"tap Open menu","ms":46.7}
+{"day":2,"label":"tap Feed","ms":361.1}
+{"day":2,"label":"tap Follow","ms":22.8}
+{"day":2,"label":"follow controlled feed to posts","ms":62.9}
+{"day":2,"label":"tap Feed view: Recent","ms":37.4}
+{"day":2,"label":"tap Practice note 2 Pocket practice notes · Today","ms":36.6}
+{"day":2,"label":"tap Keep as source","ms":36.1}
+{"day":2,"label":"tap Back","ms":34.1}
+{"day":2,"label":"tap Open menu","ms":351.9}
+{"day":2,"label":"tap Open menu","ms":352.5}
+{"day":2,"label":"tap Today","ms":375}
+{"day":3,"label":"tap Start review","ms":47.2}
+{"day":3,"label":"tap Not yet","ms":41.9}
+{"day":3,"label":"tap No idea","ms":38.1}
+{"day":3,"label":"tap Again","ms":62}
+{"day":3,"label":"tap Undo last rating","ms":50.4}
+{"day":3,"label":"tap Redo","ms":48.2}
+{"day":3,"label":"tap Leave review","ms":54}
+{"day":3,"label":"tap Done","ms":279.5}
+{"day":3,"label":"tap Open menu","ms":39.7}
+{"day":3,"label":"tap Add a source","ms":359.9}
+{"day":3,"label":"controlled link to source row","ms":841.9}
+{"day":3,"label":"tap Practice note 3","ms":67.5}
+{"day":3,"label":"tap + Note","ms":37.1}
+{"day":3,"label":"tap Source","ms":52.6}
+{"day":3,"label":"tap Back","ms":39.3}
+{"day":4,"label":"tap Note","ms":29.9}
+{"day":4,"label":"tap Source","ms":43.2}
+{"day":4,"label":"tap Back","ms":36.3}
+{"day":4,"label":"tap Start review","ms":23.5}
+{"day":4,"label":"tap Not yet","ms":405.1}
+{"day":4,"label":"tap Check","ms":41.6}
+{"day":4,"label":"tap Good","ms":56.2}
+{"day":4,"label":"tap Check","ms":45.1}
+{"day":4,"label":"tap Good","ms":58.7}
+{"day":4,"label":"tap Check","ms":37.1}
+{"day":4,"label":"tap Good","ms":90.7}
+{"day":4,"label":"tap Undo last rating","ms":53}
+{"day":4,"label":"tap Redo","ms":66.9}
+{"day":4,"label":"tap Leave review","ms":32.4}
+{"day":4,"label":"tap Open menu","ms":35.6}
+{"day":4,"label":"tap Feed","ms":365.6}
+{"day":4,"label":"tap Feed view: Later","ms":362.9}
+{"day":4,"label":"tap Feed view: Recent","ms":35.7}
+{"day":4,"label":"tap Practice note 1 Pocket practice notes · Dec 2","ms":23.1}
+{"day":4,"label":"tap Back","ms":32.9}
+{"day":4,"label":"tap Open menu","ms":40.7}
+{"day":4,"label":"tap Today","ms":388.6}
+{"day":5,"label":"tap Start review","ms":32.1}
+{"day":5,"label":"tap Not yet","ms":37.8}
+{"day":5,"label":"tap No idea","ms":27.5}
+{"day":5,"label":"tap Again","ms":47.2}
+{"day":5,"label":"tap Undo last rating","ms":46.9}
+{"day":5,"label":"tap Redo","ms":46.9}
+{"day":5,"label":"tap Leave review","ms":46.3}
+{"day":5,"label":"tap Done","ms":397.4}
+{"day":5,"label":"tap Start review","ms":35.8}
+{"day":5,"label":"tap Check","ms":40.9}
+{"day":5,"label":"tap Show answer","ms":36.5}
+{"day":5,"label":"tap Check","ms":41.5}
+{"day":5,"label":"tap Good","ms":64.5}
+{"day":5,"label":"tap Good","ms":77.9}
+{"day":5,"label":"tap Undo last rating","ms":55.9}
+{"day":5,"label":"tap Redo","ms":62}
+{"day":5,"label":"tap Done","ms":72.4}
+{"day":5,"label":"tap Open menu","ms":28.4}
+{"day":5,"label":"tap Feed","ms":395.1}
+{"day":5,"label":"tap Open menu","ms":339.2}
+{"day":5,"label":"tap Sources","ms":367.6}
+{"day":5,"label":"tap A five-minute retrieval walk","ms":90.9}
+{"day":5,"label":"tap 1 collected","ms":386.1}
+{"day":5,"label":"tap Try recalling before checking the source tomorrow.","ms":33.4}
+{"day":5,"label":"tap Back","ms":17.6}
+{"day":5,"label":"tap A five-minute retrieval walk","ms":65.9}
+{"day":5,"label":"tap 1 collected","ms":381.7}
+{"day":5,"label":"tap Source","ms":56.3}
+{"day":5,"label":"tap Back","ms":33.7}
+{"day":5,"label":"tap Open menu","ms":19.4}
+{"day":5,"label":"tap Your note","ms":381.8}
+{"day":5,"label":"failed skill note feedback","ms":1303.9}
+{"day":5,"label":"tap Add a block","ms":37.9}
+{"day":5,"label":"tap Open menu","ms":362.9}
+{"day":5,"label":"tap Today","ms":98.6}
+{"day":5,"label":"tap Open menu","ms":51.7}
+{"day":5,"label":"tap Feed","ms":368.3}
+{"day":5,"label":"tap Open menu","ms":25.9}
+{"day":5,"label":"tap Today","ms":395.9}

@@ -1,0 +1,64 @@
+[
+  {
+    "id": "01M8S5EGZ4G5Z3HB6S1QQPH6KF",
+    "at": "2026-12-01T16:01:49.540Z",
+    "goal": "Explain retrieval practice to a beginner and apply it in a workshop",
+    "text": "Retrieval practice means trying to remember without looking. The struggle strengthens later access more than rereading, even though rereading feels easier. In a workshop I would ask learners to explain yesterday’s idea before showing the answer, then provide feedback to correct errors.",
+    "ideas": [
+      {
+        "id": "01M8T32X6FDE6EEK59F31T26C9",
+        "item": "01M8T32WEQX55N6W6VCRF08FBG",
+        "source": "The Testing Effect: Why Retrieval Beats Rereading",
+        "text": "after one week the tested group remembered roughly 50% more"
+      }
+    ],
+    "done_at": "2026-12-01T16:01:49.540Z"
+  },
+  {
+    "id": "01M8VQR6N0B2MV08XKERSP4VHM",
+    "at": "2026-12-02T16:00:09.888Z",
+    "goal": "Explain retrieval practice to a beginner and apply it in a workshop",
+    "text": "Retrieval practice reveals what I cannot recall. I ask without notes, then give feedback so the mistake is corrected. Repeating tomorrow creates a spaced attempt. A new example checks transfer.",
+    "ideas": [
+      {
+        "id": "01M8T32X6FDE6EEK59F31T26C9",
+        "item": "01M8T32WEQX55N6W6VCRF08FBG",
+        "source": "The Testing Effect: Why Retrieval Beats Rereading",
+        "text": "after one week the tested group remembered roughly 50% more",
+        "state": "nudge"
+      },
+      {
+        "id": "01M8S5H7AFY2RYZJKNHZQQDSPA",
+        "item": "01M8S5FZPVKGPV1EZQ6C6W8VY6",
+        "source": "Workshop recall field guide",
+        "text": "Give corrective feedback after the attempt so errors do not become the lesson.",
+        "state": "own"
+      },
+      {
+        "id": "01M8S5H1MVHC2TJD9Z4V8YTXH6",
+        "item": "01M8S5FZPVKGPV1EZQ6C6W8VY6",
+        "source": "Workshop recall field guide",
+        "text": "Retrieval exposes gaps that rereading can hide.",
+        "state": "own"
+      }
+    ],
+    "asks": [
+      {
+        "idea": "01M8T32X6FDE6EEK59F31T26C9",
+        "q": "If one group answers without notes and another rereads the material, what difference would you expect in how much they remember a week later?",
+        "answer": "The retrieval group should remember more a week later; in the cited study it was roughly 50 percent more."
+      }
+    ],
+    "ask_ai": {
+      "vendor": "codex",
+      "model": "gpt-6.2-sol",
+      "prompt_version": "dig@1"
+    },
+    "ai": {
+      "vendor": "codex",
+      "model": "gpt-6.2-sol",
+      "prompt_version": "dig@1"
+    },
+    "done_at": "2026-12-02T16:00:48.106Z"
+  }
+]

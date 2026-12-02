@@ -1,0 +1,598 @@
+{
+  "byDay": {
+    "2026-12-01": {
+      "ratings": 1,
+      "credit": 11942,
+      "cards": [
+        {
+          "id": "01M8T32XEF0RE9VDSETE6104PX",
+          "rating": 1,
+          "due": "2026-12-02T16:00:19.260Z",
+          "elapsed": 11942
+        }
+      ]
+    },
+    "2026-12-02": {
+      "ratings": 4,
+      "credit": 140611,
+      "cards": [
+        {
+          "id": "01M8S5H1DQZWZF3FBP5RMVKCBR",
+          "rating": 3,
+          "due": "2026-12-04T16:01:54.834Z",
+          "elapsed": 59238
+        },
+        {
+          "id": "01M8S5M3CBEK2X58PX9HX25XQD",
+          "rating": 3,
+          "due": "2026-12-04T16:03:22.996Z",
+          "elapsed": 54368
+        },
+        {
+          "id": "01M8S5M3CCRRPJPC8W6GXMZNBV",
+          "rating": 2,
+          "due": "2026-12-03T16:03:36.806Z",
+          "elapsed": 13618
+        },
+        {
+          "id": "01M8S5M3CD69DNV1MS00RSD9M4",
+          "rating": 1,
+          "due": "2026-12-03T16:03:50.377Z",
+          "elapsed": 13387
+        }
+      ]
+    },
+    "2026-12-03": {
+      "ratings": 3,
+      "credit": 387317,
+      "cards": [
+        {
+          "id": "01M8T32XEGA8S1KWZ6MXXPCKNH",
+          "rating": 3,
+          "due": "2026-12-09T16:03:35.999Z",
+          "elapsed": 164172
+        },
+        {
+          "id": "01M8T32XEGA8S1KWZ6MXXPCKNJ",
+          "rating": 3,
+          "due": "2026-12-21T16:06:48.515Z",
+          "elapsed": 166727
+        },
+        {
+          "id": "01M8S5ETM5DDZ34QSHAX80RAB5",
+          "rating": 3,
+          "due": "2026-12-05T16:08:13.669Z",
+          "elapsed": 56418
+        }
+      ]
+    },
+    "2026-12-04": {
+      "ratings": 3,
+      "credit": 382340,
+      "cards": [
+        {
+          "id": "01M8S5M3CD69DNV1MS00RSD9M4",
+          "rating": 3,
+          "due": "2026-12-06T16:03:25.213Z",
+          "elapsed": 203939
+        },
+        {
+          "id": "01M8T32XEGA8S1KWZ6MXXPCKNG",
+          "rating": 3,
+          "due": "2026-12-22T16:06:53.986Z",
+          "elapsed": 191050
+        },
+        {
+          "id": "01M8S5H1DQZWZF3FBP5RMVKCBR",
+          "rating": 3,
+          "due": "2026-12-12T16:07:29.479Z",
+          "elapsed": 22340
+        }
+      ]
+    },
+    "2026-12-05": {
+      "ratings": 4,
+      "credit": 440209,
+      "cards": [
+        {
+          "id": "01M8T32XEF0RE9VDSETE6104PX",
+          "rating": 3,
+          "due": "2026-12-08T16:03:05.742Z",
+          "elapsed": 183734
+        },
+        {
+          "id": "01M8S5M3CCRRPJPC8W6GXMZNBV",
+          "rating": 3,
+          "due": "2026-12-11T16:08:35.686Z",
+          "elapsed": 24178
+        },
+        {
+          "id": "01M8T32XEGA8S1KWZ6MXXPCKNK",
+          "rating": 3,
+          "due": "2026-12-15T16:16:10.031Z",
+          "elapsed": 189176
+        },
+        {
+          "id": "01M90X0NS5WX4Y6FDGT2A2HJRE",
+          "rating": 3,
+          "due": "2026-12-07T16:18:32.340Z",
+          "elapsed": 56031
+        }
+      ]
+    }
+  },
+  "made": [
+    {
+      "file": "01M8S5ETM5DDZ34QSHAX80RAB5.md",
+      "meta": {
+        "id": "01M8S5ETM5DDZ34QSHAX80RAB5",
+        "kind": "prompt",
+        "item": "01M8S5CVBNRDK7ETFW58EV8DG2",
+        "annotation": "01M8S5CVC08RB8YTDMJG59MXXB",
+        "skills": [
+          "learning",
+          "teaching"
+        ],
+        "topics": [
+          "retrieval-practice"
+        ],
+        "content_type": "procedure",
+        "state": "draft",
+        "created": "2026-12-01T16:01:59.429Z",
+        "ai": {
+          "vendor": "codex",
+          "model": "gpt-6.2-sol",
+          "prompt_version": "enrich@17"
+        },
+        "evidence": [
+          {
+            "exact": "Ask learners to recall three ideas before showing the slides",
+            "prefix": "",
+            "suffix": "\n",
+            "start": 0,
+            "end": 60
+          }
+        ]
+      },
+      "question": "Your video editing workshop covered how to make a rough cut last week. How would you use retrieval practice to open the next session?",
+      "answer": "Keep the slides hidden. Ask learners to recall three rough-cut ideas from last week and give them 30 seconds to think silently. Invite them to share what they remembered. If they confuse retrieval with rereading, ask them to explain the difference before you give feedback. Then show the slides so they can check their answers and fill in gaps.\n\n## Rubric\n- Asks learners to recall three ideas from the rough-cut lesson while the slides are hidden.\n- Gives learners 30 seconds of silent recall before anyone shares.\n- If learners confuse retrieval with rereading, asks them to explain the difference before giving feedback.\n- Shows the recap slides after the recall attempt so learners can check what they remembered."
+    },
+    {
+      "file": "01M8S5H1DQZWZF3FBP5RMVKCBR.md",
+      "meta": {
+        "id": "01M8S5H1DQZWZF3FBP5RMVKCBR",
+        "kind": "card",
+        "item": "01M8S5FZPVKGPV1EZQ6C6W8VY6",
+        "skills": [
+          "learning"
+        ],
+        "topics": [
+          "retrieval-practice"
+        ],
+        "content_type": "fact",
+        "state": "draft",
+        "created": "2026-12-01T16:03:11.927Z",
+        "ai": {
+          "vendor": "codex",
+          "model": "gpt-6.2-sol",
+          "prompt_version": "chat@5"
+        }
+      },
+      "question": "How many seconds of silent recall come before the group discussion?",
+      "answer": "30 seconds"
+    },
+    {
+      "file": "01M8S5M3CBEK2X58PX9HX25XQD.md",
+      "meta": {
+        "id": "01M8S5M3CBEK2X58PX9HX25XQD",
+        "kind": "prompt",
+        "item": "01M8S5FZPVKGPV1EZQ6C6W8VY6",
+        "also": [
+          "01M8S5H1MVHC2TJD9Z4V8YTXH6",
+          "01M8S5H7AFY2RYZJKNHZQQDSPA"
+        ],
+        "from": "prequestion",
+        "prequestion": 1,
+        "skills": [
+          "learning"
+        ],
+        "topics": [
+          "retrieval-practice"
+        ],
+        "content_type": "procedure",
+        "state": "draft",
+        "created": "2026-12-01T16:04:52.235Z",
+        "ai": {
+          "vendor": "codex",
+          "model": "gpt-6.2-sol",
+          "prompt_version": "enrich@17"
+        },
+        "evidence": [
+          {
+            "exact": "Retrieval exposes gaps that rereading can hide.",
+            "prefix": "without looking at their notes. ",
+            "suffix": " Give corrective feedback after ",
+            "start": 128,
+            "end": 175
+          },
+          {
+            "exact": "Give corrective feedback after the attempt so errors do not become the lesson.",
+            "prefix": "s gaps that rereading can hide. ",
+            "suffix": "\n\n## Space the next attempt\n\nWai",
+            "start": 176,
+            "end": 254
+          }
+        ]
+      },
+      "question": "In a workshop on writing sponsorship pitches, everyone says the sample pitch makes sense. How would you use a quick recall check to uncover gaps you can correct?",
+      "answer": "Hide the sample and ask participants to write from memory what made the pitch effective. Their answers show which points they left out or misunderstood. Then show the sample again and give feedback on those specific gaps.\n\n## Rubric\n- Asks participants to recall what made the sample pitch effective with the sample and their notes out of view.\n- Looks for omissions or misunderstandings in what participants recall.\n- Shows the sample again after the attempt and gives feedback that addresses the gaps."
+    },
+    {
+      "file": "01M8S5M3CCRRPJPC8W6GXMZNBV.md",
+      "meta": {
+        "id": "01M8S5M3CCRRPJPC8W6GXMZNBV",
+        "kind": "prompt",
+        "item": "01M8S5FZPVKGPV1EZQ6C6W8VY6",
+        "from": "prequestion",
+        "prequestion": 2,
+        "skills": [
+          "learning"
+        ],
+        "topics": [
+          "retrieval-practice"
+        ],
+        "content_type": "procedure",
+        "state": "draft",
+        "created": "2026-12-01T16:04:52.236Z",
+        "ai": {
+          "vendor": "codex",
+          "model": "gpt-6.2-sol",
+          "prompt_version": "enrich@17"
+        },
+        "evidence": [
+          {
+            "exact": "Space later attempts farther apart when recall succeeds.",
+            "prefix": "asking the same question again. ",
+            "suffix": " Keep the question focused on on",
+            "start": 342,
+            "end": 398
+          },
+          {
+            "exact": "Wait until tomorrow before asking the same question again.",
+            "prefix": "on.\n\n## Space the next attempt\n\n",
+            "suffix": " Space later attempts farther ap",
+            "start": 283,
+            "end": 341
+          }
+        ]
+      },
+      "question": "Participants in your video hooks workshop successfully recall the main principle at the end of today's session. How would you schedule their next few recall checks?",
+      "answer": "Ask them the same recall question tomorrow. If they keep recalling the principle successfully, leave more time between later checks.\n\n## Rubric\n- Schedules the first follow-up on the same principle for the next day.\n- Increases the gap between later checks when participants continue to recall the principle successfully."
+    },
+    {
+      "file": "01M8S5M3CD69DNV1MS00RSD9M4.md",
+      "meta": {
+        "id": "01M8S5M3CD69DNV1MS00RSD9M4",
+        "kind": "prompt",
+        "item": "01M8S5FZPVKGPV1EZQ6C6W8VY6",
+        "from": "prequestion",
+        "prequestion": 3,
+        "skills": [
+          "learning"
+        ],
+        "topics": [
+          "retrieval-practice"
+        ],
+        "content_type": "procedure",
+        "state": "draft",
+        "created": "2026-12-01T16:04:52.237Z",
+        "ai": {
+          "vendor": "codex",
+          "model": "gpt-6.2-sol",
+          "prompt_version": "enrich@17"
+        },
+        "evidence": [
+          {
+            "exact": "Keep the question focused on one idea and use a different example to check transfer.",
+            "prefix": "her apart when recall succeeds. ",
+            "suffix": "\n\n| Workshop phase | Duration | ",
+            "start": 399,
+            "end": 483
+          }
+        ]
+      },
+      "question": "In a video writing workshop, participants practiced turning a vague hook into a concrete claim using a fitness example. What exercise would show whether they can use that technique in a new setting?",
+      "answer": "Give them a vague hook from a different subject, such as “This budgeting tip makes saving easier.” Ask them to rewrite it to name a specific action or result. Judge the rewrite on whether it makes the claim concrete.\n\n## Rubric\n- Uses an unfamiliar hook from a different setting, such as budgeting.\n- Asks participants to rewrite the hook using the same technique.\n- Judges the rewrite on the single skill being checked, making a vague claim concrete."
+    },
+    {
+      "file": "01M8VQWKTS09D8HA60297A6D5N.md",
+      "meta": {
+        "id": "01M8VQWKTS09D8HA60297A6D5N",
+        "kind": "card",
+        "item": "01M8T32WEQX55N6W6VCRF08FBG",
+        "annotation": "01M8T32X3WJK49BTJQDPMTH8CJ",
+        "skills": [
+          "learning",
+          "teaching"
+        ],
+        "topics": [
+          "retrieval-practice"
+        ],
+        "content_type": "definition",
+        "state": "draft",
+        "created": "2026-12-02T16:02:34.457Z",
+        "ai": {
+          "vendor": "codex",
+          "model": "gpt-6.2-sol",
+          "prompt_version": "enrich@17"
+        }
+      },
+      "question": "What do learners do during retrieval practice?",
+      "answer": "They try to recall something they learned without looking it up."
+    },
+    {
+      "file": "01M8VQWKTS09D8HA60297A6D5P.md",
+      "meta": {
+        "id": "01M8VQWKTS09D8HA60297A6D5P",
+        "kind": "card",
+        "item": "01M8T32WEQX55N6W6VCRF08FBG",
+        "from": "notes",
+        "skills": [
+          "learning",
+          "teaching"
+        ],
+        "topics": [
+          "retrieval-practice"
+        ],
+        "content_type": "definition",
+        "state": "draft",
+        "created": "2026-12-02T16:02:34.457Z",
+        "ai": {
+          "vendor": "codex",
+          "model": "gpt-6.2-sol",
+          "prompt_version": "enrich@17"
+        }
+      },
+      "question": "What benefit of taking a practice test does the testing effect describe?",
+      "answer": "Practicing recall improves later retention compared with spending the same amount of time rereading."
+    },
+    {
+      "file": "01M8VQWKTS09D8HA60297A6D5Q.md",
+      "meta": {
+        "id": "01M8VQWKTS09D8HA60297A6D5Q",
+        "kind": "prompt",
+        "item": "01M8T32WEQX55N6W6VCRF08FBG",
+        "from": "notes",
+        "skills": [
+          "learning",
+          "teaching"
+        ],
+        "topics": [
+          "retrieval-practice"
+        ],
+        "content_type": "procedure",
+        "state": "draft",
+        "created": "2026-12-02T16:02:34.457Z",
+        "ai": {
+          "vendor": "codex",
+          "model": "gpt-6.2-sol",
+          "prompt_version": "enrich@17"
+        }
+      },
+      "question": "After a workshop on writing better video hooks, one group rereads the handout while another spends the same time recalling the main points. How would you check which group retained more?",
+      "answer": "Give both groups the same recall check several days later. Ask them to write the workshop's main principles for writing hooks from memory. An immediate check can favor the rereading group even if the recall group remembers more after a delay.\n\n## Rubric\n- Checks both groups after a delay.\n- Uses the same question about the workshop's hook-writing principles for both groups and asks them to answer from memory."
+    },
+    {
+      "file": "01M8VQWKTTFCEFNQ4N50A0TKP8.md",
+      "meta": {
+        "id": "01M8VQWKTTFCEFNQ4N50A0TKP8",
+        "kind": "prompt",
+        "item": "01M8T32WEQX55N6W6VCRF08FBG",
+        "from": "notes",
+        "skills": [
+          "learning",
+          "teaching"
+        ],
+        "topics": [
+          "retrieval-practice"
+        ],
+        "content_type": "procedure",
+        "state": "draft",
+        "created": "2026-12-02T16:02:34.458Z",
+        "ai": {
+          "vendor": "codex",
+          "model": "gpt-6.2-sol",
+          "prompt_version": "enrich@17"
+        }
+      },
+      "question": "In your AI workshop, learners practiced checking whether a cited report supports a claim. They ace your multiple-choice quiz because the wrong options are jokes. How would you rewrite one item to make recall more effortful?",
+      "answer": "Give them a short-answer item. Ask, “An AI tool cites a report to support a claim you want to share. What would you check in the report before using the claim?” Have learners answer from memory without showing them any options.\n\n## Rubric\n- Writes a question that asks learners to recall the workshop's source-checking step in a concrete situation.\n- Requires learners to produce the answer from memory, removing the easy shortcut of eliminating joke options."
+    },
+    {
+      "file": "01M8YA5HQFD0XJV65YVTH2CMN1.md",
+      "meta": {
+        "id": "01M8YA5HQFD0XJV65YVTH2CMN1",
+        "kind": "prompt",
+        "item": "01M8T32WEWQRT1V6499C5YWEPM",
+        "from": "prequestion",
+        "prequestion": 1,
+        "skills": [
+          "learning"
+        ],
+        "topics": [
+          "spaced-practice"
+        ],
+        "content_type": "concept",
+        "state": "draft",
+        "created": "2026-12-03T16:00:30.448Z",
+        "ai": {
+          "vendor": "codex",
+          "model": "gpt-6.2-sol",
+          "prompt_version": "enrich@17"
+        }
+      },
+      "question": "Your workshop quiz records how hard each question was for learners. What would an FSRS-style scheduler be missing if it used those ratings alone?",
+      "answer": "It would be missing an estimate of how long learners are likely to remember each answer. FSRS calls this stability. A difficulty rating describes how hard an answer is to recall, while stability describes how well that memory holds up over time.\n\n## Rubric\n- Identifies memory stability as the missing estimate.\n- Explains the difference between how hard recall is and how long the memory is likely to last."
+    },
+    {
+      "file": "01M8YA5HQWW652Z2NAV2VDVA19.md",
+      "meta": {
+        "id": "01M8YA5HQWW652Z2NAV2VDVA19",
+        "kind": "prompt",
+        "item": "01M8T32WEWQRT1V6499C5YWEPM",
+        "from": "prequestion",
+        "prequestion": 2,
+        "skills": [
+          "learning"
+        ],
+        "topics": [
+          "spaced-practice"
+        ],
+        "content_type": "procedure",
+        "state": "draft",
+        "created": "2026-12-03T16:00:30.460Z",
+        "ai": {
+          "vendor": "codex",
+          "model": "gpt-6.2-sol",
+          "prompt_version": "enrich@17"
+        }
+      },
+      "question": "At the end of your video hooks workshop, two questions were equally hard. Two days later, learners still remembered how to make a claim concrete, but most had forgotten how to cut unnecessary setup. How would you prioritize those questions for spaced review?",
+      "answer": "Bring back the question about cutting setup sooner. Give the question about making a claim concrete a longer gap for now, since learners could still answer it at the delayed check.\n\n## Rubric\n- Schedules the question about cutting setup sooner because recall had already dropped at the delayed check.\n- Allows a longer gap for the question about making a claim concrete because learners still recalled it after the same delay."
+    },
+    {
+      "file": "01M8YA6M36EVPSP59J95HYA90J.md",
+      "meta": {
+        "id": "01M8YA6M36EVPSP59J95HYA90J",
+        "kind": "prompt",
+        "item": "01M8T32WEVBACTF9BF87J8RWHT",
+        "from": "prequestion",
+        "prequestion": 1,
+        "skills": [
+          "storytelling-writing"
+        ],
+        "topics": [
+          "narrative-structure"
+        ],
+        "content_type": "concept",
+        "state": "draft",
+        "created": "2026-12-03T16:01:05.638Z",
+        "ai": {
+          "vendor": "codex",
+          "model": "gpt-6.2-sol",
+          "prompt_version": "enrich@17"
+        }
+      },
+      "question": "A tutorial export failed because a font was missing. You changed the thumbnail, then replaced the title with a graphic that used no fonts. The next export worked. Which events would you keep in a story about getting the tutorial to export?",
+      "answer": "Keep the failed export, the discovery that the font was missing, the switch to a title graphic, and the successful export. Each beat helps explain what happened next. Leave out the thumbnail change because it had no effect on the export.\n\n## Rubric\n- Keeps the failed export and the missing font as the problem that prompted a response.\n- Connects replacing the title with a graphic to the successful export.\n- Leaves out the thumbnail change because it does not contribute to the outcome."
+    },
+    {
+      "file": "01M8YA6M37S2Z37TH8MZZE659D.md",
+      "meta": {
+        "id": "01M8YA6M37S2Z37TH8MZZE659D",
+        "kind": "prompt",
+        "item": "01M8T32WEVBACTF9BF87J8RWHT",
+        "from": "prequestion",
+        "prequestion": 2,
+        "skills": [
+          "storytelling-writing"
+        ],
+        "topics": [
+          "narrative-structure"
+        ],
+        "content_type": "concept",
+        "state": "draft",
+        "created": "2026-12-03T16:01:05.639Z",
+        "ai": {
+          "vendor": "codex",
+          "model": "gpt-6.2-sol",
+          "prompt_version": "enrich@17"
+        }
+      },
+      "question": "In a story about a project that changes how a team works, how can the opening make the team's new routine at the end feel meaningful?",
+      "answer": "Show what the team did day after day before anything changed. At the end, show what they now do in the same situation. The opening gives the audience a concrete point of comparison, so they can see what changed and what stuck.\n\n## Rubric\n- Establishes the team's recurring routine in the opening.\n- Explains how seeing the old routine helps the audience recognize the lasting change at the end."
+    },
+    {
+      "file": "01M90X0NS5WX4Y6FDGT2A2HJRE.md",
+      "meta": {
+        "id": "01M90X0NS5WX4Y6FDGT2A2HJRE",
+        "kind": "prompt",
+        "item": "01M8S5FZPVKGPV1EZQ6C6W8VY6",
+        "annotation": "01M8S5HDSAV4RXCKMHKPK6S8ER",
+        "skills": [
+          "learning"
+        ],
+        "topics": [
+          "retrieval-practice"
+        ],
+        "content_type": "procedure",
+        "state": "draft",
+        "created": "2026-12-04T16:08:22.565Z",
+        "ai": {
+          "vendor": "codex",
+          "model": "gpt-6.2-sol",
+          "prompt_version": "enrich@17"
+        }
+      },
+      "question": "At the end of a workshop on editing interview clips, participants discuss a recap slide in pairs while it’s still on screen. What directions would you give them for a wrap-up that helps each person spot a gap in what they remember?",
+      "answer": "Hide the recap slide. Have everyone write down three ideas for editing interview clips from memory, with their notes closed. Then have each person explain one idea to a partner. Show the recap after they try so they can compare it with what they wrote and correct one thing they missed or got wrong.\n\n## Rubric\n- Has each participant write three ideas for editing interview clips with the recap hidden and notes closed.\n- Has each participant explain one recalled idea to a partner before seeing the recap.\n- Reveals the recap after the attempt so each person can compare it with their own recall and correct one gap or error."
+    },
+    {
+      "file": "01M93F9V0V1YB4AYBQH54JBE5N.md",
+      "meta": {
+        "id": "01M93F9V0V1YB4AYBQH54JBE5N",
+        "kind": "card",
+        "item": "01M8S5FZPVKGPV1EZQ6C6W8VY6",
+        "skills": [
+          "learning"
+        ],
+        "topics": [
+          "retrieval-practice"
+        ],
+        "content_type": "fact",
+        "state": "draft",
+        "created": "2026-12-05T16:06:26.075Z"
+      },
+      "question": "Silent recall · Duration?",
+      "answer": "30 seconds"
+    },
+    {
+      "file": "01M93FC13GNH3P9SEB64APGE3A.md",
+      "meta": {
+        "id": "01M93FC13GNH3P9SEB64APGE3A",
+        "kind": "card",
+        "item": "01M8S5FZPVKGPV1EZQ6C6W8VY6",
+        "skills": [
+          "learning"
+        ],
+        "topics": [
+          "retrieval-practice"
+        ],
+        "content_type": "fact",
+        "state": "draft",
+        "created": "2026-12-05T16:07:37.840Z"
+      },
+      "question": "How much time is allotted for explaining to a partner?",
+      "answer": "2 minutes"
+    },
+    {
+      "file": "01M93FCMQAP2YMV8F04N5SZBKB.md",
+      "meta": {
+        "id": "01M93FCMQAP2YMV8F04N5SZBKB",
+        "kind": "card",
+        "item": "01M8S5FZPVKGPV1EZQ6C6W8VY6",
+        "skills": [
+          "learning"
+        ],
+        "topics": [
+          "retrieval-practice"
+        ],
+        "content_type": "fact",
+        "state": "draft",
+        "created": "2026-12-05T16:07:57.931Z"
+      },
+      "question": "Pair explanation · Duration?",
+      "answer": "2 minutes"
+    }
+  ]
+}
