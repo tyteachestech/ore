@@ -311,7 +311,7 @@ journey("tutor citation: a pill for two passages opens its list on a press, by k
     await rows.first().waitFor();
     await page.keyboard.press("Escape");
     await until("Esc closes the list, back on the pill", async () => (await rows.count()) === 0 && (await pill.evaluate((e) => e === document.activeElement)));
-    // Only the list: the source behind it stays open (on CI's WebKit the same Esc closed it too, F-new-cite-esc).
+    // Only the list: the source behind it stays open (on CI's WebKit the same Esc closed it too, F1193).
     await page.waitForTimeout(300);
     if (!(await page.locator(".doc-head").filter({ hasText: TESTING }).count())) throw new Error("Esc on the list closed the source behind it too");
   } finally {

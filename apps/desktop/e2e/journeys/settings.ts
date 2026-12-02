@@ -55,7 +55,7 @@ journey("Settings: a first open lands on General, the first section in its list"
   if (on.trim() !== "General") throw new Error(`a first open of Settings lands on ${on.trim()}, not General`);
 });
 
-journey("Settings: General's switches hold their place while the library's settings load, so a click as it opens lands (F-new-settings-shift)", async (page) => {
+journey("Settings: General's switches hold their place while the library's settings load, so a click as it opens lands (F1192)", async (page) => {
   const sw = page.getByRole("switch", { name: "Sound effects" });
   await page.evaluate(() => void ((window as unknown as { __ORE_SLOW?: object }).__ORE_SLOW = { settings: 1500 }));
   try {

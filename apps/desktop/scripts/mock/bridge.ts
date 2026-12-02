@@ -33,7 +33,7 @@ async function answer(req: Request): Promise<Response> {
       const lib = process.env.ORE_LIBRARY ?? "";
       if (!lib || !path.startsWith(lib + "/") || path.includes("..")) return new Response(null, { status: 404 });
       // A byte range when asked, as the asset protocol answers it: WebKit's player asks for one to seek, and took a
-      // whole file back as a failed load ("This recording won't play here", F-new-webkit-seek-end).
+      // whole file back as a failed load ("This recording won't play here", F1190).
       const file = Bun.file(path);
       const range = req.headers.get("range")?.match(/^bytes=(\d*)-(\d*)$/);
       if (!range) return new Response(file, { headers: { ...h, "accept-ranges": "bytes" } });
