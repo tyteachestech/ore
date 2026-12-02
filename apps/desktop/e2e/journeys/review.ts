@@ -962,6 +962,7 @@ journey("review: a toast still up when the session ends stands above the ending'
   await page.setViewportSize({ width: size.width, height: 480 });
   await page.keyboard.press("Escape");
   const doneButton = page.locator(".review-foot").getByRole("button", { name: "Done" });
+  try {
   await doneButton.waitFor();
   await page.waitForTimeout(300);
   const hit = await page.evaluate(() => {
@@ -975,7 +976,9 @@ journey("review: a toast still up when the session ends stands above the ending'
   });
   if (!hit.toast) throw new Error("the toast had gone before the ending showed: the journey proves nothing");
   if (hit.over > 0 || !hit.lands) throw new Error(`the toast reaches ${hit.over}px into the ending's foot${hit.lands ? "" : ", over Done"}`);
-  await page.setViewportSize(size);
+  } finally {
+    await page.setViewportSize(size);
+  }
   // Put the rating back and leave, for the journeys after this one.
   await page.keyboard.press("Meta+z");
   await until("⌘Z leaves the end screen", async () => !(await doneButton.isVisible()));

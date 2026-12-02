@@ -318,6 +318,19 @@ test("Undo on an older skill move's toast leaves a later move of another skill a
   expect(names(saved)).toBe("a:AI b:AI d:AI c:Craft");
 });
 
+test("a move that emptied its collection is taken back to where the collection stood; a move up is one skill's step too (code review, #669)", async () => {
+  const { placedAs, soleMove } = await import("../src/list-actions");
+  const was = [{ collection: "AI", skills: ["a"] }, { collection: "Craft", skills: ["c"] }, { collection: "Life", skills: ["d"] }];
+  const now = [{ collection: "Craft", skills: ["c", "a"] }, { collection: "Life", skills: ["d"] }];
+  expect(placedAs(was, now, "a")).toEqual(was);
+  expect(soleMove(was, now)).toBe("a");
+  // Up or down in its collection: either of the two that changed places stands for the step.
+  expect(soleMove([{ collection: "AI", skills: ["a", "b", "c"] }], [{ collection: "AI", skills: ["b", "a", "c"] }])).toBe("a");
+  // A collection moved, or nothing moved: no one skill, so the whole layout is the step.
+  expect(soleMove([{ collection: "AI", skills: ["a", "b"] }, { collection: "Life", skills: ["d", "e"] }], [{ collection: "Life", skills: ["d", "e"] }, { collection: "AI", skills: ["a", "b"] }])).toBeUndefined();
+  expect(soleMove(was, was)).toBeUndefined();
+});
+
 test("a level picked on an archived skill brings it back too, as one step: both written, both taken back", async () => {
   const d = await device({ skills: [{ id: "a", name: "A", archived: true, priority: "P3" }] });
   await act(async () => d.skills().setImportance(d.state.skills[0]!, "P1"));

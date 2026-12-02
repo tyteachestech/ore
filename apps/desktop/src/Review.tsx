@@ -1629,9 +1629,13 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
     const say = () => tell();
     const seen = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(say);
     seen?.observe(host);
+    // The foot moves with a scroll too (it leaves its stuck place at the end; on the iPhone it scrolls with the
+    // page), and its first place is read while the ending still slides in.
     window.addEventListener("resize", say);
+    window.addEventListener("scroll", say, { capture: true, passive: true });
+    host.addEventListener("animationend", say);
     say();
-    return () => (seen?.disconnect(), window.removeEventListener("resize", say), tell(true));
+    return () => (seen?.disconnect(), window.removeEventListener("resize", say), window.removeEventListener("scroll", say, { capture: true }), host.removeEventListener("animationend", say), tell(true));
   }, [host]);
   const shown = (s.cut ?? []).slice(0, CUT_SHOWN);
   const [pour] = useState(() => {

@@ -282,7 +282,7 @@ export function useToast() {
     window.addEventListener("ore:way-back", on);
     return () => window.removeEventListener("ore:way-back", on);
   }, []);
-  // Review's ending tells where its foot is (Review.tsx): a toast that would lie over it stands just above it,
+  // Review's ending tells where its foot is (Review.tsx): a toast at or below it stands just above it,
   // so Done takes the press. Measured, since the foot sits wherever the ending's own length puts it.
   const foot = useRef<{ top: number; bottom: number } | null>(null);
   const overFoot = () => {
@@ -291,8 +291,8 @@ export function useToast() {
     b.style.removeProperty("bottom");
     const f = foot.current;
     if (!f || !b.querySelector(".toast")) return;
-    const r = b.getBoundingClientRect();
-    if (r.top < f.bottom + 8 && r.bottom > f.top - 8) b.style.bottom = `${window.innerHeight - f.top + 8}px`;
+    // Above it even when there is room below: a stack fans upward under the pointer, over Done from below it too.
+    if (b.getBoundingClientRect().bottom > f.top - 8) b.style.bottom = `${window.innerHeight - f.top + 8}px`;
   };
   useEffect(() => {
     const on = (e: Event) => ((foot.current = (e as CustomEvent<{ top: number; bottom: number } | null>).detail), overFoot());
