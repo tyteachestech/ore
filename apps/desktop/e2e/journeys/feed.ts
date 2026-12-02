@@ -466,6 +466,9 @@ journey("feed: a post that shows after J was pressed gives the keys to the list 
   const url = `http://localhost:${server.port}/feed.xml`;
   try {
     await ore("feed", "follow", url);
+    // The journey above ends on the Feed, which reads again only when something tells it (a follow made in the app, a
+    // post closed, the window coming back), not on a follow from the CLI: Home first, so the Feed opens afresh (F-new-feed-cli-follow).
+    await page.getByRole("button", { name: "Home", exact: true }).click();
     await page.getByRole("button", { name: "Feed", exact: true }).click();
     const open = page.locator(".feed-col .row.post.open");
     // The first post's text waits, so J is pressed in the list before the post has shown; then the next post waits too.
