@@ -574,7 +574,7 @@ export function Group({ title, children }: { title?: string; children: ReactNode
 }
 
 /** `text`: one line the title can't say, or none. */
-export function Row({ title, text, htmlFor, children }: { title: string; text?: string; htmlFor?: string; children: ReactNode }) {
+export function Row({ title, text, htmlFor, children }: { title: string; text?: string; htmlFor?: string; children?: ReactNode }) {
   return (
     <div className="settings-row">
       <div className="settings-row-text">

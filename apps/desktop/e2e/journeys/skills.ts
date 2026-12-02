@@ -1542,5 +1542,9 @@ journey("a skill's menu in the sidebar has Review this skill, which starts a rev
   await page.keyboard.press("Meta+k");
   await page.keyboard.type("Review Learning");
   await page.getByRole("option", { name: "Review Learning" }).waitFor();
+  // The menu's own words find it too (real-use round 19: they found only Ask your library, and Enter asked the AI).
+  await page.keyboard.press("Meta+a");
+  await page.keyboard.type("Review this skill");
+  await page.getByRole("option", { name: "Review Learning" }).waitFor();
   await page.keyboard.press("Escape");
 });

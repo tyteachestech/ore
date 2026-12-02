@@ -274,13 +274,17 @@ journey("phone: text added, undone and added again says it is back from Archived
     await page.locator(".add-link").waitFor({ state: "detached" });
   };
   await add();
-  await tap(page, page.locator(".toast button").filter({ hasText: "Undo" }));
+  await page.locator(".toast").filter({ hasText: "Added “Interleaving notes”" }).waitFor();
+  await page.keyboard.press("Meta+z");
   // Undo takes back the add, and the page it opened, as on the Mac.
   await page.locator(".phone-reader").waitFor({ state: "detached" });
   await add();
   const back = page.locator(".toast").filter({ hasText: "“Interleaving notes” is back from Archived" });
   await back.waitFor();
-  await back.locator("button").filter({ hasText: "Undo" }).waitFor();
+  // No button on it: a shake takes it back (D398).
+  if (await back.locator("button").filter({ hasText: "Undo" }).count()) throw new Error("a toast on the iPhone has an Undo button");
+  await page.keyboard.press("Meta+z");
+  await page.locator(".phone-reader").waitFor({ state: "detached" });
 }, "phone");
 
 journey("phone: a file picked with + is read on the phone; a picture waits for the Mac's text recognition", async (page) => {
@@ -579,7 +583,6 @@ journey("phone: a source added on the phone and a new skill each take ⌘Z (F160
   await tap(page, page.locator(".add-link button"));
   const added = page.locator(".toast").filter({ hasText: "Added “Spacing on the phone”" });
   await added.waitFor();
-  if (!(await added.locator(".toast-undo").count())) throw new Error("the Added toast has no Undo");
   await page.keyboard.press("Meta+z");
   await page.locator(".toast").filter({ hasText: "Undone: Added “Spacing on the phone”" }).waitFor();
   await tap(page, page.getByRole("button", { name: "Open menu" }));
@@ -639,9 +642,12 @@ journey("phone: an Undo toast in a source leaves the bottom bar and the pill the
   await tap(page, page.getByRole("button", { name: "Source actions" }));
   await tap(page, page.locator(".action-sheet button").filter({ hasText: "Skills" }));
   await tap(page, page.locator('.action-sheet button[aria-checked="false"]'));
-  await page.locator(".toasts").filter({ hasText: "Undo" }).waitFor();
+  await Bun.sleep(400); // the tick lets the sheet down
   if (await page.locator(".action-sheet").count()) await page.touchscreen.tap(195, 40);
   await page.locator(".action-sheet").waitFor({ state: "detached" });
+  // The change itself says nothing on the iPhone (D398): the toast is what a shake took back.
+  await page.keyboard.press("Meta+z");
+  await page.locator(".toasts").filter({ hasText: "Undone" }).waitFor();
   for (const [sel, want] of [[".phone-tools > :first-child", /collected/i], [".phone-tools > :nth-child(2)", /Note/], [".phone-tools > :last-child", /^Find in source$/], [".read-pill", /Sections$/]] as const) {
     const got = await tappedAt(page, sel);
     if (!want.test(got)) throw new Error(`a tap on ${sel} lands on “${got}” while the toast shows`);
@@ -777,14 +783,16 @@ journey("phone: a bottom sheet covers the reader's bar, the pill and a toast", a
   await check("Source actions");
   await tap(page, page.locator(".action-sheet button").filter({ hasText: "Skills" }));
   await tap(page, page.locator('.action-sheet button[aria-checked="false"]'));
-  await page.locator(".toasts").filter({ hasText: "Undo" }).waitFor();
+  await Bun.sleep(400); // the tick lets the sheet down
   if (await page.locator(".action-sheet").count()) await page.touchscreen.tap(195, 40);
   await page.locator(".action-sheet").waitFor({ state: "detached" });
+  await page.keyboard.press("Meta+z");
+  await page.locator(".toasts").filter({ hasText: "Undone" }).waitFor();
   // Again while that toast still shows (six seconds): the sheet is over it.
   await tap(page, page.getByRole("button", { name: "Source actions" }));
   await page.locator(".action-sheet").waitFor();
   await Bun.sleep(300);
-  if (!(await page.locator(".toasts").filter({ hasText: "Undo" }).count())) throw new Error("the toast went before the sheet opened");
+  if (!(await page.locator(".toasts").filter({ hasText: "Undone" }).count())) throw new Error("the toast went before the sheet opened");
   await check("Source actions, with a toast showing");
   await page.touchscreen.tap(195, 40);
   await page.locator(".action-sheet").waitFor({ state: "detached" });

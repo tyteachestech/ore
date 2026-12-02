@@ -199,7 +199,8 @@ journey("phone: Undo of Archive course brings back the lessons it archived, not 
   await press(page, course);
   await tap(page, page.getByRole("menuitem", { name: "Archive course" }));
   await until("the course is archived", async () => (await archivedOf()) === "true/true");
-  await tap(page, page.locator(".toast").filter({ hasText: "Archived “Undo course”" }).getByRole("button", { name: "Undo" }));
+  if (await page.locator(".toast").count()) throw new Error("an archive that worked raised a toast on the iPhone");
+  await page.keyboard.press("Meta+z");
   await until("Undo brings back only the lesson it archived", async () => (await archivedOf()) === "false/true");
   await Bun.sleep(400);
   if ((await archivedOf()) !== "false/true") throw new Error("Undo of Archive course also brought back a lesson archived before it");
@@ -207,7 +208,8 @@ journey("phone: Undo of Archive course brings back the lessons it archived, not 
   await page.evaluate(() => ((window as unknown as { __ORE_SLOW?: object }).__ORE_SLOW = { course: 1500 }));
   await press(page, course);
   await tap(page, page.getByRole("menuitem", { name: "Archive course" }));
-  await tap(page, page.locator(".toast").filter({ hasText: "Archived “Undo course”" }).getByRole("button", { name: "Undo" }));
+  await course.waitFor({ state: "detached" }); // shown at once, its write still on the way
+  await page.keyboard.press("Meta+z");
   await page.evaluate(() => delete (window as unknown as { __ORE_SLOW?: object }).__ORE_SLOW);
   await until("a quick Undo brings back the lesson it archived", async () => (await archivedOf()) === "false/true");
 }, "phone");
@@ -219,6 +221,8 @@ journey("phone: Settings in the drawer changes the daily goal and the reminder, 
     await page.locator(".phone-settings h1").waitFor();
   };
   await settings();
+  // Nothing on screen offers Undo on the iPhone, so the two gestures are said here once (D398).
+  await page.locator(".phone-settings").getByText("Shake the iPhone, or swipe left with three fingers").waitFor();
   await tap(page, page.getByRole("radiogroup", { name: "Minutes a day" }).getByRole("radio", { name: "20" }));
   await tap(page, page.getByRole("switch", { name: "Reminder" }));
   await page.locator(".phone-time").waitFor();
@@ -1046,9 +1050,10 @@ journey("phone: a toast never covers No idea or Check on the next exercise (real
   await tap(page, page.getByRole("button", { name: typed ? "Good" : "Again", exact: true }));
   await until("the next exercise", async () => (await q.innerText()) !== first);
   await tap(page, page.getByRole("button", { name: "Undo last rating" }));
-  await tap(page, page.locator(".toast").getByRole("button", { name: "Redo" }));
+  // Redo is the three-finger swipe right: no toast on the iPhone has a button for it (D398).
+  await page.keyboard.press("Meta+Shift+z");
   await until("the next exercise again", async () => (await q.innerText()) !== first);
-  await page.locator(".toast").getByRole("button", { name: "Undo" }).waitFor();
+  await page.locator(".toast").first().waitFor();
   const hit = await page.evaluate(() => {
     const out: string[] = [];
     for (const b of document.querySelectorAll<HTMLElement>(".phone-full .review-card .review-foot button, .phone-full #review-check, .phone-full #review-sure button")) {

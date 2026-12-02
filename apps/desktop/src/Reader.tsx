@@ -38,7 +38,7 @@ import { ask as drawNext, drawn as slabDrawn, enter, fill, rectOf, reveal as lay
 import { againIn, define, lookable, wordAt } from "./lookup";
 import { Explain } from "./Explain";
 import { citeQuote, citeSources, copyCited, type Cited } from "./cite";
-import { group, MoreButton, WithMenu, type MenuAction } from "./Menu";
+import { askFirst, group, MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { findChapterEnds, Margin, type ChapterEnd, type MarginHandle } from "./Margin";
 import type { LinkTarget, NoteEditorHandle } from "./editor/NoteEditor";
 import { CodeBlock } from "./Code";
@@ -445,7 +445,7 @@ function DocTable({ children }: { children?: ReactNode }) {
     try {
       // Not a `change` (change.ts): its failure is said in its own words.
       const c = await whileOut(ore<CardFull>("card", "cell", ctx.item, opt("row", row), opt("column", column), opt("answer", cellText(td))));
-      ctx.notify("Exercise made", "info", () => ore("card", "retire", c.id), () => ore("card", "restore", c.id, "--state=draft"));
+      ctx.notify("Exercise made", "made", () => ore("card", "retire", c.id), () => ore("card", "restore", c.id, "--state=draft"));
     } catch (e) {
       ctx.notify(`Couldn’t make the exercise: ${errorText(e)}`, "error");
     }
@@ -2700,7 +2700,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       sub: INTENTS.map((i) => ({ id: i, label: LABEL[i], icon: <Mark i={i} />, checked: a.intent === i, run: () => void (a.intent !== i && setIntentOf(a.id, i)) })),
     },
     { id: "copy", label: "Copy with source", run: () => copyHighlight(a.id) },
-    { id: "remove", label: "Remove highlight", danger: true, divider: true, run: () => void removeSaved(a.id) },
+    // One with a note takes his words with it: on the iPhone it asks first.
+    a.note ? askFirst({ id: "remove", label: "Remove highlight", danger: true, divider: true, run: () => void removeSaved(a.id) }, "Remove it and its note") : { id: "remove", label: "Remove highlight", danger: true, divider: true, run: () => void removeSaved(a.id) },
   ];
 
   /** The highlight under a right-click in the text (D366): its tools, as Apple Books puts them,
@@ -2733,7 +2734,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       ...(lookable(range.toString()) ? [{ id: "look-up", label: "Explain", hint: label(keys["look-up"]), run: () => lookUp(range, { id }) }] : []),
       { id: "copy-highlight", label: "Copy with source", hint: label(keys.copy), run: () => copyHighlight(id, annOf(id)?.note) },
       ...(cut ? [{ id: "cut-text", label: heading ? "Remove this section from the text" : "Remove this from the text", hint: label(keys["cut-text"]), divider: true, run: () => void cutOut(id) }] : []),
-      { id: "remove", label: "Remove highlight", hint: label(keys.remove), danger: true, divider: !cut, run: () => void removeSaved(id) },
+      annOf(id)?.note ? askFirst({ id: "remove", label: "Remove highlight", hint: label(keys.remove), danger: true, divider: !cut, run: () => void removeSaved(id) }, "Remove it and its note") : { id: "remove", label: "Remove highlight", hint: label(keys.remove), danger: true, divider: !cut, run: () => void removeSaved(id) },
     ];
   };
 

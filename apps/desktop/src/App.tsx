@@ -1888,7 +1888,7 @@ export function App() {
     ...(archived.length ? [{ id: "go-archived", label: "Go to Archived", run: () => go("archived") }] : []),
     ...(skill
       ? [
-          ...(skillOf(skill).archived ? [] : [{ id: "review-skill", label: `Review ${skillOf(skill).name}`, keywords: ["quiz", "practice", "exercises"], run: () => startReview([skill]) }]),
+          ...(skillOf(skill).archived ? [] : [{ id: "review-skill", label: `Review ${skillOf(skill).name}`, keywords: ["review this skill", "quiz", "practice", "exercises"], run: () => startReview([skill]) }]),
           { id: "edit-skill", label: `Edit skill ${skillOf(skill).name}…`, keywords: ["rename", "icon", "color", "collection"], run: () => editSkill(skill, true) },
           // "Move to" from the sidebar's ⋯, one entry per collection.
           ...(skillMenu(skillOf(skill)).find((a) => a.id === "move")?.sub ?? []).map((b) => ({

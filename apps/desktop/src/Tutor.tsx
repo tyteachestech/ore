@@ -889,7 +889,7 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
                 {t.error ? (
                   <p className={t.stopped ? "tutor-stopped" : "err"}>
                     {t.error}{" "}
-                    <button className="link" onClick={() => chat.retry(t.id)}>Try again</button>
+                    <button className="link" onClick={() => { chat.retry(t.id); field.current?.focus(); }}>Try again</button>
                   </p>
                 ) : typing(t) && steady.shown ? (
                   <Answer text={mend(wholeFormulas(steady.shown, sent))} citations={[]} onOpen={onOpen} onLink={chat.openLink} />
@@ -907,7 +907,7 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
                     </Hint>
                     {last && (
                       <Hint text="Try another reply" side="top">
-                        <button className="icon-btn tutor-copy tutor-again" aria-label="Try another reply" onClick={() => chat.retry(t.id)}>
+                        <button className="icon-btn tutor-copy tutor-again" aria-label="Try another reply" onClick={() => { chat.retry(t.id); field.current?.focus(); }}>
                           <ArrowClockwise size={14} aria-hidden="true" />
                         </button>
                       </Hint>
