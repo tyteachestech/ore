@@ -968,6 +968,16 @@ journey("tutor chats menu: Esc gives focus back to the chat's title, a click out
   await list.locator("[cmdk-item]").first().waitFor();
   await page.keyboard.press("Enter");
   await until("a picked chat puts focus in the field", async () => (await list.count()) === 0 && (await focused()) === "Message the tutor");
+  // ⌘⌫ deletes the chat the keys are on, and ⌘Z brings it back (real-use round 20: Delete was for the pointer only).
+  await chats.click();
+  await list.getByPlaceholder("Find a chat…").fill("What is spacing");
+  await list.locator("[cmdk-item]").filter({ hasText: "What is spacing" }).first().waitFor();
+  const has = async () => ((await ore("chat")) as { title: string }[]).some((c) => c.title.startsWith("What is spacing"));
+  await page.keyboard.press("Meta+Backspace");
+  await until("⌘⌫ deleted the chat", async () => !(await has()));
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Meta+z");
+  await until("⌘Z brought it back", has);
   await page.keyboard.press("Meta+j");
 });
 

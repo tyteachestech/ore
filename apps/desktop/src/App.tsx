@@ -1884,7 +1884,8 @@ export function App() {
     // The day's main job comes first among the app-wide actions, as Raycast puts the likely one on top.
     { id: "review", label: "Start review", hint: label(keys.review), run: askReview },
     ...(openId ? [{ id: "back", label: skill ? `Back to ${skillOf(skill).name}` : "Back to sources", hint: "Esc", run: () => setOpenId(null) }] : []),
-    ...(skill || onHome || onlyNoSkill(filters) ? [{ id: "all", label: "All sources", run: openAll }] : []),
+    // Wherever it isn't already open, the Feed and a source too (real-use round 20: from the Feed the words asked the tutor).
+    ...(skill || openId || place !== "sources" || onlyNoSkill(filters) ? [{ id: "all", label: "All sources", run: openAll }] : []),
     ...(!openId && !onSkillPage ? [{ id: "filter", label: "Search sources", hint: label(keys.filter), keywords: ["search", "find"], run: () => {
       setPlace("sources");
       requestAnimationFrame(() => filterRef.current?.focus());
@@ -1908,11 +1909,13 @@ export function App() {
       ? [
           ...(skillOf(skill).archived ? [] : [{ id: "review-skill", label: `Review ${skillOf(skill).name}`, keywords: ["review this skill", "quiz", "practice", "exercises"], run: () => startReview([skill]) }]),
           { id: "edit-skill", label: `Edit skill ${skillOf(skill).name}…`, keywords: ["rename", "icon", "color", "collection"], run: () => editSkill(skill, true) },
+          // The skill menu's own words find it here too (real-use round 20).
+          { id: "skill-exercises", label: `Edit exercises of ${skillOf(skill).name}…`, keywords: ["edit exercises", "reword", "retire"], run: () => setExercisesOf({ skill }) },
           // "Move to" from the sidebar's ⋯, one entry per collection.
           ...(skillMenu(skillOf(skill)).find((a) => a.id === "move")?.sub ?? []).map((b) => ({
             id: `skill-move:${b.id}`,
             label: b.id === "to:" ? `Move ${skillOf(skill).name} out of ${skillOf(skill).collection}` : `Move ${skillOf(skill).name} to ${b.label}`,
-            keywords: ["collection", "group"],
+            keywords: b.id === "to:" ? ["collection", "group", "no collection"] : ["collection", "group"],
             run: b.run,
           })),
           ...LEVELS.filter((l) => skillOf(skill).archived || l.p !== (skillOf(skill).priority ?? "P2")).map((l) => ({ id: `skill-level:${l.p}`, label: `Importance of ${skillOf(skill).name}: ${l.label}`, keywords: ["priority", "focus", "normal", "light", "level"], run: () => setImportance(skillOf(skill), l.p) })),

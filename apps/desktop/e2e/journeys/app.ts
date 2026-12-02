@@ -1026,3 +1026,17 @@ journey("⌘K: words from a source's text and Enter before the search answers ne
   await page.keyboard.press("Enter");
   await page.locator(".doc-head").filter({ hasText: TESTING }).waitFor();
 });
+
+journey("⌘K: All sources is a row wherever it isn't already open, the Feed too, above Ask your library (real-use round 20)", async (page) => {
+  // From the Feed, typing All sources found only Ask your library, and Enter sent the words to the tutor.
+  const palette = page.getByRole("dialog", { name: "Command palette" });
+  await page.getByRole("button", { name: /^Feed/ }).click();
+  await page.keyboard.press("Meta+k");
+  await palette.locator("input").fill("All sources");
+  const first = palette.locator("[cmdk-item]").first();
+  await until("All sources leads", async () => (await first.textContent())?.startsWith("All sources") ?? false);
+  await page.keyboard.press("Enter");
+  await page.locator(".tutor").waitFor({ state: "detached", timeout: 500 }).catch(() => {});
+  if (await page.locator(".tutor").count()) throw new Error("All sources asked the tutor");
+  await page.locator('.sidebar .side-main[aria-pressed="true"]').filter({ hasText: "All sources" }).waitFor();
+});
