@@ -1,0 +1,20 @@
+{"day":1,"label":"Mac launch to Home","ms":512}
+{"day":1,"label":"Day 1 Fact check first feedback","ms":12420}
+{"day":1,"label":"Reopen source from Home","ms":326}
+{"day":2,"label":"Save retrieval diagram","ms":323}
+{"day":3,"label":"Palette Follow dispatch","ms":30}
+{"day":3,"label":"Palette Add dispatch","ms":54}
+{"day":4,"label":"Day 4 Fact check","ms":46}
+{"day":4,"label":"Leave and return to long source note","ms":404}
+{"day":5,"label":"Day 5 start review picker","ms":66}
+{"day":5,"label":"Leave note while save response delayed 1800 ms","ms":94}
+{"day":5,"label":"Reopen note after overlapping edits","ms":242}
+{"day":1,"label":"iPhone launch to usable Home","ms":1234}
+{"day":1,"label":"iPhone open Learning","ms":102}
+{"day":2,"label":"iPhone reload skill note","ms":526}
+{"day":2,"label":"iPhone follow skill-note link","ms":140}
+{"day":3,"label":"iPhone reload source note","ms":521}
+{"day":4,"label":"iPhone backlink opens source note","ms":108}
+{"day":5,"label":"iPhone Back restores skill note","ms":814}
+{"day":5,"label":"Mac relaunch from writing 1","ms":325}
+{"day":5,"label":"Mac relaunch from writing 2","ms":316}

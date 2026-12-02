@@ -1,0 +1,13 @@
+const {webkit}=require('playwright');
+const fs=require('node:fs');
+const readline=require('node:readline');
+const {performance}=require('node:perf_hooks');
+const out=__dirname;
+const root=process.cwd();
+let browser,ctx,a,b,p,day=1;
+const log=(s)=>fs.appendFileSync(out+'/log.md',s+'\n');
+const snap=async(p)=>console.log((await p.locator('body').innerText()).slice(0,13500));
+const shot=async(p,n)=>{await p.screenshot({path:out+'/'+n+'.png',fullPage:false});};
+const measure=async(label,fn)=>{const t=performance.now();const r=await fn();const ms=Math.round(performance.now()-t);log(`- Day ${day} | ${label} | ${ms} ms action-to-observed-result.`);console.log(label,ms+'ms');return r;};
+const mac=async()=>{const q=await ctx.newPage();await q.addInitScript('window.__ORE_BRIDGE=1765');await q.addInitScript({path:root+'/apps/desktop/scripts/mock/tauri.js'});await q.addInitScript('Math.random=()=>0.1');await q.clock.setSystemTime(new Date(`2026-12-${String(day+2).padStart(2,'0')}T08:00:00-08:00`));await q.goto('http://localhost:1764/');return q;};
+(async()=>{browser=await webkit.connect('ws://[::1]:1760/');ctx=await browser.newContext({viewport:{width:1280,height:800},deviceScaleFactor:2,colorScheme:'dark'});a=await mac();console.log('READY');await snap(a);const rl=readline.createInterface({input:process.stdin,terminal:false});for await(const line of rl){try{fs.appendFileSync(out+'/commands.jsonl',JSON.stringify({day,code:line})+'\n');console.log(await eval('(async()=>{'+line+'})()'));}catch(e){console.log('ERROR',e.message);}console.log('READY');}})();

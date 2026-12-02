@@ -1,0 +1,447 @@
+{
+  "days": {
+    "2026-12-03": {
+      "ratings": 1,
+      "credit_ms": 9966,
+      "due": [
+        {
+          "id": "01M8T6E0243SANS5MN7K9ZNK0E",
+          "rating": 3,
+          "due": "2026-12-09T16:00:51.311Z"
+        }
+      ]
+    },
+    "2026-12-04": {
+      "ratings": 1,
+      "credit_ms": 10632,
+      "due": [
+        {
+          "id": "01M8T6E0243SANS5MN7K9ZNK0G",
+          "rating": 3,
+          "due": "2026-12-12T16:00:24.146Z"
+        }
+      ]
+    },
+    "2026-12-05": {
+      "ratings": 1,
+      "credit_ms": 42543,
+      "due": [
+        {
+          "id": "01M8T6E023S2RMAVYGXEZ57KAV",
+          "rating": 3,
+          "due": "2026-12-23T16:01:17.078Z"
+        }
+      ]
+    },
+    "2026-12-06": {
+      "ratings": 1,
+      "credit_ms": 30363,
+      "due": [
+        {
+          "id": "01M8T6E0243SANS5MN7K9ZNK0D",
+          "rating": 3,
+          "due": "2026-12-25T16:06:47.131Z"
+        }
+      ]
+    },
+    "2026-12-07": {
+      "ratings": 1,
+      "credit_ms": 52855,
+      "due": [
+        {
+          "id": "01M8T6E0243SANS5MN7K9ZNK0F",
+          "rating": 3,
+          "due": "2026-12-28T16:00:54.561Z"
+        }
+      ]
+    }
+  },
+  "reviews": [
+    {
+      "ts": "2026-12-03T16:00:51.311Z",
+      "card": "01M8T6E0243SANS5MN7K9ZNK0E",
+      "session": "01M8YA5WB8RF1R1K8MXQ082P5H",
+      "confidence": 3,
+      "answer": "High-confidence errors, once corrected, are remembered better than low-confidence ones.",
+      "rating": 3,
+      "elapsed_ms": 9966,
+      "state_before": {
+        "due": "2026-11-27T01:38:15.240Z",
+        "stability": 3.19991987,
+        "difficulty": 9.10220451,
+        "elapsed_days": 1,
+        "scheduled_days": 3,
+        "reps": 8,
+        "lapses": 2,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-11-24T01:38:15.240Z"
+      },
+      "state_after": {
+        "due": "2026-12-09T16:00:51.311Z",
+        "stability": 8.35030824,
+        "difficulty": 9.08833067,
+        "elapsed_days": 9,
+        "scheduled_days": 6,
+        "reps": 9,
+        "lapses": 2,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-03T16:00:51.311Z"
+      }
+    },
+    {
+      "ts": "2026-12-04T16:00:24.146Z",
+      "card": "01M8T6E0243SANS5MN7K9ZNK0G",
+      "session": "01M90WHR5T650TZ041WBV9V4XT",
+      "confidence": 2,
+      "answer": "Prompt chaining, routing, parallelisation, orchestrator-workers, evaluator-optimiser.",
+      "rating": 3,
+      "elapsed_ms": 10632,
+      "state_before": {
+        "due": "2026-12-04T01:38:15.248Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 2,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-02T01:38:15.248Z"
+      },
+      "state_after": {
+        "due": "2026-12-12T16:00:24.146Z",
+        "stability": 10.96433194,
+        "difficulty": 2.11121424,
+        "elapsed_days": 2,
+        "scheduled_days": 8,
+        "reps": 2,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-04T16:00:24.146Z"
+      }
+    },
+    {
+      "ts": "2026-12-05T16:01:17.078Z",
+      "card": "01M8T6E023S2RMAVYGXEZ57KAV",
+      "session": "01M93EZ3PN9YGC3XQCF6ZCWHEA",
+      "confidence": 3,
+      "answer": "About 50% more",
+      "rating": 3,
+      "elapsed_ms": 42543,
+      "state_before": {
+        "due": "2026-11-28T01:38:15.237Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 2,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-11-26T01:38:15.237Z"
+      },
+      "state_after": {
+        "due": "2026-12-23T16:01:17.078Z",
+        "stability": 23.9930422,
+        "difficulty": 2.11121424,
+        "elapsed_days": 9,
+        "scheduled_days": 18,
+        "reps": 2,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-05T16:01:17.078Z"
+      }
+    },
+    {
+      "ts": "2026-12-06T16:06:47.131Z",
+      "card": "01M8T6E0243SANS5MN7K9ZNK0D",
+      "session": "01M961P8XF8AXV9ZVX2FQC8CYA",
+      "confidence": 3,
+      "answer": "The words feel fluent and familiar while visible. I confuse that recognition with being able to retrieve the idea without the text.",
+      "rating": 3,
+      "elapsed_ms": 30363,
+      "state_before": {
+        "due": "2026-11-27T01:38:15.239Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 2,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-11-25T01:38:15.239Z"
+      },
+      "state_after": {
+        "due": "2026-12-25T16:06:47.131Z",
+        "stability": 26.13257878,
+        "difficulty": 2.11121424,
+        "elapsed_days": 11,
+        "scheduled_days": 19,
+        "reps": 2,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-06T16:06:47.131Z"
+      }
+    },
+    {
+      "ts": "2026-12-07T16:00:54.561Z",
+      "card": "01M8T6E0243SANS5MN7K9ZNK0F",
+      "session": "01M98KR9G4XZHANX8420AG31DG",
+      "confidence": 3,
+      "answer": "In an agent the model directs its own process and tool use; a workflow follows predefined code paths.",
+      "rating": 3,
+      "elapsed_ms": 52855,
+      "state_before": {
+        "due": "2026-11-25T01:38:15.241Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 2,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-11-23T01:38:15.241Z"
+      },
+      "state_after": {
+        "due": "2026-12-28T16:00:54.561Z",
+        "stability": 28.7756461,
+        "difficulty": 2.11121424,
+        "elapsed_days": 14,
+        "scheduled_days": 21,
+        "reps": 2,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-07T16:00:54.561Z"
+      }
+    }
+  ],
+  "sessions": [
+    {
+      "type": "start",
+      "id": "01M8YA5WB3RZ63TPFYZW7TH2DB",
+      "ts": "2026-12-03T16:00:41.315Z"
+    },
+    {
+      "type": "start",
+      "id": "01M8YA5WB8RF1R1K8MXQ082P5H",
+      "ts": "2026-12-03T16:00:41.320Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8YA5WB3RZ63TPFYZW7TH2DB",
+      "ts": "2026-12-03T16:00:41.322Z",
+      "reviews": 0,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "end",
+      "id": "01M8YA5WB8RF1R1K8MXQ082P5H",
+      "ts": "2026-12-03T16:00:51.371Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 1,
+      "cut": [],
+      "depth_days": 5,
+      "longest_days": 9,
+      "kept_skills": [
+        {
+          "skill": "learning",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "type": "start",
+      "id": "01M90WHR5RRWBSYWHKER0NZ9JF",
+      "ts": "2026-12-04T16:00:13.496Z"
+    },
+    {
+      "type": "start",
+      "id": "01M90WHR5T650TZ041WBV9V4XT",
+      "ts": "2026-12-04T16:00:13.498Z"
+    },
+    {
+      "type": "end",
+      "id": "01M90WHR5RRWBSYWHKER0NZ9JF",
+      "ts": "2026-12-04T16:00:13.499Z",
+      "reviews": 0,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "end",
+      "id": "01M90WHR5T650TZ041WBV9V4XT",
+      "ts": "2026-12-04T16:00:24.211Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 0,
+      "cut": [],
+      "depth_days": 9,
+      "longest_days": 2,
+      "kept_skills": [
+        {
+          "skill": "ai",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "type": "start",
+      "id": "01M93EZ3PK4J921RZ7DT47039K",
+      "ts": "2026-12-05T16:00:34.515Z"
+    },
+    {
+      "type": "start",
+      "id": "01M93EZ3PN9YGC3XQCF6ZCWHEA",
+      "ts": "2026-12-05T16:00:34.517Z"
+    },
+    {
+      "type": "end",
+      "id": "01M93EZ3PK4J921RZ7DT47039K",
+      "ts": "2026-12-05T16:00:34.518Z",
+      "reviews": 0,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "end",
+      "id": "01M93EZ3PN9YGC3XQCF6ZCWHEA",
+      "ts": "2026-12-05T16:01:38.844Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 1,
+      "cut": [
+        "learning"
+      ],
+      "depth_days": 22,
+      "longest_days": 9,
+      "kept_skills": [
+        {
+          "skill": "learning",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "type": "start",
+      "id": "01M961P8XD3PN0GHQWMXQFGKE0",
+      "ts": "2026-12-06T16:06:16.749Z"
+    },
+    {
+      "type": "start",
+      "id": "01M961P8XF8AXV9ZVX2FQC8CYA",
+      "ts": "2026-12-06T16:06:16.751Z"
+    },
+    {
+      "type": "end",
+      "id": "01M961P8XD3PN0GHQWMXQFGKE0",
+      "ts": "2026-12-06T16:06:16.752Z",
+      "reviews": 0,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "end",
+      "id": "01M961P8XF8AXV9ZVX2FQC8CYA",
+      "ts": "2026-12-06T16:06:47.194Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 1,
+      "cut": [
+        "learning"
+      ],
+      "depth_days": 24,
+      "longest_days": 11,
+      "kept_skills": [
+        {
+          "skill": "learning",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "type": "start",
+      "id": "01M98KQH9WPEJJQSKWY21FA30Z",
+      "ts": "2026-12-07T16:00:01.340Z"
+    },
+    {
+      "type": "start",
+      "id": "01M98KQH9Y0E7261ZY2BH1Y0C6",
+      "ts": "2026-12-07T16:00:01.342Z"
+    },
+    {
+      "type": "end",
+      "id": "01M98KQH9WPEJJQSKWY21FA30Z",
+      "ts": "2026-12-07T16:00:01.343Z",
+      "reviews": 0,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M98KR9FEN9Z9DACV35VQB89Z",
+      "ts": "2026-12-07T16:00:26.094Z"
+    },
+    {
+      "type": "start",
+      "id": "01M98KR9G4XZHANX8420AG31DG",
+      "ts": "2026-12-07T16:00:26.116Z"
+    },
+    {
+      "type": "end",
+      "id": "01M98KR9FEN9Z9DACV35VQB89Z",
+      "ts": "2026-12-07T16:00:26.118Z",
+      "reviews": 0,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "end",
+      "id": "01M98KR9G4XZHANX8420AG31DG",
+      "ts": "2026-12-07T16:00:54.642Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 1,
+      "cut": [
+        "ai"
+      ],
+      "depth_days": 26,
+      "longest_days": 14,
+      "kept_skills": [
+        {
+          "skill": "ai",
+          "n": 1
+        }
+      ]
+    }
+  ],
+  "notes": [
+    {
+      "key": "/lib/items/2026/language-workshop-field-guide-01M961RJACWAKSCQMCPFS5FPCQ/notes.md",
+      "text": "Compare cleanup on an early return in C and C++."
+    },
+    {
+      "key": "/lib/items/2026/the-testing-effect-why-retrieval-beats-rereading-01M8T6DZ21FYYT60W3KH4PW4DD/annotations.iphone.jsonl",
+      "text": "{\"id\":\"01M8YA7NYG52ZMW6EGGRDNANC8\",\"rev\":1,\"item\":\"01M8T6DZ21FYYT60W3KH4PW4DD\",\"ts\":\"2026-12-03T16:01:40.304Z\",\"intent\":\"keep\",\"exact\":\"Rereading, by contrast, creates fluency: the text feels familiar, and familiarity is easily mistaken for knowing. This illusion of competence is the main reason learners prefer rereading despite its weaker results.\",\"prefix\":\"ger gains than easy retrieval.\\n\\n\",\"suffix\":\"\\n\\n## Using it well\\n\\nSpace the te\",\"start\":980,\"end\":1194,\"status\":\"open\"}\n{\"id\":\"01M8YA7NYG52ZMW6EGGRDNANC8\",\"rev\":2,\"item\":\"01M8T6DZ21FYYT60W3KH4PW4DD\",\"ts\":\"2026-12-03T16:02:01.633Z\",\"intent\":\"keep\",\"exact\":\"Rereading, by contrast, creates fluency: the text feels familiar, and familiarity is easily mistaken for knowing. This illusion of competence is the main reason learners prefer rereading despite its weaker results.\",\"prefix\":\"ger gains than easy retrieval.\\n\\n\",\"suffix\":\"\\n\\n## Using it well\\n\\nSpace the te\",\"start\":980,\"end\":1194,\"note\":\"Phone reminder: close the source before judging recall.\",\"status\":\"open\"}\n"
+    },
+    {
+      "key": "/lib/items/2026/the-testing-effect-why-retrieval-beats-rereading-01M8T6DZ21FYYT60W3KH4PW4DD/notes.md",
+      "text": "## Phone study plan: recall before looking, then correct the gap.\n"
+    }
+  ]
+}

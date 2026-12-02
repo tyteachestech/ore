@@ -1,0 +1,43 @@
+# Switcher2 friction log
+Five compressed visits, Dec 3–7 2026. Two Mac pages share scratch library; iPhone separate. All times action-to-observed-result unless noted.
+- Day 1 | Step 2 Mac A Start review | 73 ms action-to-observed-result.
+- Day 1 | Step 3 Mac A Fact check | 11368 ms action-to-observed-result.
+- Day 1 | Step 3 Mac A Good to next | 342 ms action-to-observed-result.
+- Day 1 | Step 3 Mac B return focus refresh | 374 ms action-to-observed-result.
+- Day 1 | Step 3 Mac B stale rating accepted | 826 ms action-to-observed-result.
+- Day 1 | Step 3 shared Mac review | B kept the already-rated hypercorrection exercise after explicit blur/focus and refresh; accepted Again after A Good. Canonical duplicate confirmed. Candidate F173 recurrence; repeat pending.
+- Day 1 | Step 6 Mac B return to highlight and note | 302 ms action-to-observed-result.
+- Day 1 | Step 6 shared Mac reading | A highlight appeared on B after 302 ms focus refresh; B added its note. Source note text checked after refresh settled.
+- Day 1 | Step 6 Mac import workshop guide | 818 ms action-to-observed-result.
+- Day 1 | Step 6 Mac C exercise creation | 550 ms action-to-observed-result.
+- Day 2 | Step 2 Mac | Forward day change to Dec 4; Home resets review time.
+- Day 2 | Step 3 Mac B unstarted exercise refresh | 531 ms action-to-observed-result.
+- Day 2 | Step 3 Mac B Fact exact answer | 45 ms action-to-observed-result.
+- Day 2 | Step 6 F1189 C duplicate refused | 436 ms action-to-observed-result.
+- Day 2 | Step 6 F1189 C++ duplicate refused | 366 ms action-to-observed-result.
+- Day 2 | Step 6 F1189 | Reopened guide after reload; both reworded C and C++ cells refused new exercises. 2/2 distinct cells; canonical files remain two.
+- Day 2 | Step 6 shared Mac organization | Rename on A refreshed open B reader, preserving table and source note.
+- Day 3 | Step 3 Mac B second rating of started exercise | 837 ms action-to-observed-result.
+- Day 3 | Step 3 shared Mac handoff | Second started exercise rated again without warning after A already saved Good. B still labelled it New; deliberate started-state preservation, not untouched F173 recurrence. 2/2 started cases.
+- Day 3 | Step 6 shared Mac | B archived the guide while A held its note; returning A checked archive state and saved note.
+- Day 4 | Step 3 Mac switch | Unstarted exercise rated in A disappeared from B on return, second control pass.
+- Day 4 | Step 3 Explain | Real grading took 11612 ms at the bridge; 2/2 key points, accurate feedback. Outer 5 s observer timed out, so bridge duration is used.
+- Day 4 | Step 6 Mac interrupted save | Injected notes failure, left source and reloaded; retained sentence returned and saved after failure cleared.
+- Day 5 | Step 3 Fact paraphrase | About 50% more required a real AI check, 12259 ms bridge duration; accepted correctly.
+- Day 5 | Step 6 making exercises | Repeat of Day 1: made two table exercises while Writing prequestions was visible. Source later acquired Teaching + Learning, but both exercise files stayed skills: []. First guide likewise had two unfiled exercises after Teaching classification; manual filing later added Learning only. 2/2 sources, four cells.
+- Day 1 | Step 2 phone opening | 1155 ms action-to-observed-result.
+- Day 1 | Step 3 phone picker to exercise | 502 ms action-to-observed-result.
+- Day 1 | Step 3 phone exact answer check | 55 ms action-to-observed-result.
+- Day 2 | Step 6 phone | Retained highlight note verified in popup; wrote source note and renamed source. Back kept both edits.
+- Day 3 | Step 3 phone paraphrase without AI | 194 ms action-to-observed-result.
+- Day 3 | Step 3/6 phone | Rated own short Fact answer without AI; archived renamed source after reading. Saved note and highlight remain in page storage.
+- Day 4 | Step 6 phone restore | 47 ms action-to-observed-result.
+- Day 4 | Step 3 phone Explain self-check | 52 ms action-to-observed-result.
+- Day 4 | Step 3/6 phone | Explain explicitly said checking runs on Mac, accepted manual marking of two key points, then Good. Restored source note remained intact after archive and relaunch.
+- Day 4 | Step 6 phone add table source | 100 ms action-to-observed-result.
+- Day 5 | Step 3 phone | Reload automatically restored the checked Fact and rating buttons; rated once, with no second check. F1183 passed.
+- Day 5 | Step 6 phone | Guide imported yesterday retained its table. Filed it under Teaching, wrote source note, reloaded and verified exact note.
+- Day 5 | Step 3/6 verification, Mac | The table exercise returned on Dec 7 despite its original Dec 8 receipt: inspected scheduling to explain it. Filing under Learning changed retention from unfiled P2 to P1 and replayed its due date; this is expected, not an early-review bug.
+- Day 5 | Step 6 verification, Mac | Learning lists Workshop exit tickets as a source but its Exercises sheet omits both table exercises. Needed to inspect cell.ts and ai/enrich.ts to explain why creating them while prequestions run leaves them outside the source's skills. Four affected cells across two sources.
+- Day 3 | Step 3 diagnostic follow-up | Read Review.tsx:266-274 and review-session.ts:402-405: a started exercise is deliberately retained on outside refresh. Day 1's F173 candidate is reclassified as handoff UX; untouched controls passed on Days 2 and 4.
+- Run cleanup | All five dates completed independently on phone and Mac. Main pages/context closed; initial noninteractive driver stopped through its exec session after stdin setup failed. Verified neither driver retains a WebKit connection. An initial idle page remained during the journeys, so the one-context limit was exceeded by that setup mistake; latency is observational, not a benchmark.

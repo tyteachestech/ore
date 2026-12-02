@@ -1,0 +1,384 @@
+docs/reviews/2026-11-30-real-use/tutor-2/report.md
+### T1 — A follow-up sent while another chat opens goes into the chat being left
+### T2 — The raw HTML book link loses its chapter outline and leaks markup into reading and citations
+
+docs/reviews/2026-11-30-real-use/commuter/report.md
+### C1. Yesterday’s posts look new today — S3, iPhone
+
+docs/reviews/2026-11-30-real-use/feeder/report.md
+### FEEDER-1 — Unfollowing the last feed hides posts deliberately saved for Later
+
+docs/reviews/2026-11-30-real-use/importer/report.md
+### 1. Podcast import drops the named speaker and the original page's date
+
+docs/reviews/2026-11-30-real-use/owner/report.md
+### 1. Lettered book footnotes become ordinary paragraphs, breaking the reading flow
+### 2. Failed Undo says it removed imported feeds when neither feed was removed
+
+docs/reviews/2026-11-30-real-use/diagrammer/report.md
+### 1. Naming a new diagram before its first save can leave it unreachable
+### 2. Copying a diagram block to another note pastes an empty diagram
+### 3. Pasting the large practice map takes 6–13 seconds
+
+docs/reviews/2026-11-30-real-use/owner-2/report.md
+### 1. Adding an audiobook leaves Undo pointing at an unrelated change
+### 2. Undo of an OPML import reports success when every unfollow fails
+
+docs/reviews/2026-11-30-real-use/tutor/report.md
+### T1 — Clearing Selected loses keyboard focus and can put the removed passage back
+### T2 — A follow-up sent while a saved chat opens goes into another chat and disappears from view
+
+docs/reviews/2026-11-30-real-use/bookworm/report.md
+### F956 remains observable: highlighting before the long book is ready
+### The supplied Mac bridge did not move its CLI date
+### The supplied Mac page did not deliver real AI
+### Audio substitution limits the matching conclusion
+
+docs/reviews/2026-11-30-real-use-2/reviewer/report.md
+### 1. Reading a source opened from Review advances the review-only goal
+### 2. Quick quiz offers another question just before replacing it with “Goal met”
+
+docs/reviews/2026-11-30-real-use-2/switcher/report.md
+### 1. The model menu offers the wrong provider’s models and can strand the tutor
+### 2. A completed plan save erases words typed after it started
+
+docs/reviews/2026-11-30-real-use-2/returner/report.md
+### R1. The Highlights count opens a panel with the highlights still hidden
+
+docs/reviews/2026-11-30-real-use-2/noter/report.md
+### 1. A failed note save has no recovery action or next step
+### 2. Back from a skill note’s link closes the note
+
+docs/reviews/2026-11-30-real-use-2/importer2/report.md
+### 1. Vimeo's login failure sends the learner to unrelated upgrade advice
+
+docs/reviews/2026-11-30-real-use-2/phone/report.md
+### Standalone learning stops short of generating new exercises
+### Feed subscription failed twice in the supplied browser
+### Touch and rotation checks have important limits
+
+docs/reviews/2026-11-30-real-use-3/searcher/report.md
+### 1. Fast Enter sends a text search to the tutor before the matching passage arrives
+### 2. Ask your library says a saved source note cannot be found
+### 3. iPhone text results have no selected row, so Enter does nothing
+
+docs/reviews/2026-11-30-real-use-3/breaker/report.md
+### 1. A failed source-note draft disappears after reopening the app
+### 2. Leave review silently ignores a press while a rating saves
+### F616: failed highlight writes leave success and error messages together
+### F999: the supplied release still has no retry action
+
+docs/reviews/2026-11-30-real-use-3/keyboarder/report.md
+### K1. Finish leaves typing in the hidden reader when the source note was open
+### K2. A fast rating key is silently discarded after showing the answer
+
+docs/reviews/2026-11-30-real-use-3/organizer/report.md
+### 1. Undoing one collection rename also undoes a later rename of another collection
+### 2. Leave review ignores an interruption while the rating is saving
+
+docs/reviews/2026-11-30-real-use-3/highlighter/report.md
+### H1. A visible table inside a quotation cannot become an exercise
+
+docs/reviews/2026-11-30-real-use-3/finisher/report.md
+### F1010 — The last prequestion guess does not save when the learner starts reading
+
+docs/reviews/2026-11-30-real-use-4/pocket/report.md
+### 1. A phrase copied from the learned pattern needs an extra answer reveal
+
+docs/reviews/2026-11-30-real-use-4/tuner/report.md
+### S2 — Deleting a skill with its edited note open blocks Undo from restoring the skill
+
+docs/reviews/2026-11-30-real-use-4/drawer/report.md
+### 1. A drawing whose save failed is lost when the app reloads
+### 2. Pasting boxes into a skill drawing also writes raw scene data into its note
+### 3. Rename, Done, and a panel switch can strand the saved drawing
+### 4. Closing a drawing clears the ability to undo its edits
+### 5. Search cannot find words inside saved diagrams
+### 6. Done gives no saving feedback during a slow drawing write
+
+docs/reviews/2026-11-30-real-use-4/listener/report.md
+### L1. Play after “Open in source” starts the old passage
+### L2. A temporary recording-load failure offers no way to retry
+
+docs/reviews/2026-11-30-real-use-4/newcomer/report.md
+### 1. Undoing an Explain rating clears the answer and feedback
+### 2. The first PDF's table becomes paragraphs, with no table learning controls
+
+docs/reviews/2026-11-30-real-use-4/scholar/report.md
+### 1. EPUB navigation links arrive as inert text — S2, Mac
+### 2. A fast exit after Find loses the new reading position — S3, Mac
+### 3. Chapter recall writes a Markdown escape into the visible note title — S3, Mac
+
+docs/reviews/2026-11-30-real-use-5/thumbs/report.md
+### 1. A source with no exercises says only that none are due
+
+docs/reviews/2026-11-30-real-use-5/tinkerer/report.md
+### 1. Failed try-plan edits disappear when the app reopens
+### 2. Dig says a correctly recalled sole idea “Didn’t come” without checking it
+### 3. Light reading makes the Finish label almost disappear
+
+docs/reviews/2026-11-30-real-use-5/interrupter/report.md
+### 1. An open highlight note loses newly typed text on reload
+### 2. A newly saved drawing loses a failed later edit after reopening
+### 3. Moving a finished source back to To read crashes its view
+### 4. Home's Try again gives no sign that a retry is running
+
+docs/reviews/2026-11-30-real-use-5/organizer/report.md
+### 1. Undoing an older skill move erases a later collection rename
+### 2. A source dragged from a long, scrolled list does not reach the sidebar skill
+### 3. Undo unpin cannot restore seeded pins whose timestamps omit milliseconds
+
+docs/reviews/2026-11-30-real-use-5/returner/report.md
+
+
+docs/reviews/2026-11-30-real-use-5/keys/report.md
+### K1. Undo after Archive removes an earlier note edit before restoring the source
+### K2. Opening a note while its text is loading leaves typing in the reader
+
+docs/reviews/2026-11-30-real-use-6/asker/report.md
+### A1 — Review chat falsely says saved notes and their source are absent
+### A2 — Changing an equation’s operator still counts as a matching Fact
+### A3 — Source-note citations land behind the floating tutor
+### A4 — A saved citation to a deleted highlight note gives no explanation
+
+docs/reviews/2026-11-30-real-use-6/drawer/report.md
+### 1. Pasting while a new drawing loads writes raw drawing data into the note underneath
+
+docs/reviews/2026-11-30-real-use-6/feeder/report.md
+### 1. The chart article loses its Sunburst illustration without warning
+### 2. Opening dated Feed posts drops their publication dates
+### 3. Feed loading and retry look idle while the read is pending
+
+docs/reviews/2026-11-30-real-use-6/importer/report.md
+### 1. Podcast episode pages save only the description, silently omitting the episode
+### 2. An interactive article loses its explanatory figures without saying so
+### 3. Pasting a ZIP's file path creates a bogus source containing just that path
+
+docs/reviews/2026-11-30-real-use-6/regress/report.md
+### Known obstruction in the served Mac build: Light hides footnotes and the return label
+
+docs/reviews/2026-11-30-real-use-6/bookworm/report.md
+### 1. Light reading hides footnote previews and the return chip
+
+docs/reviews/2026-12-01-real-use-10/searcher/report.md
+### 1. A failed bulk change discards the selection needed to retry
+### Repeated filing makes me select the same sources again
+### Collection changes hide their own Undo behind the phone drawer
+### Finding an ordering rule or archived result still requires outside knowledge
+
+docs/reviews/2026-12-01-real-use-10/listener/report.md
+### S2 · Mac · Playing a finished multipart audiobook restarts only its final part
+### Mac Review: Check does not explain the required confidence choice
+### Saved reviews, schedules, and endings
+
+docs/reviews/2026-12-01-real-use-10/feeder/report.md
+### 1. Canceling a fresh highlight still saves the Feed post
+
+docs/reviews/2026-12-01-real-use-10/diagrammer/report.md
+### 1. A second window silently deletes the first window's saved diagram additions
+### 2. Duplicate → close → reopen discards the drawing's Undo history — F1017 recurrence
+### 3. Committing a diagram name leaves drawing shortcuts and Esc unresponsive
+
+docs/reviews/2026-12-01-real-use-10/dayrunner/report.md
+### 1. An unavailable Fact check calls a correct paraphrase a mismatch — F1025 failure-path gap
+### Start review asks for the same selection every morning
+
+docs/reviews/2026-12-01-real-use-10/regress3/report.md
+### 1. Mathematical answers can still lose their meaning and suggest Good
+### 2. Mac Forge reopening sends the learner back to the skill page
+
+docs/reviews/2026-12-01-real-use-11/tutor/report.md
+### T1. Undo pressed while a chat deletion finishes is silently lost
+
+docs/reviews/2026-12-01-real-use-11/regress4/report.md
+### 1. F1107 neighbour: resizing a shape discards its colour saved in another window
+### 2. F1107 neighbour: renaming a diagram leaves the other window saving into an unlinked file
+### 3. F1105 incomplete: the answer matcher still rewards different units, formulas and code
+### 4. F1108/F1017 neighbour: a successful concurrent merge erases Undo for the change just made
+
+docs/reviews/2026-12-01-real-use-11/notetaker/report.md
+### 1. Pasting formatted paragraphs into a table overwrites two cells
+### 2. Copying a note leaves its images behind
+### 3. F991 returns when the copied diagram outlives a reload
+
+docs/reviews/2026-12-01-real-use-11/bookreader/report.md
+### F1026 recurs on reload: a recent Find destination is forgotten
+
+docs/reviews/2026-12-01-real-use-11/edges/report.md
+### 1. Settings hides the daily controls while loading, then offers no retry if the read fails
+
+docs/reviews/2026-12-01-real-use-11/pocket5/report.md
+### 1. Each successful bulk action makes me pick the same sources again
+### 2. Undo for a collection change is hidden behind the drawer where I made it
+
+docs/reviews/2026-12-01-real-use-12/importer/report.md
+### S2 · Mac · A finished source loses its drafting-failure recovery after reopening
+
+docs/reviews/2026-12-01-real-use-12/skillkeeper/report.md
+### 1. Restoring an archived source requires a palette command named “Archive source”
+### Successful bulk organization requires selecting the same rows again
+### The requested keyboard workflow has several boundaries
+
+docs/reviews/2026-12-01-real-use-12/regress5/report.md
+### 1. F1119 remains when a word inside the table cell is selected
+### 2. F1120 neighbor: a pasted picture replaces an existing picture elsewhere in the destination note
+### 3. F1115 remains for negative chemical charges
+
+docs/reviews/2026-12-01-real-use-13/reviewer/report.md
+### 1. After Redo, tapping No idea can undo the preceding rating
+### 2. A failed session ending dismisses review and offers no way to retry it
+
+docs/reviews/2026-12-01-real-use-13/regress6/report.md
+### 1. A failed picture copy inserts the destination's unrelated picture
+### 2. F1125 remains for polyatomic negative ions
+
+docs/reviews/2026-12-01-real-use-13/finder/report.md
+### 1. Following a skill link drops the route back to the source note
+
+docs/reviews/2026-12-01-real-use-14/maker/report.md
+### 1. Tutor work that has not reached the library disappears on restart
+### 2. A completed diagram rename interrupts the label being typed
+
+docs/reviews/2026-12-01-real-use-14/importer2/report.md
+### 1. A repeated teaching sentence disappears from later PDF pages
+### 2. PDF processing replaces readable symbols with raw formula markup
+
+docs/reviews/2026-12-01-real-use-14/striver/report.md
+### 1. Leaving Dig loses a follow-up already submitted, as well as the next answer being typed
+### The exercise made from a try is displayed but cannot be opened there
+
+docs/reviews/2026-12-01-real-use-15/noter2/report.md
+### 1. F1154 returns in skill notes: reopening unfolds everything
+### 2. Two toggles with the same title restore the wrong fold
+
+docs/reviews/2026-12-01-real-use-15/highlighter2/report.md
+### 1. F1103 returns: removing the only Feed highlight can leave an empty saved source
+### 2. Selecting part of a saved highlight on iPhone creates a second, empty note
+
+docs/reviews/2026-12-01-real-use-15/mixer/report.md
+### 1. F1145 returns when the app reloads during Dig questions
+### Esc keeps Dig answers on disk, but “in your note” does not lead to them
+
+docs/reviews/2026-12-01-real-use-16/tinkerer/report.md
+### 1. A copied, renamed source lists once but cannot be opened — F176 recurrence
+### 2. Search finds a renamed skill's note but clicking opens nothing
+### 3. Putting a marked skill folder inside a subfolder still makes its note disappear — F1080's nested-move path
+### Dig's long waits show a mole but do not say what is happening
+
+docs/reviews/2026-12-01-real-use-16/curator/report.md
+### 1. F1076 returns: the Exercises sheet loses a failed rewrite when Ore reopens
+### 2. A phone hold on a table cell opens an empty menu
+### 3. A grouped table value offers an exercise it cannot make
+### 4. Opening a slow Exercises sheet looks broken; a failed read has no retry
+
+docs/reviews/2026-12-01-real-use-16/interrupted/report.md
+### 1. F1167 returns after 24 hours: unfinished Dig answers become unreachable
+### 2. Returning mid-rating loses the completed Check step
+### 3. Moving a closed toggle past its namesake unfolds it
+
+docs/reviews/2026-12-01-real-use-17/organizer2/report.md
+### 1. F1033 recurrence: Undo on an earlier skill move also reverses a later skill move
+### A redundant skill cannot be deleted on the iPhone
+### Earlier-reported organization friction still encountered
+
+docs/reviews/2026-12-01-real-use-17/importer3/report.md
+### 1. A notebook's HTML result becomes a Python object name
+
+docs/reviews/2026-12-01-real-use-17/reviewer2/report.md
+### 1. Redo restores the goal-closing rating but forgets the goal ending
+### 2. Stacked notifications cover Done on the full results screen
+### Review Ask gives no guidance through a minute-long wait
+### Touch Later undo is undiscoverable in this browser
+
+docs/reviews/2026-12-01-real-use-7/watcher/report.md
+### 1. S2 — Video exercises lose their passage links, so checking an answer opens the wrong part of the transcript
+### Saved-day accounting
+
+docs/reviews/2026-12-01-real-use-7/regress/report.md
+### 1. Equations and code still match after grouping or negation changes their meaning
+
+docs/reviews/2026-12-01-real-use-7/dresser/report.md
+### S2 — Rotating the phone browser collapses Review and hides its ending
+
+docs/reviews/2026-12-01-real-use-7/longhaul/report.md
+### 1. A review shorter than a minute ends with an empty ring and “0 min”
+
+docs/reviews/2026-12-01-real-use-7/pocket2/report.md
+
+
+docs/reviews/2026-12-01-real-use-7/skiller/report.md
+### 1. Interrupted Dig and Forge writing disappears after reopening the app
+### 2. Returning from review shows yesterday’s skill progress until the skill is reopened
+### 3. A skill has no visible way to start its own review
+
+docs/reviews/2026-12-01-real-use-8/midnight/report.md
+### A midnight ending mixes two time spans without naming them
+### Mac day table
+### Phone companion table
+
+docs/reviews/2026-12-01-real-use-8/outsider/report.md
+### O1. Closing a highlight note silently overwrites a newer outside correction
+### O2. A damaged source silently disappears while its open reader looks healthy
+### O3. Moving a skill folder makes an existing note look empty without explanation
+
+docs/reviews/2026-12-01-real-use-8/pocket3/report.md
+### 1. A queued web request blocks opening saved reading material
+### 2. An unsent Add draft disappears when the app reloads
+### 3. Collected shows an old note while a newer retained draft exists
+
+docs/reviews/2026-12-01-real-use-8/editor/report.md
+### 1. A failed exercise edit is lost when Ore reopens
+### 2. Redo is dropped when it follows Undo during an exercise save
+
+docs/reviews/2026-12-01-real-use-8/offline/report.md
+### 1. A malformed drafting reply removes retry and falsely says exercises were drafted
+### 2. Common command failures leave technical codes instead of a usable recovery instruction
+
+docs/reviews/2026-12-01-real-use-8/stretcher/report.md
+### 1. Inline math in an imported Markdown file stays raw — S2, Mac and iPhone
+### 2. Arabic/Hebrew source titles keep a left-to-right base direction — S2, Mac and iPhone; residual F286 coverage gap
+### Empty phone imports promise a Mac retry even when the cause is already known
+### Long-source highlighting has a noticeable pause
+
+docs/reviews/2026-12-01-real-use-9/linker/report.md
+### 1. The iPhone skill note never shows which notes link to it
+### Collapsed note toggles reopen expanded
+### Pasted bracket links look like unfinished commands
+
+docs/reviews/2026-12-01-real-use-9/historian/report.md
+### 1. Emptying a saved drawing discards its Undo history when it closes
+### 2. Quick Undo after leaving a phone skill note reverses the preceding action
+
+docs/reviews/2026-12-01-real-use-9/regress2/report.md
+### 1. Warm-up writing disappears when Ore reopens
+### 2. A quick second-window correction is still overwritten by an open highlight note
+### 3. Wrong variable names still suggest Good for an equation
+### 4. Search still changes the reading order of mixed Arabic/Hebrew titles
+
+docs/reviews/2026-12-01-real-use-9/pdfreader/report.md
+### 1. Notebook formulas remain raw TeX
+### 2. A notebook result's HTML table loses its learning controls
+### 3. A PDF's two bullets become squares in one paragraph
+
+docs/reviews/2026-12-01-real-use-9/pocket4/report.md
+### 1. An interrupted daily-plan edit disappears on reload
+### 2. A note's toggle arrow requires a precision tap
+### 3. Reload leaves the Forge and hides the retained draft behind extra steps
+### Saved-data reconciliation
+
+docs/reviews/2026-12-01-real-use-9/quizzer/report.md
+### 1. A different musical interval is accepted as a typo — S2, Mac and iPhone
+### A skill with nothing due cannot be practised
+
+docs/reviews/2026-12-02-real-use-18/reader3/report.md
+### 1. Older Undo on iPhone requires knowing to swipe away the newest notification
+### 2. Explain is hard to discover while selecting an unfamiliar phrase
+
+docs/reviews/2026-12-02-real-use-18/maker2/report.md
+### Rewording a table exercise lets the same cell create a duplicate
+### Making a table exercise does not say when it enters review
+### A Dig with one eligible Key point ends without explaining the result
+
+docs/reviews/2026-12-02-real-use-18/pocket4/report.md
+### Saved Feed posts disappear from “All,” with an incorrect explanation
+### Existing phone limitations still cost extra steps
