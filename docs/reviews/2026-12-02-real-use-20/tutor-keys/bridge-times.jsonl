@@ -1,0 +1,202 @@
+{"day": 1, "ms": 255.54541700000118, "request": "{\"args\":[\"chat\",\"--set\",\"--merge\"],\"stdin\":\"{\\\"id\\\":\\\"mx7qrfli-1\\\",\\\"title\\\":\\\"Delayed recall and rereading\\\",\\\"carry\\\":[],\\\"turns\\\":[{\\\"id\\\":\\\"mx7qrfli-1\\\",\\\"m", "status": 200}
+{"day": 1, "ms": 14788.882709000012, "request": "{\"args\":[\"tutor\",\"Does reconstructing the idea expose gaps that rereading hides? Explain in two sentences.\",\"--item=01M8TCEFD13578SXG8JDARJM24\",\"--earlier=-\",\"-", "status": 200}
+{"day": 1, "ms": 201.5000410000066, "request": "{\"args\":[\"chat\",\"--set\",\"--merge\"],\"stdin\":\"{\\\"id\\\":\\\"mx7qrfli-1\\\",\\\"title\\\":\\\"Delayed recall and rereading\\\",\\\"carry\\\":[],\\\"turns\\\":[{\\\"id\\\":\\\"mx7qrfli-1\\\",\\\"m", "status": 200}
+{"day": 1, "ms": 199.30741700000362, "request": "{\"args\":[\"chat\",\"--set\",\"--merge\"],\"stdin\":\"{\\\"id\\\":\\\"mx7qrfli-1\\\",\\\"title\\\":\\\"Delayed recall and rereading\\\",\\\"carry\\\":[],\\\"turns\\\":[{\\\"id\\\":\\\"mx7qrfli-1\\\",\\\"m", "status": 200}
+{"day": 1, "ms": 14494.609499999991, "request": "{\"args\":[\"tutor\",\"What should I do after a wrong recall, before trying tomorrow?\",\"--item=01M8TCEFD13578SXG8JDARJM24\",\"--earlier=-\",\"--chat=mx7qrfli-1\",\"--strea", "status": 200}
+{"day": 1, "ms": 273.7470409999951, "request": "{\"args\":[\"chat\",\"--set\",\"--merge\"],\"stdin\":\"{\\\"id\\\":\\\"mx7qrfli-1\\\",\\\"title\\\":\\\"Delayed recall and rereading\\\",\\\"carry\\\":[],\\\"turns\\\":[{\\\"id\\\":\\\"mx7qrfli-1\\\",\\\"m", "status": 200}
+{"day": 1, "ms": 330.9219999999914, "request": "{\"args\":[\"chat\",\"--set\",\"--merge\"],\"stdin\":\"{\\\"id\\\":\\\"mx7qrfli-1\\\",\\\"title\\\":\\\"Delayed recall and rereading\\\",\\\"carry\\\":[],\\\"turns\\\":[{\\\"id\\\":\\\"mx7qrfli-1\\\",\\\"m", "status": 200}
+{"day": 1, "ms": 13172.642125000013, "request": "{\"args\":[\"tutor\",\"What should I do after a wrong recall, before trying tomorrow?\",\"--item=01M8TCEFD13578SXG8JDARJM24\",\"--earlier=-\",\"--chat=mx7qrfli-1\",\"--strea", "status": 200}
+{"day": 1, "ms": 239.35337500000605, "request": "{\"args\":[\"chat\",\"--set\",\"--merge\"],\"stdin\":\"{\\\"id\\\":\\\"mx7qrfli-1\\\",\\\"title\\\":\\\"Delayed recall and rereading\\\",\\\"carry\\\":[],\\\"turns\\\":[{\\\"id\\\":\\\"mx7qrfli-1\\\",\\\"m", "status": 200}
+{"day": 2, "ms": 234.49029200000223, "request": "{\"args\":[\"today\"],\"stdin\":null,\"job\":null,\"now\":1796400000155}", "status": 200}
+{"day": 2, "ms": 242.6225829999894, "request": "{\"args\":[\"today\"],\"stdin\":null,\"job\":null,\"now\":1796400007739}", "status": 200}
+{"day": 2, "ms": 222.5916670000006, "request": "{\"args\":[\"session\",\"start\"],\"stdin\":null,\"job\":null,\"now\":1796400008179}", "status": 200}
+{"day": 2, "ms": 139.69774999999208, "request": "{\"args\":[\"today\"],\"stdin\":null,\"job\":null,\"now\":1796400008402}", "status": 200}
+{"day": 2, "ms": 224.07179200000246, "request": "{\"args\":[\"due\",\"--start\"],\"stdin\":null,\"job\":null,\"now\":1796400008402}", "status": 200}
+{"day": 2, "ms": 214.05025000000023, "request": "{\"args\":[\"review\",\"01M8TCEFR7EHPGMAYWHQ6CXFDY\",\"--rating=1\",\"--confidence=1\",\"--elapsed-ms=790\",\"--session=01M90WHK2G9JYETSHZBS1BFGMF\"],\"stdin\":null,\"job\":null,", "status": 200}
+{"day": 2, "ms": 298.9411250000121, "request": "{\"args\":[\"session\",\"end\",\"01M90WHK2G9JYETSHZBS1BFGMF\"],\"stdin\":null,\"job\":null,\"now\":1796400009929}", "status": 200}
+{"day": 2, "ms": 129.62175000002026, "request": "{\"args\":[\"today\"],\"stdin\":null,\"job\":null,\"now\":1796400010228}", "status": 200}
+{"day": 2, "ms": 163.873459000024, "request": "{\"args\":[\"today\"],\"stdin\":null,\"job\":null,\"now\":1796400010574}", "status": 200}
+{"day": 2, "ms": 158.0774580000143, "request": "{\"args\":[\"today\"],\"stdin\":null,\"job\":null,\"now\":1796400010580}", "status": 200}
+{"day": 2, "ms": 236.0633749999979, "request": "{\"args\":[\"chat\"],\"stdin\":null,\"job\":null,\"now\":1796400051265}", "status": 200}
+{"day": 2, "ms": 177.66437499999302, "request": "{\"args\":[\"chat\",\"mx7qrfli-1\"],\"stdin\":null,\"job\":null,\"now\":1796400051635}", "status": 200}
+{"day": 2, "ms": 264.30829200000153, "request": "{\"args\":[\"chat\",\"--set\",\"--merge\"],\"stdin\":\"{\\\"id\\\":\\\"mx7qrfli-1\\\",\\\"title\\\":\\\"Delayed recall and rereading\\\",\\\"carry\\\":[],\\\"turns\\\":[{\\\"id\\\":\\\"mx7qrfli-1\\\",\\\"m", "status": 200}
+{"day": 2, "ms": 630.0376249999972, "request": "{\"args\":[\"tutor\",\"Can you give one short example of a useful check after failed recall?\",\"--earlier=-\",\"--chat=mx7qrfli-1\",\"--stream=mx967ugf-2\"],\"stdin\":\"[{\\\"m", "status": 500}
+{"day": 2, "ms": 319.4519999999902, "request": "{\"args\":[\"chat\",\"--set\",\"--merge\"],\"stdin\":\"{\\\"id\\\":\\\"mx7qrfli-1\\\",\\\"title\\\":\\\"Delayed recall and rereading\\\",\\\"carry\\\":[],\\\"turns\\\":[{\\\"id\\\":\\\"mx7qrfli-1\\\",\\\"m", "status": 200}
+{"day": 2, "ms": 245.5154170000169, "request": "{\"args\":[\"chat\",\"--set\",\"--merge\"],\"stdin\":\"{\\\"id\\\":\\\"mx7qrfli-1\\\",\\\"title\\\":\\\"Delayed recall and rereading\\\",\\\"carry\\\":[],\\\"turns\\\":[{\\\"id\\\":\\\"mx7qrfli-1\\\",\\\"m", "status": 200}
+{"day": 2, "ms": 210.95837500001653, "request": "{\"args\":[\"chat\",\"--set\",\"--merge\"],\"stdin\":\"{\\\"id\\\":\\\"mx9680fl-5\\\",\\\"title\\\":\\\"My next question is about delayed practice.How can I tell w\u2026\\\",\\\"carry\\\":[],\\\"tur", "status": 200}
+{"day": 2, "ms": 15773.333707999991, "request": "{\"args\":[\"tutor\",\"Can you give one short example of a useful check after failed recall?\",\"--earlier=-\",\"--chat=mx7qrfli-1\",\"--stream=mx967ugf-2\"],\"stdin\":\"[{\\\"m", "status": 200}
+{"day": 2, "ms": 166.82520900000236, "request": "{\"args\":[\"chat\",\"mx7qrfli-1\"],\"stdin\":null,\"job\":null,\"now\":1796400083037}", "status": 200}
+{"day": 2, "ms": 191.91783399999258, "request": "{\"args\":[\"chat\",\"--set\",\"--merge\"],\"stdin\":\"{\\\"id\\\":\\\"mx7qrfli-1\\\",\\\"title\\\":\\\"Delayed recall and rereading\\\",\\\"created\\\":\\\"2026-12-03T16:00:40.519Z\\\",\\\"updated", "status": 200}
+{"day": 2, "ms": 175.1912500000035, "request": "{\"args\":[\"chat\"],\"stdin\":null,\"job\":null,\"now\":1796400085505}", "status": 200}
+{"day": 2, "ms": 171.1626249999972, "request": "{\"args\":[\"chat\",\"mx7qrfli-1\"],\"stdin\":null,\"job\":null,\"now\":1796400085819}", "status": 200}
+{"day": 2, "ms": 691.9997080000467, "request": "{\"args\":[\"chat\",\"--set\",\"--merge\"],\"stdin\":\"{\\\"id\\\":\\\"mx7qrfli-1\\\",\\\"title\\\":\\\"Delayed recall and rereading\\\",\\\"carry\\\":[],\\\"turns\\\":[{\\\"id\\\":\\\"mx7qrfli-1\\\",\\\"m", "status": 200}
+{"day": 2, "ms": 21415.33149999997, "request": "{\"args\":[\"tutor\",\"My next question is about delayed practice.How can I tell whether I understand a concept instead of just recognising its words? Two sentences.", "status": 200}
+{"day": 2, "ms": 689.5014170000213, "request": "{\"args\":[\"chat\",\"mx9680fl-5\"],\"stdin\":null,\"job\":null,\"now\":1796400095712}", "status": 200}
+{"day": 2, "ms": 581.2236660000053, "request": "{\"args\":[\"chat\",\"--set\",\"--merge\"],\"stdin\":\"{\\\"id\\\":\\\"mx9680fl-5\\\",\\\"title\\\":\\\"Checking understanding after a delay\\\",\\\"created\\\":\\\"2026-12-04T16:01:14.401Z\\\",\\", "status": 200}
+{"day": 2, "ms": 30568.27437499998, "request": "{\"args\":[\"tutor\",\"Can you give one short example of a useful check after failed recall?\",\"--earlier=-\",\"--chat=mx7qrfli-1\",\"--stream=mx967ugf-2\"],\"stdin\":\"[{\\\"m", "status": 200}
+{"day": 2, "ms": 201.07620800001314, "request": "{\"args\":[\"chat\",\"--set\",\"--merge\"],\"stdin\":\"{\\\"id\\\":\\\"mx7qrfli-1\\\",\\\"title\\\":\\\"Delayed recall and rereading\\\",\\\"carry\\\":[],\\\"turns\\\":[{\\\"id\\\":\\\"mx7qrfli-1\\\",\\\"m", "status": 200}
+{"day": 3, "ms": 240.43599999998696, "request": "{\"args\":[\"today\"],\"stdin\":null,\"job\":null,\"now\":1796486409877}", "status": 200}
+{"day": 3, "ms": 158.32654199999524, "request": "{\"args\":[\"today\"],\"stdin\":null,\"job\":null,\"now\":1796486463232}", "status": 200}
+{"day": 3, "ms": 233.88033299997915, "request": "{\"args\":[\"session\",\"start\"],\"stdin\":null,\"job\":null,\"now\":1796486474342}", "status": 200}
+{"day": 3, "ms": 145.75262500002282, "request": "{\"args\":[\"due\",\"--start\"],\"stdin\":null,\"job\":null,\"now\":1796486474576}", "status": 200}
+{"day": 3, "ms": 218.73374999995576, "request": "{\"args\":[\"today\"],\"stdin\":null,\"job\":null,\"now\":1796486474576}", "status": 200}
+{"day": 3, "ms": 208.07608299999265, "request": "{\"args\":[\"review\",\"01M8TCEFR571DB045C396T0PDG\",\"--rating=2\",\"--confidence=1\",\"--elapsed-ms=786\",\"--session=01M93F0AP1MTXA6SZ7AD36XTQW\"],\"stdin\":null,\"job\":null,", "status": 200}
+{"day": 3, "ms": 337.2344579999917, "request": "{\"args\":[\"session\",\"end\",\"01M93F0AP1MTXA6SZ7AD36XTQW\"],\"stdin\":null,\"job\":null,\"now\":1796486476098}", "status": 200}
+{"day": 3, "ms": 134.01637500000652, "request": "{\"args\":[\"today\"],\"stdin\":null,\"job\":null,\"now\":1796486476436}", "status": 200}
+{"day": 3, "ms": 167.033458000049, "request": "{\"args\":[\"today\"],\"stdin\":null,\"job\":null,\"now\":1796486477718}", "status": 200}
+{"day": 3, "ms": 163.7032500000205, "request": "{\"args\":[\"today\"],\"stdin\":null,\"job\":null,\"now\":1796486477723}", "status": 200}
+{"day": 3, "ms": 176.01204100000905, "request": "{\"args\":[\"chat\"],\"stdin\":null,\"job\":null,\"now\":1796486493990}", "status": 200}
+{"day": 3, "ms": 169.38024999998743, "request": "{\"args\":[\"chat\",\"mx7qrfli-1\"],\"stdin\":null,\"job\":null,\"now\":1796486494401}", "status": 200}
+{"day": 3, "ms": 228.05312499997672, "request": "{\"args\":[\"chat\",\"--set\",\"--merge\"],\"stdin\":\"{\\\"id\\\":\\\"mx7qrfli-1\\\",\\\"title\\\":\\\"Delayed recall and rereading\\\",\\\"carry\\\":[],\\\"turns\\\":[{\\\"id\\\":\\\"mx7qrfli-1\\\",\\\"m", "status": 200}
+{"day": 3, "ms": 219.86920800001826, "request": "{\"args\":[\"chat\"],\"stdin\":null,\"job\":null,\"now\":1796486512007}", "status": 200}
+{"day": 3, "ms": 222.16375000000698, "request": "{\"args\":[\"chat\",\"mx9680fl-5\"],\"stdin\":null,\"job\":null,\"now\":1796486529427}", "status": 200}
+{"day": 3, "ms": 31296.677915999957, "request": "{\"args\":[\"tutor\",\"Can I test understanding with a new example? Give me a short exercise without its answer.\",\"--earlier=-\",\"--chat=mx7qrfli-1\",\"--stream=mxaloha", "status": 200}
+{"day": 3, "ms": 193.00841599999694, "request": "{\"args\":[\"chat\",\"mx7qrfli-1\"],\"stdin\":null,\"job\":null,\"now\":1796486534373}", "status": 200}
+{"day": 3, "ms": 285.4624590000021, "request": "{\"args\":[\"chat\",\"--set\",\"--merge\"],\"stdin\":\"{\\\"id\\\":\\\"mx7qrfli-1\\\",\\\"title\\\":\\\"Delayed recall and rereading\\\",\\\"created\\\":\\\"2026-12-03T16:00:40.519Z\\\",\\\"updated", "status": 200}
+{"day": 3, "ms": 178.3339590000105, "request": "{\"args\":[\"chat\"],\"stdin\":null,\"job\":null,\"now\":1796486544429}", "status": 200}
+{"day": 3, "ms": 187.4059169999673, "request": "{\"args\":[\"chat\",\"mx7qrfli-1\"],\"stdin\":null,\"job\":null,\"now\":1796486544699}", "status": 200}
+{"day": 3, "ms": 216.4842499999795, "request": "{\"args\":[\"chat\",\"--set\",\"--merge\"],\"stdin\":\"{\\\"id\\\":\\\"mx7qrfli-1\\\",\\\"title\\\":\\\"Delayed recall and rereading\\\",\\\"carry\\\":[],\\\"turns\\\":[{\\\"id\\\":\\\"mx7qrfli-1\\\",\\\"m", "status": 200}
+{"day": 3, "ms": 17256.873332999996, "request": "{\"args\":[\"tutor\",\"I would check the explanation, close it and explain the missing step; tomorrow I would choose a different hill and explain how the gears help ", "status": 200}
+{"day": 3, "ms": 200.67337500001304, "request": "{\"args\":[\"chat\",\"--set\",\"--merge\"],\"stdin\":\"{\\\"id\\\":\\\"mx7qrfli-1\\\",\\\"title\\\":\\\"Delayed recall and rereading\\\",\\\"carry\\\":[],\\\"turns\\\":[{\\\"id\\\":\\\"mx7qrfli-1\\\",\\\"m", "status": 200}
+{"day": 4, "ms": 205.14591600000858, "request": "{\"args\":[\"today\"],\"stdin\":null,\"job\":null,\"now\":1796572829616}", "status": 200}
+{"day": 4, "ms": 293.68412500002887, "request": "{\"args\":[\"session\",\"start\"],\"stdin\":null,\"job\":null,\"now\":1796572830228}", "status": 200}
+{"day": 4, "ms": 159.6205830000108, "request": "{\"args\":[\"today\"],\"stdin\":null,\"job\":null,\"now\":1796572830523}", "status": 200}
+{"day": 4, "ms": 232.67095800000243, "request": "{\"args\":[\"due\",\"--start\"],\"stdin\":null,\"job\":null,\"now\":1796572830523}", "status": 200}
+{"day": 4, "ms": 221.12658400007058, "request": "{\"args\":[\"review\",\"01M8TCEFQWK3RMG8XG4CGWK3HB\",\"--rating=3\",\"--confidence=1\",\"--elapsed-ms=577\",\"--session=01M961BPMHB6TXF801HKV85W56\"],\"stdin\":null,\"job\":null,", "status": 200}
+{"day": 4, "ms": 312.52237499994226, "request": "{\"args\":[\"session\",\"end\",\"01M961BPMHB6TXF801HKV85W56\"],\"stdin\":null,\"job\":null,\"now\":1796572832026}", "status": 200}
+{"day": 4, "ms": 142.78791700000875, "request": "{\"args\":[\"today\"],\"stdin\":null,\"job\":null,\"now\":1796572832339}", "status": 200}
+{"day": 4, "ms": 162.20141600002535, "request": "{\"args\":[\"today\"],\"stdin\":null,\"job\":null,\"now\":1796572833548}", "status": 200}
+{"day": 4, "ms": 164.43816599994898, "request": "{\"args\":[\"today\"],\"stdin\":null,\"job\":null,\"now\":1796572833554}", "status": 200}
+{"day": 4, "ms": 181.13766599993687, "request": "{\"args\":[\"chat\"],\"stdin\":null,\"job\":null,\"now\":1796572833666}", "status": 200}
+{"day": 4, "ms": 167.66258300002664, "request": "{\"args\":[\"chat\",\"mx7qrfli-1\"],\"stdin\":null,\"job\":null,\"now\":1796572834052}", "status": 200}
+{"day": 4, "ms": 247.82854199991561, "request": "{\"args\":[\"chat\",\"--set\",\"--merge\"],\"stdin\":\"{\\\"id\\\":\\\"mx7qrfli-1\\\",\\\"title\\\":\\\"Delayed recall and rereading\\\",\\\"carry\\\":[],\\\"turns\\\":[{\\\"id\\\":\\\"mx7qrfli-1\\\",\\\"m", "status": 200}
+{"day": 4, "ms": 203.16616599995177, "request": "{\"args\":[\"chat\"],\"stdin\":null,\"job\":null,\"now\":1796572836598}", "status": 200}
+{"day": 4, "ms": 358.13529199990444, "request": "{\"args\":[\"chat\",\"mx9680fl-5\"],\"stdin\":null,\"job\":null,\"now\":1796572836901}", "status": 200}
+{"day": 4, "ms": 23781.45745799993, "request": "{\"args\":[\"tutor\",\"How should I change my practice when I recall a definition but cannot use it in a new situation?\",\"--earlier=-\",\"--chat=mx7qrfli-1\",\"--stream=", "status": 200}
+{"day": 4, "ms": 163.91587499994785, "request": "{\"args\":[\"chat\",\"mx7qrfli-1\"],\"stdin\":null,\"job\":null,\"now\":1796572859215}", "status": 200}
+{"day": 4, "ms": 191.42458300001454, "request": "{\"args\":[\"chat\",\"--set\",\"--merge\"],\"stdin\":\"{\\\"id\\\":\\\"mx7qrfli-1\\\",\\\"title\\\":\\\"Delayed recall and rereading\\\",\\\"created\\\":\\\"2026-12-03T16:00:40.519Z\\\",\\\"updated", "status": 200}
+{"day": 4, "ms": 164.5067079999717, "request": "{\"args\":[\"chat\"],\"stdin\":null,\"job\":null,\"now\":1796572861480}", "status": 200}
+{"day": 4, "ms": 162.98604099999648, "request": "{\"args\":[\"chat\",\"mx7qrfli-1\"],\"stdin\":null,\"job\":null,\"now\":1796572861741}", "status": 200}
+{"day": 4, "ms": 220.9456249999348, "request": "{\"args\":[\"chat\",\"--set\",\"--merge\"],\"stdin\":\"{\\\"id\\\":\\\"mx7qrfli-1\\\",\\\"title\\\":\\\"Delayed recall and rereading\\\",\\\"carry\\\":[],\\\"turns\\\":[{\\\"id\\\":\\\"mx7qrfli-1\\\",\\\"m", "status": 200}
+{"day": 4, "ms": 23466.271042000037, "request": "{\"args\":[\"tutor\",\"Please make that a short plan for tomorrow.\",\"--earlier=-\",\"--chat=mx7qrfli-1\",\"--stream=mxc13gah-6\"],\"stdin\":\"[{\\\"message\\\":\\\"The paragraph s", "status": 200}
+{"day": 4, "ms": 199.70154200005345, "request": "{\"args\":[\"chat\",\"--set\",\"--merge\"],\"stdin\":\"{\\\"id\\\":\\\"mx7qrfli-1\\\",\\\"title\\\":\\\"Delayed recall and rereading\\\",\\\"carry\\\":[],\\\"turns\\\":[{\\\"id\\\":\\\"mx7qrfli-1\\\",\\\"m", "status": 200}
+{"day": 4, "ms": 237.86250000004657, "request": "{\"args\":[\"chat\",\"--set\",\"--merge\"],\"stdin\":\"{\\\"id\\\":\\\"mx7qrfli-1\\\",\\\"title\\\":\\\"Delayed recall and rereading\\\",\\\"carry\\\":[],\\\"turns\\\":[{\\\"id\\\":\\\"mx7qrfli-1\\\",\\\"m", "status": 200}
+{"day": 4, "ms": 18924.421583999996, "request": "{\"args\":[\"tutor\",\"All sources\",\"--earlier=-\",\"--chat=mx7qrfli-1\",\"--stream=mxc14ckm-8\"],\"stdin\":\"[{\\\"message\\\":\\\"The paragraph says repeated effort beats one bi", "status": 500}
+{"day": 4, "ms": 260.01766600005794, "request": "{\"args\":[\"chat\",\"--set\",\"--merge\"],\"stdin\":\"{\\\"id\\\":\\\"mx7qrfli-1\\\",\\\"title\\\":\\\"Delayed recall and rereading\\\",\\\"carry\\\":[],\\\"turns\\\":[{\\\"id\\\":\\\"mx7qrfli-1\\\",\\\"m", "status": 200}
+{"day": 5, "ms": 213.70783299999312, "request": "{\"args\":[\"today\"],\"stdin\":null,\"job\":null,\"now\":1796659200141}", "status": 200}
+{"day": 5, "ms": 352.0813749998342, "request": "{\"args\":[\"session\",\"start\"],\"stdin\":null,\"job\":null,\"now\":1796659540782}", "status": 200}
+{"day": 5, "ms": 174.14287499990314, "request": "{\"args\":[\"today\"],\"stdin\":null,\"job\":null,\"now\":1796659541136}", "status": 200}
+{"day": 5, "ms": 238.10933399992064, "request": "{\"args\":[\"due\",\"--start\"],\"stdin\":null,\"job\":null,\"now\":1796659541137}", "status": 200}
+{"day": 5, "ms": 255.1447080001235, "request": "{\"args\":[\"review\",\"01M8TCEFR7EHPGMAYWHQ6CXFE3\",\"--rating=1\",\"--confidence=1\",\"--elapsed-ms=39336\",\"--session=01M98M1WXV8TGTAP1CJTGP30E6\"],\"stdin\":null,\"job\":nul", "status": 200}
+{"day": 5, "ms": 368.9368750001304, "request": "{\"args\":[\"session\",\"end\",\"01M98M1WXV8TGTAP1CJTGP30E6\"],\"stdin\":null,\"job\":null,\"now\":1796659581308}", "status": 200}
+{"day": 5, "ms": 156.0687499998603, "request": "{\"args\":[\"today\"],\"stdin\":null,\"job\":null,\"now\":1796659581678}", "status": 200}
+{"day": 5, "ms": 153.55400000000373, "request": "{\"args\":[\"today\"],\"stdin\":null,\"job\":null,\"now\":1796659583224}", "status": 200}
+{"day": 5, "ms": 216.91820800001733, "request": "{\"args\":[\"today\"],\"stdin\":null,\"job\":null,\"now\":1796659583229}", "status": 200}
+{"day": 5, "ms": 216.70504099992104, "request": "{\"args\":[\"chat\"],\"stdin\":null,\"job\":null,\"now\":1796659601372}", "status": 200}
+{"day": 5, "ms": 162.68104099994525, "request": "{\"args\":[\"chat\",\"mx7qrfli-1\"],\"stdin\":null,\"job\":null,\"now\":1796659601682}", "status": 200}
+{"day":5,"ms":42167.10054200003,"request":"{\"args\":[\"tutor\",\"Day five: summarise the distinction between recognition and recall in one sentence.\",\"--earlier=-\",\"--chat=mx7qrfli-1\",\"--stream=mxdgqm9e-2\"],","status":200}
+{"day":5,"ms":211.82829200010747,"request":"{\"args\":[\"chat\",\"--set\",\"--merge\"],\"stdin\":\"{\\\"id\\\":\\\"mx7qrfli-1\\\",\\\"title\\\":\\\"Delayed recall and rereading\\\",\\\"carry\\\":[],\\\"turns\\\":[{\\\"id\\\":\\\"mx7qrfli-1\\\",\\\"m","status":200}
+{"day":5,"ms":272.48750000004657,"request":"{\"args\":[\"ls\",\"--archived\"],\"stdin\":null,\"job\":null,\"now\":1796659663907}","status":200}
+{"day":5,"ms":294.31729199993424,"request":"{\"args\":[\"ls\"],\"stdin\":null,\"job\":null,\"now\":1796659663906}","status":200}
+{"day":5,"ms":303.6897089998238,"request":"{\"args\":[\"today\"],\"stdin\":null,\"job\":null,\"now\":1796659663905}","status":200}
+{"day":5,"ms":351.75133299990557,"request":"{\"args\":[\"skills\"],\"stdin\":null,\"job\":null,\"now\":1796659663907}","status":200}
+{"day":5,"ms":177.33562499983236,"request":"{\"args\":[\"inbox\",\"--import\"],\"stdin\":null,\"job\":null,\"now\":1796659665410}","status":200}
+{"day":5,"ms":159.5750840001274,"request":"{\"args\":[\"settings\"],\"stdin\":null,\"job\":null,\"now\":1796659666905}","status":200}
+{"day":5,"ms":219.73633300000802,"request":"{\"args\":[\"search\",\"Retrieval-augmented generation, explained\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659678309}","status":200}
+{"day":5,"ms":100.04045800003223,"request":"{\"args\":[\"show\",\"01M8TCEFD13578SXG8JDARJM24\",\"--annotations\"],\"stdin\":null,\"job\":null,\"now\":1796659678640}","status":200}
+{"day":5,"ms":167.60416699992493,"request":"{\"args\":[\"notes\",\"01M8TCEFD13578SXG8JDARJM24\"],\"stdin\":null,\"job\":null,\"now\":1796659678645}","status":200}
+{"day":5,"ms":121.91245800000615,"request":"{\"args\":[\"opened\",\"01M8TCEFD13578SXG8JDARJM24\"],\"stdin\":null,\"job\":null,\"now\":1796659678740}","status":200}
+{"day":5,"ms":92.5843749998603,"request":"{\"args\":[\"ls\",\"--ids\",\"01M8TCEFD13578SXG8JDARJM24\"],\"stdin\":null,\"job\":null,\"now\":1796659678862}","status":200}
+{"day":5,"ms":199.69062499981374,"request":"{\"args\":[\"backlinks\",\"01M8TCEFD13578SXG8JDARJM24\"],\"stdin\":null,\"job\":null,\"now\":1796659678759}","status":200}
+{"day":5,"ms":179.53450000006706,"request":"{\"args\":[\"search\",\"Settings…\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659679211}","status":200}
+{"day":5,"ms":175.93037499999627,"request":"{\"args\":[\"search\",\"Add Source…\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659679636}","status":200}
+{"day":5,"ms":264.54887499986216,"request":"{\"args\":[\"search\",\"Open File…\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659680061}","status":200}
+{"day":5,"ms":204.0408340001013,"request":"{\"args\":[\"search\",\"Copy Link to Original\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659680516}","status":200}
+{"day":5,"ms":173.49495800002478,"request":"{\"args\":[\"search\",\"Copy Path\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659680945}","status":200}
+{"day":5,"ms":171.33370900014415,"request":"{\"args\":[\"search\",\"Open Original\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659681361}","status":200}
+{"day":5,"ms":182.2799169998616,"request":"{\"args\":[\"search\",\"Find…\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659681759}","status":200}
+{"day":5,"ms":180.3109589999076,"request":"{\"args\":[\"search\",\"Command Palette…\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659682193}","status":200}
+{"day":5,"ms":178.16941700014286,"request":"{\"args\":[\"search\",\"Toggle Sidebar\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659682596}","status":200}
+{"day":5,"ms":192.04504199977964,"request":"{\"args\":[\"search\",\"Toggle Side Panel\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659683025}","status":200}
+{"day":5,"ms":190.21933400002308,"request":"{\"args\":[\"search\",\"Toggle Note\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659683429}","status":200}
+{"day":5,"ms":233.26625000010245,"request":"{\"args\":[\"search\",\"Collected\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659683838}","status":200}
+{"day":5,"ms":179.3410000000149,"request":"{\"args\":[\"search\",\"Your Questions\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659684271}","status":200}
+{"day":5,"ms":196.58116600010544,"request":"{\"args\":[\"search\",\"Home\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659684673}","status":200}
+{"day":5,"ms":260.42070799996145,"request":"{\"args\":[\"search\",\"Feed\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659685084}","status":200}
+{"day":5,"ms":239.1062910000328,"request":"{\"args\":[\"search\",\"To Read\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659685506}","status":200}
+{"day":5,"ms":176.97799999988638,"request":"{\"args\":[\"search\",\"Done\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659685911}","status":200}
+{"day":5,"ms":165.49379099998623,"request":"{\"args\":[\"search\",\"Back\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659686310}","status":200}
+{"day":5,"ms":160.84774999995716,"request":"{\"args\":[\"search\",\"Forward\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659686719}","status":200}
+{"day":5,"ms":179.3171250000596,"request":"{\"args\":[\"search\",\"Previous Lesson\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659687152}","status":200}
+{"day":5,"ms":164.7842089999467,"request":"{\"args\":[\"search\",\"Next Lesson\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659687556}","status":200}
+{"day":5,"ms":170.8442919999361,"request":"{\"args\":[\"search\",\"Finish Source\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659687960}","status":200}
+{"day":5,"ms":169.14174999995157,"request":"{\"args\":[\"search\",\"Recall This Chapter…\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659688385}","status":200}
+{"day":5,"ms":167.10899999993853,"request":"{\"args\":[\"search\",\"Look Up Word\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659688790}","status":200}
+{"day":5,"ms":169.3284579999745,"request":"{\"args\":[\"search\",\"Listen / Stop Listening\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659689202}","status":200}
+{"day":5,"ms":174.63699999987148,"request":"{\"args\":[\"search\",\"Rename Source…\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659689615}","status":200}
+{"day":5,"ms":168.89016700000502,"request":"{\"args\":[\"search\",\"Pin or Unpin Source\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659690022}","status":200}
+{"day":5,"ms":161.61429199995473,"request":"{\"args\":[\"search\",\"Archive Source\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659690426}","status":200}
+{"day":5,"ms":181.78745900001377,"request":"{\"args\":[\"search\",\"Keyboard Shortcuts\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659690834}","status":200}
+{"day":5,"ms":218.95175000000745,"request":"{\"args\":[\"search\",\"Undo\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659691232}","status":200}
+{"day":5,"ms":286.4598330000881,"request":"{\"args\":[\"search\",\"Redo\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659691708}","status":200}
+{"day":5,"ms":189.2102920000907,"request":"{\"args\":[\"search\",\"Reveal in Finder\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659692335}","status":200}
+{"day":5,"ms":181.51166599988937,"request":"{\"args\":[\"search\",\"Rename…\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659692745}","status":200}
+{"day":5,"ms":173.23520899983123,"request":"{\"args\":[\"search\",\"Edit author…\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659693153}","status":200}
+{"day":5,"ms":166.10258399997838,"request":"{\"args\":[\"search\",\"Pin to top\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659693569}","status":200}
+{"day":5,"ms":162.57187499990687,"request":"{\"args\":[\"search\",\"Finish source\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659693981}","status":200}
+{"day":5,"ms":162.09479200001806,"request":"{\"args\":[\"search\",\"Review this source\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659694397}","status":200}
+{"day":5,"ms":176.0151659999974,"request":"{\"args\":[\"search\",\"Edit exercises…\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659694805}","status":200}
+{"day":5,"ms":167.89020800008439,"request":"{\"args\":[\"search\",\"Add a key point here…\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659695223}","status":200}
+{"day":5,"ms":178.02350000012666,"request":"{\"args\":[\"search\",\"Listen\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659695618}","status":200}
+{"day":5,"ms":263.8498749998398,"request":"{\"args\":[\"search\",\"Collected\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659696026}","status":200}
+{"day":5,"ms":236.29366700001992,"request":"{\"args\":[\"search\",\"Open original\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659696493}","status":200}
+{"day":5,"ms":175.9280419999268,"request":"{\"args\":[\"search\",\"Copy link\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659696913}","status":200}
+{"day":5,"ms":178.8514580000192,"request":"{\"args\":[\"search\",\"Copy path\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659697322}","status":200}
+{"day":5,"ms":173.9584170000162,"request":"{\"args\":[\"search\",\"Reveal in Finder\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659697742}","status":200}
+{"day":5,"ms":179.5827500000596,"request":"{\"args\":[\"search\",\"Reimport\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659698141}","status":200}
+{"day":5,"ms":176.78837500000373,"request":"{\"args\":[\"search\",\"Add audiobook…\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659698551}","status":200}
+{"day":5,"ms":176.65874999994412,"request":"{\"args\":[\"search\",\"Importance\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659698956}","status":200}
+{"day":5,"ms":178.49058300000615,"request":"{\"args\":[\"search\",\"Archive\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659699358}","status":200}
+{"day":5,"ms":181.4848340000026,"request":"{\"args\":[\"search\",\"Go to Feed\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659702817}","status":200}
+{"day":5,"ms":201.7518750000745,"request":"{\"args\":[\"feed\"],\"stdin\":null,\"job\":null,\"now\":1796659703141}","status":200}
+{"day":5,"ms":211.71037500002421,"request":"{\"args\":[\"search\",\"Recent\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659703675}","status":200}
+{"day":5,"ms":184.24233399983495,"request":"{\"args\":[\"search\",\"By feed\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659704069}","status":200}
+{"day":5,"ms":240.2428329999093,"request":"{\"args\":[\"search\",\"Later\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659704460}","status":200}
+{"day":5,"ms":181.0836249999702,"request":"{\"args\":[\"search\",\"Unread\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659704942}","status":200}
+{"day":5,"ms":193.01758300000802,"request":"{\"args\":[\"search\",\"All\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659705331}","status":200}
+{"day":5,"ms":177.22925000009127,"request":"{\"args\":[\"search\",\"Check for new posts\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659705752}","status":200}
+{"day":5,"ms":176.82558399997652,"request":"{\"args\":[\"search\",\"All sources\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659706156}","status":200}
+{"day":5,"ms":203.94854200002737,"request":"{\"args\":[\"chat\",\"--set\",\"--merge\"],\"stdin\":\"{\\\"id\\\":\\\"mxdgsuku-1\\\",\\\"title\\\":\\\"All sources\\\",\\\"carry\\\":[],\\\"turns\\\":[{\\\"message\\\":\\\"All sources\\\",\\\"id\\\":\\\"mxdgs","status":200}
+{"day":5,"ms":5.846915999893099,"request":"{\"job\":\"mxdgsuku-1.2\"}","status":200}
+{"day":5,"ms":211.53383399988525,"request":"{\"args\":[\"tutor\",\"All sources\",\"--chat=mxdgsuku-1\",\"--stream=mxdgsuku-1\"],\"stdin\":null,\"job\":\"mxdgsuku-1.2\",\"now\":1796659707350}","status":500}
+{"day":5,"ms":187.64187499997206,"request":"{\"args\":[\"chat\",\"--set\",\"--merge\"],\"stdin\":\"{\\\"id\\\":\\\"mxdgsuku-1\\\",\\\"title\\\":\\\"All sources\\\",\\\"carry\\\":[],\\\"turns\\\":[{\\\"message\\\":\\\"All sources\\\",\\\"id\\\":\\\"mxdgs","status":200}
+{"day":5,"ms":188.6253329999745,"request":"{\"args\":[\"tries\",\"--now\"],\"stdin\":null,\"job\":null,\"now\":1796659711257}","status":200}
+{"day":5,"ms":214.49808300007135,"request":"{\"args\":[\"session\",\"start\"],\"stdin\":null,\"job\":null,\"now\":1796659711449}","status":200}
+{"day":5,"ms":123.49183299997821,"request":"{\"args\":[\"today\"],\"stdin\":null,\"job\":null,\"now\":1796659711664}","status":200}
+{"day":5,"ms":181.9557499999646,"request":"{\"args\":[\"due\",\"--start\"],\"stdin\":null,\"job\":null,\"now\":1796659711664}","status":200}
+{"day":5,"ms":166.59708400000818,"request":"{\"args\":[\"card\",\"show\",\"01M8TCEFR1RWAJ3X6PYZZZWY11\",\"--review\"],\"stdin\":null,\"job\":null,\"now\":1796659711847}","status":200}
+{"day":5,"ms":171.06033400003798,"request":"{\"args\":[\"card\",\"show\",\"01M8TCEFR84N8G098BK332JFK8\",\"--review\"],\"stdin\":null,\"job\":null,\"now\":1796659712015}","status":200}
+{"day":5,"ms":377.21549999993294,"request":"{\"args\":[\"session\",\"end\",\"01M98M73HJ0AH022H3P3954HDF\"],\"stdin\":null,\"job\":null,\"now\":1796659756846}","status":200}
+{"day":5,"ms":152.4542089998722,"request":"{\"args\":[\"feed\"],\"stdin\":null,\"job\":null,\"now\":1796659757231}","status":200}
+{"day":5,"ms":159.46875,"request":"{\"args\":[\"ls\",\"--archived\"],\"stdin\":null,\"job\":null,\"now\":1796659757225}","status":200}
+{"day":5,"ms":176.51712500001304,"request":"{\"args\":[\"ls\"],\"stdin\":null,\"job\":null,\"now\":1796659757225}","status":200}
+{"day":5,"ms":182.86391599988565,"request":"{\"args\":[\"chat\"],\"stdin\":null,\"job\":null,\"now\":1796659757261}","status":200}
+{"day":5,"ms":159.8540829999838,"request":"{\"args\":[\"chat\",\"mx7qrfli-1\"],\"stdin\":null,\"job\":null,\"now\":1796659757608}","status":200}
+{"day":5,"ms":219.765625,"request":"{\"args\":[\"chat\"],\"stdin\":null,\"job\":null,\"now\":1796659769999}","status":200}
+{"day":5,"ms":168.95900000003166,"request":"{\"args\":[\"chat\",\"mxdgsuku-1\"],\"stdin\":null,\"job\":null,\"now\":1796659770389}","status":200}
+{"day":5,"ms":245.37183299986646,"request":"{\"args\":[\"chat\"],\"stdin\":null,\"job\":null,\"now\":1796659798816}","status":200}
+{"day":5,"ms":155.25416700006463,"request":"{\"args\":[\"settings\"],\"stdin\":null,\"job\":null,\"now\":1796659799272}","status":200}
+{"day":5,"ms":189.30779200000688,"request":"{\"args\":[\"ls\",\"--archived\"],\"stdin\":null,\"job\":null,\"now\":1796659812300}","status":200}
+{"day":5,"ms":210.48058299999684,"request":"{\"args\":[\"today\"],\"stdin\":null,\"job\":null,\"now\":1796659812299}","status":200}
+{"day":5,"ms":228.26820800011046,"request":"{\"args\":[\"ls\"],\"stdin\":null,\"job\":null,\"now\":1796659812300}","status":200}
+{"day":5,"ms":293.1322500000242,"request":"{\"args\":[\"skills\"],\"stdin\":null,\"job\":null,\"now\":1796659812300}","status":200}
+{"day":5,"ms":185.2473750000354,"request":"{\"args\":[\"chat\"],\"stdin\":null,\"job\":null,\"now\":1796659813377}","status":200}
+{"day":5,"ms":165.91445799986832,"request":"{\"args\":[\"inbox\",\"--import\"],\"stdin\":null,\"job\":null,\"now\":1796659813800}","status":200}
+{"day":5,"ms":200.42787500005215,"request":"{\"args\":[\"settings\"],\"stdin\":null,\"job\":null,\"now\":1796659815304}","status":200}
+{"day":5,"ms":182.1704169998411,"request":"{\"args\":[\"settings\"],\"stdin\":null,\"job\":null,\"now\":1796659820690}","status":200}
+{"day":5,"ms":182.08620799984783,"request":"{\"args\":[\"search\",\"Delete chat\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659820933}","status":200}
+{"day":5,"ms":187.1595419999212,"request":"{\"args\":[\"search\",\"New chat\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659821369}","status":200}
+{"day":5,"ms":178.74820800009184,"request":"{\"args\":[\"search\",\"Chats\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659821799}","status":200}
+{"day":5,"ms":173.76454199990258,"request":"{\"args\":[\"search\",\"Delete chat\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659822232}","status":200}
+{"day":5,"ms":174.07716599991545,"request":"{\"args\":[\"search\",\"New chat\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659822651}","status":200}
+{"day":5,"ms":175.99516599997878,"request":"{\"args\":[\"search\",\"Chats\",\"--limit\",\"20\"],\"stdin\":null,\"job\":null,\"now\":1796659823062}","status":200}

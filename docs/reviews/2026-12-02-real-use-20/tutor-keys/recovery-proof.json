@@ -1,0 +1,32 @@
+{
+  "before": [
+    {
+      "title": "Delayed recall and rereading",
+      "turns": 9,
+      "last": "All sources"
+    },
+    {
+      "title": "Checking understanding after a delay",
+      "turns": 1,
+      "last": "My next question is about delayed practice.How can I tell whether I understand a concept instead of just recognising its words? Two sentences."
+    }
+  ],
+  "after": [
+    {
+      "title": "Delayed recall and rereading",
+      "turns": 10,
+      "last": "Day five: summarise the distinction between recognition and recall in one sentence."
+    },
+    {
+      "title": "Checking understanding after a delay",
+      "turns": 1,
+      "last": "My next question is about delayed practice.How can I tell whether I understand a concept instead of just recognising its words? Two sentences."
+    },
+    {
+      "title": "All sources",
+      "turns": 1,
+      "last": "All sources"
+    }
+  ],
+  "draft": "Tomorrow I will compare recognition and recall without looking."
+}

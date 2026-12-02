@@ -1,0 +1,13 @@
+const {webkit}=require('playwright');
+const fs=require('node:fs');const readline=require('node:readline');
+const out=__dirname;let browser,context,page; let day=1;
+const write=(f,s)=>fs.appendFileSync(out+'/'+f,s+'\n');
+const log=s=>write('log.md',`- Day ${day}: ${s}`);
+const snap=async n=>{await page.screenshot({path:out+'/'+n+'.png'});return n+'.png'};
+const state=async()=>({text:(await page.locator('body').innerText()).slice(0,10000),focus:await page.evaluate(()=>({tag:document.activeElement.tagName,name:document.activeElement.getAttribute('aria-label'),text:document.activeElement.textContent?.slice(0,90)})),toasts:await page.locator('.toast').allTextContents()});
+const tap=async(name,exact=true)=>{const t=performance.now();await page.getByRole('button',{name,exact}).tap();return Math.round(performance.now()-t)};
+const measure=async(label,fn)=>{let t=performance.now();await fn();let ms=Math.round(performance.now()-t);write('timings.jsonl',JSON.stringify({day,label,ms}));return ms};
+const undo=async()=>{await page.keyboard.press('Meta+z');await page.waitForTimeout(200);return state()};
+const redo=async()=>{await page.keyboard.press('Meta+Shift+z');await page.waitForTimeout(200);return state()};
+const files=async()=>page.evaluate(()=>new Promise((ok,fail)=>{const r=indexedDB.open('ore-phone');r.onsuccess=()=>{const db=r.result, tx=db.transaction('files','readonly'),s=tx.objectStore('files'),a={};s.openCursor().onsuccess=e=>{let c=e.target.result;if(c){a[c.key]=c.value;c.continue()}else {db.close();ok(a)}}};r.onerror=()=>fail(r.error)}));
+(async()=>{browser=await webkit.connect('ws://[::1]:1760/');context=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,colorScheme:'dark',deviceScaleFactor:2,timezoneId:'America/Los_Angeles'});page=await context.newPage();page.setDefaultTimeout(5000);await page.addInitScript('window.__TAURI_INTERNALS__ ??= { convertFileSrc: (p) => "/library-file" + p, transformCallback: () => 0, invoke: () => Promise.reject(new Error("no Tauri here")) }');await page.clock.setSystemTime(new Date('2026-12-02T08:00:00-08:00'));await measure('Launch',()=>page.goto('http://localhost:1763/'));await page.getByRole('button',{name:'Open menu',exact:true}).waitFor();console.log(JSON.stringify(await state()));const rl=readline.createInterface({input:process.stdin});for await(const l of rl){try{console.log('RESULT',JSON.stringify(await eval(`(async()=>{${l}})()`)))}catch(e){console.log('ERROR',e.message)}}})().catch(e=>console.error(e));

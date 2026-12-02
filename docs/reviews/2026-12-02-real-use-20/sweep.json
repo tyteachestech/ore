@@ -1,0 +1,13 @@
+{
+ "testers": [
+  { "name": "quiet-phone", "seed": "seed" },
+  { "name": "importer", "seed": "seed" },
+  { "name": "tutor-keys", "seed": "big" }
+ ],
+ "bridge": {
+  "ORE_MOCK_REAL_AI": "1",
+  "ORE_MOCK_ENRICH": "1",
+  "ORE_AI": "codex",
+  "ORE_BRIDGE_PAGE_CLOCK": "1"
+ }
+}
