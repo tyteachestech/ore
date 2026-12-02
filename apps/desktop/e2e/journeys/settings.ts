@@ -55,6 +55,25 @@ journey("Settings: a first open lands on General, the first section in its list"
   if (on.trim() !== "General") throw new Error(`a first open of Settings lands on ${on.trim()}, not General`);
 });
 
+journey("Settings: General's switches hold their place while the library's settings load, so a click as it opens lands (F1195)", async (page) => {
+  const sw = page.getByRole("switch", { name: "Sound effects" });
+  await page.evaluate(() => void ((window as unknown as { __ORE_SLOW?: object }).__ORE_SLOW = { settings: 1500 }));
+  try {
+    await page.keyboard.press("Meta+Comma");
+    await page.getByRole("tab", { name: "General" }).click();
+    // Measured once it says it is loading: that line came and went too.
+    await page.getByText("Loading your settings").waitFor();
+    const before = (await sw.boundingBox())!.y;
+    await page.locator(".settings-path").waitFor();
+    const after = (await sw.boundingBox())!.y;
+    if (Math.abs(after - before) > 1) throw new Error(`Sound effects moved ${Math.round(after - before)} px as the settings came in: a click there as Settings opened missed it`);
+  } finally {
+    await page.evaluate(() => void ((window as unknown as { __ORE_SLOW?: object }).__ORE_SLOW = undefined));
+  }
+  await page.keyboard.press("Escape");
+  await page.getByRole("dialog", { name: "Settings" }).waitFor({ state: "detached" });
+});
+
 journey("Settings: ⌘K and ⌘/ still work over it, leaving it for the palette or the shortcuts sheet (Linear)", async (page) => {
   const settings = page.getByRole("dialog", { name: "Settings" });
   await page.keyboard.press("Meta+Comma");

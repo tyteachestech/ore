@@ -31,7 +31,18 @@ async function answer(req: Request): Promise<Response> {
     if (url.pathname === "/file") {
       const path = url.searchParams.get("p") ?? "";
       const lib = process.env.ORE_LIBRARY ?? "";
-      return lib && path.startsWith(lib + "/") && !path.includes("..") ? new Response(Bun.file(path), { headers: h }) : new Response(null, { status: 404 });
+      if (!lib || !path.startsWith(lib + "/") || path.includes("..")) return new Response(null, { status: 404 });
+      // A byte range when asked, as the asset protocol answers it: WebKit's player asks for one to seek, and took a
+      // whole file back as a failed load ("This recording won't play here", F1193).
+      const file = Bun.file(path);
+      const range = req.headers.get("range")?.match(/^bytes=(\d*)-(\d*)$/);
+      if (!range) return new Response(file, { headers: { ...h, "accept-ranges": "bytes" } });
+      const size = file.size;
+      const start = range[1] ? +range[1] : Math.max(0, size - +range[2]!);
+      const end = range[1] && range[2] ? Math.min(+range[2], size - 1) : size - 1;
+      // A seek to the very end asks from the last byte on: an empty part, which WebKit's player takes; a 416 failed the file.
+      if (start >= size) return new Response(new Uint8Array(0), { status: 206, headers: { ...h, "accept-ranges": "bytes", "content-range": `bytes ${size}-${size - 1}/${size}`, "content-length": "0" } });
+      return new Response(file.slice(start, end + 1), { status: 206, headers: { ...h, "accept-ranges": "bytes", "content-range": `bytes ${start}-${end}/${size}`, "content-length": String(end - start + 1) } });
     }
     if (url.pathname === "/cancel") {
       const { job } = await req.json();

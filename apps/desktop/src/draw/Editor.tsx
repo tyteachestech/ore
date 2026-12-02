@@ -769,7 +769,8 @@ export default function Editor({ initial, files: initialFiles, name, history, no
       e.stopPropagation();
       if (e.repeat) return; // held down: one open, closed on release
       if (quick) return closeQuick();
-      held.current = performance.now();
+      // When the key went down, not when this ran: a busy moment between the two read a tap as a hold (F1197).
+      held.current = e.timeStamp;
       return openQuick();
     }
     if (e.key === "Escape") {
@@ -862,7 +863,7 @@ export default function Editor({ initial, files: initialFiles, name, history, no
     if (e.key === " ") setSpace(false);
     // Held down and let go, S closes the picker it opened (Blender's hold-to-open pie); tapped, it stays.
     if (is(e.nativeEvent, "d-style")) {
-      if (quick && held.current && performance.now() - held.current > 300) closeQuick();
+      if (quick && held.current && e.timeStamp - held.current > 300) closeQuick();
       held.current = 0;
     }
   };

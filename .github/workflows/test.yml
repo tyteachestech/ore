@@ -71,7 +71,7 @@ jobs:
           bun-version: 1.4.4
       - if: steps.scope.outputs.docs != 'true'
         run: bun install --frozen-lockfile
-      # WebKit is for the journeys about what only the Mac app's engine does (its native undo in a text field).
+      # WebKit runs the Mac journeys (the Mac app's engine, WKWebView) and the iPhone's; Chromium the few that need it.
       # From the cache when it has them, so a run doesn't wait on Ubuntu's mirrors (.github/actions/playwright).
       - if: steps.scope.outputs.docs != 'true'
         uses: ./.github/actions/playwright

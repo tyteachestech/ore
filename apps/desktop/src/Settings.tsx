@@ -281,6 +281,9 @@ export function Settings({ section: initial, onClose, notify }: { section?: Sect
           <div className="settings-page">
             <div className="settings-title">
               <h1>{title}</h1>
+              {/* Beside the title, where it takes no height: on a line of its own it pushed the page down as it came
+                  and up as it went, under a click (F1195). */}
+              {!data && !error && slow && <p className="loading" role="status">Loading your settings…</p>}
             </div>
             {error && (
               <p className="err">
@@ -288,7 +291,6 @@ export function Settings({ section: initial, onClose, notify }: { section?: Sect
                 {!data && <button className="settings-btn" style={{ marginLeft: 8 }} onClick={() => (ref.current?.focus(), setTries((n) => n + 1))}>Try again</button>}
               </p>
             )}
-            {!data && !error && slow && <p className="loading" role="status">Loading your settings…</p>}
             {data?.problems?.map((p) => <p key={p} className="err">skills.yaml in your library: {p}. Fix it in a text editor.</p>)}
 
             <Tabs.Content value="reading" tabIndex={-1}>
@@ -387,16 +389,18 @@ export function Settings({ section: initial, onClose, notify }: { section?: Sect
                 <Row title="Diagram style controls" text="A diagram's colours and widths in a picker by the pointer (S), or a panel at the canvas's edge whenever something is picked.">
                   <Seg label="Diagram style controls" value={styleCtl} options={STYLE_CONTROLS} onChange={(v) => setStyleControls(v as StyleControls)} />
                 </Row>
-                {data && (
-                    <Row title="Library folder" text="Your sources, notes and exercises, kept as plain files.">
-                      <Hint text={data.library}>
-                        <span className="settings-path">{home(data.library)}</span>
-                      </Hint>
-                      <button className="settings-btn" onClick={() => openPath(data.library).catch((e) => notify(errorText(e), "error"))}>
-                        Show in Finder
-                      </button>
-                    </Row>
-                )}
+                {/* Drawn before the library's settings are in, so the rows under it don't move as they land and a
+                    click on a switch as Settings opens isn't lost (F1195). */}
+                <Row title="Library folder" text="Your sources, notes and exercises, kept as plain files.">
+                  {data && (
+                    <Hint text={data.library}>
+                      <span className="settings-path">{home(data.library)}</span>
+                    </Hint>
+                  )}
+                  <button className="settings-btn" disabled={!data} onClick={() => data && openPath(data.library).catch((e) => notify(errorText(e), "error"))}>
+                    Show in Finder
+                  </button>
+                </Row>
               </Group>
               <Group title="Sound">
                 <Row title="Sound effects" text="A short sound when you show an answer, rate it, reach your goal and finish." htmlFor="sounds">

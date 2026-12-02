@@ -8,9 +8,9 @@
 //   ORE_E2E_FILE=reader,highlights   only the journeys in e2e/journeys/reader.ts and highlights.ts
 //   ORE_E2E_SHARD=2/4                the second of four parts (CI runs eight side by side, shared out by e2e/timings.json); a part takes whole files
 //   ORE_E2E_REPEAT=30                each picked journey that many times in a row, to catch a flaky one
-//   ORE_E2E_MAC=webkit               every Mac journey in WebKit, the Mac app's engine (not yet steady on CI, F943)
+//   ORE_E2E_MAC=chromium             every Mac journey in Chromium, not WebKit (the Mac app's engine, the default)
 //   ORE_E2E_SLABS=1                  every source's text in slices of 400 characters, laid out half a view around him (slabs.ts): each journey on a long, mostly parked text
-//   ORE_E2E_CPU=6                    Chromium's CPU slowed that many times, as a busy CI runner is
+//   ORE_E2E_CPU=6                    Chromium's CPU slowed that many times, as a busy CI runner is (Chromium only: with ORE_E2E_MAC=chromium)
 //   ORE_E2E_SLOW='{"ls":800}'        those `ore` commands answer that many ms late (window.__ORE_SLOW), to widen a race
 //
 // The journeys live in e2e/journeys/, a file per screen. Each file runs in its own order on a fresh library, so a

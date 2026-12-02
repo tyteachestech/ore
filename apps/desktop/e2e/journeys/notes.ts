@@ -728,7 +728,9 @@ journey("note drag to select: a drag down the gutter boxes the blocks it passes,
   const picked = () => page.locator(".note-editor .block-sel").allInnerTexts();
   await openSource(page, AGENTS);
   const note = page.locator(".note-editor [contenteditable=true]").first();
-  await until("the note takes the caret", async () => (await note.click({ position: { x: 8, y: 8 } }), await note.evaluate((e) => e.contains(document.activeElement))));
+  // On a line's words: the note's top left corner is the caret of the toggle the journeys above leave first,
+  // which folds it and leaves the keys where they were (CI's WebKit, F1194).
+  await until("the note takes the caret", async () => (await note.locator("p").first().click(), await note.evaluate((e) => e.contains(document.activeElement))));
   // From an empty note (⌘A twice takes every block): left as the journeys above leave it, the note ends inside a
   // toggle in WebKit and after a table in Chromium, and lines typed inside a toggle have no gutter (F943).
   await page.keyboard.press("ControlOrMeta+a");
@@ -838,7 +840,8 @@ journey("note format bar: select words, highlight them blue from the bar, and it
   await page.locator(".sel-bar button[aria-label=Colour]").click();
   await page.getByRole("button", { name: "Highlight: Blue" }).click();
   const marked = () => page.locator('.note-editor mark[data-color="blue"]', { hasText: "learning event" }).isVisible();
-  await until("the words are highlighted", marked);
+  // Once failed on CI in WebKit with only "learning " selected: say what was selected and marked (F943).
+  await until("the words are highlighted", marked).catch(async () => { throw new Error(`no blue mark on "learning event": selected “${await page.evaluate(() => String(getSelection()))}”, marks ${JSON.stringify(await page.locator(".note-editor mark").evaluateAll((ms) => ms.map((m) => `${m.getAttribute("data-color")}:${m.textContent}`)))}`); });
   await page.waitForTimeout(600); // the note saves after a pause
   await page.reload();
   await openSource(page, TESTING);
@@ -1098,9 +1101,22 @@ journey("diagram: S styles at the pointer, keys stay on the canvas, Space never 
     // S opens the style picker by the pointer; its keys restyle the selection and Esc closes only it.
     const rect = page.locator(".diagram .draw-canvas > g rect").first();
     await page.mouse.move(c.x + 640, c.y + 420);
+    // A tap is a tap even when the app is busy as he presses it: here it is busy 400 ms before the key-up is read, as a
+    // busy CI runner was, and a key-up read late counted as a hold that closed the picker (F1197).
+    await page.evaluate(() => {
+      const stall = (e: KeyboardEvent) => {
+        if (e.key !== "s") return;
+        removeEventListener("keyup", stall, true);
+        const until = performance.now() + 400;
+        while (performance.now() < until);
+      };
+      addEventListener("keyup", stall, true);
+    });
     await page.keyboard.press("s");
     const quick = page.locator(".draw-quick");
     await quick.waitFor();
+    await page.waitForTimeout(200);
+    if (!(await quick.count())) throw new Error("a tap of S, read late, closed the picker it opened as a hold does");
     const qb = (await quick.boundingBox())!;
     if (Math.hypot(qb.x - (c.x + 640), qb.y + qb.height - (c.y + 420)) > 60) throw new Error(`the picker opened at ${qb.x},${qb.y}, not by the pointer`);
     await page.keyboard.press("2");
@@ -1111,6 +1127,12 @@ journey("diagram: S styles at the pointer, keys stay on the canvas, Space never 
     await until("Esc closes the picker, the box stays picked", async () => (await quick.count()) === 0 && (await page.locator(".diagram .sr-only[aria-live]").textContent()) === "Selected: Memory");
     await page.keyboard.press("Meta+z");
     await until("⌘Z takes back the last change", async () => (await rect.getAttribute("stroke-width")) === "2");
+    // Held down, S closes its picker as it is let go (Blender's pie).
+    await page.keyboard.down("s");
+    await quick.waitFor();
+    await page.waitForTimeout(450);
+    await page.keyboard.up("s");
+    await until("a held S closes its picker on release", async () => (await quick.count()) === 0);
     // Picking a colour by click must not take the keys away from the drawing (Excalidraw).
     await page.keyboard.press("s");
     await quick.locator(".draw-swatch").nth(1).click();

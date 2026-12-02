@@ -3094,6 +3094,7 @@ button.home-plan:hover { color: var(--text); }
 .settings-page [role="tabpanel"]:focus-visible { outline: none; }
 .settings-title { display: flex; align-items: center; margin-bottom: 20px; }
 .settings-title h1 { margin: 0; font-size: 24px; font-weight: 650; }
+.settings-title .loading { margin: 0 0 0 auto; }
 .settings-group { margin-bottom: 28px; }
 /* The reader's text above its settings: each choice shows here as it is made. It takes the reading page's colours. */
 .settings-sample { margin-bottom: 20px; padding: 20px 14px; border-radius: 10px; background: var(--bg); background: var(--bg-card); overflow: hidden; }

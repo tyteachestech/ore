@@ -253,7 +253,7 @@ journey("try it: 4 marks a technique, the Forge makes it the one he is trying, e
   await page.keyboard.type("Quiz myself before each edit session");
   await page.keyboard.press("Enter");
   await page.locator(".collected-chip.apply").waitFor();
-  await until("the plan is saved", async () => JSON.stringify(await ore("tries")).includes("Quiz myself before each edit session"));
+  await until("the plan is saved", async () => JSON.stringify(await ore("tries")).includes("Quiz myself before each edit session")).catch(async (e) => { throw new Error(`${e.message}: ${JSON.stringify(await ore("tries"))}`); });
   const PLAN = "Quiz myself before each edit session";
   /** Its page, from the skill page through the Forge. */
   const openTry = async () => {

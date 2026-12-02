@@ -1159,14 +1159,18 @@ function Pill({ run, open }: { run: AnyCitation[]; open: (c: AnyCitation) => voi
   const [held, setHeld] = useState(false);
   const pill = useRef<HTMLButtonElement>(null);
   const card = useRef<HTMLDivElement>(null);
+  const into = useRef(0);
   const many = run.length > 1;
-  // A press by keyboard (no pointer in the click) puts the keys in the list.
+  // A press by keyboard (no pointer in the click) puts the keys in the list, a frame later once it is drawn.
   const press = (keys: boolean) => {
     if (!many) return open(run[0]!);
     setHeld(!held);
-    if (!held && keys) requestAnimationFrame(() => card.current?.querySelector("button")?.focus());
+    if (!held && keys) into.current = requestAnimationFrame(() => card.current?.querySelector("button")?.focus());
   };
+  // An Esc before that frame (a quick Enter, Esc) cancels the move, or the keys land in a list going away and drop
+  // to the page (F1199); with the keys still on the pill, they stay there.
   const away = (back: boolean) => {
+    cancelAnimationFrame(into.current);
     setHeld(false);
     setHover(false);
     if (back) pill.current?.focus();
@@ -1187,7 +1191,10 @@ function Pill({ run, open }: { run: AnyCitation[]; open: (c: AnyCitation) => voi
           align="start"
           sideOffset={6}
           collisionPadding={8}
-          onEscapeKeyDown={() => away(card.current?.contains(document.activeElement) ?? false)}
+          // Its Esc puts only the card away: stopped here, as Radix hears it on its way down, since the card is gone
+          // by the time it would reach the page, and the source under the tutor took it as its own and closed
+          // (F1196).
+          onEscapeKeyDown={(e) => (e.stopPropagation(), away(card.current?.contains(document.activeElement) ?? false))}
           onPointerDownOutside={(e) => (pill.current?.contains(e.target as Node) ? e.preventDefault() : away(false))}
           onKeyDown={(e) => {
             if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;

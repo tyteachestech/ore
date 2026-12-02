@@ -300,12 +300,28 @@ journey("tutor citation: a pill for two passages opens its list on a press, by k
     const active = () => page.evaluate(() => [...(CSS.highlights.get("hl-active") ?? [])].map((r) => r.toString()).join("|"));
     await until("the second passage is marked", async () => (await active()) === quote2);
     await until("the list is put away", async () => (await rows.count()) === 0);
+    // Back on the pill by keyboard, the keys stay there once the source's text is drawn (on CI's WebKit it took them).
+    await pill.focus();
+    await until("the source's text is drawn", () => page.locator(".reader-scroll[data-whole]").isVisible());
+    await page.waitForTimeout(300);
+    if (!(await pill.evaluate((e) => e === document.activeElement))) throw new Error("the source took the keys from the pill as its text was drawn");
     // Esc puts the list away and the keys are back on the pill.
     await pill.focus();
     await page.keyboard.press("Enter");
     await rows.first().waitFor();
     await page.keyboard.press("Escape");
     await until("Esc closes the list, back on the pill", async () => (await rows.count()) === 0 && (await pill.evaluate((e) => e === document.activeElement)));
+    // Only the list: the source behind it stays open (on CI's WebKit the same Esc closed it too, F1196).
+    await page.waitForTimeout(300);
+    if (!(await page.locator(".doc-head").filter({ hasText: TESTING }).count())) throw new Error("Esc on the list closed the source behind it too");
+    // An Esc before the list has taken the keys (a quick Enter, Esc) still leaves them on the pill: the list's own move of the keys
+    // into it, a frame late, landed in a list going away and dropped them in the field (F1199, once on CI's WebKit).
+    await pill.focus();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Escape");
+    await until("a quick Esc closes the list", async () => (await rows.count()) === 0);
+    await page.waitForTimeout(300);
+    if (!(await pill.evaluate((e) => e === document.activeElement))) throw new Error(`a quick Enter, Esc left the keys on ${await page.evaluate(() => document.activeElement?.className || document.activeElement?.tagName)}, not the pill`);
   } finally {
     await page.unroute(/\/ore$/);
   }
@@ -1400,13 +1416,17 @@ journey("tutor versions: Try another reply keeps the first under ‹ 1 / 2 ›, 
   await ore("chat", id, "--delete");
 });
 
+// The end of a note: ⌘↓ on a Mac; WebKit and Chromium on Linux (CI) move nowhere on it, and take Ctrl+End.
+const END = process.platform === "darwin" ? "Meta+ArrowDown" : "Control+End";
+
 journey("tutor: put away with ⌘J while he types in the note, the words stay in the note; Esc gives focus back to the mole that opened it, or opened from nothing", async (page) => {
   await openSource(page, TESTING);
   await page.keyboard.press("Meta+j");
   await page.getByLabel("Message the tutor").waitFor();
   const note = page.locator(".note-editor [contenteditable=true]").first();
-  await until("the note takes the caret", async () => (await note.click(), await note.evaluate((e) => e.contains(document.activeElement))));
-  await page.keyboard.press("Meta+ArrowDown");
+  // On its first line: the floating tutor covers the note's lower half, its middle with it.
+  await until("the note takes the caret", async () => (await note.click({ position: { x: 24, y: 8 } }), await note.evaluate((e) => e.contains(document.activeElement))));
+  await page.keyboard.press(END);
   await page.keyboard.type("Typed before ");
   await page.keyboard.press("Meta+j");
   await page.locator("aside.tutor").waitFor({ state: "detached" });
@@ -1425,7 +1445,7 @@ journey("tutor: put away with ⌘J while he types in the note, the words stay in
   await until("opened from nothing, Esc gives focus to the mole", () => mole.evaluate((el) => el === document.activeElement));
   // Leave the note as it was.
   await note.click();
-  await page.keyboard.press("Meta+ArrowDown");
+  await page.keyboard.press(END);
   await page.keyboard.press("Backspace", { delay: 0 });
   for (let n = 1; n < "Typed before and after.".length; n++) await page.keyboard.press("Backspace");
   await until("the note is as it was", async () => !(await note.innerText()).includes("Typed before"));
