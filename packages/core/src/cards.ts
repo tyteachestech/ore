@@ -37,7 +37,8 @@ export const CardMetaSchema = z.object({
   figure: z.object({ src: z.string().min(1), box: z.tuple([z.number(), z.number(), z.number(), z.number()]) }).optional(),
   // D200: a card from a table's cell: the row and column that meet there, kept apart from the question, which
   // he may reword, so the cell still knows it has an exercise (real-use round 18: reworded, it made a second).
-  cell: z.object({ row: z.string().min(1), column: z.string().min(1) }).optional(),
+  // `value`: what the cell said, so two tables that share a row and a column name are two cells (real-use round 20).
+  cell: z.object({ row: z.string().min(1), column: z.string().min(1), value: z.string().optional() }).optional(),
 });
 export type CardMeta = z.infer<typeof CardMetaSchema>;
 

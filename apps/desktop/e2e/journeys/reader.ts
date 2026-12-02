@@ -435,9 +435,13 @@ journey("tables: a heading's button covers its column, a click or Enter shows a 
     await page.keyboard.press("Escape");
     // A cell he has not covered offers the exercise too, with no words selected (real-use round 3: he had to
     // find out that covering the column comes first).
+    // A slow save says it is working (real-use round 20: nothing showed for two seconds).
     const open = table.locator("tbody tr").first().locator("td").nth(1);
+    await page.evaluate(() => ((window as unknown as { __ORE_SLOW?: object }).__ORE_SLOW = { card: 2000 }));
     await open.click({ button: "right" });
     await page.getByRole("menuitem", { name: "Make an exercise of this cell" }).click();
+    await page.locator(".toast", { hasText: "Making the exercise…" }).waitFor({ timeout: 1500 });
+    await page.evaluate(() => delete (window as unknown as { __ORE_SLOW?: object }).__ORE_SLOW);
     await page.locator(".toast", { hasText: "Exercise made" }).waitFor();
     await until("the open cell's exercise asks it", async () => (await cards()).some((c) => c.question === "Temperature · What it changes?"));
     await page.locator(".toast", { hasText: "Exercise made" }).getByRole("button", { name: "Undo" }).click();

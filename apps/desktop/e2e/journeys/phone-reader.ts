@@ -1608,3 +1608,39 @@ journey("phone: the bin on a highlight that has a note asks first, and a shake b
   await open();
   await until("the highlight is back with its note", async () => (await field.inputValue().catch(() => "")) === "Worth keeping: asked before it goes.");
 }, "phone");
+
+journey("phone: archiving the source he is reading hands focus to the menu button, and a redo says nothing (real-use round 20)", async (page) => {
+  // The page that held focus went and focus fell to nothing; Redo raised the toast the change itself no longer shows (D398).
+  await phoneSource(page, AGENTS);
+  await tap(page, page.getByRole("button", { name: "Source actions" }));
+  await tap(page, page.locator(".action-sheet button").filter({ hasText: /^Archive/ }));
+  await page.locator(".phone-reader").waitFor({ state: "detached" });
+  const focused = () => page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.tagName);
+  await until("focus is on the menu button", async () => (await focused()) === "Open menu");
+  await page.keyboard.press("Meta+z");
+  await page.locator(".toast").filter({ hasText: "Undone" }).waitFor();
+  if ((await focused()) === "BODY") throw new Error("Undo of the archive left focus on nothing");
+  await page.keyboard.press("Meta+Shift+z");
+  await Bun.sleep(600);
+  const loud = await page.locator(".toast").filter({ hasNotText: "Undone" }).filter({ hasText: /\S/ }).allInnerTexts();
+  if (loud.length) throw new Error(`a redo raised a toast on the iPhone: ${loud.join(" | ")}`);
+  await page.keyboard.press("Meta+z");
+  // Back for the journeys after this one.
+  await tap(page, page.getByRole("button", { name: "Open menu" }));
+  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Sources" }));
+  await page.locator(".phone-sources li").filter({ hasText: AGENTS }).first().waitFor();
+}, "phone");
+
+journey("phone: a hold on a question in Collected has its actions, and Delete question asks first (real-use round 20)", async (page) => {
+  // A question could be deleted only from its skill's page: where he found it, a hold did nothing.
+  await phoneSource(page, TESTING);
+  await tap(page, page.locator(".phone-tools > :first-child"));
+  const row = page.locator("aside.mynotes .qp-row").filter({ hasText: "Does this hold for kids?" });
+  await hold(page, row);
+  await tap(page, page.getByRole("menuitem", { name: "Delete question" }));
+  await page.getByRole("menuitem", { name: "Delete this question" }).waitFor();
+  if (!(await row.count())) throw new Error("Delete question deleted it before he said he was sure");
+  await page.touchscreen.tap(195, 60);
+  await page.getByRole("menuitem").first().waitFor({ state: "detached" });
+  await row.waitFor();
+}, "phone");

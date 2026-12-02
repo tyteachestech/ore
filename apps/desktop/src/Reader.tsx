@@ -442,12 +442,19 @@ function DocTable({ children }: { children?: ReactNode }) {
     if (!ctx || !table.current) return;
     const row = cellText((td.parentElement as HTMLTableRowElement).cells[0]);
     const column = cellText(table.current.tHead?.rows[0]?.cells[td.cellIndex]);
+    // A slow save says it is working, and the same cell asks once (real-use round 20).
+    if (td.dataset.making) return;
+    td.dataset.making = "1";
+    const slow = setTimeout(() => ctx.notify("Making the exercise…", "progress"), 400);
     try {
       // Not a `change` (change.ts): its failure is said in its own words.
       const c = await whileOut(ore<CardFull>("card", "cell", ctx.item, opt("row", row), opt("column", column), opt("answer", cellText(td))));
       ctx.notify("Exercise made", "made", () => ore("card", "retire", c.id), () => ore("card", "restore", c.id, "--state=draft"));
     } catch (e) {
       ctx.notify(`Couldn’t make the exercise: ${errorText(e)}`, "error");
+    } finally {
+      clearTimeout(slow);
+      delete td.dataset.making;
     }
   };
   const actions = (): MenuAction[] => {
