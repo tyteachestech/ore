@@ -1187,7 +1187,10 @@ function Pill({ run, open }: { run: AnyCitation[]; open: (c: AnyCitation) => voi
           align="start"
           sideOffset={6}
           collisionPadding={8}
-          onEscapeKeyDown={() => away(card.current?.contains(document.activeElement) ?? false)}
+          // Its Esc puts only the card away: stopped here, as Radix hears it on its way down, since the card is gone
+          // by the time it would reach the page, and the source under the tutor took it as its own and closed
+          // (F-new-cite-esc).
+          onEscapeKeyDown={(e) => (e.stopPropagation(), away(card.current?.contains(document.activeElement) ?? false))}
           onPointerDownOutside={(e) => (pill.current?.contains(e.target as Node) ? e.preventDefault() : away(false))}
           onKeyDown={(e) => {
             if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
