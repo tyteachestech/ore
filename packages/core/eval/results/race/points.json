@@ -7,5 +7,1271 @@
   "Hop 2: (B, E, forward) is forwarded, and (C, F, drop) is dropped because F is not the next hop to A for its remaining neighbors (D, E, G do not use F as next hop to A).",
   "Hop 3: (E, G, forward) is forwarded.",
   "Hop 4: (G, H, drop) is dropped because H is only connected to G, so the packet would only go back over the incoming link (it is not forwarded to the incoming link)."
+ ],
+ "e9926d313f13": [
+  "If the receiver cannot tell valid packets from duplicated ones, it may act on the same information twice."
+ ],
+ "404e4806acaf": [
+  "The collision domain diameter decreases by a factor of 10 (e.g. from 300 m to 30 m).",
+  "Optionally: Example figures of 300 m to 30 m."
+ ],
+ "3e8bfb89cc55": [
+  "The connection must be full-duplex or semi-duplex, i.e. two-way communication between sender and receiver (data flows in both directions).",
+  "Optionally: Frames must contain an additional field for the acknowledgement."
+ ],
+ "e045b310ab6c": [
+  "Slow start: ss_thresh stays constant while cwnd is increased by one for every acknowledged segment, until ss_thresh is reached; after that cwnd grows more slowly (congestion avoidance increase).",
+  "Congestion avoidance (on congestion): ss_thresh is set to cwnd / 2 and cwnd is reset to 1."
+ ],
+ "8659a36cee0e": [
+  "Asynchronous transmission sends each character as a self-contained unit framed by a start bit and a stop bit; it is simple and cheap but gives low transmission rates.",
+  "Synchronous transmission pools several characters into a continuous stream of data (frames), with frames delimited by SYN characters or flags; it is more complex and needs sender/receiver synchronization, but gives higher transmission rates."
+ ],
+ "d3b8f48e8c01": [
+  "The order from least to most probable is B, then C, then A (BCA).",
+  "Gives a justification: B is a subset/special case (more specific) of C, and C of A; or a correct calculation of the probabilities (e.g. P(B)≈0.0138, P(C)≈0.276, P(A)≈0.82); or a formula showing P(B) < P(C) < P(A), e.g. P(C) = 20·P(B)."
+ ],
+ "8a4794ee8ffe": [
+  "Frame bursting reduces the overhead of transmitting small frames by concatenating/sending multiple frames in one transmission, without releasing control of the channel.",
+  "Advantage over carrier extension: it is more efficient, because single frames are not padded/filled with garbage (extension) bits.",
+  "Disadvantage compared to carrier extension: it needs frames waiting for transmission (buffering), which causes delay of frames."
+ ],
+ "980054fd158b": [
+  "The bridge table holds a mapping between destinations/stations (MAC addresses) and outgoing LAN interfaces (links).",
+  "During backwards learning the table starts empty (frames are flooded); when a frame with source address Q arrives on LAN L, the bridge adds a (timestamped) entry \"Q can be reached over L\", and the timestamp is used to update or purge old entries.",
+  "In forwarding, the table is looked up by destination address so a frame is sent only on the link where the destination is reachable (selective forwarding instead of flooding).",
+  "One benefit: less unnecessary flooding/duplication, less congestion, or better bandwidth usage than flooding."
+ ],
+ "bc5037958716": [
+  "Purpose: both are broadcast methods that reduce the number of duplicate packets compared with flooding.",
+  "Reverse Path Forwarding: a node X receiving a packet from sender S via neighbor N forwards it to all adjacent nodes except N only if X would send packets to S via N (per its unicast routing table), assuming the packet arrived on the best route.",
+  "Reverse Path Broadcast: works like Reverse Path Forwarding, but nodes learn from monitored unicast traffic which spanning trees (best paths) they are part of, and forward only on edges that belong to a spanning tree (excluding the incoming link to N)."
+ ],
+ "ad1f720ba26e": [
+  "Method 1: temporarily valid TSAPs (a TSAP is valid for one connection only, and a new TSAP is generated each time). Disadvantage: not always applicable, e.g. process-server addressing is impossible because servers are reached via designated/well-known TSAPs.",
+  "Method 2: identify connections individually (each new connection gets a new sequence number, and the end systems remember the sequence numbers already assigned). Disadvantage: end systems must store this information reliably, even though they may be switched off. It also presupposes a connection-oriented system.",
+  "Method 3: identify PDUs individually with sequential numbers per PDU, where the sequence number is basically never reset (e.g. 48 bit at 1000 msg/sec repeats only after about 8000 years). Disadvantage: higher usage of bandwidth and memory. The choice of number range depends on the packet rate and the packet's lifetime in the network."
+ ],
+ "40795e7adfed": [
+  "The assumption does not hold for real internet traffic (answer: No).",
+  "Because real traffic is bursty, so arrivals are not independent: the probability of an arrival depends on previous arrivals."
+ ],
+ "1028027ada08": [
+  "If a part of the plant contains seeds, it is the fruit."
+ ],
+ "15b8a5175d9e": [
+  "The arrow points from left to right, from Rose Mountain toward Happy Valley.",
+  "The water flows that way because water flows downhill, from the mountain (high ground) to the valley (low ground)."
+ ],
+ "c7ff86d8cb93": [
+  "The solid's particles are too big to pass through the holes (pores) in the paper filter."
+ ],
+ "0534aea00a2c": [
+  "States that solution X is the more concentrated one.",
+  "Explains that for equal volumes, the more concentrated solution has the greater mass (weighs more), and X's 50 mL has greater mass than Y's 50 mL."
+ ],
+ "ddd6b9ae2fa7": [
+  "Compare the dogs' paw prints (made with the carbon printing method) to see whether the patterns are the same."
+ ],
+ "7f0c097f5af8": [
+  "The dissolved salt particles are small enough to pass through the holes (pores) in the filter paper.",
+  "The sand particles are too large to pass through the holes in the filter paper, so they are caught."
+ ],
+ "0f83163470da": [
+  "Use equal masses of walnuts and peanuts.",
+  "Smash/crush the samples uniformly onto brown paper, in the same size area for each.",
+  "Wait the same amount of time for each sample (then compare the grease spots)."
+ ],
+ "364887a6b07e": [
+  "She scratches the two minerals against each other, and the harder mineral leaves a scratch on the less hard (softer) mineral.",
+  "Optionally: If the black mineral is harder, the brown mineral will show the scratch."
+ ],
+ "d679410116a7": [
+  "The system has fewer than 10 packets waiting unless it is full (exactly 10 in the system), so the answer is based on the complement of the blocking probability P_B (or the sum of the probabilities of 0 to 9 packets).",
+  "P_B = ((1 - ρ) ρ^N) / (1 - ρ^(N+1)) with ρ = 9/10 = 0.9 and N = 10, which gives about 0.0508.",
+  "The expected time is 60 × (1 - P_B) ≈ 56.95 seconds (about 57 seconds)."
+ ],
+ "bffeee09aead": [
+  "Different materials form crystals with different shapes.",
+  "So the shape of the crystals can be used to identify the solid material (e.g., by comparing it to known crystal shapes)."
+ ],
+ "d43a6fb77457": [
+  "The concentration of Mixture 5 is the same as the concentration of Mixture 4.",
+  "Because both mixtures are saturated (no more solid can dissolve; the extra solid stays on the bottom)."
+ ],
+ "fc309ac39318": [
+  "The marbles the two groups used probably had different masses (the marbles were not the same size/mass)."
+ ],
+ "6e23bb1008e3": [
+  "The cotyledon provides (stored) food for the seedling/plant until the plant can make its own food (e.g., by photosynthesis)."
+ ],
+ "9fda5c567b8c": [
+  "The embryo contains the tiny leaves and root (the young plant) of the plant."
+ ],
+ "3248ac66d70d": [
+  "The brass ring would not stick to the nail (prediction).",
+  "Because brass is not iron (or not a magnetic material), so it cannot become a temporary magnet / is not attracted to the magnet-like nail."
+ ],
+ "483d91be2ca7": [
+  "Yes, both solubilities can be correct.",
+  "Solubility is not the same for all materials (different substances have different solubilities in water)."
+ ],
+ "31b1c6d5dd94": [
+  "Agrees with Kate (an object has to move to produce sound).",
+  "Gives the reason: sound is produced by vibrations, and vibrations are movements."
+ ],
+ "6c7671fc6cd0": [
+  "Sarah will know vinegar separated the permanent ink if she sees multiple colors (the ink separates into different colors/pigments) on the paper."
+ ],
+ "58ef058bb9ae": [
+  "In the morning the Sun is in the east, so shadows point west.",
+  "In the afternoon the Sun is in the west, so shadows point east."
+ ],
+ "f613ddfe7ddb": [
+  "The eggshells disappeared (dissolved) into the vinegar.",
+  "The mixture ended up as a clear liquid."
+ ],
+ "6101e27f03ff": [
+  "The crystals were square (cube-shaped) and had Xs on their surface."
+ ],
+ "9813e86c3a3d": [
+  "Names the Gaussian integers (Z[i]) as an example of a unique factorization domain."
+ ],
+ "6ea766e3817e": [
+  "The entity rumored to be sold is ABC Radio."
+ ],
+ "51adcb3546a8": [
+  "The answer is Miller-Rabin (the Miller-Rabin primality test)."
+ ],
+ "61734f02f1b0": [
+  "It hosts the proton pumps (the electron transport chain pumping protons across the membrane).",
+  "It carries out oxidative phosphorylation across the membrane to generate ATP (energy)."
+ ],
+ "47ca67a58a92": [
+  "They wished he hadn't adopted mainstream Chinese culture (i.e., adopting Chinese culture / sinicization)."
+ ],
+ "582e3e0e4a2f": [
+  "They were called \"the Methodists\" because they were methodical (and exceptionally detailed) in their Bible study, opinions and disciplined lifestyle."
+ ],
+ "b0c84e297804": [
+  "Denver scored with a field goal at the end of the drive."
+ ],
+ "75280b57867e": [
+  "The period is post-classical sculpture (post-classical)."
+ ],
+ "b3aad4d705b5": [
+  "You can split the force into two forces (components).",
+  "Optionally: the two components are horizontal and vertical, or north and east."
+ ],
+ "6b9ce25dce5f": [
+  "The year was 1241."
+ ],
+ "2537258456de": [
+  "It means \"Great Mongol State\" (Great Mongol Nation/Empire)."
+ ],
+ "2d0b8e03f734": [
+  "The Warsaw Philharmony edifice was built in the socialist realism style."
+ ],
+ "1a94296cf89e": [
+  "The pyrenoid and thylakoids are arranged in groups of three."
+ ],
+ "25a72e1e2e90": [
+  "The price of oil in March 1974 was nearly $12 (about $12, per barrel)."
+ ],
+ "b38f99ce039f": [
+  "The answer is Protestant (Protestantism)."
+ ],
+ "8c5649d4db9d": [
+  "Gives an example of a decision-type question (a yes/no question about whether a tour meets a length bound), such as: is there a round trip through all sites in Milan whose total length is at most 10 km (or an equivalent city, sites and length limit)."
+ ],
+ "fff26a38d58c": [
+  "They were important for the city's prosperity (its economic success/wealth)."
+ ],
+ "289c07382557": [
+  "Objects fall at about 9.81 meters per second (per second, i.e. 9.81 m/s² acceleration, as the model answer gives it)."
+ ],
+ "c3856bc798fc": [
+  "The Denver Broncos were the number one seed (the top seed, \"one\")."
+ ],
+ "3064fece7eee": [
+  "The movement is the Arts and Crafts movement."
+ ],
+ "2328881a9571": [
+  "Power windows (an extra added to the production of the compacts)."
+ ],
+ "a91032a55e53": [
+  "P and co-NP are believed to be not equal (P ≠ co-NP)."
+ ],
+ "151d551ff1b9": [
+  "The company ABC purchased was Sports Programs, Inc."
+ ],
+ "c08134a25059": [
+  "They remember previous encounters with a specific pathogen (the particular pathogen/antigen they met before)."
+ ],
+ "c3a4019b862a": [
+  "The cytokine balance shifts toward Th1 (Th1 cytokines / Th1 response)."
+ ],
+ "50a11faa22a4": [
+  "Medicines (drugs)."
+ ],
+ "1e53e044f4a1": [
+  "It has been inhabited since the Lower Paleolithic period."
+ ],
+ "6a7b45a51de7": [
+  "An increase in tea drinking (growing popularity/demand for tea) led to the production of tea paraphernalia."
+ ],
+ "76252d69a477": [
+  "One out of every six G3P molecules leaves the cycle (the other five stay in the cycle)."
+ ],
+ "3a6fcc8e8f21": [
+  "Internet pharmacies make it easy for people, youth in particular, to obtain controlled substances."
+ ],
+ "4e4c3a5f3071": [
+  "They could not master written Chinese.",
+  "They could generally converse well in (spoken) Chinese."
+ ],
+ "0ab4d5545a0f": [
+  "The chemical is TGF-β (transforming growth factor beta), a cytokine."
+ ],
+ "c387ed74f4e0": [
+  "Young men who had not fought (had not taken part in the fighting)."
+ ],
+ "af287b22d426": [
+  "Via a dial-up terminal connecting to a PAD (packet assembler/disassembler)",
+  "By linking a permanent X.25 node to the network"
+ ],
+ "da7bc8dc8660": [
+  "Pharmacists had status superior to all others in health-related fields, such as physicians and acupuncturists."
+ ],
+ "ffbc04dc24a0": [
+  "Names clinical officers, medical officers and medical practitioners (all three) as those who see the patient after a nurse can no longer help."
+ ],
+ "06f9afc70b45": [
+  "Many other herbs (not listed) were used by pharmas."
+ ],
+ "07d91b27fffe": [
+  "The number of men was 500 (led by Contrecœur).",
+  "Optionally: Contrecœur led them south from Fort Venango on April 5, 1754."
+ ],
+ "12b472206701": [
+  "Derek Wolfe plays defensive end (defensive ends)."
+ ],
+ "1fc972bee41c": [
+  "The method was slash and burn (cutting down and burning the forest/vegetation to clear land)."
+ ],
+ "c2a54f4410f0": [
+  "A \"do not disturb\" sign was left hanging on the door."
+ ],
+ "4f9c05f3d6df": [
+  "The blocks were designed in a style typical of Eastern bloc countries (Eastern bloc / Soviet-bloc style housing design)."
+ ],
+ "fee7140d3cfa": [
+  "The institutions are universities: Newcastle University and Northumbria University."
+ ],
+ "728170aa8485": [
+  "The activities are: muggers, arsonists, draft evaders, campaign hecklers, campus militants, anti-war demonstrators, juvenile delinquents and political assassins (all eight items listed)."
+ ],
+ "a046c012f18d": [
+  "Euglenophytes are common flagellated protists (flagellated; \"common\" is part of the model answer)."
+ ],
+ "fe0490cbb867": [
+  "Goldbach's conjecture had been verified for all numbers up to n = 2 · 10^17 (200 quadrillion)."
+ ],
+ "17452048fc43": [
+  "The statues are on the top row of windows (of the tower)."
+ ],
+ "bbe8a5c76869": [
+  "The Cast Courts are in the southeast of the garden (the site of the \"Brompton Boilers\")."
+ ],
+ "9b4d87c38739": [
+  "Names the Tang and Song dynasties as inspirations.",
+  "Names the Khitan Liao and Jurchen Jin dynasties as inspirations."
+ ],
+ "110f1aa8b0b5": [
+  "The delay was caused by financial strain, from the cost of buying up patents and hiring the engineers needed to build the AC motor."
+ ],
+ "79872a70b62a": [
+  "C4 plants exhibit chloroplast dimorphism: they have two distinct types of chloroplasts (e.g., in mesophyll and bundle sheath cells)."
+ ],
+ "dd4e02c33b69": [
+  "The 2011 Special Reports were issued because governments requested them."
+ ],
+ "d255b292a42e": [
+  "Jewish people made up about 30% of Warsaw's population (some 30% of the city)."
+ ],
+ "6cbf31c3a89e": [
+  "The molecules are called pathogen-associated molecular patterns (PAMPs)."
+ ],
+ "dfea2cfd8561": [
+  "The leader is Batu (Batu Khan), Genghis Khan's grandson."
+ ],
+ "d6afba8179e7": [
+  "Matter has extended structure (it is not a point particle; objects have spatial extent/parts).",
+  "Forces acting on one part of an object might affect other parts of the object."
+ ],
+ "937217d9325f": [
+  "Edison said Tesla didn't understand their (American) humor, i.e. \"you don't understand our American humor\"."
+ ],
+ "5698dcd6c1d4": [
+  "Edison offered Tesla a raise of US$10 a week (as the alternate payment)."
+ ],
+ "cd08aa736e55": [
+  "Downtown Fresno thrived between the 1880s and World War II (roughly the 1880s to the 1940s)."
+ ],
+ "40e59566da4d": [
+  "It is expressed as the total number of state transitions (steps) the machine makes before it halts and outputs the answer."
+ ],
+ "e9359c72fd6c": [
+  "Civil disobedience is mainly performed by private citizens (ordinary individual citizens, not government officials)."
+ ],
+ "614bf13f63ca": [
+  "He was actively building and developing between 1835 and 1842."
+ ],
+ "41bb9c42fef2": [
+  "States that around 200–300 receptors (T cell receptors) must be bound to MHC:antigen complexes to activate the helper T cell."
+ ],
+ "3fd18f408415": [
+  "Newton had 45 touchdowns in 2015."
+ ],
+ "a6e0725ad977": [
+  "The missing word is \"principal role\" (committees' principal role is taking evidence from witnesses)."
+ ],
+ "58be1c669123": [
+  "The answer is the usual academic subjects (i.e., ordinary academic/secular subjects taught alongside religious education)."
+ ],
+ "6bcb9ff49e26": [
+  "Jamboree Business Parks belongs to the West Irvine business center."
+ ],
+ "ba0678ae3532": [
+  "Votes from his stronghold arrived later (the late arrival of votes from his stronghold)."
+ ],
+ "bc590f7377fc": [
+  "The British plan was to blockade French ports.",
+  "The British sent out their fleet in February 1755."
+ ],
+ "42bb50765b61": [
+  "The IPCC Third Assessment Report was published in 2001."
+ ],
+ "c7d40bab8815": [
+  "Rigidity in matter is caused by the Pauli exclusion principle."
+ ],
+ "5bce5dea1b2c": [
+  "The Denver Broncos' 2015 regular season record was 12 wins and 4 losses (12–4)."
+ ],
+ "960f0c4b72b0": [
+  "The Huguenots originally landed at Bauffet's Point."
+ ],
+ "b00c5c4d8b86": [
+  "States that Tesla's experiments were high-voltage (not low-voltage)."
+ ],
+ "d6f6f15d1068": [
+  "The second timeline shows the most recent eon (on an expanded scale), which is too compressed to see on the first timeline."
+ ],
+ "6bbbdb68ee6e": [
+  "Aeolian sand with a number of dunes is found on the highest terrace."
+ ],
+ "22e35b8a867f": [
+  "The colony was called France Antarctique (Antarctic France)."
+ ],
+ "009178638feb": [
+  "The year is 2010."
+ ],
+ "fe6d1ffbbe03": [
+  "He wanted to gain the support of the British.",
+  "He wanted to regain authority over his own people."
+ ],
+ "680e8c106be9": [
+  "The first fort Marin built was Fort Presque Isle."
+ ],
+ "ff9bc704b03d": [
+  "The sculptor is Sir Francis Chantrey (Francis Leggatt Chantrey)."
+ ],
+ "490382ff705c": [
+  "The Holy Club's teachings emphasized plain, old Bible Christianity (a simple, original, Bible-based Christianity)."
+ ],
+ "18862df224f3": [
+  "The French learned of Braddock's plans well before he departed (the plans leaked to France in advance of his departure)."
+ ],
+ "c32432957e06": [
+  "The first shipment of minerals shipped from Base Titanium."
+ ],
+ "54c362111577": [
+  "The report was published by Science Magazine (Science)."
+ ],
+ "502a68a16a8d": [
+  "The answer is nonviolent civil disobedience (nonviolent protest)."
+ ],
+ "f280c30cfb19": [
+  "Names apartheid (as the example of major civil disobedience in South Africa)."
+ ],
+ "aafc186c8dc3": [
+  "The blue ribbons represent ABC News."
+ ],
+ "983cdb2b69e2": [
+  "General Electric (GE) took control of Edison's company."
+ ],
+ "2baafb438f7a": [
+  "Sultan Muhammad (of Khwarazm) was already dead by 1223, so Jochi could not have allied with him."
+ ],
+ "a3b7ece27e1c": [
+  "The goal is to render certain laws ineffective."
+ ],
+ "dde71b67996b": [
+  "The skin cells are called melanocytes."
+ ],
+ "9c721d070225": [
+  "Force is the equivalent of torque as position (angle) is the equivalent of angular momentum... i.e., the answer states that torque is to angular momentum as force is to linear momentum (force is the rate of change of linear momentum).",
+  "Optionally: angle is the rotational equivalent of position."
+ ],
+ "92a85a692c2e": [
+  "States that a result of civil rebellion is that it is destructive (destruction or damage)."
+ ],
+ "869483812a99": [
+  "The answer is about one-eighth (of the population/of France's population)."
+ ],
+ "3d9894f7014e": [
+  "Manning was 13 years and 48 days older than Newton (13 years, 48 days)."
+ ],
+ "dd72b62f370c": [
+  "The IPCC said the date was mistaken (the date given was wrong)."
+ ],
+ "4ecf26ec5d57": [
+  "The target of the civil disobedience was Creon (king of Thebes)."
+ ],
+ "0acd605a135b": [
+  "A damaged bulb A creates a gap (the gap is the cause)."
+ ],
+ "9ce8c3401795": [
+  "When bulb A burns out, B and C are no longer in a closed path (complete circuit) with the battery, so no current flows through them."
+ ],
+ "98536d8faffb": [
+  "Terminal 4 and the positive terminal are separated by the gap (so the voltage is measured across the gap)."
+ ],
+ "433edd3218ef": [
+  "In both circuits there is a closed path (complete loop) that contains both the bulb (the item cut off as \"a\" in the model answer) and a battery."
+ ],
+ "8b0691f58478": [
+  "You have found the burned out bulb when the measured voltage changes (e.g., it jumps or drops) as the lead moves to the next bulb terminal."
+ ],
+ "a4d9ff42b93f": [
+  "There must be a closed (complete) path/circuit that contains both the bulb and a battery (power source)."
+ ],
+ "88efe352a365": [
+  "Voltage between two terminals is the difference in their electrical states (e.g., electrical potential/charge)."
+ ],
+ "ba1df07bfbf6": [
+  "Terminals 4, 5 and 6 are not connected to the negative battery terminal."
+ ],
+ "029ae9313b86": [
+  "Terminal 4 and the positive terminal are connected (directly connected, so there is no potential difference between them)."
+ ],
+ "1233c5ab6481": [
+  "Bulbs A and C are each still in a closed (complete) path/circuit with the battery."
+ ],
+ "bc54272693e5": [
+  "The terminals are connected (there is a direct connection/conducting path between them, with no potential difference across them)."
+ ],
+ "6752a193a8ca": [
+  "Terminal 5 and the positive terminal are connected (directly, so there is no potential difference between them)."
+ ],
+ "f3bddcdfbf74": [
+  "Bulb C was no longer in a closed (complete) path/circuit with the battery, so no current flowed through it."
+ ],
+ "7fed5d77c6bd": [
+  "Terminals 1 and 2 are connected (directly, so they are at the same potential)."
+ ],
+ "6800f7560772": [
+  "The terminals are not connected (there is no direct connection between the bulb terminal and the battery terminal)."
+ ],
+ "6db221421e8b": [
+  "Bulb A was still in the same closed (complete) path/circuit with the battery, so current could flow through it."
+ ],
+ "bf63b5ca917c": [
+  "The battery is connected in a path (loop) that contains no bulb, so the current bypasses any bulb."
+ ],
+ "5ec6a69141e7": [
+  "A switch affects a bulb only when the switch and the bulb are in the same path (the same branch/loop of the circuit)."
+ ],
+ "1108083927fb": [
+  "Terminals 1, 2 and 3 are connected (directly, e.g. by wire) to the negative battery terminal, so they are in the same state."
+ ],
+ "5921f49f062c": [
+  "A burned out bulb affects another bulb when the two bulbs are in the same path (the same series path/circuit branch)."
+ ],
+ "1ba0045bb027": [
+  "A and C are in the same closed path."
+ ],
+ "61baef02d374": [
+  "Both a damaged bulb and an open switch create a gap (break) in the circuit.",
+  "Both cause bulbs to go out."
+ ],
+ "e961b3717eb8": [
+  "Measuring voltage shows the place where the electrical state (voltage) changes, and that place is where the burned-out (damaged) bulb is."
+ ],
+ "fd52ea711d5c": [
+  "Bulb A is in a separate path from bulbs B and C, so B and C don't affect A.",
+  "Bulbs B and C are in the same path, so they affect each other (but A doesn't affect them)."
+ ],
+ "77c34ca9473f": [
+  "The red X means the battery is damaged."
+ ],
+ "c490c410a746": [
+  "Bulb A is still in a closed (complete) path/circuit with the battery, so current can flow through it."
+ ],
+ "8fd99583ed45": [
+  "There is still a closed path (complete circuit) containing Switch Z, Switch X, Bulbs A and C, and the battery."
+ ],
+ "5b3277b21002": [
+  "The battery in circuit 2 is not in a closed path (not part of a complete/closed loop), so no current flows through it as a short."
+ ],
+ "fd9596469928": [
+  "A battery uses a chemical reaction to maintain different electrical states (a potential difference) at its terminals."
+ ],
+ "c6331237151d": [
+  "When C burns out, A and B are still in a closed (complete) path with the battery, so current still flows through them."
+ ],
+ "34a984c110f3": [
+  "Terminal 1 and the positive terminal are separated by the gap (so the voltage across the gap is read)."
+ ],
+ "9e7918e4b99b": [
+  "Terminal 6 and the positive terminal are connected (directly, so there is no voltage difference between them)."
+ ],
+ "c8e34cacf98c": [
+  "Terminal 2 and the positive terminal are separated by the gap (so the voltage across them is read as 1.5)."
+ ],
+ "a31efb604554": [
+  "A switch affects a bulb if the switch and the bulb are in the same path (the same circuit path)."
+ ],
+ "ca92faccccea": [
+  "Circuit 4 has no closed paths (no closed loop/path for current to flow through)."
+ ],
+ "98b00a43bff2": [
+  "The bulb is damaged (faulty/broken/burnt out)."
+ ],
+ "c4e5167f3c5c": [
+  "An open switch creates a gap (break) in the circuit."
+ ],
+ "9b5f2b776894": [
+  "Voltage is the difference in electrical state (electric potential) between two terminals (two points)."
+ ],
+ "631b746817b2": [
+  "States two advantages of Industry 4.0. Accepted: (a) superior/higher quality products made with minimal human intervention, in less time, using smart machines and advanced technologies; (b) efficient manufacturing in time and cost per piece, with less wasted raw material."
+ ],
+ "698383f59f65": [
+  "The statement is FALSE.",
+  "Justification: the ISA is an abstraction provided by the CPU to the OS; instructions (and registers) map to functionality while how that functionality is implemented is hidden from the OS, and the OS uses the ISA instructions and registers."
+ ],
+ "341f21de8d48": [
+  "Vapor pressure deficit is the difference between the amount of moisture currently in the air and the amount of moisture the air could hold when saturated (its maximum capacity)."
+ ],
+ "6b343a0a9e3c": [
+  "States that the statement is FALSE.",
+  "Justifies: if the lock is available (free), a spinlock can be acquired immediately without spinning, so spinning is not needed on every acquire attempt."
+ ],
+ "4481db651ccc": [
+  "SWOT stands for Strengths, Weaknesses, Opportunities, Threats (all four words, in that order)."
+ ],
+ "5bb17da8b0e4": [
+  "States one limitation of wireframe modeling, e.g. the representation is ambiguous: one wireframe model can represent different solid objects (or it becomes messy/confusing)."
+ ],
+ "5a36c55a579a": [
+  "Names two defluoridation techniques, any two of: Nalgonda process (precipitation with alum and lime); adsorption on activated alumina or bone char; metal powdered anion exchange resin."
+ ],
+ "b5def50d4269": [
+  "Alkalinity drops because OH- ions form more bonds with molecules in the sample (are consumed), so H+ concentration increases and the pH is lowered."
+ ],
+ "2cf8c1de2df1": [
+  "The region of rejection is the range of values (of the test statistic) that lead to rejection of the null hypothesis."
+ ],
+ "17aebaa05fb4": [
+  "Assumes a single stage (single-valued stage-discharge relationship) for the channel reach.",
+  "Storage is a function of inflow and outflow discharge only, and can be calculated using the continuity equation.",
+  "K and x (the model answer writes \"n\") remain constant until the slope of the channel changes.",
+  "K depends on the time of travel of the flood wave through the channel reach."
+ ],
+ "c5b3192ac6f6": [
+  "States that the maximum average annual precipitation (the mean of the annual maximum precipitation series) influences the PMP estimate.",
+  "States that the standard deviation of the annual maximum precipitation series influences the PMP estimate."
+ ],
+ "1e5b08000732": [
+  "Names two distinct privileged actions from this list: writing to CR3 (changes the page directory pointer), writing to EFLAGS (changes execution status, such as the zero bit or interrupt enable/disable), writing to IDTR (changes the location of the IDT), or accessing a virtual address in the kernel virtual address range.",
+  "Explains each of the two actions by saying what it would change or affect, as in the list entries."
+ ],
+ "d2c0201f3330": [
+  "Names two advantages of separating declaration from definition, such as: the code is clearer and easier for the reader to understand.",
+  "The second advantage is any one of: easier changing, debugging, and overriding of functions; enhanced modularity; or separation of abstraction (interface) from implementation."
+ ],
+ "ea52977d7dda": [
+  "When the task requires learning more complex or deeper (critical) features, so more hidden layers are needed to extract and learn the features properly and efficiently.",
+  "Optionally: Examples are multiclass classification and the XOR function."
+ ],
+ "8ddfddc99f8e": [
+  "In a flat region there is no change in any direction; on an edge there is no change along the edge direction; at a corner there is significant change in all directions.",
+  "Optionally: The detector's response depends on direction (it is not affine/direction independent)."
+ ],
+ "031bcc09083c": [
+  "The statement is TRUE.",
+  "Justification: the OS can use system calls (and other events) as opportunities to schedule another READY process on the CPU, so scheduling doesn't depend on the timer interrupt."
+ ],
+ "dd32cb6114cd": [
+  "Wind speed is a factor affecting evaporation.",
+  "Temperature (of water and air) is a factor affecting evaporation.",
+  "Vapour pressure is a factor affecting evaporation.",
+  "Atmospheric pressure is a factor affecting evaporation.",
+  "Heat storage by the water body and water quality are factors affecting evaporation."
+ ],
+ "460c6b33cbfe": [
+  "Gives two valid uses of lasers, such as cutting and welding, medical surgery, optical fibre communication, or laser printing."
+ ],
+ "14cc0e0630a9": [
+  "States two limitations of abrasive jet machining (AJM), any two of: low material removal rate (MRR), limited nozzle life (nozzle wear), high cost."
+ ],
+ "33ecdf2f50a2": [
+  "Detect (identify) the distribution first.",
+  "Analyse the distribution.",
+  "Fit the model.",
+  "Check the goodness of fit of the model with a chi-square test.",
+  "Analyse the results.",
+  "The steps are done in this order: detect, analyse, fit, check goodness of fit, analyse results."
+ ],
+ "73da5a41f1d9": [
+  "Consensus is one of the three principles.",
+  "Industrial wide applicability is one of the three principles.",
+  "Voluntary nature is one of the three principles."
+ ],
+ "66da3f59d7c5": [
+  "The Spanish for \"the library\" is \"la biblioteca\" (with the feminine article \"la\")."
+ ],
+ "d9527b526978": [
+  "The statement is TRUE.",
+  "Justification: the user process has no control over which process the scheduler picks next (scheduling is done by the kernel/scheduler, not by user processes)."
+ ],
+ "a90bfe77d886": [
+  "It means \"thank you\"."
+ ],
+ "c48d66bd5734": [
+  "The German translation is \"Ich wohne seit drei Jahren in Berlin.\" It uses present tense (wohne, or equivalently lebe) with \"seit drei Jahren\" and \"in Berlin\"."
+ ],
+ "aafc3a46b337": [
+  "Bligh's creep theory makes no distinction between horizontal and vertical creep lengths (it treats them equally)."
+ ],
+ "1094633855ae": [
+  "It means \"all other things being equal\" (other things held constant / all else equal)."
+ ],
+ "b7576717583b": [
+  "The plural of \"das Buch\" is \"die Bücher\" (Bücher, with umlaut and -er ending)."
+ ],
+ "6f4a92b9dac8": [
+  "The first-person singular preterite of \"tener\" is \"tuve\"."
+ ],
+ "508ea93303f8": [
+  "The present-tense form of être for \"nous\" is \"nous sommes\" (\"sommes\")."
+ ],
+ "b618375eba1d": [
+  "It means it is raining very heavily (a downpour), e.g. \"it's raining cats and dogs\"."
+ ],
+ "b605e60244d7": [
+  "The first emperor of Rome was Augustus (also known as Octavian / Caesar Augustus)."
+ ],
+ "51d3ffa0dc8c": [
+  "The river is the Tigris."
+ ],
+ "3cb007bf9f4a": [
+  "The Berlin Wall fell in 1989."
+ ],
+ "d2b4bfaeda70": [
+  "Mount Everest is about 8,800 m above sea level (8,849 m exactly)."
+ ],
+ "3df8a3b6ab45": [
+  "The capital of Myanmar is Naypyidaw (also spelled Nay Pyi Taw or Naypyitaw)."
+ ],
+ "37a18df03553": [
+  "The chemical formula of sulfuric acid is H2SO4 (H₂SO₄)."
+ ],
+ "4e425fb7c360": [
+  "The Bastille was stormed on 14 July 1789."
+ ],
+ "ead01664c8a3": [
+  "The speed of light in a vacuum is 3.00 × 10⁸ m/s (equivalently 300,000,000 m/s)."
+ ],
+ "542a388354dd": [
+  "The element is tungsten."
+ ],
+ "bde7fa2e79cd": [
+  "The boiling point of water at sea level is 212 °F (212 degrees Fahrenheit)."
+ ],
+ "96a2a15680e5": [
+  "Calls the list method reverse on xs: xs.reverse()"
+ ],
+ "41cc1f94a2cc": [
+  "The derivative is f′(x) = eˣ(x² + 2x), equivalent to x²eˣ + 2xeˣ (equivalently x·eˣ·(x + 2))."
+ ],
+ "ffeac285aea8": [
+  "Price elasticity of demand = percentage change in quantity demanded divided by percentage change in price."
+ ],
+ "6644bcb1d131": [
+  "The author is Gabriel García Márquez."
+ ],
+ "11b8a7ef9d93": [
+  "A major has three sharps.",
+  "Optionally: The sharps are F♯, C♯ and G♯."
+ ],
+ "6df5911feaa4": [
+  "x equals 2/3 (equivalently 0.666… repeating)."
+ ],
+ "bb07c78f98c0": [
+  "The three primary colours of light are red, green and blue (in any order)."
+ ],
+ "d2ac6a10664c": [
+  "The answer is 36."
+ ],
+ "4b0b1bc5ab31": [
+  "The painter is Georges Seurat."
+ ],
+ "95644f43a425": [
+  "A do ... while block executes at least once (the condition is checked after the body), unlike a while loop, which may execute zero times."
+ ],
+ "17efe7a28e2b": [
+  "A binary tree is a tree in which each node has at most (a maximum of) two children."
+ ],
+ "73fb158fb7c2": [
+  "The four inner planets from the Sun, in that order, are Mercury, then Venus, then Earth, then Mars."
+ ],
+ "9a3c42558145": [
+  "One way is to specify the length in the array declaration (explicitly giving the size).",
+  "The other way is to use an initializer list (the length is determined by the number of initializers)."
+ ],
+ "d150bef7d9a7": [
+  "Pop elements off the stack and store them on another (auxiliary) stack until the target element is found.",
+  "Then push all the elements back from the auxiliary stack onto the original stack."
+ ],
+ "a7b4e0f292d5": [
+  "Linked lists can be of variable length (they can grow or shrink dynamically, unlike fixed-size arrays)."
+ ],
+ "e8a808b09f89": [
+  "Both involve repetition.",
+  "Both have termination tests.",
+  "Both can occur infinitely (infinite loop / infinite recursion)."
+ ],
+ "b6157f781183": [
+  "The base case is when the array (sub-array) to be sorted has size 1 (or 2, as the model answer allows)."
+ ],
+ "916afd135778": [
+  "A pointer is a variable that holds the memory address of another variable."
+ ],
+ "6cee01d06770": [
+  "The compiler provides a default constructor when no constructor is defined/provided for the class.",
+  "If the class defines any constructor, the compiler does not create a default constructor."
+ ],
+ "a718b8af3deb": [
+  "Linked lists are passed to a function by reference."
+ ],
+ "b8ad6539c45e": [
+  "It is a binary tree (each node has at most two children).",
+  "For every node, the left child is smaller than the parent, and the parent is smaller than the right child (ordering property)."
+ ],
+ "05d98e95d4a7": [
+  "Inorder traversal visits the left subtree, then the root, then the right subtree, in that order."
+ ],
+ "fe66d9b81191": [
+  "Arrays are passed to functions by reference."
+ ],
+ "bdfde01ca88f": [
+  "In a circular linked list the last element (node) points back to the head (first element) of the list, unlike a basic linked list, whose last element does not (it ends with null)."
+ ],
+ "e9317af5062a": [
+  "It returns the memory address of its operand."
+ ],
+ "c347c313ac2a": [
+  "A function signature includes the name of the function.",
+  "A function signature includes the types of the parameters."
+ ],
+ "a2892944fe9f": [
+  "Nonconstant pointer to constant data",
+  "Nonconstant pointer to nonconstant data",
+  "Constant pointer to constant data",
+  "Constant pointer to nonconstant data"
+ ],
+ "a0aba631c044": [
+  "A class can have an unlimited number of constructors (no fixed limit)."
+ ],
+ "b47758a197da": [
+  "Push (adds an element to the top of the stack).",
+  "Pop (removes the top element from the stack)."
+ ],
+ "c87a7fb1097e": [
+  "It takes the array elements one at a time, going from left to right, and inserts each one into its correct position among the already sorted elements to its left."
+ ],
+ "4171b4ef3b06": [
+  "A prototype program simulates the behaviour of portions of the desired software product."
+ ],
+ "c53b94569f46": [
+  "A function prototype (declaration) consists of the function signature: the function's name, return type, and parameter types (no body).",
+  "A function definition includes the actual body (implementation) of the function."
+ ],
+ "30422459db94": [
+  "Variables can be declared anywhere in a program.",
+  "They can be declared inside a function (local variables) or outside the functions (global variables)."
+ ],
+ "bf04795abe4b": [
+  "Global variables have file scope (they are visible throughout the file in which they are declared)."
+ ],
+ "d297622a0135": [
+  "It requires extra space (memory) to store the back (previous) pointers in each node."
+ ],
+ "11386b63faae": [
+  "The number of comparisons equals the height of the tree (equivalently, about log of the number of elements in the tree)."
+ ],
+ "be6a1e7a3f3b": [
+  "A header file stores a class interface, i.e. the class declaration with its data members and member function prototypes."
+ ],
+ "13aca87bcb93": [
+  "Use a circular array (a circular buffer).",
+  "The front of the queue is toward the beginning of the array and the rear toward the end, and the rear pointer wraps around."
+ ],
+ "edc0b9edd4fe": [
+  "Keep the top of the stack at the end of the array, so push and pop add or remove elements at the right side (end) of the array."
+ ],
+ "9ca7fea74bc7": [
+  "It is a walk around the tree starting at the root.",
+  "Each node is seen three times: from the left, from below, and from the right."
+ ],
+ "5c83867053d1": [
+  "Abstraction is an advantage of object-oriented programming.",
+  "Reusability (of code) is an advantage of object-oriented programming."
+ ],
+ "f04694f17fa8": [
+  "A class definition typically includes data members (attributes).",
+  "A class definition typically includes member functions (methods)."
+ ],
+ "b4cbd8a96cbc": [
+  "The recursion step is defined incorrectly (so it never reaches the base case).",
+  "The base case is missing (not included)."
+ ],
+ "60b296c35d2e": [
+  "The compiler copies the function's code into every place where the function is called (inlines the body at each call site)."
+ ],
+ "71d34cc2abed": [
+  "A char [] automatically gets a null character (null 0, '\\0') added at the end of the string."
+ ],
+ "ee999ff42069": [
+  "Initialize a pointer to point to the first element of the array.",
+  "Then increment the pointer by the index of the array element (offset) to address that element."
+ ],
+ "e11515bead4d": [
+  "A static array is initialized only once (not on every function call), unlike a non-static array."
+ ],
+ "b29f33867da9": [
+  "Implement the algorithm (write and run it as a program).",
+  "Measure its physical (actual, wall-clock) running time."
+ ],
+ "572139817819": [
+  "Insertion and deletion operations can all be performed in constant time (O(1)), including those at a position before a given location in the list or at the end of the list."
+ ],
+ "aeb42f94a54c": [
+  "Divide the problem into smaller subproblems.",
+  "Solve the subproblems recursively.",
+  "Combine the subproblem solutions into a solution for the original problem."
+ ],
+ "b01d93cae2b6": [
+  "All the dimensions except the first one must be specified (the first dimension may be left out)."
+ ],
+ "1d944d7a5528": [
+  "The top of the stack is the head (beginning) of the linked list.",
+  "Push and pop add and remove elements at the beginning (head) of the list."
+ ],
+ "733ebde19b7f": [
+  "Overloaded functions are differentiated by their function signature (e.g., parameter types/number).",
+  "On a call, the compiler selects the overload whose signature is closest to (best matches) the call."
+ ],
+ "31206a624db6": [
+  "Enqueue is done at the end of the linked list, with the rear of the queue pointing to the tail.",
+  "Dequeue is done at the beginning of the linked list, with the front of the queue pointing to the head."
+ ],
+ "90857bbae11e": [
+  "The coding stage (phase 5) is influenced by the testing stage.",
+  "The solution refinement stage (phase 7) is influenced by the testing stage."
+ ],
+ "ba9e3b42cad7": [
+  "It repeatedly selects the minimum element from the remaining unsorted part of the array and places it at the next position (first, then second, and so on), growing the sorted part from the front."
+ ],
+ "e1525da37d72": [
+  "A stack is a data structure that stores elements.",
+  "The last item added is the first to be removed (last-in-first-out, LIFO)."
+ ],
+ "1dcb7b05901a": [
+  "A queue is a data structure that stores elements in first in, first out (FIFO) order.",
+  "Its main operations are enqueue (add) and dequeue (remove)."
+ ],
+ "3e28b0d350df": [
+  "A function signature is the function's name together with its list of parameters, including their types."
+ ],
+ "b3fc081ae01f": [
+  "The best-case number of operations for insertion sort is N (linear), where N is the length of the array.",
+  "The best case occurs when the array is already sorted."
+ ],
+ "17a215c70efd": [
+  "C++ programs begin executing at the main function (main())."
+ ],
+ "50d28f669921": [
+  "Array elements can be accessed directly (random access by index), whereas linked lists require iterative traversal."
+ ],
+ "cb468a71466c": [
+  "A tree is a collection of nodes with one special node called the root.",
+  "The remaining nodes are partitioned into one or more (zero or more) disjoint sets, each of which is itself a tree (recursive definition)."
+ ],
+ "d9381f323695": [
+  "Objects are initialized by using constructors."
+ ],
+ "23cd0b42b619": [
+  "The meter table collects flow statistics / holds a meter entry per flow, which the controller uses for network management such as QoS (e.g. rate-limiting).",
+  "The flow pipeline consists of flow tables holding rules (match fields and actions) for packet forwarding, i.e. it implements the routing/forwarding logic in the switch."
+ ],
+ "03c6588a64bd": [
+  "The control plane decides how packets/data are routed (manages the network graph, defines routes, updates switches' flow tables) and/or handles unprocessed packets coming in from the data plane; it is logically centralized.",
+  "The data plane is responsible for packet forwarding: switches just execute actions according to their flow tables set by the control plane.",
+  "Names two tasks of the SDN controller, e.g. configuring forwarding tables, injecting packets, handling switch events (packet-in), collecting/monitoring traffic statistics, discovering topology, inventorying devices and their capabilities, interfacing with control applications via the northbound interface, implementing the southbound interface, or implementing the control plane."
+ ],
+ "395a01d560f2": [
+  "Chooses binary encoding (plain binary, one bit per baud / NRZ-style), not a self-clocking encoding such as Manchester.",
+  "Reason 1: binary encoding is the most bandwidth-efficient (a full bit per baud instead of 0.5), which matters because the network is congested.",
+  "Reason 2: with perfect clocks there is no clock drift, so self-clocking / clock recovery is not needed (simple and cheap is also acceptable as a reason)."
+ ],
+ "6a07f3c2b69d": [
+  "States at least 4 valid differences between the UDP and TCP headers, from: UDP header is shorter (8 bytes) than TCP (20-60 bytes); UDP header is fixed length while TCP is variable length; TCP has fields UDP lacks (sequence number, acknowledgment number, reserved, flags/control bits, advertised window, urgent pointer, options + padding); UDP has a packet length field (data + header) while TCP has a header length/data offset field instead; source port is optional in UDP but necessary in TCP."
+ ],
+ "18c905a75736": [
+  "A station's position on the bus gives it an advantage or disadvantage (unfairness) when reserving transmission rights/slots."
+ ],
+ "f7cbbb82f076": [
+  "States at least 4 valid IPv6 objectives from this list: support billions of end-systems (larger address space); reduce routing tables; simplify protocol processing (simplified header); increase security; support real-time traffic (quality of service, flow label, traffic class); provide multicasting; support mobility (roaming); be open to future change (extension headers); coexist with existing protocols."
+ ],
+ "6f07d253d32f": [
+  "Unconfirmed connectionless service: no acknowledgment, data loss is possible, no flow control, no connect or disconnect.",
+  "Confirmed connectionless service: with acknowledgments, so no data loss (timeout and retransmit), but duplicates and sequence errors are possible; no flow control, no connect or disconnect.",
+  "Connection-oriented service: no data loss, no duplication and no sequencing errors; uses a 3-phase communication (connect, data transfer, disconnect) with flow control."
+ ],
+ "35a2233859d1": [
+  "DHCP is a network management protocol for IP networks in which a DHCP server dynamically assigns an IP address and other network configuration parameters to each device on the network.",
+  "It is used to simplify installation and configuration of end systems, allowing manual and automatic IP address assignment, and it may provide additional configuration information (DNS server, netmask, default router, etc.).",
+  "Optionally: DHCP has largely replaced RARP (and BOOTP)."
+ ],
+ "e33eaf7668cc": [
+  "Names and describes a first valid challenge of mobile routing compared to fixed/wired networks (e.g. adaptation to dynamic topology, security, medium access control, QoS, scalability, heterogeneity, dependability, or power consumption), with a correct description.",
+  "Names and describes a second, different valid challenge from that same set, with a correct description."
+ ],
+ "e5b52188f62f": [
+  "Yes, it can cause problems: using current load as the metric leads to fluctuations/oscillations in the chosen path (when there is more than one path between end systems).",
+  "This can cause packet reordering at the receiver."
+ ],
+ "0c99e1ad7139": [
+  "Names replication as one of the two modes of control plane distribution, with a valid downside (e.g. scalability issues, more resources/cost, standby node wasted with no load distribution, or hard/complex data consistency between replicas).",
+  "Names partitioning as the other mode of control plane distribution, with a valid downside (e.g. issues similar to P2P networks, need for knowledge of the neighborhood, coordination and consistency problems, or lower availability)."
+ ],
+ "8fa9cb48dfa0": [
+  "Recommends a sensible MAC procedure from: Token Ring, p-persistent CSMA, non-persistent CSMA, CSMA/CD, or TDMA with reservation.",
+  "Gives two reasons (advantages) for the choice, relating to properties such as scalability, waiting time, extendability, cost effectiveness, hardware requirements, throughput, overhead, complexity or prioritization, and fitting the chosen procedure.",
+  "Gives one potential weakness (drawback) of the recommended procedure, consistent with the choice."
+ ],
+ "961adec46ede": [
+  "Connectionless service is the better choice.",
+  "Reason: you communicate with many different partners (websites), each only for a short time, so setting up and tearing down a connection for each would cause a lot of overhead relative to the very short data transfers."
+ ],
+ "4752569703de": [
+  "The order is: Tanken, then Einkauf im Shop, then Bezahlen, then Toilettenbesuch, then Fragen beantworten, then Bon fotografieren, in that order.",
+  "The questions are answered only after the toilet visit (not before, and the receipt is not photographed too early)."
+ ],
+ "bfc7995028ef": [
+  "Names two benefits of SDN over traditional networking, e.g. reduced switch complexity (switches just follow flow tables, no local routing decisions), faster convergence to a global optimum through centralized routing with a global view, better integration of application and network, or increased flexibility (routing logic updatable on the fly, programmable network API, high-level programming languages). Any two of these, each with brief reasoning.",
+  "Names two drawbacks of SDN, e.g. high complexity of the control servers, which make all routing decisions and can become a bottleneck; centralized routing dependence, where adding control servers for availability causes synchronization and consistency issues (CAP problem); costs and challenges of adopting the technology (switching, training personnel); or security concerns such as the lack of hardware security. Any two of these, each with brief reasoning."
+ ],
+ "d4d5b55ef2aa": [
+  "Extension headers extend the fixed IPv6 header with additional, optional network-layer information.",
+  "If present, they are located between the fixed (main) header and the payload (upper-layer/transport-layer header).",
+  "Main advantage (either one suffices): new options can be appended without changing the header, or packets with extension headers are typically processed faster/simpler by intermediate devices because most options are ignored (except Hop-by-Hop), unlike IPv4 where all routers process the options."
+ ],
+ "27e90abe1d50": [
+  "The two phases are slow start and congestion avoidance.",
+  "In slow start (cwnd < ss_thresh), cwnd increases by one per acknowledged segment, giving exponential growth (doubling each RTT), until a loss occurs or ss_thresh is reached (then congestion avoidance begins).",
+  "In congestion avoidance (cwnd >= ss_thresh), cwnd grows more slowly, typically linearly (e.g. +1 after all sent segments are acknowledged), until a packet is lost.",
+  "On packet loss/congestion (in both phases), ss_thresh is set to cwnd / 2 and cwnd is reset to 1."
+ ],
+ "0280a84f93a8": [
+  "The property: there is a single unique path between every pair of nodes in a spanning tree (equivalently, it is loop-free yet contains all nodes), so no unnecessary duplicates are sent when forwarding packets along it.",
+  "Modification: add multicast group membership information to the link state packets, so that every node learns the full topology and the group memberships.",
+  "Once the full topology and group information have been distributed, each node constructs the multicast spanning tree locally (e.g. with Prim or Kruskal)."
+ ],
+ "21c3d97e23d7": [
+  "Hygienic defects that the station can clearly influence through regular checks of the toilets make a sanitary area not clean (German: hygienische Mängel, auf deren Beseitigung die Station durch regelmäßige Kontrolle Einfluss hat).",
+  "Missing consumables (e.g. missing supplies such as soap or paper) make it not clean.",
+  "An overfilled trash can makes it not clean.",
+  "A dirty floor or dirty wall makes it not clean.",
+  "Dirt on the toilets or washbasins that does not look \"fresh\" makes it not clean."
+ ],
+ "996b409c6ad9": [
+  "Der Jobber gibt sich dem Personal gegenüber zu erkennen.",
+  "Der Jobber zeigt das entsprechende Informationsschreiben in der App vor.",
+  "Der Jobber notiert, zu welchem Zeitpunkt des Jobs er enttarnt wurde.",
+  "Der Job wird mit Erlaubnis der Mitarbeiter bis zum Ende durchgeführt.",
+  "Optionally: Zentrale Frage ist, ob ein neutrales, unvoreingenommenes Verkaufsgespräch stattgefunden hat."
+ ],
+ "ef3024a8cc5a": [
+  "Man soll auf menschliche Aspekte achten, z.B. Begrüßung, Verabschiedung, Höflichkeit oder Fokus auf den Kunden.",
+  "Man soll auf verkäuferische Aspekte achten, z.B. die Nachfrage nach Upselling (Zusatzangebot) oder nach einer Kundenkarte."
+ ],
+ "feaa14dc638e": [
+  "Zu kaufen sind eine beliebige Menge Kraftstoff (Tanken) und ein beliebiger Artikel im Shop.",
+  "Für beide Käufe zusammen steht ein Budget von 16,50 € zur Verfügung, das in der Belohnung inbegriffen ist (der Auftraggeber/die Belohnung bezahlt bis zu diesem Budget).",
+  "Über das Budget hinausgehende Kosten muss der Jobber selbst tragen (es darf über das Budget hinaus eingekauft werden)."
+ ],
+ "d349dd08b91c": [
+  "There is no time restriction for the check: it can be done at any time of day or on any weekday.",
+  "The only condition is that the shop must be open, because assessing the product presentation is part of the job."
+ ],
+ "0434bbb0e57b": [
+  "Als Bezieher von Arbeitslosengeld sind Sie gegen Unfall versichert, während Sie einer besonderen Aufforderung nachkommen, eine Agentur für Arbeit oder andere Stelle aufzusuchen (z. B. ärztliche Untersuchung, Vorstellung beim Arbeitgeber, Eingliederungsmaßnahme).",
+  "Nach einem Unfall müssen Sie diesen sofort Ihrer Agentur für Arbeit anzeigen."
+ ],
+ "f181c435b85d": [
+  "Take a photo of the sanitary facilities from the outside.",
+  "The photo must show whether a notice sign about the closed toilets hangs on the door.",
+  "Answer the question on accessibility and functionality with this state (that the toilets are closed/blocked)."
+ ],
+ "e82be6536b2e": [
+  "Das Gesamterscheinungsbild umfasst die Sauberkeit des Shops (z.B. der Fußböden oder der Brötchenauslage).",
+  "Das Gesamterscheinungsbild umfasst die Ausstattung mit Waren (Regale vollständig bestückt; Kunde sieht Wertigkeit oder Nutzen in den Produkten).",
+  "Optionally: Der bautechnische Zustand des Shops soll nicht berücksichtigt werden."
+ ],
+ "93861c5d8457": [
+  "Während der Sperrzeit ruht der Anspruch, d. h. Arbeitslosengeld wird nicht gezahlt.",
+  "Die Anspruchsdauer vermindert sich um die Tage der Sperrzeit.",
+  "Optionally: Bei einer Sperrzeit von insgesamt 21 Wochen entfällt der Anspruch auf Arbeitslosengeld komplett."
+ ],
+ "d69b44204902": [
+  "Sich möglichst frühzeitig nicht nur bei der Agentur für Arbeit, sondern auch beim Träger der gezahlten anderen Leistung (z. B. Rentenversicherungsträger) nach den Auswirkungen des Zusammentreffens mit dem Arbeitslosengeld erkundigen.",
+  "Grund: Das Arbeitslosengeld kann zum Entfallen der anderen Leistung führen (bzw. umgekehrt), und es sollen Doppelzahlungen verhindert werden."
+ ],
+ "4ebb1ea018bc": [
+  "Eine Beschäftigung bzw. selbstständige Tätigkeit (auch als mithelfende/r Familienangehörige/r) von weniger als 15 Stunden wöchentlich ist möglich, ohne den Anspruch auf Arbeitslosengeld zu verlieren (man gilt weiterhin als beschäftigungslos)."
+ ],
+ "8f07c89fbf3a": [
+  "Die Folge ist eine Sperrzeit.",
+  "Die Dauer der Sperrzeit bei unzureichenden Eigenbemühungen beträgt zwei Wochen.",
+  "Optionally: Quelle: Merkblatt 1 für Arbeitslose, S. 22 (Folge) und S. 55 (Dauer)."
+ ],
+ "1ba823e015fa": [
+  "The deadline is 20.03.2013.",
+  "Optionally: The Widerspruch must be filed in writing or recorded (zur Niederschrift) at the Agentur für Arbeit, within one month after the Bescheid was announced/made known."
+ ],
+ "9279af9d2c56": [
+  "Die konkreten Eigenbemühungen werden in der Eingliederungsvereinbarung festgelegt.",
+  "Four examples of activities, any of: schriftliche Bewerbungen auf eigene Initiative; Bewerbungs-/Vermittlungsvorschlägen nachkommen; Auswertung von Stellenanzeigen (Zeitungen, Fachzeitschriften, andere Medien); Vorsprachen bei Betrieben / Vorstellungsgespräche; Nutzung der Job-Börse / des Serviceportals der Arbeitsagentur; Arbeitsplatzsuche per Inserat; Besuch von Arbeitsmarktbörsen; Teilnahme an Maßnahmen zur Aktivierung und beruflichen Eingliederung / Fort- oder Weiterbildungen; Vorantreiben einer geplanten Selbstständigkeit.",
+  "Optionally: Source is Merkblatt 1 für Arbeitslose, S. 22."
+ ],
+ "088f76272c6c": [
+  "Nennt vier verschiedene Verhaltensweisen aus dieser Liste: Arbeitsaufgabe (eigene Kündigung, Aufhebungsvertrag oder vertragswidriges Verhalten, das Arbeitslosigkeit vorsätzlich oder grob fahrlässig herbeiführt); Arbeitsablehnung (angebotene Arbeit ablehnen, nicht antreten oder das Zustandekommen vereiteln); unzureichende Eigenbemühungen (nicht nachgewiesen); Ablehnung oder Abbruch einer Eingliederungsmaßnahme; Ablehnung oder Abbruch eines Integrationskurses oder einer berufsbezogenen Deutschsprachförderung; Meldeversäumnis; Nichterscheinen zu einer ärztlichen oder psychologischen Untersuchung; verspätete Arbeitssuchendmeldung."
+ ],
+ "5c002a90a869": [
+  "The rule is § 155 Abs. 1 SGB III.",
+  "Income from the employment is credited after deducting taxes, social insurance contributions and Werbungskosten (income-related expenses).",
+  "A Freibetrag (allowance) of 165 Euro is also deducted.",
+  "The credited income is applied in the calendar month in which the activity is carried out."
+ ],
+ "4d1d61c9c0cc": [
+  "Bei Arbeitsunfähigkeit wegen Krankheit muss man diese sofort der Agentur für Arbeit melden, mit einer ärztlichen Bescheinigung über die Arbeitsunfähigkeit und ihre voraussichtliche Dauer.",
+  "Wenn man wieder arbeitsfähig ist, muss man dies ebenfalls sofort der Agentur für Arbeit mitteilen."
+ ],
+ "61a1739377c8": [
+  "In den ersten drei Monaten der Arbeitslosigkeit darf man die Beschäftigung ablehnen, wenn das erzielbare Arbeitsentgelt um mehr als 20 Prozent unter dem der Bemessung des Arbeitslosengeldes zugrunde liegenden Arbeitsentgelt liegt.",
+  "In den folgenden drei Monaten (Monat 4 bis 6) darf man ablehnen, wenn die Minderung mehr als 30 Prozent dieses Arbeitsentgelts beträgt.",
+  "Ab dem siebten Monat der Arbeitslosigkeit darf man ablehnen, wenn das erzielbare Nettoeinkommen unter Berücksichtigung der mit der Beschäftigung zusammenhängenden Aufwendungen niedriger ist als das Arbeitslosengeld.",
+  "Optionally: Rechtsgrundlage ist § 140 Abs. 3 SGB III (personenbezogene Gründe; Entgelt erheblich niedriger als das der Bemessung des Arbeitslosengeldes zugrunde liegende)."
+ ],
+ "3d9b83c70ee0": [
+  "Das Bemessungsentgelt ist das durchschnittlich auf einen Tag entfallende beitragspflichtige Arbeitsentgelt aus dem letzten Jahr vor Eintritt der Arbeitslosigkeit, das bei Beendigung der Beschäftigung abgerechnet war."
+ ],
+ "9b38a7880adf": [
+  "Die eingereichten Papierunterlagen werden nach der Überführung in eine elektronische Form und einer Aufbewahrungszeit von 6 Wochen vernichtet.",
+  "Wer die Original-Unterlagen wieder benötigt, muss dies rechtzeitig schriftlich mitteilen."
+ ],
+ "405621ee6c85": [
+  "Elterngeld führt nicht zum Ruhen des Anspruchs auf Arbeitslosengeld.",
+  "Kindergeld führt nicht zum Ruhen des Anspruchs.",
+  "Wohngeld führt nicht zum Ruhen des Anspruchs.",
+  "Arbeitslosengeld II/Sozialgeld (unter Anrechnung des Arbeitslosengeldes gezahlt) führt nicht zum Ruhen des Anspruchs.",
+  "Bestimmte Renten führen nicht zum Ruhen: Rente wegen teilweiser Erwerbsminderung, Rente für Bergleute, Bergmannsrente und Hinterbliebenenrente.",
+  "Weiterbildungsfördermittel (Sozialleistung) führen nicht zum Ruhen des Anspruchs."
+ ],
+ "09af3f8b43f1": [
+  "Expand the drop (make the drop bigger, e.g. by adding more water to it).",
+  "Tilt the notebook (raise one end to make the slope steeper)."
+ ],
+ "f54f5d51cd7e": [
+  "Erreichbarkeit: Vorschlägen der Arbeitsagentur zur beruflichen Eingliederung zeit- und ortsnah Folge leisten, d. h. sicherstellen, dass die Agentur einen persönlich an jedem Werktag unter der benannten Anschrift per Briefpost erreichen kann.",
+  "Erwerbsfähigkeit: eine versicherungspflichtige, mindestens 15 Stunden wöchentlich umfassende Beschäftigung unter den auf dem Arbeitsmarkt allgemein üblichen Bedingungen ausüben können und dürfen.",
+  "Bereitschaft zur Teilnahme an Maßnahmen zur beruflichen Eingliederung in das Erwerbsleben (Eingliederungsmaßnahmen).",
+  "Bereitschaft, jede zumutbare Beschäftigung anzunehmen und aufzunehmen."
+ ],
+ "5758932d3162": [
+  "Die Beschäftigung ist unzumutbar, wenn die täglichen Pendelzeiten (Wohnung–Arbeitsstätte) im Vergleich zur Arbeitszeit unverhältnismäßig lang sind (§ 140 Abs. 4 SGB III).",
+  "Bei einer Arbeitszeit von mehr als sechs Stunden gelten im Regelfall Pendelzeiten von insgesamt mehr als zweieinhalb Stunden als unverhältnismäßig lang.",
+  "Bei einer Arbeitszeit von sechs Stunden oder weniger gelten im Regelfall Pendelzeiten von mehr als zwei Stunden als unverhältnismäßig lang."
+ ],
+ "9109fdb9dbe5": [
+  "Disagrees with Angie (the statement is wrong).",
+  "Says evaporation can occur at any temperature (not only at high temperatures or when heated)."
+ ],
+ "963bf5cbc2eb": [
+  "The temperature would not read the same: it would read higher (warmer).",
+  "The reason is that heat transfers from the student's hand/finger to the thermometer bulb, warming it."
+ ],
+ "792fbc7ad146": [
+  "The oil is less dense than the corn syrup (corn syrup is denser than oil)."
+ ],
+ "38e3280d72d7": [
+  "Water evaporated (dried out) from the sponge between the two weighings, so it lost mass."
+ ],
+ "e4518d45019b": [
+  "The ball-and-socket joint rotates.",
+  "The ball-and-socket joint moves in all directions (up-and-down, back-and-forth, and side-to-side)."
+ ],
+ "558c18815295": [
+  "Nennt vier verschiedene der folgenden wichtigen personenbezogenen Gründe (beliebige vier): geringe Leistungsfähigkeit (körperlich oder geistig); Zusammenziehen mit Ehegatte oder Lebenspartner; Zusammenziehen mit Partner in eheähnlicher Gemeinschaft; (Wieder-)Herstellung der Erziehungsgemeinschaft mit dem Partner zugunsten der gemeinsamen Kinder (Kindeswohl); untertarifliche Entlohnung bei nachgewiesener Tarifgebundenheit; Wechsel von unbefristeter in befristete Beschäftigung mit triftigem Grund (z. B. höhere Bezahlung, Chance auf Weiterbeschäftigung); erzielbares Entgelt erheblich niedriger als das Bemessungsentgelt des Arbeitslosengeldes; unverhältnismäßig lange tägliche Pendelzeiten im Vergleich zur Arbeitszeit; notwendiger Umzug, dem ein wichtiger Grund entgegensteht (z. B. familiäre Bindungen); gefährdete Erziehung eigener Kinder."
+ ],
+ "536011ac227d": [
+  "Sam's response was to slap (at) the mosquito that landed on his arm."
+ ],
+ "72d2755a0b9d": [
+  "The water froze (turned to ice) when the temperature dropped below 0 °C.",
+  "Water expands when it freezes, so the ice needed more space than the liquid and pushed against the bottle, cracking it."
+ ],
+ "35c73944b806": [
+  "No, John did not control the variables well.",
+  "He changed two variables at the same time (amount of water and amount of plant food), so he cannot know which one made the difference."
+ ],
+ "6c07854a65c1": [
+  "A rock is made up of many substances (a combination of minerals).",
+  "A mineral is a single substance (one earth material) that cannot be broken down further."
+ ],
+ "823b658fe93c": [
+  "The water in the bottle expands (takes up more volume) when it is heated, which pushes it up the straw."
+ ],
+ "72fdc2e03b29": [
+  "Cold water is denser than hot water.",
+  "The cold water vial sinks to the bottom of the room temperature water, while the hot water vial floats (stays on top)."
+ ],
+ "b0aa9b281738": [
+  "The soap breaks (reduces/weakens) the water's surface tension.",
+  "Because of this, the soapy water drop is flat (spreads out) instead of staying rounded."
+ ],
+ "cf99714f6402": [
+  "Muscles move the bones (movement of the skeleton)."
+ ],
+ "267bf1189c06": [
+  "The new solution (with the different spoon size) falls within the range of tolerance of brine shrimp eggs for hatching."
+ ],
+ "825cc6f72be4": [
+  "The hinge joint moves back and forth (bending and straightening in one direction/plane)."
+ ],
+ "a9f5e7690684": [
+  "The optimum condition lies within (is a part of) the organism's range of tolerance."
+ ],
+ "7f80515f166a": [
+  "The stimulus is the cup falling (seeing or hearing the cup fall)."
+ ],
+ "96d0034709b2": [
+  "In series, the two bulbs share one pathway (a single path from the D-cell), so they are dim.",
+  "In parallel, each bulb has its own direct path to the D-cell (energy source), so both shine brightly."
+ ],
+ "478545bc418f": [
+  "The answer is C: both evaporation and condensation are involved in causing rain.",
+  "Water evaporates to form vapor (evaporation turns liquid water into water vapor).",
+  "The vapor condenses to form raindrops (condensation turns the vapor into liquid drops that fall as rain)."
+ ],
+ "a87f852cf442": [
+  "She should move/put the unhatched eggs into a salt solution within the range of tolerance (a salt concentration where eggs did hatch), and see whether they hatch."
+ ],
+ "82c93790a988": [
+  "Sam's stimulus was the mosquito on his arm, which he felt or saw."
+ ],
+ "418d10d5d72a": [
+  "Earth materials are worn away (broken down/removed) during erosion.",
+  "Earth materials are moved (transported) from one place to another during erosion."
+ ],
+ "4bf0ca76b5b7": [
+  "States that No, Andrew did not control the variables well (he changed two variables at the same time: amount of chicken feed and amount of calcium).",
+  "Explains that because two variables changed at once, he cannot tell which variable (feed or calcium) made the difference in egg production."
+ ],
+ "d3196e850524": [
+  "The windows were cooler (colder) than the water vapor in the air inside the car, so the vapor condensed on them."
+ ],
+ "7e05fda0bb12": [
+  "The fog was condensed water vapor (water vapor from the air inside the car that condensed into tiny water droplets on the cold windows)."
+ ],
+ "889e20623de7": [
+  "The marble is on the bottom of the cup (it sank / is under the water)."
+ ],
+ "84aa3bb72059": [
+  "The muscle in the back of the leg (the gastrocnemius/calf) contracts.",
+  "The muscle in the front of the leg (the tibia/tibialis) relaxes."
+ ],
+ "0a2fce86c76b": [
+  "As time increases, the size of the ice cube decreases (the ice cube shrinks/melts over time)."
+ ],
+ "bbb8926dadf8": [
+  "The water on the floor had a much larger surface area than the water in the cup.",
+  "The water in the cup had a much smaller surface area (so less of it is exposed and it evaporates more slowly)."
+ ],
+ "ec60205fdede": [
+  "The stimulus for Max was the cat (seeing the cat run past)."
+ ],
+ "16274d16ef4f": [
+  "Make the water drop bigger (add more water to the drop).",
+  "Make the slope steeper (tilt the notebook more)."
+ ],
+ "7c7ac718ac51": [
+  "Standard units let a measurement be communicated to other people so they know exactly what is meant (shared, unambiguous understanding)."
+ ],
+ "0a68b81e1767": [
+  "Chooses C: the water level went up when the water froze.",
+  "Explains that water expands when it freezes (ice takes up more volume than liquid water)."
+ ],
+ "0a3f73e613c5": [
+  "The empty container was X.",
+  "The water in X evaporated faster because X has a larger surface area, so more of the water is exposed to the air."
+ ],
+ "b5e75ce5b283": [
+  "Corn syrup is denser than water."
+ ],
+ "e1f21fd03993": [
+  "The range of tolerance is 10 milliliters to 20 milliliters (of water per day).",
+  "Explanation: the radishes did not grow (0 cm roots) in pots 1 and 5, so the range is made up of the pots where they did grow (pots 2, 3 and 4), which got 10 to 20 milliliters."
+ ],
+ "399beb7178a3": [
+  "The disadvantage is that you must pull 3 times more rope, i.e. apply the effort over a distance 3 times farther than the distance the load moves."
+ ],
+ "f0bac764b581": [
+  "Mixtures 4 and 5 are saturated (and no others).",
+  "The evidence is that there is undissolved material (solid) on the bottom of mixtures 4 and 5."
+ ],
+ "61d5747afb34": [
+  "The bone is thin and curved (its thin, curved shape shows which part of the cow it came from)."
+ ],
+ "07266161c3f0": [
+  "The skeleton is articulated, i.e. it has joints (which allow it to bend)."
+ ],
+ "fceb7ab9f5fc": [
+  "The glasses were cooler than the water vapor (warm moist air) in the bathroom, so the vapor condensed on them."
+ ],
+ "f6a9c4ba20c7": [
+  "The bone (ribs) forms a cage (rib cage) that protects the internal organs."
+ ],
+ "5a927e313c2d": [
+  "The foot is farther from the brain than the hand is.",
+  "So the message (signal) to respond takes longer to reach the foot than the hand, making the foot's response slower."
+ ],
+ "ccf3647695c5": [
+  "The property is surface tension.",
+  "Optionally: it makes the drop form a dome or bead shape."
  ]
 }

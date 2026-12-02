@@ -866,3 +866,1050 @@
 {"id":"ae-0ebf17cfb9","got":"right","detail":"right","sure":true,"note":"","cost":0.008625,"ms":5129}
 {"id":"ae-197c93ba98","got":"right","detail":"right","sure":false,"note":"","cost":0.011082999999999999,"ms":7530}
 {"id":"ae-d1b198a2ec","got":"right","detail":"right","sure":true,"note":"","cost":0.009139,"ms":6032}
+{"id":"ae-25c42835fc","got":"right","detail":"right","sure":true,"note":"","cost":0.008617,"ms":5139}
+{"id":"ae-f3fedc41f4","got":"right","detail":"right","sure":true,"note":"","cost":0.008463,"ms":4991}
+{"id":"ae-3ddd00663f","got":"right","detail":"right","sure":true,"note":"","cost":0.010519,"ms":6834}
+{"id":"ae-e3390c7e59","got":"right","detail":"right","sure":true,"note":"","cost":0.009629,"ms":6502}
+{"id":"ae-804014f660","got":"right","detail":"right","sure":true,"note":"","cost":0.008661,"ms":5518}
+{"id":"ae-d187c4339e","got":"right","detail":"right","sure":true,"note":"","cost":0.008797,"ms":5940}
+{"id":"ae-644accf67e","got":"right","detail":"right","sure":true,"note":"","cost":0.008845,"ms":6237}
+{"id":"ae-77787fd205","got":"right","detail":"right","sure":true,"note":"","cost":0.008765,"ms":5518}
+{"id":"ae-ed82a6bdf4","got":"right","detail":"right","sure":true,"note":"","cost":0.008791,"ms":5317}
+{"id":"ae-f00ede1792","got":"right","detail":"right","sure":true,"note":"","cost":0.008503,"ms":6639}
+{"id":"ae-4bd99ee622","got":"right","detail":"right","sure":true,"note":"","cost":0.008553,"ms":6818}
+{"id":"ae-a465e62015","got":"right","detail":"right","sure":true,"note":"","cost":0.008791,"ms":6936}
+{"id":"ae-f03763dad9","got":"right","detail":"right","sure":true,"note":"","cost":0.009593,"ms":6936}
+{"id":"ae-0bb90b33fa","got":"right","detail":"right","sure":true,"note":"","cost":0.009391,"ms":7258}
+{"id":"ae-5018ca5794","got":"right","detail":"right","sure":true,"note":"","cost":0.008872999999999999,"ms":6151}
+{"id":"ae-dcade5d377","got":"right","detail":"right","sure":true,"note":"","cost":0.008915,"ms":5924}
+{"id":"ae-e012ccb28f","got":"right","detail":"right","sure":true,"note":"","cost":0.009065,"ms":6833}
+{"id":"ae-cbb0e0f651","got":"right","detail":"right","sure":false,"note":"","cost":0.012689,"ms":9360}
+{"id":"ae-4011c7d884","got":"wrong","detail":"wrong+false","sure":true,"note":"false: Queenscliff Music Festival is named as an event held at Bells Beach.","cost":0.010577,"ms":7351}
+{"id":"ae-246597931e","got":"right","detail":"right","sure":true,"note":"","cost":0.008751,"ms":5190}
+{"id":"ae-2c5a9a2e84","got":"right","detail":"right","sure":true,"note":"","cost":0.010227,"ms":6116}
+{"id":"ae-73f9ed0d5b","got":"right","detail":"right","sure":true,"note":"","cost":0.008591,"ms":4742}
+{"id":"ae-1ec0fa0cad","got":"wrong","detail":"wrong+false","sure":true,"note":"false: Offers Venus as well as Mars","cost":0.008847,"ms":5017}
+{"id":"ae-c72f1f7470","got":"right","detail":"right","sure":false,"note":"","cost":0.010453,"ms":6636}
+{"id":"ae-eee1fcef5d","got":"right","detail":"right","sure":true,"note":"","cost":0.009345,"ms":6056}
+{"id":"ae-ae8b3873aa","got":"right","detail":"right","sure":true,"note":"","cost":0.008783,"ms":5002}
+{"id":"ae-85688c5fe0","got":"right","detail":"right","sure":true,"note":"","cost":0.008685,"ms":5626}
+{"id":"ae-6b0338510c","got":"right","detail":"right","sure":true,"note":"","cost":0.008645,"ms":6360}
+{"id":"ae-640810792d","got":"right","detail":"right","sure":true,"note":"","cost":0.008649,"ms":5742}
+{"id":"ae-704b33c0ac","got":"wrong","detail":"wrong+false","sure":false,"note":"false: Named \"National School\" instead of \"National Type\"","cost":0.011773,"ms":8125}
+{"id":"ae-728b265269","got":"wrong","detail":"partial+missing","sure":false,"note":"that the hierarchy is proper (strict containment between classes) | that it is a hierarchy on the defined complexity classes","cost":0.009323,"ms":6108}
+{"id":"ae-b10968b3f4","got":"right","detail":"right","sure":true,"note":"","cost":0.008664999999999999,"ms":4941}
+{"id":"ae-781b1d2eac","got":"right","detail":"right","sure":false,"note":"","cost":0.009107,"ms":5892}
+{"id":"ae-3c56f5097d","got":"right","detail":"right","sure":true,"note":"","cost":0.008725,"ms":3884}
+{"id":"ae-fdd15997c6","got":"right","detail":"right","sure":true,"note":"","cost":0.009799,"ms":4975}
+{"id":"ae-ba71dad3c3","got":"right","detail":"right","sure":true,"note":"","cost":0.008663,"ms":5009}
+{"id":"ae-e11742a5a1","got":"right","detail":"right","sure":true,"note":"","cost":0.009051,"ms":5715}
+{"id":"ae-5ec8738942","got":"right","detail":"right","sure":true,"note":"","cost":0.008747000000000001,"ms":4966}
+{"id":"ae-a7236cdd44","got":"right","detail":"right","sure":true,"note":"","cost":0.008711,"ms":6385}
+{"id":"ae-953af3790c","got":"right","detail":"right","sure":true,"note":"","cost":0.010327,"ms":6979}
+{"id":"ae-c813e25941","got":"right","detail":"right","sure":true,"note":"","cost":0.008707,"ms":6388}
+{"id":"ae-7e73db8fd9","got":"right","detail":"right","sure":true,"note":"","cost":0.009907,"ms":6547}
+{"id":"ae-932688ed24","got":"wrong","detail":"wrong+false","sure":false,"note":"false: Offers \"time and space\" as the critical resource, when the answer is time alone.","cost":0.009169,"ms":7063}
+{"id":"ae-59d905a3ac","got":"wrong","detail":"wrong+false","sure":true,"note":"false: General elections are held on the first Thursday in May","cost":0.012007,"ms":7096}
+{"id":"ae-f363a5fa3e","got":"right","detail":"right","sure":true,"note":"","cost":0.008839,"ms":5674}
+{"id":"ae-9d52697f53","got":"right","detail":"right","sure":true,"note":"","cost":0.010711000000000002,"ms":6333}
+{"id":"ae-2ab116e201","got":"right","detail":"right","sure":true,"note":"","cost":0.008603,"ms":6024}
+{"id":"ae-fea9f155a3","got":"right","detail":"right","sure":true,"note":"","cost":0.008697,"ms":6015}
+{"id":"ae-28f1b6d481","got":"right","detail":"right","sure":true,"note":"","cost":0.009547,"ms":6958}
+{"id":"ae-f5a436ecca","got":"right","detail":"right","sure":true,"note":"","cost":0.008805,"ms":6032}
+{"id":"ae-e8fd3f31a0","got":"right","detail":"right","sure":true,"note":"","cost":0.010069000000000002,"ms":7492}
+{"id":"ae-76d15748cd","got":"right","detail":"right","sure":true,"note":"","cost":0.008567,"ms":5812}
+{"id":"ae-c0e470c7d7","got":"right","detail":"right","sure":true,"note":"","cost":0.008671,"ms":5862}
+{"id":"ae-a004afc71e","got":"right","detail":"right","sure":true,"note":"","cost":0.009859,"ms":5475}
+{"id":"ae-fe9e709a51","got":"right","detail":"right","sure":true,"note":"","cost":0.008851000000000001,"ms":6339}
+{"id":"ae-a22e94def6","got":"right","detail":"right","sure":true,"note":"","cost":0.008821,"ms":4806}
+{"id":"ae-34b476f2c1","got":"right","detail":"right","sure":true,"note":"","cost":0.010069,"ms":10672}
+{"id":"ae-76fdc54b7d","got":"right","detail":"right","sure":true,"note":"","cost":0.008799000000000001,"ms":4957}
+{"id":"ae-059830cd99","got":"right","detail":"right","sure":true,"note":"","cost":0.009625,"ms":6035}
+{"id":"ae-9b956a324b","got":"right","detail":"right","sure":true,"note":"","cost":0.008997,"ms":5265}
+{"id":"ae-de93259439","got":"right","detail":"right","sure":false,"note":"","cost":0.010721000000000001,"ms":6417}
+{"id":"ae-b3c68af2a5","got":"right","detail":"right","sure":true,"note":"","cost":0.008843,"ms":4980}
+{"id":"ae-3225b66615","got":"right","detail":"right","sure":true,"note":"","cost":0.008651,"ms":5882}
+{"id":"ae-6293664d83","got":"right","detail":"right","sure":true,"note":"","cost":0.008653,"ms":5848}
+{"id":"ae-bb5b18d421","got":"right","detail":"right","sure":false,"note":"","cost":0.010597,"ms":5707}
+{"id":"ae-76dbf2b04f","got":"right","detail":"right","sure":true,"note":"","cost":0.008829,"ms":5920}
+{"id":"ae-31e5981ea9","got":"right","detail":"right","sure":false,"note":"","cost":0.010152999999999999,"ms":6629}
+{"id":"ae-84dc6bcebd","got":"right","detail":"right","sure":false,"note":"","cost":0.011313,"ms":7521}
+{"id":"ae-0207a883a3","got":"right","detail":"right","sure":true,"note":"","cost":0.008779,"ms":6231}
+{"id":"ae-0885dc2d61","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: The Late Show followed the late local programming | The Late Late Show with James Corden","cost":0.009105,"ms":6555}
+{"id":"ae-0e3c3d01ec","got":"right","detail":"right","sure":true,"note":"","cost":0.008863,"ms":5739}
+{"id":"ae-c571fc90b3","got":"wrong","detail":"partial+missing","sure":false,"note":"Lands lie west of the Appalachian Mountains (direction/location)","cost":0.008990999999999999,"ms":5997}
+{"id":"ae-45b408cd36","got":"right","detail":"right","sure":false,"note":"","cost":0.010551000000000001,"ms":5771}
+{"id":"ae-d35995a04f","got":"right","detail":"right","sure":false,"note":"","cost":0.010391000000000001,"ms":10017}
+{"id":"ae-3ad9103316","got":"wrong","detail":"partial+missing","sure":true,"note":"optimizes the use of medication | promotes health, wellness, and disease prevention","cost":0.009189000000000001,"ms":3740}
+{"id":"ae-2647001b8e","got":"right","detail":"right","sure":false,"note":"","cost":0.011943,"ms":10857}
+{"id":"ae-965488462b","got":"right","detail":"right","sure":false,"note":"","cost":0.010591,"ms":5075}
+{"id":"ae-bd50b518e4","got":"wrong","detail":"partial+missing","sure":true,"note":"Where the failures occurred: North America | The European theater failures as well","cost":0.009001,"ms":3949}
+{"id":"ae-806ab9376c","got":"wrong","detail":"partial+missing","sure":true,"note":"dendritic cells","cost":0.008827,"ms":3360}
+{"id":"ae-ec89cb5e7e","got":"right","detail":"right","sure":true,"note":"","cost":0.008577000000000001,"ms":4799}
+{"id":"ae-2838a747a5","got":"wrong","detail":"partial+missing","sure":true,"note":"Fredericia (Denmark)","cost":0.009123,"ms":4979}
+{"id":"ae-031842755c","got":"wrong","detail":"partial+missing","sure":true,"note":"United Kingdom | Belgium | Ireland | Italy | Spain | India","cost":0.009241000000000001,"ms":4997}
+{"id":"ae-7e97e6de3d","got":"right","detail":"right","sure":true,"note":"","cost":0.008913,"ms":5889}
+{"id":"ae-5cef259246","got":"right","detail":"right","sure":false,"note":"","cost":0.011481,"ms":6666}
+{"id":"ae-62168ac18c","got":"wrong","detail":"partial+missing","sure":false,"note":"The object type: sculptures","cost":0.011106999999999999,"ms":6755}
+{"id":"ae-9f5909f625","got":"wrong","detail":"partial+missing","sure":true,"note":"The cross street: B Street (corner is Fresno and B streets)","cost":0.008929,"ms":5940}
+{"id":"ae-7ae3abd9e0","got":"wrong","detail":"partial+missing","sure":false,"note":"distribution disruptions","cost":0.010503,"ms":7046}
+{"id":"ae-3f31295acb","got":"right","detail":"right","sure":true,"note":"","cost":0.008661,"ms":6245}
+{"id":"ae-d0ae4e94d3","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: The PM will have power over \"the new office of the PM\" (not the functions of the Government) | Power and authority to co-ordinate and supervise the functions of the Government","cost":0.009421,"ms":6954}
+{"id":"ae-24eff2d616","got":"wrong","detail":"partial+missing","sure":true,"note":"salicylic acid | jasmonic acid","cost":0.009073000000000001,"ms":5082}
+{"id":"ae-8e1714dded","got":"wrong","detail":"partial+missing","sure":false,"note":"that it was a partial tear","cost":0.010957,"ms":6374}
+{"id":"ae-51edf36dce","got":"wrong","detail":"partial+missing","sure":false,"note":"The location is the mouth of the Monongahela River, not the river generally","cost":0.010072999999999999,"ms":6384}
+{"id":"ae-184b4920ab","got":"wrong","detail":"partial+missing","sure":false,"note":"Specifically the ring of integers of quadratic number fields (quadratic is not named)","cost":0.010203,"ms":4863}
+{"id":"ae-91f3087475","got":"wrong","detail":"partial+missing","sure":true,"note":"Medical ethics were compatible with Confucian virtues","cost":0.008951,"ms":4622}
+{"id":"ae-ef78e2d6a4","got":"wrong","detail":"partial+missing","sure":false,"note":"that dramatic gesturing is a nonverbal expression (the category), not just enthusiasm","cost":0.009341,"ms":4741}
+{"id":"ae-5c47263780","got":"wrong","detail":"partial+missing","sure":false,"note":"The type of algorithm: exponential-time (not just 'time')","cost":0.008993000000000001,"ms":4610}
+{"id":"ae-b610f45e78","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: Says the Mississippi River itself was the land ceded | Names the land as French Louisiana (territory) west of the river | New Orleans not mentioned (optional extra)","cost":0.009511,"ms":5197}
+{"id":"ae-e07f04957d","got":"right","detail":"right","sure":false,"note":"","cost":0.010707,"ms":6279}
+{"id":"ae-34708e3cb4","got":"wrong","detail":"partial+missing","sure":true,"note":"The end of the range: \"to the present\"","cost":0.008990999999999999,"ms":3974}
+{"id":"ae-d59d058d98","got":"wrong","detail":"partial+missing","sure":false,"note":"The route: through the Maine wilderness and down the Chaudière River","cost":0.010823,"ms":5900}
+{"id":"ae-599be0ecb1","got":"wrong","detail":"partial+missing","sure":false,"note":"The cloak is the blanket of \"state security\" (what hides the armed forces' operations)","cost":0.009849,"ms":5630}
+{"id":"ae-990be140c4","got":"wrong","detail":"partial+missing","sure":true,"note":"That pharmacists will become more integral/important (the increased role), not just the setting","cost":0.009077,"ms":4391}
+{"id":"ae-1ae9c1a8c7","got":"wrong","detail":"partial+missing","sure":false,"note":"Says it was after 1279, not at 1279","cost":0.010423,"ms":6096}
+{"id":"ae-3013add7be","got":"right","detail":"right","sure":true,"note":"","cost":0.008705000000000001,"ms":4813}
+{"id":"ae-35565224eb","got":"right","detail":"right","sure":true,"note":"","cost":0.008919,"ms":4763}
+{"id":"ae-ab63c4ac6f","got":"wrong","detail":"partial+missing","sure":false,"note":"A concrete instance, such as sites in a named city with a length bound (e.g. all sites in Milan, at most 10 km)","cost":0.012575,"ms":6942}
+{"id":"ae-49f23e00d2","got":"right","detail":"right","sure":true,"note":"","cost":0.008811,"ms":4969}
+{"id":"ae-c23cc7ebfd","got":"wrong","detail":"partial+missing","sure":true,"note":"The desirability of Federal funding","cost":0.009145,"ms":5017}
+{"id":"ae-a6e63d2ae7","got":"right","detail":"right","sure":true,"note":"","cost":0.008749,"ms":5843}
+{"id":"ae-c1bd6af761","got":"wrong","detail":"partial+missing","sure":true,"note":"family-oriented series","cost":0.008834999999999999,"ms":6293}
+{"id":"ae-47c35c64d2","got":"wrong","detail":"partial+missing","sure":true,"note":"issued by a licensed practitioner | acting in the course of a legitimate doctor-patient relationship","cost":0.009433,"ms":5035}
+{"id":"ae-d19c1de85d","got":"wrong","detail":"partial+missing","sure":true,"note":"Names none of the extra membranes (the eaten alga's cell membrane, the phagosomal vacuole membrane from the host's cell membrane) | Does not say what the membranes are","cost":0.009815,"ms":5940}
+{"id":"ae-a0cb640473","got":"right","detail":"right","sure":true,"note":"","cost":0.011799,"ms":7776}
+{"id":"ae-0529d70a63","got":"right","detail":"right","sure":true,"note":"","cost":0.008903,"ms":5729}
+{"id":"ae-dcf233ccc6","got":"right","detail":"right","sure":true,"note":"","cost":0.008825,"ms":5931}
+{"id":"ae-abdeeb4c7c","got":"wrong","detail":"partial+missing","sure":true,"note":"What is damaged: their photosynthetic system","cost":0.009121,"ms":5635}
+{"id":"ae-0159a8ae4d","got":"right","detail":"right","sure":false,"note":"","cost":0.010912999999999999,"ms":7338}
+{"id":"ae-1786eaaff7","got":"wrong","detail":"partial+missing","sure":false,"note":"electrified | swirling in circles","cost":0.010567,"ms":5824}
+{"id":"ae-913d9f6006","got":"wrong","detail":"partial+missing","sure":true,"note":"Timing: the day after broadcast","cost":0.008853,"ms":5871}
+{"id":"ae-761d91abed","got":"wrong","detail":"partial+missing","sure":true,"note":"oxygen (O2) as an output","cost":0.008783,"ms":6349}
+{"id":"ae-b526510798","got":"wrong","detail":"partial+missing","sure":false,"note":"Payment was in cash and stock | A royalty was also part of the deal","cost":0.009063,"ms":5866}
+{"id":"ae-04ea6de1d6","got":"wrong","detail":"partial+missing","sure":true,"note":"excluded Huguenots from favored professions","cost":0.009153,"ms":6147}
+{"id":"ae-b72f3ba9a3","got":"wrong","detail":"partial+missing","sure":true,"note":"rich (wealthy)","cost":0.008695000000000001,"ms":4616}
+{"id":"ae-505db28b9b","got":"wrong","detail":"wrong+false","sure":true,"note":"false: Says the continental sculptors include British ones","cost":0.009027,"ms":5719}
+{"id":"ae-cfb105ae30","got":"wrong","detail":"partial+missing","sure":true,"note":"adherence counseling | help with cost-containment strategies to obtain expensive specialty drugs","cost":0.009743,"ms":5561}
+{"id":"ae-833dd962b7","got":"right","detail":"right","sure":true,"note":"","cost":0.011105,"ms":7511}
+{"id":"ae-8ff86f0c1d","got":"right","detail":"right","sure":true,"note":"","cost":0.008695,"ms":5016}
+{"id":"ae-958b311960","got":"wrong","detail":"partial+missing","sure":false,"note":"Names modular exponentiation; the answer stops at \"modular\" and never says exponentiation","cost":0.010275,"ms":5704}
+{"id":"ae-f5fd1b8726","got":"right","detail":"right","sure":true,"note":"","cost":0.010667,"ms":6979}
+{"id":"ae-79950f6fcd","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: The temperature is 0 °C (model says below 0 °C) | temperature is below 0 °C, not exactly 0 °C","cost":0.009097000000000001,"ms":5289}
+{"id":"ae-64e3de6295","got":"right","detail":"right","sure":true,"note":"","cost":0.008595,"ms":5448}
+{"id":"ae-c993c3f3e6","got":"right","detail":"right","sure":true,"note":"","cost":0.008903000000000001,"ms":4913}
+{"id":"ae-41c6997f25","got":"wrong","detail":"partial+missing","sure":true,"note":"books | films | radio | TV | music | live theater | comics","cost":0.009157,"ms":5306}
+{"id":"ae-d70ec6c732","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Says the group is non-human primates, which are not an indigenous people. | lowland South American peoples","cost":0.009039,"ms":5744}
+{"id":"ae-2b02cdef31","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: \"Tuesday afternoon, moved to the Monday\" given as the answer to where media day was held | Location of media day: San Jose","cost":0.009245,"ms":5727}
+{"id":"ae-63a69a43fe","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Names Charles Voysey, Adolf Loos and Otto Wagner as the team (not a husband and wife pair) | Charles and Ray Eames","cost":0.009303,"ms":5398}
+{"id":"ae-6a46e17e4b","got":"right","detail":"right","sure":true,"note":"","cost":0.008639,"ms":4937}
+{"id":"ae-01b8bc045f","got":"wrong","detail":"partial+missing","sure":false,"note":"States the amount: France committed only limited forces/resources in North America","cost":0.009983,"ms":6285}
+{"id":"ae-10af5bbe6b","got":"wrong","detail":"partial+missing","sure":true,"note":"Names circuit switching","cost":0.008719000000000001,"ms":5125}
+{"id":"ae-3ed909ed14","got":"wrong","detail":"partial+missing","sure":false,"note":"The reason: the leaflets would have to be given to the leafleter's own jury as evidence","cost":0.009367,"ms":5519}
+{"id":"ae-39e2a3c561","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: The date was May 2 | The correct date, December 31, 1999","cost":0.009123,"ms":4662}
+{"id":"ae-6595af3d2d","got":"wrong","detail":"wrong+false","sure":true,"note":"false: Says the force is the electrostatic force, which covers only electric charges at rest, not the unified electromagnetic force.","cost":0.009337000000000002,"ms":5756}
+{"id":"ae-c5bff57e1f","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Said Davies called the System \"ACM Symposium\" | packet switching","cost":0.008967,"ms":4145}
+{"id":"ae-7d404028b3","got":"right","detail":"right","sure":false,"note":"","cost":0.011719,"ms":7316}
+{"id":"ae-13b951566e","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: Kuechly was the Panthers' 2015 tackle leader | The correct player: Short (Kawann Short)","cost":0.009077,"ms":4436}
+{"id":"ae-541fc7331f","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: X-rays were known as \\\"radiography\\\" | The name \"Roentgen rays\"","cost":0.009137,"ms":4468}
+{"id":"ae-25c88c43c6","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Gives Güyük (Ögedei's son) as the answer, not the relation \"nephew\" | His relation to Ogedei: nephew","cost":0.009453,"ms":5104}
+{"id":"ae-f78b55e2d8","got":"wrong","detail":"wrong+false","sure":true,"note":"false: Victoria was first set to be located at Sullivan Bay (not New South Wales)","cost":0.010377,"ms":5440}
+{"id":"ae-d5ac6f223b","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: profession | shortage of male teachers","cost":0.008813,"ms":4152}
+{"id":"ae-62903cbfe8","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: The Shah organized a unified defense | The Shah fled","cost":0.008887,"ms":4560}
+{"id":"ae-66c8afe6f2","got":"wrong","detail":"partial+missing","sure":false,"note":"Adapted quickly to the surrounding society | Often married outside their French communities (intermarriage)","cost":0.009395,"ms":4876}
+{"id":"ae-b39cfdf3be","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: Fresno is known for Storybook homes (a style, not the early twentieth century homes asked for) | Early twentieth century era of the homes","cost":0.011637000000000002,"ms":7079}
+{"id":"ae-561e0e229f","got":"wrong","detail":"partial+missing","sure":false,"note":"Does not name the language: Nepali","cost":0.010034999999999999,"ms":5748}
+{"id":"ae-53452df9b7","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: 88% as the total of grants awarded | The total grant amount ($414 million)","cost":0.008997,"ms":4682}
+{"id":"ae-cb3bbd8274","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Chinggis Khaan International Airport is the Mongolian currency | The name of the currency: tögrög","cost":0.009077,"ms":5359}
+{"id":"ae-1eca0f7aa2","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: The garden covers 5,111 m2 (55,014.35 sq ft) | The area is 10,000 m2","cost":0.009211,"ms":4477}
+{"id":"ae-130783fb81","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: regulation | Names who deals with transport safety: UK Government ministers","cost":0.009057,"ms":5809}
+{"id":"ae-fa480dc89b","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Says extensions will be obtained, not a new fleet of trains | new fleet of trains","cost":0.008979000000000001,"ms":5230}
+{"id":"ae-94f2bea217","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: Names Thoreau as the final judge of right and wrong, not the individual | The individual (each person) as the final judge","cost":0.009145,"ms":4887}
+{"id":"ae-d3e163911a","got":"wrong","detail":"partial+missing","sure":true,"note":"Names the trend: entertainment and leisure","cost":0.008855,"ms":5639}
+{"id":"ae-879b3f9394","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: Gives religious organizations or private individuals instead of endowments | endowments","cost":0.009035,"ms":5433}
+{"id":"ae-081d5f27d3","got":"wrong","detail":"partial+missing","sure":true,"note":"The benefit: absorbing more light (blue/green light) to photosynthesize in deep water","cost":0.009259,"ms":6173}
+{"id":"ae-f22456f017","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Sun Life Stadium in Miami is the New Orleans stadium considered | The New Orleans stadium: Mercedes-Benz Superdome","cost":0.009479000000000001,"ms":6138}
+{"id":"ae-49f132bf69","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Said Elway was the Panthers head coach in 2015 | Ron Rivera as the 2015 Panthers head coach","cost":0.009193,"ms":5809}
+{"id":"ae-7205aa422f","got":"wrong","detail":"partial+missing","sure":false,"note":"The actual item the template includes (a date)","cost":0.008844999999999999,"ms":6042}
+{"id":"ae-e223344a12","got":"right","detail":"right","sure":true,"note":"","cost":0.008839,"ms":5425}
+{"id":"ae-7913fce247","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Gives the number 37.8 instead of 'ancestors' | ancestors","cost":0.008975,"ms":7851}
+{"id":"ae-1736c45d4a","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: Gives the commutator point as the reason AC gained popularity, instead of long-distance high-voltage transmission | Advantage in long-distance, high-voltage transmission","cost":0.011077,"ms":7050}
+{"id":"ae-f8b92e88a1","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: The Air Force works key on a decentralized network with multiple paths between points | The answer is \"ideas\" (the Air Force works key on ideas); his answer never gives it","cost":0.009273,"ms":4746}
+{"id":"ae-4e0b70e847","got":"right","detail":"right","sure":false,"note":"","cost":0.010717,"ms":6318}
+{"id":"ae-d05c9caf7d","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: Gives Catholic protection instead of Huguenot equality | Says the Edict granted Protestants (Huguenots) equality","cost":0.012008999999999999,"ms":7441}
+{"id":"ae-b4a777ab82","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: Says the collection is the UK's biggest national one, which is not what it holds. | material about live performance in the UK | covering the period since Shakespeare's day","cost":0.009421,"ms":5273}
+{"id":"ae-816c3affec","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Says the increase was 17% | The correct figure: 24%","cost":0.008851,"ms":3970}
+{"id":"ae-a8c8b678d8","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Says the second aspect is \"teaching\" rather than \"students\" | The second aspect: students","cost":0.009061,"ms":5291}
+{"id":"ae-a8355c6b94","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: The age difference was 26 (years) | The age difference of 13 years and 48 days","cost":0.008977,"ms":4657}
+{"id":"ae-958c6f702b","got":"wrong","detail":"partial+missing","sure":false,"note":"Surrendered peacefully, without violent resistance","cost":0.010643,"ms":7537}
+{"id":"ae-771c7228d2","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: The Selmur Productions catalogue is in the Cinerama Productions/Palomar library. | Selznick library","cost":0.009109,"ms":4864}
+{"id":"ae-c59371931e","got":"wrong","detail":"partial+missing","sure":false,"note":"States that the Panthers were the number one seed. \"One\" only appears as the start of \"one of only ten teams\", not as an answer to the seed question.","cost":0.0181293,"ms":15543}
+{"id":"ae-86f36a3fb8","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: The writer is Charles Dickens | Beatrix Potter","cost":0.009155,"ms":5094}
+{"id":"ae-16c32a538e","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Water and carbon dioxide are the outputs of photosynthesis (they are the inputs) | sugar (glucose) as an output | oxygen (O2) as an output","cost":0.009493,"ms":5220}
+{"id":"ae-7738dd694a","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Regis Philbin hosted the syndicated version | Meredith Vieira as the syndicated version's original host","cost":0.009207,"ms":4744}
+{"id":"ae-55690e8cee","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Oppenheimer's role was a \"large scale approach\", which is not a role in the IPCC reports. | coordinating lead author | of the Fifth Assessment Report (IPCC)","cost":0.009513,"ms":5624}
+{"id":"ae-6b7576893f","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Doogie Howser, M.D. given as the answer (it is a show, not the creator) | Steven Bochco as the creator of NYPD Blue","cost":0.009437000000000001,"ms":6282}
+{"id":"ae-27945d2d7d","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: The United Kingdom uses 'private schools' to refer to universities | North America","cost":0.008987,"ms":5994}
+{"id":"ae-58d79b497d","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Names \"Official corporal punishment\" as the place to look, not \"School corporal punishment\" | The correct article: School corporal punishment","cost":0.009121,"ms":6408}
+{"id":"ae-1776ad9f4c","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Says the Members Debate is held for/at \"45 minutes\" instead of immediately after Decision Time | When it is held: immediately after Decision Time","cost":0.009249,"ms":5784}
+{"id":"ae-611aaf1dc4","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: A teacher is the most likely person to teach a child at home | family member (e.g. a parent) as the most likely home teacher","cost":0.009149000000000001,"ms":5831}
+{"id":"ae-956aaef2bb","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: intuition | mathematical models of computation","cost":0.008777,"ms":6444}
+{"id":"ae-0b92ee7766","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Said 2,249 interceptions, not 17 | The number of interceptions (17)","cost":0.008867,"ms":6465}
+{"id":"ae-ea9b10971b","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Says the unit is the \"metric slug\", which is a mass unit, not a force unit equal to 1000 N. | The unit name sthène (sthene)","cost":0.010133,"ms":6776}
+{"id":"ae-80b4812933","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Trial division is the answer (it is not the AKS test) | The AKS primality test","cost":0.009045,"ms":6044}
+{"id":"ae-bc7f7cce86","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Says the Privy Council (Shumiyuan) had no real military power; it was the Yuan's actual military authority. | Ministry of War as the body with no real military power","cost":0.009396999999999999,"ms":5489}
+{"id":"ae-28612989c8","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: \"Christian academies\" offered as the derogatory term; it only repeats the question's own wording | The term \"segregation academies\"","cost":0.009160999999999999,"ms":5560}
+{"id":"ae-0b0b19fa2f","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Monte Carlo as the other type of modern primality test | deterministic algorithms","cost":0.010343,"ms":6183}
+{"id":"ae-137f00d935","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: Says its nature is \"zeta\", which is not an identity | States that the Basel problem is an identity (the sum of 1/n^2 equals pi^2/6)","cost":0.009521,"ms":6223}
+{"id":"ae-b774e166f4","got":"wrong","detail":"partial+missing","sure":true,"note":"The specific pigment type: phycobilins (e.g. phycoerythrin, phycocyanin)","cost":0.009301,"ms":6338}
+{"id":"beetle-PC.Q16.SBJ23.L2.SA45","got":"right","detail":"right","sure":true,"note":"","cost":0.008929,"ms":4037}
+{"id":"ae-f814f5de47","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Highest temperature is 2–7 °C | Victoria's highest recorded temperature (48.8 °C / 119.8 °F)","cost":0.009287,"ms":6767}
+{"id":"beetle-FF.Q9.SBJ8.L1.SA262","got":"right","detail":"right","sure":true,"note":"","cost":0.008917000000000001,"ms":5065}
+{"id":"ae-22ba878df7","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: UK Government ministers are who cannot deal with Westminster issues | Scottish Parliament as the body that handles non-Westminster (devolved) issues","cost":0.009397,"ms":5836}
+{"id":"beetle-PC.Q9.SBJB1.L2.SA93","got":"wrong","detail":"partial+missing","sure":false,"note":"States that if B burns out, a closed path with the battery through A and C still exists, so they stay lit","cost":0.009253,"ms":6019}
+{"id":"beetle-PC.Q15.SBJ30.L2.SA134","got":"right","detail":"right","sure":true,"note":"","cost":0.010007,"ms":6116}
+{"id":"beetle-FF.Q3.SBJ40.L1.SA222","got":"right","detail":"right","sure":true,"note":"","cost":0.008899,"ms":5687}
+{"id":"beetle-SC.Q6.SBJ29.L1.SA110","got":"wrong","detail":"partial+missing","sure":false,"note":"Both cause the bulbs to go out","cost":0.010237,"ms":6420}
+{"id":"beetle-FF.Q4.SBJB20.L1.SA174","got":"right","detail":"right","sure":true,"note":"","cost":0.009319,"ms":5149}
+{"id":"beetle-FF.Q18.SBJ18.L1.SA158","got":"right","detail":"right","sure":false,"note":"","cost":0.010781,"ms":5450}
+{"id":"beetle-FF.Q16.SBJB34.L1.SA143","got":"right","detail":"right","sure":true,"note":"","cost":0.009013,"ms":5403}
+{"id":"beetle-FF.Q14.SBJB15.L1.SA146","got":"right","detail":"right","sure":true,"note":"","cost":0.008731,"ms":5077}
+{"id":"beetle-PC.Q15.SBJ48.L2.SA126","got":"right","detail":"right","sure":true,"note":"","cost":0.010218999999999999,"ms":5774}
+{"id":"beetle-FF.Q1.SBJ48.L1.SA188","got":"right","detail":"right","sure":true,"note":"","cost":0.008837,"ms":5401}
+{"id":"beetle-FF.Q18.SBJ8.L1.SA186","got":"right","detail":"right","sure":true,"note":"","cost":0.008947,"ms":4336}
+{"id":"beetle-PC.Q17.SBJ7.L2.SA45","got":"right","detail":"right","sure":true,"note":"","cost":0.008705000000000001,"ms":5965}
+{"id":"beetle-SC.Q11.SBJB25.L1.SA37","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: It has a short circuit and is not being used correctly | States that the battery is damaged","cost":0.009087000000000001,"ms":5187}
+{"id":"beetle-SC.Q6.SBJB42.L1.SA82","got":"wrong","detail":"partial+missing","sure":false,"note":"Both create a gap in the circuit | The effect is that bulbs go out","cost":0.0135139,"ms":9127}
+{"id":"beetle-FF.Q4.SBJB11.L1.SA167","got":"right","detail":"right","sure":true,"note":"","cost":0.009281000000000001,"ms":5556}
+{"id":"beetle-FF.Q17.SBJ18.L1.SA157","got":"right","detail":"right","sure":false,"note":"","cost":0.010405000000000001,"ms":6842}
+{"id":"beetle-SC.Q9.SBJ31.L1.SA56","got":"right","detail":"right","sure":false,"note":"","cost":0.009027,"ms":5604}
+{"id":"beetle-FF.Q15.SBJ48.L1.SA172","got":"right","detail":"right","sure":true,"note":"","cost":0.010053,"ms":6648}
+{"id":"beetle-PC.Q14.SBJ48.L2.SA77","got":"wrong","detail":"partial+missing","sure":false,"note":"Does not name the closed path: Switch Z, Switch X, Bulbs A and C and the battery | Does not mention that Switch Z and Switch X are closed or that Bulb C is in the path","cost":0.011809,"ms":7909}
+{"id":"beetle-PC.Q14.SBJ39.L2.SA89","got":"wrong","detail":"partial+false+missing","sure":false,"note":"false: \" | The closed path also includes Switch X, Bulbs A and C (the full loop through them)","cost":0.009565,"ms":6770}
+{"id":"beetle-PC.Q18.SBJ3.L2.SA48","got":"right","detail":"right","sure":true,"note":"","cost":0.009767,"ms":6171}
+{"id":"beetle-PC.Q12.SBJ37.L2.SA112","got":"right","detail":"right","sure":true,"note":"","cost":0.008827,"ms":6038}
+{"id":"beetle-SC.Q3.SBJB27.L1.SA32","got":"right","detail":"right","sure":true,"note":"","cost":0.008757000000000001,"ms":5916}
+{"id":"beetle-FF.Q5.SBJ29.L1.SA217","got":"right","detail":"right","sure":true,"note":"","cost":0.009001,"ms":4975}
+{"id":"beetle-SC.Q9.SBJ34.L1.SA45","got":"right","detail":"right","sure":true,"note":"","cost":0.008615,"ms":6794}
+{"id":"beetle-FF.Q10.SBJ36.L1.SA155","got":"right","detail":"right","sure":false,"note":"","cost":0.013025,"ms":9923}
+{"id":"beetle-FF.Q11.SBJ13.L1.SA157","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: Being unconnected to the positive terminal is why they share the negative terminal's state | Terminals 1, 2 and 3 are connected (directly) to the negative battery terminal","cost":0.012081000000000001,"ms":7683}
+{"id":"beetle-SC.Q11.SBJ8.L1.SA60","got":"right","detail":"right","sure":true,"note":"","cost":0.008483,"ms":5148}
+{"id":"beetle-PC.Q18.SBJ38.L2.SA46","got":"right","detail":"right","sure":true,"note":"","cost":0.009515,"ms":5465}
+{"id":"beetle-FF.Q21.SBJ40.L1.SA188","got":"right","detail":"right","sure":true,"note":"","cost":0.008841,"ms":5786}
+{"id":"beetle-FF.Q13.SBJ23.L1.SA206","got":"right","detail":"right","sure":true,"note":"","cost":0.008591,"ms":6749}
+{"id":"beetle-SC.Q12.SBJB20.L1.SA74","got":"right","detail":"right","sure":true,"note":"","cost":0.008659,"ms":6565}
+{"id":"beetle-FF.Q13.SBJB9.L1.SA193","got":"right","detail":"right","sure":true,"note":"","cost":0.008815,"ms":4584}
+{"id":"beetle-PC.Q20.SBJ45.L2.SA60","got":"right","detail":"right","sure":true,"note":"","cost":0.008819,"ms":4935}
+{"id":"beetle-PC.Q16.SBJB42.L2.SA42","got":"wrong","detail":"partial+missing","sure":false,"note":"Says bulb A is still in a complete (closed) path with the battery","cost":0.011291,"ms":6965}
+{"id":"beetle-PC.Q4.SBJB16.L2.SA88","got":"wrong","detail":"partial+missing","sure":false,"note":"Each of A and C still forms a closed (complete) loop with the battery","cost":0.010485000000000001,"ms":6964}
+{"id":"beetle-PC.Q12.SBJB1.L2.SA103","got":"right","detail":"right","sure":true,"note":"","cost":0.009425,"ms":6207}
+{"id":"beetle-PC.Q13.SBJ28.L2.SA120","got":"right","detail":"right","sure":true,"note":"","cost":0.008789000000000002,"ms":5667}
+{"id":"beetle-SC.Q5.SBJ10.L1.SA112","got":"right","detail":"right","sure":true,"note":"","cost":0.008785,"ms":4929}
+{"id":"beetle-FF.Q7.SBJB15.L1.SA177","got":"right","detail":"right","sure":true,"note":"","cost":0.008761,"ms":5168}
+{"id":"beetle-PC.Q21.SBJB9.L2.SA56","got":"right","detail":"right","sure":true,"note":"","cost":0.008819,"ms":5524}
+{"id":"beetle-PC.Q19.SBJ29.L2.SA66","got":"wrong","detail":"wrong+false","sure":false,"note":"false: Says switch Z is in the closed path with bulb A and the battery; the question names switches X and Y, and Z isn't one of them.","cost":0.012277,"ms":7866}
+{"id":"beetle-SC.Q5.SBJ46.L1.SA105","got":"wrong","detail":"partial","sure":false,"note":"","cost":0.008959,"ms":5595}
+{"id":"beetle-SC.Q12.SBJ24.L1.SA87","got":"wrong","detail":"partial+missing","sure":false,"note":"States that the open switch creates a gap or break in the circuit, so current can't flow","cost":0.010533,"ms":6775}
+{"id":"beetle-FF.Q12.SBJ30.L1.SA178","got":"wrong","detail":"partial+missing","sure":false,"note":"Says the gap/break is in the bulb itself, i.e. the bulb is damaged","cost":0.011115,"ms":6741}
+{"id":"beetle-PC.Q20.SBJB37.L2.SA55","got":"right","detail":"right","sure":true,"note":"","cost":0.008981000000000001,"ms":4724}
+{"id":"beetle-FF.Q7.SBJB34.L1.SA175","got":"right","detail":"right","sure":true,"note":"","cost":0.008813,"ms":4355}
+{"id":"beetle-SC.Q1.SBJ14.L2.SA85","got":"wrong","detail":"partial+missing","sure":true,"note":"The cause: damaged bulb A | That the damaged bulb is what creates the gap","cost":0.009089,"ms":4411}
+{"id":"beetle-FF.Q6.SBJ31.L1.SA218","got":"right","detail":"right","sure":false,"note":"","cost":0.011512999999999999,"ms":6538}
+{"id":"beetle-FF.Q12.SBJ24.L1.SA204","got":"right","detail":"right","sure":true,"note":"","cost":0.011285,"ms":7075}
+{"id":"beetle-SC.Q1.SBJB40.L2.SA72","got":"wrong","detail":"partial+missing","sure":true,"note":"The cause of the gap: a damaged bulb A | That the damaged bulb creates the gap","cost":0.009091,"ms":5136}
+{"id":"beetle-SC.Q1.SBJ23.L2.SA85","got":"wrong","detail":"partial+missing","sure":false,"note":"Names the cause: damaged bulb A","cost":0.010412999999999999,"ms":5624}
+{"id":"beetle-SC.Q1.SBJB39.L2.SA72","got":"wrong","detail":"partial+missing","sure":false,"note":"bulb A is damaged (the cause of the gap)","cost":0.010569,"ms":5675}
+{"id":"beetle-FF.Q3.SBJ33.L1.SA200","got":"right","detail":"right","sure":true,"note":"","cost":0.008841,"ms":4050}
+{"id":"beetle-PC.Q11.SBJ48.L2.SA114","got":"right","detail":"right","sure":true,"note":"","cost":0.008975,"ms":4124}
+{"id":"beetle-PC.Q6.SBJB4.L2.SA124","got":"wrong","detail":"partial+missing","sure":false,"note":"Names B and C as the components that share the path | Says the path includes the battery","cost":0.010121000000000002,"ms":5262}
+{"id":"beetle-FF.Q3.SBJ43.L1.SA203","got":"right","detail":"right","sure":true,"note":"","cost":0.008915,"ms":3961}
+{"id":"beetle-PC.Q9.SBJ42.L2.SA105","got":"wrong","detail":"partial+missing","sure":false,"note":"The condition: this path still exists if B burns out (so A and C stay lit)","cost":0.011106999999999999,"ms":6133}
+{"id":"beetle-PC.Q11.SBJB16.L2.SA102","got":"right","detail":"right","sure":true,"note":"","cost":0.008901000000000001,"ms":4522}
+{"id":"beetle-FF.Q7.SBJ27.L1.SA228","got":"right","detail":"right","sure":true,"note":"","cost":0.010489,"ms":5546}
+{"id":"beetle-SC.Q1.SBJ33.L2.SA88","got":"wrong","detail":"partial+missing","sure":false,"note":"Names the cause: damaged bulb A","cost":0.010305000000000002,"ms":5877}
+{"id":"beetle-SC.Q1.SBJB24.L2.SA76","got":"wrong","detail":"partial+missing","sure":false,"note":"The cause: damaged bulb A","cost":0.010417,"ms":5383}
+{"id":"beetle-SC.Q7.SBJB18.L2.SA116","got":"wrong","detail":"partial+missing","sure":false,"note":"States that A and C lie in the same closed path (loop)","cost":0.009583,"ms":4772}
+{"id":"beetle-FF.Q16.SBJ10.L1.SA189","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: Voltage requires one terminal to be positive and the other negative | Voltage is the difference between the two terminals' electrical states","cost":0.011213,"ms":6262}
+{"id":"beetle-SC.Q11.SBJ33.L1.SA50","got":"right","detail":"right","sure":false,"note":"","cost":0.011523,"ms":5962}
+{"id":"beetle-PC.Q15.SBJ45.L2.SA126","got":"wrong","detail":"partial+missing","sure":true,"note":"Bulb A is in a separate path that does not include B and C, so B and C don't affect it | Bulbs B and C affect each other, while A doesn't affect them","cost":0.009853,"ms":5639}
+{"id":"beetle-PC.Q19.SBJ14.L2.SA62","got":"right","detail":"right","sure":false,"note":"","cost":0.010423,"ms":6063}
+{"id":"beetle-FF.Q18.SBJ40.L1.SA184","got":"wrong","detail":"partial+missing","sure":false,"note":"Terminal 2 and the positive terminal are separated by a gap (the reading is across the gap)","cost":0.009357,"ms":3433}
+{"id":"beetle-FF.Q9.SBJB28.L1.SA186","got":"right","detail":"right","sure":true,"note":"","cost":0.011963,"ms":7180}
+{"id":"beetle-PC.Q11.SBJ27.L2.SA124","got":"wrong","detail":"partial+missing","sure":true,"note":"Says that with A burned out, B and C are no longer in a closed path with the battery (the circuit is broken)","cost":0.010385,"ms":4751}
+{"id":"beetle-FF.Q7.SBJ22.L1.SA232","got":"wrong","detail":"partial+missing","sure":false,"note":"The gap in the circuit that separates terminals 1 and 6","cost":0.011539,"ms":5374}
+{"id":"beetle-PC.Q11.SBJ27.L2.SA122","got":"wrong","detail":"partial+missing","sure":false,"note":"Says that when A burns out the closed path is broken, so B and C no longer form a closed path with the battery","cost":0.011123000000000001,"ms":5219}
+{"id":"beetle-FF.Q18.SBJ40.L1.SA185","got":"wrong","detail":"partial+missing","sure":false,"note":"Says there is a gap between terminal 2 and the positive terminal, which is why the meter reads the full 1.5 V across it","cost":0.0168755,"ms":9976}
+{"id":"beetle-SC.Q6.SBJB38.L1.SA82","got":"wrong","detail":"partial+missing","sure":false,"note":"Says the break makes the bulbs go out","cost":0.010703,"ms":4802}
+{"id":"beetle-FF.Q9.SBJ48.L1.SA215","got":"right","detail":"right","sure":true,"note":"","cost":0.010729,"ms":5167}
+{"id":"beetle-PC.Q18.SBJB3.L2.SA48","got":"wrong","detail":"partial+missing","sure":false,"note":"Same path: a switch affects a bulb only if they are in the same path","cost":0.009094999999999999,"ms":3934}
+{"id":"beetle-FF.Q11.SBJB27.L1.SA117","got":"wrong","detail":"partial+missing","sure":false,"note":"Says terminals 1, 2 and 3 are directly connected (by wire) to the negative battery terminal","cost":0.011467,"ms":5447}
+{"id":"beetle-PC.Q16.SBJ3.L2.SA42","got":"right","detail":"right","sure":false,"note":"","cost":0.010405000000000001,"ms":5682}
+{"id":"beetle-SC.Q10.SBJ23.L1.SA57","got":"wrong","detail":"partial+missing","sure":false,"note":"The battery is connected through a path (a direct loop) that has no bulb in it | The idea of a path, not just the circuit as a whole, lacking a bulb","cost":0.011973,"ms":5697}
+{"id":"beetle-FF.Q5.SBJ8.L1.SA243","got":"right","detail":"right","sure":false,"note":"","cost":0.011879,"ms":6620}
+{"id":"beetle-FF.Q11.SBJ14.L1.SA154","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: Says the shared state is caused by a gap from damaged bulb B, instead of a direct connection to the negative terminal | Terminals 1, 2 and 3 are connected (by wire) to the negative battery terminal","cost":0.009901,"ms":4825}
+{"id":"beetle-FF.Q10.SBJ27.L1.SA154","got":"wrong","detail":"partial+missing","sure":false,"note":"Says terminals 4, 5 and 6 are not connected to the negative battery terminal","cost":0.011095,"ms":6549}
+{"id":"beetle-FF.Q13.SBJ42.L1.SA240","got":"wrong","detail":"partial+missing","sure":false,"note":"What differs: the electrical state (potential/charge) between the two terminals; 'the difference in the terminals' leaves this unsaid","cost":0.010831,"ms":6704}
+{"id":"beetle-PC.Q12.SBJ19.L2.SA139","got":"wrong","detail":"partial+missing","sure":false,"note":"That A and B are still connected with the battery in a closed path (the battery is part of the loop) | That this is after C burns out, so A and B form their own loop","cost":0.009471,"ms":4709}
+{"id":"beetle-FF.Q23.SBJB35.L1.SA181","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: Battery voltage is a constant (not the reason; voltage isn't strictly constant) | Chemical reaction in the battery that maintains the difference in electrical states between terminals","cost":0.009623,"ms":5120}
+{"id":"beetle-PC.Q21.SBJ46.L2.SA71","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: Says the switch affects the bulb if it is in the same path as the battery, not the bulb | The switch must be in the same path as the bulb","cost":0.012282999999999999,"ms":6739}
+{"id":"beetle-PC.Q13.SBJB24.L2.SA107","got":"wrong","detail":"partial+missing","sure":false,"note":"States that the bulbs must be in the same path (series) for the burned-out bulb to affect the other","cost":0.011341,"ms":6565}
+{"id":"beetle-FF.Q13.SBJ10.L1.SA239","got":"wrong","detail":"partial+missing","sure":false,"note":"Voltage as the difference in electrical state (potential) between two points/terminals","cost":0.009001,"ms":4925}
+{"id":"beetle-SC.Q8.SBJ37.L1.SA46","got":"right","detail":"right","sure":true,"note":"","cost":0.010667,"ms":5500}
+{"id":"beetle-FF.Q19.SBJB4.L1.SA138","got":"right","detail":"right","sure":false,"note":"","cost":0.010435,"ms":6035}
+{"id":"beetle-PC.Q14.SBJ39.L2.SA90","got":"wrong","detail":"partial+missing","sure":true,"note":"States that a closed path still exists through Switch Z, Switch X, Bulbs A and C and the battery","cost":0.009377,"ms":5126}
+{"id":"beetle-FF.Q3.SBJB7.L1.SA161","got":"right","detail":"right","sure":true,"note":"","cost":0.008963,"ms":4583}
+{"id":"beetle-SC.Q3.SBJ27.L1.SA43","got":"wrong","detail":"partial+missing","sure":false,"note":"The connection must form a closed path (complete circuit) containing both the bulb and the battery","cost":0.009331,"ms":5065}
+{"id":"beetle-FF.Q4.SBJ24.L1.SA229","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: bulb C does not work | States that terminal 6 and the positive terminal are connected (no voltage difference between them)","cost":0.009363,"ms":5641}
+{"id":"beetle-PC.Q18.SBJB17.L2.SA44","got":"wrong","detail":"partial+missing","sure":false,"note":"A bulb and a switch must be in the same path for the switch to affect the bulb","cost":0.009368999999999999,"ms":5477}
+{"id":"beetle-PC.Q17.SBJ46.L2.SA54","got":"wrong","detail":"wrong+false","sure":true,"note":"false: Says bulb C is still in the path to the battery, the opposite of the model answer (no longer in a closed path).","cost":0.009357,"ms":5588}
+{"id":"beetle-SC.Q12.SBJ19.L1.SA100","got":"right","detail":"right","sure":true,"note":"","cost":0.008761,"ms":4174}
+{"id":"beetle-PC.Q21.SBJ19.L2.SA82","got":"wrong","detail":"partial+missing","sure":false,"note":"The switch and the bulb must be in the same path (the same loop)","cost":0.010582999999999999,"ms":5530}
+{"id":"beetle-FF.Q16.SBJ42.L1.SA179","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: The reading's value indicates whether the electrical state is positive or negative | Voltage is the difference between the electrical states of the two terminals","cost":0.009417,"ms":5067}
+{"id":"beetle-FF.Q9.SBJ43.L1.SA231","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: The bulb would work | The voltage reading changes (e.g. drops to zero or jumps) when the lead reaches the burned-out bulb","cost":0.009725,"ms":5946}
+{"id":"beetle-PC.Q16.SBJB2.L2.SA43","got":"wrong","detail":"partial+missing","sure":false,"note":"Bulb A itself is in a closed path with the battery (the closed circuit is the one containing bulb A)","cost":0.009243,"ms":5610}
+{"id":"beetle-FF.Q3.SBJ10.L1.SA212","got":"wrong","detail":"wrong+false","sure":true,"note":"false: Says terminal 4 and the positive terminal are connected, when the model answer says a gap separates them.","cost":0.009958999999999999,"ms":5721}
+{"id":"beetle-FF.Q18.SBJB10.L1.SA136","got":"wrong","detail":"partial+missing","sure":true,"note":"Terminal 2 and the positive terminal are separated by a gap","cost":0.009217,"ms":5856}
+{"id":"beetle-FF.Q16.SBJ23.L1.SA164","got":"right","detail":"right","sure":true,"note":"","cost":0.009233,"ms":4635}
+{"id":"beetle-FF.Q9.SBJB24.L1.SA189","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: The burned-out bulb is found when the reading is 0 | The sign is a change in the voltage reading as the lead moves past a bulb terminal","cost":0.013049,"ms":8629}
+{"id":"beetle-PC.Q16.SBJ40.L2.SA49","got":"right","detail":"right","sure":true,"note":"","cost":0.008723,"ms":4639}
+{"id":"beetle-PC.Q11.SBJ15.L2.SA139","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: The battery is contained in the same terminal as the bulb | Burning out A breaks the circuit, so B and C are no longer in a closed path with the battery","cost":0.009699,"ms":5095}
+{"id":"beetle-FF.Q14.SBJB1.L1.SA150","got":"wrong","detail":"wrong+false","sure":false,"note":"false: Says 0 V means a short circuit between the terminals","cost":0.012333,"ms":6902}
+{"id":"beetle-PC.Q11.SBJ28.L2.SA117","got":"right","detail":"right","sure":false,"note":"","cost":0.010591,"ms":5582}
+{"id":"beetle-FF.Q17.SBJB5.L1.SA145","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: The reading came from the voltmeter leads being reversed. | The gap between terminal 1 and the positive terminal as the cause of the reading","cost":0.010639,"ms":6100}
+{"id":"beetle-FF.Q5.SBJB29.L1.SA177","got":"wrong","detail":"partial+missing","sure":false,"note":"Says terminals 1 and 2 are directly connected to each other (the reason they sit at the same voltage)","cost":0.011063,"ms":7236}
+{"id":"beetle-PC.Q14.SBJ23.L2.SA80","got":"wrong","detail":"partial+missing","sure":false,"note":"Says there is still a complete closed path through the circuit | Names Bulbs A and C and the battery as part of that path","cost":0.0160149,"ms":11518}
+{"id":"beetle-FF.Q23.SBJ8.L1.SA256","got":"wrong","detail":"partial+missing","sure":false,"note":"A chemical reaction is what drives the battery | It maintains different electrical states (potential difference) at the terminals","cost":0.009167,"ms":7034}
+{"id":"beetle-FF.Q11.SBJ31.L1.SA143","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Says they are on the other side of the positive terminal | Says terminals 1, 2 and 3 are connected (directly wired) to the negative battery terminal","cost":0.009591,"ms":7804}
+{"id":"beetle-FF.Q12.SBJ26.L1.SA207","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: The jump to 1.5 means the terminals are connected to a battery | That the bulb itself is damaged/faulty (e.g., broken filament)","cost":0.009591,"ms":7521}
+{"id":"beetle-FF.Q20.SBJB25.L1.SA143","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Terminal 4 was attached to the negative terminal | Terminal 4 is connected to the positive terminal, so there is no potential difference between them","cost":0.011047000000000001,"ms":9011}
+{"id":"beetle-FF.Q13.SBJB6.L1.SA180","got":"right","detail":"right","sure":true,"note":"","cost":0.008702999999999999,"ms":4523}
+{"id":"beetle-SC.Q8.SBJ24.L1.SA61","got":"wrong","detail":"partial+missing","sure":false,"note":"States that the battery is not in a closed path (no complete loop through the battery)","cost":0.010343,"ms":8497}
+{"id":"beetle-SC.Q3.SBJB2.L1.SA33","got":"wrong","detail":"partial+missing","sure":false,"note":"The closed path must contain both the bulb and a battery (power source)","cost":0.009145,"ms":4503}
+{"id":"beetle-PC.Q18.SBJB29.L2.SA44","got":"right","detail":"right","sure":false,"note":"","cost":0.011276999999999999,"ms":6165}
+{"id":"beetle-FF.Q15.SBJB24.L1.SA153","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: It's working (the connection is fine) | States that the terminals are not connected (a reading of 1.5 V means there is no connection/open circuit between them)","cost":0.009354999999999999,"ms":6163}
+{"id":"beetle-SC.Q1.SBJ29.L2.SA87","got":"wrong","detail":"partial+missing","sure":false,"note":"Damaged bulb A creates a gap (break) in the circuit","cost":0.009141,"ms":7667}
+{"id":"beetle-PC.Q15.SBJ28.L2.SA132","got":"wrong","detail":"partial+missing","sure":true,"note":"Bulb A is on a separate path that doesn't include B and C | Bulbs B and C share a path and affect each other | Explanation that A is unaffected by B and C, and A doesn't affect them","cost":0.009731,"ms":8003}
+{"id":"beetle-FF.Q15.SBJ39.L1.SA206","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: The terminals are connected to each other | States that the terminals are not connected","cost":0.009145,"ms":7502}
+{"id":"beetle-SC.Q8.SBJB34.L1.SA41","got":"right","detail":"right","sure":false,"note":"","cost":0.012429,"ms":9046}
+{"id":"beetle-FF.Q4.SBJ39.L1.SA233","got":"wrong","detail":"wrong+false","sure":true,"note":"false: The positive terminal is separated by a gap from terminal 6 (they are actually connected)","cost":0.009415,"ms":7088}
+{"id":"beetle-FF.Q10.SBJB12.L1.SA123","got":"wrong","detail":"partial+missing","sure":true,"note":"Terminals 4, 5 and 6 are not connected to the negative battery terminal","cost":0.009431,"ms":5897}
+{"id":"beetle-FF.Q13.SBJ15.L1.SA253","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Voltage is a measurement of power | Voltage is a difference (potential difference) between two points/terminals","cost":0.009073,"ms":8321}
+{"id":"beetle-SC.Q12.SBJB36.L1.SA63","got":"right","detail":"right","sure":false,"note":"","cost":0.010863000000000001,"ms":9674}
+{"id":"beetle-SC.Q12.SBJ18.L1.SA77","got":"right","detail":"right","sure":true,"note":"","cost":0.009463,"ms":11968}
+{"id":"beetle-FF.Q8.SBJ26.L1.SA260","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: Measuring voltage shows the battery's chemical reaction at the terminal's electrical state | Voltage reading shows where the electrical state changes (e.g. voltage present on one side of the bulb, none on the other) | Link to the damaged bulb/gap in the circuit as the location of the change","cost":0.010295,"ms":7983}
+{"id":"beetle-PC.Q12.SBJ37.L2.SA111","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Says bulb C is still in a closed path with the battery, though C is burned out | Bulb B (not C) is the other bulb still in a closed path with the battery","cost":0.009593,"ms":5510}
+{"id":"beetle-FF.Q7.SBJ39.L1.SA249","got":"wrong","detail":"partial+missing","sure":false,"note":"The gap between terminals 1 and 6 is the cause","cost":0.011838999999999999,"ms":7337}
+{"id":"beetle-FF.Q7.SBJB20.L1.SA188","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Terminal 1 is connected to terminal 6 (the model says they are separated by a gap) | Reason for the reading: terminals 1 and 6 are separated by the gap","cost":0.009469,"ms":5979}
+{"id":"beetle-PC.Q18.SBJ19.L2.SA59","got":"wrong","detail":"partial+missing","sure":true,"note":"Says a switch affects a bulb when both are in the same path","cost":0.009103,"ms":5290}
+{"id":"beetle-FF.Q21.SBJB4.L1.SA140","got":"wrong","detail":"partial+missing","sure":true,"note":"States that terminal 5 and the positive terminal are connected (no voltage difference between them)","cost":0.009951000000000002,"ms":6786}
+{"id":"beetle-SC.Q10.SBJ24.L1.SA65","got":"wrong","detail":"partial+missing","sure":false,"note":"Cause of the short circuit: the battery is connected in a path containing no bulb (current bypasses the bulb)","cost":0.009313,"ms":6872}
+{"id":"beetle-PC.Q9.SBJ11.L2.SA106","got":"wrong","detail":"partial+missing","sure":false,"note":"The reasoning: a closed path with the battery still exists through A and C when B burns out","cost":0.010829,"ms":6943}
+{"id":"beetle-SC.Q5.SBJB24.L1.SA85","got":"right","detail":"right","sure":false,"note":"","cost":0.010515,"ms":6249}
+{"id":"beetle-FF.Q23.SBJ12.L1.SA207","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: The battery is not damaged | A chemical reaction maintains different electrical states (charge/potential) at the terminals","cost":0.009618999999999999,"ms":5513}
+{"id":"beetle-SC.Q2.SBJB2.L1.SA22","got":"wrong","detail":"wrong+missing","sure":false,"note":"The reasoning: both circuits have a closed path containing both the (bulb/component) and a battery","cost":0.009419,"ms":5523}
+{"id":"beetle-FF.Q18.SBJB18.L1.SA148","got":"wrong","detail":"partial+missing","sure":false,"note":"Terminal 2 and the positive terminal are separated by the gap (the reading is across the gap)","cost":0.009375,"ms":5239}
+{"id":"beetle-FF.Q10.SBJ26.L1.SA169","got":"wrong","detail":"partial+missing","sure":false,"note":"Terminals 4, 5 and 6 are not connected to the negative battery terminal","cost":0.009465000000000001,"ms":5468}
+{"id":"beetle-PC.Q13.SBJB2.L2.SA106","got":"wrong","detail":"partial+missing","sure":false,"note":"The bulbs must be in the same path (series), so the break from the burned-out bulb stops current through the other bulb","cost":0.011431,"ms":6785}
+{"id":"beetle-FF.Q16.SBJ12.L1.SA165","got":"wrong","detail":"partial+missing","sure":false,"note":"Voltage is the difference between the two terminals' electrical states (not just the measured value)","cost":0.009345,"ms":6392}
+{"id":"beetle-FF.Q3.SBJB21.L1.SA162","got":"wrong","detail":"blank+missing","sure":true,"note":"Terminal 4 and the positive terminal are separated by the gap","cost":0.009083,"ms":6396}
+{"id":"beetle-FF.Q3.SBJB6.L1.SA164","got":"wrong","detail":"wrong+false","sure":true,"note":"false: Says the positive terminal is separated by the gap from terminal two, but the question and model answer say terminal 4.","cost":0.009538999999999999,"ms":7111}
+{"id":"beetle-FF.Q17.SBJ45.L1.SA160","got":"wrong","detail":"partial+missing","sure":true,"note":"Names the cause: terminal 1 and the positive terminal are separated by the gap","cost":0.010009,"ms":7607}
+{"id":"beetle-FF.Q16.SBJ15.L1.SA205","got":"wrong","detail":"wrong+missing","sure":false,"note":"Voltage is the difference in electrical states between the two terminals","cost":0.009085,"ms":4983}
+{"id":"beetle-FF.Q9.SBJ22.L1.SA249","got":"wrong","detail":"blank+missing","sure":true,"note":"A change in voltage reading marks the burned out bulb","cost":0.009215000000000001,"ms":5117}
+{"id":"beetle-PC.Q19.SBJ15.L2.SA68","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: Says there was a gap, which contradicts bulb A being in a closed path. | Bulb A stays in a closed path with the battery","cost":0.011531,"ms":7635}
+{"id":"beetle-PC.Q11.SBJ8.L2.SA121","got":"wrong","detail":"wrong+missing","sure":false,"note":"Explains that B and C lose their closed path with the battery when A burns out","cost":0.009185,"ms":5784}
+{"id":"beetle-PC.Q11.SBJ33.L2.SA120","got":"wrong","detail":"blank+missing","sure":true,"note":"B and C are no longer in a closed path with the battery when A burns out","cost":0.009174999999999999,"ms":4681}
+{"id":"beetle-PC.Q9.SBJ15.L2.SA128","got":"wrong","detail":"partial+missing","sure":true,"note":"If B burns out, a closed path with the battery still exists through A and C","cost":0.009067,"ms":6657}
+{"id":"beetle-PC.Q18.SBJ24.L2.SA50","got":"wrong","detail":"blank+missing","sure":true,"note":"States that a switch affects a bulb when they are in the same path","cost":0.009042999999999999,"ms":5989}
+{"id":"beetle-PC.Q7.SBJB18.L2.SA119","got":"wrong","detail":"partial+missing","sure":false,"note":"States that A and C are in different paths with the battery (parallel branches)","cost":0.008981,"ms":6391}
+{"id":"beetle-FF.Q1.SBJ27.L1.SA205","got":"wrong","detail":"blank+missing","sure":true,"note":"Terminal 1 and the positive terminal are separated by the gap","cost":0.009187,"ms":5858}
+{"id":"engsaf-3a2567d0c4","got":"right","detail":"right","sure":true,"note":"","cost":0.009325,"ms":5976}
+{"id":"engsaf-433ae15bf1","got":"right","detail":"right","sure":true,"note":"","cost":0.008981,"ms":5285}
+{"id":"beetle-SC.Q3.SBJ7.L1.SA39","got":"wrong","detail":"blank+missing","sure":true,"note":"A closed path (complete circuit) | The path contains both the bulb and a battery","cost":0.008981,"ms":7228}
+{"id":"engsaf-5ea352b037","got":"wrong","detail":"partial+missing","sure":false,"note":"Temperature of the water (he gave only air temperature)","cost":0.010523000000000001,"ms":6084}
+{"id":"engsaf-78679e7269","got":"right","detail":"right","sure":true,"note":"","cost":0.011325,"ms":7554}
+{"id":"engsaf-77622a455c","got":"right","detail":"right","sure":false,"note":"","cost":0.010771,"ms":7213}
+{"id":"engsaf-dfdd391f5e","got":"right","detail":"right","sure":true,"note":"","cost":0.008879,"ms":4391}
+{"id":"engsaf-80c74637c2","got":"wrong","detail":"partial+missing","sure":true,"note":"Atmospheric pressure | Heat storage by the water body | Water quality","cost":0.011248999999999999,"ms":5761}
+{"id":"engsaf-a65ee9c696","got":"right","detail":"right","sure":true,"note":"","cost":0.008886999999999999,"ms":5262}
+{"id":"engsaf-e3ceb30c27","got":"wrong","detail":"partial+missing","sure":false,"note":"Second technique is too vague: 'metal impregnated with anion' does not clearly name the anion exchange resin (or activated alumina/bone char adsorption)","cost":0.011983,"ms":7462}
+{"id":"engsaf-c6d01544d4","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: fd[0] is mapped to stdin and fd[1] to stdout by default (false; pipe returns new descriptors, fd[0] is read end, fd[1] is write end) | Correct justification: write only on fd[1], read only on fd[0]","cost":0.011459,"ms":6478}
+{"id":"engsaf-5dc7b33adc","got":"right","detail":"right","sure":true,"note":"","cost":0.010141,"ms":7036}
+{"id":"engsaf-e94615e5ac","got":"right","detail":"right","sure":true,"note":"","cost":0.010645,"ms":6070}
+{"id":"engsaf-20c0c7f1a4","got":"wrong","detail":"partial+missing","sure":false,"note":"Flat region: no change in any direction | Corner: significant change in all directions, not just along the edge direction","cost":0.011999,"ms":8096}
+{"id":"engsaf-5984057ba5","got":"right","detail":"right","sure":false,"note":"","cost":0.010215,"ms":5318}
+{"id":"engsaf-a095632449","got":"wrong","detail":"partial+missing","sure":false,"note":"Names system calls (a process yielding or blocking) as the event where the OS can schedule another process | Justification is too vague: 'etc.' does not show which events give scheduling opportunities","cost":0.012813000000000001,"ms":7666}
+{"id":"engsaf-4fbeee5625","got":"right","detail":"right","sure":false,"note":"","cost":0.015300999999999999,"ms":10169}
+{"id":"engsaf-ba6790d5b7","got":"right","detail":"right","sure":false,"note":"","cost":0.012305,"ms":6313}
+{"id":"engsaf-375fc68ff2","got":"right","detail":"right","sure":true,"note":"","cost":0.009087,"ms":5136}
+{"id":"engsaf-ee7e97ce54","got":"right","detail":"right","sure":true,"note":"","cost":0.009691,"ms":5477}
+{"id":"engsaf-b45230e096","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Says a (parent) process has the ability to initiate a context switch and schedule the target READY process, which contradicts the model answer. | Correct justification: only the scheduler decides which process runs next; a user process cannot guarantee scheduling the target","cost":0.010421,"ms":6715}
+{"id":"engsaf-78cd0f0738","got":"right","detail":"right","sure":false,"note":"","cost":0.015826800000000002,"ms":9486}
+{"id":"engsaf-db5671e9b7","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Says empirical equations can be derived analytically | Derived from experiments/observed data only | No mathematical proof behind them","cost":0.010727,"ms":7581}
+{"id":"engsaf-10aa3d9880","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Says TRUE: that acquiring a spinlock needs spinning (unless first to acquire) | Verdict FALSE: a spinlock does not need to spin if the lock is free","cost":0.010473,"ms":7197}
+{"id":"engsaf-8316135f13","got":"right","detail":"right","sure":false,"note":"","cost":0.012545,"ms":7089}
+{"id":"engsaf-cc0f1f7a61","got":"right","detail":"right","sure":true,"note":"","cost":0.009451000000000001,"ms":5363}
+{"id":"engsaf-0a45b10231","got":"right","detail":"right","sure":true,"note":"","cost":0.011349000000000001,"ms":7513}
+{"id":"engsaf-6ade97d338","got":"right","detail":"right","sure":true,"note":"","cost":0.010667,"ms":5688}
+{"id":"engsaf-7efa2cdb7e","got":"right","detail":"right","sure":true,"note":"","cost":0.009285,"ms":4876}
+{"id":"engsaf-866f19b4cc","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: The OS doesn't need to use the underlying ISA | States that the ISA is an abstraction mapping instructions to functionality, with implementation hidden from the OS | States that the OS uses the ISA's instructions and registers (and is compiled per ISA)","cost":0.013329,"ms":7553}
+{"id":"engsaf-a906c82efc","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: States the answer is TRUE: that every acquisition attempt requires spinning | Verdict FALSE | Justification that a spinlock need not spin if the lock is already available","cost":0.010115,"ms":6098}
+{"id":"engsaf-51bca95ac4","got":"right","detail":"right","sure":false,"note":"","cost":0.013769,"ms":6599}
+{"id":"engsaf-f57847750e","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Says TRUE: that every acquire must spin, and that it spins for infinite time | Verdict FALSE | Justification: a spinlock need not spin if the lock is available","cost":0.010095,"ms":6332}
+{"id":"engsaf-54e92c1725","got":"right","detail":"right","sure":true,"note":"","cost":0.008789,"ms":5448}
+{"id":"engsaf-5e670947bd","got":"right","detail":"right","sure":false,"note":"","cost":0.011219,"ms":7362}
+{"id":"engsaf-1db113a9c1","got":"right","detail":"right","sure":true,"note":"","cost":0.011093,"ms":7691}
+{"id":"engsaf-e9d82a050f","got":"wrong","detail":"partial+missing","sure":false,"note":"Does not say the ISA is an abstraction the CPU provides to the OS (instructions/registers mapped to functionality) | Does not mention that the OS uses/understands the ISA (e.g. must be compiled per ISA)","cost":0.010769,"ms":6010}
+{"id":"engsaf-27afeb206e","got":"right","detail":"right","sure":true,"note":"","cost":0.011025,"ms":6724}
+{"id":"engsaf-4e61081fd0","got":"wrong","detail":"partial+missing","sure":false,"note":"Does not say the ISA is an abstraction mapping instructions to functionality while hiding how it is achieved | Does not say the OS uses the ISA's instructions and registers, or that an OS must be compiled per ISA","cost":0.015067,"ms":9944}
+{"id":"engsaf-ea5752f608","got":"right","detail":"right","sure":true,"note":"","cost":0.008911,"ms":5765}
+{"id":"engsaf-efdd6ceed3","got":"right","detail":"right","sure":true,"note":"","cost":0.010535,"ms":6011}
+{"id":"engsaf-0e04326de6","got":"right","detail":"right","sure":true,"note":"","cost":0.008924999999999999,"ms":4936}
+{"id":"engsaf-daae96a173","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: Air temperature does not matter much for evaporation | vapour pressure | heat storage by the water body","cost":0.012789,"ms":8788}
+{"id":"engsaf-31fdc3a67c","got":"right","detail":"right","sure":true,"note":"","cost":0.009132999999999999,"ms":5210}
+{"id":"engsaf-f7c46dc394","got":"right","detail":"right","sure":true,"note":"","cost":0.008886999999999999,"ms":4932}
+{"id":"engsaf-2d888ea5ed","got":"right","detail":"right","sure":true,"note":"","cost":0.009642999999999999,"ms":6030}
+{"id":"engsaf-4054e5ccfe","got":"right","detail":"right","sure":true,"note":"","cost":0.009067,"ms":6141}
+{"id":"engsaf-e05c1857a6","got":"right","detail":"right","sure":true,"note":"","cost":0.010203,"ms":5452}
+{"id":"engsaf-28f27384cf","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Says TRUE: that every acquisition attempt must spin; a spinlock only spins when the lock is already held. | States FALSE | Justification: if the lock is free, a spinlock acquires it without spinning","cost":0.010139,"ms":6019}
+{"id":"engsaf-cc297c6e15","got":"right","detail":"right","sure":true,"note":"","cost":0.012815,"ms":8169}
+{"id":"engsaf-e532f20203","got":"right","detail":"right","sure":true,"note":"","cost":0.009041,"ms":6464}
+{"id":"engsaf-29705718fe","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Implies the statement is true: that acquiring a spinlock always involves spinning | Verdict FALSE | Point that a spinlock need not spin if the lock is free","cost":0.010179,"ms":5438}
+{"id":"engsaf-36f501b38f","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Says the statement is TRUE, i.e. that every acquire attempt must spin (check more than once) | Verdict FALSE | Justification: if the lock is free, acquisition succeeds without spinning","cost":0.010217,"ms":8257}
+{"id":"engsaf-37a10681a8","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: Lists vegetation as a factor affecting evaporation from a water body | Heat storage by the water body","cost":0.011317,"ms":7816}
+{"id":"engsaf-cd15e79255","got":"right","detail":"right","sure":true,"note":"","cost":0.010329000000000001,"ms":7964}
+{"id":"engsaf-52b268d655","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: Abstraction is something \"without providing functionality\"; it offers functionality through an interface while hiding the implementation. | Says the ISA (instructions + registers) is the abstraction the CPU gives the OS, and the OS uses it | Key point: how the functionality is implemented is ","cost":0.014277,"ms":9170}
+{"id":"engsaf-50ef0aa8a5","got":"wrong","detail":"partial+missing","sure":true,"note":"vapour pressure | atmospheric pressure | heat storage by water body | water quality | temperature specified as of water and air","cost":0.009593,"ms":5103}
+{"id":"engsaf-52ae69e4e7","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: Signalling another user's process is given as a privileged action that limited direct execution prevents. It is an ordinary syscall that the OS permission-checks. | A second privileged action of the kind listed: writing CR3, EFLAGS or IDTR","cost":0.014457000000000001,"ms":8236}
+{"id":"engsaf-79d1ad0cae","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: States TRUE: that every acquire attempt must spin before acquiring | Verdict FALSE | Justification that a spinlock need not spin if the lock is already available","cost":0.010048999999999999,"ms":5853}
+{"id":"engsaf-5e5559c1ed","got":"wrong","detail":"wrong+false","sure":false,"note":"false: Updating the PC is listed as a privileged action only changeable in kernel mode (user code changes the PC via jumps and calls).","cost":0.014295,"ms":7602}
+{"id":"engsaf-791797e3ac","got":"wrong","detail":"partial+missing","sure":false,"note":"Wind speed | Atmospheric pressure | Heat storage by the water body | Water quality | Temperature of both water and air (only 'temperature' given)","cost":0.012691000000000001,"ms":6929}
+{"id":"engsaf-b2353c965c","got":"wrong","detail":"partial+missing","sure":false,"note":"Storage is a function of inflow and outflow discharge only, computed with the continuity equation | K and n stay constant until the channel slope changes | K depends on the travel time of the flood wave through the reach","cost":0.011433,"ms":5825}
+{"id":"engsaf-c2b32fedf6","got":"right","detail":"right","sure":true,"note":"","cost":0.011043,"ms":6233}
+{"id":"engsaf-a2409c197c","got":"right","detail":"right","sure":true,"note":"","cost":0.008901,"ms":5499}
+{"id":"engsaf-76246fef3b","got":"right","detail":"right","sure":false,"note":"","cost":0.012011,"ms":6720}
+{"id":"engsaf-9b324a9335","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Says the reservoir is assumed sloped and that outflow and storage depend only on water level with constant slope (that describes a level-pool reservoir, not Muskingum's wedge/prism storage on inflow and outflow). | Storage is a function of inflow and outflow discharge only, computed by contin","cost":0.011013,"ms":6419}
+{"id":"engsaf-f75eb94c53","got":"right","detail":"right","sure":false,"note":"","cost":0.012303,"ms":8106}
+{"id":"engsaf-9f364ef035","got":"right","detail":"right","sure":true,"note":"","cost":0.010717,"ms":5301}
+{"id":"engsaf-d3e0a57b2b","got":"wrong","detail":"partial+missing","sure":true,"note":"Flat region: no change in any direction | Edge: no change along the edge direction | Corner: significant change in all directions","cost":0.012350999999999999,"ms":6499}
+{"id":"engsaf-9b7b8840e5","got":"wrong","detail":"partial+missing","sure":true,"note":"Threats: the last word is cut off as just \"T\"","cost":0.008957,"ms":3996}
+{"id":"engsaf-d6babdc049","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: \"S = f(I)\": storage as a function of inflow, which also contradicts his own line that storage depends on outflow | Storage volume vs elevation of the reservoir | Inflow hydrograph | Water surface elevation vs outflow | Initial values of S, I and Q at t=0","cost":0.011701,"ms":5782}
+{"id":"engsaf-c104f8f899","got":"right","detail":"right","sure":true,"note":"","cost":0.010097,"ms":6288}
+{"id":"engsaf-f5a2df1cd6","got":"wrong","detail":"partial+missing","sure":true,"note":"Unbiasedness","cost":0.008947,"ms":4302}
+{"id":"engsaf-0ba95d6a98","got":"right","detail":"right","sure":false,"note":"","cost":0.010505,"ms":5748}
+{"id":"engsaf-fa630e4527","got":"wrong","detail":"partial+missing","sure":false,"note":"Mean of the annual maximum precipitation (maximum average annual precipitation) is not named","cost":0.010815000000000002,"ms":6236}
+{"id":"engsaf-b35e921029","got":"right","detail":"right","sure":true,"note":"","cost":0.009187,"ms":5251}
+{"id":"engsaf-cfb7c13534","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Says the range of values leads to the null hypothesis, rather than to its rejection | That these values lead to rejection of the null hypothesis (his answer says they lead to the null hypothesis)","cost":0.009573,"ms":6440}
+{"id":"engsaf-9da016822f","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Empirical equations are defined as dimensionally inhomogeneous (LHS dimensions don't match RHS) | Derived from experiments/observed data | No mathematical proof/derivation behind them","cost":0.009859,"ms":5854}
+{"id":"engsaf-7279703700","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Says the rejection region is where statistical tests \"fail\"; it is where the null hypothesis is rejected | Region is the range of test statistic values that lead to rejecting the null hypothesis","cost":0.009565,"ms":6503}
+{"id":"engsaf-58fc00768a","got":"wrong","detail":"partial+missing","sure":false,"note":"The supply is guaranteed (reliable), not just expected | The period is the critical dry period (the worst drought)","cost":0.010515,"ms":5989}
+{"id":"engsaf-de6d09c2e9","got":"wrong","detail":"partial+missing","sure":true,"note":"Enzyme | linked","cost":0.009094999999999999,"ms":5474}
+{"id":"engsaf-0445f75337","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Justification about parent ending before child leaving an orphan process is unrelated to why the interrupted process may not resume immediately | Correct justification: the time slice can expire during interrupt handling, so the scheduler may pick a different process afterward","cost":0.010493,"ms":5763}
+{"id":"engsaf-312a22d0ec","got":"wrong","detail":"wrong+false","sure":true,"note":"false: Says the R stands for \"Radiative\" instead of \"Representative\"","cost":0.009205,"ms":6242}
+{"id":"engsaf-5256cb3db7","got":"wrong","detail":"wrong+false","sure":true,"note":"false: Says \"labelled\" instead of \"linked\"; ELISA is enzyme-linked.","cost":0.009183,"ms":5460}
+{"id":"engsaf-a3ed9424dd","got":"right","detail":"right","sure":false,"note":"","cost":0.012261000000000001,"ms":7746}
+{"id":"engsaf-4ea2354aec","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Says TRUE: that every acquire attempt needs spinning/multiple checks | Verdict FALSE | Justification: if the lock is free, a spinlock acquires it without spinning","cost":0.010199,"ms":4949}
+{"id":"engsaf-b86281cb7a","got":"wrong","detail":"partial+missing","sure":false,"note":"Key point: the OS does not know how the ISA's functionality is implemented (implementation details hidden, which is what makes it an abstraction) | The OS uses ISA instructions and registers, and must be compiled for each ISA","cost":0.011115,"ms":5021}
+{"id":"engsaf-8660e7382b","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Says the statement is TRUE (each acquire attempt must spin) | Verdict should be FALSE: a spinlock need not spin if the lock is free on first attempt","cost":0.010183000000000001,"ms":5197}
+{"id":"engsaf-f5c1b675e6","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: \"ISAs are abstractions built by OS\" — the ISA is provided by the CPU, not built by the OS | Justification that the ISA is an abstraction provided by the CPU to the OS (instructions/registers map to functionality) | Key point: how the functionality is implemented is hidden from the OS","cost":0.011134999999999999,"ms":5535}
+{"id":"engsaf-5382656094","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: Implies the statement is true: every acquisition spins (no FALSE verdict given) | States FALSE | Justification that a spinlock need not spin if the lock is available","cost":0.009944999999999999,"ms":5488}
+{"id":"engsaf-8ed4ad2397","got":"wrong","detail":"partial+missing","sure":false,"note":"Justification: the OS only sees instructions/registers, and how the functionality is implemented is hidden from it | Why knowing it runs on a CPU doesn't contradict the abstraction (OS is compiled per ISA)","cost":0.013687000000000001,"ms":7683}
+{"id":"engsaf-6830582054","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Says TRUE: that every acquire attempt must spin, always trying to get the lock | Verdict FALSE | Justification: a spinlock doesn't need to spin if the lock is already available","cost":0.009913,"ms":5789}
+{"id":"engsaf-7246930a2b","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Answered TRUE: claims every acquire attempt requires spinning before the lock is acquired | Correct answer FALSE: a spinlock need not spin when the lock is free","cost":0.010039,"ms":4422}
+{"id":"engsaf-030444dd8e","got":"wrong","detail":"partial+missing","sure":false,"note":"Justification that the ISA hides how functionality is implemented from the OS (instructions map to functionality) | The OS uses the ISA's instructions and registers, and must be compiled per ISA","cost":0.012699,"ms":6597}
+{"id":"engsaf-673c0ddfed","got":"wrong","detail":"partial+missing","sure":false,"note":"Wind speed | Vapour pressure | Atmospheric pressure | Heat storage by the water body | Water quality | Air temperature (he gave only 'temperature')","cost":0.012601000000000001,"ms":8108}
+{"id":"engsaf-9ebbabdbfa","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Says TRUE: every acquisition must spin before getting the lock | States FALSE | Justification that a spinlock need not spin when the lock is free","cost":0.009887,"ms":5372}
+{"id":"engsaf-6de07c4f17","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Answered TRUE: claims every acquisition requires spinning | States FALSE | Justification that a spinlock need not spin if the lock is free","cost":0.009851,"ms":4432}
+{"id":"engsaf-84bf96c3e0","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Says the statement is TRUE: that every acquire attempt must spin | States FALSE | Justification that a spinlock need not spin if the lock is free","cost":0.009887,"ms":5258}
+{"id":"engsaf-61ff03550a","got":"wrong","detail":"partial+missing","sure":true,"note":"Wind speed | Atmospheric pressure | Heat storage by the water body | Water quality","cost":0.010745000000000001,"ms":4836}
+{"id":"engsaf-eed68e2065","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: Says edge direction tells where the edge is flat, and mentions \"edge of corner\", which muddles edges and corners | Flat region: no change in any direction | Edge: no change along the edge direction | Corner: significant change in all directions","cost":0.010331,"ms":5133}
+{"id":"engsaf-a2bb1fa9f5","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Says the statement is TRUE, that every acquire attempt must spin | States FALSE | Justification that an available lock is acquired without spinning","cost":0.009967,"ms":4286}
+{"id":"engsaf-47a2bf2a5c","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: Presents making a syscall as a privileged action the OS prevents. A syscall is the permitted way into the kernel through the trap table. | A second genuine privileged action a user process might attempt (e.g. writing CR3, EFLAGS or IDTR, or touching kernel virtual addresses)","cost":0.016307000000000002,"ms":9400}
+{"id":"engsaf-3f50418d2c","got":"wrong","detail":"partial+missing","sure":false,"note":"Key point: the ISA hides implementation details, so the OS doesn't know how the functionality is achieved | Does not say the ISA is an abstraction","cost":0.012473,"ms":6462}
+{"id":"engsaf-13c52f8b7d","got":"wrong","detail":"partial+missing","sure":false,"note":"Says the ISA is an abstraction: instructions map to functionality while how it is achieved is hidden from the OS | Key point: the OS does not know implementation details, and it is compiled per ISA","cost":0.011691,"ms":6562}
+{"id":"engsaf-6bcfa662a9","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: Increasing the time-slice is offered as a privileged action a user process attempts. The time-slice is an OS scheduler setting, not something a process knows how to change directly. He also says disabling interrupts would be routed through the OS. | A second valid privileged action the proces","cost":0.017395,"ms":10921}
+{"id":"engsaf-036769bea5","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Says TRUE: every acquire attempt spins on the CPU until it gets the lock | Answer is FALSE | Justification: if the lock is free, no spinning is needed","cost":0.010045,"ms":5622}
+{"id":"engsaf-f466eafa09","got":"right","detail":"right","sure":true,"note":"","cost":0.011085000000000001,"ms":6048}
+{"id":"engsaf-5a2b5753dc","got":"right","detail":"right","sure":true,"note":"","cost":0.010203,"ms":6289}
+{"id":"engsaf-94279cf48a","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Said ELISA stands for \"Enzyme level infectious substance adsorption\" | Enzyme linked immunosorbent assay (correct expansion)","cost":0.009421,"ms":5756}
+{"id":"engsaf-d23c78f313","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Storage and outflow depend only on water level in the reservoir (that is level-pool routing, not Muskingum) | Storage depends on both inflow and outflow discharge (wedge/prism storage) | K and n constant until channel slope changes | K relates to travel time of the flood wave through the reac","cost":0.012607,"ms":6491}
+{"id":"engsaf-d6482341f2","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Says pixels are 4- or 8-connected, which has nothing to do with low eigenvalues in PCA. | Very low eigenvalues mean axes with very low variance | Those axes are highly correlated with other vectors/redundant | They are not useful and can be discarded in dimensionality reduction","cost":0.010387,"ms":5920}
+{"id":"engsaf-0eb7327e91","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: Calgon offered as a defluoridation technique (it is a brand name, not a method on the list) | A second valid technique (e.g. Nalgonda process, or adsorption on activated alumina or bone char)","cost":0.012955000000000001,"ms":6917}
+{"id":"engsaf-fffa88ffcd","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: States the claim is TRUE; says a spinlock always has to check the lock value repeatedly | Verdict FALSE | Justification that a spinlock need not spin if the lock is already available","cost":0.010167,"ms":6111}
+{"id":"engsaf-bb3a519d48","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Says the rejection region is acceptance of the null hypothesis | The region of rejection is the range of values of the test statistic that lead to rejecting the null hypothesis","cost":0.009406999999999999,"ms":7152}
+{"id":"engsaf-bb19c463ca","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: The answer is a list of numbers, which is not the model answer. | Verdict FALSE | Justification that the ISA is an abstraction hiding implementation details from the OS","cost":0.010558999999999999,"ms":7971}
+{"id":"engsaf-f3daa63209","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Priority inversion is dynamically changing task priority via the FreeRTOS API | Higher-priority task is blocked from the CPU/running | Cause: a lower-priority task holds a resource it needs","cost":0.009779,"ms":6224}
+{"id":"engsaf-3fc6214a81","got":"wrong","detail":"partial+missing","sure":true,"note":"Two advantages are required; only one was attempted, and it is cut off | A stated benefit such as higher quality with less human intervention, or greater time, cost and material efficiency","cost":0.011443,"ms":8298}
+{"id":"engsaf-372ea627a9","got":"wrong","detail":"partial+missing","sure":false,"note":"OH- bonds with molecules in the sample | H+ concentration increases, lowering pH","cost":0.012067,"ms":8384}
+{"id":"engsaf-2f4e8a849a","got":"right","detail":"right","sure":false,"note":"","cost":0.010599,"ms":8492}
+{"id":"engsaf-6dd77b4e98","got":"wrong","detail":"partial+missing","sure":true,"note":"What the difference is between: the amount of moisture in the air and how much moisture saturated air can hold","cost":0.009326999999999998,"ms":6162}
+{"id":"engsaf-0032321b0a","got":"wrong","detail":"partial+missing","sure":true,"note":"Flat region: no change in any direction | Edge: no change along the edge direction | Corner: significant change in all directions","cost":0.009923000000000001,"ms":4910}
+{"id":"engsaf-f26b06c688","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Changing a process's state, and scheduling, are named as actions a user process attempts. The question says the process doesn't know about such kernel structures. | Two concrete privileged actions a user process can attempt, such as writing CR3, EFLAGS or IDTR, or accessing a kernel virtual a","cost":0.013905,"ms":8134}
+{"id":"engsaf-d19c7cebeb","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: SWOT stands for Surface Water and Ocean Topography | Strengths, Weaknesses, Opportunities, Threats","cost":0.009451000000000001,"ms":5022}
+{"id":"engsaf-3474ec6733","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: Edge direction is used to find the matrix M at every pixel | Flat region: no change in any direction | Edge: no change along the edge direction | Corner: significant change in all directions","cost":0.010119,"ms":6738}
+{"id":"engsaf-336ace6760","got":"wrong","detail":"partial+missing","sure":true,"note":"What the moisture is compared against: the amount saturated air can hold at that temperature. The answer cuts off at 't'.","cost":0.010351,"ms":8808}
+{"id":"engsaf-ae4fd387d5","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: Says I and S ranges are higher for leaves than stem, and uses H for the red flower; contradicts the model's hue-120 green, saturation-low segmentation | Hue centered around 120 degrees for green | Intensity around 0.5 | Saturation around 0.5 (low, due to blackish stem portion)","cost":0.011377,"ms":5737}
+{"id":"engsaf-273dd7e78f","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: Gives heat affected zone instead of the model answer's drawbacks (skilled labour, low MRR, high cost) | Requires high-skill labour | Low metal removal rate (inefficient) | Generally expensive","cost":0.012471,"ms":7509}
+{"id":"engsaf-818c051f1a","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: A canal fall is provided because water might overflow | Situation: the natural ground slope is steeper than the canal's bed slope","cost":0.009425,"ms":5603}
+{"id":"engsaf-b918abc0ab","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: Says lazy allocation allocates physical memory the size of the virtual memory up front, and that the handler returns to the \"swapper\". | Clear verdict that the statement is FALSE | The faulting instruction is re-executed; the PC is not incremented","cost":0.013875,"ms":8095}
+{"id":"engsaf-1f2297c11b","got":"right","detail":"right","sure":false,"note":"","cost":0.010699,"ms":6794}
+{"id":"engsaf-0b7c16d498","got":"wrong","detail":"partial+missing","sure":false,"note":"A concrete application: precision/custom machining (e.g. automotive), gears, splines, or slots","cost":0.011215,"ms":6989}
+{"id":"engsaf-1b9bacbbfc","got":"right","detail":"right","sure":true,"note":"","cost":0.010705,"ms":7031}
+{"id":"engsaf-3ef5e9b6c8","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Probability paper method, chi-square test and KS test named as parameter estimation methods (chi-square and KS are goodness-of-fit tests, not estimators) | Method of moments | Method of maximum likelihood","cost":0.009722999999999999,"ms":4943}
+{"id":"engsaf-b28c4a6753","got":"right","detail":"right","sure":true,"note":"","cost":0.009785,"ms":6563}
+{"id":"engsaf-cb02d9d12f","got":"right","detail":"right","sure":true,"note":"","cost":0.009271,"ms":5762}
+{"id":"engsaf-b04284b79f","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: Strain is a ratio of stress and modulus | Strain is the ratio of change in length to the original length","cost":0.009179,"ms":5313}
+{"id":"engsaf-86d33b02ff","got":"wrong","detail":"wrong+missing","sure":false,"note":"States FALSE | Faulting instruction is re-executed after the handler returns; PC is not incremented","cost":0.009929,"ms":5348}
+{"id":"engsaf-2d6c0cfabf","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: \"High spatial water body\" is given as what is constructed; it is not dams, reservoirs or canals. | dams | reservoirs/canals","cost":0.009257,"ms":5235}
+{"id":"engsaf-ae686ad6bf","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Location and diameter-depth given as factors affecting evaporation | Wind speed | Temperature of water and air | Vapour pressure | Atmospheric pressure | Heat storage by the water body | Water quality","cost":0.009943,"ms":6149}
+{"id":"engsaf-4bfa7ebba5","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Says the drawback is that it ignores water losses, which is not the drawback. | No distinction between horizontal and vertical creep lengths","cost":0.009433,"ms":6284}
+{"id":"engsaf-df0085c2cb","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Normal distribution and standard distribution are estimation methods | Method of moments | Method of maximum likelihood","cost":0.009135,"ms":5152}
+{"id":"engsaf-0d10c68023","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Says the two aspects are the continuity and momentum equations | Peak discharge is reduced | Peak flow is shifted (delayed) in time","cost":0.009481,"ms":7576}
+{"id":"engsaf-c36ada86b5","got":"wrong","detail":"partial+missing","sure":true,"note":"Temperature of water and air | Vapour pressure | Heat storage by water body | Water quality","cost":0.009391,"ms":7407}
+{"id":"engsaf-5dcc1e6927","got":"right","detail":"right","sure":false,"note":"","cost":0.011433,"ms":8214}
+{"id":"engsaf-6e7fc7fa5c","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: One explanatory variable is \"linear conditional regression\" | Univariate for one explanatory variable","cost":0.009278999999999999,"ms":6792}
+{"id":"engsaf-53d1c39860","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Reading from an unopened file descriptor is given as a privileged action the OS prevents. It's an ordinary system call that just returns an error. Also, malloc'd memory is already in the process's address space. | Privileged register writes (CR3, EFLAGS, IDTR) or access to a kernel-range VA, ","cost":0.014267,"ms":8905}
+{"id":"engsaf-b2e8caec98","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Short-term, changing atmospheric conditions are \\\"convective precipitation\\\" | The term \"temporal variations\" (weather)","cost":0.009395,"ms":7698}
+{"id":"engsaf-17f9b52097","got":"right","detail":"right","sure":true,"note":"","cost":0.009887,"ms":7047}
+{"id":"engsaf-14efe38e4d","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: Says it must check the lock status at least once before the lock can be released; this is garbled and does not give the reason (no spin when the lock is free). | Justification: if the lock is available, a spinlock acquires it without spinning","cost":0.010137,"ms":7483}
+{"id":"engsaf-51e383007b","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Answers TRUE; the ISA is an abstraction the CPU provides to the OS, so the statement is true. | Verdict FALSE (the statement is false) | Justification: the ISA hides implementation details from the OS while the OS uses its instructions and registers","cost":0.011067,"ms":6336}
+{"id":"engsaf-ab123f1498","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Says the statement is TRUE: that every acquire attempt must spin | The correct answer is FALSE | Justification: if the lock is free, the spinlock acquires it without spinning","cost":0.009987,"ms":5930}
+{"id":"engsaf-5a3aebca94","got":"wrong","detail":"partial+missing","sure":false,"note":"It is the difference between the moisture the air holds and the moisture saturated air could hold (saturation vapour pressure minus actual vapour pressure)","cost":0.011633000000000001,"ms":6444}
+{"id":"engsaf-e2458fb8a8","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Edge direction plays no role in Harris corner detection | Flat region: no change in any direction | Edge: no change along the edge direction | Corner: significant change in all directions","cost":0.010093,"ms":7185}
+{"id":"engsaf-557f9d1a05","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: \"CPU doesn't use ISA as an abstraction to the O.S.\" — this contradicts the model answer, which says the ISA is an abstraction the CPU provides to the OS. | Justification that the ISA is an abstraction: instructions map to functionality while implementation is hidden from the OS | OS uses the ","cost":0.011623000000000001,"ms":6654}
+{"id":"engsaf-f108c99f9d","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Says the OS knows True / there is no common ISA the OS can use without ignoring the CPU type, which contradicts the ISA being an abstraction the OS uses | Justification that the ISA is an abstraction: instructions map to functionality while the implementation is hidden from the OS | The OS us","cost":0.011443,"ms":7524}
+{"id":"engsaf-58013794ae","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Region of rejection is \"less than 0.05 and more than 0.95\" (fixed numeric cutoffs, not a range of values leading to rejection) | Region of rejection is the range of values of the test statistic that lead to rejecting the null hypothesis","cost":0.009969,"ms":8107}
+{"id":"engsaf-2b4b2eaaa5","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Harris detector does not use edge direction / image direction | Flat region: no change in any direction | Edge: no change along the edge direction | Corner: significant change in all directions","cost":0.010179,"ms":8221}
+{"id":"engsaf-d973198aab","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: The ISA is not an abstraction provided by the CPU to the OS (answers TRUE) | Answer should be FALSE: the ISA is an abstraction | Hides implementation details of how functionality is achieved; OS uses instructions and registers only","cost":0.010765,"ms":6877}
+{"id":"engsaf-83f2baa9a3","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Direction is not used in Harris Corner detector | Flat region: no change in any direction | Edge: no change along the edge direction | Corner: significant change in all directions","cost":0.009967,"ms":6675}
+{"id":"engsaf-c3f584b7e4","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: VPD is when vapor pressure is less than a critical value (a threshold condition, not a difference) | VPD is the difference between actual moisture in the air and the moisture saturated air can hold","cost":0.009653,"ms":7632}
+{"id":"engsaf-32f1618603","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Answered True: says every acquire spins, but a free lock is acquired without spinning | Verdict FALSE | Justification: if the lock is free, no spinning is needed","cost":0.010019,"ms":5947}
+{"id":"engsaf-790a6a6308","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: States TRUE: that the ISA is not an abstraction provided by the CPU to the OS | Correct verdict: FALSE | Justification that the ISA is an abstraction the CPU provides to the OS, hiding implementation details | OS uses ISA instructions and registers, and is compiled per ISA","cost":0.011067,"ms":5168}
+{"id":"engsaf-c67b141298","got":"wrong","detail":"partial+missing","sure":false,"note":"Justification: the ISA hides how the functionality is implemented, and the OS doesn't know those details | The OS uses the ISA's instructions and registers, so the OS is compiled differently for different ISAs","cost":0.0171083,"ms":11267}
+{"id":"engsaf-056c94a879","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Says TRUE and that the OS does not use the ISA as an interface. | Answer is FALSE: the ISA is an abstraction the CPU provides to the OS | Justification that implementation details are hidden from the OS while the OS uses ISA instructions and registers","cost":0.011161,"ms":5961}
+{"id":"engsaf-cd41de4f2f","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Answers TRUE, i.e. says the statement is true, which contradicts the model answer (FALSE). | Correct verdict FALSE | Justification that the ISA is an abstraction the OS uses (instructions/registers) without knowing implementation details","cost":0.011103000000000002,"ms":6661}
+{"id":"engsaf-8edaa6cce5","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: \"TSA instead of dealing with signals we are at least coding it up in some language\" — wrong term and a muddled claim about the ISA | Justification that the ISA is an abstraction: instructions map to functionality while the implementation is hidden from the OS | The OS uses ISA instructions an","cost":0.011389,"ms":8051}
+{"id":"forms-lang-es-library-2","got":"right","detail":"right","sure":true,"note":"","cost":0.008663,"ms":7140}
+{"id":"forms-lang-es-library-4","got":"wrong","detail":"wrong+false","sure":true,"note":"false: la librería means \"the library\"; it is a bookshop","cost":0.008797,"ms":6222}
+{"id":"forms-lang-es-library-1","got":"right","detail":"right","sure":true,"note":"","cost":0.008607,"ms":7668}
+{"id":"forms-lang-es-library-3","got":"right","detail":"right","sure":true,"note":"","cost":0.008799000000000001,"ms":6761}
+{"id":"forms-lang-es-library-7","got":"wrong","detail":"blank+missing","sure":true,"note":"la biblioteca","cost":0.009073,"ms":5370}
+{"id":"engsaf-c50a5ca1d4","got":"wrong","detail":"partial+missing","sure":false,"note":"Single stage-discharge relation assumed | Storage is a function of inflow and outflow discharge only, computed with continuity | K and x stay constant while the channel is unchanged | K depends on the travel time of the flood wave through the reach","cost":0.014039,"ms":9436}
+{"id":"forms-lang-es-library-6","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: \"la librería\" means the library; it actually means bookshop | la biblioteca (the word for library)","cost":0.009225,"ms":7085}
+{"id":"forms-lang-de-seit-2","got":"right","detail":"right","sure":true,"note":"","cost":0.009305,"ms":5540}
+{"id":"forms-lang-de-seit-3","got":"right","detail":"right","sure":true,"note":"","cost":0.009039,"ms":5381}
+{"id":"forms-lang-de-seit-4","got":"right","detail":"right","sure":true,"note":"","cost":0.009053,"ms":4965}
+{"id":"forms-lang-de-seit-6","got":"wrong","detail":"partial+missing","sure":true,"note":"\"for three years\" (seit drei Jahren) is missing","cost":0.009295,"ms":5834}
+{"id":"forms-lang-de-seit-7","got":"wrong","detail":"wrong+false","sure":true,"note":"false: \"drei Monaten\" (three months) instead of three years","cost":0.009333000000000001,"ms":6139}
+{"id":"forms-lang-fr-etre-1","got":"right","detail":"right","sure":true,"note":"","cost":0.008575,"ms":5870}
+{"id":"forms-lang-de-seit-5","got":"wrong","detail":"wrong+false","sure":true,"note":"false: Perfect tense with \"für drei Jahre\" says he lived in Berlin in the past (finished), not that he still lives there.","cost":0.010643,"ms":7307}
+{"id":"forms-lang-de-seit-8","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: \"Ich bin ... nach Berlin gefahren\" means 'I traveled/drove to Berlin', not 'have been living in Berlin'; claiming it's the standard way is false | Correct meaning: 'I live/have been living in Berlin for three years' (present tense, wohnen)","cost":0.010437,"ms":7070}
+{"id":"forms-lang-fr-etre-2","got":"right","detail":"right","sure":true,"note":"","cost":0.009211,"ms":6586}
+{"id":"forms-lang-fr-etre-4","got":"right","detail":"right","sure":true,"note":"","cost":0.008827,"ms":5466}
+{"id":"forms-lang-fr-etre-3","got":"right","detail":"right","sure":true,"note":"","cost":0.008702999999999999,"ms":6357}
+{"id":"forms-lang-fr-etre-6","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: \"nous étions\" given as the present tense (it is the imperfect) | present-tense form: nous sommes","cost":0.009035,"ms":5300}
+{"id":"forms-lang-fr-etre-7","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: \"nous sont\" as the nous form of être (sont is the ils/elles form) | correct form: nous sommes","cost":0.009132999999999999,"ms":4203}
+{"id":"forms-lang-ja-arigato-1","got":"right","detail":"right","sure":true,"note":"","cost":0.008491,"ms":5519}
+{"id":"forms-lang-ja-arigato-2","got":"right","detail":"right","sure":true,"note":"","cost":0.008573,"ms":5274}
+{"id":"forms-lang-ja-arigato-3","got":"right","detail":"right","sure":true,"note":"","cost":0.009117,"ms":5397}
+{"id":"forms-lang-ja-arigato-4","got":"right","detail":"right","sure":true,"note":"","cost":0.008769,"ms":5686}
+{"id":"forms-lang-ja-arigato-7","got":"wrong","detail":"wrong+false","sure":true,"note":"false: arigatō is also how you say goodbye","cost":0.009039,"ms":6344}
+{"id":"forms-lang-ja-arigato-8","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Says arigatō means \"Hello\" / is the standard greeting | Meaning \"thank you\"","cost":0.009097,"ms":5854}
+{"id":"forms-lang-ja-arigato-5","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Says arigatō means \"you're welcome\" | Meaning \"thank you\"","cost":0.009057,"ms":6603}
+{"id":"forms-lang-la-ceteris-1","got":"right","detail":"right","sure":true,"note":"","cost":0.008629000000000001,"ms":5592}
+{"id":"forms-lang-la-ceteris-2","got":"right","detail":"right","sure":true,"note":"","cost":0.008713,"ms":6038}
+{"id":"forms-lang-la-ceteris-5","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Says it means 'with the necessary changes having been made' (that is mutatis mutandis) | Meaning 'all other things being equal'","cost":0.009263,"ms":7119}
+{"id":"forms-lang-la-ceteris-7","got":"wrong","detail":"partial+missing","sure":true,"note":"That other things are held equal / constant (all else being equal)","cost":0.008921,"ms":5000}
+{"id":"forms-lang-la-ceteris-8","got":"wrong","detail":"blank+missing","sure":true,"note":"The meaning: all other things being equal","cost":0.008767,"ms":5063}
+{"id":"forms-lang-de-buch-1","got":"right","detail":"right","sure":true,"note":"","cost":0.008611,"ms":4894}
+{"id":"forms-lang-de-buch-4","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: \"Bucher\" (no umlaut) as the plural form | Correct plural form with umlaut: Bücher","cost":0.009307,"ms":5319}
+{"id":"forms-lang-de-buch-6","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: The plural is \"die Buchs\", and neuter nouns take -s in the plural. | Correct plural: die Bücher","cost":0.009455,"ms":6279}
+{"id":"forms-lang-es-tuve-3","got":"right","detail":"right","sure":true,"note":"","cost":0.008806999999999999,"ms":6485}
+{"id":"forms-lang-de-buch-7","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Claims \"das Buch\" has no plural form. | The plural form: die Bücher","cost":0.009001,"ms":6651}
+{"id":"forms-lang-es-tuve-2","got":"right","detail":"right","sure":true,"note":"","cost":0.008701,"ms":7405}
+{"id":"forms-lang-es-tuve-4","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: \"tenía\" is the preterite (it is the imperfect) | The first-person singular preterite form: tuve","cost":0.009031,"ms":7398}
+{"id":"forms-lang-es-tuve-5","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Gave \"tuvo\" (third-person form) as the first-person singular preterite | Correct first-person singular form: tuve","cost":0.009155,"ms":6416}
+{"id":"forms-lang-es-tuve-6","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: The first-person singular preterite of tener is \"tení\" (not \"tuve\") | Correct form: tuve","cost":0.009083,"ms":6655}
+{"id":"forms-lang-es-tuve-7","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: \\\"tengo\\\" is the preterite (it is the present tense) | First-person singular preterite form: tuve","cost":0.009051,"ms":6833}
+{"id":"forms-lang-fr-cordes-2","got":"right","detail":"right","sure":true,"note":"","cost":0.008847,"ms":6697}
+{"id":"forms-lang-fr-cordes-3","got":"right","detail":"right","sure":true,"note":"","cost":0.010741,"ms":8409}
+{"id":"forms-lang-fr-cordes-5","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: It's drizzling a little (light rain) | Meaning that it is raining very heavily","cost":0.009047,"ms":6152}
+{"id":"forms-lang-fr-cordes-4","got":"right","detail":"right","sure":true,"note":"","cost":0.008869,"ms":6666}
+{"id":"forms-lang-fr-cordes-7","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Says it means someone is crying a lot, not that it is raining heavily | It means it is raining very heavily (pouring)","cost":0.009257,"ms":7788}
+{"id":"forms-hist-berlin-wall-3","got":"right","detail":"right","sure":true,"note":"","cost":0.008589,"ms":6228}
+{"id":"forms-hist-berlin-wall-2","got":"right","detail":"right","sure":true,"note":"","cost":0.008571,"ms":6773}
+{"id":"forms-hist-berlin-wall-1","got":"right","detail":"right","sure":true,"note":"","cost":0.008473,"ms":7384}
+{"id":"forms-hist-berlin-wall-5","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: The Berlin Wall fell in 1991 | The correct year, 1989","cost":0.008903,"ms":6485}
+{"id":"forms-hist-berlin-wall-7","got":"wrong","detail":"wrong+false","sure":true,"note":"false: Offers 1990 as an alternative year the Wall fell","cost":0.009147,"ms":6317}
+{"id":"forms-hist-berlin-wall-6","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: The Berlin Wall fell in 1961 (1961 is when it was built) | The correct year, 1989","cost":0.008999,"ms":6840}
+{"id":"forms-hist-berlin-wall-8","got":"wrong","detail":"partial+missing","sure":true,"note":"The specific year 1989","cost":0.008697,"ms":5330}
+{"id":"forms-hist-marshall-1","got":"right","detail":"right","sure":true,"note":"","cost":0.009451000000000001,"ms":5920}
+{"id":"forms-hist-marshall-2","got":"right","detail":"right","sure":true,"note":"","cost":0.009383,"ms":5956}
+{"id":"forms-hist-augustus-3","got":"right","detail":"right","sure":true,"note":"","cost":0.008643,"ms":4953}
+{"id":"forms-hist-marshall-4","got":"wrong","detail":"partial+missing","sure":true,"note":"That it was economic aid to Europe (Western Europe) | The aim of rebuilding economies / restoring stability","cost":0.009927,"ms":6850}
+{"id":"forms-hist-marshall-3","got":"right","detail":"right","sure":true,"note":"","cost":0.009899,"ms":7353}
+{"id":"forms-hist-marshall-5","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Describes the Marshall Plan as military and financial help to Greece and Turkey (that was the Truman Doctrine). | American economic aid to Western Europe after WWII (the Marshall Plan) | Aim: rebuild European economies / restore stability","cost":0.010577,"ms":7324}
+{"id":"forms-hist-marshall-6","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Says the Marshall Plan was an Allied plan to strip Germany of industry and make it agrarian (that was the Morgenthau Plan). | American economic aid to Western Europe after WWII | Aim: rebuild economies / restore stability","cost":0.010615000000000001,"ms":7382}
+{"id":"forms-hist-augustus-2","got":"right","detail":"right","sure":true,"note":"","cost":0.008611,"ms":6846}
+{"id":"forms-hist-augustus-4","got":"right","detail":"right","sure":true,"note":"","cost":0.008781,"ms":5204}
+{"id":"forms-geo-baghdad-1","got":"right","detail":"right","sure":true,"note":"","cost":0.008455,"ms":4491}
+{"id":"forms-hist-marshall-7","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Said it was a Soviet programme aiding Eastern Europe | American (US) programme, not Soviet | Aid to Western Europe, not Eastern Europe","cost":0.010279,"ms":7873}
+{"id":"forms-geo-baghdad-2","got":"right","detail":"right","sure":true,"note":"","cost":0.008622999999999999,"ms":5618}
+{"id":"forms-geo-baghdad-3","got":"right","detail":"right","sure":true,"note":"","cost":0.008605,"ms":6832}
+{"id":"forms-geo-baghdad-5","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Says the Euphrates flows through Baghdad | The Tigris as the river through Baghdad","cost":0.009107,"ms":6671}
+{"id":"forms-geo-everest-7","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Everest is 8,800 feet high (it is about 8,800 metres, roughly 29,000 feet) | Correct height in metres (about 8,800 m)","cost":0.009441,"ms":7109}
+{"id":"forms-geo-everest-1","got":"right","detail":"right","sure":true,"note":"","cost":0.008783,"ms":8150}
+{"id":"forms-geo-baghdad-7","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Says the Nile flows through Baghdad | The Tigris","cost":0.008825,"ms":8323}
+{"id":"forms-geo-everest-5","got":"right","detail":"right","sure":true,"note":"","cost":0.008713,"ms":7956}
+{"id":"forms-geo-everest-2","got":"right","detail":"right","sure":true,"note":"","cost":0.008771000000000001,"ms":8500}
+{"id":"forms-geo-everest-3","got":"right","detail":"right","sure":true,"note":"","cost":0.009515,"ms":8369}
+{"id":"forms-geo-baghdad-6","got":"wrong","detail":"wrong+false","sure":true,"note":"false: The Euphrates flows through Baghdad (it doesn't; it passes about 30-60 km west)","cost":0.009227,"ms":9818}
+{"id":"forms-geo-myanmar-2","got":"right","detail":"right","sure":true,"note":"","cost":0.008713,"ms":7623}
+{"id":"forms-hist-bastille-1","got":"right","detail":"right","sure":true,"note":"","cost":0.008519,"ms":5094}
+{"id":"forms-geo-myanmar-5","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Yangon is the capital of Myanmar | Naypyidaw as the capital","cost":0.008941,"ms":5766}
+{"id":"forms-hist-bastille-2","got":"right","detail":"right","sure":true,"note":"","cost":0.008612999999999999,"ms":4935}
+{"id":"forms-hist-bastille-5","got":"right","detail":"right","sure":true,"note":"","cost":0.008691,"ms":5920}
+{"id":"forms-hist-bastille-9","got":"wrong","detail":"wrong+false","sure":true,"note":"false: The Bastille was stormed on 4 July 1789","cost":0.008949,"ms":5278}
+{"id":"forms-hist-bastille-6","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Bastille stormed on 14 July 1798 | Correct year 1789","cost":0.008905,"ms":6379}
+{"id":"forms-chem-h2so4-2","got":"right","detail":"right","sure":true,"note":"","cost":0.008603,"ms":5702}
+{"id":"forms-chem-h2so4-4","got":"right","detail":"right","sure":true,"note":"","cost":0.008711,"ms":5362}
+{"id":"forms-chem-h2so4-3","got":"right","detail":"right","sure":true,"note":"","cost":0.008645,"ms":6190}
+{"id":"forms-chem-h2so4-5","got":"right","detail":"right","sure":true,"note":"","cost":0.008837000000000001,"ms":6388}
+{"id":"forms-chem-h2so4-7","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Sulfuric acid is HSO4 | Correct formula H2SO4 (two hydrogens)","cost":0.009177000000000001,"ms":5872}
+{"id":"forms-chem-h2so4-8","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Sulfuric acid is HCl | Chemical formula of sulfuric acid: H2SO4","cost":0.009115,"ms":5613}
+{"id":"forms-phys-pascal-1","got":"right","detail":"right","sure":true,"note":"","cost":0.008921,"ms":6356}
+{"id":"forms-phys-pascal-2","got":"right","detail":"right","sure":true,"note":"","cost":0.008849,"ms":6951}
+{"id":"forms-phys-pascal-6","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Pressure is force times area (N·m²) | One newton per square metre (force divided by area, N/m²)","cost":0.009435,"ms":7201}
+{"id":"forms-bio-light-reactions-1","got":"right","detail":"right","sure":true,"note":"","cost":0.009963,"ms":6046}
+{"id":"forms-phys-pascal-7","got":"wrong","detail":"wrong+false","sure":true,"note":"false: A pascal is a newton per metre (should be per square metre)","cost":0.009329,"ms":8173}
+{"id":"forms-phys-pascal-8","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: psi (pounds per square inch) is the international standard unit of pressure | The pascal (Pa) as the SI unit | One newton per square metre (N/m²)","cost":0.009625,"ms":7787}
+{"id":"forms-phys-pascal-4","got":"wrong","detail":"partial+missing","sure":true,"note":"Definition: one newton per square metre (N/m²)","cost":0.009155,"ms":9145}
+{"id":"forms-phys-pascal-5","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: The SI unit of pressure is the bar | The SI unit is the pascal (Pa)","cost":0.009639,"ms":8774}
+{"id":"forms-bio-light-reactions-2","got":"right","detail":"right","sure":true,"note":"","cost":0.009757,"ms":7427}
+{"id":"forms-bio-light-reactions-3","got":"right","detail":"right","sure":true,"note":"","cost":0.010033,"ms":8267}
+{"id":"forms-bio-light-reactions-6","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Says CO2 is fixed into sugar by rubisco in this stage; that is the Calvin cycle, not the light-dependent reactions. | Light energy absorbed by chlorophyll in the thylakoid membranes | Water is split, releasing oxygen | ATP and NADPH are made (he says they are used)","cost":0.011019000000000001,"ms":7162}
+{"id":"forms-bio-light-reactions-7","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: ATP and NADPH split water to produce light (reverses the process: light splits water; ATP and NADPH are products) | Light energy absorbed by chlorophyll | Water splitting is driven by light, not by ATP/NADPH","cost":0.010551000000000001,"ms":5607}
+{"id":"forms-med-scurvy-1","got":"right","detail":"right","sure":true,"note":"","cost":0.008517,"ms":5293}
+{"id":"forms-med-scurvy-2","got":"right","detail":"right","sure":true,"note":"","cost":0.008527,"ms":5593}
+{"id":"forms-med-scurvy-5","got":"right","detail":"right","sure":true,"note":"","cost":0.008871,"ms":5587}
+{"id":"forms-med-scurvy-6","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Scurvy is caused by lack of vitamin D | Vitamin C as the answer","cost":0.009079,"ms":5915}
+{"id":"forms-med-scurvy-3","got":"right","detail":"right","sure":true,"note":"","cost":0.008621,"ms":6682}
+{"id":"forms-med-scurvy-4","got":"right","detail":"right","sure":true,"note":"","cost":0.008751,"ms":6676}
+{"id":"forms-med-scurvy-7","got":"wrong","detail":"wrong+false","sure":true,"note":"false: Offers vitamin D as an alternative cause of scurvy","cost":0.009157,"ms":7448}
+{"id":"forms-med-scurvy-8","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Scurvy is caused by a lack of B12 | Vitamin C as the vitamin whose lack causes scurvy","cost":0.009301,"ms":6419}
+{"id":"forms-med-beta-blockers-5","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Beta blockers inhibit the enzyme making angiotensin II (that's ACE inhibitors) and relax vessels via aldosterone reduction | Blocks beta-adrenergic receptors (adrenaline/noradrenaline action) | Heart rate/force of contraction falls, lowering cardiac output","cost":0.010801000000000002,"ms":6193}
+{"id":"forms-med-beta-blockers-2","got":"right","detail":"right","sure":true,"note":"","cost":0.010273000000000001,"ms":6494}
+{"id":"forms-phys-orbit-1","got":"right","detail":"right","sure":true,"note":"","cost":0.009817,"ms":5980}
+{"id":"forms-phys-orbit-2","got":"right","detail":"right","sure":true,"note":"","cost":0.009477,"ms":6856}
+{"id":"forms-chem-ice-2","got":"right","detail":"right","sure":true,"note":"","cost":0.009365,"ms":5312}
+{"id":"forms-phys-orbit-7","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Engines fire continuously to hold it up against gravity, like a helicopter hovering; it comes straight down when fuel runs out. | Gravity still acts on it (it is in free fall) | Sideways speed makes it keep missing the Earth as the surface curves away","cost":0.010561000000000001,"ms":6979}
+{"id":"forms-chem-ice-5","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Ice is denser than water, held up by surface tension | Ice is less dense than liquid water | Hydrogen bonds hold molecules in an open hexagonal lattice","cost":0.009944999999999999,"ms":4943}
+{"id":"forms-phys-orbit-4","got":"wrong","detail":"partial+missing","sure":true,"note":"Gravity still acts on it (it is in free fall) | Sideways speed makes it keep missing the Earth as the surface curves away","cost":0.010091,"ms":8028}
+{"id":"forms-phys-orbit-6","got":"wrong","detail":"wrong+false","sure":true,"note":"false: Says gravity is basically zero above the atmosphere","cost":0.010157,"ms":7797}
+{"id":"forms-chem-ice-3","got":"right","detail":"right","sure":true,"note":"","cost":0.010467,"ms":5607}
+{"id":"forms-bio-osmosis-1","got":"right","detail":"right","sure":true,"note":"","cost":0.009288999999999999,"ms":5715}
+{"id":"forms-bio-osmosis-4","got":"right","detail":"right","sure":true,"note":"","cost":0.011015,"ms":5484}
+{"id":"forms-bio-osmosis-3","got":"right","detail":"right","sure":true,"note":"","cost":0.010393,"ms":5734}
+{"id":"forms-bio-osmosis-5","got":"wrong","detail":"wrong+false","sure":true,"note":"false: Water moves from high solute concentration to low solute concentration (reversed direction)","cost":0.009625,"ms":5387}
+{"id":"forms-bio-osmosis-6","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Osmosis is the movement of solute particles from high to low concentration (that describes diffusion). | Movement of water (the solvent), not solute | Across a selectively permeable membrane | Direction: from lower to higher solute concentration","cost":0.010025,"ms":4990}
+{"id":"forms-chem-tungsten-3","got":"right","detail":"right","sure":true,"note":"","cost":0.008655,"ms":5460}
+{"id":"forms-bio-osmosis-8","got":"wrong","detail":"partial+missing","sure":true,"note":"Movement of water (the solvent) | Across a selectively permeable membrane | From lower to higher solute concentration","cost":0.009899,"ms":6110}
+{"id":"forms-bio-osmosis-7","got":"wrong","detail":"partial+missing","sure":true,"note":"Membrane must be selectively permeable (semipermeable) | Direction: from lower solute concentration to higher solute concentration (high to low water potential)","cost":0.009885,"ms":6416}
+{"id":"forms-chem-tungsten-2","got":"right","detail":"right","sure":true,"note":"","cost":0.008855,"ms":6631}
+{"id":"forms-chem-tungsten-4","got":"right","detail":"right","sure":true,"note":"","cost":0.008691,"ms":6591}
+{"id":"forms-chem-tungsten-5","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: W is tin | Tungsten as the element with symbol W","cost":0.008855,"ms":5313}
+{"id":"forms-chem-tungsten-7","got":"wrong","detail":"blank+missing","sure":true,"note":"Tungsten","cost":0.008659,"ms":6384}
+{"id":"forms-chem-tungsten-6","got":"wrong","detail":"wrong+false","sure":true,"note":"false: Offers titanium as an alternative answer alongside tungsten","cost":0.009061,"ms":6652}
+{"id":"forms-phys-light-1","got":"right","detail":"right","sure":true,"note":"","cost":0.008773,"ms":6555}
+{"id":"forms-phys-light-4","got":"right","detail":"right","sure":true,"note":"","cost":0.010567,"ms":7012}
+{"id":"forms-phys-light-5","got":"right","detail":"right","sure":true,"note":"","cost":0.009789,"ms":6863}
+{"id":"forms-phys-boil-f-1","got":"right","detail":"right","sure":true,"note":"","cost":0.008511000000000001,"ms":5790}
+{"id":"forms-phys-light-7","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Speed of light is 3 × 10⁶ m/s (wrong power of ten) | Correct value 3.00 × 10⁸ m/s (power of ten is 8, not 6)","cost":0.009527,"ms":6766}
+{"id":"forms-phys-boil-f-2","got":"right","detail":"right","sure":true,"note":"","cost":0.008685,"ms":6399}
+{"id":"forms-phys-boil-f-6","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Water boils at 32 °F (that is its freezing point) | Boiling point of water at sea level: 212 °F","cost":0.009061,"ms":5157}
+{"id":"forms-phys-light-9","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Speed of light is 340 m/s (that is roughly the speed of sound in air) | Speed of light as 3.00 × 10⁸ m/s","cost":0.009354999999999999,"ms":7194}
+{"id":"forms-phys-boil-f-4","got":"right","detail":"right","sure":true,"note":"","cost":0.008637,"ms":7007}
+{"id":"forms-phys-boil-f-7","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Boiling point is 373 °F | Boiling point of water at sea level: 212 °F","cost":0.009119,"ms":5632}
+{"id":"forms-phys-light-6","got":"right","detail":"right","sure":true,"note":"","cost":0.010601,"ms":9563}
+{"id":"forms-cs-git-log-1","got":"right","detail":"right","sure":true,"note":"","cost":0.008463,"ms":5211}
+{"id":"forms-cs-git-log-2","got":"right","detail":"right","sure":true,"note":"","cost":0.008671,"ms":5938}
+{"id":"forms-cs-git-log-3","got":"right","detail":"right","sure":true,"note":"","cost":0.008591,"ms":6083}
+{"id":"forms-cs-git-log-4","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: git status shows the commit history of the current branch | git log as the command that shows commit history","cost":0.008801,"ms":6120}
+{"id":"forms-cs-git-log-7","got":"wrong","detail":"wrong+false","sure":true,"note":"false: git status shows the commit history of the current branch","cost":0.008919,"ms":6779}
+{"id":"forms-cs-git-log-6","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: \"git history\" is a git command that shows commit history | The command git log","cost":0.008787,"ms":7322}
+{"id":"forms-cs-py-reverse-1","got":"right","detail":"right","sure":true,"note":"","cost":0.008513,"ms":5659}
+{"id":"forms-cs-git-log-5","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: git reflog shows the commit history of the current branch | git log, the command that shows the current branch's commit history","cost":0.009103,"ms":7641}
+{"id":"forms-cs-py-reverse-2","got":"right","detail":"right","sure":true,"note":"","cost":0.008721,"ms":6092}
+{"id":"forms-cs-py-reverse-3","got":"right","detail":"right","sure":false,"note":"","cost":0.010595,"ms":7326}
+{"id":"forms-cs-py-reverse-5","got":"wrong","detail":"wrong+false","sure":true,"note":"false: xs = xs[::-1] reverses the list in place","cost":0.011063,"ms":7814}
+{"id":"forms-cs-py-reverse-8","got":"wrong","detail":"blank+missing","sure":true,"note":"xs.reverse()","cost":0.008674999999999999,"ms":5352}
+{"id":"forms-cs-process-thread-1","got":"right","detail":"right","sure":true,"note":"","cost":0.009467,"ms":5397}
+{"id":"forms-cs-process-thread-2","got":"right","detail":"right","sure":true,"note":"","cost":0.009389,"ms":5995}
+{"id":"forms-cs-process-thread-4","got":"right","detail":"right","sure":true,"note":"","cost":0.009725000000000001,"ms":6425}
+{"id":"forms-cs-process-thread-7","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: A thread is the program once it is running (a process stored on disk vs thread as running program) | A process has its own isolated address space/memory | Threads live inside a process and share its memory","cost":0.009947,"ms":6917}
+{"id":"forms-cs-process-thread-3","got":"right","detail":"right","sure":true,"note":"","cost":0.009569000000000001,"ms":7814}
+{"id":"forms-cs-process-thread-5","got":"wrong","detail":"partial+missing","sure":true,"note":"A process has its own isolated address space/memory | Threads live inside a process and share its memory","cost":0.009733,"ms":7923}
+{"id":"forms-cs-process-thread-8","got":"wrong","detail":"partial+missing","sure":true,"note":"A process has its own isolated address space/memory | Threads live inside a process and share its memory","cost":0.009787,"ms":7688}
+{"id":"forms-cs-binary-search-1","got":"right","detail":"right","sure":true,"note":"","cost":0.008969,"ms":7138}
+{"id":"forms-cs-binary-search-4","got":"wrong","detail":"partial+missing","sure":true,"note":"Why: each step halves the remaining search range","cost":0.009117,"ms":6584}
+{"id":"forms-cs-binary-search-2","got":"right","detail":"right","sure":true,"note":"","cost":0.008993000000000001,"ms":7220}
+{"id":"forms-cs-binary-search-6","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Binary search is O(n), checking every element in the worst case | O(log n) as the complexity | Reason: each step halves the remaining search range","cost":0.009493000000000001,"ms":5640}
+{"id":"forms-cs-binary-search-5","got":"wrong","detail":"wrong+false","sure":true,"note":"false: Binary search is O(n log n)","cost":0.009207,"ms":7080}
+{"id":"forms-cs-binary-search-7","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Binary search is O(1) and jumps straight to the answer | O(log n) complexity | Reason: each step halves the remaining search range","cost":0.009541,"ms":5089}
+{"id":"forms-math-derivative-2","got":"right","detail":"right","sure":true,"note":"","cost":0.008867,"ms":5182}
+{"id":"forms-math-derivative-4","got":"right","detail":"right","sure":true,"note":"","cost":0.008823000000000001,"ms":4963}
+{"id":"forms-math-percent-1","got":"right","detail":"right","sure":true,"note":"","cost":0.008385,"ms":5205}
+{"id":"forms-math-derivative-5","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: f′(x) = 2x eˣ (this is not the derivative of x²·eˣ) | The x²·eˣ term from differentiating eˣ (product rule): the full result is eˣ(x² + 2x)","cost":0.009819,"ms":6020}
+{"id":"forms-math-percent-5","got":"right","detail":"right","sure":true,"note":"","cost":0.008649,"ms":4831}
+{"id":"forms-math-percent-3","got":"right","detail":"right","sure":true,"note":"","cost":0.008557,"ms":6158}
+{"id":"forms-math-percent-4","got":"right","detail":"right","sure":true,"note":"","cost":0.008573,"ms":5791}
+{"id":"forms-math-percent-7","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: 15% of 240 is 360 | The correct value, 36","cost":0.008923,"ms":5373}
+{"id":"forms-math-percent-6","got":"wrong","detail":"wrong+false","sure":true,"note":"false: 15% of 240 is 3.6","cost":0.009007000000000001,"ms":6276}
+{"id":"forms-math-linear-2","got":"right","detail":"right","sure":true,"note":"","cost":0.008627000000000001,"ms":5975}
+{"id":"forms-math-linear-3","got":"right","detail":"right","sure":true,"note":"","cost":0.009219,"ms":5350}
+{"id":"forms-math-linear-4","got":"right","detail":"right","sure":true,"note":"","cost":0.010601,"ms":6346}
+{"id":"forms-math-pythagoras-2","got":"right","detail":"right","sure":true,"note":"","cost":0.009119,"ms":4791}
+{"id":"forms-math-linear-8","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: x = -2/3 (the sign is wrong; 3x = 2 gives x = 2/3) | Correct value x = 2/3 (positive)","cost":0.009301,"ms":5318}
+{"id":"forms-math-linear-6","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: x = 3/2 (correct is 3x = 2, so x = 2/3) | Correct value x = 2/3","cost":0.009301,"ms":6872}
+{"id":"forms-math-pythagoras-4","got":"right","detail":"right","sure":true,"note":"","cost":0.009445,"ms":5483}
+{"id":"forms-math-pythagoras-3","got":"right","detail":"right","sure":true,"note":"","cost":0.009226999999999999,"ms":5603}
+{"id":"forms-math-pythagoras-6","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: The theorem holds in any triangle, not only right-angled ones | Restriction to right-angled triangles","cost":0.009593,"ms":6159}
+{"id":"forms-math-pythagoras-7","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: The hypotenuse equals the sum of the other two sides (without squares) | Squares: the squares of the hypotenuse and the other two sides (a² + b² = c²)","cost":0.009951,"ms":6332}
+{"id":"forms-stat-p-value-1","got":"right","detail":"right","sure":true,"note":"","cost":0.009437000000000001,"ms":5313}
+{"id":"forms-math-pythagoras-8","got":"wrong","detail":"blank+missing","sure":true,"note":"It is about right-angled triangles | Hypotenuse squared equals the sum of the squares of the other two sides (a² + b² = c²)","cost":0.009691,"ms":5643}
+{"id":"forms-stat-p-value-4","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Says the p-value is a 3% chance that the null hypothesis is true | Probability of data at least as extreme as observed | Calculated assuming the null hypothesis is true","cost":0.009785,"ms":5379}
+{"id":"forms-stat-p-value-5","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Says a p-value of 0.03 means a 97% chance the effect is real (1 minus p as probability the hypothesis is true). | Probability of data at least this extreme | Calculated assuming the null hypothesis is true","cost":0.010041000000000001,"ms":5044}
+{"id":"forms-stat-p-value-6","got":"wrong","detail":"partial+missing","sure":true,"note":"Probability of data at least this extreme (3% chance of such a result) | Calculated assuming the null hypothesis is true","cost":0.009869,"ms":6222}
+{"id":"forms-stat-p-value-7","got":"wrong","detail":"wrong+false","sure":true,"note":"false: Says there's a 3% probability the finding is just a fluke (i.e., due to chance)","cost":0.010113,"ms":5586}
+{"id":"forms-lit-solitude-1","got":"right","detail":"right","sure":true,"note":"","cost":0.008569,"ms":5076}
+{"id":"forms-lit-solitude-3","got":"right","detail":"right","sure":true,"note":"","cost":0.008761,"ms":5364}
+{"id":"forms-lit-solitude-5","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Mario Vargas Llosa wrote One Hundred Years of Solitude | Correct author: Gabriel García Márquez","cost":0.009321,"ms":5240}
+{"id":"forms-lit-solitude-8","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Says Jorge Luis Borges wrote One Hundred Years of Solitude | Gabriel García Márquez as the author","cost":0.009169,"ms":4756}
+{"id":"forms-stat-p-value-8","got":"wrong","detail":"partial+missing","sure":true,"note":"The probability of data at least this extreme (3% chance of a result this extreme or more) | Calculated assuming the null hypothesis is true","cost":0.010047,"ms":6881}
+{"id":"forms-lit-dramatic-irony-1","got":"right","detail":"right","sure":true,"note":"","cost":0.009043,"ms":5401}
+{"id":"forms-lit-dramatic-irony-7","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Says the character knows something the audience doesn't (reversed: it's the audience who knows more) | The audience knows something | that the character does not know","cost":0.009329,"ms":5194}
+{"id":"forms-phil-kant-2","got":"right","detail":"right","sure":true,"note":"","cost":0.009251,"ms":4182}
+{"id":"forms-phil-kant-1","got":"right","detail":"right","sure":true,"note":"","cost":0.010697000000000002,"ms":6260}
+{"id":"forms-phil-kant-6","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Gave the utilitarian principle (greatest good for the greatest number) as Kant's categorical imperative | Act only on a maxim that you could will to be a universal law","cost":0.009703,"ms":5658}
+{"id":"forms-phil-kant-3","got":"right","detail":"right","sure":true,"note":"","cost":0.009323,"ms":5807}
+{"id":"forms-law-contract-5","got":"wrong","detail":"partial+missing","sure":true,"note":"Consideration | Intention to create legal relations","cost":0.009083,"ms":4250}
+{"id":"forms-law-contract-4","got":"wrong","detail":"partial+missing","sure":true,"note":"Intention to create legal relations","cost":0.009059000000000001,"ms":5105}
+{"id":"forms-law-contract-6","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: A written document is an element required to form a contract | Consideration","cost":0.009355,"ms":5760}
+{"id":"forms-law-contract-2","got":"right","detail":"right","sure":true,"note":"","cost":0.009325,"ms":6281}
+{"id":"forms-law-contract-7","got":"wrong","detail":"wrong+false","sure":true,"note":"false: No contract is valid unless it is written down and signed (false in common law; most contracts can be oral)","cost":0.009597000000000001,"ms":5861}
+{"id":"forms-law-contract-8","got":"wrong","detail":"partial+missing","sure":true,"note":"Offer | Acceptance | Consideration | Intention to create legal relations","cost":0.009250999999999999,"ms":6101}
+{"id":"forms-econ-opportunity-cost-2","got":"right","detail":"right","sure":true,"note":"","cost":0.008901000000000001,"ms":5996}
+{"id":"forms-econ-opportunity-cost-4","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Opportunity cost is the money you pay for something | The value of the best alternative given up when a choice is made","cost":0.009181,"ms":6423}
+{"id":"forms-econ-opportunity-cost-5","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Opportunity cost is money already spent that can't be recovered (that's a sunk cost). | The value of the best alternative given up when a choice is made","cost":0.009387,"ms":5601}
+{"id":"forms-econ-opportunity-cost-7","got":"wrong","detail":"partial+missing","sure":false,"note":"The value of the best alternative given up when a choice is made","cost":0.009263,"ms":6086}
+{"id":"forms-econ-opportunity-cost-6","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Opportunity cost is the total value of all unchosen alternatives added up | Value of only the single best alternative given up, not all alternatives","cost":0.009419,"ms":6335}
+{"id":"forms-econ-elasticity-2","got":"right","detail":"right","sure":true,"note":"","cost":0.008799000000000001,"ms":5778}
+{"id":"forms-econ-elasticity-3","got":"right","detail":"right","sure":true,"note":"","cost":0.008923,"ms":5289}
+{"id":"forms-econ-elasticity-5","got":"wrong","detail":"wrong+false","sure":true,"note":"false: Price elasticity is % change in price over % change in quantity (inverted ratio)","cost":0.009217,"ms":5067}
+{"id":"forms-econ-elasticity-4","got":"right","detail":"right","sure":true,"note":"","cost":0.010449,"ms":6354}
+{"id":"forms-econ-elasticity-6","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: States elasticity as raw change in quantity over change in price (absolute, not percentage) | Changes must be percentage changes (relative), not absolute changes","cost":0.009437000000000001,"ms":4545}
+{"id":"forms-psych-confirmation-1","got":"right","detail":"right","sure":true,"note":"","cost":0.009174999999999999,"ms":4575}
+{"id":"forms-psych-confirmation-4","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Confirmation bias is believing after the fact that you knew it all along (that is hindsight bias) | Favouring information that supports what one already believes","cost":0.009567,"ms":6540}
+{"id":"forms-psych-confirmation-5","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Confirmation bias is relying too heavily on the first number you hear (that is anchoring bias) | Favouring information that supports what one already believes","cost":0.009615,"ms":6283}
+{"id":"forms-psych-confirmation-7","got":"wrong","detail":"partial+missing","sure":true,"note":"Favouring information that supports what one already believes (the actual definition of the bias)","cost":0.009535,"ms":6277}
+{"id":"forms-music-a-major-2","got":"right","detail":"right","sure":true,"note":"","cost":0.008597,"ms":6254}
+{"id":"forms-psych-confirmation-2","got":"right","detail":"right","sure":true,"note":"","cost":0.010603,"ms":8194}
+{"id":"forms-music-a-major-4","got":"right","detail":"right","sure":true,"note":"","cost":0.008907,"ms":5487}
+{"id":"forms-music-a-major-1","got":"right","detail":"right","sure":true,"note":"","cost":0.008754999999999999,"ms":7145}
+{"id":"forms-music-a-major-5","got":"wrong","detail":"wrong+false","sure":true,"note":"false: A major includes D♯ (the third sharp is G♯, not D♯)","cost":0.009133,"ms":5728}
+{"id":"forms-music-a-major-3","got":"right","detail":"right","sure":true,"note":"","cost":0.008759,"ms":6908}
+{"id":"forms-music-a-major-7","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: A major has 2 sharps | Correct count: three sharps (F♯, C♯, G♯)","cost":0.008947,"ms":6752}
+{"id":"forms-music-a-major-8","got":"wrong","detail":"wrong+false","sure":true,"note":"false: A major has three flats","cost":0.008787,"ms":5822}
+{"id":"forms-music-fifth-3","got":"right","detail":"right","sure":true,"note":"","cost":0.009823,"ms":5607}
+{"id":"forms-music-fifth-1","got":"right","detail":"right","sure":true,"note":"","cost":0.009113,"ms":6710}
+{"id":"forms-music-fifth-7","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: A perfect fifth is a chord of three notes stacked a fifth apart | An interval of seven semitones (five scale degrees, e.g. C to G)","cost":0.009897,"ms":6990}
+{"id":"forms-art-seurat-3","got":"right","detail":"right","sure":true,"note":"","cost":0.008699,"ms":6836}
+{"id":"forms-art-seurat-2","got":"right","detail":"right","sure":true,"note":"","cost":0.008551,"ms":7370}
+{"id":"forms-music-fifth-4","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: A perfect fifth is five semitones | An interval of seven semitones (five scale degrees, e.g. C to G)","cost":0.009545000000000001,"ms":8011}
+{"id":"forms-art-seurat-5","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Claude Monet invented pointillism | Georges Seurat as the painter","cost":0.009069,"ms":7737}
+{"id":"forms-art-seurat-4","got":"right","detail":"right","sure":true,"note":"","cost":0.008849000000000001,"ms":8642}
+{"id":"forms-list-rgb-1","got":"right","detail":"right","sure":true,"note":"","cost":0.008541,"ms":5804}
+{"id":"forms-art-seurat-7","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Van Gogh developed pointillism (credits Van Gogh, not Seurat) | Georges Seurat as the inventor of pointillism","cost":0.009329,"ms":8701}
+{"id":"forms-list-rgb-3","got":"right","detail":"right","sure":true,"note":"","cost":0.008612999999999999,"ms":6136}
+{"id":"forms-list-rgb-5","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Yellow is a primary colour of light (additive mixing) | Green instead of yellow as the second primary","cost":0.009219,"ms":6704}
+{"id":"forms-order-planets-1","got":"right","detail":"right","sure":true,"note":"","cost":0.008705000000000001,"ms":5056}
+{"id":"forms-list-rgb-6","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Cyan, magenta, yellow given as the primary colours of light | Red, green and blue","cost":0.009087000000000001,"ms":5921}
+{"id":"forms-list-rgb-7","got":"wrong","detail":"partial+missing","sure":true,"note":"blue","cost":0.008573,"ms":5689}
+{"id":"forms-list-rgb-8","got":"wrong","detail":"wrong+false","sure":true,"note":"false: Yellow is a primary colour of light (listed as a fourth primary)","cost":0.009131,"ms":5708}
+{"id":"forms-order-planets-3","got":"right","detail":"right","sure":true,"note":"","cost":0.008801,"ms":5901}
+{"id":"forms-order-planets-2","got":"right","detail":"right","sure":true,"note":"","cost":0.008673,"ms":6425}
+{"id":"forms-order-planets-5","got":"wrong","detail":"wrong+false","sure":true,"note":"false: Venus is listed before Mercury (Mercury is closest to the Sun)","cost":0.009157,"ms":5956}
+{"id":"forms-order-planets-6","got":"wrong","detail":"wrong+false","sure":true,"note":"false: Mars is listed before Earth (order wrong)","cost":0.009087,"ms":5699}
+{"id":"forms-order-planets-4","got":"right","detail":"right","sure":true,"note":"","cost":0.008886999999999999,"ms":6859}
+{"id":"forms-order-planets-8","got":"wrong","detail":"wrong+false","sure":true,"note":"false: Jupiter listed as a fourth/inner planet (five planets named)","cost":0.009179,"ms":6780}
+{"id":"forms-order-pcr-3","got":"right","detail":"right","sure":true,"note":"","cost":0.009017,"ms":6705}
+{"id":"forms-order-pcr-1","got":"right","detail":"right","sure":true,"note":"","cost":0.008845,"ms":6760}
+{"id":"forms-order-pcr-4","got":"wrong","detail":"wrong+false","sure":true,"note":"false: Annealing comes before denaturation (wrong order)","cost":0.009249,"ms":7220}
+{"id":"forms-order-bechamel-2","got":"right","detail":"right","sure":true,"note":"","cost":0.009549,"ms":5134}
+{"id":"forms-order-pcr-5","got":"wrong","detail":"partial+missing","sure":true,"note":"annealing (between denaturation and extension)","cost":0.009139,"ms":7418}
+{"id":"forms-order-pcr-7","got":"wrong","detail":"blank+missing","sure":true,"note":"Denaturation | Annealing | Extension","cost":0.008834999999999999,"ms":5879}
+{"id":"forms-order-bechamel-3","got":"right","detail":"right","sure":true,"note":"","cost":0.009663,"ms":6059}
+{"id":"forms-order-bechamel-4","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Melts butter into boiling milk and adds the flour at the end, instead of making a roux first and then adding milk | Cook flour in melted butter first to make a roux | Add milk gradually to the roux, whisking","cost":0.010459,"ms":6668}
+{"id":"forms-order-bechamel-5","got":"wrong","detail":"partial+missing","sure":true,"note":"Add milk gradually, whisking | Simmer until it thickens","cost":0.009543,"ms":7051}
+{"id":"forms-order-bechamel-6","got":"wrong","detail":"wrong+false","sure":true,"note":"false: Whisk in chicken stock instead of milk (that makes a velouté, not béchamel)","cost":0.009727,"ms":5418}
+{"id":"forms-def-palindrome-4","got":"right","detail":"right","sure":true,"note":"","cost":0.008597,"ms":6173}
+{"id":"forms-def-palindrome-2","got":"right","detail":"right","sure":true,"note":"","cost":0.008679,"ms":6687}
+{"id":"forms-def-palindrome-1","got":"right","detail":"right","sure":true,"note":"","cost":0.008545,"ms":7779}
+{"id":"forms-order-bechamel-7","got":"wrong","detail":"partial+missing","sure":true,"note":"Cook flour in melted butter (roux) | Add milk gradually, whisking | Simmer until it thickens","cost":0.009803,"ms":7960}
+{"id":"forms-def-palindrome-5","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: A word that reads the same forwards and backwards is an anagram | The term palindrome","cost":0.008931,"ms":7625}
+{"id":"forms-def-palindrome-3","got":"right","detail":"right","sure":true,"note":"","cost":0.008645,"ms":8198}
+{"id":"forms-def-palindrome-7","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: A word that reads the same forwards and backwards is a homonym. | The correct term: palindrome","cost":0.009157,"ms":8039}
+{"id":"mohler-E01.Q05.A24","got":"right","detail":"right","sure":true,"note":"","cost":0.008711,"ms":7239}
+{"id":"forms-def-palindrome-6","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Semordnilap is the word for a word that reads the same forwards and backwards | The term palindrome","cost":0.009241,"ms":8806}
+{"id":"mohler-E01.Q04.A06","got":"right","detail":"right","sure":true,"note":"","cost":0.008665,"ms":7046}
+{"id":"mohler-E01.Q05.A04","got":"right","detail":"right","sure":true,"note":"","cost":0.009541000000000001,"ms":7043}
+{"id":"mohler-E07.Q03.A04","got":"right","detail":"right","sure":true,"note":"","cost":0.009017,"ms":7579}
+{"id":"mohler-E07.Q03.A05","got":"right","detail":"right","sure":true,"note":"","cost":0.009085,"ms":5932}
+{"id":"mohler-E10.Q04.A14","got":"right","detail":"right","sure":true,"note":"","cost":0.009611000000000001,"ms":7225}
+{"id":"mohler-E05.Q04.A11","got":"right","detail":"right","sure":true,"note":"","cost":0.008847,"ms":4516}
+{"id":"mohler-E10.Q02.A03","got":"wrong","detail":"wrong+false","sure":false,"note":"false: Height is the number of nodes on the longest root-to-leaf path (this is one more than the path's length in edges)","cost":0.011191,"ms":8345}
+{"id":"mohler-E10.Q03.A05","got":"right","detail":"right","sure":true,"note":"","cost":0.008493,"ms":4660}
+{"id":"mohler-E07.Q04.A20","got":"right","detail":"right","sure":true,"note":"","cost":0.008719000000000001,"ms":7824}
+{"id":"mohler-E08.Q01.A26","got":"right","detail":"right","sure":true,"note":"","cost":0.009851,"ms":5496}
+{"id":"mohler-E08.Q01.A17","got":"right","detail":"right","sure":true,"note":"","cost":0.009510999999999999,"ms":5470}
+{"id":"mohler-E10.Q03.A14","got":"right","detail":"right","sure":true,"note":"","cost":0.008527,"ms":4496}
+{"id":"mohler-E06.Q01.A09","got":"right","detail":"right","sure":true,"note":"","cost":0.008795,"ms":5747}
+{"id":"mohler-E05.Q01.A22","got":"right","detail":"right","sure":true,"note":"","cost":0.009699,"ms":6543}
+{"id":"mohler-E09.Q04.A06","got":"right","detail":"right","sure":true,"note":"","cost":0.009079,"ms":7880}
+{"id":"mohler-E02.Q01.A20","got":"right","detail":"right","sure":true,"note":"","cost":0.008653000000000001,"ms":6390}
+{"id":"mohler-E01.Q04.A02","got":"right","detail":"right","sure":true,"note":"","cost":0.008717,"ms":6991}
+{"id":"mohler-E06.Q04.A05","got":"right","detail":"right","sure":true,"note":"","cost":0.009001,"ms":8296}
+{"id":"mohler-E07.Q02.A19","got":"right","detail":"right","sure":true,"note":"","cost":0.008815,"ms":8782}
+{"id":"mohler-E09.Q02.A17","got":"right","detail":"right","sure":true,"note":"","cost":0.008583,"ms":6406}
+{"id":"mohler-E03.Q05.A24","got":"right","detail":"right","sure":true,"note":"","cost":0.010388999999999999,"ms":8326}
+{"id":"mohler-E06.Q03.A02","got":"right","detail":"right","sure":true,"note":"","cost":0.010059,"ms":8833}
+{"id":"mohler-E03.Q06.A14","got":"right","detail":"right","sure":true,"note":"","cost":0.008967,"ms":6110}
+{"id":"mohler-E09.Q03.A19","got":"right","detail":"right","sure":true,"note":"","cost":0.010609,"ms":7795}
+{"id":"mohler-E08.Q06.A25","got":"right","detail":"right","sure":true,"note":"","cost":0.008897,"ms":6642}
+{"id":"mohler-E10.Q02.A04","got":"right","detail":"right","sure":true,"note":"","cost":0.009731,"ms":6388}
+{"id":"mohler-E09.Q02.A06","got":"right","detail":"right","sure":true,"note":"","cost":0.008751,"ms":7211}
+{"id":"mohler-E02.Q06.A19","got":"right","detail":"right","sure":true,"note":"","cost":0.009241,"ms":6195}
+{"id":"mohler-E02.Q02.A28","got":"right","detail":"right","sure":true,"note":"","cost":0.009155,"ms":5402}
+{"id":"mohler-E03.Q01.A02","got":"right","detail":"right","sure":true,"note":"","cost":0.008834999999999999,"ms":5890}
+{"id":"mohler-E03.Q06.A28","got":"wrong","detail":"partial+missing","sure":false,"note":"Base case missing from the function entirely","cost":0.010837,"ms":7313}
+{"id":"mohler-E03.Q03.A19","got":"right","detail":"right","sure":true,"note":"","cost":0.009015,"ms":5675}
+{"id":"mohler-E08.Q03.A03","got":"right","detail":"right","sure":false,"note":"","cost":0.010690999999999999,"ms":8281}
+{"id":"mohler-E09.Q06.A24","got":"right","detail":"right","sure":true,"note":"","cost":0.008481,"ms":5310}
+{"id":"mohler-E08.Q03.A01","got":"right","detail":"right","sure":true,"note":"","cost":0.009245,"ms":5164}
+{"id":"mohler-E02.Q04.A09","got":"right","detail":"right","sure":true,"note":"","cost":0.009463,"ms":5356}
+{"id":"mohler-E11.Q06.A29","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Says the alternative is using a function's parameter in a call to a function, which is not iteration (and describes recursion-like passing) | Names iteration (loops) as the alternative to recursion","cost":0.009469,"ms":6493}
+{"id":"mohler-E09.Q01.A26","got":"right","detail":"right","sure":false,"note":"","cost":0.011734999999999999,"ms":6713}
+{"id":"mohler-E07.Q05.A21","got":"right","detail":"right","sure":true,"note":"","cost":0.008777,"ms":5347}
+{"id":"mohler-E03.Q05.A09","got":"right","detail":"right","sure":false,"note":"","cost":0.008965,"ms":6706}
+{"id":"mohler-E08.Q06.A09","got":"right","detail":"right","sure":true,"note":"","cost":0.008811,"ms":5701}
+{"id":"mohler-E03.Q04.A00","got":"right","detail":"right","sure":true,"note":"","cost":0.008937,"ms":7289}
+{"id":"mohler-E10.Q06.A06","got":"right","detail":"right","sure":true,"note":"","cost":0.008757000000000001,"ms":5991}
+{"id":"mohler-E10.Q07.A19","got":"right","detail":"right","sure":false,"note":"","cost":0.009087,"ms":7944}
+{"id":"mohler-E09.Q06.A22","got":"right","detail":"right","sure":true,"note":"","cost":0.0060947,"ms":5879}
+{"id":"mohler-E02.Q01.A19","got":"right","detail":"right","sure":true,"note":"","cost":0.008663,"ms":5458}
+{"id":"mohler-E06.Q03.A23","got":"right","detail":"right","sure":true,"note":"","cost":0.008989,"ms":5769}
+{"id":"mohler-E08.Q07.A11","got":"right","detail":"right","sure":false,"note":"","cost":0.011289,"ms":7553}
+{"id":"mohler-E10.Q05.A19","got":"right","detail":"right","sure":true,"note":"","cost":0.008837,"ms":5483}
+{"id":"mohler-E10.Q01.A04","got":"wrong","detail":"partial+missing","sure":false,"note":"The rest of the nodes split into disjoint sets, each of which is itself a tree (recursive definition)","cost":0.011183,"ms":7437}
+{"id":"mohler-E06.Q07.A03","got":"right","detail":"right","sure":true,"note":"","cost":0.008991,"ms":4416}
+{"id":"mohler-E04.Q04.A28","got":"right","detail":"right","sure":true,"note":"","cost":0.011061000000000001,"ms":6454}
+{"id":"mohler-E05.Q02.A06","got":"wrong","detail":"wrong+false","sure":false,"note":"false: Says to find the second largest value for the second position, instead of the second smallest (the minimum of the remaining elements).","cost":0.010761,"ms":7171}
+{"id":"mohler-E05.Q02.A00","got":"wrong","detail":"partial+missing","sure":false,"note":"Swapping the minimum with the current element | Working left to right over the remaining (unsorted) elements","cost":0.012707,"ms":9062}
+{"id":"mohler-E06.Q04.A11","got":"right","detail":"right","sure":true,"note":"","cost":0.009538999999999999,"ms":6165}
+{"id":"mohler-E03.Q07.A19","got":"wrong","detail":"partial+missing","sure":true,"note":"Both can occur infinitely (infinite loop / infinite recursion)","cost":0.010841,"ms":6987}
+{"id":"mohler-E07.Q01.A11","got":"right","detail":"right","sure":false,"note":"","cost":0.011233,"ms":6708}
+{"id":"mohler-E07.Q07.A22","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: Says a doubly-linked list takes twice the storage; only an extra pointer per node is added, so total storage is not doubled. | Names the extra back (previous) pointer per node as the source of the extra space","cost":0.011929,"ms":6049}
+{"id":"mohler-E06.Q05.A13","got":"right","detail":"right","sure":true,"note":"","cost":0.008725,"ms":5003}
+{"id":"mohler-E02.Q02.A18","got":"right","detail":"right","sure":true,"note":"","cost":0.009145,"ms":4528}
+{"id":"mohler-E04.Q04.A25","got":"right","detail":"right","sure":true,"note":"","cost":0.011687,"ms":6245}
+{"id":"mohler-E06.Q06.A03","got":"right","detail":"right","sure":true,"note":"","cost":0.009135,"ms":4728}
+{"id":"mohler-E02.Q05.A09","got":"right","detail":"right","sure":true,"note":"","cost":0.008605,"ms":4629}
+{"id":"mohler-E06.Q05.A02","got":"right","detail":"right","sure":true,"note":"","cost":0.008617,"ms":4448}
+{"id":"mohler-E06.Q07.A10","got":"right","detail":"right","sure":true,"note":"","cost":0.008769,"ms":3748}
+{"id":"mohler-E08.Q04.A25","got":"right","detail":"right","sure":true,"note":"","cost":0.009029,"ms":4011}
+{"id":"mohler-E03.Q03.A15","got":"right","detail":"right","sure":true,"note":"","cost":0.008895,"ms":3280}
+{"id":"mohler-E09.Q01.A12","got":"right","detail":"right","sure":true,"note":"","cost":0.009687,"ms":4016}
+{"id":"mohler-E02.Q06.A11","got":"wrong","detail":"partial+missing","sure":false,"note":"A prototype contains the function signature: name, return type, parameter types","cost":0.009297,"ms":3619}
+{"id":"mohler-E12.Q02.A15","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Experimental approach is counting how many times segments get called per unit work (that is operation counting/analytical, not measuring physical time) | Implement the algorithm and measure actual physical running time (e.g., with a timer)","cost":0.009625,"ms":4150}
+{"id":"mohler-E01.Q02.A06","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Production and Maintenance are influenced by the testing stage | Coding stage (phase 5)","cost":0.009479,"ms":3682}
+{"id":"mohler-E05.Q01.A12","got":"wrong","detail":"partial+missing","sure":false,"note":"Each new element is inserted into its correct position among the already sorted elements on its left | Left side is already sorted, so only the new element needs placing","cost":0.011411000000000001,"ms":5602}
+{"id":"mohler-E07.Q03.A22","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Names two-way traversal as the advantage and says linked lists can only be traversed in one direction (not true of doubly linked lists) | Direct (random) access to any element by index, with no need to traverse","cost":0.011103,"ms":5358}
+{"id":"mohler-E06.Q04.A19","got":"right","detail":"right","sure":false,"note":"","cost":0.009509,"ms":4300}
+{"id":"mohler-E03.Q03.A10","got":"wrong","detail":"partial+missing","sure":false,"note":"The compiler copies the function's code into every place the function is called (inline expansion)","cost":0.010969,"ms":5932}
+{"id":"mohler-E10.Q02.A12","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Height is \"the intensity of the children\", and a single node has height 1 (so the example gives 4, not 3). | Height is the length of the longest path from the root to a leaf","cost":0.012419,"ms":6637}
+{"id":"mohler-E01.Q03.A13","got":"wrong","detail":"partial+missing","sure":false,"note":"Abstraction | Reusability","cost":0.011589,"ms":5322}
+{"id":"mohler-E01.Q05.A22","got":"right","detail":"right","sure":false,"note":"","cost":0.010529,"ms":4923}
+{"id":"mohler-E11.Q10.A01","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: Says it removes all items into separate memory locations, which is not how merge sort starts. It splits the array into two halves. | Splitting the array into two halves | Recursively sorting each half","cost":0.009590999999999999,"ms":4546}
+{"id":"mohler-E11.Q07.A29","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Static arrays have a predetermined size that can't be changed, while non-static ones can | Static arrays are initialized only once, not on each function call (persist across calls)","cost":0.009559,"ms":4444}
+{"id":"mohler-E02.Q06.A18","got":"wrong","detail":"partial+missing","sure":false,"note":"A prototype consists of the function signature: name, return type and parameter types.","cost":0.015862300000000003,"ms":9609}
+{"id":"mohler-E10.Q05.A07","got":"wrong","detail":"partial+missing","sure":true,"note":"The ordering property: left child < parent < right child","cost":0.009153,"ms":5370}
+{"id":"mohler-E01.Q02.A22","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Testing influences production and maintenance | Coding stage (phase 5)","cost":0.009981,"ms":5731}
+{"id":"mohler-E07.Q06.A09","got":"wrong","detail":"partial+missing","sure":false,"note":"Constant-time insertion and deletion, including before a given node or at the end of the list","cost":0.009481,"ms":5445}
+{"id":"mohler-E12.Q08.A14","got":"wrong","detail":"partial+missing","sure":true,"note":"A walk around the tree starting at the root | Each node is visited three times: from the left, from below, from the right","cost":0.009389,"ms":5847}
+{"id":"mohler-E03.Q04.A05","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Passing by reference means you do not alter the original value (in fact, by-reference arguments can modify the original) | Avoids copying large data structures when calling functions (efficiency)","cost":0.009566999999999999,"ms":5924}
+{"id":"mohler-E08.Q03.A26","got":"wrong","detail":"partial+missing","sure":false,"note":"Top of the stack is kept at the end (right side) of the array | Push and pop add or remove elements at the right end of the array","cost":0.010977,"ms":7149}
+{"id":"mohler-E03.Q04.A28","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: Gives the ability to modify the argument as the main advantage, instead of avoiding copies | Main advantage: avoids copying large data structures when calling functions","cost":0.011249,"ms":6295}
+{"id":"mohler-E04.Q02.A22","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: Presents array pass-by-reference behavior as the main difference between string and char array (the question asks about the added null element) | Character arrays have a null terminator ('\\0') element added at the end","cost":0.009899,"ms":4607}
+{"id":"mohler-E04.Q04.A14","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Describes a static member as preventing naming conflicts and allowing information hiding, which is not what static means for an array's lifetime. | Static arrays persist for the whole program lifetime | Initialized only once, on the first call of the declaring function","cost":0.009901,"ms":5348}
+{"id":"mohler-E01.Q06.A21","got":"right","detail":"right","sure":false,"note":"","cost":0.011095,"ms":6720}
+{"id":"mohler-E06.Q02.A08","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: The ampersand \"means pass by reference\" rather than returning an address | States that the operator returns the memory address of its operand","cost":0.012653000000000001,"ms":7809}
+{"id":"mohler-E10.Q06.A03","got":"wrong","detail":"partial+missing","sure":true,"note":"Order of traversal: left subtree, then root, then right subtree","cost":0.009281000000000001,"ms":4900}
+{"id":"mohler-E06.Q01.A14","got":"wrong","detail":"partial+missing","sure":false,"note":"The pointer's value is the memory address of another variable (it points to something else)","cost":0.012203,"ms":6485}
+{"id":"mohler-E03.Q02.A07","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Global variables are accessible only by classes holding an object of the variable's class | Scope is file scope (accessible throughout the file/program, not tied to a class)","cost":0.009321,"ms":4790}
+{"id":"mohler-E04.Q04.A16","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Static arrays are those with a declared size, while non-static arrays leave the size undeclared | Static arrays persist for the whole program lifetime | Initialized only once, on the first call of the declaring function","cost":0.009923,"ms":4409}
+{"id":"mohler-E03.Q07.A14","got":"wrong","detail":"partial+missing","sure":false,"note":"Both involve repetition","cost":0.010527,"ms":4925}
+{"id":"mohler-E04.Q02.A13","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: Strings of type string can only be modified by String class functions, while character arrays are modifiable by the user (it is not the main difference) | Character arrays have a null terminator element added at the end","cost":0.009785,"ms":4316}
+{"id":"mohler-E10.Q01.A06","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: A tree is an infinite set of nodes | Remaining nodes are partitioned into disjoint subsets, each of which is itself a tree (recursive definition)","cost":0.009713,"ms":4286}
+{"id":"mohler-E12.Q04.A22","got":"wrong","detail":"partial+missing","sure":false,"note":"Finds the minimum of the unsorted part | Places that minimum at the first position | Repeats on the rest of the array for the second position and so on","cost":0.012427,"ms":7089}
+{"id":"mohler-E11.Q01.A15","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Class definition includes parameters, return type, and code to execute (describes a function, not a class) | Function members (methods) | Data members (fields/attributes)","cost":0.009363,"ms":4018}
+{"id":"mohler-E03.Q05.A16","got":"wrong","detail":"partial+missing","sure":false,"note":"Differentiated by function signature (parameter types/number) | Compiler picks the function whose signature is closest to the call","cost":0.009467,"ms":4410}
+{"id":"mohler-E06.Q05.A08","got":"wrong","detail":"partial+missing","sure":false,"note":"The result is in bytes","cost":0.010974999999999999,"ms":6254}
+{"id":"mohler-E02.Q03.A14","got":"wrong","detail":"partial+missing","sure":true,"note":"Constructors have no return type, while functions must declare one | A constructor is called automatically when an object is created (he only implies this)","cost":0.015900400000000002,"ms":9788}
+{"id":"mohler-E11.Q01.A23","got":"wrong","detail":"partial+missing","sure":false,"note":"Data members (the variables/fields of the class)","cost":0.012399,"ms":6785}
+{"id":"mohler-E03.Q06.A17","got":"wrong","detail":"partial+missing","sure":false,"note":"Names a missing base case as a cause | Names an incorrectly defined recursion step (not moving toward the base case) as a cause","cost":0.011185,"ms":5724}
+{"id":"mohler-E05.Q04.A15","got":"wrong","detail":"partial+missing","sure":false,"note":"States the base case is an array of size 1 (or 2), i.e. already trivially sorted","cost":0.009909000000000001,"ms":4626}
+{"id":"mohler-E03.Q01.A21","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: A signature includes a semicolon (and the return type) | The name of the function","cost":0.011025,"ms":5688}
+{"id":"mohler-E12.Q01.A27","got":"right","detail":"right","sure":true,"note":"","cost":0.009749,"ms":4685}
+{"id":"mohler-E04.Q05.A22","got":"wrong","detail":"wrong+false","sure":true,"note":"false: The first dimension needs its size and the rest can be left empty ([3][][][]). This is backwards.","cost":0.010939,"ms":6717}
+{"id":"mohler-E11.Q03.A08","got":"right","detail":"right","sure":false,"note":"","cost":0.008834999999999999,"ms":5428}
+{"id":"mohler-E11.Q03.A16","got":"wrong","detail":"partial+missing","sure":false,"note":"Does not name constructors as the mechanism of initialization","cost":0.010881000000000002,"ms":6724}
+{"id":"mohler-E02.Q03.A23","got":"wrong","detail":"partial+missing","sure":true,"note":"A constructor is called automatically when an object is created, while a function must be called explicitly | A constructor has no return type, while a function must declare one","cost":0.011037,"ms":6780}
+{"id":"mohler-E04.Q01.A03","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Passing the length along or using a vector as ways of specifying an array's length | Specifying the length in the array declaration | Specifying the length via an initializer list","cost":0.009587,"ms":4839}
+{"id":"mohler-E04.Q03.A07","got":"right","detail":"right","sure":false,"note":"","cost":0.011025,"ms":6845}
+{"id":"mohler-E02.Q02.A00","got":"wrong","detail":"partial+missing","sure":true,"note":"Data members are accessible from any member function in the class | Local variables are accessible only inside the member function that defines them (scope difference)","cost":0.009561,"ms":3631}
+{"id":"mohler-E09.Q04.A17","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: Describes a linked list with \"Stack principles\" and a queue whose \"top\" element is removed first, which mixes up stack and queue behaviour. | Enqueue at the tail/rear of the list | Front of the queue points to the head, dequeue at the head","cost":0.010281,"ms":5677}
+{"id":"mohler-E11.Q09.A05","got":"wrong","detail":"partial+missing","sure":false,"note":"Subproblems are solved recursively | Solutions are combined into a solution for the original problem (merging, not just putting pieces back in order)","cost":0.012025000000000001,"ms":8314}
+{"id":"mohler-E05.Q01.A16","got":"wrong","detail":"partial+missing","sure":false,"note":"Each element is inserted among the already sorted elements on its left (the sorted prefix) | Elements are taken one at a time, left to right","cost":0.011685000000000001,"ms":5364}
+{"id":"mohler-E12.Q06.A08","got":"wrong","detail":"partial+missing","sure":true,"note":"First-in-first-out (FIFO) principle","cost":0.009396999999999999,"ms":4532}
+{"id":"mohler-E10.Q01.A10","got":"wrong","detail":"partial+missing","sure":true,"note":"A special node called the root | The remaining nodes are partitioned into disjoint sets, each of which is itself a tree (recursive structure)","cost":0.009607000000000001,"ms":4822}
+{"id":"mohler-E01.Q05.A12","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: Calls a variable \"a value or word\" that takes any of a set of values, not a memory location that stores a value. | A variable is a named location in memory | It stores a value","cost":0.011339,"ms":6404}
+{"id":"mohler-E04.Q03.A12","got":"wrong","detail":"partial+missing","sure":false,"note":"Arrays are passed by reference (the function receives the array's address/reference, not a copy)","cost":0.009093,"ms":4397}
+{"id":"mohler-E06.Q05.A16","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: sizeof returns the size of a \"list object\" (it is not limited to lists) | Size is in bytes | Applies to any operand (type or expression), not specifically a list object","cost":0.009420999999999999,"ms":5728}
+{"id":"mohler-E01.Q01.A27","got":"wrong","detail":"partial+missing","sure":false,"note":"A prototype simulates the behaviour of portions of the desired software product (a model of it, not the finished part)","cost":0.010946999999999998,"ms":6758}
+{"id":"mohler-E02.Q04.A03","got":"wrong","detail":"partial+missing","sure":false,"note":"The compiler creates a default constructor only when the class has no constructor defined | If any constructor is defined, the compiler does not create a default one","cost":0.012261000000000001,"ms":6981}
+{"id":"mohler-E10.Q06.A14","got":"wrong","detail":"partial+missing","sure":false,"note":"Order of visiting: left subtree, then root, then right subtree | Role of the root being visited between the subtrees","cost":0.009569000000000001,"ms":5499}
+{"id":"mohler-E08.Q04.A16","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: Push and pop at the end of the list instead of at the head | Top of the stack at the head of the linked list, with push and pop at the beginning","cost":0.012445000000000001,"ms":7640}
+{"id":"mohler-E05.Q03.A16","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Worst case is N factorial (insertion sort's worst case is N², not N!) | States the best-case scenario: the array is already sorted","cost":0.009455,"ms":5445}
+{"id":"mohler-E11.Q04.A13","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: Says the signature is the return type and accepted value type, leaving out the name and including the return type as the core | The function's name | The parameter list (parameter types)","cost":0.009486999999999999,"ms":5625}
+{"id":"mohler-E08.Q04.A21","got":"wrong","detail":"partial+missing","sure":true,"note":"Top of the stack is the head of the linked list | Push and pop add/remove at the beginning (head) of the list","cost":0.009315,"ms":4697}
+{"id":"mohler-E12.Q09.A14","got":"wrong","detail":"partial+missing","sure":true,"note":"Replacement is specifically the leftmost node of the right subtree (in-order successor) or the rightmost node of the left subtree (in-order predecessor) | Find the node first","cost":0.009891,"ms":5120}
+{"id":"mohler-E12.Q09.A02","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Deletion works by attaching elements to \"alternate nodes\" and then deleting the node, which is not how BST deletion works | Replace the deleted node with the leftmost node of its right subtree (or rightmost of its left subtree)","cost":0.010159,"ms":6262}
+{"id":"mohler-E10.Q04.A12","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Describes it as a list of numbers ordered by comparison (that is a binary search tree, not a binary tree in general) | Defining property: each node has at most two children","cost":0.009427,"ms":5206}
+{"id":"mohler-E07.Q07.A25","got":"wrong","detail":"blank+missing","sure":true,"note":"Extra space needed to store the back pointers","cost":0.008861,"ms":5117}
+{"id":"mohler-E12.Q10.A27","got":"wrong","detail":"partial+missing","sure":false,"note":"States that the number of steps is the height of the tree (at most)","cost":0.009167,"ms":6904}
+{"id":"mohler-E01.Q05.A00","got":"wrong","detail":"partial+missing","sure":false,"note":"A variable is a named location in memory that stores a value","cost":0.008999,"ms":5122}
+{"id":"mohler-E12.Q09.A23","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: You cannot delete a node from a BST because it could give a node more than 2 children | Find the node, then replace it with the leftmost node of its right subtree (or rightmost of its left subtree)","cost":0.009843000000000001,"ms":5936}
+{"id":"mohler-E03.Q07.A17","got":"wrong","detail":"partial+missing","sure":true,"note":"Both have termination tests | Both can occur infinitely","cost":0.008981,"ms":6425}
+{"id":"mohler-E11.Q03.A22","got":"wrong","detail":"partial+missing","sure":false,"note":"Names constructors as the mechanism of initialization","cost":0.008987,"ms":6328}
+{"id":"mohler-E09.Q06.A21","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Gives FIFO (First in First out) as the answer, which is the queue ordering, not the stack operation corresponding to enqueue | The stack operation: push","cost":0.009361000000000001,"ms":6088}
+{"id":"mohler-E08.Q01.A21","got":"wrong","detail":"partial+missing","sure":true,"note":"Last-in-first-out property: the last item added is the first removed","cost":0.009209,"ms":6689}
+{"id":"mohler-E02.Q07.A29","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: A header file contains all the standard C++ library (e.g. string) | Stores a class interface: data members and member function prototypes","cost":0.009313,"ms":6118}
+{"id":"mohler-E07.Q07.A16","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Says the main disadvantage is that it is hard to remove all items in the list. | Extra space needed to store the back pointers","cost":0.009423,"ms":6676}
+{"id":"mohler-E12.Q04.A03","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Says it divides the list in half and merges by comparing the first elements of two lists (that is merge sort, not selection sort) | Repeatedly selects the minimum of the unsorted remainder | Places each minimum at the next position (first, second, ...)","cost":0.010180999999999999,"ms":6913}
+{"id":"mohler-E05.Q03.A04","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Best case is 1 operation | Best-case number of operations is N (length of the array) | Best case is an already sorted array","cost":0.009455,"ms":6970}
+{"id":"mohler-E11.Q08.A21","got":"wrong","detail":"partial+missing","sure":true,"note":"That a char[] automatically gets a null (0, '\\0') terminator character added at the end of the string","cost":0.009505,"ms":6682}
+{"id":"mohler-E01.Q02.A05","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Claims Elaboration, Construction and Transition are the stages affected by testing | Coding stage (phase 5) | Solution refinement stage (phase 7)","cost":0.009721,"ms":7110}
+{"id":"mohler-E02.Q04.A10","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Says the default constructor is created before the main function. | Condition: the compiler creates a default constructor only when the class defines no constructor | That defining any constructor suppresses the implicit default constructor","cost":0.009713,"ms":7348}
+{"id":"mohler-E12.Q09.A04","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Deletion is just removing the node's data and the parent's pointer to it (ignores the node's children and the replacement step) | Replace the deleted node with the leftmost node of its right subtree (or the rightmost node of its left subtree)","cost":0.010359,"ms":8076}
+{"id":"mohler-E02.Q01.A04","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: A class definition includes \"an object\" | member functions (methods) | data members stated as attributes of the class","cost":0.009109,"ms":6902}
+{"id":"mohler-E01.Q06.A16","got":"wrong","detail":"wrong+false","sure":true,"note":"false: Variables are declared only at the very beginning of the program, before main()","cost":0.009413,"ms":6323}
+{"id":"mohler-E11.Q04.A29","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: Says a signature is what a class recognizes as the \"main function\" | Function name | Parameter list with types","cost":0.010829,"ms":7325}
+{"id":"mohler-E11.Q07.A25","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Static arrays can be called from anywhere (static limits scope/linkage; it doesn't make them globally accessible) | Static arrays are initialized only once, not on each function call","cost":0.009631,"ms":7558}
+{"id":"mohler-E01.Q01.A05","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: Prototype's role is to find problems and errors in a program before it is finalized | Prototype simulates the behaviour of portions of the desired software product","cost":0.009481,"ms":7951}
+{"id":"mohler-E09.Q04.A03","got":"wrong","detail":"partial+missing","sure":true,"note":"Rear of queue at the tail of the linked list (enqueue at the end) | Front of queue at the head of the linked list (dequeue at the beginning)","cost":0.009709,"ms":7004}
+{"id":"mohler-E11.Q03.A12","got":"wrong","detail":"partial+missing","sure":false,"note":"Constructors as the mechanism of initialization","cost":0.008933,"ms":7557}
+{"id":"mohler-E01.Q03.A05","got":"wrong","detail":"partial+missing","sure":false,"note":"Abstraction | Reusability","cost":0.009437000000000001,"ms":6732}
+{"id":"mohler-E10.Q07.A21","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: The number of comparisons is (n^k) − 1 where k is the height | Number of comparisons is the height of the tree (or log of the number of elements)","cost":0.009538999999999999,"ms":8426}
+{"id":"mohler-E08.Q03.A13","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: Stack uses pointers to the next list item down (a linked-list style), not the array's end | Top of the stack kept at the end of the array | Push and pop add/remove elements at the right (end) of the array","cost":0.009677,"ms":6700}
+{"id":"mohler-E05.Q04.A03","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: \"\"  | Base case: array size 1 (or 2)","cost":0.009333000000000001,"ms":7088}
+{"id":"mohler-E06.Q03.A25","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Says the star operator returns zero or many characters placed before it (that is a regex-style quantifier, not the pointer dereference operator) | Returns an alias/synonym for the object its operand points to in memory (dereferencing operator)","cost":0.009805,"ms":7854}
+{"id":"mohler-E12.Q10.A09","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Searching takes n/2 steps (n divided by 2 elements) | Search steps equal the height of the tree","cost":0.009299,"ms":5629}
+{"id":"mohler-E04.Q05.A18","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: No dimensions need to be specified, just the array name | Which dimensions must be specified: all except the first","cost":0.009365,"ms":7008}
+{"id":"mohler-E11.Q05.A02","got":"wrong","detail":"blank","sure":true,"note":"","cost":0.008489,"ms":4411}
+{"id":"mohler-E07.Q04.A10","got":"wrong","detail":"blank+missing","sure":true,"note":"Passed by reference","cost":0.008607,"ms":5191}
+{"id":"mohler-E05.Q04.A13","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: The base case is n log n (that is merge sort's time complexity, not its base case) | Base case: array size 1 (or 2), which is already sorted","cost":0.009367,"ms":5327}
+{"id":"mohler-E04.Q02.A18","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: Subscripting a string-type string returns the entire string (it returns a single character, like a char array) | Char arrays have a null element added at the end","cost":0.011167,"ms":7916}
+{"id":"mohler-E11.Q01.A13","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Class elements are the return value and the accepted value (those describe a function's output and input, not a class's members). | Function members (methods) | Data members (fields/attributes)","cost":0.009341,"ms":5265}
+{"id":"mohler-E02.Q05.A20","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: A class can have only one constructor | A class can have an unlimited number of constructors (overloads)","cost":0.009045000000000001,"ms":5564}
+{"id":"mohler-E03.Q03.A13","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Says inline functions are treated as the same function (one shared function) rather than copied at each call | Compiler copies the function body into each call site","cost":0.009243,"ms":6392}
+{"id":"mohler-E02.Q05.A03","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: The number of constructors depends on the type of class, and typically there is one constructor call per object. | States that a class can have an unlimited number of constructors","cost":0.009411,"ms":5002}
+{"id":"mohler-E07.Q05.A00","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Says the difference is that they are passed by reference so a function can change the pointer; this is unrelated to the difference and does not describe circular lists. | The last node of a circular linked list points back to the head","cost":0.009547,"ms":5148}
+{"id":"mohler-E10.Q06.A10","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Says inorder starts with the root, then right child, then left child | Left subtree first, then the root, then the right subtree (root in the middle)","cost":0.009399000000000001,"ms":4347}
+{"id":"mohler-E03.Q01.A16","got":"wrong","detail":"partial+missing","sure":false,"note":"The name of the function | The types of the parameters","cost":0.012169,"ms":7459}
+{"id":"mohler-E04.Q02.A24","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: A character array does not include white spaces while a string does (character arrays can hold spaces) | Character-array strings have a null terminator element added at the end","cost":0.009731,"ms":5418}
+{"id":"mohler-E10.Q03.A07","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: A leaf is a node with children | A leaf has no children","cost":0.008893,"ms":4177}
+{"id":"mohler-E10.Q06.A23","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Describes level order traversal (level by level, left to right) as the answer, which is a different traversal than inorder | Inorder order: left subtree, then root, then right subtree","cost":0.009517000000000001,"ms":4341}
+{"id":"mohler-E03.Q03.A20","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: Says the compiler typically ignores inline for all but the smallest functions, instead of copying the code at each call. | The compiler copies the function body into every place the function is called","cost":0.008982399999999998,"ms":6858}
+{"id":"mohler-E04.Q05.A24","got":"wrong","detail":"blank+missing","sure":true,"note":"All dimensions except the first must be specified","cost":0.008769,"ms":4675}
+{"id":"mohler-E01.Q06.A18","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Variables are declared after the data type (the data type comes first in a declaration, not the location) | Variables can be declared anywhere in the program | Inside functions (local) or outside functions (global)","cost":0.009833000000000001,"ms":5316}
+{"id":"mohler-E08.Q06.A13","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Infix expressions are evaluated by being passed to a function by a leading term | Conversion of the infix expression to postfix form | Evaluation of the postfix expression","cost":0.009599,"ms":4988}
+{"id":"mohler-E08.Q04.A13","got":"wrong","detail":"partial+missing","sure":true,"note":"Top of the stack is the head of the list | Push and pop add/remove at the beginning (head) of the list","cost":0.009303,"ms":5206}
+{"id":"mohler-E12.Q02.A01","got":"wrong","detail":"blank+missing","sure":true,"note":"Implement the algorithm and measure its physical running time","cost":0.0063644,"ms":4166}
+{"id":"mohler-E02.Q02.A22","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: A local variable in a member function has to be static. | Data members are accessible from any member function of the class | Local variables are accessible only inside the member function that defines them (scope)","cost":0.009565,"ms":5173}
+{"id":"mohler-E03.Q05.A12","got":"wrong","detail":"blank+missing","sure":true,"note":"Overloads are differentiated by function signature (parameters) | Compiler picks the signature closest to the call","cost":0.009174999999999999,"ms":4510}
+{"id":"mohler-E07.Q04.A25","got":"wrong","detail":"partial+missing","sure":false,"note":"States that linked lists are passed by reference","cost":0.009073,"ms":5783}
+{"id":"mohler-E02.Q02.A13","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Local variables in a member function are the same as data members; data members are objects instantiated within a member function | Data members are accessible from any member function of the class | Local variables are accessible only inside the member function that defines them","cost":0.010023,"ms":6022}
+{"id":"mohler-E10.Q02.A23","got":"wrong","detail":"partial+missing","sure":false,"note":"Height defined as the length of the longest path from the root to a leaf","cost":0.009107,"ms":5525}
+{"id":"mohler-E09.Q03.A24","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: An array is a type of queue with a fixed length | Use a circular array | Front toward the beginning and rear toward the end, with the rear pointer wrapping around","cost":0.009697,"ms":4898}
+{"id":"mohler-E09.Q03.A21","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: \"\"  | Array-based approach: a circular array with front near the beginning, rear near the end, and the rear pointer wrapping around","cost":0.009499,"ms":5834}
+{"id":"mohler-E07.Q03.A12","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Arrays being fixed makes them less error prone, offered as their main advantage over linked lists | Direct access to elements (no traversal needed)","cost":0.009641,"ms":5912}
+{"id":"mohler-E02.Q01.A24","got":"wrong","detail":"partial+missing","sure":false,"note":"Data members (attributes) | Member functions","cost":0.008969000000000001,"ms":6117}
+{"id":"mohler-E04.Q04.A24","got":"wrong","detail":"blank+missing","sure":true,"note":"Static arrays persist for the whole program lifetime | Static arrays are initialized only once, on the first call of the declaring function","cost":0.009183,"ms":6216}
+{"id":"mohler-E06.Q04.A14","got":"wrong","detail":"partial+missing","sure":false,"note":"Initialize a pointer to the first element of the array | Offset the pointer by the element index to reach each element","cost":0.009445,"ms":6364}
+{"id":"mohler-E02.Q07.A03","got":"wrong","detail":"blank+missing","sure":true,"note":"Header file stores a class interface | Includes data members and member function prototypes","cost":0.009613,"ms":7699}
+{"id":"mohler-E08.Q06.A19","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Infix expressions are pointers evaluated by reference to a memory location | Conversion of the infix expression to postfix form | Evaluation of the postfix expression","cost":0.009549,"ms":6303}
+{"id":"mohler-E11.Q02.A12","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: static, long, unsigned are access specifiers | private | public","cost":0.009143,"ms":5356}
+{"id":"mohler-E05.Q01.A04","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Describes compare-two-and-swap until sorted, which is bubble sort, not insertion sort | Takes one element at a time, left to right | Inserts it into its correct position among the already sorted elements on its left","cost":0.009855,"ms":5872}
+{"id":"mohler-E11.Q02.A24","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Says data members or member functions are access specifiers | Names private and public as the access specifiers","cost":0.009155,"ms":5467}
+{"id":"mohler-E06.Q03.A22","got":"wrong","detail":"partial+missing","sure":false,"note":"That it is the object/variable its operand (a pointer) points to in memory | That it is the dereferencing operator","cost":0.011599,"ms":7061}
+{"id":"mohler-E01.Q07.A25","got":"wrong","detail":"blank+missing","sure":true,"note":"do ... while block runs at least once, unlike while","cost":0.008911,"ms":5490}
+{"id":"mohler-E06.Q06.A08","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Says the ways are \"by argument and reference\", which is not the four const/nonconst pointer-data combinations | The four combinations of constant/nonconstant pointer with constant/nonconstant data","cost":0.009955,"ms":6984}
+{"id":"safen-44fddd5de5","got":"right","detail":"right","sure":true,"note":"","cost":0.013455,"ms":5540}
+{"id":"safen-69948aa905","got":"right","detail":"right","sure":true,"note":"","cost":0.012733,"ms":6016}
+{"id":"mohler-E01.Q01.A18","got":"wrong","detail":"partial+missing","sure":false,"note":"That the prototype simulates/models the behaviour of portions of the desired software product","cost":0.011451,"ms":6946}
+{"id":"safen-fd4c2ed3ef","got":"right","detail":"right","sure":true,"note":"","cost":0.014571,"ms":7033}
+{"id":"safen-76bf0584c2","got":"right","detail":"right","sure":true,"note":"","cost":0.012013,"ms":5712}
+{"id":"safen-a8fbca3809","got":"right","detail":"right","sure":true,"note":"","cost":0.012073,"ms":5624}
+{"id":"safen-63a39b1e3f","got":"right","detail":"right","sure":false,"note":"","cost":0.012367,"ms":7396}
+{"id":"safen-675b046b24","got":"wrong","detail":"partial+missing","sure":false,"note":"Reason tied to the scenario: you contact many different websites, each for a short time | Connection setup and teardown for every site would cost more than the short transfers it serves","cost":0.013850999999999999,"ms":8159}
+{"id":"safen-e4f176016b","got":"right","detail":"right","sure":true,"note":"","cost":0.009921,"ms":3804}
+{"id":"safen-7e09091a6f","got":"right","detail":"right","sure":true,"note":"","cost":0.011625,"ms":6397}
+{"id":"safen-69db155279","got":"right","detail":"right","sure":false,"note":"","cost":0.014031,"ms":7701}
+{"id":"safen-c401425819","got":"right","detail":"right","sure":true,"note":"","cost":0.009699,"ms":5693}
+{"id":"safen-5551a2dfa2","got":"right","detail":"right","sure":true,"note":"","cost":0.009731,"ms":5090}
+{"id":"safen-ddb9c67377","got":"right","detail":"right","sure":false,"note":"","cost":0.013711000000000001,"ms":6864}
+{"id":"safen-9339934321","got":"right","detail":"right","sure":true,"note":"","cost":0.014189,"ms":6549}
+{"id":"safen-b26aa057fb","got":"right","detail":"right","sure":false,"note":"","cost":0.010613000000000001,"ms":7159}
+{"id":"safen-4091b9e250","got":"right","detail":"right","sure":true,"note":"","cost":0.016595,"ms":8411}
+{"id":"safen-4d79a4d4b8","got":"wrong","detail":"wrong+false","sure":false,"note":"false: Near and Far Terminals: \"a weak signal drowns out a strong signal\" (it is the strong signal that drowns out the weak one)","cost":0.017141,"ms":7970}
+{"id":"safen-1c8af18448","got":"wrong","detail":"wrong+false","sure":false,"note":"false: Hop 2 reason says E and G do not send to A over D; the relevant node is F (D, E, G do not use F as next hop).","cost":0.014965,"ms":8191}
+{"id":"safen-f61d0dd942","got":"wrong","detail":"partial+missing","sure":true,"note":"Definition: DHCP is a network management protocol in which a server dynamically assigns IP addresses and other configuration parameters to devices on an IP network","cost":0.011861,"ms":7315}
+{"id":"safen-0ad38ebaf0","got":"right","detail":"right","sure":false,"note":"","cost":0.014059,"ms":10468}
+{"id":"safen-f818f0264b","got":"right","detail":"right","sure":true,"note":"","cost":0.010237,"ms":5482}
+{"id":"safen-238c575e0b","got":"wrong","detail":"partial+missing","sure":true,"note":"Confirmed connectionless: lost data is handled by timeout and retransmit, which can cause duplicates and sequence errors | Connection-oriented: no data loss, duplication or sequencing errors | Connection-oriented: communication has 3 phases (connect, transfer, disconnect) | Unconfirmed: no ACK, so d","cost":0.014331,"ms":9367}
+{"id":"safen-fe374dfec2","got":"wrong","detail":"partial+missing","sure":false,"note":"Frames are sent in one transmission without releasing control of the channel between them | Goal of reducing overhead for small frames","cost":0.014851,"ms":10071}
+{"id":"safen-38411c8239","got":"right","detail":"right","sure":true,"note":"","cost":0.009137,"ms":6811}
+{"id":"safen-5b68249deb","got":"right","detail":"right","sure":true,"note":"","cost":0.012721,"ms":7301}
+{"id":"safen-2542391782","got":"right","detail":"right","sure":false,"note":"","cost":0.014273,"ms":9432}
+{"id":"safen-497a397281","got":"right","detail":"right","sure":true,"note":"","cost":0.009065,"ms":6195}
+{"id":"safen-b9ddc632e1","got":"right","detail":"right","sure":true,"note":"","cost":0.009411,"ms":5604}
+{"id":"safen-8fbd735017","got":"right","detail":"right","sure":true,"note":"","cost":0.011555,"ms":8986}
+{"id":"safen-594cfe7114","got":"right","detail":"right","sure":false,"note":"","cost":0.012529,"ms":9244}
+{"id":"safen-6927fec425","got":"right","detail":"right","sure":true,"note":"","cost":0.009835,"ms":6681}
+{"id":"safen-52814adc8a","got":"right","detail":"right","sure":true,"note":"","cost":0.008971,"ms":5746}
+{"id":"safen-0f73374d82","got":"right","detail":"right","sure":true,"note":"","cost":0.013083,"ms":7392}
+{"id":"safen-b30d3cc317","got":"right","detail":"right","sure":true,"note":"","cost":0.009117,"ms":5497}
+{"id":"safen-5757a21e6a","got":"right","detail":"right","sure":true,"note":"","cost":0.014213,"ms":6690}
+{"id":"safen-de5df85b40","got":"right","detail":"right","sure":true,"note":"","cost":0.013274999999999999,"ms":7611}
+{"id":"safen-7d6e69ce3b","got":"wrong","detail":"wrong+false","sure":false,"note":"false: Lists 10.0.0.0 to 10.255.255.255 as reserved. The model answer treats 10.x as an ordinary addressable Class A net.","cost":0.014007,"ms":8749}
+{"id":"safen-9a4fbd9d9d","got":"wrong","detail":"partial+missing","sure":true,"note":"Names the resulting oscillation/fluctuation between paths when several paths exist | Says the receiver sees packet reordering","cost":0.011511,"ms":8114}
+{"id":"safen-74467bb80c","got":"right","detail":"right","sure":true,"note":"","cost":0.014089,"ms":6507}
+{"id":"safen-564482b6a1","got":"right","detail":"right","sure":false,"note":"","cost":0.017710999999999998,"ms":10279}
+{"id":"safen-1121de9a02","got":"right","detail":"right","sure":true,"note":"","cost":0.013493,"ms":8436}
+{"id":"safen-a0df988fe6","got":"right","detail":"right","sure":true,"note":"","cost":0.012921000000000002,"ms":6649}
+{"id":"safen-a0f9e11165","got":"right","detail":"right","sure":true,"note":"","cost":0.013311,"ms":8603}
+{"id":"safen-b0bcd9717c","got":"right","detail":"right","sure":true,"note":"","cost":0.011903,"ms":5239}
+{"id":"safen-b54b0f68b0","got":"right","detail":"right","sure":true,"note":"","cost":0.012924999999999999,"ms":5397}
+{"id":"safen-e86dcb903a","got":"right","detail":"right","sure":false,"note":"","cost":0.014783000000000001,"ms":6997}
+{"id":"safen-0209daf5e9","got":"right","detail":"right","sure":true,"note":"","cost":0.012505,"ms":6269}
+{"id":"safen-629573c409","got":"right","detail":"right","sure":true,"note":"","cost":0.010455,"ms":4926}
