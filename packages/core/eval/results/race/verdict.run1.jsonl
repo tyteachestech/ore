@@ -1913,3 +1913,26 @@
 {"id":"safen-e86dcb903a","got":"right","detail":"right","sure":false,"note":"","cost":0.014783000000000001,"ms":6997}
 {"id":"safen-0209daf5e9","got":"right","detail":"right","sure":true,"note":"","cost":0.012505,"ms":6269}
 {"id":"safen-629573c409","got":"right","detail":"right","sure":true,"note":"","cost":0.010455,"ms":4926}
+{"id":"safen-33c92596ad","got":"right","detail":"right","sure":true,"note":"","cost":0.011817000000000001,"ms":5971}
+{"id":"safen-f51a098bb6","got":"right","detail":"right","sure":true,"note":"","cost":0.011017,"ms":5859}
+{"id":"safen-bd714008ae","got":"right","detail":"right","sure":true,"note":"","cost":0.011035,"ms":5456}
+{"id":"safen-9629893454","got":"right","detail":"right","sure":true,"note":"","cost":0.011769,"ms":7071}
+{"id":"safen-11831c0a42","got":"right","detail":"right","sure":true,"note":"","cost":0.010755,"ms":6322}
+{"id":"safen-d37c3399c2","got":"right","detail":"right","sure":true,"note":"","cost":0.012127,"ms":5653}
+{"id":"safen-bc92956350","got":"right","detail":"right","sure":true,"note":"","cost":0.013325,"ms":7035}
+{"id":"safen-7c18d7cacd","got":"wrong","detail":"partial+missing","sure":true,"note":"A second benefit (e.g. faster convergence to a global optimum via a global view, or flexibility to update routing on the fly) | Any two drawbacks (e.g. control server complexity/bottleneck, centralized dependence and consistency issues, adoption costs, security concerns)","cost":0.012659,"ms":6711}
+{"id":"safen-0a6c4f1fd0","got":"wrong","detail":"partial+missing","sure":true,"note":"Two tasks the SDN controller takes care of (e.g. configuring forwarding tables, collecting traffic statistics, topology discovery)","cost":0.012971,"ms":8257}
+{"id":"safen-1cd35454bf","got":"wrong","detail":"partial+missing","sure":true,"note":"Property stated as one unique path between nodes / loop-free subnet containing all nodes | Add multicast group membership information to the link state packets | Each node builds the tree locally (e.g. Prim or Kruskal) once topology and group info are flooded","cost":0.014059,"ms":8927}
+{"id":"safen-ee1c621540","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Chose connection-oriented service instead of connectionless | Choice of connectionless service | Reason: many different websites, each for a short time, so connection setup/teardown overhead would be wasteful","cost":0.010815,"ms":7857}
+{"id":"safen-2eea6ca01a","got":"wrong","detail":"partial+missing","sure":false,"note":"Flow tables' role in packet forwarding: the entries say what actions to take on matching packets (routing logic of the switch)","cost":0.012521000000000001,"ms":7949}
+{"id":"safen-2128ac42e2","got":"wrong","detail":"wrong+false+missing","sure":true,"note":"false: Says connection-oriented should be used (the model answer is connectionless) | Connectionless is the right choice | Reason: many different websites, each contacted briefly | Connection setup/teardown overhead would outweigh short transfers","cost":0.010749,"ms":7279}
+{"id":"safen-04ccef7128","got":"right","detail":"right","sure":true,"note":"","cost":0.013401,"ms":7953}
+{"id":"safen-3677fccbaf","got":"wrong","detail":"partial+missing","sure":true,"note":"Two tasks the SDN controller takes care of (e.g. configuring forwarding tables, topology discovery, traffic monitoring, handling packet-in events) are not named as such","cost":0.012803,"ms":5731}
+{"id":"safen-3bb5caaf9f","got":"wrong","detail":"wrong+false+missing","sure":false,"note":"false: In IPv4 space for options is reserved, so IPv6 saves space for a longer payload; this is not the stated advantage. | Accepted main advantage: new options can be added without changing the header, or faster/simpler processing because routers mostly ignore them (except Hop-by-Hop)","cost":0.014525,"ms":10437}
+{"id":"safen-d0ca8535cd","got":"wrong","detail":"partial+missing","sure":false,"note":"Purpose stated clearly: broadcasting with fewer duplicate packets than flooding | RPB: forwards only on edges that belong to a spanning tree, learned by monitoring unicast traffic","cost":0.017787,"ms":8136}
+{"id":"safen-5634bcd481","got":"right","detail":"right","sure":false,"note":"","cost":0.012095,"ms":7169}
+{"id":"safen-631ec5f5b9","got":"right","detail":"right","sure":false,"note":"","cost":0.0202899,"ms":13662}
+{"id":"safen-a8b173eb40","got":"wrong","detail":"partial+missing","sure":true,"note":"Consequence at the receiver: packet reordering, since packets take alternating paths","cost":0.012121,"ms":7641}
+{"id":"safen-c5f4942e4d","got":"right","detail":"right","sure":true,"note":"","cost":0.011123000000000001,"ms":7624}
+{"id":"safen-51be16f927","got":"right","detail":"right","sure":false,"note":"","cost":0.014710999999999998,"ms":9260}
+{"id":"safen-d0cebb8817","got":"right","detail":"right","sure":false,"note":"","cost":0.018291,"ms":9082}

@@ -911,3 +911,30 @@
 {"id":"ae-9d52697f53","got":"right","detail":"rating 3","note":"","cost":0.0090953,"ms":4877}
 {"id":"ae-f363a5fa3e","got":"right","detail":"rating 3","note":"","cost":0.0088733,"ms":4790}
 {"id":"ae-932688ed24","got":"wrong","detail":"rating 1","note":"The question asks for the single most critical resource, which is time. He named time and space together and didn't pick one.","cost":0.0119413,"ms":6863}
+{"id":"ae-2ab116e201","got":"right","detail":"rating 3","note":"","cost":0.0087253,"ms":5858}
+{"id":"ae-f5a436ecca","got":"right","detail":"rating 3","note":"","cost":0.009019300000000001,"ms":4750}
+{"id":"ae-fea9f155a3","got":"right","detail":"rating 3","note":"","cost":0.0087913,"ms":6066}
+{"id":"ae-59d905a3ac","got":"wrong","detail":"rating 1","note":"false: General elections are held on the first Thursday in May | The day is Thursday, but general elections are not fixed to the first Thursday in May. The date varies: the 2019 election was in December and the 2024 election was in July.","cost":0.0124633,"ms":8674}
+{"id":"ae-e8fd3f31a0","got":"right","detail":"rating 3","note":"","cost":0.009803300000000001,"ms":6670}
+{"id":"ae-34b476f2c1","got":"right","detail":"rating 3","note":"","cost":0.0098713,"ms":5807}
+{"id":"ae-28f1b6d481","got":"right","detail":"rating 3","note":"","cost":0.0112553,"ms":8426}
+{"id":"ae-c0e470c7d7","got":"right","detail":"rating 3","note":"","cost":0.0087493,"ms":6251}
+{"id":"ae-76d15748cd","got":"right","detail":"rating 3","note":"","cost":0.008715299999999999,"ms":6272}
+{"id":"ae-a004afc71e","got":"right","detail":"rating 3","note":"","cost":0.0103553,"ms":6791}
+{"id":"ae-fe9e709a51","got":"right","detail":"rating 3","note":"","cost":0.008901300000000001,"ms":5651}
+{"id":"ae-059830cd99","got":"right","detail":"rating 3","note":"","cost":0.009973300000000001,"ms":7071}
+{"id":"ae-9b956a324b","got":"right","detail":"rating 3","note":"","cost":0.0088713,"ms":6944}
+{"id":"ae-a22e94def6","got":"right","detail":"rating 3","note":"","cost":0.008981300000000001,"ms":7307}
+{"id":"ae-76fdc54b7d","got":"right","detail":"rating 3","note":"","cost":0.0088593,"ms":7094}
+{"id":"ae-de93259439","got":"right","detail":"rating 3","note":"","cost":0.010525300000000001,"ms":8135}
+{"id":"ae-3225b66615","got":"right","detail":"rating 3","note":"","cost":0.0087373,"ms":7162}
+{"id":"ae-6293664d83","got":"right","detail":"rating 3","note":"","cost":0.0087473,"ms":6084}
+{"id":"ae-b3c68af2a5","got":"right","detail":"rating 3","note":"","cost":0.0089733,"ms":6552}
+{"id":"ae-bb5b18d421","got":"right","detail":"rating 3","note":"","cost":0.0108153,"ms":7140}
+{"id":"ae-31e5981ea9","got":"right","detail":"rating 3","note":"","cost":0.011077299999999998,"ms":8085}
+{"id":"ae-76dbf2b04f","got":"right","detail":"rating 3","note":"","cost":0.0090913,"ms":5610}
+{"id":"ae-d35995a04f","got":"right","detail":"rating 3","note":"","cost":0.010327300000000001,"ms":5970}
+{"id":"ae-84dc6bcebd","got":"right","detail":"rating 3","note":"","cost":0.0091693,"ms":6216}
+{"id":"ae-2647001b8e","got":"right","detail":"rating 3","note":"","cost":0.0106913,"ms":7518}
+{"id":"ae-0207a883a3","got":"right","detail":"rating 3","note":"","cost":0.0089253,"ms":5546}
+{"id":"ae-0885dc2d61","got":"wrong","detail":"rating 1","note":"false: The show that followed was \"The Late Show\" | Answer should be The Late Late Show with James Corden; he named The Late Show, a different program.","cost":0.009349300000000001,"ms":6022}
