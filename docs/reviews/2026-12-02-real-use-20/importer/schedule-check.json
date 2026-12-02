@@ -1,0 +1,178 @@
+{
+  "assumption": "All six rated exercises have P1 skills, retention 0.92; no custom parameters in seed.",
+  "days": {
+    "2026-12-03": {
+      "ratings": 1,
+      "credit_ms": 13657,
+      "new": 0
+    },
+    "2026-12-04": {
+      "ratings": 2,
+      "credit_ms": 80308,
+      "new": 1
+    },
+    "2026-12-05": {
+      "ratings": 1,
+      "credit_ms": 6446,
+      "new": 1
+    },
+    "2026-12-06": {
+      "ratings": 1,
+      "credit_ms": 77907,
+      "new": 0
+    },
+    "2026-12-07": {
+      "ratings": 1,
+      "credit_ms": 42997,
+      "new": 0
+    }
+  },
+  "results": [
+    {
+      "day": "2026-12-03",
+      "card": "01M8TC90F9AG60XNH2E042XYK3",
+      "rating": 3,
+      "elapsed": 13657,
+      "credit": 13657,
+      "due": "2026-12-09T16:00:30.403Z",
+      "new": false,
+      "differences": []
+    },
+    {
+      "day": "2026-12-04",
+      "card": "01M8TC90F9AG60XNH2E042XYK2",
+      "rating": 3,
+      "elapsed": 60433,
+      "credit": 60433,
+      "due": "2026-12-22T16:01:12.839Z",
+      "new": false,
+      "differences": []
+    },
+    {
+      "day": "2026-12-04",
+      "card": "01M8YA6KM4P0YAV9Z1T9P8W270",
+      "rating": 3,
+      "elapsed": 19875,
+      "credit": 19875,
+      "due": "2026-12-06T16:01:48.762Z",
+      "new": true,
+      "differences": []
+    },
+    {
+      "day": "2026-12-05",
+      "card": "01M90WMX8X37P1FSZW7FEK0K56",
+      "rating": 3,
+      "elapsed": 6446,
+      "credit": 6446,
+      "due": "2026-12-07T16:00:26.017Z",
+      "new": true,
+      "differences": []
+    },
+    {
+      "day": "2026-12-06",
+      "card": "01M8TC90F9AG60XNH2E042XYK1",
+      "rating": 1,
+      "elapsed": 77907,
+      "credit": 77907,
+      "due": "2026-12-07T16:01:19.756Z",
+      "new": false,
+      "differences": []
+    },
+    {
+      "day": "2026-12-07",
+      "card": "01M8YA6KM4P0YAV9Z1T9P8W270",
+      "rating": 1,
+      "elapsed": 42997,
+      "credit": 42997,
+      "due": "2026-12-08T16:00:44.376Z",
+      "new": false,
+      "differences": []
+    }
+  ],
+  "sessions": [
+    {
+      "day": "2026-12-03",
+      "type": "end",
+      "id": "01M8YA53WJGQS04MGTEA1T1H41",
+      "ts": "2026-12-03T16:00:30.693Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 1,
+      "cut": [],
+      "depth_days": 5,
+      "longest_days": 9,
+      "kept_skills": [
+        {
+          "skill": "learning",
+          "n": 1
+        }
+      ],
+      "matchingRatings": 1
+    },
+    {
+      "day": "2026-12-04",
+      "type": "end",
+      "id": "01M90WHNJCNNZ86CNP290TCF0X",
+      "ts": "2026-12-04T16:01:49.155Z",
+      "reviews": 2,
+      "kept": 2,
+      "rescued": 1,
+      "cut": [
+        "learning"
+      ],
+      "depth_days": 24,
+      "longest_days": 9,
+      "kept_skills": [
+        {
+          "skill": "teaching",
+          "n": 1
+        },
+        {
+          "skill": "learning",
+          "n": 1
+        }
+      ],
+      "matchingRatings": 2
+    },
+    {
+      "day": "2026-12-05",
+      "type": "end",
+      "id": "01M93EY3B0KWH69A0N8A2TXX4E",
+      "ts": "2026-12-05T16:00:26.450Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 0,
+      "cut": [],
+      "depth_days": 2,
+      "kept_skills": [
+        {
+          "skill": "learning",
+          "n": 1
+        }
+      ],
+      "matchingRatings": 1
+    },
+    {
+      "day": "2026-12-06",
+      "type": "end",
+      "id": "01M961ATBB80E6S0DWHAEVG1CV",
+      "ts": "2026-12-06T16:01:19.967Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": [],
+      "matchingRatings": 1
+    },
+    {
+      "day": "2026-12-07",
+      "type": "end",
+      "id": "01M98KQGSWN4F9RCCVXWB2X9MC",
+      "ts": "2026-12-07T16:00:44.690Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": [],
+      "matchingRatings": 1
+    }
+  ]
+}

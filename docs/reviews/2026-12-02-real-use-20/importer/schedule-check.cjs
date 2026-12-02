@@ -1,0 +1,7 @@
+const fs=require('fs');const a=JSON.parse(fs.readFileSync('codex-out/importer/audit.json'));const{fsrs,generatorParameters}=require('../../packages/core/node_modules/ts-fsrs');
+const f=fsrs(generatorParameters({request_retention:0.92,enable_fuzz:false,learning_steps:[],relearning_steps:[]}));
+const day=ts=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Los_Angeles',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(ts));
+const results=a.reviews.map(r=>{const c={...r.state_before,due:new Date(r.state_before.due),last_review:r.state_before.last_review?new Date(r.state_before.last_review):undefined};const expected=f.next(c,new Date(r.ts),r.rating).card;const diffs=Object.keys(r.state_after).filter(k=>{const v=expected[k] instanceof Date?expected[k].toISOString():expected[k];return v!==r.state_after[k]});return{day:day(r.ts),card:r.card,rating:r.rating,elapsed:r.elapsed_ms,credit:Math.min(180000,r.elapsed_ms||0),due:r.state_after.due,new:!!r.finishing,differences:diffs};});
+const days={};for(const r of results){const d=days[r.day]??={ratings:0,credit_ms:0,new:0};d.ratings++;d.credit_ms+=r.credit;d.new+=r.new?1:0;}
+const sessions=a.sessions.filter(r=>r.type==='end').map(s=>({day:day(s.ts),...s,matchingRatings:a.reviews.filter(r=>r.session===s.id).length}));
+const result={assumption:'All six rated exercises have P1 skills, retention 0.92; no custom parameters in seed.',days,results,sessions};fs.writeFileSync('codex-out/importer/schedule-check.json',JSON.stringify(result,null,2));console.log(JSON.stringify(result,null,2));

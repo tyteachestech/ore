@@ -1,0 +1,1651 @@
+{
+  "items": [
+    {
+      "path": "items/2026/a-small-book-of-remembering-01M8YA80HJBZDAJRM9KWN4J26B/doc.md",
+      "id": "01M8YA80HJBZDAJRM9KWN4J26B",
+      "type": "epub",
+      "title": "A Small Book of Remembering",
+      "author": "Ada Learner, Ben Reviewer",
+      "published": "2024-03-01",
+      "captured_at": "2026-12-03T16:01:51.154Z",
+      "text_sha256": "c6fc26f3e0678a23a5e20b60256c49d3b03ea09b8826dab30b9f864724ce6817",
+      "status": "reading",
+      "opened_at": "2026-12-03T16:01:51.597Z",
+      "skills": [
+        "learning"
+      ],
+      "topics": [
+        "retrieval-practice",
+        "spaced-repetition-scheduling"
+      ],
+      "prequestions": [
+        {
+          "q": "Why might it matter how long you wait before first reviewing something you just learned?"
+        },
+        {
+          "q": "How might struggling to explain a new idea from memory help you remember it later?"
+        },
+        {
+          "q": "How should your performance on a self-test affect when you review the material again?"
+        }
+      ],
+      "enriched_at": "2026-12-03T16:02:18.499Z",
+      "ai": {
+        "vendor": "codex",
+        "model": "gpt-6.2-sol",
+        "prompt_version": "enrich@17"
+      },
+      "chars": 1042,
+      "headings": [
+        "# 1\\. Forgetting",
+        "## The curve",
+        "# 2\\. Practice",
+        "## Scheduling reviews"
+      ],
+      "tables": 5,
+      "images": 1,
+      "code": 2,
+      "cards": []
+    },
+    {
+      "path": "items/2026/attention-in-transformers-step-by-step-deep-learning-chapter-01M98KSGNZNVZ0E8R37CZF5RGX/doc.md",
+      "id": "01M98KSGNZNVZ0E8R37CZF5RGX",
+      "type": "youtube",
+      "title": "Attention in transformers, step-by-step | Deep Learning Chapter 6",
+      "url": "https://www.youtube.com/watch?v=eMlx5fFNoYc",
+      "author": "3Blue1Brown",
+      "published": "2024-04-07",
+      "captured_at": "2026-12-07T16:01:06.239Z",
+      "text_sha256": "2cbc948fcd1cdb8230a94009b5da82ce2a831f41a52430eef99e70d511ee286e",
+      "status": "reading",
+      "opened_at": "2026-12-07T16:01:06.975Z",
+      "skills": [
+        "ai"
+      ],
+      "topics": [
+        "transformer-attention",
+        "token-embeddings",
+        "transformer-architecture"
+      ],
+      "prequestions": [
+        {
+          "q": "Why might a language model need to represent the same word differently in two sentences?"
+        },
+        {
+          "q": "How could a language model decide how much information each earlier word should contribute when it updates its representation of a word?"
+        },
+        {
+          "q": "What can go wrong if a model sees the entire passage while learning to predict the next word at every position?"
+        },
+        {
+          "q": "Why might a transformer benefit from weighing the same context in several ways at once?"
+        }
+      ],
+      "enriched_at": "2026-12-07T16:01:37.543Z",
+      "ai": {
+        "vendor": "codex",
+        "model": "gpt-6.2-sol",
+        "prompt_version": "enrich@17"
+      },
+      "chars": 31981,
+      "headings": [
+        "### Recap on embeddings",
+        "### Motivating examples",
+        "### The attention pattern",
+        "### Masking",
+        "### Context size",
+        "### Values",
+        "### Counting parameters",
+        "### Cross-attention",
+        "### Multiple heads",
+        "### The output matrix",
+        "### Going deeper",
+        "### Ending",
+        "## From the description"
+      ],
+      "tables": 0,
+      "images": 0,
+      "code": 0,
+      "cards": []
+    },
+    {
+      "path": "items/2026/backpropagation-intuitively-deep-learning-chapter-3-01M93F0PX8A6TW9ZHH0Z677FFW/doc.md",
+      "id": "01M93F0PX8A6TW9ZHH0Z677FFW",
+      "type": "youtube",
+      "title": "Backpropagation, intuitively | Deep Learning Chapter 3",
+      "url": "https://www.youtube.com/watch?v=Ilg3gGewQ5U",
+      "author": "3Blue1Brown",
+      "published": "2017-11-03",
+      "captured_at": "2026-12-05T16:01:26.952Z",
+      "text_sha256": "6808b86a2d6a47dc424a83fc81e20d710b828be0d6c04818a330ecea82734e9e",
+      "status": "reading",
+      "opened_at": "2026-12-05T16:01:28.034Z",
+      "skills": [
+        "ai"
+      ],
+      "topics": [
+        "backpropagation",
+        "gradient-descent"
+      ],
+      "prequestions": [
+        {
+          "q": "What makes a small change to one incoming weight affect a neuron's output more than the same change to another weight?"
+        },
+        {
+          "q": "How can a neural network use errors at several outputs to work out which way a hidden neuron's activation should move?"
+        },
+        {
+          "q": "What trade-off does a neural network make when it uses a small, randomly selected batch of training examples for each update?"
+        }
+      ],
+      "enriched_at": "2026-12-05T16:01:47.413Z",
+      "ai": {
+        "vendor": "codex",
+        "model": "gpt-6.2-sol",
+        "prompt_version": "enrich@17"
+      },
+      "chars": 14189,
+      "headings": [
+        "### Introduction",
+        "### Recap",
+        "### Intuitive walkthrough example",
+        "### Stochastic gradient descent",
+        "## From the description"
+      ],
+      "tables": 0,
+      "images": 0,
+      "code": 0,
+      "cards": []
+    },
+    {
+      "path": "items/2026/but-what-is-a-neural-network-deep-learning-chapter-1-01M8YA9FBCJ1ZVNTQFYFFEHZCR/doc.md",
+      "id": "01M8YA9FBCJ1ZVNTQFYFFEHZCR",
+      "type": "youtube",
+      "title": "But what is a neural network? | Deep learning chapter 1",
+      "url": "https://www.youtube.com/watch?v=aircAruvnKk",
+      "author": "3Blue1Brown",
+      "published": "2017-10-05",
+      "captured_at": "2026-12-03T16:02:39.084Z",
+      "text_sha256": "3e303dc3f3b5f4f29b093edc6aac386baf120a5d7cf7dc8160708e672caa4f55",
+      "status": "reading",
+      "opened_at": "2026-12-03T16:02:39.742Z",
+      "skills": [
+        "ai"
+      ],
+      "topics": [
+        "feedforward-neural-networks",
+        "neuron-activations"
+      ],
+      "prequestions": [
+        {
+          "q": "How could several layers of a neural network help it recognize the same shape across images with different pixel values?"
+        },
+        {
+          "q": "How could a single artificial neuron respond strongly to a bright line on a dark background without responding as strongly to a uniformly bright patch?"
+        },
+        {
+          "q": "What would need to change inside an image classifier for it to improve through training while keeping the same layer structure?"
+        }
+      ],
+      "enriched_at": "2026-12-03T16:02:59.623Z",
+      "ai": {
+        "vendor": "codex",
+        "model": "gpt-6.2-sol",
+        "prompt_version": "enrich@17"
+      },
+      "chars": 22576,
+      "headings": [
+        "### Introduction example",
+        "### Series preview",
+        "### What are neurons?",
+        "### Introducing layers",
+        "### Why layers?",
+        "### Edge detection example",
+        "### Counting weights and biases",
+        "### How learning relates",
+        "### Notation and linear algebra",
+        "### Recap",
+        "### Some final words",
+        "### ReLU vs Sigmoid",
+        "## From the description"
+      ],
+      "tables": 0,
+      "images": 0,
+      "code": 0,
+      "cards": []
+    },
+    {
+      "path": "items/2026/chapter-1-learning-01M90WPAKTC4MG42QHPWFYPV44/doc.md",
+      "id": "01M90WPAKTC4MG42QHPWFYPV44",
+      "type": "pdf",
+      "title": "Chapter 1: Learning",
+      "captured_at": "2026-12-04T16:02:43.450Z",
+      "text_sha256": "74b611b181b69c31774017b1962a84aaeecb6c7ef4cfa569ee31c2a32693ff1f",
+      "status": "reading",
+      "opened_at": "2026-12-04T16:02:44.756Z",
+      "skills": [
+        "learning"
+      ],
+      "topics": [
+        "retrieval-practice",
+        "spaced-repetition-scheduling",
+        "interleaved-practice"
+      ],
+      "prequestions": [
+        {
+          "q": "How might trying to explain an idea from memory change what you can remember about it later?"
+        },
+        {
+          "q": "Why might a passage feel familiar even when you would struggle to explain it from memory?"
+        },
+        {
+          "q": "If you have a fixed amount of study time, how might spreading it across several days affect what you remember later?"
+        }
+      ],
+      "enriched_at": "2026-12-04T16:03:09.220Z",
+      "ai": {
+        "vendor": "codex",
+        "model": "gpt-6.2-sol",
+        "prompt_version": "enrich@17"
+      },
+      "chars": 1964,
+      "headings": [
+        "## CHAPTER 1 LEARNING",
+        "### 1.1 Why Retrieval Works",
+        "### 1.1.1 Testing beats rereading",
+        "### 1.1.2 Spacing out sessions"
+      ],
+      "tables": 0,
+      "images": 0,
+      "code": 0,
+      "cards": []
+    },
+    {
+      "path": "items/2026/figures-in-a-paper-01M98KS9737E59J1NX7K2BMF50/doc.md",
+      "id": "01M98KS9737E59J1NX7K2BMF50",
+      "type": "pdf",
+      "title": "Figures in a paper",
+      "author": "Ada Lovelace",
+      "captured_at": "2026-12-07T16:00:58.595Z",
+      "text_sha256": "ff412332cfaeff25105d56824d9bd1acca335da76a350f0a0fe635cbfd63fbe4",
+      "status": "reading",
+      "opened_at": "2026-12-07T16:00:59.960Z",
+      "skills": [
+        "learning"
+      ],
+      "topics": [
+        "spaced-repetition-scheduling"
+      ],
+      "prequestions": [
+        {
+          "q": "How would you schedule a fixed amount of practice for a skill you’ll need to use weeks later?"
+        },
+        {
+          "q": "How would you expect your recall of newly learned material to change over time if you skipped review?"
+        }
+      ],
+      "enriched_at": "2026-12-07T16:01:26.250Z",
+      "ai": {
+        "vendor": "codex",
+        "model": "gpt-6.2-sol",
+        "prompt_version": "enrich@17"
+      },
+      "chars": 2216,
+      "headings": [
+        "## Figures in a paper"
+      ],
+      "tables": 0,
+      "images": 2,
+      "code": 0,
+      "cards": []
+    },
+    {
+      "path": "items/2026/gradient-descent-how-neural-networks-learn-deep-learning-cha-01M90WPQZD51NDD2WGTAXECKXP/doc.md",
+      "id": "01M90WPQZD51NDD2WGTAXECKXP",
+      "type": "youtube",
+      "title": "Gradient descent, how neural networks learn | Deep Learning Chapter 2",
+      "url": "https://www.youtube.com/watch?v=IHZwWFHWa-w",
+      "author": "3Blue1Brown",
+      "published": "2017-10-16",
+      "captured_at": "2026-12-04T16:02:57.149Z",
+      "text_sha256": "a3ee39f510159e754b8ea93d0d6b3ddb8881302811d72864c51b161dfe9534d5",
+      "status": "reading",
+      "opened_at": "2026-12-04T16:02:58.872Z",
+      "skills": [
+        "ai"
+      ],
+      "topics": [
+        "gradient-descent",
+        "model-generalization",
+        "feedforward-neural-networks"
+      ],
+      "prequestions": [
+        {
+          "q": "How could you turn a neural network’s predictions on labeled examples into a single score to minimize during training?"
+        },
+        {
+          "q": "When a neural network has thousands of adjustable weights, how could small changes in its training error tell you which way to move those weights?"
+        },
+        {
+          "q": "Why might two runs of the same neural network training process end with different training errors if they start with different weights?"
+        },
+        {
+          "q": "How would you test whether a neural network that performs well on its training examples can make accurate predictions on new inputs?"
+        }
+      ],
+      "enriched_at": "2026-12-04T16:03:23.650Z",
+      "ai": {
+        "vendor": "codex",
+        "model": "gpt-6.2-sol",
+        "prompt_version": "enrich@17"
+      },
+      "chars": 23722,
+      "headings": [
+        "### Introduction",
+        "### Recap",
+        "### Using training data",
+        "### Cost functions",
+        "### Gradient descent",
+        "### More on gradient vectors",
+        "### Gradient descent recap",
+        "### Analyzing the network",
+        "### Learning more",
+        "### Lisha Li interview",
+        "### Closing thoughts",
+        "## From the description"
+      ],
+      "tables": 0,
+      "images": 0,
+      "code": 0,
+      "cards": []
+    },
+    {
+      "path": "items/2026/halves-01M961DPG5SRZ66JBDPESY3EZ3/doc.md",
+      "id": "01M961DPG5SRZ66JBDPESY3EZ3",
+      "type": "epub",
+      "title": "Halves",
+      "author": "Ore Fixtures",
+      "captured_at": "2026-12-06T16:01:35.749Z",
+      "text_sha256": "060feb16507863fcba577823fd5bd9b297024be73fe0c103b44098be29231251",
+      "status": "reading",
+      "opened_at": "2026-12-06T16:01:36.708Z",
+      "skills": [],
+      "suggested_skill": {
+        "name": "Mathematics",
+        "hook": "Read and use mathematical notation to solve problems"
+      },
+      "topics": [
+        "fractions",
+        "algebraic-notation"
+      ],
+      "prequestions": [
+        {
+          "q": "How does the size of each share change when you divide a larger whole into two equal parts?"
+        },
+        {
+          "q": "How can you tell whether several quantities together stay within a limit?"
+        }
+      ],
+      "enriched_at": "2026-12-06T16:02:00.372Z",
+      "ai": {
+        "vendor": "codex",
+        "model": "gpt-6.2-sol",
+        "prompt_version": "enrich@17"
+      },
+      "chars": 151,
+      "headings": [
+        "# Halves"
+      ],
+      "tables": 0,
+      "images": 0,
+      "code": 0,
+      "cards": []
+    },
+    {
+      "path": "items/2026/notes-01M98KSB42RWTTXQ41H8KB7AFQ/doc.md",
+      "id": "01M98KSB42RWTTXQ41H8KB7AFQ",
+      "type": "epub",
+      "title": "Notes",
+      "author": "Ore Fixtures",
+      "captured_at": "2026-12-07T16:01:00.546Z",
+      "text_sha256": "77ade208854dc48469c6b6e83f14990dcb57d949386bd3b254e5cda842b4bbdd",
+      "status": "reading",
+      "opened_at": "2026-12-07T16:01:01.131Z",
+      "skills": [],
+      "suggested_skill": {
+        "name": "Urban Planning",
+        "hook": "Plan where communities build as local conditions change"
+      },
+      "topics": [
+        "flood-risk-and-settlement"
+      ],
+      "prequestions": [
+        {
+          "q": "How might repeated spring flooding change where a riverside town chooses to settle?"
+        },
+        {
+          "q": "What pattern in a town’s records would suggest that river flooding is seasonal?"
+        }
+      ],
+      "enriched_at": "2026-12-07T16:01:21.742Z",
+      "ai": {
+        "vendor": "codex",
+        "model": "gpt-6.2-sol",
+        "prompt_version": "enrich@17"
+      },
+      "chars": 117,
+      "headings": [
+        "# Rivers"
+      ],
+      "tables": 0,
+      "images": 0,
+      "code": 0,
+      "cards": []
+    },
+    {
+      "path": "items/2026/retrieval-practice-01M8YA8B8XZS19Z47671WJFJY4/doc.md",
+      "id": "01M8YA8B8XZS19Z47671WJFJY4",
+      "type": "pdf",
+      "title": "Retrieval practice",
+      "captured_at": "2026-12-03T16:02:02.141Z",
+      "text_sha256": "41b800e1a1b9865d584fa0dbb1b2d30e19117959e998c4c375f8d07b9f36b7e0",
+      "status": "reading",
+      "opened_at": "2026-12-07T16:03:46.468Z",
+      "skills": [
+        "learning"
+      ],
+      "topics": [
+        "retrieval-practice",
+        "spaced-repetition-scheduling",
+        "interleaved-practice"
+      ],
+      "prequestions": [
+        {
+          "q": "When a lesson feels familiar, how might trying to recall it from memory help you learn it better?"
+        },
+        {
+          "q": "How would you change the time between reviews as you become more familiar with the material?"
+        },
+        {
+          "q": "Why might mixing different kinds of practice problems prepare you better to solve one you haven't seen before?"
+        }
+      ],
+      "enriched_at": "2026-12-03T16:02:26.483Z",
+      "ai": {
+        "vendor": "codex",
+        "model": "gpt-6.2-sol",
+        "prompt_version": "enrich@17"
+      },
+      "chars": 733,
+      "headings": [
+        "### Retrieval practice",
+        "### Spacing",
+        "### Interleaving"
+      ],
+      "tables": 4,
+      "images": 0,
+      "code": 0,
+      "cards": []
+    },
+    {
+      "path": "items/2026/signs-and-lines-01M90WPCKEAR6SJFP893S3284K/doc.md",
+      "id": "01M90WPCKEAR6SJFP893S3284K",
+      "type": "epub",
+      "title": "Signs and Lines",
+      "author": "Ore Fixtures",
+      "captured_at": "2026-12-04T16:02:45.486Z",
+      "text_sha256": "ea5c1cb0774f024b5f94793f534bed3a6106d4601fb1ab413a45370517de8ec3",
+      "status": "reading",
+      "opened_at": "2026-12-04T16:02:46.430Z",
+      "skills": [
+        "storytelling-writing"
+      ],
+      "topics": [
+        "dramatic-dialogue",
+        "visual-trend-indicators"
+      ],
+      "prequestions": [
+        {
+          "q": "How can a few lines of dialogue show who holds authority in a scene?"
+        },
+        {
+          "q": "How can a table show which way a metric is moving when it gives no numbers?"
+        }
+      ],
+      "enriched_at": "2026-12-04T16:03:11.998Z",
+      "ai": {
+        "vendor": "codex",
+        "model": "gpt-6.2-sol",
+        "prompt_version": "enrich@17"
+      },
+      "chars": 239,
+      "headings": [
+        "# Signs",
+        "## Scene one"
+      ],
+      "tables": 3,
+      "images": 1,
+      "code": 0,
+      "cards": []
+    },
+    {
+      "path": "items/2026/small-programs-01M93F0G8C5PZ86DXSEHZSXTNP/doc.md",
+      "id": "01M93F0G8C5PZ86DXSEHZSXTNP",
+      "type": "epub",
+      "title": "Small Programs",
+      "author": "Ore Fixtures",
+      "captured_at": "2026-12-05T16:01:20.140Z",
+      "text_sha256": "1cfbc50859dd909d1292f5c30eb75c150b039f1bed3668d0b6fac772b0c6591c",
+      "status": "reading",
+      "opened_at": "2026-12-05T16:01:21.292Z",
+      "skills": [],
+      "suggested_skill": {
+        "name": "Programming",
+        "hook": "Write and understand code for small tools and web pages"
+      },
+      "topics": [
+        "programming-loops",
+        "html-comments"
+      ],
+      "prequestions": [
+        {
+          "q": "What determines how many lines a program prints when its only print statement is inside a loop?"
+        },
+        {
+          "q": "Why might a line in an HTML file leave no visible trace on the page?"
+        }
+      ],
+      "enriched_at": "2026-12-05T16:01:40.431Z",
+      "ai": {
+        "vendor": "codex",
+        "model": "gpt-6.2-sol",
+        "prompt_version": "enrich@17"
+      },
+      "chars": 201,
+      "headings": [
+        "# Loops"
+      ],
+      "tables": 0,
+      "images": 0,
+      "code": 4,
+      "cards": []
+    },
+    {
+      "path": "items/2026/spacing-in-code-01M93F0EVAJQK6XAMS7CQ920H1/doc.md",
+      "id": "01M93F0EVAJQK6XAMS7CQ920H1",
+      "type": "pdf",
+      "title": "Spacing in Code",
+      "captured_at": "2026-12-05T16:01:18.698Z",
+      "text_sha256": "2178be00f32334d06af793b5a6ed611588b1beaf294fad673dad16c42f9f17a5",
+      "status": "reading",
+      "opened_at": "2026-12-05T16:01:19.452Z",
+      "skills": [
+        "learning"
+      ],
+      "topics": [
+        "spaced-repetition-scheduling"
+      ],
+      "prequestions": [
+        {
+          "q": "How could a flashcard app use your most recent answer to decide when to show that card again?"
+        },
+        {
+          "q": "What would a flashcard app need to remember about each card so the cards you find easy can come back less often?"
+        }
+      ],
+      "enriched_at": "2026-12-05T16:01:40.491Z",
+      "ai": {
+        "vendor": "codex",
+        "model": "gpt-6.2-sol",
+        "prompt_version": "enrich@17"
+      },
+      "chars": 677,
+      "headings": [
+        "## Spacing in Code",
+        "# inside class Card:"
+      ],
+      "tables": 0,
+      "images": 0,
+      "code": 4,
+      "cards": []
+    },
+    {
+      "path": "items/2026/teaching-observation-1-01M8YA93AVPK6BD9S7AHTV9C61/doc.md",
+      "id": "01M8YA93AVPK6BD9S7AHTV9C61",
+      "type": "article",
+      "title": "Teaching observation 1",
+      "author": "Morgan Lee",
+      "published": "2026-11-20",
+      "captured_at": "2026-12-03T16:02:26.779Z",
+      "text_sha256": "916e560e72409789f5f49ef26e4e09908e2207eb3660e5c48d9dcc826dac0ef9",
+      "status": "reading",
+      "opened_at": "2026-12-03T16:02:27.311Z",
+      "skills": [
+        "teaching",
+        "learning"
+      ],
+      "topics": [
+        "retrieval-practice",
+        "transfer-of-learning"
+      ],
+      "prequestions": [
+        {
+          "q": "How could you check what students remember from yesterday’s lesson before giving them feedback?"
+        },
+        {
+          "q": "What task would show whether students can use a principle in a situation they haven’t seen before?"
+        },
+        {
+          "q": "Why revisit an idea the day after students successfully recall it?"
+        }
+      ],
+      "enriched_at": "2026-12-03T16:02:44.224Z",
+      "ai": {
+        "vendor": "codex",
+        "model": "gpt-6.2-sol",
+        "prompt_version": "enrich@17"
+      },
+      "chars": 587,
+      "headings": [
+        "## Start with retrieval",
+        "## Compare the tasks"
+      ],
+      "tables": 4,
+      "images": 0,
+      "code": 2,
+      "cards": []
+    },
+    {
+      "path": "items/2026/teaching-observation-2-01M90WP85J3F807NZBMJGVQB2W/doc.md",
+      "id": "01M90WP85J3F807NZBMJGVQB2W",
+      "type": "article",
+      "title": "Teaching observation 2",
+      "author": "Morgan Lee",
+      "published": "2026-11-20",
+      "captured_at": "2026-12-04T16:02:40.946Z",
+      "text_sha256": "2d76a44d245c7e5a70326f4fefd5b1f3359c662424fa72c29b04f9a3ffdc3231",
+      "status": "reading",
+      "opened_at": "2026-12-04T16:02:41.467Z",
+      "skills": [
+        "teaching",
+        "learning"
+      ],
+      "topics": [
+        "retrieval-practice",
+        "transfer-of-learning"
+      ],
+      "prequestions": [
+        {
+          "q": "What can you learn about students’ understanding by asking them to explain a previous lesson from memory before you give feedback?"
+        },
+        {
+          "q": "How would you check whether students can use a principle in a situation they haven’t seen before?"
+        },
+        {
+          "q": "Why revisit a lesson the next day if students could explain it correctly today?"
+        }
+      ],
+      "enriched_at": "2026-12-04T16:03:06.288Z",
+      "ai": {
+        "vendor": "codex",
+        "model": "gpt-6.2-sol",
+        "prompt_version": "enrich@17"
+      },
+      "chars": 587,
+      "headings": [
+        "## Start with retrieval",
+        "## Compare the tasks"
+      ],
+      "tables": 4,
+      "images": 0,
+      "code": 2,
+      "cards": []
+    },
+    {
+      "path": "items/2026/teaching-observation-3-01M93F0C1VK2VTJ3DR1SWJG0AK/doc.md",
+      "id": "01M93F0C1VK2VTJ3DR1SWJG0AK",
+      "type": "article",
+      "title": "Teaching observation 3",
+      "author": "Morgan Lee",
+      "published": "2026-11-20",
+      "captured_at": "2026-12-05T16:01:15.835Z",
+      "text_sha256": "c1a30d7327c9c2ca9e96d5f287f9efd8682720e0e027ad21bc1acdf490939ce0",
+      "status": "reading",
+      "opened_at": "2026-12-05T16:01:17.273Z",
+      "skills": [
+        "teaching",
+        "learning"
+      ],
+      "topics": [
+        "retrieval-practice",
+        "transfer-of-learning"
+      ],
+      "prequestions": [
+        {
+          "q": "How could you find out what learners remember from a previous lesson before you review it with them?"
+        },
+        {
+          "q": "How could you tell whether learners can use a principle in a situation they haven’t seen before?"
+        },
+        {
+          "q": "Why check learners’ recall again after a delay if they already got it right once?"
+        }
+      ],
+      "enriched_at": "2026-12-05T16:01:41.915Z",
+      "ai": {
+        "vendor": "codex",
+        "model": "gpt-6.2-sol",
+        "prompt_version": "enrich@17"
+      },
+      "chars": 587,
+      "headings": [
+        "## Start with retrieval",
+        "## Compare the tasks"
+      ],
+      "tables": 4,
+      "images": 0,
+      "code": 2,
+      "cards": []
+    },
+    {
+      "path": "items/2026/teaching-observation-4-01M961DK2ZFQV804ZTV2A9HJFS/doc.md",
+      "id": "01M961DK2ZFQV804ZTV2A9HJFS",
+      "type": "article",
+      "title": "Teaching observation 4",
+      "author": "Morgan Lee",
+      "published": "2026-11-20",
+      "captured_at": "2026-12-06T16:01:32.255Z",
+      "text_sha256": "a8eae83efa8261f8ee59b3c421539427abb90402b49fbbc1772f55ce5938b1f4",
+      "status": "reading",
+      "opened_at": "2026-12-06T16:01:33.272Z",
+      "skills": [
+        "teaching",
+        "learning"
+      ],
+      "topics": [
+        "retrieval-practice",
+        "transfer-of-learning"
+      ],
+      "prequestions": [
+        {
+          "q": "How would you open a follow-up lesson to find out what students can remember on their own?"
+        },
+        {
+          "q": "How would you check whether students can use a principle in a situation they haven't practiced?"
+        },
+        {
+          "q": "Why might students' success during practice give you a misleading picture of what they'll remember later?"
+        }
+      ],
+      "enriched_at": "2026-12-06T16:02:03.257Z",
+      "ai": {
+        "vendor": "codex",
+        "model": "gpt-6.2-sol",
+        "prompt_version": "enrich@17"
+      },
+      "chars": 587,
+      "headings": [
+        "## Start with retrieval",
+        "## Compare the tasks"
+      ],
+      "tables": 4,
+      "images": 0,
+      "code": 2,
+      "cards": []
+    },
+    {
+      "path": "items/2026/teaching-observation-5-01M98KS79VRRVVDJ29AZYHFVWY/doc.md",
+      "id": "01M98KS79VRRVVDJ29AZYHFVWY",
+      "type": "article",
+      "title": "Teaching observation 5",
+      "author": "Morgan Lee",
+      "published": "2026-11-20",
+      "captured_at": "2026-12-07T16:00:56.635Z",
+      "text_sha256": "20d222e5a57989d4f256c1929ba8ff2d3a59b5b80500c78a8c6a7e5be148632c",
+      "status": "reading",
+      "opened_at": "2026-12-07T16:00:57.418Z",
+      "skills": [
+        "teaching",
+        "learning"
+      ],
+      "topics": [
+        "retrieval-practice",
+        "transfer-of-learning"
+      ],
+      "prequestions": [
+        {
+          "q": "How would you check what students remember from a previous lesson before giving them feedback?"
+        },
+        {
+          "q": "How would you tell whether students can use a principle they’ve learned in an unfamiliar situation?"
+        },
+        {
+          "q": "Why is one successful recall check insufficient to tell whether students will remember an idea over time?"
+        }
+      ],
+      "enriched_at": "2026-12-07T16:01:20.581Z",
+      "ai": {
+        "vendor": "codex",
+        "model": "gpt-6.2-sol",
+        "prompt_version": "enrich@17"
+      },
+      "chars": 587,
+      "headings": [
+        "## Start with retrieval",
+        "## Compare the tasks"
+      ],
+      "tables": 4,
+      "images": 0,
+      "code": 2,
+      "cards": []
+    },
+    {
+      "path": "items/2026/three-habits-of-a-tidy-workshop-01M961DNC7V46Z6Y1DMXNZGY31/doc.md",
+      "id": "01M961DNC7V46Z6Y1DMXNZGY31",
+      "type": "pdf",
+      "title": "Three Habits of a Tidy Workshop",
+      "author": "Ines Okafor",
+      "captured_at": "2026-12-06T16:01:34.599Z",
+      "text_sha256": "cbe596654074e3f7d7a7efc342c2813e6b98cb0610d26c48d35f779554349784",
+      "status": "reading",
+      "opened_at": "2026-12-06T16:01:35.415Z",
+      "skills": [
+        "habits"
+      ],
+      "topics": [
+        "workshop-organization"
+      ],
+      "prequestions": [
+        {
+          "q": "How could you keep tools from going missing as you switch between them during a job?"
+        },
+        {
+          "q": "Why does the timing of cleanup matter when several jobs use the same workbench?"
+        },
+        {
+          "q": "How could you help someone find a tool among unfamiliar workshop drawers?"
+        }
+      ],
+      "enriched_at": "2026-12-06T16:02:04.613Z",
+      "ai": {
+        "vendor": "codex",
+        "model": "gpt-6.2-sol",
+        "prompt_version": "enrich@17"
+      },
+      "chars": 508,
+      "headings": [
+        "## Three Habits of a Tidy Workshop"
+      ],
+      "tables": 0,
+      "images": 0,
+      "code": 0,
+      "cards": []
+    },
+    {
+      "path": "items/2026/transformers-the-tech-behind-llms-deep-learning-chapter-5-01M961DWEMWMJNY4MM2QJXYTXS/doc.md",
+      "id": "01M961DWEMWMJNY4MM2QJXYTXS",
+      "type": "youtube",
+      "title": "Transformers, the tech behind LLMs | Deep Learning Chapter 5",
+      "url": "https://www.youtube.com/watch?v=wjZofJX0v4M",
+      "author": "3Blue1Brown",
+      "published": "2024-04-01",
+      "captured_at": "2026-12-06T16:01:41.844Z",
+      "text_sha256": "015dc2d45ccb0148f240601ba03da43fc3edd7c1922301e0001d08f916231fef",
+      "status": "reading",
+      "opened_at": "2026-12-06T16:01:42.611Z",
+      "skills": [
+        "ai"
+      ],
+      "topics": [
+        "transformer-architecture",
+        "token-embeddings",
+        "next-token-sampling"
+      ],
+      "prequestions": [
+        {
+          "q": "How could a model that predicts one token at a time use those predictions to write a whole paragraph?"
+        },
+        {
+          "q": "How could a language model represent the intended meaning of “pitch” when the clue appears several words earlier?"
+        },
+        {
+          "q": "How could a language model turn raw scores that include negative numbers into probabilities for the next token?"
+        },
+        {
+          "q": "What trade-off would you expect if you made a language model more willing to pick unlikely tokens while drafting a video hook?"
+        }
+      ],
+      "enriched_at": "2026-12-06T16:02:07.030Z",
+      "ai": {
+        "vendor": "codex",
+        "model": "gpt-6.2-sol",
+        "prompt_version": "enrich@17"
+      },
+      "chars": 31361,
+      "headings": [
+        "### Predict, sample, repeat",
+        "### Inside a transformer",
+        "### Chapter layout",
+        "### The premise of Deep Learning",
+        "### Word embeddings",
+        "### Embeddings beyond words",
+        "### Unembedding",
+        "### Softmax with temperature",
+        "### Up next",
+        "## From the description"
+      ],
+      "tables": 0,
+      "images": 0,
+      "code": 0,
+      "cards": []
+    },
+    {
+      "path": "items/2026/workshop-practice-day-2-01M90WMW61MFD96HX1R9DAPB6S/doc.md",
+      "id": "01M90WMW61MFD96HX1R9DAPB6S",
+      "type": "markdown",
+      "title": "Workshop practice day 2",
+      "author": "Morgan Lee",
+      "published": "2026-11-20",
+      "captured_at": "2026-12-04T16:01:55.905Z",
+      "text_sha256": "ea001c37f72f5a2a743e876d495b60fe049d945e7f5b27443f3423e0f558663e",
+      "status": "reading",
+      "opened_at": "2026-12-04T16:01:56.492Z",
+      "skills": [
+        "learning",
+        "ai"
+      ],
+      "topics": [
+        "retrieval-practice",
+        "spaced-repetition-scheduling",
+        "transfer-of-learning"
+      ],
+      "prequestions": [
+        {
+          "q": "What can you learn about someone’s understanding by asking them to explain an idea before you show a model answer?"
+        },
+        {
+          "q": "How would you schedule short recall exercises after a workshop to help learners remember what they learned?"
+        },
+        {
+          "q": "How could you tell whether a learner can use an idea in a situation they haven’t practiced?"
+        }
+      ],
+      "enriched_at": "2026-12-04T16:02:14.852Z",
+      "ai": {
+        "vendor": "codex",
+        "model": "gpt-6.2-sol",
+        "prompt_version": "enrich@17"
+      },
+      "chars": 736,
+      "headings": [
+        "# Workshop practice day 2",
+        "## Teach for transfer",
+        "## A practical check"
+      ],
+      "tables": 4,
+      "images": 0,
+      "code": 2,
+      "cards": [
+        {
+          "path": "cards/01M90WMX8X37P1FSZW7FEK0K56.md",
+          "id": "01M90WMX8X37P1FSZW7FEK0K56",
+          "kind": "card",
+          "item": "01M90WMW61MFD96HX1R9DAPB6S",
+          "skills": [
+            "learning",
+            "ai"
+          ],
+          "topics": [],
+          "content_type": "fact",
+          "state": "draft",
+          "created": "2026-12-04T16:01:57.021Z",
+          "cell": {
+            "row": "Recall",
+            "column": "Evidence"
+          },
+          "body": "What shows recall before teacher feedback?\n---\nUnaided explanation 2\n"
+        }
+      ]
+    },
+    {
+      "path": "items/2026/workshop-practice-day-3-01M93F046A6GHKHDRW7MA1RRCS/doc.md",
+      "id": "01M93F046A6GHKHDRW7MA1RRCS",
+      "type": "markdown",
+      "title": "Workshop practice day 3",
+      "author": "Morgan Lee",
+      "published": "2026-11-20",
+      "captured_at": "2026-12-05T16:01:07.786Z",
+      "text_sha256": "8026b1d769ce6cadd6aa8b5825962196336eb19a01ee11064239cff72f1a7eea",
+      "status": "reading",
+      "opened_at": "2026-12-05T16:01:08.500Z",
+      "skills": [
+        "teaching",
+        "learning"
+      ],
+      "topics": [
+        "retrieval-practice",
+        "transfer-of-learning",
+        "spaced-repetition-scheduling"
+      ],
+      "prequestions": [
+        {
+          "q": "What can you learn about someone’s understanding by asking them to explain an idea from memory before you show them a model answer?"
+        },
+        {
+          "q": "How might spreading practice across several days change what learners remember later?"
+        },
+        {
+          "q": "How would you check whether learners can use a skill in a situation they haven’t practiced?"
+        }
+      ],
+      "enriched_at": "2026-12-05T16:01:28.149Z",
+      "ai": {
+        "vendor": "codex",
+        "model": "gpt-6.2-sol",
+        "prompt_version": "enrich@17"
+      },
+      "chars": 1068,
+      "headings": [
+        "# Workshop practice day 3",
+        "## Teach for transfer",
+        "## A practical check",
+        "## A different workshop: demonstrations"
+      ],
+      "tables": 8,
+      "images": 0,
+      "code": 2,
+      "cards": [
+        {
+          "path": "cards/01M93F05BPYDQQDC76VS6H1TXK.md",
+          "id": "01M93F05BPYDQQDC76VS6H1TXK",
+          "kind": "card",
+          "item": "01M93F046A6GHKHDRW7MA1RRCS",
+          "skills": [
+            "teaching",
+            "learning"
+          ],
+          "topics": [],
+          "content_type": "fact",
+          "state": "draft",
+          "created": "2026-12-05T16:01:08.982Z",
+          "cell": {
+            "row": "Recall",
+            "column": "Evidence"
+          },
+          "body": "Recall · Evidence?\n---\nUnaided explanation 3\n"
+        }
+      ]
+    },
+    {
+      "path": "items/2026/workshop-practice-day-4-01M961DGGZN8F6Z5S47JGFV0KZ/doc.md",
+      "id": "01M961DGGZN8F6Z5S47JGFV0KZ",
+      "type": "markdown",
+      "title": "Workshop practice day 4",
+      "author": "Morgan Lee",
+      "published": "2026-11-20",
+      "captured_at": "2026-12-06T16:01:29.631Z",
+      "text_sha256": "0e235e8ff35c37e789f1e878640c7e9ff491b9e6a63f0604c64b807e5979714b",
+      "status": "reading",
+      "opened_at": "2026-12-06T16:01:30.464Z",
+      "skills": [
+        "teaching",
+        "learning"
+      ],
+      "topics": [
+        "retrieval-practice",
+        "spaced-repetition-scheduling",
+        "transfer-of-learning"
+      ],
+      "prequestions": [
+        {
+          "q": "What can you learn about a learner’s understanding by giving them time to try before you show a model answer?"
+        },
+        {
+          "q": "How would you schedule practice so learners can still recall an idea after the workshop?"
+        },
+        {
+          "q": "How would you check whether learners can use what they practiced when the task changes?"
+        }
+      ],
+      "enriched_at": "2026-12-06T16:01:52.600Z",
+      "ai": {
+        "vendor": "codex",
+        "model": "gpt-6.2-sol",
+        "prompt_version": "enrich@17"
+      },
+      "chars": 1077,
+      "headings": [
+        "# Workshop practice day 4",
+        "## Teach for transfer",
+        "## A practical check",
+        "## Practical workshop"
+      ],
+      "tables": 8,
+      "images": 0,
+      "code": 2,
+      "cards": [
+        {
+          "path": "cards/01M961DHTBNW3ND2AQNQCJ33RF.md",
+          "id": "01M961DHTBNW3ND2AQNQCJ33RF",
+          "kind": "card",
+          "item": "01M961DGGZN8F6Z5S47JGFV0KZ",
+          "skills": [
+            "teaching",
+            "learning"
+          ],
+          "topics": [],
+          "content_type": "fact",
+          "state": "draft",
+          "created": "2026-12-06T16:01:30.955Z",
+          "cell": {
+            "row": "Recall",
+            "column": "Evidence"
+          },
+          "body": "Recall · Evidence?\n---\nUnaided explanation 4\n"
+        }
+      ]
+    },
+    {
+      "path": "items/2026/workshop-practice-day-5-01M98KS4Z77YM6GRW56F22FME0/doc.md",
+      "id": "01M98KS4Z77YM6GRW56F22FME0",
+      "type": "markdown",
+      "title": "Workshop practice day 5",
+      "author": "Morgan Lee",
+      "published": "2026-11-20",
+      "captured_at": "2026-12-07T16:00:54.247Z",
+      "text_sha256": "fa3697a41c32f88e69027756f888de79746f8c8af851dccf378aab79d54a724f",
+      "status": "reading",
+      "opened_at": "2026-12-07T16:00:54.819Z",
+      "skills": [
+        "teaching",
+        "learning"
+      ],
+      "topics": [
+        "retrieval-practice",
+        "transfer-of-learning"
+      ],
+      "prequestions": [
+        {
+          "q": "What can you learn about a learner’s understanding by asking them to explain an idea before you show a model answer?"
+        },
+        {
+          "q": "How might spreading recall practice across several days affect what learners remember later?"
+        },
+        {
+          "q": "How could you tell whether learners can use an idea in a situation they haven’t practiced?"
+        }
+      ],
+      "enriched_at": "2026-12-07T16:01:15.212Z",
+      "ai": {
+        "vendor": "codex",
+        "model": "gpt-6.2-sol",
+        "prompt_version": "enrich@17"
+      },
+      "chars": 736,
+      "headings": [
+        "# Workshop practice day 5",
+        "## Teach for transfer",
+        "## A practical check"
+      ],
+      "tables": 4,
+      "images": 0,
+      "code": 2,
+      "cards": [
+        {
+          "path": "cards/01M98KS612B1814HD4FQKXTANB.md",
+          "id": "01M98KS612B1814HD4FQKXTANB",
+          "kind": "card",
+          "item": "01M98KS4Z77YM6GRW56F22FME0",
+          "skills": [
+            "teaching",
+            "learning"
+          ],
+          "topics": [],
+          "content_type": "fact",
+          "state": "draft",
+          "created": "2026-12-07T16:00:55.330Z",
+          "cell": {
+            "row": "Recall",
+            "column": "Evidence"
+          },
+          "body": "Recall · Evidence?\n---\nUnaided explanation 5\n"
+        },
+        {
+          "path": "cards/01M98KTK2ZMEXD0AW5T9V0PS6Z.md",
+          "id": "01M98KTK2ZMEXD0AW5T9V0PS6Z",
+          "kind": "card",
+          "item": "01M98KS4Z77YM6GRW56F22FME0",
+          "skills": [
+            "teaching",
+            "learning"
+          ],
+          "topics": [
+            "retrieval-practice"
+          ],
+          "content_type": "fact",
+          "state": "draft",
+          "created": "2026-12-07T16:01:41.472Z",
+          "cell": {
+            "row": "Transfer",
+            "column": "Evidence"
+          },
+          "body": "Transfer · Evidence?\n---\nNew example\n"
+        },
+        {
+          "path": "cards/01M98KVXZG5K6WV8HH2Y7Z3H1S.md",
+          "id": "01M98KVXZG5K6WV8HH2Y7Z3H1S",
+          "kind": "card",
+          "item": "01M98KS4Z77YM6GRW56F22FME0",
+          "skills": [
+            "teaching",
+            "learning"
+          ],
+          "topics": [
+            "retrieval-practice"
+          ],
+          "content_type": "fact",
+          "state": "draft",
+          "created": "2026-12-07T16:02:25.392Z",
+          "cell": {
+            "row": "Recall",
+            "column": "Timing"
+          },
+          "body": "Recall · Timing?\n---\nBefore feedback\n"
+        },
+        {
+          "path": "cards/01M98KXSQYC55H6H58ACWX51AC.md",
+          "id": "01M98KXSQYC55H6H58ACWX51AC",
+          "kind": "card",
+          "item": "01M98KS4Z77YM6GRW56F22FME0",
+          "skills": [
+            "teaching",
+            "learning"
+          ],
+          "topics": [
+            "retrieval-practice"
+          ],
+          "content_type": "fact",
+          "state": "draft",
+          "created": "2026-12-07T16:03:26.590Z",
+          "cell": {
+            "row": "Transfer",
+            "column": "Timing"
+          },
+          "body": "Transfer · Timing?\n---\nNext day\n"
+        }
+      ]
+    },
+    {
+      "path": "items/2026/workshop-retrieval-choices-01M8YA6D27257QNDER52Y5ABG2/doc.md",
+      "id": "01M8YA6D27257QNDER52Y5ABG2",
+      "type": "markdown",
+      "title": "Workshop retrieval choices",
+      "author": "Morgan Lee",
+      "published": "2026-11-20",
+      "captured_at": "2026-12-03T16:00:58.440Z",
+      "text_sha256": "8ce8e77ad536bc8f7b53faadc96558655d2580579d7307694f11f6f17e514078",
+      "status": "reading",
+      "opened_at": "2026-12-03T16:00:59.076Z",
+      "skills": [
+        "teaching",
+        "learning"
+      ],
+      "topics": [
+        "retrieval-practice",
+        "transfer-of-learning",
+        "spaced-repetition-scheduling"
+      ],
+      "prequestions": [
+        {
+          "q": "What can you learn about a workshop participant’s understanding by asking for an explanation before showing a model answer?"
+        },
+        {
+          "q": "How would you schedule practice if you wanted workshop participants to remember the idea after the session ends?"
+        },
+        {
+          "q": "What task would show whether workshop participants can use an idea outside the example you taught?"
+        }
+      ],
+      "enriched_at": "2026-12-03T16:01:22.041Z",
+      "ai": {
+        "vendor": "codex",
+        "model": "gpt-6.2-sol",
+        "prompt_version": "enrich@17"
+      },
+      "chars": 740,
+      "headings": [
+        "# Workshop retrieval choices",
+        "## Teach for transfer",
+        "## A practical check"
+      ],
+      "tables": 4,
+      "images": 0,
+      "code": 2,
+      "cards": [
+        {
+          "path": "cards/01M8YA6KM4P0YAV9Z1T9P8W270.md",
+          "id": "01M8YA6KM4P0YAV9Z1T9P8W270",
+          "kind": "card",
+          "item": "01M8YA6D27257QNDER52Y5ABG2",
+          "skills": [
+            "teaching",
+            "learning"
+          ],
+          "topics": [],
+          "content_type": "fact",
+          "state": "draft",
+          "created": "2026-12-03T16:01:05.156Z",
+          "cell": {
+            "row": "Recall",
+            "column": "Evidence"
+          },
+          "body": "Recall · Evidence?\n---\nUnprompted explanation\n"
+        }
+      ]
+    }
+  ],
+  "reviews": [
+    {
+      "ts": "2026-12-03T16:00:30.403Z",
+      "card": "01M8TC90F9AG60XNH2E042XYK3",
+      "session": "01M8YA53WJGQS04MGTEA1T1H41",
+      "confidence": 1,
+      "rating": 3,
+      "elapsed_ms": 13657,
+      "state_before": {
+        "due": "2026-11-27T03:20:23.278Z",
+        "stability": 3.19991987,
+        "difficulty": 9.10220451,
+        "elapsed_days": 1,
+        "scheduled_days": 3,
+        "reps": 8,
+        "lapses": 2,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-11-24T03:20:23.278Z"
+      },
+      "state_after": {
+        "due": "2026-12-09T16:00:30.403Z",
+        "stability": 8.35030824,
+        "difficulty": 9.08833067,
+        "elapsed_days": 9,
+        "scheduled_days": 6,
+        "reps": 9,
+        "lapses": 2,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-03T16:00:30.403Z"
+      }
+    },
+    {
+      "ts": "2026-12-04T16:01:12.839Z",
+      "card": "01M8TC90F9AG60XNH2E042XYK2",
+      "session": "01M90WHNJCNNZ86CNP290TCF0X",
+      "confidence": 3,
+      "answer": "Rereading makes the words feel familiar, so I mistake recognition for being able to recall them without the text. Retrieval reveals the gaps and strengthens memory.",
+      "ai_rating": 4,
+      "ai": {
+        "vendor": "codex",
+        "model": "gpt-6.2-sol",
+        "prompt_version": "grade@4"
+      },
+      "rating": 3,
+      "elapsed_ms": 60433,
+      "state_before": {
+        "due": "2026-11-27T03:20:23.277Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 2,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-11-25T03:20:23.277Z"
+      },
+      "state_after": {
+        "due": "2026-12-22T16:01:12.839Z",
+        "stability": 23.9930422,
+        "difficulty": 2.11121424,
+        "elapsed_days": 9,
+        "scheduled_days": 18,
+        "reps": 2,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-04T16:01:12.839Z"
+      }
+    },
+    {
+      "ts": "2026-12-04T16:01:48.762Z",
+      "card": "01M8YA6KM4P0YAV9Z1T9P8W270",
+      "session": "01M90WHNJCNNZ86CNP290TCF0X",
+      "confidence": 3,
+      "answer": "Unprompted explanation",
+      "rating": 3,
+      "elapsed_ms": 19875,
+      "state_before": {
+        "due": "2026-12-04T16:01:48.762Z",
+        "stability": 0,
+        "difficulty": 0,
+        "elapsed_days": 0,
+        "scheduled_days": 0,
+        "reps": 0,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 0
+      },
+      "state_after": {
+        "due": "2026-12-06T16:01:48.762Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 2,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-04T16:01:48.762Z"
+      },
+      "finishing": true
+    },
+    {
+      "ts": "2026-12-05T16:00:26.017Z",
+      "card": "01M90WMX8X37P1FSZW7FEK0K56",
+      "session": "01M93EY3B0KWH69A0N8A2TXX4E",
+      "confidence": 3,
+      "answer": "Unaided explanation 2",
+      "rating": 3,
+      "elapsed_ms": 6446,
+      "state_before": {
+        "due": "2026-12-05T16:00:26.017Z",
+        "stability": 0,
+        "difficulty": 0,
+        "elapsed_days": 0,
+        "scheduled_days": 0,
+        "reps": 0,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 0
+      },
+      "state_after": {
+        "due": "2026-12-07T16:00:26.017Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 2,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-05T16:00:26.017Z"
+      },
+      "finishing": true
+    },
+    {
+      "ts": "2026-12-06T16:01:19.756Z",
+      "card": "01M8TC90F9AG60XNH2E042XYK1",
+      "session": "01M961ATBB80E6S0DWHAEVG1CV",
+      "confidence": 1,
+      "rating": 1,
+      "elapsed_ms": 77907,
+      "state_before": {
+        "due": "2026-11-28T03:20:23.274Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 2,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-11-26T03:20:23.274Z"
+      },
+      "state_after": {
+        "due": "2026-12-07T16:01:19.756Z",
+        "stability": 0.75916016,
+        "difficulty": 7.39450274,
+        "elapsed_days": 10,
+        "scheduled_days": 1,
+        "reps": 2,
+        "lapses": 1,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-06T16:01:19.756Z"
+      }
+    },
+    {
+      "ts": "2026-12-07T16:00:44.376Z",
+      "card": "01M8YA6KM4P0YAV9Z1T9P8W270",
+      "session": "01M98KQGSWN4F9RCCVXWB2X9MC",
+      "confidence": 1,
+      "rating": 1,
+      "elapsed_ms": 42997,
+      "state_before": {
+        "due": "2026-12-06T16:01:48.762Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 2,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-04T16:01:48.762Z"
+      },
+      "state_after": {
+        "due": "2026-12-08T16:00:44.376Z",
+        "stability": 0.63685069,
+        "difficulty": 7.39450274,
+        "elapsed_days": 3,
+        "scheduled_days": 1,
+        "reps": 2,
+        "lapses": 1,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-07T16:00:44.376Z"
+      }
+    }
+  ],
+  "sessions": [
+    {
+      "type": "start",
+      "id": "01M8YA53WJGQS04MGTEA1T1H41",
+      "ts": "2026-12-03T16:00:16.274Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8YA53WJGQS04MGTEA1T1H41",
+      "ts": "2026-12-03T16:00:30.693Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 1,
+      "cut": [],
+      "depth_days": 5,
+      "longest_days": 9,
+      "kept_skills": [
+        {
+          "skill": "learning",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "type": "start",
+      "id": "01M90WHNJCNNZ86CNP290TCF0X",
+      "ts": "2026-12-04T16:00:10.828Z"
+    },
+    {
+      "type": "end",
+      "id": "01M90WHNJCNNZ86CNP290TCF0X",
+      "ts": "2026-12-04T16:01:49.155Z",
+      "reviews": 2,
+      "kept": 2,
+      "rescued": 1,
+      "cut": [
+        "learning"
+      ],
+      "depth_days": 24,
+      "longest_days": 9,
+      "kept_skills": [
+        {
+          "skill": "teaching",
+          "n": 1
+        },
+        {
+          "skill": "learning",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "type": "start",
+      "id": "01M93EY3B0KWH69A0N8A2TXX4E",
+      "ts": "2026-12-05T16:00:01.376Z"
+    },
+    {
+      "type": "end",
+      "id": "01M93EY3B0KWH69A0N8A2TXX4E",
+      "ts": "2026-12-05T16:00:26.450Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 0,
+      "cut": [],
+      "depth_days": 2,
+      "kept_skills": [
+        {
+          "skill": "learning",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "type": "start",
+      "id": "01M961ATBB80E6S0DWHAEVG1CV",
+      "ts": "2026-12-06T16:00:01.387Z"
+    },
+    {
+      "type": "end",
+      "id": "01M961ATBB80E6S0DWHAEVG1CV",
+      "ts": "2026-12-06T16:01:19.967Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M98KQGSWN4F9RCCVXWB2X9MC",
+      "ts": "2026-12-07T16:00:00.828Z"
+    },
+    {
+      "type": "end",
+      "id": "01M98KQGSWN4F9RCCVXWB2X9MC",
+      "ts": "2026-12-07T16:00:44.690Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    }
+  ]
+}

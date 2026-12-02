@@ -1,0 +1,47 @@
+- Day 1: Open / Start review: 60 ms.
+- Day 1: Review / reveal answer: 44 ms.
+- Day 1: Close / finish short review: 832 ms.
+- Day 1: Read / wanted to write a second exercise by hand while prequestions ran. Source actions → Edit exercises contains only existing rows; read Exercises.tsx to confirm no create control. Manual-creation retest blocked by UI capability, not treated as a classification failure.
+- Day 1: Adding / EPUB to reader: 801 ms.
+- Day 1: Adding / PDF to reader: 2308 ms.
+- Day 1: Adding / saved article to reader: 799 ms.
+- Day 1: Adding / YouTube succeeded: bridge add 4891 ms; visible Adding and Cancel. Player says it could not start in mock shell; transcript and chapters available. Native player not certified.
+- Day 2: Open / day 2 reload: 152 ms.
+- Day 2: Review / real Explain check: 26846 ms bridge duration, checking message visible; feedback accepted answer and left rating to me.
+- Day 2: Review / table answer check: 72 ms.
+- Day 2: Adding / day 2 pasted table: 806 ms.
+- Day 2: Read / early table exercise: 523 ms.
+- Day 2: Read / manually rewrote the early cell question while classification still ran. This covers edited cell inheritance, not creation of a standalone handwritten exercise.
+- Day 2: Adding / day 2 article: 805 ms.
+- Day 2: Adding / day 2 textbook PDF: 3327 ms.
+- Day 2: Adding / day 2 table EPUB: 1340 ms.
+- Day 2: Adding / day 2 YouTube: 8112 ms.
+- Day 2: Read / add skill AI: 40 ms.
+- Day 3: Adding / day 3 paired workshop tables: 815 ms.
+- Day 3: Read / discussion table exercise: 1083 ms.
+- Day 3: Read / demonstration table exercise refused: 458 ms.
+- Day 3: Read / wanted separate recall exercises for discussion and demonstration workshops. Second table value Independent demonstration refused as already having an exercise; only first table Unaided explanation 3 is saved.
+- Day 3: Adding / day 3 article: 1838 ms.
+- Day 3: Adding / day 3 code PDF: 2319 ms.
+- Day 3: Adding / day 3 code EPUB: 1306 ms.
+- Day 3: Adding / day 3 YouTube: 6346 ms.
+- Day 4: Adding / day 4 paired tables: 815 ms.
+- Day 4: Read / second table refused again: 427 ms.
+- Day 4: Read / second workshop table Correct assembly refused as already having an exercise, after first table created Unaided explanation 4. Reproduced on second source.
+- Day 4: Adding / day 4 article: 805 ms.
+- Day 4: Adding / day 4 symbol PDF: 2328 ms.
+- Day 4: Adding / day 4 math EPUB: 841 ms.
+- Day 4: Adding / day 4 YouTube: 5840 ms.
+- Day 5: Review / saw Recall · Evidence? with Teaching and Learning but no workshop/source context. Several saved sources use this rubric; could not tell which evidence the question wanted before revealing it.
+- Day 5: Adding / day 5 pasted table: 804 ms.
+- Day 5: Read / day 5 early cell: 521 ms.
+- Day 5: Read / wanted a new hand-written question again; Exercises sheet still has only the cell exercise and Close. No creation control in source actions either. D396 intentionally scopes this sheet to editing; manual creation remains untested.
+- Day 5: Adding / day 5 article: 1315 ms.
+- Day 5: Adding / day 5 figure PDF: 2311 ms.
+- Day 5: Adding / day 5 notes EPUB: 809 ms.
+- Day 5: Adding / day 5 YouTube: 5835 ms.
+- Day 5: Read / delayed table save: 1988 ms to completion including screenshot probe; 1500 ms injected answer delay. Screenshot taken after 1050 ms; no making/saving indication. Completion said Exercise made.
+- Day 5: Read / delayed table save: 2028 ms to completion including screenshot probe; 1500 ms injected answer delay. Screenshot taken after 1050 ms; no making/saving indication. Completion said Exercise made.
+- Day 5: Read / injected cell-write failure said Disk temporarily unavailable; repeating the same cell action after recovery saved exactly one exercise.
+- Day 5: Open / final Home shows <1 of 10 min, matching 42997 ms saved review credit; additions and reading did not add review minutes.
+- Day 5: Cleanup / completed five forward-only days, 25 sources, six ratings. Closed owned page/context; no repository changes.
