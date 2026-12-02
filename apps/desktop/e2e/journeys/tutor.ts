@@ -314,6 +314,14 @@ journey("tutor citation: a pill for two passages opens its list on a press, by k
     // Only the list: the source behind it stays open (on CI's WebKit the same Esc closed it too, F1193).
     await page.waitForTimeout(300);
     if (!(await page.locator(".doc-head").filter({ hasText: TESTING }).count())) throw new Error("Esc on the list closed the source behind it too");
+    // An Esc before the list has taken the keys (a quick Enter, Esc) still leaves them on the pill: the list's own move of the keys
+    // into it, a frame late, landed in a list going away and dropped them in the field (F-new-cite-quick-esc, once on CI's WebKit).
+    await pill.focus();
+    await page.keyboard.press("Enter");
+    await page.keyboard.press("Escape");
+    await until("a quick Esc closes the list", async () => (await rows.count()) === 0);
+    await page.waitForTimeout(300);
+    if (!(await pill.evaluate((e) => e === document.activeElement))) throw new Error(`a quick Enter, Esc left the keys on ${await page.evaluate(() => document.activeElement?.className || document.activeElement?.tagName)}, not the pill`);
   } finally {
     await page.unroute(/\/ore$/);
   }

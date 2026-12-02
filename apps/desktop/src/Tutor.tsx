@@ -1159,14 +1159,18 @@ function Pill({ run, open }: { run: AnyCitation[]; open: (c: AnyCitation) => voi
   const [held, setHeld] = useState(false);
   const pill = useRef<HTMLButtonElement>(null);
   const card = useRef<HTMLDivElement>(null);
+  const into = useRef(0);
   const many = run.length > 1;
-  // A press by keyboard (no pointer in the click) puts the keys in the list.
+  // A press by keyboard (no pointer in the click) puts the keys in the list, a frame later once it is drawn.
   const press = (keys: boolean) => {
     if (!many) return open(run[0]!);
     setHeld(!held);
-    if (!held && keys) requestAnimationFrame(() => card.current?.querySelector("button")?.focus());
+    if (!held && keys) into.current = requestAnimationFrame(() => card.current?.querySelector("button")?.focus());
   };
+  // An Esc before that frame (a quick Enter, Esc) cancels the move, or the keys land in a list going away and drop
+  // to the page (F-new-cite-quick-esc); with the keys still on the pill, they stay there.
   const away = (back: boolean) => {
+    cancelAnimationFrame(into.current);
     setHeld(false);
     setHover(false);
     if (back) pill.current?.focus();
