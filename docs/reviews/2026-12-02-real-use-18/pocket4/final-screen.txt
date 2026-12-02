@@ -1,0 +1,65 @@
+- banner:
+  - button "Open menu"
+  - button "Add a source"
+  - button "Search"
+- main:
+  - heading "Coming in" [level=2]
+  - list:
+    - listitem:
+      - text: w3.org/Provider/Style/URI Couldn’t reach www.w3.org. Check your connection and try again. Your Mac will try it.
+      - button "Try again"
+      - button "Remove"
+  - region "Today":
+    - img "1 of 10 minutes today"
+    - heading "1 of 10 min" [level=1]
+    - paragraph: All caught up, so today counts.
+    - img "1 of 7 days met this week, 4 part done": M T W T F S S
+  - region "Continue reading":
+    - heading "Continue reading" [level=2]
+    - button "Practice note 1"
+    - text: New 1 min ·pocket4.example ·Pocket learner
+    - button "Practice note 3"
+    - text: 1 min left ·pocket4.example ·Pocket learner
+    - button "Practice note 2"
+    - text: New 1 min ·pocket4.example ·Pocket learner
+    - button "Lecture 4 the testing effect"
+    - text: New 1 min
+    - button "A very long title about the neuroscience of habit formation and why cue-routine-reward loops are harder to break than to build"
+    - text: New 1 min
+  - region "Skills":
+    - heading "Ty Teaches Tech" [level=2]
+    - button "AI"
+    - 'img "1 cut gem: things you''d still recall three weeks from now · 4 to level 1 · 1 nearly cut: cut if you recall it at the next review"': "1"
+    - button "Teaching"
+    - 'img "1 cut gem: things you''d still recall three weeks from now · 4 to level 1"': "1"
+    - button "Learning"
+    - 'img "1 cut gem: things you''d still recall three weeks from now · 4 to level 1 · 1 nearly cut: cut if you recall it at the next review · 1 came loose: missed since, review to win it back"': "1"
+    - heading "Craft" [level=2]
+    - button "Storytelling & Writing"
+    - 'img "0 cut gems: things you''d still recall three weeks from now · 5 to level 1 · 1 nearly cut: cut if you recall it at the next review"': "0"
+    - heading "Life" [level=2]
+    - button "Habits"
+    - 'img "0 cut gems: things you''d still recall three weeks from now · 5 to level 1"': "0"
+- button "Close menu"
+- navigation:
+  - button "Today"
+  - button "Feed"
+  - button "Sources"
+  - button "No skill"
+  - button "Archive"
+  - button "Creator Business"
+  - button "Creativity"
+  - button "Focus & Attention"
+  - button "Self-Regulation & Motivation"
+  - heading "Ty Teaches Tech" [level=2]
+  - button "AI"
+  - button "Teaching"
+  - button "Learning"
+  - heading "Craft" [level=2]
+  - button "Storytelling & Writing"
+  - button "Distributed Systems and Consensus Protocols for Very Large Clusters"
+  - heading "Life" [level=2]
+  - button "Habits"
+  - button "New skill"
+  - button "Settings"
+- status
