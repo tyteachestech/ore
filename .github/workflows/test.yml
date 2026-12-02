@@ -15,14 +15,26 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The review pictures (docs/reviews/**/*.png, 1.4 GB) are never read here; downloading them was most of an ~85 s checkout.
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/docs/reviews/**/*.png
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.4
       - run: bun install --frozen-lockfile
+      # Known advisories in what we install. High and critical fail the job; a low one is printed for the next dependency
+      # pass but doesn't stop every thread's merge. Reopen the level if a low one ever matters to Ore.
+      - run: bun audit --audit-level=high
       # Master only: a placeholder there means a PR merged without `bun run ids` (docs/WORKFLOW.md).
       - if: github.event_name == 'push'
         run: bun packages/core/scripts/ids.ts --check
       - run: bun run typecheck
+      # React's rule that hooks run in the same order every render; nothing else, so the bar is bugs, not style.
+      - run: bun run lint
       - run: bun test
       - run: bun run --cwd apps/desktop build
       # The iPhone bundle has its own Vite setup (D78): a core import only Bun understands breaks it and nothing else.
@@ -53,6 +65,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 2
+          # The review pictures (docs/reviews/**/*.png, 1.4 GB) are never read here; downloading them was most of an ~85 s checkout.
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/docs/reviews/**/*.png
       # A PR that changes only docs (docs/, a top-level .md, .claude/) changes nothing the journeys see, so they are
       # skipped there; the test job still runs every unit test, the findings and decisions tables' too. Master always
       # runs them. Each part still reports, so the checks a merge waits on are the same.

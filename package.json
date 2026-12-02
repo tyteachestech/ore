@@ -9,6 +9,7 @@
   "scripts": {
     "test": "bun test",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p apps/desktop/tsconfig.json --noEmit",
+    "lint": "oxlint -c apps/desktop/.oxlintrc.json --deny-warnings apps/desktop/src",
     "app:install": "bun run --cwd apps/desktop app:install",
     "intake:live": "bun packages/core/scripts/intake-live.ts",
     "corpus": "bun packages/core/corpus/run.ts",
@@ -32,9 +33,10 @@
     "nightly": "bun apps/desktop/scripts/nightly.ts"
   },
   "devDependencies": {
-    "@types/bun": "^1.4.2",
+    "@types/bun": "^1.4.5",
     "@types/pngjs": "^6.0.5",
     "axe-core": "4.11.1",
+    "oxlint": "1.96.0",
     "pixelmatch": "7.1.0",
     "playwright": "1.63.0",
     "pngjs": "7.0.0",
@@ -42,5 +44,8 @@
   },
   "patchedDependencies": {
     "defuddle@0.19.4": "patches/defuddle@0.19.4.patch"
+  },
+  "overrides": {
+    "katex": "0.18.2"
   }
 }

@@ -245,8 +245,13 @@ export function writeSource(dir: string, source: NonNullable<NewItem["source"]>)
  *  replaces the file). One command reads every source several times over (the lists, the index, the queue), and
  *  the iPhone runs every command in one process, where parsing 1,900 sources' frontmatter again was most of each
  *  command's wait (F931). The meta is shared between reads: change a copy (`{ ...meta }`), never it; under
- *  `bun test` it is frozen, so a change in place fails there. */
-const parsed = new Map<string, { stamp: string; meta: ItemMeta; body: string }>();
+ *  `bun test` it is frozen, so a change in place fails there.
+ *  A file parsed within a clock tick of its last write keeps its text too, and is checked against it until it is
+ *  older: a coarse clock (FAT's 2 s, a network volume) stamps a quick second edit of the same length in the
+ *  same file exactly as the first (F1212). Git trusts its index the same way ("racy git"). A volume
+ *  whose clock is more than 3 s behind this one's still looks settled at once: not covered. */
+const parsed = new Map<string, { stamp: string; meta: ItemMeta; body: string; text?: string }>();
+const TICK_MS = 3000;
 const frozen = <T>(v: T): T => {
   if (v && typeof v === "object" && !Object.isFrozen(v)) {
     Object.freeze(v);
@@ -260,12 +265,15 @@ export function readItemDir(dir: string): Item {
   const s = statSync(docPath);
   const stamp = `${s.mtimeMs}:${s.size}:${(s as { ino?: number }).ino ?? ""}`;
   let hit = parsed.get(docPath);
-  if (hit?.stamp !== stamp) {
-    const { data, body } = parseFrontmatter(readFileSync(docPath, "utf8"));
+  const settled = Math.abs(Date.now() - s.mtimeMs) >= TICK_MS;
+  const text = hit?.stamp === stamp && hit.text === undefined ? undefined : readFileSync(docPath, "utf8");
+  if (text !== undefined && text !== hit?.text) {
+    const { data, body } = parseFrontmatter(text);
     const meta = parseItemMeta(data);
-    parsed.set(docPath, (hit = { stamp, meta: process.env.NODE_ENV === "test" ? frozen(meta) : meta, body }));
-  }
-  return { meta: hit.meta, body: hit.body, dir, docPath };
+    hit = { stamp, meta: process.env.NODE_ENV === "test" ? frozen(meta) : meta, body, text: settled ? undefined : text };
+    parsed.set(docPath, hit);
+  } else if (hit) Object.assign(hit, { stamp, text: settled ? undefined : hit.text });
+  return { meta: hit!.meta, body: hit!.body, dir, docPath };
 }
 
 /** Reads each file, leaving out one that won't parse (a hand edit, a sync conflict) instead of failing

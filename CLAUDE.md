@@ -34,6 +34,7 @@ Ore's core promise is that whatever someone learns from imports as fully and rob
 - TypeScript strict. Bun runtime, one version everywhere: CI's `bun-version` in `.github/workflows/test.yml` is the Bun on Tyler's Mac (1.4.4, Tyler 2026-11-07, after a download that only broke on his older Bun); bump both together. React for UI. Tauri 2 for the shell. Tiny Swift CLI helpers only where macOS APIs are unavoidable, compiled with `swiftc`.
 - Names (D43, D181): what review brings back is an **exercise** (kinds Fact and Explain) in everything the app shows and in new docs, never a card or flashcard; a highlight marked with the gem (D229) is a Key point. Files, the CLI, key ids and code keep `card`. `apps/desktop/test/names.test.ts` checks the app's strings.
 - Commit task-related work with clear messages; keep unrelated edits out.
+- Review pictures stay out of git (Tyler 2026-12-02: 5,261 of them made the repo 1.1 GB and every CI checkout slow): save a sweep's or review's screenshots to the project's shared files and link them; `.gitignore` refuses `docs/reviews/**/*.png`. A picture a test reads lives beside its test.
 - Shipping (`docs/WORKFLOW.md`): once `/code-review` is clean, `bun run ship --reviewed` merges your PR when CI is green and pulls `~/Developer/ore` on the Mac, which reinstalls the app. `~/Developer/ore` stays on `master`; branches live in worktrees. Git housekeeping is yours, never Tyler's.
 
 ## Agent skills (Tyler, 2026-11-26, D355)
@@ -62,6 +63,7 @@ docs/            decisions, spec, research
 bun install                 # workspace deps (packages/*, apps/desktop)
 bun test                    # all tests (packages/core/test, apps/desktop/test: the note editor, headless)
 bun run typecheck           # tsc strict, whole workspace
+bun run lint                # oxlint: React's rules of hooks in apps/desktop/src (CI runs it)
 bun run golden:update       # rewrite test/golden/*.md (whole doc.md per sample source) after an import change you mean; read the diff
 bun run eval:grade          # grading eval: Ore's grader on labeled exercises, Claude vs Codex (docs/guides/grading-eval.md)
 bun run eval:race           # grading race: ways to grade an answer on the big set, 2,469 labeled answers (docs/guides/grading-eval.md); --report prints the saved tables, no AI

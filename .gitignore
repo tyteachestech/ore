@@ -32,3 +32,8 @@ ore-cloud.db*
 
 # The import corpus's runs over his own files (bun run corpus <folder>): copyrighted text, never committed
 .corpus/
+
+# Review evidence pictures (Tyler 2026-12-02): 5,261 of them made the repo 1.1 GB. New ones go to the project's
+# shared files, linked from the review; the ones already here stay, and CI's checkout skips them. Reopen if a
+# picture must travel with the repo (a golden image a test reads: keep it beside its test, not in docs/reviews).
+docs/reviews/**/*.png

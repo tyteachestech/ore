@@ -36,7 +36,7 @@
     "@tauri-apps/plugin-notification": "2.8.0",
     "@tauri-apps/plugin-opener": "^2.7.2",
     "cmdk": "^1.1.1",
-    "katex": "0.16.22",
+    "katex": "0.18.2",
     "lowlight": "^3.3.0",
     "mdast-util-from-markdown": "2.1.0",
     "mingcute_icon": "2.9.72",
@@ -59,11 +59,11 @@
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.12.4",
-    "@types/react": "^19.3.0",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@types/sql.js": "^1.4.11",
-    "@vitejs/plugin-react": "^6.1.2",
+    "@vitejs/plugin-react": "^6.3.1",
     "happy-dom": "^21.0.4",
-    "vite": "^8.3.5"
+    "vite": "^8.4.1"
   }
 }

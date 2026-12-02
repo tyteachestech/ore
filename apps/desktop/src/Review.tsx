@@ -21,7 +21,7 @@ import { change } from "./change";
 import { nothingDue, ReviewSession, variantOpt, type End } from "./review-session";
 import { cardQuotes, ore, opt, PHONE, rescuedWorthSaying, type Annotation, type CardFull, type CardGem, type Grade, type Skill, type Today, type Try } from "./ore";
 import { tick } from "./phone/haptics";
-import { askMole, Did, Stone, tryLabel, useOf, usesOf } from "./Forge";
+import { askMole, Did, Stone, tryLabel, writeUse, usesOf } from "./Forge";
 import { endMood, endSays, endTiles, endVoice, weeksAgo, type Tile } from "./end-says";
 import { HOLD_MS, MoleSays } from "./MoleSays";
 import { DotNumber, minutes, minutesText, Ring, ringDots } from "./Ring";
@@ -2109,7 +2109,7 @@ export function Review(props: Parameters<typeof Session>[0]) {
   if (t === undefined) return <div className="review" aria-label="Review" />;
   if (!t) return <Session {...props} />;
   const save = async (text: string, mine: boolean) => {
-    const use = useOf(t, text, mine);
+    const use = writeUse(t, text, mine);
     if (!(await change(props.notify, { message: use.msg, kind: "quiet", write: (on) => (on ? use.run() : use.undo()) }))) return false;
     if (text) askMole(t.id);
     return true;
