@@ -2586,12 +2586,21 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     return true;
   }
 
+  /** Into the note with the caret after its words, as Notes and Linear land in a note: focus alone put it at the start,
+   *  so a key typed on a highlight with a note went in front of its words (F-new-note-caret). */
+  function focusNote() {
+    const note = noteRef.current;
+    if (!note || document.activeElement === note) return;
+    note.focus();
+    note.setSelectionRange(note.value.length, note.value.length);
+  }
+
     /** The popup's marks are switches on one highlight (D118): Key point or Question, again for neither. */
   async function setIntent(want: Intent) {
     if (!popup) return;
     const now = annOf(popup.id)?.intent;
     const intent = want !== "keep" && want === now ? "keep" : want;
-    if (intent === "card" || intent === "apply") noteRef.current?.focus();
+    if (intent === "card" || intent === "apply") focusNote();
     await setIntentOf(popup.id, intent);
   }
 
@@ -2903,7 +2912,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing || e.key.length !== 1 || e.key === " ") return;
       if (!note.value && INTENTS.some((i) => is(e, i))) return;
       e.stopImmediatePropagation();
-      note.focus();
+      focusNote();
       if (numbered(e, note)) e.preventDefault();
     };
     window.addEventListener("keydown", onKey, true);
