@@ -1,0 +1,119 @@
+{
+  "method": "Each saved state_before advanced once with ts-fsrs, using historical skill retention: unfiled table exercises P2 until Day 5 filing under Learning P1; all other reviewed exercises P1. No optimized weights in this seed.",
+  "checked": 16,
+  "differences": [],
+  "results": [
+    {
+      "device": "Mac",
+      "ts": "2026-12-03T16:02:05.558Z",
+      "card": "01M8T6E0243SANS5MN7K9ZNK0E",
+      "retention": 0.92,
+      "differences": []
+    },
+    {
+      "device": "Mac",
+      "ts": "2026-12-03T16:02:51.704Z",
+      "card": "01M8T6E0243SANS5MN7K9ZNK0E",
+      "retention": 0.92,
+      "differences": []
+    },
+    {
+      "device": "Mac",
+      "ts": "2026-12-04T16:00:28.153Z",
+      "card": "01M8T6E0243SANS5MN7K9ZNK0G",
+      "retention": 0.92,
+      "differences": []
+    },
+    {
+      "device": "Mac",
+      "ts": "2026-12-04T16:00:49.112Z",
+      "card": "01M8T6E0243SANS5MN7K9ZNK0F",
+      "retention": 0.92,
+      "differences": []
+    },
+    {
+      "device": "Mac",
+      "ts": "2026-12-05T16:00:33.719Z",
+      "card": "01M8YADFNDHE0KG0EWQNRXVXKG",
+      "retention": 0.88,
+      "differences": []
+    },
+    {
+      "device": "Mac",
+      "ts": "2026-12-05T16:00:53.808Z",
+      "card": "01M8YADFNDHE0KG0EWQNRXVXKG",
+      "retention": 0.88,
+      "differences": []
+    },
+    {
+      "device": "Mac",
+      "ts": "2026-12-05T16:01:05.223Z",
+      "card": "01M8YADG6DP9SX38034Q9B7Y6Q",
+      "retention": 0.88,
+      "differences": []
+    },
+    {
+      "device": "Mac",
+      "ts": "2026-12-06T16:00:24.160Z",
+      "card": "01M8T6E0243SANS5MN7K9ZNK0E",
+      "retention": 0.92,
+      "differences": []
+    },
+    {
+      "device": "Mac",
+      "ts": "2026-12-06T16:01:15.973Z",
+      "card": "01M8T6E0243SANS5MN7K9ZNK0D",
+      "retention": 0.92,
+      "differences": []
+    },
+    {
+      "device": "Mac",
+      "ts": "2026-12-07T16:01:19.416Z",
+      "card": "01M8T6E023S2RMAVYGXEZ57KAV",
+      "retention": 0.92,
+      "differences": []
+    },
+    {
+      "device": "Mac",
+      "ts": "2026-12-07T16:02:11.295Z",
+      "card": "01M8YADG6DP9SX38034Q9B7Y6Q",
+      "retention": 0.92,
+      "differences": []
+    },
+    {
+      "device": "iPhone",
+      "ts": "2026-12-03T16:00:51.311Z",
+      "card": "01M8T6E0243SANS5MN7K9ZNK0E",
+      "retention": 0.92,
+      "differences": []
+    },
+    {
+      "device": "iPhone",
+      "ts": "2026-12-04T16:00:24.146Z",
+      "card": "01M8T6E0243SANS5MN7K9ZNK0G",
+      "retention": 0.92,
+      "differences": []
+    },
+    {
+      "device": "iPhone",
+      "ts": "2026-12-05T16:01:17.078Z",
+      "card": "01M8T6E023S2RMAVYGXEZ57KAV",
+      "retention": 0.92,
+      "differences": []
+    },
+    {
+      "device": "iPhone",
+      "ts": "2026-12-06T16:06:47.131Z",
+      "card": "01M8T6E0243SANS5MN7K9ZNK0D",
+      "retention": 0.92,
+      "differences": []
+    },
+    {
+      "device": "iPhone",
+      "ts": "2026-12-07T16:00:54.561Z",
+      "card": "01M8T6E0243SANS5MN7K9ZNK0F",
+      "retention": 0.92,
+      "differences": []
+    }
+  ]
+}

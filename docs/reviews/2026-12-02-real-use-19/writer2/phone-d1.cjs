@@ -1,0 +1,3 @@
+await measure('iPhone open Learning',async()=>{await phone.getByRole('main').getByRole('button',{name:'Learning',exact:true}).tap();await phone.getByRole('button',{name:'Your note',exact:true}).waitFor();});await phone.getByRole('button',{name:'Your note',exact:true}).tap();await phone.locator('.ProseMirror:visible').waitFor();await phone.locator('.ProseMirror:visible').tap();
+const n=JSON.parse(fs.readFileSync(path.join(out,'d1-audit.json'))).notes.find(n=>n.file==='skills/learning/notes.md').body;
+await paste(n,null,phone);await phone.getByRole('button',{name:'Collapse or expand',exact:true}).nth(1).tap();await shot('phone-d1-skill',phone);await snap(phone);

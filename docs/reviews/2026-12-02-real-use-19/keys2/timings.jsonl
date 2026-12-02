@@ -1,0 +1,376 @@
+{"day":1,"label":"Again to next exercise","ms":186.8}
+{"day":1,"label":"Palette Settings opens","ms":35.6}
+{"day":1,"label":"Reader Find","ms":17.9}
+{"day":1,"label":"Stop pending tutor reply","ms":6.5}
+{"day":1,"label":"Tutor follow-up full reply","ms":18952.2}
+{"day":2,"label":"D2 reload Home","ms":408.4}
+{"day":2,"label":"D2 stop live reply","ms":23.7}
+{"day":2,"label":"Retry to focus loss","ms":21.4}
+{"day":2,"label":"Add original lesson","ms":804.7}
+{"day":3,"label":"Follow xkcd feed","ms":804.8}
+{"day":3,"label":"Keep Feed post 0","ms":183.6}
+{"day":3,"label":"Keep Feed post 1","ms":184.1}
+{"day":3,"label":"Keep Feed post 2","ms":287.8}
+{"day":3,"label":"Finish recall to next step","ms":286.1}
+{"day":3,"label":"CLI prequestion 01M8VQWW1F5A23Q71K01R3RSGJ","ms":231.4,"kind":"service"}
+{"day":3,"label":"CLI check 01M8VQWW1F5A23Q71K01R3RSGJ","ms":6625.6,"kind":"service"}
+{"day":3,"label":"Quiz answer 2 checked","ms":7133}
+{"day":3,"label":"CLI prequestion 01M8VQWW1F5A23Q71K01R3RSGJ","ms":258.4,"kind":"service"}
+{"day":3,"label":"CLI check 01M8VQWW1F5A23Q71K01R3RSGJ","ms":8694,"kind":"service"}
+{"day":3,"label":"Quiz answer 3 checked","ms":9125.9}
+{"day":3,"label":"CLI show 01M8VQWW1F5A23Q71K01R3RSGJ","ms":181,"kind":"service"}
+{"day":3,"label":"CLI status 01M8VQWW1F5A23Q71K01R3RSGJ","ms":248.7,"kind":"service"}
+{"day":3,"label":"CLI search Keyboard fluency","ms":250.9,"kind":"service"}
+{"day":3,"label":"CLI tries --skill=keyboard-fluency","ms":167.3,"kind":"service"}
+{"day":3,"label":"CLI questions --skill=keyboard-fluency","ms":180.7,"kind":"service"}
+{"day":3,"label":"CLI questions --skill=keyboard-fluency","ms":180.3,"kind":"service"}
+{"day":3,"label":"CLI stats --skill=keyboard-fluency","ms":185.3,"kind":"service"}
+{"day":3,"label":"CLI backlinks --skill=keyboard-fluency","ms":228.3,"kind":"service"}
+{"day":3,"label":"CLI notes --skill=keyboard-fluency","ms":337,"kind":"service"}
+{"day":3,"label":"CLI ls --archived","ms":120.7,"kind":"service"}
+{"day":3,"label":"CLI ls","ms":133.3,"kind":"service"}
+{"day":3,"label":"CLI settings","ms":179.9,"kind":"service"}
+{"day":3,"label":"CLI questions --skill=keyboard-fluency","ms":115.3,"kind":"service"}
+{"day":3,"label":"CLI skills set","ms":205.8,"kind":"service"}
+{"day":3,"label":"CLI skills","ms":145.9,"kind":"service"}
+{"day":3,"label":"CLI recall 01M8VQWW1F5A23Q71K01R3RSGJ","ms":30117.2,"kind":"service"}
+{"day":3,"label":"CLI dig keyboard-fluency","ms":264.8,"kind":"service"}
+{"day":3,"label":"CLI notes --skill=keyboard-fluency","ms":150.1,"kind":"service"}
+{"day":3,"label":"CLI notes --skill=keyboard-fluency","ms":172.8,"kind":"service"}
+{"day":3,"label":"CLI dig keyboard-fluency","ms":183.5,"kind":"service"}
+{"day":3,"label":"One-Key-point Dig ending","ms":788.1}
+{"day":3,"label":"CLI enrich 01M8VQWW1F5A23Q71K01R3RSGJ","ms":45590.9,"kind":"service"}
+{"day":4,"label":"CLI skills","ms":123.4,"kind":"service"}
+{"day":4,"label":"CLI today","ms":159,"kind":"service"}
+{"day":4,"label":"CLI ls --archived","ms":175.3,"kind":"service"}
+{"day":4,"label":"CLI ls","ms":193,"kind":"service"}
+{"day":4,"label":"CLI search Keyboard fluency","ms":259.5,"kind":"service"}
+{"day":4,"label":"CLI backlinks --skill=keyboard-fluency","ms":322.3,"kind":"service"}
+{"day":4,"label":"CLI questions --skill=keyboard-fluency","ms":339.4,"kind":"service"}
+{"day":4,"label":"CLI questions --skill=keyboard-fluency","ms":359.5,"kind":"service"}
+{"day":4,"label":"CLI tries --skill=keyboard-fluency","ms":365.2,"kind":"service"}
+{"day":4,"label":"CLI stats --skill=keyboard-fluency","ms":379.4,"kind":"service"}
+{"day":4,"label":"CLI notes --skill=keyboard-fluency","ms":406.9,"kind":"service"}
+{"day":4,"label":"CLI inbox --import","ms":178.3,"kind":"service"}
+{"day":4,"label":"CLI search Review this skill","ms":183.7,"kind":"service"}
+{"day":4,"label":"CLI chat --set","ms":208.9,"kind":"service"}
+{"day":4,"label":"CLI settings","ms":213.9,"kind":"service"}
+{"day":4,"label":"CLI tutor Review this skill","ms":29331.6,"kind":"service"}
+{"day":4,"label":"CLI chat --set","ms":224.9,"kind":"service"}
+{"day":4,"label":"CLI search Review","ms":354.6,"kind":"service"}
+{"day":4,"label":"CLI tries --skill=keyboard-fluency","ms":267.6,"kind":"service"}
+{"day":4,"label":"CLI session start","ms":269.6,"kind":"service"}
+{"day":4,"label":"CLI today","ms":146.7,"kind":"service"}
+{"day":4,"label":"CLI due --start","ms":209.7,"kind":"service"}
+{"day":4,"label":"CLI card show","ms":173.6,"kind":"service"}
+{"day":4,"label":"CLI card show","ms":181.8,"kind":"service"}
+{"day":4,"label":"CLI grade 01M8YAM8KMAH9W093YGD7D2A8Y","ms":8856.3,"kind":"service"}
+{"day":4,"label":"CLI show 01M8VQWW1F5A23Q71K01R3RSGJ","ms":176.5,"kind":"service"}
+{"day":4,"label":"CLI review 01M8YAM8KMAH9W093YGD7D2A8Y","ms":253,"kind":"service"}
+{"day":4,"label":"CLI card show","ms":162.6,"kind":"service"}
+{"day":4,"label":"CLI show 01M8VQWW1F5A23Q71K01R3RSGJ","ms":248.8,"kind":"service"}
+{"day":4,"label":"CLI grade 01M8YAM8KKXA7KJ8PR8FJ1VZ3W","ms":13349.9,"kind":"service"}
+{"day":4,"label":"CLI review 01M8YAM8KKXA7KJ8PR8FJ1VZ3W","ms":283.7,"kind":"service"}
+{"day":4,"label":"CLI card show","ms":167.6,"kind":"service"}
+{"day":4,"label":"CLI session end","ms":339.9,"kind":"service"}
+{"day":4,"label":"CLI today","ms":119.2,"kind":"service"}
+{"day":4,"label":"CLI dig --ready","ms":154,"kind":"service"}
+{"day":4,"label":"CLI tries --skill=keyboard-fluency","ms":170.6,"kind":"service"}
+{"day":4,"label":"CLI ls --archived","ms":184.4,"kind":"service"}
+{"day":4,"label":"CLI questions --skill=keyboard-fluency","ms":184.9,"kind":"service"}
+{"day":4,"label":"CLI ls","ms":196.6,"kind":"service"}
+{"day":4,"label":"CLI stats --skill=keyboard-fluency","ms":192.5,"kind":"service"}
+{"day":4,"label":"CLI backlinks --skill=keyboard-fluency","ms":229.9,"kind":"service"}
+{"day":4,"label":"CLI search Keyboard fluency","ms":104.6,"kind":"service"}
+{"day":4,"label":"CLI questions --skill=keyboard-fluency","ms":181.2,"kind":"service"}
+{"day":4,"label":"CLI dig keyboard-fluency","ms":106.7,"kind":"service"}
+{"day":4,"label":"CLI settings","ms":168,"kind":"service"}
+{"day":4,"label":"CLI notes --skill=keyboard-fluency","ms":151.3,"kind":"service"}
+{"day":4,"label":"CLI notes --skill=keyboard-fluency","ms":168.6,"kind":"service"}
+{"day":4,"label":"CLI dig keyboard-fluency","ms":191.6,"kind":"service"}
+{"day":4,"label":"D4 one-Key-point Dig repeat","ms":800.3}
+{"day":4,"label":"CLI search Keyboard practice lab","ms":256.9,"kind":"service"}
+{"day":4,"label":"CLI show 01M8VQWW1F5A23Q71K01R3RSGJ","ms":97.7,"kind":"service"}
+{"day":4,"label":"CLI notes 01M8VQWW1F5A23Q71K01R3RSGJ","ms":167.4,"kind":"service"}
+{"day":4,"label":"CLI opened 01M8VQWW1F5A23Q71K01R3RSGJ","ms":131.3,"kind":"service"}
+{"day":4,"label":"CLI diagram 01M8VQWW1F5A23Q71K01R3RSGJ","ms":100.9,"kind":"service"}
+{"day":4,"label":"CLI pin 01M8VQWW1F5A23Q71K01R3RSGJ","ms":112.2,"kind":"service"}
+{"day":4,"label":"CLI ls --ids","ms":103.5,"kind":"service"}
+{"day":4,"label":"CLI backlinks 01M8VQWW1F5A23Q71K01R3RSGJ","ms":223.2,"kind":"service"}
+{"day":4,"label":"CLI pin 01M8VQWW1F5A23Q71K01R3RSGJ","ms":164.9,"kind":"service"}
+{"day":4,"label":"CLI ls --archived","ms":140.7,"kind":"service"}
+{"day":4,"label":"CLI ls","ms":150,"kind":"service"}
+{"day":4,"label":"CLI pin 01M8VQWW1F5A23Q71K01R3RSGJ","ms":184.6,"kind":"service"}
+{"day":4,"label":"CLI ls --archived","ms":168.2,"kind":"service"}
+{"day":4,"label":"CLI ls","ms":168.5,"kind":"service"}
+{"day":4,"label":"CLI edit 01M8VQWW1F5A23Q71K01R3RSGJ","ms":219.9,"kind":"service"}
+{"day":4,"label":"CLI show 01M8VQWW1F5A23Q71K01R3RSGJ","ms":116.9,"kind":"service"}
+{"day":4,"label":"CLI backlinks 01M8VQWW1F5A23Q71K01R3RSGJ","ms":117.3,"kind":"service"}
+{"day":4,"label":"CLI pin 01M8VQWW1F5A23Q71K01R3RSGJ","ms":127.9,"kind":"service"}
+{"day":4,"label":"CLI ls --ids","ms":231.9,"kind":"service"}
+{"day":4,"label":"CLI ls --archived","ms":123.4,"kind":"service"}
+{"day":4,"label":"CLI ls","ms":133.1,"kind":"service"}
+{"day":4,"label":"CLI show 01M8VQWW1F5A23Q71K01R3RSGJ","ms":185,"kind":"service"}
+{"day":4,"label":"CLI edit 01M8VQWW1F5A23Q71K01R3RSGJ","ms":193.6,"kind":"service"}
+{"day":4,"label":"CLI show 01M8VQWW1F5A23Q71K01R3RSGJ","ms":109.4,"kind":"service"}
+{"day":4,"label":"CLI backlinks 01M8VQWW1F5A23Q71K01R3RSGJ","ms":113,"kind":"service"}
+{"day":4,"label":"CLI pin 01M8VQWW1F5A23Q71K01R3RSGJ","ms":123.1,"kind":"service"}
+{"day":4,"label":"CLI ls --ids","ms":218.8,"kind":"service"}
+{"day":4,"label":"CLI ls","ms":128.4,"kind":"service"}
+{"day":4,"label":"CLI ls --archived","ms":187,"kind":"service"}
+{"day":4,"label":"CLI chat --set","ms":257.5,"kind":"service"}
+{"day":4,"label":"CLI tutor I keep losing my place when I switch between a source and a note. Ask me one question to help me plan a short practice session.","ms":14596.1,"kind":"service"}
+{"day":4,"label":"CLI chat --set","ms":218.4,"kind":"service"}
+{"day":4,"label":"New tutor chat reply","ms":14933.8}
+{"day":4,"label":"CLI chat --set","ms":245.3,"kind":"service"}
+{"day":4,"label":"CLI tutor I would look for the same heading and a caret in my note. I will write one sentence, switch back, and explain what I read. What am I missing?","ms":16868.5,"kind":"service"}
+{"day":4,"label":"CLI chat --set","ms":220.6,"kind":"service"}
+{"day":5,"label":"CLI skills","ms":111,"kind":"service"}
+{"day":5,"label":"CLI ls --archived","ms":160.6,"kind":"service"}
+{"day":5,"label":"CLI ls","ms":179.4,"kind":"service"}
+{"day":5,"label":"CLI today","ms":223.2,"kind":"service"}
+{"day":5,"label":"CLI search Keyboard fluency","ms":242.7,"kind":"service"}
+{"day":5,"label":"CLI notes --skill=keyboard-fluency","ms":251.1,"kind":"service"}
+{"day":5,"label":"CLI tries --skill=keyboard-fluency","ms":278.2,"kind":"service"}
+{"day":5,"label":"CLI questions --skill=keyboard-fluency","ms":278.9,"kind":"service"}
+{"day":5,"label":"CLI questions --skill=keyboard-fluency","ms":290.4,"kind":"service"}
+{"day":5,"label":"CLI stats --skill=keyboard-fluency","ms":326.2,"kind":"service"}
+{"day":5,"label":"CLI backlinks --skill=keyboard-fluency","ms":351.9,"kind":"service"}
+{"day":5,"label":"CLI inbox --import","ms":100.8,"kind":"service"}
+{"day":5,"label":"CLI search Review this skill","ms":197.3,"kind":"service"}
+{"day":5,"label":"CLI tries --skill=keyboard-fluency","ms":115.8,"kind":"service"}
+{"day":5,"label":"CLI search Review Keyboard fluency","ms":192.6,"kind":"service"}
+{"day":5,"label":"CLI session start","ms":227.5,"kind":"service"}
+{"day":5,"label":"CLI today","ms":121.8,"kind":"service"}
+{"day":5,"label":"CLI due --start","ms":177.6,"kind":"service"}
+{"day":5,"label":"CLI card show","ms":153.7,"kind":"service"}
+{"day":5,"label":"CLI card show","ms":163,"kind":"service"}
+{"day":5,"label":"CLI settings","ms":155.2,"kind":"service"}
+{"day":5,"label":"CLI session end","ms":376.7,"kind":"service"}
+{"day":5,"label":"CLI tries --skill=keyboard-fluency","ms":172,"kind":"service"}
+{"day":5,"label":"CLI ls --archived","ms":184.1,"kind":"service"}
+{"day":5,"label":"CLI ls","ms":197.1,"kind":"service"}
+{"day":5,"label":"CLI questions --skill=keyboard-fluency","ms":194.6,"kind":"service"}
+{"day":5,"label":"CLI stats --skill=keyboard-fluency","ms":202.8,"kind":"service"}
+{"day":5,"label":"CLI backlinks --skill=keyboard-fluency","ms":228.8,"kind":"service"}
+{"day":5,"label":"CLI questions --skill=keyboard-fluency","ms":171.1,"kind":"service"}
+{"day":5,"label":"CLI search Keyboard practice lab","ms":177.6,"kind":"service"}
+{"day":5,"label":"CLI show 01M8VQWW1F5A23Q71K01R3RSGJ","ms":104.3,"kind":"service"}
+{"day":5,"label":"CLI notes 01M8VQWW1F5A23Q71K01R3RSGJ","ms":175.2,"kind":"service"}
+{"day":5,"label":"CLI opened 01M8VQWW1F5A23Q71K01R3RSGJ","ms":130.4,"kind":"service"}
+{"day":5,"label":"CLI diagram 01M8VQWW1F5A23Q71K01R3RSGJ","ms":110.6,"kind":"service"}
+{"day":5,"label":"CLI backlinks 01M8VQWW1F5A23Q71K01R3RSGJ","ms":235.8,"kind":"service"}
+{"day":5,"label":"CLI ls --ids","ms":167.7,"kind":"service"}
+{"day":5,"label":"CLI feed","ms":367.2,"kind":"service"}
+{"day":5,"label":"CLI feed --refresh","ms":437.8,"kind":"service"}
+{"day":5,"label":"CLI search Keyboard practice lab","ms":224.7,"kind":"service"}
+{"day":5,"label":"CLI show 01M8VQWW1F5A23Q71K01R3RSGJ","ms":102.1,"kind":"service"}
+{"day":5,"label":"CLI notes 01M8VQWW1F5A23Q71K01R3RSGJ","ms":171,"kind":"service"}
+{"day":5,"label":"CLI backlinks 01M8VQWW1F5A23Q71K01R3RSGJ","ms":116.5,"kind":"service"}
+{"day":5,"label":"CLI opened 01M8VQWW1F5A23Q71K01R3RSGJ","ms":172.8,"kind":"service"}
+{"day":5,"label":"CLI diagram 01M8VQWW1F5A23Q71K01R3RSGJ","ms":167.4,"kind":"service"}
+{"day":5,"label":"CLI ls --ids","ms":158.6,"kind":"service"}
+{"day":5,"label":"CLI settings","ms":104.3,"kind":"service"}
+{"day":5,"label":"CLI settings","ms":105.2,"kind":"service"}
+{"day":5,"label":"CLI settings","ms":303.7,"kind":"service"}
+{"day":5,"label":"CLI settings","ms":171.5,"kind":"service"}
+{"day":5,"label":"CLI settings","ms":160.6,"kind":"service"}
+{"day":5,"label":"CLI search Keyboard practice lab","ms":316.7,"kind":"service"}
+{"day":5,"label":"CLI backlinks 01M8VQWW1F5A23Q71K01R3RSGJ","ms":124.3,"kind":"service"}
+{"day":5,"label":"CLI diagram 01M8VQWW1F5A23Q71K01R3RSGJ","ms":169,"kind":"service"}
+{"day":5,"label":"CLI diagram 01M8VQWW1F5A23Q71K01R3RSGJ","ms":253.9,"kind":"service"}
+{"day":5,"label":"CLI diagram 01M8VQWW1F5A23Q71K01R3RSGJ","ms":281.2,"kind":"service"}
+{"day":5,"label":"CLI diagram 01M8VQWW1F5A23Q71K01R3RSGJ","ms":153.2,"kind":"service"}
+{"day":5,"label":"CLI feed","ms":257.1,"kind":"service"}
+{"day":5,"label":"CLI search Keyboard fluency","ms":212.6,"kind":"service"}
+{"day":5,"label":"CLI backlinks --skill=keyboard-fluency","ms":148.7,"kind":"service"}
+{"day":5,"label":"CLI tries --skill=keyboard-fluency","ms":157.3,"kind":"service"}
+{"day":5,"label":"CLI questions --skill=keyboard-fluency","ms":175.6,"kind":"service"}
+{"day":5,"label":"CLI questions --skill=keyboard-fluency","ms":175.7,"kind":"service"}
+{"day":5,"label":"CLI stats --skill=keyboard-fluency","ms":187.4,"kind":"service"}
+{"day":5,"label":"CLI notes --skill=keyboard-fluency","ms":217.2,"kind":"service"}
+{"day":5,"label":"CLI search Review Keyboard fluency","ms":167.1,"kind":"service"}
+{"day":5,"label":"CLI tries --skill=keyboard-fluency","ms":171.1,"kind":"service"}
+{"day":5,"label":"CLI session start","ms":191.7,"kind":"service"}
+{"day":5,"label":"CLI today","ms":121.4,"kind":"service"}
+{"day":5,"label":"CLI due --start","ms":179,"kind":"service"}
+{"day":5,"label":"CLI card show","ms":161.7,"kind":"service"}
+{"day":5,"label":"CLI card show","ms":174.8,"kind":"service"}
+{"day":5,"label":"CLI show 01M8VQWW1F5A23Q71K01R3RSGJ","ms":267.1,"kind":"service"}
+{"day":5,"label":"CLI grade 01M8YAM8KKXA7KJ8PR8FJ1VZ3X","ms":10189.1,"kind":"service"}
+{"day":5,"label":"D5 Explain feedback","ms":10190.5}
+{"day":5,"label":"CLI card retire","ms":301.9,"kind":"service"}
+{"day":5,"label":"CLI backlinks --skill=keyboard-fluency","ms":154.6,"kind":"service"}
+{"day":5,"label":"CLI tries --skill=keyboard-fluency","ms":177.5,"kind":"service"}
+{"day":5,"label":"CLI questions --skill=keyboard-fluency","ms":190.4,"kind":"service"}
+{"day":5,"label":"CLI today","ms":250.2,"kind":"service"}
+{"day":5,"label":"CLI stats --skill=keyboard-fluency","ms":250.4,"kind":"service"}
+{"day":5,"label":"CLI card restore","ms":265.3,"kind":"service"}
+{"day":5,"label":"CLI card show","ms":299,"kind":"service"}
+{"day":5,"label":"CLI due --skill=keyboard-fluency","ms":387.5,"kind":"service"}
+{"day":5,"label":"CLI tries --skill=keyboard-fluency","ms":144.2,"kind":"service"}
+{"day":5,"label":"CLI questions --skill=keyboard-fluency","ms":155.4,"kind":"service"}
+{"day":5,"label":"CLI stats --skill=keyboard-fluency","ms":168.5,"kind":"service"}
+{"day":5,"label":"CLI today","ms":191.8,"kind":"service"}
+{"day":5,"label":"CLI backlinks --skill=keyboard-fluency","ms":209.3,"kind":"service"}
+{"day":5,"label":"CLI due --skill=keyboard-fluency","ms":312.1,"kind":"service"}
+{"day":5,"label":"CLI tries --skill=keyboard-fluency","ms":152.2,"kind":"service"}
+{"day":5,"label":"CLI questions --skill=keyboard-fluency","ms":157,"kind":"service"}
+{"day":5,"label":"CLI today","ms":168.4,"kind":"service"}
+{"day":5,"label":"CLI due --skill=keyboard-fluency","ms":171.8,"kind":"service"}
+{"day":5,"label":"CLI stats --skill=keyboard-fluency","ms":185.5,"kind":"service"}
+{"day":5,"label":"CLI backlinks --skill=keyboard-fluency","ms":234.9,"kind":"service"}
+{"day":5,"label":"CLI due --skill=keyboard-fluency","ms":173.4,"kind":"service"}
+{"day":5,"label":"CLI today","ms":176.3,"kind":"service"}
+{"day":5,"label":"CLI tries --skill=keyboard-fluency","ms":180.7,"kind":"service"}
+{"day":5,"label":"CLI questions --skill=keyboard-fluency","ms":192.8,"kind":"service"}
+{"day":5,"label":"CLI stats --skill=keyboard-fluency","ms":200.5,"kind":"service"}
+{"day":5,"label":"CLI backlinks --skill=keyboard-fluency","ms":232.1,"kind":"service"}
+{"day":5,"label":"CLI show 01M8VQWW1F5A23Q71K01R3RSGJ","ms":356.4,"kind":"service"}
+{"day":5,"label":"CLI chat 01M8YAM8KMAH9W093YGD7D2A8X","ms":193.8,"kind":"service"}
+{"day":5,"label":"CLI chat --set","ms":303.7,"kind":"service"}
+{"day":5,"label":"CLI ask 01M8YAM8KMAH9W093YGD7D2A8X","ms":7859,"kind":"service"}
+{"day":5,"label":"CLI chat --set","ms":190.8,"kind":"service"}
+{"day":5,"label":"CLI review 01M8YAM8KMAH9W093YGD7D2A8X","ms":255.7,"kind":"service"}
+{"day":5,"label":"CLI card show","ms":155.6,"kind":"service"}
+{"day":5,"label":"CLI session end","ms":352.2,"kind":"service"}
+{"day":5,"label":"CLI today","ms":124.2,"kind":"service"}
+{"day":5,"label":"CLI dig --ready","ms":163.2,"kind":"service"}
+{"day":5,"label":"CLI tries --skill=keyboard-fluency","ms":184,"kind":"service"}
+{"day":5,"label":"CLI ls --archived","ms":195.6,"kind":"service"}
+{"day":5,"label":"CLI questions --skill=keyboard-fluency","ms":197.4,"kind":"service"}
+{"day":5,"label":"CLI ls","ms":207.3,"kind":"service"}
+{"day":5,"label":"CLI stats --skill=keyboard-fluency","ms":204,"kind":"service"}
+{"day":5,"label":"CLI backlinks --skill=keyboard-fluency","ms":274.2,"kind":"service"}
+{"day":5,"label":"CLI questions --skill=keyboard-fluency","ms":203.5,"kind":"service"}
+{"day":5,"label":"CLI search Keyboard practice lab","ms":248.6,"kind":"service"}
+{"day":5,"label":"CLI show 01M8VQWW1F5A23Q71K01R3RSGJ","ms":111.1,"kind":"service"}
+{"day":5,"label":"CLI notes 01M8VQWW1F5A23Q71K01R3RSGJ","ms":190.8,"kind":"service"}
+{"day":5,"label":"CLI backlinks 01M8VQWW1F5A23Q71K01R3RSGJ","ms":118.2,"kind":"service"}
+{"day":5,"label":"CLI opened 01M8VQWW1F5A23Q71K01R3RSGJ","ms":193.5,"kind":"service"}
+{"day":5,"label":"CLI diagram 01M8VQWW1F5A23Q71K01R3RSGJ","ms":244.2,"kind":"service"}
+{"day":5,"label":"CLI diagram 01M8VQWW1F5A23Q71K01R3RSGJ","ms":132.3,"kind":"service"}
+{"day":5,"label":"CLI backlinks 01M8VQWW1F5A23Q71K01R3RSGJ","ms":141.3,"kind":"service"}
+{"day":5,"label":"CLI ls --ids","ms":222.1,"kind":"service"}
+{"day":5,"label":"CLI notes 01M8VQWW1F5A23Q71K01R3RSGJ","ms":185.3,"kind":"service"}
+{"day":5,"label":"Failed note save shown","ms":1297.7}
+{"day":5,"label":"CLI tries --skill=keyboard-fluency","ms":270.5,"kind":"service"}
+{"day":5,"label":"CLI ls --archived","ms":272.2,"kind":"service"}
+{"day":5,"label":"CLI ls","ms":288.7,"kind":"service"}
+{"day":5,"label":"CLI questions --skill=keyboard-fluency","ms":306.5,"kind":"service"}
+{"day":5,"label":"CLI stats --skill=keyboard-fluency","ms":322.4,"kind":"service"}
+{"day":5,"label":"CLI backlinks --skill=keyboard-fluency","ms":359.4,"kind":"service"}
+{"day":5,"label":"CLI notes --skill=keyboard-fluency","ms":381,"kind":"service"}
+{"day":5,"label":"CLI questions --skill=keyboard-fluency","ms":413.9,"kind":"service"}
+{"day":5,"label":"CLI questions --skill=keyboard-fluency","ms":139.7,"kind":"service"}
+{"day":5,"label":"CLI skills","ms":454.4,"kind":"service"}
+{"day":5,"label":"CLI inbox --import","ms":176,"kind":"service"}
+{"day":5,"label":"CLI settings","ms":186.5,"kind":"service"}
+{"day":5,"label":"CLI search Keyboard practice lab","ms":382.4,"kind":"service"}
+{"day":5,"label":"CLI notes 01M8VQWW1F5A23Q71K01R3RSGJ","ms":96.8,"kind":"service"}
+{"day":5,"label":"CLI show 01M8VQWW1F5A23Q71K01R3RSGJ","ms":164.9,"kind":"service"}
+{"day":5,"label":"CLI diagram 01M8VQWW1F5A23Q71K01R3RSGJ","ms":96.7,"kind":"service"}
+{"day":5,"label":"CLI notes 01M8VQWW1F5A23Q71K01R3RSGJ","ms":207.1,"kind":"service"}
+{"day":5,"label":"CLI opened 01M8VQWW1F5A23Q71K01R3RSGJ","ms":181.7,"kind":"service"}
+{"day":5,"label":"CLI backlinks 01M8VQWW1F5A23Q71K01R3RSGJ","ms":213.8,"kind":"service"}
+{"day":5,"label":"CLI ls --ids","ms":154.3,"kind":"service"}
+{"day":5,"label":"CLI search Agent memory | Full lecture","ms":276,"kind":"service"}
+{"day":5,"label":"CLI notes 01M8T6HMD2D93DKF70X0AFN5MB","ms":92.1,"kind":"service"}
+{"day":5,"label":"CLI show 01M8T6HMD2D93DKF70X0AFN5MB","ms":150.9,"kind":"service"}
+{"day":5,"label":"CLI backlinks 01M8T6HMD2D93DKF70X0AFN5MB","ms":104.7,"kind":"service"}
+{"day":5,"label":"CLI opened 01M8T6HMD2D93DKF70X0AFN5MB","ms":194.6,"kind":"service"}
+{"day":5,"label":"CLI ls --ids","ms":145.2,"kind":"service"}
+{"day":5,"label":"CLI backlinks --skill=keyboard-fluency","ms":192.2,"kind":"service"}
+{"day":5,"label":"CLI tries --skill=keyboard-fluency","ms":213.3,"kind":"service"}
+{"day":5,"label":"CLI questions --skill=keyboard-fluency","ms":226.8,"kind":"service"}
+{"day":5,"label":"CLI questions --skill=keyboard-fluency","ms":227.2,"kind":"service"}
+{"day":5,"label":"CLI stats --skill=keyboard-fluency","ms":263.2,"kind":"service"}
+{"day":5,"label":"CLI notes --skill=keyboard-fluency","ms":281.1,"kind":"service"}
+{"day":5,"label":"CLI search Keyboard practice lab","ms":188.1,"kind":"service"}
+{"day":5,"label":"CLI show 01M8VQWW1F5A23Q71K01R3RSGJ","ms":104.8,"kind":"service"}
+{"day":5,"label":"CLI notes 01M8VQWW1F5A23Q71K01R3RSGJ","ms":178.8,"kind":"service"}
+{"day":5,"label":"CLI backlinks 01M8VQWW1F5A23Q71K01R3RSGJ","ms":108.6,"kind":"service"}
+{"day":5,"label":"CLI opened 01M8VQWW1F5A23Q71K01R3RSGJ","ms":167.5,"kind":"service"}
+{"day":5,"label":"CLI diagram 01M8VQWW1F5A23Q71K01R3RSGJ","ms":159.4,"kind":"service"}
+{"day":5,"label":"CLI ls --ids","ms":162.8,"kind":"service"}
+{"day":5,"label":"CLI backlinks --skill=keyboard-fluency","ms":146.3,"kind":"service"}
+{"day":5,"label":"CLI tries --skill=keyboard-fluency","ms":160.3,"kind":"service"}
+{"day":5,"label":"CLI questions --skill=keyboard-fluency","ms":178.3,"kind":"service"}
+{"day":5,"label":"CLI questions --skill=keyboard-fluency","ms":178.9,"kind":"service"}
+{"day":5,"label":"CLI stats --skill=keyboard-fluency","ms":198.7,"kind":"service"}
+{"day":5,"label":"CLI notes --skill=keyboard-fluency","ms":247.7,"kind":"service"}
+{"day":5,"label":"CLI pin 01M8VQWW1F5A23Q71K01R3RSGJ","ms":274.6,"kind":"service"}
+{"day":5,"label":"CLI ls --archived","ms":117.6,"kind":"service"}
+{"day":5,"label":"CLI ls","ms":126.9,"kind":"service"}
+{"day":5,"label":"CLI pin 01M8VQWW1F5A23Q71K01R3RSGJ","ms":209.5,"kind":"service"}
+{"day":5,"label":"CLI ls --ids","ms":103.2,"kind":"service"}
+{"day":5,"label":"CLI questions --skill=keyboard-fluency","ms":189.3,"kind":"service"}
+{"day":5,"label":"CLI archive 01M8VQWW1F5A23Q71K01R3RSGJ","ms":167.2,"kind":"service"}
+{"day":5,"label":"CLI backlinks --skill=keyboard-fluency","ms":120.5,"kind":"service"}
+{"day":5,"label":"CLI questions --skill=keyboard-fluency","ms":241.9,"kind":"service"}
+{"day":5,"label":"CLI tries --skill=keyboard-fluency","ms":135.8,"kind":"service"}
+{"day":5,"label":"CLI questions --skill=keyboard-fluency","ms":146.6,"kind":"service"}
+{"day":5,"label":"CLI stats --skill=keyboard-fluency","ms":164.8,"kind":"service"}
+{"day":5,"label":"CLI archive 01M8VQWW1F5A23Q71K01R3RSGJ","ms":220.6,"kind":"service"}
+{"day":5,"label":"CLI backlinks --skill=keyboard-fluency","ms":122.6,"kind":"service"}
+{"day":5,"label":"CLI ls","ms":141.8,"kind":"service"}
+{"day":5,"label":"CLI tries --skill=keyboard-fluency","ms":131.9,"kind":"service"}
+{"day":5,"label":"CLI questions --skill=keyboard-fluency","ms":138.6,"kind":"service"}
+{"day":5,"label":"CLI stats --skill=keyboard-fluency","ms":162.3,"kind":"service"}
+{"day":5,"label":"CLI ls --archived","ms":199.3,"kind":"service"}
+{"day":5,"label":"CLI questions --skill=keyboard-fluency","ms":167,"kind":"service"}
+{"day":5,"label":"CLI search Keyboard practice lab","ms":272.3,"kind":"service"}
+{"day":5,"label":"CLI notes 01M8VQWW1F5A23Q71K01R3RSGJ","ms":93.9,"kind":"service"}
+{"day":5,"label":"CLI show 01M8VQWW1F5A23Q71K01R3RSGJ","ms":155.5,"kind":"service"}
+{"day":5,"label":"CLI diagram 01M8VQWW1F5A23Q71K01R3RSGJ","ms":101.2,"kind":"service"}
+{"day":5,"label":"CLI backlinks 01M8VQWW1F5A23Q71K01R3RSGJ","ms":114.8,"kind":"service"}
+{"day":5,"label":"CLI opened 01M8VQWW1F5A23Q71K01R3RSGJ","ms":165.1,"kind":"service"}
+{"day":5,"label":"CLI ls --ids","ms":178.1,"kind":"service"}
+{"day":5,"label":"CLI backlinks 01M8VQWW1F5A23Q71K01R3RSGJ","ms":126,"kind":"service"}
+{"day":5,"label":"CLI diagram 01M8VQWW1F5A23Q71K01R3RSGJ","ms":195.8,"kind":"service"}
+{"day":5,"label":"CLI backlinks --skill=keyboard-fluency","ms":198,"kind":"service"}
+{"day":5,"label":"CLI tries --skill=keyboard-fluency","ms":207.5,"kind":"service"}
+{"day":5,"label":"CLI questions --skill=keyboard-fluency","ms":220.2,"kind":"service"}
+{"day":5,"label":"CLI questions --skill=keyboard-fluency","ms":232.5,"kind":"service"}
+{"day":5,"label":"CLI stats --skill=keyboard-fluency","ms":264.5,"kind":"service"}
+{"day":5,"label":"CLI notes 01M8VQWW1F5A23Q71K01R3RSGJ","ms":403,"kind":"service"}
+{"day":5,"label":"CLI show 01M8VQWW1F5A23Q71K01R3RSGJ","ms":362.9,"kind":"service"}
+{"day":5,"label":"CLI backlinks --skill=keyboard-fluency","ms":187.6,"kind":"service"}
+{"day":5,"label":"CLI tries --skill=keyboard-fluency","ms":200.1,"kind":"service"}
+{"day":5,"label":"CLI questions --skill=keyboard-fluency","ms":223.9,"kind":"service"}
+{"day":5,"label":"CLI notes --skill=keyboard-fluency","ms":538.6,"kind":"service"}
+{"day":5,"label":"CLI notes 01M8VQWW1F5A23Q71K01R3RSGJ","ms":219.9,"kind":"service"}
+{"day":5,"label":"CLI questions --skill=keyboard-fluency","ms":339.9,"kind":"service"}
+{"day":5,"label":"CLI stats --skill=keyboard-fluency","ms":354.4,"kind":"service"}
+{"day":5,"label":"CLI notes --skill=keyboard-fluency","ms":126.9,"kind":"service"}
+{"day":5,"label":"CLI show 01M8VQWW1F5A23Q71K01R3RSGJ","ms":386.6,"kind":"service"}
+{"day":5,"label":"CLI opened 01M8VQWW1F5A23Q71K01R3RSGJ","ms":107.2,"kind":"service"}
+{"day":5,"label":"CLI notes 01M8VQWW1F5A23Q71K01R3RSGJ","ms":187.5,"kind":"service"}
+{"day":5,"label":"CLI backlinks 01M8VQWW1F5A23Q71K01R3RSGJ","ms":197.5,"kind":"service"}
+{"day":5,"label":"CLI diagram 01M8VQWW1F5A23Q71K01R3RSGJ","ms":110.5,"kind":"service"}
+{"day":5,"label":"CLI ls --ids","ms":183.1,"kind":"service"}
+{"day":5,"label":"CLI search Keyboard practice lab","ms":351.7,"kind":"service"}
+{"day":5,"label":"CLI backlinks --skill=keyboard-fluency","ms":156.5,"kind":"service"}
+{"day":5,"label":"CLI tries --skill=keyboard-fluency","ms":176.9,"kind":"service"}
+{"day":5,"label":"CLI stats --skill=keyboard-fluency","ms":178.1,"kind":"service"}
+{"day":5,"label":"CLI questions --skill=keyboard-fluency","ms":191.4,"kind":"service"}
+{"day":5,"label":"CLI questions --skill=keyboard-fluency","ms":191.1,"kind":"service"}
+{"day":5,"label":"CLI notes --skill=keyboard-fluency","ms":211,"kind":"service"}
+{"day":5,"label":"CLI search Keyboard practice lab","ms":153.2,"kind":"service"}
+{"day":5,"label":"CLI show 01M8VQWW1F5A23Q71K01R3RSGJ","ms":102.1,"kind":"service"}
+{"day":5,"label":"CLI notes 01M8VQWW1F5A23Q71K01R3RSGJ","ms":170.2,"kind":"service"}
+{"day":5,"label":"CLI backlinks 01M8VQWW1F5A23Q71K01R3RSGJ","ms":100.8,"kind":"service"}
+{"day":5,"label":"CLI opened 01M8VQWW1F5A23Q71K01R3RSGJ","ms":166.1,"kind":"service"}
+{"day":5,"label":"CLI diagram 01M8VQWW1F5A23Q71K01R3RSGJ","ms":165.9,"kind":"service"}
+{"day":5,"label":"CLI questions --item=01M8VQWW1F5A23Q71K01R3RSGJ","ms":118.2,"kind":"service"}
+{"day":5,"label":"CLI ls --ids","ms":156.7,"kind":"service"}
+{"day":5,"label":"CLI questions --item=01M8VQWW1F5A23Q71K01R3RSGJ","ms":171.4,"kind":"service"}
+{"day":5,"label":"CLI notes --skill=keyboard-fluency","ms":130.9,"kind":"service"}
+{"day":5,"label":"CLI tries --skill=keyboard-fluency","ms":145.6,"kind":"service"}
+{"day":5,"label":"CLI questions --skill=keyboard-fluency","ms":162.2,"kind":"service"}
+{"day":5,"label":"CLI questions --skill=keyboard-fluency","ms":163.7,"kind":"service"}
+{"day":5,"label":"CLI stats --skill=keyboard-fluency","ms":178.7,"kind":"service"}
+{"day":5,"label":"CLI backlinks --skill=keyboard-fluency","ms":205.4,"kind":"service"}
+{"day":5,"label":"CLI feed","ms":180.3,"kind":"service"}
+{"day":5,"label":"CLI search Ambience","ms":167,"kind":"service"}
+{"day":5,"label":"CLI today","ms":350.6,"kind":"service"}

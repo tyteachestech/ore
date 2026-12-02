@@ -1,0 +1,7 @@
+const fs=require('fs'),path=require('path'),crypto=require('crypto');const root=path.resolve('codex-out/libs/writer2');const out=path.resolve('codex-out/writer2');
+function files(dir){return fs.readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?files(path.join(dir,e.name)):[path.join(dir,e.name)]);}
+const all=files(root);const notes=all.filter(p=>p.endsWith('/notes.md')).map(p=>{const s=fs.readFileSync(p,'utf8');return {file:path.relative(root,p),bytes:Buffer.byteLength(s),sha256:crypto.createHash('sha256').update(s).digest('hex'),body:s};});
+const reviews=all.filter(p=>p.includes('/reviews/')&&p.endsWith('.jsonl')).flatMap(p=>fs.readFileSync(p,'utf8').trim().split('\n').filter(Boolean).map(x=>JSON.parse(x))).filter(x=>x.ts>='2026-12-02');
+const sessions=all.filter(p=>p.includes('/sessions/')&&p.endsWith('.jsonl')).flatMap(p=>fs.readFileSync(p,'utf8').trim().split('\n').filter(Boolean).map(x=>JSON.parse(x))).filter(x=>(x.ts||x.started_at||'')>='2026-12-02');
+const diagrams=all.filter(p=>p.endsWith('.excalidraw')).map(p=>{const d=JSON.parse(fs.readFileSync(p));return {file:path.relative(root,p),elements:d.elements?.length,labels:d.elements?.filter(e=>e.text&&!e.isDeleted).map(e=>e.text)};});
+const result={notes,reviews,sessions,diagrams};const tag=process.argv[2]||'final';fs.writeFileSync(path.join(out,tag+'-audit.json'),JSON.stringify(result,null,2));console.log(JSON.stringify(result,null,2));

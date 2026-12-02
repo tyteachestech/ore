@@ -1,0 +1,1 @@
+await page.getByRole('textbox',{name:'Diagram name',exact:true}).fill('retrieval-loop');await page.getByRole('textbox',{name:'Diagram name',exact:true}).press('Enter');await page.getByRole('button',{name:'Type a map',exact:true}).click();await snap();

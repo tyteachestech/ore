@@ -1,0 +1,151 @@
+{
+  "days": {
+    "2026-12-01": {
+      "ratings": 1,
+      "credit_ms": 34720,
+      "entries": [
+        {
+          "card": "01M8T6HMPB4GFNRBZNFM9HG53B",
+          "rating": 1,
+          "ts": "2026-12-01T16:01:18.855Z",
+          "due": "2026-12-02T16:01:18.855Z",
+          "elapsed_ms": 34720,
+          "finishing": false,
+          "session": "01M8S5CGQ4C8WQX5W696VVCKKX"
+        }
+      ]
+    },
+    "2026-12-02": {
+      "ratings": 1,
+      "credit_ms": 628,
+      "entries": [
+        {
+          "card": "01M8T6HMPN762C2J5QW4YQVTC9",
+          "rating": 2,
+          "ts": "2026-12-02T16:00:02.651Z",
+          "due": "2026-12-04T16:00:02.651Z",
+          "elapsed_ms": 628,
+          "finishing": false,
+          "session": "01M8VQQXX4K29TYCSTJZM8NF15"
+        }
+      ]
+    },
+    "2026-12-03": {
+      "ratings": 1,
+      "credit_ms": 393,
+      "entries": [
+        {
+          "card": "01M8T6HMPAKJN29WKHV8QC06WD",
+          "rating": 3,
+          "ts": "2026-12-03T16:00:01.787Z",
+          "due": "2027-01-16T16:00:01.787Z",
+          "elapsed_ms": 393,
+          "finishing": false,
+          "session": "01M8YA4MR116Y6X72MWETRHTXV"
+        }
+      ]
+    },
+    "2026-12-04": {
+      "ratings": 2,
+      "credit_ms": 360000,
+      "entries": [
+        {
+          "card": "01M8YAM8KMAH9W093YGD7D2A8Y",
+          "rating": 3,
+          "ts": "2026-12-04T16:05:50.774Z",
+          "due": "2026-12-06T16:05:50.774Z",
+          "elapsed_ms": 281299,
+          "finishing": true,
+          "session": "01M90WKE5FMARKYMTDQP433F0S"
+        },
+        {
+          "card": "01M8YAM8KKXA7KJ8PR8FJ1VZ3W",
+          "rating": 2,
+          "ts": "2026-12-04T16:09:53.567Z",
+          "due": "2026-12-05T16:09:53.567Z",
+          "elapsed_ms": 242505,
+          "finishing": true,
+          "session": "01M90WKE5FMARKYMTDQP433F0S"
+        }
+      ]
+    },
+    "2026-12-05": {
+      "ratings": 1,
+      "credit_ms": 86209,
+      "entries": [
+        {
+          "card": "01M8YAM8KMAH9W093YGD7D2A8X",
+          "rating": 1,
+          "ts": "2026-12-05T16:08:13.387Z",
+          "due": "2026-12-06T16:08:13.387Z",
+          "elapsed_ms": 86209,
+          "finishing": true,
+          "session": "01M93F84YEDGCM7QZQF62QEANJ"
+        }
+      ]
+    }
+  },
+  "receipts": [
+    {
+      "id": "01M8S5CGQ4C8WQX5W696VVCKKX",
+      "ts": "2026-12-01T16:01:19.039Z",
+      "reviews": 1,
+      "kept": 0,
+      "logged": 1
+    },
+    {
+      "id": "01M8VQQXX4K29TYCSTJZM8NF15",
+      "ts": "2026-12-02T16:00:03.003Z",
+      "reviews": 1,
+      "kept": 1,
+      "depth_days": 3,
+      "logged": 1
+    },
+    {
+      "id": "01M8VQRQ31HA6Q28NZ7VTM95TQ",
+      "ts": "2026-12-02T16:00:27.459Z",
+      "reviews": 0,
+      "kept": 0,
+      "logged": 0
+    },
+    {
+      "id": "01M8YA4MR116Y6X72MWETRHTXV",
+      "ts": "2026-12-03T16:00:48.194Z",
+      "reviews": 1,
+      "kept": 1,
+      "depth_days": 30,
+      "logged": 1
+    },
+    {
+      "id": "01M90WKE5FMARKYMTDQP433F0S",
+      "ts": "2026-12-04T16:09:53.867Z",
+      "reviews": 2,
+      "kept": 2,
+      "depth_days": 4,
+      "logged": 2
+    },
+    {
+      "id": "01M93EY4BS71RZDXM1NQNTS456",
+      "ts": "2026-12-05T16:00:38.429Z",
+      "reviews": 0,
+      "kept": 0,
+      "logged": 0
+    },
+    {
+      "id": "01M93F84YEDGCM7QZQF62QEANJ",
+      "ts": "2026-12-05T16:08:30.215Z",
+      "reviews": 1,
+      "kept": 0,
+      "logged": 1
+    }
+  ],
+  "models": {
+    "codex": "gpt-6.2-sol"
+  },
+  "new_skill": {
+    "id": "keyboard-fluency",
+    "name": "Keyboard fluency",
+    "priority": "P3",
+    "goal": "Explain a keyboard task and verify its saved result"
+  }
+}
