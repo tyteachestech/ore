@@ -15,7 +15,7 @@ import { join } from "node:path";
 import { z } from "zod";
 import { factMatches } from "../../../apps/desktop/src/fact-check.ts";
 import { runAgent } from "../src/ai/adapter.ts";
-import { gradeShown } from "../src/ai/grade.ts";
+import { GradeOutput, gradeShown } from "../src/ai/grade.ts";
 import { usePromptText } from "../src/ai/prompts.ts";
 import { type Case, OUTSIDE, columns, kappa, loadSets, pct, pool, verdict, wilson, withVendor } from "./grade.ts";
 import { GraderOutput, avoids, finish, pointsOf } from "./race/checklist.ts";
@@ -74,6 +74,13 @@ export const METHODS: Method[] = [
   { name: "holistic", grade: async (root, c) => {
     const r = await gradeShown({ root }, shown(c), c.answer);
     return { got: verdict(r.data.rating), detail: `rating ${r.data.rating}`, note: short(r.data.gaps), cost: r.usage.cost_usd };
+  } },
+  // Today's grader with one more field: whether a careful teacher could have gone the other way (the "check this one" signal).
+  { name: "flagged", prompt: readFileSync(join(HERE, "../src/ai/prompts/grade.md"), "utf8").trimEnd() + `\n- sure: false when a careful teacher could reasonably have rated this on the other side of the line between 2 and 3; true otherwise.\n`, grade: async (root, c) => {
+    const s = shown(c);
+    const r = await runAgent({ root }, { prompt: "grade", cwd: root, schema: GradeOutput.extend({ sure: z.boolean() }), input: { ...s, answer: c.answer },
+      check: (d) => (d.covered.length !== s.rubric.length || d.evidence.length !== s.rubric.length ? `covered and evidence need exactly ${s.rubric.length} entries each, one per rubric point` : null) });
+    return { got: verdict(r.data.rating), detail: `rating ${r.data.rating}`, sure: r.data.sure, note: short(r.data.gaps), cost: r.usage.cost_usd };
   } },
   // grade@5 (PR #659): yes or no per rubric point, or for the model answer as one point; code makes the rating.
   { name: "checklist", prompt: text("checklist.md"), grade: (root, c) => checklist(root, c) },
