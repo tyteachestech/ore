@@ -10,8 +10,9 @@ test("a source read again is the same parse; a save, a hand edit and a patch tha
   const a = await createItem(lib, { type: "article", title: "Spacing", body: "# Spacing\n\nText.\n" });
   expect(readItemDir(a.dir).meta).toBe(readItemDir(a.dir).meta);
   await setItemStatus(lib, a.meta.id, "reading");
-  // The clock's tick, whole seconds as a coarse volume keeps them: both writes below land on it.
-  const tick = Math.floor(Date.now() / 1000);
+  // The clock's tick, whole seconds as a coarse volume keeps them: both writes below land on it. Two seconds
+  // ahead, so a slow runner still reads within the 3 s a fresh file is checked by its words.
+  const tick = Math.floor(Date.now() / 1000) + 2;
   utimesSync(a.docPath, tick, tick);
   expect(findItem(lib, a.meta.id).meta.status).toBe("reading");
   // A hand edit of the same length, at once, in the same file, on a clock too coarse to tell the two writes
