@@ -132,13 +132,31 @@ journey("review: at a session's end the cart tips its ore into the ring and leav
   };
   await page.evaluate(() => ((window as { __ORE_SFX?: string[] }).__ORE_SFX = []));
   const endSounds = () => page.evaluate(() => (window as { __ORE_SFX?: string[] }).__ORE_SFX!.filter((x) => ["cart", "done", "pop"].includes(x)).join(" "));
+  // Watched from before the end screen: on a busy CI moment the cart could come and go before a first look,
+  // which then expected no cart and heard one (F-new-cart-early).
+  await page.evaluate(() => {
+    const w = window as { __CART?: { seen: boolean; moleWith: boolean; stop?: () => void } };
+    w.__CART = { seen: false, moleWith: false };
+    const look = () => {
+      if (!document.querySelector(".cart-tip .cart")) return;
+      w.__CART!.seen = true;
+      if (document.querySelector(".review-mole .mole")) w.__CART!.moleWith = true;
+    };
+    const watch = new MutationObserver(look);
+    watch.observe(document.body, { childList: true, subtree: true });
+    w.__CART.stop = () => watch.disconnect();
+  });
   await finish();
   // The cart plays only with something to tip (a ring dot this session lit, or a gem it cut).
   // Whether this library has that depends on the journeys before it, so that the cart mounts at all is
   // checked in test/end-screen.test.tsx; here it is checked in a real browser when it does play.
-  const first = await page.evaluate(() => ({ cart: !!document.querySelector(".cart-tip .cart"), mole: !!document.querySelector(".review-mole .mole"), on: document.querySelectorAll(".review-end .end-ring > .ring .dot-ring .on").length }));
-  if (first.cart) {
-    if (first.mole) throw new Error("the mole is up while the cart is still on the rail");
+  const first = await page.evaluate(() => {
+    const c = (window as { __CART?: { seen: boolean; moleWith: boolean; stop?: () => void } }).__CART!;
+    c.stop?.();
+    return { cart: c.seen, mole: c.moleWith, on: document.querySelectorAll(".review-end .end-ring > .ring .dot-ring .on").length };
+  });
+  if (first.mole) throw new Error("the mole was up while the cart was still on the rail");
+  if (first.cart && (await page.locator(".cart-tip").count())) {
     // Its layer never widens the page or takes a click: Done is still his.
     const layer = await page.evaluate(() => ({ events: getComputedStyle(document.querySelector(".cart-tip")!).pointerEvents, scroll: document.querySelector(".review-body")!.scrollWidth - document.querySelector(".review-body")!.clientWidth }));
     if (layer.events !== "none" || layer.scroll > 0) throw new Error(`the cart's layer is in the way: ${JSON.stringify(layer)}`);
