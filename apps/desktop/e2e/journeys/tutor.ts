@@ -970,9 +970,16 @@ journey("tutor chats menu: Esc gives focus back to the chat's title, a click out
   await until("a picked chat puts focus in the field", async () => (await list.count()) === 0 && (await focused()) === "Message the tutor");
   // ⌘⌫ deletes the chat the keys are on, and ⌘Z brings it back (real-use round 20: Delete was for the pointer only).
   await chats.click();
-  await list.getByPlaceholder("Find a chat…").fill("What is spacing");
-  await list.locator("[cmdk-item]").filter({ hasText: "What is spacing" }).first().waitFor();
+  const find = list.getByPlaceholder("Find a chat…");
+  await list.locator("[cmdk-item][data-selected=true]").filter({ hasText: "What is spacing" }).waitFor();
   const has = async () => ((await ore("chat")) as { title: string }[]).some((c) => c.title.startsWith("What is spacing"));
+  // With words in the field, ⌘⌫ is the field's own (on the Mac it clears them) and deletes nothing.
+  await find.pressSequentially("spac");
+  await page.keyboard.press("Meta+Backspace");
+  await Bun.sleep(400);
+  if (!(await has())) throw new Error("⌘⌫ with words in the field deleted a chat");
+  await find.fill("");
+  await list.locator("[cmdk-item][data-selected=true]").filter({ hasText: "What is spacing" }).waitFor();
   await page.keyboard.press("Meta+Backspace");
   await until("⌘⌫ deleted the chat", async () => !(await has()));
   await page.keyboard.press("Escape");

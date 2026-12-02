@@ -1354,7 +1354,7 @@ function ChatList({ chat, onPicked }: { chat: TutorChat; onPicked: () => void })
   const title = chat.current?.title ?? "New chat";
   const [sel, setSel] = useState("");
   return (
-    <Popover.Root open={open} onOpenChange={(o) => { setOpen(o); setQuery(""); if (o) load(); }}>
+    <Popover.Root open={open} onOpenChange={(o) => { setOpen(o); setQuery(""); setSel(""); if (o) load(); }}>
       <Hint text="Your chats">
         <Popover.Trigger asChild>
           <button className="tutor-title" aria-label={chat.current ? `Chats: ${title}` : "Chats"}>
@@ -1377,10 +1377,11 @@ function ChatList({ chat, onPicked }: { chat: TutorChat; onPicked: () => void })
             value={sel}
             onValueChange={setSel}
           >
-            {/* ⌘⌫ deletes the chat the keys are on, as in Finder and Mail (real-use round 20: Delete was for the pointer only). */}
+            {/* ⌘⌫ in the empty field deletes the chat the keys are on, as in Finder and Mail (real-use round 20: Delete was for the pointer only). */}
             <Command.Input className="menu-input" placeholder="Find a chat…" value={query} onValueChange={setQuery} autoFocus
               onKeyDown={(e) => {
-                if (e.key !== "Backspace" || !e.metaKey || !shown.some((r) => r.id === sel)) return;
+                // In an empty field only: with words in it, ⌘⌫ clears them, as in any Mac field.
+                if (e.key !== "Backspace" || !e.metaKey || query || !shown.some((r) => r.id === sel)) return;
                 e.preventDefault();
                 remove(sel);
               }} />

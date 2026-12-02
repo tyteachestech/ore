@@ -66,6 +66,10 @@ describe("cards from a table's cell (D200)", () => {
     const second = await addCellCard(lib, item.meta.id, { row: "Recall", column: "Evidence", answer: "Independent demonstration" });
     expect(second.answer).toBe("Independent demonstration");
     await expect(addCellCard(lib, item.meta.id, { row: "Recall", column: "Evidence", answer: "Independent demonstration" })).rejects.toThrow("already has an exercise");
+    // Values that differ only in symbols are two cells too (code review, #675).
+    const marks = (await addSnippet(lib, { text: "One\n\n| Stage | Done |\n|---|---|\n| Recall | ✓ |\n\nTwo\n\n| Stage | Done |\n|---|---|\n| Recall | ✗ |" })).item.meta.id;
+    await addCellCard(lib, marks, { row: "Recall", column: "Done", answer: "✓" });
+    await addCellCard(lib, marks, { row: "Recall", column: "Done", answer: "✗" });
   });
 
   test("a cell makes one exercise, and another once that one is retired", async () => {
