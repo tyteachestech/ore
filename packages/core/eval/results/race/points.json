@@ -1,0 +1,11 @@
+{
+ "9e90ec5ab4ea": [
+  "Names a valid collision-handling method for a hash table, such as chaining (each slot holds a list of the entries that land there), or another accepted method like open addressing."
+ ],
+ "748f3149b22f": [
+  "Hop 1: (A, B, forward) and (A, C, forward) are forwarded, and (A, D, drop) is dropped because D is not on the best path to A for the remaining neighbors (C and F do not use D as next hop to A).",
+  "Hop 2: (B, E, forward) is forwarded, and (C, F, drop) is dropped because F is not the next hop to A for its remaining neighbors (D, E, G do not use F as next hop to A).",
+  "Hop 3: (E, G, forward) is forwarded.",
+  "Hop 4: (G, H, drop) is dropped because H is only connected to G, so the packet would only go back over the incoming link (it is not forwarded to the incoming link)."
+ ]
+}
