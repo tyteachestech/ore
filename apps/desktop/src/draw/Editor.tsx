@@ -769,7 +769,7 @@ export default function Editor({ initial, files: initialFiles, name, history, no
       e.stopPropagation();
       if (e.repeat) return; // held down: one open, closed on release
       if (quick) return closeQuick();
-      // When the key went down, not when this ran: a busy moment between the two read a tap as a hold (F1194).
+      // When the key went down, not when this ran: a busy moment between the two read a tap as a hold (F1197).
       held.current = e.timeStamp;
       return openQuick();
     }

@@ -1168,7 +1168,7 @@ function Pill({ run, open }: { run: AnyCitation[]; open: (c: AnyCitation) => voi
     if (!held && keys) into.current = requestAnimationFrame(() => card.current?.querySelector("button")?.focus());
   };
   // An Esc before that frame (a quick Enter, Esc) cancels the move, or the keys land in a list going away and drop
-  // to the page (F-new-cite-quick-esc); with the keys still on the pill, they stay there.
+  // to the page (F1199); with the keys still on the pill, they stay there.
   const away = (back: boolean) => {
     cancelAnimationFrame(into.current);
     setHeld(false);
@@ -1193,7 +1193,7 @@ function Pill({ run, open }: { run: AnyCitation[]; open: (c: AnyCitation) => voi
           collisionPadding={8}
           // Its Esc puts only the card away: stopped here, as Radix hears it on its way down, since the card is gone
           // by the time it would reach the page, and the source under the tutor took it as its own and closed
-          // (F1193).
+          // (F1196).
           onEscapeKeyDown={(e) => (e.stopPropagation(), away(card.current?.contains(document.activeElement) ?? false))}
           onPointerDownOutside={(e) => (pill.current?.contains(e.target as Node) ? e.preventDefault() : away(false))}
           onKeyDown={(e) => {

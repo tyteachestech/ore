@@ -282,7 +282,7 @@ export function Settings({ section: initial, onClose, notify }: { section?: Sect
             <div className="settings-title">
               <h1>{title}</h1>
               {/* Beside the title, where it takes no height: on a line of its own it pushed the page down as it came
-                  and up as it went, under a click (F1192). */}
+                  and up as it went, under a click (F1195). */}
               {!data && !error && slow && <p className="loading" role="status">Loading your settings…</p>}
             </div>
             {error && (
@@ -390,7 +390,7 @@ export function Settings({ section: initial, onClose, notify }: { section?: Sect
                   <Seg label="Diagram style controls" value={styleCtl} options={STYLE_CONTROLS} onChange={(v) => setStyleControls(v as StyleControls)} />
                 </Row>
                 {/* Drawn before the library's settings are in, so the rows under it don't move as they land and a
-                    click on a switch as Settings opens isn't lost (F1192). */}
+                    click on a switch as Settings opens isn't lost (F1195). */}
                 <Row title="Library folder" text="Your sources, notes and exercises, kept as plain files.">
                   {data && (
                     <Hint text={data.library}>

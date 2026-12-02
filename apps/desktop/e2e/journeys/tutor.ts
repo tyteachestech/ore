@@ -311,11 +311,11 @@ journey("tutor citation: a pill for two passages opens its list on a press, by k
     await rows.first().waitFor();
     await page.keyboard.press("Escape");
     await until("Esc closes the list, back on the pill", async () => (await rows.count()) === 0 && (await pill.evaluate((e) => e === document.activeElement)));
-    // Only the list: the source behind it stays open (on CI's WebKit the same Esc closed it too, F1193).
+    // Only the list: the source behind it stays open (on CI's WebKit the same Esc closed it too, F1196).
     await page.waitForTimeout(300);
     if (!(await page.locator(".doc-head").filter({ hasText: TESTING }).count())) throw new Error("Esc on the list closed the source behind it too");
     // An Esc before the list has taken the keys (a quick Enter, Esc) still leaves them on the pill: the list's own move of the keys
-    // into it, a frame late, landed in a list going away and dropped them in the field (F-new-cite-quick-esc, once on CI's WebKit).
+    // into it, a frame late, landed in a list going away and dropped them in the field (F1199, once on CI's WebKit).
     await pill.focus();
     await page.keyboard.press("Enter");
     await page.keyboard.press("Escape");

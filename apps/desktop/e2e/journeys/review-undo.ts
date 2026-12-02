@@ -133,7 +133,7 @@ journey("review: at a session's end the cart tips its ore into the ring and leav
   await page.evaluate(() => ((window as { __ORE_SFX?: string[] }).__ORE_SFX = []));
   const endSounds = () => page.evaluate(() => (window as { __ORE_SFX?: string[] }).__ORE_SFX!.filter((x) => ["cart", "done", "pop"].includes(x)).join(" "));
   // Watched from before the end screen: on a busy CI moment the cart could come and go before a first look,
-  // which then expected no cart and heard one (F-new-cart-early).
+  // which then expected no cart and heard one (F1202).
   await page.evaluate(() => {
     const w = window as { __CART?: { seen: boolean; moleWith: boolean; stop?: () => void } };
     w.__CART = { seen: false, moleWith: false };

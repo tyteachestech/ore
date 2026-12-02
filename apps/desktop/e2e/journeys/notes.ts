@@ -729,7 +729,7 @@ journey("note drag to select: a drag down the gutter boxes the blocks it passes,
   await openSource(page, AGENTS);
   const note = page.locator(".note-editor [contenteditable=true]").first();
   // On a line's words: the note's top left corner is the caret of the toggle the journeys above leave first,
-  // which folds it and leaves the keys where they were (CI's WebKit, F1191).
+  // which folds it and leaves the keys where they were (CI's WebKit, F1194).
   await until("the note takes the caret", async () => (await note.locator("p").first().click(), await note.evaluate((e) => e.contains(document.activeElement))));
   // From an empty note (⌘A twice takes every block): left as the journeys above leave it, the note ends inside a
   // toggle in WebKit and after a table in Chromium, and lines typed inside a toggle have no gutter (F943).
@@ -1102,7 +1102,7 @@ journey("diagram: S styles at the pointer, keys stay on the canvas, Space never 
     const rect = page.locator(".diagram .draw-canvas > g rect").first();
     await page.mouse.move(c.x + 640, c.y + 420);
     // A tap is a tap even when the app is busy as he presses it: here it is busy 400 ms before the key-up is read, as a
-    // busy CI runner was, and a key-up read late counted as a hold that closed the picker (F1194).
+    // busy CI runner was, and a key-up read late counted as a hold that closed the picker (F1197).
     await page.evaluate(() => {
       const stall = (e: KeyboardEvent) => {
         if (e.key !== "s") return;
