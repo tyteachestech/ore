@@ -149,6 +149,7 @@ describe("the Feed", () => {
     const v = feedView(lib);
     expect(v.posts.map((p) => p.title)).toEqual(["Newest", "Prompt injection & you", "Claire on agents"]);
     expect(v.posts.every((p) => !p.read)).toBe(true);
+    expect(v.kept).toBe(0);
     markRead(lib, ["https://howiai.example.com/p/newest"]);
     expect(feedView(lib).posts[0]!.read).toBe(true);
     markRead(lib, ["https://howiai.example.com/p/newest"], false);
@@ -406,6 +407,8 @@ describe("previews: a post is saved only once he keeps something from it", () =>
     const kept = listItems(lib);
     expect(kept.map((i) => [i.meta.title, i.meta.skills])).toEqual([["injection", ["ai"]]]);
     expect(feedView(lib).posts).toEqual([]);
+    // The Feed says where it went: an empty Feed whose posts he kept is not "no posts" (real-use round 18).
+    expect(feedView(lib).kept).toBe(1);
   });
 
   test("a line in its source note keeps it too; adding the link on purpose keeps it", async () => {
