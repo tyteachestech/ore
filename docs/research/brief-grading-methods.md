@@ -270,7 +270,7 @@ The code check alone said yes to 57 of the 2,469 answers, and 2 of those were wr
 
 ### The pick
 
-**Keep today's grader, and add the doubt rule to its prompt.** (Tyler picked this on 2026-12-02: `grade@5`, D400.)
+**Keep today's grader, and add the doubt rule to its prompt.** (Tyler picked this on 2026-12-02: D400, shipped as `grade@5`. Elsewhere in this brief `grade@5` names the checklist of #659, which was not built.)
 
 1. **Nothing beat it.** Five other methods taken from the proven graders and the research, a stronger model and three ways of combining graders were tried on 2,469 answers. On the held-back 1,720 today's grader scored 85.9%, the checklist 85.6% and the verdict 84.9%, and no gap is distinguishable from chance.
 2. **Where the others differ, they are stricter, and the strictness costs more than it catches.** The checklist fails about two more right answers for each extra wrong answer it catches. In the blind reading, the answers the stricter grader failed were right or arguable, never plainly wrong.

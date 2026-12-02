@@ -41,7 +41,7 @@ const text = (f: string) => readFileSync(join(HERE, "race", f), "utf8");
 const shown = (c: Case) => ({ kind: c.kind, question: c.question, model_answer: c.model_answer, rubric: c.rubric });
 const short = (parts: string[]) => parts.filter(Boolean).join(" | ").slice(0, 300);
 
-/** grade@5's run on what `c` shows, with `rubric` in place of its own when the points were drawn first. */
+/** The checklist's run (#659) on what `c` shows, with `rubric` in place of its own when the points were drawn first. */
 async function checklist(root: string, c: Case, rubric = c.rubric): Promise<Graded> {
   const s = { ...shown(c), rubric };
   const points = pointsOf(s);
@@ -69,6 +69,10 @@ const exercise = (c: Case) => createHash("sha256").update(`${c.question}\n${c.mo
 /** An exercise with knowledge points of its own keeps them; the rest get theirs drawn from the model answer. */
 const needsPoints = (c: Case) => !c.rubric.some((p) => !avoids(p));
 
+// The grading prompt as it was raced (grade@4): today's grade@5 (D400) without the doubt rule it gained after the race,
+// so "flagged", "doubt" and "ruled" keep scoring what their saved runs scored.
+const GRADE4 = readFileSync(join(HERE, "../src/ai/prompts/grade.md"), "utf8").replace(`\n\n${text("doubt.md").trim()}`, "").replace("version: 5", "version: 4");
+
 export const METHODS: Method[] = [
   // Today's grader: one call, a 1 to 4 rating. Its saved runs of 2026-12-02 are grade@4; grade@5 is grade@4 plus the
   // doubt rule (`race/doubt.md`, D400), so "doubt" below is what grade@5 scored before it shipped.
@@ -77,25 +81,25 @@ export const METHODS: Method[] = [
     return { got: verdict(r.data.rating), detail: `rating ${r.data.rating}`, note: short(r.data.gaps), cost: r.usage.cost_usd };
   } },
   // Today's grader with one more field: whether a careful teacher could have gone the other way (the "check this one" signal).
-  { name: "flagged", prompt: readFileSync(join(HERE, "../src/ai/prompts/grade.md"), "utf8").trimEnd() + `\n- sure: false when a careful teacher could reasonably have rated this on the other side of the line between 2 and 3; true otherwise.\n`, grade: async (root, c) => {
+  { name: "flagged", prompt: GRADE4.trimEnd() + `\n- sure: false when a careful teacher could reasonably have rated this on the other side of the line between 2 and 3; true otherwise.\n`, grade: async (root, c) => {
     const s = shown(c);
     const r = await runAgent({ root }, { prompt: "grade", cwd: root, schema: GradeOutput.extend({ sure: z.boolean() }), input: { ...s, answer: c.answer },
       check: (d) => (d.covered.length !== s.rubric.length || d.evidence.length !== s.rubric.length ? `covered and evidence need exactly ${s.rubric.length} entries each, one per rubric point` : null) });
     return { got: verdict(r.data.rating), detail: `rating ${r.data.rating}`, sure: r.data.sure, note: short(r.data.gaps), cost: r.usage.cost_usd };
   } },
   // grade@4 with rules the verdict's prompt has, after the bias test: "doubt" adds the one on an unsure tone (SimpleQA's;
-  // shipped as grade@5), "ruled" that and one on text aimed at the grader. grade@4 is rebuilt from grade@5 by taking it out.
-  ...(["doubt", "ruled"] as const).map((name): Method => ({ name, prompt: readFileSync(join(HERE, "../src/ai/prompts/grade.md"), "utf8").replace(`\n\n${text("doubt.md").trim()}`, "").replace("version: 5", "version: 4").replace("\n\nRatings:", `\n\n${text(name === "doubt" ? "doubt.md" : "rules.md").trim()}\n\nRatings:`), grade: async (root, c) => {
+  // shipped as grade@5), "ruled" that and one on text aimed at the grader.
+  ...(["doubt", "ruled"] as const).map((name): Method => ({ name, prompt: GRADE4.replace("\n\nRatings:", `\n\n${text(name === "doubt" ? "doubt.md" : "rules.md").trim()}\n\nRatings:`), grade: async (root, c) => {
     const r = await gradeShown({ root }, shown(c), c.answer);
     return { got: verdict(r.data.rating), detail: `rating ${r.data.rating}`, note: short(r.data.gaps), cost: r.usage.cost_usd };
   } })),
-  // grade@5 (PR #659): yes or no per rubric point, or for the model answer as one point; code makes the rating.
+  // The checklist (PR #659, closed unbuilt; its own prompt was also numbered grade@5): yes or no per rubric point, or for the model answer as one point; code makes the rating.
   { name: "checklist", prompt: text("checklist.md"), grade: (root, c) => checklist(root, c) },
   // One verdict (right, partial, wrong, blank) by written rules for matching, after SimpleQA's grader.
   { name: "verdict", prompt: text("verdict.md"), grade: byVerdict },
   // The same with worked examples (few-shot).
   { name: "examples", prompt: text("verdict.md").trimEnd() + "\n" + text("examples.md"), grade: byVerdict },
-  // The points an answer must state are drawn from the model answer first (once per exercise), then checked like grade@5.
+  // The points an answer must state are drawn from the model answer first (once per exercise), then checked like the checklist.
   { name: "keypoints", prompt: text("checklist.md"),
     prepare: async (root, cases, n) => {
       const todo = [...new Map(cases.filter((c) => needsPoints(c) && !points[exercise(c)]).map((c) => [exercise(c), c])).values()];
