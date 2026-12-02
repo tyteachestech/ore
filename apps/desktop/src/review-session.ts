@@ -584,17 +584,8 @@ export class ReviewSession<S> {
       // Its sound, once it is saved: a rating that failed to save is silent.
       rated(rating);
       a.saved?.();
-      // Past midnight the day's minutes start again: read the new day's Today, as if it was read just before this
-      // rating, so the goal and the ring count today's minutes, not yesterday's plus these (F184).
-      if (this.dayTurned()) {
-        const add = this.turnedMs + Math.min(elapsed, ACTIVE_CAP_MS);
-        const t = await this.run<Today>("today").catch(() => null);
-        if (t) this.newDay(t, Math.min(add, t.active_ms));
-        else this.turnedMs = add;
-      }
       // The day's goal closing (D65) is told by the mole; the session flows on (D246).
-      const b = this.before;
-      goalClosed = !!b && b.counts && !b.met && b.active_ms + this.activeMs >= b.goal_ms;
+      goalClosed = await this.closes(elapsed);
     } catch (e) {
       // Retired or deleted elsewhere while it was on screen (an agent's `ore card retire`, the iPhone): no rating
       // can ever save, so it leaves the session as a retire here would, instead of an exercise that can't be rated.
@@ -613,9 +604,32 @@ export class ReviewSession<S> {
     // The mole's goal note stays until the next rating; one still waiting behind a moment (a gem cut by the
     // rating that closed the goal) gets its turn first.
     if (!saved) return;
+    this.flowOn(rating, goalClosed, a.noteSeen);
+  }
+
+  /** Whether the day's goal is met by the minutes rated so far, when it was open as the session began. */
+  private async closes(elapsed: number): Promise<boolean> {
+    // Past midnight the day's minutes start again: read the new day's Today, as if it was read just before this
+    // rating, so the goal and the ring count today's minutes, not yesterday's plus these (F184).
+    if (this.dayTurned()) {
+      const add = this.turnedMs + Math.min(elapsed, ACTIVE_CAP_MS);
+      const t = await this.run<Today>("today").catch(() => null);
+      if (t) this.newDay(t, Math.min(add, t.active_ms));
+      else this.turnedMs = add;
+    }
+    const b = this.before;
+    return !!b && b.counts && !b.met && b.active_ms + this.activeMs >= b.goal_ms;
+  }
+
+  /** What follows a saved rating, given or given again (⇧⌘Z): the next exercise, or the goal's moment. A rating
+   *  given again that closes the goal ends the quick quiz and tells the goal as the first time did (real-use
+   *  round 17: it moved on as if the goal were still open). */
+  private flowOn(rating: number, goalClosed: boolean, noteSeen?: boolean): void {
+    // A Leave pressed during the save is already ending the session: nothing more is shown or said behind it.
+    if (this.ending || this.end) return;
     // One more after a miss (D177) is picked from the queue as it stands after this rating.
     if (this.winAfter(rating)) this.moveOn();
-    if (this.goalTold && a.noteSeen) {
+    if (this.goalTold && noteSeen) {
       this.goalSaid = false;
       this.changed();
     }
@@ -792,10 +806,7 @@ export class ReviewSession<S> {
   private redoRated(id: string, args: string[], rating: number, elapsed: number, again: Again) {
     if (this.end || this.busy || this.queue?.[0]?.id !== id) return null;
     this.setBusy(true);
-    return this.submit(args, rating, elapsed, again).finally(() => this.setBusy(false)).then(() => {
-      if (this.winAfter(rating)) this.moveOn();
-      if (!this.shortOver(rating)) this.moveOn();
-    });
+    return this.submit(args, rating, elapsed, again).finally(() => this.setBusy(false)).then(async () => this.flowOn(rating, await this.closes(elapsed)));
   }
 
   /** A two-minute session (D365) ends itself at the rating, given or given again, that brings its time

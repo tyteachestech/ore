@@ -11,7 +11,7 @@ import { cancelOre, ore, oreJob, oreWith, opt, type CardFull, type AskReply, typ
 import { is } from "./keys";
 import { errorText, type Notify } from "./util";
 import { wordDiff } from "./worddiff";
-import { Working } from "./Working";
+import { OVER_MS, slowLine, useLate, Working } from "./Working";
 import { Mole } from "./Mole";
 
 type Turn = SavedExerciseChat["turns"][number];
@@ -120,6 +120,10 @@ function AskThread({ card, answer, mole, missed, chat, setChat, save, onApply, o
   const end = useRef<HTMLDivElement>(null);
   // The reply so far typed out at a steady pace, as the tutor's is (D321).
   const { shown } = useSteady(run?.id, chat.partial ?? "", true);
+  // A reply that has not begun says how long one takes, then that it is running long and what he can do: dots
+  // alone stayed up through waits of a minute and more (real-use round 17), as the tutor's and the checker's did.
+  const waiting = busy && !shown;
+  const slow = slowLine(useLate(waiting), useLate(waiting, OVER_MS), "A reply takes about 10 seconds.", "You can stop it and ask again.");
 
   useEffect(() => {
     field.current?.focus();
@@ -244,11 +248,14 @@ function AskThread({ card, answer, mole, missed, chat, setChat, save, onApply, o
                 <ReactMarkdown {...math}>{aiMath(mend(wholeFormulas(shown, chat.partial ?? "")))}</ReactMarkdown>
               </div>
             ) : (
-              <span className="ask-dots" aria-label="Thinking">
-                <i />
-                <i />
-                <i />
-              </span>
+              <>
+                <span className="ask-dots" aria-label="Thinking">
+                  <i />
+                  <i />
+                  <i />
+                </span>
+                {slow && <span className="working-slow" role="status">{slow}</span>}
+              </>
             )}
           </div>
         )}

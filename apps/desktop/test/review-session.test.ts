@@ -496,6 +496,29 @@ test("the day's goal closing is said once and the session goes on; taking that r
   expect(t.s.goalSaid).toBe(true);
 });
 
+test("the rating that closed the goal, taken back and given again (⇧⌘Z), closes it again: said in Review, the quick quiz ends (real-use round 17)", async () => {
+  const t = await open({ today: today({ goal_ms: 1 }) });
+  t.s.clock(5000);
+  await t.rate("a");
+  expect(t.s.goalSaid).toBe(true);
+  await t.steps[0]!.undo!();
+  expect(t.s.goalSaid).toBe(false);
+  await t.steps[0]!.redo!();
+  expect(t.ids()).toEqual(["b", "c"]);
+  expect(t.s.goalSaid).toBe(true);
+
+  const q = await open({ today: today({ goal_ms: 1 }), quick: true });
+  q.s.clock(5000);
+  await q.rate("a");
+  await tick();
+  expect(q.s.end).not.toBeNull();
+  await q.steps[0]!.undo!();
+  expect(q.s.end).toBeNull();
+  await q.steps[0]!.redo!();
+  await tick();
+  expect(q.s.end).not.toBeNull();
+});
+
 test("a goal that closes on a miss gets one likely recall first (D177); the quick quiz ends at its goal", async () => {
   const t = await open({ today: today({ goal_ms: 1 }), queue: [due("a"), due("b", { retrievability: 0.5 }), due("c", { retrievability: 0.9 })] });
   t.s.clock(5000);

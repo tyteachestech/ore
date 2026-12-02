@@ -48,6 +48,8 @@ journey("review Ask: the reply shows as it is written, Stop keeps the words so f
   await page.keyboard.press("Enter");
   await ask.getByLabel("Thinking").waitFor();
   await until("the request went", async () => streams.length === 1);
+  // Dots alone never stand for a long wait: after 5 s it says how long a reply takes (real-use round 17).
+  await ask.getByText("A reply takes about 10 seconds.").waitFor({ timeout: 8000 });
   await ask.getByRole("button", { name: "Stop the reply" }).click();
   await ask.getByText("Stopped.").waitFor();
   await ask.getByRole("button", { name: "Send" }).waitFor();
