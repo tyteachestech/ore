@@ -1,0 +1,16 @@
+[
+  {
+    "key": "/lib/items/2026/the-testing-effect-why-retrieval-beats-rereading-01M8T6A9XXZ00A5J2DX12CA5PX/notes.md",
+    "value": {
+      "text": "## Big idea\n\nTesting is a learning event, not just a measurement. The benefit only shows after a delay.\n\n- Effortful > easy\n- Confidence + correction = hypercorrection\n\n## Workshop plan\n\nStart with a question before showing the explanation.\n\n1. Ask learners to recall the main idea.\n2. Compare their answer with the source.\n   - Keep errors specific.\n   - Revisit tomorrow.\n\nSee [Learning](ore:skill/learning) for the weekly routine.\n\n<details><summary>Workshop example</summary>\n\nAsk for the five workflow patterns without opening the article.\n\n</details>\n\n> [!note]\n> Difficulty is useful only when I can correct the error afterwards.\n\n## Workshop notes\n\n**Recall first** and *compare later*.\n\n> Ask what changed.\n\n3. Explain the error.\n4. Try another example.\n\n[Reading list](https://simonwillison.net/)\n\n## Rehearsal\n\nExplain it without the source.\n\nThen check one missing detail.\n\nInterrupted phone thought: use a different example next time.\n",
+      "mtime": 1796486401132
+    }
+  },
+  {
+    "key": "/lib/skills/learning/notes.md",
+    "value": {
+      "text": "## Weekly retrieval routine\n\nRead the evidence in [The Testing Effect: Why Retrieval Beats Rereading](ore:item/01M8T6A9XXZ00A5J2DX12CA5PX).\n\n- Monday: recall before reading.\n- Wednesday: explain to a colleague.\n- Friday: apply without notes.\n\n<details><summary>Example</summary>\n\nExplain retrieval to a colleague.\n\n</details>\n\n<details><summary>Example</summary>\n\nName the workflow patterns without looking.\n\n</details>\n\n> [!tip]\n> Check the source after committing to an answer.",
+      "mtime": 1796227231275
+    }
+  }
+]

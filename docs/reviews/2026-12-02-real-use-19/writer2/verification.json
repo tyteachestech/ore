@@ -1,0 +1,133 @@
+{
+  "checks": [
+    {
+      "ts": "2026-12-02T16:02:03.162Z",
+      "card": "01M8T6AB17MGHWHY62E7KNBS5D",
+      "rating": 3,
+      "elapsed_ms": 46625,
+      "nextDue": "2026-12-08T16:02:03.162Z",
+      "differences": []
+    },
+    {
+      "ts": "2026-12-03T16:00:45.552Z",
+      "card": "01M8T6AB16Y1B0VF4RWCKRRD4E",
+      "rating": 1,
+      "elapsed_ms": 345,
+      "nextDue": "2026-12-04T16:00:45.552Z",
+      "differences": []
+    },
+    {
+      "ts": "2026-12-05T16:00:31.025Z",
+      "card": "01M8T6AB17MGHWHY62E7KNBS5F",
+      "rating": 3,
+      "elapsed_ms": 29659,
+      "nextDue": "2026-12-15T16:00:31.025Z",
+      "differences": []
+    },
+    {
+      "ts": "2026-12-06T16:00:32.964Z",
+      "card": "01M8T6AB16Y1B0VF4RWCKRRD4E",
+      "rating": 1,
+      "elapsed_ms": 31630,
+      "nextDue": "2026-12-07T16:00:32.964Z",
+      "differences": []
+    }
+  ],
+  "days": {
+    "2026-12-02": {
+      "reviews": 1,
+      "elapsed_ms": 46625
+    },
+    "2026-12-03": {
+      "reviews": 1,
+      "elapsed_ms": 345
+    },
+    "2026-12-05": {
+      "reviews": 1,
+      "elapsed_ms": 29659
+    },
+    "2026-12-06": {
+      "reviews": 1,
+      "elapsed_ms": 31630
+    }
+  },
+  "ends": [
+    {
+      "ts": "2026-12-02T16:02:03.344Z",
+      "reviews": 1,
+      "kept": 1,
+      "actual": 1
+    },
+    {
+      "ts": "2026-12-03T16:00:45.740Z",
+      "reviews": 1,
+      "kept": 0,
+      "actual": 1
+    },
+    {
+      "ts": "2026-12-05T16:00:31.138Z",
+      "reviews": 1,
+      "kept": 1,
+      "actual": 1
+    },
+    {
+      "ts": "2026-12-06T16:00:33.082Z",
+      "reviews": 1,
+      "kept": 0,
+      "actual": 1
+    }
+  ],
+  "noteCounts": [
+    {
+      "file": "items/2026/here-s-how-i-use-llms-to-help-me-write-code-01M90WNEMDAX5JS0HARYA1NBF2/notes.md",
+      "bytes": 167,
+      "headers": 1
+    },
+    {
+      "file": "items/2026/the-testing-effect-why-retrieval-beats-rereading-01M8T6A9XXZ00A5J2DX12CA5PX/notes.md",
+      "bytes": 2287,
+      "headers": 5
+    },
+    {
+      "file": "skills/habits/notes.md",
+      "bytes": 1224,
+      "headers": 15
+    },
+    {
+      "file": "skills/learning/notes.md",
+      "bytes": 528,
+      "headers": 1
+    },
+    {
+      "file": "skills/teaching/notes.md",
+      "bytes": 595,
+      "headers": 1
+    }
+  ],
+  "diagramCounts": [
+    {
+      "file": "skills/learning/diagrams/retrieval-loop.excalidraw",
+      "elements": 12,
+      "labels": [
+        "Recall",
+        "Gaps",
+        "Feedback",
+        "reveals",
+        "guide",
+        "improves"
+      ]
+    },
+    {
+      "file": "skills/teaching/diagrams/retrieval-loop.excalidraw",
+      "elements": 12,
+      "labels": [
+        "Recall",
+        "Gaps",
+        "Feedback",
+        "reveals",
+        "guide",
+        "improves"
+      ]
+    }
+  ]
+}

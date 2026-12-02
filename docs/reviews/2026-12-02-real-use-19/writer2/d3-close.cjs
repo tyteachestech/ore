@@ -1,0 +1,3 @@
+console.log('TITLE',await page.locator('h1').allTextContents());console.log('RECENT',await page.evaluate(()=>window.__ORE_RECENT));
+await page.getByRole('textbox',{name:'Source note',exact:true}).click();await paste('## Apply while learning\n\nUse one tiny working example, then change it and predict what happens.\n\nConnect this to [[Learning]] and [[AI]].');await page.getByRole('button',{name:'Home',exact:true}).click();await page.waitForFunction(()=>window.__ORE_PENDING===0);
+log('Any time · ⌘K Follow subscribed to Simon Willison’s Weblog; Add as a source imported the linked coding article and opened it. Both showed active progress. Added a short linked note to the imported source.');

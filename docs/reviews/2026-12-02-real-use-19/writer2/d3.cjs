@@ -1,0 +1,9 @@
+day=3;await page.clock.setSystemTime(new Date('2026-12-04T08:00:00-08:00'));await page.reload();await page.getByRole('button',{name:'Start review',exact:true}).waitFor();log('2 Open · Home reset to zero. Deliberately reading/writing only today; no review rated.');
+await page.getByRole('button',{name:'The Testing Effect: Why Retrieval Beats Rereading',exact:true}).click();await page.getByRole('textbox',{name:'Source note',exact:true}).waitFor();
+await page.getByRole('textbox',{name:'Source note',exact:true}).click();await page.keyboard.press('Meta+ArrowDown');await page.keyboard.press('ArrowRight');await page.keyboard.press('Enter');
+const before=await page.locator('.ProseMirror').innerText();
+await paste('## Rehearsal\n\n'+Array.from({length:8},(_,i)=>`Pass ${i+1}: explain the idea from memory, check what was missing, and write a fresh example.`).join('\n\n'));
+const after=await page.locator('.ProseMirror').innerText();await page.keyboard.press('Meta+z');const undone=await page.locator('.ProseMirror').innerText();await page.keyboard.press('Meta+Shift+z');const redone=await page.locator('.ProseMirror').innerText();console.log('LONG UNDO',JSON.stringify({undo:before===undone,redo:after===redone,length:after.length}));
+await page.keyboard.press('Meta+ArrowDown');await page.keyboard.press('Enter');await page.keyboard.type('Interrupted thought: next time I will ask for a concrete example before showing the definition.');
+await page.getByRole('button',{name:'Home',exact:true}).click();await page.getByRole('button',{name:'The Testing Effect: Why Retrieval Beats Rereading',exact:true}).click();await page.getByRole('textbox',{name:'Source note',exact:true}).waitFor();console.log('INTERRUPTED',await page.locator('.ProseMirror').innerText().then(t=>t.includes('Interrupted thought: next time')));
+await page.keyboard.press('Meta+k');await snap();
