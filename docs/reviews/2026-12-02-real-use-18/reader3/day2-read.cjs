@@ -1,0 +1,1 @@
+await page.getByRole('button',{name:'1 Key point',exact:true}).click();await page.getByRole('tab',{name:'Collected',exact:true}).waitFor();console.log((await page.getByRole('tabpanel',{name:'Collected'}).ariaSnapshot()).slice(0,2200));await shot('d2-collected');

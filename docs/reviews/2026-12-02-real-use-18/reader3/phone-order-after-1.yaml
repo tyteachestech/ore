@@ -1,0 +1,59 @@
+# Skills (D25). Priority maps to desired retention (P1 0.92, P2 0.88, P3 0.80)
+# and breaks ties in the review queue. It never changes FSRS math.
+# ai: claude | codex   (the AI for every job; ORE_AI overrides. One job can have its own under `jobs:`, e.g. jobs: {grade: {ai: codex}})
+ai: claude
+skills:
+  - id: learning
+    name: Learning
+    priority: P1
+    hook: How people learn and remember
+    icon: mc:brain
+    color: pink
+    collection: Ty Teaches Tech
+  - id: ai
+    name: AI
+    priority: P1
+    hook: Build and explain AI systems in my work
+    icon: mc:ai
+    color: purple
+    collection: Ty Teaches Tech
+  - id: teaching
+    name: Teaching
+    priority: P1
+    hook: Explaining ideas so they land
+    icon: mc:black_board
+    color: blue
+    collection: Ty Teaches Tech
+  - id: storytelling-writing
+    name: Storytelling & Writing
+    priority: P2
+    hook: Clear, compelling writing and narrative
+    icon: mc:pen_2
+    collection: Craft
+  - id: distributed-systems-and-consensus-protocols-for-very-large-c
+    name: Distributed Systems and Consensus Protocols for Very Large Clusters
+    priority: P3
+    collection: Craft
+  - id: habits
+    name: Habits
+    priority: P3
+    hook: Building and breaking habits
+    icon: mc:leaf
+    color: green
+    collection: Life
+  - id: creativity
+    name: Creativity
+    priority: P2
+    hook: Generating and shaping ideas
+  - id: creator-business
+    name: Creator Business
+    priority: P2
+    hook: Running a creator business
+  - id: focus-attention
+    name: Focus & Attention
+    priority: P3
+    hook: Directing attention, deep work
+  - id: self-regulation-motivation
+    name: Self-Regulation & Motivation
+    priority: P3
+    hook: Managing energy, emotion and drive
