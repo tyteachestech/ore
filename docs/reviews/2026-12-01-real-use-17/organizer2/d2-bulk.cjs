@@ -1,0 +1,2 @@
+await mac.getByRole('option',{name:/^Restore source/}).click();await cycle(mac,'palette restore');
+await phone.getByRole('checkbox',{name:'Workshop Design',exact:true}).tap();await phone.keyboard.press('Escape');await cycle(phone,'phone file pair');console.log('phone pick retained',await phone.getByRole('button',{name:'More actions',exact:true}).count());await phone.getByRole('button',{name:'More actions',exact:true}).tap();console.log(await phone.getByRole('menu').ariaSnapshot());

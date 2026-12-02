@@ -1,0 +1,42 @@
+[
+  {
+    "path": "items/2026/cooling-measured-01M8VQRDPZ1RJ8Q49QT6MCAAQN/doc.md",
+    "metadata": "\nid: 01M8VQRDPZ1RJ8Q49QT6MCAAQN\ntype: article\ntitle: Cooling, measured\nauthor: Ines Varga, Tomas Reyes\ncaptured_at: 2026-12-02T16:00:17.119Z\ntext_sha256: a73f71d6771f549089c3c7baf95da411afec1f0bbd97f238f9746ebfc95135eb\nstatus: reading\nopened_at: 2026-12-02T16:00:37.028Z\nskills: []\ntopics: []\n",
+    "body_chars": 484
+  },
+  {
+    "path": "items/2026/retrieval-practice-01M8S5CSX3JNYXMKFF5E05W4ZQ/doc.md",
+    "metadata": "\nid: 01M8S5CSX3JNYXMKFF5E05W4ZQ\ntype: pdf\ntitle: Retrieval practice\ncaptured_at: 2026-12-01T16:00:53.156Z\ntext_sha256: 41b800e1a1b9865d584fa0dbb1b2d30e19117959e998c4c375f8d07b9f36b7e0\nstatus: reading\nopened_at: 2026-12-01T16:00:53.634Z\nskills: []\ntopics: []\n",
+    "body_chars": 734
+  },
+  {
+    "path": "items/2026/the-testing-effect-01M8S5DZ8P0XANR5P9ZZSJ9N49/doc.md",
+    "metadata": "\nid: 01M8S5DZ8P0XANR5P9ZZSJ9N49\ntype: pdf\ntitle: The testing effect\ncaptured_at: 2026-12-01T16:01:31.414Z\ntext_sha256: aa048a8c8e1ca38defaf106543a35530a7b0d59f05283b28f0ed373aa09c0bc4\nstatus: done\nfinished_at: 2026-12-01T16:03:12.714Z\nopened_at: 2026-12-01T16:02:06.814Z\nskills: []\ntopics: []\nrecall:\n  text: Retrieving a memory strengthens it more than reading it again. I should quiz myself before I feel ready.\n  at: 2026-12-01T16:02:53.074Z\n",
+    "body_chars": 140
+  },
+  {
+    "path": "items/2026/how-memory-works-01M8S5DMBMCPVE5S6BFBWR2JB9/doc.md",
+    "metadata": "\nid: 01M8S5DMBMCPVE5S6BFBWR2JB9\ntype: article\ntitle: How memory works\ncaptured_at: 2026-12-01T16:01:20.244Z\ntext_sha256: a0255a71a2945bd11297b9d893338b71b2daf7e314c0703d3673694248377050\nstatus: reading\nopened_at: 2026-12-01T16:02:07.185Z\nskills:\n  - learning\ntopics:\n  - memory-encoding\n  - memory-consolidation\n  - memory-retrieval\nprequestions:\n  - q: Why might two people who heard the same conversation remember different details?\n  - q: What role might sleep play in how well you remember something you learned the day before?\n  - q: How might remembering an event today affect what you remember about it next time?\nenriched_at: 2026-12-01T16:03:30.437Z\nai:\n  vendor: codex\n  model: gpt-6.2-sol\n  prompt_version: enrich@17\n",
+    "body_chars": 419
+  },
+  {
+    "path": "items/2026/the-testing-effect-01M8VQRE40D1VATFX7BFDAH7CM/doc.md",
+    "metadata": "\nid: 01M8VQRE40D1VATFX7BFDAH7CM\ntype: article\ntitle: The testing effect\ncaptured_at: 2026-12-02T16:00:17.536Z\ntext_sha256: 717e6e59e175e3444694c9476d2fd6b3109d5b5fc66963b0cdaa92997289fc63\nstatus: reading\nopened_at: 2026-12-02T16:00:37.443Z\nskills: []\ntopics: []\n",
+    "body_chars": 153
+  },
+  {
+    "path": "items/2026/plotting-recall-01M8YA4MB5T1WSPJW2FVG69TZV/doc.md",
+    "metadata": "\nid: 01M8YA4MB5T1WSPJW2FVG69TZV\ntype: article\ntitle: Plotting recall\ncaptured_at: 2026-12-03T16:00:00.357Z\ntext_sha256: 2532ece3991c7183dcb2806662ceb6ae10a463394edf85b05e23a476979cd085\nstatus: inbox\nskills: []\ntopics: []\n",
+    "body_chars": 189
+  },
+  {
+    "path": "items/2026/a-small-book-of-remembering-01M8VQRDF0EF9BTAPDE1FKHZ27/doc.md",
+    "metadata": "\nid: 01M8VQRDF0EF9BTAPDE1FKHZ27\ntype: epub\ntitle: A Small Book of Remembering\nauthor: Ada Learner, Ben Reviewer\npublished: 2024-03-01\ncaptured_at: 2026-12-02T16:00:16.864Z\ntext_sha256: c6fc26f3e0678a23a5e20b60256c49d3b03ea09b8826dab30b9f864724ce6817\nstatus: reading\nopened_at: 2026-12-02T16:00:25.908Z\nskills: []\ntopics: []\n",
+    "body_chars": 1043
+  },
+  {
+    "path": "items/2026/lecture-01M8YA4MMEK06DWZGNJR8ZAW72/doc.md",
+    "metadata": "\nid: 01M8YA4MMEK06DWZGNJR8ZAW72\ntype: article\ntitle: lecture\ncaptured_at: 2026-12-03T16:00:00.654Z\ntext_sha256: 69a1b2980c990dbdaf2c9d98ed99711408d93c8b6c6e64a5eb016cb09057d83c\nstatus: inbox\nskills: []\ntopics: []\n",
+    "body_chars": 116
+  }
+]

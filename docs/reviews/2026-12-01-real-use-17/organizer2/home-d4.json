@@ -1,0 +1,82 @@
+[
+  {
+    "id": "storytelling-writing",
+    "text": "Storytelling & Writing\n8\n3",
+    "detail": "8 cut gems: things you'd still recall three weeks from now · 3 since level 1 · 3 nearly cut: cut if you recall them at the next review (3 due today) · 4 came loose: missed since, review to win them back"
+  },
+  {
+    "id": "creativity",
+    "text": "Creativity\n4\n2",
+    "detail": "4 cut gems: things you'd still recall three weeks from now · 1 to level 1 · 2 nearly cut: cut if you recall them at the next review (2 due today)"
+  },
+  {
+    "id": "distributed-systems",
+    "text": "Distributed Systems\n6\n4",
+    "detail": "6 cut gems: things you'd still recall three weeks from now · 1 since level 1 · 6 nearly cut: cut if you recall them at the next review (4 due today) · 1 came loose: missed since, review to win it back"
+  },
+  {
+    "id": "workshop-practice",
+    "text": "Workshop Design\n0",
+    "detail": "0 cut gems: things you'd still recall three weeks from now · 5 to level 1"
+  },
+  {
+    "id": "research-methods",
+    "text": "Research Craft\n0\n1",
+    "detail": "0 cut gems: things you'd still recall three weeks from now · 5 to level 1 · 1 nearly cut: cut if you recall it at the next review (1 due today)"
+  },
+  {
+    "id": "ai",
+    "text": "AI\n23\n17",
+    "detail": "23 cut gems: things you'd still recall three weeks from now · 3 since level 2 · 17 nearly cut: cut if you recall them at the next review (17 due today) · 7 came loose: missed since, review to win them back"
+  },
+  {
+    "id": "learning",
+    "text": "Learning\n22\n18",
+    "detail": "22 cut gems: things you'd still recall three weeks from now · 2 since level 2 · 18 nearly cut: cut if you recall them at the next review (18 due today) · 7 came loose: missed since, review to win them back"
+  },
+  {
+    "id": "teaching",
+    "text": "Teaching\n9\n7",
+    "detail": "9 cut gems: things you'd still recall three weeks from now · 4 since level 1 · 7 nearly cut: cut if you recall them at the next review (7 due today) · 2 came loose: missed since, review to win them back"
+  },
+  {
+    "id": "creator-business",
+    "text": "Creator Business\n13\n10",
+    "detail": "13 cut gems: things you'd still recall three weeks from now · 7 to level 2 · 13 nearly cut: cut if you recall them at the next review (10 due today) · 7 came loose: missed since, review to win them back"
+  },
+  {
+    "id": "habits",
+    "text": "Habits\n4\n3",
+    "detail": "4 cut gems: things you'd still recall three weeks from now · 16 to level 2 · 3 nearly cut: cut if you recall them at the next review (3 due today) · 4 came loose: missed since, review to win them back"
+  },
+  {
+    "id": "focus-attention",
+    "text": "Focus & Attention\n9\n1",
+    "detail": "9 cut gems: things you'd still recall three weeks from now · 4 since level 1 · 1 nearly cut: cut if you recall it at the next review (1 due today) · 2 came loose: missed since, review to win them back"
+  },
+  {
+    "id": "self-regulation-motivation",
+    "text": "Self-Regulation & Motivation\n3\n2",
+    "detail": "3 cut gems: things you'd still recall three weeks from now · 2 to level 1 · 3 nearly cut: cut if you recall them at the next review (2 due today) · 2 came loose: missed since, review to win them back"
+  },
+  {
+    "id": "spanish",
+    "text": "Spanish\n10\n5",
+    "detail": "10 cut gems: things you'd still recall three weeks from now · 5 since level 1 · 7 nearly cut: cut if you recall them at the next review (5 due today) · 7 came loose: missed since, review to win them back"
+  },
+  {
+    "id": "piano",
+    "text": "Piano\n2\n1",
+    "detail": "2 cut gems: things you'd still recall three weeks from now · 3 to level 1 · 1 nearly cut: cut if you recall it at the next review (1 due today) · 1 came loose: missed since, review to win it back"
+  },
+  {
+    "id": "personal-finance",
+    "text": "Personal Finance\n8\n4",
+    "detail": "8 cut gems: things you'd still recall three weeks from now · 3 since level 1 · 4 nearly cut: cut if you recall them at the next review (4 due today) · 3 came loose: missed since, review to win them back"
+  },
+  {
+    "id": "stoicism",
+    "text": "Stoicism\n5\n1",
+    "detail": "5 cut gems: things you'd still recall three weeks from now · 15 to level 2 · 1 nearly cut: cut if you recall it at the next review (1 due today) · 2 came loose: missed since, review to win them back"
+  }
+]

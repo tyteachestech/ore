@@ -1,0 +1,83 @@
+{"day":1,"name":"Mac initial Home","ms":946}
+{"day":1,"name":"Mac initial Home","ms":393}
+{"day":1,"name":"Create skill","ms":301}
+{"day":1,"name":"Rename skill","ms":314}
+{"day":1,"name":"Undo rename","ms":473}
+{"day":1,"name":"Redo rename","ms":465}
+{"day":1,"name":"Undo color","ms":465}
+{"day":1,"name":"Redo color","ms":462}
+{"day":1,"name":"Undo move skill to Craft","ms":483}
+{"day":1,"name":"Redo move skill to Craft","ms":472}
+{"day":1,"name":"File two sources","ms":39}
+{"day":1,"name":"Undo file two","ms":460}
+{"day":1,"name":"Redo file two","ms":465}
+{"day":1,"name":"Undo bulk importance","ms":470}
+{"day":1,"name":"Redo bulk importance","ms":462}
+{"day":1,"name":"Undo bulk pin","ms":459}
+{"day":1,"name":"Redo bulk pin","ms":459}
+{"day":1,"name":"Phone create skill","ms":175}
+{"day":1,"name":"Undo phone create","ms":595}
+{"day":1,"name":"Redo phone create","ms":545}
+{"day":1,"name":"Undo phone rename","ms":567}
+{"day":1,"name":"Redo phone rename","ms":556}
+{"day":1,"name":"Undo phone color","ms":488}
+{"day":1,"name":"Redo phone color","ms":491}
+{"day":2,"name":"Rename Craft to existing Life","ms":11}
+{"day":2,"name":"Undo collection rename","ms":478}
+{"day":2,"name":"Redo collection rename","ms":463}
+{"day":2,"name":"Undo collection reorder","ms":492}
+{"day":2,"name":"Redo collection reorder","ms":460}
+{"day":2,"name":"Undo phone move to Craft","ms":528}
+{"day":2,"name":"Redo phone move to Craft","ms":494}
+{"day":2,"name":"Undo phone collection rename","ms":488}
+{"day":2,"name":"Redo phone collection rename","ms":501}
+{"day":2,"name":"Undo phone collection reorder","ms":528}
+{"day":2,"name":"Redo phone collection reorder","ms":523}
+{"day":2,"name":"Undo archive pair","ms":460}
+{"day":2,"name":"Redo archive pair","ms":458}
+{"day":2,"name":"Undo palette restore","ms":459}
+{"day":2,"name":"Redo palette restore","ms":461}
+{"day":2,"name":"Undo phone file pair","ms":502}
+{"day":2,"name":"Redo phone file pair","ms":519}
+{"day":2,"name":"Undo phone bulk importance","ms":509}
+{"day":2,"name":"Redo phone bulk importance","ms":514}
+{"day":2,"name":"Undo phone bulk pin","ms":552}
+{"day":2,"name":"Redo phone bulk pin","ms":539}
+{"day":2,"name":"Undo phone bulk archive","ms":505}
+{"day":2,"name":"Redo phone bulk archive","ms":517}
+{"day":3,"name":"Undo phone restore pair","ms":470}
+{"day":3,"name":"Redo phone restore pair","ms":467}
+{"day":3,"name":"Older move toast Undo","ms":100}
+{"day":3,"name":"Undo delete skill keep sources","ms":482}
+{"day":3,"name":"Redo delete skill keep sources","ms":464}
+{"day":3,"name":"Undo new collection with skill","ms":459}
+{"day":3,"name":"Redo new collection with skill","ms":462}
+{"day":3,"name":"Undo phone new collection","ms":474}
+{"day":3,"name":"Redo phone new collection","ms":472}
+{"day":3,"name":"Undo palette skill importance","ms":460}
+{"day":3,"name":"Redo palette skill importance","ms":460}
+{"day":3,"name":"Undo palette move skill","ms":462}
+{"day":3,"name":"Redo palette move skill","ms":458}
+{"day":4,"name":"Undo row restore","ms":470}
+{"day":4,"name":"Redo row restore","ms":462}
+{"day":4,"name":"Failed bulk archive feedback","ms":324}
+{"day":4,"name":"Undo retry bulk archive","ms":464}
+{"day":4,"name":"Redo retry bulk archive","ms":459}
+{"day":4,"name":"Undo phone reorder skill","ms":499}
+{"day":4,"name":"Redo phone reorder skill","ms":480}
+{"day":4,"name":"Undo phone delete collection","ms":477}
+{"day":4,"name":"Redo phone delete collection","ms":486}
+{"day":4,"name":"Undo palette edit rename","ms":463}
+{"day":4,"name":"Redo palette edit rename","ms":460}
+{"day":4,"name":"Undo archive skill","ms":458}
+{"day":4,"name":"Redo archive skill","ms":487}
+{"day":4,"name":"Undo palette file source","ms":460}
+{"day":4,"name":"Redo palette file source","ms":464}
+{"day":4,"name":"Undo palette remove previous skill","ms":463}
+{"day":4,"name":"Redo palette remove previous skill","ms":463}
+{"day":4,"name":"Undo palette source importance","ms":462}
+{"day":4,"name":"Redo palette source importance","ms":458}
+{"day":4,"name":"Undo palette unpin","ms":464}
+{"day":4,"name":"Redo palette unpin","ms":461}
+{"day":4,"name":"Undo phone palette new skill","ms":482}
+{"day":4,"name":"Redo phone palette new skill","ms":476}

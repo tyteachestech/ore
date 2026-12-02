@@ -1,0 +1,588 @@
+{
+  "checks": 74,
+  "fullChecks": 60,
+  "errors": [],
+  "daily": {
+    "2026-12-01": {
+      "ratings": 15,
+      "ms": 1079090,
+      "new": 0,
+      "skills": {
+        "teaching": 3,
+        "learning": 7,
+        "ai": 5
+      }
+    },
+    "2026-12-02": {
+      "ratings": 15,
+      "ms": 949662,
+      "new": 3,
+      "skills": {
+        "ai": 3,
+        "teaching": 3,
+        "learning": 7,
+        "storytelling-writing": 1,
+        "focus-attention": 1,
+        "creator-business": 3,
+        "creativity": 1
+      }
+    },
+    "2026-12-04": {
+      "ratings": 15,
+      "ms": 1253537,
+      "new": 4,
+      "skills": {
+        "learning": 3,
+        "creator-business": 2,
+        "ai": 3,
+        "storytelling-writing": 3,
+        "focus-attention": 3,
+        "spanish": 1,
+        "teaching": 3,
+        "stoicism": 1
+      }
+    },
+    "2026-12-05": {
+      "ratings": 20,
+      "ms": 1321855,
+      "new": 1,
+      "skills": {
+        "creator-business": 5,
+        "creativity": 1,
+        "ai": 6,
+        "storytelling-writing": 2,
+        "learning": 7,
+        "teaching": 1,
+        "personal-finance": 1,
+        "focus-attention": 1
+      }
+    }
+  },
+  "ratings": [
+    {
+      "card": "01M8SVBDYMP1EDNS07MYFHM1CK",
+      "ts": "2026-12-01T16:02:50.480Z",
+      "rating": 3,
+      "elapsed": 128775,
+      "due": "2026-12-05T16:02:50.480Z",
+      "session": "01M8S5C1YK9M8XP2Y34D85N1Q6"
+    },
+    {
+      "card": "01M8SVBDYFNJGRDERMQ70ADAAE",
+      "ts": "2026-12-01T16:05:53.578Z",
+      "rating": 3,
+      "elapsed": 182988,
+      "due": "2026-12-04T16:05:53.578Z",
+      "session": "01M8S5C1YK9M8XP2Y34D85N1Q6"
+    },
+    {
+      "card": "01M8SVBDYFNJGRDERMQ70ADAAD",
+      "ts": "2026-12-01T16:06:58.992Z",
+      "rating": 3,
+      "elapsed": 65282,
+      "due": "2026-12-22T16:06:58.992Z",
+      "session": "01M8S5C1YK9M8XP2Y34D85N1Q6"
+    },
+    {
+      "card": "01M8SVBDYGTPDE9AJRQW4EWZSQ",
+      "ts": "2026-12-01T16:08:04.431Z",
+      "rating": 1,
+      "elapsed": 65320,
+      "due": "2026-12-02T16:08:04.431Z",
+      "session": "01M8S5C1YK9M8XP2Y34D85N1Q6"
+    },
+    {
+      "card": "01M8SVBDYN4CMNX6VJNYW8DWND",
+      "ts": "2026-12-01T16:09:09.878Z",
+      "rating": 3,
+      "elapsed": 65331,
+      "due": "2026-12-08T16:09:09.878Z",
+      "session": "01M8S5C1YK9M8XP2Y34D85N1Q6"
+    },
+    {
+      "card": "01M8SVBDYJKN8YSPP7RBSA69E7",
+      "ts": "2026-12-01T16:10:15.312Z",
+      "rating": 3,
+      "elapsed": 65318,
+      "due": "2026-12-08T16:10:15.312Z",
+      "session": "01M8S5C1YK9M8XP2Y34D85N1Q6"
+    },
+    {
+      "card": "01M8SVBDY8N70MAKH6JTF5FADX",
+      "ts": "2026-12-01T16:11:20.743Z",
+      "rating": 3,
+      "elapsed": 65317,
+      "due": "2026-12-21T16:11:20.743Z",
+      "session": "01M8S5C1YK9M8XP2Y34D85N1Q6"
+    },
+    {
+      "card": "01M8SVBDYGTPDE9AJRQW4EWZSQ",
+      "ts": "2026-12-01T16:12:26.181Z",
+      "rating": 3,
+      "elapsed": 65317,
+      "due": "2026-12-03T16:12:26.181Z",
+      "session": "01M8S5C1YK9M8XP2Y34D85N1Q6"
+    },
+    {
+      "card": "01M8SVBDY7RN4BS2NXPNW9V4X1",
+      "ts": "2026-12-01T16:13:31.631Z",
+      "rating": 3,
+      "elapsed": 65331,
+      "due": "2026-12-11T16:13:31.631Z",
+      "session": "01M8S5C1YK9M8XP2Y34D85N1Q6"
+    },
+    {
+      "card": "01M8SVBDY8N70MAKH6JTF5FADY",
+      "ts": "2026-12-01T16:14:37.093Z",
+      "rating": 3,
+      "elapsed": 65349,
+      "due": "2026-12-04T16:14:37.093Z",
+      "session": "01M8S5C1YK9M8XP2Y34D85N1Q6"
+    },
+    {
+      "card": "01M8SVBDYCY7PKEMPJ9CXPY8X4",
+      "ts": "2026-12-01T16:15:43.747Z",
+      "rating": 3,
+      "elapsed": 66534,
+      "due": "2026-12-08T16:15:43.747Z",
+      "session": "01M8S5C1YK9M8XP2Y34D85N1Q6"
+    },
+    {
+      "card": "01M8SVBDYQ97638R87Z1VKYXW3",
+      "ts": "2026-12-01T16:16:29.141Z",
+      "rating": 3,
+      "elapsed": 45267,
+      "due": "2027-01-09T16:16:29.141Z",
+      "session": "01M8S5C1YK9M8XP2Y34D85N1Q6"
+    },
+    {
+      "card": "01M8SVBDYGTPDE9AJRQW4EWZST",
+      "ts": "2026-12-01T16:17:14.564Z",
+      "rating": 2,
+      "elapsed": 45304,
+      "due": "2026-12-29T16:17:14.564Z",
+      "session": "01M8S5C1YK9M8XP2Y34D85N1Q6"
+    },
+    {
+      "card": "01M8SVBDYH5EED6V0BZA2QYZZH",
+      "ts": "2026-12-01T16:18:00.008Z",
+      "rating": 3,
+      "elapsed": 45329,
+      "due": "2027-01-16T16:18:00.008Z",
+      "session": "01M8S5C1YK9M8XP2Y34D85N1Q6"
+    },
+    {
+      "card": "01M8SVBDY8N70MAKH6JTF5FADS",
+      "ts": "2026-12-01T16:18:45.438Z",
+      "rating": 3,
+      "elapsed": 45316,
+      "due": "2026-12-17T16:18:45.438Z",
+      "session": "01M8S5C1YK9M8XP2Y34D85N1Q6"
+    },
+    {
+      "card": "01M8SVBDYBSRQ9D48TSE2N675R",
+      "ts": "2026-12-02T16:01:18.002Z",
+      "rating": 3,
+      "elapsed": 75191,
+      "due": "2027-01-17T16:01:18.002Z",
+      "session": "01M8VQQY453HX17CGR4RCKC0P7"
+    },
+    {
+      "card": "01M8SVBDYMP1EDNS07MYFHM1CF",
+      "ts": "2026-12-02T16:02:34.356Z",
+      "rating": 3,
+      "elapsed": 76165,
+      "due": "2026-12-21T16:02:34.356Z",
+      "session": "01M8VQQY453HX17CGR4RCKC0P7"
+    },
+    {
+      "card": "01M8SVBDYCY7PKEMPJ9CXPY8WZ",
+      "ts": "2026-12-02T16:03:49.599Z",
+      "rating": 3,
+      "elapsed": 75032,
+      "due": "2026-12-07T16:03:49.599Z",
+      "session": "01M8VQQY453HX17CGR4RCKC0P7"
+    },
+    {
+      "card": "01M8SVBDYD94H5WAGET0FR695D",
+      "ts": "2026-12-02T16:05:04.816Z",
+      "rating": 1,
+      "elapsed": 75050,
+      "due": "2026-12-03T16:05:04.816Z",
+      "session": "01M8VQQY453HX17CGR4RCKC0P7"
+    },
+    {
+      "card": "01M8SVBDYAMPRYS5AXS52Q232Q",
+      "ts": "2026-12-02T16:06:20.057Z",
+      "rating": 3,
+      "elapsed": 75029,
+      "due": "2027-01-15T16:06:20.057Z",
+      "session": "01M8VQQY453HX17CGR4RCKC0P7"
+    },
+    {
+      "card": "01M8SVBDYMP1EDNS07MYFHM1CM",
+      "ts": "2026-12-02T16:07:35.292Z",
+      "rating": 3,
+      "elapsed": 75040,
+      "due": "2026-12-12T16:07:35.292Z",
+      "session": "01M8VQQY453HX17CGR4RCKC0P7"
+    },
+    {
+      "card": "01M8SVBDYWAMPQVGSN2Q0A4XRR",
+      "ts": "2026-12-02T16:09:12.672Z",
+      "rating": 3,
+      "elapsed": 97199,
+      "due": "2026-12-08T16:09:12.672Z",
+      "session": "01M8VQQY453HX17CGR4RCKC0P7"
+    },
+    {
+      "card": "01M8SVBDYD94H5WAGET0FR695D",
+      "ts": "2026-12-02T16:10:28.702Z",
+      "rating": 3,
+      "elapsed": 75032,
+      "due": "2026-12-04T16:10:28.702Z",
+      "session": "01M8VQQY453HX17CGR4RCKC0P7"
+    },
+    {
+      "card": "01M8SVBDYKS4Q3RFYKQZ1FKDE2",
+      "ts": "2026-12-02T16:11:24.542Z",
+      "rating": 3,
+      "elapsed": 55631,
+      "due": "2027-04-01T16:11:24.542Z",
+      "session": "01M8VQQY453HX17CGR4RCKC0P7"
+    },
+    {
+      "card": "01M8SVBDYEM89X3ZNDTRDHKJNN",
+      "ts": "2026-12-02T16:12:09.724Z",
+      "rating": 3,
+      "elapsed": 45050,
+      "due": "2026-12-04T16:12:09.724Z",
+      "session": "01M8VQQY453HX17CGR4RCKC0P7"
+    },
+    {
+      "card": "01M8SVBDYEM89X3ZNDTRDHKJNP",
+      "ts": "2026-12-02T16:12:55.009Z",
+      "rating": 3,
+      "elapsed": 45067,
+      "due": "2027-03-31T16:12:55.009Z",
+      "session": "01M8VQQY453HX17CGR4RCKC0P7"
+    },
+    {
+      "card": "01M8SVBDYFNJGRDERMQ70ADAAK",
+      "ts": "2026-12-02T16:13:40.256Z",
+      "rating": 2,
+      "elapsed": 45036,
+      "due": "2026-12-10T16:13:40.256Z",
+      "session": "01M8VQQY453HX17CGR4RCKC0P7"
+    },
+    {
+      "card": "01M8SVBDYRPJQ3ZGZAG3XZZMV4",
+      "ts": "2026-12-02T16:14:25.533Z",
+      "rating": 3,
+      "elapsed": 45054,
+      "due": "2026-12-19T16:14:25.533Z",
+      "session": "01M8VQQY453HX17CGR4RCKC0P7"
+    },
+    {
+      "card": "01M8SVBDYSZ67KCD9J6T14HGG1",
+      "ts": "2026-12-02T16:15:10.769Z",
+      "rating": 3,
+      "elapsed": 45032,
+      "due": "2027-01-09T16:15:10.769Z",
+      "session": "01M8VQQY453HX17CGR4RCKC0P7"
+    },
+    {
+      "card": "01M8SVBDYP8RBCC2TXXVB1SSN1",
+      "ts": "2026-12-02T16:15:55.993Z",
+      "rating": 3,
+      "elapsed": 45054,
+      "due": "2026-12-04T16:15:55.993Z",
+      "session": "01M8VQQY453HX17CGR4RCKC0P7"
+    },
+    {
+      "card": "01M8SVBDYEM89X3ZNDTRDHKJNQ",
+      "ts": "2026-12-04T16:03:10.601Z",
+      "rating": 3,
+      "elapsed": 165250,
+      "due": "2026-12-23T16:03:10.601Z",
+      "session": "01M90WJ2SRM6S6E35SC24HKDM9"
+    },
+    {
+      "card": "01M8SVBDYFNJGRDERMQ70ADAAB",
+      "ts": "2026-12-04T16:05:56.016Z",
+      "rating": 3,
+      "elapsed": 165293,
+      "due": "2026-12-20T16:05:56.016Z",
+      "session": "01M90WJ2SRM6S6E35SC24HKDM9"
+    },
+    {
+      "card": "01M8SVBDY92AA86FKR84A4EER0",
+      "ts": "2026-12-04T16:08:41.426Z",
+      "rating": 3,
+      "elapsed": 165295,
+      "due": "2026-12-17T16:08:41.426Z",
+      "session": "01M90WJ2SRM6S6E35SC24HKDM9"
+    },
+    {
+      "card": "01M8SVBDYWAMPQVGSN2Q0A4XRS",
+      "ts": "2026-12-04T16:11:04.155Z",
+      "rating": 3,
+      "elapsed": 141409,
+      "due": "2026-12-07T16:11:04.155Z",
+      "session": "01M90WJ2SRM6S6E35SC24HKDM9"
+    },
+    {
+      "card": "01M8SVBDZ3R9ZQSWBV43D6M13A",
+      "ts": "2026-12-04T16:12:43.278Z",
+      "rating": 3,
+      "elapsed": 55524,
+      "due": "2027-01-22T16:12:43.278Z",
+      "session": "01M90X6XKWJESAQYE6XGV1CEPC"
+    },
+    {
+      "card": "01M8S5GSKAK5KN1RQKRJ7NZDJY",
+      "ts": "2026-12-04T16:13:55.467Z",
+      "rating": 1,
+      "elapsed": 72044,
+      "due": "2026-12-05T16:13:55.467Z",
+      "session": "01M90X6XKWJESAQYE6XGV1CEPC"
+    },
+    {
+      "card": "01M8S5GSKAK5KN1RQKRJ7NZDJZ",
+      "ts": "2026-12-04T16:18:01.857Z",
+      "rating": 1,
+      "elapsed": 104092,
+      "due": "2026-12-05T16:18:01.857Z",
+      "session": "01M90X6XKWJESAQYE6XGV1CEPC",
+      "ai": {
+        "vendor": "codex",
+        "model": "gpt-6.2-sol",
+        "prompt_version": "grade@4"
+      }
+    },
+    {
+      "card": "01M8SVBDZ7FTXN2FD8V1KQV9X3",
+      "ts": "2026-12-04T16:19:11.825Z",
+      "rating": 3,
+      "elapsed": 67579,
+      "due": "2027-01-05T16:19:11.825Z",
+      "session": "01M90XJD8QTSE28RKVTGQZ8PA8"
+    },
+    {
+      "card": "01M8SVBDYP8RBCC2TXXVB1SSN2",
+      "ts": "2026-12-04T16:19:57.274Z",
+      "rating": 3,
+      "elapsed": 45273,
+      "due": "2026-12-07T16:19:57.274Z",
+      "session": "01M90XJD8QTSE28RKVTGQZ8PA8"
+    },
+    {
+      "card": "01M8SVBDZB3BCB7HE57W589JQN",
+      "ts": "2026-12-04T16:20:43.007Z",
+      "rating": 3,
+      "elapsed": 45316,
+      "due": "2026-12-10T16:20:43.007Z",
+      "session": "01M90XJD8QTSE28RKVTGQZ8PA8"
+    },
+    {
+      "card": "01M8SVBDYAMPRYS5AXS52Q232V",
+      "ts": "2026-12-04T16:21:28.685Z",
+      "rating": 3,
+      "elapsed": 45313,
+      "due": "2027-01-20T16:21:28.685Z",
+      "session": "01M90XJD8QTSE28RKVTGQZ8PA8"
+    },
+    {
+      "card": "01M8SVBDYWAMPQVGSN2Q0A4XRT",
+      "ts": "2026-12-04T16:22:14.237Z",
+      "rating": 2,
+      "elapsed": 45294,
+      "due": "2026-12-06T16:22:14.237Z",
+      "session": "01M90XJD8QTSE28RKVTGQZ8PA8"
+    },
+    {
+      "card": "01M8SVBDYRPJQ3ZGZAG3XZZMTZ",
+      "ts": "2026-12-04T16:22:59.776Z",
+      "rating": 3,
+      "elapsed": 45284,
+      "due": "2027-02-26T16:22:59.776Z",
+      "session": "01M90XJD8QTSE28RKVTGQZ8PA8"
+    },
+    {
+      "card": "01M8SVBDYN4CMNX6VJNYW8DWNE",
+      "ts": "2026-12-04T16:23:45.321Z",
+      "rating": 3,
+      "elapsed": 45292,
+      "due": "2026-12-16T16:23:45.321Z",
+      "session": "01M90XJD8QTSE28RKVTGQZ8PA8"
+    },
+    {
+      "card": "01M8SVBDY8N70MAKH6JTF5FADT",
+      "ts": "2026-12-04T16:24:30.852Z",
+      "rating": 3,
+      "elapsed": 45279,
+      "due": "2027-01-02T16:24:30.852Z",
+      "session": "01M90XJD8QTSE28RKVTGQZ8PA8"
+    },
+    {
+      "card": "01M8SVBDYRPJQ3ZGZAG3XZZMV3",
+      "ts": "2026-12-05T16:02:51.776Z",
+      "rating": 3,
+      "elapsed": 170330,
+      "due": "2027-02-24T16:02:51.776Z",
+      "session": "01M93EY2DTFVHC0Y0Y47D1N837"
+    },
+    {
+      "card": "01M8SVBDYQ97638R87Z1VKYXW4",
+      "ts": "2026-12-05T16:05:42.460Z",
+      "rating": 3,
+      "elapsed": 170435,
+      "due": "2027-02-23T16:05:42.460Z",
+      "session": "01M93EY2DTFVHC0Y0Y47D1N837"
+    },
+    {
+      "card": "01M8SVBDYBSRQ9D48TSE2N675K",
+      "ts": "2026-12-05T16:08:32.990Z",
+      "rating": 3,
+      "elapsed": 170280,
+      "due": "2027-03-07T16:08:32.990Z",
+      "session": "01M93EY2DTFVHC0Y0Y47D1N837"
+    },
+    {
+      "card": "01M8SVBDYWAMPQVGSN2Q0A4XRV",
+      "ts": "2026-12-05T16:10:34.708Z",
+      "rating": 3,
+      "elapsed": 120273,
+      "due": "2026-12-08T16:10:34.708Z",
+      "session": "01M93EY2DTFVHC0Y0Y47D1N837"
+    },
+    {
+      "card": "01M8SVBDYH5EED6V0BZA2QYZZE",
+      "ts": "2026-12-05T16:12:29.182Z",
+      "rating": 3,
+      "elapsed": 45853,
+      "due": "2027-04-05T16:12:29.182Z",
+      "session": "01M93FKFK8BX1GS8S977R4V3P9"
+    },
+    {
+      "card": "01M8SVBDY8N70MAKH6JTF5FADZ",
+      "ts": "2026-12-05T16:13:14.684Z",
+      "rating": 3,
+      "elapsed": 45309,
+      "due": "2027-01-03T16:13:14.684Z",
+      "session": "01M93FKFK8BX1GS8S977R4V3P9"
+    },
+    {
+      "card": "01M8SVBDYTPHQNG40ZSA2SSGZA",
+      "ts": "2026-12-05T16:14:00.247Z",
+      "rating": 3,
+      "elapsed": 45298,
+      "due": "2026-12-15T16:14:00.247Z",
+      "session": "01M93FKFK8BX1GS8S977R4V3P9"
+    },
+    {
+      "card": "01M8SVBDY7RN4BS2NXPNW9V4X3",
+      "ts": "2026-12-05T16:14:45.808Z",
+      "rating": 3,
+      "elapsed": 45291,
+      "due": "2026-12-22T16:14:45.808Z",
+      "session": "01M93FKFK8BX1GS8S977R4V3P9"
+    },
+    {
+      "card": "01M8SVBDYGTPDE9AJRQW4EWZSP",
+      "ts": "2026-12-05T16:15:31.682Z",
+      "rating": 3,
+      "elapsed": 45471,
+      "due": "2026-12-31T16:15:31.682Z",
+      "session": "01M93FKFK8BX1GS8S977R4V3P9"
+    },
+    {
+      "card": "01M8SVBDYKS4Q3RFYKQZ1FKDE6",
+      "ts": "2026-12-05T16:16:17.227Z",
+      "rating": 2,
+      "elapsed": 45284,
+      "due": "2027-01-18T16:16:17.227Z",
+      "session": "01M93FKFK8BX1GS8S977R4V3P9"
+    },
+    {
+      "card": "01M8SVBDYD94H5WAGET0FR695D",
+      "ts": "2026-12-05T16:17:02.793Z",
+      "rating": 3,
+      "elapsed": 45304,
+      "due": "2026-12-07T16:17:02.793Z",
+      "session": "01M93FKFK8BX1GS8S977R4V3P9"
+    },
+    {
+      "card": "01M8SVBDYD94H5WAGET0FR695C",
+      "ts": "2026-12-05T16:17:48.351Z",
+      "rating": 3,
+      "elapsed": 45335,
+      "due": "2026-12-28T16:17:48.351Z",
+      "session": "01M93FKFK8BX1GS8S977R4V3P9"
+    },
+    {
+      "card": "01M8SVBDZA7M5E5DPKYJTQM0E7",
+      "ts": "2026-12-05T16:18:34.113Z",
+      "rating": 3,
+      "elapsed": 45317,
+      "due": "2026-12-12T16:18:34.113Z",
+      "session": "01M93FKFK8BX1GS8S977R4V3P9"
+    },
+    {
+      "card": "01M8SVBDYXHK1B51A458XXV25T",
+      "ts": "2026-12-05T16:19:19.676Z",
+      "rating": 3,
+      "elapsed": 45306,
+      "due": "2027-01-04T16:19:19.676Z",
+      "session": "01M93FKFK8BX1GS8S977R4V3P9"
+    },
+    {
+      "card": "01M8SVBDYJKN8YSPP7RBSA69E5",
+      "ts": "2026-12-05T16:21:29.964Z",
+      "rating": 3,
+      "elapsed": 130080,
+      "due": "2026-12-09T16:21:29.964Z",
+      "session": "01M93FKFK8BX1GS8S977R4V3P9"
+    },
+    {
+      "card": "01M8S5GSKAK5KN1RQKRJ7NZDJY",
+      "ts": "2026-12-05T16:24:40.391Z",
+      "rating": 1,
+      "elapsed": 45144,
+      "due": "2026-12-06T16:24:40.391Z",
+      "session": "01M93G9TAAERE2HN4ER5YTX9XC"
+    },
+    {
+      "card": "01M8SVBDYTPHQNG40ZSA2SSGZC",
+      "ts": "2026-12-05T16:25:43.516Z",
+      "rating": 3,
+      "elapsed": 15339,
+      "due": "2026-12-24T16:25:43.516Z",
+      "session": "01M93GCNM4NYPYZFHTWVAF8GNK"
+    },
+    {
+      "card": "01M8SVBDYGTPDE9AJRQW4EWZSQ",
+      "ts": "2026-12-05T16:25:59.087Z",
+      "rating": 3,
+      "elapsed": 15288,
+      "due": "2026-12-07T16:25:59.087Z",
+      "session": "01M93GCNM4NYPYZFHTWVAF8GNK"
+    },
+    {
+      "card": "01M8SVBDYFNJGRDERMQ70ADAAG",
+      "ts": "2026-12-05T16:26:15.057Z",
+      "rating": 3,
+      "elapsed": 15394,
+      "due": "2026-12-29T16:26:15.057Z",
+      "session": "01M93GCNM4NYPYZFHTWVAF8GNK"
+    },
+    {
+      "card": "01M8SVBDYSZ67KCD9J6T14HGG2",
+      "ts": "2026-12-05T16:26:31.672Z",
+      "rating": 3,
+      "elapsed": 15524,
+      "due": "2027-07-11T16:26:31.672Z",
+      "session": "01M93GCNM4NYPYZFHTWVAF8GNK"
+    }
+  ]
+}

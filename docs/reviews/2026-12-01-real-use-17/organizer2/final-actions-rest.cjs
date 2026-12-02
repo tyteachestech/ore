@@ -1,0 +1,3 @@
+await mac.getByRole('textbox',{name:'Rename Research Methods',exact:true}).fill('Research Craft');await mac.keyboard.press('Enter');await cycle(mac,'palette edit rename');
+await mac.getByRole('button',{name:'Actions for Research Craft',exact:true}).click();await mac.getByRole('menuitem',{name:'Archive skill',exact:true}).click();await cycle(mac,'archive skill');await mac.keyboard.press('Meta+z');
+await phone.getByRole('button',{name:'Open menu',exact:true}).tap();await phone.getByRole('button',{name:'Sources',exact:true}).tap();await phone.getByRole('button',{name:'Filter by kind, skill or author',exact:true}).tap();console.log(await phone.getByRole('dialog').ariaSnapshot());

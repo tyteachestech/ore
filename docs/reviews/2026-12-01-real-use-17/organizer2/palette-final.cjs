@@ -1,0 +1,4 @@
+await mac.getByRole('option',{name:'File under Research Craft',exact:true}).click();await cycle(mac,'palette file source');
+global.sourceAction=async(action)=>{await mac.keyboard.press('Meta+k');await mac.getByRole('combobox').fill('The complete guide to incubation');await mac.getByRole('option').first().waitFor();await mac.keyboard.press('Tab');await mac.getByRole('option',{name:action,exact:true}).click()};
+await sourceAction('Remove from Workshop Design');await cycle(mac,'palette remove previous skill');await sourceAction('Importance: Normal');await cycle(mac,'palette source importance');await sourceAction('Unpin⌥⌘P');await cycle(mac,'palette unpin');
+await phone.keyboard.press('Escape');await phone.getByRole('button',{name:'Search',exact:true}).tap();console.log(await phone.locator('input').evaluateAll(es=>es.map(e=>[e.placeholder,e.getAttribute('role')])));
