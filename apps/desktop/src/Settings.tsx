@@ -581,7 +581,7 @@ export function Row({ title, text, htmlFor, children }: { title: string; text?: 
         {htmlFor ? <label htmlFor={htmlFor}>{title}</label> : <span>{title}</span>}
         {text && <p>{text}</p>}
       </div>
-      <div className="settings-row-control">{children}</div>
+      {children !== undefined && <div className="settings-row-control">{children}</div>}
     </div>
   );
 }

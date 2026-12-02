@@ -145,7 +145,7 @@ export function WithMenu({ actions, children, keepFocus, hold, plain, native: na
             {a.divider && i > 0 && <ContextMenu.Separator className="menu-sep" />}
             {a.sub ? (
               <ContextMenu.Sub>
-                <ContextMenu.SubTrigger className="menu-item">
+                <ContextMenu.SubTrigger className={`menu-item${a.danger ? " danger" : ""}`}>
                   <Glyph a={a} plain={plain} />
                   {a.label}
                   <CaretRight className="menu-caret" size={11} weight="bold" aria-hidden="true" />
@@ -246,7 +246,7 @@ export function MoreButton({ label, actions, className = "more", icon, hint = "M
             {a.divider && i > 0 && <DropdownMenu.Separator className="menu-sep" />}
             {a.sub ? (
               <DropdownMenu.Sub>
-                <DropdownMenu.SubTrigger className="menu-item">
+                <DropdownMenu.SubTrigger className={`menu-item${a.danger ? " danger" : ""}`}>
                   <Glyph a={a} />
                   {a.label}
                   <CaretRight className="menu-caret" size={11} weight="bold" aria-hidden="true" />

@@ -1570,3 +1570,41 @@ journey("phone: a hold on a table's covered value offers its exercise, and one o
     await until("the held cell is the one shown", async () => (await table.locator("td.covered").count()) === 1 && !(await rows.nth(0).locator("td").nth(1).evaluate((td) => td.classList.contains("covered"))));
   });
 }, "phone");
+
+journey("phone: the bin on a highlight that has a note asks first, and a shake brings both back (D398)", async (page) => {
+  // No toast with Undo follows a change on the iPhone, so what can't be found again asks before it goes.
+  await phoneSource(page, TESTING);
+  const row = page.locator("aside.mynotes button").filter({ hasText: /after one week|Worth keeping/ });
+  const field = page.locator(".popup .field");
+  const scroll = (top: number) => page.evaluate((t) => document.querySelector(".phone-reader .reader-scroll")?.scrollTo({ top: t }), top);
+  const open = async () => {
+    await until("the bars are back at the top of the text", async () => {
+      if (await page.locator(".phone-reader .reader:not(.bars-hidden)").count()) return true;
+      await scroll(200);
+      await Bun.sleep(150);
+      await scroll(0);
+      await Bun.sleep(250);
+      return false;
+    }, 10000);
+    await tap(page, page.locator(".phone-tools > :first-child"));
+    await tap(page, row.first());
+    await field.waitFor();
+  };
+  // A note saved as the popup closes (a tap away): what Remove would take with it.
+  await open();
+  await field.fill("Worth keeping: asked before it goes.");
+  await page.touchscreen.tap(195, 120);
+  await page.locator(".popup").waitFor({ state: "detached" });
+  await open();
+  await tap(page, page.locator(".popup").getByRole("button", { name: "Remove highlight" }));
+  const sure = page.locator(".popup").getByRole("button", { name: "Remove it and its note" });
+  await sure.waitFor();
+  if (!(await field.count())) throw new Error("one tap on the bin removed a highlight that has a note");
+  await tap(page, sure);
+  await page.locator(".popup").waitFor({ state: "detached" });
+  if (await page.locator(".toast").filter({ hasText: "removed" }).count()) throw new Error("a removal that worked raised a toast on the iPhone");
+  await page.keyboard.press("Meta+z");
+  await page.locator(".toast").filter({ hasText: "Undone" }).waitFor();
+  await open();
+  await until("the highlight is back with its note", async () => (await field.inputValue().catch(() => "")) === "Worth keeping: asked before it goes.");
+}, "phone");

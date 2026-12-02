@@ -1,7 +1,7 @@
 import { Plus, X } from "./icons";
 import { useCallback, useEffect, useRef, useState, type Dispatch, type KeyboardEvent as ReactKeyboardEvent, type SetStateAction } from "react";
 import { Grow } from "./Grow";
-import { MoreButton, WithMenu, type MenuAction } from "./Menu";
+import { askFirst, MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { Hint } from "./Hint";
 import { is, label, useKeymap, keepKeysIn } from "./keys";
 import { change } from "./change";
@@ -530,7 +530,7 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
       ...(q.here === "from" ? [{ id: "asked", label: "Show where it was asked", run: () => onJumpHighlight(q.id) }] : []),
       ...(match && !done ? [{ id: "dismiss", label: "Not answered here", run: () => void dismiss(q) }] : []),
       { id: "status", label: done ? "Reopen" : "Mark answered", run: () => void setStatus(q, done ? "open" : "done") },
-      { id: "delete", label: "Delete question", danger: true, divider: true, run: () => void remove(q) },
+      askFirst({ id: "delete", label: "Delete question", danger: true, divider: true, run: () => void remove(q) }, "Delete this question"),
     ];
     return (
       <WithMenu key={q.id} actions={PHONE ? [] : actions}>
