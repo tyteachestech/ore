@@ -7,6 +7,7 @@ import { writeNewCard } from "../src/cards.ts";
 import { addSnippet } from "../src/ingest/index.ts";
 import { recordReview } from "../src/study.ts";
 import { baseline, type Case, kappa, loadCases, loadSets, OUTSIDE, resultPath, runVendor, setId, summarize, table, verdict, wilson } from "../eval/grade.ts";
+import { allCases, inDev, METHODS, setOf, tierOf } from "../eval/race.ts";
 import { disagreements } from "../eval/mine.ts";
 import { tempLibrary } from "./helpers.ts";
 
@@ -56,6 +57,22 @@ describe("grading eval", () => {
     const all = loadSets([join(import.meta.dir, "../eval/grade-cases.json"), ...OUTSIDE]);
     expect(all).toHaveLength(20 + 60 + 83);
     expect(() => loadSets([OUTSIDE[0]!, OUTSIDE[0]!])).toThrow("unique across sets");
+  });
+
+  test("the big set loads: 2,469 answers, ids unique, three tiers, a screening split of 3 in 10 that never moves, every forms recipe one label", () => {
+    const all = allCases();
+    expect(all).toHaveLength(2469);
+    const tiers = (cs: Case[]) => Object.fromEntries(["right", "partial", "wrong"].map((t) => [t, cs.filter((c) => tierOf(c) === t).length]));
+    expect(tiers(all)).toEqual({ right: 899, partial: 674, wrong: 896 });
+    expect([...new Set(all.map(setOf))].sort()).toEqual(["ae", "beetle", "engsaf", "forms", "golden", "mohler", "saf", "safen", "safjob", "saflegal", "seb"]);
+    const dev = all.filter((c) => inDev(c.id));
+    expect(dev).toHaveLength(749);
+    expect(inDev("easy-capital")).toBe(inDev("easy-capital"));
+    // Each recipe of the forms set is one kind of right or one kind of wrong, never both.
+    const forms = all.filter((c) => setOf(c) === "forms");
+    expect(forms).toHaveLength(383);
+    for (const level of new Set(forms.map((c) => c.level))) expect(new Set(forms.filter((c) => c.level === level).map((c) => c.label)).size).toBe(1);
+    expect(METHODS.map((m) => m.name)).toEqual(expect.arrayContaining(["holistic", "checklist", "verdict"]));
   });
 
   test("Cohen's kappa: a grader that says wrong to everything on a mostly-wrong set scores 0, perfect agreement 1", () => {
