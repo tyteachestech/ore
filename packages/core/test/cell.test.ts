@@ -52,6 +52,13 @@ describe("cards from a table's cell (D200)", () => {
     await addCellCard(lib, id, { row: "Top-p", column: "Range", answer: "0.8 to 1" });
   });
 
+  test("rows whose names differ only in symbols are two cells (code review, #672)", async () => {
+    const lib = await tempLibrary();
+    const { item } = await addSnippet(lib, { text: "Languages\n\n| Language | Year |\n|---|---|\n| C | 1972 |\n| C++ | 1985 |" });
+    await addCellCard(lib, item.meta.id, { row: "C", column: "Year", answer: "1972" });
+    await addCellCard(lib, item.meta.id, { row: "C++", column: "Year", answer: "1985" });
+  });
+
   test("a cell makes one exercise, and another once that one is retired", async () => {
     const { lib, id } = await source();
     const c = await addCellCard(lib, id, { row: "Top-k", column: "Range", answer: "20 to 100" });

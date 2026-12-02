@@ -24,7 +24,9 @@ export async function addCellCard(lib: Library, ref: string, f: { row: string; c
     const question = cellQuestion(row, column);
     const state = cardStates(lib);
     // By the cell it names, since its question can be reworded; one made before cells were recorded, by its question.
-    const same = (c: Card) => (c.meta.cell ? bare(c.meta.cell.row) === bare(row) && bare(c.meta.cell.column) === bare(column) : c.question === question);
+    // Names are compared whole (case aside): "C" and "C++" are two rows.
+    const name = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
+    const same = (c: Card) => (c.meta.cell ? name(c.meta.cell.row) === name(row) && name(c.meta.cell.column) === name(column) : c.question === question);
     if (listCards(lib, item.meta.id).some((c) => same(c) && state(c) !== "retired")) throw new Error("that cell already has an exercise");
     return writeNewCard(lib, { kind: "card", item: item.meta.id, skills: item.meta.skills, topics: item.meta.topics.slice(0, 1), content_type: "fact", question, answer, rubric: [], cell: { row, column } });
   });

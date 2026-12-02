@@ -14,7 +14,7 @@ import { Hint } from "./Hint";
 import { inTextField, is, keepKeysIn, label, useKeymap } from "./keys";
 import { MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { change } from "./change";
-import { arrangeFeeds, feedReads, screenFeedsIo, feedGroups, feedIsStale, FEED_VIEWS as VIEWS, markFeedLater, markFeedRead, moveFeed, postDay as when, muteFeedWord, shownPosts, unfollowFeed, type FeedData, type FeedInfo, type FeedPost, type FeedShow as Show, type FeedViewId as View } from "./feed-actions";
+import { arrangeFeeds, emptyRecent, EMPTY_RECENT, feedReads, screenFeedsIo, feedGroups, feedIsStale, FEED_VIEWS as VIEWS, markFeedLater, markFeedRead, moveFeed, postDay as when, muteFeedWord, shownPosts, unfollowFeed, type FeedData, type FeedInfo, type FeedPost, type FeedShow as Show, type FeedViewId as View } from "./feed-actions";
 import { ore, opt, type Skill } from "./ore";
 import { SkillChips, SkillPicker, unfile } from "./Skills";
 import { errorText, load, save, singleFlight, typedLast, useLibraryChanges, type Notify } from "./util";
@@ -209,7 +209,7 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
   /** False when the write failed (and a toast said why), so the field keeps what he typed. */
   const retitle = async (f: FeedInfo, before: string, t: string): Promise<boolean> => {
     if (!t || t === before) return true;
-    const put = (name: string) => setData((d) => d && { feeds: d.feeds.map((x) => (x.url === f.url ? { ...x, title: name } : x)), posts: d.posts.map((p) => (p.feed === f.url ? { ...p, feed_title: name } : p)) });
+    const put = (name: string) => setData((d) => d && { ...d, feeds: d.feeds.map((x) => (x.url === f.url ? { ...x, title: name } : x)), posts: d.posts.map((p) => (p.feed === f.url ? { ...p, feed_title: name } : p)) });
     return change(notify, { message: `Renamed to “${t}”`, kind: "quiet", key: f.url, show: (on) => put(on ? t : before), write: (on) => ore("feed", "set", f.url, opt("name", on ? t : before)) });
   };
 
@@ -486,7 +486,7 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
       <>
         {failing.map(retryLine)}
         {shown.length ? grid(shown.map((p) => row(p, true))) : checking ? <div className="empty-state"><Working label="Checking your feeds…" /></div> : (
-          <div className="empty-state">{show === "unread" && data.posts.length ? <>All read. <button className="link" onClick={() => setShow("all")}>Show all</button> to see them again.</> : data.kept ? "The posts of the last two weeks are in your sources: you kept them." : "No posts in the last two weeks."}</div>
+          <div className="empty-state">{emptyRecent(data, show) === "read" ? <>All read. <button className="link" onClick={() => setShow("all")}>Show all</button> to see them again.</> : EMPTY_RECENT[emptyRecent(data, show) as "kept" | "none"]}</div>
         )}
       </>
     );

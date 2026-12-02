@@ -649,8 +649,7 @@ export function feedView(lib: Library, now = new Date(), withSummary = false): F
   const later = new Map([...laterMarks(lib)].filter(([, m]) => m.on));
   const teach = readTeach(lib).lines;
   const seen = new Set<string>();
-  const saved = new Set<string>();
-  const posts = feeds
+  const all = feeds
     // A muted post is left out, unless he put it on Later himself.
     .flatMap((f) => {
       const posts = cache.feeds[f.url]?.posts ?? [];
@@ -658,9 +657,11 @@ export function feedView(lib: Library, now = new Date(), withSummary = false): F
       return posts.filter((p) => later.has(linkKey(p.url)) || !mutes(f.mute, p.title)).map((p) => ({ ...p, feed_title: f.title, listed: shown.has(p) }));
     })
     // After the feeds' own posts, so a Later post still listed shows as its feed has it now.
-    .concat([...later.values()].flatMap((m) => (m.post ? [{ ...m.post, feed_title: feeds.find((f) => f.url === m.post!.feed)?.title ?? m.post.feed_title, listed: false }] : [])))
+    .concat([...later.values()].flatMap((m) => (m.post ? [{ ...m.post, feed_title: feeds.find((f) => f.url === m.post!.feed)?.title ?? m.post.feed_title, listed: false }] : [])));
+  // The recent posts he kept as sources: they leave the Feed, and an empty Feed says where they went.
+  const saved = new Set(all.filter((p) => p.listed && kept.has(linkKey(p.url))).map((p) => linkKey(p.url)));
+  const posts = all
     // A post with no date counts as new until the feed stops listing it.
-    .filter((p) => (kept.has(linkKey(p.url)) && p.listed && saved.add(linkKey(p.url)), true))
     .filter((p) => !kept.has(linkKey(p.url)) && (later.has(linkKey(p.url)) || p.listed) && !seen.has(linkKey(p.url)) && seen.add(linkKey(p.url)))
     .map(({ summary, listed: _, ...p }): FeedPost => ({ ...p, ...(withSummary && summary ? { summary } : {}), ...(teach[p.url]?.line ? { teach: teach[p.url]!.line } : {}), read: read.has(linkKey(p.url)), ...(previews.has(linkKey(p.url)) ? { preview: previews.get(linkKey(p.url)) } : {}), ...(later.has(linkKey(p.url)) ? { later: true } : {}) }))
     .sort((a, b) => (b.published ?? "").localeCompare(a.published ?? ""));
