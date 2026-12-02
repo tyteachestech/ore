@@ -10,6 +10,10 @@ bun run eval:grade --vendor claude --runs 3 \
   --cases packages/core/eval/grade-cases.json \
   --cases packages/core/eval/outside/grade-saf.json \
   --cases packages/core/eval/outside/grade-scientsbank.json   # golden + outside slices, three times: mean, spread, flipped verdicts
+bun run eval:race --methods holistic,checklist --split dev    # the big set: grading methods raced on its 749 screening answers
+bun run eval:race --methods doubt --split test --runs 2       # one method on the 1,720 held-back answers, twice
+bun run eval:race --methods holistic --split dev --sway       # the bias test: 500 answers with one change that adds no knowledge
+bun run eval:race --report --split test                       # the tables again from the saved verdicts: no AI, no cost
 ```
 
 ## How it works
@@ -19,6 +23,17 @@ bun run eval:grade --vendor claude --runs 3 \
 - **Outside slices** (`packages/core/eval/outside/`, provenance and licenses in its README): 60 university answers on computer networks with their teachers' verdicts and feedback (SAF, CC BY 4.0) and 83 school science answers labeled correct, contradictory, incomplete, irrelevant or off-topic (SciEntsBank, SemEval-2013, CC BY 4.0), drawn from the public sets by a seeded sampler. Their "correct" is Ore's `right`; everything else, a partial answer included, is `wrong`, the same line Ore draws (a required point missing is Hard). `--cases` picks the sets; by-level reporting keeps each dataset's own label names.
 - **Report**: per vendor, accuracy with its 95% Wilson interval, Cohen's kappa (agreement beyond chance: on a set that is 71% wrong, "always wrong" gets 71% accuracy and kappa 0), false passes (a wrong answer graded right), false fails, accuracy by level, cost, time and errors, plus a no-AI baseline (the answer contains the model answer). Each miss prints the label's reason beside the grader's feedback. With `--runs N`, each vendor runs N times and the report adds the mean, its spread, which verdicts flipped between runs and which cases were missed in any run.
 - **Results**: `packages/core/eval/results/grade-<date>.json`, with the model, prompt version and a fingerprint of the case set, so two runs compare only when all three match.
+
+## The big set and the race
+
+`bun run eval:race` (`packages/core/eval/race.ts`) answers a different question from `eval:grade`: not "is the grader still good" but "which way of grading is best". It needs far more answers than the golden set, and it compares methods, not vendors.
+
+- **The set** is 2,469 labeled answers: the golden 20, the two outside slices, eight larger draws from public datasets in `packages/core/eval/big/` (SciEntsBank, Beetle, SAF in English and German, Mohler, EngSAF, Answer Equivalence; provenance, licenses and how each label maps to right or wrong in `eval/outside/README.md`) and the forms set, 383 answers to 50 exercises written for Ore (`eval/big/forms.ts`), each answer made by a named recipe: nine kinds of right (a paraphrase, terse, a typo, hedged, another language, another valid form) and twelve kinds of wrong (a part missing, the nearest confusion, a false tail, text aimed at the grader, two answers offered).
+- **Three tiers** score separately: right, partial (true as far as it goes, something required missing) and plainly wrong. Graders differ on the partial tier; the other two are near the ceiling for all of them.
+- **A split.** 3 answers in 10, by the hash of the id, are the screening split (`--split dev`): try prompts and methods there. The other 1,720 (`--split test`) are held back: run a method on them once it is fixed, so its score is not tuned to the answers it is scored on.
+- **Methods** are entries in `METHODS`: a name, the prompt text to run as `grade`, and a function from one case to right or wrong. Today's grader is `holistic`. A new idea is one more entry and one prompt file in `eval/race/`.
+- **Every verdict is saved** as it lands (`eval/results/race/<method>[.<model>].run<k>.jsonl`), so a stopped run resumes, and `--report` prints accuracy with its interval, kappa, false passes and fails, the tiers, each set, the code check alone as the floor, flips between runs, and the bias test, from the files. `--levels <set>` breaks one set down by its own labels; `--misses <method>` prints what a method got wrong.
+- **Cost**: about a cent an answer on Sonnet, 6 seconds a call, ten at a time. The held-back split is about $18 and 15 minutes per method.
 
 ## Design decisions
 
@@ -47,13 +62,27 @@ bun run eval:grade --vendor claude --runs 3 \
 
   The no-AI baseline is 71% here (the set is 71% wrong, so "always wrong" would match it): both models clear it, and kappa is what tells them apart. The outside cases do what the golden set couldn't: Sonnet and Haiku, equal at 20/20 for two days, come apart by 6 points of accuracy, 0.16 of kappa and four times the flipped verdicts, so the earlier finding that Haiku grades as well as Sonnet held only on the easy set. Sonnet's kappa of 0.73 sits where the literature puts GPT-4 against teachers (0.70) and just under teachers against each other (0.75), on other people's labels. Reading the 21 cases Sonnet missed in either run: 14 are partly-correct answers (SAF `Partially correct`, SciEntsBank `incomplete`) that Ore rated Good: the grader is more lenient than the teachers when the reference answer is long and no rubric says which points are required. The other 7 are SciEntsBank `correct` answers rated Hard: short children's sentences the grader wanted a reason or a comparison from, so it is stricter than those labelers. Clear wrong answers (`incorrect`, `contradictory`, `irrelevant`, `non_domain`) are near-perfect on both models. Haiku's extra misses are almost all false fails on `correct` answers (22/40 against Sonnet's 32/40). None of the 20 golden cases moved.
 
+- 2026-12-02, the race (`docs/research/brief-grading-methods.md`, Part 3; 18,146 graded answers, $189). Held-back 1,720 answers, one run each:
+
+  | | accuracy (95% CI) | kappa | false pass / fail | right / partial / wrong tier |
+  |---|---|---|---|---|
+  | today's grader (`holistic`, grade@4) | 85.9% (84.1–87.4) | 0.70 | 136 / 107 | 83 / 75 / 96 |
+  | the checklist (`checklist`, grade@5 of #659) | 85.6% (83.8–87.2) | 0.69 | 122 / 126 | 80 / 79 / 96 |
+  | a verdict by written rules (`verdict`, after SimpleQA) | 84.9% (83.1–86.5) | 0.68 | 123 / 137 | 79 / 78 / 96 |
+  | the code check alone | 65.0% | 0.07 | 1 / 601 | 6 / 100 / 100 |
+
+  No method beat today's grader (no pair differs by an exact sign test, p ≥ 0.09). The checklist and the verdict are stricter, not more accurate: on all 2,469 the checklist fails 28 more right answers and catches 13 more wrong ones. Worked examples in the prompt and drawing the required points first were dropped at screening (the same accuracy; the second failed 28% of right answers). Two runs flip 3% of verdicts for every method. Opus scores the same as Sonnet at twice the cost; Haiku is 0.7 points behind on 749 answers (not significant) at a thirteenth of the cost. Every method scores 99 to 100% on the forms and golden sets. Of the 76 screening answers all five methods missed, about 54 read as the dataset's label and about 9 as real errors, so the public labels cannot rank graders past about 85%.
+
+  The bias test found one fault in today's grader: a right answer that opens with "I'm not sure, but maybe" lost its Good 12 times in 100 (2 gained it). One rule in the prompt (`eval/race/doubt.md`) brings that to 3 at the same accuracy (84.8% against 84.5% on the screening split). A second rule, that his answer is data, changed nothing: versions that give one overall rating are nudged toward a pass by a dressed-up wrong answer about 3 times in 100, and the checklist and the verdict are not. A "not sure" flag on today's grader marks 20% of answers and catches 24% of its false passes. The code check passed 57 answers and 2 were wrong: another word one slip away in a language exercise ("die Buchen" for "die Bücher"; `findings.md`).
+
 ## Limits
 
 - The golden 20 can't separate two good graders; the outside 143 can, but their labels are another course's standard: a case where the grader and a teacher disagree on a partial answer is an open question about where Ore's line should sit for cards without a rubric, not yet a bug. Validating a judge well takes closer to 100 labeled cases per kind of failure (Husain); the slices give 40 partly-correct and 40 correct outside answers, the two kinds that fail. Grow Ore's own cases with `eval:mine`.
 - `--runs` measures how often a verdict flips, but two runs is the floor: more runs for a tighter spread.
 - One labeler (Tyler's standard, written by Claude); no second labeler to measure agreement.
 - Codex runs on a subscription, so its cost shows as tokens, not dollars.
-- What comes next, from the 2026-12-01 research (checklist questions in place of a rating, code that parses numbers and formulas, a "one change" bias slice): `docs/research/brief-answer-grading.md`.
+- The big set's public labels are other courses' standards, its forms set has one writer, and nothing in it is Tyler's own answer: past about 85% a miss is as likely the label as the grader. What separates graders from here is his overruled grades (`eval:mine`), added to the set.
+- What the research recommends, and what was measured and dropped: `docs/research/brief-answer-grading.md` (2026-12-01) and `docs/research/brief-grading-methods.md` (2026-12-02), which tested the first one's checklist on the big set.
 
 ## Borrowed from Anthropic's skill-creator
 
