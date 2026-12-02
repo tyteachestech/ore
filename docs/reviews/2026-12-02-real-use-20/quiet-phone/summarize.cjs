@@ -1,0 +1,10 @@
+const fs=require('node:fs'); const out=__dirname;
+const a=JSON.parse(fs.readFileSync(out+'/d5-audit.json','utf8'));
+const rows=Object.entries(a).filter(([k])=>k.includes('/reviews/')).flatMap(([,s])=>s.trim().split('\n').map(JSON.parse));
+const undone=new Set(rows.filter(r=>r.undo).map(r=>r.undo));const live=rows.filter(r=>r.rating&&!undone.has(r.ts));
+const sessions=Object.entries(a).filter(([k])=>k.includes('/sessions/')).flatMap(([,s])=>s.trim().split('\n').map(JSON.parse));
+const days=Array.from({length:5},(_,i)=>{const date=`2026-12-0${i+2}`,r=live.filter(r=>r.ts.startsWith(date)),ends=sessions.filter(s=>s.type==='end'&&s.ts.startsWith(date)&&s.reviews>0);return {day:i+1,date,ratings:r.map(r=>({id:r.card,ts:r.ts,rating:r.rating,elapsed_ms:r.elapsed_ms,due:r.state_after.due})),active_ms:r.reduce((n,r)=>n+Math.min(180000,r.elapsed_ms||0),0),receipts:ends.map(s=>({reviews:s.reviews,kept:s.kept,rescued:s.rescued,cut:s.cut})),expected_ring:'Under a minute today'}});
+fs.writeFileSync(out+'/reconciliation.json',JSON.stringify({effectiveRatings:live.length,undoRecords:rows.filter(r=>r.undo).length,days},null,2));
+const timings=fs.readFileSync(out+'/timings.jsonl','utf8').trim().split('\n').map(JSON.parse);
+fs.writeFileSync(out+'/felt-slow.md','# Measured action intervals\n\nThese use Node performance.now around Playwright actions. They include automation and animation waits, not just app processing. Navigation measurements stop at load, not necessarily usable content. The live-feed interval deliberately includes a 1,000 ms observation pause. Later includes a 100 ms observation pause. They are not evidence of an unresponsive press.\n\n| Day | Action | ms |\n|---|---|---:|\n'+timings.sort((a,b)=>b.ms-a.ms).map(x=>`| ${x.day} | ${x.label} | ${x.ms} |`).join('\n')+'\n');
+console.log(days.map(x=>({day:x.day,active_ms:x.active_ms,receipt:x.receipts[0]})));
