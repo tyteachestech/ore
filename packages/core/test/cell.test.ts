@@ -44,7 +44,7 @@ describe("cards from a table's cell (D200)", () => {
   test("a cell's exercise reworded is still that cell's: the cell makes no second one (real-use round 18)", async () => {
     const { lib, id } = await source();
     const c = await addCellCard(lib, id, { row: "Top-k", column: "Range", answer: "20 to 100" });
-    expect(findCard(lib, c.meta.id).meta.cell).toEqual({ row: "Top-k", column: "Range" });
+    expect(findCard(lib, c.meta.id).meta.cell).toEqual({ row: "Top-k", column: "Range", value: "20 to 100" });
     writeCardContent(findCard(lib, c.meta.id), { question: "How many candidates does Top-k usually keep?", answer: "20 to 100", rubric: [] });
     await expect(addCellCard(lib, id, { row: "Top-k", column: "Range", answer: "20 to 100" })).rejects.toThrow("already has an exercise");
     // The cell as the reader shows it (bold, spacing) is the same cell.
@@ -57,6 +57,19 @@ describe("cards from a table's cell (D200)", () => {
     const { item } = await addSnippet(lib, { text: "Languages\n\n| Language | Year |\n|---|---|\n| C | 1972 |\n| C++ | 1985 |" });
     await addCellCard(lib, item.meta.id, { row: "C", column: "Year", answer: "1972" });
     await addCellCard(lib, item.meta.id, { row: "C++", column: "Year", answer: "1985" });
+  });
+
+  test("two tables that share a row and a column name are two cells: each makes its own exercise (real-use round 20)", async () => {
+    const lib = await tempLibrary();
+    const { item } = await addSnippet(lib, { text: "Explaining\n\n| Stage | Evidence |\n|---|---|\n| Recall | Unaided explanation 3 |\n\nDemonstrations\n\n| Stage | Evidence |\n|---|---|\n| Recall | Independent demonstration |" });
+    await addCellCard(lib, item.meta.id, { row: "Recall", column: "Evidence", answer: "Unaided explanation 3" });
+    const second = await addCellCard(lib, item.meta.id, { row: "Recall", column: "Evidence", answer: "Independent demonstration" });
+    expect(second.answer).toBe("Independent demonstration");
+    await expect(addCellCard(lib, item.meta.id, { row: "Recall", column: "Evidence", answer: "Independent demonstration" })).rejects.toThrow("already has an exercise");
+    // Values that differ only in symbols are two cells too (code review, #675).
+    const marks = (await addSnippet(lib, { text: "One\n\n| Stage | Done |\n|---|---|\n| Recall | ✓ |\n\nTwo\n\n| Stage | Done |\n|---|---|\n| Recall | ✗ |" })).item.meta.id;
+    await addCellCard(lib, marks, { row: "Recall", column: "Done", answer: "✓" });
+    await addCellCard(lib, marks, { row: "Recall", column: "Done", answer: "✗" });
   });
 
   test("a cell makes one exercise, and another once that one is retired", async () => {

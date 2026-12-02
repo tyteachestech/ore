@@ -533,7 +533,7 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
       askFirst({ id: "delete", label: "Delete question", danger: true, divider: true, run: () => void remove(q) }, "Delete this question"),
     ];
     return (
-      <WithMenu key={q.id} actions={PHONE ? [] : actions}>
+      <WithMenu key={q.id} actions={actions} hold>
       <div className={`qp-q${open === q.id ? " open" : ""}${done ? " done" : ""}`}>
         <div className="qp-line">
           <button className="qp-row" data-q={q.id} aria-expanded={open === q.id} onClick={() => setOpen(open === q.id ? null : q.id)} disabled={done}>
@@ -543,7 +543,7 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
           {!PHONE && <MoreButton label="Question actions" actions={actions} />}
         </div>
         {PHONE && (
-          // The phone has no ⋯ or right-click menu here, so its actions stay as links under the question.
+          // No ⋯ on the phone: the actions he needs most stay as links under the question, and a hold has them all (real-use round 20).
           <div className="qp-sub">
             {match?.quote && (
               <button className="qp-link" onClick={() => onJumpQuote({ quote: match.quote!, start: match.start })}>

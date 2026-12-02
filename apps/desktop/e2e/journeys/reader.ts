@@ -435,9 +435,13 @@ journey("tables: a heading's button covers its column, a click or Enter shows a 
     await page.keyboard.press("Escape");
     // A cell he has not covered offers the exercise too, with no words selected (real-use round 3: he had to
     // find out that covering the column comes first).
+    // A slow save says it is working (real-use round 20: nothing showed for two seconds).
     const open = table.locator("tbody tr").first().locator("td").nth(1);
+    await page.evaluate(() => ((window as unknown as { __ORE_SLOW?: object }).__ORE_SLOW = { card: 2000 }));
     await open.click({ button: "right" });
     await page.getByRole("menuitem", { name: "Make an exercise of this cell" }).click();
+    await page.locator(".toast", { hasText: "Making the exercise…" }).waitFor({ timeout: 1500 });
+    await page.evaluate(() => delete (window as unknown as { __ORE_SLOW?: object }).__ORE_SLOW);
     await page.locator(".toast", { hasText: "Exercise made" }).waitFor();
     await until("the open cell's exercise asks it", async () => (await cards()).some((c) => c.question === "Temperature · What it changes?"));
     await page.locator(".toast", { hasText: "Exercise made" }).getByRole("button", { name: "Undo" }).click();
@@ -1375,5 +1379,33 @@ journey("reader: an open source whose doc.md is broken outside Ore says so, keep
     await page.locator(".doc-head").filter({ hasText: `${title} mended` }).waitFor();
   } finally {
     writeFileSync(doc, good);
+  }
+});
+
+journey("the app reopens in the source whose note he was writing, and on Home once he has left it (real-use round 19)", async (page) => {
+  // A relaunch mid-note opened Home: his words were saved, but he had to find the source again to go on (D58 amended, Tyler 2026-12-01).
+  const id = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === AGENTS)!.id;
+  const note = async () => ((await ore("notes", id)) as { text?: string }).text ?? "";
+  const was = await note();
+  try {
+    await openSource(page, AGENTS);
+    await page.locator(".mynotes .note-editor .ProseMirror").first().click();
+    await page.keyboard.type("Back where I was. ");
+    await until("the note is saved", async () => (await note()).includes("Back where I was."));
+    await page.reload();
+    await page.locator(".doc-head").filter({ hasText: AGENTS }).waitFor();
+    await page.locator(".mynotes .note-editor").getByText("Back where I was.").first().waitFor();
+    // A source he only read, or one he left, is not reopened: the app opens on Home.
+    await page.keyboard.press("Escape");
+    await page.locator(".doc-head").waitFor({ state: "detached" });
+    await page.reload();
+    await page.locator(".home-today").waitFor();
+    if (await page.locator(".doc-head").count()) throw new Error("the app reopened a source he had left");
+    await openSource(page, AGENTS);
+    await page.reload();
+    await page.locator(".home-today").waitFor();
+    if (await page.locator(".doc-head").count()) throw new Error("the app reopened a source he was only reading");
+  } finally {
+    await ore("notes", id, `--set=${was}`);
   }
 });

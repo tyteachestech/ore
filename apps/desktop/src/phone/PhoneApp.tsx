@@ -535,6 +535,13 @@ export function PhoneApp() {
   const [skillNote, setSkillNote] = useState(!!start.skillNote);
   const [error, setError] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(start.openId);
+  // A source that closes with focus inside it (Archive from its own menu, real-use round 20) hands focus to the menu
+  // button, not to nothing, where VoiceOver and a keyboard have no place to go on from (F399, F1195).
+  const hadOpen = useRef(openId);
+  useLayoutEffect(() => {
+    if (hadOpen.current && !openId && !document.querySelector(".phone-full") && (!document.activeElement || document.activeElement === document.body)) document.querySelector<HTMLElement>(".phone-bar [aria-label='Open menu']")?.focus({ preventScroll: true });
+    hadOpen.current = openId;
+  }, [openId]);
   /** The source open now, for a callback made while another was (Finish's moment). */
   const openNow = useRef(openId);
   openNow.current = openId;

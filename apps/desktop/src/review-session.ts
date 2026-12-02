@@ -405,6 +405,15 @@ export class ReviewSession<S> {
     this.setQueue(q && (q.every((e) => due.has(e.id)) ? q : q.filter((e, i) => due.has(e.id) || (i === 0 && started))));
   }
 
+  /** Leaves the exercise on screen with no rating: it was rated elsewhere after he started on it, and a second
+   *  rating would be a second review. Not while a write is out (its answer works out the next queue from this
+   *  one), and only while that exercise is still the one in front. */
+  passBy(id: string): boolean {
+    if (this.busy || this.queue?.[0]?.id !== id) return false;
+    this.setQueue(this.queue.slice(1));
+    return true;
+  }
+
   // The exercise on screen: its card and its clock.
 
   load = (id: string) => this.run<CardFull>("card", "show", id, "--review");

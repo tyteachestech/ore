@@ -1053,7 +1053,8 @@ journey("phone: a toast never covers No idea or Check on the next exercise (real
   // Redo is the three-finger swipe right: no toast on the iPhone has a button for it (D398).
   await page.keyboard.press("Meta+Shift+z");
   await until("the next exercise again", async () => (await q.innerText()) !== first);
-  await page.locator(".toast").first().waitFor();
+  // Done again, it is as quiet as it was the first time (real-use round 20); the Undo's own toast may still be up.
+  if (await page.locator(".toast").filter({ hasText: /^Rating/ }).count()) throw new Error("a redo raised a toast on the iPhone");
   const hit = await page.evaluate(() => {
     const out: string[] = [];
     for (const b of document.querySelectorAll<HTMLElement>(".phone-full .review-card .review-foot button, .phone-full #review-check, .phone-full #review-sure button")) {

@@ -154,7 +154,8 @@ export function useToast() {
     [show, commit],
   );
   const undone = useCallback((step: Step) => again({ message: `Undone: ${step.message}`, kind: "info", offer: step.redo && !PHONE ? "redo" : undefined, step }, step), [again]);
-  const redone = useCallback((step: Step) => again({ message: step.message, kind: "info", offer: PHONE ? undefined : "undo", step }, step), [again]);
+  // On the iPhone a change done again is as quiet as it was the first time (D398, real-use round 20): heard, not shown.
+  const redone = useCallback((step: Step) => (PHONE ? (commit(list.current.filter((x) => x.step !== step)), setSaid((was) => (was === step.message ? `${step.message}\u00a0` : step.message))) : again({ message: step.message, kind: "info", offer: "undo", step }, step)), [again, commit]);
   failed.current = (step, e, what) => again({ message: `Couldn’t ${what} “${step.message}”: ${errorText(e)}`, kind: "error" }, step);
   // A change asked for just now may still be writing, its step not yet on the history: ⌘Z (the shake, the swipe)
   // waits for the calls out, then takes back the newest step, which is then that change.
