@@ -1,0 +1,53 @@
+{
+  "day": 1,
+  "reviews": [
+    {
+      "ts": "2026-12-03T16:00:13.568Z",
+      "card": "01M8TCEFQXK82RDV8X4RRWJZX5",
+      "session": "01M8YA4MVH4VTQYF7FVCNFA1FA",
+      "rating": 1,
+      "elapsed_ms": 12075,
+      "due": "2026-12-04T16:00:13.568Z"
+    }
+  ],
+  "sessions": [
+    {
+      "type": "start",
+      "id": "01M8YA4MVH4VTQYF7FVCNFA1FA",
+      "ts": "2026-12-03T16:00:00.881Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8YA4MVH4VTQYF7FVCNFA1FA",
+      "ts": "2026-12-03T16:00:14.017Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    }
+  ],
+  "chats": [
+    {
+      "file": "mx7qrfli-1.json",
+      "id": "mx7qrfli-1",
+      "title": "Delayed recall and rereading",
+      "turns": [
+        {
+          "id": "mx7qrfli-1",
+          "message": "The paragraph says repeated effort beats one big push. Explain why recalling an idea after a delay differs from rereading it. Keep this short.",
+          "reply": "The paragraph treats recall as a measure of progress [1] and leaves the reason unstated. Recalling an idea after a delay practices pulling it from memory, makin"
+        },
+        {
+          "id": "mx7qrz8r-4",
+          "message": "Does reconstructing the idea expose gaps that rereading hides? Explain in two sentences.",
+          "reply": "Yes—the passage suggests explaining the idea without notes as a test [1], though it leaves the reason unstated. Rereading puts the steps and connections in fron"
+        },
+        {
+          "id": "mx7qst0v-7",
+          "message": "What should I do after a wrong recall, before trying tomorrow?",
+          "reply": "The article leaves out what to do after a miss. Check the correct answer now and spot exactly what you missed or mixed up. Close your notes and say the correcte"
+        }
+      ]
+    }
+  ]
+}
