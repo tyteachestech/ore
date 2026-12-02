@@ -1614,6 +1614,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     // A long text is drawn in slices, and can be ready a second after it opened: a click into the note meanwhile keeps
     // the keys there, or what he types next lands in the source (CI, F396).
     if (clicked.current && document.activeElement && document.activeElement !== document.body) return;
+    // Nor when the keys went to the tutor beside it, as they do by keyboard from a passage it cited (F-new-cite-esc).
+    if (document.activeElement?.closest(".tutor")) return;
     // A box open over the source (⌘N pressed again while what he just added opens) keeps the keys; the
     // source takes them when the box goes and leaves them nowhere.
     const text = scrollRef.current;
@@ -3134,11 +3136,12 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         }
         return;
       }
-      // Not an Esc a layer over the source already took (the tutor's list of passages, a menu): it closes only that
-      // layer, as the tutor's own Esc does (F-new-cite-esc).
-      if (plain && e.key === "Escape" && !escTaken(e)) {
+      if (plain && e.key === "Escape") {
         e.preventDefault();
         if (inField || inSide) scrollRef.current?.focus({ preventScroll: true });
+        // An Esc a layer over the source already took (the tutor's list of passages, a menu) closes only that
+        // layer, as the tutor's own Esc does (F-new-cite-esc).
+        else if (escTaken(e)) return;
         // The find bar is the top layer even when focus has left its field: Esc closes it, not the source.
         else if (find.open) closeFind();
         else p.onBack();

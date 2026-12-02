@@ -300,6 +300,11 @@ journey("tutor citation: a pill for two passages opens its list on a press, by k
     const active = () => page.evaluate(() => [...(CSS.highlights.get("hl-active") ?? [])].map((r) => r.toString()).join("|"));
     await until("the second passage is marked", async () => (await active()) === quote2);
     await until("the list is put away", async () => (await rows.count()) === 0);
+    // Back on the pill by keyboard, the keys stay there once the source's text is drawn (on CI's WebKit it took them).
+    await pill.focus();
+    await until("the source's text is drawn", () => page.locator(".reader-scroll[data-whole]").isVisible());
+    await page.waitForTimeout(300);
+    if (!(await pill.evaluate((e) => e === document.activeElement))) throw new Error("the source took the keys from the pill as its text was drawn");
     // Esc puts the list away and the keys are back on the pill.
     await pill.focus();
     await page.keyboard.press("Enter");
