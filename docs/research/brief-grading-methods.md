@@ -270,7 +270,7 @@ The code check alone said yes to 57 of the 2,469 answers, and 2 of those were wr
 
 ### The pick
 
-**Keep today's grader, and add the doubt rule to its prompt.**
+**Keep today's grader, and add the doubt rule to its prompt.** (Tyler picked this on 2026-12-02: D400, shipped as `grade@5`. Elsewhere in this brief `grade@5` names the checklist of #659, which was not built.)
 
 1. **Nothing beat it.** Five other methods taken from the proven graders and the research, a stronger model and three ways of combining graders were tried on 2,469 answers. On the held-back 1,720 today's grader scored 85.9%, the checklist 85.6% and the verdict 84.9%, and no gap is distinguishable from chance.
 2. **Where the others differ, they are stricter, and the strictness costs more than it catches.** The checklist fails about two more right answers for each extra wrong answer it catches. In the blind reading, the answers the stricter grader failed were right or arguable, never plainly wrong.
@@ -298,7 +298,7 @@ The code check alone said yes to 57 of the 2,469 answers, and 2 of those were wr
 - **The labels are other courses' standards.** By my reading about 7 in 10 of the shared misses are the label, so the last 15 points cannot rank graders. No second person labeled anything here.
 - **Both readings of misses are mine**, a model of the same family as the graders. The 40-answer one was blind; the 76-answer one was not.
 - **The forms set has one writer and one labeler** (written for Ore by Claude). Its answers are cleaner than a real learner's, every method scores 99% on it, and a set a model wrote may be easier for a model to grade.
-- **One run of each finalist on the held-back answers.** Steadiness, the bias test, the other models, the flag and the added rules were measured on the 749 screening answers. The doubt rule has not been run on the held-back answers (`bun run eval:race --methods doubt --split test`, about $18, 15 minutes).
+- **One run of each finalist on the held-back answers.** Steadiness, the bias test, the other models, the flag and the second added rule were measured on the 749 screening answers. The doubt rule was run on the held-back answers after the pick (2026-12-02, $18): 86.2% against today's grader's 85.9%, false passes 149 against 136 and false fails 89 against 107; its held-back bias test moved a right answer said with doubt 6 times in 100 against 14, and a dressed-up wrong answer 6 against 3 (5 to right against 3), both inside the noise at 100 copies.
 - **One vendor.** Every grader here is Claude; Codex was not raced (no Codex sign-in in the cloud run).
 - **Thin spots in the set**: little mathematics and code, few answers longer than a paragraph, German as the only other language in the public sets, and nothing of Tyler's own.
 - **Costs are what the CLI reports**; waits were measured with twenty calls running at once.
