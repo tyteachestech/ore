@@ -2464,6 +2464,9 @@ button.home-plan:hover { color: var(--text); }
 .review-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 20px; margin-bottom: 12px; }
 .review-new { font-size: 11px; font-weight: 700; padding: 0 7px; border-radius: 10px; color: #0f2a19; background: var(--c-yellow); }
 .review-new.again { background: var(--c-orange); color: #2a1a0b; }
+.review-elsewhere { margin: 8px 0 0; color: var(--muted); font-size: 13px; line-height: 1.4; }
+.review-elsewhere .link { color: var(--text); text-decoration: underline; text-underline-offset: 2px; }
+.phone .review-elsewhere .link { min-height: 44px; }
 .review-q { font-family: var(--round); margin: 0; font-size: 24px; line-height: 1.35; font-weight: 650; user-select: text; -webkit-user-select: text; overflow-wrap: anywhere; }
 .review-card .quiz-answer { min-height: 160px; }
 .quiz-label.ask { color: var(--c-orange); animation: nudge var(--t-4) ease-out; }

@@ -1377,3 +1377,25 @@ journey("reader: an open source whose doc.md is broken outside Ore says so, keep
     writeFileSync(doc, good);
   }
 });
+
+journey("the app reopens in the source whose note he was writing, and on Home once he has left it (real-use round 19)", async (page) => {
+  // A relaunch mid-note opened Home: his words were saved, but he had to find the source again to go on (D58 amended, Tyler 2026-12-01).
+  await openSource(page, AGENTS);
+  const pm = page.locator(".mynotes .note-editor .ProseMirror").first();
+  await pm.click();
+  await page.keyboard.type("Back where I was. ");
+  await Bun.sleep(900); // the note saves as he pauses
+  await page.reload();
+  await page.locator(".doc-head").filter({ hasText: AGENTS }).waitFor();
+  await page.locator(".mynotes .note-editor").getByText("Back where I was.").first().waitFor();
+  // A source he only read, or one he left, is not reopened: the app opens on Home.
+  await page.keyboard.press("Escape");
+  await page.locator(".doc-head").waitFor({ state: "detached" });
+  await page.reload();
+  await page.locator(".home-today").waitFor();
+  if (await page.locator(".doc-head").count()) throw new Error("the app reopened a source he had left");
+  await openSource(page, AGENTS);
+  await page.reload();
+  await page.locator(".home-today").waitFor();
+  if (await page.locator(".doc-head").count()) throw new Error("the app reopened a source he was only reading");
+});

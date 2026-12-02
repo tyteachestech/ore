@@ -242,7 +242,10 @@ export function App() {
   }, []);
   /** The selected row shows only once the arrow keys are used, as in Linear; the pointer hides it again. */
   const [keyed, setKeyed] = useState(false);
-  const [openId, setOpenId] = useState<string | null>(null);
+  /** The app opens on Home (D58), or in the source whose note he was writing when it closed (Tyler 2026-12-01,
+   *  D399): `ore.writing` is the open source once his caret has been in its note, until he leaves it. */
+  const [openId, setOpenId] = useState<string | null>(() => load("ore.writing") || null);
+  const reopened = useRef(openId);
   /** With no source or skill page open: Home (D58, where the app opens) or the sources list. */
   const [place, setPlace] = useState<Place>("home");
   /** Review mode (D59) over the window, for these skills (null: all). */
@@ -878,6 +881,18 @@ export function App() {
       notify(errorText(e), "error");
     }
   }, [openSource, notify]);
+  useEffect(() => {
+    if ((load("ore.writing") || null) !== openId && load("ore.writing")) save("ore.writing", "");
+    const writing = (e: FocusEvent) => openId && !previews.current.has(openId) && (e.target as Element | null)?.closest?.(".mynotes .note-editor") && save("ore.writing", openId);
+    addEventListener("focusin", writing);
+    return () => removeEventListener("focusin", writing);
+  }, [openId]);
+  // The source it reopened in is gone (archived or deleted elsewhere since): Home.
+  useEffect(() => {
+    if (!items || !reopened.current) return;
+    if (openId === reopened.current && !items.some((i) => i.id === openId)) setOpenId(null);
+    reopened.current = null;
+  }, [items, openId]);
   const lastOpen = useRef<string | null>(null);
   useEffect(() => {
     const left = lastOpen.current;

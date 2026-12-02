@@ -149,6 +149,9 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   // Said only once the save has taken a moment, so a quick end never flashes it.
   const finishing = useLate(s.finishing, 600);
   const [card, setCard] = useState<CardFull | null>(null);
+  /** The exercise on screen was rated elsewhere after he started on it (another window, the other device): it stays,
+   *  with a line that says so and a way on that records nothing (Tyler 2026-12-01, real-use round 19). */
+  const [elsewhere, setElsewhere] = useState<{ id: string; due: ReadonlySet<string> } | null>(null);
   const [phase, setPhase] = useState<Phase>("answer");
   const [answer, setAnswer] = useState("");
   const [conf, setConf] = useState<number | undefined>();
@@ -268,6 +271,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
         const on = now.current;
         const started = on.phase !== "answer" || !!on.answer.trim();
         s.stillDue(due, outside, started);
+        if (outside && started && on.card && !due.has(on.card.id)) setElsewhere({ id: on.card.id, due });
         if (outside && !started && on.card && due.has(on.card.id)) {
           const id = on.card.id;
           s.load(id).then((c) => now.current.card?.id === id && now.current.phase === "answer" && !now.current.answer.trim() && setCard(c), () => {});
@@ -1104,6 +1108,12 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
               <EditCard draft={draft} setDraft={setDraft} points={card.kind === "prompt"} ok={draftOk} busy={busy} onSave={() => void saveEdit()} onCancel={cancelEdit} />
             ) : (
               <div className="review-q" role="heading" aria-level={1}><ExerciseText text={card.question} dir={card.source_dir} /></div>
+            )}
+            {elsewhere?.id === card.id && phase !== "edit" && (
+              <p className="review-elsewhere" role="status">
+                {PHONE ? "Already reviewed on your Mac." : "Already reviewed in another window."}{" "}
+                <button className="link" onClick={() => (s.stillDue(elsewhere.due, false, false), setElsewhere(null))}>Move on</button>
+              </p>
             )}
             {card.figure && card.figure_file && phase !== "edit" && <Occluded file={card.figure_file} box={card.figure.box} shown={phase === "checked"} />}
 
