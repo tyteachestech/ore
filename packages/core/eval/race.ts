@@ -202,13 +202,15 @@ function report(cases: Case[], opts: { levels?: string; misses?: string } = {}) 
   for (const [name, runs] of byMethod) {
     const first = runs[0]!;
     scored.push(scoreOf(`${name}${runs.length > 1 ? " (run 1)" : ""}`, cases, (c) => first.get(c.id)?.got, first));
-    if (first.values().next().value?.detail?.match(/^(right|partial|wrong|blank)/)) {
-      // Code holds the verdict to its own findings: "right" with a false claim or something missing named is not passed.
-      scored.push(scoreOf(`${name}, strict`, cases, (c) => { const l = first.get(c.id); return l?.got && (l.detail === "right" ? "right" : "wrong"); }, first));
+    const lines = [...first.values()];
+    // Code holds the verdict to its own findings: "right" with a false claim or something missing named is not passed.
+    if (lines.some((l) => /^(right|partial|wrong|blank)/.test(l.detail ?? ""))) scored.push(scoreOf(`${name}, strict`, cases, (c) => { const l = first.get(c.id); return l?.got && (l.detail === "right" ? "right" : "wrong"); }, first));
+    if (lines.some((l) => l.sure !== undefined)) {
       const unsure = cases.filter((c) => first.get(c.id)?.sure === false);
       const rest = cases.filter((c) => first.get(c.id)?.sure !== false);
       const hit = (cs: Case[]) => pct(cs.filter((c) => first.get(c.id)?.got === c.label).length / (cs.length || 1));
-      notes.push(`${name}: said "not sure" on ${unsure.length} of ${cases.length} (${pct(unsure.length / cases.length)}); right on ${hit(unsure)} of those and ${hit(rest)} of the rest`);
+      const passes = cases.filter((c) => c.label === "wrong" && first.get(c.id)?.got === "right");
+      notes.push(`${name}: said "not sure" on ${unsure.length} of ${cases.length} (${pct(unsure.length / cases.length)}); right on ${hit(unsure)} of those and ${hit(rest)} of the rest; ${passes.filter((c) => first.get(c.id)?.sure === false).length} of its ${passes.length} false passes among them`);
     }
     if (runs.length > 1) {
       const flips = cases.filter((c) => new Set(runs.map((r) => r.get(c.id)?.got)).size > 1);
@@ -225,7 +227,7 @@ function report(cases: Case[], opts: { levels?: string; misses?: string } = {}) 
   const tiers = ["right", "partial", "wrong"], sets = [...new Set(cases.map(setOf))].sort();
   console.log(columns(["method", "accuracy", "95% CI", "kappa", "false pass", "false fail", ...tiers, "cost", "median s", "no verdict"], scored.map((s) => [
     s.name, `${(s.acc * 100).toFixed(1)}%`, `${(s.ci[0] * 100).toFixed(1)}–${(s.ci[1] * 100).toFixed(1)}`, s.kappa.toFixed(3),
-    `${s.fp} (${(s.fp / s.wrongs * 100).toFixed(1)}%)`, `${s.fn} (${(s.fn / s.rights * 100).toFixed(1)}%)`, ...tiers.map((t) => s.tiers[t] ?? "–"), s.cost ? `$${s.cost.toFixed(2)}` : "–", s.ms ? (s.ms / 1000).toFixed(1) : "–", String(s.errors),
+    `${s.fp}${s.wrongs ? ` (${(s.fp / s.wrongs * 100).toFixed(1)}%)` : ""}`, `${s.fn}${s.rights ? ` (${(s.fn / s.rights * 100).toFixed(1)}%)` : ""}`, ...tiers.map((t) => s.tiers[t] ?? "–"), s.cost ? `$${s.cost.toFixed(2)}` : "–", s.ms ? (s.ms / 1000).toFixed(1) : "–", String(s.errors),
   ])));
   console.log(`\nAccuracy by set (${cases.length} cases: ${sets.map((k) => `${k} ${cases.filter((c) => setOf(c) === k).length}`).join(", ")})`);
   console.log(columns(["method", ...sets], scored.map((s) => [s.name, ...sets.map((k) => s.sets[k] ?? "–")])));
