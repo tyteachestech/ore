@@ -34,6 +34,7 @@ Ore's core promise is that whatever someone learns from imports as fully and rob
 - TypeScript strict. Bun runtime, one version everywhere: CI's `bun-version` in `.github/workflows/test.yml` is the Bun on Tyler's Mac (1.4.4, Tyler 2026-11-07, after a download that only broke on his older Bun); bump both together. React for UI. Tauri 2 for the shell. Tiny Swift CLI helpers only where macOS APIs are unavoidable, compiled with `swiftc`.
 - Names (D43, D181): what review brings back is an **exercise** (kinds Fact and Explain) in everything the app shows and in new docs, never a card or flashcard; a highlight marked with the gem (D229) is a Key point. Files, the CLI, key ids and code keep `card`. `apps/desktop/test/names.test.ts` checks the app's strings.
 - Commit task-related work with clear messages; keep unrelated edits out.
+- Review pictures stay out of git (Tyler 2026-12-02: 5,261 of them made the repo 1.1 GB and every CI checkout slow): save a sweep's or review's screenshots to the project's shared files and link them; `.gitignore` refuses `docs/reviews/**/*.png`. A picture a test reads lives beside its test.
 - Shipping (`docs/WORKFLOW.md`): once `/code-review` is clean, `bun run ship --reviewed` merges your PR when CI is green and pulls `~/Developer/ore` on the Mac, which reinstalls the app. `~/Developer/ore` stays on `master`; branches live in worktrees. Git housekeeping is yours, never Tyler's.
 
 ## UI work (apps/desktop, the iPhone screens in apps/desktop/src/phone)
