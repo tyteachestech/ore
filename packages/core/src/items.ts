@@ -248,7 +248,7 @@ export function writeSource(dir: string, source: NonNullable<NewItem["source"]>)
  *  `bun test` it is frozen, so a change in place fails there.
  *  A file parsed within a clock tick of its last write keeps its text too, and is checked against it until it is
  *  older: a coarse clock (FAT's 2 s, a network volume) stamps a quick second edit of the same length in the
- *  same file exactly as the first (F-new-same-stamp-edit). Git trusts its index the same way ("racy git"). A volume
+ *  same file exactly as the first (F1212). Git trusts its index the same way ("racy git"). A volume
  *  whose clock is more than 3 s behind this one's still looks settled at once: not covered. */
 const parsed = new Map<string, { stamp: string; meta: ItemMeta; body: string; text?: string }>();
 const TICK_MS = 3000;

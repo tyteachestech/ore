@@ -16,7 +16,7 @@ test("a source read again is the same parse; a save, a hand edit and a patch tha
   utimesSync(a.docPath, tick, tick);
   expect(findItem(lib, a.meta.id).meta.status).toBe("reading");
   // A hand edit of the same length, at once, in the same file, on a clock too coarse to tell the two writes
-  // apart (FAT's 2 s, a network volume): its time, size and inode are all the same as the parse kept (F-new-same-stamp-edit).
+  // apart (FAT's 2 s, a network volume): its time, size and inode are all the same as the parse kept (F1212).
   writeFileSync(a.docPath, readFileSync(a.docPath, "utf8").replace("title: Spacing", "title: Spacers"));
   utimesSync(a.docPath, tick, tick);
   expect(listItems(lib)[0]!.meta.title).toBe("Spacers");
