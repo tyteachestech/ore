@@ -1,0 +1,205 @@
+{
+  "checked": 15,
+  "errors": [],
+  "byDay": {
+    "2026-12-01": {
+      "ratings": 1,
+      "credit": 11942,
+      "cards": [
+        {
+          "id": "01M8T32XEF0RE9VDSETE6104PX",
+          "rating": 1,
+          "due": "2026-12-02T16:00:19.260Z",
+          "elapsed": 11942
+        }
+      ]
+    },
+    "2026-12-02": {
+      "ratings": 4,
+      "credit": 140611,
+      "cards": [
+        {
+          "id": "01M8S5H1DQZWZF3FBP5RMVKCBR",
+          "rating": 3,
+          "due": "2026-12-04T16:01:54.834Z",
+          "elapsed": 59238
+        },
+        {
+          "id": "01M8S5M3CBEK2X58PX9HX25XQD",
+          "rating": 3,
+          "due": "2026-12-04T16:03:22.996Z",
+          "elapsed": 54368
+        },
+        {
+          "id": "01M8S5M3CCRRPJPC8W6GXMZNBV",
+          "rating": 2,
+          "due": "2026-12-03T16:03:36.806Z",
+          "elapsed": 13618
+        },
+        {
+          "id": "01M8S5M3CD69DNV1MS00RSD9M4",
+          "rating": 1,
+          "due": "2026-12-03T16:03:50.377Z",
+          "elapsed": 13387
+        }
+      ]
+    },
+    "2026-12-03": {
+      "ratings": 3,
+      "credit": 387317,
+      "cards": [
+        {
+          "id": "01M8T32XEGA8S1KWZ6MXXPCKNH",
+          "rating": 3,
+          "due": "2026-12-09T16:03:35.999Z",
+          "elapsed": 164172
+        },
+        {
+          "id": "01M8T32XEGA8S1KWZ6MXXPCKNJ",
+          "rating": 3,
+          "due": "2026-12-21T16:06:48.515Z",
+          "elapsed": 166727
+        },
+        {
+          "id": "01M8S5ETM5DDZ34QSHAX80RAB5",
+          "rating": 3,
+          "due": "2026-12-05T16:08:13.669Z",
+          "elapsed": 56418
+        }
+      ]
+    },
+    "2026-12-04": {
+      "ratings": 3,
+      "credit": 382340,
+      "cards": [
+        {
+          "id": "01M8S5M3CD69DNV1MS00RSD9M4",
+          "rating": 3,
+          "due": "2026-12-06T16:03:25.213Z",
+          "elapsed": 203939
+        },
+        {
+          "id": "01M8T32XEGA8S1KWZ6MXXPCKNG",
+          "rating": 3,
+          "due": "2026-12-22T16:06:53.986Z",
+          "elapsed": 191050
+        },
+        {
+          "id": "01M8S5H1DQZWZF3FBP5RMVKCBR",
+          "rating": 3,
+          "due": "2026-12-12T16:07:29.479Z",
+          "elapsed": 22340
+        }
+      ]
+    },
+    "2026-12-05": {
+      "ratings": 4,
+      "credit": 440209,
+      "cards": [
+        {
+          "id": "01M8T32XEF0RE9VDSETE6104PX",
+          "rating": 3,
+          "due": "2026-12-08T16:03:05.742Z",
+          "elapsed": 183734
+        },
+        {
+          "id": "01M8S5M3CCRRPJPC8W6GXMZNBV",
+          "rating": 3,
+          "due": "2026-12-11T16:08:35.686Z",
+          "elapsed": 24178
+        },
+        {
+          "id": "01M8T32XEGA8S1KWZ6MXXPCKNK",
+          "rating": 3,
+          "due": "2026-12-15T16:16:10.031Z",
+          "elapsed": 189176
+        },
+        {
+          "id": "01M90X0NS5WX4Y6FDGT2A2HJRE",
+          "rating": 3,
+          "due": "2026-12-07T16:18:32.340Z",
+          "elapsed": 56031
+        }
+      ]
+    }
+  },
+  "ends": [
+    {
+      "id": "01M8S5BCVEF7AKZ52X3V06XSX4",
+      "reviews": 1,
+      "effective": 1,
+      "kept": 0,
+      "credit": 11942
+    },
+    {
+      "id": "01M8VQY2CTVQGVT3S937VGAVW2",
+      "reviews": 3,
+      "effective": 3,
+      "kept": 2,
+      "credit": 81373
+    },
+    {
+      "id": "01M8YA664YQR7D108F99Q8J51J",
+      "reviews": 2,
+      "effective": 2,
+      "kept": 2,
+      "credit": 330899
+    },
+    {
+      "id": "01M8YAHYEVHJXVC9RE8XZ0PND3",
+      "reviews": 1,
+      "effective": 1,
+      "kept": 1,
+      "credit": 56418
+    },
+    {
+      "id": "01M90WHBPZZ0G7BQ9Z5C7J07EZ",
+      "reviews": 2,
+      "effective": 2,
+      "kept": 2,
+      "credit": 360000
+    },
+    {
+      "id": "01M90WHBPZZ0G7BQ9Z5C7J07EZ",
+      "reviews": 2,
+      "effective": 2,
+      "kept": 2,
+      "credit": 360000
+    },
+    {
+      "id": "01M90WYBGNVRG5CW8TAX4JNN96",
+      "reviews": 1,
+      "effective": 1,
+      "kept": 1,
+      "credit": 22340
+    },
+    {
+      "id": "01M93FD1EMN44EAT9Q8AKXWZ3T",
+      "reviews": 2,
+      "effective": 1,
+      "kept": 2,
+      "credit": 24178
+    },
+    {
+      "id": "01M93FNTBS599Q1YATJBWRDS37",
+      "reviews": 1,
+      "effective": 1,
+      "kept": 1,
+      "credit": 180000
+    },
+    {
+      "id": "01M93FNTBS599Q1YATJBWRDS37",
+      "reviews": 1,
+      "effective": 1,
+      "kept": 1,
+      "credit": 180000
+    },
+    {
+      "id": "01M93FX5TAFDK6ZS51GFJ9FVY1",
+      "reviews": 1,
+      "effective": 1,
+      "kept": 1,
+      "credit": 56031
+    }
+  ]
+}
