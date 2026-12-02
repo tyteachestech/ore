@@ -1,0 +1,34 @@
+[
+  {
+    "path": "codex-out/libs/curator/cards/01M8SPA405ZRXS103KRMJZXHZ8.md",
+    "state": "draft",
+    "question_length": 73,
+    "question_start": "What trade-off does this retrieval-augmented generation source emphasize?",
+    "question_end": "f does this retrieval-augmented generation source emphasize?",
+    "answer": "Speed now against durability later."
+  },
+  {
+    "path": "codex-out/libs/curator/cards/01M8SPA402VSJ4T3AA2RE0CAM3.md",
+    "state": "live",
+    "question_length": 2084,
+    "question_start": "When applying this context-windows passage, how would you distinguish time spent from durable recall, compare examples, and choose",
+    "question_end": "and choose your next practice step? Name the final decision.",
+    "answer": "Judge practice by what can be recalled, not by elapsed study time."
+  },
+  {
+    "path": "codex-out/libs/curator/cards/01M8S5P8BMF01Q0H5V5MTP67GG.md",
+    "state": "draft",
+    "question_length": 14,
+    "question_start": "Alder \u00b7 Depth?",
+    "question_end": "Alder \u00b7 Depth?",
+    "answer": "2.5 metres"
+  },
+  {
+    "path": "codex-out/libs/curator/cards/01M8S5P8TT9JWWY2W9BVYJXKYC.md",
+    "state": "draft",
+    "question_length": 15,
+    "question_start": "Alder \u00b7 Status?",
+    "question_end": "Alder \u00b7 Status?",
+    "answer": "Open"
+  }
+]

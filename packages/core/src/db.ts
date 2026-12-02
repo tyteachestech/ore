@@ -1,5 +1,5 @@
 import { tryWithLock } from "./lock.ts";
-import { skillFolders } from "./skill-path.ts";
+import { skillFolders, skillIdOf } from "./skill-path.ts";
 import { Database } from "bun:sqlite";
 import { existsSync, mkdirSync, readFileSync, statSync, unlinkSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
@@ -423,7 +423,8 @@ function indexFile(db: Database, lib: Library, f: Pick<FileStat, "path" | "kind"
     const item = readItemDir(dir);
     addFts(db, ["notes", item.meta.id, item.meta.id, `My notes: ${item.meta.title}`, noteBody(f.path)]);
   } else if (f.kind === "skill-notes") {
-    const id = basename(dir);
+    // The skill the folder is marked as: after a rename in Finder its name is no longer the id (real-use round 16).
+    const id = skillIdOf(dir);
     const name = loadSkills(lib).skills.find((s) => s.id === id)?.name ?? id;
     addFts(db, ["skill-notes", id, null, `Notes: ${name}`, noteBody(f.path)]);
   } else if (f.kind === "topic") {
@@ -462,7 +463,8 @@ function dropFile(db: Database, lib: Library, path: string, kind: FileKind, idOf
     } else if (kind === "notes") db.run("delete from fts where kind = 'notes' and item = ?", [id]);
     else db.run("delete from fts where kind = 'annotation' and item = ?", [id]);
   } else if (kind === "skill-notes") {
-    db.run("delete from fts where kind = 'skill-notes' and ref = ?", [basename(dirname(path))]);
+    // By the skill the folder is marked as, and by its name for a folder that is gone.
+    for (const ref of new Set([skillIdOf(dirname(path)), basename(dirname(path))])) db.run("delete from fts where kind = 'skill-notes' and ref = ?", [ref]);
   } else if (kind === "card") {
     const id = path.split("/").pop()!.replace(/\.md$/, "");
     db.run("delete from cards where id = ?", [id]);
@@ -540,6 +542,12 @@ function syncIndexOnce(lib: Library): { index: LibraryIndex; report: SyncReport 
         for (const k of removed) {
           dropFile(db, lib, k.path, k.kind, idOf);
           db.run("delete from files where path = ?", [k.path]);
+        }
+        // A skill's folder renamed by hand and then removed: its row is under the skill's id, which the gone
+        // folder no longer says. Rows of skills with no note file go.
+        if (removed.some((k) => k.kind === "skill-notes")) {
+          const have = new Set(current.filter((f) => f.kind === "skill-notes").map((f) => skillIdOf(dirname(f.path))));
+          for (const { ref } of db.query<{ ref: string }, []>("select distinct ref from fts where kind = 'skill-notes'").all()) if (!have.has(ref)) db.run("delete from fts where kind = 'skill-notes' and ref = ?", [ref]);
         }
         // An empty index has no rows to drop, and each drop scans the whole search table: on a first build they cost
         // most of its time (F84).

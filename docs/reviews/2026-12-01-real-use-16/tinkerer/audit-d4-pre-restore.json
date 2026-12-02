@@ -1,0 +1,187 @@
+{
+  "items": [
+    {
+      "path": "items/2026/a-very-long-title-about-the-neuroscience-of-habit-formation-01M8SPDRTKDH32BPYFB4F7FPMN",
+      "id": "01M8SPDRTKDH32BPYFB4F7FPMN",
+      "title": "A very long title about the neuroscience of habit formation and why cue-routine-reward loops are harder to break than to build",
+      "status": "inbox",
+      "skills": [
+        "habits"
+      ]
+    },
+    {
+      "path": "items/2026/building-effective-agents-01M8SPDRTHQZ3KS1QD71WHM881",
+      "id": "01M8SPDRTHQZ3KS1QD71WHM881",
+      "title": "Building Effective Agents",
+      "status": "inbox",
+      "skills": [
+        "ai"
+      ]
+    },
+    {
+      "path": "items/2026/lecture-4-the-testing-effect-01M8SPDVEREA9HXRC777K0SSAB",
+      "id": "01M8SPDVEREA9HXRC777K0SSAB",
+      "title": "Lecture 4 the testing effect",
+      "status": "inbox",
+      "skills": [
+        "learning"
+      ]
+    },
+    {
+      "path": "items/2026/notes-on-spaced-repetition-scheduling-fsrs-01M8SPDRTMRJQWYDRZ8X8Y5QST",
+      "id": "01M8SPDRTMRJQWYDRZ8X8Y5QST",
+      "title": "Notes on spaced repetition scheduling (FSRS)",
+      "status": "done",
+      "skills": [
+        "learning"
+      ]
+    },
+    {
+      "path": "items/2026/retrieval-workshop",
+      "id": "01M8SPDRTFVGFDZDA4CPCNPFRR",
+      "title": "The Testing Effect: Why Retrieval Beats Rereading",
+      "status": "reading",
+      "skills": [
+        "learning",
+        "teaching"
+      ]
+    }
+  ],
+  "notes": [
+    {
+      "path": "skills/workshop-learning/notes.md",
+      "bytes": 717,
+      "hash": "a401c9a787b7",
+      "tinkerer": [
+        "Day three workshop: ask for a prediction before showing the explanation.Tinkerer workshop plan: retrieval first, feedback next. See Habits for a cue.",
+        "Retrieval practice asks learners to bring an idea back from memory before rereading. That effort strengthens later recall and exposes gaps, whereas familiar words on the page can create an illusion of understanding. In a workshop I w Day four: keep the delayed test in my plan.ould ask people to explain a concept with the slides hidden, then show feedback and repeat it a few days later."
+      ]
+    }
+  ],
+  "reviews": [
+    {
+      "ts": "2026-12-01T16:01:05.126Z",
+      "card": "01M8SPDW6VB7AMNRT7436GK0J8",
+      "rating": 1,
+      "elapsed_ms": 19711,
+      "session": "01M8S5CJ19A5VKA1Y9W02HNQ5W",
+      "due": "2026-12-02T16:01:05.126Z"
+    },
+    {
+      "ts": "2026-12-02T16:00:25.151Z",
+      "card": "01M8SPDW6WS1Y9BK00HZA2BSH1",
+      "rating": 1,
+      "elapsed_ms": 7488,
+      "session": "01M8VQRDREVDV8TAGQK1F0KV2W",
+      "due": "2026-12-03T16:00:25.151Z"
+    },
+    {
+      "ts": "2026-12-03T16:00:09.734Z",
+      "card": "01M8SPDW6VB7AMNRT7436GK0J8",
+      "rating": 1,
+      "elapsed_ms": 8328,
+      "session": "01M8YA4MTENYCVCWDEY6GT0RYH",
+      "due": "2026-12-04T16:00:09.734Z"
+    },
+    {
+      "ts": "2026-12-04T16:00:58.459Z",
+      "card": "01M8SPDW6WS1Y9BK00HZA2BSH3",
+      "rating": 3,
+      "elapsed_ms": 50140,
+      "session": "01M90WHJMNAXTVAZK4JRCBXR9P",
+      "due": "2026-12-14T16:00:58.459Z"
+    }
+  ],
+  "sessions": [
+    {
+      "type": "start",
+      "id": "01M8S5CJ19A5VKA1Y9W02HNQ5W",
+      "ts": "2026-12-01T16:00:45.097Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8S5CJ19A5VKA1Y9W02HNQ5W",
+      "ts": "2026-12-01T16:01:05.300Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M8VQRDREVDV8TAGQK1F0KV2W",
+      "ts": "2026-12-02T16:00:17.166Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8VQRDREVDV8TAGQK1F0KV2W",
+      "ts": "2026-12-02T16:00:25.328Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M8YA4MTENYCVCWDEY6GT0RYH",
+      "ts": "2026-12-03T16:00:00.846Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8YA4MTENYCVCWDEY6GT0RYH",
+      "ts": "2026-12-03T16:00:10.022Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M90WHJMNAXTVAZK4JRCBXR9P",
+      "ts": "2026-12-04T16:00:07.829Z"
+    },
+    {
+      "type": "end",
+      "id": "01M90WHJMNAXTVAZK4JRCBXR9P",
+      "ts": "2026-12-04T16:00:58.641Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 0,
+      "cut": [],
+      "depth_days": 12,
+      "longest_days": 2,
+      "kept_skills": [
+        {
+          "skill": "ai",
+          "n": 1
+        }
+      ]
+    }
+  ],
+  "digs": [
+    {
+      "path": "skills/workshop-learning/digs.json",
+      "digs": [
+        {
+          "id": "01M8S5GXSH0CY9FGYY7MWE19SV",
+          "at": "2026-12-01T16:03:08.209Z",
+          "done_at": "2026-12-01T16:03:08.209Z",
+          "text": "Retrieval practice asks learners to bring an idea back from memory before rereading. That effort strengthens later recall and exposes gaps, whereas familiar words on the page can create an illusion of understanding. In a workshop I would ask people to explain a concept with the slides hidden, then show feedback and repeat it a few days later."
+        },
+        {
+          "id": "01M8S5JVGKSTFSS4Z75BMZS128",
+          "at": "2026-12-01T16:04:11.411Z",
+          "done_at": "2026-12-02T16:01:18.388Z",
+          "text": "Retrieval strengthens memory by making me recall without the source. I would hide my workshop slides, ask for an explanation, and only then show the answer.",
+          "asks": [
+            {
+              "idea": "01M8S5JF64GTNE2AX335B5DVWB",
+              "q": "After they explain it and see the answer, when would you have them try again, and why then?",
+              "answer": "I would ask them again two days later, then a week later, so recall takes effort instead of reflecting short-term familiarity."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

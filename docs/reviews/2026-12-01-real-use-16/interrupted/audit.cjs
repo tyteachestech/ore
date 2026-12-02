@@ -1,0 +1,6 @@
+const fs=require('fs'),path=require('path');const root=path.resolve('codex-out/libs/interrupted');const out=path.resolve('codex-out/interrupted');
+const walk=p=>fs.existsSync(p)?fs.readdirSync(p,{withFileTypes:true}).flatMap(x=>x.isDirectory()?walk(path.join(p,x.name)):[path.join(p,x.name)]):[];
+const rows=dir=>walk(path.join(root,dir)).filter(x=>x.endsWith('.jsonl')).flatMap(p=>fs.readFileSync(p,'utf8').trim().split('\n').filter(Boolean).map(l=>JSON.parse(l)));
+const reviews=rows('reviews').filter(r=>r.ts>='2026-12-01'&&!r.finishing);const sessions=rows('sessions').filter(r=>r.ts>='2026-12-01'&&r.id!=='01M8SPHJMQJBQKTT22ZN82AGZ6');
+const result={day:process.argv[2],reviews,sessions,digs:fs.existsSync(root+'/skills/learning/digs.json')?JSON.parse(fs.readFileSync(root+'/skills/learning/digs.json','utf8')):[],notes:walk(root+'/skills').filter(p=>p.endsWith('/notes.md')).map(p=>({path:path.relative(root,p),text:fs.readFileSync(p,'utf8')})),chats:walk(root+'/chats').map(p=>({file:path.basename(p),...JSON.parse(fs.readFileSync(p,'utf8'))}))};
+fs.writeFileSync(out+'/audit-'+process.argv[2]+'.json',JSON.stringify(result,null,2));console.log({reviews:reviews.length,sessions:sessions.length,digs:result.digs.length,chats:result.chats.length});

@@ -271,6 +271,35 @@ export function renamed(to: SkillLayout, now: SkillLayout, kept: Set<string>): S
   });
 }
 
+/** The layout as it is `now`, with one skill where `to` has it: in that collection, after the skill it follows
+ *  there (first when it led the collection). What an older move's Undo puts back: that skill alone, so a later
+ *  move of another skill stands (real-use round 17: it went back too, with the whole layout). */
+export function placedAs(to: SkillLayout, now: SkillLayout, id: string): SkillLayout {
+  const g = to.find((c) => c.skills.includes(id));
+  if (!g) return now;
+  const out = now.map((c) => ({ ...c, skills: c.skills.filter((x) => x !== id) }));
+  const into = out.find((c) => c.collection === g.collection);
+  if (!into) {
+    // Its collection has gone (the move emptied it): it comes back where it stood, after the nearest collection
+    // before it that is still there.
+    const after = to.slice(0, to.indexOf(g)).reverse().find((c) => out.some((x) => x.collection === c.collection));
+    const at = after ? out.findIndex((x) => x.collection === after.collection) + 1 : 0;
+    return [...out.slice(0, at), { collection: g.collection, skills: [id] }, ...out.slice(at)].filter((c) => c.skills.length);
+  }
+  const before = g.skills.slice(0, g.skills.indexOf(id)).reverse().find((x) => into.skills.includes(x));
+  into.skills.splice(before ? into.skills.indexOf(before) + 1 : 0, 0, id);
+  return out.filter((c) => c.skills.length);
+}
+
+/** The one skill a step moved, when taking it out of both layouts leaves them the same: a move up or down, a
+ *  drag, a move to another collection. A step that moved more (a collection moved, renamed with several skills,
+ *  deleted) has none, and puts its whole layout back. */
+export function soleMove(before: SkillLayout, after: SkillLayout): string | undefined {
+  const without = (l: SkillLayout, id: string) => JSON.stringify(l.map((g) => ({ collection: g.collection, skills: g.skills.filter((x) => x !== id) })).filter((g) => g.skills.length));
+  const same = JSON.stringify(before.filter((g) => g.skills.length)) === JSON.stringify(after.filter((g) => g.skills.length));
+  return same ? undefined : before.flatMap((g) => g.skills).find((id) => without(before, id) === without(after, id));
+}
+
 export function skillActions(env: Lists) {
   const { ore } = env;
   /** Every skill, the archived ones in their collections too, so a layout written never loses one. */
@@ -279,21 +308,28 @@ export function skillActions(env: Lists) {
    *  refused (said in a toast), so a rename field can open again with his words. */
   const arrange = (message: string, layout: SkillLayout, kind: "info" | "quiet" = "info") => {
     const before = whole();
+    const only = soleMove(before, layout);
     const kept = new Set(before.map((g) => g.collection).filter((c) => layout.some((g) => g.collection === c)));
     // From the skills as they are now: one made or renamed since the step keeps its place and its name.
     const show = (to: SkillLayout) =>
       env.setSkills((all) => {
-        const l = renamed(to, layoutOf(skillGroups(all)), kept);
+        const here = layoutOf(skillGroups(all));
+        const l = only ? placedAs(renamed(to, here, kept), here, only) : renamed(to, here, kept);
         const byId = new Map(all.map((s) => [s.id, s]));
         const placed = l.flatMap((g) => g.skills.flatMap((id) => (byId.has(id) ? [{ ...byId.get(id)!, collection: g.collection || undefined }] : [])));
         const ids = new Set(placed.map((s) => s.id));
         return [...placed, ...all.filter((s) => !ids.has(s.id))];
       });
     // Undo and Redo put a whole layout back, under the names its collections have now: one renamed since the step
-    // keeps its new name (an older move's Undo took a later rename back with it, real-use round 5).
+    // keeps its new name (an older move's Undo took a later rename back with it, real-use round 5). A step that
+    // moved one skill (`only`) puts back that skill alone.
     let first = true;
     const write = async (value: SkillLayout) => {
-      const now = first ? value : renamed(value, layoutOf(skillGroups((await ore<Skill[] | undefined>("skills")) ?? env.skills)), kept);
+      let now = value;
+      if (!first) {
+        const here = layoutOf(skillGroups((await ore<Skill[] | undefined>("skills")) ?? env.skills));
+        now = only ? placedAs(renamed(value, here, kept), here, only) : renamed(value, here, kept);
+      }
       first = false;
       return ore("skills", "arrange", JSON.stringify(now));
     };

@@ -112,9 +112,11 @@ export function notebookToDoc(json: string, base?: string): NotebookDoc {
         flushText();
         text = (o.traceback?.length ? o.traceback.join("\n") : [o.ename, o.evalue].filter(Boolean).join(": ")).replace(/\x1b\[[0-9;]*m/g, "");
         flushText();
-      } else if (o.data?.["text/html"] && (!o.data["text/plain"] || /<table\b/i.test(joined(o.data["text/html"])))) {
+      } else if (o.data?.["text/html"] && (!o.data["text/plain"] || /<table\b/i.test(joined(o.data["text/html"])) || /^<[\w.]+ object(?: at 0x[0-9a-f]+)?>$/i.test(joined(o.data["text/plain"]).trim()))) {
         // A result with a plain-text twin keeps the plain form, but for a table (a pandas DataFrame): its twin is
-        // columns held apart by spaces, which the reader cannot show as one (real-use round 9).
+        // columns held apart by spaces, which the reader cannot show as one (real-use round 9). Nor when the twin
+        // only names the Python object (`<IPython.core.display.HTML object>`), which says nothing of what it
+        // showed (real-use round 17).
         flushText();
         const html = td.turndown(joined(o.data["text/html"])).trim();
         if (html) parts.push(html);

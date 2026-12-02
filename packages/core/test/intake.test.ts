@@ -845,8 +845,9 @@ describe("import coverage: files", () => {
     expect(item.body).toContain("| 1 | 7 | 61 |");
     expect(item.body).not.toContain("vertical-align");
     expect(item.body).not.toContain("minutes  celsius");
-    // A result that is not a table keeps its plain form, as before.
-    expect(item.body).toContain("```text\n<IPython.core.display.HTML object>\n```");
+    // A result whose plain form only names its Python object comes in as what it showed (real-use round 17).
+    expect(item.body).not.toContain("IPython.core.display.HTML object");
+    expect(item.body).toContain("**done**");
     expect(item.body).toEndWith("## What the table says\nSix minutes took twenty-one degrees.\n");
   });
 

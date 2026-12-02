@@ -1,0 +1,402 @@
+{
+  "sources": [
+    {
+      "title": "A Small Book of Remembering",
+      "path": "items/2026/a-small-book-of-remembering-01M8VQRDF0EF9BTAPDE1FKHZ27/doc.md",
+      "metadata": "id: 01M8VQRDF0EF9BTAPDE1FKHZ27\ntype: epub\ntitle: A Small Book of Remembering\nauthor: Ada Learner, Ben Reviewer\npublished: 2024-03-01\ncaptured_at: 2026-12-02T16:00:16.864Z\ntext_sha256: c6fc26f3e0678a23a5e20b60256c49d3b03ea09b8826dab30b9f864724ce6817\nstatus: reading\nopened_at: 2026-12-02T16:00:25.908Z\nskills:\n  - learning\ntopics:\n  - forgetting-curve\n  - retrieval-practice\n  - spaced-repetition\nprequestions:\n  - q: If you can only review a new idea once, how should the way memory fades shape when you do it?\n  - q: Why might explaining an idea with your notes closed help you remember it better than rereading the notes?\n  - q: How should your performance on a self-test shape when you next review the idea?\nenriched_at: 2026-12-02T16:03:58.360Z\nai:\n  vendor: codex\n  model: gpt-6.2-sol\n  prompt_version: enrich@17",
+      "body_chars": 1043,
+      "headings": [
+        "1\\. Forgetting",
+        "The curve",
+        "2\\. Practice",
+        "Scheduling reviews"
+      ],
+      "tables": 1,
+      "fences": 1,
+      "assets": [
+        "assets/c414cd0e204de974.png"
+      ],
+      "originals": [
+        {
+          "file": "source.epub",
+          "bytes": 4036,
+          "matches": "packages/core/test/fixtures/intake/files/book.epub"
+        }
+      ]
+    },
+    {
+      "title": "Chaptered Audio Learning",
+      "path": "items/2026/chaptered-audio-learning-01M8YA5PNZX18TRHYJ83YJ0HYR/doc.md",
+      "metadata": "id: 01M8YA5PNZX18TRHYJ83YJ0HYR\ntype: article\ntitle: Chaptered Audio Learning\nauthor: Ore Fixture Author\ncaptured_at: 2026-12-03T16:00:35.519Z\ntext_sha256: 08e48291d6011b8b1aa7efcc5c80007990280fd082688105cb986d4f479b0d32\nstatus: reading\nopened_at: 2026-12-03T16:00:53.115Z\nskills:\n  - learning\ntopics:\n  - retrieval-practice\n  - spaced-practice\nprequestions:\n  - q: Why might closing your notes before explaining an idea help you remember it later?\n  - q: How might spreading your study sessions out change what you remember later?\nenriched_at: 2026-12-03T16:03:15.777Z\nai:\n  vendor: codex\n  model: gpt-6.2-sol\n  prompt_version: enrich@17",
+      "body_chars": 248,
+      "headings": [
+        "Recall chapter",
+        "Spacing chapter"
+      ],
+      "tables": 0,
+      "fences": 0,
+      "assets": [],
+      "originals": [
+        {
+          "file": "source.mp3",
+          "bytes": 41493,
+          "matches": "packages/core/test/fixtures/intake/audio/chaptered.mp3"
+        }
+      ]
+    },
+    {
+      "title": "Cooling, measured",
+      "path": "items/2026/cooling-measured-01M8VQRDPZ1RJ8Q49QT6MCAAQN/doc.md",
+      "metadata": "id: 01M8VQRDPZ1RJ8Q49QT6MCAAQN\ntype: article\ntitle: Cooling, measured\nauthor: Ines Varga, Tomas Reyes\ncaptured_at: 2026-12-02T16:00:17.119Z\ntext_sha256: a73f71d6771f549089c3c7baf95da411afec1f0bbd97f238f9746ebfc95135eb\nstatus: reading\nopened_at: 2026-12-06T16:01:25.933Z\nskills: []\nsuggested_skill:\n  name: Physics\n  hook: Use measurements and models to explain how things change\ntopics:\n  - exponential-cooling\n  - measuring-cooling-rates\nprequestions:\n  - q: If a hot drink cools exponentially, why does it lose fewer degrees in a later interval of the same length?\n  - q: How would you use two timed temperature readings to describe a drink\u2019s average cooling rate between them?\nnotes_drafted: 51f5715c6ec7e314cf9bbd36a1b0eb1deb0c1313c2dc369da77350a4bdacb495\nenriched_at: 2026-12-02T16:03:08.100Z\nai:\n  vendor: codex\n  model: gpt-6.2-sol\n  prompt_version: enrich@17",
+      "body_chars": 484,
+      "headings": [
+        "Cooling, measured",
+        "What the table says"
+      ],
+      "tables": 1,
+      "fences": 3,
+      "assets": [],
+      "originals": [
+        {
+          "file": "source.ipynb",
+          "bytes": 2314,
+          "matches": "packages/core/test/fixtures/intake/files/math-table.ipynb"
+        }
+      ]
+    },
+    {
+      "title": "Encoding",
+      "path": "items/2026/encoding-01M90WJZ58PJTYJ9FYSKKVKRZ4/doc.md",
+      "metadata": "id: 01M90WJZ58PJTYJ9FYSKKVKRZ4\ntype: pdf\ntitle: Encoding\ncaptured_at: 2026-12-04T16:00:53.416Z\ntext_sha256: 3744e158aa118f4f74cc24b9b689f0621fdab748891f4f93ad1b9af813d60ec0\nstatus: reading\nopened_at: 2026-12-04T16:00:54.245Z\nskills:\n  - learning\ntopics:\n  - memory-encoding\n  - memory-consolidation\n  - memory-retrieval\nprequestions:\n  - q: If two people pay attention to different things at the same event, how might their memories of it differ?\n  - q: How might sleeping after you learn something affect how well you remember it later?\n  - q: How might recalling an experience today change what you remember about it next time?\nenriched_at: 2026-12-04T16:03:03.900Z\nai:\n  vendor: codex\n  model: gpt-6.2-sol\n  prompt_version: enrich@17",
+      "body_chars": 384,
+      "headings": [
+        "Encoding",
+        "Storage",
+        "Retrieval"
+      ],
+      "tables": 0,
+      "fences": 0,
+      "assets": [],
+      "originals": [
+        {
+          "file": "source.pdf",
+          "bytes": 1712,
+          "matches": "codex-out/importer3/inputs/memory-slides.pdf"
+        }
+      ]
+    },
+    {
+      "title": "Forgetting curve",
+      "path": "items/2026/forgetting-curve-01M90WK72XMQN8GB2AVH7GPWQQ/doc.md",
+      "metadata": "id: 01M90WK72XMQN8GB2AVH7GPWQQ\ntype: article\ntitle: Forgetting curve\nauthor: Ada Learner\ncaptured_at: 2026-12-04T16:01:01.533Z\ntext_sha256: fabf014bb53d7512b0fc9c7dc6d5491720a718cc8efbab9e170167b21138ab25\nstatus: reading\nopened_at: 2026-12-04T16:01:26.235Z\nskills:\n  - learning\ntopics:\n  - forgetting-curve\nprequestions:\n  - q: If you study a new idea once without reviewing it, how would you expect your recall to change over the next few days?\n  - q: How would repeated reviews change the rate at which you forget a new idea?\nenriched_at: 2026-12-04T16:04:40.126Z\nai:\n  vendor: codex\n  model: gpt-6.2-sol\n  prompt_version: enrich@17",
+      "body_chars": 346,
+      "headings": [
+        "Forgetting curve"
+      ],
+      "tables": 0,
+      "fences": 0,
+      "assets": [
+        "assets/ecb71bed7ea8b052.png"
+      ],
+      "originals": [
+        {
+          "file": "source.docx",
+          "bytes": 37614,
+          "matches": "packages/core/test/fixtures/intake/files/figure.docx"
+        }
+      ]
+    },
+    {
+      "title": "How memory works",
+      "path": "items/2026/how-memory-works-01M8S5DMBMCPVE5S6BFBWR2JB9/doc.md",
+      "metadata": "id: 01M8S5DMBMCPVE5S6BFBWR2JB9\ntype: article\ntitle: How memory works\ncaptured_at: 2026-12-01T16:01:20.244Z\ntext_sha256: a0255a71a2945bd11297b9d893338b71b2daf7e314c0703d3673694248377050\nstatus: reading\nopened_at: 2026-12-01T16:02:07.185Z\nskills:\n  - learning\ntopics:\n  - memory-encoding\n  - memory-consolidation\n  - memory-retrieval\nprequestions:\n  - q: Why might two people who heard the same conversation remember different details?\n  - q: What role might sleep play in how well you remember something you learned the day before?\n  - q: How might remembering an event today affect what you remember about it next time?\nenriched_at: 2026-12-01T16:03:30.437Z\nai:\n  vendor: codex\n  model: gpt-6.2-sol\n  prompt_version: enrich@17",
+      "body_chars": 419,
+      "headings": [
+        "Encoding",
+        "Storage",
+        "Retrieval"
+      ],
+      "tables": 0,
+      "fences": 0,
+      "assets": [],
+      "originals": [
+        {
+          "file": "source.pptx",
+          "bytes": 35756,
+          "matches": "packages/core/test/fixtures/intake/files/deck.pptx"
+        }
+      ]
+    },
+    {
+      "title": "Learning field notes",
+      "path": "items/2026/learning-field-notes-01M90WHBA8F0JJVB3N0XV2R83E/doc.md",
+      "metadata": "id: 01M90WHBA8F0JJVB3N0XV2R83E\ntype: markdown\ntitle: Learning field notes\nauthor: Importer Three\npublished: 2026-11-20\ncaptured_at: 2026-12-04T16:00:00.328Z\ntext_sha256: eb60db52407cd6eec7af5c49f80d629a5ca07a38f1e184fed50f80cfc1e661a9\nstatus: reading\nopened_at: 2026-12-04T16:00:00.842Z\nskills:\n  - learning\ntopics:\n  - retrieval-practice\nprequestions:\n  - q: Why might trying to explain an idea before reopening your notes reveal gaps that rereading would miss?\n  - q: How could comparing your explanation from memory with the original help you decide what to practice next?\nenriched_at: 2026-12-04T16:02:10.536Z\nai:\n  vendor: codex\n  model: gpt-6.2-sol\n  prompt_version: enrich@17",
+      "body_chars": 323,
+      "headings": [
+        "Learning field notes",
+        "Retrieval",
+        "Closing thought"
+      ],
+      "tables": 1,
+      "fences": 1,
+      "assets": [],
+      "originals": [
+        {
+          "file": "source.md",
+          "bytes": 401,
+          "matches": "codex-out/importer3/inputs/field-notes.md"
+        }
+      ]
+    },
+    {
+      "title": "lecture",
+      "path": "items/2026/lecture-01M8YA4MMEK06DWZGNJR8ZAW72/doc.md",
+      "metadata": "id: 01M8YA4MMEK06DWZGNJR8ZAW72\ntype: article\ntitle: lecture\ncaptured_at: 2026-12-03T16:00:00.654Z\ntext_sha256: 69a1b2980c990dbdaf2c9d98ed99711408d93c8b6c6e64a5eb016cb09057d83c\nstatus: reading\nopened_at: 2026-12-03T16:00:23.752Z\nskills:\n  - learning\ntopics:\n  - spaced-practice\n  - memory-retrieval\n  - forgetting-curve\nprequestions:\n  - q: How might spreading your study across several days change what you remember later compared with doing the same amount of study in one sitting?\n  - q: How might trying to explain a new idea without looking at your notes affect how well you remember it later?\n  - q: How would you expect the rate of forgetting to change over time if you never revisit what you learned?\nenriched_at: 2026-12-03T16:04:44.267Z\nai:\n  vendor: codex\n  model: gpt-6.2-sol\n  prompt_version: enrich@17",
+      "body_chars": 116,
+      "headings": [],
+      "tables": 0,
+      "fences": 0,
+      "assets": [],
+      "originals": [
+        {
+          "file": "source.srt",
+          "bytes": 196,
+          "matches": "packages/core/test/fixtures/intake/files/lecture.srt"
+        }
+      ]
+    },
+    {
+      "title": "Memory models",
+      "path": "items/2026/memory-models-01M90WK6MYK129RW3M59N3MBQM/doc.md",
+      "metadata": "id: 01M90WK6MYK129RW3M59N3MBQM\ntype: markdown\ntitle: Memory models\ncaptured_at: 2026-12-04T16:01:01.086Z\ntext_sha256: 652d2f00c9ca7d6bd4afc282e1d37221f1b307e6e7a405ddebf67e15f1dce16a\nstatus: reading\nopened_at: 2026-12-04T16:01:25.804Z\nskills:\n  - learning\ntopics:\n  - forgetting-curve\nprequestions:\n  - q: If you last reviewed two ideas at the same time, why might one still be easier to recall?\n  - q: Why might two models that predict the same recall right after a review disagree after a long gap?\nenriched_at: 2026-12-04T16:03:21.451Z\nai:\n  vendor: codex\n  model: gpt-6.2-sol\n  prompt_version: enrich@17",
+      "body_chars": 429,
+      "headings": [
+        "Memory models"
+      ],
+      "tables": 0,
+      "fences": 1,
+      "assets": [],
+      "originals": [
+        {
+          "file": "source.md",
+          "bytes": 420,
+          "matches": "packages/core/test/fixtures/intake/files/math-note.md"
+        }
+      ]
+    },
+    {
+      "title": "Plotting recall",
+      "path": "items/2026/plotting-recall-01M8YA4MB5T1WSPJW2FVG69TZV/doc.md",
+      "metadata": "id: 01M8YA4MB5T1WSPJW2FVG69TZV\ntype: article\ntitle: Plotting recall\ncaptured_at: 2026-12-03T16:00:00.357Z\ntext_sha256: 2532ece3991c7183dcb2806662ceb6ae10a463394edf85b05e23a476979cd085\nstatus: reading\nopened_at: 2026-12-03T16:00:24.133Z\nskills: []\nsuggested_skill:\n  name: Data Visualization\n  hook: Turn data into charts that make patterns clear\ntopics:\n  - time-series-visualization\nprequestions:\n  - q: If you measure how much you remember each day, how would you arrange those measurements on a chart to show change over time?\n  - q: How would you tell from a line chart whether recall improved faster early on or later?\nenriched_at: 2026-12-03T16:03:40.916Z\nai:\n  vendor: codex\n  model: gpt-6.2-sol\n  prompt_version: enrich@17",
+      "body_chars": 189,
+      "headings": [
+        "Plotting recall"
+      ],
+      "tables": 0,
+      "fences": 2,
+      "assets": [
+        "assets/d88a094afb712355.png"
+      ],
+      "originals": [
+        {
+          "file": "source.ipynb",
+          "bytes": 2551,
+          "matches": "packages/core/test/fixtures/intake/files/plot.ipynb"
+        }
+      ]
+    },
+    {
+      "title": "Retrieval practice",
+      "path": "items/2026/retrieval-practice-01M8S5CSX3JNYXMKFF5E05W4ZQ/doc.md",
+      "metadata": "id: 01M8S5CSX3JNYXMKFF5E05W4ZQ\ntype: pdf\ntitle: Retrieval practice\ncaptured_at: 2026-12-01T16:00:53.156Z\ntext_sha256: 41b800e1a1b9865d584fa0dbb1b2d30e19117959e998c4c375f8d07b9f36b7e0\nstatus: reading\nopened_at: 2026-12-01T16:00:53.634Z\nskills:\n  - learning\ntopics:\n  - retrieval-practice\n  - spaced-practice\n  - interleaved-practice\nprequestions:\n  - q: What changes when you try to recall an idea from memory instead of rereading your notes?\n  - q: How would you space out reviews of a new idea so you can still recall it weeks later?\n  - q: Why might mixing problem types help you decide which method to use when a new problem gives you no hint?\nenriched_at: 2026-12-01T16:04:48.007Z\nai:\n  vendor: codex\n  model: gpt-6.2-sol\n  prompt_version: enrich@17",
+      "body_chars": 734,
+      "headings": [
+        "Retrieval practice",
+        "Spacing",
+        "Interleaving"
+      ],
+      "tables": 1,
+      "fences": 0,
+      "assets": [],
+      "originals": [
+        {
+          "file": "source.pdf",
+          "bytes": 18946,
+          "matches": "packages/core/test/fixtures/intake/files/paper.pdf"
+        }
+      ]
+    },
+    {
+      "title": "Spacing in Code",
+      "path": "items/2026/spacing-in-code-01M90WK6A3A9MVWRZDMS08PDDS/doc.md",
+      "metadata": "id: 01M90WK6A3A9MVWRZDMS08PDDS\ntype: pdf\ntitle: Spacing in Code\ncaptured_at: 2026-12-04T16:01:00.739Z\ntext_sha256: 2178be00f32334d06af793b5a6ed611588b1beaf294fad673dad16c42f9f17a5\nstatus: reading\nopened_at: 2026-12-04T16:01:25.323Z\nskills:\n  - learning\ntopics:\n  - spaced-repetition\nprequestions:\n  - q: How should the wait until a flashcard\u2019s next review change based on how well you remembered it?\n  - q: Why might a flashcard app track a separate review interval for each card instead of using one for the whole deck?\nenriched_at: 2026-12-04T16:03:34.588Z\nai:\n  vendor: codex\n  model: gpt-6.2-sol\n  prompt_version: enrich@17",
+      "body_chars": 678,
+      "headings": [
+        "Spacing in Code"
+      ],
+      "tables": 0,
+      "fences": 2,
+      "assets": [],
+      "originals": [
+        {
+          "file": "source.pdf",
+          "bytes": 3259,
+          "matches": "packages/core/test/fixtures/intake/files/code.pdf"
+        }
+      ]
+    },
+    {
+      "title": "The testing effect",
+      "path": "items/2026/the-testing-effect-01M8S5DZ8P0XANR5P9ZZSJ9N49/doc.md",
+      "metadata": "id: 01M8S5DZ8P0XANR5P9ZZSJ9N49\ntype: pdf\ntitle: The testing effect\ncaptured_at: 2026-12-01T16:01:31.414Z\ntext_sha256: aa048a8c8e1ca38defaf106543a35530a7b0d59f05283b28f0ed373aa09c0bc4\nstatus: done\nfinished_at: 2026-12-01T16:03:12.714Z\nopened_at: 2026-12-03T16:01:51.719Z\nskills:\n  - learning\ntopics:\n  - retrieval-practice\nprequestions:\n  - q: How might trying to recall a new idea without looking affect what you remember later compared with rereading it?\n  - q: When would you give yourself a first practice quiz if the material still feels shaky?\nrecall:\n  text: Retrieving a memory strengthens it more than reading it again. I should quiz myself before I feel ready.\n  at: 2026-12-01T16:02:53.074Z\n  feedback:\n    feedback: \"You recalled that bringing something to mind strengthens your memory more than rereading it. You also remembered the practical takeaway: quiz yourself before you feel ready.\"\n    questions: []\n    missed: []\n    section_lines: null\n    ai:\n      vendor: codex\n      model: gpt-6.2-sol\n      prompt_version: recall-feedback@4\nnotes_drafted: 9af67e323f456bd940cdc6012c59ac78f30340f4b88fb1503e46f8b7ca17c50f\nenriched_at: 2026-12-01T16:05:07.521Z\nai:\n  vendor: codex\n  model: gpt-6.2-sol\n  prompt_version: enrich@17",
+      "body_chars": 140,
+      "headings": [
+        "The testing effect"
+      ],
+      "tables": 0,
+      "fences": 0,
+      "assets": [],
+      "originals": [
+        {
+          "file": "source.pdf",
+          "bytes": 27065,
+          "matches": "packages/core/test/fixtures/intake/files/scan.pdf"
+        }
+      ]
+    },
+    {
+      "title": "The testing effect",
+      "path": "items/2026/the-testing-effect-01M8VQRE40D1VATFX7BFDAH7CM/doc.md",
+      "metadata": "id: 01M8VQRE40D1VATFX7BFDAH7CM\ntype: article\ntitle: The testing effect\ncaptured_at: 2026-12-02T16:00:17.536Z\ntext_sha256: 717e6e59e175e3444694c9476d2fd6b3109d5b5fc66963b0cdaa92997289fc63\nstatus: reading\nopened_at: 2026-12-02T16:00:37.443Z\nskills:\n  - learning\ntopics:\n  - memory-retrieval\nprequestions:\n  - q: How might explaining a new idea from memory affect what you remember later compared with rereading your notes?\n  - q: When would you try your first self-quiz on a new topic if you\u2019re not sure you can answer without notes?\nenriched_at: 2026-12-02T16:02:30.915Z\nai:\n  vendor: codex\n  model: gpt-6.2-sol\n  prompt_version: enrich@17",
+      "body_chars": 153,
+      "headings": [],
+      "tables": 0,
+      "fences": 0,
+      "assets": [
+        "assets/7f82852cfe75e6db.png"
+      ],
+      "originals": [
+        {
+          "file": "source.png",
+          "bytes": 19064,
+          "matches": "packages/core/test/fixtures/intake/files/saved-lesson/figure.png"
+        }
+      ]
+    }
+  ],
+  "reviews": [
+    {
+      "ts": "2026-12-03T16:03:22.678Z",
+      "card": "01M8VQW04E0BS9TGYRJ3Q936G4",
+      "session": "01M8YA88RYRY29J9M55947WWZY",
+      "confidence": 3,
+      "answer": "I would close the guide and explain the main idea aloud from memory now, before I feel ready. Retrieving it strengthens memory more than rereading.",
+      "rating": 3,
+      "elapsed_ms": 82625,
+      "state_before": {
+        "due": "2026-12-03T16:03:22.678Z",
+        "stability": 0,
+        "difficulty": 0,
+        "elapsed_days": 0,
+        "scheduled_days": 0,
+        "reps": 0,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 0
+      },
+      "state_after": {
+        "due": "2026-12-05T16:03:22.678Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 2,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-03T16:03:22.678Z"
+      },
+      "finishing": true
+    },
+    {
+      "ts": "2026-12-06T16:01:24.692Z",
+      "card": "01M8VQW04E0BS9TGYRJ3Q936G4",
+      "session": "01M961B0VD900YD9274KD9C98T",
+      "confidence": 3,
+      "answer": "Close the guide and explain aloud from memory now. Do not wait to feel ready; retrieval strengthens memory.",
+      "rating": 3,
+      "elapsed_ms": 76132,
+      "state_before": {
+        "due": "2026-12-05T16:03:22.678Z",
+        "stability": 2.3065,
+        "difficulty": 2.11810397,
+        "elapsed_days": 0,
+        "scheduled_days": 2,
+        "reps": 1,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-03T16:03:22.678Z"
+      },
+      "state_after": {
+        "due": "2026-12-16T16:01:24.692Z",
+        "stability": 13.82690327,
+        "difficulty": 2.11121424,
+        "elapsed_days": 3,
+        "scheduled_days": 10,
+        "reps": 2,
+        "lapses": 0,
+        "learning_steps": 0,
+        "state": 2,
+        "last_review": "2026-12-06T16:01:24.692Z"
+      }
+    }
+  ],
+  "sessions": [
+    {
+      "type": "start",
+      "id": "01M8YA88RYRY29J9M55947WWZY",
+      "ts": "2026-12-03T16:01:59.582Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8YA88RYRY29J9M55947WWZY",
+      "ts": "2026-12-03T16:03:22.860Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 0,
+      "cut": [],
+      "depth_days": 2,
+      "kept_skills": [
+        {
+          "skill": "learning",
+          "n": 1
+        }
+      ],
+      "caught_up": true
+    },
+    {
+      "type": "start",
+      "id": "01M961B0VD900YD9274KD9C98T",
+      "ts": "2026-12-06T16:00:08.045Z"
+    },
+    {
+      "type": "end",
+      "id": "01M961B0VD900YD9274KD9C98T",
+      "ts": "2026-12-06T16:01:24.898Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 0,
+      "cut": [],
+      "depth_days": 12,
+      "longest_days": 2,
+      "kept_skills": [
+        {
+          "skill": "learning",
+          "n": 1
+        }
+      ]
+    }
+  ],
+  "cards": 4
+}

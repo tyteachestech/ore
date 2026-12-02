@@ -448,6 +448,25 @@ journey("tables: a heading's button covers its column, a click or Enter shows a 
   }
 });
 
+journey("tables: a value in a row with no name of its own offers to cover its column, never an exercise it can't make (real-use round 16)", async (page) => {
+  const made = (await (await fetch(`http://localhost:${BRIDGE}/ore`, { method: "POST", body: JSON.stringify({ args: ["add", "--stdin", "--no-enrich", "--json"], stdin: "# Grouped observations\n\nThe blank Site cells continue the site above.\n\n| Site | Month | Flow |\n|---|---|---|\n| North reach | January | 12 cubic metres per second |\n| | February | 18 cubic metres per second |\n\nMeasured at noon." }) })).json()) as { id: string };
+  try {
+    await page.reload();
+    await openSource(page, "Grouped observations");
+    const rows = page.locator(".doc table tbody tr");
+    await rows.nth(1).locator("td").nth(2).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Cover this column" }).waitFor();
+    if (await page.getByRole("menuitem", { name: "Make an exercise of this cell" }).count()) throw new Error("a row with no name offers an exercise that has no question");
+    await page.keyboard.press("Escape");
+    // The named row above still does.
+    await rows.nth(0).locator("td").nth(2).click({ button: "right" });
+    await page.getByRole("menuitem", { name: "Make an exercise of this cell" }).waitFor();
+    await page.keyboard.press("Escape");
+  } finally {
+    await ore("archive", made.id).catch(() => {});
+  }
+});
+
 journey("tables: a narrow heading's cover button sits beside its text on hover, never over it (F119)", async (page) => {
   // "Term" is its column's widest content, so the column is no wider than the word.
   const made = (await (await fetch(`http://localhost:${BRIDGE}/ore`, { method: "POST", body: JSON.stringify({ args: ["add", "--stdin", "--no-enrich", "--json"], stdin: "# Narrow headings\n\nA short glossary.\n\n| Term | Meaning |\n|---|---|\n| a | The first letter of the alphabet |\n| b | The second letter of the alphabet |\n\nThat is all." }) })).json()) as { id: string };

@@ -1,0 +1,41 @@
+- Day 1: Step 6 Add paper PDF: 1807 ms.
+- Day 1: Step 6 Add deck.pptx: 10 ms.
+- Day 1: Step 6: deck timing above invalid: waited on preceding PDF. Excluded from wait totals.
+- Day 1: Step 6 Add scan.pdf: 792 ms.
+- Day 1: Step 6 Open scan: 206 ms.
+- Day 1: Step 6 Finish: recall saved; AI feedback still pending at 19640 ms; Done is available.
+- Day 1: Step 6 Done scan: 211 ms.
+- Day 2: Step 6 Batch EPUB notebook screenshot: 1298 ms.
+- Day 2: Step 6 Duplicate EPUB: 291 ms.
+- Day 3: Step 6 mixed valid/broken batch observed result after 105 ms; timer includes detection bound.
+- Day 3: Step 6: partial batch saved two valid sources and kept only broken EPUB input with explicit missing-chapter/fresh-copy refusal.
+- Day 3: Step 6 Cancel MP3: 48 ms to idle.
+- Day 3: Step 6 cancellation settled: ll sources / No skill / Skills / AI / Learning / Teaching / Storytelling & Writing / Creator Business / Creativity / Habits / Focus & Attention / Self-Regulation & Motivation / Finish / Plotting recall / Author / Skill / source.ipynb ↗ / What do you already know? / Writing prequestions… Usually under a minute. /  / Recall over days. /  / import matplotlib.pyplot as plt / plt.plot(days, recall) / Output /  /  /  / Source note / Collected /  /  /  / File · chaptered.mp3 / Skill / Browser tab / File / ↵ / AddAdded 2 sources
+- Day 3: Step 6 Retry MP3: 1292 ms.
+- Day 3: Step 6: cancelled slowed three-file batch; retained input figure.docx
+- Day 3: Step 3 real grade pending after 57499 ms; learner can self-rate.
+- Day 3: Step 5 ending says Goal met. I supervised. but ring is 1 of 10 minutes; saved one rating 82625 ms and caught_up true. Needs second observation before finding.
+- Day 4: Step 6 Paste Markdown: 799 ms.
+- Day 4: Step 6 Add memory-slides.pdf: 1834 ms.
+- Day 4: Step 6 Retry cancelled batch: 1799 ms.
+- Day 4: Step 5 earlier Goal met concern withdrawn: D60 explicitly counts caught-up days as met. Screen did not explain that rule; considered existing design, not a bug.
+- Day 4: Step 6 PDF reimport progress appeared by 250 ms; this is feedback time, not completion. Bridge completed previous reimport in 817 ms.
+- Day 4: Step 6 Refusal locked.pdf: 1291 ms to settled error (includes other pending reads).
+- Day 4: Step 6 Refusal empty.html: 263 ms to settled error (includes other pending reads).
+- Day 4: Step 6 Refusal not-word.docx: 387 ms to settled error (includes other pending reads).
+- Day 4: Step 6 Refusal unresolved-spine.epub: 304 ms to settled error (includes other pending reads).
+- Day 4: Step 6 notebook result: opened Output to check HTML result done; saw <IPython.core.display.HTML object> instead. Original notebook contains text/html <b>done</b>.
+- Day 4: Step 6 Reimport notebook: 577 ms.
+- Day 5: Step 2 missed study day: Home check only; no rating, no new capture.
+- Day 4: Step 6 checks: read code PDF, formula Markdown, Word illustration and all three PDF slide pages; text and images retained. PDF slide input was generated from the supplied deck with slide-note relationships resolved.
+- Day 3: Measurement correction: mixed-batch 105 ms matched its input path, not completion; cancellation 48 ms measured Cancel feedback only, not settled idle. Both are excluded from completed-import waits.
+- Day 3: Cancellation audit: no code PDF, math note or Word figure source existed after the three-file cancellation. Retained all three paths; Day 4 retry added all three.
+- Day 6: Step 3 Explain check still pending at 45000 ms.
+- Day 6: Step 6 notebook output repeats after reimport and reload: 2/2 settled visits; visible Python object text replaces rendered done result. Saved personal note survived.
+- Day 1: Phone Step 6 Add notebook: 60 ms.
+- Day 1: Phone Step 6: same notebook output gap on independent import; HTML result replaced with Python object text.
+- Day 1: Phone Step 6 Add EPUB: 43 ms.
+- Day 2: Phone Step 6: output gap repeats after next-day reload, 2/2 phone visits; authors, math and table retained.
+- Phone Day 1, Step 6: EPUB image did not load; asset exists in IndexedDB but /library-file serves only the disk seed. Same documented browser-harness boundary as round 14, excluded from findings. Text, table, code and chapter notes were read.
+- Phone Day 2, Step 6: Finish saved 109-character recall without AI. EPUB and notebook bodies exactly match Mac (1043 and 484 characters). No phone ratings.
+- Run closure: one context at a time; owned pages/contexts closed and driver exited. Fourteen retained originals matched inputs. One confirmed content cause grouped from four observations; report links checked. No tracked repository changes.

@@ -1,8 +1,8 @@
 import { dirname, join } from "node:path";
-import { type Page } from "playwright";
+import { type Locator, type Page } from "playwright";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { $ } from "bun";
-import { AGENTS, doubleTap, askFieldIsPlain, fits44, itemFile, journey, keyboardUp, longPassages, macChanges, NOTED, NOTED_TEXT, pasteInto, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, pointAt, press, slid, tap, TESTING, textFile, until } from "../harness";
+import { AGENTS, doubleTap, askFieldIsPlain, fits44, itemFile, journey, keyboardUp, longPassages, macChanges, NOTED, NOTED_TEXT, pasteInto, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, pointAt, press as hold, slid, tap, TESTING, textFile, until } from "../harness";
 
 // iPhone sizes, not the Mac's (Tyler 2026-11-13, option A): list titles 17 pt, every tap 44 pt, the bar's buttons round.
 journey("phone: Finish comes straight after a source's text, with the room for the bars under it (F88)", async (page) => {
@@ -333,12 +333,12 @@ journey("phone: a skill's page is the Mac's in one column, and a course is one r
       const wide = await page.evaluate(() => [...document.querySelectorAll<HTMLElement>(".phone-skill *")].filter((e) => e.getBoundingClientRect().right > innerWidth + 1).map((e) => e.className).slice(0, 3));
       if (wide.length) throw new Error(`wider than the screen: ${wide.join(", ")}`);
       // A question's actions are its long press, as a row's are (its hover buttons never show on a phone).
-      await press(page, sk.locator(".question").first());
+      await hold(page, sk.locator(".question").first());
       await page.getByRole("menuitem", { name: "Answer…" }).waitFor();
       await page.keyboard.press("Escape");
       const course = sk.locator(".phone-course").filter({ hasText: "Memory 101" });
       await course.waitFor();
-      await press(page, course);
+      await hold(page, course);
       await page.getByRole("menuitem", { name: "Archive course" }).waitFor();
       await page.keyboard.press("Escape");
       if (await sk.locator("li button:not(.phone-course)").filter({ hasText: "Lecture 4 the testing effect" }).count()) throw new Error("a lesson is listed on its own beside its course");
@@ -1274,7 +1274,7 @@ journey("phone: a long press on a Collected row opens its actions (Codex UX swee
   await collected.waitFor();
   const row = collected.locator(".cp-row").first();
   await row.waitFor();
-  await press(page, row);
+  await hold(page, row);
   await page.getByRole("menuitem").first().waitFor({ timeout: 3000 });
   await page.keyboard.press("Escape");
 }, "phone");
@@ -1532,4 +1532,33 @@ journey("phone: words selected inside a highlight he already made open that high
   await page.keyboard.press("Escape");
   // Three in the seed and the one he made: no fifth.
   await until("Collected counts one new highlight, not two", async () => /Collected 4$/.test((await page.locator(".phone-tools > :first-child").innerText()).trim()));
+}, "phone");
+
+journey("phone: a hold on a table's covered value offers its exercise, and one on an open value leaves iOS's own press alone, never an empty menu (real-use round 16)", async (page) => {
+  const { createItem } = (await import(join(import.meta.dir, "../../../../packages/core/src/index.ts"))) as { createItem: (lib: { root: string }, d: object) => Promise<{ dir: string }> };
+  const body = "How the draw is made.\n\n| Setting | What it changes | Range |\n|---|---|---|\n| Temperature | How flat the odds are | 0 to 1.5 |\n| Top-p | How much of the tail stays | 0.8 to 1 |\n\nChange one at a time.";
+  await phoneWith(page, async () => (await createItem({ root: PHONE_LIB }, { type: "article", title: "Sampling on the phone", body })).dir, async () => {
+    await phoneSource(page, "Sampling on the phone");
+    const table = page.locator(".phone-reader .doc table");
+    const rows = table.locator("tbody tr");
+    // A finger sends the pointer's press before its touches, which `press` alone leaves out: the menu decides there whose press it is.
+    const press = async (cell: Locator) => {
+      await cell.dispatchEvent("pointerdown", { bubbles: true, pointerType: "touch" });
+      await hold(page, cell);
+    };
+    // Words he can see are his to select: no menu of ours, empty or not.
+    await press(rows.nth(0).locator("td").nth(1));
+    await page.waitForTimeout(300);
+    if (await page.getByRole("menu").count()) throw new Error("a hold on an open cell opened a menu over the words");
+    await tap(page, table.locator("th").nth(1).getByRole("button", { name: "Cover this column" }));
+    await until("the column is covered", async () => (await table.locator("td.covered").count()) === 2);
+    // The second covered cell, held first: the menu is that cell's.
+    await press(rows.nth(1).locator("td").nth(1));
+    await page.getByRole("menuitem", { name: "Show", exact: true }).waitFor();
+    await tap(page, page.getByRole("menuitem", { name: "Make an exercise of this cell" }));
+    await page.locator(".toast", { hasText: "Exercise made" }).waitFor();
+    await press(rows.nth(0).locator("td").nth(1));
+    await tap(page, page.getByRole("menuitem", { name: "Show", exact: true }));
+    await until("the held cell is the one shown", async () => (await table.locator("td.covered").count()) === 1 && !(await rows.nth(0).locator("td").nth(1).evaluate((td) => td.classList.contains("covered"))));
+  });
 }, "phone");

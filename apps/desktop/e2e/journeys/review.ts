@@ -1,4 +1,4 @@
-import { armGood, isFact, showAnswer, typeFact, journey, openSource, ore, oreCalls, reveal, startReview, TESTING, until } from "../harness";
+import { armGood, failNext, isFact, showAnswer, typeFact, journey, openSource, ore, oreCalls, reveal, startReview, TESTING, until } from "../harness";
 
 journey("Add, Settings and What to review: Tab and ⇧Tab stay inside the panel, as a Mac sheet's do", async (page) => {
   const inside = (sel: string) => page.evaluate((sel) => !!document.activeElement?.closest(sel), sel);
@@ -938,4 +938,52 @@ journey("review: Again pressed right after No idea rates it; only the key that s
   await page.keyboard.press("1");
   await until("the rating he pressed is recorded and the next exercise shows", async () => (await id()) !== was, 3000);
   await page.keyboard.press("Escape");
+});
+
+journey("review: a toast still up when the session ends stands above the ending's foot, so a press on Done lands (real-use round 17)", async (page) => {
+  await page.getByRole("button", { name: "Start review" }).click();
+  const pick = page.getByRole("dialog", { name: "What to review" });
+  const q = page.locator(".review-q");
+  await pick.or(q).first().waitFor();
+  if (await pick.isVisible()) await page.keyboard.press("Enter");
+  await q.waitFor();
+  const first = await q.innerText();
+  await reveal(page);
+  await page.getByRole("button", { name: "Good", exact: true }).click();
+  await until("the next exercise", async () => (await q.innerText()) !== first);
+  // A rating that fails to save says so in a toast; rated again it saves, and he leaves with the toast still up.
+  await reveal(page);
+  await failNext(page, "review", "Test disk temporarily unavailable");
+  await page.getByRole("button", { name: "Good", exact: true }).click();
+  await page.locator(".toast", { hasText: "Test disk temporarily unavailable" }).waitFor();
+  await failNext(page, "review", null);
+  // A window shorter than the ending: its foot stays at the window's foot, where the toasts stand.
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: size.width, height: 480 });
+  await page.keyboard.press("Escape");
+  const doneButton = page.locator(".review-foot").getByRole("button", { name: "Done" });
+  try {
+  await doneButton.waitFor();
+  await page.waitForTimeout(300);
+  const hit = await page.evaluate(() => {
+    const toast = document.querySelector(".toast");
+    const done = [...document.querySelectorAll<HTMLElement>(".review-foot button")].find((b) => b.textContent!.trim() === "Done")!;
+    const foot = done.closest(".review-foot")!.getBoundingClientRect();
+    const r = done.getBoundingClientRect();
+    const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    const t = toast?.getBoundingClientRect();
+    return { toast: !!toast, over: t && t.top < foot.bottom && t.bottom > foot.top ? Math.round(Math.min(t.bottom, foot.bottom) - Math.max(t.top, foot.top)) : 0, lands: !!at && done.contains(at) };
+  });
+  if (!hit.toast) throw new Error("the toast had gone before the ending showed: the journey proves nothing");
+  if (hit.over > 0 || !hit.lands) throw new Error(`the toast reaches ${hit.over}px into the ending's foot${hit.lands ? "" : ", over Done"}`);
+  } finally {
+    await page.setViewportSize(size);
+  }
+  // Put the rating back and leave, for the journeys after this one.
+  await page.keyboard.press("Meta+z");
+  await until("⌘Z leaves the end screen", async () => !(await doneButton.isVisible()));
+  const undo = page.getByRole("button", { name: "Undo last rating" });
+  for (let n = 0; n < 3 && (await undo.isVisible()); n++) await undo.click(), await page.waitForTimeout(250);
+  await page.keyboard.press("Escape");
+  await page.locator(".review").waitFor({ state: "detached" });
 });

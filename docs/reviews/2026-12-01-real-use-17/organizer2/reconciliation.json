@@ -1,0 +1,156 @@
+{
+  "mac_sources": 238,
+  "mac_archived": 25,
+  "phone_sources": 238,
+  "phone_archived": 25,
+  "changed_original_bodies": [],
+  "new_reviews_on_test_dates": 0,
+  "home_solid_crosscheck": [
+    {
+      "skill": "storytelling-writing",
+      "solid_from_last_saved_reviews": 8,
+      "home": 8,
+      "match": true
+    },
+    {
+      "skill": "creativity",
+      "solid_from_last_saved_reviews": 4,
+      "home": 4,
+      "match": true
+    },
+    {
+      "skill": "distributed-systems",
+      "solid_from_last_saved_reviews": 6,
+      "home": 6,
+      "match": true
+    },
+    {
+      "skill": "workshop-practice",
+      "solid_from_last_saved_reviews": 0,
+      "home": 0,
+      "match": true
+    },
+    {
+      "skill": "research-methods",
+      "solid_from_last_saved_reviews": 0,
+      "home": 0,
+      "match": true
+    },
+    {
+      "skill": "ai",
+      "solid_from_last_saved_reviews": 23,
+      "home": 23,
+      "match": true
+    },
+    {
+      "skill": "learning",
+      "solid_from_last_saved_reviews": 22,
+      "home": 22,
+      "match": true
+    },
+    {
+      "skill": "teaching",
+      "solid_from_last_saved_reviews": 9,
+      "home": 9,
+      "match": true
+    },
+    {
+      "skill": "creator-business",
+      "solid_from_last_saved_reviews": 13,
+      "home": 13,
+      "match": true
+    },
+    {
+      "skill": "habits",
+      "solid_from_last_saved_reviews": 4,
+      "home": 4,
+      "match": true
+    },
+    {
+      "skill": "focus-attention",
+      "solid_from_last_saved_reviews": 9,
+      "home": 9,
+      "match": true
+    },
+    {
+      "skill": "self-regulation-motivation",
+      "solid_from_last_saved_reviews": 3,
+      "home": 3,
+      "match": true
+    },
+    {
+      "skill": "spanish",
+      "solid_from_last_saved_reviews": 10,
+      "home": 10,
+      "match": true
+    },
+    {
+      "skill": "piano",
+      "solid_from_last_saved_reviews": 2,
+      "home": 2,
+      "match": true
+    },
+    {
+      "skill": "personal-finance",
+      "solid_from_last_saved_reviews": 8,
+      "home": 8,
+      "match": true
+    },
+    {
+      "skill": "stoicism",
+      "solid_from_last_saved_reviews": 5,
+      "home": 5,
+      "match": true
+    }
+  ],
+  "mac_lena_article_to_read": 7,
+  "phone_workshop_article_lena": 1,
+  "mac_workshop_sources": [
+    {
+      "id": "01M8SVF303P18YMZS17YCAQ9AV",
+      "title": "The complete guide to explaining with analogies (with examples, pitfalls, and a worked case study from a real project)",
+      "skills": [
+        "teaching",
+        "workshop-practice"
+      ],
+      "priority": "P1",
+      "archived": false,
+      "pinned_at": "2026-12-01 16:05:12.087000+00:00"
+    },
+    {
+      "id": "01M8SVF329EDHKMFYKEF0ZAJ5S",
+      "title": "The complete guide to incubation (with examples, pitfalls, and a worked case study from a real project)",
+      "skills": [
+        "creativity",
+        "research-methods"
+      ],
+      "priority": "P2",
+      "archived": false,
+      "pinned_at": null
+    }
+  ],
+  "phone_workshop_sources": [
+    {
+      "id": "01M8SVF303P18YMZS17YCAQ9AV",
+      "title": "The complete guide to explaining with analogies (with examples, pitfalls, and a worked case study from a real project)",
+      "skills": [
+        "teaching",
+        "workshop-practice"
+      ],
+      "priority": "P1",
+      "archived": false,
+      "pinned_at": "2026-12-02 16:03:24.674000+00:00"
+    },
+    {
+      "id": "01M8SVF329EDHKMFYKEF0ZAJ5S",
+      "title": "The complete guide to incubation (with examples, pitfalls, and a worked case study from a real project)",
+      "skills": [
+        "creativity",
+        "workshop-practice"
+      ],
+      "priority": "P1",
+      "archived": false,
+      "pinned_at": "2026-11-23 22:26:36+00:00"
+    }
+  ]
+}

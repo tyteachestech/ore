@@ -155,6 +155,32 @@ journey("skill note: a toggle he closed is still closed after a reload, and of t
   }
 });
 
+journey("skill note: a closed toggle moved below one with the same title stays closed, and the other stays open (real-use round 16)", async (page) => {
+  const was = ((await ore("notes", "--skill", "teaching")) as { text: string }).text;
+  await ore("notes", "--skill", "teaching", "--set", "<details><summary>Before a meeting</summary>\n\nFirst body.\n\n</details>\n\n<details><summary>Before a meeting</summary>\n\nSecond body.\n\n</details>\n");
+  const toggles = page.locator(".skill-note .note-editor .toggle");
+  const state = () => toggles.evaluateAll((ts) => ts.map((t) => `${/First/.test(t.textContent ?? "") ? "first" : "second"}:${t.classList.contains("closed") ? "closed" : "open"}`).join());
+  try {
+    await page.reload();
+    await page.locator(".sidebar .side-item", { hasText: "Teaching" }).first().click();
+    await toggles.nth(1).waitFor();
+    await page.waitForTimeout(300);
+    await toggles.nth(0).locator(".toggle-caret").click();
+    await until("the first closes", async () => (await state()) === "first:closed,second:open");
+    await toggles.nth(0).locator(".toggle-summary").click();
+    await page.keyboard.press("Meta+Shift+ArrowDown");
+    await until("the first is below the second, still the closed one", async () => (await state()) === "second:open,first:closed").catch(async () => { throw new Error(`after the move: ${await state()} (want second:open,first:closed)`); });
+    await page.waitForTimeout(400);
+    await page.reload();
+    await page.locator(".sidebar .side-item", { hasText: "Teaching" }).first().click();
+    await toggles.nth(1).waitFor();
+    await until("and after a reload", async () => (await state()) === "second:open,first:closed").catch(async () => { throw new Error(`after a reload: ${await state()} (want second:open,first:closed)`); });
+  } finally {
+    await ore("notes", "--skill", "teaching", "--set", was);
+    await page.evaluate(() => localStorage.removeItem("ore.note-folds"));
+  }
+});
+
 journey("note shortcuts as in Notion: # in a numbered item makes a heading; Markdown pasted into the note comes in as blocks and adds no source", async (page) => {
   const html = () => page.locator(".note-editor .ProseMirror").innerHTML();
   await openSource(page, AGENTS);

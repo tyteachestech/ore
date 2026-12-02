@@ -273,6 +273,12 @@ journey("try it: 4 marks a technique, the Forge makes it the one he is trying, e
   await page.locator(".try-go", { hasText: "I did it" }).click();
   const field = page.getByLabel("How did it go?");
   await field.fill("Caught two gaps before recording");
+  // Left half-written (a reload, a restart): the try opens on his words, not on "I did it" again (real-use round 16).
+  await Bun.sleep(500);
+  await page.reload();
+  await openTry();
+  await field.waitFor({ timeout: 5000 }).catch(() => { throw new Error("the try came back with his half-written write-up hidden behind I did it"); });
+  if ((await field.inputValue()) !== "Caught two gaps before recording") throw new Error("the half-written write-up is gone");
   await page.evaluate(() => ((window as unknown as { __ORE_FAIL: Record<string, string> }).__ORE_FAIL = { tried: "The library is read-only." }));
   await page.keyboard.press("Enter");
   await page.locator(".toast[role=alert]").filter({ hasText: "The library is read-only." }).waitFor();
@@ -723,7 +729,7 @@ journey("dig: Esc during the mole's questions keeps the answer he sent and the o
   }
 });
 
-journey("dig: the app opened again during the mole's questions comes back to the question he was on, his sent answer and the one he was typing kept (F1167)", async (page) => {
+journey("dig: the app opened again during the mole's questions comes back to the question he was on, his sent answer and the one he was typing kept, two days later too (F1167)", async (page) => {
   const GOAL = "Explain how to study to a new teacher, from memory";
   const src = ((await ore("ls", "--skill", "learning")) as { id: string; title: string }[]).find((i) => i.title.startsWith("The Testing Effect"))!;
   const note = ((await ore("notes", "--skill", "learning")) as { text: string }).text;
@@ -750,7 +756,9 @@ journey("dig: the app opened again during the mole's questions comes back to the
     // library's dig, and his kept answers under that dig's id, as the real mole leaves them.
     const real = ((await ore("dig", "learning")) as { last: { id: string } }).last.id;
     const file = join(LIB, "skills", "learning", "digs.json");
-    const digs = JSON.parse(readFileSync(file, "utf8")) as { asks?: unknown }[];
+    const digs = JSON.parse(readFileSync(file, "utf8")) as { asks?: unknown; at: string }[];
+    // He comes back two evenings later: his answers are still kept, so the Dig is still his to finish (real-use round 16).
+    digs.at(-1)!.at = new Date(Date.now() - 2 * 86_400_000).toISOString();
     digs.at(-1)!.asks = (JSON.parse(readFileSync(join(import.meta.dir, "..", "ai", "dig.ask.json"), "utf8")) as { asks: unknown }).asks;
     writeFileSync(file, JSON.stringify(digs, null, 2));
     await page.evaluate((id) => {
@@ -761,11 +769,14 @@ journey("dig: the app opened again during the mole's questions comes back to the
     // The app quits (a restart, a crash): no Esc, no Close.
     await page.reload();
     await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
-    await page.getByRole("button", { name: "Dig", exact: true }).click();
+    // The button says his Dig is waiting (real-use round 16).
+    await page.getByRole("button", { name: "Continue Dig", exact: true }).click();
     await dig.getByText("all your quizzing in one evening").waitFor().catch(() => { throw new Error("the Dig opened blank: the question he was on is gone"); });
     if ((await dig.getByLabel("Your answer").inputValue()) !== "Spread it over the week.") throw new Error("the answer he was typing is gone");
     await dig.getByRole("button", { name: /^Answer/ }).click();
     await until("both answers go to the library", async () => calls.calls.some((c) => c[0] === "dig" && c.some((a) => a.includes("The hard one, the effort is what builds it.")) && c.some((a) => a.includes("Spread it over the week."))));
+    // Ended: nothing of it is kept, so the button of the journeys below says Dig again.
+    await until("the ended Dig's answers are no longer kept", () => page.evaluate(() => !(localStorage.getItem("ore.dig-asks") ?? "").includes("Spread it over the week.")));
   } finally {
     const last = ((await ore("dig", "learning")) as { last: { id: string } | null }).last;
     if (last) await ore("dig", "learning", "--drop", last.id);
@@ -1495,7 +1506,7 @@ journey("dig and forge: an explanation and a write-up he was typing, and a try n
     await page.getByLabel("I’ll…").fill("");
     await page.keyboard.press("Escape");
     await skill(/^Learning$/);
-    await page.getByRole("button", { name: "Dig", exact: true }).click();
+    await page.getByRole("button", { name: "Continue Dig", exact: true }).click();
     await until("the explanation he was writing is back in the Dig", async () => (await dig.getByLabel("What you remember").inputValue()) === "Spacing works because the forgetting between");
     await dig.getByLabel("What you remember").fill("");
     await page.keyboard.press("Escape");
@@ -1503,7 +1514,7 @@ journey("dig and forge: an explanation and a write-up he was typing, and a try n
     await skill(/^Focus & Attention$/);
     await page.getByRole("button", { name: "Forge" }).click();
     await row.locator(".forge-open").click();
-    await page.getByRole("button", { name: "I did it" }).click();
+    // The page opens on the write-up he left (F1182): no "I did it" to press first.
     await until("the write-up he was typing is back", async () => (await page.getByLabel("How did it go?").inputValue()) === "Got three of five, the rest");
     await page.getByLabel("How did it go?").fill("");
     await page.keyboard.press("Escape");
