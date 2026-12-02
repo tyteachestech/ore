@@ -134,6 +134,10 @@ export function PhoneSettings({ reload, onPulled, notify }: { reload: number; on
           <PhoneSwitch id="voice" checked={voice} onCheckedChange={setVoice} />
         </Row>
       </Group>
+      {/* Changes say nothing on the iPhone (D398), so the way to take one back is written here. */}
+      <Group title="Undo">
+        <Row title="Take a change back" text="Shake the iPhone, or swipe left with three fingers. Swipe right to do it again." />
+      </Group>
       <Group title="iCloud">
         <Sync onPulled={onPulled} />
       </Group>

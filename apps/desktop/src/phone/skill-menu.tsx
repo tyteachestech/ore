@@ -1,6 +1,6 @@
 import { Folder, X } from "../icons";
 import { importanceActions } from "../importance";
-import type { MenuAction } from "../Menu";
+import { askFirst, type MenuAction } from "../Menu";
 import { layoutOf, skillGroups } from "../Skills";
 import type { Skill } from "../ore";
 import type { skillActions } from "../list-actions";
@@ -84,7 +84,7 @@ export function skillMenu({ skills, actions, open, review, exercises, edit }: {
       { id: "rename", label: "Rename…", run: rename },
       ...(i > 0 ? [{ id: "up", label: "Move up", run: () => nudge(-1) }] : []),
       ...(i >= 0 && i < named.length - 1 ? [{ id: "down", label: "Move down", run: () => nudge(1) }] : []),
-      { id: "delete", label: "Delete collection", danger: true, divider: true, run: () => void actions.deleteCollection(name) },
+      askFirst({ id: "delete", label: "Delete collection", danger: true, divider: true, run: () => void actions.deleteCollection(name) }, `Delete “${name}”`),
     ];
   };
   return Object.assign(menu, { collection, renameCollection: actions.renameCollection });

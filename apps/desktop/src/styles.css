@@ -3436,6 +3436,7 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 .phone .popup { width: calc(100vw - 24px); }
 /* At 44pt the tools don't stack beside two rows: on the phone they run in a row under the note. */
 .phone .popup { grid-template-columns: 1fr; }
+.phone .popup-tools .intent.remove.sure { width: auto; flex: none; padding: 0 10px; color: var(--error); white-space: nowrap; }
 .phone .popup-tools { grid-column: 1; grid-row: 3; display: flex; justify-content: flex-end; gap: 2px; padding: 6px 0 0; border-left: 0; align-self: auto; }
 .phone .quiz-sure button, .phone .review-foot button, .phone .quiz-foot button { min-height: 44px; }
 /* A confidence label that wraps at a large text size grows its button (and its row) instead of hanging below it. */

@@ -659,8 +659,14 @@ journey("tutor stop and copy: the send button stops a reply (⌘. too), words wr
     await page.waitForTimeout(300);
     if (await tutor.getByText("Reply 1").count()) throw new Error("a stopped reply landed anyway");
     // Try again on the stopped turn runs it anew, and that answer lands.
-    await tutor.getByRole("button", { name: "Try again" }).click();
+    // From the keys: the button goes as the turn runs again, so the caret goes to the message box, where his next
+    // words land (real-use round 19: focus fell to the page and they were dropped).
+    await tutor.getByRole("button", { name: "Try again" }).focus();
+    await page.keyboard.press("Enter");
     await until("it asks again", async () => held.length === 1);
+    await page.keyboard.type("Why");
+    if ((await field.inputValue()) !== "Why") throw new Error(`after Try again from the keys his next words went nowhere: the box holds “${await field.inputValue()}”`);
+    await field.fill("");
     held.shift()!();
     await tutor.getByText("Reply 2").waitFor();
     // Words already written stay as the reply; ⌘. stops from the keyboard.

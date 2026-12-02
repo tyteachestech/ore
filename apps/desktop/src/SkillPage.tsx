@@ -15,7 +15,7 @@ import { clickBelow, LinkedFrom, NoteBody, useNotes } from "./Notes";
 import { FindBar, onceFound } from "./Find";
 import { escTaken, Hint } from "./Hint";
 import { Working } from "./Working";
-import { MoreButton, WithMenu, type MenuAction } from "./Menu";
+import { askFirst, MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { DotRing } from "./Ring";
 import { Gem, GEM_WORD, gemHint, GemRing, levelRing, NearGoal, type GemKind } from "./Gem";
 import { change, valueChange } from "./change";
@@ -819,7 +819,7 @@ function QuestionRow({ q, skill, onQuestion, onOpenSource, onAdded, onStatus, on
       { id: "research", label: "Begin research", run: () => void research() },
     ]),
     { id: "status", label: done ? "Reopen" : "Mark answered", run: () => onStatus(q, done ? "open" : "done") },
-    { id: "delete", label: "Delete question", danger: true, divider: true, run: () => onRemove(q) },
+    askFirst({ id: "delete", label: "Delete question", danger: true, divider: true, run: () => onRemove(q) }, "Delete this question"),
   ];
 
   return (

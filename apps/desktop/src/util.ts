@@ -15,7 +15,9 @@ import { localDay } from "../../../packages/core/src/ids";
 /** `stay`: an error toast that stays until its Try again is pressed or its × dismisses it, for a failure only that toast can recover. */
 /** `slot`: one toast at a time for it; a new one takes the place of the one showing (a retry that failed again),
  *  and a quiet one takes it away (what failed has since been saved). */
-export type Notify = (message: string, kind?: "info" | "error" | "progress" | "quiet", undo?: () => Promise<unknown>, redo?: () => Promise<unknown>, show?: () => void, stay?: boolean, slot?: string) => Forget;
+/** `made`: an `info` whose result he can't see where he is (a source added, an exercise made from a cell): the
+ *  iPhone, which keeps a change that worked quiet (D398), still says it. */
+export type Notify = (message: string, kind?: "info" | "made" | "error" | "progress" | "quiet", undo?: () => Promise<unknown>, redo?: () => Promise<unknown>, show?: () => void, stay?: boolean, slot?: string) => Forget;
 /** What `notify` returns: call it to take the step off the history; `undo()` takes the step back as ⌘Z would
  *  (a screen's own Undo button), so it can be redone and a failure is reported the same way. `hold(write)`: the
  *  step went on the history before its own write landed (so a ⌘Z meanwhile takes back this step, not the one before

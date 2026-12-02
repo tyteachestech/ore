@@ -5,7 +5,7 @@ import { readAnnotations, type Annotation } from "../annotations.ts";
 import { reflections } from "../tries.ts";
 import { locate } from "../anchoring.ts";
 import { listQuestions } from "../questions.ts";
-import { blankProblem, cardTextProblem, ContentType, CardKind, listCards, rubricProblem, writeNewCard, type Card } from "../cards.ts";
+import { blankProblem, cardTextProblem, ContentType, CardKind, listCards, rubricProblem, writeCardMeta, writeNewCard, type Card } from "../cards.ts";
 import { stringifyFrontmatter } from "../frontmatter.ts";
 import { sha256, writeAtomic } from "../fsutil.ts";
 import { nowIso, slugify } from "../ids.ts";
@@ -303,6 +303,10 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
     if (meta !== fresh.meta) {
       meta = parseItemMeta(meta);
       writeAtomic(fresh.docPath, stringifyFrontmatter(meta, fresh.body));
+      // An exercise made before the source was classified (a table cell, while prequestions were still being
+      // written) joins the skills its source just got, as one does when he files the source himself (skills.ts).
+      const got = meta.skills.filter((id) => !fresh.meta.skills.includes(id));
+      if (got.length) for (const c of listCards(lib, meta.id).filter((c) => got.some((id) => !c.meta.skills.includes(id)))) writeCardMeta(c, { ...c.meta, skills: [...new Set([...c.meta.skills, ...got])] });
     }
     // Highlights (as a card's own or one it groups), the note version and prequestions drafted by an earlier
     // run, or one that overlapped this one, are skipped; one run may give a highlight two drafts.

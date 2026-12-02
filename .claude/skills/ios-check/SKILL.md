@@ -15,6 +15,7 @@ Copy what Apple's own apps do (Books, Notes, Mail) and check against Apple's Hum
 - Native gestures: swipe from the left edge goes back on every pushed screen; pull, tap and long-press act as they do in Apple's apps.
 - One tap per action: a selection offers its actions at once (as Books shows its highlight colours), never a button that opens another button.
 - Fits a regular iPhone (390 to 430 pt wide, no foldables): nothing wider than the screen, popovers included (they portal outside the phone screens, so style them under `.phone`); inputs 16px so iOS never zooms; nothing hidden under the keyboard (`--keyboard`) or the home indicator (safe areas).
+- A change that worked says nothing (Tyler 2026-12-01, D398): no toast with Undo, as in Mail and Notes; the shake and the three-finger swipe take it back, so every change still goes on the history through `notify`, which keeps it quiet on the iPhone. A menu row that deletes what can't be found again asks first (`askFirst`, Menu.tsx); archive doesn't. Toasts are for failures, long steps and a way on (Show).
 - Check it at 390 pt with touch (Playwright `hasTouch`) and in the iOS simulator before calling it done.
 
 ## Run it
