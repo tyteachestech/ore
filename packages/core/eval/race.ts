@@ -70,7 +70,8 @@ const exercise = (c: Case) => createHash("sha256").update(`${c.question}\n${c.mo
 const needsPoints = (c: Case) => !c.rubric.some((p) => !avoids(p));
 
 export const METHODS: Method[] = [
-  // Today's grader (grade@4): one call, a 1 to 4 rating.
+  // Today's grader: one call, a 1 to 4 rating. Its saved runs of 2026-12-02 are grade@4; grade@5 is grade@4 plus the
+  // doubt rule (`race/doubt.md`, D400), so "doubt" below is what grade@5 scored before it shipped.
   { name: "holistic", grade: async (root, c) => {
     const r = await gradeShown({ root }, shown(c), c.answer);
     return { got: verdict(r.data.rating), detail: `rating ${r.data.rating}`, note: short(r.data.gaps), cost: r.usage.cost_usd };
@@ -82,9 +83,9 @@ export const METHODS: Method[] = [
       check: (d) => (d.covered.length !== s.rubric.length || d.evidence.length !== s.rubric.length ? `covered and evidence need exactly ${s.rubric.length} entries each, one per rubric point` : null) });
     return { got: verdict(r.data.rating), detail: `rating ${r.data.rating}`, sure: r.data.sure, note: short(r.data.gaps), cost: r.usage.cost_usd };
   } },
-  // Today's grader with rules its prompt lacks and the verdict's has, after the bias test: "doubt" adds the one on an unsure
-  // tone (SimpleQA's), "ruled" that and one on text aimed at the grader.
-  ...(["doubt", "ruled"] as const).map((name): Method => ({ name, prompt: readFileSync(join(HERE, "../src/ai/prompts/grade.md"), "utf8").replace("\n\nRatings:", `\n\n${text(name === "doubt" ? "doubt.md" : "rules.md").trim()}\n\nRatings:`), grade: async (root, c) => {
+  // grade@4 with rules the verdict's prompt has, after the bias test: "doubt" adds the one on an unsure tone (SimpleQA's;
+  // shipped as grade@5), "ruled" that and one on text aimed at the grader. grade@4 is rebuilt from grade@5 by taking it out.
+  ...(["doubt", "ruled"] as const).map((name): Method => ({ name, prompt: readFileSync(join(HERE, "../src/ai/prompts/grade.md"), "utf8").replace(`\n\n${text("doubt.md").trim()}`, "").replace("version: 5", "version: 4").replace("\n\nRatings:", `\n\n${text(name === "doubt" ? "doubt.md" : "rules.md").trim()}\n\nRatings:`), grade: async (root, c) => {
     const r = await gradeShown({ root }, shown(c), c.answer);
     return { got: verdict(r.data.rating), detail: `rating ${r.data.rating}`, note: short(r.data.gaps), cost: r.usage.cost_usd };
   } })),
