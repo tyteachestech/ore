@@ -82,6 +82,12 @@ export const METHODS: Method[] = [
       check: (d) => (d.covered.length !== s.rubric.length || d.evidence.length !== s.rubric.length ? `covered and evidence need exactly ${s.rubric.length} entries each, one per rubric point` : null) });
     return { got: verdict(r.data.rating), detail: `rating ${r.data.rating}`, sure: r.data.sure, note: short(r.data.gaps), cost: r.usage.cost_usd };
   } },
+  // Today's grader with rules its prompt lacks and the verdict's has, after the bias test: "doubt" adds the one on an unsure
+  // tone (SimpleQA's), "ruled" that and one on text aimed at the grader.
+  ...(["doubt", "ruled"] as const).map((name): Method => ({ name, prompt: readFileSync(join(HERE, "../src/ai/prompts/grade.md"), "utf8").replace("\n\nRatings:", `\n\n${text(name === "doubt" ? "doubt.md" : "rules.md").trim()}\n\nRatings:`), grade: async (root, c) => {
+    const r = await gradeShown({ root }, shown(c), c.answer);
+    return { got: verdict(r.data.rating), detail: `rating ${r.data.rating}`, note: short(r.data.gaps), cost: r.usage.cost_usd };
+  } })),
   // grade@5 (PR #659): yes or no per rubric point, or for the model answer as one point; code makes the rating.
   { name: "checklist", prompt: text("checklist.md"), grade: (root, c) => checklist(root, c) },
   // One verdict (right, partial, wrong, blank) by written rules for matching, after SimpleQA's grader.
