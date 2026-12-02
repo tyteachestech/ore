@@ -1,0 +1,131 @@
+{
+  "sessions": [
+    {
+      "type": "start",
+      "id": "01M8S5BQ1C0QMM89KT0N1ASYTN",
+      "ts": "2026-12-01T16:00:17.452Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8S5BQ1C0QMM89KT0N1ASYTN",
+      "ts": "2026-12-01T16:00:33.177Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M8VQRJT2PX8CK790K0WXKPW3",
+      "ts": "2026-12-02T16:00:22.338Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8VQRJT2PX8CK790K0WXKPW3",
+      "ts": "2026-12-02T16:01:09.168Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 1,
+      "cut": [],
+      "depth_days": 3,
+      "longest_days": 8,
+      "kept_skills": [
+        {
+          "skill": "learning",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "type": "start",
+      "id": "01M90WHVKTYWXEE148SRB8M1WS",
+      "ts": "2026-12-04T16:00:17.018Z"
+    },
+    {
+      "type": "end",
+      "id": "01M90WHVKTYWXEE148SRB8M1WS",
+      "ts": "2026-12-04T16:00:17.985Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M93EZ0CKS0S5FPGYQ420NN9Q",
+      "ts": "2026-12-05T16:00:31.123Z"
+    },
+    {
+      "type": "end",
+      "id": "01M93EZ0CKS0S5FPGYQ420NN9Q",
+      "ts": "2026-12-05T16:01:27.099Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 0,
+      "cut": [],
+      "depth_days": 1,
+      "kept_skills": [
+        {
+          "skill": "learning",
+          "n": 1
+        }
+      ]
+    }
+  ],
+  "video_cards": [
+    {
+      "id": "01M8YA6XAPEJPMRQJ0ZJ5VEW19",
+      "kind": "prompt",
+      "created": "2026-12-03T16:01:15.094Z",
+      "from": null
+    },
+    {
+      "id": "01M90WPT9EQSWNS369K2KAYPC6",
+      "kind": "prompt",
+      "created": "2026-12-04T16:02:59.502Z",
+      "from": "prequestion"
+    },
+    {
+      "id": "01M90WJ4AEW2B5CRRBJV7PYT1N",
+      "kind": "card",
+      "created": "2026-12-04T16:00:25.934Z",
+      "from": null
+    },
+    {
+      "id": "01M90WPT9G0GSV8VKR4FD9YVGS",
+      "kind": "prompt",
+      "created": "2026-12-04T16:02:59.504Z",
+      "from": "notes"
+    },
+    {
+      "id": "01M90WPT9FPEAGVZWQJK6BYM6H",
+      "kind": "prompt",
+      "created": "2026-12-04T16:02:59.503Z",
+      "from": "prequestion"
+    },
+    {
+      "id": "01M90WPT9FPEAGVZWQJK6BYM6G",
+      "kind": "prompt",
+      "created": "2026-12-04T16:02:59.503Z",
+      "from": "prequestion"
+    },
+    {
+      "id": "01M90WPT9FPEAGVZWQJK6BYM6F",
+      "kind": "prompt",
+      "created": "2026-12-04T16:02:59.503Z",
+      "from": "prequestion"
+    }
+  ],
+  "originals": [
+    {
+      "input": "fieldwork.epub",
+      "saved": "codex-out/libs/reader3/items/2026/fieldwork-a-learning-notebook-01M8S5DBW3R2G97G6V6J31S060/source.epub",
+      "equal": true
+    },
+    {
+      "input": "field-notes.pdf",
+      "saved": "codex-out/libs/reader3/items/2026/field-notes-01M8S5H7M863JVVBNSNBWP4HNA/source.pdf",
+      "equal": true
+    }
+  ]
+}

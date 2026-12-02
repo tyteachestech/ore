@@ -1,0 +1,5 @@
+await select('Her first explanation is a possibility to examine, not a conclusion to defend.');
+await page.getByRole('textbox',{name:'Note',exact:true}).fill('PDF: compare the observation with the proposed cause.');await page.keyboard.press('Escape');
+await page.keyboard.press('Meta+f');await measure('PDF Find workshop 09',()=>page.getByLabel(/^Find in/).fill('Workshop 09, case 02.'),()=>page.locator('.find-count').filter({hasText:/1\//}).waitFor());await page.keyboard.press('Escape');await shot('d1-pdf-midway');
+log('Read: 40-page PDF annotated and Find reached a later page. Tutor answered while closed, with reply notification; saved selected passage, chapter context and 3 citations. Import from an open reader keeps that reader open.');
+await page.keyboard.press('Meta+n');await page.getByPlaceholder('Paste a link, a file or any text…').fill('https://www.youtube.com/watch?v=5MgBikgcWnY');global.importStart=performance.now();await page.getByRole('button',{name:'↵ Add',exact:true}).click();await page.waitForTimeout(400);console.log((await page.locator('body').innerText()).slice(-1000));

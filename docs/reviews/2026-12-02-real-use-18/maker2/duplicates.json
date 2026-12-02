@@ -1,0 +1,38 @@
+[
+  {
+    "id": "01M8S5H1DQZWZF3FBP5RMVKCBR",
+    "file": "01M8S5H1DQZWZF3FBP5RMVKCBR.md",
+    "kind": "card",
+    "state": "draft",
+    "created": "2026-12-01T16:03:11.927Z",
+    "question": "How many seconds of silent recall come before the group discussion?",
+    "answer": "30 seconds"
+  },
+  {
+    "id": "01M93F9V0V1YB4AYBQH54JBE5N",
+    "file": "01M93F9V0V1YB4AYBQH54JBE5N.md",
+    "kind": "card",
+    "state": "draft",
+    "created": "2026-12-05T16:06:26.075Z",
+    "question": "Silent recall \u00b7 Duration?",
+    "answer": "30 seconds"
+  },
+  {
+    "id": "01M93FC13GNH3P9SEB64APGE3A",
+    "file": "01M93FC13GNH3P9SEB64APGE3A.md",
+    "kind": "card",
+    "state": "draft",
+    "created": "2026-12-05T16:07:37.840Z",
+    "question": "How much time is allotted for explaining to a partner?",
+    "answer": "2 minutes"
+  },
+  {
+    "id": "01M93FCMQAP2YMV8F04N5SZBKB",
+    "file": "01M93FCMQAP2YMV8F04N5SZBKB.md",
+    "kind": "card",
+    "state": "draft",
+    "created": "2026-12-05T16:07:57.931Z",
+    "question": "Pair explanation \u00b7 Duration?",
+    "answer": "2 minutes"
+  }
+]
