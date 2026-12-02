@@ -635,7 +635,8 @@ export function clearKeptLater(lib: Library): void {
 
 /** `teach`: the AI's one line on what the post would teach him, when it has one (D384). */
 export type FeedPost = Post & { read: boolean; feed_title: string; preview?: string; later?: true; teach?: string };
-export type FeedView = { feeds: (Feed & { checked_at?: string; error?: string })[]; posts: FeedPost[] };
+/** `kept`: how many posts of the last two weeks he kept as sources, so an empty Feed can say where they went. */
+export type FeedView = { feeds: (Feed & { checked_at?: string; error?: string })[]; posts: FeedPost[]; kept: number };
 
 /** The Feed: posts from the last two weeks and the ones he put on Later (`later`), newest first, without the ones he kept as sources. */
 export function feedView(lib: Library, now = new Date(), withSummary = false): FeedView {
@@ -648,6 +649,7 @@ export function feedView(lib: Library, now = new Date(), withSummary = false): F
   const later = new Map([...laterMarks(lib)].filter(([, m]) => m.on));
   const teach = readTeach(lib).lines;
   const seen = new Set<string>();
+  const saved = new Set<string>();
   const posts = feeds
     // A muted post is left out, unless he put it on Later himself.
     .flatMap((f) => {
@@ -658,10 +660,11 @@ export function feedView(lib: Library, now = new Date(), withSummary = false): F
     // After the feeds' own posts, so a Later post still listed shows as its feed has it now.
     .concat([...later.values()].flatMap((m) => (m.post ? [{ ...m.post, feed_title: feeds.find((f) => f.url === m.post!.feed)?.title ?? m.post.feed_title, listed: false }] : [])))
     // A post with no date counts as new until the feed stops listing it.
+    .filter((p) => (kept.has(linkKey(p.url)) && p.listed && saved.add(linkKey(p.url)), true))
     .filter((p) => !kept.has(linkKey(p.url)) && (later.has(linkKey(p.url)) || p.listed) && !seen.has(linkKey(p.url)) && seen.add(linkKey(p.url)))
     .map(({ summary, listed: _, ...p }): FeedPost => ({ ...p, ...(withSummary && summary ? { summary } : {}), ...(teach[p.url]?.line ? { teach: teach[p.url]!.line } : {}), read: read.has(linkKey(p.url)), ...(previews.has(linkKey(p.url)) ? { preview: previews.get(linkKey(p.url)) } : {}), ...(later.has(linkKey(p.url)) ? { later: true } : {}) }))
     .sort((a, b) => (b.published ?? "").localeCompare(a.published ?? ""));
-  return { feeds: feeds.map((f) => ({ ...f, checked_at: cache.feeds[f.url]?.checked_at, error: cache.feeds[f.url]?.error })), posts };
+  return { feeds: feeds.map((f) => ({ ...f, checked_at: cache.feeds[f.url]?.checked_at, error: cache.feeds[f.url]?.error })), posts, kept: saved.size };
 }
 
 // ---- What a post would teach him: one AI line per post (`ai/teach.ts`), kept here in the disposable index.

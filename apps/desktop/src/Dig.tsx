@@ -270,6 +270,8 @@ export function DigPopup({ skill, blocked, append, notify, onPassage, onClose }:
                   ))}
                 </div>
               )}
+              {/* Nothing was checked: say it is saved and why, or it ends with no word (real-use rounds 16 and 18). */}
+              {!veins.length && <p className="quiet">Saved in your note. A Dig is checked against this skill’s Key points, and it has fewer than two so far.</p>}
               <div className="skill-recall-foot">
                 <button className="pill-btn" autoFocus onClick={close}>
                   Done <kbd>Esc</kbd>

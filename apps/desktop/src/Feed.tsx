@@ -486,7 +486,7 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
       <>
         {failing.map(retryLine)}
         {shown.length ? grid(shown.map((p) => row(p, true))) : checking ? <div className="empty-state"><Working label="Checking your feeds…" /></div> : (
-          <div className="empty-state">{show === "unread" && data.posts.length ? <>All read. <button className="link" onClick={() => setShow("all")}>Show all</button> to see them again.</> : "No posts in the last two weeks."}</div>
+          <div className="empty-state">{show === "unread" && data.posts.length ? <>All read. <button className="link" onClick={() => setShow("all")}>Show all</button> to see them again.</> : data.kept ? "The posts of the last two weeks are in your sources: you kept them." : "No posts in the last two weeks."}</div>
         )}
       </>
     );

@@ -286,7 +286,7 @@ export function PhoneFeed({ tick, notify, onOpen, onFollow, refresh }: { tick: n
                   </button>
                 </>
               ) : (
-                "No posts in the last two weeks."
+                (data.kept ? "The posts of the last two weeks are in your sources: you kept them." : "No posts in the last two weeks.")
               )}
             </p>
           )}
