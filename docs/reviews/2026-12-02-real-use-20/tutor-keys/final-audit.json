@@ -1,0 +1,246 @@
+{
+  "daily": [
+    {
+      "day": 1,
+      "date": "2026-12-03",
+      "ratings": [
+        {
+          "card": "01M8TCEFQXK82RDV8X4RRWJZX5",
+          "rating": 1,
+          "elapsed_ms": 12075,
+          "ts": "2026-12-03T16:00:13.568Z",
+          "due_before": "2026-02-19T08:19:55.324Z",
+          "due_after": "2026-12-04T16:00:13.568Z",
+          "was_due": true,
+          "new": false
+        }
+      ],
+      "credited_ms": 12075,
+      "session_reviews": 1,
+      "kept": 0,
+      "empty_sessions": 0
+    },
+    {
+      "day": 2,
+      "date": "2026-12-04",
+      "ratings": [
+        {
+          "card": "01M8TCEFR7EHPGMAYWHQ6CXFDY",
+          "rating": 1,
+          "elapsed_ms": 790,
+          "ts": "2026-12-04T16:00:09.717Z",
+          "due_before": "2026-07-06T20:33:24.295Z",
+          "due_after": "2026-12-05T16:00:09.717Z",
+          "was_due": true,
+          "new": false
+        }
+      ],
+      "credited_ms": 790,
+      "session_reviews": 1,
+      "kept": 0,
+      "empty_sessions": 0
+    },
+    {
+      "day": 3,
+      "date": "2026-12-05",
+      "ratings": [
+        {
+          "card": "01M8TCEFR571DB045C396T0PDG",
+          "rating": 2,
+          "elapsed_ms": 786,
+          "ts": "2026-12-05T16:01:15.790Z",
+          "due_before": "2026-02-11T22:58:41.246Z",
+          "due_after": "2027-01-02T16:01:15.790Z",
+          "was_due": true,
+          "new": false
+        }
+      ],
+      "credited_ms": 786,
+      "session_reviews": 1,
+      "kept": 1,
+      "empty_sessions": 0
+    },
+    {
+      "day": 4,
+      "date": "2026-12-06",
+      "ratings": [
+        {
+          "card": "01M8TCEFQWK3RMG8XG4CGWK3HB",
+          "rating": 3,
+          "elapsed_ms": 577,
+          "ts": "2026-12-06T16:00:31.726Z",
+          "due_before": "2026-04-06T22:54:00.953Z",
+          "due_after": "2027-01-19T16:00:31.726Z",
+          "was_due": true,
+          "new": false
+        }
+      ],
+      "credited_ms": 577,
+      "session_reviews": 1,
+      "kept": 1,
+      "empty_sessions": 0
+    },
+    {
+      "day": 5,
+      "date": "2026-12-07",
+      "ratings": [
+        {
+          "card": "01M8TCEFR7EHPGMAYWHQ6CXFE3",
+          "rating": 1,
+          "elapsed_ms": 39336,
+          "ts": "2026-12-07T16:06:21.040Z",
+          "due_before": "2026-06-04T05:21:02.383Z",
+          "due_after": "2026-12-08T16:06:21.040Z",
+          "was_due": true,
+          "new": false
+        }
+      ],
+      "credited_ms": 39336,
+      "session_reviews": 1,
+      "kept": 0,
+      "empty_sessions": 1
+    }
+  ],
+  "chats": [
+    {
+      "file": "chats/mx7qrfli-1.json",
+      "title": "Delayed recall and rereading",
+      "turns": [
+        {
+          "message": "The paragraph says repeated effort beats one big push. Explain why recalling an idea after a delay differs from rereading it. Keep this short.",
+          "replyPresent": true,
+          "stopped": false,
+          "ai": {
+            "vendor": "codex",
+            "model": "gpt-6.2-sol",
+            "prompt_version": "tutor@22"
+          },
+          "versions": []
+        },
+        {
+          "message": "Does reconstructing the idea expose gaps that rereading hides? Explain in two sentences.",
+          "replyPresent": true,
+          "stopped": false,
+          "ai": {
+            "vendor": "codex",
+            "model": "gpt-6.2-sol",
+            "prompt_version": "tutor@22"
+          },
+          "versions": []
+        },
+        {
+          "message": "What should I do after a wrong recall, before trying tomorrow?",
+          "replyPresent": true,
+          "stopped": false,
+          "ai": {
+            "vendor": "codex",
+            "model": "gpt-6.2-sol",
+            "prompt_version": "tutor@22"
+          },
+          "versions": []
+        },
+        {
+          "message": "Can you give one short example of a useful check after failed recall?",
+          "replyPresent": true,
+          "stopped": false,
+          "ai": {
+            "vendor": "codex",
+            "model": "gpt-6.2-sol",
+            "prompt_version": "tutor@22"
+          },
+          "versions": []
+        },
+        {
+          "message": "Can I test understanding with a new example? Give me a short exercise without its answer.",
+          "replyPresent": true,
+          "stopped": false,
+          "ai": {
+            "vendor": "codex",
+            "model": "gpt-6.2-sol",
+            "prompt_version": "tutor@22"
+          },
+          "versions": []
+        },
+        {
+          "message": "I would check the explanation, close it and explain the missing step; tomorrow I would choose a different hill and explain how the gears help without notes.",
+          "replyPresent": true,
+          "stopped": false,
+          "ai": {
+            "vendor": "codex",
+            "model": "gpt-6.2-sol",
+            "prompt_version": "tutor@22"
+          },
+          "versions": []
+        },
+        {
+          "message": "How should I change my practice when I recall a definition but cannot use it in a new situation?",
+          "replyPresent": true,
+          "stopped": false,
+          "ai": {
+            "vendor": "codex",
+            "model": "gpt-6.2-sol",
+            "prompt_version": "tutor@22"
+          },
+          "versions": []
+        },
+        {
+          "message": "Please make that a short plan for tomorrow.",
+          "replyPresent": true,
+          "stopped": false,
+          "ai": {
+            "vendor": "codex",
+            "model": "gpt-6.2-sol",
+            "prompt_version": "tutor@22"
+          },
+          "versions": []
+        },
+        {
+          "message": "All sources",
+          "replyPresent": false,
+          "stopped": true,
+          "versions": []
+        },
+        {
+          "message": "Day five: summarise the distinction between recognition and recall in one sentence.",
+          "replyPresent": true,
+          "stopped": false,
+          "ai": {
+            "vendor": "codex",
+            "model": "gpt-6.2-sol",
+            "prompt_version": "tutor@22"
+          },
+          "versions": []
+        }
+      ]
+    },
+    {
+      "file": "chats/mx9680fl-5.json",
+      "title": "Checking understanding after a delay",
+      "turns": [
+        {
+          "message": "My next question is about delayed practice.How can I tell whether I understand a concept instead of just recognising its words? Two sentences.",
+          "replyPresent": true,
+          "stopped": false,
+          "ai": {
+            "vendor": "codex",
+            "model": "gpt-6.2-sol",
+            "prompt_version": "tutor@22"
+          },
+          "versions": []
+        }
+      ]
+    },
+    {
+      "file": "chats/mxdgsuku-1.json",
+      "title": "All sources",
+      "turns": [
+        {
+          "message": "All sources",
+          "replyPresent": false,
+          "stopped": true,
+          "versions": []
+        }
+      ]
+    }
+  ]
+}

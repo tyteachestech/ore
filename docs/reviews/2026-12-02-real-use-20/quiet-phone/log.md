@@ -1,0 +1,35 @@
+- Day 1: Review: initial Later and Good produced no toast; undo restored the exercise and named Review focus. Redo produced Later and Rating toasts (no buttons), a possible quiet-policy mismatch.
+- Day 1: Capture: F1195 passed: add undo returned focus to Open menu, redo restored source bytes; allowed Added notification has no Undo/Redo button.
+- Day 1: Reading/organizing: rename saves quietly, but redoing it displays Renamed to My retrieval routine; same cause as Later/Rating redo.
+- Day 2: Reading/organizing: archiving the open source closed it and left focus on BODY; undo restored its saved source but focus stayed BODY. No success toast initially; redo showed Archived.
+- Day 2: Reading/organizing: Pin and Move to Done worked quietly and undo/redo restored each; Redo showed success notifications.
+- Day 2: Organizing: Delete collection asked with one Delete Craft row; confirm removed only the collection, undo restored membership, redo removed it again. Skill move, rename and archive each remained reversible.
+- Day 2: Review: one Fact checked locally without AI; Good, undo and redo saved one effective rating. Redo success toast reproduced on day 2; no Undo/Redo button.
+- Day 3: Reading: bin on a noted Key point asked Remove it and its note; undo restored passage plus exact note, redo removed both.
+- Day 3: Reading/questions: deleting the saved question from Learning asked first; confirmed delete, undo and redo preserved the intended question. Collected offered answering but I had to move to the skill question menu to find Delete.
+- Day 3: Review: Delete draft exercise asked with Delete this exercise; undo returned the exact FSRS question and redo removed it.
+- Day 4: Capture/Feed: live xkcd follow failed in browser with a clear reachability error; excluded as known harness network limitation. Using an authored one-post feed response to check Unfollow, not claiming live feed coverage.
+- Day 4: Capture/Feed: Unfollow asked first with one red row; confirm, undo and redo changed feeds.yaml correctly.
+- Day 4: Reading/organizing: open-source Archive again left BODY focused; undo restored source but still BODY (2/2 after reload, days 2 and 4).
+- Day 5: Capture: F1195 passed again after reload: undo landed on Open menu, redo restored source.
+- Day 5: Organizing: three consecutive undos showed a compact stack at the foot, with only newest text visible; no Undo/Redo buttons and no blocked control observed. All three redos restored add, pin and Done.
+- Day 5: Reading/organizing: injected rename write failure showed Test write unavailable and reopened Title with my words retained. Clearing the failure and pressing Enter saved; undo restored Sunday recall.
+- Day 5: Reopen: both authored sources, the pinned Done state, Practical AI in Life, restored Craft membership, noted Key point, question and feed persisted on the same page after reload.
+
+Timing ledger (added from the measurements kept during each day; these are sampled action intervals, not first-paint timings):
+- Day 1: Navigation/review/capture — Launch: 453 ms around the action; endpoint qualifications are in felt-slow.md.
+- Day 1: Navigation/review/capture — Launch: 273 ms around the action; endpoint qualifications are in felt-slow.md.
+- Day 1: Navigation/review/capture — Open review picker: 365 ms around the action; endpoint qualifications are in felt-slow.md.
+- Day 1: Navigation/review/capture — Later to next question: 114 ms around the action; endpoint qualifications are in felt-slow.md.
+- Day 1: Navigation/review/capture — Add text to readable source: 146 ms around the action; endpoint qualifications are in felt-slow.md.
+- Day 2: Navigation/review/capture — Day 2 reload: 547 ms around the action; endpoint qualifications are in felt-slow.md.
+- Day 2: Navigation/review/capture — Day 2 Good to next exercise: 232 ms around the action; endpoint qualifications are in felt-slow.md.
+- Day 3: Navigation/review/capture — Day 3 reload: 249 ms around the action; endpoint qualifications are in felt-slow.md.
+- Day 4: Navigation/review/capture — Day 4 reload: 177 ms around the action; endpoint qualifications are in felt-slow.md.
+- Day 4: Navigation/review/capture — Follow feed response: 1057 ms around the action; endpoint qualifications are in felt-slow.md.
+- Day 4: Navigation/review/capture — Follow fixture feed: 155 ms around the action; endpoint qualifications are in felt-slow.md.
+- Day 4: Navigation/review/capture — Day 4 check answer: 127 ms around the action; endpoint qualifications are in felt-slow.md.
+- Day 4: Navigation/review/capture — Day 4 rate Good: 202 ms around the action; endpoint qualifications are in felt-slow.md.
+- Day 5: Navigation/review/capture — Day 5 reload: 472 ms around the action; endpoint qualifications are in felt-slow.md.
+- Day 5: Navigation/review/capture — Day 5 add text: 473 ms around the action; endpoint qualifications are in felt-slow.md.
+- Day 5: Evidence check — early confirmation screenshots caught the slide-in animation. A separate fresh-page check after 600 ms placed Delete Craft fully on-screen at y=788–832 (44 pt high). No clipping finding.

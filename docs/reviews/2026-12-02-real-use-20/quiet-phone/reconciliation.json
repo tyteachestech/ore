@@ -1,0 +1,125 @@
+{
+  "effectiveRatings": 5,
+  "undoRecords": 2,
+  "days": [
+    {
+      "day": 1,
+      "date": "2026-12-02",
+      "ratings": [
+        {
+          "id": "01M8TC5BBWMN3CHB1V9855Q6R7",
+          "ts": "2026-12-02T16:01:47.011Z",
+          "rating": 3,
+          "elapsed_ms": 16163,
+          "due": "2026-12-20T16:01:47.011Z"
+        }
+      ],
+      "active_ms": 16163,
+      "receipts": [
+        {
+          "reviews": 1,
+          "kept": 1,
+          "rescued": 1,
+          "cut": [
+            "ai"
+          ]
+        }
+      ],
+      "expected_ring": "Under a minute today"
+    },
+    {
+      "day": 2,
+      "date": "2026-12-03",
+      "ratings": [
+        {
+          "id": "01M8TC5BBWMN3CHB1V9855Q6R6",
+          "ts": "2026-12-03T16:04:20.499Z",
+          "rating": 3,
+          "elapsed_ms": 36862,
+          "due": "2026-12-09T16:04:20.499Z"
+        }
+      ],
+      "active_ms": 36862,
+      "receipts": [
+        {
+          "reviews": 1,
+          "kept": 1,
+          "rescued": 1,
+          "cut": []
+        }
+      ],
+      "expected_ring": "Under a minute today"
+    },
+    {
+      "day": 3,
+      "date": "2026-12-04",
+      "ratings": [
+        {
+          "id": "01M8TC5BBWMN3CHB1V9855Q6R8",
+          "ts": "2026-12-04T16:02:13.233Z",
+          "rating": 1,
+          "elapsed_ms": 11165,
+          "due": "2026-12-05T16:02:13.233Z"
+        }
+      ],
+      "active_ms": 11165,
+      "receipts": [
+        {
+          "reviews": 1,
+          "kept": 0,
+          "rescued": 0,
+          "cut": []
+        }
+      ],
+      "expected_ring": "Under a minute today"
+    },
+    {
+      "day": 4,
+      "date": "2026-12-05",
+      "ratings": [
+        {
+          "id": "01M8TC5BBVN803KA04G1N569KK",
+          "ts": "2026-12-05T16:02:28.820Z",
+          "rating": 3,
+          "elapsed_ms": 49408,
+          "due": "2026-12-23T16:02:28.820Z"
+        }
+      ],
+      "active_ms": 49408,
+      "receipts": [
+        {
+          "reviews": 1,
+          "kept": 1,
+          "rescued": 1,
+          "cut": [
+            "learning"
+          ]
+        }
+      ],
+      "expected_ring": "Under a minute today"
+    },
+    {
+      "day": 5,
+      "date": "2026-12-06",
+      "ratings": [
+        {
+          "id": "01M8TC5BBWMN3CHB1V9855Q6R8",
+          "ts": "2026-12-06T16:00:56.045Z",
+          "rating": 3,
+          "elapsed_ms": 11403,
+          "due": "2026-12-09T16:00:56.045Z"
+        }
+      ],
+      "active_ms": 11403,
+      "receipts": [
+        {
+          "reviews": 1,
+          "kept": 1,
+          "rescued": 0,
+          "cut": []
+        }
+      ],
+      "expected_ring": "Under a minute today"
+    }
+  ]
+}

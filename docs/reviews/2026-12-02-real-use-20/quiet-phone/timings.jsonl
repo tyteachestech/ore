@@ -1,0 +1,22 @@
+{"day":1,"label":"Launch","ms":453}
+{"day":1,"label":"Launch","ms":273}
+{"day":1,"label":"Open review picker","ms":365}
+{"day":1,"label":"Start first exercise","ms":50}
+{"day":1,"label":"Later to next question","ms":114}
+{"day":1,"label":"Rate Good","ms":76}
+{"day":1,"label":"Add text to readable source","ms":146}
+{"day":1,"label":"Commit source rename","ms":54}
+{"day":2,"label":"Day 2 reload","ms":547}
+{"day":2,"label":"Phone Fact check","ms":86}
+{"day":2,"label":"Day 2 Good to next exercise","ms":232}
+{"day":3,"label":"Day 3 reload","ms":249}
+{"day":3,"label":"Day 3 Again to next exercise","ms":62}
+{"day":4,"label":"Day 4 reload","ms":177}
+{"day":4,"label":"Follow feed response","ms":1057}
+{"day":4,"label":"Follow fixture feed","ms":155}
+{"day":4,"label":"Day 4 check answer","ms":127}
+{"day":4,"label":"Day 4 rate Good","ms":202}
+{"day":5,"label":"Day 5 reload","ms":472}
+{"day":5,"label":"Day 5 add text","ms":473}
+{"day":5,"label":"Day 5 check answer","ms":44}
+{"day":5,"label":"Day 5 Good","ms":63}

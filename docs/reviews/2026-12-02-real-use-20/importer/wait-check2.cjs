@@ -1,0 +1,14 @@
+await page.reload();
+await page.getByRole('button',{name:'Home',exact:true}).click();
+await page.getByRole('button',{name:'Workshop practice day 5',exact:true}).click();
+await page.locator('td').filter({hasText:'Before feedback'}).waitFor();
+await page.evaluate(()=>window.__ORE_SLOW={card:1500});
+await page.locator('td').filter({hasText:'Before feedback'}).click({button:'right'});
+const wt=await page.evaluate(()=>performance.now());
+await page.getByRole('menuitem',{name:'Make an exercise of this cell'}).click();
+await page.waitForTimeout(1050);await shot('d5-slow-cell-second');
+console.log('WAIT STATE',await page.locator('body').innerText());
+await page.waitForFunction(()=>!window.__ORE_INFLIGHT?.includes('card cell'));
+const elapsed=Math.round(await page.evaluate(()=>performance.now())-wt);
+log(`Read / delayed table save: ${elapsed} ms to completion including screenshot probe; 1500 ms injected answer delay. Screenshot taken after 1050 ms; no making/saving indication. Completion said Exercise made.`);
+await page.evaluate(()=>window.__ORE_SLOW={});

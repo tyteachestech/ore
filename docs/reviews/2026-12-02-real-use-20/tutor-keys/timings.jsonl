@@ -1,0 +1,14 @@
+{"day":1,"label":"D1 Try again focus","ms":39}
+{"day":1,"label":"D1 queued message displayed","ms":13}
+{"day":1,"label":"D1 edited queue displayed","ms":11}
+{"day":1,"label":"D1 Try another reply then type","ms":397}
+{"day":2,"label":"D2 Stop acknowledgement","ms":48}
+{"day":2,"label":"D2 Try again focus","ms":24}
+{"day":2,"label":"D2 reopen old chat","ms":212}
+{"day":2,"label":"D2 Try another reply focus","ms":63}
+{"day":3,"label":"D3 review ready","ms":1316}
+{"day":3,"label":"D3 queue follow-up","ms":24}
+{"day":3,"label":"D3 switch chat while queued","ms":358}
+{"day":4,"label":"D4 review ready","ms":1318}
+{"day":4,"label":"D4 follow-up queued","ms":31}
+{"day":5,"label":"D5 review ready","ms":1330}

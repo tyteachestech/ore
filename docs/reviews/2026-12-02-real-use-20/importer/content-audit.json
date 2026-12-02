@@ -1,0 +1,720 @@
+[
+  {
+    "title": "A Small Book of Remembering",
+    "original": "packages/core/test/fixtures/intake/files/book.epub",
+    "retainedExact": true,
+    "type": "epub",
+    "author": "Ada Learner, Ben Reviewer",
+    "published": "2024-03-01",
+    "headings": [
+      "# 1\\. Forgetting",
+      "## The curve",
+      "# 2\\. Practice",
+      "## Scheduling reviews"
+    ],
+    "tables": 1,
+    "images": [
+      {
+        "link": "![A forgetting curve falling and then flattening](assets/c414cd0e204de974.png)",
+        "exists": true
+      }
+    ],
+    "checks": [
+      {
+        "name": "code def next_gap(gap, remembered):\n    return gap * 2.5 if remem",
+        "pass": true
+      }
+    ],
+    "epubMembers": [
+      "OEBPS/content.opf",
+      "OEBPS/cover.xhtml",
+      "OEBPS/nav.xhtml",
+      "OEBPS/text/ch1.xhtml",
+      "OEBPS/text/ch2.xhtml",
+      "OEBPS/text/notes.xhtml"
+    ]
+  },
+  {
+    "title": "Attention in transformers, step-by-step | Deep Learning Chapter 6",
+    "original": "source.vtt",
+    "retainedExact": null,
+    "type": "youtube",
+    "author": "3Blue1Brown",
+    "published": "2024-04-07",
+    "headings": [
+      "### Recap on embeddings",
+      "### Motivating examples",
+      "### The attention pattern",
+      "### Masking",
+      "### Context size",
+      "### Values",
+      "### Counting parameters",
+      "### Cross-attention",
+      "### Multiple heads",
+      "### The output matrix",
+      "### Going deeper",
+      "### Ending",
+      "## From the description"
+    ],
+    "tables": 0,
+    "images": [],
+    "checks": [],
+    "cues": 423,
+    "missingCues": [],
+    "firstCue": "In the last chapter, you and I started to step",
+    "lastCue": "Thank you.",
+    "timestampCount": 48
+  },
+  {
+    "title": "Backpropagation, intuitively | Deep Learning Chapter 3",
+    "original": "source.vtt",
+    "retainedExact": null,
+    "type": "youtube",
+    "author": "3Blue1Brown",
+    "published": "2017-11-03",
+    "headings": [
+      "### Introduction",
+      "### Recap",
+      "### Intuitive walkthrough example",
+      "### Stochastic gradient descent",
+      "## From the description"
+    ],
+    "tables": 0,
+    "images": [],
+    "checks": [],
+    "cues": 193,
+    "missingCues": [],
+    "firstCue": "Here, we tackle backpropagation, the core algorithm behind how neural networks learn.",
+    "lastCue": "or whatever other data type you might be dealing with.",
+    "timestampCount": 21
+  },
+  {
+    "title": "But what is a neural network? | Deep learning chapter 1",
+    "original": "source.vtt",
+    "retainedExact": null,
+    "type": "youtube",
+    "author": "3Blue1Brown",
+    "published": "2017-10-05",
+    "headings": [
+      "### Introduction example",
+      "### Series preview",
+      "### What are neurons?",
+      "### Introducing layers",
+      "### Why layers?",
+      "### Edge detection example",
+      "### Counting weights and biases",
+      "### How learning relates",
+      "### Notation and linear algebra",
+      "### Recap",
+      "### Some final words",
+      "### ReLU vs Sigmoid",
+      "## From the description"
+    ],
+    "tables": 0,
+    "images": [],
+    "checks": [],
+    "cues": 286,
+    "missingCues": [],
+    "firstCue": "This is a 3.",
+    "lastCue": "All right thank you Lisha.",
+    "timestampCount": 35
+  },
+  {
+    "title": "Chapter 1: Learning",
+    "original": "packages/core/test/fixtures/intake/files/textbook.pdf",
+    "retainedExact": true,
+    "type": "pdf",
+    "author": null,
+    "published": null,
+    "headings": [
+      "## CHAPTER 1 LEARNING",
+      "### 1.1 Why Retrieval Works",
+      "### 1.1.1 Testing beats rereading",
+      "### 1.1.2 Spacing out sessions"
+    ],
+    "tables": 0,
+    "images": [],
+    "checks": [],
+    "pdfLines": 23,
+    "unmatchedLines": [
+      "We call ourselves learners because memory is so central to us. For thousands of years, we    Memory",
+      "change what stays with us. The study of learning science tries to say which habits work.     Learning science",
+      "The strongest remedy is to practise retrieval, pulling an idea back out of memory instead    Retrieval",
+      "Testing effect   The testing effect, found again and again since the 1900s, is the gain from recalling",
+      "Free recall          • free recall to write down all you remember;",
+      "Cued recall          • cued recall to answer from a prompt or a question;",
+      "Practice             • practice testing to work through problems without the answers in view.",
+      "Section 1.1   Why Retrieval Works                                                          3",
+      "Practice spread over days beats the same practice crammed into one night. This spacing         Spacing effect",
+      "Interleaving   Mixing kinds of problems in one session, called interleaving, helps for the same reason."
+    ]
+  },
+  {
+    "title": "Figures in a paper",
+    "original": "packages/core/test/fixtures/intake/files/figures.pdf",
+    "retainedExact": true,
+    "type": "pdf",
+    "author": "Ada Lovelace",
+    "published": null,
+    "headings": [
+      "## Figures in a paper"
+    ],
+    "tables": 0,
+    "images": [
+      {
+        "link": "![](assets/d630b4c903cfe3f4.png)",
+        "exists": true
+      },
+      {
+        "link": "![](assets/8a485284444e9fe2.png)",
+        "exists": true
+      }
+    ],
+    "checks": [],
+    "pdfLines": 26,
+    "unmatchedLines": []
+  },
+  {
+    "title": "Gradient descent, how neural networks learn | Deep Learning Chapter 2",
+    "original": "source.vtt",
+    "retainedExact": null,
+    "type": "youtube",
+    "author": "3Blue1Brown",
+    "published": "2017-10-16",
+    "headings": [
+      "### Introduction",
+      "### Recap",
+      "### Using training data",
+      "### Cost functions",
+      "### Gradient descent",
+      "### More on gradient vectors",
+      "### Gradient descent recap",
+      "### Analyzing the network",
+      "### Learning more",
+      "### Lisha Li interview",
+      "### Closing thoughts",
+      "## From the description"
+    ],
+    "tables": 0,
+    "images": [],
+    "checks": [],
+    "cues": 306,
+    "missingCues": [],
+    "firstCue": "Last video I laid out the structure of a neural network.",
+    "lastCue": "and their support of these initial videos in the series. Thank you.",
+    "timestampCount": 36
+  },
+  {
+    "title": "Halves",
+    "original": "packages/core/test/fixtures/intake/files/math-book.epub",
+    "retainedExact": true,
+    "type": "epub",
+    "author": "Ore Fixtures",
+    "published": null,
+    "headings": [
+      "# Halves"
+    ],
+    "tables": 0,
+    "images": [],
+    "checks": [],
+    "epubMembers": [
+      "OEBPS/content.opf",
+      "OEBPS/c1.xhtml"
+    ]
+  },
+  {
+    "title": "Notes",
+    "original": "packages/core/test/fixtures/intake/files/note-book.epub",
+    "retainedExact": true,
+    "type": "epub",
+    "author": "Ore Fixtures",
+    "published": null,
+    "headings": [
+      "# Rivers"
+    ],
+    "tables": 0,
+    "images": [],
+    "checks": [],
+    "epubMembers": [
+      "OEBPS/content.opf",
+      "OEBPS/c1.xhtml"
+    ]
+  },
+  {
+    "title": "Retrieval practice",
+    "original": "packages/core/test/fixtures/intake/files/paper.pdf",
+    "retainedExact": true,
+    "type": "pdf",
+    "author": null,
+    "published": null,
+    "headings": [
+      "### Retrieval practice",
+      "### Spacing",
+      "### Interleaving"
+    ],
+    "tables": 1,
+    "images": [],
+    "checks": [],
+    "pdfLines": 6,
+    "unmatchedLines": []
+  },
+  {
+    "title": "Signs and Lines",
+    "original": "packages/core/test/fixtures/intake/files/table-book.epub",
+    "retainedExact": true,
+    "type": "epub",
+    "author": "Ore Fixtures",
+    "published": null,
+    "headings": [
+      "# Signs",
+      "## Scene one"
+    ],
+    "tables": 1,
+    "images": [
+      {
+        "link": "![up](assets/b858aa98ca55800b.png)",
+        "exists": true
+      }
+    ],
+    "checks": [],
+    "epubMembers": [
+      "OEBPS/content.opf",
+      "OEBPS/c1.xhtml"
+    ]
+  },
+  {
+    "title": "Small Programs",
+    "original": "packages/core/test/fixtures/intake/files/code-book.epub",
+    "retainedExact": true,
+    "type": "epub",
+    "author": "Ore Fixtures",
+    "published": null,
+    "headings": [
+      "# Loops"
+    ],
+    "tables": 0,
+    "images": [],
+    "checks": [
+      {
+        "name": "code for i in range(3):\n    print(i < 2)",
+        "pass": true
+      },
+      {
+        "name": "code <p>Hello</p>\n<!-- a comment -->",
+        "pass": true
+      }
+    ],
+    "epubMembers": [
+      "OEBPS/content.opf",
+      "OEBPS/c1.xhtml"
+    ]
+  },
+  {
+    "title": "Spacing in Code",
+    "original": "packages/core/test/fixtures/intake/files/code.pdf",
+    "retainedExact": true,
+    "type": "pdf",
+    "author": null,
+    "published": null,
+    "headings": [
+      "## Spacing in Code",
+      "# inside class Card:"
+    ],
+    "tables": 0,
+    "images": [],
+    "checks": [],
+    "pdfLines": 6,
+    "unmatchedLines": []
+  },
+  {
+    "title": "Teaching observation 1",
+    "original": "codex-out/importer/inputs/article1.html",
+    "retainedExact": true,
+    "type": "article",
+    "author": "Morgan Lee",
+    "published": "2026-11-20",
+    "headings": [
+      "## Start with retrieval",
+      "## Compare the tasks"
+    ],
+    "tables": 1,
+    "images": [],
+    "checks": [
+      {
+        "name": "Start with retrieval",
+        "pass": true
+      },
+      {
+        "name": "Compare the tasks",
+        "pass": true
+      },
+      {
+        "name": "Ask students to explain yesterday's lesson",
+        "pass": true
+      },
+      {
+        "name": "score = recalled / attempted",
+        "pass": true
+      },
+      {
+        "name": "print(score)",
+        "pass": true
+      },
+      {
+        "name": "single successful attempt is not evidence of lasting retention.",
+        "pass": true
+      },
+      {
+        "name": "| Recall | Remember |",
+        "pass": true
+      },
+      {
+        "name": "| Transfer | Apply |",
+        "pass": true
+      }
+    ]
+  },
+  {
+    "title": "Teaching observation 2",
+    "original": "codex-out/importer/inputs/article2.html",
+    "retainedExact": true,
+    "type": "article",
+    "author": "Morgan Lee",
+    "published": "2026-11-20",
+    "headings": [
+      "## Start with retrieval",
+      "## Compare the tasks"
+    ],
+    "tables": 1,
+    "images": [],
+    "checks": [
+      {
+        "name": "Start with retrieval",
+        "pass": true
+      },
+      {
+        "name": "Compare the tasks",
+        "pass": true
+      },
+      {
+        "name": "Ask students to explain yesterday's lesson",
+        "pass": true
+      },
+      {
+        "name": "score = recalled / attempted",
+        "pass": true
+      },
+      {
+        "name": "print(score)",
+        "pass": true
+      },
+      {
+        "name": "single successful attempt is not evidence of lasting retention.",
+        "pass": true
+      },
+      {
+        "name": "| Recall | Remember |",
+        "pass": true
+      },
+      {
+        "name": "| Transfer | Apply |",
+        "pass": true
+      }
+    ]
+  },
+  {
+    "title": "Teaching observation 3",
+    "original": "codex-out/importer/inputs/article3.html",
+    "retainedExact": true,
+    "type": "article",
+    "author": "Morgan Lee",
+    "published": "2026-11-20",
+    "headings": [
+      "## Start with retrieval",
+      "## Compare the tasks"
+    ],
+    "tables": 1,
+    "images": [],
+    "checks": [
+      {
+        "name": "Start with retrieval",
+        "pass": true
+      },
+      {
+        "name": "Compare the tasks",
+        "pass": true
+      },
+      {
+        "name": "Ask students to explain yesterday's lesson",
+        "pass": true
+      },
+      {
+        "name": "score = recalled / attempted",
+        "pass": true
+      },
+      {
+        "name": "print(score)",
+        "pass": true
+      },
+      {
+        "name": "single successful attempt is not evidence of lasting retention.",
+        "pass": true
+      },
+      {
+        "name": "| Recall | Remember |",
+        "pass": true
+      },
+      {
+        "name": "| Transfer | Apply |",
+        "pass": true
+      }
+    ]
+  },
+  {
+    "title": "Teaching observation 4",
+    "original": "codex-out/importer/inputs/article4.html",
+    "retainedExact": true,
+    "type": "article",
+    "author": "Morgan Lee",
+    "published": "2026-11-20",
+    "headings": [
+      "## Start with retrieval",
+      "## Compare the tasks"
+    ],
+    "tables": 1,
+    "images": [],
+    "checks": [
+      {
+        "name": "Start with retrieval",
+        "pass": true
+      },
+      {
+        "name": "Compare the tasks",
+        "pass": true
+      },
+      {
+        "name": "Ask students to explain yesterday's lesson",
+        "pass": true
+      },
+      {
+        "name": "score = recalled / attempted",
+        "pass": true
+      },
+      {
+        "name": "print(score)",
+        "pass": true
+      },
+      {
+        "name": "single successful attempt is not evidence of lasting retention.",
+        "pass": true
+      },
+      {
+        "name": "| Recall | Remember |",
+        "pass": true
+      },
+      {
+        "name": "| Transfer | Apply |",
+        "pass": true
+      }
+    ]
+  },
+  {
+    "title": "Teaching observation 5",
+    "original": "codex-out/importer/inputs/article5.html",
+    "retainedExact": true,
+    "type": "article",
+    "author": "Morgan Lee",
+    "published": "2026-11-20",
+    "headings": [
+      "## Start with retrieval",
+      "## Compare the tasks"
+    ],
+    "tables": 1,
+    "images": [],
+    "checks": [
+      {
+        "name": "Start with retrieval",
+        "pass": true
+      },
+      {
+        "name": "Compare the tasks",
+        "pass": true
+      },
+      {
+        "name": "Ask students to explain yesterday's lesson",
+        "pass": true
+      },
+      {
+        "name": "score = recalled / attempted",
+        "pass": true
+      },
+      {
+        "name": "print(score)",
+        "pass": true
+      },
+      {
+        "name": "single successful attempt is not evidence of lasting retention.",
+        "pass": true
+      },
+      {
+        "name": "| Recall | Remember |",
+        "pass": true
+      },
+      {
+        "name": "| Transfer | Apply |",
+        "pass": true
+      }
+    ]
+  },
+  {
+    "title": "Three Habits of a Tidy Workshop",
+    "original": "packages/core/test/fixtures/intake/files/symbol-bullets.pdf",
+    "retainedExact": true,
+    "type": "pdf",
+    "author": "Ines Okafor",
+    "published": null,
+    "headings": [
+      "## Three Habits of a Tidy Workshop"
+    ],
+    "tables": 0,
+    "images": [],
+    "checks": [],
+    "pdfLines": 8,
+    "unmatchedLines": []
+  },
+  {
+    "title": "Transformers, the tech behind LLMs | Deep Learning Chapter 5",
+    "original": "source.vtt",
+    "retainedExact": null,
+    "type": "youtube",
+    "author": "3Blue1Brown",
+    "published": "2024-04-01",
+    "headings": [
+      "### Predict, sample, repeat",
+      "### Inside a transformer",
+      "### Chapter layout",
+      "### The premise of Deep Learning",
+      "### Word embeddings",
+      "### Embeddings beyond words",
+      "### Unembedding",
+      "### Softmax with temperature",
+      "### Up next",
+      "## From the description"
+    ],
+    "tables": 0,
+    "images": [],
+    "checks": [],
+    "cues": 443,
+    "missingCues": [],
+    "firstCue": "The initials GPT stand for Generative Pretrained Transformer.",
+    "lastCue": "and if you want to help the channel out a little bit, it's there waiting.",
+    "timestampCount": 50
+  },
+  {
+    "title": "Workshop practice day 2",
+    "original": "codex-out/importer/inputs/day2.md",
+    "retainedExact": true,
+    "type": "markdown",
+    "author": "Morgan Lee",
+    "published": "2026-11-20",
+    "headings": [
+      "# Workshop practice day 2",
+      "## Teach for transfer",
+      "## A practical check"
+    ],
+    "tables": 1,
+    "images": [],
+    "checks": [
+      {
+        "name": "entire pasted body unchanged",
+        "pass": true
+      }
+    ]
+  },
+  {
+    "title": "Workshop practice day 3",
+    "original": "codex-out/importer/inputs/day3.md",
+    "retainedExact": true,
+    "type": "markdown",
+    "author": "Morgan Lee",
+    "published": "2026-11-20",
+    "headings": [
+      "# Workshop practice day 3",
+      "## Teach for transfer",
+      "## A practical check",
+      "## A different workshop: demonstrations"
+    ],
+    "tables": 2,
+    "images": [],
+    "checks": [
+      {
+        "name": "entire pasted body unchanged",
+        "pass": true
+      }
+    ]
+  },
+  {
+    "title": "Workshop practice day 4",
+    "original": "codex-out/importer/inputs/day4.md",
+    "retainedExact": true,
+    "type": "markdown",
+    "author": "Morgan Lee",
+    "published": "2026-11-20",
+    "headings": [
+      "# Workshop practice day 4",
+      "## Teach for transfer",
+      "## A practical check",
+      "## Practical workshop"
+    ],
+    "tables": 2,
+    "images": [],
+    "checks": [
+      {
+        "name": "entire pasted body unchanged",
+        "pass": true
+      }
+    ]
+  },
+  {
+    "title": "Workshop practice day 5",
+    "original": "codex-out/importer/inputs/day5.md",
+    "retainedExact": true,
+    "type": "markdown",
+    "author": "Morgan Lee",
+    "published": "2026-11-20",
+    "headings": [
+      "# Workshop practice day 5",
+      "## Teach for transfer",
+      "## A practical check"
+    ],
+    "tables": 1,
+    "images": [],
+    "checks": [
+      {
+        "name": "entire pasted body unchanged",
+        "pass": true
+      }
+    ]
+  },
+  {
+    "title": "Workshop retrieval choices",
+    "original": "codex-out/importer/inputs/day1.md",
+    "retainedExact": true,
+    "type": "markdown",
+    "author": "Morgan Lee",
+    "published": "2026-11-20",
+    "headings": [
+      "# Workshop retrieval choices",
+      "## Teach for transfer",
+      "## A practical check"
+    ],
+    "tables": 1,
+    "images": [],
+    "checks": [
+      {
+        "name": "entire pasted body unchanged",
+        "pass": true
+      }
+    ]
+  }
+]
