@@ -1,0 +1,93 @@
+{
+  "note": "Mac before snapshots are not guaranteed quiescent: the first move case was captured before Teaching finished persisting. Mac drag arrays also regroup collections on Undo. Judge the target later change, not raw whole-array equality. Phone snapshots were read from IndexedDB.",
+  "checks": [
+    {
+      "kind": "mac-moves",
+      "n": 1,
+      "aiBefore": "Life",
+      "aiAfter": "Ty Teaches Tech",
+      "teaching": "Craft",
+      "creativityBeforeCreator": false,
+      "olderMoveRestored": true,
+      "laterChangeRetained": true,
+      "rawArrayUnchangedExceptAI": false
+    },
+    {
+      "kind": "mac-moves",
+      "n": 2,
+      "aiBefore": "Life",
+      "aiAfter": "Ty Teaches Tech",
+      "teaching": "Craft",
+      "creativityBeforeCreator": false,
+      "olderMoveRestored": true,
+      "laterChangeRetained": true,
+      "rawArrayUnchangedExceptAI": false
+    },
+    {
+      "kind": "mac-drag",
+      "n": 1,
+      "aiBefore": "Life",
+      "aiAfter": "Ty Teaches Tech",
+      "teaching": "Ty Teaches Tech",
+      "creativityBeforeCreator": true,
+      "olderMoveRestored": true,
+      "laterChangeRetained": true,
+      "rawArrayUnchangedExceptAI": false
+    },
+    {
+      "kind": "mac-drag",
+      "n": 2,
+      "aiBefore": "Life",
+      "aiAfter": "Ty Teaches Tech",
+      "teaching": "Ty Teaches Tech",
+      "creativityBeforeCreator": true,
+      "olderMoveRestored": true,
+      "laterChangeRetained": true,
+      "rawArrayUnchangedExceptAI": false
+    },
+    {
+      "kind": "phone-moves",
+      "n": 1,
+      "aiBefore": "Life",
+      "aiAfter": "Ty Teaches Tech",
+      "teaching": "Craft",
+      "creativityBeforeCreator": false,
+      "olderMoveRestored": true,
+      "laterChangeRetained": true,
+      "rawArrayUnchangedExceptAI": true
+    },
+    {
+      "kind": "phone-moves",
+      "n": 2,
+      "aiBefore": "Life",
+      "aiAfter": "Ty Teaches Tech",
+      "teaching": "Craft",
+      "creativityBeforeCreator": false,
+      "olderMoveRestored": true,
+      "laterChangeRetained": true,
+      "rawArrayUnchangedExceptAI": true
+    },
+    {
+      "kind": "phone-order",
+      "n": 1,
+      "aiBefore": "Life",
+      "aiAfter": "Ty Teaches Tech",
+      "teaching": "Ty Teaches Tech",
+      "creativityBeforeCreator": true,
+      "olderMoveRestored": true,
+      "laterChangeRetained": true,
+      "rawArrayUnchangedExceptAI": true
+    },
+    {
+      "kind": "phone-order",
+      "n": 2,
+      "aiBefore": "Life",
+      "aiAfter": "Ty Teaches Tech",
+      "teaching": "Ty Teaches Tech",
+      "creativityBeforeCreator": true,
+      "olderMoveRestored": true,
+      "laterChangeRetained": true,
+      "rawArrayUnchangedExceptAI": true
+    }
+  ]
+}

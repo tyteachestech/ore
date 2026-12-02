@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { findCard, writeCardMeta } from "../src/cards.ts";
+import { findCard, writeCardContent, writeCardMeta } from "../src/cards.ts";
 import { addCellCard } from "../src/cell.ts";
 import { addSnippet } from "../src/ingest/index.ts";
 import { tempLibrary } from "./helpers.ts";
@@ -39,6 +39,24 @@ describe("cards from a table's cell (D200)", () => {
     await addCellCard(lib, item.meta.id, { row: "BLOB", column: "Resulting Affinity", answer: "NONE" });
     await addCellCard(lib, item.meta.id, { row: "REAL", column: "Size", answer: "8 bytes" });
     await expect(addCellCard(lib, item.meta.id, { row: "CLOB", column: "Resulting Affinity", answer: "INTEGER" })).rejects.toThrow("aren’t in one row");
+  });
+
+  test("a cell's exercise reworded is still that cell's: the cell makes no second one (real-use round 18)", async () => {
+    const { lib, id } = await source();
+    const c = await addCellCard(lib, id, { row: "Top-k", column: "Range", answer: "20 to 100" });
+    expect(findCard(lib, c.meta.id).meta.cell).toEqual({ row: "Top-k", column: "Range" });
+    writeCardContent(findCard(lib, c.meta.id), { question: "How many candidates does Top-k usually keep?", answer: "20 to 100", rubric: [] });
+    await expect(addCellCard(lib, id, { row: "Top-k", column: "Range", answer: "20 to 100" })).rejects.toThrow("already has an exercise");
+    // The cell as the reader shows it (bold, spacing) is the same cell.
+    await expect(addCellCard(lib, id, { row: " top-k", column: "Range ", answer: "20 to 100" })).rejects.toThrow("already has an exercise");
+    await addCellCard(lib, id, { row: "Top-p", column: "Range", answer: "0.8 to 1" });
+  });
+
+  test("rows whose names differ only in symbols are two cells (code review, #672)", async () => {
+    const lib = await tempLibrary();
+    const { item } = await addSnippet(lib, { text: "Languages\n\n| Language | Year |\n|---|---|\n| C | 1972 |\n| C++ | 1985 |" });
+    await addCellCard(lib, item.meta.id, { row: "C", column: "Year", answer: "1972" });
+    await addCellCard(lib, item.meta.id, { row: "C++", column: "Year", answer: "1985" });
   });
 
   test("a cell makes one exercise, and another once that one is retired", async () => {

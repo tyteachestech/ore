@@ -6,7 +6,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 import { citeSources, copyCited } from "../cite";
 import { PostThumb } from "../Feed";
-import { FEED_VIEWS, feedReads, screenFeedsIo, feedGroups, feedIsStale, markFeedLater, markFeedRead, moveFeed, muteFeedWord, postDay, shownPosts, unfollowFeed, type FeedData, type FeedInfo, type FeedPost, type FeedShow, type FeedViewId } from "../feed-actions";
+import { EMPTY_RECENT, emptyRecent, FEED_VIEWS, feedReads, screenFeedsIo, feedGroups, feedIsStale, markFeedLater, markFeedRead, moveFeed, muteFeedWord, postDay, shownPosts, unfollowFeed, type FeedData, type FeedInfo, type FeedPost, type FeedShow, type FeedViewId } from "../feed-actions";
 import { Plus } from "../icons";
 import { MoreButton, WithMenu, type MenuAction } from "../Menu";
 import { ore } from "../ore";
@@ -278,7 +278,7 @@ export function PhoneFeed({ tick, notify, onOpen, onFollow, refresh }: { tick: n
             <ul>{shown.map((p) => row(p, true))}</ul>
           ) : checking ? null : (
             <p className="phone-empty">
-              {show === "unread" && data.posts.some((p) => !p.later) ? (
+              {emptyRecent(data, show) === "read" ? (
                 <>
                   All read.{" "}
                   <button className="link" onClick={() => setShow("all")}>
@@ -286,7 +286,7 @@ export function PhoneFeed({ tick, notify, onOpen, onFollow, refresh }: { tick: n
                   </button>
                 </>
               ) : (
-                "No posts in the last two weeks."
+                EMPTY_RECENT[emptyRecent(data, show) as "kept" | "none"]
               )}
             </p>
           )}

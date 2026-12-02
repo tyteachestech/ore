@@ -1,0 +1,74 @@
+{
+  "day": 3,
+  "reviews": [],
+  "credited_ms": 0,
+  "items": [
+    {
+      "path": "codex-out/libs/reader3/items/2026/linked-notes-01M8YA835PX042W7SEHE617VBN/doc.md",
+      "frontmatter": "\nid: 01M8YA835PX042W7SEHE617VBN\ntype: epub\ntitle: Linked Notes\nauthor: Ore Fixtures\ncaptured_at: 2026-12-03T16:01:53.846Z\ntext_sha256: cd633d0af4aa99ee9c1eaa4e92d468d930ff4ccd4cbff06cd9a53c1965cfed58\nstatus: reading\nopened_at: 2026-12-03T16:01:54.838Z\nskills: []\ntopics: []\n",
+      "words": 204,
+      "annotations": []
+    },
+    {
+      "path": "codex-out/libs/reader3/items/2026/fieldwork-a-learning-notebook-01M8S5DBW3R2G97G6V6J31S060/doc.md",
+      "frontmatter": "\nid: 01M8S5DBW3R2G97G6V6J31S060\ntype: epub\ntitle: \"Fieldwork: A Learning Notebook\"\nauthor: Ore Test Author\ncaptured_at: 2026-12-01T16:01:11.555Z\ntext_sha256: b091ac231d0546a4b8e059a9a933f73dade8051ebabae37ebb8c9b1b0a7d3983\nstatus: reading\nopened_at: 2026-12-02T16:01:11.049Z\nskills:\n  - learning\ntopics:\n  - observation-and-inference\n  - testing-explanations\nprequestions:\n  - q: Why is it worth keeping your original observations after you revise an explanation?\n  - q: How can comparing two situations help you figure out which details matter?\n  - q: When you have a plausible explanation for something you observed, what would make a quick test of it informative?\nquestion_matches:\n  - question: 01M8VQV7NK1ZBQ8MPJGMMGJFCK\nplanned:\n  - 01M8S5G9W53GVPGQBGBYCBWBTH\nenriched_at: 2026-12-01T16:01:47.372Z\nai:\n  vendor: codex\n  model: gpt-6.2-sol\n  prompt_version: enrich@17\n",
+      "words": 36984,
+      "annotations": [
+        {
+          "id": "01M8S5E3ZYX32AJXMT1SEF9M2K",
+          "ts": "2026-12-02T16:01:43.647Z",
+          "intent": "card",
+          "exact": "Her first explanation is a possibility to examine, not a conclusion to defend.",
+          "note": "Treat explanations as testable guesses. Write down what each result would mean before checking.",
+          "status": "open"
+        },
+        {
+          "id": "01M8S5G9W53GVPGQBGBYCBWBTH",
+          "ts": "2026-12-01T16:02:47.814Z",
+          "intent": "keep",
+          "exact": "Workshop 06, case 15.",
+          "note": null,
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "path": "codex-out/libs/reader3/items/2026/field-notes-01M8S5H7M863JVVBNSNBWP4HNA/doc.md",
+      "frontmatter": "\nid: 01M8S5H7M863JVVBNSNBWP4HNA\ntype: pdf\ntitle: field-notes\ncaptured_at: 2026-12-01T16:03:18.280Z\ntext_sha256: 3750fbee068070be939c14b456e6f02de15ee040248e7598aa1aeb5b86b7a657\nstatus: reading\nopened_at: 2026-12-01T16:05:08.357Z\nskills: []\nsuggested_skill:\n  name: Critical Thinking\n  hook: Weigh evidence, test explanations, and revise my conclusions\ntopics:\n  - observation-and-inference\n  - testing-explanations\nprequestions:\n  - q: Why keep a record of what you observed when you revise your explanation?\n  - q: How can comparing two situations help you decide which details matter?\n  - q: What makes a quick check worth running when you\u2019re unsure why something happened?\nplanned:\n  - 01M8S5MZTM24XZSEPRQJ8GJJ5M\nenriched_at: 2026-12-01T16:03:44.168Z\nai:\n  vendor: codex\n  model: gpt-6.2-sol\n  prompt_version: enrich@17\n",
+      "words": 12474,
+      "annotations": [
+        {
+          "id": "01M8S5MZTM24XZSEPRQJ8GJJ5M",
+          "ts": "2026-12-01T16:05:21.456Z",
+          "intent": "keep",
+          "exact": "Her first explanation is a possibility to examine, not a conclusion to defend.",
+          "note": "PDF: compare the observation with the proposed cause.",
+          "status": "open"
+        }
+      ]
+    },
+    {
+      "path": "codex-out/libs/reader3/items/2026/the-first-20-hours-how-to-learn-anything-josh-kaufman-tedxcs-01M8S5N4HGZC3NM9NH1WRJ030R/doc.md",
+      "frontmatter": "\nid: 01M8S5N4HGZC3NM9NH1WRJ030R\ntype: youtube\ntitle: The first 20 hours -- how to learn anything | Josh Kaufman | TEDxCSU\nurl: https://www.youtube.com/watch?v=5MgBikgcWnY\nauthor: TEDx Talks\npublished: 2013-03-14\ncaptured_at: 2026-12-01T16:05:26.192Z\ntext_sha256: ffcdd46f6ec1e90fe3e790a25fec5106d8a644566f74d9d66c3343fc424c84b4\nstatus: reading\nopened_at: 2026-12-03T16:00:00.750Z\nskills:\n  - learning\ntopics:\n  - early-skill-acquisition\n  - practice-design\nprequestions:\n  - q: Why might the time it takes to reach expert performance tell you little about how soon you can use a new skill?\n  - q: When you have limited time to learn a broad skill, how would you decide what to practice first?\n  - q: How can you tell when you\u2019ve read enough about a new skill to start practicing it?\n  - q: Why might committing to a fixed amount of practice up front help you stick with a skill that feels frustrating at first?\nenriched_at: 2026-12-01T16:05:47.674Z\nai:\n  vendor: codex\n  model: gpt-6.2-sol\n  prompt_version: enrich@17\n",
+      "words": 3113,
+      "annotations": [
+        {
+          "id": "01M8VQYP0AXMR9RDEZ22Z73A99",
+          "ts": "2026-12-03T16:00:25.841Z",
+          "intent": "card",
+          "exact": "learn enough to self correct.",
+          "note": "Keep just enough reference material to detect an error during practice.",
+          "status": "open"
+        },
+        {
+          "id": "01M8YA69P612BJS0E7KJJA7N8J",
+          "ts": "2026-12-03T16:01:12.392Z",
+          "intent": "keep",
+          "exact": "frustration barrier.",
+          "note": null,
+          "status": "open"
+        }
+      ]
+    }
+  ]
+}

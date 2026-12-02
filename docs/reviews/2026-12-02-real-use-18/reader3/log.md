@@ -1,0 +1,47 @@
+- Day 1: Read / add: 36,660-word EPUB imported in 331 ms to title; Opening shown until text ready.
+- Day 1: Read / tutor: requested concrete comparison example from selected passage; wait shows Thinking.
+- Day 1: Timing | PDF Find workshop 09 | 18 ms
+- Day 1: Read: 40-page PDF annotated and Find reached a later page. Tutor answered while closed, with reply notification; saved selected passage, chapter context and 3 citations. Import from an open reader keeps that reader open.
+- Day 1: Read / tutor: saved reply completed in 17.997 s according to chat created/updated timestamps; UI first showed Reading your sources, then a reply notification. Exact UI completion latency was not sampled.
+- Day 2: Open: moved forward to Dec 2 at 08:00 local, then reloaded.
+- Day 2: Review / Check reply usable after 27764 ms (includes interval before observer).
+- Day 2: Read: Key point reopened with exact note; revised it and saved a question/own answer. Returning book still shows workshop 06 case 15.
+- Day 2: Retest / Mac older move 1: Craft retained for Teaching; AI restored.
+- Day 2: Retest / Mac older move 2: Craft retained for Teaching; AI restored.
+- Day 2: Retest / Mac older move after drag 1: inspected YAML saved before/after.
+- Day 2: Retest / Mac older move after drag 2: inspected YAML saved before/after.
+- Day 2: Read / video: Find found self correct in 2 passages; Key point and note saved at 10:21. Playback unavailable in supplied mock (known relay limitation).
+- Day 3: Open: moved forward to Dec 3 at 08:00 local, then reloaded.
+- Day 3: Read / interrupted write: injected annotate refusal kept video note; after reload the revised text reopened and saved. Video returned to same 09:19/09:47 visible paragraphs within 1 px.
+- Day 3: Read / Explain: needed shortcut/code to discover it; highlight popup exposes types and note but no Explain button. Explain is on right-click or Ctrl-Cmd-D with reader focus. Dictionary sample is mock text, excluded.
+- Day 3: Read / Explain finished 11169 ms after opening.
+- Day 3: Timing | Import linked-note EPUB control | 824 ms
+- Day 3: Correction: import while reading DOES offer Show in its Added notification; the prior Home detour was tester choice, not missing navigation.
+- Day 3: Timing | PDF next distant Find match | 23 ms
+- Day 3: Read: front matter, Notes folds, footnote preview passed. PDF next Find match then immediate reload retained late workshop 09 case 02; no review today, intentionally missed review day.
+- Day 4: Open: moved forward to Dec 4 at 08:00 local, then reloaded.
+- Day 4: Read / Finish check response observed after 27692 ms. Source was available during checking.
+- Day 4: Timing | Finish video Done | 1838 ms
+- Day 4: Read / Finish: video recall and four question attempts saved; first checked answer returned Partly there, user can continue. Chose No idea on remaining three. Done drafts exercises in background.
+- Day 4: Timing | Book outline chapter 9 | 363 ms
+- Day 4: Timing | Save source diagram | 114 ms
+- Day 4: Read / note: wrote a source summary and a three-node comparison diagram; saved and closed.
+- Day 5: Open: moved forward to Dec 5 at 08:00 local, then reloaded.
+- Day 5: Correction / diagram: forced Math.random=0.1 for the cart ending also generated duplicate drawing IDs, so the first map is invalid test evidence. Restore varying randomness and repeat; not a product bug.
+- Day 5: Timing | New video Explain grade | 39 ms
+- Day 5: Review / Explain feedback observed after another 7 ms; rating controls were available earlier (39 ms is not grade time).
+- Day 5: Read / diagram control: varying IDs restored; rebuilt the three-node map through UI and reopened it. First fixed-random map excluded.
+- Day 5: Timing | Book outline final chapter | 360 ms
+- Day 5: Read: reached final chapter and last paragraph, note/Key point retained; final Explain review CLI grade took 9148 ms.
+- Day 5: Timing | Fresh page reopen book | 1291 ms
+- Day 5: Read / true close-reopen: closed owned Mac page, opened a new page in same context at 08:15. Book last-paragraph position and PDF late-page position retained.
+- Day 5: Close: 4 review ratings total across 5 days; day 3 deliberately reading-only. Saved source bodies, notes, positions and schedules reconciled separately. Switching to independent phone seed for Undo retest.
+- Day 5: Retest / iPhone older move 1: saved before/after; Teaching should stay in Craft.
+- Day 5: Retest / iPhone older move 2: saved before/after; Teaching should stay in Craft.
+- Day 5: Retest / iPhone older move after reorder 1: later Creativity-before-Creator Business order retained; saved evidence.
+- Day 5: Retest / iPhone older move after reorder 2: later Creativity-before-Creator Business order retained; saved evidence.
+- Day 5: Retest / iPhone: 2/2 older Undo preserved later Teaching move; 2/2 preserved later Creativity reorder via Move up. Older Undo required swiping away newest toast; tapping stack did not reveal it. Phone drawer has no skill drag control; exact drag parity not claimed.
+- Day 5: Evidence reconciliation: Mac before-move snapshots can precede the later write settling (Teaching still in its old collection in the first snapshot); after snapshots show Teaching in Craft. Mac drag Undo regroups YAML across collections but retains Creativity before Creator Business. Whole-array byte equality is not the pass criterion.
+- Day 5: UX grouping: older phone Undo cost one swipe to expose the prior action in each of four retests; no lost organizational edit. Explain discovery interrupted reading once; code/right-click revealed the action.
+- Day 1: Timing reconciliation: video add CLI command took 4989 ms; Adding/Cancel was visible. This is command duration, not independently sampled screen-ready time.
+- Days 1–5: Accounting: review elapsed_ms was 15321, 46120, 0, 396, 55264 respectively. Reading and lost/recovery dwell were not continuously timed; the report must leave those unmeasured.
