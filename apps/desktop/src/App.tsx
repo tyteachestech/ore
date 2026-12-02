@@ -890,9 +890,12 @@ export function App() {
   // The source it reopened in is gone (archived or deleted elsewhere since): Home.
   useEffect(() => {
     if (!items || !reopened.current) return;
-    if (openId === reopened.current && !items.some((i) => i.id === openId)) setOpenId(null);
+    if (openId === reopened.current) {
+      if (items.some((i) => i.id === openId)) setCursor(openId);
+      else if (!archived.some((i) => i.id === openId)) setOpenId(null); // both lists land together; an archived source is one he can write in too
+    }
     reopened.current = null;
-  }, [items, openId]);
+  }, [items, archived, openId]);
   const lastOpen = useRef<string | null>(null);
   useEffect(() => {
     const left = lastOpen.current;

@@ -129,12 +129,12 @@ journey("review: an exercise he has answered that was rated elsewhere says so, a
   try {
     await awayAndBack(page);
     const said = page.locator(".review-elsewhere");
-    await said.getByText("Already reviewed in another window").waitFor();
+    await said.getByText("Already reviewed elsewhere.").waitFor();
     if ((await q.innerText()) !== shown) throw new Error("the exercise he had answered was taken away");
-    const before = ((await ore("card", "show", entry.id)) as { reviews?: unknown[] }).reviews?.length;
+    const before = ((await ore("card", "show", entry.id)) as { history: { reviews: unknown[] } }).history.reviews.length;
     await said.getByRole("button", { name: "Move on" }).click();
     await until("the next exercise, or the end", async () => !(await q.count()) || (await q.innerText()) !== shown);
-    const after = ((await ore("card", "show", entry.id)) as { reviews?: unknown[] }).reviews?.length;
+    const after = ((await ore("card", "show", entry.id)) as { history: { reviews: unknown[] } }).history.reviews.length;
     if (before !== after) throw new Error(`Move on recorded a review: ${before} then ${after}`);
   } finally {
     if (await page.locator(".review").count()) await page.keyboard.press("Escape");
