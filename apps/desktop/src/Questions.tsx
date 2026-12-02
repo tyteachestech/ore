@@ -1,7 +1,7 @@
 import { Plus, X } from "./icons";
 import { useCallback, useEffect, useRef, useState, type Dispatch, type KeyboardEvent as ReactKeyboardEvent, type SetStateAction } from "react";
 import { Grow } from "./Grow";
-import { MoreButton, WithMenu, type MenuAction } from "./Menu";
+import { askFirst, MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { Hint } from "./Hint";
 import { is, label, useKeymap, keepKeysIn } from "./keys";
 import { change } from "./change";
@@ -530,10 +530,10 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
       ...(q.here === "from" ? [{ id: "asked", label: "Show where it was asked", run: () => onJumpHighlight(q.id) }] : []),
       ...(match && !done ? [{ id: "dismiss", label: "Not answered here", run: () => void dismiss(q) }] : []),
       { id: "status", label: done ? "Reopen" : "Mark answered", run: () => void setStatus(q, done ? "open" : "done") },
-      { id: "delete", label: "Delete question", danger: true, divider: true, run: () => void remove(q) },
+      askFirst({ id: "delete", label: "Delete question", danger: true, divider: true, run: () => void remove(q) }, "Delete this question"),
     ];
     return (
-      <WithMenu key={q.id} actions={PHONE ? [] : actions}>
+      <WithMenu key={q.id} actions={actions} hold>
       <div className={`qp-q${open === q.id ? " open" : ""}${done ? " done" : ""}`}>
         <div className="qp-line">
           <button className="qp-row" data-q={q.id} aria-expanded={open === q.id} onClick={() => setOpen(open === q.id ? null : q.id)} disabled={done}>
@@ -543,7 +543,7 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
           {!PHONE && <MoreButton label="Question actions" actions={actions} />}
         </div>
         {PHONE && (
-          // The phone has no ⋯ or right-click menu here, so its actions stay as links under the question.
+          // No ⋯ on the phone: the actions he needs most stay as links under the question, and a hold has them all (real-use round 20).
           <div className="qp-sub">
             {match?.quote && (
               <button className="qp-link" onClick={() => onJumpQuote({ quote: match.quote!, start: match.start })}>

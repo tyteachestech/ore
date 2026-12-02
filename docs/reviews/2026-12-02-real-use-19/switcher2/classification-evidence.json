@@ -1,0 +1,16 @@
+{
+  "source": "codex-out/libs/switcher2/items/2026/workshop-exit-tickets-01M98KX5YPVWFE02SAEJ76MFF5/doc.md",
+  "frontmatter": "id: 01M98KX5YPVWFE02SAEJ76MFF5\ntype: markdown\ntitle: Workshop exit tickets\ncaptured_at: 2026-12-07T16:03:06.326Z\ntext_sha256: f4e96ce18e5c6beb1d547b2fb3351049b0ed75aa5101d9bc1fbe0c8736ba7434\nstatus: reading\nopened_at: 2026-12-07T16:03:06.891Z\nskills:\n  - teaching\n  - learning\ntopics:\n  - exit-tickets\n  - retrieval-practice\n  - transfer-of-learning\nprequestions:\n  - q: What could you ask learners to do at the end of a workshop to find out what needs more teaching?\n  - q: How can learners make a correction stick after spotting a gap in their own explanation?\n  - q: How would you design a new case that shows whether learners can apply a principle beyond the example you taught?\nenriched_at: 2026-12-07T16:03:31.706Z\nai:\n  vendor: codex\n  model: gpt-6.2-sol\n  prompt_version: enrich@17",
+  "cards": [
+    {
+      "file": "codex-out/libs/switcher2/cards/01M98KX7J2JV0P24E8YZRZCFQ0.md",
+      "frontmatter": "id: 01M98KX7J2JV0P24E8YZRZCFQ0\nkind: card\nitem: 01M98KX5YPVWFE02SAEJ76MFF5\nskills: []\ntopics: []\ncontent_type: fact\nstate: draft\ncreated: 2026-12-07T16:03:07.970Z\ncell:\n  row: Transfer\n  column: Evidence",
+      "question": "Transfer \u00b7 Evidence?"
+    },
+    {
+      "file": "codex-out/libs/switcher2/cards/01M98KX71ZP7T88Q42V277205Q.md",
+      "frontmatter": "id: 01M98KX71ZP7T88Q42V277205Q\nkind: card\nitem: 01M98KX5YPVWFE02SAEJ76MFF5\nskills: []\ntopics: []\ncontent_type: fact\nstate: draft\ncreated: 2026-12-07T16:03:07.455Z\ncell:\n  row: Recall\n  column: Evidence",
+      "question": "Recall \u00b7 Evidence?"
+    }
+  ]
+}

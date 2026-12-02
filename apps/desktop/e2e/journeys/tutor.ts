@@ -659,8 +659,14 @@ journey("tutor stop and copy: the send button stops a reply (⌘. too), words wr
     await page.waitForTimeout(300);
     if (await tutor.getByText("Reply 1").count()) throw new Error("a stopped reply landed anyway");
     // Try again on the stopped turn runs it anew, and that answer lands.
-    await tutor.getByRole("button", { name: "Try again" }).click();
+    // From the keys: the button goes as the turn runs again, so the caret goes to the message box, where his next
+    // words land (real-use round 19: focus fell to the page and they were dropped).
+    await tutor.getByRole("button", { name: "Try again" }).focus();
+    await page.keyboard.press("Enter");
     await until("it asks again", async () => held.length === 1);
+    await page.keyboard.type("Why");
+    if ((await field.inputValue()) !== "Why") throw new Error(`after Try again from the keys his next words went nowhere: the box holds “${await field.inputValue()}”`);
+    await field.fill("");
     held.shift()!();
     await tutor.getByText("Reply 2").waitFor();
     // Words already written stay as the reply; ⌘. stops from the keyboard.
@@ -962,6 +968,23 @@ journey("tutor chats menu: Esc gives focus back to the chat's title, a click out
   await list.locator("[cmdk-item]").first().waitFor();
   await page.keyboard.press("Enter");
   await until("a picked chat puts focus in the field", async () => (await list.count()) === 0 && (await focused()) === "Message the tutor");
+  // ⌘⌫ deletes the chat the keys are on, and ⌘Z brings it back (real-use round 20: Delete was for the pointer only).
+  await chats.click();
+  const find = list.getByPlaceholder("Find a chat…");
+  await list.locator("[cmdk-item][data-selected=true]").filter({ hasText: "What is spacing" }).waitFor();
+  const has = async () => ((await ore("chat")) as { title: string }[]).some((c) => c.title.startsWith("What is spacing"));
+  // With words in the field, ⌘⌫ is the field's own (on the Mac it clears them) and deletes nothing.
+  await find.pressSequentially("spac");
+  await page.keyboard.press("Meta+Backspace");
+  await Bun.sleep(400);
+  if (!(await has())) throw new Error("⌘⌫ with words in the field deleted a chat");
+  await find.fill("");
+  await list.locator("[cmdk-item][data-selected=true]").filter({ hasText: "What is spacing" }).waitFor();
+  await page.keyboard.press("Meta+Backspace");
+  await until("⌘⌫ deleted the chat", async () => !(await has()));
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Meta+z");
+  await until("⌘Z brought it back", has);
   await page.keyboard.press("Meta+j");
 });
 

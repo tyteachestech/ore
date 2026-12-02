@@ -889,7 +889,7 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
                 {t.error ? (
                   <p className={t.stopped ? "tutor-stopped" : "err"}>
                     {t.error}{" "}
-                    <button className="link" onClick={() => chat.retry(t.id)}>Try again</button>
+                    <button className="link" onClick={() => { chat.retry(t.id); field.current?.focus(); }}>Try again</button>
                   </p>
                 ) : typing(t) && steady.shown ? (
                   <Answer text={mend(wholeFormulas(steady.shown, sent))} citations={[]} onOpen={onOpen} onLink={chat.openLink} />
@@ -907,7 +907,7 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
                     </Hint>
                     {last && (
                       <Hint text="Try another reply" side="top">
-                        <button className="icon-btn tutor-copy tutor-again" aria-label="Try another reply" onClick={() => chat.retry(t.id)}>
+                        <button className="icon-btn tutor-copy tutor-again" aria-label="Try another reply" onClick={() => { chat.retry(t.id); field.current?.focus(); }}>
                           <ArrowClockwise size={14} aria-hidden="true" />
                         </button>
                       </Hint>
@@ -1352,8 +1352,9 @@ function ChatList({ chat, onPicked }: { chat: TutorChat; onPicked: () => void })
     void chat.remove(id).then(load); // as the library has it, should the delete fail
   };
   const title = chat.current?.title ?? "New chat";
+  const [sel, setSel] = useState("");
   return (
-    <Popover.Root open={open} onOpenChange={(o) => { setOpen(o); setQuery(""); if (o) load(); }}>
+    <Popover.Root open={open} onOpenChange={(o) => { setOpen(o); setQuery(""); setSel(""); if (o) load(); }}>
       <Hint text="Your chats">
         <Popover.Trigger asChild>
           <button className="tutor-title" aria-label={chat.current ? `Chats: ${title}` : "Chats"}>
@@ -1373,8 +1374,17 @@ function ChatList({ chat, onPicked }: { chat: TutorChat; onPicked: () => void })
             label="Chats"
             loop
             shouldFilter={false}
+            value={sel}
+            onValueChange={setSel}
           >
-            <Command.Input className="menu-input" placeholder="Find a chat…" value={query} onValueChange={setQuery} autoFocus />
+            {/* ⌘⌫ in the empty field deletes the chat the keys are on, as in Finder and Mail (real-use round 20: Delete was for the pointer only). */}
+            <Command.Input className="menu-input" placeholder="Find a chat…" value={query} onValueChange={setQuery} autoFocus
+              onKeyDown={(e) => {
+                // In an empty field only: with words in it, ⌘⌫ clears them, as in any Mac field.
+                if (e.key !== "Backspace" || !e.metaKey || query || !shown.some((r) => r.id === sel)) return;
+                e.preventDefault();
+                remove(sel);
+              }} />
             <Command.List>
               {failed && (
                 <>
@@ -1391,7 +1401,7 @@ function ChatList({ chat, onPicked }: { chat: TutorChat; onPicked: () => void })
                       <Command.Item value={r.id} onSelect={() => pick(r.id)}>
                         <span className="menu-label">{r.title}</span>
                         {r.id === chat.current?.id && <Check size={12} className="check" aria-label="Open" />}
-                        <Hint text="Delete chat" side="right">
+                        <Hint text={<>Delete chat <kbd>⌘⌫</kbd></>} side="right">
                           <button
                             className="icon-btn tutor-chat-del"
                             aria-label={`Delete “${r.title}”`}

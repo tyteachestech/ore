@@ -465,6 +465,21 @@ test("a Later whose exercise has left the session leaves the history, and the pr
   expect(t.pressed).toEqual(["undo"]);
 });
 
+test("Move on leaves the exercise in front with no rating; not while a rating is out, and not once another is in front", async () => {
+  // Real-use round 19: answered here, rated in another window. A press while a rating was still saving skipped the next one too.
+  const t = await open();
+  t.on("a");
+  expect(t.s.passBy("b")).toBe(false);
+  t.s.busy = true;
+  expect(t.s.passBy("a")).toBe(false);
+  t.s.busy = false;
+  expect(t.ids()[0]).toBe("a");
+  const done = t.s.done;
+  expect(t.s.passBy("a")).toBe(true);
+  expect(t.ids()[0]).toBe("b");
+  expect(t.s.done).toBe(done);
+});
+
 test("an exercise retired since stays out when an older rating is taken back", async () => {
   const t = await open();
   await t.rate("a");

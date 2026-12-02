@@ -1,0 +1,294 @@
+{
+  "byDay": {
+    "2026-12-01": {
+      "ratings": 1,
+      "credit": 11942,
+      "cards": [
+        {
+          "id": "01M8T32XEF0RE9VDSETE6104PX",
+          "rating": 1,
+          "due": "2026-12-02T16:00:19.260Z",
+          "elapsed": 11942
+        }
+      ]
+    },
+    "2026-12-02": {
+      "ratings": 4,
+      "credit": 140611,
+      "cards": [
+        {
+          "id": "01M8S5H1DQZWZF3FBP5RMVKCBR",
+          "rating": 3,
+          "due": "2026-12-04T16:01:54.834Z",
+          "elapsed": 59238
+        },
+        {
+          "id": "01M8S5M3CBEK2X58PX9HX25XQD",
+          "rating": 3,
+          "due": "2026-12-04T16:03:22.996Z",
+          "elapsed": 54368
+        },
+        {
+          "id": "01M8S5M3CCRRPJPC8W6GXMZNBV",
+          "rating": 2,
+          "due": "2026-12-03T16:03:36.806Z",
+          "elapsed": 13618
+        },
+        {
+          "id": "01M8S5M3CD69DNV1MS00RSD9M4",
+          "rating": 1,
+          "due": "2026-12-03T16:03:50.377Z",
+          "elapsed": 13387
+        }
+      ]
+    },
+    "2026-12-03": {
+      "ratings": 3,
+      "credit": 387317,
+      "cards": [
+        {
+          "id": "01M8T32XEGA8S1KWZ6MXXPCKNH",
+          "rating": 3,
+          "due": "2026-12-09T16:03:35.999Z",
+          "elapsed": 164172
+        },
+        {
+          "id": "01M8T32XEGA8S1KWZ6MXXPCKNJ",
+          "rating": 3,
+          "due": "2026-12-21T16:06:48.515Z",
+          "elapsed": 166727
+        },
+        {
+          "id": "01M8S5ETM5DDZ34QSHAX80RAB5",
+          "rating": 3,
+          "due": "2026-12-05T16:08:13.669Z",
+          "elapsed": 56418
+        }
+      ]
+    },
+    "2026-12-04": {
+      "ratings": 3,
+      "credit": 382340,
+      "cards": [
+        {
+          "id": "01M8S5M3CD69DNV1MS00RSD9M4",
+          "rating": 3,
+          "due": "2026-12-06T16:03:25.213Z",
+          "elapsed": 203939
+        },
+        {
+          "id": "01M8T32XEGA8S1KWZ6MXXPCKNG",
+          "rating": 3,
+          "due": "2026-12-22T16:06:53.986Z",
+          "elapsed": 191050
+        },
+        {
+          "id": "01M8S5H1DQZWZF3FBP5RMVKCBR",
+          "rating": 3,
+          "due": "2026-12-12T16:07:29.479Z",
+          "elapsed": 22340
+        }
+      ]
+    },
+    "2026-12-05": {
+      "ratings": 4,
+      "credit": 440209,
+      "cards": [
+        {
+          "id": "01M8T32XEF0RE9VDSETE6104PX",
+          "rating": 3,
+          "due": "2026-12-08T16:03:05.742Z",
+          "elapsed": 183734
+        },
+        {
+          "id": "01M8S5M3CCRRPJPC8W6GXMZNBV",
+          "rating": 3,
+          "due": "2026-12-11T16:08:35.686Z",
+          "elapsed": 24178
+        },
+        {
+          "id": "01M8T32XEGA8S1KWZ6MXXPCKNK",
+          "rating": 3,
+          "due": "2026-12-15T16:16:10.031Z",
+          "elapsed": 189176
+        },
+        {
+          "id": "01M90X0NS5WX4Y6FDGT2A2HJRE",
+          "rating": 3,
+          "due": "2026-12-07T16:18:32.340Z",
+          "elapsed": 56031
+        }
+      ]
+    }
+  },
+  "newCards": [
+    {
+      "id": "01M8S5ETM5DDZ34QSHAX80RAB5",
+      "kind": "prompt",
+      "question": "Your video editing workshop covered how to make a rough cut last week. How would you use retrieval practice to open the next session?"
+    },
+    {
+      "id": "01M8S5H1DQZWZF3FBP5RMVKCBR",
+      "kind": "card",
+      "question": "How many seconds of silent recall come before the group discussion?"
+    },
+    {
+      "id": "01M8S5M3CBEK2X58PX9HX25XQD",
+      "kind": "prompt",
+      "question": "In a workshop on writing sponsorship pitches, everyone says the sample pitch makes sense. How would you use a quick recall check to uncover gaps you can correct?"
+    },
+    {
+      "id": "01M8S5M3CCRRPJPC8W6GXMZNBV",
+      "kind": "prompt",
+      "question": "Participants in your video hooks workshop successfully recall the main principle at the end of today's session. How would you schedule their next few recall checks?"
+    },
+    {
+      "id": "01M8S5M3CD69DNV1MS00RSD9M4",
+      "kind": "prompt",
+      "question": "In a video writing workshop, participants practiced turning a vague hook into a concrete claim using a fitness example. What exercise would show whether they can use that technique in a new setting?"
+    },
+    {
+      "id": "01M8VQWKTS09D8HA60297A6D5N",
+      "kind": "card",
+      "question": "What do learners do during retrieval practice?"
+    },
+    {
+      "id": "01M8VQWKTS09D8HA60297A6D5P",
+      "kind": "card",
+      "question": "What benefit of taking a practice test does the testing effect describe?"
+    },
+    {
+      "id": "01M8VQWKTS09D8HA60297A6D5Q",
+      "kind": "prompt",
+      "question": "After a workshop on writing better video hooks, one group rereads the handout while another spends the same time recalling the main points. How would you check which group retained more?"
+    },
+    {
+      "id": "01M8VQWKTTFCEFNQ4N50A0TKP8",
+      "kind": "prompt",
+      "question": "In your AI workshop, learners practiced checking whether a cited report supports a claim. They ace your multiple-choice quiz because the wrong options are jokes. How would you rewrite one item to make recall more effortful?"
+    },
+    {
+      "id": "01M8YA5HQFD0XJV65YVTH2CMN1",
+      "kind": "prompt",
+      "question": "Your workshop quiz records how hard each question was for learners. What would an FSRS-style scheduler be missing if it used those ratings alone?"
+    },
+    {
+      "id": "01M8YA5HQWW652Z2NAV2VDVA19",
+      "kind": "prompt",
+      "question": "At the end of your video hooks workshop, two questions were equally hard. Two days later, learners still remembered how to make a claim concrete, but most had forgotten how to cut unnecessary setup. How would you prioritize those questions for spaced review?"
+    },
+    {
+      "id": "01M8YA6M36EVPSP59J95HYA90J",
+      "kind": "prompt",
+      "question": "A tutorial export failed because a font was missing. You changed the thumbnail, then replaced the title with a graphic that used no fonts. The next export worked. Which events would you keep in a story about getting the tutorial to export?"
+    },
+    {
+      "id": "01M8YA6M37S2Z37TH8MZZE659D",
+      "kind": "prompt",
+      "question": "In a story about a project that changes how a team works, how can the opening make the team's new routine at the end feel meaningful?"
+    },
+    {
+      "id": "01M90X0NS5WX4Y6FDGT2A2HJRE",
+      "kind": "prompt",
+      "question": "At the end of a workshop on editing interview clips, participants discuss a recap slide in pairs while it’s still on screen. What directions would you give them for a wrap-up that helps each person spot a gap in what they remember?"
+    },
+    {
+      "id": "01M93F9V0V1YB4AYBQH54JBE5N",
+      "kind": "card",
+      "question": "Silent recall · Duration?"
+    },
+    {
+      "id": "01M93FC13GNH3P9SEB64APGE3A",
+      "kind": "card",
+      "question": "How much time is allotted for explaining to a partner?"
+    },
+    {
+      "id": "01M93FCMQAP2YMV8F04N5SZBKB",
+      "kind": "card",
+      "question": "Pair explanation · Duration?"
+    }
+  ]
+}
+{
+  "checked": 15,
+  "errors": [],
+  "ends": [
+    {
+      "id": "01M8S5BCVEF7AKZ52X3V06XSX4",
+      "reviews": 1,
+      "effective": 1,
+      "kept": 0,
+      "credit": 11942
+    },
+    {
+      "id": "01M8VQY2CTVQGVT3S937VGAVW2",
+      "reviews": 3,
+      "effective": 3,
+      "kept": 2,
+      "credit": 81373
+    },
+    {
+      "id": "01M8YA664YQR7D108F99Q8J51J",
+      "reviews": 2,
+      "effective": 2,
+      "kept": 2,
+      "credit": 330899
+    },
+    {
+      "id": "01M8YAHYEVHJXVC9RE8XZ0PND3",
+      "reviews": 1,
+      "effective": 1,
+      "kept": 1,
+      "credit": 56418
+    },
+    {
+      "id": "01M90WHBPZZ0G7BQ9Z5C7J07EZ",
+      "reviews": 2,
+      "effective": 2,
+      "kept": 2,
+      "credit": 360000
+    },
+    {
+      "id": "01M90WHBPZZ0G7BQ9Z5C7J07EZ",
+      "reviews": 2,
+      "effective": 2,
+      "kept": 2,
+      "credit": 360000
+    },
+    {
+      "id": "01M90WYBGNVRG5CW8TAX4JNN96",
+      "reviews": 1,
+      "effective": 1,
+      "kept": 1,
+      "credit": 22340
+    },
+    {
+      "id": "01M93FD1EMN44EAT9Q8AKXWZ3T",
+      "reviews": 2,
+      "effective": 1,
+      "kept": 2,
+      "credit": 24178
+    },
+    {
+      "id": "01M93FNTBS599Q1YATJBWRDS37",
+      "reviews": 1,
+      "effective": 1,
+      "kept": 1,
+      "credit": 180000
+    },
+    {
+      "id": "01M93FNTBS599Q1YATJBWRDS37",
+      "reviews": 1,
+      "effective": 1,
+      "kept": 1,
+      "credit": 180000
+    },
+    {
+      "id": "01M93FX5TAFDK6ZS51GFJ9FVY1",
+      "reviews": 1,
+      "effective": 1,
+      "kept": 1,
+      "credit": 56031
+    }
+  ]
+}

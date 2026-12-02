@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { closeFeedPost, feedReads, postDay, screenFeedsIo, feedGroups, markFeedLater, markFeedRead, moveFeed, muteFeedWord, shownPosts, unfollowFeed, type FeedData, type FeedInfo, type FeedPost } from "../src/feed-actions";
+import { closeFeedPost, emptyRecent, feedReads, postDay, screenFeedsIo, feedGroups, markFeedLater, markFeedRead, moveFeed, muteFeedWord, shownPosts, unfollowFeed, type FeedData, type FeedInfo, type FeedPost } from "../src/feed-actions";
 import { History } from "../src/history";
 import type { Notify } from "../src/util";
 
@@ -365,4 +365,14 @@ test("a read of the Feed that left before a mark never draws over it: it is aske
   expect(fetches).toHaveLength(2);
   fetches[1]!();
   expect(await reading).toEqual({ later: false });
+});
+
+test("an empty Recent says where the posts went: read, kept as sources, or none; Later posts are not Recent's (real-use round 18)", () => {
+  const post = (over: Partial<FeedPost> = {}) => ({ url: "https://a.example/p", feed: "https://a.example/feed", title: "P", feed_title: "A", read: true, ...over }) as FeedPost;
+  expect(emptyRecent({ feeds: [], posts: [], kept: 3 }, "all")).toBe("kept");
+  expect(emptyRecent({ feeds: [], posts: [], kept: 3 }, "unread")).toBe("kept");
+  expect(emptyRecent({ feeds: [], posts: [] }, "all")).toBe("none");
+  expect(emptyRecent({ feeds: [], posts: [post()], kept: 1 }, "unread")).toBe("read");
+  // One kept and the rest on Later: his posts are not all in his sources, and Show all would show nothing.
+  expect(emptyRecent({ feeds: [], posts: [post({ later: true })], kept: 1 }, "unread")).toBe("none");
 });

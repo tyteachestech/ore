@@ -38,7 +38,7 @@ import { ask as drawNext, drawn as slabDrawn, enter, fill, rectOf, reveal as lay
 import { againIn, define, lookable, wordAt } from "./lookup";
 import { Explain } from "./Explain";
 import { citeQuote, citeSources, copyCited, type Cited } from "./cite";
-import { group, MoreButton, WithMenu, type MenuAction } from "./Menu";
+import { askFirst, group, MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { findChapterEnds, Margin, type ChapterEnd, type MarginHandle } from "./Margin";
 import type { LinkTarget, NoteEditorHandle } from "./editor/NoteEditor";
 import { CodeBlock } from "./Code";
@@ -442,12 +442,19 @@ function DocTable({ children }: { children?: ReactNode }) {
     if (!ctx || !table.current) return;
     const row = cellText((td.parentElement as HTMLTableRowElement).cells[0]);
     const column = cellText(table.current.tHead?.rows[0]?.cells[td.cellIndex]);
+    // A slow save says it is working, and the same cell asks once (real-use round 20).
+    if (td.dataset.making) return;
+    td.dataset.making = "1";
+    const slow = setTimeout(() => ctx.notify("Making the exercise…", "progress", undefined, undefined, undefined, false, "cell"), 400);
     try {
       // Not a `change` (change.ts): its failure is said in its own words.
       const c = await whileOut(ore<CardFull>("card", "cell", ctx.item, opt("row", row), opt("column", column), opt("answer", cellText(td))));
-      ctx.notify("Exercise made", "info", () => ore("card", "retire", c.id), () => ore("card", "restore", c.id, "--state=draft"));
+      ctx.notify("Exercise made", "made", () => ore("card", "retire", c.id), () => ore("card", "restore", c.id, "--state=draft"), undefined, false, "cell");
     } catch (e) {
-      ctx.notify(`Couldn’t make the exercise: ${errorText(e)}`, "error");
+      ctx.notify(`Couldn’t make the exercise: ${errorText(e)}`, "error", undefined, undefined, undefined, false, "cell");
+    } finally {
+      clearTimeout(slow);
+      delete td.dataset.making;
     }
   };
   const actions = (): MenuAction[] => {
@@ -883,6 +890,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const setAnns = hl.set;
   const [ready, setReady] = useState(false);
   const [popup, setPopup] = useState<Popup | null>(null);
+  /** The highlight whose bin he tapped once on the iPhone: one with a note asks first (D398). */
+  const [sure, setSure] = useState<string | null>(null);
   const pickedId = popup?.id ?? null;
   useEffect(() => {
     p.onPicked?.(pickedId ? annOf(pickedId)?.exact.replace(/\s+/g, " ").trim() || null : null);
@@ -974,7 +983,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       if (r.preview) (setDoc((cur) => cur && { ...cur, preview: new Date().toISOString() }), p.onChanged());
     };
     const keep = () => ore("feed", "keep", p.id).then(markKept);
-    void keep().then(() => p.notify(`Kept “${doc?.title ?? "this post"}” as a source`, "info", unkeep, keep), (e) => p.notify(errorText(e), "error"));
+    void keep().then(() => p.notify(`Kept “${doc?.title ?? "this post"}” as a source`, "made", unkeep, keep), (e) => p.notify(errorText(e), "error"));
   };
   // D34.4: the finish step hides the text, highlights, notes and the source note.
   const closedBook = p.finishing;
@@ -2700,7 +2709,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       sub: INTENTS.map((i) => ({ id: i, label: LABEL[i], icon: <Mark i={i} />, checked: a.intent === i, run: () => void (a.intent !== i && setIntentOf(a.id, i)) })),
     },
     { id: "copy", label: "Copy with source", run: () => copyHighlight(a.id) },
-    { id: "remove", label: "Remove highlight", danger: true, divider: true, run: () => void removeSaved(a.id) },
+    // One with a note takes his words with it: on the iPhone it asks first.
+    a.note ? askFirst({ id: "remove", label: "Remove highlight", danger: true, divider: true, run: () => void removeSaved(a.id) }, "Remove it and its note") : { id: "remove", label: "Remove highlight", danger: true, divider: true, run: () => void removeSaved(a.id) },
   ];
 
   /** The highlight under a right-click in the text (D366): its tools, as Apple Books puts them,
@@ -2763,7 +2773,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       const n = c.removed.length;
       const what = `Removed ${c.section ? "the section, " : ""}${c.words} ${c.words === 1 ? "word" : "words"}${n ? ` and ${n} ${n === 1 ? "highlight" : "highlights"}` : ""}`;
       const step = (flag: string) => () => ore("cut", d.id, flag, c.id).then(() => (p.reload(), p.onChanged()));
-      p.notify(what, "info", step("--undo"), step("--redo"));
+      p.notify(what, "made", step("--undo"), step("--redo"));
     } catch (e) {
       p.notify(errorText(e), "error");
     }
@@ -3819,7 +3829,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       p.reload();
       p.onChanged();
       const step = (flag: string) => () => ore("page-text", d.id, flag, c.id).then(() => (p.reload(), p.onChanged()));
-      p.notify(`Added the page’s text, ${c.words} ${c.words === 1 ? "word" : "words"}`, "info", step("--undo"), step("--redo"));
+      p.notify(`Added the page’s text, ${c.words} ${c.words === 1 ? "word" : "words"}`, "made", step("--undo"), step("--redo"));
       // Still adding until the reload replaces this view with the source as it is now (page_text gone),
       // so the button never shows again in between to be clicked twice.
     } catch (e) {
@@ -4516,9 +4526,13 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
                     </Hint>
                   )}
                   <Hint text="Remove highlight" keys="remove" side="right">
-                    <button tabIndex={-1} className="intent remove" aria-label="Remove highlight" onClick={() => void remove()}>
-                      <Trash size={13} aria-hidden="true" />
-                    </button>
+                    {popup.note?.trim() && sure === popup.id ? (
+                      <button tabIndex={-1} className="intent remove sure" onClick={() => void remove()}>Remove it and its note</button>
+                    ) : (
+                      <button tabIndex={-1} className="intent remove" aria-label="Remove highlight" onClick={() => (popup.note?.trim() ? setSure(popup.id) : void remove())}>
+                        <Trash size={13} aria-hidden="true" />
+                      </button>
+                    )}
                   </Hint>
                   {video && words && (
                     <Hint text="Play from here" side="right">

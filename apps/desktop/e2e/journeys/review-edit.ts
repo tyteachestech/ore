@@ -118,6 +118,31 @@ journey("review: back from time away, the exercise on screen shows a question ch
   }
 });
 
+journey("review: an exercise he has answered that was rated elsewhere says so, and Move on leaves it without a second rating (real-use round 19)", async (page) => {
+  // Two Mac windows: answered in one, rated in the other. The first still took a rating, unsaid: two reviews on the record.
+  await startReview(page, /Teaching/);
+  const q = page.locator(".review-q");
+  const shown = await q.innerText();
+  const entry = ((await ore("due", "--all")) as { id: string; question: string }[]).find((e) => shown.includes(e.question.slice(0, 30)))!;
+  await reveal(page);
+  const outside = (await ore("review", entry.id, "--rating=3", "--confidence=3")) as { card: string; ts: string };
+  try {
+    await awayAndBack(page);
+    const said = page.locator(".review-elsewhere");
+    await said.getByText("Already reviewed elsewhere.").waitFor();
+    if ((await q.innerText()) !== shown) throw new Error("the exercise he had answered was taken away");
+    const before = ((await ore("card", "show", entry.id)) as { history: { reviews: unknown[] } }).history.reviews.length;
+    await said.getByRole("button", { name: "Move on" }).click();
+    await until("the next exercise, or the end", async () => !(await q.count()) || (await q.innerText()) !== shown);
+    const after = ((await ore("card", "show", entry.id)) as { history: { reviews: unknown[] } }).history.reviews.length;
+    if (before !== after) throw new Error(`Move on recorded a review: ${before} then ${after}`);
+  } finally {
+    if (await page.locator(".review").count()) await page.keyboard.press("Escape");
+    await page.locator(".review").waitFor({ state: "detached" });
+    await ore("review", outside.card, `--undo=${outside.ts}`);
+  }
+});
+
 journey("review: retiring a card keeps ⌘Z for the ratings before it, and so does a retire that fails", async (page) => {
   await startReview(page, null);
   const q = page.locator(".review-q");

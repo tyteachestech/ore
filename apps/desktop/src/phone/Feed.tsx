@@ -6,9 +6,9 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 import { citeSources, copyCited } from "../cite";
 import { PostThumb } from "../Feed";
-import { FEED_VIEWS, feedReads, screenFeedsIo, feedGroups, feedIsStale, markFeedLater, markFeedRead, moveFeed, muteFeedWord, postDay, shownPosts, unfollowFeed, type FeedData, type FeedInfo, type FeedPost, type FeedShow, type FeedViewId } from "../feed-actions";
+import { EMPTY_RECENT, emptyRecent, FEED_VIEWS, feedReads, screenFeedsIo, feedGroups, feedIsStale, markFeedLater, markFeedRead, moveFeed, muteFeedWord, postDay, shownPosts, unfollowFeed, type FeedData, type FeedInfo, type FeedPost, type FeedShow, type FeedViewId } from "../feed-actions";
 import { Plus } from "../icons";
-import { MoreButton, WithMenu, type MenuAction } from "../Menu";
+import { askFirst, MoreButton, WithMenu, type MenuAction } from "../Menu";
 import { ore } from "../ore";
 import { Trap } from "../Trap";
 import { errorText, load, save, singleFlight, useFocusWhileMounted, useLibraryChanges, type Notify } from "../util";
@@ -208,7 +208,7 @@ export function PhoneFeed({ tick, notify, onOpen, onFollow, refresh }: { tick: n
       { id: "original", label: "Open original", divider: true, run: () => void openUrl(p.url).catch(said) },
       { id: "copy", label: "Copy as Markdown", run: () => void copyCited(citeSources([p])).then(() => notify("Copied as Markdown"), said) },
       ...(f ? [{ id: "mute", label: `Mute words in ${f.title}…`, divider: true, run: () => setMuting(f.url) }] : []),
-      ...(f ? [{ id: "unfollow", label: `Unfollow ${f.title}`, danger: true, run: () => void unfollowFeed(f, feedsIo) }] : []),
+      ...(f ? [askFirst({ id: "unfollow", label: `Unfollow ${f.title}`, danger: true, run: () => void unfollowFeed(f, feedsIo) }, "Unfollow")] : []),
     ];
   };
   /** A feed's own menu, on its name in By feed. Renaming it and filing it under a skill stay on the Mac. */
@@ -219,7 +219,7 @@ export function PhoneFeed({ tick, notify, onOpen, onFollow, refresh }: { tick: n
       ...(f.site ? [{ id: "site", label: "Open site", run: () => void openUrl(f.site!).catch(said) }] : []),
       ...(i > 0 ? [{ id: "up", label: "Move up", run: () => void moveFeed(f, -1, feedsIo) }] : []),
       ...(i < feeds.length - 1 ? [{ id: "down", label: "Move down", run: () => void moveFeed(f, 1, feedsIo) }] : []),
-      { id: "unfollow", label: "Unfollow", danger: true, divider: true, run: () => void unfollowFeed(f, feedsIo) },
+      askFirst({ id: "unfollow", label: "Unfollow", danger: true, divider: true, run: () => void unfollowFeed(f, feedsIo) }, `Unfollow ${f.title}`),
     ];
   };
   /** Recent, By feed or Later, and Unread or All: one sheet from the title's right (the Mac's view menu); Follow a
@@ -278,7 +278,7 @@ export function PhoneFeed({ tick, notify, onOpen, onFollow, refresh }: { tick: n
             <ul>{shown.map((p) => row(p, true))}</ul>
           ) : checking ? null : (
             <p className="phone-empty">
-              {show === "unread" && data.posts.some((p) => !p.later) ? (
+              {emptyRecent(data, show) === "read" ? (
                 <>
                   All read.{" "}
                   <button className="link" onClick={() => setShow("all")}>
@@ -286,7 +286,7 @@ export function PhoneFeed({ tick, notify, onOpen, onFollow, refresh }: { tick: n
                   </button>
                 </>
               ) : (
-                "No posts in the last two weeks."
+                EMPTY_RECENT[emptyRecent(data, show) as "kept" | "none"]
               )}
             </p>
           )}

@@ -535,6 +535,13 @@ export function PhoneApp() {
   const [skillNote, setSkillNote] = useState(!!start.skillNote);
   const [error, setError] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(start.openId);
+  // A source that closes with focus inside it (Archive from its own menu, real-use round 20) hands focus to the menu
+  // button, not to nothing, where VoiceOver and a keyboard have no place to go on from (F399, F1195).
+  const hadOpen = useRef(openId);
+  useLayoutEffect(() => {
+    if (hadOpen.current && !openId && !document.querySelector(".phone-full") && (!document.activeElement || document.activeElement === document.body)) document.querySelector<HTMLElement>(".phone-bar [aria-label='Open menu']")?.focus({ preventScroll: true });
+    hadOpen.current = openId;
+  }, [openId]);
   /** The source open now, for a callback made while another was (Finish's moment). */
   const openNow = useRef(openId);
   openNow.current = openId;
@@ -748,7 +755,7 @@ export function PhoneApp() {
       const archive = (id: string, on: boolean) => () => ore("archive", id, ...(on ? [] : ["--undo"])).finally(() => void refresh());
       for (const a of r.added) {
         if (a.kept) notify(`Already here: “${a.title}”`, "info");
-        else notify(`Added “${a.title}”`, "info", archive(a.id, true), archive(a.id, false));
+        else notify(`Added “${a.title}”`, "made", archive(a.id, true), archive(a.id, false));
       }
       for (const f of r.failed) {
         const mac = macOnly(f.error);
@@ -969,16 +976,21 @@ export function PhoneApp() {
   const addedText = (t: AddedText, show: boolean) => {
     const archived = (on: boolean) => () => {
       // Undo takes back the page the add opened too, as the Mac's does.
-      if (on) setOpenId((id) => (id === t.id ? null : id));
+      // Taken back by a shake, focus is in the page that goes: it is handed to the menu button, as a skill's is (F399).
+      if (on) {
+        const held = !!document.activeElement?.closest(".phone-full");
+        flushSync(() => setOpenId((id) => (id === t.id ? null : id)));
+        if (held && !document.querySelector(".phone-full")) document.querySelector<HTMLElement>(".phone-bar [aria-label='Open menu']")?.focus({ preventScroll: true });
+      }
       return ore("archive", t.id, ...(on ? [] : ["--undo"])).finally(() => void refresh());
     };
     const skillsTo = (ids: string[]) => () => ore("edit", t.id, "--skills", ids.join(",")).finally(() => void refresh());
     const filed = t.filed ?? [];
     const now = t.skills ?? [];
     const names = filed.map((k) => skills.find((s) => s.id === k)?.name ?? k).join(", ");
-    if (!t.kept) notify(`Added “${t.title}”`, "info", archived(true), archived(false));
-    else if (t.restored) notify(`“${t.title}” is back from Archived`, "info", archived(true), archived(false));
-    else if (filed.length) notify(`Added “${t.title}” to ${names}`, "info", skillsTo(now.filter((k) => !filed.includes(k))), skillsTo(now));
+    if (!t.kept) notify(`Added “${t.title}”`, "made", archived(true), archived(false));
+    else if (t.restored) notify(`“${t.title}” is back from Archived`, "made", archived(true), archived(false));
+    else if (filed.length) notify(`Added “${t.title}” to ${names}`, "made", skillsTo(now.filter((k) => !filed.includes(k))), skillsTo(now));
     else notify(`Already here: “${t.title}”`, "info");
     if (!show) return;
     setReviewing(null);

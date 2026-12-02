@@ -1,0 +1,363 @@
+Settings
+General
+Reading
+Review
+AI
+Keyboard shortcuts
+Keyboard shortcuts
+General
+Command palette
+⌘K
+Add source
+⌘N
+Open file
+⌘O
+Toggle sidebar
+⇧⌘S
+Go back
+⌘[
+Go forward
+⌘]
+Settings
+⌘,
+Keyboard shortcuts
+⌘/
+Go to Home
+⌘0
+Go to To read
+⌘1
+Go to Done
+⌘2
+Go to Feed
+⌘3
+Open original
+⇧⌘O
+Reveal in Finder
+⇧⌘R
+Tutor chat
+⌘J
+Ambience
+⌥⌘A
+Stop a reply being written
+⌘.
+Start review
+⌘R
+Quick quiz, from any app
+⌃⌥Q
+Undo
+⌘Z
+Redo
+⇧⌘Z
+Copy as Markdown, with the source (a highlight, sources)
+⌘C
+Copy path (the original file, else doc.md)
+⌥⌘C
+Find: filter sources, or search the open source
+⌘F
+Sources
+Rename source
+⌥⌘R
+Archive source
+⇧⌘A
+Pin or unpin source
+⌥⌘P
+Move through sources
+↑ ↓
+Open source
+↵
+Open a source's actions
+⌃↵
+Pick a run of sources
+⇧↑ ⇧↓ ⇧-click
+Pick or unpick one source
+⌘-click
+Pick every source in the list
+⌘A
+Clear the pick
+Esc
+Feed
+Mark post read or unread
+⇧⌘U
+Read a post later, or take it off Later
+⇧⌘L
+Next post
+J
+Previous post
+K
+Move through posts, open one
+↑ ↓ ↵
+Review
+Hint: the first letters, then more
+⌘'
+No idea
+⌘⌫
+Answered in my head
+⌥↵
+Edit exercise
+E
+Retire exercise
+⇧⌘⌫
+Ask about this exercise
+/
+Bad version: show the original exercise
+B
+Practise anyway
+↵
+Later: at the end of this session
+⌘L
+How sure: Guess, Think so, Sure
+1 2 3
+Rate: Again, Hard, Good, Easy
+1 2 3 4
+Accept the suggested rating
+↵
+Leave review (ratings are saved)
+Esc
+Reader
+Finish source (opens the quiz)
+⇧⌘↵
+Next quiz step / check answer / save
+⌘↵
+Toggle side panel
+⌥⌘S
+Toggle source note / skill note
+N
+Recall this chapter
+M
+Hide / show the source while you write
+⌥H
+Collected (side panel)
+C
+Your questions (side panel)
+Q
+Copy link to original
+⇧⌘C
+Listen / stop listening
+L
+Explain a word (Learn this from there)
+⌃⌘D
+Previous lesson in the course
+⌥⌘←
+Next lesson in the course
+⌥⌘→
+Highlight the focused text (↑ ↓ move the focus)
+H
+Bigger text
+⌘=
+Smaller text
+⌘-
+Back to sources
+Esc
+Move the reading focus, widen it
+↑ ↓ ⇧↑ ⇧↓
+Clear the reading focus
+Esc
+Next / previous match in find
+↵ ⇧↵ ⌘G ⇧⌘G
+Highlight part of a word (no snapping to whole words)
+⌥ while selecting or dragging
+Highlight a sentence · its paragraph · one word
+double-click · triple-click · ⌥ double-click
+Quiz
+Next supporting passage
+↓
+Previous supporting passage
+↑
+Video and listening
+Play / pause
+Space
+Play / pause (second key)
+K
+Back 15 seconds
+←
+Back 15 seconds (second key)
+J
+Forward 30 seconds
+→
+Forward 30 seconds (second key)
+L
+Slower
+[
+Faster
+]
+Highlight
+Highlight (no key point or question)
+1
+Key point (nothing selected: a key point of your own, here)
+2
+Question
+3
+Try it (a technique to try on your own work)
+4
+Write note
+Tab
+Remove highlight
+⌫
+Remove the selected text (from a heading: its section)
+⇧⌫
+Save note
+↵
+Close
+Esc
+Notes
+Move block up
+⇧⌘↑
+Move block down
+⇧⌘↓
+Duplicate block
+⌘D
+Bold
+⌘B
+Italic
+⌘I
+Underline
+⌘U
+Strikethrough
+⇧⌘X
+Inline code
+⌘E
+Last text colour or highlight
+⇧⌘H
+Diagram
+Select
+V
+Hand (pan)
+H
+Box
+R
+Diamond
+D
+Ellipse
+O
+Arrow
+A
+Line
+L
+Pen
+P
+Text
+T
+Eraser
+E
+Keep the tool after drawing
+Q
+Type a map (A -label-> B)
+M
+Compare matrix
+⇧M
+New linked node (label the link, then the node)
+Tab
+New node beside this one (same parent)
+⇧↵
+Link to a node already drawn, by name
+⇧L
+Add or edit link
+⇧⌘K
+Change shape
+⇧R
+Tidy up the map
+⇧T
+Edit text of the selection
+↵
+All diagram commands
+/
+Diagram shortcuts
+⇧/
+Duplicate
+⌘D
+Delete
+⌫
+Select all
+⌘A
+Group
+⌘G
+Ungroup
+⇧⌘G
+Bring forward
+⌘]
+Send backward
+⌘[
+Bring to front
+⇧⌘]
+Send to back
+⇧⌘[
+Align left
+⇧⌘←
+Align right
+⇧⌘→
+Align top
+⇧⌘↑
+Align bottom
+⇧⌘↓
+Align centres horizontally
+⌥H
+Align centres vertically
+⌥V
+Space evenly across
+⌥⇧H
+Space evenly down
+⌥⇧V
+Flip horizontal
+⇧H
+Flip vertical
+⇧V
+Lock or unlock
+⇧⌘L
+Copy style
+⌥⌘C
+Paste style
+⌥⌘V
+Copy as PNG
+⌥⇧C
+Zoom in
+⌘=
+Zoom out
+⌘-
+Zoom to 100%
+⌘0
+Zoom to fit everything
+⇧1
+Zoom to the selection
+⇧2
+Snap to grid
+⌘'
+Snap to other shapes
+⌥S
+Close the diagram (Done)
+⌘↵
+Full window, or back to the sheet
+⇧⌘↵
+Find text in the diagram
+⌘F
+Style at the pointer (then 1–5 stroke, ⇧1–5 fill, Q W E width, Z X C line, A D F arrow ends)
+S
+Tools by number, as in Excalidraw
+1–8 0
+Typing a node: next linked node, or the next matrix cell
+Tab ⇧Tab
+Typing a node: finish, or a new line
+↵ ⇧↵
+New linked node that way
+⌘← ⌘→ ⌘↑ ⌘↓
+Go to the nearest node that way
+⌥← ⌥→ ⌥↑ ⌥↓
+Nudge the selection (by the grid)
+← → ↑ ↓ ⇧
+Copy, cut, paste (as Excalidraw does)
+⌘C ⌘X ⌘V
+Pan
+Space-drag scroll
+Zoom
+⌘-scroll pinch
+Copy while dragging
+⌥-drag
+Keep proportions, grow from the centre
+⇧ ⌥ while resizing
+Straight or 15° steps
+⇧ while drawing or turning
+No snapping for this drag
+⌘ while dragging
+Finish a line drawn point by point
+↵ Esc double-click
+Clear the selection, then close the diagram
+Esc

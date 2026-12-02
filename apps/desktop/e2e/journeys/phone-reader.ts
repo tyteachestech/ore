@@ -274,13 +274,17 @@ journey("phone: text added, undone and added again says it is back from Archived
     await page.locator(".add-link").waitFor({ state: "detached" });
   };
   await add();
-  await tap(page, page.locator(".toast button").filter({ hasText: "Undo" }));
+  await page.locator(".toast").filter({ hasText: "Added “Interleaving notes”" }).waitFor();
+  await page.keyboard.press("Meta+z");
   // Undo takes back the add, and the page it opened, as on the Mac.
   await page.locator(".phone-reader").waitFor({ state: "detached" });
   await add();
   const back = page.locator(".toast").filter({ hasText: "“Interleaving notes” is back from Archived" });
   await back.waitFor();
-  await back.locator("button").filter({ hasText: "Undo" }).waitFor();
+  // No button on it: a shake takes it back (D398).
+  if (await back.locator("button").filter({ hasText: "Undo" }).count()) throw new Error("a toast on the iPhone has an Undo button");
+  await page.keyboard.press("Meta+z");
+  await page.locator(".phone-reader").waitFor({ state: "detached" });
 }, "phone");
 
 journey("phone: a file picked with + is read on the phone; a picture waits for the Mac's text recognition", async (page) => {
@@ -579,7 +583,6 @@ journey("phone: a source added on the phone and a new skill each take ⌘Z (F160
   await tap(page, page.locator(".add-link button"));
   const added = page.locator(".toast").filter({ hasText: "Added “Spacing on the phone”" });
   await added.waitFor();
-  if (!(await added.locator(".toast-undo").count())) throw new Error("the Added toast has no Undo");
   await page.keyboard.press("Meta+z");
   await page.locator(".toast").filter({ hasText: "Undone: Added “Spacing on the phone”" }).waitFor();
   await tap(page, page.getByRole("button", { name: "Open menu" }));
@@ -639,9 +642,12 @@ journey("phone: an Undo toast in a source leaves the bottom bar and the pill the
   await tap(page, page.getByRole("button", { name: "Source actions" }));
   await tap(page, page.locator(".action-sheet button").filter({ hasText: "Skills" }));
   await tap(page, page.locator('.action-sheet button[aria-checked="false"]'));
-  await page.locator(".toasts").filter({ hasText: "Undo" }).waitFor();
+  await Bun.sleep(400); // the tick lets the sheet down
   if (await page.locator(".action-sheet").count()) await page.touchscreen.tap(195, 40);
   await page.locator(".action-sheet").waitFor({ state: "detached" });
+  // The change itself says nothing on the iPhone (D398): the toast is what a shake took back.
+  await page.keyboard.press("Meta+z");
+  await page.locator(".toasts").filter({ hasText: "Undone" }).waitFor();
   for (const [sel, want] of [[".phone-tools > :first-child", /collected/i], [".phone-tools > :nth-child(2)", /Note/], [".phone-tools > :last-child", /^Find in source$/], [".read-pill", /Sections$/]] as const) {
     const got = await tappedAt(page, sel);
     if (!want.test(got)) throw new Error(`a tap on ${sel} lands on “${got}” while the toast shows`);
@@ -777,14 +783,16 @@ journey("phone: a bottom sheet covers the reader's bar, the pill and a toast", a
   await check("Source actions");
   await tap(page, page.locator(".action-sheet button").filter({ hasText: "Skills" }));
   await tap(page, page.locator('.action-sheet button[aria-checked="false"]'));
-  await page.locator(".toasts").filter({ hasText: "Undo" }).waitFor();
+  await Bun.sleep(400); // the tick lets the sheet down
   if (await page.locator(".action-sheet").count()) await page.touchscreen.tap(195, 40);
   await page.locator(".action-sheet").waitFor({ state: "detached" });
+  await page.keyboard.press("Meta+z");
+  await page.locator(".toasts").filter({ hasText: "Undone" }).waitFor();
   // Again while that toast still shows (six seconds): the sheet is over it.
   await tap(page, page.getByRole("button", { name: "Source actions" }));
   await page.locator(".action-sheet").waitFor();
   await Bun.sleep(300);
-  if (!(await page.locator(".toasts").filter({ hasText: "Undo" }).count())) throw new Error("the toast went before the sheet opened");
+  if (!(await page.locator(".toasts").filter({ hasText: "Undone" }).count())) throw new Error("the toast went before the sheet opened");
   await check("Source actions, with a toast showing");
   await page.touchscreen.tap(195, 40);
   await page.locator(".action-sheet").waitFor({ state: "detached" });
@@ -1561,4 +1569,78 @@ journey("phone: a hold on a table's covered value offers its exercise, and one o
     await tap(page, page.getByRole("menuitem", { name: "Show", exact: true }));
     await until("the held cell is the one shown", async () => (await table.locator("td.covered").count()) === 1 && !(await rows.nth(0).locator("td").nth(1).evaluate((td) => td.classList.contains("covered"))));
   });
+}, "phone");
+
+journey("phone: the bin on a highlight that has a note asks first, and a shake brings both back (D398)", async (page) => {
+  // No toast with Undo follows a change on the iPhone, so what can't be found again asks before it goes.
+  await phoneSource(page, TESTING);
+  const row = page.locator("aside.mynotes button").filter({ hasText: /after one week|Worth keeping/ });
+  const field = page.locator(".popup .field");
+  const scroll = (top: number) => page.evaluate((t) => document.querySelector(".phone-reader .reader-scroll")?.scrollTo({ top: t }), top);
+  const open = async () => {
+    await until("the bars are back at the top of the text", async () => {
+      if (await page.locator(".phone-reader .reader:not(.bars-hidden)").count()) return true;
+      await scroll(200);
+      await Bun.sleep(150);
+      await scroll(0);
+      await Bun.sleep(250);
+      return false;
+    }, 10000);
+    await tap(page, page.locator(".phone-tools > :first-child"));
+    await tap(page, row.first());
+    await field.waitFor();
+  };
+  // A note saved as the popup closes (a tap away): what Remove would take with it.
+  await open();
+  await field.fill("Worth keeping: asked before it goes.");
+  await page.touchscreen.tap(195, 120);
+  await page.locator(".popup").waitFor({ state: "detached" });
+  await open();
+  await tap(page, page.locator(".popup").getByRole("button", { name: "Remove highlight" }));
+  const sure = page.locator(".popup").getByRole("button", { name: "Remove it and its note" });
+  await sure.waitFor();
+  if (!(await field.count())) throw new Error("one tap on the bin removed a highlight that has a note");
+  await tap(page, sure);
+  await page.locator(".popup").waitFor({ state: "detached" });
+  if (await page.locator(".toast").filter({ hasText: "removed" }).count()) throw new Error("a removal that worked raised a toast on the iPhone");
+  await page.keyboard.press("Meta+z");
+  await page.locator(".toast").filter({ hasText: "Undone" }).waitFor();
+  await open();
+  await until("the highlight is back with its note", async () => (await field.inputValue().catch(() => "")) === "Worth keeping: asked before it goes.");
+}, "phone");
+
+journey("phone: archiving the source he is reading hands focus to the menu button, and a redo says nothing (real-use round 20)", async (page) => {
+  // The page that held focus went and focus fell to nothing; Redo raised the toast the change itself no longer shows (D398).
+  await phoneSource(page, AGENTS);
+  await tap(page, page.getByRole("button", { name: "Source actions" }));
+  await tap(page, page.locator(".action-sheet button").filter({ hasText: /^Archive/ }));
+  await page.locator(".phone-reader").waitFor({ state: "detached" });
+  const focused = () => page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.tagName);
+  await until("focus is on the menu button", async () => (await focused()) === "Open menu");
+  await page.keyboard.press("Meta+z");
+  await page.locator(".toast").filter({ hasText: "Undone" }).waitFor();
+  if ((await focused()) === "BODY") throw new Error("Undo of the archive left focus on nothing");
+  await page.keyboard.press("Meta+Shift+z");
+  await Bun.sleep(600);
+  const loud = await page.locator(".toast").filter({ hasNotText: "Undone" }).filter({ hasText: /\S/ }).allInnerTexts();
+  if (loud.length) throw new Error(`a redo raised a toast on the iPhone: ${loud.join(" | ")}`);
+  await page.keyboard.press("Meta+z");
+  // Back for the journeys after this one.
+  await tap(page, page.getByRole("button", { name: "Open menu" }));
+  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Sources" }));
+  await page.locator(".phone-sources li").filter({ hasText: AGENTS }).first().waitFor();
+}, "phone");
+
+journey("phone: a hold on a question in Collected has its actions, and Delete question asks first (real-use round 20)", async (page) => {
+  // A question could be deleted only from its skill's page: where he found it, a hold did nothing.
+  await phoneSource(page, TESTING);
+  await tap(page, page.locator(".phone-tools > :first-child"));
+  const row = page.locator("aside.mynotes .qp-row").filter({ hasText: "Does this hold for kids?" });
+  await hold(page, row);
+  await tap(page, page.getByRole("menuitem", { name: "Delete question" }));
+  await page.getByRole("menuitem", { name: "Delete this question" }).waitFor();
+  if (!(await row.count())) throw new Error("Delete question deleted it before he said he was sure");
+  await page.touchscreen.tap(195, 60);
+  await page.getByRole("menuitem").first().waitFor({ state: "detached" });
+  await row.waitFor();
 }, "phone");

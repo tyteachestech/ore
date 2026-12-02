@@ -35,6 +35,10 @@ export const CardMetaSchema = z.object({
   // D166: a card from a figure: the image as its source's doc.md names it, and the box hidden in review, as
   // fractions of the image's width and height (x, y, w, h), so it fits the figure at any size.
   figure: z.object({ src: z.string().min(1), box: z.tuple([z.number(), z.number(), z.number(), z.number()]) }).optional(),
+  // D200: a card from a table's cell: the row and column that meet there, kept apart from the question, which
+  // he may reword, so the cell still knows it has an exercise (real-use round 18: reworded, it made a second).
+  // `value`: what the cell said, so two tables that share a row and a column name are two cells (real-use round 20).
+  cell: z.object({ row: z.string().min(1), column: z.string().min(1), value: z.string().optional() }).optional(),
 });
 export type CardMeta = z.infer<typeof CardMetaSchema>;
 
@@ -190,6 +194,7 @@ export interface NewCard extends CardContent {
   ai?: AiStamp;
   evidence?: Evidence[];
   figure?: CardMeta["figure"];
+  cell?: CardMeta["cell"];
 }
 
 // Caller holds the library lock when writing several files together.
@@ -210,6 +215,7 @@ export function writeNewCard(lib: Library, c: NewCard): Card {
     ai: c.ai,
     evidence: c.evidence?.length ? c.evidence : undefined,
     figure: c.figure,
+    cell: c.cell,
   };
   const path = paths.card(lib, meta.id);
   const content = { question: hideBlanks(c.question), answer: c.answer, rubric: c.rubric };

@@ -1,0 +1,182 @@
+{
+  "day": 4,
+  "reviews": [
+    {
+      "ts": "2026-12-03T16:00:13.568Z",
+      "card": "01M8TCEFQXK82RDV8X4RRWJZX5",
+      "session": "01M8YA4MVH4VTQYF7FVCNFA1FA",
+      "rating": 1,
+      "elapsed_ms": 12075,
+      "due": "2026-12-04T16:00:13.568Z"
+    },
+    {
+      "ts": "2026-12-04T16:00:09.717Z",
+      "card": "01M8TCEFR7EHPGMAYWHQ6CXFDY",
+      "session": "01M90WHK2G9JYETSHZBS1BFGMF",
+      "rating": 1,
+      "elapsed_ms": 790,
+      "due": "2026-12-05T16:00:09.717Z"
+    },
+    {
+      "ts": "2026-12-05T16:01:15.790Z",
+      "card": "01M8TCEFR571DB045C396T0PDG",
+      "session": "01M93F0AP1MTXA6SZ7AD36XTQW",
+      "rating": 2,
+      "elapsed_ms": 786,
+      "due": "2027-01-02T16:01:15.790Z"
+    },
+    {
+      "ts": "2026-12-06T16:00:31.726Z",
+      "card": "01M8TCEFQWK3RMG8XG4CGWK3HB",
+      "session": "01M961BPMHB6TXF801HKV85W56",
+      "rating": 3,
+      "elapsed_ms": 577,
+      "due": "2027-01-19T16:00:31.726Z"
+    }
+  ],
+  "sessions": [
+    {
+      "type": "start",
+      "id": "01M8YA4MVH4VTQYF7FVCNFA1FA",
+      "ts": "2026-12-03T16:00:00.881Z"
+    },
+    {
+      "type": "end",
+      "id": "01M8YA4MVH4VTQYF7FVCNFA1FA",
+      "ts": "2026-12-03T16:00:14.017Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M90WHK2G9JYETSHZBS1BFGMF",
+      "ts": "2026-12-04T16:00:08.272Z"
+    },
+    {
+      "type": "end",
+      "id": "01M90WHK2G9JYETSHZBS1BFGMF",
+      "ts": "2026-12-04T16:00:10.021Z",
+      "reviews": 1,
+      "kept": 0,
+      "rescued": 0,
+      "cut": []
+    },
+    {
+      "type": "start",
+      "id": "01M93F0AP1MTXA6SZ7AD36XTQW",
+      "ts": "2026-12-05T16:01:14.433Z"
+    },
+    {
+      "type": "end",
+      "id": "01M93F0AP1MTXA6SZ7AD36XTQW",
+      "ts": "2026-12-05T16:01:16.189Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 1,
+      "cut": [
+        "learning"
+      ],
+      "depth_days": 30,
+      "longest_days": 298,
+      "kept_skills": [
+        {
+          "skill": "learning",
+          "n": 1
+        }
+      ]
+    },
+    {
+      "type": "start",
+      "id": "01M961BPMHB6TXF801HKV85W56",
+      "ts": "2026-12-06T16:00:30.353Z"
+    },
+    {
+      "type": "end",
+      "id": "01M961BPMHB6TXF801HKV85W56",
+      "ts": "2026-12-06T16:00:32.120Z",
+      "reviews": 1,
+      "kept": 1,
+      "rescued": 1,
+      "cut": [
+        "ai"
+      ],
+      "depth_days": 30,
+      "longest_days": 245,
+      "kept_skills": [
+        {
+          "skill": "ai",
+          "n": 1
+        }
+      ]
+    }
+  ],
+  "chats": [
+    {
+      "file": "mx7qrfli-1.json",
+      "id": "mx7qrfli-1",
+      "title": "Delayed recall and rereading",
+      "turns": [
+        {
+          "id": "mx7qrfli-1",
+          "message": "The paragraph says repeated effort beats one big push. Explain why recalling an idea after a delay differs from rereading it. Keep this short.",
+          "reply": "The paragraph treats recall as a measure of progress [1] and leaves the reason unstated. Recalling an idea after a delay practices pulling it from memory, makin"
+        },
+        {
+          "id": "mx7qrz8r-4",
+          "message": "Does reconstructing the idea expose gaps that rereading hides? Explain in two sentences.",
+          "reply": "Yes—the passage suggests explaining the idea without notes as a test [1], though it leaves the reason unstated. Rereading puts the steps and connections in fron"
+        },
+        {
+          "id": "mx7qst0v-7",
+          "message": "What should I do after a wrong recall, before trying tomorrow?",
+          "reply": "The article leaves out what to do after a miss. Check the correct answer now and spot exactly what you missed or mixed up. Close your notes and say the correcte"
+        },
+        {
+          "id": "mx967ugf-2",
+          "message": "Can you give one short example of a useful check after failed recall?",
+          "reply": "The article leaves out what to do after a miss. Say you remembered “repeat the effort” but forgot “keep each round small.” Check that line [1], then close the a"
+        },
+        {
+          "id": "mxalohau-2",
+          "message": "Can I test understanding with a new example? Give me a short exercise without its answer.",
+          "reply": "Yesterday you studied how bike gears help on hills. Today the explanation makes sense on the page, but you draw a blank when a friend asks about it. What would "
+        },
+        {
+          "id": "mxalpodp-6",
+          "message": "I would check the explanation, close it and explain the missing step; tomorrow I would choose a different hill and explain how the gears help without notes.",
+          "reply": "Yes. You’d check the missing step, explain it with the page closed, and try a different hill tomorrow without notes. What could you change about the second hill"
+        },
+        {
+          "id": "mxc12vrv-2",
+          "message": "How should I change my practice when I recall a definition but cannot use it in a new situation?",
+          "reply": "Practice deciding when the idea applies. Your sources suggest starting with an example [1] and leave the next step open. Study one worked example and name the d"
+        },
+        {
+          "id": "mxc13gah-6",
+          "message": "Please make that a short plan for tomorrow.",
+          "reply": "1. Pick one idea you can define but struggled to use. Study a worked example and name the detail that makes the idea apply.\n2. Change one important detail. Clos"
+        },
+        {
+          "id": "mxc14ckm-8",
+          "message": "All sources",
+          "error": "Stopped.",
+          "stopped": true
+        }
+      ]
+    },
+    {
+      "file": "mx9680fl-5.json",
+      "id": "mx9680fl-5",
+      "title": "Checking understanding after a delay",
+      "turns": [
+        {
+          "id": "mx9680fl-5",
+          "message": "My next question is about delayed practice.How can I tell whether I understand a concept instead of just recognising its words? Two sentences.",
+          "reply": "After a few days, close your notes and explain the concept in your own words [1]. Then pick a new example and explain what problem the concept helps solve [2] a"
+        }
+      ]
+    }
+  ]
+}

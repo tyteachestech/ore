@@ -1458,6 +1458,8 @@ journey("dig: in a skill with one key point nothing is checked, so no stone says
     if (last.ideas.length !== 1 || last.ideas[0]!.state) throw new Error(`this journey needs a skill with one key point, unchecked: ${JSON.stringify([state, last.ideas])}`);
     const said = await dig.locator(".dig-idea").evaluateAll((all) => all.map((b) => b.getAttribute("aria-label")));
     if (said.some((s) => s?.startsWith("Didn’t come"))) throw new Error(`an idea nothing checked reads ${JSON.stringify(said)}`);
+    // It ends by saying it is saved and why nothing was checked (real-use round 18).
+    await dig.getByText("it has fewer than two so far").waitFor({ timeout: 2000 });
     await page.keyboard.press("Escape");
   } finally {
     const last = ((await ore("dig", "learning")) as { last: { id: string } | null }).last;
@@ -1539,6 +1541,10 @@ journey("a skill's menu in the sidebar has Review this skill, which starts a rev
   await row.click();
   await page.keyboard.press("Meta+k");
   await page.keyboard.type("Review Learning");
+  await page.getByRole("option", { name: "Review Learning" }).waitFor();
+  // The menu's own words find it too (real-use round 19: they found only Ask your library, and Enter asked the AI).
+  await page.keyboard.press("Meta+a");
+  await page.keyboard.type("Review this skill");
   await page.getByRole("option", { name: "Review Learning" }).waitFor();
   await page.keyboard.press("Escape");
 });

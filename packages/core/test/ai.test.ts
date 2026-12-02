@@ -9,6 +9,7 @@ import { askAboutCard } from "../src/ai/chat.ts";
 import { loadPrompt } from "../src/ai/prompts.ts";
 import { explainTerm, paragraphAt } from "../src/ai/explain.ts";
 import { research } from "../src/ai/research.ts";
+import { addCellCard } from "../src/cell.ts";
 import { enrichError, enrichItem, needsEnrich, pendingHighlights, pendingItems, pendingPrequestions } from "../src/ai/enrich.ts";
 import { chapterRecallFeedback, recallFeedback } from "../src/ai/recall.ts";
 import { anchorEvidence, checkPrequestion, finishScope, scopeFinish, setCovered, writeKeyPoints } from "../src/ai/check.ts";
@@ -347,6 +348,19 @@ describe("AI adapter", () => {
     const again = await enrichItem(lib, item.meta.id);
     expect(again.skipped).toBeDefined();
     expect(calls()).toBe(1);
+  });
+
+  // Real-use round 19: a table exercise made while "Writing prequestions…" still showed kept `skills: []` for good,
+  // so it was reviewed under no skill and missing from the skill's Exercises.
+  test("an exercise made before the source was classified joins the skills the first enrich gives its source", async () => {
+    const lib = await tempLibrary();
+    const { item } = await addSnippet(lib, { text: "Languages and their tools.\n\n| Language | Resource tool |\n| --- | --- |\n| C | free |\n| C++ | destructors |" });
+    const early = await addCellCard(lib, item.meta.id, { row: "C++", column: "Resource tool", answer: "destructors" });
+    expect(early.meta.skills).toEqual([]);
+    fakeClaude([{ prequestions: ["What frees memory in C?", "What does C++ add?"], skills: ["ai"], suggested_skill: null, topics: [{ slug: "resource-tools", name: "Resource tools", summary: "How languages release what they hold." }], drafts: [] }]);
+    await enrichItem(lib, item.meta.id);
+    expect(findItem(lib, item.meta.id).meta.skills).toEqual(["ai"]);
+    expect(listCards(lib, item.meta.id).find((c) => c.meta.id === early.meta.id)!.meta.skills).toEqual(["ai"]);
   });
 
   test("a try checked off with how it went gets exactly one Explain card, with his plan and reflection sent (D127)", async () => {

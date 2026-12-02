@@ -1,0 +1,3 @@
+await page.getByRole('textbox',{name:'Source note',exact:true}).click();await page.keyboard.press('Meta+End');await page.keyboard.press('ArrowDown');await page.keyboard.press('End');await page.keyboard.press('Enter');await page.keyboard.press('Enter');
+await paste('## Workshop plan\n\nStart with a question before showing the explanation.\n\n1. Ask learners to recall the main idea.\n2. Compare their answer with the source.\n   - Keep errors specific.\n   - Revisit tomorrow.\n\nSee [[Learning]] for the weekly routine.\n\n');
+await page.keyboard.press('ArrowDown');await page.keyboard.press('End');await page.keyboard.press('Enter');await page.keyboard.type('/toggle');await snap();

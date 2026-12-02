@@ -142,7 +142,13 @@ journey("phone Feed: unfollowing the last feed keeps what he kept for Later in r
   await swipeRow(page, post(page, "A week of recall").locator("button"), "left");
   await page.getByText("Kept it for later").first().waitFor();
   await press(page, post(page, "Spacing in practice").locator("button"));
+  // Unfollow asks first, in the same menu (D398): one tap unfollows nothing.
   await tap(page, page.getByRole("menuitem", { name: "Unfollow Field Notes" }));
+  const sure = page.getByRole("menuitem", { name: "Unfollow", exact: true });
+  await sure.waitFor();
+  if (await page.locator(".phone-feed-empty").count()) throw new Error("Unfollow unfollowed before he said he was sure");
+  if (!(await sure.evaluate((e) => e.classList.contains("danger")))) throw new Error("the row that unfollows is not the red one");
+  await tap(page, sure);
   await page.locator(".phone-feed-empty").waitFor();
   await view(page, "Later");
   await until("Later still lists the post kept for later", async () => (await titles(page)).join("|") === "A week of recall");

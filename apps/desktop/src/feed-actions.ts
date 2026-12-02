@@ -118,7 +118,7 @@ export function feedReads() {
 
 export type FeedPost = { feed: string; url: string; title: string; author?: string; published?: string; image?: string; read: boolean; feed_title: string; preview?: string; later?: boolean; /** The AI's one line on what it would teach him (D384). */ teach?: string };
 export type FeedInfo = { url: string; title: string; site?: string; skills: string[]; mute?: string[]; followed_at: string; checked_at?: string; error?: string };
-export type FeedData = { feeds: FeedInfo[]; posts: FeedPost[]; /** A refresh began writing the posts' lines in the background. */ teaching?: boolean };
+export type FeedData = { feeds: FeedInfo[]; posts: FeedPost[]; /** Posts of the last two weeks he kept as sources. */ kept?: number; /** A refresh began writing the posts' lines in the background. */ teaching?: boolean };
 
 /** Later (Readwise Reader's Later): the posts he kept to read when he has the time. They leave Recent and By feed,
  *  and stay here past the two weeks until he keeps one as a source or takes it off (D385). */
@@ -236,3 +236,11 @@ export function moveFeed(f: FeedInfo, by: -1 | 1, io: FeedsIo): Promise<boolean>
 export type FoundFeed = { url: string; title: string; posts: number; newest?: string };
 export const feedProof = (f: FoundFeed) =>
   !f.posts ? "no posts yet" : `${count(f.posts, "post")}${f.newest ? `, newest ${postDay(f.newest).replace(/^(Today|Yesterday)$/, (d) => d.toLowerCase())}` : ""}`;
+
+/** What an empty Recent says, for the Mac and the iPhone: every post read (he can show them all), the posts kept
+ *  as sources (real-use round 18: it said the feed had none), or no posts at all. Posts on Later are not Recent's. */
+export function emptyRecent(data: FeedData, show: FeedShow): "read" | "kept" | "none" {
+  if (show === "unread" && data.posts.some((p) => !p.later)) return "read";
+  return data.kept && !data.posts.length ? "kept" : "none";
+}
+export const EMPTY_RECENT = { kept: "No other posts in the last two weeks. The ones you kept are in your sources.", none: "No posts in the last two weeks." };

@@ -1,0 +1,1 @@
+console.log('random',await page.evaluate(()=>[Math.random(),Math.random()]));await page.getByRole('combobox',{name:'Command palette',exact:true}).fill('https://simonwillison.net/');await page.waitForTimeout(600);await snap();

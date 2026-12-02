@@ -1,0 +1,15 @@
+await page.getByRole('button',{name:'Again',exact:true}).click();
+await page.getByRole('button',{name:'No idea',exact:true}).waitFor();
+await page.getByRole('button',{name:'Leave review',exact:true}).click();await page.getByRole('button',{name:'Done',exact:true}).waitFor();
+await page.waitForTimeout(8500);await shot('d5-end');await page.getByRole('button',{name:'Done',exact:true}).click();
+await add(fs.readFileSync(out+'inputs/day5.md','utf8'),'day 5 pasted table');
+await page.locator('td').filter({hasText:'Unaided explanation 5'}).click({button:'right'});
+await timed('Read / day 5 early cell',()=>page.getByRole('menuitem',{name:'Make an exercise of this cell'}).click(),()=>page.getByText('Exercise made',{exact:false}).waitFor());await shot('d5-early-cell');
+await page.getByRole('button',{name:'Source actions'}).click();await page.getByRole('menuitem',{name:'Edit exercises…',exact:true}).click();
+await page.getByRole('dialog',{name:'Exercises'}).getByRole('button',{name:/Recall · Evidence/}).waitFor();await shot('d5-no-handwritten-create');
+log('Read / wanted a new hand-written question again; Exercises sheet still has only the cell exercise and Close. No creation control in source actions either. D396 intentionally scopes this sheet to editing; manual creation remains untested.');
+await page.keyboard.press('Escape');
+await add(process.cwd()+'/codex-out/importer/inputs/article5.html','day 5 article');
+await add(process.cwd()+'/packages/core/test/fixtures/intake/files/figures.pdf','day 5 figure PDF');await shot('d5-figures-pdf');
+await add(process.cwd()+'/packages/core/test/fixtures/intake/files/note-book.epub','day 5 notes EPUB');await shot('d5-note-book');
+await add('https://www.youtube.com/watch?v=eMlx5fFNoYc','day 5 YouTube');await shot('d5-video');

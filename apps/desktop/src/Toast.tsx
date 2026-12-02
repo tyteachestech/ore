@@ -109,7 +109,12 @@ export function useToast() {
       // A quiet one lets the slot's toast go (a save that failed has since landed).
       if (slot) commit(list.current.filter((x) => x.slot !== slot));
       // A slot's toast never takes the place of another step's running one (rehearsal 2026-11-15).
-      if (kind !== "quiet") show({ message, kind, offer: step ? "undo" : undefined, step, show: go, stay: stay && !!go, slot }, slot ? () => false : undefined);
+      // On the iPhone a change that worked says nothing (Tyler 2026-12-01, D398): a shake or a
+      // three-finger swipe takes it back, as in Mail and Notes, and a toast after every move was more noise than
+      // it was worth. One that offers a way on (Show), says a failure, or says what he can't see (`made`) still
+      // shows, with no Undo button: the gestures are the one way back there.
+      const as = kind === "made" ? "info" : PHONE && step && kind === "info" && !go ? "quiet" : kind;
+      if (as !== "quiet") show({ message, kind: as, offer: step && !PHONE ? "undo" : undefined, step, show: go, stay: stay && !!go, slot }, slot ? () => false : undefined);
       else setSaid((was) => (was === message ? `${message}\u00a0` : message));
       const forget = () => {
         if (!step) return;
@@ -148,8 +153,9 @@ export function useToast() {
     },
     [show, commit],
   );
-  const undone = useCallback((step: Step) => again({ message: `Undone: ${step.message}`, kind: "info", offer: step.redo ? "redo" : undefined, step }, step), [again]);
-  const redone = useCallback((step: Step) => again({ message: step.message, kind: "info", offer: "undo", step }, step), [again]);
+  const undone = useCallback((step: Step) => again({ message: `Undone: ${step.message}`, kind: "info", offer: step.redo && !PHONE ? "redo" : undefined, step }, step), [again]);
+  // On the iPhone a change done again is as quiet as it was the first time (D398, real-use round 20): heard, not shown.
+  const redone = useCallback((step: Step) => (PHONE ? (commit(list.current.filter((x) => x.step !== step)), setSaid((was) => (was === step.message ? `${step.message}\u00a0` : step.message))) : again({ message: step.message, kind: "info", offer: "undo", step }, step)), [again, commit]);
   failed.current = (step, e, what) => again({ message: `Couldn’t ${what} “${step.message}”: ${errorText(e)}`, kind: "error" }, step);
   // A change asked for just now may still be writing, its step not yet on the history: ⌘Z (the shake, the swipe)
   // waits for the calls out, then takes back the newest step, which is then that change.

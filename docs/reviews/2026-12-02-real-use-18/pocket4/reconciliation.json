@@ -1,0 +1,187 @@
+{
+  "days": [
+    {
+      "day": 1,
+      "date": "2026-12-01",
+      "ratings": 2,
+      "newExercises": 0,
+      "reviewMs": 66834,
+      "receipts": [
+        {
+          "id": "01M8S5C6ZTZN3Q3X21P1X3BZJA",
+          "reviews": 2,
+          "kept": 2,
+          "depthDays": 36,
+          "caughtUp": false,
+          "countMatches": true,
+          "keptMatches": true
+        }
+      ]
+    },
+    {
+      "day": 2,
+      "date": "2026-12-02",
+      "ratings": 3,
+      "newExercises": 2,
+      "reviewMs": 27551,
+      "receipts": [
+        {
+          "id": "01M8VQRGN3QMRCFHHV19Z32Y9Z",
+          "reviews": 3,
+          "kept": 3,
+          "depthDays": 24,
+          "caughtUp": false,
+          "countMatches": true,
+          "keptMatches": true
+        }
+      ]
+    },
+    {
+      "day": 3,
+      "date": "2026-12-03",
+      "ratings": 1,
+      "newExercises": 0,
+      "reviewMs": 8946,
+      "receipts": [
+        {
+          "id": "01M8YA53RAK0MH2P1AB39HTAR0",
+          "reviews": 1,
+          "kept": 0,
+          "depthDays": 0,
+          "caughtUp": false,
+          "countMatches": true,
+          "keptMatches": true
+        }
+      ]
+    },
+    {
+      "day": 4,
+      "date": "2026-12-04",
+      "ratings": 3,
+      "newExercises": 1,
+      "reviewMs": 54397,
+      "receipts": [
+        {
+          "id": "01M90WJQAM2H8BBY8ZJ55C0QRA",
+          "reviews": 3,
+          "kept": 3,
+          "depthDays": 12,
+          "caughtUp": false,
+          "countMatches": true,
+          "keptMatches": true
+        }
+      ]
+    },
+    {
+      "day": 5,
+      "date": "2026-12-05",
+      "ratings": 3,
+      "newExercises": 0,
+      "reviewMs": 107605,
+      "receipts": [
+        {
+          "id": "01M93EYA4JSAH8YFSR9A9CYA9S",
+          "reviews": 1,
+          "kept": 0,
+          "depthDays": 0,
+          "caughtUp": false,
+          "countMatches": true,
+          "keptMatches": true
+        },
+        {
+          "id": "01M93F1FSXVCXPDV2RC06PK68E",
+          "reviews": 2,
+          "kept": 2,
+          "depthDays": 12,
+          "caughtUp": true,
+          "countMatches": true,
+          "keptMatches": true
+        }
+      ]
+    }
+  ],
+  "totalEffectiveRatings": 12,
+  "totalRatingWrites": 18,
+  "fsrsMismatches": [],
+  "latest": [
+    {
+      "card": "01M8T2Z87FHV6QWN32JRY3C3YK",
+      "lastRating": 3,
+      "ts": "2026-12-01T16:01:10.228Z",
+      "due": "2026-12-14T16:01:10.228Z"
+    },
+    {
+      "card": "01M8T2Z87FHV6QWN32JRY3C3YP",
+      "lastRating": 3,
+      "ts": "2026-12-01T16:01:29.809Z",
+      "due": "2026-12-18T16:01:29.809Z"
+    },
+    {
+      "card": "01M8T2Z87FHV6QWN32JRY3C3YM",
+      "lastRating": 3,
+      "ts": "2026-12-02T16:00:40.121Z",
+      "due": "2026-12-18T16:00:40.121Z"
+    },
+    {
+      "card": "01M8T2Z87GQKQ3WPFTDP85Z42X",
+      "lastRating": 3,
+      "ts": "2026-12-05T16:02:12.921Z",
+      "due": "2026-12-07T16:02:12.921Z"
+    },
+    {
+      "card": "01M8T2Z87GQKQ3WPFTDP85Z42W",
+      "lastRating": 3,
+      "ts": "2026-12-05T16:01:53.144Z",
+      "due": "2026-12-23T16:01:53.144Z"
+    },
+    {
+      "card": "01M8T2Z87FHV6QWN32JRY3C3YN",
+      "lastRating": 3,
+      "ts": "2026-12-04T16:01:30.141Z",
+      "due": "2026-12-06T16:01:30.141Z"
+    },
+    {
+      "card": "01M8T2Z87GQKQ3WPFTDP85Z42V",
+      "lastRating": 3,
+      "ts": "2026-12-04T16:00:59.660Z",
+      "due": "2026-12-12T16:00:59.660Z"
+    },
+    {
+      "card": "01M8T2Z880GR61364HQXXC8KZP",
+      "lastRating": 3,
+      "ts": "2026-12-04T16:01:39.989Z",
+      "due": "2026-12-07T16:01:39.989Z"
+    }
+  ],
+  "newSources": [
+    {
+      "title": "A five-minute retrieval walk",
+      "status": "done",
+      "id": "01M8S5FVAZP36CTMMPN3WGAQPG",
+      "bodyLength": 682
+    },
+    {
+      "title": "Practice note 1",
+      "status": "inbox",
+      "id": "01M90WPG7QT7ET8Q5Q1V38PYDA",
+      "bodyLength": 712
+    },
+    {
+      "title": "Practice note 2",
+      "status": "inbox",
+      "id": "01M8VQW6WEDDEZJSABA6B8ZDDY",
+      "bodyLength": 712
+    },
+    {
+      "title": "Practice note 3",
+      "status": "reading",
+      "id": "01M8YA7901J5MZ4FA0ZW8AYXNY",
+      "bodyLength": 712
+    }
+  ],
+  "remainingInbox": [
+    "/lib/inbox/01M8VQSZC7V192NDXBXD2ZGVAJ.link.json"
+  ],
+  "learningCollection": "Ty Teaches Tech",
+  "skillNote": "Explain from memory, check the source, then try it in a real task."
+}

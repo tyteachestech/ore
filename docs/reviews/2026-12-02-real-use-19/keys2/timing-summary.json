@@ -1,0 +1,22 @@
+{
+  "1": {
+    "measured_ui_seconds": 19.192,
+    "ui_intervals": 4
+  },
+  "2": {
+    "measured_ui_seconds": 1.258,
+    "ui_intervals": 4
+  },
+  "3": {
+    "measured_ui_seconds": 18.793,
+    "ui_intervals": 8
+  },
+  "4": {
+    "measured_ui_seconds": 15.734,
+    "ui_intervals": 2
+  },
+  "5": {
+    "measured_ui_seconds": 11.488,
+    "ui_intervals": 2
+  }
+}

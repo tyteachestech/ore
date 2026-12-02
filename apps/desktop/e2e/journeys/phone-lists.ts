@@ -727,14 +727,19 @@ journey("phone: a half-typed answer to What do you already know? survives a rela
 
 journey("phone: a toast is swiped away, down or to a side; and a small drag leaves it where it was (D317)", async (page) => {
   await phoneSource(page, TESTING);
-  const toast = page.locator(".toast").filter({ hasText: "Undo" });
+  // A change that worked says nothing on the iPhone (D398): the toast here is the one that says what a shake took back.
+  const toast = page.locator(".toast").filter({ hasText: "Undone" });
   const raise = async () => {
     await tap(page, page.getByRole("button", { name: "Source actions" }));
     await tap(page, page.locator(".action-sheet button").filter({ hasText: "Skills" }));
     await tap(page, page.locator(".action-sheet button[aria-checked]").first());
-    await toast.waitFor();
+    await Bun.sleep(400);
+    if (await page.locator(".toast").count()) throw new Error("a change that worked raised a toast on the iPhone");
     if (await page.locator(".action-sheet").count()) await page.touchscreen.tap(195, 40);
     await page.locator(".action-sheet").waitFor({ state: "detached" });
+    await page.keyboard.press("Meta+z");
+    await toast.waitFor();
+    if (await toast.getByRole("button", { name: /Undo|Redo/ }).count()) throw new Error("a toast on the iPhone has an Undo or Redo button");
     const b = (await toast.boundingBox())!;
     return [b.x + 30, b.y + b.height / 2] as [number, number];
   };
@@ -1184,18 +1189,24 @@ journey("phone: a collection in the drawer renames, moves and deletes from a lon
     await until("Undo put it back", async () => (await heads())[0] === first);
   }
   await press(page, page.locator(".phone-drawer h2", { hasText: first }).first());
+  // Delete asks first, in the same menu (D398): one tap deletes nothing.
   await tap(page, page.getByRole("menuitem", { name: "Delete collection" }));
+  const sure = page.getByRole("menuitem", { name: `Delete “${first}”` });
+  await sure.waitFor();
+  if (!(await heads()).includes(first)) throw new Error("Delete collection deleted it before he said he was sure");
+  await tap(page, sure);
   await until("it is gone", async () => !(await heads()).includes(first));
-  // Its Undo is in reach with the drawer still open: under the drawer, it took closing it first (real-use round 10).
-  const undo = page.locator(".toast").filter({ hasText: "collection" }).getByRole("button", { name: "Undo" });
-  await undo.waitFor();
-  const onTop = await undo.evaluate((el) => {
+  if (await page.locator(".toast").filter({ hasText: "Deleted" }).count()) throw new Error("a delete that worked raised a toast on the iPhone");
+  await page.keyboard.press("Meta+z");
+  await until("Undo brought it back", async () => (await heads()).includes(first));
+  // What a shake took back is said over the open drawer, not under it (real-use round 10).
+  const said = page.locator(".toast").filter({ hasText: "Undone: Deleted" });
+  await said.waitFor();
+  const onTop = await said.evaluate((el) => {
     const r = el.getBoundingClientRect();
     return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
   });
-  if (!onTop) throw new Error("the open drawer covers the Undo of a change made in it");
-  await tap(page, undo);
-  await until("Undo brought it back", async () => (await heads()).includes(first));
+  if (!onTop) throw new Error("the open drawer covers the toast of a change made in it");
 }, "phone");
 
 journey("phone: a skill's long-press menu lists each action once, with Move up and Move down (Codex UX sweep 4)", async (page) => {
@@ -1241,7 +1252,7 @@ journey("phone: Undo of a filing under an archived skill archives the skill agai
     await tap(page, page.getByRole("menuitem", { name: "Skills" }));
     await tap(page, page.getByRole("menuitemcheckbox", { name: "Shelved skill" }));
     await until("filing under it brought the skill back", async () => !(await archived()));
-    await tap(page, page.locator(".toast").filter({ hasText: "under Shelved skill" }).getByRole("button", { name: "Undo" }));
+    await page.keyboard.press("Meta+z");
     await until("Undo archived the skill again", archived);
     await Bun.sleep(400);
     if (!(await archived())) throw new Error("the skill came back after Undo archived it");
@@ -1321,15 +1332,19 @@ journey("phone: Select picks several sources and the bar at the foot archives th
   // Pin and importance for the pair, from the bar's ⋯: the iPhone has no right-click (real-use rounds 8 to 13).
   await tap(page, bar.getByRole("button", { name: "More actions" }));
   await tap(page, page.getByRole("dialog", { name: "More actions" }).getByRole("button", { name: "Pin 2 sources to top" }));
-  await page.locator(".toast").filter({ hasText: "Pinned 2 sources" }).waitFor();
+  await until("both are pinned, so they lead the list", async () => {
+    const top = (await page.locator(".phone-sources li").allInnerTexts()).slice(0, 2).join("\n");
+    return top.includes(AGENTS) && top.includes(TESTING);
+  });
+  if (await page.locator(".toast").count()) throw new Error("a pin that worked raised a toast on the iPhone");
   await bar.getByText("2 picked").waitFor();
   await tap(page, bar.getByRole("button", { name: "More actions" }));
   await tap(page, page.getByRole("dialog", { name: "More actions" }).getByRole("checkbox", { name: "Importance: Focus" }));
-  await page.locator(".toast").filter({ hasText: "2 sources: Focus" }).waitFor();
+  await page.getByRole("dialog", { name: "More actions" }).waitFor({ state: "detached" });
   await page.keyboard.press("Meta+z");
-  await page.locator(".toast").filter({ hasText: "2 sources: Focus" }).filter({ hasText: /Undid|Undone/ }).waitFor({ timeout: 3000 }).catch(() => {});
+  await page.locator(".toast").filter({ hasText: "Undone: 2 sources: Focus" }).waitFor();
   await page.keyboard.press("Meta+z");
-  await page.waitForTimeout(600);
+  await page.locator(".toast").filter({ hasText: "Undone: Pinned 2 sources" }).waitFor();
   await tap(page, bar.getByRole("button", { name: "Archive" }));
   await until("both left the list and the pick ended", async () => !(await row(AGENTS).count()) && !(await row(TESTING).count()) && !(await bar.count()));
   await page.keyboard.press("Meta+z");

@@ -1,0 +1,1 @@
+await page.locator('.ProseMirror:visible').click();await page.keyboard.press('Meta+ArrowDown');await page.keyboard.press('ArrowRight');await page.keyboard.press('Enter');await page.keyboard.press('Enter');await page.keyboard.type('/diagram');await page.getByRole('option',{name:/^Diagram/}).click();await snap();
