@@ -1,0 +1,141 @@
+{
+  "todayChecks": 35,
+  "todayFailures": [],
+  "dueChecks": 38,
+  "dueFailures": [],
+  "skillChecks": 490,
+  "skillFailures": [],
+  "receipts": [
+    {
+      "id": "01M8S5C1YK9M8XP2Y34D85N1Q6",
+      "at": "2026-12-01T16:18:45.604Z",
+      "reviews": 15,
+      "kept": 13,
+      "depth": 214,
+      "actualReviews": 15,
+      "actualKept": 13,
+      "actualDepth": 214,
+      "ok": true
+    },
+    {
+      "id": "01M8VQQY453HX17CGR4RCKC0P7",
+      "at": "2026-12-02T16:15:56.262Z",
+      "reviews": 15,
+      "kept": 13,
+      "depth": 219,
+      "actualReviews": 15,
+      "actualKept": 13,
+      "actualDepth": 219,
+      "ok": true
+    },
+    {
+      "id": "01M90WJ2SRM6S6E35SC24HKDM9",
+      "at": "2026-12-04T16:11:03.181Z",
+      "reviews": 4,
+      "kept": 4,
+      "depth": 52,
+      "actualReviews": 4,
+      "actualKept": 4,
+      "actualDepth": 52,
+      "ok": true
+    },
+    {
+      "id": "01M90WJ2SRM6S6E35SC24HKDM9",
+      "at": "2026-12-04T16:11:23.609Z",
+      "reviews": 4,
+      "kept": 4,
+      "depth": 52,
+      "actualReviews": 4,
+      "actualKept": 4,
+      "actualDepth": 52,
+      "ok": true
+    },
+    {
+      "id": "01M90X6XKWJESAQYE6XGV1CEPC",
+      "at": "2026-12-04T16:17:40.520Z",
+      "reviews": 3,
+      "kept": 1,
+      "depth": 12,
+      "actualReviews": 3,
+      "actualKept": 1,
+      "actualDepth": 12,
+      "ok": true
+    },
+    {
+      "id": "01M90X6XKWJESAQYE6XGV1CEPC",
+      "at": "2026-12-04T16:18:02.330Z",
+      "reviews": 3,
+      "kept": 1,
+      "depth": 12,
+      "actualReviews": 3,
+      "actualKept": 1,
+      "actualDepth": 12,
+      "ok": true
+    },
+    {
+      "id": "01M90XJD8QTSE28RKVTGQZ8PA8",
+      "at": "2026-12-04T16:24:31.131Z",
+      "reviews": 8,
+      "kept": 8,
+      "depth": 144,
+      "actualReviews": 8,
+      "actualKept": 8,
+      "actualDepth": 144,
+      "ok": true
+    },
+    {
+      "id": "01M93EY2DTFVHC0Y0Y47D1N837",
+      "at": "2026-12-05T16:10:33.709Z",
+      "reviews": 4,
+      "kept": 4,
+      "depth": 92,
+      "actualReviews": 4,
+      "actualKept": 4,
+      "actualDepth": 92,
+      "ok": true
+    },
+    {
+      "id": "01M93FKFK8BX1GS8S977R4V3P9",
+      "at": "2026-12-05T16:21:32.012Z",
+      "reviews": 11,
+      "kept": 11,
+      "depth": 198,
+      "actualReviews": 11,
+      "actualKept": 11,
+      "actualDepth": 198,
+      "ok": true
+    },
+    {
+      "id": "01M93EY2DTFVHC0Y0Y47D1N837",
+      "at": "2026-12-05T16:22:42.477Z",
+      "reviews": 4,
+      "kept": 4,
+      "depth": 92,
+      "actualReviews": 4,
+      "actualKept": 4,
+      "actualDepth": 92,
+      "ok": true
+    },
+    {
+      "id": "01M93G9TAAERE2HN4ER5YTX9XC",
+      "at": "2026-12-05T16:24:40.786Z",
+      "reviews": 1,
+      "kept": 0,
+      "depth": 0,
+      "actualReviews": 1,
+      "actualKept": 0,
+      "ok": true
+    },
+    {
+      "id": "01M93GCNM4NYPYZFHTWVAF8GNK",
+      "at": "2026-12-05T16:26:32.067Z",
+      "reviews": 4,
+      "kept": 4,
+      "depth": 71,
+      "actualReviews": 4,
+      "actualKept": 4,
+      "actualDepth": 71,
+      "ok": true
+    }
+  ]
+}

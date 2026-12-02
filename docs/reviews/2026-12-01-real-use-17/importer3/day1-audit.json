@@ -1,0 +1,27 @@
+[
+  {
+    "file": "items/2026/retrieval-practice-01M8S5CSX3JNYXMKFF5E05W4ZQ/doc.md",
+    "frontmatter": "\nid: 01M8S5CSX3JNYXMKFF5E05W4ZQ\ntype: pdf\ntitle: Retrieval practice\ncaptured_at: 2026-12-01T16:00:53.156Z\ntext_sha256: 41b800e1a1b9865d584fa0dbb1b2d30e19117959e998c4c375f8d07b9f36b7e0\nstatus: reading\nopened_at: 2026-12-01T16:00:53.634Z\nskills: []\ntopics: []\n",
+    "body_chars": 734
+  },
+  {
+    "file": "items/2026/the-testing-effect-01M8S5DZ8P0XANR5P9ZZSJ9N49/doc.md",
+    "frontmatter": "\nid: 01M8S5DZ8P0XANR5P9ZZSJ9N49\ntype: pdf\ntitle: The testing effect\ncaptured_at: 2026-12-01T16:01:31.414Z\ntext_sha256: aa048a8c8e1ca38defaf106543a35530a7b0d59f05283b28f0ed373aa09c0bc4\nstatus: done\nfinished_at: 2026-12-01T16:03:12.714Z\nopened_at: 2026-12-01T16:02:06.814Z\nskills: []\ntopics: []\nrecall:\n  text: Retrieving a memory strengthens it more than reading it again. I should quiz myself before I feel ready.\n  at: 2026-12-01T16:02:53.074Z\n",
+    "body_chars": 140
+  },
+  {
+    "file": "items/2026/how-memory-works-01M8S5DMBMCPVE5S6BFBWR2JB9/doc.md",
+    "frontmatter": "\nid: 01M8S5DMBMCPVE5S6BFBWR2JB9\ntype: article\ntitle: How memory works\ncaptured_at: 2026-12-01T16:01:20.244Z\ntext_sha256: a0255a71a2945bd11297b9d893338b71b2daf7e314c0703d3673694248377050\nstatus: reading\nopened_at: 2026-12-01T16:02:07.185Z\nskills: []\ntopics: []\n",
+    "body_chars": 419
+  },
+  {
+    "file": ".ore/reimport/01M8S5DZ8P0XANR5P9ZZSJ9N49/01M8S5ED82659FG97P6T1Z95G6/doc.md",
+    "frontmatter": "\nid: 01M8S5DZ8P0XANR5P9ZZSJ9N49\ntype: pdf\ntitle: The testing effect\ncaptured_at: 2026-12-01T16:01:31.414Z\ntext_sha256: 3baf28ce97ca1cb485d48538cf3e82ba6568933b4805668c5613cf99f268ca07\nstatus: inbox\nskills: []\ntopics: []\n",
+    "body_chars": 139
+  },
+  {
+    "file": ".ore/reimport/01M8S5CSX3JNYXMKFF5E05W4ZQ/01M8S5D8NJY0HDP4R0VDD2YSDS/doc.md",
+    "frontmatter": "\nid: 01M8S5CSX3JNYXMKFF5E05W4ZQ\ntype: pdf\ntitle: Retrieval practice\ncaptured_at: 2026-12-01T16:00:53.156Z\ntext_sha256: 12ad27128d79de54b0c85775b8d7c06e1d00c0394ea216dd86649fcee5f7aefe\nstatus: reading\nopened_at: 2026-12-01T16:00:53.634Z\nskills: []\ntopics: []\n",
+    "body_chars": 704
+  }
+]

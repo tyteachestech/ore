@@ -1,0 +1,4 @@
+await phone.getByRole('radio',{name:'teal',exact:true}).tap();await phone.keyboard.press('Escape');await cycle(phone,'phone color');await phone.getByRole('button',{name:'Today',exact:true}).last().tap();await phone.getByRole('button',{name:'Open menu',exact:true}).tap();
+// Touch hold, same pointer stream as the supplied phone journeys.
+global.hold=async(p,l)=>{const b=await l.boundingBox();await l.dispatchEvent('pointerdown',{pointerId:7,pointerType:'touch',isPrimary:true,button:0,buttons:1,clientX:b.x+b.width/2,clientY:b.y+b.height/2});await p.waitForTimeout(650);await l.dispatchEvent('pointerup',{pointerId:7,pointerType:'touch',isPrimary:true,button:0,buttons:0,clientX:b.x+b.width/2,clientY:b.y+b.height/2})};
+await hold(phone,phone.getByRole('button',{name:'Workshop Design',exact:true}).last());await snap(phone);
