@@ -111,7 +111,7 @@ export function askMole(id: string, then?: () => void) {
 const moleSaid = new Map<string, string>();
 
 /** Writes a use of a try: how it went, and whether it is his now or stays in the works. With its way back. */
-export const useOf = (t: Pick<Try, "id">, text: string, mine: boolean) => ({
+export const writeUse = (t: Pick<Try, "id">, text: string, mine: boolean) => ({
   msg: `${mine ? "Yours now" : "Used"}${text ? " · an exercise comes from how it went" : ""}`,
   run: () => ore("tried", t.id, ...(text ? [opt("text", text)] : []), ...(mine ? [] : ["--again"])),
   undo: async () => {
@@ -152,7 +152,7 @@ export function useTries(skill: string, notify: Notify) {
     pick: (t: Try) => step("Trying this now", () => ore("try", t.id, "--pick"), () => (active && active.id !== t.id ? ore("try", active.id, "--pick") : Promise.resolve())),
     /** He used it: how it went, and whether it is his now or stays in the works. */
     did: async (t: Try, text: string, mine: boolean) => {
-      const use = useOf(t, text, mine);
+      const use = writeUse(t, text, mine);
       const ok = await step(use.msg, use.run, use.undo, mine ? "info" : "quiet");
       if (ok && text) askMole(t.id, () => void reload().catch(() => {}));
       return ok;

@@ -62,6 +62,7 @@ docs/            decisions, spec, research
 bun install                 # workspace deps (packages/*, apps/desktop)
 bun test                    # all tests (packages/core/test, apps/desktop/test: the note editor, headless)
 bun run typecheck           # tsc strict, whole workspace
+bun run lint                # oxlint: React's rules of hooks in apps/desktop/src (CI runs it)
 bun run golden:update       # rewrite test/golden/*.md (whole doc.md per sample source) after an import change you mean; read the diff
 bun run eval:grade          # grading eval: Ore's grader on labeled exercises, Claude vs Codex (docs/guides/grading-eval.md)
 bun run eval:race           # grading race: ways to grade an answer on the big set, 2,469 labeled answers (docs/guides/grading-eval.md); --report prints the saved tables, no AI
