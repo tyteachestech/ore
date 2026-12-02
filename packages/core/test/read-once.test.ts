@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, utimesSync, writeFileSync } from "node:fs";
 import { createItem, findItem, listItems, readItemDir, setItemStatus } from "../src/items.ts";
 import { tempLibrary } from "./helpers.ts";
 
@@ -10,9 +10,14 @@ test("a source read again is the same parse; a save, a hand edit and a patch tha
   const a = await createItem(lib, { type: "article", title: "Spacing", body: "# Spacing\n\nText.\n" });
   expect(readItemDir(a.dir).meta).toBe(readItemDir(a.dir).meta);
   await setItemStatus(lib, a.meta.id, "reading");
+  // The clock's tick, whole seconds as a coarse volume keeps them: both writes below land on it.
+  const tick = Math.floor(Date.now() / 1000);
+  utimesSync(a.docPath, tick, tick);
   expect(findItem(lib, a.meta.id).meta.status).toBe("reading");
-  // A hand edit of the same length, at once: the file's time tells it apart.
+  // A hand edit of the same length, at once, in the same file, on a clock too coarse to tell the two writes
+  // apart (FAT's 2 s, a network volume): its time, size and inode are all the same as the parse kept (F-new-same-stamp-edit).
   writeFileSync(a.docPath, readFileSync(a.docPath, "utf8").replace("title: Spacing", "title: Spacers"));
+  utimesSync(a.docPath, tick, tick);
   expect(listItems(lib)[0]!.meta.title).toBe("Spacers");
   // What a read hands out is never changed by a write's patch, even one that edits its argument.
   const before = readItemDir(a.dir).meta;
