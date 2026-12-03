@@ -25,7 +25,7 @@ test("core locates the same shown passage as the reader across links and entitie
     const selection = document.createRange();
     selection.selectNodeContents(root);
     const fromReader = sourceQuote(src, body!, idx, selection as unknown as Range);
-    expect(fromReader).toEqual({ exact, start: 0 });
+    expect(fromReader).toEqual({ exact: exact!, start: 0 });
     const fromCore = locate(body!, shown!);
     expect(fromCore).toEqual({ start: 0, end: exact!.length });
     const q = quoteSelector(body!, fromCore!.start, fromCore!.end);

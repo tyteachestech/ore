@@ -37,7 +37,7 @@ function Host() {
   const asks = useAskChats((message) => { throw new Error(message); });
   state = asks.chats.exercise;
   return <TooltipProvider><Ask
-    card={{ id: "exercise", question: "What helps?", answer: "Recall.", rubric: [], kind: "card" } as CardFull}
+    card={{ id: "exercise", question: "What helps?", answer: "Recall.", rubric: [], kind: "card" } as unknown as CardFull}
     answer="Recall" store={asks} onApply={async () => {}} onClose={() => {}}
   /></TooltipProvider>;
 }

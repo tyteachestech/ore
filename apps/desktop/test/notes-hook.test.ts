@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { forget } from "./fixtures/stub";
 import { Window } from "happy-dom";
 
 // useNotes headless: the `ore` CLI answered through Tauri's invoke bridge, rendered with React.
@@ -43,7 +44,7 @@ type Notes = ReturnType<typeof useSourceNote>;
 test("switching notes drops the last one's draft and loads the new one", async () => {
   let notes!: Notes;
   const Probe = ({ id }: { id: string }) => {
-    notes = useSourceNote(id, () => {});
+    notes = useSourceNote(id, () => forget());
     return null;
   };
   const root = createRoot(document.createElement("div") as unknown as Element);
@@ -63,7 +64,7 @@ test("switching notes drops the last one's draft and loads the new one", async (
 test("a save queued behind another is based on what the first one wrote", async () => {
   let notes!: Notes;
   const Probe = ({ id }: { id: string }) => {
-    notes = useSourceNote(id, () => {});
+    notes = useSourceNote(id, () => forget());
     return null;
   };
   disk.c = "hello";
@@ -85,7 +86,7 @@ test("a save queued behind another is based on what the first one wrote", async 
 test("leaving a note with two saves in flight bases the second on the first", async () => {
   let notes!: Notes;
   const Probe = ({ id }: { id: string }) => {
-    notes = useSourceNote(id, () => {});
+    notes = useSourceNote(id, () => forget());
     return null;
   };
   disk.d = "hello";
@@ -111,7 +112,7 @@ test("leaving a note with two saves in flight bases the second on the first", as
 test("coming back to a note while its saves are in flight shows what they wrote", async () => {
   let notes!: Notes;
   const Probe = ({ id }: { id: string }) => {
-    notes = useSourceNote(id, () => {});
+    notes = useSourceNote(id, () => forget());
     return null;
   };
   disk.e = "hello";
@@ -141,7 +142,7 @@ test("coming back to a note while its saves are in flight shows what they wrote"
 test("an append after a failed save keeps his unsaved text", async () => {
   let notes!: Notes;
   const Probe = ({ id }: { id: string }) => {
-    notes = useSourceNote(id, () => {});
+    notes = useSourceNote(id, () => forget());
     return null;
   };
   disk.f = "start";
@@ -164,7 +165,7 @@ test("an append after a failed save keeps his unsaved text", async () => {
 test("leaving a note whose save failed keeps the draft for when he comes back", async () => {
   let notes!: Notes;
   const Probe = ({ id }: { id: string }) => {
-    notes = useSourceNote(id, () => {});
+    notes = useSourceNote(id, () => forget());
     return null;
   };
   disk.g = "start";
@@ -186,11 +187,11 @@ test("leaving a note whose save failed keeps the draft for when he comes back", 
 test("a note that failed to load says so where the editor goes, and Try again loads it", async () => {
   let notes!: Notes;
   const toasts: string[] = [];
-  const notify = (m: string) => (toasts.push(m), () => {});
+  const notify = (m: string) => (toasts.push(m), forget());
   // Rendered only until it loads: the editor itself needs a real layout.
   const Probe = ({ id }: { id: string }) => {
     notes = useSourceNote(id, notify);
-    return notes.text === null ? React.createElement(NoteBody, { notes, editorRef: { current: null }, targets: [], onOpen: () => {}, placeholder: "" }) : null;
+    return notes.text === null ? React.createElement(NoteBody, { notes, editorRef: { current: null }, targets: [], onOpen: () => {}, placeholder: "", label: "" }) : null;
   };
   disk.h = "my note on h";
   failReads = 1;
@@ -218,7 +219,7 @@ test("quitting the app saves the words typed in a note's last moment", async () 
   // F803: ⌘Q tells the page "quitting" (util.ts runs flushKept), never `beforeunload`, which was all the note listened for.
   const { flushKept } = await import("../src/util");
   let notes!: Notes;
-  const quiet = () => {}; // one function across renders, as the app's is: a new one each render closes the note, which saves it
+  const quiet = () => forget(); // one function across renders, as the app's is: a new one each render closes the note, which saves it
   const Probe = ({ id }: { id: string }) => {
     notes = useSourceNote(id, quiet);
     return null;
@@ -242,7 +243,7 @@ test("a note's text goes to `ore` on stdin, never in its arguments, which have a
   internals.invoke = (c, a) => (sent.push(a), real(c, a));
   let notes!: Notes;
   const Probe = () => {
-    notes = useSourceNote("big", () => {});
+    notes = useSourceNote("big", () => forget());
     return null;
   };
   const root = createRoot(document.createElement("div") as unknown as Element);

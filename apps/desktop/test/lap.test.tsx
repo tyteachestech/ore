@@ -1,4 +1,4 @@
-import { afterEach, expect, jest, test } from "bun:test";
+import { afterEach, expect, test } from "bun:test";
 import { Window } from "happy-dom";
 import { act } from "react";
 

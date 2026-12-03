@@ -4,7 +4,7 @@ import type { Item } from "../src/ore";
 
 const item = (id: string, course?: string): Item => ({
   id, type: "youtube", title: id, dir: "", captured_at: "2026-10-28T00:00:00Z", status: "inbox", skills: [], ...(course && { course: { id: course, title: "AI Fluency", part: 1 } }),
-});
+}) as unknown as Item;
 const lessons = [item("l1", "c1"), item("l2", "c1")];
 const course = (open: boolean): Line => ({ kind: "course", id: "c1", title: "AI Fluency", lessons, next: lessons[0]!, open });
 const row = (i: Item, lesson?: boolean): Line => ({ kind: "item", item: i, ...(lesson && { lesson }) });

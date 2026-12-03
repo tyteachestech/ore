@@ -4,8 +4,8 @@ import { rankScore } from "../src/match";
 
 const lesson = (id: string, part: number, status: Item["status"], course = "c1"): Item => ({
   id, type: "youtube", title: id, dir: "", captured_at: "2026-10-28T00:00:00Z", status, skills: ["ai"], course: { id: course, title: "AI Fluency", part },
-});
-const source = (id: string, status: Item["status"]): Item => ({ id, type: "article", title: id, dir: "", captured_at: "2026-10-28T00:00:00Z", status, skills: [] });
+}) as unknown as Item;
+const source = (id: string, status: Item["status"]): Item => ({ id, type: "article", title: id, dir: "", captured_at: "2026-10-28T00:00:00Z", status, skills: [] }) as unknown as Item;
 
 describe("courses in lists (D79)", () => {
   test("lessons sort by part, and the next one is the first not done", () => {

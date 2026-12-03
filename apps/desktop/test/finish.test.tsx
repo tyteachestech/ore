@@ -40,7 +40,7 @@ test("Finish links both key points to one shared passage (F905)", async () => {
       { text: "Lives in Barcelona", evidence: [quote(other)] },
     ],
   };
-  const doc = { id: "finish-shared-passage", title: "Mi familia", body, skills: [], prequestions: [question] } as Doc;
+  const doc = { id: "finish-shared-passage", title: "Mi familia", body, skills: [], prequestions: [question] } as unknown as Doc;
   Object.assign(w, {
     __TAURI_INTERNALS__: {
       invoke: async (_cmd: string, { args }: { args: string[] }) => {

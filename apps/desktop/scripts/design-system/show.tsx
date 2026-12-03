@@ -121,7 +121,7 @@ const beat = () => 0.35 + 0.65 * Math.max(0, 1 - ((performance.now() % 340) / 34
 
 const Marks = () => (
   <ul className="end-tally ds-row">
-    {(["gem", "calendar", "comet"] as const).map((k) => <li key={k} className="ds-cell"><span className="ds-ink"><EndMark kind={k} size={48} /></span><figcaption>{k[0]!.toUpperCase() + k.slice(1)}</figcaption></li>)}
+    {(["calendar"] as const).map((k) => <li key={k} className="ds-cell"><span className="ds-ink"><EndMark kind={k} size={48} /></span><figcaption>{k[0]!.toUpperCase() + k.slice(1)}</figcaption></li>)}
   </ul>
 );
 

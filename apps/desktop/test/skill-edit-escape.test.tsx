@@ -1,4 +1,5 @@
 import { afterAll, describe, expect, test } from "bun:test";
+import { quiet } from "./fixtures/stub";
 import { Window } from "happy-dom";
 import { act } from "react";
 
@@ -16,9 +17,9 @@ afterAll(() => void (globalThis.CustomEvent = NativeCustomEvent));
 const { createRoot } = await import("react-dom/client");
 const { HintProvider } = await import("../src/Hint");
 const { SkillEditor } = await import("../src/Skills");
-type Skill = import("../src/Skills").Skill;
+type Skill = import("../src/ore").Skill;
 
-const esc = (target: Element) => void target.dispatchEvent(new w.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+const esc = (target: Element) => void target.dispatchEvent(new w.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }) as unknown as Event);
 
 /** The Edit skill dialog for Habits; `closed` counts the Escapes that closed it. */
 async function withEditor(run: (t: { panel: HTMLElement; closed: () => number }) => void, look: Partial<Skill> = {}) {
@@ -30,7 +31,7 @@ async function withEditor(run: (t: { panel: HTMLElement; closed: () => number })
   try {
     act(() => root.render(
       <HintProvider>
-        <SkillEditor skill={skill} collections={[]} onSaved={() => {}} onClose={() => closed++} onDelete={() => {}} notify={() => {}} />
+        <SkillEditor skill={skill} collections={[]} onSaved={() => {}} onClose={() => closed++} onDelete={() => {}} notify={quiet} />
       </HintProvider>,
     ));
     run({ panel: div.querySelector<HTMLElement>(".skill-edit")!, closed: () => closed });

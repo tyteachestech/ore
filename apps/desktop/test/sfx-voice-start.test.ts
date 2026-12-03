@@ -7,7 +7,7 @@ test("Mole's voice, never set, starts off when Sound effects was turned off befo
   (globalThis as Record<string, unknown>).localStorage = { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) };
   try {
     // A fresh copy of the module, which reads the switches as it loads.
-    const sfx = await import("../src/sfx?voice-start");
+    const sfx: typeof import("../src/sfx") = await import("../src/sfx?voice-start" as string);
     const heard: string[] = [];
     sfx.setPlayer((id) => heard.push(id));
     sfx.sfx("pop");

@@ -1,9 +1,9 @@
 import { expect, test } from "bun:test";
-import { landing } from "../src/ore";
+import { landing, type SearchHit } from "../src/ore";
 import { findRanges } from "../src/Find";
 import { foundIn } from "../src/search-landing";
 
-const hit = (snippet: string) => ({ kind: "item", ref: "a", title: "T", snippet });
+const hit = (snippet: string) => ({ kind: "item", ref: "a", title: "T", snippet, item: undefined }) as unknown as SearchHit;
 
 // F443: search matches his words apart, but a match in a source's text handed Find the whole query
 // as one phrase, so the source opened at its top with "Not found" unless he had typed an exact phrase.

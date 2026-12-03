@@ -12,7 +12,7 @@ const { createRoot } = await import("react-dom/client");
 const { HintProvider } = await import("../src/Hint");
 const { SkillChips } = await import("../src/Skills");
 
-const skills = ["Learning", "Teaching", "Creativity", "Storytelling", "Web design", "Creatine"].map((name) => ({ id: name.toLowerCase(), name }));
+const skills = ["Learning", "Teaching", "Creativity", "Storytelling", "Web design", "Creatine"].map((name) => ({ id: name.toLowerCase(), name, priority: "P2" as const }));
 const shown = (n: number) => {
   const div = document.createElement("div");
   const root = createRoot(div);

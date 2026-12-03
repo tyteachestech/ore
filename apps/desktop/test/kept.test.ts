@@ -12,7 +12,8 @@ g.document = w.document;
 g.localStorage = w.localStorage;
 g.addEventListener = w.addEventListener.bind(w);
 // Its own copy of util.ts, whose page listeners go on this window (another test file may have loaded it already).
-const { kept, flushKept, DRAFT_MS } = await import("../src/util?kept-test");
+// The query hides the copy from TypeScript, so its type is named here.
+const { kept, flushKept, DRAFT_MS }: typeof import("../src/util") = await import("../src/util?kept-test" as string);
 
 test("a draft kept before the store stamped its rows ({...draft, at}) still comes back", () => {
   const at = Date.now() - 1000;

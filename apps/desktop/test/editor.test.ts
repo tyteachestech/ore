@@ -311,7 +311,7 @@ describe("note editor (D38)", () => {
       for (const ch of text) {
         const at = view.state.selection.from;
         const insert = () => view.state.tr.insertText(ch, at);
-        if (!view.someProp("handleTextInput", (f: (...a: unknown[]) => boolean) => f(view, at, at, ch, insert))) view.dispatch(insert());
+        if (!view.someProp("handleTextInput", (f) => f(view, at, at, ch, insert))) view.dispatch(insert());
       }
     });
     return ed.markdownOf(editor);

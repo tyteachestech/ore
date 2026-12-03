@@ -128,7 +128,7 @@ describe("shortcut editor: the player's second keys (YouTube's K J L)", () => {
     expect(clash("forward-alt", "KeyN")?.id).toBe("notes");
     expect(clash("back-alt", "KeyH")?.id).toBe("highlight");
     expect(clash("play-alt", "KeyL")?.id).toBe("forward-alt");
-    expect(["back-alt", "next-post"]).toContain(clash("forward", "KeyJ")?.id);
+    expect(["back-alt", "next-post"]).toContain(clash("forward", "KeyJ")?.id ?? "");
     // Space and [ ] drive read-aloud on an article too, where L is Listen.
     expect(clash("listen", "Space")?.id).toBe("play");
     expect(clash("play", "KeyL")?.id).toBe("listen");
@@ -147,7 +147,7 @@ test("a key he saved on a command wins over a new default on the same key, which
   (globalThis as Record<string, unknown>).localStorage = w.localStorage;
   // J was free when he gave it to Recall this chapter; K on Listen never meets the player's K.
   w.localStorage.setItem("ore.keys", JSON.stringify({ section: "KeyJ", listen: "KeyK" }));
-  const fresh = (await import("../src/keys.ts?ownkey")) as typeof import("../src/keys");
+  const fresh = (await import("../src/keys.ts?ownkey" as string)) as typeof import("../src/keys");
   expect(fresh.is(press("KeyJ"), "section")).toBe(true);
   expect(fresh.is(press("KeyJ"), "back-alt")).toBe(false);
   expect(fresh.clash("back-alt", "KeyJ")?.id).toBe("section");
@@ -160,7 +160,7 @@ test("a key he saved on a command wins over a new default on the same key, which
 test("a saved shortcut the rules now refuse is dropped when the keymap loads", async () => {
   (globalThis as Record<string, unknown>).localStorage = w.localStorage;
   w.localStorage.setItem("ore.keys", JSON.stringify({ palette: "Meta+KeyA", "edit-card": "Digit1", add: "Meta+KeyY", gone: "Meta+KeyU" }));
-  const fresh = (await import("../src/keys.ts?stored")) as typeof import("../src/keys");
+  const fresh = (await import("../src/keys.ts?stored" as string)) as typeof import("../src/keys");
   expect(fresh.is(press("Meta+KeyA"), "palette")).toBe(false);
   expect(fresh.is(press("Meta+KeyK"), "palette")).toBe(true);
   expect(fresh.is(press("KeyE"), "edit-card")).toBe(true);

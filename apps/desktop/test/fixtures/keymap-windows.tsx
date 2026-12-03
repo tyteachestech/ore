@@ -17,7 +17,7 @@ const event = (combo: string) => {
   const parts = combo.split("+");
   return new w.KeyboardEvent("keydown", { code: parts.pop(), metaKey: parts.includes("Meta"), ctrlKey: parts.includes("Ctrl"), altKey: parts.includes("Alt") }) as unknown as KeyboardEvent;
 };
-const storage = (key: string | null, area = w.localStorage) => w.dispatchEvent(new w.StorageEvent("storage", { key, storageArea: area }));
+const storage = (key: string | null, area = w.localStorage) => w.dispatchEvent(new w.StorageEvent("storage", { key: key ?? undefined, storageArea: area }));
 try {
   await act(async () => root.render(<Probe />));
   assert.equal(quiz.is(event("Meta+KeyL"), "later"), true);

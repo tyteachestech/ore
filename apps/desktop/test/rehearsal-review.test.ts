@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { afterAnswer, cardQuotes, type Annotation, type CardFull, type DueEntry } from "../src/ore";
 
-const due = (id: string, over: Partial<DueEntry> = {}): DueEntry => ({ id, kind: "card", state: "live", item: "I", skills: [], question: "q", relearn: false, ...over });
+const due = (id: string, over: Partial<DueEntry> = {}): DueEntry => ({ id, kind: "card", state: "live", item: "I", skills: [], question: "q", relearn: false, ...over }) as DueEntry;
 
 test("a new exercise he missed comes back as one he has seen: Again, not New (rehearsal 2026-11-15)", () => {
   const q = afterAnswer([due("a", { state: "draft" }), due("b"), due("c"), due("d"), due("e")], true);
@@ -13,7 +13,7 @@ test("a new exercise he missed comes back as one he has seen: Again, not New (re
 });
 
 const ann = (id: string, exact: string, status = "open"): Annotation => ({ id, exact, status }) as unknown as Annotation;
-const card = (over: Partial<CardFull>): CardFull => ({ id: "c", kind: "prompt", state: "live", item: "I", question: "q", answer: "a", rubric: [], ...over });
+const card = (over: Partial<CardFull>): CardFull => ({ id: "c", kind: "prompt", state: "live", item: "I", question: "q", answer: "a", rubric: [], ...over }) as CardFull;
 
 test("review shows every highlight an exercise was planned from, in order, not only the first (rehearsal 2026-11-15)", () => {
   const anns = [ann("h1", "Here are the three most common strategies I came across:"), ann("h2", "Plagiarize the brain, the first route."), ann("h3", "Try to make evolution do what it did before."), ann("gone", "Deleted.", "deleted")];

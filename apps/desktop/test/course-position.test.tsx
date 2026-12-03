@@ -11,7 +11,7 @@ const code = new Bun.Transpiler({ loader: "tsx", tsconfig: { compilerOptions: { 
 const pass = ({ children }: { children: React.ReactNode }) => children;
 const menu = new Proxy({}, { get: () => pass });
 const view = new Function("React", "DropdownMenu", "Hint", "CaretDown", "Check", "CaretLeft", "CaretRight", code)(React, menu, pass, pass, pass, pass, pass);
-const lesson = (part: number): Item => ({ id: `lesson-${part}`, title: `Lesson ${part}`, dir: "", captured_at: "2026-11-24", type: "article", status: "inbox", skills: [], course: { id: "c", title: "Course", part } });
+const lesson = (part: number): Item => ({ id: `lesson-${part}`, title: `Lesson ${part}`, dir: "", captured_at: "2026-11-24", type: "article", status: "inbox", skills: [], course: { id: "c", title: "Course", part } }) as unknown as Item;
 function find(node: React.ReactNode, match: (p: Record<string, unknown>) => boolean): React.ReactElement<Record<string, unknown>> | undefined {
   if (!React.isValidElement<Record<string, unknown>>(node)) return;
   if (match(node.props)) return node;

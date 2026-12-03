@@ -13,8 +13,8 @@ const { ReviewSession } = await import("../src/review-session");
 const { setPlayer } = await import("../src/sfx");
 setPlayer(() => {});
 
-const due = (id: string, over: Partial<DueEntry> = {}): DueEntry => ({ id, kind: "card", state: "live", item: "I", skills: [], question: "q", relearn: false, due: "2026-10-01T00:00:00Z", retrievability: 0.8, ...over });
-const card = (id: string): CardFull => ({ id, kind: "card", state: "live", item: "I", question: "q", answer: "a", rubric: [] }) as CardFull;
+const due = (id: string, over: Partial<DueEntry> = {}): DueEntry => ({ id, kind: "card", state: "live", item: "I", skills: [], question: "q", relearn: false, due: "2026-10-01T00:00:00Z", retrievability: 0.8, ...over }) as DueEntry;
+const card = (id: string): CardFull => ({ id, kind: "card", state: "live", item: "I", question: "q", answer: "a", rubric: [] }) as unknown as CardFull;
 const today = (over: Partial<Today> = {}): Today => ({ goal_minutes: 10, goal_ms: 600_000, active_ms: 0, counts: true, met: false, due: 3, exercises: 3, new_waiting: 0, skills: [], ...over }) as Today;
 const receipt = { id: "S1", reviews: 1, kept: 1, rescued: 0 } as SessionEnd;
 const tick = () => new Promise<void>((r) => setTimeout(r, 0));
@@ -216,7 +216,7 @@ test("a rating that fails to save says why and leaves the exercise, the count an
 });
 
 test("an exercise retired or deleted elsewhere while it was on screen (an agent, the iPhone) leaves the session when rated: no raw error, no exercise that can't be rated", async () => {
-  for (const [how, o] of [["retired", { retired: ["a"] }], ["deleted", { deleted: ["a"] }]] as const) {
+  for (const [how, o] of [["retired", { retired: ["a"] }], ["deleted", { deleted: ["a"] }]] as [string, { retired?: string[]; deleted?: string[] }][]) {
     const t = await open({ slow: ["review"], ...o });
     const rating = t.rate("a");
     await tick();
@@ -473,10 +473,10 @@ test("Move on leaves the exercise in front with no rating; not while a rating is
   t.s.busy = true;
   expect(t.s.passBy("a")).toBe(false);
   t.s.busy = false;
-  expect(t.ids()[0]).toBe("a");
+  expect(t.ids()![0]).toBe("a");
   const done = t.s.done;
   expect(t.s.passBy("a")).toBe(true);
-  expect(t.ids()[0]).toBe("b");
+  expect(t.ids()![0]).toBe("b");
   expect(t.s.done).toBe(done);
 });
 
@@ -580,7 +580,7 @@ test("a queue held by the rating that ended the session is dropped when that rat
   await tick();
   expect(q.s.end).toBeNull();
   expect(q.ids()).toContain("a");
-  expect(q.ids()[0]).not.toBe("a");
+  expect(q.ids()![0]).not.toBe("a");
 });
 
 test("Leave pressed while a rating saves is let go when that save fails: the exercise stays, to rate again", async () => {

@@ -130,10 +130,11 @@ test("KEYS-04 one held Retire press removes only one exercise after its save com
   await press(true);
   await press(true);
   expect(calls).toEqual(["card retire A"]);
-  expect(s.queue?.map((c) => c.id)).toEqual(["B", "C"]);
+  // `s.queue` was narrowed by the assignment above; the presses changed it since.
+  expect((s.queue as { id: string }[] | null)?.map((c) => c.id)).toEqual(["B", "C"]);
   await press(false);
   expect(calls).toEqual(["card retire A", "card retire B"]);
-  expect(s.queue?.map((c) => c.id)).toEqual(["C"]);
+  expect((s.queue as { id: string }[] | null)?.map((c) => c.id)).toEqual(["C"]);
 });
 
 describe("KEYS-05 Review accepts keypad confidence and ratings", () => {

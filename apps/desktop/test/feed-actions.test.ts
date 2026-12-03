@@ -85,7 +85,7 @@ for (const scenario of ["undo", "rollback", "overlapping selection"] as const) {
     await third; await tick();
     if (scenario === "undo") { h.undo(); await tick(); }
     expect(posts.map((p) => p.read)).toEqual(scenario === "rollback" ? [true, false] : [false, false]);
-    expect(posts.map((p) => p.read)).toEqual(posts.map((p) => disk.get(p.url)));
+    expect(posts.map((p) => p.read)).toEqual(posts.map((p) => disk.get(p.url)!));
     if (scenario === "undo") { h.redo(); await tick(); expect(disk.get("race-a")).toBe(false); }
   });
 }
