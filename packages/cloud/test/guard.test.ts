@@ -26,7 +26,7 @@ test("a link to a private address, or one that redirects to it, is refused befor
   expect(asked).toEqual(["https://public.test/go", "https://public.test/hop", "https://public.test/page"]);
 });
 
-// F-new-guard-ipv6-v4: an IPv4 address can hide inside IPv6 in more spellings than the mapped one, and a few IPv4
+// F1217: an IPv4 address can hide inside IPv6 in more spellings than the mapped one, and a few IPv4
 // blocks are reserved, never public. Only global unicast IPv6 (2000::/3) with no private IPv4 inside goes out.
 test("IPv6 spellings of a private IPv4 address, and reserved IPv4 blocks, are private too", () => {
   for (const ip of ["64:ff9b::7f00:1", "64:ff9b::a9fe:a9fe", "::7f00:1", "::127.0.0.1", "2002:7f00:1::", "2002:a9fe:a9fe::1", "2001:0:4136:e378:8000:63bf:3fff:fdd2", "2001:db8::1", "192.0.2.1", "198.51.100.7", "203.0.113.9", "192.0.0.8", "100::1", "::ffff:0:7f00:1"])

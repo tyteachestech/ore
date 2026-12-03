@@ -1,5 +1,5 @@
 // The server's image is built from a handful of copied files, not the whole repo. `bun install` needs every
-// file the root package.json names, so a path left out breaks the build and the deploy (F-new-cloud-image-patches).
+// file the root package.json names, so a path left out breaks the build and the deploy (F1214).
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";

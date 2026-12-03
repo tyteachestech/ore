@@ -1,5 +1,5 @@
 # Builds Ore Cloud's server image, so a change that breaks it shows before a deploy does: nothing built it, and the
-# image sat unbuildable after the patched defuddle (F-new-cloud-image-patches). Only when what the image is built from changes.
+# image sat unbuildable after the patched defuddle (F1214). Only when what the image is built from changes.
 name: cloud
 on:
   pull_request:
