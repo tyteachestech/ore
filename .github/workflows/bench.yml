@@ -16,12 +16,15 @@ on:
 concurrency:
   group: bench-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+# Read only: nothing here writes to the repo or uses a secret.
+permissions:
+  contents: read
 jobs:
   bench:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           # The review pictures (docs/reviews/**/*.png, 1.4 GB) are never read here; downloading them was most of an ~85 s checkout.
           filter: blob:none
@@ -29,9 +32,9 @@ jobs:
           sparse-checkout: |
             /*
             !/docs/reviews/**/*.png
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.4.4
+          bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
       - uses: ./.github/actions/playwright
         with:
@@ -54,7 +57,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           # The review pictures (docs/reviews/**/*.png, 1.4 GB) are never read here; downloading them was most of an ~85 s checkout.
           filter: blob:none
@@ -62,9 +65,9 @@ jobs:
           sparse-checkout: |
             /*
             !/docs/reviews/**/*.png
-      - uses: oven-sh/setup-bun@v2
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.4.4
+          bun-version-file: .bun-version
       - run: bun install --frozen-lockfile
       - uses: ./.github/actions/playwright
         with:
