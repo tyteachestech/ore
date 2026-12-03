@@ -1,0 +1,33 @@
+# Builds Ore Cloud's server image, so a change that breaks it shows before a deploy does: nothing built it, and the
+# image sat unbuildable after the patched defuddle (F-new-cloud-image-patches). Only when what the image is built from changes.
+name: cloud
+on:
+  pull_request:
+    paths: [packages/cloud/**, packages/core/**, patches/**, package.json, bun.lock, .bun-version, .dockerignore, .github/workflows/cloud.yml]
+  push:
+    branches: [master]
+    paths: [packages/cloud/**, packages/core/**, patches/**, package.json, bun.lock, .bun-version, .dockerignore, .github/workflows/cloud.yml]
+concurrency:
+  group: cloud-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+# Read only: nothing here writes to the repo or uses a secret.
+permissions:
+  contents: read
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/docs/reviews/**/*.png
+      - run: docker build -f packages/cloud/deploy/Dockerfile -t ore-cloud .
+      # The server starts in the image and answers its health check.
+      - run: |
+          docker run -d --name ore-cloud -p 8787:8787 -e ORE_SESSION_SECRET=ci-only-not-a-secret-0123456789abcdef ore-cloud
+          for i in $(seq 1 20); do curl -fsS localhost:8787/health && exit 0; sleep 1; done
+          docker logs ore-cloud; exit 1

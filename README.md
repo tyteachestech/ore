@@ -6,7 +6,7 @@ A Mac learning app that turns what you read into things you remember. Capture an
 
 **The core promise:** whatever you learn from comes in whole. Articles, YouTube and other video, podcasts, every kind of PDF, EPUB books, slides, documents and screenshots all import as robustly as Ore can make them, into one format built for learning: the content's own title and outline, its images, tables, math and code, and timestamps for anything that plays. If something can't come in, Ore says why and what to do instead, and never saves half of it.
 
-It's a personal, single-user tool built by Tyler, mostly with Claude Code. It runs locally, with no accounts or API keys: your library is a folder of plain files (`~/Ore`), and AI runs through the `claude` or `codex` CLI you're already signed in to.
+It's a personal, single-user tool built by Tyler, mostly with Claude Code. On the Mac it runs locally, with no accounts or API keys: your library is a folder of plain files (`~/Ore`), and AI runs through the `claude` or `codex` CLI you're already signed in to. An iPhone app reads the same library through iCloud, and Ore Cloud, an optional hosted server ([D355](docs/DECISIONS.md)), imports sources and runs AI when no Mac is at hand or no AI plan is.
 
 ## Try it in 5 minutes
 
@@ -37,7 +37,7 @@ Glossary: [`GLOSSARY.md`](GLOSSARY.md).
 
 ## Running it
 
-Requirements: macOS, [Bun](https://bun.sh) 1.4.4 (the version CI uses), and for the desktop app [Rust and the Tauri 2 prerequisites](https://v2.tauri.app/start/prerequisites/). For the AI features, the [`claude`](https://code.claude.com) or [`codex`](https://github.com/openai/codex) CLI, signed in.
+Requirements: macOS, [Bun](https://bun.sh) at the version in `.bun-version` (1.4.4, the one CI uses), and for the desktop app [Rust and the Tauri 2 prerequisites](https://v2.tauri.app/start/prerequisites/). For the AI features, the [`claude`](https://code.claude.com) or [`codex`](https://github.com/openai/codex) CLI, signed in.
 
 ```bash
 bun install                     # workspace deps
@@ -81,7 +81,10 @@ Without Apple secrets the build is signed ad hoc, and each friend clicks Open An
 ```
 packages/core    domain, storage, ingest, anchoring, scheduling, AI adapter and prompts
 packages/cli     the `ore` command-line tool (thin over core)
-apps/desktop     Tauri 2 + React app
+packages/cloud   Ore Cloud: the optional server for the iPhone's imports and AI (packages/cloud/README.md)
+apps/desktop     Tauri 2 + React app; its iPhone screens in src/phone
+apps/phone       the iPhone app's shell (Tauri 2 for iOS, its Swift and share extension)
+labs/            experiments kept out of the app
 skills/ore       Claude Code skill: quizzing and library work from the terminal
 docs/            decisions, spec, research, design docs, reviews
 ```

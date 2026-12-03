@@ -37,3 +37,7 @@ ore-cloud.db*
 # shared files, linked from the review; the ones already here stay, and CI's checkout skips them. Reopen if a
 # picture must travel with the repo (a golden image a test reads: keep it beside its test, not in docs/reviews).
 docs/reviews/**/*.png
+
+# Python caches (a research spike committed one)
+__pycache__/
+*.pyc

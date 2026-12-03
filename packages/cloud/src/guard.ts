@@ -9,15 +9,35 @@ import { isIP } from "node:net";
 
 /** Whether an address is one only the server's own network can reach. */
 export function isPrivate(ip: string): boolean {
-  // An IPv4 address mapped into IPv6 (`::ffff:127.0.0.1`, which a URL writes `::ffff:7f00:1`) is that IPv4 one.
-  const m = ip.toLowerCase().match(/^::ffff:(?:([\d.]+)|([\da-f]{1,4}):([\da-f]{1,4}))$/);
-  const v4 = m ? (m[1] ?? [m[2]!, m[3]!].flatMap((h) => [parseInt(h, 16) >> 8, parseInt(h, 16) & 255]).join(".")) : ip;
-  if (isIP(v4) === 4) {
-    const [a, b] = v4.split(".").map(Number) as [number, number];
-    return a === 0 || a === 10 || a === 127 || a >= 224 || (a === 100 && b >= 64 && b < 128) || (a === 169 && b === 254) || (a === 172 && b >= 16 && b < 32) || (a === 192 && b === 168) || (a === 198 && (b === 18 || b === 19));
+  if (isIP(ip) === 4) {
+    const [a, b, c] = ip.split(".").map(Number) as [number, number, number];
+    return a === 0 || a === 10 || a === 127 || a >= 224 || (a === 100 && b >= 64 && b < 128) || (a === 169 && b === 254) || (a === 172 && b >= 16 && b < 32) || (a === 192 && b === 168) || (a === 198 && (b === 18 || b === 19))
+      // Reserved, never public: IETF protocol assignments and the three documentation blocks.
+      || (a === 192 && b === 0 && (c === 0 || c === 2)) || (a === 198 && b === 51 && c === 100) || (a === 203 && b === 0 && c === 113);
   }
-  const x = ip.toLowerCase();
-  return x === "::" || x === "::1" || /^f[cd]/.test(x) || /^fe[89ab]/.test(x) || x.startsWith("ff");
+  const g = groups(ip);
+  if (!g) return true;
+  const v4 = (hi: number, lo: number) => [hi >> 8, hi & 255, lo >> 8, lo & 255].join(".");
+  // An IPv4 address mapped into IPv6 (`::ffff:127.0.0.1`, which a URL writes `::ffff:7f00:1`) is that IPv4 one.
+  if (g.slice(0, 5).every((x) => x === 0) && g[5] === 0xffff) return isPrivate(v4(g[6]!, g[7]!));
+  // 6to4 (2002::/16) carries an IPv4 address in its next 32 bits.
+  if (g[0] === 0x2002) return isPrivate(v4(g[1]!, g[2]!));
+  // Only global unicast (2000::/3) goes out. That leaves out loopback, unique-local, link-local, multicast, and the
+  // other ways an IPv4 address hides in IPv6 (NAT64 64:ff9b::, IPv4-compatible ::7f00:1). Teredo (2001::/32) hides
+  // one too, and 2001:db8::/32 is for documentation.
+  return g[0]! < 0x2000 || g[0]! > 0x3fff || (g[0] === 0x2001 && (g[1] === 0 || g[1] === 0xdb8));
+}
+
+/** An IPv6 address as its eight 16-bit groups, or undefined if it isn't one. */
+function groups(ip: string): number[] | undefined {
+  if (isIP(ip) !== 6) return undefined;
+  let s = ip.toLowerCase().replace(/%.*$/, "");
+  // A dotted IPv4 tail (`::ffff:127.0.0.1`) is two groups.
+  s = s.replace(/(\d+)\.(\d+)\.(\d+)\.(\d+)$/, (_, a, b, c, d) => `${((+a << 8) | +b).toString(16)}:${((+c << 8) | +d).toString(16)}`);
+  const [head, tail] = s.split("::") as [string, string | undefined];
+  const part = (p: string | undefined) => (p ? p.split(":").map((h) => parseInt(h, 16)) : []);
+  const h = part(head), t = part(tail);
+  return tail === undefined ? h : [...h, ...Array(8 - h.length - t.length).fill(0), ...t];
 }
 
 type Resolve = (host: string) => Promise<string[]>;

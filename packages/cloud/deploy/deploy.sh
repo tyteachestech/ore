@@ -5,7 +5,7 @@
 set -eu
 host=${1:?usage: deploy.sh root@<host>}
 cd "$(git rev-parse --show-toplevel)"
-git archive HEAD package.json bun.lock packages/core packages/cloud packages/cli/package.json apps/desktop/package.json .dockerignore |
+git archive HEAD package.json bun.lock patches packages/core packages/cloud packages/cli/package.json apps/desktop/package.json .dockerignore |
   ssh "$host" 'rm -rf /opt/ore.new && mkdir -p /opt/ore.new && tar -x -C /opt/ore.new && rm -rf /opt/ore && mv /opt/ore.new /opt/ore'
 ssh "$host" '
   set -eu

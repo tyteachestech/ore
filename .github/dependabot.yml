@@ -1,0 +1,26 @@
+# Weekly dependency updates, so known advisories are fixed by a PR instead of by hand (#679 fixed three that way).
+# Each bump still gets a look against the license rule (D120: no GPL-2.0-only, proprietary or non-commercial)
+# and CI before it merges. Minor and patch bumps come grouped, one PR per ecosystem; a major comes on its own.
+version: 2
+updates:
+  - package-ecosystem: bun
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      minor-and-patch: { update-types: [minor, patch] }
+  - package-ecosystem: cargo
+    directories: [/apps/desktop/src-tauri, /apps/phone/src-tauri]
+    schedule: { interval: weekly }
+    groups:
+      minor-and-patch: { update-types: [minor, patch] }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      actions: { patterns: ["*"] }
+  - package-ecosystem: docker
+    directory: /packages/cloud/deploy
+    schedule: { interval: weekly }
+  - package-ecosystem: docker-compose
+    directory: /packages/cloud/deploy
+    schedule: { interval: weekly }

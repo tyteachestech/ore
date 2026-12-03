@@ -8,7 +8,7 @@ Ore's core promise is that whatever you learn from imports whole (D122): its own
 
 ## Set up
 
-You need [Bun](https://bun.sh) 1.4.4, the version CI uses. Tests and the browser UI run on macOS or Linux; the desktop app needs macOS and [Rust with the Tauri 2 prerequisites](https://v2.tauri.app/start/prerequisites/).
+You need [Bun](https://bun.sh) at the version in `.bun-version` (1.4.4), the one CI uses. Tests and the browser UI run on macOS or Linux; the desktop app needs macOS and [Rust with the Tauri 2 prerequisites](https://v2.tauri.app/start/prerequisites/).
 
 ```bash
 bun install
@@ -23,9 +23,11 @@ cd apps/desktop && ORE_LIBRARY=/tmp/lib bun run tauri dev
 
 No Mac or no Rust: the UI runs in a plain browser against a fake library ([`apps/desktop/scripts/mock/README.md`](apps/desktop/scripts/mock/README.md)).
 
+A security problem goes through [`SECURITY.md`](SECURITY.md), never a public issue.
+
 ## Before you open a pull request
 
-[`AGENTS.md`](AGENTS.md) is the working agreement, for people and AI agents alike (`CLAUDE.md` points to it). The rules that catch most changes:
+[`AGENTS.md`](AGENTS.md) is the working agreement, for people and AI agents alike (`CLAUDE.md` is a link to it). The rules that catch most changes:
 
 - **Decisions are settled.** [`docs/DECISIONS.md`](docs/DECISIONS.md) records them by number. Grep the ones your change touches; to change one, say so in the PR instead of quietly working around it.
 - **A bug fix starts with a test that fails without it.**
