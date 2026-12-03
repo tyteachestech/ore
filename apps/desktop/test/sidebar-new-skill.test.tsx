@@ -11,7 +11,7 @@ for (const k of ["window", "document", "HTMLElement", "Node", "MutationObserver"
 const { createRoot } = await import("react-dom/client");
 const { HintProvider } = await import("../src/Hint");
 const { Sidebar } = await import("../src/Sidebar");
-type Skill = import("../src/Skills").Skill;
+type Skill = import("../src/ore").Skill;
 
 const skill = (id: string, collection?: string): Skill => ({ id, name: id, collection } as unknown as Skill);
 
@@ -22,7 +22,7 @@ function mount(skills: Skill[]) {
   const root = createRoot(div);
   const el = (skills: Skill[], newSkill = 0): ReactElement => (
     <HintProvider>
-      <Sidebar newSkill={newSkill} skills={skills} skill={null} within={false} home onHome={() => {}} feed={false} onFeed={() => {}} hidden={false} peek={false} onPointer={() => {}} onOpen={() => {}} menu={() => []} onCreated={() => {}} onArrange={() => {}} onDeleteCollection={() => {}} />
+      <Sidebar newSkill={newSkill} skills={skills} skill={null} within={false} home onHome={() => {}} feed={false} onFeed={() => {}} loose={false} noSkill={false} onNoSkill={() => {}} hidden={false} peek={false} onPointer={() => {}} onOpen={() => {}} menu={() => []} onCreated={() => {}} onArrange={() => {}} onDeleteCollection={() => {}} />
     </HintProvider>
   );
   act(() => root.render(el(skills)));

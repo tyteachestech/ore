@@ -4,7 +4,7 @@ import { fitOf } from "../src/Thumb";
 import type { Item } from "../src/ore";
 
 const item = (id: string, title: string, opened_at?: string): Item =>
-  ({ id, title, type: "article", dir: `/lib/${id}`, captured_at: "2026-10-01T00:00:00.000Z", status: "reading", skills: [], opened_at }) as Item;
+  ({ id, title, type: "article", dir: `/lib/${id}`, captured_at: "2026-10-01T00:00:00.000Z", status: "reading", skills: [], opened_at }) as unknown as Item;
 
 test("Continue reading lists what he opened last first, from the files, with nothing remembered on this Mac", () => {
   // `ore ls` lists by title; the files say when each was last opened.

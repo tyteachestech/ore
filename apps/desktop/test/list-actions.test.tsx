@@ -145,8 +145,8 @@ test("Undo of an Unpin puts the source back where it was among the pinned; Move 
 });
 
 test("Undo of a filing under an archived skill archives the skill again, and each exercise gets its own skills back (F620)", async () => {
-  const old: Skill = { id: "old", name: "Old", archived: true };
-  const d = await device({ items: [item("a", { skills: ["ai"] })], skills: [{ id: "ai", name: "AI" }, old], answers: (a) => (a[0] === "edit" ? { cards_before: { c1: ["ai"] } } : undefined) });
+  const old: Skill = { id: "old", name: "Old", priority: "P2", archived: true };
+  const d = await device({ items: [item("a", { skills: ["ai"] })], skills: [{ id: "ai", name: "AI", priority: "P2" }, old], answers: (a) => (a[0] === "edit" ? { cards_before: { c1: ["ai"] } } : undefined) });
   await act(async () => void d.sources().fileUnder(d.state.items[0]!, old));
   // At once, before the write.
   expect(d.state.items[0]!.skills).toEqual(["ai", "old"]);
@@ -160,7 +160,7 @@ test("Undo of a filing under an archived skill archives the skill again, and eac
 });
 
 test("several sources filed under an archived skill: one Undo gives each its skills back and archives the skill again (F620)", async () => {
-  const old: Skill = { id: "old", name: "Old", archived: true };
+  const old: Skill = { id: "old", name: "Old", priority: "P2", archived: true };
   const d = await device({ items: [item("a", { skills: ["ai"] }), item("b"), item("c")], skills: [old] });
   const sel = d.state.items.slice(0, 2);
   await act(async () => void d.sources().fileMany(sel, old, true));
@@ -214,7 +214,7 @@ test("Undo of Archive course brings back the lessons it archived, not one archiv
 });
 
 test("a skill moved to a collection shows at once and is written as a whole layout, archived skills kept in theirs", async () => {
-  const d = await device({ skills: [{ id: "a", name: "A" }, { id: "b", name: "B", collection: "Work" }, { id: "gone", name: "Gone", collection: "Work", archived: true }] });
+  const d = await device({ skills: [{ id: "a", name: "A", priority: "P2" }, { id: "b", name: "B", priority: "P2", collection: "Work" }, { id: "gone", name: "Gone", priority: "P2", collection: "Work", archived: true }] });
   await act(async () => void d.skills().move(d.state.skills[0]!, "Work"));
   expect(d.state.skills.find((s) => s.id === "a")!.collection).toBe("Work");
   await tick();
@@ -224,14 +224,14 @@ test("a skill moved to a collection shows at once and is written as a whole layo
   expect(d.state.skills.find((s) => s.id === "a")!.collection).toBeUndefined();
   expect(d.state.skillReads).toBe(2);
   // A skill made or renamed since the step keeps its place and its name when the step is done again.
-  d.state.skills = [...d.state.skills.map((s) => (s.id === "b" ? { ...s, name: "B2" } : s)), { id: "new", name: "New" }];
+  d.state.skills = [...d.state.skills.map((s) => (s.id === "b" ? { ...s, name: "B2" } : s)), { id: "new", name: "New", priority: "P2" }];
   await act(async () => d.t.redo());
   expect(d.state.skills.map((s) => s.name).sort()).toEqual(["A", "B2", "Gone", "New"]);
   await tick();
 });
 
 test("a collection renamed or deleted takes its archived skills with it (F621)", async () => {
-  const skills: Skill[] = [{ id: "a", name: "A" }, { id: "b", name: "B", collection: "Work" }, { id: "gone", name: "Gone", collection: "Work", archived: true }];
+  const skills: Skill[] = [{ id: "a", name: "A", priority: "P2" }, { id: "b", name: "B", priority: "P2", collection: "Work" }, { id: "gone", name: "Gone", priority: "P2", collection: "Work", archived: true }];
   const d = await device({ skills });
   let ok: boolean | undefined;
   await act(async () => void d.skills().renameCollection("Work", "  Job ").then((r) => (ok = r)));
@@ -252,7 +252,7 @@ test("a collection renamed or deleted takes its archived skills with it (F621)",
 
 test("Undo on an older collection rename's toast leaves a later rename of another collection alone (F1011)", async () => {
   // A library that keeps what `skills arrange` writes and answers `skills` from it.
-  let saved: Skill[] = [{ id: "a", name: "A", collection: "Work" }, { id: "b", name: "B", collection: "Craft" }];
+  let saved: Skill[] = [{ id: "a", name: "A", priority: "P2", collection: "Work" }, { id: "b", name: "B", priority: "P2", collection: "Craft" }];
   const d = await device({
     skills: saved,
     answers: (args) => {
@@ -274,7 +274,7 @@ test("Undo on an older collection rename's toast leaves a later rename of anothe
 });
 
 test("Undo on an older skill move's toast leaves a later rename of another collection alone (real-use round 5)", async () => {
-  let saved: Skill[] = [{ id: "a", name: "A", collection: "AI" }, { id: "b", name: "B", collection: "Craft" }, { id: "c", name: "C", collection: "Life" }];
+  let saved: Skill[] = [{ id: "a", name: "A", priority: "P2", collection: "AI" }, { id: "b", name: "B", priority: "P2", collection: "Craft" }, { id: "c", name: "C", priority: "P2", collection: "Life" }];
   const d = await device({
     skills: saved,
     answers: (args) => {
@@ -296,7 +296,7 @@ test("Undo on an older skill move's toast leaves a later rename of another colle
 });
 
 test("Undo on an older skill move's toast leaves a later move of another skill alone (real-use round 17)", async () => {
-  let saved: Skill[] = [{ id: "a", name: "A", collection: "AI" }, { id: "b", name: "B", collection: "AI" }, { id: "c", name: "C", collection: "Craft" }, { id: "d", name: "D", collection: "Life" }];
+  let saved: Skill[] = [{ id: "a", name: "A", priority: "P2", collection: "AI" }, { id: "b", name: "B", priority: "P2", collection: "AI" }, { id: "c", name: "C", priority: "P2", collection: "Craft" }, { id: "d", name: "D", priority: "P2", collection: "Life" }];
   const d = await device({
     skills: saved,
     answers: (args) => {
@@ -405,7 +405,7 @@ test("Undo of importance after an earlier failed save restores the last saved im
 });
 
 test("a failed batch filing puts its revived skill back in Archive with no Undo left", async () => {
-  const old: Skill = { id: "rollback-skill", name: "Old", archived: true };
+  const old: Skill = { id: "rollback-skill", name: "Old", priority: "P2", archived: true };
   let archived = true;
   const filed = new Map<string, string[]>();
   const d = await device({ items: [item("rollback-a"), item("rollback-b")], skills: [old], answers: (a) => {

@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { quiet } from "./fixtures/stub";
 import { TooltipProvider } from "@radix-ui/react-tooltip";
 import { Window } from "happy-dom";
 import { act, useState } from "react";
@@ -24,11 +25,11 @@ test("Home returns focus to a clicked source and falls back after skills load", 
     });
   }
   const remembered = lastToday();
-  const item = { id: "source", title: "Retrieval practice", status: "reading", type: "article", words: 300, skills: [] } as Item;
+  const item = { id: "source", title: "Retrieval practice", status: "reading", type: "article", words: 300, skills: [] } as unknown as Item;
   let today = {
     goal_minutes: 10, goal_ms: 600_000, active_ms: 0, counts: true, due: 1,
     skills: [{ skill: "missing", due: 1 }], week: [], unreadable: [],
-  } as Today;
+  } as unknown as Today;
   Object.assign(w, { __TAURI_INTERNALS__: { invoke: async () => today } });
   const slot = document.createElement("div");
   document.body.append(slot);
@@ -37,7 +38,7 @@ test("Home returns focus to a clicked source and falls back after skills load", 
     const [open, setOpen] = useState(false);
     return open ? <button onClick={() => { comingBackHome(); setOpen(false); }}>Back</button> : (
       <Home items={[item]} recent={[item.id]} skills={[]} skillsLoading={skillsLoading} reload={0}
-        onReview={() => {}} onOpenSource={() => setOpen(true)} onOpenSkill={() => {}} onSettings={() => {}} notify={() => {}} />
+        onReview={() => {}} onOpenSource={() => setOpen(true)} onOpenSkill={() => {}} onSettings={() => {}} notify={quiet} />
     );
   }
   const render = (skillsLoading: boolean) => act(async () => root.render(<TooltipProvider><Screen skillsLoading={skillsLoading} /></TooltipProvider>));

@@ -57,12 +57,12 @@ test("D254: off at launch; late channel files never override a newer pick or Sto
   expect(ambienceState()).toMatchObject({ playing: null, loading: null });
   expect(sources).toHaveLength(1);
 
-  const missing = toggle("mine"); reply("mine", 404); await missing;
-  expect(ambienceState()).toMatchObject({ playing: null, loading: null, missing: ["mine"] });
-  const recovered = toggle("mine"); reply("mine"); await recovered;
-  expect(ambienceState()).toMatchObject({ playing: "mine", loading: null, missing: [] });
+  const missing = toggle("deep"); reply("deep", 404); await missing;
+  expect(ambienceState()).toMatchObject({ playing: null, loading: null, missing: ["deep"] });
+  const recovered = toggle("deep"); reply("deep"); await recovered;
+  expect(ambienceState()).toMatchObject({ playing: "deep", loading: null, missing: [] });
   expect(sources).toHaveLength(2);
-  await toggle("mine");
+  await toggle("deep");
   expect(ambienceState().playing).toBeNull();
   expect(sources[1]!.stops).toHaveLength(1);
 });

@@ -44,7 +44,7 @@ test("a range that leaves a highlight repaints its block for a frame; one that s
 });
 
 test("unpaint deletes the highlight and repaints all it covered", () => {
-  paint("hl-active", [range("a"), range("b")]);
+  paint("hl-active", [range("a"), range("b")], 1);
   unpaint("hl-active");
   expect(CSS.highlights.has("hl-active")).toBe(false);
   expect([...document.querySelectorAll(".repaint")].map((e) => e.id)).toEqual(["a", "b"]);

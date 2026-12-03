@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { putOff, type DueEntry } from "../src/ore";
 
-const due = (id: string, over: Partial<DueEntry> = {}): DueEntry => ({ id, kind: "card", state: "live", item: "I", skills: [], question: "q", relearn: false, due: "2026-10-01T00:00:00Z", retrievability: 0.8, ...over });
+const due = (id: string, over: Partial<DueEntry> = {}): DueEntry => ({ id, kind: "card", state: "live", item: "I", skills: [], question: "q", relearn: false, due: "2026-10-01T00:00:00Z", retrievability: 0.8, ...over }) as DueEntry;
 const ids = (q: DueEntry[] | null) => q?.map((e) => e.id) ?? null;
 
 test("Later sends the exercise on screen to the end of the session, the rest in their order", () => {

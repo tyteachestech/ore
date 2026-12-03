@@ -10,7 +10,7 @@ import type { Forget } from "../src/util";
 // `whileOut` (ore.ts) lets go a frame after its write settles.
 (globalThis as Record<string, unknown>).requestAnimationFrame ??= (fn: (t: number) => void) => setTimeout(() => fn(performance.now()), 0);
 
-const ann = (id: string, over: Partial<Annotation> = {}): Annotation => ({ id, rev: 1, intent: "keep", exact: id, prefix: "", suffix: "", start: 0, end: 1, status: "open", ...over });
+const ann = (id: string, over: Partial<Annotation> = {}): Annotation => ({ id, rev: 1, intent: "keep", exact: id, prefix: "", suffix: "", start: 0, end: 1, status: "open", ...over }) as Annotation;
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
 // Writes to one highlight queue under its id for the whole app (util.ts `inOrder`), so a write a test leaves out

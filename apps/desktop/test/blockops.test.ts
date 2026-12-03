@@ -116,7 +116,7 @@ describe("block actions (⋮⋮ handle)", () => {
 
   test("kindOf names what Turn into marks", async () => {
     const kinds: (string | null)[] = [];
-    for (const s of ["Ideas", "First", "Apple"]) await act(NOTE, s, (v, b) => void kinds.push(ops.kindOf(v.state.doc, b)) ?? null);
+    for (const s of ["Ideas", "First", "Apple"]) await act(NOTE, s, (v, b) => { kinds.push(ops.kindOf(v.state.doc, b)); return null; });
     expect(kinds).toEqual(["h2", "text", "bullet"]);
   });
 });
@@ -214,7 +214,7 @@ describe("toggle headings", () => {
   test("save as a heading inside the toggle's summary, and load back the same", async () => {
     expect(await act(TH, "Why", () => null)).toBe(TH);
     const kinds: (string | null)[] = [];
-    await act(TH, "Why", (v, b) => void kinds.push(ops.kindOf(v.state.doc, b)) ?? null);
+    await act(TH, "Why", (v, b) => { kinds.push(ops.kindOf(v.state.doc, b)); return null; });
     expect(kinds).toEqual(["th2"]);
     // A summary that is only partly a heading stays the toggle's text.
     const odd = "<details><summary><h2>A</h2> b</summary>\n\nC.\n\n</details>\n";

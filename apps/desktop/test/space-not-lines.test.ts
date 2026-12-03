@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 const css = ["styles.css", "retro.css"].map((f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8")).join("\n");
 /** Every rule whose selector list names `sel` exactly, as one string of declarations. */
 const rules = (sel: string) =>
-  [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => m[1].split(",").some((s) => s.replace(/\/\*.*?\*\//gs, "").trim() === sel)).map((m) => m[2]).join(";");
+  [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((m) => m[1]!.split(",").some((s) => s.replace(/\/\*.*?\*\//gs, "").trim() === sel)).map((m) => m[2]).join(";");
 
 const LINE = /border-(top|bottom):\s*1px|inset 0 -?1px 0 var\(--border\)/;
 

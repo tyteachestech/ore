@@ -14,5 +14,5 @@
     "verbatimModuleSyntax": true,
     "allowImportingTsExtensions": true
   },
-  "include": ["src", "e2e", "vite.config.ts", "../../packages/core/src/text-imports.d.ts"]
+  "include": ["src", "e2e", "test", "scripts/**/*.tsx", "vite.config.ts", "../../packages/core/src/text-imports.d.ts"]
 }

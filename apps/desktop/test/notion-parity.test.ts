@@ -55,7 +55,7 @@ async function run(md: string, steps: Step[], probe?: (state: import("@milkdown/
   const marks = [...md.matchAll(/[‸‹›]/g)];
   const editor = await ed.createEditor(root as unknown as HTMLElement, md.replace(/[‸‹›]/g, "⁂"), () => {});
   const handled: boolean[] = [];
-  let hint: string | null = null;
+  let hint = null as string | null;
   editor.action((ctx) => {
     const v: View = ctx.get(core.editorViewCtx);
     // The markers, found in the document and taken out.

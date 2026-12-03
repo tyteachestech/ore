@@ -52,8 +52,8 @@ describe("diagram files (Excalidraw's format)", () => {
     // The presets are the note's text colours, read from styles.css so the two never drift apart.
     // retro.css loads after styles.css and sets the palette the app shows, so its value is the one that counts.
     const css = ["styles.css", "retro.css"].map((f) => readFileSync(join(import.meta.dir, "../src", f), "utf8")).join("\n");
-    const c = (n: string) => [...css.matchAll(new RegExp(`--c-${n}:\\s*(#[0-9a-f]{6})`, "g"))].at(-1)![1];
-    expect([STROKES[1], STROKES[2], STROKES[3], STROKES[4]].map((x) => dark(x!))).toEqual([c("red"), c("green"), c("blue"), c("orange")]);
+    const c = (n: string) => [...css.matchAll(new RegExp(`--c-${n}:\\s*(#[0-9a-f]{6})`, "g"))].at(-1)![1]!;
+    expect([STROKES[1], STROKES[2], STROKES[3], STROKES[4]].map((x) => dark(x!)!)).toEqual([c("red"), c("green"), c("blue"), c("orange")]);
   });
 });
 
@@ -223,7 +223,7 @@ describe("keyboard maps (Tab, ⌘+arrow, ⌥+arrow)", () => {
     const rows = els.filter((e) => e.type === "rectangle" && e.id !== els[0]!.id);
     expect(new Set(rows.map((r) => r.y)).size).toBe(1);
     const a = els.find((e) => e.type === "arrow" && e.endBinding?.elementId === last.id)!;
-    const pts = a.points.map(([x, y]) => [a.x + x, a.y + y] as const);
+    const pts = a.points!.map(([x, y]) => [a.x + x, a.y + y] as const);
     expect(Math.max(...pts.map((p) => p[1]))).toBeLessThanOrEqual(last.y);
     expect(flowDir(els, last)).toBe("down");
     const round = fromScene(toScene(els, { type: "excalidraw", elements: [] } as never) as never);

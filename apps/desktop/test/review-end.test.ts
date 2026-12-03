@@ -9,7 +9,7 @@ test("the end screen's rescued line only when rescues are a minority of the sess
   expect(rescuedWorthSaying({ reviews: 20, rescued: 0 })).toBe(false);
 });
 
-const due = (id: string, retrievability: number, over: Partial<DueEntry> = {}): DueEntry => ({ id, kind: "card", state: "live", item: "I", skills: [], question: "q", relearn: false, due: "2026-10-01T00:00:00Z", retrievability, ...over });
+const due = (id: string, retrievability: number, over: Partial<DueEntry> = {}): DueEntry => ({ id, kind: "card", state: "live", item: "I", skills: [], question: "q", relearn: false, due: "2026-10-01T00:00:00Z", retrievability, ...over }) as DueEntry;
 const ids = (q: DueEntry[] | null) => q?.map((e) => e.id) ?? null;
 
 test("a goal that closes on a miss gets one more card first, the likeliest recall of the next ten (D177)", () => {

@@ -53,7 +53,7 @@ describe("find in source", () => {
     document.body.append(left as unknown as Node, right as unknown as Node);
     const rs = search([left, right] as unknown as HTMLElement[], "desirable difficulties");
     expect(rs.map((r) => r.toString())).toEqual(["desirable difficulties", "Desirable difficulties"]);
-    expect(rs[0]!.startContainer.parentNode).toBe(left.querySelector("p") as unknown as Node);
+    expect(rs[0]!.startContainer.parentNode).toBe(left.querySelector("p") as unknown as ParentNode);
     expect(search([left] as unknown as HTMLElement[], "end start")).toEqual([]);
   });
 });

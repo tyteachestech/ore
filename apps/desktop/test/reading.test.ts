@@ -10,8 +10,8 @@ describe("reading page", () => {
     expect(stepSize(DEFAULT_SIZE, 1)).toBe(18);
     expect(stepSize(18, 1)).toBe(20);
     expect(stepSize(DEFAULT_SIZE, -1)).toBe(16);
-    expect(stepSize(SIZES[0], -1)).toBe(SIZES[0]);
-    expect(stepSize(SIZES[SIZES.length - 1], 1)).toBe(SIZES[SIZES.length - 1]);
+    expect(stepSize(SIZES[0]!, -1)).toBe(SIZES[0]!);
+    expect(stepSize(SIZES.at(-1)!, 1)).toBe(SIZES.at(-1)!);
     expect(stepSize(19, 1)).toBe(DEFAULT_SIZE); // a stored value that is no longer a step
   });
 

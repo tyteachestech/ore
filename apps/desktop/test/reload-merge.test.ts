@@ -6,7 +6,7 @@ import { singleFlight } from "../src/util";
 // A screen that reads the library again while his own changes are still saving (the wake after a highlight
 // write, D194's deflake review) must not undo them on screen, nor start a second of a slow job.
 
-const ann = (id: string, over: Partial<Annotation> = {}): Annotation => ({ id, rev: 1, intent: "keep", exact: id, prefix: "", suffix: "", start: 0, end: 1, status: "open", ...over });
+const ann = (id: string, over: Partial<Annotation> = {}): Annotation => ({ id, rev: 1, intent: "keep", exact: id, prefix: "", suffix: "", start: 0, end: 1, status: "open", ...over }) as Annotation;
 
 test("a reload keeps a highlight still being made, which the library doesn't have yet", () => {
   const local = [ann("a"), ann("pending-1", { intent: "apply" })];

@@ -13,7 +13,7 @@ describe("sidebar cursor hop", () => {
     const f = hopFrames(200, 40);
     expect(f.at(-2)).toBe(36);
     expect(f.at(-1)).toBe(40);
-    expect(f.slice(0, -2).every((v, i, a) => v < 200 && (i === 0 || v <= a[i - 1]))).toBe(true);
+    expect(f.slice(0, -2).every((v, i, a) => v < 200 && (i === 0 || v <= a[i - 1]!))).toBe(true);
   });
   test("no frames to play when it stays", () => expect(hopFrames(50, 50)).toEqual([50]));
 });

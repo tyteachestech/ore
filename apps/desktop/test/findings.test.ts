@@ -32,7 +32,7 @@ export function rows(md: string) {
     .filter((l) => /^\| F(\d+|-new-[a-z0-9-]+) \|/.test(l))
     .map((l) => {
       const [id, found, where, what, status, guard] = l.slice(1, -1).split(" | ").map((c) => c.trim());
-      return { id, found, where, what, status, guard };
+      return { id: id!, found: found ?? "", where: where ?? "", what: what ?? "", status: status ?? "", guard: guard ?? "" };
     });
 }
 

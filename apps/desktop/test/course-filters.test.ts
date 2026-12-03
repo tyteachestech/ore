@@ -14,10 +14,10 @@ const compile = (code: string) => new Function(...Object.keys(env), new Bun.Tran
 const mac = compile(`return function(inSkill, tabRows, status, openCourses, filters) {${macBody}}`);
 const mobile = compile(`${phoneFn}\nreturn linesOf;`);
 const base = { skills: [], captured_at: "2026-11-01T00:00:00Z", dir: "", author: "Teacher" };
-const items: ore.Item[] = [
+const items = [
   { ...base, id: "video", title: "Video", type: "youtube", status: "done", course: { id: "c", title: "Course", part: 1 } },
   { ...base, id: "article", title: "Article", type: "article", status: "inbox", course: { id: "c", title: "Course", part: 2 } },
-];
+] as unknown as ore.Item[];
 for (const filters of [[{ field: "kind", values: ["youtube"] }], [{ field: "author", values: ["Teacher"] }]] as Filter[][]) {
   test(`course ${filters[0]!.field} filters show matching lessons in their own tabs on both devices`, () => {
     const narrowed = items.filter((i) => passes(i, filters));
