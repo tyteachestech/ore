@@ -961,7 +961,7 @@ test("Review this source on a finished source with no exercises offers to draft 
 // other with no draw between them, so the screen still names the exercise from before. Later again (⇧⌘Z) asked the
 // screen what was in front, was told the old one, gave up its step and passed the press on to the rating under it,
 // which then went into the log with no session while Review still showed that exercise unrated.
-test("⌘Z, ⌘Z, ⇧⌘Z held while a rating saves: Later is put off again by ⇧⌘Z, and no rating goes in behind the session's back (F-new-held-redo-later)", async () => {
+test("⌘Z, ⌘Z, ⇧⌘Z held while a rating saves: Later is put off again by ⇧⌘Z, and no rating goes in behind the session's back (F1219)", async () => {
   const t = await open({ slow: ["review"] });
   const { h } = withHistory(t);
   const key = (redo: boolean) => (t.s.busy ? t.s.holdUndo({ key: "z", metaKey: true, shiftKey: redo }) : redo ? h.redo() : h.undo());
@@ -986,7 +986,7 @@ test("⌘Z, ⌘Z, ⇧⌘Z held while a rating saves: Later is put off again by �
 // Also found by the test below. Held presses were all sent to the history at once, and it starts each a moment
 // later, so every one of them saw a session at rest: the ⇧⌘Z gave the last rating again, which ended the session,
 // and the ⌘Z behind it arrived mid-ending and was refused with "Still saving. Try again in a moment."
-test("⌘Z, ⇧⌘Z, ⌘Z held while the session ends: each waits for the one before, none is refused (F-new-undo-behind-ending)", async () => {
+test("⌘Z, ⇧⌘Z, ⌘Z held while the session ends: each waits for the one before, none is refused (F1220)", async () => {
   // Ended by its last exercise, and by the day's goal in the quick quiz with more still to come.
   for (const o of [{ queue: [due("a")] }, { quick: true, today: today({ goal_ms: 1 }) }]) {
     const t = await open({ ...o, slow: ["session"], begin: false });

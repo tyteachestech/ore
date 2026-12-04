@@ -332,7 +332,7 @@ export class ReviewSession<S> {
   private sendUndos = () => {
     // One at a time, each once the one before has begun. The history starts a step a moment after the press, so
     // sent together they all saw a session at rest, and a ⌘Z behind a ⇧⌘Z that ended the session was refused as
-    // "Still saving" (F-new-undo-behind-ending). While one is being done the session is busy and the rest wait here.
+    // "Still saving" (F1220). While one is being done the session is busy and the rest wait here.
     const key = this.waiting.shift();
     if (!key) return;
     this.screen.press(key);
@@ -827,7 +827,7 @@ export class ReviewSession<S> {
     this.setBusy(true);
     // Busy until what follows the rating is under way too: an ending it brings (the goal in the quick quiz, two
     // minutes at their end) begins as the session comes to rest, never a moment after, where a held ⌘Z slipped in
-    // ahead of it and was then refused mid-ending (F-new-undo-behind-ending).
+    // ahead of it and was then refused mid-ending (F1220).
     return this.submit(args, rating, elapsed, again).then(async () => this.flowOn(rating, await this.closes(elapsed))).finally(() => this.setBusy(false));
   }
 
@@ -851,7 +851,7 @@ export class ReviewSession<S> {
   later(redo?: Put<S>): boolean {
     // Put off again (⇧⌘Z), it is the exercise the step holds: the screen may not have drawn it yet. Asked while
     // it still showed the one before (a ⇧⌘Z straight behind the ⌘Z that brought this one back), the step gave up
-    // and its press went on to redo the rating under it, in no session (F-new-held-redo-later).
+    // and its press went on to redo the rating under it, in no session (F1219).
     // Drawn, it goes as it is now (he may have answered since the ⌘Z); not yet, as the step held it, with its
     // own clock: the one running is still the exercise on screen's.
     const drawn = this.screen.shown();
