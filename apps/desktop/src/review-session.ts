@@ -330,8 +330,18 @@ export class ReviewSession<S> {
     this.waiting.push(key);
   }
   private sendUndos = () => {
-    // While the first is taken back the session is busy again, so the rest queue up anew and wait their turn.
-    for (const key of this.waiting.splice(0)) this.screen.press(key);
+    // One at a time, each once the one before has begun. The history starts a step a moment after the press, so
+    // sent together they all saw a session at rest, and a ⌘Z behind a ⇧⌘Z that ended the session was refused as
+    // "Still saving" (F-new-undo-behind-ending). While one is being done the session is busy and the rest wait here.
+    const key = this.waiting.shift();
+    if (!key) return;
+    this.screen.press(key);
+    if (!this.waiting.length) return;
+    setTimeout(() => {
+      if (!this.busy) this.sendUndos();
+      // Still open, it sends them as it comes to rest (`settle`); closed, nothing else would.
+      else if (!this.mounted) this.whenIdle = this.sendUndos;
+    });
   };
 
   // The day and its goal.
@@ -836,7 +846,10 @@ export class ReviewSession<S> {
    *  When every exercise left has been put off the session ends, and they stay due. On the app history: ⌘Z
    *  brings it back as it was, ⇧⌘Z puts it off again (`redo`). */
   later(redo?: Put<S>): boolean {
-    const on = this.screen.shown();
+    // Put off again (⇧⌘Z), it is the exercise the step holds: the screen may not have drawn it yet. Asked while
+    // it still showed the one before (a ⇧⌘Z straight behind the ⌘Z that brought this one back), the step gave up
+    // and its press went on to redo the rating under it, in no session (F-new-held-redo-later).
+    const on = redo ? { id: redo.id, shown: redo.shown } : this.screen.shown();
     const { queue } = this;
     if (!on || on.id !== queue?.[0]?.id || !queue || this.end || this.busy) return false;
     const p: Put<S> = Object.assign(redo ?? ({} as Put<S>), { id: on.id, after: putOff(queue, this.off), off: new Set(this.off), won: this.wonLast, shown: on.shown, elapsed: this.elapsed() });

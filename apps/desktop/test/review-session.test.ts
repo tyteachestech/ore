@@ -1,5 +1,6 @@
 import { History } from "../src/history";
 import { expect, test } from "bun:test";
+import fc from "fast-check";
 import type { CardFull, DueEntry, SessionEnd, Today } from "../src/ore";
 import type { Forget } from "../src/util";
 
@@ -19,6 +20,8 @@ const today = (over: Partial<Today> = {}): Today => ({ goal_minutes: 10, goal_ms
 const receipt = { id: "S1", reviews: 1, kept: 1, rescued: 0 } as SessionEnd;
 const tick = () => new Promise<void>((r) => setTimeout(r, 0));
 
+/** A test's own library: given a command and the canned answer, when it lands and with what. */
+type Route = (args: string[], canned: () => unknown) => Promise<unknown>;
 type Call = { args: string[]; land: (v?: unknown) => void; fail: (why: string) => void };
 /** A session on a fake library and a fake history. Commands in `slow` wait until the test lands or fails them. */
 async function open(o: { queue?: DueEntry[]; quick?: boolean; slow?: string[]; today?: Today; begin?: boolean; failReopen?: boolean; retired?: string[]; deleted?: string[]; dueNext?: string; shown?: unknown; enrich?: () => unknown; failEnd?: number } = {}) {
@@ -38,8 +41,10 @@ async function open(o: { queue?: DueEntry[]; quick?: boolean; slow?: string[]; t
     if (a === "card" && b === "show") return o.retired?.includes(args[2]!) ? { ...card(args[2]!), state: "retired" } : card(args[2]!);
     return null;
   };
+  let route: Route | null = null;
   const run = ((...args: string[]) => {
     calls.push(args.join(" "));
+    if (route) return route(args, () => answer(args));
     if (args[0] === "session" && args[1] === "end" && (o.failEnd ?? 0) > 0) return o.failEnd!--, Promise.reject(new Error("Session disk unavailable"));
     if (o.failReopen && args[0] === "session" && args[1] === "reopen") return Promise.reject(new Error("reopen refused"));
     if (args[0] === "card" && args[1] === "show" && o.deleted?.includes(args[2]!)) return Promise.reject(new Error(`no card matches "${args[2]}"`));
@@ -73,6 +78,8 @@ async function open(o: { queue?: DueEntry[]; quick?: boolean; slow?: string[]; t
   await tick();
   return {
     s, calls, waiting, steps, said, pressed, stop, offered,
+    /** From here on every command goes through `r`, which says when it lands and what it answers. */
+    route: (r: Route) => void (route = r),
     get closed() { return closed; },
     get logged() { return logged; },
     ids: () => s.queue?.map((e) => e.id) ?? null,
@@ -281,7 +288,8 @@ test("a ⌘Z pressed while a rating saves waits, and goes to the history once it
   t.s.holdUndo(key);
   expect(t.pressed).toEqual([]);
   t.waiting[0]!.land();
-  await tick();
+  // One at a time: the second follows once the first has begun.
+  await tick(); await tick();
   expect(t.pressed).toEqual([key, key]);
 });
 
@@ -294,7 +302,7 @@ test("⌘Z then ⇧⌘Z pressed while a save is out go to the history in that or
   t.s.holdUndo(undo);
   t.s.holdUndo(redo);
   t.waiting[0]!.land();
-  await tick();
+  await tick(); await tick();
   expect(t.pressed).toEqual([undo, redo]);
 });
 
@@ -947,4 +955,153 @@ test("Review this source on a finished source with no exercises offers to draft 
   u.s.begin();
   for (let i = 0; i < 6; i++) await tick();
   expect(u.said).toEqual(["This source has no exercises yet. Mark Key points in it and Finish it: they start the next day."]);
+});
+
+// Found by the test below (2026-12-04), its shortest failing order: held presses go to the history one after the
+// other with no draw between them, so the screen still names the exercise from before. Later again (⇧⌘Z) asked the
+// screen what was in front, was told the old one, gave up its step and passed the press on to the rating under it,
+// which then went into the log with no session while Review still showed that exercise unrated.
+test("⌘Z, ⌘Z, ⇧⌘Z held while a rating saves: Later is put off again by ⇧⌘Z, and no rating goes in behind the session's back (F-new-held-redo-later)", async () => {
+  const t = await open({ slow: ["review"] });
+  const { h } = withHistory(t);
+  const key = (redo: boolean) => (t.s.busy ? t.s.holdUndo({ key: "z", metaKey: true, shiftKey: redo }) : redo ? h.redo() : h.undo());
+  t.s.screen.press = (k) => void key(k === "redo" || (typeof k === "object" && !!k.shiftKey));
+  t.on("a");
+  t.s.later();
+  t.on("b");
+  void t.rate("b", 1);
+  await tick();
+  key(false); key(false); key(true);
+  t.waiting[0]!.land();
+  await tick(); await tick();
+  t.waiting[1]!.land();
+  await tick(); await tick(); await tick();
+  // The rating is taken back, Later is taken back and put off again: where he was before he rated.
+  expect(t.wrote("review")).toEqual([expect.stringContaining("review b --rating=1"), "review b --undo=t1"]);
+  expect(t.ids()).toEqual(["b", "c", "a"]);
+  expect([t.s.done, t.s.reviewed]).toEqual([0, 0]);
+  t.stop(); t.s.gone();
+});
+
+// Also found by the test below. Held presses were all sent to the history at once, and it starts each a moment
+// later, so every one of them saw a session at rest: the ⇧⌘Z gave the last rating again, which ended the session,
+// and the ⌘Z behind it arrived mid-ending and was refused with "Still saving. Try again in a moment."
+test("⌘Z, ⇧⌘Z, ⌘Z held while the session ends: each waits for the one before, none is refused (F-new-undo-behind-ending)", async () => {
+  const t = await open({ queue: [due("a")], slow: ["session"], begin: false });
+  const failed: string[] = [];
+  const h = new History((step, e) => void failed.push(`${step.message}: ${e instanceof Error ? e.message : e}`));
+  t.s.screen.notify = (message, _kind, undo, redo) => {
+    const step = { message, undo: undo!, redo };
+    if (undo) h.push(step);
+    return Object.assign(() => h.forget(step), { undo: () => h.take(step), hold: (p: Promise<unknown>) => h.hold(step, p) });
+  };
+  const key = (redo: boolean) => (t.s.busy ? t.s.holdUndo({ key: "z", metaKey: true, shiftKey: redo }) : redo ? h.redo() : h.undo());
+  t.s.screen.press = (k) => void key(k === "redo" || (typeof k === "object" && !!k.shiftKey));
+  // Every save to the session (its start, each end, each reopening) lands when the test says, oldest first.
+  const land = async () => { t.waiting.shift()!.land(); for (let i = 0; i < 6; i++) await tick(); };
+  const stop = t.s.begin();
+  await tick();
+  await land();
+  t.on("a");
+  await t.rate("a");
+  await tick();
+  // The session is ending by itself, its end still out.
+  expect(t.s.busy).toBe(true);
+  key(false); key(true); key(false);
+  // The end, then ⌘Z's reopening, then the end ⇧⌘Z's rating brings, then the last ⌘Z's reopening.
+  while (t.waiting.length) await land();
+  stop();
+  expect(failed).toEqual([]);
+  // Taken back, given again, taken back: the exercise is up again and the log holds no rating of it.
+  expect(t.wrote("review a")).toEqual([expect.stringContaining("--rating=3"), "review a --undo=t1", expect.stringContaining("--rating=3"), "review a --undo=t2"]);
+  expect([t.ids(), t.s.reviewed, !!t.s.end]).toEqual([["a"], 0, false]);
+  t.s.gone();
+});
+
+// Every order his presses and the saves can fall in (fast-check's scheduler, trial of 2026-12-04): rate, Later, ⌘Z
+// and ⇧⌘Z pressed in any order, each press free to come before or after any save still out lands. The cases above
+// each pin one order someone thought of; this looks for the ones nobody did, and a failure prints the shortest.
+// The library here keeps a log as core does: a rating adds a line, its undo takes that line off, or is refused
+// when it isn't that exercise's newest.
+test("in any order of presses and saves, the session and the log agree once all is still", async () => {
+  const press = fc.oneof(
+    fc.record({ do: fc.constant("rate" as const), rating: fc.integer({ min: 1, max: 4 }) }),
+    fc.constant({ do: "later" as const }),
+    fc.constant({ do: "undo" as const }),
+    fc.constant({ do: "redo" as const }),
+  );
+  await fc.assert(
+    fc.asyncProperty(fc.scheduler(), fc.array(press, { minLength: 1, maxLength: Number(process.env.ORE_ORDERS_LEN ?? 8) }), async (sched, presses) => {
+      const t = await open();
+      const failed: string[] = [];
+      const h = new History((step, e, what) => void failed.push(`${what} of ${step.message}: ${e instanceof Error ? e.message : e}`));
+      t.s.screen.notify = (message, kind, undo, redo) => {
+        const step = { message, undo: undo!, redo };
+        if (undo) h.push(step);
+        else if (kind === "error") failed.push(message);
+        return Object.assign(() => h.forget(step), { undo: () => h.take(step), hold: (p: Promise<unknown>) => h.hold(step, p) });
+      };
+      // Review's keys: ⌘Z and ⇧⌘Z wait while a write is out, and go to the history otherwise.
+      const key = (redo: boolean) => (t.s.busy ? t.s.holdUndo({ key: "z", metaKey: true, shiftKey: redo }) : redo ? h.redo() : h.undo());
+      t.s.screen.press = (k) => void key(k === "redo" || (typeof k === "object" && !!k.shiftKey));
+
+      const log: { id: string; ts: string; rating: number }[] = [];
+      let n = 0, out = 0, together = 0;
+      t.route((args, canned) => {
+        const write = args[0] === "review";
+        if (write) together = Math.max(together, ++out);
+        return sched.schedule(Promise.resolve(), args.slice(0, 2).join(" ")).then(() => {
+          if (!write) return canned();
+          out--;
+          const id = args[1]!;
+          const undo = args.find((a) => a.startsWith("--undo="))?.slice(7);
+          if (!undo) {
+            const ts = `t${++n}`;
+            log.push({ id, ts, rating: Number(args.find((a) => a.startsWith("--rating="))!.slice(9)) });
+            return { ts };
+          }
+          const at = log.findIndex((l) => l.ts === undo);
+          if (at < 0) throw new Error("that rating is no longer in the library");
+          if (log.findLast((l) => l.id === id)!.ts !== undo) throw new Error("it was rated again after that");
+          log.splice(at, 1);
+          return null;
+        });
+      });
+
+      const act = (p: (typeof presses)[number]) => {
+        // Review has closed (every exercise put off before any was rated): nothing of it is left to press.
+        if (t.closed) return;
+        const id = t.s.queue?.[0]?.id;
+        if (p.do === "undo" || p.do === "redo") return key(p.do === "redo");
+        if (!id || t.s.end) return;
+        t.on(id);
+        if (p.do === "later") return void t.s.later();
+        void t.s.rate({ card: card(id), rating: p.rating, answer: "", grade: null, inHead: false, noteSeen: true });
+      };
+      sched.scheduleSequence(presses.map((p, i) => ({ label: `${i}: ${p.do}${p.do === "rate" ? ` ${p.rating}` : ""}`, builder: async () => void act(p) })));
+      // A press held while a save is out, and the session ending by itself, go on a timer: still only when
+      // nothing is scheduled after one.
+      do {
+        await sched.waitIdle();
+        await new Promise((r) => setTimeout(r, 0));
+      } while (sched.count());
+
+      expect(failed).toEqual([]);
+      expect(together).toBeLessThanOrEqual(1);
+      expect(t.s.busy).toBe(false);
+      expect([t.s.reviewed, t.s.done]).toEqual([log.length, log.length]);
+      // An exercise is still to come exactly when the log holds no rating of it, or one alone that is a miss: a
+      // miss comes back once, and whatever he answers then, it has had its turn (D59).
+      const left = ["a", "b", "c"].filter((id) => {
+        const of = log.filter((l) => l.id === id);
+        return !of.length || (of.length === 1 && of[0]!.rating === 1);
+      });
+      expect([...(t.s.queue ?? [])].map((e) => e.id).sort()).toEqual(left);
+      // With none left the session has ended. (It may also end with some left: every one of them put off.)
+      if (!left.length) expect(!!t.s.end || !!t.closed).toBe(true);
+      t.stop();
+      t.s.gone();
+    }),
+    { numRuns: Number(process.env.ORE_ORDERS ?? 300) },
+  );
 });
