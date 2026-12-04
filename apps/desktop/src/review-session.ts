@@ -330,8 +330,18 @@ export class ReviewSession<S> {
     this.waiting.push(key);
   }
   private sendUndos = () => {
-    // While the first is taken back the session is busy again, so the rest queue up anew and wait their turn.
-    for (const key of this.waiting.splice(0)) this.screen.press(key);
+    // One at a time, each once the one before has begun. The history starts a step a moment after the press, so
+    // sent together they all saw a session at rest, and a ⌘Z behind a ⇧⌘Z that ended the session was refused as
+    // "Still saving" (F1220). While one is being done the session is busy and the rest wait here.
+    const key = this.waiting.shift();
+    if (!key) return;
+    this.screen.press(key);
+    if (!this.waiting.length) return;
+    setTimeout(() => {
+      if (!this.busy) this.sendUndos();
+      // Still open, it sends them as it comes to rest (`settle`); closed, nothing else would.
+      else if (!this.mounted) this.whenIdle = this.sendUndos;
+    });
   };
 
   // The day and its goal.
@@ -815,7 +825,10 @@ export class ReviewSession<S> {
   private redoRated(id: string, args: string[], rating: number, elapsed: number, again: Again) {
     if (this.end || this.busy || this.queue?.[0]?.id !== id) return null;
     this.setBusy(true);
-    return this.submit(args, rating, elapsed, again).finally(() => this.setBusy(false)).then(async () => this.flowOn(rating, await this.closes(elapsed)));
+    // Busy until what follows the rating is under way too: an ending it brings (the goal in the quick quiz, two
+    // minutes at their end) begins as the session comes to rest, never a moment after, where a held ⌘Z slipped in
+    // ahead of it and was then refused mid-ending (F1220).
+    return this.submit(args, rating, elapsed, again).then(async () => this.flowOn(rating, await this.closes(elapsed))).finally(() => this.setBusy(false));
   }
 
   /** A two-minute session (D365) ends itself at the rating, given or given again, that brings its time
@@ -836,10 +849,16 @@ export class ReviewSession<S> {
    *  When every exercise left has been put off the session ends, and they stay due. On the app history: ⌘Z
    *  brings it back as it was, ⇧⌘Z puts it off again (`redo`). */
   later(redo?: Put<S>): boolean {
-    const on = this.screen.shown();
+    // Put off again (⇧⌘Z), it is the exercise the step holds: the screen may not have drawn it yet. Asked while
+    // it still showed the one before (a ⇧⌘Z straight behind the ⌘Z that brought this one back), the step gave up
+    // and its press went on to redo the rating under it, in no session (F1219).
+    // Drawn, it goes as it is now (he may have answered since the ⌘Z); not yet, as the step held it, with its
+    // own clock: the one running is still the exercise on screen's.
+    const drawn = this.screen.shown();
+    const on = redo && drawn?.id !== redo.id ? { id: redo.id, shown: redo.shown, elapsed: redo.elapsed } : drawn && { ...drawn, elapsed: this.elapsed() };
     const { queue } = this;
     if (!on || on.id !== queue?.[0]?.id || !queue || this.end || this.busy) return false;
-    const p: Put<S> = Object.assign(redo ?? ({} as Put<S>), { id: on.id, after: putOff(queue, this.off), off: new Set(this.off), won: this.wonLast, shown: on.shown, elapsed: this.elapsed() });
+    const p: Put<S> = Object.assign(redo ?? ({} as Put<S>), { id: on.id, after: putOff(queue, this.off), off: new Set(this.off), won: this.wonLast, shown: on.shown, elapsed: on.elapsed });
     this.off.add(on.id);
     // D177's one more after a miss was this one: put off, it is no answer, so the next one he answers takes that turn.
     this.wonLast = false;
