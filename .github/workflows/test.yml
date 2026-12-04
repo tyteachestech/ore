@@ -51,13 +51,14 @@ jobs:
           path: ~/.impeccable
           key: impeccable-${{ runner.os }}-${{ hashFiles('.claude/skills/impeccable/scripts/impeccable') }}
       - run: bun apps/desktop/scripts/mock/impeccable-gate.ts
-  # The journeys in eight runners side by side, each taking whole files of them (apps/desktop/e2e/journeys/), every file on its own fresh library,
-  # shared out by the time each file took (e2e/timings.json). One runner took 14 min (2026-11-20); six shared out by journey count
-  # ran 8.5 to 12.7 min, the Review file alone 11.5 (2026-11-29): it was split by sub-screen and eight parts by time run about 8.
-  # The repo is public, so more runners cost no minutes, but it gets 20 at once: a push takes 11 (these, the test job, bench.yml's
-  # bench), so a second push meanwhile waits in line (2026-11-30: a job waited 2 min at the median, 8 at worst). A shard that fails leaves the others running, so one run shows every failing journey.
+  # The journeys in sixteen runners side by side, each taking whole files of them (apps/desktop/e2e/journeys/), every file on its own fresh library,
+  # shared out by the time each file took (e2e/timings.json). Eight parts ran 8 min (2026-11-29) and grew to a 14.6 min median as the
+  # journeys went from 667 to 780, ~98 min serial (2026-12-03): the longest files were split by sub-screen (notes and diagrams, skills
+  # and forge, lists and home) and the parts doubled, about 6.5 min of journeys each, for a push to green under 10 min (Tyler, 2026-12-04).
+  # The repo is public, so more runners cost no minutes, but it gets 20 at once: a push takes 18 (these, the test job, bench.yml's
+  # bench), so a second push meanwhile waits in line for the first's parts to end. A shard that fails leaves the others running, so one run shows every failing journey.
   e2e:
-    name: e2e (${{ matrix.shard }}/8)
+    name: e2e (${{ matrix.shard }}/16)
     runs-on: ubuntu-latest
     # A guard against a hang, not a budget: a part is about 11 min with setup, but a slow runner took one of 590 s
     # to 787 s and the old limit of 15 cancelled it as its last journey passed (2026-12-01).
@@ -65,7 +66,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -103,7 +104,7 @@ jobs:
       - if: steps.scope.outputs.docs != 'true'
         run: bun run e2e
         env:
-          ORE_E2E_SHARD: ${{ matrix.shard }}/8
+          ORE_E2E_SHARD: ${{ matrix.shard }}/16
       - if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -112,5 +113,5 @@ jobs:
       # The release build under the release CSP, in WebKit (apps/desktop/e2e/release-check.ts): what only the installed
       # app breaks, which the journeys on the dev server never see. On one shard, where WebKit is already installed: the
       # last, which also runs the style check (harness.ts); the two add about 20 s.
-      - if: matrix.shard == 8 && steps.scope.outputs.docs != 'true'
+      - if: matrix.shard == 16 && steps.scope.outputs.docs != 'true'
         run: bun run --cwd apps/desktop build && bun run release:check
