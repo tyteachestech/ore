@@ -825,7 +825,10 @@ export class ReviewSession<S> {
   private redoRated(id: string, args: string[], rating: number, elapsed: number, again: Again) {
     if (this.end || this.busy || this.queue?.[0]?.id !== id) return null;
     this.setBusy(true);
-    return this.submit(args, rating, elapsed, again).finally(() => this.setBusy(false)).then(async () => this.flowOn(rating, await this.closes(elapsed)));
+    // Busy until what follows the rating is under way too: an ending it brings (the goal in the quick quiz, two
+    // minutes at their end) begins as the session comes to rest, never a moment after, where a held ⌘Z slipped in
+    // ahead of it and was then refused mid-ending (F-new-undo-behind-ending).
+    return this.submit(args, rating, elapsed, again).then(async () => this.flowOn(rating, await this.closes(elapsed))).finally(() => this.setBusy(false));
   }
 
   /** A two-minute session (D365) ends itself at the rating, given or given again, that brings its time
@@ -849,10 +852,13 @@ export class ReviewSession<S> {
     // Put off again (⇧⌘Z), it is the exercise the step holds: the screen may not have drawn it yet. Asked while
     // it still showed the one before (a ⇧⌘Z straight behind the ⌘Z that brought this one back), the step gave up
     // and its press went on to redo the rating under it, in no session (F-new-held-redo-later).
-    const on = redo ? { id: redo.id, shown: redo.shown } : this.screen.shown();
+    // Drawn, it goes as it is now (he may have answered since the ⌘Z); not yet, as the step held it, with its
+    // own clock: the one running is still the exercise on screen's.
+    const drawn = this.screen.shown();
+    const on = redo && drawn?.id !== redo.id ? { id: redo.id, shown: redo.shown, elapsed: redo.elapsed } : drawn && { ...drawn, elapsed: this.elapsed() };
     const { queue } = this;
     if (!on || on.id !== queue?.[0]?.id || !queue || this.end || this.busy) return false;
-    const p: Put<S> = Object.assign(redo ?? ({} as Put<S>), { id: on.id, after: putOff(queue, this.off), off: new Set(this.off), won: this.wonLast, shown: on.shown, elapsed: this.elapsed() });
+    const p: Put<S> = Object.assign(redo ?? ({} as Put<S>), { id: on.id, after: putOff(queue, this.off), off: new Set(this.off), won: this.wonLast, shown: on.shown, elapsed: on.elapsed });
     this.off.add(on.id);
     // D177's one more after a miss was this one: put off, it is no answer, so the next one he answers takes that turn.
     this.wonLast = false;

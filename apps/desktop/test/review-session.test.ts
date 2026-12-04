@@ -987,35 +987,71 @@ test("⌘Z, ⌘Z, ⇧⌘Z held while a rating saves: Later is put off again by �
 // later, so every one of them saw a session at rest: the ⇧⌘Z gave the last rating again, which ended the session,
 // and the ⌘Z behind it arrived mid-ending and was refused with "Still saving. Try again in a moment."
 test("⌘Z, ⇧⌘Z, ⌘Z held while the session ends: each waits for the one before, none is refused (F-new-undo-behind-ending)", async () => {
-  const t = await open({ queue: [due("a")], slow: ["session"], begin: false });
-  const failed: string[] = [];
-  const h = new History((step, e) => void failed.push(`${step.message}: ${e instanceof Error ? e.message : e}`));
-  t.s.screen.notify = (message, _kind, undo, redo) => {
-    const step = { message, undo: undo!, redo };
-    if (undo) h.push(step);
-    return Object.assign(() => h.forget(step), { undo: () => h.take(step), hold: (p: Promise<unknown>) => h.hold(step, p) });
-  };
-  const key = (redo: boolean) => (t.s.busy ? t.s.holdUndo({ key: "z", metaKey: true, shiftKey: redo }) : redo ? h.redo() : h.undo());
-  t.s.screen.press = (k) => void key(k === "redo" || (typeof k === "object" && !!k.shiftKey));
-  // Every save to the session (its start, each end, each reopening) lands when the test says, oldest first.
-  const land = async () => { t.waiting.shift()!.land(); for (let i = 0; i < 6; i++) await tick(); };
-  const stop = t.s.begin();
-  await tick();
-  await land();
-  t.on("a");
+  // Ended by its last exercise, and by the day's goal in the quick quiz with more still to come.
+  for (const o of [{ queue: [due("a")] }, { quick: true, today: today({ goal_ms: 1 }) }]) {
+    const t = await open({ ...o, slow: ["session"], begin: false });
+    const failed: string[] = [];
+    const h = new History((step, e) => void failed.push(`${step.message}: ${e instanceof Error ? e.message : e}`));
+    t.s.screen.notify = (message, _kind, undo, redo) => {
+      const step = { message, undo: undo!, redo };
+      if (undo) h.push(step);
+      return Object.assign(() => h.forget(step), { undo: () => h.take(step), hold: (p: Promise<unknown>) => h.hold(step, p) });
+    };
+    const key = (redo: boolean) => (t.s.busy ? t.s.holdUndo({ key: "z", metaKey: true, shiftKey: redo }) : redo ? h.redo() : h.undo());
+    t.s.screen.press = (k) => void key(k === "redo" || (typeof k === "object" && !!k.shiftKey));
+    // Every save to the session (its start, each end, each reopening) lands when the test says, oldest first.
+    const land = async () => { t.waiting.shift()!.land(); for (let i = 0; i < 6; i++) await tick(); };
+    const stop = t.s.begin();
+    await tick();
+    await land();
+    t.s.clock(5000);
+    t.on("a");
+    await t.rate("a");
+    await tick();
+    // The session is ending by itself, its end still out.
+    expect(t.s.busy).toBe(true);
+    key(false); key(true); key(false);
+    // The end, then ⌘Z's reopening, then the end ⇧⌘Z's rating brings, then the last ⌘Z's reopening.
+    while (t.waiting.length) await land();
+    stop();
+    expect(failed).toEqual([]);
+    // Taken back, given again, taken back: the exercise is up again and the log holds no rating of it.
+    expect(t.wrote("review a")).toEqual([expect.stringContaining("--rating=3"), "review a --undo=t1", expect.stringContaining("--rating=3"), "review a --undo=t2"]);
+    expect([t.ids()![0], t.s.reviewed, !!t.s.end]).toEqual(["a", 0, false]);
+    t.s.gone();
+  }
+});
+
+// A Later given again before the screen has drawn its exercise keeps what the step held, its clock too; once
+// drawn, it takes what he has done to it since (code review of #694).
+test("Later given again (⇧⌘Z) keeps the exercise as the step held it while another is still drawn, and as it is now once it is drawn", async () => {
+  const t = await open();
+  t.on("a", "as he had it");
+  t.s.clock(4000);
+  t.s.later();
+  await t.steps[0]!.undo!();
+  // Still drawn: b, which Later had moved on to.
+  t.on("b", "b, untouched");
+  t.s.clock(90_000);
+  await t.steps[0]!.redo!();
+  expect(t.ids()).toEqual(["b", "c", "a"]);
+  await t.steps[0]!.undo!();
+  expect(t.s.takeRestored("a")).toBe("as he had it");
+  // Its own four seconds, not the ninety on the clock of the one that was drawn.
   await t.rate("a");
-  await tick();
-  // The session is ending by itself, its end still out.
-  expect(t.s.busy).toBe(true);
-  key(false); key(true); key(false);
-  // The end, then ⌘Z's reopening, then the end ⇧⌘Z's rating brings, then the last ⌘Z's reopening.
-  while (t.waiting.length) await land();
-  stop();
-  expect(failed).toEqual([]);
-  // Taken back, given again, taken back: the exercise is up again and the log holds no rating of it.
-  expect(t.wrote("review a")).toEqual([expect.stringContaining("--rating=3"), "review a --undo=t1", expect.stringContaining("--rating=3"), "review a --undo=t2"]);
-  expect([t.ids(), t.s.reviewed, !!t.s.end]).toEqual([["a"], 0, false]);
-  t.s.gone();
+  const ms = Number(/--elapsed-ms=(\d+)/.exec(t.wrote("review a")[0]!)![1]);
+  expect(ms).toBeGreaterThanOrEqual(4000);
+  expect(ms).toBeLessThan(60_000);
+
+  // Drawn, and answered since the ⌘Z: that is what Later again keeps.
+  const d = await open();
+  d.on("a", "as he had it");
+  d.s.later();
+  await d.steps[0]!.undo!();
+  d.on("a", "answered since");
+  await d.steps[0]!.redo!();
+  await d.steps[0]!.undo!();
+  expect(d.s.takeRestored("a")).toBe("answered since");
 });
 
 // Every order his presses and the saves can fall in (fast-check's scheduler, trial of 2026-12-04): rate, Later, ⌘Z
@@ -1079,12 +1115,12 @@ test("in any order of presses and saves, the session and the log agree once all 
         void t.s.rate({ card: card(id), rating: p.rating, answer: "", grade: null, inHead: false, noteSeen: true });
       };
       sched.scheduleSequence(presses.map((p, i) => ({ label: `${i}: ${p.do}${p.do === "rate" ? ` ${p.rating}` : ""}`, builder: async () => void act(p) })));
-      // A press held while a save is out, and the session ending by itself, go on a timer: still only when
-      // nothing is scheduled after one.
-      do {
+      // A press held while a save is out, and the session ending by itself, go on a timer.
+      // A held press follows the one before on a timer of its own, so three quiet turns in a row.
+      for (let quiet = 0; quiet < 3; quiet = sched.count() ? 0 : quiet + 1) {
         await sched.waitIdle();
-        await new Promise((r) => setTimeout(r, 0));
-      } while (sched.count());
+        await tick();
+      }
 
       expect(failed).toEqual([]);
       expect(together).toBeLessThanOrEqual(1);
