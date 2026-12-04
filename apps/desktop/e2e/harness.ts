@@ -1113,6 +1113,8 @@ export async function run() {
   }
   // This part's files in seconds, for e2e/timings.json.
   if (!only && !onlyFile) console.log(`timings: ${JSON.stringify(Object.fromEntries(Object.entries(took).map(([f, s]) => [f, Math.round(s)])))}`);
+  // A part is no shorter than its longest file: past 400 s one file keeps a push from green in under 10 min (AGENTS.md, `bun run e2e`).
+  for (const [f, s] of Object.entries(took)) if (!only && !onlyFile && s > 400) console.log(`::warning::e2e/journeys/${f}.ts took ${Math.round(s)} s: split it by sub-screen`);
   stop();
   if (errors.length) console.log(`page errors:\n  ${[...new Set(errors)].join("\n  ")}`);
   process.exit(failed || errors.length ? 1 : 0);
