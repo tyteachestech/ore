@@ -40,7 +40,8 @@ test("short words and scattered letters never match by typo", () => {
 test("accents fold, and title matches keep the list's order, so typing narrows without shuffling", () => {
   expect(rankScore(["Résumé café"], "cafe")).toBeGreaterThan(0);
   expect(find("ai")).toEqual(["The AI Revol", "AI Snake Oil"]);
-  expect(find("u")).toEqual(["Getting the ", "The AI Revol", "Urban planni"]);
+  // One letter matches a word start only, never inside "out" or "Revolution" (F-new-palette-ranking).
+  expect(find("u")).toEqual(["Urban planni"]);
 });
 
 test("a short word counts outside the title only as a whole word", () => {

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { rankScore } from "../src/match";
 import { titleScore, rowScore, asksQuestion, textHits, snippet, linkOf, linkRows } from "../src/Palette";
 
 test("a title matches only when every query word is in it", () => {
@@ -69,6 +70,10 @@ test("F-new-palette-ranking: a one or two letter query matches word starts only,
   // A longer word still matches inside one, and a script without spaces between words still matches.
   expect(titleScore("Teleprompters for creators", "prompt")).toBeGreaterThan(0);
   expect(titleScore("日本語の文法", "文法")).toBeGreaterThan(0);
+  // Other spaced scripts and C#-style words keep the rule; a source's other fields can't bring the title back.
+  expect(titleScore("Машина", "ин")).toBe(0);
+  expect(titleScore("abc# notes", "c#")).toBe(0);
+  expect(rankScore(["Ukraine, a history", "Maintaining focus"], "ai")).toBe(0);
 });
 
 describe("Ask your library in ⌘K", () => {

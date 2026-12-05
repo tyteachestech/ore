@@ -1,5 +1,5 @@
 import { more } from "./more";
-import { fold, rankScore, WORDS } from "./match";
+import { fold, rankScore, startOnly, WORDS } from "./match";
 import { Folder, GraduationCap, X } from "./icons";
 import { Command } from "cmdk";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -290,7 +290,7 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
       ),
       // Collections come up by name only: nothing to show before he types one (the sidebar lists them).
       group("Collections", query && onCollection ? collections.flatMap((c): Row[] => [
-        { value: `collection ${c}`, score: titleScore(c, query), label: <><Folder size={16} className="palette-icon" aria-hidden="true" />{c}</>, extra: <span className="sub">collection</span>, run: () => onCollection(c, false) },
+        { value: `collection ${c}`, score: Math.max(titleScore(c, query), titleScore(`collection ${c}`, query)), label: <><Folder size={16} className="palette-icon" aria-hidden="true" />{c}</>, extra: <span className="sub">collection</span>, run: () => onCollection(c, false) },
         { value: `Rename collection ${c}`, keywords: [c, "rename"], label: <>Rename collection “{c}”…</>, run: () => onCollection(c, true) },
       ]) : []),
       // Skill pages (D46): stats, skill note, questions and sources.
@@ -298,8 +298,9 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
         ...(skill ? [{ value: "All sources", label: "All sources", run: () => onSkill(null) }] : []),
         ...skills.map((s) => ({
           value: `Go to skill: ${s.name}`,
-          // Scored by its name, so the skill named what he typed is the top row of all.
-          score: query ? Math.max(titleScore(s.name, query), titleScore(`Go to skill: ${s.name}`, query)) : undefined,
+          // Scored by its name, so the skill named what he typed is the top row of all (a hair over a source
+          // or collection of the same name, which come earlier in the list of groups).
+          score: query ? Math.max(titleScore(s.name, query) && titleScore(s.name, query) + 0.01, titleScore(`Go to skill: ${s.name}`, query)) : undefined,
           label: (
             <>
               <SkillIcon icon={s.icon} color={s.color} dot className="palette-icon" />
@@ -565,9 +566,7 @@ export function titleScore(title: string, query: string): number {
     if (i < 0) return 0;
     let start = false;
     for (; i >= 0 && !start; i = t.indexOf(term, i + 1)) start = i === 0 || !/[\p{L}\p{N}]/u.test(t.charAt(i - 1));
-    // One or two Latin letters inside a word are noise ("ai" in Play Rain), as in list search (match.ts);
-    // a script written without spaces (日本語) has no word starts to wait for.
-    if (!start && term.length < 3 && /^[\p{Script=Latin}\p{N}_]+$/u.test(term)) return 0;
+    if (!start && startOnly(term)) return 0;
     score += start ? 1 : 0.5;
   }
   return score / terms.length + (t.startsWith(terms[0]!) ? 0.5 : 0) + exact;

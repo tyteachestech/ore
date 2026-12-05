@@ -21,6 +21,13 @@ function editsRow(a: string, b: string): number[] {
   return one;
 }
 
+/** Scripts written without spaces between words, where a word start can't be told from the text. */
+const UNSPACED = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
+
+/** One or two letters that match only at the start of a word: inside one they are noise ("ai" in
+ *  Play Rain and Ukraine), in ⌘K and in list search alike (F-new-palette-ranking). */
+export const startOnly = (term: string) => term.replace(/[#+]+$/, "").length < 3 && !UNSPACED.test(term);
+
 const TYPO = 0.25;
 
 /** How well one query word is found in a text: 1 at the start of a word, 0.5 inside one, 0.25 for a
@@ -32,7 +39,7 @@ function wordScore(text: string, words: string[], term: string): number {
     if (i === 0 || !/[\p{L}\p{N}]/u.test(text.charAt(i - 1))) return 1;
     inside = true;
   }
-  if (inside) return 0.5;
+  if (inside) return startOnly(term) ? 0 : 0.5;
   const allowed = term.length >= 8 ? 2 : term.length >= 4 ? 1 : 0;
   if (!allowed) return 0;
   for (const w of words) if (w[0] === term[0] && w.length >= term.length - allowed && typo(term, w, allowed)) return TYPO;
