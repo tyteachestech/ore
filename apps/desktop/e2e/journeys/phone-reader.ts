@@ -105,21 +105,18 @@ journey("phone: a highlight's note being typed is still there after the app is q
   const field = page.locator(".popup .field");
   await field.waitFor();
   await field.fill("A note typed on the bus, then the app was quit.");
+  // His place is kept a moment after the jump to the note; a quit before that reopens at the top.
+  await until("his place is kept", () => page.evaluate(() => Object.keys(localStorage).some((k) => /scroll/i.test(k) && Number(localStorage.getItem(k)) > 0)));
   await page.reload();
   await phoneReaderReady(page);
   const kept = page.locator("aside.mynotes button").filter({ hasText: /A note typed on the bus|after one week/ });
-  // The reader comes back where he was, its bars hidden. They come back as the text is scrolled to its top, and
-  // only then is Collected tapped: a tap while they are still away lands on the text behind, which hides them
-  // again (F1128). A scroll to the top from the top moves nothing, so it goes down first.
-  const scroll = (top: number) => page.evaluate((t) => document.querySelector(".phone-reader .reader-scroll")?.scrollTo({ top: t }), top);
-  await until("the bars are back at the top of the text", async () => {
-    if (await page.locator(".phone-reader .reader:not(.bars-hidden)").count()) return true;
-    await scroll(200);
-    await Bun.sleep(150);
-    await scroll(0);
-    await Bun.sleep(250);
-    return false;
-  }, 10000);
+  // The reader comes back at his place with its bars, as a jump keeps them (F-new-bars-at-launch): in the first two
+  // seconds after a launch, coming back to his place counted as his finger's scroll and hid them, so a tap on
+  // Collected landed on the text behind (F1128 waited for them by scrolling to the top, which the late return to his
+  // place undid on a slow runner).
+  await until("the reader is back at his place", () => page.evaluate(() => (document.querySelector(".phone-reader .reader-scroll")?.scrollTop ?? 0) > 0));
+  await Bun.sleep(300);
+  if (await page.locator(".phone-reader .reader.bars-hidden").count()) throw new Error("the reader came back at his place with its bars hidden");
   await tap(page, page.locator(".phone-tools > :first-child"));
   await kept.first().waitFor({ timeout: 6000 });
   await tap(page, kept);
