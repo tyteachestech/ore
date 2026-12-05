@@ -1,5 +1,5 @@
 import { more } from "./more";
-import { fold, rankScore, WORDS } from "./match";
+import { nameRank, RANK, rankScore } from "./match";
 import { Folder, GraduationCap, X } from "./icons";
 import { Command } from "cmdk";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -59,9 +59,40 @@ const sourceLabel = (i: Source) => (
   </>
 );
 
-/** `score` ranks a row against the query in place of cmdk's fuzzy match on `value`. */
-type Row = { value: string; score?: number; label: ReactNode; extra?: ReactNode; keywords?: string[]; run: () => void };
-type Group = { heading: string; score: number; rows: Row[] };
+/** `score` ranks a row against the query in place of cmdk's fuzzy match on `value`; without one, its
+ *  `name` (else `value`) is ranked by `nameRank` and its `keywords` as aliases (`rowScore`). */
+type Row = { value: string; name?: string; score?: number; label: ReactNode; extra?: ReactNode; keywords?: string[]; run: () => void };
+type Group = { heading: string; score: number; rows: Row[]; scores: number[] };
+
+/** A group's rows that match, best first (a tie keeps their order: last touched, or the list's), cut to `max`;
+ *  `fixed` scores every row alike (a link's rows, the matches in the text). */
+export function rankGroup<R extends Pick<Row, "value" | "name" | "score" | "keywords">>(heading: string, rows: R[], query: string, fixed?: number, max = Infinity) {
+  const scored = rows
+    .map((row) => ({ row, s: fixed ?? row.score ?? (query ? rowScore(row.name ?? row.value, row.keywords, query) : 1) }))
+    .filter((x) => x.s > 0)
+    .sort((a, b) => b.s - a.s)
+    .slice(0, max);
+  return { heading, score: scored[0]?.s ?? 0, rows: scored.map((x) => x.row), scores: scored.map((x) => x.s) };
+}
+
+/** Every row best first, whatever its group (Raycast and Superhuman rank one list): a tie goes to the group
+ *  given first, then to the row's place in it. Rows of one group that follow each other share its heading,
+ *  so a heading shows again only when a better row of another group came between: "art" lists the skill
+ *  Art, then the sources that start with it, then the skill Smart home, under Skills again. */
+export function orderGroups<R>(groups: { heading: string; rows: R[]; scores: number[] }[]) {
+  const all = groups
+    .flatMap((g, gi) => g.rows.map((row, ri) => ({ row, gi, ri, s: g.scores[ri]! })))
+    .sort((a, b) => b.s - a.s || a.gi - b.gi || a.ri - b.ri);
+  const runs: { heading: string; score: number; rows: R[]; scores: number[] }[] = [];
+  for (const x of all) {
+    const last = runs.at(-1);
+    if (last && last.heading === groups[x.gi]!.heading) {
+      last.rows.push(x.row);
+      last.scores.push(x.s);
+    } else runs.push({ heading: groups[x.gi]!.heading, score: x.s, rows: [x.row], scores: [x.s] });
+  }
+  return runs;
+}
 /** A match in the text: `what` names a match that isn't in the source's own text; `at` is where it lands (Reader's `jumpTo`). */
 type Hit = { key: string; item?: string; skill?: string; title: string; what?: string; at?: string; snippet?: string };
 /** A naming step, Raycast-style: the input names the thing, ↵ makes it, Esc goes back. */
@@ -74,7 +105,7 @@ const TITLES = 8;
 /** The matches "In the text" lists: a source listed above for its title goes, as its row there opens it;
  *  one listed only for its author, skill or type keeps its match, with its snippet and where it lands. */
 export const textHits = <H extends Pick<Hit, "item">>(hits: H[], listed: Pick<Item, "id" | "title">[], query: string) => {
-  const titled = new Set(listed.filter((i) => titleScore(i.title, query) > 0).map((i) => i.id));
+  const titled = new Set(listed.filter((i) => nameRank(i.title, query) > 0).map((i) => i.id));
   return hits.filter((h) => !h.item || !titled.has(h.item));
 };
 
@@ -87,9 +118,7 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
   const touchedAt = useMemo(() => new Map(items.map((i) => [i.id, touched(i)])), [items]);
   /** What else a source is known by, as in a list's search (`searchFields`): its course, author, site, skills and type. */
   const fieldsOf = useMemo(() => searchFieldsOf(items, skills), [items, skills]);
-  /** A source's score: its title's, else a quarter of how the rest matches, so a source found by its author
-   *  (or a typo) comes below every title that holds the words. */
-  const sourceScore = (i: Item, query: string) => titleScore(i.title, query) || rankScore(fieldsOf(i), query) / 4;
+  const sourceScore = (i: Item, query: string) => sourceRank(i.title, fieldsOf(i), query);
   const [hits, setHits] = useState<Hit[]>([]);
   /** The words the text search last answered for. Until it has answered for what is typed, the search is still out:
    *  Ask your library waits, so Enter never sends words to the tutor that a passage holds (F1007). */
@@ -194,14 +223,7 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
   // The palette ranks rows itself: search hits arrive after the query changes, and cmdk's own
   // sort (which reorders DOM nodes on each keystroke) misses groups that mount later.
   const query = q.trim();
-  const group = (heading: string, rows: Row[], fixed?: number, max = Infinity): Group => {
-    const scored = rows
-      .map((row) => ({ row, s: fixed ?? row.score ?? (query ? Math.max(titleScore(row.value, query), ...(row.keywords ?? []).map((k) => titleScore(k, query) * 0.9)) : 1) }))
-      .filter((x) => x.s > 0)
-      .sort((a, b) => b.s - a.s)
-      .slice(0, max);
-    return { heading, score: scored[0]?.s ?? 0, rows: scored.map((x) => x.row) };
-  };
+  const group = (heading: string, rows: Row[], fixed?: number, max = Infinity) => rankGroup(heading, rows, query, fixed, max);
 
   const collections = [...new Set(skills.flatMap((s) => (s.collection ? [s.collection] : [])))];
   /** The text search for these words has not answered yet. */
@@ -220,6 +242,7 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
           {
             heading: "",
             score: 1,
+            scores: [1],
             rows: [
               page.kind === "collection"
                 ? { value: "create", label: exists ? <>Add a skill to “{exists}”</> : <>Create collection “{query}”</>, run: () => open({ kind: "skill", collection: other ? "" : exists || query }) }
@@ -241,7 +264,7 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
               const thumb = courseThumb(lessons);
               return {
                 value: `course ${c.id}`,
-                score: titleScore(c.title, query),
+                score: nameRank(c.title, query),
                 label: (
                   <>
                     {thumb ? (
@@ -277,8 +300,26 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
           : r.kind === "follow"
             ? { value: "link follow", label: <>Follow {r.feed?.title ?? siteOf(link!)}</>, extra: r.feed && <span className="sub">{feedProof(r.feed)}</span>, run: () => onLink!.follow(link!) }
             : { value: "link add", label: "Add as a source", run: () => onLink!.add(link!) };
-      }), 3),
-      group("Recent", query ? [] : recent.map((r) => ({ value: `source ${r.id}`, label: sourceLabel(r), run: () => onOpen(r.id) })), 2),
+      }), 10),
+      group("Recent", query ? [] : recent.map((r) => ({ value: `source ${r.id}`, label: sourceLabel(r), run: () => onOpen(r.id) })), 9),
+      // Skill pages (D46): stats, skill note, questions and sources. Above sources and actions when as good a
+      // match, so the skill he names leads (with nothing typed, below the actions, as before).
+      group("Skills", [
+        ...(skill ? [{ value: "All sources", label: "All sources", run: () => onSkill(null) }] : []),
+        ...skills.map((s) => ({
+          value: `Go to skill: ${s.name}`,
+          name: s.name,
+          keywords: ["Go to skill"],
+          label: (
+            <>
+              <SkillIcon icon={s.icon} color={s.color} dot className="palette-icon" />
+              {s.name}
+            </>
+          ),
+          extra: skill === s.id && <span className="sub">current</span>,
+          run: () => onSkill(s.id),
+        })),
+      ], query ? undefined : 0.9),
       byTitle,
       group(
         "Actions",
@@ -290,26 +331,9 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
       ),
       // Collections come up by name only: nothing to show before he types one (the sidebar lists them).
       group("Collections", query && onCollection ? collections.flatMap((c): Row[] => [
-        { value: `collection ${c}`, keywords: [c], label: <><Folder size={16} className="palette-icon" aria-hidden="true" />{c}</>, extra: <span className="sub">collection</span>, run: () => onCollection(c, false) },
-        { value: `Rename collection ${c}`, keywords: [c, "rename"], label: <>Rename collection “{c}”…</>, run: () => onCollection(c, true) },
+        { value: `collection ${c}`, name: c, label: <><Folder size={16} className="palette-icon" aria-hidden="true" />{c}</>, extra: <span className="sub">collection</span>, run: () => onCollection(c, false) },
+        { value: `Rename collection ${c}`, name: `Rename collection ${c}`, label: <>Rename collection “{c}”…</>, run: () => onCollection(c, true) },
       ]) : []),
-      // Skill pages (D46): stats, skill note, questions and sources.
-      group("Skills", [
-        ...(skill ? [{ value: "All sources", label: "All sources", run: () => onSkill(null) }] : []),
-        ...skills.map((s) => ({
-          value: `Go to skill: ${s.name}`,
-          // Scored by its name too, so the skill named what he typed is the top row.
-          keywords: [s.name],
-          label: (
-            <>
-              <SkillIcon icon={s.icon} color={s.color} dot className="palette-icon" />
-              {s.name}
-            </>
-          ),
-          extra: skill === s.id && <span className="sub">current</span>,
-          run: () => onSkill(s.id),
-        })),
-      ]),
       // Matches in the text (body, highlights, cards, notes) come last, under their own heading,
       // so a title match is never pushed down by a word deep in a long source.
       group(
@@ -330,13 +354,13 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
             ),
             run: h.skill ? () => onSkillNote(h.skill!, query) : () => onOpen(h.item!, h.at),
           })),
-        0.01,
+        0.5,
       ),
       // Ask your library (Notion's "Ask AI" in search): first when the query reads as a question, else last.
-      group("Ask", onAsk && !link && query.length > 1 && (!(loading || searching) || asksQuestion(query)) ? [{ value: "ask", label: <>Ask your library: “{query}”</>, run: () => onAsk(query) }] : [], asksQuestion(query) ? 2 : 0.005),
+      group("Ask", onAsk && !link && query.length > 1 && (!(loading || searching) || asksQuestion(query)) ? [{ value: "ask", label: <>Ask your library: “{query}”</>, run: () => onAsk(query) }] : [], asksQuestion(query) ? ASK_QUESTION : 0.25),
     ];
   }
-  groups = groups.filter((g) => g.rows.length).sort((a, b) => b.score - a.score);
+  groups = orderGroups(groups);
 
   // Keep the highlight on the top row when late search results change what that is.
   const first = groups[0]?.rows[0]?.value ?? "";
@@ -456,8 +480,8 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
         </div>
         <Command.List ref={more}>
           {(!page || page.kind === "source") && <Command.Empty>{loading ? "Loading sources…" : searching ? "Searching…" : "No matches"}</Command.Empty>}
-          {groups.map((g) => (
-            <Command.Group key={g.heading} heading={g.heading || undefined}>
+          {groups.map((g, i) => (
+            <Command.Group key={`${g.heading} ${i}`} heading={g.heading || undefined}>
               {g.rows.map((r) => {
                 const i = numbers ? quick.indexOf(r) : -1;
                 return (
@@ -542,26 +566,28 @@ export function linkRows(url: string, feed: FoundFeed | null | undefined, items:
 export const asksQuestion = (q: string) =>
   /\?\s*$/.test(q) || (/^(what|why|how|who|whom|when|where|which|does|do|did|is|are|was|were|can|could|should|would|will|explain)\b/i.test(q) && q.trim().split(/\s+/).length >= 3);
 
-/** How well a title matches: every query word must appear in it, and a word that starts a title
- *  word counts more than one inside it (Linear, Raindrop). Letters scattered across a long title
- *  never match, which cmdk's fuzzy score allows. Accents fold ("cafe" finds Café, Raycast), a query
- *  of emoji (🔥) matches the titles that hold it, and the title that is the query ranks first. */
-export function titleScore(title: string, query: string): number {
-  const t = fold(title);
-  const q = fold(query).trim();
-  const exact = t.trim() === q ? 1 : 0;
-  const terms = q.match(WORDS) ?? [];
-  // No letters: emoji (🔥) match the titles that hold them; punctuation alone (: . -) matches nothing.
-  if (!terms.length) return /\p{Extended_Pictographic}/u.test(q) && t.includes(q) ? 1 + (t.startsWith(q) ? 0.5 : 0) + exact : 0;
-  let score = 0;
-  for (const term of terms) {
-    let i = t.indexOf(term);
-    if (i < 0) return 0;
-    let start = false;
-    for (; i >= 0 && !start; i = t.indexOf(term, i + 1)) start = i === 0 || !/[\p{L}\p{N}]/u.test(t.charAt(i - 1));
-    score += start ? 1 : 0.5;
-  }
-  return score / terms.length + (t.startsWith(terms[0]!) ? 0.5 : 0) + exact;
+/** Where Ask your library sits when the query reads as a question: above a name that holds its words,
+ *  below one that starts with them. */
+const ASK_QUESTION = RANK.WORD_STARTS_WITH + 0.5;
+
+/** A row's score: its name's rank (`nameRank`), else its best alias's (an action's keywords, "Go to skill"),
+ *  which counts at most as a little below ACRONYM, as match-sorter's `maxRanking` caps an alias: "ai" finds
+ *  Tutor chat by its keyword, below every name that holds or spells "AI", above a source filed under AI. */
+export function rowScore(name: string, aliases: string[] | undefined, query: string): number {
+  const own = nameRank(name, query);
+  if (own) return own;
+  const alias = Math.max(0, ...(aliases ?? []).map((k) => nameRank(k, query)));
+  return alias ? Math.min(alias, RANK.ACRONYM) - 0.25 : 0;
+}
+
+/** A source's score: its title's rank, else, below every rank a name can have, a match in its other fields
+ *  (author, site, skill, type) or a typo in its title (`rankScore`, 0.1 to 0.4). A word found only inside
+ *  a title word that `nameRank` refused ("ai" in "Rain", rankScore's 0.5 and up) stays out. */
+export function sourceRank(title: string, fields: (string | undefined)[], query: string): number {
+  const own = nameRank(title, query);
+  if (own) return own;
+  const other = rankScore(fields, query);
+  return other > 0 && other < 0.5 ? 1 + other : 0;
 }
 
 /** One line of a search snippet: FTS5 brackets the matched words; a bracket around anything else is the

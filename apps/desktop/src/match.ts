@@ -108,3 +108,44 @@ export function ranked<T>(rows: T[], query: string, fields: (row: T) => (string 
     .sort((a, b) => b.s - a.s)
     .map((x) => x.row);
 }
+
+/** How a name matches a query, best first: match-sorter's rankings (Kent C. Dodds, MIT), the ones
+ *  Raycast-style palettes share, without its fuzzy "letters in order" tier, which lets "ai" find
+ *  "Play Rain". Folded like `rankScore`; a query's words may come in any order.
+ *  - EQUAL: the name is the query ("AI" for "ai", "Tutor chat…" for "tutor chat").
+ *  - STARTS_WITH: the name starts with the query, the last word still being typed ("AI Snake Oil").
+ *  - WORD_STARTS_WITH: every query word starts a word of the name ("The AI Revolution").
+ *  - CONTAINS: a query word inside a word ("Teleprompters" for "prompt"): only a word of three letters
+ *    or more, or in a script written without spaces (Chinese, Japanese, Thai), as two Latin letters
+ *    sit inside nearly every name.
+ *  - ACRONYM: one word that is the first letters of the name's first words ("ml" for "Machine Learning"). */
+export const RANK = { EQUAL: 6, STARTS_WITH: 5, WORD_STARTS_WITH: 4, CONTAINS: 3, ACRONYM: 2, NONE: 0 } as const;
+
+const UNSPACED = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}]/u;
+
+export function nameRank(name: string, query: string): number {
+  const t = fold(name).trim();
+  const q = fold(query).trim();
+  const terms = q.match(WORDS) ?? [];
+  // No letters: emoji (🔥) match the names that hold them; punctuation alone (: . -) matches nothing.
+  if (!terms.length) {
+    if (!/\p{Extended_Pictographic}/u.test(q) || !t.includes(q)) return RANK.NONE;
+    return t === q ? RANK.EQUAL : t.startsWith(q) ? RANK.STARTS_WITH : RANK.CONTAINS;
+  }
+  const words = t.match(WORDS) ?? [];
+  if (words.length === terms.length && terms.every((w, i) => words[i] === w)) return RANK.EQUAL;
+  const last = terms.length - 1;
+  if (words.length >= terms.length && terms.every((w, i) => (i < last ? words[i] === w : words[i]!.startsWith(w)))) return RANK.STARTS_WITH;
+  let rank: number = RANK.WORD_STARTS_WITH;
+  for (const term of terms) {
+    if (words.some((w) => w.startsWith(term))) continue;
+    if ((term.length >= 3 || UNSPACED.test(term)) && t.includes(term)) rank = RANK.CONTAINS;
+    else {
+      rank = RANK.NONE;
+      break;
+    }
+  }
+  if (rank) return rank;
+  const initials = words.map((w) => w[0]).join("");
+  return terms.length === 1 && terms[0]!.length >= 2 && /^\p{L}+$/u.test(terms[0]!) && initials.startsWith(terms[0]!) ? RANK.ACRONYM : RANK.NONE;
+}
