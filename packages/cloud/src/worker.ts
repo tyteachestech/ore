@@ -1,0 +1,67 @@
+import { Container } from "@cloudflare/containers";
+import { DurableObject } from "cloudflare:workers";
+import { randomBytes } from "node:crypto";
+import { limiter } from "./auth.ts";
+import { aiFromEnv, authFromEnv, handler, HOURLY, json, MAX_UPLOAD, TOO_BIG } from "./handler.ts";
+import { objectSql } from "./sql.ts";
+
+/** Ore Cloud on Cloudflare (D402, #550). The Worker sends every request to one Durable Object, `Ore`, which
+ *  answers the routes as the Bun server does (handler.ts) and keeps the accounts, the AI ledger and the spent
+ *  sign-in nonces in its own SQLite; being one, its limits count everyone's requests, as one server's did.
+ *  An import goes on, unread, to the `Importer` Container (container.ts), which has none of the secrets.
+ *  Reopen the one Durable Object if it is ever the slow part: a second user is far from that. */
+
+interface Env {
+  ORE: DurableObjectNamespace<Ore>;
+  IMPORTER: DurableObjectNamespace<Importer>;
+  ORE_SESSION_SECRET?: string;
+  ORE_ANTHROPIC_KEY?: string;
+  ORE_AI_ALLOWANCE?: string;
+  ORE_AI_TOTAL?: string;
+  ORE_BILLING?: string;
+  ORE_APPLE_AUDIENCE?: string;
+}
+
+/** The caller's address, as the Worker passes it on: Cloudflare writes `cf-connecting-ip` itself. */
+const CALLER = "x-ore-caller";
+
+export class Importer extends Container<Env> {
+  override defaultPort = 8080;
+  /** Asleep a little after the last import, so the next one in a session doesn't wait for it to start. */
+  override sleepAfter = "3m";
+}
+
+export class Ore extends DurableObject<Env> {
+  private handle: ReturnType<typeof handler>;
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    const db = objectSql(ctx.storage.sql);
+    // The session secret is made here on first start and never leaves the Durable Object's own storage, so nobody
+    // has to make, paste or keep one; a Worker secret ORE_SESSION_SECRET, if set, wins. Deleting the row signs everyone out.
+    db.run("CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
+    db.run("INSERT OR IGNORE INTO settings (key, value) VALUES ('session_secret', ?)", randomBytes(48).toString("base64url"));
+    const kept = db.get<{ value: string }>("SELECT value FROM settings WHERE key = 'session_secret'")!.value;
+    const vars = { ...(env as unknown as Record<string, string | undefined>), ORE_SESSION_SECRET: env.ORE_SESSION_SECRET || kept };
+    const auth = authFromEnv(vars, db);
+    // Imports are counted toward the hour as they are let in: the Container reads them, so a malformed one counts too.
+    const toContainer = async (req: Request, url: URL, count: () => boolean) => {
+      if (Number(req.headers.get("content-length") ?? 0) > MAX_UPLOAD) return json(TOO_BIG, 413);
+      if (!count()) return json(HOURLY, 429);
+      const headers = new Headers();
+      for (const h of ["content-type", "content-length"]) if (req.headers.has(h)) headers.set(h, req.headers.get(h)!);
+      return env.IMPORTER.getByName("imports").fetch(new Request(`http://importer/import${url.search}`, { method: "POST", headers, body: req.body }));
+    };
+    this.handle = handler(auth, limiter(), toContainer, aiFromEnv(vars, auth, db), db);
+  }
+  override fetch(req: Request): Promise<Response> {
+    return this.handle(req, req.headers.get(CALLER) ?? "unknown");
+  }
+}
+
+export default {
+  fetch(req: Request, env: Env): Promise<Response> {
+    const headers = new Headers(req.headers);
+    headers.set(CALLER, req.headers.get("cf-connecting-ip") ?? "unknown");
+    return env.ORE.getByName("ore").fetch(new Request(req, { headers }));
+  },
+} satisfies ExportedHandler<Env>;

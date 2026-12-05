@@ -8,7 +8,7 @@
   ],
   "scripts": {
     "test": "bun test",
-    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p apps/desktop/tsconfig.json --noEmit",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p apps/desktop/tsconfig.json --noEmit && tsc -p packages/cloud/tsconfig.worker.json --noEmit",
     "lint": "oxlint -c apps/desktop/.oxlintrc.json --deny-warnings apps/desktop/src",
     "app:install": "bun run --cwd apps/desktop app:install",
     "intake:live": "bun packages/core/scripts/intake-live.ts",

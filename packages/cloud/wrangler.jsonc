@@ -1,0 +1,29 @@
+// Ore Cloud on Cloudflare (D402, #550). `bunx wrangler deploy` from here (CI's cloud-deploy does it from master).
+// Secrets are never here: the session secret is made by the Durable Object itself (worker.ts); Ore's AI is turned on
+// with `bunx wrangler secret put ORE_ANTHROPIC_KEY`.
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "ore-cloud",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-08-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "durable_objects": {
+    "bindings": [
+      { "name": "ORE", "class_name": "Ore" },
+      { "name": "IMPORTER", "class_name": "Importer" }
+    ]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Ore", "Importer"] }],
+  // One Container, each import in a process of its own inside it (isolate.ts); 4 GiB holds the four at once
+  // the server lets in (IMPORTS.total). Reopen the size with the phone's real largest sources.
+  "containers": [
+    {
+      "class_name": "Importer",
+      "image": "./deploy/Dockerfile",
+      "image_build_context": "../..",
+      "instance_type": "standard-1",
+      "max_instances": 1
+    }
+  ],
+  "observability": { "enabled": true }
+}

@@ -41,3 +41,4 @@ docs/reviews/**/*.png
 # Python caches (a research spike committed one)
 __pycache__/
 *.pyc
+.wrangler/

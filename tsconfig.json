@@ -15,5 +15,6 @@
     "noEmit": true,
     "verbatimModuleSyntax": true
   },
-  "include": ["packages/*/src/**/*.ts", "packages/*/test/**/*.ts", "packages/*/eval/**/*.ts", "packages/*/scripts/**/*.ts", "apps/desktop/scripts/**/*.ts", "apps/phone/scripts/**/*.ts"]
+  "include": ["packages/*/src/**/*.ts", "packages/*/test/**/*.ts", "packages/*/eval/**/*.ts", "packages/*/scripts/**/*.ts", "apps/desktop/scripts/**/*.ts", "apps/phone/scripts/**/*.ts"],
+  "exclude": ["packages/cloud/src/worker.ts"]
 }
