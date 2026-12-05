@@ -31,6 +31,8 @@ The server refuses to start with `yt-dlp` on its PATH: that tool opens links its
 
 ## Deploy
 
+Moving to Cloudflare (D402, #550): a Worker for the routes, Durable Objects in place of the SQLite files, the import in a Container. Until that lands, the steps below describe the Hetzner box that was never put online.
+
 1. Once: `bash packages/cloud/deploy/setup.sh` walks through the account, the server, the domain and `/etc/ore-cloud.env` on the host.
 2. Each time: `packages/cloud/deploy/deploy.sh ore-cloud` sends what the image is built from, sets the firewall, rebuilds and waits for `https://<domain>/health`.
 
