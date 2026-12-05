@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { titleScore, asksQuestion, textHits, snippet, linkOf, linkRows } from "../src/Palette";
+import { titleScore, rowScore, asksQuestion, textHits, snippet, linkOf, linkRows } from "../src/Palette";
 
 test("a title matches only when every query word is in it", () => {
   expect(titleScore("Notes on spaced repetition scheduling (FSRS)", "section")).toBe(0);
@@ -46,6 +46,29 @@ test("punctuation alone matches nothing, so : . - never list every “Go to skil
 test("a title that is the query ranks above one that starts with it", () => {
   expect(titleScore("Spanish", "spanish")).toBeGreaterThan(titleScore("Spanish pronunciation", "spanish"));
   expect(titleScore("Café", "cafe")).toBeGreaterThan(titleScore("Cafe culture", "cafe"));
+});
+
+test("F-new-palette-ranking: “ai” puts the skill named AI, then titles starting with it, above actions that only list it as a keyword", () => {
+  const skill = titleScore("AI", "ai");
+  const source = titleScore("AI Snake Oil: What Artificial Intelligence Can Do", "ai");
+  const inTitle = titleScore("The AI Revolution: Our Immortality or Extinction", "ai");
+  const tutor = rowScore("Tutor chat…", ["ask", "library", "chat", "ai"], "ai");
+  const settings = rowScore("Settings", ["preferences", "goal", "width", "ai"], "ai");
+  expect(skill).toBeGreaterThan(source);
+  expect(source).toBeGreaterThan(inTitle);
+  expect(inTitle).toBeGreaterThan(tutor);
+  expect(inTitle).toBeGreaterThan(settings);
+  expect(tutor).toBeGreaterThan(0);
+});
+
+test("F-new-palette-ranking: a one or two letter query matches word starts only, never letters inside a word", () => {
+  expect(rowScore("Play Rain", ["sound", "music", "radio"], "ai")).toBe(0);
+  expect(titleScore("Ukraine, a history", "ai")).toBe(0);
+  expect(titleScore("Maintaining focus", "ai")).toBe(0);
+  expect(titleScore("Air and water", "ai")).toBeGreaterThan(0);
+  // A longer word still matches inside one, and a script without spaces between words still matches.
+  expect(titleScore("Teleprompters for creators", "prompt")).toBeGreaterThan(0);
+  expect(titleScore("日本語の文法", "文法")).toBeGreaterThan(0);
 });
 
 describe("Ask your library in ⌘K", () => {

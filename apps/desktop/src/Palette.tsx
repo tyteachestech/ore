@@ -196,7 +196,7 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
   const query = q.trim();
   const group = (heading: string, rows: Row[], fixed?: number, max = Infinity): Group => {
     const scored = rows
-      .map((row) => ({ row, s: fixed ?? row.score ?? (query ? Math.max(titleScore(row.value, query), ...(row.keywords ?? []).map((k) => titleScore(k, query) * 0.9)) : 1) }))
+      .map((row) => ({ row, s: fixed ?? row.score ?? (query ? rowScore(row.value, row.keywords ?? [], query) : 1) }))
       .filter((x) => x.s > 0)
       .sort((a, b) => b.s - a.s)
       .slice(0, max);
@@ -290,7 +290,7 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
       ),
       // Collections come up by name only: nothing to show before he types one (the sidebar lists them).
       group("Collections", query && onCollection ? collections.flatMap((c): Row[] => [
-        { value: `collection ${c}`, keywords: [c], label: <><Folder size={16} className="palette-icon" aria-hidden="true" />{c}</>, extra: <span className="sub">collection</span>, run: () => onCollection(c, false) },
+        { value: `collection ${c}`, score: titleScore(c, query), label: <><Folder size={16} className="palette-icon" aria-hidden="true" />{c}</>, extra: <span className="sub">collection</span>, run: () => onCollection(c, false) },
         { value: `Rename collection ${c}`, keywords: [c, "rename"], label: <>Rename collection “{c}”…</>, run: () => onCollection(c, true) },
       ]) : []),
       // Skill pages (D46): stats, skill note, questions and sources.
@@ -298,8 +298,8 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
         ...(skill ? [{ value: "All sources", label: "All sources", run: () => onSkill(null) }] : []),
         ...skills.map((s) => ({
           value: `Go to skill: ${s.name}`,
-          // Scored by its name too, so the skill named what he typed is the top row.
-          keywords: [s.name],
+          // Scored by its name, so the skill named what he typed is the top row of all.
+          score: query ? Math.max(titleScore(s.name, query), titleScore(`Go to skill: ${s.name}`, query)) : undefined,
           label: (
             <>
               <SkillIcon icon={s.icon} color={s.color} dot className="palette-icon" />
@@ -542,9 +542,15 @@ export function linkRows(url: string, feed: FoundFeed | null | undefined, items:
 export const asksQuestion = (q: string) =>
   /\?\s*$/.test(q) || (/^(what|why|how|who|whom|when|where|which|does|do|did|is|are|was|were|can|could|should|would|will|explain)\b/i.test(q) && q.trim().split(/\s+/).length >= 3);
 
+/** A row's score: its label's, or a keyword's. A keyword is what else the row is known by, so it counts as
+ *  a word start in the label and no more: an action that lists "ai" stays below the skill named AI and every
+ *  title with the word AI in it (F-new-palette-ranking). */
+export const rowScore = (label: string, keywords: string[], query: string) =>
+  Math.max(titleScore(label, query), ...keywords.map((k) => Math.min(titleScore(k, query), 1) * 0.9));
+
 /** How well a title matches: every query word must appear in it, and a word that starts a title
  *  word counts more than one inside it (Linear, Raindrop). Letters scattered across a long title
- *  never match, which cmdk's fuzzy score allows. Accents fold ("cafe" finds Café, Raycast), a query
+ *  never match, which cmdk's fuzzy score allows, nor do one or two letters inside a word. Accents fold ("cafe" finds Café, Raycast), a query
  *  of emoji (🔥) matches the titles that hold it, and the title that is the query ranks first. */
 export function titleScore(title: string, query: string): number {
   const t = fold(title);
@@ -559,6 +565,9 @@ export function titleScore(title: string, query: string): number {
     if (i < 0) return 0;
     let start = false;
     for (; i >= 0 && !start; i = t.indexOf(term, i + 1)) start = i === 0 || !/[\p{L}\p{N}]/u.test(t.charAt(i - 1));
+    // One or two Latin letters inside a word are noise ("ai" in Play Rain), as in list search (match.ts);
+    // a script written without spaces (日本語) has no word starts to wait for.
+    if (!start && term.length < 3 && /^[\p{Script=Latin}\p{N}_]+$/u.test(term)) return 0;
     score += start ? 1 : 0.5;
   }
   return score / terms.length + (t.startsWith(terms[0]!) ? 0.5 : 0) + exact;
