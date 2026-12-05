@@ -143,12 +143,17 @@ export function keepUnedited(original: string, base: string, edited: string): st
     };
     const lead = m[0] === 0 ? gap(0) : defs(0);
     let out = lead && m[0] !== 0 ? `${lead}\n\n` : lead;
+    // A block he edited in place (`replaced`) keeps the spacing around it as written: its line endings (CRLF, F-new-note-spacing)
+    // and blank lines; one with a definition in it is the editor's, as before.
+    const at = (i: number) => (m[i]! >= 0 ? m[i]! : replaced(m, i, o.text.length));
+    const plain = (g: number) => !definitions(o.gaps[g]!).length;
     e.text.forEach((t, i) => {
       const cur = m[i]!;
       if (i > 0) {
         const prev = m[i - 1]!;
         // Between blocks the editor writes one blank line (an empty paragraph would add more).
         if (prev >= 0 && cur === prev + 1) out += gap(cur);
+        else if (at(i - 1) >= 0 && at(i) === at(i - 1) + 1 && plain(at(i))) out += gap(at(i));
         else out += `\n\n${[prev >= 0 ? defs(prev + 1) : "", cur >= 0 ? defs(cur) : ""].filter(Boolean).map((d) => `${d}\n\n`).join("")}`;
       }
       const k = cur >= 0 ? cur : replaced(m, i, o.text.length);
@@ -156,7 +161,8 @@ export function keepUnedited(original: string, base: string, edited: string): st
       out += cur >= 0 ? o.text[cur]! : k >= 0 ? keepLines(o.text[k]! + o.gaps[k + 1]!.match(/^[ \t]*/)![0], b.text[k]!, t) : t;
     });
     const last = m[e.text.length - 1]!;
-    if (last === o.text.length - 1) return out + gap(o.text.length);
+    // The note's end as written, a missing last newline too, when its last block is the one he edited.
+    if (last === o.text.length - 1 || (at(e.text.length - 1) === o.text.length - 1 && plain(o.text.length))) return out + gap(o.text.length);
     const tail = [last >= 0 ? defs(last + 1) : "", defs(o.text.length)].filter(Boolean).join("\n");
     return `${out}\n${tail ? `\n${tail}\n` : ""}`;
   };
