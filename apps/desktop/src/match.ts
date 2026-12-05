@@ -136,9 +136,11 @@ export function nameRank(name: string, query: string): number {
   if (words.length === terms.length && terms.every((w, i) => words[i] === w)) return RANK.EQUAL;
   const last = terms.length - 1;
   if (words.length >= terms.length && terms.every((w, i) => (i < last ? words[i] === w : words[i]!.startsWith(w)))) return RANK.STARTS_WITH;
+  // A word starts after any letter or digit too, "uring" in "io_uring", as in `rankScore`.
+  const parts = t.match(/[\p{L}\p{N}]+[#+]*/gu) ?? [];
   let rank: number = RANK.WORD_STARTS_WITH;
   for (const term of terms) {
-    if (words.some((w) => w.startsWith(term))) continue;
+    if (words.some((w) => w.startsWith(term)) || parts.some((w) => w.startsWith(term))) continue;
     if ((term.length >= 3 || UNSPACED.test(term)) && t.includes(term)) rank = RANK.CONTAINS;
     else {
       rank = RANK.NONE;

@@ -160,3 +160,15 @@ test("a source found by its author, skill or a typo ranks below every name match
   expect(sourceRank("The Revolution", ["The Revolution"], "revoluton")).toBeGreaterThan(0);
   expect(sourceRank("Rain gardens", ["Rain gardens"], "ai")).toBe(0);
 });
+
+test("a source filed under AI is found by “ai” even when its title has the letters inside a word (code review)", () => {
+  const filed = sourceRank("Training large models", ["Training large models", undefined, "AI"], "ai");
+  expect(filed).toBeGreaterThan(0);
+  expect(filed).toBeLessThan(RANK.ACRONYM);
+  expect(sourceRank("Training large models", ["Training large models", "Jo Smith"], "ai urban")).toBe(0);
+});
+
+test("a word starts after an underscore, as in the lists' search: “ur” finds io_uring (code review)", () => {
+  expect(nameRank("io_uring explained", "ur")).toBe(RANK.WORD_STARTS_WITH);
+  expect(sourceRank("io_uring explained", ["io_uring explained"], "ur")).toBe(RANK.WORD_STARTS_WITH);
+});

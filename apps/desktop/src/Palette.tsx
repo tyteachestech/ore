@@ -481,7 +481,8 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
         <Command.List ref={more}>
           {(!page || page.kind === "source") && <Command.Empty>{loading ? "Loading sources…" : searching ? "Searching…" : "No matches"}</Command.Empty>}
           {groups.map((g, i) => (
-            <Command.Group key={`${g.heading} ${i}`} heading={g.heading || undefined}>
+            // Its heading and which showing of it this is, so a group keeps its items while groups move.
+            <Command.Group key={`${g.heading} ${groups.slice(0, i).filter((h) => h.heading === g.heading).length}`} heading={g.heading || undefined}>
               {g.rows.map((r) => {
                 const i = numbers ? quick.indexOf(r) : -1;
                 return (
@@ -581,13 +582,15 @@ export function rowScore(name: string, aliases: string[] | undefined, query: str
 }
 
 /** A source's score: its title's rank, else, below every rank a name can have, a match in its other fields
- *  (author, site, skill, type) or a typo in its title (`rankScore`, 0.1 to 0.4). A word found only inside
- *  a title word that `nameRank` refused ("ai" in "Rain", rankScore's 0.5 and up) stays out. */
+ *  (author, site, skill, type) or a typo in its title (`rankScore`, 0.1 to 0.4). What `rankScore` finds in
+ *  the title that `nameRank` refused, two letters inside a word ("ai" in "Training"), doesn't count: the
+ *  other fields are asked again without the title, so a source filed under AI is still found. */
 export function sourceRank(title: string, fields: (string | undefined)[], query: string): number {
   const own = nameRank(title, query);
   if (own) return own;
-  const other = rankScore(fields, query);
-  return other > 0 && other < 0.5 ? 1 + other : 0;
+  let other = rankScore(fields, query);
+  if (other >= 0.5) other = rankScore(["", ...fields.slice(1)], query);
+  return other > 0 ? 1 + Math.min(other, 0.4) : 0;
 }
 
 /** One line of a search snippet: FTS5 brackets the matched words; a bracket around anything else is the
