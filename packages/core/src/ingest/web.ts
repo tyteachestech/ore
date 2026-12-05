@@ -100,6 +100,16 @@ function videoLinks(document: Document, url: string) {
   }
 }
 
+/** A footnote mark the extractor left as the page's markup, a link to nothing in the doc (F1231): a
+ *  second mark of a note whose id sits on a paragraph inside its list item (Nature's references, in a table), or a mark
+ *  whose note the page never sent (a LessWrong post). It becomes the note's own mark when the doc has a note of that
+ *  number (the extractor keeps the page's numbers), else the raised number as the page showed it. */
+// Code (a page teaching footnote markup) is text to show: fences and code spans are matched first and kept.
+const strayMarks = (md: string) =>
+  md.replace(/(?:^|\n)(`{3,}|~{3,})[^\n]*\n[\s\S]*?\n\1[^\S\n]*(?=\n|$)|`[^`\n]+`|<sup\b[^>]*>\s*(?:<span\b[^>]*>\s*)?<a\s[^>]*href="#[^"]*"[^>]*>\s*(\[?)(\d{1,4})(\]?)\s*<\/a>\s*(?:<\/span>\s*)?<\/sup>/g,
+    (all: string, _fence: string | undefined, open: string | undefined, n: string | undefined, close: string | undefined) =>
+      n === undefined ? all : new RegExp(`^\\[\\^${n}\\]:`, "m").test(md) ? `[^${n}]` : `<sup>${open}${n}${close}</sup>`);
+
 /** Footnotes in a list Defuddle doesn't know (Wait But Why's second, "footnotes2" list): marked the
  *  way it reads them, so they become Markdown footnotes and their markers jump to them. A list is
  *  footnotes when text outside it links to its items and its items link back to those markers. */
@@ -714,7 +724,7 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     document.head?.insertAdjacentHTML("afterbegin", '<meta property="og:image" content="https://ore.invalid/none">');
     Object.defineProperty(document, "defaultView", { value: null });
     const r = await quiet(() => Defuddle(document as unknown as Document, url, { markdown: true }));
-    const markdown = chartLinks(inlineMath(htmlTables(r.content.trim())));
+    const markdown = strayMarks(chartLinks(inlineMath(htmlTables(r.content.trim()))));
     if (markdown.length > min) {
       // Only the charts the article kept (one in a sidebar is gone with it).
       const assets = charts.filter((a) => markdown.includes(`assets/${a.name}`));

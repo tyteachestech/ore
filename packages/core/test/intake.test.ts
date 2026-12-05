@@ -518,6 +518,22 @@ describe("import coverage: web pages", () => {
     expect(b).toContain("both of them stop.");
   });
 
+  test("a footnote mark left as page markup jumps to its note, or is plain text when the page sent no note", async () => {
+    // Written for Ore in the markup two pages in the corpus's feed set wrote (F1231, 2026-12-05): Nature
+    // marked a reference inside a table cell, which stayed `<sup><a href="#ref-CR1">`, a link to nothing in the doc; a
+    // LessWrong post marked a note its page never sent (`<sup><span><a href="#fn…">[1]</a></span></sup>`).
+    // stray-footnote-marks.html. A mark in code (a page teaching the markup) stays as written.
+    const page = web("stray-footnote-marks.html");
+    const b = (await htmlToDoc(page, "https://example.org/notes")).markdown;
+    expect(b.replace(/```[\s\S]*?```|`[^`\n]+`/g, "")).not.toContain('<a href="#');
+    expect(b).toMatch(/\[\^1\]: Perelman/);
+    expect(b).toContain("True (Perelman, 2003[^1])");
+    expect(b).toContain("seven answers<sup>[3]</sup> and more");
+    expect(b).toContain("more on its link[^2].");
+    expect(b).toContain('<sup><a href="#fn1">1</a></sup>\n```');
+    expect(b).toContain('`<sup><a href="#fn2">2</a></sup>`');
+  });
+
   test("a section's heading in a header of its own, and a worked problem boxed as a modal, are kept", async () => {
     // section-headers.html: written for Ore in the markup Brilliant's wiki writes (Bayes' Theorem, deep import pass
     // 2026-11-27): every <h2> sat in a <header>, which the extractor drops as the site's, and each worked problem in a

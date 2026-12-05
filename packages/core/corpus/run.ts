@@ -6,6 +6,8 @@
 //   bun run corpus ~/Calibre\ Library    every file under these folders (his own: results stay in .corpus/)
 //   bun run corpus <list.json>           a list of files or links, shaped like open.json
 //   bun run corpus packages/core/corpus/web.json   web pages, from copies saved on one day (web/, .corpus/web/)
+//   bun run corpus packages/core/corpus/media.json feeds, videos and podcast episodes, from tapes of what the network
+//                                        answered on one day (media/, .corpus/media/; tape.ts); --record saves missing tapes live
 //   --accept                             save this run as the one to compare against
 //   --jobs 2  --only epub,pdf  --per 40  --timeout 600  --out <dir>
 //
@@ -15,7 +17,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, extname, join, resolve } from "node:path";
-import { gunzipSync } from "node:zlib";
+import { gunzipSync, gzipSync } from "node:zlib";
 import { audit, changes, coverage, fingerprint, type Fingerprint, type Flag } from "./audit.ts";
 import { readOriginal } from "./original.ts";
 
@@ -33,6 +35,8 @@ interface Entry {
   url?: string;
   /** A saved page not openly licensed: its copy is in `<out>/web/`, never in the repo, and so is its accepted run. */
   private?: boolean;
+  /** A feed, video or episode link replayed from a tape (media.json, tape.ts): `add` names the gzipped tape and `url` the link. */
+  tape?: string;
 }
 
 interface Result {
@@ -55,7 +59,8 @@ const EXTS = new Set(["epub", "pdf", "docx", "pptx", "xlsx", "csv", "tsv", "ipyn
 
 // ── One import, in its own process so a crash or a hang ends only it ─────────────────────────────
 if (process.argv[2] === "--one") {
-  const [, , , add, docOut, url] = process.argv;
+  const [, , , add, docOut, url, kind] = process.argv;
+  if (kind) await media(add, docOut, url!, kind);
   const { initLibrary } = await import("../src/init.ts");
   const { addSource, addTab } = await import("../src/ingest/index.ts");
   const root = mkdtempSync(join(tmpdir(), "ore-corpus-"));
@@ -79,6 +84,85 @@ if (process.argv[2] === "--one") {
   process.exit(0);
 }
 
+/** One link from media.json, replayed from its tape (or, with --record and no tape yet, imported live and taped):
+ *  a feed's posts as a list, then its newest post opened as Ore opens one; a video as added; an episode by its
+ *  audio, title, show and date (its sound is a stub, tape.ts). */
+async function media(tapePath: string, docOut: string, link: string, kind: string): Promise<never> {
+  const { initLibrary } = await import("../src/init.ts");
+  const { addSource } = await import("../src/ingest/index.ts");
+  const { record, replay, keptInfo, standInYtDlp } = await import("./tape.ts");
+  const root = mkdtempSync(join(tmpdir(), "ore-corpus-"));
+  const t0 = Date.now();
+  const live = !existsSync(tapePath);
+  let taping: ReturnType<typeof record> | undefined;
+  let ytdlp = "";
+  try {
+    if (live) {
+      if (!process.env.ORE_CORPUS_RECORD) throw new Error(`no tape at ${tapePath}: run with --record to save one, or copy it there from the project's files`);
+      const got = kind === "video" ? Bun.spawnSync(["yt-dlp", "-J", "--skip-download", "--no-warnings", "--no-playlist", link]) : null;
+      if (got && got.exitCode !== 0) throw new Error(`yt-dlp: ${got.stderr.toString().trim().split("\n").pop()?.slice(0, 200)}`);
+      if (got) standInYtDlp((ytdlp = keptInfo(got.stdout.toString())));
+      taping = record(link);
+      (await import("../src/ingest/audio.ts")).setTranscriber(async () => "WEBVTT\n\n00:00.000 --> 00:05.000\nThe episode's sound is not kept in the corpus.\n");
+    } else await replay(JSON.parse(gunzipSync(readFileSync(tapePath)).toString()));
+    await initLibrary(root);
+    let meta: Record<string, unknown>, body: string, dir: string;
+    const extra: Flag[] = [];
+    if (kind === "feed") {
+      const { findFeed, readFeed } = await import("../src/feeds.ts");
+      const feed = await readFeed((await findFeed(link)).url);
+      extra.push(...feedFlags(feed.posts));
+      body = feed.posts.map((p) => `## ${p.title}\n\n${[p.published ?? "no date", p.author, p.url].filter(Boolean).join(" · ")}\n`).join("\n");
+      meta = { type: "feed", title: feed.title, ...(feed.site ? { author: feed.site } : {}), ...(feed.posts[0]?.published ? { published: feed.posts[0].published } : {}) };
+      dir = root;
+      // A video post needs yt-dlp, which a feed's tape doesn't hold: the videos are media.json's own entries.
+      const { isYoutubeUrl } = await import("../src/ingest/youtube.ts");
+      const newest = feed.posts.find((p) => !p.url.startsWith(feed.url) && !isYoutubeUrl(p.url));
+      if (newest) {
+        try {
+          const post = await addSource({ root }, newest.url, { preview: true, published: newest.published });
+          extra.push(...audit(post.meta as unknown as Record<string, unknown>, post.body, post.dir).map((f) => ({ ...f, detail: `newest post: ${f.detail}` })));
+        } catch (e) {
+          extra.push({ rule: "post-refused", detail: `newest post ${newest.url}: ${(e as Error).message.slice(0, 200)}` });
+        }
+      }
+    } else {
+      const item = await addSource({ root }, link);
+      ({ body, dir } = { body: item.body, dir: item.dir });
+      meta = item.meta as unknown as Record<string, unknown>;
+    }
+    writeFileSync(docOut, body);
+    // A feed's list is Ore's own, one heading per post: only what its posts get wrong is flagged.
+    console.log(JSON.stringify({ ms: Date.now() - t0, fp: fingerprint(meta, body), flags: [...(kind === "feed" ? [] : audit(meta, body, dir)), ...extra] }));
+  } catch (e) {
+    console.log(JSON.stringify({ ms: Date.now() - t0, error: (e as Error).message.split("\n")[0].slice(0, 300) }));
+  } finally {
+    // A refusal is taped too: a run replays it, and a link that starts to come in shows as a change.
+    if (taping) {
+      taping.restore();
+      mkdirSync(dirname(tapePath), { recursive: true });
+      writeFileSync(tapePath, gzipSync(JSON.stringify({ ...taping.tape(), ...(ytdlp ? { ytdlp } : {}) })));
+    }
+    rmSync(root, { recursive: true, force: true });
+  }
+  process.exit(0);
+}
+
+/** What a feed's posts get wrong, as Ore reads them. */
+function feedFlags(posts: { url: string; title: string; published?: string }[]): Flag[] {
+  const out: Flag[] = [];
+  const say = (rule: string, list: string[]) => list.length && out.push({ rule, detail: `${list.length} of ${posts.length}: ${list.slice(0, 3).join(" | ")}` });
+  if (!posts.length) out.push({ rule: "feed-empty", detail: "no posts" });
+  say("post-untitled", posts.filter((p) => !p.title.trim()).map((p) => p.url));
+  say("post-title-markup", posts.filter((p) => /<\/?[a-z][^>]*>|&(?:#\d+|#x[\da-f]+|[a-z]+);|\]\]>/i.test(p.title)).map((p) => p.title));
+  say("post-undated", posts.filter((p) => !p.published).map((p) => p.title));
+  say("post-bad-date", posts.filter((p) => p.published && (Number.isNaN(Date.parse(p.published)) || Date.parse(p.published) > Date.now() + 2 * 864e5 || Date.parse(p.published) < Date.parse("1995-01-01"))).map((p) => `${p.title}: ${p.published}`));
+  say("post-bad-link", posts.filter((p) => !/^https?:\/\/[^/]+/.test(p.url)).map((p) => p.url));
+  const seen = new Set<string>();
+  say("post-twice", posts.filter((p) => (seen.has(p.url) ? true : (seen.add(p.url), false))).map((p) => p.url));
+  return out;
+}
+
 // ── The run ───────────────────────────────────────────────────────────────────────────────────────
 const args = process.argv.slice(2);
 const opt = (name: string) => {
@@ -95,12 +179,15 @@ const perArg = opt("per");
 const per = perArg ? Number(perArg) : Infinity;
 const only = opt("only")?.split(",");
 const outArg = opt("out");
+// Imports a link from media.json live and saves its tape, where it has none yet.
+const recordTapes = flagArg("record");
 const inputs = args.length ? args : [join(HERE, "open.json")];
 const open = inputs.length === 1 && resolve(inputs[0]) === join(HERE, "open.json");
-const web = inputs.length === 1 && resolve(inputs[0]) === join(HERE, "web.json");
+const web = inputs.length === 1 && [join(HERE, "web.json"), join(HERE, "media.json")].includes(resolve(inputs[0]));
+const mediaRun = inputs.length === 1 && resolve(inputs[0]) === join(HERE, "media.json");
 const out = resolve(outArg ?? process.env.ORE_CORPUS ?? join(REPO, ".corpus"));
 // The open corpus's accepted run is kept in the repo, so a PR shows what it changed; anything else stays in .corpus/.
-const baseDir = open ? join(HERE, "open-baseline") : web ? join(HERE, "web-baseline") : join(out, "baseline");
+const baseDir = open ? join(HERE, "open-baseline") : mediaRun ? join(HERE, "media-baseline") : web ? join(HERE, "web-baseline") : join(out, "baseline");
 // A private saved page's accepted run holds its first and last words: it stays in .corpus/ with its copy.
 const privateBase = join(out, "baseline");
 for (const d of [out, join(out, "docs"), join(out, "results"), join(out, "cache"), baseDir, privateBase]) mkdirSync(d, { recursive: true });
@@ -124,7 +211,8 @@ let entries: Entry[] = [];
 for (const input of inputs) {
   const p = resolve(input.replace(/^~(?=\/)/, process.env.HOME ?? "~"));
   if (p.endsWith(".json") && existsSync(p))
-    entries.push(...(JSON.parse(readFileSync(p, "utf8")).entries as Entry[]).map((e) => (e.url ? { ...e, add: join(e.private ? join(out, "web") : join(dirname(p), "web"), e.add) } : e)));
+    entries.push(...(JSON.parse(readFileSync(p, "utf8")).entries as Entry[]).map((e) =>
+      e.tape ? { ...e, add: join(e.private ? join(out, "media") : join(dirname(p), "media"), e.tape) } : e.url ? { ...e, add: join(e.private ? join(out, "web") : join(dirname(p), "web"), e.add) } : e));
   else if (existsSync(p) && statSync(p).isDirectory()) {
     const found: string[] = [];
     walk(p, found);
@@ -136,6 +224,8 @@ if (only) entries = entries.filter((e) => only.includes(extOf(e)));
 
 // A file with a hash is fetched once into the cache and imported from there; its key is its hash.
 async function local(e: Entry): Promise<{ add: string; key: string }> {
+  // A tape is keyed by its link, so a tape saved again later compares with the run before it.
+  if (e.tape) return { add: e.add, key: sha(e.url!).slice(0, 16) };
   if (e.url) {
     if (!existsSync(e.add)) throw new Error(`no saved copy at ${e.add}${e.private ? " (a private page: copy it there from the project's files)" : ""}`);
     if (e.sha256 && sha(readFileSync(e.add)) !== e.sha256) throw new Error(`${e.add} is not the copy saved for ${e.url}`);
@@ -167,8 +257,8 @@ for (const list of byKind.values()) {
   for (let i = 0; i < list.length && picked.length < entries.length; i += step) picked.push(list[Math.floor(i)]);
 }
 
-function one(add: string, key: string, url?: string): Promise<Omit<Result, "key" | "add">> {
-  const proc = Bun.spawn(["bun", import.meta.path, "--one", add, join(out, "docs", `${key}.md`), ...(url ? [url] : [])], { stdout: "pipe", stderr: "pipe" });
+function one(add: string, key: string, url?: string, kind?: string): Promise<Omit<Result, "key" | "add">> {
+  const proc = Bun.spawn(["bun", import.meta.path, "--one", add, join(out, "docs", `${key}.md`), ...(url ? [url] : []), ...(kind ? [kind] : [])], { stdout: "pipe", stderr: "pipe", env: { ...process.env, ...(recordTapes ? { ORE_CORPUS_RECORD: "1" } : {}) } });
   const timer = setTimeout(() => proc.kill(), timeout);
   // Read at once, beside stdout: a child that fills the stderr pipe would block until the timeout.
   const errText = new Response(proc.stderr).text();
@@ -207,7 +297,7 @@ async function worker() {
       results.push(JSON.parse(readFileSync(saved, "utf8")));
       continue;
     }
-    const r = { key, add: e.url ?? e.add, ...(e.note ? { note: e.note } : {}), ...(e.private ? { private: true } : {}), ...(await one(add, key, e.url)) };
+    const r = { key, add: e.url ?? e.add, ...(e.note ? { note: e.note } : {}), ...(e.private ? { private: true } : {}), ...(await one(add, key, e.url, e.tape ? e.kind : undefined)) };
     results.push(r);
     writeFileSync(join(out, "results", `${key}.json`), JSON.stringify(r, null, 1));
     done++;
