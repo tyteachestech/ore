@@ -22,6 +22,9 @@ Proposals Tyler picked from, with the reasoning, by area. `../DECISIONS.md` is t
 **Skills**
 - [`skill-goals-and-parts.md`](skill-goals-and-parts.md) — a goal per skill; parts deferred (D102)
 
+**Sync and Ore Cloud**
+- [`ore-sync.md`](ore-sync.md) — Ore's own sync between the Mac and the iPhone on Cloudflare, encrypted on the device, with versions (D-new-cloudflare; proposed)
+
 **Style**
 - [`brand.md`](brand.md) — the brand guidelines on one page: feel, voice, eight rules, dots, colour, type, motion, the mole, the mark (D263)
 - [`signature-style.md`](signature-style.md) — the look being re-picked: brief, picks so far, what it amends (D129)

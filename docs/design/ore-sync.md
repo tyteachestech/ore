@@ -1,0 +1,117 @@
+# Ore Sync
+
+Spec for Ore's own sync between the Mac and the iPhone, on Ore Cloud (D-new-cloudflare). Written 2026-12-05 after Tyler asked to move sync off iCloud Drive. Plain overview, with the options it was weighed against: the Ore Cloud overview artifact, sections "Sync, plainly" and "Where it runs, ranked".
+
+## Problem
+
+Since D222 the library lives in Ore's iCloud Drive folder, and iCloud Drive moves its files. iCloud Drive is a general file mover, and Ore has met its quirks:
+- A file the phone hasn't downloaded yet (iCloud evicts files and fetches them late; F652 was the worst).
+- A "name 2" copy when both devices change one file, which Ore has to find and fold back.
+- A file read while only half of it has arrived.
+- No say in when it runs: the phone can't ask iCloud to sync now, nor learn that it finished.
+
+Ore can't fix these from outside, because iCloud does the moving.
+
+## Solution
+
+A mover built for Ore. Each device keeps the whole library as files, as now, outside iCloud Drive. When a file changes, Ore encrypts it with a key only his devices hold and sends it to Ore Sync. Ore Sync records it in the library's change log, keeps the old version, and tells the other device. The other device pulls what changed, decrypts it and writes it through core. Ore Sync can't read a file, a name or a path.
+
+It fixes all four quirks above: Ore holds every file it needs, sees both edits when two devices change one file and decides itself, writes a file only once all of it has arrived, and knows when it is in step. It also adds a version history to go back to.
+
+It can't fix two things:
+- The same note edited on both devices while both are offline still needs a choice (see Conflicts).
+- The iPhone runs Ore Sync only while Ore is open, or for the few seconds iOS gives an app that a push wakes.
+
+iCloud Drive stays the free way to sync (D355). Ore Sync is part of Pro, with billing off while Tyler is the only user.
+
+## How it works
+
+### What syncs
+- Every file in the library except `.index/`, `.ore/` and `.git/`, which stay per device as they are under iCloud (D78.6).
+- Per-device logs never clash, since each device writes its own (D78.4), so most writes never meet.
+- Text files (doc.md, notes, `.yaml`, `.json`, logs) always download.
+- An original or a picture over 5 MB (a PDF, an audiobook, a video) downloads when it is opened, with its progress shown, and stays. This is the one "not here yet" state, and Ore owns it: it says what is missing and fetches it, never reads a half file. Revisit with his library's real sizes: it is 22 MB today, so everything may simply download.
+
+### The server (Cloudflare)
+- **One Durable Object per library** keeps the change log in its own SQLite: one row per file (an opaque file id, version number, blob id, size, the device that wrote it, deleted or not, time), and a sequence number that grows by one with each accepted write. Because one object takes a library's writes one at a time, two devices can never both win the same version.
+- **R2** keeps the encrypted bytes of every version, by blob id. Old versions are kept 30 days (Obsidian Sync Standard keeps one month), then deleted. Revisit if he wants a year (Obsidian's Plus).
+- **The Worker** checks the session from Sign in with Apple (#551) and hands each request to that library's object.
+- A device asks for the changes since the last sequence it saw, and gets only those, so opening the app costs one small request when nothing changed.
+
+### A write
+1. A device sends: the file id, the version it edited (its base), and the new encrypted bytes.
+2. If the base is the current version, the object accepts it, adds a version and tells every connected device.
+3. If not, another device wrote first. The object refuses and returns the current version, and the device merges (Conflicts) and sends again.
+
+### Encryption
+- One random 256-bit library key, made on the first device that turns Ore Sync on.
+- It reaches the other device through iCloud Keychain, which syncs between his Apple devices with no typing.
+- A recovery code is shown once, to keep on paper or in a password manager. Without the code and without a device, the library can't be decrypted by anyone, Ore included.
+- Each file is encrypted with AES-256-GCM through WebCrypto (in WebKit on both devices and in Bun), with no new dependency.
+- The file id is an HMAC of its path under the library key, so the server never sees names. A rename is a delete and an add.
+
+### Conflicts
+Ore merges on the device, where the words can be read, from three versions: the base both devices started from (kept locally), and the two edits.
+- Edits to different lines of a text file merge on their own, line by line, as git merges.
+- Edits to the same lines: the later edit keeps the file, and the other is kept as a version. A notice says the note was changed on both devices, with Compare to see the other and take it back. Nothing is ever lost.
+- A `.json` or `.yaml` file Ore writes (settings, a source's metadata) merges key by key, and the later write wins a key both changed.
+- Delete against edit: the edit wins, and the file comes back.
+
+Open: whether Compare is a new screen or the version list (below) is enough. Decide with the first real conflict.
+
+### Keeping in step
+- An open app holds a WebSocket to its library's object, so a change shows on the other device within a second. The object sleeps between messages (Cloudflare's WebSocket hibernation), so idle costs nothing.
+- When the phone is closed, the object asks Apple to wake it with a silent push, and the phone pulls in the background. iOS limits how often it allows this, so a closed phone may catch up only when opened. This needs an Apple push key (a sign-up step for Tyler).
+- The Mac syncs while Ore is running, including its menu bar presence (the quick quiz, D76). The Mac watches the library folder, so what the `ore` CLI and agents write directly is sent too (D6).
+
+### The seam in Ore's code
+- **Phone:** the in-memory library in `apps/desktop/src/phone/fs.ts` already loads every text file at launch and sends each write back to the iCloud folder (`mountDisk`). Ore Sync takes the place of the iCloud folder there, with the library in the app's own container. Everything above that layer is unchanged.
+- **Mac:** a sync loop beside the app, using core's writes, so a pulled file goes through the same path as any other write (CLAUDE.md: only core writes the library).
+- **Protocol:** the merge, the encryption, the client's change log and the retry rules live in `packages/core`, as plain TypeScript the tests run headless. The Durable Object is a thin shell over the same code.
+
+### Turning it on, and back
+Settings › Sync has one choice: iCloud or Ore Sync.
+
+Choosing Ore Sync:
+1. The Mac moves the library out of iCloud Drive to a plain `~/Ore` (today's link becomes the folder) and uploads it.
+2. The phone moves its copy into its own container and pulls what differs.
+3. The iCloud copy is left in place, untouched, as a backup until he deletes it.
+
+Choosing iCloud again reverses this, so the step can always be undone.
+
+## Cost
+
+Inside the $5 Workers plan, for him:
+- **Requests:** 1 million a month included; a day of use is hundreds.
+- **Storage:** SQLite storage of 5 GB and R2's free 10 GB are included; his library is 22 MB.
+- **WebSockets:** billed per 20 messages while hibernated.
+
+A second user adds cents. Revisit the price of Pro if one library passes 10 GB.
+
+## Order of work
+Each slice is test-first (`/tdd`), and logins, keys and outside input also run `/security-and-hardening`.
+
+1. Server online on Cloudflare (#550), then Sign in with Apple in Settings (#551).
+2. Core protocol, headless: the change log client, the three-way merge, encryption, and a fast-check test of two devices editing, going offline and coming back in orders nobody wrote down (as `review-session.test.ts` does).
+3. The library's Durable Object and R2 behind the Worker, tested in Cloudflare's own runtime (workerd, through Miniflare; to confirm it runs under `bun test`, else a small Node step in CI).
+4. The Mac's sync loop and folder watch.
+5. The phone's fs layer on Ore Sync, then the silent push.
+6. Settings › Sync, the move out of iCloud and back, and the version list with Compare.
+7. Security audit of the whole (#556), before anyone but Tyler turns it on.
+
+Proposed, his to change: this comes right after sign-in, ahead of the phone sending imports to the server (#552). His pain today is sync, and the Mac still does phone imports.
+
+## Testing
+- **Core:** two and three simulated devices with a stand-in server. Offline edits, the same line on both, a delete against an edit, a rename, a write cut off midway, a key reset from the recovery code. The fast-check orders run as the review session's do.
+- **Server:** the Durable Object refuses a stale base, hands out sequences in order under concurrent writes, never sees a plain name, and refuses a request with no session or another person's library.
+- **End to end:** a journey with two phone-sized pages on one stand-in server, an edit on each, and both agreeing after.
+- **Mac only:** the folder watch and the move out of iCloud, checked on his Mac with a scratch library (never `~/Ore`).
+
+## Out of scope
+- Sharing a library with another person.
+- Windows, Android or a web client (the design allows them later).
+- Two people typing in one note at once (CRDTs such as Automerge or Yjs). Revisit only if sharing comes.
+- Selective sync of parts of a library.
+
+## Licences
+workerd is Apache-2.0 and Miniflare is MIT, both fine under D120. The phone bundles only permissive code: WebCrypto is built in.
