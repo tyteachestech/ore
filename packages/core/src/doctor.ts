@@ -84,7 +84,7 @@ export async function doctor(lib: Library, opts: { fix?: boolean } = {}): Promis
             fixed.push(`${rel(dir)}: restored doc.md from an interrupted reimport`);
           } else add("warn", dir, "an interrupted reimport left doc.md missing; run ore doctor --fix to restore its saved copy");
         } else if (existsSync(join(dir, ".doc.md.icloud")))
-          // Evicted, not lost: deleting the folder would take his highlights and notes with it (F-new-evicted-doc).
+          // Evicted, not lost: deleting the folder would take his highlights and notes with it (F1232).
           add("warn", dir, "iCloud hasn't downloaded this source's doc.md yet, so it isn't listed: open the folder in Finder, or wait, and it comes back");
         else add("warn", dir, "an add that stopped before it finished (no doc.md), so it is not in the library; delete this folder, then add the source again");
       }
@@ -270,7 +270,7 @@ export async function doctor(lib: Library, opts: { fix?: boolean } = {}): Promis
 }
 
 /** The copies iCloud makes when two devices wrote one file ("notes 2.md" beside "notes.md") of a file Ore reads one copy
- *  of, each with the file it copies, where the two differ (F-new-synced-copies): a phone's lines in a note's copy were
+ *  of, each with the file it copies, where the two differ (F1233): a phone's lines in a note's copy were
  *  never seen. Logs (`.jsonl`) are read with their copies, a source folder's copy is its own check above, and a topic's
  *  copy shows as a topic of its own. */
 function syncedCopies(lib: Library): [string, string][] {

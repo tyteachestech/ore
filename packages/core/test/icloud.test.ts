@@ -25,7 +25,7 @@ const evict = (f: string) => renameSync(f, join(dirname(f), `.${basename(f)}.icl
 const messages = async (lib: { root: string }) => (await doctor(lib)).issues.map((i) => `${i.path}: ${i.message}`);
 
 describe("iCloud: a file not downloaded yet", () => {
-  test("a source whose doc.md iCloud hasn't downloaded is waiting, never an add to delete (F-new-evicted-doc)", async () => {
+  test("a source whose doc.md iCloud hasn't downloaded is waiting, never an add to delete (F1232)", async () => {
     const { lib, item } = await library();
     evict(join(item.dir, "doc.md"));
     const said = (await messages(lib)).join("\n");
@@ -35,7 +35,7 @@ describe("iCloud: a file not downloaded yet", () => {
 });
 
 describe("iCloud: a copy made when two devices wrote one file", () => {
-  test("a synced copy of a source's note holding lines the note doesn't is named by doctor, so the phone's lines aren't lost (F-new-synced-copies)", async () => {
+  test("a synced copy of a source's note holding lines the note doesn't is named by doctor, so the phone's lines aren't lost (F1233)", async () => {
     const { lib, item } = await library();
     await setNotes(lib, item.meta.id, "my note line\n");
     writeFileSync(join(item.dir, "notes 2.md"), "my note line\nthe line the phone wrote\n");
@@ -44,7 +44,7 @@ describe("iCloud: a copy made when two devices wrote one file", () => {
     expect(said).toContain("notes 2.md: a synced copy of notes.md");
   });
 
-  test("a synced copy of skills.yaml, a card or a doc.md that differs is named; one the same as its file is not (F-new-synced-copies)", async () => {
+  test("a synced copy of skills.yaml, a card or a doc.md that differs is named; one the same as its file is not (F1233)", async () => {
     const { lib, item, card } = await library();
     const cardFile = join(paths.cards(lib), `${card.meta.id}.md`);
     writeFileSync(join(lib.root, "skills 2.yaml"), readFileSync(paths.skills(lib), "utf8") + "# the phone's edit\n");

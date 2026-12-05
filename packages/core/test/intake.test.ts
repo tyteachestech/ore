@@ -519,7 +519,7 @@ describe("import coverage: web pages", () => {
   });
 
   test("a footnote mark left as page markup jumps to its note, or is plain text when the page sent no note", async () => {
-    // Written for Ore in the markup two pages in the corpus's feed set wrote (F-new-stray-footnote-marks, 2026-12-05): Nature
+    // Written for Ore in the markup two pages in the corpus's feed set wrote (F1231, 2026-12-05): Nature
     // marked a reference inside a table cell, which stayed `<sup><a href="#ref-CR1">`, a link to nothing in the doc; a
     // LessWrong post marked a note its page never sent (`<sup><span><a href="#fn…">[1]</a></span></sup>`).
     // stray-footnote-marks.html. A mark in code (a page teaching the markup) stays as written.

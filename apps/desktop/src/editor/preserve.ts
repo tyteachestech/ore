@@ -146,7 +146,7 @@ export function keepUnedited(original: string, base: string, edited: string): st
     };
     const lead = m[0] === 0 ? gap(0) : defs(0);
     let out = lead && m[0] !== 0 ? `${lead}\n\n` : lead;
-    // A block he edited in place (`replaced`) keeps the spacing around it as written: its line endings (CRLF, F-new-note-spacing)
+    // A block he edited in place (`replaced`) keeps the spacing around it as written: its line endings (CRLF, F1234)
     // and blank lines; one with a definition in it is the editor's, as before.
     const at = (i: number) => (m[i]! >= 0 ? m[i]! : replaced(m, i, o.text.length));
     const plain = (g: number) => !definitions(o.gaps[g]!).length;

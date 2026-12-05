@@ -100,7 +100,7 @@ function videoLinks(document: Document, url: string) {
   }
 }
 
-/** A footnote mark the extractor left as the page's markup, a link to nothing in the doc (F-new-stray-footnote-marks): a
+/** A footnote mark the extractor left as the page's markup, a link to nothing in the doc (F1231): a
  *  second mark of a note whose id sits on a paragraph inside its list item (Nature's references, in a table), or a mark
  *  whose note the page never sent (a LessWrong post). It becomes the note's own mark when the doc has a note of that
  *  number (the extractor keeps the page's numbers), else the raised number as the page showed it. */
