@@ -2090,7 +2090,9 @@ describe("import coverage: from the browser tab", () => {
     const long = `I think I need to start even earlier than this because, in my head, if one person hits another then ${"the one who was hit is paid by the other. ".repeat(3)}`.trim();
     const page = `<span>Insurance basics</span><div data-testid="transcript-list"><div data-testid="user-message"><p>${long}</p><p>Is that right?</p></div><time datetime="2026-11-16T10:00:00.000Z">4 days ago</time><div data-testid="assistant-message"><h3 data-find-omitted="">Claude responded: Not quite.</h3><div data-cds="Prose"><p>Not quite.</p></div></div></div>`;
     const chat = chatMarkdown(page)!;
-    expect(chat).toMatchObject({ title: "Insurance basics", published: "2026-11-16" });
+    // The day where he is (a chat begun in his evening is that day's): 2026-11-16 here in UTC, the 17th east of +14 h.
+    const day = new Date("2026-11-16T10:00:00.000Z");
+    expect(chat).toMatchObject({ title: "Insurance basics", published: `2026-11-${String(day.getDate()).padStart(2, "0")}` });
     const [heading, quoted, reply] = chat.markdown.trim().split("\n\n");
     expect(heading).toBe("## I think I need to start even earlier than this because, in my head, if one person hits another then the one who was hit…");
     expect(quoted).toBe(`> ${long}\n>\n> Is that right?`);

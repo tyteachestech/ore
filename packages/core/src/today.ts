@@ -286,7 +286,9 @@ export function skillGrowth(lib: Library, skill: string, now = new Date(), weeks
     const ids = new Set(cards.filter((c) => c.state !== "retired" && c.skills.includes(skill)).map((c) => c.id));
     const reviews = mergedReviews(cards, readReviews(lib).filter((r) => ids.has(r.card)), loadParams(lib));
     return Array.from({ length: weeks }, (_, i) => {
-      const end = new Date(now.getTime() - (weeks - 1 - i) * 7 * 864e5);
+      // Back by calendar weeks, not 7 × 864e5 ms: a week holding a clock change is an hour short or long (F-new-growth-dst).
+      const end = new Date(now);
+      end.setDate(end.getDate() - (weeks - 1 - i) * 7);
       const last = new Map<string, Review>();
       for (const r of reviews) if (new Date(r.ts) <= end) last.set(r.card, r);
       return { week_end: localDay(end), solid: [...last.values()].filter((r) => r.state_after.stability >= SOLID_DAYS).length };
