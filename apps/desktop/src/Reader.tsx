@@ -1006,7 +1006,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const [find, setFind] = useState<{ open: boolean; focus: number; query: string; note?: boolean; near?: string }>({ open: false, focus: 0, query: "" });
   const [barsHidden, setBarsHidden] = useState(false);
   const lastTop = useRef(0);
-  const lastTouch = useRef(0);
+  // When his finger last moved the text: never, at first. A 0 here made the first two seconds after a launch
+  // (performance.now() counts from the page's start) read as his finger, so coming back to his place hid the bars.
+  const lastTouch = useRef(-Infinity);
   // The Finish step has its own screen: the bars are back for it.
   useEffect(() => void (closedBook && setBarsHidden(false)), [closedBook]);
   // The toolbar sits at the reader's top right. With the sidebar hidden a narrow reader would push it over

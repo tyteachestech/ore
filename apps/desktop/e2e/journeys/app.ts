@@ -528,6 +528,33 @@ journey("⌘K: the skill named what he typed is the top row, above a source that
   }
 });
 
+// Tyler, 2026-12-04: "ai" listed Tutor chat (its keyword), Settings and Play Rain ("ai" inside "Rain") above the skill AI.
+journey("⌘K: “ai” lists the skill AI first, then a source that starts with it, then actions found by keyword; never Play Rain", async (page) => {
+  // The seeded library has the skill AI; a new one is made only if it is gone.
+  const had = ((await ore("skills")) as { id: string; name: string }[]).find((k) => k.name === "AI");
+  const skill = had ?? ((await ore("skills", "add", "AI")) as { id: string });
+  const made = (await fetch(`http://localhost:${BRIDGE}/ore`, { method: "POST", body: JSON.stringify({ args: ["add", "--stdin", "--no-enrich"], stdin: "# AI Snake Oil\n\nWhat it can do." }) }).then((r) => r.json())) as { id: string };
+  try {
+    await page.reload();
+    await page.locator(".side-item[data-drop-skill]:not([data-drop-skill=''])").first().waitFor();
+    await page.keyboard.press("Meta+k");
+    await page.locator("[cmdk-input]").fill("ai");
+    const palette = page.getByRole("dialog", { name: "Command palette" });
+    await palette.locator("[cmdk-item]").filter({ hasText: "AI Snake Oil" }).first().waitFor();
+    await page.waitForTimeout(400); // the text search answers too
+    const rows = (await palette.locator("[cmdk-item]").allInnerTexts()).map((t) => t.split("\n")[0]!.trim());
+    const at = (t: string) => rows.findIndex((r) => r.startsWith(t));
+    if (rows[0] !== "AI") throw new Error(`“ai” lists ${rows.slice(0, 4).join(", ")} first, not the skill AI`);
+    if (!(at("AI Snake Oil") < at("Tutor chat"))) throw new Error(`Tutor chat (a keyword) is above AI Snake Oil: ${rows.join(", ")}`);
+    if (at("Play Rain") >= 0) throw new Error("“ai” found Play Rain by the letters inside “Rain”");
+    await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
+  } finally {
+    await ore("archive", made.id);
+    if (!had) await ore("skills", "rm", skill.id);
+  }
+});
+
 journey("toast: a long title is clipped to two lines, not a wall of text over the list", async (page) => {
   const title = `The surprisingly long history ${"of a very long title that keeps going ".repeat(12).trim()}`;
   const made = (await fetch(`http://localhost:${BRIDGE}/ore`, { method: "POST", body: JSON.stringify({ args: ["add", "--stdin", "--no-enrich"], stdin: `# ${title}\n\nA body.` }) }).then((r) => r.json())) as { id: string };
