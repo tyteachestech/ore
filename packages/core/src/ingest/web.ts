@@ -553,28 +553,40 @@ export function shownDate(document: Document): string | undefined {
     if (iso) return iso;
   }
   const all = Array.from(document.body?.querySelectorAll("*") ?? []);
-  const h1 = document.querySelector("article h1, main h1") ?? document.querySelector("h1");
-  const from = h1 ? all.indexOf(h1) + 1 : 0;
-  const away = (el: Element) => !!el.closest("nav, script, style, svg, aside, footer, [class*=comment i]");
+  const away = (el: Element) => !!el.closest("nav, script, style, svg, aside, footer, header:not(article header), [class*=comment i]");
   const short = (t: string) => t.split(" ").length <= 12;
-  for (const el of all.slice(from)) {
+  const ownText = (el: Element) => Array.from(el.childNodes).filter((n) => n.nodeType === 3).map((n) => (n.textContent ?? "").replace(/\s+/g, " ").trim());
+  const isProse = (t: string) => !short(t) && /[.?!]/.test(t);
+  // From the title, or with no title from the block that holds the first prose (paulgraham.com's text runs on in
+  // one element, its date first), so a site's banner never gives a page its date.
+  const h1 = document.querySelector("article h1, main h1") ?? document.querySelector("h1");
+  const first = h1 ? undefined : all.find((el) => !away(el) && ((el.matches("p") && isProse((el.textContent ?? "").replace(/\s+/g, " ").trim())) || ownText(el).some(isProse)));
+  const start = h1 ?? (first && (ownText(first).some(isProse) ? first : first.parentElement));
+  if (!start) return undefined;
+  // A table above the text is data, not a byline, unless the text itself is laid out in that table.
+  const table = start.closest("table");
+  for (const el of all.slice(all.indexOf(start) + (h1 ? 1 : 0))) {
     // A title figure's caption (Distill's) is not yet the text.
-    if (away(el) || el.closest("figure")) continue;
+    if (away(el) || el.closest("figure") || (el.closest("table") && el.closest("table") !== table)) continue;
     const text = (el.textContent ?? "").replace(/\s+/g, " ").trim();
-    if (el.matches("p") && !short(text) && /[.?!]/.test(text)) break;
-    const own = Array.from(el.childNodes).filter((n) => n.nodeType === 3).map((n) => (n.textContent ?? "").replace(/\s+/g, " ").trim());
-    // A page laid out without paragraphs (paulgraham.com): its text runs on in one element, the date first.
-    const prose = own.findIndex((t) => !short(t) && /[.?!]/.test(t));
+    if (el !== start && el.matches("p") && isProse(text)) break;
+    const own = ownText(el);
+    const prose = own.findIndex(isProse);
     for (const t of [el.matches("time[datetime]") ? el.getAttribute("datetime")! : "", short(text) ? text : "", ...(prose < 0 ? own : own.slice(0, prose))]) {
       const iso = t && short(t) ? dateIn(t) : undefined;
       if (iso) return iso;
     }
     if (prose >= 0) break;
   }
-  // A line that says it is the date ("Published April 3rd 2025", ai-2027.com's, under its introduction).
-  for (const el of all) {
+  if (!h1) return undefined;
+  // A line that says it is the date ("Published April 3rd 2025"; ai-2027.com's sits under its introduction): only in
+  // the title's own part, before the next heading and inside its article, never in a list of other posts.
+  const article = h1.closest("article");
+  const after = all.slice(all.indexOf(h1) + 1);
+  const next = after.findIndex((el) => el.matches("h2"));
+  for (const el of next < 0 ? after : after.slice(0, next)) {
     const text = (el.textContent ?? "").replace(/\s+/g, " ").trim();
-    if (away(el) || !/^(published|posted|written|dated)\b/i.test(text) || !short(text)) continue;
+    if (away(el) || (article && !article.contains(el)) || !/^(published|posted|written|dated)\b/i.test(text) || !short(text)) continue;
     const iso = dateIn(text);
     if (iso) return iso;
   }
@@ -589,7 +601,9 @@ function dateIn(text: string): string | undefined {
     const [y, mo, d] = parts(m);
     const month = /^\d+$/.test(mo) ? Number(mo) : MONTHS.indexOf(mo.slice(0, 3).toLowerCase()) + 1;
     const day = d === undefined ? undefined : Number(d);
-    if (month < 1 || month > 12 || (day !== undefined && (day < 1 || day > 31))) continue;
+    // A day the month doesn't have ("February 31") is no date: Date.parse would roll it into March.
+    const real = new Date(Date.UTC(Number(y), month - 1, day ?? 1));
+    if (month < 1 || month > 12 || real.getUTCMonth() !== month - 1 || real.getUTCDate() !== (day ?? 1)) continue;
     const iso = `${y}-${String(month).padStart(2, "0")}${day === undefined ? "" : `-${String(day).padStart(2, "0")}`}`;
     if (Date.parse(iso) > Date.now()) continue;
     return iso;
@@ -597,38 +611,57 @@ function dateIn(text: string): string | undefined {
   return undefined;
 }
 
-/** A drawing set in the page as `<svg>` is a picture of the text, saved beside it like any image; a small one beside
- *  a word (an icon) or one with no words in it is the page's decoration and goes. The extractor would otherwise leave the drawing's markup in
- *  the text (ai-2027.com's charts, Quanta's logo). A frame that shows nothing of its own (`about:blank`, MDN's live
- *  samples drawn by a script) goes too. Returns the drawings, to save. */
-function drawings(document: Document): Asset[] {
+// SVG's own mixed-case names, which an HTML parser lowercases: a saved drawing needs them back to draw.
+const SVG_NAMES = ["altGlyph", "animateMotion", "animateTransform", "clipPath", "feBlend", "feColorMatrix", "feComponentTransfer", "feComposite", "feConvolveMatrix", "feDiffuseLighting", "feDisplacementMap", "feDistantLight", "feDropShadow", "feFlood", "feFuncA", "feFuncB", "feFuncG", "feFuncR", "feGaussianBlur", "feImage", "feMerge", "feMergeNode", "feMorphology", "feOffset", "fePointLight", "feSpecularLighting", "feSpotLight", "feTile", "feTurbulence", "foreignObject", "linearGradient", "radialGradient", "textPath"];
+const SVG_NAME = new RegExp(`(</?)(${SVG_NAMES.join("|")})(?=[\\s/>])`, "gi");
+const SVG_CASE = new Map(SVG_NAMES.map((n) => [n.toLowerCase(), n]));
+
+/** A drawing set in the page as `<svg>` is a picture of the text, saved beside it like any image; an icon (small,
+ *  hidden from screen readers, or inside a link or button) is the page's decoration and goes. The extractor would
+ *  otherwise leave the drawing's markup in the text (ai-2027.com's charts, Quanta's logo). A frame with no web page
+ *  of its own (`about:blank`, MDN's live samples drawn by a script) goes too. Returns the drawings, to save.
+ *  A drawing styled by the page's stylesheet is saved without it, so its colors can differ from the page's. */
+function drawings(document: Document, url: string, spent: number): Asset[] {
   const assets: Asset[] = [];
-  let total = 0;
-  for (const f of Array.from(document.querySelectorAll("iframe")))
-    if (!/^https?:/i.test(f.getAttribute("src") ?? f.getAttribute("data-src") ?? "")) f.remove();
+  let total = spent;
+  const web = (v: string | null) => {
+    try {
+      return !!v && /^https?:$/.test(new URL(v, url).protocol);
+    } catch {
+      return false;
+    }
+  };
+  for (const f of Array.from(document.querySelectorAll("iframe"))) {
+    const src = [f.getAttribute("src"), f.getAttribute("data-src")].find(web);
+    if (!src) f.remove();
+    else f.setAttribute("src", new URL(src, url).href);
+  }
   for (const svg of Array.from(document.querySelectorAll("svg"))) {
     if (!svg.isConnected || svg.parentElement?.closest("svg, math") || svg.closest("math, mjx-container, .katex, .MathJax")) continue;
     const box = (svg.getAttribute("viewBox") ?? "").split(/[\s,]+/).map(Number);
-    const size = (a: string, i: number) => parseFloat(svg.getAttribute(a) ?? "") || box[i] || 0;
+    const style = svg.getAttribute("style") ?? "";
+    const size = (a: string, i: number) => parseFloat(svg.getAttribute(a) ?? "") || parseFloat(style.match(new RegExp(`(?:^|;)\\s*${a}\\s*:\\s*([\\d.]+)px`))?.[1] ?? "") || box[i] || 0;
     const w = size("width", 2), h = size("height", 3);
-    // A chart or a diagram labels what it draws; a shape with no words (a play button, a bell, a logo's mark) is
-    // decoration, whatever size the page's style gives it.
+    // A drawing a script has yet to fill, or a hidden sheet of shapes for others to use, shows nothing.
+    const empty = !svg.querySelector("path, rect, circle, line, polyline, polygon, ellipse, text, image, use") || /display\s*:\s*none/.test(style);
+    // A drawing with no words and no size of its own, only the one the page's style gives it (an arrow laid over a
+    // figure, a pictogram drawn in a 100-unit box), is the page's decoration. A chart labels what it draws, and an
+    // exported figure (matplotlib, Inkscape) states its size.
     const labeled = Array.from(svg.querySelectorAll("text, foreignObject")).some((t) => /\p{L}|\d/u.test(t.textContent ?? ""));
-    if ((w && w <= 48) || (h && h <= 48) || !labeled) {
-      svg.remove();
-      continue;
-    }
-    if (!svg.getAttribute("xmlns")) svg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
-    const data = new TextEncoder().encode(svg.outerHTML);
-    const img = document.createElement("img");
-    img.setAttribute("alt", (svg.querySelector("title")?.textContent ?? svg.getAttribute("aria-label") ?? "").trim());
-    if (data.length > MAX_IMAGE || total + data.length > MAX_TOTAL) {
+    const stated = (a: string) => parseFloat(svg.getAttribute(a) ?? "") || parseFloat(style.match(new RegExp(`(?:^|;)\\s*${a}\\s*:\\s*([\\d.]+)px`))?.[1] ?? "");
+    const icon = empty || (!labeled && !(stated("width") && stated("height"))) || (w && w <= 48) || (h && h <= 48) || svg.closest("a, button, label, [role=button]") || /^(true|presentation|none)$/.test(svg.getAttribute("aria-hidden") ?? svg.getAttribute("role") ?? "") || /icon/i.test(svg.getAttribute("class") ?? "");
+    if (!icon && !svg.getAttribute("xmlns")) svg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+    const xml = svg.outerHTML.replace(SVG_NAME, (_, open: string, name: string) => open + SVG_CASE.get(name.toLowerCase())).replace(/<(br|hr|img|input|wbr)\b([^>]*?)\/?>/gi, "<$1$2/>");
+    const data = new TextEncoder().encode(xml);
+    if (icon || data.length > MAX_IMAGE || total + data.length > MAX_TOTAL) {
       svg.remove();
       continue;
     }
     total += data.length;
     const asset = { name: assetName(data, "svg"), data };
     assets.push(asset);
+    const img = document.createElement("img");
+    img.setAttribute("alt", (svg.querySelector("title")?.textContent ?? svg.getAttribute("aria-label") ?? "").trim());
     img.setAttribute("src", HELD + asset.name);
     svg.replaceWith(img);
   }
@@ -668,7 +701,7 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     for (const math of document.querySelectorAll("math")) joinMatrixTables(math as unknown as Element);
     const shown = shownDate(document as unknown as Document);
     const charts = await drawCharts(document as unknown as Document, html);
-    charts.push(...drawings(document as unknown as Document));
+    charts.push(...drawings(document as unknown as Document, url, charts.reduce((n, a) => n + a.data.length, 0)));
     const h1 = document.querySelector("h1")?.textContent ?? undefined;
     const paper = paperAuthors(document as unknown as Document);
     // linkedom's window is the real one where there is one (the iPhone's web view), and its

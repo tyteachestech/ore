@@ -179,6 +179,30 @@ describe("import coverage: web pages", () => {
     expect(shownDate(page(""))).toBeUndefined();
     expect(shownDate(page("", "<a>Archive: June 2020</a>"))).toBeUndefined();
     expect(shownDate(page("<p>Published December 1st 2099</p>"))).toBeUndefined();
+    expect(shownDate(page("<p>February 31, 2024</p>"))).toBeUndefined();
+    const doc = (html: string) => parseHTML(`<html><body>${html}</body></html>`).document as unknown as Document;
+    const prose = "<p>The first paragraph of the text is long enough to be prose, and it says nothing of when.</p>";
+    // A site's banner, a table above the text, a list of other posts: none is the page's date (code review).
+    expect(shownDate(doc(`<header><div>Conference: May 21, 2015</div></header><main>${prose}</main>`))).toBeUndefined();
+    expect(shownDate(doc(`<main><h1>A title</h1><table><tr><td>1 Mar 2020</td></tr></table>${prose}</main>`))).toBeUndefined();
+    expect(shownDate(doc(`<main><article><h1>A title</h1>${prose}</article><ul class="more-posts"><li><a>Older essay</a> <span>Posted May 3, 2019</span></li></ul></main>`))).toBeUndefined();
+  });
+
+  test("a drawing keeps SVG's own names and closed tags, a lazy frame keeps its page, and only icons go", async () => {
+    const words = "<p>This page has words enough to be an article, and it holds drawings a reader needs beside its text, with sentences that run on for a while.</p>";
+    const html = `<html><head><title>Drawings</title></head><body><article><h1>Drawings</h1>${words}
+      <svg width="400" height="200"><defs><clipPath id="c"><rect width="10" height="10"/></clipPath><linearGradient id="g"><stop offset="0"/></linearGradient></defs><rect clip-path="url(#c)" fill="url(#g)" width="300" height="100"/><foreignObject width="100" height="20"><div>Label<br>two</div></foreignObject></svg>
+      ${words}<svg width="460" height="345" viewBox="0 0 460 345"><path d="M0 0L400 300"/></svg>
+      ${words}<button><svg width="200" height="200"><path d="M0 0h10"/></svg></button>
+      <iframe src="about:blank" data-src="https://codepen.io/x/embed/abc" title="Demo"></iframe><iframe src="//www.slideshare.net/slideshow/embed_code/123"></iframe>${words}</article></body></html>`;
+    const d = await htmlToDoc(html, "https://example.org/drawings");
+    const svgs = (d.assets ?? []).map((a) => new TextDecoder().decode(a.data));
+    expect(svgs.length).toBe(2);
+    expect(svgs[0]).toContain("<clipPath id=\"c\">");
+    expect(svgs[0]).toContain("<linearGradient");
+    expect(svgs[0]).toContain("<foreignObject");
+    expect(svgs[0]).toMatch(/<br\s*\/>/);
+    expect(d.markdown).not.toContain("<svg");
   });
 
   for (const c of PAGES)
