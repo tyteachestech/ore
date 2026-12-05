@@ -51,6 +51,29 @@ jobs:
           path: ~/.impeccable
           key: impeccable-${{ runner.os }}-${{ hashFiles('.claude/skills/impeccable/scripts/impeccable') }}
       - run: bun apps/desktop/scripts/mock/impeccable-gate.ts
+  # The unit tests again where the day is not UTC's (F172 to F908: midnight bugs only sweeps found, since CI's day is
+  # always UTC's). The zone is picked by the hour so the local day differs from the UTC day whenever it runs: before
+  # 10:00 UTC, Pago Pago (UTC-11) is still on yesterday; after, Kiritimati (UTC+14) is on tomorrow. In parallel with
+  # `test`, so it adds no time to a push. Fixed clocks at 23:59, 00:01 and the DST days are in `midnight.test.ts`.
+  test-tz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/docs/reviews/**/*.png
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: .bun-version
+      - run: bun install --frozen-lockfile
+      - run: |
+          if [ "$(date -u +%H)" -lt 10 ]; then tz=Pacific/Pago_Pago; else tz=Pacific/Kiritimati; fi
+          echo "TZ=$tz: $(TZ=$tz date)"
+          TZ=$tz bun test
   # The journeys in sixteen runners side by side, each taking whole files of them (apps/desktop/e2e/journeys/), every file on its own fresh library,
   # shared out by the time each file took (e2e/timings.json). Eight parts ran 8 min (2026-11-29) and grew to a 14.6 min median as the
   # journeys went from 667 to 780, ~98 min serial (2026-12-03): the longest files were split by sub-screen (notes and diagrams, skills
