@@ -1,7 +1,7 @@
 #!/bin/bash
 # make.sh <old checkout> <library>: a library as that Ore wrote it, with no AI.
 set -e
-old=$1; lib=$2; rm -rf "$lib"
+old=$1; lib=$2; rm -rf "$lib"; mkdir -p /tmp/oldbuild
 export ORE_LIBRARY=$lib ORE_DEVICE=mac ORE_AI=none
 ore() { bun "$old/packages/cli/src/ore.ts" "$@" --json; }
 ore init "$lib" >/dev/null

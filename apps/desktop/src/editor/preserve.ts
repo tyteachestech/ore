@@ -103,11 +103,14 @@ function keepLines(original: string, base: string, edited: string): string {
   const e = edited.split("\n");
   if (o.length !== b.length) return edited;
   const m = lcs(b, e);
+  // A note written with Windows line endings: a line he edited ends the same way as its neighbours.
+  const crlf = o.length > 1 && o.slice(0, -1).every((l) => l.endsWith("\r"));
   const out = e.map((line, i) => {
     if (m[i]! >= 0) return o[m[i]!]!;
     const k = replaced(m, i, b.length);
     const p = line.match(PREFIX)![0];
-    return k >= 0 && b[k]!.match(PREFIX)![0] === p ? o[k]!.match(PREFIX)![0] + line.slice(p.length) : line;
+    const kept = k >= 0 && b[k]!.match(PREFIX)![0] === p ? o[k]!.match(PREFIX)![0] + line.slice(p.length) : line;
+    return crlf && i < e.length - 1 && !kept.endsWith("\r") ? kept + "\r" : kept;
   });
   const kept = out.join("\n");
   return tree(kept) === tree(edited) ? kept : edited;

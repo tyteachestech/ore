@@ -25,7 +25,9 @@ export interface Tape {
   ytdlp?: string;
 }
 
-const MAX = 4_000_000;
+/** Past this an answer is taped as gone (status 599), and the import being recorded is given the same, so the
+ *  baseline it writes is the one a replay gets. Big enough for a long podcast's whole feed (NPR's is ~6 MB). */
+const MAX = 40_000_000;
 const SOUND = /^audio\/|^video\//;
 const SOUND_PATH = /\.(mp3|m4a|aac|wav|ogg|opus|flac|mp4|m4v|mov)(\?|$)/i;
 /** A second of silence is enough for the stand-in to "hear". */

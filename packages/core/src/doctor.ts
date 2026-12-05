@@ -150,7 +150,8 @@ export async function doctor(lib: Library, opts: { fix?: boolean } = {}): Promis
     try {
       const c = readCardFile(path);
       cardIds.add(c.meta.id);
-      if (basename(path) !== `${c.meta.id}.md`) add("error", path, `id ${c.meta.id} does not match file name`);
+      // A synced copy ("<id> 2.md") is named below, with what to do about it.
+      if (basename(path) !== `${c.meta.id}.md` && !new RegExp(`^${c.meta.id} \\d+\\.md$`).test(basename(path))) add("error", path, `id ${c.meta.id} does not match file name`);
       const item = items.get(c.meta.item);
       // A retired card is out of review, so a missing source no longer matters (doctor suggests retiring it).
       if (!item) { if (c.meta.state !== "retired") add("error", path, `its source ${c.meta.item} is missing or can't be read: restore the source's folder, or retire the card (ore card retire ${c.meta.id})`); }
@@ -270,7 +271,8 @@ export async function doctor(lib: Library, opts: { fix?: boolean } = {}): Promis
 
 /** The copies iCloud makes when two devices wrote one file ("notes 2.md" beside "notes.md") of a file Ore reads one copy
  *  of, each with the file it copies, where the two differ (F-new-synced-copies): a phone's lines in a note's copy were
- *  never seen. Logs (`.jsonl`) are read with their copies, and a source folder's copy is its own check above. */
+ *  never seen. Logs (`.jsonl`) are read with their copies, a source folder's copy is its own check above, and a topic's
+ *  copy shows as a topic of its own. */
 function syncedCopies(lib: Library): [string, string][] {
   const out: [string, string][] = [];
   const look = (dir: string) => {
@@ -283,7 +285,6 @@ function syncedCopies(lib: Library): [string, string][] {
   };
   look(lib.root);
   look(paths.cards(lib));
-  look(paths.topics(lib));
   for (const dir of itemDirs(lib)) look(dir);
   const walk = (dir: string) => {
     look(dir);

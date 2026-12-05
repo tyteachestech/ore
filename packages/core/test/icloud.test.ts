@@ -53,6 +53,7 @@ describe("iCloud: a copy made when two devices wrote one file", () => {
     const said = (await messages(lib)).join("\n");
     expect(said).toContain("skills 2.yaml: a synced copy of skills.yaml");
     expect(said).toContain(`${card.meta.id} 2.md: a synced copy of ${card.meta.id}.md`);
+    expect(said).not.toContain("does not match file name");
     expect(said).not.toContain("doc 2.md");
   });
 

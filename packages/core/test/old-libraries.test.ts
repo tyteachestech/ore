@@ -2,7 +2,7 @@
 // must read each one whole. A change that drops an old field or file shape fails here, not in his library.
 // A new fixture: `make.sh <checkout of the old commit> <dir>`, then copy it in without .git and .index.
 import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
-import { cpSync, mkdtempSync, readdirSync } from "node:fs";
+import { cpSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readAnnotations } from "../src/annotations.ts";
@@ -19,11 +19,16 @@ import { today } from "../src/today.ts";
 const root = join(import.meta.dir, "fixtures/old-libraries");
 const dates = readdirSync(root).filter((d) => /^\d{4}-\d\d-\d\d$/.test(d));
 
-afterEach(() => setSystemTime());
+const made: string[] = [];
+afterEach(() => {
+  setSystemTime();
+  for (const dir of made.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
 
 describe.each(dates)("a library Ore wrote on %s", (date) => {
   const open = () => {
     const dir = mkdtempSync(join(tmpdir(), "ore-old-"));
+    made.push(dir);
     cpSync(join(root, date), dir, { recursive: true });
     return openLibrary(dir);
   };
@@ -60,7 +65,8 @@ describe.each(dates)("a library Ore wrote on %s", (date) => {
     const lib = open();
     const report = await doctor(lib);
     expect(report.issues.filter((i) => i.level === "error")).toEqual([]);
-    const hits = openIndex(lib).search("luck");
-    expect(hits.length).toBeGreaterThan(0);
+    const index = openIndex(lib);
+    expect(index.search("luck").length).toBeGreaterThan(0);
+    index.close();
   });
 });

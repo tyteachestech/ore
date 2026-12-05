@@ -104,9 +104,11 @@ function videoLinks(document: Document, url: string) {
  *  second mark of a note whose id sits on a paragraph inside its list item (Nature's references, in a table), or a mark
  *  whose note the page never sent (a LessWrong post). It becomes the note's own mark when the doc has a note of that
  *  number (the extractor keeps the page's numbers), else the raised number as the page showed it. */
+// Code (a page teaching footnote markup) is text to show: fences and code spans are matched first and kept.
 const strayMarks = (md: string) =>
-  md.replace(/<sup>\s*(?:<span>\s*)?<a href="#[^"]*">\s*(\[?)(\d{1,4})(\]?)\s*<\/a>\s*(?:<\/span>\s*)?<\/sup>/g, (_, open: string, n: string, close: string) =>
-    new RegExp(`^\\[\\^${n}\\]:`, "m").test(md) ? `[^${n}]` : `<sup>${open}${n}${close}</sup>`);
+  md.replace(/(?:^|\n)(`{3,}|~{3,})[^\n]*\n[\s\S]*?\n\1[^\S\n]*(?=\n|$)|`[^`\n]+`|<sup\b[^>]*>\s*(?:<span\b[^>]*>\s*)?<a\s[^>]*href="#[^"]*"[^>]*>\s*(\[?)(\d{1,4})(\]?)\s*<\/a>\s*(?:<\/span>\s*)?<\/sup>/g,
+    (all: string, _fence: string | undefined, open: string | undefined, n: string | undefined, close: string | undefined) =>
+      n === undefined ? all : new RegExp(`^\\[\\^${n}\\]:`, "m").test(md) ? `[^${n}]` : `<sup>${open}${n}${close}</sup>`);
 
 /** Footnotes in a list Defuddle doesn't know (Wait But Why's second, "footnotes2" list): marked the
  *  way it reads them, so they become Markdown footnotes and their markers jump to them. A list is

@@ -522,17 +522,16 @@ describe("import coverage: web pages", () => {
     // Written for Ore in the markup two pages in the corpus's feed set wrote (F-new-stray-footnote-marks, 2026-12-05): Nature
     // marked a reference inside a table cell, which stayed `<sup><a href="#ref-CR1">`, a link to nothing in the doc; a
     // LessWrong post marked a note its page never sent (`<sup><span><a href="#fn…">[1]</a></span></sup>`).
-    const words = "<p>" + "Spacing the reviews out over days helps the memory last much longer than one long session. ".repeat(6) + "</p>";
-    const page = `<html><head><title>T</title></head><body><article><h1>T</h1>${words}
-      <p>A tested claim<sup><a href="#ref-CR1">1</a></sup> in the text, and another<sup><a href="#ref-CR2">2</a></sup>.</p>
-      <div class="table c-table-scroll-wrapper"><div class="c-table-scroll-wrapper__content" data-component-scroll-wrapper=""><h2 class="table__title">History at a glance</h2><div></div><table><thead><tr><th><p> </p></th><th><p> </p></th></tr></thead><tbody><tr><td><p> </p></td><td><p>Known</p></td></tr><tr><td><p>3D</p></td><td><p>True (Perelman, 2003<sup><a href="#ref-CR1" data-track="click">1</a></sup>)</p></td></tr></tbody></table></div></div>
-      <p>A draw with seven answers<sup><span><a href="#fnxyz">[3]</a></span></sup> and more.</p>${words}
-      <ol class="c-article-references"><li data-counter="1."><p id="ref-CR1">Perelman, G. preprint (2003).</p></li><li data-counter="2."><p id="ref-CR2">Smale, S. (1961).</p></li></ol></article></body></html>`;
+    // stray-footnote-marks.html. A mark in code (a page teaching the markup) stays as written.
+    const page = web("stray-footnote-marks.html");
     const b = (await htmlToDoc(page, "https://example.org/notes")).markdown;
-    expect(b).not.toContain('<a href="#');
+    expect(b.replace(/```[\s\S]*?```|`[^`\n]+`/g, "")).not.toContain('<a href="#');
     expect(b).toMatch(/\[\^1\]: Perelman/);
     expect(b).toContain("True (Perelman, 2003[^1])");
     expect(b).toContain("seven answers<sup>[3]</sup> and more");
+    expect(b).toContain("more on its link[^2].");
+    expect(b).toContain('<sup><a href="#fn1">1</a></sup>\n```');
+    expect(b).toContain('`<sup><a href="#fn2">2</a></sup>`');
   });
 
   test("a section's heading in a header of its own, and a worked problem boxed as a modal, are kept", async () => {
