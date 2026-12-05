@@ -1,0 +1,43 @@
+{
+ "key": "aeda47cf31ce8497",
+ "add": "https://developer.mozilla.org/en-US/docs/Web/HTML/Element/details",
+ "note": "MDN docs page (CC BY-SA 2.5)",
+ "fp": {
+  "type": "article",
+  "title": "<details> HTML details disclosure element",
+  "published": "2026-11-12T05:38:54.000Z",
+  "words": 835,
+  "headings": [
+   "## Try it",
+   "## Attributes",
+   "## Usage notes",
+   "### Styling the \\<details> element",
+   "### Events",
+   "## Examples",
+   "### A basic disclosure example",
+   "#### Result",
+   "### Creating an open disclosure box",
+   "#### Result",
+   "### Multiple named disclosure boxes",
+   "#### Result",
+   "### Customizing the appearance",
+   "#### HTML",
+   "#### CSS",
+   "#### Result",
+   "## Technical summary",
+   "## Specifications"
+  ],
+  "code": 8,
+  "tables": 1,
+  "math": 0,
+  "images": 0,
+  "first": "baseline widely available this feature is well established and works across many",
+  "last": "no role permitted dom interface htmldetailselement specifications specification html the details element"
+ },
+ "flags": [
+  {
+   "rule": "page-markup",
+   "detail": "1: <iframe title=\"Customizing the appearanc"
+  }
+ ]
+}

@@ -1,0 +1,47 @@
+{
+ "key": "6b4a3525b9383998",
+ "add": "https://gwern.net/scaling-hypothesis",
+ "note": "gwern.net essay with sidenotes (CC0)",
+ "fp": {
+  "type": "article",
+  "title": "The Scaling Hypothesis",
+  "author": "Gwern",
+  "words": 18509,
+  "headings": [
+   "## Meta-Learning",
+   "## Flexing GPT",
+   "## Baking The Cake",
+   "## Scaling",
+   "## Blessings Of Scale",
+   "## Scaling Hypothesis",
+   "## Why Does Pretraining Work?",
+   "## Prospects",
+   "## Critiquing The Critics",
+   "## Appendix",
+   "## It From Byte",
+   "### All Is Atoms & Void",
+   "### Intentional Interpretive Stance",
+   "#### Variational Interpretations",
+   "#### Inducing Emergence Is Expensive",
+   "#### What Can Induce Agency Emergence?",
+   "##### Cellular Automatons",
+   "##### Turing Machine",
+   "###### Single TM",
+   "###### TM Meta-Learning",
+   "### Ambient Agency",
+   "## Bibliography"
+  ],
+  "code": 0,
+  "tables": 0,
+  "math": 1,
+  "images": 9,
+  "first": "gpt 3 announced by openai in may 2020 is the largest neural",
+  "last": "of rl work draws on formal analogies to physics and variational principles"
+ },
+ "flags": [
+  {
+   "rule": "html-left-in",
+   "detail": "216: <sup> </sup> <sup>"
+  }
+ ]
+}

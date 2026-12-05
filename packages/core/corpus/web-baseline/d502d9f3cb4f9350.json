@@ -1,0 +1,21 @@
+{
+ "key": "d502d9f3cb4f9350",
+ "add": "https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/organizing-information-with-collapsed-sections",
+ "note": "GitHub Docs with collapsed sections (CC BY 4.0)",
+ "fp": {
+  "type": "article",
+  "title": "Organizing information with collapsed sections",
+  "words": 143,
+  "headings": [
+   "## Creating a collapsed section",
+   "## Further reading"
+  ],
+  "code": 2,
+  "tables": 0,
+  "math": 0,
+  "images": 2,
+  "first": "creating a collapsed section you can temporarily obscure sections of your markdown",
+  "last": "tag further reading github flavored markdown spec basic writing and formatting syntax"
+ },
+ "flags": []
+}

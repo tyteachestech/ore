@@ -1,0 +1,35 @@
+{
+ "key": "86910ec87a225daa",
+ "add": "https://arxiv.org/html/2310.06825",
+ "note": "arXiv HTML paper, Mistral 7B (CC BY 4.0)",
+ "fp": {
+  "type": "article",
+  "title": "Mistral 7B",
+  "author": "Albert Q. Jiang et al.",
+  "words": 3846,
+  "headings": [
+   "###### Abstract",
+   "## 1 Introduction",
+   "## 2 Architectural details",
+   "## 3 Results",
+   "## 4 Instruction Finetuning",
+   "## 5 Adding guardrails for front-facing applications",
+   "### 5.1 System prompt to enforce guardrails",
+   "### 5.2 Content moderation with self-reflection",
+   "## 6 Conclusion",
+   "## Acknowledgements"
+  ],
+  "code": 0,
+  "tables": 5,
+  "math": 31,
+  "images": 5,
+  "first": "albert q jiang affiliation devendra singh chaplot diego de las casas florian",
+  "last": "centric benchmark for evaluating foundation models arxiv preprint arxiv 2304 06364 2023"
+ },
+ "flags": [
+  {
+   "rule": "html-left-in",
+   "detail": "8: <sup> </sup> <sup>"
+  }
+ ]
+}

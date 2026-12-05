@@ -24,6 +24,14 @@ is written beside the files.
   `.corpus/` (gitignored). Files whose path names them as his business (tax, bank, medical, résumé, lease…:
   `PERSONAL` in `run.ts`) are left out by name.
 
+## Web pages
+`web.json` lists web pages saved on one day (`bun run corpus packages/core/corpus/web.json`), so a run reads the
+same bytes while the sites change: each is imported as the page at its address, the way a browser tab's page is.
+Openly licensed pages are kept gzipped in `web/` with their accepted run in `web-baseline/`; the rest (`private`)
+are copyrighted, so their copies live in `.corpus/web/` (the project's shared files hold them, under
+`corpus/web/`) and their accepted run in `.corpus/baseline/`. A page that no longer imports the same is a change
+to read, like any file's. To add one, save its HTML, gzip it, and add its address, hash and kind of site.
+
 ## What it reports
 For each file, what changed since the accepted run (title, author, headings, code, tables, formulas, pictures,
 first and last words) and its new flags (`audit.ts`): junk in the text (mojibake, HTML or entities left in,

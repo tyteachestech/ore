@@ -1,0 +1,30 @@
+{
+ "key": "c7c21787c966d725",
+ "add": "https://en.wikipedia.org/wiki/Spaced_repetition",
+ "note": "Wikipedia (CC BY-SA 4.0)",
+ "fp": {
+  "type": "article",
+  "title": "Spaced repetition",
+  "author": "Wikipedia",
+  "published": "2001-08-09T02:05:34Z",
+  "words": 4196,
+  "headings": [
+   "## History",
+   "## Research and application",
+   "## Algorithms",
+   "## Evidence and criticism",
+   "## Implementations",
+   "### Software",
+   "### Paper flash cards",
+   "### Audio instruction",
+   "## References"
+  ],
+  "code": 0,
+  "tables": 0,
+  "math": 0,
+  "images": 4,
+  "first": "in the leitner system correctly answered cards are advanced to the next",
+  "last": "73 75 doi doi identifier 10 2307 321812 jstor jstor identifier 321812"
+ },
+ "flags": []
+}

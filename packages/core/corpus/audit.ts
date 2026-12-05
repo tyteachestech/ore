@@ -198,6 +198,9 @@ export function audit(meta: Record<string, unknown>, body: string, dir?: string,
   if (moji && moji.length >= 3) flag("mojibake", `${moji.length}: “${moji.slice(0, 3).join(" ")}”`);
   const html = text.replace(/`[^`\n]*`/g, "").match(/<\/?(?:div|span|p|a|img|table|tr|td|br|sup|sub|section|figure|font|em|strong|b|i)(?:\s[^>]*)?>/gi);
   if (html && html.length >= 3) flag("html-left-in", `${html.length}: ${html.slice(0, 3).join(" ")}`);
+  // A drawing, a control or a script is the page's machinery, never text to read: one is enough.
+  const machinery = text.replace(/`[^`\n]*`/g, "").match(/<(?:svg|path|button|script|style|canvas|iframe)\b[^>]*>/gi);
+  if (machinery) flag("page-markup", `${machinery.length}: ${machinery.slice(0, 2).map((m) => m.slice(0, 40)).join(" ")}`);
   const ents = text.replace(/`[^`\n]*`/g, "").match(/&(?:amp|lt|gt|quot|nbsp|apos|#\d+|#x[\da-f]+);/gi);
   if (ents && ents.length >= 3) flag("entities-left-in", `${ents.length}: ${ents.slice(0, 3).join(" ")}`);
   if ((body.match(/^\s*(`{3,}|~{3,})/gm) ?? []).length % 2) flag("code-fence-unclosed", "an odd number of fences");
