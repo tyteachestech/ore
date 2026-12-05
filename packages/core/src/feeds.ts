@@ -281,7 +281,7 @@ async function channelVideos(feedUrl: string, why: string): Promise<Read> {
 }
 
 /** A feed's title and posts, from its link; a YouTube channel whose feed server fails is read through yt-dlp. */
-async function readFeed(url: string): Promise<Read> {
+export async function readFeed(url: string): Promise<Read> {
   try {
     const got = await fetchText(url);
     if (!isFeedText(got.text)) throw new Error(`${host(url)} no longer serves a feed there.`);

@@ -1,0 +1,324 @@
+{
+ "entries": [
+  {
+   "tape": "feed-export-arxiv-org-api-cs-lg.json.gz",
+   "url": "https://export.arxiv.org/api/query?search_query=cat:cs.LG&sortBy=submittedDate&max_results=20",
+   "kind": "feed",
+   "note": "arXiv API (Atom, CC0 metadata)",
+   "saved": "2026-12-05",
+   "private": false
+  },
+  {
+   "tape": "feed-hnrss-org-frontpage.json.gz",
+   "url": "https://hnrss.org/frontpage",
+   "kind": "feed",
+   "note": "Hacker News (RSS of links elsewhere)",
+   "saved": "2026-12-05",
+   "private": true
+  },
+  {
+   "tape": "feed-theverge-com-rss-index-xml.json.gz",
+   "url": "https://www.theverge.com/rss/index.xml",
+   "kind": "feed",
+   "note": "news site (Atom)",
+   "saved": "2026-12-05",
+   "private": true
+  },
+  {
+   "tape": "feed-simonwillison-net.json.gz",
+   "url": "https://simonwillison.net/",
+   "kind": "feed",
+   "note": "blog page naming its Atom feed",
+   "saved": "2026-12-05",
+   "private": true
+  },
+  {
+   "tape": "feed-jvns-ca-atom-xml.json.gz",
+   "url": "https://jvns.ca/atom.xml",
+   "kind": "feed",
+   "note": "blog (Atom)",
+   "saved": "2026-12-05",
+   "private": true
+  },
+  {
+   "tape": "feed-astralcodexten-com.json.gz",
+   "url": "https://www.astralcodexten.com/",
+   "kind": "feed",
+   "note": "Substack newsletter page",
+   "saved": "2026-12-05",
+   "private": true
+  },
+  {
+   "tape": "feed-youtube-com-3blue1brown.json.gz",
+   "url": "https://www.youtube.com/@3blue1brown",
+   "kind": "feed",
+   "note": "YouTube channel",
+   "saved": "2026-12-05",
+   "private": true
+  },
+  {
+   "tape": "feed-feeds-npr-org-510289-podcast-xml.json.gz",
+   "url": "https://feeds.npr.org/510289/podcast.xml",
+   "kind": "feed",
+   "note": "podcast feed (NPR)",
+   "saved": "2026-12-05",
+   "private": true
+  },
+  {
+   "tape": "feed-jsonfeed-org-feed-json.json.gz",
+   "url": "https://www.jsonfeed.org/feed.json",
+   "kind": "feed",
+   "note": "JSON Feed",
+   "saved": "2026-12-05",
+   "private": true
+  },
+  {
+   "tape": "feed-blog-rust-lang-org-feed-xml.json.gz",
+   "url": "https://blog.rust-lang.org/feed.xml",
+   "kind": "feed",
+   "note": "project blog (Atom)",
+   "saved": "2026-12-05",
+   "private": true
+  },
+  {
+   "tape": "feed-lilianweng-github-io-index-xml.json.gz",
+   "url": "https://lilianweng.github.io/index.xml",
+   "kind": "feed",
+   "note": "Hugo blog (RSS)",
+   "saved": "2026-12-05",
+   "private": true
+  },
+  {
+   "tape": "feed-nature-com-nature-rss.json.gz",
+   "url": "https://www.nature.com/nature.rss",
+   "kind": "feed",
+   "note": "journal (RDF)",
+   "saved": "2026-12-05",
+   "private": true
+  },
+  {
+   "tape": "feed-feeds-bbci-co-uk-news-rss-xml.json.gz",
+   "url": "https://feeds.bbci.co.uk/news/rss.xml",
+   "kind": "feed",
+   "note": "news (RSS, CDATA)",
+   "saved": "2026-12-05",
+   "private": true
+  },
+  {
+   "tape": "feed-lesswrong-com-feed-xml.json.gz",
+   "url": "https://www.lesswrong.com/feed.xml",
+   "kind": "feed",
+   "note": "forum (RSS)",
+   "saved": "2026-12-05",
+   "private": true
+  },
+  {
+   "tape": "feed-paulgraham-com-rss-html.json.gz",
+   "url": "https://paulgraham.com/rss.html",
+   "kind": "feed",
+   "note": "essays (old RSS, no dates)",
+   "saved": "2026-12-05",
+   "private": true
+  },
+  {
+   "tape": "feed-xkcd-com-atom-xml.json.gz",
+   "url": "https://xkcd.com/atom.xml",
+   "kind": "feed",
+   "note": "comic (Atom)",
+   "saved": "2026-12-05",
+   "private": true
+  },
+  {
+   "tape": "feed-lemonde-fr-rss-une-xml.json.gz",
+   "url": "https://www.lemonde.fr/rss/une.xml",
+   "kind": "feed",
+   "note": "French news (RSS)",
+   "saved": "2026-12-05",
+   "private": true
+  },
+  {
+   "tape": "feed-www3-nhk-or-jp-rss-news-cat0-xml.json.gz",
+   "url": "https://www3.nhk.or.jp/rss/news/cat0.xml",
+   "kind": "feed",
+   "note": "Japanese news (RSS)",
+   "saved": "2026-12-05",
+   "private": true
+  },
+  {
+   "tape": "feed-distill-pub.json.gz",
+   "url": "https://distill.pub/",
+   "kind": "feed",
+   "note": "research journal page (CC BY)",
+   "saved": "2026-12-05",
+   "private": false
+  },
+  {
+   "tape": "feed-quantamagazine-org.json.gz",
+   "url": "https://www.quantamagazine.org/",
+   "kind": "feed",
+   "note": "magazine page",
+   "saved": "2026-12-05",
+   "private": true
+  },
+  {
+   "tape": "video-youtube-com-watch-v-aircaruvnkk.json.gz",
+   "url": "https://www.youtube.com/watch?v=aircAruvnKk",
+   "kind": "video",
+   "note": "lecture with chapters (3Blue1Brown)",
+   "saved": "2026-12-05",
+   "private": true
+  },
+  {
+   "tape": "video-youtube-com-watch-v-r4-cftqtcdi.json.gz",
+   "url": "https://www.youtube.com/watch?v=r4-cftqTcdI",
+   "kind": "video",
+   "note": "MIT OCW lecture, ~1 h",
+   "saved": "2026-12-05",
+   "private": true
+  },
+  {
+   "tape": "video-youtube-com-watch-v-dkwn08wsp3a.json.gz",
+   "url": "https://www.youtube.com/watch?v=DkWn08wSP3A",
+   "kind": "video",
+   "note": "MIT OCW in Arabic",
+   "saved": "2026-12-05",
+   "private": true
+  },
+  {
+   "tape": "video-youtube-com-watch-v-ig9ce55wbty.json.gz",
+   "url": "https://www.youtube.com/watch?v=iG9CE55wbtY",
+   "kind": "video",
+   "note": "TED talk",
+   "saved": "2026-12-05",
+   "private": true
+  },
+  {
+   "tape": "video-youtube-com-watch-v-ylcg-lou6iq.json.gz",
+   "url": "https://www.youtube.com/watch?v=Ylcg_lOU6IQ",
+   "kind": "video",
+   "note": "Spanish (Kurzgesagt en español)",
+   "saved": "2026-12-05",
+   "private": true
+  },
+  {
+   "tape": "video-youtube-com-watch-v-cdid-9mmpb0.json.gz",
+   "url": "https://www.youtube.com/watch?v=cdiD-9MMpb0",
+   "kind": "video",
+   "note": "3.5 h podcast video with chapters",
+   "saved": "2026-12-05",
+   "private": true
+  },
+  {
+   "tape": "video-youtube-com-watch-v-wbm7gp7qoem.json.gz",
+   "url": "https://www.youtube.com/watch?v=WbM7GP7QoEM",
+   "kind": "video",
+   "note": "popular science (Veritasium)",
+   "saved": "2026-12-05",
+   "private": true
+  },
+  {
+   "tape": "video-youtube-com-watch-v-n2pprnfqnqy.json.gz",
+   "url": "https://www.youtube.com/watch?v=N2PpRnFqnqY",
+   "kind": "video",
+   "note": "Khan Academy",
+   "saved": "2026-12-05",
+   "private": true
+  },
+  {
+   "tape": "video-youtube-com-watch-v-g-sbgleerbi.json.gz",
+   "url": "https://www.youtube.com/watch?v=g_sbGLEerbI",
+   "kind": "video",
+   "note": "33 s NHK Japanese lesson",
+   "saved": "2026-12-05",
+   "private": true
+  },
+  {
+   "tape": "video-youtube-com-watch-v-jnqxac9ivrw.json.gz",
+   "url": "https://www.youtube.com/watch?v=jNQXAC9IVRw",
+   "kind": "video",
+   "note": "19 s, first YouTube video",
+   "saved": "2026-12-05",
+   "private": true
+  },
+  {
+   "tape": "video-youtu-be-i2zk3ngnvvi.json.gz",
+   "url": "https://youtu.be/I2ZK3ngNvvI",
+   "kind": "video",
+   "note": "short link, clip",
+   "saved": "2026-12-05",
+   "private": true
+  },
+  {
+   "tape": "video-ted-com-talks-sir-ken-robinson-do-schools-kill-creativity.json.gz",
+   "url": "https://www.ted.com/talks/sir_ken_robinson_do_schools_kill_creativity",
+   "kind": "video",
+   "note": "TED's own site",
+   "saved": "2026-12-05",
+   "private": true
+  },
+  {
+   "tape": "podcast-podcasts-apple-com-us-podcast-how-warren-buffett-actually-got-rich-id2.json.gz",
+   "url": "https://podcasts.apple.com/us/podcast/how-warren-buffett-actually-got-rich/id290783428?i=1000805778469",
+   "kind": "podcast",
+   "note": "Apple Podcasts, NPR",
+   "saved": "2026-12-05",
+   "private": true
+  },
+  {
+   "tape": "podcast-podcasts-apple-com-us-podcast-essentials-how-to-build-physical-fitness.json.gz",
+   "url": "https://podcasts.apple.com/us/podcast/essentials-how-to-build-physical-fitness-endurance/id1545953110?i=1000805436019",
+   "kind": "podcast",
+   "note": "Apple Podcasts, Megaphone",
+   "saved": "2026-12-05",
+   "private": true
+  },
+  {
+   "tape": "podcast-podcasts-apple-com-us-podcast-how-our-possessions-come-to-possess-us-i.json.gz",
+   "url": "https://podcasts.apple.com/us/podcast/how-our-possessions-come-to-possess-us/id1028908750?i=1000804873879",
+   "kind": "podcast",
+   "note": "Apple Podcasts, Simplecast",
+   "saved": "2026-12-05",
+   "private": true
+  },
+  {
+   "tape": "podcast-podcasts-apple-com-us-podcast-506-threat-of-superintelligent-ai-and-th.json.gz",
+   "url": "https://podcasts.apple.com/us/podcast/506-threat-of-superintelligent-ai-and-the/id1434243584?i=1000805143809",
+   "kind": "podcast",
+   "note": "Apple Podcasts, show-hosted feed",
+   "saved": "2026-12-05",
+   "private": true
+  },
+  {
+   "tape": "podcast-podcasts-apple-com-us-podcast-how-to-cheer-on-the-packers-in-2020-may.json.gz",
+   "url": "https://podcasts.apple.com/us/podcast/how-to-cheer-on-the-packers-in-2020-may-6-2020/id1503532330?i=1000473807809",
+   "kind": "podcast",
+   "note": "Apple Podcasts, 2020 episode of a daily show",
+   "saved": "2026-12-05",
+   "private": true
+  },
+  {
+   "tape": "podcast-podcasts-apple-com-es-podcast-por-qu-c3-a9-la-uco-pide-que-se-investig.json.gz",
+   "url": "https://podcasts.apple.com/es/podcast/por-qu%C3%A9-la-uco-pide-que-se-investigue-a-pedro-s%C3%A1nchez/id1376446768?i=1000805613318",
+   "kind": "podcast",
+   "note": "Apple Podcasts, Spanish",
+   "saved": "2026-12-05",
+   "private": true
+  },
+  {
+   "tape": "podcast-lexfridman-com-andrej-karpathy.json.gz",
+   "url": "https://lexfridman.com/andrej-karpathy/",
+   "kind": "podcast",
+   "note": "show's own episode page",
+   "saved": "2026-12-05",
+   "private": true
+  },
+  {
+   "tape": "podcast-overcast-fm-itunes1434243584.json.gz",
+   "url": "https://overcast.fm/itunes1434243584",
+   "kind": "podcast",
+   "note": "Overcast show link",
+   "saved": "2026-12-05",
+   "private": true
+  }
+ ]
+}

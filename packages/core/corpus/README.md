@@ -32,6 +32,17 @@ are copyrighted, so their copies live in `.corpus/web/` (the project's shared fi
 `corpus/web/`) and their accepted run in `.corpus/baseline/`. A page that no longer imports the same is a change
 to read, like any file's. To add one, save its HTML, gzip it, and add its address, hash and kind of site. Its pictures are still fetched from the site, so a run offline or after a site moves them shows picture counts change.
 
+## Feeds, videos and podcast episodes
+`media.json` lists links to follow or add: feeds (RSS, Atom, JSON Feed, a page naming its feed, a YouTube channel),
+videos (YouTube, TED) and episodes (Apple Podcasts, a show's own page). Each is replayed from a tape of what the
+network answered on the day it was saved (`tape.ts`): every fetch, and a video's `yt-dlp -J`, so a run is offline and
+reads the same bytes while the sites change. Sound is never kept: an episode's audio is a stub "heard" as one line, so
+a run checks finding the episode (its audio, title, show, date), not hearing it. A feed's run lists its posts and opens
+the newest as Ore opens one, and flags what the posts get wrong (no title, markup in a title, no date or a date that
+can't be, a link twice). `bun run corpus packages/core/corpus/media.json --record` saves the tapes a link is missing,
+live; YouTube refuses the cloud, so videos are taped on the Mac. Open tapes are in `media/` with their run in
+`media-baseline/`; the rest in `.corpus/media/` (the project's shared files hold them, under `corpus/media/`).
+
 ## What it reports
 For each file, what changed since the accepted run (title, author, headings, code, tables, formulas, pictures,
 first and last words) and its new flags (`audit.ts`): junk in the text (mojibake, HTML or entities left in,

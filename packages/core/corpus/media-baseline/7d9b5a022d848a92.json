@@ -1,0 +1,41 @@
+{
+ "key": "7d9b5a022d848a92",
+ "add": "https://export.arxiv.org/api/query?search_query=cat:cs.LG&sortBy=submittedDate&max_results=20",
+ "note": "arXiv API (Atom, CC0 metadata)",
+ "fp": {
+  "type": "feed",
+  "title": "arXiv Query: search_query=cat:cs.LG&id_list=&start=0&max_results=20",
+  "author": "https://arxiv.org/api/query?search_query=cat:cs.LG&amp;start=0&amp;max_results=20&amp;id_list=",
+  "published": "2026-12-03T18:59:55.000Z",
+  "words": 497,
+  "headings": [
+   "## Learning to Learn Experiential Knowledge",
+   "## Sphere Encoders for One-Step Text-to-Image Generation",
+   "## Introspective Features for Failure Prediction in Vision-Language-Action Models",
+   "## Low-entanglement tensor-network reservoir computing with memory provided by width",
+   "## Multi-circuit learning of a differentiable noise model and its identifiability from Fisher information",
+   "## What Extra Euler Steps Reveal About Residual Networks: Feature Dynamics in Weight-Tied and Untied Stages",
+   "## Self-Reinforcing Creativity in Diffusion Generative Models",
+   "## DDMD-V: Distilling Uniform Discrete Diffusion Models into a One-Step Video Generator",
+   "## SuGA: Surgical Gradient Alignment for Multi-Task Robot Learning",
+   "## A dynamical systems theory of reward-modulated learning in linear recurrent networks",
+   "## Not Every Token Deserves Softmax",
+   "## GlimpseBC: Learning Saccadic Visual Policies from Global View Demonstrations",
+   "## Take It with a Grain of Salt: When Watermarking Undermines Uncertainty Quantification for LLMs",
+   "## Multi-View Representation Learning for Regional Opportunity Spaces and Industrial Path Development",
+   "## CADRoom3D: One Image, Shared Geometry, Structured Rooms",
+   "## HeadStart: Verifier-Guided Parallel Drafting for Speculative Decoding",
+   "## GLANCE: Global-Local Alignment of Neural and Contextual Embeddings for Brain-Language Sentence Retrieval",
+   "## Scaling Laws for End-to-End LeVJEPA Pretraining: Compute- and Data-Efficient Representation Learning",
+   "## Diffusion-Based View Synthesis Revisited",
+   "## What a Full Patch Can Tell Us About a Sparse Transcoder: Native readout responses from local slopes to donor replacement"
+  ],
+  "code": 0,
+  "tables": 0,
+  "math": 0,
+  "images": 0,
+  "first": "learning to learn experiential knowledge 2026 12 03t18 59 55 000z tong",
+  "last": "03t18 18 45 000z rafał wrona https arxiv org abs 2612 06206v1"
+ },
+ "flags": []
+}
