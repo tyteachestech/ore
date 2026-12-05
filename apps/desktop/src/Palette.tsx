@@ -331,7 +331,7 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
       ),
       // Collections come up by name only: nothing to show before he types one (the sidebar lists them).
       group("Collections", query && onCollection ? collections.flatMap((c): Row[] => [
-        { value: `collection ${c}`, name: c, label: <><Folder size={16} className="palette-icon" aria-hidden="true" />{c}</>, extra: <span className="sub">collection</span>, run: () => onCollection(c, false) },
+        { value: `collection ${c}`, name: c, keywords: ["collection"], label: <><Folder size={16} className="palette-icon" aria-hidden="true" />{c}</>, extra: <span className="sub">collection</span>, run: () => onCollection(c, false) },
         { value: `Rename collection ${c}`, name: `Rename collection ${c}`, label: <>Rename collection “{c}”…</>, run: () => onCollection(c, true) },
       ]) : []),
       // Matches in the text (body, highlights, cards, notes) come last, under their own heading,
