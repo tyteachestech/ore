@@ -1,6 +1,6 @@
 # Ore Sync
 
-Spec for Ore's own sync between the Mac and the iPhone, on Ore Cloud (D-new-cloudflare). Written 2026-12-05 after Tyler asked to move sync off iCloud Drive. Plain overview, with the options it was weighed against: the Ore Cloud overview artifact, sections "Sync, plainly" and "Where it runs, ranked".
+Spec for Ore's own sync between the Mac and the iPhone, on Ore Cloud (D402). Written 2026-12-05 after Tyler asked to move sync off iCloud Drive. Plain overview, with the options it was weighed against: the Ore Cloud overview artifact, sections "Sync, plainly" and "Where it runs, ranked".
 
 ## Problem
 
