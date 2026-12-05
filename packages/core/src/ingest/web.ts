@@ -4,7 +4,8 @@ export { inlineMath };
 import { Defuddle } from "defuddle/node";
 import { parseHTML } from "linkedom";
 import type { Asset } from "../items.ts";
-import { chartLinks, drawCharts } from "./charts.ts";
+import { assetName, MAX_IMAGE, MAX_TOTAL } from "./assets.ts";
+import { chartLinks, drawCharts, HELD } from "./charts.ts";
 import { cleanAuthor, cleanDate, escapeMarkdown, flattenRuby, FROM_TAB } from "./check.ts";
 import { td } from "./markdown.ts";
 import { joinMatrixTables } from "./mathml.ts";
@@ -144,8 +145,6 @@ function inlineCustom(document: Document) {
 }
 
 const SECTION_NUMBER = /^\s*\d+(?:\.\d+)*\.?\s+/;
-const OUTLINE_NUMBER = /^\s*\d+\.\d/;
-const SECTION_ID = /^(?:S\d+(?:\.S+\d+)*|(?:section|sec)[-_.]?\d+(?:[-_.]\d+)*)$/i;
 
 /** A section's heading in a `<header>` of its own (Brilliant's wiki: `<header class="section-header"><h2>…`): the
  *  extractor drops every header as the site's, with the heading. One that holds a section heading and nothing
@@ -160,25 +159,36 @@ function sectionHeaders(document: Document) {
   }
   const BOX = new Set(["more", "related", "comment", "comments", "share", "popular", "recommended", "promo", "newsletter", "subscribe", "sponsored", "trending"]);
   const LINKS = new Set([...BOX, "posts", "articles", "stories", "reading", "from", "you", "also", "like", "may", "our", "the", "this", "on", "in", "next", "read"]);
+  // The words the extractor finds inside a class or id, as parts of words ("recommend" in "recommendation").
+  const BOX_WORD = /more|related|comment|share|popular|recommend|promo|newsletter|subscribe|sponsor|trending/;
   const slug = (t: string) => t.toLowerCase().normalize("NFKD").replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
-  // Defuddle's navigation score penalizes "related" even in a formal outline heading.
-  for (const section of document.querySelectorAll("article section, main section")) {
-    const heading = section.firstElementChild;
-    if (!heading?.matches("h2, h3, h4, h5, h6") || !section.querySelector("p") || section.closest("aside, nav")) continue;
-    const title = heading.textContent ?? "";
-    if (!SECTION_NUMBER.test(title)) continue;
-    const words = slug(title.replace(SECTION_NUMBER, "")).split("-");
-    if (words.every((word) => LINKS.has(word))) continue;
-    if (OUTLINE_NUMBER.test(title) || SECTION_ID.test(section.id)) section.classList.add("section-content");
+  // A section is named by its first child, a heading or a fold-out box's summary. The extractor reads a name with a
+  // word of its link boxes in it ("Related", "Popular", "Recommended") as a box of links: it drops the section when
+  // it holds under 200 words (F868, "1.1 Related Work"; "Popular myths about lighthouses"), and drops a block whose
+  // id holds such a word (`id="related-work"`, ai-2027.com's `id="the-slowdown-ending-is-not-a-recommendation"`)
+  // whatever it holds. A name that says what the section teaches, not only what a box of links says ("More
+  // stories", "5 Related posts" keep theirs), over prose that isn't mostly links, is the text: it is marked as
+  // content and loses an id made from its words. Markdown keeps no ids, so nothing else is lost.
+  const nameOf = (el: Element) => {
+    const first = el.firstElementChild;
+    return first?.matches("h2, h3, h4, h5, h6, summary") ? (first.textContent ?? "").replace(SECTION_NUMBER, "") : undefined;
+  };
+  const teaches = (name: string) => slug(name).split("-").some((w) => w && !LINKS.has(w));
+  const prose = (el: Element) => {
+    const text = (el.textContent ?? "").replace(/\s+/g, " ");
+    const linked = Array.from(el.querySelectorAll("a")).reduce((n, a) => n + (a.textContent ?? "").length, 0);
+    return Array.from(el.querySelectorAll("p")).some((p) => /[.?!]["”’)]?\s*$/.test((p.textContent ?? "").trim()) && (p.textContent ?? "").trim().split(/\s+/).length >= 8) && linked < 0.3 * text.length;
+  };
+  for (const el of Array.from(document.querySelectorAll("section, div, details"))) {
+    const name = nameOf(el);
+    if (name !== undefined && teaches(name) && !el.closest("aside, nav") && prose(el)) el.classList.add("section-content");
   }
-  // A section whose id is its heading's words with a word the extractor reads as a box of links ("more-examples":
-  // "more-") is dropped whole. Such an id is cleared when the heading says what the section teaches, not what a box
-  // of links says ("More stories", "Related posts" keep theirs). Markdown keeps no ids, so nothing else is lost.
-  const slugs = Array.from(document.querySelectorAll("h2, h3, h4, h5, h6"))
+  // The id can sit on the heading's wrapper or on the next block (Brilliant's `section-more-examples`).
+  const named = Array.from(document.querySelectorAll("h2, h3, h4, h5, h6, summary"))
     .map((h) => slug((h.textContent ?? "").replace(SECTION_NUMBER, "")))
-    .filter((t) => t.split("-").some((w) => BOX.has(w)) && t.split("-").some((w) => !LINKS.has(w)));
+    .filter((t) => BOX_WORD.test(t) && teaches(t));
   for (const el of Array.from(document.querySelectorAll("[id]")))
-    if (slugs.some((t) => el.id.toLowerCase().endsWith(t))) el.removeAttribute("id");
+    if (named.some((t) => el.id.toLowerCase().endsWith(t))) el.removeAttribute("id");
   for (const m of Array.from(document.querySelectorAll('[class*="modal" i]'))) {
     let prev = m.previousElementSibling;
     while (prev && !(prev.textContent ?? "").trim()) prev = prev.previousElementSibling;
@@ -520,6 +530,144 @@ function videoCards(doc: Document) {
   }
 }
 
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+const MON = "(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?";
+const DAY = "(\\d{1,2})(?:st|nd|rd|th)?";
+const SHOWN: [RegExp, (m: RegExpMatchArray) => [string, string, string?]][] = [
+  [/\b(\d{4})-(\d{2})-(\d{2})\b/, (m) => [m[1]!, m[2]!, m[3]]],
+  [new RegExp(`\\b${DAY}\\s+${MON},?\\s+(\\d{4})\\b`, "i"), (m) => [m[3]!, m[2]!, m[1]]],
+  [new RegExp(`\\b${MON}\\s+${DAY},?\\s+(\\d{4})\\b`, "i"), (m) => [m[3]!, m[1]!, m[2]]],
+  [new RegExp(`^\\s*${MON},?\\s+(\\d{4})\\s*$`, "i"), (m) => [m[2]!, m[1]!]],
+  [/^\s*(\d{4})-(\d{2})\s*$/, (m) => [m[1]!, m[2]!]],
+];
+
+/** The date a page shows under its title when its metadata names none (paulgraham.com's "July 2023", LessWrong's
+ *  "6th Aug 2021", Distill's byline, ai-2027.com's "Published April 3rd 2025"): read before the extractor, which
+ *  drops such lines as the page's. Only a short line between the title and the first paragraph of prose counts, so
+ *  a date the text talks about never becomes the page's. A month and year is kept as just that ("2023-07"). */
+export function shownDate(document: Document): string | undefined {
+  // The scholarly and Dublin Core tags (gwern.net, journals) say it where the extractor doesn't look.
+  for (const name of ["citation_publication_date", "citation_date", "dc.date.issued", "dcterms.issued", "dc.date"]) {
+    const v = document.querySelector(`meta[name="${name}" i]`)?.getAttribute("content");
+    const iso = v && dateIn(v);
+    if (iso) return iso;
+  }
+  const all = Array.from(document.body?.querySelectorAll("*") ?? []);
+  const away = (el: Element) => !!el.closest("nav, script, style, svg, aside, footer, header:not(article header), [class*=comment i]");
+  const short = (t: string) => t.split(" ").length <= 12;
+  const ownText = (el: Element) => Array.from(el.childNodes).filter((n) => n.nodeType === 3).map((n) => (n.textContent ?? "").replace(/\s+/g, " ").trim());
+  const isProse = (t: string) => !short(t) && /[.?!]/.test(t);
+  // From the title, or with no title from the block that holds the first prose (paulgraham.com's text runs on in
+  // one element, its date first), so a site's banner never gives a page its date.
+  const h1 = document.querySelector("article h1, main h1") ?? document.querySelector("h1");
+  const first = h1 ? undefined : all.find((el) => !away(el) && ((el.matches("p") && isProse((el.textContent ?? "").replace(/\s+/g, " ").trim())) || ownText(el).some(isProse)));
+  const start = h1 ?? (first && (ownText(first).some(isProse) ? first : first.parentElement));
+  if (!start) return undefined;
+  // A table above the text is data, not a byline, unless the text itself is laid out in that table.
+  const table = start.closest("table");
+  for (const el of all.slice(all.indexOf(start) + (h1 ? 1 : 0))) {
+    // A title figure's caption (Distill's) is not yet the text.
+    if (away(el) || el.closest("figure") || (el.closest("table") && el.closest("table") !== table)) continue;
+    const text = (el.textContent ?? "").replace(/\s+/g, " ").trim();
+    if (el !== start && el.matches("p") && isProse(text)) break;
+    const own = ownText(el);
+    const prose = own.findIndex(isProse);
+    for (const t of [el.matches("time[datetime]") ? el.getAttribute("datetime")! : "", short(text) ? text : "", ...(prose < 0 ? own : own.slice(0, prose))]) {
+      const iso = t && short(t) ? dateIn(t) : undefined;
+      if (iso) return iso;
+    }
+    if (prose >= 0) break;
+  }
+  if (!h1) return undefined;
+  // A line that says it is the date ("Published April 3rd 2025"; ai-2027.com's sits under its introduction): only in
+  // the title's own part, before the next heading and inside its article, never in a list of other posts.
+  const article = h1.closest("article");
+  const after = all.slice(all.indexOf(h1) + 1);
+  const next = after.findIndex((el) => el.matches("h2"));
+  for (const el of next < 0 ? after : after.slice(0, next)) {
+    const text = (el.textContent ?? "").replace(/\s+/g, " ").trim();
+    if (away(el) || (article && !article.contains(el)) || !/^(published|posted|written|dated)\b/i.test(text) || !short(text)) continue;
+    const iso = dateIn(text);
+    if (iso) return iso;
+  }
+  return undefined;
+}
+
+/** The first date in a short line, as ISO: a day, or a month and year when that is all it says. */
+function dateIn(text: string): string | undefined {
+  for (const [re, parts] of SHOWN) {
+    const m = text.match(re);
+    if (!m) continue;
+    const [y, mo, d] = parts(m);
+    const month = /^\d+$/.test(mo) ? Number(mo) : MONTHS.indexOf(mo.slice(0, 3).toLowerCase()) + 1;
+    const day = d === undefined ? undefined : Number(d);
+    // A day the month doesn't have ("February 31") is no date: Date.parse would roll it into March.
+    const real = new Date(Date.UTC(Number(y), month - 1, day ?? 1));
+    if (month < 1 || month > 12 || real.getUTCMonth() !== month - 1 || real.getUTCDate() !== (day ?? 1)) continue;
+    const iso = `${y}-${String(month).padStart(2, "0")}${day === undefined ? "" : `-${String(day).padStart(2, "0")}`}`;
+    if (Date.parse(iso) > Date.now()) continue;
+    return iso;
+  }
+  return undefined;
+}
+
+// SVG's own mixed-case names, which an HTML parser lowercases: a saved drawing needs them back to draw.
+const SVG_NAMES = ["altGlyph", "animateMotion", "animateTransform", "clipPath", "feBlend", "feColorMatrix", "feComponentTransfer", "feComposite", "feConvolveMatrix", "feDiffuseLighting", "feDisplacementMap", "feDistantLight", "feDropShadow", "feFlood", "feFuncA", "feFuncB", "feFuncG", "feFuncR", "feGaussianBlur", "feImage", "feMerge", "feMergeNode", "feMorphology", "feOffset", "fePointLight", "feSpecularLighting", "feSpotLight", "feTile", "feTurbulence", "foreignObject", "linearGradient", "radialGradient", "textPath"];
+const SVG_NAME = new RegExp(`(</?)(${SVG_NAMES.join("|")})(?=[\\s/>])`, "gi");
+const SVG_CASE = new Map(SVG_NAMES.map((n) => [n.toLowerCase(), n]));
+
+/** A drawing set in the page as `<svg>` is a picture of the text, saved beside it like any image; an icon (small,
+ *  hidden from screen readers, or inside a link or button) is the page's decoration and goes. The extractor would
+ *  otherwise leave the drawing's markup in the text (ai-2027.com's charts, Quanta's logo). A frame with no web page
+ *  of its own (`about:blank`, MDN's live samples drawn by a script) goes too. Returns the drawings, to save.
+ *  A drawing styled by the page's stylesheet is saved without it, so its colors can differ from the page's. */
+function drawings(document: Document, url: string, spent: number): Asset[] {
+  const assets: Asset[] = [];
+  let total = spent;
+  const web = (v: string | null) => {
+    try {
+      return !!v && /^https?:$/.test(new URL(v, url).protocol);
+    } catch {
+      return false;
+    }
+  };
+  for (const f of Array.from(document.querySelectorAll("iframe"))) {
+    const src = [f.getAttribute("src"), f.getAttribute("data-src")].find(web);
+    if (!src) f.remove();
+    else f.setAttribute("src", new URL(src, url).href);
+  }
+  for (const svg of Array.from(document.querySelectorAll("svg"))) {
+    if (!svg.isConnected || svg.parentElement?.closest("svg, math") || svg.closest("math, mjx-container, .katex, .MathJax")) continue;
+    const box = (svg.getAttribute("viewBox") ?? "").split(/[\s,]+/).map(Number);
+    const style = svg.getAttribute("style") ?? "";
+    const size = (a: string, i: number) => parseFloat(svg.getAttribute(a) ?? "") || parseFloat(style.match(new RegExp(`(?:^|;)\\s*${a}\\s*:\\s*([\\d.]+)px`))?.[1] ?? "") || box[i] || 0;
+    const w = size("width", 2), h = size("height", 3);
+    // A drawing a script has yet to fill, or a hidden sheet of shapes for others to use, shows nothing.
+    const empty = !svg.querySelector("path, rect, circle, line, polyline, polygon, ellipse, text, image, use") || /display\s*:\s*none/.test(style);
+    // A drawing with no words and no size of its own, only the one the page's style gives it (an arrow laid over a
+    // figure, a pictogram drawn in a 100-unit box), is the page's decoration. A chart labels what it draws, and an
+    // exported figure (matplotlib, Inkscape) states its size.
+    const labeled = Array.from(svg.querySelectorAll("text, foreignObject")).some((t) => /\p{L}|\d/u.test(t.textContent ?? ""));
+    const stated = (a: string) => parseFloat(svg.getAttribute(a) ?? "") || parseFloat(style.match(new RegExp(`(?:^|;)\\s*${a}\\s*:\\s*([\\d.]+)px`))?.[1] ?? "");
+    const icon = empty || (!labeled && !(stated("width") && stated("height"))) || (w && w <= 48) || (h && h <= 48) || svg.closest("a, button, label, [role=button]") || /^(true|presentation|none)$/.test(svg.getAttribute("aria-hidden") ?? svg.getAttribute("role") ?? "") || /icon/i.test(svg.getAttribute("class") ?? "");
+    if (!icon && !svg.getAttribute("xmlns")) svg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+    const xml = svg.outerHTML.replace(SVG_NAME, (_, open: string, name: string) => open + SVG_CASE.get(name.toLowerCase())).replace(/<(br|hr|img|input|wbr)\b([^>]*?)\/?>/gi, "<$1$2/>");
+    const data = new TextEncoder().encode(xml);
+    if (icon || data.length > MAX_IMAGE || total + data.length > MAX_TOTAL) {
+      svg.remove();
+      continue;
+    }
+    total += data.length;
+    const asset = { name: assetName(data, "svg"), data };
+    assets.push(asset);
+    const img = document.createElement("img");
+    img.setAttribute("alt", (svg.querySelector("title")?.textContent ?? svg.getAttribute("aria-label") ?? "").trim());
+    img.setAttribute("src", HELD + asset.name);
+    svg.replaceWith(img);
+  }
+  return assets;
+}
+
 async function readHtml(html: string, url: string, min: number): Promise<WebDoc> {
   if (!html.trim()) throw new Error("This HTML file is empty. Open the page in your browser and save a fresh copy, or paste its text here.");
   // A chat shared from Claude, as the browser drew it.
@@ -551,7 +699,9 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     // MathML's XML annotations are alternate representations. Defuddle can turn both into one formula.
     for (const annotation of document.querySelectorAll("math semantics > annotation-xml")) annotation.remove();
     for (const math of document.querySelectorAll("math")) joinMatrixTables(math as unknown as Element);
+    const shown = shownDate(document as unknown as Document);
     const charts = await drawCharts(document as unknown as Document, html);
+    charts.push(...drawings(document as unknown as Document, url, charts.reduce((n, a) => n + a.data.length, 0)));
     const h1 = document.querySelector("h1")?.textContent ?? undefined;
     const paper = paperAuthors(document as unknown as Document);
     // linkedom's window is the real one where there is one (the iPhone's web view), and its
@@ -568,7 +718,7 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     if (markdown.length > min) {
       // Only the charts the article kept (one in a sidebar is gone with it).
       const assets = charts.filter((a) => markdown.includes(`assets/${a.name}`));
-      return { title: siteless(r.title, h1) || url, author: paper ?? poster ?? cleanAuthor(r.author) ?? cleanAuthor(linked), published: cleanDate(r.published), markdown: markdown + "\n", ...(assets.length ? { assets } : {}) };
+      return { title: siteless(r.title, h1) || url, author: paper ?? poster ?? cleanAuthor(r.author) ?? cleanAuthor(linked), published: cleanDate(r.published) ?? shown, markdown: markdown + "\n", ...(assets.length ? { assets } : {}) };
     }
   } catch {
     // fall through to Readability

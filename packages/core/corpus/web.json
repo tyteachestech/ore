@@ -1,0 +1,180 @@
+{
+ "entries": [
+  {
+   "add": "situational-awareness-ai-from-gpt-4-to-agi.html.gz",
+   "url": "https://situational-awareness.ai/from-gpt-4-to-agi/",
+   "sha256": "4649b45d0dcaa6f03d668f2ea13a7637fd11e782e2cd115fa158b8e4872bf4c9",
+   "note": "long essay site (Situational Awareness)",
+   "saved": "2026-12-05",
+   "private": true
+  },
+  {
+   "add": "lesswrong-com-posts-6xgy6caf2jqhhynhl-what-2026-looks-like.html.gz",
+   "url": "https://www.lesswrong.com/posts/6Xgy6CAf2jqHhynHL/what-2026-looks-like",
+   "sha256": "c90a2bed2f1004ed6a7f953992e5849827256f42270a66917f5b6094dfd4612f",
+   "note": "LessWrong post with comments",
+   "saved": "2026-12-05",
+   "private": true
+  },
+  {
+   "add": "paulgraham-com-greatwork-html.html.gz",
+   "url": "https://paulgraham.com/greatwork.html",
+   "sha256": "06c8e85fc5900b9c14e216b266501388e3d701839189cf5c131f110bd706bcfa",
+   "note": "Paul Graham essay (table layout)",
+   "saved": "2026-12-05",
+   "private": true
+  },
+  {
+   "add": "waitbutwhy-com-2015-01-artificial-intelligence-revolution-1-.html.gz",
+   "url": "https://waitbutwhy.com/2015/01/artificial-intelligence-revolution-1.html",
+   "sha256": "53d9c10a8d57f9af585ad14ffe79f80c514f8f8e888261300cddee378d8b71a8",
+   "note": "Wait But Why (two kinds of footnotes)",
+   "saved": "2026-12-05",
+   "private": true
+  },
+  {
+   "add": "distill-pub-2017-momentum.html.gz",
+   "url": "https://distill.pub/2017/momentum/",
+   "sha256": "fbd5ebc8b95d1b457eacf603dd5c560018b2a6f7ec1975bc9b125a825248a228",
+   "note": "Distill article (CC BY 4.0)",
+   "saved": "2026-12-05"
+  },
+  {
+   "add": "lilianweng-github-io-posts-2023-06-23-agent.html.gz",
+   "url": "https://lilianweng.github.io/posts/2023-06-23-agent/",
+   "sha256": "b63d017c5cae38436dd86565e71d5740f766520435c555ee4b13256de201638f",
+   "note": "Lilian Weng blog (Hugo)",
+   "saved": "2026-12-05",
+   "private": true
+  },
+  {
+   "add": "anthropic-com-research-building-effective-agents.html.gz",
+   "url": "https://www.anthropic.com/research/building-effective-agents",
+   "sha256": "d6c7a08df0a8d86054c5aab1b7b81b2e56b0e8a5b5b78a6e872bed2809be50f7",
+   "note": "Anthropic research post",
+   "saved": "2026-12-05",
+   "private": true
+  },
+  {
+   "add": "gwern-net-scaling-hypothesis.html.gz",
+   "url": "https://gwern.net/scaling-hypothesis",
+   "sha256": "6b4a3525b93839980c72cc385fc9617a5b7a646bde145029a73245d9e0c600d7",
+   "note": "gwern.net essay with sidenotes (CC0)",
+   "saved": "2026-12-05"
+  },
+  {
+   "add": "en-wikipedia-org-wiki-spaced-repetition.html.gz",
+   "url": "https://en.wikipedia.org/wiki/Spaced_repetition",
+   "sha256": "c7c21787c966d725b332311649031725de4a7b4b807243f2fc586970f4e44f69",
+   "note": "Wikipedia (CC BY-SA 4.0)",
+   "saved": "2026-12-05"
+  },
+  {
+   "add": "developer-mozilla-org-en-us-docs-web-html-element-details.html.gz",
+   "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Element/details",
+   "sha256": "aeda47cf31ce84972ad9c2e60b9fbf3bc3ab2c793c238b454bff9dfe73115362",
+   "note": "MDN docs page (CC BY-SA 2.5)",
+   "saved": "2026-12-05"
+  },
+  {
+   "add": "docs-python-org-3-tutorial-classes-html.html.gz",
+   "url": "https://docs.python.org/3/tutorial/classes.html",
+   "sha256": "287ab3c5bdfd8ba86feda0f5bf31c8326831757e438009a5de84bf789b6dabf6",
+   "note": "Python docs tutorial (PSF license)",
+   "saved": "2026-12-05"
+  },
+  {
+   "add": "quantamagazine-org-a-new-era-for-the-dawn-of-life-20261112.html.gz",
+   "url": "https://www.quantamagazine.org/a-new-era-for-the-dawn-of-life-20261112/",
+   "sha256": "323f2dcfb1ee6a027bddd9ab6fb1e76154c048f847f91c1103731379ddb6dd04",
+   "note": "Quanta series hub page (no article)",
+   "saved": "2026-12-05",
+   "private": true
+  },
+  {
+   "add": "bbc-com-news-articles-cmrrgn7k29wdo.html.gz",
+   "url": "https://www.bbc.com/news/articles/cmrrgn7k29wdo",
+   "sha256": "104e7ad9b09d91b400d5d89e38d7105cdaf18249dbcf59e7c315acaba2fcb500",
+   "note": "BBC News article",
+   "saved": "2026-12-05",
+   "private": true
+  },
+  {
+   "add": "ourworldindata-org-artificial-intelligence.html.gz",
+   "url": "https://ourworldindata.org/artificial-intelligence",
+   "sha256": "e3ad640d8eaa1753e67458ec727ee69cd9b4706b32c90b9ef74dc753df5cf73f",
+   "note": "Our World in Data topic page (CC BY 4.0)",
+   "saved": "2026-12-05"
+  },
+  {
+   "add": "astralcodexten-com-p-among-the-giants.html.gz",
+   "url": "https://www.astralcodexten.com/p/among-the-giants",
+   "sha256": "94ec68cc4caf3d6f950a303e1f8852285306e2931914ba2a6ab594941e6f5688",
+   "note": "Substack post (ACX)",
+   "saved": "2026-12-05",
+   "private": true
+  },
+  {
+   "add": "simonwillison-net-2024-dec-31-llms-in-2024.html.gz",
+   "url": "https://simonwillison.net/2024/Dec/31/llms-in-2024/",
+   "sha256": "e863295344687406a46ab403b8c57ca056aa174a746192c03c4e4145f7ef01ce",
+   "note": "Simon Willison blog",
+   "saved": "2026-12-05",
+   "private": true
+  },
+  {
+   "add": "karpathy-github-io-2015-05-21-rnn-effectiveness.html.gz",
+   "url": "https://karpathy.github.io/2015/05/21/rnn-effectiveness/",
+   "sha256": "a7e1f08690501dba63b8e8a310e4204647e7c468f752c1f24a3ef454c82bd00f",
+   "note": "Karpathy blog (Jekyll)",
+   "saved": "2026-12-05",
+   "private": true
+  },
+  {
+   "add": "vox-com-future-perfect-513193-rfk-jr-ultra-processed-foods-d.html.gz",
+   "url": "https://www.vox.com/future-perfect/513193/rfk-jr-ultra-processed-foods-definition",
+   "sha256": "2e798104e3cbcce1bcb399bd47acb508d7f70db50c667fefedd3cb6bc3d4bc93",
+   "note": "Vox article",
+   "saved": "2026-12-05",
+   "private": true
+  },
+  {
+   "add": "arxiv-org-html-2310-06825.html.gz",
+   "url": "https://arxiv.org/html/2310.06825",
+   "sha256": "86910ec87a225daa824b7d3acb0a16c720b79f6554d7efba7a2c8685ddd6b0ff",
+   "note": "arXiv HTML paper, Mistral 7B (CC BY 4.0)",
+   "saved": "2026-12-05"
+  },
+  {
+   "add": "blogs-windows-com-windows-insider-2026-12-04-copilot-code-pr.html.gz",
+   "url": "https://blogs.windows.com/windows-insider/2026/12/04/copilot-code-preview-now-available-to-windows-insiders-build-the-tool-youve-been-wishing-for/",
+   "sha256": "8c9f908a7fa7bfe0670df938b2993a4e62c5a8a7f62d6a8d17d902d0a7d1f8f2",
+   "note": "Windows blog (WordPress)",
+   "saved": "2026-12-05",
+   "private": true
+  },
+  {
+   "add": "docs-github-com-en-get-started-writing-on-github-working-wit.html.gz",
+   "url": "https://docs.github.com/en/get-started/writing-on-github/working-with-advanced-formatting/organizing-information-with-collapsed-sections",
+   "sha256": "d502d9f3cb4f93503716c6be7e84f7556978cfdd2f06658c31fe8594d8f3c61d",
+   "note": "GitHub Docs with collapsed sections (CC BY 4.0)",
+   "saved": "2026-12-05"
+  },
+  {
+   "add": "jvns-ca-blog-2024-11-18-how-to-import-a-javascript-library.html.gz",
+   "url": "https://jvns.ca/blog/2024/11/18/how-to-import-a-javascript-library/",
+   "sha256": "257d8e8e265c69fe87e670124abd20eb904afa063466f0f09709d12ec6e50eb0",
+   "note": "Julia Evans blog",
+   "saved": "2026-12-05",
+   "private": true
+  },
+  {
+   "add": "ai-2027-com-race.html.gz",
+   "url": "https://ai-2027.com/race",
+   "sha256": "3f7a5bc5cfad5683949d739526b260f90605bd289b0cb541f42615628ccc5b53",
+   "note": "AI 2027 race ending (Next.js, fold-out boxes, sidebar charts)",
+   "saved": "2026-12-05",
+   "private": true
+  }
+ ]
+}

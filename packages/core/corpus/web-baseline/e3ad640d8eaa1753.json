@@ -1,0 +1,41 @@
+{
+ "key": "e3ad640d8eaa1753",
+ "add": "https://ourworldindata.org/artificial-intelligence",
+ "note": "Our World in Data topic page (CC BY 4.0)",
+ "fp": {
+  "type": "article",
+  "title": "Artificial Intelligence",
+  "author": "Edouard Mathieu, Charlie Giattino, Veronika Samborska, Max Roser",
+  "published": "2023-09-21T13:44:00.000Z",
+  "words": 995,
+  "headings": [
+   "### Interested in this topic?",
+   "## Research & Writing",
+   "### [No matter how you ask, more Americans are negative than positive about AI](https://ourworldindata.org/no-matter-how-you-ask-more-americans-are-negative-than-positive-about-ai)",
+   "### [Scaling up: how increasing inputs has made artificial intelligence more capable](https://ourworldindata.org/scaling-up-ai)",
+   "### [Technology over the long run: zoom out to see how dramatically the world can change within a lifetime](https://ourworldindata.org/technology-long-run)",
+   "## Previous Writing on Artificial Intelligence",
+   "### [Artificial intelligence is transforming our world — it is on all of us to make sure that it goes well](https://ourworldindata.org/ai-impact)",
+   "### [Artificial intelligence has advanced despite having few resources dedicated to its development — now investments have increased substantially](https://ourworldindata.org/ai-investments)",
+   "### [The brief history of artificial intelligence: the world has changed fast — what might be next?](https://ourworldindata.org/brief-history-of-ai)",
+   "### [AI timelines: What do experts in artificial intelligence expect for the future?](https://ourworldindata.org/ai-timelines)",
+   "## Data Insights on Artificial Intelligence",
+   "## Explore data on notable AI models from Epoch AI",
+   "## All Charts on Artificial Intelligence(48 charts)",
+   "### Cite this work",
+   "### Reuse this work freely"
+  ],
+  "code": 2,
+  "tables": 0,
+  "math": 0,
+  "images": 20,
+  "first": "artificial intelligence ai systems already greatly impact our lives they increasingly shape",
+  "last": "and redistribution all of our charts can be embedded in any site"
+ },
+ "flags": [
+  {
+   "rule": "heading-is-a-paragraph",
+   "detail": "1: “[No matter how you ask, more Americans are negative than positive about AI](https://ourwor…”"
+  }
+ ]
+}

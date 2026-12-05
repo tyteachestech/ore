@@ -1,0 +1,45 @@
+{
+ "key": "fbd5ebc8b95d1b45",
+ "add": "https://distill.pub/2017/momentum/",
+ "note": "Distill article (CC BY 4.0)",
+ "fp": {
+  "type": "article",
+  "title": "Why Momentum Really Works",
+  "author": "Gabriel Goh",
+  "published": "2017-04-04",
+  "words": 8398,
+  "headings": [
+   "## First Steps: Gradient Descent",
+   "### Decomposing the Error",
+   "### Choosing A Step-size",
+   "## Example: Polynomial Regression",
+   "## The Dynamics of Momentum",
+   "### The Critical Damping Coefficient",
+   "### Optimal parameters",
+   "## Example: The Colorization Problem",
+   "## The Limits of Descent",
+   "### Adventures in Algorithmic Space",
+   "### The Resisting Oracle",
+   "## Momentum with Stochastic Gradients",
+   "## Onwards and Downwards",
+   "### Acknowledgments",
+   "#### Discussion and Review",
+   "### Footnotes",
+   "### References",
+   "### Updates and Corrections",
+   "### Citations and Reuse"
+  ],
+  "code": 2,
+  "tables": 0,
+  "math": 268,
+  "images": 0,
+  "first": "star alpha lambda beta r alpha beta beta 0 beta 1 alpha",
+  "last": "epsilon k 0 and the fourth uses the fact they are uncorrelated"
+ },
+ "flags": [
+  {
+   "rule": "html-left-in",
+   "detail": "22: <sup> </sup> <sup>"
+  }
+ ]
+}
