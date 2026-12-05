@@ -123,7 +123,7 @@ test("a YouTube channel's feed is tried again when YouTube's feed server stumble
   expect(n).toBe(2);
 });
 
-test("keep.md's X feeds are tried a third time: its lookup of a real account answers 404 at random (F-new-keepmd-404)", async () => {
+test("keep.md's X feeds are tried a third time: its lookup of a real account answers 404 at random (F1221)", async () => {
   let n = 0;
   globalThis.fetch = (async () => (++n < 3 ? new Response("X profile not found.", { status: 404 }) : new Response(RSS, { headers: { "content-type": "application/rss+xml" } }))) as unknown as typeof fetch;
   const lib = await tempLibrary();
@@ -131,7 +131,7 @@ test("keep.md's X feeds are tried a third time: its lookup of a real account ans
   expect(n).toBe(3);
 });
 
-test("a feed that read fine and then fails keeps quiet for a day; one that never read says so at once (F-new-keepmd-404)", async () => {
+test("a feed that read fine and then fails keeps quiet for a day; one that never read says so at once (F1221)", async () => {
   const lib = await tempLibrary();
   const url = "https://blog.example.com/feed.xml";
   globalThis.fetch = (async () => new Response(RSS, { headers: { "content-type": "application/rss+xml" } })) as unknown as typeof fetch;

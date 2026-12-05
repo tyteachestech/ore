@@ -34,7 +34,7 @@ const FeedsFile = z.object({ feeds: z.array(FeedSchema).default([]) });
 export type Post = { feed: string; url: string; title: string; author?: string; published?: string; image?: string; summary?: string };
 /** `failing_since`: the first of the failed checks in a row, set when the feed had read fine before them. */
 type Cache = { generation?: number; feeds: Record<string, { generation?: number; checked_at: string; error?: string; failing_since?: string; posts: Post[] }> };
-/** A feed that read fine and now fails is given a day before the Feed says so (2026-12-04, F-new-keepmd-404): most
+/** A feed that read fine and now fails is given a day before the Feed says so (2026-12-04, F1221): most
  *  failures are the feed's server stumbling, his posts stay, and a red line he can do nothing about is noise. One
  *  that never read says so at once. Reopen if he misses a feed that died because the line came a day late. */
 const QUIET_MS = 86400_000;
