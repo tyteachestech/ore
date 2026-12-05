@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { titleScore, asksQuestion, textHits, snippet, linkOf, linkRows } from "../src/Palette";
+import { asksQuestion, textHits, snippet, linkOf, linkRows } from "../src/Palette";
+import { nameRank as titleScore } from "../src/match";
 
 test("a title matches only when every query word is in it", () => {
   expect(titleScore("Notes on spaced repetition scheduling (FSRS)", "section")).toBe(0);
