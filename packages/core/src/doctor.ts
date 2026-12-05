@@ -83,7 +83,10 @@ export async function doctor(lib: Library, opts: { fix?: boolean } = {}): Promis
             await withLock(paths.lock(lib), () => recoverReimport(lib, dir));
             fixed.push(`${rel(dir)}: restored doc.md from an interrupted reimport`);
           } else add("warn", dir, "an interrupted reimport left doc.md missing; run ore doctor --fix to restore its saved copy");
-        } else add("warn", dir, "an add that stopped before it finished (no doc.md), so it is not in the library; delete this folder, then add the source again");
+        } else if (existsSync(join(dir, ".doc.md.icloud")))
+          // Evicted, not lost: deleting the folder would take his highlights and notes with it (F-new-evicted-doc).
+          add("warn", dir, "iCloud hasn't downloaded this source's doc.md yet, so it isn't listed: open the folder in Finder, or wait, and it comes back");
+        else add("warn", dir, "an add that stopped before it finished (no doc.md), so it is not in the library; delete this folder, then add the source again");
       }
 
   const items = new Map<string, Item>();
@@ -258,7 +261,34 @@ export async function doctor(lib: Library, opts: { fix?: boolean } = {}): Promis
     }
   }
 
+  for (const [copy, of] of syncedCopies(lib)) add("warn", copy, `a synced copy of ${basename(of)} that differs from it (two devices wrote it at once); Ore reads only ${basename(of)}, so move what you need from the copy into it, then delete the copy`);
+
   const unique = issues.filter((i, n) => issues.findIndex((j) => j.path === i.path && j.message === i.message) === n);
   const errors = unique.filter((i) => i.level === "error").length;
   return { ok: errors === 0, errors, warnings: unique.length - errors, issues: unique, fixed };
+}
+
+/** The copies iCloud makes when two devices wrote one file ("notes 2.md" beside "notes.md") of a file Ore reads one copy
+ *  of, each with the file it copies, where the two differ (F-new-synced-copies): a phone's lines in a note's copy were
+ *  never seen. Logs (`.jsonl`) are read with their copies, and a source folder's copy is its own check above. */
+function syncedCopies(lib: Library): [string, string][] {
+  const out: [string, string][] = [];
+  const look = (dir: string) => {
+    for (const name of visible(dir)) {
+      const m = name.match(/^(.+) \d+(\.(?:md|yaml|json))$/);
+      if (!m) continue;
+      const of = join(dir, m[1]! + m[2]!);
+      if (existsSync(of) && statSync(join(dir, name)).isFile() && readFileSync(join(dir, name), "utf8") !== readFileSync(of, "utf8")) out.push([join(dir, name), of]);
+    }
+  };
+  look(lib.root);
+  look(paths.cards(lib));
+  look(paths.topics(lib));
+  for (const dir of itemDirs(lib)) look(dir);
+  const walk = (dir: string) => {
+    look(dir);
+    for (const d of subdirs(dir)) walk(join(dir, d));
+  };
+  walk(paths.skillNotes(lib));
+  return out;
 }

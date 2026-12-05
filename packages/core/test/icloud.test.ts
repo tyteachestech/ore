@@ -1,0 +1,110 @@
+import { describe, expect, test } from "bun:test";
+import { copyFileSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
+import { listCards, writeNewCard } from "../src/cards.ts";
+import { doctor } from "../src/doctor.ts";
+import { addSnippet } from "../src/ingest/index.ts";
+import { paths } from "../src/library.ts";
+import { getNotes, setNotes } from "../src/notes.ts";
+import { readReviews, reviewLogFiles } from "../src/reviews.ts";
+import { endSession, readSessions, startSession } from "../src/sessions.ts";
+import { cardHistory, recordReview } from "../src/study.ts";
+import { tempLibrary } from "./helpers.ts";
+
+// The library as iCloud leaves it (icloud-grid.test.ts names what each test here covers): a file evicted to a
+// ".<name>.icloud" placeholder, a copy it made when two devices wrote one file ("notes 2.md"), a file it brought
+// down half-written, and a device's logs arriving late or out of order.
+
+async function library() {
+  const lib = await tempLibrary();
+  const { item } = await addSnippet(lib, { text: "Spacing beats massing. ".repeat(20) });
+  const card = writeNewCard(lib, { kind: "card", item: item.meta.id, skills: ["learning"], topics: [], content_type: "fact", question: "Q?", answer: "A", rubric: [] });
+  return { lib, item, card };
+}
+const evict = (f: string) => renameSync(f, join(dirname(f), `.${basename(f)}.icloud`));
+const messages = async (lib: { root: string }) => (await doctor(lib)).issues.map((i) => `${i.path}: ${i.message}`);
+
+describe("iCloud: a file not downloaded yet", () => {
+  test("a source whose doc.md iCloud hasn't downloaded is waiting, never an add to delete (F-new-evicted-doc)", async () => {
+    const { lib, item } = await library();
+    evict(join(item.dir, "doc.md"));
+    const said = (await messages(lib)).join("\n");
+    expect(said).toContain("iCloud hasn't downloaded");
+    expect(said).not.toContain("delete this folder");
+  });
+});
+
+describe("iCloud: a copy made when two devices wrote one file", () => {
+  test("a synced copy of a source's note holding lines the note doesn't is named by doctor, so the phone's lines aren't lost (F-new-synced-copies)", async () => {
+    const { lib, item } = await library();
+    await setNotes(lib, item.meta.id, "my note line\n");
+    writeFileSync(join(item.dir, "notes 2.md"), "my note line\nthe line the phone wrote\n");
+    expect(getNotes(lib, item.meta.id).text).toBe("my note line\n");
+    const said = (await messages(lib)).join("\n");
+    expect(said).toContain("notes 2.md: a synced copy of notes.md");
+  });
+
+  test("a synced copy of skills.yaml, a card or a doc.md that differs is named; one the same as its file is not (F-new-synced-copies)", async () => {
+    const { lib, item, card } = await library();
+    const cardFile = join(paths.cards(lib), `${card.meta.id}.md`);
+    writeFileSync(join(lib.root, "skills 2.yaml"), readFileSync(paths.skills(lib), "utf8") + "# the phone's edit\n");
+    writeFileSync(join(paths.cards(lib), `${card.meta.id} 2.md`), readFileSync(cardFile, "utf8").replace("Q?", "Q, as the phone worded it?"));
+    copyFileSync(join(item.dir, "doc.md"), join(item.dir, "doc 2.md"));
+    const said = (await messages(lib)).join("\n");
+    expect(said).toContain("skills 2.yaml: a synced copy of skills.yaml");
+    expect(said).toContain(`${card.meta.id} 2.md: a synced copy of ${card.meta.id}.md`);
+    expect(said).not.toContain("doc 2.md");
+  });
+
+  test("a synced copy of a review or session log counts each line once", async () => {
+    const { lib, card } = await library();
+    await startSession(lib);
+    await recordReview(lib, card.meta.id, { rating: 3, confidence: 2 });
+    await endSession(lib);
+    const [log] = reviewLogFiles(lib);
+    copyFileSync(log!, log!.replace(/\.jsonl$/, " 2.jsonl"));
+    const session = join(paths.sessions(lib), basename(log!));
+    copyFileSync(session, session.replace(/\.jsonl$/, " 2.jsonl"));
+    expect(readReviews(lib)).toHaveLength(1);
+    expect(readSessions(lib).filter((s) => s.type === "end")).toHaveLength(1);
+  });
+});
+
+describe("iCloud: a file brought down half-written", () => {
+  test("a card cut before its frontmatter ends leaves review and is named, and the rest of the library reads", async () => {
+    const { lib, card } = await library();
+    const f = join(paths.cards(lib), `${card.meta.id}.md`);
+    writeFileSync(f, readFileSync(f, "utf8").slice(0, 40));
+    expect(listCards(lib)).toHaveLength(0);
+    expect((await messages(lib)).join("\n")).toContain(`${card.meta.id}.md: frontmatter: missing closing ---`);
+  });
+});
+
+describe("iCloud: logs arriving late or out of order", () => {
+  test("a phone's log that arrives after the Mac's later reviews replays in time order, whatever order the lines sit in", async () => {
+    const { lib, card } = await library();
+    const id = card.meta.id;
+    const at = (d: string) => new Date(`2026-06-${d}T12:00:00Z`);
+    const was = process.env.ORE_DEVICE;
+    try {
+      process.env.ORE_DEVICE = "iphone";
+      await recordReview(lib, id, { rating: 3, confidence: 2, now: at("01") });
+      const phoneLog = reviewLogFiles(lib)[0]!;
+      const phoneLines = readFileSync(phoneLog, "utf8");
+      // iCloud hasn't brought the phone's log yet when the Mac rates the card twice more.
+      renameSync(phoneLog, `${phoneLog}.held`);
+      process.env.ORE_DEVICE = "mac";
+      await recordReview(lib, id, { rating: 3, confidence: 2, now: at("05") });
+      await recordReview(lib, id, { rating: 1, confidence: 2, now: at("20") });
+      const macLog = reviewLogFiles(lib)[0]!;
+      // The phone's log comes down, and the Mac's lines sit newest first (a hand merge).
+      writeFileSync(phoneLog, phoneLines);
+      writeFileSync(macLog, readFileSync(macLog, "utf8").trim().split("\n").reverse().join("\n") + "\n");
+    } finally {
+      if (was === undefined) delete process.env.ORE_DEVICE;
+      else process.env.ORE_DEVICE = was;
+    }
+    expect(readReviews(lib).map((r) => r.ts.slice(0, 10))).toEqual(["2026-06-01", "2026-06-05", "2026-06-20"]);
+    expect(cardHistory(lib, id, at("21")).reviews.map((r) => r.rating)).toEqual([3, 3, 1]);
+  });
+});
