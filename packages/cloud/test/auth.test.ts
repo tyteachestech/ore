@@ -243,3 +243,16 @@ test("answers are never cached or sniffed", async () => {
   const res = await makeHandler(auth)(new Request("http://x/nope"));
   expect([res.headers.get("cache-control"), res.headers.get("x-content-type-options")]).toEqual(["no-store", "nosniff"]);
 });
+
+test("kept in the database, the sign-in limit holds across a restart (a Durable Object put to sleep forgets its memory)", () => {
+  const db = sqlite(":memory:");
+  let now = 1_000;
+  const make = () => limiter(10, 900, () => now, undefined, { sql: db, name: "sign-in" });
+  const first = make();
+  for (let i = 0; i < 10; i++) expect(first("203.0.113.9")).toBe(true);
+  const woken = make();
+  expect(woken("203.0.113.9")).toBe(false);
+  expect(woken("198.51.100.1")).toBe(true);
+  now += 900;
+  expect(woken("203.0.113.9")).toBe(true);
+});

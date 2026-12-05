@@ -16,6 +16,7 @@ export type ImportJob = { url: string } | { name: string; bytes: Uint8Array; bes
 /** A source bigger than this is refused before it is read: the Mac's own import has no such limit, but a
  *  server must not let one upload fill its disk. Revisit with the phone's real largest PDFs. */
 export const MAX_UPLOAD = 200 * 1024 * 1024;
+export const BUSY = { refused: "Ore's server is busy just now. Try again in a minute." };
 export const TOO_BIG = { refused: "This file is too big for Ore's server. Add it on your Mac." };
 
 const HEADERS = { "cache-control": "no-store", "x-content-type-options": "nosniff" };
@@ -85,10 +86,11 @@ const ROUTES: Record<string, string> = { "/health": "GET", "/auth/nonce": "POST"
 export const handler = (auth: Auth, allowed: (who: string) => boolean, importer: Importer, ai?: Ai, db?: Sql) => {
   const once = nonces(auth, db);
   const running = new Map<string, number>();
-  const hourly = limiter(IMPORTS.perHour, 3600);
+  const kept = (name: string) => (db ? { sql: db, name } : undefined);
+  const hourly = limiter(IMPORTS.perHour, 3600, undefined, undefined, kept("imports"));
   let total = 0;
   const now = auth.now ?? (() => Math.floor(Date.now() / 1000));
-  const askAi = ai && aiRoute(ai, now, limiter(AI.perMinute, 60, now));
+  const askAi = ai && aiRoute(ai, now, limiter(AI.perMinute, 60, now, undefined, kept("ai")));
   return async function handle(req: Request, who = "unknown"): Promise<Response> {
   const url = new URL(req.url);
   const method = ROUTES[url.pathname];
@@ -111,7 +113,7 @@ export const handler = (auth: Auth, allowed: (who: string) => boolean, importer:
   if (url.pathname === "/ai") return askAi ? askAi(account, (max) => capped(req, max), req.signal) : json({ error: "Ore's own AI isn't set up on this server." }, 503);
   const mine = running.get(sub) ?? 0;
   if (mine >= IMPORTS.perAccount) return json({ refused: "Ore's server is still reading the last ones you sent. Wait for one to finish, then send this again." }, 429);
-  if (total >= IMPORTS.total) return json({ refused: "Ore's server is busy just now. Try again in a minute." }, 503);
+  if (total >= IMPORTS.total) return json(BUSY, 503);
   running.set(sub, mine + 1);
   total++;
   try {

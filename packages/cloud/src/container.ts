@@ -1,5 +1,5 @@
 import { guarded } from "./guard.ts";
-import { importRoute, json, MAX_UPLOAD, reply } from "./handler.ts";
+import { BUSY, importRoute, IMPORTS, json, MAX_UPLOAD, reply } from "./handler.ts";
 import { isolated } from "./isolate.ts";
 import { unsafeTools } from "./server.ts";
 
@@ -12,13 +12,24 @@ const tools = unsafeTools();
 if (tools.length) throw new Error(`Remove ${tools.join(", ")} from the image: it opens links itself, past Ore's guard on private addresses.`);
 globalThis.fetch = guarded(globalThis.fetch);
 
+// The Worker lets in four at once, but counts in memory a deploy can replace mid-import: this one holds here too.
+let running = 0;
+
 const server = Bun.serve({
   port: Number(process.env.PORT ?? 8080),
   hostname: "0.0.0.0",
   maxRequestBodySize: MAX_UPLOAD + 1,
   async fetch(req) {
     const url = new URL(req.url);
-    if (url.pathname === "/import" && req.method === "POST") return importRoute(req, url, async (job) => reply(await isolated(job)));
+    if (url.pathname === "/import" && req.method === "POST") {
+      if (running >= IMPORTS.total) return json(BUSY, 503);
+      running++;
+      try {
+        return await importRoute(req, url, async (job) => reply(await isolated(job)));
+      } finally {
+        running--;
+      }
+    }
     // Cloudflare's check that the Container has started, and CI's.
     return json({ ok: true });
   },

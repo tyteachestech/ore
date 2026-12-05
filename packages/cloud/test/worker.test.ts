@@ -1,15 +1,19 @@
 // Ore Cloud as Cloudflare runs it (D402, #550): the Worker and its Durable Object in Cloudflare's own runtime
 // (workerd, through `wrangler dev`), with the import Container left out (it needs Docker; cloud.yml builds it).
-import { afterAll, beforeAll, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Subprocess } from "bun";
 
 const dir = join(import.meta.dir, "..");
+// wrangler runs on Node: without it (a Bun-only machine) these are skipped, said here; CI's runner has it.
+const node = !!Bun.which("node");
+if (!node) console.warn("worker.test.ts skipped: wrangler needs Node.js on PATH");
 let dev: Subprocess;
 let base = "";
 
+describe.skipIf(!node)("Cloudflare runtime", () => {
 beforeAll(async () => {
   const free = Bun.listen({ hostname: "127.0.0.1", port: 0, socket: { data() {} } });
   const port = free.port;
@@ -53,4 +57,5 @@ test("a sign-in that isn't Apple's is refused, and one address gets ten tries a 
   for (let i = 0; i < 11; i++) statuses.push((await signIn()).status);
   expect(statuses.slice(0, 10)).toEqual(Array(10).fill(401));
   expect(statuses[10]).toBe(429);
+});
 });

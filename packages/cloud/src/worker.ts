@@ -2,7 +2,7 @@ import { Container } from "@cloudflare/containers";
 import { DurableObject } from "cloudflare:workers";
 import { randomBytes } from "node:crypto";
 import { limiter } from "./auth.ts";
-import { aiFromEnv, authFromEnv, handler, HOURLY, json, MAX_UPLOAD, TOO_BIG } from "./handler.ts";
+import { aiFromEnv, authFromEnv, BUSY, handler, HOURLY, json, MAX_UPLOAD, TOO_BIG } from "./handler.ts";
 import { objectSql } from "./sql.ts";
 
 /** Ore Cloud on Cloudflare (D402, #550). The Worker sends every request to one Durable Object, `Ore`, which
@@ -49,9 +49,24 @@ export class Ore extends DurableObject<Env> {
       if (!count()) return json(HOURLY, 429);
       const headers = new Headers();
       for (const h of ["content-type", "content-length"]) if (req.headers.has(h)) headers.set(h, req.headers.get(h)!);
-      return env.IMPORTER.getByName("imports").fetch(new Request(`http://importer/import${url.search}`, { method: "POST", headers, body: req.body }));
+      try {
+        const res = await env.IMPORTER.getByName("imports").fetch(new Request(`http://importer/import${url.search}`, { method: "POST", headers, body: req.body }));
+        // Anything but Ore's own JSON is Cloudflare's (a Container that couldn't start, or all in use): its words stay here.
+        if (res.headers.get("content-type")?.startsWith("application/json")) return res;
+        console.error(`import container answered ${res.status}: ${(await res.text()).slice(0, 300)}`);
+      } catch (e) {
+        console.error("import container failed:", e instanceof Error ? e.message : e);
+      }
+      return json(BUSY, 503);
     };
-    this.handle = handler(auth, limiter(), toContainer, aiFromEnv(vars, auth, db), db);
+    // A bad AI setting turns the AI off, said in the log, rather than taking sign-in and /health down with it.
+    let ai;
+    try {
+      ai = aiFromEnv(vars, auth, db);
+    } catch (e) {
+      console.error("Ore's AI is off:", e instanceof Error ? e.message : e);
+    }
+    this.handle = handler(auth, limiter(10, 900, undefined, undefined, { sql: db, name: "sign-in" }), toContainer, ai, db);
   }
   override fetch(req: Request): Promise<Response> {
     return this.handle(req, req.headers.get(CALLER) ?? "unknown");
