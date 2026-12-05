@@ -110,7 +110,7 @@ journey("phone: a highlight's note being typed is still there after the app is q
   await page.reload();
   await phoneReaderReady(page);
   const kept = page.locator("aside.mynotes button").filter({ hasText: /A note typed on the bus|after one week/ });
-  // The reader comes back at his place with its bars, as a jump keeps them (F-new-bars-at-launch): in the first two
+  // The reader comes back at his place with its bars, as a jump keeps them (F1223): in the first two
   // seconds after a launch, coming back to his place counted as his finger's scroll and hid them, so a tap on
   // Collected landed on the text behind (F1128 waited for them by scrolling to the top, which the late return to his
   // place undid on a slow runner).
