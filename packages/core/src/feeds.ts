@@ -32,7 +32,12 @@ const FeedsFile = z.object({ feeds: z.array(FeedSchema).default([]) });
 /** `summary`: the feed's own first words about the post, as text, cut short. Only the AI's line on what the post
  *  would teach reads it (D384); the Feed is never sent it. */
 export type Post = { feed: string; url: string; title: string; author?: string; published?: string; image?: string; summary?: string };
-type Cache = { generation?: number; feeds: Record<string, { generation?: number; checked_at: string; error?: string; posts: Post[] }> };
+/** `failing_since`: the first of the failed checks in a row, set when the feed had read fine before them. */
+type Cache = { generation?: number; feeds: Record<string, { generation?: number; checked_at: string; error?: string; failing_since?: string; posts: Post[] }> };
+/** A feed that read fine and now fails is given a day before the Feed says so (2026-12-04, F1221): most
+ *  failures are the feed's server stumbling, his posts stay, and a red line he can do nothing about is noise. One
+ *  that never read says so at once. Reopen if he misses a feed that died because the line came a day late. */
+const QUIET_MS = 86400_000;
 
 /** Posts older than this leave the Feed, read or not: it never becomes a pile. */
 export const FEED_DAYS = 14;
@@ -92,7 +97,11 @@ const host = (url: string) => new URL(url).host.replace(/^www\./, "");
  *  then are read through yt-dlp from the channel's Videos tab (`channelVideos`). */
 const YT_FEED = /^https:\/\/www\.youtube\.com\/feeds\/videos\.xml\?channel_id=([\w-]+)/;
 
-async function fetchText(url: string, tries = YT_FEED.test(url) ? 2 : 1): Promise<{ text: string; url: string; type: string }> {
+/** keep.md's feed of an X account answers 404 "X profile not found." at random for an account that is there
+ *  (2026-12-04: 1 to 4 of 5 asks, half a second apart): its feeds get three tries. */
+const KEEP_FEED = /^https:\/\/keep\.md\/api\/x-rss\//;
+
+async function fetchText(url: string, tries = KEEP_FEED.test(url) ? 3 : YT_FEED.test(url) ? 2 : 1): Promise<{ text: string; url: string; type: string }> {
   for (let i = 1; ; i++) {
     try {
       return await fetchOnce(url);
@@ -560,7 +569,7 @@ export async function refreshFeeds(lib: Library, only?: string[]): Promise<{ che
       const prev = cache.feeds[r.f.url];
       if ((prev?.generation ?? 0) > generation) continue;
       cache.feeds[r.f.url] = "error" in r
-        ? { generation, checked_at: now, error: r.error, posts: prev?.posts ?? [] }
+        ? { generation, checked_at: now, error: r.error, ...(prev && !prev.error ? { failing_since: now } : prev?.failing_since ? { failing_since: prev.failing_since } : {}), posts: prev?.posts ?? [] }
         : { generation, checked_at: now, posts: r.posts };
     }
     for (const url of Object.keys(cache.feeds)) if (!all.some((f) => f.url === url)) delete cache.feeds[url];
@@ -665,7 +674,8 @@ export function feedView(lib: Library, now = new Date(), withSummary = false): F
     .filter((p) => !kept.has(linkKey(p.url)) && (later.has(linkKey(p.url)) || p.listed) && !seen.has(linkKey(p.url)) && seen.add(linkKey(p.url)))
     .map(({ summary, listed: _, ...p }): FeedPost => ({ ...p, ...(withSummary && summary ? { summary } : {}), ...(teach[p.url]?.line ? { teach: teach[p.url]!.line } : {}), read: read.has(linkKey(p.url)), ...(previews.has(linkKey(p.url)) ? { preview: previews.get(linkKey(p.url)) } : {}), ...(later.has(linkKey(p.url)) ? { later: true } : {}) }))
     .sort((a, b) => (b.published ?? "").localeCompare(a.published ?? ""));
-  return { feeds: feeds.map((f) => ({ ...f, checked_at: cache.feeds[f.url]?.checked_at, error: cache.feeds[f.url]?.error })), posts, kept: saved.size };
+  const errorOf = (c: Cache["feeds"][string] | undefined) => (c?.error && !(c.failing_since && now.getTime() - Date.parse(c.failing_since) < QUIET_MS) ? c.error : undefined);
+  return { feeds: feeds.map((f) => ({ ...f, checked_at: cache.feeds[f.url]?.checked_at, error: errorOf(cache.feeds[f.url]) })), posts, kept: saved.size };
 }
 
 // ---- What a post would teach him: one AI line per post (`ai/teach.ts`), kept here in the disposable index.

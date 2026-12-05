@@ -123,6 +123,37 @@ test("a YouTube channel's feed is tried again when YouTube's feed server stumble
   expect(n).toBe(2);
 });
 
+test("keep.md's X feeds are tried a third time: its lookup of a real account answers 404 at random (F1221)", async () => {
+  let n = 0;
+  globalThis.fetch = (async () => (++n < 3 ? new Response("X profile not found.", { status: 404 }) : new Response(RSS, { headers: { "content-type": "application/rss+xml" } }))) as unknown as typeof fetch;
+  const lib = await tempLibrary();
+  await followFeed(lib, "https://keep.md/api/x-rss/someone.xml?content=articles");
+  expect(n).toBe(3);
+});
+
+test("a feed that read fine and then fails keeps quiet for a day; one that never read says so at once (F1221)", async () => {
+  const lib = await tempLibrary();
+  const url = "https://blog.example.com/feed.xml";
+  globalThis.fetch = (async () => new Response(RSS, { headers: { "content-type": "application/rss+xml" } })) as unknown as typeof fetch;
+  await followFeed(lib, url);
+  await refreshFeeds(lib);
+  const posts = feedView(lib).posts.length;
+  globalThis.fetch = (async () => new Response("no", { status: 404 })) as unknown as typeof fetch;
+  const r = await refreshFeeds(lib);
+  // The check itself still says what failed (`ore feed`), and the posts stay.
+  expect(r.failed).toHaveLength(1);
+  expect(feedView(lib).feeds[0]!.error).toBeUndefined();
+  expect(feedView(lib).posts).toHaveLength(posts);
+  // Still failing on a later check: the day counts from the first failure.
+  await refreshFeeds(lib);
+  expect(feedView(lib).feeds[0]!.error).toBeUndefined();
+  expect(feedView(lib, new Date(Date.now() + 25 * 3600_000)).feeds[0]!.error).toContain("HTTP 404");
+  // It reads again, then fails again: a new day.
+  globalThis.fetch = (async () => new Response(RSS, { headers: { "content-type": "application/rss+xml" } })) as unknown as typeof fetch;
+  await refreshFeeds(lib);
+  expect(feedView(lib, new Date(Date.now() + 25 * 3600_000)).feeds[0]!.error).toBeUndefined();
+});
+
 describe("the Feed", () => {
   test("follow, order, unfollow and Undo; following twice keeps one", async () => {
     serve();
@@ -165,7 +196,9 @@ describe("the Feed", () => {
     serve(new Set(["simonwillison.net"]));
     const r = await refreshFeeds(lib);
     expect(r.failed[0]!.error).toMatch(/Couldn’t reach simonwillison.net/);
-    const v = feedView(lib);
+    // Quiet for a day (it read fine before), then said.
+    expect(feedView(lib).feeds[0]!.error).toBeUndefined();
+    const v = feedView(lib, new Date(Date.now() + 25 * 3600_000));
     expect(v.feeds[0]!.error).toMatch(/Couldn’t reach/);
     expect(v.posts.length).toBe(1);
   });
@@ -181,7 +214,7 @@ describe("the Feed", () => {
     serve(new Set(), { "https://howiai.example.com/feed": [cut, "application/rss+xml"] });
     const r = await refreshFeeds(lib);
     expect(r.failed[0]?.error).toMatch(/howiai.example.com sent a feed that stops partway/);
-    const v = feedView(lib);
+    const v = feedView(lib, new Date(Date.now() + 25 * 3600_000));
     expect(v.feeds[0]!.error).toMatch(/stops partway/);
     expect(v.posts.map((p) => p.title)).toEqual(["Newest", "Claire on agents"]);
     // Cut off mid-tag, or with the channel closed and the feed not: the same.
