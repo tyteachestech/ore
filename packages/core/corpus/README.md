@@ -30,7 +30,7 @@ same bytes while the sites change: each is imported as the page at its address, 
 Openly licensed pages are kept gzipped in `web/` with their accepted run in `web-baseline/`; the rest (`private`)
 are copyrighted, so their copies live in `.corpus/web/` (the project's shared files hold them, under
 `corpus/web/`) and their accepted run in `.corpus/baseline/`. A page that no longer imports the same is a change
-to read, like any file's. To add one, save its HTML, gzip it, and add its address, hash and kind of site.
+to read, like any file's. To add one, save its HTML, gzip it, and add its address, hash and kind of site. Its pictures are still fetched from the site, so a run offline or after a site moves them shows picture counts change.
 
 ## What it reports
 For each file, what changed since the accepted run (title, author, headings, code, tables, formulas, pictures,
