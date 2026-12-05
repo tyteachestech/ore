@@ -9,14 +9,19 @@ const read = (p: string) => readFileSync(join(root, p), "utf8");
 const pkg = JSON.parse(read("package.json")) as { patchedDependencies?: Record<string, string> };
 const needed = [...new Set(Object.values(pkg.patchedDependencies ?? {}).map((p) => p.split("/")[0]!))];
 
-test("the cloud image and deploy.sh carry every file bun install needs (patches)", () => {
+test("the cloud image carries every file bun install needs (patches)", () => {
   expect(needed.length).toBeGreaterThan(0);
   const copied = read("packages/cloud/deploy/Dockerfile").split("\n").filter((l) => l.startsWith("COPY ")).map((l) => l.split(/\s+/)[1]);
-  const archived = read("packages/cloud/deploy/deploy.sh").match(/git archive HEAD ([^|]+)\|/)![1]!.trim().split(/\s+/);
-  for (const p of needed) {
-    expect(copied).toContain(p);
-    expect(archived).toContain(p);
-  }
+  for (const p of needed) expect(copied).toContain(p);
+});
+
+test("Cloudflare builds the import Container from that image, and the Worker talks to it on the port it listens on", () => {
+  const config = read("packages/cloud/wrangler.jsonc");
+  expect(config).toContain('"image": "./deploy/Dockerfile"');
+  const docker = read("packages/cloud/deploy/Dockerfile");
+  const port = docker.match(/^ENV PORT=(\d+)$/m)![1];
+  expect(docker).toMatch(/^CMD \["bun", "packages\/cloud\/src\/container.ts"\]$/m);
+  expect(read("packages/cloud/src/worker.ts")).toContain(`defaultPort = ${port};`);
 });
 
 test("the cloud image runs the Bun in .bun-version, the one CI and the Mac use", () => {

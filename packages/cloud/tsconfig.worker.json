@@ -1,0 +1,7 @@
+{
+  // The Worker (worker.ts) is typed as Cloudflare's runtime has it, not Bun's (the root tsconfig leaves it out).
+  "extends": "../../tsconfig.json",
+  "compilerOptions": { "lib": ["ES2023"], "types": ["@cloudflare/workers-types", "node"] },
+  "include": ["src/worker.ts"],
+  "exclude": []
+}

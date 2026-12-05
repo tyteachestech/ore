@@ -5,7 +5,8 @@ import { isIP } from "node:net";
  *  loopback, the LAN, or the cloud's metadata address (#549 review, `/security-and-hardening`). Every
  *  fetch the import makes (the page, its images, a redirect's next hop) goes through this: the host is
  *  resolved first, and any private address refuses it. Left open: a name that resolves to a public address
- *  here and a private one a moment later (DNS rebinding); the deploy's firewall (#550) closes that. */
+ *  here and a private one a moment later (DNS rebinding). On Cloudflare (D402) the import Container runs alone, with
+ *  nothing of Ore's on a network beside it and none of its secrets; the live-server pass checks what it can reach. */
 
 /** Whether an address is one only the server's own network can reach. */
 export function isPrivate(ip: string): boolean {

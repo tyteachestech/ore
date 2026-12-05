@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { sqlite } from "../src/sqlite.ts";
 import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -70,7 +71,7 @@ test("a file and the files beside it reach the import's process whole, and come 
 });
 
 test("one account runs two imports at once and 120 an hour; the server four at once (F762)", async () => {
-  const auth: Auth = { audience: [], secret: "s".repeat(32), keys: async () => [], accounts: accounts(":memory:") };
+  const auth: Auth = { audience: [], secret: "s".repeat(32), keys: async () => [], accounts: accounts(sqlite(":memory:")) };
   const waits: (() => void)[] = [];
   let entered: () => void = () => {};
   const inside = (n: number) => new Promise<void>((done) => (entered = () => waits.length >= n && done()));
@@ -101,7 +102,7 @@ test("one account runs two imports at once and 120 an hour; the server four at o
 });
 
 test("the hourly count: an account's 121st import in an hour waits, and a request the server refuses unread isn't one", async () => {
-  const auth: Auth = { audience: [], secret: "s".repeat(32), keys: async () => [], accounts: accounts(":memory:") };
+  const auth: Auth = { audience: [], secret: "s".repeat(32), keys: async () => [], accounts: accounts(sqlite(":memory:")) };
   const handle = makeHandler(auth, () => true, async () => '{"refused":"x"}');
   const authz = `Bearer ${await session(auth.accounts.signIn("a"), auth)}`;
   const send = () => handle(new Request("http://x/import", { method: "POST", headers: { authorization: authz, "content-type": "application/json" }, body: JSON.stringify({ url: "https://example.com/" }) }));

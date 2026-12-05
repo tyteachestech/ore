@@ -1,4 +1,5 @@
-# Ore Cloud's server (#550). Built from the repo root: docker build -f packages/cloud/deploy/Dockerfile .
+# Ore Cloud's import Container (D402, #550): wrangler builds it from the repo root (wrangler.jsonc), as does
+# docker build -f packages/cloud/deploy/Dockerfile . It reads imports the Worker lets in and holds no secrets.
 # Bun is the one version the repo uses everywhere (CLAUDE.md). No yt-dlp, Python or ML tools go in: the
 # server refuses what needs them (#549), and a source that needs one says "Add it on your Mac".
 # Pinned by digest, the tag kept for people and for the test that matches it to .bun-version.
@@ -16,9 +17,8 @@ COPY apps/desktop/package.json apps/desktop/
 RUN bun install --frozen-lockfile --production --ignore-scripts --filter '@ore/cloud'
 COPY packages/core packages/core
 COPY packages/cloud/src packages/cloud/src
-# Never root: an import reads files strangers send. The accounts file is the one thing it may write.
-RUN mkdir /data && chown bun:bun /data
+# Never root: an import reads files strangers send.
 USER bun
-ENV HOST=0.0.0.0 PORT=8787 ORE_BEHIND_PROXY=1 ORE_CLOUD_DB=/data/accounts.db
-EXPOSE 8787
-CMD ["bun", "packages/cloud/src/server.ts"]
+ENV PORT=8080
+EXPOSE 8080
+CMD ["bun", "packages/cloud/src/container.ts"]

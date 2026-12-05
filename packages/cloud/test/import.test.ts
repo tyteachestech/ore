@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
+import { sqlite } from "../src/sqlite.ts";
 import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
@@ -8,7 +9,7 @@ import { accounts, session, type Auth } from "../src/auth.ts";
 import { inProcess, makeHandler } from "../src/server.ts";
 
 // Signed in (auth.test.ts covers who may): every request here carries a session.
-const auth: Auth = { audience: [], secret: "s".repeat(32), keys: async () => [], accounts: accounts(":memory:") };
+const auth: Auth = { audience: [], secret: "s".repeat(32), keys: async () => [], accounts: accounts(sqlite(":memory:")) };
 const serverHandle = makeHandler(auth, undefined, inProcess);
 const me = auth.accounts.signIn("001.test");
 const handle = async (req: Request) => {

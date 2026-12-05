@@ -6,37 +6,38 @@ The optional hosted server (D355): it imports a source for the iPhone when the M
 
 | File | What it does |
 | --- | --- |
-| `src/server.ts` | The routes (`/health`, `/auth/nonce`, `/auth/apple`, `/account`, `/import`, `/ai`), and the settings read from the environment |
+| `src/handler.ts` | The routes (`/health`, `/auth/nonce`, `/auth/apple`, `/account`, `/import`, `/ai`), and the settings read from the environment |
+| `src/worker.ts` | Cloudflare (D402): the Worker, the `Ore` Durable Object that answers the routes and keeps the accounts, the AI ledger and spent nonces in its SQLite, and the `Importer` Container |
+| `src/container.ts` | What runs in the import Container: `/import` only, no secrets |
+| `src/server.ts` | The same server with Bun on a machine of your own, the accounts in a SQLite file (`src/sqlite.ts`); the tests drive it |
 | `src/auth.ts` | Sign in with Apple, signed sessions, the accounts file |
 | `src/guard.ts` | `fetch` that refuses any private address (loopback, LAN, the cloud's metadata address, IPv6 spellings of them), hop by hop through redirects |
 | `src/import.ts` | One import: a link or an uploaded file into a scratch library, its doc.md and pictures sent back |
 | `src/isolate.ts`, `src/import-worker.ts` | Each import in a process of its own: a time limit, first to be killed when memory runs out, none of the server's secrets (F761) |
 | `src/ai.ts` | Ore's own AI: a month's dollars per person and for the whole server |
-| `deploy/` | The image, Caddy for HTTPS, the firewall that closes private addresses to the server, and the scripts below |
+| `deploy/Dockerfile`, `wrangler.jsonc` | The import Container's image, and Cloudflare's settings |
 
 ## Settings
 
 | Variable | |
 | --- | --- |
-| `ORE_SESSION_SECRET` | Required: at least 32 random characters (`openssl rand -base64 48`). Signs every session; never in git |
-| `ORE_CLOUD_DB` | Required: the full path of the accounts file (the image sets `/data/accounts.db`) |
-| `ORE_DOMAIN` | The domain Caddy serves (compose only) |
+| `ORE_SESSION_SECRET` | At least 32 random characters (`openssl rand -base64 48`). Signs every session; never in git. Required with Bun; on Cloudflare the Durable Object makes and keeps its own unless this is set |
+| `ORE_CLOUD_DB` | Bun only, required: the full path of the accounts file |
 | `ORE_ANTHROPIC_KEY` | Turns on Ore's own AI; without it `/ai` is off |
 | `ORE_AI_ALLOWANCE`, `ORE_AI_TOTAL` | Dollars a month per person (4) and for the whole server (20) |
 | `ORE_BILLING` | `on` keeps the AI to Pro accounts |
 | `ORE_APPLE_AUDIENCE` | The app ids Sign in with Apple accepts |
-| `HOST`, `PORT`, `ORE_BEHIND_PROXY` | Where it listens; behind Caddy it trusts `X-Forwarded-For` |
+| `HOST`, `PORT`, `ORE_BEHIND_PROXY` | Bun only: where it listens; behind a proxy of your own it trusts `X-Forwarded-For` |
 
 The server refuses to start with `yt-dlp` on its PATH: that tool opens links itself, past the guard.
 
 ## Deploy
 
-Moving to Cloudflare (D402, #550): a Worker for the routes, Durable Objects in place of the SQLite files, the import in a Container. Until that lands, the steps below describe the Hetzner box that was never put online.
+On Cloudflare (D402, #550), on the $5 Workers plan. Once per account: an API token made from the "Edit Cloudflare Workers" template and the account id go into the repo's secrets as `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. Then every merge to master that touches the server deploys it (`.github/workflows/cloud-deploy.yml`, also run by hand from the Actions tab): the Worker, the Durable Object and the Container, its image built in CI so no Mac needs Docker. Set the repo variable `ORE_CLOUD_URL` to the address it answers at and the deploy checks `/health` there over HTTPS. Ore's own AI: `bunx wrangler secret put ORE_ANTHROPIC_KEY` from this folder.
 
-1. Once: `bash packages/cloud/deploy/setup.sh` walks through the account, the server, the domain and `/etc/ore-cloud.env` on the host.
-2. Each time: `packages/cloud/deploy/deploy.sh ore-cloud` sends what the image is built from, sets the firewall, rebuilds and waits for `https://<domain>/health`.
+Cloudflare takes a request body of at most 100 MB on a zone's free plan, under the server's own 200 MB (`MAX_UPLOAD`): a bigger file is refused by Cloudflare before it reaches Ore.
 
-CI's `cloud` workflow builds the image and checks it answers `/health` whenever the server, core, the lockfile or the patches change.
+CI's `cloud` workflow builds the Container's image and checks it answers whenever the server, core, the lockfile or the patches change; `test/worker.test.ts` runs the Worker and its Durable Object in Cloudflare's runtime (`wrangler dev`, Container left out).
 
 ## Tests
 

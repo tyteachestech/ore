@@ -1,5 +1,5 @@
-import { Database } from "bun:sqlite";
 import { randomBytes } from "node:crypto";
+import type { Sql } from "./sql.ts";
 
 /** Accounts for Ore Cloud (#551): Sign in with Apple only (#545). The server checks Apple's identity token
  *  itself, then gives the device a session of its own, signed with the server's secret, so no session is
@@ -21,18 +21,17 @@ export interface Accounts {
   all(): Account[];
 }
 
-export function accounts(path: string): Accounts {
-  const db = new Database(path, { create: true, strict: true });
+export function accounts(db: Sql): Accounts {
   db.run("CREATE TABLE IF NOT EXISTS accounts (id TEXT PRIMARY KEY, plan TEXT NOT NULL DEFAULT 'free', gen TEXT NOT NULL)");
-  const get: Accounts["get"] = (id) => (db.query("SELECT id, plan, gen FROM accounts WHERE id = ?").get(id) as (Account & { gen: string }) | null) ?? null;
+  const get: Accounts["get"] = (id) => db.get<Account & { gen: string }>("SELECT id, plan, gen FROM accounts WHERE id = ?", id);
   return {
     signIn(id) {
-      db.query("INSERT OR IGNORE INTO accounts (id, gen) VALUES (?, ?)").run(id, randomBytes(12).toString("base64url"));
+      db.run("INSERT OR IGNORE INTO accounts (id, gen) VALUES (?, ?)", id, randomBytes(12).toString("base64url"));
       return get(id)!;
     },
     get,
-    remove: (id) => void db.query("DELETE FROM accounts WHERE id = ?").run(id),
-    all: () => db.query("SELECT id, plan FROM accounts ORDER BY id").all() as Account[],
+    remove: (id) => db.run("DELETE FROM accounts WHERE id = ?", id),
+    all: () => db.all<Account>("SELECT id, plan FROM accounts ORDER BY id"),
   };
 }
 
@@ -111,20 +110,29 @@ const NONCE_SECONDS = 300;
 
 /** Sign-in nonces (the app asks for one, hands Apple its SHA-256, and sends both back): Apple's token then
  *  answers this one request, so a token read from somewhere can't be sent again for a session. Each nonce
- *  works once; the used ones are remembered in this process until they expire (one server, #545). */
-export function nonces(auth: Pick<Auth, "secret" | "now">) {
-  const used = new Map<string, number>();
+ *  works once; the used ones are remembered until they expire, in `db` when given (a Durable Object can be
+ *  put to sleep between two requests, D402), else in this process (one server). */
+export function nonces(auth: Pick<Auth, "secret" | "now">, db?: Sql) {
+  const mem = new Map<string, number>();
+  db?.run("CREATE TABLE IF NOT EXISTS nonces (nonce TEXT PRIMARY KEY, exp INTEGER NOT NULL)");
+  const used = {
+    forget(now: number) {
+      if (db) db.run("DELETE FROM nonces WHERE exp <= ?", now);
+      else for (const [n, exp] of mem) if (exp <= now) mem.delete(n);
+    },
+    has: (n: string) => (db ? !!db.get("SELECT 1 AS x FROM nonces WHERE nonce = ?", n) : mem.has(n)),
+    add: (n: string, exp: number) => (db ? db.run("INSERT INTO nonces (nonce, exp) VALUES (?, ?)", n, exp) : void mem.set(n, exp)),
+  };
   return {
     issue: () => signed("n1", { r: randomBytes(18).toString("base64url"), exp: clock(auth) + NONCE_SECONDS }, auth.secret),
     /** Whether Apple's token carries this nonce's hash; spends the nonce. */
     async spend(nonce: string, claimed: unknown): Promise<boolean> {
-      const now = clock(auth);
-      for (const [n, exp] of used) if (exp <= now) used.delete(n);
       const claims = await opened("n1", nonce, auth);
       const hash = Buffer.from(await crypto.subtle.digest("SHA-256", text.encode(nonce))).toString("hex");
       // Checked and marked with no wait between: two requests at once can't both spend it.
+      used.forget(clock(auth));
       if (!claims || claimed !== hash || used.has(nonce)) return false;
-      used.set(nonce, claims.exp as number);
+      used.add(nonce, claims.exp as number);
       return true;
     },
   };
@@ -186,8 +194,23 @@ function network(who: string): string {
 
 /** How many sign-ins one address may try in a quarter hour, in this process's memory: one server (#545).
  *  Reopen with a shared store if a second server ever runs. It remembers at most `cap` addresses: past
- *  that the oldest are forgotten, so a flood of addresses can't fill memory or slow each sign-in. */
-export function limiter(max = 10, windowSeconds = 900, now = seconds, cap = 10_000) {
+ *  that the oldest are forgotten, so a flood of addresses can't fill memory or slow each sign-in.
+ *  With `db` (Cloudflare's Durable Object, which is put to sleep when idle and would forget) the tries are
+ *  kept there under `name`, so waiting for a sleep doesn't start anyone's count again. */
+export function limiter(max = 10, windowSeconds = 900, now = seconds, cap = 10_000, db?: { sql: Sql; name: string }) {
+  if (db) {
+    const { sql, name } = db;
+    sql.run("CREATE TABLE IF NOT EXISTS tries (kind TEXT NOT NULL, who TEXT NOT NULL, at INTEGER NOT NULL)");
+    sql.run("CREATE INDEX IF NOT EXISTS tries_who ON tries (kind, who, at)");
+    return (who: string): boolean => {
+      const key = network(who);
+      const t = now();
+      sql.run("DELETE FROM tries WHERE kind = ? AND at <= ?", name, t - windowSeconds);
+      const ok = sql.get<{ n: number }>("SELECT COUNT(*) AS n FROM tries WHERE kind = ? AND who = ?", name, key)!.n < max;
+      if (ok) sql.run("INSERT INTO tries (kind, who, at) VALUES (?, ?, ?)", name, key, t);
+      return ok;
+    };
+  }
   const seen = new Map<string, number[]>();
   return (who: string): boolean => {
     const key = network(who);

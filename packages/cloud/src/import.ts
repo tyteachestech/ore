@@ -5,9 +5,9 @@ import { addSource, initLibrary } from "@ore/core";
 import { VIDEO_SITE } from "@ore/core/ingest/index";
 import { isYoutubeUrl } from "@ore/core/ingest/youtube";
 
-/** What the phone sends (#549): a link, or a file's name and bytes, with the files it links to beside it
- *  (a Markdown note's images), by name, so they come in as they do on the Mac. */
-export type ImportJob = { url: string } | { name: string; bytes: Uint8Array; beside?: Record<string, Uint8Array> };
+import type { ImportJob } from "./handler.ts";
+
+export type { ImportJob };
 
 /** The item's folder as the Mac's `ore add` writes it (doc.md, the kept original, assets), by path inside
  *  the folder; or why it can't come in, with the next step (D96). */

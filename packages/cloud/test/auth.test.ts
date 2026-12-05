@@ -1,4 +1,5 @@
 import { beforeAll, expect, test } from "bun:test";
+import { sqlite } from "../src/sqlite.ts";
 import { accounts, appleKeys, KeysUnavailable, limiter, nonces, openSession, session, verifyApple, type Auth } from "../src/auth.ts";
 import { caller, makeHandler } from "../src/server.ts";
 
@@ -23,7 +24,7 @@ beforeAll(async () => {
   pair = (await crypto.subtle.generateKey(RSA, true, ["sign", "verify"])) as CryptoKeyPair;
   other = (await crypto.subtle.generateKey(RSA, true, ["sign", "verify"])) as CryptoKeyPair;
   jwk = { ...(await crypto.subtle.exportKey("jwk", pair.publicKey)), kid: "test-key" };
-  auth = { audience: ["com.tylerpoelking.ore", "com.tylerpoelking.ore.phone"], secret: "s".repeat(32), keys: async () => [jwk], accounts: accounts(":memory:"), now: () => NOW };
+  auth = { audience: ["com.tylerpoelking.ore", "com.tylerpoelking.ore.phone"], secret: "s".repeat(32), keys: async () => [jwk], accounts: accounts(sqlite(":memory:")), now: () => NOW };
 });
 
 const sha = async (v: string) => Buffer.from(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(v))).toString("hex");
@@ -75,7 +76,7 @@ test("a session names its account until it expires, and one that was changed or 
 });
 
 test("signing in makes the account once, on the free plan, and nothing else is kept about it", async () => {
-  const a: Auth = { ...auth, accounts: accounts(":memory:") };
+  const a: Auth = { ...auth, accounts: accounts(sqlite(":memory:")) };
   const handle = makeHandler(a);
   const first = (await (await signedIn(handle)).res.json()) as { session: string; account: { id: string; plan: string } };
   expect(first.account).toEqual({ id: "001.abc", plan: "free" });
@@ -89,7 +90,7 @@ test("signing in makes the account once, on the free plan, and nothing else is k
 });
 
 test("Apple's token answers one request: sent again, with another nonce, a made-up one or a stale one, it gets no session", async () => {
-  const a: Auth = { ...auth, accounts: accounts(":memory:") };
+  const a: Auth = { ...auth, accounts: accounts(sqlite(":memory:")) };
   const handle = makeHandler(a, () => true);
   const good = await signedIn(handle);
   expect(good.res.status).toBe(200);
@@ -189,7 +190,7 @@ test("a sign-in body is read only up to its limit, whatever its length header sa
 });
 
 test("deleting the account removes all the server holds, and its sessions stop working for good, also once the person signs in anew", async () => {
-  const a: Auth = { ...auth, accounts: accounts(":memory:") };
+  const a: Auth = { ...auth, accounts: accounts(sqlite(":memory:")) };
   const handle = makeHandler(a);
   a.accounts.signIn("001.stays");
   const s = await session(a.accounts.signIn("001.gone"), a);
@@ -241,4 +242,17 @@ test("the health check answers without a session and tells nothing", async () =>
 test("answers are never cached or sniffed", async () => {
   const res = await makeHandler(auth)(new Request("http://x/nope"));
   expect([res.headers.get("cache-control"), res.headers.get("x-content-type-options")]).toEqual(["no-store", "nosniff"]);
+});
+
+test("kept in the database, the sign-in limit holds across a restart (a Durable Object put to sleep forgets its memory)", () => {
+  const db = sqlite(":memory:");
+  let now = 1_000;
+  const make = () => limiter(10, 900, () => now, undefined, { sql: db, name: "sign-in" });
+  const first = make();
+  for (let i = 0; i < 10; i++) expect(first("203.0.113.9")).toBe(true);
+  const woken = make();
+  expect(woken("203.0.113.9")).toBe(false);
+  expect(woken("198.51.100.1")).toBe(true);
+  now += 900;
+  expect(woken("203.0.113.9")).toBe(true);
 });

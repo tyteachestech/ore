@@ -1,6 +1,6 @@
-import { Database } from "bun:sqlite";
 import { createHmac } from "node:crypto";
 import Anthropic from "@anthropic-ai/sdk";
+import type { Sql } from "./sql.ts";
 
 /** Ore's own AI (#554, D355): a signed-in person's task (the prompt Ore wrote, their words, the schema the
  *  answer must fit) goes to Anthropic with Ore's key, which lives only in the server's environment, and
@@ -68,18 +68,17 @@ export interface Ledger {
  *  and signing in again would hand out a second allowance, and this way what stays names no one.
  *  The key is the session secret: changing that mid-month starts everyone's month again (the old rows
  *  still count toward the server's total). Kept in millionths of a dollar, whole numbers: ten runs of 40¢ must add up to $4, not just under. */
-export function ledger(path: string, secret: string): Ledger {
-  const db = new Database(path, { create: true, strict: true });
+export function ledger(db: Sql, secret: string): Ledger {
   db.run("CREATE TABLE IF NOT EXISTS spend (who TEXT NOT NULL, month TEXT NOT NULL, micros INTEGER NOT NULL, PRIMARY KEY (who, month))");
   const who = (account: string) => createHmac("sha256", secret).update(`spend:${account}`).digest("base64url");
   return {
-    spent: (account, month) => ((db.query("SELECT micros FROM spend WHERE who = ? AND month = ?").get(who(account), month) as { micros: number } | null)?.micros ?? 0) / 1e6,
-    total: (month) => (db.query("SELECT COALESCE(SUM(micros), 0) AS micros FROM spend WHERE month = ?").get(month) as { micros: number }).micros / 1e6,
+    spent: (account, month) => (db.get<{ micros: number }>("SELECT micros FROM spend WHERE who = ? AND month = ?", who(account), month)?.micros ?? 0) / 1e6,
+    total: (month) => db.get<{ micros: number }>("SELECT COALESCE(SUM(micros), 0) AS micros FROM spend WHERE month = ?", month)!.micros / 1e6,
     add(account, month, usd) {
-      db.query("INSERT INTO spend (who, month, micros) VALUES (?, ?, ?) ON CONFLICT (who, month) DO UPDATE SET micros = micros + excluded.micros").run(who(account), month, Math.round(usd * 1e6));
-      db.query("DELETE FROM spend WHERE month < ?").run(month);
+      db.run("INSERT INTO spend (who, month, micros) VALUES (?, ?, ?) ON CONFLICT (who, month) DO UPDATE SET micros = micros + excluded.micros", who(account), month, Math.round(usd * 1e6));
+      db.run("DELETE FROM spend WHERE month < ?", month);
     },
-    rows: () => db.query("SELECT who, month, micros / 1e6 AS usd FROM spend ORDER BY month, who").all() as ReturnType<Ledger["rows"]>,
+    rows: () => db.all<{ who: string; month: string; usd: number }>("SELECT who, month, micros / 1e6 AS usd FROM spend ORDER BY month, who"),
   };
 }
 
