@@ -6,7 +6,7 @@
   "type": "article",
   "title": "<details> HTML details disclosure element",
   "published": "2026-11-12T05:38:54.000Z",
-  "words": 835,
+  "words": 815,
   "headings": [
    "## Try it",
    "## Attributes",
@@ -34,10 +34,5 @@
   "first": "baseline widely available this feature is well established and works across many",
   "last": "no role permitted dom interface htmldetailselement specifications specification html the details element"
  },
- "flags": [
-  {
-   "rule": "page-markup",
-   "detail": "1: <iframe title=\"Customizing the appearanc"
-  }
- ]
+ "flags": []
 }

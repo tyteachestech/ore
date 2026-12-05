@@ -11,7 +11,7 @@ export const CHART_LOST = "A chart on the page couldn’t be kept here.";
 
 /** Where a drawn chart's `<img>` points until the Markdown is made: an address the extractor leaves as it is
  *  (it resolves a relative `assets/…` against the page), turned into `assets/<name>` by `chartLinks`. */
-const HELD = "https://ore.invalid/chart/";
+export const HELD = "https://ore.invalid/chart/";
 export const chartLinks = (md: string) => md.replaceAll(HELD, "assets/");
 
 type Spec = Record<string, unknown>;
