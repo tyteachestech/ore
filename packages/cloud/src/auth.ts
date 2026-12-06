@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { accounts, type Accounts, type AppleWeb } from "./accounts.ts";
+import { accounts, KeysUnavailable, type Accounts, type AppleWeb } from "./accounts.ts";
 import type { Sql } from "./sql.ts";
 
 /** Sign in with Apple for Ore Cloud (#551): the server checks Apple's identity token itself, against a nonce
@@ -36,8 +36,7 @@ const json = (s: string): Record<string, unknown> | null => {
 
 const APPLE = "https://appleid.apple.com";
 
-/** Apple's keys couldn't be had: the server's trouble (or Apple's), not a bad sign-in. */
-export class KeysUnavailable extends Error {}
+export { KeysUnavailable };
 
 /** Apple's keys from its own address, kept for an hour. When the fetch fails the kept ones still serve;
  *  when a token names a key not among them (Apple changed keys), they are fetched again, at most once a minute. */

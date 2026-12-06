@@ -173,6 +173,19 @@ test("when Apple's keys can't be had, sign-in says to try again shortly, not tha
   expect((await signedIn(handle)).res.status).toBe(503);
 });
 
+test("when Apple's keys can't be fetched again for a new key, sign-in still says to try again shortly", async () => {
+  // The cached keys answer, but the token is signed by a key they don't hold, and fetching again fails.
+  const keys = (async (fresh?: boolean) => {
+    if (fresh) throw new KeysUnavailable("down");
+    return [jwk];
+  }) as Auth["keys"];
+  const handle = makeHandler(testAuth({ keys }).auth);
+  expect((await signedIn(handle, {})).res.status).toBe(200);
+  const { nonce } = (await (await post(handle, "/auth/nonce")).json()) as { nonce: string };
+  const identityToken = await apple({ nonce: await sha(nonce) }, other, { kid: "new-key" });
+  expect((await post(handle, "/auth/apple", { identityToken, nonce })).status).toBe(503);
+});
+
 test("a sign-in body is read only up to its limit, whatever its length header says", async () => {
   const handle = makeHandler(auth, () => true);
   let sent = 0;

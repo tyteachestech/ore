@@ -481,8 +481,12 @@ async fn cloud_delete_account() -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(|| {
         let s = session().ok_or("Sign in first.")?;
         let (status, v) = cloud("DELETE", "/account", None, Some(&s))?;
-        // Already gone (signed out elsewhere, or deleted): there is nothing left to delete.
-        if status != 200 && status != 401 {
+        // An expired session deletes nothing: forget it and have him sign in again, so the account really goes.
+        if status == 401 {
+            keep_session("");
+            return Err("Your sign-in expired. Sign in again, then delete your account.".into());
+        }
+        if status != 200 {
             return Err(said(status, &v));
         }
         keep_session("");

@@ -46,6 +46,9 @@ export interface Accounts {
   remove(account: Account): Promise<void>;
 }
 
+/** Apple's keys couldn't be had: the server's trouble (or Apple's), not a bad sign-in. */
+export class KeysUnavailable extends Error {}
+
 const SESSION_DAYS = 30;
 /** Apple's tokens are never kept: Ore Cloud doesn't call Apple for anyone later. */
 const NO_TOKENS = { idToken: null, accessToken: null, refreshToken: null, accessTokenExpiresAt: null, refreshTokenExpiresAt: null };
@@ -72,6 +75,8 @@ export function appleSecret(o: { teamId: string; keyId: string; key: string; cli
 
 /** `verify` checks Apple's token and spends the nonce (auth.ts). `secret` signs the sessions. */
 export function accounts(db: Sql, secret: string, verify: (token: string, nonce: string | undefined) => Promise<boolean>, baseURL = "https://api.getore.app", web?: AppleWeb): Accounts {
+  /** Tokens whose check failed because Apple's keys couldn't be had (verifyIdToken below). */
+  const down = new Set<string>();
   const options = {
     baseURL,
     secret,
@@ -89,7 +94,13 @@ export function accounts(db: Sql, secret: string, verify: (token: string, nonce:
         // a Services ID and its secret (`web`). Without them that flow is off (webStart) and these are never used.
         clientId: web?.clientId ?? "com.tylerpoelking.ore",
         clientSecret: web ? await web.clientSecret() : "unused",
-        verifyIdToken: (token: string, nonce?: string) => verify(token, nonce),
+        // better-auth turns a throw here into a refusal; Apple's keys being out of reach is kept apart (`down`), so
+        // the caller is told to try again rather than that the sign-in was bad.
+        verifyIdToken: (token: string, nonce?: string) =>
+          verify(token, nonce).catch((e) => {
+            if (e instanceof KeysUnavailable) down.add(token);
+            throw e;
+          }),
         // better-auth wants an email for every account; Apple's isn't kept (above), so this stands in for it.
         mapProfileToUser: (p: { sub?: unknown }) => ({ email: `${String(p.sub)}@apple.users.getore.app`, name: "", emailVerified: false }),
       }),
@@ -137,6 +148,7 @@ export function accounts(db: Sql, secret: string, verify: (token: string, nonce:
     },
     async signInApple(token, nonce) {
       await ready();
+      down.delete(token);
       try {
         const res = await auth.api.signInSocial({ body: { provider: "apple", idToken: { token, nonce } }, returnHeaders: true });
         const session = res.headers.get("set-auth-token");
@@ -145,6 +157,7 @@ export function accounts(db: Sql, secret: string, verify: (token: string, nonce:
         const id = await person(user.id);
         return id ? { session, account: { id, plan: (user as { plan?: string }).plan ?? "free", user: user.id } } : null;
       } catch (e) {
+        if (down.delete(token)) throw new KeysUnavailable("Apple's keys couldn't be fetched");
         // Why is the server's to know (its log), not the caller's.
         console.error("sign-in refused:", e instanceof Error ? e.message : e);
         return null;

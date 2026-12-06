@@ -69,15 +69,15 @@ async function signIn(req: Request, auth: Auth): Promise<Response> {
   }
   const { identityToken: token, nonce } = body ?? {};
   if (typeof token !== "string" || !token || typeof nonce !== "string" || !nonce) return json({ error: "give Apple's identityToken and the nonce it was asked with" }, 400);
-  // Apple's keys first: when they can't be had it is the server's trouble, and the caller is told to try again.
+  // When Apple's keys can't be had it is the server's trouble, and the caller is told to try again.
+  let done;
   try {
-    await auth.keys();
+    done = await auth.accounts.signInApple(token, nonce);
   } catch (e) {
     console.error("sign-in:", e instanceof Error ? e.message : e);
     if (e instanceof KeysUnavailable) return json({ error: "Ore's server can't reach Apple just now. Try again in a minute." }, 503);
     throw e;
   }
-  const done = await auth.accounts.signInApple(token, nonce);
   if (!done) return json({ error: "Apple's sign-in didn't check out. Sign in again." }, 401);
   const { id, plan } = done.account;
   return json({ session: done.session, account: { id, plan } });

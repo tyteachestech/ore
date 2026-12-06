@@ -40,7 +40,9 @@ fn keep(value: &str) -> bool {
 }
 
 fn call(method: &str, path: &str, body: Option<serde_json::Value>, session: Option<&str>) -> Result<(u16, serde_json::Value), String> {
-    let agent = ureq::AgentBuilder::new().timeout(Duration::from_secs(30)).build();
+    // macOS's own TLS and trust store (native-tls), not ureq's bundled roots: their licence isn't one D120 names.
+    let tls = native_tls::TlsConnector::new().map_err(|e| e.to_string())?;
+    let agent = ureq::AgentBuilder::new().tls_connector(std::sync::Arc::new(tls)).timeout(Duration::from_secs(30)).build();
     let mut req = agent.request(method, &format!("{CLOUD}{path}"));
     if let Some(s) = session {
         req = req.set("authorization", &format!("Bearer {s}"));
@@ -164,7 +166,12 @@ pub async fn cloud_delete_account() -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(|| {
         let s = session().ok_or("Sign in first.")?;
         let (status, v) = call("DELETE", "/account", None, Some(&s))?;
-        if status != 200 && status != 401 {
+        // An expired session deletes nothing: forget it and have him sign in again, so the account really goes.
+        if status == 401 {
+            keep("");
+            return Err("Your sign-in expired. Sign in again, then delete your account.".into());
+        }
+        if status != 200 {
             return Err(said(status, &v));
         }
         keep("");

@@ -1,5 +1,7 @@
 // His Ore Cloud account, for the Mac and the iPhone: four commands of the shell (apps/phone/src-tauri/src/lib.rs,
-// and the Mac's), which holds the session in the Keychain. The web view never sees it, only whether there is one.
+// and the Mac's src-tauri/src/cloud.rs), which hold the session: the iPhone in its Keychain, the Mac in a file only he
+// can read (each auto-update re-signs the app, so a Keychain item would ask him every time). The web view never sees
+// it, only whether there is one.
 import { invoke, isTauri } from "@tauri-apps/api/core";
 
 /** The journeys' and the mock's shell, in a browser: `window.__ORE_CLOUD = { signedIn: true }` starts signed in;

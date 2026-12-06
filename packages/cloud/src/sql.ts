@@ -11,14 +11,16 @@ export interface Sql {
 }
 
 /** A Durable Object's own database (`ctx.storage.sql`). */
-export const objectSql = (sql: { exec(query: string, ...args: unknown[]): { toArray(): unknown[]; rowsWritten: number } }): Sql => ({
+export const objectSql = (sql: { exec(query: string, ...args: unknown[]): { toArray(): unknown[] } }): Sql => ({
   run: (q, ...a) => void sql.exec(q, ...a).toArray(),
   get: <T>(q: string, ...a: unknown[]) => (sql.exec(q, ...a).toArray()[0] as T | undefined) ?? null,
   all: <T>(q: string, ...a: unknown[]) => sql.exec(q, ...a).toArray() as T[],
   query(q, a) {
     const cursor = sql.exec(q, ...a);
     const rows = cursor.toArray();
-    return { rows, changes: cursor.rowsWritten };
+    // `rowsWritten` counts index writes too; the rows a write changed are SQLite's own `changes()`, as Bun gives them.
+    const write = !rows.length && /^\s*(insert|update|delete|replace)\b/i.test(q);
+    return { rows, changes: write ? Number((sql.exec("SELECT changes() AS n").toArray()[0] as { n: number }).n) : 0 };
   },
 });
 
