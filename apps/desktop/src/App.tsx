@@ -547,7 +547,7 @@ export function App() {
         progress(course ? "Reading the course…" : list.length > 1 ? `Adding ${i + 1} of ${list.length}…` : "Adding…", list.length > 1 && !course ? i / list.length : undefined, cancel);
         // A tutor reply streams on the same channel (its payload has no count).
         const stop = await listen<{ done: number; of: number; label: string }>("ore-progress", ({ payload: p }) =>
-          cancelled || typeof p.done !== "number" || p.label === AUDIOBOOK_LABEL || progress(course ? `Adding “${p.label}” · lesson ${p.done + 1} of ${p.of}` : `${p.label}…`, p.done / p.of, cancel),
+          cancelled || typeof p.done !== "number" || p.label === AUDIOBOOK_LABEL || progress(course ? `Adding “${p.label}”` : `${p.label}…`, p.done / p.of, cancel, course ? `Lesson ${p.done + 1} of ${p.of}` : undefined),
         ).catch(() => () => {});
         try {
           const r = await oreJob<Item | CourseAdd>(job, stdin, ...args, ...to.map((k) => opt("skill", k)), ...(forQuestion ? [opt("for", forQuestion)] : [])).finally(stop);

@@ -275,3 +275,16 @@ test("field Undo follows a successful predecessor and an idle field accepts fres
   expect(lib.calls[4]!.what).toBe("from another device");
   lib.calls[4]!.land(); await tick();
 });
+
+test("a long step's toast: a quieter line under its words and the bar under both, gone once it turns into its result", async () => {
+  const t = await mount();
+  await act(async () => void t.progress("Adding “Lesson three”", 0.25, () => {}, "Lesson 3 of 12"));
+  const body = document.querySelector(".toast .toast-body")!;
+  expect([...body.children].map((c) => c.className)).toEqual(["toast-text", "toast-detail", "toast-bar"]);
+  expect(body.querySelector(".toast-detail")!.textContent).toBe("Lesson 3 of 12");
+  // What stops the wait is not where the toast leads: it is drawn quieter than a link.
+  expect(document.querySelector(".toast button")!.className).toBe("toast-undo quiet");
+  await act(async () => void t.notify("Added 12 lessons", "info"));
+  expect(document.querySelector(".toast .toast-detail")).toBeNull();
+  expect(said()).toEqual(["Added 12 lessons"]);
+});
