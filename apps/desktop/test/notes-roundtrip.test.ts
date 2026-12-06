@@ -7,7 +7,7 @@ import { Window } from "happy-dom";
 // editor, Obsidian, a text editor, the phone), opened in the note editor the app uses and saved. Opening and saving
 // must give the file back byte for byte, and an edit to one line must change that line and nothing else: a save that
 // rewrote lines he never touched (F612) is found here, on every shape, not one sample (editor.test.ts). An image on
-// a line with words is left out: the next edit anywhere moves it to a line of its own on purpose (D188).
+// a line with words stays there too, until he edits that paragraph (F1235).
 const w = new Window();
 for (const k of ["window", "document", "HTMLElement", "Node", "MutationObserver", "getComputedStyle"] as const) {
   const v = (w as unknown as Record<string, unknown>)[k];
