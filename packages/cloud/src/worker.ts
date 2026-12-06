@@ -20,6 +20,10 @@ interface Env {
   ORE_AI_TOTAL?: string;
   ORE_BILLING?: string;
   ORE_APPLE_AUDIENCE?: string;
+  ORE_APPLE_SERVICE_ID?: string;
+  ORE_APPLE_TEAM_ID?: string;
+  ORE_APPLE_KEY_ID?: string;
+  ORE_APPLE_KEY?: string;
 }
 
 /** The caller's address, as the Worker passes it on: Cloudflare writes `cf-connecting-ip` itself. */

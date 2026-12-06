@@ -14,6 +14,9 @@ tauri-plugin-opener = "2"
 tauri-plugin-global-shortcut = "2"
 tauri-plugin-window-state = "2"
 serde_json = "1"
+# Ore Cloud calls and the sign-in's PKCE hash (src/cloud.rs). Both MIT/Apache.
+ureq = { version = "2", features = ["json"] }
+sha2 = "0.10"
 # The nightly pass's test build only (docs/guides/nightly.md): a WebDriver server inside the app. MIT.
 tauri-plugin-wdio-webdriver = { version = "1", optional = true }
 

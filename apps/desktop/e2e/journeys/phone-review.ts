@@ -1067,3 +1067,68 @@ journey("phone: a toast never covers No idea or Check on the next exercise (real
   });
   if (hit.length) throw new Error(`the toast covers ${hit.join(", ")}`);
 }, "phone");
+
+// The shell's four account commands, stood in for by cloud.ts in a browser (`window.__ORE_CLOUD`).
+journey("phone: Settings' Ore Cloud account signs in with Apple, says nothing on a cancel and a failure in its own words, signs out, and asks before it deletes (D398)", async (page) => {
+  type Cloud = { signedIn?: boolean; signIn?: string; remove?: string; wait?: number };
+  const cloud = (c: Cloud) => page.evaluate((c) => void Object.assign(((window as unknown as { __ORE_CLOUD?: Cloud }).__ORE_CLOUD ??= {}), c), c);
+  await cloud({ signedIn: false });
+  await tap(page, page.getByRole("button", { name: "Open menu" }));
+  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Settings" }));
+  const account = page.locator(".phone-settings .cloud-account");
+  const apple = account.getByRole("button", { name: "Sign in with Apple" });
+  const said = account.getByRole("alert");
+  try {
+    // Apple's button, by its guidelines: a 44 pt tap, white with black words on the dark page, inside the screen.
+    await apple.scrollIntoViewIfNeeded();
+    const look = () => apple.evaluate((b) => ({ x: b.getBoundingClientRect().left, r: b.getBoundingClientRect().right, h: b.getBoundingClientRect().height, bg: getComputedStyle(b).backgroundColor, ink: getComputedStyle(b).color, logo: !!b.querySelector("svg") }));
+    // Once Settings has slid in.
+    await until("Apple's button is by its guidelines", async () => {
+      const l = await look();
+      return l.x >= 0 && l.r <= 390 && l.r - l.x >= 140 && l.h >= 44 && l.bg === "rgb(255, 255, 255)" && l.ink === "rgb(0, 0, 0)" && l.logo;
+    });
+    // He closes Apple's sheet: nothing is said.
+    await cloud({ signIn: "cancel", wait: 300 });
+    await tap(page, apple);
+    await account.getByRole("status").filter({ hasText: "Waiting for Apple" }).waitFor();
+    await until("the button is his again", () => apple.isEnabled());
+    if ((await said.count()) || (await page.locator(".toast").count())) throw new Error("a closed Apple sheet said something");
+    // A failure shows in the command's own words, under the button.
+    await cloud({ signIn: "Ore Cloud didn’t answer. Check your connection, then try again.", wait: 0 });
+    await tap(page, apple);
+    await said.filter({ hasText: "Ore Cloud didn’t answer. Check your connection, then try again." }).waitFor();
+    await cloud({ signIn: "" });
+    await tap(page, apple);
+    await account.getByText("Signed in with Apple").waitFor();
+    if (await said.count()) throw new Error("the last failure still shows once he is signed in");
+    const out = account.getByRole("button", { name: "Sign out" });
+    const del = account.getByRole("button", { name: "Delete account" });
+    await account.getByText("Deletes everything Ore Cloud keeps about you. Your library on this iPhone stays.").waitFor();
+    // Delete asks first, as a sheet with the one red row that does it: a tap outside deletes nothing.
+    const sheet = page.locator(".action-sheet");
+    const sure = sheet.locator(".pick-row.danger").filter({ hasText: "Delete my Ore Cloud account" });
+    await tap(page, del);
+    await sure.waitFor();
+    await page.touchscreen.tap(195, 120);
+    await sheet.waitFor({ state: "detached" });
+    await out.waitFor();
+    // A delete that fails says why, and he is still signed in.
+    await cloud({ remove: "Ore Cloud couldn’t delete your account. Try again." });
+    await tap(page, del);
+    await tap(page, sure);
+    await said.filter({ hasText: "Ore Cloud couldn’t delete your account. Try again." }).waitFor();
+    await tap(page, out);
+    await apple.waitFor();
+    if (await said.count()) throw new Error("the failed delete still shows after he signed out");
+    await cloud({ remove: "" });
+    await tap(page, apple);
+    await tap(page, del);
+    await tap(page, sure);
+    await apple.waitFor();
+    if (await page.evaluate(() => (window as unknown as { __ORE_CLOUD: Cloud }).__ORE_CLOUD.signedIn)) throw new Error("the account is still there after Delete");
+  } finally {
+    await cloud({ signedIn: false, signIn: "", remove: "", wait: 0 });
+    await tap(page, page.locator(".phone-back"));
+    await page.locator(".phone-settings").waitFor({ state: "detached" });
+  }
+}, "phone");

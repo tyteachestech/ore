@@ -591,3 +591,66 @@ journey("Settings: while the saved settings are being read it says so, and a rea
     await page.keyboard.press("Escape");
   }
 });
+
+// The shell's four account commands, stood in for by cloud.ts in a browser (`window.__ORE_CLOUD`).
+journey("Settings: the Ore Cloud account signs in with Apple, says nothing on a cancel and a failure in its own words, signs out, and asks before it deletes", async (page) => {
+  type Cloud = { signedIn?: boolean; signIn?: string; remove?: string; wait?: number };
+  const cloud = (c: Cloud) => page.evaluate((c) => void Object.assign(((window as unknown as { __ORE_CLOUD?: Cloud }).__ORE_CLOUD ??= {}), c), c);
+  const settings = page.getByRole("dialog", { name: "Settings" });
+  await cloud({ signedIn: false });
+  await page.keyboard.press("Meta+Comma");
+  await settings.getByRole("tab", { name: "General" }).click();
+  const account = settings.locator(".cloud-account");
+  const apple = account.getByRole("button", { name: "Sign in with Apple" });
+  const said = account.getByRole("alert");
+  try {
+    // Apple's button, by its guidelines: no smaller than 140 by 30, white with black words on the dark page.
+    const look = await apple.evaluate((b) => ({ w: b.getBoundingClientRect().width, h: b.getBoundingClientRect().height, bg: getComputedStyle(b).backgroundColor, ink: getComputedStyle(b).color, logo: !!b.querySelector("svg") }));
+    if (look.w < 140 || look.h < 30 || look.bg !== "rgb(255, 255, 255)" || look.ink !== "rgb(0, 0, 0)" || !look.logo) throw new Error(`Apple's button is off its guidelines: ${JSON.stringify(look)}`);
+    // He closes Apple's page: nothing is said.
+    await cloud({ signIn: "cancel", wait: 300 });
+    await apple.click();
+    await account.getByRole("status").filter({ hasText: "Waiting for Apple" }).waitFor();
+    await until("the button is his again", () => apple.isEnabled());
+    if ((await said.count()) || (await page.locator(".toast").count())) throw new Error("a closed Apple sign-in said something");
+    // A failure shows in the command's own words, beside the button.
+    await cloud({ signIn: "Ore Cloud didn’t answer. Check your connection, then try again.", wait: 0 });
+    await apple.click();
+    await said.filter({ hasText: "Ore Cloud didn’t answer. Check your connection, then try again." }).waitFor();
+    await cloud({ signIn: "" });
+    await apple.click();
+    await account.getByText("Signed in with Apple").waitFor();
+    if (await said.count()) throw new Error("the last failure still shows once he is signed in");
+    const out = account.getByRole("button", { name: "Sign out" });
+    await until("focus is on Sign out, where the button he pressed was", () => out.evaluate((b) => b === document.activeElement));
+    // Delete asks first: Esc at the question deletes nothing and leaves Settings open.
+    const del = account.getByRole("button", { name: "Delete account" });
+    const sure = page.getByRole("menuitem", { name: "Delete my Ore Cloud account" });
+    await account.getByText("Deletes everything Ore Cloud keeps about you. Your library on this Mac stays.").waitFor();
+    await del.click();
+    await sure.waitFor();
+    await page.keyboard.press("Escape");
+    await sure.waitFor({ state: "detached" });
+    if (!(await settings.count()) || !(await out.count())) throw new Error("Esc at Delete's question closed Settings or signed him out");
+    // A delete that fails says why, and he is still signed in.
+    await cloud({ remove: "Ore Cloud couldn’t delete your account. Try again." });
+    await del.click();
+    await sure.click();
+    await said.filter({ hasText: "Ore Cloud couldn’t delete your account. Try again." }).waitFor();
+    await out.waitFor();
+    await out.click();
+    await apple.waitFor();
+    if (await said.count()) throw new Error("the failed delete still shows after he signed out");
+    await until("focus is on Sign in with Apple", () => apple.evaluate((b) => b === document.activeElement));
+    await cloud({ remove: "" });
+    await apple.click();
+    await del.click();
+    await sure.click();
+    await apple.waitFor();
+    if (await page.evaluate(() => (window as unknown as { __ORE_CLOUD: Cloud }).__ORE_CLOUD.signedIn)) throw new Error("the account is still there after Delete");
+  } finally {
+    await cloud({ signedIn: false, signIn: "", remove: "", wait: 0 });
+    if (await settings.count()) await page.keyboard.press("Escape");
+    await settled(page);
+  }
+});

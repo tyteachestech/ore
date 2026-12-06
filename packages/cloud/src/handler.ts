@@ -1,6 +1,8 @@
 import { AI, aiRoute, anthropic, ledger, type Ai } from "./ai.ts";
+import { appleSecret, type AppleWeb } from "./accounts.ts";
 import { appleKeys, cloudAuth, KeysUnavailable, limiter, type Auth } from "./auth.ts";
 import type { Sql } from "./sql.ts";
+import { web, WEB_ROUTES } from "./web.ts";
 
 /** Ore Cloud's server (D355, #545). POST /auth/nonce gives the app a nonce to ask Apple with; POST /auth/apple takes
  *  `{ identityToken, nonce }` from Sign in with Apple and answers `{ session, account }`; every other route needs that session as `Authorization: Bearer …` (#551).
@@ -93,6 +95,8 @@ export const handler = (auth: Auth, allowed: (who: string) => boolean, importer:
   const askAi = ai && aiRoute(ai, now, limiter(AI.perMinute, 60, now, undefined, kept("ai")));
   return async function handle(req: Request, who = "unknown"): Promise<Response> {
   const url = new URL(req.url);
+  const webMethods = WEB_ROUTES[url.pathname];
+  if (webMethods) return webMethods.includes(req.method) ? web(req, url, auth, allowed, who) : json({ error: `use ${webMethods[0]}` }, 405);
   const method = ROUTES[url.pathname];
   if (!method) return json({ error: "not found" }, 404);
   if (req.method !== method) return json({ error: `use ${method}` }, 405);
@@ -185,5 +189,14 @@ export function authFromEnv(env: Env, db: Sql): Auth {
     secret,
     audience: (env.ORE_APPLE_AUDIENCE ?? "com.tylerpoelking.ore,com.tylerpoelking.ore.phone").split(",").map((a) => a.trim()).filter(Boolean),
     keys: appleKeys(),
+    web: appleWebFromEnv(env),
   });
+}
+
+/** The Mac's sign-in through Apple's web flow (D403), when all four are set: the Services ID, the team, and the Sign in
+ *  with Apple key's id and its .p8 text (a secret). Without them the Mac's Sign in says it isn't set up yet. */
+export function appleWebFromEnv(env: Env): AppleWeb | undefined {
+  const { ORE_APPLE_SERVICE_ID: clientId, ORE_APPLE_TEAM_ID: teamId, ORE_APPLE_KEY_ID: keyId, ORE_APPLE_KEY: key } = env;
+  if (!clientId || !teamId || !keyId || !key) return undefined;
+  return { clientId, clientSecret: appleSecret({ clientId, teamId, keyId, key }) };
 }

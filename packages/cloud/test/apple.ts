@@ -1,3 +1,4 @@
+import type { AppleWeb } from "../src/accounts.ts";
 import { cloudAuth, type Auth } from "../src/auth.ts";
 import { sqlite } from "../src/sqlite.ts";
 import type { Sql } from "../src/sql.ts";
@@ -21,8 +22,8 @@ export async function token(claims: Record<string, unknown> = {}, by = pair, hea
 
 export const sha = async (v: string) => Buffer.from(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(v))).toString("hex");
 
-export function testAuth(o: { db?: Sql; now?: () => number; keys?: Auth["keys"]; secret?: string } = {}) {
-  const auth = cloudAuth({ db: o.db ?? sqlite(":memory:"), secret: o.secret ?? "s".repeat(32), audience: ["com.tylerpoelking.ore", "com.tylerpoelking.ore.phone"], keys: o.keys ?? (async () => [jwk]), now: o.now ?? (() => NOW), baseURL: "http://localhost" });
+export function testAuth(o: { db?: Sql; now?: () => number; keys?: Auth["keys"]; secret?: string; web?: AppleWeb } = {}) {
+  const auth = cloudAuth({ web: o.web, db: o.db ?? sqlite(":memory:"), secret: o.secret ?? "s".repeat(32), audience: ["com.tylerpoelking.ore", "com.tylerpoelking.ore.phone"], keys: o.keys ?? (async () => [jwk]), now: o.now ?? (() => NOW), baseURL: "http://localhost" });
   /** The person `sub` signed in: their session. */
   const as = async (sub = "001.abc") => {
     const nonce = await auth.nonces.issue();

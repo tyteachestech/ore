@@ -12,6 +12,7 @@
     "@cloudflare/containers": "0.3.7",
     "@ore/core": "workspace:*",
     "better-auth": "1.7.29",
+    "jose": "^6.2.3",
     "kysely": "^0.29.9"
   },
   "devDependencies": {
