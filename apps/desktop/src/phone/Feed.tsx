@@ -2,6 +2,7 @@
 // minutes. The same Feed as the Mac's (`../Feed.tsx`), in the phone's own list: rows with Mail's swipes, a long
 // press for a row's menu, sheets for the view and a feed's muted words. What it lists and what each action
 // writes is the Mac's own code (`../feed-actions.ts`); only how he asks differs.
+import { opening, useOpening } from "../opening";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MutableRefObject } from "react";
 import { citeSources, copyCited } from "../cite";
@@ -109,7 +110,7 @@ export function PhoneFeed({ tick, notify, onOpen, onFollow, refresh }: { tick: n
   const [show, setShowState] = useState<FeedShow>(() => (load("ore.feed.show") === "all" ? "all" : "unread"));
   const setView = (v: FeedViewId) => (setViewState(v), save("ore.feed.view", v));
   const setShow = (v: FeedShow) => (setShowState(v), save("ore.feed.show", v));
-  const [opening, setOpening] = useState<string | null>(null);
+  const loading = useOpening();
   const [muting, setMuting] = useState<string | null>(null);
   /** Posts read while he is on the Feed stay in Unread, dimmed, until he leaves it: the list keeps its place (Mail). */
   const [kept, setKept] = useState<ReadonlySet<string>>(new Set());
@@ -192,10 +193,9 @@ export function PhoneFeed({ tick, notify, onOpen, onFollow, refresh }: { tick: n
   const setRead = (p: FeedPost) => void markFeedRead(p, !p.read, marks);
   const setLater = (p: FeedPost) => void markFeedLater(p, !p.later, marks);
   const open = (p: FeedPost) => {
-    if (opening) return;
-    setOpening(p.url);
+    if (loading.size) return;
     setKept((k) => new Set(k).add(p.url));
-    void onOpen(p).finally(() => setOpening(null));
+    void opening(p.url, onOpen(p));
   };
   const said = (e: unknown) => void notify(errorText(e), "error");
   /** The Mac's row menu (Feed.tsx `postActions`), less its key hints. */
@@ -233,7 +233,7 @@ export function PhoneFeed({ tick, notify, onOpen, onFollow, refresh }: { tick: n
   const viewName = `${FEED_VIEWS[view]}${show === "all" && view !== "later" ? " · All" : ""}`;
 
   const row = (p: FeedPost, withFeed: boolean) => (
-    <PostRow key={p.url} post={p} withFeed={withFeed} opening={opening === p.url} menu={postMenu(p)} onOpen={() => open(p)} onRead={() => setRead(p)} onLater={() => setLater(p)} />
+    <PostRow key={p.url} post={p} withFeed={withFeed} opening={loading.has(p.url)} menu={postMenu(p)} onOpen={() => open(p)} onRead={() => setRead(p)} onLater={() => setLater(p)} />
   );
   const failed = (f: FeedInfo) => (
     <p key={f.url} className="phone-error phone-feed-error" role="alert">
