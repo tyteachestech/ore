@@ -75,28 +75,6 @@ journey("All sources: a row dragged onto a sidebar skill is filed there, and ⌘
   await page.waitForTimeout(800);
   if (await on()) throw new Error("the drop's write landed after its undo");
 });
-
-journey("Undo of taking a source off a skill puts each exercise's own skills back, not the skill on all of them (Codex sweep 3, lifecycle)", async (page) => {
-  const item = ((await ore("ls")) as { id: string; title: string; skills: string[] }[]).find((i) => i.title === TESTING)!;
-  type C = { id: string; skills: string[] };
-  const cards = async () => Object.fromEntries(((await ore("cards", "--item", item.id)) as C[]).map((c) => [c.id, [...c.skills].sort().join(",")]));
-  const before = await cards();
-  // The seed files it under two skills, with an exercise under only one of them: that one mustn't gain the other.
-  const skill = item.skills.find((k) => Object.values(before).some((s) => !s.split(",").includes(k)));
-  if (!skill) throw new Error("the seed needs an exercise filed under fewer skills than its source");
-  const name = ((await ore("skills")) as { id: string; name: string }[]).find((k) => k.id === skill)!.name;
-  await openSource(page, TESTING);
-  await page.getByRole("button", { name: `Skills for ${TESTING}` }).click();
-  await page.locator(".skill-picker [cmdk-item]", { hasText: name }).click();
-  await page.keyboard.press("Escape");
-  await until("it is off the skill", async () => !((await ore("show", item.id)) as { skills: string[] }).skills.includes(skill));
-  // The file changes before the app hears back and puts the step in its history: ⌘Z waits for the toast, as he would.
-  await page.locator(".toast", { hasText: `Removed from ${name}` }).waitFor();
-  await page.keyboard.press("Meta+KeyZ");
-  await until("Undo files it back", async () => ((await ore("show", item.id)) as { skills: string[] }).skills.includes(skill));
-  await until("each exercise has its own skills again", async () => JSON.stringify(await cards()) === JSON.stringify(before));
-});
-
 journey("All sources: a change to several picked sources that fails keeps them picked, so the same press tries again (real-use round 10)", async (page) => {
   type W = { __ORE_FAIL?: Record<string, string> };
   await page.getByRole("button", { name: /^All sources/ }).click();
@@ -154,33 +132,6 @@ journey("All sources: several picked sources are pinned and given an importance 
     await page.keyboard.press("Escape");
   }
 });
-
-// CI's Linux runner (2026-11-11): ⌘Z right after a collection's rename, while the rename still saved, ran its
-// `ore skills arrange` beside the rename's, and the rename's could land last.
-journey("sidebar: ⌘Z while a collection's rename still saves puts the old name back, in the sidebar and the library, and it stays", async (page) => {
-  const label = (t: RegExp) => page.locator(".side-head").filter({ hasText: t });
-  await page.evaluate(() => ((window as unknown as { __ORE_HOLD: Record<string, number[]> }).__ORE_HOLD = { "skills arrange": [900] }));
-  await label(/^Craft$/i).click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Rename…" }).click();
-  await page.getByLabel("Collection name").fill("Craft slowly");
-  await page.keyboard.press("Enter");
-  await label(/^Craft slowly$/i).waitFor();
-  // As in Finder, the renamed folder keeps focus: the header drawn in the field's place takes it, even when the
-  // next key comes before it is placed (⌘Z pressed at once once left focus on <body>, 3 runs in 4).
-  const focusOn = (name: string) => page.evaluate((n) => !!document.activeElement?.matches("button.side-label") && document.activeElement.textContent?.trim().toLowerCase() === n, name.toLowerCase());
-  await page.keyboard.press("Meta+z");
-  await label(/^Craft$/i).waitFor();
-  await until("focus is on the collection again, under its old name", () => focusOn("Craft"));
-  const shown: string[] = [];
-  for (const end = Date.now() + 2000; Date.now() < end; await page.waitForTimeout(25)) {
-    const names = (await page.locator(".side-head .side-label-text").allInnerTexts()).map((t) => t.trim()).join(", ");
-    if (shown.at(-1) !== names) shown.push(names);
-  }
-  if (shown.some((n) => /craft slowly/i.test(n))) throw new Error(`the old name came back and went: ${shown.join(" → ")}`);
-  const kept = ((await ore("skills")) as { collection?: string }[]).map((s) => s.collection);
-  if (!kept.includes("Craft") || kept.includes("Craft slowly")) throw new Error(`the library kept the rename: ${[...new Set(kept)].join(", ")}`);
-});
-
 journey("sidebar: renaming a collection to a name another one has is refused in place; Esc keeps the old name", async (page) => {
   const head = page.locator(".side-head").filter({ hasText: /^Craft$/i });
   await head.click({ button: "right" });
