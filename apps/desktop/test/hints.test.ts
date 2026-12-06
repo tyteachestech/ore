@@ -166,6 +166,7 @@ const DISMISS_OK: Record<string, [count: number, why: string]> = {
   "Finish.tsx Done": [1, "its hint shows its key, finish (⌘↵); Esc leaves the panel, which runs Keep reading unless the source is already done"],
   "Tables.tsx Cancel": [2, "stops the 4 GB reader download (in a PDF and in Settings); Esc doesn't, so a stray Esc never throws the download away"],
   "Diagram.tsx Done": [1, "the phone's diagram view (DiagramView, PHONE only): no keyboard to show Esc on; the Mac's editor's Done shows it"],
+  "Settings.tsx Cancel": [1, "stops the Mac waiting for Apple's sign-in in the browser; Esc closes Settings instead, so a stray Esc never ends a sign-in he is finishing in the browser"],
   "Toast.tsx Cancel": [1, "stops a long job from its progress toast; Esc doesn't reach a toast, so a stray Esc never stops one"],
 };
 

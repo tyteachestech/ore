@@ -10,6 +10,8 @@ const KNOWN: Record<string, string> = {
   ".list:focus-visible .row.on": "selection edge",
   // A ring a 2px gap out from the control, so it clears the control's own colour or lip.
   ".swatch:focus-visible": "ring past a gap",
+  // Apple's white Sign in with Apple button on the dark page: the ring clears its white edge.
+  ".apple-btn:focus-visible": "ring past a gap",
   ".review-rate button[data-armed]:focus-visible": "ring past the armed edge",
   // The ring, then a rim of the page so it stands off a picture's own edge.
   ".preview:focus-visible > span:first-child": "ring with a rim",
