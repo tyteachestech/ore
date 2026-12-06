@@ -239,24 +239,33 @@ export function sweep(phone: boolean) {
   const SLOW_CMDS = ["enrich", "catch-up", "ask", "ask-library", "tutor", "grade", "key-points", "check", "research", "explain", "scope", "add", "tables", "audiobook", "reimport", "page-text", "recall"];
   const SLOW_FEED = ["follow", "open", "find", "--refresh"];
   const slow = (call: string) => { const [cmd, sub] = call.split(" "); return cmd === "feed" ? SLOW_FEED.includes(sub ?? "") : SLOW_CMDS.includes(cmd!); };
-  const out = () => [...((window as unknown as { __ORE_INFLIGHT?: string[] }).__ORE_INFLIGHT ?? [])];
+  // The calls out now, each by its own number (scripts/mock/tauri.js): two with the same words are two calls (F1243).
+  const out = () => new Map((window as unknown as { __ORE_OUT?: Map<number, string> }).__ORE_OUT ?? []);
   const inView = (el: Element) => {
     const r = el.getBoundingClientRect();
     return r.width > 4 && r.height > 4 && r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth && getComputedStyle(el).visibility !== "hidden";
   };
+  // The calls out as the next press or key came: a press's own calls end there (F1241: Enter sent an
+  // ask a quarter second after Check, and Check was blamed for it).
+  let next: (() => void)[] = [];
+  const nextInput = () => { const was = next; next = []; for (const f of was) f(); };
+  for (const t of ["keydown", "pointerdown", "click"]) addEventListener(t, nextInput, true);
   addEventListener("click", (e) => {
     const el = (e.target as Element | null)?.closest?.(CONTROLS);
     if (!el || el.closest(TEXT)) return;
-    // The press's own calls are the ones that began in the half second after it (a later press's are its own).
-    const minus = (a: string[], b: string[]) => { const left = [...b]; return a.filter((c) => { const i = left.indexOf(c); if (i < 0) return true; left.splice(i, 1); return false; }); };
+    // The press's own calls are the ones that began in the half second after it, before any other press or key.
     const before = out();
+    let upTo: Map<number, string> | null = null;
+    // Queued after this click's own nextInput ran, so it ends at the next one.
+    queueMicrotask(() => next.push(() => (upTo ??= out())));
     setTimeout(() => {
-      const started = minus(out(), before).filter(slow);
+      const started = [...(upTo ?? out())].filter(([n, c]) => !before.has(n) && slow(c));
       if (!started.length) return;
       setTimeout(() => {
-        const still = started.filter((c) => out().includes(c));
+        const now = out();
+        const still = started.filter(([n]) => now.has(n));
         if (!still.length || (el.isConnected && (el as HTMLButtonElement).disabled)) return;
-        if (![...document.querySelectorAll(STATUS)].some(inView)) add("silent wait", el, `“ore ${still[0]}” was still out two seconds after the press, and nothing in view said Ore was working`);
+        if (![...document.querySelectorAll(STATUS)].some(inView)) add("silent wait", el, `“ore ${still[0]![1]}” was still out two seconds after the press, and nothing in view said Ore was working`);
       }, 1500);
     }, 500);
   }, true);
