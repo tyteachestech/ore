@@ -269,10 +269,11 @@ journey("review Ask: an Explain rewrite shows, saves and undoes its key point ch
 journey("every-control sweep: a slow call left out two seconds with nothing in view is a silent wait on the press that began it, never on a press just before the key or press that did (F-new-silent-wait-next-key)", async (page) => {
   // On CI a review journey's Check and Ask about this were each called a silent wait for an ask that Enter sent
   // under half a second later: the sweep took every call begun in the half second after a press as the press's own.
-  let release = () => {};
+  let held: (() => void)[] = [];
+  const release = () => { for (const f of held.splice(0)) f(); };
   await page.route(/\/ore$/, async (route) => {
     if (!(route.request().postData() ?? "").includes('"probe-ask"')) return route.fallback();
-    await new Promise<void>((done) => (release = done));
+    await new Promise<void>((done) => held.push(done));
     await route.fulfill({ contentType: "application/json", body: "{}" }).catch(() => {});
   });
   await page.evaluate(() => {
@@ -289,6 +290,12 @@ journey("every-control sweep: a slow call left out two seconds with nothing in v
     // Asks, and shows nothing while the ask is out; the press just before it asks nothing (the Feed on CI, then a post).
     put("probe that asks", 200).addEventListener("click", ask);
     put("probe before the press", 300).addEventListener("click", (e) => ((e.target as HTMLElement).textContent = "probe pressed first"));
+    // Asks, and once that answers the page asks the same again on its own, as ⌘Z's undo of an added page's text sends
+    // the very `page-text <id>` its press did (CI on #714): the press's own call is over, the other is no press's.
+    put("probe asks once", 400).addEventListener("click", (e) => {
+      (e.target as HTMLElement).textContent = "probe asked once";
+      void ask().then(() => ask());
+    });
   });
   await page.getByRole("button", { name: "probe before the key" }).click();
   await page.keyboard.press("Enter");
@@ -297,6 +304,11 @@ journey("every-control sweep: a slow call left out two seconds with nothing in v
   await page.getByRole("button", { name: "probe before the press" }).click();
   await page.getByRole("button", { name: "probe that asks" }).click();
   await Bun.sleep(2600);
+  release();
+  await page.getByRole("button", { name: "probe asks once" }).click();
+  await Bun.sleep(700);
+  release();
+  await Bun.sleep(1900);
   release();
   await page.unroute(/\/ore$/);
   const seen = await page.evaluate(async () => {
@@ -307,5 +319,6 @@ journey("every-control sweep: a slow call left out two seconds with nothing in v
     return found.join("; ");
   });
   if (/silent wait: [^;]*“probe (before the key|pressed|before the press|pressed first)”/.test(seen)) throw new Error(`a press was blamed for the ask the key or press after it sent: ${seen}`);
+  if (/silent wait: [^;]*“probe ask(s|ed) once”/.test(seen)) throw new Error(`a press whose call had answered was blamed for another call with the same words: ${seen}`);
   if (!/silent wait: [^;]*“probe that asks”/.test(seen)) throw new Error(`a press whose ask was out two seconds with nothing in view was no finding: ${seen || "none"}`);
 });
