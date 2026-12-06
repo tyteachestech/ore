@@ -20,6 +20,8 @@ const only = process.argv[2];
 
 /** ORE_E2E_FILE=reader,highlights: only those files of journeys, each on its own fresh library. */
 const onlyFile = process.env.ORE_E2E_FILE?.split(",");
+/** ORE_E2E_NAMES=<file>: only the journeys named there, one name a line (a mutant's journeys, e2e/overlap.ts). */
+const onlyNames = process.env.ORE_E2E_NAMES ? new Set(readFileSync(process.env.ORE_E2E_NAMES, "utf8").split("\n").filter(Boolean)) : undefined;
 
 const [shard, shards] = (process.env.ORE_E2E_SHARD ?? "1/1").split("/").map(Number) as [number, number];
 
@@ -57,7 +59,7 @@ function watchVite(vite: { stdout: ReadableStream<Uint8Array>; stderr: ReadableS
 async function app(): Promise<() => void> {
   if (process.env.E2E_URL) return (url = process.env.E2E_URL), () => {};
   // The ambience radio plays plain tones of its own (e2e/sounds), never the sounds on the Mac (D254).
-  const vite = Bun.spawn(["bunx", "vite", "--port", String(PORT), "--strictPort"], { cwd: join(import.meta.dir, ".."), env: { ...process.env, ORE_SOUNDS: join(import.meta.dir, "sounds") }, stdout: "pipe", stderr: "pipe" });
+  const vite = Bun.spawn(["bunx", "vite", "--port", String(PORT), "--strictPort", "--bypass-lock"], { cwd: join(import.meta.dir, ".."), env: { ...process.env, ORE_SOUNDS: join(import.meta.dir, "sounds") }, stdout: "pipe", stderr: "pipe" });
   watchVite(vite);
   url = `http://localhost:${PORT}/`;
   // A cold vite bundles its dependencies before it answers (pdf.js among them, D202), which took over 20 s on a
@@ -104,6 +106,7 @@ async function library(): Promise<() => Promise<void>> {
 
 /** WebKit, launched the first time a journey needs it; not installed, that journey fails saying how to get it. */
 async function safariBrowser(): Promise<Browser> {
+  if (COVERAGE) return browser;
   try {
     return (safari ??= await webkit.launch());
   } catch (e) {
@@ -135,7 +138,7 @@ async function phoneApp(): Promise<string> {
   if (phoneVite) return phoneVite.url;
   if (!phoneOwn) await phoneLibrary();
   const port = Number(process.env.ORE_E2E_PHONE_PORT ?? PORT + 2);
-  const vite = Bun.spawn(["bunx", "vite", "--port", String(port), "--strictPort"], { cwd: join(import.meta.dir, ".."), env: { ...process.env, ORE_PHONE: "1", ORE_PHONE_LIBRARY: PHONE_LIB }, stdout: "pipe", stderr: "pipe" });
+  const vite = Bun.spawn(["bunx", "vite", "--port", String(port), "--strictPort", "--bypass-lock"], { cwd: join(import.meta.dir, ".."), env: { ...process.env, ORE_PHONE: "1", ORE_PHONE_LIBRARY: PHONE_LIB }, stdout: "pipe", stderr: "pipe" });
   watchVite(vite, true);
   const url = `http://localhost:${port}/`;
   let up = false;
@@ -170,6 +173,7 @@ async function openPhone(shellPort?: number): Promise<Page> {
   const url = await phoneApp();
   const page = await (await safariBrowser()).newPage({ ...devices["iPhone 14"], viewport: { width: 390, height: 844 }, colorScheme: "dark" });
   page.setDefaultTimeout(8000);
+  if (COVERAGE) await page.coverage.startJSCoverage({ resetOnNavigation: false });
   // Named for the journey, as `open` does: a page error on a phone page once came with no name (F86).
   const of = running;
   page.on("pageerror", (e) => errors.push(`${of}: ${e.message}`));
@@ -196,6 +200,7 @@ async function open(url: string, engine: Engine): Promise<Page> {
   if (engine === "phone") return openPhone();
   const page = await (engine === "webkit" ? await safariBrowser() : browser).newPage({ viewport: { width: 1280, height: 800 } });
   page.setDefaultTimeout(8000);
+  if (COVERAGE) await page.coverage.startJSCoverage({ resetOnNavigation: false });
   // Named for the journey that opened the page, also when it comes as the page closes (a request still in flight).
   // A fetch WebKit refused "due to access control checks" also names the ore calls in flight then (F749).
   const of = running;
@@ -386,6 +391,26 @@ export const errors: string[] = [];
 export let running = "";
 
 export const browser = await chromium.launch();
+
+/** ORE_E2E_COVERAGE=<folder>: each journey that passes writes the app code it ran there (Chromium's block coverage,
+ *  WebKit journeys and the iPhone's run in Chromium for it), for `e2e/overlap.ts`, which finds journeys whose code
+ *  others already run. A journey's ranges per module, as [start, end) of the code vite served. */
+const COVERAGE = process.env.ORE_E2E_COVERAGE;
+type Cov = Awaited<ReturnType<Page["coverage"]["stopJSCoverage"]>>;
+function ran(entries: Cov, build: string): Record<string, [number, number][]> {
+  const out: Record<string, [number, number][]> = {};
+  for (const e of entries) {
+    const u = URL.parse(e.url);
+    if (!u?.pathname.startsWith("/src/") || !e.source) continue;
+    const on = new Uint8Array(e.source.length);
+    // Innermost range wins: a block not run inside a function that ran is not run.
+    const ranges = e.functions.flatMap((f) => f.ranges).sort((a, b) => (b.endOffset - b.startOffset) - (a.endOffset - a.startOffset));
+    for (const r of ranges) on.fill(r.count > 0 ? 1 : 0, r.startOffset, r.endOffset);
+    const list: [number, number][] = (out[build + u.pathname] ??= []);
+    for (let i = 0; i < on.length; i++) if (on[i]) { const s = i; while (i < on.length && on[i]) i++; list.push([s, i]); }
+  }
+  return out;
+}
 
 /** The Mac app runs in WebKit (WKWebView), not Chromium: a journey about what only WebKit does (its native
  *  undo in a text field) says "webkit". `ORE_E2E_MAC=webkit` runs every Mac journey there, which is how a field's
@@ -1032,7 +1057,7 @@ const TIMINGS: Record<string, number> = JSON.parse(readFileSync(join(import.meta
 export async function run() {
   const stop = await app();
   let failed = 0;
-  const picked = journeys.filter(([name, , , file]) => (!only || name.includes(only)) && (!onlyFile || onlyFile.includes(file)));
+  const picked = journeys.filter(([name, , , file]) => (!only || name.includes(only)) && (!onlyFile || onlyFile.includes(file)) && (!onlyNames || onlyNames.has(name)));
   const weight = (f: string) => TIMINGS[f] ?? 6 * picked.filter((j) => j[3] === f).length;
   const files = [...new Set(picked.map((j) => j[3]))].sort();
   const load: number[] = Array(shards).fill(0);
@@ -1072,6 +1097,7 @@ export async function run() {
           .filter((f) => !KNOWN.some(([rule, part]) => f.startsWith(rule + ":") && f.includes(part)));
         if (process.env.ORE_E2E_SURVEY) appendFileSync(process.env.ORE_E2E_SURVEY, controls.map((c) => `${engine}\t${c}\t${name}\n`).join(""));
         else if (controls.length) throw new Error(`the every-control sweep (e2e/controls.ts): ${controls.join("; ")}`);
+        if (COVERAGE) writeFileSync(join(COVERAGE, `${f}--${Bun.hash(name).toString(36)}.json`), JSON.stringify({ name, file: f, ms: Date.now() - t0, ran: ran(await page.coverage.stopJSCoverage(), engine === "phone" ? "phone" : "mac") }));
         console.log(`ok    ${name} (${Date.now() - t0} ms)`);
         took[f] = (took[f] ?? 0) + (Date.now() - t0) / 1000;
       } catch (e) {
@@ -1105,16 +1131,16 @@ export async function run() {
   shell?.stop(true);
   if (PHONE_LIB && !process.env.ORE_PHONE_LIBRARY) rmSync(PHONE_LIB, { recursive: true, force: true });
   // The style rules a regex can't see (nested frames, off-ramp font sizes), on a fresh library of its own.
-  if (!only && !onlyFile && shard === shards) {
+  if (!only && !onlyFile && !onlyNames && shard === shards) {
     const done = await library();
     const style = Bun.spawnSync(["bun", join(MOCK, "style-check.ts"), url], { env: { ...process.env, ORE_BRIDGE: String(BRIDGE) }, stdout: "inherit", stderr: "inherit" });
     if (style.exitCode !== 0) { failed++; console.log("FAIL  style-check"); } else console.log("ok    style-check");
     await done();
   }
   // This part's files in seconds, for e2e/timings.json.
-  if (!only && !onlyFile) console.log(`timings: ${JSON.stringify(Object.fromEntries(Object.entries(took).map(([f, s]) => [f, Math.round(s)])))}`);
+  if (!only && !onlyFile && !onlyNames) console.log(`timings: ${JSON.stringify(Object.fromEntries(Object.entries(took).map(([f, s]) => [f, Math.round(s)])))}`);
   // A part is no shorter than its longest file: past 400 s one file keeps a push from green in under 10 min (AGENTS.md, `bun run e2e`).
-  for (const [f, s] of Object.entries(took)) if (!only && !onlyFile && s > 400) console.log(`::warning::e2e/journeys/${f}.ts took ${Math.round(s)} s: split it by sub-screen`);
+  for (const [f, s] of Object.entries(took)) if (!only && !onlyFile && !onlyNames && s > 400) console.log(`::warning::e2e/journeys/${f}.ts took ${Math.round(s)} s: split it by sub-screen`);
   stop();
   if (errors.length) console.log(`page errors:\n  ${[...new Set(errors)].join("\n  ")}`);
   process.exit(failed || errors.length ? 1 : 0);

@@ -12,6 +12,8 @@
 //   ORE_E2E_SLABS=1                  every source's text in slices of 400 characters, laid out half a view around him (slabs.ts): each journey on a long, mostly parked text
 //   ORE_E2E_CPU=6                    Chromium's CPU slowed that many times, as a busy CI runner is
 //   ORE_E2E_SLOW='{"ls":800}'        those `ore` commands answer that many ms late (window.__ORE_SLOW), to widen a race
+//   ORE_E2E_NAMES=names.txt          only the journeys named in that file, one a line
+//   ORE_E2E_COVERAGE=/tmp/cov        each passing journey writes the app code it ran there; `bun e2e/overlap.ts /tmp/cov` finds journeys that add none (docs/reviews/2026-12-06-e2e-audit.md)
 //
 // The journeys live in e2e/journeys/, a file per screen. Each file runs in its own order on a fresh library, so a
 // journey can lean only on its own file, and one added here never changes what another file's journeys start from.

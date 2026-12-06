@@ -1,0 +1,272 @@
+file	journey	CI s	failed on CI (branches, 30 days)	kind	all its blocks also run by
+add	add pasted text: it opens in the reader	4	0		
+add	add box: File waits while an add is going in, so nothing picked meanwhile is dropped	3	0	save timing / failure	a11y: reader toggle icons stay decorative in both states (F117)
+add	add: after a click on ↵ Add that fails, the caret is back in the box (sweep 5 review)	2	0		
+ambience	ambience radio over Review: Esc closes the radio only, and its number keys pick channels, never rate (F93)	5	0		
+ambience	ambience: in a narrow window with the sidebar folded the radio sits in the top bar, clear of the source's text, and still opens (F450)	3	0		
+app	undo that fails: the toast says why, and ⌘Z tries the same step again	12	0		
+app	narrow window: Home's plan line is whole with Start review under it, and a source's prequestion head keeps its words together (F383, F382)	8	0		
+app	menus: a letter typed to pick a right-click menu item never types into the note selected behind it (WebKit)	8	0		
+app	undo that fails, quiet step: a rename's failed ⌘Z stays on the history, so the next ⌘Z takes it back	7	0		
+app	toast: a long title is clipped to two lines, not a wall of text over the list	6	0		
+app	a11y: the suggested rating has a keyboard focus ring (F115)	6	0	rule checked on one screen	
+app	a11y: revealing a Fact announces its answer and rating phase (F113)	6	0		a11y: the suggested rating has a keyboard focus ring (F115)
+app	⌘K: a match in a highlight's note opens that highlight; one in the source note opens the note on it	6	0		
+app	⌘K: words from a source's text and Enter before the search answers never asks the tutor; the passage opens once it is in (F1007)	6	0		
+app	menus: every item of a source's right-click and ⋯ menu has an icon, its groups split by lines	5	0		
+app	⌘K is the same whatever row is selected: it follows what is open, never the selection (D178)	5	0		
+app	a toast stands left of the open tutor, never over its field (F447)	5	0		
+app	a11y: reader equations expose mathematical content (F110)	5	0		
+app	⌘K: a source is found by its author, as the list's search finds it (F337)	4	0		
+app	⌘K ↵ on Home starts review, never flips a display setting	4	0		
+app	⌘K: a match in the text opens the source at that place, the find bar on the words	4	0		
+app	a small window: ⌘K, the Add box and the shortcuts sheet fit in it, and End shows the palette's last row	4	0		
+app	⌘K: typing keeps the list at its top, with the first result selected and in sight (F558)	4	0		
+app	a sheet opened in the same moment as All sources keeps the keys: the list behind never takes them (F64)	3	0		
+app	⌘K: New collection… clicked with the pointer puts the caret in its name field (Codex UX sweep)	3	0		
+app	a11y: failed Add announces and describes the retained input (F112)	3	0	save timing / failure	
+app	⌘K: All sources is a row wherever it isn't already open, the Feed too, above Ask your library (real-use round 20)	3	0		
+app	⌘K opens without the ambience channels; typing one's name finds it (D254)	3	0		
+app	Tab shows a focus ring on a control whose hover is a fill (Home's gear)	2	0	rule checked on one screen	Home and Feed: ⌘C on the focused row copies it as Markdown with its link, as a list's selected row does
+app	⌘K: Esc clears what was typed first, then closes	2	0		
+diagrams	diagram: a new one left before its first save comes back is linked once, and one whose save fails is kept with Try again or let go with its ×	32	0	save timing / failure	
+diagrams	diagram: ⌘Z on a rename takes the file back with the link, ⇧⌘Z renames it again, and a reload keeps it	15	0	survives a relaunch	
+diagrams	diagram: a new one named before its first save, then drawn at once, is saved under that name and its link opens it (F990)	15	0	save timing / failure	
+diagrams	diagram: a paste while a drawing is open goes into the drawing only, never into the note under it (F1015)	9	0		
+feed	Feed: a post open beside the Feed is still there after a review started over it (⌘R, then Esc)	7	0		
+feed	feed: a note keeps the reader and skill list current (F144)	6	0		
+feed	feed: Delete on a fresh selection in a post leaves it not saved, and leaving drops it (real-use round 10)	4	0		
+feed	Feed: hovering a post shows the AI's line on what it would teach him, and goes as the pointer leaves; a post with no line shows nothing (D384)	4	0		Feed: Mute words on a feed hides its posts with the word in their title; the word comes off from the same list, and ⌘Z takes each step back (D383)
+feed	feed: Esc back from a post low in a long list keeps that post in view (sweep 5, F303)	3	0		
+feed	Feed: ⇧⌘U marks a single ⌘-clicked post read before any arrow key	3	0		
+finish	finish again: the recall box holds the last recall with the caret at its end, and the note holds it once	9	0		
+finish	Done source with prequestions he never answered: Move to To read from its menu keeps the reader open, the questions back (real-use round 5)	8	0		
+finish	prequestions: a source added with --no-enrich offers to write them, never a wait on nothing	5	0		
+finish	finish: nothing can be typed into the recall while it saves, so no words are lost behind a save	5	0	save timing / failure	
+forge	skill page: the app reopens in the Forge or on the try he was on, as the iPhone does (real-use round 10)	11	0	survives a relaunch	
+forge	try it: a plan written just before the skill page opens shows there once it saves, though the page read its tries first	7	0	save timing / failure	
+highlights	highlight: a note typed and never saved is saved when its source opens again, so Collected shows it	10	0		
+highlights	highlight: a drag held at the bottom of the screen turns the page after a moment and the highlight runs on (Books)	9	0		
+highlights	highlight note: a click on the highlight in the instant its save lands opens it with the note he wrote, and closing it keeps the note	6	0	save timing / failure	
+highlights	highlight: a triple click keeps the paragraph as one step, so one ⌘Z takes it all back	6	0		
+highlights	highlight popup: a click in the margin beside the text closes it and the highlight stays	5	0		
+highlights	highlight popup open: typing writes the note, and no letter runs a shortcut (L, O, C, Q, N)	5	0		
+highlights	Collected: a new question is typed in place, with no line over it and no box (F578)	4	0		
+highlights	highlight: a drag that starts inside a link's text selects from there (F3, webkit)	4	0	?	
+highlights	highlight: a drag that turns into a native text drag arms nothing for a later click (sweep 5 review)	4	0		highlight note: a click on the highlight in the instant its save lands opens it with the note he wrote, and closing it keeps the note
+home	Home: archiving the only Continue reading row puts focus on what is left of Home, a skill tile, not <body>	10	0		
+home	Home: focus put on a row after an archive never comes back later: a review he starts and leaves ends with it left alone	8	0		
+home	Home: archiving a Continue reading row or a skill tile from its menu puts focus on the one after it; ⌘Z brings it back	8	0		
+home	Home: a source whose doc.md can't be read gets one quiet line that shows it in Finder; gone, the line goes (files-10)	6	0		dig: a finished session offers one skill's dig; he explains the goal from memory, answers the mole's question, and its key points show as stones, with nothing graded (D325)
+home	Home: 9 minutes 33 seconds shows 9 of 10 min (F877)	3	0	save timing / failure	
+home	Home: today's minutes are the big number, and the goal ring stands unframed	2	0		⌘K: typing keeps the list at its top, with the first result selected and in sight (F558)
+home	Home: two Continue reading rows picked with ⌘ show the pick's bar, as All sources does (Codex UX sweep 4, D283)	2	0		
+lists	All sources: a search that finds nothing in this tab says which other tab holds a source by that name, and a press goes there (real-use rounds 8 to 13)	6	0		two devices: a rename and an archive made on the Mac aren't undone by the phone's next tap on that source (F765)
+lists	Find narrowing a 10,000-line note answers each key in well under a second (Codex sweep 3, hostile)	6	0		
+lists	Undo of taking a source off a skill puts each exercise's own skills back, not the skill on all of them (Codex sweep 3, lifecycle)	5	0		
+lists	All sources: a source with no author and no skill has no empty line between its title and its kind (F384)	4	0		All sources: a search that finds nothing in this tab says which other tab holds a source by that name, and a press goes there (real-use rounds 8 to 13)
+lists	sidebar: ⌘Z while a collection's rename still saves puts the old name back, in the sidebar and the library, and it stays	4	0	save timing / failure	
+lists	all sources: a filter tag's × fits its button, a highlighted filter row's count is readable, and a narrow window never cuts the open tab's name	4	0		
+lists	archive a source from its row, then Undo from the toast; VoiceOver hears the toast	4	0		
+lists	sidebar: a collection brought back with ⌘Z stays back when an earlier read of the skills answers late (F457)	3	0	save timing / failure	
+lists	list archive: ⇧⌘A selects the row after the archived one, so a second ⇧⌘A archives that row; ⌘Z brings each back	3	0		
+lists	sidebar: a header's New skill and toggle are enabled buttons, not dimmed by the drag handle	2	0		sidebar: closing a hover-only ⋯ or + gives focus to its row, and ⇧⌘S from the sidebar puts it on the list
+lists	sidebar: scrolled to the end, its rows stop under the title bar, never behind the toggle and Back	2	0		list drag to select on a narrow skill page (one column, the sources under the note): one box, the list's, and the list keeps the keys (D194)
+notes	notes: closing a pane and remounting a skill keep pending words (F143)	10	0	save timing / failure	
+notes	note: a toggle he closed is still closed after a reload, and open again once he opens it (real-use rounds 8 to 13)	9	0	survives a relaunch	
+notes	skill note: a toggle he closed is still closed after a reload, and of two with one title the one he closed (F1170)	9	0	survives a relaunch	
+notes	note: / makes a toggle heading and @ writes a date; both are still there after a reload	8	0	survives a relaunch	
+notes	source note: back from time away, the note shows text added outside (F173)	5	0		
+phone-lists	phone: on a small phone the end screen opens at its top, its first lines in sight (Codex UX sweep)	12	0		
+phone-lists	phone: Today's list titles are 17 pt and the bar's buttons are 44 pt rounds (iPhone sizing A)	7	0	rule checked on one screen	phone Search: a feed's link offers Follow by the feed's name, not a search for its letters, and a tap follows it
+phone-lists	phone: VoiceOver hears Explain's answer and that marking is his, its marks show no extra pictures, a picker's Select all is a 44 pt tap, and Done gives focus back (Codex sweep 3, a11y)	7	0	rule checked on one screen	
+phone-lists	phone: a screen he opens slides in from the right and Back slides it away; the one he left open is just there at launch (D331)	7	0		
+phone-lists	phone: Today starts the new day at midnight without a reload (F172)	7	0	clock	
+phone-lists	phone: a relaunch once Finish has marked the source Done never opens Finish again	7	0	survives a relaunch	
+phone-lists	phone: text typed in Add and never sent is there after the app reopens	5	0	survives a relaunch	
+phone-lists	phone: the every-control sweep sees a small tap, a field that zooms, an unseen and an unnamed control, a ring round a page and a dead press	5	0		phone Search: a feed's link offers Follow by the feed's name, not a search for its letters, and a tap follows it
+phone-lists	phone: a hold's lift lands on the menu that opened under the finger: no pick, and no press on that item (F945)	5	0		phone: renaming a low Continue reading row on Today keeps the field above the keyboard (F71)
+phone-lists	phone: a sheet rises from the foot of the screen and a tap outside lets it down (D331)	5	0		phone: a tap opens Source actions and works the note's keyboard bar
+phone-lists	phone: Remove on a link still being read takes it off at once (F79)	4	0	save timing / failure	phone: a link added is read on the phone itself; one it can't read waits for the Mac, and Remove takes it off
+phone-lists	phone: Source actions offers no Reimport, which needs the Mac	4	0		
+phone-lists	phone: a recording plays from a bar above the bottom bar, its timestamps on screen	4	0		phone: Finish comes straight after a source's text, with the room for the bars under it (F88)
+phone-lists	phone: Settings' big title scrolls up into a small one in the bar, and comes back down (Codex native scout)	4	0		phone: in Settings each picked choice sits inside its frame, in the Mac's order (F377)
+phone-lists	phone: a skill's long-press menu lists each action once, with Move up and Move down (Codex UX sweep 4)	4	0		
+phone-lists	phone: in Settings each picked choice sits inside its frame, in the Mac's order (F377)	3	0		
+phone-lists	iPhone menu: every skill's name starts on one line, with an icon or without one (F386)	3	0		
+phone-lists	phone: the long-press menu grows from its row, which stays lit while the menu is open (D331)	3	0		phone: renaming a low Continue reading row on Today keeps the field above the keyboard (F71)
+phone-lists	phone: a Sources row is a small picture, the title, a line of how long it is and who made it, and its skills at the right (Matter)	3	0		phone Feed: Follow from the Feed's sheet lists the blog's posts, each a picture, its title, and its feed and day; a link that is no link is refused in the sheet (D387)
+phone-lists	phone: under a Today title one line says how long is left and where the source is from, as the Mac's rows do (D341)	2	0		phone Search: a feed's link offers Follow by the feed's name, not a search for its letters, and a tap follows it
+phone-lists	phone drawer: the skills in no collection come first with no heading, as in the Mac's sidebar (F442)	2	0		phone Search: a feed's link offers Follow by the feed's name, not a search for its letters, and a tap follows it
+phone-reader	phone: typing a long note keeps the line being typed above the keyboard bar	8	0		
+phone-reader	phone: Move to To read from a done source's ⋯ moves it, and it stays moved after a relaunch (F69)	6	0	survives a relaunch	
+phone-reader	phone: an Undo toast in a source leaves the bottom bar and the pill their taps	6	0		
+phone-reader	phone: a hold on a question in Collected has its actions, and Delete question asks first (real-use round 20)	5	0	save timing / failure	
+phone-reader	phone: a picture in a source opens over the whole screen, and a tap puts it back (Books)	5	0		
+phone-reader	phone: a refused link is read out and focus stays on the field; + Note puts focus on the note, with the source page out of reach (Codex sweep 3, a11y)	5	0		
+phone-reader	phone: a light page is light up behind the clock, not a dark strip over it (Codex native scout)	5	0	clock	
+phone-reader	phone: a note's [[ link finds the library's sources	4	0		
+phone-reader	phone: while he types in the note beside a source, its highlights' tints are off the page; they are back when he is back on the source (F736)	4	0		
+phone-reader	phone: the reading pill and the reader's bottom bar each keep their own taps	4	0		phone: a jump from Sections puts the heading below the Back bar, not under it (F73)
+phone-reader	phone: a source's Collected page has its title, as Sources and Settings do (F451)	4	0		phone: a long press on a Collected row opens its actions (Codex UX sweep 3)
+phone-reader	phone: every row of a source's ⋯ sheet has its icon	4	0	rule checked on one screen	
+phone-reader	phone: the tints are off before the note takes the focus, so opening it beside a book with many highlights doesn't freeze (F927)	4	0		phone: the note's keyboard bar fits the screen, and the + menu stays under the header with the keyboard up
+phone-reader	phone: the note opened from its source shows no focus frame around the page (F925)	3	0		
+phone-reader	phone: a long question on a skill page takes two lines before it cuts (F139)	3	0		phone: a link typed into Add a link and left with a tap outside is there when it opens again (Codex UX sweep, D342)
+phone-reader	phone: Bold Text in iOS makes Ore's text heavier, a row's words and a title alike (F409)	3	0		phone: a goal changed in Settings shows on Today on the way back, without a relaunch (Codex sweep 4)
+phone-reader	phone: a long title on Today and in Sources shows on two lines, with the reading line on the picture's foot, at every text size (F87)	3	0		phone Feed: Follow from the Feed's sheet lists the blog's posts, each a picture, its title, and its feed and day; a link that is no link is refused in the sheet (D387)
+phone-reader	phone: words pasted into Add are a text source at once, which opens, as in the Mac's Add box	2	0		
+phone-review	phone: a session across midnight counts only the new day's minutes toward its goal (F184)	12	0	clock	
+phone-review	phone: a Finish recall typed a day ago starts empty, as Review's answers do	8	0	clock	
+phone-review	phone: finishing a source says its exercises are drafted on the Mac, not that they start tomorrow (Codex sweep 4)	6	0		
+phone-review	phone: Review's ⋯ puts an exercise off with Later before its answer, and edits it after (D235)	5	0		
+phone-review	phone: in Review the buttons he taps on every exercise sit at the foot of the screen, and what the last answer won stands above them (F137)	5	0		phone: after a rating scrolled down a long answer, the next exercise opens at the top of its question (F740)
+phone-review	phone: Review's confidence labels stay in their buttons at the largest text, and Open in source is a 44 pt tap (F100, F101)	5	0	rule checked on one screen	phone: ⌘Z on a rating after leaving Review puts Today's minutes back (F159)
+phone-review	phone: Review's ⋯ is as strong as ×, and Edit exercise's question stays under the head with the keyboard up	4	0		
+phone-review	phone: a goal changed in Settings shows on Today on the way back, without a relaunch (Codex sweep 4)	4	0	survives a relaunch	phone: the mole's note that the goal is met never covers the buttons he answers with
+phone-review	phone: under an answer longer than the screen the four ratings stay at the foot, and nothing in the page moves them (F887)	3	0		phone: the end screen's count of misses is a 44 pt tap that lists each missed question with its answer, and Back returns
+phone-review	phone: a skill's header is one line of its rocks in the order they grow, ending in the level ring and the cut count (F141)	3	0		phone: a correction to a saved answer shows when its question folds and opens, and one left typing is saved by the fold (Codex UX sweep 2)
+questions	questions: one asked on a source in no skill is listed there; a highlight retyped as a question joins the list at once	7	0		
+questions	questions: a highlight marked as a question joins the list even when its save lands after the list was read	6	0	save timing / failure	
+reader	reader toolbar: Collected goes back to a chip per type when a type goes and they fit again	16	0		
+reader	the app reopens in the source whose note he was writing, and on Home once he has left it (real-use round 19)	15	0	survives a relaunch	
+reader	a huge source mounts in small steps, so no one batch freezes the page while the rest comes in (Codex sweep 3, hostile)	12	0		
+reader	author: add one by hand from the title's menu or the empty byline field, it survives a reload, and ⌘Z takes it back	10	0	survives a relaunch	
+reader	reader: on the Light reading page, every line of text in the source pane can be read: Finish, the way-back chip, what floats over the page (real-use round 6)	8	0		
+reader	reader: the app going away straight after a jump keeps the place he jumped to, not the one before (real-use round 11)	8	0		
+reader	reader: ⌘Z of a rename made before leaving and coming back shows the old title	7	0		
+reader	a long table keeps its header row in view down it and its first column across it, inside its own box (D305)	6	0		
+reader	tables: a value in a row with no name of its own offers to cover its column, never an exercise it can't make (real-use round 16)	6	0		
+reader	source title: one click renames it in place, Enter saves, Esc keeps the old one, ⌘Z takes it back	6	0		
+reader	tables: a narrow heading's cover button sits beside its text on hover, never over it (F119)	6	0		
+reader	footnote: a long note's hover preview shows all of it (only a highlight note's is cut to six lines)	5	0		
+reader	side panel tabs: a click glides the pill to the new tab, a key moves it at once (D306)	5	0		
+reader	reader width: a line holds about 66 characters at any text size, in Charter or Geist (D207)	5	0		
+reader	author: a save that fails keeps the name he typed, in the field	4	0	save timing / failure	
+reader	hidden source keeps Show the source in the accessibility tree (F118)	4	0		
+reader	reader toolbar at a narrow window: it never covers the sidebar toggle or Back, and what it holds stays on screen	4	0		
+reader-folds	reader: in a long book with notes, a Notes row opens in place after the scroll bar is dragged far, and the place past the folded notes is kept (F969, F968)	17	0		
+reader-media	original: a JPEG 2000 scan's page shows ink, in WebKit, which runs pdf.js's JavaScript decoder	10	0		original: a PDF's side panel has an Original tab that draws its page, follows the page being read, and ‹ › turn to another (D202)
+reader-media	original: a Korean PDF's page is drawn with its words, not blank (F379)	7	0		original: a click on a passage of the text lights where it sits on the PDF's page, and words the page lacks light nothing (D315)
+review	review: a resumed answer keeps its active time through Esc and quitting	15	0	clock	
+review	review: the next card is loaded while he answers, so a rating moves straight on	11	0	save timing / failure	
+review	a rating in Review updates the strength of the skill page left open under it once he leaves Review (real-use round 7)	10	0		
+review	review: a key pressed in Review never types into the skill note selected behind it (WebKit)	10	0		
+review	review: the end screen's Done stays in sight when the screen runs longer than the window	10	0	rule checked on one screen	
+review	review: after an answer the mole is in his corner, waves at the session's first miss only, and opens his chat beside the exercise (D363)	8	0		
+review	review: Start review clicked before the skills have loaded still asks what to review	8	0	save timing / failure	
+review	review: rate a card, the session moves on, and Undo brings the card back	8	0		
+review	Review: Esc gives focus back to Start review when it started there, and from ⌘R with nothing focused to Home's own place	7	0		
+review	review: Again pressed right after No idea rates it; only the key that showed the answer, pressed twice, is let go (F1005)	5	0		
+review	review: Tab and ⇧Tab stay on the card, never in the sidebar or sources hidden behind it	5	0		
+review	What to review by keyboard: it opens on its first row, Space unticks it, ↵ starts with the rest	4	0		
+review-answer	review: a Fact in other words that the grader could not read is never called Not a match: the line says it could not be checked (real-use round 10)	7	0		
+review-answer	review: the four ratings sit in the bottom bar and do not move when the passage loads (F865)	7	0	save timing / failure	
+review-ask	review Ask: closing and reopening it keeps the reply so far and a half-typed follow-up	8	0	save timing / failure	
+review-edit	review: an exercise edit whose save failed is still in the editor after Ore reopens	12	0	save timing / failure	review: ⌘Z then ⇧⌘Z while an exercise edit saves end on the edit
+review-edit	review: while a card edit saves, the editor is read-only and Esc waits, so the saved words are the ones shown	7	0	save timing / failure	
+review-edit	review: ⌘Z then ⇧⌘Z while an exercise edit saves end on the edit	7	0	save timing / failure	review: an exercise edit whose save failed is still in the editor after Ore reopens
+review-edit	the end of a review closes the session: no try line even with a try open, and under the ring a line for the skill it fed	7	0		
+review-edit	Home: back after days away the mole offers two minutes; one tap starts a review with no questions asked (D365)	6	0	save timing / failure	
+review-edit	Review left over a source still opening: focus is in the source at once, before its text, and stays there after (F873)	6	0	save timing / failure	
+review-edit	review: back from time away, the exercise on screen shows a question changed outside (F173)	5	0		
+review-edit	review: under a long answer in a short window the four ratings stay in view in the bottom bar, clear of the radio (D254)	5	0		
+review-edit	review: once an Explain exercise is checked, the bottom bar is the four ratings; the suggested one (Hard) and Retire name their keys on hover	4	0	save timing / failure	
+review-edit	e2e harness: undoAll right after a rating is pressed still takes it back (F866)	4	0		
+review-edit	What to review: a list longer than its box fades its last row, and not once scrolled to the end (F436)	2	0		
+review-edit	Home and What to review: each skill's ring, numbers and gems keep their columns down the list (F439)	2	0		What to review: a list longer than its box fades its last row, and not once scrolled to the end (F436)
+review-later	review: in the quick quiz Later puts the exercise off with nothing logged, ⌘Z brings it back, and putting off every one closes it (D192)	11	0		sidebar: a skill dragged into another collection, ⌘Z puts it back
+review-later	review: putting off every exercise left, one after another, ends the session with nothing logged (D192)	11	0		
+review-later	review: ⌘Z after a quick Later brings the exercise back with its passage, even one that hadn't loaded yet (D192)	9	0	save timing / failure	
+review-later	review: Later, then Retire on the next exercise: ⌘Z twice puts that one back and then the one put off (D192)	8	0		
+settings	settings: rapid choices save in order across reopening (F145)	9	0	save timing / failure	
+settings	Settings keeps focus inside as Tab and ⌥Tab run past its last control, as WebKit steps them (Codex sweep 3, a11y)	8	0		
+settings	settings: ⌘Z while a new daily goal is being written takes back that goal, to the one before (Codex UX sweep 3)	7	0	save timing / failure	
+settings	settings: ⌘Z after closing and reopening Settings shows the goal it put back	6	0	survives a relaunch	
+settings	settings: a goal set outside the list (ore goal --minutes 7) shows picked in Minutes a day (Codex sweep 4)	6	0		settings: a new daily goal reaches an open Review, and ⌘Z of it reaches Home (Codex sweep 4)
+settings	settings: a Review setting goes on the history; ⌘Z takes it back, ⇧⌘Z gives it again	5	0		
+settings	Settings: a first open lands on General, the first section in its list	3	0		
+skills	skill picker: a read of the source that started before a skill came off never puts it back in the picker (F474)	9	0	save timing / failure	
+skills	archiving a skill's last source takes its questions off the open skill page at once (Codex sweep 3, lifecycle)	8	0		
+skills	delete skill: picked before the sources have been read, it waits for them and still asks Keep or Archive	8	0	save timing / failure	
+skills	delete skill: on a slow save the skill goes at once with its Undo, never a menu pick that seems to do nothing (F455)	7	0	save timing / failure	
+skills	long skill names: a row's chips each end in an ellipsis inside the row, and the reader's wrap, so nothing scrolls sideways	7	0		
+skills	skill editor: a rename whose save fails keeps the name he typed and the dialog open; Enter again saves it	5	0	save timing / failure	
+skills	skill page: To read's and Questions' heads line up, caret over caret and icon over icon	4	0		skill page Questions: each row is one Tab stop then its ⋯, and ↑ ↓ move between rows
+skills	skill rename: a ⌘Z whose save fails stays on the history, so the next ⌘Z takes it back	4	0	save timing / failure	
+skills	Edit skill: a click outside with a name already taken stays open and says why (sweep 5 review)	4	0		
+skills	the skill picker is named, and says which skills are ticked apart from the row the arrows are on (Codex sweep 3, a11y)	4	0		
+tutor	Ask about this exercise in WebKit: a sent question is not in the next draft's undo history (ChatGPT, Claude)	7	0	save timing / failure	
+tutor	tutor Practice: an exercise is written in the source note with the source hidden, and ⌘↵ sends it back for feedback	5	0	save timing / failure	
+tutor	tutor Show me: a half-written reply and its @ mention stay in the box while the hint's answer comes	5	0	save timing / failure	
+tutor	Ask about this: an answer that comes back empty says so with Try again, and Review stays	5	0		
+tutor	tutor: the Selected chip's ×, pressed while the source's popup is open, leaves the caret in the field and keeps the words out when he types or clicks there (F983)	5	0		
+tutor	tutor mole: it sits at the bottom right on every screen, pages keep room to scroll clear of it, and a quiz panel hides it (D160, D168)	4	0		
+tutor	tutor: a message from a source says how far he has read, and a jump ahead to look is not reading (D382)	4	0		
+tutor	tutor field in WebKit: a sent message is not in the next draft's undo history, so ⌘Z and ⇧⌘Z never bring it back (ChatGPT, Claude)	4	0		
+tutor	tutor draft: a half-written message and its @ mention survive closing and reopening the tutor	3	0	survives a relaunch	
+tutor	tutor: a reply that comes back empty says so with Try again and gives the waiting message back	2	0	save timing / failure	
+two-devices	two devices: a note line the Mac wrote is kept when the phone, open on that note, types in it before its next scan (F765)	15	0		
+two-devices	two devices: a rename and an archive made on the Mac aren't undone by the phone's next tap on that source (F765)	5	0		
+app	a11y: tutor citations and hovered secondary text meet AA contrast (F116)	8	1	rule checked on one screen	
+app	focus comes back to what opened it: the tutor's ✦ after Esc, and a Continue reading row after Esc from its source	7	2		
+app	a popover closes on any click outside it, even after a press inside it or on a control that stops the event	5	1		
+app	⌘K → All sources from Home puts focus on the list, so ↓ and ↵ work at once (as Feed and a skill page do)	4	3		
+feed	feed: leaving and reopening waits for the pending note (F143)	9	1	save timing / failure	
+feed	feed: a post that shows after J was pressed gives the keys to the list when the next post takes its place, never to <body> (F966)	5	1	save timing / failure	
+finish	finish: a source that gave no exercises says so and what to mark, not that they start tomorrow (Codex sweep 4)	5	1		
+highlights	highlight: ⌘Z while its removal is being written brings it back with its type and note (F350)	12	1	save timing / failure	
+highlights	highlight menu: a right-click on a highlight has its tools (the popup keeps only its kinds and note), and Show on the page opens the Original tab with it lit on its PDF page	11	2		the app reopens in the source whose note he was writing, and on Home once he has left it (real-use round 19)
+highlights	highlight note: what he types is kept when he clicks away or presses Esc, and after a reload	11	2	survives a relaunch	
+highlights	highlight: it shows, survives a reload, and ⌘Z takes it back	9	1	survives a relaunch	
+highlights	highlight: a selection snaps to whole words and the full stop, ⌥ keeps it exact	5	2		
+highlights	a highlight saved without a toast is still read out (Codex sweep 3, a11y)	4	2		
+home	Home: focus starts at Start review, returns there from a palette-opened source, and has a fallback (run 7)	8	1	save timing / failure	
+home	Home: Done after meeting the goal keeps Continue reading still from its first paint (F125)	7	2	save timing / failure	
+home	Home: Continue reading rows rename from their menu, in place; Esc keeps the title, ⌘Z takes it back	6	1		
+home	Home: a row opened by the keyboard gets focus back on Back only, not when Home is reached another way	5	1		
+lists	list archive Undo selects the source it put back, as Finder does, though the row was never selected	5	1	save timing / failure	
+lists	list: an archive whose save hangs never freezes the list; a read started after it still lands	4	2	save timing / failure	
+lists	All sources: a row dragged onto a sidebar skill is filed there, and ⌘Z takes it back off (F22)	4	1	save timing / failure	
+lists	list drag to select on a skill page: a drag from the column beside its sources selects the ones it crosses; a click there clears (D194)	4	1		
+lists	list drag to select survives a refresh of the same list landing mid-drag: the box goes on and picks the rows it reaches (D194)	3	1	save timing / failure	
+lists	row menu by keyboard: ↓ and ↵ stay in the menu, never move or open the list under it; Rename… opens the title in place	2	1		
+lists	a row's ⋯ menu in a short window stays inside it, scrolling, as its right-click twin does	2	2		
+notes	source note: what he types is kept when he switches sources and comes back	8	1		
+notes	note equations: /equation opens a TeX field that draws as he types; ↵ closes it and it is still drawn after a reload	8	5	survives a relaunch	
+notes	source note: after leaving, ⌘Z takes back the note's edits, not the source added before (F157)	7	1		
+notes	note format bar: select words, highlight them blue from the bar, and it is still there after a reload	7	2	survives a relaunch	
+notes	notes: a click on the empty space under a note puts the caret at its end (Notion), in the source note and the skill note	5	1		
+notes	note: /heading 2 and Enter makes a Heading 2, and /etc folder stays prose	4	1		
+notes	note / menu: its blocks sit under Text, Toggles, Insert and Link with a picture each, it is never taller than ten rows, and a search lists matches flat (D303)	3	1		
+notes	source note: a new table fits the side panel, its three columns whole (F440)	3	2		note table: its controls let go when the table is deleted under them, and the / menu scrolling after throws nothing (F650)
+phone-lists	phone: a half-typed Explain answer and a Finish recall survive a relaunch	15	1	survives a relaunch	
+phone-lists	phone: renaming a low Continue reading row on Today keeps the field above the keyboard (F71)	5	2		
+phone-lists	every-control sweep: a control cut by the side of the screen only for a moment (a slide's last frames) is no finding, under a faked clock and at the last check too; one left cut is (F951)	3	2	clock	phone: Today starts the new day at midnight without a reload (F172)
+phone-reader	phone: a relaunch with a source's Collected page open comes back to it	5	1	survives a relaunch	phone: a key point being typed survives a relaunch, and goes when the text under it changed
+phone-review	phone: after a rating scrolled down a long answer, the next exercise opens at the top of its question (F740)	4	1		phone: the mole's note that the goal is met never covers the buttons he answers with
+phone-review	phone: every screen's text follows the iPhone's text size, and Start review still holds its label at the largest (F70)	4	1		
+reader	opening a source: its title stands at once where it will stay, the panel's place held, while the text is read; a relaunch shows the sidebar whole (D299, F300)	7	4	save timing / failure	
+reader	reader width: a recording's transcript keeps about the column an article gets in a narrow pane (D207)	6	1		
+reader	reader: the outline opens after a short rest, and ⌘[ after an outline jump goes back to where he was, ⌘] to the jump again, before leaving the source	6	1		
+reader-media	original: a click on a passage of the text lights where it sits on the PDF's page, and words the page lacks light nothing (D315)	8	2		
+reader-media	a recording plays in place: its player over the transcript, his highlights as ticks, a stamp seeks it, Space plays and pauses (D167)	3	1		
+review	review: Open in source pauses on the card; Back to Review picks it up where he was	11	1		
+review	review: Esc keeps a half-typed answer and how sure he was, for when the card comes back	10	1		
+review	review: the screen reader's summary counts the key points as he has marked them, not as the AI did	6	1		
+review-answer	review: a wrong typed Fact with a short answer gets one more try before the answer shows; right on it suggests Hard	16	1		
+review-edit	review: a Tutor card with no passage still offers Open in source after the answer, and it opens that source; earned end screen (F107)	7	1	?	
+review-edit	review: editing an Explain card corrects a key point too; it's there when the editor opens again, and ⌘Z puts it back	6	1		
+review-edit	review: a Tutor card with no passage still offers Open in source after the answer, and it opens that source; no ratings (F107)	5	1	?	
+review-edit	Home: a day he reviewed but is under the goal has a half-filled dot, not an empty one (D362)	1	2		Find narrowing a 10,000-line note answers each key in well under a second (Codex sweep 3, hostile)
+review-later	review: Later moves straight on to the exercise loaded ahead, and the one loaded after it is the right one (D192)	16	4	save timing / failure	
+review-later	review: the quick quiz during a review keeps its own session; the card it rated drops out, and the review still ends on its end screen	14	1		
+review-later	quick quiz: put away and shown again in one go, it shows afresh with its own session; Esc closes quietly	8	1		sidebar: a skill dragged into another collection, ⌘Z puts it back
+review-later	review: a held ⌘L puts off one exercise, not the ones after it (D192)	7	1		
+settings	Settings: words typed in When you review and never sent are still there after the app restarts (real-use round 9)	12	1	survives a relaunch	
+settings	Settings: each section opens at its top, however far the last one was scrolled (F296)	4	1		
+skills	no skill: a pasted source opens with no picker, the sidebar's No skill row lists it, and its Importance is set from its menu, undone, and handed back to its skills	20	1		
+skills	skill page: the sources' folder tabs show To read, Done and the row details menu	9	2		
+skills	delete skill: with nothing to decide it deletes at once, and ⌘Z puts it back (no Are you sure)	7	1		delete skill: with its note open and just edited, ⌘Z still puts the skill back, and the next ⌘Z takes the note's edit (F1024)
+tutor	tutor: put away with ⌘J while he types in the note, the words stay in the note; Esc gives focus back to the mole that opened it, or opened from nothing	3	2		
+tutor	tutor @: typing @ lists skills and sources, Enter writes the name in, and the message goes out pointed at it	2	1		
