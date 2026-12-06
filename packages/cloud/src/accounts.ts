@@ -96,6 +96,8 @@ export function accounts(db: Sql, secret: string, verify: (token: string, nonce:
         clientSecret: web ? await web.clientSecret() : "unused",
         // better-auth turns a throw here into a refusal; Apple's keys being out of reach is kept apart (`down`), so
         // the caller is told to try again rather than that the sign-in was bad.
+        // No email or name asked of Apple (better-auth asks for both by default): Ore keeps neither (D404).
+        disableDefaultScope: true,
         verifyIdToken: (token: string, nonce?: string) =>
           verify(token, nonce).catch((e) => {
             if (e instanceof KeysUnavailable) down.add(token);
