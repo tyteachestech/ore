@@ -41,7 +41,7 @@ export const AUDIOBOOK_SLOT = "audiobook";
 
 /** Hears `paths` (one file, or a book's parts) as `id`'s audiobook. Null when he stopped it; throws what `ore audiobook` refused it with.
  *  The wait is a toast at the foot of the window, with its bar and Cancel, so he sees it from anywhere in the book
- *  and on any screen (a line under the title was out of sight from the middle of a book: F-new-audiobook-wait-unseen).
+ *  and on any screen (a line under the title was out of sight from the middle of a book: F1238).
  *  The caller ends it with a `notify` in `AUDIOBOOK_SLOT`, which turns it into the result in place. */
 export async function addAudiobook(id: string, paths: string[], progress: Progress): Promise<AudiobookAdded | null> {
   listening = id;

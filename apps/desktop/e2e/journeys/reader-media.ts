@@ -466,7 +466,7 @@ journey("a book with its audiobook plays with each word lit as it is read, and s
   await page.evaluate(() => void ((window as unknown as { __ORE_PICK: string }).__ORE_PICK = "/nowhere/book.m4b"));
   // While the Mac listens (minutes for a long book), the wait shows at the foot of the window, wherever he is in the
   // book, with Cancel: a line under the title was off screen from the middle of a book, and the add looked like it did
-  // nothing (Tyler 2026-12-05, F-new-audiobook-wait-unseen).
+  // nothing (Tyler 2026-12-05, F1238).
   await hold(page, "audiobook");
   await page.locator(".doc-head h1").click({ button: "right" });
   await page.getByRole("menuitem", { name: "Add audiobook…" }).click();
