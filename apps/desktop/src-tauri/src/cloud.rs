@@ -104,7 +104,7 @@ pub fn cloud_signed_in() -> bool {
 }
 
 /// Signs in through Apple's page in his browser. False when he didn't finish (took over five minutes, or pressed
-/// Sign in again); Err with what went wrong in plain words.
+/// Cancel); Err with what went wrong in plain words.
 #[tauri::command]
 pub async fn cloud_sign_in(app: AppHandle) -> Result<bool, String> {
     let mine = TRY.fetch_add(1, Ordering::SeqCst) + 1;
@@ -133,6 +133,12 @@ pub async fn cloud_sign_in(app: AppHandle) -> Result<bool, String> {
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+/// Stops waiting for the browser: the sign-in in progress answers false.
+#[tauri::command]
+pub fn cloud_cancel() {
+    TRY.fetch_add(1, Ordering::SeqCst);
 }
 
 /// Signs out: Ore Cloud ends the session, and this Mac forgets it (also when the server can't be reached).

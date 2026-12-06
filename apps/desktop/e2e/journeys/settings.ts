@@ -592,7 +592,7 @@ journey("Settings: while the saved settings are being read it says so, and a rea
   }
 });
 
-// The shell's four account commands, stood in for by cloud.ts in a browser (`window.__ORE_CLOUD`).
+// The shell's account commands, stood in for by cloud.ts in a browser (`window.__ORE_CLOUD`).
 journey("Settings: the Ore Cloud account signs in with Apple, says nothing on a cancel and a failure in its own words, signs out, and asks before it deletes", async (page) => {
   type Cloud = { signedIn?: boolean; signIn?: string; remove?: string; wait?: number };
   const cloud = (c: Cloud) => page.evaluate((c) => void Object.assign(((window as unknown as { __ORE_CLOUD?: Cloud }).__ORE_CLOUD ??= {}), c), c);
@@ -607,12 +607,15 @@ journey("Settings: the Ore Cloud account signs in with Apple, says nothing on a 
     // Apple's button, by its guidelines: no smaller than 140 by 30, white with black words on the dark page.
     const look = await apple.evaluate((b) => ({ w: b.getBoundingClientRect().width, h: b.getBoundingClientRect().height, bg: getComputedStyle(b).backgroundColor, ink: getComputedStyle(b).color, logo: !!b.querySelector("svg") }));
     if (look.w < 140 || look.h < 30 || look.bg !== "rgb(255, 255, 255)" || look.ink !== "rgb(0, 0, 0)" || !look.logo) throw new Error(`Apple's button is off its guidelines: ${JSON.stringify(look)}`);
-    // He closes Apple's page: nothing is said.
-    await cloud({ signIn: "cancel", wait: 300 });
+    // Apple's page is in his browser: he is told to finish there, and Cancel stops the wait, saying nothing.
+    await cloud({ signIn: "browser" });
     await apple.click();
-    await account.getByRole("status").filter({ hasText: "Waiting for Apple" }).waitFor();
+    const wait = account.getByRole("status").filter({ hasText: "Finish signing in with Apple in your browser." });
+    await wait.waitFor();
+    if (await apple.isEnabled()) throw new Error("Sign in with Apple can be pressed again while the browser is open");
+    await wait.getByRole("button", { name: "Cancel" }).click();
     await until("the button is his again", () => apple.isEnabled());
-    if ((await said.count()) || (await page.locator(".toast").count())) throw new Error("a closed Apple sign-in said something");
+    if ((await said.count()) || (await page.locator(".toast").count()) || (await wait.count())) throw new Error("a cancelled Apple sign-in said something");
     // A failure shows in the command's own words, beside the button.
     await cloud({ signIn: "Ore Cloud didn’t answer. Check your connection, then try again.", wait: 0 });
     await apple.click();

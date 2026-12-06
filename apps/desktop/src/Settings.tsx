@@ -672,7 +672,13 @@ export function CloudAccount() {
             </button>
           </Row>
         )}
-        {busy === "in" && <p className="cloud-error cloud-wait" role="status">Waiting for Apple…</p>}
+        {busy === "in" && (
+          <p className="cloud-error cloud-wait" role="status">
+            {PHONE ? "Waiting for Apple…" : "Finish signing in with Apple in your browser. "}
+            {/* On the Mac the wait is his browser tab, which he may close: Cancel ends it. */}
+            {!PHONE && <button className="link" onClick={() => void cloud.cancel()}>Cancel</button>}
+          </p>
+        )}
         {error && <p className="err cloud-error" role="alert">{error}</p>}
       </div>
     </Group>

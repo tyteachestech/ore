@@ -780,7 +780,7 @@ fn main() {
                 .with_state_flags(StateFlags::all() & !StateFlags::VISIBLE)
                 .build(),
         )
-        .invoke_handler(tauri::generate_handler![ore, ore_cancel, player_port, define, clipboard_count, clipboard_text, clipboard_files, set_reminder, login_item, quiz_hide, quiz_open_source, set_quiz_shortcut, set_tray, set_app_menu, menu_main, quit_ready, cloud::cloud_signed_in, cloud::cloud_sign_in, cloud::cloud_sign_out, cloud::cloud_delete_account])
+        .invoke_handler(tauri::generate_handler![ore, ore_cancel, player_port, define, clipboard_count, clipboard_text, clipboard_files, set_reminder, login_item, quiz_hide, quiz_open_source, set_quiz_shortcut, set_tray, set_app_menu, menu_main, quit_ready, cloud::cloud_signed_in, cloud::cloud_sign_in, cloud::cloud_sign_out, cloud::cloud_delete_account, cloud::cloud_cancel])
         .on_menu_event(|app, e| {
             let id = e.id().as_ref();
             if !id.starts_with("ore:") {

@@ -4,8 +4,9 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 
 /** The journeys' and the mock's shell, in a browser: `window.__ORE_CLOUD = { signedIn: true }` starts signed in;
  *  `signIn: "cancel"` is Apple's sheet closed, `signIn: "why"` a failure in those words, `remove: "why"` the same
- *  for Delete account; `wait: 400` answers each of the three that much later, so the working state can be seen. */
-type StandIn = { signedIn?: boolean; signIn?: string; remove?: string; wait?: number };
+ *  for Delete account; `wait: 400` answers each of the three that much later, so the working state can be seen;
+ *  `signIn: "browser"` waits, as the Mac's browser tab does, until Cancel. */
+type StandIn = { signedIn?: boolean; signIn?: string; remove?: string; wait?: number; cancel?: () => void };
 const standIn = (): StandIn => ((globalThis as { __ORE_CLOUD?: StandIn }).__ORE_CLOUD ??= {});
 const answered = async <T>(answer: (s: StandIn) => T): Promise<T> => {
   const s = standIn();
@@ -22,7 +23,13 @@ export const cloud = {
   /** Apple's own sign-in (its sheet on the iPhone, its page in the browser on the Mac). True: signed in. False: he
    *  closed it, which says nothing. Rejects with a message in plain words. */
   signIn: (): Promise<boolean> =>
-    isTauri() ? invoke<boolean>("cloud_sign_in").then(Boolean) : answered((s) => (s.signIn === "cancel" ? false : s.signIn ? failed(s.signIn) : (s.signedIn = true))),
+    isTauri()
+      ? invoke<boolean>("cloud_sign_in").then(Boolean)
+      : standIn().signIn === "browser"
+        ? new Promise<boolean>((ok) => (standIn().cancel = () => ok(false)))
+        : answered((s) => (s.signIn === "cancel" ? false : s.signIn ? failed(s.signIn) : (s.signedIn = true))),
+  /** The Mac stops waiting for the browser: the pending signIn answers false. */
+  cancel: (): Promise<void> => (isTauri() ? invoke("cloud_cancel").then(() => {}) : Promise.resolve(standIn().cancel?.())),
   /** This device forgets the session; the account stays. */
   signOut: (): Promise<void> => (isTauri() ? invoke("cloud_sign_out").then(() => {}) : answered((s) => void (s.signedIn = false))),
   /** Everything Ore Cloud keeps about him, gone, and this device signed out. Rejects with a message in plain words. */
