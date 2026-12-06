@@ -4,7 +4,7 @@ import type { Sql } from "./sql.ts";
 
 /** Ore Cloud's server (D355, #545). POST /auth/nonce gives the app a nonce to ask Apple with; POST /auth/apple takes
  *  `{ identityToken, nonce }` from Sign in with Apple and answers `{ session, account }`; every other route needs that session as `Authorization: Bearer …` (#551).
- *  DELETE /account deletes the account, all the server keeps about a person. POST /import: a link comes as JSON `{ "url": … }`; a file as the request body with
+ *  DELETE /session signs this device out; DELETE /account deletes the account, all the server keeps about a person. POST /import: a link comes as JSON `{ "url": … }`; a file as the request body with
  *  its name in `?name=`, or, with the files it links to, as JSON `{ name, bytes, beside: { name: bytes } }`
  *  in base64. The reply is JSON: `{ id, files: { path: base64 } }`, or `{ refused }` with the next step.
  *  POST /ai runs one AI task on Ore's own AI (ai.ts, #554). */
@@ -81,7 +81,7 @@ async function signIn(req: Request, auth: Auth): Promise<Response> {
   return json({ session: done.session, account: { id, plan } });
 }
 
-const ROUTES: Record<string, string> = { "/health": "GET", "/auth/nonce": "POST", "/auth/apple": "POST", "/account": "DELETE", "/import": "POST", "/ai": "POST" };
+const ROUTES: Record<string, string> = { "/health": "GET", "/auth/nonce": "POST", "/auth/apple": "POST", "/account": "DELETE", "/session": "DELETE", "/import": "POST", "/ai": "POST" };
 
 /** `who` is the caller's address, for the sign-in limit. */
 export const handler = (auth: Auth, allowed: (who: string) => boolean, importer: Importer, ai?: Ai, db?: Sql) => {
@@ -106,6 +106,10 @@ export const handler = (auth: Auth, allowed: (who: string) => boolean, importer:
   const account = bearer ? await auth.accounts.open(bearer) : null;
   if (!account) return json({ error: "Sign in to Ore Cloud first." }, 401);
   const sub = account.id;
+  if (url.pathname === "/session") {
+    await auth.accounts.end(bearer!);
+    return json({ signedOut: true });
+  }
   if (url.pathname === "/account") {
     await auth.accounts.remove(account);
     return json({ deleted: true });

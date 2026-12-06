@@ -1,6 +1,6 @@
 fn main() {
-    // The app's Swift (apps/phone/ios: Hear.swift, Undo.swift, Appearance.swift) defines ore_transcribe, ore_can_transcribe,
-    // ore_undo_state, ore_system_dark, ore_light_bars and ore_bold_text; they exist
+    // The app's Swift (apps/phone/ios: Hear.swift, Undo.swift, Appearance.swift, SignIn.swift) defines ore_transcribe, ore_can_transcribe,
+    // ore_undo_state, ore_system_dark, ore_light_bars, ore_bold_text, ore_apple_sign_in and ore_keychain_get/set; they exist
     // only once Xcode links the app, so the iOS dynamic library (built alongside the static one) leaves them open.
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("ios") {
         println!("cargo:rustc-cdylib-link-arg=-Wl,-U,_ore_transcribe");
@@ -9,6 +9,9 @@ fn main() {
         println!("cargo:rustc-cdylib-link-arg=-Wl,-U,_ore_system_dark");
         println!("cargo:rustc-cdylib-link-arg=-Wl,-U,_ore_light_bars");
         println!("cargo:rustc-cdylib-link-arg=-Wl,-U,_ore_bold_text");
+        println!("cargo:rustc-cdylib-link-arg=-Wl,-U,_ore_apple_sign_in");
+        println!("cargo:rustc-cdylib-link-arg=-Wl,-U,_ore_keychain_get");
+        println!("cargo:rustc-cdylib-link-arg=-Wl,-U,_ore_keychain_set");
     }
     tauri_build::build()
 }

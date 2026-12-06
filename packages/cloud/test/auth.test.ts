@@ -205,6 +205,18 @@ test("deleting the account removes all the server holds, and its sessions stop w
   expect(await a.accounts.open(again)).toMatchObject({ id: "apple:001.gone", plan: "free" });
 });
 
+test("signing out ends that session only: the person's other devices stay signed in", async () => {
+  const { auth: a, as } = testAuth();
+  const handle = makeHandler(a);
+  const phone = await as("001.me");
+  const mac = await as("001.me");
+  const out = () => handle(new Request("http://x/session", { method: "DELETE", headers: { authorization: `Bearer ${phone}` } }));
+  expect(await (await out()).json()).toEqual({ signedOut: true });
+  expect(await a.accounts.open(phone)).toBeNull();
+  expect(await a.accounts.open(mac)).toMatchObject({ id: "apple:001.me" });
+  expect((await out()).status).toBe(401);
+});
+
 test("one address gets ten sign-in tries in a quarter hour; another address, or a later hour, is not held back", async () => {
   let now = NOW;
   const handle = makeHandler(auth, limiter(10, 900, () => now));

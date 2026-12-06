@@ -4,6 +4,11 @@
      Xcode project by `bun run ios:init`, since Tauri writes an empty one there. Needs the paid Apple team. -->
 <plist version="1.0">
 <dict>
+  <!-- Sign in with Apple for Ore Cloud (#551, SignIn.swift). -->
+  <key>com.apple.developer.applesignin</key>
+  <array>
+    <string>Default</string>
+  </array>
   <key>com.apple.developer.icloud-container-identifiers</key>
   <array>
     <string>iCloud.com.tylerpoelking.ore</string>

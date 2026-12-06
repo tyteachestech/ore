@@ -27,6 +27,8 @@ export interface Accounts {
   signInApple(token: string, nonce: string): Promise<{ session: string; account: Account } | null>;
   /** The account a session is for; null when it isn't one of ours, has expired, or its account was deleted. */
   open(session: string): Promise<Account | null>;
+  /** Ends one session (signing out on one device). */
+  end(session: string): Promise<void>;
   /** Deletes the account: all the server holds about the person. Their sessions stop working with it. */
   remove(account: Account): Promise<void>;
 }
@@ -100,6 +102,10 @@ export function accounts(db: Sql, secret: string, verify: (token: string, nonce:
       if (!found) return null;
       const id = await person(found.user.id);
       return id ? { id, plan: (found.user as { plan?: string }).plan ?? "free", user: found.user.id } : null;
+    },
+    async end(session) {
+      await ready();
+      await auth.api.signOut({ headers: new Headers({ authorization: `Bearer ${session}` }) });
     },
     async remove(account) {
       await ready();
