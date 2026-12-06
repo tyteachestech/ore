@@ -57,6 +57,8 @@ async function signInOnMac(s: Awaited<ReturnType<typeof setUp>>, port = 51234) {
   expect(start.status).toBe(302);
   const apple = new URL(start.headers.get("location")!);
   expect(apple.origin).toBe("https://appleid.apple.com");
+  // Apple isn't asked for his email or name: Ore keeps neither (D404), so Apple's page shouldn't offer to share them.
+  expect(apple.searchParams.get("scope") ?? "").toBe("");
   // Apple posts the code back to the server (form_post); better-auth turns that into a GET with the browser's cookies.
   const posted = await s.go("http://localhost/api/auth/callback/apple", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ code: "c", state: apple.searchParams.get("state")! }).toString() });
   let res = posted;
