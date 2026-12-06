@@ -491,7 +491,7 @@ describe("a diagram or image is a block of its own", () => {
     expect(await typed("![](images/a.png)", 1, "x y")).toBe("![](images/a.png)\n\nx y");
   });
 
-  // Tyler, 2026-12-06 (picked on a card, F-new-untouched-images): an edit elsewhere left a paragraph he never touched
+  // Tyler, 2026-12-06 (picked on a card, F1235): an edit elsewhere left a paragraph he never touched
   // as he wrote it (D38), image and words on one line; the image goes to a line of its own only in a paragraph he edits.
   test("a note saved with one on a line with words keeps it there until he edits that paragraph", async () => {
     expect(await md(`First‸\n\nGh\n${D}`, "!")).toBe(`First!\n\nGh\n${D}`);

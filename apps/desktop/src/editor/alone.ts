@@ -7,7 +7,7 @@ import { $prose } from "@milkdown/kit/utils";
 // words, and the caret can sit beside one, so text typed there (or a diagram made on a line with words)
 // used to join it in one block: one handle for both, and no way to move or delete either alone.
 
-// Only in a paragraph he changed (Tyler, 2026-12-06, F-new-untouched-images): one he never touched stays as he wrote it (D38).
+// Only in a paragraph he changed (Tyler, 2026-12-06, F1235): one he never touched stays as he wrote it (D38).
 type Range = { from: number; to: number };
 
 /** The next change that puts an image alone on its line: a split beside it, or the line break or spaces beside it taken out. */
