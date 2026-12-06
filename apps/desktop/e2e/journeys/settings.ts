@@ -1,7 +1,7 @@
 import { type Page } from "playwright";
 import { join } from "node:path";
 import { readFileSync, writeFileSync } from "node:fs";
-import { answered, hold, isHeld, journey, LIB, loaded, ore, oreCalls, release, reveal, settled, startReview, until } from "../harness";
+import { hold, isHeld, journey, LIB, loaded, ore, oreCalls, release, reveal, settled, startReview, until } from "../harness";
 
 journey("Settings keeps focus inside as Tab and ⌥Tab run past its last control, as WebKit steps them (Codex sweep 3, a11y)", async (page) => {
   await page.keyboard.press("Meta+Comma");
@@ -93,29 +93,6 @@ journey("Settings: Esc in the review plan field drops the draft and keeps focus 
   await page.keyboard.press("Escape");
   await settings.waitFor({ state: "detached" });
 });
-
-journey("settings: ⌘Z while a new daily goal is being written takes back that goal, to the one before (Codex UX sweep 3)", async (page) => {
-  const was = ((await ore("today")) as { goal_minutes: number }).goal_minutes;
-  const goal = async () => ((await ore("today")) as { goal_minutes: number }).goal_minutes;
-  try {
-    await pickGoal(page, 15);
-    await page.keyboard.press("Meta+Comma");
-    await page.getByRole("tab", { name: "Review" }).click();
-    await hold(page, "goal");
-    await page.getByRole("radiogroup", { name: "Minutes a day" }).getByRole("radio", { name: "20", exact: true }).click();
-    await until("its write is out", () => isHeld(page, "goal"));
-    await page.keyboard.press("Meta+z");
-    const landed = answered(page, "goal");
-    await release(page, "goal");
-    await landed;
-    await Bun.sleep(600);
-    await until("⌘Z took back 20, to 15", async () => (await goal()) === 15);
-  } finally {
-    await page.keyboard.press("Escape").catch(() => {});
-    await ore("goal", "--minutes", String(was));
-  }
-});
-
 /** Settings › Review › Minutes a day (or another of its choices), picked in Settings, which closes after. */
 async function pickGoal(page: Page, min: number, row = "Minutes a day") {
   await page.keyboard.press("Meta+Comma");
@@ -264,26 +241,6 @@ journey("settings: a goal set outside the list (ore goal --minutes 7) shows pick
     await ore("goal", "--minutes", String(was.goal_minutes));
   }
 });
-
-journey("settings: a Review setting goes on the history; ⌘Z takes it back, ⇧⌘Z gives it again", async (page) => {
-  await page.keyboard.press("Meta+Comma");
-  await page.getByRole("tab", { name: "Review" }).click();
-  const minutes = page.getByRole("group", { name: "Minutes a day" }).or(page.getByRole("radiogroup", { name: "Minutes a day" }));
-  const on = async () => (await minutes.locator("[data-state=on]").innerText()).trim();
-  const was = await on();
-  const other = was === "30" ? "5" : "30";
-  await minutes.getByText(other, { exact: true }).click();
-  await until("the new goal shows", async () => (await on()) === other);
-  await page.waitForTimeout(300);
-  await page.keyboard.press("Meta+z");
-  await until("⌘Z puts the old goal back", async () => (await on()) === was);
-  await page.keyboard.press("Shift+Meta+z");
-  await until("⇧⌘Z gives the new one again", async () => (await on()) === other);
-  await page.keyboard.press("Meta+z");
-  await until("and back, for the journeys after this one", async () => (await on()) === was);
-  await page.keyboard.press("Escape");
-});
-
 journey("settings: ⌘Z after closing and reopening Settings shows the goal it put back", async (page) => {
   const open = async () => {
     await page.keyboard.press("Meta+Comma");

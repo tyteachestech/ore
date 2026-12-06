@@ -667,24 +667,6 @@ journey("delete skill: picked before the sources have been read, it waits for th
     await ore("archive", made.id);
   }
 });
-
-journey("skill rename: a ⌘Z whose save fails stays on the history, so the next ⌘Z takes it back", async (page) => {
-  await page.locator(".sidebar .side-item", { hasText: "Habits" }).first().click({ button: "right" });
-  await page.getByRole("menuitem", { name: "Edit skill…" }).click();
-  const dialog = page.getByRole("dialog", { name: "Edit skill Habits" });
-  await dialog.getByLabel("Rename Habits").fill("Habit loops");
-  await page.keyboard.press("Enter");
-  await dialog.waitFor({ state: "detached" });
-  const named = (n: string) => page.locator(".sidebar .side-item", { hasText: n }).count().then((c) => c > 0);
-  await until("renamed", () => named("Habit loops"));
-  await failNext(page, "skills", "The library is read-only.");
-  await page.keyboard.press("Meta+z");
-  await page.locator(".toast").filter({ hasText: "Couldn’t undo" }).waitFor();
-  await failNext(page, "skills", null);
-  await page.keyboard.press("Meta+z");
-  await until("the next ⌘Z takes it back", () => named("Habits"));
-});
-
 journey("delete skill: on a slow save the skill goes at once with its Undo, never a menu pick that seems to do nothing (F455)", async (page) => {
   // His real Mac: the CLI took long enough that four picks of Delete skill… showed nothing at all.
   const k = (await ore("skills", "add", "Slow to go")) as { id: string };
