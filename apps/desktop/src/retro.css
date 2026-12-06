@@ -214,13 +214,12 @@
 
 /* Toasts stack (D113, RareUI's Toast): one column at the foot of the window, every toast as wide as the
    widest. Older ones show only their top edge until the pointer fans them out in three hard frames. */
-.toasts { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 30; display: grid; max-width: 70vw; }
+.toasts { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); z-index: 30; display: grid; max-width: min(70vw, 420px); }
 .toasts .toast { position: relative; left: auto; bottom: auto; transform: none; grid-area: 1 / 1; width: auto; max-width: none; align-self: end; }
 .toasts.fan .toast { transition: transform 84ms steps(3, end); }
 .toasts:not(.fan) .toast:not(:last-child) { background: var(--bg); }
 .toasts:not(.fan) .toast:not(:last-child) > * { visibility: hidden; }
 .toast-msg { min-width: 0; }
-.toasts .toast-msg, .toasts .toast-text { flex: 1; }
 .toasts:not(.fan) .toast:not(:last-child) { overflow: hidden; }
 .toast-mark.ok { fill: var(--c-green); }
 .toast-mark.bad { fill: var(--error); }

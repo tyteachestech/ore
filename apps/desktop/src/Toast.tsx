@@ -8,12 +8,14 @@ import { X } from "./icons";
 import { errorText, stepLanded, stepMade, type Notify } from "./util";
 import { settleOpenNotes } from "./open-notes";
 
-/** `done`: how much of a long step is finished (0 to 1), drawn as a bar along the toast's foot.
+/** `detail`: a second, quieter line under the message, for what he should know while a long step runs.
+ *  `done`: how much of a long step is finished (0 to 1), drawn as a bar under its words.
  *  `settled`: a long step's toast that turned into its result, which shows a check or a cross where the
  *  spinner was. `step`: the step its Undo or Redo acts on. `cancel`: stops a long step (an add). */
 type Toast = {
   id: number;
   message: string;
+  detail?: string;
   kind: "info" | "error" | "progress";
   offer?: "undo" | "redo";
   step?: Step;
@@ -131,7 +133,7 @@ export function useToast() {
     },
     [show, commit],
   );
-  const progress = useCallback((message: string, done?: number, cancel?: () => void) => show({ message, kind: "progress", done, cancel }), [show]);
+  const progress = useCallback((message: string, done?: number, cancel?: () => void, detail?: string) => show({ message, detail, kind: "progress", done, cancel }), [show]);
   const clear = useCallback(() => commit(list.current.filter((t) => t.kind !== "progress")), [commit]);
   /** The toasts stay while the pointer or focus is on them, then give him a few seconds more. */
   const hold = () => {
@@ -323,15 +325,18 @@ export function useToast() {
       {toasts.map((t) => (
         <div key={t.id} className="toast" data-id={t.id} data-kind={t.kind} data-over={t.over || undefined} role={t.kind === "error" ? "alert" : undefined}>
           {t.kind === "progress" ? <Matrix /> : t.settled && <Sprite rows={t.settled === "ok" ? CHECK : CROSS} className={`toast-mark ${t.settled}`} />}
-          <span className={t.done === undefined ? "toast-msg" : "toast-text"}>{t.message}</span>
-          {t.done !== undefined && (
-            <span className="toast-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(t.done * 100)}>
-              <span style={{ transform: `scaleX(${t.done})` }} />
-            </span>
-          )}
+          <span className="toast-body">
+            <span className={t.done === undefined ? "toast-msg" : "toast-text"}>{t.message}</span>
+            {t.detail && <span className="toast-detail">{t.detail}</span>}
+            {t.done !== undefined && (
+              <span className="toast-bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(t.done * 100)}>
+                <span style={{ transform: `scaleX(${t.done})` }} />
+              </span>
+            )}
+          </span>
           {t.kind === "progress" && t.cancel && (
             <button
-              className="toast-undo"
+              className="toast-undo quiet"
               onClick={() => {
                 t.cancel?.();
                 drop(t.id);
