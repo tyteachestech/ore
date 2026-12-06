@@ -64,7 +64,7 @@ import { errorText, focusQuietly, kept, load, readingFor, save, useFocusBack, us
 import { TitleField } from "./TitleField";
 import { popupPlace, type Aim } from "./popup-place";
 import { TablesLine } from "./Tables";
-import { addAudiobook, AUDIOBOOK_SLOT, audiobookChanged, pickAudiobook, useAudiobookChanged } from "./Audiobook";
+import { addAudiobook, AUDIOBOOK_SLOT, audiobookBusy, audiobookChanged, pickAudiobook, useAudiobookChanged } from "./Audiobook";
 import type { Progress } from "./Toast";
 import { MARKS, UNDER, paint, unpaint, unpaintAll } from "./paint";
 import { Working } from "./Working";
@@ -3799,9 +3799,21 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (!doc) return;
     const d = doc;
     const replacing = !!audio?.book;
+    // Refused before any wait starts: said in a toast of its own, never in place of the book being heard.
+    const busy = audiobookBusy();
+    if (busy || !p.progress) return void (busy && p.notify(busy, "error"));
+    const progress = p.progress;
+    let paths: string[] | null;
     try {
-      const paths = await pickAudiobook();
-      if (!paths) return;
+      paths = await pickAudiobook();
+    } catch (e) {
+      return void p.notify(errorText(e), "error");
+    }
+    if (!paths) return;
+    // Asked again after the picker, which another add may have outrun; nothing awaits between here and `addAudiobook`.
+    const after = audiobookBusy();
+    if (after) return void p.notify(after, "error");
+    try {
       // Minutes pass here, and he may be in another source by then: the book reads itself again (`useAudiobookChanged`).
       // Its own step on ⌘Z: Undo takes the audiobook away (kept aside, as Remove does) and Redo puts it back, never the
       // change before it (F994). Worded from the add's end, so not a `change()`; and not `whileOut`,
@@ -3809,10 +3821,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       // replaced another has no Undo: the one it replaced is already the one kept aside, and taking the new one away
       // would drop it for good.
       const step = (flag: string) => () => ore("audiobook", d.id, flag).then(() => audiobookChanged(d.id));
-      if (!p.progress) return;
       // Ended in its own toast, in place of the wait: Show opens the book again from wherever he went meanwhile.
       const show = () => p.onOpenLink({ kind: "item", id: d.id });
-      if (await addAudiobook(d.id, paths, p.progress)) p.notify(`“${d.title}” plays with its audiobook`, "info", replacing ? undefined : step("--remove"), replacing ? undefined : step("--restore"), show, false, AUDIOBOOK_SLOT);
+      if (await addAudiobook(d.id, paths, progress)) p.notify(`“${d.title}” plays with its audiobook`, "info", replacing ? undefined : step("--remove"), replacing ? undefined : step("--restore"), show, false, AUDIOBOOK_SLOT);
     } catch (e) {
       p.notify(errorText(e), "error", undefined, undefined, undefined, false, AUDIOBOOK_SLOT);
     }

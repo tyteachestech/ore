@@ -15,6 +15,8 @@ export const AUDIOBOOK_LABEL = "Listening to the audiobook";
 const LABEL = AUDIOBOOK_LABEL;
 const job = (id: string) => `audiobook-${id}`;
 let listening: string | null = null;
+/** Why another audiobook can't be added now (one is heard at a time), or null. */
+export const audiobookBusy = () => (listening ? "Ore is still listening to another audiobook. Add this one when that is done." : null);
 
 /** How many times each source's audiobook has changed here (heard, removed, put back): the Reader showing that
  *  source reads it again, whichever screen he was on when the listening ended. */
@@ -42,7 +44,6 @@ export const AUDIOBOOK_SLOT = "audiobook";
  *  and on any screen (a line under the title was out of sight from the middle of a book: F-new-audiobook-wait-unseen).
  *  The caller ends it with a `notify` in `AUDIOBOOK_SLOT`, which turns it into the result in place. */
 export async function addAudiobook(id: string, paths: string[], progress: Progress): Promise<AudiobookAdded | null> {
-  if (listening) throw new Error("Ore is still listening to another audiobook. Add this one when that is done.");
   listening = id;
   let stopped = false;
   const cancel = () => ((stopped = true), void cancelOre(job(id)));

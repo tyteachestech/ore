@@ -85,9 +85,10 @@ export function useToast() {
         commit(ts.map((x, j) => (j === i ? item : x)));
       } else {
         item = { ...t, id: ++next.current, over: PHONE && !!document.querySelector(".phone-shell.open") };
-        // The oldest drops off, but never one that stays.
+        // The oldest drops off, but never one that stays, nor a long step still running (an audiobook heard for
+        // minutes would lose its only status to three quick changes).
         const all = [...ts, item];
-        while (all.length > MAX) all.splice(Math.max(0, all.findIndex((x) => !x.stay)), 1);
+        while (all.length > MAX) all.splice(Math.max(0, all.findIndex((x) => !x.stay && x.kind !== "progress")), 1);
         commit(all);
       }
       arm(item);
@@ -134,7 +135,7 @@ export function useToast() {
     },
     [show, commit],
   );
-/** A long step's toast. `slot`: a step of its own that runs beside an add (an audiobook heard for minutes), so
+  /** A long step's toast. `slot`: a step of its own that runs beside an add (an audiobook heard for minutes), so
    *  neither takes the other's toast; `notify` with the same slot turns it into its result. */
   const progress: Progress = useCallback((message, done, cancel, detail, slot) => show({ message, detail, kind: "progress", done, cancel, slot }, (x) => x.kind === "progress" && x.slot === slot), [show]);
   // An add's toast only: a slot's long step (an audiobook) runs on and ends itself.
