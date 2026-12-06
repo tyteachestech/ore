@@ -234,8 +234,9 @@ export function sweep(phone: boolean) {
   // A toast counts only while it is a long step's (its spinner, the Matrix): a done one's words are no wait.
   const STATUS = '[role="status"], [role="progressbar"], [aria-busy="true"], .matrix';
   // The commands that can take long (the AI, the network, work on the Mac): apps/desktop/test/waits.test.ts's SLOW and
-  // feed, kept the same. A write that is quick in use but held by a journey (an optimistic move) is not a wait.
-  const SLOW_CMDS = ["enrich", "catch-up", "ask", "ask-library", "tutor", "grade", "key-points", "check", "research", "explain", "scope", "add", "models", "tables", "audiobook", "reimport", "page-text", "dig", "recall"];
+  // feed, less the waits that list marks background (`models`) and `dig`, whose read and slow ask can't be told apart
+  // from here (its ask's status is checked there). A write that is quick in use but held by a journey is not a wait.
+  const SLOW_CMDS = ["enrich", "catch-up", "ask", "ask-library", "tutor", "grade", "key-points", "check", "research", "explain", "scope", "add", "tables", "audiobook", "reimport", "page-text", "recall"];
   const SLOW_FEED = ["follow", "open", "find", "--refresh"];
   const slow = (call: string) => { const [cmd, sub] = call.split(" "); return cmd === "feed" ? SLOW_FEED.includes(sub ?? "") : SLOW_CMDS.includes(cmd!); };
   const out = () => [...((window as unknown as { __ORE_INFLIGHT?: string[] }).__ORE_INFLIGHT ?? [])];
