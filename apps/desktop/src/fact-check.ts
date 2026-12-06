@@ -1,8 +1,8 @@
 /** Whether what he typed for a Fact exercise is its answer (D359), so ↵ suggests Good only then.
- *  Strict on purpose: a right answer worded differently says no and he rates it himself, but a wrong one never
- *  says yes. Case, spacing, punctuation, accents and a leading article don't count; what the answer puts in
- *  brackets is optional; one slip of the keys is forgiven in each word of 5 letters or more, two from 10, never in
- *  a number or a formula. */
+ *  Strict on purpose: anything else is read by the grader (D388), and a wrong answer never says yes. Case, spacing,
+ *  punctuation and a leading article don't count; what the answer puts in brackets is optional. Every letter and
+ *  accent counts: one letter away can be another word ("el pero" for "el perro", "ano" for "año"; F1210), so a slip
+ *  of the keys goes to the grader too. */
 export function factMatches(typed: string, answer: string): boolean {
   // A number is the same with or without its thousands separators ("1,000", "1 000", "1000"; Tyler, 2026-12-01).
   // Not in a formula or code, whose commas are its own ("f(1,000)"). Tried beside the answer as written, never in
@@ -19,9 +19,8 @@ function matches(typed: string, answer: string): boolean {
   const gloss = strict ? /\s\(([^()]*)\)\s*\.?\s*$/ : /\(([^)]*)\)/g;
   const brackets = [...answer.matchAll(new RegExp(gloss.source, "g"))].map((m) => m[1]!);
   const forms = [answer, answer.replace(new RegExp(gloss.source, "g"), " "), ...brackets].filter((f) => norm(f));
-  // No slip of the keys is forgiven in one: "width * weight" is another formula than "width * height" (real-use round 9).
   // A flipped minus or a unit's other case is another answer in prose too: "5" for "-5", "5 Ms" for "5 ms" (real-use round 10).
-  return forms.some((f) => (strict ? said === norm(f) && signs(typed) === signs(f) : close(said, norm(f)) && ops(typed) === ops(f)) && sameMinuses(typed, f) && units(typed) === units(f) && charges(typed) === charges(f) && sameCase(typed, f));
+  return forms.some((f) => said === norm(f) && (strict ? signs(typed) === signs(f) : ops(typed) === ops(f)) && sameMinuses(typed, f) && units(typed) === units(f) && charges(typed) === charges(f) && sameCase(typed, f));
 }
 
 /** Digits grouped in threes by commas or single spaces, joined: "1,234,567" and "12 500". A decimal comma ("1,5"),
@@ -91,39 +90,7 @@ export function secondTry(typed: string, answer: string): boolean {
 const signs = (s: string) => s.normalize("NFKC").replace(/[×·⋅]/g, "*").replace(/÷/g, "/").replace(/[−–]/g, "-").replace(/(?<=\p{L})-(?=\p{L})/gu, "").replace(/[^=+\-*/^<>()[\]{}!&|~_]/g, "");
 
 const norm = (s: string) => {
-  const plain = s.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}.]+/gu, " ").replace(/(?<!\d)\.|\.(?!\d)/g, " ").trim().replace(/\s+/g, " ");
+  const plain = s.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}.]+/gu, " ").replace(/(?<!\d)\.|\.(?!\d)/g, " ").trim().replace(/\s+/g, " ");
   const bare = plain.replace(/^(the|a|an) /, "");
   return bare || plain;
 };
-
-/** Word by word, each by its own length: counted over the whole phrase, two slips made "minor third" a typo of
- *  "major third" (real-use round 9). A word typed as two, or two as one, is the same words. */
-const close = (a: string, b: string) => {
-  if (a === b) return true;
-  if (/\d/.test(a) || /\d/.test(b)) return false;
-  const [as, bs] = [a.split(" "), b.split(" ")];
-  if (as.length !== bs.length) return as.join("") === bs.join("");
-  return as.every((w, i) => {
-    const n = bs[i]!.length; // the answer's word: "seven" is no slip of "even"
-    const allowed = n >= 10 ? 2 : n >= 5 ? 1 : 0;
-    return w === bs[i] || (allowed > 0 && distance(w, bs[i]!, allowed) <= allowed);
-  });
-};
-
-/** Edits between two strings (a swap of two letters is one), stopping once past `max`. */
-function distance(a: string, b: string, max: number): number {
-  if (Math.abs(a.length - b.length) > max) return max + 1;
-  let prev2: number[] = [];
-  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
-  for (let i = 1; i <= a.length; i++) {
-    const cur = [i];
-    for (let j = 1; j <= b.length; j++) {
-      cur[j] = Math.min(prev[j]! + 1, cur[j - 1]! + 1, prev[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
-      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) cur[j] = Math.min(cur[j]!, prev2[j - 2]! + 1);
-    }
-    if (Math.min(...cur) > max) return max + 1;
-    prev2 = prev;
-    prev = cur;
-  }
-  return prev[b.length]!;
-}

@@ -5,17 +5,17 @@ import { exactOnly, factMatches, secondTry } from "../src/fact-check";
 // Good only when it is. It may say "no" to a right answer worded differently (he rates it himself then), but
 // never "yes" to a wrong one: a wrong number, a different word, an empty box.
 
-test("the same answer, whatever its case, spacing, punctuation, accents or leading article", () => {
+test("the same answer, whatever its case, spacing, punctuation or leading article", () => {
   expect(factMatches("hippocampus", "The hippocampus.")).toBe(true);
   expect(factMatches("  Working   Memory ", "working memory")).toBe(true);
-  expect(factMatches("cafe", "Café")).toBe(true);
+  expect(factMatches("CAFÉ", "Café")).toBe(true);
   expect(factMatches("an index", "Index")).toBe(true);
   expect(factMatches("spaced-repetition", "spaced repetition")).toBe(true);
 });
 
-test("a typo in a longer word still matches; a short word or a number must be exact", () => {
-  expect(factMatches("hipocampus", "hippocampus")).toBe(true);
-  expect(factMatches("interleavnig", "interleaving")).toBe(true);
+test("a typo, a short word or a number is not the answer to code: the grader reads a typo (F1210)", () => {
+  expect(factMatches("hipocampus", "hippocampus")).toBe(false);
+  expect(factMatches("interleavnig", "interleaving")).toBe(false);
   expect(factMatches("cat", "car")).toBe(false);
   expect(factMatches("1907", "1906")).toBe(false);
   expect(factMatches("0.43", "0.48")).toBe(false);
@@ -94,21 +94,15 @@ test("a formula with another name in it is not its answer: no slip of the keys i
   expect(factMatches("area = width * weight", "area = width * height")).toBe(false);
   expect(factMatches("total = x + z", "total = x + y")).toBe(false);
   expect(factMatches("area = width × height", "area = width * height")).toBe(true);
-  // Prose still forgives one.
-  expect(factMatches("photosynthesys", "Photosynthesis")).toBe(true);
+  expect(factMatches("photosynthesys", "Photosynthesis")).toBe(false);
 });
 
-test("a slip of the keys is forgiven word by word, so another word of the same shape is not the answer (real-use round 9)", () => {
+test("another word of the same shape is not the answer, nor is a slip of the keys (real-use round 9, F1210)", () => {
   // Two edits across the phrase made "minor third" a typo of "major third": 103 days on a wrong answer.
   expect(factMatches("Minor third", "Major third")).toBe(false);
-  expect(factMatches("Major thrid", "Major third")).toBe(true);
-  expect(factMatches("majr third", "Major third")).toBe(true);
-  expect(factMatches("retreival practice", "Retrieval practice")).toBe(true);
-  expect(factMatches("spaced repitition", "Spaced repetition")).toBe(true);
-  // One word typed as two, or two as one, is still the answer; a missing word is not.
-  expect(factMatches("photo synthesis", "Photosynthesis")).toBe(true);
+  expect(factMatches("Major thrid", "Major third")).toBe(false);
+  expect(factMatches("photo synthesis", "Photosynthesis")).toBe(false);
   expect(factMatches("third", "Major third")).toBe(false);
-  // The room for a slip is the answer's word's, not a longer typed one's (code review).
   expect(factMatches("seven", "even")).toBe(false);
   expect(factMatches("least", "east")).toBe(false);
 });
@@ -188,4 +182,19 @@ test("a number is the same with or without its thousands separators (Tyler, 2026
   expect(factMatches("100, 200, 300", "100 200 300")).toBe(true);
   // A formula's commas are its own.
   expect(factMatches("f(1000)", "f(1,000) = x + 1")).toBe(false);
+});
+
+// F1210 (Tyler, 2026-12-05: "a letter can potentially completely change the meaning"): code passes only what is the
+// answer letter for letter (case, spacing, punctuation, a leading article and brackets aside). A missing accent or a
+// slip of the keys may be another word, so the grader reads it instead (D388), and the iPhone leaves it to him.
+test("another word one letter or accent away is not passed by code: the grader reads it (F1210)", () => {
+  expect(factMatches("el pero", "el perro")).toBe(false);
+  expect(factMatches("ano", "año")).toBe(false);
+  expect(factMatches("die Buchen", "die Bücher")).toBe(false);
+  expect(factMatches("schon", "schön")).toBe(false);
+  expect(factMatches("hipocampus", "hippocampus")).toBe(false);
+  expect(factMatches("Schön", "schön")).toBe(true);
+  expect(factMatches("ano", "ano")).toBe(true);
+  // An accent typed as its own mark is the same letter.
+  expect(factMatches("año", "año")).toBe(true);
 });
