@@ -1,39 +1,10 @@
 import { randomBytes } from "node:crypto";
+import { accounts, type Accounts } from "./accounts.ts";
 import type { Sql } from "./sql.ts";
 
-/** Accounts for Ore Cloud (#551): Sign in with Apple only (#545). The server checks Apple's identity token
- *  itself, then gives the device a session of its own, signed with the server's secret, so no session is
- *  stored. About a person it keeps the account id Apple gives Ore for them and their plan; nothing else. */
-
-export interface Account {
-  id: string;
-  plan: string;
-}
-
-export interface Accounts {
-  /** The account for Apple's id, made on the free plan the first time. */
-  signIn(id: string): Account & { gen: string };
-  /** `gen` is made new with the account: a session carries it, so one from before a delete never works
-   *  again, also after the same person signs in anew. */
-  get(id: string): (Account & { gen: string }) | null;
-  /** Deletes the account: all the server holds about the person. Their sessions stop working with it. */
-  remove(id: string): void;
-  all(): Account[];
-}
-
-export function accounts(db: Sql): Accounts {
-  db.run("CREATE TABLE IF NOT EXISTS accounts (id TEXT PRIMARY KEY, plan TEXT NOT NULL DEFAULT 'free', gen TEXT NOT NULL)");
-  const get: Accounts["get"] = (id) => db.get<Account & { gen: string }>("SELECT id, plan, gen FROM accounts WHERE id = ?", id);
-  return {
-    signIn(id) {
-      db.run("INSERT OR IGNORE INTO accounts (id, gen) VALUES (?, ?)", id, randomBytes(12).toString("base64url"));
-      return get(id)!;
-    },
-    get,
-    remove: (id) => db.run("DELETE FROM accounts WHERE id = ?", id),
-    all: () => db.all<Account>("SELECT id, plan FROM accounts ORDER BY id"),
-  };
-}
+/** Sign in with Apple for Ore Cloud (#551): the server checks Apple's identity token itself, against a nonce
+ *  it gave out, and limits how often an address may try. The accounts and sessions are better-auth's
+ *  (accounts.ts). */
 
 type Jwk = JsonWebKey & { kid?: string };
 
@@ -45,6 +16,7 @@ export interface Auth {
   /** Apple's public keys; asked again with `missing` when a token names a key not among them. */
   keys: (missing?: boolean) => Promise<Jwk[]>;
   accounts: Accounts;
+  nonces: Nonces;
   /** Seconds since 1970; the clock, for tests. */
   now?: () => number;
 }
@@ -140,7 +112,7 @@ export function nonces(auth: Pick<Auth, "secret" | "now">, db?: Sql) {
 
 /** The claims of an identity token from Sign in with Apple, once it is shown to be Apple's (RS256 by one
  *  of Apple's keys, never another algorithm), for Ore, and not expired. Throws otherwise. */
-export async function verifyApple(token: string, auth: Auth): Promise<{ sub: string; nonce?: unknown }> {
+export async function verifyApple(token: string, auth: Pick<Auth, "keys" | "audience" | "now">): Promise<{ sub: string; nonce?: unknown }> {
   const refuse = (why: string): never => {
     throw new Error(`not a sign-in from Apple: ${why}`);
   };
@@ -166,19 +138,17 @@ export async function verifyApple(token: string, auth: Auth): Promise<{ sub: str
   return { sub: claims.sub as string, nonce: claims.nonce };
 }
 
-const SESSION_DAYS = 30;
+export type Nonces = ReturnType<typeof nonces>;
 
-/** A session for an account: who, which making of the account, until when, and the server's signature. */
-export const session = (account: { id: string; gen: string }, auth: Pick<Auth, "secret" | "now">) =>
-  signed("v1", { sub: account.id, gen: account.gen, exp: clock(auth) + SESSION_DAYS * 86400 }, auth.secret);
-
-/** The account a session is for; null when it isn't one of ours, was changed, has expired, or its account
- *  was deleted since (also when the same person has signed in anew). */
-export async function openSession(token: string, auth: Pick<Auth, "secret" | "now" | "accounts">): Promise<Account | null> {
-  const claims = await opened("v1", token, auth);
-  if (!claims || typeof claims.sub !== "string") return null;
-  const account = auth.accounts.get(claims.sub);
-  return account && account.gen === claims.gen ? { id: account.id, plan: account.plan } : null;
+/** Everything sign-in needs, on one database: the nonces, Apple's check, and the accounts that pass it. */
+export function cloudAuth(o: { db: Sql; secret: string; audience: string[]; keys: Auth["keys"]; now?: () => number; baseURL?: string }): Auth {
+  const once = nonces(o, o.db);
+  const verify = async (token: string, nonce: string | undefined) => {
+    const apple = await verifyApple(token, o);
+    if (!nonce || !(await once.spend(nonce, apple.nonce))) throw new Error("its nonce isn't one of ours, was used, or has expired");
+    return true;
+  };
+  return { audience: o.audience, secret: o.secret, keys: o.keys, now: o.now, nonces: once, accounts: accounts(o.db, o.secret, verify, o.baseURL) };
 }
 
 /** An address as the limiter counts it: an IPv6 one by its /64, which is one network's to hand out. */

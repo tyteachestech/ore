@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { sqlite } from "../src/sqlite.ts";
 import Anthropic from "@anthropic-ai/sdk";
 import { AI, ledger, priced, type Ai, type Ask } from "../src/ai.ts";
-import { accounts, session, type Auth } from "../src/auth.ts";
+import { testAuth } from "./apple.ts";
 import { inProcess, makeHandler } from "../src/server.ts";
 
 // Ore's own AI on the server (#554): the same result the Mac's own AI gives (text and what it used), paid
@@ -19,7 +19,7 @@ const said = (text: string, input = 1000, output = 500, more: Partial<Reply> = {
 
 function server(opts: Partial<Ai> & { ask?: Ask; now?: () => number } = {}) {
   let now = NOV;
-  const auth: Auth = { audience: [], secret: "s".repeat(32), keys: async () => [], accounts: accounts(sqlite(":memory:")), now: opts.now ?? (() => now) };
+  const { auth, as: signIn } = testAuth({ now: opts.now ?? (() => now) });
   const asked: Parameters<Ask>[0][] = [];
   const ask: Ask = async (body, gone) => {
     asked.push(body);
@@ -28,10 +28,10 @@ function server(opts: Partial<Ai> & { ask?: Ask; now?: () => number } = {}) {
   const ai: Ai = { ask, ledger: ledger(sqlite(":memory:"), auth.secret), allowance: 4, total: 100, everyone: true, ...opts, ...(opts.ask ? { ask } : {}) };
   const handle = makeHandler(auth, undefined, inProcess, ai);
   const as = async (id: string, body: unknown, raw?: string) => {
-    const s = await session(auth.accounts.signIn(id), auth);
+    const s = await signIn(id);
     return handle(new Request("http://x/ai", { method: "POST", headers: { authorization: `Bearer ${s}`, "content-type": "application/json" }, body: raw ?? JSON.stringify(body) }));
   };
-  return { as, asked, ai, auth, handle, at: (t: number) => (now = t) };
+  return { as, asked, ai, auth, signIn, handle, at: (t: number) => (now = t) };
 }
 
 const task = { model: "claude-sonnet-5-5", system: "Grade the answer.", message: "Answer: 4", schema: { type: "object", properties: { grade: { type: "string" } }, required: ["grade"], additionalProperties: false } };
@@ -66,9 +66,9 @@ test("signed out, nothing is asked", async () => {
 });
 
 test("with no key on the server, the AI says it isn't set up and imports still work", async () => {
-  const auth: Auth = { audience: [], secret: "s".repeat(32), keys: async () => [], accounts: accounts(sqlite(":memory:")) };
+  const { auth, as: signIn } = testAuth();
   const handle = makeHandler(auth, undefined, inProcess);
-  const s = await session(auth.accounts.signIn("001.a"), auth);
+  const s = await signIn("001.a");
   const res = await handle(new Request("http://x/ai", { method: "POST", headers: { authorization: `Bearer ${s}` }, body: JSON.stringify(task) }));
   expect(res.status).toBe(503);
 });
@@ -105,7 +105,7 @@ test("once the month's allowance is spent, the next task is refused with the day
 test("deleting the account and signing in again doesn't hand out a second allowance, and the ledger holds no account id", async () => {
   const s = server({ ask: async () => said("{}", 1_500_000, 100_000) });
   expect((await s.as("001.a", task)).status).toBe(200);
-  const gone = await session(s.auth.accounts.get("001.a")!, s.auth);
+  const gone = await s.signIn("001.a");
   expect((await s.handle(new Request("http://x/account", { method: "DELETE", headers: { authorization: `Bearer ${gone}` } }))).status).toBe(200);
   expect((await s.as("001.a", task)).status).toBe(402);
   expect(JSON.stringify(s.ai.ledger.rows())).not.toContain("001.a");
@@ -168,10 +168,10 @@ test("when a run's cost can't be written down, its answer still comes and no mor
 
 test("a task whose caller has gone is stopped", async () => {
   let got: AbortSignal | undefined;
-  const auth: Auth = { audience: [], secret: "s".repeat(32), keys: async () => [], accounts: accounts(sqlite(":memory:")) };
+  const { auth, as: signIn } = testAuth();
   const ai: Ai = { ask: async (_b, gone) => ((got = gone), said("{}")), ledger: ledger(sqlite(":memory:"), auth.secret), allowance: 4, total: 100, everyone: true };
   const gone = new AbortController();
-  const req = new Request("http://x/ai", { method: "POST", signal: gone.signal, headers: { authorization: `Bearer ${await session(auth.accounts.signIn("001.a"), auth)}` }, body: JSON.stringify(task) });
+  const req = new Request("http://x/ai", { method: "POST", signal: gone.signal, headers: { authorization: `Bearer ${await signIn("001.a")}` }, body: JSON.stringify(task) });
   await makeHandler(auth, undefined, inProcess, ai)(req);
   gone.abort();
   expect(got?.aborted).toBe(true);

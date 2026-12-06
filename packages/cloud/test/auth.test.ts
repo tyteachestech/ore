@@ -1,33 +1,13 @@
-import { beforeAll, expect, test } from "bun:test";
+import { expect, setSystemTime, test } from "bun:test";
 import { sqlite } from "../src/sqlite.ts";
-import { accounts, appleKeys, KeysUnavailable, limiter, nonces, openSession, session, verifyApple, type Auth } from "../src/auth.ts";
+import { appleKeys, KeysUnavailable, limiter, verifyApple, type Auth } from "../src/auth.ts";
 import { caller, makeHandler } from "../src/server.ts";
+import { jwk, NOW, other, pair, sha, testAuth, token as apple } from "./apple.ts";
 
 // Sign in with Apple (#551): the server takes Apple's identity token, checks it is Apple's and meant for
-// Ore, and gives the device its own session. Apple's keys here are a pair made for the test.
-const b64 = (v: unknown) => Buffer.from(typeof v === "string" ? v : JSON.stringify(v)).toString("base64url");
-let pair: CryptoKeyPair;
-let other: CryptoKeyPair;
-let jwk: JsonWebKey & { kid: string };
-const RSA = { name: "RSASSA-PKCS1-v1_5", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" };
-const NOW = 1_800_000_000;
+// Ore, and gives the device a session (better-auth's, accounts.ts). Apple's keys here are a pair made for the test.
+const { auth } = testAuth();
 
-async function apple(claims: Record<string, unknown> = {}, by = pair, header: Record<string, unknown> = {}) {
-  const head = b64({ alg: "RS256", kid: "test-key", ...header });
-  const body = b64({ iss: "https://appleid.apple.com", aud: "com.tylerpoelking.ore.phone", sub: "001.abc", iat: NOW - 10, exp: NOW + 600, ...claims });
-  const sig = await crypto.subtle.sign(RSA.name, by.privateKey, new TextEncoder().encode(`${head}.${body}`));
-  return `${head}.${body}.${Buffer.from(sig).toString("base64url")}`;
-}
-
-let auth: Auth;
-beforeAll(async () => {
-  pair = (await crypto.subtle.generateKey(RSA, true, ["sign", "verify"])) as CryptoKeyPair;
-  other = (await crypto.subtle.generateKey(RSA, true, ["sign", "verify"])) as CryptoKeyPair;
-  jwk = { ...(await crypto.subtle.exportKey("jwk", pair.publicKey)), kid: "test-key" };
-  auth = { audience: ["com.tylerpoelking.ore", "com.tylerpoelking.ore.phone"], secret: "s".repeat(32), keys: async () => [jwk], accounts: accounts(sqlite(":memory:")), now: () => NOW };
-});
-
-const sha = async (v: string) => Buffer.from(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(v))).toString("hex");
 const post = (handle: ReturnType<typeof makeHandler>, path: string, body?: unknown, who?: string) =>
   handle(new Request(`http://x${path}`, { method: "POST", headers: { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) }), who);
 /** What the app does: asks for a nonce, asks Apple with its hash, sends both. */
@@ -36,6 +16,8 @@ async function signedIn(handle: ReturnType<typeof makeHandler>, claims: Record<s
   const identityToken = await apple({ nonce: await sha(nonce), ...claims });
   return { nonce, identityToken, res: await post(handle, "/auth/apple", { identityToken, nonce }) };
 }
+type SignedIn = { session: string; account: { id: string; plan: string } };
+const people = (db: ReturnType<typeof sqlite>) => db.all<{ accountId: string; plan: string }>('SELECT a.accountId, u.plan FROM account a JOIN user u ON u.id = a.userId ORDER BY a.accountId');
 
 test("Apple's token for Ore is accepted and names the account", async () => {
   expect((await verifyApple(await apple(), auth)).sub).toBe("001.abc");
@@ -61,36 +43,47 @@ test("a token that is expired, for another app, from another issuer, signed by a
   expect(await verifyApple(await apple({}, pair, { kid: undefined }), { ...auth, keys: async () => [{ ...jwk, kid: undefined }] }).catch(() => null)).toBeNull();
 });
 
-test("a session names its account until it expires, and one that was changed or signed with another secret is refused", async () => {
-  const me = auth.accounts.signIn("001.abc");
-  const s = await session(me, auth);
-  expect(await openSession(s, auth)).toEqual({ id: "001.abc", plan: "free" });
-  expect(await openSession(s, { ...auth, now: () => NOW + 31 * 86400 })).toBeNull();
-  expect(await openSession(s, { ...auth, secret: "t".repeat(32) })).toBeNull();
-  const [v, body, sig] = s.split(".");
-  expect(await openSession(`${v}.${b64({ sub: "001.someone-else", gen: me.gen, exp: NOW + 999 })}.${sig}`, auth)).toBeNull();
-  expect(await openSession(`${v}.${body}.`, auth)).toBeNull();
-  expect(await openSession("", auth)).toBeNull();
+test("a session names its account until it expires; one that was changed or made with another secret is refused", async () => {
+  const { auth: a, as } = testAuth();
+  const s = await as("001.abc");
+  expect(await a.accounts.open(s)).toMatchObject({ id: "apple:001.abc", plan: "free" });
+  try {
+    setSystemTime(new Date(Date.now() + 31 * 86400_000));
+    expect(await a.accounts.open(s)).toBeNull();
+  } finally {
+    setSystemTime();
+  }
+  expect(await testAuth({ secret: "t".repeat(32) }).auth.accounts.open(s)).toBeNull();
+  const [token, sig] = s.split(".");
+  expect(await a.accounts.open(`${token}x.${sig}`)).toBeNull();
+  expect(await a.accounts.open(`${token}.`)).toBeNull();
+  expect(await a.accounts.open(token!)).toBeNull();
+  expect(await a.accounts.open("")).toBeNull();
   // A nonce is signed by the same secret but is never a session.
-  expect(await openSession(await nonces(auth).issue(), auth)).toBeNull();
+  expect(await a.accounts.open(await a.nonces.issue())).toBeNull();
 });
 
 test("signing in makes the account once, on the free plan, and nothing else is kept about it", async () => {
-  const a: Auth = { ...auth, accounts: accounts(sqlite(":memory:")) };
+  const db = sqlite(":memory:");
+  const { auth: a } = testAuth({ db });
   const handle = makeHandler(a);
-  const first = (await (await signedIn(handle)).res.json()) as { session: string; account: { id: string; plan: string } };
-  expect(first.account).toEqual({ id: "001.abc", plan: "free" });
-  expect(await openSession(first.session, a)).toEqual({ id: "001.abc", plan: "free" });
+  const first = (await (await signedIn(handle, { email: "me@privaterelay.appleid.com" })).res.json()) as SignedIn;
+  expect(first.account).toEqual({ id: "apple:001.abc", plan: "free" });
+  expect(await a.accounts.open(first.session)).toMatchObject({ id: "apple:001.abc", plan: "free" });
   await signedIn(handle);
-  expect(a.accounts.all()).toEqual([{ id: "001.abc", plan: "free" }]);
+  expect(people(db)).toEqual([{ accountId: "001.abc", plan: "free" }]);
+  // Nothing else: not Apple's email or token, not the caller's address or browser.
+  const kept = JSON.stringify(["user", "account", "session"].map((t) => db.all(`SELECT * FROM "${t}"`)));
+  expect(kept).not.toContain("privaterelay");
+  expect(kept).not.toContain("eyJ");
   expect((await signedIn(handle, { exp: NOW - 1 })).res.status).toBe(401);
   expect((await post(handle, "/auth/apple", {})).status).toBe(400);
   expect((await post(handle, "/auth/apple", { identityToken: await apple() })).status).toBe(400);
-  expect(a.accounts.all().length).toBe(1);
+  expect(people(db).length).toBe(1);
 });
 
 test("Apple's token answers one request: sent again, with another nonce, a made-up one or a stale one, it gets no session", async () => {
-  const a: Auth = { ...auth, accounts: accounts(sqlite(":memory:")) };
+  const { auth: a } = testAuth();
   const handle = makeHandler(a, () => true);
   const good = await signedIn(handle);
   expect(good.res.status).toBe(200);
@@ -109,7 +102,7 @@ test("Apple's token answers one request: sent again, with another nonce, a made-
   expect((await post(handle, "/auth/apple", { identityToken: await apple({ nonce: await sha("n1.made.up") }), nonce: "n1.made.up" })).status).toBe(401);
   // One it gave more than five minutes ago.
   let now = NOW;
-  const late = makeHandler({ ...a, now: () => now }, () => true);
+  const late = makeHandler(testAuth({ now: () => now }).auth, () => true);
   const asked = (await (await post(late, "/auth/nonce")).json()) as { nonce: string };
   now += 301;
   expect((await post(late, "/auth/apple", { identityToken: await apple({ nonce: await sha(asked.nonce), exp: now + 600 }), nonce: asked.nonce })).status).toBe(401);
@@ -120,11 +113,17 @@ test("every route but sign-in needs a session: none, a bad one or an expired one
   const imp = (authz?: string, a = auth) => makeHandler(a)(new Request("http://x/import", { method: "POST", headers: { "content-type": "application/json", ...(authz ? { authorization: authz } : {}) }, body: JSON.stringify({ url: "file:///etc/passwd" }) }));
   expect((await imp()).status).toBe(401);
   expect((await imp("Bearer nope")).status).toBe(401);
-  const s = await session(auth.accounts.signIn("001.abc"), auth);
-  expect((await imp(`Bearer ${await session({ id: "001.never-signed-in", gen: "x" }, auth)}`)).status).toBe(401);
-  expect((await imp(`Bearer ${s}`, { ...auth, now: () => NOW + 31 * 86400 })).status).toBe(401);
+  const { auth: a, as } = testAuth();
+  const s = await as("001.abc");
+  expect((await imp(`Bearer ${await testAuth().as("001.abc")}`, a)).status).toBe(401);
   // Signed in, the request is read (and this one refused for what it asks).
-  expect((await imp(`Bearer ${s}`)).status).toBe(400);
+  expect((await imp(`Bearer ${s}`, a)).status).toBe(400);
+  try {
+    setSystemTime(new Date(Date.now() + 31 * 86400_000));
+    expect((await imp(`Bearer ${s}`, a)).status).toBe(401);
+  } finally {
+    setSystemTime();
+  }
   expect((await handle(new Request("http://x/nope", { method: "POST" }))).status).toBe(404);
 });
 
@@ -170,7 +169,7 @@ test("a token signed with a key Apple just started using is accepted: the keys a
 });
 
 test("when Apple's keys can't be had, sign-in says to try again shortly, not that the sign-in was bad", async () => {
-  const handle = makeHandler({ ...auth, keys: async () => { throw new KeysUnavailable("down"); } });
+  const handle = makeHandler(testAuth({ keys: async () => { throw new KeysUnavailable("down"); } }).auth);
   expect((await signedIn(handle)).res.status).toBe(503);
 });
 
@@ -190,18 +189,20 @@ test("a sign-in body is read only up to its limit, whatever its length header sa
 });
 
 test("deleting the account removes all the server holds, and its sessions stop working for good, also once the person signs in anew", async () => {
-  const a: Auth = { ...auth, accounts: accounts(sqlite(":memory:")) };
+  const db = sqlite(":memory:");
+  const { auth: a, as } = testAuth({ db });
   const handle = makeHandler(a);
-  a.accounts.signIn("001.stays");
-  const s = await session(a.accounts.signIn("001.gone"), a);
+  await as("001.stays");
+  const s = await as("001.gone");
   const del = () => handle(new Request("http://x/account", { method: "DELETE", headers: { authorization: `Bearer ${s}` } }));
   expect((await handle(new Request("http://x/account", { method: "DELETE" }))).status).toBe(401);
   expect(await (await del()).json()).toEqual({ deleted: true });
-  expect(a.accounts.all()).toEqual([{ id: "001.stays", plan: "free" }]);
+  expect(people(db)).toEqual([{ accountId: "001.stays", plan: "free" }]);
+  expect(db.all("SELECT * FROM session").length).toBe(1);
   expect((await del()).status).toBe(401);
-  const again = a.accounts.signIn("001.gone");
-  expect(await openSession(s, a)).toBeNull();
-  expect(await openSession(await session(again, a), a)).toEqual({ id: "001.gone", plan: "free" });
+  const again = await as("001.gone");
+  expect(await a.accounts.open(s)).toBeNull();
+  expect(await a.accounts.open(again)).toMatchObject({ id: "apple:001.gone", plan: "free" });
 });
 
 test("one address gets ten sign-in tries in a quarter hour; another address, or a later hour, is not held back", async () => {
