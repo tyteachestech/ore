@@ -235,7 +235,9 @@ export function sweep(phone: boolean) {
   const STATUS = '[role="status"], [role="progressbar"], [aria-busy="true"], .matrix';
   // The commands that can take long (the AI, the network, work on the Mac): apps/desktop/test/waits.test.ts's SLOW and
   // feed, kept the same. A write that is quick in use but held by a journey (an optimistic move) is not a wait.
-  const SLOW_CMDS = ["enrich", "catch-up", "ask", "ask-library", "tutor", "grade", "key-points", "check", "research", "explain", "scope", "add", "models", "tables", "audiobook", "reimport", "page-text", "dig", "recall", "feed"];
+  const SLOW_CMDS = ["enrich", "catch-up", "ask", "ask-library", "tutor", "grade", "key-points", "check", "research", "explain", "scope", "add", "models", "tables", "audiobook", "reimport", "page-text", "dig", "recall"];
+  const SLOW_FEED = ["follow", "open", "find", "--refresh"];
+  const slow = (call: string) => { const [cmd, sub] = call.split(" "); return cmd === "feed" ? SLOW_FEED.includes(sub ?? "") : SLOW_CMDS.includes(cmd!); };
   const out = () => [...((window as unknown as { __ORE_INFLIGHT?: string[] }).__ORE_INFLIGHT ?? [])];
   const inView = (el: Element) => {
     const r = el.getBoundingClientRect();
@@ -248,7 +250,7 @@ export function sweep(phone: boolean) {
     const minus = (a: string[], b: string[]) => { const left = [...b]; return a.filter((c) => { const i = left.indexOf(c); if (i < 0) return true; left.splice(i, 1); return false; }); };
     const before = out();
     setTimeout(() => {
-      const started = minus(out(), before).filter((c) => SLOW_CMDS.includes(c.split(" ")[0]!));
+      const started = minus(out(), before).filter(slow);
       if (!started.length) return;
       setTimeout(() => {
         const still = started.filter((c) => out().includes(c));
