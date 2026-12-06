@@ -111,3 +111,9 @@ test("after pushing the numbers it waits for GitHub to say the PR can merge agai
   expect(asked).toBe(3);
   expect(f.calls.findLastIndex((c) => c.startsWith("gh pr view 431 --json mergeable"))).toBeLessThan(f.calls.findIndex((c) => c.startsWith("gh pr merge")));
 });
+
+test("a command's answer is its stdout alone when it works: gh 2.106 writes a hint to stderr on `gh pr view`, which made the PR number NaN (F1239)", async () => {
+  const { run } = await import("../scripts/ship");
+  expect(run(["sh", "-c", "echo 'hint: use gh event listen' >&2; echo 712"]).out).toBe("712");
+  expect(run(["sh", "-c", "echo why >&2; exit 3"])).toEqual({ code: 3, out: "why" });
+});

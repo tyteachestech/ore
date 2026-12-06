@@ -11,9 +11,11 @@ import { join } from "node:path";
 
 export type Run = (cmd: string[], opts?: { cwd?: string; live?: boolean }) => { code: number; out: string };
 
-const run: Run = (cmd, opts = {}) => {
+export const run: Run = (cmd, opts = {}) => {
   const r = spawnSync(cmd[0]!, cmd.slice(1), { cwd: opts.cwd, encoding: "utf8", stdio: opts.live ? "inherit" : "pipe" });
-  return { code: r.status ?? 1, out: `${r.stdout ?? ""}${r.stderr ?? ""}`.trim() };
+  // A command that worked answers on stdout; stderr joins only to say why one failed (gh 2.106 writes hints there).
+  const code = r.status ?? 1;
+  return { code, out: (code === 0 ? (r.stdout ?? "") : `${r.stdout ?? ""}${r.stderr ?? ""}`).trim() };
 };
 
 type Opts = { sh: Run; log: (s: string) => void; reviewed: boolean; wait?: (ms: number) => Promise<unknown>; tries?: number; live?: string };

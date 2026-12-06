@@ -1,4 +1,5 @@
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
+import { opening, useOpening } from "./opening";
 import * as Popover from "@radix-ui/react-popover";
 import { Command } from "cmdk";
 import { closestCenter, DndContext, KeyboardSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
@@ -65,11 +66,8 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
 }) {
   const keys = useKeymap();
   // A post is fetched before it opens: its row says so until the reader shows it.
-  const [opening, setOpening] = useState<string | null>(null);
-  const open = (p: FeedPost) => {
-    setOpening(p.url);
-    void Promise.resolve(onOpen(p)).finally(() => setOpening(null));
-  };
+  const loading = useOpening();
+  const open = (p: FeedPost) => void opening(p.url, Promise.resolve(onOpen(p)));
   const [data, setData] = useState<FeedData | null>(null);
   /** The first read has taken a moment: only then is it said, so a quick one never flashes. */
   const slowOpen = useLate(!data, 300);
@@ -413,7 +411,7 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
           <PostThumb post={p} />
           <span className="title post-title">{p.title}</span>
           {withFeed && <span className="kind">{p.feed_title}</span>}
-          {opening === p.url ? <span className="when"><Working label="Opening…" /></span> : <span className="when">{when(p.published)}</span>}
+          {loading.has(p.url) ? <span className="when"><Working label="Opening…" /></span> : <span className="when">{when(p.published)}</span>}
           <MoreButton label={`Actions for ${p.title}`} actions={() => postActions(p)} />
         </span>
       </div>

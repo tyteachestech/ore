@@ -2472,6 +2472,7 @@ export function App() {
               if (item) notify(`Finished “${item.title}”${isDrafting(item.id) ? " · drafting its exercises" : ""}`, "info", () => writeStatus(item, "reading").finally(() => void refresh()), () => writeStatus(item, "done").finally(() => void refresh()));
             }}
             notify={notify}
+            progress={progress}
           />
         ) : onSkillPage && skill ? (
           <SkillPage

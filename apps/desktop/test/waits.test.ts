@@ -33,10 +33,19 @@ const WAITS: Record<string, string> = {
   "Settings.tsx models": "background: the saved model shows until the list arrives",
   // The page reader reads a PDF's headings, tables and formulas (D125); its download (oreJob) shows "Downloading the PDF page reader".
   "Tables.tsx tables": "Reading the ",
+  // A wait of minutes, wherever he goes meanwhile: the toast at the foot of the window (`progress`), not a line on one screen.
+  "Audiobook.tsx audiobook": "toast: Listening to the audiobook",
+  "Reader.tsx audiobook": "background: Remove audiobook and its Undo move the files aside and back, at once",
+  "Reader.tsx reimport": "toast: Reimporting",
+  "Reader.tsx page-text": "Adding the page’s text…",
+  "Dig.tsx dig": "The mole is reading",
 };
 
-// AI calls (the mock bridge's list) and the ones that go out to the network.
-const SLOW = new Set(["enrich", "catch-up", "ask", "ask-library", "tutor", "grade", "key-points", "check", "research", "explain", "scope", "add", "models", "tables"]);
+// AI calls (the mock bridge's list), the ones that go out to the network, and the long ones on the Mac itself (an
+// audiobook heard, a source imported again). Audited 2026-12-05 for the status rule (apps/desktop/CLAUDE.md, "Every
+// slow action shows its status"): `chat`, `snippet`, `match`, `variant`, `prequestion`, `tutor-card` and `diagram`
+// are local reads and writes that answer at once, so they are not listed.
+const SLOW = new Set(["enrich", "catch-up", "ask", "ask-library", "tutor", "grade", "key-points", "check", "research", "explain", "scope", "add", "models", "tables", "audiobook", "reimport", "page-text", "dig"]);
 const SLOW_FEED = new Set(["follow", "open", "find", "--refresh"]);
 
 const src = join(import.meta.dir, "../src");
@@ -48,7 +57,7 @@ const found = new Map<string, string>(); // call → the file's code, for its la
 for (const path of files(src)) {
   const code = readFileSync(path, "utf8");
   const name = relative(src, path);
-  for (const m of code.matchAll(/\bore(?:Detached|Job)?(?:<[\s\S]{0,200}?>)?\(\s*(?:[\w.]+,\s*[\w.]+,\s*)?"([a-z-]+)"(?:,\s*"([a-z-]+)")?([^\n]*)/g)) {
+  for (const m of code.matchAll(/\bore(?:Detached|Job)?(?:<[\s\S]{0,200}?>)?\(\s*(?:[\w.()]+,\s*[\w.]+,\s*)?"([a-z-]+)"(?:,\s*"([a-z-]+)")?([^\n]*)/g)) {
     const [, cmd, sub, rest] = m as unknown as [string, string, string | undefined, string];
     let key: string | null = null;
     if (cmd === "feed") key = sub && SLOW_FEED.has(sub) ? `feed ${sub}` : !sub && rest.includes('"--refresh"') ? "feed --refresh" : null;
@@ -71,11 +80,17 @@ describe("waits show they are working", () => {
   test("each listed label is drawn with the working spinner on its screen", () => {
     const bad = Object.entries(WAITS).filter(([k, label]: [string, string]) => {
       if (label.startsWith("background: ")) return false;
+      // A toast's wait: the label goes to `progress(…)` or `notify(…, "progress")`, whose toast draws the spinner.
+      if (label.startsWith("toast: ")) {
+        const code = found.get(k) ?? "";
+        return !code.includes(label.slice(7)) || !/\bprogress\(|"progress"/.test(code);
+      }
       const at = /^([\w/]+\.tsx): (.*)$/.exec(label);
       const code = at ? readFileSync(join(src, at[1]!), "utf8") : found.get(k);
       if (at) label = at[2]!;
-      // The spinner sits on the label itself (<Working label=…>) or just before it (a badge's Matrix).
-      return !code || ![...code.matchAll(/<Working\b|<Matrix\b/g)].some((m) => {
+      // The spinner sits on the label itself (<Working label=…>), just before it (a badge's Matrix), or the label is
+      // a live status line (the Dig's mole, drawn thinking).
+      return !code || ![...code.matchAll(/<Working\b|<Matrix\b|role="status"/g)].some((m) => {
         const near = code.slice(m.index, m.index + 500);
         return near.includes(label);
       });

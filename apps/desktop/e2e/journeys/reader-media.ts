@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { copyFileSync, rmSync, writeFileSync } from "node:fs";
-import { AGENTS, FIXTURES, highlightMenu, journey, LIB, openSource, ore, reveal, select, settled, TESTING, until } from "../harness";
+import { AGENTS, FIXTURES, highlightMenu, hold, journey, LIB, openSource, ore, release, reveal, select, settled, TESTING, until } from "../harness";
 
 // F129
 journey("highlight popup: on a recording, each type's name stays on one line, and Play from here is on the highlight's right-click menu", async (page) => {
@@ -464,9 +464,24 @@ journey("a book with its audiobook plays with each word lit as it is read, and s
   // A file that can't be read is refused in words, and the book is as it was.
   await openSource(page, AGENTS);
   await page.evaluate(() => void ((window as unknown as { __ORE_PICK: string }).__ORE_PICK = "/nowhere/book.m4b"));
+  // While the Mac listens (minutes for a long book), the wait shows at the foot of the window, wherever he is in the
+  // book, with Cancel: a line under the title was off screen from the middle of a book, and the add looked like it did
+  // nothing (Tyler 2026-12-05, F1238).
+  await hold(page, "audiobook");
   await page.locator(".doc-head h1").click({ button: "right" });
   await page.getByRole("menuitem", { name: "Add audiobook…" }).click();
+  const waiting = page.locator(".toast").filter({ hasText: "Listening to the audiobook" });
+  await waiting.waitFor();
+  await page.locator(".doc-head h1").hover();
+  await page.mouse.wheel(0, 20000);
+  await page.waitForTimeout(300);
+  const box = await waiting.boundingBox();
+  const view = page.viewportSize();
+  if (!box || !view || box.y < 0 || box.y + box.height > view.height) throw new Error("the audiobook's wait is not in view from further down the book");
+  if (!(await waiting.getByRole("button", { name: "Cancel" }).count())) throw new Error("the audiobook’s wait has no Cancel");
+  await release(page, "audiobook");
   await page.locator(".toast").filter({ hasText: "No file at /nowhere/book.m4b" }).waitFor();
+  if (await waiting.count()) throw new Error("the audiobook's wait stayed up after it was refused");
   await page.evaluate(() => void delete (window as unknown as { __ORE_PICK?: string }).__ORE_PICK);
   if (await page.locator(".player.audio").count()) throw new Error("a refused audiobook left a player on the page");
 });

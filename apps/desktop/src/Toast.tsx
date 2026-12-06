@@ -31,6 +31,7 @@ type Toast = {
   over?: boolean;
 };
 type Shown = Omit<Toast, "id" | "settled">;
+export type Progress = (message: string, done?: number, cancel?: () => void, detail?: string, slot?: string) => void;
 
 /** Most toasts stacked at once; an older one drops off the top. */
 const MAX = 3;
@@ -74,7 +75,7 @@ export function useToast() {
   );
   /** Puts a toast in place of the one `over` picks (by default a long step's still running), or on top. */
   const show = useCallback(
-    (t: Shown, over: (x: Toast) => boolean = (x) => x.kind === "progress") => {
+    (t: Shown, over: (x: Toast) => boolean = (x) => x.kind === "progress" && !x.slot) => {
       const ts = list.current;
       const i = ts.findIndex(over);
       let item: Toast;
@@ -84,9 +85,10 @@ export function useToast() {
         commit(ts.map((x, j) => (j === i ? item : x)));
       } else {
         item = { ...t, id: ++next.current, over: PHONE && !!document.querySelector(".phone-shell.open") };
-        // The oldest drops off, but never one that stays.
+        // The oldest drops off, but never one that stays, nor a long step still running (an audiobook heard for
+        // minutes would lose its only status to three quick changes).
         const all = [...ts, item];
-        while (all.length > MAX) all.splice(Math.max(0, all.findIndex((x) => !x.stay)), 1);
+        while (all.length > MAX) all.splice(Math.max(0, all.findIndex((x) => !x.stay && x.kind !== "progress")), 1);
         commit(all);
       }
       arm(item);
@@ -107,16 +109,16 @@ export function useToast() {
         // What was undone before it can no longer be redone, so a toast still up stops offering Redo.
         if (list.current.some((x) => x.offer === "redo")) commit(list.current.map((x) => (x.offer === "redo" ? { ...x, offer: undefined, step: undefined } : x)));
       }
-      // A slot's new toast goes in front, in place of its last one.
-      // A quiet one lets the slot's toast go (a save that failed has since landed).
-      if (slot) commit(list.current.filter((x) => x.slot !== slot));
-      // A slot's toast never takes the place of another step's running one (rehearsal 2026-11-15).
       // On the iPhone a change that worked says nothing (Tyler 2026-12-01, D398): a shake or a
       // three-finger swipe takes it back, as in Mail and Notes, and a toast after every move was more noise than
       // it was worth. One that offers a way on (Show), says a failure, or says what he can't see (`made`) still
       // shows, with no Undo button: the gestures are the one way back there.
       const as = kind === "made" ? "info" : PHONE && step && kind === "info" && !go ? "quiet" : kind;
-      if (as !== "quiet") show({ message, kind: as, offer: step && !PHONE ? "undo" : undefined, step, show: go, stay: stay && !!go, slot }, slot ? () => false : undefined);
+      // A slot's new toast goes in front, in place of its last one; the slot's long step still running turns into
+      // its result in place, as an add's does. A quiet one lets the slot's toast go (a save that failed has since landed).
+      if (slot) commit(list.current.filter((x) => x.slot !== slot || (as !== "quiet" && x.kind === "progress")));
+      // A slot's toast never takes the place of another step's running one (rehearsal 2026-11-15).
+      if (as !== "quiet") show({ message, kind: as, offer: step && !PHONE ? "undo" : undefined, step, show: go, stay: stay && !!go, slot }, slot ? (x) => x.slot === slot : undefined);
       else setSaid((was) => (was === message ? `${message}\u00a0` : message));
       const forget = () => {
         if (!step) return;
@@ -133,8 +135,11 @@ export function useToast() {
     },
     [show, commit],
   );
-  const progress = useCallback((message: string, done?: number, cancel?: () => void, detail?: string) => show({ message, detail, kind: "progress", done, cancel }), [show]);
-  const clear = useCallback(() => commit(list.current.filter((t) => t.kind !== "progress")), [commit]);
+  /** A long step's toast. `slot`: a step of its own that runs beside an add (an audiobook heard for minutes), so
+   *  neither takes the other's toast; `notify` with the same slot turns it into its result. */
+  const progress: Progress = useCallback((message, done, cancel, detail, slot) => show({ message, detail, kind: "progress", done, cancel, slot }, (x) => x.kind === "progress" && x.slot === slot), [show]);
+  // An add's toast only: a slot's long step (an audiobook) runs on and ends itself.
+  const clear = useCallback(() => commit(list.current.filter((t) => t.kind !== "progress" || !!t.slot)), [commit]);
   /** The toasts stay while the pointer or focus is on them, then give him a few seconds more. */
   const hold = () => {
     held.current = true;
