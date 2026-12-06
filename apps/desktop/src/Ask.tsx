@@ -249,7 +249,7 @@ function AskThread({ card, answer, mole, missed, chat, setChat, save, onApply, o
               </div>
             ) : (
               <>
-                <span className="ask-dots" aria-label="Thinking">
+                <span className="ask-dots" role="status" aria-label="Thinking">
                   <i />
                   <i />
                   <i />

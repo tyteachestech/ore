@@ -83,6 +83,10 @@ window.__TAURI_INTERNALS__ = {
       // And which: window.__ORE_INFLIGHT, so a journey left waiting on one can say what it is.
       const call = args.args.slice(0, 2).join(" ");
       (window.__ORE_INFLIGHT ??= []).push(call);
+      // And each one apart, by a number of its own (the every-control sweep, e2e/controls.ts): two calls can have the
+      // same words, as an added page's text and ⌘Z's undo of it do.
+      const n = (window.__ORE_SEQ = (window.__ORE_SEQ ?? 0) + 1);
+      (window.__ORE_OUT ??= new Map()).set(n, call);
       // And the last few answered, how long each took and whether it failed: what a journey that timed out was
       // waiting behind (e2e/harness.ts prints both with every failure).
       const t0 = performance.now();
@@ -97,6 +101,7 @@ window.__TAURI_INTERNALS__ = {
         if (window.__ORE_LOG.length > 8) window.__ORE_LOG.shift();
         window.__ORE_PENDING--;
         window.__ORE_INFLIGHT.splice(window.__ORE_INFLIGHT.indexOf(call), 1);
+        window.__ORE_OUT.delete(n);
         // window.__ORE_AFTER = { highlight: fn }: fn runs once that command's answer is in, after the code awaiting
         // it has run (a few dozen microtasks) but before the page draws it: what a click in that instant meets.
         const after = window.__ORE_AFTER && window.__ORE_AFTER[args.args[0]];
