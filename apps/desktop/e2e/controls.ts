@@ -239,13 +239,13 @@ export function sweep(phone: boolean) {
   const SLOW_CMDS = ["enrich", "catch-up", "ask", "ask-library", "tutor", "grade", "key-points", "check", "research", "explain", "scope", "add", "tables", "audiobook", "reimport", "page-text", "recall"];
   const SLOW_FEED = ["follow", "open", "find", "--refresh"];
   const slow = (call: string) => { const [cmd, sub] = call.split(" "); return cmd === "feed" ? SLOW_FEED.includes(sub ?? "") : SLOW_CMDS.includes(cmd!); };
-  // The calls out now, each by its own number (scripts/mock/tauri.js): two with the same words are two calls (F-new-silent-wait-same-words).
+  // The calls out now, each by its own number (scripts/mock/tauri.js): two with the same words are two calls (F1243).
   const out = () => new Map((window as unknown as { __ORE_OUT?: Map<number, string> }).__ORE_OUT ?? []);
   const inView = (el: Element) => {
     const r = el.getBoundingClientRect();
     return r.width > 4 && r.height > 4 && r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth && getComputedStyle(el).visibility !== "hidden";
   };
-  // The calls out as the next press or key came: a press's own calls end there (F-new-silent-wait-next-key: Enter sent an
+  // The calls out as the next press or key came: a press's own calls end there (F1241: Enter sent an
   // ask a quarter second after Check, and Check was blamed for it).
   let next: (() => void)[] = [];
   const nextInput = () => { const was = next; next = []; for (const f of was) f(); };

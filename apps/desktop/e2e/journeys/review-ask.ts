@@ -46,7 +46,7 @@ journey("review Ask: the reply shows as it is written, Stop keeps the words so f
   // Stopped before a word: it says so and offers the message again.
   await field.fill("Why is this the answer?");
   await page.keyboard.press("Enter");
-  // The dots say Ore is working, to VoiceOver and to the sweep's silent wait rule as well as to the eye (F-new-ask-dots-unheard).
+  // The dots say Ore is working, to VoiceOver and to the sweep's silent wait rule as well as to the eye (F1242).
   await ask.getByRole("status", { name: "Thinking" }).waitFor();
   await until("the request went", async () => streams.length === 1);
   // Dots alone never stand for a long wait: after 5 s it says how long a reply takes (real-use round 17).
@@ -266,7 +266,7 @@ journey("review Ask: an Explain rewrite shows, saves and undoes its key point ch
   await clearChat();
 });
 
-journey("every-control sweep: a slow call left out two seconds with nothing in view is a silent wait on the press that began it, never on a press just before the key or press that did (F-new-silent-wait-next-key)", async (page) => {
+journey("every-control sweep: a slow call left out two seconds with nothing in view is a silent wait on the press that began it, never on a press just before the key or press that did (F1241)", async (page) => {
   // On CI a review journey's Check and Ask about this were each called a silent wait for an ask that Enter sent
   // under half a second later: the sweep took every call begun in the half second after a press as the press's own.
   let held: (() => void)[] = [];
