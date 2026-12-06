@@ -419,7 +419,11 @@ fn cloud(method: &str, path: &str, body: Option<serde_json::Value>, session: Opt
     if let Some(s) = session {
         req = req.set("authorization", &format!("Bearer {s}"));
     }
-    let res = match body.map_or_else(|| req.call(), |b| req.send_json(b)) {
+    let sent = match body {
+        Some(b) => req.send_json(b),
+        None => req.call(),
+    };
+    let res = match sent {
         Ok(r) => r,
         Err(ureq::Error::Status(_, r)) => r,
         Err(_) => return Err("Can’t reach Ore Cloud. Check your connection and try again.".into()),
