@@ -588,9 +588,17 @@ img.thumb { filter: brightness(0.86); }
 .toast {
   position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
   background: var(--bg-raised); border-radius: 10px;
-  padding: 8px 14px; z-index: 30; max-width: 70vw; box-shadow: var(--float);
-  display: flex; align-items: center; gap: 14px; width: max-content;
+  padding: 10px 14px; z-index: 30; max-width: 70vw; box-shadow: var(--float);
+  display: flex; align-items: flex-start; gap: 12px; width: max-content;
 }
+/* A card of up to two lines (Tyler's pick B, 2026-12-06; shadcn's Toast, Linear): the message, a quieter line under
+   it for what he should know while a long step runs, and the bar under both. The mark and the actions sit on the
+   first line, so a toast of one line is the pill it was. */
+.toast-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.toast:has(.toast-detail) :is(.toast-msg, .toast-text) { font-weight: 500; }
+.toast-detail { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.toast > :is(.matrix, .sprite) { margin-top: 3px; }
+.toast > .toast-mark { margin-top: 4px; }
 /* A long add (a course's lessons, a pasted list): the share done as a bar along the foot. Each step eases
    to its new width (Finder's copy bar); the label keeps one width as the count ticks. */
 /* The bar of a pick (PickBar.tsx, D283): the toast's surface at the window's foot; toasts stand above it while it is up. */
@@ -616,19 +624,23 @@ body:has(.review:not([hidden]) .review-bar .review-guard) .toasts { bottom: 108p
    in the room left of it, never over what he is typing (F447). A floating tutor is 400px wide, 16px
    in from the right; a docked one is --tutor-w. The window is never under 720px, which leaves them 256px. */
 body:has(aside.tutor.float) :is(.toasts, .pick-bar) { left: calc((100vw - 432px) / 2); }
-body:has(aside.tutor.float) .toasts { max-width: min(70vw, calc(100vw - 464px)); }
+body:has(aside.tutor.float) .toasts { max-width: min(70vw, 420px, calc(100vw - 464px)); }
 body:has(aside.tutor:not(.float)) :is(.toasts, .pick-bar) { left: calc((100vw - var(--tutor-w, 0px)) / 2); }
-body:has(aside.tutor:not(.float)) .toasts { max-width: min(70vw, calc(100vw - var(--tutor-w, 0px) - 32px)); }
+body:has(aside.tutor:not(.float)) .toasts { max-width: min(70vw, 420px, calc(100vw - var(--tutor-w, 0px) - 32px)); }
 @keyframes pick-in { from { opacity: 0; transform: translate(-50%, 4px) scale(0.97); } }
 @media (prefers-reduced-motion: reduce) { .pick-bar { animation: none; } }
-.toast:has(.toast-bar) { overflow: hidden; min-width: 300px; }
+.toast:has(.toast-bar, .toast-detail) { min-width: 300px; }
 /* A long title in a message is cut after two lines (Linear); an error keeps every word, to read and copy. */
 .toast:not([data-kind="error"]) .toast-msg { min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .toast-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.toast-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--bg-hover); }
+.toast-bar { height: 2px; margin: 7px 0 2px; border-radius: 1px; overflow: hidden; background: var(--bg-hover); }
 .toast-bar > span { display: block; height: 100%; background: var(--accent); transform-origin: left; transition: transform var(--t-4) var(--ease-out); }
 @media (prefers-reduced-motion: reduce) { .toast-bar > span { transition: none; } }
-.toast-undo { flex: none; color: var(--accent); font-weight: 600; margin: -4px -6px -4px 0; padding: 4px 6px; border-radius: 6px; }
+/* What a toast offers is a link (Tyler, 2026-12-06): blue and underlined, so the way on reads apart from the words.
+   What stops a wait is quieter: it is not where the toast leads. */
+.toast-undo { flex: none; color: var(--c-blue); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; margin: -4px -6px -4px 0; padding: 4px 6px; border-radius: 6px; }
+.toast-undo.quiet { color: var(--muted); text-decoration: none; }
+.toast-undo.quiet:hover { color: var(--text); }
 .toast-undo:hover { background: var(--bg-hover); }
 /* A staying toast's ×: the plain icon button, pulled into the toast's padding so the toast keeps its height. */
 .toast-x { flex: none; margin: -4px -8px -4px -6px; }
@@ -3610,6 +3622,11 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
    The stack is one layer, so an older toast rides up with it for the seconds both last. */
 :root.phone body:has(.phone-shell.open) :is(.toasts:not(:has(.toast[data-over])), .toast:not([data-over])) { z-index: 8; }
 .phone .phone-app:has(.phone-source .reader:not(:is(.bars-hidden, .dragging, .noting)) .phone-tools) .toasts[data-over-chip] { translate: 0 -52px; }
+/* The phone's toast may take the screen's width less its margins: a card of two lines needs the room. Centred
+   from both edges, not from the middle: placed at left 50% it could only ever be half the screen wide, and
+   "Archived “a title”" was cut to a few words. */
+.phone .toasts { left: 16px; right: 16px; transform: none; max-width: none; grid-template-columns: fit-content(100%); justify-content: center; pointer-events: none; }
+.phone .toasts .toast { pointer-events: auto; }
 /* Toast buttons are finger-sized on the phone, without growing the toast. */
 /* The last-resort crash screen (main.tsx): its one way back is a 44pt tap. */
 .phone .boundary .pill-btn { min-height: 44px; }
