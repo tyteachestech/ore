@@ -1,4 +1,4 @@
-// Ore Cloud on the Mac (D403): signing in with Apple's page in his browser, and the session it gives. The app listens on
+// Ore Cloud on the Mac (D404): signing in with Apple's page in his browser, and the session it gives. The app listens on
 // a port of its own on 127.0.0.1, opens Ore Cloud's /auth/apple/web in the browser with that port and the SHA-256 of a
 // secret it keeps; after Apple, Ore Cloud sends the browser back to that port with a one-time code, which the app
 // trades with the secret for the session (packages/cloud/src/web.ts). The session is kept in a file only he can

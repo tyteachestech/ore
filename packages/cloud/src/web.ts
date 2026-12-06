@@ -1,6 +1,6 @@
 import type { Auth } from "./auth.ts";
 
-/** The Mac's sign-in (D403): Apple's page in his browser, then back to Ore. The app listens on a port of its own on
+/** The Mac's sign-in (D404): Apple's page in his browser, then back to Ore. The app listens on a port of its own on
  *  127.0.0.1 and opens /auth/apple/web with that port and the SHA-256 of a secret it keeps (`challenge`). Apple's
  *  web flow (better-auth's, accounts.ts) signs the browser in; /auth/done hands that session to the app as a
  *  one-time code sent only to 127.0.0.1, and the browser forgets it; the app trades the code and its secret for the

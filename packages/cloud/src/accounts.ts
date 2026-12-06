@@ -29,7 +29,7 @@ export interface Accounts {
   signInApple(token: string, nonce: string): Promise<{ session: string; account: Account } | null>;
   /** The account a session is for; null when it isn't one of ours, has expired, or its account was deleted. */
   open(session: string): Promise<Account | null>;
-  /** The Mac's sign-in (D403): Apple's page in the browser, through Apple's web flow, which comes back to
+  /** The Mac's sign-in (D404): Apple's page in the browser, through Apple's web flow, which comes back to
    *  `callbackURL`; null when that flow isn't set up (`web`). `cookies` keep its state until Apple calls back. */
   webStart(callbackURL: string, errorURL: string): Promise<{ url: string; cookies: string[] } | null>;
   /** better-auth's own answer to Apple calling back (`/api/auth/callback/apple`), and only that. */
@@ -50,7 +50,7 @@ const SESSION_DAYS = 30;
 /** Apple's tokens are never kept: Ore Cloud doesn't call Apple for anyone later. */
 const NO_TOKENS = { idToken: null, accessToken: null, refreshToken: null, accessTokenExpiresAt: null, refreshTokenExpiresAt: null };
 
-/** Apple's web flow, for the Mac (D403): a Services ID and the client secret Apple's sign-in key signs (`appleSecret`). */
+/** Apple's web flow, for the Mac (D404): a Services ID and the client secret Apple's sign-in key signs (`appleSecret`). */
 export interface AppleWeb {
   clientId: string;
   clientSecret: () => Promise<string>;

@@ -193,7 +193,7 @@ export function authFromEnv(env: Env, db: Sql): Auth {
   });
 }
 
-/** The Mac's sign-in through Apple's web flow (D403), when all four are set: the Services ID, the team, and the Sign in
+/** The Mac's sign-in through Apple's web flow (D404), when all four are set: the Services ID, the team, and the Sign in
  *  with Apple key's id and its .p8 text (a secret). Without them the Mac's Sign in says it isn't set up yet. */
 export function appleWebFromEnv(env: Env): AppleWeb | undefined {
   const { ORE_APPLE_SERVICE_ID: clientId, ORE_APPLE_TEAM_ID: teamId, ORE_APPLE_KEY_ID: keyId, ORE_APPLE_KEY: key } = env;

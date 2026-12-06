@@ -7,7 +7,7 @@ import { sqlite } from "../src/sqlite.ts";
 import { limiter } from "../src/auth.ts";
 import { sha, testAuth, token } from "./apple.ts";
 
-// The Mac's sign-in (D403): Apple's page in the browser, then a one-time code to the app on 127.0.0.1, traded with
+// The Mac's sign-in (D404): Apple's page in the browser, then a one-time code to the app on 127.0.0.1, traded with
 // the app's secret for the session. Apple here is a stand-in: its token endpoint answers with a token made by the test.
 const real = globalThis.fetch;
 afterEach(() => (globalThis.fetch = real));
