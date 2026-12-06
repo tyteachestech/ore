@@ -10,7 +10,9 @@ The optional hosted server (D355): it imports a source for the iPhone when the M
 | `src/worker.ts` | Cloudflare (D402): the Worker, the `Ore` Durable Object that answers the routes and keeps the accounts, the AI ledger and spent nonces in its SQLite, and the `Importer` Container |
 | `src/container.ts` | What runs in the import Container: `/import` only, no secrets |
 | `src/server.ts` | The same server with Bun on a machine of your own, the accounts in a SQLite file (`src/sqlite.ts`); the tests drive it |
-| `src/auth.ts` | Sign in with Apple, signed sessions, the accounts file |
+| `src/auth.ts` | Sign in with Apple: Apple's token checked against a nonce the server gave, and the sign-in limit |
+| `src/web.ts` | The Mac's sign-in: Apple's page in the browser, then a one-time code to the app on 127.0.0.1, traded with the app's secret |
+| `src/accounts.ts` | Accounts and sessions, kept by better-auth (D404) in the server's SQLite; only its own calls are used, none of its web routes |
 | `src/guard.ts` | `fetch` that refuses any private address (loopback, LAN, the cloud's metadata address, IPv6 spellings of them), hop by hop through redirects |
 | `src/import.ts` | One import: a link or an uploaded file into a scratch library, its doc.md and pictures sent back |
 | `src/isolate.ts`, `src/import-worker.ts` | Each import in a process of its own: a time limit, first to be killed when memory runs out, none of the server's secrets (F761) |
@@ -27,6 +29,7 @@ The optional hosted server (D355): it imports a source for the iPhone when the M
 | `ORE_AI_ALLOWANCE`, `ORE_AI_TOTAL` | Dollars a month per person (4) and for the whole server (20) |
 | `ORE_BILLING` | `on` keeps the AI to Pro accounts |
 | `ORE_APPLE_AUDIENCE` | The app ids Sign in with Apple accepts |
+| `ORE_APPLE_SERVICE_ID`, `ORE_APPLE_TEAM_ID`, `ORE_APPLE_KEY_ID`, `ORE_APPLE_KEY` | The Mac's sign-in, Apple's page in the browser (`src/web.ts`): the Services ID (its return URL `https://api.getore.app/api/auth/callback/apple`), the team, and the Sign in with Apple key's id and its `.p8` text (a secret). Without all four the Mac says it isn't set up yet |
 | `HOST`, `PORT`, `ORE_BEHIND_PROXY` | Bun only: where it listens; behind a proxy of your own it trusts `X-Forwarded-For` |
 
 The server refuses to start with `yt-dlp` on its PATH: that tool opens links itself, past the guard.

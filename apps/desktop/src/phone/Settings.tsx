@@ -3,7 +3,7 @@
 // phone twin; reading looks are set in the reader's Aa. Every change saves at once, with Undo.
 import * as Switch from "@radix-ui/react-switch";
 import { useEffect, useRef, useState } from "react";
-import { goalOptions, Group, newOptions, PlanField, REMINDER_TEXT, Row, Seg, VOICE_TEXT } from "../Settings";
+import { CloudAccount, goalOptions, Group, newOptions, PlanField, REMINDER_TEXT, Row, Seg, VOICE_TEXT } from "../Settings";
 import { setSounds, setVoice, useSounds, useVoice } from "../sfx";
 import { change, valueChange } from "../change";
 import { ore, opt, pullFromMac } from "../ore";
@@ -141,6 +141,7 @@ export function PhoneSettings({ reload, onPulled, notify }: { reload: number; on
       <Group title="iCloud">
         <Sync onPulled={onPulled} />
       </Group>
+      <CloudAccount />
     </div>
   );
 }

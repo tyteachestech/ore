@@ -205,6 +205,7 @@
 .settings-group h2 { margin: 0; padding-bottom: 2px; font-family: var(--mono); letter-spacing: 0.06em; font-size: 12px; font-weight: 400; color: var(--muted); }
 .settings-card { background: transparent; border: 0; border-radius: 0; box-shadow: none; }
 .settings-row { padding: 14px 0; }
+.cloud-error { padding: 0 0 14px; }
 /* The shortcut list in Settings: groups are mono labels, the list sits on the page; the search stays a field. */
 .keys-editor.in-page .keys-head { border-radius: 0; }
 .keys-editor.in-page .keys-body { background: transparent; border: 0; border-radius: 0; box-shadow: none; padding: 0; }

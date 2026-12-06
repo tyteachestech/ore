@@ -1,10 +1,12 @@
 import { AI, aiRoute, anthropic, ledger, type Ai } from "./ai.ts";
-import { accounts, appleKeys, KeysUnavailable, limiter, nonces, openSession, session, verifyApple, type Auth } from "./auth.ts";
+import { appleSecret, type AppleWeb } from "./accounts.ts";
+import { appleKeys, cloudAuth, KeysUnavailable, limiter, type Auth } from "./auth.ts";
 import type { Sql } from "./sql.ts";
+import { web, WEB_ROUTES } from "./web.ts";
 
 /** Ore Cloud's server (D355, #545). POST /auth/nonce gives the app a nonce to ask Apple with; POST /auth/apple takes
  *  `{ identityToken, nonce }` from Sign in with Apple and answers `{ session, account }`; every other route needs that session as `Authorization: Bearer …` (#551).
- *  DELETE /account deletes the account, all the server keeps about a person. POST /import: a link comes as JSON `{ "url": … }`; a file as the request body with
+ *  DELETE /session signs this device out; DELETE /account deletes the account, all the server keeps about a person. POST /import: a link comes as JSON `{ "url": … }`; a file as the request body with
  *  its name in `?name=`, or, with the files it links to, as JSON `{ name, bytes, beside: { name: bytes } }`
  *  in base64. The reply is JSON: `{ id, files: { path: base64 } }`, or `{ refused }` with the next step.
  *  POST /ai runs one AI task on Ore's own AI (ai.ts, #554). */
@@ -56,7 +58,7 @@ async function capped(req: Request, max: number): Promise<string | null> {
   return Buffer.concat(chunks).toString();
 }
 
-async function signIn(req: Request, auth: Auth, once: ReturnType<typeof nonces>): Promise<Response> {
+async function signIn(req: Request, auth: Auth): Promise<Response> {
   const raw = await capped(req, MAX_SIGN_IN);
   if (raw === null) return json({ error: "too big" }, 413);
   let body: { identityToken?: unknown; nonce?: unknown } | null;
@@ -67,24 +69,24 @@ async function signIn(req: Request, auth: Auth, once: ReturnType<typeof nonces>)
   }
   const { identityToken: token, nonce } = body ?? {};
   if (typeof token !== "string" || !token || typeof nonce !== "string" || !nonce) return json({ error: "give Apple's identityToken and the nonce it was asked with" }, 400);
+  // When Apple's keys can't be had it is the server's trouble, and the caller is told to try again.
+  let done;
   try {
-    const apple = await verifyApple(token, auth);
-    if (!(await once.spend(nonce, apple.nonce))) throw new Error("its nonce isn't one of ours, was used, or has expired");
-    const account = auth.accounts.signIn(apple.sub);
-    return json({ session: await session(account, auth), account: { id: account.id, plan: account.plan } });
+    done = await auth.accounts.signInApple(token, nonce);
   } catch (e) {
-    // Why is the server's to know (its log), not the caller's.
-    console.error("sign-in refused:", e instanceof Error ? e.message : e);
+    console.error("sign-in:", e instanceof Error ? e.message : e);
     if (e instanceof KeysUnavailable) return json({ error: "Ore's server can't reach Apple just now. Try again in a minute." }, 503);
-    return json({ error: "Apple's sign-in didn't check out. Sign in again." }, 401);
+    throw e;
   }
+  if (!done) return json({ error: "Apple's sign-in didn't check out. Sign in again." }, 401);
+  const { id, plan } = done.account;
+  return json({ session: done.session, account: { id, plan } });
 }
 
-const ROUTES: Record<string, string> = { "/health": "GET", "/auth/nonce": "POST", "/auth/apple": "POST", "/account": "DELETE", "/import": "POST", "/ai": "POST" };
+const ROUTES: Record<string, string> = { "/health": "GET", "/auth/nonce": "POST", "/auth/apple": "POST", "/account": "DELETE", "/session": "DELETE", "/import": "POST", "/ai": "POST" };
 
 /** `who` is the caller's address, for the sign-in limit. */
 export const handler = (auth: Auth, allowed: (who: string) => boolean, importer: Importer, ai?: Ai, db?: Sql) => {
-  const once = nonces(auth, db);
   const running = new Map<string, number>();
   const kept = (name: string) => (db ? { sql: db, name } : undefined);
   const hourly = limiter(IMPORTS.perHour, 3600, undefined, undefined, kept("imports"));
@@ -93,21 +95,27 @@ export const handler = (auth: Auth, allowed: (who: string) => boolean, importer:
   const askAi = ai && aiRoute(ai, now, limiter(AI.perMinute, 60, now, undefined, kept("ai")));
   return async function handle(req: Request, who = "unknown"): Promise<Response> {
   const url = new URL(req.url);
+  const webMethods = WEB_ROUTES[url.pathname];
+  if (webMethods) return webMethods.includes(req.method) ? web(req, url, auth, allowed, who) : json({ error: `use ${webMethods[0]}` }, 405);
   const method = ROUTES[url.pathname];
   if (!method) return json({ error: "not found" }, 404);
   if (req.method !== method) return json({ error: `use ${method}` }, 405);
   // For the deploy's own check that the server is up (#550); says nothing else.
   if (url.pathname === "/health") return json({ ok: true });
-  if (url.pathname === "/auth/nonce") return json({ nonce: await once.issue() });
-  if (url.pathname === "/auth/apple") return allowed(who) ? signIn(req, auth, once) : json({ error: "Too many sign-ins. Wait a few minutes and try again." }, 429);
+  if (url.pathname === "/auth/nonce") return json({ nonce: await auth.nonces.issue() });
+  if (url.pathname === "/auth/apple") return allowed(who) ? signIn(req, auth) : json({ error: "Too many sign-ins. Wait a few minutes and try again." }, 429);
   // Signed in or nothing: the session is checked before any of the request is read, and its account must
   // still be the one it was made for (a deleted account's sessions stop at once, for good).
   const bearer = req.headers.get("authorization")?.match(/^Bearer (\S+)$/i)?.[1];
-  const account = bearer ? await openSession(bearer, auth) : null;
+  const account = bearer ? await auth.accounts.open(bearer) : null;
   if (!account) return json({ error: "Sign in to Ore Cloud first." }, 401);
   const sub = account.id;
+  if (url.pathname === "/session") {
+    await auth.accounts.end(bearer!);
+    return json({ signedOut: true });
+  }
   if (url.pathname === "/account") {
-    auth.accounts.remove(sub);
+    await auth.accounts.remove(account);
     return json({ deleted: true });
   }
   if (url.pathname === "/ai") return askAi ? askAi(account, (max) => capped(req, max), req.signal) : json({ error: "Ore's own AI isn't set up on this server." }, 503);
@@ -176,10 +184,19 @@ export function aiFromEnv(env: Env, auth: Auth, db: Sql): Ai | undefined {
 export function authFromEnv(env: Env, db: Sql): Auth {
   const secret = env.ORE_SESSION_SECRET ?? "";
   if (secret.length < 32) throw new Error("Set ORE_SESSION_SECRET to at least 32 random characters (openssl rand -base64 48). It signs every session: keep it out of the repo.");
-  return {
+  return cloudAuth({
+    db,
     secret,
     audience: (env.ORE_APPLE_AUDIENCE ?? "com.tylerpoelking.ore,com.tylerpoelking.ore.phone").split(",").map((a) => a.trim()).filter(Boolean),
     keys: appleKeys(),
-    accounts: accounts(db),
-  };
+    web: appleWebFromEnv(env),
+  });
+}
+
+/** The Mac's sign-in through Apple's web flow (D404), when all four are set: the Services ID, the team, and the Sign in
+ *  with Apple key's id and its .p8 text (a secret). Without them the Mac's Sign in says it isn't set up yet. */
+export function appleWebFromEnv(env: Env): AppleWeb | undefined {
+  const { ORE_APPLE_SERVICE_ID: clientId, ORE_APPLE_TEAM_ID: teamId, ORE_APPLE_KEY_ID: keyId, ORE_APPLE_KEY: key } = env;
+  if (!clientId || !teamId || !keyId || !key) return undefined;
+  return { clientId, clientSecret: appleSecret({ clientId, teamId, keyId, key }) };
 }

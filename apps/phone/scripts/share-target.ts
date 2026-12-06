@@ -23,7 +23,8 @@ if (!p.includes("OreShare:")) {
   p = p.replace(/(    dependencies:\n)(      - framework: libapp.a)/, "$1      - target: OreShare\n$2");
   // The app's own Swift (apps/phone/ios: Apple's on-device speech, called from lib.rs `transcribe`).
   p = p.replace(/(      - path: Sources\n)(      - path: Assets.xcassets)/, "$1      - path: ../../../ios\n$2");
-  p = p.replace(/(    entitlements:\n      path: ore-phone_iOS\/ore-phone_iOS.entitlements\n)/, `$1${ent("      ")}\n`);
+  // The app alone signs in to Ore Cloud (SignIn.swift); the Share Extension doesn't.
+  p = p.replace(/(    entitlements:\n      path: ore-phone_iOS\/ore-phone_iOS.entitlements\n)/, `$1${ent("      ")}\n        com.apple.developer.applesignin: [Default]\n`);
   p += `
   OreShare:
     type: app-extension

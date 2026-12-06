@@ -3149,6 +3149,18 @@ button.home-plan:hover { color: var(--text); }
 .note-toggle, .warm-start, .settings-btn { height: 26px; padding: 0 10px; border-radius: 6px; background: none; color: var(--text); font: 500 12px var(--font); }
 .note-toggle:hover, .warm-start:hover, .settings-btn:hover { background: var(--bg-hover); }
 .note-toggle:focus-visible, .warm-start:focus-visible, .settings-btn:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus); }
+/* Ore Cloud's account (cloud.ts). Apple's Sign in with Apple button, by its HIG: the white style for a dark page, its
+   logo and words in black, the system font at 43% of the button's height, no smaller than 140 by 30, nothing of
+   Ore's own drawn on it (no key lip). */
+.apple-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 0.3em; min-width: 140px; height: 30px; padding: 0 12px; border-radius: 6px; background: #fff; color: #000; font: 500 13px/1 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif; white-space: nowrap; }
+.apple-btn svg { flex: none; width: 1em; height: 1em; margin-top: -0.14em; }
+@media (hover: hover) { .apple-btn:hover:not(:disabled) { background: #e9e9ea; } }
+.apple-btn:active:not(:disabled) { background: #d4d4d6; }
+.apple-btn:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--focus); }
+.apple-btn:disabled { opacity: 0.5; }
+.cloud-error { margin: 0; padding: 0 16px 12px; font-size: 12px; line-height: 1.4; }
+.cloud-wait { color: var(--muted); }
+.settings-btn.danger:not(:disabled) { color: var(--error); }
 .settings-select { display: inline-flex; align-items: center; gap: 8px; min-width: 104px; justify-content: space-between; font-variant-numeric: tabular-nums; }
 .settings-select svg { flex: none; color: var(--faint); }
 .settings-select-label { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -3807,6 +3819,12 @@ body:has(.kb-bar) .phone-reader { padding-bottom: var(--kb-bar-inset); }
 .phone .phone-settings .settings-row:has(.settings-plan) .settings-row-control { max-width: none; }
 .phone .phone-settings .settings-plan .field { flex: 1; min-width: 140px; height: 44px; }
 .phone .phone-settings .settings-btn { height: 44px; padding: 0 14px; font-size: 15px; }
+/* The account's rows on the iPhone: Apple's button the row's width, 44 pt tall (its words then 19 px). */
+.phone .phone-settings .settings-row:has(.apple-btn) { flex-direction: column; align-items: stretch; }
+.phone .phone-settings .settings-row:has(.apple-btn) .settings-row-control { max-width: none; }
+.phone .phone-settings .apple-btn { flex: 1; }
+.phone .phone-settings .apple-btn { height: 44px; border-radius: 8px; font-size: 19px; }
+.phone .phone-settings .cloud-error { padding: 0 14px 12px; font-size: 13px; }
 /* "How did it go?" on a try and at the check-in: its buttons are thumb-sized, under the field. */
 .phone .try-did { flex-direction: column; align-items: stretch; }
 .phone :is(.try-did, .forge-add) .settings-btn { height: 44px; padding: 0 16px; font-size: 15px; }

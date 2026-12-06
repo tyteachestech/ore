@@ -12,6 +12,8 @@ import { onBackdrop, Trap } from "./Trap";
 import { comboOf, label, rebind, useKeymap } from "./keys";
 import { change, valueChange } from "./change";
 import { ore, opt, PHONE } from "./ore";
+import { cloud } from "./cloud";
+import { MoreButton } from "./Menu";
 import { setSounds, setVoice, useSounds, useVoice } from "./sfx";
 import { TablesSetting } from "./Tables";
 import { setTray, trayOn } from "./quick";
@@ -410,6 +412,7 @@ export function Settings({ section: initial, onClose, notify }: { section?: Sect
                   </Switch.Root>
                 </Row>
               </Group>
+              <CloudAccount />
             </Tabs.Content>
 
             <Tabs.Content value="review" tabIndex={-1}>
@@ -583,6 +586,102 @@ export function Row({ title, text, htmlFor, children }: { title: string; text?: 
       </div>
       {children !== undefined && <div className="settings-row-control">{children}</div>}
     </div>
+  );
+}
+
+/** Apple's logo, as Apple draws it: its Sign in with Apple button must carry the logo unaltered (HIG), so this one
+ *  glyph is not redrawn on the pixel grid (D105). */
+const AppleLogo = () => (
+  <svg viewBox="0 0 24 24" aria-hidden="true">
+    <path fill="currentColor" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701" />
+  </svg>
+);
+
+/** His Ore Cloud account, the same on the Mac and the iPhone (cloud.ts): Apple's own Sign in with Apple button
+ *  (white, for a dark page: HIG), or that he is signed in, with Sign out and Delete account. Deleting can't be
+ *  taken back, so it asks first on both: a step with the one red row that does it (D398; a sheet on the iPhone). */
+export function CloudAccount() {
+  const [signedIn, setSignedIn] = useState<boolean | null>(null);
+  const [busy, setBusy] = useState<"in" | "out" | "delete" | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  /** He pressed something here: focus follows to the button that took its place. */
+  const moved = useRef(false);
+  useEffect(() => {
+    let live = true;
+    cloud.signedIn().then((on) => live && setSignedIn(on), () => live && setSignedIn(false));
+    return () => { live = false; };
+  }, []);
+  useEffect(() => {
+    if (moved.current && !busy) (moved.current = false, box.current?.querySelector<HTMLElement>("button")?.focus({ preventScroll: true }));
+  }, [signedIn, busy]);
+
+  const run = async (what: "in" | "out" | "delete", action: string, call: () => Promise<unknown>) => {
+    if (busy) return;
+    setBusy(what);
+    setError(null);
+    const was = signedIn;
+    try {
+      await call();
+    } catch (e) {
+      setError(errorText(e, action));
+    }
+    // What the shell holds now, whatever the answer was. A closed Apple sheet changes nothing and says nothing.
+    const now = await cloud.signedIn().catch(() => !!was);
+    moved.current = now !== was;
+    setSignedIn(now);
+    setBusy(null);
+  };
+  const here = PHONE ? "iPhone" : "Mac";
+  const remove = () => void run("delete", "delete your account", cloud.deleteAccount);
+  const SURE = "Delete my Ore Cloud account";
+
+  if (signedIn === null) return null;
+  return (
+    <Group title="Ore Cloud">
+      <div ref={box} className="cloud-account">
+        {signedIn ? (
+          <>
+            <Row title="Signed in with Apple" text="Ore Cloud will carry imports and sync. Nothing uses your account yet.">
+              <button className="settings-btn" disabled={!!busy} onClick={() => void run("out", "sign out", cloud.signOut)}>
+                {busy === "out" ? "Signing out…" : "Sign out"}
+              </button>
+            </Row>
+            <Row title="Delete account" text={`Deletes everything Ore Cloud keeps about you. Your library on this ${here} stays.`}>
+              {busy === "delete" ? (
+                <button className="settings-btn" disabled>Deleting…</button>
+              ) : PHONE ? (
+                <MoreButton label="Delete account" className="settings-btn danger" icon="Delete…" actions={[{ id: "delete", label: SURE, danger: true, run: remove }]} />
+              ) : (
+                <DropdownMenu.Root>
+                  <DropdownMenu.Trigger className="settings-btn danger" aria-label="Delete account" disabled={!!busy}>Delete…</DropdownMenu.Trigger>
+                  <DropdownMenu.Portal>
+                    <DropdownMenu.Content className="popover menu-list" align="end" sideOffset={4} collisionPadding={8}>
+                      <DropdownMenu.Item className="menu-item danger" onSelect={remove}>{SURE}</DropdownMenu.Item>
+                    </DropdownMenu.Content>
+                  </DropdownMenu.Portal>
+                </DropdownMenu.Root>
+              )}
+            </Row>
+          </>
+        ) : (
+          <Row title="Account" text="Ore Cloud will carry imports and sync. Nothing uses an account yet.">
+            <button className="apple-btn" disabled={!!busy} onClick={() => void run("in", "sign in", cloud.signIn)}>
+              <AppleLogo />
+              Sign in with Apple
+            </button>
+          </Row>
+        )}
+        {busy === "in" && (
+          <p className="cloud-error cloud-wait" role="status">
+            {PHONE ? "Waiting for Apple…" : "Finish signing in with Apple in your browser. "}
+            {/* On the Mac the wait is his browser tab, which he may close: Cancel ends it. */}
+            {!PHONE && <button className="link" onClick={() => void cloud.cancel()}>Cancel</button>}
+          </p>
+        )}
+        {error && <p className="err cloud-error" role="alert">{error}</p>}
+      </div>
+    </Group>
   );
 }
 

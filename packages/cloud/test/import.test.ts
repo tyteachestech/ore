@@ -1,19 +1,18 @@
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { sqlite } from "../src/sqlite.ts";
 import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { CASES } from "../../core/test/golden-cases.ts";
 import { importJob } from "../src/import.ts";
-import { accounts, session, type Auth } from "../src/auth.ts";
+import { testAuth } from "./apple.ts";
 import { inProcess, makeHandler } from "../src/server.ts";
 
 // Signed in (auth.test.ts covers who may): every request here carries a session.
-const auth: Auth = { audience: [], secret: "s".repeat(32), keys: async () => [], accounts: accounts(sqlite(":memory:")) };
+const { auth, as } = testAuth();
 const serverHandle = makeHandler(auth, undefined, inProcess);
-const me = auth.accounts.signIn("001.test");
+const me = await as("001.test");
 const handle = async (req: Request) => {
-  req.headers.set("authorization", `Bearer ${await session(me, auth)}`);
+  req.headers.set("authorization", `Bearer ${me}`);
   return serverHandle(req);
 };
 

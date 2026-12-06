@@ -1,9 +1,8 @@
 import { expect, test } from "bun:test";
-import { sqlite } from "../src/sqlite.ts";
 import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { accounts, session, type Auth } from "../src/auth.ts";
+import { testAuth } from "./apple.ts";
 import { isolated } from "../src/isolate.ts";
 import { inProcess, makeHandler, unsafeTools } from "../src/server.ts";
 
@@ -71,7 +70,7 @@ test("a file and the files beside it reach the import's process whole, and come 
 });
 
 test("one account runs two imports at once and 120 an hour; the server four at once (F762)", async () => {
-  const auth: Auth = { audience: [], secret: "s".repeat(32), keys: async () => [], accounts: accounts(sqlite(":memory:")) };
+  const { auth, as: signIn } = testAuth();
   const waits: (() => void)[] = [];
   let entered: () => void = () => {};
   const inside = (n: number) => new Promise<void>((done) => (entered = () => waits.length >= n && done()));
@@ -79,7 +78,7 @@ test("one account runs two imports at once and 120 an hour; the server four at o
     waits.push(() => done('{"refused":"x"}'));
     entered();
   }));
-  const as = async (who: string) => `Bearer ${await session(auth.accounts.signIn(who), auth)}`;
+  const as = async (who: string) => `Bearer ${await signIn(who)}`;
   const send = async (who: string) => handle(new Request("http://x/import", { method: "POST", headers: { authorization: await as(who), "content-type": "application/json" }, body: JSON.stringify({ url: "https://example.com/" }) }));
   let ready = inside(2);
   const a1 = send("a"), a2 = send("a");
@@ -102,9 +101,9 @@ test("one account runs two imports at once and 120 an hour; the server four at o
 });
 
 test("the hourly count: an account's 121st import in an hour waits, and a request the server refuses unread isn't one", async () => {
-  const auth: Auth = { audience: [], secret: "s".repeat(32), keys: async () => [], accounts: accounts(sqlite(":memory:")) };
+  const { auth, as: signIn } = testAuth();
   const handle = makeHandler(auth, () => true, async () => '{"refused":"x"}');
-  const authz = `Bearer ${await session(auth.accounts.signIn("a"), auth)}`;
+  const authz = `Bearer ${await signIn("a")}`;
   const send = () => handle(new Request("http://x/import", { method: "POST", headers: { authorization: authz, "content-type": "application/json" }, body: JSON.stringify({ url: "https://example.com/" }) }));
   const bad = () => handle(new Request("http://x/import", { method: "POST", headers: { authorization: authz } }));
   for (let i = 0; i < 5; i++) expect((await bad()).status).toBe(400);

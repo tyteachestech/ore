@@ -351,6 +351,9 @@ extern "C" {
     fn ore_undo_state(undo: *const std::ffi::c_char, redo: *const std::ffi::c_char, field: bool);
     fn ore_can_transcribe() -> bool;
     fn ore_transcribe(path: *const std::ffi::c_char, language: *const std::ffi::c_char, ok: *mut bool, progress: Option<extern "C" fn(f64, f64)>) -> *mut std::ffi::c_char;
+    fn ore_apple_sign_in(nonce: *const std::ffi::c_char, ok: *mut bool) -> *mut std::ffi::c_char;
+    fn ore_keychain_get(account: *const std::ffi::c_char) -> *mut std::ffi::c_char;
+    fn ore_keychain_set(account: *const std::ffi::c_char, value: *const std::ffi::c_char) -> bool;
     fn free(p: *mut std::ffi::c_void);
 }
 
@@ -376,6 +379,143 @@ fn hear(path: &Path, language: &str) -> Result<String, String> {
 #[cfg(not(target_os = "ios"))]
 fn hear(_: &Path, _: &str) -> Result<String, String> {
     Err("Hearing speech needs an iPhone with iOS 26.".into())
+}
+
+/// Ore Cloud (packages/cloud), where the phone signs in.
+const CLOUD: &str = "https://api.getore.app";
+
+/// Ore Cloud's session, kept in this iPhone's Keychain (SignIn.swift), never in the web view: the shell makes
+/// every call that needs it, so no script in the page can read it.
+#[cfg(target_os = "ios")]
+fn session() -> Option<String> {
+    let out = unsafe { ore_keychain_get(c"cloud-session".as_ptr()) };
+    if out.is_null() {
+        return None;
+    }
+    let text = unsafe { std::ffi::CStr::from_ptr(out) }.to_string_lossy().into_owned();
+    unsafe { free(out.cast()) };
+    Some(text).filter(|t| !t.is_empty())
+}
+#[cfg(not(target_os = "ios"))]
+fn session() -> Option<String> {
+    None
+}
+
+/// Keeps the session in the Keychain; "" deletes it. Whether it was kept.
+#[cfg(target_os = "ios")]
+fn keep_session(value: &str) -> bool {
+    let Ok(value) = std::ffi::CString::new(value) else { return false };
+    unsafe { ore_keychain_set(c"cloud-session".as_ptr(), value.as_ptr()) }
+}
+#[cfg(not(target_os = "ios"))]
+fn keep_session(_: &str) -> bool {
+    false
+}
+
+/// A call to Ore Cloud: its status and JSON, or why it couldn't be reached, in the phone's words.
+fn cloud(method: &str, path: &str, body: Option<serde_json::Value>, session: Option<&str>) -> Result<(u16, serde_json::Value), String> {
+    let agent = ureq::AgentBuilder::new().timeout(std::time::Duration::from_secs(30)).build();
+    let mut req = agent.request(method, &format!("{CLOUD}{path}"));
+    if let Some(s) = session {
+        req = req.set("authorization", &format!("Bearer {s}"));
+    }
+    let sent = match body {
+        Some(b) => req.send_json(b),
+        None => req.call(),
+    };
+    let res = match sent {
+        Ok(r) => r,
+        Err(ureq::Error::Status(_, r)) => r,
+        Err(_) => return Err("Can’t reach Ore Cloud. Check your connection and try again.".into()),
+    };
+    let status = res.status();
+    Ok((status, res.into_json().unwrap_or(serde_json::Value::Null)))
+}
+
+/// What Ore Cloud said went wrong, or a plain line for its status.
+fn said(status: u16, v: &serde_json::Value) -> String {
+    v.get("error").or_else(|| v.get("refused")).and_then(|e| e.as_str()).map(str::to_string).unwrap_or_else(|| format!("Ore Cloud answered {status}. Try again in a minute."))
+}
+
+/// Whether this iPhone is signed in to Ore Cloud (a session is kept; the server still checks it on each call).
+#[tauri::command]
+fn cloud_signed_in() -> bool {
+    session().is_some()
+}
+
+/// Signs in with Apple: a nonce from Ore Cloud, Apple's sheet (SignIn.swift) with its hash, then Apple's token
+/// and the nonce back to Ore Cloud for a session, kept in the Keychain. False when he closed Apple's sheet.
+#[tauri::command]
+async fn cloud_sign_in() -> Result<bool, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let (status, v) = cloud("POST", "/auth/nonce", None, None)?;
+        let nonce = v.get("nonce").and_then(|n| n.as_str()).ok_or_else(|| said(status, &v))?.to_string();
+        let Some(token) = apple(&nonce)? else { return Ok(false) };
+        let (status, v) = cloud("POST", "/auth/apple", Some(serde_json::json!({ "identityToken": token, "nonce": nonce })), None)?;
+        let s = v.get("session").and_then(|s| s.as_str()).ok_or_else(|| said(status, &v))?;
+        if !keep_session(s) {
+            return Err("Couldn’t keep the sign-in on this iPhone. Try again.".into());
+        }
+        Ok(true)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Signs out: Ore Cloud ends the session, and this iPhone forgets it (also when the server can't be reached).
+#[tauri::command]
+async fn cloud_sign_out() -> bool {
+    tauri::async_runtime::spawn_blocking(|| {
+        if let Some(s) = session() {
+            let _ = cloud("DELETE", "/session", None, Some(&s));
+        }
+        keep_session("")
+    })
+    .await
+    .unwrap_or(false)
+}
+
+/// Deletes his Ore Cloud account: everything the server keeps about him. Then this iPhone forgets the session.
+#[tauri::command]
+async fn cloud_delete_account() -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let s = session().ok_or("Sign in first.")?;
+        let (status, v) = cloud("DELETE", "/account", None, Some(&s))?;
+        // An expired session deletes nothing: forget it and have him sign in again, so the account really goes.
+        if status == 401 {
+            keep_session("");
+            return Err("Your sign-in expired. Sign in again, then delete your account.".into());
+        }
+        if status != 200 {
+            return Err(said(status, &v));
+        }
+        keep_session("");
+        Ok(())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Apple's sign-in sheet with the nonce (SignIn.swift hashes it): Apple's identity token, None when he closed it.
+#[cfg(target_os = "ios")]
+fn apple(nonce: &str) -> Result<Option<String>, String> {
+    let nonce = std::ffi::CString::new(nonce).map_err(|e| e.to_string())?;
+    let mut ok = false;
+    let out = unsafe { ore_apple_sign_in(nonce.as_ptr(), &mut ok) };
+    if out.is_null() {
+        return Err("Apple’s sign-in didn’t work. Try again.".into());
+    }
+    let text = unsafe { std::ffi::CStr::from_ptr(out) }.to_string_lossy().into_owned();
+    unsafe { free(out.cast()) };
+    match (ok, text.is_empty()) {
+        (true, _) => Ok(Some(text)),
+        (false, true) => Ok(None),
+        (false, false) => Err(text),
+    }
+}
+#[cfg(not(target_os = "ios"))]
+fn apple(_: &str) -> Result<Option<String>, String> {
+    Err("Sign in with Apple needs the iPhone app.".into())
 }
 
 /// Links the Share Extension (apps/phone/share) left in the App Group move into the library's inbox
@@ -530,7 +670,7 @@ pub fn run() {
             app.handle().plugin(tauri_plugin_haptics::init())?;
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![library_dir, library_scan, library_read, library_bytes, library_apply, library_write, http_fetch, can_transcribe, transcribe, undo_state, system_dark, light_bars, bold_text, share_inbox, share_skills, share_open, player_port])
+        .invoke_handler(tauri::generate_handler![library_dir, library_scan, library_read, library_bytes, library_apply, library_write, http_fetch, can_transcribe, transcribe, undo_state, system_dark, light_bars, bold_text, share_inbox, share_skills, share_open, player_port, cloud_signed_in, cloud_sign_in, cloud_sign_out, cloud_delete_account])
         .run(tauri::generate_context!())
         .expect("error while running Ore");
 }
