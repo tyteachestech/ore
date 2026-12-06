@@ -1345,7 +1345,7 @@ journey("phone: Select picks several sources and the bar at the foot archives th
   await page.locator(".toast").filter({ hasText: "Undone: 2 sources: Focus" }).waitFor();
   await page.keyboard.press("Meta+z");
   await page.locator(".toast").filter({ hasText: "Undone: Pinned 2 sources" }).waitFor();
-  // F-new-phone-toast-half: the toast may be as wide as the screen less its margins. Placed from the middle it
+  // F1237: the toast may be as wide as the screen less its margins. Placed from the middle it
   // could be half the screen at most, and these four words wrapped onto two lines.
   const lines = await page.locator(".toast").filter({ hasText: "Undone: Pinned 2 sources" }).locator(".toast-msg").evaluate((m) => Math.round(m.getBoundingClientRect().height / parseFloat(getComputedStyle(m).lineHeight)));
   if (lines > 1) throw new Error(`the iPhone's toast is cut to half the screen: "Undone: Pinned 2 sources" took ${lines} lines`);
