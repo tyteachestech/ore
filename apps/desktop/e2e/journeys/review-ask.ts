@@ -46,7 +46,8 @@ journey("review Ask: the reply shows as it is written, Stop keeps the words so f
   // Stopped before a word: it says so and offers the message again.
   await field.fill("Why is this the answer?");
   await page.keyboard.press("Enter");
-  await ask.getByLabel("Thinking").waitFor();
+  // The dots say Ore is working, to VoiceOver and to the sweep's silent wait rule as well as to the eye (F-new-ask-dots-unheard).
+  await ask.getByRole("status", { name: "Thinking" }).waitFor();
   await until("the request went", async () => streams.length === 1);
   // Dots alone never stand for a long wait: after 5 s it says how long a reply takes (real-use round 17).
   await ask.getByText("A reply takes about 10 seconds.").waitFor({ timeout: 8000 });
@@ -263,4 +264,48 @@ journey("review Ask: an Explain rewrite shows, saves and undoes its key point ch
   await page.keyboard.press("Escape");
   await page.locator(".review").waitFor({ state: "detached" });
   await clearChat();
+});
+
+journey("every-control sweep: a slow call left out two seconds with nothing in view is a silent wait on the press that began it, never on a press just before the key or press that did (F-new-silent-wait-next-key)", async (page) => {
+  // On CI a review journey's Check and Ask about this were each called a silent wait for an ask that Enter sent
+  // under half a second later: the sweep took every call begun in the half second after a press as the press's own.
+  let release = () => {};
+  await page.route(/\/ore$/, async (route) => {
+    if (!(route.request().postData() ?? "").includes('"probe-ask"')) return route.fallback();
+    await new Promise<void>((done) => (release = done));
+    await route.fulfill({ contentType: "application/json", body: "{}" }).catch(() => {});
+  });
+  await page.evaluate(() => {
+    const ask = () => (window as any).__TAURI_INTERNALS__.invoke("ore", { args: ["ask", "probe-ask"] }).catch(() => {});
+    const put = (name: string, top: number) => {
+      const b = document.body.appendChild(document.createElement("button"));
+      b.textContent = name;
+      b.style.cssText = `position: fixed; left: 40px; top: ${top}px; width: 160px; height: 48px; z-index: 99999`;
+      return b;
+    };
+    // Opens nothing itself; the Enter that follows it asks.
+    put("probe before the key", 100).addEventListener("click", (e) => ((e.target as HTMLElement).textContent = "probe pressed"));
+    addEventListener("keydown", (e: KeyboardEvent) => { if (e.key === "Enter") ask(); }, { once: true });
+    // Asks, and shows nothing while the ask is out; the press just before it asks nothing (the Feed on CI, then a post).
+    put("probe that asks", 200).addEventListener("click", ask);
+    put("probe before the press", 300).addEventListener("click", (e) => ((e.target as HTMLElement).textContent = "probe pressed first"));
+  });
+  await page.getByRole("button", { name: "probe before the key" }).click();
+  await page.keyboard.press("Enter");
+  await Bun.sleep(2600);
+  release();
+  await page.getByRole("button", { name: "probe before the press" }).click();
+  await page.getByRole("button", { name: "probe that asks" }).click();
+  await Bun.sleep(2600);
+  release();
+  await page.unroute(/\/ore$/);
+  const seen = await page.evaluate(async () => {
+    const w = window as unknown as { __controlsCheck: () => Promise<string[]>; __controls: Map<string, string> };
+    const found = (await w.__controlsCheck()).filter((f) => f.includes("probe"));
+    for (const k of [...w.__controls.keys()]) if (k.includes("probe")) w.__controls.delete(k);
+    for (const b of document.querySelectorAll("button")) if (b.textContent?.startsWith("probe")) b.remove();
+    return found.join("; ");
+  });
+  if (/silent wait: [^;]*“probe (before the key|pressed|before the press|pressed first)”/.test(seen)) throw new Error(`a press was blamed for the ask the key or press after it sent: ${seen}`);
+  if (!/silent wait: [^;]*“probe that asks”/.test(seen)) throw new Error(`a press whose ask was out two seconds with nothing in view was no finding: ${seen || "none"}`);
 });

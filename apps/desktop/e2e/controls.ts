@@ -244,14 +244,22 @@ export function sweep(phone: boolean) {
     const r = el.getBoundingClientRect();
     return r.width > 4 && r.height > 4 && r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth && getComputedStyle(el).visibility !== "hidden";
   };
+  // The calls out as the next press or key came: a press's own calls end there (F-new-silent-wait-next-key: Enter sent an
+  // ask a quarter second after Check, and Check was blamed for it).
+  let next: (() => void)[] = [];
+  const nextInput = () => { const was = next; next = []; for (const f of was) f(); };
+  for (const t of ["keydown", "pointerdown", "click"]) addEventListener(t, nextInput, true);
   addEventListener("click", (e) => {
     const el = (e.target as Element | null)?.closest?.(CONTROLS);
     if (!el || el.closest(TEXT)) return;
-    // The press's own calls are the ones that began in the half second after it (a later press's are its own).
+    // The press's own calls are the ones that began in the half second after it, before any other press or key.
     const minus = (a: string[], b: string[]) => { const left = [...b]; return a.filter((c) => { const i = left.indexOf(c); if (i < 0) return true; left.splice(i, 1); return false; }); };
     const before = out();
+    let upTo: string[] | null = null;
+    // Queued after this click's own nextInput ran, so it ends at the next one.
+    queueMicrotask(() => next.push(() => (upTo ??= out())));
     setTimeout(() => {
-      const started = minus(out(), before).filter(slow);
+      const started = minus(upTo ?? out(), before).filter(slow);
       if (!started.length) return;
       setTimeout(() => {
         const still = started.filter((c) => out().includes(c));
