@@ -7,11 +7,15 @@ import { $prose } from "@milkdown/kit/utils";
 // words, and the caret can sit beside one, so text typed there (or a diagram made on a line with words)
 // used to join it in one block: one handle for both, and no way to move or delete either alone.
 
+// Only in a paragraph he changed (Tyler, 2026-12-06, F1235): one he never touched stays as he wrote it (D38).
+type Range = { from: number; to: number };
+
 /** The next change that puts an image alone on its line: a split beside it, or the line break or spaces beside it taken out. */
-function next(doc: PMNode): ((tr: Transaction) => void) | null {
+function next(doc: PMNode, edited: Range[]): ((tr: Transaction) => void) | null {
   let fix: ((tr: Transaction) => void) | null = null;
   doc.descendants((p, pos) => {
     if (fix) return false;
+    if (!edited.some((r) => r.from <= pos + p.nodeSize && r.to >= pos)) return false;
     if (p.type.name !== "paragraph") return true;
     if (p.childCount < 2) return false;
     let at = pos + 1;
@@ -34,10 +38,25 @@ function next(doc: PMNode): ((tr: Transaction) => void) | null {
   return fix;
 }
 
-/** Every image and diagram that shares a line with something moves to a line of its own; null when all do. */
-function imagesAlone(state: EditorState): Transaction | null {
+/** Where these transactions changed the doc, in the doc they end with. */
+function changed(trs: readonly Transaction[]): Range[] {
+  let out: Range[] = [];
+  for (const tr of trs) {
+    out = out.map((r) => ({ from: tr.mapping.map(r.from, -1), to: tr.mapping.map(r.to, 1) }));
+    tr.mapping.maps.forEach((m, i) => {
+      const after = tr.mapping.slice(i + 1);
+      m.forEach((_a, _b, from, to) => out.push({ from: after.map(from, -1), to: after.map(to, 1) }));
+    });
+  }
+  return out;
+}
+
+/** Every image and diagram that shares a line with something, in a paragraph he changed, moves to a line of its own; null when all do. */
+function imagesAlone(state: EditorState, trs: readonly Transaction[]): Transaction | null {
   const tr = state.tr;
-  for (let fix = next(tr.doc), n = 0; fix && n < 1000; fix = next(tr.doc), n++) fix(tr);
+  const at = changed(trs);
+  const edited = () => at.map((r) => ({ from: tr.mapping.map(r.from, -1), to: tr.mapping.map(r.to, 1) }));
+  for (let fix = next(tr.doc, edited()), n = 0; fix && n < 1000; fix = next(tr.doc, edited()), n++) fix(tr);
   if (!tr.docChanged) return null;
   // The caret stays with the words he is typing, not on the image's line after them.
   const s = state.selection;
@@ -48,6 +67,6 @@ function imagesAlone(state: EditorState): Transaction | null {
 export const alonePlugin = $prose(
   () =>
     new Plugin({
-      appendTransaction: (trs, _, state) => (trs.some((tr) => tr.docChanged) ? imagesAlone(state) : null),
+      appendTransaction: (trs, _, state) => (trs.some((tr) => tr.docChanged) ? imagesAlone(state, trs) : null),
     }),
 );

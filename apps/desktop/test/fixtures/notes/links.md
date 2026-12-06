@@ -6,6 +6,8 @@ A [link with a title](https://example.org/c "The title").
 
 ![an image](assets/fig.png "Figure 1")
 
+The chart ![a chart](assets/chart.png) shows it, and words go on after.
+
 A claim with a footnote.[^1] Another.[^long]
 
 [ref]: https://example.org/ref
