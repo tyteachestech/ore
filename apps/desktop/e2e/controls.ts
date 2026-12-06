@@ -10,6 +10,9 @@
 //   no name       a control VoiceOver can land on has nothing to read out
 //   stray ring    iPhone: the focus ring is drawn round most of the window: a page given focus so VoiceOver or the keys start there (#617)
 //   dead press    a press on a control changes nothing on screen within a second
+//   silent wait   a press started a call that is still out two seconds later, and nothing in view says Ore is working
+//                 (Nielsen's first heuristic, visibility of system status; Apple's HIG on progress indicators: Tyler
+//                 2026-12-05, after an audiobook heard for 20 minutes showed its wait only at the top of the book)
 //
 // Not seen from here, and why: safe areas and the real keyboard (a browser has neither: the iPhone simulator),
 // what the Mac's own WebKit paints (a blur, F914), speed (bench).
@@ -224,6 +227,31 @@ export function sweep(phone: boolean) {
       // A click the app stopped on purpose is no press: the finger lifting after a hold, over the menu it opened (holdMenu, F945).
       if (!changed && !e.defaultPrevented && document.activeElement === was && el.isConnected) add("dead press", el, "a press on it changed nothing on screen within a second");
     }, 1000);
+  }, true);
+
+  // A press whose call is still out two seconds on (the rule is a second; two keeps a slow CI machine's ordinary
+  // calls out of it), with nothing in view that says so: a toast, a working line, a bar, a busy or a switched-off control.
+  const STATUS = '.toast, [role="status"], [role="progressbar"], [aria-busy="true"], .matrix';
+  const out = () => [...((window as unknown as { __ORE_INFLIGHT?: string[] }).__ORE_INFLIGHT ?? [])];
+  const inView = (el: Element) => {
+    const r = el.getBoundingClientRect();
+    return r.width > 4 && r.height > 4 && r.bottom > 0 && r.right > 0 && r.top < innerHeight && r.left < innerWidth && getComputedStyle(el).visibility !== "hidden";
+  };
+  addEventListener("click", (e) => {
+    const el = (e.target as Element | null)?.closest?.(CONTROLS);
+    if (!el || el.closest(TEXT)) return;
+    // The press's own calls are the ones that began in the half second after it (a later press's are its own).
+    const minus = (a: string[], b: string[]) => { const left = [...b]; return a.filter((c) => { const i = left.indexOf(c); if (i < 0) return true; left.splice(i, 1); return false; }); };
+    const before = out();
+    setTimeout(() => {
+      const started = minus(out(), before);
+      if (!started.length) return;
+      setTimeout(() => {
+        const still = started.filter((c) => out().includes(c));
+        if (!still.length || (el.isConnected && (el as HTMLButtonElement).disabled)) return;
+        if (![...document.querySelectorAll(STATUS)].some(inView)) add("silent wait", el, `“ore ${still[0]}” was still out two seconds after the press, and nothing in view said Ore was working`);
+      }, 1500);
+    }, 500);
   }, true);
 
   // Looked at once the screen has been still for two painted frames after its last change, and as the journey ends.
