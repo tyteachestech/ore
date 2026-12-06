@@ -45,10 +45,11 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           WRANGLER_SEND_METRICS: "false"
         run: ./node_modules/.bin/wrangler deploy
-      # Up from outside, over HTTPS, at the address the app uses (the repo variable ORE_CLOUD_URL, set once it is known).
-      - if: steps.ready.outputs.go == 'true' && vars.ORE_CLOUD_URL != ''
+      # Up from outside, over HTTPS, at the address the app uses (routes in wrangler.jsonc). A new custom domain's
+      # certificate can take a few minutes the first time, hence the long wait.
+      - if: steps.ready.outputs.go == 'true'
         env:
-          URL: ${{ vars.ORE_CLOUD_URL }}
+          URL: ${{ vars.ORE_CLOUD_URL || 'https://api.getore.app' }}
         run: |
-          for i in $(seq 1 30); do curl -fsS "$URL/health" && exit 0; sleep 2; done
+          for i in $(seq 1 60); do curl -fsS "$URL/health" && exit 0; sleep 10; done
           exit 1

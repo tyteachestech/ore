@@ -33,7 +33,7 @@ The server refuses to start with `yt-dlp` on its PATH: that tool opens links its
 
 ## Deploy
 
-On Cloudflare (D402, #550), on the $5 Workers plan. Once per account: an API token made from the "Edit Cloudflare Workers" template and the account id go into the repo's secrets as `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. Then every merge to master that touches the server deploys it (`.github/workflows/cloud-deploy.yml`, also run by hand from the Actions tab): the Worker, the Durable Object and the Container, its image built in CI so no Mac needs Docker. Set the repo variable `ORE_CLOUD_URL` to the address it answers at and the deploy checks `/health` there over HTTPS. Ore's own AI: `bunx wrangler secret put ORE_ANTHROPIC_KEY` from this folder.
+On Cloudflare (D402, #550), on the $5 Workers plan. Once per account: an API token made from the "Edit Cloudflare Workers" template, with Containers Edit and the zone's DNS Edit added, and the account id go into the repo's secrets as `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. Then every merge to master that touches the server deploys it (`.github/workflows/cloud-deploy.yml`, also run by hand from the Actions tab): the Worker, the Durable Object and the Container, its image built in CI so no Mac needs Docker. It answers at `https://api.getore.app` (`routes` in `wrangler.jsonc`), where the deploy then checks `/health` over HTTPS (the repo variable `ORE_CLOUD_URL` overrides the address). Ore's own AI: `bunx wrangler secret put ORE_ANTHROPIC_KEY` from this folder.
 
 Cloudflare takes a request body of at most 100 MB on a zone's free plan, under the server's own 200 MB (`MAX_UPLOAD`): a bigger file is refused by Cloudflare before it reaches Ore.
 

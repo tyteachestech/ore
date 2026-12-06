@@ -25,5 +25,9 @@
       "max_instances": 1
     }
   ],
+  // The server's address (getore.app, bought at Cloudflare 2026-12-05): Cloudflare makes its DNS record and HTTPS.
+  "routes": [{ "pattern": "api.getore.app", "custom_domain": true }],
+  // The workers.dev address stays off: one address, the one the app uses.
+  "workers_dev": false,
   "observability": { "enabled": true }
 }
