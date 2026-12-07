@@ -9,7 +9,7 @@ import { absPoints, centre, frame, isLinear, lineHeightOf, MONO, type El, type E
 // Excalidraw's values.
 const ink = new Map<string, string>([
   ["#1e1e1e", "#f2f1ec"], ["#000000", "#f2f1ec"], ["#ffffff", "#141413"],
-  ["#e03131", "#e58a84"], ["#2f9e44", "#79d6b2"], ["#1971c2", "#82bde6"], ["#f08c00", "#e8b48f"],
+  ["#e03131", "#fd7a74"], ["#2f9e44", "#21e3ac"], ["#1971c2", "#2fb3fd"], ["#f08c00", "#fd8a16"],
 ]);
 
 /** Excalidraw's dark theme (invert 93%, hue-rotate 180°), in code so exports and previews match. */
