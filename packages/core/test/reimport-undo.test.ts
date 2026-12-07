@@ -77,3 +77,18 @@ test("reimport receipts written before after.json still undo and redo", async ()
   expect(readAnnotations(back).map((x) => x.id)).toEqual([a.id]);
   expect(readAnnotations(await undoReimport(lib, item.meta.id, r.step))).toEqual([]);
 });
+
+test("reimport Undo re-anchors a highlight made on the newer text to the older text (F853)", async () => {
+  const { lib, item, setPage } = await setup();
+  setPage(body.replace("Alpha", "New introduction.\n\nAlpha"));
+  const r = await reimportSource(lib, item.meta.id);
+  const a = addHighlight(findItem(lib, item.meta.id), { exact: "Alpha practice strengthens recall.", intent: "keep" });
+  const back = await undoReimport(lib, item.meta.id, r.step);
+  expect(back.body).toBe(body);
+  const h = readAnnotations(back).find((x) => x.id === a.id)!;
+  expect(back.body.slice(h.start, h.end)).toBe("Alpha practice strengthens recall.");
+  expect(h.start).toBe(body.indexOf("Alpha"));
+  const redo = await undoReimport(lib, item.meta.id, r.step);
+  const again = readAnnotations(redo).find((x) => x.id === a.id)!;
+  expect(redo.body.slice(again.start, again.end)).toBe("Alpha practice strengthens recall.");
+});

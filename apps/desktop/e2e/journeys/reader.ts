@@ -1409,3 +1409,14 @@ journey("the app reopens in the source whose note he was writing, and on Home on
     await ore("notes", id, `--set=${was}`);
   }
 });
+
+journey("⌘K finds the menu bar's Toggle Note while reading, and it opens or closes the note (F1207)", async (page) => {
+  await openSource(page, TESTING);
+  const shown = () => page.locator(".mynotes").isVisible();
+  const before = await shown();
+  await page.keyboard.press("Meta+k");
+  await page.keyboard.type("Toggle Note");
+  await page.locator("[cmdk-item]", { hasText: /^Toggle note/i }).first().waitFor();
+  await page.keyboard.press("Enter");
+  await until("Toggle Note from ⌘K flips the note", async () => (await shown()) !== before);
+});

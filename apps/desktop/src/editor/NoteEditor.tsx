@@ -1365,12 +1365,22 @@ function diagramView(live: Live, name: string, node: PmNode, view: EditorView, g
   dom.className = "note-diagram";
   dom.contentEditable = "false";
   dom.setAttribute("role", "button");
-  dom.setAttribute("aria-label", `Diagram ${name}, click to edit`);
+  // A Tab stop that says how it opens, and Enter or Space opens it, as a click does (F1197).
+  dom.tabIndex = 0;
+  dom.setAttribute("aria-label", `Diagram ${name}, Enter or click opens it`);
+  dom.setAttribute("aria-keyshortcuts", "Enter");
   const inner = document.createElement("div");
   inner.className = "note-diagram-view";
   inner.textContent = "…";
   dom.append(inner);
   dom.addEventListener("click", () => live.current.draw(name));
+  dom.addEventListener("keydown", (e) => {
+    if (e.target !== dom || (e.key !== "Enter" && e.key !== " ") || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+    // Taken here, the key never reaches the note as a new line in place of the diagram.
+    e.preventDefault();
+    e.stopPropagation();
+    live.current.draw(name);
+  });
   let alt = String(node.attrs.alt ?? "");
   const show = (s: Size | null) => {
     dom.classList.toggle("sized", !!s);

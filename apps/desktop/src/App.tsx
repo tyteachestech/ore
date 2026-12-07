@@ -854,6 +854,7 @@ export function App() {
   /** The post last opened from the Feed, which reads beside the list while it is open (D289). */
   const [feedPost, setFeedPost] = useState<{ url: string; id: string } | null>(null);
   const feedStep = useRef<((by: 1 | -1) => void) | null>(null);
+  const feedCheck = useRef<(() => void) | null>(null);
   const [feedTick, setFeedTick] = useState(0);
   const opening = useRef<{ url: string; from: unknown } | null>(null);
   const openPost = useCallback(async (post: FeedPost) => {
@@ -1898,6 +1899,9 @@ export function App() {
     ]),
     ...(tutor.turns.length ? [{ id: "tutor-new", label: "New tutor chat", keywords: ["ask", "chat", "clear"], run: () => { tutor.fresh(); openTutor(); } }] : []),
     ...(onHome ? [] : [{ id: "home", label: "Go to Home", hint: label(keys.home), run: goHome }]),
+    // The menus' words find their action here too (F1207): the Feed's view menu, and View ▸ Toggle Note while reading.
+    ...(onFeed || feedSplit ? [{ id: "feed-check", label: "Check for new posts", keywords: ["refresh", "reload", "update", "rss", "feeds"], run: () => feedCheck.current?.() }] : []),
+    ...(openId && !finishing ? [{ id: "notes", label: "Toggle note", hint: label(keys.notes), keywords: ["note", "notes", "side panel", "show note", "hide note"], run: toggleNotes }] : []),
     ...(onFeed ? [] : [{ id: "go-feed", label: "Go to Feed", hint: label(keys["go-feed"]), keywords: ["rss", "newsletter", "blog", "follow"], run: goFeed }]),
     { id: "add", label: "Add source", hint: label(keys.add), run: () => setAdding(true) },
     { id: "follow", label: "Follow a feed…", keywords: ["rss", "newsletter", "blog", "subscribe", "channel"], typed: true, run: () => (setFollowing(true), setAdding(true)) },
@@ -2394,7 +2398,7 @@ export function App() {
         {(onFeed || feedSplit) && (
           <div className={feedSplit ? "feed-col" : "contents"}>
             <Boundary onBack={goHome}>
-              <Feed skills={skills} tick={feedTick} blocked={overlay} onOpen={openPost} onFollow={() => (setFollowing(true), setAdding(true))} onCreateSkill={createSkill} notify={notify} reading={feedSplit ? feedPost!.url : null} stepOut={feedStep} />
+              <Feed skills={skills} tick={feedTick} blocked={overlay} onOpen={openPost} onFollow={() => (setFollowing(true), setAdding(true))} onCreateSkill={createSkill} notify={notify} reading={feedSplit ? feedPost!.url : null} stepOut={feedStep} checkOut={feedCheck} />
             </Boundary>
           </div>
         )}
