@@ -8,7 +8,7 @@ Learning is anxiety-inducing, so the app feels calm, delightful and satisfying, 
 ## Picked (2026-11-07)
 - North stars: **opencode** (clean, calm: "what this app should be"), **Railway** (pixel art imbued in the screen, never distracting), **Charm** (playful only; no 3D).
 - Ground: true neutral greys, softer than opencode: ground `#1b1b1b`, raised `#232323`, text `#e4e4e2`. No blue or purple cast.
-- Saturation only on intents, skills and gems, in pastels: key point `#dcc070`, card `#82bde6`, question `#b59aec`, apply `#79d6b2`. No coral or red-orange.
+- Saturation only on intents, skills and gems, in pastels: key point `#dcc070`, card `#82bde6`, question `#b59aec`, apply `#79d6b2`. No coral or red-orange. (The pastels became jewel tones on 2026-12-07, below.)
 - Picked highlight type: a neutral grey key (option B), integrated, never a big pill or an underline.
 - Type: Geist stays; OpenTUI Mono (OFL) for mono; Charter for a source's text.
 - Icons: MingCute's weight drawn on a 16 pixel grid (hand-cleaned); replaces Pixelarticons (D105 as amended by D129). Generators: `/mnt/project-files/signature-style/build/` (emit.py writes `icons.tsx` and `PixelIcon.tsx`).
@@ -40,6 +40,9 @@ Learning is anxiety-inducing, so the app feels calm, delightful and satisfying, 
 ## Picked (2026-11-14, D263)
 - The radio's playing button is a named motion, the lamp: amber dots breathing in place with the real sound, grey and still when off. It means "running right now". More places for it are Tyler's call, one at a time.
 - Brand guidelines: `docs/design/brand.md` is the one page; the browsable version with live components (https://claude.ai/artifact/NotsGBRDucobyz6q4vfNn4) is rebuilt from the app's code by `apps/desktop/scripts/design-system/build.ts`, replacing the hand-drawn kit of 2026-11-07.
+
+## Picked (2026-12-07, D-new-jewel-colours)
+- Jewel colours (Tyler's pick B of three, on Home, a skill page and a source): each skill and intent hue at the strongest chroma sRGB holds, lightness kept in one narrow band so none shouts; highlights `#eabd1b`, key point `#2fb3fd`, question `#b58ffd`, try `#21e3ac`. Not picked: the same hues with only the grey taken out (A), and fuller icon dots (C: more vivid, but small icons turned to a grid). Options: https://claude.ai/artifact/Gg2sW15HXvxaRBzE1WWYcL, CSS in `/mnt/project-files/vibrant/`.
 
 ## Open
 - Redraw Hand, ThumbsDown, Paperclip, Compass.
