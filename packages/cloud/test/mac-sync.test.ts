@@ -1,7 +1,7 @@
 // Ore Sync on the Mac: `ore sync` on two library folders through a real Ore Cloud server (in this process, on a
 // port), each "Mac" with its own key, session and state beside the app's data (ORE_SYNC_HOME).
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Away, Changed } from "@ore/core/sync/client";
@@ -121,4 +121,34 @@ test("Turn off then Turn on on the Mac keeps the same code, so the iPhone and th
   await a.ore("sync", "off");
   expect(await a.ore("sync", "status")).toEqual({ on: false, signedIn: true });
   expect((await a.ore("sync", "on")).code).toBe(code);
+});
+
+test("Ore Sync syncs only the library it was turned on for: a scratch library (a test, a journey) never touches the synced one", async () => {
+  libs.clear(); // a library of its own on the server, under a key of its own
+  const a = await mac();
+  await a.ore("sync", "on");
+  writeFileSync(a.file("mine.md"), "his");
+  await a.ore("sync");
+  // Another library with the same key and session: ORE_LIBRARY pointing elsewhere, as a test run does.
+  const other = mkdtempSync(join(tmpdir(), "ore-sync-scratch-"));
+  await initLibrary(other);
+  const run = (...args: string[]) =>
+    Bun.spawn(["bun", join(import.meta.dir, "../../cli/src/ore.ts"), ...args, "--json"], {
+      env: { ...process.env, ORE_LIBRARY: other, ORE_SYNC_HOME: a.home, ORE_CLOUD_URL: `http://127.0.0.1:${server.port}`, ORE_NO_ENRICH: "1" },
+      stdout: "pipe",
+      stderr: "pipe",
+    });
+  const status = run("sync", "status");
+  expect(JSON.parse(await new Response(status.stdout).text())).toEqual({ on: false, signedIn: true });
+  const sync = run("sync");
+  expect(await sync.exited).not.toBe(0);
+  expect(await new Response(sync.stderr).text()).toMatch(/only for the library at/);
+  expect(existsSync(join(other, "mine.md"))).toBe(false);
+});
+
+test("a key from before libraries were named belongs to the default library (~/Ore) only", async () => {
+  const a = await mac();
+  await a.ore("sync", "on");
+  rmSync(join(a.home, "sync-library"));
+  await expect(a.ore("sync")).rejects.toThrow(/only for the library at/);
 });
