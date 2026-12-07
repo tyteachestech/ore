@@ -203,10 +203,10 @@ journey("diagram: ⌘Z on a rename takes the file back with the link, ⇧⌘Z re
   await page.keyboard.press("Escape"); // throws the edit away, never renames (D211)
   await until("Esc keeps the old name", async () => (await page.locator(".diagram-name").inputValue()) === name);
   await page.waitForTimeout(300);
-  if ((await board.getAttribute("aria-label")) !== `Diagram ${name}, click to edit`) throw new Error("Esc renamed the diagram");
+  if ((await board.getAttribute("aria-label")) !== `Diagram ${name}, Enter or click opens it`) throw new Error("Esc renamed the diagram");
   await page.locator(".diagram-name").fill("spacing-map");
   await page.keyboard.press("Enter");
-  const shows = (n: string) => async () => (await board.getAttribute("aria-label")) === `Diagram ${n}, click to edit` && (await board.locator(".note-diagram-view > svg").count()) === 1;
+  const shows = (n: string) => async () => (await board.getAttribute("aria-label")) === `Diagram ${n}, Enter or click opens it` && (await board.locator(".note-diagram-view > svg").count()) === 1;
   await until("the link follows the rename", shows("spacing-map"));
   await page.locator(".diagram-done").click();
   await until("Done closes it", async () => (await page.locator(".diagram").count()) === 0);
@@ -691,7 +691,7 @@ journey("diagram: a new one named before its first save, then drawn at once, is 
   await page.locator(".diagram-done").click();
   await until("Done closes it", async () => (await page.locator(".diagram").count()) === 0);
   // The note has other diagrams by now: this one is found by its name.
-  const board = page.locator('.note-editor .note-diagram[aria-label="Diagram story-shape, click to edit"]');
+  const board = page.locator('.note-editor .note-diagram[aria-label="Diagram story-shape, Enter or click opens it"]');
   await until("the note links it by its name, with the drawing", async () => (await board.locator(".note-diagram-view > svg").count()) === 1, 6000);
   await Bun.sleep(1500); // the note saves
   await page.reload();
@@ -702,7 +702,7 @@ journey("diagram: a new one named before its first save, then drawn at once, is 
 journey("diagram: a diagram block copied from one note and pasted into another brings its drawing, never an empty one (F991)", async (page) => {
   // Story Spine's note holds story-shape, drawn by the journey above.
   await openDone(page, "The Story Spine");
-  const board = page.locator('.note-editor .note-diagram[aria-label="Diagram story-shape, click to edit"]');
+  const board = page.locator('.note-editor .note-diagram[aria-label="Diagram story-shape, Enter or click opens it"]');
   await until("the drawing shows", async () => (await board.locator(".note-diagram-view > svg").count()) === 1, 6000);
   await board.hover();
   await page.locator(".block-handle").getByRole("button", { name: "Block actions" }).click();
@@ -729,7 +729,7 @@ journey("diagram: a diagram block copied from one note and pasted into another b
     el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
   }, copied);
   // The preview reads the file beside this note: the drawing shows only once it is copied here, under its own name.
-  const pasted = page.locator('.note-editor .note-diagram[aria-label="Diagram story-shape, click to edit"]');
+  const pasted = page.locator('.note-editor .note-diagram[aria-label="Diagram story-shape, Enter or click opens it"]');
   await until("the pasted block shows the drawing, not an empty one", async () => (await pasted.locator(".note-diagram-view > svg").count()) === 1, 6000);
 });
 
@@ -788,7 +788,7 @@ journey("note: a whole note copied into another brings its picture and its drawi
   if ((await note.evaluate((el) => el.querySelectorAll("img").length)) !== before) throw new Error("a paste whose picture could not be copied still went in");
   await note.evaluate((el) => (el as HTMLElement).focus());
   await paste();
-  const drawn = page.locator('.note-editor .note-diagram[aria-label="Diagram round-eleven, click to edit"]');
+  const drawn = page.locator('.note-editor .note-diagram[aria-label="Diagram round-eleven, Enter or click opens it"]');
   await until("the pasted drawing shows, not an empty one", async () => (await drawn.locator(".note-diagram-view > svg").count()) === 1, 8000);
   // Every picture the saved note links is a file beside it.
   const missing = async () => {
@@ -862,7 +862,7 @@ journey("diagram: a new one renamed, closed and its note's panel left at once ke
   await page.reload();
   await openDone(page, "The Story Spine");
   await page.getByRole("tab", { name: "Source note" }).click();
-  const board = page.locator('.note-editor .note-diagram[aria-label="Diagram left-at-once, click to edit"]');
+  const board = page.locator('.note-editor .note-diagram[aria-label="Diagram left-at-once, Enter or click opens it"]');
   await until("after a reload the note shows the drawing under its new name", async () => (await board.locator(".note-diagram-view > svg").count()) === 1, 6000);
 });
 
@@ -902,7 +902,7 @@ journey("diagram: boxes whose save failed are still in the drawing after the app
   const name = await page.locator(".diagram-name").inputValue();
   await page.locator(".diagram-done").click();
   await until("Done closes it", async () => (await page.locator(".diagram").count()) === 0);
-  const board = page.locator(`.note-editor .note-diagram[aria-label="Diagram ${name}, click to edit"]`);
+  const board = page.locator(`.note-editor .note-diagram[aria-label="Diagram ${name}, Enter or click opens it"]`);
   await until("the note shows it", async () => (await board.locator(".note-diagram-view > svg").count()) === 1, 6000);
   await Bun.sleep(1500); // the note saves
   const boxes = async () => ((await ore("diagram", item, name)) as { scene: { elements: { type: string }[] } }).scene.elements.filter((e) => e.type === "rectangle").length;
@@ -960,7 +960,7 @@ journey("diagram: Done says Saving while a slow save lands, and a drawing opened
   const boxes = async () => ((await ore("diagram", item, name)) as { scene: { elements: { type: string }[] } }).scene.elements.filter((e) => e.type === "rectangle").length;
   if ((await boxes()) !== 2) throw new Error("both boxes should be saved");
   // He checks the source, changes his mind and opens it again: ⌘Z still takes the second box back.
-  await page.locator(`.note-editor .note-diagram[aria-label="Diagram ${name}, click to edit"]`).click();
+  await page.locator(`.note-editor .note-diagram[aria-label="Diagram ${name}, Enter or click opens it"]`).click();
   await sheet.waitFor();
   await until("Undo is still offered", async () => await sheet.getByRole("button", { name: "Undo" }).isEnabled(), 3000);
   await sheet.locator(".draw").focus();
@@ -1114,7 +1114,7 @@ journey("diagram: a saved drawing he emptied and closed still undoes the clearin
     await until("Done closes it", async () => (await sheet.count()) === 0, 6000);
   };
   const open = async () => {
-    await page.locator(`.note-editor .note-diagram[aria-label="Diagram ${name}, click to edit"]`).click();
+    await page.locator(`.note-editor .note-diagram[aria-label="Diagram ${name}, Enter or click opens it"]`).click();
     await sheet.waitFor();
     await sheet.locator(".draw").focus();
   };
@@ -1158,7 +1158,7 @@ journey("diagram: in a drawing just made, a box whose save failed is still there
   if ((await boxes()) !== 1) throw new Error("the failed save should have written nothing");
   await page.reload(); // the fault goes with the page
   await openDone(page, "The Story Spine");
-  await page.locator(`.note-editor .note-diagram[aria-label="Diagram ${name}, click to edit"]`).click();
+  await page.locator(`.note-editor .note-diagram[aria-label="Diagram ${name}, Enter or click opens it"]`).click();
   await sheet.waitFor();
   await until("the second box is back and saved now", async () => (await boxes()) === 2, 8000);
   await page.locator(".diagram-done").click();
@@ -1194,4 +1194,22 @@ journey("diagram: a paste while a new drawing is still opening is not written in
   await Bun.sleep(1500); // the note saves
   const text = ((await ore("notes", item)) as { text: string }).text;
   if (!stopped || text.includes("excalidraw/clipboard")) throw new Error("the paste went into the note under the opening drawing");
+});
+
+journey("diagram: its preview in a note is a Tab stop that says Enter opens it, and Enter does (F1197)", async (page) => {
+  await openDone(page, "The Story Spine");
+  const board = page.locator(".note-editor .note-diagram").first();
+  if (!(await board.count())) {
+    await drawNew(page);
+    await page.locator(".diagram-done").click();
+    await until("Done closes it", async () => (await page.locator(".diagram").count()) === 0);
+  }
+  await board.waitFor();
+  if ((await board.getAttribute("tabindex")) !== "0") throw new Error("the diagram's preview is out of the Tab order");
+  if (!/Enter/.test((await board.getAttribute("aria-label")) ?? "")) throw new Error("nothing says Enter opens the diagram");
+  await board.focus();
+  await page.keyboard.press("Enter");
+  await until("Enter on the preview opens the diagram", async () => (await page.locator(".diagram").count()) === 1);
+  await page.locator(".diagram-done").click();
+  await until("Done closes it", async () => (await page.locator(".diagram").count()) === 0);
 });

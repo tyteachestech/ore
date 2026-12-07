@@ -49,7 +49,7 @@ export function PostThumb({ post, className = "thumb", size = 12 }: { post: Feed
  *  follows. Nothing here is in the library: opening a post reads it, and a highlight or a note line
  *  keeps it as a source. Two views (Recent, By feed) and one Unread / All switch for both, and Later,
  *  in the list title's view menu, as the sources list has. */
-export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, notify, reading = null, stepOut }: {
+export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, notify, reading = null, stepOut, checkOut }: {
   skills: Skill[];
   /** Bumped when a post he read was closed, so read marks and kept posts show. */
   tick: number;
@@ -63,6 +63,8 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
   reading?: string | null;
   /** Set to the step J and K take from the post beside the list: the next or previous post opens. */
   stepOut?: MutableRefObject<((by: 1 | -1) => void) | null>;
+  /** Set to the view menu's Check for new posts, so ⌘K offers it by the same words (F1207); none while a check runs. */
+  checkOut?: MutableRefObject<(() => void) | null>;
 }) {
   const keys = useKeymap();
   // A post is fetched before it opens: its row says so until the reader shows it.
@@ -181,6 +183,7 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
     if (at >= 0 && order[at + by]) open(order[at + by]!);
   };
   if (stepOut) stepOut.current = reading ? step : null;
+  if (checkOut) checkOut.current = checking ? null : () => void check();
 
   /** Marks one post, or a pick of them at once with one Undo (F9). One write for the whole pick. */
   const setRead = (post: FeedPost | FeedPost[], on: boolean) => markFeedRead(post, on, {
