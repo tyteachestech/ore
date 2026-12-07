@@ -23,6 +23,7 @@ Ore's core promise is that whatever someone learns from imports as fully and rob
 
 ## Rules
 - Smallest complete solution. Add features only when the behavior requires them. No speculative abstractions.
+- Build on what exists (Tyler, 2026-12-07): before a major build (a new screen or system, or more than a day's work), look before you write: a library that does it, how one or two projects in `docs/references.md` built it (read their code), how shipped apps look on Mobbin, a skill for the process. The PR names what it took in a `Built on:` line. Copy code only from permissive sources; AGPL and GPL projects are ideas only, since the iPhone bundles the app's code. Why: threads kept building from scratch what proven projects had already solved. Reopen if `Built on:` turns into boilerplate or references keep pulling designs off course (`docs/references.md`, "When a reference hurts").
 - Files in the library are canonical; `.index` is disposable. Never write to the library from the UI or agents except through `packages/core` (or the `ore` CLI).
 - One FSRS implementation (ts-fsrs). Priority never alters FSRS math (D22).
 - AI never sets the recorded rating (D21). AI output always records vendor, model, prompt version.
