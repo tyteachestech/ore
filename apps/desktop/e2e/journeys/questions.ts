@@ -198,6 +198,31 @@ journey("question panel: ⌘Z while Not answered here is being written puts the 
   }
 });
 
+// F355: Not answered here on the panel's last question put focus on the empty list's Ask one; ⌘Z filled the list
+// again, Ask one went, and focus fell to the page.
+journey("question panel: ⌘Z after Not answered here on its last question puts focus back on that question (F355)", async (page) => {
+  const item = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === TESTING)!.id;
+  const q = ((await ore("questions", "--skill=learning")) as { id: string; note?: string }[]).find((x) => x.note === "Does this hold for kids?")!;
+  await ore("match", item, q.id);
+  try {
+    await openSource(page, TESTING);
+    await page.getByRole("tab", { name: "Collected" }).click();
+    const toggle = page.locator(".cp-head.question .cp-toggle");
+    if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();
+    const row = page.locator(".qp-q").filter({ hasText: "Does this hold for kids?" }).first();
+    await row.getByRole("button", { name: "Question actions" }).click();
+    await page.getByRole("menuitem", { name: "Not answered here" }).click();
+    await until("focus goes to the empty list's Ask one", () => page.evaluate(() => document.activeElement?.textContent === "Ask one"));
+    await settled(page);
+    await page.keyboard.press("Meta+z");
+    await settled(page);
+    await until("the question is back", async () => (await row.count()) > 0);
+    await until("focus is on the question that came back", () => page.evaluate(() => !!document.activeElement?.closest(".qp-q")?.textContent?.includes("Does this hold for kids?")));
+  } finally {
+    await ore("match", item, q.id, "--drop");
+  }
+});
+
 journey("answer pieces: a correction he is writing stays through a blur and a failed save, and saves on the next try", async (page) => {
   const fail = (why: string | null) => page.evaluate((why) => ((window as unknown as { __ORE_FAIL: Record<string, string> }).__ORE_FAIL = why ? { answer: why } : {}), why);
   await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();

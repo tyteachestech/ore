@@ -257,6 +257,37 @@ journey("reader: after a jump or a long scroll a chip goes back to where he was,
   await until("three screens read on, the chip goes", async () => !(await chip.count()));
 });
 
+// F944: a toast at the foot of the window took the wheel, and the text under it stayed put until it went.
+journey("a wheel or two-finger scroll over a toast scrolls the text under it, and the toast's button still takes a click (F944)", async (page) => {
+  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByLabel("Link, file path or text").fill(`# Under a toast\n\n${Array.from({ length: 30 }, (_, i) => `## Part ${i + 1}\n\n` + "A part long enough that the source scrolls. ".repeat(12)).join("\n\n")}`);
+  await page.keyboard.press("Enter");
+  await page.locator(".doc").getByText("A part long enough").first().waitFor();
+  await page.locator(".toast").first().waitFor({ state: "detached" });
+  // A toast of its own, so none times out under the pointer: the wheel is the box's, whatever toast is in it.
+  await page.evaluate(() => {
+    const t = document.createElement("div");
+    t.className = "toast";
+    t.innerHTML = '<span class="toast-body"><span class="toast-msg">Archived</span></span><button class="toast-undo">Undo</button>';
+    t.querySelector("button")!.addEventListener("click", () => ((window as unknown as { __pressed?: boolean }).__pressed = true));
+    document.querySelector(".toasts")!.append(t);
+  });
+  const top = () => page.evaluate(() => Math.round(document.querySelector(".reader-scroll")?.scrollTop ?? -1000));
+  try {
+    const box = (await page.locator(".toast", { hasText: "Archived" }).boundingBox())!;
+    await page.mouse.move(box.x + 20, box.y + box.height / 2);
+    const from = await top();
+    await page.mouse.wheel(0, 400);
+    await until("the text under the toast scrolls", async () => (await top()) > from + 100, 2000);
+    await page.mouse.wheel(0, -200);
+    await until("and back up", async () => (await top()) < from + 400, 2000);
+    await page.locator(".toast", { hasText: "Archived" }).getByRole("button", { name: "Undo" }).click();
+    if (!(await page.evaluate(() => (window as unknown as { __pressed?: boolean }).__pressed))) throw new Error("the toast's Undo took no click");
+  } finally {
+    await page.evaluate(() => document.querySelectorAll(".toasts > .toast").forEach((t) => t.textContent?.startsWith("Archived") && t.remove()));
+  }
+});
+
 journey("figure zoom: a click opens a figure to fill the window and keys don't reach the page behind; Esc, a click or a scroll puts it back (D144)", async (page) => {
   await openSource(page, AGENTS);
   const fig = page.locator(".doc img").first();

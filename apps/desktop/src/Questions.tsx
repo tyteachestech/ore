@@ -476,6 +476,14 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
   const listRef = useRef<HTMLDivElement>(null);
   const { setStatus, remove } = useQuestionEdits(setQs, notify);
   useEffect(() => void (ask && setAsking(true)), [ask]);
+  /** A question put back by ⌘Z: once drawn, it takes focus if focus fell to the page meanwhile. */
+  const refocus = useRef<string | null>(null);
+  useEffect(() => {
+    const id = refocus.current;
+    refocus.current = null;
+    const el = id && listRef.current?.querySelector<HTMLButtonElement>(`[data-q="${id}"]`);
+    if (el && (document.activeElement === document.body || !document.activeElement)) focusQuietly(el);
+  }, [qs]);
 
   useEffect(() => {
     let live = true;
@@ -493,7 +501,13 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
   const dismiss = (q: Question) =>
     change(notify, {
       message: "Not answered here",
-      show: (on) => on && setQs((l) => l && l.map((x) => (x.id === q.id ? { ...x, here: "skill", matches: x.matches.filter((m) => m.item !== item) } : x))),
+      show: (on) => {
+        if (on) return void setQs((l) => l && l.map((x) => (x.id === q.id ? { ...x, here: "skill", matches: x.matches.filter((m) => m.item !== item) } : x)));
+        // Taken back: the question is put back as it was, and focus that fell to the page as it came (the empty
+        // list's Ask one goes when the list fills) lands on it (F355).
+        setQs((l) => l && l.map((x) => (x.id === q.id ? { ...x, here: q.here, matches: q.matches } : x)));
+        refocus.current = q.id;
+      },
       write: (on) => ore("match", item, q.id, ...(on ? ["--drop"] : [])),
       settled: reload,
     }).then((ok) => ok || reload());
