@@ -130,3 +130,42 @@ test("notes fold: a slice never ends inside a run of notes, so a chapter's notes
   expect(holding.length).toBe(1);
   expect(holding[0]).not.toContain("# Next chapter");
 });
+
+// F971: a note's later lines may hold a fenced code block, indented under it. The rewrite went line by line and
+// took the indented fence for one of the text's own: its opening stayed indented (an indented code block with the
+// backticks in it), its closing came out bare, and the fold ended at the fence, leaving the note's code outside.
+test("notes fold: a fenced code block indented under a note stays the note's code", () => {
+  const md = [
+    "Text with a note.[^1]", // 1
+    "", // 2
+    "[^1]: The note's first line.", // 3
+    "", // 4
+    "    ```js", // 5
+    "    const a = 1;", // 6
+    "", // 7
+    "    const b = [^2];", // 8
+    "    ```", // 9
+    "", // 10
+    "    The note goes on.", // 11
+    "", // 12
+    "Text after the notes.", // 13
+    "",
+  ].join("\n");
+  const out = footnotes(md);
+  expect(out).toContain("\n```js\nconst a = 1;\n\nconst b = [^2];\n```\n\nThe note goes on.\n");
+  expect(noteRuns(md)).toEqual([[3, 11]]);
+  const root = document.createElement("article");
+  root.innerHTML = renderToStaticMarkup(createElement(ReactMarkdown, { remarkPlugins: [remarkGfm], rehypePlugins: [[rehypeNotes, noteRuns(md)]], skipHtml: true }, out));
+  const fold = root.querySelector("section.note-run")!;
+  expect(fold.querySelector("pre code")?.textContent).toBe("const a = 1;\n\nconst b = [^2];\n");
+  expect([...fold.querySelectorAll("p")].map((p) => p.textContent)).toEqual(["^1 The note's first line.", "The note goes on."]);
+  expect(root.textContent).toContain("Text after the notes.");
+  expect(fold.textContent).not.toContain("Text after the notes.");
+});
+
+test("notes fold: a top-level fence after a note, holding an indented fence line, stays code and later markers still link", () => {
+  const md = ["[^1]: x", "", "```md", "    ```", "```", "", "Later[^2].", "", "[^2]: y"].join("\n");
+  const out = footnotes(md);
+  expect(out.split("\n").slice(2, 5)).toEqual(["```md", "    ```", "```"]);
+  expect(out).toContain("Later[^2](#fn-2).");
+});

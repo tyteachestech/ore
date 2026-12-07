@@ -299,6 +299,11 @@ const PAGE = /^<!-- (?:page|slide) (\d+) -->$/;
 export const pageOf = (chunk: string): number | null => Number(PAGE.exec(chunk.slice(0, chunk.indexOf("\n") >>> 0))?.[1]) || null;
 
 const NOTE = /^ {0,3}\[\^([^\]\s]+)\]:/;
+const FENCE = /^[ \t]*(?:```|~~~)/;
+/** A fence at the top level: indented four or more it is a code block's line, not a fence (CommonMark). */
+const TOP_FENCE = /^ {0,3}(?:```|~~~)/;
+/** A note's later lines are indented under it, a fenced code block among them too (F971). */
+const UNDER = /^(?: {4}|\t)/;
 
 /** The runs of notes in `md`, each as its first and last line (counted from 1): a note's own line (`[^7]: …`), its
  *  later paragraphs indented under it, and the notes that follow with only blank lines between. The reader folds
@@ -308,11 +313,14 @@ export function noteRuns(md: string): [number, number][] {
   const out: [number, number][] = [];
   let fence = false;
   let inNote = false;
+  let noteFence = false; // a fence indented under a note: its lines are the note's
   let run: [number, number] | null = null;
   for (const [i, line] of md.split("\n").entries()) {
-    if (/^[ \t]*(?:```|~~~)/.test(line)) (fence = !fence), (inNote = false);
+    if (noteFence) noteFence = !FENCE.test(line.replace(UNDER, ""));
+    else if (inNote && UNDER.test(line) && FENCE.test(line)) noteFence = true;
+    else if (FENCE.test(line)) (fence = !fence), (inNote = false);
     else if (!fence && NOTE.test(line)) inNote = true;
-    else if (line.trim() && !/^(?: {4}|\t)/.test(line)) inNote = false;
+    else if (line.trim() && !UNDER.test(line)) inNote = false;
     if (!inNote) run = null;
     else if (line.trim()) run ? (run[1] = i + 1) : out.push((run = [i + 1, i + 1]));
   }
@@ -354,10 +362,16 @@ export function footnotes(md: string): string {
   if (!md.includes("[^")) return md;
   let fence = false;
   let inNote = false;
+  let noteFence = false; // a fence indented under a note: outdented with it, its code left as it is
   return md
     .split("\n")
     .map((line) => {
-      if (/^[ \t]*(?:```|~~~)/.test(line)) fence = !fence;
+      if (noteFence || (!fence && inNote && UNDER.test(line) && FENCE.test(line))) {
+        line = line.replace(UNDER, "");
+        noteFence = noteFence ? !FENCE.test(line) : true;
+        return line;
+      }
+      if (TOP_FENCE.test(line)) (fence = !fence), (inNote = false);
       if (fence) return line;
       const def = line.match(NOTE);
       if (def) {
@@ -365,7 +379,7 @@ export function footnotes(md: string): string {
         return `[^${def[1]}](#fnref-${encodeURIComponent(def[1]!)})${line.slice(def[0].length)}`.replace(/\[\^([^\]\s]+)\](?![(:])/g, (_, l) => `[^${l}](#fn-${encodeURIComponent(l)})`);
       }
       // A note's later paragraphs are indented under it: outdented, so they read as text, not code.
-      if (inNote && /^(?: {4}|\t)/.test(line)) line = line.replace(/^(?: {4}|\t)/, "");
+      if (inNote && UNDER.test(line)) line = line.replace(UNDER, "");
       else if (line.trim()) inNote = false;
       return line.replace(/\[\^([^\]\s]+)\](?![(:])/g, (_, l) => `[^${l}](#fn-${encodeURIComponent(l)})`);
     })
