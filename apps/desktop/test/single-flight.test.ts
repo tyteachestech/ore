@@ -1,5 +1,5 @@
 // The iPhone's sync runs one at a time, and a run that never ends (a call lost while iOS suspended the app) can't hold
-// every later sync behind it (F-new-sync-stuck-run: the first sync stalled at file 106 of 545 for hours).
+// every later sync behind it (F1254: the first sync stalled at file 106 of 545 for hours).
 import { expect, test } from "bun:test";
 import { singleFlight, withTimeout } from "../src/phone/single-flight";
 
