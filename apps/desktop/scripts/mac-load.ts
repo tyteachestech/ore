@@ -69,12 +69,17 @@ function sh(cmd: string[]): string {
   return r.stdout.toString();
 }
 
-export function processes(withCwd = false): Proc[] {
-  const procs = sh(["ps", "-axww", "-o", "pid=,ppid=,pgid=,command="])
+/** `ps -axww -o pid=,ppid=,pgid=,command=` as processes. */
+export function parsePs(out: string): Proc[] {
+  return out
     .split("\n")
     .map((l) => l.match(/^\s*(\d+)\s+(\d+)\s+(\d+)\s+(.*)$/))
     .filter((m): m is RegExpMatchArray => !!m)
     .map((m) => ({ pid: Number(m[1]), ppid: Number(m[2]), pgid: Number(m[3]), command: m[4] }) as Proc);
+}
+
+export function processes(withCwd = false): Proc[] {
+  const procs = parsePs(sh(["ps", "-axww", "-o", "pid=,ppid=,pgid=,command="]));
   if (withCwd) {
     const cwd = new Map<number, string>();
     let pid = 0;
