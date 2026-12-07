@@ -22,7 +22,7 @@ It can't fix two things:
 - The same note edited on both devices while both are offline still needs a choice (see Conflicts).
 - The iPhone runs Ore Sync only while Ore is open, or for the few seconds iOS gives an app that a push wakes.
 
-iCloud Drive stays a way to sync. Ore Sync is free up to 1 GB of library per person, and part of Pro past that (D-new-sync-free); the server refuses a change that would take a library past 1 GB, in words, and keeps all it already has.
+iCloud Drive stays a way to sync. Ore Sync is free up to 1 GB of library per person, and part of Pro past that (D405); the server refuses a change that would take a library past 1 GB, in words, and keeps all it already has.
 
 ## How it works
 
