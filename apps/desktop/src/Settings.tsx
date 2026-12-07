@@ -1061,7 +1061,9 @@ function SelectMenu({ label, value, options, disabled, onChange }: { label: stri
                   <span className="menu-label">{o.label}</span>
                 </DropdownMenu.RadioItem>
               );
-              const row = o.description ? <Hint key={o.id || "default"} text={o.description} side="left">{item}</Hint> : item;
+              // Always in a Hint, shut while it has no description: a row that gained its Hint as the models landed was a
+              // new element under his focus, which could fall to the page before anything put it back (F1236).
+              const row = <Hint key={o.id || "default"} text={o.description ?? ""} off={!o.description} side="left">{item}</Hint>;
               return head ? [head, row] : row;
             })}
           </DropdownMenu.RadioGroup>
