@@ -1532,6 +1532,7 @@ body.resizing iframe { pointer-events: none; }
 }
 /* Flat on the note at rest (one level of boxes, Notion); its edge shows on hover and selection. */
 .note-editor .note-diagram:hover, .note-editor .ProseMirror-selectednode.note-diagram { outline: 1px solid var(--focus); /* edge: select */ outline-offset: -1px; }
+.note-editor .note-diagram:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .note-editor .note-diagram svg { display: block; width: auto; height: auto; max-width: 100%; max-height: 240px; }
 /* The preview is a small board (board.ts): drag pans, pinch or ⌘-scroll zooms, the edges resize it. */
 .note-editor .note-diagram { position: relative; overflow: hidden; user-select: none; }

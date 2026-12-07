@@ -907,3 +907,18 @@ journey("feed: Check for new posts is in the Feed's view menu, and a check that 
     await page.evaluate(() => void delete (window as unknown as W).__ORE_FAIL);
   }
 });
+
+journey("feed: ⌘K finds the view menu's Check for new posts, and it checks the feeds (F1207)", async (page) => {
+  await page.keyboard.press("Meta+1");
+  await page.keyboard.press("Meta+3");
+  await page.locator(".list-bar .view-menu").waitFor();
+  const calls = oreCalls(page);
+  const checks = () => calls.calls.filter((c) => c[0] === "feed" && c.includes("--refresh")).length;
+  await page.waitForTimeout(500);
+  const before = checks();
+  await page.keyboard.press("Meta+k");
+  await page.keyboard.type("Check for new posts");
+  await page.locator("[cmdk-item]", { hasText: "Check for new posts" }).first().waitFor();
+  await page.keyboard.press("Enter");
+  await until("Check for new posts from ⌘K checks the feeds", async () => checks() === before + 1);
+});
