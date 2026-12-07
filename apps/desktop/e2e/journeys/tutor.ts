@@ -1816,6 +1816,66 @@ journey("tutor: a message sent while a reply is being written waits, goes when t
   await page.keyboard.press("Escape");
 });
 
+// F1208: a follow-up waiting on a reply turned into an unsent draft in the next chat when he left its chat.
+journey("tutor: a message waiting on a reply stays with its chat when he leaves it, shows there when he comes back, and goes there when the reply lands (F1208)", async (page) => {
+  let release: (() => void) | undefined;
+  const asked: string[] = [];
+  await page.route(/\/ore$/, async (route) => {
+    const body = route.request().postData() ?? "";
+    if (route.request().method() !== "POST" || !body.includes('"tutor",')) return route.fallback();
+    const message = JSON.parse(body).args[1] as string;
+    asked.push(message);
+    if (message === "Alpha question") await new Promise<void>((ok) => (release = ok));
+    await route.fulfill({ contentType: "application/json", body: JSON.stringify({ reply: `Reply to ${message}`, citations: [], general: false, hint: false, exercise: null, card: null, title: message, ai: { vendor: "claude", model: "mock", prompt_version: "tutor@12" } }) }).catch(() => {}); // released after the route is gone
+  });
+  try {
+    await page.keyboard.press("Meta+j");
+    const tutor = page.getByRole("complementary", { name: "Tutor" });
+    const fresh = tutor.getByRole("button", { name: "New chat" });
+    if (await fresh.isEnabled()) await fresh.click();
+    const field = page.getByRole("textbox", { name: "Message the tutor" });
+    const waiting = tutor.locator(".ask-queued");
+    const chats = tutor.getByRole("button", { name: /^Chats/ });
+    await field.fill("Alpha question");
+    await page.keyboard.press("Enter");
+    await tutor.getByRole("button", { name: "Stop the reply" }).waitFor();
+    await field.fill("Alpha follow-up");
+    await page.keyboard.press("Enter");
+    await waiting.filter({ hasText: "Alpha follow-up" }).waitFor();
+    // He leaves for a new chat: the waiting message stays behind, neither in the field nor waiting here.
+    await fresh.click();
+    await until("the new chat is empty", async () => (await tutor.getByText("Alpha question").count()) === 0);
+    if ((await field.inputValue()) !== "") throw new Error(`the waiting message came into the new chat's field: ${await field.inputValue()}`);
+    if (await waiting.count()) throw new Error("the waiting message followed him into the new chat");
+    await field.fill("Beta question");
+    await page.keyboard.press("Enter");
+    await tutor.getByText("Reply to Beta question").waitFor();
+    // Back in its chat, it waits there again.
+    await chats.click();
+    await page.locator(".tutor-chats [cmdk-item]", { hasText: "Alpha question" }).first().click();
+    await waiting.filter({ hasText: "Alpha follow-up" }).waitFor();
+    // He leaves again, and the reply lands while he is away: the message goes into its own chat.
+    await chats.click();
+    await page.locator(".tutor-chats [cmdk-item]", { hasText: "Beta question" }).first().click();
+    await tutor.getByText("Reply to Beta question").waitFor();
+    if (await waiting.count()) throw new Error("the waiting message followed him into another chat");
+    release!();
+    await until("the waiting message is asked once its reply lands", async () => asked.includes("Alpha follow-up"), 6000);
+    await until("it is saved in its own chat, with its reply", async () => {
+      const list = (await ore("chat")) as { id: string; title: string }[];
+      const alpha = list.find((c) => c.title === "Alpha question");
+      if (!alpha) return false;
+      const c = (await ore("chat", alpha.id)) as { turns: { message: string; reply?: string }[] };
+      return c.turns.map((t) => `${t.message}>${t.reply ?? ""}`).join("|") === "Alpha question>Reply to Alpha question|Alpha follow-up>Reply to Alpha follow-up";
+    }, 6000);
+    if ((await field.inputValue()) !== "" || (await tutor.getByText("Alpha follow-up").count())) throw new Error("the waiting message showed in the chat on screen");
+  } finally {
+    release?.();
+    await page.unroute(/\/ore$/);
+  }
+  await page.keyboard.press("Escape");
+});
+
 // F329: a reply that came back empty left "Reading your sources…" up for good, the waiting message stuck
 // under it, and Stop did nothing.
 journey("tutor: a reply that comes back empty says so with Try again and gives the waiting message back", async (page) => {
