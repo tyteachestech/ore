@@ -1,4 +1,4 @@
-// F-new-e2e-real-sync: the mock bridge ran `ore sync` with Tyler's real sync key and Ore Cloud session, so a local
+// F1258: the mock bridge ran `ore sync` with Tyler's real sync key and Ore Cloud session, so a local
 // journey run synced its throwaway library with his real one and deleted his files on the server.
 import { expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";

@@ -1,7 +1,7 @@
 // A test library never syncs with Tyler's real Ore Sync. `ore sync` finds the sync key and Ore Cloud session in
 // ~/Library/Application Support/com.tylerpoelking.ore unless ORE_SYNC_HOME says otherwise, so a mock or a nightly
 // run on his Mac once synced its throwaway library with his real one and deleted his files on the server
-// (F-new-e2e-real-sync). Every run that starts `ore` or the app on a test library takes its env from here.
+// (F1258). Every run that starts `ore` or the app on a test library takes its env from here.
 import { join } from "node:path";
 
 /** The env for `ore` (or the app) on a test library: its own empty sync home inside the library's `.ore/`, and an
