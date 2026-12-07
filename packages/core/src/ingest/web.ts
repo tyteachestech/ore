@@ -113,6 +113,82 @@ const strayMarks = (md: string) =>
 /** Footnotes in a list Defuddle doesn't know (Wait But Why's second, "footnotes2" list): marked the
  *  way it reads them, so they become Markdown footnotes and their markers jump to them. A list is
  *  footnotes when text outside it links to its items and its items link back to those markers. */
+/** Notes kept as plain "[1] …" runs of text, each marked by `<a name="f1n">` and pointed at by a "[1]" in the text
+ *  (Paul Graham's essays, F954): the extractor sees no footnotes, so the marks stayed "[1]" and the notes a run of
+ *  paragraphs. Each mark becomes a footnote reference and the notes a footnote list where the first one stood. */
+function plainNotes(document: Document) {
+  const notes: { a: Element; marks: Element[] }[] = [];
+  for (const a of Array.from(document.querySelectorAll("a[name]"))) {
+    const name = a.getAttribute("name")!;
+    const n = a.textContent?.trim() ?? "";
+    if (!/^\d{1,3}$/.test(n) || !/\[$/.test(a.previousSibling?.textContent ?? "") || !/^\]/.test(a.nextSibling?.textContent ?? "")) continue;
+    const marks = Array.from(document.querySelectorAll(`a[href="#${name}"]`)).filter((m) => m.textContent?.trim() === n);
+    if (marks.length) notes.push({ a, marks });
+  }
+  if (notes.length < 1) return;
+  const list = document.createElement("ol");
+  const box = document.createElement("div");
+  box.className = "footnotes";
+  box.appendChild(list);
+  const home = notes[0]!.a.parentElement!;
+  // A "[" just before a mark and a "]" just after it, in the text or its font tag.
+  const unbracket = (el: Element) => {
+    let at: Element = el;
+    while (at.parentElement && !at.previousSibling && !at.nextSibling) at = at.parentElement;
+    const before = at.previousSibling, after = at.nextSibling;
+    if (before?.nodeType === 3 && after?.nodeType === 3 && /\[\s*$/.test(before.textContent!) && /^\s*\]/.test(after.textContent!)) {
+      before.textContent = before.textContent!.replace(/\[\s*$/, "");
+      after.textContent = after.textContent!.replace(/^\s*\]/, "");
+    }
+    return at;
+  };
+  for (const { a, marks } of notes) {
+    const name = a.getAttribute("name")!;
+    const n = a.textContent!.trim();
+    marks.forEach((m, i) => {
+      const sup = document.createElement("sup");
+      sup.id = `fnref-${name}${i ? `-${i}` : ""}`;
+      const link = document.createElement("a");
+      link.setAttribute("href", `#${name}`);
+      link.textContent = n;
+      sup.appendChild(link);
+      unbracket(m).replaceWith(sup);
+      // A mark sits on its word, as "in.[^1]", not after the line break before it.
+      while (sup.parentElement && sup.parentElement.tagName === "FONT" && sup.parentElement.textContent!.trim() === n) sup.parentElement.replaceWith(sup);
+      const prev = sup.previousSibling;
+      if (prev?.nodeType === 3) prev.textContent = prev.textContent!.replace(/\s+$/, "");
+    });
+    // The note: from after its "]" to the blank line (two breaks) that ends it.
+    const li = document.createElement("li");
+    li.id = name;
+    a.previousSibling!.textContent = a.previousSibling!.textContent!.replace(/\[$/, "");
+    let node = a.nextSibling;
+    a.remove();
+    if (node) node.textContent = node.textContent!.replace(/^\]\s*/, "");
+    while (node) {
+      const next: ChildNode | null = node.nextSibling;
+      if (node.nodeName === "BR") {
+        let after = next;
+        while (after?.nodeType === 3 && !after.textContent!.trim()) after = after.nextSibling;
+        if (after?.nodeName === "BR") break;
+      }
+      li.appendChild(node);
+      node = next;
+    }
+    // A note with a quote in it keeps its words around the quote as paragraphs (the reader keeps only its blocks).
+    if (li.querySelector("blockquote, p, div, ul, ol, pre, table")) {
+      let p: Element | null = null;
+      for (const c of Array.from(li.childNodes)) {
+        if (c.nodeType === 1 && /^(BLOCKQUOTE|P|DIV|UL|OL|PRE|TABLE)$/.test(c.nodeName)) p = null;
+        else if (c.nodeName !== "BR" && (c.nodeType !== 3 || c.textContent!.trim())) (p ??= li.insertBefore(document.createElement("p"), c)).appendChild(c);
+      }
+    }
+    list.appendChild(li);
+  }
+  // At the end of the text the notes were in: a block inside its run of breaks would end that run's paragraphs.
+  home.appendChild(box);
+}
+
 function footnoteLists(document: Document) {
   const inPage = new Map<string, Element[]>();
   for (const a of Array.from(document.querySelectorAll('a[href^="#"]'))) {
@@ -738,6 +814,7 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     videoCards(document as unknown as Document);
     embeddedTweets(document as unknown as Document);
     flatTables(document as unknown as Document);
+    plainNotes(document as unknown as Document);
     footnoteLists(document as unknown as Document);
     crossRefs(document as unknown as Document);
     inlineCustom(document as unknown as Document);

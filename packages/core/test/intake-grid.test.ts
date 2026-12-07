@@ -39,7 +39,7 @@ const NEWSLETTER_PROSE = "a newsletter keeps the linked paragraphs that introduc
 
 const GRID: Record<string, Row> = {
   // Web pages
-  Essay: { title: "essay", author: "gap: Paul Graham's pages name no author the extractor reads", date: "essay", text: "essay", headings: na, images: na, code: na, tables: na, math: na, language: LANG, junk: WEB_JUNK },
+  Essay: { title: "essay", author: "gap: Paul Graham's pages name no author the extractor reads", date: "essay", text: "F954: an essay's plain", headings: na, images: na, code: na, tables: na, math: na, language: LANG, junk: WEB_JUNK },
   "Blog with images and code": { title: "blog with diagrams and code", author: "a blog whose byline is only in its head", date: "blog with diagrams and code", text: "blog with two kinds of footnotes", headings: "blog with diagrams and code", images: "a page's images are saved beside it", code: "blog with diagrams and code", tables: TABLES, math: "inline math becomes", language: LANG, junk: WEB_JUNK },
   "Docs site": { title: "docs with code (MDN)", author: na, date: "docs with code (MDN)", text: "docs with code (Python)", headings: "docs with code (Python)", images: na, code: "docs with code (Python)", tables: "a <table> shown as code stays code", math: na, language: LANG, junk: WEB_JUNK },
   "Page whose share picture is one of its own": { title: "a page's own share picture (og:image) stays in the article", author: "a page's own share picture (og:image) stays in the article", date: "a page's own share picture (og:image) stays in the article", text: "a page's own share picture (og:image) stays in the article", headings: na, images: "a page's own share picture (og:image) stays in the article", code: na, tables: na, math: na, language: na, junk: WEB_JUNK },
