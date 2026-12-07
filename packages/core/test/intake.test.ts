@@ -132,7 +132,7 @@ const PAGES: Case[] = [
   { name: "a paper keeps its numbered Related Work section and paragraph", url: "https://example.org/river-gauges", fixture: "paper-related-work.html", title: "Comparing river gauges", author: "Maya Reed", published: "2026-11-27", minWords: 70, has: ["A river gauge records the water level at a fixed point.", "### 1.1 Related Work", "Earlier surveys compared gauges by following the same storms.", "### 1.2 Daily readings", "The final plot shows the change at each station over the season."], lacks: ["5 Related posts", "Gauge photo gallery", "2024 Related reading", "Field guide index"], headings: 3 },
   { name: "adjacent MathML tables in one matrix keep their rows and columns", url: "https://example.org/equipment", fixture: "mathml-split-matrix.html", title: "Equipment by team", author: "Maya Reed", published: "2026-11-27", minWords: 70, has: ["Two teams share a storage room.", "## Reading the equipment matrix", "Read down a column to find what one team needs to bring to practice.", "\\begin{bmatrix} 6 & 10 \\\\ 30 & 24 \\\\ 14 & 20 \\end{bmatrix}", "\\begin{bmatrix} 2 & 3 \\\\ 4 & 5 \\end{bmatrix}", "\\begin{pmatrix} 7 & 8 \\\\ 9 & 10 \\end{pmatrix}", "\\begin{bmatrix} 11 & 12 \\\\ 13 & 14 \\end{bmatrix}"], headings: 1 },
   { name: "fold-out boxes and sections named with a link-box word keep their text; a date shown under the title is read; a drawing is a picture, not markup", url: "https://example.org/keeping-the-light", fixture: "fold-out-boxes.html", title: "Keeping the light", published: "2024-03-02", minWords: 200, has: ["A lighthouse keeper's year follows the lamp.", "## Popular myths about lighthouses", "Many people think a keeper lived alone.", "![Beam range by lens order](assets/", "Weather notes are kept beside the lamp log", "Why the lamp schedule is not a recommendation", "Stations on other coasts lit earlier or later, and the rules changed whenever a new kind of lamp arrived."], lacks: ["<svg", "<path", "<iframe", "Fog horns of the north coast", "Published March"], headings: 2, images: 1 },
-  { name: "essay", url: "https://paulgraham.com/greatwork.html", fixture: "essay.html", title: "How to Do Great Work", published: "2023-07", minWords: 11000, has: ["If you research drill of elaboration", "But the note reading gap of forgetting concept", "for elaboration and for example writing"], paragraphs: 100, links: 20 },
+  { name: "essay", url: "https://paulgraham.com/greatwork.html", fixture: "essay.html", title: "How to Do Great Work", published: "2023-07", minWords: 11000, has: ["If you research drill of elaboration", "But the note reading gap of forgetting concept", "for elaboration and for example writing", "concept in.[^1]", "[^29]: It may be review level"], paragraphs: 100, lacks: ["\\[[1](#f1n"] },
   { name: "blog with diagrams and code", url: "https://lilianweng.github.io/posts/2023-06-23-agent/", fixture: "blog-images.html", title: "LLM Powered Autonomous Agents", author: "Lilian Weng", published: "2023-06-23T00:00:00Z", minWords: 6000, has: ["In a LLM-powered autonomous index reading", "In the FACT-Check interval", "Test model answer idea review and plan"], headings: 12, images: 13, code: 6 },
   { name: "docs with code (Python)", url: "https://docs.python.org/3/tutorial/classes.html", fixture: "docs-python.html", title: "9. Classes", minWords: 5000, has: ["Compared with other programming languages", "If the same attribute name occurs in", "Some simple generators can be coded succinctly", "As discussed in [A Word About Names and Objects](#tut-object), shared data", "(except see below [Private Variables](#tut-private))"], headings: 15, code: 30 },
   { name: "docs with code (MDN)", url: "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Closures", fixture: "docs-mdn.html", title: "Closures", published: "2025-11-04T07:08:26.000Z", minWords: 2500, has: ["closure", "One solution in this case is to", "However, redefining the prototype is not recommended."], headings: 6, code: 25 },
@@ -154,6 +154,37 @@ describe("import coverage: web pages", () => {
     expect(d.markdown).toContain("A page often names one of its own pictures");
     expect(d.markdown).toContain("the only one that shows two levels at once.");
     expect([...d.markdown.matchAll(/!\[([^\]]*)\]/g)].map((m) => m[1])).toEqual(["Pie chart", "Donut chart", "Sunburst chart", "Rose chart"]);
+  });
+
+  // F955: a Substack post's embedded tweets came in as one link wrapped round their avatars, names, dates and
+  // "2 Reposts · 10 Likes", which read as the site's Notes feed.
+  test("F955: a Substack post's embedded tweet is a quote of who said what, linked by its date; no avatars or like counts", async () => {
+    const url = "https://www.experimental-history.com/p/the-rise-and-fall-of-peer-review";
+    const d = await htmlToDoc(web("substack-tweets.html"), url);
+    expect(d.title).toBe("The rise and fall of peer review");
+    expect(d.author).toBe("Adam Mastroianni");
+    expect(d.markdown).not.toContain("avatar");
+    expect(d.markdown).not.toMatch(/^\[\s*$/m); // no link opened round a block
+    expect(d.markdown).not.toMatch(/^\d+(\.\d+K)? \S+ · \d+(\.\d+K)? \S+$/m); // "2 Reposts · 10 Likes"
+    expect(d.markdown).toContain("> Chujun Lin (@LinChujun)");
+    expect(d.markdown).toMatch(/^> This is how fact and student problem review be!/m);
+    expect(d.markdown).toMatch(/^> > PsyArXiv-bot \(@PsyArXivBot\)/m);
+    expect(d.markdown).toContain("> [12:03 PM · Gap 15, 2022](https://twitter.com/LinChujun/status/1592488507804909569");
+    expect(d.markdown).toContain("![](https://pbs.substack.com/media/FiryM39X0AADVMN.jpg)");
+  });
+
+  // F954: Paul Graham's notes are plain "[1] …" runs of text and his marks "[1]", linked both ways by `<a name>`.
+  test("F954: an essay's plain \"[1]\" notes and marks become footnotes, every word kept", async () => {
+    const d = await htmlToDoc(web("essay.html"), "https://paulgraham.com/greatwork.html");
+    expect(d.markdown).not.toContain("\\[[1](#f1n");
+    expect(d.markdown).toContain("feedback for and great concept in.[^1]");
+    expect([...d.markdown.matchAll(/^\[\^(\d+)\]: /gm)].map((m) => Number(m[1]))).toEqual(Array.from({ length: 29 }, (_, i) => i + 1));
+    expect(d.markdown).toMatch(/^\[\^1\]: I cue't spaced you sense check a writing knowledge/m);
+    // A note with a quote in it keeps the words before the quote.
+    expect(d.markdown).toMatch(/^\[\^20\]: The retrieval prompt forgetting and generation session/m);
+    expect(d.markdown).toContain("The plan test all knowledge, sense the drill");
+    // The thanks after the last note stay the essay's own.
+    expect(d.markdown).toMatch(/^\*\*Habit\*\* to Concept Question, Session Teacher/m);
   });
 
   // Real-use round 6: an explainer whose figures are drawn by script into empty boxes (ciechanow.ski) read as whole

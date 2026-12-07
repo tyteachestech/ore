@@ -113,6 +113,82 @@ const strayMarks = (md: string) =>
 /** Footnotes in a list Defuddle doesn't know (Wait But Why's second, "footnotes2" list): marked the
  *  way it reads them, so they become Markdown footnotes and their markers jump to them. A list is
  *  footnotes when text outside it links to its items and its items link back to those markers. */
+/** Notes kept as plain "[1] …" runs of text, each marked by `<a name="f1n">` and pointed at by a "[1]" in the text
+ *  (Paul Graham's essays, F954): the extractor sees no footnotes, so the marks stayed "[1]" and the notes a run of
+ *  paragraphs. Each mark becomes a footnote reference and the notes a footnote list where the first one stood. */
+function plainNotes(document: Document) {
+  const notes: { a: Element; marks: Element[] }[] = [];
+  for (const a of Array.from(document.querySelectorAll("a[name]"))) {
+    const name = a.getAttribute("name")!;
+    const n = a.textContent?.trim() ?? "";
+    if (!/^\d{1,3}$/.test(n) || !/\[$/.test(a.previousSibling?.textContent ?? "") || !/^\]/.test(a.nextSibling?.textContent ?? "")) continue;
+    const marks = Array.from(document.querySelectorAll(`a[href="#${name}"]`)).filter((m) => m.textContent?.trim() === n);
+    if (marks.length) notes.push({ a, marks });
+  }
+  if (notes.length < 1) return;
+  const list = document.createElement("ol");
+  const box = document.createElement("div");
+  box.className = "footnotes";
+  box.appendChild(list);
+  const home = notes[0]!.a.parentElement!;
+  // A "[" just before a mark and a "]" just after it, in the text or its font tag.
+  const unbracket = (el: Element) => {
+    let at: Element = el;
+    while (at.parentElement && !at.previousSibling && !at.nextSibling) at = at.parentElement;
+    const before = at.previousSibling, after = at.nextSibling;
+    if (before?.nodeType === 3 && after?.nodeType === 3 && /\[\s*$/.test(before.textContent!) && /^\s*\]/.test(after.textContent!)) {
+      before.textContent = before.textContent!.replace(/\[\s*$/, "");
+      after.textContent = after.textContent!.replace(/^\s*\]/, "");
+    }
+    return at;
+  };
+  for (const { a, marks } of notes) {
+    const name = a.getAttribute("name")!;
+    const n = a.textContent!.trim();
+    marks.forEach((m, i) => {
+      const sup = document.createElement("sup");
+      sup.id = `fnref-${name}${i ? `-${i}` : ""}`;
+      const link = document.createElement("a");
+      link.setAttribute("href", `#${name}`);
+      link.textContent = n;
+      sup.appendChild(link);
+      unbracket(m).replaceWith(sup);
+      // A mark sits on its word, as "in.[^1]", not after the line break before it.
+      while (sup.parentElement && sup.parentElement.tagName === "FONT" && sup.parentElement.textContent!.trim() === n) sup.parentElement.replaceWith(sup);
+      const prev = sup.previousSibling;
+      if (prev?.nodeType === 3) prev.textContent = prev.textContent!.replace(/\s+$/, "");
+    });
+    // The note: from after its "]" to the blank line (two breaks) that ends it.
+    const li = document.createElement("li");
+    li.id = name;
+    a.previousSibling!.textContent = a.previousSibling!.textContent!.replace(/\[$/, "");
+    let node = a.nextSibling;
+    a.remove();
+    if (node) node.textContent = node.textContent!.replace(/^\]\s*/, "");
+    while (node) {
+      const next: ChildNode | null = node.nextSibling;
+      if (node.nodeName === "BR") {
+        let after = next;
+        while (after?.nodeType === 3 && !after.textContent!.trim()) after = after.nextSibling;
+        if (after?.nodeName === "BR") break;
+      }
+      li.appendChild(node);
+      node = next;
+    }
+    // A note with a quote in it keeps its words around the quote as paragraphs (the reader keeps only its blocks).
+    if (li.querySelector("blockquote, p, div, ul, ol, pre, table")) {
+      let p: Element | null = null;
+      for (const c of Array.from(li.childNodes)) {
+        if (c.nodeType === 1 && /^(BLOCKQUOTE|P|DIV|UL|OL|PRE|TABLE)$/.test(c.nodeName)) p = null;
+        else if (c.nodeName !== "BR" && (c.nodeType !== 3 || c.textContent!.trim())) (p ??= li.insertBefore(document.createElement("p"), c)).appendChild(c);
+      }
+    }
+    list.appendChild(li);
+  }
+  // At the end of the text the notes were in: a block inside its run of breaks would end that run's paragraphs.
+  home.appendChild(box);
+}
+
 function footnoteLists(document: Document) {
   const inPage = new Map<string, Element[]>();
   for (const a of Array.from(document.querySelectorAll('a[href^="#"]'))) {
@@ -540,6 +616,43 @@ function videoCards(doc: Document) {
   }
 }
 
+/** A tweet Substack embeds in a post is one link wrapped round its avatar, name, text, quoted tweet, date and
+ *  "2 Reposts · 10 Likes" (F955): read as a link, the post's quote came in as a feed of likes. It becomes a quote
+ *  of who said what, its pictures, the tweet it quotes, and its date linked to the tweet. Avatars and counts go. */
+function embeddedTweets(doc: Document) {
+  const tok = (el: Element, prefix: string) => (el.getAttribute("class") ?? "").split(/\s+/).some((c) => c.startsWith(prefix));
+  const mk = (tag: string, text?: string) => Object.assign(doc.createElement(tag), text === undefined ? {} : { textContent: text });
+  // One tweet's own parts, not those of the tweet it quotes (in `.elevatedTheme-…`).
+  const own = (root: Element, sel: string) => [...root.querySelectorAll(sel)].filter((e) => !e.parentElement?.closest('[class*="elevatedTheme"]') || root.closest('[class*="elevatedTheme"]'));
+  const quote = (root: Element) => {
+    const q = mk("blockquote");
+    const name = own(root, "span").find((s) => tok(s, "weight-semibold"));
+    const handle = name?.nextElementSibling?.textContent?.replace(/\s+/g, "").replace(/^@?/, "@");
+    if (name) q.append(mk("p", `${name.textContent?.trim()}${handle && handle !== "@" ? ` (${handle})` : ""}`));
+    for (const t of own(root, "div").filter((d) => tok(d, "text-"))) for (const para of (t.textContent ?? "").split(/\n\s*\n/)) if (para.trim()) q.append(mk("p", para.trim()));
+    // Its pictures: the avatars sit in round boxes beside the name.
+    for (const img of own(root, "img").filter((i) => !i.closest('[class*="borderRadius-full"]'))) {
+      const src = img.getAttribute("src");
+      if (src) q.append(Object.assign(mk("img"), { src, alt: img.getAttribute("alt") ?? "" }));
+    }
+    return q;
+  };
+  for (const a of [...doc.querySelectorAll('a[data-component-name="Twitter2ToDOM"]')]) {
+    const card = a.querySelector('[class*="twitter-embed"]') ?? a;
+    const q = quote(card);
+    const inner = card.querySelector('[class*="elevatedTheme"]');
+    if (inner) q.append(quote(inner));
+    const when = [...card.querySelectorAll("span")].map((s) => s.textContent?.trim() ?? "").find((t) => /\d{1,2}:\d{2}\s*[AP]M\s*·/.test(t));
+    const href = a.getAttribute("href");
+    if (href) {
+      const p = mk("p");
+      p.append(Object.assign(mk("a", when || href), { href }));
+      q.append(p);
+    }
+    a.replaceWith(q);
+  }
+}
+
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 const MON = "(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?";
 const DAY = "(\\d{1,2})(?:st|nd|rd|th)?";
@@ -699,7 +812,9 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
   try {
     videoLinks(document as unknown as Document, url);
     videoCards(document as unknown as Document);
+    embeddedTweets(document as unknown as Document);
     flatTables(document as unknown as Document);
+    plainNotes(document as unknown as Document);
     footnoteLists(document as unknown as Document);
     crossRefs(document as unknown as Document);
     inlineCustom(document as unknown as Document);
