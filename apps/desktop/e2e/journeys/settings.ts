@@ -484,9 +484,13 @@ journey("Settings: a Model menu opened before the models have come keeps the key
     await menu.waitFor();
     const before = await menu.getByRole("menuitemradio").count();
     await until("the saved pick has the keys", () => page.evaluate(() => document.activeElement?.getAttribute("role") === "menuitemradio"));
+    await page.evaluate(() => void ((window as unknown as { __row?: Element | null }).__row = document.activeElement));
     await page.evaluate(() => (((window as unknown as W).__ORE_SLOW = {}), (window as unknown as W).__ORE_RELEASE?.("models")));
     await until("the models arrive under the open menu", async () => (await menu.getByRole("menuitemradio").count()) > before, 6000);
     await page.waitForTimeout(200);
+    // F1236: the row he is on stays the same row as its description comes; drawn again, its focus could fall to the
+    // page before anything put it back (CI, the F1002 journey, twice on master).
+    if (!(await page.evaluate(() => !!(window as unknown as { __row?: Element | null }).__row?.isConnected))) throw new Error("the row he was on was drawn again when the models arrived");
     const on = await page.evaluate(() => document.activeElement?.getAttribute("role") ?? document.activeElement?.tagName);
     if (on !== "menuitemradio") throw new Error(`once the models arrived the keys were on ${on}, not on a row of the menu`);
     await page.keyboard.press("Escape");
