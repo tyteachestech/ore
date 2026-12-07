@@ -63,6 +63,23 @@ export interface State {
 export const MAX_FILE = 100 * 1024 * 1024;
 export const TOO_BIG = "A file over 100 MB is too big for Ore Sync, so it stays on this device.";
 
+/** A picture's own bytes, unwrapped from the data URL (as many times over as it was) that an iPhone once synced in
+ *  their place: its folder reads a picture as one (F-new-sync-picture-text). Any other file is left as it is. */
+export function pictureBytes(path: string, bytes: Uint8Array): Uint8Array {
+  let b = bytes;
+  while (PICTURE.test(path)) {
+    const head = /^data:image\/[\w.+-]+;base64,/.exec(new TextDecoder().decode(b.subarray(0, 64)));
+    if (!head) break;
+    try {
+      b = Uint8Array.from(atob(new TextDecoder().decode(b.subarray(head[0].length))), (c) => c.charCodeAt(0));
+    } catch {
+      break;
+    }
+  }
+  return b;
+}
+const PICTURE = /\.(jpe?g|png|gif|webp|avif)$/i;
+
 export const emptyState = (): State => ({ seq: 0, files: {} });
 
 /** What stays on each device and never syncs (D78.6): the index, the device's own settings and logs, git. */
@@ -140,8 +157,11 @@ async function take(d: Device, entry: Entry, result: Result): Promise<boolean> {
       })
     : null;
   const path = theirs?.path ?? was?.path;
-  const theirHash = theirs ? await hashOf(theirs.bytes) : null;
-  const keep = (p: string) => (d.state.files[entry.id] = { path: p, version: entry.version, blob: entry.blob, hash: theirHash });
+  // A picture that came as text is written as its bytes; kept as the server's, so the push after sends it healed.
+  const bytes = theirs && path ? pictureBytes(path, theirs.bytes) : null;
+  const theirHash = bytes ? await hashOf(bytes) : null;
+  const sent = theirs && bytes !== theirs.bytes ? await hashOf(theirs.bytes) : theirHash;
+  const keep = (p: string) => (d.state.files[entry.id] = { path: p, version: entry.version, blob: entry.blob, hash: sent });
   // A delete of a file this device never had: kept, so its next version here is made from this one.
   if (!path) return (keep(""), true);
   const local = await d.files.read(path).catch((e) => {
@@ -157,10 +177,10 @@ async function take(d: Device, entry: Entry, result: Result): Promise<boolean> {
     // Changed here too: merge from the version both started from, which the server still keeps.
     // One the server no longer keeps (a device offline past its 30 days) merges as having none.
     const base = was?.blob ? await d.remote.blob(was.blob).then((b) => open(d.keys, entry.id, b).then((f) => f.bytes), () => null) : null;
-    const merged = merge(path, base, local, theirs?.bytes ?? null);
+    const merged = merge(path, base, local, bytes);
     if (!(await put(d, path, merged.bytes, local, result))) return false;
     if (merged.conflict) result.conflicts.push(path);
-  } else if (localHash !== theirHash && !(await put(d, path, theirs?.bytes ?? null, local, result))) return false;
+  } else if (localHash !== theirHash && !(await put(d, path, bytes, local, result))) return false;
   keep(path);
   return true;
 }
@@ -198,6 +218,12 @@ async function push(d: Device, result: Result): Promise<boolean> {
     } catch (e) {
       if (!(e instanceof Away)) throw e;
       continue;
+    }
+    // A picture here as text (one an iPhone sent so): healed in place, then sent as its bytes.
+    const clean = bytes && path ? pictureBytes(path, bytes) : bytes;
+    if (clean !== bytes) {
+      if (!(await put(d, path!, clean, bytes, result))) continue;
+      bytes = clean;
     }
     const hash = bytes ? await hashOf(bytes) : null;
     const was = d.state.files[id];
