@@ -476,13 +476,18 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
   const listRef = useRef<HTMLDivElement>(null);
   const { setStatus, remove } = useQuestionEdits(setQs, notify);
   useEffect(() => void (ask && setAsking(true)), [ask]);
-  /** A question put back by ⌘Z: once drawn, it takes focus if focus fell to the page meanwhile. */
-  const refocus = useRef<string | null>(null);
+  /** A question put back by ⌘Z: once drawn, it takes focus if focus fell to the page meanwhile. It stays owed for a
+   *  moment, not one draw: the list read again after the undo draws the row anew, so focus put on the first row fell
+   *  to the page with it (F355, CI on #731). He moving focus elsewhere ends it. */
+  const refocus = useRef<{ id: string; until: number } | null>(null);
   useEffect(() => {
-    const id = refocus.current;
-    refocus.current = null;
-    const el = id && listRef.current?.querySelector<HTMLButtonElement>(`[data-q="${id}"]`);
-    if (el && (document.activeElement === document.body || !document.activeElement)) focusQuietly(el);
+    const r = refocus.current;
+    if (!r) return;
+    const a = document.activeElement;
+    const lost = !a || a === document.body;
+    if (performance.now() > r.until || (!lost && !a.closest(`[data-q="${r.id}"], .qp-empty`))) return void (refocus.current = null);
+    const el = listRef.current?.querySelector<HTMLButtonElement>(`[data-q="${r.id}"]`);
+    if (el && lost) focusQuietly(el);
   }, [qs]);
 
   useEffect(() => {
@@ -506,7 +511,7 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
         // Taken back: the question is put back as it was, and focus that fell to the page as it came (the empty
         // list's Ask one goes when the list fills) lands on it (F355).
         setQs((l) => l && l.map((x) => (x.id === q.id ? { ...x, here: q.here, matches: q.matches } : x)));
-        refocus.current = q.id;
+        refocus.current = { id: q.id, until: performance.now() + 3000 };
       },
       write: (on) => ore("match", item, q.id, ...(on ? ["--drop"] : [])),
       settled: reload,
