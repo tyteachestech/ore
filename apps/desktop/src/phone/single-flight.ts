@@ -1,0 +1,23 @@
+// One run at a time, with a limit: a call while one runs joins it, but a run older than `stale` is let go and the
+// next call starts a fresh one. On the iPhone a call to the shell can be lost while iOS suspends the app, and its
+// promise then never settles: without the limit every later sync waited on it for good (F-new-sync-stuck-run).
+
+export function singleFlight<T>(start: () => Promise<T>, stale: number, now: () => number = Date.now): () => Promise<T> {
+  let running: { p: Promise<T>; at: number } | null = null;
+  return () => {
+    if (running && now() - running.at < stale) return running.p;
+    const mine = { p: start(), at: now() };
+    running = mine;
+    void mine.p.then(
+      () => running === mine && (running = null),
+      () => running === mine && (running = null),
+    );
+    return mine.p;
+  };
+}
+
+/** `p`, or a failure in `words` once `ms` have passed without an answer. */
+export function withTimeout<T>(p: Promise<T>, ms: number, words: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return Promise.race([p, new Promise<never>((_, no) => (timer = setTimeout(() => no(new Error(words)), ms)))]).finally(() => clearTimeout(timer));
+}
