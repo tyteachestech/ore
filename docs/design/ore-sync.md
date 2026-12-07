@@ -22,7 +22,7 @@ It can't fix two things:
 - The same note edited on both devices while both are offline still needs a choice (see Conflicts).
 - The iPhone runs Ore Sync only while Ore is open, or for the few seconds iOS gives an app that a push wakes.
 
-iCloud Drive stays the free way to sync (D355). Ore Sync is part of Pro, with billing off while Tyler is the only user.
+iCloud Drive stays a way to sync. Ore Sync is free up to 1 GB of library per person, and part of Pro past that (D405); the server refuses a change that would take a library past 1 GB, in words, and keeps all it already has.
 
 ## How it works
 
@@ -51,10 +51,10 @@ iCloud Drive stays the free way to sync (D355). Ore Sync is part of Pro, with bi
 - The file id is an HMAC of its path under the library key, so the server never sees names. A rename is a delete and an add.
 
 ### Conflicts
-Ore merges on the device, where the words can be read, from three versions: the base both devices started from (kept locally), and the two edits.
-- Edits to different lines of a text file merge on their own, line by line, as git merges.
+Ore merges on the device, where the words can be read, from three versions: the base both devices started from (fetched from the server, which keeps old versions, so a device keeps only each file's version number and fingerprint), and the two edits.
+- Edits to different lines of a text file merge on their own, line by line, as git merges. Lines both added at the same place (two notes appended at the end) both stay.
 - Edits to the same lines: the later edit keeps the file, and the other is kept as a version. A notice says the note was changed on both devices, with Compare to see the other and take it back. Nothing is ever lost.
-- A `.json` or `.yaml` file Ore writes (settings, a source's metadata) merges key by key, and the later write wins a key both changed.
+- A `.json` file Ore writes (a source's metadata) merges key by key, and the later write wins a key both changed. A `.yaml` file merges line by line, as text: its keys sit one to a line.
 - Delete against edit: the edit wins, and the file comes back.
 
 Open: whether Compare is a new screen or the version list (below) is enough. Decide with the first real conflict.
@@ -86,13 +86,13 @@ Inside the $5 Workers plan, for him:
 - **Storage:** SQLite storage of 5 GB and R2's free 10 GB are included; his library is 22 MB.
 - **WebSockets:** billed per 20 messages while hibernated.
 
-A second user adds cents. Revisit the price of Pro if one library passes 10 GB.
+A second user adds cents. At 10,000 people, every free library full (1 GB each) is 10 TB of R2, about $150 a month; old versions are not counted against the 1 GB but do cost, so revisit the 30 days if they grow past the libraries themselves. Revisit the price of Pro if one library passes 10 GB.
 
 ## Order of work
 Each slice is test-first (`/tdd`), and logins, keys and outside input also run `/security-and-hardening`.
 
 1. Server online on Cloudflare (#550), then Sign in with Apple in Settings (#551).
-2. Core protocol, headless: the change log client, the three-way merge, encryption, and a fast-check test of two devices editing, going offline and coming back in orders nobody wrote down (as `review-session.test.ts` does).
+2. Core protocol, headless: the change log client, the three-way merge, encryption, and a fast-check test of two devices editing, going offline and coming back in orders nobody wrote down (as `review-session.test.ts` does). Built: `packages/core/src/sync/` (`crypto.ts`, `merge.ts`, `client.ts`), tested in `packages/core/test/sync.test.ts` with three devices and lost requests.
 3. The library's Durable Object and R2 behind the Worker, tested in Cloudflare's own runtime (workerd, through Miniflare; to confirm it runs under `bun test`, else a small Node step in CI).
 4. The Mac's sync loop and folder watch.
 5. The phone's fs layer on Ore Sync, then the silent push.
