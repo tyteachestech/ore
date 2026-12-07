@@ -1,0 +1,135 @@
+import { fileId, hashOf, open, seal, type Keys } from "./crypto.ts";
+import { merge } from "./merge.ts";
+
+// One device's side of Ore Sync (docs/design/ore-sync.md): pull what the other devices synced, merge it with what
+// changed here, then send what changed here. Plain TypeScript over three seams (the server, the device's files and
+// the state it keeps between runs), so the Mac, the iPhone and the tests run the same code.
+
+/** One file's newest version on the server. `blob` names its sealed bytes; null is a delete. */
+export interface Entry {
+  seq: number;
+  id: string;
+  version: number;
+  blob: string | null;
+  size: number;
+}
+
+export type Put =
+  | { ok: true; entry: Entry }
+  /** Another device wrote first: `current` is the server's newest version, to merge with. */
+  | { ok: false; current: Entry }
+  /** The server won't keep it (the library is over its room): said in words to show. */
+  | { ok: false; refused: string };
+
+/** The library's log on Ore Sync, as a device sees it. */
+export interface Remote {
+  /** The newest entry of each file changed after `since`, oldest first, and the log's head. */
+  changes(since: number): Promise<{ entries: Entry[]; seq: number }>;
+  blob(name: string): Promise<Uint8Array>;
+  /** A new version of a file made from version `base` (0 for a file the device never saw), or its delete. */
+  put(id: string, base: number, sealed: Uint8Array | null, size: number): Promise<Put>;
+}
+
+/** The library's files on this device, by path from the library's root. */
+export interface Files {
+  list(): Promise<string[]>;
+  read(path: string): Promise<Uint8Array | null>;
+  write(path: string, bytes: Uint8Array): Promise<void>;
+  remove(path: string): Promise<void>;
+}
+
+/** What a device keeps between runs, per device (in `.ore/`, which never syncs): the last log entry it took, and
+ *  each file as it last synced. `hash` null is a file that isn't there. */
+export interface State {
+  seq: number;
+  files: Record<string, { path: string; version: number; blob: string | null; hash: string | null }>;
+}
+
+export const emptyState = (): State => ({ seq: 0, files: {} });
+
+/** What stays on each device and never syncs (D78.6): the index, the device's own settings and logs, git. */
+export const synced = (path: string) => !/^(\.index|\.ore|\.git)(\/|$)/.test(path) && !/(^|\/)\.DS_Store$/.test(path);
+
+export interface Result {
+  /** Files both devices changed in the same place: this device's edit is in the file, the other is a version. */
+  conflicts: string[];
+  /** Why some changes weren't sent (the server's words), when they weren't. */
+  refused?: string;
+}
+
+export interface Device {
+  keys: Keys;
+  remote: Remote;
+  files: Files;
+  state: State;
+}
+
+/** Rounds of pull then push before giving up for now; each lost race means another device wrote in between. */
+const ROUNDS = 5;
+
+/** Brings this device and the server into step. `state` is changed in place: save it after, even on a throw. */
+export async function sync(device: Device): Promise<Result> {
+  const result: Result = { conflicts: [] };
+  for (let round = 0; round < ROUNDS; round++) {
+    await pull(device, result);
+    if (!(await push(device, result))) break;
+  }
+  return result;
+}
+
+async function pull(d: Device, result: Result) {
+  const { entries, seq } = await d.remote.changes(d.state.seq);
+  for (const entry of entries) await take(d, entry, result);
+  d.state.seq = Math.max(d.state.seq, seq);
+}
+
+/** One version another device synced, written here, merged with any change made here since. */
+async function take(d: Device, entry: Entry, result: Result) {
+  const was = d.state.files[entry.id];
+  if (was && was.version >= entry.version) return;
+  const theirs = entry.blob ? await open(d.keys, entry.id, await d.remote.blob(entry.blob)) : null;
+  const path = theirs?.path ?? was?.path;
+  const theirHash = theirs ? await hashOf(theirs.bytes) : null;
+  const keep = (p: string) => (d.state.files[entry.id] = { path: p, version: entry.version, blob: entry.blob, hash: theirHash });
+  // A delete of a file this device never had: kept, so its next version here is made from this one.
+  if (!path) return void keep("");
+  const local = await d.files.read(path);
+  const localHash = local ? await hashOf(local) : null;
+  if (localHash !== theirHash && localHash !== (was?.hash ?? null)) {
+    // Changed here too: merge from the version both started from, which the server still keeps.
+    const base = was?.blob ? (await open(d.keys, entry.id, await d.remote.blob(was.blob))).bytes : null;
+    const merged = merge(path, base, local, theirs?.bytes ?? null);
+    if (merged.conflict) result.conflicts.push(path);
+    await put(d, path, merged.bytes);
+  } else if (localHash !== theirHash) await put(d, path, theirs?.bytes ?? null);
+  keep(path);
+}
+
+const put = (d: Device, path: string, bytes: Uint8Array | null) => (bytes ? d.files.write(path, bytes) : d.files.remove(path));
+
+/** Sends every file that changed here since it last synced. False when all went; true when another device won a
+ *  race and its version was merged here, to send again. */
+async function push(d: Device, result: Result): Promise<boolean> {
+  const here = new Map<string, string>();
+  for (const path of (await d.files.list()).filter(synced)) here.set(await fileId(d.keys, path), path);
+  const gone = Object.entries(d.state.files).filter(([id, f]) => f.hash !== null && !here.has(id)).map(([id]) => id);
+  let again = false;
+  for (const id of [...here.keys(), ...gone]) {
+    const path = here.get(id);
+    const bytes = path ? await d.files.read(path) : null;
+    const hash = bytes ? await hashOf(bytes) : null;
+    const was = d.state.files[id];
+    if ((was?.hash ?? null) === hash) continue;
+    const sealed = bytes && path ? await seal(d.keys, id, path, bytes) : null;
+    const res = await d.remote.put(id, was?.version ?? 0, sealed, sealed?.byteLength ?? 0);
+    if (res.ok) d.state.files[id] = { path: path ?? was!.path, version: res.entry.version, blob: res.entry.blob, hash };
+    else if ("current" in res) {
+      await take(d, res.current, result);
+      again = true;
+    } else {
+      result.refused = res.refused;
+      return false;
+    }
+  }
+  return again;
+}
