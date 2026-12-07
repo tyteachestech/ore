@@ -662,11 +662,14 @@ function SkillRow({ s, on, drop, marked, onOpen, menu }: {
         <button className="side-main" aria-pressed={on} {...listeners} onClick={() => onOpen(s.id)}>
           <SkillLabel s={s} marked={marked} />
         </button>
-        <MoreButton className="side-more" label={`Actions for ${s.name}`} actions={menu} hoverOnly />
+        <MoreButton className="side-more" label={`Actions for ${s.name}`} actions={menu} hint={SKILL_MORE_HINT} hoverOnly />
       </div>
     </WithMenu>
   );
 }
+
+/** The sidebar is one Tab stop, so its ⋯ is reached by → from the skill; nothing else says so (F1209). */
+const SKILL_MORE_HINT = <>More actions<kbd>→</kbd></>;
 
 /** An archived skill in the folded Archived group (D173): opens and has its menu like any skill, and
  *  takes a dropped source (which brings it back), but doesn't drag: Bring back puts it in its place. */
@@ -677,7 +680,7 @@ function ArchivedRow({ s, on, drop, marked, onOpen, menu }: { s: Skill; on: bool
         <button className="side-main" aria-pressed={on} onClick={() => onOpen(s.id)}>
           <SkillLabel s={s} marked={marked} />
         </button>
-        <MoreButton className="side-more" label={`Actions for ${s.name}`} actions={menu} hoverOnly />
+        <MoreButton className="side-more" label={`Actions for ${s.name}`} actions={menu} hint={SKILL_MORE_HINT} hoverOnly />
       </div>
     </WithMenu>
   );
