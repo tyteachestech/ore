@@ -1335,10 +1335,12 @@ export async function undoReimport(lib: Library, ref: string, step?: string): Pr
       if (Object.keys(patch).length) reviseAnnotation(now, c, patch);
     }
     // A highlight made on the other version, not on this one, re-anchors here or stays orphaned (kept).
+    // The swap wrote this version's own hash, so the re-anchor is told the text changed: the highlight's offsets
+    // are still the other version's (F853).
     if ([...current.values()].some((a) => !keep.has(a.id) && a.status !== "deleted")) {
       const currentItem = readItemDir(now.dir);
-      const report = reanchorAnnotations(currentItem);
-      if (report.hashChanged) writeAtomic(currentItem.docPath, stringifyFrontmatter({ ...currentItem.meta, text_sha256: sha256(currentItem.body) }, currentItem.body));
+      reanchorAnnotations({ ...currentItem, meta: { ...currentItem.meta, text_sha256: "" } });
+      if (currentItem.meta.text_sha256 !== sha256(currentItem.body)) writeAtomic(currentItem.docPath, stringifyFrontmatter({ ...currentItem.meta, text_sha256: sha256(currentItem.body) }, currentItem.body));
     }
     writeAtomic(afterPath, JSON.stringify({ meta: readItemDir(now.dir).meta, highlights: latestRevs(annotationRevs(now.dir)) }));
     return readItemDir(now.dir);
