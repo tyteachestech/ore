@@ -58,3 +58,7 @@ export type AskReply = Awaited<ReturnType<typeof askAboutCard>>;
 export type SavedExerciseChat = ReturnType<typeof readExerciseChat>;
 /** `ore grade`. */
 export type Grade = Awaited<ReturnType<typeof gradeAnswer>>;
+/** `ore sync`: one sync with Ore Sync. */
+export type SyncResult = import("@ore/core/sync/client").Result;
+/** `ore sync status`. */
+export type SyncStatus = import("@ore/core/sync/mac").SyncStatus;

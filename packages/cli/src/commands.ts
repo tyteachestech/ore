@@ -4,6 +4,7 @@ import { itemCommands } from "./cmd-items.ts";
 import { studyCommands } from "./cmd-study.ts";
 import { aiCommands } from "./cmd-ai.ts";
 import { feedCommands } from "./cmd-feed.ts";
+import { syncCommands } from "./cmd-sync.ts";
 
 export type { Command, Output } from "./types.ts";
 export { errorLine } from "./util.ts";
@@ -32,4 +33,5 @@ export const commands: Record<string, Command> = {
   ...studyCommands,
   ...aiCommands,
   ...feedCommands,
+  ...syncCommands,
 };

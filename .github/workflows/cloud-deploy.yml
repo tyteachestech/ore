@@ -44,7 +44,11 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           WRANGLER_SEND_METRICS: "false"
-        run: ./node_modules/.bin/wrangler deploy
+        # Ore Sync's bucket (wrangler.jsonc `r2_buckets`): deploy refuses a binding to one that isn't there, so it is made
+        # the first time. Fails with Cloudflare's words if R2 isn't turned on for the account yet (dashboard › R2).
+        run: |
+          ./node_modules/.bin/wrangler r2 bucket info ore-sync >/dev/null 2>&1 || ./node_modules/.bin/wrangler r2 bucket create ore-sync
+          ./node_modules/.bin/wrangler deploy
       # Up from outside, over HTTPS, at the address the app uses (routes in wrangler.jsonc). A new custom domain's
       # certificate can take a few minutes the first time, hence the long wait.
       - if: steps.ready.outputs.go == 'true'

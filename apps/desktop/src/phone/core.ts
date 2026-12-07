@@ -10,6 +10,7 @@ import * as Mdast from "mdast-util-from-markdown";
 import wasmUrl from "sql.js/dist/sql-wasm.wasm?url";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { setLibraryRoot } from "./tauri-core";
+import { syncKey, syncNow } from "./sync";
 import { existsSync, fresh, load, mkdirSync, mount, mountDisk, readdirSync, readFileSync, rescan, rmSync, saved, writeFileSync } from "./fs";
 import { ready } from "./sqlite";
 import { iterableStreams } from "./streams";
@@ -128,11 +129,14 @@ let booted: Promise<typeof import("ore-commands")> | null = null;
 function boot() {
   booted ??= (async () => {
     if (isTauri()) {
-      const root = await invoke<string | null>("library_dir");
-      if (!root) throw new Error("Turn on iCloud Drive for Ore: Settings › your name › iCloud › Drive.");
+      // Ore Sync on: the app's own folder, kept in step by Ore Sync (sync.ts); off: Ore's iCloud Drive folder.
+      const syncing = !!(await syncKey());
+      const root = await invoke<string | null>(syncing ? "sync_dir" : "library_dir");
+      if (!root) throw new Error(syncing ? "Ore couldn’t make its folder on this iPhone. Restart Ore, or turn Ore Sync off in Settings › Ore Cloud." : "Turn on iCloud Drive for Ore: Settings › your name › iCloud › Drive.");
       libraryDir = root;
       await shared();
       await mountDisk(ROOT, root, invoke);
+      if (syncing) keepSyncing();
       // A source's own files (its images) load from the folder itself: /lib/... is the folder on disk.
       setLibraryRoot(ROOT, root);
       // Podcasts and audio are heard here when this iPhone can (D227): the shell runs Apple's on-device speech.
@@ -214,16 +218,25 @@ export async function fill(landed: () => void): Promise<void> {
   }
 }
 
-/** Reads in what changed on the Mac (through iCloud) since; true if anything did. */
+/** Reads in what changed on the Mac (through Ore Sync, or iCloud) since; true if anything did. */
 export const pull = () =>
   booted
     ? booted
         .then(async () => {
           const came = await shared();
-          return (await exclusive(rescan)) || came > 0;
+          const synced = await syncNow(ROOT, exclusive);
+          return (await exclusive(rescan)) || came > 0 || !!synced?.changed;
         })
         .catch(() => false)
     : Promise.resolve(false);
+
+/** With Ore Sync on: once at launch (the screens read again when something came), and as the app leaves, so what he
+ *  did here reaches the Mac. While it shows, PhoneApp's look every 30 s (`pull`) syncs too. */
+function keepSyncing() {
+  const run = () => void syncNow(ROOT, exclusive).then((r) => r?.changed && dispatchEvent(new Event(FOLDER_CHANGED)));
+  addEventListener("visibilitychange", () => document.hidden && run());
+  setTimeout(run, 0);
+}
 
 /** A file the share sheet saved to the inbox is listed, not loaded (fs.ts): this phone's own come in as bytes
  *  before an import reads them. Another device's is left for that device, or the Mac. */

@@ -785,11 +785,14 @@ export function PhoneApp() {
     const seen = () => (document.hidden ? void planReminders() : check());
     const every = setInterval(back, 30_000);
     const failed = (e: Event) => notify(`Couldn’t save to iCloud: ${(e as CustomEvent<string>).detail}`, "error");
+    // Ore Sync's news (phone/sync.ts): a conflict, a refusal, a sync that failed.
+    const synced = (e: Event) => notify((e as CustomEvent<{ text: string; kind: "info" | "error" }>).detail.text, (e as CustomEvent<{ text: string; kind: "info" | "error" }>).detail.kind);
     addEventListener("visibilitychange", seen);
     addEventListener("ore:save-failed", failed);
+    addEventListener("ore:sync-said", synced);
     // A command read the Mac's changes in before it ran (phone/core.ts `freshen`): the screens show them now.
     addEventListener("ore:folder-changed", back);
-    return () => (clearInterval(every), removeEventListener("visibilitychange", seen), removeEventListener("ore:save-failed", failed), removeEventListener("ore:folder-changed", back));
+    return () => (clearInterval(every), removeEventListener("visibilitychange", seen), removeEventListener("ore:save-failed", failed), removeEventListener("ore:sync-said", synced), removeEventListener("ore:folder-changed", back));
   }, [refresh, notify, bringIn]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The on-screen keyboard covers fixed screens (Review) instead of shrinking them: lift them by its

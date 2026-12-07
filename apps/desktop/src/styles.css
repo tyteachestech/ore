@@ -3160,6 +3160,8 @@ button.home-plan:hover { color: var(--text); }
 .apple-btn:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--focus); }
 .apple-btn:disabled { opacity: 0.5; }
 .cloud-error { margin: 0; padding: 0 16px 12px; font-size: 12px; line-height: 1.4; }
+.sync-code { font-family: var(--mono); font-size: 12px; user-select: text; -webkit-user-select: text; letter-spacing: 0.02em; }
+input.sync-code { min-width: 0; flex: 1; }
 .cloud-wait { color: var(--muted); }
 .settings-btn.danger:not(:disabled) { color: var(--error); }
 .settings-select { display: inline-flex; align-items: center; gap: 8px; min-width: 104px; justify-content: space-between; font-variant-numeric: tabular-nums; }

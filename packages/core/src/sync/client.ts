@@ -31,13 +31,24 @@ export interface Remote {
   put(id: string, base: number, sealed: Uint8Array | null, size: number): Promise<Put>;
 }
 
-/** The library's files on this device, by path from the library's root. */
+/** The library's files on this device, by path from the library's root. A write or remove passes the file as sync
+ *  last read it (`before`, null when it wasn't there): a device whose own writes can land meanwhile (the Mac's app,
+ *  an agent) refuses with `Changed` when the file no longer is that, and the next sync merges the newer edit. */
 export interface Files {
   list(): Promise<string[]>;
   read(path: string): Promise<Uint8Array | null>;
-  write(path: string, bytes: Uint8Array): Promise<void>;
-  remove(path: string): Promise<void>;
+  write(path: string, bytes: Uint8Array, before: Uint8Array | null): Promise<void>;
+  remove(path: string, before: Uint8Array | null): Promise<void>;
 }
+
+/** A file changed on this device while sync was writing it: left as it is, for the next sync. */
+export class Changed extends Error {}
+
+/** A file that is here but can't be read now (iCloud took it off the disk to save room, the iPhone couldn't load
+ *  it): listed, so it is never sent as a delete, and left as it is until it can be read. */
+export class Away extends Error {}
+
+export const WRONG_KEY = "This device's recovery code doesn't open your synced library. Turn Ore Sync off here, then join with the code from your other device.";
 
 /** What a device keeps between runs, per device (in `.ore/`, which never syncs): the last log entry it took, and
  *  each file as it last synced. `hash` null is a file that isn't there. */
@@ -64,6 +75,8 @@ export interface Result {
   refused?: string;
   /** Other devices kept writing first, round after round: some changes here wait for the next sync. */
   pending?: boolean;
+  /** Files written or removed here: what the app shows must be read again. */
+  changed: number;
 }
 
 export interface Device {
@@ -78,11 +91,12 @@ const ROUNDS = 5;
 
 /** Brings this device and the server into step. `state` is changed in place: save it after, even on a throw. */
 export async function sync(device: Device): Promise<Result> {
-  const result: Result = { conflicts: [] };
+  const result: Result = { conflicts: [], changed: 0 };
   for (let round = 0; round < ROUNDS; round++) {
     await pull(device, result);
-    result.pending = await push(device, result);
-    if (!result.pending) break;
+    const again = await push(device, result);
+    result.pending = again || result.pending;
+    if (!again) break;
   }
   if (!result.pending) delete result.pending;
   return result;
@@ -100,34 +114,66 @@ async function pull(d: Device, result: Result) {
     return pull(d, result);
   }
   d.state.log = log;
-  for (const entry of entries) await take(d, entry, result);
-  d.state.seq = Math.max(d.state.seq, seq);
+  // An entry not taken (its file changed here meanwhile, or is away) comes again next sync: the log is read again
+  // from just before it, and what was taken after it is skipped then by its version.
+  let upTo = seq;
+  for (const entry of entries) if (!(await take(d, entry, result)) && upTo === seq) upTo = entry.seq - 1;
+  d.state.seq = Math.max(d.state.seq, upTo);
 }
 
-/** One version another device synced, written here, merged with any change made here since. */
-async function take(d: Device, entry: Entry, result: Result) {
+/** One version another device synced, written here, merged with any change made here since. False when it wasn't
+ *  taken, to try again next sync. */
+async function take(d: Device, entry: Entry, result: Result): Promise<boolean> {
   const was = d.state.files[entry.id];
-  if (was && was.version >= entry.version) return;
-  const theirs = entry.blob ? await open(d.keys, entry.id, await d.remote.blob(entry.blob)) : null;
+  if (was && was.version >= entry.version) return true;
+  const sealed = entry.blob ? await d.remote.blob(entry.blob) : null;
+  const theirs = sealed
+    ? await open(d.keys, entry.id, sealed).catch(() => {
+        throw new Error(WRONG_KEY);
+      })
+    : null;
   const path = theirs?.path ?? was?.path;
   const theirHash = theirs ? await hashOf(theirs.bytes) : null;
   const keep = (p: string) => (d.state.files[entry.id] = { path: p, version: entry.version, blob: entry.blob, hash: theirHash });
   // A delete of a file this device never had: kept, so its next version here is made from this one.
-  if (!path) return void keep("");
-  const local = await d.files.read(path);
+  if (!path) return (keep(""), true);
+  const local = await d.files.read(path).catch((e) => {
+    if (e instanceof Away) return undefined;
+    throw e;
+  });
+  if (local === undefined) {
+    result.pending = true;
+    return false;
+  }
   const localHash = local ? await hashOf(local) : null;
   if (localHash !== theirHash && localHash !== (was?.hash ?? null)) {
     // Changed here too: merge from the version both started from, which the server still keeps.
     // One the server no longer keeps (a device offline past its 30 days) merges as having none.
     const base = was?.blob ? await d.remote.blob(was.blob).then((b) => open(d.keys, entry.id, b).then((f) => f.bytes), () => null) : null;
     const merged = merge(path, base, local, theirs?.bytes ?? null);
+    if (!(await put(d, path, merged.bytes, local, result))) return false;
     if (merged.conflict) result.conflicts.push(path);
-    await put(d, path, merged.bytes);
-  } else if (localHash !== theirHash) await put(d, path, theirs?.bytes ?? null);
+  } else if (localHash !== theirHash && !(await put(d, path, theirs?.bytes ?? null, local, result))) return false;
   keep(path);
+  return true;
 }
 
-const put = (d: Device, path: string, bytes: Uint8Array | null) => (bytes ? d.files.write(path, bytes) : d.files.remove(path));
+/** False when the file changed here meanwhile: the version isn't taken, so the next sync merges again. */
+async function put(d: Device, path: string, bytes: Uint8Array | null, before: Uint8Array | null, result: Result): Promise<boolean> {
+  try {
+    if (bytes) await d.files.write(path, bytes, before);
+    else if (before) await d.files.remove(path, before);
+    else return true;
+  } catch (e) {
+    if (e instanceof Changed) {
+      result.pending = true;
+      return false;
+    }
+    throw e;
+  }
+  result.changed++;
+  return true;
+}
 
 /** Sends every file that changed here since it last synced, deletes first, so one the server refuses for room
  *  never holds back the rest. False when all went (or were refused); true when another device won a race and its
@@ -139,7 +185,13 @@ async function push(d: Device, result: Result): Promise<boolean> {
   let again = false;
   for (const id of [...gone, ...here.keys()]) {
     const path = here.get(id);
-    const bytes = path ? await d.files.read(path) : null;
+    let bytes: Uint8Array | null = null;
+    try {
+      bytes = path ? await d.files.read(path) : null;
+    } catch (e) {
+      if (!(e instanceof Away)) throw e;
+      continue;
+    }
     const hash = bytes ? await hashOf(bytes) : null;
     const was = d.state.files[id];
     if ((was?.hash ?? null) === hash) continue;
