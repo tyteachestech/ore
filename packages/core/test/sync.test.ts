@@ -362,6 +362,31 @@ describe("devices in step", () => {
     await expect(sync(other)).rejects.toThrow(/code/);
   });
 
+  test("a long pull says how far it is after each file, with the state already holding what came, so a save then resumes there", async () => {
+    const { remote } = standIn();
+    const [a, b] = await devices(2, remote, [{ "a.md": "1", "b.md": "2", "c.md": "3" }]);
+    await sync(a!.d);
+    const told: [number, number, number][] = [];
+    b!.d.progress = async (done, of) => void told.push([done, of, Object.keys(b!.d.state.files).length]);
+    await sync(b!.d);
+    expect(told).toEqual([
+      [1, 3, 1],
+      [2, 3, 2],
+      [3, 3, 3],
+    ]);
+    // Saved after the second file and closed: the next sync takes only the third.
+    const c = { ...b!.d, state: emptyState(), files: memFiles({ "a.md": "1", "b.md": "2" }).files };
+    told.length = 0;
+    b!.d.progress = undefined;
+    const saved = structuredClone(b!.d.state);
+    delete saved.files[Object.keys(saved.files).find((id) => saved.files[id]!.path === "c.md")!];
+    saved.seq = 2;
+    c.state = saved;
+    c.progress = async (done, of) => void told.push([done, of, 0]);
+    await sync(c);
+    expect(told.map(([d, o]) => [d, o])).toEqual([[1, 1]]);
+  });
+
   test("nothing changed: a sync is one small request", async () => {
     const s = standIn();
     const [mac] = await devices(1, s.remote, [{ "a.md": "a" }]);
