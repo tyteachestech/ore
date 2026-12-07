@@ -629,7 +629,7 @@ journey("Settings: the Ore Cloud account signs in with Apple, says nothing on a 
     // Delete asks first: Esc at the question deletes nothing and leaves Settings open.
     const del = account.getByRole("button", { name: "Delete account" });
     const sure = page.getByRole("menuitem", { name: "Delete my Ore Cloud account" });
-    await account.getByText("Deletes everything Ore Cloud keeps about you. Your library on this Mac stays.").waitFor();
+    await account.getByText("Deletes everything Ore Cloud keeps about you, your synced library too. Your library on this Mac stays.").waitFor();
     await del.click();
     await sure.waitFor();
     await page.keyboard.press("Escape");
