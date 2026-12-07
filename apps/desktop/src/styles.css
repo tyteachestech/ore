@@ -4522,3 +4522,13 @@ div.exercises-none { display: flex; align-items: center; gap: 12px; flex-wrap: w
   .settings-side.searching .settings-results, .settings-side.searching .settings-none { flex: 1 0 100%; }
 }
 .settings-list[hidden] { display: none; }
+/* The iPhone's: iOS Settings' search bar, 44pt to tap. */
+.phone .phone-settings-search { display: flex; align-items: center; gap: 6px; height: 44px; margin: 0 0 20px; padding: 0 4px 0 10px; border-radius: 10px; background: var(--bg-hover); color: var(--faint); }
+.phone .phone-settings-search input { flex: 1; min-width: 0; height: 100%; border: 0; background: none; outline: none; font: 17px var(--font); color: var(--text); -webkit-appearance: none; appearance: none; }
+.phone .phone-settings-search input::-webkit-search-cancel-button { display: none; }
+.phone .phone-settings-search button { display: grid; place-items: center; width: 44px; height: 44px; border: 0; background: none; color: var(--faint); }
+.phone .phone-settings-found { display: flex; flex-direction: column; overflow: hidden; }
+.phone .phone-settings-result { display: flex; flex-direction: column; justify-content: center; min-height: 52px; padding: 8px 14px; border: 0; background: none; text-align: left; font: 16px var(--font); color: var(--text); }
+.phone .phone-settings-result + .phone-settings-result { border-top: 1px solid var(--border); /* edge: divider */ }
+.phone .phone-settings-result small { font-size: 13px; color: var(--faint); }
+.phone .phone-settings-result:active { background: var(--bg-active); }

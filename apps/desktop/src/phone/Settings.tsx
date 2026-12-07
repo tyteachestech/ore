@@ -3,6 +3,8 @@
 // phone twin; reading looks are set in the reader's Aa. Every change saves at once, with Undo.
 import * as Switch from "@radix-ui/react-switch";
 import { useEffect, useRef, useState } from "react";
+import { PHONE_SETTINGS, searchSettings, settingId, type SettingItem } from "../settings-search";
+import { MagnifyingGlass, X } from "../icons";
 import { CloudAccount, goalOptions, Group, newOptions, PlanField, REMINDER_TEXT, Row, Seg, VOICE_TEXT } from "../Settings";
 import { setSounds, setVoice, useSounds, useVoice } from "../sfx";
 import { change, valueChange } from "../change";
@@ -98,9 +100,54 @@ export function PhoneSettings({ reload, onPulled, notify }: { reload: number; on
     void set("reminder", on ? FIRST_TIME : "");
   };
 
+  // A search atop the page, as iOS Settings has: what it finds takes the page's place; a tap goes back to the
+  // page at that row, which glows twice (the Mac's, settings-search.ts).
+  const [query, setQuery] = useState("");
+  const found = searchSettings(query, PHONE_SETTINGS);
+  const page = useRef<HTMLDivElement>(null);
+  const go = (item: SettingItem) => {
+    setQuery("");
+    (document.activeElement as HTMLElement | null)?.blur();
+    const started = performance.now();
+    const find = () => {
+      const row = page.current?.querySelector<HTMLElement>(`[data-setting="${settingId(item.title)}"]`) ?? page.current?.querySelector<HTMLElement>(`[data-setting="${settingId(item.group ?? "")}"]`);
+      // A row shown from the saved settings waits for their read.
+      if (!row) return void (performance.now() - started < 15000 && requestAnimationFrame(find));
+      row.scrollIntoView({ block: "center" });
+      row.classList.remove("settings-found");
+      void row.offsetWidth;
+      row.classList.add("settings-found");
+      row.addEventListener("animationend", () => row.classList.remove("settings-found"), { once: true });
+    };
+    requestAnimationFrame(find);
+  };
+  const searching = !!query.trim();
+
   return (
-    <div className="phone-page phone-settings">
+    <div className="phone-page phone-settings" ref={page}>
       <h1>Settings</h1>
+      <label className="phone-settings-search">
+        <MagnifyingGlass size={15} aria-hidden="true" />
+        <input type="search" value={query} placeholder="Search" aria-label="Search settings" spellCheck={false} autoCorrect="off" autoCapitalize="off" enterKeyHint="search" onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => e.key === "Enter" && found[0] && go(found[0])} />
+        {query && (
+          <button aria-label="Clear search" onClick={() => setQuery("")}>
+            <X size={13} aria-hidden="true" />
+          </button>
+        )}
+      </label>
+      {searching && (found.length ? (
+        <div className="settings-card phone-settings-found" role="list" aria-label="Settings found">
+          {found.map((r) => (
+            <button key={r.title} role="listitem" className="phone-settings-result" onClick={() => go(r)}>
+              <span>{r.title}</span>
+              {r.group && <small>{r.group}</small>}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <p className="settings-none" role="status">No settings found</p>
+      ))}
+      <div hidden={searching}>
       {error && <p className="phone-error">{error}</p>}
       {review && (
         <>
@@ -142,6 +189,7 @@ export function PhoneSettings({ reload, onPulled, notify }: { reload: number; on
         <Sync onPulled={onPulled} />
       </Group>
       <CloudAccount />
+      </div>
     </div>
   );
 }

@@ -45,6 +45,14 @@ export const SETTINGS: readonly SettingItem[] = [
   ...BINDINGS.map((b) => ({ title: b.label, section: "shortcuts" as const, group: b.group, key: b.id, terms: "shortcut keys" })),
 ];
 
+/** The iPhone's Settings (phone/Settings.tsx): one page, so a result names only its group. */
+export const PHONE_SETTINGS: readonly SettingItem[] = [
+  ...SETTINGS.filter((s) => ["Minutes a day", "Weekdays only", "New exercises a day", "When you review", "Sound effects", "Mole’s voice", "Ore Cloud", "Ore Sync"].includes(s.title)),
+  { title: "Reminder", section: "review", group: "Daily plan", terms: "notification alert time remind" },
+  { title: "Take a change back", section: "general", group: "Undo", terms: "undo redo shake swipe" },
+  { title: "Library", section: "general", group: "iCloud", terms: "icloud sync check now up to date mac" },
+];
+
 /** The settings that match, best first; none for an empty search. A title is ranked as ⌘K ranks a name (`nameRank`,
  *  D401: "rem" starts Reminder, "ml" spells nothing here); below every title, a setting found only by its section,
  *  group or words for it (match-sorter's alias tier); shortcuts after settings (T3 Code's `secondary`). */

@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { BINDINGS } from "../src/keys";
-import { searchSettings, SETTINGS, settingId } from "../src/settings-search";
+import { PHONE_SETTINGS, searchSettings, SETTINGS, settingId } from "../src/settings-search";
 
 const titles = (q: string) => searchSettings(q).map((r) => r.title);
 
@@ -50,6 +50,16 @@ describe("Settings search", () => {
     const missing = rows.filter((t) => !indexed.has(t) && !viaGroup.has(t));
     expect(missing).toEqual([]);
     expect(rows.length).toBeGreaterThan(20);
+  });
+
+  test("every Row in the iPhone's Settings can be found there", () => {
+    const src = readFileSync(join(import.meta.dir, "../src/phone/Settings.tsx"), "utf8");
+    const rows = [...src.matchAll(/<Row\s+title="([^"]+)"/g)].map((m) => m[1]!);
+    const indexed = new Set(PHONE_SETTINGS.map((s) => s.title));
+    // Time shows under Reminder only once it is on: found through Reminder.
+    expect(rows.filter((t) => !indexed.has(t) && t !== "Time")).toEqual([]);
+    expect(searchSettings("icloud", PHONE_SETTINGS)[0]?.title).toBe("Library");
+    expect(searchSettings("model", PHONE_SETTINGS)).toEqual([]);
   });
 
   test("anchors are stable slugs", () => {
