@@ -1,0 +1,35 @@
+// The iPhone's sync runs one at a time, and a run that never ends (a call lost while iOS suspended the app) can't hold
+// every later sync behind it (F-new-sync-stuck-run: the first sync stalled at file 106 of 545 for hours).
+import { expect, test } from "bun:test";
+import { singleFlight, withTimeout } from "../src/phone/single-flight";
+
+test("a second call joins the one running; once it ends the next call starts anew", async () => {
+  let starts = 0;
+  let finish!: () => void;
+  const run = singleFlight(() => (starts++, new Promise<void>((ok) => (finish = ok))), 1000);
+  const a = run();
+  const b = run();
+  expect(starts).toBe(1);
+  finish();
+  await Promise.all([a, b]);
+  void run();
+  expect(starts).toBe(2);
+});
+
+test("a run older than its limit is let go: the next call starts a fresh one", async () => {
+  let starts = 0;
+  let now = 0;
+  const run = singleFlight(() => (starts++, new Promise<void>(() => {})), 1000, () => now);
+  void run();
+  now = 500;
+  void run();
+  expect(starts).toBe(1);
+  now = 1500;
+  void run();
+  expect(starts).toBe(2);
+});
+
+test("a call that never answers fails after its time, in words", async () => {
+  await expect(withTimeout(new Promise(() => {}), 20, "Ore Cloud didn’t answer.")).rejects.toThrow("Ore Cloud didn’t answer.");
+  expect(await withTimeout(Promise.resolve(3), 20, "x")).toBe(3);
+});
