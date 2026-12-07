@@ -7,7 +7,42 @@
 # saves drafts) and reopened in the background, unless it is the frontmost app: then he is using it and
 # it is left alone until he quits it himself.
 # Log: ~/Library/Caches/ore/app-install.log
-[ "$(git rev-parse --abbrev-ref HEAD)" = master ] || exit 0
+cache="$HOME/Library/Caches/ore"
+# The installer's lock (F662): a folder, which Ore Nightly (apps/desktop/scripts/nightly.ts) also takes and the
+# phone install waits on, holding `owner`: the installer's pid and its start time, so a pid reused by another
+# process doesn't keep it. A lock whose owner is gone (killed mid-build, a restart) is taken over.
+lock="$cache/app-install.lock"
+started() { ps -o lstart= -p "$1" 2>/dev/null; }
+me=
+# A lock with no owner is one from the hook before F662, Ore Nightly's, or one whose installer died between mkdir and
+# writing its owner (a moment). Any of those may still be building, so it counts as stale only past two hours: a
+# release build takes minutes, and Nightly gives up after waiting 20 for the installer. Reopen if a build takes longer.
+stale() {
+  if [ -f "$1/owner" ]; then
+    owner=$(cat "$1/owner"); pid=${owner%% *}
+    [ -n "$pid" ] && [ "$(started "$pid")" = "${owner#"$pid "}" ] && return 1
+    return 0
+  fi
+  [ -d "$1" ] && [ -n "$(find "$1" -maxdepth 0 -mmin +120)" ]
+}
+take() {
+  if ! mkdir "$lock" 2>/dev/null; then
+    stale "$lock" || return 1
+    # Two passes may find the same dead lock: only the one holding the takeover guard removes it, after looking
+    # again, so neither removes a lock the other has just taken. A guard is held for a moment; an old one is stale.
+    if ! mkdir "$lock.takeover" 2>/dev/null; then
+      [ -n "$(find "$lock.takeover" -maxdepth 0 -mmin +1 2>/dev/null)" ] && rmdir "$lock.takeover" 2>/dev/null
+      return 1
+    fi
+    stale "$lock" && rm -rf "$lock"
+    rmdir "$lock.takeover"
+    mkdir "$lock" 2>/dev/null || return 1
+  fi
+  me="$$ $(started $$)"
+  printf '%s\n' "$me" > "$lock/owner.tmp" && mv "$lock/owner.tmp" "$lock/owner"
+}
+# Only the owner's own lock goes: never one taken over after this installer was judged gone.
+release() { [ "$(cat "$lock/owner" 2>/dev/null)" = "$me" ] && rm -rf "$lock"; }
 id=com.tylerpoelking.ore
 # lsappinfo, not AppleScript: right after the swap AppleScript can fail to find the bundle id (-1728).
 running() { [ -n "$(lsappinfo find bundleid="$id")" ]; }
@@ -24,17 +59,21 @@ relaunch() {
   done
   echo "$(date): Ore did not quit, not relaunched"
 }
-if [ -n "$ORE_HOOK_RANGE" ]; then changed=$(git diff --name-only "$ORE_HOOK_RANGE")
-else changed=$(git diff-tree --no-commit-id --name-only -r HEAD); fi
-[ "$ORE_INSTALL_RETRY" = 1 ] || echo "$changed" | grep -qE '^(apps/desktop|packages)/|^(package\.json|bun\.lock|tsconfig\.json)$' || exit 0
-root=$(git rev-parse --show-toplevel)
-cache="$HOME/Library/Caches/ore"
-mkdir -p "$cache"
-(
-  cd "$root" || exit 1
+hook() {
+  [ "$(git rev-parse --abbrev-ref HEAD)" = master ] || exit 0
+  if [ -n "$ORE_HOOK_RANGE" ]; then changed=$(git diff --name-only "$ORE_HOOK_RANGE")
+  else changed=$(git diff-tree --no-commit-id --name-only -r HEAD); fi
+  [ "$ORE_INSTALL_RETRY" = 1 ] || echo "$changed" | grep -qE '^(apps/desktop|packages)/|^(package\.json|bun\.lock|tsconfig\.json)$' || exit 0
+  mkdir -p "$cache"
+  # The installer runs as its own process, so the pid in its lock is the one doing the build (F662).
+  ORE_INSTALL_RUN=1 /bin/sh "$0" >>"$cache/app-install.log" 2>&1 &
+  exit 0
+}
+install() {
+  cd "$(git rev-parse --show-toplevel)" || exit 1
   # One build at a time; the running build loops until it has installed the latest HEAD.
-  mkdir "$cache/app-install.lock" 2>/dev/null || exit 0
-  trap 'rmdir "$cache/app-install.lock"' EXIT
+  take || exit 0
+  trap 'release' EXIT
   built=
   [ "$ORE_INSTALL_RETRY" = 1 ] && built=$(cat "$cache/app-built" 2>/dev/null)
   while [ "$(git rev-parse HEAD)" != "$built" ]; do
@@ -55,4 +94,5 @@ mkdir -p "$cache"
       break
     fi
   done
-) >>"$cache/app-install.log" 2>&1 &
+}
+if [ "$ORE_INSTALL_RUN" = 1 ]; then install; else hook; fi

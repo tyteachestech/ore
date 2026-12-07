@@ -1,6 +1,6 @@
 // The Codex sweep runner and its Mac load guard (retro 2026-11-15: five testers at once froze Tyler's Mac).
 import { describe, expect, test } from "bun:test";
-import { freePercent, isClaude, isTylers, refusal, testers, toStop, type Proc } from "../scripts/mac-load";
+import { freePercent, isClaude, isTylers, parsePs, refusal, testers, toStop, type Proc } from "../scripts/mac-load";
 import { alone, copyLibrary, fill, next, pickPorts, seedLabel, type Tester } from "../scripts/sweep";
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -32,6 +32,32 @@ describe("mac load", () => {
       proc(21, 1, "/x/codex/codex --search exec --json --output-schema /tmp/b/schema.json -o /tmp/b/out.json -s read-only -C /lib hi"),
     ];
     expect(testers(ps)).toBe(1);
+  });
+
+  // F746: with the app's AI on Codex (ORE_AI=codex), every grade, draft and tutor reply is a `codex exec`; three
+  // testers read as up to eight. Canned from `ps -axww -o pid=,ppid=,pgid=,command=` as the Mac prints it.
+  test("with the app's AI on Codex, only the testers count, not its grades, drafts and tutor replies", () => {
+    const bin = "/opt/homebrew/lib/node_modules/@openai/codex/node_modules/@openai/codex-darwin-arm64/vendor/aarch64-apple-darwin/codex/codex";
+    const tester = (pid: number, name: string) => [
+      `${pid} 900 ${pid} node /opt/homebrew/bin/codex exec -m gpt-6-astra -c model_reasoning_effort=high You are ${name}, a learner.`,
+      `${pid + 1} ${pid} ${pid} ${bin} exec -m gpt-6-astra -c model_reasoning_effort=high You are ${name}, a learner.`,
+    ];
+    const app = (pid: number, ppid: number, args: string) => [
+      `${pid} ${ppid} ${ppid} node /opt/homebrew/bin/codex ${args}`,
+      `${pid + 1} ${pid} ${ppid} ${bin} ${args}`,
+    ];
+    const ps = [
+      "  900     1   900 bun apps/desktop/scripts/sweep.ts real-use",
+      ...tester(1000, "bookworm"), ...tester(2000, "tutor"), ...tester(3000, "feeder"),
+      "  4000  1001  1000 bun packages/cli/src/main.ts serve --port 4471",
+      // A grade, a draft with web search, a tutor turn picked up again with its prompt piped, under the testers' bridges.
+      ...app(4100, 4000, "exec --json --output-schema /var/folders/x/T/ore-codex-a/schema.json -o /var/folders/x/T/ore-codex-a/last-message.json --skip-git-repo-check --ephemeral -s read-only -C /tmp/lib <instructions>"),
+      ...app(4200, 4000, "--search exec --json --output-schema /var/folders/x/T/ore-codex-b/schema.json -o /var/folders/x/T/ore-codex-b/last-message.json --skip-git-repo-check -s read-only -C /tmp/lib hi"),
+      ...app(4300, 2001, "exec --json --output-schema /var/folders/x/T/ore-codex-c/schema.json -o /var/folders/x/T/ore-codex-c/last-message.json --skip-git-repo-check -s read-only -C /tmp/lib resume 0199a -"),
+      "  4400  1001  1000 grep -c codex exec",
+    ].join("\n");
+    expect(parsePs(ps)).toHaveLength(15);
+    expect(testers(parsePs(ps))).toBe(3);
   });
 
   // Tyler 2026-11-26, after three at once held at 25% free (docs/reviews/2026-11-26-simulated-learner-3x/): three.

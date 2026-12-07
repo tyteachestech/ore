@@ -39,7 +39,7 @@ executable("lsappinfo", "exit 0\n"); // No running app: never quit or open anyth
 // Redirect the cache and await the hook's otherwise detached subshell. Its build logic is unchanged.
 const hook = readFileSync(".githooks/post-commit", "utf8")
   .replace('cache="$HOME/Library/Caches/ore"', `cache='${cache}'`)
-  .replace(/2>&1 &\s*$/, "2>&1\n");
+  .replace(/2>&1 &\n/, "2>&1\n");
 const hookPath = join(base, "post-commit");
 writeFileSync(hookPath, hook);
 let head = ["current", "docs-only", "missing-stamp"].includes(mode) ? "new" : "old";

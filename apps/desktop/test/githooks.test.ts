@@ -2,7 +2,7 @@
 // `ore` is built from (packages/, the root package files; D30), reinstall Ore.app.
 // Every worktree shares core.hooksPath, so a commit on a thread's branch must not install that branch.
 import { afterAll, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync, chmodSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync, chmodSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -84,4 +84,46 @@ describe("app reinstall hooks", () => {
     expect(await installs()).toBe("master");
     // A clone, a commit, a pull and two waits of up to 1.6 s each for the hook: more than bun's 5 s on a busy runner (F855).
   }, 20_000);
+});
+
+// F662: an installer killed mid-run left its lock behind, and every later pass skipped until it was removed by hand.
+describe("the installer's lock", () => {
+  const lock = join(tmp, "Library/Caches/ore/app-install.lock");
+  const started = (pid: number) => Bun.spawnSync(["ps", "-o", "lstart=", "-p", String(pid)]).stdout.toString().replace(/\n$/, "");
+  const hold = (owner?: string, minutesAgo = 0) => {
+    rmSync(lock, { recursive: true, force: true });
+    mkdirSync(lock, { recursive: true });
+    if (owner !== undefined) writeFileSync(join(lock, "owner"), owner);
+    const t = new Date(Date.now() - minutesAgo * 60_000);
+    utimesSync(lock, t, t);
+  };
+  afterAll(() => rmSync(lock, { recursive: true, force: true }));
+
+  test("a lock whose owner is gone is taken over, and the install runs", async () => {
+    const dead = Bun.spawnSync(["sh", "-c", "echo $$"]).stdout.toString().trim();
+    hold(`${dead} Mon Jan  1 00:00:00 2024`);
+    commit(repo, "apps/desktop/d.ts");
+    expect(await installs()).toBe("master");
+    expect(existsSync(lock)).toBe(false);
+  });
+
+  test("a live owner keeps its lock: the pid alone is not enough, its start time must match too", async () => {
+    hold(`${process.pid} ${started(process.pid)}`);
+    commit(repo, "apps/desktop/e.ts");
+    expect(await installs()).toBe("");
+    expect(existsSync(join(lock, "owner"))).toBe(true);
+    // The same pid with another start time is a reused pid: its owner is gone.
+    hold(`${process.pid} Mon Jan  1 00:00:00 2024`);
+    commit(repo, "apps/desktop/f.ts");
+    expect(await installs()).toBe("master");
+  });
+
+  test("a lock with no owner (an older hook's, or Ore Nightly's) is kept while young and taken over when old", async () => {
+    hold(undefined, 5);
+    commit(repo, "apps/desktop/g.ts");
+    expect(await installs()).toBe("");
+    hold(undefined, 3 * 60);
+    commit(repo, "apps/desktop/h.ts");
+    expect(await installs()).toBe("master");
+  });
 });
