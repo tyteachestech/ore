@@ -114,6 +114,7 @@ journey("note: a toggle he closed is still closed after a reload, and open again
   };
   const closed = async (t: typeof toggle) => (await t.getAttribute("class"))?.includes("closed") === true;
   try {
+    await page.reload(); // the skill note's new text, read fresh
     await openSource(page, AGENTS);
     await toggle.locator(".toggle-caret").click();
     await until("it closes", () => closed(toggle));
@@ -267,7 +268,6 @@ journey("note equations: /equation opens a TeX field that draws as he types; ↵
   await until("still drawn after a reload", async () => (await pm.locator(".note-math .katex annotation").last().textContent().catch(() => "")) === "\\pi r^2");
 });
 
-// F328: the / menu closed at the space in "/heading 2", and Enter left the words as prose.
 journey("note keys as in Notion: /h1 finds Heading 1, a / closed with Esc opens again, ⌘K links the selected words (Esc goes back to them, a press outside doesn't), ⌘↵ closes a toggle", async (page) => {
   const pm = page.locator(".note-editor .ProseMirror").first();
   const rows = async () => (await page.locator(".note-menu-row").allInnerTexts()).map((r) => r.split("\n")[0]);

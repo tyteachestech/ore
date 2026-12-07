@@ -362,5 +362,12 @@ test("words whose save failed are kept in the page's storage, for when the app i
   flushKept();
   // What a relaunch reads: a new store over the same storage.
   expect(kept<{ text: string }>("ore.notes-unsaved", 30 * 24 * 3600_000).get("full")?.text).toBe("Written while the disk was full.");
+  // Opened again with the disk back: the kept words show and reach the file.
   await act(async () => root.unmount());
+  const again = createRoot(document.createElement("div") as unknown as Element);
+  await act(async () => again.render(React.createElement(Probe)));
+  await act(async () => new Promise((r) => setTimeout(r, 10)));
+  expect(notes.text).toBe("Written while the disk was full.");
+  expect(disk.full).toBe("Written while the disk was full.");
+  await act(async () => again.unmount());
 });

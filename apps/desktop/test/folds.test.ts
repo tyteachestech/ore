@@ -51,6 +51,10 @@ test("of two toggles with one title, the one he closed is the closed one when th
   a.all()[1]!.classList.add("closed");
   await settle();
   a.stop();
+  // What a relaunch reads: the second of its title, by name.
+  const { flushKept } = await import("../src/util");
+  await flushKept();
+  expect(JSON.parse(localStorage.getItem("ore.note-folds")!).find(([k]: [string]) => k === "note:two")[1].v).toEqual(["Example\n1"]);
   expect(open("note:two", ["Example", "Explain spacing"], ["Example", "Rebuild an agent"]).closed()).toBe("Explain spacing:open,Rebuild an agent:closed");
 });
 
