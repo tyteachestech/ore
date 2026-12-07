@@ -20,7 +20,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 base64 = "0.22"
 # The phone's fetch of other sites (a web view can't: CORS and the CSP). MIT/Apache, rustls.
-ureq = { version = "2", features = ["json"] }
+ureq = { version = "3", features = ["json"] }
 
 [target.'cfg(target_os = "ios")'.dependencies]
 objc2 = "0.6"
