@@ -683,6 +683,9 @@ journey("a11y: a row is one control with its actions beside it (axe nested-inter
   const skill = (await focused()).label;
   await page.keyboard.press("ArrowRight");
   await until("→ reaches the skill's ⋯", async () => (await focused()).label === `Actions for ${skill}`);
+  // Nothing else shows the way in, so the ⋯'s own hint names → (F1209, Tyler's pick).
+  await page.getByRole("button", { name: `Actions for ${skill}` }).hover();
+  await page.getByRole("tooltip").filter({ hasText: "More actions" }).filter({ hasText: "→" }).waitFor({ timeout: 3000 });
   await page.keyboard.press("ArrowLeft");
   await until("← comes back to the skill", async () => (await focused()).label === skill);
   await page.keyboard.press("Tab");

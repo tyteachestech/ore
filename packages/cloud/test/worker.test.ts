@@ -44,7 +44,7 @@ test("the Worker answers /health in Cloudflare's runtime", async () => {
 test("its Durable Object signs a nonce with the secret it made itself, and every route past sign-in wants a session", async () => {
   const nonce = (await (await fetch(`${base}/auth/nonce`, { method: "POST" })).json()) as { nonce: string };
   expect(nonce.nonce).toMatch(/^n1\.[\w-]+\.[\w-]+$/);
-  for (const [path, method] of [["/import", "POST"], ["/ai", "POST"], ["/account", "DELETE"], ["/session", "DELETE"]] as const) {
+  for (const [path, method] of [["/import", "POST"], ["/ai", "POST"], ["/account", "DELETE"], ["/session", "DELETE"], ["/sync/changes?since=0", "GET"], [`/sync/files/${"a".repeat(43)}?base=0`, "PUT"]] as const) {
     const res = await fetch(`${base}${path}`, { method, headers: { authorization: `Bearer v1.${btoa("{}")}.x` } });
     expect(res.status).toBe(401);
   }

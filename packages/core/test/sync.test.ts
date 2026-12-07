@@ -1,0 +1,422 @@
+// Ore Sync's core (docs/design/ore-sync.md): sealing, the merge, and devices syncing through a stand-in server.
+import { describe, expect, test } from "bun:test";
+import fc from "fast-check";
+import { emptyState, sync, type Device, type Entry, type Files, type Put, type Remote } from "../src/sync/client.ts";
+import { fileId, fromRecoveryCode, keysFrom, newLibraryKey, open, recoveryCode, seal } from "../src/sync/crypto.ts";
+import { merge, mergeLines } from "../src/sync/merge.ts";
+
+const enc = new TextEncoder();
+const dec = new TextDecoder();
+
+/** The server as the spec has it: one file's versions in order, a log sequence, every sealed version kept. */
+export function standIn(room = Infinity) {
+  let seq = 0;
+  const head = new Map<string, Entry>();
+  const blobs = new Map<string, Uint8Array>();
+  const versions: Entry[] = [];
+  const used = () => [...head.values()].reduce((n, e) => n + e.size, 0);
+  const remote: Remote = {
+    async changes(since) {
+      return { entries: [...head.values()].filter((e) => e.seq > since).sort((a, b) => a.seq - b.seq), seq };
+    },
+    async blob(name) {
+      const b = blobs.get(name);
+      if (!b) throw new Error(`no blob ${name}`);
+      return b;
+    },
+    async put(id, base, sealed, size): Promise<Put> {
+      const now = head.get(id);
+      if ((now?.version ?? 0) !== base) return { ok: false, current: now! };
+      if (!sealed && (!now || !now.blob)) return { ok: true, entry: now ?? { seq: 0, id, version: 0, blob: null, size: 0 } };
+      if (used() - (now?.size ?? 0) + size > room) return { ok: false, refused: "Your library is over Ore Sync's free 1 GB." };
+      const blob = sealed ? `b${blobs.size + 1}` : null;
+      if (sealed && blob) blobs.set(blob, sealed);
+      const entry = { seq: ++seq, id, version: base + 1, blob, size };
+      head.set(id, entry);
+      versions.push(entry);
+      return { ok: true, entry };
+    },
+  };
+  return { remote, head, blobs, versions };
+}
+
+function memFiles(start: Record<string, string> = {}) {
+  const map = new Map<string, Uint8Array>(Object.entries(start).map(([k, v]) => [k, enc.encode(v)]));
+  const files: Files = {
+    list: async () => [...map.keys()],
+    read: async (p) => map.get(p) ?? null,
+    write: async (p, b) => void map.set(p, b),
+    remove: async (p) => void map.delete(p),
+  };
+  const text = () => Object.fromEntries([...map].sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => [k, dec.decode(v)]));
+  return { files, map, text };
+}
+
+async function devices(n: number, remote: Remote, start: Record<string, string>[] = []) {
+  const keys = await keysFrom(newLibraryKey());
+  return Array.from({ length: n }, (_, i) => {
+    const m = memFiles(start[i]);
+    const d: Device = { keys, remote, files: m.files, state: emptyState() };
+    return { ...m, d };
+  });
+}
+
+describe("sealing", () => {
+  test("a sealed file opens to its path and bytes, only under its own id and key", async () => {
+    const raw = newLibraryKey();
+    const keys = await keysFrom(raw);
+    const id = await fileId(keys, "items/2026/a/notes.md");
+    const sealed = await seal(keys, id, "items/2026/a/notes.md", enc.encode("hello"));
+    expect(dec.decode(sealed)).not.toContain("notes.md");
+    expect(dec.decode(sealed)).not.toContain("hello");
+    const opened = await open(keys, id, sealed);
+    expect(opened.path).toBe("items/2026/a/notes.md");
+    expect(dec.decode(opened.bytes)).toBe("hello");
+    await expect(open(keys, await fileId(keys, "other.md"), sealed)).rejects.toThrow();
+    await expect(open(await keysFrom(newLibraryKey()), id, sealed)).rejects.toThrow();
+    const tampered = sealed.slice();
+    tampered[20]! ^= 1;
+    await expect(open(keys, id, tampered)).rejects.toThrow();
+  });
+
+  test("a file's id is the same for a path under one key, says nothing of it, and differs under another key", async () => {
+    const a = await keysFrom(newLibraryKey());
+    const b = await keysFrom(newLibraryKey());
+    expect(await fileId(a, "x.md")).toBe(await fileId(a, "x.md"));
+    expect(await fileId(a, "x.md")).not.toBe(await fileId(a, "y.md"));
+    expect(await fileId(a, "x.md")).not.toBe(await fileId(b, "x.md"));
+    expect(await fileId(a, "x.md")).toMatch(/^[\w-]{43}$/);
+  });
+
+  test("the recovery code gives the same key back, forgiving case, spaces and look-alike letters", async () => {
+    const raw = newLibraryKey();
+    const code = recoveryCode(raw);
+    expect(code).toMatch(/^([0-9A-HJKMNP-TV-Z]{4}-){12}[0-9A-HJKMNP-TV-Z]{4}$/);
+    expect(fromRecoveryCode(code)).toEqual(raw);
+    expect(fromRecoveryCode(code.toLowerCase().replace(/-/g, " ").replace(/0/g, "o").replace(/1/g, "l"))).toEqual(raw);
+    expect(() => fromRecoveryCode("ABCD-EFGH")).toThrow(/52/);
+    // A key back from the code opens what the first one sealed.
+    const keys = await keysFrom(raw);
+    const id = await fileId(keys, "a.md");
+    const back = await keysFrom(fromRecoveryCode(code));
+    expect((await open(back, id, await seal(keys, id, "a.md", enc.encode("x")))).path).toBe("a.md");
+  });
+});
+
+describe("merging two edits", () => {
+  const m = (path: string, base: string | null, mine: string | null, theirs: string | null) => {
+    const r = merge(path, base === null ? null : enc.encode(base), mine === null ? null : enc.encode(mine), theirs === null ? null : enc.encode(theirs));
+    return { text: r.bytes ? dec.decode(r.bytes) : null, conflict: r.conflict };
+  };
+
+  test("edits to different lines both stand", () => {
+    expect(m("n.md", "a\nb\nc\nd", "A\nb\nc\nd", "a\nb\nc\nD")).toEqual({ text: "A\nb\nc\nD", conflict: false });
+  });
+
+  test("the same line changed on both: this device's edit keeps the file, said as a conflict", () => {
+    expect(m("n.md", "a\nb\nc", "a\nmine\nc", "a\ntheirs\nc")).toEqual({ text: "a\nmine\nc", conflict: true });
+  });
+
+  test("lines both added at the same place both stay, this device's first", () => {
+    expect(mergeLines("a", "a\nmine", "a\ntheirs")).toEqual({ text: "a\nmine\ntheirs", conflict: false });
+  });
+
+  test("an edit against a delete: the edit wins, from either side", () => {
+    expect(m("n.md", "a", "a2", null)).toEqual({ text: "a2", conflict: false });
+    expect(m("n.md", "a", null, "a2")).toEqual({ text: "a2", conflict: false });
+  });
+
+  test("a JSON object merges key by key; a key both changed keeps this device's value", () => {
+    const base = JSON.stringify({ title: "T", stars: 1, tags: { a: 1 } }, null, 2);
+    const mine = JSON.stringify({ title: "Mine", stars: 1, tags: { a: 1, b: 2 } }, null, 2);
+    const theirs = JSON.stringify({ title: "Theirs", stars: 3, tags: { a: 1 }, added: true }, null, 2);
+    const r = m("meta.json", base, mine, theirs);
+    expect(JSON.parse(r.text!)).toEqual({ title: "Mine", stars: 3, tags: { a: 1, b: 2 }, added: true });
+    expect(r.conflict).toBe(true);
+    expect(r.text).toContain('\n  "title"');
+  });
+
+  test("a key removed on one side and untouched on the other is removed", () => {
+    expect(JSON.parse(m("x.json", '{"a":1,"b":2}', '{"a":1}', '{"a":1,"b":2,"c":3}').text!)).toEqual({ a: 1, c: 3 });
+  });
+
+  test("two copies with no version in common: this device's stands whole, theirs stays a version, never lines twice", () => {
+    expect(m("n.md", null, "a\nb\nc", "a\nb\nd")).toEqual({ text: "a\nb\nc", conflict: true });
+  });
+
+  test("a nested object both added merges inside, and key order alone is no change", () => {
+    const r = m("x.json", '{"a":1}', '{"a":1,"p":{"x":1}}', '{"a":1,"p":{"y":2}}');
+    expect(JSON.parse(r.text!)).toEqual({ a: 1, p: { x: 1, y: 2 } });
+    expect(r.conflict).toBe(false);
+    expect(m("x.json", '{"o":{"a":1,"b":2}}', '{"o":{"a":1,"b":2},"c":1}', '{"o":{"b":2,"a":1}}').conflict).toBe(false);
+  });
+
+  test("YAML: the same key added at the end on both is a conflict, never the key twice", () => {
+    expect(m("skills.yaml", "x: 1", "x: 1\nai: codex", "x: 1\nai: claude")).toEqual({ text: "x: 1\nai: codex", conflict: true });
+  });
+
+  test("a byte-order mark stays through a merge", () => {
+    const r = merge("n.md", enc.encode("\uFEFFa\nx\nb"), enc.encode("\uFEFFA\nx\nb"), enc.encode("\uFEFFa\nx\nB"));
+    expect([...r.bytes!.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
+    expect(new TextDecoder("utf-8", { ignoreBOM: true }).decode(r.bytes!)).toBe("\uFEFFA\nx\nB");
+  });
+
+  test("a picture changed on both: this device's stays, said as a conflict", () => {
+    const r = merge("p.png", new Uint8Array([0, 1]), new Uint8Array([0, 2]), new Uint8Array([0, 3]));
+    expect(r).toEqual({ bytes: new Uint8Array([0, 2]), conflict: true });
+  });
+});
+
+describe("devices in step", () => {
+  test("a file made on one device reaches the other, and the server never holds a name or a word of it", async () => {
+    const s = standIn();
+    const [mac, phone] = await devices(2, s.remote, [{ "items/a/notes.md": "secret words" }]);
+    await sync(mac!.d);
+    await sync(phone!.d);
+    expect(phone!.text()).toEqual({ "items/a/notes.md": "secret words" });
+    for (const b of s.blobs.values()) expect(dec.decode(b)).not.toMatch(/secret|notes/);
+    for (const e of s.head.values()) expect(e.id).not.toContain("notes");
+  });
+
+  test("what stays on each device never syncs: the index, .ore and git", async () => {
+    const s = standIn();
+    const [mac] = await devices(1, s.remote, [{ ".index/db.sqlite": "x", ".ore/sync.json": "x", ".git/HEAD": "x", "a.md": "a" }]);
+    await sync(mac!.d);
+    expect(s.head.size).toBe(1);
+  });
+
+  test("an edit on each device to different lines of one note: both stand on both", async () => {
+    const s = standIn();
+    const [mac, phone] = await devices(2, s.remote, [{ "n.md": "a\nb\nc" }]);
+    await sync(mac!.d);
+    await sync(phone!.d);
+    mac!.map.set("n.md", enc.encode("A\nb\nc"));
+    phone!.map.set("n.md", enc.encode("a\nb\nC"));
+    await sync(mac!.d);
+    const r = await sync(phone!.d);
+    await sync(mac!.d);
+    expect(r.conflicts).toEqual([]);
+    expect(mac!.text()).toEqual({ "n.md": "A\nb\nC" });
+    expect(phone!.text()).toEqual(mac!.text());
+  });
+
+  test("the same line on both: the later sync keeps the file, the other stays a version on the server, and it's said", async () => {
+    const s = standIn();
+    const [mac, phone] = await devices(2, s.remote, [{ "n.md": "a" }]);
+    await sync(mac!.d);
+    await sync(phone!.d);
+    mac!.map.set("n.md", enc.encode("mac"));
+    phone!.map.set("n.md", enc.encode("phone"));
+    await sync(mac!.d);
+    expect((await sync(phone!.d)).conflicts).toEqual(["n.md"]);
+    await sync(mac!.d);
+    expect(mac!.text()).toEqual({ "n.md": "phone" });
+    const keys = mac!.d.keys;
+    const kept = await Promise.all(s.versions.filter((e) => e.blob).map(async (e) => dec.decode((await open(keys, e.id, s.blobs.get(e.blob!)!)).bytes)));
+    expect(kept).toContain("mac");
+  });
+
+  test("a delete on one device against an edit on the other: the edit wins and the file comes back", async () => {
+    const s = standIn();
+    const [mac, phone] = await devices(2, s.remote, [{ "n.md": "a" }]);
+    await sync(mac!.d);
+    await sync(phone!.d);
+    mac!.map.delete("n.md");
+    phone!.map.set("n.md", enc.encode("edited"));
+    await sync(mac!.d);
+    await sync(phone!.d);
+    await sync(mac!.d);
+    expect(mac!.text()).toEqual({ "n.md": "edited" });
+    expect(phone!.text()).toEqual({ "n.md": "edited" });
+  });
+
+  test("a rename is a delete and an add, and reaches the other device", async () => {
+    const s = standIn();
+    const [mac, phone] = await devices(2, s.remote, [{ "old.md": "x" }]);
+    await sync(mac!.d);
+    await sync(phone!.d);
+    mac!.map.set("new.md", mac!.map.get("old.md")!);
+    mac!.map.delete("old.md");
+    await sync(mac!.d);
+    await sync(phone!.d);
+    expect(phone!.text()).toEqual({ "new.md": "x" });
+  });
+
+  test("a file deleted and made again on another device that never saw it", async () => {
+    const s = standIn();
+    const [mac, phone] = await devices(2, s.remote, [{ "n.md": "a" }]);
+    await sync(mac!.d);
+    mac!.map.delete("n.md");
+    await sync(mac!.d);
+    phone!.map.set("n.md", enc.encode("new"));
+    await sync(phone!.d);
+    await sync(mac!.d);
+    expect(mac!.text()).toEqual({ "n.md": "new" });
+  });
+
+  test("over the server's room, the change waits and the server's words come back; what fit still went", async () => {
+    const s = standIn(150);
+    const [mac] = await devices(1, s.remote, [{ "a.md": "a" }]);
+    await sync(mac!.d);
+    mac!.map.set("big.md", enc.encode("x".repeat(200)));
+    const r = await sync(mac!.d);
+    expect(r.refused).toMatch(/1 GB/);
+    expect(s.head.size).toBe(1);
+  });
+
+  test("a file refused for room never holds back the others: a delete that makes room and a small edit still go", async () => {
+    const s = standIn(250);
+    const [mac] = await devices(1, s.remote, [{ "old.md": "o".repeat(100), "n.md": "a" }]);
+    expect((await sync(mac!.d)).refused).toBeUndefined();
+    mac!.map.set("aaa-big.md", enc.encode("x".repeat(200)));
+    mac!.map.delete("old.md");
+    mac!.map.set("n.md", enc.encode("edited"));
+    const r = await sync(mac!.d);
+    expect(r.refused).toMatch(/1 GB/);
+    const ids = new Set([...s.head.values()].filter((e) => e.blob).map((e) => e.id));
+    expect(ids.size).toBe(1);
+    expect(mac!.d.state.files[[...ids][0]!]!.path).toBe("n.md");
+    expect(mac!.d.state.files[[...ids][0]!]!.version).toBe(2);
+  });
+
+  test("a base the server no longer keeps (offline past its 30 days): the merge goes on as a conflict, and sync doesn't stall", async () => {
+    const s = standIn();
+    const [mac, phone] = await devices(2, s.remote, [{ "n.md": "a" }]);
+    await sync(mac!.d);
+    await sync(phone!.d);
+    mac!.map.set("n.md", enc.encode("mac"));
+    phone!.map.set("n.md", enc.encode("phone"));
+    await sync(mac!.d);
+    s.blobs.delete(phone!.d.state.files[Object.keys(phone!.d.state.files)[0]!]!.blob!);
+    expect((await sync(phone!.d)).conflicts).toEqual(["n.md"]);
+    await sync(mac!.d);
+    expect(mac!.text()).toEqual({ "n.md": "phone" });
+  });
+
+  test("another device winning every round: the sync says changes still wait", async () => {
+    const s = standIn();
+    const [mac, phone] = await devices(2, s.remote, [{ "n.md": "a" }]);
+    await sync(mac!.d);
+    await sync(phone!.d);
+    let n = 0;
+    const racing: Remote = {
+      ...s.remote,
+      put: async (...a) => {
+        mac!.map.set("n.md", enc.encode(`mac ${++n}`));
+        await sync(mac!.d);
+        return s.remote.put(...a);
+      },
+    };
+    phone!.map.set("n.md", enc.encode("phone"));
+    expect((await sync({ ...phone!.d, remote: racing })).pending).toBe(true);
+    expect((await sync(phone!.d)).pending).toBeUndefined();
+  });
+
+  test("nothing changed: a sync is one small request", async () => {
+    const s = standIn();
+    const [mac] = await devices(1, s.remote, [{ "a.md": "a" }]);
+    await sync(mac!.d);
+    let calls = 0;
+    const counted = { ...s.remote, changes: (n: number) => (calls++, s.remote.changes(n)), put: (...a: Parameters<Remote["put"]>) => (calls++, s.remote.put(...a)) };
+    await sync({ ...mac!.d, remote: counted });
+    expect(calls).toBe(1);
+  });
+});
+
+// Devices editing, going offline and coming back in orders nobody wrote down (as review-session.test.ts does).
+// ORE_ORDERS=2000 runs it deep.
+describe("orders nobody wrote down", () => {
+  const FILES = ["a.md", "b.md", "m.json", "p.png"] as const;
+  type Op =
+    | { kind: "insert"; dev: number; file: number; at: number }
+    | { kind: "change"; dev: number; file: number; at: number }
+    | { kind: "remove"; dev: number; file: number }
+    | { kind: "sync"; dev: number }
+    /** The device's next request to the server is lost: before the server saw it, or after (the answer lost). */
+    | { kind: "drop"; dev: number; after: boolean };
+  const dev = fc.integer({ min: 0, max: 2 });
+  const file = fc.integer({ min: 0, max: FILES.length - 1 });
+  const op: fc.Arbitrary<Op> = fc.oneof(
+    fc.record({ kind: fc.constant("insert" as const), dev, file, at: fc.nat(8) }),
+    fc.record({ kind: fc.constant("change" as const), dev, file, at: fc.nat(8) }),
+    fc.record({ kind: fc.constant("remove" as const), dev, file }),
+    fc.record({ kind: fc.constant("sync" as const), dev }),
+    fc.record({ kind: fc.constant("drop" as const), dev, after: fc.boolean() }),
+  );
+  /** The server as one device reaches it, over a line that can drop a request. */
+  const flaky = (remote: Remote) => {
+    const line = { drop: null as null | "before" | "after" };
+    const call = async <T,>(go: () => Promise<T>) => {
+      const drop = line.drop;
+      line.drop = null;
+      if (drop === "before") throw new Error("offline");
+      const out = await go();
+      if (drop === "after") throw new Error("the answer was lost");
+      return out;
+    };
+    const r: Remote = { changes: (n) => call(() => remote.changes(n)), blob: (b) => call(() => remote.blob(b)), put: (...a) => call(() => remote.put(...a)) };
+    return { r, line };
+  };
+
+  test("every device ends with the same files, and a line only ever added on any device is in them, whatever requests were lost", async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.array(op, { maxLength: Number(process.env.ORE_ORDERS_LEN ?? 30) }), async (ops) => {
+        const s = standIn();
+        const lines = [flaky(s.remote), flaky(s.remote), flaky(s.remote)];
+        // The notes start on every device, so a line added later has a version to merge from.
+        const ds = await devices(3, s.remote, [{ "a.md": "start", "b.md": "start" }]);
+        for (const d of ds) await sync(d.d);
+        ds.forEach((d, i) => (d.d.remote = lines[i]!.r));
+        let token = 0;
+        const inserted = new Map<string, string[]>();
+        const touched = new Set<string>();
+        for (const o of ops) {
+          if (o.kind === "sync") {
+            await sync(ds[o.dev]!.d).catch(() => {});
+            continue;
+          }
+          if (o.kind === "drop") {
+            lines[o.dev]!.line.drop = o.after ? "after" : "before";
+            continue;
+          }
+          const name = FILES[o.file]!;
+          const m = ds[o.dev]!.map;
+          const t = `${"mac phone pad".split(" ")[o.dev]}-${++token}`;
+          if (o.kind === "remove") {
+            if (m.has(name)) touched.add(name);
+            m.delete(name);
+          } else if (name === "p.png") {
+            touched.add(name);
+            m.set(name, new Uint8Array([0, token % 256, o.dev]));
+          } else if (name === "m.json") {
+            touched.add(name);
+            const obj = m.has(name) ? JSON.parse(dec.decode(m.get(name)!)) : {};
+            obj[`k${o.at % 3}`] = t;
+            m.set(name, enc.encode(JSON.stringify(obj, null, 2)));
+          } else {
+            const lines = m.has(name) ? dec.decode(m.get(name)!).split("\n") : [];
+            const at = lines.length ? o.at % (lines.length + (o.kind === "insert" ? 1 : 0)) : 0;
+            if (o.kind === "insert" || !lines.length) {
+              lines.splice(at, 0, t);
+              inserted.set(name, [...(inserted.get(name) ?? []), t]);
+            } else {
+              touched.add(name);
+              lines[at] = t;
+            }
+            m.set(name, enc.encode(lines.join("\n")));
+          }
+        }
+        // Everyone comes back online.
+        for (const l of lines) l.line.drop = null;
+        for (let round = 0; round < 2; round++) for (const d of ds) await sync(d.d);
+        const [first, ...rest] = ds.map((d) => d.text());
+        for (const r of rest) expect(r).toEqual(first!);
+        for (const [name, tokens] of inserted) {
+          if (touched.has(name)) continue;
+          for (const t of tokens) expect(first![name] ?? "").toContain(t);
+        }
+      }),
+      { numRuns: Number(process.env.ORE_ORDERS ?? 200) },
+    );
+  });
+});

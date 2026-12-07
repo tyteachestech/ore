@@ -16,5 +16,5 @@
     "verbatimModuleSyntax": true
   },
   "include": ["packages/*/src/**/*.ts", "packages/*/test/**/*.ts", "packages/*/eval/**/*.ts", "packages/*/scripts/**/*.ts", "apps/desktop/scripts/**/*.ts", "apps/phone/scripts/**/*.ts"],
-  "exclude": ["packages/cloud/src/worker.ts"]
+  "exclude": ["packages/cloud/src/worker.ts", "packages/cloud/test/library-worker"]
 }
