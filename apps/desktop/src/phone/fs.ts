@@ -1,3 +1,5 @@
+import { Away, Changed, type Files } from "../../../../packages/core/src/sync/client";
+
 // node:fs for the core on iPhone. The core reads and writes files synchronously, and a web view has no
 // synchronous file API, so the library's text files live in memory. On the phone they come from Ore's
 // iCloud Drive folder, which is the Mac's library (D78.6, D222): loaded at launch, every write sent back
@@ -426,6 +428,45 @@ function pruneDirs() {
   const full = new Set<string>(["/"]);
   for (const f of files.keys()) for (let d = parent(f); !full.has(d); d = parent(d)) full.add(d);
   for (const d of [...dirs]) if (d.startsWith(disk!.prefix + "/") && !full.has(d)) deleteDir(d);
+}
+
+// ---- Ore Sync (docs/design/ore-sync.md): the library as sync sees it, by path from its root. A write lands in memory
+// at once and goes to the folder as any write does; one the phone made meanwhile wins, for the next sync to merge.
+
+const same = (a: Uint8Array | null, b: Uint8Array | null) => (a === null || b === null ? a === b : a.byteLength === b.byteLength && a.every((x, i) => x === b[i]));
+const fatal = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+
+export function syncFiles(prefix: string, turn: <T>(f: () => Promise<T>) => Promise<T>): Files {
+  const full = (r: string) => `${prefix}/${r}`;
+  const read = async (r: string): Promise<Uint8Array | null> => {
+    const p = full(r);
+    if (!files.has(p) || dirs.has(p)) return null;
+    // Listed but not loaded: it is here, so never a delete; it waits for a sync that can read it.
+    if (!(await load(p))) throw new Away(r);
+    const e = files.get(p)!;
+    return e.bytes ?? new TextEncoder().encode(e.text);
+  };
+  const changed = () => new Changed("changed here meanwhile");
+  return {
+    list: () => turn(async () => [...files.keys()].filter((p) => p.startsWith(prefix + "/") && !dirs.has(p)).map((p) => p.slice(prefix.length + 1))),
+    read: (r) => turn(() => read(r)),
+    write: (r, bytes, before) => turn(async () => {
+      if (!same(await read(r), before)) throw changed();
+      const p = full(r);
+      addDirs(p);
+      let text: string | null = null;
+      try {
+        text = fatal.decode(bytes);
+      } catch {}
+      if (text !== null && !text.includes("\0")) put(p, text);
+      else put(p, "", undefined, bytes);
+    }),
+    remove: (r, before) => turn(async () => {
+      if (!same(await read(r), before)) throw changed();
+      if (files.has(full(r))) drop(full(r));
+      pruneDirs();
+    }),
+  };
 }
 
 // ---- the node:fs functions the core uses.

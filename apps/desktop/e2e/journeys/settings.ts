@@ -629,7 +629,7 @@ journey("Settings: the Ore Cloud account signs in with Apple, says nothing on a 
     // Delete asks first: Esc at the question deletes nothing and leaves Settings open.
     const del = account.getByRole("button", { name: "Delete account" });
     const sure = page.getByRole("menuitem", { name: "Delete my Ore Cloud account" });
-    await account.getByText("Deletes everything Ore Cloud keeps about you. Your library on this Mac stays.").waitFor();
+    await account.getByText("Deletes everything Ore Cloud keeps about you, your synced library too. Your library on this Mac stays.").waitFor();
     await del.click();
     await sure.waitFor();
     await page.keyboard.press("Escape");
@@ -656,4 +656,34 @@ journey("Settings: the Ore Cloud account signs in with Apple, says nothing on a 
     if (await settings.count()) await page.keyboard.press("Escape");
     await settled(page);
   }
+});
+
+journey("Settings search: ⌘F finds a setting in another section, Enter jumps there with the row's control focused; Esc clears before it closes (T3 Code)", async (page) => {
+  await page.evaluate(() => localStorage.removeItem("ore.settings"));
+  // The reminder's row waits on the saved settings: held past the jump's own patience, it must still land (CI read them in 2.4 s).
+  await hold(page, "settings");
+  await page.keyboard.press("Meta+Comma");
+  const settings = page.getByRole("dialog", { name: "Settings" });
+  await settings.waitFor();
+  await page.keyboard.press("Meta+f");
+  await page.keyboard.type("notification");
+  await settings.getByRole("option", { name: /Reminder/ }).waitFor();
+  await page.keyboard.press("Enter");
+  await until("the read is held", () => isHeld(page, "settings"));
+  await Bun.sleep(2500);
+  await release(page, "settings");
+  await until("Review is open with the reminder's menu focused", async () =>
+    (await settings.getByRole("tab", { selected: true }).innerText()).trim() === "Review" &&
+    (await page.evaluate(() => !!document.activeElement?.closest('[data-setting="reminder"]'))));
+  // A shortcut is found too, in the shortcut list.
+  await page.keyboard.press("Meta+f");
+  await page.keyboard.type("zzzz");
+  await settings.getByText("No settings found").waitFor();
+  await page.keyboard.press("Escape");
+  await until("Esc cleared the search, leaving Settings open", async () => (await page.getByRole("combobox", { name: "Search settings" }).inputValue()) === "" && (await settings.isVisible()));
+  await page.getByRole("combobox", { name: "Search settings" }).fill("Command palette");
+  await settings.getByRole("option").first().click();
+  await until("the palette's shortcut has focus", async () => (await page.evaluate(() => document.activeElement?.getAttribute("data-key"))) === "palette");
+  await page.keyboard.press("Escape");
+  await settled(page);
 });

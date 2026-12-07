@@ -1103,7 +1103,7 @@ journey("phone: Settings' Ore Cloud account signs in with Apple, says nothing on
     if (await said.count()) throw new Error("the last failure still shows once he is signed in");
     const out = account.getByRole("button", { name: "Sign out" });
     const del = account.getByRole("button", { name: "Delete account" });
-    await account.getByText("Deletes everything Ore Cloud keeps about you. Your library on this iPhone stays.").waitFor();
+    await account.getByText("Deletes everything Ore Cloud keeps about you, your synced library too. Your library on this iPhone stays.").waitFor();
     // Delete asks first, as a sheet with the one red row that does it: a tap outside deletes nothing.
     const sheet = page.locator(".action-sheet");
     const sure = sheet.locator(".pick-row.danger").filter({ hasText: "Delete my Ore Cloud account" });

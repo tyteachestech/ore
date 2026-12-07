@@ -602,7 +602,7 @@ export function PhoneApp() {
   /** Add a link from a skill's page files it there. */
   const [addTo, setAddTo] = useState<string | undefined>();
   const [tick, setTick] = useState(0);
-  const { notify, view: toast, history, undo, redo } = useToast();
+  const { notify, progress, view: toast, history, undo, redo } = useToast();
   useNativeUndo(history, undo, redo);
   const actions = useRef([]);
   const [drawer, setDrawer] = useState(false);
@@ -785,11 +785,23 @@ export function PhoneApp() {
     const seen = () => (document.hidden ? void planReminders() : check());
     const every = setInterval(back, 30_000);
     const failed = (e: Event) => notify(`Couldn’t save to iCloud: ${(e as CustomEvent<string>).detail}`, "error");
+    // Ore Sync's news (phone/sync.ts): a conflict, a refusal, a sync that failed.
+    const synced = (e: Event) => notify((e as CustomEvent<{ text: string; kind: "info" | "error" }>).detail.text, (e as CustomEvent<{ text: string; kind: "info" | "error" }>).detail.kind);
     addEventListener("visibilitychange", seen);
     addEventListener("ore:save-failed", failed);
+    addEventListener("ore:sync-said", synced);
+    // A long pull from Ore Sync (phone/sync.ts): how far, in the toast at the foot, turned into its result at the end.
+    // It saves as it goes, so closing Ore loses nothing: the next open carries on.
+    const coming = (e: Event) => {
+      const { done, of } = (e as CustomEvent<{ done: number; of: number }>).detail;
+      progress(`Bringing in your library: ${done.toLocaleString()} of ${of.toLocaleString()} files`, done / of, undefined, "You can close Ore. It carries on from here next time.", "sync");
+    };
+    const came = () => notify("Your library is up to date with your Mac.", "info", undefined, undefined, undefined, undefined, "sync");
+    addEventListener("ore:sync-progress", coming);
+    addEventListener("ore:sync-done", came);
     // A command read the Mac's changes in before it ran (phone/core.ts `freshen`): the screens show them now.
     addEventListener("ore:folder-changed", back);
-    return () => (clearInterval(every), removeEventListener("visibilitychange", seen), removeEventListener("ore:save-failed", failed), removeEventListener("ore:folder-changed", back));
+    return () => (clearInterval(every), removeEventListener("visibilitychange", seen), removeEventListener("ore:save-failed", failed), removeEventListener("ore:sync-said", synced), removeEventListener("ore:sync-progress", coming), removeEventListener("ore:sync-done", came), removeEventListener("ore:folder-changed", back));
   }, [refresh, notify, bringIn]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The on-screen keyboard covers fixed screens (Review) instead of shrinking them: lift them by its

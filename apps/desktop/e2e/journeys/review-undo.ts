@@ -148,7 +148,13 @@ journey("review: at a session's end the cart tips its ore into the ring and leav
   if (!after.mole || after.waiting || after.ore || after.on < first.on) throw new Error(`the end screen didn't settle: ${JSON.stringify({ first, after })}`);
   // Its sounds (D277): the cart's roll if it came, the jingle as the ring fills, the mole's pop as he comes up.
   // A timeout says what was heard: without it a red run could not say which sound was missing (F958).
-  await until("the end screen's sounds played in order", async () => (await endSounds()) === (first.cart ? "cart done pop" : "done pop")).catch(async (e: Error) => {
+  // The cart can come and go before the first look above on a slow machine (F958: heard "cart done pop" with the mole
+  // already up and no cart left): when its roll was heard, it came.
+  const order = async () => {
+    const heard = await endSounds();
+    return heard === "cart done pop" || (!first.cart && heard === "done pop");
+  };
+  await until("the end screen's sounds played in order", order).catch(async (e: Error) => {
     throw new Error(`${e.message}: heard “${await endSounds()}”, ${JSON.stringify({ first, after })}`);
   });
   await back();

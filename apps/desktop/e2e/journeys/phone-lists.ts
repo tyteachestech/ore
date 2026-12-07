@@ -462,6 +462,28 @@ journey("phone: in Settings each picked choice sits inside its frame, in the Mac
   await tap(page, page.locator(".phone-back"));
 }, "phone");
 
+journey("phone: Settings' search finds a row and a tap goes back to the page at that row (the Mac's, iOS Settings')", async (page) => {
+  await tap(page, page.getByRole("button", { name: "Open menu" }));
+  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Settings" }));
+  await page.locator(".phone-settings .seg").first().waitFor();
+  await page.getByRole("searchbox", { name: "Search settings" }).fill("icloud");
+  const result = page.getByRole("listitem").filter({ hasText: "Library" });
+  await result.waitFor();
+  if (await page.locator(".phone-settings .settings-group").first().isVisible()) throw new Error("the page still shows under the search's results");
+  await page.getByRole("searchbox", { name: "Search settings" }).fill("zzzz");
+  await page.getByText("No settings found").waitFor();
+  await page.getByRole("searchbox", { name: "Search settings" }).fill("icloud");
+  await tap(page, result);
+  await until("the page is back, scrolled to the Library row", async () => {
+    const row = page.locator('.phone-settings [data-setting="library"]');
+    if (!(await row.isVisible())) return false;
+    const box = (await row.boundingBox())!;
+    const h = page.viewportSize()!.height;
+    return box.y >= 0 && box.y + box.height <= h && (await page.getByRole("searchbox", { name: "Search settings" }).inputValue()) === "";
+  });
+  await tap(page, page.locator(".phone-back"));
+}, "phone");
+
 journey("phone: Today starts the new day at midnight without a reload (F172)", async (page) => {
   // Left open overnight, Home kept yesterday's minutes (and "All caught up" with no Start review) until a reload.
   const late = new Date();

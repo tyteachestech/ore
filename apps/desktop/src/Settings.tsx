@@ -1,15 +1,15 @@
 import { popUpShift } from "./pop-up";
-import { BookOpen, CaretUpDown, GearSix, Tick, Keyboard, Minus, Plus, Sparkle, Target, X } from "./icons";
+import { BookOpen, CaretUpDown, GearSix, Tick, Keyboard, MagnifyingGlass, Minus, Plus, Sparkle, Target, X } from "./icons";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { invoke } from "@tauri-apps/api/core";
 import * as Switch from "@radix-ui/react-switch";
 import * as Tabs from "@radix-ui/react-tabs";
 import * as ToggleGroup from "@radix-ui/react-toggle-group";
 import { openPath } from "@tauri-apps/plugin-opener";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { escTaken, Hint } from "./Hint";
 import { onBackdrop, Trap } from "./Trap";
-import { comboOf, label, rebind, useKeymap } from "./keys";
+import { comboOf, inTextField, is, label, rebind, useKeymap } from "./keys";
 import { change, valueChange } from "./change";
 import { ore, opt, PHONE } from "./ore";
 import { cloud } from "./cloud";
@@ -18,6 +18,7 @@ import { setSounds, setVoice, useSounds, useVoice } from "./sfx";
 import { TablesSetting } from "./Tables";
 import { setTray, trayOn } from "./quick";
 import { ShortcutEditor } from "./Shortcuts";
+import { searchSettings, SECTION_LABELS, settingId, type SettingItem } from "./settings-search";
 import { setStyleControls, STYLE_CONTROLS, useStyleControls, type StyleControls } from "./draw/quick";
 import { CHIP_LOOKS, chipLook, setChipLook, type ChipLook } from "./Skills";
 import { errorText, inOrder, kept, load, save, useFocusWhileMounted, useLibraryChanges, useNarrow, type Notify } from "./util";
@@ -134,8 +135,19 @@ export function Settings({ section: initial, onClose, notify }: { section?: Sect
     return () => { live = false; };
   }, []);
 
+  const [query, setQuery] = useState("");
+  const [hit, setHit] = useState(0);
+  const results = searchSettings(query);
+  const searchRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // ⌘F, Find everywhere else, and / find a setting (T3 Code, System Settings).
+      if (is(e, "filter") || (e.key === "/" && !e.metaKey && !e.ctrlKey && !e.altKey && !inTextField(e))) {
+        e.preventDefault();
+        searchRef.current?.focus();
+        searchRef.current?.select();
+        return;
+      }
       if (e.key !== "Escape" || escTaken(e)) return;
       e.preventDefault();
       onClose();
@@ -152,6 +164,53 @@ export function Settings({ section: initial, onClose, notify }: { section?: Sect
     setSection(s as Section);
     save(LAST, s);
   };
+  /** A search result: its section, scrolled to the row, which glows twice and takes focus, so Space or an arrow
+   *  changes it at once (T3 Code). A row shown only once the settings are read waits for that read. */
+  const jumps = useRef(0);
+  const jump = (item: SettingItem) => {
+    const mine = ++jumps.current;
+    setQuery("");
+    setHit(0);
+    pick(item.section);
+    const asked = performance.now();
+    let started = asked;
+    const find = () => {
+      if (mine !== jumps.current) return; // a newer jump, or Settings closed
+      const page = main.current;
+      const row = item.key
+        ? page?.querySelector(`[data-key="${item.key}"]`)?.closest<HTMLElement>(".key-row")
+        : page?.querySelector<HTMLElement>(`[data-setting="${settingId(item.title)}"]`) ?? (performance.now() - started > 600 && item.group ? page?.querySelector<HTMLElement>(`[data-setting="${settingId(item.group)}"]`) : null);
+      // Rows shown from the saved settings wait for their read however long it takes (it ran 2.4 s in CI), then a moment more.
+      if (!row) {
+        if (!dataRef.current) started = performance.now();
+        return void (performance.now() - started < 1500 && performance.now() - asked < 15000 && requestAnimationFrame(find));
+      }
+      row.scrollIntoView({ block: "center" });
+      const control = item.key ? row.querySelector<HTMLElement>(`[data-key="${item.key}"]`) : row.matches(".settings-group") ? null : row.querySelector<HTMLElement>("button:not(:disabled), input:not(:disabled), [role=switch], [role=radio][aria-checked=true], [role=radio]");
+      (control ?? searchRef.current)?.focus({ preventScroll: true });
+      row.classList.remove("settings-found");
+      void row.offsetWidth;
+      row.classList.add("settings-found");
+      row.addEventListener("animationend", () => row.classList.remove("settings-found"), { once: true });
+    };
+    requestAnimationFrame(find);
+  };
+  const onSearchKey = (e: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Escape" && query) {
+      e.preventDefault();
+      e.stopPropagation();
+      setQuery("");
+      setHit(0);
+    } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      if (!results.length) return;
+      e.preventDefault();
+      setHit((h) => (h + (e.key === "ArrowDown" ? 1 : -1) + results.length) % results.length);
+    } else if (e.key === "Enter" && results[hit]) {
+      e.preventDefault();
+      jump(results[hit]);
+    }
+  };
+  const searching = !!query.trim();
 
   /** The settings as now shown, for an undo that runs after Settings has moved on. */
   const dataRef = useRef(data);
@@ -260,7 +319,7 @@ export function Settings({ section: initial, onClose, notify }: { section?: Sect
       <Trap>
       <div className="settings-sheet" ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Settings">
       <Tabs.Root className="settings-tabs" orientation={across ? "horizontal" : "vertical"} value={section} onValueChange={pick}>
-        <nav className="settings-side">
+        <nav className={`settings-side${searching ? " searching" : ""}`}>
           <div className="settings-head">
             <Hint text={<>Close <kbd>Esc</kbd></>}>
               <button className="settings-back" aria-label="Close settings" onClick={onClose}>
@@ -269,7 +328,54 @@ export function Settings({ section: initial, onClose, notify }: { section?: Sect
             </Hint>
             <h2>Settings</h2>
           </div>
-          <Tabs.List className="settings-list" aria-label="Settings sections">
+          <label className="filter settings-search">
+            <MagnifyingGlass size={13} aria-hidden="true" />
+            <input
+              ref={searchRef}
+              value={query}
+              placeholder="Search"
+              spellCheck={false}
+              aria-label="Search settings"
+              role="combobox"
+              aria-autocomplete="list"
+              aria-expanded={searching && results.length > 0}
+              aria-controls={searching && results.length ? "settings-results" : undefined}
+              aria-activedescendant={searching && results[hit] ? `settings-result-${hit}` : undefined}
+              onChange={(e) => (setQuery(e.target.value), setHit(0))}
+              onKeyDown={onSearchKey}
+            />
+            {query && (
+              <Hint text={<>Clear <kbd>Esc</kbd></>}>
+                <button className="settings-search-clear" aria-label="Clear search" onClick={() => (setQuery(""), searchRef.current?.focus())}>
+                  <X size={11} aria-hidden="true" />
+                </button>
+              </Hint>
+            )}
+          </label>
+          {searching && (results.length ? (
+            <div className="settings-results" id="settings-results" role="listbox" aria-label="Settings found">
+              {results.map((r, i) => (
+                <div
+                  key={`${r.section}-${r.key ?? r.title}`}
+                  id={`settings-result-${i}`}
+                  role="option"
+                  aria-selected={i === hit}
+                  className="settings-result"
+                  ref={i === hit ? (el) => el?.scrollIntoView({ block: "nearest" }) : undefined}
+                  onMouseMove={() => i !== hit && setHit(i)}
+                  // The field keeps focus, so ↑↓ go on working after a click misses.
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => jump(r)}
+                >
+                  <span>{r.title}</span>
+                  <small>{[SECTION_LABELS[r.section], r.group].filter(Boolean).join(" › ")}</small>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="settings-none" role="status">No settings found</p>
+          ))}
+          <Tabs.List className="settings-list" aria-label="Settings sections" hidden={searching}>
             {SECTIONS.map(({ id, label, icon: Icon }) => (
               <Tabs.Trigger key={id} value={id} className="settings-tab">
                 <Icon size={16} weight={id === section ? "fill" : "regular"} aria-hidden="true" />
@@ -569,7 +675,7 @@ function QuizShortcut({ notify }: { notify: Notify }) {
 /** `title`: only where a section holds more than one group. */
 export function Group({ title, children }: { title?: string; children: ReactNode }) {
   return (
-    <section className="settings-group">
+    <section className="settings-group" data-setting={title ? settingId(title) : undefined}>
       {title && <h2>{title}</h2>}
       <div className="settings-card">{children}</div>
     </section>
@@ -579,7 +685,7 @@ export function Group({ title, children }: { title?: string; children: ReactNode
 /** `text`: one line the title can't say, or none. */
 export function Row({ title, text, htmlFor, children }: { title: string; text?: string; htmlFor?: string; children?: ReactNode }) {
   return (
-    <div className="settings-row">
+    <div className="settings-row" data-setting={settingId(title)}>
       <div className="settings-row-text">
         {htmlFor ? <label htmlFor={htmlFor}>{title}</label> : <span>{title}</span>}
         {text && <p>{text}</p>}
@@ -642,12 +748,13 @@ export function CloudAccount() {
       <div ref={box} className="cloud-account">
         {signedIn ? (
           <>
-            <Row title="Signed in with Apple" text="Ore Cloud will carry imports and sync. Nothing uses your account yet.">
+            <Row title="Signed in with Apple" text="Your account keeps Ore Sync.">
               <button className="settings-btn" disabled={!!busy} onClick={() => void run("out", "sign out", cloud.signOut)}>
                 {busy === "out" ? "Signing out…" : "Sign out"}
               </button>
             </Row>
-            <Row title="Delete account" text={`Deletes everything Ore Cloud keeps about you. Your library on this ${here} stays.`}>
+            <SyncRows />
+            <Row title="Delete account" text={`Deletes everything Ore Cloud keeps about you, your synced library too. Your library on this ${here} stays.`}>
               {busy === "delete" ? (
                 <button className="settings-btn" disabled>Deleting…</button>
               ) : PHONE ? (
@@ -665,7 +772,7 @@ export function CloudAccount() {
             </Row>
           </>
         ) : (
-          <Row title="Account" text="Ore Cloud will carry imports and sync. Nothing uses an account yet.">
+          <Row title="Account" text="Sign in to keep this Mac and your iPhone in step with Ore Sync, free up to 1 GB.">
             <button className="apple-btn" disabled={!!busy} onClick={() => void run("in", "sign in", cloud.signIn)}>
               <AppleLogo />
               Sign in with Apple
@@ -682,6 +789,96 @@ export function CloudAccount() {
         {error && <p className="err cloud-error" role="alert">{error}</p>}
       </div>
     </Group>
+  );
+}
+
+/** Ore Sync (docs/design/ore-sync.md, D405): this Mac and the iPhone in step through Ore Cloud, sealed with a key only
+ *  his devices hold. The Mac turns it on and gives the recovery code; the iPhone takes the code, then starts again on
+ *  its own synced folder (turning it off goes back to iCloud Drive, which the Mac keeps up to date). */
+function SyncRows() {
+  const [on, setOn] = useState<boolean | null>(null);
+  const [code, setCode] = useState<string | null>(null);
+  const [typed, setTyped] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    let live = true;
+    const ask = PHONE ? import("./phone/sync").then((m) => m.syncKey()).then(Boolean) : import("./sync").then((m) => m.syncSettings.status()).then((s) => s.on);
+    ask.then((v) => live && setOn(v), () => live && setOn(false));
+    return () => { live = false; };
+  }, []);
+  const act = async (what: string, f: () => Promise<void>) => {
+    setError(null);
+    try {
+      await f();
+    } catch (e) {
+      setError(errorText(e, what));
+    }
+  };
+  // The iPhone starts again on the other folder: its whole library comes from the other place.
+  const restart = () => location.reload();
+  const macOn = () => act("turn on Ore Sync", async () => {
+    setCode(await (await import("./sync")).syncSettings.turnOn());
+    setOn(true);
+  });
+  const macShow = () => act("show the code", async () => setCode(await (await import("./sync")).syncSettings.turnOn()));
+  const macOff = () => act("turn off Ore Sync", async () => ((await (await import("./sync")).syncSettings.turnOff()), setOn(false), setCode(null)));
+  const phoneJoin = (c: string) => act("turn on Ore Sync", async () => ((await (await import("./phone/sync")).joinSync(c)), restart()));
+  const phoneOff = () => act("turn off Ore Sync", async () => ((await (await import("./phone/sync")).leaveSync()), restart()));
+  const copy = (c: string) => void navigator.clipboard.writeText(c).then(() => (setCopied(true), setTimeout(() => setCopied(false), 1500)), (e) => setError(errorText(e, "copy the code")));
+
+  if (on === null) return null;
+  return (
+    <>
+      {PHONE ? (
+        on ? (
+          <Row title="Ore Sync" text="On. This iPhone and your Mac stay in step through Ore Cloud.">
+            <button className="settings-btn" onClick={() => void phoneOff()}>Turn off</button>
+          </Row>
+        ) : typed === null ? (
+          <Row title="Ore Sync" text="Keeps this iPhone and your Mac in step, free up to 1 GB. Turn it on on your Mac first, then copy its code.">
+            <button className="settings-btn" onClick={() => setTyped("")}>Turn on</button>
+          </Row>
+        ) : (
+          <Row title="Recovery code" htmlFor="sync-code" text="Paste the code your Mac showed.">
+            <input
+              id="sync-code"
+              className="field sync-code"
+              autoFocus
+              autoCapitalize="characters"
+              autoCorrect="off"
+              spellCheck={false}
+              placeholder="XXXX-XXXX-…"
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && typed.trim() && void phoneJoin(typed)}
+            />
+            <button className="settings-btn" disabled={!typed.trim()} onClick={() => void phoneJoin(typed)}>Join</button>
+          </Row>
+        )
+      ) : on || code ? (
+        <>
+          <Row title="Ore Sync" text={code ? "On. On your iPhone: Settings › Ore Cloud › Ore Sync › Turn on, and paste this code. Keep a copy somewhere safe: without it and a device, nobody can open your synced library." : "On. This Mac and your iPhone stay in step through Ore Cloud."}>
+            <button className="settings-btn" onClick={() => void macOff()}>Turn off</button>
+          </Row>
+          <Row title="Recovery code">
+            {code ? (
+              <>
+                <code className="sync-code">{code}</code>
+                <button className="settings-btn" onClick={() => copy(code)}>{copied ? "Copied" : "Copy"}</button>
+              </>
+            ) : (
+              <button className="settings-btn" onClick={() => void macShow()}>Show</button>
+            )}
+          </Row>
+        </>
+      ) : (
+        <Row title="Ore Sync" text="Keeps this Mac and your iPhone in step, sealed so only your devices can read it. Free up to 1 GB.">
+          <button className="settings-btn" onClick={() => void macOn()}>Turn on</button>
+        </Row>
+      )}
+      {error && <p className="err cloud-error" role="alert">{error}</p>}
+    </>
   );
 }
 

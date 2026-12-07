@@ -1,7 +1,7 @@
 // Ore Sync's core (docs/design/ore-sync.md): sealing, the merge, and devices syncing through a stand-in server.
 import { describe, expect, test } from "bun:test";
 import fc from "fast-check";
-import { emptyState, sync, type Device, type Entry, type Files, type Put, type Remote } from "../src/sync/client.ts";
+import { Away, Changed, emptyState, sync, type Device, type Entry, type Files, type Put, type Remote } from "../src/sync/client.ts";
 import { fileId, fromRecoveryCode, keysFrom, newLibraryKey, open, recoveryCode, seal } from "../src/sync/crypto.ts";
 import { merge, mergeLines } from "../src/sync/merge.ts";
 
@@ -310,6 +310,81 @@ describe("devices in step", () => {
     phone!.map.set("n.md", enc.encode("phone"));
     expect((await sync({ ...phone!.d, remote: racing })).pending).toBe(true);
     expect((await sync(phone!.d)).pending).toBeUndefined();
+  });
+
+  test("a file this device can't read now (iCloud took it off the disk) is never sent as a delete, and what came for it waits", async () => {
+    const { remote, head } = standIn();
+    const [a, b] = await devices(2, remote, [{ "n.md": "one\n" }]);
+    await sync(a!.d);
+    await sync(b!.d);
+    const away = new Set(["n.md"]);
+    const read = a!.files.read;
+    a!.files.read = async (p) => {
+      if (away.has(p)) throw new Away(p);
+      return read(p);
+    };
+    b!.map.set("n.md", enc.encode("two\n"));
+    await sync(b!.d);
+    const r = await sync(a!.d);
+    expect([...head.values()].every((e) => e.blob)).toBe(true);
+    expect(r.pending).toBe(true);
+    expect(a!.text()["n.md"]).toBe("one\n");
+    away.clear();
+    await sync(a!.d);
+    expect(a!.text()["n.md"]).toBe("two\n");
+  });
+
+  test("a write that met an edit here is taken next sync, even when the edit put the file back as it last synced", async () => {
+    const { remote } = standIn();
+    const [a, b] = await devices(2, remote, [{ "n.md": "one\n" }]);
+    await sync(a!.d);
+    await sync(b!.d);
+    b!.map.set("n.md", enc.encode("one\ntwo\n"));
+    await sync(b!.d);
+    // The app writes the file during the sync's write, back to what it last synced (an undo).
+    a!.map.set("n.md", enc.encode("one\nmine\n"));
+    const write = a!.files.write;
+    a!.files.write = async () => {
+      a!.map.set("n.md", enc.encode("one\n"));
+      throw new Changed("n.md");
+    };
+    await sync(a!.d);
+    a!.files.write = write;
+    await sync(a!.d);
+    expect(a!.text()["n.md"]).toBe("one\ntwo\n");
+  });
+
+  test("a library sealed under another key says so in words, not a crypto error", async () => {
+    const { remote } = standIn();
+    const [a] = await devices(1, remote, [{ "n.md": "one\n" }]);
+    await sync(a!.d);
+    const other = { keys: await keysFrom(newLibraryKey()), remote, files: memFiles().files, state: emptyState() };
+    await expect(sync(other)).rejects.toThrow(/code/);
+  });
+
+  test("a long pull says how far it is after each file, with the state already holding what came, so a save then resumes there", async () => {
+    const { remote } = standIn();
+    const [a, b] = await devices(2, remote, [{ "a.md": "1", "b.md": "2", "c.md": "3" }]);
+    await sync(a!.d);
+    const told: [number, number, number][] = [];
+    b!.d.progress = async (done, of) => void told.push([done, of, Object.keys(b!.d.state.files).length]);
+    await sync(b!.d);
+    expect(told).toEqual([
+      [1, 3, 1],
+      [2, 3, 2],
+      [3, 3, 3],
+    ]);
+    // Saved after the second file and closed: the next sync takes only the third.
+    const c = { ...b!.d, state: emptyState(), files: memFiles({ "a.md": "1", "b.md": "2" }).files };
+    told.length = 0;
+    b!.d.progress = undefined;
+    const saved = structuredClone(b!.d.state);
+    delete saved.files[Object.keys(saved.files).find((id) => saved.files[id]!.path === "c.md")!];
+    saved.seq = 2;
+    c.state = saved;
+    c.progress = async (done, of) => void told.push([done, of, 0]);
+    await sync(c);
+    expect(told.map(([d, o]) => [d, o])).toEqual([[1, 1]]);
   });
 
   test("nothing changed: a sync is one small request", async () => {
