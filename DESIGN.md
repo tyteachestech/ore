@@ -16,7 +16,7 @@ colors:
   faint: "#8c8c8a"
   accent: "#e4e4e2"  # focus and links stay neutral (D129)
   error: "#ff7b7b"
-  intent-keep: "#eabd1b"  # jewel intents (D-new-jewel-colours)
+  intent-keep: "#eabd1b"  # jewel intents (D406)
   intent-card: "#2fb3fd"
   intent-question: "#b58ffd"
   lamp: "#ffb224"  # running right now: the radio playing, the mole's helmet lamp (the lamp, D263)
@@ -132,7 +132,7 @@ The look is "quiet terminal": a calm, modern Mac app with one dot-matrix signatu
 - **Accent.** One accent (`accent`). It is used only for focus, links, the caret and text selection.
 - **Intent colours.** These are the only other hues. They paint highlights as a tint (Keep a warm gold, since plain yellow at low alpha goes olive on the dark page), colour each intent icon in the popup, and fill the active intent. Highlighted text is always full-contrast `text`, even in a playing transcript's dimmed part.
 - **Progress green** (`--c-green`). It marks progress: the goal ring, rubric ticks and the finish verdict. It is never a link or focus colour.
-- **Jewel tones** (D-new-jewel-colours). Intent and skill colours sit at the strongest chroma sRGB holds, with OKLCH lightness between 0.73 and 0.82 so none shouts over another; each is 6:1 or more on `ground`. A new one is picked the same way, never a pastel.
+- **Jewel tones** (D406). Intent and skill colours sit at the strongest chroma sRGB holds, with OKLCH lightness between 0.73 and 0.82 so none shouts over another; each is 6:1 or more on `ground`. A new one is picked the same way, never a pastel.
 - **Skill colours** (`--c-*`). These tint a skill's icon, tile and its selected sidebar row, never text on their own.
 
 ## Typography
