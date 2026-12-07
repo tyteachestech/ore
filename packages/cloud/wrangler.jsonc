@@ -10,10 +10,17 @@
   "durable_objects": {
     "bindings": [
       { "name": "ORE", "class_name": "Ore" },
-      { "name": "IMPORTER", "class_name": "Importer" }
+      { "name": "IMPORTER", "class_name": "Importer" },
+      // Ore Sync: one per person's library, its log in its own SQLite (library.ts).
+      { "name": "LIBRARY", "class_name": "Library" }
     ]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Ore", "Importer"] }],
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["Ore", "Importer"] },
+    { "tag": "v2", "new_sqlite_classes": ["Library"] }
+  ],
+  // Ore Sync's sealed files (D402). Deploy makes the bucket if it isn't there.
+  "r2_buckets": [{ "binding": "SYNC", "bucket_name": "ore-sync" }],
   // One Container, each import in a process of its own inside it (isolate.ts); 4 GiB holds the four at once
   // the server lets in (IMPORTS.total). Reopen the size with the phone's real largest sources.
   "containers": [
