@@ -38,6 +38,13 @@ const viaShell = (async (url: string | URL | Request, init?: RequestInit) => {
 
 let running: Promise<Result | null> | null = null;
 
+/** A pull this long shows how far it is (PhoneApp's toast, `ore:sync-progress` with `{ done, of }`, then
+ *  `ore:sync-done`); a few files come and go without a word. */
+const LONG = 20;
+/** Files taken between saves of the state (and the folder's writes before it), so a sync cut off (the app closed,
+ *  iOS suspending it) carries on from there instead of starting over. */
+const SAVE_EVERY = 25;
+
 /** What a sync says, on the screen PhoneApp shows: an `ore:sync-said` event with `{ text, kind }`. */
 const tell = syncTeller("this iPhone", (text, kind) => dispatchEvent(new CustomEvent("ore:sync-said", { detail: { text, kind } })));
 
@@ -50,17 +57,23 @@ export function syncNow(prefix: string, turn: <T>(f: () => Promise<T>) => Promis
     const keys = await keysFrom(fromRecoveryCode(code));
     const saved = localStorage.getItem(STATE);
     const state: State = saved ? (JSON.parse(saved) as State) : emptyState();
+    // The files on disk first, then the state that says they came: never a state ahead of the folder.
+    const save = async () => (await flush(), localStorage.setItem(STATE, JSON.stringify(state)));
+    let shown = false;
+    const progress = async (done: number, of: number) => {
+      if (of >= LONG) (shown = true), dispatchEvent(new CustomEvent("ore:sync-progress", { detail: { done, of } }));
+      if (done % SAVE_EVERY === 0) await save();
+    };
     try {
-      const r = await sync({ keys, remote: httpRemote("https://sync", "", viaShell), files: syncFiles(prefix, turn), state });
+      const r = await sync({ keys, remote: httpRemote("https://sync", "", viaShell), files: syncFiles(prefix, turn), state, progress });
       tell(r);
       return r;
     } catch (e) {
       tell(e instanceof Error ? e : new Error(String(e)));
       return null;
     } finally {
-      localStorage.setItem(STATE, JSON.stringify(state));
-      // What it brought lands in the folder before iOS can suspend the app.
-      await flush();
+      await save();
+      if (shown) dispatchEvent(new Event("ore:sync-done"));
     }
   })().finally(() => (running = null));
   return running;

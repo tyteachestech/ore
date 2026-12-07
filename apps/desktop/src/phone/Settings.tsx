@@ -11,6 +11,7 @@ import { change, valueChange } from "../change";
 import { ore, opt, pullFromMac } from "../ore";
 import { errorText, type Notify } from "../util";
 import { syncState } from "./fs";
+import { syncKey } from "./sync";
 import { allowReminders, planReminders } from "./reminder";
 
 type Review = { goal_minutes: number; weekdays_only: boolean; new_per_day: number; plan: string; reminder: string };
@@ -210,6 +211,9 @@ function ReminderTime({ value, onSave }: { value: string; onSave: (t: string) =>
 function Sync({ onPulled }: { onPulled: () => void }) {
   const [s, setS] = useState(syncState);
   const [checking, setChecking] = useState(false);
+  // With Ore Sync on the library isn't the iCloud folder: Ore Cloud's own rows say how it is.
+  const [viaCloud, setViaCloud] = useState<boolean | null>(null);
+  useEffect(() => void syncKey().then((k) => setViaCloud(!!k)), []);
   useEffect(() => {
     const t = setInterval(() => setS(syncState()), 2000);
     return () => clearInterval(t);
@@ -229,6 +233,7 @@ function Sync({ onPulled }: { onPulled: () => void }) {
         : s.unsent
           ? `Sending ${s.unsent} ${s.unsent === 1 ? "change" : "changes"} to iCloud.`
           : `Up to date${s.at ? `, checked ${ago(s.at)}` : ""}.`;
+  if (viaCloud !== false) return null;
   return (
     <Row title="Library" text={line}>
       {s.icloud && (
