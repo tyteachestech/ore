@@ -16,6 +16,7 @@ import pixelmatch from "pixelmatch";
 import { PNG } from "pngjs";
 import { loaded } from "./auto-update";
 import { MAC_WALK, stepBody } from "./nightly-walk";
+import { testSyncEnv } from "./mock/sync-env";
 
 const LABEL = "com.tylerpoelking.ore.nightly";
 const repo = resolve(import.meta.dir, "../../..");
@@ -116,7 +117,7 @@ async function mac(lib: string, out: string): Promise<string[]> {
   const probe = Bun.serve({ port: 0, fetch: () => new Response() });
   const port = probe.port!;
   probe.stop(true);
-  const proc = spawn(join(app, "Contents/MacOS", bin), [], { stdio: "ignore", env: { ...process.env, ORE_LIBRARY: lib, ORE_NO_ENRICH: "1", TAURI_WEBDRIVER_PORT: String(port) } });
+  const proc = spawn(join(app, "Contents/MacOS", bin), [], { stdio: "ignore", env: { ...process.env, ...testSyncEnv(lib), ORE_LIBRARY: lib, ORE_NO_ENRICH: "1", TAURI_WEBDRIVER_PORT: String(port) } });
   const base = `http://127.0.0.1:${port}`;
   const call = async (method: string, path: string, body?: unknown) => {
     const r = await fetch(base + path, { method, headers: { "content-type": "application/json" }, body: body === undefined ? undefined : JSON.stringify(body) });
