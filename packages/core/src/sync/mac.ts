@@ -53,8 +53,9 @@ export const syncStatus = (root = libraryRoot()): SyncStatus => ({ on: !!read(KE
 /** Turns Ore Sync on with a new library key, or keeps the one there is: the recovery code, to type (or paste) on
  *  the iPhone and to keep somewhere safe. */
 export function turnOn(root = libraryRoot()): string {
-  secret(LIBRARY, resolve(root));
   const kept = read(KEY) || read(KEY_OFF);
+  // A key there is keeps its library: `on` from a scratch library (a test) never moves it there.
+  if (!kept || !read(LIBRARY)) secret(LIBRARY, resolve(kept ? bound() : root));
   if (kept) {
     if (!read(KEY)) secret(KEY, kept);
     rmSync(join(home(), KEY_OFF), { force: true });

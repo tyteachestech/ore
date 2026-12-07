@@ -144,6 +144,9 @@ test("Ore Sync syncs only the library it was turned on for: a scratch library (a
   expect(await sync.exited).not.toBe(0);
   expect(await new Response(sync.stderr).text()).toMatch(/only for the library at/);
   expect(existsSync(join(other, "mine.md"))).toBe(false);
+  // Turning it on from there keeps the key's library.
+  expect(await run("sync", "on").exited).toBe(0);
+  expect(readFileSync(join(a.home, "sync-library"), "utf8")).toBe(a.root);
 });
 
 test("a key from before libraries were named belongs to the default library (~/Ore) only", async () => {
