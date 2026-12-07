@@ -9,6 +9,8 @@ for (const k of ["window", "document", "HTMLElement", "Node", "MutationObserver"
   (globalThis as Record<string, unknown>)[k] = typeof v === "function" && /^[a-z]/.test(k) ? (v as (...a: unknown[]) => unknown).bind(w) : v;
 }
 (globalThis as Record<string, unknown>).IS_REACT_ACT_ENVIRONMENT = true;
+// The page's storage, so a failed save's draft is read back as a relaunch reads it (F1013).
+(globalThis as Record<string, unknown>).localStorage = w.localStorage;
 
 const disk: Record<string, string> = { a: "note A", b: "note B" };
 const calls: string[][] = [];
@@ -18,6 +20,8 @@ let slow = 0;
 let failSets = false;
 /** The next this many reads (`ore notes <id>`) fail: the CLI missing, the library folder unreachable. */
 let failReads = 0;
+/** Set: the file gained this outside the app (an agent, the phone) and a save merges it in, as `ore notes --base` does. */
+let outside: string | null = null;
 (w as unknown as Record<string, unknown>).__TAURI_INTERNALS__ = {
   invoke: async (_cmd: string, { args, stdin }: { args: string[]; stdin: string | null }) => {
     // A save sends its text on stdin (`--stdin`, F929); read here as the `--set=` and `--base=` it stands for.
@@ -30,6 +34,11 @@ let failReads = 0;
     const [, id, set] = args;
     if (failSets && set?.startsWith("--set=")) throw "disk full";
     if (set === undefined && failReads > 0 && failReads--) throw "library folder unreachable";
+    if (set?.startsWith("--set=") && outside !== null) {
+      disk[id!] = set.slice(6) + outside;
+      outside = null;
+      return { text: disk[id!], dir: `/lib/${id}`, merged: true };
+    }
     if (set?.startsWith("--set=")) disk[id!] = set.slice(6);
     return { text: disk[id!], dir: `/lib/${id}`, merged: false };
   },
@@ -255,4 +264,110 @@ test("a note's text goes to `ore` on stdin, never in its arguments, which have a
   internals.invoke = real;
   expect(disk.big).toBe(long);
   expect(Math.max(...sent.flatMap((a) => a.args.map((x) => x.length)))).toBeLessThan(1000);
+});
+
+// These four were journeys in e2e/journeys/notes.ts (retired 2026-12-07): the logic is the hook's, and each test
+// fails on the bug planted in Notes.tsx that its journey caught (the PR lists them).
+
+test("a switch right after typing saves what the editor shows, before it has reported it", async () => {
+  // The editor reports edits 200 ms after typing stops; a switch inside that window read only the older draft.
+  let notes!: Notes;
+  const Probe = ({ id }: { id: string }) => {
+    notes = useSourceNote(id, () => forget());
+    return null;
+  };
+  disk.s = "Start.";
+  const root = createRoot(document.createElement("div") as unknown as Element);
+  await act(async () => root.render(React.createElement(Probe, { id: "s" })));
+  notes.pull.current = () => "Start. Typed a moment ago.";
+  await act(async () => root.render(React.createElement(Probe, { id: "b" })));
+  await act(async () => new Promise((r) => setTimeout(r, 0)));
+  expect(disk.s).toBe("Start. Typed a moment ago.");
+  notes.pull.current = null; // as A's editor does as it closes
+  await act(async () => root.render(React.createElement(Probe, { id: "s" })));
+  await act(async () => new Promise((r) => setTimeout(r, 10)));
+  expect(notes.text).toBe("Start. Typed a moment ago.");
+  await act(async () => root.unmount());
+});
+
+test("back from time away, the note shows what the file gained outside, unless he has typed since (F173)", async () => {
+  const { LIBRARY_BACK } = await import("../src/util");
+  let notes!: Notes;
+  const quiet = () => forget();
+  const Probe = () => {
+    notes = useSourceNote("o", quiet);
+    return null;
+  };
+  disk.o = "Mine.";
+  const root = createRoot(document.createElement("div") as unknown as Element);
+  await act(async () => root.render(React.createElement(Probe)));
+  disk.o = "Mine.\n\nWritten by the phone.";
+  await act(async () => void window.dispatchEvent(new w.Event(LIBRARY_BACK) as unknown as Event));
+  await act(async () => new Promise((r) => setTimeout(r, 0)));
+  expect(notes.text).toBe("Mine.\n\nWritten by the phone.");
+  // Typed and not yet saved: his draft stays (the save merges the file in).
+  await act(async () => notes.edit("Mine.\n\nWritten by the phone. And me."));
+  disk.o = "Changed again outside.";
+  await act(async () => void window.dispatchEvent(new w.Event(LIBRARY_BACK) as unknown as Event));
+  await act(async () => new Promise((r) => setTimeout(r, 0)));
+  expect(notes.text).toBe("Mine.\n\nWritten by the phone. And me.");
+  await act(async () => root.unmount());
+});
+
+test("words typed while a save that merges an outside edit is in flight are kept, and saved next", async () => {
+  let notes!: Notes;
+  const quiet = () => forget();
+  const Probe = () => {
+    notes = useSourceNote("m", quiet);
+    return null;
+  };
+  disk.m = "Original.";
+  const root = createRoot(document.createElement("div") as unknown as Element);
+  await act(async () => root.render(React.createElement(Probe)));
+  let shown = "Original. First edit.";
+  notes.pull.current = () => shown;
+  await act(async () => notes.edit(shown));
+  outside = "\n\nOutside line.";
+  slow = 30;
+  let saving!: Promise<boolean>;
+  await act(async () => void (saving = notes.flush()));
+  shown = "Original. First edit. LATE WORDS."; // typed inside the editor's report delay, as the save comes back
+  await act(async () => void (await saving));
+  slow = 0;
+  expect(notes.text).toBe("Original. First edit.");
+  expect(disk.m).toBe("Original. First edit.\n\nOutside line.");
+  await act(async () => void (await notes.flush()));
+  // Saved against what his first save wrote, so `ore notes --base` merges the outside line in again.
+  const last = calls.findLast((c) => c[1] === "m" && c[2]?.startsWith("--set="))!;
+  expect(last[2]).toBe("--set=Original. First edit. LATE WORDS.");
+  expect(last[3]).toBe("--base=Original. First edit.");
+  await act(async () => root.unmount());
+});
+
+test("words whose save failed are kept in the page's storage, for when the app is opened again (F1013)", async () => {
+  const { flushKept, kept } = await import("../src/util");
+  let notes!: Notes;
+  const quiet = () => forget();
+  const Probe = () => {
+    notes = useSourceNote("full", quiet);
+    return null;
+  };
+  disk.full = "";
+  const root = createRoot(document.createElement("div") as unknown as Element);
+  await act(async () => root.render(React.createElement(Probe)));
+  failSets = true;
+  await act(async () => notes.edit("Written while the disk was full."));
+  await act(async () => void (await notes.flush()));
+  failSets = false;
+  flushKept();
+  // What a relaunch reads: a new store over the same storage.
+  expect(kept<{ text: string }>("ore.notes-unsaved", 30 * 24 * 3600_000).get("full")?.text).toBe("Written while the disk was full.");
+  // Opened again with the disk back: the kept words show and reach the file.
+  await act(async () => root.unmount());
+  const again = createRoot(document.createElement("div") as unknown as Element);
+  await act(async () => again.render(React.createElement(Probe)));
+  await act(async () => new Promise((r) => setTimeout(r, 10)));
+  expect(notes.text).toBe("Written while the disk was full.");
+  expect(disk.full).toBe("Written while the disk was full.");
+  await act(async () => again.unmount());
 });

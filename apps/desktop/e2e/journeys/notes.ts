@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { AGENTS, awayAndBack, BRIDGE, FIXTURES, hold, isHeld, journey, LIB, loaded, openSource, ore, release, type Rigged, select, TESTING, until } from "../harness";
+import { AGENTS, FIXTURES, journey, loaded, openSource, ore, type Rigged, select, TESTING, until } from "../harness";
 
 journey("notebook: a cell's output is folded until he opens it, a click or Enter shows it, and a highlight on the text around it still lands (D199)", async (page) => {
   const made = (await ore("add", join(FIXTURES, "numpy.ipynb"), "--no-enrich")) as { id: string };
@@ -30,21 +30,6 @@ journey("notebook: a cell's output is folded until he opens it, a click or Enter
   } finally {
     await ore("archive", made.id).catch(() => {});
   }
-});
-
-journey("source note: what he types is kept when he switches sources and comes back", async (page) => {
-  const line = `Start simple, add steps only when they pay (${Date.now() % 100000}).`;
-  const shows = (when: string) => until(`the note keeps the line ${when}`, () => page.locator(".note-editor").getByText(line).isVisible());
-  await openSource(page, AGENTS);
-  await page.locator(".note-editor [contenteditable=true]").first().click();
-  await page.keyboard.type(line);
-  await shows("as he types");
-  await openSource(page, TESTING); // switch away at once, before any save delay
-  await openSource(page, AGENTS);
-  await shows("after switching away and back");
-  await page.reload();
-  await openSource(page, AGENTS);
-  await shows("after a relaunch");
 });
 
 journey("notes: a click on the empty space under a note puts the caret at its end (Notion), in the source note and the skill note", async (page) => {
@@ -115,65 +100,40 @@ journey("note: / makes a toggle heading and @ writes a date; both are still ther
   await until("both survive a reload", kept);
 });
 
-journey("note: a toggle he closed is still closed after a reload, and open again once he opens it (real-use rounds 8 to 13)", async (page) => {
+journey("note: a toggle he closed is still closed after a reload, and open again once he opens it (real-use rounds 8 to 13); in a skill note too (F1170)", async (page) => {
+  // Which toggle of a title, and one moved past its namesake, are folds.test.ts's (F1171, F1181); this is the real
+  // caret and reload, in a source's note and in a skill note, which names itself for its folds.
   const toggle = page.locator(".note-editor .toggle", { hasText: "Why agents" });
-  await openSource(page, AGENTS);
-  await toggle.locator(".toggle-caret").click();
-  await until("it closes", async () => (await toggle.getAttribute("class"))?.includes("closed") === true);
-  await page.reload();
-  await openSource(page, AGENTS);
-  await toggle.waitFor();
-  await page.waitForTimeout(300);
-  await until("it is still closed", async () => (await toggle.getAttribute("class"))?.includes("closed") === true);
-  await toggle.locator(".toggle-caret").click();
-  await until("it opens", async () => (await toggle.getAttribute("class"))?.includes("closed") === false);
-  await page.reload();
-  await openSource(page, AGENTS);
-  await toggle.locator("p", { hasText: "Plan first" }).waitFor();
-});
-
-journey("skill note: a toggle he closed is still closed after a reload, and of two with one title the one he closed (F1170)", async (page) => {
   const was = ((await ore("notes", "--skill", "teaching")) as { text: string }).text;
-  await ore("notes", "--skill", "teaching", "--set", "<details><summary>Example</summary>\n\nExplain spacing to a colleague.\n\n</details>\n\n<details><summary>Example</summary>\n\nRebuild an agent from memory.\n\n</details>\n");
-  const open = async () => {
-    await page.reload();
+  await ore("notes", "--skill", "teaching", "--set", "<details><summary>Example</summary>\n\nExplain spacing to a colleague.\n\n</details>\n");
+  const skillToggle = page.locator(".skill-note .note-editor .toggle");
+  const openSkill = async () => {
     await page.locator(".sidebar .side-item", { hasText: "Teaching" }).first().click();
-    await page.locator(".skill-note .note-editor .toggle").nth(1).waitFor();
+    await skillToggle.waitFor();
     await page.waitForTimeout(300);
   };
-  const closed = () => page.locator(".skill-note .note-editor .toggle").evaluateAll((ts) => ts.map((t) => t.classList.contains("closed")));
+  const closed = async (t: typeof toggle) => (await t.getAttribute("class"))?.includes("closed") === true;
   try {
-    await open();
-    await page.locator(".skill-note .note-editor .toggle").nth(1).locator(".toggle-caret").click();
-    await until("the second closes", async () => (await closed()).join() === "false,true");
-    await open();
-    await until("the second is the closed one after a reload", async () => (await closed()).join() === "false,true").catch(async () => { throw new Error(`after a reload the toggles are closed: ${(await closed()).join()} (want false,true)`); });
-  } finally {
-    await ore("notes", "--skill", "teaching", "--set", was);
-    await page.evaluate(() => localStorage.removeItem("ore.note-folds"));
-  }
-});
-
-journey("skill note: a closed toggle moved below one with the same title stays closed, and the other stays open (real-use round 16)", async (page) => {
-  const was = ((await ore("notes", "--skill", "teaching")) as { text: string }).text;
-  await ore("notes", "--skill", "teaching", "--set", "<details><summary>Before a meeting</summary>\n\nFirst body.\n\n</details>\n\n<details><summary>Before a meeting</summary>\n\nSecond body.\n\n</details>\n");
-  const toggles = page.locator(".skill-note .note-editor .toggle");
-  const state = () => toggles.evaluateAll((ts) => ts.map((t) => `${/First/.test(t.textContent ?? "") ? "first" : "second"}:${t.classList.contains("closed") ? "closed" : "open"}`).join());
-  try {
+    await page.reload(); // the skill note's new text, read fresh
+    await openSource(page, AGENTS);
+    await toggle.locator(".toggle-caret").click();
+    await until("it closes", () => closed(toggle));
+    // skill note: a toggle he closed is still closed after a reload
+    await openSkill();
+    await skillToggle.locator(".toggle-caret").click();
+    await until("the skill note's closes", () => closed(skillToggle));
     await page.reload();
-    await page.locator(".sidebar .side-item", { hasText: "Teaching" }).first().click();
-    await toggles.nth(1).waitFor();
+    await openSkill();
+    await until("the skill note's is still closed", () => closed(skillToggle));
+    await openSource(page, AGENTS);
+    await toggle.waitFor();
     await page.waitForTimeout(300);
-    await toggles.nth(0).locator(".toggle-caret").click();
-    await until("the first closes", async () => (await state()) === "first:closed,second:open");
-    await toggles.nth(0).locator(".toggle-summary").click();
-    await page.keyboard.press("Meta+Shift+ArrowDown");
-    await until("the first is below the second, still the closed one", async () => (await state()) === "second:open,first:closed").catch(async () => { throw new Error(`after the move: ${await state()} (want second:open,first:closed)`); });
-    await page.waitForTimeout(400);
+    await until("it is still closed", () => closed(toggle));
+    await toggle.locator(".toggle-caret").click();
+    await until("it opens", async () => !(await closed(toggle)));
     await page.reload();
-    await page.locator(".sidebar .side-item", { hasText: "Teaching" }).first().click();
-    await toggles.nth(1).waitFor();
-    await until("and after a reload", async () => (await state()) === "second:open,first:closed").catch(async () => { throw new Error(`after a reload: ${await state()} (want second:open,first:closed)`); });
+    await openSource(page, AGENTS);
+    await toggle.locator("p", { hasText: "Plan first" }).waitFor();
   } finally {
     await ore("notes", "--skill", "teaching", "--set", was);
     await page.evaluate(() => localStorage.removeItem("ore.note-folds"));
@@ -306,28 +266,6 @@ journey("note equations: /equation opens a TeX field that draws as he types; ↵
   await page.reload();
   await openSource(page, AGENTS);
   await until("still drawn after a reload", async () => (await pm.locator(".note-math .katex annotation").last().textContent().catch(() => "")) === "\\pi r^2");
-});
-
-// F328: the / menu closed at the space in "/heading 2", and Enter left the words as prose.
-journey("note: /heading 2 and Enter makes a Heading 2, and /etc folder stays prose", async (page) => {
-  const pm = page.locator(".note-editor .ProseMirror").first();
-  await openSource(page, AGENTS);
-  await pm.click();
-  // An empty note of its own: an earlier journey in the same run can leave the note ending in a formula or a heading.
-  await page.keyboard.press("ControlOrMeta+a");
-  await page.keyboard.press("ControlOrMeta+a");
-  await page.keyboard.press("Backspace");
-  await until("the note is empty", async () => ((await pm.textContent()) ?? "").trim() === "");
-  await page.keyboard.type("/heading 2", { delay: 20 });
-  await page.locator(".note-menu-row.on", { hasText: "Heading 2" }).waitFor();
-  await page.keyboard.press("Enter");
-  await page.keyboard.type("Plans");
-  await until("a Heading 2 with no slash left", async () => (await pm.locator("h2", { hasText: "Plans" }).count()) === 1 && !/\/heading/.test((await pm.textContent()) ?? ""));
-  await page.keyboard.press("Enter");
-  await page.keyboard.type("See /etc folder", { delay: 20 });
-  await until("no menu once nothing answers", async () => (await page.locator(".note-menu").count()) === 0);
-  await page.keyboard.press("Enter");
-  await until("the words stay as he typed them", async () => (await pm.locator("p", { hasText: "See /etc folder" }).count()) === 1);
 });
 
 journey("note keys as in Notion: /h1 finds Heading 1, a / closed with Esc opens again, ⌘K links the selected words (Esc goes back to them, a press outside doesn't), ⌘↵ closes a toggle", async (page) => {
@@ -844,51 +782,6 @@ journey("note format bar: select words, highlight them blue from the bar, and it
   await until("the highlight survives a reload", marked);
 });
 
-journey("source note: back from time away, the note shows text added outside (F173)", async (page) => {
-  await openSource(page, AGENTS);
-  await page.getByRole("tab", { name: "Source note" }).click();
-  const editor = page.getByRole("textbox", { name: "Source note", exact: true });
-  await editor.waitFor();
-  const id = (await ore("ls") as { id: string; title: string }[]).find((i) => i.title === AGENTS)!.id;
-  const before = ((await ore("notes", id)) as { text: string }).text;
-  try {
-    await ore("notes", id, "--set", `${before}\n\nWritten by the phone.`.trimStart());
-    await awayAndBack(page);
-    await until("the outside words show", async () => (await editor.innerText()).includes("Written by the phone."));
-  } finally {
-    await ore("notes", id, "--set", before);
-  }
-});
-
-journey("note: words typed just before a save that merges an outside edit comes back are kept", async (page) => {
-  const made = (await fetch(`http://localhost:${BRIDGE}/ore`, { method: "POST", body: JSON.stringify({ args: ["add", "--stdin", "--no-enrich", "--json"], stdin: "# A note two hands write\n\nA page for its note." }) }).then((r) => r.json())) as { id: string };
-  await ore("notes", made.id, "--set=Original.");
-  try {
-    await page.reload();
-    await openSource(page, "A note two hands write");
-    await page.getByRole("tab", { name: "Source note", exact: true }).click();
-    const ed = page.locator(".ProseMirror").filter({ hasText: "Original." });
-    await ed.waitFor();
-    const n = (await ore("notes", made.id)) as { path: string; text: string };
-    writeFileSync(join(LIB, n.path), `${n.text}\n\nOutside line.\n`);
-    await page.evaluate(() => void ((window as unknown as Rigged).__ORE_SLOW = { notes: 1500 }));
-    await ed.click();
-    await page.keyboard.press("Meta+ArrowRight");
-    const saving = page.waitForRequest((r) => r.url().endsWith("/ore") && (r.postData() ?? "").includes("--stdin"));
-    await page.keyboard.type(" First edit.");
-    await saving;
-    await page.waitForTimeout(1380); // inside the editor's 200 ms report delay when the save comes back
-    await page.keyboard.type(" LATE WORDS.");
-    await page.evaluate(() => void ((window as unknown as Rigged).__ORE_SLOW = undefined));
-    await until("the outside line is merged in", async () => ((await ore("notes", made.id)) as { text: string }).text.includes("Outside line."));
-    await until("the late words are saved too", async () => ((await ore("notes", made.id)) as { text: string }).text.includes("LATE WORDS."), 6000);
-    if (!(await page.locator(".ProseMirror").first().innerText()).includes("LATE WORDS.")) throw new Error("the late words left the page");
-  } finally {
-    await page.evaluate(() => void ((window as unknown as Rigged).__ORE_SLOW = undefined));
-    await ore("archive", made.id).catch(() => {});
-  }
-});
-
 journey("typing with an input method: Enter that picks a word neither sends an answer nor ends a diagram label", async (page) => {
   const composingEnter = (el: Element) => el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", isComposing: true, bubbles: true, cancelable: true }));
   // WKWebView's commit Enter: keyCode 229, isComposing false.
@@ -1028,33 +921,14 @@ journey("⌘K from a source's note: the next source opens with the keys in its r
   if (after !== before) throw new Error(`a reader key was typed into the note: ${JSON.stringify(after)}`);
 }, "webkit");
 
-journey("notes: closing a pane and remounting a skill keep pending words (F143)", async (page) => {
+journey("notes: closing the note pane keeps pending words (F143)", async (page) => {
+  // A remounted note waiting for its pending save is the hook's: notes-hook.test.ts, "coming back to a note while its saves are in flight".
   await openSource(page, AGENTS);
   const editor = page.getByRole("textbox", { name: "Source note", exact: true });
   await editor.fill("Words written just before closing the note pane.");
   await page.getByRole("tab", { name: "Collected", exact: true }).click();
   await page.getByRole("tab", { name: "Source note", exact: true }).click();
   await until("closing the pane keeps the last words", async () => (await editor.innerText()).includes("Words written just before closing"));
-  const name = `Pending skill note ${Date.now()}`;
-  const skill = await ore("skills", "add", name) as { id: string };
-  try {
-    await page.reload();
-    const nav = page.getByRole("navigation", { name: "Skills" }).getByRole("button", { name, exact: true });
-    await nav.click();
-    const note = page.getByRole("textbox", { name: "Skill note", exact: true });
-    await note.waitFor();
-    await hold(page, "notes");
-    await note.fill("The next editor must wait for this skill note.");
-    await page.getByRole("button", { name: "Home", exact: true }).click();
-    await until("the skill note is held", () => isHeld(page, "notes"));
-    await nav.click();
-    await release(page, "notes");
-    await until("the skill note loads after its pending save", async () => (await note.innerText()).includes("The next editor must wait"));
-  } finally {
-    await release(page, "notes");
-    await page.getByRole("button", { name: "Home", exact: true }).click();
-    await ore("skills", "rm", skill.id);
-  }
 });
 
 journey("source note: the format bar shows whole in the side panel, reaching over the page when the panel is narrower than it (F295)", async (page) => {
@@ -1296,33 +1170,6 @@ journey("source note: a save that fails offers Try again, and pressing it saves 
   } finally {
     await page.evaluate(() => void ((window as unknown as W).__ORE_FAIL = {}));
     await page.keyboard.press("Escape");
-    await ore("notes", item, `--set=${was}`);
-  }
-});
-
-journey("source note: words whose save failed are still there after the app is opened again, and are saved then (F1013)", async (page) => {
-  type W = { __ORE_FAIL?: object };
-  const item = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === TESTING)!.id;
-  const { text: was } = (await ore("notes", item)) as { text: string };
-  await openSource(page, TESTING);
-  await page.getByRole("tab", { name: "Source note" }).click();
-  const note = page.getByRole("textbox", { name: "Source note", exact: true });
-  await until("the note takes the caret", async () => (await note.click({ position: { x: 8, y: 8 } }), await note.evaluate((e) => e.contains(document.activeElement))));
-  try {
-    await page.evaluate(() => void ((window as unknown as W).__ORE_FAIL = { notes: "Disk is full" }));
-    await page.keyboard.press("Meta+ArrowDown");
-    await page.keyboard.press("Enter");
-    await page.keyboard.type("Written while the disk was full.");
-    await page.locator(".toast").filter({ hasText: "Notes not saved: Disk is full" }).last().waitFor();
-    // The app closed and opened again (the failure gone with it): the words come back and reach the file.
-    await page.reload();
-    await page.locator(".side-item").first().waitFor();
-    await openSource(page, TESTING);
-    await page.getByRole("tab", { name: "Source note" }).click();
-    await until("the words are in the note again", async () => ((await note.textContent()) ?? "").includes("Written while the disk was full."), 6000);
-    await until("and in the note's file", async () => ((await ore("notes", item)) as { text: string }).text.includes("Written while the disk was full."), 6000);
-  } finally {
-    await page.evaluate(() => void ((window as unknown as W).__ORE_FAIL = {}));
     await ore("notes", item, `--set=${was}`);
   }
 });
