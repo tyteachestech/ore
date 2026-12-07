@@ -13,7 +13,7 @@ export interface Blobs {
   remove(names: string[]): Promise<void>;
 }
 
-/** What a library may hold, as it stands (each file's newest version, sealed): free up to 1 GB (D-new-sync-free).
+/** What a library may hold, as it stands (each file's newest version, sealed): free up to 1 GB (D405).
  *  Old versions don't count against it. */
 export const ROOM = 1024 ** 3;
 /** Days a replaced or deleted version is kept, to merge from and to go back to (Obsidian Sync Standard keeps a month). */

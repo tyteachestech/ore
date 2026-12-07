@@ -8,7 +8,7 @@ The optional hosted server (D355): it imports a source for the iPhone when the M
 | --- | --- |
 | `src/handler.ts` | The routes (`/health`, `/auth/nonce`, `/auth/apple`, `/account`, `/import`, `/ai`), and the settings read from the environment |
 | `src/worker.ts` | Cloudflare (D402): the Worker, the `Ore` Durable Object that answers the routes and keeps the accounts, the AI ledger and spent nonces in its SQLite, a `Library` Durable Object per person for Ore Sync, and the `Importer` Container |
-| `src/library.ts` | Ore Sync (`docs/design/ore-sync.md`): one library's log of sealed files, its `/sync/*` routes, the free 1 GB (D-new-sync-free) and the 30 days of old versions. Sealed bytes live in R2 (`ore-sync`, made by the deploy); the server never sees a name or a word |
+| `src/library.ts` | Ore Sync (`docs/design/ore-sync.md`): one library's log of sealed files, its `/sync/*` routes, the free 1 GB (D405) and the 30 days of old versions. Sealed bytes live in R2 (`ore-sync`, made by the deploy); the server never sees a name or a word |
 | `src/container.ts` | What runs in the import Container: `/import` only, no secrets |
 | `src/server.ts` | The same server with Bun on a machine of your own, the accounts in a SQLite file (`src/sqlite.ts`); the tests drive it |
 | `src/auth.ts` | Sign in with Apple: Apple's token checked against a nonce the server gave, and the sign-in limit |
