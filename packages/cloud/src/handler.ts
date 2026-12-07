@@ -125,7 +125,12 @@ export const handler = (auth: Auth, allowed: (who: string) => boolean, importer:
   if (isSync) return sync ? sync.route(sub, req, url) : json({ error: "Ore Sync isn't on this server." }, 503);
   if (url.pathname === "/account") {
     // The library first: once the account is gone nothing could ask for it again.
-    await sync?.wipe(sub);
+    try {
+      await sync?.wipe(sub);
+    } catch (e) {
+      console.error("library wipe:", e instanceof Error ? e.message : e);
+      return json({ error: "Ore Cloud couldn't delete your synced library just now, so your account is still here. Try again in a minute." }, 503);
+    }
     await auth.accounts.remove(account);
     return json({ deleted: true });
   }

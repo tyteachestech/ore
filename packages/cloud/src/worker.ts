@@ -71,14 +71,18 @@ export class Library extends DurableObject<Env> {
   }
   override async alarm() {
     await this.log.prune();
-    if (this.log.used() > 0) await this.ctx.storage.setAlarm(Date.now() + 86_400_000);
+    if (this.log.waiting() > 0) await this.ctx.storage.setAlarm(Date.now() + 86_400_000);
   }
 }
 
 /** Ore Sync through the person's own Library object, keyed by their account. */
 const objectSync = (ns: DurableObjectNamespace<Library>): Sync => ({
   route: (person, req, url) => ns.getByName(person).fetch(new Request(`http://library${url.pathname}${url.search}`, { method: req.method, headers: req.headers, body: req.body })),
-  wipe: async (person) => void (await ns.getByName(person).fetch("http://library/wipe", { method: "POST" })),
+  // A wipe that didn't finish stops the account's deletion, so no library is ever left without an account to wipe it.
+  wipe: async (person) => {
+    const res = await ns.getByName(person).fetch("http://library/wipe", { method: "POST" });
+    if (!res.ok) throw new Error(`the library wasn't wiped (${res.status})`);
+  },
 });
 
 export class Ore extends DurableObject<Env> {

@@ -48,6 +48,10 @@ export interface State {
   files: Record<string, { path: string; version: number; blob: string | null; hash: string | null }>;
 }
 
+/** The biggest sealed file Ore Sync takes: Cloudflare refuses a request body over 100 MB before Ore sees it. */
+export const MAX_FILE = 100 * 1024 * 1024;
+export const TOO_BIG = "A file over 100 MB is too big for Ore Sync, so it stays on this device.";
+
 export const emptyState = (): State => ({ seq: 0, files: {} });
 
 /** What stays on each device and never syncs (D78.6): the index, the device's own settings and logs, git. */
@@ -88,7 +92,8 @@ async function pull(d: Device, result: Result) {
   const { entries, seq, log } = await d.remote.changes(d.state.seq);
   // The server's log started again (it was emptied): take its whole log with no versions in common, so this
   // device's files stand, any of theirs that differ stay versions, and everything here is sent again.
-  if (log && d.state.log && log !== d.state.log) {
+  // A state from before logs had ids, or a log behind this device's, counts as one that started again too.
+  if ((log && log !== d.state.log && (d.state.log || d.state.seq > 0)) || seq < d.state.seq) {
     d.state.seq = 0;
     d.state.files = {};
     d.state.log = log;
@@ -139,6 +144,10 @@ async function push(d: Device, result: Result): Promise<boolean> {
     const was = d.state.files[id];
     if ((was?.hash ?? null) === hash) continue;
     const sealed = bytes && path ? await seal(d.keys, id, path, bytes) : null;
+    if (sealed && sealed.byteLength > MAX_FILE) {
+      result.refused = TOO_BIG;
+      continue;
+    }
     const res = await d.remote.put(id, was?.version ?? 0, sealed, sealed?.byteLength ?? 0);
     if (res.ok) d.state.files[id] = { path: path ?? was!.path, version: res.entry.version, blob: res.entry.blob, hash };
     else if ("current" in res) {

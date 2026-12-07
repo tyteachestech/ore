@@ -1,4 +1,4 @@
-import type { Entry, Put, Remote } from "./client.ts";
+import { TOO_BIG, type Entry, type Put, type Remote } from "./client.ts";
 
 // The library's log on Ore Sync over HTTPS (packages/cloud/src/library.ts has the routes), signed in with the
 // session from Sign in with Apple. Anything but the server's own answers throws, and the sync tries again later.
@@ -33,11 +33,13 @@ export function httpRemote(server: string, session: string, go: typeof fetch = f
       return new Uint8Array(await res.arrayBuffer());
     },
     async put(id, base, sealed): Promise<Put> {
-      const res = await call(`/sync/files/${id}?base=${base}`, sealed ? { method: "PUT", body: sealed as Uint8Array<ArrayBuffer>, headers: { "content-type": "application/octet-stream" } } : { method: "DELETE" });
+      const res = await call(`/sync/files/${id}?base=${base}`, sealed ? { method: "PUT", body: sealed as Uint8Array<ArrayBuffer>, headers: { "content-type": "application/octet-stream", "content-length": String(sealed.byteLength) } } : { method: "DELETE" });
       const body = (await res.json().catch(() => ({}))) as { entry?: Entry; current?: Entry; refused?: string; error?: string };
       if (res.ok && body.entry) return { ok: true, entry: body.entry };
       if (res.status === 409 && body.current) return { ok: false, current: body.current };
-      if ((res.status === 507 || res.status === 413) && body.refused) return { ok: false, refused: body.refused };
+      if (res.status === 507 && body.refused) return { ok: false, refused: body.refused };
+      // Cloudflare's own 413 (over its 100 MB) carries none of Ore's words.
+      if (res.status === 413) return { ok: false, refused: body.refused ?? TOO_BIG };
       throw new SyncError(body.error ?? `Ore Sync answered ${res.status}.`, res.status);
     },
   };

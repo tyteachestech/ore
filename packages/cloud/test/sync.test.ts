@@ -1,11 +1,11 @@
 // Ore Sync's server (docs/design/ore-sync.md): one library's log behind the routes, driven by the devices' own
-// sync code over HTTP. Cloudflare's runtime runs the same routes in worker.test.ts.
+// sync code over HTTP. Cloudflare's runtime runs the same routes in library-worker.test.ts.
 import { describe, expect, test } from "bun:test";
 import { emptyState, sync, type Device, type Files } from "@ore/core/sync/client";
 import { fileId, keysFrom, newLibraryKey, seal } from "@ore/core/sync/crypto";
 import { httpRemote } from "@ore/core/sync/http";
 import type { Sync } from "../src/handler.ts";
-import { KEEP_DAYS, library, OVER_ROOM, syncRoute, type Blobs, type Library } from "../src/library.ts";
+import { GONE, KEEP_DAYS, library, MAX_FILE, OVER_ROOM, syncRoute, TOO_BIG, type Blobs, type Library } from "../src/library.ts";
 import { makeHandler } from "../src/server.ts";
 import { sqlite } from "../src/sqlite.ts";
 import { testAuth } from "./apple.ts";
@@ -20,7 +20,7 @@ function memBlobs() {
 }
 
 /** Each person's library on its own database, as each gets a Durable Object of its own on Cloudflare. */
-function memSync(opts: { room?: number; now?: () => number } = {}) {
+function memSync(opts: { room?: number; history?: number; now?: () => number } = {}) {
   const libs = new Map<string, { lib: Library; map: Map<string, Uint8Array> }>();
   const of = (person: string) => {
     if (!libs.has(person)) {
@@ -39,7 +39,7 @@ function memFiles(start: Record<string, string> = {}) {
   return { files, map };
 }
 
-async function setup(opts: { room?: number; now?: () => number } = {}) {
+async function setup(opts: { room?: number; history?: number; now?: () => number } = {}) {
   const { auth, as } = testAuth();
   const store = memSync(opts);
   const handle = makeHandler(auth, undefined, undefined, undefined, store.s);
@@ -87,7 +87,7 @@ describe("Ore Sync's routes", () => {
     const t = await setup();
     const id = await fileId(t.keys, "a.md");
     const put = (base: string, body: Uint8Array | string = new Uint8Array(40), path = `/sync/files/${id}`) =>
-      t.handle(new Request(`http://x${path}?base=${base}`, { method: "PUT", body: body as BodyInit, headers: { authorization: `Bearer ${t.session}` } }));
+      t.handle(new Request(`http://x${path}?base=${base}`, { method: "PUT", body: body as BodyInit, headers: { authorization: `Bearer ${t.session}`, "content-length": String(typeof body === "string" ? body.length : body.byteLength) } }));
     expect((await put("0")).status).toBe(200);
     const stale = await put("0");
     expect(stale.status).toBe(409);
@@ -182,5 +182,97 @@ describe("Ore Sync's routes", () => {
     const res = await remote.put(id, 0, sealed, sealed.byteLength);
     expect(res.ok).toBe(true);
     if (res.ok) expect(await remote.blob(res.entry.blob!)).toEqual(sealed);
+  });
+  test("a write that lands while the library is wiped is refused, and its bytes don't outlive the wipe", async () => {
+    const { map, blobs } = memBlobs();
+    let release!: () => void;
+    let held = false;
+    // The wipe waits on R2 while a device's write comes in.
+    const slow: Blobs = { ...blobs, remove: async (ns) => (held || ((held = true), await new Promise<void>((r) => (release = r))), blobs.remove(ns)) };
+    const lib = library(sqlite(":memory:"), slow);
+    await lib.put("a".repeat(43), 0, new Uint8Array(40));
+    const wipe = lib.wipe();
+    const late = await lib.put("b".repeat(43), 0, new Uint8Array(40));
+    expect(late).toEqual({ ok: false, refused: GONE });
+    release();
+    await wipe;
+    expect(map.size).toBe(0);
+    expect(lib.changes(0).entries).toEqual([]);
+  });
+
+  test("a failed wipe keeps the account, said, so a library is never left with no account to wipe it", async () => {
+    const { auth, as } = testAuth();
+    const broken: Sync = { route: async () => new Response(), wipe: async () => { throw new Error("R2 down"); } };
+    const handle = makeHandler(auth, undefined, undefined, undefined, broken);
+    const session = await as();
+    const res = await handle(new Request("http://x/account", { method: "DELETE", headers: { authorization: `Bearer ${session}` } }));
+    expect(res.status).toBe(503);
+    expect(await auth.accounts.open(session)).not.toBeNull();
+  });
+
+  test("old versions past their own allowance go oldest first, before their 30 days", async () => {
+    let now = 1_000_000;
+    const t = await setup({ history: 200, now: () => now });
+    const mac = t.device({ "a.md": "v0" });
+    await sync(mac.d);
+    for (let i = 1; i <= 6; i++) {
+      now += 60;
+      mac.map.set("a.md", enc.encode(`v${i}`.repeat(10)));
+      await sync(mac.d);
+    }
+    const lib = t.store.of("apple:001.abc");
+    // Six replaced versions of ~50-70 sealed bytes each: only those that fit in 200 stay, plus the newest.
+    expect(lib.map.size).toBeLessThan(6);
+    expect(lib.lib.waiting()).toBe(lib.map.size - 1);
+  });
+
+  test("old versions of deleted files still wait for a prune", async () => {
+    const t = await setup();
+    const mac = t.device({ "a.md": "a" });
+    await sync(mac.d);
+    mac.map.delete("a.md");
+    await sync(mac.d);
+    const lib = t.store.of("apple:001.abc");
+    expect(lib.lib.used()).toBe(0);
+    expect(lib.lib.waiting()).toBe(1);
+  });
+
+  test("a PUT must say its length; over 100 MB it's refused unread", async () => {
+    const t = await setup();
+    const id = "a".repeat(43);
+    const body = new ReadableStream({ start: (c) => (c.enqueue(new Uint8Array(40)), c.close()) });
+    const put = (headers: Record<string, string>, b: BodyInit = body) => t.handle(new Request(`http://x/sync/files/${id}?base=0`, { method: "PUT", body: b, headers: { authorization: `Bearer ${t.session}`, ...headers }, duplex: "half" } as RequestInit));
+    expect((await put({})).status).toBe(411);
+    const big = await put({ "content-length": String(MAX_FILE + 1) }, "x");
+    expect(big.status).toBe(413);
+    expect(await big.json()).toEqual({ refused: TOO_BIG });
+  });
+
+  test("a file over 100 MB stays on the device, said, and never holds back the rest", async () => {
+    const t = await setup();
+    const mac = t.device({ "a.md": "a" });
+    mac.map.set("aaa.mp4", new Uint8Array(MAX_FILE));
+    const r = await sync(mac.d);
+    expect(r.refused).toBe(TOO_BIG);
+    const phone = t.device();
+    await sync(phone.d);
+    expect([...phone.map.keys()]).toEqual(["a.md"]);
+  });
+
+  test("Cloudflare's own 413, with none of Ore's words, is a refusal, not a failed sync", async () => {
+    const { httpRemote: remote } = await import("@ore/core/sync/http");
+    const r = remote("http://x", "s", (async () => new Response("<html>413</html>", { status: 413 })) as unknown as typeof fetch);
+    expect(await r.put("a".repeat(43), 0, new Uint8Array(40), 40)).toEqual({ ok: false, refused: TOO_BIG });
+  });
+
+  test("a device with a saved state from before logs had ids starts again when the server's log is new", async () => {
+    const t = await setup();
+    const mac = t.device({ "a.md": "a" });
+    const phone = t.device();
+    await sync(phone.d);
+    phone.d.state = { seq: 12, files: {} };
+    await sync(mac.d);
+    await sync(phone.d);
+    expect([...phone.map.keys()]).toEqual(["a.md"]);
   });
 });
