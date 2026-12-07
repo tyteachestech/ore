@@ -156,6 +156,23 @@ describe("import coverage: web pages", () => {
     expect([...d.markdown.matchAll(/!\[([^\]]*)\]/g)].map((m) => m[1])).toEqual(["Pie chart", "Donut chart", "Sunburst chart", "Rose chart"]);
   });
 
+  // F955: a Substack post's embedded tweets came in as one link wrapped round their avatars, names, dates and
+  // "2 Reposts · 10 Likes", which read as the site's Notes feed.
+  test("F955: a Substack post's embedded tweet is a quote of who said what, linked by its date; no avatars or like counts", async () => {
+    const url = "https://www.experimental-history.com/p/the-rise-and-fall-of-peer-review";
+    const d = await htmlToDoc(web("substack-tweets.html"), url);
+    expect(d.title).toBe("The rise and fall of peer review");
+    expect(d.author).toBe("Adam Mastroianni");
+    expect(d.markdown).not.toContain("avatar");
+    expect(d.markdown).not.toMatch(/^\[\s*$/m); // no link opened round a block
+    expect(d.markdown).not.toMatch(/^\d+(\.\d+K)? \S+ · \d+(\.\d+K)? \S+$/m); // "2 Reposts · 10 Likes"
+    expect(d.markdown).toContain("> Chujun Lin (@LinChujun)");
+    expect(d.markdown).toMatch(/^> This is how fact and student problem review be!/m);
+    expect(d.markdown).toMatch(/^> > PsyArXiv-bot \(@PsyArXivBot\)/m);
+    expect(d.markdown).toContain("> [12:03 PM · Gap 15, 2022](https://twitter.com/LinChujun/status/1592488507804909569");
+    expect(d.markdown).toContain("![](https://pbs.substack.com/media/FiryM39X0AADVMN.jpg)");
+  });
+
   // Real-use round 6: an explainer whose figures are drawn by script into empty boxes (ciechanow.ski) read as whole
   // while its words pointed at pictures that were not there.
   test("a figure drawn by the page's script (a canvas, an empty drawing box) leaves a line saying it was here, where it stood", async () => {

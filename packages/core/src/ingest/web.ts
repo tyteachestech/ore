@@ -540,6 +540,43 @@ function videoCards(doc: Document) {
   }
 }
 
+/** A tweet Substack embeds in a post is one link wrapped round its avatar, name, text, quoted tweet, date and
+ *  "2 Reposts · 10 Likes" (F955): read as a link, the post's quote came in as a feed of likes. It becomes a quote
+ *  of who said what, its pictures, the tweet it quotes, and its date linked to the tweet. Avatars and counts go. */
+function embeddedTweets(doc: Document) {
+  const tok = (el: Element, prefix: string) => (el.getAttribute("class") ?? "").split(/\s+/).some((c) => c.startsWith(prefix));
+  const mk = (tag: string, text?: string) => Object.assign(doc.createElement(tag), text === undefined ? {} : { textContent: text });
+  // One tweet's own parts, not those of the tweet it quotes (in `.elevatedTheme-…`).
+  const own = (root: Element, sel: string) => [...root.querySelectorAll(sel)].filter((e) => !e.parentElement?.closest('[class*="elevatedTheme"]') || root.closest('[class*="elevatedTheme"]'));
+  const quote = (root: Element) => {
+    const q = mk("blockquote");
+    const name = own(root, "span").find((s) => tok(s, "weight-semibold"));
+    const handle = name?.nextElementSibling?.textContent?.replace(/\s+/g, "").replace(/^@?/, "@");
+    if (name) q.append(mk("p", `${name.textContent?.trim()}${handle && handle !== "@" ? ` (${handle})` : ""}`));
+    for (const t of own(root, "div").filter((d) => tok(d, "text-"))) for (const para of (t.textContent ?? "").split(/\n\s*\n/)) if (para.trim()) q.append(mk("p", para.trim()));
+    // Its pictures: the avatars sit in round boxes beside the name.
+    for (const img of own(root, "img").filter((i) => !i.closest('[class*="borderRadius-full"]'))) {
+      const src = img.getAttribute("src");
+      if (src) q.append(Object.assign(mk("img"), { src, alt: img.getAttribute("alt") ?? "" }));
+    }
+    return q;
+  };
+  for (const a of [...doc.querySelectorAll('a[data-component-name="Twitter2ToDOM"]')]) {
+    const card = a.querySelector('[class*="twitter-embed"]') ?? a;
+    const q = quote(card);
+    const inner = card.querySelector('[class*="elevatedTheme"]');
+    if (inner) q.append(quote(inner));
+    const when = [...card.querySelectorAll("span")].map((s) => s.textContent?.trim() ?? "").find((t) => /\d{1,2}:\d{2}\s*[AP]M\s*·/.test(t));
+    const href = a.getAttribute("href");
+    if (href) {
+      const p = mk("p");
+      p.append(Object.assign(mk("a", when || href), { href }));
+      q.append(p);
+    }
+    a.replaceWith(q);
+  }
+}
+
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 const MON = "(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\.?";
 const DAY = "(\\d{1,2})(?:st|nd|rd|th)?";
@@ -699,6 +736,7 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
   try {
     videoLinks(document as unknown as Document, url);
     videoCards(document as unknown as Document);
+    embeddedTweets(document as unknown as Document);
     flatTables(document as unknown as Document);
     footnoteLists(document as unknown as Document);
     crossRefs(document as unknown as Document);
