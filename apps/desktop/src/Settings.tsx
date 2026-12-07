@@ -642,12 +642,13 @@ export function CloudAccount() {
       <div ref={box} className="cloud-account">
         {signedIn ? (
           <>
-            <Row title="Signed in with Apple" text="Ore Cloud will carry imports and sync. Nothing uses your account yet.">
+            <Row title="Signed in with Apple" text="Your account keeps Ore Sync.">
               <button className="settings-btn" disabled={!!busy} onClick={() => void run("out", "sign out", cloud.signOut)}>
                 {busy === "out" ? "Signing out…" : "Sign out"}
               </button>
             </Row>
-            <Row title="Delete account" text={`Deletes everything Ore Cloud keeps about you. Your library on this ${here} stays.`}>
+            <SyncRows />
+            <Row title="Delete account" text={`Deletes everything Ore Cloud keeps about you, your synced library too. Your library on this ${here} stays.`}>
               {busy === "delete" ? (
                 <button className="settings-btn" disabled>Deleting…</button>
               ) : PHONE ? (
@@ -665,7 +666,7 @@ export function CloudAccount() {
             </Row>
           </>
         ) : (
-          <Row title="Account" text="Ore Cloud will carry imports and sync. Nothing uses an account yet.">
+          <Row title="Account" text="Sign in to keep this Mac and your iPhone in step with Ore Sync, free up to 1 GB.">
             <button className="apple-btn" disabled={!!busy} onClick={() => void run("in", "sign in", cloud.signIn)}>
               <AppleLogo />
               Sign in with Apple
@@ -682,6 +683,96 @@ export function CloudAccount() {
         {error && <p className="err cloud-error" role="alert">{error}</p>}
       </div>
     </Group>
+  );
+}
+
+/** Ore Sync (docs/design/ore-sync.md, D405): this Mac and the iPhone in step through Ore Cloud, sealed with a key only
+ *  his devices hold. The Mac turns it on and gives the recovery code; the iPhone takes the code, then starts again on
+ *  its own synced folder (turning it off goes back to iCloud Drive, which the Mac keeps up to date). */
+function SyncRows() {
+  const [on, setOn] = useState<boolean | null>(null);
+  const [code, setCode] = useState<string | null>(null);
+  const [typed, setTyped] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    let live = true;
+    const ask = PHONE ? import("./phone/sync").then((m) => m.syncKey()).then(Boolean) : import("./sync").then((m) => m.syncSettings.status()).then((s) => s.on);
+    ask.then((v) => live && setOn(v), () => live && setOn(false));
+    return () => { live = false; };
+  }, []);
+  const act = async (what: string, f: () => Promise<void>) => {
+    setError(null);
+    try {
+      await f();
+    } catch (e) {
+      setError(errorText(e, what));
+    }
+  };
+  // The iPhone starts again on the other folder: its whole library comes from the other place.
+  const restart = () => location.reload();
+  const macOn = () => act("turn on Ore Sync", async () => {
+    setCode(await (await import("./sync")).syncSettings.turnOn());
+    setOn(true);
+  });
+  const macShow = () => act("show the code", async () => setCode(await (await import("./sync")).syncSettings.turnOn()));
+  const macOff = () => act("turn off Ore Sync", async () => ((await (await import("./sync")).syncSettings.turnOff()), setOn(false), setCode(null)));
+  const phoneJoin = (c: string) => act("turn on Ore Sync", async () => ((await (await import("./phone/sync")).joinSync(c)), restart()));
+  const phoneOff = () => act("turn off Ore Sync", async () => ((await (await import("./phone/sync")).leaveSync()), restart()));
+  const copy = (c: string) => void navigator.clipboard.writeText(c).then(() => (setCopied(true), setTimeout(() => setCopied(false), 1500)), (e) => setError(errorText(e, "copy the code")));
+
+  if (on === null) return null;
+  return (
+    <>
+      {PHONE ? (
+        on ? (
+          <Row title="Ore Sync" text="On. This iPhone and your Mac stay in step through Ore Cloud.">
+            <button className="settings-btn" onClick={() => void phoneOff()}>Turn off</button>
+          </Row>
+        ) : typed === null ? (
+          <Row title="Ore Sync" text="Keeps this iPhone and your Mac in step, free up to 1 GB. Turn it on on your Mac first, then copy its code.">
+            <button className="settings-btn" onClick={() => setTyped("")}>Turn on</button>
+          </Row>
+        ) : (
+          <Row title="Recovery code" htmlFor="sync-code" text="Paste the code your Mac showed.">
+            <input
+              id="sync-code"
+              className="field sync-code"
+              autoFocus
+              autoCapitalize="characters"
+              autoCorrect="off"
+              spellCheck={false}
+              placeholder="XXXX-XXXX-…"
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+              onKeyDown={(e) => e.key === "Enter" && typed.trim() && void phoneJoin(typed)}
+            />
+            <button className="settings-btn" disabled={!typed.trim()} onClick={() => void phoneJoin(typed)}>Join</button>
+          </Row>
+        )
+      ) : on || code ? (
+        <>
+          <Row title="Ore Sync" text={code ? "On. On your iPhone: Settings › Ore Cloud › Ore Sync › Turn on, and paste this code. Keep a copy somewhere safe: without it and a device, nobody can open your synced library." : "On. This Mac and your iPhone stay in step through Ore Cloud."}>
+            <button className="settings-btn" onClick={() => void macOff()}>Turn off</button>
+          </Row>
+          <Row title="Recovery code">
+            {code ? (
+              <>
+                <code className="sync-code">{code}</code>
+                <button className="settings-btn" onClick={() => copy(code)}>{copied ? "Copied" : "Copy"}</button>
+              </>
+            ) : (
+              <button className="settings-btn" onClick={() => void macShow()}>Show</button>
+            )}
+          </Row>
+        </>
+      ) : (
+        <Row title="Ore Sync" text="Keeps this Mac and your iPhone in step, sealed so only your devices can read it. Free up to 1 GB.">
+          <button className="settings-btn" onClick={() => void macOn()}>Turn on</button>
+        </Row>
+      )}
+      {error && <p className="err cloud-error" role="alert">{error}</p>}
+    </>
   );
 }
 

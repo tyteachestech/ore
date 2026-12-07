@@ -1,0 +1,33 @@
+import { openLibrary } from "@ore/core";
+import type { Command } from "./types.ts";
+import { need } from "./util.ts";
+
+export const syncCommands: Record<string, Command> = {
+  sync: {
+    usage: `[on | join <recovery code> | off | status]   Ore Sync (docs/design/ore-sync.md): with nothing, one sync of the library with Ore Cloud (pulls, merges, sends), answering { changed, conflicts, refused?, pending? }. on makes this library's key (or keeps it) and prints its recovery code, to enter on the iPhone; join takes the key another device made; off forgets the key here (files stay); status says { on, signedIn }`,
+    async run([sub, ...args]) {
+      // Loaded here: the Mac's files and folders, which the iPhone's in-app commands never reach.
+      const { joinLibrary, syncNow, syncStatus, turnOff, turnOn } = await import("@ore/core/sync/mac");
+      if (sub === "status") {
+        const s = syncStatus();
+        return { data: s, text: `Ore Sync is ${s.on ? "on" : "off"}${s.signedIn ? "" : "; not signed in to Ore Cloud"}` };
+      }
+      if (sub === "on") {
+        const code = turnOn();
+        return { data: { code }, text: `Ore Sync is on. Recovery code (enter it on your iPhone, and keep it safe):\n  ${code}` };
+      }
+      if (sub === "join") {
+        const code = joinLibrary(need(args.join(" ") || undefined, "<recovery code>"));
+        return { data: { code }, text: "Ore Sync is on, with the library's key." };
+      }
+      if (sub === "off") {
+        turnOff();
+        return { data: { on: false }, text: "Ore Sync is off on this Mac. Your library stays as it is." };
+      }
+      if (sub) throw new Error(`unknown subcommand "${sub}" (on|join|off|status)`);
+      const r = await syncNow(openLibrary());
+      const lines = [`Synced: ${r.changed} file${r.changed === 1 ? "" : "s"} changed here`, ...r.conflicts.map((p) => `  Changed on both devices (yours kept, the other is a version): ${p}`), ...(r.refused ? [`  ${r.refused}`] : []), ...(r.pending ? ["  Some changes wait for the next sync."] : [])];
+      return { data: r, text: lines.join("\n") };
+    },
+  },
+};

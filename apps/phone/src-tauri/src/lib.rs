@@ -496,6 +496,89 @@ async fn cloud_delete_account() -> Result<(), String> {
     .map_err(|e| e.to_string())?
 }
 
+/// Ore Sync's library key (docs/design/ore-sync.md), in this iPhone's Keychain beside the session, as the recovery code
+/// he entered from the Mac. The page needs it to seal and open files (WebCrypto); the server never sees it.
+#[cfg(target_os = "ios")]
+fn keychain(account: &std::ffi::CStr) -> Option<String> {
+    let out = unsafe { ore_keychain_get(account.as_ptr()) };
+    if out.is_null() {
+        return None;
+    }
+    let text = unsafe { std::ffi::CStr::from_ptr(out) }.to_string_lossy().into_owned();
+    unsafe { free(out.cast()) };
+    Some(text).filter(|t| !t.is_empty())
+}
+#[cfg(not(target_os = "ios"))]
+fn keychain(_: &std::ffi::CStr) -> Option<String> {
+    None
+}
+
+#[tauri::command]
+fn sync_key() -> Option<String> {
+    keychain(c"sync-key")
+}
+
+/// Keeps the library key ("" forgets it: Ore Sync off). Whether it was kept.
+#[tauri::command]
+fn sync_set_key(code: String) -> bool {
+    #[cfg(target_os = "ios")]
+    {
+        let Ok(value) = std::ffi::CString::new(code) else { return false };
+        unsafe { ore_keychain_set(c"sync-key".as_ptr(), value.as_ptr()) }
+    }
+    #[cfg(not(target_os = "ios"))]
+    {
+        let _ = code;
+        false
+    }
+}
+
+/// The library's folder under Ore Sync: in the app's own space on this iPhone, not iCloud Drive, so iOS never takes a
+/// file away to save room and nothing but Ore moves its files. Its saved images and audio load through the asset protocol.
+#[tauri::command]
+async fn sync_dir(app: tauri::AppHandle) -> Option<String> {
+    use tauri::Manager;
+    let dir = app.path().app_data_dir().ok()?.join("library");
+    fs::create_dir_all(&dir).ok()?;
+    let _ = app.asset_protocol_scope().allow_directory(&dir, true);
+    Some(dir.to_string_lossy().into_owned())
+}
+
+/// One call to Ore Sync's routes (/sync/...) with the Keychain's session, which the page never sees: the method and
+/// path in headers, a sealed file as the raw body. Answers the status in two bytes, then the body.
+#[tauri::command]
+async fn sync_call(request: tauri::ipc::Request<'_>) -> Result<tauri::ipc::Response, String> {
+    let header = |k: &str| request.headers().get(k).and_then(|v| v.to_str().ok()).and_then(unpercent).ok_or(format!("sync_call: no {k}"));
+    let (method, path) = (header("x-method")?, header("x-path")?);
+    if !path.starts_with("/sync/") {
+        return Err("sync_call only reaches Ore Sync".into());
+    }
+    let body = match request.body() {
+        tauri::ipc::InvokeBody::Raw(b) if !b.is_empty() => Some(b.clone()),
+        _ => None,
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        let s = session().ok_or("Sign in to Ore Cloud to sync (Settings › Ore Cloud).")?;
+        let agent = ureq::AgentBuilder::new().timeout_connect(std::time::Duration::from_secs(20)).timeout_read(std::time::Duration::from_secs(120)).build();
+        let req = agent.request(&method, &format!("{CLOUD}{path}")).set("authorization", &format!("Bearer {s}"));
+        let sent = match body {
+            Some(b) => req.set("content-type", "application/octet-stream").send_bytes(&b),
+            None => req.call(),
+        };
+        let res = match sent {
+            Ok(r) => r,
+            Err(ureq::Error::Status(_, r)) => r,
+            Err(_) => return Err("Can’t reach Ore Cloud. Check your connection.".to_string()),
+        };
+        let status = res.status();
+        let mut out = status.to_be_bytes().to_vec();
+        std::io::Read::read_to_end(&mut std::io::Read::take(res.into_reader(), 101 << 20), &mut out).map_err(|e| e.to_string())?;
+        Ok(tauri::ipc::Response::new(out))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 /// Apple's sign-in sheet with the nonce (SignIn.swift hashes it): Apple's identity token, None when he closed it.
 #[cfg(target_os = "ios")]
 fn apple(nonce: &str) -> Result<Option<String>, String> {
@@ -670,7 +753,7 @@ pub fn run() {
             app.handle().plugin(tauri_plugin_haptics::init())?;
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![library_dir, library_scan, library_read, library_bytes, library_apply, library_write, http_fetch, can_transcribe, transcribe, undo_state, system_dark, light_bars, bold_text, share_inbox, share_skills, share_open, player_port, cloud_signed_in, cloud_sign_in, cloud_sign_out, cloud_delete_account])
+        .invoke_handler(tauri::generate_handler![library_dir, library_scan, library_read, library_bytes, library_apply, library_write, http_fetch, can_transcribe, transcribe, undo_state, system_dark, light_bars, bold_text, share_inbox, share_skills, share_open, player_port, cloud_signed_in, cloud_sign_in, cloud_sign_out, cloud_delete_account, sync_key, sync_set_key, sync_dir, sync_call])
         .run(tauri::generate_context!())
         .expect("error while running Ore");
 }

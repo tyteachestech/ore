@@ -67,6 +67,7 @@ import { importanceActions, LEVELS, manyImportanceActions, sourceImportanceActio
 import { CHIP_LOOKS, chipLook, DeleteSkill, setChipLook, SkillChips, SkillEditor, skillMade, SkillPicker } from "./Skills";
 import type { Sub } from "./Forge";
 import { addArgs, dropPoint, entries, entryName, FILE_TYPES, fileKind, isFeedList, manyAdded, noteImage, pastedHtml, withHtml, type Entry, type FileKind } from "./paste";
+import { keepInSync } from "./sync";
 import { count, errorText, focusQuietly, keepScroll, keptScrolls, load, save, usable, wakeOpenScreens, wakeScreens, useNarrow } from "./util";
 import { questionText } from "./Questions";
 import { byline, DETAILS, loadDetails, saveDetails, siteOf, type Detail } from "./details";
@@ -457,6 +458,8 @@ export function App() {
   }, [notify, reload]);
 
   useEffect(() => save("ore.view", JSON.stringify({ status, skill, sub })), [status, skill, sub]);
+  // Ore Sync, when he turned it on (Settings › Ore Cloud): what it brought from the iPhone is read in at once.
+  useEffect(() => keepInSync(() => (reload(), wakeScreens()), (text, kind) => notify(text, kind)), [notify, reload]);
 
   const openSource = useCallback((id: string, at?: string) => {
     // The same place asked for again (a citation or search match clicked twice) is a new jump: the Reader lands on a change.
