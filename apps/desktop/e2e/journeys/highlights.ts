@@ -1274,3 +1274,41 @@ journey("collected: the Highlights count opens Collected with his highlights sho
   await group.waitFor();
   await until("the count he pressed shows its highlights", async () => (await group.getAttribute("aria-expanded")) === "true" && (await page.locator(".cp-row", { hasText: "Each successful retrieval" }).count()) === 1, 2000);
 });
+
+journey("keys: H on part of a highlight reselects it to the focused text, keeping its note, and ⌘Z puts it back (F111)", async (page) => {
+  const title = `Reselect ${Date.now()}`;
+  const first = "Spaced retrieval beats rereading for long-term memory.";
+  const last = "Interleaving topics helps learners tell problems apart.";
+  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByLabel("Link, file path or text").fill(`# ${title}\n\n${first}\n\n${last}`);
+  await page.keyboard.press("Enter");
+  const reader = page.locator(".reader-scroll");
+  await reader.locator(".doc").getByText(last).waitFor();
+  await until("the reader has the keys", () => reader.evaluate((el) => el === document.activeElement));
+  const status = reader.locator('[role="status"][aria-live="polite"][aria-atomic="true"]');
+  for (let n = 0; n < 8 && (await status.textContent()) !== last; n++) await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Shift+ArrowUp");
+  await until("both paragraphs are focused", async () => (await status.textContent()) === `${first} ${last}`);
+  await page.keyboard.press("h");
+  const popup = page.getByRole("dialog", { name: "Highlight" });
+  await popup.waitFor();
+  await popup.getByLabel("Note").fill("why spacing works");
+  await page.keyboard.press("Enter");
+  await popup.waitFor({ state: "hidden" });
+  await settled(page);
+  const id = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === title)!.id;
+  const saved = async () => ((await ore("show", id)) as { annotations: { id: string; exact: string; note?: string }[] }).annotations;
+  await until("the highlight over both is saved with its note", async () => (await saved())[0]?.note === "why spacing works" && (await saved())[0]!.exact.includes("Interleaving"));
+  const made = (await saved())[0]!;
+  // The focus is on the first paragraph now: H there takes the highlight in to it, the same highlight.
+  await until("the first paragraph is focused", async () => (await status.textContent()) === first);
+  await page.keyboard.press("h");
+  await until("the highlight is reselected to the first paragraph", async () => {
+    const l = await saved();
+    return l.length === 1 && l[0]!.id === made.id && l[0]!.exact === first && l[0]!.note === "why spacing works";
+  });
+  await settled(page);
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Meta+z");
+  await until("⌘Z puts it back over both", async () => (await saved())[0]?.exact.includes("Interleaving") === true);
+});
