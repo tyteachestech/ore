@@ -185,9 +185,7 @@ async function openPhone(shellPort?: number): Promise<Page> {
   await page.addInitScript(HYGIENE);
   await page.addInitScript(controlsScript(true));
   if (process.env.ORE_E2E_SLABS) await page.addInitScript(`window.__ORE_SLABS = { slice: 400, reach: 0.5 }`);
-  // The check-in before a session (D324) asks once a day about a try last touched before today: marked asked on every
-  // load, so a journey that moves the clock meets the session it means to; the check-in's own journeys turn this off.
-  await page.addInitScript(`try { if (!localStorage.getItem("e2e.check-in")) localStorage.setItem("ore.try-checkin", new Date().toLocaleDateString("sv")); } catch {}`);
+  await page.addInitScript(CHECKED_IN);
   await page.goto(url);
   await page.locator(".phone-app").waitFor();
   // Opened means the library is read: a journey that relaunches at once (page.reload) cut the read of
@@ -195,6 +193,18 @@ async function openPhone(shellPort?: number): Promise<Page> {
   await page.locator(".phone-opening").waitFor({ state: "detached" });
   return page;
 }
+
+// The check-in before a session (D324) asks once a day about a try last touched before today: read as asked on the
+// page's day whenever the app asks, so a journey that moves the clock, or that CI runs as midnight UTC passes, meets
+// the session it means to (F802, F950: set once at load, the mark went stale when the day turned under a journey).
+// The check-in's own journeys turn this off with `e2e.check-in`.
+const CHECKED_IN = `try {
+  const get = Storage.prototype.getItem;
+  Storage.prototype.getItem = function (key) {
+    if (key === "ore.try-checkin" && !get.call(this, "e2e.check-in")) return new Date().toLocaleDateString("sv");
+    return get.call(this, key);
+  };
+} catch {}`;
 
 async function open(url: string, engine: Engine): Promise<Page> {
   if (engine === "phone") return openPhone();
@@ -217,9 +227,7 @@ async function open(url: string, engine: Engine): Promise<Page> {
   await page.addInitScript(HYGIENE);
   await page.addInitScript(controlsScript(false));
   if (process.env.ORE_E2E_SLABS) await page.addInitScript(`window.__ORE_SLABS = { slice: 400, reach: 0.5 }`);
-  // The check-in before a session (D324) asks once a day about a try last touched before today: marked asked on every
-  // load, so a journey that moves the clock meets the session it means to; the check-in's own journeys turn this off.
-  await page.addInitScript(`try { if (!localStorage.getItem("e2e.check-in")) localStorage.setItem("ore.try-checkin", new Date().toLocaleDateString("sv")); } catch {}`);
+  await page.addInitScript(CHECKED_IN);
   if (process.env.ORE_E2E_SLOW) await page.addInitScript(`window.__ORE_SLOW = ${process.env.ORE_E2E_SLOW}`);
   if (process.env.ORE_E2E_CPU && engine === "chromium") await (await page.context().newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate: Number(process.env.ORE_E2E_CPU) });
   await page.goto(url);

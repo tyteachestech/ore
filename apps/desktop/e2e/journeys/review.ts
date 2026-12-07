@@ -987,3 +987,13 @@ journey("review: a toast still up when the session ends stands above the ending'
   await page.keyboard.press("Escape");
   await page.locator(".review").waitFor({ state: "detached" });
 });
+
+// F802, F950: a CI run that crossed midnight UTC met the once-a-day check-in (D324) where a journey waited for
+// its exercise: the harness marked it asked for the day the page loaded, and the day turned under the journey.
+// The app is right to ask on the new day; the journeys count it asked whatever the day (`open` in harness.ts).
+journey("review: a session started after the day turns under the page opens on an exercise, not the check-in (F802, F950)", async (page) => {
+  // Date only, as the check-in's own journeys move it: the seed's try was last touched before this "today".
+  await page.clock.setFixedTime(new Date(Date.now() + 26 * 3600e3));
+  await startReview(page, null);
+  if (await page.locator(".checkin").count()) throw new Error("the day turned and the review opened on the check-in");
+});
