@@ -284,6 +284,25 @@ export function useToast() {
     };
   }, [drop]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // A wheel or two-finger scroll over a toast scrolls what is under it (F944): the toasts sit outside every pane, so
+  // the scroll went to the window, which never scrolls, and the text stayed put while the pointer rested there.
+  // The toasts still take the pointer, so their buttons click and a hover holds them.
+  useEffect(() => {
+    const el = box.current;
+    if (PHONE || !el) return;
+    const wheel = (e: WheelEvent) => {
+      if (e.ctrlKey) return; // a pinch
+      const under = document.elementsFromPoint(e.clientX, e.clientY).find((x) => !el.contains(x));
+      const s = under && scrollerAt(under, e.deltaY ? "y" : "x");
+      if (!s) return;
+      e.preventDefault();
+      const by = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? s.clientHeight : 1;
+      s.scrollBy({ left: e.deltaX * by, top: e.deltaY * by });
+    };
+    el.addEventListener("wheel", wheel, { passive: false });
+    return () => el.removeEventListener("wheel", wheel);
+  }, []);
+
   // Above the Reader's Back to where you were chip while it is up (Reader.tsx says when): the box is marked only
   // while it holds a toast. Marked whenever the chip came, the empty box was styled again at the chip's first frame,
   // and its :has() rules (styles.css) each search the whole page: a scroll of a 6 MB book stalled on the iPhone
@@ -387,4 +406,16 @@ export function useToast() {
     </div>
   );
   return { notify, progress, clear, view, history: history.current, undo, redo };
+}
+
+/** The nearest box around `el`, itself included, that scrolls along `axis`. */
+function scrollerAt(el: Element, axis: "x" | "y"): HTMLElement | null {
+  for (let x: Element | null = el; x; x = x.parentElement) {
+    if (!(x instanceof HTMLElement)) continue;
+    const css = getComputedStyle(x);
+    const o = axis === "y" ? css.overflowY : css.overflowX;
+    const room = axis === "y" ? x.scrollHeight > x.clientHeight : x.scrollWidth > x.clientWidth;
+    if (room && (o === "auto" || o === "scroll" || x === document.scrollingElement)) return x;
+  }
+  return null;
 }
