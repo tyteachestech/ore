@@ -19,12 +19,14 @@ export function merge(path: string, base: Uint8Array | null, mine: Uint8Array | 
   if (!mine || !theirs) return { bytes: mine ?? theirs, conflict: false };
   if (equal(mine, theirs)) return { bytes: mine, conflict: false };
   const [b, m, t] = [base ? asText(base) : "", asText(mine), asText(theirs)];
-  if (b === null || m === null || t === null) return { bytes: mine, conflict: true };
+  // No version both started from (a device whose copy came some other way, or a base the server no longer keeps):
+  // nothing says which lines are whose, so this device's file stands and theirs stays a version.
+  if (!base || b === null || m === null || t === null) return { bytes: mine, conflict: true };
   if (path.endsWith(".json")) {
     const merged = mergeJson(b, m, t);
     if (merged) return { bytes: enc.encode(merged.text), conflict: merged.conflict };
   }
-  const merged = mergeLines(b, m, t);
+  const merged = mergeLines(b, m, t, !/\.ya?ml$/.test(path));
   return { bytes: enc.encode(merged.text), conflict: merged.conflict };
 }
 
@@ -32,8 +34,9 @@ const equal = (a: Uint8Array, b: Uint8Array) => a.byteLength === b.byteLength &&
 // "" is no lines at all, so two devices that each made the same new file add their lines side by side.
 const lines = (s: string) => (s === "" ? [] : s.split("\n"));
 
-/** Line by line, as git merges; where both changed the same lines, this device's lines stand. */
-export function mergeLines(base: string, mine: string, theirs: string): { text: string; conflict: boolean } {
+/** Line by line, as git merges; where both changed the same lines, this device's lines stand. `sideBySide`: lines
+ *  both added at the same place both stay; off for YAML, where two adds at the end are often the same key twice. */
+export function mergeLines(base: string, mine: string, theirs: string, sideBySide = true): { text: string; conflict: boolean } {
   const out: string[] = [];
   let conflict = false;
   for (const r of diff3Merge(lines(mine), lines(base), lines(theirs), { excludeFalseConflicts: true })) {
@@ -41,7 +44,7 @@ export function mergeLines(base: string, mine: string, theirs: string): { text: 
     else if (r.conflict) {
       const { a, o, b } = r.conflict;
       // Both only added lines at the same place (two notes appended at the end): both stay, this device's first.
-      if (!o.length) out.push(...a, ...b);
+      if (!o.length && sideBySide) out.push(...a, ...b);
       else {
         conflict = true;
         out.push(...a);
@@ -53,14 +56,21 @@ export function mergeLines(base: string, mine: string, theirs: string): { text: 
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
-const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+/** Equal as JSON values, whatever order an object's keys were written in. */
+const same = (a: unknown, b: unknown): boolean => {
+  if (isObj(a) && isObj(b)) {
+    const keys = Object.keys(a);
+    return keys.length === Object.keys(b).length && keys.every((k) => k in b && same(a[k], b[k]));
+  }
+  return JSON.stringify(a) === JSON.stringify(b);
+};
 
 /** A JSON object Ore writes (a source's metadata, settings) key by key; a key both changed keeps this device's
  *  value. Anything but three objects is left to the line merge. Keeps the indent `mine` was written with. */
 function mergeJson(base: string, mine: string, theirs: string): { text: string; conflict: boolean } | null {
   let b: unknown, m: unknown, t: unknown;
   try {
-    [b, m, t] = [base ? JSON.parse(base) : {}, JSON.parse(mine), JSON.parse(theirs)];
+    [b, m, t] = [JSON.parse(base), JSON.parse(mine), JSON.parse(theirs)];
   } catch {
     return null;
   }
@@ -73,7 +83,7 @@ function mergeJson(base: string, mine: string, theirs: string): { text: string; 
       const inM = key in m;
       const inT = key in t;
       if (same(mv, tv) && inM === inT) out[key] = mv;
-      else if (isObj(bv) && isObj(mv) && isObj(tv)) out[key] = walk(bv, mv, tv);
+      else if (isObj(mv) && isObj(tv)) out[key] = walk(isObj(bv) ? bv : {}, mv, tv);
       else if (same(bv, mv) && (key in b) === inM) {
         if (inT) out[key] = tv;
       } else if (same(bv, tv) && (key in b) === inT) {

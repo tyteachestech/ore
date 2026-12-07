@@ -10,7 +10,7 @@ export interface Keys {
 const text = new TextEncoder();
 /** WebCrypto's types want bytes over a plain ArrayBuffer; every Uint8Array here is one. */
 const buf = (b: Uint8Array) => b as Uint8Array<ArrayBuffer>;
-const words = new TextDecoder("utf-8", { fatal: true });
+const words = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 /** A new library key: 32 random bytes, made once, on the first device that turns Ore Sync on. */
 export const newLibraryKey = (): Uint8Array => crypto.getRandomValues(new Uint8Array(32));

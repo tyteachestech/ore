@@ -55,6 +55,8 @@ export interface Result {
   conflicts: string[];
   /** Why some changes weren't sent (the server's words), when they weren't. */
   refused?: string;
+  /** Other devices kept writing first, round after round: some changes here wait for the next sync. */
+  pending?: boolean;
 }
 
 export interface Device {
@@ -72,8 +74,10 @@ export async function sync(device: Device): Promise<Result> {
   const result: Result = { conflicts: [] };
   for (let round = 0; round < ROUNDS; round++) {
     await pull(device, result);
-    if (!(await push(device, result))) break;
+    result.pending = await push(device, result);
+    if (!result.pending) break;
   }
+  if (!result.pending) delete result.pending;
   return result;
 }
 
@@ -97,7 +101,8 @@ async function take(d: Device, entry: Entry, result: Result) {
   const localHash = local ? await hashOf(local) : null;
   if (localHash !== theirHash && localHash !== (was?.hash ?? null)) {
     // Changed here too: merge from the version both started from, which the server still keeps.
-    const base = was?.blob ? (await open(d.keys, entry.id, await d.remote.blob(was.blob))).bytes : null;
+    // One the server no longer keeps (a device offline past its 30 days) merges as having none.
+    const base = was?.blob ? await d.remote.blob(was.blob).then((b) => open(d.keys, entry.id, b).then((f) => f.bytes), () => null) : null;
     const merged = merge(path, base, local, theirs?.bytes ?? null);
     if (merged.conflict) result.conflicts.push(path);
     await put(d, path, merged.bytes);
@@ -107,14 +112,15 @@ async function take(d: Device, entry: Entry, result: Result) {
 
 const put = (d: Device, path: string, bytes: Uint8Array | null) => (bytes ? d.files.write(path, bytes) : d.files.remove(path));
 
-/** Sends every file that changed here since it last synced. False when all went; true when another device won a
- *  race and its version was merged here, to send again. */
+/** Sends every file that changed here since it last synced, deletes first, so one the server refuses for room
+ *  never holds back the rest. False when all went (or were refused); true when another device won a race and its
+ *  version was merged here, to send again. */
 async function push(d: Device, result: Result): Promise<boolean> {
   const here = new Map<string, string>();
   for (const path of (await d.files.list()).filter(synced)) here.set(await fileId(d.keys, path), path);
   const gone = Object.entries(d.state.files).filter(([id, f]) => f.hash !== null && !here.has(id)).map(([id]) => id);
   let again = false;
-  for (const id of [...here.keys(), ...gone]) {
+  for (const id of [...gone, ...here.keys()]) {
     const path = here.get(id);
     const bytes = path ? await d.files.read(path) : null;
     const hash = bytes ? await hashOf(bytes) : null;
@@ -126,10 +132,7 @@ async function push(d: Device, result: Result): Promise<boolean> {
     else if ("current" in res) {
       await take(d, res.current, result);
       again = true;
-    } else {
-      result.refused = res.refused;
-      return false;
-    }
+    } else result.refused = res.refused;
   }
   return again;
 }

@@ -140,6 +140,27 @@ describe("merging two edits", () => {
     expect(JSON.parse(m("x.json", '{"a":1,"b":2}', '{"a":1}', '{"a":1,"b":2,"c":3}').text!)).toEqual({ a: 1, c: 3 });
   });
 
+  test("two copies with no version in common: this device's stands whole, theirs stays a version, never lines twice", () => {
+    expect(m("n.md", null, "a\nb\nc", "a\nb\nd")).toEqual({ text: "a\nb\nc", conflict: true });
+  });
+
+  test("a nested object both added merges inside, and key order alone is no change", () => {
+    const r = m("x.json", '{"a":1}', '{"a":1,"p":{"x":1}}', '{"a":1,"p":{"y":2}}');
+    expect(JSON.parse(r.text!)).toEqual({ a: 1, p: { x: 1, y: 2 } });
+    expect(r.conflict).toBe(false);
+    expect(m("x.json", '{"o":{"a":1,"b":2}}', '{"o":{"a":1,"b":2},"c":1}', '{"o":{"b":2,"a":1}}').conflict).toBe(false);
+  });
+
+  test("YAML: the same key added at the end on both is a conflict, never the key twice", () => {
+    expect(m("skills.yaml", "x: 1", "x: 1\nai: codex", "x: 1\nai: claude")).toEqual({ text: "x: 1\nai: codex", conflict: true });
+  });
+
+  test("a byte-order mark stays through a merge", () => {
+    const r = merge("n.md", enc.encode("\uFEFFa\nx\nb"), enc.encode("\uFEFFA\nx\nb"), enc.encode("\uFEFFa\nx\nB"));
+    expect([...r.bytes!.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
+    expect(new TextDecoder("utf-8", { ignoreBOM: true }).decode(r.bytes!)).toBe("\uFEFFA\nx\nB");
+  });
+
   test("a picture changed on both: this device's stays, said as a conflict", () => {
     const r = merge("p.png", new Uint8Array([0, 1]), new Uint8Array([0, 2]), new Uint8Array([0, 3]));
     expect(r).toEqual({ bytes: new Uint8Array([0, 2]), conflict: true });
@@ -243,6 +264,54 @@ describe("devices in step", () => {
     expect(s.head.size).toBe(1);
   });
 
+  test("a file refused for room never holds back the others: a delete that makes room and a small edit still go", async () => {
+    const s = standIn(250);
+    const [mac] = await devices(1, s.remote, [{ "old.md": "o".repeat(100), "n.md": "a" }]);
+    expect((await sync(mac!.d)).refused).toBeUndefined();
+    mac!.map.set("aaa-big.md", enc.encode("x".repeat(200)));
+    mac!.map.delete("old.md");
+    mac!.map.set("n.md", enc.encode("edited"));
+    const r = await sync(mac!.d);
+    expect(r.refused).toMatch(/1 GB/);
+    const ids = new Set([...s.head.values()].filter((e) => e.blob).map((e) => e.id));
+    expect(ids.size).toBe(1);
+    expect(mac!.d.state.files[[...ids][0]!]!.path).toBe("n.md");
+    expect(mac!.d.state.files[[...ids][0]!]!.version).toBe(2);
+  });
+
+  test("a base the server no longer keeps (offline past its 30 days): the merge goes on as a conflict, and sync doesn't stall", async () => {
+    const s = standIn();
+    const [mac, phone] = await devices(2, s.remote, [{ "n.md": "a" }]);
+    await sync(mac!.d);
+    await sync(phone!.d);
+    mac!.map.set("n.md", enc.encode("mac"));
+    phone!.map.set("n.md", enc.encode("phone"));
+    await sync(mac!.d);
+    s.blobs.delete(phone!.d.state.files[Object.keys(phone!.d.state.files)[0]!]!.blob!);
+    expect((await sync(phone!.d)).conflicts).toEqual(["n.md"]);
+    await sync(mac!.d);
+    expect(mac!.text()).toEqual({ "n.md": "phone" });
+  });
+
+  test("another device winning every round: the sync says changes still wait", async () => {
+    const s = standIn();
+    const [mac, phone] = await devices(2, s.remote, [{ "n.md": "a" }]);
+    await sync(mac!.d);
+    await sync(phone!.d);
+    let n = 0;
+    const racing: Remote = {
+      ...s.remote,
+      put: async (...a) => {
+        mac!.map.set("n.md", enc.encode(`mac ${++n}`));
+        await sync(mac!.d);
+        return s.remote.put(...a);
+      },
+    };
+    phone!.map.set("n.md", enc.encode("phone"));
+    expect((await sync({ ...phone!.d, remote: racing })).pending).toBe(true);
+    expect((await sync(phone!.d)).pending).toBeUndefined();
+  });
+
   test("nothing changed: a sync is one small request", async () => {
     const s = standIn();
     const [mac] = await devices(1, s.remote, [{ "a.md": "a" }]);
@@ -294,7 +363,9 @@ describe("orders nobody wrote down", () => {
       fc.asyncProperty(fc.array(op, { maxLength: Number(process.env.ORE_ORDERS_LEN ?? 30) }), async (ops) => {
         const s = standIn();
         const lines = [flaky(s.remote), flaky(s.remote), flaky(s.remote)];
-        const ds = await devices(3, s.remote);
+        // The notes start on every device, so a line added later has a version to merge from.
+        const ds = await devices(3, s.remote, [{ "a.md": "start", "b.md": "start" }]);
+        for (const d of ds) await sync(d.d);
         ds.forEach((d, i) => (d.d.remote = lines[i]!.r));
         let token = 0;
         const inserted = new Map<string, string[]>();
