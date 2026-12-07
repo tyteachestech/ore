@@ -2,7 +2,8 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { writeAtomic } from "../fsutil.ts";
-import type { Library } from "../library.ts";
+import { libraryRoot, type Library } from "../library.ts";
+import { resolve } from "node:path";
 import { emptyState, sync, type Result, type State } from "./client.ts";
 import { fromRecoveryCode, keysFrom, newLibraryKey, recoveryCode } from "./crypto.ts";
 import { folderFiles } from "./folder.ts";
@@ -18,6 +19,9 @@ const KEY = "sync-key";
 /** The key while Ore Sync is off: kept, since the synced library and the iPhone's code still need it. */
 const KEY_OFF = "sync-key-off";
 const STATE = "sync-state.json";
+/** The library Ore Sync was turned on for. Only that one syncs: a test or journey runs `ore` on a scratch library
+ *  (ORE_LIBRARY) with this Mac's key and session, and synced its deletes into his real library (2026-12-07, 37 files). */
+const LIBRARY = "sync-library";
 /** Where the Mac's sign-in keeps its session (apps/desktop/src-tauri/src/cloud.rs). */
 const SESSION = "cloud-session";
 export const server = () => process.env.ORE_CLOUD_URL ?? "https://api.getore.app";
@@ -39,12 +43,19 @@ export interface SyncStatus {
   signedIn: boolean;
 }
 
-export const syncStatus = (): SyncStatus => ({ on: !!read(KEY), signedIn: !!read(SESSION) });
+/** The library this key syncs: as turned on, or for a key from before that was kept, the default one (~/Ore). */
+const bound = () => read(LIBRARY) || resolve(join(homedir(), "Ore"));
+const mine = (root: string) => resolve(root) === bound();
+
+/** On only for the library it was turned on for (`root`, the library `ore` is pointed at). */
+export const syncStatus = (root = libraryRoot()): SyncStatus => ({ on: !!read(KEY) && mine(root), signedIn: !!read(SESSION) });
 
 /** Turns Ore Sync on with a new library key, or keeps the one there is: the recovery code, to type (or paste) on
  *  the iPhone and to keep somewhere safe. */
-export function turnOn(): string {
+export function turnOn(root = libraryRoot()): string {
   const kept = read(KEY) || read(KEY_OFF);
+  // A key there is keeps its library: `on` from a scratch library (a test) never moves it there.
+  if (!kept || !read(LIBRARY)) secret(LIBRARY, resolve(kept ? bound() : root));
   if (kept) {
     if (!read(KEY)) secret(KEY, kept);
     rmSync(join(home(), KEY_OFF), { force: true });
@@ -56,8 +67,9 @@ export function turnOn(): string {
 }
 
 /** Joins a library another device turned on, from its recovery code. */
-export function joinLibrary(code: string): string {
+export function joinLibrary(code: string, root = libraryRoot()): string {
   const clean = recoveryCode(fromRecoveryCode(code));
+  secret(LIBRARY, resolve(root));
   secret(KEY, clean);
   rmSync(join(home(), KEY_OFF), { force: true });
   rmSync(join(home(), STATE), { force: true });
@@ -76,6 +88,7 @@ export function turnOff() {
 export async function syncNow(lib: Library, go: typeof fetch = fetch): Promise<Result> {
   const code = read(KEY);
   if (!code) throw new Error("Ore Sync is off on this Mac.");
+  if (!mine(lib.root)) throw new Error(`Ore Sync is on only for the library at ${bound()}, not ${resolve(lib.root)}.`);
   const session = read(SESSION);
   if (!session) throw new Error("Sign in to Ore Cloud to sync (Settings › Ore Cloud).");
   // The state is of one library: another library (ORE_LIBRARY, a move) starts with none.
