@@ -559,7 +559,8 @@ async fn sync_call(request: tauri::ipc::Request<'_>) -> Result<tauri::ipc::Respo
     };
     tauri::async_runtime::spawn_blocking(move || {
         let s = session().ok_or("Sign in to Ore Cloud to sync (Settings › Ore Cloud).")?;
-        let agent = ureq::AgentBuilder::new().timeout_connect(std::time::Duration::from_secs(20)).timeout_read(std::time::Duration::from_secs(120)).build();
+        // A whole call has 140 s: a read that trickles on never holds the sync (the page gives up at 150 s).
+        let agent = ureq::AgentBuilder::new().timeout_connect(std::time::Duration::from_secs(20)).timeout(std::time::Duration::from_secs(140)).build();
         let req = agent.request(&method, &format!("{CLOUD}{path}")).set("authorization", &format!("Bearer {s}"));
         let sent = match body {
             Some(b) => req.set("content-type", "application/octet-stream").send_bytes(&b),

@@ -7,6 +7,7 @@ import { emptyState, sync, type Result, type State } from "../../../../packages/
 import { fromRecoveryCode, keysFrom, recoveryCode } from "../../../../packages/core/src/sync/crypto";
 import { httpRemote } from "../../../../packages/core/src/sync/http";
 import { syncTeller } from "../sync-said";
+import { singleFlight, withTimeout } from "./single-flight";
 import { flush, syncFiles } from "./fs";
 
 /** Where this phone's sync state is kept: the page's own storage, since the library's `.ore/` is rebuilt each launch. */
@@ -32,11 +33,16 @@ export async function leaveSync() {
 const viaShell = (async (url: string | URL | Request, init?: RequestInit) => {
   const u = new URL(String(url));
   const body = init?.body instanceof Uint8Array ? init.body : new Uint8Array();
-  const out = new Uint8Array(await invoke<ArrayBuffer>("sync_call", body, { headers: { "x-method": init?.method ?? "GET", "x-path": encodeURIComponent(u.pathname + u.search) } }));
+  // A call lost while iOS suspended the app never answers: past the shell's own limit it has failed (F-new-sync-stuck-run).
+  const call = invoke<ArrayBuffer>("sync_call", body, { headers: { "x-method": init?.method ?? "GET", "x-path": encodeURIComponent(u.pathname + u.search) } });
+  const out = new Uint8Array(await withTimeout(call, CALL_LIMIT, "Ore Cloud didn’t answer. Ore tries again in a moment."));
   return new Response(out.slice(2), { status: (out[0]! << 8) | out[1]!, headers: { "content-type": "application/json" } });
 }) as typeof fetch;
 
-let running: Promise<Result | null> | null = null;
+/** Longer than the shell's own limit on one call (lib.rs `sync_call`, 140 s), so the shell's words win when it has some. */
+const CALL_LIMIT = 150_000;
+/** A sync running longer than this is let go, and the next one starts afresh (single-flight.ts). */
+const STALE = 5 * 60_000;
 
 /** A pull this long shows how far it is (PhoneApp's toast, `ore:sync-progress` with `{ done, of }`, then
  *  `ore:sync-done`); a few files come and go without a word. */
@@ -50,15 +56,26 @@ const tell = syncTeller("this iPhone", (text, kind) => dispatchEvent(new CustomE
 
 /** One sync, when Ore Sync is on (null when it's off). Each file's read and write runs in `turn`, between commands,
  *  never during one; the network waits in between hold nothing up. A failure is said (once), and answers null. */
+let asked: { prefix: string; turn: <T>(f: () => Promise<T>) => Promise<T> } | null = null;
 export function syncNow(prefix: string, turn: <T>(f: () => Promise<T>) => Promise<T>): Promise<Result | null> {
-  running ??= (async () => {
+  asked = { prefix, turn };
+  return flight();
+}
+
+/** Which run is the latest: one let go as stale that wakes later never saves its older state over a newer one's. */
+let latest = 0;
+
+const flight = singleFlight(async (): Promise<Result | null> => {
+  const { prefix, turn } = asked!;
+  const me = ++latest;
+  {
     const code = await syncKey();
     if (!code) return null;
     const keys = await keysFrom(fromRecoveryCode(code));
     const saved = localStorage.getItem(STATE);
     const state: State = saved ? (JSON.parse(saved) as State) : emptyState();
     // The files on disk first, then the state that says they came: never a state ahead of the folder.
-    const save = async () => (await flush(), localStorage.setItem(STATE, JSON.stringify(state)));
+    const save = async () => (await flush(), me === latest && localStorage.setItem(STATE, JSON.stringify(state)));
     let shown = false;
     const progress = async (done: number, of: number) => {
       if (of >= LONG) (shown = true), dispatchEvent(new CustomEvent("ore:sync-progress", { detail: { done, of } }));
@@ -75,6 +92,5 @@ export function syncNow(prefix: string, turn: <T>(f: () => Promise<T>) => Promis
       await save();
       if (shown) dispatchEvent(new Event("ore:sync-done"));
     }
-  })().finally(() => (running = null));
-  return running;
-}
+  }
+}, STALE);
