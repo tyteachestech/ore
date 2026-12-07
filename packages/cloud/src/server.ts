@@ -1,7 +1,7 @@
 import type { Ai } from "./ai.ts";
 import { limiter, type Auth } from "./auth.ts";
 import { guarded } from "./guard.ts";
-import { aiFromEnv, authFromEnv, handler, local, MAX_UPLOAD, type Run } from "./handler.ts";
+import { aiFromEnv, authFromEnv, handler, local, MAX_UPLOAD, type Run, type Sync } from "./handler.ts";
 import { encode, importJob } from "./import.ts";
 import { isolated } from "./isolate.ts";
 import { sqlite } from "./sqlite.ts";
@@ -16,7 +16,7 @@ export { IMPORTS, MAX_UPLOAD } from "./handler.ts";
 export const inProcess: Run = async (job) => JSON.stringify(encode(await importJob(job)));
 
 /** `who` is the caller's address, for the sign-in limit. */
-export const makeHandler = (auth: Auth, allowed = limiter(), run: Run = isolated, ai?: Ai) => handler(auth, allowed, local(run), ai);
+export const makeHandler = (auth: Auth, allowed = limiter(), run: Run = isolated, ai?: Ai, sync?: Sync) => handler(auth, allowed, local(run), ai, undefined, sync);
 
 /** Tools that open links themselves, past the guard on private addresses (guard.ts): the server won't
  *  start where one is installed (F763). A source that needs one says "Add it on your Mac". */

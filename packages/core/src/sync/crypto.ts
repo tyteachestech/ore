@@ -20,7 +20,7 @@ export const newLibraryKey = (): Uint8Array => crypto.getRandomValues(new Uint8A
 export async function keysFrom(raw: Uint8Array): Promise<Keys> {
   if (raw.byteLength !== 32) throw new Error("A library key is 32 bytes.");
   const root = await crypto.subtle.importKey("raw", buf(raw), "HKDF", false, ["deriveKey"]);
-  const draw = (info: string, alg: AesKeyGenParams | HmacImportParams, use: KeyUsage[]) =>
+  const draw = (info: string, alg: Parameters<typeof crypto.subtle.deriveKey>[2], use: Parameters<typeof crypto.subtle.deriveKey>[4]) =>
     crypto.subtle.deriveKey({ name: "HKDF", hash: "SHA-256", salt: new Uint8Array(32), info: text.encode(info) }, root, alg, false, use);
   return {
     seal: await draw("ore-sync seal v1", { name: "AES-GCM", length: 256 }, ["encrypt", "decrypt"]),

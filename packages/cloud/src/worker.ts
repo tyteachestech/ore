@@ -2,7 +2,8 @@ import { Container } from "@cloudflare/containers";
 import { DurableObject } from "cloudflare:workers";
 import { randomBytes } from "node:crypto";
 import { limiter } from "./auth.ts";
-import { aiFromEnv, authFromEnv, BUSY, handler, HOURLY, json, MAX_UPLOAD, TOO_BIG } from "./handler.ts";
+import { aiFromEnv, authFromEnv, BUSY, handler, HOURLY, json, MAX_UPLOAD, TOO_BIG, type Sync } from "./handler.ts";
+import { library, syncRoute, type Blobs, type Library as Log } from "./library.ts";
 import { objectSql } from "./sql.ts";
 
 /** Ore Cloud on Cloudflare (D402, #550). The Worker sends every request to one Durable Object, `Ore`, which
@@ -14,6 +15,9 @@ import { objectSql } from "./sql.ts";
 interface Env {
   ORE: DurableObjectNamespace<Ore>;
   IMPORTER: DurableObjectNamespace<Importer>;
+  LIBRARY: DurableObjectNamespace<Library>;
+  /** Ore Sync's sealed files, every library's, each under its library's own prefix. */
+  SYNC: R2Bucket;
   ORE_SESSION_SECRET?: string;
   ORE_ANTHROPIC_KEY?: string;
   ORE_AI_ALLOWANCE?: string;
@@ -34,6 +38,48 @@ export class Importer extends Container<Env> {
   /** Asleep a little after the last import, so the next one in a session doesn't wait for it to start. */
   override sleepAfter = "3m";
 }
+
+/** One person's library on Ore Sync (docs/design/ore-sync.md): its log in this object's own SQLite, its sealed
+ *  files in R2 under its own prefix. Being one object per library, its writes come one at a time. Reached only
+ *  through `Ore`, which has checked the session and names the object after the person. */
+export class Library extends DurableObject<Env> {
+  private log: Log;
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    const prefix = `${ctx.id.toString()}/`;
+    const blobs: Blobs = {
+      put: async (name, bytes) => void (await env.SYNC.put(prefix + name, bytes)),
+      get: async (name) => {
+        const obj = await env.SYNC.get(prefix + name);
+        return obj ? new Uint8Array(await obj.arrayBuffer()) : null;
+      },
+      remove: async (names) => (names.length ? env.SYNC.delete(names.map((n) => prefix + n)) : undefined),
+    };
+    this.log = library(objectSql(ctx.storage.sql), blobs);
+  }
+  override async fetch(req: Request): Promise<Response> {
+    const url = new URL(req.url);
+    if (url.pathname === "/wipe") {
+      await this.log.wipe();
+      await this.ctx.storage.deleteAlarm();
+      return json({ wiped: true });
+    }
+    const res = await syncRoute(this.log, req, url);
+    // Old versions go a day at a time once there are any to go.
+    if (req.method !== "GET" && !(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(Date.now() + 86_400_000);
+    return res;
+  }
+  override async alarm() {
+    await this.log.prune();
+    if (this.log.used() > 0) await this.ctx.storage.setAlarm(Date.now() + 86_400_000);
+  }
+}
+
+/** Ore Sync through the person's own Library object, keyed by their account. */
+const objectSync = (ns: DurableObjectNamespace<Library>): Sync => ({
+  route: (person, req, url) => ns.getByName(person).fetch(new Request(`http://library${url.pathname}${url.search}`, { method: req.method, headers: req.headers, body: req.body })),
+  wipe: async (person) => void (await ns.getByName(person).fetch("http://library/wipe", { method: "POST" })),
+});
 
 export class Ore extends DurableObject<Env> {
   private handle: ReturnType<typeof handler>;
@@ -70,7 +116,7 @@ export class Ore extends DurableObject<Env> {
     } catch (e) {
       console.error("Ore's AI is off:", e instanceof Error ? e.message : e);
     }
-    this.handle = handler(auth, limiter(10, 900, undefined, undefined, { sql: db, name: "sign-in" }), toContainer, ai, db);
+    this.handle = handler(auth, limiter(10, 900, undefined, undefined, { sql: db, name: "sign-in" }), toContainer, ai, db, objectSync(env.LIBRARY));
   }
   override fetch(req: Request): Promise<Response> {
     return this.handle(req, req.headers.get(CALLER) ?? "unknown");

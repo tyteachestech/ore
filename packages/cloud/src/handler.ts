@@ -85,8 +85,15 @@ async function signIn(req: Request, auth: Auth): Promise<Response> {
 
 const ROUTES: Record<string, string> = { "/health": "GET", "/auth/nonce": "POST", "/auth/apple": "POST", "/account": "DELETE", "/session": "DELETE", "/import": "POST", "/ai": "POST" };
 
+/** Ore Sync (docs/design/ore-sync.md): each person's library log (library.ts), wherever the server keeps them. */
+export interface Sync {
+  route(person: string, req: Request, url: URL): Promise<Response>;
+  /** The person's library, every version, for good: their account was deleted. */
+  wipe(person: string): Promise<void>;
+}
+
 /** `who` is the caller's address, for the sign-in limit. */
-export const handler = (auth: Auth, allowed: (who: string) => boolean, importer: Importer, ai?: Ai, db?: Sql) => {
+export const handler = (auth: Auth, allowed: (who: string) => boolean, importer: Importer, ai?: Ai, db?: Sql, sync?: Sync) => {
   const running = new Map<string, number>();
   const kept = (name: string) => (db ? { sql: db, name } : undefined);
   const hourly = limiter(IMPORTS.perHour, 3600, undefined, undefined, kept("imports"));
@@ -97,9 +104,10 @@ export const handler = (auth: Auth, allowed: (who: string) => boolean, importer:
   const url = new URL(req.url);
   const webMethods = WEB_ROUTES[url.pathname];
   if (webMethods) return webMethods.includes(req.method) ? web(req, url, auth, allowed, who) : json({ error: `use ${webMethods[0]}` }, 405);
+  const isSync = url.pathname.startsWith("/sync/");
   const method = ROUTES[url.pathname];
-  if (!method) return json({ error: "not found" }, 404);
-  if (req.method !== method) return json({ error: `use ${method}` }, 405);
+  if (!method && !isSync) return json({ error: "not found" }, 404);
+  if (method && req.method !== method) return json({ error: `use ${method}` }, 405);
   // For the deploy's own check that the server is up (#550); says nothing else.
   if (url.pathname === "/health") return json({ ok: true });
   if (url.pathname === "/auth/nonce") return json({ nonce: await auth.nonces.issue() });
@@ -114,7 +122,10 @@ export const handler = (auth: Auth, allowed: (who: string) => boolean, importer:
     await auth.accounts.end(bearer!);
     return json({ signedOut: true });
   }
+  if (isSync) return sync ? sync.route(sub, req, url) : json({ error: "Ore Sync isn't on this server." }, 503);
   if (url.pathname === "/account") {
+    // The library first: once the account is gone nothing could ask for it again.
+    await sync?.wipe(sub);
     await auth.accounts.remove(account);
     return json({ deleted: true });
   }

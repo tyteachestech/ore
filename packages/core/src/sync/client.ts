@@ -23,8 +23,9 @@ export type Put =
 
 /** The library's log on Ore Sync, as a device sees it. */
 export interface Remote {
-  /** The newest entry of each file changed after `since`, oldest first, and the log's head. */
-  changes(since: number): Promise<{ entries: Entry[]; seq: number }>;
+  /** The newest entry of each file changed after `since`, oldest first, the log's head, and the log's own id, which
+   *  changes when the server's log starts again (emptied). */
+  changes(since: number): Promise<{ entries: Entry[]; seq: number; log?: string }>;
   blob(name: string): Promise<Uint8Array>;
   /** A new version of a file made from version `base` (0 for a file the device never saw), or its delete. */
   put(id: string, base: number, sealed: Uint8Array | null, size: number): Promise<Put>;
@@ -41,6 +42,8 @@ export interface Files {
 /** What a device keeps between runs, per device (in `.ore/`, which never syncs): the last log entry it took, and
  *  each file as it last synced. `hash` null is a file that isn't there. */
 export interface State {
+  /** The server log this state is of (`changes`' `log`). */
+  log?: string;
   seq: number;
   files: Record<string, { path: string; version: number; blob: string | null; hash: string | null }>;
 }
@@ -82,7 +85,16 @@ export async function sync(device: Device): Promise<Result> {
 }
 
 async function pull(d: Device, result: Result) {
-  const { entries, seq } = await d.remote.changes(d.state.seq);
+  const { entries, seq, log } = await d.remote.changes(d.state.seq);
+  // The server's log started again (it was emptied): take its whole log with no versions in common, so this
+  // device's files stand, any of theirs that differ stay versions, and everything here is sent again.
+  if (log && d.state.log && log !== d.state.log) {
+    d.state.seq = 0;
+    d.state.files = {};
+    d.state.log = log;
+    return pull(d, result);
+  }
+  d.state.log = log;
   for (const entry of entries) await take(d, entry, result);
   d.state.seq = Math.max(d.state.seq, seq);
 }
