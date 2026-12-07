@@ -1,13 +1,14 @@
 # Ore Cloud
 
-The optional hosted server (D355): it imports a source for the iPhone when the Mac is off, and runs AI for someone with no Claude or ChatGPT plan. The app never needs it. It keeps no library: each import runs on a scratch library in memory and is gone when the job ends; the only thing it stores is the accounts file.
+The optional hosted server (D355): it imports a source for the iPhone when the Mac is off, runs AI for someone with no Claude or ChatGPT plan, and keeps Ore Sync's sealed copy of a library. The app never needs it. An import runs on a scratch library in memory and is gone when the job ends; a synced library is sealed on the device with a key the server never has.
 
 ## What is in it
 
 | File | What it does |
 | --- | --- |
 | `src/handler.ts` | The routes (`/health`, `/auth/nonce`, `/auth/apple`, `/account`, `/import`, `/ai`), and the settings read from the environment |
-| `src/worker.ts` | Cloudflare (D402): the Worker, the `Ore` Durable Object that answers the routes and keeps the accounts, the AI ledger and spent nonces in its SQLite, and the `Importer` Container |
+| `src/worker.ts` | Cloudflare (D402): the Worker, the `Ore` Durable Object that answers the routes and keeps the accounts, the AI ledger and spent nonces in its SQLite, a `Library` Durable Object per person for Ore Sync, and the `Importer` Container |
+| `src/library.ts` | Ore Sync (`docs/design/ore-sync.md`): one library's log of sealed files, its `/sync/*` routes, the free 1 GB (D405) and the 30 days of old versions. Sealed bytes live in R2 (`ore-sync`, made by the deploy); the server never sees a name or a word |
 | `src/container.ts` | What runs in the import Container: `/import` only, no secrets |
 | `src/server.ts` | The same server with Bun on a machine of your own, the accounts in a SQLite file (`src/sqlite.ts`); the tests drive it |
 | `src/auth.ts` | Sign in with Apple: Apple's token checked against a nonce the server gave, and the sign-in limit |
@@ -40,7 +41,7 @@ On Cloudflare (D402, #550), on the $5 Workers plan. Once per account: an API tok
 
 Cloudflare takes a request body of at most 100 MB on a zone's free plan, under the server's own 200 MB (`MAX_UPLOAD`): a bigger file is refused by Cloudflare before it reaches Ore.
 
-CI's `cloud` workflow builds the Container's image and checks it answers whenever the server, core, the lockfile or the patches change; `test/worker.test.ts` runs the Worker and its Durable Object in Cloudflare's runtime (`wrangler dev`, Container left out).
+CI's `cloud` workflow builds the Container's image and checks it answers whenever the server, core, the lockfile or the patches change; `test/worker.test.ts` runs the Worker and its Durable Object in Cloudflare's runtime (`wrangler dev`, Container left out); `test/library-worker.test.ts` runs Ore Sync's `Library` object and R2 there, through a test-only Worker with no sign-in in front (`test/library-worker/`).
 
 ## Tests
 

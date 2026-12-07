@@ -1,0 +1,10 @@
+// library-worker.test.ts only: Ore Sync's Library object and its R2 in Cloudflare's runtime, with no sign-in in front.
+{
+  "name": "ore-cloud-library-test",
+  "main": "worker.ts",
+  "compatibility_date": "2026-08-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "durable_objects": { "bindings": [{ "name": "LIBRARY", "class_name": "Library" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Library"] }],
+  "r2_buckets": [{ "binding": "SYNC", "bucket_name": "ore-sync-test" }]
+}
