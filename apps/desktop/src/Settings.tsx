@@ -1,15 +1,15 @@
 import { popUpShift } from "./pop-up";
-import { BookOpen, CaretUpDown, GearSix, Tick, Keyboard, Minus, Plus, Sparkle, Target, X } from "./icons";
+import { BookOpen, CaretUpDown, GearSix, Tick, Keyboard, MagnifyingGlass, Minus, Plus, Sparkle, Target, X } from "./icons";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { invoke } from "@tauri-apps/api/core";
 import * as Switch from "@radix-ui/react-switch";
 import * as Tabs from "@radix-ui/react-tabs";
 import * as ToggleGroup from "@radix-ui/react-toggle-group";
 import { openPath } from "@tauri-apps/plugin-opener";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { escTaken, Hint } from "./Hint";
 import { onBackdrop, Trap } from "./Trap";
-import { comboOf, label, rebind, useKeymap } from "./keys";
+import { comboOf, inTextField, is, label, rebind, useKeymap } from "./keys";
 import { change, valueChange } from "./change";
 import { ore, opt, PHONE } from "./ore";
 import { cloud } from "./cloud";
@@ -18,6 +18,7 @@ import { setSounds, setVoice, useSounds, useVoice } from "./sfx";
 import { TablesSetting } from "./Tables";
 import { setTray, trayOn } from "./quick";
 import { ShortcutEditor } from "./Shortcuts";
+import { searchSettings, SECTION_LABELS, settingId, type SettingItem } from "./settings-search";
 import { setStyleControls, STYLE_CONTROLS, useStyleControls, type StyleControls } from "./draw/quick";
 import { CHIP_LOOKS, chipLook, setChipLook, type ChipLook } from "./Skills";
 import { errorText, inOrder, kept, load, save, useFocusWhileMounted, useLibraryChanges, useNarrow, type Notify } from "./util";
@@ -134,8 +135,19 @@ export function Settings({ section: initial, onClose, notify }: { section?: Sect
     return () => { live = false; };
   }, []);
 
+  const [query, setQuery] = useState("");
+  const [hit, setHit] = useState(0);
+  const results = searchSettings(query);
+  const searchRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // ⌘F, Find everywhere else, and / find a setting (T3 Code, System Settings).
+      if (is(e, "filter") || (e.key === "/" && !e.metaKey && !e.ctrlKey && !e.altKey && !inTextField(e))) {
+        e.preventDefault();
+        searchRef.current?.focus();
+        searchRef.current?.select();
+        return;
+      }
       if (e.key !== "Escape" || escTaken(e)) return;
       e.preventDefault();
       onClose();
@@ -152,6 +164,53 @@ export function Settings({ section: initial, onClose, notify }: { section?: Sect
     setSection(s as Section);
     save(LAST, s);
   };
+  /** A search result: its section, scrolled to the row, which glows twice and takes focus, so Space or an arrow
+   *  changes it at once (T3 Code). A row shown only once the settings are read waits for that read. */
+  const jumps = useRef(0);
+  const jump = (item: SettingItem) => {
+    const mine = ++jumps.current;
+    setQuery("");
+    setHit(0);
+    pick(item.section);
+    const asked = performance.now();
+    let started = asked;
+    const find = () => {
+      if (mine !== jumps.current) return; // a newer jump, or Settings closed
+      const page = main.current;
+      const row = item.key
+        ? page?.querySelector(`[data-key="${item.key}"]`)?.closest<HTMLElement>(".key-row")
+        : page?.querySelector<HTMLElement>(`[data-setting="${settingId(item.title)}"]`) ?? (performance.now() - started > 600 && item.group ? page?.querySelector<HTMLElement>(`[data-setting="${settingId(item.group)}"]`) : null);
+      // Rows shown from the saved settings wait for their read however long it takes (it ran 2.4 s in CI), then a moment more.
+      if (!row) {
+        if (!dataRef.current) started = performance.now();
+        return void (performance.now() - started < 1500 && performance.now() - asked < 15000 && requestAnimationFrame(find));
+      }
+      row.scrollIntoView({ block: "center" });
+      const control = item.key ? row.querySelector<HTMLElement>(`[data-key="${item.key}"]`) : row.matches(".settings-group") ? null : row.querySelector<HTMLElement>("button:not(:disabled), input:not(:disabled), [role=switch], [role=radio][aria-checked=true], [role=radio]");
+      (control ?? searchRef.current)?.focus({ preventScroll: true });
+      row.classList.remove("settings-found");
+      void row.offsetWidth;
+      row.classList.add("settings-found");
+      row.addEventListener("animationend", () => row.classList.remove("settings-found"), { once: true });
+    };
+    requestAnimationFrame(find);
+  };
+  const onSearchKey = (e: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Escape" && query) {
+      e.preventDefault();
+      e.stopPropagation();
+      setQuery("");
+      setHit(0);
+    } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      if (!results.length) return;
+      e.preventDefault();
+      setHit((h) => (h + (e.key === "ArrowDown" ? 1 : -1) + results.length) % results.length);
+    } else if (e.key === "Enter" && results[hit]) {
+      e.preventDefault();
+      jump(results[hit]);
+    }
+  };
+  const searching = !!query.trim();
 
   /** The settings as now shown, for an undo that runs after Settings has moved on. */
   const dataRef = useRef(data);
@@ -260,7 +319,7 @@ export function Settings({ section: initial, onClose, notify }: { section?: Sect
       <Trap>
       <div className="settings-sheet" ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Settings">
       <Tabs.Root className="settings-tabs" orientation={across ? "horizontal" : "vertical"} value={section} onValueChange={pick}>
-        <nav className="settings-side">
+        <nav className={`settings-side${searching ? " searching" : ""}`}>
           <div className="settings-head">
             <Hint text={<>Close <kbd>Esc</kbd></>}>
               <button className="settings-back" aria-label="Close settings" onClick={onClose}>
@@ -269,7 +328,54 @@ export function Settings({ section: initial, onClose, notify }: { section?: Sect
             </Hint>
             <h2>Settings</h2>
           </div>
-          <Tabs.List className="settings-list" aria-label="Settings sections">
+          <label className="filter settings-search">
+            <MagnifyingGlass size={13} aria-hidden="true" />
+            <input
+              ref={searchRef}
+              value={query}
+              placeholder="Search"
+              spellCheck={false}
+              aria-label="Search settings"
+              role="combobox"
+              aria-autocomplete="list"
+              aria-expanded={searching && results.length > 0}
+              aria-controls={searching && results.length ? "settings-results" : undefined}
+              aria-activedescendant={searching && results[hit] ? `settings-result-${hit}` : undefined}
+              onChange={(e) => (setQuery(e.target.value), setHit(0))}
+              onKeyDown={onSearchKey}
+            />
+            {query && (
+              <Hint text={<>Clear <kbd>Esc</kbd></>}>
+                <button className="settings-search-clear" aria-label="Clear search" onClick={() => (setQuery(""), searchRef.current?.focus())}>
+                  <X size={11} aria-hidden="true" />
+                </button>
+              </Hint>
+            )}
+          </label>
+          {searching && (results.length ? (
+            <div className="settings-results" id="settings-results" role="listbox" aria-label="Settings found">
+              {results.map((r, i) => (
+                <div
+                  key={`${r.section}-${r.key ?? r.title}`}
+                  id={`settings-result-${i}`}
+                  role="option"
+                  aria-selected={i === hit}
+                  className="settings-result"
+                  ref={i === hit ? (el) => el?.scrollIntoView({ block: "nearest" }) : undefined}
+                  onMouseMove={() => i !== hit && setHit(i)}
+                  // The field keeps focus, so ↑↓ go on working after a click misses.
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => jump(r)}
+                >
+                  <span>{r.title}</span>
+                  <small>{[SECTION_LABELS[r.section], r.group].filter(Boolean).join(" › ")}</small>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="settings-none" role="status">No settings found</p>
+          ))}
+          <Tabs.List className="settings-list" aria-label="Settings sections" hidden={searching}>
             {SECTIONS.map(({ id, label, icon: Icon }) => (
               <Tabs.Trigger key={id} value={id} className="settings-tab">
                 <Icon size={16} weight={id === section ? "fill" : "regular"} aria-hidden="true" />
@@ -569,7 +675,7 @@ function QuizShortcut({ notify }: { notify: Notify }) {
 /** `title`: only where a section holds more than one group. */
 export function Group({ title, children }: { title?: string; children: ReactNode }) {
   return (
-    <section className="settings-group">
+    <section className="settings-group" data-setting={title ? settingId(title) : undefined}>
       {title && <h2>{title}</h2>}
       <div className="settings-card">{children}</div>
     </section>
@@ -579,7 +685,7 @@ export function Group({ title, children }: { title?: string; children: ReactNode
 /** `text`: one line the title can't say, or none. */
 export function Row({ title, text, htmlFor, children }: { title: string; text?: string; htmlFor?: string; children?: ReactNode }) {
   return (
-    <div className="settings-row">
+    <div className="settings-row" data-setting={settingId(title)}>
       <div className="settings-row-text">
         {htmlFor ? <label htmlFor={htmlFor}>{title}</label> : <span>{title}</span>}
         {text && <p>{text}</p>}
