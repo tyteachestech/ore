@@ -300,6 +300,8 @@ export const pageOf = (chunk: string): number | null => Number(PAGE.exec(chunk.s
 
 const NOTE = /^ {0,3}\[\^([^\]\s]+)\]:/;
 const FENCE = /^[ \t]*(?:```|~~~)/;
+/** A fence at the top level: indented four or more it is a code block's line, not a fence (CommonMark). */
+const TOP_FENCE = /^ {0,3}(?:```|~~~)/;
 /** A note's later lines are indented under it, a fenced code block among them too (F971). */
 const UNDER = /^(?: {4}|\t)/;
 
@@ -369,7 +371,7 @@ export function footnotes(md: string): string {
         noteFence = noteFence ? !FENCE.test(line) : true;
         return line;
       }
-      if (FENCE.test(line)) (fence = !fence), (inNote = false);
+      if (TOP_FENCE.test(line)) (fence = !fence), (inNote = false);
       if (fence) return line;
       const def = line.match(NOTE);
       if (def) {
