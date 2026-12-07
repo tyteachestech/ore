@@ -2558,6 +2558,15 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const [first, last] = focusSpan(focus);
     const r = textRange(first, last);
     if (!r) return;
+    // Inside one highlight but not all of it: that highlight is reselected to the focused text, its note and type
+    // kept (F111, Tyler 2026-12-06: ends change by reselecting). Past its edge it grows, as a mouse selection does.
+    const inside = holderOf(r);
+    const was = inside?.[1];
+    if (inside && was && (r.compareBoundaryPoints(Range.START_TO_START, was) !== 0 || r.compareBoundaryPoints(Range.END_TO_END, was) !== 0)) {
+      fresh.current = null;
+      setFocus({ anchor: focus.head, head: focus.head });
+      return void dropEdge(inside[0], r, was.cloneRange());
+    }
     highlightRange(r, intent);
     // He asked for it by key: Esc closes the popup and keeps the highlight.
     fresh.current = null;
