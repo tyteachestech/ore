@@ -33,7 +33,7 @@ export async function leaveSync() {
 const viaShell = (async (url: string | URL | Request, init?: RequestInit) => {
   const u = new URL(String(url));
   const body = init?.body instanceof Uint8Array ? init.body : new Uint8Array();
-  // A call lost while iOS suspended the app never answers: past the shell's own limit it has failed (F-new-sync-stuck-run).
+  // A call lost while iOS suspended the app never answers: past the shell's own limit it has failed (F1254).
   const call = invoke<ArrayBuffer>("sync_call", body, { headers: { "x-method": init?.method ?? "GET", "x-path": encodeURIComponent(u.pathname + u.search) } });
   const out = new Uint8Array(await withTimeout(call, CALL_LIMIT, "Ore Cloud didn’t answer. Ore tries again in a moment."));
   return new Response(out.slice(2), { status: (out[0]! << 8) | out[1]!, headers: { "content-type": "application/json" } });
