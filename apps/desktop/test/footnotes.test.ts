@@ -162,3 +162,10 @@ test("notes fold: a fenced code block indented under a note stays the note's cod
   expect(root.textContent).toContain("Text after the notes.");
   expect(fold.textContent).not.toContain("Text after the notes.");
 });
+
+test("notes fold: a top-level fence after a note, holding an indented fence line, stays code and later markers still link", () => {
+  const md = ["[^1]: x", "", "```md", "    ```", "```", "", "Later[^2].", "", "[^2]: y"].join("\n");
+  const out = footnotes(md);
+  expect(out.split("\n").slice(2, 5)).toEqual(["```md", "    ```", "```"]);
+  expect(out).toContain("Later[^2](#fn-2).");
+});

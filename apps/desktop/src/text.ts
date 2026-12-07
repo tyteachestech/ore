@@ -364,12 +364,12 @@ export function footnotes(md: string): string {
   return md
     .split("\n")
     .map((line) => {
-      if (noteFence || (inNote && UNDER.test(line) && FENCE.test(line))) {
+      if (noteFence || (!fence && inNote && UNDER.test(line) && FENCE.test(line))) {
         line = line.replace(UNDER, "");
         noteFence = noteFence ? !FENCE.test(line) : true;
         return line;
       }
-      if (FENCE.test(line)) fence = !fence;
+      if (FENCE.test(line)) (fence = !fence), (inNote = false);
       if (fence) return line;
       const def = line.match(NOTE);
       if (def) {
