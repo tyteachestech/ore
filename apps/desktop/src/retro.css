@@ -1,7 +1,7 @@
 /* The Terminal look (D101, Tyler 2026-10-29, option A), softened (Tyler 2026-11-07, north stars opencode, Railway
    and Charm): a matte neutral grey-black with no blue or violet cast, Geist for the interface, sentence-case
    OpenTUI Mono labels (opencode's mono, OFL), square corners, cards drawn as hairline frames, flat light buttons,
-   pastel intents, 8-bit gems (Gem.tsx) and pixel icons (icons.tsx). Reading stays in Charter and the system font.
+   jewel intents, 8-bit gems (Gem.tsx) and pixel icons (icons.tsx). Reading stays in Charter and the system font.
    Loaded after styles.css, so equal selectors here win. */
 @font-face { font-family: "Geist"; src: url("./fonts/Geist-Regular.woff2") format("woff2"); font-weight: 400; font-display: block; }
 @font-face { font-family: "Geist"; src: url("./fonts/Geist-Medium.woff2") format("woff2"); font-weight: 500; font-display: block; }
@@ -37,24 +37,26 @@
   --focus: rgba(228, 228, 226, 0.45);
   --halo: 0 0 0 3px rgba(228, 228, 226, 0.1);
   --float: 0 0 0 1px #303030, 0 8px 24px rgba(0, 0, 0, 0.35);
-  /* Pastel intents and skills: colour stays for meaning, never loud. */
-  --keep-solid: #dcc070;
-  --card-solid: #82bde6;
-  --question-solid: #b59aec;
-  --apply-solid: #79d6b2;
-  --research-solid: #79d6b2;
-  --keep: rgba(230, 190, 80, 0.24);
-  --card: rgba(130, 189, 230, 0.22);
-  --question: rgba(181, 154, 236, 0.24);
-  --apply: rgba(121, 214, 178, 0.2);
-  --c-red: #e58a84;
-  --c-orange: #e8b48f;
-  --c-yellow: #dcc070;
-  --c-green: #79d6b2;
-  --c-teal: #6fcfcf;
-  --c-blue: #82bde6;
-  --c-purple: #b59aec;
-  --c-pink: #e79bc4;
+  /* Jewel intents and skills (Tyler 2026-12-07: "more vibrant"): each hue at the strongest chroma sRGB holds with its
+     lightness kept between 0.73 and 0.82 (OKLCH), so none shouts over another; every one is 6:1 or more on --bg.
+     Colour still only means something: an intent, a skill, progress. */
+  --keep-solid: #eabd1b;
+  --card-solid: #2fb3fd;
+  --question-solid: #b58ffd;
+  --apply-solid: #21e3ac;
+  --research-solid: #21e3ac;
+  --keep: rgba(240, 190, 30, 0.32);
+  --card: rgba(47, 179, 253, 0.3);
+  --question: rgba(181, 143, 253, 0.32);
+  --apply: rgba(33, 227, 172, 0.24);
+  --c-red: #fd7a74;
+  --c-orange: #fd8a16;
+  --c-yellow: #eabd1b;
+  --c-green: #21e3ac;
+  --c-teal: #20ddde;
+  --c-blue: #2fb3fd;
+  --c-purple: #b58ffd;
+  --c-pink: #f86ec0;
   --font-read: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
   --font: "Geist", var(--font-read);
   --mono: "OpenTUI Mono", "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;

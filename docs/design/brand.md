@@ -37,7 +37,7 @@ A dot drawing sits on a grid, one round dot per cell, the dot's radius 0.38 of a
 | --- | --- | --- |
 | Neutral greys, `paper` white | the interface; `paper` is also the main button and what is selected | `bg`, `text`, `muted`, `faint`, `paper` |
 | Gold, blue, purple, green | a highlight, a Key point, a question, a try | `keep-solid`, `card-solid`, `question-solid`, `apply-solid` |
-| Eight pastels | a skill | `c-red` to `c-pink` |
+| Eight jewel colours | a skill | `c-red` to `c-pink` |
 | Green | progress, and a right answer | `c-green` |
 | Red | an error, and a wrong answer | `error`, `c-red` |
 | Red, orange, green, blue | the four ratings: Again, Hard, Good, Easy | `c-red`, `c-orange`, `c-green`, `c-blue` |
