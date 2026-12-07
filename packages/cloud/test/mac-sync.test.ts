@@ -1,10 +1,10 @@
 // Ore Sync on the Mac: `ore sync` on two library folders through a real Ore Cloud server (in this process, on a
 // port), each "Mac" with its own key, session and state beside the app's data (ORE_SYNC_HOME).
 import { afterAll, beforeAll, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Changed } from "@ore/core/sync/client";
+import { Away, Changed } from "@ore/core/sync/client";
 import { folderFiles } from "@ore/core/sync/folder";
 import { initLibrary } from "@ore/core/init";
 import { openLibrary } from "@ore/core";
@@ -102,4 +102,23 @@ test("a file the app wrote while sync was merging it is left for the next sync, 
   await expect(files.write("../escape.md", new Uint8Array(1), null)).rejects.toThrow(/outside the library/);
   await expect(files.write(".ore/x", new Uint8Array(1), null)).rejects.toThrow(/outside the library/);
   expect((await files.list()).some((p) => /^(\.ore|\.git|\.index)\//.test(p))).toBe(false);
+});
+
+test("a file iCloud took off the Mac's disk is still listed, and reading it waits for iCloud to bring it back", async () => {
+  const root = mkdtempSync(join(tmpdir(), "ore-sync-folder-"));
+  await initLibrary(root);
+  const files = folderFiles(openLibrary(root));
+  mkdirSync(join(root, "items"), { recursive: true });
+  writeFileSync(join(root, "items/n.md"), "his note");
+  renameSync(join(root, "items/n.md"), join(root, "items/.n.md.icloud"));
+  expect(await files.list()).toContain("items/n.md");
+  await expect(files.read("items/n.md")).rejects.toBeInstanceOf(Away);
+});
+
+test("Turn off then Turn on on the Mac keeps the same code, so the iPhone and the synced library still open", async () => {
+  const a = await mac();
+  const { code } = await a.ore("sync", "on");
+  await a.ore("sync", "off");
+  expect(await a.ore("sync", "status")).toEqual({ on: false, signedIn: true });
+  expect((await a.ore("sync", "on")).code).toBe(code);
 });

@@ -132,7 +132,7 @@ function boot() {
       // Ore Sync on: the app's own folder, kept in step by Ore Sync (sync.ts); off: Ore's iCloud Drive folder.
       const syncing = !!(await syncKey());
       const root = await invoke<string | null>(syncing ? "sync_dir" : "library_dir");
-      if (!root) throw new Error("Turn on iCloud Drive for Ore: Settings › your name › iCloud › Drive.");
+      if (!root) throw new Error(syncing ? "Ore couldn’t make its folder on this iPhone. Restart Ore, or turn Ore Sync off in Settings › Ore Cloud." : "Turn on iCloud Drive for Ore: Settings › your name › iCloud › Drive.");
       libraryDir = root;
       await shared();
       await mountDisk(ROOT, root, invoke);
@@ -224,7 +224,7 @@ export const pull = () =>
     ? booted
         .then(async () => {
           const came = await shared();
-          const synced = await syncNow(ROOT, exclusive).catch(() => null);
+          const synced = await syncNow(ROOT, exclusive);
           return (await exclusive(rescan)) || came > 0 || !!synced?.changed;
         })
         .catch(() => false)
@@ -233,7 +233,7 @@ export const pull = () =>
 /** With Ore Sync on: once at launch (the screens read again when something came), and as the app leaves, so what he
  *  did here reaches the Mac. While it shows, PhoneApp's look every 30 s (`pull`) syncs too. */
 function keepSyncing() {
-  const run = () => void syncNow(ROOT, exclusive).then((r) => r?.changed && dispatchEvent(new Event(FOLDER_CHANGED)), () => {});
+  const run = () => void syncNow(ROOT, exclusive).then((r) => r?.changed && dispatchEvent(new Event(FOLDER_CHANGED)));
   addEventListener("visibilitychange", () => document.hidden && run());
   setTimeout(run, 0);
 }

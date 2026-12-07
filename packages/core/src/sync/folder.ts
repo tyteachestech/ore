@@ -1,15 +1,18 @@
+import { spawn } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, rmSync, unlinkSync } from "node:fs";
-import { dirname, join, relative, sep } from "node:path";
+import { basename, dirname, join, relative, sep } from "node:path";
 import { writeAtomic } from "../fsutil.ts";
 import { paths, type Library } from "../library.ts";
 import { withLock } from "../lock.ts";
-import { Changed, synced, type Files } from "./client.ts";
+import { Away, Changed, synced, type Files } from "./client.ts";
 
 // The Mac's library folder as Ore Sync sees it. Each write takes the library's lock, as every core write does, and
 // lands only if the file is still what sync read: the app or an agent may have written it in between.
 
 const same = (a: Uint8Array | null, b: Uint8Array | null) => (a === null || b === null ? a === b : a.byteLength === b.byteLength && a.every((x, i) => x === b[i]));
 const now = (path: string): Uint8Array | null => (existsSync(path) ? new Uint8Array(readFileSync(path)) : null);
+/** Where iCloud Drive leaves a stand-in for a file it took off the disk to save room: `.name.icloud`. */
+const standIn = (full: string) => join(dirname(full), `.${basename(full)}.icloud`);
 
 export function folderFiles(lib: Library): Files {
   const at = (p: string) => {
@@ -22,8 +25,14 @@ export function folderFiles(lib: Library): Files {
       const full = join(dir, e.name);
       const rel = relative(lib.root, full).split(sep).join("/");
       if (!synced(rel) || e.isSymbolicLink()) continue;
-      // A file iCloud hasn't brought down, or a write cut off midway, isn't a file of the library.
-      if (/^\..*\.(icloud|tmp)$/.test(e.name)) continue;
+      // A file iCloud took off the disk is still his: listed under its own name, so it is never sent as a delete.
+      const away = /^\.(.+)\.icloud$/.exec(e.name);
+      if (away) {
+        if (!existsSync(join(dir, away[1]!))) out.push(rel.slice(0, rel.length - e.name.length) + away[1]);
+        continue;
+      }
+      // A write cut off midway isn't a file of the library.
+      if (/^\..*\.tmp$/.test(e.name)) continue;
       if (e.isDirectory()) walk(full, out);
       else if (e.isFile()) out.push(rel);
     }
@@ -34,7 +43,15 @@ export function folderFiles(lib: Library): Files {
       walk(lib.root, out);
       return out;
     },
-    read: async (p) => now(at(p)),
+    read: async (p) => {
+      const full = at(p);
+      if (!existsSync(full) && existsSync(standIn(full))) {
+        // Asks iCloud to bring it back, for the next sync; until then it is left as it is.
+        if (process.platform === "darwin") spawn("brctl", ["download", full], { stdio: "ignore", detached: true }).on("error", () => {}).unref();
+        throw new Away(p);
+      }
+      return now(full);
+    },
     write: (p, bytes, before) =>
       withLock(paths.lock(lib), () => {
         const full = at(p);

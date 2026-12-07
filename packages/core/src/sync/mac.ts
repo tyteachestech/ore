@@ -15,6 +15,8 @@ import { httpRemote } from "./http.ts";
 
 const home = () => process.env.ORE_SYNC_HOME ?? join(homedir(), "Library/Application Support/com.tylerpoelking.ore");
 const KEY = "sync-key";
+/** The key while Ore Sync is off: kept, since the synced library and the iPhone's code still need it. */
+const KEY_OFF = "sync-key-off";
 const STATE = "sync-state.json";
 /** Where the Mac's sign-in keeps its session (apps/desktop/src-tauri/src/cloud.rs). */
 const SESSION = "cloud-session";
@@ -42,8 +44,12 @@ export const syncStatus = (): SyncStatus => ({ on: !!read(KEY), signedIn: !!read
 /** Turns Ore Sync on with a new library key, or keeps the one there is: the recovery code, to type (or paste) on
  *  the iPhone and to keep somewhere safe. */
 export function turnOn(): string {
-  const kept = read(KEY);
-  if (kept) return recoveryCode(fromRecoveryCode(kept));
+  const kept = read(KEY) || read(KEY_OFF);
+  if (kept) {
+    if (!read(KEY)) secret(KEY, kept);
+    rmSync(join(home(), KEY_OFF), { force: true });
+    return recoveryCode(fromRecoveryCode(kept));
+  }
   const code = recoveryCode(newLibraryKey());
   secret(KEY, code);
   return code;
@@ -53,14 +59,17 @@ export function turnOn(): string {
 export function joinLibrary(code: string): string {
   const clean = recoveryCode(fromRecoveryCode(code));
   secret(KEY, clean);
+  rmSync(join(home(), KEY_OFF), { force: true });
   rmSync(join(home(), STATE), { force: true });
   return clean;
 }
 
-/** Off: this Mac forgets the key and where it was; the library's files stay as they are. */
+/** Off: this Mac stops syncing; the library's files stay as they are. The key is kept aside, so turning it on again
+ *  opens the same synced library with the same code (a new key couldn't open what is already there). */
 export function turnOff() {
+  const kept = read(KEY);
+  if (kept) secret(KEY_OFF, kept);
   rmSync(join(home(), KEY), { force: true });
-  rmSync(join(home(), STATE), { force: true });
 }
 
 /** One sync of the library with Ore Sync. Throws when it's off or he isn't signed in, in words to show. */

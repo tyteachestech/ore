@@ -6,6 +6,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { emptyState, sync, type Result, type State } from "../../../../packages/core/src/sync/client";
 import { fromRecoveryCode, keysFrom, recoveryCode } from "../../../../packages/core/src/sync/crypto";
 import { httpRemote } from "../../../../packages/core/src/sync/http";
+import { syncTeller } from "../sync-said";
 import { flush, syncFiles } from "./fs";
 
 /** Where this phone's sync state is kept: the page's own storage, since the library's `.ore/` is rebuilt each launch. */
@@ -37,23 +38,30 @@ const viaShell = (async (url: string | URL | Request, init?: RequestInit) => {
 
 let running: Promise<Result | null> | null = null;
 
-/** One sync, when Ore Sync is on (null when it's off). `turn` runs it between commands, never during one. */
+/** What a sync says, on the screen PhoneApp shows: an `ore:sync-said` event with `{ text, kind }`. */
+const tell = syncTeller("this iPhone", (text, kind) => dispatchEvent(new CustomEvent("ore:sync-said", { detail: { text, kind } })));
+
+/** One sync, when Ore Sync is on (null when it's off). Each file's read and write runs in `turn`, between commands,
+ *  never during one; the network waits in between hold nothing up. A failure is said (once), and answers null. */
 export function syncNow(prefix: string, turn: <T>(f: () => Promise<T>) => Promise<T>): Promise<Result | null> {
   running ??= (async () => {
     const code = await syncKey();
     if (!code) return null;
     const keys = await keysFrom(fromRecoveryCode(code));
-    return turn(async () => {
-      const saved = localStorage.getItem(STATE);
-      const state: State = saved ? (JSON.parse(saved) as State) : emptyState();
-      try {
-        return await sync({ keys, remote: httpRemote("https://sync", "", viaShell), files: syncFiles(prefix), state });
-      } finally {
-        localStorage.setItem(STATE, JSON.stringify(state));
-        // What it brought lands in the folder before iOS can suspend the app.
-        await flush();
-      }
-    });
+    const saved = localStorage.getItem(STATE);
+    const state: State = saved ? (JSON.parse(saved) as State) : emptyState();
+    try {
+      const r = await sync({ keys, remote: httpRemote("https://sync", "", viaShell), files: syncFiles(prefix, turn), state });
+      tell(r);
+      return r;
+    } catch (e) {
+      tell(e instanceof Error ? e : new Error(String(e)));
+      return null;
+    } finally {
+      localStorage.setItem(STATE, JSON.stringify(state));
+      // What it brought lands in the folder before iOS can suspend the app.
+      await flush();
+    }
   })().finally(() => (running = null));
   return running;
 }

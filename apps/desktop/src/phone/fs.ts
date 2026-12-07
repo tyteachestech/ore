@@ -1,4 +1,4 @@
-import { Changed, type Files } from "../../../../packages/core/src/sync/client";
+import { Away, Changed, type Files } from "../../../../packages/core/src/sync/client";
 
 // node:fs for the core on iPhone. The core reads and writes files synchronously, and a web view has no
 // synchronous file API, so the library's text files live in memory. On the phone they come from Ore's
@@ -436,20 +436,21 @@ function pruneDirs() {
 const same = (a: Uint8Array | null, b: Uint8Array | null) => (a === null || b === null ? a === b : a.byteLength === b.byteLength && a.every((x, i) => x === b[i]));
 const fatal = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
-export function syncFiles(prefix: string): Files {
+export function syncFiles(prefix: string, turn: <T>(f: () => Promise<T>) => Promise<T>): Files {
   const full = (r: string) => `${prefix}/${r}`;
   const read = async (r: string): Promise<Uint8Array | null> => {
     const p = full(r);
     if (!files.has(p) || dirs.has(p)) return null;
-    if (!(await load(p))) return null;
+    // Listed but not loaded: it is here, so never a delete; it waits for a sync that can read it.
+    if (!(await load(p))) throw new Away(r);
     const e = files.get(p)!;
     return e.bytes ?? new TextEncoder().encode(e.text);
   };
   const changed = () => new Changed("changed here meanwhile");
   return {
-    list: async () => [...files.keys()].filter((p) => p.startsWith(prefix + "/") && !dirs.has(p)).map((p) => p.slice(prefix.length + 1)),
-    read,
-    async write(r: string, bytes: Uint8Array, before: Uint8Array | null) {
+    list: () => turn(async () => [...files.keys()].filter((p) => p.startsWith(prefix + "/") && !dirs.has(p)).map((p) => p.slice(prefix.length + 1))),
+    read: (r) => turn(() => read(r)),
+    write: (r, bytes, before) => turn(async () => {
       if (!same(await read(r), before)) throw changed();
       const p = full(r);
       addDirs(p);
@@ -459,12 +460,12 @@ export function syncFiles(prefix: string): Files {
       } catch {}
       if (text !== null && !text.includes("\0")) put(p, text);
       else put(p, "", undefined, bytes);
-    },
-    async remove(r: string, before: Uint8Array | null) {
+    }),
+    remove: (r, before) => turn(async () => {
       if (!same(await read(r), before)) throw changed();
       if (files.has(full(r))) drop(full(r));
       pruneDirs();
-    },
+    }),
   };
 }
 

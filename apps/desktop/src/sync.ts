@@ -2,13 +2,12 @@
 // apart, when he leaves the window (what he wrote goes before he picks up the iPhone) and when he comes back. What it
 // wrote here is read again by the screens; a note changed on both devices, or a change past the free 1 GB, is said.
 import { ore, type SyncResult, type SyncStatus } from "./ore";
+import { syncTeller, type SyncSay } from "./sync-said";
 
 const EVERY = 60_000;
 
-/** Said once per thing, not on every sync: the same refusal a minute later is still the same news. */
-const told = new Set<string>();
-
-export function keepInSync(changed: () => void, say: (text: string, kind: "info" | "error") => void): () => void {
+export function keepInSync(changed: () => void, say: SyncSay): () => void {
+  const tell = syncTeller("this Mac", say);
   let busy = false;
   let stopped = false;
   const run = async () => {
@@ -19,13 +18,10 @@ export function keepInSync(changed: () => void, say: (text: string, kind: "info"
       const status = await ore<SyncStatus>("sync", "status").catch(() => null);
       if (!status?.on || !status.signedIn) return;
       const r = await ore<SyncResult>("sync");
-      told.delete("failed");
       if (r.changed) changed();
-      for (const p of r.conflicts) say(`Changed on both devices: kept this Mac’s, the other is a version. ${p.split("/").pop()}`, "info");
-      if (r.refused && !told.has(r.refused)) (told.add(r.refused), say(r.refused, "error"));
+      tell(r);
     } catch (e) {
-      // A Mac offline for a while isn't news each minute.
-      if (!told.has("failed")) (told.add("failed"), say(`Ore Sync couldn’t sync: ${e instanceof Error ? e.message : String(e)}`, "error"));
+      tell(e instanceof Error ? e : new Error(String(e)));
     } finally {
       busy = false;
     }
