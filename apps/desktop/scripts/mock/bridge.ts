@@ -2,6 +2,7 @@
 // POST /ore {args, stdin, job} -> runs the real ore CLI against $ORE_LIBRARY, returns its JSON (or 500 with the error line).
 // POST /cancel {job} stops that run with SIGTERM, as the app's ore_cancel does.
 import { callsAi } from "../../src/ai-commands";
+import { testSyncEnv } from "./sync-env";
 const CLI = `${import.meta.dir}/../../../../packages/cli/src/ore.ts`;
 // ORE_BRIDGE_BIN=<compiled ore>: run that instead of the source (bench.ts --compiled, as a release app does).
 const RUN = process.env.ORE_BRIDGE_BIN ? [process.env.ORE_BRIDGE_BIN] : ["bun", CLI];
@@ -55,7 +56,7 @@ async function answer(req: Request): Promise<Response> {
       return new Response(JSON.stringify(null), { headers: h });
     }
     // No background enrichment unless ORE_MOCK_ENRICH=1: `ore add` would start the real claude or codex CLI and spend real usage.
-    const env = { ...process.env, ORE_NO_ENRICH: process.env.ORE_MOCK_ENRICH ? "" : "1", ...(Math.abs(gap) > 60_000 && { ORE_CLOCK_OFFSET_MS: String(gap) }) };
+    const env = { ...process.env, ...testSyncEnv(process.env.ORE_LIBRARY ?? ""), ORE_NO_ENRICH: process.env.ORE_MOCK_ENRICH ? "" : "1", ...(Math.abs(gap) > 60_000 && { ORE_CLOCK_OFFSET_MS: String(gap) }) };
     const p = Bun.spawn([...RUN, ...args, "--json"], { env, stdin: stdin == null ? "ignore" : new TextEncoder().encode(stdin), stdout: "pipe", stderr: "pipe" });
     if (job) jobs.set(job, p);
     const [out, err, code] = [await new Response(p.stdout).text(), await new Response(p.stderr).text(), await p.exited];

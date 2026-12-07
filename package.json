@@ -29,6 +29,7 @@
     "sweep": "bun apps/desktop/scripts/sweep.ts",
     "ship": "bun packages/core/scripts/ship.ts",
     "phone:install": "bun apps/phone/scripts/install.ts",
+    "phone:pull": "bun apps/phone/scripts/pull.ts",
     "auto-update": "bun apps/desktop/scripts/auto-update.ts",
     "nightly": "bun apps/desktop/scripts/nightly.ts"
   },
