@@ -125,17 +125,22 @@ let heard: ((done: number, of: number) => void) | null = null;
 let downloaded: ((url: string, got: number, of: number) => void) | null = null;
 
 let booted: Promise<typeof import("ore-commands")> | null = null;
+/** Ore Sync is on: the library is the app's own folder, filled from Ore Cloud. */
+let syncing = false;
+/** The first sync into an empty folder: commands wait for it, rather than finding no library. */
+let arriving: Promise<unknown> | null = null;
 /** Loads the library (Ore's iCloud Drive folder on the phone, the snapshot in a browser) and SQLite, then the command table. */
 function boot() {
   booted ??= (async () => {
     if (isTauri()) {
       // Ore Sync on: the app's own folder, kept in step by Ore Sync (sync.ts); off: Ore's iCloud Drive folder.
-      const syncing = !!(await syncKey());
+      syncing = !!(await syncKey());
       const root = await invoke<string | null>(syncing ? "sync_dir" : "library_dir");
       if (!root) throw new Error(syncing ? "Ore couldn’t make its folder on this iPhone. Restart Ore, or turn Ore Sync off in Settings › Ore Cloud." : "Turn on iCloud Drive for Ore: Settings › your name › iCloud › Drive.");
       libraryDir = root;
       await shared();
       await mountDisk(ROOT, root, invoke);
+      if (syncing && !existsSync(`${ROOT}/skills.yaml`)) arriving = syncNow(ROOT, exclusive).finally(() => (arriving = null));
       if (syncing) keepSyncing();
       // A source's own files (its images) load from the folder itself: /lib/... is the folder on disk.
       setLibraryRoot(ROOT, root);
@@ -260,6 +265,7 @@ export async function run<T>(args: string[], input: string | null): Promise<T> {
   w.__ORE_PENDING = (w.__ORE_PENDING ?? 0) + 1;
   try {
     const lib = await boot();
+    if (arriving) await arriving;
     if (args[0] === "inbox" && args.includes("--import")) await loadShared();
     // The Mac's changes first: a command writes whole files, and one run on an older copy saved over them.
     const out = await exclusive(async () => (await freshen(), command<T>(lib, args, input)));
@@ -278,8 +284,9 @@ async function command<T>({ commands, errorLine }: typeof import("ore-commands")
   // The journeys' failure path, as on the Mac's mock (scripts/mock/tauri.js): `window.__ORE_FAIL = { notes: "why" }`.
   const fail = import.meta.env.DEV && (globalThis as { __ORE_FAIL?: Record<string, string> }).__ORE_FAIL?.[name ?? ""];
   if (fail) throw new Error(fail);
-  // Before iCloud has brought the library down, say so, never "run ore init" (the Mac's library is the one).
-  if (isTauri() && !existsSync(`${ROOT}/skills.yaml`)) throw new Error("Your library is on its way from iCloud. It shows here once your Mac has uploaded it.");
+  // Before the library has come down, say so, never "run ore init" (the Mac's library is the one).
+  if (isTauri() && !existsSync(`${ROOT}/skills.yaml`))
+    throw new Error(syncing ? "Your library hasn’t come from Ore Cloud yet. It comes the next time this iPhone is online, once your Mac has synced." : "Your library is on its way from iCloud. It shows here once your Mac has uploaded it.");
   const cmd = commands[name ?? ""];
   if (!cmd) throw new Error(`unknown command "${name}"`);
   // Said plainly up front instead of failing on a missing prompt file. Storing a recall or his own key-point marks needs no AI.

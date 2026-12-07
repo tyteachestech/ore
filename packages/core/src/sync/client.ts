@@ -84,6 +84,9 @@ export interface Device {
   remote: Remote;
   files: Files;
   state: State;
+  /** After each file a pull took: how many of how many. The state then already holds it (save it there, and a sync
+   *  cut off after resumes from that file on). */
+  progress?: (done: number, of: number) => Promise<void> | void;
 }
 
 /** Rounds of pull then push before giving up for now; each lost race means another device wrote in between. */
@@ -117,7 +120,11 @@ async function pull(d: Device, result: Result) {
   // An entry not taken (its file changed here meanwhile, or is away) comes again next sync: the log is read again
   // from just before it, and what was taken after it is skipped then by its version.
   let upTo = seq;
-  for (const entry of entries) if (!(await take(d, entry, result)) && upTo === seq) upTo = entry.seq - 1;
+  for (const [i, entry] of entries.entries()) {
+    if (!(await take(d, entry, result))) upTo = Math.min(upTo, entry.seq - 1);
+    else if (upTo === seq) d.state.seq = Math.max(d.state.seq, entry.seq);
+    await d.progress?.(i + 1, entries.length);
+  }
   d.state.seq = Math.max(d.state.seq, upTo);
 }
 
