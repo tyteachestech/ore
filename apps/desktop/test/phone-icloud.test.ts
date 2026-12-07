@@ -392,7 +392,7 @@ test("a command never waits on the phone's own upload to read the folder: the sc
   }
 });
 
-test("Ore Sync reads a thumbnail as the bytes on disk, not the data URL the folder shows it as, and writes one as bytes (F-new-sync-picture-text)", async () => {
+test("Ore Sync reads a thumbnail as the bytes on disk, not the data URL the folder shows it as, and writes one as bytes (F1259)", async () => {
   const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1, 0xff, 0xd9]);
   mac("items/pic-09/thumbnail.jpg", Buffer.from(jpeg).toString("base64"));
   await rescan();

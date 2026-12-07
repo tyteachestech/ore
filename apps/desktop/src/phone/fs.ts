@@ -449,7 +449,7 @@ export function syncFiles(prefix: string, turn: <T>(f: () => Promise<T>) => Prom
     const e = files.get(p)!;
     if (e.bytes) return e.bytes;
     // The folder reads a thumbnail as a data URL of its bytes (lib.rs `library_read`): sent as that text, every sync
-    // wrapped it once more (F-new-sync-picture-text).
+    // wrapped it once more (F1259).
     const url = PICTURE.test(p) ? /^data:image\/[\w.+-]+;base64,/.exec(e.text) : null;
     return url ? Uint8Array.from(atob(e.text.slice(url[0].length)), (c) => c.charCodeAt(0)) : new TextEncoder().encode(e.text);
   };

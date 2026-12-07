@@ -387,7 +387,7 @@ describe("devices in step", () => {
     expect(told.map(([d, o]) => [d, o])).toEqual([[1, 1]]);
   });
 
-  test("a picture sent as its text form (a data URL, even wrapped twice) is healed to its bytes on both devices (F-new-sync-picture-text)", async () => {
+  test("a picture sent as its text form (a data URL, even wrapped twice) is healed to its bytes on both devices (F1259)", async () => {
     const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1, 0xff, 0xd9]);
     const url = (b: Uint8Array) => enc.encode(`data:image/jpeg;base64,${btoa(String.fromCharCode(...b))}`);
     const s = standIn();

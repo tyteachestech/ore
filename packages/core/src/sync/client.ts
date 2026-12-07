@@ -64,7 +64,7 @@ export const MAX_FILE = 100 * 1024 * 1024;
 export const TOO_BIG = "A file over 100 MB is too big for Ore Sync, so it stays on this device.";
 
 /** A picture's own bytes, unwrapped from the data URL (as many times over as it was) that an iPhone once synced in
- *  their place: its folder reads a picture as one (F-new-sync-picture-text). Any other file is left as it is. */
+ *  their place: its folder reads a picture as one (F1259). Any other file is left as it is. */
 export function pictureBytes(path: string, bytes: Uint8Array): Uint8Array {
   let b = bytes;
   while (PICTURE.test(path)) {
