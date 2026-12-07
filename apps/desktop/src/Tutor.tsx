@@ -105,6 +105,12 @@ const CUT_MARKS = /\s?\[\d*$|\s?\[\d+\](?!\()/g;
 let turnSeq = 0;
 const turnId = () => `${Date.now().toString(36)}-${++turnSeq}`;
 
+type Queued = NonNullable<TutorDraft["queued"]>;
+/** Two waiting messages as one: one message waits, never a stack. */
+const joined = (a: Queued, b: Queued): Queued => ({ ...a, turn: { ...a.turn, message: `${a.turn.message}\n\n${b.turn.message}`, mentions: [...(a.turn.mentions ?? []), ...(b.turn.mentions ?? [])], files: [...(a.turn.files ?? []), ...(b.turn.files ?? [])] } });
+/** A waiting message put back in the field, ahead of anything typed since. */
+const inField = (d: TutorDraft, q: Queued): TutorDraft => ({ ...d, input: d.input.trim() ? `${q.turn.message}\n${d.input}` : q.turn.message, mentions: [...(q.turn.mentions ?? []), ...d.mentions], ...(q.turn.files?.length || d.files?.length ? { files: [...(q.turn.files ?? []), ...(d.files ?? [])] } : {}) });
+
 /** A saved chat as `ore chat` lists it (D172). */
 type ChatRow = { id: string; title: string; updated: string };
 type SavedChat = { id: string; title: string; updated?: string; carry: Mention[]; turns: TutorTurn[] };
@@ -144,11 +150,24 @@ export function useTutorChat(notify: Notify) {
   /** Holds a message typed while a reply is being written, to send when it lands (Claude's and ChatGPT's
    *  queued message). A second one joins the first: one message waits, never a stack. */
   const hold = (turn: Omit<TutorTurn, "id" | "pointed">, page: Mention[]) =>
-    setDraft((d) => ({ ...d, queued: d.queued ? { ...d.queued, turn: { ...d.queued.turn, message: `${d.queued.turn.message}\n\n${turn.message}`, mentions: [...(d.queued.turn.mentions ?? []), ...(turn.mentions ?? [])], files: [...(d.queued.turn.files ?? []), ...(turn.files ?? [])] } } : { turn, page } }));
+    setDraft((d) => ({ ...d, queued: d.queued ? joined(d.queued, { turn, page }) : { turn, page } }));
   /** Puts the waiting message back in the field, ahead of anything typed since: he edits it, or the reply
    *  it waited for failed or was stopped, or he left for another chat. Nothing is sent that he did not see go. */
+  /** Messages waiting on a reply in a chat he has left, by chat (F1208): each stays with its own chat, shows
+   *  there again when he comes back, and goes there when its reply lands, never into the chat he moved to. */
+  const parked = useRef(new Map<string, Queued>());
+  /** He leaves the chat on screen: a message waiting on its reply stays with it; one with nothing to wait for
+   *  (the chat is still opening) is put back in the field. */
+  const leave = () => {
+    const q = draftNow.current.queued;
+    const id = metaNow.current?.id;
+    if (!q || !id || !now.current.some((t) => t.reply === undefined && !t.error)) return unqueue();
+    const p = parked.current.get(id);
+    parked.current.set(id, p ? joined(p, q) : q);
+    setDraft(({ queued: _q, ...d }) => d);
+  };
   const unqueue = () =>
-    setDraft(({ queued: q, ...d }) => (q ? { ...d, input: d.input.trim() ? `${q.turn.message}\n${d.input}` : q.turn.message, mentions: [...(q.turn.mentions ?? []), ...d.mentions], ...(q.turn.files?.length || d.files?.length ? { files: [...(q.turn.files ?? []), ...(d.files ?? [])] } : {}) } : d));
+    setDraft(({ queued: q, ...d }) => (q ? inField(d, q) : d));
   const now = useRef(turns);
   const update = (f: (t: TutorTurn[]) => TutorTurn[]) => setTurns((now.current = f(now.current)));
   // The chat on screen: its id (its first turn's) and name; null until he sends its first message.
@@ -234,8 +253,7 @@ export function useTutorChat(notify: Notify) {
     setCarry(carryNow.current.filter((x) => x.kind !== m.kind || x.id !== m.id));
     save();
   };
-  const run = async (t: TutorTurn, before: TutorTurn[]) => {
-    const chat = metaNow.current!.id;
+  const run = async (t: TutorTurn, before: TutorTurn[], chat = metaNow.current!.id) => {
     const first = !before.length;
     flying.current.add(t.id);
     // This run of the turn: Stop, or a Try again that starts another, makes it no longer the turn's own,
@@ -269,11 +287,15 @@ export function useTutorChat(notify: Notify) {
       jobs.current.delete(t.id);
       flying.current.delete(t.id);
       patch(chat, t.id, { reply: r.reply, citations: r.citations, general: r.general, hint: r.hint, exercise: r.exercise, card: r.card, steps: r.steps ?? [], marks: r.marks ?? [], ai: r.ai, error: undefined, partial: undefined, searching: undefined, looking: undefined }, first ? r.title?.trim() || undefined : undefined);
-      // The message that waited for this reply goes now, if he is still in this chat.
+      // The message that waited for this reply goes now: on screen if he is still in this chat, else into its own chat.
       const q = draftNow.current.queued;
+      const away = parked.current.get(chat);
       if (q && metaNow.current?.id === chat && !opening.current) {
         setDraft(({ queued: _q, ...d }) => d);
         ask(q.turn, q.page);
+      } else if (away && metaNow.current?.id !== chat) {
+        parked.current.delete(chat);
+        sendAway(chat, away);
       }
     } catch (e) {
       if (!mine()) return;
@@ -285,6 +307,18 @@ export function useTutorChat(notify: Notify) {
       stop();
     }
   };
+  /** Sends a message that waited in a chat he has left into that chat's saved file, and asks there. */
+  const sendAway = (chat: string, q: Queued) =>
+    void write(async () => {
+      const read = await ore<SavedChat & { root?: string }>("chat", chat).catch(() => null);
+      if (!read) return; // deleted meanwhile
+      const { root: _root, ...c } = read;
+      const carry = q.turn.mentions?.length ? q.turn.mentions : (c.carry ?? []);
+      const pointed = pointedAt(carry, q.page);
+      const t: TutorTurn = { ...q.turn, ...(pointed.length ? { pointed } : {}), id: turnId() };
+      await oreWith(JSON.stringify({ ...c, carry, turns: [...c.turns, t] }), "chat", "--set", "--merge");
+      void run(t, c.turns, chat);
+    });
   /** Adds his message to the thread and asks. `page` is the page's own context beyond the @s (the skill page
    *  he is on, D191): it goes with this message only, never carried, and once even if he @s it too. */
   const ask = (turn: Omit<TutorTurn, "id" | "pointed">, page: Mention[] = []) => {
@@ -394,7 +428,7 @@ export function useTutorChat(notify: Notify) {
     if (unsaved.current) unsavedChat.delete(unsaved.current);
     unsaved.current = null;
     stuck.current = null;
-    unqueue();
+    leave();
     update(() => []);
     setCarry([]);
     setMeta(null);
@@ -404,7 +438,7 @@ export function useTutorChat(notify: Notify) {
    *  way, was cut off by a quit: it says so and offers Try again. */
   const open = async (id: string) => {
     if (metaNow.current?.id === id) return;
-    unqueue();
+    leave();
     // A message he sends while it opens (or while the chat he leaves is saved first) waits on screen, and goes
     // into the opened chat after its turns, never into a chat of its own that the opened one then covers; if the
     // chat can't be opened it goes back in the field (F984).
@@ -423,8 +457,19 @@ export function useTutorChat(notify: Notify) {
     } catch (e) {
       notify(errorText(e, "open that chat"), "error");
     } finally {
-      if (opening.current === wait) settle(ok);
+      if (opening.current === wait) comeBack(), settle(ok);
     }
+  };
+  /** A message he left waiting in the chat now on screen (opened, or kept when leaving it failed) waits here again,
+   *  ahead of one sent while it opened; if its reply ended without one (failed, or cut off by a quit), it is back
+   *  in the field, as a stopped reply's is. */
+  const comeBack = () => {
+    const id = metaNow.current?.id;
+    const p = id && parked.current.get(id);
+    if (!p) return;
+    parked.current.delete(id);
+    const waits = now.current.some((t) => t.reply === undefined && !t.error);
+    setDraft((d) => (waits ? { ...d, queued: d.queued ? joined(p, d.queued) : p } : inField(d, p)));
   };
   /** The open is done: what he sent meanwhile goes now, or, with a reply still on its way in the opened chat, when
    *  it lands (as any queued message); a chat that didn't open puts it back in the field. */
@@ -441,7 +486,8 @@ export function useTutorChat(notify: Notify) {
   const remove = async (id: string) => {
     // Off the screen first, so a reply landing meanwhile can't save it back.
     const wasOpen = metaNow.current?.id === id;
-    if (wasOpen) clear();
+    parked.current.delete(id);
+    if (wasOpen) unqueue(), clear();
     try {
       // Out until it lands: its Undo step exists only then, and ⌘Z pressed meanwhile waits for it, where it was
       // dropped and the chat stayed deleted (real-use round 11).
