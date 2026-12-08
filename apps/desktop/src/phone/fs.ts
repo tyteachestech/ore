@@ -238,6 +238,9 @@ function queue(p: string, op: Op) {
  *  watched for the Mac's changes. */
 const LISTED = /(\.(md|ya?ml|jsonl?|excalidraw|vtt)|\/(thumbnail|course-cover)\.(jpe?g|png|webp|gif))$/i;
 
+/** A picture the folder reads as a data URL (lib.rs `picture`). */
+const PICTURE = /\/(thumbnail|course-cover)\.(jpe?g|png|webp|gif)$/i;
+
 const HEAVY = /\.(mp3|m4a|wav|aac|aiff|flac|mp4|mov|m4v)$/i;
 
 /** Sends the writes made so far to the folder; resolves once they are on disk. */
@@ -444,7 +447,11 @@ export function syncFiles(prefix: string, turn: <T>(f: () => Promise<T>) => Prom
     // Listed but not loaded: it is here, so never a delete; it waits for a sync that can read it.
     if (!(await load(p))) throw new Away(r);
     const e = files.get(p)!;
-    return e.bytes ?? new TextEncoder().encode(e.text);
+    if (e.bytes) return e.bytes;
+    // The folder reads a thumbnail as a data URL of its bytes (lib.rs `library_read`): sent as that text, every sync
+    // wrapped it once more (F1259).
+    const url = PICTURE.test(p) ? /^data:image\/[\w.+-]+;base64,/.exec(e.text) : null;
+    return url ? Uint8Array.from(atob(e.text.slice(url[0].length)), (c) => c.charCodeAt(0)) : new TextEncoder().encode(e.text);
   };
   const changed = () => new Changed("changed here meanwhile");
   return {
@@ -458,7 +465,7 @@ export function syncFiles(prefix: string, turn: <T>(f: () => Promise<T>) => Prom
       try {
         text = fatal.decode(bytes);
       } catch {}
-      if (text !== null && !text.includes("\0")) put(p, text);
+      if (text !== null && !text.includes("\0") && !PICTURE.test(p)) put(p, text);
       else put(p, "", undefined, bytes);
     }),
     remove: (r, before) => turn(async () => {

@@ -133,7 +133,8 @@ journey("phone Feed: swipe right marks a post read, swipe left keeps it for Late
   // By feed: under its feed's name, without the name on each row.
   await view(page, "By feed");
   await page.locator(".phone-feed section h2").filter({ hasText: "Field Notes" }).waitFor();
-  if ((await post(page, "Spacing in practice").locator("small").textContent()) !== "Yesterday") throw new Error("a By feed row repeats its feed's name");
+  // Its date only: a post from yesterday reads "2 days ago" once the run crosses midnight (F1260).
+  if ((await post(page, "Spacing in practice").locator("small").textContent())!.includes("Field Notes")) throw new Error("a By feed row repeats its feed's name");
 }, "phone");
 
 journey("phone Feed: unfollowing the last feed keeps what he kept for Later in reach: the view button stays and Later lists it (D385, F982)", async (page) => {

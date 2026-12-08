@@ -2,7 +2,7 @@
 // Mac's edits (arriving through iCloud) reach the core. The folder here is a map standing in for the
 // phone shell's file commands (apps/phone/src-tauri/src/lib.rs).
 import { expect, test } from "bun:test";
-import fs, { fresh, flush, load, mountDisk, rescan, syncState } from "../src/phone/fs";
+import fs, { fresh, flush, load, mountDisk, rescan, syncFiles, syncState } from "../src/phone/fs";
 
 const P = "/icloud";
 let clock = 1000;
@@ -38,7 +38,13 @@ const invoke = async <T,>(cmd: string, args: Record<string, unknown> | Uint8Arra
     await new Promise((r) => setTimeout(r, 1));
     reading.now--;
     for (const r of args.paths as string[]) asked.set(r, (asked.get(r) ?? 0) + 1);
-    return (args.paths as string[]).map((r) => (unreadable.delete(r) || broken.has(r) ? null : (folder.get(r)?.text ?? null))) as T;
+    // A thumbnail or course cover comes as a data URL of its bytes (held here as base64), as lib.rs's `picture` has it.
+    const read = (r: string) => {
+      const text = folder.get(r)?.text;
+      const kind = /\/(?:thumbnail|course-cover)\.(jpe?g|png)$/.exec(r)?.[1];
+      return text !== undefined && kind ? `data:image/${kind.replace("jpg", "jpeg")};base64,${text}` : (text ?? null);
+    };
+    return (args.paths as string[]).map((r) => (unreadable.delete(r) || broken.has(r) ? null : read(r))) as T;
   }
   if (cmd === "library_bytes") return (shared.get(args.path as string) ?? null) as T;
   if (cmd === "library_apply") {
@@ -384,4 +390,24 @@ test("a command never waits on the phone's own upload to read the folder: the sc
     applyHook = null;
     await going;
   }
+});
+
+test("Ore Sync reads a thumbnail as the bytes on disk, not the data URL the folder shows it as, and writes one as bytes (F1259)", async () => {
+  const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1, 0xff, 0xd9]);
+  mac("items/pic-09/thumbnail.jpg", Buffer.from(jpeg).toString("base64"));
+  await rescan();
+  const synced = syncFiles(P, (f) => f());
+  expect(await synced.read("items/pic-09/thumbnail.jpg")).toEqual(jpeg);
+  // One that came from Ore Sync lands as its bytes, and reads back the same.
+  sent.length = 0;
+  const next = new Uint8Array([0xff, 0xd8, 0xff, 0xdb, 0, 7, 0xff, 0xd9]);
+  await synced.write("items/pic-09/thumbnail.jpg", next, jpeg);
+  await flush();
+  expect(sent).toEqual([["items/pic-09/thumbnail.jpg", Buffer.from(next).toString("base64"), true]]);
+  expect(await synced.read("items/pic-09/thumbnail.jpg")).toEqual(next);
+  // Even when its bytes happen to read as text.
+  const plain = new TextEncoder().encode("GIF89a");
+  await synced.write("items/pic-09/course-cover.png", plain, null);
+  await flush();
+  expect(sent.at(-1)).toEqual(["items/pic-09/course-cover.png", Buffer.from(plain).toString("base64"), true]);
 });
