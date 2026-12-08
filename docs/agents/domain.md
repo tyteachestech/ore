@@ -5,10 +5,8 @@ How the planning and engineering skills read Ore's own docs. Ore keeps its own n
 ## Before exploring, read these
 
 - **Decisions**: `docs/DECISIONS.md`, by D-number. This is Ore's ADR log: grep the ones your work touches. There is no `docs/adr/`.
-- **Names**: the "Names" rule in `CLAUDE.md` and the "Naming" section of `docs/DECISIONS.md`, plus `GLOSSARY.md` at the repo root once one exists.
+- **Names**: the "Names" rule in `CLAUDE.md` and the "Naming" section of `docs/DECISIONS.md`, plus `GLOSSARY.md` at the repo root.
 - **Spec and design**: `docs/SPEC.md` and `docs/design/`.
-
-If `GLOSSARY.md` doesn't exist, proceed silently. `domain-modeling` creates it the first time a term is settled.
 
 ## Recording
 

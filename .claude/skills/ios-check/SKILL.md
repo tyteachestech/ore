@@ -6,8 +6,8 @@ description: Run before calling any change to the iPhone app (apps/phone, apps/d
 # iOS check
 
 The interaction check is for the Mac. This one checks that the phone app behaves like Apple's own
-apps (Books, Notes, Mail), so Tyler never finds an "obvious" iOS bug. The rules are the "iPhone"
-section of `AGENTS.md`; this file is how to run them and the detail behind them.
+apps (Books, Notes, Mail), so Tyler never finds an "obvious" iOS bug. The rules are below;
+the rest of this file is how to run them and the detail behind them.
 
 
 ## Rules
