@@ -71,7 +71,9 @@ export function AddLink({ skill, follow, start, onClose, onAdded, onFollowed }: 
   }, []);
   // One link: what it will come in as, as the Mac's Add box says it; a page the phone can't read says why, and that the Mac tries it.
   const only = !follow && !busy ? phoneEntries(url, pasted) : [];
-  const peek = usePeek(only.length === 1 && only[0]!.kind === "link" ? only[0]!.url : null);
+  // Only what Add would take as a link (queueLink's test): "https://notalink" is refused, never fetched.
+  const link = only.length === 1 && only[0]!.kind === "link" && /^https?:\/\/[^\s/]+\.[^\s.]+\S*$/i.test(only[0]!.url) ? only[0]!.url : null;
+  const peek = usePeek(link);
   const remember = (text: string, p: Pasted | null) => (text ? leftLinks.set(place, { text, pasted: p }) : leftLinks.delete(place));
   const add = async () => {
     if (!url.trim() || busy) return;
