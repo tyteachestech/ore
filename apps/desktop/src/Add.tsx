@@ -7,7 +7,7 @@ import { Trap } from "./Trap";
 import { is } from "./keys";
 import { hasIcon, SkillIcon } from "./IconPicker";
 import { ore, type Peek, type Skill } from "./ore";
-import { peekLine, usePeek } from "./peek";
+import { peekLine, usePeek } from "./link-peek";
 import { copiedFiles, pastesFiles, takeCopied } from "./copied";
 import { copiedWhat, entries, entryName, entryText, fileKind, isCourseLink, pastedHtml, withHtml, words, type Entry, type FileKind, type Pasted } from "./paste";
 import { SkillChip, SkillPicker } from "./Skills";

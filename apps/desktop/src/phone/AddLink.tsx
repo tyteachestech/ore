@@ -9,7 +9,7 @@ import { Grow } from "../Grow";
 import { Trap } from "../Trap";
 import { ore, oreWith, queuePicked, type Waiting } from "../ore";
 import { addArgs, entries, pastedHtml, withHtml, type Pasted } from "../paste";
-import { peekLine, usePeek } from "../peek";
+import { peekLine, usePeek } from "../link-peek";
 import { errorText, kept, useFocusWhileMounted } from "../util";
 import type { FoundFeed } from "../feed-actions";
 import { letDown, sheetLayer, useSwipeDown } from "./sheet";
