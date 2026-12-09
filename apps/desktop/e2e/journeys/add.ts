@@ -379,3 +379,23 @@ journey("add: a source that finishes opening under the Add box leaves the keys i
     if (made) await ore("archive", made.id).catch(() => {});
   }
 });
+
+journey("add: a link says what it will come in as before ↵, its title, author and length, or why its page can't be read", async (page) => {
+  const words = "<p>Speed is the trait that predicts success for early-stage founders, more than any other one.</p>".repeat(90);
+  const html = (title: string, body: string) => `<html><head><title>${title}</title><meta name="author" content="NFX"></head><body><article><h1>${title}</h1>${body}</article></body></html>`;
+  const site = Bun.serve({ port: 0, fetch: (req) => new Response(new URL(req.url).pathname === "/wall" ? html("Just a moment...", "<p>Checking your browser. Verify you are human.</p>") : html("How to Move Fast", words), { headers: { "content-type": "text/html" } }) });
+  try {
+    await page.getByRole("button", { name: "+ Add" }).click();
+    const box = page.getByLabel("Link, file path or text");
+    const foot = page.locator(".add-box .panel-foot");
+    await box.fill(`http://localhost:${site.port}/post`);
+    await foot.getByText("How to Move Fast · NFX · 6 min").waitFor();
+    await box.fill(`http://localhost:${site.port}/wall`);
+    await foot.getByText("Can’t read this page").waitFor();
+    await foot.getByText("Can’t read this page").hover();
+    await page.getByRole("tooltip").filter({ hasText: "bot check" }).first().waitFor();
+    await page.keyboard.press("Escape");
+  } finally {
+    site.stop(true);
+  }
+});

@@ -8,6 +8,8 @@ import type {
 import type { Highlighted, ListedSource, ShownSource } from "./cmd-items.ts";
 import type { DueRow, ShownCard, SkillStatsRow } from "./cmd-study.ts";
 
+/** `ore peek <url>`: what a link will come in as, or why it would be refused; null when there is nothing quick to read. */
+export type { Peek } from "@ore/core";
 export type { Backlink, CardGem, Evidence, Intent, Prequestion, Priority, ReviewResult, SearchHit, Skill, SkillColor, Strength, Today, TryLine } from "@ore/core";
 export type { SessionEnd } from "./cmd-study.ts";
 /** `ore feed import`: the feeds an OPML file listed, followed, already followed, or skipped with why. */

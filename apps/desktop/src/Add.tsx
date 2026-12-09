@@ -6,12 +6,16 @@ import { Hint } from "./Hint";
 import { Trap } from "./Trap";
 import { is } from "./keys";
 import { hasIcon, SkillIcon } from "./IconPicker";
-import { ore, type Skill } from "./ore";
+import { ore, type Peek, type Skill } from "./ore";
+import { timeLeft } from "./Home";
 import { copiedFiles, pastesFiles, takeCopied } from "./copied";
 import { copiedWhat, entries, entryName, entryText, fileKind, isCourseLink, pastedHtml, withHtml, words, type Entry, type FileKind, type Pasted } from "./paste";
 import { SkillChip, SkillPicker } from "./Skills";
 import { count, useFocusWhileMounted, type Notify } from "./util";
 import { Working } from "./Working";
+
+/** A site's front page: what it holds is its feed, not one page to read. */
+const frontPage = (url: string) => URL.canParse(url) && new URL(url).pathname.replace(/\/+$/, "") === "";
 
 /** A course link says what ↵ will add (D79): the course and how many lessons, read from the link. */
 function useCourse(url: string | null): { title: string; lessons: unknown[] } | "reading" | "unreadable" | null {
@@ -54,10 +58,53 @@ function useFeedOf(url: string | null): FoundFeed | null {
   return url && found?.from === url ? found.feed : null;
 }
 
-function Detected({ list }: { list: Entry[] }) {
+/** What a link will come in as, read while he is still in the box (Tyler 2026-12-09: "Link · nfx.com" said nothing about the
+ *  page): its title, author and length, or why it won't come in. Null while it reads, and for a link with nothing quick to read. */
+function usePeek(url: string | null): Peek | null {
+  const [got, setGot] = useState<{ url: string; peek: Peek | null } | null>(null);
+  useEffect(() => {
+    if (!url) return;
+    let live = true;
+    const t = setTimeout(() => {
+      ore<Peek | null>("peek", url).then(
+        (peek) => live && setGot({ url, peek }),
+        () => live && setGot({ url, peek: null }),
+      );
+    }, 300);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [url]);
+  return url && got?.url === url ? got.peek : null;
+}
+
+/** A link's line once its page is read: "How to Move Fast · NFX · 6 min", or why ↵ won't bring it in, the whole reason on hover. */
+function Peeked({ peek }: { peek: Peek }) {
+  if ("refused" in peek)
+    return (
+      <Hint text={peek.refused} side="top" align="start">
+        <span className="add-kind" tabIndex={0}>
+          <FileX size={14} aria-hidden="true" />
+          <span className="add-what">Can’t read this page</span>
+        </span>
+      </Hint>
+    );
+  const Icon = peek.type === "youtube" ? YoutubeLogo : LinkSimple;
+  const long = peek.words ? timeLeft({ words: peek.words, type: peek.type }, 0, true) : null;
+  return (
+    <span className="add-kind">
+      <Icon size={14} aria-hidden="true" />
+      <span className="add-what">{[peek.title, peek.author, long].filter(Boolean).join(" · ")}</span>
+    </span>
+  );
+}
+
+function Detected({ list, peek }: { list: Entry[]; peek: Peek | null }) {
   const one = list.length === 1 && list[0]!.kind === "link" && isCourseLink(list[0]!.url) ? list[0]!.url : null;
   const course = useCourse(one);
   if (!list.length) return null;
+  if (peek && list.length === 1) return <Peeked peek={peek} />;
   if (course)
     return (
       <span className="add-kind">
@@ -142,6 +189,7 @@ export function AddBox({ skill, skills, have, onCreate, onAdd, onFollow, followi
   const list = withHtml(entries(value, files), pasted);
   const one = list.length === 1 && list[0]!.kind === "link" && (following || !isCourseLink(list[0]!.url)) ? list[0]!.url : null;
   const feed = useFeedOf(busy ? null : one);
+  const peek = usePeek(busy || following ? null : one);
   /** The link is the feed itself: adding it would be refused, so ↵ follows it. */
   const isFeed = !!feed && feed.url === one;
   /** `link`: the feed, when it isn't the one in the box (the link he copied, offered and taken with ↵). */
@@ -260,13 +308,13 @@ export function AddBox({ skill, skills, have, onCreate, onAdd, onFollow, followi
               <Rss size={14} aria-hidden="true" />
               Feed · {feed!.title} · {feedProof(feed!)}
             </span>
-          ) : feed ? (
+          ) : feed && (!peek || "refused" in peek || frontPage(one!)) ? (
             // The page has a feed: what it holds, so he can tell Follow will bring real posts.
             <span className="add-kind">
               <Rss size={14} aria-hidden="true" />
               {feed.title} · {feedProof(feed)}
             </span>
-          ) : <Detected list={list} />}
+          ) : <Detected list={list} peek={peek} />}
           <span className="right">
             <span className="add-skills" ref={skillsRef}>
               <SkillPicker skills={skills} value={picked} title="the new source" onChange={(next) => setPicked(next)} onCreate={onCreate} returnFocus={ref}>
