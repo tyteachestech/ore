@@ -4416,6 +4416,7 @@ body:has(.kb-bar) .phone-reader { padding-bottom: var(--kb-bar-inset); }
 .add-link .pill-btn { justify-content: center; text-align: center; min-height: 44px; }
 .add-link-file { min-height: 44px; color: var(--muted); font: 500 15px var(--font); }
 .add-link-file:disabled { opacity: 0.45; }
+.add-link-peek { margin: 0; color: var(--muted); font-size: 15px; overflow-wrap: anywhere; }
 /* Above the keyboard, which the field brings up at once. */
 .phone .overlay:has(.add-link) { padding-bottom: var(--keyboard, 0px); }
 .phone-bar .phone-add { margin-left: auto; }

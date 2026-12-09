@@ -7,7 +7,7 @@ import { Trap } from "./Trap";
 import { is } from "./keys";
 import { hasIcon, SkillIcon } from "./IconPicker";
 import { ore, type Peek, type Skill } from "./ore";
-import { timeLeft } from "./Home";
+import { peekLine, usePeek } from "./link-peek";
 import { copiedFiles, pastesFiles, takeCopied } from "./copied";
 import { copiedWhat, entries, entryName, entryText, fileKind, isCourseLink, pastedHtml, withHtml, words, type Entry, type FileKind, type Pasted } from "./paste";
 import { SkillChip, SkillPicker } from "./Skills";
@@ -58,27 +58,6 @@ function useFeedOf(url: string | null): FoundFeed | null {
   return url && found?.from === url ? found.feed : null;
 }
 
-/** What a link will come in as, read while he is still in the box (Tyler 2026-12-09: "Link · nfx.com" said nothing about the
- *  page): its title, author and length, or why it won't come in. Null while it reads, and for a link with nothing quick to read. */
-function usePeek(url: string | null): Peek | null {
-  const [got, setGot] = useState<{ url: string; peek: Peek | null } | null>(null);
-  useEffect(() => {
-    if (!url) return;
-    let live = true;
-    const t = setTimeout(() => {
-      ore<Peek | null>("peek", url).then(
-        (peek) => live && setGot({ url, peek }),
-        () => live && setGot({ url, peek: null }),
-      );
-    }, 300);
-    return () => {
-      live = false;
-      clearTimeout(t);
-    };
-  }, [url]);
-  return url && got?.url === url ? got.peek : null;
-}
-
 /** A link's line once its page is read: "How to Move Fast · NFX · 6 min", or why ↵ won't bring it in, the whole reason on hover. */
 function Peeked({ peek }: { peek: Peek }) {
   if ("refused" in peek)
@@ -91,11 +70,10 @@ function Peeked({ peek }: { peek: Peek }) {
       </Hint>
     );
   const Icon = peek.type === "youtube" ? YoutubeLogo : LinkSimple;
-  const long = peek.words ? timeLeft({ words: peek.words, type: peek.type }, 0, true) : null;
   return (
     <span className="add-kind">
       <Icon size={14} aria-hidden="true" />
-      <span className="add-what">{[peek.title, peek.author, long].filter(Boolean).join(" · ")}</span>
+      <span className="add-what">{peekLine(peek)}</span>
     </span>
   );
 }

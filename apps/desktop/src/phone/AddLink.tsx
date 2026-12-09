@@ -9,6 +9,7 @@ import { Grow } from "../Grow";
 import { Trap } from "../Trap";
 import { ore, oreWith, queuePicked, type Waiting } from "../ore";
 import { addArgs, entries, pastedHtml, withHtml, type Pasted } from "../paste";
+import { peekLine, usePeek } from "../link-peek";
 import { errorText, kept, useFocusWhileMounted } from "../util";
 import type { FoundFeed } from "../feed-actions";
 import { letDown, sheetLayer, useSwipeDown } from "./sheet";
@@ -68,6 +69,11 @@ export function AddLink({ skill, follow, start, onClose, onAdded, onFollowed }: 
     up.current = true; // again after React's dev remount
     return () => void (up.current = false);
   }, []);
+  // One link: what it will come in as, as the Mac's Add box says it; a page the phone can't read says why, and that the Mac tries it.
+  const only = !follow && !busy ? phoneEntries(url, pasted) : [];
+  // Only what Add would take as a link (queueLink's test): "https://notalink" is refused, never fetched.
+  const link = only.length === 1 && only[0]!.kind === "link" && /^https?:\/\/[^\s/]+\.[^\s.]+\S*$/i.test(only[0]!.url) ? only[0]!.url : null;
+  const peek = usePeek(link);
   const remember = (text: string, p: Pasted | null) => (text ? leftLinks.set(place, { text, pasted: p }) : leftLinks.delete(place));
   const add = async () => {
     if (!url.trim() || busy) return;
@@ -166,7 +172,9 @@ export function AddLink({ skill, follow, start, onClose, onAdded, onFollowed }: 
             // The keyboard's Go adds, as the one-line field's did; pasted text keeps its lines.
             onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && (e.preventDefault(), void add())}
           />
-          {error && <p className="phone-error" id="add-link-error" role="alert">{error}</p>}
+          {error ? <p className="phone-error" id="add-link-error" role="alert">{error}</p> : peek && (
+            <p className="add-link-peek">{"refused" in peek ? `${phoneReason(peek.refused)} Your Mac will try it.` : peekLine(peek)}</p>
+          )}
           <button className="pill-btn" type="submit" disabled={!url.trim() || busy}>
             {busy ? <Working label={follow ? "Finding its feed…" : "Adding…"} stage={follow ? "search" : undefined} /> : follow ? "Follow" : "Add"}
           </button>
