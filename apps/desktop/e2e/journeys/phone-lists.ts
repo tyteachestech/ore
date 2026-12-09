@@ -56,6 +56,22 @@ journey("phone: Remove on a link still being read takes it off at once (F79)", a
   for (const r of held) await r.abort();
 }, "phone");
 
+journey("phone: the add sheet says what a link will come in as before Add, its title, author and length, or why its page can't be read", async (page) => {
+  // The Mac's Add box showed it (#745); the phone's sheet showed nothing until the import.
+  const words = "<p>Speed is the trait that predicts success for early-stage founders, more than any other one.</p>".repeat(90);
+  const html = (title: string, body: string) => `<html><head><title>${title}</title><meta name="author" content="NFX"></head><body><article><h1>${title}</h1>${body}</article></body></html>`;
+  await page.route("https://example.com/articles/fast", (r) => r.fulfill({ contentType: "text/html", body: html("How to Move Fast", words) }));
+  await page.route("https://example.com/articles/wall", (r) => r.fulfill({ contentType: "text/html", body: html("Just a moment...", "<p>Checking your browser. Verify you are human.</p>") }));
+  await tap(page, page.getByRole("button", { name: "Add a source", exact: true }));
+  const sheet = page.locator(".add-link");
+  await sheet.locator(".field").fill("https://example.com/articles/fast");
+  await sheet.locator(".add-link-peek").filter({ hasText: "How to Move Fast · NFX · 6 min" }).waitFor();
+  await sheet.locator(".field").fill("https://example.com/articles/wall");
+  await sheet.locator(".add-link-peek").filter({ hasText: "Your Mac will try it." }).waitFor();
+  await sheet.locator(".field").fill("not a link");
+  await sheet.locator(".add-link-peek").waitFor({ state: "detached" });
+}, "phone");
+
 journey("phone: a jump from Sections puts the heading below the Back bar, not under it (F73)", async (page) => {
   // The jump put the heading 24pt under the scroller's top, which on the phone is under the floating Back bar.
   await phoneSource(page, TESTING);
