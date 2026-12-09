@@ -1072,7 +1072,7 @@ journey("phone: Search wraps a long title instead of cutting it off, in Recent a
     const whole = async (where: string) => {
       const name = page.locator("[cmdk-item] .palette-title").filter({ hasText: title }).first();
       await name.waitFor();
-      const [cut, lines] = await name.evaluate((e) => [e.scrollWidth > e.clientWidth + 1 || getComputedStyle(e).textOverflow === "ellipsis" && getComputedStyle(e).whiteSpace === "nowrap", Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight || "20"))]);
+      const [cut, lines] = await name.evaluate((e) => [e.scrollWidth > e.clientWidth + 1 || getComputedStyle(e).textOverflow === "ellipsis" && getComputedStyle(e).whiteSpace === "nowrap", Math.round(e.getBoundingClientRect().height / (parseFloat(getComputedStyle(e).lineHeight) || parseFloat(getComputedStyle(e).fontSize) * 1.2))]);
       if (cut || lines < 2) throw new Error(`${where}: the long title is cut to one line`);
     };
     await tap(page, page.getByRole("button", { name: "Search" }));

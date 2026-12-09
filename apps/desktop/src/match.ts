@@ -171,13 +171,21 @@ export function matchSpans(name: string, query: string): [number, number][] {
     i += ch.length;
   }
   at.push(name.length);
-  const starts = [...t.matchAll(/[\p{L}\p{N}]+/gu)].map((m) => m.index!);
+  // Greek's final sigma folds apart one letter at a time from the whole word: one sigma for both.
+  t = t.replace(/ς/g, "σ");
+  // A word as nameRank reads one (WORDS: an underscore joins), and a word part after any letter or digit too.
+  const words = [...t.matchAll(WORDS)].map((m) => m.index!);
+  const starts = [...new Set([...words, ...[...t.matchAll(/[\p{L}\p{N}]+/gu)].map((m) => m.index!)])].sort((x, y) => x - y);
   const spans: [number, number][] = [];
-  if (rank === RANK.ACRONYM) for (const s of starts.slice(0, terms[0]!.length)) spans.push([s, s + 1]);
+  const taken = (s: number) => spans.some(([a, b]) => s >= a && s < b);
+  if (rank === RANK.ACRONYM) for (const s of words.slice(0, terms[0]!.length)) spans.push([s, s + 1]);
   else
-    for (const term of terms) {
-      let s = starts.find((s) => t.startsWith(term, s));
-      if (s === undefined && (term.length >= 3 || UNSPACED.test(term))) s = t.indexOf(term) < 0 ? undefined : t.indexOf(term);
+    for (const raw of [...terms].sort((x, y) => y.length - x.length)) { // the longest first, so "art" doesn't take the start "artificial" needs
+      const term = raw.replace(/ς/g, "σ");
+      let s = starts.find((s) => !taken(s) && t.startsWith(term, s));
+      if (s === undefined && (term.length >= 3 || UNSPACED.test(term))) {
+        for (let k = t.indexOf(term); k >= 0 && s === undefined; k = t.indexOf(term, k + 1)) if (!taken(k)) s = k;
+      }
       if (s !== undefined) spans.push([s, s + term.length]);
     }
   return spans

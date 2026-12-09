@@ -110,8 +110,8 @@ export function orderGroups<R>(groups: { heading: string; rows: R[]; scores: num
 type Hit = { key: string; item?: string; skill?: string; title: string; what?: string; at?: string; snippet?: string };
 /** A naming step, Raycast-style: the input names the thing, ↵ makes it, Esc goes back. */
 type Page = { kind: "skill"; collection: string } | { kind: "collection" } | { kind: "source"; id: string; title: string };
-/** The source a row stands for, if it is one: a title match, a recent one, a match in its text or its matches. */
-const sourceOf = (value: string, hits: Hit[]) => (value.startsWith("source ") ? value.slice(7) : value.startsWith("text matches ") ? value.slice(13) : hits.find((h) => h.key === value)?.item);
+/** The source a row stands for, if it is one: a title match, a recent one, or a match in its text. */
+const sourceOf = (value: string, hits: Hit[]) => (value.startsWith("source ") ? value.slice(7) : hits.find((h) => h.key === value)?.item);
 
 /** Matches in the text, a list per source (or skill note), in the order the first of each came: the phone lists a
  *  source once with how many places match, its other matches folded under it (Obsidian's search), so a long title
@@ -147,6 +147,12 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
   const [hits, setHits] = useState<Hit[]>([]);
   /** The sources whose other matches in the text he unfolded (phone). */
   const [unfolded, setUnfolded] = useState<Set<string>>(new Set());
+  // Each search starts folded: one unfolded for other words is no reason to open it now.
+  const [foldedFor, setFoldedFor] = useState(q);
+  if (foldedFor !== q) {
+    setFoldedFor(q);
+    if (unfolded.size) setUnfolded(new Set());
+  }
   /** The words the text search last answered for. Until it has answered for what is typed, the search is still out:
    *  Ask your library waits, so Enter never sends words to the tutor that a passage holds (F1007). */
   const [answered, setAnswered] = useState("");
@@ -259,7 +265,7 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
         {h.item && !under && <Thumb item={items.find((i) => i.id === h.item) ?? { type: "article", thumbnail: undefined }} />}
         <span className={`palette-hit${under ? " under" : ""}`}>
           {PHONE && h.what && <small className="palette-kind">{h.what}</small>}
-          {!under && <span className="title">{!PHONE && h.what ? `${h.title} · ${h.what.toLowerCase()}` : <Marked text={h.title} query={query} />}</span>}
+          {!under && <span className="title"><Marked text={h.title} query={query} />{!PHONE && h.what && ` · ${h.what.toLowerCase()}`}</span>}
           {h.snippet && <span className="sub">{snippet(h.snippet, query)}</span>}
         </span>
       </>
@@ -391,7 +397,6 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
               return [
                 {
                   ...hitRow(h!),
-                  value: `text matches ${h!.item}`,
                   // How many places match, and the way to see the others (Obsidian's count and chevron).
                   extra: (
                     <button
