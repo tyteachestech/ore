@@ -4460,7 +4460,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
               <button onClick={() => p.setFinishing(true)}>Finish</button>
             </div>
           )}
-          {/* Back after a break (D-new-comeback): where he stopped, asked at the foot of the text. */}
+          {/* Back after a break (D408): where he stopped, asked at the foot of the text. */}
           {comebackShown && (
             <Comeback
               item={p.id}

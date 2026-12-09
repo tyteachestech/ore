@@ -1,4 +1,4 @@
-// Coming back after a break (D-new-comeback): a source he left a week or more ago asks where he stopped before
+// Coming back after a break (D408): a source he left a week or more ago asks where he stopped before
 // he reads on, then reminds him from the last pages he read. Recalling first is the retrieval step; the recap
 // after it is the check (BookOrbit's "where you stopped", made retrieval-first, 2026-12-09).
 

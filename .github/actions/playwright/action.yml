@@ -18,7 +18,7 @@ runs:
       # The Playwright version pins the browser builds; the runner's OS release and image version pin which packages they need.
       run: |
         echo "version=$(bun -e 'console.log(require("playwright/package.json").version)')" >> "$GITHUB_OUTPUT"
-        # ImageVersion too: a runner image with newer system packages must not get older saved ones (F-new-ci-stale-debs).
+        # ImageVersion too: a runner image with newer system packages must not get older saved ones (F1264).
         echo "image=${ImageOS:-unknown}-${ImageVersion:-unknown}" >> "$GITHUB_OUTPUT"
     - id: cache
       uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
@@ -49,7 +49,7 @@ runs:
         sudo apt-get -f install -y -q || true
         sudo find /var/cache/apt/archives -maxdepth 1 -name '*.deb' -delete
         # Some ubuntu-26.04 runners (20261207.23.1) list only packages.microsoft.com, so every Ubuntu package is
-        # "Unable to locate" (F-new-ci-stale-debs): put Ubuntu's own archive back when no source names it.
+        # "Unable to locate" (F1264): put Ubuntu's own archive back when no source names it.
         if ! grep -rqsE 'ubuntu\.com/ubuntu|azure\.archive\.ubuntu' /etc/apt/sources.list /etc/apt/sources.list.d/; then
           . /etc/os-release
           printf 'Types: deb\nURIs: http://archive.ubuntu.com/ubuntu/\nSuites: %s %s-updates %s-backports\nComponents: main universe restricted multiverse\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n\nTypes: deb\nURIs: http://security.ubuntu.com/ubuntu/\nSuites: %s-security\nComponents: main universe restricted multiverse\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n' \

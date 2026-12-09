@@ -1157,7 +1157,7 @@ journey("explain: Earlier says what the source said before, and its section goes
     await explain(page, "prefer rereading");
     const ex = page.getByRole("dialog", { name: "Explain prefer rereading" });
     await ex.getByText("It lost to a practice test.").waitFor();
-    // F-new-explain-columns: the popup's parts stack in one column, each at the popup's left edge, never side by side.
+    // F1263: the popup's parts stack in one column, each at the popup's left edge, never side by side.
     const lefts = await ex.evaluate((el) => [...el.children].map((c) => Math.round(c.getBoundingClientRect().left)));
     if (new Set(lefts).size !== 1) throw new Error(`Explain's parts sit side by side: ${lefts.join(", ")}`);
     // In the order he reads it: this paragraph, the source's own earlier words, then the word anywhere.
