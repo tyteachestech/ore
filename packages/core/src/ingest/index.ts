@@ -675,19 +675,29 @@ export async function peekLink(input: string): Promise<Peek | null> {
   }
   if (PODCAST.test(url)) {
     const ep = await (await import("./audio.ts")).episode(url).catch(() => null);
+    // No words: an episode's length is its recording's, which the box doesn't show.
     return ep?.title ? { title: ep.title, author: ep.show, type: "article" } : null;
   }
   if (VIDEO_SITE.test(url) || isCourseUrl(url) || (await readsByLink(url))) return null;
   const host = new URL(url).host;
+  // The page's own refusals (an HTTP error, a bot check, a page too big) say what to do next, as the add would.
+  const said = (e: unknown) => ({ refused: e instanceof Error ? e.message : String(e) });
+  let html: string;
+  let at: string;
   try {
     const res = await get(url, host);
     if (!/html/.test(res.headers.get("content-type") ?? "")) return (await res.body?.cancel(), null);
-    const w = await (await import("./web.ts")).htmlToDoc(decodeText(await readCapped(res)), res.url || url);
-    const why = refusal(w.title, w.markdown, host);
-    return why ? { refused: why } : { title: w.title, author: w.author, words: wordCount(w.markdown), type: "article" };
+    at = res.url || url;
+    html = decodeText(await readCapped(res));
   } catch (e) {
-    return { refused: e instanceof Error ? e.message : String(e) };
+    return said(e);
   }
+  // A page with no text to read may still come in (its embedded video, its episode): the add decides, not the look.
+  const w = await (await import("./web.ts")).htmlToDoc(html, at).catch(() => null);
+  if (!w) return null;
+  const why = refusal(w.title, w.markdown, host);
+  // An episode's page reads as an article here: only its title and author are shown, as for an episode link.
+  return why ? { refused: why } : { title: w.title, author: w.author, words: wordCount(w.markdown), type: "article" };
 }
 
 /** A new source filed under an archived skill brings the skill back (D173). */
