@@ -661,6 +661,7 @@ body:has(aside.tutor:not(.float)) .toasts { max-width: min(70vw, 420px, calc(100
 .add-copied .from { color: var(--faint); font-size: 12px; }
 .add-kind { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .add-kind svg { flex: none; }
+.add-kind .add-what { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .add-file { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 8px; border-radius: 6px; color: var(--muted); }
 .add-file:hover { background: var(--bg-hover); color: var(--text); }
 .add-file:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }

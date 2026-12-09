@@ -660,6 +660,36 @@ export async function addSource(lib: Library, input: string, opts: AddOptions = 
   return item;
 }
 
+/** What a link will come in as, for the Add box before ↵: the title, author and length the add would read, or why the add
+ *  would refuse it (D96). Nothing is saved. Only what is quick to read: a video's or an episode's own details, a page's
+ *  HTML; a file behind a link (a PDF), a course or a README answers null, and the box says what it said before. */
+export type Peek = { title: string; author?: string; words?: number; type: "article" | "youtube" } | { refused: string };
+export async function peekLink(input: string): Promise<Peek | null> {
+  if (!/^https?:\/\//i.test(input) || !URL.canParse(input)) return null;
+  const url = untracked(input);
+  const refused = refuseLink(url);
+  if (refused) return { refused };
+  if (isYoutubeUrl(url)) {
+    const v = youtubeId(url) ? await owedVideo(url).catch(() => null) : null;
+    return v && { title: v.title, author: v.author, type: "youtube" };
+  }
+  if (PODCAST.test(url)) {
+    const ep = await (await import("./audio.ts")).episode(url).catch(() => null);
+    return ep?.title ? { title: ep.title, author: ep.show, type: "article" } : null;
+  }
+  if (VIDEO_SITE.test(url) || isCourseUrl(url) || (await readsByLink(url))) return null;
+  const host = new URL(url).host;
+  try {
+    const res = await get(url, host);
+    if (!/html/.test(res.headers.get("content-type") ?? "")) return (await res.body?.cancel(), null);
+    const w = await (await import("./web.ts")).htmlToDoc(decodeText(await readCapped(res)), res.url || url);
+    const why = refusal(w.title, w.markdown, host);
+    return why ? { refused: why } : { title: w.title, author: w.author, words: wordCount(w.markdown), type: "article" };
+  } catch (e) {
+    return { refused: e instanceof Error ? e.message : String(e) };
+  }
+}
+
 /** A new source filed under an archived skill brings the skill back (D173). */
 export async function unarchive(lib: Library, skills: string[] | undefined): Promise<void> {
   if (skills?.length && loadSkills(lib).skills.some((s) => s.archived && skills.includes(s.id))) await withLock(paths.lock(lib), () => unarchiveFiled(lib, skills));
