@@ -1057,6 +1057,28 @@ journey("phone: Search shows Key point and Source note on long titles at the lar
   });
 }, "phone");
 
+journey("phone: Search wraps a long title instead of cutting it off, in Recent and in what he types for (F-new-phone-search-wrap)", async (page) => {
+  // Tyler 2026-12-09: Search cut every long title to one line ("Artificial Intelligence - A Guide To Thinking Hum…"),
+  // so two titles that start alike looked the same. Obsidian's search shows the whole name.
+  const title = "Artificial intelligence is transforming our world and here is what the long middle of this title says";
+  await phoneWith(page, async () => {
+    const source = await createItem(openLibrary(PHONE_LIB), { type: "article", title, body: "Wrapped words." });
+    return source.dir;
+  }, async () => {
+    const whole = async (where: string) => {
+      const name = page.locator("[cmdk-item] .palette-title").filter({ hasText: title }).first();
+      await name.waitFor();
+      const [cut, lines] = await name.evaluate((e) => [e.scrollWidth > e.clientWidth + 1 || getComputedStyle(e).textOverflow === "ellipsis" && getComputedStyle(e).whiteSpace === "nowrap", Math.round(e.getBoundingClientRect().height / parseFloat(getComputedStyle(e).lineHeight || "20"))]);
+      if (cut || lines < 2) throw new Error(`${where}: the long title is cut to one line`);
+    };
+    await tap(page, page.getByRole("button", { name: "Search" }));
+    await whole("Recent");
+    await page.locator("[cmdk-input]").fill("transforming");
+    await whole("a search");
+    await tap(page, page.getByRole("button", { name: "Cancel", exact: true }));
+  });
+}, "phone");
+
 journey("phone: a switch's knob slid off its track flips it, and a slide that ends on it doesn't flip it back (Codex native scout)", async (page) => {
   // Radix's switch took only a click: a slide that ended past the track's end left it as it was (iOS's flips).
   await tap(page, page.getByRole("button", { name: "Open menu" }));
