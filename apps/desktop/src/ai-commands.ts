@@ -1,7 +1,7 @@
 // Which `ore` commands call Claude or Codex (D7), in one list for the app, the phone and the mock bridge.
 
 /** Commands that answer with what the AI said, which the app reads as an object. */
-const ANSWERS = new Set(["tutor", "ask", "ask-library", "grade", "key-points", "check", "explain", "research"]);
+const ANSWERS = new Set(["tutor", "ask", "ask-library", "grade", "key-points", "check", "explain", "recap", "research"]);
 /** Commands that call it and write what it made (enrich, remix and the daily catch-up, run in the background). */
 const WRITES = new Set(["enrich", "remix", "catch-up"]);
 

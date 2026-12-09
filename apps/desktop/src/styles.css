@@ -1169,7 +1169,7 @@ body.resizing iframe { pointer-events: none; }
 .intent.remove, .intent.icon { flex: 0 0 26px; }
 .intent.icon:hover { color: var(--text); }
 /* Look Up (D83): the dictionary entry in the popup's place, Books' definition card. */
-.popup.lookup { display: grid; gap: 6px; padding: 12px 12px 8px; }
+.popup.lookup { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: none; gap: 6px; padding: 12px 12px 8px; }
 .lookup-head { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .lookup-word { font-size: 15px; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lookup-pron { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1182,6 +1182,8 @@ body.resizing iframe { pointer-events: none; }
 .popup.explain.learning { width: 400px; gap: 10px; padding: 12px; }
 .ex-sec { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; color: var(--faint); }
 .ex-sec svg { flex: none; }
+.ex-first { font: inherit; font-weight: 500; letter-spacing: 0; color: var(--muted); padding: 0; }
+.ex-first:hover { color: var(--text-read); text-decoration: underline; }
 .popup.explain .ex-dict { max-height: 96px; }
 .popup.explain code { font: 12px var(--mono); padding: 1px 4px; border-radius: 4px; background: var(--bg-active); }
 .ex-again { margin: 0; font-size: 12px; color: var(--muted); }
@@ -1221,6 +1223,20 @@ body.resizing iframe { pointer-events: none; }
 /* Back to where you were (way-back.ts): at the foot of the text, where Books and Kindle put theirs. On the
    iPhone above the reading pill, wherever the bar under it has slid to, each with its own 44pt. */
 .way-back { white-space: nowrap; }
+/* Coming back after a break (comeback-due.ts): where he stopped, asked at the foot of the text before he reads on. */
+.comeback { position: relative; align-self: flex-end; width: min(440px, calc(100% - 32px)); display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 10px; background: var(--bg-raised); box-shadow: var(--float); }
+.comeback:focus { outline: none; }
+.comeback-q { margin: 0 24px 0 0; font-size: 13px; font-weight: 600; color: var(--text); }
+.comeback-close { position: absolute; top: 8px; right: 8px; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 6px; color: var(--faint); }
+.comeback-close:hover { background: var(--bg-hover); color: var(--text); }
+.comeback-try { display: flex; gap: 8px; }
+.comeback-try input { flex: 1; min-width: 0; height: 28px; padding: 0 10px; border-radius: 7px; border: 0; background: var(--bg); font-size: 13px; color: var(--text); }
+.comeback-try input:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; }
+.comeback-said { margin: 0; font-size: 13px; color: var(--muted); }
+.phone .follow-down.for-comeback { bottom: calc(env(safe-area-inset-bottom, 0px) + 54px + var(--tools-lift)); }
+.phone .comeback-close { width: 44px; height: 44px; top: 0; right: 0; }
+.phone .comeback-try input, .phone .comeback-try .ex-btn { height: 44px; font-size: 16px; }
+
 .phone .follow-down.for-way-back { bottom: calc(env(safe-area-inset-bottom, 0px) + 54px + var(--tools-lift)); }
 .phone .way-back { height: 32px; padding: 0 14px; border-radius: 16px; font-size: 13px; }
 .phone .way-back::before { content: ""; position: absolute; inset: -6px; }

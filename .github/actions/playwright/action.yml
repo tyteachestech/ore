@@ -15,10 +15,11 @@ runs:
   steps:
     - id: key
       shell: bash
-      # The Playwright version pins the browser builds; the runner's OS release pins which packages they need.
+      # The Playwright version pins the browser builds; the runner's OS release and image version pin which packages they need.
       run: |
         echo "version=$(bun -e 'console.log(require("playwright/package.json").version)')" >> "$GITHUB_OUTPUT"
-        echo "image=${ImageOS:-unknown}" >> "$GITHUB_OUTPUT"
+        # ImageVersion too: a runner image with newer system packages must not get older saved ones (F1264).
+        echo "image=${ImageOS:-unknown}-${ImageVersion:-unknown}" >> "$GITHUB_OUTPUT"
     - id: cache
       uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
       with:
@@ -44,7 +45,17 @@ runs:
       # A mirror that hangs fails this step in 8 minutes with its error, not the job's 15-minute timeout as "cancelled".
       run: |
         echo 'Acquire::Retries "5";' | sudo tee /etc/apt/apt.conf.d/80-ore-retries >/dev/null
+        # Saved packages that half-installed over newer ones leave apt refusing everything until it is mended.
+        sudo apt-get -f install -y -q || true
         sudo find /var/cache/apt/archives -maxdepth 1 -name '*.deb' -delete
+        # Some ubuntu-26.04 runners (20261207.23.1) list only packages.microsoft.com, so every Ubuntu package is
+        # "Unable to locate" (F1264): put Ubuntu's own archive back when no source names it.
+        if ! grep -rqsE 'ubuntu\.com/ubuntu|azure\.archive\.ubuntu' /etc/apt/sources.list /etc/apt/sources.list.d/; then
+          . /etc/os-release
+          printf 'Types: deb\nURIs: http://archive.ubuntu.com/ubuntu/\nSuites: %s %s-updates %s-backports\nComponents: main universe restricted multiverse\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n\nTypes: deb\nURIs: http://security.ubuntu.com/ubuntu/\nSuites: %s-security\nComponents: main universe restricted multiverse\nSigned-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg\n' \
+            "$VERSION_CODENAME" "$VERSION_CODENAME" "$VERSION_CODENAME" "$VERSION_CODENAME" | sudo tee /etc/apt/sources.list.d/ore-ubuntu.sources >/dev/null
+          echo "::warning::no Ubuntu archive in apt's sources; added one for $VERSION_CODENAME"
+        fi
         # Headless runs use the headless shell only, so the full Chrome download is skipped.
         timeout 480 bunx playwright install --with-deps --only-shell ${{ inputs.browsers }}
         mkdir -p ~/.cache/ore-playwright-debs

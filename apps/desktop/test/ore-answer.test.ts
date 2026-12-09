@@ -6,7 +6,7 @@ import { errorText } from "../src/util";
 // state updater, where the throw escaped every catch: Ask took Review down ("null is not an object"), and the
 // tutor's turn waited forever with Stop doing nothing.
 test("F330: an AI reply, grade or check that comes back empty is a failure the screen can say, never a null to read", () => {
-  for (const args of [["ask", "c1"], ["tutor", "Why?"], ["grade", "c1"], ["check", "s1", "1"], ["key-points", "s1"], ["explain", "s1"], ["research", "q1"], ["ask-library", "Why?"], ["recall", "s1", "--feedback"]]) {
+  for (const args of [["ask", "c1"], ["tutor", "Why?"], ["grade", "c1"], ["check", "s1", "1"], ["key-points", "s1"], ["explain", "s1"], ["recap", "s1", "--to", "900"], ["research", "q1"], ["ask-library", "Why?"], ["recall", "s1", "--feedback"]]) {
     let e: unknown;
     try {
       answered(args, null);

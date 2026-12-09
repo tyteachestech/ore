@@ -1,5 +1,5 @@
 import {
-  catchUpItems, markCatchUp, optimize, optimizeDue, chapterRecallFeedback, checkPrequestion, enrichItem, setCovered, scopeFinish, writeKeyPoints, gradeAnswer, askAboutCard, askLibrary, type AskProgress, type AskTurn, tutor, withSteps, addTutorCard, type TutorTurn, type TutorProgress, explainTerm, openLibrary, usageSummary, listChats, readChat, readExerciseChat, saveChat, deleteChat, attachToChat, pendingItems, recallFeedback, research, setChapterRecall, clearChapterRecall, setRecall, type EnrichResult,
+  catchUpItems, markCatchUp, optimize, optimizeDue, chapterRecallFeedback, checkPrequestion, enrichItem, setCovered, scopeFinish, writeKeyPoints, gradeAnswer, askAboutCard, askLibrary, type AskProgress, type AskTurn, tutor, withSteps, addTutorCard, type TutorTurn, type TutorProgress, explainTerm, recapAt, openLibrary, usageSummary, listChats, readChat, readExerciseChat, saveChat, deleteChat, attachToChat, pendingItems, recallFeedback, research, setChapterRecall, clearChapterRecall, setRecall, type EnrichResult,
 } from "@ore/core";
 import type { Command } from "./types.ts";
 import { fromBase64, int, need, readStdin, str, strs } from "./util.ts";
@@ -285,12 +285,24 @@ export const aiCommands: Record<string, Command> = {
   },
 
   explain: {
-    usage: "<item> --exact \"<term>\" [--start N]   AI explains a term he doesn't know, in its paragraph and in general (side quests); writes nothing",
+    usage: "<item> --exact \"<term>\" [--start N]   AI explains a term he doesn't know, in its paragraph, in general and as the source put it before (side quests); writes nothing",
     options: { exact: { type: "string" }, start: { type: "string" } },
     async run([ref], f) {
       const lib = openLibrary();
       const r = await explainTerm(lib, need(ref, "<item>"), need(str(f.exact), "--exact"), int(f.start, "start"));
-      return { data: r, text: `Here: ${r.here}\nIn general: ${r.general}\n(${r.ai.vendor} ${r.ai.model} ${r.ai.prompt_version})` };
+      return { data: r, text: `Here: ${r.here}\n${r.earlier ? `Earlier${r.first?.section ? ` (first in ${r.first.section})` : ""}: ${r.earlier}\n` : ""}In general: ${r.general}\n(${r.ai.vendor} ${r.ai.model} ${r.ai.prompt_version})` };
+    },
+  },
+
+  recap: {
+    usage: "<item> --to N                 AI recaps the last pages he read before body offset N, for coming back after a break; writes nothing",
+    options: { to: { type: "string" } },
+    async run([ref], f) {
+      const lib = openLibrary();
+      const to = int(f.to, "to");
+      if (to === undefined) throw new Error("--to N is needed: the body offset he stopped at");
+      const r = await recapAt(lib, need(ref, "<item>"), to);
+      return { data: r, text: `${r.recap}\n(${r.ai.vendor} ${r.ai.model} ${r.ai.prompt_version})` };
     },
   },
 

@@ -3,7 +3,7 @@
 // Types only. The app (apps/desktop/src/ore.ts) imports these and nothing else from here; before this file it
 // kept its own copies, and one had drifted (a search hit's `item` and `snippet`).
 import type {
-  AnchoredAnnotation, askAboutCard, attachAudiobook, chapterRecallFeedback, cardHistory, DiagramResult, gradeAnswer, importOpml, itemCardSkills, NotesResult, QuestionView, readExerciseChat, recallFeedback, research, transcriptOf, TryView,
+  AnchoredAnnotation, askAboutCard, attachAudiobook, chapterRecallFeedback, cardHistory, DiagramResult, explainTerm, gradeAnswer, importOpml, itemCardSkills, NotesResult, QuestionView, readExerciseChat, recallFeedback, recapAt, research, transcriptOf, TryView,
 } from "@ore/core";
 import type { Highlighted, ListedSource, ShownSource } from "./cmd-items.ts";
 import type { DueRow, ShownCard, SkillStatsRow } from "./cmd-study.ts";
@@ -37,6 +37,10 @@ export type Try = TryView;
 export type Question = QuestionView;
 /** `ore stats --skill`: one row. */
 export type SkillStats = SkillStatsRow;
+/** `ore explain`. */
+export type Explained = Said<typeof explainTerm>;
+/** `ore recap`. */
+export type Recap = Said<typeof recapAt>;
 /** `ore research`. */
 export type Research = Said<typeof research>;
 /** `ore notes`; `kept_from_feed` when the line he wrote kept a Feed post as a source. */

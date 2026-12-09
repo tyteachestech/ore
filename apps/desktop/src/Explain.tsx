@@ -5,7 +5,7 @@ import { ICON } from "./Collected";
 import { Hint } from "./Hint";
 import { is } from "./keys";
 import { againText, askAbout, entry } from "./lookup";
-import { ore, opt, type Research, type Skill } from "./ore";
+import { ore, opt, type Explained, type Research, type Skill } from "./ore";
 import { SkillChip, SkillPicker } from "./Skills";
 import { errorText, focusQuietly } from "./util";
 import { Working } from "./Working";
@@ -16,7 +16,7 @@ import { Working } from "./Working";
 // To read, Read now also opens the first, with a way back to this spot. AI suggests, he picks (D17).
 
 type Source = Research["sources"][number];
-type Gloss = { here: string; general: string };
+type Gloss = Omit<Explained, "earlier" | "first"> & Partial<Pick<Explained, "earlier" | "first">>;
 
 const KIND = { video: PlayCircle, docs: BookOpenText, paper: Scroll, book: Book, course: GraduationCap, podcast: Headphones } as const;
 const kindIcon = (type: string) => KIND[type as keyof typeof KIND] ?? Article;
@@ -47,6 +47,8 @@ type ExplainProps = {
   /** The open source's skills: what the picked sources are filed under unless he changes it. */
   sourceSkills: string[];
   onCreateSkill: (name: string) => Promise<Skill | undefined>;
+  /** Goes to where the term first came up, body offset `at`, with the way back (D375). */
+  onEarlier: (at: number) => void;
   onMakeCard: () => void;
   /** Makes the term a question with this text (or retitles it); its id, or null when that failed. */
   onAsk: (question: string, id: string | null) => Promise<string | null>;
@@ -78,8 +80,8 @@ export const Explain = forwardRef<HTMLDivElement, ExplainProps>(function Explain
   useEffect(() => {
     let live = true;
     setGloss(undefined);
-    ore<Gloss & { ai: unknown }>("explain", p.item, opt("exact", p.word), ...(p.start === undefined ? [] : [opt("start", String(p.start))])).then(
-      (r) => live && setGloss({ here: r.here, general: r.general }),
+    ore<Explained & { ai: unknown }>("explain", p.item, opt("exact", p.word), ...(p.start === undefined ? [] : [opt("start", String(p.start))])).then(
+      (r) => live && setGloss({ here: r.here, general: r.general, earlier: r.earlier, first: r.first }),
       (e) => live && setGloss({ error: errorText(e) }),
     );
     return () => {
@@ -237,6 +239,22 @@ export const Explain = forwardRef<HTMLDivElement, ExplainProps>(function Explain
             </p>
           ) : (
             <p className="lookup-body">{inline(gloss.here)}</p>
+          )}
+          {/* What this source said about it before here (only text he has passed), and a way back to where it first came up. */}
+          {gloss && "here" in gloss && gloss.earlier && (
+            <>
+              <div className="ex-sec">
+                Earlier
+                {gloss.first && (
+                  <Hint text="Go to where it first came up" side="top">
+                    <button className="ex-first" onClick={() => p.onEarlier(gloss.first!.at)}>
+                      {gloss.first.section ? `in ${gloss.first.section}` : "go there"}
+                    </button>
+                  </Hint>
+                )}
+              </div>
+              <p className="lookup-body">{inline(gloss.earlier)}</p>
+            </>
           )}
           {/* The Mac's dictionary when it has the word (instant, offline), else the AI's general sense. */}
           {(looked || (gloss && "general" in gloss)) && (
