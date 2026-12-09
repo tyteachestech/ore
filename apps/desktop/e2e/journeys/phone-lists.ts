@@ -1061,7 +1061,7 @@ journey("phone: Search shows Key point and Source note on long titles at the lar
   });
 }, "phone");
 
-journey("phone: Search wraps a long title instead of cutting it off, in Recent and in what he types for (F-new-phone-search-wrap)", async (page) => {
+journey("phone: Search wraps a long title instead of cutting it off, in Recent and in what he types for (F1261)", async (page) => {
   // Tyler 2026-12-09: Search cut every long title to one line ("Artificial Intelligence - A Guide To Thinking Hum…"),
   // so two titles that start alike looked the same. Obsidian's search shows the whole name.
   const title = "Artificial intelligence is transforming our world and here is what the long middle of this title says";
