@@ -1038,8 +1038,12 @@ journey("phone: Search shows Key point and Source note on long titles at the lar
     await page.evaluate(() => document.documentElement.style.setProperty("--type", String(28 / 17)));
     await tap(page, page.getByRole("button", { name: "Search" }));
     await page.locator("[cmdk-input]").fill("Nested patterns");
-    for (const [kind, label] of [["annotation", "Key point"], ["notes", "Source note"]] as const) {
-      const row = page.locator(`[cmdk-item][data-value^="text ${kind} "]`).filter({ hasText: title });
+    // Both matches are in one source: its row shows the first, and its count unfolds the other under it.
+    const more = page.locator("[cmdk-item]").filter({ hasText: title }).getByRole("button", { name: /^2 matches/ });
+    await more.waitFor();
+    await tap(page, more);
+    for (const label of ["Key point", "Source note"]) {
+      const row = page.locator("[cmdk-item]").filter({ has: page.getByText(label, { exact: true }) });
       await row.waitFor();
       const kindLabel = row.getByText(label, { exact: true });
       if (!(await kindLabel.isVisible())) throw new Error(`${label} has no visible label apart from the long title`);
@@ -1054,6 +1058,64 @@ journey("phone: Search shows Key point and Source note on long titles at the lar
       if (!fits) throw new Error(`${label} is clipped at the largest text size`);
     }
     await tap(page, page.getByRole("button", { name: "Cancel", exact: true }));
+  });
+}, "phone");
+
+journey("phone: Search wraps a long title instead of cutting it off, in Recent and in what he types for (F1261)", async (page) => {
+  // Tyler 2026-12-09: Search cut every long title to one line ("Artificial Intelligence - A Guide To Thinking Hum…"),
+  // so two titles that start alike looked the same. Obsidian's search shows the whole name.
+  const title = "Artificial intelligence is transforming our world and here is what the long middle of this title says";
+  await phoneWith(page, async () => {
+    const source = await createItem(openLibrary(PHONE_LIB), { type: "article", title, body: "Wrapped words." });
+    return source.dir;
+  }, async () => {
+    const whole = async (where: string) => {
+      const name = page.locator("[cmdk-item] .palette-title").filter({ hasText: title }).first();
+      await name.waitFor();
+      const [cut, lines] = await name.evaluate((e) => [e.scrollWidth > e.clientWidth + 1 || getComputedStyle(e).textOverflow === "ellipsis" && getComputedStyle(e).whiteSpace === "nowrap", Math.round(e.getBoundingClientRect().height / (parseFloat(getComputedStyle(e).lineHeight) || parseFloat(getComputedStyle(e).fontSize) * 1.2))]);
+      if (cut || lines < 2) throw new Error(`${where}: the long title is cut to one line`);
+    };
+    await tap(page, page.getByRole("button", { name: "Search" }));
+    await whole("Recent");
+    await page.locator("[cmdk-input]").fill("transforming");
+    await whole("a search");
+    await tap(page, page.getByRole("button", { name: "Cancel", exact: true }));
+  });
+}, "phone");
+
+journey("phone: Search starts with Recent alone, marks what matched, and lists a source once for its matches in the text, the rest folded under its count (Obsidian's search)", async (page) => {
+  // Tyler 2026-12-09: actions and skills filled half the empty sheet, nothing showed why a title came up, and a
+  // source with several key points that held the words was listed once per key point, its long title each time.
+  const title = "Notes from a long walk through the history of tidal mills";
+  await phoneWith(page, async () => {
+    const lib = openLibrary(PHONE_LIB);
+    const source = await createItem(lib, { type: "article", title, body: "The millpond filled at high tide. The wheel turned on the ebb." });
+    addHighlight(source, { intent: "card", exact: "The millpond filled at high tide.", note: "Quernstone grinding at the turn." });
+    addHighlight(source, { intent: "card", exact: "The wheel turned on the ebb.", note: "Quernstone dressing by hand." });
+    return source.dir;
+  }, async () => {
+    await tap(page, page.getByRole("button", { name: "Search" }));
+    const sheet = page.getByRole("dialog", { name: "Search" });
+    await sheet.locator("[cmdk-group-heading]", { hasText: "Recent" }).waitFor();
+    const headings = await sheet.locator("[cmdk-group-heading]").allTextContents();
+    if (headings.join() !== "Recent") throw new Error(`the empty search shows ${headings.join(", ")}, not Recent alone`);
+    await sheet.locator("input").fill("tidal");
+    const mark = sheet.locator("[cmdk-item] .palette-title mark").first();
+    await mark.waitFor();
+    if ((await mark.textContent()) !== "tidal") throw new Error(`the title marks “${await mark.textContent()}”, not the word he typed`);
+    // Actions come back once he types a word that names one.
+    await sheet.locator("input").fill("review");
+    await sheet.getByRole("option", { name: "Start review" }).waitFor();
+    await sheet.locator("input").fill("quernstone");
+    const rows = sheet.locator("[cmdk-item]").filter({ hasText: title });
+    await rows.first().waitFor();
+    if ((await rows.count()) !== 1) throw new Error(`the source is listed ${await rows.count()} times for its matches`);
+    const more = rows.getByRole("button", { name: /^2 matches/ });
+    await tap(page, more);
+    await until("its other match unfolds under it", async () => (await sheet.locator("[cmdk-item] .palette-hit.under").count()) === 1);
+    if ((await more.getAttribute("aria-expanded")) !== "true") throw new Error("the count doesn't say it is open");
+    await tap(page, sheet.locator("[cmdk-item]").filter({ has: page.locator(".palette-hit.under") }));
+    await page.locator(".phone-source").waitFor();
   });
 }, "phone");
 

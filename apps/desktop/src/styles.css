@@ -3245,6 +3245,19 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 .phone .palette-close { display: grid; place-items: center; flex: none; height: 44px; padding: 0 4px 0 8px; background: none; border: 0; color: var(--text); font: 400 17px var(--font); }
 .phone .overlay .panel [cmdk-list] { flex: 1; min-height: 0; max-height: none; }
 .phone .overlay .panel [cmdk-item] { min-height: 44px; height: auto; font-size: 16px; }
+/* A long title wraps, up to three lines, as Obsidian's search shows a whole name: cut to one line, two titles that
+   start alike looked the same (Tyler 2026-12-09). The row grows with it, and a snippet under a hit keeps two lines. */
+.phone .overlay .panel [cmdk-item]:has(.palette-title, .palette-hit) { padding-block: 8px; }
+.phone :is([cmdk-item] .palette-title, .palette-hit > .title) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; white-space: normal; overflow-wrap: anywhere; }
+.phone .palette-hit > .sub { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
+/* What matched in a name is marked, as in the lists' search (.row .snip mark): he sees why it came up (Obsidian's search). */
+:is(.palette-title, .palette-hit > .title, [cmdk-item]) > mark, .palette-title mark, .phone .palette-hit .sub mark { background: var(--keep); color: inherit; font-weight: inherit; border-radius: 2px; }
+/* A source's other matches in the text, folded under its row: the count of places and a caret, a 44 pt target. */
+.palette-more { display: flex; align-items: center; justify-content: flex-end; gap: 2px; flex: none; min-width: 44px; height: 44px; margin: -8px -10px -8px auto; padding: 0 10px; background: none; border: 0; color: var(--muted); font: inherit; font-size: calc(13px * var(--type, 1)); font-variant-numeric: tabular-nums; }
+.palette-more svg { transition: transform var(--t-1) var(--ease-out); }
+.palette-more.open svg { transform: rotate(90deg); }
+/* Under its source: in line with the title above, past where the picture sits. */
+.palette-hit.under { padding-left: 42px; }
 .phone .palette-kind { font-size: calc(12px * var(--type, 1)); color: var(--muted); }
 .phone .overlay .panel .panel-foot:not(:has(.err)) { display: none; }
 .phone .overlay .panel .panel-foot .right { display: none; }

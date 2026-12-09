@@ -151,3 +151,45 @@ export function nameRank(name: string, query: string): number {
   const initials = words.map((w) => w[0]).join("");
   return terms.length === 1 && terms[0]!.length >= 2 && /^\p{L}+$/u.test(terms[0]!) && initials.startsWith(terms[0]!) ? RANK.ACRONYM : RANK.NONE;
 }
+
+/** Where a query's words sit in a name, for Search to mark them (Obsidian marks what matched): each word once,
+ *  at the start of a word, else inside one where `nameRank` counts that, else the initials of an acronym.
+ *  [start, end) in the name's own characters, in order. */
+export function matchSpans(name: string, query: string): [number, number][] {
+  const rank = nameRank(name, query);
+  const terms = fold(query).trim().match(WORDS) ?? [];
+  if (!rank || !terms.length) return [];
+  // The folded name, and where each of its characters came from in the name.
+  let t = "";
+  const at: number[] = [];
+  let i = 0;
+  for (const ch of name) {
+    for (const c of fold(ch)) {
+      t += c;
+      at.push(i);
+    }
+    i += ch.length;
+  }
+  at.push(name.length);
+  // Greek's final sigma folds apart one letter at a time from the whole word: one sigma for both.
+  t = t.replace(/ς/g, "σ");
+  // A word as nameRank reads one (WORDS: an underscore joins), and a word part after any letter or digit too.
+  const words = [...t.matchAll(WORDS)].map((m) => m.index!);
+  const starts = [...new Set([...words, ...[...t.matchAll(/[\p{L}\p{N}]+/gu)].map((m) => m.index!)])].sort((x, y) => x - y);
+  const spans: [number, number][] = [];
+  const taken = (s: number) => spans.some(([a, b]) => s >= a && s < b);
+  if (rank === RANK.ACRONYM) for (const s of words.slice(0, terms[0]!.length)) spans.push([s, s + 1]);
+  else
+    for (const raw of [...terms].sort((x, y) => y.length - x.length)) { // the longest first, so "art" doesn't take the start "artificial" needs
+      const term = raw.replace(/ς/g, "σ");
+      let s = starts.find((s) => !taken(s) && t.startsWith(term, s));
+      if (s === undefined && (term.length >= 3 || UNSPACED.test(term))) {
+        for (let k = t.indexOf(term); k >= 0 && s === undefined; k = t.indexOf(term, k + 1)) if (!taken(k)) s = k;
+      }
+      if (s !== undefined) spans.push([s, s + term.length]);
+    }
+  return spans
+    .sort((a, b) => a[0] - b[0])
+    .filter((x, k, all) => !k || x[0] >= all[k - 1]![1])
+    .map(([a, b]) => [at[a]!, at[b] ?? name.length]);
+}
