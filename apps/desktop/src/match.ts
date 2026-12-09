@@ -151,3 +151,37 @@ export function nameRank(name: string, query: string): number {
   const initials = words.map((w) => w[0]).join("");
   return terms.length === 1 && terms[0]!.length >= 2 && /^\p{L}+$/u.test(terms[0]!) && initials.startsWith(terms[0]!) ? RANK.ACRONYM : RANK.NONE;
 }
+
+/** Where a query's words sit in a name, for Search to mark them (Obsidian marks what matched): each word once,
+ *  at the start of a word, else inside one where `nameRank` counts that, else the initials of an acronym.
+ *  [start, end) in the name's own characters, in order. */
+export function matchSpans(name: string, query: string): [number, number][] {
+  const rank = nameRank(name, query);
+  const terms = fold(query).trim().match(WORDS) ?? [];
+  if (!rank || !terms.length) return [];
+  // The folded name, and where each of its characters came from in the name.
+  let t = "";
+  const at: number[] = [];
+  let i = 0;
+  for (const ch of name) {
+    for (const c of fold(ch)) {
+      t += c;
+      at.push(i);
+    }
+    i += ch.length;
+  }
+  at.push(name.length);
+  const starts = [...t.matchAll(/[\p{L}\p{N}]+/gu)].map((m) => m.index!);
+  const spans: [number, number][] = [];
+  if (rank === RANK.ACRONYM) for (const s of starts.slice(0, terms[0]!.length)) spans.push([s, s + 1]);
+  else
+    for (const term of terms) {
+      let s = starts.find((s) => t.startsWith(term, s));
+      if (s === undefined && (term.length >= 3 || UNSPACED.test(term))) s = t.indexOf(term) < 0 ? undefined : t.indexOf(term);
+      if (s !== undefined) spans.push([s, s + term.length]);
+    }
+  return spans
+    .sort((a, b) => a[0] - b[0])
+    .filter((x, k, all) => !k || x[0] >= all[k - 1]![1])
+    .map(([a, b]) => [at[a]!, at[b] ?? name.length]);
+}

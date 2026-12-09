@@ -1,6 +1,6 @@
 import { more } from "./more";
-import { nameRank, RANK, rankScore } from "./match";
-import { Folder, GraduationCap, X } from "./icons";
+import { matchSpans, nameRank, RANK, rankScore } from "./match";
+import { CaretRight, Folder, GraduationCap, X } from "./icons";
 import { Command } from "cmdk";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { SkillIcon } from "./IconPicker";
@@ -51,11 +51,24 @@ type Props = {
 };
 
 type Source = Pick<Item, "id" | "title" | "type" | "thumbnail">;
+/** A name with the words he typed marked in it, so he sees why it came up (Obsidian's search). */
+const Marked = ({ text, query }: { text: string; query: string }) => {
+  const spans = query ? matchSpans(text, query) : [];
+  if (!spans.length) return <>{text}</>;
+  const out: ReactNode[] = [];
+  let from = 0;
+  for (const [a, b] of spans) {
+    out.push(text.slice(from, a), <mark key={a}>{text.slice(a, b)}</mark>);
+    from = b;
+  }
+  out.push(text.slice(from));
+  return <>{out}</>;
+};
 /** A source row: its picture (D77), as in every list of sources, then its title. */
-const sourceLabel = (i: Source) => (
+const sourceLabel = (i: Source, query = "") => (
   <>
     <Thumb item={i} />
-    <span className="palette-title" dir="auto">{i.title}</span>
+    <span className="palette-title" dir="auto"><Marked text={i.title} query={query} /></span>
   </>
 );
 
@@ -97,8 +110,20 @@ export function orderGroups<R>(groups: { heading: string; rows: R[]; scores: num
 type Hit = { key: string; item?: string; skill?: string; title: string; what?: string; at?: string; snippet?: string };
 /** A naming step, Raycast-style: the input names the thing, ↵ makes it, Esc goes back. */
 type Page = { kind: "skill"; collection: string } | { kind: "collection" } | { kind: "source"; id: string; title: string };
-/** The source a row stands for, if it is one: a title match, a recent one, or a match in its text. */
-const sourceOf = (value: string, hits: Hit[]) => (value.startsWith("source ") ? value.slice(7) : hits.find((h) => h.key === value)?.item);
+/** The source a row stands for, if it is one: a title match, a recent one, a match in its text or its matches. */
+const sourceOf = (value: string, hits: Hit[]) => (value.startsWith("source ") ? value.slice(7) : value.startsWith("text matches ") ? value.slice(13) : hits.find((h) => h.key === value)?.item);
+
+/** Matches in the text, a list per source (or skill note), in the order the first of each came: the phone lists a
+ *  source once with how many places match, its other matches folded under it (Obsidian's search), so a long title
+ *  isn't repeated for every key point that holds the words (Tyler 2026-12-09). */
+export function bySource<H extends Pick<Hit, "key" | "item" | "skill">>(hits: H[]): H[][] {
+  const lists = new Map<string, H[]>();
+  for (const h of hits) {
+    const k = h.item ?? `skill ${h.skill ?? h.key}`;
+    lists.set(k, [...(lists.get(k) ?? []), h]);
+  }
+  return [...lists.values()];
+}
 
 const TITLES = 8;
 
@@ -120,6 +145,8 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
   const fieldsOf = useMemo(() => searchFieldsOf(items, skills), [items, skills]);
   const sourceScore = (i: Item, query: string) => sourceRank(i.title, fieldsOf(i), query);
   const [hits, setHits] = useState<Hit[]>([]);
+  /** The sources whose other matches in the text he unfolded (phone). */
+  const [unfolded, setUnfolded] = useState<Set<string>>(new Set());
   /** The words the text search last answered for. Until it has answered for what is typed, the search is still out:
    *  Ask your library waits, so Enter never sends words to the tutor that a passage holds (F1007). */
   const [answered, setAnswered] = useState("");
@@ -224,6 +251,22 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
   // sort (which reorders DOM nodes on each keystroke) misses groups that mount later.
   const query = q.trim();
   const group = (heading: string, rows: Row[], fixed?: number, max = Infinity) => rankGroup(heading, rows, query, fixed, max);
+  /** A match in the text as a row; `under` is one folded under its source's row: no picture or title again. */
+  const hitRow = (h: Hit, under = false): Row => ({
+    value: h.key,
+    label: (
+      <>
+        {h.item && !under && <Thumb item={items.find((i) => i.id === h.item) ?? { type: "article", thumbnail: undefined }} />}
+        <span className={`palette-hit${under ? " under" : ""}`}>
+          {PHONE && h.what && <small className="palette-kind">{h.what}</small>}
+          {!under && <span className="title">{!PHONE && h.what ? `${h.title} · ${h.what.toLowerCase()}` : <Marked text={h.title} query={query} />}</span>}
+          {h.snippet && <span className="sub">{snippet(h.snippet, query)}</span>}
+        </span>
+      </>
+    ),
+    run: h.skill ? () => onSkillNote(h.skill!, query) : () => onOpen(h.item!, h.at),
+  });
+
 
   const collections = [...new Set(skills.flatMap((s) => (s.collection ? [s.collection] : [])))];
   /** The text search for these words has not answered yet. */
@@ -274,7 +317,7 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
                         <GraduationCap size={12} />
                       </span>
                     )}
-                    <span className="palette-title" dir="auto">{c.title}</span>
+                    <span className="palette-title" dir="auto"><Marked text={c.title} query={query} /></span>
                   </>
                 ),
                 extra: <span className="sub course-of">course</span>,
@@ -283,7 +326,7 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
             }),
             // A lesson names its course, as on Home: "Skills" alone doesn't say which course it is from.
             // Last touched first, so among equally good matches the one he had open lately leads (sort is stable).
-            ...byRecent.filter((i) => !link || !i.url || !sameLink(i.url, link)).map((i) => ({ value: `source ${i.id}`, score: sourceScore(i, query), label: sourceLabel(i), extra: i.course && <span className="sub course-of">{i.course.title}</span>, run: () => onOpen(i.id) })),
+            ...byRecent.filter((i) => !link || !i.url || !sameLink(i.url, link)).map((i) => ({ value: `source ${i.id}`, score: sourceScore(i, query), label: sourceLabel(i, query), extra: i.course && <span className="sub course-of">{i.course.title}</span>, run: () => onOpen(i.id) })),
           ]
         : [],
       undefined,
@@ -304,7 +347,9 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
       group("Recent", query ? [] : recent.map((r) => ({ value: `source ${r.id}`, label: sourceLabel(r), run: () => onOpen(r.id) })), 9),
       // Skill pages (D46): stats, skill note, questions and sources. Above sources and actions when as good a
       // match, so the skill he names leads (with nothing typed, below the actions, as before).
-      group("Skills", [
+      // The phone shows only Recent until he types, as Obsidian's search starts empty: skills and actions filled
+      // half the sheet under it (Tyler 2026-12-09); the drawer lists the skills, and a word brings an action up.
+      group("Skills", PHONE && !query ? [] : [
         ...(skill ? [{ value: "All sources", label: "All sources", run: () => onSkill(null) }] : []),
         ...skills.map((s) => ({
           value: `Go to skill: ${s.name}`,
@@ -313,7 +358,7 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
           label: (
             <>
               <SkillIcon icon={s.icon} color={s.color} dot className="palette-icon" />
-              {s.name}
+              <Marked text={s.name} query={query} />
             </>
           ),
           extra: skill === s.id && <span className="sub">current</span>,
@@ -323,7 +368,7 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
       byTitle,
       group(
         "Actions",
-        [
+        PHONE && !query ? [] : [
           ...actions.filter((a) => query || !a.typed).map((a) => ({ value: a.label, label: a.label, keywords: a.keywords, extra: a.hint && <kbd>{a.hint}</kbd>, run: a.run })),
           { value: "New skill…", label: "New skill…", keywords: ["add skill", "create skill"], run: () => (onNewSkill ? void run(onNewSkill) : open({ kind: "skill", collection: "" })) },
           { value: "New collection…", label: "New collection…", keywords: ["section", "group", "folder", "create collection"], run: () => open({ kind: "collection" }) },
@@ -339,21 +384,34 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
       group(
         "In the text",
         // The phone's SQLite has no bm25 (phone/sqlite.ts), so its hits come last touched first.
-        textHits(PHONE ? [...hits].sort((a, b) => (touchedAt.get(b.item ?? "") ?? "").localeCompare(touchedAt.get(a.item ?? "") ?? "")) : hits, listed, query)
-          .map((h) => ({
-            value: h.key,
-            label: (
-              <>
-                {h.item && <Thumb item={items.find((i) => i.id === h.item) ?? { type: "article", thumbnail: undefined }} />}
-                <span className="palette-hit">
-                  {PHONE && h.what && <small className="palette-kind">{h.what}</small>}
-                  <span className="title">{!PHONE && h.what ? `${h.title} · ${h.what.toLowerCase()}` : h.title}</span>
-                  {h.snippet && <span className="sub">{snippet(h.snippet, query)}</span>}
-                </span>
-              </>
-            ),
-            run: h.skill ? () => onSkillNote(h.skill!, query) : () => onOpen(h.item!, h.at),
-          })),
+        PHONE
+          ? bySource(textHits([...hits].sort((a, b) => (touchedAt.get(b.item ?? "") ?? "").localeCompare(touchedAt.get(a.item ?? "") ?? "")), listed, query)).flatMap(([h, ...more]): Row[] => {
+              if (!more.length) return [hitRow(h!)];
+              const open = unfolded.has(h!.item!);
+              return [
+                {
+                  ...hitRow(h!),
+                  value: `text matches ${h!.item}`,
+                  // How many places match, and the way to see the others (Obsidian's count and chevron).
+                  extra: (
+                    <button
+                      className={`palette-more${open ? " open" : ""}`}
+                      aria-expanded={open}
+                      aria-label={`${more.length + 1} matches${open ? "" : ", show all"}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setUnfolded((u) => (u.has(h!.item!) ? new Set([...u].filter((x) => x !== h!.item)) : new Set([...u, h!.item!])));
+                      }}
+                    >
+                      {more.length + 1}
+                      <CaretRight size={12} aria-hidden="true" />
+                    </button>
+                  ),
+                },
+                ...(open ? more.map((m) => ({ ...hitRow(m, true), value: m.key })) : []),
+              ];
+            })
+          : textHits(hits, listed, query).map((h) => hitRow(h)),
         0.5,
       ),
       // Ask your library (Notion's "Ask AI" in search): first when the query reads as a question, else last.
