@@ -1142,6 +1142,40 @@ journey("explain: a reworded question whose save fails is saved by the next ↵,
   await learn.waitFor({ state: "detached" });
 });
 
+journey("explain: Earlier says what the source said before, and its section goes to where the term first came up", async (page) => {
+  const ore = (args: string[]) => page.evaluate((args) => (window as unknown as { __TAURI_INTERNALS__: { invoke: (c: string, a: unknown) => Promise<unknown> } }).__TAURI_INTERNALS__.invoke("ore", { args }), args);
+  const id = ((await ore(["ls"])) as { id: string; title: string }[]).find((i) => i.title === TESTING)!.id;
+  const body = ((await ore(["show", id])) as { body: string }).body;
+  const at = body.indexOf("rereading the same material");
+  const path = /\/ore$/;
+  await page.route(path, async (route) => {
+    if (route.request().postDataJSON().args[0] !== "explain") return route.fallback();
+    await route.fulfill({ json: { here: "Reading it again.", general: "Reading something again.", earlier: "It lost to a practice test.", first: { at, section: "What the testing effect is" }, ai: { vendor: "claude", model: "mock", prompt_version: "explain@2" } } });
+  });
+  try {
+    await openSource(page, TESTING);
+    await explain(page, "prefer rereading");
+    const ex = page.getByRole("dialog", { name: "Explain prefer rereading" });
+    await ex.getByText("It lost to a practice test.").waitFor();
+    // F-new-explain-columns: the popup's parts stack in one column, each at the popup's left edge, never side by side.
+    const lefts = await ex.evaluate((el) => [...el.children].map((c) => Math.round(c.getBoundingClientRect().left)));
+    if (new Set(lefts).size !== 1) throw new Error(`Explain's parts sit side by side: ${lefts.join(", ")}`);
+    // In the order he reads it: this paragraph, the source's own earlier words, then the word anywhere.
+    const order = await ex.locator(".ex-sec").allInnerTexts();
+    if (order.map((t) => t.split("\n")[0]!.replace(/in What.*/, "").trim()).join("|") !== "Here|Earlier|In general") throw new Error(`Explain's parts: ${order.join(" | ")}`);
+    await ex.getByRole("button", { name: "in What the testing effect is" }).click();
+    await ex.waitFor({ state: "detached" });
+    await until("the place it first came up is lit", () => page.evaluate(() => CSS.highlights.has("hl-evidence-on")));
+    const shown = await page.evaluate(() => {
+      const r = [...CSS.highlights.get("hl-evidence-on")!][0] as Range;
+      return r.toString();
+    });
+    if (!/^rereading/i.test(shown)) throw new Error(`lit "${shown}", not the first mention`);
+  } finally {
+    await page.unroute(path);
+  }
+});
+
 journey("highlight: a drag from the text let go in the margin beside it still makes the highlight (sweep 5, F309)", async (page) => {
   await openSource(page, TESTING);
   const keeps = page.locator(".collected-chip.keep");

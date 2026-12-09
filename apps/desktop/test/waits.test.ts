@@ -17,6 +17,7 @@ const WAITS: Record<string, string> = {
   "Reader.tsx recall --feedback": "Reading your recall against the chapter…",
   "Explain.tsx explain": "Explaining…",
   "Explain.tsx research": "Finding sources…",
+  "Comeback.tsx recap": "Reading your last pages…",
   "SkillPage.tsx research": "Finding sources…",
   "SkillPage.tsx add": "Adding…",
   "Tutor.tsx tutor": "Reading your sources…",
@@ -45,7 +46,7 @@ const WAITS: Record<string, string> = {
 // audiobook heard, a source imported again). Audited 2026-12-05 for the status rule (apps/desktop/CLAUDE.md, "Every
 // slow action shows its status"): `chat`, `snippet`, `match`, `variant`, `prequestion`, `tutor-card` and `diagram`
 // are local reads and writes that answer at once, so they are not listed.
-const SLOW = new Set(["enrich", "catch-up", "ask", "ask-library", "tutor", "grade", "key-points", "check", "research", "explain", "scope", "add", "models", "tables", "audiobook", "reimport", "page-text", "dig"]);
+const SLOW = new Set(["enrich", "catch-up", "ask", "ask-library", "tutor", "grade", "key-points", "check", "research", "explain", "recap", "scope", "add", "models", "tables", "audiobook", "reimport", "page-text", "dig"]);
 const SLOW_FEED = new Set(["follow", "open", "find", "--refresh"]);
 
 const src = join(import.meta.dir, "../src");

@@ -236,7 +236,7 @@ export function sweep(phone: boolean) {
   // The commands that can take long (the AI, the network, work on the Mac): apps/desktop/test/waits.test.ts's SLOW and
   // feed, less the waits that list marks background (`models`) and `dig`, whose read and slow ask can't be told apart
   // from here (its ask's status is checked there). A write that is quick in use but held by a journey is not a wait.
-  const SLOW_CMDS = ["enrich", "catch-up", "ask", "ask-library", "tutor", "grade", "key-points", "check", "research", "explain", "scope", "add", "tables", "audiobook", "reimport", "page-text", "recall"];
+  const SLOW_CMDS = ["enrich", "catch-up", "ask", "ask-library", "tutor", "grade", "key-points", "check", "research", "explain", "recap", "scope", "add", "tables", "audiobook", "reimport", "page-text", "recall"];
   const SLOW_FEED = ["follow", "open", "find", "--refresh"];
   const slow = (call: string) => { const [cmd, sub] = call.split(" "); return cmd === "feed" ? SLOW_FEED.includes(sub ?? "") : SLOW_CMDS.includes(cmd!); };
   // The calls out now, each by its own number (scripts/mock/tauri.js): two with the same words are two calls (F1243).

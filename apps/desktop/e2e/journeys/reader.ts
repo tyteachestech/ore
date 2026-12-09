@@ -1451,3 +1451,46 @@ journey("⌘K finds the menu bar's Toggle Note while reading, and it opens or cl
   await page.keyboard.press("Enter");
   await until("Toggle Note from ⌘K flips the note", async () => (await shown()) !== before);
 });
+
+journey("coming back after a week: the source asks where he stopped, ↵ shows the last pages' recap, Esc reads on, and it asks once", async (page) => {
+  const ore = (args: string[]) => page.evaluate((args) => (window as unknown as { __TAURI_INTERNALS__: { invoke: (c: string, a: unknown) => Promise<unknown> } }).__TAURI_INTERNALS__.invoke("ore", { args }), args);
+  const id = ((await ore(["ls"])) as { id: string; title: string }[]).find((i) => i.title === TESTING)!.id;
+  const weekAgo = new Date(Date.now() - 10 * 86_400_000).toISOString();
+  const asked: string[][] = [];
+  const path = /\/ore$/;
+  await page.route(path, async (route) => {
+    const args = route.request().postDataJSON().args as string[];
+    if (args[0] === "recap") {
+      asked.push(args);
+      await new Promise((ok) => setTimeout(ok, 400));
+      return route.fulfill({ json: { recap: "Rereading feels fluent but tests win.", ai: { vendor: "claude", model: "mock", prompt_version: "recap@1" } } });
+    }
+    if (args[0] !== "show" || args[1] !== id) return route.fallback();
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), opened_at: weekAgo, status: "reading" } });
+  });
+  try {
+    await page.evaluate((id) => localStorage.setItem(`ore.read.${id}`, "1500"), id);
+    await openSource(page, TESTING);
+    const box = page.getByRole("dialog", { name: "Where you stopped" });
+    await box.waitFor();
+    const field = box.getByRole("textbox", { name: "Where you stopped" });
+    await until("the question has the keys", () => field.evaluate((el) => el === document.activeElement));
+    await page.keyboard.type("Tests beat rereading");
+    await page.keyboard.press("Enter");
+    await box.getByText("Reading your last pages…").waitFor();
+    await box.getByText("Rereading feels fluent but tests win.").waitFor();
+    await box.getByText("Tests beat rereading").waitFor(); // his own try stays above it, to compare
+    if (asked.length !== 1 || asked[0]!.join(" ") !== `recap ${id} --to=1500`) throw new Error(`recap asked as ${JSON.stringify(asked)}`);
+    await page.keyboard.press("Escape");
+    await box.waitFor({ state: "detached" });
+    await until("the reader has the keys again", () => page.locator(".reader-scroll").evaluate((el) => el === document.activeElement));
+  } finally {
+    await page.unroute(path);
+  }
+  // Opened today, it reads on without asking.
+  await page.keyboard.press("Escape");
+  await openSource(page, TESTING);
+  await page.waitForTimeout(600);
+  if (await page.getByRole("dialog", { name: "Where you stopped" }).count()) throw new Error("it asked again the same day");
+});
