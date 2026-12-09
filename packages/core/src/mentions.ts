@@ -3,16 +3,18 @@
 
 /** Each offset in `body` where `term` stands as a whole word or phrase, from `from` on, in order. */
 export function mentions(body: string, term: string, from = 0): number[] {
-  const t = term.replace(/\s+/g, " ").trim().toLowerCase();
+  const t = term.replace(/\s+/g, " ").trim();
   if (!t) return [];
-  const text = body.toLowerCase();
+  // Matched in the text as it is: a lower-cased copy can be longer ("İ" is two), which would shift every offset after it.
+  const re = new RegExp(`${t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s+")}(?:es|s)?`, "giu");
+  re.lastIndex = from;
   const word = (c: string | undefined) => !!c && /[\p{L}\p{N}]/u.test(c);
   const out: number[] = [];
-  for (let i = text.indexOf(t, from); i >= 0; i = text.indexOf(t, i + t.length)) {
-    let end = i + t.length;
-    if (text[end] === "s") end++;
-    else if (text.startsWith("es", end)) end += 2;
-    if (!word(text[i - 1]) && !word(text[end])) out.push(i);
+  for (let m = re.exec(body); m; m = re.exec(body)) {
+    const end = m.index + m[0].length;
+    // "es" or "s" taken by the pattern that is really the start of a longer word: the bare term may still stand.
+    const bare = m.index + m[0].replace(/(?:es|s)$/iu, "").length;
+    if (!word(body[m.index - 1]) && (!word(body[end]) || !word(body[bare]))) out.push(m.index);
   }
   return out;
 }

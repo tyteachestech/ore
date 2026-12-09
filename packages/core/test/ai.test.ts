@@ -9,6 +9,7 @@ import { askAboutCard } from "../src/ai/chat.ts";
 import { loadPrompt } from "../src/ai/prompts.ts";
 import { earlierIn, explainTerm, paragraphAt } from "../src/ai/explain.ts";
 import { lastRead, recapAt } from "../src/ai/recap.ts";
+import { mentions } from "../src/mentions.ts";
 import { research } from "../src/ai/research.ts";
 import { addCellCard } from "../src/cell.ts";
 import { enrichError, enrichItem, needsEnrich, pendingHighlights, pendingItems, pendingPrequestions } from "../src/ai/enrich.ts";
@@ -1156,6 +1157,12 @@ describe("side quests: a term he doesn't know", () => {
     // A word inside another word isn't the term; the first paragraph it comes up in has nothing earlier.
     expect(earlierIn("Respacing.\n\nSpacing here.", 12, "spacing")).toBeNull();
     expect(earlierIn(book, book.indexOf("Spacing is"), "spacing")).toBeNull();
+    // A letter whose lower case is longer ("İ") shifts nothing: the offset is where the term is in the text itself.
+    const turkish = "İİİ spacing first.\n\nNow spacing.";
+    expect(earlierIn(turkish, turkish.indexOf("Now"), "spacing")!.first).toBe(turkish.indexOf("spacing"));
+    // Plurals and phrases split over a line still count; a longer word that starts with the term doesn't.
+    expect(mentions("Classes, a class.\nRetrieval\npractice, spacings, classy", "class")).toEqual([0, 11]);
+    expect(mentions("Retrieval\npractice", "retrieval practice")).toEqual([0]);
   });
 
   test("explain with nothing earlier in the source sends no earlier passages and shows none, whatever the AI says", async () => {
@@ -1188,6 +1195,12 @@ describe("side quests: a term he doesn't know", () => {
     expect(args![1]).toContain("Baker Street");
     expect(args![1]).not.toContain("Brixton");
     expect(readAnnotations(findItem(lib, item.meta.id))).toEqual([]);
+    // His place is the end of the last block in view, often half read: the recap stops before that block.
+    fakeClaude([{ recap: "r" }]);
+    await recapAt(lib, item.meta.id, book.length);
+    const second = readFileSync(join(binDir, "args.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l) as string[])[1]!;
+    expect(second[1]).toContain("Baker Street");
+    expect(second[1]).not.toContain("Brixton");
     await expect(recapAt(lib, item.meta.id, 0)).rejects.toThrow(/nothing read yet/);
   });
 

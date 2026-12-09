@@ -7,6 +7,9 @@ export const COMEBACK_DAYS = 7;
 /** Less than this read and there is nothing to come back to: the start of a source is where he is. */
 export const COMEBACK_MIN_CHARS = 600;
 
+/** How long the question stays for a source once asked, so a reader remounted by a text read again keeps it. */
+export const COMEBACK_KEEP_MS = 10 * 60_000;
+
 /** Whether opening this source asks where he stopped: last opened `COMEBACK_DAYS` or more ago, not finished, not a
  *  chat he carries on, and read past its first few paragraphs to `readTo` (a body offset). */
 export function comebackDue(d: { opened_at?: string; status?: string; chat?: unknown; preview?: unknown }, readTo: number | undefined, now = Date.now()): boolean {

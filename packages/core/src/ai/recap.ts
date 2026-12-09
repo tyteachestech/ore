@@ -25,7 +25,9 @@ export function lastRead(body: string, to: number, words = RECAP_WORDS): string 
  *  Reading support, like Explain: nothing is written. */
 export async function recapAt(lib: Library, ref: string, to: number) {
   const item = findItem(lib, ref);
-  const pages = lastRead(item.body, to);
+  // `to` is the end of the last block that was in view, often only its first lines: it stops before that block.
+  const gap = item.body.lastIndexOf("\n\n", to - 1);
+  const pages = lastRead(item.body, gap > 0 ? gap : to);
   if (!pages) throw new Error("nothing read yet to recap");
   const { data, ai } = await runAgent(lib, { prompt: "recap", cwd: lib.root, schema: RecapOutput, input: { source: item.meta.title, pages } });
   return { ...data, ai };

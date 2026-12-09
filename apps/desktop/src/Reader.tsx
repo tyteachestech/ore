@@ -33,7 +33,10 @@ import { SkillIcon } from "./IconPicker";
 import { inTextField, is, isLoose, label, useKeymap } from "./keys";
 import { wayBack } from "./way-back";
 import { Comeback } from "./Comeback";
-import { comebackDue } from "./comeback-due";
+import { COMEBACK_KEEP_MS, comebackDue } from "./comeback-due";
+
+/** Sources whose opening asked where he stopped, kept past a remount of the reader (comeback-due.ts). */
+const comebacks = new Map<string, { to: number; at: number }>();
 import { bigger, keepPlace, placeAt, placeHeld, placeOf, slabOfPlace, smaller, toPlace } from "./reading";
 import { afterPaint, slicesFor } from "./pace";
 import { ask as drawNext, drawn as slabDrawn, enter, fill, rectOf, reveal as layOut, isParked, slabAt, slabsIn, tend, tending, wanted, holding as drawHeld } from "./slabs";
@@ -1409,7 +1412,10 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         // is read before this opening stamps the new one.
         if (opened.current !== p.id) {
           const to = Number(load(`ore.read.${p.id}`)) || d.reached;
-          setComeback(comebackDue(d, to) && to ? { to } : null);
+          if (comebackDue(d, to) && to) comebacks.set(p.id, { to, at: Date.now() });
+          // A text read again remounts the reader after the stamp: the question asked a moment ago stays.
+          const kept = comebacks.get(p.id);
+          setComeback(kept && Date.now() - kept.at < COMEBACK_KEEP_MS ? { to: kept.to } : null);
         }
         // Opening starts it and moves it up To read (D110); a preview isn't listed, so it's left alone.
         if (!d.preview && opened.current !== p.id) ore("opened", p.id).then(p.onChanged, (e) => p.notify(errorText(e), "error"));
@@ -3420,7 +3426,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     setBackTo(null);
     el.focus({ preventScroll: true });
   };
-  const comebackShown = !!comeback && ready && !closedBook && !listen && !(PHONE && panelShown);
+  // Not on the iPhone, whose AI runs on the Mac for now: Remind me could only fail there. Not over Back to current.
+  const comebackShown = !!comeback && !PHONE && ready && !closedBook && !listen && !away;
   const chipShown = !!backTo && !comebackShown && !closedBook && !listen && !words && !(PHONE && panelShown);
   // The toasts stand above the chip: told to them (Toast.tsx), who move only while a toast shows.
   useEffect(() => {
@@ -4453,17 +4460,19 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
               <button onClick={() => p.setFinishing(true)}>Finish</button>
             </div>
           )}
+          {/* Back after a break (D-new-comeback): where he stopped, asked at the foot of the text. */}
+          {comebackShown && (
+            <Comeback
+              item={p.id}
+              to={comeback.to}
+              onClose={() => {
+                comebacks.delete(p.id);
+                setComeback(null);
+                scrollRef.current?.focus({ preventScroll: true });
+              }}
+            />
+          )}
           {/* Back to where you were: in the scrolling text, so a wheel or a finger on it still scrolls the page. */}
-      {comebackShown && (
-        <Comeback
-          item={p.id}
-          to={comeback.to}
-          onClose={() => {
-            setComeback(null);
-            scrollRef.current?.focus({ preventScroll: true });
-          }}
-        />
-      )}
       {chipShown && (
           <div className="follow-down for-way-back">
         <Hint text="Go back" keys="nav-back" side="top">

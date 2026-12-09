@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { Hint } from "./Hint";
 import { X } from "./icons";
-import { ore, opt, PHONE, type Recap } from "./ore";
+import { ore, opt, type Recap } from "./ore";
 import { errorText } from "./util";
 import { Working } from "./Working";
 
@@ -16,8 +16,8 @@ export function Comeback({ item, to, onClose }: { item: string; /** The body off
   const field = useRef<HTMLInputElement>(null);
   const root = useRef<HTMLDivElement>(null);
 
-  // The question is the first thing on the page; on the phone a field that takes focus would cover it with the keyboard.
-  useEffect(() => void (!PHONE && field.current?.focus({ preventScroll: true })), []);
+  // The question is the first thing on the page: the field has the keys.
+  useEffect(() => void field.current?.focus({ preventScroll: true }), []);
 
   useEffect(() => {
     if (said === null) return;
@@ -41,7 +41,7 @@ export function Comeback({ item, to, onClose }: { item: string; /** The body off
       e.preventDefault();
       e.stopPropagation();
       onClose();
-    } else if (e.key === "Enter" && said === null && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey) {
+    } else if (e.key === "Enter" && said === null && (e.target as HTMLElement).tagName === "INPUT" && !e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey) {
       e.preventDefault();
       e.stopPropagation();
       show();
@@ -51,7 +51,7 @@ export function Comeback({ item, to, onClose }: { item: string; /** The body off
   return (
     <div className="follow-down for-comeback">
       <div ref={root} tabIndex={-1} className="comeback" role="dialog" aria-label="Where you stopped" onKeyDown={onKeyDown}>
-        <Hint text="Read on" side="top">
+        <Hint text={<>Read on <kbd>Esc</kbd></>} side="top">
           <button className="comeback-close" aria-label="Close" onClick={onClose}>
             <X size={12} aria-hidden="true" />
           </button>
