@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import { mentions, sections } from "../../../packages/core/src/mentions";
 
 // Look Up (D83): a word or short phrase in the macOS dictionary, as Apple Books does.
 
@@ -51,38 +52,19 @@ export function wordAt(x: number, y: number, within: HTMLElement): Range | null 
   return null;
 }
 
-const HEADING = /^#{1,6}\s+(.+?)\s*#*\s*$/;
-
 /** Explain (side quests): the sections after this spot where the term comes up again, so he can tell
  *  whether the rest of the source leans on it (then learning it now pays). `from` is where the term
  *  ends in the body. Case and a plural "s" are ignored; the section he is in isn't named. */
 export function againIn(body: string, from: number, term: string): { sections: string[]; later: boolean } {
-  const t = term.replace(/\s+/g, " ").trim().toLowerCase();
-  if (!t) return { sections: [], later: false };
-  const text = body.toLowerCase();
-  const word = (c: string | undefined) => !!c && /[\p{L}\p{N}]/u.test(c);
-  // Heading of the section each offset falls in.
-  const heads: { at: number; name: string }[] = [];
-  let at = 0;
-  for (const line of body.split("\n")) {
-    const m = line.match(HEADING);
-    if (m) heads.push({ at, name: m[1]!.replace(/[*_`]/g, "").trim() });
-    at += line.length + 1;
-  }
-  const sectionAt = (i: number) => heads.filter((h) => h.at <= i).at(-1)?.name ?? null;
+  const found = mentions(body, term, from);
+  const sectionAt = sections(body);
   const here = sectionAt(from);
-  const sections: string[] = [];
-  let later = false;
-  for (let i = text.indexOf(t, from); i >= 0; i = text.indexOf(t, i + t.length)) {
-    let end = i + t.length;
-    if (text[end] === "s") end++;
-    else if (text.startsWith("es", end)) end += 2;
-    if (word(text[i - 1]) || word(text[end])) continue;
-    later = true;
+  const names: string[] = [];
+  for (const i of found) {
     const s = sectionAt(i);
-    if (s && s !== here && !sections.includes(s)) sections.push(s);
+    if (s && s !== here && !names.includes(s)) names.push(s);
   }
-  return { sections, later };
+  return { sections: names, later: found.length > 0 };
 }
 
 /** "Comes up again in Streaming and Tool use." from `againIn`, or null when it doesn't. */

@@ -7,7 +7,9 @@ import { runAgent, runChatTurn, vendorFailure } from "../src/ai/adapter.ts";
 import { aiModel, listModels, parseCodexModels, savedModel, setAiModel } from "../src/ai/models.ts";
 import { askAboutCard } from "../src/ai/chat.ts";
 import { loadPrompt } from "../src/ai/prompts.ts";
-import { explainTerm, paragraphAt } from "../src/ai/explain.ts";
+import { earlierIn, explainTerm, paragraphAt } from "../src/ai/explain.ts";
+import { lastRead, recapAt } from "../src/ai/recap.ts";
+import { mentions } from "../src/mentions.ts";
 import { research } from "../src/ai/research.ts";
 import { addCellCard } from "../src/cell.ts";
 import { enrichError, enrichItem, needsEnrich, pendingHighlights, pendingItems, pendingPrequestions } from "../src/ai/enrich.ts";
@@ -1131,14 +1133,75 @@ describe("side quests: a term he doesn't know", () => {
   test("explain sends the term and its own paragraph, writes nothing, and stamps the AI", async () => {
     const lib = await tempLibrary();
     const item = await createItem(lib, { type: "markdown", title: "Claude", body, skills: [] });
-    fakeClaude([{ here: "You call Claude with web requests.", general: "An API used over plain HTTP." }]);
+    fakeClaude([{ here: "You call Claude with web requests.", general: "An API used over plain HTTP.", earlier: "It is how Claude is reached." }]);
     const r = await explainTerm(lib, item.meta.id, "RESTful API", body.lastIndexOf("RESTful"));
-    expect(r).toMatchObject({ here: "You call Claude with web requests.", ai: { vendor: "claude", prompt_version: "explain@1" } });
+    expect(r).toMatchObject({ here: "You call Claude with web requests.", earlier: "It is how Claude is reached.", first: { at: body.indexOf("RESTful"), section: "Claude" }, ai: { vendor: "claude", prompt_version: "explain@2" } });
     const [args] = readFileSync(join(binDir, "args.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l) as string[]);
-    expect(args![1]).toContain("The RESTful API streams events.");
-    expect(args![1]).not.toContain("HTTPS call");
+    const input = JSON.parse(args![1]!.slice(args![1]!.indexOf("{")));
+    expect(input.paragraph).toBe("The RESTful API streams events.");
+    // The paragraph before, where it came up first, goes as the source's earlier words on it.
+    expect(input.earlier).toEqual(["Claude is reached through a RESTful API. Each request is an HTTPS call."]);
     expect(readAnnotations(findItem(lib, item.meta.id))).toEqual([]);
     await expect(explainTerm(lib, item.meta.id, "  ")).rejects.toThrow(/nothing to explain/);
+  });
+
+  test("earlierIn gives the source's own earlier passages on a term: the first and the latest few, never its own paragraph or anything after", () => {
+    const parts = ["# Book", "## One", "Spacing is spreading practice out.", "Filler.", "## Two", "More on spacing here.", "Spacing again.", "Spacing a third time.", "Spacing a fourth time.", "## Three", "Now spacing and spacing in the paragraph he reads.", "Later spacing he hasn't read."];
+    const book = parts.join("\n\n");
+    const at = book.indexOf("Now spacing");
+    const e = earlierIn(book, at, "spacing", 2)!;
+    expect(e.first).toBe(book.indexOf("Spacing is"));
+    expect(e.section).toBe("One");
+    expect(e.passages).toEqual(["Spacing is spreading practice out.", "Spacing a third time.", "Spacing a fourth time."]);
+    expect(e.passages.join(" ")).not.toContain("Later");
+    // A word inside another word isn't the term; the first paragraph it comes up in has nothing earlier.
+    expect(earlierIn("Respacing.\n\nSpacing here.", 12, "spacing")).toBeNull();
+    expect(earlierIn(book, book.indexOf("Spacing is"), "spacing")).toBeNull();
+    // A letter whose lower case is longer ("İ") shifts nothing: the offset is where the term is in the text itself.
+    const turkish = "İİİ spacing first.\n\nNow spacing.";
+    expect(earlierIn(turkish, turkish.indexOf("Now"), "spacing")!.first).toBe(turkish.indexOf("spacing"));
+    // Plurals and phrases split over a line still count; a longer word that starts with the term doesn't.
+    expect(mentions("Classes, a class.\nRetrieval\npractice, spacings, classy", "class")).toEqual([0, 11]);
+    expect(mentions("Retrieval\npractice", "retrieval practice")).toEqual([0]);
+  });
+
+  test("explain with nothing earlier in the source sends no earlier passages and shows none, whatever the AI says", async () => {
+    const lib = await tempLibrary();
+    const item = await createItem(lib, { type: "markdown", title: "Claude", body, skills: [] });
+    fakeClaude([{ here: "h", general: "g", earlier: "made up" }]);
+    const r = await explainTerm(lib, item.meta.id, "RESTful API", body.indexOf("RESTful"));
+    expect(r).toMatchObject({ earlier: null, first: null });
+    const [args] = readFileSync(join(binDir, "args.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l) as string[]);
+    expect(args![1]).not.toContain('"earlier"');
+  });
+
+  test("lastRead takes about the last N words he read, from a paragraph's start, and nothing after his place", () => {
+    const book = ["First paragraph one two three.", "Second paragraph four five six.", "Third seven eight. AFTER"].join("\n\n");
+    const to = book.indexOf(" AFTER");
+    expect(lastRead(book, to, 4)).toBe("Third seven eight.");
+    expect(lastRead(book, to, 8)).toBe("Second paragraph four five six.\n\nThird seven eight.");
+    expect(lastRead(book, to, 1000)).toBe(book.slice(0, to));
+    expect(lastRead(book, 0)).toBe("");
+  });
+
+  test("recap sends the last pages he read, writes nothing, and stamps the AI; with nothing read it refuses", async () => {
+    const lib = await tempLibrary();
+    const book = "# A\n\nHolmes meets Watson.\n\nThey take rooms on Baker Street.\n\nA murder in Brixton.";
+    const item = await createItem(lib, { type: "markdown", title: "A", body: book, skills: [] });
+    fakeClaude([{ recap: "Holmes and Watson share rooms." }]);
+    const r = await recapAt(lib, item.meta.id, book.indexOf("A murder"));
+    expect(r).toMatchObject({ recap: "Holmes and Watson share rooms.", ai: { vendor: "claude", prompt_version: "recap@1" } });
+    const [args] = readFileSync(join(binDir, "args.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l) as string[]);
+    expect(args![1]).toContain("Baker Street");
+    expect(args![1]).not.toContain("Brixton");
+    expect(readAnnotations(findItem(lib, item.meta.id))).toEqual([]);
+    // His place is the end of the last block in view, often half read: the recap stops before that block.
+    fakeClaude([{ recap: "r" }]);
+    await recapAt(lib, item.meta.id, book.length);
+    const second = readFileSync(join(binDir, "args.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l) as string[])[1]!;
+    expect(second[1]).toContain("Baker Street");
+    expect(second[1]).not.toContain("Brixton");
+    await expect(recapAt(lib, item.meta.id, 0)).rejects.toThrow(/nothing read yet/);
   });
 
   test("research on a question sends the paragraph it was asked in and keeps each source's minutes, null when it can't tell", async () => {
