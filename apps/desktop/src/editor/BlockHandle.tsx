@@ -173,7 +173,7 @@ function place(v: EditorView, host: HTMLElement, b: Block) {
   const c = first >= 0 ? v.coordsAtPos(first) : { top: r.top, bottom: r.top + 24 };
   return {
     from: b.from,
-    handle: { x: edge.getBoundingClientRect().left - h.left - 22, y: (c.top + c.bottom) / 2 - h.top - 12 },
+    handle: { x: edge.getBoundingClientRect().left - h.left - 28, y: (c.top + c.bottom) / 2 - h.top - 12 },
   };
 }
 

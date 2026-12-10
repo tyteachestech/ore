@@ -723,8 +723,18 @@ journey("note block selection: Esc selects a block, ⇧↓ takes in the list, th
   await page.waitForTimeout(100); // the editor takes the click's caret a moment after the browser shows it
   await page.keyboard.press("Escape");
   await until("Esc selects the line's block", async () => (await picked()) === 1);
+  // The ⋮⋮ sits clear of the selection's tint, not half on it (Tyler's screenshot, 2026-12-09: on a numbered item).
+  const clear = async (text: string) => {
+    const b = (await page.locator(".note-editor :is(p, li)", { hasText: text }).first().boundingBox())!;
+    await page.mouse.move(b.x + 30, b.y + 8);
+    const g = (await page.locator(".block-grip").boundingBox())!;
+    const tint = await page.locator(".note-editor .block-sel").evaluateAll((els) => Math.min(...els.map((e) => e.getBoundingClientRect().left + parseFloat(getComputedStyle(e, "::after").left))));
+    if (g.x + g.width > tint) throw new Error(`the ⋮⋮ beside “${text}” reaches ${g.x + g.width - tint}px onto the selection's tint`);
+  };
+  await clear("learning event");
   await page.keyboard.press("Shift+ArrowDown");
   await until("⇧↓ takes in the list after it", async () => (await picked()) === 2);
+  await clear(await page.locator(".note-editor .block-sel li").first().innerText());
   // Its handle drags both, above the heading.
   const p = (await page.locator(".note-editor p", { hasText: "learning event" }).boundingBox())!;
   await page.mouse.move(p.x + 30, p.y + 8);
