@@ -4564,3 +4564,7 @@ div.exercises-none { display: flex; align-items: center; gap: 12px; flex-wrap: w
 .phone .phone-settings-result + .phone-settings-result { border-top: 1px solid var(--border); /* edge: divider */ }
 .phone .phone-settings-result small { font-size: 13px; color: var(--faint); }
 .phone .phone-settings-result:active { background: var(--bg-active); }
+
+/* Note history stays selectable while the surrounding settings behave like controls. */
+textarea.field.note-version { display: block; width: 100%; min-height: 160px; margin: 8px 0; padding: 12px; white-space: pre-wrap; user-select: text; resize: vertical; }
+.phone textarea.field.note-version { font-size: 16px; }

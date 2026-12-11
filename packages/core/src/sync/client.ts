@@ -56,7 +56,38 @@ export interface State {
   /** The server log this state is of (`changes`' `log`). */
   log?: string;
   seq: number;
+  /** Previous synced notes seen here. Only references, never a second copy of the text. */
+  notes?: NoteVersion[];
+  lastComplete?: number;
   files: Record<string, { path: string; version: number; blob: string | null; hash: string | null }>;
+}
+
+export interface NoteVersion {
+  id: string;
+  path: string;
+  blob: string;
+  at: number;
+  conflict: boolean;
+}
+
+const notePath = (path: string) => /^(?:items|skills)\/.+\/notes\.md$/.test(path);
+function remember(state: State, id: string, prior: State["files"][string] | undefined, conflict = false) {
+  if (!prior?.blob || !notePath(prior.path)) return;
+  const v = { id, path: prior.path, blob: prior.blob, at: Date.now(), conflict };
+  const notes = state.notes ?? [];
+  if (notes.some((n) => n.blob === v.blob)) return;
+  // Bound the device index without letting frequent ordinary edits bury a conflict.
+  const all = [v, ...notes];
+  state.notes = [...all.filter((n) => n.conflict).slice(0, 20), ...all.filter((n) => !n.conflict).slice(0, 60)];
+}
+
+/** Read only: preview or copy, never replace an open editor's newer work. */
+export async function recoverNote(d: Pick<Device, "state" | "keys" | "remote">, blob: string): Promise<string> {
+  const v = d.state.notes?.find((n) => n.blob === blob);
+  if (!v || !notePath(v.path)) throw new Error("This note version is no longer available.");
+  const file = await open(d.keys, v.id, await d.remote.blob(v.blob));
+  if (file.path !== v.path) throw new Error("This version belongs to a different note.");
+  return new TextDecoder().decode(file.bytes);
 }
 
 /** The biggest sealed file Ore Sync takes: Cloudflare refuses a request body over 100 MB before Ore sees it. */
@@ -119,6 +150,7 @@ export async function sync(device: Device): Promise<Result> {
     if (!again) break;
   }
   if (!result.pending) delete result.pending;
+  if (!result.pending && !result.refused) device.state.lastComplete = Date.now();
   return result;
 }
 
@@ -130,6 +162,8 @@ async function pull(d: Device, result: Result) {
   if ((log && log !== d.state.log && (d.state.log || d.state.seq > 0)) || seq < d.state.seq) {
     d.state.seq = 0;
     d.state.files = {};
+    delete d.state.notes;
+    delete d.state.lastComplete;
     d.state.log = log;
     return pull(d, result);
   }
@@ -179,8 +213,12 @@ async function take(d: Device, entry: Entry, result: Result): Promise<boolean> {
     const base = was?.blob ? await d.remote.blob(was.blob).then((b) => open(d.keys, entry.id, b).then((f) => f.bytes), () => null) : null;
     const merged = merge(path, base, local, bytes);
     if (!(await put(d, path, merged.bytes, local, result))) return false;
-    if (merged.conflict) result.conflicts.push(path);
+    if (merged.conflict) {
+      result.conflicts.push(path);
+      remember(d.state, entry.id, { path, blob: entry.blob, hash: sent, version: entry.version }, true);
+    }
   } else if (localHash !== theirHash && !(await put(d, path, bytes, local, result))) return false;
+  remember(d.state, entry.id, was);
   keep(path);
   return true;
 }
@@ -234,8 +272,10 @@ async function push(d: Device, result: Result): Promise<boolean> {
       continue;
     }
     const res = await d.remote.put(id, was?.version ?? 0, sealed, sealed?.byteLength ?? 0);
-    if (res.ok) d.state.files[id] = { path: path ?? was!.path, version: res.entry.version, blob: res.entry.blob, hash };
-    else if ("current" in res) {
+    if (res.ok) {
+      remember(d.state, id, was);
+      d.state.files[id] = { path: path ?? was!.path, version: res.entry.version, blob: res.entry.blob, hash };
+    } else if ("current" in res) {
       await take(d, res.current, result);
       again = true;
     } else result.refused = res.refused;

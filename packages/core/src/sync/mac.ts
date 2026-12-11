@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { writeAtomic } from "../fsutil.ts";
 import { libraryRoot, type Library } from "../library.ts";
 import { resolve } from "node:path";
-import { emptyState, sync, type Result, type State } from "./client.ts";
+import { emptyState, recoverNote, sync, type Result, type State } from "./client.ts";
 import { fromRecoveryCode, keysFrom, newLibraryKey, recoveryCode } from "./crypto.ts";
 import { folderFiles } from "./folder.ts";
 import { httpRemote } from "./http.ts";
@@ -84,8 +84,15 @@ export function turnOff() {
   rmSync(join(home(), KEY), { force: true });
 }
 
+/** A history read must never save an old copy over an in-flight sync. */
+export async function noteHistory(lib: Library, blob?: string) {
+  const { code, session, state } = context(lib);
+  if (!blob) return { notes: state.notes ?? [], lastComplete: state.lastComplete };
+  return recoverNote({ keys: await keysFrom(fromRecoveryCode(code)), remote: httpRemote(server(), session), state }, blob);
+}
+
 /** One sync of the library with Ore Sync. Throws when it's off or he isn't signed in, in words to show. */
-export async function syncNow(lib: Library, go: typeof fetch = fetch): Promise<Result> {
+function context(lib: Library) {
   const code = read(KEY);
   if (!code) throw new Error("Ore Sync is off on this Mac.");
   if (!mine(lib.root)) throw new Error(`Ore Sync is on only for the library at ${bound()}, not ${resolve(lib.root)}.`);
@@ -94,6 +101,11 @@ export async function syncNow(lib: Library, go: typeof fetch = fetch): Promise<R
   // The state is of one library: another library (ORE_LIBRARY, a move) starts with none.
   const saved = existsSync(join(home(), STATE)) ? (JSON.parse(readFileSync(join(home(), STATE), "utf8")) as { library: string; state: State }) : null;
   const state = saved?.library === lib.root ? saved.state : emptyState();
+  return { code, session, state };
+}
+
+export async function syncNow(lib: Library, go: typeof fetch = fetch): Promise<Result> {
+  const { code, session, state } = context(lib);
   const save = () => writeAtomic(join(home(), STATE), JSON.stringify({ library: lib.root, state }));
   try {
     return await sync({ keys: await keysFrom(fromRecoveryCode(code)), remote: httpRemote(server(), session, go), files: folderFiles(lib), state });

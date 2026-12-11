@@ -1,3 +1,5 @@
+import { syncProblem, SYNC_UPDATED } from "./sync-said";
+import type { NoteVersion } from "../../../packages/core/src/sync/client";
 import { popUpShift } from "./pop-up";
 import { BookOpen, CaretUpDown, GearSix, Tick, Keyboard, MagnifyingGlass, Minus, Plus, Sparkle, Target, X } from "./icons";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
@@ -877,9 +879,102 @@ function SyncRows() {
           <button className="settings-btn" onClick={() => void macOn()}>Turn on</button>
         </Row>
       )}
+      {on && <SyncActivity />}
       {error && <p className="err cloud-error" role="alert">{error}</p>}
     </>
   );
+}
+
+type NoteIndex = { lastComplete?: number; notes: NoteVersion[] };
+
+async function historyOfNotes(blob?: string) {
+  if (PHONE) return (await import("./phone/sync")).noteHistory(blob);
+  return ore<NoteIndex | string>("sync", "history", ...(blob ? [blob] : []));
+}
+
+/** Like Notes, show the earlier writing on its own. A copy leaves the current note intact. */
+function SyncActivity() {
+  const [index, setIndex] = useState<NoteIndex>();
+  const [problem, setProblem] = useState(syncProblem);
+  const [checking, setChecking] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const [preview, setPreview] = useState<{ blob: string; text?: string; error?: string; copied?: boolean }>();
+  const request = useRef(0);
+  useEffect(() => {
+    let reads = 0;
+    const refresh = () => {
+      const n = ++reads;
+      setChecking(false);
+      setProblem(syncProblem());
+      void historyOfNotes().then((v) => {
+        if (n === reads && v && typeof v !== "string") setIndex(v);
+      }, () => n === reads && setProblem("Couldn’t read sync history. Check your connection and try again."));
+    };
+    refresh();
+    window.addEventListener(SYNC_UPDATED, refresh);
+    return () => {
+      reads++;
+      window.removeEventListener(SYNC_UPDATED, refresh);
+    };
+  }, []);
+  useEffect(() => {
+    if (!checking) return;
+    const timeout = setTimeout(() => {
+      setChecking(false);
+      setProblem("Still waiting for a sync result. You can check again.");
+    }, 30000);
+    return () => clearTimeout(timeout);
+  }, [checking]);
+  const select = async (blob?: string) => {
+    const n = ++request.current;
+    setPreview(blob ? { blob } : undefined);
+    if (!blob) return;
+    try {
+      const text = await historyOfNotes(blob);
+      if (typeof text !== "string") throw new Error();
+      if (n === request.current) setPreview({ blob, text });
+    } catch {
+      if (n === request.current) setPreview({ blob, error: "Couldn’t open this version. It may have expired, or you may be offline." });
+    }
+  };
+  const copy = async () => {
+    if (!preview?.text) return;
+    const n = request.current;
+    try {
+      await navigator.clipboard.writeText(preview.text);
+      if (n === request.current) setPreview({ ...preview, copied: true, error: undefined });
+    } catch {
+      if (n === request.current) setPreview({ ...preview, error: "Select the text above to copy it manually." });
+    }
+  };
+  const last = index?.lastComplete;
+  const status = last ? "Last completed sync " + new Date(last).toLocaleString() + "." : "No completed sync recorded yet.";
+  return <>
+    <Row title="Sync status" text={checking ? "Checking…" : problem || status}>
+      <button className="settings-btn" disabled={checking} onClick={() => { setChecking(true); window.dispatchEvent(new Event("ore:sync-request")); }}>Sync now</button>
+    </Row>
+    {!!index?.notes.length && <>
+      <Row title="Note history" text="Recent versions seen on this device. Copy text back into a note before the version expires.">
+        <button className="settings-btn" aria-expanded={expanded} onClick={() => { setExpanded(!expanded); void select(); }}>{expanded ? "Hide" : "Show"}</button>
+      </Row>
+      {expanded && index.notes.map((v) => {
+        const open = preview?.blob === v.blob;
+        const name = v.path.split("/").at(-2)?.replace(/-[0-9A-Z]{26}$/i, "").replaceAll("-", " ") || "Note";
+        return <div key={v.blob}>
+          <Row title={name} text={(v.conflict ? "Edited on both devices · " : "") + new Date(v.at).toLocaleString()}>
+            <button className="settings-btn" aria-expanded={open} onClick={() => void select(open ? undefined : v.blob)}>{open ? "Close" : "Preview"}</button>
+          </Row>
+          {open && <>
+            {preview.text !== undefined ? <>
+              <textarea className="field note-version" aria-label="Earlier note" readOnly value={preview.text} />
+              <button className="settings-btn" disabled={!preview.text} onClick={() => void copy()}>{preview.copied ? "Copied" : "Copy text"}</button>
+            </> : !preview.error && <p role="status">Opening version…</p>}
+            {preview.error && <p className="err cloud-error" role="alert">{preview.error}</p>}
+          </>}
+        </div>;
+      })}
+    </>}
+  </>;
 }
 
 /** Words typed in When you review and not yet sent, with the saved cue they were typed over: the app closed or the

@@ -239,6 +239,7 @@ export const pull = () =>
  *  did here reaches the Mac. While it shows, PhoneApp's look every 30 s (`pull`) syncs too. */
 function keepSyncing() {
   const run = () => void syncNow(ROOT, exclusive).then((r) => r?.changed && dispatchEvent(new Event(FOLDER_CHANGED)));
+  addEventListener("ore:sync-request", run);
   addEventListener("visibilitychange", () => document.hidden && run());
   setTimeout(run, 0);
 }

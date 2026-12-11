@@ -4,15 +4,26 @@ import type { Result } from "../../../packages/core/src/sync/client";
 
 export type SyncSay = (text: string, kind: "info" | "error") => void;
 
+// Last run in this app, including waits and failures after a previous successful sync.
+let problem = "";
+export const syncProblem = () => problem;
+export const SYNC_UPDATED = "ore:sync-updated";
+
 export function syncTeller(device: string, say: SyncSay) {
   const told = new Set<string>();
-  return (r: Pick<Result, "changed" | "conflicts" | "refused"> | Error) => {
+  return (r: Pick<Result, "changed" | "conflicts" | "refused" | "pending"> | Error) => {
+    problem = r instanceof Error ? r.message : r.refused || (r.pending ? "Some changes are waiting. Ore will retry automatically." : "");
+    if (typeof window !== "undefined") window.dispatchEvent(new Event(SYNC_UPDATED));
     if (r instanceof Error) {
       if (!told.has("failed")) (told.add("failed"), say(`Ore Sync couldn’t sync: ${r.message}`, "error"));
       return;
     }
     told.delete("failed");
-    for (const p of r.conflicts) say(`Changed on both devices: kept ${device}’s, the other is a version. ${p.split("/").pop()}`, "info");
+    for (const p of r.conflicts) say(/^(?:items|skills)\/.+\/notes\.md$/.test(p)
+      ? "Both devices edited this note. See Note history in Settings › Ore Cloud."
+      : `Changed on both devices: kept ${device}’s, the other is a version. ${p.split("/").pop()}`, "info");
+    if (!r.pending) told.delete("pending");
+    else if (!r.refused && !told.has("pending")) (told.add("pending"), say(problem, "info"));
     if (!r.refused) told.delete("refused");
     else if (!told.has("refused")) (told.add("refused"), say(r.refused, "error"));
   };

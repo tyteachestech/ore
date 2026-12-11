@@ -3,7 +3,7 @@
 // on screen, and as it leaves (iOS gives a few seconds). The library key is the Mac's recovery code, kept in the
 // Keychain; the session stays in the shell (`sync_call`), never in the page.
 import { invoke } from "@tauri-apps/api/core";
-import { emptyState, sync, type Result, type State } from "../../../../packages/core/src/sync/client";
+import { emptyState, recoverNote, sync, type Result, type State } from "../../../../packages/core/src/sync/client";
 import { fromRecoveryCode, keysFrom, recoveryCode } from "../../../../packages/core/src/sync/crypto";
 import { httpRemote } from "../../../../packages/core/src/sync/http";
 import { syncTeller } from "../sync-said";
@@ -38,6 +38,14 @@ const viaShell = (async (url: string | URL | Request, init?: RequestInit) => {
   const out = new Uint8Array(await withTimeout(call, CALL_LIMIT, "Ore Cloud didn’t answer. Ore tries again in a moment."));
   return new Response(out.slice(2), { status: (out[0]! << 8) | out[1]!, headers: { "content-type": "application/json" } });
 }) as typeof fetch;
+
+export async function noteHistory(blob?: string) {
+  const code = await syncKey();
+  if (!code) throw new Error("Ore Sync is off.");
+  const state: State = JSON.parse(localStorage.getItem(STATE) ?? "null") ?? emptyState();
+  if (!blob) return { notes: state.notes ?? [], lastComplete: state.lastComplete };
+  return recoverNote({ state, keys: await keysFrom(fromRecoveryCode(code)), remote: httpRemote("https://sync", "", viaShell) }, blob);
+}
 
 /** Longer than the shell's own limit on one call (lib.rs `sync_call`, 140 s), so the shell's words win when it has some. */
 const CALL_LIMIT = 150_000;
@@ -82,14 +90,18 @@ const flight = singleFlight(async (): Promise<Result | null> => {
       if (done % SAVE_EVERY === 0) await save();
     };
     try {
-      const r = await sync({ keys, remote: httpRemote("https://sync", "", viaShell), files: syncFiles(prefix, turn), state, progress });
-      tell(r);
+      let r: Result;
+      try {
+        r = await sync({ keys, remote: httpRemote("https://sync", "", viaShell), files: syncFiles(prefix, turn), state, progress });
+      } finally {
+        await save();
+      }
+      if (me === latest) tell(r);
       return r;
     } catch (e) {
-      tell(e instanceof Error ? e : new Error(String(e)));
+      if (me === latest) tell(e instanceof Error ? e : new Error(String(e)));
       return null;
     } finally {
-      await save();
       if (shown) dispatchEvent(new Event("ore:sync-done"));
     }
   }

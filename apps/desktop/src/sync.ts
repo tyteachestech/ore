@@ -65,7 +65,8 @@ export function keepInSync(changed: () => void, say: SyncSay): () => void {
   const first = setTimeout(() => run(), 3000);
   const timer = setInterval(() => run(), EVERY);
   const heard = listen("ore-sync-watch", () => void run(true)).catch(() => () => {});
-  const now = () => void run();
+  const now = () => void run(true);
+  addEventListener("ore:sync-request", now);
   addEventListener("blur", now);
   addEventListener("focus", now);
   return () => {
@@ -74,6 +75,7 @@ export function keepInSync(changed: () => void, say: SyncSay): () => void {
     clearInterval(timer);
     void heard.then((off) => off());
     unwatch();
+    removeEventListener("ore:sync-request", now);
     removeEventListener("blur", now);
     removeEventListener("focus", now);
   };
