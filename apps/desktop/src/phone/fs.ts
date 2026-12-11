@@ -571,6 +571,8 @@ export const writeSync = (_fd: number, s: string) => s.length;
 export const closeSync = (fd: number) => void open.delete(fd);
 export const symlinkSync = () => {};
 export const cpSync = () => {};
+/** The Mac's folder watch for Ore Sync (core sync/watch.ts) has no place here: the phone's own writes go through this layer. */
+export const watch = () => ({ close() {} });
 export function utimesSync(p: string, _atime: Date | number, mtime: Date | number) {
   const e = files.get(p);
   if (!e) throw err("ENOENT", p);

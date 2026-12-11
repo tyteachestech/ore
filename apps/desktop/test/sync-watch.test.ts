@@ -1,0 +1,50 @@
+import { expect, test } from "bun:test";
+
+// The Mac's sync loop with the folder watch (src/sync.ts): with Ore Sync on, the watch starts once; a change the watch
+// hears while a sync runs gets one more sync after it, never a second at once; turned off, the watch is stopped.
+// Run in its own process, so the mocks never reach another test.
+test("a change heard mid-sync syncs again after; the watch starts once and stops when sync goes off", async () => {
+  const script = `
+    import { mock } from "bun:test";
+    const calls = [];
+    let on = true;
+    let release;
+    let heard;
+    mock.module("@tauri-apps/api/event", () => ({ listen: async (name, f) => { if (name === "ore-sync-watch") heard = f; return () => {}; } }));
+    mock.module("./src/ore.ts", () => ({
+      ore: async (...a) => {
+        if (a[1] === "status") return { on, signedIn: true };
+        calls.push("sync");
+        await new Promise((r) => (release = r));
+        return { changed: 0, conflicts: [] };
+      },
+      oreJob: (job, _in, ...a) => (calls.push(job + ":" + a.join(" ")), new Promise(() => {})),
+      cancelOre: async (job) => calls.push("cancel:" + job),
+    }));
+    const { keepInSync } = await import("./src/sync.ts");
+    const tick = () => new Promise((r) => setTimeout(r, 5));
+    const stop = keepInSync(() => {}, () => {});
+    dispatchEvent(new Event("focus"));
+    await tick();
+    heard(); heard();
+    await tick();
+    const during = [...calls];
+    release(); await tick();
+    const after = [...calls];
+    release(); await tick();
+    on = false;
+    dispatchEvent(new Event("focus"));
+    await tick();
+    stop();
+    console.log(JSON.stringify({ during, after, end: calls }));
+    process.exit(0);
+  `;
+  const p = Bun.spawn([process.execPath, "-e", script], { cwd: `${import.meta.dir}/..`, stdout: "pipe", stderr: "pipe" });
+  const [out, err, code] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text(), p.exited]);
+  expect(err).toBe("");
+  expect(code).toBe(0);
+  const r = JSON.parse(out);
+  expect(r.during).toEqual(["sync-watch:sync watch", "sync"]);
+  expect(r.after).toEqual(["sync-watch:sync watch", "sync", "sync"]);
+  expect(r.end).toEqual(["sync-watch:sync watch", "sync", "sync", "cancel:sync-watch"]);
+});
