@@ -23,10 +23,50 @@ export async function joinSync(code: string) {
   localStorage.removeItem(STATE);
 }
 
-/** Off: this iPhone forgets the key and goes back to the iCloud Drive folder, which the Mac kept up to date. */
+/** Off: this iPhone forgets the key and goes back to the iCloud Drive folder, which the Mac kept up to date. It
+ *  stops being woken for the library's changes too. */
 export async function leaveSync() {
+  await forgetPush();
   await invoke<boolean>("sync_set_key", { code: "" });
   localStorage.removeItem(STATE);
+}
+
+/** Takes this iPhone off Ore Sync's silent push. Kept to try again at the next launch with Ore Sync off (core.ts)
+ *  when the server can't be reached: a phone left on would be woken for a library it no longer syncs. */
+export async function forgetPush() {
+  const pushed = pushDevice();
+  if (!pushed) return;
+  const res = await viaShell(`https://sync/sync/devices/${pushed.device}`, { method: "DELETE" }).catch(() => null);
+  if (res?.ok) localStorage.removeItem(PUSH);
+}
+
+/** This iPhone as Ore Sync knows it for the silent push: its push token and the id the server gave it. */
+const PUSH = "ore.sync-push";
+const pushDevice = (): { token: string; device: string } | null => {
+  try {
+    return JSON.parse(localStorage.getItem(PUSH) ?? "null") as { token: string; device: string } | null;
+  } catch {
+    return null;
+  }
+};
+
+/** Tells Ore Sync this iPhone's push token, so a change made on the Mac wakes it to pull while it is closed
+ *  (worker.ts, push.ts). iOS gives the token a moment after the app asks (Push.swift): looked for a few times. */
+export async function registerPush(tries = 10, every = 1000): Promise<string | null> {
+  for (let i = 0; i < tries; i++) {
+    const token = await invoke<string | null>("push_token").catch(() => null);
+    if (token) {
+      // Told at every launch, not only when the token changes: the server may have let this device go (a wipe,
+      // five newer ones, another account), and gives a known token back its own id.
+      const res = await viaShell("https://sync/sync/devices", { method: "POST", body: new TextEncoder().encode(JSON.stringify({ token })) }).catch(() => null);
+      const device = res?.ok ? ((await res.json()) as { device?: string }).device : undefined;
+      if (!device) return null;
+      localStorage.setItem(PUSH, JSON.stringify({ token, device }));
+      return device;
+    }
+    await new Promise((r) => setTimeout(r, every));
+  }
+  return null;
 }
 
 /** The shell's call to Ore Sync as `fetch`, for core's client: status in two bytes, then the body. */
@@ -82,7 +122,7 @@ const flight = singleFlight(async (): Promise<Result | null> => {
       if (done % SAVE_EVERY === 0) await save();
     };
     try {
-      const r = await sync({ keys, remote: httpRemote("https://sync", "", viaShell), files: syncFiles(prefix, turn), state, progress });
+      const r = await sync({ keys, remote: httpRemote("https://sync", "", viaShell, pushDevice()?.device), files: syncFiles(prefix, turn), state, progress });
       tell(r);
       return r;
     } catch (e) {

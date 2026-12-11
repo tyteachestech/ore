@@ -9,6 +9,10 @@
   <array>
     <string>Default</string>
   </array>
+  <!-- Ore Sync's silent push (Push.swift): "development" for the builds Xcode signs for this iPhone; an App Store
+       or TestFlight export writes "production" itself. Ore Cloud tries a token on both of Apple's hosts. -->
+  <key>aps-environment</key>
+  <string>development</string>
   <key>com.apple.developer.icloud-container-identifiers</key>
   <array>
     <string>iCloud.com.tylerpoelking.ore</string>

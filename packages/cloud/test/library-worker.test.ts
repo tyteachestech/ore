@@ -98,4 +98,21 @@ describe.skipIf(!node)("Ore Sync's Library in Cloudflare's runtime", () => {
     // Asked for as a plain request, it says how to ask.
     expect((await fetch(`${base}/sync/live`, { headers: { "x-library": "live" } })).status).toBe(426);
   });
+
+  test("an iPhone's push token is kept as a device, the same token as the same one, and it can leave", async () => {
+    const at = (path: string, init: RequestInit = {}) => fetch(`${base}${path}`, { ...init, headers: { ...init.headers, "x-library": "push" } });
+    const token = "ab".repeat(32);
+    const one = (await (await at("/sync/devices", { method: "POST", body: JSON.stringify({ token }) })).json()) as { device: string };
+    const two = (await (await at("/sync/devices", { method: "POST", body: JSON.stringify({ token: token.toUpperCase() }) })).json()) as { device: string };
+    expect(one.device).toMatch(/^[\w-]{16}$/);
+    expect(two.device).toBe(one.device);
+    expect((await at("/sync/devices", { method: "POST", body: JSON.stringify({ token: "not hex" }) })).status).toBe(400);
+    // Its writes name it, and go through as any write does (no push key here: nobody is woken).
+    const keys = await keysFrom(newLibraryKey());
+    const files: Files = { list: async () => ["a.md"], read: async () => enc.encode("a"), write: async () => {}, remove: async () => {} };
+    const d: Device = { keys, remote: httpRemote(base, "test", as("push"), one.device), files, state: emptyState() };
+    await sync(d);
+    expect(d.state.seq).toBe(1);
+    expect((await (await at(`/sync/devices/${one.device}`, { method: "DELETE" })).json()) as unknown).toEqual({ removed: true });
+  });
 });
