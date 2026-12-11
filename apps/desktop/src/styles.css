@@ -760,7 +760,7 @@ img.doc-thumb { cursor: zoom-in; }
 @keyframes preq-check { from { transform: scale(0.6); opacity: 0; } }
 @keyframes preq-said { from { transform: translateY(-3px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .preq-row.just .preq-icon, .preq-row.just .preq-said { animation: none; } }
-/* The answer line is a line, not a box (Matter, iA Writer): the row's rule below it is its edge; focus draws it in the accent. */
+/* The answer line is a line, not a box (Matter, iA Writer): the row's rule below it is its edge. */
 .preq .preq-input { display: block; min-height: 30px; max-height: 240px; margin: 0 0 8px 28px; font-size: 15px; line-height: 1.45; background: none; border-radius: 0; }
 /* The question marks hang in the margin, in the column the highlight marks use, so the questions' text lines up
    with the article's (Matter's hanging marks); the answer field is a hairline frame on the same edge. */
@@ -1638,8 +1638,6 @@ body.resizing iframe { pointer-events: none; }
    the subtitle's baseline. `normal` line-height left 7px of air above the title and pushed the subtitle low. */
 .skill-hero h1 { font-size: 28px; line-height: 34px; font-weight: 700; margin: 0; letter-spacing: -0.01em; overflow-wrap: anywhere; }
 .skill-badge { flex: none; width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; font-size: 28px; background: var(--bg-raised); }
-/* 2px down: the cap-to-baseline ink sits 1px below the middle of the text's line boxes. Apple Color Emoji
-   draws ~0.07em above the middle of its line box (measured in WKWebView), so it is nudged down to centre. */
 /* No per-place nudge: an emoji tile centres the glyph's box like the sidebar does. Measured on his Retina screen
    (2026-10-29) each emoji's ink sits up to ~1px off that centre in its own direction (🎯 low, 💰 high), so a nudge
    only trades one for another. */
@@ -2262,7 +2260,6 @@ button.home-plan:hover { color: var(--text); }
 .home-gear:hover, .home-gear:focus-visible, .home-gear[aria-expanded="true"] { background: var(--bg-hover); color: var(--text); outline: none; }
 .home-week { display: flex; }
 .home-day { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 18px; color: var(--faint); font-size: 11px; font-weight: 600; }
-/* Reviewed, under the goal: half the dot, so showing up shows (D362). */
 .home-day.today { color: var(--text); }
 .home-day.today i { outline-offset: 2px; }
 .home-day.later i { opacity: 0.5; }
@@ -2302,10 +2299,9 @@ button.home-plan:hover { color: var(--text); }
 .home-short:active { transform: translateY(1px); }
 .home-short:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .home-h { margin: 26px 0 10px; color: var(--faint); font-size: 12px; font-weight: 500; }
-.home-skills { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
 .home-skill { display: flex; gap: 10px; background: var(--bg-card); text-align: left; color: var(--text); min-width: 0; box-shadow: var(--lift); }
 .home-skill:hover { background: var(--bg-hover); }
-/* The name is the tile's control; its focus ring is drawn on the whole tile, as before. */
+/* The name is the tile's control; its focus ring is drawn on the whole tile (retro.css). */
 .home-open { text-align: left; }
 .home-open:focus-visible { outline: none; }
 .home-skill-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
