@@ -45,7 +45,7 @@ test("dots centre a sprite by its ink, in whole cells", () => {
   }
 });
 
-// D-new-one-voice: the app's own controls draw MingCute's line icons, crisp at any size; dots stay for what means
+// D409: the app's own controls draw MingCute's line icons, crisp at any size; dots stay for what means
 // something (gems, the highlight types, a step's state, importance). Every line icon has its ink in line-icons.ts.
 test("the controls' icons are line icons, each with its drawing", async () => {
   const { LINE } = await import("../src/line-icons");

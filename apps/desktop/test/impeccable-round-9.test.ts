@@ -22,7 +22,7 @@ test("the pick bar's × is Clear the pick, with Esc on hover, as the Shortcuts s
 });
 
 test("the − beside a + is the same bare stroke as the +'s bar, not a disc (F221)", async () => {
-  // Both are MingCute line icons since D-new-one-voice: the − is the +'s bar alone, one stroke wide.
+  // Both are MingCute line icons since D409: the − is the +'s bar alone, one stroke wide.
   const { LINE } = await import("../src/line-icons");
   const src = readFileSync(new URL("../src/icons.tsx", import.meta.url), "utf8");
   for (const n of ["Minus", "Plus"]) expect(src).toContain(`export const ${n} = line("${n}")`);

@@ -17,6 +17,6 @@ const edge = (rows: string[]) => rows.map((r) => (r.includes("#") ? [r.indexOf("
 // The highlight popup's ? (PixelIcon.tsx) is a bare mark since D229, no longer cut from a coin.
 test("round icons in icons.tsx share Circle's outline", () => {
   const circle = edge(ui.get("Circle")!);
-  // The rest of the round ones are MingCute line icons since D-new-one-voice; the marks left as dots still match.
+  // The rest of the round ones are MingCute line icons since D409; the marks left as dots still match.
   for (const n of ["CircleHalf"]) expect([n, edge(ui.get(n)!)]).toEqual([n, circle]);
 });

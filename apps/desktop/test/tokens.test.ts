@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
-// D-new-tokens (Tyler 2026-12-11, the "tighten" half of option B): sizes, corners and shadows come from DESIGN.md's
+// D410 (Tyler 2026-12-11, the "tighten" half of option B): sizes, corners and shadows come from DESIGN.md's
 // steps, so screens built months apart still match. Before this the stylesheets held 31 corner sizes, raw shadows on
 // a dozen floating layers and text at 9, 10, 12.5 and 22px. A value off its steps is either moved onto one or named
 // here with why it must differ.

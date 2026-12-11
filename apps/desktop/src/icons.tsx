@@ -18,7 +18,7 @@ export { dots };
 /** The size a sprite draws at: a quarter over what is asked, in two steps (D171). */
 export const spriteSize = (size: number) => (size >= 24 ? 40 : 20);
 
-/** A line icon from MingCute (line-icons.ts) for the app's own controls (D-new-one-voice): crisp at any size, where a
+/** A line icon from MingCute (line-icons.ts) for the app's own controls (D409): crisp at any size, where a
  *  16-grid of dots blurred at 20px. It takes the sprite's box (20px for 16, 40 at 24 and up), so nothing around it
  *  moves, and its ink sits about 15px tall in a 20px box, a label's capitals and a half. */
 function line(name: string): Icon {

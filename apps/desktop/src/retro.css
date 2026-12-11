@@ -59,8 +59,8 @@
   --c-pink: #f86ec0;
   --font-read: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
   --font: "Geist", var(--font-read);
-  --mono: "OpenTUI Mono", "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace; /* numbers, code and keys only (D-new-one-voice) */
-  --label: var(--font); /* labels, section names and buttons speak in the interface's own face (D-new-one-voice) */
+  --mono: "OpenTUI Mono", "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace; /* numbers, code and keys only (D409) */
+  --label: var(--font); /* labels, section names and buttons speak in the interface's own face (D409) */
   --round: var(--font);
   --dot: "Geist Pixel Circle", var(--mono); /* hero numbers: today's minutes on Home, a skill's cut gems (D183) */
   --pixel: var(--mono); /* big numbers in the mono (round 3 kit); 8-bit stays for gems, icons, rings and bars */
@@ -116,7 +116,7 @@
 .card-title h2, .home-h, .home-cont .home-h { font-family: var(--label); font-size: 13px; font-weight: 600; color: var(--muted); }
 .side-label { font-family: var(--label); font-size: 12px; font-weight: 500; color: var(--faint); }
 /* A page's section names are bigger and brighter than the sidebar's group labels (D226). */
-/* A section's name is quieter than what it names (D-new-one-voice): 13px semibold in muted, as Things and Linear set theirs. */
+/* A section's name is quieter than what it names (D409): 13px semibold in muted, as Things and Linear set theirs. */
 .head-tab .head-tab-name > *, .home-h, .home-cont .home-h { font-family: var(--label); font-size: 13px; font-weight: 600; color: var(--muted); }
 .home-h, .home-cont .home-h { line-height: 30px; }
 
