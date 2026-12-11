@@ -36,7 +36,7 @@ test("news past what this device has asks for a sync; what it already has asks f
   const s = stand(5);
   let have = 5;
   const asked: number[] = [];
-  stop = listenLive(s.url, "the-session", () => have, () => asked.push(have), { first: 20 });
+  stop = listenLive(s.url, () => "the-session", () => ({ seq: have }), () => asked.push(have), { first: 20, settle: 10 });
   await wait(150);
   expect(s.auth).toEqual(["Bearer the-session"]);
   expect(asked).toEqual([]);
@@ -52,7 +52,7 @@ test("news past what this device has asks for a sync; what it already has asks f
 test("a line that drops comes back, and a change made meanwhile asks for a sync", async () => {
   const s = stand(1);
   const asked: string[] = [];
-  stop = listenLive(s.url, "x", () => 1, () => asked.push("sync"), { first: 20 });
+  stop = listenLive(s.url, () => "x", () => ({ seq: 1 }), () => asked.push("sync"), { first: 20, settle: 10 });
   await wait(150);
   expect(s.open.size).toBe(1);
   // The server restarts with a write this device missed.
@@ -66,10 +66,34 @@ test("a line that drops comes back, and a change made meanwhile asks for a sync"
 
 test("stopped, it closes the line and never comes back", async () => {
   const s = stand(1);
-  stop = listenLive(s.url, "x", () => 1, () => {}, { first: 20 });
+  stop = listenLive(s.url, () => "x", () => ({ seq: 1 }), () => {}, { first: 20, settle: 10 });
   await wait(150);
   stop();
   await wait(100);
   expect(s.open.size).toBe(0);
   expect(s.auth.length).toBe(1);
+});
+
+test("this device's own write, news of which comes before its sync has saved, asks for nothing once it has", async () => {
+  const s = stand(3);
+  let have = 3;
+  const asked: number[] = [];
+  stop = listenLive(s.url, () => "x", () => ({ seq: have }), () => asked.push(have), { first: 20, settle: 80 });
+  await wait(150);
+  s.tell(4);
+  await wait(20);
+  have = 4;
+  await wait(150);
+  expect(asked).toEqual([]);
+});
+
+test("a log that started again (another account, a wipe) is news even at a lower sequence", async () => {
+  const s = stand(0);
+  const asked: string[] = [];
+  stop = listenLive(s.url, () => "x", () => ({ seq: 500, log: "old" }), () => asked.push("sync"), { first: 20, settle: 10 });
+  await wait(150);
+  expect(asked).toEqual(["sync"]);
+  s.open.forEach((ws) => ws.send(JSON.stringify({ seq: 3, log: "new" })));
+  await wait(60);
+  expect(asked).toEqual(["sync", "sync"]);
 });
