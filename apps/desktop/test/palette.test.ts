@@ -85,6 +85,13 @@ test("a search snippet shows a link as its words, whole or cut by the snippet's 
   expect(words("[Test] 1 is [here](https://a.com/the-[test]-1.html).")).toBe("<p><mark>Test</mark> 1 is here.</p>");
   expect(words("a [test] in ![a chart](assets/1.png) and [the paper](https://a.com/lo")).toBe("<p>a <mark>test</mark> in a chart and the paper</p>");
   expect(words("old paper](https://a.com/b) on [testing]")).toBe("<p>old paper on <mark>testing</mark></p>");
+  expect(words("[the [test]](https://en.wikipedia.org/wiki/Test_(assessment)) shows")).toBe("<p>the <mark>test</mark> shows</p>");
+  expect(words('[paper](https://a.com "A title") on [tests]')).toBe("<p>paper on <mark>tests</mark></p>");
+  expect(words("…com/2015/01/the-[test]-1.html) and [tests]")).toBe("<p>… and <mark>tests</mark></p>");
+  expect(words("chart](assets/1.png) of [tests]")).toBe("<p>chart of <mark>tests</mark></p>");
+  // The search's brackets around a matched word are no link's, whatever follows it.
+  expect(words("[test](x) turns [testing](see below)")).toBe("<p><mark>test</mark>(x) turns <mark>testing</mark>(see below)</p>");
+  expect(words("\\# of [tests] passed")).toBe("<p># of <mark>tests</mark> passed</p>");
   // A mark the import escaped is the word's own.
   expect(words("a d\\*mn [test]")).toBe("<p>a d*mn <mark>test</mark></p>");
 });

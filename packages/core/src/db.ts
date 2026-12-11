@@ -240,8 +240,9 @@ export class LibraryIndex {
    *  one unless `limit` cuts them (a list's search, whose rows are sources: the first N matches across
    *  the library leave out sources a tab or filter would show, organize sweep 6); past the first SNIPPETS
    *  their snippet is empty. `within`: only these sources, in this order (the list's rows, as it shows
-   *  them), so the ones it shows first are the ones with a snippet. */
-  search(query: string, limit = 20, bySource = false, within?: string[]): SearchHit[] {
+   *  them), so the ones it shows first are the ones with a snippet. `without`: none of these sources, taken out
+   *  before `limit` cuts, so theirs never crowd out the rest (⌘K, which lists them by title already). */
+  search(query: string, limit = 20, bySource = false, within?: string[], without?: string[]): SearchHit[] {
     if (searchLater(this.db)) buildSearch(this.db, this.lib);
     // FTS5 drops "+" and "#" from words, so "c++" would find every word starting with c. A term that ends
     // in them ("c++", "c#", "f#") asks the index for the bare word and keeps only rows that spell it out.
@@ -260,7 +261,7 @@ export class LibraryIndex {
     // costs about a millisecond on a long source, so only the matches kept get one, and by source only the
     // best SNIPPETS: a list's search of a common word ("a", every source) took a second for 877 of them.
     const needBody = spelled.length > 0 || unspaced.length > 0;
-    const capped = !spelled.length && !bySource && !within;
+    const capped = !spelled.length && !bySource && !within && !without?.length;
     // A hit in the title counts five times one in the body (bm25 weights by column). Archived sources,
     // and everything in them, stay out.
     const rows = this.db
@@ -272,6 +273,7 @@ export class LibraryIndex {
     const order = within && new Map(within.map((id, i) => [id, i]));
     const kept = rows
       .filter((r) => !order || order.has(r.item!))
+      .filter((r) => !r.item || !without?.includes(r.item))
       .filter((r) => spelled.every((re) => re.test(r.title) || re.test(r.body!)))
       .filter((r) => !(bySource || within) || (r.item !== null && !seen.has(r.item) && !!seen.add(r.item)))
       .sort(order ? (a, b) => order.get(a.item!)! - order.get(b.item!)! : () => 0)

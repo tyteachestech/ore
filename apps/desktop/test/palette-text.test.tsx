@@ -28,7 +28,11 @@ test("⌘K lists a source that matches only in its text, however many matches th
   Object.assign(w, {
     __TAURI_INTERNALS__: {
       convertFileSrc: (p: string) => p,
-      invoke: async (_: string, { args }: { args: string[] }) => (args[0] === "search" ? found.slice(0, Number(args[args.indexOf("--limit") + 1])) : []),
+      invoke: async (_: string, { args }: { args: string[] }) => {
+        if (args[0] !== "search") return [];
+        const out = args.find((a) => a.startsWith("--without="))?.slice(10).split(",") ?? [];
+        return found.filter((h) => !out.includes(h.item!)).slice(0, Number(args[args.indexOf("--limit") + 1]));
+      },
     },
   });
   const at = document.createElement("div");

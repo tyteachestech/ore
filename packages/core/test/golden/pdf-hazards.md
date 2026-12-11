@@ -3,7 +3,7 @@ id: <id>
 type: pdf
 title: How Memory Works
 captured_at: <time>
-text_sha256: 523e70aade7b32379a5f11a9df1407c458e08a6970c80de8ae43e64fa61ea8af
+text_sha256: f32281d8fd336528c2871296ced624651a31b851ad5cdf2733b50c501fe63727
 status: inbox
 skills: []
 topics: []
@@ -34,4 +34,4 @@ A book starts a paragraph by indenting its first line instead of leaving a gap, 
 
 [1] H. Ebbinghaus. Memory: A Contribution to Experimental Psychology, translated by H. Ruger and C. Bussenius, 1913. [2] H. Roediger and J. Karpicke. Test-enhanced learning, 2006. [3] N. Kornell and R. Bjork. Learning concepts and categories: is spacing the enemy of induction? 2008.
 
-Its opposite is *The Art of Not Giving a D\*mn*, a d\*mned good book.
+It cost $5: its opposite is *The Art of Not Giving a D\*mn*, a d\*\*ned good book at $10.
