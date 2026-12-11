@@ -257,10 +257,10 @@ function receipt(lib: Library, now: Date, caughtUp: boolean, id: string | null):
   if (!shown) {
     for (const x of kept) {
       if (!x.answer?.trim()) continue;
-      const was = all.find((r) => r.card === x.card && r.session !== id && !!r.answer?.trim() && (r.rating === 1 || r.confidence === 1) && at - Date.parse(r.ts) >= THEN_NOW_BACK_DAYS * 864e5);
+      const was = all.find((r) => r.card === x.card && r.variant === x.variant && r.session !== id && !!r.answer?.trim() && (r.rating === 1 || r.confidence === 1) && at - Date.parse(r.ts) >= THEN_NOW_BACK_DAYS * 864e5);
       if (!was || (thenNow && was.ts >= thenNow.then_ts)) continue;
       try {
-        thenNow = { card: x.card, question: findCard(lib, x.card).question, then_ts: was.ts, then: was.answer!.trim(), now: x.answer.trim() };
+        thenNow = { card: x.card, question: (x.variant ? findVariant(lib, x.card, x.variant) : findCard(lib, x.card)).question, then_ts: was.ts, then: was.answer!.trim(), now: x.answer.trim() };
       } catch {
         // its file is gone since: nothing to show the answers against
       }

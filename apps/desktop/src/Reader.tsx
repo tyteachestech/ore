@@ -790,6 +790,7 @@ type Props = {
   onOpenLesson: (id: string) => void;
   /** Whether the open source has sound of its own (a video or a recording): the menu bar greys out Listen there. */
   onSound?: (sound: boolean) => void;
+  onListening?: (listening: boolean) => void;
   onPin: (item: Item) => void;
   /** The importance he set on the source, as the app's list has it now (after an undo, or a write that failed). */
   priority?: Priority;
@@ -1212,6 +1213,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   };
   // Listen (D85): the source read aloud a sentence at a time, the page following like a video's.
   const [listen, setListen] = useState<{ playing: boolean; rate: number } | null>(null);
+  const { onListening } = p;
+  const listening = !!listen;
+  useEffect(() => onListening?.(listening), [onListening, listening]);
   const speaker = useRef<Speaker | null>(null);
   const sentence = useRef<Range | null>(null);
   const currentRect = () => (words ? wordRect(Math.max(0, currentWord.current)) : (sentence.current ? rectOf(sentence.current) : null));

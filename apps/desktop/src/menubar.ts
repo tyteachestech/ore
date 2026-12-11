@@ -39,9 +39,6 @@ const LABEL: Partial<Record<KeyId, string>> = {
   original: "Open Original",
   filter: "Find…",
   palette: "Command Palette…",
-  sidebar: "Toggle Sidebar",
-  "side-panel": "Toggle Side Panel",
-  notes: "Toggle Note",
   collected: "Collected",
   questions: "Your Questions",
   home: "Home",
@@ -55,9 +52,7 @@ const LABEL: Partial<Record<KeyId, string>> = {
   "finish-source": "Finish Source",
   section: "Recall This Chapter…",
   "look-up": "Look Up Word",
-  listen: "Listen / Stop Listening",
   rename: "Rename Source…",
-  pin: "Pin or Unpin Source",
   archive: "Archive Source",
   review: "Start Review",
   "quick-quiz": "Quick Quiz",
@@ -82,9 +77,16 @@ function accel(id: KeyId, combo: Combo): string | null {
 }
 
 /** `sound`: the open source has sound of its own (a video or a recording), where Listen does nothing. */
-export type Where = { reader: boolean; review: boolean; sound?: boolean };
+export type Where = { reader: boolean; review: boolean; sound?: boolean; sidebar?: boolean; panel?: boolean; note?: boolean; pinned?: boolean; listening?: boolean };
 
 export function menuSpec(keymap: Record<KeyId, Combo>, where: Where) {
+  const actions: Partial<Record<KeyId, string>> = {
+    sidebar: where.sidebar ? "Hide Sidebar" : "Show Sidebar",
+    "side-panel": where.panel ? "Hide Side Panel" : "Show Side Panel",
+    notes: where.note ? "Hide Note" : "Show Note",
+    listen: where.listening ? "Stop Listening" : "Listen",
+    pin: where.pinned ? "Unpin Source" : "Pin Source",
+  };
   return MENUS.map((m) => ({
     title: m.title,
     role: m.role ?? null,
@@ -94,7 +96,7 @@ export function menuSpec(keymap: Record<KeyId, Combo>, where: Where) {
       const id = it as KeyId;
       const silent = "scope" in binding(id) && binding(id).scope === "silent";
       const enabled = (IN_REVIEW.has(id) ? where.review : m.when ? where[m.when] && !where.review : true) && !(silent && where.sound);
-      return { id: `ore:${id}`, label: LABEL[id] ?? binding(id).label, accel: accel(id, keymap[id]), enabled };
+      return { id: `ore:${id}`, label: actions[id] ?? LABEL[id] ?? binding(id).label, accel: accel(id, keymap[id]), enabled };
     }),
   }));
 }
@@ -185,7 +187,7 @@ export function useMenu(where: Where, quick = false) {
   const keys = useKeymap();
   const current = useRef({ keys, where });
   current.current = { keys, where };
-  useEffect(() => setMenu(keys, where), [keys, where.reader, where.review, where.sound]);
+  useEffect(() => setMenu(keys, where), [keys, where.reader, where.review, where.sound, where.sidebar, where.panel, where.note, where.listening, where.pinned]);
   useEffect(() => {
     if (!("__TAURI_INTERNALS__" in window)) return;
     const menu = listenMenu(() => current.current.keys, quick);

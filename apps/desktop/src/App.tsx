@@ -779,7 +779,7 @@ export function App() {
   // The Mac menu bar: rebuilt when a shortcut or the screen changes, so Source and Review items
   // are greyed out where they do nothing.
   const [sound, setSound] = useState(false);
-  useMenu({ reader: !!openId, review: !!reviewing, sound: !!openId && sound });
+  const [listening, setListening] = useState(false);
 
   /** A skill's page (D46): its stats, skill note, questions and sources. */
   const openSkill = useCallback((id: string | null) => {
@@ -1166,6 +1166,9 @@ export function App() {
    *  source, else the source's first skill, else All sources. */
   const openItem = openId ? (items ?? []).find((i) => i.id === openId) : undefined;
   openItemRef.current = openItem;
+  useMenu({ reader: !!openId, review: !!reviewing, sound: !!openId && sound, sidebar: !collapsed,
+    panel: !!openId && sideShown, note: !!openId && sideShown && sideTab === "note",
+    pinned: !!openItem?.pinned_at, listening: !!openId && listening });
   /** The skill whose page is the tutor's context (D191): none when it has no sources, which would leave it nothing to search. */
   const pageSkill = onSkillPage && (items ?? []).some((i) => i.skills.includes(skill!)) ? skill : null;
   pageSkillRef.current = pageSkill ? skills.find((s) => s.id === pageSkill) : undefined;
@@ -2427,6 +2430,7 @@ export function App() {
             lessons={openCourse ? lessonsOf(items ?? [], openCourse) : undefined}
             onOpenLesson={(id) => openSource(id)}
             onSound={setSound}
+            onListening={setListening}
             onPin={(item) => void pinSource(item)}
             priority={openItem?.priority}
             onImportance={(item, p) => void setSourceImportance(item, p)}

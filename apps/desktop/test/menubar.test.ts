@@ -130,3 +130,9 @@ describe("menu bar", () => {
     resetKeys();
   });
 });
+
+test("the Mac menu names the next action for the active reader (F757)", () => {
+  const labels = (on: boolean) => menuSpec(keymap, { reader: true, review: false, sidebar: on, panel: on, note: on, pinned: on, listening: on }).flatMap((m) => m.items.map((i) => i.label));
+  expect(labels(true)).toEqual(expect.arrayContaining(["Hide Sidebar", "Hide Side Panel", "Hide Note", "Unpin Source", "Stop Listening"]));
+  expect(labels(false)).toEqual(expect.arrayContaining(["Show Sidebar", "Show Side Panel", "Show Note", "Pin Source", "Listen"]));
+});
