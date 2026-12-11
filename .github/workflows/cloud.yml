@@ -20,11 +20,8 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          # Only the files checked out are fetched: history holds 1.4 GB of old review pictures (CLAUDE.md, "Review pictures stay out of git").
           filter: blob:none
-          sparse-checkout-cone-mode: false
-          sparse-checkout: |
-            /*
-            !/docs/reviews/**/*.png
       - run: docker build -f packages/cloud/deploy/Dockerfile -t ore-cloud .
       # The import server starts in the image, with no secrets, and answers the check Cloudflare makes.
       - run: |
