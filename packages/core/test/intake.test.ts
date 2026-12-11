@@ -880,6 +880,8 @@ describe("import coverage: files", () => {
     expect(b.match(/How Memory Works/g)).toEqual(["How Memory Works"]); // the heading, not the running head
     expect(b).toContain("practice at once.\n\nA book starts a paragraph by indenting"); // a first line indented starts one
     expect(b).toContain("Experimental Psychology, translated by"); // a reference's second line, indented, doesn't
+    // A * printed inside a word is the word's own, not the end of the italics around it (his Values Guide, 2026-12-11).
+    expect(b).toContain("*The Art of Not Giving a D\\*mn*, a d\\*mned good book.");
   });
 
   test("PDF: a contents page keeps one entry per line, and a running foot set larger than the text is dropped", async () => {

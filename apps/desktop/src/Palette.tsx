@@ -126,6 +126,9 @@ export function bySource<H extends Pick<Hit, "key" | "item" | "skill">>(hits: H[
 }
 
 const TITLES = 8;
+/** The Mac's matches "In the text", cut only once the sources listed by title are out: cut in the search, theirs
+ *  could fill all of it and the group came up empty. */
+const TEXT_ROWS = 20;
 
 /** The matches "In the text" lists: a source listed above for its title goes, as its row there opens it;
  *  one listed only for its author, skill or type keeps its match, with its snippet and where it lands. */
@@ -171,7 +174,7 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
     if (page || query.length < 2) return setHits([]);
     let live = true;
     const t = setTimeout(() => {
-      ore<SearchHit[]>("search", query, "--limit", PHONE ? "500" : "20").then(
+      ore<SearchHit[]>("search", query, "--limit", "500").then(
         (rows) => {
           if (!live) return;
           // One row per match, each landing on its own place: the words in the text, a highlight's popup,
@@ -416,7 +419,7 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
                 ...(open ? more.map((m) => ({ ...hitRow(m, true), value: m.key })) : []),
               ];
             })
-          : textHits(hits, listed, query).map((h) => hitRow(h)),
+          : textHits(hits, listed, query).slice(0, TEXT_ROWS).map((h) => hitRow(h)),
         0.5,
       ),
       // Ask your library (Notion's "Ask AI" in search): first when the query reads as a question, else last.
@@ -657,15 +660,18 @@ export function sourceRank(title: string, fields: (string | undefined)[], query:
 }
 
 /** One line of a search snippet: FTS5 brackets the matched words; a bracket around anything else is the
- *  source's own (a link, an image) and stays. The marks Markdown adds around the words are taken out. */
+ *  source's own and stays, but a link or image reads as its words. The marks Markdown adds around the words are taken out. */
 export function snippet(text: string, query: string): ReactNode {
   const terms = query.toLowerCase().match(/[\p{L}\p{N}_]+/gu) ?? [];
   // What the source's Markdown adds around the words is not why it matched (F380): page markers
   // and other comments (whole, or a page marker cut by the snippet's edge; an arrow in his own words stays), heading and quote marks, code fences, bold and
-  // code ticks. A link's or image's brackets stay, as before.
+  // code ticks, a link's brackets and address (whole, or cut by either edge), and the \\ before a mark that is the word's own.
   const line = text
     .replace(/<!--.*?-->|^[\w ]{0,12}-->|<!--[^>]*$/gs, " ")
+    .replace(/!?\[((?:[^[\]]|\[[^[\]]*\])*)\]\([^)\s]*\)?/g, "$1")
+    .replace(/\]\(https?:[^)\s]*\)?/g, "")
     .replace(/```[\w-]*|`|\*\*/g, "")
+    .replace(/\\([*_#>~])/g, "$1")
     .replace(/^[ \t]*(?:#{1,6}|>)[ \t]+/gm, "")
     .replace(/\s+/g, " ")
     .replace(/^[#>*\-\s]+/, "");

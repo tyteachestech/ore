@@ -97,6 +97,8 @@ page(
         "[2] H. Roediger and J. Karpicke. Test-enhanced learning, 2006.",
         "[3] N. Kornell and R. Bjork. Learning concepts and categories: is spacing",
         (18, "the enemy of induction? 2008."),
+        None,
+        [("Its opposite is ", BODY, 0), ("The Art of Not Giving a D*mn", BODY, 0, "Times-Italic"), (", a d*mned good book.", BODY, 0)],
     ],
 )
 c.save()

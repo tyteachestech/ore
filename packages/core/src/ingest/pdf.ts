@@ -109,6 +109,8 @@ const plain = (s: string) => s.replace(/\uE010[^\uE011]*\uE011/g, "").replace(/[
 /** A paragraph's runs as Markdown: one run across a line break or a hyphen stays one. */
 function emphasis(s: string): string {
   return s
+    // A * printed inside a word ("F*ck") is the word's own: bare, it ended the italics around it. Code and formulas keep theirs.
+    .replace(new RegExp(`${C}[^${C_}]*${C_}|\\$[^$]*\\$|(?<=\\p{L})\\*(?=\\p{L})`, "gu"), (m) => (m === "*" ? "\\*" : m))
     .replace(new RegExp(`${C_}(\\s*)${C}`, "g"), "$1")
     .replace(/[\uE004\uE005]/g, "`")
     .replace(new RegExp(`${I_}${B_}(\\s*)${B}${I}`, "g"), "$1")

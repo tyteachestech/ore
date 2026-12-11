@@ -74,8 +74,19 @@ test("a search snippet shows the source's words without its Markdown", () => {
   expect(words("ge 3 --> the [test] came <!-- pa")).toBe("<p>the <mark>test</mark> came </p>");
   // An arrow in his own words is no cut comment: the words before it stay.
   expect(words("graph TD; cache --> store, [tested] twice")).toBe("<p>graph TD; cache --&gt; store, <mark>tested</mark> twice</p>");
-  // A link's own brackets stay, and so does a # or > that is part of the words.
-  expect(words("see [the paper](x) on C# and a > b [tests]")).toBe("<p>see [the paper](x) on C# and a &gt; b <mark>tests</mark></p>");
+  // A # or > that is part of the words stays, and so do brackets that are no link's.
+  expect(words("see [1] on C# and a > b [tests]")).toBe("<p>see [1] on C# and a &gt; b <mark>tests</mark></p>");
+});
+
+// His library, 2026-12-11: "intelligence" read "Part 1 is [here](https://waitbutwhy.com/2015/01/artificial-…" in ⌘K.
+test("a search snippet shows a link as its words, whole or cut by the snippet's edge", () => {
+  const words = (text: string) => renderToStaticMarkup(createElement("p", null, snippet(text, "test")));
+  expect(words("the [cost and [test] results](https://a.com/b) show")).toBe("<p>the cost and <mark>test</mark> results show</p>");
+  expect(words("[Test] 1 is [here](https://a.com/the-[test]-1.html).")).toBe("<p><mark>Test</mark> 1 is here.</p>");
+  expect(words("a [test] in ![a chart](assets/1.png) and [the paper](https://a.com/lo")).toBe("<p>a <mark>test</mark> in a chart and the paper</p>");
+  expect(words("old paper](https://a.com/b) on [testing]")).toBe("<p>old paper on <mark>testing</mark></p>");
+  // A mark the import escaped is the word's own.
+  expect(words("a d\\*mn [test]")).toBe("<p>a d*mn <mark>test</mark></p>");
 });
 
 // F1050 (Tyler, 2026-11-30): a blog's link pasted into ⌘K offered only "Ask your library: <link>".

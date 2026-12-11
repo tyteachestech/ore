@@ -1,8 +1,6 @@
 import { openPath, openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
+import { STORAGE } from "./details";
 import type { Item } from "./ore";
-
-/** Hosts that only store files for other sites: nobody knows a source by their names. */
-const STORAGE = /(^|\.)(cloudfront\.net|amazonaws\.com|googleusercontent\.com|storage\.googleapis\.com|blob\.core\.windows\.net|r2\.dev|digitaloceanspaces\.com|b-cdn\.net|backblazeb2\.com)$/;
 
 const decoded = (s: string) => {
   try {

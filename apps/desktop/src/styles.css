@@ -3109,7 +3109,8 @@ button.home-plan:hover { color: var(--text); }
 /* Its sections column keeps the sidebar's default width, whatever the sidebar was dragged to. */
 .settings { --sidebar: 216px; position: fixed; inset: 0; z-index: 15; display: grid; padding: clamp(24px, 9vh, 96px) clamp(24px, 9vw, 96px); background: rgba(0, 0, 0, 0.5); }
 .settings > .titlebar { position: absolute; inset: 0 0 auto; }
-.settings-sheet { position: relative; min-height: 0; overflow: hidden; background: var(--bg); border-radius: 12px; box-shadow: var(--float); }
+/* No larger than its page and sections need: on an ultrawide window it ran 3,100px wide around a 680px page. */
+.settings-sheet { position: relative; place-self: center; width: 100%; max-width: 1120px; height: 100%; max-height: 840px; min-height: 0; overflow: hidden; background: var(--bg); border-radius: 12px; box-shadow: var(--float); }
 .settings-sheet:focus-visible { outline: none; }
 
 .settings-tabs { display: grid; grid-template-columns: var(--sidebar) 1fr; height: 100%; }
@@ -3188,7 +3189,7 @@ input.sync-code { min-width: 0; flex: 1; }
 .settings-select:disabled { opacity: 0.5; }
 .settings-times { max-height: 300px; overflow-y: auto; min-width: 140px; font-variant-numeric: tabular-nums; }
 .settings-plan { display: inline-flex; align-items: center; max-width: 100%; color: var(--muted); white-space: nowrap; }
-.settings-plan .field { flex: 0 1 190px; min-width: 0; height: 28px; margin: 0 3px 0 6px; padding: 0 8px; color: var(--text); }
+.settings-plan .field { flex: 0 1 auto; width: 190px; min-width: 0; height: 28px; margin: 0 1px 0 6px; padding: 0 8px; color: var(--text); }
 
 /* Highlight type icons in the left margin (Marks.tsx): the type's colour, muted until hovered. */
 /* The keyboard reading focus (Focus.tsx, Readwise Reader): a quiet wash with a bar at its left edge. */
