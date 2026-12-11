@@ -189,3 +189,37 @@ test("a removed sync copy keeps its payload for Undo when the live copy is consu
   expect(queuedLinks(lib)).toHaveLength(1);
   expect(readFileSync(join(paths.inbox(lib), q.file!), "utf8")).toBe("Captured words");
 });
+
+test("phone imports let a local read through and honour removal while the link waits (F1081)", async () => {
+  const lib = await tempLibrary();
+  const l = queueLink(lib, "https://example.org/lesson");
+  const { importOnPhone } = await import("../src/ingest/index.ts");
+  let busy = false, started = false;
+  const turn = async <T>(f: () => Promise<T>) => {
+    expect(busy).toBe(false);
+    busy = true;
+    try { return await f(); } finally { busy = false; }
+  };
+  const before = globalThis.fetch;
+  const gate = Promise.withResolvers<void>();
+  globalThis.fetch = Object.assign(async () => {
+    started = true;
+    await gate.promise;
+    return new Response("<article><h1>Lesson</h1><p>" + "Practice helps people remember a new concept. ".repeat(20) + "</p></article>", { headers: { "content-type": "text/html" } });
+  }, { preconnect: before.preconnect }) as typeof fetch;
+  try {
+    const importing = importOnPhone(lib, turn);
+    for (let i = 0; !started && i < 100; ++i) await Bun.sleep(5);
+    expect(started).toBe(true);
+    await turn(async () => {
+      expect(queuedLinks(lib)[0]?.id).toBe(l.id);
+      removeQueuedLink(lib, l.id, true);
+    });
+    gate.resolve();
+    expect(await importing).toMatchObject({ added: [], failed: [], errors: [] });
+    expect(readdirSync(paths.items(lib))).toEqual([]);
+  } finally {
+    globalThis.fetch = before;
+    gate.resolve();
+  }
+});

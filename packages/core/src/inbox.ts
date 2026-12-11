@@ -161,29 +161,41 @@ export function mine(l: QueuedLink, now = Date.now(), device = deviceName()): bo
  *  to show and is tried again next time (the Mac may just have been offline); `failed` lists only new reasons, so
  *  the same failure isn't announced on every import. `errors` includes every failed attempt this time,
  *  including unchanged reasons: notification deduplication must not turn a failed retry into success. */
-export async function importQueued<T extends { id: string; title: string }>(lib: Library, add: (input: string, skills: string[]) => Promise<T>, now = Date.now()): Promise<{ added: (T & { url: string; inbox: string })[]; failed: QueuedLink[]; errors: QueuedLink[] }> {
+export async function importQueued<T extends { id: string; title: string }>(lib: Library, add: (input: string, skills: string[]) => Promise<T>, now = Date.now(), phone?: {
+  turn: <R>(f: () => Promise<R>) => Promise<R>;
+  prepare: (url: string, skills: string[]) => Promise<() => Promise<T>>;
+}): Promise<{ added: (T & { url: string; inbox: string })[]; failed: QueuedLink[]; errors: QueuedLink[] }> {
   // `inbox` is the waiting item's own id: the share card asks the app to open what that item became.
   const added: (T & { url: string; inbox: string })[] = [];
   const failed: QueuedLink[] = [];
   const errors: QueuedLink[] = [];
-  for (const l of queuedLinks(lib)) {
+  const turn = phone?.turn ?? (async <R>(f: () => Promise<R>) => f());
+  const waiting = await turn(async () => queuedLinks(lib));
+  for (const l of waiting) {
     if (!mine(l, now)) continue;
-    let got: T;
-    try {
-      got = await add(l.file ? join(paths.inbox(lib), l.file) : l.url, l.skills);
-    } catch (e) {
-      const error = e instanceof Error ? e.message : String(e);
-      // Removed on the phone while it was being imported: nothing to keep, and not a failure.
-      if (!existsSync(item(lib, l))) continue;
-      errors.push({ ...l, error });
-      writeAtomic(item(lib, l), JSON.stringify({ ...l, error }, null, 2) + "\n");
-      if (error !== l.error) failed.push({ ...l, error });
-      continue;
-    }
-    try {
-      removeQueuedLink(lib, l.id);
-    } catch {}
-    added.push({ ...got, url: l.url, inbox: l.id });
+    // F1081: the network wait owns no turn. Both outcomes rejoin the same queue as
+    // edits, and check for a removal (including one from sync) before writing.
+    const prepared = phone && !l.file
+      ? await phone.prepare(l.url, l.skills).catch((e: unknown) => async (): Promise<T> => { throw e; })
+      : undefined;
+    await turn(async () => {
+      if (!existsSync(item(lib, l))) return;
+      let got: T;
+      try {
+        got = prepared ? await prepared() : await add(l.file ? join(paths.inbox(lib), l.file) : l.url, l.skills);
+      } catch (e) {
+        const error = e instanceof Error ? e.message : String(e);
+        if (!existsSync(item(lib, l))) return;
+        errors.push({ ...l, error });
+        writeAtomic(item(lib, l), JSON.stringify({ ...l, error }, null, 2) + "\n");
+        if (error !== l.error) failed.push({ ...l, error });
+        return;
+      }
+      try {
+        removeQueuedLink(lib, l.id);
+      } catch {}
+      added.push({ ...got, url: l.url, inbox: l.id });
+    });
   }
   return { added, failed, errors };
 }

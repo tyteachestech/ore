@@ -266,7 +266,12 @@ export async function run<T>(args: string[], input: string | null): Promise<T> {
   try {
     const lib = await boot();
     if (arriving) await arriving;
-    if (args[0] === "inbox" && args.includes("--import")) await loadShared();
+    if (args[0] === "inbox" && args.includes("--import")) {
+      await loadShared();
+      if (args.includes("--owe")) {
+        return await lib.importOnPhone((f) => exclusive(async () => (await freshen(), f()))) as T;
+      }
+    }
     // The Mac's changes first: a command writes whole files, and one run on an older copy saved over them.
     // A peek (the add sheet's line) touches no file: it never waits on, or holds up, a write (a hung page held Add, F79).
     const out = args[0] === "peek" ? await command<T>(lib, args, input) : await exclusive(async () => (await freshen(), command<T>(lib, args, input)));

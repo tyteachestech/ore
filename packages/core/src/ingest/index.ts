@@ -8,7 +8,7 @@ import { addHighlight, annotationRevs, readAnnotations, reanchorAnnotations, rev
 import { parseFrontmatter, stringifyFrontmatter } from "../frontmatter.ts";
 import { deviceName, latestRevs, realNow, sha256, subdirs, writeAtomic } from "../fsutil.ts";
 import { isUlid, nowIso, ulid } from "../ids.ts";
-import { THEIRS_FIRST_MS } from "../inbox.ts";
+import { THEIRS_FIRST_MS, importQueued } from "../inbox.ts";
 import { allItems, createItem, findItem, keepPreview, ItemMetaSchema, readItemDir, setItemArchived, sourceFile, updateItemMeta, writeSource, type Asset, type Item, type ItemMeta, type ItemType, type NewItem } from "../items.ts";
 import { audiobookWords, type BookAudio } from "../audiobook.ts";
 import { paths, type Library } from "../library.ts";
@@ -639,10 +639,42 @@ export async function addSource(lib: Library, input: string, opts: AddOptions = 
   const had = isUrl ? byLink(lib, input, true) : undefined;
   if (had && opts.preview) return had;
   if (had) return keep(lib, had, opts);
+  return saveSource(lib, input, opts, isUrl, await prepareSource(input, opts, isUrl));
+}
+
+async function prepareSource(input: string, opts: AddOptions, isUrl: boolean) {
   const draft = isUrl ? await arxivListing(input, await fromUrl(input, opts)) : await fromFile(resolve(input), opts, input);
   if (isUrl && !draft.published && opts.published) draft.published = cleanDate(opts.published);
   if (!draft.body.trim() && !draft.owed?.length) throw new Error("Found no text to read in that. Copy the text and paste it here instead.");
-  const ready = await withImages(draft, opts.imagesIn);
+  return withImages(draft, opts.imagesIn);
+}
+
+/** In-process imports on iPhone. Only links are prepared away from the library. Files
+ *  in inbox/ belong to the queue and must stay protected through the read. */
+export async function importOnPhone(lib: Library, turn: Turn) {
+  const describe = (i: Item & Partial<Kept>) => ({ id: i.meta.id, title: i.meta.title, kept: !!i.kept });
+  const add = async (path: string, skills: string[]) => describe(await addSource(lib, path, { skills, owe: true }));
+  const result = await importQueued(lib, add, Date.now(), {
+    turn,
+    async prepare(url, skills) {
+      if (!/^https?:\/\//i.test(url) || !URL.canParse(url)) throw new Error("That link looks cut off. Copy it again from the address bar.");
+      const input = untracked(url);
+      const opts = { skills, owe: true };
+      if (await turn(async () => !!byLink(lib, input, true))) {
+        return async () => {
+          const had = byLink(lib, input, true);
+          if (!had) throw new Error("The saved source changed. Try adding it again.");
+          return describe(await keep(lib, had, opts));
+        };
+      }
+      const ready = await prepareSource(input, opts, true);
+      return async () => describe(await saveSource(lib, input, opts, true, ready));
+    },
+  });
+  return { ...result, filled: [] };
+}
+
+async function saveSource(lib: Library, input: string, opts: AddOptions, isUrl: boolean, ready: NewItem): Promise<Item & Partial<Kept>> {
   // The same file added again (dropped twice, or a copy) is the source already here.
   let same = !isUrl && sameText(lib, ready.body);
   // Looked for again under the write lock: the same link or file added at once by another add (F572).
