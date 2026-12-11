@@ -5,8 +5,8 @@ import type { Sql } from "./sql.ts";
 // device is woken at once, then no sooner than GAP after, for the last of a burst. The push carries nothing: a
 // woken phone asks the log itself. Each library's devices live in its own Durable Object (worker.ts).
 
-/** Least time between two wakes of one device (ms). */
-export const GAP = 10 * 60_000;
+/** Least time between two wakes of one device (ms): Apple's guidance is two or three background pushes an hour. */
+export const GAP = 20 * 60_000;
 /** Devices a library keeps: the newest five. */
 const MOST = 5;
 
@@ -18,6 +18,8 @@ export interface Devices {
   forget(token: string): void;
   /** A write by `writer` (a device id, null for one with no push): the tokens to wake now. The rest are due later. */
   wrote(writer: string | null, now: number): string[];
+  /** A wake Apple didn't take: the next write tries again at once. */
+  failed(token: string): void;
   /** Tokens whose later wake is due by `now`. */
   due(now: number): string[];
   /** When the next later wake is due, or null. */
@@ -39,6 +41,7 @@ export function devices(db: Sql, gap = GAP): Devices {
       return id;
     },
     remove: (id) => db.run("DELETE FROM sync_devices WHERE id = ?", id),
+    failed: (token) => db.run("UPDATE sync_devices SET pushed = NULL WHERE token = ?", token),
     forget: (token) => db.run("DELETE FROM sync_devices WHERE token = ?", token),
     wrote(writer, now) {
       const now_: string[] = [];
@@ -77,19 +80,32 @@ const SANDBOX = "https://api.sandbox.push.apple.com";
 /** Apple takes a token for an hour and refuses a new one more often than every 20 minutes. */
 const TOKEN_LIFE = 40 * 60_000;
 
+/** Where the signed token is kept between wakes: a Durable Object is put away when idle, and Apple refuses a new
+ *  token more often than every 20 minutes. */
+export interface Kept {
+  get(): Promise<{ jwt: string; at: number } | null>;
+  set(v: { jwt: string; at: number }): Promise<void>;
+}
+
+const inMemory = (): Kept => {
+  let v: { jwt: string; at: number } | null = null;
+  return { get: async () => v, set: async (x) => void (v = x) };
+};
+
 /** A background push to one token through Apple's push service, signed with the key (ES256, as Apple asks). A
  *  token from a development build is Apple's sandbox's: tried there when production doesn't know it, and kept. */
-export function apns(k: ApnsKey, go: typeof fetch = fetch, now: () => number = Date.now): (token: string) => Promise<Sent> {
-  let signed: { jwt: string; at: number } | null = null;
+export function apns(k: ApnsKey, go: typeof fetch = fetch, now: () => number = Date.now, kept: Kept = inMemory()): (token: string) => Promise<Sent> {
   let key: Promise<CryptoKey> | null = null;
   const sandbox = new Set<string>();
   const jwt = async () => {
-    if (signed && now() - signed.at < TOKEN_LIFE) return signed.jwt;
+    const signed = await kept.get();
+    if (signed && now() - signed.at < TOKEN_LIFE && signed.at <= now()) return signed.jwt;
     key ??= crypto.subtle.importKey("pkcs8", Buffer.from(k.key.replace(/-----[^-]+-----|\s/g, ""), "base64"), { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
     const body = `${b64url(JSON.stringify({ alg: "ES256", kid: k.keyId }))}.${b64url(JSON.stringify({ iss: k.teamId, iat: Math.floor(now() / 1000) }))}`;
     const sig = new Uint8Array(await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, await key, new TextEncoder().encode(body)));
-    signed = { jwt: `${body}.${b64url(sig)}`, at: now() };
-    return signed.jwt;
+    const made = { jwt: `${body}.${b64url(sig)}`, at: now() };
+    await kept.set(made);
+    return made.jwt;
   };
   const ask = async (host: string, token: string) =>
     go(`${host}/3/device/${token}`, {

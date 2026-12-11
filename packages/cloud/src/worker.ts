@@ -74,7 +74,8 @@ export class Library extends DurableObject<Env> {
     const db = objectSql(ctx.storage.sql);
     this.log = library(db, blobs);
     this.devices = devices(db);
-    this.push = env.ORE_APNS_KEY && env.ORE_APNS_KEY_ID && env.ORE_APPLE_TEAM_ID ? apns({ keyId: env.ORE_APNS_KEY_ID, teamId: env.ORE_APPLE_TEAM_ID, key: env.ORE_APNS_KEY, topic: PHONE_APP }) : null;
+    const kept = { get: async () => (await ctx.storage.get<{ jwt: string; at: number }>("apnsToken")) ?? null, set: (v: { jwt: string; at: number }) => ctx.storage.put("apnsToken", v) };
+    this.push = env.ORE_APNS_KEY && env.ORE_APNS_KEY_ID && env.ORE_APPLE_TEAM_ID ? apns({ keyId: env.ORE_APNS_KEY_ID, teamId: env.ORE_APPLE_TEAM_ID, key: env.ORE_APNS_KEY, topic: PHONE_APP }, fetch, Date.now, kept) : null;
     // A device's keep-alive is answered without waking the object (WebSocket hibernation: idle lines cost nothing).
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
   }
@@ -117,8 +118,10 @@ export class Library extends DurableObject<Env> {
     const now = this.head();
     if (now.seq !== before) {
       // The library's iPhones, but the one that wrote, are woken to pull (or later, past Apple's few an hour).
-      const tokens = this.devices.wrote(url.searchParams.get("device"), Date.now());
-      if (tokens.length) this.ctx.waitUntil(this.wake(tokens));
+      if (this.push) {
+        const tokens = this.devices.wrote(url.searchParams.get("device"), Date.now());
+        if (tokens.length) this.ctx.waitUntil(this.wake(tokens));
+      }
       const news = JSON.stringify(now);
       for (const line of this.ctx.getWebSockets()) {
         try {
@@ -133,10 +136,16 @@ export class Library extends DurableObject<Env> {
   }
   private async wake(tokens: string[]) {
     if (!this.push) return;
-    for (const t of tokens) if ((await this.push(t)) === "gone") this.devices.forget(t);
+    for (const t of tokens) {
+      const sent = await this.push(t);
+      if (sent === "gone") this.devices.forget(t);
+      else if (sent === "failed") this.devices.failed(t);
+    }
   }
   /** One alarm for both: the next prune and the next later wake, whichever comes first. */
   private async schedule() {
+    // A library from before the push kept its prune in a bare alarm: given its day here, so it isn't dropped.
+    if ((await this.ctx.storage.get<number>("pruneAt")) === undefined && this.log.waiting() > 0) await this.ctx.storage.put("pruneAt", Date.now() + DAY);
     const next = Math.min((await this.ctx.storage.get<number>("pruneAt")) ?? Infinity, this.devices.next() ?? Infinity);
     if (next === Infinity) return void (await this.ctx.storage.deleteAlarm());
     if ((await this.ctx.storage.getAlarm()) !== next) await this.ctx.storage.setAlarm(next);
@@ -156,7 +165,7 @@ export class Library extends DurableObject<Env> {
       if (this.log.waiting() > 0) await this.ctx.storage.put("pruneAt", now + DAY);
       else await this.ctx.storage.delete("pruneAt");
     }
-    await this.wake(this.devices.due(now));
+    if (this.push) await this.wake(this.devices.due(now));
     await this.schedule();
   }
 }

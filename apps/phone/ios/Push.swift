@@ -82,6 +82,10 @@ private func install() {
     }
   }
   add(cls, NSSelectorFromString("application:didReceiveRemoteNotification:fetchCompletionHandler:"), "v@:@@@?", woken)
+  // UIKit notes which methods a delegate has when it is set: set again, it sees the three just added.
+  let app = UIApplication.shared
+  app.delegate = nil
+  app.delegate = delegate
 }
 
 /// Adds the push methods to the app delegate as the app starts, so a wake that launched the app finds them.

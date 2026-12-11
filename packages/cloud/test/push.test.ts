@@ -80,3 +80,24 @@ test("a token Apple says is gone is said so; any other failure is just a failure
   }) as unknown as typeof fetch;
   expect(await apns({ keyId: "K", teamId: "T", key: pem, topic: "t" }, broken)(TOKEN(3))).toBe("failed");
 });
+
+test("a wake Apple didn't take is tried again at the next write; the signed token is kept for the next object", async () => {
+  const d = devices(sqlite(":memory:"));
+  d.add(TOKEN(1), 0);
+  expect(d.wrote(null, 1000)).toEqual([TOKEN(1)]);
+  d.failed(TOKEN(1));
+  expect(d.wrote(null, 2000)).toEqual([TOKEN(1)]);
+  const { pem } = await p8();
+  const store: { v: { jwt: string; at: number } | null } = { v: null };
+  const kept = { get: async () => store.v, set: async (v: { jwt: string; at: number }) => void (store.v = v) };
+  const auths: string[] = [];
+  const go = (async (_: string, init: RequestInit) => (auths.push((init.headers as Record<string, string>).authorization!), new Response(null, { status: 200 }))) as unknown as typeof fetch;
+  const k = { keyId: "K", teamId: "T", key: pem, topic: "t" };
+  await apns(k, go, () => 1_000_000, kept)(TOKEN(1));
+  // A new object (the old one put away) 10 minutes later signs nothing new.
+  await apns(k, go, () => 1_000_000 + 10 * 60_000, kept)(TOKEN(1));
+  expect(auths[1]).toBe(auths[0]);
+  // Past 40 minutes it signs again.
+  await apns(k, go, () => 1_000_000 + 41 * 60_000, kept)(TOKEN(1));
+  expect(auths[2]).not.toBe(auths[0]);
+});
