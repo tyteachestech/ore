@@ -4,15 +4,19 @@ import { need } from "./util.ts";
 
 export const syncCommands: Record<string, Command> = {
   sync: {
-    usage: `[on | join <recovery code> | off | status]   Ore Sync (docs/design/ore-sync.md): with nothing, one sync of the library with Ore Cloud (pulls, merges, sends), answering { changed, conflicts, refused?, pending? }. on makes this library's key (or keeps it) and prints its recovery code, to enter on the iPhone; join takes the key another device made; off forgets the key here (files stay); status says { on, signedIn }; watch runs until its parent quits, writing one \`{"watch":"changed"}\` line on stderr each time a synced file has changed and the folder is quiet again (the app syncs then)`,
+    usage: `[on | join <recovery code> | off | status]   Ore Sync (docs/design/ore-sync.md): with nothing, one sync of the library with Ore Cloud (pulls, merges, sends), answering { changed, conflicts, refused?, pending? }. on makes this library's key (or keeps it) and prints its recovery code, to enter on the iPhone; join takes the key another device made; off forgets the key here (files stay); status says { on, signedIn }; watch runs until its parent quits, writing one \`{"watch":"changed"}\` line on stderr each time a synced file has changed and the folder is quiet again, or Ore Sync's live line says another device wrote (the app syncs then)`,
     async run([sub, ...args]) {
       // Loaded here: the Mac's files and folders, which the iPhone's in-app commands never reach.
       const { joinLibrary, syncNow, syncStatus, turnOff, turnOn } = await import("@ore/core/sync/mac");
       if (sub === "watch") {
         if (!syncStatus().on) throw new Error("Ore Sync is off for this library.");
         const { watchLibrary } = await import("@ore/core/sync/watch");
-        const { libraryRoot } = await import("@ore/core/library");
-        watchLibrary(libraryRoot(), () => process.stderr.write(JSON.stringify({ watch: "changed" }) + "\n"));
+        const { listenForNews } = await import("@ore/core/sync/mac");
+        const lib = openLibrary();
+        const ask = () => process.stderr.write(JSON.stringify({ watch: "changed" }) + "\n");
+        // This folder changed, or another device wrote (Ore Sync's live line): either way the app syncs.
+        watchLibrary(lib.root, ask);
+        listenForNews(lib.root, ask);
         // The app that started it quit (it was handed to launchd, or the pipe it writes to is gone): never outlive it.
         process.stderr.on("error", () => process.exit(0));
         const parent = process.ppid;
