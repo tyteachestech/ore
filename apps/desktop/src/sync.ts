@@ -7,6 +7,8 @@ import { cancelOre, ore, oreJob, type SyncResult, type SyncStatus } from "./ore"
 import { syncTeller, type SyncSay } from "./sync-said";
 
 const EVERY = 60_000;
+/** How long a folder watch that failed at once waits before it is tried again. */
+const WATCH_REST = 10 * 60_000;
 
 export function keepInSync(changed: () => void, say: SyncSay): () => void {
   const tell = syncTeller("this Mac", say);
@@ -16,22 +18,30 @@ export function keepInSync(changed: () => void, say: SyncSay): () => void {
   let stopped = false;
   let watching = false;
   let watches = 0;
+  /** A watch that failed soon after it started (a folder it can't watch, an older `ore`) isn't started again until
+   *  then: the minute's sync goes on meanwhile. */
+  let restAt = 0;
+  // Each watch has its own name, so the end of one being stopped never loses the next one's (ore_cancel).
+  const job = () => `sync-watch-${watches}`;
   const unwatch = () => {
-    if (watching) void cancelOre("sync-watch");
+    if (watching) void cancelOre(job());
     watching = false;
   };
   const watch = () => {
-    if (watching || stopped) return;
+    if (watching || stopped || Date.now() < restAt) return;
     watching = true;
     const mine = ++watches;
+    const began = Date.now();
     // Runs until the app quits; one that ended (Ore Sync turned off, an error) starts again with the next sync.
-    oreJob("sync-watch", null, "sync", "watch")
-      .catch(() => {})
+    oreJob(job(), null, "sync", "watch")
+      .catch(() => {
+        if (mine === watches && watching && Date.now() - began < WATCH_REST) restAt = Date.now() + WATCH_REST;
+      })
       .finally(() => mine === watches && (watching = false));
   };
-  const run = async () => {
+  const run = async (heard = false) => {
     if (stopped) return;
-    if (busy) return void (again = true);
+    if (busy) return void (again ||= heard);
     busy = true;
     again = false;
     try {
@@ -49,22 +59,23 @@ export function keepInSync(changed: () => void, say: SyncSay): () => void {
       tell(e instanceof Error ? e : new Error(String(e)));
     } finally {
       busy = false;
-      if (again) void run();
+      if (again) void run(true);
     }
   };
-  const first = setTimeout(run, 3000);
-  const timer = setInterval(run, EVERY);
-  const heard = listen("ore-sync-watch", () => void run()).catch(() => () => {});
-  addEventListener("blur", run);
-  addEventListener("focus", run);
+  const first = setTimeout(() => run(), 3000);
+  const timer = setInterval(() => run(), EVERY);
+  const heard = listen("ore-sync-watch", () => void run(true)).catch(() => () => {});
+  const now = () => void run();
+  addEventListener("blur", now);
+  addEventListener("focus", now);
   return () => {
     stopped = true;
     clearTimeout(first);
     clearInterval(timer);
     void heard.then((off) => off());
     unwatch();
-    removeEventListener("blur", run);
-    removeEventListener("focus", run);
+    removeEventListener("blur", now);
+    removeEventListener("focus", now);
   };
 }
 

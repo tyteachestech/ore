@@ -13,7 +13,8 @@ export const syncCommands: Record<string, Command> = {
         const { watchLibrary } = await import("@ore/core/sync/watch");
         const { libraryRoot } = await import("@ore/core/library");
         watchLibrary(libraryRoot(), () => process.stderr.write(JSON.stringify({ watch: "changed" }) + "\n"));
-        // The app that started it quit (it was handed to launchd): never outlive it.
+        // The app that started it quit (it was handed to launchd, or the pipe it writes to is gone): never outlive it.
+        process.stderr.on("error", () => process.exit(0));
         const parent = process.ppid;
         return new Promise<never>(() => setInterval(() => process.ppid !== parent && process.exit(0), 2000));
       }

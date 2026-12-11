@@ -180,7 +180,7 @@ fn run(args: Vec<String>, stdin: Option<String>, app: Option<AppHandle>, job: Op
             for line in BufReader::new(pipe).lines().map_while(Result::ok) {
                 let said = serde_json::from_str::<Value>(&line).ok();
                 // `ore sync watch`: a synced file changed and the folder is quiet again (src/sync.ts syncs then).
-                if said.as_ref().is_some_and(|v| v.get("watch").is_some()) {
+                if said.as_ref().is_some_and(|v| v.get("watch").and_then(Value::as_str) == Some("changed")) {
                     if let Some(app) = &app {
                         let _ = app.emit("ore-sync-watch", ());
                     }

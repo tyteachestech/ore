@@ -44,7 +44,32 @@ test("a change heard mid-sync syncs again after; the watch starts once and stops
   expect(err).toBe("");
   expect(code).toBe(0);
   const r = JSON.parse(out);
-  expect(r.during).toEqual(["sync-watch:sync watch", "sync"]);
-  expect(r.after).toEqual(["sync-watch:sync watch", "sync", "sync"]);
-  expect(r.end).toEqual(["sync-watch:sync watch", "sync", "sync", "cancel:sync-watch"]);
+  expect(r.during).toEqual(["sync-watch-1:sync watch", "sync"]);
+  expect(r.after).toEqual(["sync-watch-1:sync watch", "sync", "sync"]);
+  expect(r.end).toEqual(["sync-watch-1:sync watch", "sync", "sync", "cancel:sync-watch-1"]);
+});
+
+test("a watch that fails at once isn't started again at every sync", async () => {
+  const script = `
+    import { mock } from "bun:test";
+    const calls = [];
+    mock.module("@tauri-apps/api/event", () => ({ listen: async () => () => {} }));
+    mock.module("./src/ore.ts", () => ({
+      ore: async (...a) => (a[1] === "status" ? { on: true, signedIn: true } : (calls.push("sync"), { changed: 0, conflicts: [] })),
+      oreJob: async (job) => { calls.push(job); throw new Error("unknown subcommand"); },
+      cancelOre: async (job) => calls.push("cancel:" + job),
+    }));
+    const { keepInSync } = await import("./src/sync.ts");
+    const tick = () => new Promise((r) => setTimeout(r, 5));
+    const stop = keepInSync(() => {}, () => {});
+    for (let i = 0; i < 3; i++) { dispatchEvent(new Event("focus")); await tick(); }
+    stop();
+    console.log(JSON.stringify(calls));
+    process.exit(0);
+  `;
+  const p = Bun.spawn([process.execPath, "-e", script], { cwd: `${import.meta.dir}/..`, stdout: "pipe", stderr: "pipe" });
+  const [out, err, code] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text(), p.exited]);
+  expect(err).toBe("");
+  expect(code).toBe(0);
+  expect(JSON.parse(out)).toEqual(["sync-watch-1", "sync", "sync", "sync"]);
 });

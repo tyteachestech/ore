@@ -1,5 +1,5 @@
-import { watch } from "node:fs";
-import { basename } from "node:path";
+import { realpathSync, watch } from "node:fs";
+import { basename, isAbsolute, relative } from "node:path";
 import { synced } from "./client.ts";
 
 // The Mac's folder watch for Ore Sync (docs/design/ore-sync.md, "Keeping in step"): what the app, the `ore` CLI or an
@@ -10,13 +10,27 @@ import { synced } from "./client.ts";
  *  took off the disk (`.name.icloud`), which is still his. */
 const passing = (name: string) => /^\..*\.(tmp|icloud)$/.test(name);
 
+/** Whether a change the system named (`name`, under `root`) is one to sync. A name is taken as relative to the
+ *  library, or made so when the system gave it whole (`real` is the library's own path with links resolved, as
+ *  FSEvents may give it), so `.index/` and `.git/`, which every `ore` command writes, never set off a sync. */
+export function worthSyncing(root: string, name: string | null, real = root): boolean {
+  // No name: the system lost track of which file (a burst too big to name), so ask anyway.
+  if (!name) return true;
+  let path = name.split("\\").join("/");
+  if (isAbsolute(path)) {
+    const inside = [root, real].map((r) => relative(r, path)).find((r) => !r.startsWith(".."));
+    if (inside === undefined) return false;
+    path = inside.split("\\").join("/");
+  }
+  return synced(path) && !passing(basename(path));
+}
+
 /** Calls `changed` once the library at `root` has had no change to a synced file for `quiet` ms. Returns the stop. */
 export function watchLibrary(root: string, changed: () => void, quiet = 2000): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined;
+  const real = realpathSync(root);
   const watcher = watch(root, { recursive: true }, (_kind, name) => {
-    // No name: the system lost track of which file (a burst too big to name), so ask anyway.
-    const path = name ? String(name).split("\\").join("/") : null;
-    if (path && (!synced(path) || passing(basename(path)))) return;
+    if (!worthSyncing(root, name === null ? null : String(name), real)) return;
     clearTimeout(timer);
     timer = setTimeout(changed, quiet);
   });

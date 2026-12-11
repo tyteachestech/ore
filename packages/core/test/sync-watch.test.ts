@@ -4,7 +4,7 @@ import { afterEach, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { watchLibrary } from "../src/sync/watch.ts";
+import { watchLibrary, worthSyncing } from "../src/sync/watch.ts";
 
 const QUIET = 150;
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -57,4 +57,13 @@ test("stopped, it asks for nothing more", async () => {
   writeFileSync(join(root, "items/a/doc.md"), "after");
   await wait(QUIET * 3);
   expect(asked.length).toBe(0);
+});
+
+test("a name the system gives whole is read from the library's own path, or its path with links resolved", () => {
+  expect(worthSyncing("/Users/t/Ore", "/Users/t/Ore/items/a/doc.md")).toBe(true);
+  expect(worthSyncing("/Users/t/Ore", "/Users/t/Ore/.git/objects/ab")).toBe(false);
+  expect(worthSyncing("/Users/t/Ore", "/private/real/Ore/.index/ore.sqlite", "/private/real/Ore")).toBe(false);
+  expect(worthSyncing("/Users/t/Ore", "/private/real/Ore/notes.md", "/private/real/Ore")).toBe(true);
+  expect(worthSyncing("/Users/t/Ore", "/elsewhere/x.md")).toBe(false);
+  expect(worthSyncing("/Users/t/Ore", null)).toBe(true);
 });
