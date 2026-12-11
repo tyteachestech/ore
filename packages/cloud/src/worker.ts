@@ -56,18 +56,46 @@ export class Library extends DurableObject<Env> {
       remove: async (names) => (names.length ? env.SYNC.delete(names.map((n) => prefix + n)) : undefined),
     };
     this.log = library(objectSql(ctx.storage.sql), blobs);
+    // A device's keep-alive is answered without waking the object (WebSocket hibernation: idle lines cost nothing).
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
+  }
+  /** The log's newest sequence, as the live line says it. */
+  private news() {
+    return JSON.stringify({ seq: this.log.changes(Number.MAX_SAFE_INTEGER).seq });
   }
   override async fetch(req: Request): Promise<Response> {
     const url = new URL(req.url);
+    // The live line (live.ts in core): the log's newest sequence now, then after every write. Nothing else is said.
+    if (url.pathname === "/sync/live") {
+      if (req.headers.get("upgrade")?.toLowerCase() !== "websocket") return json({ error: "open it as a WebSocket" }, 426);
+      const [device, here] = Object.values(new WebSocketPair());
+      this.ctx.acceptWebSocket(here!);
+      here!.send(this.news());
+      return new Response(null, { status: 101, webSocket: device });
+    }
     if (url.pathname === "/wipe") {
       await this.log.wipe();
       await this.ctx.storage.deleteAlarm();
       return json({ wiped: true });
     }
     const res = await syncRoute(this.log, req, url);
+    if (req.method !== "GET" && res.ok) {
+      const news = this.news();
+      for (const line of this.ctx.getWebSockets()) {
+        try {
+          line.send(news);
+        } catch {}
+      }
+    }
     // Old versions go a day at a time once there are any to go.
     if (req.method !== "GET" && !(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(Date.now() + 86_400_000);
     return res;
+  }
+  override webSocketMessage() {}
+  override webSocketClose(line: WebSocket, code: number) {
+    try {
+      line.close(code === 1005 ? 1000 : code);
+    } catch {}
   }
   override async alarm() {
     await this.log.prune();

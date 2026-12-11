@@ -80,4 +80,22 @@ describe.skipIf(!node)("Ore Sync's Library in Cloudflare's runtime", () => {
     const log = (await (await fetch(`${base}/sync/changes?since=0`, { headers: { "x-library": "someone-else" } })).json()) as { entries: unknown[] };
     expect(log.entries).toEqual([]);
   });
+
+  test("the live line says the log's newest sequence on opening and after each write", async () => {
+    const keys = await keysFrom(newLibraryKey());
+    const mac = device(keys, "live", { "a.md": "one" });
+    const heard: number[] = [];
+    const line = new WebSocket(`${base.replace("http", "ws")}/sync/live`, { headers: { "x-library": "live" } } as unknown as string[]);
+    line.onmessage = (e) => heard.push((JSON.parse(String(e.data)) as { seq: number }).seq);
+    await new Promise((r) => (line.onopen = r));
+    for (let i = 0; i < 40 && !heard.length; i++) await Bun.sleep(25);
+    await sync(mac.d);
+    mac.map.set("a.md", enc.encode("two"));
+    await sync(mac.d);
+    for (let i = 0; i < 40 && heard.length < 3; i++) await Bun.sleep(25);
+    line.close();
+    expect(heard).toEqual([0, 1, 2]);
+    // Asked for as a plain request, it says how to ask.
+    expect((await fetch(`${base}/sync/live`, { headers: { "x-library": "live" } })).status).toBe(426);
+  });
 });

@@ -8,6 +8,7 @@ import { emptyState, sync, type Result, type State } from "./client.ts";
 import { fromRecoveryCode, keysFrom, newLibraryKey, recoveryCode } from "./crypto.ts";
 import { folderFiles } from "./folder.ts";
 import { httpRemote } from "./http.ts";
+import { listenLive } from "./live.ts";
 
 // Ore Sync on the Mac (docs/design/ore-sync.md): the library key, this Mac's sync state and the Ore Cloud session,
 // all beside the app's own data, outside the library (which may still sit in iCloud Drive), in files only he can
@@ -100,4 +101,21 @@ export async function syncNow(lib: Library, go: typeof fetch = fetch): Promise<R
   } finally {
     save();
   }
+}
+
+/** The sequence of Ore Sync's log this Mac has synced the library at `root` to (0 when it never has). */
+export function syncedTo(root: string): number {
+  try {
+    const saved = JSON.parse(readFileSync(join(home(), STATE), "utf8")) as { library: string; state: State };
+    return saved.library === root ? saved.state.seq : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** Ore Sync's live line for this Mac (live.ts): `news` when another device has written past what this Mac has.
+ *  Nothing when he isn't signed in. Returns the stop. */
+export function listenForNews(root: string, news: () => void): () => void {
+  const session = read(SESSION);
+  return session ? listenLive(server(), session, () => syncedTo(root), news) : () => {};
 }
