@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import { limiter } from "./auth.ts";
 import { aiFromEnv, authFromEnv, BUSY, handler, HOURLY, json, MAX_UPLOAD, TOO_BIG, type Sync } from "./handler.ts";
 import { library, syncRoute, type Blobs, type Library as Log } from "./library.ts";
+import { apns, devices, type Devices, type Sent } from "./push.ts";
 import { objectSql } from "./sql.ts";
 
 /** Ore Cloud on Cloudflare (D402, #550). The Worker sends every request to one Durable Object, `Ore`, which
@@ -28,7 +29,17 @@ interface Env {
   ORE_APPLE_TEAM_ID?: string;
   ORE_APPLE_KEY_ID?: string;
   ORE_APPLE_KEY?: string;
+  /** Ore Sync's silent push (push.ts): the APNs key's id and its .p8 text, with ORE_APPLE_TEAM_ID. Without them
+   *  no iPhone is woken; it syncs when opened. */
+  ORE_APNS_KEY_ID?: string;
+  ORE_APNS_KEY?: string;
 }
+
+/** The iPhone app, which Apple's pushes are for. */
+const PHONE_APP = "com.tylerpoelking.ore.phone";
+const DAY = 86_400_000;
+/** A push token as iOS gives it, in hex. */
+const PUSH_TOKEN = /^[0-9a-f]{64,200}$/i;
 
 /** The caller's address, as the Worker passes it on: Cloudflare writes `cf-connecting-ip` itself. */
 const CALLER = "x-ore-caller";
@@ -47,6 +58,8 @@ export class Importer extends Container<Env> {
  *  through `Ore`, which has checked the session and names the object after the person. */
 export class Library extends DurableObject<Env> {
   private log: Log;
+  private devices: Devices;
+  private push: ((token: string) => Promise<Sent>) | null;
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     const prefix = `${ctx.id.toString()}/`;
@@ -58,7 +71,11 @@ export class Library extends DurableObject<Env> {
       },
       remove: async (names) => (names.length ? env.SYNC.delete(names.map((n) => prefix + n)) : undefined),
     };
-    this.log = library(objectSql(ctx.storage.sql), blobs);
+    const db = objectSql(ctx.storage.sql);
+    this.log = library(db, blobs);
+    this.devices = devices(db);
+    const kept = { get: async () => (await ctx.storage.get<{ jwt: string; at: number }>("apnsToken")) ?? null, set: (v: { jwt: string; at: number }) => ctx.storage.put("apnsToken", v) };
+    this.push = env.ORE_APNS_KEY && env.ORE_APNS_KEY_ID && env.ORE_APPLE_TEAM_ID ? apns({ keyId: env.ORE_APNS_KEY_ID, teamId: env.ORE_APPLE_TEAM_ID, key: env.ORE_APNS_KEY, topic: PHONE_APP }, fetch, Date.now, kept) : null;
     // A device's keep-alive is answered without waking the object (WebSocket hibernation: idle lines cost nothing).
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
   }
@@ -77,10 +94,22 @@ export class Library extends DurableObject<Env> {
       here!.send(JSON.stringify(this.head()));
       return new Response(null, { status: 101, webSocket: device });
     }
+    if (url.pathname === "/sync/devices" && req.method === "POST") {
+      const { token } = (await req.json().catch(() => ({}))) as { token?: unknown };
+      if (typeof token !== "string" || !PUSH_TOKEN.test(token)) return json({ error: "token is the push token iOS gave, in hex" }, 400);
+      return json({ device: this.devices.add(token.toLowerCase(), Date.now()) });
+    }
+    const leaving = url.pathname.match(/^\/sync\/devices\/([\w-]{1,40})$/)?.[1];
+    if (leaving && req.method === "DELETE") {
+      this.devices.remove(leaving);
+      return json({ removed: true });
+    }
     if (url.pathname === "/wipe") {
       await this.log.wipe();
+      this.ctx.storage.sql.exec("DELETE FROM sync_devices");
       // The account is gone: its devices' live lines end with it.
       for (const line of this.ctx.getWebSockets()) line.close(1000, "deleted");
+      await this.ctx.storage.delete("pruneAt");
       await this.ctx.storage.deleteAlarm();
       return json({ wiped: true });
     }
@@ -88,6 +117,11 @@ export class Library extends DurableObject<Env> {
     const res = await syncRoute(this.log, req, url);
     const now = this.head();
     if (now.seq !== before) {
+      // The library's iPhones, but the one that wrote, are woken to pull (or later, past Apple's few an hour).
+      if (this.push) {
+        const tokens = this.devices.wrote(url.searchParams.get("device"), Date.now());
+        if (tokens.length) this.ctx.waitUntil(this.wake(tokens));
+      }
       const news = JSON.stringify(now);
       for (const line of this.ctx.getWebSockets()) {
         try {
@@ -96,8 +130,25 @@ export class Library extends DurableObject<Env> {
       }
     }
     // Old versions go a day at a time once there are any to go.
-    if (req.method !== "GET" && !(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(Date.now() + 86_400_000);
+    if (req.method !== "GET" && !(await this.ctx.storage.get<number>("pruneAt"))) await this.ctx.storage.put("pruneAt", Date.now() + DAY);
+    await this.schedule();
     return res;
+  }
+  private async wake(tokens: string[]) {
+    if (!this.push) return;
+    for (const t of tokens) {
+      const sent = await this.push(t);
+      if (sent === "gone") this.devices.forget(t);
+      else if (sent === "failed") this.devices.failed(t);
+    }
+  }
+  /** One alarm for both: the next prune and the next later wake, whichever comes first. */
+  private async schedule() {
+    // A library from before the push kept its prune in a bare alarm: given its day here, so it isn't dropped.
+    if ((await this.ctx.storage.get<number>("pruneAt")) === undefined && this.log.waiting() > 0) await this.ctx.storage.put("pruneAt", Date.now() + DAY);
+    const next = Math.min((await this.ctx.storage.get<number>("pruneAt")) ?? Infinity, this.devices.next() ?? Infinity);
+    if (next === Infinity) return void (await this.ctx.storage.deleteAlarm());
+    if ((await this.ctx.storage.getAlarm()) !== next) await this.ctx.storage.setAlarm(next);
   }
   override webSocketMessage() {}
   override webSocketClose(line: WebSocket, code: number) {
@@ -106,8 +157,16 @@ export class Library extends DurableObject<Env> {
     } catch {}
   }
   override async alarm() {
-    await this.log.prune();
-    if (this.log.waiting() > 0) await this.ctx.storage.setAlarm(Date.now() + 86_400_000);
+    const now = Date.now();
+    const pruneAt = await this.ctx.storage.get<number>("pruneAt");
+    // An alarm set before pruneAt was kept (it was the prune's alone) counts as the prune's.
+    if (pruneAt === undefined || pruneAt <= now) {
+      await this.log.prune();
+      if (this.log.waiting() > 0) await this.ctx.storage.put("pruneAt", now + DAY);
+      else await this.ctx.storage.delete("pruneAt");
+    }
+    if (this.push) await this.wake(this.devices.due(now));
+    await this.schedule();
   }
 }
 

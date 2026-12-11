@@ -10,7 +10,7 @@ import * as Mdast from "mdast-util-from-markdown";
 import wasmUrl from "sql.js/dist/sql-wasm.wasm?url";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { setLibraryRoot } from "./tauri-core";
-import { syncKey, syncNow } from "./sync";
+import { forgetPush, registerPush, syncKey, syncNow } from "./sync";
 import { existsSync, fresh, load, mkdirSync, mount, mountDisk, readdirSync, readFileSync, rescan, rmSync, saved, writeFileSync } from "./fs";
 import { ready } from "./sqlite";
 import { iterableStreams } from "./streams";
@@ -142,6 +142,7 @@ function boot() {
       await mountDisk(ROOT, root, invoke);
       if (syncing && !existsSync(`${ROOT}/skills.yaml`)) arriving = syncNow(ROOT, exclusive).finally(() => (arriving = null));
       if (syncing) keepSyncing();
+      else void forgetPush();
       // A source's own files (its images) load from the folder itself: /lib/... is the folder on disk.
       setLibraryRoot(ROOT, root);
       // Podcasts and audio are heard here when this iPhone can (D227): the shell runs Apple's on-device speech.
@@ -238,13 +239,16 @@ export const pull = () =>
 /** With Ore Sync on: once at launch (the screens read again when something came), and as the app leaves, so what he
  *  did here reaches the Mac. While it shows, PhoneApp's look every 30 s (`pull`) syncs too. */
 function keepSyncing() {
-  const run = (manual = false) => void syncNow(ROOT, exclusive, manual)
-    .then((r) => r?.changed && dispatchEvent(new Event(FOLDER_CHANGED)))
+  const sync = (manual = false) => syncNow(ROOT, exclusive, manual).then((r) => (r?.changed && dispatchEvent(new Event(FOLDER_CHANGED)), r));
+  const run = () => void sync();
+  addEventListener("ore:sync-request", () => void sync(true)
     .catch((e) => dispatchEvent(new CustomEvent("ore:sync-said", { detail: { text: e instanceof Error ? e.message : String(e), kind: "error" } })))
-    .finally(() => manual && dispatchEvent(new Event("ore:sync-checked")));
-  addEventListener("ore:sync-request", () => run(true));
+    .finally(() => dispatchEvent(new Event("ore:sync-checked"))));
   addEventListener("visibilitychange", () => document.hidden && run());
-  setTimeout(run, 0);
+  // Woken by Ore Sync's silent push while closed (Push.swift): pulls, and answers whether anything came.
+  (window as { __oreWoken?: () => Promise<boolean> }).__oreWoken = () => sync().then((r) => !!r?.changed);
+  // The first sync waits a moment for this phone's push id, so what it sends never wakes this same phone.
+  void Promise.race([registerPush(), new Promise((r) => setTimeout(r, 3000))]).then(run);
 }
 
 /** A file the share sheet saved to the inbox is listed, not loaded (fs.ts): this phone's own come in as bytes

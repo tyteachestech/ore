@@ -24,6 +24,11 @@
       </array>
     </dict>
   </array>
+  <!-- Ore Sync's silent push wakes the app to pull while it is closed (Push.swift). -->
+  <key>UIBackgroundModes</key>
+  <array>
+    <string>remote-notification</string>
+  </array>
   <key>NSUbiquitousContainers</key>
   <dict>
     <key>iCloud.com.tylerpoelking.ore</key>
