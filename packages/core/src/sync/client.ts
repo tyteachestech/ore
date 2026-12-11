@@ -276,6 +276,9 @@ async function push(d: Device, result: Result): Promise<boolean> {
     if (res.ok) {
       remember(d.state, id, was);
       d.state.files[id] = { path: path ?? was!.path, version: res.entry.version, blob: res.entry.blob, hash };
+      // Its own write, next in the log: nothing lies between, so the next pull needn't fetch it back, and the live
+      // line's news of it is no news here (live.ts).
+      if (res.entry.seq === d.state.seq + 1) d.state.seq = res.entry.seq;
     } else if ("current" in res) {
       await take(d, res.current, result);
       again = true;
