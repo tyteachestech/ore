@@ -25,7 +25,7 @@ test("an icon only in the automatic set comes through too", () => {
   expect(s!.dots!.length).toBeGreaterThan(20);
 });
 
-// F-new-share-colours: the share sheet kept the colours retro.css had replaced (D406), because this read styles.css alone.
+// F1269: the share sheet kept the colours retro.css had replaced (D406), because this read styles.css alone.
 test("the card's colours are the skill colours the app shows", () => {
   const css = ["styles.css", "retro.css"].map((f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8")).join("\n");
   for (const c of SKILL_COLORS) {
