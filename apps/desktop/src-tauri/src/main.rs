@@ -178,7 +178,15 @@ fn run(args: Vec<String>, stdin: Option<String>, app: Option<AppHandle>, job: Op
         thread::spawn(move || {
             let mut rest = String::new();
             for line in BufReader::new(pipe).lines().map_while(Result::ok) {
-                match (serde_json::from_str::<Value>(&line).ok().and_then(|v| v.get("progress").cloned()), &app) {
+                let said = serde_json::from_str::<Value>(&line).ok();
+                // `ore sync watch`: a synced file changed and the folder is quiet again (src/sync.ts syncs then).
+                if said.as_ref().is_some_and(|v| v.get("watch").and_then(Value::as_str) == Some("changed")) {
+                    if let Some(app) = &app {
+                        let _ = app.emit("ore-sync-watch", ());
+                    }
+                    continue;
+                }
+                match (said.and_then(|v| v.get("progress").cloned()), &app) {
                     (Some(p), Some(app)) => drop(app.emit("ore-progress", p)),
                     (Some(_), None) => {}
                     _ => rest.push_str(&(line + "\n")),
