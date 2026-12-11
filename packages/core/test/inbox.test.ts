@@ -252,3 +252,26 @@ test("phone fetches the page and poster outside the write turn and commits the r
     globalThis.fetch = before;
   }
 });
+
+test("an image in a queued document never holds a phone write turn", async () => {
+  const lib = await tempLibrary();
+  const file = join(lib.root, "lesson.md");
+  writeFileSync(file, "# A lesson\n\nUse a specific example.\n\n![Example](https://example.org/diagram.png)\n");
+  queueFile(lib, file);
+  const { importOnPhone } = await import("../src/ingest/index.ts");
+  const before = globalThis.fetch;
+  const locks: boolean[] = [];
+  let busy = false;
+  globalThis.fetch = Object.assign(async () => {
+    locks.push(busy);
+    return new Response(null, { status: 404 });
+  }, { preconnect: before.preconnect }) as typeof fetch;
+  try {
+    const result = await importOnPhone(lib, async (f) => {
+      busy = true;
+      try { return await f(); } finally { busy = false; }
+    });
+    expect(result.added).toHaveLength(1);
+    expect(locks).toEqual([false]);
+  } finally { globalThis.fetch = before; }
+});

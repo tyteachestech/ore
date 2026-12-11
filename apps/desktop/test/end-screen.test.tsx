@@ -733,3 +733,11 @@ test("the warm spotlight belongs to a level this session earned, even with Reduc
     await s.done();
   }
 });
+
+test("a level synced during practice cannot take the spotlight from the skill practised here", async () => {
+  reduce = true;
+  const level = (n: number) => ({ ...today(true, 600_000), skills: ["elsewhere", "ai"].map((skill) => ({ skill, level: n })) }) as never;
+  const s = await mount(end(["ai"], level(1), level(2)));
+  expect(s.body.querySelector(".end-says .says-line")?.textContent).toBe("AI hit level 2.");
+  await s.done();
+});

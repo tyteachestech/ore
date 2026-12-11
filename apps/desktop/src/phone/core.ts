@@ -238,8 +238,11 @@ export const pull = () =>
 /** With Ore Sync on: once at launch (the screens read again when something came), and as the app leaves, so what he
  *  did here reaches the Mac. While it shows, PhoneApp's look every 30 s (`pull`) syncs too. */
 function keepSyncing() {
-  const run = () => void syncNow(ROOT, exclusive).then((r) => r?.changed && dispatchEvent(new Event(FOLDER_CHANGED)));
-  addEventListener("ore:sync-request", run);
+  const run = (manual = false) => void syncNow(ROOT, exclusive, manual)
+    .then((r) => r?.changed && dispatchEvent(new Event(FOLDER_CHANGED)))
+    .catch((e) => dispatchEvent(new CustomEvent("ore:sync-said", { detail: { text: e instanceof Error ? e.message : String(e), kind: "error" } })))
+    .finally(() => manual && dispatchEvent(new Event("ore:sync-checked")));
+  addEventListener("ore:sync-request", () => run(true));
   addEventListener("visibilitychange", () => document.hidden && run());
   setTimeout(run, 0);
 }

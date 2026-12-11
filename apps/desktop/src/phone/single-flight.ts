@@ -2,10 +2,15 @@
 // next call starts a fresh one. On the iPhone a call to the shell can be lost while iOS suspends the app, and its
 // promise then never settles: without the limit every later sync waited on it for good (F1254).
 
-export function singleFlight<T>(start: () => Promise<T>, stale: number, now: () => number = Date.now): () => Promise<T> {
+export function singleFlight<T>(start: () => Promise<T>, stale: number, now: () => number = Date.now): (fresh?: boolean) => Promise<T> {
   let running: { p: Promise<T>; at: number } | null = null;
-  return () => {
-    if (running && now() - running.at < stale) return running.p;
+  // A manual request needs a pass that starts after the press. Several requests
+  // waiting for the same run all join the one fresh pass.
+  return function run(fresh = false): Promise<T> {
+    if (running && now() - running.at < stale) {
+      if (!fresh) return running.p;
+      return running.p.then(() => run(), () => run());
+    }
     const mine = { p: start(), at: now() };
     running = mine;
     void mine.p.then(

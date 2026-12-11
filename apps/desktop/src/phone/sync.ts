@@ -65,9 +65,9 @@ const tell = syncTeller("this iPhone", (text, kind) => dispatchEvent(new CustomE
 /** One sync, when Ore Sync is on (null when it's off). Each file's read and write runs in `turn`, between commands,
  *  never during one; the network waits in between hold nothing up. A failure is said (once), and answers null. */
 let asked: { prefix: string; turn: <T>(f: () => Promise<T>) => Promise<T> } | null = null;
-export function syncNow(prefix: string, turn: <T>(f: () => Promise<T>) => Promise<T>): Promise<Result | null> {
+export function syncNow(prefix: string, turn: <T>(f: () => Promise<T>) => Promise<T>, fresh = false): Promise<Result | null> {
   asked = { prefix, turn };
-  return flight();
+  return flight(fresh);
 }
 
 /** Which run is the latest: one let go as stale that wakes later never saves its older state over a newer one's. */

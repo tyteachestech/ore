@@ -912,3 +912,14 @@ test("Then and now only pairs answers to the same question, including remixes", 
     else expect(pair).toBeUndefined();
   }
 });
+
+test("Then and now never puts earlier words under a rewritten question", async () => {
+  const { lib, cards } = await library(1);
+  const card = cards[0]!.meta.id;
+  const now = new Date();
+  await recordReview(lib, card, { rating: 1, confidence: 1, answer: "A guess", now: new Date(+now - 35 * 864e5) });
+  writeCardContent(findCard(lib, card), { question: "What changed in the second example?" });
+  await startSession(lib, now);
+  await recordReview(lib, card, { rating: 3, confidence: 2, answer: "The scope", now });
+  expect((await endSession(lib, now)).then_now).toBeUndefined();
+});

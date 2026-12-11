@@ -2568,6 +2568,10 @@ button.home-plan:hover { color: var(--text); }
 .then-now dt:last-of-type { color: var(--c-green); }
 .then-now dd { margin: 0; color: var(--text); overflow-wrap: anywhere; white-space: pre-wrap; user-select: text; }
 .then-now dd[data-then] { color: var(--muted); }
+.then-now:not([data-expanded]) :is(.then-now-q, dd) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.then-now:not([data-expanded]) .then-now-q { -webkit-line-clamp: 2; }
+.then-now .quiz-ghost { margin-top: 8px; min-height: 32px; }
+.phone .then-now .quiz-ghost { min-height: 44px; }
 .phone .then-now dl { grid-template-columns: minmax(0, 1fr); gap: 4px; font-size: 16px; }
 .phone .then-now dt:last-of-type { margin-top: 12px; }
 /* D165: three pixel bars, one per tap; cells are square so the 8-bit grid stays sharp. */
@@ -3579,12 +3583,13 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
   inset: auto;
   width: fit-content;
   max-width: 100%;
-  padding: 6px 14px 6px 0;
+  padding: 6px 16px 6px 10px;
+  border-color: var(--border);
   text-align: left;
   transform: none;
   animation: none;
 }
-.review-end[data-ending="daily"] .says.end-says::after { content: none; }
+.review-end[data-ending="daily"] .says.end-says::after { left: -5px; top: calc(50% - 4px); bottom: auto; border-width: 0 0 1px 1px; }
 .review-end[data-ending="daily"] .says-line { color: var(--muted); font: 400 15px/1.4 var(--font); letter-spacing: normal; }
 .end-summary { grid-area: 2 / 2; text-align: left; overflow-wrap: anywhere; }
 .end-summary h2 { margin: 0; font: 650 24px/1.15 var(--font); letter-spacing: -0.025em; text-wrap: balance; }
@@ -3607,20 +3612,22 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 [data-ending="spotlight"] .end-lap-n .dot-number { width: auto; max-width: 132px; height: 46px; }
 [data-ending="spotlight"] .end-stage-mid { scale: 0.8; }
 .review-end[data-ending="spotlight"] .end-emblem { padding-top: 0; }
+[data-ending="spotlight"] .end-emblem:not(:has(.end-says)) .review-mole { margin-top: 55px; }
 .review-end[data-ending="spotlight"] .says.end-says {
   position: relative;
   inset: auto;
   width: auto;
   max-width: 100%;
-  padding: 8px 0;
-  background: transparent;
+  padding: 8px 16px;
+  border-color: var(--border);
+  margin-bottom: 12px;
   transform: none;
   animation: none;
   text-align: center;
-  order: 1;
+  order: -1;
 }
-.review-end[data-ending="spotlight"] .says.end-says::after { content: none; }
-.review-end[data-ending="spotlight"] .says-line { font: 600 24px/1.25 ui-serif, Georgia, serif; letter-spacing: -0.01em; text-wrap: balance; }
+.review-end[data-ending="spotlight"] .says.end-says::after { left: calc(50% - 4px); top: auto; bottom: -5px; border-width: 0 1px 1px 0; }
+.review-end[data-ending="spotlight"] .says-line { font: 600 20px/1.25 var(--label); letter-spacing: -0.01em; text-wrap: balance; }
 
 .phone .review-end .quiz-faint { margin-top: 24px; }
 .phone .review-end .review-foot { flex-direction: column-reverse; align-self: stretch; gap: 4px; margin-top: auto; padding-top: 32px; }

@@ -163,7 +163,7 @@ export function mine(l: QueuedLink, now = Date.now(), device = deviceName()): bo
  *  including unchanged reasons: notification deduplication must not turn a failed retry into success. */
 export async function importQueued<T extends { id: string; title: string }>(lib: Library, add: (input: string, skills: string[]) => Promise<T>, now = Date.now(), phone?: {
   turn: <R>(f: () => Promise<R>) => Promise<R>;
-  prepare: (url: string, skills: string[]) => Promise<() => Promise<T>>;
+  prepare: (input: string, skills: string[], file: boolean) => Promise<() => Promise<T>>;
 }): Promise<{ added: (T & { url: string; inbox: string })[]; failed: QueuedLink[]; errors: QueuedLink[] }> {
   // `inbox` is the waiting item's own id: the share card asks the app to open what that item became.
   const added: (T & { url: string; inbox: string })[] = [];
@@ -175,14 +175,15 @@ export async function importQueued<T extends { id: string; title: string }>(lib:
     if (!mine(l, now)) continue;
     // F1081: the network wait owns no turn. Both outcomes rejoin the same queue as
     // edits, and check for a removal (including one from sync) before writing.
-    const prepared = phone && !l.file
-      ? await phone.prepare(l.url, l.skills).catch((e: unknown) => async (): Promise<T> => { throw e; })
+    const input = l.file ? join(paths.inbox(lib), l.file) : l.url;
+    const prepared = phone
+      ? await phone.prepare(input, l.skills, !!l.file).catch((e: unknown) => async (): Promise<T> => { throw e; })
       : undefined;
     await turn(async () => {
       if (!existsSync(item(lib, l))) return;
       let got: T;
       try {
-        got = prepared ? await prepared() : await add(l.file ? join(paths.inbox(lib), l.file) : l.url, l.skills);
+        got = prepared ? await prepared() : await add(input, l.skills);
       } catch (e) {
         const error = e instanceof Error ? e.message : String(e);
         if (!existsSync(item(lib, l))) return;

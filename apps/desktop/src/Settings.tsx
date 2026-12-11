@@ -1,6 +1,5 @@
 import { Working } from "./Working";
 import { syncProblem, SYNC_UPDATED } from "./sync-said";
-import type { NoteVersion } from "../../../packages/core/src/sync/client";
 import { popUpShift } from "./pop-up";
 import { BookOpen, CaretUpDown, GearSix, Tick, Keyboard, MagnifyingGlass, Minus, Plus, Sparkle, Target, X } from "./icons";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
@@ -14,7 +13,7 @@ import { escTaken, Hint } from "./Hint";
 import { onBackdrop, Trap } from "./Trap";
 import { comboOf, inTextField, is, label, rebind, useKeymap } from "./keys";
 import { change, valueChange } from "./change";
-import { ore, opt, PHONE } from "./ore";
+import { ore, opt, PHONE, type SyncHistory } from "./ore";
 import { cloud } from "./cloud";
 import { MoreButton } from "./Menu";
 import { setSounds, setVoice, useSounds, useVoice } from "./sfx";
@@ -886,11 +885,11 @@ function SyncRows() {
   );
 }
 
-type NoteIndex = { lastComplete?: number; notes: NoteVersion[] };
+type NoteIndex = Exclude<SyncHistory, string>;
 
 async function historyOfNotes(blob?: string) {
   if (PHONE) return (await import("./phone/sync")).noteHistory(blob);
-  return ore<NoteIndex | string>("sync", "history", ...(blob ? [blob] : []));
+  return ore<SyncHistory>("sync", "history", ...(blob ? [blob] : []));
 }
 
 /** Like Notes, show the earlier writing on its own. A copy leaves the current note intact. */
@@ -905,16 +904,20 @@ function SyncActivity() {
     let reads = 0;
     const refresh = () => {
       const n = ++reads;
-      setChecking(false);
       setProblem(syncProblem());
       void historyOfNotes().then((v) => {
         if (n === reads && v && typeof v !== "string") setIndex(v);
       }, () => n === reads && setProblem("Couldn’t read sync history. Check your connection and try again."));
     };
     refresh();
+    // An automatic pass may have started before the last edit. Wait for the
+    // requested pass even when another one finishes while it is queued.
+    const checked = () => setChecking(false);
+    window.addEventListener("ore:sync-checked", checked);
     window.addEventListener(SYNC_UPDATED, refresh);
     return () => {
       reads++;
+      window.removeEventListener("ore:sync-checked", checked);
       window.removeEventListener(SYNC_UPDATED, refresh);
     };
   }, []);

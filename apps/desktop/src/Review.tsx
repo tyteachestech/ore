@@ -1584,6 +1584,41 @@ function Tally({ tiles, go, onDone }: { tiles: Tile[]; go: boolean; onDone: () =
   );
 }
 
+/** Keep long examples compact until asked. Offer expansion only if a line
+ *  actually fell outside the preview, including after a window resize. */
+function ThenNow({ pair }: { pair: NonNullable<End["session"]["then_now"]> }) {
+  const box = useRef<HTMLElement>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [clipped, setClipped] = useState(false);
+  useEffect(() => {
+    const node = box.current;
+    if (!node || expanded) return;
+    const lines = [...node.querySelectorAll<HTMLElement>(".then-now-q, dd")];
+    const measure = () => setClipped(lines.some((l) => l.scrollHeight > l.clientHeight + 1));
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    lines.forEach((l) => observer.observe(l));
+    return () => observer.disconnect();
+  }, [pair, expanded]);
+  return (
+    <section className="then-now" ref={box} aria-label="Then and now" data-expanded={expanded || undefined}>
+      <p className="then-now-q">{pair.question.replace(/_{4,}/g, "____")}</p>
+      <dl>
+        <dt>{weeksAgo(pair.then_ts)} ago</dt>
+        <dd data-then>{pair.then}</dd>
+        <dt>Today</dt>
+        <dd>{pair.now}</dd>
+      </dl>
+      {clipped && (
+        <button className="quiz-ghost" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+          {expanded ? "Show less" : "Show full comparison"}
+        </button>
+      )}
+    </section>
+  );
+}
+
 /** The end of a session (D62): the ring fills by this session's minutes and bursts if it closed
  *  just now, a skill that went up a level says so, and the count is of memories kept, never a score. */
 export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end: End; skills: Skill[]; quick?: boolean; onDone: () => void; onAgain: () => void; onDig?: (skill: string) => void }) {
@@ -1624,7 +1659,7 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
   const short = t.counts && t.caught_up && t.active_ms < t.goal_ms;
   // The quick quiz's title says what happened, never a cheer (Tyler 2026-11-14).
   const title = short ? "All caught up · today counts" : closed ? "Goal met" : `${s.reviews} answered`;
-  const ups = t.skills.filter((k) => k.level > (b?.skills.find((x) => x.skill === k.skill)?.level ?? k.level));
+  const ups = t.skills.filter((k) => s.cut?.includes(k.skill) && k.level > (b?.skills.find((x) => x.skill === k.skill)?.level ?? k.level));
   // D190: the cart tips this session's ore into the ring, once, when there is something to tip: ring dots this
   // session lit, or gems it cut. Not in the quick quiz, on the phone, or under Reduce Motion.
   const [host, setHost] = useState<HTMLDivElement | null>(null);
@@ -1649,7 +1684,7 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
   }, [host]);
   // A device can sync a level while this session is open. Only light the lamp for
   // a skill this session actually contributed a gem to.
-  const spotlight = !quick && s.kept > 0 && ups.some((k) => s.cut?.includes(k.skill));
+  const spotlight = !quick && s.kept > 0 && ups.length > 0;
   const ringSize = spotlight ? 192 : 128;
   const shown = (s.cut ?? []).slice(0, CUT_SHOWN);
   const [pour] = useState(() => {
@@ -1933,17 +1968,7 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
   // "Caught up" never hides the new cards the daily limits hold back (D65).
   const held = t.caught_up && t.new_waiting > 0 && <p className="quiz-faint">{waiting(t)}</p>;
   // Put the two answers before the numbers. The quick quiz keeps its compact list first.
-  const comparison = s.then_now && (
-    <section className="then-now" aria-label="Then and now">
-      <p className="then-now-q">{s.then_now.question.replace(/_{4,}/g, "____")}</p>
-      <dl>
-        <dt>{weeksAgo(s.then_now.then_ts)} ago</dt>
-        <dd data-then>{s.then_now.then}</dd>
-        <dt>Today</dt>
-        <dd>{s.then_now.now}</dd>
-      </dl>
-    </section>
-  );
+  const comparison = s.then_now && <ThenNow pair={s.then_now} />;
   return (
     <div className={`review-end${pour ? " carted" : ""}`} role="status" ref={setHost} data-ending={quick ? undefined : spotlight ? "spotlight" : "daily"} data-missed={missedOpen || undefined}>
       {pour && stage !== "done" && host && (

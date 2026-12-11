@@ -649,17 +649,24 @@ async function prepareSource(input: string, opts: AddOptions, isUrl: boolean) {
   return withImages(draft, opts.imagesIn);
 }
 
-/** In-process imports on iPhone. Only links are prepared away from the library. Files
- *  in inbox/ belong to the queue and must stay protected through the read. */
+/** In-process imports on iPhone. Snapshot a shared file under the same lock as
+ *  removal. Fetch remote images from the snapshot before taking another turn. */
 export async function importOnPhone(lib: Library, turn: Turn) {
   const describe = (i: Item & Partial<Kept>) => ({ id: i.meta.id, title: i.meta.title, kept: !!i.kept });
   const add = async (path: string, skills: string[]) => describe(await addSource(lib, path, { skills, owe: true }));
   const result = await importQueued(lib, add, Date.now(), {
     turn,
-    async prepare(url, skills) {
+    async prepare(url, skills, file) {
+      const opts = { skills, owe: true };
+      if (file) {
+        const draft = await turn(() => fromFile(resolve(url), opts, url));
+        if (!draft.body.trim() && !draft.owed?.length) throw new Error("Found no text to read in that. Copy the text and paste it here instead.");
+        const ready = await withImages(draft);
+        const picture = await prepareWebPicture(ready);
+        return async () => describe(await saveSource(lib, url, opts, false, ready, picture));
+      }
       if (!/^https?:\/\//i.test(url) || !URL.canParse(url)) throw new Error("That link looks cut off. Copy it again from the address bar.");
       const input = untracked(url);
-      const opts = { skills, owe: true };
       if (await turn(async () => !!byLink(lib, input, true))) {
         return async () => {
           const had = byLink(lib, input, true);
