@@ -2614,6 +2614,20 @@ button.home-plan:hover { color: var(--text); }
 /* The warning over an unexpected rating (D237) is the bar's top line: the bar grows up, the four stay where they are. */
 .review-bar .review-guard { width: 100%; max-width: 640px; margin: 0 auto; }
 .quick .review-bar { padding: 8px 22px 11px; }
+/* While he answers, how sure, Hint, No idea and Check are the bar (D-new-answer-bar), in one row as wide as the
+   exercise's column and a third again; a narrow window wraps the buttons under how sure. The exercise stands in
+   the middle of the window over it (margin: auto in a column keeps a tall one scrolling from its top). */
+.review-bar.answer-bar { padding-top: 14px; padding-bottom: 14px; }
+.answer-row { width: 100%; max-width: 880px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; }
+.answer-row .quiz-label { margin: 0; white-space: nowrap; }
+.answer-row .quiz-sure { flex: 1 1 360px; max-width: 420px; margin: 0; }
+.answer-row .review-retry { margin: 0; }
+.answer-row .review-foot { margin: 0 0 0 auto; }
+.review:has(.answer-bar) .review-keys { border-top: 0; }
+:where(:root:not(.phone)) .review:not(.quick *) .review-body:has(> .review-card) { display: flex; flex-direction: column; }
+:where(:root:not(.phone)) .review:not(.quick *) .review-body > .review-card { width: 100%; margin: auto; }
+:where(:root:not(.phone)) .review:not(.quick *) .review-q { font-size: 30px; line-height: 1.25; }
+body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
 /* Under 840px the centred column would start under the radio, whatever room the mole takes on the right,
    so there the page and the bar start to the radio's right. */
 @media (max-width: 840px) { :where(:root:not(.phone)) :is(.review-body, .review-bar):not(.quick *) { padding-left: 76px; } }
