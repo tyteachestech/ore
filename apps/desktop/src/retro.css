@@ -36,7 +36,6 @@
   --accent: #e4e4e2;
   --focus: rgba(228, 228, 226, 0.45);
   --halo: 0 0 0 3px rgba(228, 228, 226, 0.1);
-  --float: 0 0 0 1px #303030, 0 8px 24px rgba(0, 0, 0, 0.35);
   /* Jewel intents and skills (Tyler 2026-12-07: "more vibrant"): each hue at the strongest chroma sRGB holds with its
      lightness kept between 0.73 and 0.82 (OKLCH), so none shouts over another; every one is 6:1 or more on --bg.
      Colour still only means something: an intent, a skill, progress. */
@@ -202,7 +201,7 @@
 .pick-row[aria-checked="true"] .pick-box { background: var(--paper); color: var(--ink); box-shadow: 0 2px 0 #6b6a66; }
 
 /* The skill badge: a matte tile in the skill's colour, no outline (Tyler, 2026-10-29), soft corners (D184). */
-.skill-badge, .skill-badge.tinted { box-shadow: none; background: color-mix(in srgb, var(--skill, var(--muted)) 26%, var(--bg)); }
+.skill-badge, .skill-badge.tinted { box-shadow: none; }
 .skill-badge:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 /* Settings follows the skill page (Tyler, 2026-10-31): each group is a mono label (no rule under it, D329) and its rows
