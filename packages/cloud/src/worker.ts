@@ -32,6 +32,9 @@ interface Env {
 
 /** The caller's address, as the Worker passes it on: Cloudflare writes `cf-connecting-ip` itself. */
 const CALLER = "x-ore-caller";
+/** The Worker's own question to `Ore`, whose person a session is: set only by the Worker, taken off every request
+ *  from outside. */
+const WHO = "x-ore-who";
 
 export class Importer extends Container<Env> {
   override defaultPort = 8080;
@@ -56,18 +59,51 @@ export class Library extends DurableObject<Env> {
       remove: async (names) => (names.length ? env.SYNC.delete(names.map((n) => prefix + n)) : undefined),
     };
     this.log = library(objectSql(ctx.storage.sql), blobs);
+    // A device's keep-alive is answered without waking the object (WebSocket hibernation: idle lines cost nothing).
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
+  }
+  /** The log's newest sequence and its id (a new one when the log starts again), as the live line says them. */
+  private head() {
+    const { seq, log } = this.log.changes(Number.MAX_SAFE_INTEGER);
+    return { seq, log };
   }
   override async fetch(req: Request): Promise<Response> {
     const url = new URL(req.url);
+    // The live line (live.ts in core): the log's newest sequence now, then after every write. Nothing else is said.
+    if (url.pathname === "/sync/live") {
+      if (req.headers.get("upgrade")?.toLowerCase() !== "websocket") return json({ error: "open it as a WebSocket" }, 426);
+      const [device, here] = Object.values(new WebSocketPair());
+      this.ctx.acceptWebSocket(here!);
+      here!.send(JSON.stringify(this.head()));
+      return new Response(null, { status: 101, webSocket: device });
+    }
     if (url.pathname === "/wipe") {
       await this.log.wipe();
+      // The account is gone: its devices' live lines end with it.
+      for (const line of this.ctx.getWebSockets()) line.close(1000, "deleted");
       await this.ctx.storage.deleteAlarm();
       return json({ wiped: true });
     }
+    const before = this.head().seq;
     const res = await syncRoute(this.log, req, url);
+    const now = this.head();
+    if (now.seq !== before) {
+      const news = JSON.stringify(now);
+      for (const line of this.ctx.getWebSockets()) {
+        try {
+          line.send(news);
+        } catch {}
+      }
+    }
     // Old versions go a day at a time once there are any to go.
     if (req.method !== "GET" && !(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(Date.now() + 86_400_000);
     return res;
+  }
+  override webSocketMessage() {}
+  override webSocketClose(line: WebSocket, code: number) {
+    try {
+      line.close(code === 1005 ? 1000 : code);
+    } catch {}
   }
   override async alarm() {
     await this.log.prune();
@@ -87,6 +123,7 @@ const objectSync = (ns: DurableObjectNamespace<Library>): Sync => ({
 
 export class Ore extends DurableObject<Env> {
   private handle: ReturnType<typeof handler>;
+  private auth: ReturnType<typeof authFromEnv>;
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     const db = objectSql(ctx.storage.sql);
@@ -120,17 +157,33 @@ export class Ore extends DurableObject<Env> {
     } catch (e) {
       console.error("Ore's AI is off:", e instanceof Error ? e.message : e);
     }
+    this.auth = auth;
     this.handle = handler(auth, limiter(10, 900, undefined, undefined, { sql: db, name: "sign-in" }), toContainer, ai, db, objectSync(env.LIBRARY));
   }
-  override fetch(req: Request): Promise<Response> {
+  override async fetch(req: Request): Promise<Response> {
+    if (req.headers.get(WHO)) {
+      const bearer = req.headers.get("authorization")?.match(/^Bearer (\S+)$/i)?.[1];
+      const account = bearer ? await this.auth.accounts.open(bearer) : null;
+      return account ? json({ person: account.id }) : json({ error: "Sign in to Ore Cloud first." }, 401);
+    }
     return this.handle(req, req.headers.get(CALLER) ?? "unknown");
   }
 }
 
 export default {
-  fetch(req: Request, env: Env): Promise<Response> {
+  async fetch(req: Request, env: Env): Promise<Response> {
     const headers = new Headers(req.headers);
     headers.set(CALLER, req.headers.get("cf-connecting-ip") ?? "unknown");
-    return env.ORE.getByName("ore").fetch(new Request(req, { headers }));
+    headers.delete(WHO);
+    const ore = env.ORE.getByName("ore");
+    // Ore Sync's live line goes straight from here to the person's Library object, once `Ore` has said whose the
+    // session is: a line held open through `Ore` would keep the one object everyone signs in through awake.
+    if (new URL(req.url).pathname === "/sync/live") {
+      const who = await ore.fetch(new Request(req.url, { headers: { [WHO]: "1", authorization: req.headers.get("authorization") ?? "" } }));
+      if (!who.ok) return who;
+      const { person } = (await who.json()) as { person: string };
+      return env.LIBRARY.getByName(person).fetch(new Request("http://library/sync/live", { headers: req.headers }));
+    }
+    return ore.fetch(new Request(req, { headers }));
   },
 } satisfies ExportedHandler<Env>;

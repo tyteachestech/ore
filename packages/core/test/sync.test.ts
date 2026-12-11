@@ -178,6 +178,21 @@ describe("devices in step", () => {
     for (const e of s.head.values()) expect(e.id).not.toContain("notes");
   });
 
+  test("a device's own writes, next in the log, move it on: it is up to date with no pull of them back", async () => {
+    const s = standIn();
+    const [mac, phone] = await devices(2, s.remote, [{ "a.md": "a", "b.md": "b" }]);
+    await sync(mac!.d);
+    expect(mac!.d.state.seq).toBe(2);
+    // Another device's write in between: this one can't skip past what it hasn't seen.
+    await sync(phone!.d);
+    phone!.map.set("c.md", enc.encode("c"));
+    await sync(phone!.d);
+    mac!.map.set("a.md", enc.encode("A"));
+    await sync(mac!.d);
+    expect(mac!.text()["c.md"]).toBe("c");
+    expect(mac!.d.state.seq).toBe(4);
+  });
+
   test("what stays on each device never syncs: the index, .ore and git", async () => {
     const s = standIn();
     const [mac] = await devices(1, s.remote, [{ ".index/db.sqlite": "x", ".ore/sync.json": "x", ".git/HEAD": "x", "a.md": "a" }]);
