@@ -26,7 +26,7 @@ export function endSays(o: { session: SessionEnd; today: Today; closed: boolean;
   const rare: Said[] = [
     ...o.ups.map((k): Said => ({ text: `${k.name} hit level ${k.level}.`, rare: { kind: "level", skill: k.skill ?? "" } })),
     // Then and now (D248): the two answers stand under the ring; he only points at them.
-    ...(s.then_now ? [{ text: `${weeksAgo(s.then_now.then_ts)} back that one beat you. Read it now.`, rare: { kind: "then" } } satisfies Said] : []),
+    ...(s.then_now ? [{ text: `${weeksAgo(s.then_now.then_ts)} between answers. What changed?`, rare: { kind: "then" } } satisfies Said] : []),
     ...(longGapText(s) ? [{ text: `${s.longest_days} days gone and you still had it.`, rare: { kind: "long" } } satisfies Said] : []),
     ...(rescuedWorthSaying(s) ? [{ text: `${s.rescued} pulled back just before you’d have lost ${s.rescued === 1 ? "it" : "them"}.`, rare: { kind: "rescued" } } satisfies Said] : []),
   ];

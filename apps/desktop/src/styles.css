@@ -2562,11 +2562,14 @@ button.home-plan:hover { color: var(--text); }
 .end-missed-a { color: var(--text-read); font-size: 15px; line-height: 1.5; }
 .phone .end-missed-q, .phone .end-missed-a { font-size: 16px; }
 .then-now { width: min(520px, 100%); margin: 18px auto 0; text-align: left; }
-.then-now-q { margin: 0 0 8px; padding-bottom: 8px; color: var(--text); font-size: 14px; font-weight: 600; line-height: 20px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.then-now dl { display: grid; grid-template-columns: 92px 1fr; gap: 6px 12px; margin: 0; font-size: 13px; line-height: 19px; }
-.then-now dt { color: var(--faint); font-family: var(--label); font-size: 11px; line-height: 19px; }
-.then-now dd { margin: 0; color: var(--text); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.then-now-q { margin: 0 0 16px; color: var(--text); font-size: 16px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.then-now dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 16px 20px; margin: 0; font-size: 14px; line-height: 1.5; }
+.then-now dt { color: var(--muted); font-family: var(--label); font-size: 13px; font-weight: 500; }
+.then-now dt:last-of-type { color: var(--c-green); }
+.then-now dd { margin: 0; color: var(--text); overflow-wrap: anywhere; white-space: pre-wrap; user-select: text; }
 .then-now dd[data-then] { color: var(--muted); }
+.phone .then-now dl { grid-template-columns: minmax(0, 1fr); gap: 4px; font-size: 16px; }
+.phone .then-now dt:last-of-type { margin-top: 12px; }
 /* D165: three pixel bars, one per tap; cells are square so the 8-bit grid stays sharp. */
 .review-calibration { margin: 10px 0 0; display: grid; gap: 4px; justify-items: center; color: var(--muted); font-size: 13px; }
 .review-calibration-label { color: var(--faint); font-family: var(--label); font-size: 11px; }
@@ -3553,6 +3556,72 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
    the screen's middle whatever each one's words (two tiles of unlike width, centred as a group, leaned left). */
 .phone .end-tally { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; width: 100%; margin-top: 24px; }
 .phone .end-tally li { width: auto; }
+/* The full receipt gives the answer comparison the width of a short paragraph.
+   Leave the mole over the ring so the cart still tips into it. */
+.review-end[data-ending] { max-width: 520px; }
+.review-end[data-ending="daily"] .end-emblem {
+  display: grid;
+  grid-template-columns: 128px minmax(0, 1fr);
+  grid-template-rows: minmax(84px, auto) auto;
+  column-gap: 20px;
+  padding-top: 0;
+}
+[data-ending="daily"] .end-emblem::before { content: none; }
+[data-ending="daily"] .review-mole { grid-area: 1 / 1; justify-self: center; align-self: end; }
+[data-ending="daily"] .end-ring { grid-area: 2 / 1; }
+[data-ending="daily"] .end-lap-n .dot-number { width: auto; max-width: 84px; height: 31px; }
+[data-ending="daily"] .end-lap-min { margin-top: 6px; }
+[data-ending="daily"] .end-stage-mid { scale: 0.53; position: absolute; }
+[data-ending="daily"] .end-ring > .review-cut { position: absolute; width: 160px; scale: 0.5; }
+.review-end[data-ending="daily"] .says.end-says {
+  grid-area: 1 / 2;
+  position: relative;
+  inset: auto;
+  width: fit-content;
+  max-width: 100%;
+  padding: 6px 14px 6px 0;
+  text-align: left;
+  transform: none;
+  animation: none;
+}
+.review-end[data-ending="daily"] .says.end-says::after { content: none; }
+.review-end[data-ending="daily"] .says-line { color: var(--muted); font: 400 15px/1.4 var(--font); letter-spacing: normal; }
+.end-summary { grid-area: 2 / 2; text-align: left; overflow-wrap: anywhere; }
+.end-summary h2 { margin: 0; font: 650 24px/1.15 var(--font); letter-spacing: -0.025em; text-wrap: balance; }
+.end-summary p { margin: 7px 0 0; font: 400 15px/1.4 var(--font); color: var(--muted); }
+[data-ending] .then-now { margin: 28px 0 12px; }
+[data-ending] .then-now-q { font-size: 20px; letter-spacing: -0.015em; }
+[data-ending] .then-now dl { font-size: 16px; }
+[data-ending] .then-now dt { font: 550 14px/1.7 var(--font); }
+:root:not(.phone) .review-end[data-ending] .review-foot { justify-content: flex-end; }
+.phone .end-summary h2 { font-size: 20px; }
+.phone .review-end[data-ending="daily"] .end-emblem { column-gap: 12px; }
+
+/* A level earned in this session turns on the miner's lamp. A static pool of
+   light also works with Reduce Motion. The mole names the skill and level. */
+[data-ending="spotlight"] .end-emblem {
+  background: radial-gradient(ellipse 50% 68% at 50% 26%, color-mix(in srgb, var(--c-orange) 22%, transparent), transparent);
+}
+[data-ending="spotlight"] .end-emblem::before { background-image: radial-gradient(circle, color-mix(in srgb, var(--c-orange) 33%, transparent) 1px, transparent 1.5px); }
+[data-ending="spotlight"] .end-ring > .review-cut { scale: 0.78; }
+[data-ending="spotlight"] .end-lap-n .dot-number { width: auto; max-width: 132px; height: 46px; }
+[data-ending="spotlight"] .end-stage-mid { scale: 0.8; }
+.review-end[data-ending="spotlight"] .end-emblem { padding-top: 0; }
+.review-end[data-ending="spotlight"] .says.end-says {
+  position: relative;
+  inset: auto;
+  width: auto;
+  max-width: 100%;
+  padding: 8px 0;
+  background: transparent;
+  transform: none;
+  animation: none;
+  text-align: center;
+  order: 1;
+}
+.review-end[data-ending="spotlight"] .says.end-says::after { content: none; }
+.review-end[data-ending="spotlight"] .says-line { font: 600 24px/1.25 ui-serif, Georgia, serif; letter-spacing: -0.01em; text-wrap: balance; }
+
 .phone .review-end .quiz-faint { margin-top: 24px; }
 .phone .review-end .review-foot { flex-direction: column-reverse; align-self: stretch; gap: 4px; margin-top: auto; padding-top: 32px; }
 .phone .review-end .review-foot .pill-btn.quiz-go { width: 100%; height: 52px; justify-content: center; border-radius: 999px; font: 600 17px var(--font); letter-spacing: 0; }
@@ -4266,7 +4335,10 @@ body:has(.kb-bar) .phone-reader { padding-bottom: var(--kb-bar-inset); }
 @media (prefers-reduced-motion: reduce) { .review-goal { animation: none; } }
 /* On the iPhone the answer buttons stand at the foot, where the Mac's note would cover them (F411):
    there it stands at the top, in the page's own margin over the question. */
-.phone .review-goal { bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 56px); left: 16px; right: 16px; translate: none; justify-content: center; }
+/* F427: the keyboard can leave only a few lines. Keep the celebration in the
+   scroll area, above the next question, so it can never cover the question. */
+.phone .review-goal { position: static; translate: none; justify-content: center; margin-bottom: 16px; }
+.phone .review-goal .says { white-space: normal; flex-wrap: wrap; justify-content: center; }
 .phone .review-goal .mole { display: none; }
 .moment-mole { flex: none; align-self: flex-end; display: inline-grid; margin: 0 0 -14px 2px; }
 .moment-gem { flex: none; display: inline-grid; }

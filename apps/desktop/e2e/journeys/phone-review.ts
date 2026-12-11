@@ -305,7 +305,7 @@ journey("phone: the mole's note that the goal is met never covers the buttons he
     await sure.or(good).or(end).first().waitFor();
     if (await end.count()) break;
     if (await note.isVisible()) {
-      for (const row of ["#review-sure", ".review-rate"]) if ((await over(row)) > 0) throw new Error(`the goal note covers ${row} by ${await over(row)}px`);
+      for (const row of [".review-q", "#review-sure", ".review-rate"]) if ((await over(row)) > 0) throw new Error(`the goal note covers ${row} by ${await over(row)}px`);
       checked++;
     }
     if (await good.count()) {

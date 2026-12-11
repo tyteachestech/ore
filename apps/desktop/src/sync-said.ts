@@ -13,7 +13,7 @@ export function syncTeller(device: string, say: SyncSay) {
   const told = new Set<string>();
   return (r: Pick<Result, "changed" | "conflicts" | "refused" | "pending"> | Error) => {
     problem = r instanceof Error ? r.message : r.refused || (r.pending ? "Some changes are waiting. Ore will retry automatically." : "");
-    if (typeof window !== "undefined") window.dispatchEvent(new Event(SYNC_UPDATED));
+    if (typeof window !== "undefined") window.dispatchEvent(new window.Event(SYNC_UPDATED));
     if (r instanceof Error) {
       if (!told.has("failed")) (told.add("failed"), say(`Ore Sync couldn’t sync: ${r.message}`, "error"));
       return;

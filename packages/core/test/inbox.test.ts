@@ -223,3 +223,32 @@ test("phone imports let a local read through and honour removal while the link w
     gate.resolve();
   }
 });
+
+test("phone fetches the page and poster outside the write turn and commits the result once", async () => {
+  const lib = await tempLibrary();
+  queueLink(lib, "https://example.org/lesson");
+  const { importOnPhone } = await import("../src/ingest/index.ts");
+  const before = globalThis.fetch;
+  let busy = false;
+  const requests: { url: string; locked: boolean }[] = [];
+  globalThis.fetch = Object.assign(async (input: unknown) => {
+    const url = String(input);
+    requests.push({ url, locked: busy });
+    if (url.endsWith(".jpg")) return new Response(null, { status: 404 });
+    const article = "<html><head><title>A lesson</title><meta property='og:image' content='https://example.org/poster.jpg'></head><body><article><h1>A lesson</h1><p>" +
+      "Spacing helps people remember a new concept. ".repeat(22) + "</p></article></body></html>";
+    return new Response(article, { headers: { "content-type": "text/html" } });
+  }, { preconnect: before.preconnect }) as typeof fetch;
+  try {
+    const result = await importOnPhone(lib, async (f) => {
+      busy = true;
+      try { return await f(); } finally { busy = false; }
+    });
+    expect(result.added).toHaveLength(1);
+    expect(requests.some((r) => r.url.endsWith("poster.jpg"))).toBe(true);
+    expect(requests.filter((r) => r.locked)).toEqual([]);
+    expect(queuedLinks(lib)).toEqual([]);
+  } finally {
+    globalThis.fetch = before;
+  }
+});

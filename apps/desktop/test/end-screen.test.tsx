@@ -291,7 +291,8 @@ test("the mole says one line at a session's end: typed out a letter at a time wi
   // Under the emblem nothing of Ore's is left but the row of results (D252).
   expect(flat.q(".review-end > p, .review-end > .end-lines")).toBe(0);
   expect(flat.q(".review-end > .end-tally > li")).toBe(2);
-  expect(flat.q(".review-end h2")).toBe(0);
+  expect(flat.q(".review-end > h2")).toBe(0);
+  expect(flat.body.querySelector(".end-summary h2")?.textContent).toBe("Session complete");
   await flat.done();
 });
 
@@ -452,11 +453,13 @@ test("then and now: his answer from weeks ago over today's, under the ring, and 
   const then_ts = new Date(Date.now() - 29 * 864e5).toISOString();
   Object.assign(e.session, { depth_days: 41, then_now: { card: "c", question: "Why does testing beat rereading?", then_ts, then: "no idea", now: "Retrieval strengthens the memory itself" } });
   const s = await mount(e as never);
+  expect(s.body.querySelector(".end-summary h2")?.textContent).toBe("Then and now");
+  expect(s.q(".end-emblem + .then-now")).toBe(1);
   const box = s.body.querySelector(".then-now")!;
   expect(box.querySelector(".then-now-q")!.textContent).toBe("Why does testing beat rereading?");
   expect([...box.querySelectorAll("dt, dd")].map((x) => x.textContent)).toEqual(["4 weeks ago", "no idea", "Today", "Retrieval strengthens the memory itself"]);
   for (let i = 0; i < 60 && !s.q(".end-says"); i++) await act(async () => void jest.advanceTimersByTime(20));
-  expect(s.body.querySelector(".end-says .says-line")!.textContent).toBe("4 weeks back that one beat you. Read it now.");
+  expect(s.body.querySelector(".end-says .says-line")!.textContent).toBe("4 weeks between answers. What changed?");
   jest.useRealTimers();
   await s.done();
   // Most sessions have none, and then nothing stands there.
@@ -717,4 +720,16 @@ test("what he missed today: a quiet count beside Done opens each missed question
   expect(s.q(".review-end[data-missed]")).toBe(0);
   expect(document.activeElement?.className).toContain("end-missed-open");
   await s.done();
+});
+
+test("the warm spotlight belongs to a level this session earned, even with Reduce Motion", async () => {
+  reduce = true;
+  const level = (n: number) => ({ ...today(true, 600_000), skills: [{ skill: "ai", level: n }] }) as never;
+  for (const [before, after, gems, lit] of [[1, 2, ["ai"], true], [2, 2, ["ai"], false], [1, 2, ["other"], false], [1, 1, [], false]] as const) {
+    const s = await mount(end([...gems], level(before), level(after)));
+    expect(s.q('[data-ending="spotlight"]')).toBe(lit ? 1 : 0);
+    expect(s.q(".end-summary")).toBe(lit ? 0 : 1);
+    expect(s.q(".cart-tip")).toBe(0);
+    await s.done();
+  }
 });

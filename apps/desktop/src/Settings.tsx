@@ -1,3 +1,4 @@
+import { Working } from "./Working";
 import { syncProblem, SYNC_UPDATED } from "./sync-said";
 import type { NoteVersion } from "../../../packages/core/src/sync/client";
 import { popUpShift } from "./pop-up";
@@ -950,8 +951,8 @@ function SyncActivity() {
   const last = index?.lastComplete;
   const status = last ? "Last completed sync " + new Date(last).toLocaleString() + "." : "No completed sync recorded yet.";
   return <>
-    <Row title="Sync status" text={checking ? "Checking…" : problem || status}>
-      <button className="settings-btn" disabled={checking} onClick={() => { setChecking(true); window.dispatchEvent(new Event("ore:sync-request")); }}>Sync now</button>
+    <Row title="Sync status" text={checking ? "Checking…" : problem || (index ? status : "Reading sync history…")}>
+      <button className="settings-btn" disabled={checking} onClick={() => { setChecking(true); window.dispatchEvent(new window.Event("ore:sync-request")); }}>Sync now</button>
     </Row>
     {!!index?.notes.length && <>
       <Row title="Note history" text="Recent versions seen on this device. Copy text back into a note before the version expires.">
@@ -968,7 +969,7 @@ function SyncActivity() {
             {preview.text !== undefined ? <>
               <textarea className="field note-version" aria-label="Earlier note" readOnly value={preview.text} />
               <button className="settings-btn" disabled={!preview.text} onClick={() => void copy()}>{preview.copied ? "Copied" : "Copy text"}</button>
-            </> : !preview.error && <p role="status">Opening version…</p>}
+            </> : !preview.error && <p role="status"><Working label="Opening version…" /></p>}
             {preview.error && <p className="err cloud-error" role="alert">{preview.error}</p>}
           </>}
         </div>;

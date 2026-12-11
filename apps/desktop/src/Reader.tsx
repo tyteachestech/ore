@@ -4643,7 +4643,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       {/* After the text, so Tab reaches the outline once the source's own head is behind him. */}
       {!closedBook && !asTranscript && !PHONE && <Position scroll={scrollRef} doc={docEl.current} ready={ready} onJump={markPlace} early={{ doc: drawing.current, text: shownBody ?? "", tick: drawnTick }} />}
       {/* The phone has no room for the rail: the pill at the top says where he is and opens the sections (D152). */}
-      {!closedBook && !asTranscript && PHONE && <ReadingPill scroll={scrollRef} doc={docEl.current} ready={ready} onJump={markPlace} early={{ doc: drawing.current, text: shownBody ?? "", tick: drawnTick }} />}
+      {!closedBook && !asTranscript && !find.open && PHONE && <ReadingPill scroll={scrollRef} doc={docEl.current} ready={ready} onJump={markPlace} early={{ doc: drawing.current, text: shownBody ?? "", tick: drawnTick }} />}
       {tip && !popup && (
         // A preview stays on screen at a phone's width too. A highlight note's is at most six lines
         // (styles.css), above the pointer when there is no room below; a footnote's is whole, below its

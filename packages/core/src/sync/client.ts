@@ -146,8 +146,8 @@ export async function sync(device: Device): Promise<Result> {
   for (let round = 0; round < ROUNDS; round++) {
     await pull(device, result);
     const again = await push(device, result);
-    result.pending = again || result.pending;
     if (!again) break;
+    if (round === ROUNDS - 1) result.pending = true;
   }
   if (!result.pending) delete result.pending;
   if (!result.pending && !result.refused) device.state.lastComplete = Date.now();
@@ -255,6 +255,7 @@ async function push(d: Device, result: Result): Promise<boolean> {
       bytes = path ? await d.files.read(path) : null;
     } catch (e) {
       if (!(e instanceof Away)) throw e;
+      result.pending = true;
       continue;
     }
     // A picture here as text (one an iPhone sent so): healed in place, then sent as its bytes.

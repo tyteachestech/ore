@@ -23,7 +23,7 @@ import { BOT, cleanAuthor, cleanDate, FROM_TAB, refusal, wordCount } from "./che
 import { academyVideo, isCourseUrl, lessonDraft, planCourse, type CourseLesson } from "./course.ts";
 import { dropTitle, hasText, pageDraft } from "./page.ts";
 import type { Tab } from "./tab.ts";
-import { makeThumbnail } from "./thumbnail.ts";
+import { makeThumbnail, prepareWebPicture } from "./thumbnail.ts";
 import { fetchYoutube, isYoutubeUrl, owedVideo, ytDlp, srtToVtt, vttToBody, vttWords, youtubeId } from "./youtube.ts";
 export { courseCoverFile, epubCover, makeCourseCover, makeThumbnail, pageImage, thumbnailFile } from "./thumbnail.ts";
 export { transcriptOf, vttWords, youtubeId } from "./youtube.ts";
@@ -668,13 +668,14 @@ export async function importOnPhone(lib: Library, turn: Turn) {
         };
       }
       const ready = await prepareSource(input, opts, true);
-      return async () => describe(await saveSource(lib, input, opts, true, ready));
+      const picture = await prepareWebPicture(ready);
+      return async () => describe(await saveSource(lib, input, opts, true, ready, picture));
     },
   });
   return { ...result, filled: [] };
 }
 
-async function saveSource(lib: Library, input: string, opts: AddOptions, isUrl: boolean, ready: NewItem): Promise<Item & Partial<Kept>> {
+async function saveSource(lib: Library, input: string, opts: AddOptions, isUrl: boolean, ready: NewItem, prepared?: Awaited<ReturnType<typeof prepareWebPicture>>): Promise<Item & Partial<Kept>> {
   // The same file added again (dropped twice, or a copy) is the source already here.
   let same = !isUrl && sameText(lib, ready.body);
   // Looked for again under the write lock: the same link or file added at once by another add (F572).
@@ -687,7 +688,7 @@ async function saveSource(lib: Library, input: string, opts: AddOptions, isUrl: 
     mkdirSync(paths.inbox(lib), { recursive: true });
     writeAtomic(owedNote(lib, item.meta.id), JSON.stringify({ id: item.meta.id, owed: ready.owed, device: deviceName(), added: nowIso(), ...((await canFill(item)) ? { self: true } : {}), ...(ready.listen ? { audio: ready.listen } : {}) }) + "\n");
   }
-  if (!same) await makeThumbnail(item, { from: ready.picture });
+  if (!same) await makeThumbnail(item, { from: ready.picture, prepared });
   if (!opts.preview) await unarchive(lib, opts.skills); // a Feed post read as a preview isn't filed
   return item;
 }

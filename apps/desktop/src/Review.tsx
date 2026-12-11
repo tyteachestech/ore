@@ -57,10 +57,6 @@ const GEM_SAYS: Record<CardGem["kind"], string> = {
 const CUT_SHOWN = 8;
 /** The mole's short session after days away (D365). */
 const TWO_MINUTES_MS = 120_000;
-/** The end screen's ring, in px (the quick quiz's is smaller and has no cart). */
-// D242: wide enough to hold the session's gems, which land inside it.
-const END_RING = 236;
-
 type Phase = "answer" | "checked" | "edit";
 /** The passage a card came from, shown after the answer (see `passage` in Review). */
 type Passage = { item: string; title: string; quotes: { text: string; at: string; time?: string }[] };
@@ -1651,9 +1647,13 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
     say();
     return () => (seen?.disconnect(), window.removeEventListener("resize", say), window.removeEventListener("scroll", say, { capture: true }), host.removeEventListener("animationend", say), tell(true));
   }, [host]);
+  // A device can sync a level while this session is open. Only light the lamp for
+  // a skill this session actually contributed a gem to.
+  const spotlight = !quick && s.kept > 0 && ups.some((k) => s.cut?.includes(k.skill));
+  const ringSize = spotlight ? 192 : 128;
   const shown = (s.cut ?? []).slice(0, CUT_SHOWN);
   const [pour] = useState(() => {
-    const dots = oreFor(part(b), part(t), ringDots(END_RING));
+    const dots = oreFor(part(b), part(t), ringDots(ringSize));
     return !quick && !PHONE && !document.hidden && !still() && (dots.length > 0 || shown.length > 0) ? dots : null;
   });
   // D255: two endings in three with a cart, the mole rides it in asleep and falls out onto the ring; else he comes up out of the ground.
@@ -1917,14 +1917,14 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
   const under = plan.to === 0 && t.active_ms > 0;
   // The count crosses the goal on screen: then the dots it throws are the moment, and the burst stays out of it.
   const crossing = !calm && plan.goal > 0 && plan.from < plan.goal && plan.to >= plan.goal;
-  const over = quick ? 0 : overDots(plan.goal ? lap.min - plan.goal : 0, plan.goal, ringDots(END_RING));
+  const over = quick ? 0 : overDots(plan.goal ? lap.min - plan.goal : 0, plan.goal, ringDots(ringSize));
   const goalLabel = `${minutes(t.active_ms, plan.goal ? t.goal_ms : 0)} of ${t.goal_minutes} minutes today`;
   const ring = quick
     ? <Ring value={part(full ? t : b)} from={part(b)} met={full ? t.met : !!b?.met} burst={closed && full} size={72} label={goalLabel} />
     : (
       // The ring follows the count, minute by minute; crossing the goal in the count is the moment (the dots it throws), so the burst is for a goal the count never crossed.
-      <Ring step={away && plan.goal > 0} value={!full ? part(b) : !away || !plan.goal || under ? part(t) : lap.min / plan.goal} from={part(b)} met={!full ? !!b?.met : !away || counted ? t.met : false} burst={closed && full && !crossing} over={over} hit={lap.hit} size={END_RING} label={goalLabel}>
-        {counted && <Sparkles over={over} n={ringDots(END_RING)} />}
+      <Ring step={away && plan.goal > 0} value={!full ? part(b) : !away || !plan.goal || under ? part(t) : lap.min / plan.goal} from={part(b)} met={!full ? !!b?.met : !away || counted ? t.met : false} burst={closed && full && !crossing} over={over} hit={lap.hit} size={ringSize} label={goalLabel}>
+        {counted && <Sparkles over={over} n={ringDots(ringSize)} />}
       </Ring>
     );
   const rowed = counted && full && away;
@@ -1932,8 +1932,20 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
   useEffect(() => void (!quick && !calm && full && away && lap.min > plan.from && layer("tap", { up: lapTickUp(plan, lap.min), level: 0.35 })), [lap.min]);
   // "Caught up" never hides the new cards the daily limits hold back (D65).
   const held = t.caught_up && t.new_waiting > 0 && <p className="quiz-faint">{waiting(t)}</p>;
+  // Put the two answers before the numbers. The quick quiz keeps its compact list first.
+  const comparison = s.then_now && (
+    <section className="then-now" aria-label="Then and now">
+      <p className="then-now-q">{s.then_now.question.replace(/_{4,}/g, "____")}</p>
+      <dl>
+        <dt>{weeksAgo(s.then_now.then_ts)} ago</dt>
+        <dd data-then>{s.then_now.then}</dd>
+        <dt>Today</dt>
+        <dd>{s.then_now.now}</dd>
+      </dl>
+    </section>
+  );
   return (
-    <div className={`review-end${pour ? " carted" : ""}`} role="status" ref={setHost} data-missed={missedOpen || undefined}>
+    <div className={`review-end${pour ? " carted" : ""}`} role="status" ref={setHost} data-ending={quick ? undefined : spotlight ? "spotlight" : "daily"} data-missed={missedOpen || undefined}>
       {pour && stage !== "done" && host && (
         <CartTip host={host} mole={nap} onFell={() => setFell(true)} lit={pour} rich={rescuedWorthSaying(s) ? s.rescued : 0} stones={shown.map((id) => skills.find((x) => x.id === id)?.color)} onStone={(i) => setLanded((n) => Math.max(n, i + 1))} onPoured={() => setStage((x) => (x === "cart" ? "poured" : x))} onLeave={() => setStage("leaving")} onDone={() => (setLanded(shown.length), setStage("done"))} />
       )}
@@ -1954,9 +1966,16 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
             <div className="end-ring" data-staged={!!staged || onStage === -3 || undefined}>
               {ring}
               {away ? <LapCentre min={lap.min} under={under} today={end.turned} /> : cluster}
-              {staged && <SkillStage key={staged.skill} row={staged} here={prog.cut[onStage!]!} leaving={leaving} size={END_RING} was={b?.skills ?? t.skills} now={t.skills} skills={skills} />}
+              {staged && <SkillStage key={staged.skill} row={staged} here={prog.cut[onStage!]!} leaving={leaving} size={ringSize} was={b?.skills ?? t.skills} now={t.skills} skills={skills} />}
             </div>
+            {!spotlight && (
+              <div className="end-summary">
+                <h2>{s.then_now ? "Then and now" : short || closed ? title : "Session complete"}</h2>
+                <p>{s.reviews} {s.reviews === 1 ? "answer" : "answers"}{cutN > 0 && ` · ${cutN} ${cutN === 1 ? "gem" : "gems"}`}</p>
+              </div>
+            )}
           </div>
+          {comparison}
           <SkillRows plan={rowPlan} prog={prog} was={b?.skills ?? t.skills} now={t.skills} skills={skills} run={calm || rowsIn} />
           <Tally tiles={tiles} go={rowed} onDone={() => setTallied(true)} />
           {held}
@@ -1969,19 +1988,7 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
           {said.filter((l) => !l.verdict || s.kept === 0).map((l) => <p key={l.text} className={l.verdict ? "review-kept" : "review-rescued"}>{l.text}</p>)}
         </EndLines>
       )}
-      {/* D248: once in four weeks, an exercise that beat him weeks ago and that he passed today, his answer
-          then over his answer now. His own words are the evidence; nothing is counted. */}
-      {s.then_now && (
-        <section className="then-now" aria-label="Then and now">
-          <p className="then-now-q">{s.then_now.question.replace(/_{4,}/g, "____")}</p>
-          <dl>
-            <dt>{weeksAgo(s.then_now.then_ts)} ago</dt>
-            <dd data-then>{s.then_now.then}</dd>
-            <dt>Today</dt>
-            <dd>{s.then_now.now}</dd>
-          </dl>
-        </section>
-      )}
+      {quick && comparison}
       {/* D165: how often he is right at each of his three taps, so he sees whether they mean anything, not only whether Sure is too sure. */}
       {s.calibration && (
         <div className="review-calibration" role="group" aria-label="When you say">

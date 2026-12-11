@@ -6,7 +6,7 @@ import { promisify } from "node:util";
 import { strFromU8 } from "fflate";
 import { unzip } from "./unzip.ts";
 import { writeAtomic } from "../fsutil.ts";
-import { sourceFile, type Item } from "../items.ts";
+import { sourceFile, type Item, type NewItem } from "../items.ts";
 import { youtubeId } from "./youtube.ts";
 
 // A picture that stands for a source (D77): `thumbnail.<ext>` beside doc.md, like source.*. Made from
@@ -121,6 +121,23 @@ async function pdfPage(path: string): Promise<Picture | undefined> {
   }
 }
 
+/** A remote thumbnail must not take a second network wait under the phone's write turn.
+ *  null means the picture was tried and missed. undefined leaves local PDF/EPUB covers to picture(). */
+export async function prepareWebPicture(draft: NewItem): Promise<Picture | null | undefined> {
+  const { type, url, video, source } = draft;
+  if (!video && type !== "youtube" && type !== "article" && !draft.picture) return undefined;
+  let image: string | undefined;
+  if (type === "youtube" || video) {
+    const id = (video ?? url) && youtubeId((video ?? url)!);
+    if (id) image = `https://i.ytimg.com/vi/${id}/mqdefault.jpg`;
+  } else if (source?.ext === "html" && "data" in source) {
+    const head = typeof source.data === "string" ? source.data : new TextDecoder().decode(source.data.subarray(0, 200_000));
+    image = pageImage(head, url ?? "file:///");
+  }
+  const src = image ?? draft.picture;
+  return src ? (await download(src).catch(() => undefined)) ?? null : null;
+}
+
 async function picture(item: Item): Promise<Picture | undefined> {
   const { type, url, video } = item.meta;
   const source = sourceFile(item);
@@ -171,11 +188,11 @@ function isPicture(path: string): boolean {
 
 /** Makes the source's thumbnail if it has none (or a broken one) and one can be found; never throws (a missing picture
  *  never fails an add). Returns its path, or undefined. */
-export async function makeThumbnail(item: Item, opts: { replace?: boolean; from?: string } = {}): Promise<string | undefined> {
+export async function makeThumbnail(item: Item, opts: { replace?: boolean; from?: string; prepared?: Picture | null } = {}): Promise<string | undefined> {
   const had = thumbnailFile(item);
   if (had && !opts.replace && isPicture(had)) return had;
   try {
-    const pic = (await picture(item)) ?? (opts.from ? await download(opts.from) : undefined);
+    const pic = opts.prepared !== undefined ? opts.prepared : (await picture(item)) ?? (opts.from ? await download(opts.from) : undefined);
     if (!pic) return had;
     if (had) unlinkSync(had);
     const path = join(item.dir, `thumbnail.${pic.ext}`);
