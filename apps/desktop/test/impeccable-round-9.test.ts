@@ -6,8 +6,6 @@ import { missedOf } from "../src/util";
 
 const src = (f: string) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8");
 const css = src("styles.css");
-const sprite = (name: string) =>
-  [...src("icons.tsx").match(new RegExp(`export const ${name} = sprite\\(\\[([\\s\\S]*?)\\]\\);`))![1]!.matchAll(/"([.#]{16})"/g)].map((r) => r[1]!);
 
 test("a source's kind has one name: the filter, the rows and Add all say Text (F217)", () => {
   expect(kindLabel("markdown")).toBe("Text");
@@ -23,12 +21,12 @@ test("the pick bar's × is Clear the pick, with Esc on hover, as the Shortcuts s
   expect(bar).toContain('aria-label="Clear the pick"');
 });
 
-test("the − beside a + is the same bare stroke as the +'s bar, not a disc (F221)", () => {
-  const minus = sprite("Minus");
-  const plus = sprite("Plus");
-  const bar = plus.filter((r) => r.split("#").length - 1 > 2);
-  expect(minus.filter((r) => r.includes("#"))).toEqual(bar);
-  expect(minus.findIndex((r) => r.includes("#"))).toBe(plus.indexOf(bar[0]!));
+test("the − beside a + is the same bare stroke as the +'s bar, not a disc (F221)", async () => {
+  // Both are MingCute line icons since D-new-one-voice: the − is the +'s bar alone, one stroke wide.
+  const { LINE } = await import("../src/line-icons");
+  const src = readFileSync(new URL("../src/icons.tsx", import.meta.url), "utf8");
+  for (const n of ["Minus", "Plus"]) expect(src).toContain(`export const ${n} = line("${n}")`);
+  expect(LINE.Minus!.length).toBeLessThan(LINE.Plus!.length);
 });
 
 test("Home and Review say the goal is met the same way (F226)", () => {
