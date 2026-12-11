@@ -143,7 +143,8 @@ export function SkillPage({ skill, view, search, targets, blocked, onOpen, onQue
   });
 
   const [searching, setSearching] = useState(false);
-  const split = useSplit("ore.skill-split");
+  // The right column is the rail, Trying now over the note (D-new-skill-rail): a third of the page at first.
+  const split = useSplit("ore.skill-rail", 0.34);
   const stats = useStats(skill.id);
   const pageRef = useRef<HTMLDivElement>(null);
   // A Forge or try he reopens the app on takes the keys: the list that held them is not on this page.
@@ -164,17 +165,22 @@ export function SkillPage({ skill, view, search, targets, blocked, onOpen, onQue
   }, [loaded, findInNote]);
   // The note across the whole page for a wide table, until he clicks again; not kept (Tyler, option C).
   const [wide, setWide] = useState(false);
+  const trying = (
+    <TryingNow
+      tries={tries}
+      onSub={onSub}
+      head={(action, actions, body) => (
+        <Fold id="tries" title="Trying now" icon={PixelTry} tone="apply" action={action} actions={actions}>
+          {body}
+        </Fold>
+      )}
+    />
+  );
+  // The lists he works through take the main column on the Mac; on the iPhone, where the note row comes first,
+  // Trying now leads them as before.
   const side = (
     <div className="skill-col side" aria-label={`${skill.name} questions and sources`}>
-      <TryingNow
-        tries={tries}
-        onSub={onSub}
-        head={(action, actions, body) => (
-          <Fold id="tries" title="Trying now" icon={PixelTry} tone="apply" action={action} actions={actions}>
-            {body}
-          </Fold>
-        )}
-      />
+      {noteRow && trying}
       <Fold
         id="sources"
         title="Sources"
@@ -252,7 +258,14 @@ export function SkillPage({ skill, view, search, targets, blocked, onOpen, onQue
         </div>
       ) : (
       <div className={`skill-cols${split.dragging ? " dragging" : ""}${wide ? " wide" : ""}`} style={{ gridTemplateColumns: wide ? "minmax(0, 1fr)" : `minmax(0, ${1 - split.side}fr) 20px minmax(0, ${split.side}fr)` }}>
-        <div className="skill-col" ref={noteCol} onMouseDown={clickBelow(editor)} onScroll={(e) => !restoring.current && save(noteScroll, String(Math.round(e.currentTarget.scrollTop)))}>
+        {side}
+
+        <Hint text="Drag to resize · double-click to reset">
+          <div className="col-divider" role="separator" aria-orientation="vertical" aria-label="Resize columns" {...split.divider} />
+        </Hint>
+
+        <div className="skill-col rail" ref={noteCol} onMouseDown={clickBelow(editor)} onScroll={(e) => !restoring.current && save(noteScroll, String(Math.round(e.currentTarget.scrollTop)))}>
+          {trying}
           <section className="skill-card skill-note" data-tone="note" onMouseDown={clickBelow(editor)}>
             <div className="card-head">
               <span className="card-title"><HeadTab icon={PixelNote} tone="note">Your note</HeadTab></span>
@@ -279,12 +292,6 @@ export function SkillPage({ skill, view, search, targets, blocked, onOpen, onQue
             <LinkedFrom target={ref} onOpen={onOpen} />
           </section>
         </div>
-
-        <Hint text="Drag to resize · double-click to reset">
-          <div className="col-divider" role="separator" aria-orientation="vertical" aria-label="Resize columns" {...split.divider} />
-        </Hint>
-
-        {side}
       </div>
       )}
       {recalling === "warm" && <SkillRecall skill={skill} blocked={blocked} append={append} notify={notify} onClose={() => setRecalling(null)} />}

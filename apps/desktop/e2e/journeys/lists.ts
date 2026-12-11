@@ -574,7 +574,7 @@ journey("list drag to select survives a refresh of the same list landing mid-dra
   }
 });
 
-journey("list drag to select on a skill page: a drag from the column beside its sources selects the ones it crosses; a click there clears (D194)", async (page) => {
+journey("list drag to select on a skill page: a drag from the margin beside its sources selects the ones it crosses; a click there clears (D194)", async (page) => {
   await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
   const rows = page.locator(".skill-page .list .row");
   await rows.nth(1).waitFor();
@@ -582,8 +582,9 @@ journey("list drag to select on a skill page: a drag from the column beside its 
   const list = (await page.locator(".skill-page .list").boundingBox())!;
   const r0 = (await rows.nth(0).boundingBox())!;
   const r1 = (await rows.nth(1).boundingBox())!;
-  const x = list.x + list.width + 6; // right of the rows, in the column
-  await boxDrag(page, x, r0.y + 8, x - 200, r1.y + r1.height / 2);
+  // Left of the rows, in the page's margin: right of them is the resize strip before the side panel (D-new-skill-rail).
+  const x = list.x - 6;
+  await boxDrag(page, x, r0.y + 8, x + 200, r1.y + r1.height / 2);
   await until("both rows are selected", async () => (await pickedRows(page)).join() === (await rowTitles(page, 0, 1)).join());
   // Read again: the page above the list settles as it loads.
   await page.mouse.click(x, (await rows.nth(0).boundingBox())!.y + 8);
@@ -620,7 +621,7 @@ journey("list drag to select in WebKit: the box selects the rows it crosses with
   await page.keyboard.press(process.platform === "darwin" ? "Meta+Shift+ArrowLeft" : "Shift+Home"); // to the line's start
   await until("words selected in the note", async () => (await page.evaluate(() => getSelection()!.toString())) === "Words to let go");
   const sl = (await page.locator(".skill-page .list").boundingBox())!;
-  await page.mouse.click(sl.x + sl.width + 6, (await srow.boundingBox())!.y + 8);
+  await page.mouse.click(sl.x - 6, (await srow.boundingBox())!.y + 8); // the margin left of the rows
   await until("the press on blank space let the words go", async () => !(await page.evaluate(() => getSelection()!.toString())));
   // That press blurred the note, which saves it: the page closes only once the save has answered (WebKit reports
   // a request cut off by a closing page as a page error, which fails the run).

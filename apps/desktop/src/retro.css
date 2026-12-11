@@ -97,6 +97,18 @@
 .skill-note { padding: 0; }
 .skill-col { gap: 36px; }
 .skill-card .card-head { box-sizing: content-box; margin-bottom: 14px; padding-bottom: 6px; border-bottom: 1px solid var(--border); /* edge: shelf */ }
+/* The skill page (D-new-skill-rail): its sections are named by their heads alone, no folder tab or shelf line; the
+   lists he works through take the main column, and Trying now and the note sit on the right on raised panels
+   (bends "one level of boxes": the panel is what says these two are beside the work, not part of it). */
+.skill-page .skill-card .card-head { border-bottom: 0; margin-bottom: 8px; }
+/* The iPhone keeps the room the line took: a head's 44pt taps reach below it, clear of the first row only so. */
+:root.phone .skill-page .skill-card .card-head { margin-bottom: 15px; }
+.skill-page :is(.head-tab, .head-tab.on, .head-tab-after) { border-color: transparent; background: none; }
+.skill-page .head-tab.on .head-tab-btn { padding-left: 0; }
+:where(:root:not(.phone)) .skill-col.rail { gap: 16px; }
+:where(:root:not(.phone)) .skill-col.rail > .skill-card { background: var(--bg-raised); border-radius: 14px; padding: 14px 18px 18px; }
+:where(:root:not(.phone)) .skill-col.rail > .skill-note { padding-left: 30px; }
+:where(:root:not(.phone)) .skill-col.rail:has(.note-editor) { margin-left: 0; padding-left: 0; }
 
 /* Home is an open page (Style rules: one level of boxes): sections are a label set apart by space (D329), skills are rows. */
 .home-today, .home-cont, .home-skill { border-radius: 0; box-shadow: none; background: transparent; border: 0; }
