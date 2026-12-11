@@ -70,11 +70,22 @@ describe("the iPhone's Bold Text", () => {
     );
   });
 
+  // F-new-phone-black-weight: a weight in an @font-face is which file a weight loads, and var() is not allowed
+  // there. Rewritten, every Geist face lost its weight, so the last one (Black) drew all the iPhone's text.
+  test("a font's own faces keep their weights; only the rules that use them step up", () => {
+    const face = `@font-face { font-family: "Geist"; src: url(a.woff2); font-weight: 400; } @font-face { font-family: "Geist"; src: url(b.woff2); font-weight: 800 900; }`;
+    expect(boldFontWeights(`${face} .a { font-weight: 400 }`)).toBe(`${face} .a { font-weight: calc(400 + var(--bold, 0) * 200) }`);
+    const retro = readFileSync(new URL("../src/retro.css", import.meta.url), "utf8");
+    const faces = (css: string) => css.match(/@font-face\s*\{[^}]*\}/g) ?? [];
+    expect(faces(boldFontWeights(retro))).toEqual(faces(retro));
+  });
+
   test("the app's own CSS has no fixed weight left over, and the size step still reads it", () => {
     for (const f of ["styles.css", "retro.css"]) {
       const out = boldFontWeights(readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8"));
-      const fixed = [...out.matchAll(/font-weight\s*:\s*([^;}]*)/g)].map((m) => m[1]!.trim()).filter((v) => !v.includes("var(--bold") && !/^(inherit|bolder|lighter|var\()/.test(v));
-      const shorthand = [...out.matchAll(/\bfont\s*:\s*([^;}]*\dpx[^;}]*)/g)].map((m) => m[1]!).filter((v) => !v.includes("var(--bold"));
+      const rules = out.replace(/@font-face\s*\{[^}]*\}/g, ""); // a face's weight names its file (above)
+      const fixed = [...rules.matchAll(/font-weight\s*:\s*([^;}]*)/g)].map((m) => m[1]!.trim()).filter((v) => !v.includes("var(--bold") && !/^(inherit|bolder|lighter|var\()/.test(v));
+      const shorthand = [...rules.matchAll(/\bfont\s*:\s*([^;}]*\dpx[^;}]*)/g)].map((m) => m[1]!).filter((v) => !v.includes("var(--bold"));
       expect({ f, fixed, shorthand }).toEqual({ f, fixed: [], shorthand: [] });
       expect(boldFontWeights(out)).toBe(out);
       expect(scaleFontSizes(out)).toContain("var(--type, 1)");
