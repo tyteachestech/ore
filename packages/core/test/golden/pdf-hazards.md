@@ -3,7 +3,7 @@ id: <id>
 type: pdf
 title: How Memory Works
 captured_at: <time>
-text_sha256: c3ce0588d400c471e4d4b55218c0b03ad20c5b4530fbab23b989f933e7ea260e
+text_sha256: f32281d8fd336528c2871296ced624651a31b851ad5cdf2733b50c501fe63727
 status: inbox
 skills: []
 topics: []
@@ -33,3 +33,5 @@ Each later chapter returns to this question from another side, and each one ends
 A book starts a paragraph by indenting its first line instead of leaving a gap, and the lines after it go back to the margin as this one does.
 
 [1] H. Ebbinghaus. Memory: A Contribution to Experimental Psychology, translated by H. Ruger and C. Bussenius, 1913. [2] H. Roediger and J. Karpicke. Test-enhanced learning, 2006. [3] N. Kornell and R. Bjork. Learning concepts and categories: is spacing the enemy of induction? 2008.
+
+It cost $5: its opposite is *The Art of Not Giving a D\*mn*, a d\*\*ned good book at $10.
