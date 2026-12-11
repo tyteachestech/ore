@@ -12,7 +12,10 @@ export class SyncError extends Error {
   }
 }
 
-export function httpRemote(server: string, session: string, go: typeof fetch = fetch): Remote {
+/** `device`: this device's id for Ore Sync's silent push (from /sync/devices), sent with its writes so the server
+ *  never wakes it for its own. */
+export function httpRemote(server: string, session: string, go: typeof fetch = fetch, device?: string): Remote {
+  const mine = device ? `&device=${encodeURIComponent(device)}` : "";
   const call = async (path: string, init: RequestInit = {}) => {
     const res = await go(`${server}${path}`, { ...init, headers: { ...init.headers, authorization: `Bearer ${session}` } });
     return res;
@@ -33,7 +36,7 @@ export function httpRemote(server: string, session: string, go: typeof fetch = f
       return new Uint8Array(await res.arrayBuffer());
     },
     async put(id, base, sealed): Promise<Put> {
-      const res = await call(`/sync/files/${id}?base=${base}`, sealed ? { method: "PUT", body: sealed as Uint8Array<ArrayBuffer>, headers: { "content-type": "application/octet-stream", "content-length": String(sealed.byteLength) } } : { method: "DELETE" });
+      const res = await call(`/sync/files/${id}?base=${base}${mine}`, sealed ? { method: "PUT", body: sealed as Uint8Array<ArrayBuffer>, headers: { "content-type": "application/octet-stream", "content-length": String(sealed.byteLength) } } : { method: "DELETE" });
       const body = (await res.json().catch(() => ({}))) as { entry?: Entry; current?: Entry; refused?: string; error?: string };
       if (res.ok && body.entry) return { ok: true, entry: body.entry };
       if (res.status === 409 && body.current) return { ok: false, current: body.current };

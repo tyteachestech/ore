@@ -31,6 +31,7 @@ The optional hosted server (D355): it imports a source for the iPhone when the M
 | `ORE_BILLING` | `on` keeps the AI to Pro accounts |
 | `ORE_APPLE_AUDIENCE` | The app ids Sign in with Apple accepts |
 | `ORE_APPLE_SERVICE_ID`, `ORE_APPLE_TEAM_ID`, `ORE_APPLE_KEY_ID`, `ORE_APPLE_KEY` | The Mac's sign-in, Apple's page in the browser (`src/web.ts`): the Services ID (its return URL `https://api.getore.app/api/auth/callback/apple`), the team, and the Sign in with Apple key's id and its `.p8` text (a secret). Without all four the Mac says it isn't set up yet |
+| `ORE_APNS_KEY_ID`, `ORE_APNS_KEY` | Ore Sync's silent push (`src/push.ts`), with `ORE_APPLE_TEAM_ID`: the APNs key's id (in `wrangler.jsonc`) and its `.p8` text (a secret: `bunx wrangler secret put ORE_APNS_KEY < AuthKey_….p8` from this folder). Without them no iPhone is woken; it syncs when opened |
 | `HOST`, `PORT`, `ORE_BEHIND_PROXY` | Bun only: where it listens; behind a proxy of your own it trusts `X-Forwarded-For` |
 
 The server refuses to start with `yt-dlp` on its PATH: that tool opens links itself, past the guard.
