@@ -70,7 +70,7 @@ describe("the iPhone's Bold Text", () => {
     );
   });
 
-  // F-new-phone-black-weight: a weight in an @font-face is which file a weight loads, and var() is not allowed
+  // F1268: a weight in an @font-face is which file a weight loads, and var() is not allowed
   // there. Rewritten, every Geist face lost its weight, so the last one (Black) drew all the iPhone's text.
   test("a font's own faces keep their weights; only the rules that use them step up", () => {
     const face = `@font-face { font-family: "Geist"; src: url(a.woff2); font-weight: 400; } @font-face { font-family: "Geist"; src: url(b.woff2); font-weight: 800 900; }`;

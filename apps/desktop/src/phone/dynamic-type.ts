@@ -28,7 +28,7 @@ const BOLDED = /var\(--bold/;
 
 export function boldFontWeights(css: string): string {
   // A weight inside @font-face says which file draws that weight, and var() is not allowed there: rewritten, every
-  // face lost its weight and the last one (Geist Black) drew all the iPhone's text (F-new-phone-black-weight).
+  // face lost its weight and the last one (Geist Black) drew all the iPhone's text (F1268).
   return css.split(/(@font-face\s*\{[^}]*\})/).map((part, i) => (i % 2 ? part : boldRules(part))).join("");
 }
 
