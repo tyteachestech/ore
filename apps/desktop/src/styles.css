@@ -3584,12 +3584,12 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
   width: fit-content;
   max-width: 100%;
   padding: 6px 16px 6px 10px;
-  border-color: var(--border);
+  background: var(--bg-raised);
   text-align: left;
   transform: none;
   animation: none;
 }
-.review-end[data-ending="daily"] .says.end-says::after { left: -5px; top: calc(50% - 4px); bottom: auto; border-width: 0 0 1px 1px; }
+.review-end[data-ending="daily"] .says.end-says::after { left: -5px; top: calc(50% - 4px); bottom: auto; background: var(--bg-raised); border: 0; }
 .review-end[data-ending="daily"] .says-line { color: var(--muted); font: 400 15px/1.4 var(--font); letter-spacing: normal; }
 .end-summary { grid-area: 2 / 2; text-align: left; overflow-wrap: anywhere; }
 .end-summary h2 { margin: 0; font: 650 24px/1.15 var(--font); letter-spacing: -0.025em; text-wrap: balance; }
@@ -3619,14 +3619,14 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
   width: auto;
   max-width: 100%;
   padding: 8px 16px;
-  border-color: var(--border);
+  background: var(--bg-raised);
   margin-bottom: 12px;
   transform: none;
   animation: none;
   text-align: center;
   order: -1;
 }
-.review-end[data-ending="spotlight"] .says.end-says::after { left: calc(50% - 4px); top: auto; bottom: -5px; border-width: 0 1px 1px 0; }
+.review-end[data-ending="spotlight"] .says.end-says::after { left: calc(50% - 4px); top: auto; bottom: -5px; background: var(--bg-raised); border: 0; }
 .review-end[data-ending="spotlight"] .says-line { font: 600 20px/1.25 var(--label); letter-spacing: -0.01em; text-wrap: balance; }
 
 .phone .review-end .quiz-faint { margin-top: 24px; }
