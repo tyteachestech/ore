@@ -17,14 +17,14 @@ const box = (rows: string[]) => {
 };
 
 test("every sprite is 16 rows of 16", () => {
-  expect(sprites.size).toBeGreaterThan(80);
+  expect(sprites.size).toBeGreaterThan(8);
   for (const [name, rows] of sprites) expect(rows.length ? `${name} ${rows.length}` : name).toBe(`${name} 16`);
 });
 
 // A single dot out of place on a symmetric subject reads as a flaw at 20px (the gear had one, the keyboard's keys
 // were uneven). These mirror left to right about their own box.
 test("symmetric sprites mirror left to right", () => {
-  for (const name of ["Archive", "Circle", "GearSix", "Globe", "Headphones", "House", "Keyboard", "LockSimple", "Pin", "Plus", "Scissors", "Square", "Table", "Target", "Trash", "User", "X", "PixelGem"]) {
+  for (const name of ["Circle", "PixelGem"]) {
     const rows = sprites.get(name)!;
     const { x0, x1 } = box(rows);
     for (const r of rows) for (let x = x0; x <= x1; x++) expect(r[x] === r[x0 + x1 - x] ? "mirrored" : `${name}: ${r}`).toBe("mirrored");
@@ -43,4 +43,14 @@ test("dots centre a sprite by its ink, in whole cells", () => {
     const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
     expect(Math.abs(cx - 7.5) <= 0.5 && Math.abs(cy - 7.5) <= 0.5 && xs.every(Number.isInteger) ? "centred" : name).toBe("centred");
   }
+});
+
+// D409: the app's own controls draw MingCute's line icons, crisp at any size; dots stay for what means
+// something (gems, the highlight types, a step's state, importance). Every line icon has its ink in line-icons.ts.
+test("the controls' icons are line icons, each with its drawing", async () => {
+  const { LINE } = await import("../src/line-icons");
+  const src = readFileSync(new URL("../src/icons.tsx", import.meta.url), "utf8");
+  const lines = [...src.matchAll(/export const (\w+) = line\("(\w+)"\)/g)];
+  expect(lines.length).toBeGreaterThan(80);
+  for (const [, name, key] of lines) expect([name, key, typeof LINE[key!]]).toEqual([name, name, "string"]);
 });

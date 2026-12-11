@@ -59,7 +59,8 @@
   --c-pink: #f86ec0;
   --font-read: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
   --font: "Geist", var(--font-read);
-  --mono: "OpenTUI Mono", "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --mono: "OpenTUI Mono", "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace; /* numbers, code and keys only (D409) */
+  --label: var(--font); /* labels, section names and buttons speak in the interface's own face (D409) */
   --round: var(--font);
   --dot: "Geist Pixel Circle", var(--mono); /* hero numbers: today's minutes on Home, a skill's cut gems (D183) */
   --pixel: var(--mono); /* big numbers in the mono (round 3 kit); 8-bit stays for gems, icons, rings and bars */
@@ -112,9 +113,11 @@
 .home-skill-top { flex: 1; }
 
 /* Labels: section and card titles, sidebar groups, metadata. */
-.card-title h2, .home-h, .home-cont .home-h, .side-label { font-family: var(--mono); letter-spacing: 0.06em; font-size: 12px; font-weight: 400; color: var(--muted); }
+.card-title h2, .home-h, .home-cont .home-h { font-family: var(--label); font-size: 13px; font-weight: 600; color: var(--muted); }
+.side-label { font-family: var(--label); font-size: 12px; font-weight: 500; color: var(--faint); }
 /* A page's section names are bigger and brighter than the sidebar's group labels (D226). */
-.head-tab .head-tab-name > *, .home-h, .home-cont .home-h { font-family: var(--mono); font-size: 16px; font-weight: 400; letter-spacing: 0.02em; color: var(--text); }
+/* A section's name is quieter than what it names (D409): 13px semibold in muted, as Things and Linear set theirs. */
+.head-tab .head-tab-name > *, .home-h, .home-cont .home-h { font-family: var(--label); font-size: 13px; font-weight: 600; color: var(--muted); }
 .home-h, .home-cont .home-h { line-height: 30px; }
 
 /* Folder tabs (D226): a section's name is a tab drawn in the rule's own line, the rule broken under it. A
@@ -130,7 +133,7 @@
 .head-tabs.with-after .head-tab.on { border-right: 0; border-top-right-radius: 0; padding-right: 0; }
 .head-tab.on { border-color: var(--border); /* edge: tab */ background: var(--bg); padding-right: 4px; }
 .head-tabs, .head-tab.on { flex: none; } /* the search gives way in a narrow window, never the open tab's name */
-.head-tab-btn { display: flex; align-items: center; height: 100%; padding: 0 7px; border-radius: 7px 7px 0 0; color: var(--faint); }
+.head-tab-btn { display: flex; align-items: center; height: 100%; padding: 0 7px; border-radius: 8px 8px 0 0; color: var(--faint); }
 .head-tab.on .head-tab-btn { padding: 0 8px 0 10px; cursor: default; }
 .head-tab:not(.on) .head-tab-btn:hover { background: var(--bg-hover); }
 .head-tab:not(.on) .card-icon { opacity: 0.6; }
@@ -150,7 +153,8 @@
   .head-tabs-list[data-grow] .head-tab-name > * { transition: opacity var(--t-2) var(--ease-out), padding-left var(--t-3) var(--ease-out); }
 }
 .card-title .card-icon { margin-right: 2px; }
-.skill-page .row .kind, .row .kind-line, .row .count, .side-item .count, .gem-ring-lv { font-family: var(--mono); font-size: 11px; letter-spacing: 0.04em; }
+.skill-page .row .kind, .row .kind-line { font-family: var(--label); font-size: 12px; }
+.row .count, .side-item .count, .gem-ring-lv { font-family: var(--mono); font-size: 11px; }
 
 /* Big numbers in pixel type. */
 .home-solid, .hero-strength .home-solid, .home-goal h1, .review-kept b, .review-cut b { font-family: var(--pixel); font-weight: 400; }
@@ -172,7 +176,7 @@
 .phone .home-read { border-radius: 0; }
 
 /* Primary buttons: flat paper white, mono caps (claude.dev's "Try Claude Code"). */
-.pill-btn, .home .pill-btn.home-go, .review-pick .pill-btn.home-go, .quiz .pill-btn.quiz-go, .review .pill-btn.quiz-go { background: var(--paper); color: var(--ink); box-shadow: none; border-radius: 6px; font-family: var(--mono); font-weight: 500; letter-spacing: 0.06em; }
+.pill-btn, .home .pill-btn.home-go, .review-pick .pill-btn.home-go, .quiz .pill-btn.quiz-go, .review .pill-btn.quiz-go { background: var(--paper); color: var(--ink); box-shadow: none; border-radius: 6px; font-family: var(--label); font-weight: 600; }
 .pill-btn:active:not(:disabled) { box-shadow: none; }
 /* The focus ring is `paper` too, so inside a paper button it can't be seen: it sits outside, on the page (F189). */
 .pill-btn:focus-visible { outline-offset: 2px; }
@@ -192,7 +196,7 @@
 .list:focus-visible .row.on { box-shadow: inset 2px 0 0 var(--paper), inset 0 0 0 1px rgba(255, 255, 255, 0.28); /* edge: focus */ }
 
 /* Review: what he picked is inverted, paper white with ink text (Playdate), on a hard 3px lip. */
-.review-rate button, .quiz-sure button { font-family: var(--mono); font-weight: 500; letter-spacing: 0.04em; }
+.review-rate button, .quiz-sure button { font-family: var(--label); font-weight: 500; }
 .review-rate button.suggested, .review-rate button.suggested:hover:not(:disabled),
 .quiz-sure button[aria-checked="true"] { background: var(--paper); color: var(--ink); border-color: transparent; box-shadow: 0 3px 0 #6b6a66; filter: none; }
 .pick-row[aria-checked="true"] .pick-box { background: var(--paper); color: var(--ink); box-shadow: 0 2px 0 #6b6a66; }
@@ -204,14 +208,14 @@
 /* Settings follows the skill page (Tyler, 2026-10-31): each group is a mono label (no rule under it, D329) and its rows
    sit on the page between hairlines, no rounded card around them. */
 .settings-group { margin-bottom: 36px; }
-.settings-group h2 { margin: 0; padding-bottom: 2px; font-family: var(--mono); letter-spacing: 0.06em; font-size: 12px; font-weight: 400; color: var(--muted); }
+.settings-group h2 { margin: 0; padding-bottom: 2px; font-family: var(--label); font-size: 13px; font-weight: 600; color: var(--muted); }
 .settings-card { background: transparent; border: 0; border-radius: 0; box-shadow: none; }
 .settings-row { padding: 14px 0; }
 .cloud-error { padding: 0 0 14px; }
 /* The shortcut list in Settings: groups are mono labels, the list sits on the page; the search stays a field. */
 .keys-editor.in-page .keys-head { border-radius: 0; }
 .keys-editor.in-page .keys-body { background: transparent; border: 0; border-radius: 0; box-shadow: none; padding: 0; }
-.keys-editor.in-page .keys-body h3 { margin-top: 20px; padding: 0 0 6px; font-family: var(--mono); letter-spacing: 0.06em; font-size: 12px; font-weight: 400; color: var(--muted); }
+.keys-editor.in-page .keys-body h3 { margin-top: 20px; padding: 0 0 6px; font-family: var(--label); font-size: 13px; font-weight: 600; color: var(--muted); }
 .keys-editor.in-page .keys-body h3:first-child { margin-top: 0; }
 .keys-editor.in-page .key-row { margin: 0 -8px; border-radius: 0; }
 
@@ -298,7 +302,7 @@
    small brother of Review's rating keys. A chip or a picker is the same fill with no lip. */
 :root { --key: #343434; --key-hover: #3d3d3d; --key-lip: #101010; --bg-float: #282828; --float-hover: #303030; --float-active: #363636; --float: 0 1px 2px rgba(0, 0, 0, 0.4), 0 14px 44px rgba(0, 0, 0, 0.62); }
 :is(.warm-start, .note-toggle, .settings-btn, .pdf-tables-btn, .page-text-btn, .qa-actions button:not(.primary), .question-actions button:not(.more), .found button, .answered-toggle, .diagram-failed button) {
-  border: 0; background: var(--key); color: var(--text); font-family: var(--mono); box-shadow: 0 3px 0 var(--key-lip); transform: translateY(-1px);
+  border: 0; background: var(--key); color: var(--text); font-family: var(--label); box-shadow: 0 3px 0 var(--key-lip); transform: translateY(-1px);
 }
 :is(.warm-start, .note-toggle, .settings-btn, .pdf-tables-btn, .page-text-btn, .qa-actions button:not(.primary), .question-actions button:not(.more), .found button, .answered-toggle, .diagram-failed button):hover:not(:disabled) { background: var(--key-hover); }
 :is(.warm-start, .note-toggle, .settings-btn, .pdf-tables-btn, .page-text-btn, .qa-actions button:not(.primary), .question-actions button:not(.more), .found button, .answered-toggle, .diagram-failed button):active:not(:disabled) { transform: translateY(2px); box-shadow: none; }

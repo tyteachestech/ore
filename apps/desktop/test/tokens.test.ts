@@ -1,0 +1,43 @@
+import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+
+// D410 (Tyler 2026-12-11, the "tighten" half of option B): sizes, corners and shadows come from DESIGN.md's
+// steps, so screens built months apart still match. Before this the stylesheets held 31 corner sizes, raw shadows on
+// a dozen floating layers and text at 9, 10, 12.5 and 22px. A value off its steps is either moved onto one or named
+// here with why it must differ.
+const css = ["styles.css", "retro.css"].map((f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8")).join("\n");
+const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ sel: m[1]!.trim().split("\n").pop()!.trim(), body: m[2]! }));
+
+const RADII = new Set(["0", "2px", "4px", "6px", "8px", "10px", "12px", "14px", "999px", "50%", "inherit", "var(--radius)"]);
+test("every corner is one of the steps: 2 4 6 8 10 12 14, a pill or a circle", () => {
+  const off = rules.flatMap(({ sel, body }) =>
+    [...body.matchAll(/border-radius:\s*([^;]+)/g)].flatMap((m) => m[1]!.trim().split(/\s+/).filter((v) => !RADII.has(v)).map((v) => `${sel}: ${v}`)),
+  );
+  expect(off).toEqual([]);
+});
+
+// The type ramp (DESIGN.md frontmatter), the reading sizes, and the few sizes that are someone else's.
+const RAMP = new Set([11, 12, 13, 14, 15, 16, 17, 20, 24, 28, 30, 40]);
+const OWN: Record<string, string> = {
+  "9px": "a diagram tool's key letter, tucked in the corner of a 30px tool",
+  "19px": "Sign in with Apple's label, at Apple's own size for a 44pt button",
+  "22px": "a skill's initial and icon, drawn to fill their badge",
+  "26px": "the iPhone's source title while he edits it, the size it reads at",
+};
+test("every text size is on the ramp, or named with why it differs", () => {
+  const off = rules.flatMap(({ sel, body }) =>
+    [...body.matchAll(/font(?:-size)?:[^;]*?(?<![\w.-])(\d+(?:\.\d+)?)px/g)]
+      .filter((m) => !RAMP.has(Number(m[1])) && !OWN[`${m[1]}px`])
+      .map((m) => `${sel}: ${m[1]}px`),
+  );
+  expect(off).toEqual([]);
+});
+
+// Rule 7: a floating layer says it floats once, by --float. A deep shadow written out by hand drifted per layer.
+test("a deep shadow is --float; written out only where a thing is held or pushed, not floating", () => {
+  const HELD = /drop-tile|side-lifted|row-ghost|\.dragging|phone-full|--float:/; // dragged, or a page pushed in
+  const off = rules
+    .filter(({ sel, body }) => /box-shadow:[^;]*\b\d+px (?:1[6-9]|[2-9]\d)px rgba/.test(body) && !HELD.test(sel) && !HELD.test(body))
+    .map(({ sel }) => sel);
+  expect(off).toEqual([]);
+});
