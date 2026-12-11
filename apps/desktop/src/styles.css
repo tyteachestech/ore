@@ -3649,7 +3649,7 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 .phone-tools > button { display: grid; place-items: center; min-width: 44px; height: 44px; padding: 0 10px; background: none; border: 0; color: var(--text); font: 500 14px var(--font); }
 .phone-tools > button.has { color: var(--accent); }
 .phone-tools .collected { position: static; transform: none; padding: 0; background: none; border: 0; box-shadow: none; animation: none; }
-.phone-tools .collected-chip { height: 44px; }
+.phone-tools .collected-chip { height: 44px; transform-origin: right center; } /* its pop grows away from + Note, whose 44 pt it covered once the text drew at its real width (F-new-phone-black-weight) */
 /* D179's prequestions in reach on the phone: their sheet's rows wrap, a question is often two lines, his guess under it. */
 .reading-for-sheet .pick-list { max-height: 60vh; overflow-y: auto; }
 .reading-for-sheet .pick-row { padding-top: 10px; padding-bottom: 10px; }
