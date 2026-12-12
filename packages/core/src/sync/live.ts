@@ -53,7 +53,8 @@ export function listenLive(server: string, session: () => string, have: () => Ha
       ping = setInterval(() => {
         // The server answers every ping. Two gone unanswered is a line that looks open and isn't (the Mac slept,
         // the network changed): closed here, so it is dialled again, not left deaf until the system gives up on it.
-        if (Date.now() - heard > 2 * every) return line.close();
+        // Dialled again here, not when its close comes back: a dead peer never answers that either.
+        if (Date.now() - heard > 2 * every) return gone(), line.close();
         if (line.readyState === WebSocket.OPEN) line.send("ping");
       }, every);
     };
@@ -71,7 +72,10 @@ export function listenLive(server: string, session: () => string, have: () => Ha
       clearTimeout(weigh);
       weigh = setTimeout(() => latest && differs(latest) && news(), opts.settle ?? 1500);
     };
-    line.onclose = () => {
+    let over = false;
+    const gone = () => {
+      if (over) return;
+      over = true;
       clearInterval(ping);
       if (stopped || ws !== line) return;
       // A line that held is a line that works: its drop waits from the start again. One that opened, said its
@@ -80,6 +84,7 @@ export function listenLive(server: string, session: () => string, have: () => Ha
       again = setTimeout(open, wait);
       wait = Math.min(wait * 2, most);
     };
+    line.onclose = gone;
   };
   open();
   return () => {

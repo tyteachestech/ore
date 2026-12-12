@@ -115,3 +115,32 @@ test("a server that takes the line, says its number and drops it is dialled less
   // 20, 40, 80, 160 ms apart: five dials or so, not one every 20 ms.
   expect(s.auth.length).toBeLessThan(8);
 });
+
+test("a deaf line is dialled again at once, not when the dead peer's close finally times out", async () => {
+  // A socket whose close never comes back, as one whose peer is gone: Bun waits about 36 s for it.
+  const real = globalThis.WebSocket;
+  const dials: number[] = [];
+  class Deaf {
+    static OPEN = 1;
+    readyState = 1;
+    onopen: (() => void) | null = null;
+    onmessage: ((e: { data: string }) => void) | null = null;
+    onclose: (() => void) | null = null;
+    constructor() {
+      dials.push(Date.now());
+      setTimeout(() => this.onopen?.(), 1);
+    }
+    send() {}
+    close() {}
+  }
+  globalThis.WebSocket = Deaf as unknown as typeof WebSocket;
+  try {
+    stop = listenLive("http://nowhere", () => "s", () => ({ seq: 5 }), () => {}, { first: 20, settle: 10, ping: 30 });
+    await wait(300);
+    expect(dials.length).toBeGreaterThan(1);
+  } finally {
+    stop();
+    stop = () => {};
+    globalThis.WebSocket = real;
+  }
+});

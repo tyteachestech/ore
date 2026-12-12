@@ -42,14 +42,17 @@ export async function forgetPush() {
 
 /** Signing out here: off the silent push first, while the session that can take this iPhone off is still held.
  *  Signed out, the old account's library would go on waking it for changes it can no longer pull. */
-export async function signOutHere(signOut: () => Promise<void>) {
-  await forgetPush();
+export async function signOutHere(signOut: () => Promise<void>, patience = 3000) {
+  // Sign out never waits on the network for long: on a weak one the call can hang for two minutes. Left on the
+  // list, this phone keeps its mark and is taken off or told again at the next launch or sign-in.
+  await withTimeout(forgetPush(), patience, "").catch(() => {});
   await signOut();
 }
 
-/** Signed in again with Ore Sync on: told to the silent push now, not at the next launch. */
+/** Signed in again with Ore Sync on: told to the silent push now, not at the next launch (which tells it again
+ *  if this try fails). */
 export async function signedInHere() {
-  if (await syncKey()) await registerPush(3);
+  if (await syncKey()) await registerPush().catch(() => null);
 }
 
 /** This iPhone as Ore Sync knows it for the silent push: its push token and the id the server gave it. */
