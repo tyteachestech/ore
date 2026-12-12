@@ -242,6 +242,7 @@ journey("diagram: S styles at the pointer, keys stay on the canvas, Space never 
     const c = (await page.locator(".diagram .draw-canvas").boundingBox())!;
     await page.keyboard.press("r");
     await page.mouse.click(c.x + 500, c.y + 300);
+    await page.keyboard.press("Enter"); // a drawn shape is left selected: Enter labels it
     await page.locator(".draw-text").waitFor();
     // An empty label shows only the caret, no prompt text (Tyler 2026-11-07).
     if (await page.locator(".draw-text").getAttribute("placeholder")) throw new Error("a new label shows placeholder text");
@@ -339,6 +340,7 @@ journey("diagram: editing picks the whole label, a run of nudges is one undo ste
   const c = (await page.locator(".diagram .draw-canvas").boundingBox())!;
   await page.keyboard.press("r");
   await page.mouse.click(c.x + 500, c.y + 300);
+  await page.keyboard.press("Enter"); // a drawn shape is left selected: Enter labels it
   await page.locator(".draw-text").waitFor();
   await page.keyboard.type("Memory");
   await page.keyboard.press("Enter");
@@ -392,7 +394,7 @@ journey("diagram: editing picks the whole label, a run of nudges is one undo ste
   await page.keyboard.press("Escape");
 });
 
-journey("diagram: a drawn box is selected under Select, Enter right after waits for its label, the right-click menu cuts, copies and pastes, and a line near level lands level", async (page) => {
+journey("diagram: a drawn box is left selected under Select, a tool key picks that tool, Enter labels it, the right-click menu cuts, copies and pastes, and a line near level lands level", async (page) => {
   await openSource(page, TESTING);
   const note = page.locator(".note-editor [contenteditable=true]").first();
   // An earlier journey's drawing can still be open, or open as the source loads: Done closes it first.
@@ -413,34 +415,49 @@ journey("diagram: a drawn box is selected under Select, Enter right after waits 
   const c = (await page.locator(".diagram .draw-canvas").boundingBox())!;
   const rects = page.locator(".diagram .draw-canvas > g rect");
   const tool = () => page.locator(".draw-tool[aria-pressed=true]").first().getAttribute("aria-label");
-  // Drag a box, then Enter as Excalidraw starts a label: the label already open waits for the words (Tyler 2026-11-11).
+  // Drag a box: it is left selected with its handles, as in Excalidraw and tldraw, and a tool's key picks that tool
+  // instead of typing into a label (Tyler 2026-12-12: R, a box, then O gave a box labelled "o"). Enter labels it.
   await page.keyboard.press("r");
   await page.mouse.move(c.x + 200, c.y + 150);
   await page.mouse.down();
   await page.mouse.move(c.x + 260, c.y + 190, { steps: 4 });
   await page.mouse.move(c.x + 340, c.y + 230, { steps: 4 });
   await page.mouse.up();
-  await page.locator(".draw-text").waitFor();
+  await until("the drawn box is selected, its handles and + showing", async () => (await page.locator(".diagram .draw-plus").count()) > 0);
+  if (await page.locator(".draw-text").count()) throw new Error("drawing a box opened its label");
+  await page.keyboard.press("o");
+  await until("O picks the ellipse", async () => (await tool()) === "Ellipse");
+  if ((await page.locator(".diagram .draw-canvas > g text").allTextContents()).join("")) throw new Error("O typed into the box's label");
+  await page.keyboard.press("v");
+  await page.mouse.click(c.x + 270, c.y + 190);
   await page.keyboard.press("Enter");
-  if (!(await page.locator(".draw-text").count())) throw new Error("Enter on a box just drawn closed its label");
+  await page.locator(".draw-text").waitFor();
   await page.keyboard.type("Concept");
   await page.keyboard.press("Enter");
   await until("the box is labelled", async () => (await page.locator(".diagram .draw-canvas > g text").allTextContents()).join("").includes("Concept"));
   await until("the tool is Select", async () => (await tool()) === "Select");
-  // A click on the box picks it; it never draws a second one over it.
+  // A click on the box picks it; it never draws a second one over it. (Its label opened clear of the style panel,
+  // which may have panned the view: the box is found where it is now.)
   await page.keyboard.press("Escape");
-  await page.mouse.click(c.x + 210, c.y + 160);
+  const bx = (await rects.first().boundingBox())!;
+  const on = { x: bx.x + 12, y: bx.y + 12 };
+  await page.mouse.click(on.x, on.y);
   await until("the click selects the box", async () => (await page.locator(".diagram .sr-only[aria-live]").textContent()) === "Selected: Concept");
+  // The labelled box's style panel (its longest: label rows too) shows with no setting and no S, as Excalidraw's does, and ends above the zoom bar.
+  const panel = (await page.locator(".diagram .draw-style").boundingBox().catch(() => null));
+  if (!panel) throw new Error("the selected box shows no style panel");
+  const zoomBar = (await page.locator(".diagram .draw-zoom").boundingBox())!;
+  if (panel.y + panel.height > zoomBar.y) throw new Error(`the style panel runs under the zoom bar: ends ${panel.y + panel.height}, bar at ${zoomBar.y}`);
   if ((await rects.count()) !== 1) throw new Error(`a click on the drawn box made ${await rects.count()} boxes`);
   // Right-click: Copy, then Paste on empty canvas makes a second box; Cut takes one away.
   await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
-  await page.mouse.click(c.x + 210, c.y + 160, { button: "right" });
+  await page.mouse.click(on.x, on.y, { button: "right" });
   await page.getByRole("menuitem", { name: /^Copy\b(?! style| as)/ }).click();
   await until("Copy puts the box on the clipboard", async () => (await page.evaluate(() => navigator.clipboard.readText())).includes("excalidraw/clipboard"));
   await page.mouse.click(c.x + 700, c.y + 500, { button: "right" });
   await page.getByRole("menuitem", { name: /^Paste\b(?! style)/ }).click();
   await until("Paste makes a copy", async () => (await rects.count()) === 2);
-  await page.mouse.click(c.x + 210, c.y + 160, { button: "right" });
+  await page.mouse.click(on.x, on.y, { button: "right" });
   await page.getByRole("menuitem", { name: /^Cut\b/ }).click();
   await until("Cut takes the box away", async () => (await rects.count()) === 1);
   // A line drawn 2° off level lands level, with a guide through it while the drag lasts (Tyler 2026-11-11); ⌘ draws it as is.
@@ -500,6 +517,7 @@ journey("diagram: a selected box's + makes the next linked node, and an elbow's 
   const summary = () => page.locator(".diagram .sr-only[aria-live]").textContent();
   await page.keyboard.press("r");
   await page.mouse.click(c.x + 200, c.y + 150);
+  await page.keyboard.press("Enter"); // a drawn shape is left selected: Enter labels it
   await page.keyboard.type("Memory");
   await page.keyboard.press("Enter");
   // The + on the right of the selected box makes a linked node there, its label open (FigJam's quick create, Tyler 2026-11-11).
@@ -530,10 +548,8 @@ journey("diagram: a selected box's + makes the next linked node, and an elbow's 
   const link = page.locator(".diagram .draw-canvas > g path").first();
   const lb = (await link.boundingBox())!;
   await page.mouse.click(lb.x + lb.width / 2, lb.y + lb.height / 2);
-  await page.locator(".draw-style-chip").click();
-  await page.locator(".draw-quick-more").click();
-  await page.getByRole("button", { name: "Elbow" }).first().click();
-  await page.locator(".draw-style-chip").click();
+  // The style panel shows for the picked link, as Excalidraw's does (Tyler 2026-12-12).
+  await page.locator(".draw-style").getByRole("button", { name: "Elbow" }).click();
   const handle = page.locator(".draw-elbow-handle");
   await handle.waitFor();
   const hb = (await handle.boundingBox())!;
@@ -574,6 +590,7 @@ journey("diagram: align and space from keys and the picker, drags snap to edges 
   const box = async (x: number, y: number, label: string) => {
     await page.keyboard.press("r");
     await page.mouse.click(c.x + x, c.y + y);
+    await page.keyboard.press("Enter"); // a drawn shape is left selected: Enter labels it
     await page.locator(".draw-text").waitFor();
     await page.keyboard.type(label);
     await page.keyboard.press("Enter");
@@ -1014,6 +1031,7 @@ journey("diagram: after Tab on a box the field says its words label the link, an
   const c = (await sheet.locator(".draw-canvas").boundingBox())!;
   await page.keyboard.press("r");
   await page.mouse.click(c.x + 200, c.y + 150);
+  await page.keyboard.press("Enter"); // a drawn shape is left selected: Enter labels it
   await page.keyboard.type("Memory");
   await page.keyboard.press("Enter");
   await page.keyboard.press("Tab");

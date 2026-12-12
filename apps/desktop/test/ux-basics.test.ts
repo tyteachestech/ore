@@ -27,9 +27,12 @@ test("the whole app sits in a last-resort crash boundary with a way back", () =>
   expect(main.includes("if (PHONE) localStorage.removeItem(PLACE)")).toBe(true);
 });
 
-// F448: the setting never said what it styles.
-test("Settings names the diagram's style controls as the diagram's", () => {
-  const settings = read("Settings.tsx");
-  expect(settings.includes('title="Diagram style controls"')).toBe(true);
-  expect(settings.includes('title="Style controls"')).toBe(false);
+
+// F-new-diagram-redo-icon: the diagram's Redo drew MingCute's refresh circle beside Undo's back arrow, so it read as
+// "reload". It draws the forward arrow that pairs with Undo's, as Excalidraw's and tldraw's do.
+test("the diagram's Redo draws the forward arrow that pairs with Undo, not a refresh", () => {
+  const editor = read("draw/Editor.tsx");
+  const redo = editor.split("\n").find((l) => l.includes('aria-label="Redo"'))!;
+  expect(redo).toContain("<Redo ");
+  expect(read("line-icons.ts")).toContain("  Redo: ");
 });

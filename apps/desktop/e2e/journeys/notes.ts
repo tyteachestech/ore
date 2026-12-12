@@ -847,6 +847,7 @@ journey("typing with an input method: Enter that picks a word neither sends an a
   const c = (await page.locator(".diagram .draw-canvas").boundingBox())!;
   await page.keyboard.press("r");
   await page.mouse.click(c.x + 150, c.y + 150);
+  await page.keyboard.press("Enter"); // a drawn shape is left selected: Enter labels it
   const label = page.locator(".draw-text");
   await label.waitFor();
   await page.keyboard.type("記憶");

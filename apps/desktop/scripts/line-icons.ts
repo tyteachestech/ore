@@ -10,6 +10,7 @@ const NAMES: Record<string, string> = {
   Archive: "archive_line",
   ArrowClockwise: "refresh_2_line",
   ArrowCounterClockwise: "back_2_line",
+  Redo: "forward_2_line",
   ArrowDown: "arrow_down_line",
   ArrowLeft: "arrow_left_line",
   ArrowRight: "arrow_right_line",
