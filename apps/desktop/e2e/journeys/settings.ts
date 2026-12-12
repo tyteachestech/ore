@@ -515,7 +515,21 @@ journey("Settings: a Model menu opened before the models have come keeps the key
     if (!(await page.evaluate(() => !!(window as unknown as { __row?: Element | null }).__row?.isConnected))) throw new Error("the row he was on was drawn again when the models arrived");
     const on = await page.evaluate(() => document.activeElement?.getAttribute("role") ?? document.activeElement?.tagName);
     if (on !== "menuitemradio") throw new Error(`once the models arrived the keys were on ${on}, not on a row of the menu`);
+    // F1295: the moment the menu leaves the page its button has the keys. They sat on the page until
+    // a timer put them back, and an Esc in that gap closed Settings with nothing focused for the whole of its
+    // closing (CI, twice: "focus fell to <body> when the focused … “Sonnet” left the page").
+    await page.evaluate(() => {
+      const seen = new MutationObserver(() => {
+        if (document.querySelector('[role="menu"]')) return;
+        seen.disconnect();
+        (window as unknown as { __after?: string }).__after = document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.tagName;
+      });
+      seen.observe(document.body, { childList: true, subtree: true });
+    });
     await page.keyboard.press("Escape");
+    await menu.waitFor({ state: "detached" });
+    const after = await page.evaluate(() => (window as unknown as { __after?: string }).__after);
+    if (after !== "Model") throw new Error(`as the Model menu left, the keys were on ${after}, not on its button`);
   } finally {
     await page.evaluate(() => (((window as unknown as W).__ORE_SLOW = {}), (window as unknown as W).__ORE_RELEASE?.("models")));
     await page.keyboard.press("Escape");
