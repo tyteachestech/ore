@@ -742,7 +742,7 @@ test("a level synced during practice cannot take the spotlight from the skill pr
   await s.done();
 });
 
-test("a level reached in an exercise's second skill is this session's too (F-new-level-second-skill)", async () => {
+test("a level reached in an exercise's second skill is this session's too (F1273)", async () => {
   const { levelUps } = await import("../src/end-says");
   const skill = (skill: string, level: number) => ({ skill, name: skill, level });
   const before = { skills: [skill("writing", 2), skill("teaching", 2), skill("cooking", 2)] } as never;

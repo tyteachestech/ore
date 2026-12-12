@@ -125,7 +125,7 @@ describe("merging two edits", () => {
     expect(merged.conflict).toBe(false);
   });
 
-  test("a rating taken out of a review log on one device stays out when the other device adds one (F-new-log-union-returns)", () => {
+  test("a rating taken out of a review log on one device stays out when the other device adds one (F1276)", () => {
     const log = "reviews/2026-12.mac.jsonl";
     const [one, two, three] = ['{"rating":1}\n', '{"rating":2}\n', '{"rating":3}\n'];
     // Restored from the library's history without its second rating, while the other device rated once more.
@@ -198,7 +198,7 @@ describe("merging two edits", () => {
 });
 
 describe("devices in step", () => {
-  test("a common version the server fails to give holds back that one file, and the rest still syncs (F-new-sync-one-bad-file)", async () => {
+  test("a common version the server fails to give holds back that one file, and the rest still syncs (F1277)", async () => {
     const s = standIn();
     const [mac, phone] = await devices(2, s.remote, [{ "a.md": "a\nb\nc", "z.md": "one" }]);
     await sync(mac!.d);

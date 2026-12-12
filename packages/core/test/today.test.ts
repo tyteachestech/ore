@@ -745,7 +745,7 @@ describe("strength breakdown and peak level (D63)", () => {
     expect(end.depth_extra_days).toBe(Math.round(Math.min(DEPTH_CAP_DAYS, third.state_after.stability)));
   });
 
-  test("a session's end names every skill its exercises are filed under, not only each one's first (F-new-level-second-skill)", async () => {
+  test("a session's end names every skill its exercises are filed under, not only each one's first (F1273)", async () => {
     const { lib, cards } = await library(2, ["writing", "teaching"]);
     const t = new Date("2026-01-01T09:00:00Z");
     await startSession(lib, t);

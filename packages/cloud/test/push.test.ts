@@ -85,7 +85,7 @@ test("a wake Apple didn't take is tried again no sooner than a minute on; the si
   const d = devices(sqlite(":memory:"));
   d.add(TOKEN(1), 0);
   expect(d.wrote(null, 1000)).toEqual([TOKEN(1)]);
-  // No sooner than a minute on, however many writes come meanwhile (F-new-refused-wake-every-write): the alarm
+  // No sooner than a minute on, however many writes come meanwhile (F1275): the alarm
   // tries then, and a wake refused again waits for a write.
   d.failed(TOKEN(1), 1000);
   expect(d.wrote(null, 2000)).toEqual([]);
@@ -115,7 +115,7 @@ test("a wake Apple didn't take is tried again no sooner than a minute on; the si
   expect(auths[2]).not.toBe(auths[0]);
 });
 
-test("only the request that wrote counts as a write: a read that was waiting while another device wrote wakes nobody (F-new-phone-woken-by-own-write)", () => {
+test("only the request that wrote counts as a write: a read that was waiting while another device wrote wakes nobody (F1274)", () => {
   expect(wroteIt("PUT", 200)).toBe(true);
   expect(wroteIt("DELETE", 200)).toBe(true);
   // The Mac's read of a file, or its write the server refused, during which the iPhone's own write landed.
