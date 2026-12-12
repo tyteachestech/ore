@@ -128,7 +128,12 @@ const SAME_PRESS = 120;
 let lastKey: { combo: Combo; at: number } | null = null;
 let lastMenu: { combo: Combo; at: number } | null = null;
 
+let composing = false;
 if (typeof window !== "undefined") {
+  // The Mac can send the menu accelerator separately from the composing key.
+  window.addEventListener("compositionstart", () => { composing = true; }, true);
+  window.addEventListener("compositionend", () => { composing = false; }, true);
+  window.addEventListener("blur", () => { composing = false; });
   window.addEventListener(
     "keydown",
     (e) => {
@@ -152,6 +157,7 @@ if (typeof window !== "undefined") {
 
 /** Runs a menu click as its shortcut, unless the same key press already reached the page. */
 export function runMenu(id: KeyId, keymap: Record<KeyId, Combo>, now = performance.now()) {
+  if (composing) return;
   // ⌘Z in a field reaches the menu too (the page left it alone), so it is never dropped as a repeat.
   if ((id === "undo" || id === "redo") && ownsUndo(document.activeElement)) {
     document.execCommand(id);

@@ -112,3 +112,39 @@ test("an unreadable store cannot be mistaken for an empty one, and invalid JSON 
   const restored = kept<string>("t.transient");
   expect([restored.get("a"), restored.get("b"), kept<string>("t.broken").get("c")]).toEqual(["first", "second", "new"]);
 });
+
+test("a single failure on final flush is retried before quit acknowledgement", async () => {
+  const store = kept<string>("t.final");
+  const ok = g.localStorage;
+  let writes = 0;
+  try {
+    g.localStorage = {
+      getItem: (k: string) => w.localStorage.getItem(k),
+      setItem: (k: string, v: string) => {
+        if (!writes++) throw Error("temporary");
+        w.localStorage.setItem(k, v);
+      },
+    };
+    store.set("id", "last words");
+    await flushKept();
+  } finally { g.localStorage = ok; }
+  expect(kept<string>("t.final").get("id")).toBe("last words");
+  expect(writes).toBe(2);
+});
+
+test.each(["change", "delete"])("an older pending %s cannot overwrite a newer answer from Quick Quiz", async (action) => {
+  const key = "t.windows." + action;
+  const store = kept<string>(key);
+  store.set("id", "original");
+  await flushKept();
+  if (action === "change") store.set("id", "earlier answer");
+  else store.delete("id");
+  const ok = g.localStorage;
+  try {
+    g.localStorage = { getItem: (k: string) => w.localStorage.getItem(k), setItem: () => { throw Error("full"); } };
+    await flushKept();
+  } finally { g.localStorage = ok; }
+  localStorage.setItem(key, JSON.stringify([["id", { v: "new answer", at: Date.now() + 1 }]]));
+  await flushKept();
+  expect(kept<string>(key).get("id")).toBe("new answer");
+});

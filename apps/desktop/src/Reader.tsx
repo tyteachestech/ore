@@ -6,7 +6,7 @@ import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import * as HoverCard from "@radix-ui/react-hover-card";
 import { Children, createContext, Fragment, isValidElement, lazy, memo, Suspense, useContext, type CSSProperties, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type TouchEvent, type ReactNode, type RefObject } from "react";
 import { createPortal, flushSync } from "react-dom";
-import { prose } from "./prose";
+import { prose, rehypeAutoDir } from "./prose";
 import ReactMarkdown, { type Components } from "react-markdown";
 import { rehypeMath, remarkPlugins } from "./math-md";
 import { withImages } from "./md-images";
@@ -111,21 +111,6 @@ const PLACEHOLDER: Record<Intent, string> = {
 // Raw HTML never renders (skipHtml): documents come from the web and this webview can run `ore`.
 // That also drops the `<!-- page N -->` / `<!-- chapter N -->` markers. Links open in the browser.
 // Math is `$$…$$` only (intake writes inline TeX that way), so a price's `$` never reads as math (math-md.ts).
-/** Each block takes its direction from its own first letter (`dir="auto"`), as a browser does with a page that
- *  says its own: Arabic and Hebrew read right to left, list numbers on the right, beside English ones (Codex sweep 4). */
-const AUTO_DIR = new Set(["p", "li", "h1", "h2", "h3", "h4", "h5", "h6", "td", "th"]);
-type HastNode = { type: string; tagName?: string; value?: string; properties?: Record<string, unknown>; children?: HastNode[] };
-const textOf = (n: HastNode): string => n.value ?? n.children?.map(textOf).join("") ?? "";
-const rehypeAutoDir = () => (tree: HastNode) => {
-  const walk = (n: HastNode) => {
-    if (n.type === "element" && AUTO_DIR.has(n.tagName!)) n.properties = { ...n.properties, dir: "auto" };
-    // A list's or quote's own `auto` would skip its items (each has its own), so it is set from its first letter.
-    else if (n.type === "element" && (n.tagName === "ol" || n.tagName === "ul" || n.tagName === "blockquote"))
-      n.properties = { ...n.properties, dir: /^[^\p{L}]*[\p{sc=Arabic}\p{sc=Hebrew}\p{sc=Syriac}\p{sc=Thaana}\p{sc=Nko}]/u.test(textOf(n)) ? "rtl" : "ltr" };
-    n.children?.forEach(walk);
-  };
-  walk(tree);
-};
 const rehypePlugins = [rehypeMath, rehypeAutoDir] as NonNullable<Parameters<typeof ReactMarkdown>[0]["rehypePlugins"]>;
 // A click on a link is handled by the reader (`followLink`). Footnotes (`footnotes` in text.ts) keep
 // their "^" in the text for the index, drawn as a small raised number.
@@ -794,6 +779,7 @@ type Props = {
   onOpenLesson: (id: string) => void;
   /** Whether the open source has sound of its own (a video or a recording): the menu bar greys out Listen there. */
   onSound?: (sound: boolean) => void;
+  onPassages?: (places: { id: string; back: boolean; forward: boolean }) => void;
   onListening?: (listening: boolean) => void;
   onPin: (item: Item) => void;
   /** The importance he set on the source, as the app's list has it now (after an undo, or a write that failed). */
@@ -3392,6 +3378,15 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   type Stop = { at: number; put: () => void };
   const stop = (el: HTMLElement): Stop => ({ at: el.scrollTop, ...((docEl.current ?? drawing.current) ? { put: placeHeld(el, (docEl.current ?? drawing.current)!).put } : { put: ((y) => () => void (el.scrollTop = y))(el.scrollTop) }) });
   const places = useRef<{ back: Stop[]; fwd: Stop[] }>({ back: [], fwd: [] });
+  // Reader handles Go before the library does. Publish both the passage stack and
+  // the return chip so the native menu never takes a working shortcut away.
+  const { onPassages } = p;
+  const [backTo, setBackTo] = useState<"up" | "down" | null>(null);
+  const publishPlaces = () => onPassages?.({
+    id: p.id, back: !!places.current.back.length || (!!origin.current && way.current.from !== null),
+    forward: !!places.current.fwd.length,
+  });
+  useEffect(() => { publishPlaces(); }, [backTo, onPassages, p.id]);
   const markPlace = () => {
     const el = scrollRef.current;
     if (!el) return;
@@ -3399,6 +3394,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     // Before a long text is whole there is no way back to keep yet: where he was is kept for it (the first jump's).
     if (!docEl.current && drawing.current) earlyFrom.current ??= placeHeld(el, drawing.current);
     leave();
+    publishPlaces();
   };
   // Back to where you were (D375, `way-back.ts`): the place a trip through the source started from
   // (the jumps above, a highlight from Collected, a search result, a long scroll), offered as a chip until he
@@ -3407,7 +3403,6 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const way = useRef(wayBack(() => scrollRef.current?.clientHeight ?? 0));
   const origin = useRef<ReturnType<typeof placeHeld> | null>(null);
   const rested = useRef<ReturnType<typeof placeHeld> | null>(null);
-  const [backTo, setBackTo] = useState<"up" | "down" | null>(null);
   const showWay = () => {
     const el = scrollRef.current;
     if (!way.current.going) origin.current = null;
@@ -3432,6 +3427,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     origin.current.put();
     origin.current = null;
     setBackTo(null);
+    publishPlaces();
     el.focus({ preventScroll: true });
   };
   // Not on the iPhone, whose AI runs on the Mac for now: Remind me could only fail there. Not over Back to current.
@@ -3488,6 +3484,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       const other = by === "back" ? "fwd" : "back";
       places.current[other].push(stop(el));
       places.current[by].pop()!.put();
+      publishPlaces();
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);

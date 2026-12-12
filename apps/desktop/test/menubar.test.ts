@@ -150,3 +150,20 @@ test("a Mac shortcut being composed cannot fire a menu action", () => {
   const key = new w.KeyboardEvent("keydown", { code: "KeyK", key: "k", metaKey: true, isComposing: true });
   expect(comboOf(key as unknown as KeyboardEvent)).toBeNull();
 });
+
+test("a native accelerator replay during composition leaves the text field alone", () => {
+  let presses = 0;
+  const on = () => presses++;
+  w.addEventListener("keydown", on);
+  try {
+    w.dispatchEvent(new w.Event("compositionstart"));
+    runMenu("sidebar", keymap, 3000);
+    expect(presses).toBe(0);
+    w.dispatchEvent(new w.Event("compositionend"));
+    runMenu("sidebar", keymap, 4000);
+    expect(presses).toBe(1);
+  } finally {
+    w.dispatchEvent(new w.Event("compositionend"));
+    w.removeEventListener("keydown", on);
+  }
+});

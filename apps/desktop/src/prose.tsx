@@ -13,7 +13,23 @@ export function prose(md: string): ReactNode[] | null {
     const heading = line.startsWith("#") ? /^(#{1,6}) (\S.*)$/.exec(line) : null;
     if (line.includes("#") && (!heading || heading[2]!.includes("#"))) return null;
     if (out.length) out.push("\n");
-    out.push(createElement(heading ? "h" + heading[1]!.length : "p", { key: out.length }, heading?.[2] ?? line));
+    out.push(createElement(heading ? "h" + heading[1]!.length : "p", { key: out.length, dir: "auto" }, heading?.[2] ?? line));
   }
   return out;
 }
+
+/** Each block takes its direction from its own first letter (`dir="auto"`), as a browser does with a page that
+ *  says its own: Arabic and Hebrew read right to left, list numbers on the right, beside English ones (Codex sweep 4). */
+const AUTO_DIR = new Set(["p", "li", "h1", "h2", "h3", "h4", "h5", "h6", "td", "th"]);
+type HastNode = { type: string; tagName?: string; value?: string; properties?: Record<string, unknown>; children?: HastNode[] };
+const textOf = (n: HastNode): string => n.value ?? n.children?.map(textOf).join("") ?? "";
+export const rehypeAutoDir = () => (tree: HastNode) => {
+  const walk = (n: HastNode) => {
+    if (n.type === "element" && AUTO_DIR.has(n.tagName!)) n.properties = { ...n.properties, dir: "auto" };
+    // A list's or quote's own `auto` would skip its items (each has its own), so it is set from its first letter.
+    else if (n.type === "element" && (n.tagName === "ol" || n.tagName === "ul" || n.tagName === "blockquote"))
+      n.properties = { ...n.properties, dir: /^[^\p{L}]*[\p{sc=Arabic}\p{sc=Hebrew}\p{sc=Syriac}\p{sc=Thaana}\p{sc=Nko}]/u.test(textOf(n)) ? "rtl" : "ltr" };
+    n.children?.forEach(walk);
+  };
+  walk(tree);
+};

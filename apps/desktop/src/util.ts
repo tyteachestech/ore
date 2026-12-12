@@ -130,45 +130,52 @@ export function kept<V>(key: string, retentionMs = DRAFT_MS): Kept<V> {
     }
   };
   let m = read() ?? new Map<string, Stamped<V>>();
-  const mine = new Set<string>();
+  // A pending edit remembers what it replaced. Retrying it must not put an older
+  // answer over a newer one (or resurrect a draft cleared in the other window).
+  const mine = new Map<string, Stamped<V> | undefined>();
   let later = 0;
-  const flush = () => {
-    clearTimeout(later);
-    if (!mine.size) return;
+  const merge = () => {
     const now = read();
-    if (!now) return; // A temporarily unavailable store is not an empty store.
-    for (const id of mine) {
-      const e = m.get(id);
-      if (e) now.set(id, e);
-      else now.delete(id);
-    }
-    for (const [id, e] of now) if (!fresh(e)) now.delete(id);
-    try {
-      localStorage.setItem(key, JSON.stringify([...now]));
-    } catch {
-      // Keep edits AND deletions pending for the next change, background or quit.
-      return;
-    }
-    mine.clear();
-    m = now;
-  };
-  flushers.add(flush);
-  const changed = (id: string) => {
-    mine.add(id);
-    clearTimeout(later);
-    later = window.setTimeout(flush, 300);
-  };
-  // Another window wrote: take its drafts, keeping ours not yet written.
-  addEventListener("storage", (e: StorageEvent) => {
-    if (e.key !== key) return;
-    const now = read();
-    if (!now) return;
-    for (const id of mine) {
-      const own = m.get(id);
+    if (!now) return null;
+    for (const [id, base] of mine) {
+      const own = m.get(id), other = now.get(id);
+      if (JSON.stringify(other) !== JSON.stringify(base) && (!other || !own || other.at >= own.at)) {
+        mine.delete(id);
+        continue;
+      }
       if (own) now.set(id, own);
       else now.delete(id);
     }
+    return now;
+  };
+  const flush = () => {
+    clearTimeout(later);
+    if (!mine.size) return;
+    const now = merge();
+    if (!now) return;
     m = now;
+    if (!mine.size) return;
+    for (const [id, e] of now) if (!fresh(e)) now.delete(id);
+    try {
+      localStorage.setItem(key, JSON.stringify([...now]));
+      mine.clear();
+    } catch {
+      // Stay dirty for the next change, background or quit.
+    }
+  };
+  flushers.add(() => {
+    flush();
+    if (mine.size) flush(); // A last transient failure on quit has no later timer.
+  });
+  const change = (id: string, entry?: Stamped<V>) => {
+    if (!mine.has(id)) mine.set(id, m.get(id));
+    if (entry) m.set(id, entry);
+    else m.delete(id);
+    clearTimeout(later);
+    later = window.setTimeout(flush, 300);
+  };
+  addEventListener("storage", (e: StorageEvent) => {
+    if (e.key === key) m = merge() ?? m;
   });
   const live = (id: string) => {
     const e = m.get(id);
@@ -177,8 +184,8 @@ export function kept<V>(key: string, retentionMs = DRAFT_MS): Kept<V> {
   return {
     get: (id) => live(id)?.v,
     at: (id) => live(id)?.at,
-    set: (id, v, at = Date.now()) => (m.set(id, { v, at }), changed(id)),
-    delete: (id) => void (m.delete(id) && changed(id)),
+    set: (id, v, at = Date.now()) => change(id, { v, at }),
+    delete: (id) => void (m.has(id) && change(id)),
   };
 }
 

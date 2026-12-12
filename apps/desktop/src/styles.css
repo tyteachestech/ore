@@ -1893,7 +1893,7 @@ button.try-card:hover { background: var(--bg-hover); }
 .rehearsal-head { justify-content: space-between; }
 .rehearsal-actions { justify-content: end; }
 .rehearsal [role="alert"] { display: grid; gap: 12px; }
-.rehearsal .rehearsal-choices .settings-btn { height: auto; white-space: normal; padding-block: 8px; }
+.phone .rehearsal .rehearsal-choices .settings-btn { height: auto; white-space: normal; padding-block: 8px; }
 .rehearsal .plan-line .field, .rehearsal > label .field { scroll-margin-block: 16px; }
 .rehearsal > label { font-weight: 550; }
 .rehearsal > label .field { font-weight: 400; }
