@@ -96,7 +96,7 @@
 .skill-note { padding: 0; }
 .skill-col { gap: 36px; }
 .skill-card .card-head { box-sizing: content-box; margin-bottom: 14px; padding-bottom: 6px; border-bottom: 1px solid var(--border); /* edge: shelf */ }
-/* The skill page (D-new-skill-rail): its sections are named by their heads alone, no folder tab or shelf line; the
+/* The skill page (D415): its sections are named by their heads alone, no folder tab or shelf line; the
    lists he works through take the main column, and Trying now and the note sit on the right on raised panels
    (bends "one level of boxes": the panel is what says these two are beside the work, not part of it). */
 .skill-page .skill-card .card-head { border-bottom: 0; margin-bottom: 8px; }

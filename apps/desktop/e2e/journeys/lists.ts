@@ -582,7 +582,7 @@ journey("list drag to select on a skill page: a drag from the margin beside its 
   const list = (await page.locator(".skill-page .list").boundingBox())!;
   const r0 = (await rows.nth(0).boundingBox())!;
   const r1 = (await rows.nth(1).boundingBox())!;
-  // Left of the rows, in the page's margin: right of them is the resize strip before the side panel (D-new-skill-rail).
+  // Left of the rows, in the page's margin: right of them is the resize strip before the side panel (D415).
   const x = list.x - 6;
   await boxDrag(page, x, r0.y + 8, x + 200, r1.y + r1.height / 2);
   await until("both rows are selected", async () => (await pickedRows(page)).join() === (await rowTitles(page, 0, 1)).join());

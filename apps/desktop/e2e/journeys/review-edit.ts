@@ -723,9 +723,9 @@ journey("e2e harness: undoAll right after a rating is pressed still takes it bac
   if (!(await due()).includes(id)) throw new Error("undoAll left the rating in the library");
 });
 
-journey("Home: a day he reviewed but is under the goal has a half-filled dot, not an empty one (D362, F-new-seed-midnight)", async (page) => {
+journey("Home: a day he reviewed but is under the goal has a half-filled dot, not an empty one (D362, F1287)", async (page) => {
   // The seed has one review, well under the goal, on the day it was seeded: that is today, or yesterday when the
-  // file's run crossed midnight (F-new-seed-midnight), so the dot is looked for on any day of the week.
+  // file's run crossed midnight (F1287), so the dot is looked for on any day of the week.
   await page.locator(".home-day.short").waitFor();
   if (await page.locator(".home-day.met").count()) throw new Error("a day under the goal reads as met");
 });

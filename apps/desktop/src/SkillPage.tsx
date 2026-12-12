@@ -143,7 +143,7 @@ export function SkillPage({ skill, view, search, targets, blocked, onOpen, onQue
   });
 
   const [searching, setSearching] = useState(false);
-  // The right column is the rail, Trying now over the note (D-new-skill-rail): a third of the page at first.
+  // The right column is the rail, Trying now over the note (D415): a third of the page at first.
   const split = useSplit("ore.skill-rail", 0.34);
   const stats = useStats(skill.id);
   const pageRef = useRef<HTMLDivElement>(null);

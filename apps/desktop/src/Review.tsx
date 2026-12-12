@@ -971,7 +971,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
       )}
     </>
   );
-  // How sure, Hint, No idea and Check (D-new-answer-bar). On the Mac they are Review's bottom bar while he answers, as
+  // How sure, Hint, No idea and Check (D414). On the Mac they are Review's bottom bar while he answers, as
   // the four ratings are after (D364): one place for every exercise, and the exercise stands in the middle of the
   // window instead of over an empty lower half. The iPhone and the quick quiz keep them under the answer: on the
   // phone the keyboard covers the foot of the screen, and the quick quiz's window is too short for two bars.
