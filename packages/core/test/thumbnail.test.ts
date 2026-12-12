@@ -76,7 +76,7 @@ describe("thumbnails (D77)", () => {
   });
 });
 
-test("a PDF or EPUB with a web picture keeps its own cover or first page (F-new-pdf-web-picture)", async () => {
+test("a PDF or EPUB with a web picture keeps its own cover or first page (F1272)", async () => {
   const { prepareWebPicture } = await import("../src/ingest/thumbnail.ts");
   for (const type of ["pdf", "epub"] as const) {
     expect(await prepareWebPicture({ type, title: "x", picture: "http://127.0.0.1:9/cover.png" } as never)).toBeUndefined();
