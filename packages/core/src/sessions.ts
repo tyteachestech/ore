@@ -38,6 +38,9 @@ export interface SessionReceipt {
   /** The memories kept this session by each card's first skill, most first: the end screen names them one
    *  skill at a time. Absent when none was kept. */
   kept_skills?: { skill: string; n: number }[];
+  /** The skills its cards are filed under beyond each one's first: a level counts a card in every skill it has,
+   *  so a level reached there is this session's too. Of the cards it kept, cut or polished; absent when none has a second skill. */
+  other_skills?: string[];
   /** The longest gap, in whole days, between a card he passed this session and when he last saw it (D177):
    *  the end screen names it, so spacing's delayed gain is something he sees. */
   longest_days?: number;
@@ -218,13 +221,14 @@ function receipt(lib: Library, now: Date, caughtUp: boolean, id: string | null):
   const rescued = kept.filter((x) => x.state_before.reps > 0 && retrievability(x.state_before, new Date(x.ts), 0.9, w) < rescuedAt(target(x.card)));
   // Solid before its first answer this session, or not; solid after its last one.
   const last = new Map(own.map((x) => [x.card, x]));
-  const skillOf = (card: string) => {
+  const skillsOf = (card: string) => {
     try {
-      return findCard(lib, card).meta.skills[0] ?? "";
+      return findCard(lib, card).meta.skills;
     } catch {
-      return "";
+      return [];
     }
   };
+  const skillOf = (card: string) => skillsOf(card)[0] ?? "";
   // Each card's gem before this session and after it, by one rule (`gemGrade`): a card gets one gem here,
   // when it became solid or when a solid one was polished.
   const start = own[0]?.ts ?? "";
@@ -280,7 +284,11 @@ function receipt(lib: Library, now: Date, caughtUp: boolean, id: string | null):
     bySkill.set(skill, (bySkill.get(skill) ?? 0) + 1);
   }
   const keptSkills = [...bySkill].map(([skill, n]) => ({ skill, n })).sort((x, y) => y.n - x.n);
-  const r: EndReceipt = { type: "end", id, ts: nextEndingTime(lib, id, now), ...(thenNow ? { then_now: thenNow } : {}), reviews: own.length, kept: kept.length, rescued: rescued.length, cut, ...(grades.some((g) => g !== "cut") ? { grades } : {}), ...(polished.length ? { polished } : {}), ...(depth > 0 ? { depth_days: depth } : {}), ...(extra > 0 ? { depth_extra_days: extra } : {}), ...(longest > 0 ? { longest_days: longest } : {}), ...(keptSkills.length ? { kept_skills: keptSkills } : {}), ...(caughtUp ? { caught_up: true } : {}) };
+  // Only of exercises this session kept, cut or polished, as the first skills are: a miss moves no level.
+  const fed = [...new Set([...kept.map((x) => x.card), ...changed.filter((c) => c.after && (!c.before || (c.before !== "polished" && c.after === "polished"))).map((c) => c.card)])];
+  const firsts = new Set(fed.map(skillOf));
+  const others = [...new Set(fed.flatMap(skillsOf))].filter((k) => !firsts.has(k)).sort();
+  const r: EndReceipt = { type: "end", id, ts: nextEndingTime(lib, id, now), ...(thenNow ? { then_now: thenNow } : {}), reviews: own.length, kept: kept.length, rescued: rescued.length, cut, ...(grades.some((g) => g !== "cut") ? { grades } : {}), ...(polished.length ? { polished } : {}), ...(depth > 0 ? { depth_days: depth } : {}), ...(extra > 0 ? { depth_extra_days: extra } : {}), ...(longest > 0 ? { longest_days: longest } : {}), ...(keptSkills.length ? { kept_skills: keptSkills } : {}), ...(others.length ? { other_skills: others } : {}), ...(caughtUp ? { caught_up: true } : {}) };
   const ids = openSessionIds(lib);
   appendJsonl(deviceLog(paths.sessionLog(lib, new Date(r.ts))), r);
   if (ids.includes(id)) {

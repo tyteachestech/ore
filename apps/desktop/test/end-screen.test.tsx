@@ -741,3 +741,14 @@ test("a level synced during practice cannot take the spotlight from the skill pr
   expect(s.body.querySelector(".end-says .says-line")?.textContent).toBe("AI hit level 2.");
   await s.done();
 });
+
+test("a level reached in an exercise's second skill is this session's too (F1273)", async () => {
+  const { levelUps } = await import("../src/end-says");
+  const skill = (skill: string, level: number) => ({ skill, name: skill, level });
+  const before = { skills: [skill("writing", 2), skill("teaching", 2), skill("cooking", 2)] } as never;
+  const now = { skills: [skill("writing", 2), skill("teaching", 3), skill("cooking", 3)] } as never;
+  // The exercise is filed under Writing first and Teaching second; Cooking's level came in from another device.
+  const session = { id: "s", reviews: 1, kept: 1, rescued: 0, cut: ["writing"], kept_skills: [{ skill: "writing", n: 1 }], other_skills: ["teaching"] } as never;
+  expect(levelUps(session, now, before).map((k) => k.skill)).toEqual(["teaching"]);
+  expect(levelUps(session, now, null)).toEqual([]);
+});

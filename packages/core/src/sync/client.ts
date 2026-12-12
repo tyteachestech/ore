@@ -159,6 +159,10 @@ export interface Device {
   progress?: (done: number, of: number) => Promise<void> | void;
 }
 
+/** The files one sync held back because the server couldn't give the version their two edits started from. */
+const held = new WeakMap<Result, Set<string>>();
+const heldBack = (result: Result) => held.get(result) ?? held.set(result, new Set()).get(result)!;
+
 /** Rounds of pull then push before giving up for now; each lost race means another device wrote in between. */
 const ROUNDS = 5;
 
@@ -249,10 +253,17 @@ async function take(d: Device, entry: Entry, result: Result): Promise<boolean> {
     // Changed here too: merge from the version both started from, which the server still keeps.
     // One the server no longer keeps (a device offline past its 30 days) merges as having none.
     // A lost connection says nothing about expiry. Leave both edits and the cursor untouched for retry.
+    // A server that answers but can't give this one version holds back this file alone: the rest still syncs.
     const prior = was?.blob ? await d.remote.blob(was.blob).catch((e) => {
       if (e instanceof SyncError && e.status === 404) return null;
+      if (e instanceof SyncError && e.status >= 500) return undefined;
       throw e;
     }) : null;
+    if (prior === undefined) {
+      result.pending = true;
+      heldBack(result).add(entry.id);
+      return false;
+    }
     const base = prior ? (await open(d.keys, entry.id, prior)).bytes : null;
     const merged = merge(path, base, local, bytes);
     // Only checkpoint additions. A shorter result could already be a prefix of
@@ -317,6 +328,8 @@ async function push(d: Device, result: Result): Promise<boolean> {
     const hash = bytes ? await hashOf(bytes) : null;
     const was = d.state.files[id];
     if ((was?.hash ?? null) === hash) continue;
+    // Held back in this sync's pull: sending it would only be refused, and fetched and held back again, each round.
+    if (heldBack(result).has(id)) continue;
     const sealed = bytes && path ? await seal(d.keys, id, path, bytes) : null;
     if (sealed && sealed.byteLength > MAX_FILE) {
       result.refused = TOO_BIG;

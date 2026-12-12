@@ -22,7 +22,7 @@ import { nothingDue, ReviewSession, variantOpt, type End } from "./review-sessio
 import { cardQuotes, ore, opt, PHONE, rescuedWorthSaying, type Annotation, type CardFull, type CardGem, type Grade, type Skill, type Today, type Try } from "./ore";
 import { tick } from "./phone/haptics";
 import { askMole, Did, Stone, tryLabel, writeUse, usesOf } from "./Forge";
-import { endMood, endSays, endTiles, endVoice, weeksAgo, type Tile } from "./end-says";
+import { endMood, endSays, endTiles, endVoice, levelUps, weeksAgo, type Tile } from "./end-says";
 import { HOLD_MS, MoleSays } from "./MoleSays";
 import { DotNumber, minutes, minutesText, Ring, ringDots } from "./Ring";
 import { endPlan, type EndProg, LapCentre, lapPlan, lapTickUp, levelAt, SkillRows, SkillStage, overDots, Sparkles, useLap } from "./Lap";
@@ -1659,9 +1659,7 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
   const short = t.counts && t.caught_up && t.active_ms < t.goal_ms;
   // The quick quiz's title says what happened, never a cheer (Tyler 2026-11-14).
   const title = short ? "All caught up · today counts" : closed ? "Goal met" : `${s.reviews} answered`;
-  // Only skills this session moved: a level synced in from another device while it ran isn't this session's.
-  const moved = new Set([...(s.cut ?? []), ...(s.polished ?? []), ...(s.kept_skills ?? []).map((k) => k.skill)]);
-  const ups = t.skills.filter((k) => moved.has(k.skill) && k.level > (b?.skills.find((x) => x.skill === k.skill)?.level ?? k.level));
+  const ups = levelUps(s, t, b);
   // D190: the cart tips this session's ore into the ring, once, when there is something to tip: ring dots this
   // session lit, or gems it cut. Not in the quick quiz, on the phone, or under Reduce Motion.
   const [host, setHost] = useState<HTMLDivElement | null>(null);
