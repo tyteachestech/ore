@@ -1,9 +1,16 @@
 // Ore Sync's core (docs/design/ore-sync.md): sealing, the merge, and devices syncing through a stand-in server.
 import { describe, expect, test } from "bun:test";
 import fc from "fast-check";
-import { Away, Changed, emptyState, sync, type Device, type Entry, type Files, type Put, type Remote } from "../src/sync/client.ts";
+import { Away, Changed, SyncError, emptyState, sync, type Device, type Entry, type Files, type Put, type Remote } from "../src/sync/client.ts";
 import { fileId, fromRecoveryCode, keysFrom, newLibraryKey, open, recoveryCode, seal } from "../src/sync/crypto.ts";
 import { merge, mergeLines } from "../src/sync/merge.ts";
+import { folderFiles } from "../src/sync/folder.ts";
+import { addSnippet } from "../src/ingest/index.ts";
+import { writeNewCard } from "../src/cards.ts";
+import { recordReview, undoReview } from "../src/study.ts";
+import { reviewHistory } from "../src/reviews.ts";
+import { readSessions, startSession } from "../src/sessions.ts";
+import { tempLibrary } from "./helpers.ts";
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -21,7 +28,7 @@ export function standIn(room = Infinity) {
     },
     async blob(name) {
       const b = blobs.get(name);
-      if (!b) throw new Error(`no blob ${name}`);
+      if (!b) throw new SyncError(`no blob ${name}`, 404);
       return b;
     },
     async put(id, base, sealed, size): Promise<Put> {
@@ -109,6 +116,25 @@ describe("merging two edits", () => {
     return { text: r.bytes ? dec.decode(r.bytes) : null, conflict: r.conflict };
   };
 
+  test("a review append cut in the middle of a character leaves complete lines on both devices replayable", () => {
+    const mine = enc.encode('{"rating":3}\n{"answer":"世界').slice(0, -1);
+    const theirs = enc.encode('{"rating":3}\n{"rating":4}\n');
+    const merged = merge("reviews/2026-11.iphone.jsonl", null, theirs, mine);
+    expect(merged.bytes!.slice(0, mine.length)).toEqual(mine);
+    expect(dec.decode(merged.bytes!).split("\n").filter((line) => line.endsWith("}"))).toEqual(['{"rating":3}', '{"rating":4}']);
+    expect(merged.conflict).toBe(false);
+  });
+
+  test("a rating taken out of a review log on one device stays out when the other device adds one (F1276)", () => {
+    const log = "reviews/2026-12.mac.jsonl";
+    const [one, two, three] = ['{"rating":1}\n', '{"rating":2}\n', '{"rating":3}\n'];
+    // Restored from the library's history without its second rating, while the other device rated once more.
+    expect(m(log, one + two, one, one + two + three)).toEqual({ text: one + three, conflict: false });
+    expect(m(log, one + two, one + two + three, one)).toEqual({ text: one + three, conflict: false });
+    // With no version both started from, nothing says a line was taken out: every line stays.
+    expect(m(log, null, one, one + two + three)).toEqual({ text: one + two + three, conflict: false });
+  });
+
   test("edits to different lines both stand", () => {
     expect(m("n.md", "a\nb\nc\nd", "A\nb\nc\nd", "a\nb\nc\nD")).toEqual({ text: "A\nb\nc\nD", conflict: false });
   });
@@ -119,6 +145,10 @@ describe("merging two edits", () => {
 
   test("lines both added at the same place both stay, this device's first", () => {
     expect(mergeLines("a", "a\nmine", "a\ntheirs")).toEqual({ text: "a\nmine\ntheirs", conflict: false });
+  });
+
+  test("a shared last line alone cannot prove one device already imported the other’s addition", () => {
+    expect(mergeLines("Notes", "Notes\nPhone\nAgain", "Notes\nAgain")).toEqual({ text: "Notes\nPhone\nAgain\nAgain", conflict: false });
   });
 
   test("an edit against a delete: the edit wins, from either side", () => {
@@ -168,6 +198,85 @@ describe("merging two edits", () => {
 });
 
 describe("devices in step", () => {
+  test("a common version the server fails to give holds back that one file, and the rest still syncs (F1277)", async () => {
+    const s = standIn();
+    const [mac, phone] = await devices(2, s.remote, [{ "a.md": "a\nb\nc", "z.md": "one" }]);
+    await sync(mac!.d);
+    await sync(phone!.d);
+    const common = s.head.get(await fileId(mac!.d.keys, "a.md"))!.blob!;
+    mac!.map.set("a.md", enc.encode("A\nb\nc"));
+    mac!.map.set("z.md", enc.encode("two"));
+    await sync(mac!.d);
+    phone!.map.set("a.md", enc.encode("a\nb\nC"));
+    // The server answers, but can't give that one old version right now.
+    let down = true;
+    const blob = s.remote.blob;
+    s.remote.blob = async (name) => {
+      if (down && name === common) throw new SyncError("Ore Cloud answered 500", 500);
+      return blob(name);
+    };
+    const before = phone!.d.state.lastComplete;
+    let sent = 0;
+    const put = s.remote.put;
+    s.remote.put = (...a) => (sent++, put(...a));
+    const held = await sync(phone!.d);
+    expect(held.pending).toBe(true);
+    // Not sent only to be refused, round after round.
+    expect(sent).toBe(0);
+    expect(phone!.text()).toEqual({ "a.md": "a\nb\nC", "z.md": "two" });
+    expect(phone!.d.state.lastComplete).toBe(before);
+    down = false;
+    expect((await sync(phone!.d)).pending).toBeUndefined();
+    await sync(mac!.d);
+    expect(phone!.text()).toEqual({ "a.md": "A\nb\nC", "z.md": "two" });
+    expect(mac!.text()).toEqual(phone!.text());
+  });
+
+  test("the same review records in reverse order converge without publishing another version", async () => {
+    const s = standIn();
+    const path = "reviews/2026-11.iphone.jsonl";
+    const first = '{"rating":2}\n';
+    const second = '{"rating":4}\n';
+    const [original, restored] = await devices(2, s.remote, [{ [path]: first + second }, { [path]: second + first }]);
+    await sync(original!.d);
+    await sync(restored!.d);
+    await sync(original!.d);
+    expect(restored!.text()).toEqual(original!.text());
+    expect(s.versions).toHaveLength(1);
+  });
+
+  test("rejoining after offline reviews in the same device log keeps both ratings and the Undo exactly once", async () => {
+    // A replacement phone also writes to the log named iphone. Rejoining with the recovery code
+    // clears its sync state, so there is no common version to fetch.
+    const { remote } = standIn();
+    const keys = await keysFrom(newLibraryKey());
+    const original = await tempLibrary();
+    const replacement = await tempLibrary();
+    const old = { keys, remote, files: folderFiles(original), state: emptyState() };
+    const next = { keys, remote, files: folderFiles(replacement), state: emptyState() };
+    const { item } = await addSnippet(original, { text: "Recall helps." });
+    const exercise = writeNewCard(original, { kind: "card", item: item.meta.id, question: "What helps?", answer: "Recall", skills: [], topics: [], content_type: "fact", rubric: [] }).meta.id;
+    const at = (n: number) => new Date(Date.UTC(2026, 10, 15, 12, n));
+    const first = await recordReview(original, exercise, { now: at(0), rating: 2, confidence: 2 });
+    await sync(old);
+    await sync(next);
+    const firstSession = await startSession(original, at(1));
+    const secondSession = await startSession(replacement, at(3));
+    await undoReview(original, exercise, first.ts, at(1));
+    await recordReview(original, exercise, { now: at(2), rating: 3, confidence: 2 });
+    await recordReview(replacement, exercise, { now: at(3), rating: 4, confidence: 3 });
+    await sync(old);
+    next.state = emptyState();
+    await sync(next);
+    await sync(old);
+    for (const lib of [original, replacement]) {
+      const { reviews, undone } = reviewHistory(lib);
+      expect(reviews.map((r) => r.rating)).toEqual([3, 4]);
+      expect(readSessions(lib)).toEqual([firstSession, secondSession]);
+      expect(undone).toEqual([{ card: exercise, reviewAt: first.ts, undoneAt: at(1).toISOString() }]);
+    }
+  });
+
   test("a file made on one device reaches the other, and the server never holds a name or a word of it", async () => {
     const s = standIn();
     const [mac, phone] = await devices(2, s.remote, [{ "items/a/notes.md": "secret words" }]);
@@ -176,6 +285,21 @@ describe("devices in step", () => {
     expect(phone!.text()).toEqual({ "items/a/notes.md": "secret words" });
     for (const b of s.blobs.values()) expect(dec.decode(b)).not.toMatch(/secret|notes/);
     for (const e of s.head.values()) expect(e.id).not.toContain("notes");
+  });
+
+  test("a device's own writes, next in the log, move it on: it is up to date with no pull of them back", async () => {
+    const s = standIn();
+    const [mac, phone] = await devices(2, s.remote, [{ "a.md": "a", "b.md": "b" }]);
+    await sync(mac!.d);
+    expect(mac!.d.state.seq).toBe(2);
+    // Another device's write in between: this one can't skip past what it hasn't seen.
+    await sync(phone!.d);
+    phone!.map.set("c.md", enc.encode("c"));
+    await sync(phone!.d);
+    mac!.map.set("a.md", enc.encode("A"));
+    await sync(mac!.d);
+    expect(mac!.text()["c.md"]).toBe("c");
+    expect(mac!.d.state.seq).toBe(4);
   });
 
   test("what stays on each device never syncs: the index, .ore and git", async () => {
@@ -277,6 +401,88 @@ describe("devices in step", () => {
     expect(ids.size).toBe(1);
     expect(mac!.d.state.files[[...ids][0]!]!.path).toBe("n.md");
     expect(mac!.d.state.files[[...ids][0]!]!.version).toBe(2);
+  });
+
+  for (const [where, here, there] of [
+    ["neither device", "", ""],
+    ["the phone", "\nNew", ""],
+    ["the Mac", "", "\nLater"],
+    ["both devices", "\nNew", "\nLater"],
+  ] as const) {
+    test(`a merged note landed before shutdown, then ${where} appended before retry: each addition appears once`, async () => {
+      const s = standIn();
+      const path = "items/a/notes.md";
+      const [mac, phone] = await devices(2, s.remote, [{ [path]: "Notes" }]);
+      await sync(mac!.d);
+      await sync(phone!.d);
+      mac!.map.set(path, enc.encode("Notes\nMac"));
+      phone!.map.set(path, enc.encode("Notes\nPhone"));
+      await sync(mac!.d);
+      let saved = structuredClone(phone!.d.state);
+      const interrupted: Files = {
+        ...phone!.files,
+        async write(...args) {
+          await phone!.files.write(...args);
+          throw new Error("interrupted after replace");
+        },
+      };
+      const checkpoint = () => { saved = structuredClone(phone!.d.state); };
+      await expect(sync({ ...phone!.d, files: interrupted, checkpoint })).rejects.toThrow("interrupted after replace");
+      expect(phone!.text()[path]).toBe("Notes\nPhone\nMac");
+      phone!.d.state = saved;
+      phone!.map.set(path, enc.encode(phone!.text()[path] + here));
+      mac!.map.set(path, enc.encode(mac!.text()[path] + there));
+      await sync(mac!.d);
+      expect((await sync(phone!.d)).conflicts).toEqual([]);
+      await sync(mac!.d);
+      expect(mac!.text()[path]).toBe("Notes\nPhone\nMac" + here + there);
+      expect(phone!.text()).toEqual(mac!.text());
+    });
+  }
+
+  test("a shutdown before replacement leaves the original base for the next merge", async () => {
+    const { remote } = standIn();
+    const path = "items/a/notes.md";
+    const [mac, phone] = await devices(2, remote, [{ [path]: "Notes" }]);
+    await sync(mac!.d);
+    await sync(phone!.d);
+    mac!.map.set(path, enc.encode("Notes\nMac"));
+    phone!.map.set(path, enc.encode("Notes\nPhone"));
+    await sync(mac!.d);
+    const files = { ...phone!.files, async write() { throw new Error("before replace"); } };
+    await expect(sync({ ...phone!.d, files })).rejects.toThrow("before replace");
+    phone!.map.set(path, enc.encode("Notes\nPhone\nNew"));
+    await sync(phone!.d);
+    await sync(mac!.d);
+    expect(mac!.text()[path]).toBe("Notes\nPhone\nNew\nMac");
+    expect(phone!.text()).toEqual(mac!.text());
+  });
+
+  test("losing the connection while fetching a note’s common version leaves both edits for the next sync", async () => {
+    const s = standIn();
+    const [mac, phone] = await devices(2, s.remote, [{ "items/a/notes.md": "a\nb\nc" }]);
+    await sync(mac!.d);
+    await sync(phone!.d);
+    const base = s.versions[0]!.blob;
+    mac!.map.set("items/a/notes.md", enc.encode("A\nb\nc"));
+    phone!.map.set("items/a/notes.md", enc.encode("a\nb\nC"));
+    await sync(mac!.d);
+    const saved = structuredClone(phone!.d.state);
+    const offline: Remote = {
+      ...s.remote,
+      async blob(name) {
+        if (name === base) throw new Error("offline");
+        return s.remote.blob(name);
+      },
+    };
+    await expect(sync({ ...phone!.d, remote: offline })).rejects.toThrow("offline");
+    expect(phone!.d.state).toEqual(saved);
+    expect(phone!.text()["items/a/notes.md"]).toBe("a\nb\nC");
+    expect(s.versions).toHaveLength(2);
+    await sync(phone!.d);
+    await sync(mac!.d);
+    expect(mac!.text()["items/a/notes.md"]).toBe("A\nb\nC");
+    expect(phone!.text()).toEqual(mac!.text());
   });
 
   test("a base the server no longer keeps (offline past its 30 days): the merge goes on as a conflict, and sync doesn't stall", async () => {
@@ -518,4 +724,25 @@ describe("orders nobody wrote down", () => {
       { numRuns: Number(process.env.ORE_ORDERS ?? 200) },
     );
   });
+});
+
+test("a conflict keeps the other note accessible after restart, without saving its text in state", async () => {
+  const s = standIn();
+  const path = "skills/writing/notes.md";
+  const [a, b] = await devices(2, s.remote, [{ [path]: "base" }]);
+  await sync(a!.d);
+  await sync(b!.d);
+  a!.map.set(path, enc.encode("first edit"));
+  b!.map.set(path, enc.encode("second edit"));
+  await sync(a!.d);
+  await sync(b!.d);
+  const { recoverNote } = await import("../src/sync/client.ts");
+  const state = JSON.parse(JSON.stringify(b!.d.state));
+  expect(JSON.stringify(state)).not.toContain("first edit");
+  const v = state.notes.find((n: { conflict?: boolean }) => n.conflict);
+  expect(await recoverNote({ ...b!.d, state }, v.blob)).toBe("first edit");
+  expect(b!.text()[path]).toBe("second edit");
+  await expect(recoverNote(b!.d, "unknown")).rejects.toThrow(/available/);
+  s.blobs.delete(v.blob);
+  await expect(recoverNote(b!.d, v.blob)).rejects.toThrow();
 });

@@ -21,6 +21,17 @@ journey("phone: Finish comes straight after a source's text, with the room for t
   if (fin.y + fin.height > player.y) throw new Error(`scrolled to the end, Finish (foot ${Math.round(fin.y + fin.height)}) runs under the player (top ${Math.round(player.y)})`);
 }, "phone");
 
+journey("phone: Find makes room for Finish, and closing it brings Sections back (F428)", async (page) => {
+  await phoneSource(page, TESTING);
+  const pill = page.locator(".phone-reader .read-pill");
+  await pill.waitFor();
+  await tap(page, page.getByRole("button", { name: "Find in source", exact: true }));
+  await page.locator(".find-bar input").waitFor();
+  if (await pill.isVisible()) throw new Error("Sections can still cover Finish during Find");
+  await tap(page, page.getByRole("button", { name: "Close find" }));
+  await pill.waitFor();
+}, "phone");
+
 journey("phone: every row of a source's ⋯ sheet has its icon", async (page) => {
   await phoneSource(page, "The Story Spine");
   await tap(page, page.getByRole("button", { name: "Source actions" }));

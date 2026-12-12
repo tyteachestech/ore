@@ -81,6 +81,8 @@ export function tryingNow(lib: Library): TryView[] {
 export const reflections = (a: Annotation): string[] => [...(a.uses ?? []).map((u) => u.reflection), a.reflection].filter((r): r is string => !!r);
 
 export interface PlanInput {
+  /** A rehearsal must still be looking at the same open plan when its write takes the lock. */
+  ifVersion?: string;
   /** "I'll…": what he will do. Empty clears it, except on a try he typed, which is its plan. */
   plan?: string;
   /** "When…": the moment that cues it. Empty clears it. */
@@ -96,6 +98,9 @@ export async function planTry(lib: Library, ref: string, input: PlanInput): Prom
   return withLock(paths.lock(lib), () => {
     const { item, annotation } = findAnnotation(lib, ref);
     if (annotation.intent !== "apply") throw new Error(`${annotation.id} is a ${annotation.intent} highlight, not a try`);
+    if (input.ifVersion !== undefined && (annotation.status !== "open" || input.ifVersion !== `${annotation.rev}/${annotation.ts}`)) {
+      throw new Error("This plan changed. Check the latest version before saving.");
+    }
     if (input.pick && annotation.status !== "open") throw new Error("this one is already yours; put it back to try it again");
     const text = (v: string) => v.trim() || undefined;
     if (annotation.point && input.plan !== undefined && !input.plan.trim()) throw new Error("a try needs what you'll do");

@@ -1,5 +1,0 @@
-/* Tailwind utilities for shadcn-style modules (no preflight: styles.css owns the base). Prefixed `tw:`, so Ore's own
-   class names (`ring`, `outline`, `grow`…) never pick up a utility by accident (test/tailwind.test.ts). */
-@import "tailwindcss/theme.css" layer(theme) prefix(tw);
-@import "tailwindcss/utilities.css" layer(utilities);
-@source "./";

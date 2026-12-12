@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 // D124: a ★ Key point is blue, a plain highlight gold, a question purple. Tyler read a whole
 // source thinking every highlight was a key point because both were gold on the dark page.
-const css = readFileSync(join(import.meta.dir, "../src/styles.css"), "utf8");
+const css = ["styles.css", "retro.css"].map((f) => readFileSync(join(import.meta.dir, "../src", f), "utf8")).join("\n");
 
 const rules = css
   .split("\n")

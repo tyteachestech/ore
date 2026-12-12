@@ -6,7 +6,6 @@ import { HintProvider } from "./Hint";
 import { EndScreen } from "./Review";
 import "./styles.css";
 import "./retro.css";
-import "./tailwind.css";
 import "./frames-probe";
 
 const today = (met: boolean, active_ms: number) => ({ goal_minutes: 10, goal_ms: 600_000, active_ms, met, counts: true, caught_up: false, new_waiting: 0, skills: [] });

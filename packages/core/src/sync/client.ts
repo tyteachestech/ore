@@ -21,11 +21,21 @@ export type Put =
   /** The server won't keep it (the library is over its room): said in words to show. */
   | { ok: false; refused: string };
 
+export class SyncError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
 /** The library's log on Ore Sync, as a device sees it. */
 export interface Remote {
   /** The newest entry of each file changed after `since`, oldest first, the log's head, and the log's own id, which
    *  changes when the server's log starts again (emptied). */
   changes(since: number): Promise<{ entries: Entry[]; seq: number; log?: string }>;
+  /** A missing version rejects with SyncError status 404. Other failures are retried. */
   blob(name: string): Promise<Uint8Array>;
   /** A new version of a file made from version `base` (0 for a file the device never saw), or its delete. */
   put(id: string, base: number, sealed: Uint8Array | null, size: number): Promise<Put>;
@@ -56,7 +66,48 @@ export interface State {
   /** The server log this state is of (`changes`' `log`). */
   log?: string;
   seq: number;
-  files: Record<string, { path: string; version: number; blob: string | null; hash: string | null }>;
+  /** Previous synced notes seen here. Only references, never a second copy of the text. */
+  notes?: NoteVersion[];
+  lastComplete?: number;
+  files: Record<string, SyncedFile & {
+    /** Before replacing a file, record which version the merged bytes will include. */
+    replacing?: { next: SyncedFile; size: number; hash: string; conflict: boolean };
+  }>;
+}
+
+interface SyncedFile {
+  path: string;
+  version: number;
+  blob: string | null;
+  hash: string | null;
+}
+
+export interface NoteVersion {
+  id: string;
+  path: string;
+  blob: string;
+  at: number;
+  conflict: boolean;
+}
+
+const notePath = (path: string) => /^(?:items|skills)\/.+\/notes\.md$/.test(path);
+function remember(state: State, id: string, prior: State["files"][string] | undefined, conflict = false) {
+  if (!prior?.blob || !notePath(prior.path)) return;
+  const v = { id, path: prior.path, blob: prior.blob, at: Date.now(), conflict };
+  const notes = state.notes ?? [];
+  if (notes.some((n) => n.blob === v.blob)) return;
+  // Bound the device index without letting frequent ordinary edits bury a conflict.
+  const all = [v, ...notes];
+  state.notes = [...all.filter((n) => n.conflict).slice(0, 20), ...all.filter((n) => !n.conflict).slice(0, 60)];
+}
+
+/** Read only: preview or copy, never replace an open editor's newer work. */
+export async function recoverNote(d: Pick<Device, "state" | "keys" | "remote">, blob: string): Promise<string> {
+  const v = d.state.notes?.find((n) => n.blob === blob);
+  if (!v || !notePath(v.path)) throw new Error("This note version is no longer available.");
+  const file = await open(d.keys, v.id, await d.remote.blob(v.blob));
+  if (file.path !== v.path) throw new Error("This version belongs to a different note.");
+  return new TextDecoder().decode(file.bytes);
 }
 
 /** The biggest sealed file Ore Sync takes: Cloudflare refuses a request body over 100 MB before Ore sees it. */
@@ -101,10 +152,16 @@ export interface Device {
   remote: Remote;
   files: Files;
   state: State;
+  /** Persist the expected merge fingerprint before the file can land, without advancing the cursor. */
+  checkpoint?: () => Promise<void> | void;
   /** After each file a pull took: how many of how many. The state then already holds it (save it there, and a sync
    *  cut off after resumes from that file on). */
   progress?: (done: number, of: number) => Promise<void> | void;
 }
+
+/** The files one sync held back because the server couldn't give the version their two edits started from. */
+const held = new WeakMap<Result, Set<string>>();
+const heldBack = (result: Result) => held.get(result) ?? held.set(result, new Set()).get(result)!;
 
 /** Rounds of pull then push before giving up for now; each lost race means another device wrote in between. */
 const ROUNDS = 5;
@@ -115,10 +172,11 @@ export async function sync(device: Device): Promise<Result> {
   for (let round = 0; round < ROUNDS; round++) {
     await pull(device, result);
     const again = await push(device, result);
-    result.pending = again || result.pending;
     if (!again) break;
+    if (round === ROUNDS - 1) result.pending = true;
   }
   if (!result.pending) delete result.pending;
+  if (!result.pending && !result.refused) device.state.lastComplete = Date.now();
   return result;
 }
 
@@ -130,6 +188,8 @@ async function pull(d: Device, result: Result) {
   if ((log && log !== d.state.log && (d.state.log || d.state.seq > 0)) || seq < d.state.seq) {
     d.state.seq = 0;
     d.state.files = {};
+    delete d.state.notes;
+    delete d.state.lastComplete;
     d.state.log = log;
     return pull(d, result);
   }
@@ -148,7 +208,7 @@ async function pull(d: Device, result: Result) {
 /** One version another device synced, written here, merged with any change made here since. False when it wasn't
  *  taken, to try again next sync. */
 async function take(d: Device, entry: Entry, result: Result): Promise<boolean> {
-  const was = d.state.files[entry.id];
+  let was = d.state.files[entry.id];
   if (was && was.version >= entry.version) return true;
   const sealed = entry.blob ? await d.remote.blob(entry.blob) : null;
   const theirs = sealed
@@ -161,9 +221,17 @@ async function take(d: Device, entry: Entry, result: Result): Promise<boolean> {
   const bytes = theirs && path ? pictureBytes(path, theirs.bytes) : null;
   const theirHash = bytes ? await hashOf(bytes) : null;
   const sent = theirs && bytes !== theirs.bytes ? await hashOf(theirs.bytes) : theirHash;
-  const keep = (p: string) => (d.state.files[entry.id] = { path: p, version: entry.version, blob: entry.blob, hash: sent });
+  const next = { path: path ?? "", version: entry.version, blob: entry.blob, hash: sent };
+  const accept = (file: SyncedFile, conflict = false) => {
+    if (conflict) {
+      result.conflicts.push(file.path);
+      remember(d.state, entry.id, file, true);
+    }
+    remember(d.state, entry.id, was);
+    was = d.state.files[entry.id] = file;
+  };
   // A delete of a file this device never had: kept, so its next version here is made from this one.
-  if (!path) return (keep(""), true);
+  if (!path) return (accept(next), true);
   const local = await d.files.read(path).catch((e) => {
     if (e instanceof Away) return undefined;
     throw e;
@@ -172,16 +240,47 @@ async function take(d: Device, entry: Entry, result: Result): Promise<boolean> {
     result.pending = true;
     return false;
   }
+  // A crash can leave the merged file on disk with the old cursor. Verify the whole
+  // replacement, allowing later appends here. If the server also moved on, merge
+  // from the version already incorporated, not from the older common ancestor.
+  const pending = was?.replacing;
+  if (pending && local && local.length >= pending.size && (await hashOf(local.subarray(0, pending.size))) === pending.hash) {
+    accept(pending.next, pending.conflict);
+    if (pending.next.version === entry.version) return true;
+  }
   const localHash = local ? await hashOf(local) : null;
   if (localHash !== theirHash && localHash !== (was?.hash ?? null)) {
     // Changed here too: merge from the version both started from, which the server still keeps.
     // One the server no longer keeps (a device offline past its 30 days) merges as having none.
-    const base = was?.blob ? await d.remote.blob(was.blob).then((b) => open(d.keys, entry.id, b).then((f) => f.bytes), () => null) : null;
+    // A lost connection says nothing about expiry. Leave both edits and the cursor untouched for retry.
+    // A server that answers but can't give this one version holds back this file alone: the rest still syncs.
+    const prior = was?.blob ? await d.remote.blob(was.blob).catch((e) => {
+      if (e instanceof SyncError && e.status === 404) return null;
+      if (e instanceof SyncError && e.status >= 500) return undefined;
+      throw e;
+    }) : null;
+    if (prior === undefined) {
+      result.pending = true;
+      heldBack(result).add(entry.id);
+      return false;
+    }
+    const base = prior ? (await open(d.keys, entry.id, prior)).bytes : null;
     const merged = merge(path, base, local, bytes);
-    if (!(await put(d, path, merged.bytes, local, result))) return false;
-    if (merged.conflict) result.conflicts.push(path);
-  } else if (localHash !== theirHash && !(await put(d, path, bytes, local, result))) return false;
-  keep(path);
+    // Only checkpoint additions. A shorter result could already be a prefix of
+    // the old file, so matching it would not prove the replacement landed.
+    if (was && local && merged.bytes && merged.bytes.length > local.length) {
+      was.replacing = { next, size: merged.bytes.length, hash: await hashOf(merged.bytes), conflict: merged.conflict };
+      await d.checkpoint?.();
+    }
+    if (!(await put(d, path, merged.bytes, local, result))) {
+      if (was) delete was.replacing;
+      return false;
+    }
+    accept(next, merged.conflict);
+  } else {
+    if (localHash !== theirHash && !(await put(d, path, bytes, local, result))) return false;
+    accept(next);
+  }
   return true;
 }
 
@@ -217,6 +316,7 @@ async function push(d: Device, result: Result): Promise<boolean> {
       bytes = path ? await d.files.read(path) : null;
     } catch (e) {
       if (!(e instanceof Away)) throw e;
+      result.pending = true;
       continue;
     }
     // A picture here as text (one an iPhone sent so): healed in place, then sent as its bytes.
@@ -228,14 +328,21 @@ async function push(d: Device, result: Result): Promise<boolean> {
     const hash = bytes ? await hashOf(bytes) : null;
     const was = d.state.files[id];
     if ((was?.hash ?? null) === hash) continue;
+    // Held back in this sync's pull: sending it would only be refused, and fetched and held back again, each round.
+    if (heldBack(result).has(id)) continue;
     const sealed = bytes && path ? await seal(d.keys, id, path, bytes) : null;
     if (sealed && sealed.byteLength > MAX_FILE) {
       result.refused = TOO_BIG;
       continue;
     }
     const res = await d.remote.put(id, was?.version ?? 0, sealed, sealed?.byteLength ?? 0);
-    if (res.ok) d.state.files[id] = { path: path ?? was!.path, version: res.entry.version, blob: res.entry.blob, hash };
-    else if ("current" in res) {
+    if (res.ok) {
+      remember(d.state, id, was);
+      d.state.files[id] = { path: path ?? was!.path, version: res.entry.version, blob: res.entry.blob, hash };
+      // Its own write, next in the log: nothing lies between, so the next pull needn't fetch it back, and the live
+      // line's news of it is no news here (live.ts).
+      if (res.entry.seq === d.state.seq + 1) d.state.seq = res.entry.seq;
+    } else if ("current" in res) {
       await take(d, res.current, result);
       again = true;
     } else result.refused = res.refused;

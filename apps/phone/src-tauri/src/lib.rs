@@ -354,6 +354,9 @@ extern "C" {
     fn ore_apple_sign_in(nonce: *const std::ffi::c_char, ok: *mut bool) -> *mut std::ffi::c_char;
     fn ore_keychain_get(account: *const std::ffi::c_char) -> *mut std::ffi::c_char;
     fn ore_keychain_set(account: *const std::ffi::c_char, value: *const std::ffi::c_char) -> bool;
+    fn ore_push_install();
+    fn ore_push_start();
+    fn ore_push_token() -> *mut std::ffi::c_char;
     fn free(p: *mut std::ffi::c_void);
 }
 
@@ -510,6 +513,25 @@ fn keychain(account: &std::ffi::CStr) -> Option<String> {
 }
 #[cfg(not(target_os = "ios"))]
 fn keychain(_: &std::ffi::CStr) -> Option<String> {
+    None
+}
+
+/// This iPhone's push token for Ore Sync's silent push (Push.swift), once iOS has given it. The first ask (the page
+/// does, under Ore Sync) also asks iOS for one; asking again changes nothing.
+#[tauri::command]
+fn push_token() -> Option<String> {
+    #[cfg(target_os = "ios")]
+    {
+        unsafe { ore_push_start() };
+        let out = unsafe { ore_push_token() };
+        if out.is_null() {
+            return None;
+        }
+        let text = unsafe { std::ffi::CStr::from_ptr(out) }.to_string_lossy().into_owned();
+        unsafe { free(out.cast()) };
+        Some(text).filter(|t| !t.is_empty())
+    }
+    #[cfg(not(target_os = "ios"))]
     None
 }
 
@@ -749,12 +771,17 @@ pub fn run() {
         .setup(|app| {
             let _ = APP.set(app.handle().clone());
             hide_keyboard_accessory();
+            // Ready for Ore Sync's silent push before the page is (Push.swift): a wake may be what launched the app.
+            #[cfg(target_os = "ios")]
+            unsafe {
+                ore_push_install()
+            };
             // The ticks under a finger (D332): a web view can't make them, iOS's feedback generators do.
             #[cfg(mobile)]
             app.handle().plugin(tauri_plugin_haptics::init())?;
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![library_dir, library_scan, library_read, library_bytes, library_apply, library_write, http_fetch, can_transcribe, transcribe, undo_state, system_dark, light_bars, bold_text, share_inbox, share_skills, share_open, player_port, cloud_signed_in, cloud_sign_in, cloud_sign_out, cloud_delete_account, sync_key, sync_set_key, sync_dir, sync_call])
+        .invoke_handler(tauri::generate_handler![library_dir, library_scan, library_read, library_bytes, library_apply, library_write, http_fetch, can_transcribe, transcribe, undo_state, system_dark, light_bars, bold_text, share_inbox, share_skills, share_open, player_port, cloud_signed_in, cloud_sign_in, cloud_sign_out, cloud_delete_account, sync_key, sync_set_key, sync_dir, sync_call, push_token])
         .run(tauri::generate_context!())
         .expect("error while running Ore");
 }

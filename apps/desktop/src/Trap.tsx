@@ -1,5 +1,6 @@
 import { FocusScope } from "@radix-ui/react-focus-scope";
 import { useEffect, useRef, type MouseEvent, type ReactElement } from "react";
+import { usable } from "./util";
 
 /** Keeps Tab and ⇧Tab inside a modal panel, looping at its ends (a Mac sheet, Radix Dialog). Focus on
  *  open and close stays with the panel's own code (useFocusWhileMounted); a Radix popover opened from
@@ -35,7 +36,7 @@ export const onBackdrop = (close: () => void, commit?: () => Promise<boolean> | 
   void Promise.resolve(commit()).then((ok) => ok && close());
 };
 
-const CONTROLS = "a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1']), [contenteditable=true]";
+const CONTROLS = "a[href], button, input, select, textarea, [tabindex], [contenteditable=true]";
 
 /** Radix loops only at the controls it counts as ends, on a plain Tab. WebKit's plain Tab skips buttons and its ⌥Tab
  *  reaches them, so either one could step off the last control onto the page (Codex sweep 3, a11y). Once the browser
@@ -45,7 +46,10 @@ function wrap(e: KeyboardEvent, panel: HTMLElement) {
   const back = e.shiftKey;
   setTimeout(() => {
     if (!panel.isConnected || (document.activeElement && document.activeElement !== document.body)) return;
-    const all = [...panel.querySelectorAll<HTMLElement>(CONTROLS)].filter((el) => el.getClientRects().length > 0);
-    (back ? all.at(-1) : all[0])?.focus();
+    // A roving tab's neighbours and inert pages can still have bounds, but Tab must pass them by.
+    const all = [...panel.querySelectorAll<HTMLElement>(CONTROLS)];
+    const reachable = (el: HTMLElement) =>
+      (!el.hasAttribute("tabindex") || el.tabIndex >= 0) && usable(el) && getComputedStyle(el).visibility !== "hidden";
+    (back ? all.findLast(reachable) : all.find(reachable))?.focus();
   });
 }

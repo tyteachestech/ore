@@ -20,6 +20,11 @@ export function startRemix(lib: Library, cardIds: string[]): "started" | "skippe
   return startBackground(lib, ["remix", ...cardIds], "remix");
 }
 
+// Finding work is itself a full library scan. Do it in the detached worker, too.
+export function startPendingRemix(lib: Library): "started" | "skipped" {
+  return startBackground(lib, ["remix", "--pending"], "remix");
+}
+
 // A PDF's tables and formulas (D125): `ore tables <id>` detached, since the page reader takes seconds to minutes.
 // Marked as being read before `ore add` returns, so the reader opened next shows it waiting.
 export function startTables(lib: Library, itemId: string): "started" | "skipped" {

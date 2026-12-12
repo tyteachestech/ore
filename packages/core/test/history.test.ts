@@ -10,6 +10,37 @@ import { tempLibrary } from "./helpers.ts";
 const log = (root: string) => Bun.spawnSync(["git", "log", "--oneline"], { cwd: root }).stdout.toString().trim().split("\n").filter(Boolean);
 
 describe("library history (D5)", () => {
+  test("a crash midway through a note save keeps the last whole note and its retry in history", async () => {
+    const lib = await tempLibrary();
+    const { item } = await addSnippet(lib, { text: "An interrupted save." });
+    const id = item.meta.id;
+    await setNotes(lib, id, "Original.");
+    expect(snapshot(lib, { force: true }).committed).toBe(true);
+    // The process dies with a partial file in the source folder, before replacing the note.
+    const code = `
+      import { mock } from "bun:test";
+      import * as fs from "node:fs";
+      const write = fs.writeFileSync;
+      mock.module("node:fs", () => ({ ...fs,
+        writeFileSync(path, text, ...args) {
+          if (text !== "Revised.") return write(path, text, ...args);
+          write(path, "Rev", ...args);
+          process.kill(process.pid, "SIGKILL");
+        }
+      }));
+      const { setNotes } = await import(${JSON.stringify(join(import.meta.dir, "../src/notes.ts"))});
+      await setNotes(${JSON.stringify(lib)}, ${JSON.stringify(id)}, "Revised.");
+    `;
+    const child = Bun.spawnSync([process.execPath, "-e", code], { env: { ...process.env, ORE_NO_ENRICH: "1" } });
+    expect(child.signalCode).toBe("SIGKILL");
+    expect(readFileSync(notesPath(item), "utf8")).toBe("Original.");
+    expect(snapshot(lib, { force: true }).committed).toBe(false);
+    await setNotes(lib, id, "Revised.");
+    expect(snapshot(lib, { force: true }).committed).toBe(true);
+    expect(readFileSync(notesPath(item), "utf8")).toBe("Revised.");
+    expect(log(lib.root)).toHaveLength(2);
+  });
+
   test("snapshots at most every ten minutes, unless forced", async () => {
     const lib = await tempLibrary();
     const now = Date.now();

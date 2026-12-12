@@ -201,7 +201,7 @@ export function SkillPage({ skill, view, search, targets, blocked, onOpen, onQue
   if (onSubPage)
     return (
       <div className="skill-page sub" data-color={skill.color} ref={subRef} tabIndex={-1}>
-        {shown ? <TryPage skill={skill} t={shown} tries={tries} onSub={onSub} onPassage={onQuestion} onReview={onReview} /> : <Forge skill={skill} tries={tries} onSub={onSub} />}
+        {shown ? <TryPage key={shown.id} skill={skill} t={shown} tries={tries} onSub={onSub} onPassage={onQuestion} onReview={onReview} /> : <Forge skill={skill} tries={tries} onSub={onSub} />}
       </div>
     );
   return (

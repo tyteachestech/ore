@@ -4,6 +4,7 @@ import { randomBytes } from "node:crypto";
 import { limiter } from "./auth.ts";
 import { aiFromEnv, authFromEnv, BUSY, handler, HOURLY, json, MAX_UPLOAD, TOO_BIG, type Sync } from "./handler.ts";
 import { library, syncRoute, type Blobs, type Library as Log } from "./library.ts";
+import { apns, devices, wroteIt, type Devices, type Sent } from "./push.ts";
 import { objectSql } from "./sql.ts";
 
 /** Ore Cloud on Cloudflare (D402, #550). The Worker sends every request to one Durable Object, `Ore`, which
@@ -28,10 +29,23 @@ interface Env {
   ORE_APPLE_TEAM_ID?: string;
   ORE_APPLE_KEY_ID?: string;
   ORE_APPLE_KEY?: string;
+  /** Ore Sync's silent push (push.ts): the APNs key's id and its .p8 text, with ORE_APPLE_TEAM_ID. Without them
+   *  no iPhone is woken; it syncs when opened. */
+  ORE_APNS_KEY_ID?: string;
+  ORE_APNS_KEY?: string;
 }
+
+/** The iPhone app, which Apple's pushes are for. */
+const PHONE_APP = "com.tylerpoelking.ore.phone";
+const DAY = 86_400_000;
+/** A push token as iOS gives it, in hex. */
+const PUSH_TOKEN = /^[0-9a-f]{64,200}$/i;
 
 /** The caller's address, as the Worker passes it on: Cloudflare writes `cf-connecting-ip` itself. */
 const CALLER = "x-ore-caller";
+/** The Worker's own question to `Ore`, whose person a session is: set only by the Worker, taken off every request
+ *  from outside. */
+const WHO = "x-ore-who";
 
 export class Importer extends Container<Env> {
   override defaultPort = 8080;
@@ -44,6 +58,8 @@ export class Importer extends Container<Env> {
  *  through `Ore`, which has checked the session and names the object after the person. */
 export class Library extends DurableObject<Env> {
   private log: Log;
+  private devices: Devices;
+  private push: ((token: string) => Promise<Sent>) | null;
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     const prefix = `${ctx.id.toString()}/`;
@@ -55,23 +71,104 @@ export class Library extends DurableObject<Env> {
       },
       remove: async (names) => (names.length ? env.SYNC.delete(names.map((n) => prefix + n)) : undefined),
     };
-    this.log = library(objectSql(ctx.storage.sql), blobs);
+    const db = objectSql(ctx.storage.sql);
+    this.log = library(db, blobs);
+    this.devices = devices(db);
+    const kept = { get: async () => (await ctx.storage.get<{ jwt: string; at: number }>("apnsToken")) ?? null, set: (v: { jwt: string; at: number }) => ctx.storage.put("apnsToken", v) };
+    this.push = env.ORE_APNS_KEY && env.ORE_APNS_KEY_ID && env.ORE_APPLE_TEAM_ID ? apns({ keyId: env.ORE_APNS_KEY_ID, teamId: env.ORE_APPLE_TEAM_ID, key: env.ORE_APNS_KEY, topic: PHONE_APP }, fetch, Date.now, kept) : null;
+    // A device's keep-alive is answered without waking the object (WebSocket hibernation: idle lines cost nothing).
+    ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
+  }
+  /** The log's newest sequence and its id (a new one when the log starts again), as the live line says them. */
+  private head() {
+    const { seq, log } = this.log.changes(Number.MAX_SAFE_INTEGER);
+    return { seq, log };
   }
   override async fetch(req: Request): Promise<Response> {
     const url = new URL(req.url);
+    // The live line (live.ts in core): the log's newest sequence now, then after every write. Nothing else is said.
+    if (url.pathname === "/sync/live") {
+      if (req.headers.get("upgrade")?.toLowerCase() !== "websocket") return json({ error: "open it as a WebSocket" }, 426);
+      const [device, here] = Object.values(new WebSocketPair());
+      this.ctx.acceptWebSocket(here!);
+      here!.send(JSON.stringify(this.head()));
+      return new Response(null, { status: 101, webSocket: device });
+    }
+    if (url.pathname === "/sync/devices" && req.method === "POST") {
+      const { token } = (await req.json().catch(() => ({}))) as { token?: unknown };
+      if (typeof token !== "string" || !PUSH_TOKEN.test(token)) return json({ error: "token is the push token iOS gave, in hex" }, 400);
+      return json({ device: this.devices.add(token.toLowerCase(), Date.now()) });
+    }
+    const leaving = url.pathname.match(/^\/sync\/devices\/([\w-]{1,40})$/)?.[1];
+    if (leaving && req.method === "DELETE") {
+      this.devices.remove(leaving);
+      return json({ removed: true });
+    }
     if (url.pathname === "/wipe") {
       await this.log.wipe();
+      this.ctx.storage.sql.exec("DELETE FROM sync_devices");
+      // The account is gone: its devices' live lines end with it.
+      for (const line of this.ctx.getWebSockets()) line.close(1000, "deleted");
+      await this.ctx.storage.delete("pruneAt");
       await this.ctx.storage.deleteAlarm();
       return json({ wiped: true });
     }
+    const before = this.head().seq;
     const res = await syncRoute(this.log, req, url);
+    const now = this.head();
+    if (now.seq !== before) {
+      // The library's iPhones, but the one that wrote, are woken to pull (or later, past Apple's few an hour).
+      // Only for the request that wrote: a read that waited on R2 while an iPhone's write landed names no device,
+      // and would wake that iPhone for its own write.
+      if (this.push && wroteIt(req.method, res.status)) {
+        const tokens = this.devices.wrote(url.searchParams.get("device"), Date.now());
+        if (tokens.length) this.ctx.waitUntil(this.wake(tokens));
+      }
+      const news = JSON.stringify(now);
+      for (const line of this.ctx.getWebSockets()) {
+        try {
+          line.send(news);
+        } catch {}
+      }
+    }
     // Old versions go a day at a time once there are any to go.
-    if (req.method !== "GET" && !(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(Date.now() + 86_400_000);
+    if (req.method !== "GET" && !(await this.ctx.storage.get<number>("pruneAt"))) await this.ctx.storage.put("pruneAt", Date.now() + DAY);
+    await this.schedule();
     return res;
   }
+  private async wake(tokens: string[]) {
+    if (!this.push) return;
+    for (const t of tokens) {
+      const sent = await this.push(t);
+      if (sent === "gone") this.devices.forget(t);
+      else if (sent === "failed") this.devices.failed(t, Date.now());
+    }
+  }
+  /** One alarm for both: the next prune and the next later wake, whichever comes first. */
+  private async schedule() {
+    // A library from before the push kept its prune in a bare alarm: given its day here, so it isn't dropped.
+    if ((await this.ctx.storage.get<number>("pruneAt")) === undefined && this.log.waiting() > 0) await this.ctx.storage.put("pruneAt", Date.now() + DAY);
+    const next = Math.min((await this.ctx.storage.get<number>("pruneAt")) ?? Infinity, this.devices.next() ?? Infinity);
+    if (next === Infinity) return void (await this.ctx.storage.deleteAlarm());
+    if ((await this.ctx.storage.getAlarm()) !== next) await this.ctx.storage.setAlarm(next);
+  }
+  override webSocketMessage() {}
+  override webSocketClose(line: WebSocket, code: number) {
+    try {
+      line.close(code === 1005 ? 1000 : code);
+    } catch {}
+  }
   override async alarm() {
-    await this.log.prune();
-    if (this.log.waiting() > 0) await this.ctx.storage.setAlarm(Date.now() + 86_400_000);
+    const now = Date.now();
+    const pruneAt = await this.ctx.storage.get<number>("pruneAt");
+    // An alarm set before pruneAt was kept (it was the prune's alone) counts as the prune's.
+    if (pruneAt === undefined || pruneAt <= now) {
+      await this.log.prune();
+      if (this.log.waiting() > 0) await this.ctx.storage.put("pruneAt", now + DAY);
+      else await this.ctx.storage.delete("pruneAt");
+    }
+    if (this.push) await this.wake(this.devices.due(now));
+    await this.schedule();
   }
 }
 
@@ -87,6 +184,7 @@ const objectSync = (ns: DurableObjectNamespace<Library>): Sync => ({
 
 export class Ore extends DurableObject<Env> {
   private handle: ReturnType<typeof handler>;
+  private auth: ReturnType<typeof authFromEnv>;
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     const db = objectSql(ctx.storage.sql);
@@ -120,17 +218,33 @@ export class Ore extends DurableObject<Env> {
     } catch (e) {
       console.error("Ore's AI is off:", e instanceof Error ? e.message : e);
     }
+    this.auth = auth;
     this.handle = handler(auth, limiter(10, 900, undefined, undefined, { sql: db, name: "sign-in" }), toContainer, ai, db, objectSync(env.LIBRARY));
   }
-  override fetch(req: Request): Promise<Response> {
+  override async fetch(req: Request): Promise<Response> {
+    if (req.headers.get(WHO)) {
+      const bearer = req.headers.get("authorization")?.match(/^Bearer (\S+)$/i)?.[1];
+      const account = bearer ? await this.auth.accounts.open(bearer) : null;
+      return account ? json({ person: account.id }) : json({ error: "Sign in to Ore Cloud first." }, 401);
+    }
     return this.handle(req, req.headers.get(CALLER) ?? "unknown");
   }
 }
 
 export default {
-  fetch(req: Request, env: Env): Promise<Response> {
+  async fetch(req: Request, env: Env): Promise<Response> {
     const headers = new Headers(req.headers);
     headers.set(CALLER, req.headers.get("cf-connecting-ip") ?? "unknown");
-    return env.ORE.getByName("ore").fetch(new Request(req, { headers }));
+    headers.delete(WHO);
+    const ore = env.ORE.getByName("ore");
+    // Ore Sync's live line goes straight from here to the person's Library object, once `Ore` has said whose the
+    // session is: a line held open through `Ore` would keep the one object everyone signs in through awake.
+    if (new URL(req.url).pathname === "/sync/live") {
+      const who = await ore.fetch(new Request(req.url, { headers: { [WHO]: "1", authorization: req.headers.get("authorization") ?? "" } }));
+      if (!who.ok) return who;
+      const { person } = (await who.json()) as { person: string };
+      return env.LIBRARY.getByName(person).fetch(new Request("http://library/sync/live", { headers: req.headers }));
+    }
+    return ore.fetch(new Request(req, { headers }));
   },
 } satisfies ExportedHandler<Env>;

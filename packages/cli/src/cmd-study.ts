@@ -5,7 +5,7 @@ import {
   AiStamp, CardState, cardStates, calibration, raterStats, loadParams, addCellCard, addFigureCard, figureFile, findItem, findItemDir, cardsToRemix, firstEndThisWeek, readReviews, doctor, findVariant, inHeadOk, cardHistory, loadSkills, rejectVariant, remixCard, restoreVariant, remixStats, reviewVersion, setVariant, dueQueue, endSession, sessionMissed, findCard, libraryStats, listCards, openIndex, openLibrary, optimize, paths,
   mergedReviews, readCardFile, rebuildIndex, recordReview, reminderNote, reviewSettings, skillsFileProblems, setAiVendor, setAiModel, setJobAi, jobAi, AI_JOBS, savedModel, listModels, chooseVendor, setReviewSettings, skillGrowth, skillStrength, snapshot, historyPaused, startSession, reopenSession, today, undoReview, withLock, writeCardContent, writeCardMeta, type AiJob, type Card, type Library, type LibraryIndex, type QueueEntry, type EndReceipt, type SkillStats, type Variant,
 } from "@ore/core";
-import { startCatchUp, startRemix } from "./background.ts";
+import { startCatchUp, startPendingRemix, startRemix } from "./background.ts";
 import type { Command } from "./types.ts";
 import { int, need, oneOf, readStdin, str, strs, table } from "./util.ts";
 
@@ -338,7 +338,7 @@ export const studyCommands: Record<string, Command> = {
       if (sub === "start") {
         const r = await startSession(lib, new Date(), { stack: Boolean(f.stack) });
         // Catch up on variants missed while the Mac slept (D8); this session shows the originals.
-        startRemix(lib, cardsToRemix(lib, listCards(lib)));
+        if (reviewSettings(lib).remix) startPendingRemix(lib);
         startCatchUp(lib);
         return { data: { id: r.id, ts: r.ts }, text: `Session ${r.id} started` };
       }
@@ -361,7 +361,8 @@ export const studyCommands: Record<string, Command> = {
     async run(refs, f) {
       const lib = openLibrary();
       const ids = refs.length ? refs : f.pending ? cardsToRemix(lib, listCards(lib)) : [];
-      if (!ids.length) throw new Error(refs.length || f.pending ? "nothing to remix" : "give card ids or --pending");
+      if (!ids.length && f.pending) return { data: [], text: "No pending remixes" };
+      if (!ids.length) throw new Error("give card ids or --pending");
       const out = [];
       for (const id of ids) out.push(await remixCard(lib, id));
       const text = out.map((r) => `${r.card}: ${r.written.length} written, ${r.rejected} rejected${r.dropped.length ? `, dropped (${r.dropped.join("; ")})` : ""}`).join("\n");

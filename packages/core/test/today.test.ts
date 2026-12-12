@@ -745,6 +745,25 @@ describe("strength breakdown and peak level (D63)", () => {
     expect(end.depth_extra_days).toBe(Math.round(Math.min(DEPTH_CAP_DAYS, third.state_after.stability)));
   });
 
+  test("a session's end names every skill its exercises are filed under, not only each one's first (F1273)", async () => {
+    const { lib, cards } = await library(2, ["writing", "teaching"]);
+    const t = new Date("2026-01-01T09:00:00Z");
+    await startSession(lib, t);
+    await recordReview(lib, cards[0]!.meta.id, { rating: 3, confidence: 2, now: t });
+    const end = await endSession(lib, new Date(t.getTime() + 60e3));
+    expect(end.kept_skills).toEqual([{ skill: "writing", n: 1 }]);
+    expect(end.other_skills).toEqual(["teaching"]);
+    // A miss moves no level: its skills aren't named.
+    await startSession(lib, new Date(t.getTime() + 864e5));
+    await recordReview(lib, cards[1]!.meta.id, { rating: 1, confidence: 2, now: new Date(t.getTime() + 864e5) });
+    expect((await endSession(lib, new Date(t.getTime() + 864e5 + 60e3))).other_skills).toBeUndefined();
+    // One skill each: nothing more to name.
+    const one = await library(1);
+    await startSession(one.lib, t);
+    await recordReview(one.lib, one.cards[0]!.meta.id, { rating: 3, confidence: 2, now: t });
+    expect((await endSession(one.lib, new Date(t.getTime() + 60e3))).other_skills).toBeUndefined();
+  });
+
   test("a session's end says how many memories each skill kept, most first", async () => {
     const { lib, cards } = await library(3);
     const [a, b, c] = cards.map((x) => x.meta.id) as [string, string, string];
@@ -894,4 +913,32 @@ describe("two devices' reviews of one exercise, merged (Codex deep scan 3)", () 
     expect(new Date(second.state_before.due).getDate()).toBe(2); // the phone's saved "before": due June 2
     expect(libraryStats(lib).total.retention_n).toBe(0); // merged: due June 3, so June 2 was early
   });
+});
+
+test("Then and now only pairs answers to the same question, including remixes", async () => {
+  for (const same of [false, true]) {
+    const { lib, cards } = await library(1);
+    const card = cards[0]!.meta.id;
+    const now = new Date();
+    const old = new Date(+now - 35 * 864e5);
+    const v = { id: "V1", rev: 1, card, type: "new-case", setting: "a team", question: "When will the team practice?", answer: "Monday", rubric: ["days"], maps: [0], status: "ready", created: old.toISOString(), ai: { vendor: "claude", model: "fixture", prompt_version: "variant@1" } };
+    appendJsonl(paths.variants(lib, card), v);
+    await recordReview(lib, card, { rating: 1, confidence: 1, answer: "I forget", now: old, variant: same ? v.id : undefined });
+    await startSession(lib, now);
+    await recordReview(lib, card, { rating: 3, confidence: 2, answer: "Monday", now, variant: v.id });
+    const pair = (await endSession(lib, now)).then_now;
+    if (same) expect(pair?.question).toBe(v.question);
+    else expect(pair).toBeUndefined();
+  }
+});
+
+test("Then and now never puts earlier words under a rewritten question", async () => {
+  const { lib, cards } = await library(1);
+  const card = cards[0]!.meta.id;
+  const now = new Date();
+  await recordReview(lib, card, { rating: 1, confidence: 1, answer: "A guess", now: new Date(+now - 35 * 864e5) });
+  writeCardContent(findCard(lib, card), { question: "What changed in the second example?" });
+  await startSession(lib, now);
+  await recordReview(lib, card, { rating: 3, confidence: 2, answer: "The scope", now });
+  expect((await endSession(lib, now)).then_now).toBeUndefined();
 });

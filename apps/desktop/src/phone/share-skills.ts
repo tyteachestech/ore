@@ -4,7 +4,7 @@ import auto from "../skill-icons.json";
 import { cells } from "../dots";
 import { FIXES } from "../skill-icon-fixes";
 
-const COLORS: Record<string, string> = { gray: "#999999", red: "#ff7b72", orange: "#ffa657", yellow: "#e8c24a", green: "#5fcf8a", teal: "#4fd1c5", blue: "#6aa8f7", purple: "#b98af5", pink: "#f38bb8" };
+const COLORS: Record<string, string> = { gray: "#999999", red: "#fd7a74", orange: "#fd8a16", yellow: "#eabd1b", green: "#21e3ac", teal: "#20ddde", blue: "#2fb3fd", purple: "#b58ffd", pink: "#f86ec0" };
 
 const rows = (name: string): readonly string[] | undefined =>
   FIXES[name] ?? (auto as Record<string, string[]>)[name]?.map((h) => parseInt(h, 16).toString(2).padStart(16, "0").replace(/1/g, "#"));

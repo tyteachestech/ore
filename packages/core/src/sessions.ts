@@ -4,7 +4,7 @@ import { appendJsonl, deviceLog, readJsonl, visible, writeAtomic } from "./fsuti
 import { localDay, nowIso, ulid } from "./ids.ts";
 import { paths, type Library } from "./library.ts";
 import { withLock } from "./lock.ts";
-import { readReviews } from "./reviews.ts";
+import { questionHash, readReviews } from "./reviews.ts";
 import { findCard } from "./cards.ts";
 import { findVariant } from "./remix.ts";
 import { loadParams, merged, retrievability } from "./scheduler.ts";
@@ -38,6 +38,9 @@ export interface SessionReceipt {
   /** The memories kept this session by each card's first skill, most first: the end screen names them one
    *  skill at a time. Absent when none was kept. */
   kept_skills?: { skill: string; n: number }[];
+  /** The skills its cards are filed under beyond each one's first: a level counts a card in every skill it has,
+   *  so a level reached there is this session's too. Of the cards it kept, cut or polished; absent when none has a second skill. */
+  other_skills?: string[];
   /** The longest gap, in whole days, between a card he passed this session and when he last saw it (D177):
    *  the end screen names it, so spacing's delayed gain is something he sees. */
   longest_days?: number;
@@ -95,10 +98,10 @@ function nextEndingTime(lib: Library, id: string, now: Date): string {
 export function reopenSession(lib: Library, id: string): Promise<void> {
   return withLock(paths.lock(lib), () => {
     if (!readSessions(lib).some((r) => r.type === "start" && r.id === id)) throw new Error(`no session ${id}`);
+    const ids = openSessionIds(lib);
     const ts = nextEndingTime(lib, id, new Date());
     appendJsonl(deviceLog(paths.sessionLog(lib, new Date(ts))), { type: "reopen", id, ts });
     // Another window's session open meanwhile (the quick quiz) stays the default; the app names its own.
-    const ids = openSessionIds(lib);
     if (!ids.includes(id)) writeAtomic(paths.openSession(lib), [id, ...ids].join("\n"));
   });
 }
@@ -120,7 +123,11 @@ export function openSessionIds(lib: Library, receipts?: SessionReceipt[]): strin
     throw e;
   }
   if (!ids.length) return ids;
-  const started = new Set((receipts ?? readSessions(lib)).filter((r) => r.type === "start").map((r) => r.id));
+  // A crash after the end receipt can leave its marker behind. The log wins, even when a
+  // clock correction put the end before its start. A reopen removes the end from readSessions.
+  const log = receipts ?? readSessions(lib);
+  const started = new Set(log.filter((r) => r.type === "start").map((r) => r.id));
+  for (const r of log) if (r.type === "end") started.delete(r.id);
   return ids.filter((id) => started.has(id));
 }
 
@@ -214,13 +221,14 @@ function receipt(lib: Library, now: Date, caughtUp: boolean, id: string | null):
   const rescued = kept.filter((x) => x.state_before.reps > 0 && retrievability(x.state_before, new Date(x.ts), 0.9, w) < rescuedAt(target(x.card)));
   // Solid before its first answer this session, or not; solid after its last one.
   const last = new Map(own.map((x) => [x.card, x]));
-  const skillOf = (card: string) => {
+  const skillsOf = (card: string) => {
     try {
-      return findCard(lib, card).meta.skills[0] ?? "";
+      return findCard(lib, card).meta.skills;
     } catch {
-      return "";
+      return [];
     }
   };
+  const skillOf = (card: string) => skillsOf(card)[0] ?? "";
   // Each card's gem before this session and after it, by one rule (`gemGrade`): a card gets one gem here,
   // when it became solid or when a solid one was polished.
   const start = own[0]?.ts ?? "";
@@ -256,11 +264,13 @@ function receipt(lib: Library, now: Date, caughtUp: boolean, id: string | null):
   let thenNow: SessionReceipt["then_now"];
   if (!shown) {
     for (const x of kept) {
-      if (!x.answer?.trim()) continue;
-      const was = all.find((r) => r.card === x.card && r.session !== id && !!r.answer?.trim() && (r.rating === 1 || r.confidence === 1) && at - Date.parse(r.ts) >= THEN_NOW_BACK_DAYS * 864e5);
+      if (!x.answer?.trim() || !x.question_hash) continue;
+      const was = all.find((r) => r.card === x.card && r.variant === x.variant && r.question_hash === x.question_hash && r.session !== id && !!r.answer?.trim() && (r.rating === 1 || r.confidence === 1) && at - Date.parse(r.ts) >= THEN_NOW_BACK_DAYS * 864e5);
       if (!was || (thenNow && was.ts >= thenNow.then_ts)) continue;
       try {
-        thenNow = { card: x.card, question: findCard(lib, x.card).question, then_ts: was.ts, then: was.answer!.trim(), now: x.answer.trim() };
+        const question = (x.variant ? findVariant(lib, x.card, x.variant) : findCard(lib, x.card)).question;
+        if (questionHash(question) !== x.question_hash) continue;
+        thenNow = { card: x.card, question, then_ts: was.ts, then: was.answer!.trim(), now: x.answer.trim() };
       } catch {
         // its file is gone since: nothing to show the answers against
       }
@@ -274,9 +284,13 @@ function receipt(lib: Library, now: Date, caughtUp: boolean, id: string | null):
     bySkill.set(skill, (bySkill.get(skill) ?? 0) + 1);
   }
   const keptSkills = [...bySkill].map(([skill, n]) => ({ skill, n })).sort((x, y) => y.n - x.n);
-  const r: EndReceipt = { type: "end", id, ts: nextEndingTime(lib, id, now), ...(thenNow ? { then_now: thenNow } : {}), reviews: own.length, kept: kept.length, rescued: rescued.length, cut, ...(grades.some((g) => g !== "cut") ? { grades } : {}), ...(polished.length ? { polished } : {}), ...(depth > 0 ? { depth_days: depth } : {}), ...(extra > 0 ? { depth_extra_days: extra } : {}), ...(longest > 0 ? { longest_days: longest } : {}), ...(keptSkills.length ? { kept_skills: keptSkills } : {}), ...(caughtUp ? { caught_up: true } : {}) };
-  appendJsonl(deviceLog(paths.sessionLog(lib, new Date(r.ts))), r);
+  // Only of exercises this session kept, cut or polished, as the first skills are: a miss moves no level.
+  const fed = [...new Set([...kept.map((x) => x.card), ...changed.filter((c) => c.after && (!c.before || (c.before !== "polished" && c.after === "polished"))).map((c) => c.card)])];
+  const firsts = new Set(fed.map(skillOf));
+  const others = [...new Set(fed.flatMap(skillsOf))].filter((k) => !firsts.has(k)).sort();
+  const r: EndReceipt = { type: "end", id, ts: nextEndingTime(lib, id, now), ...(thenNow ? { then_now: thenNow } : {}), reviews: own.length, kept: kept.length, rescued: rescued.length, cut, ...(grades.some((g) => g !== "cut") ? { grades } : {}), ...(polished.length ? { polished } : {}), ...(depth > 0 ? { depth_days: depth } : {}), ...(extra > 0 ? { depth_extra_days: extra } : {}), ...(longest > 0 ? { longest_days: longest } : {}), ...(keptSkills.length ? { kept_skills: keptSkills } : {}), ...(others.length ? { other_skills: others } : {}), ...(caughtUp ? { caught_up: true } : {}) };
   const ids = openSessionIds(lib);
+  appendJsonl(deviceLog(paths.sessionLog(lib, new Date(r.ts))), r);
   if (ids.includes(id)) {
     const rest = ids.filter((x) => x !== id);
     if (rest.length) writeAtomic(paths.openSession(lib), rest.join("\n"));
