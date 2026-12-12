@@ -28,7 +28,7 @@ test("the whole app sits in a last-resort crash boundary with a way back", () =>
 });
 
 
-// F-new-diagram-redo-icon: the diagram's Redo drew MingCute's refresh circle beside Undo's back arrow, so it read as
+// F1307: the diagram's Redo drew MingCute's refresh circle beside Undo's back arrow, so it read as
 // "reload". It draws the forward arrow that pairs with Undo's, as Excalidraw's and tldraw's do.
 test("the diagram's Redo draws the forward arrow that pairs with Undo, not a refresh", () => {
   const editor = read("draw/Editor.tsx");
