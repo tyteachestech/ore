@@ -51,6 +51,7 @@ export const Archive = line("Archive");
 export const ArrowClockwise = line("ArrowClockwise");
 
 export const ArrowCounterClockwise = line("ArrowCounterClockwise");
+export const Redo = line("Redo");
 
 export const ArrowDown = line("ArrowDown");
 

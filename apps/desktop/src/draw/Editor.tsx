@@ -2,8 +2,8 @@
 // Excalidraw's keys; Tab grows a concept map one labelled link at a time, M types one as text, ⇧M lays
 // out a compare matrix, so the learning activities need no dragging (brief-diagram-editor.md).
 import {
-  ArrowCounterClockwise, ArrowClockwise, ArrowRight, Circle, CursorClick, Diamond, Eraser, Hand, LineSegment, LockSimple, LockSimpleOpen, Minus,
-  PencilSimple, Plus, Question, Square, Table, TextT, TreeStructure, CornersOut,
+  ArrowCounterClockwise, ArrowRight, Circle, CursorClick, Diamond, Eraser, Hand, LineSegment, LockSimple, LockSimpleOpen, Minus,
+  PencilSimple, Plus, Question, Redo, Square, Table, TextT, TreeStructure, CornersOut,
 } from "../icons";
 import * as Popover from "@radix-ui/react-popover";
 import { Command } from "cmdk";
@@ -24,7 +24,7 @@ import {
 } from "./model";
 import { dark, Defs, Element, fontOf } from "./render";
 import { copyPng, svgMarkup } from "./export";
-import { placeQuick, useStyleControls } from "./quick";
+import { placeQuick } from "./quick";
 
 type View = { x: number; y: number; zoom: number };
 /** `then` is the node a fresh link label hands over to; `from` the link a fresh node came with (Tab, ⌘+arrow). */
@@ -196,7 +196,6 @@ export default function Editor({ initial, files: initialFiles, name, history, no
   const quickRef = useRef<HTMLDivElement>(null);
   const pointer = useRef<[number, number] | null>(null);
   const held = useRef(0);
-  const controls = useStyleControls();
   const [, force] = useState(0);
   const root = useRef<HTMLDivElement>(null);
   const svg = useRef<SVGSVGElement>(null);
@@ -1311,8 +1310,10 @@ export default function Editor({ initial, files: initialFiles, name, history, no
         setEls(next);
       }
       recordFrom(cur.before);
+      // Left selected with its handles, as Excalidraw and tldraw leave it: Enter or a double-click labels it, and a
+      // tool's key still picks that tool (Tyler 2026-12-12: R, a box, then O had labelled the box "o").
+      setSel([cur.id]);
       toolDone();
-      startEdit(cur.id, "label", { fresh: true });
       return;
     }
     if (cur.kind === "line") {
@@ -1433,7 +1434,9 @@ export default function Editor({ initial, files: initialFiles, name, history, no
     const ids = new Set(selected.map((e) => e.id));
     apply(syncAll(live.current.els.map((e) => (e.type === "text" && (ids.has(e.id) || (e.containerId && ids.has(e.containerId) && live.current.els.find((c) => c.id === e.containerId)?.type === "rectangle")) ? { ...e, textAlign: a } : e))));
   };
-  const showStyle = selected.length > 0 || (tool !== "select" && tool !== "hand" && tool !== "eraser");
+  // The panel styles what is picked, as Excalidraw's does once a shape is selected. Not while a tool is picked: in the
+  // sheet it would cover a quarter of the canvas he is about to draw on, and the next shape takes the last style anyway.
+  const showStyle = selected.length > 0;
   const current = selected[0];
   const value = <K extends keyof Style>(k: K): Style[K] => (current && k in current ? (current[k as keyof El] as Style[K]) : style[k]);
   /** `step: false` restyles without an undo step: a custom colour being dragged records one step when
@@ -1854,21 +1857,6 @@ export default function Editor({ initial, files: initialFiles, name, history, no
             {toolLock ? <LockSimple size={16} /> : <LockSimpleOpen size={16} />}
           </button>
         </Hint>
-        {/* Shows the stroke and fill the next change uses; opens the picker under itself. */}
-        <Hint text="Style" keys="d-style">
-          <button
-            className="draw-tool"
-            aria-label="Style"
-            aria-expanded={!!quick}
-            onClick={(e) => {
-              if (quick) return closeQuick();
-              const b = (e.currentTarget as HTMLElement).getBoundingClientRect();
-              openQuick([b.left + b.width / 2, b.bottom]);
-            }}
-          >
-            <span className="draw-style-chip" style={{ borderColor: dark(value("strokeColor")), background: dark(value("backgroundColor")) }} />
-          </button>
-        </Hint>
         <span className="draw-sep" />
         <Hint text="Type a map: one link per line" keys="d-map">
           <button className="draw-tool wide" aria-label="Type a map" onClick={() => setPanel("map")}>
@@ -1882,7 +1870,9 @@ export default function Editor({ initial, files: initialFiles, name, history, no
         </Hint>
       </div>
 
-      {showStyle && controls === "panel" && (
+      {/* Shown whenever something is picked, as Excalidraw and tldraw show theirs (Tyler 2026-12-12); S still opens the
+          same rows at the pointer. */}
+      {showStyle && (
         <div className="draw-style" aria-label="Style" onMouseDown={keepFocus}>
           {styleRows(false, "all")}
         </div>
@@ -1896,7 +1886,7 @@ export default function Editor({ initial, files: initialFiles, name, history, no
 
       <div className="draw-zoom" role="group" aria-label="Zoom and history" onMouseDown={keepFocus}>
         <Hint text="Undo" keys="undo"><button className="draw-tool" aria-label="Undo" onClick={undo} disabled={!hist.current.past.length}><ArrowCounterClockwise size={15} /></button></Hint>
-        <Hint text="Redo" keys="redo"><button className="draw-tool" aria-label="Redo" onClick={redo} disabled={!hist.current.future.length}><ArrowClockwise size={15} /></button></Hint>
+        <Hint text="Redo" keys="redo"><button className="draw-tool" aria-label="Redo" onClick={redo} disabled={!hist.current.future.length}><Redo size={15} /></button></Hint>
         <span className="draw-sep" />
         <Hint text="Zoom out" keys="d-zoom-out"><button className="draw-tool" aria-label="Zoom out" onClick={() => zoomTo(z / 1.25)}><Minus size={15} /></button></Hint>
         <Hint text="Zoom to 100%" keys="d-zoom-reset"><button className="draw-tool zoom-pct" aria-label="Zoom to 100%" onClick={() => zoomTo(1)}>{Math.round(z * 100)}%</button></Hint>
