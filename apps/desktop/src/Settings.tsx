@@ -8,7 +8,7 @@ import * as Switch from "@radix-ui/react-switch";
 import * as Tabs from "@radix-ui/react-tabs";
 import * as ToggleGroup from "@radix-ui/react-toggle-group";
 import { openPath } from "@tauri-apps/plugin-opener";
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { escTaken, Hint } from "./Hint";
 import { onBackdrop, Trap } from "./Trap";
 import { comboOf, inTextField, is, label, rebind, useKeymap } from "./keys";
@@ -1129,6 +1129,14 @@ function SelectMenu({ label, value, options, disabled, onChange }: { label: stri
       list.current.style.translate = `0 ${popUpShift({ triggerTop: trigger.top, triggerHeight: trigger.height, listTop: box.top, rowTop, rowHeight: row.height / scale, listHeight: list.current.offsetHeight, viewport: innerHeight })}px`;
     });
   };
+  // As the menu leaves, its button takes the keys in that same step. Radix hands them back a timer later, and
+  // until then they sat on the page: an Esc pressed in that gap closed Settings with nothing focused for the whole
+  // of its closing (F1295). Not when he pressed elsewhere: that has the keys already.
+  const content = useCallback((el: HTMLDivElement | null) => {
+    // Only once it is shut: in development React also calls this with null as an open menu first draws.
+    if (!el && list.current?.dataset.state === "closed" && list.current.contains(document.activeElement)) button.current?.focus({ preventScroll: true });
+    list.current = el;
+  }, []);
   // Rows that arrive under an open menu (the models, asked when Settings opens) redraw the row he was on: the
   // keys go back to the current choice, where they fell to the page and ↑ ↓ did nothing (F1112).
   useLayoutEffect(() => {
@@ -1144,7 +1152,7 @@ function SelectMenu({ label, value, options, disabled, onChange }: { label: stri
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content
-          ref={list}
+          ref={content}
           className="popover menu-list settings-times"
           align="end"
           sideOffset={4}
