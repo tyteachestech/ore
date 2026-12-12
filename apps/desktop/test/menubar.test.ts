@@ -4,7 +4,9 @@ import { Window } from "happy-dom";
 const w = new Window();
 for (const k of ["window", "document", "KeyboardEvent"] as const) (globalThis as Record<string, unknown>)[k] = (w as unknown as Record<string, unknown>)[k];
 const { BINDINGS, comboOf, is, rebind, resetKeys } = await import("../src/keys");
-const { keydownFor, menuSpec, runMenu } = await import("../src/menubar");
+// Install the composition and duplicate-key listeners on this test's own window,
+// even if another test already imported the menu module with a different window.
+const { keydownFor, menuSpec, runMenu }: typeof import("../src/menubar") = await import("../src/menubar?bindings-test" as string);
 const { History } = await import("../src/history");
 
 const keymap = Object.fromEntries(BINDINGS.map((b) => [b.id, b.combo])) as Parameters<typeof menuSpec>[0];
