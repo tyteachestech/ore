@@ -56,7 +56,9 @@ export function Rehearsal({ t, skill, onPlan, onClose }: {
     update({ original: current, edit: next });
   }
   const final = step === steps.length - 1;
-  const ready = final ? !conflict && !!edit.plan.trim() && !!edit.when.trim() : !!answers[step]?.trim();
+  // A try made from a highlight has no When yet, and its rehearsal still ends: kept as it is, or saved with what
+  // he added (it could only be paused before). I'll is always needed; When only once he has given or cleared one.
+  const ready = final ? !conflict && (!changed.length || (!!edit.plan.trim() && (!!edit.when.trim() || !changed.includes("when")))) : !!answers[step]?.trim();
 
   async function advance() {
     if (!ready || saving.current) return;

@@ -16,6 +16,7 @@ afterEach(() => {
 function stand(seq: number) {
   const open = new Set<ServerWebSocket<unknown>>();
   const auth: (string | null)[] = [];
+  let drop = false;
   server = Bun.serve({
     port: 0,
     fetch(req, s) {
@@ -24,12 +25,12 @@ function stand(seq: number) {
       return s.upgrade(req, { data: null }) ? undefined : new Response("upgrade", { status: 426 });
     },
     websocket: {
-      open: (ws) => void (open.add(ws), ws.send(JSON.stringify({ seq }))),
+      open: (ws) => void (open.add(ws), ws.send(JSON.stringify({ seq })), drop && ws.close()),
       message() {},
       close: (ws) => void open.delete(ws),
     },
   });
-  return { url: `http://127.0.0.1:${server.port}`, open, auth, tell: (n: number) => open.forEach((ws) => ws.send(JSON.stringify({ seq: n }))) };
+  return { url: `http://127.0.0.1:${server.port}`, open, auth, dropping: () => void (drop = true), tell: (n: number) => open.forEach((ws) => ws.send(JSON.stringify({ seq: n }))) };
 }
 
 test("news past what this device has asks for a sync; what it already has asks for none", async () => {
@@ -96,4 +97,50 @@ test("a log that started again (another account, a wipe) is news even at a lower
   s.open.forEach((ws) => ws.send(JSON.stringify({ seq: 3, log: "new" })));
   await wait(60);
   expect(asked).toEqual(["sync", "sync"]);
+});
+
+test("a line gone quiet (the Mac slept, the network changed) is closed and dialled again (F1297)", async () => {
+  // This server never answers a ping, as a half-open socket doesn't.
+  const s = stand(5);
+  stop = listenLive(s.url, () => "s", () => ({ seq: 5 }), () => {}, { first: 20, settle: 10, ping: 30 });
+  await wait(250);
+  expect(s.auth.length).toBeGreaterThan(1);
+});
+
+test("a server that takes the line, says its number and drops it is dialled less and less often", async () => {
+  const s = stand(5);
+  s.dropping();
+  stop = listenLive(s.url, () => "s", () => ({ seq: 5 }), () => {}, { first: 20, settle: 10, steady: 5000 });
+  await wait(400);
+  // 20, 40, 80, 160 ms apart: five dials or so, not one every 20 ms.
+  expect(s.auth.length).toBeLessThan(8);
+});
+
+test("a deaf line is dialled again at once, not when the dead peer's close finally times out", async () => {
+  // A socket whose close never comes back, as one whose peer is gone: Bun waits about 36 s for it.
+  const real = globalThis.WebSocket;
+  const dials: number[] = [];
+  class Deaf {
+    static OPEN = 1;
+    readyState = 1;
+    onopen: (() => void) | null = null;
+    onmessage: ((e: { data: string }) => void) | null = null;
+    onclose: (() => void) | null = null;
+    constructor() {
+      dials.push(Date.now());
+      setTimeout(() => this.onopen?.(), 1);
+    }
+    send() {}
+    close() {}
+  }
+  globalThis.WebSocket = Deaf as unknown as typeof WebSocket;
+  try {
+    stop = listenLive("http://nowhere", () => "s", () => ({ seq: 5 }), () => {}, { first: 20, settle: 10, ping: 30 });
+    await wait(300);
+    expect(dials.length).toBeGreaterThan(1);
+  } finally {
+    stop();
+    stop = () => {};
+    globalThis.WebSocket = real;
+  }
 });

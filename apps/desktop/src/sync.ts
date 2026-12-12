@@ -10,6 +10,10 @@ const EVERY = 60_000;
 /** How long a folder watch that failed at once waits before it is tried again. */
 const WATCH_REST = 10 * 60_000;
 
+/** Counted across loops: a loop started again (the app's effect run again) never names its watch as the one the
+ *  old loop is stopping, whose end would take the new one's entry with it (main.rs drops a job by its name). */
+let watches = 0;
+
 export function keepInSync(changed: () => void, say: SyncSay): () => void {
   const tell = syncTeller("this Mac", say);
   let busy = false;
@@ -18,7 +22,6 @@ export function keepInSync(changed: () => void, say: SyncSay): () => void {
   let manualWaiting = false;
   let stopped = false;
   let watching = false;
-  let watches = 0;
   /** A watch that failed soon after it started (a folder it can't watch, an older `ore`) isn't started again until
    *  then: the minute's sync goes on meanwhile. */
   let restAt = 0;

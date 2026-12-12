@@ -90,15 +90,20 @@ export interface NoteVersion {
   conflict: boolean;
 }
 
+/** Versions one note keeps in Note history beside its conflicts: its newest. */
+const NOTE_OWN = 10;
 const notePath = (path: string) => /^(?:items|skills)\/.+\/notes\.md$/.test(path);
 function remember(state: State, id: string, prior: State["files"][string] | undefined, conflict = false) {
   if (!prior?.blob || !notePath(prior.path)) return;
   const v = { id, path: prior.path, blob: prior.blob, at: Date.now(), conflict };
   const notes = state.notes ?? [];
   if (notes.some((n) => n.blob === v.blob)) return;
-  // Bound the device index without letting frequent ordinary edits bury a conflict.
+  // Bound the device index without letting frequent ordinary edits bury a conflict, or one note typed in all day
+  // (each sync of it is a version) crowd out every other note's: a note keeps its newest few.
   const all = [v, ...notes];
-  state.notes = [...all.filter((n) => n.conflict).slice(0, 20), ...all.filter((n) => !n.conflict).slice(0, 60)];
+  const of = new Map<string, number>();
+  const few = all.filter((n) => !n.conflict).filter((n) => of.set(n.id, (of.get(n.id) ?? 0) + 1).get(n.id)! <= NOTE_OWN);
+  state.notes = [...all.filter((n) => n.conflict).slice(0, 20), ...few.slice(0, 60)];
 }
 
 /** Read only: preview or copy, never replace an open editor's newer work. */

@@ -12,6 +12,8 @@ export interface LiveOptions {
   /** How long news waits before it is weighed (ms): this device's own write is news too, and its sync saves where
    *  it has got to only as it ends. */
   settle?: number;
+  /** How long a line must stay open before its next drop is dialled from `first` again (ms). */
+  steady?: number;
 }
 
 /** Where this device's sync has got to: the log's sequence and the log's id. */
@@ -43,12 +45,21 @@ export function listenLive(server: string, session: () => string, have: () => Ha
     // Bun takes headers on a WebSocket; the session goes as it does on every other call, never in the address.
     const line = new WebSocket(url, { headers: { authorization: `Bearer ${session()}` } } as unknown as string[]);
     ws = line;
+    const every = opts.ping ?? 50_000;
+    let opened = 0;
+    let heard = 0;
     line.onopen = () => {
-      ping = setInterval(() => line.readyState === WebSocket.OPEN && line.send("ping"), opts.ping ?? 50_000);
+      opened = heard = Date.now();
+      ping = setInterval(() => {
+        // The server answers every ping. Two gone unanswered is a line that looks open and isn't (the Mac slept,
+        // the network changed): closed here, so it is dialled again, not left deaf until the system gives up on it.
+        // Dialled again here, not when its close comes back: a dead peer never answers that either.
+        if (Date.now() - heard > 2 * every) return gone(), line.close();
+        if (line.readyState === WebSocket.OPEN) line.send("ping");
+      }, every);
     };
     line.onmessage = (e) => {
-      // A line that has said something is a line that works: the next drop waits from the start again.
-      wait = first;
+      heard = Date.now();
       const said = (() => {
         try {
           return JSON.parse(String(e.data)) as { seq?: unknown; log?: unknown };
@@ -61,12 +72,19 @@ export function listenLive(server: string, session: () => string, have: () => Ha
       clearTimeout(weigh);
       weigh = setTimeout(() => latest && differs(latest) && news(), opts.settle ?? 1500);
     };
-    line.onclose = () => {
+    let over = false;
+    const gone = () => {
+      if (over) return;
+      over = true;
       clearInterval(ping);
       if (stopped || ws !== line) return;
+      // A line that held is a line that works: its drop waits from the start again. One that opened, said its
+      // number and dropped at once is dialled less and less often, as one that never opened is.
+      if (opened && Date.now() - opened >= (opts.steady ?? 10_000)) wait = first;
       again = setTimeout(open, wait);
       wait = Math.min(wait * 2, most);
     };
+    line.onclose = gone;
   };
   open();
   return () => {
