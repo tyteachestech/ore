@@ -44,11 +44,15 @@ export function withDetails(store: string | null, view: string, next: Detail[]):
 export const loadDetails = (view: string) => detailsOf(load("ore.details"), load("ore.columns"), view);
 export const saveDetails = (view: string, next: Detail[]) => save("ore.details", withDetails(load("ore.details"), view, next));
 
-/** The site a source came from ("nytimes.com"), or none for his own files and text. */
+/** Hosts that only store files for other sites: nobody knows a source by their names. */
+export const STORAGE = /(^|\.)(cloudfront\.net|amazonaws\.com|googleusercontent\.com|storage\.googleapis\.com|blob\.core\.windows\.net|r2\.dev|digitaloceanspaces\.com|b-cdn\.net|backblazeb2\.com)$/;
+
+/** The site a source came from ("nytimes.com"), or none for his own files and text, and for a file on a storage host. */
 export function siteOf(url: string | undefined): string | undefined {
   if (!url) return undefined;
   try {
-    return new URL(url).hostname.replace(/^www\./, "") || undefined;
+    const { hostname } = new URL(url);
+    return STORAGE.test(hostname) ? undefined : hostname.replace(/^www\./, "") || undefined;
   } catch {
     return undefined;
   }

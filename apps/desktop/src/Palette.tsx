@@ -127,10 +127,12 @@ export function bySource<H extends Pick<Hit, "key" | "item" | "skill">>(hits: H[
 
 const TITLES = 8;
 
+const titledIn = (listed: Pick<Item, "id" | "title">[], query: string) => listed.filter((i) => nameRank(i.title, query) > 0).map((i) => i.id);
+
 /** The matches "In the text" lists: a source listed above for its title goes, as its row there opens it;
  *  one listed only for its author, skill or type keeps its match, with its snippet and where it lands. */
 export const textHits = <H extends Pick<Hit, "item">>(hits: H[], listed: Pick<Item, "id" | "title">[], query: string) => {
-  const titled = new Set(listed.filter((i) => nameRank(i.title, query) > 0).map((i) => i.id));
+  const titled = new Set(titledIn(listed, query));
   return hits.filter((h) => !h.item || !titled.has(h.item));
 };
 
@@ -145,6 +147,8 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
   const fieldsOf = useMemo(() => searchFieldsOf(items, skills), [items, skills]);
   const sourceScore = (i: Item, query: string) => sourceRank(i.title, fieldsOf(i), query);
   const [hits, setHits] = useState<Hit[]>([]);
+  /** The sources listed by title for what is typed. */
+  const titled = useRef<string[]>([]);
   /** The sources whose other matches in the text he unfolded (phone). */
   const [unfolded, setUnfolded] = useState<Set<string>>(new Set());
   // Each search starts folded: one unfolded for other words is no reason to open it now.
@@ -171,7 +175,9 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
     if (page || query.length < 2) return setHits([]);
     let live = true;
     const t = setTimeout(() => {
-      ore<SearchHit[]>("search", query, "--limit", PHONE ? "500" : "20").then(
+      // The Mac leaves out the sources it lists by title in the search itself: taken out of the 20 that came back,
+      // theirs could be all of them and "In the text" came up empty.
+      ore<SearchHit[]>("search", query, "--limit", PHONE ? "500" : "20", ...(PHONE || !titled.current.length ? [] : [opt("without", titled.current.join(","))])).then(
         (rows) => {
           if (!live) return;
           // One row per match, each landing on its own place: the words in the text, a highlight's popup,
@@ -339,6 +345,7 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
       TITLES,
     );
     const listed = byTitle.rows.flatMap((r) => (r.value.startsWith("source ") ? items.filter((i) => i.id === r.value.slice(7)) : []));
+    titled.current = titledIn(listed, query);
     const linked = link ? linkRows(link, foundFeed?.from === link ? foundFeed.feed : undefined, items) : [];
     groups = [
       // A link (Raycast and Arc put what a pasted link can do first): the source it already is, its feed, adding it.
@@ -656,21 +663,34 @@ export function sourceRank(title: string, fields: (string | undefined)[], query:
   return other > 0 ? 1 + Math.min(other, 0.4) : 0;
 }
 
+// A link's label (one pair of brackets inside it: a matched word's) and its address, whole or cut by the snippet's end:
+// an address may hold a pair of parentheses, and a title after it.
+const LABEL_AND_ADDRESS = String.raw`((?:[^[\]]|\[[^[\]]*\])*)\]\((?:[^()\s]|\([^()\s]*\))*(?:\s+"[^"]*")?\)?`;
+const LINK = new RegExp(String.raw`!?\[` + LABEL_AND_ADDRESS, "g");
+/** One whose label the snippet's start cut: nothing before its "]" opens it. */
+const CUT_LINK = new RegExp("^" + LABEL_AND_ADDRESS);
+
 /** One line of a search snippet: FTS5 brackets the matched words; a bracket around anything else is the
- *  source's own (a link, an image) and stays. The marks Markdown adds around the words are taken out. */
+ *  source's own and stays, but a link or image reads as its words. The marks Markdown adds around the words are taken out. */
 export function snippet(text: string, query: string): ReactNode {
   const terms = query.toLowerCase().match(/[\p{L}\p{N}_]+/gu) ?? [];
+  const isHit = (s: string) => !s.includes("[") && terms.some((t) => s.toLowerCase().startsWith(t));
   // What the source's Markdown adds around the words is not why it matched (F380): page markers
   // and other comments (whole, or a page marker cut by the snippet's edge; an arrow in his own words stays), heading and quote marks, code fences, bold and
-  // code ticks. A link's or image's brackets stay, as before.
+  // code ticks, a link's brackets and address (whole, or cut by either edge), and the \\ before a mark that is the word's own.
   const line = text
     .replace(/<!--.*?-->|^[\w ]{0,12}-->|<!--[^>]*$/gs, " ")
+    // The search's own brackets hold one matched word ("[softmax](x)"); a link's label holds them inside its own.
+    .replace(LINK, (m, label: string) => (isHit(label) ? m : label))
+    .replace(CUT_LINK, "$1")
+    .replace(/^…?[^\s()]*\/[^\s()]*\.[^\s()]*\)/, "…")
     .replace(/```[\w-]*|`|\*\*/g, "")
     .replace(/^[ \t]*(?:#{1,6}|>)[ \t]+/gm, "")
     .replace(/\s+/g, " ")
-    .replace(/^[#>*\-\s]+/, "");
+    .replace(/^[#>*\-\s]+/, "")
+    .replace(/\\([*_#>~])/g, "$1");
   const parts = line.split(/\[([^[\]]+)\]/);
   return parts.map((p, i) =>
-    i % 2 === 0 ? p : terms.some((t) => p.toLowerCase().startsWith(t)) ? <mark key={i}>{p}</mark> : `[${p}]`,
+    i % 2 === 0 ? p : isHit(p) ? <mark key={i}>{p}</mark> : `[${p}]`,
   );
 }

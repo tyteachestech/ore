@@ -21,3 +21,10 @@ test("author for every kind of source, else the web page's site, else nothing", 
   expect(siteOf("not a url")).toBeUndefined();
   expect(siteOf(undefined)).toBeUndefined();
 });
+
+// F509 put this right under a source's title; its row on Home and in the lists still read "d3o9bzvr1aje7d.cloudfront.net".
+test("a file kept on a storage host has no site: the host's random letters name nobody", () => {
+  expect(siteOf("https://d3o9bzvr1aje7d.cloudfront.net/ebooks/Values-Guide.pdf")).toBeUndefined();
+  expect(siteOf("https://my-bucket.s3.us-east-1.amazonaws.com/a/paper.pdf")).toBeUndefined();
+  expect(siteOf("https://www.markmanson.net/values")).toBe("markmanson.net");
+});

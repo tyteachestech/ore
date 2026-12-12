@@ -57,7 +57,7 @@ endobj
 endobj
 10 0 obj
 <<
-/Author (anonymous) /CreationDate (D:20261106213342+00'00') /Creator (anonymous) /Keywords () /ModDate (D:20261106213342+00'00') /Producer (ReportLab PDF Library - \(opensource\)) 
+/Author (anonymous) /CreationDate (D:20261211142845-08'00') /Creator (anonymous) /Keywords () /ModDate (D:20261211142845-08'00') /Producer (ReportLab PDF Library - \(opensource\)) 
   /Subject (unspecified) /Title () /Trapped /False
 >>
 endobj
@@ -150,7 +150,7 @@ endstream
 endobj
 13 0 obj
 <<
-/Length 1451
+/Length 1716
 >>
 stream
 1 0 0 1 0 0 cm  BT /F1 12 Tf 14.4 TL ET
@@ -176,6 +176,12 @@ BT /F3 11 Tf 13.2 TL ET
 BT 1 0 0 1 72 546 Tm ([3] N. Kornell and R. Bjork. Learning concepts and categories: is spacing) Tj T* ET
 BT /F3 11 Tf 13.2 TL ET
 BT 1 0 0 1 90 532 Tm (the enemy of induction? 2008.) Tj T* ET
+BT /F3 11 Tf 13.2 TL ET
+BT 1 0 0 1 72 504 Tm (It cost $5: its opposite is ) Tj T* ET
+BT /F4 11 Tf 13.2 TL ET
+BT 1 0 0 1 182.011 504 Tm (The Art of Not Giving a D*mn) Tj T* ET
+BT /F3 11 Tf 13.2 TL ET
+BT 1 0 0 1 315.848 504 Tm (, a d**ned good book at $10.) Tj T* ET
 BT /F3 8 Tf 9.6 TL ET
 BT 1 0 0 1 271.784 762 Tm (How Memory Works) Tj T* ET
 BT 1 0 0 1 304 40 Tm (2) Tj T* ET
@@ -201,7 +207,7 @@ xref
 trailer
 <<
 /ID 
-[<fb5068cd1f3514f5b0909c5ef6f50ed6><fb5068cd1f3514f5b0909c5ef6f50ed6>]
+[<ab3546cb7b61ae2e1c5ca3d6d5da00ba><ab3546cb7b61ae2e1c5ca3d6d5da00ba>]
 % ReportLab generated PDF document -- digest (opensource)
 
 /Info 10 0 R
@@ -209,5 +215,5 @@ trailer
 /Size 14
 >>
 startxref
-6429
+6694
 %%EOF

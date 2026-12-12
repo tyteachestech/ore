@@ -55,6 +55,23 @@ journey("Settings: a first open lands on General, the first section in its list"
   if (on.trim() !== "General") throw new Error(`a first open of Settings lands on ${on.trim()}, not General`);
 });
 
+// Tyler's ultrawide, 2026-12-11: the sheet grew with the window, 3,100px wide around a 680px page.
+journey("Settings: on an ultrawide window the sheet stays the size of its page, in the middle", async (page) => {
+  await page.setViewportSize({ width: 3337, height: 1367 });
+  try {
+    await page.keyboard.press("Meta+Comma");
+    const sheet = page.locator(".settings-sheet");
+    await sheet.waitFor();
+    const at = (await sheet.boundingBox())!;
+    if (at.width > 1200 || at.height > 900) throw new Error(`the Settings sheet is ${at.width} by ${at.height}`);
+    if (Math.abs(at.x + at.width / 2 - 3337 / 2) > 1 || Math.abs(at.y + at.height / 2 - 1367 / 2) > 1) throw new Error("the Settings sheet is not in the middle of the window");
+    await page.keyboard.press("Escape");
+    await sheet.waitFor({ state: "detached" });
+  } finally {
+    await page.setViewportSize({ width: 1280, height: 800 });
+  }
+});
+
 journey("Settings: ⌘K and ⌘/ still work over it, leaving it for the palette or the shortcuts sheet (Linear)", async (page) => {
   const settings = page.getByRole("dialog", { name: "Settings" });
   await page.keyboard.press("Meta+Comma");

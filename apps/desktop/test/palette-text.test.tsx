@@ -1,0 +1,58 @@
+import { afterAll, expect, test } from "bun:test";
+import { Window } from "happy-dom";
+import { act } from "react";
+import type { Item, SearchHit } from "../src/ore";
+
+const w = new Window();
+const keys = ["window", "document", "HTMLElement", "HTMLInputElement", "Element", "Node", "NodeFilter", "Event", "CustomEvent", "navigator", "localStorage", "CSS", "ResizeObserver", "MutationObserver", "getComputedStyle", "addEventListener", "removeEventListener", "requestAnimationFrame", "cancelAnimationFrame", "matchMedia", "IS_REACT_ACT_ENVIRONMENT"];
+const g = globalThis as Record<string, unknown>;
+const before = keys.map((k) => Object.getOwnPropertyDescriptor(g, k));
+for (const k of keys) {
+  const v = (w as unknown as Record<string, unknown>)[k];
+  Object.defineProperty(g, k, { configurable: true, writable: true, value: k === "IS_REACT_ACT_ENVIRONMENT" ? true : typeof v === "function" && /^[a-z]/.test(k) ? v.bind(w) : v });
+}
+afterAll(async () => {
+  await w.happyDOM.close();
+  keys.forEach((k, i) => (before[i] ? Object.defineProperty(g, k, before[i]!) : delete g[k]));
+});
+
+// Tyler's library, 2026-12-11: every one of the 20 matches ⌘K asked for was in a source already listed by its
+// title, so "In the text" was empty and six sources that hold the word in their text never showed.
+test("⌘K lists a source that matches only in its text, however many matches the sources found by title have", async () => {
+  const [{ createRoot }, { Palette }] = await Promise.all([import("react-dom/client"), import("../src/Palette")]);
+  const item = (id: string, title: string) => ({ id, title, type: "article", status: "reading", skills: [], captured_at: "2026-11-01T00:00:00Z" }) as unknown as Item;
+  const items = [item("ai", "Artificial intelligence"), ...Array.from({ length: 30 }, (_, i) => item(`t${i}`, `Turing essay ${i}`))];
+  const hit = (kind: string, ref: string, of: string) => ({ kind, ref, item: of, title: "Highlight", snippet: "on [intelligence]" }) as unknown as SearchHit;
+  // As the library answers: best first, the source named for the word filling the top with its own highlights.
+  const found = [...Array.from({ length: 25 }, (_, i) => hit("annotation", `h${i}`, "ai")), ...Array.from({ length: 30 }, (_, i) => hit("item", `t${i}`, `t${i}`))];
+  Object.assign(w, {
+    __TAURI_INTERNALS__: {
+      convertFileSrc: (p: string) => p,
+      invoke: async (_: string, { args }: { args: string[] }) => {
+        if (args[0] !== "search") return [];
+        const out = args.find((a) => a.startsWith("--without="))?.slice(10).split(",") ?? [];
+        return found.filter((h) => !out.includes(h.item!)).slice(0, Number(args[args.indexOf("--limit") + 1]));
+      },
+    },
+  });
+  const at = document.createElement("div");
+  document.body.append(at);
+  const root = createRoot(at);
+  const none = () => {};
+  await act(async () => root.render(<Palette actions={[]} recent={[]} items={items} skills={[]} skill={null} onSkill={none} onSkillNote={none} onOpen={none} onCreated={none} onClose={none} />));
+  try {
+    const input = document.querySelector<HTMLInputElement>("[cmdk-input]")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), "value")!.set!.call(input, "intelligence");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(() => new Promise<void>((r) => setTimeout(r, 250)));
+    const inText = [...document.querySelectorAll("[cmdk-item]")].map((r) => r.textContent ?? "").filter((t) => t.includes("Turing essay"));
+    expect(inText[0]).toContain("Turing essay 0");
+    // Best first and no more than a list can be read through.
+    expect(inText).toHaveLength(20);
+  } finally {
+    await act(async () => root.unmount());
+    at.remove();
+  }
+});

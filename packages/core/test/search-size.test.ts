@@ -36,3 +36,15 @@ test("a long source's snippet finds a word with its accent off and a c++ as the 
   expect(snippetIn("Cramming and coffee at the Café, then C++ code", ["cafe"])).toBe("…and coffee at the [Café], then C++ code");
   expect(snippetIn("Cramming and coffee at the Café, then C++ code", ["c++"])).toBe("…at the Café, then [C++] code");
 });
+
+// ⌘K lists some sources by title already: their matches took all 20 places and no other source showed (2026-12-11).
+test("sources left out of a search give their places to the rest", async () => {
+  const lib = await tempLibrary();
+  const named = [];
+  for (let i = 0; i < 3; i++) named.push(await createItem(lib, { type: "article", title: `Retrieval ${i}`, body: "Retrieval, retrieval.\n" }));
+  const other = await createItem(lib, { type: "article", title: "On memory", body: "A long word about sleep, then retrieval once.\n" });
+  const index = openIndex(lib);
+  expect(index.search("retrieval", 3).map((h) => h.item)).not.toContain(other.meta.id);
+  expect(index.search("retrieval", 3, false, undefined, named.map((n) => n.meta.id)).map((h) => h.item)).toEqual([other.meta.id]);
+  index.close();
+});
