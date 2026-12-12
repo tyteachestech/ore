@@ -16,60 +16,21 @@
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1); /* moments only */
-  --bg: #121316;
-  --bg-side: #0e0f11;
-  --bg-card: #18191d; /* Home, skill page and settings cards, review passage */
-  --bg-raised: #1d1e22; /* popovers, panels, menus */
-  --bg-hover: #262626; /* hover and selected are neutral grey, no accent tint (Tyler, 2026-10-29) */
-  --bg-active: #303030;
-  --border: #27282d;
-  --text: #f5f6f7;
-  --text-read: #dadce0;
-  --muted: #a4a7ae;
-  --faint: #8f929a; /* ≥4.5:1 on --bg, --bg-side, --bg-card and --bg-raised; on hover and selected rows use --muted */
-  --accent: #8ea6ff;
-  --focus: rgba(142, 166, 255, 0.55);
-  --halo: 0 0 0 3px rgba(142, 166, 255, 0.18); /* with an accent border: focus on fields */
-  --lift: inset 0 1px 0 rgba(255, 255, 255, 0.045); /* top highlight on anything raised */
   --mole-room: 84px; /* the tutor's mole and its margins (D160) */
-  --float: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 0 0 1px rgba(0, 0, 0, 0.4), 0 4px 12px rgba(0, 0, 0, 0.3), 0 20px 48px rgba(0, 0, 0, 0.45);
   --error: #ff7b7b;
   --lamp: #ffb224; /* the mole's lamp (D238), lit on the ambience radio (D254) */
   --lcd: #15110a; /* the radio's screen glass */
   --lcd-edge: #2e2414;
 
-  --keep: rgba(255, 190, 20, 0.3); /* gold, not olive: plain yellow at low alpha turns olive on near-black */
-  --card: rgba(96, 165, 250, 0.32);
-  --question: rgba(192, 132, 252, 0.32);
-  --apply: rgba(95, 207, 138, 0.26); /* D127: a try, the old Research green */
-  --apply-solid: #5fcf8a;
-  --keep-solid: #e8c24a;
-  --card-solid: #6aa8f7;
-  --question-solid: #b98af5;
-  --research-solid: #5fcf8a;
   /* Skill colors (skills.yaml `color`) */
   --c-gray: #999999;
-  --c-red: #ff7b72;
-  --c-orange: #ffa657;
-  --c-yellow: #e8c24a;
   --seam: #ffb000; /* the gold rim of a won-back gem (D197, D236), the one colour a gem carries beside its skill's */
   --ore-rich: color-mix(in oklab, var(--c-green), white 45%);
-  --c-green: #5fcf8a;
-  --c-teal: #4fd1c5;
-  --c-blue: #6aa8f7;
-  --c-purple: #b98af5;
-  --c-pink: #f38bb8;
 
   --titlebar: 38px;
   --sidebar: 216px;
-  --radius: 8px;
   --row: 40px;
   --gap: 8px;
-
-  --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
-  --mono: ui-monospace, "SF Mono", Menlo, monospace;
-  /* SF Pro Rounded: only where he answers or sees progress (review questions and buttons, big numbers). */
-  --round: ui-rounded, "SF Pro Rounded", var(--font);
   /* The reading column (D207): sized in the reading text's own em, so a line holds about 66 characters
      (Medium; Narrow about 55, Wide about 75) at every text size. Charter's em is from macOS Charter in the
      release build (28em held about 60; Linux's Bitstream Charter sets narrower, so the cloud can't measure it);
@@ -106,7 +67,6 @@ body {
 }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: default; }
 input, textarea { font: inherit; color: var(--text); caret-color: var(--accent); }
-::selection { background: rgba(142, 166, 255, 0.32); }
 :focus { outline: none; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: 6px; }
 /* Text fields show focus with their border (or, in panels, the caret) instead of a ring. */
@@ -147,7 +107,6 @@ kbd {
 .sidebar[hidden] { display: none; }
 .sidebar {
   background: var(--bg-side);
-  border-right: 1px solid var(--border); /* edge: pane */
   padding: calc(var(--titlebar) + 6px) 8px var(--mole-room); /* the ambience radio sits at its foot (D254) */
   overflow-y: auto;
   overscroll-behavior: none;
@@ -185,7 +144,7 @@ kbd {
 .side-head { position: relative; display: flex; align-items: center; margin-top: 10px; border-radius: 6px; }
 .side-label {
   display: flex; align-items: center; gap: 5px; flex: 1; min-width: 0; height: 26px; padding: 0 10px; border-radius: 6px;
-  color: var(--faint); font-size: 12px; font-weight: 500; text-align: left;
+  text-align: left;
 }
 .side-label:hover { color: var(--muted); }
 /* A long collection name keeps one line, as a skill row does. */
@@ -264,13 +223,13 @@ kbd {
 .main { position: relative; min-width: 0; height: 100%; display: flex; flex-direction: column; padding-top: var(--titlebar); }
 
 /* Sources list: its title is the view menu (To read, Done, Archived), then the filter (⌘F). */
-.list-bar { display: flex; align-items: center; gap: 12px; padding: 6px 22px 2px; }
+.list-bar { display: flex; align-items: center; gap: 12px; }
 .view-menu { display: inline-flex; align-items: center; gap: 6px; height: 28px; margin-left: -8px; padding: 0 8px; border-radius: 6px; color: var(--faint); }
 .view-menu h2 { margin: 0; font-size: 15px; font-weight: 600; color: var(--text); }
 .view-menu:hover, .view-menu[aria-expanded="true"] { background: var(--bg-hover); color: var(--muted); }
 .filter { margin-left: auto; display: flex; align-items: center; gap: 8px; width: min(320px, 40%); height: 28px; padding: 0 10px; border-radius: 8px; background: rgba(0, 0, 0, 0.22); border: 1px solid transparent; color: var(--faint); }
 .filter:focus-within { border-color: var(--focus); box-shadow: var(--halo); }
-.filter input { flex: 1; min-width: 0; background: none; border: 0; outline: none; font: inherit; font-size: 13px; color: var(--text); }
+.filter input { flex: 1; background: none; border: 0; outline: none; font: inherit; font-size: 13px; color: var(--text); }
 .filter input::placeholder { color: var(--faint); }
 .filter kbd { font-size: 11px; color: var(--faint); }
 /* Filters (D286, D288): a tag per field inside the search field, a faint Filter word at its end. */
@@ -370,7 +329,6 @@ img.thumb { filter: brightness(0.86); }
 .row.sel:has(+ .row.sel) { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
 .row.sel + .row.sel { border-top-left-radius: 0; border-top-right-radius: 0; }
 .list:focus-visible { outline: none; }
-.list:focus-visible .row.on { box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28); /* edge: focus */ }
 .row .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .row .row-rename { flex: 1; min-width: 0; height: 26px; margin: 0 -6px; padding: 0 6px; border-radius: 6px; background: var(--bg-hover); box-shadow: inset 0 0 0 1px var(--accent); /* edge: focus */ font: inherit; color: var(--text); }
 /* To read (D28): pinned ones (D74, right-click Pin to top) list
@@ -581,9 +539,9 @@ img.thumb { filter: brightness(0.86); }
 .key-none { color: var(--faint); font-size: 12px; padding: 0 4px; }
 .key-edit.rec { color: var(--accent); font-size: 12px; padding: 0 8px; box-shadow: inset 0 0 0 1px var(--focus); /* edge: focus */ }
 /* Settings › Keyboard shortcuts: the same editor, its field over a card of the list. */
-.keys-editor.in-page .keys-head { height: 40px; padding: 0 6px 0 12px; margin-bottom: 16px; border-radius: 8px; background: var(--bg-card); }
+.keys-editor.in-page .keys-head { height: 40px; padding: 0 6px 0 12px; margin-bottom: 16px; background: var(--bg-card); }
 .keys-editor.in-page .keys-search { font-size: 14px; }
-.keys-editor.in-page .keys-body { max-height: none; overflow: visible; background: var(--bg-card); border-radius: 12px; box-shadow: var(--lift); }
+.keys-editor.in-page .keys-body { max-height: none; overflow: visible; }
 
 .toast {
   position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%);
@@ -790,7 +748,7 @@ img.doc-thumb { cursor: zoom-in; }
 .pdf-tables-err { color: var(--muted); overflow-wrap: anywhere; }
 /* Question rows (Perplexity "Related"): each a sentence to read for; the open one shows its answer line. */
 .preq-body { list-style: none; margin: 4px 0 0; padding: 0; }
-.preq-q { display: grid; grid-template-columns: 16px minmax(0, 1fr); column-gap: 12px; align-items: baseline; width: calc(100% + 12px); padding: 7px 6px; margin: 0 -6px; border-radius: 8px; text-align: left; font-size: 15px; line-height: 1.45; color: var(--text-read); }
+.preq-q { display: grid; grid-template-columns: 16px minmax(0, 1fr); column-gap: 12px; align-items: baseline; padding: 7px 6px; margin: 0 -6px; border-radius: 8px; text-align: left; font-size: 15px; line-height: 1.45; color: var(--text-read); }
 .preq-q:hover { background: var(--bg-hover); }
 .preq-q:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--focus); }
 .preq-icon { align-self: start; margin-top: 2px; color: var(--question-solid); }
@@ -802,9 +760,8 @@ img.doc-thumb { cursor: zoom-in; }
 @keyframes preq-check { from { transform: scale(0.6); opacity: 0; } }
 @keyframes preq-said { from { transform: translateY(-3px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .preq-row.just .preq-icon, .preq-row.just .preq-said { animation: none; } }
-/* The answer line is a line, not a box (Matter, iA Writer): the row's rule below it is its edge; focus draws it in the accent. */
-.preq .preq-input { display: block; width: calc(100% - 28px); min-height: 30px; max-height: 240px; margin: 0 0 8px 28px; padding: 4px 0; font-size: 15px; line-height: 1.45; background: none; border: 0; border-radius: 0; }
-.preq .preq-input:focus-visible { box-shadow: inset 0 -1px 0 var(--accent); }
+/* The answer line is a line, not a box (Matter, iA Writer): the row's rule below it is its edge. */
+.preq .preq-input { display: block; min-height: 30px; max-height: 240px; margin: 0 0 8px 28px; font-size: 15px; line-height: 1.45; background: none; border-radius: 0; }
 /* The question marks hang in the margin, in the column the highlight marks use, so the questions' text lines up
    with the article's (Matter's hanging marks); the answer field is a hairline frame on the same edge. */
 .preq-head, .front-head { margin-left: -22px; }
@@ -814,7 +771,6 @@ img.doc-thumb { cursor: zoom-in; }
 .phone .preq-head, .phone .front-head { margin-left: -4px; }
 .phone .preq-q { margin-left: -6px; width: calc(100% + 12px); }
 .phone .preq .preq-input { width: calc(100% - 28px); margin-left: 28px; }
-.field { background: transparent; }
 .field {
   width: 100%; height: 32px; padding: 0 10px;
   background: rgba(0, 0, 0, 0.22); border: 1px solid transparent; border-radius: 8px;
@@ -827,7 +783,7 @@ img.doc-thumb { cursor: zoom-in; }
 .field::placeholder { color: var(--faint); }
 
 .doc {
-  font-size: var(--read-size, 17px); line-height: calc(1.65 + var(--leading-step, 0)); color: var(--text-read);
+  font-size: var(--read-size, 17px);
   max-width: var(--measure);
   user-select: text; -webkit-user-select: text; cursor: text;
   overflow-wrap: break-word;
@@ -1009,10 +965,10 @@ img.doc-thumb { cursor: zoom-in; }
 
 /* Types over the note on the left, the tools in a thin column at the right (D112): the note keeps the width. */
 .popup {
-  position: absolute; z-index: 10; width: 360px;
+  position: absolute; z-index: 10;
   display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto 1fr; column-gap: 6px;
-  background: var(--bg-raised); box-shadow: var(--float); border-radius: 10px;
-  box-shadow: var(--float); padding: 8px;
+  background: var(--bg-raised); box-shadow: var(--float);
+  box-shadow: var(--float);
   user-select: none; -webkit-user-select: none; cursor: default;
 }
 .popup.wide { width: 440px; }
@@ -1025,13 +981,12 @@ img.doc-thumb { cursor: zoom-in; }
 .intent.apply { --hue: var(--apply-solid); --tint: var(--apply); }
 .intent svg { color: var(--hue, currentColor); flex: none; }
 .intent.on { color: var(--text); background: var(--tint); }
-.popup .field { grid-column: 1; min-width: 0; align-self: start; font-variant-numeric: tabular-nums; min-height: 30px; max-height: 160px; padding: 5px 10px; line-height: 1.4; }
+.popup .field { grid-column: 1; min-width: 0; align-self: start; font-variant-numeric: tabular-nums; min-height: 30px; max-height: 160px; line-height: 1.4; }
 /* Copy, Remove text and Remove stack in one column; Play and Explain, when they show, in a second beside it.
    Pinned to the top (retro.css too), so a note growing under him never moves them from where his pointer met them. */
 .popup-tools {
-  grid-column: 2; grid-row: 1 / 3; align-self: start;
-  display: grid; grid-template-rows: repeat(3, 20px); grid-auto-flow: column; gap: 1px;
-  padding-left: 6px; 
+  grid-column: 2; grid-row: 1 / 3;
+  display: grid; grid-template-rows: repeat(3, 20px); grid-auto-flow: column;
 }
 .popup-tools > * { grid-column: 2; }
 .popup-tools > .extra { grid-column: 1; }
@@ -1176,7 +1131,6 @@ body.resizing iframe { pointer-events: none; }
 .lookup-pron { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lookup-body { margin: 0; max-height: 168px; overflow-y: auto; white-space: pre-line; font-size: 13px; line-height: 1.5; color: var(--text-read); user-select: text; -webkit-user-select: text; cursor: text; }
 .lookup-body.none { color: var(--muted); }
-.intent.lookup-card { justify-self: start; flex: none; padding: 0 10px; margin-left: -10px; }
 /* Explain and Learn this (D97): the gist in place, then sources to learn it from. */
 .popup.explain { width: 380px; gap: 8px; }
 .popup.explain:focus { outline: none; }
@@ -1282,8 +1236,7 @@ body.resizing iframe { pointer-events: none; }
 .position > div { height: 100%; background: var(--accent); opacity: 0.55; transform-origin: left; }
 .outline { position: absolute; top: 50%; right: 10px; z-index: 4; transform: translateY(-50%); }
 .outline-lines { display: flex; flex-direction: column; align-items: flex-end; justify-content: space-between; box-sizing: content-box; height: min(calc(var(--n) * 9px - 7px), 70vh); overflow: hidden; padding: 6px 4px; } /* a book's 200 headings pack closer instead of running off the pane */
-.outline-lines span { flex: none; height: 2px; border-radius: 999px; background: var(--border); transition: background var(--t-1) ease-out; }
-.outline-lines span.on { background: var(--muted); }
+.outline-lines span { flex: none; height: 2px; background: var(--border); }
 .outline-panel {
   /* Hidden but focusable (not display: none), so Tab can reach its current heading and open it. */
   opacity: 0; pointer-events: none; position: absolute; top: 50%; right: 0; transform: translateY(-50%); width: 260px; max-height: 70vh; overflow-y: auto; overscroll-behavior: contain; padding: 4px;
@@ -1426,7 +1379,7 @@ body.resizing iframe { pointer-events: none; }
 
 /* The answer box (D75), in the reader's Questions tab and on the skill page. */
 .qa-box { display: flex; flex-direction: column; gap: 8px; margin: 6px 8px 0 36px; }
-.qa-quote { margin: 0; padding-left: 8px; border-left: 2px solid var(--question-solid); font-size: 13px; color: var(--muted); line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.qa-quote { margin: 0; font-size: 13px; line-height: 1.45; display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
 .qa-answers { margin: 0; padding-left: 16px; font-size: 13px; color: var(--text-read); line-height: 1.45; display: grid; gap: 4px; }
 .qa-from { color: var(--faint); }
 .qa-box textarea.field { width: 100%; padding: 8px 10px; min-height: 64px; line-height: 1.45; max-height: 240px; }
@@ -1659,12 +1612,11 @@ body.resizing iframe { pointer-events: none; }
 .col-divider::after { content: ""; position: absolute; top: 0; bottom: 40px; left: 9px; width: 2px; border-radius: 999px; background: transparent; transition: background var(--t-1) ease-out; }
 .col-divider:hover::after, .skill-cols.dragging .col-divider::after { background: var(--accent); }
 .skill-cols.wide > :is(.col-divider, .skill-col.side) { display: none; }
-.skill-col { min-height: 0; overflow-y: auto; overscroll-behavior: none; padding-bottom: var(--mole-room); display: flex; flex-direction: column; gap: 20px; }
+.skill-col { min-height: 0; overflow-y: auto; overscroll-behavior: none; padding-bottom: var(--mole-room); display: flex; flex-direction: column; }
 /* Room for the rows' 6px hover bleed (.fold-body), which would otherwise give the column a horizontal scrollbar. */
 .skill-col { padding-inline: 6px; margin-inline: -6px; }
 .skill-col.side { container-type: inline-size; }
-.skill-card { flex: none; background: var(--bg-card); border-radius: 14px; padding: 12px 14px 12px; box-shadow: var(--lift); }
-.skill-note { padding: 12px 18px 18px; }
+.skill-card { flex: none; }
 .card-head { display: flex; align-items: center; gap: 6px; min-height: 30px; margin-bottom: 6px; }
 .card-head h2 { margin: 0; font-size: 15px; font-weight: 600; }
 /* Each section's icon in its colour, so the three cards tell apart at a glance; Questions is the reader's Question purple. */
@@ -1686,15 +1638,12 @@ body.resizing iframe { pointer-events: none; }
    the subtitle's baseline. `normal` line-height left 7px of air above the title and pushed the subtitle low. */
 .skill-hero h1 { font-size: 28px; line-height: 34px; font-weight: 700; margin: 0; letter-spacing: -0.01em; overflow-wrap: anywhere; }
 .skill-badge { flex: none; width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; font-size: 28px; background: var(--bg-raised); }
-/* 2px down: the cap-to-baseline ink sits 1px below the middle of the text's line boxes. Apple Color Emoji
-   draws ~0.07em above the middle of its line box (measured in WKWebView), so it is nudged down to centre. */
-.skill-hero .skill-badge { margin-top: 2px; }
 /* No per-place nudge: an emoji tile centres the glyph's box like the sidebar does. Measured on his Retina screen
    (2026-10-29) each emoji's ink sits up to ~1px off that centre in its own direction (🎯 low, 💰 high), so a nudge
    only trades one for another. */
 button.skill-badge:hover { filter: brightness(1.2); }
 .skill-badge.tinted { background: color-mix(in srgb, var(--skill) 17%, transparent); }
-.skill-badge .initial { font-size: 20px; font-weight: 700; color: var(--skill); }
+.skill-badge .initial { font-weight: 700; color: var(--skill); }
 /* The player's controls take a click 4px above and below what they draw (D282; Dice UI's hitbox): one row,
    nothing above or below to steal from, and up and down only, so neighbours side by side never take each other's
    clicks. Not every small button: stacked ones (a toast's ×, the tutor's lists) would. */
@@ -1716,7 +1665,7 @@ body:has(.hint) .full-text { display: none; }
   background: var(--skill); color: #0d1117; font-weight: 600; box-shadow: 0 2px 0 color-mix(in srgb, var(--skill) 55%, #000);
 }
 .pill-btn:hover:not(:disabled) { filter: brightness(1.08); }
-.pill-btn:active:not(:disabled) { transform: translateY(1px); box-shadow: 0 1px 0 color-mix(in srgb, var(--skill) 55%, #000); }
+.pill-btn:active:not(:disabled) { transform: translateY(1px); }
 .pill-btn:disabled { opacity: 0.45; }
 .pill-btn kbd { background: transparent; color: inherit; box-shadow: none; }
 .q-ask { padding: 4px 8px 8px; }
@@ -1755,7 +1704,6 @@ textarea.skill-goal.editing:focus-visible { border-color: var(--focus); }
 /* Strength (D62, D63): solid memories, the solid / growing / new split, growth, what he can explain. */
 .strength { display: flex; flex-direction: column; gap: 12px; padding: 2px 6px 4px; }
 /* Gems (D90, Gem.tsx): one slot per memory to the next level. */
-.gem-row { display: flex; align-items: center; width: 100%; min-width: 0; }
 .gem { flex: none; display: block; }
 .gem[data-kind="empty"] { opacity: 0.35; }
 /* Nearly cut and due today (D236): the swollen dots swell and settle slowly; prefers-reduced-motion stops it globally. No glow. */
@@ -1796,7 +1744,7 @@ textarea.skill-goal.editing:focus-visible { border-color: var(--focus); }
 @keyframes sparkle { 0%, 100% { opacity: 0; transform: scale(0.3); } 50% { opacity: 1; transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .dot-ring .over, .dot-ring .over2, .dot-ring .core, .ring-throw i, .ring-sparkle { animation: none; } .ring-throw, .ring-sparkle { display: none; } }
 [data-color="gray"] .gem-ring .dot-ring { --ring: var(--text); }
-.gem-ring-lv { position: absolute; left: 50%; bottom: -7px; transform: translateX(-50%); padding: 0 6px; height: 16px; line-height: 14px; border-radius: 999px; background: var(--bg); border: 1px solid transparent; background: var(--bg-active); color: var(--muted); font-family: var(--round); font-size: 11px; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.gem-ring-lv { position: absolute; left: 50%; bottom: -7px; transform: translateX(-50%); padding: 0 6px; height: 16px; line-height: 14px; background: var(--bg); border: 1px solid transparent; background: var(--bg-active); color: var(--muted); font-family: var(--round); font-size: 11px; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .strength-side { display: flex; flex-direction: column; gap: 4px; }
 .strength-line { display: none; }
 .near-goal { display: inline-flex; align-items: center; height: 18px; gap: 12px; color: var(--muted); font-family: var(--mono); font-size: 14px; font-weight: 400; font-variant-numeric: tabular-nums; }
@@ -1919,18 +1867,18 @@ button.try-stone:hover .stone { opacity: 1; }
 /* The mole's line under a use (D324): him, small, and one or two sentences. */
 .try-mole { display: flex; align-items: flex-start; gap: 8px; margin: 0 0 8px; padding: 0 8px 0 22px; font-size: 13px; line-height: 1.45; color: var(--muted); }
 .try-mole svg { flex: none; margin-top: -3px; }
-.try-card { margin-left: 0; padding-left: 8px; border-left: 0; border-radius: 8px; }
+.try-card { margin-left: 0; border-left: 0; border-radius: 8px; }
 button.try-card { width: 100%; border: 0; background: none; text-align: left; font: inherit; color: inherit; cursor: pointer; }
 button.try-card:hover { background: var(--bg-hover); }
 .try-card:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus); }
 .plan { display: grid; gap: 8px; }
 .plan-line { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: center; }
 .plan-line > span { font: 12px var(--label); color: var(--faint); }
-.try-round { display: grid; gap: 2px; margin: 0 0 8px 8px; padding: 4px 8px 4px 14px; border-left: 2px solid var(--apply-solid); font-size: 14px; line-height: 1.45; color: var(--text-read); }
+.try-round { display: grid; gap: 2px; margin: 0 0 8px 8px; font-size: 14px; line-height: 1.45; color: var(--text-read); }
 .try-round small, .try-passage small { font: 11px var(--label); color: var(--faint); }
 .try-go { margin-top: 20px; }
 .try-page > .try-cols .try-did { margin: 16px 0 0; }
-.try-passage { display: grid; gap: 4px; width: 100%; margin-left: 8px; padding: 8px 12px 8px 14px; border-left: 2px solid var(--apply-solid); border-radius: 0 8px 8px 0; text-align: left; line-height: 1.45; color: var(--text-read); }
+.try-passage { display: grid; gap: 4px; width: 100%; text-align: left; line-height: 1.45; color: var(--text-read); }
 .try-passage:hover { background: var(--bg-hover); color: var(--text); }
 @media (max-width: 760px) {
   .forge { padding: 16px 20px var(--mole-room); }
@@ -1987,7 +1935,7 @@ button.try-card:hover { background: var(--bg-hover); }
 .question-src { padding: 0; font-size: 12px; color: var(--faint); }
 .question-src:hover { color: var(--text); text-decoration: underline; }
 .skill-col.side .qa-box { margin: 4px 8px 8px 34px; }
-.found { list-style: none; margin: 8px 0 0; padding: 0 0 0 12px; border-left: 2px solid var(--research-solid); display: grid; gap: 8px; }
+.found { list-style: none; margin: 8px 0 0; padding: 0 0 0 12px; display: grid; }
 .found li { display: flex; gap: 12px; align-items: flex-start; }
 .found li > div { flex: 1; min-width: 0; }
 .found .title { color: var(--text); }
@@ -2120,7 +2068,7 @@ button.try-card:hover { background: var(--bg-hover); }
 .quiz-verdict.part .quiz-badge { background: var(--c-orange); color: #2a1a0b; }
 .quiz-sure-miss { margin: 10px 0 0; color: color-mix(in srgb, var(--c-orange) 75%, white); font-size: 13px; }
 .quiz-mini { margin-top: 16px; color: var(--faint); font-size: 12px; }
-.quiz-yours { margin: 6px 0 0; padding-left: 10px; border-left: 2px solid var(--bg-active); color: var(--muted); white-space: pre-wrap; user-select: text; -webkit-user-select: text; max-height: 9em; overflow-y: auto; }
+.quiz-yours { margin: 6px 0 0; white-space: pre-wrap; user-select: text; -webkit-user-select: text; max-height: 9em; overflow-y: auto; }
 .quiz-evidence { background: none; color: var(--text); text-decoration: underline 2px var(--c-green); text-underline-offset: 3px; }
 .quiz-points { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
 .quiz-points li { display: flex; align-items: flex-start; gap: 4px; border-radius: 8px; }
@@ -2142,7 +2090,6 @@ button.try-card:hover { background: var(--bg-hover); }
 .quiz-stepper button:hover, .quiz-stepper button:focus-visible { background: var(--bg-active); }
 .quiz-stepper .quiz-key { color: var(--muted); background: none; }
 .quiz-stepper .quiz-key.on { color: var(--card-solid); }
-.quiz-note { margin: 0 0 8px; text-align: center; color: var(--faint); font-size: 12px; }
 .quiz-done { display: flex; flex-direction: column; align-items: center; text-align: center; margin-top: 18px; }
 .quiz-done-badge { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; background: var(--c-green); color: #0f2a19; }
 .quiz-done h2 { margin: 22px 0 0; font-size: 20px; }
@@ -2163,7 +2110,6 @@ button.try-card:hover { background: var(--bg-hover); }
 .confirm { margin-top: 18px; padding: 12px 14px; border-radius: 8px; background: var(--bg-card); display: flex; gap: 16px; align-items: center; box-shadow: var(--lift); }
 .confirm .right { margin-left: auto; display: flex; gap: 14px; color: var(--faint); font-size: 12px; }
 .feedback { font-size: 15px; line-height: 1.65; color: var(--text-read); user-select: text; -webkit-user-select: text; cursor: text; }
-.feedback .qfb { color: var(--muted); font-size: 14px; margin: 6px 0 0; }
 .feedback .sections { color: var(--muted); font-size: 14px; }
 .feedback ul { padding-left: 20px; }
 .loading { color: var(--muted); font-size: 14px; }
@@ -2293,7 +2239,7 @@ button.try-card:hover { background: var(--bg-hover); }
 .home-cols.dragging .col-divider::after { background: var(--accent); }
 .home-skill-col > div:first-child .home-h { margin-top: 0; }
 @media (max-width: 1000px) { .home-cols { display: block; } .home-cols .col-divider { display: none; } .home-skill-col { margin-top: 28px; } }
-.home-today { padding: 20px 22px; border-radius: 12px; background: var(--bg-card); --skill: var(--c-green); box-shadow: var(--lift); }
+.home-today { border-radius: 12px; background: var(--bg-card); --skill: var(--c-green); box-shadow: var(--lift); }
 .home-goal { display: flex; align-items: center; gap: 20px; }
 .home-goal-text { flex: 1; min-width: 0; }
 /* A narrow window (F383): the goal's words keep 210px and Start review drops under them, instead of the plan line being cut to "Plan when you r…". */
@@ -2312,15 +2258,10 @@ button.home-plan:hover { color: var(--text); }
 .home-goal p { margin: 2px 0 10px; color: var(--muted); }
 .home-gear { align-self: center; width: 28px; height: 28px; border-radius: 6px; display: grid; place-items: center; color: var(--faint); }
 .home-gear:hover, .home-gear:focus-visible, .home-gear[aria-expanded="true"] { background: var(--bg-hover); color: var(--text); outline: none; }
-.home-week { display: flex; gap: 10px; }
+.home-week { display: flex; }
 .home-day { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 18px; color: var(--faint); font-size: 11px; font-weight: 600; }
-.home-day i { width: 12px; height: 12px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--bg-active); }
-.home-day.met i { background: var(--c-green); box-shadow: none; }
-/* Reviewed, under the goal: half the dot, so showing up shows (D362). */
-.home-day.short i { background: linear-gradient(90deg, var(--c-green) 50%, transparent 50%); box-shadow: inset 0 0 0 1.5px var(--c-green); }
-.home-day.off i { box-shadow: inset 0 0 0 1.5px var(--border); background: repeating-linear-gradient(135deg, transparent 0 2px, var(--border) 2px 3px); }
 .home-day.today { color: var(--text); }
-.home-day.today i { outline: 1.5px solid var(--muted); outline-offset: 2px; }
+.home-day.today i { outline-offset: 2px; }
 .home-day.later i { opacity: 0.5; }
 /* What to review (D80): a short checklist, Duolingo's raised green box with a dark check. */
 .review-pick { --skill: var(--c-green); width: min(420px, 90vw); padding: 18px 10px 14px; outline: none; }
@@ -2345,7 +2286,7 @@ button.home-plan:hover { color: var(--text); }
   flex: none; display: grid; place-items: center; width: 24px; height: 22px; border-radius: 8px; margin-bottom: 2px;
   border: 2px solid color-mix(in srgb, var(--muted) 30%, var(--bg-raised)); box-shadow: 0 2px 0 color-mix(in srgb, var(--muted) 30%, var(--bg-raised));
 }
-.pick-row[aria-checked="true"] .pick-box { border-color: transparent; background: var(--skill); color: #0f2a19; box-shadow: 0 2px 0 color-mix(in srgb, var(--skill) 55%, #000); }
+.pick-row[aria-checked="true"] .pick-box { border-color: transparent; }
 .pick-row:active .pick-box { transform: translateY(1px); box-shadow: 0 1px 0 color-mix(in srgb, var(--skill) 55%, #000); }
 .review-pick-foot { display: flex; justify-content: flex-end; padding: 14px 12px 0; }
 .review-pick .pill-btn.home-go { height: 40px; padding: 0 22px; font-size: 14px; font-weight: 700; color: #0f2a19; }
@@ -2358,17 +2299,14 @@ button.home-plan:hover { color: var(--text); }
 .home-short:active { transform: translateY(1px); }
 .home-short:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .home-h { margin: 26px 0 10px; color: var(--faint); font-size: 12px; font-weight: 500; }
-.home-skills { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; }
-.home-skill { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border-radius: 12px; background: var(--bg-card); text-align: left; color: var(--text); min-width: 0; box-shadow: var(--lift); }
+.home-skill { display: flex; gap: 10px; background: var(--bg-card); text-align: left; color: var(--text); min-width: 0; box-shadow: var(--lift); }
 .home-skill:hover { background: var(--bg-hover); }
-/* The name is the tile's control; its focus ring is drawn on the whole tile, as before. */
-.home-skill:has(.home-open:focus-visible) { box-shadow: 0 0 0 2px var(--focus); }
+/* The name is the tile's control; its focus ring is drawn on the whole tile (retro.css). */
 .home-open { text-align: left; }
 .home-open:focus-visible { outline: none; }
 .home-skill-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .home-skill .mark { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; }
 .home-skill .mark.tile .skill-icon { font-size: 14px; } /* a few px of tile around the emoji */
-.home-skill .mark.tile { background: color-mix(in srgb, var(--skill) 17%, transparent); }
 .home-skill-name { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .home-level { display: flex; align-items: center; gap: 8px; }
 /* The ring, the cut count and the gems near cut each keep a column, so they line up down Home whether a
@@ -2380,10 +2318,10 @@ button.home-plan:hover { color: var(--text); }
 /* A source added and not opened yet, in the meter's place: the section head's quiet label, no colour (it is no intent). */
 .home-new { flex: none; width: 64px; text-align: right; font-size: 12px; color: var(--faint); }
 .home-skill-foot { color: var(--faint); font-size: 12px; }
-.home-cont { margin-top: 12px; padding: 6px; border-radius: 12px; background: var(--bg-card); box-shadow: var(--lift); }
+.home-cont { border-radius: 12px; background: var(--bg-card); box-shadow: var(--lift); }
 .home-cont .home-h { margin: 8px 12px 4px; color: var(--text); font-size: 14px; font-weight: 600; }
 .home-reading { display: flex; flex-direction: column; }
-.home-read { display: flex; align-items: center; gap: 12px; height: var(--row); padding: 0 12px; border-radius: var(--radius); text-align: left; color: var(--text); min-width: 0; }
+.home-read { display: flex; align-items: center; gap: 12px; height: var(--row); border-radius: var(--radius); text-align: left; color: var(--text); min-width: 0; }
 .home-read:hover { background: var(--bg-hover); }
 .home-read.sel { background: var(--bg-active); }
 /* A row's or tile's ⋯ shows on hover (Linear). A row keeps its room at the right, where New sits on a source not
@@ -2625,7 +2563,7 @@ button.home-plan:hover { color: var(--text); }
    so there the page and the bar start to the radio's right. */
 @media (max-width: 840px) { :where(:root:not(.phone)) :is(.review-body, .review-bar):not(.quick *) { padding-left: 76px; } }
 .review-rate button {
-  height: 44px; border-radius: 12px; font: 700 14px var(--round); color: var(--text); background: var(--bg-raised);
+  height: 44px; border-radius: 12px; font: 700 14px var(--round); background: var(--bg-raised);
    box-shadow: 0 3px 0 var(--border); transition: background-color var(--t-2);
 }
 .review-rate button:hover:not(:disabled) { background: var(--bg-hover); }
@@ -2707,14 +2645,11 @@ button.home-plan:hover { color: var(--text); }
 .end-skills[data-rolls] .end-skills-track { transition: transform var(--t-moment) var(--ease-in-out); }
 .end-skills[data-rolls] .end-skills-track[data-jump] { transition: none; }
 
-
 .end-skills[data-wait] { visibility: hidden; }
 /* A medal: the skill's icon in the ring of its level. Its place is held until it comes out. */
 .end-medal { display: flex; align-items: center; gap: 14px; flex: none; height: 52px; margin-bottom: 8px; padding-bottom: 6px; box-sizing: border-box; min-width: 0; color: var(--skill, var(--text)); animation: end-medal-in var(--t-3) var(--ease-out) both; }
 
-
 /* The one that went up a level stands a size larger, for as long as the screen is up. */
-
 
 .end-medal[data-wait] { visibility: hidden; animation: none; }
 @keyframes end-medal-in { from { opacity: 0.4; } }
@@ -2981,25 +2916,6 @@ button.home-plan:hover { color: var(--text); }
   100% { transform: scale(1); }
 }
 @keyframes collected-plus { 0% { opacity: 0; translate: 0 4px; } 25% { opacity: 1; } 100% { opacity: 0; translate: 0 -18px; } }
-.collected-list { width: 400px; padding: 6px; }
-.collected-search { display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 8px; margin-bottom: 6px; border-radius: 8px; background: var(--bg); border: 1px solid transparent; }
-.collected-search:focus-within { border-color: var(--focus); /* edge: focus */ }
-.collected-search [cmdk-input] { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: none; outline: none; color: var(--text); font-size: 13px; }
-.collected-search [cmdk-input]::placeholder { color: var(--faint); }
-.collected-token { display: flex; align-items: center; gap: 5px; flex: none; height: 22px; padding: 0 7px; border-radius: 6px; background: var(--tint); color: var(--text); font-size: 12px; font-weight: 500; }
-.collected-token svg { color: var(--hue); }
-.collected-tabs { display: flex; gap: 2px; padding: 0 2px 8px; margin-bottom: 4px; border-bottom: 1px solid var(--border); /* edge: shelf */ }
-.collected-list [cmdk-empty] { padding: 18px 8px; text-align: center; color: var(--faint); }
-.collected-tab { display: flex; align-items: center; gap: 6px; height: 26px; padding: 0 9px; border-radius: 6px; color: var(--muted); font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; }
-.collected-tab:hover { background: var(--bg-hover); color: var(--text); }
-.collected-tab[aria-selected="true"] { background: var(--bg-active); color: var(--text); }
-.collected-list [cmdk-list] { max-height: min(380px, 55vh); overflow-y: auto; outline: none; }
-.collected-list [cmdk-item] { height: auto; align-items: flex-start; gap: 9px; padding: 7px 8px; cursor: default; }
-.collected-list [cmdk-item] svg { margin-top: 2px; }
-.collected-list [cmdk-item] > div { min-width: 0; display: grid; gap: 2px; line-height: 1.4; }
-.collected-list .quote { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--text-read); }
-.collected-list .note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--faint); font-size: 12px; }
-.collected-list [cmdk-item][data-selected="true"] .note { color: var(--muted); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
@@ -3135,7 +3051,6 @@ button.home-plan:hover { color: var(--text); }
 .settings-page [role="tabpanel"]:focus-visible { outline: none; }
 .settings-title { display: flex; align-items: center; margin-bottom: 20px; }
 .settings-title h1 { margin: 0; font-size: 24px; font-weight: 650; }
-.settings-group { margin-bottom: 28px; }
 /* The reader's text above its settings: each choice shows here as it is made. It takes the reading page's colours. */
 .settings-sample { margin-bottom: 20px; padding: 20px 14px; border-radius: 10px; background: var(--bg); background: var(--bg-card); overflow: hidden; }
 .settings-sample .doc { margin: 0 auto; cursor: default; }
@@ -3150,9 +3065,7 @@ button.home-plan:hover { color: var(--text); }
   .settings-tab svg { display: none; }
   .settings-page { padding: 24px 16px 48px; }
 }
-.settings-group h2 { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--text); }
-.settings-card { background: var(--bg-card); border-radius: 12px; box-shadow: var(--lift); }
-.settings-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; min-height: 52px; padding: 12px 16px; }
+.settings-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; min-height: 52px; }
 .settings-row:has(.settings-row-text p) { min-height: 64px; }
 .settings-row + .settings-row { border-top: 1px solid var(--border); /* edge: divider */ }
 /* A control too wide to sit beside 160px of its label drops under it (F259: enlarged, or a small window). */
@@ -3184,7 +3097,7 @@ button.home-plan:hover { color: var(--text); }
 .apple-btn:active:not(:disabled) { background: #d4d4d6; }
 .apple-btn:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--focus); }
 .apple-btn:disabled { opacity: 0.5; }
-.cloud-error { margin: 0; padding: 0 16px 12px; font-size: 12px; line-height: 1.4; }
+.cloud-error { margin: 0; font-size: 12px; line-height: 1.4; }
 .sync-code { font-family: var(--mono); font-size: 12px; user-select: text; -webkit-user-select: text; letter-spacing: 0.02em; }
 input.sync-code { min-width: 0; flex: 1; }
 .cloud-wait { color: var(--muted); }
@@ -3326,7 +3239,6 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 .phone-lined > small { font-size: 14px; line-height: 1.35; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .phone-row-skills { display: flex; flex: none; align-items: center; gap: 6px; }
 .phone-thumb.none svg { width: 16px; height: 16px; }
-.phone-chip { background: var(--bg-raised); border: 1px solid transparent; border-radius: 999px; color: var(--text); padding: 6px 12px; font: 14px var(--font); }
 .phone-empty, .phone-error { color: var(--muted); padding: 16px; }
 .phone-error { color: var(--error); }
 /* Shown only once the wait is felt (a slide's time): a library that opens at once never flashes it. */
@@ -3355,12 +3267,12 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 .phone .home-cols { display: block; }
 .phone .home-cols .col-divider { display: none; }
 .phone .home-h, .phone .home-cont .home-h { margin: 36px 0 0; }
-.phone .home-read { margin: 0; padding: 0; height: 56px; }
+.phone .home-read { margin: 0; }
 /* A title gets the row's whole width beside the picture on two lines (Tyler's pick C, 2026-11-13). The picture is as
    big as a two-line row allows, and how far he is sits on its bottom edge: the line over a slim dark shade
    (D326, after D262's dots), so it reads on a white page and a dark picture alike and takes no
    room of its own. A source not opened yet says New in the same corner. */
-.phone .home-read { display: grid; grid-template-columns: 112px minmax(0, 1fr); column-gap: 12px; align-items: center; height: auto; min-height: 56px; padding: 7px 0; }
+.phone .home-read { display: grid; grid-template-columns: 112px minmax(0, 1fr); column-gap: 12px; align-items: center; height: auto; padding: 7px 0; }
 .phone .home-read .thumb { width: 112px; height: 63px; }
 /* Beside the picture, the Mac's two parts (D341): the title, and under it one quiet line of how long is left, where
    it is from and who made it. What doesn't fit the line drops whole, from the end. Its skills stay off the phone's

@@ -1,4 +1,3 @@
-import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -203,7 +202,6 @@ export default defineConfig({
   plugins: [
     pdfWasm,
     react(),
-    tailwindcss(),
     pixelSkillIcons,
     pdfDecoderFallbacks,
     ambienceSounds,

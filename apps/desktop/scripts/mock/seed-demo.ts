@@ -45,8 +45,8 @@ const LOOKS: Record<string, { icon: string; color: string; collection: string }>
   ["focus-attention", { icon: "mc:target", color: "red", collection: "Life" }],
 ]);
 for (const [id, look] of Object.entries(LOOKS)) await setSkillLook(lib, id, look);
-// The skills' colours as the app draws them (styles.css `--c-*`), for the sources' pictures.
-const COLOURS: Record<string, string> = { purple: "#b98af5", pink: "#f38bb8", blue: "#6aa8f7", yellow: "#e8c24a", orange: "#ffa657", green: "#5fcf8a", red: "#ff7b72" };
+// The skills' colours as the app draws them (retro.css `--c-*`, D406), for the sources' pictures.
+const COLOURS: Record<string, string> = { purple: "#b58ffd", pink: "#f86ec0", blue: "#2fb3fd", yellow: "#eabd1b", orange: "#fd8a16", green: "#21e3ac", red: "#fd7a74" };
 
 /** One thing to remember from a source: a Fact (question, answer) or, with a rubric, an Explain. The answer is a
  *  sentence of the source's own text, so its exercise opens at the passage. `when`: where its memory stands
