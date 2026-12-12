@@ -85,11 +85,11 @@ export function useSwipeDown(ref: RefObject<HTMLElement | null>, onClose: () => 
       el.style.transition = "none";
       el.style.transform = `translateY(${dy}px)`;
     };
-    const end = (e: TouchEvent) => {
+    const end = (e: Event) => {
       const was = phase;
       phase = "idle";
       // System interruptions and extra fingers cancel the whole pull, including a change of height.
-      const released = e.type === "touchend" && !e.touches.length;
+      const released = e.type === "touchend" && !(e as TouchEvent).touches.length;
       const fast = Math.abs(dy) / Math.max(1, e.timeStamp - t0) > 0.5;
       if (was === "grow" && list) {
         const up = released && (-dy > 40 || (dy < 0 && fast));
@@ -115,11 +115,13 @@ export function useSwipeDown(ref: RefObject<HTMLElement | null>, onClose: () => 
       }
       if (go) letDown(el, () => close.current());
     };
+    document.addEventListener("visibilitychange", end);
     el.addEventListener("touchstart", start, { passive: true });
     el.addEventListener("touchmove", move, { passive: false });
     el.addEventListener("touchend", end);
     el.addEventListener("touchcancel", end);
     return () => {
+      document.removeEventListener("visibilitychange", end);
       el.removeEventListener("touchstart", start);
       el.removeEventListener("touchmove", move);
       el.removeEventListener("touchend", end);

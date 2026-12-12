@@ -780,6 +780,7 @@ export function App() {
   // are greyed out where they do nothing.
   const [sound, setSound] = useState(false);
   const [listening, setListening] = useState(false);
+  const [passages, setPassages] = useState<{ id: string; back: boolean; forward: boolean }>();
 
   /** A skill's page (D46): its stats, skill note, questions and sources. */
   const openSkill = useCallback((id: string | null) => {
@@ -1166,15 +1167,19 @@ export function App() {
    *  source, else the source's first skill, else All sources. */
   const openItem = openId ? (items ?? []).find((i) => i.id === openId) : undefined;
   openItemRef.current = openItem;
-  useMenu({ reader: !!openId, review: !!reviewing, sound: !!openId && sound, sidebar: !collapsed,
+  const courseId = openItem?.course?.id;
+  const lessons = useMemo(() => courseId ? lessonsOf(items ?? [], courseId) : undefined, [items, courseId]);
+  const lesson = lessons?.findIndex((i) => i.id === openId) ?? -1;
+  const inSource = passages?.id === openId ? passages : undefined;
+  useMenu({ reader: !!openId, review: !!reviewing && !reviewing.paused, sound: !!openId && sound, sidebar: !collapsed,
+    canBack: history.canBack || !!inSource?.back, canForward: history.canForward || !!inSource?.forward,
+    prevLesson: !finishing && lesson > 0, nextLesson: !finishing && lesson >= 0 && lesson + 1 < (lessons?.length ?? 0),
     panel: !!openId && sideShown, note: !!openId && sideShown && sideTab === "note",
     pinned: !!openItem?.pinned_at, listening: !!openId && listening });
   /** The skill whose page is the tutor's context (D191): none when it has no sources, which would leave it nothing to search. */
   const pageSkill = onSkillPage && (items ?? []).some((i) => i.skills.includes(skill!)) ? skill : null;
   pageSkillRef.current = pageSkill ? skills.find((s) => s.id === pageSkill) : undefined;
   const sideSkill = !openItem ? skill : skill && openItem.skills.includes(skill) ? skill : (openItem.skills.find((k) => skills.some((s) => s.id === k)) ?? null);
-  /** The course the open source is a lesson of (D79). */
-  const openCourse = openId ? (items ?? []).find((i) => i.id === openId)?.course?.id : undefined;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       // Review and its picker handle their own keys; ⌘K and ⌘/ still open over Review (controls-08).
@@ -2427,9 +2432,10 @@ export function App() {
             actionsRef={readerActions}
             practiceRef={readerPractice}
             onArchive={(item) => void (item.archived_at ? restoreSource(item) : archiveSource(item))}
-            lessons={openCourse ? lessonsOf(items ?? [], openCourse) : undefined}
+            lessons={lessons}
             onOpenLesson={(id) => openSource(id)}
             onSound={setSound}
+            onPassages={setPassages}
             onListening={setListening}
             onPin={(item) => void pinSource(item)}
             priority={openItem?.priority}

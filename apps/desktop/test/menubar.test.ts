@@ -4,7 +4,9 @@ import { Window } from "happy-dom";
 const w = new Window();
 for (const k of ["window", "document", "KeyboardEvent"] as const) (globalThis as Record<string, unknown>)[k] = (w as unknown as Record<string, unknown>)[k];
 const { BINDINGS, comboOf, is, rebind, resetKeys } = await import("../src/keys");
-const { keydownFor, menuSpec, runMenu } = await import("../src/menubar");
+// Install the composition and duplicate-key listeners on this test's own window,
+// even if another test already imported the menu module with a different window.
+const { keydownFor, menuSpec, runMenu }: typeof import("../src/menubar") = await import("../src/menubar?bindings-test" as string);
 const { History } = await import("../src/history");
 
 const keymap = Object.fromEntries(BINDINGS.map((b) => [b.id, b.combo])) as Parameters<typeof menuSpec>[0];
@@ -135,4 +137,35 @@ test("the Mac menu names the next action for the active reader (F757)", () => {
   const labels = (on: boolean) => menuSpec(keymap, { reader: true, review: false, sidebar: on, panel: on, note: on, pinned: on, listening: on }).flatMap((m) => m.items.map((i) => i.label));
   expect(labels(true)).toEqual(expect.arrayContaining(["Hide Sidebar", "Hide Side Panel", "Hide Note", "Unpin Source", "Stop Listening"]));
   expect(labels(false)).toEqual(expect.arrayContaining(["Show Sidebar", "Show Side Panel", "Show Note", "Pin Source", "Listen"]));
+});
+
+test("Go follows the toolbar history and course boundaries, including during Review", () => {
+  const go = (where: Parameters<typeof menuSpec>[1]) => menuSpec(keymap, where)
+    .find(m => m.title === "Go")!.items.filter((i: Row) => /ore:(nav|lesson)-/.test(i.id ?? "")).map((i: Row) => i.enabled);
+  const first = { reader: true, review: false, canBack: true, canForward: false, prevLesson: false, nextLesson: true };
+  expect(go(first)).toEqual([true, false, false, true]);
+  expect(go({ ...first, canBack: false, canForward: true, prevLesson: true, nextLesson: false })).toEqual([false, true, true, false]);
+  expect(go({ ...first, review: true })).toEqual([false, false, false, false]);
+});
+
+test("a Mac shortcut being composed cannot fire a menu action", () => {
+  const key = new w.KeyboardEvent("keydown", { code: "KeyK", key: "k", metaKey: true, isComposing: true });
+  expect(comboOf(key as unknown as KeyboardEvent)).toBeNull();
+});
+
+test("a native accelerator replay during composition leaves the text field alone", () => {
+  let presses = 0;
+  const on = () => presses++;
+  w.addEventListener("keydown", on);
+  try {
+    w.dispatchEvent(new w.Event("compositionstart"));
+    runMenu("sidebar", keymap, 3000);
+    expect(presses).toBe(0);
+    w.dispatchEvent(new w.Event("compositionend"));
+    runMenu("sidebar", keymap, 4000);
+    expect(presses).toBe(1);
+  } finally {
+    w.dispatchEvent(new w.Event("compositionend"));
+    w.removeEventListener("keydown", on);
+  }
 });

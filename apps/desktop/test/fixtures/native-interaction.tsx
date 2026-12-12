@@ -97,6 +97,50 @@ async function sections() {
   assert.ok(sheet.isConnected && list.style.maxHeight === expanded, "pulling a scrolled list leaves the sheet alone");
 }
 
+async function pullSearch() {
+  const { usePullToSearch } = await import("../../src/phone/pull-search");
+  let opens = 0;
+  function List() {
+    const main = useRef<HTMLDivElement>(null), cue = useRef<HTMLDivElement>(null);
+    usePullToSearch(main, cue, () => opens++);
+    return <div ref={main}><div ref={cue} /></div>;
+  }
+  await act(async () => root.render(<List />));
+  const main = host.querySelector("div")!;
+  for (const mode of ["move", "release", "background", "normal"]) {
+    touchAt(main, "touchstart", [50, 20]);
+    touchAt(main, "touchmove", [50, 130]);
+    if (mode === "move") touchAt(main, "touchmove", [50, 145], [40, 40]);
+    if (mode === "background") document.dispatchEvent(new w.Event("visibilitychange") as unknown as Event);
+    if (mode === "release") touchAt(main, "touchend", [40, 40]);
+    else touchAt(main, "touchend");
+    assert.equal(opens, mode === "normal" ? 1 : 0, mode);
+    assert.equal(main.querySelector("div")!.style.getPropertyValue("--pull"), "0");
+  }
+}
+
+async function deferredSwipe() {
+  const { Lite } = await import("../../src/Lite");
+  const { WithMenu } = await import("../../src/Menu");
+  const { useRowSwipe } = await import("../../src/phone/row-swipe");
+  const actions: string[] = [];
+  function Row() {
+    const ref = useRef<HTMLButtonElement>(null);
+    useRowSwipe(ref, { on: () => true, act: side => actions.push(side) });
+    return <WithMenu actions={() => []}><li><button ref={ref}>Reading</button></li></WithMenu>;
+  }
+  for (const lite of [true, false]) {
+    await act(async () => root.render(<Lite.Provider value={lite}><ul><Row /></ul></Lite.Provider>));
+    assert.equal(host.querySelector("li")!.hasAttribute("data-menu-row"), !lite);
+  }
+  const button = host.querySelector("button")!;
+  Object.defineProperty(button, "offsetWidth", { value: 360 });
+  touchAt(button, "touchstart", [300, 60]);
+  touchAt(button, "touchmove", [60, 60]);
+  touchAt(button, "touchend");
+  assert.deepEqual(actions, ["left"]);
+}
+
 async function rowSwipe() {
   const { useRowSwipe } = await import("../../src/phone/row-swipe");
   const picked: string[] = [], ticks: string[] = [];
@@ -173,7 +217,9 @@ async function tab() {
 }
 
 try {
-  if (process.argv[2] === "tab") await tab();
+  if (process.argv[2] === "pull") await pullSearch();
+  else if (process.argv[2] === "deferred") await deferredSwipe();
+  else if (process.argv[2] === "tab") await tab();
   else if (process.argv[2] === "sections") await sections();
   else if (process.argv[2] === "row" || process.argv[2] === "overlap") await rowSwipe();
   else await actionSheet();

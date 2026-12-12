@@ -59,3 +59,92 @@ test("a write waits a moment, and goes at once as the app quits or the page goes
   w.dispatchEvent(new w.Event("beforeunload"));
   expect(JSON.parse(localStorage.getItem("t.quit")!)[0][1].v).toBe("typed just now");
 });
+
+test("a damaged draft row cannot erase neighboring drafts", () => {
+  const entry = { v: "still here", at: Date.now() };
+  localStorage.setItem("t.damage", JSON.stringify([["a", entry], null, ["b", entry]]));
+  const k = kept<string>("t.damage");
+  expect([k.get("a"), k.get("b")]).toEqual(["still here", "still here"]);
+});
+
+test("a failed storage write stays pending across a second window's update until the next flush", async () => {
+  const k = kept<string>("t.retry");
+  const other = kept<string>("t.retry");
+  k.set("a", "offline draft");
+  const ok = g.localStorage;
+  try {
+    g.localStorage = { getItem: () => null, setItem: () => { throw Error("quota"); } };
+    await flushKept();
+  } finally {
+    g.localStorage = ok;
+  }
+  other.set("b", "another draft");
+  await flushKept();
+  const fresh = kept<string>("t.retry");
+  expect([fresh.get("a"), fresh.get("b")]).toEqual(["offline draft", "another draft"]);
+});
+
+test("one failed exit callback cannot prevent other saves or hang Quit", async () => {
+  const { beforeFlushKept } = await import("../src/util?kept-test" as string);
+  const k = kept<string>("t.flush");
+  const stop = beforeFlushKept(() => { throw Error("torn down"); });
+  try {
+    k.set("a", "last thought");
+    const results = await flushKept();
+    expect(results.some(r => r.status === "rejected")).toBe(true);
+    expect(kept<string>("t.flush").get("a")).toBe("last thought");
+  } finally { stop(); }
+});
+
+test("an unreadable store cannot be mistaken for an empty one, and invalid JSON does not block new drafts", async () => {
+  const k = kept<string>("t.transient");
+  k.set("a", "first");
+  await flushKept();
+  k.set("b", "second");
+  const ok = g.localStorage;
+  try {
+    g.localStorage = { getItem: () => { throw Error("unavailable"); }, setItem: (key: string, value: string) => w.localStorage.setItem(key, value) };
+    await flushKept();
+  } finally { g.localStorage = ok; }
+  localStorage.setItem("t.broken", "invalid");
+  kept<string>("t.broken").set("c", "new");
+  await flushKept();
+  const restored = kept<string>("t.transient");
+  expect([restored.get("a"), restored.get("b"), kept<string>("t.broken").get("c")]).toEqual(["first", "second", "new"]);
+});
+
+test("a single failure on final flush is retried before quit acknowledgement", async () => {
+  const store = kept<string>("t.final");
+  const ok = g.localStorage;
+  let writes = 0;
+  try {
+    g.localStorage = {
+      getItem: (k: string) => w.localStorage.getItem(k),
+      setItem: (k: string, v: string) => {
+        if (!writes++) throw Error("temporary");
+        w.localStorage.setItem(k, v);
+      },
+    };
+    store.set("id", "last words");
+    await flushKept();
+  } finally { g.localStorage = ok; }
+  expect(kept<string>("t.final").get("id")).toBe("last words");
+  expect(writes).toBe(2);
+});
+
+test.each(["change", "delete"])("an older pending %s cannot overwrite a newer answer from Quick Quiz", async (action) => {
+  const key = "t.windows." + action;
+  const store = kept<string>(key);
+  store.set("id", "original");
+  await flushKept();
+  if (action === "change") store.set("id", "earlier answer");
+  else store.delete("id");
+  const ok = g.localStorage;
+  try {
+    g.localStorage = { getItem: (k: string) => w.localStorage.getItem(k), setItem: () => { throw Error("full"); } };
+    await flushKept();
+  } finally { g.localStorage = ok; }
+  localStorage.setItem(key, JSON.stringify([["id", { v: "new answer", at: Date.now() + 1 }]]));
+  await flushKept();
+  expect(kept<string>(key).get("id")).toBe("new answer");
+});

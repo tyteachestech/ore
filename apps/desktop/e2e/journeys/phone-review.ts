@@ -921,6 +921,9 @@ journey("phone: the app reopens in the Forge or on the try he was on, not back o
   await tap(page, page.locator(".phone-skill .try-rehearse"));
   const attempt = page.locator(".phone-skill .rehearsal");
   await attempt.locator("textarea").fill("Sketch a diagram");
+  await attempt.locator("textarea").press("End");
+  await attempt.locator("textarea").press("Enter");
+  if (await attempt.locator("textarea").inputValue() !== "Sketch a diagram\n") throw new Error("Return advanced a multiline phone answer");
   await tap(page, attempt.getByRole("button", { name: "Next" }));
   await page.evaluate(() => document.documentElement.style.setProperty("--type", String(28 / 17)));
   await attempt.locator("textarea").fill("Spot what I left out");
