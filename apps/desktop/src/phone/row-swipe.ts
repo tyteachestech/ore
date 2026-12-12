@@ -1,5 +1,6 @@
 // A list row's swipes on the iPhone, once for every list (sources, the Feed's posts): Mail's rows.
 import { useEffect, useRef, useState, type RefObject } from "react";
+import { useLite } from "../Lite";
 import { holdMenu } from "../Menu";
 import { trackDrag, type Drag } from "./drag";
 import { tick } from "./haptics";
@@ -7,7 +8,9 @@ import { tick } from "./haptics";
 export function useHorizontalDrag(ref: RefObject<HTMLElement | null>, drag: Drag) {
   const now = useRef(drag);
   now.current = drag;
-  useEffect(() => (ref.current ? trackDrag(ref.current, () => now.current) : undefined), [ref]);
+  // WithMenu replaces the button when the row becomes interactive. Bind to the new node.
+  const lite = useLite();
+  useEffect(() => (!lite && ref.current ? trackDrag(ref.current, () => now.current) : undefined), [ref, lite]);
 }
 
 /** A row with Mail's swipes: it follows the finger, and past 40% of the row (or with a flick) letting go runs

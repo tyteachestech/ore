@@ -6,6 +6,7 @@ import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import * as HoverCard from "@radix-ui/react-hover-card";
 import { Children, createContext, Fragment, isValidElement, lazy, memo, Suspense, useContext, type CSSProperties, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type TouchEvent, type ReactNode, type RefObject } from "react";
 import { createPortal, flushSync } from "react-dom";
+import { prose } from "./prose";
 import ReactMarkdown, { type Components } from "react-markdown";
 import { rehypeMath, remarkPlugins } from "./math-md";
 import { withImages } from "./md-images";
@@ -574,6 +575,8 @@ const Chunk = memo(function Chunk({ md, video, dir, cells }: { md: string; video
     const runs = noteRuns(md);
     return runs.length ? ([[rehypeNotes, runs], ...rehypePlugins] as typeof rehypePlugins) : rehypePlugins; // first: see rehypeNotes
   }, [md]);
+  const plain = !video && !cells && md.length >= 2000 ? prose(md) : null;
+  if (plain) return <>{plain}</>;
   return (
     <ReactMarkdown remarkPlugins={remarkPlugins} rehypePlugins={rehype} components={parts} skipHtml>
       {footnotes(md)}
@@ -611,9 +614,10 @@ type VideoCard = { head: ReactNode; foot?: ReactNode; box: RefObject<HTMLDivElem
 const Body = memo(function Body({ markdown, video, dir, cells, pages, book, onReady, card, place, onPlaced, onDrawn }: { markdown: string; video: boolean; dir: string; cells?: boolean; pages?: boolean; book?: boolean; onReady: (el: HTMLElement) => void; card?: VideoCard; place?: string; onPlaced?: () => void; onDrawn?: (el: HTMLElement) => void }) {
   // A book's front matter (its title page, copyright, contents) folds under one row, shut, so it opens on its text;
   // the publisher's last pages (also by, about the author) fold the same way under the text.
-  const front = card ? -1 : frontEnd(markdown, !!book);
-  const back = card ? -1 : backStart(markdown, !!book);
-  const split = card ? markdown.indexOf(VIDEO_END) : front;
+  // Drawing another slice must not scan the entire book again for the two fold markers.
+  const videoCard = !!card;
+  const split = useMemo(() => videoCard ? markdown.indexOf(VIDEO_END) : frontEnd(markdown, !!book), [markdown, videoCard, book]);
+  const back = useMemo(() => videoCard ? -1 : backStart(markdown, !!book), [markdown, videoCard, book]);
   const top = useMemo(() => (split > 0 ? chunks(markdown.slice(0, split)) : []), [markdown, split]);
   const rest = useMemo(() => (pages ? pageChunks : chunks)(markdown.slice(Math.max(split, 0), back > 0 ? back : undefined)), [markdown, split, back, pages]);
   const tail = useMemo(() => (back > 0 ? chunks(markdown.slice(back)) : []), [markdown, back]);
@@ -686,7 +690,7 @@ const Body = memo(function Body({ markdown, video, dir, cells, pages, book, onRe
           {card.foot}
         </section>
       )}
-      {front > 0 && (
+      {!card && split > 0 && (
         <Folded name="Front matter">
           {top.map((md, i) => has(i) && <Chunk key={i} md={md} video={video} dir={dir} cells={cells} />)}
         </Folded>
@@ -2490,10 +2494,10 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const tmp = hl.standIn();
     ranges.current.set(tmp, range);
     vein(range, intent);
-    tick.saved();
     hl.create(args, { id: tmp, item: doc.id, ts: "", rev: 0, intent, exact: text, prefix: "", suffix: "", start: 0, end: 0, status: "open", ...(lookedUp && { looked_up: true }) }, {
       // The save is back: the passage's place moves to the saved id, before the list does.
       saved: (ann, was) => {
+        if (!was || was.start !== ann.start || was.end !== ann.end) tick.saved();
         keptFromFeed(ann);
         if (fresh.current === tmp) fresh.current = ann.id;
         const r = ranges.current.get(tmp);

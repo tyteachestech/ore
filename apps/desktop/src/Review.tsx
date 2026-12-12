@@ -662,13 +662,13 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
       if (guard !== rating) guardAt.current = Date.now();
       return void setGuard(rating);
     }
-    tick.rate();
     const after = momentFor(card.history, rating as 1 | 2 | 3 | 4, { sure: conf === 3, remix: !!card.variant });
     const color = entry ? skillOf(entry.skills[0] ?? "").color : undefined;
     void s.rate({
       card, rating, conf, answer, grade: grade ?? read, inHead, cued, retried: tried && answer.trim() !== firstTry.current.trim(),
       noteSeen: !moment,
       saved: () => {
+        tick.rate();
         // An everyday rating leaves a moment still showing to run its time.
         if (after) setMoment({ ...after, n: Date.now(), color });
         drafts.delete(card.id);

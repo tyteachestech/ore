@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { Hint } from "./Hint";
 import { Grow } from "./Grow";
 import { keepKeysIn } from "./keys";
-import type { Skill, Try } from "./ore";
+import { PHONE, type Skill, type Try } from "./ore";
 import { passageText } from "./text";
 import { kept, useFocusWhileMounted } from "./util";
 
@@ -92,7 +92,7 @@ export function Rehearsal({ t, skill, onPlan, onClose }: {
         if (!busy) onClose();
       } else if (e.target instanceof HTMLTextAreaElement) {
         keepKeysIn(e);
-        if (!final && e.key === "Enter" && !e.shiftKey) {
+        if (!final && !PHONE && e.key === "Enter" && !e.shiftKey) {
           e.preventDefault();
           void advance();
         }
@@ -123,8 +123,10 @@ export function Rehearsal({ t, skill, onPlan, onClose }: {
             <dl>{fields.filter((key) => current[key] !== original[key]).map((key) => (
               <div key={key}><dt>{lines[key].label}</dt><dd>{current[key] || "Cleared"}</dd></div>
             ))}</dl>
-            <button className="settings-btn" onClick={comparePlan}>Keep my edits</button>
-            <button className="settings-btn" onClick={() => update({ original: current, edit: current })}>Use latest plan</button>
+            <div className="rehearsal-choices">
+              <button className="settings-btn" onClick={comparePlan}>Keep my edits</button>
+              <button className="settings-btn" onClick={() => update({ original: current, edit: current })}>Use latest plan</button>
+            </div>
           </div>}
           {failed && <p role="alert">Couldn’t save the plan. Your draft is here. Try again.</p>}
         </>
@@ -140,7 +142,7 @@ export function Rehearsal({ t, skill, onPlan, onClose }: {
       )}
       <div className="rehearsal-actions">
         {step > 0 && <button className="settings-btn" disabled={busy} onClick={() => update({ step: step - 1 })}>Previous</button>}
-        <Hint text={final ? "Finish rehearsal and return to the plan" : <>Next step <kbd>↵</kbd></>}>
+        <Hint text={final ? "Finish rehearsal and return to the plan" : PHONE ? "Next step" : <>Next step <kbd>↵</kbd></>}>
           <button className="pill-btn small" disabled={busy || !ready} onClick={() => void advance()}>
             {busy ? "Saving…" : !final ? "Next" : changed.length ? "Save plan" : "Keep plan"}
           </button>

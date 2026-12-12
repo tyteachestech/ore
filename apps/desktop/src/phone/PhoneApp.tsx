@@ -6,14 +6,15 @@ import { settleOpenNotes } from "../open-notes";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { Archive, ArrowClockwise, BookOpen, CaretLeft, CaretRight, Check, FileText, GearSix, GraduationCap, House, MagnifyingGlass, Plus, Rss, SidebarSimple, XSmall } from "../icons";
 import { flushSync } from "react-dom";
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { Boundary } from "../Boundary";
 import { FillingLine, useFilling } from "../Filling";
 import { AddLink, WaitingLinks, macOnly, type AddedText, type Followed, type Waiting } from "./AddLink";
 import { PhoneFeed } from "./Feed";
 import { closeFeedPost, feedProof, type FeedPost } from "../feed-actions";
 import { useHorizontalDrag, useRowSwipe } from "./row-swipe";
-import { tick } from "./haptics";
+import { OnScreen } from "../Lite";
+import { usePullToSearch } from "./pull-search";
 import { Home, rowLine } from "../Home";
 import { HeadTabs, type HeadTab as HeadTabT } from "../HeadTabs";
 import type { Sub } from "../Forge";
@@ -186,48 +187,6 @@ function useDrawerSwipe(shellRef: RefObject<HTMLDivElement | null>, panelRef: Re
   });
 }
 
-/** Pull down at the top of a list to search (Obsidian). The icon under the bar shows it is coming; let go past the mark to open. */
-function usePullToSearch(mainRef: RefObject<HTMLElement | null>, cueRef: RefObject<HTMLElement | null>, onPull: () => void) {
-  const pull = useRef(onPull);
-  pull.current = onPull;
-  useEffect(() => {
-    const main = mainRef.current;
-    if (!main) return;
-    const MARK = 72;
-    let x0 = 0, y0 = 0, dy = 0, live = false, past = false;
-    const cue = (v: number) => cueRef.current?.style.setProperty("--pull", String(v));
-    const start = (e: TouchEvent) => {
-      const t = e.touches[0];
-      live = e.touches.length === 1 && main.scrollTop <= 1; // A short list has one point to scroll, so iOS gives it its bounce.
-      [x0, y0, dy, past] = [t?.clientX ?? 0, t?.clientY ?? 0, 0, false];
-    };
-    const move = (e: TouchEvent) => {
-      if (!live) return;
-      const t = e.touches[0];
-      dy = (t?.clientY ?? y0) - y0;
-      // A swipe sideways (a row, the drawer) or a scroll up is not a pull.
-      if (dy < 0 || Math.abs((t?.clientX ?? x0) - x0) > Math.max(10, dy)) return void ((live = false), cue(0));
-      cue(Math.min(1, dy / MARK));
-      if (dy >= MARK !== past) (past = dy >= MARK) && tick.mark();
-    };
-    const end = (e: TouchEvent) => {
-      if (live && dy >= MARK && e.type === "touchend") pull.current();
-      live = false;
-      cue(0);
-    };
-    main.addEventListener("touchstart", start, { passive: true });
-    main.addEventListener("touchmove", move, { passive: true });
-    main.addEventListener("touchend", end);
-    main.addEventListener("touchcancel", end);
-    return () => {
-      main.removeEventListener("touchstart", start);
-      main.removeEventListener("touchmove", move);
-      main.removeEventListener("touchend", end);
-      main.removeEventListener("touchcancel", end);
-    };
-  }, [mainRef, cueRef]);
-}
-
 /** `loose`: the sources filed under no skill, the Mac sidebar's No skill row (D345). `feed`: the posts of what he follows (D387). */
 type TabId = "today" | "feed" | "sources" | "loose" | "archive";
 /** A list's name, as its title and as the Back that returns to it. */
@@ -261,7 +220,7 @@ type RowActions = {
 };
 
 /** A list row with Mail's swipes (row-swipe.ts): left archives, right moves it between To read and Done. */
-function SwipeRow({ item, row, onOpen }: { item: Item; row: RowActions; onOpen: (id: string) => void }) {
+function SwipeRow({ id, item, row, onOpen }: { id: string; item: Item; row: RowActions; onOpen: (id: string) => void }) {
   const ref = useRef<HTMLButtonElement>(null);
   const [renaming, setRenaming] = useState(false);
   const filling = useFilling(item.id);
@@ -282,7 +241,7 @@ function SwipeRow({ item, row, onOpen }: { item: Item; row: RowActions; onOpen: 
     // Rename… goes after Open, and edits the title in place (Finder, the Mac's rows); not on an archived row.
     // Select starts a pick with this row in it (Files, Photos), in a list only: Today's rows have no pick.
     <WithMenu actions={() => row.menu(item).flatMap((a) => (a.id === "rename" ? [{ ...a, run: () => setRenaming(true) }] : a.id === "open" ? [a, { id: "select", label: "Select", run: () => row.pick(item.id) }] : [a]))}>
-      <li>
+      <li id={id}>
         {side && <span className={`phone-swipe ${side}`}>{side === "left" ? (item.archived_at ? "Restore" : "Archive") : item.status === "done" ? "To read" : "Done"}</span>}
         {renaming && (
           <div className="phone-row-rename">
@@ -333,12 +292,12 @@ function linesOf(list: Item[], status: "toread" | "done", filters: Filter[] = []
 }
 
 /** A course as one row (Podcasts' show): its picture, its title and the lesson a tap goes on with; the tap opens its lessons. */
-function CourseRow({ line, onCourse, menu }: { line: Extract<Line, { kind: "course" }>; onCourse: (id: string) => void; menu: (line: Extract<Line, { kind: "course" }>) => MenuAction[] }) {
+function CourseRow({ id, line, onCourse, menu }: { id: string; line: Extract<Line, { kind: "course" }>; onCourse: (id: string) => void; menu: (line: Extract<Line, { kind: "course" }>) => MenuAction[] }) {
   const cover = courseThumb(line.lessons);
   const started = line.lessons.some((l) => l.status !== "inbox");
   return (
     <WithMenu actions={() => menu(line)} hold>
-      <li>
+      <li id={id}>
         <button className="phone-course" onClick={() => onCourse(line.id)}>
           {cover ? <Thumb item={cover} className="thumb phone-thumb" /> : <span className="thumb phone-thumb none" aria-hidden="true"><GraduationCap size={16} /></span>}
           <span className="phone-title phone-two">
@@ -354,9 +313,20 @@ function CourseRow({ line, onCourse, menu }: { line: Extract<Line, { kind: "cour
 
 /** The rows of one list: sources with their swipes, courses as one row each. */
 function Rows({ lines, row, onOpen }: { lines: Line[]; row: RowActions; onOpen: (id: string) => void }) {
+  // Keep every title, selection and button available to VoiceOver and scroll restoration.
+  // As on the Mac, only build the heavy context menus as their rows approach the screen.
+  const list = useId();
   return (
     <ul>
-      {lines.map((l) => (l.kind === "course" ? <CourseRow key={`course:${l.id}`} line={l} onCourse={row.course} menu={row.courseMenu} /> : <SwipeRow key={l.item.id} item={l.item} row={row} onOpen={onOpen} />))}
+      {lines.map((l, i) => {
+        const key = l.kind === "course" ? `course:${l.id}` : l.item.id;
+        const id = `${list}-${key}`;
+        return (
+          <OnScreen id={id} key={key} full={i < 24}>
+            {l.kind === "course" ? <CourseRow id={id} line={l} onCourse={row.course} menu={row.courseMenu} /> : <SwipeRow id={id} item={l.item} row={row} onOpen={onOpen} />}
+          </OnScreen>
+        );
+      })}
     </ul>
   );
 }
@@ -1338,28 +1308,28 @@ export function PhoneApp() {
           </main>
         </div>
         <button className="phone-scrim" aria-label="Close menu" tabIndex={drawer ? 0 : -1} onClick={() => setDrawer(false)} />
-        <nav className="phone-drawer" ref={panel} inert={!drawer}>
-          <button className={tab === "today" ? "on" : ""} onClick={() => go("today")}>
+        <nav aria-label="Library" className="phone-drawer" ref={panel} inert={!drawer}>
+          <button aria-current={tab === "today" ? "page" : undefined} onClick={() => go("today")}>
             <House size={16} weight={tab === "today" ? "fill" : "regular"} aria-hidden="true" />
             <span className="phone-title">Today</span>
           </button>
           {/* Under Today, as the Mac's sidebar has it under Home. */}
-          <button className={tab === "feed" ? "on" : ""} onClick={() => go("feed")}>
+          <button aria-current={tab === "feed" ? "page" : undefined} onClick={() => go("feed")}>
             <Rss size={16} weight={tab === "feed" ? "fill" : "regular"} aria-hidden="true" />
             <span className="phone-title">Feed</span>
           </button>
-          <button className={tab === "sources" ? "on" : ""} onClick={() => go("sources")}>
+          <button aria-current={tab === "sources" ? "page" : undefined} onClick={() => go("sources")}>
             <BookOpen size={16} weight={tab === "sources" ? "fill" : "regular"} aria-hidden="true" />
             <span className="phone-title">Sources</span>
           </button>
           {/* Only while some source has no skill, as on the Mac: one read with no skill behind it has a place to be found. */}
           {(loose?.length || tab === "loose") ? (
-            <button className={tab === "loose" ? "on" : ""} onClick={() => go("loose")}>
+            <button aria-current={tab === "loose" ? "page" : undefined} onClick={() => go("loose")}>
               <FileText size={16} weight={tab === "loose" ? "fill" : "regular"} aria-hidden="true" />
               <span className="phone-title">No skill</span>
             </button>
           ) : null}
-          <button className={tab === "archive" ? "on" : ""} onClick={() => go("archive")}>
+          <button aria-current={tab === "archive" ? "page" : undefined} onClick={() => go("archive")}>
             <Archive size={16} aria-hidden="true" />
             <span className="phone-title">Archive</span>
           </button>

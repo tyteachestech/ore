@@ -17,24 +17,29 @@ export const HOLD_MS = 500;
 export function trackDrag(el: EventTarget, drag: () => Drag): () => void {
   let x0 = 0, y0 = 0, t0 = 0, dx = 0, state: "idle" | "maybe" | "drag" = "idle";
   let timer: ReturnType<typeof setTimeout> | undefined;
+  const page = (el as Node).ownerDocument;
+  const interrupt = (e: Event) => finish(e, true);
   const stopHold = () => {
     clearTimeout(timer);
     timer = undefined;
   };
-  const finish = (e: TouchEvent, cancelled: boolean) => {
+  const finish = (e: Event, cancelled: boolean) => {
+    page?.removeEventListener("visibilitychange", interrupt);
     stopHold();
     const swiping = state === "drag";
     state = "idle";
     if (swiping) drag().end(dx, dx / Math.max(1, e.timeStamp - t0), cancelled);
   };
   const start = (e: TouchEvent) => {
-    if (e.touches.length !== 1) return finish(e, true);
-    stopHold();
+    if (state !== "idle" || e.touches.length !== 1) finish(e, true);
+    if (e.touches.length !== 1) return;
     const t = e.touches[0]!;
     if (!drag().accept(t)) return;
     [x0, y0, t0, dx, state] = [t.clientX, t.clientY, e.timeStamp, 0, "maybe"];
+    page?.addEventListener("visibilitychange", interrupt);
     if (drag().hold)
       timer = setTimeout(() => {
+        page?.removeEventListener("visibilitychange", interrupt);
         timer = undefined;
         state = "idle";
         drag().hold?.(x0, y0);
@@ -65,6 +70,7 @@ export function trackDrag(el: EventTarget, drag: () => Drag): () => void {
   const off = [on("touchstart", start, true), on("touchmove", move, false), on("touchend", end, true), on("touchcancel", end, true)];
   return () => {
     stopHold();
+    page?.removeEventListener("visibilitychange", interrupt);
     off.forEach((f) => f());
   };
 }

@@ -136,3 +136,17 @@ test("the Mac menu names the next action for the active reader (F757)", () => {
   expect(labels(true)).toEqual(expect.arrayContaining(["Hide Sidebar", "Hide Side Panel", "Hide Note", "Unpin Source", "Stop Listening"]));
   expect(labels(false)).toEqual(expect.arrayContaining(["Show Sidebar", "Show Side Panel", "Show Note", "Pin Source", "Listen"]));
 });
+
+test("Go follows the toolbar history and course boundaries, including during Review", () => {
+  const go = (where: Parameters<typeof menuSpec>[1]) => menuSpec(keymap, where)
+    .find(m => m.title === "Go")!.items.filter((i: Row) => /ore:(nav|lesson)-/.test(i.id ?? "")).map((i: Row) => i.enabled);
+  const first = { reader: true, review: false, canBack: true, canForward: false, prevLesson: false, nextLesson: true };
+  expect(go(first)).toEqual([true, false, false, true]);
+  expect(go({ ...first, canBack: false, canForward: true, prevLesson: true, nextLesson: false })).toEqual([false, true, true, false]);
+  expect(go({ ...first, review: true })).toEqual([false, false, false, false]);
+});
+
+test("a Mac shortcut being composed cannot fire a menu action", () => {
+  const key = new w.KeyboardEvent("keydown", { code: "KeyK", key: "k", metaKey: true, isComposing: true });
+  expect(comboOf(key as unknown as KeyboardEvent)).toBeNull();
+});

@@ -382,6 +382,11 @@ img.thumb { filter: brightness(0.86); }
 .chip.suggested button:hover { color: var(--text); }
 .chip.suggested .x { color: var(--faint); padding: 0 2px; }
 /* The empty-state block is `.empty-state`, never bare `.empty`: `empty` is a modifier (`.home-plan.empty`, `.skill-goal.empty`), and a global `.empty` gave those its 18vh margin. */
+/* Keep a short question or instruction together when it wraps. Long passages, code
+   and line breaks in the learner's answers keep the source's own layout. */
+:is(.empty-state, .review-q, .then-now-q, .try-title, .rehearsal > label, .rehearsal > p, .confirm > p) { text-wrap: balance; }
+:is(.empty-state, .rehearsal, .then-now-q, .confirm, .toast-msg) { overflow-wrap: anywhere; }
+:is(.rehearsal textarea, .review-q pre, .review-q code, .review-q .katex) { text-wrap: revert; }
 .empty-state { color: var(--muted); max-width: 46ch; margin: 18vh auto 0; text-align: center; line-height: 1.7; }
 .empty-state b { color: var(--text); font-weight: 600; }
 .empty-state .empty-out { color: var(--muted); }
@@ -1884,9 +1889,14 @@ button.try-card:hover { background: var(--bg-hover); }
 /* The rehearsal borrows the plan's page and fields, one question at a time. */
 .try-rehearse { display: block; margin-bottom: 16px; }
 .rehearsal { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; max-width: 540px; margin: 16px auto 0; overflow-wrap: anywhere; line-height: 1.45; }
-.rehearsal-head, .rehearsal-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.rehearsal-head, .rehearsal-actions, .rehearsal-choices { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .rehearsal-head { justify-content: space-between; }
 .rehearsal-actions { justify-content: end; }
+.rehearsal [role="alert"] { display: grid; gap: 12px; }
+.rehearsal .rehearsal-choices .settings-btn { height: auto; white-space: normal; padding-block: 8px; }
+.rehearsal .plan-line .field, .rehearsal > label .field { scroll-margin-block: 16px; }
+.rehearsal > label { font-weight: 550; }
+.rehearsal > label .field { font-weight: 400; }
 .rehearsal :is(p, h1, dl, dd) { margin: 0; }
 .rehearsal-cue { color: var(--text-read); font-size: 17px; }
 .rehearsal dl { display: grid; gap: 12px; }
@@ -3204,7 +3214,18 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 .phone-drawer { position: absolute; inset: 0 auto 0 0; z-index: 10; width: var(--drawer); box-sizing: border-box; padding: calc(env(safe-area-inset-top, 0px) + 8px) 8px calc(env(safe-area-inset-bottom, 0px) + 16px + var(--keyboard, 0px)); scroll-padding-bottom: var(--keyboard, 0px); overflow-y: auto; background: var(--bg-side); border-right: 1px solid var(--border); /* edge: pane */ transform: translateX(calc((var(--open) - 1) * 100%)); transition: transform var(--t-4) var(--ease-out); }
 .phone-shell.dragging :is(.phone-root, .phone-scrim, .phone-drawer) { transition: none; }
 .phone-drawer button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0 8px; background: none; border: 0; border-radius: 6px; color: var(--text); font: 400 16px var(--font); text-align: left; }
-.phone-drawer button.on, .phone-drawer button:active { background: var(--bg-hover); }
+.phone-drawer button:active { background: var(--bg-hover); }
+/* A destination is still identifiable without colour. Leave room for two lines in the drawer
+   and in a course row, where the first few words often repeat across a series. */
+.side-item.on.side-main, .side-item.on > .side-main, .phone-drawer button[aria-current="page"] { font-weight: 600; }
+.phone-drawer button[aria-current="page"] { background: var(--bg-active); }
+.phone-drawer button[aria-current="page"]:active { background: var(--float-active); }
+.phone-drawer button .phone-title, .phone-sources .phone-course .phone-two > span:first-child {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  white-space: normal; overflow-wrap: anywhere; line-height: 1.3;
+}
+.phone-drawer button .phone-title { padding-block: 6px; }
+.phone-sources .phone-course .phone-two { min-width: 0; }
 /* A skill with no icon keeps the icon's 20px, so every name starts on one line, as in the Mac's sidebar (F386). */
 .phone-drawer .skill-icon.dot { margin: 0 6px; }
 /* The skills in no collection have no heading (as the Mac's sidebar): space alone sets them off from Archive. */
@@ -3282,6 +3303,8 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 .phone-sources .phone-title.phone-lined { display: flex; flex-direction: column; gap: 2px; white-space: normal; }
 .phone-lined > span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.3; }
 .phone-lined > small { font-size: 14px; line-height: 1.35; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.phone-sources :is(.phone-lined, .phone-two) > span:first-child { font-weight: 500; overflow-wrap: anywhere; }
+.phone-sources .phone-lined > small { color: var(--muted); }
 .phone-row-skills { display: flex; flex: none; align-items: center; gap: 6px; }
 .phone-thumb.none svg { width: 16px; height: 16px; }
 .phone-empty, .phone-error { color: var(--muted); padding: 16px; }

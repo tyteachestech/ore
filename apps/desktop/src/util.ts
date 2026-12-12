@@ -83,8 +83,10 @@ export function beforeFlushKept(capture: () => void) {
 /** `leaving`: the page goes or the app quits, so a screen's live state (Review's time on a draft) is taken too. A page
  *  only hidden (⌘Tab away) keeps running: taking its time then would let another window (the quick quiz) count it again. */
 export const flushKept = (leaving = true) => {
-  if (leaving) beforeKeptFlush.forEach((capture) => capture());
-  return Promise.allSettled([...flushers].map(async (flush) => flush()));
+  // Start captures synchronously, before the writes. One detached editor must not strand
+  // another editor's draft or keep the shell waiting for quit_ready.
+  const captures = leaving ? [...beforeKeptFlush].map(async (capture) => capture()) : [];
+  return Promise.allSettled([...captures, ...[...flushers].map(async (flush) => flush())]);
 };
 /** Runs `f` whenever the page may be going (hidden, unloading, the app quitting), until the returned call: for a
  *  write that waits on a pause in his typing, as a note's does. ⌘Q sends no `beforeunload`, so a listener of its
@@ -99,12 +101,21 @@ if (typeof window !== "undefined") {
 }
 export function kept<V>(key: string, retentionMs = DRAFT_MS): Kept<V> {
   const fresh = (e: Stamped<V>) => Date.now() - e.at <= retentionMs;
-  const read = (): Map<string, Stamped<V>> => {
+  const read = (): Map<string, Stamped<V>> | null => {
+    let raw: string | null;
     try {
-      const rows = JSON.parse(load(key) ?? "[]") as [string, Record<string, unknown>][];
-      const out = new Map<string, Stamped<V>>();
-      for (const [id, e] of rows) {
-        if (!e || typeof e.at !== "number") continue;
+      raw = localStorage.getItem(key);
+    } catch {
+      return null;
+    }
+    const out = new Map<string, Stamped<V>>();
+    try {
+      const rows: unknown = JSON.parse(raw ?? "[]");
+      if (!Array.isArray(rows)) return out;
+      for (const row of rows) {
+        if (!Array.isArray(row)) continue;
+        const [id, e] = row;
+        if (typeof id !== "string" || !e || typeof e !== "object" || typeof e.at !== "number") continue;
         if ("v" in e) out.set(id, e as unknown as Stamped<V>);
         else {
           // Written before rows were stamped: the draft with its own `at` beside its fields.
@@ -114,24 +125,31 @@ export function kept<V>(key: string, retentionMs = DRAFT_MS): Kept<V> {
       }
       return out;
     } catch {
-      return new Map();
+      // Malformed JSON cannot be recovered but must not strand future drafts.
+      return out;
     }
   };
-  let m = read();
+  let m = read() ?? new Map<string, Stamped<V>>();
   const mine = new Set<string>();
   let later = 0;
   const flush = () => {
     clearTimeout(later);
     if (!mine.size) return;
     const now = read();
+    if (!now) return; // A temporarily unavailable store is not an empty store.
     for (const id of mine) {
       const e = m.get(id);
       if (e) now.set(id, e);
       else now.delete(id);
     }
-    mine.clear();
     for (const [id, e] of now) if (!fresh(e)) now.delete(id);
-    save(key, JSON.stringify([...now]));
+    try {
+      localStorage.setItem(key, JSON.stringify([...now]));
+    } catch {
+      // Keep edits AND deletions pending for the next change, background or quit.
+      return;
+    }
+    mine.clear();
     m = now;
   };
   flushers.add(flush);
@@ -144,6 +162,7 @@ export function kept<V>(key: string, retentionMs = DRAFT_MS): Kept<V> {
   addEventListener("storage", (e: StorageEvent) => {
     if (e.key !== key) return;
     const now = read();
+    if (!now) return;
     for (const id of mine) {
       const own = m.get(id);
       if (own) now.set(id, own);

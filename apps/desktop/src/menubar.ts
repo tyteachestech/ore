@@ -77,7 +77,7 @@ function accel(id: KeyId, combo: Combo): string | null {
 }
 
 /** `sound`: the open source has sound of its own (a video or a recording), where Listen does nothing. */
-export type Where = { reader: boolean; review: boolean; sound?: boolean; sidebar?: boolean; panel?: boolean; note?: boolean; pinned?: boolean; listening?: boolean };
+export type Where = { reader: boolean; review: boolean; sound?: boolean; sidebar?: boolean; panel?: boolean; note?: boolean; pinned?: boolean; listening?: boolean; canBack?: boolean; canForward?: boolean; prevLesson?: boolean; nextLesson?: boolean };
 
 export function menuSpec(keymap: Record<KeyId, Combo>, where: Where) {
   const actions: Partial<Record<KeyId, string>> = {
@@ -87,6 +87,10 @@ export function menuSpec(keymap: Record<KeyId, Combo>, where: Where) {
     listen: where.listening ? "Stop Listening" : "Listen",
     pin: where.pinned ? "Unpin Source" : "Pin Source",
   };
+  const go: Partial<Record<KeyId, boolean | undefined>> = {
+    "nav-back": where.canBack, "nav-forward": where.canForward,
+    "lesson-prev": where.prevLesson, "lesson-next": where.nextLesson,
+  };
   return MENUS.map((m) => ({
     title: m.title,
     role: m.role ?? null,
@@ -95,7 +99,8 @@ export function menuSpec(keymap: Record<KeyId, Combo>, where: Where) {
       if (it.startsWith("@")) return { predef: it.slice(1) };
       const id = it as KeyId;
       const silent = "scope" in binding(id) && binding(id).scope === "silent";
-      const enabled = (IN_REVIEW.has(id) ? where.review : m.when ? where[m.when] && !where.review : true) && !(silent && where.sound);
+      // The quick quiz routes navigation to main and does not know its history.
+      const enabled = (go[id] === undefined || (go[id] && !where.review)) && (IN_REVIEW.has(id) ? where.review : m.when ? where[m.when] && !where.review : true) && !(silent && where.sound);
       return { id: `ore:${id}`, label: actions[id] ?? LABEL[id] ?? binding(id).label, accel: accel(id, keymap[id]), enabled };
     }),
   }));
@@ -187,7 +192,7 @@ export function useMenu(where: Where, quick = false) {
   const keys = useKeymap();
   const current = useRef({ keys, where });
   current.current = { keys, where };
-  useEffect(() => setMenu(keys, where), [keys, where.reader, where.review, where.sound, where.sidebar, where.panel, where.note, where.listening, where.pinned]);
+  useEffect(() => setMenu(keys, where), [keys, where.reader, where.review, where.sound, where.sidebar, where.panel, where.note, where.listening, where.pinned, where.canBack, where.canForward, where.prevLesson, where.nextLesson]);
   useEffect(() => {
     if (!("__TAURI_INTERNALS__" in window)) return;
     const menu = listenMenu(() => current.current.keys, quick);

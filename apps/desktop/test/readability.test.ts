@@ -150,3 +150,28 @@ test("icon controls show keyboard focus and a distinct press, and a disabled ico
   }
   w.close();
 });
+
+test("the current destination has a typographic cue on Mac and iPhone, even without color", () => {
+  const w = screen();
+  w.document.body.innerHTML = '<button class="side-item side-main on">Home</button><nav class="phone-drawer"><button aria-current="page">Sources</button></nav>';
+  const weights = [...w.document.querySelectorAll("button")].map(b => w.getComputedStyle(b).fontWeight);
+  w.close();
+  expect(weights).toEqual(["600", "600"]);
+});
+
+test("large phone text can wrap a course name and long drawer title", () => {
+  const w = screen(undefined, true);
+  w.document.body.innerHTML = '<nav class="phone-drawer"><button><span class="phone-title">My professional skill</span></button></nav><div class="phone-sources"><button class="phone-course"><span class="phone-title phone-two"><span>Advanced project planning</span></span></button></div>';
+  const styles = [...w.document.querySelectorAll(".phone-drawer span, .phone-course span span")].map(b => w.getComputedStyle(b).whiteSpace);
+  w.close();
+  expect(styles).toEqual(["normal", "normal"]);
+});
+
+test("rehearsal conflict actions are separated, wrap and stay reachable at larger text sizes", () => {
+  const w = screen(undefined, true);
+  w.document.body.innerHTML = '<section class="rehearsal"><div role="alert"><div class="rehearsal-choices"><button>Keep my edits</button><button>Use latest plan</button></div></div></section>';
+  const style = w.getComputedStyle(w.document.querySelector("div.rehearsal-choices")!);
+  expect(style.flexWrap).toBe("wrap");
+  expect(style.gap).toBe("12px");
+  w.close();
+});

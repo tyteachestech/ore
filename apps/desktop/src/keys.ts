@@ -241,7 +241,7 @@ export function useKeymap(): Record<KeyId, Combo> {
 }
 
 export function comboOf(e: KeyboardEvent): Combo | null {
-  if (MOD_KEYS.has(e.key)) return null;
+  if (e.isComposing || MOD_KEYS.has(e.key)) return null;
   const mods = [e.ctrlKey && "Ctrl", e.altKey && "Alt", e.shiftKey && "Shift", e.metaKey && "Meta"].filter(Boolean);
   return [...mods, e.code].join("+");
 }

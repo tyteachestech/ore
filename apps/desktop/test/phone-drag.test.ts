@@ -90,3 +90,26 @@ test("a second finger cancels an active swipe, even if it lands outside the row"
     stop();
   }
 });
+
+test("a missing touchcancel cannot leave a row armed for a new touch or a stale hold", async () => {
+  const { el, log, stop } = setup();
+  touch(el, "touchstart", point(100));
+  touch(el, "touchmove", point(190));
+  touch(el, "touchstart", point(120));
+  touch(el, "touchend");
+  expect(log).toEqual(["begin", "move", "cancelled"]);
+  stop();
+});
+
+test("backgrounding mid-swipe rolls back even without WebKit sending touchcancel", () => {
+  const page = new EventTarget();
+  const el = Object.assign(new EventTarget(), { ownerDocument: page });
+  const log: boolean[] = [];
+  const stop = trackDrag(el, () => ({ accept: () => true, move() {}, end: (_, __, cancelled) => log.push(cancelled) }));
+  touch(el, "touchstart", point(100));
+  touch(el, "touchmove", point(270));
+  page.dispatchEvent(new Event("visibilitychange"));
+  touch(el, "touchend");
+  expect(log).toEqual([true]);
+  stop();
+});
