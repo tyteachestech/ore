@@ -8,7 +8,7 @@ import * as Switch from "@radix-ui/react-switch";
 import * as Tabs from "@radix-ui/react-tabs";
 import * as ToggleGroup from "@radix-ui/react-toggle-group";
 import { openPath } from "@tauri-apps/plugin-opener";
-import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { escTaken, Hint } from "./Hint";
 import { onBackdrop, Trap } from "./Trap";
 import { comboOf, inTextField, is, label, rebind, useKeymap } from "./keys";
@@ -748,7 +748,7 @@ export function CloudAccount() {
         {signedIn ? (
           <>
             <Row title="Signed in with Apple" text="Your account keeps Ore Sync.">
-              <button className="settings-btn" disabled={!!busy} onClick={() => void run("out", "sign out", cloud.signOut)}>
+              <button className="settings-btn" disabled={!!busy} onClick={() => void run("out", "sign out", PHONE ? async () => (await import("./phone/sync")).signOutHere(cloud.signOut) : cloud.signOut)}>
                 {busy === "out" ? "Signing out…" : "Sign out"}
               </button>
             </Row>
@@ -772,7 +772,7 @@ export function CloudAccount() {
           </>
         ) : (
           <Row title="Account" text="Sign in to keep this Mac and your iPhone in step with Ore Sync, free up to 1 GB.">
-            <button className="apple-btn" disabled={!!busy} onClick={() => void run("in", "sign in", cloud.signIn)}>
+            <button className="apple-btn" disabled={!!busy} onClick={() => void run("in", "sign in", PHONE ? async () => ((await cloud.signIn()) ? void (await import("./phone/sync")).signedInHere() : undefined) : cloud.signIn)}>
               <AppleLogo />
               Sign in with Apple
             </button>
@@ -889,8 +889,9 @@ async function historyOfNotes(blob?: string) {
   return ore<SyncHistory>("sync", "history", ...(blob ? [blob] : []));
 }
 
-/** Like Notes, show the earlier writing on its own. A copy leaves the current note intact. */
-function SyncActivity() {
+/** Like Notes, show the earlier writing on its own. A copy leaves the current note intact. `read` is the history's
+ *  source, the tests' own in `test/fixtures/sync-activity.tsx`. */
+export function SyncActivity({ read = historyOfNotes }: { read?: typeof historyOfNotes }) {
   const [index, setIndex] = useState<NoteIndex>();
   const [problem, setProblem] = useState(syncProblem);
   const [checking, setChecking] = useState(false);
@@ -902,9 +903,10 @@ function SyncActivity() {
     const refresh = () => {
       const n = ++reads;
       setProblem(syncProblem());
-      void historyOfNotes().then((v) => {
+      void read().then((v) => {
         if (n === reads && v && typeof v !== "string") setIndex(v);
-      }, () => n === reads && setProblem("Couldn’t read sync history. Check your connection and try again."));
+        // In its own words: signed out is not a lost connection.
+      }, (e) => n === reads && setProblem(errorText(e, "read sync history")));
     };
     refresh();
     // An automatic pass may have started before the last edit. Wait for the
@@ -931,7 +933,7 @@ function SyncActivity() {
     setPreview(blob ? { blob } : undefined);
     if (!blob) return;
     try {
-      const text = await historyOfNotes(blob);
+      const text = await read(blob);
       if (typeof text !== "string") throw new Error();
       if (n === request.current) setPreview({ blob, text });
     } catch {
@@ -1122,6 +1124,14 @@ function SelectMenu({ label, value, options, disabled, onChange }: { label: stri
       list.current.style.translate = `0 ${popUpShift({ triggerTop: trigger.top, triggerHeight: trigger.height, listTop: box.top, rowTop, rowHeight: row.height / scale, listHeight: list.current.offsetHeight, viewport: innerHeight })}px`;
     });
   };
+  // As the menu leaves, its button takes the keys in that same step. Radix hands them back a timer later, and
+  // until then they sat on the page: an Esc pressed in that gap closed Settings with nothing focused for the whole
+  // of its closing (F1295). Not when he pressed elsewhere: that has the keys already.
+  const content = useCallback((el: HTMLDivElement | null) => {
+    // Only once it is shut: in development React also calls this with null as an open menu first draws.
+    if (!el && list.current?.dataset.state === "closed" && list.current.contains(document.activeElement)) button.current?.focus({ preventScroll: true });
+    list.current = el;
+  }, []);
   // Rows that arrive under an open menu (the models, asked when Settings opens) redraw the row he was on: the
   // keys go back to the current choice, where they fell to the page and ↑ ↓ did nothing (F1112).
   useLayoutEffect(() => {
@@ -1137,7 +1147,7 @@ function SelectMenu({ label, value, options, disabled, onChange }: { label: stri
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content
-          ref={list}
+          ref={content}
           className="popover menu-list settings-times"
           align="end"
           sideOffset={4}

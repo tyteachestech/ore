@@ -121,3 +121,68 @@ test("the try page hides the passage during rehearsal and a paused attempt offer
     host.remove();
   }
 });
+
+test("a rehearsal of a try with no When can end as it is: the cue is offered, never demanded (F1299)", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const saves: unknown[] = [];
+  let closes = 0;
+  await act(async () => root.render(
+    <TooltipProvider><Rehearsal skill={{ name: "Negotiation" } as never} t={{ id: "no-when", exact: "Offer a choice of scope", when: "", note: "Offer two scopes", obstacle: "" } as never}
+      onPlan={async (p) => { saves.push(p); return true; }} onClose={() => closes++} /></TooltipProvider>
+  ));
+  const button = (text: string) => [...host.querySelectorAll("button")].find((b) => b.textContent === text)!;
+  const type = async (text: string) => act(async () => {
+    const field = host.querySelector("textarea")!;
+    Object.getOwnPropertyDescriptor(w.HTMLTextAreaElement.prototype, "value")!.set!.call(field, text);
+    field.dispatchEvent(new w.Event("input", { bubbles: true }) as never);
+  });
+  try {
+    for (const answer of ["Trade scope", "It protects margin", "Name two scopes", "Drop the smaller one"]) {
+      await type(answer);
+      await act(async () => button("Next").click());
+    }
+    const keep = [...host.querySelectorAll("button")].at(-1)!;
+    expect(keep.disabled).toBe(false);
+    await act(async () => keep.click());
+    expect(closes).toBe(1);
+    // Nothing was edited, so nothing is written.
+    expect(saves).toEqual([]);
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+  }
+});
+
+test("a backup typed on a try with no When can be saved: When is only needed once he has given or cleared one", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const saves: { when: string; obstacle: string }[] = [];
+  await act(async () => root.render(
+    <TooltipProvider><Rehearsal skill={{ name: "Negotiation" } as never} t={{ id: "no-when-2", exact: "Offer a choice of scope", when: "", note: "Offer two scopes", obstacle: "" } as never}
+      onPlan={async (p) => { saves.push(p as never); return true; }} onClose={() => {}} /></TooltipProvider>
+  ));
+  const button = (text: string) => [...host.querySelectorAll("button")].find((b) => b.textContent === text)!;
+  const type = async (text: string, nth = 0) => act(async () => {
+    const field = host.querySelectorAll("textarea")[nth]!;
+    Object.getOwnPropertyDescriptor(w.HTMLTextAreaElement.prototype, "value")!.set!.call(field, text);
+    field.dispatchEvent(new w.Event("input", { bubbles: true }) as never);
+  });
+  try {
+    for (const answer of ["Trade scope", "It protects margin", "Name two scopes", "Drop the smaller one"]) {
+      await type(answer);
+      await act(async () => button("Next").click());
+    }
+    await type("They only want the small scope", 2);
+    const save = [...host.querySelectorAll("button")].at(-1)!;
+    expect(save.disabled).toBe(false);
+    await act(async () => save.click());
+    // Only what he changed is written: the When he never had stays out of it.
+    expect(saves).toEqual([{ obstacle: "They only want the small scope" }] as never);
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+  }
+});
