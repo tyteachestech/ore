@@ -434,7 +434,7 @@ export const itemCommands: Record<string, Command> = {
 
   try: {
     usage: '<try> [--plan "<I\'ll…>"] [--when "<When…>"] [--if "<what might get in the way, and then>"] [--pick] | --skill s --plan "<I\'ll…>" [--when "<When…>"]   write a try\'s plan, or --pick it as the one he is trying now in its skill; with --skill, a new try with no passage behind it (D322)',
-    options: { plan: { type: "string" }, when: { type: "string" }, if: { type: "string" }, pick: { type: "boolean" }, skill: { type: "string" } },
+    options: { "if-version": { type: "string" }, plan: { type: "string" }, when: { type: "string" }, if: { type: "string" }, pick: { type: "boolean" }, skill: { type: "string" } },
     async run([ref], f) {
       const lib = openLibrary();
       if (f.skill !== undefined) {
@@ -443,7 +443,7 @@ export const itemCommands: Record<string, Command> = {
         const { tried, item } = await addTry(lib, { skill: f.skill as string, plan: need(str(f.plan), "--plan"), when: str(f.when) });
         return { data: tryView(item, tried), text: `Try ${tried.id}: to try` };
       }
-      const { tried, item } = await planTry(lib, need(ref, "<try>"), { plan: f.plan as string | undefined, when: f.when as string | undefined, obstacle: f.if as string | undefined, pick: !!f.pick });
+      const { tried, item } = await planTry(lib, need(ref, "<try>"), { ifVersion: str(f["if-version"]), plan: f.plan as string | undefined, when: f.when as string | undefined, obstacle: f.if as string | undefined, pick: !!f.pick });
       return { data: tryView(item, tried), text: `Try ${tried.id}: ${f.pick ? "trying now" : "plan saved"} · used ${useCount(tried)}×` };
     },
   },

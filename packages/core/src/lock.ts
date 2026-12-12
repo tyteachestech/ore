@@ -25,8 +25,14 @@ const bootedAt = () => Math.round(realNow() / 1000 - uptime());
 export function lockStale(path: string): boolean {
   try {
     const raw = readFileSync(path, "utf8").trim();
-    const owner = raw.startsWith("{") ? JSON.parse(raw) as { pid: number; host: string; boot?: number } : { pid: Number(raw), host: hostname() };
     const age = realNow() - statSync(path).mtimeMs;
+    let owner: { pid: number; host: string; boot?: number };
+    try {
+      owner = raw.startsWith("{") ? JSON.parse(raw) : { pid: Number(raw), host: hostname() };
+    } catch {
+      // An incomplete owner record ages out just like an empty lock. An I/O error never does.
+      return age > STALE_MS;
+    }
     if (owner.host !== hostname() || !(Number.isInteger(owner.pid) && owner.pid > 0)) return age > STALE_MS;
     const boot = bootedAt();
     if (Number.isFinite(boot) && typeof owner.boot === "number" && Math.abs(owner.boot - boot) > 120) return true;

@@ -316,11 +316,11 @@ function ActionSheet({ label, actions, className, icon, open: controlled, onOpen
   // Kept on the mouse-down, never the pointer-down: WebKit sends no click after a touch whose pointer-down
   // was prevented, so on the phone the tap did nothing.
   const held = useRef(false);
+  const trigger = useRef<HTMLButtonElement>(null);
   const [stepId, setStepId] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const inner = useRef<HTMLDivElement>(null);
   const [height, setHeight] = useState<number>();
-  const back = useRef<HTMLElement | null>(null);
   const show = (on: boolean) => {
     setOwn(on);
     if (!on) setStepId(null);
@@ -335,14 +335,18 @@ function ActionSheet({ label, actions, className, icon, open: controlled, onOpen
   useEffect(() => {
     if (!open) return;
     picked.current = false;
-    const was = (back.current = document.activeElement as HTMLElement | null);
+    const was = document.activeElement as HTMLElement | null;
+    // A touch usually leaves focus on the page. Give VoiceOver a way back to what opened the sheet.
+    const back = was && was !== document.body ? was : trigger.current;
     // A sheet opened over a field being typed puts the keyboard away, as Mail and Notes do, or iOS leaves
     // it up over the sheet (F53). The draft stays; dismissing the sheet gives the field its focus back.
     const typing = !keepFocus && !!was && (was.isContentEditable || was.matches("input, textarea"));
     if (typing) was.blur();
     // A frame later: the sheet's own trap is in place by then and has paused the one around the page (Review's).
     // Focused at once, that trap, which doesn't hold the portaled sheet, took focus back to the answer field.
-    const raf = requestAnimationFrame(() => box.current?.focus());
+    const raf = requestAnimationFrame(() => {
+      if (!box.current?.contains(document.activeElement)) box.current?.focus();
+    });
     // Esc with focus not yet in the sheet (that frame, or a tap on the dimmed page) is still the sheet's (F61).
     const esc = (e: KeyboardEvent) => {
       // A layer of its own (the sheet's, or one opened over it) keeps its key.
@@ -354,12 +358,18 @@ function ActionSheet({ label, actions, className, icon, open: controlled, onOpen
     return () => {
       window.removeEventListener("keydown", esc);
       cancelAnimationFrame(raf);
-      if (!keepFocus && !(typing && picked.current)) back.current?.focus?.();
+      if (!keepFocus && !(typing && picked.current)) back?.focus();
     };
   }, [open, keepFocus]);
-  // The sheet's height follows the step it shows: measured after each swap, so the change eases.
+  // Swapping steps removes the focused row. Enter on Back, then return to the row that opened this step.
+  const previous = useRef<string | null>(null);
   useLayoutEffect(() => {
-    if (open) setHeight(inner.current?.offsetHeight);
+    const from = previous.current;
+    previous.current = stepId;
+    if (!open) return;
+    setHeight(inner.current?.offsetHeight);
+    if (stepId) inner.current?.querySelector<HTMLButtonElement>(".sheet-back")?.focus();
+    else if (from) Array.from(inner.current?.querySelectorAll("button") ?? []).find(b => b.dataset.step === from)?.focus();
   }, [open, stepId]);
   const list = open ? listOf(actions) : [];
   const step = stepId ? list.find((a) => a.id === stepId) : undefined;
@@ -374,17 +384,17 @@ function ActionSheet({ label, actions, className, icon, open: controlled, onOpen
   };
   return (
     <>
-      <button className={className} aria-label={label} aria-haspopup="dialog" aria-expanded={open} data-no-drag onClick={(e) => (e.stopPropagation(), held.current || show(true))} onPointerDown={(e) => { onPointerDown?.(e); held.current = e.defaultPrevented; }} onMouseDown={(e) => e.preventDefault()}>
+      <button ref={trigger} className={className} aria-label={label} aria-haspopup="dialog" aria-expanded={open} data-no-drag onClick={(e) => (e.stopPropagation(), held.current || show(true))} onPointerDown={(e) => { onPointerDown?.(e); held.current = e.defaultPrevented; }} onMouseDown={(e) => e.preventDefault()}>
         {icon ?? <DotsThree size={16} aria-hidden="true" />}
       </button>
       {open && sheetLayer(
         <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && letDown(box.current, close)}>
           <Trap>
-            <div ref={box} className="panel sheet action-sheet" role="dialog" aria-modal="true" aria-label={label} tabIndex={-1} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); dismiss.current(); } }}>
+            <div ref={box} className="panel sheet action-sheet" role="dialog" aria-modal="true" aria-label={step?.label ?? label} tabIndex={-1} onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); dismiss.current(); } }}>
               <div className="sheet-steps" style={{ height }}>
                 <div ref={inner} key={step?.id ?? "top"} className="pick-list">
                   {step && (
-                    <button className="pick-row sheet-back" onClick={() => setStepId(null)}>
+                    <button className="pick-row sheet-back" aria-label={`Back to ${label}`} onClick={() => setStepId(null)}>
                       <CaretLeft size={12} weight="bold" aria-hidden="true" />
                       <span className="name">{step.label}</span>
                     </button>
@@ -392,7 +402,7 @@ function ActionSheet({ label, actions, className, icon, open: controlled, onOpen
                   {rows.map((a) => (
                     <Fragment key={a.id}>
                       {a.divider && !step && <div className="sheet-sep" role="separator" />}
-                      <button className={`pick-row${a.danger ? " danger" : ""}`} role={a.checked === undefined ? undefined : "checkbox"} aria-checked={a.checked} onClick={() => pick(a)}>
+                      <button className={`pick-row${a.danger ? " danger" : ""}`} data-step={a.sub ? a.id : undefined} role={a.checked === undefined ? undefined : "checkbox"} aria-checked={a.checked} onClick={() => pick(a)}>
                         {/* A row that ticks shows its tick, at the top too (the pick bar's Skills opens on the skills themselves). */}
                         {step || a.checked !== undefined ? <span className="menu-tick">{a.checked && <Tick />}</span> : <Glyph a={a} />}
                         {(step || a.checked !== undefined) && a.icon}

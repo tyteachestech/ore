@@ -18,6 +18,9 @@ export function merge(path: string, base: Uint8Array | null, mine: Uint8Array | 
   // An edit against a delete: the edit wins and the file comes back.
   if (!mine || !theirs) return { bytes: mine ?? theirs, conflict: false };
   if (equal(mine, theirs)) return { bytes: mine, conflict: false };
+  // A restored device can share its predecessor's log name. Ratings, Undo and session receipts are append-only,
+  // even without a common version or after an interrupted merge.
+  if (/^(?:reviews|sessions)\/\d{4}-\d{2}\b[^/]*\.jsonl$/.test(path)) return { bytes: unionLog(mine, theirs), conflict: false };
   const [b, m, t] = [base ? asText(base) : "", asText(mine), asText(theirs)];
   // No version both started from (a device whose copy came some other way, or a base the server no longer keeps):
   // nothing says which lines are whose, so this device's file stands and theirs stays a version.
@@ -28,6 +31,33 @@ export function merge(path: string, base: Uint8Array | null, mine: Uint8Array | 
   }
   const merged = mergeLines(b, m, t, !/\.ya?ml$/.test(path));
   return { bytes: enc.encode(merged.text), conflict: merged.conflict };
+}
+
+// Preserve the bytes of even a torn UTF-8 line for doctor. A missing final newline must
+// not swallow the first record from the other device. Only whole, identical lines coalesce.
+function unionLog(mine: Uint8Array, theirs: Uint8Array): Uint8Array {
+  const out = new Uint8Array(mine.length + theirs.length + 2);
+  const seen = new Set<string>();
+  // A single-byte key distinguishes even invalid UTF-8 without expanding the bytes to decimal.
+  // Write the original bytes, never the key. Keep the server's order so two devices holding
+  // the same records in a different order agree immediately, without another upload.
+  const keyOf = new TextDecoder("latin1");
+  let at = 0;
+  for (const bytes of [theirs, mine]) {
+    for (let start = 0, end; start < bytes.length; start = end + 1) {
+      end = bytes.indexOf(10, start);
+      if (end < 0) end = bytes.length;
+      const line = bytes.subarray(start, end);
+      if (!line.length) continue;
+      const key = keyOf.decode(line);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.set(line, at);
+      at += line.length;
+      out[at++] = 10;
+    }
+  }
+  return out.subarray(0, at);
 }
 
 const equal = (a: Uint8Array, b: Uint8Array) => a.byteLength === b.byteLength && a.every((x, i) => x === b[i]);

@@ -220,3 +220,15 @@ describe("the rest of the apply loop: each use keeps its moment, and what he is 
     expect(tryingNow(lib)).toEqual([]);
   });
 });
+
+test("a rehearsal can only replace the open plan it actually showed, even after an offline edit", async () => {
+  const lib = await tempLibrary();
+  const { tried } = await addTry(lib, { skill: "learning", plan: "Sketch a diagram" });
+  const original = `${tried.rev}/${tried.ts}`;
+  const { tried: saved } = await planTry(lib, tried.id, { when: "Monday", ifVersion: original });
+  await expect(planTry(lib, tried.id, { when: "Tuesday", ifVersion: original })).rejects.toThrow(/changed/);
+  expect(listTries(lib)[0]?.when).toBe("Monday");
+  await markTried(lib, saved.id, { reflection: "The drawing helped." });
+  await expect(planTry(lib, saved.id, { plan: "New", ifVersion: `${saved.rev}/${saved.ts}` })).rejects.toThrow(/changed/);
+  expect(listTries(lib)[0]?.note).toBe("Sketch a diagram");
+});

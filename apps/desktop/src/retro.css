@@ -28,8 +28,8 @@
   --border: #2f2f2f;
   --text: #e4e4e2;
   --text-read: #cfcfcc;
-  --muted: #a2a2a0;
-  --faint: #8c8c8a; /* 4.6:1 on --bg, 4.3:1 on --bg-raised */
+  --muted: #acacaa;
+  --faint: #989896; /* At least 4.5:1 even on --float-hover. */
   --lift: none;
   --paper: #e4e4e2; /* the flat light of buttons and an inverted selection */
   --ink: #1b1b1b;
@@ -174,7 +174,7 @@
 /* On the phone a reading row is a full-width line with a hairline under it (iOS list), so it keeps straight ends. */
 .phone .home-read { border-radius: 0; }
 
-/* Primary buttons: flat paper white, mono caps (claude.dev's "Try Claude Code"). */
+/* Primary buttons: flat paper white, same face as the labels. */
 .pill-btn, .home .pill-btn.home-go, .review-pick .pill-btn.home-go, .quiz .pill-btn.quiz-go, .review .pill-btn.quiz-go { background: var(--paper); color: var(--ink); box-shadow: none; border-radius: 6px; font-family: var(--label); font-weight: 600; }
 .pill-btn:active:not(:disabled) { box-shadow: none; }
 /* The focus ring is `paper` too, so inside a paper button it can't be seen: it sits outside, on the page (F189). */
@@ -251,7 +251,7 @@
 @keyframes roll-in-down { from { transform: translateY(-100%); } }
 
 /* The highlight popup (Tyler's pick E of five structures, 2026-11-08, after round 3's grey key): the types are one
-   segmented control (shadcn Tabs, as the reader's side panel) over the note: a ground track with a border edge, the
+   segmented control (shadcn Tabs, as the reader's side panel) over the note: a filled track, the
    picked type a raised pill with its icon in colour. The note field and the tools column keep no frames. */
 .popup { border-radius: 10px; padding: 8px; width: 360px; }
 .intents .intent { flex: 1; gap: 5px; }
@@ -259,7 +259,8 @@
 .popup .field:focus { box-shadow: none; }
 .popup-tools { align-self: start; border-left: 0; padding-left: 4px; gap: 2px; }
 .popup-tools .intent { color: var(--faint); border-radius: 6px; }
-.popup-tools .intent:hover { color: var(--text); background: var(--bg-hover); }
+@media (hover: hover) { .popup-tools .intent:hover { color: var(--text); background: var(--bg-hover); } }
+.popup-tools .intent:active { color: var(--text); background: var(--bg-active); }
 
 /* Settle (D129): closing the popup on a typed or noted highlight. Ease-out under 300 ms (review-animations
    STANDARDS); `translate` and `scale` compose with the inline positioning transforms. */
@@ -304,12 +305,12 @@
 :is(.warm-start, .note-toggle, .settings-btn, .pdf-tables-btn, .page-text-btn, .qa-actions button:not(.primary), .question-actions button:not(.more), .found button, .answered-toggle, .diagram-failed button) {
   border: 0; background: var(--key); color: var(--text); font-family: var(--label); box-shadow: 0 3px 0 var(--key-lip); transform: translateY(-1px);
 }
-:is(.warm-start, .note-toggle, .settings-btn, .pdf-tables-btn, .page-text-btn, .qa-actions button:not(.primary), .question-actions button:not(.more), .found button, .answered-toggle, .diagram-failed button):hover:not(:disabled) { background: var(--key-hover); }
+@media (hover: hover) { :is(.warm-start, .note-toggle, .settings-btn, .pdf-tables-btn, .page-text-btn, .qa-actions button:not(.primary), .question-actions button:not(.more), .found button, .answered-toggle, .diagram-failed button):hover:not(:disabled) { background: var(--key-hover); } }
 :is(.warm-start, .note-toggle, .settings-btn, .pdf-tables-btn, .page-text-btn, .qa-actions button:not(.primary), .question-actions button:not(.more), .found button, .answered-toggle, .diagram-failed button):active:not(:disabled) { transform: translateY(2px); box-shadow: none; }
 :is(.warm-start, .note-toggle, .settings-btn, .pdf-tables-btn, .page-text-btn, .qa-actions button:not(.primary), .question-actions button:not(.more), .found button, .answered-toggle, .diagram-failed button):focus-visible { outline: none; box-shadow: 0 3px 0 var(--key-lip), 0 0 0 2px var(--focus); }
 :is(.warm-start, .note-toggle, .settings-btn, .pdf-tables-btn, .page-text-btn, .qa-actions button:not(.primary), .question-actions button:not(.more), .found button, .answered-toggle, .diagram-failed button):disabled { color: var(--faint); box-shadow: 0 3px 0 var(--key-lip); }
 :is(.select-button, .ask-starters button, .tutor-acts button) { border: 0; background: var(--bg-active); }
-:is(.select-button, .ask-starters button, .tutor-acts button):hover:not(:disabled) { background: var(--key-hover); }
+@media (hover: hover) { :is(.select-button, .ask-starters button, .tutor-acts button):hover:not(:disabled) { background: var(--key-hover); } }
 .delete-choice label { border: 0; background: var(--bg-hover); }
 
 /* A floating layer reads by one deep shadow and a fill a step above `raised`, with no hairline and no ring
@@ -317,6 +318,34 @@
    saying "I float"). Rows inside light one step brighter so they still show on the brighter fill. */
 :is(.popover, .panel, .reading-for-card, .pick-bar, .touch-highlight, .phone-tools, .tutor-mention) { border: 0; }
 .popover, .reading-for-card, .tutor-mention, .popup, .toast, .tip, .hint, .note-menu, .confirm, .quiz, .collected, .back-current, .outline-panel, .side-taken, .tutor-down, .tutor-sel, .skill-fan, .review-moment, .draw-quick, .draw-find, .listen-bar, .settings-sheet { background: var(--bg-float); --bg-hover: var(--float-hover); --bg-active: var(--float-active); }
+
+/* Increase Contrast: keep the same neutral surfaces and intent colours. Labels, pane boundaries and
+   keyboard focus need to stand out even on a menu's brighter rows. The reading page can be light by itself. */
+@media (prefers-contrast: more) {
+  :root {
+    --text: #ffffff;
+    --text-read: #efefed;
+    --muted: #dadad8;
+    --faint: #c8c8c6;
+    --border: #868684;
+    --focus: #ffffff;
+    --bg-hover: #303030;
+    --bg-active: #404040;
+    --float-hover: #363636;
+    --float-active: #424242;
+  }
+  :root[data-page="light"] .reader-pane,
+  :root[data-page="light"] .settings-sample,
+  :root[data-page="light"].phone .phone-source:not(:has(.reader.noting)) > .phone-bar,
+  :root[data-page="light"].phone .looks-sheet {
+    --text: #000000;
+    --text-read: #17181b;
+    --muted: #303238;
+    --faint: #42444a;
+    --border: #75777c;
+    --focus: var(--accent);
+  }
+}
 
 /* The skill's icon stands inside its level ring (D370, Tyler's pick 4B of three, 2026-11-28): a
    tinted rounded tile behind an icon holds nothing, the ring says how far the level is. Home's rows keep their

@@ -917,6 +917,20 @@ journey("phone: the app reopens in the Forge or on the try he was on, not back o
   await page.locator(".phone-app").waitFor();
   await page.locator(".phone-skill .try-main").waitFor({ timeout: 5000 }).catch(() => { throw new Error("a reload on a try came back to the skill's page"); });
   if ((await page.locator(".phone-skill .try-title").innerText()).trim() !== title) throw new Error("it reopened on another try");
+  // The plan disappears while he practises. His words survive the web view closing at large text.
+  await tap(page, page.locator(".phone-skill .try-rehearse"));
+  const attempt = page.locator(".phone-skill .rehearsal");
+  await attempt.locator("textarea").fill("Sketch a diagram");
+  await tap(page, attempt.getByRole("button", { name: "Next" }));
+  await page.evaluate(() => document.documentElement.style.setProperty("--type", String(28 / 17)));
+  await attempt.locator("textarea").fill("Spot what I left out");
+  await settled(page);
+  if (await attempt.evaluate((el) => el.scrollWidth > el.clientWidth + 1)) throw new Error("rehearsal scrolls sideways");
+  await page.reload();
+  await tap(page, page.locator(".phone-skill .try-rehearse").filter({ hasText: "Resume rehearsal" }));
+  if (await attempt.locator("textarea").inputValue() !== "Spot what I left out") throw new Error("lost a rehearsal on reload");
+  await tap(page, attempt.getByRole("button", { name: "Pause" }));
+  await page.locator(".phone-skill .try-main").waitFor();
   // Back still goes up one at a time: the Forge, then the skill's page.
   await tap(page, page.locator(".phone-full .phone-back").first());
   await page.locator(".phone-skill .forge").waitFor();

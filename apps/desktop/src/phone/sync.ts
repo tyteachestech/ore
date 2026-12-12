@@ -123,7 +123,10 @@ const flight = singleFlight(async (): Promise<Result | null> => {
     const saved = localStorage.getItem(STATE);
     const state: State = saved ? (JSON.parse(saved) as State) : emptyState();
     // The files on disk first, then the state that says they came: never a state ahead of the folder.
-    const save = async () => (await flush(), me === latest && localStorage.setItem(STATE, JSON.stringify(state)));
+    const save = async () => {
+      await flush();
+      if (me === latest) localStorage.setItem(STATE, JSON.stringify(state));
+    };
     let shown = false;
     const progress = async (done: number, of: number) => {
       if (of >= LONG) (shown = true), dispatchEvent(new CustomEvent("ore:sync-progress", { detail: { done, of } }));
@@ -132,7 +135,7 @@ const flight = singleFlight(async (): Promise<Result | null> => {
     try {
       let r: Result;
       try {
-        r = await sync({ keys, remote: httpRemote("https://sync", "", viaShell, pushDevice()?.device), files: syncFiles(prefix, turn), state, progress });
+        r = await sync({ keys, remote: httpRemote("https://sync", "", viaShell, pushDevice()?.device), files: syncFiles(prefix, turn), state, checkpoint: save, progress });
       } finally {
         await save();
       }

@@ -109,7 +109,7 @@ export async function syncNow(lib: Library, go: typeof fetch = fetch): Promise<R
   const { code, session, state } = context(lib);
   const save = () => writeAtomic(join(home(), STATE), JSON.stringify({ library: lib.root, state }));
   try {
-    return await sync({ keys: await keysFrom(fromRecoveryCode(code)), remote: httpRemote(server(), session, go), files: folderFiles(lib), state });
+    return await sync({ keys: await keysFrom(fromRecoveryCode(code)), remote: httpRemote(server(), session, go), files: folderFiles(lib), state, checkpoint: save });
   } finally {
     save();
   }

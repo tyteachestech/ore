@@ -21,11 +21,21 @@ export type Put =
   /** The server won't keep it (the library is over its room): said in words to show. */
   | { ok: false; refused: string };
 
+export class SyncError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
 /** The library's log on Ore Sync, as a device sees it. */
 export interface Remote {
   /** The newest entry of each file changed after `since`, oldest first, the log's head, and the log's own id, which
    *  changes when the server's log starts again (emptied). */
   changes(since: number): Promise<{ entries: Entry[]; seq: number; log?: string }>;
+  /** A missing version rejects with SyncError status 404. Other failures are retried. */
   blob(name: string): Promise<Uint8Array>;
   /** A new version of a file made from version `base` (0 for a file the device never saw), or its delete. */
   put(id: string, base: number, sealed: Uint8Array | null, size: number): Promise<Put>;
@@ -59,7 +69,17 @@ export interface State {
   /** Previous synced notes seen here. Only references, never a second copy of the text. */
   notes?: NoteVersion[];
   lastComplete?: number;
-  files: Record<string, { path: string; version: number; blob: string | null; hash: string | null }>;
+  files: Record<string, SyncedFile & {
+    /** Before replacing a file, record which version the merged bytes will include. */
+    replacing?: { next: SyncedFile; size: number; hash: string; conflict: boolean };
+  }>;
+}
+
+interface SyncedFile {
+  path: string;
+  version: number;
+  blob: string | null;
+  hash: string | null;
 }
 
 export interface NoteVersion {
@@ -132,6 +152,8 @@ export interface Device {
   remote: Remote;
   files: Files;
   state: State;
+  /** Persist the expected merge fingerprint before the file can land, without advancing the cursor. */
+  checkpoint?: () => Promise<void> | void;
   /** After each file a pull took: how many of how many. The state then already holds it (save it there, and a sync
    *  cut off after resumes from that file on). */
   progress?: (done: number, of: number) => Promise<void> | void;
@@ -182,7 +204,7 @@ async function pull(d: Device, result: Result) {
 /** One version another device synced, written here, merged with any change made here since. False when it wasn't
  *  taken, to try again next sync. */
 async function take(d: Device, entry: Entry, result: Result): Promise<boolean> {
-  const was = d.state.files[entry.id];
+  let was = d.state.files[entry.id];
   if (was && was.version >= entry.version) return true;
   const sealed = entry.blob ? await d.remote.blob(entry.blob) : null;
   const theirs = sealed
@@ -195,9 +217,17 @@ async function take(d: Device, entry: Entry, result: Result): Promise<boolean> {
   const bytes = theirs && path ? pictureBytes(path, theirs.bytes) : null;
   const theirHash = bytes ? await hashOf(bytes) : null;
   const sent = theirs && bytes !== theirs.bytes ? await hashOf(theirs.bytes) : theirHash;
-  const keep = (p: string) => (d.state.files[entry.id] = { path: p, version: entry.version, blob: entry.blob, hash: sent });
+  const next = { path: path ?? "", version: entry.version, blob: entry.blob, hash: sent };
+  const accept = (file: SyncedFile, conflict = false) => {
+    if (conflict) {
+      result.conflicts.push(file.path);
+      remember(d.state, entry.id, file, true);
+    }
+    remember(d.state, entry.id, was);
+    was = d.state.files[entry.id] = file;
+  };
   // A delete of a file this device never had: kept, so its next version here is made from this one.
-  if (!path) return (keep(""), true);
+  if (!path) return (accept(next), true);
   const local = await d.files.read(path).catch((e) => {
     if (e instanceof Away) return undefined;
     throw e;
@@ -206,20 +236,40 @@ async function take(d: Device, entry: Entry, result: Result): Promise<boolean> {
     result.pending = true;
     return false;
   }
+  // A crash can leave the merged file on disk with the old cursor. Verify the whole
+  // replacement, allowing later appends here. If the server also moved on, merge
+  // from the version already incorporated, not from the older common ancestor.
+  const pending = was?.replacing;
+  if (pending && local && local.length >= pending.size && (await hashOf(local.subarray(0, pending.size))) === pending.hash) {
+    accept(pending.next, pending.conflict);
+    if (pending.next.version === entry.version) return true;
+  }
   const localHash = local ? await hashOf(local) : null;
   if (localHash !== theirHash && localHash !== (was?.hash ?? null)) {
     // Changed here too: merge from the version both started from, which the server still keeps.
     // One the server no longer keeps (a device offline past its 30 days) merges as having none.
-    const base = was?.blob ? await d.remote.blob(was.blob).then((b) => open(d.keys, entry.id, b).then((f) => f.bytes), () => null) : null;
+    // A lost connection says nothing about expiry. Leave both edits and the cursor untouched for retry.
+    const prior = was?.blob ? await d.remote.blob(was.blob).catch((e) => {
+      if (e instanceof SyncError && e.status === 404) return null;
+      throw e;
+    }) : null;
+    const base = prior ? (await open(d.keys, entry.id, prior)).bytes : null;
     const merged = merge(path, base, local, bytes);
-    if (!(await put(d, path, merged.bytes, local, result))) return false;
-    if (merged.conflict) {
-      result.conflicts.push(path);
-      remember(d.state, entry.id, { path, blob: entry.blob, hash: sent, version: entry.version }, true);
+    // Only checkpoint additions. A shorter result could already be a prefix of
+    // the old file, so matching it would not prove the replacement landed.
+    if (was && local && merged.bytes && merged.bytes.length > local.length) {
+      was.replacing = { next, size: merged.bytes.length, hash: await hashOf(merged.bytes), conflict: merged.conflict };
+      await d.checkpoint?.();
     }
-  } else if (localHash !== theirHash && !(await put(d, path, bytes, local, result))) return false;
-  remember(d.state, entry.id, was);
-  keep(path);
+    if (!(await put(d, path, merged.bytes, local, result))) {
+      if (was) delete was.replacing;
+      return false;
+    }
+    accept(next, merged.conflict);
+  } else {
+    if (localHash !== theirHash && !(await put(d, path, bytes, local, result))) return false;
+    accept(next);
+  }
   return true;
 }
 

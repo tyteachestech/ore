@@ -1,16 +1,9 @@
-import { TOO_BIG, type Entry, type Put, type Remote } from "./client.ts";
+import { SyncError, TOO_BIG, type Entry, type Put, type Remote } from "./client.ts";
 
 // The library's log on Ore Sync over HTTPS (packages/cloud/src/library.ts has the routes), signed in with the
 // session from Sign in with Apple. Anything but the server's own answers throws, and the sync tries again later.
 
-export class SyncError extends Error {
-  constructor(
-    message: string,
-    readonly status: number,
-  ) {
-    super(message);
-  }
-}
+export { SyncError } from "./client.ts";
 
 /** `device`: this device's id for Ore Sync's silent push (from /sync/devices), sent with its writes so the server
  *  never wakes it for its own. */

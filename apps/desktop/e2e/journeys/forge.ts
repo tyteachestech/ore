@@ -613,3 +613,28 @@ journey("dig and forge: an explanation and a write-up he was typing, and a try n
     await ore("skills", "set", "learning", "--goal", "");
   }
 });
+
+journey("forge: rehearse from memory, pick a different cue, then undo the plan without recording a use", async (page) => {
+  const id = await newTry(page, "Creativity", "Sketch before outlining");
+  try {
+    await page.locator(".try-rehearse").click();
+    const practice = page.locator(".rehearsal");
+    await practice.waitFor();
+    if ((await page.locator(".try-page").innerText()).includes("Sketch before outlining")) throw new Error("recall showed the plan");
+    for (const answer of ["Sketch", "Catch gaps early", "Draw two ideas", "Draw only the ending"]) {
+      await practice.locator("textarea").fill(answer);
+      await page.keyboard.press("Enter");
+    }
+    await practice.locator(".plan-line textarea").first().fill("Before the next script");
+    await practice.getByRole("button", { name: "Save plan" }).click();
+    await practice.waitFor({ state: "detached" });
+    const now = await tryById(id);
+    if (now?.when !== "Before the next script" || now.uses?.length) throw new Error("practice must only change the plan");
+    await page.keyboard.press("Meta+z");
+    await until("Undo restores the cue", async () => !(await tryById(id))?.when);
+    if (!(await tryById(id))) throw new Error("Undo removed the try");
+  } finally {
+    await page.locator(".sidebar .side-item").first().click().catch(() => {});
+    await ore("annotate", id, "--status", "deleted");
+  }
+});

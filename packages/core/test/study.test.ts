@@ -483,6 +483,34 @@ describe("review loop", () => {
 });
 
 describe("two sessions open at once (D76)", () => {
+  test("a crash just after the quick quiz end receipt leaves the next rating in the main session", async () => {
+    const { lib, a, b } = await setup();
+    const main = await startSession(lib);
+    const quiz = await startSession(lib, new Date(), { stack: true });
+    await recordReview(lib, a.meta.id, { rating: 3, confidence: 2 });
+    // Kill the writer after the durable receipt, before it can update .ore/session or release its lock.
+    const code = `
+      import { mock } from "bun:test";
+      import * as fs from "node:fs";
+      const append = fs.appendFileSync;
+      mock.module("node:fs", () => ({ ...fs,
+        appendFileSync(path, ...args) {
+          append(path, ...args);
+          if (String(path).startsWith(${JSON.stringify(paths.sessions(lib) + "/")})) process.kill(process.pid, "SIGKILL");
+        }
+      }));
+      const { endSession } = await import(${JSON.stringify(join(import.meta.dir, "../src/sessions.ts"))});
+      await endSession(${JSON.stringify(lib)});
+    `;
+    const child = Bun.spawnSync([process.execPath, "-e", code], { env: { ...process.env, ORE_NO_ENRICH: "1" } });
+    expect(child.signalCode).toBe("SIGKILL");
+    expect(readSessions(lib).find((r) => r.type === "end")).toMatchObject({ id: quiz.id, reviews: 1 });
+    const next = await recordReview(lib, b.meta.id, { rating: 4, confidence: 3 });
+    expect(next.session).toBe(main.id);
+    expect((await endSession(lib)).reviews).toBe(1);
+    expect(openSessionId(lib)).toBeNull();
+  });
+
   test("starting and ending a quick quiz leaves the main session's relearn pass owed past midnight (F597)", async () => {
     const { lib, a } = await setup();
     const main = await startSession(lib, new Date(2026, 5, 1, 23, 58));
