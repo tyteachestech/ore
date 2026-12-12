@@ -56,7 +56,9 @@ export function Rehearsal({ t, skill, onPlan, onClose }: {
     update({ original: current, edit: next });
   }
   const final = step === steps.length - 1;
-  const ready = final ? !conflict && !!edit.plan.trim() && !!edit.when.trim() : !!answers[step]?.trim();
+  // A plan he edits here needs both its lines to be saved. One he leaves as it is can be kept as it is: a try made
+  // from a highlight has no When yet, and the rehearsal still ends (it could only be paused before).
+  const ready = final ? !conflict && (!changed.length || (!!edit.plan.trim() && !!edit.when.trim())) : !!answers[step]?.trim();
 
   async function advance() {
     if (!ready || saving.current) return;

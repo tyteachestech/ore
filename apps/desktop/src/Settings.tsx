@@ -753,7 +753,7 @@ export function CloudAccount() {
         {signedIn ? (
           <>
             <Row title="Signed in with Apple" text="Your account keeps Ore Sync.">
-              <button className="settings-btn" disabled={!!busy} onClick={() => void run("out", "sign out", cloud.signOut)}>
+              <button className="settings-btn" disabled={!!busy} onClick={() => void run("out", "sign out", PHONE ? async () => (await import("./phone/sync")).signOutHere(cloud.signOut) : cloud.signOut)}>
                 {busy === "out" ? "Signing out…" : "Sign out"}
               </button>
             </Row>
@@ -777,7 +777,7 @@ export function CloudAccount() {
           </>
         ) : (
           <Row title="Account" text="Sign in to keep this Mac and your iPhone in step with Ore Sync, free up to 1 GB.">
-            <button className="apple-btn" disabled={!!busy} onClick={() => void run("in", "sign in", cloud.signIn)}>
+            <button className="apple-btn" disabled={!!busy} onClick={() => void run("in", "sign in", PHONE ? async () => ((await cloud.signIn()) ? void (await import("./phone/sync")).signedInHere() : undefined) : cloud.signIn)}>
               <AppleLogo />
               Sign in with Apple
             </button>
@@ -894,8 +894,9 @@ async function historyOfNotes(blob?: string) {
   return ore<SyncHistory>("sync", "history", ...(blob ? [blob] : []));
 }
 
-/** Like Notes, show the earlier writing on its own. A copy leaves the current note intact. */
-function SyncActivity() {
+/** Like Notes, show the earlier writing on its own. A copy leaves the current note intact. `read` is the history's
+ *  source, the tests' own in `test/fixtures/sync-activity.tsx`. */
+export function SyncActivity({ read = historyOfNotes }: { read?: typeof historyOfNotes }) {
   const [index, setIndex] = useState<NoteIndex>();
   const [problem, setProblem] = useState(syncProblem);
   const [checking, setChecking] = useState(false);
@@ -907,9 +908,10 @@ function SyncActivity() {
     const refresh = () => {
       const n = ++reads;
       setProblem(syncProblem());
-      void historyOfNotes().then((v) => {
+      void read().then((v) => {
         if (n === reads && v && typeof v !== "string") setIndex(v);
-      }, () => n === reads && setProblem("Couldn’t read sync history. Check your connection and try again."));
+        // In its own words: signed out is not a lost connection.
+      }, (e) => n === reads && setProblem(errorText(e, "read sync history")));
     };
     refresh();
     // An automatic pass may have started before the last edit. Wait for the
@@ -936,7 +938,7 @@ function SyncActivity() {
     setPreview(blob ? { blob } : undefined);
     if (!blob) return;
     try {
-      const text = await historyOfNotes(blob);
+      const text = await read(blob);
       if (typeof text !== "string") throw new Error();
       if (n === request.current) setPreview({ blob, text });
     } catch {

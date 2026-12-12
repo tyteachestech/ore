@@ -40,6 +40,18 @@ export async function forgetPush() {
   if (res?.ok) localStorage.removeItem(PUSH);
 }
 
+/** Signing out here: off the silent push first, while the session that can take this iPhone off is still held.
+ *  Signed out, the old account's library would go on waking it for changes it can no longer pull. */
+export async function signOutHere(signOut: () => Promise<void>) {
+  await forgetPush();
+  await signOut();
+}
+
+/** Signed in again with Ore Sync on: told to the silent push now, not at the next launch. */
+export async function signedInHere() {
+  if (await syncKey()) await registerPush(3);
+}
+
 /** This iPhone as Ore Sync knows it for the silent push: its push token and the id the server gave it. */
 const PUSH = "ore.sync-push";
 const pushDevice = (): { token: string; device: string } | null => {

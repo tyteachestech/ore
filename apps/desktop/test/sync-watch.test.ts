@@ -73,3 +73,56 @@ test("a watch that fails at once isn't started again at every sync", async () =>
   expect(code).toBe(0);
   expect(JSON.parse(out)).toEqual(["sync-watch-1", "sync", "sync", "sync"]);
 });
+
+test("Sync now pressed during a sync gets a fresh pass and says it is done once; a loop started again names a new watch", async () => {
+  const script = `
+    import { mock } from "bun:test";
+    globalThis.window = globalThis;
+    const calls = [];
+    let release;
+    let checked = 0;
+    addEventListener("ore:sync-checked", () => checked++);
+    mock.module("@tauri-apps/api/event", () => ({ listen: async () => () => {} }));
+    mock.module("./src/ore.ts", () => ({
+      ore: async (...a) => {
+        if (a[1] === "status") return { on: true, signedIn: true };
+        calls.push("sync");
+        await new Promise((r) => (release = r));
+        return { changed: 0, conflicts: [] };
+      },
+      oreJob: (job) => (calls.push(job), new Promise(() => {})),
+      cancelOre: async (job) => calls.push("cancel:" + job),
+    }));
+    const { keepInSync } = await import("./src/sync.ts");
+    const tick = () => new Promise((r) => setTimeout(r, 5));
+    const stop = keepInSync(() => {}, () => {});
+    dispatchEvent(new Event("focus"));
+    await tick();
+    dispatchEvent(new Event("ore:sync-request"));
+    dispatchEvent(new Event("ore:sync-request"));
+    await tick();
+    const during = { calls: [...calls], checked };
+    release(); await tick();
+    const fresh = { calls: [...calls], checked };
+    release(); await tick();
+    const done = { calls: [...calls], checked };
+    stop();
+    const stop2 = keepInSync(() => {}, () => {});
+    dispatchEvent(new Event("focus"));
+    await tick();
+    stop2();
+    console.log(JSON.stringify({ during, fresh, done, end: calls }));
+    process.exit(0);
+  `;
+  const p = Bun.spawn([process.execPath, "-e", script], { cwd: `${import.meta.dir}/..`, stdout: "pipe", stderr: "pipe" });
+  const [out, err, code] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text(), p.exited]);
+  expect(err).toBe("");
+  expect(code).toBe(0);
+  const r = JSON.parse(out);
+  // The sync already running may have missed his change: the press waits for one that began after it.
+  expect(r.during).toEqual({ calls: ["sync-watch-1", "sync"], checked: 0 });
+  expect(r.fresh).toEqual({ calls: ["sync-watch-1", "sync", "sync"], checked: 0 });
+  expect(r.done).toEqual({ calls: ["sync-watch-1", "sync", "sync"], checked: 1 });
+  // The old loop's watch is stopped by its own name, which the new loop's never shares (F-new-sync-watch-name).
+  expect(r.end.slice(3)).toEqual(["cancel:sync-watch-1", "sync-watch-2", "sync", "cancel:sync-watch-2"]);
+});

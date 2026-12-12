@@ -1,7 +1,7 @@
 // Ore Sync's core (docs/design/ore-sync.md): sealing, the merge, and devices syncing through a stand-in server.
 import { describe, expect, test } from "bun:test";
 import fc from "fast-check";
-import { Away, Changed, SyncError, emptyState, sync, type Device, type Entry, type Files, type Put, type Remote } from "../src/sync/client.ts";
+import { Away, Changed, SyncError, emptyState, recoverNote, sync, type Device, type Entry, type Files, type Put, type Remote } from "../src/sync/client.ts";
 import { fileId, fromRecoveryCode, keysFrom, newLibraryKey, open, recoveryCode, seal } from "../src/sync/crypto.ts";
 import { merge, mergeLines } from "../src/sync/merge.ts";
 import { folderFiles } from "../src/sync/folder.ts";
@@ -230,6 +230,26 @@ describe("devices in step", () => {
     await sync(mac!.d);
     expect(phone!.text()).toEqual({ "a.md": "A\nb\nC", "z.md": "two" });
     expect(mac!.text()).toEqual(phone!.text());
+  });
+
+  test("one note typed in all day can't crowd every other note out of Note history (F-new-note-history-crowded)", async () => {
+    const s = standIn();
+    const [mac] = await devices(1, s.remote, [{ "items/2026/a/notes.md": "a0", "items/2026/b/notes.md": "b0" }]);
+    await sync(mac!.d);
+    mac!.map.set("items/2026/b/notes.md", enc.encode("b1"));
+    await sync(mac!.d);
+    for (let i = 1; i <= 80; i++) {
+      mac!.map.set("items/2026/a/notes.md", enc.encode(`a${i}`));
+      await sync(mac!.d);
+    }
+    const kept = mac!.d.state.notes!;
+    expect(kept.filter((n) => n.path === "items/2026/b/notes.md")).toHaveLength(1);
+    // Its own newest few stay, newest first.
+    const own = kept.filter((n) => n.path === "items/2026/a/notes.md");
+    expect(own).toHaveLength(10);
+    expect(await recoverNote(mac!.d, own[0]!.blob)).toBe("a79");
+    // A sync that ends whole says when; one that left something waiting doesn't move it.
+    expect(mac!.d.state.lastComplete).toBeGreaterThan(0);
   });
 
   test("the same review records in reverse order converge without publishing another version", async () => {
