@@ -1,7 +1,7 @@
 // Ore Sync's silent push (packages/cloud/src/push.ts): which of a library's iPhones to wake after a write, no more
 // often than Apple allows (one now, the last of a burst later), and the call to Apple itself.
 import { expect, test } from "bun:test";
-import { apns, devices, GAP } from "../src/push.ts";
+import { apns, devices, GAP, RETRY, wroteIt } from "../src/push.ts";
 import { sqlite } from "../src/sqlite.ts";
 
 const TOKEN = (n: number) => String(n).padStart(2, "0").repeat(32);
@@ -85,8 +85,16 @@ test("a wake Apple didn't take is tried again at the next write; the signed toke
   const d = devices(sqlite(":memory:"));
   d.add(TOKEN(1), 0);
   expect(d.wrote(null, 1000)).toEqual([TOKEN(1)]);
-  d.failed(TOKEN(1));
-  expect(d.wrote(null, 2000)).toEqual([TOKEN(1)]);
+  // No sooner than a minute on, however many writes come meanwhile (F-new-refused-wake-every-write): then the
+  // alarm tries once, and a wake refused again waits for a write.
+  d.failed(TOKEN(1), 1000);
+  expect(d.wrote(null, 2000)).toEqual([]);
+  expect(d.wrote(null, 3000)).toEqual([]);
+  expect(d.next()).toBe(1000 + RETRY);
+  expect(d.due(1000 + RETRY)).toEqual([TOKEN(1)]);
+  d.failed(TOKEN(1), 1000 + RETRY);
+  expect(d.next()).toBeNull();
+  expect(d.wrote(null, 1000 + 2 * RETRY)).toEqual([TOKEN(1)]);
   const { pem } = await p8();
   const store: { v: { jwt: string; at: number } | null } = { v: null };
   const kept = { get: async () => store.v, set: async (v: { jwt: string; at: number }) => void (store.v = v) };
@@ -100,4 +108,12 @@ test("a wake Apple didn't take is tried again at the next write; the signed toke
   // Past 40 minutes it signs again.
   await apns(k, go, () => 1_000_000 + 41 * 60_000, kept)(TOKEN(1));
   expect(auths[2]).not.toBe(auths[0]);
+});
+
+test("only the request that wrote counts as a write: a read that was waiting while another device wrote wakes nobody (F-new-phone-woken-by-own-write)", () => {
+  expect(wroteIt("PUT", 200)).toBe(true);
+  expect(wroteIt("DELETE", 200)).toBe(true);
+  // The Mac's read of a file, or its write the server refused, during which the iPhone's own write landed.
+  expect(wroteIt("GET", 200)).toBe(false);
+  expect(wroteIt("PUT", 409)).toBe(false);
 });

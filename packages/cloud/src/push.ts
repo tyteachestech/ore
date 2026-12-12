@@ -7,6 +7,12 @@ import type { Sql } from "./sql.ts";
 
 /** Least time between two wakes of one device (ms): Apple's guidance is two or three background pushes an hour. */
 export const GAP = 20 * 60_000;
+/** A wake Apple didn't take is tried again no sooner than this (ms): a wrong key or a busy Apple would otherwise
+ *  be asked again at every write of a 900-file send. */
+export const RETRY = 60_000;
+/** True for the request that made a write: a read, or a write the server refused, that was waiting while another
+ *  device's write moved the log is not one, and names no writer. */
+export const wroteIt = (method: string, status: number) => (method === "PUT" || method === "DELETE") && status === 200;
 /** Devices a library keeps: the newest five. */
 const MOST = 5;
 
@@ -18,8 +24,8 @@ export interface Devices {
   forget(token: string): void;
   /** A write by `writer` (a device id, null for one with no push): the tokens to wake now. The rest are due later. */
   wrote(writer: string | null, now: number): string[];
-  /** A wake Apple didn't take: the next write tries again at once. */
-  failed(token: string): void;
+  /** A wake Apple didn't take: tried again `RETRY` on if a write comes before then, else at the next write. */
+  failed(token: string, now: number): void;
   /** Tokens whose later wake is due by `now`. */
   due(now: number): string[];
   /** When the next later wake is due, or null. */
@@ -41,7 +47,7 @@ export function devices(db: Sql, gap = GAP): Devices {
       return id;
     },
     remove: (id) => db.run("DELETE FROM sync_devices WHERE id = ?", id),
-    failed: (token) => db.run("UPDATE sync_devices SET pushed = NULL WHERE token = ?", token),
+    failed: (token, now) => db.run("UPDATE sync_devices SET pushed = ?, due = NULL WHERE token = ?", now - gap + RETRY, token),
     forget: (token) => db.run("DELETE FROM sync_devices WHERE token = ?", token),
     wrote(writer, now) {
       const now_: string[] = [];

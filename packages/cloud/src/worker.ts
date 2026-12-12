@@ -4,7 +4,7 @@ import { randomBytes } from "node:crypto";
 import { limiter } from "./auth.ts";
 import { aiFromEnv, authFromEnv, BUSY, handler, HOURLY, json, MAX_UPLOAD, TOO_BIG, type Sync } from "./handler.ts";
 import { library, syncRoute, type Blobs, type Library as Log } from "./library.ts";
-import { apns, devices, type Devices, type Sent } from "./push.ts";
+import { apns, devices, wroteIt, type Devices, type Sent } from "./push.ts";
 import { objectSql } from "./sql.ts";
 
 /** Ore Cloud on Cloudflare (D402, #550). The Worker sends every request to one Durable Object, `Ore`, which
@@ -118,7 +118,9 @@ export class Library extends DurableObject<Env> {
     const now = this.head();
     if (now.seq !== before) {
       // The library's iPhones, but the one that wrote, are woken to pull (or later, past Apple's few an hour).
-      if (this.push) {
+      // Only for the request that wrote: a read that waited on R2 while an iPhone's write landed names no device,
+      // and would wake that iPhone for its own write.
+      if (this.push && wroteIt(req.method, res.status)) {
         const tokens = this.devices.wrote(url.searchParams.get("device"), Date.now());
         if (tokens.length) this.ctx.waitUntil(this.wake(tokens));
       }
@@ -139,7 +141,7 @@ export class Library extends DurableObject<Env> {
     for (const t of tokens) {
       const sent = await this.push(t);
       if (sent === "gone") this.devices.forget(t);
-      else if (sent === "failed") this.devices.failed(t);
+      else if (sent === "failed") this.devices.failed(t, Date.now());
     }
   }
   /** One alarm for both: the next prune and the next later wake, whichever comes first. */

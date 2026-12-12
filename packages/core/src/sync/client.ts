@@ -249,10 +249,16 @@ async function take(d: Device, entry: Entry, result: Result): Promise<boolean> {
     // Changed here too: merge from the version both started from, which the server still keeps.
     // One the server no longer keeps (a device offline past its 30 days) merges as having none.
     // A lost connection says nothing about expiry. Leave both edits and the cursor untouched for retry.
+    // A server that answers but can't give this one version holds back this file alone: the rest still syncs.
     const prior = was?.blob ? await d.remote.blob(was.blob).catch((e) => {
       if (e instanceof SyncError && e.status === 404) return null;
+      if (e instanceof SyncError && e.status >= 500) return undefined;
       throw e;
     }) : null;
+    if (prior === undefined) {
+      result.pending = true;
+      return false;
+    }
     const base = prior ? (await open(d.keys, entry.id, prior)).bytes : null;
     const merged = merge(path, base, local, bytes);
     // Only checkpoint additions. A shorter result could already be a prefix of

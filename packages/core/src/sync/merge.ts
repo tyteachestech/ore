@@ -19,8 +19,9 @@ export function merge(path: string, base: Uint8Array | null, mine: Uint8Array | 
   if (!mine || !theirs) return { bytes: mine ?? theirs, conflict: false };
   if (equal(mine, theirs)) return { bytes: mine, conflict: false };
   // A restored device can share its predecessor's log name. Ratings, Undo and session receipts are append-only,
-  // even without a common version or after an interrupted merge.
-  if (/^(?:reviews|sessions)\/\d{4}-\d{2}\b[^/]*\.jsonl$/.test(path)) return { bytes: unionLog(mine, theirs), conflict: false };
+  // even without a common version or after an interrupted merge. A line of the common version that one side no
+  // longer has was taken out there (a log put back from the library's history) and stays out.
+  if (/^(?:reviews|sessions)\/\d{4}-\d{2}\b[^/]*\.jsonl$/.test(path)) return { bytes: unionLog(mine, theirs, base), conflict: false };
   const [b, m, t] = [base ? asText(base) : "", asText(mine), asText(theirs)];
   // No version both started from (a device whose copy came some other way, or a base the server no longer keeps):
   // nothing says which lines are whose, so this device's file stands and theirs stays a version.
@@ -35,27 +36,40 @@ export function merge(path: string, base: Uint8Array | null, mine: Uint8Array | 
 
 // Preserve the bytes of even a torn UTF-8 line for doctor. A missing final newline must
 // not swallow the first record from the other device. Only whole, identical lines coalesce.
-function unionLog(mine: Uint8Array, theirs: Uint8Array): Uint8Array {
+function unionLog(mine: Uint8Array, theirs: Uint8Array, base: Uint8Array | null): Uint8Array {
   const out = new Uint8Array(mine.length + theirs.length + 2);
   const seen = new Set<string>();
   // A single-byte key distinguishes even invalid UTF-8 without expanding the bytes to decimal.
   // Write the original bytes, never the key. Keep the server's order so two devices holding
   // the same records in a different order agree immediately, without another upload.
   const keyOf = new TextDecoder("latin1");
-  let at = 0;
-  for (const bytes of [theirs, mine]) {
+  const each = (bytes: Uint8Array, line: (line: Uint8Array, key: string) => void) => {
     for (let start = 0, end; start < bytes.length; start = end + 1) {
       end = bytes.indexOf(10, start);
       if (end < 0) end = bytes.length;
-      const line = bytes.subarray(start, end);
-      if (!line.length) continue;
-      const key = keyOf.decode(line);
-      if (seen.has(key)) continue;
+      if (end > start) line(bytes.subarray(start, end), keyOf.decode(bytes.subarray(start, end)));
+    }
+  };
+  const keys = (bytes: Uint8Array) => {
+    const set = new Set<string>();
+    each(bytes, (_, key) => set.add(key));
+    return set;
+  };
+  // Taken out on one side since the version both started from.
+  const gone = new Set<string>();
+  if (base) {
+    const [m, t] = [keys(mine), keys(theirs)];
+    each(base, (_, key) => (m.has(key) && t.has(key) ? undefined : gone.add(key)));
+  }
+  let at = 0;
+  for (const bytes of [theirs, mine]) {
+    each(bytes, (line, key) => {
+      if (seen.has(key) || gone.has(key)) return;
       seen.add(key);
       out.set(line, at);
       at += line.length;
       out[at++] = 10;
-    }
+    });
   }
   return out.subarray(0, at);
 }

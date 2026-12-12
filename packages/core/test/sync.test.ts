@@ -125,6 +125,16 @@ describe("merging two edits", () => {
     expect(merged.conflict).toBe(false);
   });
 
+  test("a rating taken out of a review log on one device stays out when the other device adds one (F-new-log-union-returns)", () => {
+    const log = "reviews/2026-12.mac.jsonl";
+    const [one, two, three] = ['{"rating":1}\n', '{"rating":2}\n', '{"rating":3}\n'];
+    // Restored from the library's history without its second rating, while the other device rated once more.
+    expect(m(log, one + two, one, one + two + three)).toEqual({ text: one + three, conflict: false });
+    expect(m(log, one + two, one + two + three, one)).toEqual({ text: one + three, conflict: false });
+    // With no version both started from, nothing says a line was taken out: every line stays.
+    expect(m(log, null, one, one + two + three)).toEqual({ text: one + two + three, conflict: false });
+  });
+
   test("edits to different lines both stand", () => {
     expect(m("n.md", "a\nb\nc\nd", "A\nb\nc\nd", "a\nb\nc\nD")).toEqual({ text: "A\nb\nc\nD", conflict: false });
   });
@@ -188,6 +198,35 @@ describe("merging two edits", () => {
 });
 
 describe("devices in step", () => {
+  test("a common version the server fails to give holds back that one file, and the rest still syncs (F-new-sync-one-bad-file)", async () => {
+    const s = standIn();
+    const [mac, phone] = await devices(2, s.remote, [{ "a.md": "a\nb\nc", "z.md": "one" }]);
+    await sync(mac!.d);
+    await sync(phone!.d);
+    const common = s.head.get(await fileId(mac!.d.keys, "a.md"))!.blob!;
+    mac!.map.set("a.md", enc.encode("A\nb\nc"));
+    mac!.map.set("z.md", enc.encode("two"));
+    await sync(mac!.d);
+    phone!.map.set("a.md", enc.encode("a\nb\nC"));
+    // The server answers, but can't give that one old version right now.
+    let down = true;
+    const blob = s.remote.blob;
+    s.remote.blob = async (name) => {
+      if (down && name === common) throw new SyncError("Ore Cloud answered 500", 500);
+      return blob(name);
+    };
+    const before = phone!.d.state.lastComplete;
+    const held = await sync(phone!.d);
+    expect(held.pending).toBe(true);
+    expect(phone!.text()).toEqual({ "a.md": "a\nb\nC", "z.md": "two" });
+    expect(phone!.d.state.lastComplete).toBe(before);
+    down = false;
+    expect((await sync(phone!.d)).pending).toBeUndefined();
+    await sync(mac!.d);
+    expect(phone!.text()).toEqual({ "a.md": "A\nb\nC", "z.md": "two" });
+    expect(mac!.text()).toEqual(phone!.text());
+  });
+
   test("the same review records in reverse order converge without publishing another version", async () => {
     const s = standIn();
     const path = "reviews/2026-11.iphone.jsonl";

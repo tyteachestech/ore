@@ -8,6 +8,14 @@ export type Tile = { key: "kept" | "depth"; value: string; label: string; hint?:
 /** A line of the mole's. `rare`: a thing most sessions don't have, which leads and wears its own mark (D247). */
 export type Said = { text: string; hint?: string; verdict?: true; rare?: { kind: "level"; skill: string } | { kind: "then" } | { kind: "long" } | { kind: "rescued" } };
 
+/** The skills that reached a new level in this session. Only skills it moved: a level synced in from another
+ *  device while it ran isn't this session's. A level counts an exercise in every skill it is filed under, so
+ *  the receipt's `other_skills` count as moved beside each exercise's first. */
+export function levelUps(s: SessionEnd, t: Today, b: Today | null): Today["skills"] {
+  const moved = new Set([...(s.cut ?? []), ...(s.polished ?? []), ...(s.kept_skills ?? []).map((k) => k.skill), ...(s.other_skills ?? [])]);
+  return t.skills.filter((k) => moved.has(k.skill) && k.level > (b?.skills.find((x) => x.skill === k.skill)?.level ?? k.level));
+}
+
 /** How many lines a session's end may say (Tyler: "keep it to 2, maybe 3 max"). */
 const SAID_MAX = 3;
 

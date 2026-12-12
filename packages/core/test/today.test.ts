@@ -745,6 +745,21 @@ describe("strength breakdown and peak level (D63)", () => {
     expect(end.depth_extra_days).toBe(Math.round(Math.min(DEPTH_CAP_DAYS, third.state_after.stability)));
   });
 
+  test("a session's end names every skill its exercises are filed under, not only each one's first (F-new-level-second-skill)", async () => {
+    const { lib, cards } = await library(2, ["writing", "teaching"]);
+    const t = new Date("2026-01-01T09:00:00Z");
+    await startSession(lib, t);
+    await recordReview(lib, cards[0]!.meta.id, { rating: 3, confidence: 2, now: t });
+    const end = await endSession(lib, new Date(t.getTime() + 60e3));
+    expect(end.kept_skills).toEqual([{ skill: "writing", n: 1 }]);
+    expect(end.other_skills).toEqual(["teaching"]);
+    // One skill each: nothing more to name.
+    const one = await library(1);
+    await startSession(one.lib, t);
+    await recordReview(one.lib, one.cards[0]!.meta.id, { rating: 3, confidence: 2, now: t });
+    expect((await endSession(one.lib, new Date(t.getTime() + 60e3))).other_skills).toBeUndefined();
+  });
+
   test("a session's end says how many memories each skill kept, most first", async () => {
     const { lib, cards } = await library(3);
     const [a, b, c] = cards.map((x) => x.meta.id) as [string, string, string];
