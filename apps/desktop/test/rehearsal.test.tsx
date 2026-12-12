@@ -122,7 +122,7 @@ test("the try page hides the passage during rehearsal and a paused attempt offer
   }
 });
 
-test("a rehearsal of a try with no When can end as it is: the cue is offered, never demanded (F-new-rehearsal-needs-when)", async () => {
+test("a rehearsal of a try with no When can end as it is: the cue is offered, never demanded (F1299)", async () => {
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);

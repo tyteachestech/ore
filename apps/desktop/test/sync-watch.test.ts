@@ -123,6 +123,6 @@ test("Sync now pressed during a sync gets a fresh pass and says it is done once;
   expect(r.during).toEqual({ calls: ["sync-watch-1", "sync"], checked: 0 });
   expect(r.fresh).toEqual({ calls: ["sync-watch-1", "sync", "sync"], checked: 0 });
   expect(r.done).toEqual({ calls: ["sync-watch-1", "sync", "sync"], checked: 1 });
-  // The old loop's watch is stopped by its own name, which the new loop's never shares (F-new-sync-watch-name).
+  // The old loop's watch is stopped by its own name, which the new loop's never shares (F1300).
   expect(r.end.slice(3)).toEqual(["cancel:sync-watch-1", "sync-watch-2", "sync", "cancel:sync-watch-2"]);
 });

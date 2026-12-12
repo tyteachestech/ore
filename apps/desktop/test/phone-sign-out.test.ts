@@ -3,7 +3,7 @@ import { expect, test } from "bun:test";
 // Signing out on the iPhone (src/phone/sync.ts): this phone comes off Ore Sync's silent push while the session
 // that can take it off is still held; signed in again, it is told to the push at once. Run in its own process, so
 // the mocks never reach another test.
-test("signing out on the iPhone takes it off the silent push first; signing in again puts it back (F-new-signed-out-still-woken)", async () => {
+test("signing out on the iPhone takes it off the silent push first; signing in again puts it back (F1298)", async () => {
   const script = `
     import { mock } from "bun:test";
     const store = new Map([["ore.sync-push", JSON.stringify({ token: "ab", device: "dev1" })]]);

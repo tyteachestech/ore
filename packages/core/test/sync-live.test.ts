@@ -99,7 +99,7 @@ test("a log that started again (another account, a wipe) is news even at a lower
   expect(asked).toEqual(["sync", "sync"]);
 });
 
-test("a line gone quiet (the Mac slept, the network changed) is closed and dialled again (F-new-live-line-deaf)", async () => {
+test("a line gone quiet (the Mac slept, the network changed) is closed and dialled again (F1297)", async () => {
   // This server never answers a ping, as a half-open socket doesn't.
   const s = stand(5);
   stop = listenLive(s.url, () => "s", () => ({ seq: 5 }), () => {}, { first: 20, settle: 10, ping: 30 });

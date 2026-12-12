@@ -232,7 +232,7 @@ describe("devices in step", () => {
     expect(mac!.text()).toEqual(phone!.text());
   });
 
-  test("one note typed in all day can't crowd every other note out of Note history (F-new-note-history-crowded)", async () => {
+  test("one note typed in all day can't crowd every other note out of Note history (F1296)", async () => {
     const s = standIn();
     const [mac] = await devices(1, s.remote, [{ "items/2026/a/notes.md": "a0", "items/2026/b/notes.md": "b0" }]);
     await sync(mac!.d);
