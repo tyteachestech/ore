@@ -8,7 +8,7 @@ import { paths, type Library } from "./library.ts";
 import { withLock } from "./lock.ts";
 import { orderQueue, pace, placeRetries, winFirst, type QueueEntry } from "./queue.ts";
 import { findVariant } from "./remix.ts";
-import { appendReview, appendUndo, lineId, readReviews, reviewTimes, type FsrsState, type Review } from "./reviews.ts";
+import { appendReview, appendUndo, lineId, questionHash, readReviews, reviewTimes, type FsrsState, type Review } from "./reviews.ts";
 import { emptyState, loadParams, merged, nextState, replay, retrievability } from "./scheduler.ts";
 import { NO_SKILL } from "./no-skill.ts";
 import { openSessionId, openSessionIds, readSessions } from "./sessions.ts";
@@ -78,7 +78,7 @@ export async function recordReview(lib: Library, cardRef: string, input: ReviewI
     // A draft's first review finishes it; it counts as live from then on (the index reads that from the
     // log), so the card file is only written when its text changes.
     const finishing = card.meta.state === "draft" && prior.length === 0;
-    const variant = input.variant ? findVariant(lib, card.meta.id, input.variant).id : undefined;
+    const variant = input.variant ? findVariant(lib, card.meta.id, input.variant) : undefined;
     const session = input.session ?? openSessionId(lib) ?? undefined;
     const review: Review = {
       ts: nowIso(now),
@@ -93,7 +93,8 @@ export async function recordReview(lib: Library, cardRef: string, input: ReviewI
       state_before: before,
       state_after: after,
       finishing: finishing || undefined,
-      variant,
+      variant: variant?.id,
+      question_hash: input.answer?.trim() ? questionHash(variant?.question ?? card.question) : undefined,
       in_head: input.in_head || undefined,
       cued: input.cued || undefined,
       retried: input.retried || undefined,

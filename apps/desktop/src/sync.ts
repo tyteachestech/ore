@@ -15,6 +15,7 @@ export function keepInSync(changed: () => void, say: SyncSay): () => void {
   let busy = false;
   // A change seen while a sync ran (one it may have missed): one more sync once it ends.
   let again = false;
+  let manualWaiting = false;
   let stopped = false;
   let watching = false;
   let watches = 0;
@@ -39,9 +40,14 @@ export function keepInSync(changed: () => void, say: SyncSay): () => void {
       })
       .finally(() => mine === watches && (watching = false));
   };
-  const run = async (heard = false) => {
+  const run = async (heard = false, manual = false) => {
     if (stopped) return;
-    if (busy) return void (again ||= heard);
+    if (busy) {
+      again ||= heard;
+      manualWaiting ||= manual;
+      return;
+    }
+    manualWaiting = false;
     busy = true;
     again = false;
     try {
@@ -49,6 +55,7 @@ export function keepInSync(changed: () => void, say: SyncSay): () => void {
       const status = await ore<SyncStatus>("sync", "status").catch(() => null);
       if (!status?.on || !status.signedIn) {
         unwatch();
+        if (manual) tell(new Error("Check that Ore Sync is on and you’re signed in."));
         return;
       }
       watch();
@@ -59,13 +66,16 @@ export function keepInSync(changed: () => void, say: SyncSay): () => void {
       tell(e instanceof Error ? e : new Error(String(e)));
     } finally {
       busy = false;
-      if (again) void run(true);
+      if (manual && !stopped) window.dispatchEvent(new window.Event("ore:sync-checked"));
+      if (again) void run(true, manualWaiting);
     }
   };
   const first = setTimeout(() => run(), 3000);
   const timer = setInterval(() => run(), EVERY);
   const heard = listen("ore-sync-watch", () => void run(true)).catch(() => () => {});
-  const now = () => void run();
+  const now = () => void run(true);
+  const check = () => void run(true, true);
+  addEventListener("ore:sync-request", check);
   addEventListener("blur", now);
   addEventListener("focus", now);
   return () => {
@@ -74,6 +84,7 @@ export function keepInSync(changed: () => void, say: SyncSay): () => void {
     clearInterval(timer);
     void heard.then((off) => off());
     unwatch();
+    removeEventListener("ore:sync-request", check);
     removeEventListener("blur", now);
     removeEventListener("focus", now);
   };

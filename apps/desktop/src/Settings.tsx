@@ -1,3 +1,5 @@
+import { Working } from "./Working";
+import { syncProblem, SYNC_UPDATED } from "./sync-said";
 import { popUpShift } from "./pop-up";
 import { BookOpen, CaretUpDown, GearSix, Tick, Keyboard, MagnifyingGlass, Minus, Plus, Sparkle, Target, X } from "./icons";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
@@ -11,7 +13,7 @@ import { escTaken, Hint } from "./Hint";
 import { onBackdrop, Trap } from "./Trap";
 import { comboOf, inTextField, is, label, rebind, useKeymap } from "./keys";
 import { change, valueChange } from "./change";
-import { ore, opt, PHONE } from "./ore";
+import { ore, opt, PHONE, type SyncHistory } from "./ore";
 import { cloud } from "./cloud";
 import { MoreButton } from "./Menu";
 import { setSounds, setVoice, useSounds, useVoice } from "./sfx";
@@ -99,7 +101,7 @@ export type { Section as SettingsSection };
 /** The iPhone's Settings says the same (phone/Settings.tsx). */
 export const VOICE_TEXT = "A word from the mole when a session ends on a new level, a met goal or a rare recall.";
 
-export function Settings({ section: initial, onClose, notify }: { section?: Section; onClose: () => void; notify: Notify }) {
+export function Settings({ section: initial, onClose, notify, giveBack }: { giveBack: () => HTMLElement | null; section?: Section; onClose: () => void; notify: Notify }) {
   const [section, setSection] = useState<Section>(() => initial ?? (SECTIONS.some((s) => s.id === load(LAST)) ? (load(LAST) as Section) : SECTIONS[0].id));
   const [data, setData] = useState<Data | null>(null);
   const styleCtl = useStyleControls();
@@ -107,7 +109,9 @@ export function Settings({ section: initial, onClose, notify }: { section?: Sect
   const voice = useVoice();
   const [error, setError] = useState<string | null>(null);
   const ref = useRef<HTMLDivElement>(null);
-  useFocusWhileMounted(ref);
+  // F1253: the model menu lives in a portal. A quick second Escape can close
+  // this sheet before the portal hands the keys back to its (now gone) button.
+  useFocusWhileMounted(ref, giveBack);
 
   const changes = useLibraryChanges();
   // Until the saved settings are read a section shows only this device's own switches, which looked like the whole
@@ -317,7 +321,7 @@ export function Settings({ section: initial, onClose, notify }: { section?: Sect
     <div className="settings" onMouseDown={onBackdrop(onClose)}>
       <div className="titlebar" data-tauri-drag-region />
       <Trap>
-      <div className="settings-sheet" ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Settings">
+      <div className="settings-sheet" ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Settings" data-gives-back="">
       <Tabs.Root className="settings-tabs" orientation={across ? "horizontal" : "vertical"} value={section} onValueChange={pick}>
         <nav className={`settings-side${searching ? " searching" : ""}`}>
           <div className="settings-head">
@@ -877,9 +881,106 @@ function SyncRows() {
           <button className="settings-btn" onClick={() => void macOn()}>Turn on</button>
         </Row>
       )}
+      {on && <SyncActivity />}
       {error && <p className="err cloud-error" role="alert">{error}</p>}
     </>
   );
+}
+
+type NoteIndex = Exclude<SyncHistory, string>;
+
+async function historyOfNotes(blob?: string) {
+  if (PHONE) return (await import("./phone/sync")).noteHistory(blob);
+  return ore<SyncHistory>("sync", "history", ...(blob ? [blob] : []));
+}
+
+/** Like Notes, show the earlier writing on its own. A copy leaves the current note intact. */
+function SyncActivity() {
+  const [index, setIndex] = useState<NoteIndex>();
+  const [problem, setProblem] = useState(syncProblem);
+  const [checking, setChecking] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const [preview, setPreview] = useState<{ blob: string; text?: string; error?: string; copied?: boolean }>();
+  const request = useRef(0);
+  useEffect(() => {
+    let reads = 0;
+    const refresh = () => {
+      const n = ++reads;
+      setProblem(syncProblem());
+      void historyOfNotes().then((v) => {
+        if (n === reads && v && typeof v !== "string") setIndex(v);
+      }, () => n === reads && setProblem("Couldn’t read sync history. Check your connection and try again."));
+    };
+    refresh();
+    // An automatic pass may have started before the last edit. Wait for the
+    // requested pass even when another one finishes while it is queued.
+    const checked = () => setChecking(false);
+    window.addEventListener("ore:sync-checked", checked);
+    window.addEventListener(SYNC_UPDATED, refresh);
+    return () => {
+      reads++;
+      window.removeEventListener("ore:sync-checked", checked);
+      window.removeEventListener(SYNC_UPDATED, refresh);
+    };
+  }, []);
+  useEffect(() => {
+    if (!checking) return;
+    const timeout = setTimeout(() => {
+      setChecking(false);
+      setProblem("Still waiting for a sync result. You can check again.");
+    }, 30000);
+    return () => clearTimeout(timeout);
+  }, [checking]);
+  const select = async (blob?: string) => {
+    const n = ++request.current;
+    setPreview(blob ? { blob } : undefined);
+    if (!blob) return;
+    try {
+      const text = await historyOfNotes(blob);
+      if (typeof text !== "string") throw new Error();
+      if (n === request.current) setPreview({ blob, text });
+    } catch {
+      if (n === request.current) setPreview({ blob, error: "Couldn’t open this version. It may have expired, or you may be offline." });
+    }
+  };
+  const copy = async () => {
+    if (!preview?.text) return;
+    const n = request.current;
+    try {
+      await navigator.clipboard.writeText(preview.text);
+      if (n === request.current) setPreview({ ...preview, copied: true, error: undefined });
+    } catch {
+      if (n === request.current) setPreview({ ...preview, error: "Select the text above to copy it manually." });
+    }
+  };
+  const last = index?.lastComplete;
+  const status = last ? "Last completed sync " + new Date(last).toLocaleString() + "." : "No completed sync recorded yet.";
+  return <>
+    <Row title="Sync status" text={checking ? "Checking…" : problem || (index ? status : "Reading sync history…")}>
+      <button className="settings-btn" disabled={checking} onClick={() => { setChecking(true); window.dispatchEvent(new window.Event("ore:sync-request")); }}>Sync now</button>
+    </Row>
+    {!!index?.notes.length && <>
+      <Row title="Note history" text="Recent versions seen on this device. Copy text back into a note before the version expires.">
+        <button className="settings-btn" aria-expanded={expanded} onClick={() => { setExpanded(!expanded); void select(); }}>{expanded ? "Hide" : "Show"}</button>
+      </Row>
+      {expanded && index.notes.map((v) => {
+        const open = preview?.blob === v.blob;
+        const name = v.path.split("/").at(-2)?.replace(/-[0-9A-Z]{26}$/i, "").replaceAll("-", " ") || "Note";
+        return <div key={v.blob}>
+          <Row title={name} text={(v.conflict ? "Edited on both devices · " : "") + new Date(v.at).toLocaleString()}>
+            <button className="settings-btn" aria-expanded={open} onClick={() => void select(open ? undefined : v.blob)}>{open ? "Close" : "Preview"}</button>
+          </Row>
+          {open && <>
+            {preview.text !== undefined ? <>
+              <textarea className="field note-version" aria-label="Earlier note" readOnly value={preview.text} />
+              <button className="settings-btn" disabled={!preview.text} onClick={() => void copy()}>{preview.copied ? "Copied" : "Copy text"}</button>
+            </> : !preview.error && <p role="status"><Working label="Opening version…" /></p>}
+            {preview.error && <p className="err cloud-error" role="alert">{preview.error}</p>}
+          </>}
+        </div>;
+      })}
+    </>}
+  </>;
 }
 
 /** Words typed in When you review and not yet sent, with the saved cue they were typed over: the app closed or the
@@ -1028,9 +1129,9 @@ function SelectMenu({ label, value, options, disabled, onChange }: { label: stri
   };
   // Rows that arrive under an open menu (the models, asked when Settings opens) redraw the row he was on: the
   // keys go back to the current choice, where they fell to the page and ↑ ↓ did nothing (F1112).
-  useEffect(() => {
+  useLayoutEffect(() => {
     const menu = list.current;
-    if (menu && !menu.querySelector('[role="menuitemradio"]:focus')) (menu.querySelector<HTMLElement>('[data-state="checked"]') ?? menu.querySelector<HTMLElement>('[role="menuitemradio"]'))?.focus({ preventScroll: true });
+    if (menu && menu.dataset.state === "open" && !menu.querySelector('[role="menuitemradio"]:focus')) (menu.querySelector<HTMLElement>('[data-state="checked"]') ?? menu.querySelector<HTMLElement>('[role="menuitemradio"]'))?.focus({ preventScroll: true });
   }, [options.map((o) => `${o.id} ${o.description ? 1 : 0}`).join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
   const current = options.find((o) => o.id === value)?.label ?? value;
   return (

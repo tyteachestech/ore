@@ -194,7 +194,7 @@ describe("card remixing (D66)", () => {
     const vs = readVariants(lib, c.meta.id);
     expect(vs.map((v) => v.status)).toEqual(["ready", "rejected", "ready"]);
     expect(vs[1]!.reason).toContain("idea the card doesn't have");
-    expect(vs[0]).toMatchObject({ maps: [0, 1], ai: { prompt_version: "variant@2" }, check_ai: { prompt_version: "variant-check@2" } });
+    expect(vs[0]).toMatchObject({ maps: [0, 1], ai: { prompt_version: "variant@3" }, check_ai: { prompt_version: "variant-check@2" } });
     // The writer saw the rejected one and why; the checker saw each point beside the original point it tests.
     const calls = readFileSync(join(binDir, "args.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l) as string[]);
     expect(calls[5]![1]).toContain("idea the card doesn't have");

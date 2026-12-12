@@ -35,6 +35,7 @@ export const ReviewSchema = z.object({
   state_after: FsrsStateSchema,
   finishing: z.boolean().optional(),
   variant: z.string().optional(), // the remixed version shown (D66); absent for the original
+  question_hash: z.string().optional(), // wording at the time of a written answer, for Then and now
   in_head: z.boolean().optional(), // an Explain card answered in his head, self-marked (D68)
   cued: z.number().int().min(1).max(2).optional(), // how many hints he took before answering (D358)
   retried: z.boolean().optional(), // a typed Fact that did not match on the first Check and got its second try (D372)
@@ -47,6 +48,9 @@ export type Review = z.infer<typeof ReviewSchema>;
  *  without it (an older build) takes back every review of that card at that time. */
 export const UndoSchema = z.object({ ts: z.string(), card: z.string(), undo: z.string(), of: z.string().optional() });
 export type Undo = z.infer<typeof UndoSchema>;
+
+/** Edits can keep an exercise or variant id. Never pair answers on the id alone. */
+export const questionHash = (text: string) => createHash("sha256").update(text.trim()).digest("hex").slice(0, 32);
 
 /** A short name for one review line, as read from the log. */
 export const lineId = (r: Review): string => createHash("sha256").update(JSON.stringify(r)).digest("hex").slice(0, 16);

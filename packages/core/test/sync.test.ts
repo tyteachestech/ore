@@ -534,3 +534,24 @@ describe("orders nobody wrote down", () => {
     );
   });
 });
+
+test("a conflict keeps the other note accessible after restart, without saving its text in state", async () => {
+  const s = standIn();
+  const path = "skills/writing/notes.md";
+  const [a, b] = await devices(2, s.remote, [{ [path]: "base" }]);
+  await sync(a!.d);
+  await sync(b!.d);
+  a!.map.set(path, enc.encode("first edit"));
+  b!.map.set(path, enc.encode("second edit"));
+  await sync(a!.d);
+  await sync(b!.d);
+  const { recoverNote } = await import("../src/sync/client.ts");
+  const state = JSON.parse(JSON.stringify(b!.d.state));
+  expect(JSON.stringify(state)).not.toContain("first edit");
+  const v = state.notes.find((n: { conflict?: boolean }) => n.conflict);
+  expect(await recoverNote({ ...b!.d, state }, v.blob)).toBe("first edit");
+  expect(b!.text()[path]).toBe("second edit");
+  await expect(recoverNote(b!.d, "unknown")).rejects.toThrow(/available/);
+  s.blobs.delete(v.blob);
+  await expect(recoverNote(b!.d, v.blob)).rejects.toThrow();
+});

@@ -895,3 +895,31 @@ describe("two devices' reviews of one exercise, merged (Codex deep scan 3)", () 
     expect(libraryStats(lib).total.retention_n).toBe(0); // merged: due June 3, so June 2 was early
   });
 });
+
+test("Then and now only pairs answers to the same question, including remixes", async () => {
+  for (const same of [false, true]) {
+    const { lib, cards } = await library(1);
+    const card = cards[0]!.meta.id;
+    const now = new Date();
+    const old = new Date(+now - 35 * 864e5);
+    const v = { id: "V1", rev: 1, card, type: "new-case", setting: "a team", question: "When will the team practice?", answer: "Monday", rubric: ["days"], maps: [0], status: "ready", created: old.toISOString(), ai: { vendor: "claude", model: "fixture", prompt_version: "variant@1" } };
+    appendJsonl(paths.variants(lib, card), v);
+    await recordReview(lib, card, { rating: 1, confidence: 1, answer: "I forget", now: old, variant: same ? v.id : undefined });
+    await startSession(lib, now);
+    await recordReview(lib, card, { rating: 3, confidence: 2, answer: "Monday", now, variant: v.id });
+    const pair = (await endSession(lib, now)).then_now;
+    if (same) expect(pair?.question).toBe(v.question);
+    else expect(pair).toBeUndefined();
+  }
+});
+
+test("Then and now never puts earlier words under a rewritten question", async () => {
+  const { lib, cards } = await library(1);
+  const card = cards[0]!.meta.id;
+  const now = new Date();
+  await recordReview(lib, card, { rating: 1, confidence: 1, answer: "A guess", now: new Date(+now - 35 * 864e5) });
+  writeCardContent(findCard(lib, card), { question: "What changed in the second example?" });
+  await startSession(lib, now);
+  await recordReview(lib, card, { rating: 3, confidence: 2, answer: "The scope", now });
+  expect((await endSession(lib, now)).then_now).toBeUndefined();
+});

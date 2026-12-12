@@ -4,7 +4,7 @@ import { appendJsonl, deviceLog, readJsonl, visible, writeAtomic } from "./fsuti
 import { localDay, nowIso, ulid } from "./ids.ts";
 import { paths, type Library } from "./library.ts";
 import { withLock } from "./lock.ts";
-import { readReviews } from "./reviews.ts";
+import { questionHash, readReviews } from "./reviews.ts";
 import { findCard } from "./cards.ts";
 import { findVariant } from "./remix.ts";
 import { loadParams, merged, retrievability } from "./scheduler.ts";
@@ -256,11 +256,13 @@ function receipt(lib: Library, now: Date, caughtUp: boolean, id: string | null):
   let thenNow: SessionReceipt["then_now"];
   if (!shown) {
     for (const x of kept) {
-      if (!x.answer?.trim()) continue;
-      const was = all.find((r) => r.card === x.card && r.session !== id && !!r.answer?.trim() && (r.rating === 1 || r.confidence === 1) && at - Date.parse(r.ts) >= THEN_NOW_BACK_DAYS * 864e5);
+      if (!x.answer?.trim() || !x.question_hash) continue;
+      const was = all.find((r) => r.card === x.card && r.variant === x.variant && r.question_hash === x.question_hash && r.session !== id && !!r.answer?.trim() && (r.rating === 1 || r.confidence === 1) && at - Date.parse(r.ts) >= THEN_NOW_BACK_DAYS * 864e5);
       if (!was || (thenNow && was.ts >= thenNow.then_ts)) continue;
       try {
-        thenNow = { card: x.card, question: findCard(lib, x.card).question, then_ts: was.ts, then: was.answer!.trim(), now: x.answer.trim() };
+        const question = (x.variant ? findVariant(lib, x.card, x.variant) : findCard(lib, x.card)).question;
+        if (questionHash(question) !== x.question_hash) continue;
+        thenNow = { card: x.card, question, then_ts: was.ts, then: was.answer!.trim(), now: x.answer.trim() };
       } catch {
         // its file is gone since: nothing to show the answers against
       }

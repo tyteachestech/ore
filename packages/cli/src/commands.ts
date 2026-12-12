@@ -18,6 +18,11 @@ export const fillOwedHere = async (opts: { onProgress?: (id: string, done: numbe
   return (await core.fillOwed(core.openLibrary(), opts)).map((i) => ({ id: i.meta.id, title: i.meta.title }));
 };
 
+export async function importOnPhone(turn: import("@ore/core").Turn) {
+  const core = await import("@ore/core");
+  return core.importOnPhone(core.openLibrary(), turn);
+}
+
 export const commands: Record<string, Command> = {
   init: {
     usage: "[path]                create library skeleton, AGENTS.md, skills.yaml, git init",

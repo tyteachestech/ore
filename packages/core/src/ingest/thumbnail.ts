@@ -6,7 +6,7 @@ import { promisify } from "node:util";
 import { strFromU8 } from "fflate";
 import { unzip } from "./unzip.ts";
 import { writeAtomic } from "../fsutil.ts";
-import { sourceFile, type Item } from "../items.ts";
+import { sourceFile, type Item, type NewItem } from "../items.ts";
 import { youtubeId } from "./youtube.ts";
 
 // A picture that stands for a source (D77): `thumbnail.<ext>` beside doc.md, like source.*. Made from
@@ -121,21 +121,35 @@ async function pdfPage(path: string): Promise<Picture | undefined> {
   }
 }
 
-async function picture(item: Item): Promise<Picture | undefined> {
-  const { type, url, video } = item.meta;
-  const source = sourceFile(item);
-  // A page with its video (D92) shows the video's frame, as the lesson or talk it holds.
+/** Web pages with a video show its frame first, on both devices (D92). */
+function poster({ type, url, video }: Pick<NewItem, "type" | "url" | "video">, html?: string) {
   if (type === "youtube" || video) {
     const id = (video ?? url) && youtubeId((video ?? url)!);
-    return id ? download(`https://i.ytimg.com/vi/${id}/mqdefault.jpg`) : undefined;
+    return id ? `https://i.ytimg.com/vi/${id}/mqdefault.jpg` : undefined;
   }
+  return type === "article" && html ? pageImage(html, url ?? "file:///") : undefined;
+}
+
+/** null means already tried. Leave local book covers to picture(). */
+export async function prepareWebPicture(draft: NewItem): Promise<Picture | null | undefined> {
+  const { type, video, source } = draft;
+  // A book or paper's own cover or first page comes first (picture()); its web picture is only picture()'s fallback.
+  if (type === "pdf" || type === "epub") return undefined;
+  if (!video && type !== "youtube" && type !== "article" && !draft.picture) return undefined;
+  const html = source?.ext === "html" && "data" in source ? source.data : undefined;
+  const url = poster(draft, typeof html === "string" || !html ? html : new TextDecoder().decode(html));
+  const first = url ? await download(url).catch(() => undefined) : undefined;
+  if (first) return first;
+  return draft.picture && draft.picture !== url ? (await download(draft.picture).catch(() => undefined)) ?? null : null;
+}
+
+async function picture(item: Item): Promise<Picture | undefined> {
+  const { type } = item.meta;
+  const source = sourceFile(item);
   if (type === "epub" && source) return epubCover(new Uint8Array(readFileSync(source)));
   if (type === "pdf" && source) return pdfPage(source);
-  if (type === "article" && source?.endsWith(".html")) {
-    const img = pageImage(readFileSync(source, "utf8"), url ?? "file:///");
-    return img ? download(img) : undefined;
-  }
-  return undefined;
+  const url = poster(item.meta, source?.endsWith(".html") ? readFileSync(source, "utf8") : undefined);
+  return url ? download(url) : undefined;
 }
 
 /** Shrinks to SIZE on its longest side with sips (macOS); elsewhere the picture is kept as it came. */
@@ -171,11 +185,11 @@ function isPicture(path: string): boolean {
 
 /** Makes the source's thumbnail if it has none (or a broken one) and one can be found; never throws (a missing picture
  *  never fails an add). Returns its path, or undefined. */
-export async function makeThumbnail(item: Item, opts: { replace?: boolean; from?: string } = {}): Promise<string | undefined> {
+export async function makeThumbnail(item: Item, opts: { replace?: boolean; from?: string; prepared?: Picture | null } = {}): Promise<string | undefined> {
   const had = thumbnailFile(item);
   if (had && !opts.replace && isPicture(had)) return had;
   try {
-    const pic = (await picture(item)) ?? (opts.from ? await download(opts.from) : undefined);
+    const pic = opts.prepared !== undefined ? opts.prepared : (await picture(item)) ?? (opts.from ? await download(opts.from) : undefined);
     if (!pic) return had;
     if (had) unlinkSync(had);
     const path = join(item.dir, `thumbnail.${pic.ext}`);

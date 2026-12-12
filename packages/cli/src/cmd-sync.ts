@@ -4,10 +4,15 @@ import { need } from "./util.ts";
 
 export const syncCommands: Record<string, Command> = {
   sync: {
-    usage: `[on | join <recovery code> | off | status]   Ore Sync (docs/design/ore-sync.md): with nothing, one sync of the library with Ore Cloud (pulls, merges, sends), answering { changed, conflicts, refused?, pending? }. on makes this library's key (or keeps it) and prints its recovery code, to enter on the iPhone; join takes the key another device made; off forgets the key here (files stay); status says { on, signedIn }; watch runs until its parent quits, writing one \`{"watch":"changed"}\` line on stderr each time a synced file has changed and the folder is quiet again, or Ore Sync's live line says another device wrote (the app syncs then)`,
+    usage: `[on | join <recovery code> | off | status | history [blob]]   Ore Sync (docs/design/ore-sync.md): with nothing, one sync of the library with Ore Cloud (pulls, merges, sends), answering { changed, conflicts, refused?, pending? }. on makes this library's key (or keeps it) and prints its recovery code, to enter on the iPhone; join takes the key another device made; off forgets the key here (files stay); status says { on, signedIn }; watch runs until its parent quits, writing one \`{"watch":"changed"}\` line on stderr each time a synced file has changed and the folder is quiet again, or Ore Sync's live line says another device wrote (the app syncs then)`,
     async run([sub, ...args]) {
       // Loaded here: the Mac's files and folders, which the iPhone's in-app commands never reach.
       const { joinLibrary, syncNow, syncStatus, turnOff, turnOn } = await import("@ore/core/sync/mac");
+      if (sub === "history") {
+        const { noteHistory } = await import("@ore/core/sync/mac");
+        const data = await noteHistory(openLibrary(), args[0]);
+        return { data, text: typeof data === "string" ? data : JSON.stringify(data, null, 2) };
+      }
       if (sub === "watch") {
         if (!syncStatus().on) throw new Error("Ore Sync is off for this library.");
         const { watchLibrary } = await import("@ore/core/sync/watch");
@@ -38,7 +43,7 @@ export const syncCommands: Record<string, Command> = {
         turnOff();
         return { data: { on: false }, text: "Ore Sync is off on this Mac. Your library stays as it is." };
       }
-      if (sub) throw new Error(`unknown subcommand "${sub}" (on|join|off|status|watch)`);
+      if (sub) throw new Error(`unknown subcommand "${sub}" (on|join|off|status|history|watch)`);
       const r = await syncNow(openLibrary());
       const lines = [`Synced: ${r.changed} file${r.changed === 1 ? "" : "s"} changed here`, ...r.conflicts.map((p) => `  Changed on both devices (yours kept, the other is a version): ${p}`), ...(r.refused ? [`  ${r.refused}`] : []), ...(r.pending ? ["  Some changes wait for the next sync."] : [])];
       return { data: r, text: lines.join("\n") };
