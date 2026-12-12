@@ -81,7 +81,7 @@ test("a token Apple says is gone is said so; any other failure is just a failure
   expect(await apns({ keyId: "K", teamId: "T", key: pem, topic: "t" }, broken)(TOKEN(3))).toBe("failed");
 });
 
-test("a wake Apple didn't take is tried again at the next write; the signed token is kept for the next object", async () => {
+test("a wake Apple didn't take is tried again no sooner than a minute on; the signed token is kept for the next object", async () => {
   const d = devices(sqlite(":memory:"));
   d.add(TOKEN(1), 0);
   expect(d.wrote(null, 1000)).toEqual([TOKEN(1)]);
