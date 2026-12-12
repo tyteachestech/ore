@@ -57,11 +57,14 @@ export function snapshot(lib: Library, opts: { force?: boolean; now?: number } =
 function take(lib: Library, m: string, now: number): { committed: boolean } {
   writeFileSync(m, ""); // before git runs: a library where git fails tries again in ten minutes, not on every command
   if (historyPaused(lib)) return { committed: false };
+  // A killed writeAtomic can leave .<name>.<pid>.<time>.tmp beside the original. Only the
+  // renamed file belongs in history, even when an abandoned temporary file survives the lock.
+  const stage = () => git(lib, "add", "-A", "--", ".", ":(exclude,glob)**/.*.[0-9]*.[0-9]*.tmp").exitCode === 0;
   // Hashing a big new file (a recording, a PDF) is done first, outside the lock, so no write waits on it.
-  if (git(lib, "add", "-A").exitCode !== 0) return { committed: false };
+  if (!stage()) return { committed: false };
   // Then staged again under the library lock, which only rehashes what changed meanwhile: the snapshot never
   // holds half a write (deep scan 4, EDGES-05). With a write out it waits for the next one.
-  const staged = tryWithLock(paths.lock(lib), () => git(lib, "add", "-A").exitCode === 0);
+  const staged = tryWithLock(paths.lock(lib), stage);
   if (!staged) {
     writeFileSync(m, "");
     utimesSync(m, new Date(0), new Date(0)); // a write was out: the next command snapshots, not one ten minutes on

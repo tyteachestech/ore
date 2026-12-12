@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { CaretRight, Plus, Target } from "./icons";
+import { Rehearsal, hasRehearsal } from "./Rehearsal";
 import { Grow } from "./Grow";
 import { Hint } from "./Hint";
 import { SkillIcon } from "./IconPicker";
@@ -157,8 +158,20 @@ export function useTries(skill: string, notify: Notify) {
       if (ok && text) askMole(t.id, () => void reload().catch(() => {}));
       return ok;
     },
-    plan: (t: Try, p: { plan?: string; when?: string; obstacle?: string }) =>
-      step("Plan saved", () => ore("try", t.id, ...flags(p)), () => ore("try", t.id, ...flags({ ...(p.plan !== undefined ? { plan: t.note ?? "" } : {}), ...(p.when !== undefined ? { when: t.when ?? "" } : {}), ...(p.obstacle !== undefined ? { obstacle: t.obstacle ?? "" } : {}) }))),
+    plan: async (t: Try, p: { plan?: string; when?: string; obstacle?: string }, rehearsal = false) => {
+      // Guard the first save against a change between rendering and acquiring the write lock.
+      // Redo follows our own inverse, which has a new revision.
+      let guard = rehearsal;
+      const run = () => {
+        const version = guard ? [opt("if-version", `${t.rev}/${t.ts}`)] : [];
+        guard = false;
+        return ore("try", t.id, ...flags(p), ...version);
+      };
+      const before = { ...(p.plan !== undefined ? { plan: t.note ?? "" } : {}), ...(p.when !== undefined ? { when: t.when ?? "" } : {}), ...(p.obstacle !== undefined ? { obstacle: t.obstacle ?? "" } : {}) };
+      const ok = await step("Plan saved", run, () => ore("try", t.id, ...flags(before)));
+      if (!ok && rehearsal) await reload().catch((e) => notify(errorText(e), "error"));
+      return ok;
+    },
     /** A tool goes back to being tried. */
     reopen: (t: Try) => step("Back in the Forge", () => ore("tried", t.id, "--undo"), () => ore("tried", t.id, ...(t.reflection ? [opt("text", t.reflection)] : []))),
     remove: (t: Try) => step("Removed", () => ore("annotate", t.id, "--status", "deleted"), () => ore("annotate", t.id, "--status", t.status), "info"),
@@ -205,7 +218,7 @@ export function Did({ t, onSave, onClose, skip }: { t: Try; onSave: (text: strin
         ref={field}
         className="field"
         aria-label="How did it go?"
-        placeholder="How did it go?"
+        placeholder={skip ? "How did it go?" : "What happened? What would you change?"}
         value={v}
         onChange={(e) => {
           setV(e.target.value);
@@ -491,6 +504,8 @@ const day = (ts: string) => new Date(ts).toLocaleDateString(undefined, { month: 
 /** One try's page: its plan (when, what, and what might get in the way), where it came from, and each time he used it. */
 export function TryPage({ skill, t, tries, onSub, onPassage, onReview }: { skill: Skill; t: Try; tries: Tries; onSub: (s: Sub) => void; onPassage: (t: Pick<Try, "item" | "id">) => void; /** A review of that source's exercises, the try's own among them. */ onReview: (item: string) => void }) {
   const mine = t.status === "done";
+  const [rehearsing, setRehearsing] = useState(false);
+  const rehearse = hasRehearsal(t.id) ? "Resume rehearsal" : "Rehearse";
   // A write-up he left half-written opens with the page: behind "I did it" it looked lost (real-use round 16).
   const [did, setDid] = useState(() => !mine && !!t.active && !!drafts.get(t.id)?.trim());
   // It became his while this page was open: the tool lands with a pop.
@@ -499,6 +514,7 @@ export function TryPage({ skill, t, tries, onSub, onPassage, onReview }: { skill
   useEffect(() => void (mine || (was.current = false)), [mine]);
   const actions: MenuAction[] = [
     ...(mine ? [{ id: "reopen", label: "Try it again", run: () => void tries.reopen(t) }] : t.active ? [] : [{ id: "pick", label: "Try this now", run: () => void tries.pick(t) }]),
+    ...(!mine && !did ? [{ id: "rehearse", label: rehearse, run: () => setRehearsing(true) }] : []),
     ...(t.point ? [] : [{ id: "passage", label: "Open passage", run: () => onPassage(t) }]),
     { id: "delete", label: "Remove", danger: true, divider: true, run: () => void tries.remove(t).then((ok) => ok && onSub("forge")) },
   ];
@@ -537,12 +553,20 @@ export function TryPage({ skill, t, tries, onSub, onPassage, onReview }: { skill
     <div className="forge try-page" data-color={skill.color} data-try={t.id}>
       <div className="forge-head">
         <Crumbs skill={skill} here={mine ? "Yours" : t.active ? "Trying now" : "Waiting"} onSub={onSub} />
-        <MoreButton label="Try actions" actions={actions} />
+        {(!rehearsing || mine) && <MoreButton label="Try actions" actions={actions} />}
       </div>
+      {rehearsing && !mine ? (
+        <Rehearsal key={t.id} skill={skill} t={t} onPlan={(patch) => tries.plan(t, patch, true)} onClose={() => setRehearsing(false)} />
+      ) : (
       <div className="try-cols">
         <div className="try-main" ref={main}>
           <h1 className="try-title">{tryLabel(t)}</h1>
           <Path t={t} fresh={forged} />
+          {!mine && !did && (
+            <Hint text="Practice from memory before you try this for real">
+              <button className="settings-btn try-rehearse" onClick={() => setRehearsing(true)}>{rehearse}</button>
+            </Hint>
+          )}
           <div className="plan">
             <PlanField label="When" hint="the moment that cues it" value={t.when ?? ""} draftKey={`${t.id} when`} onSave={(when) => tries.plan(t, { when })} />
             <PlanField label="I’ll" hint="what you’ll do then" value={t.note ?? ""} draftKey={`${t.id} plan`} onSave={(plan) => tries.plan(t, { plan })} />
@@ -606,6 +630,7 @@ export function TryPage({ skill, t, tries, onSub, onPassage, onReview }: { skill
           </section>
         )}
       </div>
+      )}
     </div>
   );
 }

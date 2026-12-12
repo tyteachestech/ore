@@ -1,0 +1,123 @@
+import { afterAll, expect, test } from "bun:test";
+import { Window } from "happy-dom";
+import { act } from "react";
+
+const w = new Window();
+const g = globalThis as Record<string, unknown>;
+const previous = new Map<string, unknown>([["IS_REACT_ACT_ENVIRONMENT", g.IS_REACT_ACT_ENVIRONMENT]]);
+afterAll(() => {
+  for (const [k, v] of previous) g[k] = v;
+});
+for (const k of ["window", "document", "HTMLElement", "Node", "MutationObserver", "ResizeObserver", "getComputedStyle", "navigator", "HTMLTextAreaElement"] as const) {
+  previous.set(k, g[k]);
+  const v = (w as unknown as Record<string, unknown>)[k];
+  g[k] = typeof v === "function" && /^[a-z]/.test(k) ? (v as (...a: unknown[]) => unknown).bind(w) : v;
+}
+g.IS_REACT_ACT_ENVIRONMENT = true;
+const { createRoot } = await import("react-dom/client");
+const { TooltipProvider } = await import("@radix-ui/react-tooltip");
+const { Rehearsal } = await import("../src/Rehearsal");
+
+test("rehearsing a try is closed book first, survives leaving, and never counts as doing it", async () => {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const t = { id: "rehearse", exact: "Offer a choice of scope", when: "In the renewal meeting", note: "Offer two scopes", obstacle: "The budget is fixed" };
+  const saves: unknown[] = [];
+  let closes = 0;
+  const show = (id = t.id, when = t.when) => act(async () => root.render(
+    <TooltipProvider><Rehearsal key={id} skill={{ name: "Negotiation", goal: "Protect our margin" } as never} t={{ ...t, id, when } as never}
+      onPlan={async (p) => { saves.push(p); return saves.length > 1; }} onClose={() => closes++} /></TooltipProvider>
+  ));
+  const click = async (text: string) => {
+    const button = [...host.querySelectorAll("button")].find((b) => b.textContent === text);
+    if (!button) throw new Error(text + " missing in " + host.textContent);
+    await act(async () => button.click());
+  };
+  const field = () => host.querySelector("textarea")!;
+  const type = async (text: string) => act(async () => {
+    Object.getOwnPropertyDescriptor(w.HTMLTextAreaElement.prototype, "value")!.set!.call(field(), text);
+    field().dispatchEvent(new w.Event("input", { bubbles: true }) as never);
+  });
+  try {
+    await show();
+    expect(host.textContent).toContain(t.when);
+    expect(host.textContent).not.toContain(t.note);
+    expect(host.textContent).not.toContain(t.exact);
+    await type("  ");
+    await click("Next");
+    expect(host.textContent).toContain("Recall");
+    await type("Trade scope for price");
+    await click("Next");
+    expect(host.textContent).toContain(t.exact);
+    expect(host.textContent).toContain("Trade scope for price");
+    await type("Price pressure goes down");
+    await show("other");
+    expect(field().value).toBe("");
+    await show();
+    expect(field().value).toBe("Price pressure goes down");
+    await click("Next");
+    expect(host.textContent).toContain("Protect our margin");
+    await type("Offer basic or full support");
+    await click("Next");
+    expect(host.textContent).toContain(t.obstacle);
+    await type("Remove support");
+    await click("Previous");
+    expect(field().value).toBe("Offer basic or full support");
+    await click("Next");
+    await click("Next");
+    expect(saves).toHaveLength(0);
+    expect(host.textContent).toContain("Remove support");
+    await type("During the renewal call");
+    await show(t.id, "After lunch");
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain("changed");
+    await click("Save plan");
+    expect(saves).toHaveLength(0);
+    await show();
+    await click("Save plan");
+    expect(closes).toBe(0);
+    expect(field().value).toBe("During the renewal call");
+    await click("Save plan");
+    expect(saves).toEqual([{ when: "During the renewal call" }, { when: "During the renewal call" }]);
+    expect(closes).toBe(1);
+    await show("other");
+    await show();
+    expect(field().value).toBe("");
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+  }
+});
+
+test("the try page hides the passage during rehearsal and a paused attempt offers Resume", async () => {
+  const { TryPage } = await import("../src/Forge");
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const render = () => act(async () => root.render(<TooltipProvider>
+    <TryPage skill={{ name: "Speaking" } as never}
+      t={{ id: "real", status: "open", note: "Use a pause", exact: "Pause before answering", active: true } as never}
+      tries={{} as never} onSub={() => {}} onReview={() => {}} onPassage={() => {}} />
+  </TooltipProvider>));
+  const button = (s: string) => [...host.querySelectorAll("button")].find((b) => b.textContent === s);
+  try {
+    await render();
+    expect(button("Rehearse")).toBeDefined();
+    await act(async () => button("Rehearse")!.click());
+    expect(host.textContent).not.toContain("Pause before answering");
+    expect(host.textContent).not.toContain("Use a pause");
+    expect(button("I did it")).toBeUndefined();
+    const f = host.querySelector("textarea")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(w.HTMLTextAreaElement.prototype, "value")!.set!.call(f, "Count to three");
+      f.dispatchEvent(new w.Event("input", { bubbles: true }) as never);
+    });
+    await act(async () => button("Pause")!.click());
+    expect(button("I did it")).toBeDefined();
+    await act(async () => button("Resume rehearsal")!.click());
+    expect(host.querySelector("textarea")!.value).toBe("Count to three");
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+  }
+});

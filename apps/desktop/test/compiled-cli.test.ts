@@ -21,6 +21,11 @@ test("the compiled CLI starts its background work", async () => {
   const said = () => (existsSync(log) ? readFileSync(log, "utf8") : "");
   for (let i = 0; i < 100 && !said().trim(); i++) await Bun.sleep(100);
   expect(said().trim()).toBe("Enriched 0 of 0");
+  await run("session", "start", "--json");
+  const remix = join(env.ORE_LIBRARY, ".ore/logs/remix.log");
+  const message = () => existsSync(remix) ? readFileSync(remix, "utf8").trim() : "";
+  for (let i = 0; i < 100 && !message(); i++) await Bun.sleep(100);
+  expect(message()).toBe("No pending remixes");
 }, 60_000);
 
 // The CMaps a Korean, Japanese or Chinese PDF's font can name (packages/core/src/ingest/pdf-cmaps.ts) are

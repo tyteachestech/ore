@@ -95,10 +95,10 @@ function nextEndingTime(lib: Library, id: string, now: Date): string {
 export function reopenSession(lib: Library, id: string): Promise<void> {
   return withLock(paths.lock(lib), () => {
     if (!readSessions(lib).some((r) => r.type === "start" && r.id === id)) throw new Error(`no session ${id}`);
+    const ids = openSessionIds(lib);
     const ts = nextEndingTime(lib, id, new Date());
     appendJsonl(deviceLog(paths.sessionLog(lib, new Date(ts))), { type: "reopen", id, ts });
     // Another window's session open meanwhile (the quick quiz) stays the default; the app names its own.
-    const ids = openSessionIds(lib);
     if (!ids.includes(id)) writeAtomic(paths.openSession(lib), [id, ...ids].join("\n"));
   });
 }
@@ -120,7 +120,11 @@ export function openSessionIds(lib: Library, receipts?: SessionReceipt[]): strin
     throw e;
   }
   if (!ids.length) return ids;
-  const started = new Set((receipts ?? readSessions(lib)).filter((r) => r.type === "start").map((r) => r.id));
+  // A crash after the end receipt can leave its marker behind. The log wins, even when a
+  // clock correction put the end before its start. A reopen removes the end from readSessions.
+  const log = receipts ?? readSessions(lib);
+  const started = new Set(log.filter((r) => r.type === "start").map((r) => r.id));
+  for (const r of log) if (r.type === "end") started.delete(r.id);
   return ids.filter((id) => started.has(id));
 }
 
@@ -277,8 +281,8 @@ function receipt(lib: Library, now: Date, caughtUp: boolean, id: string | null):
   }
   const keptSkills = [...bySkill].map(([skill, n]) => ({ skill, n })).sort((x, y) => y.n - x.n);
   const r: EndReceipt = { type: "end", id, ts: nextEndingTime(lib, id, now), ...(thenNow ? { then_now: thenNow } : {}), reviews: own.length, kept: kept.length, rescued: rescued.length, cut, ...(grades.some((g) => g !== "cut") ? { grades } : {}), ...(polished.length ? { polished } : {}), ...(depth > 0 ? { depth_days: depth } : {}), ...(extra > 0 ? { depth_extra_days: extra } : {}), ...(longest > 0 ? { longest_days: longest } : {}), ...(keptSkills.length ? { kept_skills: keptSkills } : {}), ...(caughtUp ? { caught_up: true } : {}) };
-  appendJsonl(deviceLog(paths.sessionLog(lib, new Date(r.ts))), r);
   const ids = openSessionIds(lib);
+  appendJsonl(deviceLog(paths.sessionLog(lib, new Date(r.ts))), r);
   if (ids.includes(id)) {
     const rest = ids.filter((x) => x !== id);
     if (rest.length) writeAtomic(paths.openSession(lib), rest.join("\n"));

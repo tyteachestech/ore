@@ -110,13 +110,20 @@ async function build(): Promise<string> {
   return app;
 }
 
-async function mac(lib: string, out: string): Promise<string[]> {
+/** One fresh process of the test build, shared with the native speed bench. */
+export async function withNightlyMac<T>(lib: string, work: (driver: {
+  started: number;
+  read: (script: string) => Promise<any>;
+  screenshot: () => Promise<string>;
+}) => Promise<T>): Promise<T> {
+  mkdirSync(root, { recursive: true });
   const app = await build();
   const bin = readdirSync(join(app, "Contents/MacOS")).find((f) => !f.startsWith("ore-cli"));
   if (!bin) throw new Error(`no binary in ${app}`);
   const probe = Bun.serve({ port: 0, fetch: () => new Response() });
   const port = probe.port!;
   probe.stop(true);
+  const started = performance.now();
   const proc = spawn(join(app, "Contents/MacOS", bin), [], { stdio: "ignore", env: { ...process.env, ...testSyncEnv(lib), ORE_LIBRARY: lib, ORE_NO_ENRICH: "1", TAURI_WEBDRIVER_PORT: String(port) } });
   const base = `http://127.0.0.1:${port}`;
   const call = async (method: string, path: string, body?: unknown) => {
@@ -125,7 +132,6 @@ async function mac(lib: string, out: string): Promise<string[]> {
     if (!r.ok) throw new Error(`${method} ${path}: ${j.value?.message ?? r.status}`);
     return j.value;
   };
-  const failed: string[] = [];
   try {
     let up = false;
     for (let i = 0; i < 300 && !(up = await fetch(`${base}/status`).then((r) => r.ok, () => false)); i++) await Bun.sleep(100);
@@ -137,6 +143,19 @@ async function mac(lib: string, out: string): Promise<string[]> {
     // WebKit sometimes never answers a call into the page (one hung a whole start-up, 2026-11-29; the plugin's notes
     // say the same of macOS 26.4 on): a read that gets no answer is read again.
     const read = (script: string): Promise<any> => call("POST", `${s}/execute/sync`, { script, args: [] }).catch(() => undefined);
+    try {
+      return await work({ started, read, screenshot: () => call("GET", `${s}/screenshot`) });
+    } finally {
+      await call("DELETE", s).catch(() => {});
+    }
+  } finally {
+    proc.kill();
+  }
+}
+
+async function mac(lib: string, out: string): Promise<string[]> {
+  return withNightlyMac(lib, async ({ read, screenshot }) => {
+    const failed: string[] = [];
     // The window loads its page twice at start (the second about a quarter second after the first), and a step begun
     // on a page that goes is lost with it: wait for the sidebar on a page that has not changed for a second.
     const settle = async () => {
@@ -183,18 +202,15 @@ async function mac(lib: string, out: string): Promise<string[]> {
         await run(`if (!document.getElementById("nightly-still")) document.head.insertAdjacentHTML("beforeend", '<style id="nightly-still">* { pointer-events: none !important } .hint { visibility: hidden !important }</style>');
           await document.fonts.ready; await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));`);
         await Bun.sleep(900); // a sheet or menu growing in
-        writeFileSync(join(out, `mac-${step.name}.png`), Buffer.from(await call("GET", `${s}/screenshot`), "base64"));
+        writeFileSync(join(out, `mac-${step.name}.png`), Buffer.from(await screenshot(), "base64"));
       } catch (e) {
         // The steps lean on each other, so the walk ends at the first that breaks.
         failed.push(`Mac, ${step.name}: ${(e as Error).message.split("\n")[0]}`);
         break;
       }
     }
-    await call("DELETE", s).catch(() => {});
-  } finally {
-    proc.kill();
-  }
-  return failed;
+    return failed;
+  });
 }
 
 async function phone(lib: string, out: string): Promise<string[]> {

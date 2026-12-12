@@ -1,0 +1,193 @@
+import { $ } from "bun";
+import { parseArgs } from "node:util";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createItem, listCards, recordReview, updateItemMeta, writeNewCard, type Library } from "../../../packages/core/src/index.ts";
+import { compileCli } from "./compile-cli";
+import { LIMITS } from "./mock/stress-limits";
+import { testSyncEnv } from "./mock/sync-env";
+import { withNightlyMac } from "./nightly";
+import { stepBody } from "./nightly-walk";
+
+// Absolute waits in the built Mac app. CI's bench.ts separately guards time to settle on shared runners.
+const limits = { launch: 1500, feedback: 100, article: 250, start: 500, next: 150 };
+type Goal = keyof typeof limits;
+type Round = Record<Goal, number>;
+
+export function uxReport(rounds: Round[]) {
+  const rows = {} as Record<Goal, { limit: number; median: number; worst: number; samples: number[] }>;
+  const missed: Goal[] = [];
+  for (const goal of Object.keys(limits) as Goal[]) {
+    const samples = rounds.map((r) => r[goal]);
+    if (!samples.length || samples.some((ms) => !Number.isFinite(ms) || ms <= 0)) throw new Error(`Missing or invalid timing for ${goal}`);
+    const sorted = [...samples].sort((a, b) => a - b);
+    const limit = limits[goal], worst = sorted.at(-1)!;
+    const mid = Math.floor(sorted.length / 2);
+    const median = sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
+    rows[goal] = { limit, median, worst, samples };
+    if (worst >= limit) missed.push(goal);
+  }
+  return { rows, missed };
+}
+
+// As in seed-stress, the extra exercises were last seen weeks ago. Reuse seed-big's distribution
+// over sources and skills so review starts with its usual picker and a large mixed queue.
+export async function fillBacklog(lib: Library, count: number) {
+  const cards = listCards(lib);
+  if (!cards.length || cards.length > count) throw new Error(`Unexpected seed size: ${cards.length}`);
+  const now = Date.now();
+  for (let i = cards.length; i < count; i++) {
+    const c = cards[i % cards.length]!;
+    const card = writeNewCard(lib, {
+      kind: "card", item: c.meta.item, skills: c.meta.skills, topics: [], content_type: "fact",
+      question: `${c.question} (${i})`, answer: c.answer, rubric: [],
+    });
+    await recordReview(lib, card.meta.id, { confidence: 2, rating: 3, now: new Date(now - (12 + i % 18) * 86400_000 - i) });
+  }
+}
+
+const count = 10_000;
+const title = "Retrieval versus restudy";
+async function seed(lib: Library) {
+  await $`bun ${join(import.meta.dir, "mock/seed-big.ts")} ${lib.root}`.env({ ...process.env, ORE_SEED_SCALE: "4" });
+  await fillBacklog(lib, count);
+  const paragraphs = Array.from({ length: 16 }, (_, i) =>
+    `In lesson ${i + 1}, the learner looks away and writes down what they remember. Then they compare their answer with the source. They repeat the test a week later.`);
+  const article = await createItem(lib, {
+    type: "article", title, body: `# ${title}\n\n${paragraphs.join("\n\n")}`, skills: ["learning"],
+  });
+  await updateItemMeta(lib, article.meta.id, (m) => ({ ...m, pinned_at: m.captured_at }));
+  return article.meta.id;
+}
+
+// The same in-page click and wait helpers as the nightly walk. Time the click itself through a frame
+// with the requested content, including synchronous work in the handler, excluding WebDriver latency.
+export const walk = stepBody(`
+const shown = (selector) => {
+  const el = seen(selector);
+  if (!el || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return;
+  const r = el.getBoundingClientRect();
+  return r.bottom > 0 && r.top < innerHeight && r.left < innerWidth && r.right > 0 && el;
+};
+const time = async (button, what, ready) => {
+  const at = performance.now();
+  button.click();
+  return new Promise((resolve, reject) => {
+    const frame = () => {
+      if (performance.now() - at > 15000) return reject(new Error("never saw " + what));
+      if (!ready()) return requestAnimationFrame(frame);
+      setTimeout(() => resolve(performance.now() - at), 0);
+    };
+    requestAnimationFrame(frame);
+  });
+};
+await click(".sidebar .side-main", /^All sources/);
+const tab = await until("To read", () => seen('.head-tabs [role=tab]', /^To read/));
+if (tab.getAttribute("aria-selected") !== "true") tab.focus();
+const row = await until("the pinned article", () => seen("main .row", /${title}/));
+row.scrollIntoView({block: "nearest"});
+const article = await time(row, "article text", () => shown(".doc p")?.textContent.includes("In lesson 1,"));
+await click(".sidebar .side-main", /^Home/);
+const home = await until("Start review", () => shown(".home .home-go"));
+const feedback = await time(home, "What to review", () => shown(".review-pick .pick-row"));
+// A previous Nightly run can have left today's picker with some skills off.
+if (seen('.review-pick [aria-checked="false"]')) {
+  await click(".review-pick .pick-all", /Select all/);
+  await gone('.review-pick [aria-checked="false"]');
+}
+const question = () => shown(".review-q")?.closest(".review-card")?.dataset.id;
+const start = await time(await until("confirm", () => shown(".review-pick .home-go:not([disabled])")), "first exercise", question);
+const id = question();
+await click(".review button", /^No idea$/);
+const hard = await until("Hard", () => shown(".review .rate-2:not([disabled])"));
+const next = await time(hard, "a different exercise", () => question() && question() !== id);
+return { article, feedback, start, next };
+`);
+
+async function native(lib: Library): Promise<Round> {
+  return withNightlyMac(lib.root, async ({ started, read }) => {
+    // The first document can reload. Keep the first observation of usable Home in the surviving
+    // document. The one-second stability check is outside the recorded time.
+    let origin = "", launch = 0;
+    while (performance.now() - started < 30_000) {
+      const page = await read(`const go = document.querySelector(".home .home-go:not([disabled])");
+        return go?.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && go.getClientRects().length ? String(performance.timeOrigin) : ""`);
+      const elapsed = performance.now() - started;
+      if (!page || page !== origin) [origin, launch] = [page, elapsed];
+      else if (elapsed - launch >= 1000) break;
+      await Bun.sleep(16);
+    }
+    if (!origin || performance.now() - started - launch < 1000) throw new Error("Home never became ready");
+    await read(`window.__ux = null; (async () => { ${walk} })().then(
+      result => window.__ux = { result }, e => window.__ux = { error: String(e) }
+    );`);
+    for (const end = performance.now() + 60_000; performance.now() < end; await Bun.sleep(100)) {
+      const state = await read("return window.__ux");
+      if (state?.error) throw new Error(state.error);
+      if (state?.result) return { launch, ...state.result };
+    }
+    throw new Error("The Mac speed walk did not finish");
+  });
+}
+
+// Command timings alone isolate slow reads or writes. No pass/fail against a screen's target.
+async function diagnose(bin: string, article: string) {
+  const ms: Record<string, number> = {};
+  async function measure<T>(label: string, ...args: string[]) {
+    const at = performance.now();
+    const out = await $`${bin} ${args} --json`.quiet();
+    const result = JSON.parse(out.text()) as T;
+    ms[label] = Math.round(performance.now() - at);
+    return result;
+  }
+  await measure("show article", "show", article);
+  const started = performance.now();
+  const session = await measure<{ id: string }>("session start", "session", "start");
+  const [id] = await Promise.all([
+    (async () => {
+      const queue = await measure<{ id: string }[]>("due --start", "due", "--start");
+      const first = queue[0]!.id;
+      await measure("first exercise", "card", "show", first, "--review");
+      ms["start through first exercise"] = Math.round(performance.now() - started);
+      return first;
+    })(),
+    measure("today", "today"),
+  ]);
+  await measure("rating", "review", id, "--rating", "2", "--confidence", "1", "--session", session.id);
+  await measure("session end", "session", "end", session.id);
+  return ms;
+}
+
+if (import.meta.main) {
+  const { values } = parseArgs({
+    args: Bun.argv.slice(2), options: { cli: { type: "boolean" }, rounds: { type: "string", default: "3" } },
+  });
+  const rounds = Number(values.rounds);
+  if (!Number.isSafeInteger(rounds) || rounds < 1) throw new Error("--rounds needs a positive integer");
+  if (!values.cli && process.platform !== "darwin") throw new Error("Native timing requires macOS. Use --cli for command timings.");
+  const dir = mkdtempSync(join(tmpdir(), "ore-speed-"));
+  const lib = { root: join(dir, "library") };
+  Object.assign(process.env, testSyncEnv(lib.root, {}), { ORE_LIBRARY: lib.root, ORE_NO_ENRICH: "1" });
+  try {
+    const article = await seed(lib);
+    const bin = join(dir, "ore-cli");
+    await compileCli(bin);
+    await $`${bin} reindex`.quiet();
+    const { exercises, due } = await $`${bin} today --json`.quiet().json();
+    if (exercises !== count || !Number.isInteger(due) || due < LIMITS.backlog) throw new Error(`Invalid fixture: ${exercises} exercises, ${due} due`);
+    console.log(`${exercises} exercises, ${due} due. ${values.cli ? "Compiled CLI only, no UI timings" : "Ore Nightly (Tauri + WebKit)"}, ms`);
+    const results: Round[] = [];
+    for (let i = 0; i < rounds; i++) {
+      if (values.cli) console.log(await diagnose(bin, article));
+      else results.push(await native(lib));
+    }
+    if (!values.cli) {
+      const report = uxReport(results);
+      console.log(JSON.stringify(report, null, 2));
+      if (report.missed.length) process.exitCode = 1;
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}

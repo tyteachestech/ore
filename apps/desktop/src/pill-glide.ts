@@ -14,6 +14,9 @@ function glide(group: Element, was: { on: Element; rect: DOMRect }) {
   if (!now || now === was.on || !(group instanceof HTMLElement) || !(now instanceof HTMLElement)) return;
   const box = group.getBoundingClientRect();
   const end = now.getBoundingClientRect();
+  // A custom goal can wrap the iPhone choices onto two rows. A horizontal glide would start on
+  // the wrong choice in the destination row.
+  if (Math.abs(end.top - was.rect.top) > 1) return;
   const look = getComputedStyle(now);
   const ghost = document.createElement("span");
   ghost.className = "seg-ghost";

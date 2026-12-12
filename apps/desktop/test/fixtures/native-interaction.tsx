@@ -1,0 +1,163 @@
+import { strict as assert } from "node:assert";
+import { Window } from "happy-dom";
+import { act, useRef } from "react";
+
+const w = new Window({ width: 390, height: 844 });
+w.document.write("<!doctype html><html><body></body></html>");
+for (const k of ["window", "document", "HTMLElement", "HTMLInputElement", "Node", "Element", "Range", "NodeFilter", "MutationObserver", "getComputedStyle", "navigator", "CustomEvent", "requestAnimationFrame", "cancelAnimationFrame"]) {
+  const v = (w as unknown as Record<string, unknown>)[k];
+  (globalThis as Record<string, unknown>)[k] = typeof v === "function" && /^[a-z]/.test(k) ? v.bind(w) : v;
+}
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true, matchMedia: () => ({ matches: true }) });
+const { createRoot } = await import("react-dom/client");
+const { MoreButton } = await import("../../src/Menu");
+const host = document.body.appendChild(document.createElement("div"));
+const root = createRoot(host);
+
+function touchAt(el: HTMLElement, type: string, ...touches: [number, number][]) {
+  const event = Object.assign(new w.Event(type, { bubbles: true, cancelable: true }), {
+    touches: touches.map(([clientX, clientY]) => ({ clientX, clientY })),
+  });
+  act(() => { el.dispatchEvent(event as unknown as Event); });
+}
+
+async function actionSheet() {
+  await act(async () => root.render(<MoreButton label="Filter" actions={[
+    { id: "all", label: "All", run() {} },
+    { id: "kind", label: "Kind", run() {}, sub: [{ id: "pdf", label: "PDF", checked: false, run() {} }] },
+  ]} />));
+  const trigger = host.querySelector("button")!;
+  await act(async () => trigger.click());
+  const sheet = document.querySelector<HTMLElement>('[role="dialog"]')!;
+  await new Promise<void>(done => requestAnimationFrame(() => done()));
+  const kind = () => [...sheet.querySelectorAll("button")].find(b => b.textContent === "Kind")!;
+  const escape = () => act(() => { document.activeElement!.dispatchEvent(new w.KeyboardEvent("keydown", { key: "Escape", bubbles: true }) as unknown as Event); });
+  kind().focus();
+  act(() => kind().click());
+  assert.ok(document.activeElement === kind(), "entering a submenu focuses its Back button");
+  assert.equal(sheet.getAttribute("aria-label"), "Kind");
+  assert.equal(kind().getAttribute("aria-label"), "Back to Filter");
+  escape();
+  assert.ok(document.activeElement === kind(), "Escape returns to the row that opened this step");
+  Object.defineProperty(sheet, "offsetHeight", { value: 300 });
+  let x = 150;
+  const touch = (type: string, ...ys: number[]) => touchAt(sheet, type, ...ys.map((y): [number, number] => [x, y]));
+  touch("touchstart", 600);
+  x = 360;
+  touch("touchmove", 620);
+  touch("touchmove", 700);
+  touch("touchend");
+  assert.ok(sheet.isConnected, "a sideways swipe that drifts down must not dismiss the sheet");
+  touch("touchstart", 600);
+  touch("touchmove", 560);
+  touch("touchmove", 700);
+  touch("touchend");
+  assert.ok(sheet.isConnected, "a list keeps its scroll even when the user reverses direction");
+  for (const interrupt of ["cancel", "second", "reverse"]) {
+    touch("touchstart", 600);
+    touch("touchmove", 710);
+    assert.ok(sheet.style.transform, "sheet follows the finger");
+    if (interrupt === "second") touch("touchstart", 710, 720);
+    if (interrupt === "reverse") touch("touchmove", 602);
+    touch(interrupt === "cancel" ? "touchcancel" : "touchend");
+    assert.ok(sheet.isConnected, interrupt + " closed the sheet");
+    assert.equal(sheet.style.transform, "", interrupt + " stranded the sheet below its starting point");
+  }
+  touch("touchstart", 600);
+  touch("touchmove", 710);
+  touch("touchend");
+  assert.ok(!sheet.isConnected, "a deliberate swipe still closes the sheet");
+  assert.ok(document.activeElement === trigger, "dismissing a sheet opened from the page gives its trigger focus");
+}
+
+async function sections() {
+  const { ReadingPill } = await import("../../src/Outline");
+  const doc = document.createElement("div");
+  doc.innerHTML = Array.from({ length: 30 }, (_, i) => `<h2>Part ${i}</h2>`).join("");
+  await act(async () => root.render(<ReadingPill scroll={{ current: doc }} ready doc={doc} />));
+  await act(async () => host.querySelector("button")!.click());
+  const sheet = document.querySelector<HTMLElement>('[role="dialog"]')!;
+  const list = sheet.querySelector<HTMLElement>(".pick-list")!;
+  Object.defineProperty(sheet, "offsetHeight", { value: 380 });
+  Object.defineProperties(list, { offsetHeight: { value: 320 }, clientHeight: { value: 320 }, scrollHeight: { value: 1320 } });
+  for (const ending of ["touchcancel", "touchend"]) {
+    touchAt(list, "touchstart", [150, 650]);
+    touchAt(list, "touchmove", [150, 450]);
+    assert.equal(list.style.maxHeight, "520px");
+    touchAt(list, ending);
+    assert.equal(list.style.overflowY, "");
+    if (ending === "touchcancel") assert.equal(list.style.maxHeight, "");
+  }
+  const expanded = list.style.maxHeight;
+  assert.ok(expanded);
+  list.scrollTop = 150;
+  touchAt(list, "touchstart", [150, 400]);
+  touchAt(list, "touchmove", [150, 660]);
+  touchAt(list, "touchend");
+  assert.ok(sheet.isConnected && list.style.maxHeight === expanded, "pulling a scrolled list leaves the sheet alone");
+}
+
+async function rowSwipe() {
+  const { useRowSwipe } = await import("../../src/phone/row-swipe");
+  const picked: string[] = [], ticks: string[] = [];
+  Object.assign(w, { __TAURI_INTERNALS__: { invoke: async (cmd: string, args: { style: string }) => ticks.push(cmd + ":" + args.style) } });
+  function Row() {
+    const ref = useRef<HTMLButtonElement>(null);
+    const { side } = useRowSwipe(ref, { on: () => true, act: side => picked.push(side) });
+    return <button ref={ref}>{side ?? "Source"}</button>;
+  }
+  await act(async () => root.render(<Row />));
+  const row = host.querySelector("button")!;
+  Object.defineProperty(row, "offsetWidth", { value: 360 });
+  const touch = (type: string, x?: number) => x === undefined ? touchAt(row, type) : touchAt(row, type, [x, 80]);
+  touch("touchstart", 300);
+  touch("touchmove", 260);
+  touch("touchcancel");
+  assert.equal(row.textContent, "Source", "a cancelled drag resets at once");
+  touch("touchstart", 300);
+  touch("touchmove", 140);
+  touch("touchmove", 100);
+  touch("touchmove", 70);
+  assert.equal(row.textContent, "left");
+  touch("touchend");
+  assert.deepEqual(picked, ["left"]);
+  assert.equal(row.style.transform, "");
+  await import("@tauri-apps/plugin-haptics");
+  await Promise.resolve();
+  assert.deepEqual(ticks, ["plugin:haptics|impact_feedback:light"]);
+}
+
+async function tab() {
+  const { Trap } = await import("../../src/Trap");
+  await act(async () => root.render(
+    <Trap>
+      <div tabIndex={-1} role="dialog">
+        <button tabIndex={-1}>Other tab</button>
+        <button>Current tab</button>
+        <button>Save</button>
+        <div inert><button>Offscreen</button></div>
+      </div>
+    </Trap>
+  ));
+  const buttons = host.querySelectorAll("button");
+  // Happy DOM has no layout. A roving tab and inert content both still have bounds.
+  for (const button of buttons) Object.defineProperty(button, "getClientRects", { value: () => [button.getBoundingClientRect()] });
+  for (const back of [false, true]) {
+    const from = buttons[back ? 1 : 2]!;
+    from.focus();
+    from.dispatchEvent(new w.KeyboardEvent("keydown", { key: "Tab", altKey: true, shiftKey: back, bubbles: true }) as unknown as Event);
+    from.blur(); // WebKit stepped off the panel.
+    await new Promise<void>(done => setTimeout(done));
+    assert.equal(document.activeElement?.textContent, back ? "Save" : "Current tab");
+  }
+}
+
+try {
+  if (process.argv[2] === "tab") await tab();
+  else if (process.argv[2] === "sections") await sections();
+  else if (process.argv[2] === "row") await rowSwipe();
+  else await actionSheet();
+} finally {
+  await act(async () => root.unmount());
+  await w.happyDOM.abort();
+}

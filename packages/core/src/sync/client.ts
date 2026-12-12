@@ -21,11 +21,21 @@ export type Put =
   /** The server won't keep it (the library is over its room): said in words to show. */
   | { ok: false; refused: string };
 
+export class SyncError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
 /** The library's log on Ore Sync, as a device sees it. */
 export interface Remote {
   /** The newest entry of each file changed after `since`, oldest first, the log's head, and the log's own id, which
    *  changes when the server's log starts again (emptied). */
   changes(since: number): Promise<{ entries: Entry[]; seq: number; log?: string }>;
+  /** A missing version rejects with SyncError status 404. Other failures are retried. */
   blob(name: string): Promise<Uint8Array>;
   /** A new version of a file made from version `base` (0 for a file the device never saw), or its delete. */
   put(id: string, base: number, sealed: Uint8Array | null, size: number): Promise<Put>;
@@ -210,7 +220,12 @@ async function take(d: Device, entry: Entry, result: Result): Promise<boolean> {
   if (localHash !== theirHash && localHash !== (was?.hash ?? null)) {
     // Changed here too: merge from the version both started from, which the server still keeps.
     // One the server no longer keeps (a device offline past its 30 days) merges as having none.
-    const base = was?.blob ? await d.remote.blob(was.blob).then((b) => open(d.keys, entry.id, b).then((f) => f.bytes), () => null) : null;
+    // A lost connection says nothing about expiry. Leave both edits and the cursor untouched for retry.
+    const prior = was?.blob ? await d.remote.blob(was.blob).catch((e) => {
+      if (e instanceof SyncError && e.status === 404) return null;
+      throw e;
+    }) : null;
+    const base = prior ? (await open(d.keys, entry.id, prior)).bytes : null;
     const merged = merge(path, base, local, bytes);
     if (!(await put(d, path, merged.bytes, local, result))) return false;
     if (merged.conflict) {

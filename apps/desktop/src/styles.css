@@ -1,6 +1,4 @@
-/* Near-black tinted a hair toward the accent (Linear, Radix slate). The sidebar sits a step below the page so it doesn't
-   compete with it; cards a step above, with a 1px top highlight (Raycast). Raycast for the shell, Notion for the reader
-   (D26, D27). All colors and spacing live here. */
+/* Shared layout and states. The neutral palette, typefaces and floating surfaces live in retro.css. */
 :root {
   color-scheme: dark;
   /* Motion (D185, Tyler's pick B "Glide", 2026-11-10). Two moods. Everyday moves are quick and calm, never a bounce:
@@ -244,7 +242,7 @@ kbd {
 .filter-add:hover, .filter-add[data-state="open"] { background: var(--bg-hover); color: var(--text); }
 .filter-menu [cmdk-item] .menu-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .filter-menu [cmdk-item] .filter-n { margin-left: 8px; color: var(--faint); font-size: 12px; font-variant-numeric: tabular-nums; }
-.filter-menu [cmdk-item][data-selected="true"] .filter-n { color: var(--muted); } /* --faint is 3.97:1 on the highlight */
+.filter-menu [cmdk-item][data-selected="true"] .filter-n { color: var(--muted); } /* Keep counts readable on the brighter menu selection. */
 .filter-menu [cmdk-item] .check { width: 12px; margin-left: 8px; }
 .filter-menu [cmdk-item] .sub-caret { margin-left: auto; color: var(--faint); }
 .list-group { padding: 12px 12px 4px; color: var(--faint); font-size: 12px; font-weight: 600; }
@@ -287,7 +285,8 @@ img.thumb { filter: brightness(0.86); }
 .list .row:not(.lesson):not(.post) .thumb { width: 96px; height: 54px; }
 .row:has(.row-main):not(.lesson):not(.post) { min-height: 70px; gap: 12px; }
 .list .row:not(.post) .row-main { gap: 2px; }
-.list .row:not(.post) .title { font-weight: 500; }
+/* Source names sit one step above the section heading, including while renaming. */
+:root:not(.phone) :is(.list .row:not(.post), .home-read) :is(.title, .row-rename) { font-size: 14px; font-weight: 500; }
 .row .kind-line { color: var(--faint); font-size: 11px; letter-spacing: 0.04em; }
 .row:is(:hover, .on, .sel) .kind-line { color: var(--muted); }
 .row .row-q { flex: none; align-self: center; display: inline-flex; color: var(--question-solid); }
@@ -432,8 +431,8 @@ img.thumb { filter: brightness(0.86); }
 .skill-name input { width: 100%; background: var(--bg-raised); border-color: transparent; outline: none; }
 .skill-name input:focus-visible { border-color: var(--focus); }
 .icon-button { flex: none; width: 44px; height: 44px; border-radius: 10px; display: grid; place-items: center; font-size: 28px; background: var(--bg-hover); border: 1px solid transparent; }
-.icon-button:hover, .icon-button[aria-expanded="true"] { background: var(--bg-active); }
-.icon-button:focus-visible { outline: none; border-color: var(--focus); }
+.icon-button[aria-expanded="true"] { background: var(--bg-active); }
+.icon-button:focus-visible { outline-offset: 2px; }
 .icon-button .skill-icon.dot { font-size: 28px; }
 .skill-edit .look-row { display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: center; min-height: 40px; color: var(--muted); }
 .skill-edit-foot { display: flex; align-items: center; gap: 12px; margin: 8px -18px 0; padding: 8px 18px; min-height: 36px; border-top: 1px solid var(--border); /* edge: divider */ color: var(--faint); font-size: 12px; }
@@ -916,10 +915,10 @@ img.doc-thumb { cursor: zoom-in; }
   --border: #e2e2de;
   --text: #17181b;
   --text-read: #2a2c31;
-  --muted: #5b5e66;
-  --faint: #6b6e76;
+  --muted: #53565f;
+  --faint: #64676f;
   --accent: #3b55d4;
-  --focus: rgba(59, 85, 212, 0.5);
+  --focus: rgba(59, 85, 212, 0.8);
   --halo: 0 0 0 3px rgba(59, 85, 212, 0.16);
   --lift: inset 0 1px 0 rgba(255, 255, 255, 0.8);
   --float: 0 0 0 1px rgba(0, 0, 0, 0.06), 0 4px 12px rgba(0, 0, 0, 0.08), 0 16px 40px rgba(0, 0, 0, 0.12);
@@ -974,7 +973,7 @@ img.doc-thumb { cursor: zoom-in; }
 .popup.wide { width: 440px; }
 .intents { grid-column: 1; margin: 0 0 8px; }
 .intent { flex: 1; height: 26px; border-radius: 6px; color: var(--muted); font-size: 12px; white-space: nowrap; display: flex; align-items: center; justify-content: center; gap: 5px; }
-.intent:hover { background: var(--bg-hover); }
+@media (hover: hover) { .intent:hover { background: var(--bg-hover); } }
 /* Each type keeps its colour on the icon; the chosen one fills with the same tint it paints in the text. */
 .intent.keep { --hue: var(--keep-solid); --tint: var(--keep); } .intent.card { --hue: var(--card-solid); --tint: var(--card); }
 .intent.question { --hue: var(--question-solid); --tint: var(--question); }
@@ -1040,7 +1039,6 @@ body.resizing iframe { pointer-events: none; }
 .ctl.play { width: 34px; height: 34px; color: var(--text); }
 .ctl.skip { padding: 0 8px; font: 400 13px var(--mono); font-variant-numeric: tabular-nums; }
 .ctl { flex: none; height: 32px; min-width: 32px; border-radius: 6px; display: grid; place-items: center; color: var(--text-read); }
-.ctl:hover:not(:disabled) { background: var(--bg-hover); color: var(--text); }
 .ctl:disabled { color: var(--faint); }
 .ctl:focus-visible, .back-current:focus-visible, .speed-presets button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .ctl.rate, .ctl.finish { min-width: 48px; padding: 0 10px; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; border: 1px solid transparent; background: var(--bg-hover); height: 26px; border-radius: 999px; }
@@ -1123,7 +1121,7 @@ body.resizing iframe { pointer-events: none; }
 .listen-bar .ctl.lamp, .listen-bar .ctl.lamp:hover:not(:disabled) { position: relative; color: var(--lamp); }
 .lamp-ring { position: absolute; inset: 0; margin: auto; pointer-events: none; }
 .intent.remove, .intent.icon { flex: 0 0 26px; }
-.intent.icon:hover { color: var(--text); }
+@media (hover: hover) { .intent.icon:hover { color: var(--text); } }
 /* Look Up (D83): the dictionary entry in the popup's place, Books' definition card. */
 .popup.lookup { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: none; gap: 6px; padding: 12px 12px 8px; }
 .lookup-head { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
@@ -1196,7 +1194,7 @@ body.resizing iframe { pointer-events: none; }
 .phone .way-back { height: 32px; padding: 0 14px; border-radius: 14px; font-size: 13px; }
 .phone .way-back::before { content: ""; position: absolute; inset: -6px; }
 .side-quest-back b { font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.intent.remove:hover { color: var(--error); }
+@media (hover: hover) { .intent.remove:hover { color: var(--error); } }
 
 /* Chapter signs (D115): "Recall this chapter" under each chapter's last block, an overlay on the
    page, never inside .doc. Mono caps like every label; a pixel signpost (8-bit where it means a
@@ -1654,18 +1652,25 @@ button.skill-badge:hover { filter: brightness(1.2); }
 /* A control with its own hint shows the hint, never both: both wait the same 400ms, so either may come first. */
 body:has(.hint) .full-text { display: none; }
 .icon-btn { width: 26px; height: 26px; border-radius: 6px; display: grid; place-items: center; color: var(--faint); }
-.icon-btn:hover { background: var(--bg-hover); color: var(--text); }
+/* A tap should leave no hover tint on the next screen. Press changes the fill immediately, even
+   without a pointer, and leaves the keyboard ring and each button's hit area in place. */
+@media (hover: hover) {
+  .icon-button:hover:not(:disabled) { background: var(--bg-active); }
+  .icon-btn:hover:not(:disabled), .ctl:hover:not(:disabled) { background: var(--bg-hover); color: var(--text); }
+}
+.icon-button:active:not(:disabled) { background: var(--key-hover); }
+.icon-btn:active:not(:disabled), .ctl:active:not(:disabled) { background: var(--bg-active); color: var(--text); }
+:is(.icon-btn, .icon-button):disabled { opacity: 0.45; }
 /* D132: one quiet line (Linear), no band: the question in muted, a small bordered Start whose hint carries the why. */
 .warm-up { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 16px; }
 .warm-up b { flex: 1 1 160px; min-width: 0; font-size: 14px; font-weight: 500; color: var(--muted); }
 .warm-start { flex: none; }
-/* The one playful button: a raised pill in the skill's color, Duolingo-style. */
+/* Primary actions use the flat paper fill in retro.css. */
 .pill-btn {
-  flex: none; display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 16px; border-radius: 999px;
-  background: var(--skill); color: #0d1117; font-weight: 600; box-shadow: 0 2px 0 color-mix(in srgb, var(--skill) 55%, #000);
+  flex: none; display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 16px; border-radius: 6px;
 }
-.pill-btn:hover:not(:disabled) { filter: brightness(1.08); }
-.pill-btn:active:not(:disabled) { transform: translateY(1px); }
+@media (hover: hover) { .pill-btn:hover:not(:disabled) { filter: brightness(1.08); } }
+.pill-btn:active:not(:disabled) { filter: brightness(0.9); transform: translateY(1px); }
 .pill-btn:disabled { opacity: 0.45; }
 .pill-btn kbd { background: transparent; color: inherit; box-shadow: none; }
 .q-ask { padding: 4px 8px 8px; }
@@ -1876,6 +1881,23 @@ button.try-card:hover { background: var(--bg-hover); }
 .plan-line > span { font: 12px var(--label); color: var(--faint); }
 .try-round { display: grid; gap: 2px; margin: 0 0 8px 8px; font-size: 14px; line-height: 1.45; color: var(--text-read); }
 .try-round small, .try-passage small { font: 11px var(--label); color: var(--faint); }
+/* The rehearsal borrows the plan's page and fields, one question at a time. */
+.try-rehearse { display: block; margin-bottom: 16px; }
+.rehearsal { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; max-width: 540px; margin: 16px auto 0; overflow-wrap: anywhere; line-height: 1.45; }
+.rehearsal-head, .rehearsal-actions { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.rehearsal-head { justify-content: space-between; }
+.rehearsal-actions { justify-content: end; }
+.rehearsal :is(p, h1, dl, dd) { margin: 0; }
+.rehearsal-cue { color: var(--text-read); font-size: 17px; }
+.rehearsal dl { display: grid; gap: 12px; }
+.rehearsal dt { color: var(--muted); font: 12px var(--label); margin-bottom: 4px; }
+.rehearsal dd { white-space: pre-wrap; color: var(--text-read); }
+.rehearsal > label .field { display: block; width: 100%; margin-top: 8px; min-height: 84px; }
+.rehearsal .field { max-height: 30vh; }
+.rehearsal .plan-line { grid-template-columns: max(52px, 4em) minmax(0, 1fr); }
+.phone .rehearsal { font-size: 17px; }
+.phone .rehearsal :is(.plan-line .field, .settings-btn, .pill-btn.small), .phone .try-rehearse { min-height: 44px; height: auto; }
+.phone .rehearsal :is(.settings-btn, .pill-btn.small), .phone .try-rehearse { font-size: 15px; padding: 0 16px; }
 .try-go { margin-top: 20px; }
 .try-page > .try-cols .try-did { margin: 16px 0 0; }
 .try-passage { display: grid; gap: 4px; width: 100%; text-align: left; line-height: 1.45; color: var(--text-read); }
@@ -1991,6 +2013,10 @@ button.try-card:hover { background: var(--bg-hover); }
 .hide-veil.on {
   --veil: 118%; clip-path: circle(200vmax at var(--veil-x, 100%) var(--veil-y, 0px)); visibility: visible;
   transition-duration: var(--t-moment), var(--t-moment), 0s; transition-delay: 0s;
+}
+/* Blurring less must never give away the answer. Use the page colour under the same reveal mask. */
+@media (prefers-reduced-transparency: reduce) {
+  .overlay.recall, .hide-veil { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 /* A picture's or a diagram's big shapes would show through the blur, so they dim and blur further under it (not the app's own
    icons, which are aria-hidden). */
@@ -2307,7 +2333,7 @@ button.home-plan:hover { color: var(--text); }
 .home-skill-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .home-skill .mark { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; }
 .home-skill .mark.tile .skill-icon { font-size: 14px; } /* a few px of tile around the emoji */
-.home-skill-name { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home-skill-name { flex: 1; min-width: 0; font-size: 14px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .home-level { display: flex; align-items: center; gap: 8px; }
 /* The ring, the cut count and the gems near cut each keep a column, so they line up down Home whether a
    number has one digit or two, and whether a row has gems near cut at all (F439). */
@@ -2355,7 +2381,6 @@ button.home-plan:hover { color: var(--text); }
 :root:not(.phone) .home-text { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
 :root:not(.phone) .home-text > :is(.title, .row-rename) { flex: none; max-width: 100%; }
 :root:not(.phone) .home-text > .row-rename { align-self: stretch; }
-:root:not(.phone) .home-read .title { font-weight: 500; }
 /* One line: what doesn't fit wraps out of sight whole, from the end, so nothing is left as a stub of two letters. */
 :root:not(.phone) .home-meta { display: flex; flex-wrap: wrap; align-items: center; align-self: stretch; height: 20px; overflow: hidden; color: var(--faint); font-size: 12px; white-space: nowrap; }
 :root:not(.phone) .home-read:is(:hover, .sel) .home-meta { color: var(--muted); }
@@ -2370,16 +2395,22 @@ button.home-plan:hover { color: var(--text); }
 .home-read .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .home-read .row-rename { flex: 1; min-width: 0; height: 26px; margin: 0 -6px; padding: 0 6px; border-radius: 6px; background: var(--bg-hover); box-shadow: inset 0 0 0 1px var(--accent); /* edge: focus */ font: inherit; color: var(--text); }
 .home-read .course-of { flex: none; max-width: 35%; color: var(--faint); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Settings' segmented controls are the side panel's (D135): a track with a hairline edge, the chosen one a raised pill. */
-/* The segmented control has one build wherever it appears (D135): the side panel's tabs, the highlight's types
-   and Settings' choices. A 32px `bg` track with a 1px edge, a well on any ground; each option 24px,
-   12px/500 faint; the chosen one a raised bg-hover pill. */
-.seg, .side-tabs, .intents { display: flex; align-items: center; gap: 0; height: 32px; padding: 3px; border-radius: 8px; background: var(--bg); border: 1px solid transparent; background: var(--bg-hover); }
+/* One track for Settings, the side panel and highlight types (D135). Keep the selected fill
+   distinct from its track even when the pointer or keyboard highlights a different choice. */
+.seg, .side-tabs, .intents { display: flex; align-items: center; gap: 0; height: 32px; padding: 4px; border-radius: 8px; background: var(--bg-hover); }
 .seg-item, .side-tabs button, .intents .intent { min-width: 28px; height: 24px; padding: 0 10px; border-radius: 6px; color: var(--faint); font: 500 12px var(--font); letter-spacing: 0; font-variant-numeric: tabular-nums; }
-.seg-item:hover:not(:disabled), .side-tabs button:hover, .intents .intent:hover { color: var(--text); }
-.seg-item[data-state="on"], .side-tabs button[aria-selected="true"], .intents .intent.on { background: var(--bg-hover); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), var(--lift); }
-.intents .intent:not(.on):hover { background: none; }
+@media (hover: hover) {
+  .seg-item:hover:not(:disabled), .side-tabs button:hover, .intents .intent:hover { color: var(--text); }
+  .intents .intent:not(.on):hover { background: none; }
+}
+:is(.seg-item, .side-tabs button, .intents .intent):active:not(:disabled) { background: var(--bg-active); color: var(--text); }
+.seg-item[data-state="on"], .side-tabs button[aria-selected="true"], .intents .intent.on { background: var(--key-hover); color: var(--text); box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35), var(--lift); }
 .seg-item:focus-visible, .side-tabs button:focus-visible { outline: none; color: var(--text); box-shadow: inset 0 0 0 2px var(--focus); }
+@media (prefers-contrast: more) {
+  .seg-item[data-state="on"], .side-tabs button[aria-selected="true"], .intents .intent.on { background: var(--text); color: var(--bg); }
+  .intents .intent.on svg, .side-tabs button[aria-selected="true"] .card-icon { color: inherit; }
+  .seg-item:focus-visible, .side-tabs button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; box-shadow: none; }
+}
 /* The pill gliding to a clicked choice (D306, pill-glide.ts): a ghost under the labels; the real pill shows once it lands. */
 .seg, .side-tabs { position: relative; }
 .seg-item, .side-tabs button { position: relative; z-index: 1; }
@@ -3070,12 +3101,12 @@ button.home-plan:hover { color: var(--text); }
 .settings-row + .settings-row { border-top: 1px solid var(--border); /* edge: divider */ }
 /* A control too wide to sit beside 160px of its label drops under it (F259: enlarged, or a small window). */
 .settings-row-text { flex: 1 1 160px; min-width: 0; }
-.settings-row-text > span, .settings-row-text > label { display: block; color: var(--text); font-weight: 500; }
+.settings-row-text > span, .settings-row-text > label { display: block; color: var(--text); font-size: 14px; font-weight: 500; }
 .settings-row-text p { margin: 2px 0 0; color: var(--faint); font-size: 12px; line-height: 1.4; text-wrap: pretty; }
 .settings-row-control { flex: none; display: flex; align-items: center; gap: 10px; max-width: 100%; min-width: 0; }
 .settings-row-control .seg-item { min-width: 34px; padding: 0 9px; }
-.seg[data-disabled] { opacity: 0.5; }
-.seg-item:disabled { opacity: 0.4; }
+/* Radix applies disabled to each item, including when the entire group is unavailable. */
+.seg-item:disabled { opacity: 0.5; }
 .seg-item svg { display: block; margin: 0 auto; }
 .seg-value { min-width: 28px; display: grid; place-items: center; color: var(--text); font-size: 12px; font-variant-numeric: tabular-nums; }
 .settings-link { flex: none; height: 24px; padding: 0 6px; border-radius: 6px; color: var(--muted); font-size: 12px; }
@@ -3083,10 +3114,9 @@ button.home-plan:hover { color: var(--text); }
 .settings-link:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus); }
 .settings-path { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 12px var(--mono); color: var(--muted); user-select: text; -webkit-user-select: text; }
 .settings-btn { flex: none; }
-/* The small button, one build (Tyler's pick A, 2026-11-10): Add, Finish, Start and Settings' buttons. 26px, a 1px
-   edge, no fill, the sans at 12px/500. The mono is kept for a screen's main action and the answers in Review. */
+/* Add, Finish, Start and Settings all use the small button (D196). The raised key in retro.css
+   adds its lip under the same focus ring. */
 .note-toggle, .warm-start, .settings-btn { height: 26px; padding: 0 10px; border-radius: 6px; background: none; color: var(--text); font: 500 12px var(--font); }
-.note-toggle:hover, .warm-start:hover, .settings-btn:hover { background: var(--bg-hover); }
 .note-toggle:focus-visible, .warm-start:focus-visible, .settings-btn:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus); }
 /* Ore Cloud's account (cloud.ts). Apple's Sign in with Apple button, by its HIG: the white style for a dark page, its
    logo and words in black, the system font at 43% of the button's height, no smaller than 140 by 30, nothing of
@@ -3303,8 +3333,8 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 /* Review on the phone: no window buttons to clear at the top left, and it ends above the keyboard. */
 .phone-full .review { bottom: var(--keyboard, 0px); padding-top: env(safe-area-inset-top, 0px); }
 .phone-full .review-head { padding-left: 16px; }
-/* 16px fields on the phone: iOS zooms into any smaller field it focuses, and stays zoomed. */
-.phone input, .phone textarea { font-size: 16px !important; }
+/* Even at the smallest Dynamic Type setting, iOS zooms into fields below 16px and stays zoomed. */
+.phone input, .phone textarea, .phone select { font-size: calc(max(16px, 16px * var(--type, 1))) !important; }
 /* iPhone audit (ios-check): no desktop key hints, 44pt tap targets, phone-width margins. */
 .phone kbd, .phone .hint-keys { display: none; }
 .phone .home-gear, .phone .home-plan { display: none; }
@@ -3320,6 +3350,8 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 .phone-bar-title[data-shown] { opacity: 1; }
 .phone .phone-bar .phone-back, .phone .phone-source .reader-tools .width-toggle { width: 44px; height: 44px; padding: 0; justify-content: center; border-radius: 999px; background: var(--bg-hover); }
 .phone .phone-bar .phone-back { font-size: 0; }
+.phone .phone-bar .phone-back:active:not(:disabled), .phone .phone-source .reader-tools .width-toggle:active:not(:disabled) { background: var(--bg-active); }
+.phone .phone-tools > button:active:not(:disabled) { color: var(--muted); }
 .phone .phone-bar .phone-back svg { width: 22px; height: 22px; }
 .phone .phone-source .reader-tools .width-toggle { display: grid; place-items: center; }
 .phone :is(.home-h, .home-cont .home-h, .phone-sources h2) { font: 600 13px var(--label); color: var(--muted); margin-top: 36px; padding-bottom: 2px; }
@@ -3564,7 +3596,9 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
    Only a submenu: a long-press menu (Radix's context menu) also opens to a side, and stays where it opened. */
 .phone [data-radix-popper-content-wrapper]:has(> .menu-sub) { transform: none !important; inset: auto 0 0 0 !important; min-width: 0 !important; }
 .phone .menu-sub { box-sizing: border-box; width: calc(100vw - 16px); max-width: none; max-height: 50vh; overflow-y: auto; margin: 0 8px max(8px, calc(env(safe-area-inset-bottom, 0px) + 8px)); }
-.phone .popup .intent { height: 44px; }
+.phone .popup .intents { height: auto; }
+.phone .popup .intents .intent { min-height: 44px; height: auto; padding: 4px; white-space: normal; line-height: 1.2; }
+.phone .popup-tools .intent { height: 44px; }
 .phone .popup .intent:is(.icon, .remove) { min-width: 44px; }
 .phone .preq-head, .phone .front-head { min-height: 44px; }
 /* A key point ticks from anywhere on its row, as a Reminders row does, not only from its 28pt circle. */
@@ -3577,7 +3611,7 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 @media (hover: none) {
   .phone :is(.home-skill, .home-read, .pick-row, .phone-sources li button):hover:not(:active) { background: transparent; }
   .phone .quiz-sure button:hover { background: none; color: var(--muted); }
-  .phone .note-toggle:hover, .phone .home-gear:hover { background: none; }
+  .phone .home-gear:hover { background: none; }
   .phone .front-head:hover:not(:active) { color: var(--muted); }
 }
 .doc-empty { color: var(--muted); margin: 24px 0; }
@@ -3614,7 +3648,7 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 .phone .cp { gap: 28px; }
 .phone .cp-toggle { font-size: 17px; gap: 10px; }
 .phone .cp-toggle svg:not(.cp-caret) { width: 24px; height: 24px; }
-.phone :is(.cp-input, .q-ask .field) { min-height: 44px; font-size: 17px !important; }
+.phone :is(.cp-input, .q-ask .field) { min-height: 44px; font-size: calc(max(16px, 17px * var(--type, 1))) !important; }
 /* A narrow screen cuts one line after a few words, so a row runs to three (Books' highlight list). */
 .phone .cp :is(.cp-row:not(.cp-add), .qp-row) { padding-block: 10px; }
 .phone .cp :is(.cp-text, .qp-text) { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; white-space: normal; overflow-wrap: anywhere; }
@@ -3833,9 +3867,11 @@ body:has(.kb-bar) .phone-reader { padding-bottom: var(--kb-bar-inset); }
 .phone .phone-settings .settings-row-text p { font-size: 13px; }
 .phone .phone-settings .settings-row:has(.seg) { flex-direction: column; align-items: stretch; }
 .phone .phone-settings .settings-row:has(.seg) .settings-row-control { max-width: none; }
-/* The frame grows with its 44pt choices: at the desktop 32px the picked one stood out of it. */
-.phone .phone-settings .seg { flex: 1; display: flex; height: auto; }
-.phone .phone-settings .seg-item { flex: 1; height: 44px; font-size: 15px; }
+/* Daily goals have seven presets, plus his own value if it differs. Keep 44pt taps, and room for
+   two large digits. An eighth choice makes two even rows instead of squeezing seven neighbours. */
+.phone .phone-settings .seg { flex: 1; min-width: 0; flex-wrap: wrap; height: auto; }
+.phone .phone-settings .seg-item { flex: 1; min-width: 44px; min-height: 44px; height: auto; padding: 0 2px; font-size: 15px; }
+.phone .phone-settings .seg:has(> .seg-item:nth-child(8)) .seg-item { flex-basis: 25%; }
 .phone .phone-settings .settings-plan { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .phone .phone-settings .settings-row:has(.settings-plan) { flex-direction: column; align-items: stretch; }
 .phone .phone-settings .settings-row:has(.settings-plan) .settings-row-control { max-width: none; }
@@ -4069,7 +4105,6 @@ body:has(.kb-bar) .phone-reader { padding-bottom: var(--kb-bar-inset); }
 .tutor-again { bottom: 26px; }
 .ask-versions { display: flex; align-items: center; gap: 2px; margin: -4px 0 0 6px; color: var(--faint); font: 500 11px var(--mono); font-variant-numeric: tabular-nums; }
 .ask-versions .icon-btn { width: 20px; height: 20px; }
-.ask-versions .icon-btn:disabled { opacity: 0.35; }
 .ask-me { position: relative; }
 /* The words he had selected when he asked (D380): above his message, two lines at most, quieter than it. */
 .ask-selected { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin-bottom: 4px; color: var(--faint); font-size: 12px; white-space: normal; }
@@ -4385,7 +4420,6 @@ body:has(.kb-bar) .phone-reader { padding-bottom: var(--kb-bar-inset); }
 .original-slide { display: block; width: 100%; height: auto; border-radius: 6px; overflow: hidden; background: #fff; }
 .original-pager { display: flex; align-items: center; justify-content: center; gap: 2px; height: 24px; margin-bottom: 8px; color: var(--faint); font: 500 12px var(--mono); font-variant-numeric: tabular-nums; }
 .original-pager span { min-width: 52px; text-align: center; }
-.original-pager .icon-btn:disabled { opacity: 0.35; }
 .phone .original-pager { height: 44px; }
 .phone .original-pager .icon-btn { width: 44px; height: 44px; }
 /* Three tabs in a panel at its narrowest: the names stay, the icons go. */

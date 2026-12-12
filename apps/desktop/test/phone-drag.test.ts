@@ -76,3 +76,17 @@ test("a touch the system cancels never commits", () => {
   expect(log).toEqual(["begin", "move", "cancelled"]);
   stop();
 });
+
+test("a second finger cancels an active swipe, even if it lands outside the row", () => {
+  for (const second of ["touchstart", "touchmove", "touchend"]) {
+    const { el, log, stop } = setup();
+    touch(el, "touchstart", point(300));
+    touch(el, "touchmove", point(80));
+    if (second === "touchend") touch(el, "touchend", point(40));
+    else touch(el, second, point(80), point(40));
+    touch(el, "touchmove", point(40));
+    touch(el, "touchend");
+    expect(log).toEqual(["begin", "move", "cancelled"]);
+    stop();
+  }
+});

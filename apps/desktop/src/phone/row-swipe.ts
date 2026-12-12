@@ -47,14 +47,16 @@ export function useRowSwipe(ref: RefObject<HTMLElement | null>, o: { /** Whether
       const el = ref.current!;
       const w = el.offsetWidth;
       const go = !cancelled && dx !== 0 && (Math.abs(dx) > w * 0.4 || Math.abs(flick) > 0.5);
-      el.style.transition = "transform 200ms cubic-bezier(.2, .9, .3, 1)";
-      el.style.transform = go ? `translateX(${dx < 0 ? -w : w}px)` : "";
-      setTimeout(() => {
+      const settle = () => {
         el.style.transition = "";
         el.style.transform = "";
         setSide(null);
         if (go) o.act(dx < 0 ? "left" : "right");
-      }, 200);
+      };
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches) return settle();
+      el.style.transition = "transform var(--t-3) var(--ease-out)";
+      el.style.transform = go ? `translateX(${dx < 0 ? -w : w}px)` : "";
+      setTimeout(settle, 200);
     },
   });
   return { side, swiped };
