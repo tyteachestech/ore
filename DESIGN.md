@@ -89,7 +89,7 @@ spacing:
 
 # Design System: Ore desktop
 
-The source of truth is `apps/desktop/src/styles.css`, with the Terminal look (D101) layered on top in `retro.css`. Every colour and size is a token on `:root`.
+The source of truth is `apps/desktop/src/styles.css`, with the Terminal look (D101) layered on top in `retro.css`. Every colour and size is a token on `:root`; the colours, fonts and shadows the app shows are set once, in `retro.css` (styles.css's own earlier values, which it overrode, went on 2026-12-11).
 
 **Direction in progress:** the look is being re-picked; read `docs/design/signature-style.md` before any style work. This file describes what is built today. The one-page version, for anything made in Ore's name, is `docs/design/brand.md`.
 
