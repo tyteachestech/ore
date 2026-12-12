@@ -21,7 +21,6 @@ import { TablesSetting } from "./Tables";
 import { setTray, trayOn } from "./quick";
 import { ShortcutEditor } from "./Shortcuts";
 import { searchSettings, SECTION_LABELS, settingId, type SettingItem } from "./settings-search";
-import { setStyleControls, STYLE_CONTROLS, useStyleControls, type StyleControls } from "./draw/quick";
 import { CHIP_LOOKS, chipLook, setChipLook, type ChipLook } from "./Skills";
 import { errorText, inOrder, kept, load, save, useFocusWhileMounted, useLibraryChanges, useNarrow, type Notify } from "./util";
 import { bigger, DEFAULT_SIZE, FONTS, PAGES, setFont, setPage, setSize, setSpacing, setWidth, SIZES, smaller, SPACINGS, useReading, WIDTHS, type Font, type Page, type Spacing, type Width } from "./reading";
@@ -104,7 +103,6 @@ export const VOICE_TEXT = "A word from the mole when a session ends on a new lev
 export function Settings({ section: initial, onClose, notify, giveBack }: { giveBack: () => HTMLElement | null; section?: Section; onClose: () => void; notify: Notify }) {
   const [section, setSection] = useState<Section>(() => initial ?? (SECTIONS.some((s) => s.id === load(LAST)) ? (load(LAST) as Section) : SECTIONS[0].id));
   const [data, setData] = useState<Data | null>(null);
-  const styleCtl = useStyleControls();
   const sounds = useSounds();
   const voice = useVoice();
   const [error, setError] = useState<string | null>(null);
@@ -495,9 +493,6 @@ export function Settings({ section: initial, onClose, notify, giveBack }: { give
               <Group>
                 <Row title="Skill tags" text="How a source's skills show in lists. Icon only leaves more room for titles.">
                   <Seg label="Skill tags" value={chips} options={CHIP_LOOKS} onChange={(v) => { setChipLook(v as ChipLook); setChips(v as ChipLook); }} />
-                </Row>
-                <Row title="Diagram style controls" text="A diagram's colours and widths in a picker by the pointer (S), or a panel at the canvas's edge whenever something is picked.">
-                  <Seg label="Diagram style controls" value={styleCtl} options={STYLE_CONTROLS} onChange={(v) => setStyleControls(v as StyleControls)} />
                 </Row>
                 {data && (
                     <Row title="Library folder" text="Your sources, notes and exercises, kept as plain files.">

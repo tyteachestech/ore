@@ -2217,7 +2217,8 @@ button.try-card:hover { background: var(--bg-hover); }
 .draw-tool:focus-visible, .draw-seg:focus-visible, .draw-swatch:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .draw-tool.wide { padding: 0 8px; }
 .draw-tool.zoom-pct { min-width: 48px; font-variant-numeric: tabular-nums; }
-.draw-style { top: 52px; left: 10px; flex-direction: column; align-items: stretch; gap: 8px; padding: 10px; width: 196px; }
+/* Ends above the zoom bar (bottom 10 + 36 + a 10 gap) and scrolls past it, as Excalidraw's panel does in a short window. */
+.draw-style { top: 52px; left: 10px; flex-direction: column; align-items: stretch; gap: 8px; padding: 10px; width: 196px; max-height: calc(100% - 52px - 56px); overflow-y: auto; }
 .draw-row { display: flex; flex-direction: column; gap: 4px; }
 .draw-label { font-family: var(--label); font-size: 11px; color: var(--faint); }
 .draw-opts { display: flex; flex-wrap: wrap; gap: 3px; }
@@ -3978,7 +3979,6 @@ body:has(.kb-bar) .phone-reader { padding-bottom: var(--kb-bar-inset); }
 .draw-colour-hex { display: flex; align-items: center; gap: 4px; height: 26px; padding: 0 6px; background: var(--bg-hover); font-family: var(--mono); font-size: 11px; color: var(--faint); }
 .draw-colour-hex:focus-within { box-shadow: inset 0 0 0 1px var(--paper); /* edge: focus */ }
 .draw-colour-hex input { flex: 1; min-width: 0; background: none; border: 0; outline: none; color: var(--text); font: inherit; text-transform: uppercase; }
-.draw-style-chip { display: block; width: 14px; height: 14px; border: 2px solid; }
 /* A sheet narrower than the tools bar's labels (a small window): Map and Matrix keep their icons (and hints). */
 @container diagram (max-width: 720px) { .draw-tool.wide .draw-tool-label { display: none; } .diagram-name { width: 160px; } }
 

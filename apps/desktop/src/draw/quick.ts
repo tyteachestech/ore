@@ -1,28 +1,6 @@
-// Where the diagram's style controls live (Settings › Diagrams): the picker at the pointer (S, the
-// default) or the panel at the canvas's left edge, always shown while something is picked.
-import { useSyncExternalStore } from "react";
-import { load, save } from "../util";
-
-export type StyleControls = "pointer" | "panel";
-export const STYLE_CONTROLS: { id: StyleControls; label: string }[] = [
-  { id: "pointer", label: "At the pointer" },
-  { id: "panel", label: "Always shown" },
-];
-const KEY = "ore.diagram.style";
-const subs = new Set<() => void>();
-
-const styleControls = (): StyleControls => (load(KEY) === "panel" ? "panel" : "pointer");
-export function setStyleControls(v: StyleControls) {
-  save(KEY, v);
-  subs.forEach((f) => f());
-}
-export const useStyleControls = () =>
-  useSyncExternalStore(
-    (f) => (subs.add(f), () => void subs.delete(f)),
-    styleControls,
-    styleControls,
-  );
-
+// Where the style picker opened by S goes: at the pointer, beside what it styles. The panel at the canvas's left edge
+// shows the same rows whenever something is picked (Tyler 2026-12-12, Excalidraw's and tldraw's way; it replaced a
+// Settings choice between the two).
 type Rect = { x: number; y: number; w: number; h: number };
 const GAP = 16;
 const EDGE = 8;
