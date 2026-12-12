@@ -75,3 +75,10 @@ describe("thumbnails (D77)", () => {
     expect(new Uint8Array(readFileSync(thumbnailFile(item)!))).toEqual(PNG);
   });
 });
+
+test("a PDF or EPUB with a web picture keeps its own cover or first page (F-new-pdf-web-picture)", async () => {
+  const { prepareWebPicture } = await import("../src/ingest/thumbnail.ts");
+  for (const type of ["pdf", "epub"] as const) {
+    expect(await prepareWebPicture({ type, title: "x", picture: "http://127.0.0.1:9/cover.png" } as never)).toBeUndefined();
+  }
+});

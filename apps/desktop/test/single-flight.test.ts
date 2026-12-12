@@ -43,8 +43,19 @@ test("a manual check waits for a fresh pass after the active sync", async () => 
   expect(finishing).toHaveLength(1);
   finishing[0]!();
   await first;
+  await new Promise((ok) => setTimeout(ok, 0));
   expect(finishing).toHaveLength(2);
   finishing[1]!();
   await Promise.all([asked, another]);
   expect(finishing).toHaveLength(2);
+});
+
+test("a manual check never waits on a run that will not answer: it starts its own once that run is stale (F-new-sync-now-waits)", async () => {
+  let starts = 0;
+  const run = singleFlight(() => (starts++, new Promise<void>(() => {})), 30);
+  void run();
+  const asked = run(true);
+  await new Promise((ok) => setTimeout(ok, 60));
+  expect(starts).toBe(2);
+  void asked;
 });

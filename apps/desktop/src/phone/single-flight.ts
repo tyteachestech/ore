@@ -9,7 +9,11 @@ export function singleFlight<T>(start: () => Promise<T>, stale: number, now: () 
   return function run(fresh = false): Promise<T> {
     if (running && now() - running.at < stale) {
       if (!fresh) return running.p;
-      return running.p.then(() => run(), () => run());
+      // Waits no longer than the run has left before it is stale: one that never answers can't hold the press.
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const left = new Promise<void>((ok) => (timer = setTimeout(ok, stale - (now() - running!.at))));
+      const next = () => (clearTimeout(timer), run());
+      return Promise.race([running.p, left]).then(next, next);
     }
     const mine = { p: start(), at: now() };
     running = mine;

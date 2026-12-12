@@ -65,7 +65,8 @@ export type SavedExerciseChat = ReturnType<typeof readExerciseChat>;
 /** `ore grade`. */
 export type Grade = Awaited<ReturnType<typeof gradeAnswer>>;
 /** `ore sync`: one sync with Ore Sync. */
-export type SyncHistory = Awaited<ReturnType<typeof import("@ore/core/sync/mac").noteHistory>>;
 export type SyncResult = import("@ore/core/sync/client").Result;
+/** `ore sync history`: earlier versions of synced notes. */
+export type SyncHistory = Awaited<ReturnType<typeof import("@ore/core/sync/mac").noteHistory>>;
 /** `ore sync status`. */
 export type SyncStatus = import("@ore/core/sync/mac").SyncStatus;

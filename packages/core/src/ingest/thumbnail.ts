@@ -133,6 +133,8 @@ function poster({ type, url, video }: Pick<NewItem, "type" | "url" | "video">, h
 /** null means already tried. Leave local book covers to picture(). */
 export async function prepareWebPicture(draft: NewItem): Promise<Picture | null | undefined> {
   const { type, video, source } = draft;
+  // A book or paper's own cover or first page comes first (picture()); its web picture is only picture()'s fallback.
+  if (type === "pdf" || type === "epub") return undefined;
   if (!video && type !== "youtube" && type !== "article" && !draft.picture) return undefined;
   const html = source?.ext === "html" && "data" in source ? source.data : undefined;
   const url = poster(draft, typeof html === "string" || !html ? html : new TextDecoder().decode(html));
