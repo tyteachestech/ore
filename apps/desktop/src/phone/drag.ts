@@ -21,13 +21,15 @@ export function trackDrag(el: EventTarget, drag: () => Drag): () => void {
     clearTimeout(timer);
     timer = undefined;
   };
-  const start = (e: TouchEvent) => {
+  const finish = (e: TouchEvent, cancelled: boolean) => {
     stopHold();
-    if (e.touches.length !== 1) {
-      // A second finger: not a hold or a swipe that hasn't started.
-      if (state === "maybe") state = "idle";
-      return;
-    }
+    const swiping = state === "drag";
+    state = "idle";
+    if (swiping) drag().end(dx, dx / Math.max(1, e.timeStamp - t0), cancelled);
+  };
+  const start = (e: TouchEvent) => {
+    if (e.touches.length !== 1) return finish(e, true);
+    stopHold();
     const t = e.touches[0]!;
     if (!drag().accept(t)) return;
     [x0, y0, t0, dx, state] = [t.clientX, t.clientY, e.timeStamp, 0, "maybe"];
@@ -39,8 +41,10 @@ export function trackDrag(el: EventTarget, drag: () => Drag): () => void {
       }, HOLD_MS);
   };
   const move = (e: TouchEvent) => {
-    const t = e.touches[0];
-    if (state === "idle" || !t) return;
+    if (state === "idle") return;
+    // A second finger outside the row gives it no touchstart. Its first clue can be a move or the lift.
+    if (e.touches.length !== 1) return finish(e, true);
+    const t = e.touches[0]!;
     dx = t.clientX - x0;
     const dy = t.clientY - y0;
     if (Math.hypot(dx, dy) >= 10) stopHold();
@@ -53,14 +57,7 @@ export function trackDrag(el: EventTarget, drag: () => Drag): () => void {
     e.preventDefault();
     drag().move(dx);
   };
-  const end = (e: TouchEvent) => {
-    // One of two fingers lifting: the touch still going decides.
-    if (e.type === "touchend" && e.touches.length) return;
-    stopHold();
-    if (state !== "drag") return void (state = "idle");
-    state = "idle";
-    drag().end(dx, dx / Math.max(1, e.timeStamp - t0), e.type === "touchcancel");
-  };
+  const end = (e: TouchEvent) => finish(e, e.type === "touchcancel" || e.touches.length > 0);
   const on = (type: string, fn: (e: TouchEvent) => void, passive: boolean) => {
     el.addEventListener(type, fn as EventListener, { passive });
     return () => el.removeEventListener(type, fn as EventListener);

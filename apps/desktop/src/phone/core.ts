@@ -10,7 +10,7 @@ import * as Mdast from "mdast-util-from-markdown";
 import wasmUrl from "sql.js/dist/sql-wasm.wasm?url";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 import { setLibraryRoot } from "./tauri-core";
-import { syncKey, syncNow } from "./sync";
+import { forgetPush, registerPush, syncKey, syncNow } from "./sync";
 import { existsSync, fresh, load, mkdirSync, mount, mountDisk, readdirSync, readFileSync, rescan, rmSync, saved, writeFileSync } from "./fs";
 import { ready } from "./sqlite";
 import { iterableStreams } from "./streams";
@@ -142,6 +142,7 @@ function boot() {
       await mountDisk(ROOT, root, invoke);
       if (syncing && !existsSync(`${ROOT}/skills.yaml`)) arriving = syncNow(ROOT, exclusive).finally(() => (arriving = null));
       if (syncing) keepSyncing();
+      else void forgetPush();
       // A source's own files (its images) load from the folder itself: /lib/... is the folder on disk.
       setLibraryRoot(ROOT, root);
       // Podcasts and audio are heard here when this iPhone can (D227): the shell runs Apple's on-device speech.
@@ -238,9 +239,16 @@ export const pull = () =>
 /** With Ore Sync on: once at launch (the screens read again when something came), and as the app leaves, so what he
  *  did here reaches the Mac. While it shows, PhoneApp's look every 30 s (`pull`) syncs too. */
 function keepSyncing() {
-  const run = () => void syncNow(ROOT, exclusive).then((r) => r?.changed && dispatchEvent(new Event(FOLDER_CHANGED)));
+  const sync = (manual = false) => syncNow(ROOT, exclusive, manual).then((r) => (r?.changed && dispatchEvent(new Event(FOLDER_CHANGED)), r));
+  const run = () => void sync();
+  addEventListener("ore:sync-request", () => void sync(true)
+    .catch((e) => dispatchEvent(new CustomEvent("ore:sync-said", { detail: { text: e instanceof Error ? e.message : String(e), kind: "error" } })))
+    .finally(() => dispatchEvent(new Event("ore:sync-checked"))));
   addEventListener("visibilitychange", () => document.hidden && run());
-  setTimeout(run, 0);
+  // Woken by Ore Sync's silent push while closed (Push.swift): pulls, and answers whether anything came.
+  (window as { __oreWoken?: () => Promise<boolean> }).__oreWoken = () => sync().then((r) => !!r?.changed);
+  // The first sync waits a moment for this phone's push id, so what it sends never wakes this same phone.
+  void Promise.race([registerPush(), new Promise((r) => setTimeout(r, 3000))]).then(run);
 }
 
 /** A file the share sheet saved to the inbox is listed, not loaded (fs.ts): this phone's own come in as bytes
@@ -266,10 +274,11 @@ export async function run<T>(args: string[], input: string | null): Promise<T> {
   try {
     const lib = await boot();
     if (arriving) await arriving;
-    if (args[0] === "inbox" && args.includes("--import")) await loadShared();
+    const importing = args[0] === "inbox" && args.includes("--import");
+    if (importing) await loadShared();
     // The Mac's changes first: a command writes whole files, and one run on an older copy saved over them.
     // A peek (the add sheet's line) touches no file: it never waits on, or holds up, a write (a hung page held Add, F79).
-    const out = args[0] === "peek" ? await command<T>(lib, args, input) : await exclusive(async () => (await freshen(), command<T>(lib, args, input)));
+    const out = args[0] === "peek" || (importing && args.includes("--owe")) ? await command<T>(lib, args, input) : await exclusive(async () => (await freshen(), command<T>(lib, args, input)));
     // window.__ORE_SLOW = { course: 800 }, as the Mac's mock reads it: that command's answer comes back that much
     // later, its write already made, so a journey can widen a race (an Undo tapped before its step's answer).
     const slow = (globalThis as { __ORE_SLOW?: Record<string, number> }).__ORE_SLOW?.[args[0]!];
@@ -280,7 +289,7 @@ export async function run<T>(args: string[], input: string | null): Promise<T> {
   }
 }
 
-async function command<T>({ commands, errorLine }: typeof import("ore-commands"), args: string[], input: string | null): Promise<T> {
+async function command<T>({ commands, errorLine, importOnPhone }: typeof import("ore-commands"), args: string[], input: string | null): Promise<T> {
   const [name, ...rest] = args;
   // The journeys' failure path, as on the Mac's mock (scripts/mock/tauri.js): `window.__ORE_FAIL = { notes: "why" }`.
   const fail = import.meta.env.DEV && (globalThis as { __ORE_FAIL?: Record<string, string> }).__ORE_FAIL?.[name ?? ""];
@@ -295,7 +304,11 @@ async function command<T>({ commands, errorLine }: typeof import("ore-commands")
   const { values, positionals } = parseArgs({ args: rest.filter((a) => a !== "--json"), options: { json: { type: "boolean" }, ...cmd.options }, allowPositionals: true, strict: true });
   stdin = input ?? "";
   try {
-    const out = await cmd.run(positionals, values);
+    // Same checks, failure handling and serialized response as any command. The
+    // importer takes its own short turns so no download holds a reader edit.
+    const out = name === "inbox" && values.import && values.owe
+      ? { data: await importOnPhone((f) => exclusive(async () => (await freshen(), f()))) }
+      : await cmd.run(positionals, values);
     // JSON round trip, as the CLI's stdout would be: the screens expect plain data.
     // A picture (thumbnail.*, a course cover) ships as a data URL in the file itself (vite.config.ts): hand
     // the screens the picture, not a path no web view can open.

@@ -196,7 +196,7 @@ export async function remixCard(lib: Library, ref: string): Promise<{ card: stri
       // the highlight is gone; the card alone bounds the variant
     }
   }
-  const skills = loadSkills(lib).skills.filter((s) => card.meta.skills.includes(s.id)).map((s) => ({ name: s.name, hook: s.hook }));
+  const skills = loadSkills(lib).skills.filter((s) => !s.archived && card.meta.skills.includes(s.id)).map((s) => ({ name: s.name, hook: s.hook, goal: s.goal?.trim().slice(0, 300) || undefined }));
   const points = originalPoints(card);
   const original = { kind: card.meta.kind, content_type: card.meta.content_type, question: card.question, answer: card.answer, points };
 

@@ -20,6 +20,8 @@ export const SETTINGS: readonly SettingItem[] = [
   { title: "Mole’s voice", section: "general", group: "Sound", terms: "moles mole voice speech talk spoken mute" },
   { title: "Ore Cloud", section: "general", terms: "account sign in apple log out sign out delete" },
   { title: "Ore Sync", section: "general", group: "Ore Cloud", terms: "iphone phone devices recovery code sync" },
+  { title: "Sync status", section: "general", group: "Ore Cloud", terms: "sync now last completed pending" },
+  { title: "Note history", section: "general", group: "Ore Cloud", terms: "sync earlier versions restore recover conflicts" },
   { title: "Reading width", section: "reading", terms: "column line length narrow wide" },
   { title: "Text size", section: "reading", terms: "font size bigger smaller zoom larger" },
   { title: "Line spacing", section: "reading", terms: "leading line height" },
@@ -47,7 +49,7 @@ export const SETTINGS: readonly SettingItem[] = [
 
 /** The iPhone's Settings (phone/Settings.tsx): one page, so a result names only its group. */
 export const PHONE_SETTINGS: readonly SettingItem[] = [
-  ...SETTINGS.filter((s) => ["Minutes a day", "Weekdays only", "New exercises a day", "When you review", "Sound effects", "Mole’s voice", "Ore Cloud", "Ore Sync"].includes(s.title)),
+  ...SETTINGS.filter((s) => ["Minutes a day", "Weekdays only", "New exercises a day", "When you review", "Sound effects", "Mole’s voice", "Ore Cloud", "Ore Sync", "Sync status", "Note history"].includes(s.title)),
   { title: "Reminder", section: "review", group: "Daily plan", terms: "notification alert time remind" },
   { title: "Take a change back", section: "general", group: "Undo", terms: "undo redo shake swipe" },
   { title: "Library", section: "general", group: "iCloud", terms: "icloud sync check now up to date mac" },

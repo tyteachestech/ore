@@ -16,7 +16,6 @@ import { typeWhereFocused } from "./typing";
 import { QuickQuiz } from "./QuickQuiz";
 import "./styles.css";
 import "./retro.css";
-import "./tailwind.css";
 
 suppressPageMenu(document);
 trackInput(document);

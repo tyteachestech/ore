@@ -20,6 +20,8 @@
     { "tag": "v2", "new_sqlite_classes": ["Library"] }
   ],
   // Ore Sync's sealed files (D402). Deploy makes the bucket if it isn't there.
+  // Ore Sync's silent push (src/push.ts): the APNs key's id; its .p8 is the secret ORE_APNS_KEY (README, Settings).
+  "vars": { "ORE_APNS_KEY_ID": "NXC7KU6U9N" },
   "r2_buckets": [{ "binding": "SYNC", "bucket_name": "ore-sync" }],
   // One Container, each import in a process of its own inside it (isolate.ts); 4 GiB holds the four at once
   // the server lets in (IMPORTS.total). Reopen the size with the phone's real largest sources.

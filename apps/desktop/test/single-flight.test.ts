@@ -33,3 +33,29 @@ test("a call that never answers fails after its time, in words", async () => {
   await expect(withTimeout(new Promise(() => {}), 20, "Ore Cloud didn’t answer.")).rejects.toThrow("Ore Cloud didn’t answer.");
   expect(await withTimeout(Promise.resolve(3), 20, "x")).toBe(3);
 });
+
+test("a manual check waits for a fresh pass after the active sync", async () => {
+  const finishing: (() => void)[] = [];
+  const run = singleFlight(() => new Promise<void>((resolve) => finishing.push(resolve)), 1000);
+  const first = run();
+  const asked = run(true);
+  const another = run(true);
+  expect(finishing).toHaveLength(1);
+  finishing[0]!();
+  await first;
+  await new Promise((ok) => setTimeout(ok, 0));
+  expect(finishing).toHaveLength(2);
+  finishing[1]!();
+  await Promise.all([asked, another]);
+  expect(finishing).toHaveLength(2);
+});
+
+test("a manual check never waits on a run that will not answer: it starts its own once that run is stale (F1271)", async () => {
+  let starts = 0;
+  const run = singleFlight(() => (starts++, new Promise<void>(() => {})), 30);
+  void run();
+  const asked = run(true);
+  await new Promise((ok) => setTimeout(ok, 60));
+  expect(starts).toBe(2);
+  void asked;
+});

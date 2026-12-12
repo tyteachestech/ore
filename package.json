@@ -25,6 +25,7 @@
     "e2e": "bun apps/desktop/e2e/journeys.ts",
     "release:check": "bun apps/desktop/e2e/release-check.ts",
     "bench": "bun apps/desktop/scripts/bench.ts",
+    "bench:ux": "bun apps/desktop/scripts/bench-ux.ts",
     "ids": "bun packages/core/scripts/ids.ts",
     "sweep": "bun apps/desktop/scripts/sweep.ts",
     "ship": "bun packages/core/scripts/ship.ts",

@@ -467,6 +467,11 @@ journey("Settings: with the AI forced by ORE_AI, Model lists that AI's models, n
     await page.evaluate(() => ((window as unknown as W).__ORE_EDIT = {}));
     await page.keyboard.press("Escape");
   }
+  // F1253: two Escapes can remove the menu and Settings before the menu
+  // has handed focus back to its trigger. The screen underneath must have it.
+  await settings.waitFor({ state: "detached" });
+  await until("closing Model and Settings gives the keys back", () => page.evaluate(() =>
+    !!document.activeElement && document.activeElement !== document.body && !document.activeElement.closest('[role="menu"]')));
   await settled(page);
 });
 

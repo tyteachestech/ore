@@ -29,6 +29,16 @@ test("a lock from another host is never judged by a local pid, and goes stale on
   expect(lockStale(path)).toBe(true);
 });
 
+test("a truncated lock protects a recent writer but cannot block saves forever", async () => {
+  const lib = await tempLibrary();
+  const path = join(lib.root, ".ore", "lock");
+  writeFileSync(path, '{"pid":123,"host":"mac');
+  expect(lockStale(path)).toBe(false);
+  const old = new Date(Date.now() - 120_000);
+  utimesSync(path, old, old);
+  await expect(withLock(path, () => "saved", 100)).resolves.toBe("saved");
+});
+
 test("a crash while publishing a lock lets the next save proceed immediately", async () => {
   const lib = await tempLibrary();
   const path = join(lib.root, ".ore", "lock");

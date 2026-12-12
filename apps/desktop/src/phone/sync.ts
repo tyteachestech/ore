@@ -3,7 +3,7 @@
 // on screen, and as it leaves (iOS gives a few seconds). The library key is the Mac's recovery code, kept in the
 // Keychain; the session stays in the shell (`sync_call`), never in the page.
 import { invoke } from "@tauri-apps/api/core";
-import { emptyState, sync, type Result, type State } from "../../../../packages/core/src/sync/client";
+import { emptyState, recoverNote, sync, type Result, type State } from "../../../../packages/core/src/sync/client";
 import { fromRecoveryCode, keysFrom, recoveryCode } from "../../../../packages/core/src/sync/crypto";
 import { httpRemote } from "../../../../packages/core/src/sync/http";
 import { syncTeller } from "../sync-said";
@@ -23,10 +23,50 @@ export async function joinSync(code: string) {
   localStorage.removeItem(STATE);
 }
 
-/** Off: this iPhone forgets the key and goes back to the iCloud Drive folder, which the Mac kept up to date. */
+/** Off: this iPhone forgets the key and goes back to the iCloud Drive folder, which the Mac kept up to date. It
+ *  stops being woken for the library's changes too. */
 export async function leaveSync() {
+  await forgetPush();
   await invoke<boolean>("sync_set_key", { code: "" });
   localStorage.removeItem(STATE);
+}
+
+/** Takes this iPhone off Ore Sync's silent push. Kept to try again at the next launch with Ore Sync off (core.ts)
+ *  when the server can't be reached: a phone left on would be woken for a library it no longer syncs. */
+export async function forgetPush() {
+  const pushed = pushDevice();
+  if (!pushed) return;
+  const res = await viaShell(`https://sync/sync/devices/${pushed.device}`, { method: "DELETE" }).catch(() => null);
+  if (res?.ok) localStorage.removeItem(PUSH);
+}
+
+/** This iPhone as Ore Sync knows it for the silent push: its push token and the id the server gave it. */
+const PUSH = "ore.sync-push";
+const pushDevice = (): { token: string; device: string } | null => {
+  try {
+    return JSON.parse(localStorage.getItem(PUSH) ?? "null") as { token: string; device: string } | null;
+  } catch {
+    return null;
+  }
+};
+
+/** Tells Ore Sync this iPhone's push token, so a change made on the Mac wakes it to pull while it is closed
+ *  (worker.ts, push.ts). iOS gives the token a moment after the app asks (Push.swift): looked for a few times. */
+export async function registerPush(tries = 10, every = 1000): Promise<string | null> {
+  for (let i = 0; i < tries; i++) {
+    const token = await invoke<string | null>("push_token").catch(() => null);
+    if (token) {
+      // Told at every launch, not only when the token changes: the server may have let this device go (a wipe,
+      // five newer ones, another account), and gives a known token back its own id.
+      const res = await viaShell("https://sync/sync/devices", { method: "POST", body: new TextEncoder().encode(JSON.stringify({ token })) }).catch(() => null);
+      const device = res?.ok ? ((await res.json()) as { device?: string }).device : undefined;
+      if (!device) return null;
+      localStorage.setItem(PUSH, JSON.stringify({ token, device }));
+      return device;
+    }
+    await new Promise((r) => setTimeout(r, every));
+  }
+  return null;
 }
 
 /** The shell's call to Ore Sync as `fetch`, for core's client: status in two bytes, then the body. */
@@ -38,6 +78,14 @@ const viaShell = (async (url: string | URL | Request, init?: RequestInit) => {
   const out = new Uint8Array(await withTimeout(call, CALL_LIMIT, "Ore Cloud didn’t answer. Ore tries again in a moment."));
   return new Response(out.slice(2), { status: (out[0]! << 8) | out[1]!, headers: { "content-type": "application/json" } });
 }) as typeof fetch;
+
+export async function noteHistory(blob?: string) {
+  const code = await syncKey();
+  if (!code) throw new Error("Ore Sync is off.");
+  const state: State = JSON.parse(localStorage.getItem(STATE) ?? "null") ?? emptyState();
+  if (!blob) return { notes: state.notes ?? [], lastComplete: state.lastComplete };
+  return recoverNote({ state, keys: await keysFrom(fromRecoveryCode(code)), remote: httpRemote("https://sync", "", viaShell) }, blob);
+}
 
 /** Longer than the shell's own limit on one call (lib.rs `sync_call`, 140 s), so the shell's words win when it has some. */
 const CALL_LIMIT = 150_000;
@@ -57,9 +105,9 @@ const tell = syncTeller("this iPhone", (text, kind) => dispatchEvent(new CustomE
 /** One sync, when Ore Sync is on (null when it's off). Each file's read and write runs in `turn`, between commands,
  *  never during one; the network waits in between hold nothing up. A failure is said (once), and answers null. */
 let asked: { prefix: string; turn: <T>(f: () => Promise<T>) => Promise<T> } | null = null;
-export function syncNow(prefix: string, turn: <T>(f: () => Promise<T>) => Promise<T>): Promise<Result | null> {
+export function syncNow(prefix: string, turn: <T>(f: () => Promise<T>) => Promise<T>, fresh = false): Promise<Result | null> {
   asked = { prefix, turn };
-  return flight();
+  return flight(fresh);
 }
 
 /** Which run is the latest: one let go as stale that wakes later never saves its older state over a newer one's. */
@@ -75,21 +123,28 @@ const flight = singleFlight(async (): Promise<Result | null> => {
     const saved = localStorage.getItem(STATE);
     const state: State = saved ? (JSON.parse(saved) as State) : emptyState();
     // The files on disk first, then the state that says they came: never a state ahead of the folder.
-    const save = async () => (await flush(), me === latest && localStorage.setItem(STATE, JSON.stringify(state)));
+    const save = async () => {
+      await flush();
+      if (me === latest) localStorage.setItem(STATE, JSON.stringify(state));
+    };
     let shown = false;
     const progress = async (done: number, of: number) => {
       if (of >= LONG) (shown = true), dispatchEvent(new CustomEvent("ore:sync-progress", { detail: { done, of } }));
       if (done % SAVE_EVERY === 0) await save();
     };
     try {
-      const r = await sync({ keys, remote: httpRemote("https://sync", "", viaShell), files: syncFiles(prefix, turn), state, progress });
-      tell(r);
+      let r: Result;
+      try {
+        r = await sync({ keys, remote: httpRemote("https://sync", "", viaShell, pushDevice()?.device), files: syncFiles(prefix, turn), state, checkpoint: save, progress });
+      } finally {
+        await save();
+      }
+      if (me === latest) tell(r);
       return r;
     } catch (e) {
-      tell(e instanceof Error ? e : new Error(String(e)));
+      if (me === latest) tell(e instanceof Error ? e : new Error(String(e)));
       return null;
     } finally {
-      await save();
       if (shown) dispatchEvent(new Event("ore:sync-done"));
     }
   }

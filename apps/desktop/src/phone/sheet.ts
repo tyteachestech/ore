@@ -39,19 +39,19 @@ export function useSwipeDown(ref: RefObject<HTMLElement | null>, onClose: () => 
   useEffect(() => {
     const el = ref.current;
     if (!on || !el) return;
-    let y0 = 0, t0 = 0, dy = 0, live = false, one = false, low = 0, full = 0;
+    let x0 = 0, y0 = 0, t0 = 0, dy = 0, low = 0, full = 0, canLower = false;
     let list: HTMLElement | null = null;
-    /** Pulling the list taller, not moving the sheet. */
-    let growing = false;
+    // Once it follows the finger it must settle, even when the finger returns inside the 6pt threshold.
+    let phase: "idle" | "pending" | "lower" | "grow" = "idle";
     const tall = () => el.dataset.tall === "true";
     const start = (e: TouchEvent) => {
+      if (e.touches.length !== 1) return end(e);
+      phase = "pending";
       list = (e.target as HTMLElement).closest<HTMLElement>(".pick-list, [cmdk-list]") ?? el.querySelector<HTMLElement>(".pick-list");
-      one = e.touches.length === 1;
       // A list scrolled down scrolls back up first, as in iOS; so does a field of text (a long paste in Add).
       const text = (e.target as HTMLElement).closest?.("textarea");
-      live = one && !(list && list.scrollTop > 0 && list.contains(e.target as Node)) && !(text && text.scrollTop > 0);
-      growing = false;
-      [y0, t0, dy] = [e.touches[0]!.clientY, e.timeStamp, 0];
+      canLower = !(list && list.scrollTop > 0 && list.contains(e.target as Node)) && !(text && text.scrollTop > 0);
+      [x0, y0, t0, dy] = [e.touches[0]!.clientX, e.touches[0]!.clientY, e.timeStamp, 0];
       if (list && !tall()) {
         low = list.offsetHeight;
         // Up to the status bar: the screen less the sheet's own head and foot.
@@ -59,32 +59,40 @@ export function useSwipeDown(ref: RefObject<HTMLElement | null>, onClose: () => 
       }
     };
     const move = (e: TouchEvent) => {
-      if (!one) return;
-      const y = e.touches[0]!.clientY;
-      // Up, on a list that holds more than it shows: it grows first, and scrolls once it is full height.
-      if (pull && !growing && list && !tall() && y0 - y >= 6 && list.scrollHeight > list.clientHeight + 1 && full > low + 40) {
-        growing = true;
-        list.style.overflowY = "hidden";
+      if (phase === "idle") return;
+      if (e.touches.length !== 1) return end(e);
+      const finger = e.touches[0]!;
+      dy = finger.clientY - y0;
+      if (phase === "pending") {
+        // A sideways gesture or a scroll keeps the touch, even if the finger later turns down.
+        const across = Math.abs(finger.clientX - x0);
+        if (Math.max(across, Math.abs(dy)) < 6) return;
+        if (across > Math.abs(dy)) phase = "idle";
+        else if (dy > 0 && canLower) phase = "lower";
+        else if (dy < 0 && pull && list && !tall() && list.scrollHeight > list.clientHeight + 1 && full > low + 40) {
+          phase = "grow";
+          list.style.overflowY = "hidden";
+        } else phase = "idle";
+        if (phase === "idle") return;
       }
-      if (growing && list) {
-        dy = y - y0;
-        if (e.cancelable) e.preventDefault();
+      if (e.cancelable) e.preventDefault();
+      if (phase === "grow" && list) {
         list.style.transition = "none";
         list.style.maxHeight = `${Math.max(low, Math.min(full, low - dy))}px`;
         return;
       }
-      if (!live) return;
-      dy = Math.max(0, y - y0);
-      if (dy < 6) return;
-      if (e.cancelable) e.preventDefault();
+      dy = Math.max(0, dy);
       el.style.transition = "none";
       el.style.transform = `translateY(${dy}px)`;
     };
     const end = (e: TouchEvent) => {
+      const was = phase;
+      phase = "idle";
+      // System interruptions and extra fingers cancel the whole pull, including a change of height.
+      const released = e.type === "touchend" && !e.touches.length;
       const fast = Math.abs(dy) / Math.max(1, e.timeStamp - t0) > 0.5;
-      if (growing && list) {
-        growing = false;
-        const up = -dy > 40 || (dy < 0 && fast);
+      if (was === "grow" && list) {
+        const up = released && (-dy > 40 || (dy < 0 && fast));
         list.style.transition = `max-height ${ease()}`;
         // Its full height in the screen's own units, so a turned phone or a moved keyboard keeps the sheet's head in reach.
         list.style.maxHeight = up ? `calc(100dvh - ${window.innerHeight - full}px)` : "";
@@ -92,11 +100,10 @@ export function useSwipeDown(ref: RefObject<HTMLElement | null>, onClose: () => 
         if (up) el.dataset.tall = "true";
         return;
       }
-      if (!live || dy < 6) return;
-      live = false;
+      if (was !== "lower") return;
       // From full height a short pull is back to where it opened; a long one or a flick closes, as from there.
-      const go = dy > el.offsetHeight / 4 || fast;
-      const shrink = tall() && !go && dy > 40;
+      const go = released && dy >= 6 && (dy > el.offsetHeight / 4 || fast);
+      const shrink = released && tall() && !go && dy > 40;
       if (!go) {
         el.style.transition = `transform ${ease()}`;
         el.style.transform = "";

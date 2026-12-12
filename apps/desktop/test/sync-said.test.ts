@@ -18,7 +18,19 @@ test("a refusal or failure is said once while it lasts, and again once it comes 
     "Over the free 1 GB.",
     "Over the free 1 GB.",
     "Ore Sync couldn’t sync: offline",
-    "Changed on both devices: kept this Mac’s, the other is a version. notes.md",
+    "Both devices edited this note. See Note history in Settings › Ore Cloud.",
     "Ore Sync couldn’t sync: offline",
   ]);
+});
+
+test("pending sync is announced once and resets after a completed sync", () => {
+  const said: string[] = [];
+  const tell = syncTeller("this Mac", (text) => said.push(text));
+  const waiting = { changed: 0, conflicts: [], pending: true };
+  tell(waiting);
+  tell(waiting);
+  expect(said).toHaveLength(1);
+  tell({ changed: 1, conflicts: [] });
+  tell(waiting);
+  expect(said).toHaveLength(2);
 });
