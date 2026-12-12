@@ -307,7 +307,7 @@ journey("⌘K: a match in a skill note opens the skill's note scrolled to the wo
   await searchPick(page, "first coffee", "Habits · skill note");
   await page.locator(".skill-page").waitFor();
   await foundOnScreen(page, "first coffee", ".skill-note");
-  if (!(await page.locator(".skill-col").first().evaluate((el) => el.scrollTop > 0))) throw new Error("the note didn't scroll to its end");
+  if (!(await page.locator(".skill-col.rail").evaluate((el) => el.scrollTop > 0))) throw new Error("the note didn't scroll to its end");
   await page.locator(".find-bar input").waitFor();
   await page.keyboard.press("Escape");
   await until("Esc gives focus back to the note it searched", () => page.evaluate(() => !!document.activeElement?.closest(".skill-note")));

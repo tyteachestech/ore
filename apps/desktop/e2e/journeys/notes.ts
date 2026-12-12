@@ -47,7 +47,7 @@ journey("notes: a click on the empty space under a note puts the caret at its en
   await typedAtEnd(".mynotes", a);
   await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
   await page.locator(".skill-note .ProseMirror").waitFor();
-  const col = page.locator(".skill-col").first();
+  const col = page.locator(".skill-col.rail");
   const c = (await col.boundingBox())!;
   await page.mouse.click(c.x + c.width / 2, c.y + c.height - 20);
   const b = `Clicked below the skill note (${Date.now() % 100000})`;
@@ -556,7 +556,7 @@ journey("skill note: coming back to a long note puts it where he left it", async
   await ore(["notes", "--skill=learning", `--set=${Array.from({ length: 80 }, (_, i) => `Line ${i + 1} of a long note.`).join("\n\n")}`]);
   await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
   await page.locator(".skill-note .ProseMirror").waitFor();
-  const col = page.locator(".skill-col").first();
+  const col = page.locator(".skill-col.rail");
   await page.getByText("Line 80 of a long note.").waitFor();
   await col.evaluate((el) => (el.scrollTop = 900));
   await page.waitForTimeout(100);
