@@ -76,6 +76,26 @@ if (mode === "status") {
   assert.deepEqual(asked, [undefined, "b-plain", "b-conflict"]);
   await press("Hide");
   assert.equal(button("Preview"), undefined);
+} else if (mode === "signed-in") {
+  const { CloudAccount } = await import("../../src/Settings");
+  const { syncTeller } = await import("../../src/sync-said");
+  const tell = syncTeller("this Mac", () => {});
+  tell(new Error("Sign in to Ore Cloud first."));
+  await act(async () => root.render(<TooltipProvider><CloudAccount /></TooltipProvider>));
+  await press("Sign in with Apple");
+  assert.ok(button("Sign out"));
+  await show(async () => ({ notes: [], lastComplete: at }));
+  assert.match(host.textContent!, /Last completed sync/);
+  await act(async () => tell({ changed: 0, conflicts: [], pending: true }));
+  assert.match(host.textContent!, /Some changes are waiting/);
+} else if (mode === "unreadable") {
+  let broken = true;
+  await show(async () => broken ? JSON.parse("{") : { notes: [], lastComplete: at });
+  assert.match(host.textContent!, /Couldn’t read sync history/);
+  assert.doesNotMatch(host.textContent!, /unexpected reply/);
+  broken = false;
+  await act(async () => void window.dispatchEvent(new window.Event("ore:sync-updated")));
+  assert.match(host.textContent!, /Last completed sync/);
 } else if (mode === "signed-out") {
   await show(async () => Promise.reject(new Error("Sign in to Ore Cloud to sync (Settings › Ore Cloud).")));
   assert.match(host.textContent!, /Sign in to Ore Cloud/);

@@ -7,6 +7,10 @@ export type SyncSay = (text: string, kind: "info" | "error") => void;
 // Last run in this app, including waits and failures after a previous successful sync.
 let problem = "";
 export const syncProblem = () => problem;
+/** The account changed while the sync loop was idle. Keep unrelated warnings, such as a full library. */
+export function signedInToSync() {
+  if (/sign in to Ore Cloud|check that Ore Sync is on and you’re signed in/i.test(problem)) problem = "";
+}
 export const SYNC_UPDATED = "ore:sync-updated";
 
 export function syncTeller(device: string, say: SyncSay) {

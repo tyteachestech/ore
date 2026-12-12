@@ -155,3 +155,12 @@ test("a key from before libraries were named belongs to the default library (~/O
   rmSync(join(a.home, "sync-library"));
   await expect(a.ore("sync")).rejects.toThrow(/only for the library at/);
 });
+
+test("unreadable sync history on Mac stays intact and says what to retry (F1304)", async () => {
+  const a = await mac();
+  await a.ore("sync", "on");
+  const state = join(a.home, "sync-state.json");
+  writeFileSync(state, "{");
+  await expect(a.ore("sync", "history")).rejects.toThrow(/Couldn’t read sync history.*Sync now/);
+  expect(readFileSync(state, "utf8")).toBe("{");
+});

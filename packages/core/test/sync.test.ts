@@ -766,3 +766,25 @@ test("a conflict keeps the other note accessible after restart, without saving i
   s.blobs.delete(v.blob);
   await expect(recoverNote(b!.d, v.blob)).rejects.toThrow();
 });
+
+test("one busy note cannot evict another note’s only conflict from Note history (F1303)", async () => {
+  const s = standIn();
+  const quiet = "skills/writing/notes.md", busy = "items/2026/a/notes.md";
+  const [mac, phone] = await devices(2, s.remote, [{ [quiet]: "base", [busy]: "base" }]);
+  await sync(mac!.d);
+  await sync(phone!.d);
+  for (let i = 0; i <= 21; i++) {
+    const path = i ? busy : quiet;
+    mac!.map.set(path, enc.encode("Mac " + i));
+    phone!.map.set(path, enc.encode("Phone " + i));
+    await sync(mac!.d);
+    expect((await sync(phone!.d)).conflicts).toEqual([path]);
+    await sync(mac!.d);
+  }
+  const versions = phone!.d.state.notes!.filter((v) => v.conflict);
+  expect(versions).toHaveLength(20);
+  expect(versions.at(-1)!.path).toBe(quiet);
+  expect(await recoverNote(phone!.d, versions.at(-1)!.blob)).toBe("Mac 0");
+  expect(await recoverNote(phone!.d, versions[0]!.blob)).toBe("Mac 21");
+  expect(phone!.text()[quiet]).toBe("Phone 0");
+});

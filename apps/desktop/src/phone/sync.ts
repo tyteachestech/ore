@@ -3,7 +3,7 @@
 // on screen, and as it leaves (iOS gives a few seconds). The library key is the Mac's recovery code, kept in the
 // Keychain; the session stays in the shell (`sync_call`), never in the page.
 import { invoke } from "@tauri-apps/api/core";
-import { emptyState, recoverNote, sync, type Result, type State } from "../../../../packages/core/src/sync/client";
+import { UNREADABLE_HISTORY, emptyState, recoverNote, sync, type Result, type State } from "../../../../packages/core/src/sync/client";
 import { fromRecoveryCode, keysFrom, recoveryCode } from "../../../../packages/core/src/sync/crypto";
 import { httpRemote } from "../../../../packages/core/src/sync/http";
 import { syncTeller } from "../sync-said";
@@ -94,10 +94,20 @@ const viaShell = (async (url: string | URL | Request, init?: RequestInit) => {
   return new Response(out.slice(2), { status: (out[0]! << 8) | out[1]!, headers: { "content-type": "application/json" } });
 }) as typeof fetch;
 
+function savedState(): State {
+  const saved = localStorage.getItem(STATE);
+  if (saved === null) return emptyState();
+  try {
+    return JSON.parse(saved) ?? emptyState();
+  } catch {
+    throw new Error(UNREADABLE_HISTORY);
+  }
+}
+
 export async function noteHistory(blob?: string) {
   const code = await syncKey();
   if (!code) throw new Error("Ore Sync is off.");
-  const state: State = JSON.parse(localStorage.getItem(STATE) ?? "null") ?? emptyState();
+  const state = savedState();
   if (!blob) return { notes: state.notes ?? [], lastComplete: state.lastComplete };
   return recoverNote({ state, keys: await keysFrom(fromRecoveryCode(code)), remote: httpRemote("https://sync", "", viaShell) }, blob);
 }
@@ -135,8 +145,14 @@ const flight = singleFlight(async (): Promise<Result | null> => {
     const code = await syncKey();
     if (!code) return null;
     const keys = await keysFrom(fromRecoveryCode(code));
-    const saved = localStorage.getItem(STATE);
-    const state: State = saved ? (JSON.parse(saved) as State) : emptyState();
+    let state: State;
+    try {
+      state = savedState();
+    } catch (e) {
+      // Never checkpoint over an unreadable history.
+      if (me === latest) tell(e instanceof Error ? e : new Error(String(e)));
+      return null;
+    }
     // The files on disk first, then the state that says they came: never a state ahead of the folder.
     const save = async () => {
       await flush();
