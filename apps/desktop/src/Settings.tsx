@@ -1133,7 +1133,8 @@ function SelectMenu({ label, value, options, disabled, onChange }: { label: stri
   // until then they sat on the page: an Esc pressed in that gap closed Settings with nothing focused for the whole
   // of its closing (F1295). Not when he pressed elsewhere: that has the keys already.
   const content = useCallback((el: HTMLDivElement | null) => {
-    if (!el && list.current?.contains(document.activeElement)) button.current?.focus({ preventScroll: true });
+    // Only once it is shut: in development React also calls this with null as an open menu first draws.
+    if (!el && list.current?.dataset.state === "closed" && list.current.contains(document.activeElement)) button.current?.focus({ preventScroll: true });
     list.current = el;
   }, []);
   // Rows that arrive under an open menu (the models, asked when Settings opens) redraw the row he was on: the

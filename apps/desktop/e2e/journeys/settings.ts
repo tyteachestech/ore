@@ -515,20 +515,42 @@ journey("Settings: a Model menu opened before the models have come keeps the key
     if (!(await page.evaluate(() => !!(window as unknown as { __row?: Element | null }).__row?.isConnected))) throw new Error("the row he was on was drawn again when the models arrived");
     const on = await page.evaluate(() => document.activeElement?.getAttribute("role") ?? document.activeElement?.tagName);
     if (on !== "menuitemradio") throw new Error(`once the models arrived the keys were on ${on}, not on a row of the menu`);
-    // F1295: the moment the menu leaves the page its button has the keys. They sat on the page until
-    // a timer put them back, and an Esc in that gap closed Settings with nothing focused for the whole of its
-    // closing (CI, twice: "focus fell to <body> when the focused … “Sonnet” left the page").
+    // F1295: Esc, and Esc again the moment the menu has left the page, as two quick presses land on a slow runner.
+    // The menu's button has the keys by then and holds them until Settings itself is gone, so they are on the
+    // page only for the hand-back to the screen behind. They used to sit on the page until a timer put them
+    // back, and an Esc in that gap closed Settings with nothing focused for the whole of its closing (CI, once:
+    // "focus fell to <body> when the focused … “Sonnet” left the page").
+    type Seen = { __after?: string; __bare?: number; __all?: number };
     await page.evaluate(() => {
+      const w = window as unknown as Seen;
       const seen = new MutationObserver(() => {
         if (document.querySelector('[role="menu"]')) return;
         seen.disconnect();
-        (window as unknown as { __after?: string }).__after = document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.tagName;
+        w.__after = document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.tagName;
+        // How long the keys are on the page between the second Esc and their landing on the screen behind.
+        const t0 = performance.now();
+        let bare = 0, since = document.activeElement === document.body ? t0 : 0;
+        const out = () => setTimeout(() => void (document.activeElement === document.body && !since && (since = performance.now())), 0);
+        const into = (e: Event) => {
+          if (since) bare += performance.now() - since;
+          since = 0;
+          if ((e.target as Element).closest(".settings-sheet")) return;
+          removeEventListener("focusin", into, true);
+          removeEventListener("focusout", out, true);
+          [w.__bare, w.__all] = [bare, performance.now() - t0];
+        };
+        addEventListener("focusin", into, true);
+        addEventListener("focusout", out, true);
+        (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true }));
       });
       seen.observe(document.body, { childList: true, subtree: true });
     });
     await page.keyboard.press("Escape");
-    await menu.waitFor({ state: "detached" });
-    const after = await page.evaluate(() => (window as unknown as { __after?: string }).__after);
+    await settings.waitFor({ state: "detached" });
+    await until("closing Model and Settings gives the keys back", () => page.evaluate(() => (window as unknown as Seen).__all !== undefined));
+    const { after, bare, all } = await page.evaluate(() => { const w = window as unknown as Seen; return { after: w.__after, bare: Math.round(w.__bare ?? 0), all: Math.round(w.__all ?? 0) }; });
+    // A share of the closing, not a count of ms: a slow runner stretches both.
+    if (bare > all / 2) throw new Error(`two quick Escapes left the keys on the page for ${bare} of the ${all} ms Settings took to close`);
     if (after !== "Model") throw new Error(`as the Model menu left, the keys were on ${after}, not on its button`);
   } finally {
     await page.evaluate(() => (((window as unknown as W).__ORE_SLOW = {}), (window as unknown as W).__ORE_RELEASE?.("models")));
