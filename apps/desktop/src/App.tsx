@@ -2673,7 +2673,7 @@ export function App() {
       )}
       {help && <Shortcuts onClose={() => setHelp(false)} notify={notify} />}
       {exercisesOf && <Exercises of={exercisesOf} sourceOf={(id) => items?.find((i) => i.id === id)?.title} notify={notify} onClose={() => setExercisesOf(null)} />}
-      {settings && <Settings section={settings.section} onClose={closeSettings} notify={notify} />}
+      {settings && <Settings section={settings.section} onClose={closeSettings} notify={notify} giveBack={screenFocus} />}
       {editing && skills.some((s) => s.id === editing) && (
         <SkillEditor
           skill={skillOf(editing)}

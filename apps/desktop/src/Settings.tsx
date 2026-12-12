@@ -101,7 +101,7 @@ export type { Section as SettingsSection };
 /** The iPhone's Settings says the same (phone/Settings.tsx). */
 export const VOICE_TEXT = "A word from the mole when a session ends on a new level, a met goal or a rare recall.";
 
-export function Settings({ section: initial, onClose, notify }: { section?: Section; onClose: () => void; notify: Notify }) {
+export function Settings({ section: initial, onClose, notify, giveBack }: { giveBack: () => HTMLElement | null; section?: Section; onClose: () => void; notify: Notify }) {
   const [section, setSection] = useState<Section>(() => initial ?? (SECTIONS.some((s) => s.id === load(LAST)) ? (load(LAST) as Section) : SECTIONS[0].id));
   const [data, setData] = useState<Data | null>(null);
   const styleCtl = useStyleControls();
@@ -109,7 +109,9 @@ export function Settings({ section: initial, onClose, notify }: { section?: Sect
   const voice = useVoice();
   const [error, setError] = useState<string | null>(null);
   const ref = useRef<HTMLDivElement>(null);
-  useFocusWhileMounted(ref);
+  // F1253: the model menu lives in a portal. A quick second Escape can close
+  // this sheet before the portal hands the keys back to its (now gone) button.
+  useFocusWhileMounted(ref, giveBack);
 
   const changes = useLibraryChanges();
   // Until the saved settings are read a section shows only this device's own switches, which looked like the whole
@@ -319,7 +321,7 @@ export function Settings({ section: initial, onClose, notify }: { section?: Sect
     <div className="settings" onMouseDown={onBackdrop(onClose)}>
       <div className="titlebar" data-tauri-drag-region />
       <Trap>
-      <div className="settings-sheet" ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Settings">
+      <div className="settings-sheet" ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Settings" data-gives-back="">
       <Tabs.Root className="settings-tabs" orientation={across ? "horizontal" : "vertical"} value={section} onValueChange={pick}>
         <nav className={`settings-side${searching ? " searching" : ""}`}>
           <div className="settings-head">
@@ -1127,9 +1129,9 @@ function SelectMenu({ label, value, options, disabled, onChange }: { label: stri
   };
   // Rows that arrive under an open menu (the models, asked when Settings opens) redraw the row he was on: the
   // keys go back to the current choice, where they fell to the page and ↑ ↓ did nothing (F1112).
-  useEffect(() => {
+  useLayoutEffect(() => {
     const menu = list.current;
-    if (menu && !menu.querySelector('[role="menuitemradio"]:focus')) (menu.querySelector<HTMLElement>('[data-state="checked"]') ?? menu.querySelector<HTMLElement>('[role="menuitemradio"]'))?.focus({ preventScroll: true });
+    if (menu && menu.dataset.state === "open" && !menu.querySelector('[role="menuitemradio"]:focus')) (menu.querySelector<HTMLElement>('[data-state="checked"]') ?? menu.querySelector<HTMLElement>('[role="menuitemradio"]'))?.focus({ preventScroll: true });
   }, [options.map((o) => `${o.id} ${o.description ? 1 : 0}`).join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
   const current = options.find((o) => o.id === value)?.label ?? value;
   return (
