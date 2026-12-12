@@ -126,3 +126,31 @@ test("Sync now pressed during a sync gets a fresh pass and says it is done once;
   // The old loop's watch is stopped by its own name, which the new loop's never shares (F1300).
   expect(r.end.slice(3)).toEqual(["cancel:sync-watch-1", "sync-watch-2", "sync", "cancel:sync-watch-2"]);
 });
+
+test("a late sign-in failure from the last account cannot undo a new sign-in (F1304)", async () => {
+  const script = `
+    import { mock } from "bun:test";
+    let reject;
+    const delayed = new Promise((_, fail) => { reject = fail; });
+    mock.module("@tauri-apps/api/event", () => ({ listen: async () => () => {} }));
+    mock.module("./src/ore.ts", () => ({
+      ore: async (...args) => args[1] === "status" ? {on:true, signedIn:true} : delayed,
+      oreJob: () => new Promise(() => {}), cancelOre: async () => {},
+    }));
+    const { keepInSync } = await import("./src/sync.ts");
+    const { signedInToSync, syncProblem } = await import("./src/sync-said.ts");
+    const said = [];
+    const stop = keepInSync(() => {}, text => said.push(text));
+    dispatchEvent(new Event("focus"));
+    await Bun.sleep(5);
+    signedInToSync();
+    reject(new Error("Sign in to Ore Cloud first."));
+    await Bun.sleep(5);
+    stop();
+    console.log(JSON.stringify({said, problem:syncProblem()}));
+  `;
+  const p = Bun.spawn([process.execPath, "-e", script], { cwd: `${import.meta.dir}/..`, stdout: "pipe", stderr: "pipe" });
+  const [out, err, code] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text(), p.exited]);
+  expect({err, code}).toEqual({err: "", code: 0});
+  expect(JSON.parse(out)).toEqual({said: [], problem: ""});
+});

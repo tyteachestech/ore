@@ -92,6 +92,7 @@ export interface NoteVersion {
 
 /** Versions one note keeps in Note history beside its conflicts: its newest. */
 const NOTE_OWN = 10;
+const CONFLICT_LIMIT = 20;
 const notePath = (path: string) => /^(?:items|skills)\/.+\/notes\.md$/.test(path);
 function remember(state: State, id: string, prior: State["files"][string] | undefined, conflict = false) {
   if (!prior?.blob || !notePath(prior.path)) return;
@@ -109,11 +110,11 @@ function remember(state: State, id: string, prior: State["files"][string] | unde
   const newest = new Map<string, NoteVersion>();
   for (const version of conflicts) {
     if (!newest.has(version.id)) newest.set(version.id, version);
-    if (newest.size === 20) break;
+    if (newest.size === CONFLICT_LIMIT) break;
   }
   const kept = new Set(newest.values());
   for (const version of conflicts) {
-    if (kept.size === 20) break;
+    if (kept.size === CONFLICT_LIMIT) break;
     kept.add(version);
   }
   state.notes = [...conflicts.filter((n) => kept.has(n)), ...few.slice(0, 60)];
@@ -149,7 +150,7 @@ export function pictureBytes(path: string, bytes: Uint8Array): Uint8Array {
 }
 const PICTURE = /\.(jpe?g|png|gif|webp|avif)$/i;
 
-export const UNREADABLE_HISTORY = "Couldn’t read sync history on this device. Try Sync now.";
+export const UNREADABLE_HISTORY = "Couldn’t read sync history on this device. Sync is paused. Keep your local files and report this problem.";
 
 export const emptyState = (): State => ({ seq: 0, files: {} });
 

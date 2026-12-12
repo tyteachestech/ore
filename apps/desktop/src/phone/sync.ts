@@ -6,7 +6,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { UNREADABLE_HISTORY, emptyState, recoverNote, sync, type Result, type State } from "../../../../packages/core/src/sync/client";
 import { fromRecoveryCode, keysFrom, recoveryCode } from "../../../../packages/core/src/sync/crypto";
 import { httpRemote } from "../../../../packages/core/src/sync/http";
-import { syncTeller } from "../sync-said";
+import { syncAttempt, syncTeller } from "../sync-said";
 import { singleFlight, withTimeout } from "./single-flight";
 import { flush, syncFiles } from "./fs";
 
@@ -125,7 +125,7 @@ const LONG = 20;
 const SAVE_EVERY = 25;
 
 /** What a sync says, on the screen PhoneApp shows: an `ore:sync-said` event with `{ text, kind }`. */
-const tell = syncTeller("this iPhone", (text, kind) => dispatchEvent(new CustomEvent("ore:sync-said", { detail: { text, kind } })));
+const report = syncTeller("this iPhone", (text, kind) => dispatchEvent(new CustomEvent("ore:sync-said", { detail: { text, kind } })));
 
 /** One sync, when Ore Sync is on (null when it's off). Each file's read and write runs in `turn`, between commands,
  *  never during one; the network waits in between hold nothing up. A failure is said (once), and answers null. */
@@ -141,6 +141,7 @@ let latest = 0;
 const flight = singleFlight(async (): Promise<Result | null> => {
   const { prefix, turn } = asked!;
   const me = ++latest;
+  const tell = syncAttempt(report);
   {
     const code = await syncKey();
     if (!code) return null;
