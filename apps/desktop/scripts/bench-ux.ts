@@ -61,15 +61,28 @@ async function seed(lib: Library) {
   return article.meta.id;
 }
 
+// A modal can leave the page underneath laid out. Check the centre of the visible box,
+// accepting a hit on a child (the question's paragraph or a row's title).
+const visibility = `
+const shown = (selector, text) => {
+  const el = seen(selector, text);
+  if (!el || el.matches(":disabled, [disabled]") || el.closest('[inert], [aria-disabled="true"]')) return;
+  if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return;
+  const r = el.getBoundingClientRect();
+  const left = Math.max(0, r.left), right = Math.min(innerWidth, r.right);
+  const top = Math.max(0, r.top), bottom = Math.min(innerHeight, r.bottom);
+  if (right <= left || bottom <= top) return;
+  const hit = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
+  return hit && el.contains(hit) ? el : undefined;
+};
+`;
+export const homeProbe = stepBody(`${visibility}
+  return shown(".home .home-go") ? String(performance.timeOrigin) : "";
+`);
+
 // The same in-page click and wait helpers as the nightly walk. Time the click itself through a frame
 // with the requested content, including synchronous work in the handler, excluding WebDriver latency.
-export const walk = stepBody(`
-const shown = (selector) => {
-  const el = seen(selector);
-  if (!el || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return;
-  const r = el.getBoundingClientRect();
-  return r.bottom > 0 && r.top < innerHeight && r.left < innerWidth && r.right > 0 && el;
-};
+export const walk = stepBody(`${visibility}
 const time = async (button, what, ready) => {
   const at = performance.now();
   button.click();
@@ -86,8 +99,9 @@ await click(".sidebar .side-main", /^All sources/);
 const tab = await until("To read", () => seen('.head-tabs [role=tab]', /^To read/));
 if (tab.getAttribute("aria-selected") !== "true") tab.focus();
 const row = await until("the pinned article", () => seen("main .row", /${title}/));
-row.scrollIntoView({block: "nearest"});
-const article = await time(row, "article text", () => shown(".doc p")?.textContent.includes("In lesson 1,"));
+row.scrollIntoView({ block: "center", behavior: "instant" });
+const target = await until("article row", () => shown("main .row", /${title}/));
+const article = await time(target, "article text", () => shown(".doc p")?.textContent.includes("In lesson 1,"));
 await click(".sidebar .side-main", /^Home/);
 const home = await until("Start review", () => shown(".home .home-go"));
 const feedback = await time(home, "What to review", () => shown(".review-pick .pick-row"));
@@ -97,10 +111,10 @@ if (seen('.review-pick [aria-checked="false"]')) {
   await gone('.review-pick [aria-checked="false"]');
 }
 const question = () => shown(".review-q")?.closest(".review-card")?.dataset.id;
-const start = await time(await until("confirm", () => shown(".review-pick .home-go:not([disabled])")), "first exercise", question);
+const start = await time(await until("confirm", () => shown(".review-pick .home-go")), "first exercise", question);
 const id = question();
 await click(".review button", /^No idea$/);
-const hard = await until("Hard", () => shown(".review .rate-2:not([disabled])"));
+const hard = await until("Hard", () => shown(".review .rate-2"));
 const next = await time(hard, "a different exercise", () => question() && question() !== id);
 return { article, feedback, start, next };
 `);
@@ -111,8 +125,7 @@ async function native(lib: Library): Promise<Round> {
     // document. The one-second stability check is outside the recorded time.
     let origin = "", launch = 0;
     while (performance.now() - started < 30_000) {
-      const page = await read(`const go = document.querySelector(".home .home-go:not([disabled])");
-        return go?.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && go.getClientRects().length ? String(performance.timeOrigin) : ""`);
+      const page = await read(homeProbe);
       const elapsed = performance.now() - started;
       if (!page || page !== origin) [origin, launch] = [page, elapsed];
       else if (elapsed - launch >= 1000) break;

@@ -74,12 +74,8 @@ export function mergeLines(base: string, mine: string, theirs: string, sideBySid
     else if (r.conflict) {
       const { a, o, b } = r.conflict;
       // Both only added lines at the same place (two notes appended at the end): both stay, this device's first.
-      if (!o.length && sideBySide) {
-        out.push(...a);
-        // If the file landed before the sync cursor did, the previous merge already put
-        // their entire addition at the end of ours. Replaying it must not append it again.
-        if (!b.every((line, i) => a[a.length - b.length + i] === line)) out.push(...b);
-      } else {
+      if (!o.length && sideBySide) out.push(...a, ...b);
+      else {
         conflict = true;
         out.push(...a);
       }

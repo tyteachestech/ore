@@ -8,7 +8,7 @@ for (const k of ["window", "document", "HTMLElement", "HTMLInputElement", "Node"
   const v = (w as unknown as Record<string, unknown>)[k];
   (globalThis as Record<string, unknown>)[k] = typeof v === "function" && /^[a-z]/.test(k) ? v.bind(w) : v;
 }
-Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true, matchMedia: () => ({ matches: true }) });
+Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true, matchMedia: () => ({ matches: process.argv[2] !== "overlap" }) });
 const { createRoot } = await import("react-dom/client");
 const { MoreButton } = await import("../../src/Menu");
 const host = document.body.appendChild(document.createElement("div"));
@@ -100,7 +100,12 @@ async function sections() {
 async function rowSwipe() {
   const { useRowSwipe } = await import("../../src/phone/row-swipe");
   const picked: string[] = [], ticks: string[] = [];
-  Object.assign(w, { __TAURI_INTERNALS__: { invoke: async (cmd: string, args: { style: string }) => ticks.push(cmd + ":" + args.style) } });
+  let marked!: () => void;
+  const twice = new Promise<void>(resolve => { marked = resolve; });
+  Object.assign(w, { __TAURI_INTERNALS__: { invoke: async (cmd: string, args: { style: string }) => {
+    ticks.push(cmd + ":" + args.style);
+    if (ticks.length === 2) marked();
+  } } });
   function Row() {
     const ref = useRef<HTMLButtonElement>(null);
     const { side } = useRowSwipe(ref, { on: () => true, act: side => picked.push(side) });
@@ -113,18 +118,33 @@ async function rowSwipe() {
   touch("touchstart", 300);
   touch("touchmove", 260);
   touch("touchcancel");
+  if (process.argv[2] === "overlap") {
+    // Grab it again during spring back, then again after committing the swipe.
+    for (const from of [300, 60]) {
+      touch("touchstart", from);
+      touch("touchmove", 120);
+      const dragged = row.style.transform;
+      await act(async () => { await Bun.sleep(230); });
+      assert.ok(dragged && row.style.transform === dragged, "the old transition cleared the new drag");
+      assert.equal(row.textContent, from === 300 ? "left" : "right");
+      touch(from === 300 ? "touchend" : "touchcancel");
+    }
+    assert.deepEqual(picked, ["left"], "the first completed swipe still acted once");
+    return;
+  }
   assert.equal(row.textContent, "Source", "a cancelled drag resets at once");
   touch("touchstart", 300);
   touch("touchmove", 140);
   touch("touchmove", 100);
+  touch("touchmove", 230); // Retreat inside the mark before crossing it again.
+  touch("touchmove", 120);
   touch("touchmove", 70);
   assert.equal(row.textContent, "left");
   touch("touchend");
   assert.deepEqual(picked, ["left"]);
   assert.equal(row.style.transform, "");
-  await import("@tauri-apps/plugin-haptics");
-  await Promise.resolve();
-  assert.deepEqual(ticks, ["plugin:haptics|impact_feedback:light"]);
+  await twice;
+  assert.deepEqual(ticks, ["plugin:haptics|impact_feedback:light", "plugin:haptics|impact_feedback:light"]);
 }
 
 async function tab() {
@@ -155,7 +175,7 @@ async function tab() {
 try {
   if (process.argv[2] === "tab") await tab();
   else if (process.argv[2] === "sections") await sections();
-  else if (process.argv[2] === "row") await rowSwipe();
+  else if (process.argv[2] === "row" || process.argv[2] === "overlap") await rowSwipe();
   else await actionSheet();
 } finally {
   await act(async () => root.unmount());

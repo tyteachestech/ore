@@ -137,6 +137,10 @@ describe("merging two edits", () => {
     expect(mergeLines("a", "a\nmine", "a\ntheirs")).toEqual({ text: "a\nmine\ntheirs", conflict: false });
   });
 
+  test("a shared last line alone cannot prove one device already imported the other’s addition", () => {
+    expect(mergeLines("Notes", "Notes\nPhone\nAgain", "Notes\nAgain")).toEqual({ text: "Notes\nPhone\nAgain\nAgain", conflict: false });
+  });
+
   test("an edit against a delete: the edit wins, from either side", () => {
     expect(m("n.md", "a", "a2", null)).toEqual({ text: "a2", conflict: false });
     expect(m("n.md", "a", null, "a2")).toEqual({ text: "a2", conflict: false });
@@ -355,26 +359,58 @@ describe("devices in step", () => {
     expect(mac!.d.state.files[[...ids][0]!]!.version).toBe(2);
   });
 
-  test("restarting after a merged note landed but before saving sync progress keeps each addition once", async () => {
-    const s = standIn();
-    const [mac, phone] = await devices(2, s.remote, [{ "items/a/notes.md": "Notes" }]);
+  for (const [where, here, there] of [
+    ["neither device", "", ""],
+    ["the phone", "\nNew", ""],
+    ["the Mac", "", "\nLater"],
+    ["both devices", "\nNew", "\nLater"],
+  ] as const) {
+    test(`a merged note landed before shutdown, then ${where} appended before retry: each addition appears once`, async () => {
+      const s = standIn();
+      const path = "items/a/notes.md";
+      const [mac, phone] = await devices(2, s.remote, [{ [path]: "Notes" }]);
+      await sync(mac!.d);
+      await sync(phone!.d);
+      mac!.map.set(path, enc.encode("Notes\nMac"));
+      phone!.map.set(path, enc.encode("Notes\nPhone"));
+      await sync(mac!.d);
+      let saved = structuredClone(phone!.d.state);
+      const interrupted: Files = {
+        ...phone!.files,
+        async write(...args) {
+          await phone!.files.write(...args);
+          throw new Error("interrupted after replace");
+        },
+      };
+      const checkpoint = () => { saved = structuredClone(phone!.d.state); };
+      await expect(sync({ ...phone!.d, files: interrupted, checkpoint })).rejects.toThrow("interrupted after replace");
+      expect(phone!.text()[path]).toBe("Notes\nPhone\nMac");
+      phone!.d.state = saved;
+      phone!.map.set(path, enc.encode(phone!.text()[path] + here));
+      mac!.map.set(path, enc.encode(mac!.text()[path] + there));
+      await sync(mac!.d);
+      expect((await sync(phone!.d)).conflicts).toEqual([]);
+      await sync(mac!.d);
+      expect(mac!.text()[path]).toBe("Notes\nPhone\nMac" + here + there);
+      expect(phone!.text()).toEqual(mac!.text());
+    });
+  }
+
+  test("a shutdown before replacement leaves the original base for the next merge", async () => {
+    const { remote } = standIn();
+    const path = "items/a/notes.md";
+    const [mac, phone] = await devices(2, remote, [{ [path]: "Notes" }]);
     await sync(mac!.d);
     await sync(phone!.d);
-    mac!.map.set("items/a/notes.md", enc.encode("Notes\nMac"));
-    phone!.map.set("items/a/notes.md", enc.encode("Notes\nPhone"));
+    mac!.map.set(path, enc.encode("Notes\nMac"));
+    phone!.map.set(path, enc.encode("Notes\nPhone"));
     await sync(mac!.d);
-    const interrupted: Files = {
-      ...phone!.files,
-      async write(...args) {
-        await phone!.files.write(...args);
-        throw new Error("interrupted after replace");
-      },
-    };
-    await expect(sync({ ...phone!.d, files: interrupted })).rejects.toThrow("interrupted after replace");
-    expect(phone!.text()["items/a/notes.md"]).toBe("Notes\nPhone\nMac");
+    const files = { ...phone!.files, async write() { throw new Error("before replace"); } };
+    await expect(sync({ ...phone!.d, files })).rejects.toThrow("before replace");
+    phone!.map.set(path, enc.encode("Notes\nPhone\nNew"));
     await sync(phone!.d);
     await sync(mac!.d);
-    expect(mac!.text()["items/a/notes.md"]).toBe("Notes\nPhone\nMac");
+    expect(mac!.text()[path]).toBe("Notes\nPhone\nNew\nMac");
     expect(phone!.text()).toEqual(mac!.text());
   });
 
