@@ -3213,7 +3213,7 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 .phone-shell.open .phone-scrim { pointer-events: auto; }
 .phone-drawer { position: absolute; inset: 0 auto 0 0; z-index: 10; width: var(--drawer); box-sizing: border-box; padding: calc(env(safe-area-inset-top, 0px) + 8px) 8px calc(env(safe-area-inset-bottom, 0px) + 16px + var(--keyboard, 0px)); scroll-padding-bottom: var(--keyboard, 0px); overflow-y: auto; background: var(--bg-side); border-right: 1px solid var(--border); /* edge: pane */ transform: translateX(calc((var(--open) - 1) * 100%)); transition: transform var(--t-4) var(--ease-out); }
 .phone-shell.dragging :is(.phone-root, .phone-scrim, .phone-drawer) { transition: none; }
-.phone-drawer button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0 8px; background: none; border: 0; border-radius: 6px; color: var(--text); font: 400 16px var(--font); text-align: left; }
+.phone-drawer button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 8px; background: none; border: 0; border-radius: 6px; color: var(--text); font: 400 16px var(--font); text-align: left; }
 .phone-drawer button:active { background: var(--bg-hover); }
 /* A destination is still identifiable without colour. Leave room for two lines in the drawer
    and in a course row, where the first few words often repeat across a series. */
@@ -3224,7 +3224,6 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
   white-space: normal; overflow-wrap: anywhere; line-height: 1.3;
 }
-.phone-drawer button .phone-title { padding-block: 6px; }
 .phone-sources .phone-course .phone-two { min-width: 0; }
 /* A skill with no icon keeps the icon's 20px, so every name starts on one line, as in the Mac's sidebar (F386). */
 .phone-drawer .skill-icon.dot { margin: 0 6px; }
@@ -3890,7 +3889,8 @@ body:has(.kb-bar) .phone-reader { padding-bottom: var(--kb-bar-inset); }
 .phone-two small { font-size: 13px; color: var(--muted); }
 .phone-sources .phone-course > svg:last-child { flex: none; color: var(--faint); }
 /* The drawer's last rows: a new skill named in place, then Settings. */
-.phone-drawer .phone-drawer-quiet { color: var(--muted); }
+/* Keep New skill apart from the last destination. WebKit gave it the bottom 2.5 pt of the skill above. */
+.phone-drawer .phone-drawer-quiet { margin-top: 8px; color: var(--muted); }
 .phone-drawer .phone-drawer-foot { margin-top: 20px; }
 .phone-new-skill { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-height: 44px; padding: 0 8px; }
 .phone-new-skill input { flex: 1; min-width: 0; height: 44px; margin: 0 -6px; padding: 0 6px; border: 0; border-radius: 6px; background: var(--bg-hover); box-shadow: inset 0 0 0 1px var(--accent); /* edge: focus */ font: 16px var(--font); color: var(--text); }
