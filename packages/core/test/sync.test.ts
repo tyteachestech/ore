@@ -216,8 +216,13 @@ describe("devices in step", () => {
       return blob(name);
     };
     const before = phone!.d.state.lastComplete;
+    let sent = 0;
+    const put = s.remote.put;
+    s.remote.put = (...a) => (sent++, put(...a));
     const held = await sync(phone!.d);
     expect(held.pending).toBe(true);
+    // Not sent only to be refused, round after round.
+    expect(sent).toBe(0);
     expect(phone!.text()).toEqual({ "a.md": "a\nb\nC", "z.md": "two" });
     expect(phone!.d.state.lastComplete).toBe(before);
     down = false;

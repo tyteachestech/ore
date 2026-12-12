@@ -39,7 +39,7 @@ export interface SessionReceipt {
    *  skill at a time. Absent when none was kept. */
   kept_skills?: { skill: string; n: number }[];
   /** The skills its cards are filed under beyond each one's first: a level counts a card in every skill it has,
-   *  so a level reached there is this session's too. Absent when no card it answered has a second skill. */
+   *  so a level reached there is this session's too. Of the cards it kept, cut or polished; absent when none has a second skill. */
   other_skills?: string[];
   /** The longest gap, in whole days, between a card he passed this session and when he last saw it (D177):
    *  the end screen names it, so spacing's delayed gain is something he sees. */
@@ -284,8 +284,10 @@ function receipt(lib: Library, now: Date, caughtUp: boolean, id: string | null):
     bySkill.set(skill, (bySkill.get(skill) ?? 0) + 1);
   }
   const keptSkills = [...bySkill].map(([skill, n]) => ({ skill, n })).sort((x, y) => y.n - x.n);
-  const firsts = new Set([...first.keys()].map(skillOf));
-  const others = [...new Set([...first.keys()].flatMap(skillsOf))].filter((k) => !firsts.has(k)).sort();
+  // Only of exercises this session kept, cut or polished, as the first skills are: a miss moves no level.
+  const fed = [...new Set([...kept.map((x) => x.card), ...changed.filter((c) => c.after && (!c.before || (c.before !== "polished" && c.after === "polished"))).map((c) => c.card)])];
+  const firsts = new Set(fed.map(skillOf));
+  const others = [...new Set(fed.flatMap(skillsOf))].filter((k) => !firsts.has(k)).sort();
   const r: EndReceipt = { type: "end", id, ts: nextEndingTime(lib, id, now), ...(thenNow ? { then_now: thenNow } : {}), reviews: own.length, kept: kept.length, rescued: rescued.length, cut, ...(grades.some((g) => g !== "cut") ? { grades } : {}), ...(polished.length ? { polished } : {}), ...(depth > 0 ? { depth_days: depth } : {}), ...(extra > 0 ? { depth_extra_days: extra } : {}), ...(longest > 0 ? { longest_days: longest } : {}), ...(keptSkills.length ? { kept_skills: keptSkills } : {}), ...(others.length ? { other_skills: others } : {}), ...(caughtUp ? { caught_up: true } : {}) };
   const ids = openSessionIds(lib);
   appendJsonl(deviceLog(paths.sessionLog(lib, new Date(r.ts))), r);

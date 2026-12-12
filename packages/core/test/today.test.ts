@@ -753,6 +753,10 @@ describe("strength breakdown and peak level (D63)", () => {
     const end = await endSession(lib, new Date(t.getTime() + 60e3));
     expect(end.kept_skills).toEqual([{ skill: "writing", n: 1 }]);
     expect(end.other_skills).toEqual(["teaching"]);
+    // A miss moves no level: its skills aren't named.
+    await startSession(lib, new Date(t.getTime() + 864e5));
+    await recordReview(lib, cards[1]!.meta.id, { rating: 1, confidence: 2, now: new Date(t.getTime() + 864e5) });
+    expect((await endSession(lib, new Date(t.getTime() + 864e5 + 60e3))).other_skills).toBeUndefined();
     // One skill each: nothing more to name.
     const one = await library(1);
     await startSession(one.lib, t);

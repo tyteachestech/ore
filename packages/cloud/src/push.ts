@@ -24,7 +24,8 @@ export interface Devices {
   forget(token: string): void;
   /** A write by `writer` (a device id, null for one with no push): the tokens to wake now. The rest are due later. */
   wrote(writer: string | null, now: number): string[];
-  /** A wake Apple didn't take: tried again `RETRY` on if a write comes before then, else at the next write. */
+  /** A wake Apple didn't take: tried again `RETRY` on if a write came since or comes before then, else at the
+   *  next write. So at most one try a minute per device while writes keep coming. */
   failed(token: string, now: number): void;
   /** Tokens whose later wake is due by `now`. */
   due(now: number): string[];
@@ -47,7 +48,8 @@ export function devices(db: Sql, gap = GAP): Devices {
       return id;
     },
     remove: (id) => db.run("DELETE FROM sync_devices WHERE id = ?", id),
-    failed: (token, now) => db.run("UPDATE sync_devices SET pushed = ?, due = NULL WHERE token = ?", now - gap + RETRY, token),
+    // A later wake that writes booked while Apple was being asked is kept, brought forward to the retry.
+    failed: (token, now) => db.run("UPDATE sync_devices SET pushed = ?, due = CASE WHEN due IS NOT NULL THEN ? END WHERE token = ?", now - gap + RETRY, now + RETRY, token),
     forget: (token) => db.run("DELETE FROM sync_devices WHERE token = ?", token),
     wrote(writer, now) {
       const now_: string[] = [];

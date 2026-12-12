@@ -85,8 +85,8 @@ test("a wake Apple didn't take is tried again no sooner than a minute on; the si
   const d = devices(sqlite(":memory:"));
   d.add(TOKEN(1), 0);
   expect(d.wrote(null, 1000)).toEqual([TOKEN(1)]);
-  // No sooner than a minute on, however many writes come meanwhile (F-new-refused-wake-every-write): then the
-  // alarm tries once, and a wake refused again waits for a write.
+  // No sooner than a minute on, however many writes come meanwhile (F-new-refused-wake-every-write): the alarm
+  // tries then, and a wake refused again waits for a write.
   d.failed(TOKEN(1), 1000);
   expect(d.wrote(null, 2000)).toEqual([]);
   expect(d.wrote(null, 3000)).toEqual([]);
@@ -95,6 +95,11 @@ test("a wake Apple didn't take is tried again no sooner than a minute on; the si
   d.failed(TOKEN(1), 1000 + RETRY);
   expect(d.next()).toBeNull();
   expect(d.wrote(null, 1000 + 2 * RETRY)).toEqual([TOKEN(1)]);
+  // Writes that came while Apple was still being asked booked a later wake: a refusal keeps it, a minute on.
+  const at = 1000 + 2 * RETRY;
+  expect(d.wrote(null, at + 100)).toEqual([]);
+  d.failed(TOKEN(1), at + 200);
+  expect(d.next()).toBe(at + 200 + RETRY);
   const { pem } = await p8();
   const store: { v: { jwt: string; at: number } | null } = { v: null };
   const kept = { get: async () => store.v, set: async (v: { jwt: string; at: number }) => void (store.v = v) };
