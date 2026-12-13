@@ -796,7 +796,7 @@ export const itemCommands: Record<string, Command> = {
       }
       if (sub === "add") {
         // --name=<n>: the app sends what he typed this way, so a name that starts with "-" is not read as flags.
-        const skill = await addSkill(lib, need(str(f.name) ?? id, "<name>"), str(f.collection));
+        const skill = await addSkill(lib, need(str(f.name) || id, "<name>"), str(f.collection));
         return { data: skill, text: `Added skill ${skill.name} (${skill.id})` };
       }
       if (sub === "archive") {

@@ -392,7 +392,7 @@ export const studyCommands: Record<string, Command> = {
     async run(positionals, f) {
       const lib = openLibrary();
       // --query=<words>: the app sends what he typed this way, so "-ing" or "--force" is searched for, not read as flags.
-      const query = need((str(f.query) ?? positionals.join(" ")).trim() || undefined, "<query>");
+      const query = need((str(f.query) || positionals.join(" ")).trim() || undefined, "<query>");
       const index = openIndex(lib);
       try {
         const limit = int(f.limit, "limit") ?? (f.sources ? Infinity : 20);
