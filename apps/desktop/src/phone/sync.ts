@@ -33,12 +33,19 @@ export async function leaveSync() {
 
 /** Takes this iPhone off Ore Sync's silent push. Kept to try again at the next launch with Ore Sync off (core.ts)
  *  when the server can't be reached: a phone left on would be woken for a library it no longer syncs. */
-export async function forgetPush() {
-  const pushed = pushDevice();
-  if (!pushed) return;
-  const res = await viaShell(`https://sync/sync/devices/${pushed.device}`, { method: "DELETE" }).catch(() => null);
-  if (res?.ok) localStorage.removeItem(PUSH);
+export function forgetPush(): Promise<void> {
+  const run = (async () => {
+    const pushed = pushDevice();
+    if (!pushed) return;
+    const res = await viaShell(`https://sync/sync/devices/${pushed.device}`, { method: "DELETE" }).catch(() => null);
+    if (res?.ok) localStorage.removeItem(PUSH);
+  })();
+  const mine = (forgetting = run.finally(() => { if (forgetting === mine) forgetting = null; }));
+  return run;
 }
+// Sign out stops waiting on this after a moment, but the call goes on: a sign-in waits for its answer, or the
+// late answer would take off the phone that sign-in had just put back.
+let forgetting: Promise<void> | null = null;
 
 /** Signing out here: off the silent push first, while the session that can take this iPhone off is still held.
  *  Signed out, the old account's library would go on waking it for changes it can no longer pull. */
@@ -52,6 +59,7 @@ export async function signOutHere(signOut: () => Promise<void>, patience = 3000)
 /** Signed in again with Ore Sync on: told to the silent push now, not at the next launch (which tells it again
  *  if this try fails). */
 export async function signedInHere() {
+  await forgetting?.catch(() => {});
   if (await syncKey()) await registerPush().catch(() => null);
 }
 

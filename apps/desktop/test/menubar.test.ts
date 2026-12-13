@@ -151,6 +151,9 @@ test("Go follows the toolbar history and course boundaries, including during Rev
 test("a Mac shortcut being composed cannot fire a menu action", () => {
   const key = new w.KeyboardEvent("keydown", { code: "KeyK", key: "k", metaKey: true, isComposing: true });
   expect(comboOf(key as unknown as KeyboardEvent)).toBeNull();
+  // WebKit's confirming key: the composition has ended, and the key says 229.
+  const confirm = new w.KeyboardEvent("keydown", { code: "KeyK", key: "k", metaKey: true, keyCode: 229 });
+  expect(comboOf(confirm as unknown as KeyboardEvent)).toBeNull();
 });
 
 test("a native accelerator replay during composition leaves the text field alone", () => {
