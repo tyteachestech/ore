@@ -110,9 +110,23 @@ async function build(): Promise<string> {
   return app;
 }
 
+export async function startMacSession(call: (method: string, path: string, body: unknown) => Promise<unknown>) {
+  // Without a label the driver takes the first window, which can be the hidden Quick quiz.
+  const capabilities = { alwaysMatch: { "wdio:tauriServiceOptions": { windowLabel: "main" } } };
+  const { sessionId } = await call("POST", "/session", { capabilities }) as { sessionId: string };
+  const s = `/session/${sessionId}`;
+  // The first document can disappear mid-probe. Keep polling without losing five seconds to the old page.
+  // Only the read-only startup probes use this short timeout. Restore the usual one before any clicks.
+  const timeout = async (script: number) => { await call("POST", `${s}/timeouts`, { script }); };
+  await timeout(250);
+  await call("POST", `${s}/window/rect`, { width: 1180, height: 800 }).catch(() => {});
+  return { path: s, useStepTimeout: () => timeout(5_000) };
+}
+
 /** One fresh process of the test build, shared with the native speed bench. */
 export async function withNightlyMac<T>(lib: string, work: (driver: {
   started: number;
+  useStepTimeout: () => Promise<void>;
   read: (script: string) => Promise<any>;
   screenshot: () => Promise<string>;
 }) => Promise<T>): Promise<T> {
@@ -136,15 +150,12 @@ export async function withNightlyMac<T>(lib: string, work: (driver: {
     let up = false;
     for (let i = 0; i < 300 && !(up = await fetch(`${base}/status`).then((r) => r.ok, () => false)); i++) await Bun.sleep(100);
     if (!up) throw new Error("Ore Nightly never answered: was it built with the webdriver feature?");
-    const s = `/session/${(await call("POST", "/session", { capabilities: {} })).sessionId}`;
-    // Every call into the page is short (a step runs on in the page after its call returns): five seconds is long.
-    await call("POST", `${s}/timeouts`, { script: 5_000 });
-    await call("POST", `${s}/window/rect`, { width: 1180, height: 800 }).catch(() => {});
+    const { path: s, useStepTimeout } = await startMacSession(call);
     // WebKit sometimes never answers a call into the page (one hung a whole start-up, 2026-11-29; the plugin's notes
     // say the same of macOS 26.4 on): a read that gets no answer is read again.
     const read = (script: string): Promise<any> => call("POST", `${s}/execute/sync`, { script, args: [] }).catch(() => undefined);
     try {
-      return await work({ started, read, screenshot: () => call("GET", `${s}/screenshot`) });
+      return await work({ started, useStepTimeout, read, screenshot: () => call("GET", `${s}/screenshot`) });
     } finally {
       await call("DELETE", s).catch(() => {});
     }
@@ -154,7 +165,7 @@ export async function withNightlyMac<T>(lib: string, work: (driver: {
 }
 
 async function mac(lib: string, out: string): Promise<string[]> {
-  return withNightlyMac(lib, async ({ read, screenshot }) => {
+  return withNightlyMac(lib, async ({ read, screenshot, useStepTimeout }) => {
     const failed: string[] = [];
     // The window loads its page twice at start (the second about a quarter second after the first), and a step begun
     // on a page that goes is lost with it: wait for the sidebar on a page that has not changed for a second.
@@ -173,6 +184,7 @@ async function mac(lib: string, out: string): Promise<string[]> {
     // (`/wdio/eval`) would run a step twice whatever happened (a second ⌘K closes the palette). Here a step runs
     // again only when it never started, or its page went and took what it had done with it.
     let page = await settle();
+    await useStepTimeout();
     const run = async (body: string) => {
       for (let tries = 0; ; tries++) {
         // Its answer may never come: what the page holds afterwards says whether it ran.

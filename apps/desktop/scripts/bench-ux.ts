@@ -84,16 +84,22 @@ export const homeProbe = stepBody(`${visibility}
 // with the requested content, including synchronous work in the handler, excluding WebDriver latency.
 export const walk = stepBody(`${visibility}
 const time = async (button, what, ready) => {
-  const at = performance.now();
-  button.click();
+  // When another window covers the app WebKit may stop delivering frames, including the one checking the deadline.
+  const interrupted = new Error("Keep Ore Nightly visible throughout the speed check.");
+  if (document.hidden) throw interrupted;
+  let onHide;
   return new Promise((resolve, reject) => {
+    onHide = () => reject(interrupted);
+    document.addEventListener("visibilitychange", onHide, { once: true });
+    const at = performance.now();
+    button.click();
     const frame = () => {
       if (performance.now() - at > 15000) return reject(new Error("never saw " + what));
       if (!ready()) return requestAnimationFrame(frame);
       setTimeout(() => resolve(performance.now() - at), 0);
     };
     requestAnimationFrame(frame);
-  });
+  }).finally(() => document.removeEventListener("visibilitychange", onHide));
 };
 await click(".sidebar .side-main", /^All sources/);
 const tab = await until("To read", () => seen('.head-tabs [role=tab]', /^To read/));
@@ -114,24 +120,35 @@ const question = () => shown(".review-q")?.closest(".review-card")?.dataset.id;
 const start = await time(await until("confirm", () => shown(".review-pick .home-go")), "first exercise", question);
 const id = question();
 await click(".review button", /^No idea$/);
-const hard = await until("Hard", () => shown(".review .rate-2"));
+const hard = await until("Hard", () => shown(".review button.rate-2"));
 const next = await time(hard, "a different exercise", () => question() && question() !== id);
 return { article, feedback, start, next };
 `);
 
+// The first document can reload. Keep the first observation of usable Home in the surviving
+// document. The one-second stability check is outside the recorded time.
+export function trackHomeLaunch() {
+  let origin = "", launch = 0;
+  return (page: string | undefined, elapsed: number) => {
+    // A lost reply tells us nothing. An empty string is a real observation of Home without Start review.
+    if (page === undefined) return;
+    if (!page || page !== origin) [origin, launch] = [page, elapsed];
+    else if (elapsed - launch >= 1000) return launch;
+  };
+}
+
 async function native(lib: Library): Promise<Round> {
-  return withNightlyMac(lib.root, async ({ started, read }) => {
-    // The first document can reload. Keep the first observation of usable Home in the surviving
-    // document. The one-second stability check is outside the recorded time.
-    let origin = "", launch = 0;
+  return withNightlyMac(lib.root, async ({ started, read, useStepTimeout }) => {
+    const observe = trackHomeLaunch();
+    let launch: number | undefined;
     while (performance.now() - started < 30_000) {
       const page = await read(homeProbe);
-      const elapsed = performance.now() - started;
-      if (!page || page !== origin) [origin, launch] = [page, elapsed];
-      else if (elapsed - launch >= 1000) break;
+      launch = observe(page, performance.now() - started);
+      if (launch !== undefined) break;
       await Bun.sleep(16);
     }
-    if (!origin || performance.now() - started - launch < 1000) throw new Error("Home never became ready");
+    if (launch === undefined) throw new Error("Home never became ready");
+    await useStepTimeout();
     await read(`window.__ux = null; (async () => { ${walk} })().then(
       result => window.__ux = { result }, e => window.__ux = { error: String(e) }
     );`);

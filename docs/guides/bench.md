@@ -18,7 +18,7 @@ Each run builds a disposable library using the same 953 sources as the regular b
 | start | Confirming Start review with all skills selected | The first question is visible | 500 ms |
 | next | Rating Hard after No idea | A question with a different exercise ID is visible | 150 ms |
 
-The report lists every sample, median and worst time in milliseconds. Any sample at or above a limit, a missing result or a failed step makes the run fail. These absolute targets have no runner adjustment. The existing browser and stress checks in CI still measure settling and use their own budgets.
+The report lists every sample, median and worst time in milliseconds. Any sample at or above a limit, a missing result or a failed step makes the run fail. Keep the main window visible during each click. Covering it can pause drawing, so the check stops and reports the interruption. These absolute targets have no runner adjustment. The existing browser and stress checks in CI still measure settling and use their own budgets.
 
 Launch includes WebDriver startup and polling, and the OS file cache may be warm. For clicks, the webview times a scripted click through the first frame with the requested visible content and the task immediately after it. The centre of the visible area must receive a pointer hit on the target or one of its children. A covered or inert control keeps the clock running. These approximate display times exclude hardware input and screen scanout. Feedback samples one common click. A physical check of other controls needs separate observations.
 

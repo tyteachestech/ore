@@ -1,12 +1,31 @@
 import { expect, test } from "bun:test";
 import { Window } from "happy-dom";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createItem, initLibrary, writeNewCard, dueQueue, listCards } from "../../../packages/core/src/index";
-import { fillBacklog, homeProbe, uxReport, walk } from "../scripts/bench-ux";
+import { fillBacklog, homeProbe, trackHomeLaunch, uxReport, walk } from "../scripts/bench-ux";
 
 const quick = { launch: 1499, feedback: 99, article: 249, start: 499, next: 149 };
+
+// The speed check measures the built app. Keep the launch order covered on runners without macOS too.
+test("Mac launch starts the login path lookup alongside the window after the reminder exit (F1329)", () => {
+  const rust = readFileSync(new URL("../src-tauri/src/main.rs", import.meta.url), "utf8");
+  const launch = rust.slice(rust.indexOf("fn main()"), rust.indexOf("tauri::Builder::default()"));
+  expect(launch).toMatch(/return remind\(\);[\s\S]*spawn\(login_path\)/);
+});
+
+test("a lost reply neither clears nor confirms the first usable Home in the surviving document (F1331)", () => {
+  const observe = trackHomeLaunch();
+  expect(observe("old", 400)).toBeUndefined();
+  expect(observe("main", 900)).toBeUndefined(); // reload
+  expect(observe("", 1100)).toBeUndefined(); // a real reply with Start review unavailable
+  expect(observe("main", 1300)).toBeUndefined();
+  expect(observe(undefined, 1700)).toBeUndefined();
+  expect(observe("main", 2200)).toBeUndefined();
+  expect(observe(undefined, 2400)).toBeUndefined();
+  expect(observe("main", 2500)).toBe(1300);
+});
 
 test("the speed report shows every missed goal, including equality and an isolated slow transition", () => {
   expect(uxReport([quick]).missed).toEqual([]);
@@ -38,14 +57,19 @@ test("the speed fixture counts existing exercises and fills the gap with real ov
 
 // The WebDriver script runs on a controlled frame clock here. A title alone isn't reading,
 // and the first question can stay up for several frames after Hard, then repeat on a new id.
-test("timings wait for unobscured, interactive content and a new exercise even when the words repeat", async () => {
+async function timeScreens(hide?: "before" | "rating") {
   const w = new Window();
   const doc = w.document;
+  function hideWindow() {
+    Object.defineProperty(doc, "hidden", { value: true });
+    doc.dispatchEvent(new w.Event("visibilitychange"));
+  }
   let now = 0;
   const ready = new Map<number, () => void>();
   const frame = (f: () => void) => {
     now += 10;
     ready.get(now)?.();
+    if (doc.hidden) return; // WebKit can stop delivering frames entirely.
     f();
   };
   // Each element has a distinct midpoint. A row title and question paragraph receive hits for their parents.
@@ -90,10 +114,24 @@ test("timings wait for unobscured, interactive content and a new exercise even w
       ready.set(now + 30, () => doc.querySelector(".cover")!.remove());
     }
     if (label === "Confirm") show('<div class="review"><div class="review-card" data-id="a"><h1 class="review-q"><p>Why?</p></h1><button>No idea</button></div></div>');
-    if (label === "No idea") show('<div class="review"><button class="rate-2">Hard</button></div>');
-    if (label === "Hard") ready.set(now + 40, () => doc.querySelector(".review-card")!.setAttribute("data-id", "b"));
+    // A previous Hard adds a dot with the button's colour class to the timeline (F1332).
+    if (label === "No idea") show('<div class="review"><i class="rate-2"></i><button class="rate-2">Hard</button></div>');
+    if (label === "Hard") {
+      if (hide === "rating") ready.set(now + 10, hideWindow);
+      ready.set(now + 40, () => doc.querySelector(".review-card")!.setAttribute("data-id", "b"));
+    }
   });
   const run = new Function("document", "performance", "requestAnimationFrame", "innerWidth", "innerHeight", "setTimeout",
     `return (async () => { ${walk} })()`);
-  expect(await run(doc, { now: () => now }, frame, 1000, 800, (f: () => void, ms = 0) => { if (ms) throw new Error("missing control"); f(); })).toEqual({ article: 50, feedback: 30, start: 10, next: 40 });
+  if (hide === "before") hideWindow();
+  return run(doc, { now: () => now }, frame, 1000, 800, (f: () => void, ms = 0) => { if (ms) throw new Error("missing control"); f(); });
+}
+
+test("timings wait for unobscured, interactive content and a new exercise even when the words repeat", async () => {
+  expect(await timeScreens()).toEqual({ article: 50, feedback: 30, start: 10, next: 40 });
+});
+
+test("the speed check rejects a hidden window before or during a measurement (F1328)", async () => {
+  await expect(timeScreens("rating")).rejects.toThrow("Keep Ore Nightly visible");
+  await expect(timeScreens("before")).rejects.toThrow("Keep Ore Nightly visible");
 });
