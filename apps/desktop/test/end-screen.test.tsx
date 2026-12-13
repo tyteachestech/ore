@@ -732,7 +732,7 @@ test("what he missed today: a quiet count beside Done opens each missed question
   await s.done();
 });
 
-test("a level-up still shows the recall interval with both answers closed (F-new-milestone-level)", async () => {
+test("a level-up still shows the recall interval with both answers closed (F1317)", async () => {
   reduce = true;
   const level = (n: number) => ({ ...today(true, 600_000), skills: [{ skill: "ai", level: n }] }) as never;
   const e = end(["ai"], level(1), level(2)) as unknown as { session: Record<string, unknown> };

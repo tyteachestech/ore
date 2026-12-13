@@ -1,4 +1,4 @@
-// The iPhone stays open when accessibility reads the screen after launch and after returning (F-new-push-delegate).
+// The iPhone stays open when accessibility reads the screen after launch and after returning (F1315).
 // Run with bun apps/phone/test/launch.ts after sim.ts start on a disposable library.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
