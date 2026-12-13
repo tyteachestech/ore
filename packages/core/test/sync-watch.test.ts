@@ -46,7 +46,7 @@ test("a burst of writes to synced files asks for one sync, once the folder is qu
   expect(asked.length).toBe(1);
 });
 
-test("what never syncs asks for nothing after setup settles (F-new-watch-setup)", async () => {
+test("what never syncs asks for nothing after setup settles (F1336)", async () => {
   const asked = await watched();
   writeFileSync(join(root, ".index/ore.sqlite"), "x");
   writeFileSync(join(root, ".ore/lock"), "x");

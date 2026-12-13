@@ -123,7 +123,7 @@ describe("app reinstall hooks", () => {
     expect(await installs()).toBe("");
   });
 
-  test("pulling desktop changes into master reinstalls after the original commit finishes (F-new-install-pull-guard)", async () => {
+  test("pulling desktop changes into master reinstalls after the original commit finishes (F1337)", async () => {
     const clone = join(tmp, "clone");
     git(tmp, "clone", "-q", repo, clone);
     git(clone, "config", "core.hooksPath", hooks);
