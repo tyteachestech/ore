@@ -112,6 +112,12 @@ describe("menu bar", () => {
     expect(row("home", { reader: true, review: false }).enabled).toBe(true);
   });
 
+  test("with What to review open, the commands it swallows are greyed out", () => {
+    const where = { reader: false, review: false, picking: true };
+    for (const id of ["home", "add", "settings", "palette", "review", "sidebar"]) expect(row(id, where).enabled).toBe(false);
+    expect(row("undo", where).enabled).toBe(true);
+  });
+
   test("Listen is greyed out on a source with sound of its own, where it does nothing (D195)", () => {
     expect(row("listen", { reader: true, review: false }).enabled).toBe(true);
     expect(row("listen", { reader: true, review: false, sound: true }).enabled).toBe(false);
