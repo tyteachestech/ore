@@ -1599,36 +1599,22 @@ function Tally({ tiles, go, onDone }: { tiles: Tile[]; go: boolean; onDone: () =
   );
 }
 
-/** Keep long examples compact until asked. Offer expansion only if a line
- *  actually fell outside the preview, including after a window resize. */
+/** D248: show the milestone first. Both answers can be long, so reading them is a choice. */
 function ThenNow({ pair }: { pair: NonNullable<End["session"]["then_now"]> }) {
-  const box = useRef<HTMLElement>(null);
   const [expanded, setExpanded] = useState(false);
-  const [clipped, setClipped] = useState(false);
-  useEffect(() => {
-    const node = box.current;
-    if (!node || expanded) return;
-    const lines = [...node.querySelectorAll<HTMLElement>(".then-now-q, dd")];
-    const measure = () => setClipped(lines.some((l) => l.scrollHeight > l.clientHeight + 1));
-    measure();
-    if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measure);
-    lines.forEach((l) => observer.observe(l));
-    return () => observer.disconnect();
-  }, [pair, expanded]);
   return (
-    <section className="then-now" ref={box} aria-label="Then and now" data-expanded={expanded || undefined}>
+    <section className="then-now" aria-label="Then and now" data-expanded={expanded || undefined}>
       <p className="then-now-q">{pair.question.replace(/_{4,}/g, "____")}</p>
-      <dl>
-        <dt>{weeksAgo(pair.then_ts)} ago</dt>
-        <dd data-then>{pair.then}</dd>
-        <dt>Today</dt>
-        <dd>{pair.now}</dd>
-      </dl>
-      {clipped && (
-        <button className="quiz-ghost" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-          {expanded ? "Show less" : "Show full comparison"}
-        </button>
+      <button type="button" className="quiz-ghost" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+        {expanded ? "Hide answers" : "Compare answers"}
+      </button>
+      {expanded && (
+        <dl>
+          <dt>{weeksAgo(pair.then_ts)} ago</dt>
+          <dd data-then>{pair.then}</dd>
+          <dt>Today</dt>
+          <dd>{pair.now}</dd>
+        </dl>
       )}
     </section>
   );
@@ -1983,7 +1969,7 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
   // "Caught up" never hides the new cards the daily limits hold back (D65).
   const held = t.caught_up && t.new_waiting > 0 && <p className="quiz-faint">{waiting(t)}</p>;
   // Put the two answers before the numbers. The quick quiz keeps its compact list first.
-  const comparison = s.then_now && <ThenNow pair={s.then_now} />;
+  const comparison = s.then_now && <ThenNow key={s.id} pair={s.then_now} />;
   return (
     <div className={`review-end${pour ? " carted" : ""}`} role="status" ref={setHost} data-ending={quick ? undefined : spotlight ? "spotlight" : "daily"} data-missed={missedOpen || undefined}>
       {pour && stage !== "done" && host && (

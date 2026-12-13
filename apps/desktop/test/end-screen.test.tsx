@@ -447,7 +447,7 @@ test("a rare line leads the mole's lines, in words alone: no icon in his speech 
   await s.done();
 });
 
-test("then and now: his answer from weeks ago over today's, under the ring, and the mole points at it (D248)", async () => {
+test("then and now keeps the milestone and hides both answers until asked (D248)", async () => {
   jest.useFakeTimers();
   const e = end([], today(true, 600_000)) as unknown as { session: Record<string, unknown> };
   const then_ts = new Date(Date.now() - 29 * 864e5).toISOString();
@@ -457,9 +457,19 @@ test("then and now: his answer from weeks ago over today's, under the ring, and 
   expect(s.q(".end-emblem + .then-now")).toBe(1);
   const box = s.body.querySelector(".then-now")!;
   expect(box.querySelector(".then-now-q")!.textContent).toBe("Why does testing beat rereading?");
+  expect(box.textContent).not.toContain("no idea");
+  expect(box.textContent).not.toContain("Retrieval strengthens");
+  const toggle = box.querySelector("button")!;
+  expect(toggle.textContent).toBe("Compare answers");
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  await act(async () => toggle.click());
+  expect(toggle.getAttribute("aria-expanded")).toBe("true");
+  expect(toggle.textContent).toBe("Hide answers");
   expect([...box.querySelectorAll("dt, dd")].map((x) => x.textContent)).toEqual(["4 weeks ago", "no idea", "Today", "Retrieval strengthens the memory itself"]);
+  await act(async () => toggle.click());
+  expect(box.querySelector("dl")).toBeNull();
   for (let i = 0; i < 60 && !s.q(".end-says"); i++) await act(async () => void jest.advanceTimersByTime(20));
-  expect(s.body.querySelector(".end-says .says-line")!.textContent).toBe("4 weeks between answers. What changed?");
+  expect(s.body.querySelector(".end-says .says-line")!.textContent).toBe("4 weeks later, you remembered it.");
   jest.useRealTimers();
   await s.done();
   // Most sessions have none, and then nothing stands there.

@@ -299,9 +299,16 @@ journey("review: a session whose receipt carries then and now shows the question
     await page.keyboard.press("Escape");
     const box = page.locator(".review-end .then-now");
     await box.waitFor();
+    if (await box.locator("dd").count()) throw new Error("Answers appeared before comparison");
+    const compare = box.getByRole("button", { name: "Compare answers" });
+    await compare.focus();
+    await page.keyboard.press("Enter");
+    await box.getByRole("button", { name: "Hide answers" }).waitFor();
     const text = await box.innerText();
     for (const want of [then_now.question, "4 weeks ago", then_now.then, "Today", then_now.now]) if (!text.includes(want)) throw new Error(`then and now lacks ${JSON.stringify(want)}: ${JSON.stringify(text)}`);
     await page.keyboard.press("Enter");
+    await compare.waitFor();
+    await page.getByRole("button", { name: "Done", exact: true }).click();
     await page.locator(".review").waitFor({ state: "detached" });
   } finally {
     await page.unroute(/\/ore$/);

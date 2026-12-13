@@ -33,8 +33,8 @@ export function endSays(o: { session: SessionEnd; today: Today; closed: boolean;
   const verdict: Said = { verdict: true, text: o.plain && s.kept === 0 ? "Every miss comes back sooner. That’s how they stick." : pick(s.kept === 0 ? PUNS.missed : o.closed ? (o.napped ? PUNS.nappedClosed : PUNS.closed) : o.short ? PUNS.short : o.napped ? PUNS.napped : PUNS.plain, o.roll ?? 0) };
   const rare: Said[] = [
     ...o.ups.map((k): Said => ({ text: `${k.name} hit level ${k.level}.`, rare: { kind: "level", skill: k.skill ?? "" } })),
-    // Then and now (D248): the two answers stand under the ring; he only points at them.
-    ...(s.then_now ? [{ text: `${weeksAgo(s.then_now.then_ts)} between answers. What changed?`, rare: { kind: "then" } } satisfies Said] : []),
+    // Then and now (D248): name the milestone even if the answers stay closed.
+    ...(s.then_now ? [{ text: `${weeksAgo(s.then_now.then_ts)} later, you remembered it.`, rare: { kind: "then" } } satisfies Said] : []),
     ...(longGapText(s) ? [{ text: `${s.longest_days} days gone and you still had it.`, rare: { kind: "long" } } satisfies Said] : []),
     ...(rescuedWorthSaying(s) ? [{ text: `${s.rescued} pulled back just before you’d have lost ${s.rescued === 1 ? "it" : "them"}.`, rare: { kind: "rescued" } } satisfies Said] : []),
   ];
