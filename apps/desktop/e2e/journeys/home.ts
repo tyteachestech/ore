@@ -3,6 +3,22 @@ import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { type Page } from "playwright";
 import { AGENTS, inLibrary, journey, LIB, openSource, ore, oreCalls, reveal, startReview, TESTING, until } from "../harness";
 
+journey("Home: a slow first read shows progress until today is ready (F1320)", async (page) => {
+  await page.addInitScript('window.__ORE_HOLD = { today: Array(8).fill("manual") }');
+  const home = page.locator(".home");
+  const status = home.getByRole("status");
+  try {
+    await page.reload();
+    await home.waitFor();
+    await status.waitFor();
+    if (await home.locator(".home-read, .home-go").count()) throw new Error("Home offered a row or Start review before today was ready");
+  } finally {
+    await page.evaluate('window.__ORE_HOLD = {}; window.__ORE_RELEASE("today")');
+  }
+  await home.locator(".home-goal").waitFor();
+  if (await status.isVisible()) throw new Error("Home still says it is opening after today arrived");
+});
+
 // F901
 journey("Home: focus starts at Start review, returns there from a palette-opened source, and has a fallback (run 7)", async (page) => {
   const home = page.locator(".home");
@@ -59,23 +75,35 @@ journey("Home: missing due skills leave focus on the review plan", async (page) 
   }
 }, "webkit");
 
-journey("Home: today's minutes are the big number, and the goal ring stands unframed", async (page) => {
-  await page.locator(".home-goal h1 .roll").waitFor();
+journey("Home: today's minutes are the big number, and the goal ring stands unframed beside Start review (D417)", async (page) => {
+  await page.locator(".home-goal .home-go").waitFor();
   const look = await page.evaluate(() => {
     const css = (sel: string) => getComputedStyle(document.querySelector(sel)!);
-    return { minutes: css(".home-goal h1 .roll").fontSize, unit: css(".home-goal h1 > span:not(.roll)").fontSize, ring: css(".home-goal .ring").boxShadow };
+    const rect = (sel: string) => document.querySelector(sel)!.getBoundingClientRect();
+    const number = rect(".home-goal h1 .roll"), circle = rect(".home-goal .ring"), go = rect(".home-goal .home-go");
+    const gap = go.left - rect(".home-goal .goal-of").right;
+    return {
+      minutes: css(".home-goal h1 .roll").fontSize, unit: css(".home-goal .goal-of").fontSize, ring: css(".home-goal .ring").boxShadow,
+      centered: Math.abs(number.left + number.right - circle.left - circle.right) < 2,
+      beside: gap > 0 && gap <= 32 && go.top >= circle.top && go.bottom <= circle.bottom,
+    };
   });
   if (look.minutes !== "40px" || look.unit !== "15px") throw new Error(`goal number ${look.minutes}, unit ${look.unit}`);
   if (look.ring !== "none") throw new Error(`goal ring framed: ${look.ring}`);
+  if (!look.centered || !look.beside) throw new Error(`Home's goal and button: ${JSON.stringify(look)}`);
 });
 
-journey("Home: 9 minutes 33 seconds shows 9 of 10 min (F877)", async (page) => {
+journey("Home: 9 minutes 33 seconds shows 9 of 10 min (F877) in one accessible heading and a long plan fits (F1322, F1323)", async (page) => {
   await page.route(/\/ore$/, async (route) => {
     if (route.request().postDataJSON().args[0] !== "today") return route.fallback();
     const response = await route.fetch();
     await route.fulfill({
       response,
-      json: { ...(await response.json()), active_ms: 573_084, goal_minutes: 10, goal_ms: 600_000, counts: true, met: false, caught_up: false },
+      json: {
+        ...(await response.json()),
+        plan: "I close my laptop after the morning meeting and put the first pot of coffee on",
+        active_ms: 573_084, goal_minutes: 10, goal_ms: 600_000, counts: true, met: false, caught_up: false,
+      },
     });
   });
   await page.reload();
@@ -84,7 +112,12 @@ journey("Home: 9 minutes 33 seconds shows 9 of 10 min (F877)", async (page) => {
   await heading.waitFor();
   const text = (await heading.innerText()).replace(/\s+/g, " ").trim();
   if (text !== "9 of 10 min") throw new Error(`Home says "${text}", expected "9 of 10 min"`);
-  await goal.getByRole("img", { name: "9 of 10 minutes today", exact: true }).waitFor();
+  if (await goal.getByRole("img", { name: /minutes today$/ }).count()) throw new Error("The ring repeats the goal as a second accessible item");
+  const plan = goal.locator("button.home-plan");
+  if (await plan.evaluate((el) => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1)) throw new Error("Home cuts off a long daily plan");
+  // iOS also repeated the heading label on both pieces of visible text.
+  const accessible = await heading.ariaSnapshot();
+  if (accessible !== '- heading "9 of 10 minutes today" [level=1]') throw new Error(`Expected one spoken goal, got ${accessible}`);
 });
 
 journey("Home: a source whose doc.md can't be read gets one quiet line that shows it in Finder; gone, the line goes (files-10)", async (page) => {

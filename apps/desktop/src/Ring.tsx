@@ -48,7 +48,7 @@ export function ThumbLine({ share }: { share: number }) {
 /** The daily goal as a ring (D60), like Apple Fitness's move ring: it fills from `from` to `value`
  *  when shown and plays one short burst when `burst` is set (D62; none under Reduce Motion), a glint running
  *  once round its dots with it (D257). */
-export function Ring({ value, from = 0, size = 64, met, burst = false, label, over = 0, hit = 0, step = false, children }: { step?: boolean; value: number; from?: number; size?: number; met: boolean; burst?: boolean; label: string; /** Bonus dots lit past the full ring (the end screen). */ over?: number; /** Goal lines crossed while it counted: each throws one ring of dots outward, the second a bigger one. */ hit?: number; children?: React.ReactNode }) {
+export function Ring({ value, from = 0, size = 64, met, burst = false, label, over = 0, hit = 0, step = false, children }: { step?: boolean; value: number; from?: number; size?: number; met: boolean; burst?: boolean; label: string | null; /** Bonus dots lit past the full ring (the end screen). */ over?: number; /** Goal lines crossed while it counted: each throws one ring of dots outward, the second a bigger one. */ hit?: number; children?: React.ReactNode }) {
   const [shown, setShown] = useState(from);
   const target = met ? 1 : Math.max(0, Math.min(1, value));
   useEffect(() => {
@@ -56,7 +56,7 @@ export function Ring({ value, from = 0, size = 64, met, burst = false, label, ov
     return () => cancelAnimationFrame(f);
   }, [target]);
   return (
-    <div className={`ring${met ? " met" : ""}${burst ? " glint" : ""}`} style={{ width: size, height: size }} role="img" aria-label={label}>
+    <div className={`ring${met ? " met" : ""}${burst ? " glint" : ""}`} style={{ width: size, height: size }} role="img" aria-label={label ?? undefined} aria-hidden={label === null || undefined}>
       <DotRing size={size} share={shown} over={over} step={step} />
       {burst && <span className="ring-burst" aria-hidden="true" />}
       {hit > 0 && (

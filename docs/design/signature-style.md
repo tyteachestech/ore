@@ -5,6 +5,12 @@ The current brief for Ore's look (thread "Find Ore's signature terminal style", 
 ## Tyler's brief
 Learning is anxiety-inducing, so the app feels calm, delightful and satisfying, and also cool and advanced, a feeling of progressing (hence the terminal vibe). Source the look from the best real products, never guesses.
 
+## Starting a session (2026-12-12, D417)
+
+Tyler picked the same arrangement on Mac Home and iPhone Today. Minutes sit inside the ring and Start review sits beside it, so a glance at progress leads straight to the button. The week sits under the plan on Mac and spans the next row on iPhone. Give the button its own row when text grows.
+
+On iPhone Today, New sits before the reading time under the title (D418). That keeps words on the cover legible. After the first open, the progress line stays along the bottom edge of the picture.
+
 ## Picked (2026-11-07)
 - North stars: **opencode** (clean, calm: "what this app should be"), **Railway** (pixel art imbued in the screen, never distracting), **Charm** (playful only; no 3D).
 - Ground: true neutral greys, softer than opencode: ground `#1b1b1b`, raised `#232323`, text `#e4e4e2`. No blue or purple cast.

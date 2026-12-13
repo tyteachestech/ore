@@ -222,6 +222,7 @@ export default defineConfig({
   ...(PHONE && {
     define: {
       "import.meta.env.VITE_PHONE": JSON.stringify("1"),
+      "import.meta.env.VITE_PHONE_PREVIEW": JSON.stringify(!BUILD && !!process.env.ORE_PHONE_LIBRARY),
       global: "globalThis",
       // A build inlines process.env as {}; read it at run time from src/phone/env.ts instead. (Dev leaves it alone.)
       ...(BUILD && { "process.env": "globalThis.process.env" }),

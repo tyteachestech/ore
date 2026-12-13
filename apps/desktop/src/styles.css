@@ -2277,25 +2277,30 @@ button.try-card:hover { background: var(--bg-hover); }
 .home-skill-col > div:first-child .home-h { margin-top: 0; }
 @media (max-width: 1000px) { .home-cols { display: block; } .home-cols .col-divider { display: none; } .home-skill-col { margin-top: 28px; } }
 .home-today { border-radius: 12px; background: var(--bg-card); --skill: var(--c-green); box-shadow: var(--lift); }
-.home-goal { display: flex; align-items: center; gap: 20px; }
-.home-goal-text { flex: 1; min-width: 0; }
-/* A narrow window (F383): the goal's words keep 210px and Start review drops under them, instead of the plan line being cut to "Plan when you r…". */
-:root:not(.phone) .home-goal { flex-wrap: wrap; row-gap: 14px; }
-:root:not(.phone) .home-goal-text { min-width: min(100%, 210px); }
-.home-goal .goal-of { white-space: nowrap; }
-.home-plan { display: block; max-width: 100%; margin: -6px 0 10px; padding: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 13px; text-align: left; border-radius: 4px; }
+/* Start alongside today's minutes. The week follows the skills column, wrapping below the pair in a narrow window. */
+.home-goal, .home-goal-text { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; }
+.home-goal-text { flex: 1 1 320px; min-width: 0; }
+.home-routine { width: clamp(264px, (100% - 20px) * var(--home-side), 420px); max-width: 100%; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px 24px; }
+.home-routine .home-gear { grid-column: 2; grid-row: 1 / 3; }
+/* Leave the dots clear of both "<1" and a long session. The circle grows with the numeral in Dynamic Type. */
+.home-progress { display: grid; align-items: center; --diameter: max(1.8em, var(--digits) * 1ch + 0.7em); }
+.home-progress .ring, .home-progress h1 { grid-area: 1 / 1; }
+.home-progress .ring { min-width: var(--diameter); min-height: var(--diameter); }
+.home-progress .dot-ring { width: 100%; height: 100%; }
+.home-progress h1 { font: inherit; margin: 0; }
+.home-progress h1 > span { display: flex; align-items: center; gap: 8px; }
+.home-progress .roll { width: var(--diameter); text-align: center; }
+.home-goal .goal-of { color: var(--muted); white-space: nowrap; font-size: 15px; font-weight: 500; }
+.home-plan { display: block; max-width: 100%; margin: 0; padding: 0; white-space: normal; overflow-wrap: anywhere; color: var(--muted); font-size: 13px; text-align: left; border-radius: 4px; }
 button.home-plan:hover { color: var(--text); }
 .home-plan.empty { color: var(--faint); }
-.home-goal h1 + .home-plan { margin-top: 4px; }
-.home-plan.home-unreadable { margin: 8px 0 0; }
+.home-plan.home-unreadable { flex-basis: 100%; }
 .home-unreadable-why { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; color: var(--muted); }
 .home-plan.empty:hover { color: var(--muted); }
-.home-goal h1 { font-family: var(--round); margin: 0; font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
-.home-goal .goal-of { color: var(--muted); font-size: 15px; font-weight: 500; letter-spacing: 0; }
-.home-goal p { margin: 2px 0 10px; color: var(--muted); }
+.home-goal p { flex-basis: 100%; margin: 0; color: var(--muted); }
 .home-gear { align-self: center; width: 28px; height: 28px; border-radius: 6px; display: grid; place-items: center; color: var(--faint); }
 .home-gear:hover, .home-gear:focus-visible, .home-gear[aria-expanded="true"] { background: var(--bg-hover); color: var(--text); outline: none; }
-.home-week { display: flex; }
+.home-week { display: flex; justify-content: space-between; }
 .home-day { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 18px; color: var(--faint); font-size: 11px; font-weight: 600; }
 .home-day.today { color: var(--text); }
 .home-day.today i { outline-offset: 2px; }
@@ -2352,8 +2357,6 @@ button.home-plan:hover { color: var(--text); }
 .home-level .home-solid { min-width: 2ch; text-align: right; }
 .home-lv { flex: none; font-size: 12px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
 .home-meter { flex: 1; height: 6px; border-radius: 4px; background: var(--bg-active); overflow: hidden; }
-/* A source added and not opened yet, in the meter's place: the section head's quiet label, no colour (it is no intent). */
-.home-new { flex: none; width: 64px; text-align: right; font-size: 12px; color: var(--faint); }
 .home-skill-foot { color: var(--faint); font-size: 12px; }
 .home-cont { border-radius: 12px; background: var(--bg-card); box-shadow: var(--lift); }
 .home-cont .home-h { margin: 8px 12px 4px; color: var(--text); font-size: 14px; font-weight: 600; }
@@ -2396,8 +2399,8 @@ button.home-plan:hover { color: var(--text); }
 :root:not(.phone) .home-meta { display: flex; flex-wrap: wrap; align-items: center; align-self: stretch; height: 20px; overflow: hidden; color: var(--faint); font-size: 12px; white-space: nowrap; }
 :root:not(.phone) .home-read:is(:hover, .sel) .home-meta { color: var(--muted); }
 :root:not(.phone) .home-meta > span { display: block; flex: none; width: auto; max-width: min(100%, 28ch); line-height: 20px; overflow: hidden; text-overflow: ellipsis; text-align: left; visibility: visible; }
-:root:not(.phone) .home-meta > span + span::before { content: "·"; margin: 0 6px; }
-:root:not(.phone) .home-meta > .home-new { color: var(--text); }
+.home-meta > span + span::before { content: "·"; margin: 0 6px; }
+.home-meta > .home-new { color: var(--text); }
 :root:not(.phone) .home-meta > .chips-button { flex: none; max-width: 100%; margin-left: 12px; }
 :root:not(.phone) .home-meta > .chips-button:first-child { margin-left: 0; }
 /* A source in no skill: the + that files it, as tall as the line so the line never cuts it (style-check). */
@@ -3327,10 +3330,11 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
    rows, so a screen shows the day's work and every skill. No line under a label or a row (D329):
    each row's picture or icon marks it, rows sit close and sections far, as Spotify and Books lay out picture lists. */
 .phone .home-today { border: 0; padding: 12px 0 0; }
-/* Start review sits beside the ring on the Mac; a phone is too narrow, so it takes its own full-width row under it. */
-.phone .home-goal { flex-wrap: wrap; row-gap: 16px; }
-.phone .home-goal > .home-go { flex: 1 0 100%; height: 48px; justify-content: center; }
-.phone .home-goal > .home-short { order: 1; flex: 1 0 100%; height: 48px; border-radius: 999px; font: 600 16px var(--font); letter-spacing: 0; }
+/* Let the button take the rest of the row, or a full line if the text needs it. */
+.phone .home-routine { display: block; width: 100%; }
+.phone .home-goal-text > .home-go { flex: 1 0 auto; justify-content: center; padding-inline: 12px; }
+.phone .home-goal-text > .home-short { flex: 1 0 100%; height: 48px; border-radius: 999px; font: 600 16px var(--font); letter-spacing: 0; }
+@media (max-width: 350px) { .phone .home-goal-text { column-gap: 12px; } }
 .phone .home-cont { border: 0; padding: 0; margin-top: 0; }
 .phone .home-cols { display: block; }
 .phone .home-cols .col-divider { display: none; }
@@ -3339,23 +3343,27 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 /* A title gets the row's whole width beside the picture on two lines (Tyler's pick C, 2026-11-13). The picture is as
    big as a two-line row allows, and how far he is sits on its bottom edge: the line over a slim dark shade
    (D326, after D262's dots), so it reads on a white page and a dark picture alike and takes no
-   room of its own. A source not opened yet says New in the same corner. */
+   room of its own. A source not opened yet says New beside the time, as on Mac. */
 .phone .home-read { display: grid; grid-template-columns: 112px minmax(0, 1fr); column-gap: 12px; align-items: center; height: auto; padding: 7px 0; }
 .phone .home-read .thumb { width: 112px; height: 63px; }
 /* Beside the picture, the Mac's two parts (D341): the title, and under it one quiet line of how long is left, where
    it is from and who made it. What doesn't fit the line drops whole, from the end. Its skills stay off the phone's
    row: a chip there would be a tap under 44 pt that opens a picker instead of the source. */
-.phone .home-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.phone .home-text { container: home-text / inline-size; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .phone .home-text > :is(.title, .row-rename) { flex: none; }
 .phone .home-meta { display: flex; flex-wrap: wrap; height: 1.4em; overflow: hidden; color: var(--faint); font-size: 13px; line-height: 1.4; white-space: nowrap; }
-.phone .home-meta > :is(.home-left, .home-site, .home-by, .course-of) { flex: none; max-width: 100%; font-size: inherit; overflow: hidden; text-overflow: ellipsis; }
-.phone .home-meta > :is(.home-left, .home-site, .home-by, .course-of) ~ :is(.home-left, .home-site, .home-by, .course-of)::before { content: "·"; margin: 0 6px; }
+.phone .home-meta > span { flex: none; max-width: 100%; font-size: inherit; overflow: hidden; text-overflow: ellipsis; }
 .phone .home-meta > :is(.chips-button, .chips-add) { display: none; }
+/* When text is large for the column, a long duration can need a second line. Keep the type size
+   and let the time wrap as a whole, without a dot hanging at the start of the line. */
+@container home-text (max-width: 10em) {
+  .phone .home-meta:has(.home-new + .home-left) { height: auto; column-gap: 0.5em; }
+  .phone .home-new + .home-left::before, .phone .home-new + .home-left ~ span { display: none; }
+}
 /* The clamp is on the button's text: WebKit draws a clamped <button> whole. */
 .phone .home-read .title { white-space: normal; line-height: 1.3; }
 .phone .home-read .title > span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
 .phone .home-read .thumb-at { align-self: start; }
-.phone .home-read .home-new { position: absolute; left: 5px; top: 65px; transform: translateY(-100%); z-index: 1; width: auto; padding: 3px 6px; border-radius: 999px; background: rgba(0, 0, 0, 0.72); color: #fff; font: 500 11px/1 var(--label); }
 .phone .home-skills { display: flex; flex-direction: column; gap: 0; }
 .phone .home-skill { flex-direction: row; align-items: center; gap: 12px; border: 0; margin: 0; padding: 0; min-height: 52px; }
 .phone .home-skill-top { flex: 1; gap: 12px; }
@@ -3375,7 +3383,6 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 .phone input, .phone textarea, .phone select { font-size: calc(max(16px, 16px * var(--type, 1))) !important; }
 /* iPhone audit (ios-check): no desktop key hints, 44pt tap targets, phone-width margins. */
 .phone kbd, .phone .hint-keys { display: none; }
-.phone .home-gear, .phone .home-plan { display: none; }
 .phone .home { padding: 12px 16px 40px; }
 .phone .home-read .chips { display: none; }
 /* iPhone sizes, not the Mac's (Tyler 2026-11-13, option A, after Linear, Raycast and Grok on iOS): the bar's buttons
@@ -3649,7 +3656,6 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 @media (hover: none) {
   .phone :is(.home-skill, .home-read, .pick-row, .phone-sources li button):hover:not(:active) { background: transparent; }
   .phone .quiz-sure button:hover { background: none; color: var(--muted); }
-  .phone .home-gear:hover { background: none; }
   .phone .front-head:hover:not(:active) { color: var(--muted); }
 }
 .doc-empty { color: var(--muted); margin: 24px 0; }

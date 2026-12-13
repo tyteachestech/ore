@@ -28,6 +28,7 @@ import { keepFocusNear } from "./focus-near";
 import { ExerciseText } from "./ExerciseText";
 import { PickBar } from "./PickBar";
 import { readGuard } from "./reads";
+import { useLate, Working } from "./Working";
 
 const DAYS = ["M", "T", "W", "T", "F", "S", "S"];
 
@@ -114,7 +115,7 @@ export function Home({ items, empty, skills, skillsLoading = false, recent, relo
   /** Files a source under other skills from its chips (the same picker as the source lists). */
   onRefile?: (item: Item, next: string[], before: string[], changed: Skill) => void;
   onCreateSkill?: (name: string) => Promise<Skill | undefined>;
-  /** Opens Settings; left out on the phone, which has none: its gear and plan button are not shown. */
+  /** The Mac has shortcuts to Review settings. The phone keeps Settings in its drawer. */
   onSettings?: () => void;
   /** A source's and a skill's actions: the same right-click menus as in the source list and sidebar.
    *  Left out (the phone), a row has no menu at all: a long-press must not open an empty one. */
@@ -412,6 +413,12 @@ export function Home({ items, empty, skills, skillsLoading = false, recent, relo
 
   const split = useSplit("ore.home-split", 1 / 3);
   const two = reading.length > 0 && shown.length > 0 && !!today;
+  // The phone already shows a status until the lists arrive. Today's numbers can take longer.
+  const waitingForToday = !today && !error;
+  const opening = useLate(waitingForToday, 300);
+  const offerShort = today?.away && canStart;
+  const elapsed = today ? minutesText(today.active_ms, today.counts ? today.goal_ms : 0) : "";
+  const message = today && subline(today, empty);
   return (
     // A click on empty space drops the pick (Finder); not the end of a drag that began on a row.
     <div
@@ -421,6 +428,7 @@ export function Home({ items, empty, skills, skillsLoading = false, recent, relo
       onClick={(e) => picked.length && pressedBlank.current && !(e.target as Element).closest(BLANK_NOT) && setPicked([])}
     >
       <section className="home-today" aria-label="Today">
+        {waitingForToday && opening && !(PHONE && skillsLoading) && <Working stage="read" label={PHONE ? "Opening Today…" : "Opening Home…"} />}
         {error && (
           <div role="alert">
             <p className="err">{error}</p>
@@ -431,45 +439,17 @@ export function Home({ items, empty, skills, skillsLoading = false, recent, relo
           </div>
         )}
         {today && (
-          <>
-            <div className="home-goal">
-              <Ring value={today.goal_ms ? today.active_ms / today.goal_ms : 0} met={today.met} size={92} label={`${minutes(today.active_ms, today.counts ? today.goal_ms : 0)} of ${today.goal_minutes} minutes today`} />
-              <div className="home-goal-text">
-                <h1>
-                  <Roll id="goal" value={minutesText(today.active_ms, today.counts ? today.goal_ms : 0)} /> <span className="goal-of">of {today.goal_minutes} min</span>
+          <div className="home-goal" style={{ "--home-side": two ? split.side : 1 / 3 } as CSSProperties}>
+            <div className="home-goal-text">
+              <div className="home-progress" style={{ "--digits": elapsed.length } as CSSProperties}>
+                <Ring value={today.goal_ms ? today.active_ms / today.goal_ms : 0} met={today.met} size={72} label={null} />
+                <h1 aria-label={`${elapsed === "<1" ? "Less than 1" : elapsed} of ${today.goal_minutes} minutes today`}>
+                  <span aria-hidden="true">
+                    <Roll id="goal" value={elapsed} /> <span className="goal-of">of {today.goal_minutes} min</span>
+                  </span>
                 </h1>
-                {/* Mid-goal with cards due, "N of 10 min" and Start review say it all (D65.4 as amended): no line. */}
-                {subline(today, empty) && <p>{subline(today, empty)}</p>}
-                {/* Back after two or more days away (D365): the mole asks for two minutes, no more, and
-                    never says how long it has been (D62). Gone with the day's first rating. */}
-                {today.away && canStart && (
-                  <p className="home-away">
-                    <Mole bare size={22} /> Two minutes is plenty today.
-                  </p>
-                )}
-                {/* His plan (D67): the cue that starts review, set in Settings › Review. On the phone (no Settings)
-                    the plan is read, not set: a button that does nothing is never shown. */}
-                {onSettings ? (
-                  <Hint text={today.plan ? "Change your plan" : "Pick when you review each day"}>
-                    <button className={`home-plan${today.plan ? "" : " empty"}`} onClick={onSettings}>
-                      {today.plan ? `After ${today.plan}, I review.` : "Plan when you review"}
-                    </button>
-                  </Hint>
-                ) : (
-                  today.plan && <p className="home-plan">After {today.plan}, I review.</p>
-                )}
-                <Week week={today.week} goal={today.goal_ms} />
-                <Unreadable list={today.unreadable} />
               </div>
-              {/* Beside the ring, not on a row of its own: Today is only as tall as the ring. Nothing due: the
-                  subline already says so, so no dead button. The full pile waits in its hint (D65.4). */}
-              {today.away && canStart && (
-                <Hint text="A short review: it ends by itself after about two minutes">
-                  <button className="home-short" onClick={() => onReview(null, true)}>
-                    2 minutes
-                  </button>
-                </Hint>
-              )}
+              {/* The due count stays in the hint (D65.4). No dead button when there's nothing due. */}
               {canStart && (
                 <Hint text={`Start review · ${today.due} due, about ${Math.max(1, minutes(today.estimate_ms))} min in all`} keys="review">
                   <button className="pill-btn home-go" onClick={ask}>
@@ -477,6 +457,30 @@ export function Home({ items, empty, skills, skillsLoading = false, recent, relo
                   </button>
                 </Hint>
               )}
+              {offerShort && (
+                <Hint text="A short review: it ends by itself after about two minutes">
+                  <button className="home-short" onClick={() => onReview(null, true)}>
+                    2 minutes
+                  </button>
+                </Hint>
+              )}
+              {message && <p>{message}</p>}
+              {/* On returning after two or more days away (D365), until the first rating. */}
+              {offerShort && (
+                <p className="home-away">
+                  <Mole bare size={22} /> Two minutes is plenty today.
+                </p>
+              )}
+            </div>
+            <div className="home-routine">
+              {onSettings && (
+                <Hint text={today.plan ? "Change your plan" : "Pick when you review each day"}>
+                  <button className={`home-plan${today.plan ? "" : " empty"}`} onClick={onSettings}>
+                    {today.plan ? `After ${today.plan}, I review.` : "Plan when you review"}
+                  </button>
+                </Hint>
+              )}
+              <Week week={today.week} goal={today.goal_ms} />
               {/* It opens Review settings, not where ⌘, opens, so it shows no shortcut. */}
               {onSettings && (
                 <Hint text="Review settings">
@@ -486,8 +490,8 @@ export function Home({ items, empty, skills, skillsLoading = false, recent, relo
                 </Hint>
               )}
             </div>
-
-          </>
+            <Unreadable list={today.unreadable} />
+          </div>
         )}
         {picking && today && (
           <ReviewPick
@@ -704,17 +708,16 @@ export function waiting(t: Today): string {
 /** A source whose doc.md can't be read drops out of every list (files-10), so Home names it in one quiet
  *  line; the hint says why (what `ore doctor` says) and a click shows the file in Finder to mend it. */
 function Unreadable({ list }: { list: Today["unreadable"] }) {
-  if (!list.length) return null;
+  if (PHONE || !list.length) return null;
   const text = `${count(list.length, "source")} couldn’t be read`;
   const why = (
     <span className="hint-lines">
-      {!PHONE && <span>Show it in Finder</span>}
+      <span>Show it in Finder</span>
       {list.slice(0, 3).map((u) => (
         <span key={u.dir} className="home-unreadable-why">{u.dir.split("/").pop()!.replace(/-[0-9A-Z]{26}$/, "")}: {u.error}</span>
       ))}
     </span>
   );
-  if (PHONE) return <p className="home-plan home-unreadable">{text}</p>;
   return (
     <Hint text={why}>
       <button className="home-plan home-unreadable" onClick={() => void revealItemInDir(`${list[0]!.dir}/doc.md`)}>

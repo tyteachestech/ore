@@ -13,10 +13,10 @@ Baseline [build 937](https://github.com/tyteachestech/ore/commit/3a00680c). The 
 | [ ] iPhone usability | Review, Reader and Forge work with large text, a keyboard and VoiceOver. | #766 covers multiline input. Test hardware and screen reader. |
 | [ ] Speed | Meet the [Mac interaction targets](../guides/bench.md) and iPhone stress budgets. | Check F931 and F956 on hardware. See baseline below. |
 | [ ] Interruption recovery | Quit during a draft save, interrupt a sync and resume without lost or repeated edits. | #761 and #766 cover simulated interruptions. Repeat on isolated devices. |
-| [ ] Visual polish | Compare Home, Sources, Reader, Review, Forge and Settings on both sizes. | Start with the timing of long-gap feedback. |
+| [x] Visual polish | Compare Home, Sources, Reader, Review, Forge and Settings on both sizes. | Compared all six on an isolated library in WebKit at 1280×820 and 390×844. #771 covers session entry and New beside the reading time. Hardware checks remain separate. |
 | [x] Practice beyond recall | Rehearse moves from explanation to a new situation, an obstacle and a real attempt. | #761, rehearsal tests. An attempt remains self-reported. |
 | [ ] Gestures and haptics | Cancelling a gesture leaves controls usable. Feedback follows successful saves. | #766 covers cancellation. Check actual touch and haptic timing. |
-| [ ] Device verification | Record the exact build, Mac bundle verification, hardware results and any exceptions. | Build 938 installed on Mac. #768 passed launch and return in iOS 27.0 and 27.2 simulators. Mac bundle signature and physical phone checks remain open. |
+| [ ] Device verification | Record the exact build, Mac bundle verification, hardware results and any exceptions. | Build 941 installed on Mac and iPhone before #771. #768 passed launch and return in iOS 27.0 and 27.2 simulators. Full Mac signature verification and hands-on iPhone checks remain open. |
 
 ## Performance baseline
 
@@ -27,5 +27,6 @@ The [build 937 WebKit stress check](https://github.com/tyteachestech/ore/actions
 - Confirmed in the December 11–12 design review. Keep A for everyday sessions and B’s warm spotlight for rare milestones. Present substantially different interactions before committing to major changes.
 - Keep the [daily session principles](../design/daily-session.md). Reward recall and application. A missed day costs nothing. A rating must be honest and the next exercise must be ready without waiting.
 - December 12 feedback. Try a brief cue during review and a spotlight at the end for a rare recall. Leave answer comparisons out of automatic rewards. Only bring two attempts together when comparing them teaches something specific. Tyler chose to keep the existing Then and now milestone and hide both answers until he selects Compare answers.
-- Keep the reward independent of how someone answers. A response may be long. Explore speaking an answer into editable text, drawing a diagram or working through a question with Mole in a Socratic conversation. These are design directions.
+- Keep the reward independent of how someone answers. Both answers stay hidden until requested. Speaking is on hold. Diagrams and a conversation with Mole are ideas for a future design review.
 - Evaluate the chosen cue by whether a learner notices what improved, can continue without interruption and comes back voluntarily. Check later recall on the same skill separately from enjoyment.
+- December 12 layout choice (D417). Tyler picked Start review beside progress on both screens. In the iOS 27.2 simulator a tap opened the skill picker. After a rating, Keep going returned to review and ending the session updated Today. Check speech output and haptics on a physical phone.

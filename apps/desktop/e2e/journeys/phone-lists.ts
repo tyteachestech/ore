@@ -4,6 +4,46 @@ import { readdirSync, readFileSync } from "node:fs";
 import { addHighlight, createItem, openLibrary, setNotes } from "../../../../packages/core/src/index";
 import { AGENTS, fits44, itemFile, journey, keyboardUp, macChanges, pasteInto, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, press, swipe, tap, TESTING, until, tapFact } from "../harness";
 
+journey("phone: Today still shows progress when the lists load before the goal (F1324)", async (page) => {
+  await page.addInitScript("window.__ORE_SLOW = { today: 1800 }");
+  await page.reload();
+  await page.locator(".home").waitFor();
+  await page.locator(".phone-opening").waitFor({ state: "detached" });
+  const status = page.locator(".home").getByRole("status");
+  const goal = page.locator(".home-goal");
+  await status.or(goal).first().waitFor();
+  if (!await status.isVisible()) throw new Error("Today stayed blank after the library loaded");
+  await goal.waitFor();
+  if (await status.isVisible()) throw new Error("Today still says it is opening after the goal arrived");
+}, "phone");
+
+journey("phone: Today's seven days fit without sideways scrolling at 320 pt (F1319, D417)", async (page) => {
+  await page.locator(".home-goal .home-go").waitFor();
+  const layout = await page.locator(".home-goal").evaluate((goal) => {
+    const rect = (s: string) => goal.querySelector(s)!.getBoundingClientRect();
+    const start = rect(".home-go"), ring = rect(".ring"), week = rect(".home-week");
+    return {
+      beside: start.left > rect(".goal-of").right && start.top >= ring.top && start.bottom <= ring.bottom,
+      below: week.top > ring.bottom && week.width >= goal.clientWidth - 1,
+    };
+  });
+  if (!layout.beside || !layout.below) throw new Error(`Today at 390 pt: ${JSON.stringify(layout)}`);
+  await page.setViewportSize({ width: 320, height: 640 });
+  for (const scale of [1, 1.647]) {
+    await page.evaluate((s) => document.documentElement.style.setProperty("--type", String(s)), scale);
+    const week = await page.locator(".home").evaluate((home) => {
+      const days = [...home.querySelectorAll(".home-day")].map((d) => d.getBoundingClientRect());
+      const goal = home.querySelector(".home-today")!.getBoundingClientRect();
+      const start = home.querySelector(".home-go")!.getBoundingClientRect();
+      const ring = home.querySelector(".ring")!.getBoundingClientRect();
+      const fullRow = start.top >= ring.bottom && start.bottom <= days[0]!.top && start.width >= goal.width - 1;
+      return { fullRow, days: days.length, outside: days.filter((r) => r.left < goal.left - 1 || r.right > goal.right + 1).length, spill: home.scrollWidth - home.clientWidth };
+    });
+    if (week.days !== 7 || week.outside || week.spill > 1 || (scale > 1 && !week.fullRow)) throw new Error(`Today at ${scale}×: ${JSON.stringify(week)}`);
+  }
+}, "phone");
+
+// F1321: measure the default before changing Dynamic Type.
 journey("phone: Today's list titles are 17 pt and the bar's buttons are 44 pt rounds (iPhone sizing A)", async (page) => {
   await page.locator(".home-read").first().waitFor();
   const size = await page.locator(".home-read .title").first().evaluate((e) => getComputedStyle(e).fontSize);
@@ -127,17 +167,22 @@ journey("phone: a Sources row is a small picture, the title, a line of how long 
   if (!(await page.locator(".phone-sources .phone-row-skills .skill-icon").count())) throw new Error("no row shows a skill's icon");
 }, "phone");
 
-journey("phone: under a Today title one line says how long is left and where the source is from, as the Mac's rows do (D341)", async (page) => {
+journey("phone: under a Today title one line says how long is left and where the source is from, as the Mac's rows do (D341, F1325, F1326)", async (page) => {
   await page.locator(".home-read .title").first().waitFor();
-  for (const t of [1, 28 / 17]) {
+  // A larger phone still has room for the site at 28 pt. On a narrower one New and the time come first.
+  for (const [width, t] of [[390, 1], [390, 28 / 17], [430, 28 / 17]] as const) {
+    await page.setViewportSize({ width, height: 844 });
     await page.evaluate((t) => document.documentElement.style.setProperty("--type", String(t)), t);
     const rows = await page.locator(".home-read").evaluateAll((els) => els.map((row) => {
       const [title, meta, r] = [row.querySelector(".title")!.getBoundingClientRect(), row.querySelector(".home-meta")!.getBoundingClientRect(), row.getBoundingClientRect()];
-      const parts = [...row.querySelectorAll<HTMLElement>(".home-meta > :is(.home-left, .home-site, .home-by, .course-of)")].map((c) => ({ text: c.textContent ?? "", box: c.getBoundingClientRect() }));
-      const onLine = parts.filter((c) => c.box.top < meta.bottom - 2);
+      const parts = [...row.querySelectorAll<HTMLElement>(".home-meta > span")].map((c) => ({ text: c.textContent ?? "", box: c.getBoundingClientRect() }));
+      const onLine = parts.filter(({ box }) => box.width > 0 && box.height > 0 && Math.abs(box.top - meta.top) <= 1);
+      const fresh = row.querySelector(".home-new")?.getBoundingClientRect();
       return {
         name: row.querySelector(".title")!.textContent!.slice(0, 30),
         line: onLine.map((c) => c.text).join(" | "),
+        // New leads the detail line and leaves the picture clear. The time still fits beside it.
+        newAtStart: fresh ? Math.abs(fresh.left - meta.left) <= 1 && onLine[0]?.text === "New" : null,
         // Under the title, in the row, and nothing on the line cut to a stub: what doesn't fit drops whole.
         under: meta.top >= title.bottom - 1 && Math.abs(meta.left - title.left) <= 1 && meta.bottom <= r.bottom + 1,
         stubs: onLine.filter((c) => c.box.right > meta.right + 1).map((c) => c.text),
@@ -145,12 +190,26 @@ journey("phone: under a Today title one line says how long is left and where the
         chips: [...row.querySelectorAll<HTMLElement>(".chips-button, .chips-add")].filter((c) => c.getBoundingClientRect().width > 0).length,
       };
     }));
+    const fresh = rows.filter((r) => r.newAtStart !== null);
+    if (!fresh.length || fresh.some((r) => !r.newAtStart || !/^New \| \d+ (min|h)/.test(r.line))) {
+      throw new Error(`Today at ${t.toFixed(2)}: expected New beside the duration under the title: ${JSON.stringify(rows)}`);
+    }
     const bad = rows.filter((r) => !r.under || r.stubs.length || r.chips);
     if (bad.length) throw new Error(`Today at ${t.toFixed(2)}: the detail line is off: ${JSON.stringify(bad)}`);
     if (!rows.some((r) => /\d+ (min|h)/.test(r.line))) throw new Error(`Today at ${t.toFixed(2)}: no row says how long is left: ${rows.map((r) => `"${r.line}"`).join(", ")}`);
-    if (!rows.some((r) => r.line.includes("anthropic.com"))) throw new Error(`Today at ${t.toFixed(2)}: no row says where its source is from: ${rows.map((r) => `"${r.line}"`).join(", ")}`);
+    if ((t === 1 || width === 430) && !rows.some((r) => r.line.includes("anthropic.com"))) throw new Error(`Today at ${t.toFixed(2)}: no row says where its source is from: ${rows.map((r) => `"${r.line}"`).join(", ")}`);
   }
-  await page.evaluate(() => document.documentElement.style.setProperty("--type", "1"));
+  // Give a new row the duration of a book at the largest bold size. Don't seed a book just to measure its label.
+  await page.setViewportSize({ width: 320, height: 700 });
+  const fits = await page.locator(".home-new + .home-left").first().evaluate((time) => {
+    document.documentElement.style.setProperty("--bold", "1");
+    time.textContent = "12 h 45 min";
+    const box = time.getBoundingClientRect(), meta = time.parentElement!.getBoundingClientRect();
+    const label = time.previousElementSibling!.getBoundingClientRect();
+    return label.width > 0 && label.height > 0 && box.width > 0 && box.height > 0 && box.top >= label.bottom - 1 &&
+      box.bottom <= meta.bottom + 1 && box.right <= meta.right + 1 && time.scrollWidth <= time.clientWidth + 1;
+  });
+  if (!fits) throw new Error("New pushes a long book’s duration out of sight at 320 pt");
 }, "phone");
 
 journey("phone: an episode on a phone that can't hear speech says the Mac fills its transcript, not that it is on its way (F77)", async (page) => {
