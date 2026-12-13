@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createItem, initLibrary, writeNewCard, dueQueue, listCards } from "../../../packages/core/src/index";
-import { fillBacklog, homeProbe, uxReport, walk } from "../scripts/bench-ux";
+import { fillBacklog, homeProbe, trackHomeLaunch, uxReport, walk } from "../scripts/bench-ux";
 
 const quick = { launch: 1499, feedback: 99, article: 249, start: 499, next: 149 };
 
@@ -13,6 +13,18 @@ test("Mac launch starts the login path lookup alongside the window after the rem
   const rust = readFileSync(new URL("../src-tauri/src/main.rs", import.meta.url), "utf8");
   const launch = rust.slice(rust.indexOf("fn main()"), rust.indexOf("tauri::Builder::default()"));
   expect(launch).toMatch(/return remind\(\);[\s\S]*spawn\(login_path\)/);
+});
+
+test("a lost reply neither clears nor confirms the first usable Home in the surviving document (F-new-ux-reply)", () => {
+  const observe = trackHomeLaunch();
+  expect(observe("old", 400)).toBeUndefined();
+  expect(observe("main", 900)).toBeUndefined(); // reload
+  expect(observe("", 1100)).toBeUndefined(); // a real reply with Start review unavailable
+  expect(observe("main", 1300)).toBeUndefined();
+  expect(observe(undefined, 1700)).toBeUndefined();
+  expect(observe("main", 2200)).toBeUndefined();
+  expect(observe(undefined, 2400)).toBeUndefined();
+  expect(observe("main", 2500)).toBe(1300);
 });
 
 test("the speed report shows every missed goal, including equality and an isolated slow transition", () => {

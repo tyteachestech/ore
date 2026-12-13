@@ -9,14 +9,14 @@ Baseline [build 937](https://github.com/tyteachestech/ore/commit/3a00680c). The 
 | [x] Session ending | Everyday results stay quiet. Milestones take the spotlight. | #758, end-screen tests |
 | [x] Evidence of learning | Then and now shows the milestone. Compare answers reveals both attempts at the same question. | #758, #768, today and end-screen tests |
 | [x] Goal-aware questions | A skill’s goal reaches practice variants. | #758, remix tests |
-| [ ] Mac controls | Menu availability, focus, shortcuts, undo and text input work across windows. | #766 covers menu boundaries and composition. Walk the installed app with a keyboard. |
+| [ ] Mac controls | Menu availability, focus, shortcuts, undo and text input work across windows. | #766 covers menu boundaries and composition. The Mac test build handled the skill picker’s arrow keys, Escape, focus return and Review settings. Check the installed app across windows with a keyboard. |
 | [ ] iPhone usability | Review, Reader and Forge work with large text, a keyboard and VoiceOver. | #766 covers multiline input. Test hardware and screen reader. |
 | [ ] Speed | Meet the [Mac interaction targets](../guides/bench.md) and iPhone stress budgets. | Check F931 and F956 on hardware. See baseline below. |
 | [ ] Interruption recovery | Quit during a draft save, interrupt a sync and resume without lost or repeated edits. | #761 and #766 cover simulated interruptions. Repeat on isolated devices. |
 | [x] Visual polish | Compare Home, Sources, Reader, Review, Forge and Settings on both sizes. | Compared all six on an isolated library in WebKit at 1280×820 and 390×844. #771 covers session entry and New beside the reading time. Hardware checks remain separate. |
 | [x] Practice beyond recall | Rehearse moves from explanation to a new situation, an obstacle and a real attempt. | #761, rehearsal tests. An attempt remains self-reported. |
 | [ ] Gestures and haptics | Cancelling a gesture leaves controls usable. Feedback follows successful saves. | #766 covers cancellation. Check actual touch and haptic timing. |
-| [ ] Device verification | Record the exact build, Mac bundle verification, hardware results and any exceptions. | Build 941 installed on Mac and iPhone before #771. #768 passed launch and return in iOS 27.0 and 27.2 simulators. Full Mac signature verification and hands-on iPhone checks remain open. |
+| [ ] Device verification | Record the exact build, Mac bundle verification, hardware results and any exceptions. | Confirmed build 942 (#771) on Mac and iPhone. #768 passed launch and return in iOS 27.0 and 27.2 simulators. The ad hoc Mac bundle still fails full signature verification. Hands-on iPhone checks remain open. |
 
 ## Performance baseline
 

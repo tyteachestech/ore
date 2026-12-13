@@ -125,19 +125,29 @@ const next = await time(hard, "a different exercise", () => question() && questi
 return { article, feedback, start, next };
 `);
 
+// The first document can reload. Keep the first observation of usable Home in the surviving
+// document. The one-second stability check is outside the recorded time.
+export function trackHomeLaunch() {
+  let origin = "", launch = 0;
+  return (page: string | undefined, elapsed: number) => {
+    // A lost reply tells us nothing. An empty string is a real observation of Home without Start review.
+    if (page === undefined) return;
+    if (!page || page !== origin) [origin, launch] = [page, elapsed];
+    else if (elapsed - launch >= 1000) return launch;
+  };
+}
+
 async function native(lib: Library): Promise<Round> {
   return withNightlyMac(lib.root, async ({ started, read, useStepTimeout }) => {
-    // The first document can reload. Keep the first observation of usable Home in the surviving
-    // document. The one-second stability check is outside the recorded time.
-    let origin = "", launch = 0;
+    const observe = trackHomeLaunch();
+    let launch: number | undefined;
     while (performance.now() - started < 30_000) {
       const page = await read(homeProbe);
-      const elapsed = performance.now() - started;
-      if (!page || page !== origin) [origin, launch] = [page, elapsed];
-      else if (elapsed - launch >= 1000) break;
+      launch = observe(page, performance.now() - started);
+      if (launch !== undefined) break;
       await Bun.sleep(16);
     }
-    if (!origin || performance.now() - started - launch < 1000) throw new Error("Home never became ready");
+    if (launch === undefined) throw new Error("Home never became ready");
     await useStepTimeout();
     await read(`window.__ux = null; (async () => { ${walk} })().then(
       result => window.__ux = { result }, e => window.__ux = { error: String(e) }
