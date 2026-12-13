@@ -844,8 +844,7 @@ export async function addText(lib: Library, text: string, opts: AddOptions & { h
   const assets = [...((draft?.assets) ?? []), ...saved.assets];
   const same = sameText(lib, body);
   if (same) return keep(lib, same, opts);
-  const first = (body.split("\n").find((l) => VISIBLE.test(l)) ?? "").replace(/\p{Cf}/gu, "").replace(/^#+\s*/, "");
-  const title = md.title || nameFromLine(first);
+  const title = md.title || nameFromLine(firstWords(body));
   const item = await createItem(lib, { type: "markdown", title, author: md.author, published: md.published, body, source: { ext: draft ? "html" : "md", data: source }, assets, skills: opts.skills });
   await unarchive(lib, opts.skills);
   return item;
@@ -886,6 +885,42 @@ async function pastedMarkdown(html: string): Promise<{ title: string; body: stri
   return { title: "", body: own(td.turndown(document.body as unknown as HTMLElement)) };
 }
 
+/** A line of Markdown as the words it shows: without the marks that lay it out (a quote's >, a callout's [!note],
+ *  a list's dash or number, a to-do's box, a heading's #, a table row's outer bars, a comment, a backslash before a mark) and with a picture as its description, a link
+ *  as its text, bold, struck and code as their words. Only marks that close around words are taken, so
+ *  "2 * 3 * 4" and next_review_at stay as he wrote them. */
+function shownWords(line: string): string {
+  return line
+    .replace(/\p{Cf}/gu, "")
+    .replace(/<!--.*?-->/g, "")
+    .replace(/^\s*(?:>\s*)*/, "")
+    .replace(/^\[![a-z]+\][+-]?\s*/i, "")
+    .replace(/^(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?/, "")
+    .replace(/^#+\s*/, "")
+    .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/(\*\*|~~|`|\*)(?=\S)(.+?)(?<=\S)\1/g, "$2")
+    .replace(/^\|\s*|\s*\|$/g, "")
+    .replace(/\\([\\`*_{}[\]()#+\-.!>|])/g, "$1")
+    .trim();
+}
+
+/** A line that only lays the text out: a code or formula fence, a rule, the row of dashes under a table's head. */
+const LAYOUT = /^\s*(?:(?:`{3,}|~{3,}).*|\$\$|([-*_])(?:\s*\1){2,}|\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?)\s*$/;
+
+/** The first words of pasted text, to name it by: its first line that shows any, as `shownWords` reads it. Pasted
+ *  text that opened on a code block was named "```python", a list "- first bullet", a table "| a | b |"
+ *  (F-new-marks-in-title). Text that is all marks keeps its first line. */
+function firstWords(body: string): string {
+  const lines = body.split("\n");
+  for (const l of lines) {
+    if (LAYOUT.test(l)) continue;
+    const words = shownWords(l);
+    if (VISIBLE.test(words)) return words;
+  }
+  return (lines.find((l) => VISIBLE.test(l)) ?? "").replace(/\p{Cf}/gu, "").trim();
+}
+
 /** The name of pasted text with no heading, from its first line. A line that fits (80) is the name. A longer one is
  *  a paragraph: its first sentence when that fits (without its full stop, as a title has none), else its first words
  *  and "…", cut between words (it once stopped inside one, "eac…": F758). A full stop ends a sentence
@@ -916,8 +951,7 @@ export interface SnippetInput {
 export async function addSnippet(lib: Library, s: SnippetInput): Promise<{ item: Item; annotation: Annotation }> {
   const body = s.text.trim() + "\n";
   if (!body.trim()) throw new Error("snippet text is empty");
-  const firstLine = body.split("\n")[0]!;
-  const title = nameFromLine(firstLine);
+  const title = nameFromLine(firstWords(body));
   const item = await createItem(lib, { type: "snippet", title, body, url: s.url, source_app: s.app, skills: s.skills });
   await unarchive(lib, s.skills);
   const annotation = addHighlight(item, { exact: item.body.trim(), intent: s.intent ?? "keep", note: s.note, point: s.point, when: s.when });
