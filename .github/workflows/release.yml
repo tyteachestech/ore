@@ -48,6 +48,11 @@ jobs:
         working-directory: apps/desktop
         env:
           CARGO_TARGET_DIR: ${{ github.workspace }}/target
+      # The Mac shell's Rust, with the macOS-only code a Linux runner never compiles. Warnings fail it: clippy's
+      # defaults are likely bugs, not style. After the build, which makes the dist/ and CLI the crate embeds.
+      - run: cargo clippy --manifest-path apps/desktop/src-tauri/Cargo.toml --all-targets -- -D warnings
+        env:
+          CARGO_TARGET_DIR: ${{ github.workspace }}/target
       - name: The bundled CLI starts and reads a library
         run: |
           cli=$(ls apps/desktop/src-tauri/binaries/ore-cli-*)
