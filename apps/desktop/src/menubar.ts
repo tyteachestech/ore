@@ -77,7 +77,11 @@ function accel(id: KeyId, combo: Combo): string | null {
 }
 
 /** `sound`: the open source has sound of its own (a video or a recording), where Listen does nothing. */
-export type Where = { reader: boolean; review: boolean; sound?: boolean; sidebar?: boolean; panel?: boolean; note?: boolean; pinned?: boolean; listening?: boolean; canBack?: boolean; canForward?: boolean; prevLesson?: boolean; nextLesson?: boolean };
+/** What still works with Settings open: it keeps every other key to itself (App's `onKey`), and a menu click runs as its key. */
+const OVER_SETTINGS: ReadonlySet<string> = new Set<KeyId>(["settings", "palette", "shortcuts", "undo", "redo"]);
+
+/** `settings`: Settings is open, where most commands do nothing. */
+export type Where = { reader: boolean; review: boolean; settings?: boolean; sound?: boolean; sidebar?: boolean; panel?: boolean; note?: boolean; pinned?: boolean; listening?: boolean; canBack?: boolean; canForward?: boolean; prevLesson?: boolean; nextLesson?: boolean };
 
 export function menuSpec(keymap: Record<KeyId, Combo>, where: Where) {
   const actions: Partial<Record<KeyId, string>> = {
@@ -100,7 +104,7 @@ export function menuSpec(keymap: Record<KeyId, Combo>, where: Where) {
       const id = it as KeyId;
       const silent = "scope" in binding(id) && binding(id).scope === "silent";
       // The quick quiz routes navigation to main and does not know its history.
-      const enabled = (go[id] === undefined || (go[id] && !where.review)) && (IN_REVIEW.has(id) ? where.review : m.when ? where[m.when] && !where.review : true) && !(silent && where.sound);
+      const enabled = (go[id] === undefined || (go[id] && !where.review)) && (IN_REVIEW.has(id) ? where.review : m.when ? where[m.when] && !where.review : true) && !(silent && where.sound) && (!where.settings || OVER_SETTINGS.has(id));
       return { id: `ore:${id}`, label: actions[id] ?? LABEL[id] ?? binding(id).label, accel: accel(id, keymap[id]), enabled };
     }),
   }));
@@ -200,7 +204,7 @@ export function useMenu(where: Where, quick = false) {
   const keys = useKeymap();
   const current = useRef({ keys, where });
   current.current = { keys, where };
-  useEffect(() => setMenu(keys, where), [keys, where.reader, where.review, where.sound, where.sidebar, where.panel, where.note, where.listening, where.pinned, where.canBack, where.canForward, where.prevLesson, where.nextLesson]);
+  useEffect(() => setMenu(keys, where), [keys, where.reader, where.review, where.settings, where.sound, where.sidebar, where.panel, where.note, where.listening, where.pinned, where.canBack, where.canForward, where.prevLesson, where.nextLesson]);
   useEffect(() => {
     if (!("__TAURI_INTERNALS__" in window)) return;
     const menu = listenMenu(() => current.current.keys, quick);

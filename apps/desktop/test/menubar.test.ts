@@ -103,6 +103,15 @@ describe("menu bar", () => {
     window.removeEventListener("keydown", on as unknown as EventListener);
   });
 
+  // Found in the real Mac window: with Settings open, Go > Home and Review > Start Review were lit and did nothing,
+  // since Settings keeps the keys to itself and a menu click runs as its key.
+  test("with Settings open, only what works over it stays lit", () => {
+    const where = { reader: true, review: false, settings: true };
+    for (const id of ["settings", "palette", "shortcuts", "undo", "redo"]) expect(row(id, where).enabled).toBe(true);
+    for (const id of ["home", "go-feed", "review", "add", "file", "sidebar", "notes", "finish-source", "archive", "filter"]) expect(row(id, where).enabled).toBe(false);
+    expect(row("home", { reader: true, review: false }).enabled).toBe(true);
+  });
+
   test("Listen is greyed out on a source with sound of its own, where it does nothing (D195)", () => {
     expect(row("listen", { reader: true, review: false }).enabled).toBe(true);
     expect(row("listen", { reader: true, review: false, sound: true }).enabled).toBe(false);

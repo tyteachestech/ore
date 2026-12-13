@@ -1171,7 +1171,7 @@ export function App() {
   const lessons = useMemo(() => courseId ? lessonsOf(items ?? [], courseId) : undefined, [items, courseId]);
   const lesson = lessons?.findIndex((i) => i.id === openId) ?? -1;
   const inSource = passages?.id === openId ? passages : undefined;
-  useMenu({ reader: !!openId, review: !!reviewing && !reviewing.paused, sound: !!openId && sound, sidebar: !collapsed,
+  useMenu({ reader: !!openId, review: !!reviewing && !reviewing.paused, settings: !!settings, sound: !!openId && sound, sidebar: !collapsed,
     canBack: history.canBack || !!inSource?.back, canForward: history.canForward || !!inSource?.forward,
     prevLesson: !finishing && lesson > 0, nextLesson: !finishing && lesson >= 0 && lesson + 1 < (lessons?.length ?? 0),
     panel: !!openId && sideShown, note: !!openId && sideShown && sideTab === "note",
