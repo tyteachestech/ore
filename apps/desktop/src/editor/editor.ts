@@ -3,7 +3,7 @@ import type { MilkdownPlugin } from "@milkdown/kit/ctx";
 import { history } from "@milkdown/kit/plugin/history";
 import { clipboard } from "@milkdown/kit/plugin/clipboard";
 import { listener, listenerCtx } from "@milkdown/kit/plugin/listener";
-import { bulletListSchema, commonmark, linkAttr, linkSchema, remarkPreserveEmptyLinePlugin } from "@milkdown/kit/preset/commonmark";
+import { bulletListSchema, codeBlockAttr, commonmark, inlineCodeAttr, linkAttr, linkSchema, remarkPreserveEmptyLinePlugin } from "@milkdown/kit/preset/commonmark";
 import { gfm } from "@milkdown/kit/preset/gfm";
 import { InputRule } from "@milkdown/kit/prose/inputrules";
 import { findWrapping } from "@milkdown/kit/prose/transform";
@@ -18,6 +18,8 @@ import { tablePlugin, tableView } from "./tables";
 import { mathBlockSchema, mathInlineSchema, mathRule, remarkNoteMath } from "./math";
 import { emptyHints, foldPlugin, notionKeys, notionRules, pasteLink, pastePlain, trapTab } from "./notion";
 
+const AS_TYPED = { spellcheck: "false", autocorrect: "off", autocapitalize: "off" };
+
 /** A Milkdown editor over one note. `onChange` gets the editor's own Markdown after each edit. */
 export async function createEditor(root: HTMLElement, markdown: string, onChange: (md: string) => void, plugins: MilkdownPlugin[] = []): Promise<Editor> {
   return Editor.make()
@@ -29,6 +31,10 @@ export async function createEditor(root: HTMLElement, markdown: string, onChange
       // Milkdown empties an `ore:` href in the DOM (an unknown scheme), and copy and Markdown paste both
       // go through that DOM, so the link keeps its destination in `data-ore-href` and is read back from it.
       ctx.set(linkAttr.key, (mark) => (isOre(mark.attrs.href) ? { class: "ore-link", "data-ore-href": mark.attrs.href } : {}));
+      // Code is typed as written: without these the Mac's autocorrect turns `"x" -- y` into `“x” — y` and
+      // capitalises the first word, in a code block and in inline code (found in the real window).
+      ctx.set(codeBlockAttr.key, () => ({ pre: AS_TYPED, code: {} }));
+      ctx.set(inlineCodeAttr.key, () => AS_TYPED);
       ctx.update(linkSchema.key, (prev) => (c) => {
         const spec = prev(c);
         const ore = { tag: "a[data-ore-href]", getAttrs: (dom: HTMLElement) => { const href = dom.getAttribute("data-ore-href"); return isOre(href) ? { href, title: dom.getAttribute("title") } : false; } };
