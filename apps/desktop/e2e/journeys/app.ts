@@ -287,6 +287,25 @@ journey("⌘K: Esc clears what was typed first, then closes", async (page) => {
   await until("a second Esc closes it", async () => (await input.count()) === 0);
 });
 
+journey("⌘K: words that start with a dash are searched for, never read as flags (F-new-dash-words)", async (page) => {
+  // What he typed went to `ore search` as a bare argument: "--illusion…" failed with "unknown option", and "--"
+  // alone made --json the query, so the palette showed a SyntaxError. It goes as --query=<words> now.
+  await page.keyboard.press("Meta+k");
+  const input = page.locator("[cmdk-input]");
+  const palette = page.locator("[cmdk-root]");
+  for (const q of ["--illusion of competence", "-illusion of competence", "--"]) {
+    await input.fill(q);
+    // The search waits 120 ms after the last key before it asks.
+    await page.waitForTimeout(300);
+    await settled(page);
+    if (await palette.getByText(/Couldn’t search/).count()) throw new Error(`“${q}” failed: ${await palette.getByText(/Couldn’t search/).innerText()}`);
+    if (q !== "--") await palette.getByText("In the text").waitFor();
+  }
+  await input.fill("");
+  await page.keyboard.press("Escape");
+  await until("⌘K closes", async () => (await input.count()) === 0);
+});
+
 journey("⌘K: a match in the text opens the source at that place, the find bar on the words", async (page) => {
   await searchPick(page, "confidence matters", TESTING);
   await foundOnScreen(page, "confidence matters", ".doc");

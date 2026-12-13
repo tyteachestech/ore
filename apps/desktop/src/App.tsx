@@ -1316,7 +1316,7 @@ export function App() {
     if (!q) return;
     let live = true;
     const t = setTimeout(() => {
-      oreWith<SearchHit[]>(rest, "search", q, "--sources", "--within").then(
+      oreWith<SearchHit[]>(rest, "search", opt("query", q), "--sources", "--within").then(
         (r) => {
           const snip = new Map<string, string>();
           const at = new Map<string, string | undefined>();
@@ -1343,7 +1343,7 @@ export function App() {
         const ids = [...wanted.current];
         wanted.current = new Set();
         const at = hits.q;
-        oreWith<SearchHit[]>(ids.join("\n"), "search", at, "--sources", "--within").then(
+        oreWith<SearchHit[]>(ids.join("\n"), "search", opt("query", at), "--sources", "--within").then(
           (r) => setHits((h) => (h.q !== at ? h : { ...h, snip: new Map([...h.snip, ...r.flatMap((x) => (x.item && x.snippet ? [[x.item, x.snippet] as const] : []))]) })),
           () => {}, // the row keeps no line, as before it asked
         );
@@ -1820,7 +1820,7 @@ export function App() {
   /** A skill typed into a source's skill picker: made at once, so the picker can tick it. */
   const createSkill = async (name: string) => {
     try {
-      const made = await ore<Skill>("skills", "add", name, opt("collection", ""));
+      const made = await ore<Skill>("skills", "add", opt("name", name), opt("collection", ""));
       setSkills((all) => [...all, made]);
       reloadSkills();
       madeSkill(made);

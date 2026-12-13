@@ -159,13 +159,13 @@ export const studyCommands: Record<string, Command> = {
   },
 
   due: {
-    usage: "[--limit N] [--skill s]... [--source id [--early]] [--all] [--start]   ordered review queue: due cards (never more than two likely misses in a row, D360), then up to the day's new drafts (review.new_per_day); --skill keeps cards of those skills (- for the ones filed under no skill); --source keeps one source's cards, every unseen draft of it included (Review this source); --early: only future reviews from that source, soonest due first; --all: every unseen draft, past the day's new-card limits; --start: a session's first fetch, opening on the likeliest recall of the first ten (D176)",
+    usage: "[--limit N] [--skill s]... [--source id] [--early] [--all] [--start]   ordered review queue: due cards (never more than two likely misses in a row, D360), then up to the day's new drafts (review.new_per_day); --skill keeps cards of those skills (- for the ones filed under no skill); --source keeps one source's cards, every unseen draft of it included (Review this source); --early (with --source or --skill): only the future reviews from that source or those skills, soonest due first; --all: every unseen draft, past the day's new-card limits; --start: a session's first fetch, opening on the likeliest recall of the first ten (D176)",
     options: { limit: { type: "string" }, skill: { type: "string", multiple: true }, source: { type: "string" }, early: { type: "boolean" }, all: { type: "boolean" }, start: { type: "boolean" } },
     async run(_, f) {
       const lib = openLibrary();
       const picked = strs(f.skill);
       const item = typeof f.source === "string" ? findItem(lib, f.source).meta.id : undefined;
-      if (f.early && !item) throw new Error("--early needs --source");
+      if (f.early && !item && !picked.length) throw new Error("--early needs --source or --skill");
       // One source picked by name: every draft of it, as Review this skill's pick of a skill is still the day's.
       const all = dueQueue(lib, new Date(), { skills: picked.length ? picked : undefined, item, newLimit: !f.all && !item, start: !!f.start, early: !!f.early });
       const limit = int(f.limit, "limit");
@@ -175,7 +175,7 @@ export const studyCommands: Record<string, Command> = {
       const text = q.length
         ? q.map((e, i) => `${String(i + 1).padStart(2)}. ${e.id}  ${e.kind}${e.state === "draft" ? " (draft)" : ""}${e.relearn ? " (relearn)" : ""}  ${e.skills.join(",") || "-"} · ${e.topics.join(",") || "-"}\n    ${oneLine(e.question)}`).join("\n") +
           (q.length < all.length ? `\n(${all.length - q.length} more ${f.early ? "upcoming" : "due"})` : "")
-        : f.early ? "No future reviews from this source." : "Nothing due.";
+        : f.early ? (item ? "No future reviews from this source." : "No future reviews.") : "Nothing due.";
       return { data, text };
     },
   },
@@ -387,11 +387,12 @@ export const studyCommands: Record<string, Command> = {
   },
 
   search: {
-    usage: "<query> [--limit N] [--without <ids>] [--sources [--within]]   full-text search over docs, annotations, the source note, cards, topics; --sources: each source's best match, every source unless --limit, the first 60 with a snippet; --within: only the sources whose ids are on stdin, one per line, in that order (a list's rows as it shows them); --without: none of these sources, ids split by commas",
-    options: { limit: { type: "string" }, sources: { type: "boolean" }, within: { type: "boolean" }, without: { type: "string" } },
+    usage: "<query> [--limit N] [--without <ids>] [--sources [--within]]   full-text search over docs, annotations, the source note, cards, topics; --query=<words> in place of <query> for words that start with \"-\"; --sources: each source's best match, every source unless --limit, the first 60 with a snippet; --within: only the sources whose ids are on stdin, one per line, in that order (a list's rows as it shows them); --without: none of these sources, ids split by commas",
+    options: { limit: { type: "string" }, sources: { type: "boolean" }, within: { type: "boolean" }, without: { type: "string" }, query: { type: "string" } },
     async run(positionals, f) {
       const lib = openLibrary();
-      const query = need(positionals.join(" ").trim() || undefined, "<query>");
+      // --query=<words>: the app sends what he typed this way, so "-ing" or "--force" is searched for, not read as flags.
+      const query = need((str(f.query) ?? positionals.join(" ")).trim() || undefined, "<query>");
       const index = openIndex(lib);
       try {
         const limit = int(f.limit, "limit") ?? (f.sources ? Infinity : 20);

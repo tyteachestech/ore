@@ -10,6 +10,7 @@ import { findItem, listItems, updateItemMeta } from "../src/items.ts";
 import { anchorEvidence } from "../src/ai/check.ts";
 import { paths } from "../src/library.ts";
 import { readReviews } from "../src/reviews.ts";
+import { recordReview } from "../src/study.ts";
 import { tempLibrary } from "./helpers.ts";
 
 const CLI = join(import.meta.dir, "../../cli/src/ore.ts");
@@ -188,5 +189,45 @@ describe("doctor", () => {
     const [shifted, real] = JSON.parse(await new Response(p.stdout).text()) as [number, number];
     expect(Math.abs(shifted - (Date.now() + 3 * 86_400_000))).toBeLessThan(60_000);
     expect(Math.abs(real - Date.now())).toBeLessThan(60_000);
+  });
+});
+
+describe("what the app sends", () => {
+  // The app starts a skill's Review with `due --skill=<id>`, and with nothing due asks for that skill's future
+  // reviews to offer Practise anyway (F1140). The CLI refused --early without --source, the app took the failure
+  // for "none", and the offer never showed (F-new-skill-practice).
+  test("due --early lists one skill's future reviews, soonest first, as it does a source's", async () => {
+    const lib = await tempLibrary();
+    const item = await addText(lib, "# Spacing\n\nSpaced practice beats massed practice.");
+    const card = (skills: string[], q: string) => writeNewCard(lib, { kind: "card", item: item.meta.id, skills, topics: [], content_type: "fact", question: q, answer: "A", rubric: [] });
+    const [later, sooner, other] = [card(["learning"], "Later?"), card(["learning"], "Sooner?"), card([], "Filed nowhere?")];
+    await recordReview(lib, later.meta.id, { confidence: 2, rating: 4 });
+    await recordReview(lib, sooner.meta.id, { confidence: 2, rating: 3 });
+    await recordReview(lib, other.meta.id, { confidence: 2, rating: 3 });
+    const r = await ore(lib.root, ["due", "--skill=learning", "--early", "--json"]);
+    expect(r.err).toBe("");
+    expect((JSON.parse(r.out) as { id: string }[]).map((e) => e.id)).toEqual([sooner.meta.id, later.meta.id]);
+    // Neither a source nor a skill named: there is no "everything, early".
+    const bare = await ore(lib.root, ["due", "--early", "--json"]);
+    expect(bare.code).not.toBe(0);
+    expect(bare.err).toContain("--early needs --source or --skill");
+  });
+
+  // ⌘K sent what he typed as a bare argument: words that start with a dash ("-ing", "- /", "--force") were read
+  // as flags and the search failed with "unknown option", and "--" alone turned --json into the query, which the
+  // palette showed as a SyntaxError. A new skill's name went the same way. The app now sends both as --query=
+  // and --name= (F-new-dash-words; `opt` in apps/desktop/src/ore.ts says why free text goes in that form).
+  test("search --query= and skills add --name= take words that start with a dash", async () => {
+    const lib = await tempLibrary();
+    await addText(lib, "# Suffixes\n\nThe ending -ing marks a gerund, and git push --force rewrites a branch.");
+    for (const q of ["-ing", "- /", "--force", "--", "-ing marks"]) {
+      const r = await ore(lib.root, ["search", `--query=${q}`, "--limit", "5", "--json"]);
+      expect(r.err).toBe("");
+      expect(JSON.parse(r.out)).toBeArray();
+    }
+    expect(JSON.parse((await ore(lib.root, ["search", "--query=--force", "--json"])).out) as unknown[]).toHaveLength(1);
+    const named = await ore(lib.root, ["skills", "add", "--name=-1 habits", "--collection=", "--json"]);
+    expect(named.err).toBe("");
+    expect((JSON.parse(named.out) as { name: string }).name).toBe("-1 habits");
   });
 });

@@ -705,7 +705,7 @@ function NewSkill({ skills, collection, marked, onDone, onLanded, onFailed }: { 
     if (other) return setError(`“${other.name}” is taken`);
     setBusy(true);
     try {
-      const made = await ore<Skill>("skills", "add", name, opt("collection", collection));
+      const made = await ore<Skill>("skills", "add", opt("name", name), opt("collection", collection));
       if (left.current) onLanded(made);
       else onDone(made);
     } catch (e) {
