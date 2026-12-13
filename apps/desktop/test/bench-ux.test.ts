@@ -114,7 +114,8 @@ async function timeScreens(hide?: "before" | "rating") {
       ready.set(now + 30, () => doc.querySelector(".cover")!.remove());
     }
     if (label === "Confirm") show('<div class="review"><div class="review-card" data-id="a"><h1 class="review-q"><p>Why?</p></h1><button>No idea</button></div></div>');
-    if (label === "No idea") show('<div class="review"><button class="rate-2">Hard</button></div>');
+    // A previous Hard adds a dot with the button's colour class to the timeline (F-new-ux-hard).
+    if (label === "No idea") show('<div class="review"><i class="rate-2"></i><button class="rate-2">Hard</button></div>');
     if (label === "Hard") {
       if (hide === "rating") ready.set(now + 10, hideWindow);
       ready.set(now + 40, () => doc.querySelector(".review-card")!.setAttribute("data-id", "b"));

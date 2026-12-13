@@ -120,7 +120,7 @@ const question = () => shown(".review-q")?.closest(".review-card")?.dataset.id;
 const start = await time(await until("confirm", () => shown(".review-pick .home-go")), "first exercise", question);
 const id = question();
 await click(".review button", /^No idea$/);
-const hard = await until("Hard", () => shown(".review .rate-2"));
+const hard = await until("Hard", () => shown(".review button.rate-2"));
 const next = await time(hard, "a different exercise", () => question() && question() !== id);
 return { article, feedback, start, next };
 `);

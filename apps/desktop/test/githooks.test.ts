@@ -2,7 +2,7 @@
 // `ore` is built from (packages/, the root package files; D30), reinstall Ore.app.
 // Every worktree shares core.hooksPath, so a commit on a thread's branch must not install that branch.
 import { afterAll, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync, chmodSync, utimesSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, chmodSync, utimesSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -48,6 +48,35 @@ git(repo, "commit", "-qm", "root");
 git(repo, "config", "core.hooksPath", hooks);
 
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
+
+test("the local installer signs and verifies the Mac bundle before moving the current app (F-new-mac-bundle)", () => {
+  const tools = join(tmp, "signing");
+  const target = join(tmp, "Mac builds");
+  const bundle = join(target, "release/bundle/macos/Ore.app");
+  const installed = join(tmp, "existing.app");
+  mkdirSync(tools);
+  mkdirSync(installed);
+  // No real build, signing identity or access to the installed app. Only these four commands are available.
+  for (const [name, command] of Object.entries({
+    bun: 'echo "build $APPLE_SIGNING_IDENTITY"',
+    codesign: 'echo "codesign $*"; exit "$VERIFY_STATUS"',
+    trash: 'echo "trash $1"',
+    ditto: 'echo "copy $1 to $2"',
+  })) writeFileSync(join(tools, name), `#!/bin/sh\n${command}\n`, { mode: 0o755 });
+  const desktop = join(import.meta.dir, "..");
+  const entry = JSON.parse(readFileSync(join(desktop, "package.json"), "utf8")).scripts["app:install"];
+  expect(entry).toBe("sh scripts/install-mac.sh");
+  const script = readFileSync(join(desktop, "scripts/install-mac.sh"), "utf8").replaceAll("/Applications/Ore.app", "$INSTALLED");
+  const run = (verify: number, identity = "") => {
+    const r = Bun.spawnSync(["/bin/sh", "-c", script], {
+      env: { PATH: tools, CARGO_TARGET_DIR: target, INSTALLED: installed, APPLE_SIGNING_IDENTITY: identity, VERIFY_STATUS: String(verify) },
+    });
+    return { exit: r.exitCode, calls: r.stdout.toString().trim().split("\n") };
+  };
+  const check = `codesign --verify --deep --strict ${bundle}`;
+  expect(run(0)).toEqual({ exit: 0, calls: ["build -", check, `trash ${installed}`, `copy ${bundle} to ${installed}`] });
+  expect(run(1, "Other identity")).toEqual({ exit: 1, calls: ["build Other identity", check] });
+});
 
 describe("app reinstall hooks", () => {
   test("a commit on master touching apps/desktop installs dependencies, then reinstalls", async () => {
