@@ -3,8 +3,9 @@ import type { MilkdownPlugin } from "@milkdown/kit/ctx";
 import { history } from "@milkdown/kit/plugin/history";
 import { clipboard } from "@milkdown/kit/plugin/clipboard";
 import { listener, listenerCtx } from "@milkdown/kit/plugin/listener";
-import { bulletListSchema, codeBlockAttr, commonmark, linkAttr, linkSchema, remarkPreserveEmptyLinePlugin } from "@milkdown/kit/preset/commonmark";
+import { bulletListSchema, codeBlockAttr, commonmark, inlineCodeInputRule, inlineCodeSchema, linkAttr, linkSchema, remarkPreserveEmptyLinePlugin } from "@milkdown/kit/preset/commonmark";
 import { gfm } from "@milkdown/kit/preset/gfm";
+import { markRule } from "@milkdown/kit/prose";
 import { InputRule } from "@milkdown/kit/prose/inputrules";
 import { findWrapping } from "@milkdown/kit/prose/transform";
 import { Plugin } from "@milkdown/kit/prose/state";
@@ -43,6 +44,23 @@ const codeAsTyped = $prose(() => new Plugin({
   },
 }));
 
+const PLAIN: Record<string, string> = { "\u201c": '"', "\u201d": '"', "\u2018": "'", "\u2019": "'", "\u2014": "--", "\u2013": "-", "\u2026": "..." };
+
+/** Milkdown's own rule for `code` between backticks, and one thing more: until the closing backtick the words
+ *  are prose, so the Mac has curled their quotes and joined their dashes by then. They go back to what he typed. */
+const codeRule = $inputRule((ctx) =>
+  markRule(/(?:`)([^`]+)(?:`)$/, inlineCodeSchema.type(ctx), {
+    beforeDispatch: ({ match, start, tr }) => {
+      const typed = match[1] ?? "";
+      const plain = typed.replace(/[\u201c\u201d\u2018\u2019\u2014\u2013\u2026]/g, (c) => PLAIN[c]!);
+      if (plain === typed || tr.doc.textBetween(start, start + typed.length) !== typed) return;
+      const marks = tr.doc.resolve(start + 1).marks();
+      const stored = tr.storedMarks;
+      tr.replaceWith(start, start + typed.length, tr.doc.type.schema.text(plain, marks)).setStoredMarks(stored);
+    },
+  }),
+);
+
 /** A Milkdown editor over one note. `onChange` gets the editor's own Markdown after each edit. */
 export async function createEditor(root: HTMLElement, markdown: string, onChange: (md: string) => void, plugins: MilkdownPlugin[] = []): Promise<Editor> {
   return Editor.make()
@@ -80,7 +98,8 @@ export async function createEditor(root: HTMLElement, markdown: string, onChange
     // Before the tables' own paste, which spreads lines pasted in a cell over the cells after it.
     .use(pastePlain)
     // Without it an empty paragraph saves as nothing, not as a `<br />` line.
-    .use(commonmark.filter((p) => !remarkPreserveEmptyLinePlugin.includes(p)))
+    .use(codeRule)
+    .use(commonmark.filter((p) => !remarkPreserveEmptyLinePlugin.includes(p) && p !== inlineCodeInputRule))
     .use(gfm)
     .use(tableView)
     .use([toggleSummarySchema, toggleSchema, calloutSchema, highlightSchema, textColorSchema, underlineSchema, mathInlineSchema, mathBlockSchema].flat())

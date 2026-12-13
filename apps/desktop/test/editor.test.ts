@@ -385,4 +385,22 @@ describe("code in a note is typed as written (the Mac's autocorrect stays out)",
     expect(bare()).toBe(false);
     await editor.destroy();
   });
+
+  // Between backticks the words are still prose while he types, so the Mac has already curled the quotes and
+  // joined the dashes when the closing backtick makes them code: they are set straight again then.
+  test("words typed between backticks become code as typed: straight quotes, two dashes, three dots", async () => {
+    const root = document.createElement("div");
+    document.body.append(root);
+    const editor = await ed.createEditor(root as unknown as HTMLElement, "", () => {});
+    const view = editor.ctx.get(core.editorViewCtx);
+    for (const ch of "run `say \u201chi\u201d \u2014 it\u2019s\u2026` now \u201cok\u201d") {
+      const at = view.state.selection.from;
+      const insert = () => view.state.tr.insertText(ch, at, at);
+      if (!view.someProp("handleTextInput", (f) => f(view, at, at, ch, insert))) view.dispatch(insert());
+    }
+    expect(root.querySelector("p code")?.textContent).toBe("say \"hi\" -- it's...");
+    // The prose after it keeps what the Mac made of it.
+    expect(ed.markdownOf(editor).trim()).toBe("run `say \"hi\" -- it's...` now \u201cok\u201d");
+    await editor.destroy();
+  });
 });
