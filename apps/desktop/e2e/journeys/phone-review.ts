@@ -1098,7 +1098,7 @@ journey("phone: Settings' Ore Cloud account signs in with Apple, says nothing on
   try {
     // Apple's button, by its guidelines: a 44 pt tap, white with black words on the dark page, inside the screen.
     await apple.scrollIntoViewIfNeeded();
-    if ((await account.innerText()).includes("this Mac")) throw new Error("The iPhone sign-in row calls the phone this Mac");
+    if ((await account.innerText()).includes("this Mac")) throw new Error("The iPhone sign-in row calls the phone this Mac (F-new-phone-signin-copy)");
     const look = () => apple.evaluate((b) => ({ x: b.getBoundingClientRect().left, r: b.getBoundingClientRect().right, h: b.getBoundingClientRect().height, bg: getComputedStyle(b).backgroundColor, ink: getComputedStyle(b).color, logo: !!b.querySelector("svg") }));
     // Once Settings has slid in.
     await until("Apple's button is by its guidelines", async () => {
