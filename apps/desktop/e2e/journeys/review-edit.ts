@@ -724,7 +724,7 @@ journey("e2e harness: undoAll right after a rating is pressed still takes it bac
 });
 
 journey("Home: a day he reviewed but is under the goal has a half-filled dot, not an empty one (D362, F1287)", async (page) => {
-  // On Sunday the seed has reviews today and six days ago, both in this week (F-new-sunday-dots).
+  // On Sunday the seed has reviews today and six days ago, both in this week (F1314).
   // Exercise that case on any day, even over midnight (F1287). Core tests the dates in today.test.ts.
   await page.route(/\/ore$/, async (route) => {
     if (route.request().postDataJSON().args[0] !== "today") return route.fallback();
