@@ -732,6 +732,18 @@ test("what he missed today: a quiet count beside Done opens each missed question
   await s.done();
 });
 
+test("a level-up still shows the recall interval with both answers closed (F-new-milestone-level)", async () => {
+  reduce = true;
+  const level = (n: number) => ({ ...today(true, 600_000), skills: [{ skill: "ai", level: n }] }) as never;
+  const e = end(["ai"], level(1), level(2)) as unknown as { session: Record<string, unknown> };
+  Object.assign(e.session, { then_now: { card: "c", question: "Why retrieval?", then_ts: new Date(Date.now() - 29 * 864e5).toISOString(), then: "No idea", now: "It strengthens recall" } });
+  const s = await mount(e as never);
+  expect(s.body.querySelector(".end-says .says-line")?.textContent).toBe("AI hit level 2.");
+  expect(s.body.querySelector(".then-now")?.textContent).toContain("4 weeks later, you remembered it.");
+  expect(s.q(".then-now dd")).toBe(0);
+  await s.done();
+});
+
 test("the warm spotlight belongs to a level this session earned, even with Reduce Motion", async () => {
   reduce = true;
   const level = (n: number) => ({ ...today(true, 600_000), skills: [{ skill: "ai", level: n }] }) as never;

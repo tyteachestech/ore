@@ -22,7 +22,7 @@ import { nothingDue, ReviewSession, variantOpt, type End } from "./review-sessio
 import { cardQuotes, ore, opt, PHONE, rescuedWorthSaying, type Annotation, type CardFull, type CardGem, type Grade, type Skill, type Today, type Try } from "./ore";
 import { tick } from "./phone/haptics";
 import { askMole, Did, Stone, tryLabel, writeUse, usesOf } from "./Forge";
-import { endMood, endSays, endTiles, endVoice, levelUps, weeksAgo, type Tile } from "./end-says";
+import { endMood, endSays, endTiles, endVoice, levelUps, recallLine, weeksAgo, type Tile } from "./end-says";
 import { HOLD_MS, MoleSays } from "./MoleSays";
 import { DotNumber, minutes, minutesText, Ring, ringDots } from "./Ring";
 import { endPlan, type EndProg, LapCentre, lapPlan, lapTickUp, levelAt, SkillRows, SkillStage, overDots, Sparkles, useLap } from "./Lap";
@@ -1600,10 +1600,11 @@ function Tally({ tiles, go, onDone }: { tiles: Tile[]; go: boolean; onDone: () =
 }
 
 /** D248: show the milestone first. Both answers can be long, so reading them is a choice. */
-function ThenNow({ pair }: { pair: NonNullable<End["session"]["then_now"]> }) {
+function ThenNow({ pair, showInterval }: { pair: NonNullable<End["session"]["then_now"]>; showInterval: boolean }) {
   const [expanded, setExpanded] = useState(false);
   return (
     <section className="then-now" aria-label="Then and now" data-expanded={expanded || undefined}>
+      {showInterval && <p className="then-now-interval">{recallLine(pair.then_ts)}</p>}
       <p className="then-now-q">{pair.question.replace(/_{4,}/g, "____")}</p>
       <button type="button" className="quiz-ghost" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
         {expanded ? "Hide answers" : "Compare answers"}
@@ -1969,7 +1970,8 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
   // "Caught up" never hides the new cards the daily limits hold back (D65).
   const held = t.caught_up && t.new_waiting > 0 && <p className="quiz-faint">{waiting(t)}</p>;
   // Put the two answers before the numbers. The quick quiz keeps its compact list first.
-  const comparison = s.then_now && <ThenNow key={s.id} pair={s.then_now} />;
+  const lines = quick ? said : said.slice(0, 1);
+  const comparison = s.then_now && <ThenNow key={s.id} pair={s.then_now} showInterval={!lines.some((l) => l.rare?.kind === "then")} />;
   return (
     <div className={`review-end${pour ? " carted" : ""}`} role="status" ref={setHost} data-ending={quick ? undefined : spotlight ? "spotlight" : "daily"} data-missed={missedOpen || undefined}>
       {pour && stage !== "done" && host && (
@@ -1988,7 +1990,7 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
           <div className="end-emblem" data-glint={(closed && full) || undefined}>
             <span className="review-mole">{up && <Mole bare size={96} mood={mood} />}{up && <Mound />}</span>
             {/* D243, D252: the mole says one line, the rarest true thing or his verdict; the numbers are the row's. */}
-            {speaks && <MoleSays className="end-says" lines={said.slice(0, 1)} blip={!aloud} />}
+            {speaks && <MoleSays className="end-says" lines={lines} blip={!aloud} />}
             <div className="end-ring" data-staged={!!staged || onStage === -3 || undefined}>
               {ring}
               {away ? <LapCentre min={lap.min} under={under} today={end.turned} /> : cluster}
@@ -2011,7 +2013,7 @@ export function EndScreen({ end, skills, quick, onDone, onAgain, onDig }: { end:
       {quick && (
         <EndLines run={stage === "done"}>
           {kept}
-          {said.filter((l) => !l.verdict || s.kept === 0).map((l) => <p key={l.text} className={l.verdict ? "review-kept" : "review-rescued"}>{l.text}</p>)}
+          {lines.filter((l) => !l.verdict || s.kept === 0).map((l) => <p key={l.text} className={l.verdict ? "review-kept" : "review-rescued"}>{l.text}</p>)}
         </EndLines>
       )}
       {quick && comparison}

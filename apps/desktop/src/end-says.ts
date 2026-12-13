@@ -19,6 +19,8 @@ export function levelUps(s: SessionEnd, t: Today, b: Today | null): Today["skill
 /** How many lines a session's end may say (Tyler: "keep it to 2, maybe 3 max"). */
 const SAID_MAX = 3;
 
+export const recallLine = (ts: string) => `${weeksAgo(ts)} later, you remembered it.`;
+
 /** What the mole says at a session's end (D243), three lines at most (D247). The full end screen has him say
  *  only the first, and never a number that stands in the row under the ring (`row`); the quick quiz lists them all. The rare things
  *  lead, rarest first: a skill's new level, a long gap he recalled across, memories pulled back in time. Days
@@ -34,7 +36,7 @@ export function endSays(o: { session: SessionEnd; today: Today; closed: boolean;
   const rare: Said[] = [
     ...o.ups.map((k): Said => ({ text: `${k.name} hit level ${k.level}.`, rare: { kind: "level", skill: k.skill ?? "" } })),
     // Then and now (D248): name the milestone even if the answers stay closed.
-    ...(s.then_now ? [{ text: `${weeksAgo(s.then_now.then_ts)} later, you remembered it.`, rare: { kind: "then" } } satisfies Said] : []),
+    ...(s.then_now ? [{ text: recallLine(s.then_now.then_ts), rare: { kind: "then" } } satisfies Said] : []),
     ...(longGapText(s) ? [{ text: `${s.longest_days} days gone and you still had it.`, rare: { kind: "long" } } satisfies Said] : []),
     ...(rescuedWorthSaying(s) ? [{ text: `${s.rescued} pulled back just before you’d have lost ${s.rescued === 1 ? "it" : "them"}.`, rare: { kind: "rescued" } } satisfies Said] : []),
   ];

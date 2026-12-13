@@ -2542,6 +2542,7 @@ button.home-plan:hover { color: var(--text); }
 .end-missed-a { color: var(--text-read); font-size: 15px; line-height: 1.5; }
 .phone .end-missed-q, .phone .end-missed-a { font-size: 16px; }
 .then-now { width: min(520px, 100%); margin: 18px auto 0; text-align: left; }
+.then-now-interval { margin: 0 0 8px; color: var(--muted); }
 .then-now-q { margin: 0; color: var(--text); font-size: 16px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
 .then-now dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 16px 20px; margin: 12px 0 0; font-size: 14px; line-height: 1.5; }
 .then-now dt { color: var(--muted); font-family: var(--label); font-size: 13px; font-weight: 500; }
