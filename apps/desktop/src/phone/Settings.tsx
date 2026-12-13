@@ -186,9 +186,7 @@ export function PhoneSettings({ reload, onPulled, notify }: { reload: number; on
       <Group title="Undo">
         <Row title="Take a change back" text="Shake the iPhone, or swipe left with three fingers. Swipe right to do it again." />
       </Group>
-      <Group title="iCloud">
-        <Sync onPulled={onPulled} />
-      </Group>
+      <Sync onPulled={onPulled} />
       <CloudAccount />
       </div>
     </div>
@@ -233,15 +231,18 @@ function Sync({ onPulled }: { onPulled: () => void }) {
         : s.unsent
           ? `Sending ${s.unsent} ${s.unsent === 1 ? "change" : "changes"} to iCloud.`
           : `Up to date${s.at ? `, checked ${ago(s.at)}` : ""}.`;
+  // The heading goes with its row: with Ore Sync on, "iCloud" stood over nothing (F-new-phone-icloud-heading).
   if (viaCloud !== false) return null;
   return (
-    <Row title="Library" text={line}>
-      {s.icloud && (
-        <button className="settings-btn" disabled={checking} onClick={() => void check()}>
-          {checking ? "Checking…" : "Check now"}
-        </button>
-      )}
-    </Row>
+    <Group title="iCloud">
+      <Row title="Library" text={line}>
+        {s.icloud && (
+          <button className="settings-btn" disabled={checking} onClick={() => void check()}>
+            {checking ? "Checking…" : "Check now"}
+          </button>
+        )}
+      </Row>
+    </Group>
   );
 }
 

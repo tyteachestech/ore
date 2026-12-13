@@ -820,3 +820,57 @@ journey("phone: the bin on a highlight that has a note asks first, and a shake b
   await open();
   await until("the highlight is back with its note", async () => (await field.inputValue().catch(() => "")) === "Worth keeping: asked before it goes.");
 }, "phone");
+
+journey("phone: over selected words the format bar's Turn into, link field and colours stay open, above the keyboard, and each applies (F-new-phone-format-menus, F-new-phone-format-bar)", async (page) => {
+  // A menu of the bar took the focus from the note, the bar left with the focus, and the menu went with its bar:
+  // each closed the moment it opened. The fields and colours also opened downwards, under the keys.
+  await phoneSource(page, TESTING);
+  await tap(page, page.locator(".phone-tools button").filter({ hasText: "Note" }));
+  const note = page.locator(".phone-reader [contenteditable=true]").first();
+  const bar = page.locator(".kb-bar .sel-bar");
+  const line = note.locator("li").filter({ hasText: "Effortful" });
+  const pick = async () => {
+    await tap(page, line);
+    await page.evaluate(() => document.documentElement.style.setProperty("--keyboard", "300px"));
+    await page.keyboard.press("Shift+Home");
+    await bar.waitFor();
+  };
+  const overBar = (sel: string) =>
+    page.evaluate((sel) => {
+      const [m, b] = [document.querySelector(sel)!.getBoundingClientRect(), document.querySelector(".kb-bar")!.getBoundingClientRect()];
+      return m.height > 0 && m.bottom <= b.top + 1 && m.left >= 0 && m.right <= innerWidth;
+    }, sel);
+  try {
+    await pick();
+    await fits44(page, '.kb-bar .sel-bar button[aria-label="Bold"]', "the format bar's Bold");
+    // Colour: its swatches open over the bar and stay; one paints the words.
+    await tap(page, bar.getByRole("button", { name: "Colour" }));
+    const yellow = page.getByRole("button", { name: "Highlight: Yellow" });
+    await yellow.waitFor();
+    await Bun.sleep(500); // it closed within a tenth of a second
+    await until("the colours are still open, above the bar", () => overBar(".sel-colors"));
+    await fits44(page, '.sel-colors [aria-label="Highlight: Yellow"]', "a colour");
+    await tap(page, yellow);
+    await until("the words are marked yellow", async () => (await line.locator('mark[data-color="yellow"]').count()) === 1);
+    // A web link: its field stays, above the bar, and Return links the words.
+    await pick();
+    await tap(page, bar.getByRole("button", { name: "Link", exact: true }));
+    const field = page.getByPlaceholder("Paste a link");
+    await field.waitFor();
+    await Bun.sleep(500);
+    await until("the link field is still open, above the bar", () => overBar(".sel-pop"));
+    await field.fill("https://example.com/retrieval");
+    await page.keyboard.press("Enter");
+    await until("the words are a link", async () => (await line.locator('a[href="https://example.com/retrieval"]').count()) === 1);
+    // Turn into: its sheet stays and a row changes the block.
+    await pick();
+    await tap(page, bar.getByRole("button", { name: "Turn into" }));
+    const sheet = page.locator(".action-sheet");
+    await sheet.waitFor();
+    await Bun.sleep(500);
+    await tap(page, sheet.getByRole("button", { name: "To-do list", exact: true }));
+    await until("the line is a to-do", async () => (await note.locator('li[data-item-type="task"]').filter({ hasText: "Effortful" }).count()) === 1);
+  } finally {
+    await page.evaluate(() => document.documentElement.style.removeProperty("--keyboard"));
+  }
+}, "phone");

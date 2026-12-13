@@ -1150,3 +1150,59 @@ journey("phone: Settings' Ore Cloud account signs in with Apple, says nothing on
     await page.locator(".phone-settings").waitFor({ state: "detached" });
   }
 }, "phone");
+
+journey("phone: Ore Sync's recovery code field sits under its name, a 44 pt field, and with Ore Sync on no iCloud heading stands over nothing (F-new-phone-sync-code, F-new-phone-icloud-heading)", async (page) => {
+  type Shell = { __ORE_CLOUD?: { signedIn?: boolean }; __TAURI_INTERNALS__: { invoke: (cmd: string) => Promise<unknown> } };
+  const settings = async () => {
+    await tap(page, page.getByRole("button", { name: "Open menu" }));
+    await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Settings" }));
+    await page.locator(".phone-settings .cloud-account").waitFor();
+  };
+  const back = async () => {
+    await tap(page, page.locator(".phone-back"));
+    await page.locator(".phone-settings").waitFor({ state: "detached" });
+  };
+  const was = await page.evaluate(() => {
+    const w = window as unknown as Shell;
+    (w.__ORE_CLOUD ??= {}).signedIn = true;
+    return true;
+  });
+  try {
+    await settings();
+    const S = page.locator(".phone-settings");
+    // With the library in iCloud Drive's place, the iCloud group has its row.
+    await S.locator("h2").filter({ hasText: "iCloud" }).waitFor();
+    await tap(page, S.getByRole("button", { name: "Turn on" }));
+    const field = S.locator("#sync-code");
+    await field.waitFor();
+    // The field took the row and its name stood one letter wide, a letter a line.
+    await until("the row's name is on one line and the field is a 44 pt field under it", () =>
+      page.evaluate(() => {
+        const field = document.querySelector<HTMLElement>("#sync-code")!;
+        const name = field.closest(".settings-row")!.querySelector<HTMLElement>(".settings-row-text label, .settings-row-text span")!;
+        const [n, f] = [name.getBoundingClientRect(), field.getBoundingClientRect()];
+        return n.height < 30 && n.width > 100 && f.top >= n.bottom && f.height >= 44 && f.right <= innerWidth;
+      }));
+    await back();
+    // Ore Sync on: the library isn't the iCloud folder, so the iCloud group has nothing to say and is gone, heading too.
+    await page.evaluate(() => {
+      const t = (window as unknown as Shell).__TAURI_INTERNALS__;
+      const real = t.invoke;
+      (t as unknown as { real: typeof real }).real = real;
+      t.invoke = (cmd) => (cmd === "sync_key" ? Promise.resolve("0000-0000-0000-0000-0000-0000-0000-0000-0000-0000-0000-0000-0000") : real(cmd));
+    });
+    await settings();
+    await S.getByRole("button", { name: "Turn off" }).waitFor();
+    const empty = await S.locator(".settings-group").evaluateAll((gs) => gs.filter((g) => !g.querySelector(".settings-row")).map((g) => g.querySelector("h2")?.textContent ?? ""));
+    if (empty.length) throw new Error(`Settings shows a heading over nothing: ${empty.join(", ")}`);
+    await back();
+  } finally {
+    void was;
+    await page.evaluate(() => {
+      const w = window as unknown as Shell;
+      const t = w.__TAURI_INTERNALS__ as unknown as { invoke: unknown; real?: unknown };
+      if (t.real) t.invoke = t.real;
+      (w.__ORE_CLOUD ??= {}).signedIn = false;
+    });
+  }
+}, "phone");

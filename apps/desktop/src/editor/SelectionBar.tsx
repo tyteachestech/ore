@@ -11,6 +11,10 @@ import { blockAt, kindOf, KINDS, turnInto } from "./blockops";
 import { kindIcon } from "./kind-icons";
 import { COLORS, paint, type Color } from "./colors";
 import { clampX } from "../popup-place";
+import { PHONE } from "../ore";
+
+// On the iPhone the bar sits on the keyboard: its menus open above it, never under the keys (F-new-phone-format-menus).
+const SIDE = PHONE ? "top" : "bottom";
 
 /** Where the selection is, relative to the note: the bar sits above its first line. */
 export type Sel = { from: number; to: number; x: number; y: number };
@@ -170,7 +174,7 @@ function WebLink({ v, sel, ask, now: atOnce }: { v: EditorView; sel: Sel; ask: n
         </Popover.Trigger>
       </Hint>
       <Popover.Portal>
-        <Popover.Content className="popover sel-pop" side="bottom" align="start" sideOffset={6} collisionPadding={8} {...toNote}>
+        <Popover.Content className="popover sel-pop" side={SIDE} align="start" sideOffset={6} collisionPadding={8} {...toNote}>
           <input
             className="menu-input"
             placeholder="Paste a link"
@@ -215,7 +219,7 @@ function PageLink({ v, sel, targets }: { v: EditorView; sel: Sel; targets: LinkT
         </Popover.Trigger>
       </Hint>
       <Popover.Portal>
-        <Popover.Content className="popover menu sel-pop" side="bottom" align="start" sideOffset={6} collisionPadding={8} {...toNote}>
+        <Popover.Content className="popover menu sel-pop" side={SIDE} align="start" sideOffset={6} collisionPadding={8} {...toNote}>
           <Command label="Link to" loop shouldFilter={false}>
             <Command.Input className="menu-input" placeholder="Find a source or skill…" value={q} onValueChange={setQ} autoFocus />
             <Command.List>
@@ -270,7 +274,7 @@ function Colors({ v, sel }: { v: EditorView; sel: Sel }) {
         </Popover.Trigger>
       </Hint>
       <Popover.Portal>
-        <Popover.Content className="popover sel-pop sel-colors" side="bottom" align="end" sideOffset={6} collisionPadding={8} {...toNote} onMouseDown={(e) => e.preventDefault()}>
+        <Popover.Content className="popover sel-pop sel-colors" side={SIDE} align="end" sideOffset={6} collisionPadding={8} {...toNote} onMouseDown={(e) => e.preventDefault()}>
           <div className="sel-label">Text</div>
           {row(text!, "Text colour")}
           <div className="sel-label">Highlight</div>
