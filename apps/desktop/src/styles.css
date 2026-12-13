@@ -386,7 +386,7 @@ img.thumb { filter: brightness(0.86); }
    and line breaks in the learner's answers keep the source's own layout. */
 :is(.empty-state, .review-q, .then-now-q, .try-title, .rehearsal > label, .rehearsal > p, .confirm > p) { text-wrap: balance; }
 :is(.empty-state, .rehearsal, .then-now-q, .confirm, .toast-msg) { overflow-wrap: anywhere; }
-:is(.rehearsal textarea, .review-q pre, .review-q code, .review-q .katex) { text-wrap: revert; }
+:is(.rehearsal textarea, .review-q pre, .review-q code, .review-q .katex) { text-wrap: wrap; }
 .empty-state { color: var(--muted); max-width: 46ch; margin: 18vh auto 0; text-align: center; line-height: 1.7; }
 .empty-state b { color: var(--text); font-weight: 600; }
 .empty-state .empty-out { color: var(--muted); }

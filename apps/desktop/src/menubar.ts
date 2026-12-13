@@ -138,6 +138,8 @@ if (typeof window !== "undefined") {
     "keydown",
     (e) => {
       if (!e.isTrusted) return;
+      // A field taken off the page mid-composition never sends its end here: a plain key shows it is over.
+      if (!e.isComposing && e.keyCode !== 229) composing = false;
       const combo = comboOf(e);
       if (!combo) return;
       if (lastMenu?.combo === combo && e.timeStamp - lastMenu.at < SAME_PRESS) {

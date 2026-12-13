@@ -241,7 +241,8 @@ export function useKeymap(): Record<KeyId, Combo> {
 }
 
 export function comboOf(e: KeyboardEvent): Combo | null {
-  if (e.isComposing || MOD_KEYS.has(e.key)) return null;
+  // WebKit ends the composition before the key that confirms it, which then says 229, not isComposing.
+  if (e.isComposing || e.keyCode === 229 || MOD_KEYS.has(e.key)) return null;
   const mods = [e.ctrlKey && "Ctrl", e.altKey && "Alt", e.shiftKey && "Shift", e.metaKey && "Meta"].filter(Boolean);
   return [...mods, e.code].join("+");
 }

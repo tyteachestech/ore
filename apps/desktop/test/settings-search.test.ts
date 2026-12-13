@@ -50,6 +50,10 @@ describe("Settings search", () => {
     const missing = rows.filter((t) => !indexed.has(t) && !viaGroup.has(t));
     expect(missing).toEqual([]);
     expect(rows.length).toBeGreaterThan(20);
+    // And the other way: a Row taken out of Settings leaves the search too, or picking it jumps to nothing (F-new-settings-search-gone-row).
+    const found = new Set([...rows, ...[...src.matchAll(/<Group\s+title="([^"]+)"/g)].map((m) => m[1]!)]);
+    // The rows under "By job" are drawn from the list of jobs, not written out.
+    expect(SETTINGS.filter((s) => !s.key && s.group !== "By job" && !found.has(s.title)).map((s) => s.title)).toEqual([]);
   });
 
   test("every Row in the iPhone's Settings can be found there", () => {

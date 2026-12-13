@@ -14,7 +14,6 @@ export type SettingItem = { title: string; section: SettingsSection; group?: str
 /** Every setting that can be found. `test/settings-search.test.ts` fails when a Row is missing from it. */
 export const SETTINGS: readonly SettingItem[] = [
   { title: "Skill tags", section: "general", terms: "chips icons labels lists" },
-  { title: "Diagram style controls", section: "general", terms: "colours colors widths picker panel drawing canvas" },
   { title: "Library folder", section: "general", terms: "finder files path location where" },
   { title: "Sound effects", section: "general", group: "Sound", terms: "audio sounds mute quiet noise" },
   { title: "Mole’s voice", section: "general", group: "Sound", terms: "moles mole voice speech talk spoken mute" },

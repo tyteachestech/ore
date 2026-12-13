@@ -1314,6 +1314,8 @@ export default function Editor({ initial, files: initialFiles, name, history, no
       // tool's key still picks that tool (Tyler 2026-12-12: R, a box, then O had labelled the box "o").
       setSel([cur.id]);
       toolDone();
+      // Clear of the style panel, which opens over the canvas's left edge as the shape is selected.
+      if (!toolLock) reveal(bounds(next.find((x) => x.id === cur.id)!));
       return;
     }
     if (cur.kind === "line") {
@@ -1436,7 +1438,8 @@ export default function Editor({ initial, files: initialFiles, name, history, no
   };
   // The panel styles what is picked, as Excalidraw's does once a shape is selected. Not while a tool is picked: in the
   // sheet it would cover a quarter of the canvas he is about to draw on, and the next shape takes the last style anyway.
-  const showStyle = selected.length > 0;
+  // Not while a drawing tool is picked (D416): with the tool kept, the panel sat where the next shape starts.
+  const showStyle = selected.length > 0 && tool === "select";
   const current = selected[0];
   const value = <K extends keyof Style>(k: K): Style[K] => (current && k in current ? (current[k as keyof El] as Style[K]) : style[k]);
   /** `step: false` restyles without an undo step: a custom colour being dragged records one step when
@@ -1746,7 +1749,7 @@ export default function Editor({ initial, files: initialFiles, name, history, no
     const pick = (ids: string[]) => cmds.filter((c) => ids.includes(c.id) && (!c.when || c.when()));
     const rows = live.current.sel.length
       ? pick(["cut", "copy", "paste", "edit", "child", "sibling", "link", "url", "shape", "duplicate", "copy-style", "paste-style", "add-row", "add-col", "tidy", "group", "ungroup", "forward", "backward", "front", "back", "align-left", "align-hcenter", "align-right", "align-top", "align-vcenter", "align-bottom", "dist-h", "dist-v", "flip-h", "flip-v", "lock", "style", "fit-sel", "png", "svg", "txt", "delete"])
-      : pick(["paste", "map", "matrix", "all", "lock", "tidy", "fit", "grid", "snap", "png", "svg", "txt"]);
+      : pick(["paste", "map", "matrix", "all", "lock", "style", "tidy", "fit", "grid", "snap", "png", "svg", "txt"]);
     const groupOf = (c: Cmd) => c.group;
     const sys: Record<string, string> = { cut: "⌘X", copy: "⌘C", paste: "⌘V" };
     return rows.map((c, i) => ({ id: c.id, label: c.label, hint: c.key ? hintKeys(c.key) : sys[c.id], danger: c.id === "delete", divider: i > 0 && groupOf(rows[i - 1]!) !== groupOf(c), run: c.run }));
