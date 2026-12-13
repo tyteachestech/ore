@@ -11,7 +11,7 @@ For each of four Ore versions, `aa6bc6f` (11-06, the oldest in git), `29b12bc` (
 - `phone.ts`: master's iPhone build at 390 pt with touch on the 11-06 and 11-24 libraries: Today, sources, skills. (Chromium: this container has no WebKit.)
 
 ## Found
-- **F-new-old-page-picture** (fixed here): a saved web page added by Ore of 11-06 linked its picture to the file on disk, so today's reader shows it broken, and reimport made it unrecoverable. Reimport now saves that picture beside the source. Only pages added before #9 (11-06) are affected; reimport heals them.
+- **F1352** (fixed here): a saved web page added by Ore of 11-06 linked its picture to the file on disk, so today's reader shows it broken, and reimport made it unrecoverable. Reimport now saves that picture beside the source. Only pages added before #9 (11-06) are affected; reimport heals them.
 
 ## What held
 - Master read all four libraries with nothing lost: every source, highlight, note, card, review state, skill, chat, question and try the old CLI showed, master shows the same. The only differences are new fields, paths, the review previews (computed from now), and stats' retention count, which replays the merged history since F602 on purpose.

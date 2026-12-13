@@ -3358,7 +3358,7 @@ describe("import coverage: figures and slide pictures", () => {
     expect(readFileSync(findItem(lib, item.meta.id).docPath, "utf8")).toBe(readFileSync(item.docPath, "utf8"));
   });
 
-  test("a saved web page Ore of 11-06 linked its picture to on disk keeps it when read again, saved beside it (F-new-old-page-picture)", async () => {
+  test("a saved web page Ore of 11-06 linked its picture to on disk keeps it when read again, saved beside it (F1352)", async () => {
     // Ore before #9 left a saved page's picture as a link to the file beside the page it was added from.
     const lib = await tempLibrary();
     const item = await addSource(lib, join(FIX, "files", "saved-lesson", "lesson.html"));

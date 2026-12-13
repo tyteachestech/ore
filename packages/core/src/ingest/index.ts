@@ -1231,7 +1231,7 @@ function day(d: string | undefined): string | undefined {
 /** A file's pictures that sat beside it (a saved page's `figure.png`) are not beside its kept copy, so read
  *  again they can't be found: each one left as a `file://` link takes the picture the source already saved
  *  for it, the same alt text in the same turn (F568). An Ore before 11-06 (#9) saved none and linked the file
- *  on disk instead: that link is read now and the picture saved beside the source (F-new-old-page-picture). */
+ *  on disk instead: that link is read now and the picture saved beside the source (F1352). */
 async function savedPictures(draft: { body: string; assets?: Asset[] }, item: Item) {
   const IMG = /!\[([^\]\n]*)\]\(([^)\s]+)\)/g;
   const saved = [...item.body.matchAll(IMG)].filter((m) => (m[2]!.startsWith("assets/") && existsSync(join(item.dir, m[2]!))) || (m[2]!.startsWith("file:///") && localImageSaves(m[2]!))).map((m) => ({ alt: m[1]!, path: m[2]! }));
