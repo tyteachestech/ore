@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 import "./clock.ts";
 import { parseArgs, type ParseArgsConfig } from "node:util";
-import { cancelRun, openLibrary, snapshot } from "@ore/core";
+import { cancelRun, openLibrary, refreshAgents, snapshot } from "@ore/core";
 import { commands } from "./commands.ts";
 import { errorLine } from "./util.ts";
 
@@ -41,7 +41,9 @@ async function main(argv: string[]): Promise<number> {
   const out = await cmd.run(positionals, values as Record<string, unknown>);
   // Library history (D5): best effort, never fails the command.
   try {
-    snapshot(openLibrary());
+    const lib = openLibrary();
+    refreshAgents(lib); // an old library gets today's rules for agents (F814), before the snapshot records them
+    snapshot(lib);
   } catch {
     /* no library yet, or git missing */
   }
