@@ -351,15 +351,24 @@ describe("code in a note is typed as written (the Mac's autocorrect stays out)",
   // Found in the real Mac window: `const x = "quoted" -- 1` typed in a code block came out as
   // `Const x = “quoted” — 1`, and inline code lost its `--` the same way. WebKit substitutes in any
   // editable text that does not say no, so the code's own elements say it.
-  test("a code block and inline code turn off spelling, autocorrect and capitals", async () => {
+  test("a code block turns off spelling, autocorrect and capitals; inline code refuses the Mac's replacements", async () => {
     const root = document.createElement("div");
     document.body.append(root);
     const editor = await ed.createEditor(root as unknown as HTMLElement, "Run `ls -- x` then:\n\n```\nconst x = \"q\";\n```\n", () => {});
     const off = (el: Element | null) => [el?.getAttribute("spellcheck"), el?.getAttribute("autocorrect"), el?.getAttribute("autocapitalize")];
     expect(off(root.querySelector("pre"))).toEqual(["false", "off", "off"]);
-    expect(off(root.querySelector("p code"))).toEqual(["false", "off", "off"]);
-    // Prose around it keeps the Mac's spelling and autocorrect (Tyler, 2026-11-04).
+    // Prose keeps the Mac's spelling and autocorrect (Tyler, 2026-11-04), also in a paragraph with inline code:
+    // the attributes on a `<code>` there turned it off for the whole paragraph in WebKit.
     expect(root.querySelector("p")?.getAttribute("spellcheck")).toBeNull();
+    expect(root.querySelector("p code")?.getAttribute("spellcheck")).toBeNull();
+    const replace = (inside: Node) => {
+      const e = new (window as unknown as { Event: typeof Event }).Event("beforeinput", { bubbles: true, cancelable: true });
+      Object.assign(e, { inputType: "insertReplacementText", getTargetRanges: () => [{ startContainer: inside }] });
+      root.querySelector(".ProseMirror")!.dispatchEvent(e);
+      return e.defaultPrevented;
+    };
+    expect(replace(root.querySelector("p code")!.firstChild!)).toBe(true);
+    expect(replace(root.querySelector("p")!.firstChild!)).toBe(false);
     await editor.destroy();
   });
 });

@@ -3,11 +3,12 @@ import type { MilkdownPlugin } from "@milkdown/kit/ctx";
 import { history } from "@milkdown/kit/plugin/history";
 import { clipboard } from "@milkdown/kit/plugin/clipboard";
 import { listener, listenerCtx } from "@milkdown/kit/plugin/listener";
-import { bulletListSchema, codeBlockAttr, commonmark, inlineCodeAttr, linkAttr, linkSchema, remarkPreserveEmptyLinePlugin } from "@milkdown/kit/preset/commonmark";
+import { bulletListSchema, codeBlockAttr, commonmark, linkAttr, linkSchema, remarkPreserveEmptyLinePlugin } from "@milkdown/kit/preset/commonmark";
 import { gfm } from "@milkdown/kit/preset/gfm";
 import { InputRule } from "@milkdown/kit/prose/inputrules";
 import { findWrapping } from "@milkdown/kit/prose/transform";
-import { $inputRule } from "@milkdown/kit/utils";
+import { Plugin } from "@milkdown/kit/prose/state";
+import { $inputRule, $prose } from "@milkdown/kit/utils";
 import { calloutSchema, remarkBlocks, toggleSchema, toggleSummarySchema } from "./blocks";
 import { highlightSchema, remarkColors, stringifyColor, textColorSchema, underlineSchema } from "./colors";
 import { alonePlugin } from "./alone";
@@ -20,6 +21,25 @@ import { emptyHints, foldPlugin, notionKeys, notionRules, pasteLink, pastePlain,
 
 const AS_TYPED = { spellcheck: "false", autocorrect: "off", autocapitalize: "off" };
 
+/** Inline code is typed as written too. The attributes that do it for a code block can't: on a `<code>` in a
+ *  paragraph, WebKit stops correcting the whole paragraph (seen in the real window). So the Mac's own
+ *  replacement (autocorrect, a curly quote, a long dash) is refused when it lands in inline code. */
+const codeAsTyped = $prose(() => new Plugin({
+  props: {
+    handleDOMEvents: {
+      beforeinput(_view, e) {
+        const input = e as InputEvent;
+        if (input.inputType !== "insertReplacementText") return false;
+        const at = input.getTargetRanges?.()[0]?.startContainer;
+        const el = at && (at.nodeType === 1 ? (at as Element) : at.parentElement);
+        if (!el?.closest("code")) return false;
+        e.preventDefault();
+        return true;
+      },
+    },
+  },
+}));
+
 /** A Milkdown editor over one note. `onChange` gets the editor's own Markdown after each edit. */
 export async function createEditor(root: HTMLElement, markdown: string, onChange: (md: string) => void, plugins: MilkdownPlugin[] = []): Promise<Editor> {
   return Editor.make()
@@ -31,10 +51,9 @@ export async function createEditor(root: HTMLElement, markdown: string, onChange
       // Milkdown empties an `ore:` href in the DOM (an unknown scheme), and copy and Markdown paste both
       // go through that DOM, so the link keeps its destination in `data-ore-href` and is read back from it.
       ctx.set(linkAttr.key, (mark) => (isOre(mark.attrs.href) ? { class: "ore-link", "data-ore-href": mark.attrs.href } : {}));
-      // Code is typed as written: without these the Mac's autocorrect turns `"x" -- y` into `“x” — y` and
-      // capitalises the first word, in a code block and in inline code (found in the real window).
+      // Code is typed as written: without this the Mac's autocorrect turns `"x" -- y` into `“x” — y` and
+      // capitalises the first word (found in the real window). Inline code is `codeAsTyped`'s.
       ctx.set(codeBlockAttr.key, () => ({ pre: AS_TYPED, code: {} }));
-      ctx.set(inlineCodeAttr.key, () => AS_TYPED);
       ctx.update(linkSchema.key, (prev) => (c) => {
         const spec = prev(c);
         const ore = { tag: "a[data-ore-href]", getAttrs: (dom: HTMLElement) => { const href = dom.getAttribute("data-ore-href"); return isOre(href) ? { href, title: dom.getAttribute("title") } : false; } };
@@ -46,6 +65,7 @@ export async function createEditor(root: HTMLElement, markdown: string, onChange
     .use(remarkColors)
     .use(remarkNoteMath)
     // Before the keymaps, so selected blocks get their keys first.
+    .use(codeAsTyped)
     .use(blockSelPlugin)
     .use(dragSelPlugin)
     .use(tickedPlugin)
