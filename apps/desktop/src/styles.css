@@ -3436,13 +3436,13 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 .phone .phone-skill :is(.skill-name button, .skill-goal) { min-height: 44px; }
 .phone .phone-skill :is(.skill-name.skill-name button, .skill-goal.skill-goal)::after { inset: 0 -4px; }
 /* What a tap swaps in is as tall as what it swapped out (F-new-phone-skill-fields): the name being renamed, and
-   a list's search field in its head (drawn 36 pt, as iOS draws one, its field taking touches over 44). The tab he is
-   on reaches no further sideways than it is drawn, so the other tab, folded to its icon, keeps its own 44 pt. */
+   a list's search field in its head (drawn 36 pt, as iOS draws one, its field taking touches over 44). The tabs
+   stand 8 pt apart, the reach of their two touch areas, so one folded to its icon keeps its own 44 pt, mid-fold too. */
 /* ...and in the name's own size: the phone's 16 px floor for fields (no zoom) had shrunk the 28 px name to 16 as he renamed it. */
 .phone .phone-skill .skill-name input { min-height: 44px; font-size: inherit !important; }
 .phone .phone-skill .head-search { height: 36px; margin-block: -5px; }
 .phone .phone-skill .head-search input { height: 44px; margin-block: -4px; }
-.phone .phone-skill .head-tab.on .head-tab-btn.head-tab-btn::after { inset: -10px 0; }
+.phone .phone-skill .head-tabs { gap: 8px; }
 .phone .phone-skill .skill-goal-row { margin-top: 0; }
 .phone .phone-skill .skill-goal-row .pill-btn { position: relative; }
 .phone .phone-skill .skill-goal-row .pill-btn::after { content: ""; position: absolute; inset: -10px 0; }
