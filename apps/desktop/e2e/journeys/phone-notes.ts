@@ -870,7 +870,22 @@ journey("phone: over selected words the format bar's Turn into, link field and c
     await Bun.sleep(500);
     await tap(page, sheet.getByRole("button", { name: "To-do list", exact: true }));
     await until("the line is a to-do", async () => (await note.locator('li[data-item-type="task"]').filter({ hasText: "Effortful" }).count()) === 1);
+    // At the largest text (F-new-phone-link-rows): the link field stays inside the screen, and a row of the link
+    // list is as tall as its words.
+    await page.evaluate(() => document.documentElement.style.setProperty("--type", String(28 / 17)));
+    await pick();
+    await tap(page, bar.getByRole("button", { name: "Link", exact: true }));
+    await field.waitFor();
+    await until("the link field is inside the screen at the largest text", () => overBar(".sel-pop"));
+    await page.keyboard.press("Escape");
+    await pick();
+    await tap(page, bar.getByRole("button", { name: "Link to a source or skill note" }));
+    await page.locator(".sel-pop [cmdk-item]").first().waitFor();
+    await Bun.sleep(400); // its opening scale is done
+    const cut = await page.locator(".sel-pop [cmdk-item]").evaluateAll((rows) => rows.filter((r) => { const [b, l] = [r.getBoundingClientRect(), r.querySelector(".label")!.getBoundingClientRect()]; return b.height < 44 || l.top < b.top - 0.5 || l.bottom > b.bottom + 0.5; }).map((r) => { const [b, l] = [r.getBoundingClientRect(), r.querySelector(".label")!.getBoundingClientRect()]; return `${r.textContent} (row ${b.top.toFixed(1)} to ${b.bottom.toFixed(1)}, words ${l.top.toFixed(1)} to ${l.bottom.toFixed(1)})`; }));
+    if (cut.length) throw new Error(`at the largest text these link rows are shorter than their words: ${cut.join(", ")}`);
+    await page.keyboard.press("Escape");
   } finally {
-    await page.evaluate(() => document.documentElement.style.removeProperty("--keyboard"));
+    await page.evaluate(() => (document.documentElement.style.removeProperty("--keyboard"), document.documentElement.style.removeProperty("--type")));
   }
 }, "phone");
