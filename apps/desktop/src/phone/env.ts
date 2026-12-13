@@ -14,6 +14,6 @@ if (import.meta.env.VITE_PHONE === "1") {
   // the screens scroll inside themselves, so the page stays put.
   window.addEventListener("scroll", () => window.scrollY && window.scrollTo(0, 0));
   // The browser preview has no iOS text setting. On Mac, -apple-system-body would scale
-  // every screen to 13/17 of its size (F-new-preview-type). The app follows iOS Settings (F70).
+  // every screen to 13/17 of its size (F1321). The app follows iOS Settings (F70).
   if (!import.meta.env.VITE_PHONE_PREVIEW) followTextSize();
 }

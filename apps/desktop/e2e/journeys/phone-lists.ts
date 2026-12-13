@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { addHighlight, createItem, openLibrary, setNotes } from "../../../../packages/core/src/index";
 import { AGENTS, fits44, itemFile, journey, keyboardUp, macChanges, pasteInto, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, press, swipe, tap, TESTING, until, tapFact } from "../harness";
 
-journey("phone: Today still shows progress when the lists load before the goal (F-new-today-wait)", async (page) => {
+journey("phone: Today still shows progress when the lists load before the goal (F1324)", async (page) => {
   await page.addInitScript("window.__ORE_SLOW = { today: 1800 }");
   await page.reload();
   await page.locator(".home").waitFor();
@@ -17,7 +17,7 @@ journey("phone: Today still shows progress when the lists load before the goal (
   if (await status.isVisible()) throw new Error("Today still says it is opening after the goal arrived");
 }, "phone");
 
-journey("phone: Today's seven days fit without sideways scrolling at 320 pt (F-new-week-width, D-new-home-start)", async (page) => {
+journey("phone: Today's seven days fit without sideways scrolling at 320 pt (F1319, D417)", async (page) => {
   await page.locator(".home-goal .home-go").waitFor();
   const layout = await page.locator(".home-goal").evaluate((goal) => {
     const rect = (s: string) => goal.querySelector(s)!.getBoundingClientRect();
@@ -43,7 +43,7 @@ journey("phone: Today's seven days fit without sideways scrolling at 320 pt (F-n
   }
 }, "phone");
 
-// F-new-preview-type: measure the default before changing Dynamic Type.
+// F1321: measure the default before changing Dynamic Type.
 journey("phone: Today's list titles are 17 pt and the bar's buttons are 44 pt rounds (iPhone sizing A)", async (page) => {
   await page.locator(".home-read").first().waitFor();
   const size = await page.locator(".home-read .title").first().evaluate((e) => getComputedStyle(e).fontSize);
@@ -167,7 +167,7 @@ journey("phone: a Sources row is a small picture, the title, a line of how long 
   if (!(await page.locator(".phone-sources .phone-row-skills .skill-icon").count())) throw new Error("no row shows a skill's icon");
 }, "phone");
 
-journey("phone: under a Today title one line says how long is left and where the source is from, as the Mac's rows do (D341, F-new-today-new, F-new-today-duration)", async (page) => {
+journey("phone: under a Today title one line says how long is left and where the source is from, as the Mac's rows do (D341, F1325, F1326)", async (page) => {
   await page.locator(".home-read .title").first().waitFor();
   // A larger phone still has room for the site at 28 pt. On a narrower one New and the time come first.
   for (const [width, t] of [[390, 1], [390, 28 / 17], [430, 28 / 17]] as const) {

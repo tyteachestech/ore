@@ -3,7 +3,7 @@ import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { type Page } from "playwright";
 import { AGENTS, inLibrary, journey, LIB, openSource, ore, oreCalls, reveal, startReview, TESTING, until } from "../harness";
 
-journey("Home: a slow first read shows progress until today is ready (F-new-home-wait)", async (page) => {
+journey("Home: a slow first read shows progress until today is ready (F1320)", async (page) => {
   await page.addInitScript('window.__ORE_HOLD = { today: Array(8).fill("manual") }');
   const home = page.locator(".home");
   const status = home.getByRole("status");
@@ -75,7 +75,7 @@ journey("Home: missing due skills leave focus on the review plan", async (page) 
   }
 }, "webkit");
 
-journey("Home: today's minutes are the big number, and the goal ring stands unframed beside Start review (D-new-home-start)", async (page) => {
+journey("Home: today's minutes are the big number, and the goal ring stands unframed beside Start review (D417)", async (page) => {
   await page.locator(".home-goal .home-go").waitFor();
   const look = await page.evaluate(() => {
     const css = (sel: string) => getComputedStyle(document.querySelector(sel)!);
@@ -93,7 +93,7 @@ journey("Home: today's minutes are the big number, and the goal ring stands unfr
   if (!look.centered || !look.beside) throw new Error(`Home's goal and button: ${JSON.stringify(look)}`);
 });
 
-journey("Home: 9 minutes 33 seconds shows 9 of 10 min (F877) in one accessible heading and a long plan fits (F-new-goal-label, F-new-home-plan)", async (page) => {
+journey("Home: 9 minutes 33 seconds shows 9 of 10 min (F877) in one accessible heading and a long plan fits (F1322, F1323)", async (page) => {
   await page.route(/\/ore$/, async (route) => {
     if (route.request().postDataJSON().args[0] !== "today") return route.fallback();
     const response = await route.fetch();
