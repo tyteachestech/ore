@@ -639,9 +639,25 @@ const Body = memo(function Body({ markdown, video, dir, cells, pages, book, onRe
     if (ref.current) onDrawn?.(ref.current);
   }, [drawn]);
   // His place, as soon as its slice is drawn: he reads there while the rest of a long book is drawn behind it.
+  // Held there until he moves: a picture above it that loads before the page's own hold is set up (the reader's,
+  // once the text is ready) pushed the passage down a screen or more, and WebKit, the app's engine, has no scroll
+  // anchoring to keep it (F-new-place-picture).
   useLayoutEffect(() => {
     const scroll = ref.current?.closest<HTMLElement>(".reader-scroll");
-    if (place && slabOfPlace(place) !== null && scroll && ref.current && toPlace(scroll, ref.current, place)) onPlaced?.();
+    const doc = ref.current;
+    if (!place || slabOfPlace(place) === null || !scroll || !doc || !toPlace(scroll, doc, place)) return;
+    onPlaced?.();
+    let at = scroll.scrollTop;
+    const ro = new ResizeObserver(() => {
+      if (Math.abs(scroll.scrollTop - at) > 1) return stop();
+      toPlace(scroll, doc, place);
+      at = scroll.scrollTop;
+    });
+    const moved = () => void (Math.abs(scroll.scrollTop - at) > 1 && stop());
+    const stop = () => (ro.disconnect(), scroll.removeEventListener("scroll", moved));
+    ro.observe(doc);
+    scroll.addEventListener("scroll", moved, { passive: true });
+    return stop;
   }, []);
   useEffect(() => {
     // Counted slice by slice: a text that changed under it (a transcript arriving) has other slices than the set was made for.
@@ -1629,6 +1645,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     // A long text is drawn in slices, and can be ready a second after it opened: a click into the note meanwhile keeps
     // the keys there, or what he types next lands in the source (CI, F396).
     if (clicked.current && document.activeElement && document.activeElement !== document.body) return;
+    // Nor when the keys went to the tutor beside it, as they do by keyboard from a passage it cited (F-new-pill-esc).
+    if (document.activeElement?.closest(".tutor")) return;
     // A box open over the source (⌘N pressed again while what he just added opens) keeps the keys; the
     // source takes them when the box goes and leaves them nowhere.
     const text = scrollRef.current;
@@ -2602,11 +2620,20 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   }
 
     /** The popup's marks are switches on one highlight (D118): Key point or Question, again for neither. */
+  /** Into the note with the caret after its words, as Notes and Linear land in a note: focus alone put it at the start,
+   *  so a key typed on a highlight with a note went in front of its words (F-new-note-caret). */
+  function focusNote() {
+    const note = noteRef.current;
+    if (!note || document.activeElement === note) return;
+    note.focus();
+    note.setSelectionRange(note.value.length, note.value.length);
+  }
+
   async function setIntent(want: Intent) {
     if (!popup) return;
     const now = annOf(popup.id)?.intent;
     const intent = want !== "keep" && want === now ? "keep" : want;
-    if (intent === "card" || intent === "apply") noteRef.current?.focus();
+    if (intent === "card" || intent === "apply") focusNote();
     await setIntentOf(popup.id, intent);
   }
 
@@ -2919,7 +2946,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing || e.key.length !== 1 || e.key === " ") return;
       if (!note.value && INTENTS.some((i) => is(e, i))) return;
       e.stopImmediatePropagation();
-      note.focus();
+      focusNote();
       if (numbered(e, note)) e.preventDefault();
     };
     window.addEventListener("keydown", onKey, true);

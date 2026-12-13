@@ -15,7 +15,7 @@ journey("try it: 4 marks a technique, the Forge makes it the one he is trying, e
   await page.keyboard.type("Quiz myself before each edit session");
   await page.keyboard.press("Enter");
   await page.locator(".collected-chip.apply").waitFor();
-  await until("the plan is saved", async () => JSON.stringify(await ore("tries")).includes("Quiz myself before each edit session"));
+  await until("the plan is saved", async () => JSON.stringify(await ore("tries")).includes("Quiz myself before each edit session")).catch(async (e) => { throw new Error(`${(e as Error).message}: ${JSON.stringify(await ore("tries"))}`); });
   const PLAN = "Quiz myself before each edit session";
   /** Its page, from the skill page through the Forge. */
   const openTry = async () => {
@@ -285,10 +285,29 @@ journey("try it: a plan written while its highlight is still being made shows on
   await until("the try shows with its plan once both save", async () => (await tryRows(page, "Check stability before each exam").count()) === 1);
 });
 
+journey("a key typed on a highlight that has a note goes in after its words, not in front of them (F-new-note-caret)", async (page) => {
+  const PLAN = "Outline Thursday's video on the spine before writing"; // the seeded try's plan
+  const { id, item } = ((await ore("tries")) as { id: string; item: string; note?: string }[]).find((t) => t.note === PLAN)!;
+  await searchPick(page, "Story Spine", "The Story Spine");
+  await page.locator(".doc-head").filter({ hasText: "The Story Spine" }).waitFor();
+  try {
+    await select(page, "The spine forces cause and effect");
+    const note = page.getByRole("dialog", { name: "Highlight" }).getByLabel("Note");
+    await until("the popup shows the try's plan", async () => (await note.inputValue()) === PLAN);
+    // A digit is text once the note has words (D133), so a 4 meant as Try it reads as text too: at the end, where he sees it.
+    await page.keyboard.type("z4");
+    if ((await note.inputValue()) !== `${PLAN}z4`) throw new Error(`what he typed went in at the start: “${await note.inputValue()}”`);
+    await page.keyboard.press("Escape");
+    await until("the note is saved", async () => JSON.stringify(await ore("show", item)).includes(`${PLAN}z4`));
+  } finally {
+    await ore("annotate", id, `--note=${PLAN}`);
+  }
+});
+
 journey("try it: a plan typed and left unsent (he clicks away) shows on the skill page he went to, once it saves", async (page) => {
   await searchPick(page, "Story Spine", "The Story Spine"); // in Done, so ⌘K finds it
   await page.locator(".doc-head").filter({ hasText: "The Story Spine" }).waitFor();
-  await select(page, "The spine forces cause and effect");
+  await select(page, "which is what separates a story from a list of events"); // a passage no other journey or seed highlights
   await page.getByRole("dialog", { name: "Highlight" }).waitFor();
   await page.keyboard.press("4");
   await until("the plan field has the caret", async () => page.evaluate(() => document.activeElement?.getAttribute("aria-label") === "Note"));
