@@ -159,7 +159,7 @@ export interface QueueOptions {
   skills?: string[];
   /** Only one source's cards ("Review this source"), its unseen drafts included; with `skills`, both must hold. */
   item?: string;
-  /** With an item, queue only its future reviews, soonest due first. */
+  /** With an item or skills, queue only their future reviews, soonest due first (Practise anyway, F910, F1140). */
   early?: boolean;
   /** Apply the new-card limits (D60, D65, D144): at most `new_per_day`, and none drafted today. On by default. */
   newLimit?: boolean;
@@ -178,7 +178,7 @@ const RECENT_MS = 7 * 864e5;
 // drafts (his own work first, D176, then the freshest source, D60) taking every fifth place, and today's pending relearn passes near the front (placeRetries). A draft waits until the day
 // after it was written, so its first review is spaced from the reading (D65). Up to `new_per_day` a day.
 export function dueQueue(lib: Library, now = new Date(), opts: QueueOptions = {}, open?: LibraryIndex): QueueEntry[] {
-  if (opts.early && !opts.item) return [];
+  if (opts.early && !opts.item && !opts.skills?.length) return [];
   return withIndex(lib, open, (index) => {
     const skills = loadSkills(lib).skills;
     const w = loadParams(lib);
