@@ -1676,3 +1676,30 @@ journey("phone: a skill's icon picker fits the screen, and its icons, colours, f
   await tap(page, page.getByRole("button", { name: "flask", exact: true }));
   await picker.waitFor({ state: "detached" });
 }, "phone");
+
+journey("phone: on a skill's page the name being renamed keeps its size and place, and it, a list's search field and the folded tab are 44 pt taps (F-new-phone-skill-fields)", async (page) => {
+  // Each is what a tap swaps in, so no journey that only looked at the page at rest saw them (found by tapping every control).
+  await tap(page, page.getByRole("button", { name: "Open menu" }));
+  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Learning" }));
+  const name = page.locator(".phone-full .skill-name button");
+  await name.waitFor();
+  await Bun.sleep(400);
+  const size = (of: Locator) => of.evaluate((el) => getComputedStyle(el).fontSize);
+  const goalAt = () => page.locator(".phone-full .skill-goal").evaluate((el) => Math.round(el.getBoundingClientRect().top));
+  const [was, at] = [await size(name), await goalAt()];
+  await tap(page, name);
+  const field = page.locator(".phone-full .skill-name input");
+  await field.waitFor();
+  if ((await size(field)) !== was) throw new Error(`the skill's name is ${was}; renamed, it is typed at ${await size(field)}`);
+  if ((await goalAt()) !== at) throw new Error(`renaming moved the line under the name from ${at} to ${await goalAt()}`);
+  await fits44(page, ".phone-full .skill-name input", "the skill's name being renamed");
+  await page.keyboard.press("Escape");
+  await name.waitFor();
+  await tap(page, page.getByRole("button", { name: "Search sources" }));
+  await page.locator(".phone-full .head-search input").waitFor();
+  await fits44(page, ".phone-full .head-search input", "To read's search field");
+  await page.keyboard.press("Escape");
+  await tap(page, page.locator(".phone-full .head-tab-btn").filter({ hasText: "Done" }));
+  await Bun.sleep(400);
+  await fits44(page, ".phone-full .head-tabs-list .head-tab:not(.on) .head-tab-btn", "the To read tab, folded to its icon");
+}, "phone");
