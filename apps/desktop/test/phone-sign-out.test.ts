@@ -40,7 +40,7 @@ test("signing out on the iPhone takes it off the silent push first; signing in a
   expect(JSON.parse(r.now)).toEqual({ token: "ab", device: "dev2" });
 });
 
-test("a sign-out still waiting on the network can't undo the sign-in after it (F-new-sign-out-undoes-sign-in)", async () => {
+test("a sign-out still waiting on the network can't undo the sign-in after it (F1341)", async () => {
   const script = `
     import { mock } from "bun:test";
     const store = new Map([["ore.sync-push", JSON.stringify({ token: "ab", device: "dev1" })]]);
