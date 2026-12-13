@@ -189,6 +189,37 @@ function plainNotes(document: Document) {
   home.appendChild(box);
 }
 
+/** Distill's first template marks a note `<dt-fn><sup><span id="fn-1">1</span></sup></dt-fn>` and lists the notes in
+ *  `<dt-fn-list>` at the end, with no link from one to the other (the page's script shows a note on hover): the
+ *  marks came in as bare raised numbers and the notes as a numbered list under "Footnotes" (F1245). Mark N is
+ *  note N, so each is linked the way the extractor reads footnotes. */
+function distillNotes(document: Document) {
+  const list = document.querySelector("dt-fn-list > ol");
+  const notes = list ? Array.from(list.children).filter((li) => li.tagName === "LI") : [];
+  const marks = Array.from(document.querySelectorAll("dt-fn")).filter((m) => !m.closest("dt-fn-list"));
+  if (!notes.length || marks.length !== notes.length || marks.some((m, i) => m.textContent?.trim() !== String(i + 1))) return;
+  marks.forEach((m, i) => {
+    const sup = document.createElement("sup");
+    sup.id = `fnref-dt-fn-${i + 1}`;
+    const link = document.createElement("a");
+    link.setAttribute("href", `#dt-fn-${i + 1}`);
+    link.textContent = String(i + 1);
+    sup.appendChild(link);
+    m.replaceWith(sup);
+    // A mark sits on its word, as "slopes.[^1]".
+    const prev = sup.previousSibling;
+    if (prev?.nodeType === 3) prev.textContent = prev.textContent!.replace(/\s+$/, "");
+    notes[i]!.id = `dt-fn-${i + 1}`;
+  });
+  const box = document.createElement("div");
+  box.className = "footnotes";
+  const home = list!.parentElement!;
+  const title = home.previousElementSibling;
+  if (title && /^H[2-6]$/.test(title.tagName) && /^footnotes$/i.test(title.textContent?.trim() ?? "")) title.remove();
+  home.replaceWith(box);
+  box.appendChild(list!);
+}
+
 function footnoteLists(document: Document) {
   const inPage = new Map<string, Element[]>();
   for (const a of Array.from(document.querySelectorAll('a[href^="#"]'))) {
@@ -815,6 +846,7 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     embeddedTweets(document as unknown as Document);
     flatTables(document as unknown as Document);
     plainNotes(document as unknown as Document);
+    distillNotes(document as unknown as Document);
     footnoteLists(document as unknown as Document);
     crossRefs(document as unknown as Document);
     inlineCustom(document as unknown as Document);

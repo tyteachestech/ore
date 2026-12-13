@@ -543,7 +543,11 @@ describe("import coverage: web pages", () => {
     // 2026-11-27): <dt-cite>, <dt-fn>, <d-cite> and <d-footnote> inside a paragraph split it in three.
     const b = (await htmlToDoc(web("distill-inline.html"), "https://distill.pub/2017/rolling/")).markdown;
     expect(b).toContain("the usual picture of a step \\[1, 2\\]: a walker going down");
-    expect(b).toContain("on many slopes. <sup>1</sup> That is no small gain");
+    // F1245: the first template's mark and its note in `<dt-fn-list>` are a footnote, not a bare raised number
+    // and a numbered list under "Footnotes".
+    expect(b).toContain("on many slopes.[^1] That is no small gain");
+    expect(b).toContain("[^1]: Twice as fast is the best case, on a slope shaped like a long narrow valley.");
+    expect(b).not.toMatch(/^#+ Footnotes$/m);
     expect(b).toContain("the same thing as \\[3\\] and a note kept beside its mark, still inside one sentence");
     expect(b).toContain("Written for Ore in the markup");
     expect(b).toContain("both of them stop.");

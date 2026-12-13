@@ -19,7 +19,7 @@ import { loadSkills, setItemSkills, unarchiveFiled } from "../skills.ts";
 import { localImageSaves, saveImages, withImages } from "./assets.ts";
 import { recordEnd } from "../cut.ts";
 import { chapterLines } from "../ai/recall.ts";
-import { BOT, cleanAuthor, cleanDate, FROM_TAB, refusal, wordCount } from "./check.ts";
+import { BOT, cleanAuthor, cleanDate, FROM_TAB, refusal, unreachable, wordCount } from "./check.ts";
 import { academyVideo, isCourseUrl, lessonDraft, planCourse, type CourseLesson } from "./course.ts";
 import { dropTitle, hasText, pageDraft } from "./page.ts";
 import type { Tab } from "./tab.ts";
@@ -494,9 +494,7 @@ export async function readCapped(res: Response, onProgress?: (got: number, of: n
 }
 
 async function get(url: string, host: string): Promise<Response> {
-  const res = await fetch(url, { headers: { "user-agent": UA }, redirect: "follow" }).catch(() => {
-    throw new Error(`Couldn’t reach ${host}. Check your connection and try again.`);
-  });
+  const res = await fetch(url, { headers: { "user-agent": UA }, redirect: "follow" }).catch(unreachable(host));
   if (!res.ok) {
     // A refusal page says why: archive.today answers every app with a CAPTCHA under HTTP 429, which
     // waiting won't fix; a real 429 is a rate limit that will.
