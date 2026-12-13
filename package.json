@@ -45,7 +45,7 @@
     "typescript": "^7.0.2"
   },
   "patchedDependencies": {
-    "defuddle@0.19.4": "patches/defuddle@0.19.4.patch"
+    "defuddle@0.19.13": "patches/defuddle@0.19.13.patch"
   },
   "overrides": {
     "katex": "0.18.2"
