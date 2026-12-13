@@ -84,16 +84,22 @@ export const homeProbe = stepBody(`${visibility}
 // with the requested content, including synchronous work in the handler, excluding WebDriver latency.
 export const walk = stepBody(`${visibility}
 const time = async (button, what, ready) => {
-  const at = performance.now();
-  button.click();
+  // When another window covers the app WebKit may stop delivering frames, including the one checking the deadline.
+  const interrupted = new Error("Keep Ore Nightly visible throughout the speed check.");
+  if (document.hidden) throw interrupted;
+  let onHide;
   return new Promise((resolve, reject) => {
+    onHide = () => reject(interrupted);
+    document.addEventListener("visibilitychange", onHide, { once: true });
+    const at = performance.now();
+    button.click();
     const frame = () => {
       if (performance.now() - at > 15000) return reject(new Error("never saw " + what));
       if (!ready()) return requestAnimationFrame(frame);
       setTimeout(() => resolve(performance.now() - at), 0);
     };
     requestAnimationFrame(frame);
-  });
+  }).finally(() => document.removeEventListener("visibilitychange", onHide));
 };
 await click(".sidebar .side-main", /^All sources/);
 const tab = await until("To read", () => seen('.head-tabs [role=tab]', /^To read/));
@@ -120,7 +126,7 @@ return { article, feedback, start, next };
 `);
 
 async function native(lib: Library): Promise<Round> {
-  return withNightlyMac(lib.root, async ({ started, read }) => {
+  return withNightlyMac(lib.root, async ({ started, read, useStepTimeout }) => {
     // The first document can reload. Keep the first observation of usable Home in the surviving
     // document. The one-second stability check is outside the recorded time.
     let origin = "", launch = 0;
@@ -132,6 +138,7 @@ async function native(lib: Library): Promise<Round> {
       await Bun.sleep(16);
     }
     if (!origin || performance.now() - started - launch < 1000) throw new Error("Home never became ready");
+    await useStepTimeout();
     await read(`window.__ux = null; (async () => { ${walk} })().then(
       result => window.__ux = { result }, e => window.__ux = { error: String(e) }
     );`);

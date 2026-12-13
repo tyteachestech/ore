@@ -767,6 +767,9 @@ fn main() {
     if env::args().any(|a| a == "--remind") {
         return remind();
     }
+    // Read the login shell's PATH while WebKit starts. The first command shares the OnceLock and
+    // still does the lookup itself if this thread could not start.
+    let _ = thread::Builder::new().spawn(login_path);
     #[cfg(target_os = "macos")]
     spelling_on();
     #[cfg(not(feature = "webdriver"))]

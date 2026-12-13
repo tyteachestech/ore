@@ -1,6 +1,29 @@
 import { expect, test } from "bun:test";
 import { PNG } from "pngjs";
-import { centre, compare } from "../scripts/nightly";
+import { centre, compare, startMacSession } from "../scripts/nightly";
+
+test("nightly: the Mac driver requests Home even when Quick quiz comes first (F-new-nightly-window)", async () => {
+  // The plugin takes the first window in its unordered list when no label is requested.
+  let request: unknown;
+  await startMacSession(async (method, path, body) => {
+    if (method === "POST" && path === "/session") request = body;
+    return { sessionId: "test" };
+  });
+  expect(request).toMatchObject({
+    capabilities: { alwaysMatch: { "wdio:tauriServiceOptions": { windowLabel: "main" } } },
+  });
+});
+
+test("a lost startup probe cannot consume the launch budget and later steps keep their full timeout (F-new-ux-probe)", async () => {
+  const timeouts: unknown[] = [];
+  const session = await startMacSession(async (_method, path, body) => {
+    if (path === "/session") return { sessionId: "test" };
+    if (path === "/session/test/timeouts") timeouts.push(body);
+  });
+  expect(timeouts).toEqual([{ script: 250 }]);
+  await session.useStepTimeout();
+  expect(timeouts).toEqual([{ script: 250 }, { script: 5000 }]);
+});
 
 const png = (w: number, h: number, paint: (x: number, y: number) => number) => {
   const p = new PNG({ width: w, height: h });
