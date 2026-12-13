@@ -724,10 +724,26 @@ journey("e2e harness: undoAll right after a rating is pressed still takes it bac
 });
 
 journey("Home: a day he reviewed but is under the goal has a half-filled dot, not an empty one (D362, F1287)", async (page) => {
-  // The seed has one review, well under the goal, on the day it was seeded: that is today, or yesterday when the
-  // file's run crossed midnight (F1287), so the dot is looked for on any day of the week.
-  await page.locator(".home-day.short").waitFor();
-  if (await page.locator(".home-day.met").count()) throw new Error("a day under the goal reads as met");
+  // On Sunday the seed has reviews today and six days ago, both in this week (F-new-sunday-dots).
+  // Exercise that case on any day, even over midnight (F1287). Core tests the dates in today.test.ts.
+  await page.route(/\/ore$/, async (route) => {
+    if (route.request().postDataJSON().args[0] !== "today") return route.fallback();
+    const response = await route.fetch();
+    const today = await response.json();
+    const week = today.week.map(({ date }: { date: string }, i: number) =>
+      i === 0 || i === 6 ? { date, status: "short", active_ms: 30_000 } : { date, status: "open", active_ms: 0 });
+    await route.fulfill({ response, json: { ...today, week } });
+  });
+  try {
+    await page.reload();
+    const days = page.locator(".home-day");
+    await days.last().waitFor();
+    const partial = await days.evaluateAll((dots) => dots.flatMap((dot, i) => dot.classList.contains("short") ? [i] : []));
+    if (partial.join() !== "0,6") throw new Error(`expected partial progress on Monday and Sunday, got indices ${partial}`);
+    if (await page.locator(".home-day.met").count()) throw new Error("a day under the goal reads as met");
+  } finally {
+    await page.unroute(/\/ore$/);
+  }
 });
 
 journey("Home: back after days away the mole offers two minutes; one tap starts a review with no questions asked (D365)", async (page) => {
