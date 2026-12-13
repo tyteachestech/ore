@@ -7,7 +7,7 @@ Baseline [build 937](https://github.com/tyteachestech/ore/commit/3a00680c). The 
 | [x] Imports | A slow web import leaves reading available | #758, phone reader journey |
 | [ ] Sync and recovery | Each note gets a chance to keep its newest conflict. Sign-in and unreadable history show the right status. | #767 covers F1303 and F1304. Verify a real offline conflict with two isolated devices. |
 | [x] Session ending | Everyday results stay quiet. Milestones take the spotlight. | #758, end-screen tests |
-| [x] Evidence of learning | Then and Now compares answers to the same question. | #758, today tests |
+| [x] Evidence of learning | Then and now shows the milestone. Compare answers reveals both attempts at the same question. | #758, #768, today and end-screen tests |
 | [x] Goal-aware questions | A skill’s goal reaches practice variants. | #758, remix tests |
 | [ ] Mac controls | Menu availability, focus, shortcuts, undo and text input work across windows. | #766 covers menu boundaries and composition. Walk the installed app with a keyboard. |
 | [ ] iPhone usability | Review, Reader and Forge work with large text, a keyboard and VoiceOver. | #766 covers multiline input. Test hardware and screen reader. |
@@ -16,7 +16,7 @@ Baseline [build 937](https://github.com/tyteachestech/ore/commit/3a00680c). The 
 | [ ] Visual polish | Compare Home, Sources, Reader, Review, Forge and Settings on both sizes. | Start with the timing of long-gap feedback. |
 | [x] Practice beyond recall | Rehearse moves from explanation to a new situation, an obstacle and a real attempt. | #761, rehearsal tests. An attempt remains self-reported. |
 | [ ] Gestures and haptics | Cancelling a gesture leaves controls usable. Feedback follows successful saves. | #766 covers cancellation. Check actual touch and haptic timing. |
-| [ ] Device verification | Record the exact build, Mac bundle verification, hardware results and any exceptions. | Build 937 installed on Mac and iPhone. Mac bundle signature check remains open. |
+| [ ] Device verification | Record the exact build, Mac bundle verification, hardware results and any exceptions. | Build 938 installed on Mac. #768 passed launch and return in iOS 27.0 and 27.2 simulators. Mac bundle signature and physical phone checks remain open. |
 
 ## Performance baseline
 
@@ -26,5 +26,6 @@ The [build 937 WebKit stress check](https://github.com/tyteachestech/ore/actions
 
 - Confirmed in the December 11–12 design review. Keep A for everyday sessions and B’s warm spotlight for rare milestones. Present substantially different interactions before committing to major changes.
 - Keep the [daily session principles](../design/daily-session.md). Reward recall and application. A missed day costs nothing. A rating must be honest and the next exercise must be ready without waiting.
-- Open choice. Try the same 43-day recall as a brief cue during review, a session-ending spotlight or a comparison of two answers. Use the comparison only with a matching question and two saved answers. Record the selection and its reason here.
+- December 12 feedback. Try a brief cue during review and a spotlight at the end for a rare recall. Leave answer comparisons out of automatic rewards. Only bring two attempts together when comparing them teaches something specific. Tyler chose to keep the existing Then and now milestone and hide both answers until he selects Compare answers.
+- Keep the reward independent of how someone answers. A response may be long. Explore speaking an answer into editable text, drawing a diagram or working through a question with Mole in a Socratic conversation. These are design directions.
 - Evaluate the chosen cue by whether a learner notices what improved, can continue without interruption and comes back voluntarily. Check later recall on the same skill separately from enjoyment.

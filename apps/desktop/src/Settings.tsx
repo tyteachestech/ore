@@ -773,7 +773,7 @@ export function CloudAccount() {
             </Row>
           </>
         ) : (
-          <Row title="Account" text="Sign in to keep this Mac and your iPhone in step with Ore Sync, free up to 1 GB.">
+          <Row title="Account" text="Sign in to sync your Mac and iPhone with Ore Sync. Free up to 1 GB.">
             <button className="apple-btn" disabled={!!busy} onClick={() => void run("in", "sign in", PHONE ? async () => ((await cloud.signIn()) ? void (await import("./phone/sync")).signedInHere() : undefined) : cloud.signIn)}>
               <AppleLogo />
               Sign in with Apple

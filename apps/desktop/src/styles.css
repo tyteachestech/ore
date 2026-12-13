@@ -2542,15 +2542,15 @@ button.home-plan:hover { color: var(--text); }
 .end-missed-a { color: var(--text-read); font-size: 15px; line-height: 1.5; }
 .phone .end-missed-q, .phone .end-missed-a { font-size: 16px; }
 .then-now { width: min(520px, 100%); margin: 18px auto 0; text-align: left; }
-.then-now-q { margin: 0 0 16px; color: var(--text); font-size: 16px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
-.then-now dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 16px 20px; margin: 0; font-size: 14px; line-height: 1.5; }
+.then-now-interval { margin: 0 0 8px; color: var(--muted); }
+.then-now-q { margin: 0; color: var(--text); font-size: 16px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.then-now dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 16px 20px; margin: 12px 0 0; font-size: 14px; line-height: 1.5; }
 .then-now dt { color: var(--muted); font-family: var(--label); font-size: 13px; font-weight: 500; }
 .then-now dt:last-of-type { color: var(--c-green); }
 .then-now dd { margin: 0; color: var(--text); overflow-wrap: anywhere; white-space: pre-wrap; user-select: text; }
 .then-now dd[data-then] { color: var(--muted); }
-.then-now:not([data-expanded]) :is(.then-now-q, dd) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
-.then-now:not([data-expanded]) .then-now-q { -webkit-line-clamp: 2; }
-.then-now .quiz-ghost { margin-top: 8px; min-height: 32px; }
+.then-now:not([data-expanded]) .then-now-q { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.then-now .quiz-ghost { margin: 4px 0 0 -10px; padding: 0 10px; color: var(--text); }
 .phone .then-now .quiz-ghost { min-height: 44px; }
 .phone .then-now dl { grid-template-columns: minmax(0, 1fr); gap: 4px; font-size: 16px; }
 .phone .then-now dt:last-of-type { margin-top: 12px; }
