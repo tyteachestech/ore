@@ -361,46 +361,43 @@ describe("code in a note is typed as written (the Mac's autocorrect stays out)",
     // the attributes on a `<code>` there turned it off for the whole paragraph in WebKit.
     expect(root.querySelector("p")?.getAttribute("spellcheck")).toBeNull();
     expect(root.querySelector("p code")?.getAttribute("spellcheck")).toBeNull();
-    const replace = (inside: Node) => {
-      const e = new (window as unknown as { Event: typeof Event }).Event("beforeinput", { bubbles: true, cancelable: true });
-      Object.assign(e, { inputType: "insertReplacementText", getTargetRanges: () => [{ startContainer: inside }] });
-      root.querySelector(".ProseMirror")!.dispatchEvent(e);
-      return e.defaultPrevented;
-    };
-    expect(replace(root.querySelector("p code")!.firstChild!)).toBe(true);
-    expect(replace(root.querySelector("p")!.firstChild!)).toBe(false);
-    // With no target range (as WebKit can send it), the caret says where: in the code, then in the prose.
     const view = editor.ctx.get(core.editorViewCtx);
     const { TextSelection } = await import("@milkdown/kit/prose/state");
-    const caret = (pos: number) => view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, pos)));
-    const bare = () => {
+    /** The Mac's replacement arriving for the text at `pos`: with its target range, or with none (then the caret says where). */
+    const refused = (pos: number, ranged: boolean) => {
+      view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, ranged ? 1 : pos)));
+      const at = view.domAtPos(pos);
       const e = new (window as unknown as { Event: typeof Event }).Event("beforeinput", { bubbles: true, cancelable: true });
-      Object.assign(e, { inputType: "insertReplacementText" });
+      Object.assign(e, { inputType: "insertReplacementText", getTargetRanges: () => (ranged ? [{ startContainer: at.node, startOffset: at.offset }] : []) });
       root.querySelector(".ProseMirror")!.dispatchEvent(e);
       return e.defaultPrevented;
     };
-    caret(8); // Run `ls -|- x`
-    expect(bare()).toBe(true);
-    caret(3);
-    expect(bare()).toBe(false);
+    for (const ranged of [true, false]) {
+      expect(refused(7, ranged)).toBe(true); // Run `ls| -- x`
+      expect(refused(3, ranged)).toBe(false); // Ru|n
+      expect(refused(15, ranged)).toBe(false); // …` th|en:
+    }
     await editor.destroy();
   });
 
-  // Between backticks the words are still prose while he types, so the Mac has already curled the quotes and
-  // joined the dashes when the closing backtick makes them code: they are set straight again then.
-  test("words typed between backticks become code as typed: straight quotes, two dashes, three dots", async () => {
+  // Between backticks the words are still prose while he types: the Mac would curl the quotes and join the
+  // dashes before the closing backtick makes them code.
+  test("words after a backtick still open on the line are left as typed", async () => {
     const root = document.createElement("div");
     document.body.append(root);
-    const editor = await ed.createEditor(root as unknown as HTMLElement, "", () => {});
+    const editor = await ed.createEditor(root as unknown as HTMLElement, "say \\`a b and `done` then c", () => {});
     const view = editor.ctx.get(core.editorViewCtx);
-    for (const ch of "run `say \u201chi\u201d \u2014 it\u2019s\u2026` now \u201cok\u201d") {
-      const at = view.state.selection.from;
-      const insert = () => view.state.tr.insertText(ch, at, at);
-      if (!view.someProp("handleTextInput", (f) => f(view, at, at, ch, insert))) view.dispatch(insert());
-    }
-    expect(root.querySelector("p code")?.textContent).toBe("say \"hi\" -- it's...");
-    // The prose after it keeps what the Mac made of it.
-    expect(ed.markdownOf(editor).trim()).toBe("run `say \"hi\" -- it's...` now \u201cok\u201d");
+    const { TextSelection } = await import("@milkdown/kit/prose/state");
+    const refused = (pos: number) => {
+      view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, pos)));
+      const e = new (window as unknown as { Event: typeof Event }).Event("beforeinput", { bubbles: true, cancelable: true });
+      Object.assign(e, { inputType: "insertReplacementText", getTargetRanges: () => [] });
+      root.querySelector(".ProseMirror")!.dispatchEvent(e);
+      return e.defaultPrevented;
+    };
+    expect(view.state.doc.textContent).toBe("say `a b and done then c");
+    expect(refused(8)).toBe(true); // say `a |b
+    expect(refused(3)).toBe(false); // sa|y
     await editor.destroy();
   });
 });

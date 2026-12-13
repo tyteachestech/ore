@@ -23,8 +23,9 @@ import { emptyHints, foldPlugin, notionKeys, notionRules, pasteLink, pastePlain,
 const AS_TYPED = { spellcheck: "false", autocorrect: "off", autocapitalize: "off" };
 
 /** Inline code is typed as written too. The attributes that do it for a code block can't: on a `<code>` in a
- *  paragraph, WebKit stops correcting the whole paragraph (seen in the real window). So the Mac's own
- *  replacement (autocorrect, a curly quote, a long dash) is refused when it lands in inline code. */
+ *  paragraph, WebKit stops correcting the prose beside it (seen in the real window). So the Mac's own
+ *  replacement (autocorrect, a curly quote, a long dash: each comes as `insertReplacementText`) is refused where it
+ *  lands in inline code, or after a backtick still open on the line: those words are code once it closes. */
 const codeAsTyped = $prose(() => new Plugin({
   props: {
     handleDOMEvents: {
@@ -32,17 +33,21 @@ const codeAsTyped = $prose(() => new Plugin({
         const input = e as InputEvent;
         if (input.inputType !== "insertReplacementText") return false;
         // WebKit can send it with no target range: then it is for the word at the caret.
-        const at = input.getTargetRanges?.()[0]?.startContainer;
-        const el = at && (at.nodeType === 1 ? (at as Element) : at.parentElement);
-        const { $from } = view.state.selection;
-        const inCode = el ? !!el.closest("code") : $from.marks().some((m) => m.type.spec.code) || !!$from.nodeBefore?.marks.some((m) => m.type.spec.code);
-        if (!inCode) return false;
+        const range = input.getTargetRanges?.()[0];
+        let pos = view.state.selection.from;
+        try { if (range) pos = view.posAtDOM(range.startContainer, range.startOffset); } catch { /* the caret then */ }
+        const $pos = view.state.doc.resolve(pos);
+        if ($pos.parent.type.spec.code) return false; // a code block says no by itself (AS_TYPED)
+        const code = (n: { marks: readonly { type: { spec: { code?: boolean } } }[] } | null | undefined) => !!n?.marks.some((m) => m.type.spec.code);
+        const open = ($pos.parent.textBetween(0, $pos.parentOffset).match(/`/g)?.length ?? 0) % 2 === 1;
+        if (!open && !code($pos.nodeAfter) && !(code($pos.nodeBefore) && $pos.textOffset > 0)) return false;
         e.preventDefault();
         return true;
       },
     },
   },
 }));
+
 
 const PLAIN: Record<string, string> = { "\u201c": '"', "\u201d": '"', "\u2018": "'", "\u2019": "'", "\u2014": "--", "\u2013": "-", "\u2026": "..." };
 
