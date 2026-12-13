@@ -886,37 +886,72 @@ async function pastedMarkdown(html: string): Promise<{ title: string; body: stri
 }
 
 /** A line of Markdown as the words it shows: without the marks that lay it out (a quote's >, a callout's [!note],
- *  a list's dash or number, a to-do's box, a heading's #, a table row's outer bars, a comment, a backslash before a mark) and with a picture as its description, a link
- *  as its text, bold, struck and code as their words. Only marks that close around words are taken, so
- *  "2 * 3 * 4" and next_review_at stay as he wrote them. */
+ *  a list's dash or number, a to-do's box, a heading's #, a table row's outer bars, a footnote's [^1]:, a comment)
+ *  and with a picture as its description, a link as its text, bold, italic, struck and code as their words. Only
+ *  marks that close around words are taken, so "2 * 3 * 4", "x ** y" and next_review_at stay as he wrote them, as
+ *  do "#1 in sales" (no heading without a space) and "2024. A year" (no list item that long). What he escaped
+ *  (\*) and what sits in a code span are his characters, never marks: they are set aside first and put back last. */
 function shownWords(line: string): string {
-  return line
+  const held: string[] = [];
+  const hold = (s: string) => `\uE000${held.push(s) - 1}\uE001`;
+  let s = line
     .replace(/\p{Cf}/gu, "")
+    .replace(/\\([\\`*_{}[\]()#+\-.!>|~])/g, (_, c: string) => hold(c))
+    .replace(/(`+)(?!`)(.+?)(?<!`)\1(?!`)/g, (_, _t, code: string) => hold(code.trim()))
     .replace(/<!--.*?-->/g, "")
     .replace(/^\s*(?:>\s*)*/, "")
     .replace(/^\[![a-z]+\][+-]?\s*/i, "")
-    .replace(/^(?:[-*+]|\d+[.)])\s+(?:\[[ xX]\]\s+)?/, "")
-    .replace(/^#+\s*/, "")
-    .replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1")
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
-    .replace(/(\*\*|~~|`|\*)(?=\S)(.+?)(?<=\S)\1/g, "$2")
-    .replace(/^\|\s*|\s*\|$/g, "")
-    .replace(/\\([\\`*_{}[\]()#+\-.!>|])/g, "$1")
-    .trim();
+    .replace(/^\[\^[^\]]+\]:\s*/, "")
+    .replace(/^(?:[-*+]|\d{1,3}[.)])\s+(?:\[[ xX]\]\s+)?/, "")
+    .replace(/^#{1,6}\s+/, "");
+  // A table row: its outer bars go, and a row of empty cells shows nothing.
+  if (/^\|.*\|\s*$/.test(s)) s = /^[\s|]*$/.test(s) ? "" : s.replace(/^\|\s*|\s*\|\s*$/g, "");
+  s = s
+    .replace(/!\[([^\]]*)\]\((?:[^()]|\([^()]*\))*\)/g, "$1")
+    .replace(/\[([^\]]+)\]\((?:[^()]|\([^()]*\))*\)/g, "$1")
+    .replace(/(\*\*|~~)(?=\S)(.+?)(?<=\S)\1/g, "$2")
+    .replace(/(?<!\*)\*(?!\*)(?=\S)(.+?)(?<=\S)(?<!\*)\*(?!\*)/g, "$1")
+    .replace(/(?<![\p{L}\p{N}_])(__|_)(?=\S)(.+?)(?<=\S)\1(?![\p{L}\p{N}_])/gu, "$2");
+  // Put back from the last one held: a code span can hold an escape.
+  for (let i = held.length - 1; i >= 0; i--) s = s.replace(`\uE000${i}\uE001`, () => held[i]!);
+  return s.trim();
 }
 
-/** A line that only lays the text out: a code or formula fence, a rule, the row of dashes under a table's head. */
-const LAYOUT = /^\s*(?:(?:`{3,}|~{3,}).*|\$\$|([-*_])(?:\s*\1){2,}|\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?)\s*$/;
+/** A line that only lays the text out: a rule, or the row of dashes under a table's head. */
+const LAYOUT = /^\s*(?:([-*_])(?:\s*\1){2,}|\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?)\s*$/;
+/** The line that opens a block of code or a formula. A code fence's own line holds no other backtick, so a line
+ *  that starts with a ```span``` of code is text. */
+const FENCE = /^\s*(`{3,}|~{3,})[^`]*$|^\s*(\$\$)\s*$/;
 
 /** The first words of pasted text, to name it by: its first line that shows any, as `shownWords` reads it. Pasted
  *  text that opened on a code block was named "```python", a list "- first bullet", a table "| a | b |"
- *  (F-new-marks-in-title). Text that is all marks keeps its first line. */
+ *  (F-new-marks-in-title). A line of code or of a formula is taken as typed: its # is a comment or an include,
+ *  its * a pointer, never a mark. Text that is all marks keeps its first line. */
 function firstWords(body: string): string {
   const lines = body.split("\n");
+  let fence = "";
+  let comment = false;
   for (const l of lines) {
+    if (comment) {
+      comment = !l.includes("-->");
+      continue;
+    }
+    if (fence) {
+      if (l.trim().startsWith(fence) && !l.trim().replaceAll(fence[0]!, "")) fence = "";
+      else if (VISIBLE.test(l)) return l.replace(/\p{Cf}/gu, "").trim();
+      continue;
+    }
+    const open = FENCE.exec(l);
+    if (open) {
+      fence = open[1] ?? open[2]!;
+      continue;
+    }
     if (LAYOUT.test(l)) continue;
-    const words = shownWords(l);
+    // A comment left open runs over the lines that follow: only what stands before it is shown.
+    const opened = /<!--(?!.*-->)/.exec(l);
+    const words = shownWords(opened ? l.slice(0, opened.index) : l);
     if (VISIBLE.test(words)) return words;
+    comment = !!opened;
   }
   return (lines.find((l) => VISIBLE.test(l)) ?? "").replace(/\p{Cf}/gu, "").trim();
 }
@@ -951,7 +986,8 @@ export interface SnippetInput {
 export async function addSnippet(lib: Library, s: SnippetInput): Promise<{ item: Item; annotation: Annotation }> {
   const body = s.text.trim() + "\n";
   if (!body.trim()) throw new Error("snippet text is empty");
-  const title = nameFromLine(firstWords(body));
+  // A captured selection is plain text from another app, so its first line is its name as it stands ("#1 in sales").
+  const title = nameFromLine(body.split("\n")[0]!);
   const item = await createItem(lib, { type: "snippet", title, body, url: s.url, source_app: s.app, skills: s.skills });
   await unarchive(lib, s.skills);
   const annotation = addHighlight(item, { exact: item.body.trim(), intent: s.intent ?? "keep", note: s.note, point: s.point, when: s.when });

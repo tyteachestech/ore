@@ -172,10 +172,36 @@ describe("ingest", () => {
     expect(await named("\\# Not a heading, a count\n\nBody.")).toBe("# Not a heading, a count");
     // Marks that are his words stay: arithmetic, a snake_case name, a dash inside the line.
     expect(await named("2 * 3 * 4 is 24 - and next_review_at holds the date")).toBe("2 * 3 * 4 is 24 - and next_review_at holds the date");
+    // A line of code or of a formula is taken as typed: its # and * are the code's, not marks.
+    expect(await named("```c\n#include <stdio.h>\nint main() {}\n```")).toBe("#include <stdio.h>");
+    expect(await named("```sh\n# install it\nbrew install ore\n```")).toBe("# install it");
+    expect(await named("~~~py\ndef f(*args, **kwargs):\n    pass\n~~~")).toBe("def f(*args, **kwargs):");
+    expect(await named("```inline``` starts this line\n\nBody.")).toBe("inline starts this line");
+    // What he escaped or put in a code span is his, and a lone ** or * is arithmetic.
+    expect(await named("\\*not emphasis\\* here")).toBe("*not emphasis* here");
+    expect(await named("x ** y is power, `x**y` in code")).toBe("x ** y is power, x**y in code");
+    expect(await named("_Make it stick_ and __retrieval__ practice")).toBe("Make it stick and retrieval practice");
+    // Not marks: a count, a year, a bar that is maths, a table row with nothing in it.
+    expect(await named("#1 in sales this year")).toBe("#1 in sales this year");
+    expect(await named("2024. A year in review")).toBe("2024. A year in review");
+    expect(await named("|x| is the absolute value of x")).toBe("|x| is the absolute value of x");
+    expect(await named("| | |\n|---|---|\n| Testing | 61% |")).toBe("Testing | 61%");
+    expect(await named("See [the page](https://en.wikipedia.org/wiki/Spacing_(memory)) first")).toBe("See the page first");
+    expect(await named("<!-- copied\nfrom a note -->\n\nAfter a long comment.")).toBe("After a long comment.");
+    expect(await named("[^1]: Ebbinghaus, 1885, on forgetting")).toBe("Ebbinghaus, 1885, on forgetting");
     // Nothing but marks has no words to take: the first line names it, as before.
     expect(await named("```\n```")).toBe("```");
     const body = readFileSync(join((await addText(lib, "- kept as typed\n- second")).dir, "doc.md"), "utf8");
     expect(body).toContain("- kept as typed\n- second");
+  });
+
+  // A selection captured from another app is plain text: its first line names it as it stands.
+  test("a captured selection is named by its first line as typed, marks and all", async () => {
+    const lib = await tempLibrary();
+    const named = async (text: string) => (await addSnippet(lib, { text })).item.meta.title;
+    expect(await named("#1 in sales this year")).toBe("#1 in sales this year");
+    expect(await named("> quoted in a chat\nsecond line")).toBe("> quoted in a chat");
+    expect(await named("- a dash he typed")).toBe("- a dash he typed");
   });
 
   test("pasted text → Markdown source titled by its heading or first line, filed under a skill", async () => {
