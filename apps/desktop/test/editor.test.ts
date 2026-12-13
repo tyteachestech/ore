@@ -369,6 +369,20 @@ describe("code in a note is typed as written (the Mac's autocorrect stays out)",
     };
     expect(replace(root.querySelector("p code")!.firstChild!)).toBe(true);
     expect(replace(root.querySelector("p")!.firstChild!)).toBe(false);
+    // With no target range (as WebKit can send it), the caret says where: in the code, then in the prose.
+    const view = editor.ctx.get(core.editorViewCtx);
+    const { TextSelection } = await import("@milkdown/kit/prose/state");
+    const caret = (pos: number) => view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, pos)));
+    const bare = () => {
+      const e = new (window as unknown as { Event: typeof Event }).Event("beforeinput", { bubbles: true, cancelable: true });
+      Object.assign(e, { inputType: "insertReplacementText" });
+      root.querySelector(".ProseMirror")!.dispatchEvent(e);
+      return e.defaultPrevented;
+    };
+    caret(8); // Run `ls -|- x`
+    expect(bare()).toBe(true);
+    caret(3);
+    expect(bare()).toBe(false);
     await editor.destroy();
   });
 });

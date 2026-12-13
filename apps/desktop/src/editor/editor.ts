@@ -27,12 +27,15 @@ const AS_TYPED = { spellcheck: "false", autocorrect: "off", autocapitalize: "off
 const codeAsTyped = $prose(() => new Plugin({
   props: {
     handleDOMEvents: {
-      beforeinput(_view, e) {
+      beforeinput(view, e) {
         const input = e as InputEvent;
         if (input.inputType !== "insertReplacementText") return false;
+        // WebKit can send it with no target range: then it is for the word at the caret.
         const at = input.getTargetRanges?.()[0]?.startContainer;
         const el = at && (at.nodeType === 1 ? (at as Element) : at.parentElement);
-        if (!el?.closest("code")) return false;
+        const { $from } = view.state.selection;
+        const inCode = el ? !!el.closest("code") : $from.marks().some((m) => m.type.spec.code) || !!$from.nodeBefore?.marks.some((m) => m.type.spec.code);
+        if (!inCode) return false;
         e.preventDefault();
         return true;
       },
