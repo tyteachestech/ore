@@ -835,3 +835,27 @@ journey("phone: a hold on a question in Collected has its actions, and Delete qu
   await page.getByRole("menuitem").first().waitFor({ state: "detached" });
   await row.waitFor();
 }, "phone");
+
+journey("phone: Finish's card sits inside the screen, the source keeps its width under it, and closing it leaves him where he was (F-new-phone-finish-card, F-new-phone-finish-place)", async (page) => {
+  // The Mac's card is 392 px wide at the reader's right and makes the source 420 px of room. On a 390 pt screen
+  // the card hung 18 pt off the left edge, and the source, squeezed to no width, came back at its end.
+  await phoneSource(page, TESTING);
+  const text = page.locator(".phone-reader .reader-scroll");
+  await text.evaluate((el) => (el.scrollTop = 500));
+  await Bun.sleep(500);
+  const at = () => text.evaluate((el) => Math.round(el.scrollTop));
+  const was = await at();
+  await tap(page, page.getByRole("button", { name: "Source actions" }));
+  await tap(page, page.locator(".action-sheet button").filter({ hasText: "Finish" }));
+  const card = page.locator(".phone-reader .quiz");
+  await card.waitFor();
+  await Bun.sleep(600);
+  const box = (await card.boundingBox())!;
+  if (box.x < 0 || box.x + box.width > 390) throw new Error(`Finish's card runs from ${box.x} to ${box.x + box.width} on a 390 pt screen`);
+  const wide = await page.locator(".phone-reader .doc").first().evaluate((el) => el.getBoundingClientRect().width);
+  if (wide < 300) throw new Error(`under Finish's card the source is ${wide} pt wide`);
+  await tap(page, page.locator(".quiz-close"));
+  await card.waitFor({ state: "detached" });
+  await Bun.sleep(500);
+  if (Math.abs((await at()) - was) > 2) throw new Error(`he was ${was} pt down the source; after Finish was closed he is at ${await at()}`);
+}, "phone");

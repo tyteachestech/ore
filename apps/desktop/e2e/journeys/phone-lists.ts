@@ -1656,3 +1656,23 @@ journey("phone: Edit exercises… in a source's held menu lists its exercises, a
   await page.touchscreen.tap(195, 20);
   await box.waitFor({ state: "detached" });
 }, "phone");
+
+journey("phone: a skill's icon picker fits the screen, and its icons, colours, filter and Remove are 44 pt taps (F-new-phone-icon-picker)", async (page) => {
+  // The Mac's picker, 392 px wide with 32 px cells, opened as it was on the phone: Remove was cut by the screen's edge.
+  await tap(page, page.getByRole("button", { name: "Open menu" }));
+  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Learning" }));
+  await tap(page, page.getByRole("button", { name: "Change icon" }));
+  const picker = page.locator(".picker");
+  await picker.waitFor();
+  await Bun.sleep(400);
+  const box = (await picker.boundingBox())!;
+  if (box.x < 0 || box.x + box.width > 390) throw new Error(`the icon picker runs from ${box.x} to ${box.x + box.width} on a 390 pt screen`);
+  await fits44(page, ".picker-cell", "an icon");
+  await fits44(page, ".picker .swatch", "a colour");
+  await fits44(page, ".picker-search", "the picker's filter");
+  await fits44(page, ".picker-tool", "Random icon");
+  await fits44(page, ".picker-remove", "Remove");
+  // A tap on an icon picks it and puts the picker away.
+  await tap(page, page.getByRole("button", { name: "flask", exact: true }));
+  await picker.waitFor({ state: "detached" });
+}, "phone");
