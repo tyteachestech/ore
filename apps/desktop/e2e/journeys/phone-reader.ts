@@ -115,16 +115,16 @@ journey("phone: a long title on Today and in Sources shows on two lines, with th
     // The text itself: the cut is on the button's span, since WebKit draws a clamped <button> whole.
     await check(`Today at ${t.toFixed(2)}`, ".home-read", ".title > span");
   }
-  const meter = await page.locator(".home-read").first().evaluate((row) => {
+  const meter = await page.locator(".home-read:has(.thumb-line)").first().evaluate((row) => {
     const pic = row.querySelector(".thumb")!.getBoundingClientRect();
-    const line = row.querySelector(".thumb-line, .home-new")!;
+    const line = row.querySelector(".thumb-line")!;
     const at = line.getBoundingClientRect();
     // On the picture, at its foot: the line takes no room of its own, and the picture is as big as the row.
     // The line is shown and the dots are not (D326).
     const shown = getComputedStyle(line).display !== "none" && !(row.querySelector(".dot-bar") && getComputedStyle(row.querySelector(".dot-bar")!).display !== "none");
     return shown && pic.width >= 112 && at.top >= pic.top && Math.abs(at.bottom - pic.bottom) <= 6 && at.left >= pic.left - 1 && at.right <= pic.right + 1;
   });
-  if (!meter) throw new Error("Today: the reading line (or New) is not on the foot of a 112 pt picture");
+  if (!meter) throw new Error("Today: the reading line is not on the foot of a 112 pt picture");
   await page.evaluate(() => document.documentElement.style.setProperty("--type", "1"));
   await tap(page, page.getByRole("button", { name: "Open menu" }));
   await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Sources" }));

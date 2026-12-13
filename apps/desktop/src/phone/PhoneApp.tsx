@@ -1257,6 +1257,7 @@ export function PhoneApp() {
                 items={items ?? []}
                 empty={items?.length === 0 && !waiting.length}
                 skills={skills}
+                skillsLoading={!loaded}
                 recent={[]}
                 reload={tick}
                 onReview={(pick, short) => setReviewing({ pick, short, run: 0 })}

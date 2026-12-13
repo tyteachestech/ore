@@ -899,7 +899,7 @@ journey("⌘K: a source is found by its author, as the list's search finds it (F
   await page.locator(".doc-head").filter({ hasText: AGENTS }).waitFor();
 });
 
-journey("narrow window: Home's plan line is whole with Start review under it, and a source's prequestion head keeps its words together (F383, F382)", async (page) => {
+journey("narrow window: Home's plan line is whole below Start review, and a source's prequestion head keeps its words together (F383, F382)", async (page) => {
   const made = (await ore("add", await textFile("narrow-head.md", "# Narrow head\n\nA source added with no enrich has no prequestions yet."), "--no-enrich")) as { id: string };
   const size = page.viewportSize()!;
   await page.setViewportSize({ width: 720, height: 480 });

@@ -111,7 +111,7 @@
 
 /* Home is an open page (Style rules: one level of boxes): sections are a label set apart by space (D329), skills are rows. */
 .home-today, .home-cont, .home-skill { border-radius: 0; box-shadow: none; background: transparent; border: 0; }
-.home-today { padding: 20px 0; }
+.home-today { padding: 16px 0 12px; }
 .home-cont { margin-top: 0; padding: 0; }
 .home-h, .home-cont .home-h { margin: 32px 0 6px; }
 .home-cont .home-h { margin-top: 0; }
@@ -168,10 +168,10 @@
 .row .count, .side-item .count, .gem-ring-lv { font-family: var(--mono); font-size: 11px; }
 
 /* Big numbers in pixel type. */
-.home-solid, .hero-strength .home-solid, .home-goal h1, .review-kept b, .review-cut b { font-family: var(--pixel); font-weight: 400; }
+.home-solid, .hero-strength .home-solid, .review-kept b, .review-cut b { font-family: var(--pixel); font-weight: 400; }
 .home-goal .goal-of { font-family: var(--font); }
 /* The hero number is the one place a dot face is big enough to read (D183): 40px, never below 24. */
-.home-goal h1 .roll, .strength-big { font-family: var(--dot); font-weight: 400; font-size: 40px; line-height: 1; }
+.home-progress, .strength-big { font-family: var(--dot); font-weight: 400; font-size: 40px; line-height: 1; }
 /* Numbers drawn in the ring's own dots (`DotNumber`, D242): the end screen's row of results (D252). */
 .dot-number { display: block; }
 .dot-number circle { fill: var(--text); }
@@ -285,7 +285,7 @@
 .settle-glow i { position: absolute; background: var(--glow); border-radius: 2px; }
 @keyframes settle-glow { 0% { opacity: 0; } 35% { opacity: 1; } 100% { opacity: 0; } }
 
-.home-week { position: relative; gap: 14px; width: fit-content; }
+.home-week { position: relative; }
 .home-week::before { content: ""; position: absolute; left: 4px; right: 4px; top: 5px; height: 2px; background: var(--bg-active); }
 .home-day i { position: relative; width: 12px; height: 12px; border-radius: 50%; background: var(--bg); box-shadow: inset 0 0 0 2px var(--bg-active); }
 .home-day.met i { background: var(--c-green); box-shadow: none; }

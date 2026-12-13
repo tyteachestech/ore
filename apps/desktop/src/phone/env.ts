@@ -13,6 +13,7 @@ if (import.meta.env.VITE_PHONE === "1") {
   // iOS scrolls the whole page to show a focused field, sliding the screen under the status bar;
   // the screens scroll inside themselves, so the page stays put.
   window.addEventListener("scroll", () => window.scrollY && window.scrollTo(0, 0));
-  // His text size in iOS Settings (F70): every screen's text follows it.
-  followTextSize();
+  // The browser preview has no iOS text setting. On Mac, -apple-system-body would scale
+  // every screen to 13/17 of its size (F-new-preview-type). The app follows iOS Settings (F70).
+  if (!import.meta.env.VITE_PHONE_PREVIEW) followTextSize();
 }
