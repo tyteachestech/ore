@@ -347,11 +347,11 @@ describe("a ticked to-do glows once (the reward glow)", () => {
   });
 });
 
-describe("code in a note is typed as written (the Mac's autocorrect stays out)", () => {
+describe("a code block in a note is typed as written (the Mac's autocorrect stays out)", () => {
   // Found in the real Mac window: `const x = "quoted" -- 1` typed in a code block came out as
-  // `Const x = “quoted” — 1`, and inline code lost its `--` the same way. WebKit substitutes in any
-  // editable text that does not say no, so the code's own elements say it.
-  test("a code block turns off spelling, autocorrect and capitals; inline code refuses the Mac's replacements", async () => {
+  // `Const x = “quoted” — 1` (F-new-code-autocorrect). WebKit substitutes in any editable text that does
+  // not say no, so the block says it.
+  test("a code block turns off spelling, autocorrect and capitals; prose keeps them", async () => {
     const root = document.createElement("div");
     document.body.append(root);
     const editor = await ed.createEditor(root as unknown as HTMLElement, "Run `ls -- x` then:\n\n```\nconst x = \"q\";\n```\n", () => {});
@@ -361,43 +361,6 @@ describe("code in a note is typed as written (the Mac's autocorrect stays out)",
     // the attributes on a `<code>` there turned it off for the whole paragraph in WebKit.
     expect(root.querySelector("p")?.getAttribute("spellcheck")).toBeNull();
     expect(root.querySelector("p code")?.getAttribute("spellcheck")).toBeNull();
-    const view = editor.ctx.get(core.editorViewCtx);
-    const { TextSelection } = await import("@milkdown/kit/prose/state");
-    /** The Mac's replacement arriving for the text at `pos`: with its target range, or with none (then the caret says where). */
-    const refused = (pos: number, ranged: boolean) => {
-      view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, ranged ? 1 : pos)));
-      const at = view.domAtPos(pos);
-      const e = new (window as unknown as { Event: typeof Event }).Event("beforeinput", { bubbles: true, cancelable: true });
-      Object.assign(e, { inputType: "insertReplacementText", getTargetRanges: () => (ranged ? [{ startContainer: at.node, startOffset: at.offset }] : []) });
-      root.querySelector(".ProseMirror")!.dispatchEvent(e);
-      return e.defaultPrevented;
-    };
-    for (const ranged of [true, false]) {
-      expect(refused(7, ranged)).toBe(true); // Run `ls| -- x`
-      expect(refused(3, ranged)).toBe(false); // Ru|n
-      expect(refused(15, ranged)).toBe(false); // …` th|en:
-    }
-    await editor.destroy();
-  });
-
-  // Between backticks the words are still prose while he types: the Mac would curl the quotes and join the
-  // dashes before the closing backtick makes them code.
-  test("words after a backtick still open on the line are left as typed", async () => {
-    const root = document.createElement("div");
-    document.body.append(root);
-    const editor = await ed.createEditor(root as unknown as HTMLElement, "say \\`a b and `done` then c", () => {});
-    const view = editor.ctx.get(core.editorViewCtx);
-    const { TextSelection } = await import("@milkdown/kit/prose/state");
-    const refused = (pos: number) => {
-      view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, pos)));
-      const e = new (window as unknown as { Event: typeof Event }).Event("beforeinput", { bubbles: true, cancelable: true });
-      Object.assign(e, { inputType: "insertReplacementText", getTargetRanges: () => [] });
-      root.querySelector(".ProseMirror")!.dispatchEvent(e);
-      return e.defaultPrevented;
-    };
-    expect(view.state.doc.textContent).toBe("say `a b and done then c");
-    expect(refused(8)).toBe(true); // say `a |b
-    expect(refused(3)).toBe(false); // sa|y
     await editor.destroy();
   });
 });

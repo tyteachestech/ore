@@ -7,8 +7,7 @@ import { bulletListSchema, codeBlockAttr, commonmark, linkAttr, linkSchema, rema
 import { gfm } from "@milkdown/kit/preset/gfm";
 import { InputRule } from "@milkdown/kit/prose/inputrules";
 import { findWrapping } from "@milkdown/kit/prose/transform";
-import { Plugin } from "@milkdown/kit/prose/state";
-import { $inputRule, $prose } from "@milkdown/kit/utils";
+import { $inputRule } from "@milkdown/kit/utils";
 import { calloutSchema, remarkBlocks, toggleSchema, toggleSummarySchema } from "./blocks";
 import { highlightSchema, remarkColors, stringifyColor, textColorSchema, underlineSchema } from "./colors";
 import { alonePlugin } from "./alone";
@@ -21,34 +20,6 @@ import { emptyHints, foldPlugin, notionKeys, notionRules, pasteLink, pastePlain,
 
 const AS_TYPED = { spellcheck: "false", autocorrect: "off", autocapitalize: "off" };
 
-/** Inline code is typed as written too. The attributes that do it for a code block can't: on a `<code>` in a
- *  paragraph, WebKit stops correcting the prose beside it (seen in the real window). So the Mac's own
- *  replacement (autocorrect, a curly quote, a long dash: each comes as `insertReplacementText`) is refused where it
- *  lands in inline code, or after a backtick still open on the line: those words are code once it closes. */
-const codeAsTyped = $prose(() => new Plugin({
-  props: {
-    handleDOMEvents: {
-      beforeinput(view, e) {
-        const input = e as InputEvent;
-        if (input.inputType !== "insertReplacementText") return false;
-        // WebKit can send it with no target range: then it is for the word at the caret.
-        const range = input.getTargetRanges?.()[0];
-        let pos = view.state.selection.from;
-        try { if (range) pos = view.posAtDOM(range.startContainer, range.startOffset); } catch { /* the caret then */ }
-        const $pos = view.state.doc.resolve(pos);
-        if ($pos.parent.type.spec.code) return false; // a code block says no by itself (AS_TYPED)
-        const code = (n: { marks: readonly { type: { spec: { code?: boolean } } }[] } | null | undefined) => !!n?.marks.some((m) => m.type.spec.code);
-        const open = ($pos.parent.textBetween(0, $pos.parentOffset).match(/`/g)?.length ?? 0) % 2 === 1;
-        if (!open && !code($pos.nodeAfter) && !(code($pos.nodeBefore) && $pos.textOffset > 0)) return false;
-        e.preventDefault();
-        return true;
-      },
-    },
-  },
-}));
-
-
-/** A Milkdown editor over one note. `onChange` gets the editor's own Markdown after each edit. */
 export async function createEditor(root: HTMLElement, markdown: string, onChange: (md: string) => void, plugins: MilkdownPlugin[] = []): Promise<Editor> {
   return Editor.make()
     .config((ctx) => {
@@ -60,7 +31,8 @@ export async function createEditor(root: HTMLElement, markdown: string, onChange
       // go through that DOM, so the link keeps its destination in `data-ore-href` and is read back from it.
       ctx.set(linkAttr.key, (mark) => (isOre(mark.attrs.href) ? { class: "ore-link", "data-ore-href": mark.attrs.href } : {}));
       // Code is typed as written: without this the Mac's autocorrect turns `"x" -- y` into `“x” — y` and
-      // capitalises the first word (found in the real window). Inline code is `codeAsTyped`'s.
+      // capitalises the first word (found in the real window). Inline code stays the Mac's (F-new-inline-code-autocorrect): these attributes on a `<code>` stop it correcting
+      // the prose beside it, and refusing its replacements garbled the typing.
       ctx.set(codeBlockAttr.key, () => ({ pre: AS_TYPED, code: {} }));
       ctx.update(linkSchema.key, (prev) => (c) => {
         const spec = prev(c);
@@ -73,7 +45,6 @@ export async function createEditor(root: HTMLElement, markdown: string, onChange
     .use(remarkColors)
     .use(remarkNoteMath)
     // Before the keymaps, so selected blocks get their keys first.
-    .use(codeAsTyped)
     .use(blockSelPlugin)
     .use(dragSelPlugin)
     .use(tickedPlugin)
