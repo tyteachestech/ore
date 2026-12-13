@@ -105,18 +105,14 @@ function videoLinks(document: Document, url: string) {
 const cellBreaks = (md: string) => {
   let fence: string | undefined;
   return md.split("\n").map((line) => {
-    const mark = line.match(/^\s*(`{3,}|~{3,})/)?.[1];
+    const mark = line.match(/^[\s>]*(`{3,}|~{3,})/)?.[1];
     if (mark && (!fence || mark.startsWith(fence))) fence = fence ? undefined : mark;
-    if (fence || mark || !/^\s*\|.*<br\s*\/?>/i.test(line)) return line;
-    return line.replace(/(`+)(?!`)[\s\S]+?(?<!`)\1(?!`)|\s*<br\s*\/?>\s*/gi, (all, code: string | undefined) => (code ? all : " "));
+    // A row, also inside a quote (a forum reply). `\<br>` is the tag's name as words, and `\`` opens no code.
+    if (fence || mark || !/^\s*(?:>\s*)*\|.*(?<!\\)<br\s*\/?>/i.test(line)) return line;
+    return line.replace(/(?<!\\)(`+)(?!`)[\s\S]+?(?<!`)\1(?!`)|\s*(?<!\\)<br\s*\/?>\s*/gi, (all, code: string | undefined) => (code ? all : " "));
   }).join("\n");
 };
 
-/** A footnote mark the extractor left as the page's markup, a link to nothing in the doc (F1231): a
- *  second mark of a note whose id sits on a paragraph inside its list item (Nature's references, in a table), or a mark
- *  whose note the page never sent (a LessWrong post). It becomes the note's own mark when the doc has a note of that
- *  number (the extractor keeps the page's numbers), else the raised number as the page showed it. */
-// Code (a page teaching footnote markup) is text to show: fences and code spans are matched first and kept.
 // The extractor writes a mark's brackets as it found them or as `&#91;3&#93;` (0.19.13): both are read.
 const strayMarks = (md: string) =>
   md.replace(/(?:^|\n)(`{3,}|~{3,})[^\n]*\n[\s\S]*?\n\1[^\S\n]*(?=\n|$)|`[^`\n]+`|<sup\b[^>]*>\s*(?:<span\b[^>]*>\s*)?<a\s[^>]*href="#[^"]*"[^>]*>\s*(\[|&#91;)?(\d{1,4})(\]|&#93;)?\s*<\/a>\s*(?:<\/span>\s*)?<\/sup>/g,
@@ -420,11 +416,19 @@ function paperAuthors(doc: Document): string | undefined {
   return names.length === 1 ? names[0] : names.length === 2 ? names.join(" and ") : `${names[0]} et al.`;
 }
 
-/** A figure on Wikipedia (any MediaWiki site) is a link to the page about its file. In the text that is a picture:
- *  a click opens it large (D143) where the link would have left for the browser. The extractor took the link off
- *  itself until 0.19.13. */
-function wikiFigures(doc: Document) {
-  for (const a of doc.querySelectorAll("a.mw-file-description")) if (a.querySelector("img")) a.replaceWith(...a.childNodes);
+/** A figure's picture that is a link (to its larger file; on Wikipedia, to the page about the file) is a picture in
+ *  the text: a click opens it large (D143) and a box drawn on it makes an exercise, where the link would have left
+ *  for the browser. The extractor took the link off itself until 0.19.13. A linked picture in a line of text is a
+ *  link he follows and stays one. */
+function figureLinks(doc: Document) {
+  for (const a of doc.querySelectorAll("figure a[href], a.mw-file-description")) {
+    if (a.querySelector("img") && !a.textContent?.trim() && !a.closest("figcaption")) a.replaceWith(...a.childNodes);
+  }
+}
+
+/** A heading on two lines is one heading: the extractor joined the lines with nothing between ("Headtwo"). */
+function headingBreaks(doc: Document) {
+  for (const br of doc.querySelectorAll("h1 br, h2 br, h3 br, h4 br, h5 br, h6 br")) br.replaceWith(" ");
 }
 
 /** Wikipedia's formulas as the TeX their authors wrote (each one's annotation), not TeX rebuilt from
@@ -842,7 +846,8 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     crossRefs(document as unknown as Document);
     inlineCustom(document as unknown as Document);
     sectionHeaders(document as unknown as Document);
-    wikiFigures(document as unknown as Document);
+    figureLinks(document as unknown as Document);
+    headingBreaks(document as unknown as Document);
     wikiMath(document as unknown as Document);
     pandocMath(document as unknown as Document);
     // MathML's XML annotations are alternate representations. Defuddle can turn both into one formula.

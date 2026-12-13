@@ -584,6 +584,18 @@ describe("import coverage: web pages", () => {
     const b = (await htmlToDoc(web("table-cell-lines.html"), "https://example.org/intervals")).markdown;
     expect(b).toContain("| First review | After one day (or the next morning) |");
     expect(b).toContain("Write `<br>` for a line break"); // code is text to show
+    expect(b).toContain("| A cell that names \\<br> itself keeps the name | 5\\` wide and 6\\` tall |"); // the tag's name is words, a lone backtick opens no code
+    expect(b).toContain("> | one two |"); // a table in a quote (every forum reply is one)
+    expect(b).toContain("## A heading on two lines"); // the extractor joined a heading's two lines as one word
+  });
+
+  test("a figure's picture that links to its larger file is a picture a click opens, its caption kept", async () => {
+    // linked-figure.html, written for Ore in the markup WordPress and Substack write. Defuddle 0.19.13 keeps the
+    // link; in the Reader a link wins over opening the picture (D143) and over drawing a box on it for an exercise.
+    const b = (await htmlToDoc(web("linked-figure.html"), "https://example.org/curve")).markdown;
+    expect(b).toContain("\n![The curve falls fast, then levels](https://example.org/img/curve-small.png)\n");
+    expect(b).toContain("Recall over a week, after [Ebbinghaus](https://example.org/ebbinghaus).");
+    expect(b).toContain("[![Next lesson](https://example.org/img/next.png)](https://example.org/next)"); // a link he follows
   });
 
   test("a section's heading in a header of its own, and a worked problem boxed as a modal, are kept", async () => {
@@ -3373,15 +3385,16 @@ describe("import coverage: figures and slide pictures", () => {
     mkdirSync(join(dir, "Spacing_files"));
     writeFileSync(join(dir, "Spacing_files", "curve.png"), readFileSync(join(FIX, "files", "screenshot.png")));
     const text = "Spacing works because forgetting makes the next retrieval harder. ".repeat(30);
-    writeFileSync(join(dir, "Spacing.html"), `<html><head><title>Spacing</title></head><body><article><h1>Spacing</h1><p>${text}</p><img src="Spacing_files/curve.png" alt="forgetting_curve_2"><p>${text}</p></article></body></html>`);
+    writeFileSync(join(dir, "Spacing.html"), `<html><head><title>Spacing</title></head><body><article><h1>Spacing</h1><p>${text}</p><img src="Spacing_files/curve.png" alt="forgetting_curve_2"><p>${text}</p><img src="Spacing_files/curve.png" alt="[Uncaptioned image]"><p>${text}</p></article></body></html>`);
     const lib = await tempLibrary();
     const item = await addSource(lib, join(dir, "Spacing.html"));
     const [curve] = images(item.body);
     expect(curve?.alt).toBe("forgetting\\_curve\\_2");
+    expect(item.body).toContain(`![\\[Uncaptioned image\\]](${curve!.path})`); // brackets in a description, which the pattern stopped at
     writeFileSync(item.docPath, readFileSync(item.docPath, "utf8").replace("forgetting\\_curve\\_2", "forgetting_curve_2")); // as the old reader wrote it
     rmSync(dir, { recursive: true });
     await reimportSource(lib, item.meta.id, { local: true });
-    expect(images(findItem(lib, item.meta.id).body).map((i) => i.path)).toEqual([curve!.path]);
+    expect(findItem(lib, item.meta.id).body.split(curve!.path).length - 1).toBe(2);
     expect(findItem(lib, item.meta.id).body).not.toContain("file:");
   });
 

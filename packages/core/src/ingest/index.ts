@@ -877,7 +877,7 @@ async function pastedMarkdown(html: string): Promise<{ title: string; body: stri
   const page = document.toString();
   const all = wordCount(document.body?.textContent ?? "");
   // An image on its own line is its own block, never glued to the math or list beside it.
-  const own = (md: string) => md.replace(/^[ \t]*(!\[[^\]\n]*\]\([^)\n]+\))[ \t]*$/gm, "\n$1\n").replace(/\n{3,}/g, "\n\n");
+  const own = (md: string) => md.replace(/^[ \t]*(!\[(?:\\.|[^\]\n])*\]\([^)\n]+\))[ \t]*$/gm, "\n$1\n").replace(/\n{3,}/g, "\n\n");
   const { htmlToDoc } = await import("./web.ts");
   const d = await htmlToDoc(page, "file:///pasted", 0).catch(() => null);
   if (d && wordCount(d.markdown) >= all / 2) return { title: d.title === "file:///pasted" ? "" : d.title, body: own(d.markdown), assets: d.assets };
@@ -1232,7 +1232,7 @@ function day(d: string | undefined): string | undefined {
  *  again they can't be found: each one left as a `file://` link takes the picture the source already saved
  *  for it, the same alt text in the same turn (F568). */
 function savedPictures(body: string, item: Item): string {
-  const IMG = /!\[([^\]\n]*)\]\(([^)\s]+)\)/g;
+  const IMG = /!\[((?:\\.|[^\]\n])*)\]\(([^)\s]+)\)/g;
   const saved = [...item.body.matchAll(IMG)].filter((m) => m[2]!.startsWith("assets/") && existsSync(join(item.dir, m[2]!))).map((m) => ({ alt: m[1]!, path: m[2]! }));
   return body.replace(IMG, (all, alt: string, src: string) => {
     // A `file://` link, or a path as the file wrote it ("images/neuron.png" in a notebook): neither is beside the kept copy.
