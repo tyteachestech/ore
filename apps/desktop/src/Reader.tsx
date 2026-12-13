@@ -3927,7 +3927,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   /** A skill typed into the skill picker: made at once, so the picker can tick it. */
   const createSkill = async (name: string) => {
     try {
-      const made = await ore<Skill>("skills", "add", name, opt("collection", ""));
+      const made = await ore<Skill>("skills", "add", opt("name", name), opt("collection", ""));
       p.onSkillsChanged();
       skillMade(made, p.notify, () => (p.onSkillsChanged(), p.onChanged()));
       return made;

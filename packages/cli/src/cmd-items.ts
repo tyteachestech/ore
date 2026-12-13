@@ -786,7 +786,7 @@ export const itemCommands: Record<string, Command> = {
   },
 
   skills: {
-    usage: `[add <name> [--collection c] | rm <skill> [--archive] | restore '<json from rm>' | set <skill> [--name n] [--priority P1|P2|P3] [--icon mc:name] [--color ${SkillColor.options.join("|")}] [--collection c] [--hook "why I'm learning this"] [--goal "what I could show I can do"] | archive <skill> [--undo] | arrange '[{"collection":"Work","skills":["ai"]},{"collection":"","skills":[...]}]']   list skills, add one (Light, P3), delete one (untags its sources and cards, which stay; --archive also archives sources filed only under it), undo a delete (restore takes the "removed" that rm printed with --json), rename one, set its importance (P1 Focus, P2 Normal, P3 Light) or how it looks ("" clears), archive one (out of the sidebar's list, review, Home and enrich; --undo brings it back), or lay out the sidebar (collections and skills in order, every skill once)`,
+    usage: `[add <name> [--collection c] (--name=<n> for a name that starts with "-") | rm <skill> [--archive] | restore '<json from rm>' | set <skill> [--name n] [--priority P1|P2|P3] [--icon mc:name] [--color ${SkillColor.options.join("|")}] [--collection c] [--hook "why I'm learning this"] [--goal "what I could show I can do"] | archive <skill> [--undo] | arrange '[{"collection":"Work","skills":["ai"]},{"collection":"","skills":[...]}]']   list skills, add one (Light, P3), delete one (untags its sources and cards, which stay; --archive also archives sources filed only under it), undo a delete (restore takes the "removed" that rm printed with --json), rename one, set its importance (P1 Focus, P2 Normal, P3 Light) or how it looks ("" clears), archive one (out of the sidebar's list, review, Home and enrich; --undo brings it back), or lay out the sidebar (collections and skills in order, every skill once)`,
     options: { archive: { type: "boolean" }, undo: { type: "boolean" }, priority: { type: "string" }, name: { type: "string" }, icon: { type: "string" }, color: { type: "string" }, collection: { type: "string" }, hook: { type: "string" }, goal: { type: "string" } },
     async run([sub, id], f) {
       const lib = openLibrary();
@@ -795,7 +795,8 @@ export const itemCommands: Record<string, Command> = {
         return { data: skill, text: `${skill.name}: ${[skill.icon, skill.color, skill.collection].filter(Boolean).join(", ") || "plain"}` };
       }
       if (sub === "add") {
-        const skill = await addSkill(lib, need(id, "<name>"), str(f.collection));
+        // --name=<n>: the app sends what he typed this way, so a name that starts with "-" is not read as flags.
+        const skill = await addSkill(lib, need(str(f.name) || id, "<name>"), str(f.collection));
         return { data: skill, text: `Added skill ${skill.name} (${skill.id})` };
       }
       if (sub === "archive") {

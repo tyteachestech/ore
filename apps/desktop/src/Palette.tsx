@@ -177,7 +177,7 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
     const t = setTimeout(() => {
       // The Mac leaves out the sources it lists by title in the search itself: taken out of the 20 that came back,
       // theirs could be all of them and "In the text" came up empty.
-      ore<SearchHit[]>("search", query, "--limit", PHONE ? "500" : "20", ...(PHONE || !titled.current.length ? [] : [opt("without", titled.current.join(","))])).then(
+      ore<SearchHit[]>("search", opt("query", query), "--limit", PHONE ? "500" : "20", ...(PHONE || !titled.current.length ? [] : [opt("without", titled.current.join(","))])).then(
         (rows) => {
           if (!live) return;
           // One row per match, each landing on its own place: the words in the text, a highlight's popup,
@@ -249,7 +249,7 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
     if (!page || page.kind === "source" || !name || busy) return;
     setBusy(true);
     try {
-      const made = await ore<Skill>("skills", "add", name, opt("collection", page.kind === "skill" ? page.collection : ""));
+      const made = await ore<Skill>("skills", "add", opt("name", name), opt("collection", page.kind === "skill" ? page.collection : ""));
       onClose();
       await leave?.();
       onCreated(made);

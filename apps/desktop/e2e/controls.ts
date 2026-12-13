@@ -146,7 +146,11 @@ export function sweep(phone: boolean) {
   };
 
   const look = () => {
-    if (phone && document.documentElement.scrollWidth > innerWidth + 1) add("off screen", document.documentElement, `the page is ${document.documentElement.scrollWidth} px wide on a ${innerWidth} px screen`);
+    // A journey that narrows the window (setViewportSize) can be looked at in the moment WebKit has the new
+    // innerWidth and the old layout: on a bare page with one full-width block, 1 shrink in 40 read 320, with the
+    // page still laid out (clientWidth) and scrolling 390 wide (F1349). A page that really scrolls
+    // sideways is laid out at the screen's width and holds more: so only then.
+    if (phone && document.documentElement.clientWidth <= innerWidth && document.documentElement.scrollWidth > innerWidth + 1) add("off screen", document.documentElement, `the page is ${document.documentElement.scrollWidth} px wide on a ${innerWidth} px screen`);
     for (const el of document.querySelectorAll(CONTROLS)) {
       if (!live(el) || moving(el)) continue;
       // A note's own controls sit in its text but are not text: a toggle's arrow is a button to tap (real-use round 9).
