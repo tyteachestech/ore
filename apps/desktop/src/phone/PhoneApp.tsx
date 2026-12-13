@@ -432,7 +432,7 @@ function NewSkill({ skills, onDone }: { skills: Skill[]; onDone: (made: Skill | 
     if (taken) return setError(`“${taken.name}” is taken`);
     setBusy(true);
     try {
-      onDone(await ore<Skill>("skills", "add", n, opt("collection", "")));
+      onDone(await ore<Skill>("skills", "add", opt("name", n), opt("collection", "")));
     } catch (e) {
       setError(errorText(e));
       setBusy(false);
