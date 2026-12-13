@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { PNG } from "pngjs";
 import { centre, compare, startMacSession } from "../scripts/nightly";
 
-test("nightly: the Mac driver requests Home even when Quick quiz comes first (F-new-nightly-window)", async () => {
+test("nightly: the Mac driver requests Home even when Quick quiz comes first (F1327)", async () => {
   // The plugin takes the first window in its unordered list when no label is requested.
   let request: unknown;
   await startMacSession(async (method, path, body) => {
@@ -14,7 +14,7 @@ test("nightly: the Mac driver requests Home even when Quick quiz comes first (F-
   });
 });
 
-test("a lost startup probe cannot consume the launch budget and later steps keep their full timeout (F-new-ux-probe)", async () => {
+test("a lost startup probe cannot consume the launch budget and later steps keep their full timeout (F1330)", async () => {
   const timeouts: unknown[] = [];
   const session = await startMacSession(async (_method, path, body) => {
     if (path === "/session") return { sessionId: "test" };

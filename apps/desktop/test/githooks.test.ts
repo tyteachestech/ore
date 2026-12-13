@@ -49,7 +49,7 @@ git(repo, "config", "core.hooksPath", hooks);
 
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
-test("the local installer signs and verifies the Mac bundle before moving the current app (F-new-mac-bundle)", () => {
+test("the local installer signs and verifies the Mac bundle before moving the current app (F1333)", () => {
   const tools = join(tmp, "signing");
   const target = join(tmp, "Mac builds");
   const bundle = join(target, "release/bundle/macos/Ore.app");

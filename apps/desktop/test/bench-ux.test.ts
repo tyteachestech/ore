@@ -9,13 +9,13 @@ import { fillBacklog, homeProbe, trackHomeLaunch, uxReport, walk } from "../scri
 const quick = { launch: 1499, feedback: 99, article: 249, start: 499, next: 149 };
 
 // The speed check measures the built app. Keep the launch order covered on runners without macOS too.
-test("Mac launch starts the login path lookup alongside the window after the reminder exit (F-new-home-path)", () => {
+test("Mac launch starts the login path lookup alongside the window after the reminder exit (F1329)", () => {
   const rust = readFileSync(new URL("../src-tauri/src/main.rs", import.meta.url), "utf8");
   const launch = rust.slice(rust.indexOf("fn main()"), rust.indexOf("tauri::Builder::default()"));
   expect(launch).toMatch(/return remind\(\);[\s\S]*spawn\(login_path\)/);
 });
 
-test("a lost reply neither clears nor confirms the first usable Home in the surviving document (F-new-ux-reply)", () => {
+test("a lost reply neither clears nor confirms the first usable Home in the surviving document (F1331)", () => {
   const observe = trackHomeLaunch();
   expect(observe("old", 400)).toBeUndefined();
   expect(observe("main", 900)).toBeUndefined(); // reload
@@ -114,7 +114,7 @@ async function timeScreens(hide?: "before" | "rating") {
       ready.set(now + 30, () => doc.querySelector(".cover")!.remove());
     }
     if (label === "Confirm") show('<div class="review"><div class="review-card" data-id="a"><h1 class="review-q"><p>Why?</p></h1><button>No idea</button></div></div>');
-    // A previous Hard adds a dot with the button's colour class to the timeline (F-new-ux-hard).
+    // A previous Hard adds a dot with the button's colour class to the timeline (F1332).
     if (label === "No idea") show('<div class="review"><i class="rate-2"></i><button class="rate-2">Hard</button></div>');
     if (label === "Hard") {
       if (hide === "rating") ready.set(now + 10, hideWindow);
@@ -131,7 +131,7 @@ test("timings wait for unobscured, interactive content and a new exercise even w
   expect(await timeScreens()).toEqual({ article: 50, feedback: 30, start: 10, next: 40 });
 });
 
-test("the speed check rejects a hidden window before or during a measurement (F-new-ux-hidden)", async () => {
+test("the speed check rejects a hidden window before or during a measurement (F1328)", async () => {
   await expect(timeScreens("rating")).rejects.toThrow("Keep Ore Nightly visible");
   await expect(timeScreens("before")).rejects.toThrow("Keep Ore Nightly visible");
 });
