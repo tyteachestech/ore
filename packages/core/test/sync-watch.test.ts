@@ -17,16 +17,16 @@ afterEach(() => {
 
 async function watched() {
   root = mkdtempSync(join(tmpdir(), "ore-watch-"));
-  for (const d of [".index", ".ore", ".git", "items/a"]) mkdirSync(join(root, d), { recursive: true });
   const asked: number[] = [];
-  // macOS may still deliver the creation of items/a after watch() starts. Include a real write
-  // in setup and let that burst finish before counting changes, even on a quiet file system.
+  // Register first, then create the folders and a file in one burst. Otherwise macOS can
+  // report the folders as a separate change before the setup write even happens.
   const ready = Promise.withResolvers<void>();
   stop = watchLibrary(root, () => {
     asked.push(Date.now());
     ready.resolve();
   }, QUIET);
   await wait(50);
+  for (const d of [".index", ".ore", ".git", "items/a"]) mkdirSync(join(root, d), { recursive: true });
   writeFileSync(join(root, "skills.yaml"), "initial");
   await ready.promise;
   asked.length = 0;

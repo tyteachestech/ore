@@ -32,12 +32,13 @@ function commit(cwd: string, file: string) {
 async function installs(): Promise<string> {
   // Some commits start no install. Once one starts, let it release its lock before the next
   // commit moves HEAD, or the background loop can build that commit too (F1293).
-  for (let i = 0; i < 30 && !existsSync(marker); i++) await Bun.sleep(50);
-  if (!existsSync(marker)) return "";
+  const started = `${marker}.deps`;
+  for (let i = 0; i < 30 && !existsSync(started); i++) await Bun.sleep(50);
+  if (!existsSync(started)) return "";
   while (existsSync(lock)) await Bun.sleep(25);
-  const out = (await Bun.file(marker).text()).trim();
+  const out = existsSync(marker) ? (await Bun.file(marker).text()).trim() : "";
   rmSync(marker, { force: true });
-  rmSync(`${marker}.deps`, { force: true });
+  rmSync(started, { force: true });
   return out;
 }
 
@@ -109,6 +110,8 @@ describe("app reinstall hooks", () => {
   });
 
   test("a commit elsewhere on master does not inherit the preceding install (F1293)", async () => {
+    commit(repo, "apps/desktop/before-docs.ts");
+    expect(await installs()).toBe("master");
     commit(repo, "docs/a.md");
     expect(await installs()).toBe("");
   });
@@ -120,12 +123,12 @@ describe("app reinstall hooks", () => {
     expect(await installs()).toBe("");
   });
 
-  test("pulling desktop changes into master reinstalls", async () => {
+  test("pulling desktop changes into master reinstalls after the original commit finishes (F-new-install-pull-guard)", async () => {
     const clone = join(tmp, "clone");
     git(tmp, "clone", "-q", repo, clone);
     git(clone, "config", "core.hooksPath", hooks);
     commit(repo, "apps/desktop/c.ts");
-    await installs();
+    expect(await installs()).toBe("master");
     git(clone, "pull", "-q", "--ff-only");
     expect(await installs()).toBe("master");
     // A clone, a commit, a pull and two waits for the installer can exceed bun's 5 s on a busy runner (F855).
