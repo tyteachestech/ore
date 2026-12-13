@@ -49,7 +49,7 @@ git(repo, "config", "core.hooksPath", hooks);
 
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
-test("the local installer signs and verifies the Mac bundle before moving the current app (F1333)", () => {
+test("the local installer signs and verifies the Mac bundle before moving the current app and grants JIT only to the local CLI (F1333, F1335)", () => {
   const tools = join(tmp, "signing");
   const target = join(tmp, "Mac builds");
   const bundle = join(target, "release/bundle/macos/Ore.app");
@@ -58,8 +58,8 @@ test("the local installer signs and verifies the Mac bundle before moving the cu
   mkdirSync(installed);
   // No real build, signing identity or access to the installed app. Only these four commands are available.
   for (const [name, command] of Object.entries({
-    bun: 'echo "build $APPLE_SIGNING_IDENTITY"',
-    codesign: 'echo "codesign $*"; exit "$VERIFY_STATUS"',
+    bun: 'echo "bun $* identity=$APPLE_SIGNING_IDENTITY"',
+    codesign: 'echo "codesign $*"; if [ "$1" = --verify ]; then exit "$VERIFY_STATUS"; fi',
     trash: 'echo "trash $1"',
     ditto: 'echo "copy $1 to $2"',
   })) writeFileSync(join(tools, name), `#!/bin/sh\n${command}\n`, { mode: 0o755 });
@@ -73,9 +73,24 @@ test("the local installer signs and verifies the Mac bundle before moving the cu
     });
     return { exit: r.exitCode, calls: r.stdout.toString().trim().split("\n") };
   };
+  const build = "bun run tauri build --config src-tauri/tauri.release.json --bundles app";
+  const sign = "codesign --force --sign - --options runtime";
+  const plist = "src-tauri/ore-cli.entitlements.plist";
   const check = `codesign --verify --deep --strict ${bundle}`;
-  expect(run(0)).toEqual({ exit: 0, calls: ["build -", check, `trash ${installed}`, `copy ${bundle} to ${installed}`] });
-  expect(run(1, "Other identity")).toEqual({ exit: 1, calls: ["build Other identity", check] });
+  const local = [
+    `${build} --no-sign identity=`,
+    `${sign} --entitlements ${plist} ${bundle}/Contents/MacOS/ore-cli`,
+    `${sign} ${bundle}`,
+    check,
+  ];
+  const replace = [`trash ${installed}`, `copy ${bundle} to ${installed}`];
+  expect(run(0)).toEqual({ exit: 0, calls: [...local, ...replace] });
+  expect(run(0, "-").calls).toEqual([`${local[0]}-`, ...local.slice(1), ...replace]);
+  expect(run(1)).toEqual({ exit: 1, calls: local });
+  expect(run(0, "Other identity")).toEqual({ exit: 0, calls: [`${build} identity=Other identity`, check, ...replace] });
+  expect(run(1, "Other identity")).toEqual({ exit: 1, calls: [`${build} identity=Other identity`, check] });
+  const contents = readFileSync(join(desktop, plist), "utf8");
+  expect(contents.match(/<dict>([\s\S]*)<\/dict>/)?.[1]?.replace(/\s/g, "")).toBe("<key>com.apple.security.cs.allow-jit</key><true/>");
 });
 
 describe("app reinstall hooks", () => {
