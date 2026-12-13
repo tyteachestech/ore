@@ -1064,7 +1064,7 @@ journey("a long source still being drawn leaves the keys in the source note he c
   const title = "A long text drawn in slices";
   const body = Array.from({ length: 20000 }, (_, i) => `Paragraph ${i + 1} of a long text about spacing and retrieval, drawn a slice at a time.`).join("\n\n");
   const made = (await (await fetch(`http://localhost:${BRIDGE}/ore`, { method: "POST", body: JSON.stringify({ args: ["add", "--stdin", "--no-enrich", "--json"], stdin: `# ${title}\n\n${body}\n\nThe last paragraph.` }) })).json()) as { id: string };
-  // F-new-draw-click: keep the last slice pending until the first keystrokes reach the note.
+  // F1318: keep the last slice pending until the first keystrokes reach the note.
   const holdDraw = (hold: boolean) => page.evaluate((hold) => { (window as unknown as { __ORE_HOLD_DRAW?: boolean }).__ORE_HOLD_DRAW = hold; }, hold);
   try {
     await page.reload();
