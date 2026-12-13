@@ -707,10 +707,11 @@ describe("importing an OPML file", () => {
 describe("the Feed on the iPhone (D387)", () => {
   const POSTS = ["https://simonwillison.net/2026/Nov/1/injection/", "https://howiai.example.com/p/newest"];
   const asPhone = <T>(run: () => T): T => {
-    const [device, tools] = [process.env.ORE_DEVICE, process.env.ORE_NO_TOOLS];
-    Object.assign(process.env, { ORE_DEVICE: "iphone", ORE_NO_TOOLS: "1" });
+    // The phone cannot find the Mac's yt-dlp. The no-tools flag alone still lets Bun.which find it (F1293).
+    const { ORE_DEVICE, ORE_NO_TOOLS, PATH } = process.env;
+    Object.assign(process.env, { ORE_DEVICE: "iphone", ORE_NO_TOOLS: "1", PATH: "/nonexistent" });
     const back = () => {
-      for (const [k, v] of [["ORE_DEVICE", device], ["ORE_NO_TOOLS", tools]] as const) v === undefined ? delete process.env[k] : (process.env[k] = v);
+      for (const [k, v] of Object.entries({ ORE_DEVICE, ORE_NO_TOOLS, PATH })) v === undefined ? delete process.env[k] : (process.env[k] = v);
     };
     try {
       const r = run();

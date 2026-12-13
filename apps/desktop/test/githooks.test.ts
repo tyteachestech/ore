@@ -9,11 +9,14 @@ import { join, resolve } from "node:path";
 const hooks = resolve(import.meta.dir, "../../../.githooks");
 const tmp = mkdtempSync(join(tmpdir(), "ore-hooks-"));
 const marker = join(tmp, "installed");
+const lock = join(tmp, "Library/Caches/ore/app-install.lock");
 const bin = join(tmp, "bin");
 mkdirSync(bin);
 // A fake bun: `bun install` notes that dependencies came first; `bun run app:install` records the branch built.
 writeFileSync(join(bin, "bun"), `#!/bin/sh\nif [ "$1" = install ]; then touch "${marker}.deps"; else [ -e "${marker}.deps" ] && echo "$(git rev-parse --abbrev-ref HEAD)" >> "${marker}"; fi\n`);
 chmodSync(join(bin, "bun"), 0o755);
+// As in update-retry.ts, the test installer must never find or relaunch the real Mac app.
+writeFileSync(join(bin, "lsappinfo"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
 const env = { ...process.env, HOME: tmp, PATH: `${bin}:${process.env.PATH}`, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" };
 
 function git(cwd: string, ...args: string[]) {
@@ -27,15 +30,15 @@ function commit(cwd: string, file: string) {
   git(cwd, "commit", "-qm", file);
 }
 async function installs(): Promise<string> {
-  // The hook installs in the background; give it a moment, then read what it built.
-  for (let i = 0; i < 30; i++) {
-    if (existsSync(marker) && !existsSync(join(tmp, "Library/Caches/ore/app-install.lock"))) break;
-    await Bun.sleep(50);
-  }
-  await Bun.sleep(100);
+  // Some commits start no install. Once one starts, let it release its lock before the next
+  // commit moves HEAD, or the background loop can build that commit too (F1293).
+  const started = `${marker}.deps`;
+  for (let i = 0; i < 30 && !existsSync(started); i++) await Bun.sleep(50);
+  if (!existsSync(started)) return "";
+  while (existsSync(lock)) await Bun.sleep(25);
   const out = existsSync(marker) ? (await Bun.file(marker).text()).trim() : "";
   rmSync(marker, { force: true });
-  rmSync(`${marker}.deps`, { force: true });
+  rmSync(started, { force: true });
   return out;
 }
 
@@ -106,7 +109,9 @@ describe("app reinstall hooks", () => {
     expect(await installs()).toBe("master");
   });
 
-  test("a commit elsewhere on master does not", async () => {
+  test("a commit elsewhere on master does not inherit the preceding install (F1293)", async () => {
+    commit(repo, "apps/desktop/before-docs.ts");
+    expect(await installs()).toBe("master");
     commit(repo, "docs/a.md");
     expect(await installs()).toBe("");
   });
@@ -118,21 +123,20 @@ describe("app reinstall hooks", () => {
     expect(await installs()).toBe("");
   });
 
-  test("pulling desktop changes into master reinstalls", async () => {
+  test("pulling desktop changes into master reinstalls after the original commit finishes (F1337)", async () => {
     const clone = join(tmp, "clone");
     git(tmp, "clone", "-q", repo, clone);
     git(clone, "config", "core.hooksPath", hooks);
     commit(repo, "apps/desktop/c.ts");
-    await installs();
+    expect(await installs()).toBe("master");
     git(clone, "pull", "-q", "--ff-only");
     expect(await installs()).toBe("master");
-    // A clone, a commit, a pull and two waits of up to 1.6 s each for the hook: more than bun's 5 s on a busy runner (F855).
+    // A clone, a commit, a pull and two waits for the installer can exceed bun's 5 s on a busy runner (F855).
   }, 20_000);
 });
 
 // F662: an installer killed mid-run left its lock behind, and every later pass skipped until it was removed by hand.
 describe("the installer's lock", () => {
-  const lock = join(tmp, "Library/Caches/ore/app-install.lock");
   const started = (pid: number) => Bun.spawnSync(["ps", "-o", "lstart=", "-p", String(pid)]).stdout.toString().replace(/\n$/, "");
   const hold = (owner?: string, minutesAgo = 0) => {
     rmSync(lock, { recursive: true, force: true });

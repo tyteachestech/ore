@@ -15,17 +15,26 @@ afterEach(() => {
   rmSync(root, { recursive: true, force: true });
 });
 
-function watched() {
+async function watched() {
   root = mkdtempSync(join(tmpdir(), "ore-watch-"));
-  for (const d of [".index", ".ore", ".git", "items/a"]) mkdirSync(join(root, d), { recursive: true });
   const asked: number[] = [];
-  stop = watchLibrary(root, () => asked.push(Date.now()), QUIET);
+  // Register first, then create the folders and a file in one burst. Otherwise macOS can
+  // report the folders as a separate change before the setup write even happens.
+  const ready = Promise.withResolvers<void>();
+  stop = watchLibrary(root, () => {
+    asked.push(Date.now());
+    ready.resolve();
+  }, QUIET);
+  await wait(50);
+  for (const d of [".index", ".ore", ".git", "items/a"]) mkdirSync(join(root, d), { recursive: true });
+  writeFileSync(join(root, "skills.yaml"), "initial");
+  await ready.promise;
+  asked.length = 0;
   return asked;
 }
 
 test("a burst of writes to synced files asks for one sync, once the folder is quiet", async () => {
-  const asked = watched();
-  await wait(50);
+  const asked = await watched();
   writeFileSync(join(root, "items/a/doc.md"), "one");
   await wait(40);
   writeFileSync(join(root, "items/a/notes.md"), "two");
@@ -37,9 +46,8 @@ test("a burst of writes to synced files asks for one sync, once the folder is qu
   expect(asked.length).toBe(1);
 });
 
-test("what never syncs asks for nothing", async () => {
-  const asked = watched();
-  await wait(50);
+test("what never syncs asks for nothing after setup settles (F1336)", async () => {
+  const asked = await watched();
   writeFileSync(join(root, ".index/ore.sqlite"), "x");
   writeFileSync(join(root, ".ore/lock"), "x");
   writeFileSync(join(root, ".git/HEAD"), "x");
@@ -51,8 +59,7 @@ test("what never syncs asks for nothing", async () => {
 });
 
 test("stopped, it asks for nothing more", async () => {
-  const asked = watched();
-  await wait(50);
+  const asked = await watched();
   stop();
   writeFileSync(join(root, "items/a/doc.md"), "after");
   await wait(QUIET * 3);
