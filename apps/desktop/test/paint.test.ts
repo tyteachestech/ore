@@ -57,3 +57,16 @@ test("nothing in the app sets or deletes a highlight except through paint.ts", (
   const direct = files.filter((f) => /CSS\.highlights\.(set|delete|clear)\(/.test(readFileSync(`${dir}/${f}`, "utf8")));
   expect(direct).toEqual([]);
 });
+
+// Found in the real Mac window (F-new-find-marks-stay-in-note): Find's marks for "r" and "re" stayed painted in the
+// note while he typed on to "retrieval". The note's repaint goes on the editor's root, whose own `outline: none`
+// (two classes) beat `.repaint` (one), so the class changed no style and WebKit repainted nothing.
+test("the repaint style wins over the note editor's own outline", () => {
+  const css = readFileSync(`${import.meta.dir}/../src/styles.css`, "utf8");
+  const classes = (sel: string) => (sel.match(/\./g) ?? []).length;
+  const rules = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].map((m) => ({ sels: m[1]!.split(",").map((s) => s.trim()), body: m[2]! }));
+  const repaint = rules.filter((r) => /outline:/.test(r.body)).flatMap((r) => r.sels).filter((s) => /\.ProseMirror\.repaint$/.test(s));
+  const own = rules.filter((r) => /outline:\s*(none|0)/.test(r.body)).flatMap((r) => r.sels).filter((s) => /\.ProseMirror$/.test(s));
+  expect(own.length).toBeGreaterThan(0);
+  for (const s of own) expect(repaint.some((r) => classes(r) > classes(s))).toBe(true);
+});
