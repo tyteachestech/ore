@@ -16,13 +16,15 @@ Baseline [build 937](https://github.com/tyteachestech/ore/commit/3a00680c). The 
 | [x] Visual polish | Compare Home, Sources, Reader, Review, Forge and Settings on both sizes. | Compared all six on an isolated library in WebKit at 1280×820 and 390×844. #771 covers session entry and New beside the reading time. Hardware checks remain separate. |
 | [x] Practice beyond recall | Rehearse moves from explanation to a new situation, an obstacle and a real attempt. | #761, rehearsal tests. An attempt remains self-reported. |
 | [ ] Gestures and haptics | Cancelling a gesture leaves controls usable. Feedback follows successful saves. | #766 covers cancellation. Check actual touch and haptic timing. |
-| [ ] Device verification | Record the exact build, Mac bundle verification, hardware results and any exceptions. | Confirmed build 942 (#771) on Mac and iPhone. #768 passed launch and return in iOS 27.0 and 27.2 simulators. Build 942 failed strict Mac signature verification. The locally signed copy passed, and #772 checks the bundle before replacing the app. Hands-on iPhone checks remain open. |
+| [ ] Device verification | Record the exact build, Mac bundle verification, hardware results and any exceptions. | Confirmed build 943 (#772) on Mac and iPhone. The installed Mac app passed strict signature verification after build 942 failed it. #768 passed launch and return in iOS 27.0 and 27.2 simulators. Hands-on iPhone checks remain open. |
 
 ## Performance baseline
 
 The [build 937 WebKit stress check](https://github.com/tyteachestech/ore/actions/runs/49040793321) passed with known exceptions. Its iPhone Sources result was 1,747 ms against 1,000 ms. Launch measured 3,225 ms against 3,000 ms and opening a review with 3,000 due took 2,357 ms against 2,000 ms. Opening the 6 MB book measured 1,770 ms against 2,000 ms. These are browser benchmark results. Keep physical phone timings separate.
 
 The [Mac speed check](../guides/bench.md) on 5490a12f (#772) used 10,000 exercises with 9,530 due. The first launch after building took 2,315 ms, over the 1,500 ms target. The macOS scan before the app started took 946 ms of that time. The next four launches took 1,213, 1,232, 1,174 and 1,232 ms. Across all five rounds, the slowest skill picker took 75 ms, article 85 ms, first question 483 ms and next question 108 ms. All four interactions met their targets. The first launch remains a miss.
+
+The installed helper in build 943 ran more slowly than the one in the Mac test app. On a disposable library with 10,000 exercises, five alternating reads after an initial pair gave median times of 396 ms for Today and 268 ms for the starting queue. Giving only the local helper [the permission Bun needs for just-in-time compilation](https://developer.apple.com/documentation/bundleresources/entitlements/com.apple.security.cs.allow-jit) lowered those times to 204 and 175 ms. The results matched. These are command timings. The first-launch result above still stands.
 
 ## Design decisions
 
