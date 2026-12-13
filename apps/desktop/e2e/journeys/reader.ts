@@ -1064,19 +1064,24 @@ journey("a long source still being drawn leaves the keys in the source note he c
   const title = "A long text drawn in slices";
   const body = Array.from({ length: 20000 }, (_, i) => `Paragraph ${i + 1} of a long text about spacing and retrieval, drawn a slice at a time.`).join("\n\n");
   const made = (await (await fetch(`http://localhost:${BRIDGE}/ore`, { method: "POST", body: JSON.stringify({ args: ["add", "--stdin", "--no-enrich", "--json"], stdin: `# ${title}\n\n${body}\n\nThe last paragraph.` }) })).json()) as { id: string };
+  // F-new-draw-click: keep the last slice pending until the first keystrokes reach the note.
+  const holdDraw = (hold: boolean) => page.evaluate((hold) => { (window as unknown as { __ORE_HOLD_DRAW?: boolean }).__ORE_HOLD_DRAW = hold; }, hold);
   try {
     await page.reload();
+    await holdDraw(true);
     await openSource(page, title);
     const pm = page.locator(".mynotes .note-editor .ProseMirror").first();
     await pm.click();
     if (await page.locator(".reader .doc").getByText("The last paragraph.").count()) throw new Error("the text was drawn whole before the click: no slice was left to draw");
     await page.keyboard.type("Spacing");
+    await holdDraw(false);
     await page.locator(".reader .doc").getByText("The last paragraph.").waitFor({ state: "attached", timeout: 30_000 });
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
     if (!(await pm.evaluate((el) => el.contains(document.activeElement)))) throw new Error("the text being ready took the keys out of the note");
     await page.keyboard.type(" works");
     await until("the note has what he typed", async () => ((await ore("notes", made.id)) as { text: string }).text.includes("Spacing works"));
   } finally {
+    await holdDraw(false).catch(() => {});
     await page.keyboard.press("Escape");
     await page.getByRole("button", { name: /^All sources/ }).click();
     await loaded(page);
