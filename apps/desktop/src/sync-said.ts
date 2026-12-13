@@ -7,7 +7,23 @@ export type SyncSay = (text: string, kind: "info" | "error") => void;
 // Last run in this app, including waits and failures after a previous successful sync.
 let problem = "";
 export const syncProblem = () => problem;
+const asksForSignIn = /sign in to Ore Cloud|check that Ore Sync is on and you’re signed in/i;
+let signIn = 0;
+/** Keep unrelated warnings, such as a full library. */
+export function signedInToSync() {
+  signIn++;
+  if (asksForSignIn.test(problem)) problem = "";
+}
 export const SYNC_UPDATED = "ore:sync-updated";
+
+/** Start before the first await. An old request can still ask for the sign-in that just succeeded. */
+export function syncAttempt(report: ReturnType<typeof syncTeller>): typeof report {
+  const started = signIn;
+  return (result) => {
+    if (started !== signIn && result instanceof Error && asksForSignIn.test(result.message)) return;
+    report(result);
+  };
+}
 
 export function syncTeller(device: string, say: SyncSay) {
   const told = new Set<string>();

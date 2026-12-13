@@ -4,7 +4,7 @@
 // wrote here is read again by the screens; a note changed on both devices, or a change past the free 1 GB, is said.
 import { listen } from "@tauri-apps/api/event";
 import { cancelOre, ore, oreJob, type SyncResult, type SyncStatus } from "./ore";
-import { syncTeller, type SyncSay } from "./sync-said";
+import { syncAttempt, syncTeller, type SyncSay } from "./sync-said";
 
 const EVERY = 60_000;
 /** How long a folder watch that failed at once waits before it is tried again. */
@@ -15,7 +15,7 @@ const WATCH_REST = 10 * 60_000;
 let watches = 0;
 
 export function keepInSync(changed: () => void, say: SyncSay): () => void {
-  const tell = syncTeller("this Mac", say);
+  const report = syncTeller("this Mac", say);
   let busy = false;
   // A change seen while a sync ran (one it may have missed): one more sync once it ends.
   let again = false;
@@ -52,6 +52,7 @@ export function keepInSync(changed: () => void, say: SyncSay): () => void {
     }
     manualWaiting = false;
     busy = true;
+    const tell = syncAttempt(report);
     again = false;
     try {
       // No answer about whether it's on (an older `ore`, the browser's stand-in library) is off.

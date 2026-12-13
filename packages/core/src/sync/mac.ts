@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { writeAtomic } from "../fsutil.ts";
 import { libraryRoot, type Library } from "../library.ts";
 import { resolve } from "node:path";
-import { emptyState, recoverNote, sync, type Result, type State } from "./client.ts";
+import { UNREADABLE_HISTORY, emptyState, recoverNote, sync, type Result, type State } from "./client.ts";
 import { fromRecoveryCode, keysFrom, newLibraryKey, recoveryCode } from "./crypto.ts";
 import { folderFiles } from "./folder.ts";
 import { httpRemote } from "./http.ts";
@@ -100,7 +100,13 @@ function context(lib: Library) {
   const session = read(SESSION);
   if (!session) throw new Error("Sign in to Ore Cloud to sync (Settings › Ore Cloud).");
   // The state is of one library: another library (ORE_LIBRARY, a move) starts with none.
-  const saved = existsSync(join(home(), STATE)) ? (JSON.parse(readFileSync(join(home(), STATE), "utf8")) as { library: string; state: State }) : null;
+  let saved: { library: string; state: State } | undefined;
+  try {
+    if (existsSync(join(home(), STATE))) saved = JSON.parse(readFileSync(join(home(), STATE), "utf8"));
+  } catch (e) {
+    if (e instanceof SyntaxError) throw new Error(UNREADABLE_HISTORY);
+    throw e;
+  }
   const state = saved?.library === lib.root ? saved.state : emptyState();
   return { code, session, state };
 }

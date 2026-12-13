@@ -1,5 +1,6 @@
+import { UNREADABLE_HISTORY } from "../../../packages/core/src/sync/client";
 import { Working } from "./Working";
-import { syncProblem, SYNC_UPDATED } from "./sync-said";
+import { signedInToSync, syncProblem, SYNC_UPDATED } from "./sync-said";
 import { popUpShift } from "./pop-up";
 import { BookOpen, CaretUpDown, GearSix, Tick, Keyboard, MagnifyingGlass, Minus, Plus, Sparkle, Target, X } from "./icons";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
@@ -733,6 +734,7 @@ export function CloudAccount() {
     }
     // What the shell holds now, whatever the answer was. A closed Apple sheet changes nothing and says nothing.
     const now = await cloud.signedIn().catch(() => !!was);
+    if (!was && now) signedInToSync();
     moved.current = now !== was;
     setSignedIn(now);
     setBusy(null);
@@ -906,7 +908,7 @@ export function SyncActivity({ read = historyOfNotes }: { read?: typeof historyO
       void read().then((v) => {
         if (n === reads && v && typeof v !== "string") setIndex(v);
         // In its own words: signed out is not a lost connection.
-      }, (e) => n === reads && setProblem(errorText(e, "read sync history")));
+      }, (e) => n === reads && setProblem(e instanceof SyntaxError ? UNREADABLE_HISTORY : errorText(e, "read sync history")));
     };
     refresh();
     // An automatic pass may have started before the last edit. Wait for the

@@ -92,6 +92,7 @@ export interface NoteVersion {
 
 /** Versions one note keeps in Note history beside its conflicts: its newest. */
 const NOTE_OWN = 10;
+const CONFLICT_LIMIT = 20;
 const notePath = (path: string) => /^(?:items|skills)\/.+\/notes\.md$/.test(path);
 function remember(state: State, id: string, prior: State["files"][string] | undefined, conflict = false) {
   if (!prior?.blob || !notePath(prior.path)) return;
@@ -103,7 +104,20 @@ function remember(state: State, id: string, prior: State["files"][string] | unde
   const all = [v, ...notes];
   const of = new Map<string, number>();
   const few = all.filter((n) => !n.conflict).filter((n) => of.set(n.id, (of.get(n.id) ?? 0) + 1).get(n.id)! <= NOTE_OWN);
-  state.notes = [...all.filter((n) => n.conflict).slice(0, 20), ...few.slice(0, 60)];
+  // Reserve a place for the newest conflict of each note, then fill spare places with
+  // older conflicts in the same order. A single note can still use all 20 places.
+  const conflicts = all.filter((n) => n.conflict);
+  const newest = new Map<string, NoteVersion>();
+  for (const version of conflicts) {
+    if (!newest.has(version.id)) newest.set(version.id, version);
+    if (newest.size === CONFLICT_LIMIT) break;
+  }
+  const kept = new Set(newest.values());
+  for (const version of conflicts) {
+    if (kept.size === CONFLICT_LIMIT) break;
+    kept.add(version);
+  }
+  state.notes = [...conflicts.filter((n) => kept.has(n)), ...few.slice(0, 60)];
 }
 
 /** Read only: preview or copy, never replace an open editor's newer work. */
@@ -135,6 +149,8 @@ export function pictureBytes(path: string, bytes: Uint8Array): Uint8Array {
   return b;
 }
 const PICTURE = /\.(jpe?g|png|gif|webp|avif)$/i;
+
+export const UNREADABLE_HISTORY = "Couldn’t read sync history on this device. Sync is paused. Keep your local files and report this problem.";
 
 export const emptyState = (): State => ({ seq: 0, files: {} });
 
