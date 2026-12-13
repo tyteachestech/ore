@@ -506,6 +506,18 @@ img.thumb { filter: brightness(0.86); }
 .picker-cell { height: 31px; display: grid; place-items: center; border-radius: 6px; font-size: 20px; line-height: 1; }
 .picker-cell:hover, .picker-cell[data-active] { background: var(--bg-hover); }
 .picker-cell:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--focus); }
+/* The iPhone's picker (F1346): the screen's width less the popover's gutters, seven icons a row,
+   and every icon, colour and button a 44 pt tap (a colour is a 32 pt circle with an unseen 6 pt ring past its edge, as in the skill editor). */
+.phone .picker { width: calc(100vw - 24px); }
+.phone .picker-head { height: auto; padding: 6px 4px 6px 12px; align-items: flex-start; }
+.phone .picker-colors { flex-wrap: wrap; gap: 12px; padding: 6px 0; }
+.phone .picker .swatch { position: relative; width: 32px; height: 32px; }
+.phone .picker .swatch::after { content: ""; position: absolute; inset: -7px; }
+.phone .picker-remove { flex: none; min-width: 44px; height: 44px; }
+.phone .picker-search, .phone .picker-tool { height: 44px; }
+.phone .picker-tool { width: 44px; }
+.phone .picker-grid { grid-template-columns: repeat(7, 1fr); }
+.phone .picker-cell { height: 44px; font-size: 24px; }
 .picker-note { display: block; padding: 24px 12px; color: var(--muted); text-align: center; }
 .keys-head { display: flex; align-items: center; gap: 4px; height: 50px; padding: 0 12px 0 16px; border-bottom: 1px solid var(--border); /* edge: divider */ }
 .keys-head h2 { font-size: 15px; font-weight: 600; margin: 0; }
@@ -2002,7 +2014,7 @@ button.try-card:hover { background: var(--bg-hover); }
 
 /* Quiz panel (D52 to D56): the finish step and chapter recalls float at the right of the reader;
    the source is blurred past reading until an answer is checked, then passages show like find. */
-.reader.quizzing .reader-scroll { padding-right: 420px; }
+:root:not(.phone) .reader.quizzing .reader-scroll { padding-right: 420px; }
 /* D361: hidden, one veil over the source blurs it past reading. The blur spreads from the eye
    (--veil-x/y, HideVeil.tsx) to the farthest corner and draws back into it; the stops are shares of that
    distance, so a resized window stays covered. On Tyler's Mac the veil's blur stayed over the whole page with the mask at 0%
@@ -2046,6 +2058,9 @@ button.try-card:hover { background: var(--bg-hover); }
   background: var(--bg-raised); border-radius: 14px; box-shadow: var(--float);
 }
 .quiz:focus-visible { outline: none; }
+/* The iPhone: the card fits the screen, and the source under it keeps its width (the Mac makes it 420 px of room,
+   which squeezed a phone's source to nothing and lost his place in it: F1344, F1345). */
+.phone .quiz { left: 8px; right: 8px; width: auto; }
 .quiz-head { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
 .quiz-steps { flex: 1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; }
 .quiz-steps span { height: 6px; border-radius: 4px; background: var(--bg-active); }
