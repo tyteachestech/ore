@@ -925,7 +925,7 @@ const FENCE = /^\s*(`{3,}|~{3,})[^`]*$|^\s*(\$\$)\s*$/;
 
 /** The first words of pasted text, to name it by: its first line that shows any, as `shownWords` reads it. Pasted
  *  text that opened on a code block was named "```python", a list "- first bullet", a table "| a | b |"
- *  (F-new-marks-in-title). A line of code or of a formula is taken as typed: its # is a comment or an include,
+ *  (F1350). A line of code or of a formula is taken as typed: its # is a comment or an include,
  *  its * a pointer, never a mark. Text that is all marks keeps its first line. */
 function firstWords(body: string): string {
   const lines = body.split("\n");

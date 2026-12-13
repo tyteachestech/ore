@@ -151,7 +151,7 @@ describe("ingest", () => {
   });
 
   // Seen in the app's lists: pasted text that opens on a code block was named "```python", a list "- first
-  // bullet", a quote "> A quoted…", a table "| a | b |", a rule "---" (F-new-marks-in-title). The name is the
+  // bullet", a quote "> A quoted…", a table "| a | b |", a rule "---" (F1350). The name is the
   // first words he would read, without the marks that lay them out; the text itself keeps every mark.
   test("pasted text that starts with code, a quote, a list, a table, a rule or a picture is named by its first words, not its Markdown marks", async () => {
     const lib = await tempLibrary();
