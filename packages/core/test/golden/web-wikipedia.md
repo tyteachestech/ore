@@ -6,14 +6,14 @@ url: https://en.wikipedia.org/wiki/Spaced_repetition
 author: Wikipedia
 published: 2001-08-09T02:05:34Z
 captured_at: <time>
-text_sha256: c2d30b511b4dafeebca9f0d341ec0bbd22f2307f431849ae4004eb6490f87a95
+text_sha256: d4c902ea2fa929428e793372f02a19ad8ee72d9e4cd193c8294616e85c2eb2aa
 status: inbox
 skills: []
 topics: []
 ---
 ![](https://thumb.wikimedia.org/wikipedia/commons/thumb/8/82/Leitner_system_alternative.svg/250px-Leitner_system_alternative.svg.png?utm_source=en.wikipedia.org&utm_campaign=parser&utm_content=thumbnail)
 
-In the Leitner system, correctly answered cards are advanced to the next, less frequent box, while incorrectly answered cards return to the first box for more aggressive review and repetition.
+In the [Leitner system](https://en.wikipedia.org/wiki/Leitner_system "Leitner system"), correctly answered cards are advanced to the next, less frequent box, while incorrectly answered cards return to the first box for more aggressive review and repetition.
 
 **Spaced repetition** is an [evidence-based learning](https://en.wikipedia.org/wiki/Evidence-based_learning "Evidence-based learning") technique that is usually performed with [flashcards](https://en.wikipedia.org/wiki/Flashcard "Flashcard"). Newly introduced and more difficult flashcards are shown more frequently, while older and less difficult flashcards are shown less frequently in order to exploit the psychological [spacing effect](https://en.wikipedia.org/wiki/Spacing_effect "Spacing effect"). The use of spaced repetition has been proven to increase the rate of learning.[^1]
 
@@ -25,7 +25,7 @@ Although the principle is useful in many contexts, spaced repetition is commonly
 
 ## History
 
-The method of spaced repetition was first conceived of in the 1880s by German scientist [Hermann Ebbinghaus](https://en.wikipedia.org/wiki/Hermann_Ebbinghaus "Hermann Ebbinghaus"). Ebbinghaus created the ' [forgetting curve](https://en.wikipedia.org/wiki/Forgetting_curve "Forgetting curve") '—a graph portraying the loss of learned information over time—and postulated that it can be curbed by reviewing such information at several intervals over a period of time.[^2]
+The method of spaced repetition was first conceived of in the 1880s by German scientist [Hermann Ebbinghaus](https://en.wikipedia.org/wiki/Hermann_Ebbinghaus "Hermann Ebbinghaus"). Ebbinghaus created the '[forgetting curve](https://en.wikipedia.org/wiki/Forgetting_curve "Forgetting curve")'—a graph portraying the loss of learned information over time—and postulated that it can be curbed by reviewing such information at several intervals over a period of time.[^2]
 
 It was also tested by [Thomas Landauer](https://en.wikipedia.org/wiki/Thomas_Landauer "Thomas Landauer") and [Robert A. Bjork](https://en.wikipedia.org/wiki/Robert_A._Bjork "Robert A. Bjork") in 1978; they gathered a group of psychology students, showing the students pictures of a certain individual followed by that individual's name. This is also known as a face-name association. With the repetition of seeing the person's name and face they were able to associate the name and face of that individual shown with the expansion of time due to the spaced repetition.[^3]
 
@@ -81,9 +81,9 @@ Several mechanisms were suggested for expanding intervals providing an additiona
 
 ### Software
 
-![](https://en.wikipedia.org/wiki/File:Anki_2.0.22_KDE4.en.story-ru-en.smallwindow.png)
+![](https://thumb.wikimedia.org/wikipedia/commons/thumb/4/43/Anki_2.0.22_KDE4.en.story-ru-en.smallwindow.png/250px-Anki_2.0.22_KDE4.en.story-ru-en.smallwindow.png?utm_source=en.wikipedia.org&utm_campaign=parser&utm_content=thumbnail)
 
-Anki being used for memorizing Russian vocabulary
+[Anki](https://en.wikipedia.org/wiki/Anki_\(software\) "Anki (software)") being used for memorizing Russian vocabulary
 
 Most spaced repetition software (SRS) is modeled after the manual style of learning with physical [flashcards](https://en.wikipedia.org/wiki/Flashcard "Flashcard"): items to memorize are entered into the program as question-answer pairs. When a pair is due to be reviewed, the question is displayed on a screen, and the user must attempt to answer. After answering, the user manually reveals the answer and then tells the program (subjectively) how difficult answering was. The program schedules pairs based on spaced repetition [algorithms](https://en.wikipedia.org/wiki/Algorithm "Algorithm"). Without a computer program, the user has to schedule physical flashcards; this is time-intensive and limits users to simple algorithms like the Leitner system.[^39]
 

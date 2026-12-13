@@ -1237,7 +1237,9 @@ function savedPictures(body: string, item: Item): string {
   return body.replace(IMG, (all, alt: string, src: string) => {
     // A `file://` link, or a path as the file wrote it ("images/neuron.png" in a notebook): neither is beside the kept copy.
     if (!src.startsWith("file:") && (/^[a-z][\w+.-]*:|^\/\/|^#/i.test(src) || src.startsWith("assets/"))) return all;
-    const i = saved.findIndex((p) => p.alt === alt);
+    // The same words, however each reader wrote them: one escapes an underscore (`\_`), an older one didn't.
+    const plain = (t: string) => t.replace(/\\([\\`*_{}[\]()#+\-.!>|~])/g, "$1");
+    const i = saved.findIndex((p) => plain(p.alt) === plain(alt));
     return i < 0 ? all : `![${alt}](${saved.splice(i, 1)[0]!.path})`;
   });
 }

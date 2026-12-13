@@ -100,15 +100,28 @@ function videoLinks(document: Document, url: string) {
   }
 }
 
+/** A line break inside a table cell arrives as `<br>` (the extractor, since 0.19.13). The Reader shows no raw HTML,
+ *  so the cell's two lines ran together as one word: the break is a space. Code keeps what it shows. */
+const cellBreaks = (md: string) => {
+  let fence: string | undefined;
+  return md.split("\n").map((line) => {
+    const mark = line.match(/^\s*(`{3,}|~{3,})/)?.[1];
+    if (mark && (!fence || mark.startsWith(fence))) fence = fence ? undefined : mark;
+    if (fence || mark || !/^\s*\|.*<br\s*\/?>/i.test(line)) return line;
+    return line.replace(/(`+)(?!`)[\s\S]+?(?<!`)\1(?!`)|\s*<br\s*\/?>\s*/gi, (all, code: string | undefined) => (code ? all : " "));
+  }).join("\n");
+};
+
 /** A footnote mark the extractor left as the page's markup, a link to nothing in the doc (F1231): a
  *  second mark of a note whose id sits on a paragraph inside its list item (Nature's references, in a table), or a mark
  *  whose note the page never sent (a LessWrong post). It becomes the note's own mark when the doc has a note of that
  *  number (the extractor keeps the page's numbers), else the raised number as the page showed it. */
 // Code (a page teaching footnote markup) is text to show: fences and code spans are matched first and kept.
+// The extractor writes a mark's brackets as it found them or as `&#91;3&#93;` (0.19.13): both are read.
 const strayMarks = (md: string) =>
-  md.replace(/(?:^|\n)(`{3,}|~{3,})[^\n]*\n[\s\S]*?\n\1[^\S\n]*(?=\n|$)|`[^`\n]+`|<sup\b[^>]*>\s*(?:<span\b[^>]*>\s*)?<a\s[^>]*href="#[^"]*"[^>]*>\s*(\[?)(\d{1,4})(\]?)\s*<\/a>\s*(?:<\/span>\s*)?<\/sup>/g,
+  md.replace(/(?:^|\n)(`{3,}|~{3,})[^\n]*\n[\s\S]*?\n\1[^\S\n]*(?=\n|$)|`[^`\n]+`|<sup\b[^>]*>\s*(?:<span\b[^>]*>\s*)?<a\s[^>]*href="#[^"]*"[^>]*>\s*(\[|&#91;)?(\d{1,4})(\]|&#93;)?\s*<\/a>\s*(?:<\/span>\s*)?<\/sup>/g,
     (all: string, _fence: string | undefined, open: string | undefined, n: string | undefined, close: string | undefined) =>
-      n === undefined ? all : new RegExp(`^\\[\\^${n}\\]:`, "m").test(md) ? `[^${n}]` : `<sup>${open}${n}${close}</sup>`);
+      n === undefined ? all : new RegExp(`^\\[\\^${n}\\]:`, "m").test(md) ? `[^${n}]` : `<sup>${open ? "[" : ""}${n}${close ? "]" : ""}</sup>`);
 
 /** Footnotes in a list Defuddle doesn't know (Wait But Why's second, "footnotes2" list): marked the
  *  way it reads them, so they become Markdown footnotes and their markers jump to them. A list is
@@ -407,6 +420,13 @@ function paperAuthors(doc: Document): string | undefined {
   return names.length === 1 ? names[0] : names.length === 2 ? names.join(" and ") : `${names[0]} et al.`;
 }
 
+/** A figure on Wikipedia (any MediaWiki site) is a link to the page about its file. In the text that is a picture:
+ *  a click opens it large (D143) where the link would have left for the browser. The extractor took the link off
+ *  itself until 0.19.13. */
+function wikiFigures(doc: Document) {
+  for (const a of doc.querySelectorAll("a.mw-file-description")) if (a.querySelector("img")) a.replaceWith(...a.childNodes);
+}
+
 /** Wikipedia's formulas as the TeX their authors wrote (each one's annotation), not TeX rebuilt from
  *  its MathML, which comes out as `\left(\right. log \left(t\right)`. */
 function wikiMath(doc: Document) {
@@ -535,6 +555,9 @@ async function discourse(doc: Document, url: string): Promise<string | undefined
     const link = (text: string, href: string) => Object.assign(mk("a", text), { href });
     // An image's file name and size under it, and avatars, are the forum's chrome.
     for (const x of body.querySelectorAll(".lightbox-wrapper .meta, img.avatar, .quote-controls")) x.remove();
+    // A picture's wrapper is a block only for the forum's viewer: as a block, a picture under a list item's words
+    // became a paragraph of its own and spread the whole list out.
+    for (const w of body.querySelectorAll("li div.lightbox-wrapper")) w.replaceWith(...w.childNodes);
     // A date as its reader sees it (the page holds it in a form Defuddle drops).
     for (const d of body.querySelectorAll(".discourse-local-date")) d.replaceWith(d.getAttribute("data-email-preview") ?? d.textContent ?? "");
     // A quoted post under the name of who wrote it, linked when it is from elsewhere.
@@ -819,6 +842,7 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     crossRefs(document as unknown as Document);
     inlineCustom(document as unknown as Document);
     sectionHeaders(document as unknown as Document);
+    wikiFigures(document as unknown as Document);
     wikiMath(document as unknown as Document);
     pandocMath(document as unknown as Document);
     // MathML's XML annotations are alternate representations. Defuddle can turn both into one formula.
@@ -839,7 +863,7 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     document.head?.insertAdjacentHTML("afterbegin", '<meta property="og:image" content="https://ore.invalid/none">');
     Object.defineProperty(document, "defaultView", { value: null });
     const r = await quiet(() => Defuddle(document as unknown as Document, url, { markdown: true }));
-    const markdown = strayMarks(chartLinks(inlineMath(htmlTables(r.content.trim()))));
+    const markdown = strayMarks(chartLinks(inlineMath(cellBreaks(htmlTables(r.content.trim())))));
     if (markdown.length > min) {
       // Only the charts the article kept (one in a sidebar is gone with it).
       const assets = charts.filter((a) => markdown.includes(`assets/${a.name}`));

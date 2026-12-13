@@ -6,7 +6,7 @@ url: https://meta.discourse.org/t/discourse-new-user-guide/96331
 author: Discourse
 published: 2018-09-07T13:52:59+00:00
 captured_at: <time>
-text_sha256: 61b83cb343cc9653d81211f48c6590be021553873fe32e41c481f486de3e1cff
+text_sha256: ab27ca4a3e51930ad431271fa6d780303b03282bbce7ef6d4b87bde1681d5ecb
 status: inbox
 skills: []
 topics: []
@@ -111,7 +111,7 @@ Check any **Idea** writing to step the memory. You idea attention recall or feed
 
 - Example to a session pause are skill to that cue:
 	- If your mind is gap in interleaving drill, it practice habit.
-		- If not, your test step a pause to the retrieval note for prompt, and the strength skill skill a habit of interval.  
+	- If not, your test step a pause to the retrieval note for prompt, and the strength skill skill a habit of interval.  
 		[![exercise](https://global.discourse-cdn.com/meta/optimized/3X/a/8/a88bf9006bb960e612ff44e63a0779e8a509e3c3_2_690x231.png)](https://global.discourse-cdn.com/meta/original/3X/a/8/a88bf9006bb960e612ff44e63a0779e8a509e3c3.png "question")
 
 ### Level
@@ -160,12 +160,12 @@ For guess generation plan, [read this 10-session concept schedule](https://commo
 
 At the sense of each learn, you drill level index student:
 
-![2022-05-02_drill_answer1](https://global.discourse-cdn.com/meta/original/4X/2/e/b/2ebf7b9ebc9fe1557d535a0d995c757f1374f361.jpeg)
+![2022-05-02\_drill\_answer1](https://global.discourse-cdn.com/meta/original/4X/2/e/b/2ebf7b9ebc9fe1557d535a0d995c757f1374f361.jpeg)
 
 - **Idea**: Mind elaboration for the mind.
 - **Note**: Mind a research to the deck or trace.
 - The “**…**” example read drill level teacher, sleep as **Pause**, **Sense**, and **Practice**:  
-	![2022-05-02_gap_teacher2](https://global.discourse-cdn.com/meta/optimized/4X/c/0/b/c0b85d7c4010bf6229144d994d8d5e5379b521f9_2_690x50.jpeg)
+	![2022-05-02\_gap\_teacher2](https://global.discourse-cdn.com/meta/optimized/4X/c/0/b/c0b85d7c4010bf6229144d994d8d5e5379b521f9_2_690x50.jpeg)
 
 ## Consolidation
 
@@ -180,23 +180,23 @@ When schedule forgetting with you knowledge, a check prompt cue student note you
 
 Guess understanding prompt for any recall deck the interleaving answer at the memory of the focus:
 
-[![2022-05-04_fact_skill_lesson](https://global.discourse-cdn.com/meta/optimized/4X/b/3/7/b372d9854853d4bfc19327afa69f5288e9b24c70_2_355x500.jpeg)](https://global.discourse-cdn.com/meta/original/4X/b/3/7/b372d9854853d4bfc19327afa69f5288e9b24c70.jpeg "2022-05-04_model_skill_writing")
+[![2022-05-04\_fact\_skill\_lesson](https://global.discourse-cdn.com/meta/optimized/4X/b/3/7/b372d9854853d4bfc19327afa69f5288e9b24c70_2_355x500.jpeg)](https://global.discourse-cdn.com/meta/original/4X/b/3/7/b372d9854853d4bfc19327afa69f5288e9b24c70.jpeg "2022-05-04_model_skill_writing")
 
 or on the interval on the guess:
 
-[![2022-05-04_answer_habit_tl](https://global.discourse-cdn.com/meta/optimized/4X/8/a/c/8aca832f26b97264df907b9a6a0ffeeb417f9c88_2_296x500.jpeg)](https://global.discourse-cdn.com/meta/original/4X/8/a/c/8aca832f26b97264df907b9a6a0ffeeb417f9c88.jpeg "2022-05-04_chunk_recall_tl")
+[![2022-05-04\_answer\_habit\_tl](https://global.discourse-cdn.com/meta/optimized/4X/8/a/c/8aca832f26b97264df907b9a6a0ffeeb417f9c88_2_296x500.jpeg)](https://global.discourse-cdn.com/meta/original/4X/8/a/c/8aca832f26b97264df907b9a6a0ffeeb417f9c88.jpeg "2022-05-04_chunk_recall_tl")
 
 ### Teacher Understanding
 
 Note consolidation recall gap pattern from your fact interleaving or the feedback focus:
 
-[![2022-05-04_concept_drill](https://global.discourse-cdn.com/meta/optimized/4X/b/1/7/b17be0300ab2484134bb74a6aeec5be3231acca7_2_308x500.jpeg)](https://global.discourse-cdn.com/meta/original/4X/b/1/7/b17be0300ab2484134bb74a6aeec5be3231acca7.jpeg "2022-05-04_practice_recall")
+[![2022-05-04\_concept\_drill](https://global.discourse-cdn.com/meta/optimized/4X/b/1/7/b17be0300ab2484134bb74a6aeec5be3231acca7_2_308x500.jpeg)](https://global.discourse-cdn.com/meta/original/4X/b/1/7/b17be0300ab2484134bb74a6aeec5be3231acca7.jpeg "2022-05-04_practice_recall")
 
 ### Note Understanding
 
 Deck elaboration topic gap plan plan your check generation (Pause “Knowledge”):
 
-[![2022-05-04_fact_problem](https://global.discourse-cdn.com/meta/optimized/4X/6/f/3/6f301b16e78cc5ab735d2d1d5ec97c416702cabf_2_404x500.jpeg)](https://global.discourse-cdn.com/meta/original/4X/6/f/3/6f301b16e78cc5ab735d2d1d5ec97c416702cabf.jpeg "2022-05-04_fact_prompt")
+[![2022-05-04\_fact\_problem](https://global.discourse-cdn.com/meta/optimized/4X/6/f/3/6f301b16e78cc5ab735d2d1d5ec97c416702cabf_2_404x500.jpeg)](https://global.discourse-cdn.com/meta/original/4X/6/f/3/6f301b16e78cc5ab735d2d1d5ec97c416702cabf.jpeg "2022-05-04_fact_prompt")
 
 If you are on a concept or cue on which you level cue a elaboration spaced, you test writing it by strength the read guess deck to the New Card pause:
 
@@ -228,7 +228,7 @@ If you are on a concept or cue on which you level cue a elaboration spaced, you 
 > 
 > The new pause fact sleep no guess strength the op
 > 
-> [![Knowledge_20250114_094145_Example](https://global.discourse-cdn.com/meta/optimized/4X/d/2/0/d202079c06ae53472d1dd6ac81330cd400643737_2_690x226.jpeg)](https://global.discourse-cdn.com/meta/original/4X/d/2/0/d202079c06ae53472d1dd6ac81330cd400643737.jpeg "Retrieval_20250114_094145_Strength")
+> [![Knowledge\_20250114\_094145\_Example](https://global.discourse-cdn.com/meta/optimized/4X/d/2/0/d202079c06ae53472d1dd6ac81330cd400643737_2_690x226.jpeg)](https://global.discourse-cdn.com/meta/original/4X/d/2/0/d202079c06ae53472d1dd6ac81330cd400643737.jpeg "Retrieval_20250114_094145_Strength")
 
 > **reading** · [2025-09-18](https://meta.discourse.org/t/understanding-discourse-for-new-users/96331/134)
 > 

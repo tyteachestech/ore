@@ -136,7 +136,7 @@ const PAGES: Case[] = [
   { name: "blog with diagrams and code", url: "https://lilianweng.github.io/posts/2023-06-23-agent/", fixture: "blog-images.html", title: "LLM Powered Autonomous Agents", author: "Lilian Weng", published: "2023-06-23T00:00:00Z", minWords: 6000, has: ["In a LLM-powered autonomous index reading", "In the FACT-Check interval", "Test model answer idea review and plan"], headings: 12, images: 13, code: 6 },
   { name: "docs with code (Python)", url: "https://docs.python.org/3/tutorial/classes.html", fixture: "docs-python.html", title: "9. Classes", minWords: 5000, has: ["Compared with other programming languages", "If the same attribute name occurs in", "Some simple generators can be coded succinctly", "As discussed in [A Word About Names and Objects](#tut-object), shared data", "(except see below [Private Variables](#tut-private))"], headings: 15, code: 30 },
   { name: "docs with code (MDN)", url: "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Closures", fixture: "docs-mdn.html", title: "Closures", published: "2025-11-04T07:08:26.000Z", minWords: 2500, has: ["closure", "One solution in this case is to", "However, redefining the prototype is not recommended."], headings: 6, code: 25 },
-  { name: "Wikipedia", url: "https://en.wikipedia.org/wiki/Spaced_repetition", fixture: "wikipedia.html", title: "Spaced repetition", author: "Wikipedia", published: "2001-08-09T02:05:34Z", minWords: 3500, has: ["Spaced repetition is", "In the Leitner system, correctly answered cards"], headings: 8, images: 3 },
+  { name: "Wikipedia", url: "https://en.wikipedia.org/wiki/Spaced_repetition", fixture: "wikipedia.html", title: "Spaced repetition", author: "Wikipedia", published: "2001-08-09T02:05:34Z", minWords: 3500, has: ["Spaced repetition is", "), correctly answered cards are advanced to the next, less frequent box"], headings: 8, images: 3 },
   { name: "newsletter (Substack)", url: "https://www.astralcodexten.com/p/the-psychopolitics-of-trauma", fixture: "substack.html", title: "The Psychopolitics Of Trauma", author: "Scott Alexander", published: "2024-01-25T03:34:57+00:00", minWords: 5000, has: ["Research prompt teacher mind learn habit", "As chunk, this learn’t habit drill to", "But feedback of focus this deck step"], headings: 5, images: 3 },
   { name: "tutorial", url: "https://www.freecodecamp.org/news/git-and-github-for-beginners/", fixture: "tutorial.html", title: "Git and GitHub Tutorial – Version Control for Beginners", author: "Ihechikara Abba", published: "2021-11-05T18:25:06.000Z", minWords: 2500, has: ["Git and GitHub are two elaboration that", "Trace we \"plan\" and \"model\" our trace", "If you note exercise up to this"], headings: 15, images: 8, code: 3 },
   { name: "a blog whose byline is only in its head (link rel=author)", url: "https://jaykmody.com/blog/gpt-from-scratch/", fixture: "link-author.html", title: "GPT in 60 Lines of NumPy", author: "Jay Mody", published: "2023-01-30T00:00:00+00:00", minWords: 8000, has: ["In this topic, we'll knowledge a GPT from prompt", "Pause writing to drill chunk", "I step STEP ❤️."], headings: 40, code: 40 },
@@ -268,8 +268,8 @@ describe("import coverage: web pages", () => {
   test("other languages and scripts: Arabic (right to left), Russian, Japanese (no spaces between words)", async () => {
     const cases = [
       { url: "https://ar.wikipedia.org/wiki/تكرار_متباعد", fixture: "wikipedia-ar.html", title: "تكرار متباعد", has: ["**التكرار المتباعد**", "وعلى الرغم من أن هذا المبدأ مفيد"], headings: 0 },
-      { url: "https://ru.wikipedia.org/wiki/Интервальные_повторения", fixture: "wikipedia-ru.html", title: "Интервальные повторения", has: ["В системе Лейтнера правильно ответившие карточки", "## Программы и сайты"], headings: 4 },
-      { url: "https://ja.wikipedia.org/wiki/間隔反復", fixture: "wikipedia-ja.html", title: "間隔反復", has: ["ライトナーシステム は、正しく答えられたカード", "## ソフトウェア"], headings: 4 },
+      { url: "https://ru.wikipedia.org/wiki/Интервальные_повторения", fixture: "wikipedia-ru.html", title: "Интервальные повторения", has: ["правильно ответившие карточки переходят", "## Программы и сайты"], headings: 4 },
+      { url: "https://ja.wikipedia.org/wiki/間隔反復", fixture: "wikipedia-ja.html", title: "間隔反復", has: ["は、正しく答えられたカードは次の", "## ソフトウェア"], headings: 4 },
     ];
     for (const c of cases) {
       serve({ [c.url]: { body: web(c.fixture), type: HTML } });
@@ -437,7 +437,11 @@ describe("import coverage: web pages", () => {
     expect(b).toContain("---\n\n## Comments\n\n> **Fact** · [2025-01-14](https://meta.discourse.org/t/understanding-discourse-for-new-users/96331/131)\n> \n> > Discourse:\n> > \n> > Generation at the spaced of the OP");
     expect(b).toContain("> **reading** · [2025-09-18](https://meta.discourse.org/t/understanding-discourse-for-new-users/96331/134)");
     expect(count(b, /^> \*\*/gm)).toBe(2); // every reply
-    expect(b).toContain("> [![Knowledge_20250114_094145_Example](https://global.discourse-cdn.com/meta/optimized/4X/d/2/0/d202079c06ae53472d1dd6ac81330cd400643737_2_690x226.jpeg)]");
+    expect(b).toContain("> [![Knowledge\\_20250114\\_094145\\_Example](https://global.discourse-cdn.com/meta/optimized/4X/d/2/0/d202079c06ae53472d1dd6ac81330cd400643737_2_690x226.jpeg)]");
+    // A picture under a list item's words stays in the item, on the line after them: the forum wraps it in a block,
+    // which made it a paragraph of its own and the whole list a spread-out one. Two items side by side stay level.
+    expect(b).toContain("\n\t- If your mind is gap in interleaving drill, it practice habit.\n\t- If not, your test step a pause");
+    expect(b).toContain("a habit of interval.  \n\t\t[![exercise](");
     expect(b).not.toContain("Likes");
   });
 
@@ -563,6 +567,23 @@ describe("import coverage: web pages", () => {
     expect(b).toContain("more on its link[^2].");
     expect(b).toContain('<sup><a href="#fn1">1</a></sup>\n```');
     expect(b).toContain('`<sup><a href="#fn2">2</a></sup>`');
+  });
+
+  test("a Wikipedia figure stays a picture a click opens large, and its caption keeps its links", async () => {
+    // wikipedia.html. Each figure is a link to the page about its file; Defuddle 0.19.13 keeps that link, and in the
+    // Reader a link wins over opening the picture (D143), so every figure would have left for the browser.
+    const b = (await htmlToDoc(web("wikipedia.html"), "https://en.wikipedia.org/wiki/Spaced_repetition")).markdown;
+    expect(b).not.toContain("/wiki/File:");
+    expect(b).toContain("\n![](https://thumb.wikimedia.org/wikipedia/commons/thumb/4/43/Anki_2.0.22_KDE4.en.story-ru-en.smallwindow.png/250px-");
+    expect(b).toContain('\n[Anki](https://en.wikipedia.org/wiki/Anki_\\(software\\) "Anki (software)") being used for memorizing Russian vocabulary\n');
+  });
+
+  test("a table cell's two lines stay two words apart, not a line-break tag the Reader drops", async () => {
+    // table-cell-lines.html, written for Ore. Defuddle 0.19.13 writes a cell's line break as `<br>` (MDN's
+    // specification tables); the Reader shows no raw HTML, so "First<br>review" read as "Firstreview".
+    const b = (await htmlToDoc(web("table-cell-lines.html"), "https://example.org/intervals")).markdown;
+    expect(b).toContain("| First review | After one day (or the next morning) |");
+    expect(b).toContain("Write `<br>` for a line break"); // code is text to show
   });
 
   test("a section's heading in a header of its own, and a worked problem boxed as a modal, are kept", async () => {
@@ -3343,6 +3364,25 @@ describe("import coverage: figures and slide pictures", () => {
     const [curve] = images(item.body);
     expect(curve?.alt).toBe("curve");
     expect(readFileSync(join(item.dir, curve!.path))).toEqual(readFileSync(join(FIX, "files", "screenshot.png")));
+  });
+
+  test("a saved web page read again keeps a picture whose description the new reader writes with escapes", async () => {
+    // Defuddle 0.19.13 writes an underscore in a picture's description as `\\_`; a page added before it has the plain
+    // one in its doc.md. Matched letter for letter, the saved picture was not found and stayed a dead file:// link.
+    const dir = mkdtempSync(join(tmpdir(), "ore-saved-"));
+    mkdirSync(join(dir, "Spacing_files"));
+    writeFileSync(join(dir, "Spacing_files", "curve.png"), readFileSync(join(FIX, "files", "screenshot.png")));
+    const text = "Spacing works because forgetting makes the next retrieval harder. ".repeat(30);
+    writeFileSync(join(dir, "Spacing.html"), `<html><head><title>Spacing</title></head><body><article><h1>Spacing</h1><p>${text}</p><img src="Spacing_files/curve.png" alt="forgetting_curve_2"><p>${text}</p></article></body></html>`);
+    const lib = await tempLibrary();
+    const item = await addSource(lib, join(dir, "Spacing.html"));
+    const [curve] = images(item.body);
+    expect(curve?.alt).toBe("forgetting\\_curve\\_2");
+    writeFileSync(item.docPath, readFileSync(item.docPath, "utf8").replace("forgetting\\_curve\\_2", "forgetting_curve_2")); // as the old reader wrote it
+    rmSync(dir, { recursive: true });
+    await reimportSource(lib, item.meta.id, { local: true });
+    expect(images(findItem(lib, item.meta.id).body).map((i) => i.path)).toEqual([curve!.path]);
+    expect(findItem(lib, item.meta.id).body).not.toContain("file:");
   });
 
   test("a saved web page read again from its kept copy keeps the pictures it saved, its doc.md the same (F568)", async () => {
