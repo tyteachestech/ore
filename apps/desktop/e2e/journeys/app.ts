@@ -287,7 +287,7 @@ journey("⌘K: Esc clears what was typed first, then closes", async (page) => {
   await until("a second Esc closes it", async () => (await input.count()) === 0);
 });
 
-journey("⌘K: words that start with a dash are searched for, never read as flags (F-new-dash-words)", async (page) => {
+journey("⌘K: words that start with a dash are searched for, never read as flags (F1348)", async (page) => {
   // What he typed went to `ore search` as a bare argument: "--illusion…" failed with "unknown option", and "--"
   // alone made --json the query, so the palette showed a SyntaxError. It goes as --query=<words> now.
   const input = page.locator("[cmdk-input]");

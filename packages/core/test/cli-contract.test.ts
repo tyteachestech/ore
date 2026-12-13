@@ -195,7 +195,7 @@ describe("doctor", () => {
 describe("what the app sends", () => {
   // The app starts a skill's Review with `due --skill=<id>`, and with nothing due asks for that skill's future
   // reviews to offer Practise anyway (F1140). The CLI refused --early without --source, the app took the failure
-  // for "none", and the offer never showed (F-new-skill-practice).
+  // for "none", and the offer never showed (F1347).
   test("due --early lists one skill's future reviews, soonest first, as it does a source's", async () => {
     const lib = await tempLibrary();
     const item = await addText(lib, "# Spacing\n\nSpaced practice beats massed practice.");
@@ -216,7 +216,7 @@ describe("what the app sends", () => {
   // ⌘K sent what he typed as a bare argument: words that start with a dash ("-ing", "- /", "--force") were read
   // as flags and the search failed with "unknown option", and "--" alone turned --json into the query, which the
   // palette showed as a SyntaxError. A new skill's name went the same way. The app now sends both as --query=
-  // and --name= (F-new-dash-words; `opt` in apps/desktop/src/ore.ts says why free text goes in that form).
+  // and --name= (F1348; `opt` in apps/desktop/src/ore.ts says why free text goes in that form).
   test("search --query= and skills add --name= take words that start with a dash", async () => {
     const lib = await tempLibrary();
     await addText(lib, "# Suffixes\n\nThe ending -ing marks a gerund, and git push --force rewrites a branch.");
