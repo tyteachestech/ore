@@ -16,8 +16,6 @@ const READ_ON = 3;
 /** Within this much of a screen of the place, he is back. */
 const NEAR = 0.5;
 
-export type WayBack = ReturnType<typeof wayBack>;
-
 /** `screen`: the height of the text in view, in the same units as the positions. */
 export function wayBack(screen: () => number) {
   /** Where the trip started; null when there is none. */

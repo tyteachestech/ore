@@ -35,3 +35,7 @@ jobs:
         run: bun run ios:init
       - working-directory: apps/phone
         run: bun run tauri ios build --debug --target aarch64-sim
+      # The iPhone shell's Rust as the phone compiles it (the iOS-only code). Warnings fail it: clippy's defaults are
+      # likely bugs, not style. After the build, which makes the dist-phone/ the crate embeds.
+      - working-directory: apps/phone/src-tauri
+        run: cargo clippy --target aarch64-apple-ios-sim --lib -- -D warnings
