@@ -9,7 +9,9 @@ import UIKit
 import WebKit
 
 private var token: String?
-private var installed = false
+// Keep Tauri's delegate alive for the lifetime of the app. Clearing UIKit's delegate
+// below can release its last owner, leaving accessibility with a dangling reference.
+private var installedDelegate: UIApplicationDelegate?
 /// Past this the wake is ended as failed: iOS ends the app's time at 30 s, and counts that against it.
 private let LIMIT: TimeInterval = 25
 
@@ -59,8 +61,8 @@ private func pull(_ done: @escaping (Bool?) -> Void) {
 }
 
 private func install() {
-  guard !installed, let delegate = UIApplication.shared.delegate else { return }
-  installed = true
+  guard installedDelegate == nil, let delegate = UIApplication.shared.delegate else { return }
+  installedDelegate = delegate
   let cls: AnyClass = type(of: delegate)
   let registered: @convention(block) (AnyObject, UIApplication, NSData) -> Void = { _, _, data in
     token = (data as Data).map { String(format: "%02x", $0) }.joined()
@@ -99,7 +101,7 @@ public func orePushInstall() {
 @_cdecl("ore_push_start")
 public func orePushStart() {
   DispatchQueue.main.async {
-    if installed && token != nil { return }
+    if installedDelegate != nil && token != nil { return }
     install()
     UIApplication.shared.registerForRemoteNotifications()
   }

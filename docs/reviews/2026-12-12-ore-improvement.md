@@ -26,5 +26,6 @@ The [build 937 WebKit stress check](https://github.com/tyteachestech/ore/actions
 
 - Confirmed in the December 11–12 design review. Keep A for everyday sessions and B’s warm spotlight for rare milestones. Present substantially different interactions before committing to major changes.
 - Keep the [daily session principles](../design/daily-session.md). Reward recall and application. A missed day costs nothing. A rating must be honest and the next exercise must be ready without waiting.
-- Open choice. Try the same 43-day recall as a brief cue during review, a session-ending spotlight or a comparison of two answers. Use the comparison only with a matching question and two saved answers. Record the selection and its reason here.
+- December 12 feedback. Try a brief cue during review and a spotlight at the end for a rare recall. Leave answer comparisons out of automatic rewards. Only bring two attempts together when comparing them teaches something specific. The existing optional Then and Now activity is unchanged.
+- Keep the reward independent of how someone answers. A response may be long. Explore speaking an answer into editable text, drawing a diagram or working through a question with Mole in a Socratic conversation. These are design directions.
 - Evaluate the chosen cue by whether a learner notices what improved, can continue without interruption and comes back voluntarily. Check later recall on the same skill separately from enjoyment.
