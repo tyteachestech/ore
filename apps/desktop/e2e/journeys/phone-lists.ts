@@ -1657,7 +1657,7 @@ journey("phone: Edit exercises… in a source's held menu lists its exercises, a
   await box.waitFor({ state: "detached" });
 }, "phone");
 
-journey("phone: a skill's icon picker fits the screen, and its icons, colours, filter and Remove are 44 pt taps (F-new-phone-icon-picker)", async (page) => {
+journey("phone: a skill's icon picker fits the screen, and its icons, colours, filter and Remove are 44 pt taps (F1346)", async (page) => {
   // The Mac's picker, 392 px wide with 32 px cells, opened as it was on the phone: Remove was cut by the screen's edge.
   await tap(page, page.getByRole("button", { name: "Open menu" }));
   await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Learning" }));

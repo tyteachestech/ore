@@ -506,7 +506,7 @@ img.thumb { filter: brightness(0.86); }
 .picker-cell { height: 31px; display: grid; place-items: center; border-radius: 6px; font-size: 20px; line-height: 1; }
 .picker-cell:hover, .picker-cell[data-active] { background: var(--bg-hover); }
 .picker-cell:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--focus); }
-/* The iPhone's picker (F-new-phone-icon-picker): the screen's width less the popover's gutters, seven icons a row,
+/* The iPhone's picker (F1346): the screen's width less the popover's gutters, seven icons a row,
    and every icon, colour and button a 44 pt tap (a colour is a 32 pt circle with an unseen 6 pt ring past its edge, as in the skill editor). */
 .phone .picker { width: calc(100vw - 24px); }
 .phone .picker-head { height: auto; padding: 6px 4px 6px 12px; align-items: flex-start; }
@@ -2059,7 +2059,7 @@ button.try-card:hover { background: var(--bg-hover); }
 }
 .quiz:focus-visible { outline: none; }
 /* The iPhone: the card fits the screen, and the source under it keeps its width (the Mac makes it 420 px of room,
-   which squeezed a phone's source to nothing and lost his place in it: F-new-phone-finish-card, F-new-phone-finish-place). */
+   which squeezed a phone's source to nothing and lost his place in it: F1344, F1345). */
 .phone .quiz { left: 8px; right: 8px; width: auto; }
 .quiz-head { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
 .quiz-steps { flex: 1; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; }

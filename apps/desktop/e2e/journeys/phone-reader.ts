@@ -836,7 +836,7 @@ journey("phone: a hold on a question in Collected has its actions, and Delete qu
   await row.waitFor();
 }, "phone");
 
-journey("phone: Finish's card sits inside the screen, the source keeps its width under it, and closing it leaves him where he was (F-new-phone-finish-card, F-new-phone-finish-place)", async (page) => {
+journey("phone: Finish's card sits inside the screen, the source keeps its width under it, and closing it leaves him where he was (F1344, F1345)", async (page) => {
   // The Mac's card is 392 px wide at the reader's right and makes the source 420 px of room. On a 390 pt screen
   // the card hung 18 pt off the left edge, and the source, squeezed to no width, came back at its end.
   await phoneSource(page, TESTING);
