@@ -20,6 +20,7 @@ import { emptyHints, foldPlugin, notionKeys, notionRules, pasteLink, pastePlain,
 
 const AS_TYPED = { spellcheck: "false", autocorrect: "off", autocapitalize: "off" };
 
+/** A Milkdown editor over one note. `onChange` gets the editor's own Markdown after each edit. */
 export async function createEditor(root: HTMLElement, markdown: string, onChange: (md: string) => void, plugins: MilkdownPlugin[] = []): Promise<Editor> {
   return Editor.make()
     .config((ctx) => {
