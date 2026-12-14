@@ -1,0 +1,29 @@
+{
+ "key": "63905aed2ed77e59",
+ "add": "https://raw.githubusercontent.com/GITenberg/Frankenstein_84/c98a483bd1f34e7366126b81bcedd1a6faee636e/84.txt",
+ "note": "plain text book with hard line breaks, Project Gutenberg (public domain)",
+ "fp": {
+  "type": "markdown",
+  "title": "63905aed2ed77e59",
+  "words": 78479,
+  "headings": [],
+  "code": 0,
+  "tables": 0,
+  "math": 0,
+  "images": 0,
+  "first": "project gutenberg s frankenstein by mary wollstonecraft godwin shelley this ebook is",
+  "last": "how to subscribe to our email newsletter to hear about new ebooks"
+ },
+ "flags": [
+  {
+   "rule": "no-outline",
+   "detail": "78479 words, no headings"
+  }
+ ],
+ "coverage": {
+  "lost": 0,
+  "added": 0,
+  "found": 1,
+  "inOrder": 1
+ }
+}
