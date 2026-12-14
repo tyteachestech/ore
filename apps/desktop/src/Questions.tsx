@@ -5,7 +5,7 @@ import { askFirst, MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { Hint } from "./Hint";
 import { is, label, useKeymap, keepKeysIn } from "./keys";
 import { change } from "./change";
-import { ore, opt, PHONE, whileOut, type Annotation, type Question } from "./ore";
+import { ore, opt, PHONE, whileOut, type Annotation, type CardFull, type Question } from "./ore";
 import { rankScore } from "./match";
 import { errorText, focusQuietly, usable, useFocusBack, useFocusWhileMounted, useLibraryChanges, type Notify } from "./util";
 import { passageText } from "./text";
@@ -53,6 +53,17 @@ export function AnswerBox({ q, item, quote, onSaved, onRewrite, onWriting, onClo
     drafts.set(q.id, t);
   };
   const [busy, setBusy] = useState(false);
+  // A Key point, a previous answer or a use may already have made the
+  // exercise. The scheduler keeps it, so don't offer to make another.
+  const [covered, setCovered] = useState<string>();
+  useEffect(() => {
+    let live = true;
+    ore<CardFull[]>("cards", opt("item", q.item)).then((cards) => {
+      if (live) setCovered(cards.some((c) => c.annotation === q.id || c.also?.includes(q.id)) ? q.id : undefined);
+    }, () => {});
+    return () => { live = false; };
+  }, [q.id, q.item]);
+  const already = covered === q.id;
   const field = useRef<HTMLTextAreaElement>(null);
   useFocusWhileMounted(field);
   const t = text.trim();
@@ -176,7 +187,7 @@ export function AnswerBox({ q, item, quote, onSaved, onRewrite, onWriting, onClo
     if (e.nativeEvent.isComposing || e.keyCode === 229) return;
     if (is(e.nativeEvent, "finish")) {
       e.preventDefault();
-      void send("card");
+      void send(already ? "done" : "card");
     } else if (e.key === "Enter" && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey) {
       e.preventDefault();
       void send("contribution");
@@ -221,11 +232,11 @@ export function AnswerBox({ q, item, quote, onSaved, onRewrite, onWriting, onClo
         <button onClick={() => void send("done")} disabled={busy}>
           Answered
         </button>
-        <Hint text="Answered, and draft an exercise from your answer for review">
+        {already ? <span>This passage already has an exercise.</span> : <Hint text="Answered, and draft an exercise from your answer for review">
           <button className="primary" onClick={() => void send("card")} disabled={busy || (!t && !hasAnswer)}>
             Answered + exercise <kbd>{label(keys.finish)}</kbd>
           </button>
-        </Hint>
+        </Hint>}
       </div>
     </div>
   );
@@ -300,7 +311,7 @@ export function announce(q: Question, s: Saved, how: "contribution" | "done" | "
   let added = s.added;
   // Run only from the history, which puts the step back and says why if a write fails.
   const undo = async () => {
-    if (how !== "contribution") await ore("annotate", q.id, "--status", q.status);
+    if (how !== "contribution") await ore("annotate", q.id, "--field=question", "--status", q.status);
     if (added) await ore("answer", q.id, opt("remove", added));
     onUndone();
   };
@@ -309,7 +320,7 @@ export function announce(q: Question, s: Saved, how: "contribution" | "done" | "
     if (added) added = r.answers?.at(-1)?.ts;
     onUndone();
   };
-  notify(how === "contribution" ? "Added to your answer" : how === "card" ? (PHONE ? "Answered. Your Mac will draft the exercise" : "Answered. An exercise is on its way") : "Answered", "info", undo, s.again ? redo : undefined);
+  notify(how === "contribution" ? "Added to your answer" : how === "card" ? "Answered. Exercise requested" : "Answered", "info", undo, s.again ? redo : undefined);
 }
 
 /** Mark answered / Reopen and Delete on a list of questions, the same on the skill page and in the
@@ -324,7 +335,7 @@ export function useQuestionEdits(setQs: Dispatch<SetStateAction<Question[] | nul
         kind: "quiet",
         key: q.id,
         show: (on) => setQs((l) => l && l.map((x) => (x.id === q.id ? { ...x, status: on ? status : q.status } : x))),
-        write: (on) => ore("annotate", q.id, "--status", on ? status : was),
+        write: (on) => ore("annotate", q.id, "--field=question", "--status", on ? status : was),
       });
     },
     [notify, setQs],
@@ -344,7 +355,11 @@ export function useQuestionEdits(setQs: Dispatch<SetStateAction<Question[] | nul
             const to = at < 0 ? l.length : at;
             return i < 0 ? [...l.slice(0, to), q, ...l.slice(to)] : l;
           }),
-        write: (on) => ore("annotate", q.id, "--status", on ? "deleted" : q.status),
+        // A standalone question has no highlight to leave behind. On a passage
+        // remove only Question, even if another mark arrived since the list opened.
+        write: (on) => q.typed || q.point
+          ? ore("annotate", q.id, "--status", on ? "deleted" : q.status)
+          : ore("annotate", q.id, "--mark=question", "--enabled", String(!on)),
       });
     },
     [notify, setQs],
