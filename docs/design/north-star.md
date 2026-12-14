@@ -19,6 +19,8 @@ The [daily session](daily-session.md) describes how a day fits together. The [se
 
 ## What progress looks like
 
+[A year with Ore](first-year.md) follows the example below through the first ten minutes, a missed week, a new setting and a year of practice. It separates the experience we want from what the app can already do.
+
 A creator wants to teach a technical idea in a short video. Their first outline lists three features in a row. In the Reader they mark a passage from *The Story Spine* about cause and effect. They choose **Try it** and plan to use it while outlining their next video.
 
 Days later, with the passage closed, they explain why the order matters. Given an unfamiliar demo, they can pick the moment that should come next and say why. Then comes the part a quiz cannot tell us.
