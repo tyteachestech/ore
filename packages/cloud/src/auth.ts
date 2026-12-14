@@ -140,14 +140,14 @@ export async function verifyApple(token: string, auth: Pick<Auth, "keys" | "audi
 export type Nonces = ReturnType<typeof nonces>;
 
 /** Everything sign-in needs, on one database: the nonces, Apple's check, and the accounts that pass it. */
-export function cloudAuth(o: { db: Sql; secret: string; audience: string[]; keys: Auth["keys"]; now?: () => number; baseURL?: string; web?: AppleWeb }): Auth {
+export function cloudAuth(o: { db: Sql; secret: string; audience: string[]; keys: Auth["keys"]; now?: () => number; baseURL?: string; web?: AppleWeb; closed?: boolean }): Auth {
   const once = nonces(o, o.db);
   const verify = async (token: string, nonce: string | undefined) => {
     const apple = await verifyApple(token, o);
     if (!nonce || !(await once.spend(nonce, apple.nonce))) throw new Error("its nonce isn't one of ours, was used, or has expired");
     return true;
   };
-  return { audience: o.audience, secret: o.secret, keys: o.keys, now: o.now, nonces: once, accounts: accounts(o.db, o.secret, verify, o.baseURL, o.web) };
+  return { audience: o.audience, secret: o.secret, keys: o.keys, now: o.now, nonces: once, accounts: accounts(o.db, o.secret, verify, o.baseURL, o.web, o.closed) };
 }
 
 /** An address as the limiter counts it: an IPv6 one by its /64, which is one network's to hand out. */
