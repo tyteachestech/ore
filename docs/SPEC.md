@@ -4,12 +4,12 @@ Read `docs/DECISIONS.md` first. Evidence and option research live in `docs/resea
 
 ## 1. Loop
 
-capture → (AI: prequestions, skills, topics) → read + highlight (one highlight, marked ★ Key point or Question if he wants, optional note; D118) + a source note in his own words (section lines, chapter and finish recall) → (AI: draft cards and prompts from key points at once; a planned few from his highlights the day after a sitting while he is still reading, D180, and after the finish; plus the source note and, after the finish, the prequestions; D118) → review (confidence → answer → AI grade proposal → your rating → FSRS) → skill-level stats.
+capture → (AI: prequestions, skills, topics) → read + highlight (one highlight, marked Key point, Question or Try it if he wants, optional note; D118, D127) + a source note in his own words (section lines, chapter and finish recall) → (AI: draft cards and prompts from key points at once; a planned few from his highlights the day after a sitting while he is still reading, D180, and after the finish; plus the source note and, after the finish, the prequestions; D118) → review (confidence → answer → AI grade proposal → your rating → FSRS) → skill-level stats.
 
 ## 2. Library layout (`~/Ore`, override with `ORE_LIBRARY`)
 
 ```
-AGENTS.md                      # rules for agents editing this folder (CLAUDE.md symlinks to it)
+AGENTS.md                      # rules for agents editing this folder (CLAUDE.md symlinks to it); every `ore` command brings it up to the rules this Ore ships, a changed one copied to `.ore/AGENTS-before-…md` first (F814)
 skills.yaml                    # Tyler's skills: id, name, priority (P1 Focus|P2 Normal|P3 Light, D173), hook; optional archived (D173); optional earned_peak (D63, saved before exercises leave a skill; a floor for peak/level, never current strength); optional goal (D102), icon (mc:<name>, a pixel skill icon, D157; an emoji or ph:<name> from before it draws nothing), color, collection (D36); optional `review: {goal_minutes, weekdays_only, new_per_day, remix, plan, reminder}` (D60, D66, D67; defaults 10, false, 10, true, "", ""; reminder is local "HH:MM")
 topics/<slug>.md               # frontmatter: id, name, status (active|wanted), skills[], aliases[]; body: AI summary
 items/<yyyy>/<slug>-<id>/
@@ -53,10 +53,17 @@ type: article | pdf | youtube | markdown | snippet | epub
 title: ...
 url: https://...            # optional
 author: ...                 # optional
+published: 2026-09-30       # optional: the content's own date
 captured_at: 2026-10-09T...
 source_app: Safari          # snippets only
 text_sha256: ...            # of the body; anchoring checks this
 status: inbox | reading | done
+finished_at: ...            # optional; archived_at (hidden from lists and search, files and exercises kept), pinned_at (listed first, under Pinned) and opened_at (last opened in the reader, D110) likewise
+preview: ...                # optional: a Feed post opened and not kept yet (D107): hidden from every list, deleted on close unless he highlighted or wrote in it
+chat: claude                # optional: an AI chat brought in from its shared page (D339); nothing is asked before it
+structure: [tables]         # optional: a PDF's tables or formulas that read as lines of text until the page reader reads them (D125)
+owed: [transcript]          # optional: what a device with no tools couldn't bring in (D227); a device that has them fills it; owed_error says why that failed
+page_added: ...             # optional: an episode's own page text added below its transcript (D215)
 skills: [ai, learning]      # AI-assigned (only obvious fits, may be empty), user-editable
 priority:                   # optional P1|P2|P3: how much this source matters, set by him; unset, its exercises take the highest of its skills' (P2 with none)
 suggested_skill:            # optional: AI-proposed skill when none fits; accept or dismiss (D25)
@@ -87,6 +94,9 @@ chapter_recalls:            # optional: EPUB closed-book recall per chapter (D18
     text: ...               # a new text replaces it and drops feedback
     at: 2026-10-22T...
     feedback: { feedback, missed: [...], section_lines, ai }   # AI, after the attempt; that chapter only (section lines whose heading is in it)
+reached: 18234              # optional: a finish partway (D100): the body offset he got to; leave_out: {text, ai} is what he asked the finish to leave out
+planned: [id, id]           # optional: plain highlights the finish plan has weighed (D118), so it never weighs them again
+question_matches:           # optional: [{question, quote?, start?}], where the source answers one of his open questions (D75)
 notes_drafted: ...          # sha256 of notes.md text the last enrich drafted from; a different non-empty notes.md is pending
 enriched_at: ...            # absent until AI enrichment ran
 ```
@@ -230,6 +240,10 @@ ore backlinks <item> | --skill <s>    lines in other notes that link here (D39) 
 ore search <query> [--limit N]        FTS over docs, annotations, the source note (kind notes, ref = item id), skill notes (kind skill-notes, ref = skill id), cards, topics
 ore reindex                           rebuild .index from files
 ore optimize                          FSRS optimizer when enough reviews
+ore recap <item> --to N               AI recaps the last pages he read before body offset N, for coming back after a break (D408); writes nothing
+ore snapshot                          commit the library's history now (D5), as every command does once ten minutes have passed; waits while a restore is unfinished
+ore sync [on | join <recovery code> | off | status | history [blob] | watch]   Ore Sync (`docs/design/ore-sync.md`): alone, one sync of the library with Ore Cloud → {changed, conflicts, refused?, pending?}; on makes this library's key and prints its recovery code; join takes the key another device made; off forgets the key here (files stay); status → {on, signedIn}; watch runs until its parent quits and writes a line on stderr each time a synced file has changed
+ore usage                             what each AI job spent, by month: runs, tokens, dollars where the vendor gives them (read-only, no AI)
 ore doctor [--fix]                    validate files, anchors, orphans, note links that no longer resolve; --fix re-anchors highlights after doc edits
 ```
 Append rule (recall, chapter recall, `notes --append`): if the trimmed text already occurs verbatim in notes.md, nothing changes. Else, if a line `## <heading>` exists, the text goes at the end of that heading's block (before the next `## ` line or EOF) after a blank line; otherwise `## <heading>` and the text go at the end (no leading blank lines in a new file). Chapter recall needs the `<!-- chapter N -->` marker in the body.
@@ -278,12 +292,12 @@ Coverage per content type, what each keeps and misses, and the plan (D96): `docs
 1. Bun workspace: `packages/core`, `packages/cli`, `apps/desktop` (`apps/raycast` was removed by D104). Tests for anchoring, scheduling order, review replay, frontmatter round-trips.
 2. `ore` CLI as in §4, installed on PATH via `bun link`.
 3. Library `AGENTS.md` describing the layout and the rule "use `ore` for writes that have invariants".
-4. Claude Code skill `/ore` (in `skills/ore/SKILL.md`, installed to `~/.claude/skills/ore`): quiz me from `ore due`; probe only → confidence → my answer → `ore grade` → reveal + gaps → I confirm rating → `ore review`. Also `ore add` on request, and "fix this card" by editing the card file.
+4. Claude Code skill `/ore` (in `skills/ore/SKILL.md`, installed to `~/.claude/skills/ore`): quiz me from `ore due`; probe only → confidence → my answer → `ore grade` → reveal + gaps → I confirm rating → `ore review`. Also `ore add` on request, and "fix this card" through `ore card set` (the skill never edits a library file by hand).
 5. (Removed by D104; rebuild later.) Raycast extension `apps/raycast`: commands Capture as Keep, Capture as Card and Capture as Question (the selection, optional note; Research removed by D91), Add Link (frontmost browser URL or clipboard), Review Due (opens the skill flow instruction or shows the queue). Reuse patterns from `~/Desktop/projects/raycast-personal/extensions/webpage-to-markdown` and `fetch-youtube-transcript`.
 
 ## 8. v1 (Tauri app) outline
-First build (D29): `apps/desktop`. Sources list (To read, Done, filter by skill; D28), add source, reader with highlights (1–3 types, notes), prequestion attempts, finish step (closed-book re-ask + free recall + AI feedback). Calls `ore … --json` (D30). Full outline:
-Window: To read / Done tabs over the sources list, sidebar (skills; Library, Review), command palette (⌘K), reader (D27), review screen (D21), capture panel on global hotkey (URL / clipboard / selection via Swift Accessibility helper / drop). Stats per skill. Dark default, optional light reading surface. Details specified when v0 has been used for real.
+First build (D29): `apps/desktop`. Sources list (To read, Done, filter by skill; D28), add source, reader with highlights (marks 1–4, notes; D118, D127), prequestion attempts, finish step (closed-book re-ask + free recall + AI feedback). Calls `ore … --json` (D30). Full outline:
+Window: To read / Done tabs over the sources list, sidebar (skills; Library, Review), command palette (⌘K), reader (D27), review screen (D21), capture panel on global hotkey (URL / clipboard / selection via Swift Accessibility helper / drop). Stats per skill. Dark default, optional light reading surface.
 
 Reader rendering: react-markdown with GFM; raw HTML never renders. Images in `assets/` load from the source's folder through the asset protocol; `$$…$$` renders with KaTeX (remark-math, rehype-katex, HTML output) and stays out of the highlight skeleton and read-aloud, so a highlight across a formula still anchors (D96).
 
@@ -300,13 +314,13 @@ Active note-taking (2026-10-22, D15, D18, D31–D34), all through the CLI:
 - Finish step: after the free recall (D18), one optional line "Where would you use this, and what does it connect to?" saved with `ore notes <item> --append "<t>" --heading "Use and connections"`. Enrich starts after the feedback, so the prequestion prompts (D19) can use what he missed. The finish and chapter feedback show `section_lines` as one quiet line under the main feedback when it is non-null.
 - D34: no notes archive or review screen; nothing from AI before his attempt; the finish step and chapter recalls hide the text, highlights, notes and the source note; no AI text in note fields or the source note.
 
-Maps (D35, deferred by D95; `docs/research/brief-diagramming.md`), all through the CLI:
+Maps (D35, deferred by D95 and not built: the plan as it stood, with no `ore map` or `ore resolve` in the CLI and no "Map it" in the app; diagrams in notes, D40 and D103, are built; `docs/research/brief-diagramming.md`), all through the CLI:
 - Editor: the app's own diagram editor (D103, `apps/desktop/src/draw/`), in Excalidraw's file format, in the reader's place during a recall and beside it afterwards.
 - Finish and chapter recalls offer "Type it" or "Map it"; one recall, one format. Saving runs `ore map <item> --set` (stdin, schema-checked, atomic); the app never writes the file itself (D30).
 - A shape that points at a library object stores `customData.ore` = `item:<id>`, `highlight:<id>`, `card:<id>`, `prequestion:<item>#<n>` or `notes:<item>` plus `{heading, quote}` (TextQuote over notes.md, resolved with `anchor()`; never ID markers in notes.md). `ore resolve <ref…>` returns them in one call; `ore doctor` reports refs that no longer resolve.
 - Search: a `map` FTS kind whose body is the map's text elements and arrow labels.
 - AI after the attempt: reads the map's text, arrows and bindings plus a PNG export; returns feedback and its own map (as `A -label-> B` lines, laid out read-only beside his by the editor's typed-map layout, D103), never edits his file. Enrich drafts `prompt` items from drawn relationships with `from: map`.
-- Before building: a spike of Excalidraw inside the Tauri webview (untested); read the full texts flagged in `brief-diagramming-evidence.md`.
+- Before building: read the full texts flagged in `brief-diagramming-evidence.md`.
 
 ## 9. v2+ parking lot
 System-wide capture with screenshot + OCR (D16). EPUB layout view (foliate-js; EPUB text is v1, D13). X threads. Newsletters by email. Browser extension. MCP wrapper over the CLI. n-of-1 experiments: AI-drafted vs self-made cards, prompt vs card retention, importance weighting.

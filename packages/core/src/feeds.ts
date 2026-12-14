@@ -5,6 +5,7 @@ import { readAnnotations } from "./annotations.ts";
 import { loadYaml, parseYaml } from "./frontmatter.ts";
 import { appendJsonl, deviceLog, readLog, writeAtomic } from "./fsutil.ts";
 import { nowIso } from "./ids.ts";
+import { unreachable } from "./ingest/check.ts";
 import { addSource, linkKey } from "./ingest/index.ts";
 import { allItems, findItem, keepPreview, listItems, updateItemMeta, type AiStamp, type Item } from "./items.ts";
 import { paths, type Library } from "./library.ts";
@@ -113,9 +114,7 @@ async function fetchText(url: string, tries = KEEP_FEED.test(url) ? 3 : YT_FEED.
 }
 
 async function fetchOnce(url: string): Promise<{ text: string; url: string; type: string }> {
-  const res = await fetch(url, { headers: { "user-agent": UA, accept: "application/rss+xml, application/atom+xml, text/xml, text/html;q=0.9, */*;q=0.8" }, redirect: "follow", signal: AbortSignal.timeout(20_000) }).catch(() => {
-    throw new Error(`Couldn’t reach ${host(url)}. Check your connection and try again.`);
-  });
+  const res = await fetch(url, { headers: { "user-agent": UA, accept: "application/rss+xml, application/atom+xml, text/xml, text/html;q=0.9, */*;q=0.8" }, redirect: "follow", signal: AbortSignal.timeout(20_000) }).catch(unreachable(host(url)));
   if (!res.ok) throw new Error(`${host(url)} answered HTTP ${res.status}.`);
   const type = res.headers.get("content-type") ?? "";
   const bytes = new Uint8Array(await res.arrayBuffer());

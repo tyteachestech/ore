@@ -6,7 +6,7 @@ A Mac learning app that turns what you read into things you remember. Capture an
 
 **The core promise:** whatever you learn from comes in whole. Articles, YouTube and other video, podcasts, every kind of PDF, EPUB books, slides, documents and screenshots all import as robustly as Ore can make them, into one format built for learning: the content's own title and outline, its images, tables, math and code, and timestamps for anything that plays. If something can't come in, Ore says why and what to do instead, and never saves half of it.
 
-It's a personal, single-user tool built by Tyler, mostly with Claude Code. On the Mac it runs locally, with no accounts or API keys: your library is a folder of plain files (`~/Ore`), and AI runs through the `claude` or `codex` CLI you're already signed in to. An iPhone app reads the same library through iCloud, and Ore Cloud, an optional hosted server ([D355](docs/DECISIONS.md)), imports sources and runs AI when no Mac is at hand or no AI plan is.
+It's a personal, single-user tool built by Tyler, mostly with Claude Code. On the Mac it runs locally, with no accounts or API keys: your library is a folder of plain files (`~/Ore`), and AI runs through the `claude` or `codex` CLI you're already signed in to. An iPhone app reads the same library through iCloud Drive or Ore Sync, and Ore Cloud, an optional hosted server ([D355](docs/DECISIONS.md)), imports sources and runs AI when no Mac is at hand or no AI plan is.
 
 ## Try it in 5 minutes
 
@@ -28,9 +28,9 @@ Your library is the folder `Ore` in your home folder: plain files you own. Nothi
 ## The loop
 
 1. **Capture.** Paste a URL or drop a file. AI drafts 2 to 4 broad *prequestions* and tags the source with your skills.
-2. **Read.** Try the prequestions first, then read. Select text to highlight it, and mark it a Key point or a Question if you want, with an optional note.
+2. **Read.** Try the prequestions first, then read. Select text to highlight it, and mark it a Key point, a Question or Try it if you want, with an optional note.
 3. **Finish.** The source blurs; you write what you remember, then answer each prequestion and check it against the passages it came from.
-4. **Review.** Exercises from your highlights and notes come back on an FSRS schedule. Fact exercises are flipped; Explain exercises are typed and checked against their key points by AI. You always set the rating.
+4. **Review.** Exercises from your highlights and notes come back on an FSRS schedule. Both kinds are typed: a Fact on one line, checked by code; an Explain checked against its key points by AI. You always set the rating.
 5. **Grow.** Each skill shows its *strength* as gems: one cut gem per memory you'd still recall three weeks out. No streaks, XP or leaderboards.
 
 Glossary: [`GLOSSARY.md`](GLOSSARY.md).
@@ -102,6 +102,7 @@ Start with **DECISIONS** (what was decided and why) and **SPEC** (how it's built
 | [`AGENTS.md`](AGENTS.md) | Working agreement for AI coding agents: rules, commands, where things are; the UI quality bar and interaction checklist are in [`apps/desktop/AGENTS.md`](apps/desktop/AGENTS.md) |
 | [`CONTRIBUTING.md`](CONTRIBUTING.md) | Reporting a broken import, setting up, and what a pull request needs |
 | [`docs/WORKFLOW.md`](docs/WORKFLOW.md) | How the maintainer's threads merge and reinstall the app |
+| [`docs/references.md`](docs/references.md) | Projects worth reading before a major build, with their licenses |
 
 **Research** ([`docs/research/`](docs/research/)): the evidence behind the decisions.
 
@@ -120,55 +121,20 @@ Start with **DECISIONS** (what was decided and why) and **SPEC** (how it's built
 | [`tp-learn-reference-map.md`](docs/research/tp-learn-reference-map.md) | Open-source projects studied as references |
 | [`brief-exercise-types.md`](docs/research/brief-exercise-types.md) | How an exercise is written: the process, each type, what to avoid (led to D182) |
 | [`brief-diagram-editor.md`](docs/research/brief-diagram-editor.md) | Ore's own diagram editor: what the evidence asks of it (led to D103) |
+| [`brief-answer-grading.md`](docs/research/brief-answer-grading.md) · [`brief-grading-methods.md`](docs/research/brief-grading-methods.md) | How a typed answer is graded, and the methods raced against today's grader (led to D400) |
+| [`brief-conflicting-sources.md`](docs/research/brief-conflicting-sources.md) | Sources in one skill that disagree |
+| [`brief-pdf-inline-math.md`](docs/research/brief-pdf-inline-math.md) · [`pdf-boxes-first/`](docs/research/pdf-boxes-first/) | PDFs: formulas inside a line, and finding a page's boxes before reading it (D357) |
+| [`ore-cloud-spike.md`](docs/research/ore-cloud-spike.md) | Ore Cloud's first spike: where PDFs are read off the Mac, and YouTube captions on the phone |
 | [`gems-pm-review.md`](docs/research/gems-pm-review.md) | A PM-style review loop on the gems design (D90) |
 | [`reward-loop-audit.md`](docs/research/reward-loop-audit.md) | The reward loop: an audit of what Ore shows and ranked proposals, with what Tyler decided |
 
-**Design docs** ([`docs/design/`](docs/design/), [index by area](docs/design/README.md)): proposals Tyler approved, with the reasoning.
+**Design docs** ([`docs/design/`](docs/design/)): proposals Tyler picked from, with the reasoning. Its [index](docs/design/README.md) lists each by area with the decisions it became.
 
-| Doc | Status |
-| --- | --- |
-| [`brand.md`](docs/design/brand.md) | The brand guidelines on one page; `DESIGN.md` is the full spec (D263) |
-| [`daily-session.md`](docs/design/daily-session.md) | Who Ore is for and the daily session: a 10 min to 1 hour habit over a due backlog that never empties (D144) |
-| [`learning-system.md`](docs/design/learning-system.md) | The learn-and-apply loop the science asks for, what Ore has of it, and which rewards are safe to tune (proposed) |
-| [`review-plan.md`](docs/design/review-plan.md) | Home, Review mode, daily goal, "Ask about this" chat, delight rules (D58 to D62, built) |
-| [`in-reader-quiz.md`](docs/design/in-reader-quiz.md) | The finish quiz with the blurred source (D52 to D57, built) |
-| [`questions-to-research.md`](docs/design/questions-to-research.md) | Answering questions in the reader's side panel and on the skill page, matched sources, Answered + card (D75, built) |
-| [`signature-style.md`](docs/design/signature-style.md) | The look being re-picked: Tyler's brief, picks so far, what it amends (in progress) |
-| [`remixing-cards.md`](docs/design/remixing-cards.md) | Fresh variants of known cards to build transfer (D66, built) |
-| [`courses-and-live-links.md`](docs/design/courses-and-live-links.md) | Courses as ordered lesson sources, and live links (D79 built; live links not now) |
-| [`key-points-and-stopping-early.md`](docs/design/key-points-and-stopping-early.md) | The Collected tab, Card here, and finishing a source before its end (D99, D100, built) |
-| [`side-quests.md`](docs/design/side-quests.md) | Marking a term you don't know yet and chasing it now or later (D97, built) |
-| [`skill-goals-and-parts.md`](docs/design/skill-goals-and-parts.md) | A goal per skill; parts deferred (D102, built) |
-| [`feeds-and-newsletters.md`](docs/design/feeds-and-newsletters.md) | The Feed: RSS and newsletters, posts saved only once highlighted (D107, built) |
-
-**Reviews** ([`docs/reviews/`](docs/reviews/)): audits of the app at a point in time. Some findings are fixed since.
-
-| Doc | What |
-| --- | --- |
-| [`2026-10-24-foundation-check.md`](docs/reviews/2026-10-24-foundation-check.md) | Architecture and risk review |
-| [`2026-10-24-science-audit.md`](docs/reviews/2026-10-24-science-audit.md) | Does the app follow the science? Review-load simulation and 8 ranked recommendations |
-| [`2026-10-24-design-critique.md`](docs/reviews/2026-10-24-design-critique.md) | UX heuristics critique (26/40) |
-| [`2026-10-24-interaction-audit.md`](docs/reviews/2026-10-24-interaction-audit.md) | Create, rename, move, delete and undo for every object |
-| [`2026-10-25-design-critique.md`](docs/reviews/2026-10-25-design-critique.md) · [round 3](docs/reviews/2026-10-25-design-critique-round-3.md) · [round 4](docs/reviews/2026-10-25-design-critique-round-4.md) | UX critique rounds 2 to 4 (28, 30, 30 of 40) |
-| [`2026-10-26-motion-review.md`](docs/reviews/2026-10-26-motion-review.md) | Every animation against Emil Kowalski's standards |
-| [`2026-10-27-stress-test.md`](docs/reviews/2026-10-27-stress-test.md) | Stress test and foundation check after the iPhone build |
-| [`2026-10-28-import-coverage.md`](docs/reviews/2026-10-28-import-coverage.md) | What 53 real links and files keep and miss on import, and the plan to close the gaps |
-| [`2026-10-29-edge-cases.md`](docs/reviews/2026-10-29-edge-cases.md) | Edge cases: damaged and hand-edited files, fixed at the shared readers and writers |
-| [`2026-10-29-skill-goals-stress-test.md`](docs/reviews/2026-10-29-skill-goals-stress-test.md) | The skill goals and parts proposal walked through real use |
-| [`2026-11-01-bug-sweep.md`](docs/reviews/2026-11-01-bug-sweep.md) | Six parallel bug sweeps, every screen |
-| [`2026-11-02-science-pass.md`](docs/reviews/2026-11-02-science-pass.md) | Second science audit: new features, the draft pile, 8 ranked recommendations |
-| [`2026-11-06-import-promise.md`](docs/reviews/2026-11-06-import-promise.md) | The core promise (D122) checked against today's import, with the gaps ranked |
-| [`2026-11-06-notion-parity.md`](docs/reviews/2026-11-06-notion-parity.md) | The note editor checked block by block against Notion |
-| [`2026-11-08-design-critique-round-5.md`](docs/reviews/2026-11-08-design-critique-round-5.md) | UX critique round 5 (28/40) |
-| [`2026-11-08-shadcn-components.md`](docs/reviews/2026-11-08-shadcn-components.md) | shadcn-ecosystem components pitched for the learning loop, and which were picked (D141 to D143) |
-| [`2026-11-08-more-components.md`](docs/reviews/2026-11-08-more-components.md) | Component pitches round 2, in Rare UI's spirit: ten ideas for the learning loop and which were built |
-| [`2026-11-08-stress-test.md`](docs/reviews/2026-11-08-stress-test.md) | Six-area stress test: 84 findings, the PRs that fixed them, and the design calls (D144) |
-| [`2026-11-09-cult-ui.md`](docs/reviews/2026-11-09-cult-ui.md) | Cult UI checked for the learning loop: five fits, the owl's speech bubble built (D159), the paid AI Components registry ruled out (D120) |
-
+**Reviews** ([`docs/reviews/`](docs/reviews/)): audits, sweeps and tester reports, each a dated file or folder that records the app on that day. Every bug they found is a row in [`findings.md`](docs/reviews/findings.md), with the PR that fixed it and the test that guards it; [`sweeps.md`](docs/reviews/sweeps.md) lists every tester sweep, its angle and what it found.
 
 **Guidebooks** ([`docs/guidebooks/`](docs/guidebooks/)): four evidence-based books the research briefs draw on (Learning Science, Teaching, Gamification, UX and UI Design), each with its paper summaries and source lists.
 
-**Guides**: [`docs/guides/ai-user-testing.md`](docs/guides/ai-user-testing.md) (usability testing with ChatGPT driving the app, retired 2026-11-13) and its [iPhone version](docs/guides/ai-user-testing-iphone.md), the AI evals ([grading](docs/guides/grading-eval.md), [Ask your library](docs/guides/ask-library.md), [tutor](docs/guides/tutor-eval.md), [question quality](docs/guides/question-eval.md), [transcripts](docs/guides/transcript-eval.md)), the [speed bench](docs/guides/bench.md), [`skills/ore/README.md`](skills/ore/README.md) (the `/ore` Claude Code skill), [`apps/desktop/scripts/mock/README.md`](apps/desktop/scripts/mock/README.md) (the mocked app for screenshots).
+**Guides**: [`docs/guides/ai-user-testing.md`](docs/guides/ai-user-testing.md) (usability testing with ChatGPT driving the app, retired 2026-11-13) and its [iPhone version](docs/guides/ai-user-testing-iphone.md), the AI evals ([grading](docs/guides/grading-eval.md), [Ask your library](docs/guides/ask-library.md), [tutor](docs/guides/tutor-eval.md), [question quality](docs/guides/question-eval.md), [transcripts](docs/guides/transcript-eval.md)), the [speed bench](docs/guides/bench.md), the [test libraries](docs/guides/test-libraries.md), the [nightly run](docs/guides/nightly.md), [`skills/ore/README.md`](skills/ore/README.md) (the `/ore` Claude Code skill), [`apps/desktop/scripts/mock/README.md`](apps/desktop/scripts/mock/README.md) (the mocked app for screenshots).
 
 ## Contributing
 

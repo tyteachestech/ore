@@ -117,3 +117,32 @@ test("a command's answer is its stdout alone when it works: gh 2.106 writes a hi
   expect(run(["sh", "-c", "echo 'hint: use gh event listen' >&2; echo 712"]).out).toBe("712");
   expect(run(["sh", "-c", "echo why >&2; exit 3"])).toEqual({ code: 3, out: "why" });
 });
+
+test("a merge GitHub refuses after the rows were numbered takes the numbers back, so the next try numbers them against master as it then is (F885)", async () => {
+  let numbered = false, refusedOnce = false;
+  const f = fake((c) => {
+    if (c === "bun run ids") return (numbered = true), {};
+    if (c === "git status --porcelain" && numbered) return (numbered = false), { out: " M docs/reviews/findings.md" };
+    if (c.startsWith("gh pr merge") && !refusedOnce) return (refusedOnce = true), { code: 1, out: "Base branch was modified. Review and try the merge again." };
+    return undefined;
+  });
+  expect(await go(f.sh)).toBe(431);
+  const refused = f.calls.findIndex((c) => c.startsWith("gh pr merge"));
+  const revert = f.calls.findIndex((c) => c === "git revert --no-edit HEAD");
+  expect(revert).toBeGreaterThan(refused);
+  expect(f.calls.slice(revert).findIndex((c) => c.startsWith("git push"))).toBeGreaterThan(0);
+  expect(f.calls.filter((c) => c === "bun run ids").length).toBe(2);
+  expect(f.calls.filter((c) => c.startsWith("gh pr merge")).length).toBe(2);
+});
+
+test("a merge refused for another reason also takes the numbers back, and says why it stopped (F885)", async () => {
+  let numbered = false;
+  const f = fake((c) => {
+    if (c === "bun run ids") return (numbered = true), {};
+    if (c === "git status --porcelain" && numbered) return { out: " M docs/reviews/findings.md" };
+    if (c.startsWith("gh pr merge")) return { code: 1, out: "Pull request is not mergeable" };
+    return undefined;
+  });
+  await expect(go(f.sh)).rejects.toThrow("not mergeable");
+  expect(f.calls.some((c) => c === "git revert --no-edit HEAD")).toBe(true);
+});

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { isUlid, slugify, ulid } from "../src/ids.ts";
@@ -10,6 +10,7 @@ import { addSkill, loadSkills, desiredRetention, setSkillLook } from "../src/ski
 import { createItem, listItems, renameItem } from "../src/items.ts";
 import { listCards, parseCardBody, renderCardBody, writeNewCard } from "../src/cards.ts";
 import { doctor } from "../src/doctor.ts";
+import { refreshAgents } from "../src/init.ts";
 import { readReviews } from "../src/reviews.ts";
 import { addHighlight, readAnnotations } from "../src/annotations.ts";
 import { readSessions } from "../src/sessions.ts";
@@ -137,6 +138,39 @@ describe("lock", () => {
 });
 
 describe("init", () => {
+  test("an old library's AGENTS.md is brought up to today's rules, his copy kept; his later edits stay until the rules change again (F814)", async () => {
+    const lib = await tempLibrary();
+    const agents = join(lib.root, "AGENTS.md");
+    const today = readFileSync(agents, "utf8");
+    // A new library: a line he adds to today's rules is his, and stays.
+    expect(refreshAgents(lib)).toBe(false);
+    writeFileSync(agents, today + "\nMine.\n");
+    expect(refreshAgents(lib)).toBe(false);
+    expect(readFileSync(agents, "utf8")).toContain("Mine.");
+    rmSync(join(lib.root, ".ore", "agents-written"));
+    writeFileSync(agents, "# October's rules\n");
+    expect(refreshAgents(lib)).toBe(true);
+    expect(readFileSync(agents, "utf8")).toBe(today);
+    const kept = readdirSync(join(lib.root, ".ore")).filter((f) => f.startsWith("AGENTS-before-"));
+    expect(kept).toHaveLength(1);
+    expect(readFileSync(join(lib.root, ".ore", kept[0]!), "utf8")).toBe("# October's rules\n");
+    // Up to date: nothing to do. A line he adds after that is his: it stays while the rules are the ones he added it to.
+    expect(refreshAgents(lib)).toBe(false);
+    writeFileSync(agents, today + "\nMy own rule.\n");
+    expect(refreshAgents(lib)).toBe(false);
+    expect(readFileSync(agents, "utf8")).toContain("My own rule.");
+    // New rules arrive: his file is kept beside the first copy, and the new one written.
+    expect(refreshAgents(lib, today + "\n## A new rule\n")).toBe(true);
+    expect(readFileSync(agents, "utf8")).toContain("## A new rule");
+    const copies = readdirSync(join(lib.root, ".ore")).filter((f) => f.startsWith("AGENTS-before-"));
+    expect(copies).toHaveLength(2);
+    expect(copies.some((f) => readFileSync(join(lib.root, ".ore", f), "utf8").includes("My own rule."))).toBe(true);
+    // A library with no AGENTS.md (he removed it) gets none.
+    rmSync(agents);
+    expect(refreshAgents(lib)).toBe(false);
+    expect(existsSync(agents)).toBe(false);
+  });
+
   test("creates skeleton with 9 skills, AGENTS.md, CLAUDE.md link, git", async () => {
     const lib = await tempLibrary();
     for (const f of ["AGENTS.md", "CLAUDE.md", "skills.yaml", ".gitignore", ".git", "items", "cards", "reviews", "inbox", "topics"]) {

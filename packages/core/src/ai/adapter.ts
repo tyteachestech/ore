@@ -208,10 +208,21 @@ export function partialReply(json: string): string | null {
 const CLAUDE_BARE = ["--strict-mcp-config", "--disable-slash-commands", "--setting-sources", ""];
 
 const SIGN_IN = { claude: "Run `claude` and /login, or pick Codex in Settings → AI.", codex: "Run `codex login`, or pick Claude in Settings → AI." };
-/** The next step for a vendor error that is about signing in. */
-const signInHint = (vendor: Vendor, msg: string) =>
-  /authenticat|\blog ?in\b|oauth|unauthori[sz]ed|\b401\b|api key/i.test(msg) ? `. ${SIGN_IN[vendor]}`
-  : /\bmodel\b/i.test(msg) ? ". Pick another model in Settings → AI." : "";
+const OTHER = { claude: "Codex", codex: "Claude" };
+/** The next step for a vendor error he can act on: signing in, no connection, out of usage, the vendor's servers
+ *  down or busy, a model it won't run. Without one, "claude: API Error: Connection error." on a train left him to
+ *  guess whether Ore, the AI or the network had failed (F1388). */
+const signInHint = (vendor: Vendor, msg: string) => {
+  const step =
+    /authenticat|\blog ?in\b|oauth|unauthori[sz]ed|\b401\b|api key/i.test(msg) ? SIGN_IN[vendor]
+    : /usage limit|hit your (usage )?limit|rate.?limit|\b429\b|too many requests|\bquota\b/i.test(msg) ? `Wait for it to reset, or pick ${OTHER[vendor]} in Settings → AI.`
+    : /connection error|stream disconnected|error sending request|fetch failed|\b(ENOTFOUND|EAI_AGAIN|ECONNREFUSED|ECONNRESET|ENETUNREACH|EHOSTUNREACH)\b/i.test(msg) ? "Check your connection, then try again."
+    : /overloaded|\b5(00|02|03|04|29)\b|service unavailable|bad gateway/i.test(msg) ? `Try again in a moment, or pick ${OTHER[vendor]} in Settings → AI.`
+    : /\bmodel\b/i.test(msg) ? "Pick another model in Settings → AI." : "";
+  return step && `${msg.endsWith(".") ? "" : "."} ${step}`;
+};
+/** claude sends a usage limit's reset time as seconds since 1970 after a bar ("…limit reached|1760000000"): no words. */
+const said = (msg: string) => msg.replace(/\|\d{9,}$/, "");
 
 /** The vendor's own reason for a failed run, as one line: codex's `--json` events carry it inside an
  *  `error` event, which is shown by its message, not as the raw JSON line. */
@@ -227,7 +238,7 @@ export function vendorFailure(vendor: Vendor, r: Exec): Error {
       } catch { /* not an event line */ }
     }
   msg ||= (r.stderr || r.stdout).trim().split("\n").pop()!.trim();
-  return new Error(`${vendor} failed (exit ${r.code})${msg ? `: ${msg}` : " with no output"}${signInHint(vendor, msg)}`);
+  return new Error(`${vendor} failed (exit ${r.code})${msg ? `: ${said(msg)}` : " with no output"}${signInHint(vendor, said(msg))}`);
 }
 
 /** A `claude -p --output-format json` run's result (or, for a stream-json run, its last `result` event), or why it failed. */
@@ -244,7 +255,7 @@ function claudeResult(r: Exec, events?: StreamEvent[]) {
   if (out.is_error) {
     // A run refused before it starts (a session it doesn't have) says why on stderr alone.
     const msg = out.result ?? (r.stderr.trim().split("\n").pop()?.trim() || "unknown error");
-    throw new Error(`claude: ${msg}${signInHint("claude", msg)}`);
+    throw new Error(`claude: ${said(msg)}${signInHint("claude", said(msg))}`);
   }
   if (r.code !== 0) throw vendorFailure("claude", r);
   return out;

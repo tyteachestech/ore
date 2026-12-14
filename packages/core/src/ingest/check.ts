@@ -2,6 +2,13 @@
 // page with next to no text is refused with what to do next, never saved as if it were the content.
 // Metadata a page gets wrong (a sentence as the author, a list of dates) is left blank instead.
 
+/** What a failed `fetch` says: the host wasn't reached, so check the connection. Unless whoever wraps `fetch`
+ *  refused the link in its own words (Ore Cloud's guard on private addresses names its error "Refused"): those
+ *  are kept, since the connection is not what is wrong (F764). */
+export const unreachable = (host: string) => (e: unknown): never => {
+  throw e instanceof Error && e.name === "Refused" ? e : new Error(`Couldn’t reach ${host}. Check your connection and try again.`);
+};
+
 /** Below this many words a page is not something to read: a wall, a shell built in the browser. */
 export const MIN_WORDS = 50;
 
