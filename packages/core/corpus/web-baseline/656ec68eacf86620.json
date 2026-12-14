@@ -1,0 +1,52 @@
+{
+ "key": "656ec68eacf86620",
+ "add": "https://numpy.org/doc/stable/user/absolute_beginners.html",
+ "note": "Sphinx docs, PyData theme, NumPy (BSD)",
+ "fp": {
+  "type": "article",
+  "title": "NumPy: the absolute basics for beginners — NumPy v2.5 Manual",
+  "words": 5626,
+  "headings": [
+   "## NumPy: the absolute basics for beginners",
+   "## How to import NumPy",
+   "## Reading the example code",
+   "## Why use NumPy?",
+   "## What is an “array”?",
+   "## Array fundamentals",
+   "## Array attributes",
+   "## How to create a basic array",
+   "## Adding, removing, and sorting elements",
+   "## How do you know the shape and size of an array?",
+   "## Can you reshape an array?",
+   "## How to convert a 1D array into a 2D array (how to add a new axis to an array)",
+   "## Indexing and slicing",
+   "## How to create an array from existing data",
+   "## Basic array operations",
+   "## Broadcasting",
+   "## More useful array operations",
+   "## Creating matrices",
+   "## Generating random numbers",
+   "## How to get unique items and counts",
+   "## Transposing and reshaping a matrix",
+   "## How to reverse an array",
+   "## Reshaping and flattening multidimensional arrays",
+   "## How to access the docstring for more information",
+   "## Working with mathematical formulas",
+   "## How to save and load NumPy objects",
+   "## Importing and exporting a CSV",
+   "## Plotting arrays with Matplotlib"
+  ],
+  "code": 138,
+  "tables": 0,
+  "math": 2,
+  "images": 26,
+  "first": "numpy the absolute basics for beginners welcome to the absolute beginner s",
+  "last": "the official installation section image credits jay alammar https jalammar github io"
+ },
+ "flags": [
+  {
+   "rule": "line-repeated",
+   "detail": "2, most “If you start with this array:” ×6"
+  }
+ ]
+}

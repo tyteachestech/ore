@@ -1,6 +1,6 @@
 {
  "key": "19fde9b87e33dd1a",
- "add": "https://raw.githubusercontent.com/apache/poi/trunk/test-data/slideshow/shapes.pptx",
+ "add": "https://raw.githubusercontent.com/apache/poi/ce98c190cdaf7269c5eda20e466af237e3158b06/test-data/slideshow/shapes.pptx",
  "note": "Apache POI, shapes",
  "fp": {
   "type": "article",

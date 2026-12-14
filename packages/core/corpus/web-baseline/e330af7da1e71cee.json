@@ -1,0 +1,28 @@
+{
+ "key": "e330af7da1e71cee",
+ "add": "https://huggingface.co/learn/llm-course/chapter1/4",
+ "note": "Hugging Face course page (Apache-2.0)",
+ "fp": {
+  "type": "article",
+  "title": "How do Transformers work?",
+  "words": 2329,
+  "headings": [
+   "## LLM Course",
+   "## A bit of Transformer history",
+   "## Transformers are language models",
+   "## Transformers are big models",
+   "## Transfer Learning",
+   "## General Transformer architecture",
+   "## Attention layers",
+   "## The original architecture",
+   "## Architectures vs. checkpoints"
+  ],
+  "code": 0,
+  "tables": 0,
+  "math": 0,
+  "images": 2,
+  "first": "llm course 0 setup 1 transformer models 2 using transformers 3 fine",
+  "last": "update on github transformers what can they do how transformers solve tasks"
+ },
+ "flags": []
+}
