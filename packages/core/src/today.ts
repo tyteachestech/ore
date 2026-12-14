@@ -168,35 +168,36 @@ export interface Today {
 }
 
 export function today(lib: Library, now = new Date()): Today {
-  const s = reviewSettings(lib);
-  const goal = s.goal_minutes * 60_000;
-  const { reviews, undone } = reviewHistory(lib);
-  const byDay = new Map<string, Review[]>();
-  for (const r of reviews) {
-    const d = localDay(r.ts);
-    const list = byDay.get(d);
-    if (list) list.push(r);
-    else byDay.set(d, [r]);
-  }
-  // A receipt records what its window saw at the end. Undo can remove a rating that another window
-  // relied on, so only receipts that still agree with the day's review log carry historical credit.
-  const caughtUpDays = new Set<string>();
-  const receipts = readSessions(lib);
-  for (const r of receipts) {
-    if (r.type !== "end" || !r.caught_up) continue;
-    const day = localDay(r.ts);
-    // A rating taken back after the receipt revokes it, unless the card was rated again since (a redo, or a
-    // retry): then the queue the receipt saw empty is empty again. Across midnight too: the window is time, not day.
-    const revoked = undone.some((u) => u.reviewAt <= r.ts && r.ts <= u.undoneAt && !reviews.some((x) => x.card === u.card && x.ts > u.undoneAt && localDay(x.ts) === day));
-    if (!revoked) caughtUpDays.add(day);
-  }
-  const counts = (day: string) => !(s.weekdays_only && isWeekend(day));
-  const metOn = (day: string) => counts(day) && (active(byDay.get(day) ?? []) >= goal || ((byDay.get(day)?.length ?? 0) > 0 && caughtUpDays.has(day)));
-
+  // Read the log after the index refresh so a miss seen by the index also gets its retry.
   const index = openIndex(lib);
   try {
-    const { cards, skills: skillList, due, retries, fresh, newToday } = selectDue(index, now, reviews, receipts);
-    const queue = [...due, ...retries, ...fresh];
+    const s = reviewSettings(lib);
+    const goal = s.goal_minutes * 60_000;
+    const { reviews, undone } = reviewHistory(lib);
+    const byDay = new Map<string, Review[]>();
+    for (const r of reviews) {
+      const d = localDay(r.ts);
+      const list = byDay.get(d);
+      if (list) list.push(r);
+      else byDay.set(d, [r]);
+    }
+    // A receipt records what its window saw at the end. Undo can remove a rating that another window
+    // relied on, so only receipts that still agree with the day's review log carry historical credit.
+    const caughtUpDays = new Set<string>();
+    const receipts = readSessions(lib);
+    for (const r of receipts) {
+      if (r.type !== "end" || !r.caught_up) continue;
+      const day = localDay(r.ts);
+      // A rating taken back after the receipt revokes it, unless the card was rated again since (a redo, or a
+      // retry): then the queue the receipt saw empty is empty again. Across midnight too: the window is time, not day.
+      const revoked = undone.some((u) => u.reviewAt <= r.ts && r.ts <= u.undoneAt && !reviews.some((x) => x.card === u.card && x.ts > u.undoneAt && localDay(x.ts) === day));
+      if (!revoked) caughtUpDays.add(day);
+    }
+    const counts = (day: string) => !(s.weekdays_only && isWeekend(day));
+    const metOn = (day: string) => counts(day) && (active(byDay.get(day) ?? []) >= goal || ((byDay.get(day)?.length ?? 0) > 0 && caughtUpDays.has(day)));
+
+    const { cards, skills: skillList, due, retries, drafts, newToday } = selectDue(index, now, reviews, receipts);
+    const queue = [...due, ...retries, ...drafts];
     const day = localDay(now);
     const done = byDay.get(day) ?? [];
     const caughtUp = queue.length === 0;
@@ -244,7 +245,7 @@ export function today(lib: Library, now = new Date()): Today {
       due: queue.length,
       no_skill_due: queue.filter((e) => unfiled(e.skills, skillList)).length,
       new_today: newToday,
-      new_waiting: cards.filter((c) => c.state !== "retired" && !c.fsrs).length - fresh.length,
+      new_waiting: cards.filter((c) => c.state !== "retired" && !c.fsrs).length - drafts.length,
       exercises: cards.filter((c) => c.state !== "retired").length,
       estimate_ms: estimate,
       slice_ms: Math.max(0, Math.min(estimate, goal - active(done))),

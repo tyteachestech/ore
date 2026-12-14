@@ -201,7 +201,7 @@ export function selectDue(index: LibraryIndex, now: Date, reviews: Review[], rec
   const picked = opts.skills && new Set(opts.skills);
 
   const due: CardRow[] = [], retries: CardRow[] = [];
-  const unseen: { card: CardRow; fresh: string; tier: number }[] = [];
+  const unseen: { card: CardRow; finishedAt: string; tier: number }[] = [];
   const cards = index.cards();
   for (const c of cards) {
     if (c.state === "retired") continue;
@@ -218,27 +218,27 @@ export function selectDue(index: LibraryIndex, now: Date, reviews: Review[], rec
     if (relearn) retries.push(c);
     else if (c.fsrs) due.push(c);
     else if (newLeft && (!limit || localDay(c.created) !== today)) {
-      unseen.push({ card: c, fresh: items.get(c.item)?.finished_at ?? "", tier: c.from_notes ? 0 : c.annotation ? 1 : 2 });
+      unseen.push({ card: c, finishedAt: items.get(c.item)?.finished_at ?? "", tier: c.from_notes ? 0 : c.annotation ? 1 : 2 });
     }
   }
   // D176: his own work first (a card from his notes, then one from his highlight, then the AI's
   // prequestion cards), freshest finished source first within each (D60).
-  unseen.sort((a, b) => a.tier - b.tier || b.fresh.localeCompare(a.fresh) || a.card.id.localeCompare(b.card.id));
+  unseen.sort((a, b) => a.tier - b.tier || b.finishedAt.localeCompare(a.finishedAt) || a.card.id.localeCompare(b.card.id));
   // D279: what he finished this week takes up to half of today's new places first, freshest
   // first, so it's reviewed while fresh, not queued behind a backlog of older drafts; his own work fills the rest.
   const recent = unseen
-    .filter((u) => u.fresh && now.getTime() - Date.parse(u.fresh) <= RECENT_MS)
-    .sort((a, b) => b.fresh.localeCompare(a.fresh) || a.tier - b.tier || a.card.id.localeCompare(b.card.id));
+    .filter((u) => u.finishedAt && now.getTime() - Date.parse(u.finishedAt) <= RECENT_MS)
+    .sort((a, b) => b.finishedAt.localeCompare(a.finishedAt) || a.tier - b.tier || a.card.id.localeCompare(b.card.id));
   const room = new Set(recent.slice(0, Math.ceil(newLeft / 2)));
-  const fresh = [...room, ...unseen.filter((u) => !room.has(u))].slice(0, newLeft).map((u) => u.card);
-  return { cards, skills, items, due, retries, fresh, newToday, ownToday };
+  const drafts = [...room, ...unseen.filter((u) => !room.has(u))].slice(0, newLeft).map((u) => u.card);
+  return { cards, skills, items, due, retries, drafts, newToday, ownToday };
 }
 
 /** Session end only needs to know whether anything remains. Called under the review lock. */
 export function isCaughtUp(lib: Library, now: Date): boolean {
   return withIndex(lib, undefined, (index) => {
-    const { due, retries, fresh } = selectDue(index, now, readReviews(lib), readSessions(lib));
-    return !due.length && !retries.length && !fresh.length;
+    const { due, retries, drafts } = selectDue(index, now, readReviews(lib), readSessions(lib));
+    return !due.length && !retries.length && !drafts.length;
   });
 }
 
@@ -248,7 +248,7 @@ export function dueQueue(lib: Library, now = new Date(), opts: QueueOptions = {}
   if (opts.early && !opts.item && !opts.skills?.length) return [];
   return withIndex(lib, open, (index) => {
     const reviews = readReviews(lib);
-    const { skills, items, due, retries, fresh, ownToday } = selectDue(index, now, reviews, readSessions(lib), opts);
+    const { skills, items, due, retries, drafts, ownToday } = selectDue(index, now, reviews, readSessions(lib), opts);
     const w = loadParams(lib);
     const entry = (c: CardRow, relearn = false): QueueEntry => ({
       id: c.id,
@@ -278,9 +278,9 @@ export function dueQueue(lib: Library, now = new Date(), opts: QueueOptions = {}
     let next = 0;
     for (const e of live) {
       out.push(e);
-      if (out.length % NEW_EVERY === NEW_EVERY - 1 && next < fresh.length) out.push(entry(fresh[next++]!));
+      if (out.length % NEW_EVERY === NEW_EVERY - 1 && next < drafts.length) out.push(entry(drafts[next++]!));
     }
-    while (next < fresh.length) out.push(entry(fresh[next++]!));
+    while (next < drafts.length) out.push(entry(drafts[next++]!));
     return retries.length ? placeRetries(out, retries.map((c) => entry(c, true)), reviews) : out;
   });
 }

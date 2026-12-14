@@ -1,5 +1,6 @@
-import { describe, expect, test } from "bun:test";
-import { copyFileSync, cpSync, readFileSync, writeFileSync } from "node:fs";
+import { describe, expect, spyOn, test } from "bun:test";
+import * as db from "../src/db.ts";
+import { copyFileSync, cpSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { findCard, writeCardContent, writeCardMeta, writeNewCard } from "../src/cards.ts";
 import { addSnippet } from "../src/ingest/index.ts";
@@ -132,6 +133,25 @@ describe("AI vendor setting", () => {
 });
 
 describe("new-card limit and skill filter (D58, D60)", () => {
+  test("Home includes a quick quiz miss that arrives as the index opens (F-new-home-miss)", async () => {
+    const { lib, cards } = await library(1);
+    const now = T();
+    const card = cards[0]!.meta.id;
+    await recordReview(lib, card, { rating: 1, confidence: 1, now });
+    const file = reviewLogFiles(lib)[0]!;
+    renameSync(file, file + ".held");
+    const open = db.openIndex;
+    const opening = spyOn(db, "openIndex").mockImplementationOnce((lib) => {
+      renameSync(file + ".held", file);
+      return open(lib);
+    });
+    try {
+      expect(today(lib, now)).toMatchObject({ due: 1, caught_up: false, new_today: 1 });
+    } finally {
+      opening.mockRestore();
+    }
+  });
+
   test("Home counts the same due exercise, retry and selected draft as Start review", async () => {
     const { lib, cards, item } = await library(4);
     const now = T();
