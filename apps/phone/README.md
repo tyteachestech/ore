@@ -1,4 +1,4 @@
-# Ore for iPhone (phase 0 feel test)
+# Ore for iPhone
 
 The iPhone app is the desktop app's UI (`apps/desktop/src`) built with `ORE_PHONE=1`: `src/phone/PhoneApp.tsx`
 is the phone layout, and `src/phone/core.ts` runs the `ore` commands inside the app, since an iPhone has no
@@ -6,8 +6,10 @@ CLI to run (D30). This folder is only the Tauri shell around it. See D78 in `doc
 
 The library is Ore's iCloud Drive folder (D222), which is the Mac's library too: `~/Ore` on the Mac links to
 `~/Library/Mobile Documents/iCloud~com~tylerpoelking~ore/Documents`. The phone reads its text files at launch,
-writes back as it goes, and reads the Mac's changes in when it comes back to the screen. AI (grading, exercise drafts)
-runs on the Mac (D78.3).
+writes back as it goes, and reads the Mac's changes in when it comes back to the screen. With Ore Sync on
+(Settings › Ore Cloud, `docs/design/ore-sync.md`) the phone keeps the library in the app's own folder instead and
+Ore Sync moves the files. AI (grading, exercise drafts) runs on the Mac (D78.3), or on Ore Cloud for someone
+signed in to it (D355, `packages/cloud/README.md`).
 
 ## Run it on an iPhone (Mac, Xcode, the paid Apple team)
 
