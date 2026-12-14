@@ -6,7 +6,7 @@
   "type": "article",
   "title": "Mistral 7B",
   "author": "Albert Q. Jiang et al.",
-  "words": 3846,
+  "words": 3931,
   "headings": [
    "###### Abstract",
    "## 1 Introduction",
@@ -21,15 +21,10 @@
   ],
   "code": 0,
   "tables": 5,
-  "math": 31,
+  "math": 41,
   "images": 5,
   "first": "albert q jiang affiliation devendra singh chaplot diego de las casas florian",
-  "last": "centric benchmark for evaluating foundation models arxiv preprint arxiv 2304 06364 2023"
+  "last": "34b was not open sourced we report results for llama 1 34b"
  },
- "flags": [
-  {
-   "rule": "html-left-in",
-   "detail": "8: <sup> </sup> <sup>"
-  }
- ]
+ "flags": []
 }
