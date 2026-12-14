@@ -238,6 +238,15 @@ describe("ingest", () => {
     expect(a.meta.title).toBe("Spacing beats cramming");
   });
 
+  test("a title keeps the joiners inside its words: an emoji family stays one, Persian keeps its half-space (F1413)", async () => {
+    const lib = await tempLibrary();
+    const family = "\u{1F468}\u200d\u{1F469}\u200d\u{1F467}", scientist = "\u{1F469}\u{1F3FD}\u200d\u{1F52C}";
+    const a = await addText(lib, `# Lab notes ${scientist} with ${family}\n\nWords.`);
+    expect(a.meta.title).toBe(`Lab notes ${scientist} with ${family}`);
+    const b = await addText(lib, "\u200dمی\u200cخواهم یاد بگیرم\u200c\n\nWords.");
+    expect(b.meta.title).toBe("می\u200cخواهم یاد بگیرم");
+  });
+
   test("a pasted list's HTML comes in as a Markdown list (F556)", async () => {
     const lib = await tempLibrary();
     const a = await addText(lib, "<ol><li>Read</li><li>Recall</li><li>Review</li></ol>", { html: true });
