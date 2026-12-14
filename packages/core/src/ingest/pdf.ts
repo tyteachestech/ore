@@ -498,8 +498,9 @@ function plainFaces(pages: Item[][]): void {
   const total = chars(() => true);
   const bold = chars((i) => i.bold) > total * 0.4;
   const italic = chars((i) => i.italic) > total * 0.4;
-  // A paper typed in Courier is prose, not code.
-  const mono = chars((i) => i.mono) > total * 0.4;
+  // A paper typed in Courier is prose, not code: nearly all of it is. A programming book can be half code by
+  // the letter (the Chinese Pro Git is 46%: short sentences, long commands), and its code is still code.
+  const mono = chars((i) => i.mono) > total * 0.7;
   if (bold || italic || mono) for (const i of all) {
     if (bold) i.bold = undefined;
     if (italic) i.italic = undefined;

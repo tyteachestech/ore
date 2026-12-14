@@ -869,10 +869,6 @@ describe("import coverage: files", () => {
     // The same filter serves PDFs and EPUBs: a tool's or file's name is no title.
     for (const junk of ["Document1", "Untitled", "Untitled document", "Microsoft Word - draft.docx", "PowerPoint Presentation", "Presentation 2", "1706", "paper.pdf", "  "]) expect(cleanTitle(junk)).toBeUndefined();
     expect(cleanTitle("Untitled-1")).toBeUndefined();
-    // A file's name left in a PDF's title field (lecture slides from MIT OCW, F-new-slides-pdf-title): one word with
-    // an underscore and a number is no one's title. A real one-word title with either alone stays.
-    for (const junk of ["MIT6_0001F16_Welcome", "lec_03", "hw2_solutions_v3"]) expect(cleanTitle(junk)).toBeUndefined();
-    for (const real of ["__init__", "snake_case", "GPT-4", "Fahrenheit 451", "C_3 symmetry in 2D"]) expect(cleanTitle(real)).toBe(real);
     for (const real of ["Document design", "Microsoft Word 2019 Step by Step", "Untitled Goose Game: a postmortem"]) expect(cleanTitle(real)).toBe(real);
     expect(cleanTitle("1984", { numbers: true })).toBe("1984"); // a book's own title (EPUB)
     expect(cleanTitle(" Retrieval  practice ")).toBe("Retrieval practice");
@@ -984,6 +980,25 @@ describe("import coverage: files", () => {
     expect(b).toContain("The name `__init__` has two underscores on each side, and `interval *= 2` doubles the gap after every answer");
     expect(b).toContain("\n\n\\# starts a comment in Python, so"); // a sentence that starts with # is still a sentence
     expect(b.replace(/```[\s\S]*?```/g, "").match(/^#+ .*$/gm)).toEqual(["## Spacing in Code"]); // the only heading
+  });
+
+  // Lecture slides from MIT OCW were titled "MIT6_0001F16_Welcome", the name in the PDF's own title field
+  // (F-new-slides-pdf-title). The first slide's heading names them, as it does a PDF with no title at all.
+  test("PDF: a file's name left in the title field (one word with an underscore and a number) is no title", () => {
+    for (const junk of ["MIT6_0001F16_Welcome", "lec_03", "hw2_solutions_v3"]) expect(cleanTitle(junk)).toBeUndefined();
+    for (const real of ["__init__", "snake_case", "GPT-4", "Fahrenheit 451", "C_3 symmetry in 2D"]) expect(cleanTitle(real)).toBe(real);
+  });
+
+  // The Chinese Pro Git is more code than prose by the letter (46%), so all its typewriter text was read as a
+  // paper typed in Courier and its listings came in as sentences (F-new-pdf-book-code).
+  test("PDF: a book that is more code than prose keeps its code; a paper typed in Courier throughout is prose", async () => {
+    const lib = await tempLibrary();
+    const book = (await addSource(lib, file("code-heavy.pdf"))).body;
+    expect(book).toContain("```\nschedule = load_schedule(\"stoneware.json\")\nfor stage in schedule.stages:\n    kiln.climb(rate=stage.rate, target=stage.target)\n    kiln.hold(minutes=stage.soak)\n```");
+    expect(book).toContain("To cool slowly, close the damper first:\n\n```\nkiln.damper.close()\nwhile kiln.temperature() > 200:");
+    const typed = (await addSource(lib, file("typed.pdf"))).body;
+    expect(typed).not.toContain("```");
+    expect(typed).toContain("so a thick foot pulls at a thin wall. A pot that is dried slowly, under sacking, shrinks evenly and does not crack.");
   });
 
   // Pro Git's PDFs (Asciidoctor) set code in M+ 1mn, whose name says "mono" nowhere: 500 pages came in with two
