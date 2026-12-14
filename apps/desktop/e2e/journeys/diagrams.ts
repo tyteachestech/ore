@@ -259,7 +259,7 @@ journey("diagram: S styles at the pointer, keys stay on the canvas, Space never 
     const rect = page.locator(".diagram .draw-canvas > g rect").first();
     await page.mouse.move(c.x + 640, c.y + 420);
     // A tap is a tap even when the app is busy as he presses it: here it is busy 400 ms before the key-up is read, as a
-    // busy CI runner was, and a key-up read late counted as a hold that closed the picker (F1392).
+    // busy CI runner was, and a key-up read late counted as a hold that closed the picker (F1397).
     await page.evaluate(() => {
       const stall = (e: KeyboardEvent) => {
         if (e.key !== "s") return;
