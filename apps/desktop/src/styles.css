@@ -2232,6 +2232,8 @@ button.try-card:hover { background: var(--bg-hover); }
 .draw-tool.quiet[aria-pressed="true"]:hover { background: var(--bg-hover); }
 .draw-tool:disabled { opacity: 0.35; }
 .draw-tool:focus-visible, .draw-seg:focus-visible, .draw-swatch:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+/* The picked tool is filled with the paper colour, which the ring's own colour vanished on (F-new-picked-tool-ring). */
+.draw-tool[aria-pressed="true"]:not(.quiet):focus-visible { outline-color: var(--ink, #141413); }
 .draw-tool.wide { padding: 0 8px; }
 .draw-tool.zoom-pct { min-width: 48px; font-variant-numeric: tabular-nums; }
 /* Ends above the zoom bar (bottom 10 + 36 + a 10 gap) and scrolls past it, as Excalidraw's panel does in a short window. */
