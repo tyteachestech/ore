@@ -36,11 +36,14 @@ describe("a damaged library", () => {
     const good = { ts: "2026-11-01T10:00:00.000Z", card: "C1", confidence: 2, rating: 3, state_before: state, state_after: state };
     const log = join(paths.reviews(lib), "2026-11.jsonl");
     mkdirSync(dirname(log), { recursive: true });
-    const lines = [good, { ...good, ts: "2026-11-02T10:00:00.000Z", rating: 5 }, { ...good, ts: "2026-11-03T10:00:00.000Z", rating: 2.5 }, { ...good, ts: "2026-11-04T10:00:00.000Z", state_after: undefined }];
+    // Each way a line can't be replayed (the read checks these by hand, for speed): a rating out of range, not whole
+    // or not a number, a state missing, null or a list, a time or an exercise that isn't text.
+    const bad = [{ rating: 5 }, { rating: 2.5 }, { state_after: undefined }, { rating: 0 }, { rating: "3" }, { rating: null }, { state_before: null }, { state_before: [] }, { state_after: "x" }, { ts: 5 }, { card: 7 }, { card: undefined }];
+    const lines = [good, ...bad.map((b, i) => ({ ...good, ts: `2026-11-${String(i + 2).padStart(2, "0")}T10:00:00.000Z`, ...b }))];
     writeFileSync(log, lines.map((l) => JSON.stringify(l)).join("\n") + "\n");
     expect(readReviews(lib).map((r) => r.ts)).toEqual([good.ts]);
     const report = await doctor(lib);
-    expect(report.issues.filter((i) => i.message.includes("not a valid review")).length).toBe(3);
+    expect(report.issues.filter((i) => i.message.includes("not a valid review")).length).toBe(bad.length);
   });
 
   test("a damaged fsrs-params.json falls back to the default weights", async () => {
