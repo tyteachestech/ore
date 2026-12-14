@@ -16,7 +16,7 @@ import { tickedPlugin } from "./ticked";
 import { dragSelPlugin } from "./dragsel";
 import { tablePlugin, tableView } from "./tables";
 import { mathBlockSchema, mathInlineSchema, mathRule, remarkNoteMath } from "./math";
-import { emptyHints, foldPlugin, notionKeys, notionRules, pasteLink, pastePlain, trapTab } from "./notion";
+import { emptyHints, foldPlugin, notionKeys, notionRules, pasteLink, pastePlain, tickAsTyped, trapTab } from "./notion";
 
 /** A Milkdown editor over one note. `onChange` gets the editor's own Markdown after each edit. */
 export async function createEditor(root: HTMLElement, markdown: string, onChange: (md: string) => void, plugins: MilkdownPlugin[] = []): Promise<Editor> {
@@ -61,6 +61,7 @@ export async function createEditor(root: HTMLElement, markdown: string, onChange
     .use(listener)
     .use(alonePlugin)
     .use(emptyHints)
+    .use(tickAsTyped)
     .use(pasteLink)
     .use(clipboard)
     .use(plugins)
