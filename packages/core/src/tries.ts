@@ -18,6 +18,8 @@ export interface TryView extends Annotation {
   section?: string;
   /** With a skill: the one try of that skill he is trying now. */
   active?: boolean;
+  /** Trying now: the visible skill where this try is active, even for a plan without a source. */
+  activeSkill?: string;
 }
 
 /** The heading above `at` in a source's Markdown; a `#` line inside a fenced code block is a comment, not a heading. */
@@ -69,12 +71,13 @@ function activeTry(all: TryView[], withSkill: boolean): TryView[] {
 
 /** The one try he is trying now in each skill (D322), each once however many skills its source is filed under. */
 export function tryingNow(lib: Library): TryView[] {
-  const skills = loadSkills(lib).skills;
+  const skills = loadSkills(lib).skills.filter((s) => !s.archived);
   if (!skills.length) return [];
   const tries = collectTries(listItems(lib));
   const seen = new Set<string>();
   return skills.flatMap((s) => activeTry(tries.filter((t) => t.skills.includes(s.id)).map((t) => t.tried), true)
-    .filter((t) => t.active && !seen.has(t.id) && !!seen.add(t.id)));
+    .filter((t) => t.active && !seen.has(t.id) && !!seen.add(t.id))
+    .map((t) => ({ ...t, activeSkill: s.id })));
 }
 
 /** Every "how it went" he wrote on a try, earlier rounds first: what enrich drafts the card from. */
