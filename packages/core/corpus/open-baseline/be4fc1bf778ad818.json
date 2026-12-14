@@ -1,6 +1,6 @@
 {
  "key": "be4fc1bf778ad818",
- "add": "https://raw.githubusercontent.com/apache/poi/trunk/test-data/document/sample.docx",
+ "add": "https://raw.githubusercontent.com/apache/poi/ce98c190cdaf7269c5eda20e466af237e3158b06/test-data/document/sample.docx",
  "note": "Apache POI test data (Apache-2.0)",
  "fp": {
   "type": "article",

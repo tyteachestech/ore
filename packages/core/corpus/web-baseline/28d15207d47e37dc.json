@@ -1,0 +1,36 @@
+{
+ "key": "28d15207d47e37dc",
+ "add": "https://www.nhs.uk/conditions/insomnia/",
+ "note": "NHS health page (Open Government Licence)",
+ "fp": {
+  "type": "article",
+  "title": "Insomnia",
+  "author": "NHS website",
+  "words": 730,
+  "headings": [
+   "## Symptoms of insomnia",
+   "## How much sleep you need",
+   "## What causes insomnia",
+   "### Conditions and medicines that can cause insomnia:",
+   "### Things that keep you from getting a good night's sleep:",
+   "## How you can treat insomnia yourself",
+   "### Do",
+   "### Don’t",
+   "### How a pharmacist can help with insomnia",
+   "## Non-urgent advice: See a GP if:",
+   "## Treatment from a GP for insomnia"
+  ],
+  "code": 0,
+  "tables": 0,
+  "math": 0,
+  "images": 0,
+  "first": "symptoms of insomnia you have insomnia if you regularly find it hard",
+  "last": "page last reviewed 19 march 2024 next review due 19 march 2027"
+ },
+ "flags": [
+  {
+   "rule": "heading-is-a-label",
+   "detail": "3: “Conditions and medicines that can cause insomnia:”, “Things that keep you from getting a good night's sleep:”"
+  }
+ ]
+}
