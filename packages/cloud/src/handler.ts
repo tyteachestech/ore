@@ -2,7 +2,7 @@ import { AI, aiRoute, anthropic, ledger, type Ai } from "./ai.ts";
 import { appleSecret, type AppleWeb } from "./accounts.ts";
 import { appleKeys, cloudAuth, KeysUnavailable, limiter, type Auth } from "./auth.ts";
 import type { Sql } from "./sql.ts";
-import { web, WEB_ROUTES } from "./web.ts";
+import { capped, web, WEB_ROUTES } from "./web.ts";
 
 /** Ore Cloud's server (D355, #545). POST /auth/nonce gives the app a nonce to ask Apple with; POST /auth/apple takes
  *  `{ identityToken, nonce }` from Sign in with Apple and answers `{ session, account }`; every other route needs that session as `Authorization: Bearer …` (#551).
@@ -46,18 +46,6 @@ export const IMPORTS = { perAccount: 2, total: 4, perHour: 120 };
 /** A sign-in is a few hundred bytes; more than this isn't one, and no more than this is read. */
 const MAX_SIGN_IN = 16 * 1024;
 
-async function capped(req: Request, max: number): Promise<string | null> {
-  if (Number(req.headers.get("content-length") ?? 0) > max) return null;
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  for await (const chunk of (req.body ?? []) as AsyncIterable<Uint8Array>) {
-    size += chunk.byteLength;
-    if (size > max) return null;
-    chunks.push(chunk);
-  }
-  return Buffer.concat(chunks).toString();
-}
-
 async function signIn(req: Request, auth: Auth): Promise<Response> {
   const raw = await capped(req, MAX_SIGN_IN);
   if (raw === null) return json({ error: "too big" }, 413);
@@ -79,6 +67,7 @@ async function signIn(req: Request, auth: Auth): Promise<Response> {
     throw e;
   }
   if (!done) return json({ error: "Apple's sign-in didn't check out. Sign in again." }, 401);
+  if (done === "closed") return json({ error: "Ore Cloud isn’t open to new accounts yet." }, 403);
   const { id, plan } = done.account;
   return json({ session: done.session, account: { id, plan } });
 }
@@ -206,6 +195,8 @@ export function authFromEnv(env: Env, db: Sql): Auth {
     audience: (env.ORE_APPLE_AUDIENCE ?? "com.tylerpoelking.ore,com.tylerpoelking.ore.phone").split(",").map((a) => a.trim()).filter(Boolean),
     keys: appleKeys(),
     web: appleWebFromEnv(env),
+    // Until launch (D421): only the accounts there already are. Anything but `closed` leaves sign-ups open.
+    closed: env.ORE_SIGN_UPS?.trim() === "closed",
   });
 }
 

@@ -48,7 +48,10 @@ export function KeyboardBar({ view, targets, onPicture }: { view: () => EditorVi
     const check = () =>
       setTimeout(() => {
         const v = view();
-        setOn(!!v && v.hasFocus());
+        // A menu of the format bar (Turn into's sheet, a link field, the colours) takes the focus from the note: the
+        // bar stays under it, as the Mac's does, or the menu went with its bar the moment it opened (F1370).
+        const inMenu = !!document.activeElement?.closest(".sel-pop, .action-sheet");
+        setOn((was) => !!v && (v.hasFocus() || (was && inMenu)));
         redraw();
       });
     document.addEventListener("focusin", check);

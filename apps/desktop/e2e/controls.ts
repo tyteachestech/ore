@@ -59,14 +59,19 @@ export function sweep(phone: boolean) {
   const seen = (el: Element) => {
     const b = el.getBoundingClientRect();
     const v = { top: Math.max(b.top, 0), left: Math.max(b.left, 0), bottom: Math.min(b.bottom, innerHeight), right: Math.min(b.right, innerWidth) };
+    // A control drawn under 44 pt tall whose touch reaches past its box (a switch's ::after): at the top or foot of a
+    // page that scrolls, the scroller's edge cuts that reach, and a scroll gives it back. Not a small tap (F1375).
+    const reach = Math.max(0, (44 - b.height) / 2);
+    let edge = false;
     for (let a = el.parentElement; a && a !== document.documentElement; a = a.parentElement) {
       const c = getComputedStyle(a);
       if (c.overflowX !== "visible" || c.overflowY !== "visible") {
         const q = a.getBoundingClientRect();
+        if (/auto|scroll/.test(c.overflowY) && a.scrollHeight > a.clientHeight && (q.top > b.top - reach || q.bottom < b.bottom + reach)) edge = true;
         v.top = Math.max(v.top, q.top); v.left = Math.max(v.left, q.left); v.bottom = Math.min(v.bottom, q.bottom); v.right = Math.min(v.right, q.right);
       }
     }
-    return { b, v, whole: v.top <= b.top + 0.5 && v.left <= b.left + 0.5 && v.bottom >= b.bottom - 0.5 && v.right >= b.right - 0.5 };
+    return { b, v, edge, whole: v.top <= b.top + 0.5 && v.left <= b.left + 0.5 && v.bottom >= b.bottom - 0.5 && v.right >= b.right - 0.5 };
   };
   const named = (el: Element) => {
     const h = el as HTMLInputElement;
@@ -157,7 +162,7 @@ export function sweep(phone: boolean) {
       const inText = !!el.closest(TEXT) && !el.matches("input, textarea, select, .toggle-caret");
       if (!inText && el.closest('[role="menu"], [role="listbox"], [role="dialog"], .phone-app, .app') && !named(el)) add("no name", el, "nothing for VoiceOver to read out");
       if (!phone) continue;
-      const { b, v, whole } = seen(el);
+      const { b, v, whole, edge } = seen(el);
       if (v.bottom - v.top < 1 || v.right - v.left < 1) continue;
       if (el.matches("input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='button'], [type='submit'], [type='color']), textarea, select, [contenteditable='true']")) {
         const px = parseFloat(getComputedStyle(el).fontSize);
@@ -168,7 +173,7 @@ export function sweep(phone: boolean) {
       if (!whole) continue;
       if (opacity(el) < 0.05) { add("unseen", el, "it takes a tap but is drawn at no opacity (shown on hover on the Mac?)"); continue; }
       const t = touch(el);
-      if (!t || (t[0] >= 43 && t[1] >= 43)) continue;
+      if (!t || (t[0] >= 43 && t[1] >= 43) || (edge && t[0] >= 43)) continue;
       const top = over(el);
       if (top && passing(top, el)) continue;
       add("small tap", el, `it answers a touch over ${t[0]}×${t[1]} pt, under 44×44 (drawn ${Math.round(b.width)}×${Math.round(b.height)}${top ? `, under ${label(top)}` : ""})`);
