@@ -1,0 +1,35 @@
+{
+ "key": "a107d024300e0de9",
+ "add": "https://raw.githubusercontent.com/tensorflow/docs/07f732f1e896483513edb6c9914562f45582093f/site/en/tutorials/quickstart/beginner.ipynb",
+ "note": "Colab notebook, TensorFlow quickstart (Apache-2.0)",
+ "fp": {
+  "type": "article",
+  "title": "TensorFlow 2 quickstart for beginners",
+  "words": 807,
+  "headings": [
+   "##### Copyright 2019 The TensorFlow Authors.",
+   "# TensorFlow 2 quickstart for beginners",
+   "## Set up TensorFlow",
+   "## Load a dataset",
+   "## Build a machine learning model",
+   "## Train and evaluate your model",
+   "## Conclusion"
+  ],
+  "code": 13,
+  "tables": 0,
+  "math": 0,
+  "images": 1,
+  "first": "copyright 2019 the tensorflow authors tensorflow 2 quickstart for beginners table class",
+  "last": "data see the tutorials on image data loading or csv data loading"
+ },
+ "flags": [
+  {
+   "rule": "html-left-in",
+   "detail": "22: <table class=\"tfo-notebook-buttons\" align=\"left\"> <td> <a target=\"_blank\" href=\"https://www.tensorflow.org/tutorials/quickstart/beginner\">"
+  },
+  {
+   "rule": "picture-missing",
+   "detail": "1: images/beginner/run_cell_icon.png"
+  }
+ ]
+}

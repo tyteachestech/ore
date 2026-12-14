@@ -1,0 +1,38 @@
+{
+ "key": "e0b0367e5f6f3494",
+ "add": "https://en.wikibooks.org/wiki/Spanish/Lesson_1",
+ "note": "Wikibooks language lesson with tables (CC BY-SA 4.0)",
+ "fp": {
+  "type": "article",
+  "title": "Spanish/Lesson 1",
+  "words": 2342,
+  "headings": [
+   "## Introduction",
+   "## Dialogue 1",
+   "## Vocabulary",
+   "## Dialogue 2",
+   "## Vocabulary",
+   "## Grammar: Subject Pronouns",
+   "## Grammar: Verbs ser and estar",
+   "## Ejemplos de los verbos ser y estar (Examples of the verbs ser and estar)",
+   "## Hay",
+   "## Spanish alphabet",
+   "## Vowel pronunciation",
+   "## Semi-Vowels",
+   "## Acute accents",
+   "## Emphasis"
+  ],
+  "code": 0,
+  "tables": 9,
+  "math": 0,
+  "images": 0,
+  "first": "introduction this is the very first lesson in learning a second language",
+  "last": "the second stress occurs on the men syllable eg solamente felizmente cortésmente"
+ },
+ "flags": [
+  {
+   "rule": "html-left-in",
+   "detail": "12: <sup> </sup> <sup>"
+  }
+ ]
+}
