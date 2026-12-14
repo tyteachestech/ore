@@ -1,3 +1,4 @@
+import { hasMark, markStatus, markText } from "../marks.ts";
 import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
@@ -55,6 +56,18 @@ export const LIGHT_PLAN_CAP = 2;
  *  no highlight made or changed on it, so a sitting is planned whole and comes back the next day. */
 export const READING_REST_MS = 6 * 3_600_000;
 
+// One passage has one chance to enter the plan. An explicit request to practise an
+// answer wins, then an actual reflection, then a Key point. A plan alone isn't a use.
+// Project just the chosen words into the existing, single-purpose prompt.
+function draftSource(a: Annotation): Annotation | undefined {
+  if (hasMark(a, "question") && a.card && markStatus(a, "question") === "done" && a.answers?.length)
+    return { ...a, intent: "question", note: markText(a, "question") || undefined };
+  if (hasMark(a, "apply") && reflections(a).length)
+    return { ...a, intent: "apply", note: markText(a, "apply") || undefined };
+  if (hasMark(a, "card")) return { ...a, intent: "card" };
+  if (hasMark(a, "keep")) return a;
+}
+
 // Highlights that should become review items and have none yet (D19, D118): a key point (`card` intent
 // in the files) at once, a question he answered with "Answered + card" (D75), and every plain highlight
 // the plan has not weighed yet, once the source is finished or, while he is still reading it, rested
@@ -66,13 +79,11 @@ export function pendingHighlights(item: Item, cards: Card[], now = new Date()): 
   const anns = readAnnotations(item);
   const rested = item.meta.status === "reading" && anns.every((a) => now.getTime() - Date.parse(a.ts) >= READING_REST_MS);
   const plan = item.meta.status === "done" || rested;
-  const wanted = (a: Annotation) =>
-    a.intent === "card" ||
-    (a.intent === "question" && a.card && a.status === "done" && a.answers?.length) ||
-    // D148: a try re-planned with "Next time I'll…" is open again, but the round he wrote up still gets its card.
-    (a.intent === "apply" && reflections(a).length > 0) ||
-    (a.intent === "keep" && plan && !planned.has(a.id));
-  return anns.filter((a) => wanted(a) && !drafted.has(a.id));
+  return anns.filter((a) => {
+    if (drafted.has(a.id)) return false;
+    const source = draftSource(a);
+    return source && (source.intent !== "keep" || (plan && !planned.has(a.id)));
+  });
 }
 
 // D118: what the skills already ask, so the plan never writes a card twice. Newest first, a cap for the prompt.
@@ -176,7 +187,8 @@ export async function enrichItem(lib: Library, ref: string, now = new Date()): P
 async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichResult> {
   const item = findItem(lib, ref);
   const allCards = listCards(lib);
-  const pending = pendingHighlights(item, allCards, now);
+  const submitted = pendingHighlights(item, allCards, now);
+  const pending = submitted.map((a) => draftSource(a)!);
   const notes = pendingNotes(item);
   const preqs = pendingPrequestions(item, allCards);
   const base = { item: item.meta.id, title: item.meta.title, prequestions: (item.meta.prequestions ?? []).map((p) => p.q), skills: item.meta.skills, topics: item.meta.topics, topics_created: [], cards: [] };
@@ -190,7 +202,7 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
   const pendingIds = new Set(pending.map((a) => a.id));
   const plain = pending.filter((a) => a.intent === "keep");
   const plainIds = new Set(plain.map((a) => a.id));
-  const keyIds = pending.filter((a) => a.intent === "card").map((a) => a.id);
+  const keyIds = pending.filter((a) => a.intent === "card" || a.intent === "question").map((a) => a.id);
   const preqNs = preqs.map((p) => p.n);
   const questions = item.meta.enriched_at ? [] : openQuestions(lib, item);
   const questionIds = new Set(questions.map((q) => q.id));
@@ -237,6 +249,8 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
       for (const x of d.drafts) x.also = x.also.filter((id) => pendingIds.has(id));
       const perHighlight = new Map<string, number>();
       for (const x of d.drafts) for (const id of new Set([x.annotation, ...x.also])) if (id) perHighlight.set(id, (perHighlight.get(id) ?? 0) + 1);
+      const doubled = pending.filter((a) => (a.marks?.length ?? 0) > 1 && (perHighlight.get(a.id) ?? 0) > 1);
+      if (doubled.length) return `one draft per combined highlight: ${doubled.map((a) => a.id).join(", ")}`;
       const over = [...perHighlight].filter(([, k]) => k > 2).map(([id]) => id);
       if (over.length) return `at most two drafts per highlight: ${over.join(", ")}`;
       const tries = pending.filter((a) => a.intent === "apply").map((a) => a.id);
@@ -271,7 +285,12 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
 
   return withLock(paths.lock(lib), () => {
     const fresh = findItem(lib, item.meta.id);
-    const liveHighlights = new Set(readAnnotations(fresh).map((a) => a.id));
+    // A late reply belongs only to the revisions sent. A passage can still exist after
+    // its Key point was turned off, its question changed or its plan was undone.
+    // Two devices can write the same revision number, even within one millisecond.
+    // Compare the complete saved row before projecting it to the prompt.
+    const sent = new Map(submitted.map((a) => [a.id, JSON.stringify(a)]));
+    const liveHighlights = new Set(readAnnotations(fresh).filter((a) => sent.has(a.id) && sent.get(a.id) === JSON.stringify(a)).map((a) => a.id));
     const firstRun = !fresh.meta.enriched_at;
     const created: string[] = [];
     const slugs = data.topics.map((t) => {

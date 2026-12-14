@@ -5,7 +5,7 @@ import { askFirst, MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { Hint } from "./Hint";
 import { is, label, useKeymap, keepKeysIn } from "./keys";
 import { change } from "./change";
-import { ore, opt, PHONE, whileOut, type Annotation, type Question } from "./ore";
+import { ore, opt, removeEntry, PHONE, whileOut, type Annotation, type CardFull, type Question } from "./ore";
 import { rankScore } from "./match";
 import { errorText, focusQuietly, usable, useFocusBack, useFocusWhileMounted, useLibraryChanges, type Notify } from "./util";
 import { passageText } from "./text";
@@ -53,6 +53,17 @@ export function AnswerBox({ q, item, quote, onSaved, onRewrite, onWriting, onClo
     drafts.set(q.id, t);
   };
   const [busy, setBusy] = useState(false);
+  // A Key point, a previous answer or a use may already have made the
+  // exercise. The scheduler keeps it, so don't offer to make another.
+  const [covered, setCovered] = useState<string>();
+  useEffect(() => {
+    let live = true;
+    ore<CardFull[]>("cards", opt("item", q.item)).then((cards) => {
+      if (live) setCovered(cards.some((c) => c.annotation === q.id || c.also?.includes(q.id)) ? q.id : undefined);
+    }, () => {});
+    return () => { live = false; };
+  }, [q.id, q.item]);
+  const already = covered === q.id;
   const field = useRef<HTMLTextAreaElement>(null);
   useFocusWhileMounted(field);
   const t = text.trim();
@@ -176,7 +187,7 @@ export function AnswerBox({ q, item, quote, onSaved, onRewrite, onWriting, onClo
     if (e.nativeEvent.isComposing || e.keyCode === 229) return;
     if (is(e.nativeEvent, "finish")) {
       e.preventDefault();
-      void send("card");
+      void send(already ? "done" : "card");
     } else if (e.key === "Enter" && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey) {
       e.preventDefault();
       void send("contribution");
@@ -221,11 +232,11 @@ export function AnswerBox({ q, item, quote, onSaved, onRewrite, onWriting, onClo
         <button onClick={() => void send("done")} disabled={busy}>
           Answered
         </button>
-        <Hint text="Answered, and draft an exercise from your answer for review">
+        {already ? <span>This passage already has an exercise.</span> : <Hint text="Answered, and draft an exercise from your answer for review">
           <button className="primary" onClick={() => void send("card")} disabled={busy || (!t && !hasAnswer)}>
             Answered + exercise <kbd>{label(keys.finish)}</kbd>
           </button>
-        </Hint>
+        </Hint>}
       </div>
     </div>
   );
@@ -300,7 +311,7 @@ export function announce(q: Question, s: Saved, how: "contribution" | "done" | "
   let added = s.added;
   // Run only from the history, which puts the step back and says why if a write fails.
   const undo = async () => {
-    if (how !== "contribution") await ore("annotate", q.id, "--status", q.status);
+    if (how !== "contribution") await ore("annotate", q.id, "--field=question", "--status", q.status);
     if (added) await ore("answer", q.id, opt("remove", added));
     onUndone();
   };
@@ -309,7 +320,7 @@ export function announce(q: Question, s: Saved, how: "contribution" | "done" | "
     if (added) added = r.answers?.at(-1)?.ts;
     onUndone();
   };
-  notify(how === "contribution" ? "Added to your answer" : how === "card" ? (PHONE ? "Answered. Your Mac will draft the exercise" : "Answered. An exercise is on its way") : "Answered", "info", undo, s.again ? redo : undefined);
+  notify(how === "contribution" ? "Added to your answer" : how === "card" ? "Answered. Exercise requested" : "Answered", "info", undo, s.again ? redo : undefined);
 }
 
 /** Mark answered / Reopen and Delete on a list of questions, the same on the skill page and in the
@@ -324,7 +335,7 @@ export function useQuestionEdits(setQs: Dispatch<SetStateAction<Question[] | nul
         kind: "quiet",
         key: q.id,
         show: (on) => setQs((l) => l && l.map((x) => (x.id === q.id ? { ...x, status: on ? status : q.status } : x))),
-        write: (on) => ore("annotate", q.id, "--status", on ? status : was),
+        write: (on) => ore("annotate", q.id, "--field=question", "--status", on ? status : was),
       });
     },
     [notify, setQs],
@@ -344,7 +355,7 @@ export function useQuestionEdits(setQs: Dispatch<SetStateAction<Question[] | nul
             const to = at < 0 ? l.length : at;
             return i < 0 ? [...l.slice(0, to), q, ...l.slice(to)] : l;
           }),
-        write: (on) => ore("annotate", q.id, "--status", on ? "deleted" : q.status),
+        write: removeEntry(q.id, "question"),
       });
     },
     [notify, setQs],
@@ -446,7 +457,7 @@ const CAP = 6;
 /** The reader's Questions tab (D75): the open questions of this source's skills, the ones it may
  *  answer first. Click one (or ↑ ↓ ↵) to write toward its answer; a selection made before Q comes in
  *  as the quote. */
-export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote, onJumpHighlight, notify, ask, marked, filter }: {
+export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote, onJumpHighlight, notify, ask, marked, filter, annotations }: {
   item: string;
   /** The source's skills: their names head the list, and a question typed here is filed under them. */
   skills: { id: string; name: string }[];
@@ -460,6 +471,7 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
   /** What decides which questions are this source's, as saved (D75): its question highlights and its skills.
    *  The list reads again when it changes. */
   marked?: string;
+  annotations?: Annotation[];
   /** Collected's filter (D219): only the questions whose words (or his answer's) match. */
   filter?: string;
 }) {
@@ -518,7 +530,8 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
     }).then((ok) => ok || reload());
 
   const find = filter?.trim();
-  const listed = (qs ?? []).filter((q) => !find || rankScore([questionText(q), ...q.answers.map((a) => a.text)], find) > 0);
+  const byId = find && annotations ? new Map(annotations.map((a) => [a.id, a])) : null;
+  const listed = (qs ?? []).filter((q) => !find || rankScore([questionText(q), q.exact, byId?.get(q.id)?.note ?? "", ...q.answers.map((a) => a.text)], find) > 0);
   const here = listed.filter((q) => q.here === "match");
   // In Collected only those asked in this source (D219): the skill's others are on its page, and here, under
   // "Key points" and "Highlights" from this source, they read as this source's.

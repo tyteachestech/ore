@@ -8,14 +8,14 @@ import type { Intent } from "./ore";
 // (Kindle and Apple Books put note markers beside the line). Outside <article className="doc">, like
 // the section lines: highlights are painted over that DOM and its text index must stay untouched.
 
-export type Mark = { key: string; kind: Intent | "evidence"; range: Range; open: () => void };
+export type Mark = { key: string; kinds?: Intent[]; kind: Intent | "evidence"; range: Range; open: () => void };
 
 const STEP = 20; // icons that start on the same line sit side by side, leftwards, one 20px button apart (F21)
 
 // Memo: the reader re-renders on every cursor step, and a source can carry hundreds of marks.
 export const Marks = memo(function Marks({ marks }: { marks: Mark[] }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [spots, setSpots] = useState<{ m: Mark; top: number; left: number }[]>([]);
+  const [spots, setSpots] = useState<{ m: Mark; top: number; left: number; count: number }[]>([]);
 
   useLayoutEffect(() => {
     const box = ref.current;
@@ -33,8 +33,11 @@ export const Marks = memo(function Marks({ marks }: { marks: Mark[] }) {
         if (!r || !r.height) continue;
         const top = r.top - b.top + r.height / 2;
         const row = rows.filter((t) => Math.abs(t - top) < 4).length;
-        rows.push(top);
-        out.push({ m, top, left: left - row * STEP });
+        // Show the other marks where the margin has room. A single button still
+        // names them all and opens the whole passage on a narrow page.
+        const count = Math.min(m.kinds?.length || 1, Math.max(1, Math.floor(left / STEP) - row - 1));
+        for (let i = 0; i < count; i++) rows.push(top);
+        out.push({ m, top, left: left - row * STEP, count });
       }
       setSpots(out);
     };
@@ -54,12 +57,16 @@ export const Marks = memo(function Marks({ marks }: { marks: Mark[] }) {
 
   return (
     <div className="marks" ref={ref} onMouseUp={(e) => e.stopPropagation()}>
-      {spots.map(({ m, top, left }) => {
+      {spots.map(({ m, top, left, count }) => {
         const Glyph = m.kind === "evidence" ? MagnifyingGlass : ICON[m.kind];
-        const text = m.kind === "evidence" ? "In the source: backs up a key point" : LABEL[m.kind];
+        const text = m.kind === "evidence" ? "In the source: backs up a key point" : m.kinds?.map((i) => LABEL[i]).join(", ") ?? LABEL[m.kind];
         return (
           <Hint key={m.key} text={text} side="left">
             <button tabIndex={-1} className={`mark-icon ${m.kind}`} data-key={m.key} aria-label={text} style={{ top, left }} onClick={m.open}>
+              {m.kinds?.slice(1, count).map((i, j) => {
+                const Extra = ICON[i];
+                return <Extra key={i} size={13} weight="bold" aria-hidden="true" style={{ position: "absolute", right: (j + 1) * STEP + 3, color: `var(--${i}-solid)` }} />;
+              })}
               <Glyph size={13} weight="bold" aria-hidden="true" />
             </button>
           </Hint>

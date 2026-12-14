@@ -1005,6 +1005,11 @@ img.doc-thumb { cursor: zoom-in; }
 .intent.apply { --hue: var(--apply-solid); --tint: var(--apply); }
 .intent svg { color: var(--hue, currentColor); flex: none; }
 .intent.on { color: var(--text); background: var(--tint); }
+/* A plan and a question have their own lines. Keep the label visible after typing. */
+.highlight-fields { grid-column: 1; min-width: 0; overflow-y: auto; max-height: min(360px, 50vh); }
+.highlight-fields label { display: flex; align-items: baseline; }
+.highlight-fields label > span { flex: 0 0 66px; padding-left: 8px; color: var(--muted); font: 500 12px var(--font); }
+.highlight-fields label:focus-within > span { color: var(--text); }
 .popup .field { grid-column: 1; min-width: 0; align-self: start; font-variant-numeric: tabular-nums; min-height: 30px; max-height: 160px; line-height: 1.4; }
 /* Copy, Remove text and Remove stack in one column; Play and Explain, when they show, in a second beside it.
    Pinned to the top (retro.css too), so a note growing under him never moves them from where his pointer met them. */
@@ -3529,7 +3534,8 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 .phone :is(.pick-all, .review-try) { position: relative; }
 .phone :is(.pick-all, .review-try)::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: max(44px, 100%); transform: translateY(-50%); }
 /* The rest of a source's small controls at 44pt too. A highlight's note field is a field, so it is that tall. */
-.phone .popup .field { min-height: 44px; }
+.phone .popup .field { min-height: 44px; font-size: 16px; }
+.phone .highlight-fields { max-height: min(40vh, calc(100vh - var(--keyboard, 0px) - 260px)); }
 /* The links under a question in Collected: 44pt tall, their text still just under the question, the room below it. */
 .phone .qp-sub { row-gap: 0; padding-bottom: 0; }
 .phone .qp-link { display: inline-flex; align-items: flex-start; min-height: 44px; }
@@ -4678,3 +4684,11 @@ div.exercises-none { display: flex; align-items: center; gap: 12px; flex-wrap: w
 /* Note history stays selectable while the surrounding settings behave like controls. */
 textarea.field.note-version { display: block; width: 100%; min-height: 160px; margin: 8px 0; padding: 12px; white-space: pre-wrap; user-select: text; resize: vertical; }
 .phone textarea.field.note-version { font-size: 16px; }
+
+/* Independent marks need a visible checked state even when all three are on. */
+.popup .intents { gap: 4px; padding: 0; background: transparent; }
+.popup .intents .intent { padding: 0 4px; height: 30px; background: var(--bg-hover); color: var(--muted); }
+.popup .intents .intent.on { color: var(--text); background: var(--tint); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hue) 46%, transparent); }
+.popup .intents .intent:not(.on) .mark-tick { visibility: hidden; }
+.popup .intents .intent:focus-visible { outline-offset: 1px; }
+.phone .popup .intents .intent { gap: 3px; }

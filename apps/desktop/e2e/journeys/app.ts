@@ -315,8 +315,8 @@ journey("⌘K: a match in the text opens the source at that place, the find bar 
 
 journey("⌘K: a match in a highlight's note opens that highlight; one in the source note opens the note on it", async (page) => {
   await searchPick(page, "hold for kids", `${TESTING} · question`);
-  const note = page.getByRole("dialog", { name: "Highlight" }).getByLabel("Note");
-  await until("the highlight's popup is open on its note", async () => (await note.isVisible()) && (await note.inputValue()) === "Does this hold for kids?");
+  const note = page.getByRole("dialog", { name: "Highlight" }).getByRole("textbox", { name: "Question", exact: true });
+  await until("the highlight's popup is open on its question", async () => (await note.isVisible()) && (await note.inputValue()) === "Does this hold for kids?");
   await page.keyboard.press("Escape");
   await searchPick(page, "just a measurement", `${TESTING} · source note`);
   await foundOnScreen(page, "just a measurement", ".mynotes-text");

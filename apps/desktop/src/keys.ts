@@ -82,7 +82,7 @@ const DEFAULTS = [
   { id: "forward-alt", label: "Forward 30 seconds (second key)", group: "Video and listening", combo: "KeyL", scope: "sound" },
   { id: "slower", label: "Slower", group: "Video and listening", combo: "BracketLeft" },
   { id: "faster", label: "Faster", group: "Video and listening", combo: "BracketRight" },
-  { id: "keep", label: "Highlight (no key point or question)", group: "Highlight", combo: "Digit1" },
+  { id: "keep", label: "Plain highlight (clear all marks)", group: "Highlight", combo: "Digit1" },
   { id: "card", label: "Key point (nothing selected: a key point of your own, here)", group: "Highlight", combo: "Digit2" },
   { id: "question", label: "Question", group: "Highlight", combo: "Digit3" },
   { id: "apply", label: "Try it (a technique to try on your own work)", group: "Highlight", combo: "Digit4" },

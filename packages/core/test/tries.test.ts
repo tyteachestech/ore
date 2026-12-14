@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { archiveSkill } from "../src/skills.ts";
 import { addHighlight, findAnnotation, isQuestionOnly, readAnnotations } from "../src/annotations.ts";
 import { pendingHighlights } from "../src/ai/enrich.ts";
 import { listCards, writeNewCard } from "../src/cards.ts";
@@ -231,4 +232,17 @@ test("a rehearsal can only replace the open plan it actually showed, even after 
   await markTried(lib, saved.id, { reflection: "The drawing helped." });
   await expect(planTry(lib, saved.id, { plan: "New", ifVersion: `${saved.rev}/${saved.ts}` })).rejects.toThrow(/changed/);
   expect(listTries(lib)[0]?.note).toBe("Sketch a diagram");
+});
+
+test("Trying now links a shared plan to a visible skill and a typed plan directly to its Forge", async () => {
+  const lib = await tempLibrary();
+  const src = await addText(lib, ARTICLE, { skills: ["ai", "teaching"] });
+  const a = addHighlight(findItem(lib, src.meta.id), { exact: "Keep the rest.", intent: "apply" });
+  const { tried } = await addTry(lib, { skill: "learning", plan: "Draw it" });
+  await archiveSkill(lib, "ai", true);
+  const now = tryingNow(lib);
+  expect(now.find((t) => t.id === a.id)?.activeSkill).toBe("teaching");
+  expect(now.find((t) => t.id === tried.id)?.activeSkill).toBe("learning");
+  await archiveSkill(lib, "teaching", true);
+  expect(tryingNow(lib).map((t) => t.id).sort()).toEqual([tried.id, a.id].sort()); // Review still sees archived-only plans
 });

@@ -11,7 +11,7 @@ journey("try it: 4 marks a technique, the Forge makes it the one he is trying, e
   await page.keyboard.press("4");
   const sw = page.getByRole("dialog", { name: "Highlight" }).getByRole("button", { name: "Try it" });
   await until("Try it is on", async () => (await sw.getAttribute("aria-pressed")) === "true");
-  await until("the plan field has the caret", async () => page.evaluate(() => document.activeElement?.getAttribute("aria-label") === "Note"));
+  await until("the plan field has the caret", async () => page.evaluate(() => document.activeElement?.getAttribute("aria-label") === "Plan"));
   await page.keyboard.type("Quiz myself before each edit session");
   await page.keyboard.press("Enter");
   await page.locator(".collected-chip.apply").waitFor();
@@ -253,7 +253,7 @@ journey("try it: a plan written just before the skill page opens shows there onc
   await select(page, "explaining an idea aloud all count"); // a passage no other journey highlights
   await page.getByRole("dialog", { name: "Highlight" }).waitFor();
   await page.keyboard.press("4");
-  await until("the plan field has the caret", async () => page.evaluate(() => document.activeElement?.getAttribute("aria-label") === "Note"));
+  await until("the plan field has the caret", async () => page.evaluate(() => document.activeElement?.getAttribute("aria-label") === "Plan"));
   await page.keyboard.type("Explain it aloud on the walk home");
   await loaded(page); // Try it has saved; only the plan's write is left
   // The plan's write waits until the skill page has read its tries, as on a busy Mac.
@@ -274,7 +274,7 @@ journey("try it: a plan written while its highlight is still being made shows on
   await select(page, "FSRS models stability and difficulty");
   await page.getByRole("dialog", { name: "Highlight" }).waitFor();
   await page.keyboard.press("4");
-  await until("the plan field has the caret", async () => page.evaluate(() => document.activeElement?.getAttribute("aria-label") === "Note"));
+  await until("the plan field has the caret", async () => page.evaluate(() => document.activeElement?.getAttribute("aria-label") === "Plan"));
   await page.keyboard.type("Check stability before each exam");
   await page.keyboard.press("Enter");
   const read = answered(page, "tries");
@@ -288,10 +288,10 @@ journey("try it: a plan written while its highlight is still being made shows on
 journey("try it: a plan typed and left unsent (he clicks away) shows on the skill page he went to, once it saves", async (page) => {
   await searchPick(page, "Story Spine", "The Story Spine"); // in Done, so ⌘K finds it
   await page.locator(".doc-head").filter({ hasText: "The Story Spine" }).waitFor();
-  await select(page, "The spine forces cause and effect");
+  await select(page, "what separates a story from a list of events"); // the preceding phrase has a saved try already
   await page.getByRole("dialog", { name: "Highlight" }).waitFor();
   await page.keyboard.press("4");
-  await until("the plan field has the caret", async () => page.evaluate(() => document.activeElement?.getAttribute("aria-label") === "Note"));
+  await until("the plan field has the caret", async () => page.evaluate(() => document.activeElement?.getAttribute("aria-label") === "Plan"));
   await page.keyboard.type("Outline the next talk as a spine");
   await loaded(page); // the try is made; the plan is saved only as the source closes
   await hold(page, "annotate");

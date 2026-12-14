@@ -1,12 +1,12 @@
 import { GearSix } from "./icons";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type HTMLAttributes, type MouseEvent as ReactMouseEvent, type ReactNode, type Ref } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentProps, type CSSProperties, type HTMLAttributes, type MouseEvent as ReactMouseEvent, type ReactNode, type Ref } from "react";
 import { gemHint, GemRing, NearGoal } from "./Gem";
 import { Mole } from "./Mole";
 import { Hint } from "./Hint";
 import { inTextField, is, label, useKeymap } from "./keys";
 import { MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { hasIcon, SkillIcon } from "./IconPicker";
-import { lessonsOf, levelProgress, nextLesson, opt, ore, PHONE, touched, type DueEntry, type Item, type Skill, type Today } from "./ore";
+import { lessonsOf, levelProgress, nextLesson, opt, ore, PHONE, touched, type DueEntry, type Item, type Skill, type Today, type Try } from "./ore";
 import * as HoverCard from "@radix-ui/react-hover-card";
 import { flushSync } from "react-dom";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
@@ -27,6 +27,9 @@ import { pickRun, typeSelect } from "./typeahead";
 import { keepFocusNear } from "./focus-near";
 import { ExerciseText } from "./ExerciseText";
 import { PickBar } from "./PickBar";
+import "./home.css";
+import { change } from "./change";
+import { tryLabel, type Sub } from "./Forge";
 import { readGuard } from "./reads";
 import { useLate, Working } from "./Working";
 
@@ -111,7 +114,7 @@ export function Home({ items, empty, skills, skillsLoading = false, recent, relo
   /** `short`: the mole's two minutes after days away (D365). */
   onReview: (pick: string[] | null, short?: boolean) => void;
   onOpenSource: (id: string) => void;
-  onOpenSkill: (id: string) => void;
+  onOpenSkill: (id: string, sub?: Sub) => void;
   /** Files a source under other skills from its chips (the same picker as the source lists). */
   onRefile?: (item: Item, next: string[], before: string[], changed: Skill) => void;
   onCreateSkill?: (name: string) => Promise<Skill | undefined>;
@@ -378,7 +381,7 @@ export function Home({ items, empty, skills, skillsLoading = false, recent, relo
   // Once he presses a key or clicks, he has put focus where he wants it: Home stops placing it (a box he opened from
   // Home and closed hands focus back on its own, after Home's own render, CI on #606).
   useEffect(() => {
-    const mine = () => (placingFocus.current = false);
+    const mine = () => { placingFocus.current = false; backTo.current = null; };
     addEventListener("keydown", mine, true);
     addEventListener("pointerdown", mine, true);
     return () => (removeEventListener("keydown", mine, true), removeEventListener("pointerdown", mine, true));
@@ -410,6 +413,14 @@ export function Home({ items, empty, skills, skillsLoading = false, recent, relo
       focusQuietly(el);
     }
   });
+
+  // Back places focus before the asynchronous plan arrives. Return it only if he hasn't moved since.
+  const restorePlan = (el: HTMLButtonElement | null) => {
+    if (!el || PHONE || blocked || !backTo.current || !el.matches(backTo.current) || document.activeElement !== placed.current) return;
+    backTo.current = null;
+    placed.current = el;
+    focusQuietly(el);
+  };
 
   const split = useSplit("ore.home-split", 1 / 3);
   const two = reading.length > 0 && shown.length > 0 && !!today;
@@ -464,7 +475,9 @@ export function Home({ items, empty, skills, skillsLoading = false, recent, relo
                   </button>
                 </Hint>
               )}
-              {message && <p>{message}</p>}
+              {message === READ_NEW && !error && !skillsLoading && skills.length > 0 && !(PHONE && blocked)
+                ? <HomeTry skills={skills} reload={reload} open={openSkill} notify={notify} restore={restorePlan} />
+                : message && <p>{message}</p>}
               {/* On returning after two or more days away (D365), until the first rating. */}
               {offerShort && (
                 <p className="home-away">
@@ -685,6 +698,67 @@ function SkillTile({ skill: s, strength: k, onOpen, onStart, more, ...trigger }:
   );
 }
 
+const READ_NEW = "All caught up. Read something new.";
+
+/** One route back to the most recently touched active plan. Unlike the Review check-in, this
+ *  includes today. Read only in the generic status slot, including when the iPhone uncovers
+ *  Today after the Reader or Forge closes, so late saves wake this newly mounted view. */
+function HomeTry({ skills, reload, open, notify, restore }: {
+  skills: Skill[];
+  reload: number;
+  open: (skill: string, sub: Sub) => void;
+  notify: Notify;
+  restore: Ref<HTMLButtonElement>;
+}) {
+  const changes = useLibraryChanges();
+  const [tries, setTries] = useState<Try[]>([]);
+  useEffect(() => {
+    let live = true;
+    ore<Try[]>("tries", "--now").then(
+      (all) => live && setTries(Array.isArray(all) ? [...all].sort((a, b) => b.ts.localeCompare(a.ts)) : []),
+      () => live && setTries([]),
+    );
+    return () => { live = false; };
+  }, [changes, reload]);
+  const plan = tries.find((t) => t.active && t.status === "open" && skills.some((s) => s.id === t.activeSkill && !s.archived));
+  const skill = plan && skills.find((s) => s.id === plan.activeSkill);
+  const key = plan ? `ore.home-hide.${plan.id}` : "";
+  const hidden = useSyncExternalStore(watchHidden, () => !!key && load(key) === "1");
+  if (!plan || !skill) return <p className="home-try">{READ_NEW}</p>;
+  const openPlan = () => {
+    focusOnBack = `.home-try[data-try="${CSS.escape(plan.id)}"] .home-try-open`;
+    open(skill.id, `try:${plan.id}`);
+  };
+  const toggle = () => void change(notify, {
+    key,
+    kind: "quiet",
+    message: hidden ? "Plan shown" : "Plan hidden",
+    write: async (on) => {
+      if (on !== hidden) localStorage.setItem(key, "1");
+      else localStorage.removeItem(key);
+      hiddenListeners.forEach((f) => f());
+    },
+  });
+  return (
+    <div className="home-try" data-try={plan.id}>
+      {hidden ? <p>{READ_NEW}</p> : (
+        <button ref={restore} className="home-try-open" onClick={openPlan}>
+          <span>Trying now · {skill.name} · Forge</span>
+          <span>{tryLabel(plan)}</span>
+        </button>
+      )}
+      <button className="home-try-toggle" onClick={toggle}>{hidden ? "Show plan" : "Hide"}</button>
+    </div>
+  );
+}
+
+// An Undo may come from a previous visit to Home. Keep only the id on this device, never the text.
+const hiddenListeners = new Set<() => void>();
+function watchHidden(f: () => void) {
+  hiddenListeners.add(f);
+  return () => void hiddenListeners.delete(f);
+}
+
 /** `empty`: nothing to read, so the empty library's line below says what to do, not "Read something new". */
 function subline(t: Today, empty?: boolean): string {
   if (!t.counts) return t.due ? "Today is off. Exercises are ready if you feel like it." : "Today is off.";
@@ -692,7 +766,7 @@ function subline(t: Today, empty?: boolean): string {
   if (t.met && t.active_ms < t.goal_ms) return t.new_waiting ? `All caught up, so today counts. ${waiting(t)}` : "All caught up, so today counts.";
   if (t.met) return t.caught_up ? (t.new_waiting ? `Goal met. ${waiting(t)}` : "Goal met and all caught up.") : "Goal met. The rest is extra.";
   if (t.due) return "";
-  return t.new_waiting ? `All caught up. ${waiting(t)}` : empty ? "" : "All caught up. Read something new.";
+  return t.new_waiting ? `All caught up. ${waiting(t)}` : empty ? "" : READ_NEW;
 }
 
 /** New cards the daily limits held back (D65), so "caught up" never reads as "there's nothing left". */

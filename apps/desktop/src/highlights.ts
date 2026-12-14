@@ -1,3 +1,4 @@
+import { MARKS, hasMark, marksOf, markText, withMarks, withMarkText, type Mark } from "../../../packages/core/src/marks";
 import { Stale } from "./history";
 import { opt, whileOut, type Annotation, type Intent } from "./ore";
 import { errorText, inOrder, wakeOnLanding, type Notify } from "./util";
@@ -20,6 +21,28 @@ export function mergeAnns(server: Annotation[], local: Annotation[], busy: Reado
   return out;
 }
 
+export const FIELDS = ["keep", "question", "apply"] as const;
+export type Field = typeof FIELDS[number];
+export const draftKey = (id: string, field: Field) => field === "keep" ? id : `${id}:${field}`;
+
+function marked(a: Annotation, mark: Mark, enabled: boolean) {
+  const before = marksOf(a);
+  return withMarks(a, enabled ? [...before, mark] : before.filter((m) => m !== mark));
+}
+
+/** Apply only what changed during the first save. A selection that extends an older passage
+ *  inherits its other marks, writing and history even if he typed before its id came back. */
+function pendingEdits(saved: Annotation, draft: Annotation, row: Annotation) {
+  let a = saved;
+  for (const mark of MARKS) {
+    if (hasMark(draft, mark) || hasMark(row, mark)) a = marked(a, mark, hasMark(row, mark));
+  }
+  for (const field of FIELDS) {
+    if (markText(draft, field) !== markText(row, field)) a = withMarkText(a, field, markText(row, field));
+  }
+  return a;
+}
+
 export type Highlights = ReturnType<typeof highlights>;
 
 /** One source's highlights as the Reader holds them: the list on screen, which of them are still being written,
@@ -36,7 +59,7 @@ export function highlights(io: {
   /** A write to a highlight has settled, saved or not. */
   landed: () => void;
   notify: Notify;
-  /** A type's name, for the history ("Changed to Key point"). */
+  /** A mark's name, for the history ("Added Key point"). */
   label: (intent: Intent) => string;
   /** Where highlight `id` sits on the page, the Reader's: `off` as it leaves the list (its place is kept aside and
    *  its popup closes), `on` as it comes back. */
@@ -62,8 +85,9 @@ export function highlights(io: {
 
   const idOf = (id: string) => saved.get(id) ?? id;
   let editNumber = 0;
-  const edits = new Map<string, Partial<Record<"intent" | "note", number>>>();
-  const editing = (id: string, field: "intent" | "note") => {
+  type Edit = Mark | `text:${Field}`;
+  const edits = new Map<string, Partial<Record<Edit, number>>>();
+  const editing = (id: string, field: Edit) => {
     const n = ++editNumber;
     const key = idOf(id);
     edits.set(key, { ...edits.get(key), [field]: n });
@@ -71,7 +95,11 @@ export function highlights(io: {
   };
   const savedAs = (tmp: string, id: string) => {
     const a = edits.get(tmp), b = edits.get(id);
-    if (a || b) edits.set(id, { intent: Math.max(a?.intent ?? 0, b?.intent ?? 0), note: Math.max(a?.note ?? 0, b?.note ?? 0) });
+    if (a) {
+      const merged = { ...b };
+      for (const key of Object.keys(a) as (keyof typeof a)[]) merged[key] = Math.max(a[key]!, b?.[key] ?? 0);
+      edits.set(id, merged);
+    }
     if (tmp !== id) edits.delete(tmp);
     saved.set(tmp, id);
   };
@@ -127,7 +155,7 @@ export function highlights(io: {
     };
     // Brought back whole, type and note too: a note changed while it was gone (an older step of the history
     // run meanwhile) comes back as it was when it went.
-    const whole = () => (ann ? ["--status", ann.status, "--intent", ann.intent, opt("note", ann.note ?? "")] : ["--status", "open"]);
+    const whole = () => (ann ? ["--status", ann.status, opt("marks", marksOf(ann).join(",")), "--field", "keep", opt("note", markText(ann, "keep"))] : ["--status", "open"]);
     return {
       drop,
       restore,
@@ -149,69 +177,103 @@ export function highlights(io: {
     };
   }
 
-  function setIntent(id: string, intent: Intent, undoable = true, taken?: (back: () => void) => void): Promise<void> {
-    return track((async () => {
+  /** Toggle just one mark. Only the plain-highlight shortcut replaces the whole set. */
+  function setIntent(id: string, intent: Intent, enabled = true, taken?: (back: () => void) => void): Promise<void> {
+    const before = find(id);
+    if (!before) return Promise.resolve();
+    const was = hasMark(before, intent);
+    const prior = marksOf(before);
+    const change = (on: boolean, undoable = false): Promise<void> => track((async () => {
       const wake = wakeOnLanding();
-      const current = editing(id, "intent");
-      const was = find(id)?.intent;
-      set((l) => l.map((a) => (same(a.id, id) ? { ...a, intent } : a)));
-      const rid = realId(id);
-      // On the history at once, so a ⌘Z right after the click takes this change back, not the step before it.
-      const to = (i: Intent) => () => rid.then((r) => setIntent(r, i, false));
-      const forget = undoable && was && was !== intent ? io.notify(`Changed to ${io.label(intent)}`, "quiet", to(was), to(intent)) : undefined;
-      if (undoable) taken?.(() => {
-        forget?.();
-        if (was && was !== intent) void to(was)();
-      });
+      const old = find(id);
+      if (!old) return;
+      const affected: readonly Mark[] = intent === "keep" ? MARKS : [intent];
+      const checks = affected.map((mark) => ({ mark, current: editing(id, mark) }));
+      const apply = (a: Annotation) => intent === "keep" ? withMarks(a, on ? [] : prior) : marked(a, intent, on);
+      set((l) => l.map((a) => same(a.id, id) ? apply(a) : a));
+      const args = intent === "keep" ? [opt("marks", on ? "" : prior.join(","))] : ["--mark", intent, "--enabled", String(on)];
+      const undo = () => change(was);
+      const forget = undoable && was !== on ? io.notify(intent === "keep" ? "Cleared highlight marks" : `${on ? "Added" : "Removed"} ${io.label(intent)}`, "quiet", undo, () => change(on)) : undefined;
+      if (forget) taken?.(() => { forget(); void undo().catch((e) => io.notify(errorText(e), "error")); });
       try {
-        await annotateWaking(wake, await rid, "--intent", intent);
+        await annotateWaking(wake, await realId(id), ...args);
       } catch (e) {
         forget?.();
-        if (current()) set((l) => l.map((a) => (same(a.id, id) && was ? { ...a, intent: was } : a)));
-        // From the history (undo or redo): it puts the step back and says why.
+        set((l) => l.map((a) => {
+          if (!same(a.id, id)) return a;
+          for (const { mark, current } of checks) if (current()) a = marked(a, mark, hasMark(old, mark));
+          return a;
+        }));
         if (!undoable) throw e;
         io.notify(errorText(e), "error");
       }
     })());
+    return change(enabled, true);
   }
 
   /** `expect`: from the history, the note the step left; one changed since (a restore from the library's history,
    *  read in) is left as it is and the step says so (history recovery pass, app-01). */
-  function setNote(id: string, note: string, undoable = true, expect?: string): Promise<void> {
+  function setNote(id: string, note: string, field: Field = "keep", undoable = true, expect?: string): Promise<void> {
     return track((async () => {
       const wake = wakeOnLanding();
-      const current = editing(id, "note");
-      const was = find(id)?.note ?? "";
-      if (expect !== undefined && was !== expect) throw new Stale("Left as it is: the note was changed since");
-      set((l) => l.map((a) => (same(a.id, id) ? { ...a, note } : a)));
+      const current = editing(id, `text:${field}`);
+      const before = find(id);
+      const was = before ? markText(before, field) : "";
+      const name = field === "keep" ? "note" : field === "question" ? "question" : "plan";
+      if (expect !== undefined && was !== expect) throw new Stale(`Left as it is: the ${name} was changed since`);
+      set((l) => l.map((a) => (same(a.id, id) ? withMarkText(a, field, note) : a)));
       let rid = id;
       const write = whileOut((async () => {
         rid = await realId(id);
         // What this screen last read goes with it: a note changed in another window since is kept above his words,
         // never written over (the library is read again only after a while away; real-use round 9).
-        const r = await annotateWaking<{ note?: string; merged?: boolean } | null>(wake, rid, opt("note", note), opt("note-was", was));
+        const r = await annotateWaking<Annotation & { merged?: boolean }>(wake, rid, "--field", field, opt("note", note), opt("note-was", was));
         if (!r?.merged) return;
-        if (current()) set((l) => l.map((a) => (same(a.id, id) ? { ...a, note: r.note ?? "" } : a)));
-        if (note) io.notify("The note changed elsewhere while you typed. Both are kept.", "info");
+        if (current()) set((l) => l.map((a) => (same(a.id, id) ? withMarkText(a, field, markText(r, field)) : a)));
+        if (note) io.notify(`The ${name} changed elsewhere while you typed. Both are kept.`, "info");
       })());
       // Register when he types, before a later Remove or edit can overtake this step.
-      const forget = undoable ? io.notify(note ? "Highlight note saved" : "Removed the highlight note", "quiet", () => setNote(rid, was, false, note), () => setNote(rid, note, false, was)) : undefined;
+      const forget = undoable ? io.notify(note ? `Highlight ${name} saved` : `Removed the highlight ${name}`, "quiet", () => setNote(rid, was, field, false, note), () => setNote(rid, note, field, false, was)) : undefined;
       forget?.hold(write);
       try {
         await write;
-        if (current()) io.unsaved.delete(rid);
+        if (current()) io.unsaved.delete(draftKey(rid, field));
       } catch (e) {
         forget?.();
-        if (current()) set((l) => l.map((a) => (same(a.id, id) ? { ...a, note: was } : a)));
+        if (current()) set((l) => l.map((a) => (same(a.id, id) ? withMarkText(a, field, was) : a)));
         // From the history (undo or redo): it puts the step back and says why.
         if (!undoable) throw e;
-        if (current()) io.unsaved.set(rid, { note, was });
-        io.notify(`${errorText(e)}${current() ? " Your note is kept: open the highlight to save it again." : ""}`, "error");
+        if (current()) io.unsaved.set(draftKey(rid, field), { note, was });
+        io.notify(`${errorText(e)}${current() ? ` Your ${name} is kept: open the highlight to save it again.` : ""}`, "error");
       }
     })());
   }
 
+  /** One history step for a resized passage and any mark added by the same shortcut.
+   * Only that mark changes, so later edits to other marks survive both directions. */
+  function spanStep(id: string, from: Pick<Annotation, "exact" | "start">, to: typeof from, moved?: (on: boolean) => void, added?: Mark) {
+    const resized = from.start !== to.start || from.exact !== to.exact;
+    const show = (on: boolean) => {
+      const { start, exact } = on ? to : from;
+      set((l) => l.map((a) => {
+        if (a.id !== id) return a;
+        if (added) a = marked(a, added, on);
+        return resized ? { ...a, exact, start, end: start + exact.length } : a;
+      }));
+      if (resized) moved?.(on);
+    };
+    const go = (on: boolean) => {
+      show(on);
+      const { start, exact } = on ? to : from;
+      const args = resized ? [opt("exact", exact), "--start", String(start)] : [];
+      if (added) args.push("--mark", added, "--enabled", String(on));
+      return annotate(id, ...args).catch((e) => { show(!on); throw e; });
+    };
+    return { remove: () => go(false), bring: () => go(true) };
+  }
+
   return {
+    spanStep,
     /** The highlights on screen. */
     list: () => list,
     set,
@@ -237,30 +299,33 @@ export function highlights(io: {
      *  the highlight already on that passage when there is one (`was`): then nothing new was made, and that one
      *  takes the passage it now has. `saved` runs before the list takes the saved highlight (the page moves its
      *  place to the new id), `shown` after; `failed` once the draft is off the list. */
-    create(args: string[], draft: Annotation, on: { saved: (ann: Annotation, was: Annotation | undefined) => void; shown: (ann: Annotation, existing: boolean) => void; failed: (e: unknown) => void }) {
+    create(args: string[], draft: Annotation, on: { moved?: (on: boolean) => void; saved: (ann: Annotation, was: Annotation | undefined) => void; shown: (ann: Annotation, existing: boolean) => void; failed: (e: unknown) => void }) {
       const tmp = draft.id;
       const save = track(io.run<Annotation>(...args));
       wakeOnLanding()(save); // a skill page opened while it is made (4 on the focus is a try) reads it once it lands
       making.set(tmp, save);
       set((l) => [...l, draft]);
-      let s: ReturnType<typeof step> | undefined;
-      let existed = false;
-      // Nothing to take back when the passage's own highlight came back: a ⌘Z pressed before the save landed must
-      // not remove that older one.
-      const act = (f: "remove" | "bring") => () => save.then((ann) => (existed ? undefined : (s ??= step(ann.id, ann))[f]()), () => {});
+      // The save decides what the original step does. Even an immediate ⌘Z waits
+      // to find out whether to remove a new highlight or resize an existing one.
+      let savedStep: ReturnType<typeof spanStep> | undefined;
+      const act = (f: "remove" | "bring") => () => save.then(() => savedStep?.[f](), () => {});
       const forget = io.notify("Highlighted", "quiet", act("remove"), act("bring"));
       save.then(
         (ann) => {
           savedAs(tmp, ann.id);
           landedAt.set(ann.id, ++landings);
           const was = list.find((a) => a.id === ann.id);
-          existed = !!was;
           on.saved(ann, was);
-          if (was) forget(); // no new highlight: nothing of this one to take back
+          if (was) {
+            const added = draft.intent !== "keep" && !hasMark(was, draft.intent) && hasMark(ann, draft.intent) ? draft.intent : undefined;
+            if (added || was.start !== ann.start || was.end !== ann.end) savedStep = spanStep(ann.id, was, ann, on.moved, added);
+            else forget();
+          } else savedStep = step(ann.id, ann);
           const row = list.find((a) => a.id === tmp);
           // A type or note he gave the stand-in meanwhile is being written to the one already there: shown on it too.
-          const his = { ...(row && row.intent !== draft.intent && { intent: row.intent }), ...(row && row.note !== draft.note && { note: row.note }) };
-          set((l) => (was ? l.filter((a) => a.id !== tmp).map((a) => (a.id === ann.id ? { ...a, exact: ann.exact, prefix: ann.prefix, suffix: ann.suffix, start: ann.start, end: ann.end, rev: ann.rev, ...his } : a)) : l.map((a) => (a.id === tmp ? { ...ann, intent: a.intent, note: a.note } : a))));
+          const base = was ? { ...was, exact: ann.exact, prefix: ann.prefix, suffix: ann.suffix, start: ann.start, end: ann.end, rev: ann.rev } : ann;
+          const next = row ? pendingEdits(base, draft, row) : base;
+          set((l) => (was ? l.filter((a) => a.id !== tmp) : l).map((a) => a.id === (was ? ann.id : tmp) ? next : a));
           if (!was) steps.set(ann.id, forget);
           on.shown(ann, !!was);
         },
@@ -285,7 +350,7 @@ export function highlights(io: {
           landedAt.set(ann.id, ++landings);
           savedAs(draft.id, ann.id); // so a read again landing before the swap doesn't list it twice
           // A type or note he changed meanwhile stays; otherwise it is as the library saved it.
-          set((l) => l.map((a) => (a.id === draft.id ? { ...ann, ...(a.intent !== draft.intent && { intent: a.intent }), ...(a.note !== draft.note && { note: a.note }) } : a)));
+          set((l) => l.map((a) => (a.id === draft.id ? pendingEdits(ann, draft, a) : a)));
           return ann;
         });
         const ann = await whileOut(shown); // ⌘Z meanwhile waits for its step (F481)

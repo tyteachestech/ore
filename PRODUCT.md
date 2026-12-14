@@ -14,7 +14,9 @@ One user: Tyler, the owner. He reads articles, PDFs, EPUBs, transcripts and note
 
 ## Product Purpose
 
-Ore is a Mac-first, AI-first, local-files learning app: capture anything, read it, highlight it, answer AI-written prequestions, finish with a closed-book recall, then review AI-drafted exercises on an FSRS schedule. Success is remembering what he read, not time spent in the app.
+Ore is a Mac-first, AI-first, local-files learning app: capture anything, read it, highlight it, answer AI-written prequestions, finish with a closed-book recall, then review AI-drafted exercises on an FSRS schedule. The goal is to remember an idea well enough to explain it in your own words and apply it in your work (D1).
+
+[Ore’s North Star](docs/design/north-star.md) is to help people get significantly better at the things they care about. Enjoyable, effective practice brings them back. Lasting memory and one place to learn from all their material make that practice possible.
 
 ## Positioning
 

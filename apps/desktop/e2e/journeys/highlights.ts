@@ -108,6 +108,15 @@ journey("highlight note: \"2.\" in an empty note starts a numbered list, and lea
   await select(page, "Space the tests out");
   const popup = page.getByRole("dialog", { name: "Highlight" });
   await popup.waitFor();
+  // Both shortcuts now open their own fields. A numbered list still belongs where it started.
+  for (const lead of ["3.", "4)"]) {
+    const note = popup.getByLabel("Note");
+    await note.focus();
+    await page.keyboard.type(lead + " item");
+    if ((await note.inputValue()) !== lead + " item") throw new Error(`typing ${lead} moved the list out of Note`);
+    if (await popup.locator('.intents [aria-pressed="true"]').count()) throw new Error(`${lead} changed the marks`);
+    await note.fill("");
+  }
   await page.keyboard.type("2. second");
   const typed = await popup.getByLabel("Note").inputValue();
   if (typed !== "2. second") throw new Error(`the note says ${JSON.stringify(typed)}`);
@@ -1119,9 +1128,7 @@ journey("explain: a term he looked up stays a plain highlight marked looked up, 
 });
 
 journey("explain: a reworded question whose save fails is saved by the next ↵, unchanged", async (page) => {
-  const ore = (args: string[]) => page.evaluate((args) => (window as unknown as { __TAURI_INTERNALS__: { invoke: (c: string, a: unknown) => Promise<unknown> } }).__TAURI_INTERNALS__.invoke("ore", { args }), args);
-  const id = ((await ore(["ls"])) as { id: string; title: string }[]).find((i) => i.title === AGENTS)!.id;
-  const notes = async () => ((await ore(["show", id])) as { annotations: { note?: string; status?: string }[] }).annotations.map((a) => a.note);
+  const questions = async () => ((await ore("questions")) as { note?: string }[]).map((a) => a.note);
   await openSource(page, AGENTS);
   await explain(page, "synthesise");
   await page.getByRole("dialog", { name: "Explain synthesise" }).getByRole("button", { name: "Learn this" }).click();
@@ -1137,7 +1144,7 @@ journey("explain: a reworded question whose save fails is saved by the next ↵,
   if ((await field.inputValue()) !== reworded) throw new Error("the failed rename lost his words");
   await until("the caret stays in the field, so Esc can't close over his words", () => field.evaluate((el) => el === document.activeElement));
   await field.press("Enter");
-  await until("the next ↵ saves the same words", async () => (await notes()).includes(reworded));
+  await until("the next ↵ saves the same words", async () => (await questions()).includes(reworded));
   await learn.getByRole("button", { name: "Later" }).click();
   await learn.waitFor({ state: "detached" });
 });
@@ -1345,4 +1352,61 @@ journey("keys: H on part of a highlight reselects it to the focused text, keepin
   await page.keyboard.press("Escape");
   await page.keyboard.press("Meta+z");
   await until("⌘Z puts it back over both", async () => (await saved())[0]?.exact.includes("Interleaving") === true);
+});
+
+journey("highlight: three marks on one passage keep their own words in the popup and Collected", async (page) => {
+  const title = `One passage ${Date.now()}`;
+  const phrase = "show the mistake first";
+  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByLabel("Link, file path or text").fill(`# ${title}\n\nFor a useful demonstration, ${phrase}. The audience can then see why the tool matters.`);
+  await page.keyboard.press("Enter");
+  await page.locator(".doc").getByText("For a useful demonstration").waitFor();
+  const popup = page.getByRole("dialog", { name: "Highlight" });
+  const marks = popup.locator('.intents [aria-pressed="true"]');
+  const note = popup.getByRole("textbox", { name: "Note", exact: true });
+  const question = popup.getByRole("textbox", { name: "Question", exact: true });
+  const plan = popup.getByRole("textbox", { name: "Plan", exact: true });
+  await select(page, phrase);
+  await popup.waitFor();
+  for (const key of ["2", "3", "4"]) await page.keyboard.press(key);
+  await until("all three marks are on", async () => (await marks.count()) === 3);
+  await page.keyboard.press("1");
+  await until("one plain highlight, with a note field", async () => !(await marks.count()) && (await note.isVisible()) && !(await question.count()) && !(await plan.count()));
+  for (const key of ["2", "3", "4"]) await page.keyboard.press(key);
+  await page.keyboard.type("Edit my next demo");
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.type("Which mistake?");
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.type("Make the problem clear");
+  await page.keyboard.press("Shift+Tab");
+  if (!(await popup.locator(".intent.apply").evaluate((b) => b === document.activeElement))) throw new Error("a filled Note cannot tab back to its mark buttons");
+  await page.keyboard.press("Space");
+  await plan.waitFor({ state: "detached" });
+  await popup.locator(".intent.apply").click();
+  await plan.waitFor();
+  const toggle = popup.getByRole("button", { name: "Try it", exact: true });
+  await toggle.click();
+  await plan.waitFor({ state: "detached" });
+  await page.keyboard.press("Escape");
+  await popup.waitFor({ state: "detached" });
+  await settled(page);
+  await select(page, phrase);
+  await toggle.click();
+  if ((await plan.inputValue()) !== "Edit my next demo" || (await question.inputValue()) !== "Which mistake?" || (await note.inputValue()) !== "Make the problem clear") throw new Error("toggling Try it or switching fields changed the words");
+  await page.keyboard.press("Enter");
+  await popup.waitFor({ state: "detached" });
+  await settled(page);
+  await page.getByRole("tab", { name: "Collected" }).click();
+  for (const [kind, text] of [["card", "Make the problem clear"], ["question", "Which mistake?"], ["apply", "Edit my next demo"]] as const) {
+    const section = page.locator(".cp section").filter({ has: page.locator(`.cp-head.${kind}`) });
+    const head = section.locator(".cp-toggle");
+    if ((await head.getAttribute("aria-expanded")) === "false") await head.click();
+    await section.getByText(text, { exact: true }).first().waitFor();
+  }
+  await page.getByRole("button", { name: "Filter collected" }).click();
+  await page.getByRole("textbox", { name: "Filter collected" }).fill("problem clear");
+  await page.locator(".cp-questions").getByText("Which mistake?", { exact: true }).waitFor();
+  const source = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === title)!;
+  const { annotations } = (await ore("show", source.id)) as { annotations: { marks?: string[] }[] };
+  if (annotations.length !== 1 || annotations[0]?.marks?.join() !== "card,question,apply") throw new Error(`saved highlights: ${JSON.stringify(annotations)}`);
 });
