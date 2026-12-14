@@ -871,7 +871,8 @@ function prePage(html: string, url: string): WebDoc | undefined {
   const { document } = parseHTML(html);
   const pres = [...document.querySelectorAll("pre")].filter((p) => !p.parentElement?.closest("pre"));
   const inPre = pres.reduce((n, p) => n + (p.textContent ?? "").trim().length, 0);
-  const all = (document.body ?? document.documentElement)?.textContent?.trim().length ?? 0;
+  // The whole page's text: a page whose markup the parser reads oddly has a body with none of it (react.dev).
+  const all = Math.max(document.body?.textContent?.trim().length ?? 0, document.documentElement?.textContent?.trim().length ?? 0);
   if (inPre < 1500 || inPre < all * 0.9) return undefined;
   // Each block is a page where the text is paged: its running head and foot go as a text file's do.
   const plain = plainText(pres.map((p) => p.textContent ?? "").join(pres.length >= 4 ? "\f\n" : "\n\n"));

@@ -215,6 +215,11 @@ describe("import coverage: web pages", () => {
     expect(d.markdown).toContain("```\nschedule = stage *( \";\" stage )");
     expect(d.markdown).not.toMatch(/\[Page \d\]/);
     expect(d.markdown.trimEnd().endsWith("R. Hale\nHale Pottery")).toBe(true);
+    // A page of prose with long code listings is still read as a page: its prose is not in the listings.
+    const para = "The kiln is loaded from the back, the largest pots first, with a finger's width between them. ".repeat(3);
+    const docs = await htmlToDoc(`<html><head><title>Loading</title></head><body><article><h1>Loading</h1><p>${para}</p><pre><code>${"load(shelf)\n".repeat(200)}</code></pre><h2>After</h2><p>${para}</p></article></body></html>`, "https://kiln.example/loading");
+    expect(docs.markdown).toContain("## After");
+    expect(docs.markdown).toContain("the largest pots first");
   });
 
   test("a small script template beside an article's own text (a share box) is not read as text, and the article's no-script pictures stay", async () => {
