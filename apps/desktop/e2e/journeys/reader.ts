@@ -331,6 +331,56 @@ journey("figure zoom: a click opens a figure to fill the window and keys don't r
   await shut();
 });
 
+journey("figure zoom: a picture that links to its own larger file opens large on a click; one that links to a page follows the link (D423)", async (page) => {
+  // Tyler, 2026-12-13: a forum's or a blog's picture is a link to its bigger copy, and the click left for the browser.
+  await openSource(page, AGENTS);
+  const fig = page.locator(".doc img").first();
+  await fig.scrollIntoViewIfNeeded();
+  const zoom = page.locator(".figure-zoom");
+  type W = { __TAURI_INTERNALS__: { invoke: (cmd: string, args?: { url?: string }) => Promise<unknown> }; __invoke?: W["__TAURI_INTERNALS__"]["invoke"]; __opened?: (string | undefined)[] };
+  await page.evaluate(() => {
+    const w = window as unknown as W;
+    const invoke = (w.__invoke = w.__TAURI_INTERNALS__.invoke);
+    w.__opened = [];
+    w.__TAURI_INTERNALS__.invoke = (cmd, args) => (cmd.includes("opener") ? (w.__opened!.push(args?.url), Promise.resolve()) : invoke(cmd, args));
+  });
+  const left = () => page.evaluate(() => (window as unknown as W).__opened!.length);
+  // The picture as a page writes it: inside a link, alone.
+  const wrap = (href: string) => fig.evaluate((img, href) => {
+    const a = img.closest("a") ?? document.createElement("a");
+    if (!a.isConnected) (img.replaceWith(a), a.append(img));
+    a.setAttribute("href", href);
+  }, href);
+  try {
+    await wrap("https://example.org/uploads/original/curve-full.png?v=2");
+    await fig.click();
+    await page.locator(".figure-zoom.open img").waitFor();
+    if (await left()) throw new Error("the click opened the large view and followed the link as well");
+    await page.keyboard.press("Escape");
+    await until("it is put back", async () => !(await zoom.count()));
+    // A picture that leads to a page is a link he follows.
+    await wrap("https://example.org/lesson-two");
+    await fig.click();
+    await until("the link is followed", async () => (await left()) > 0);
+    if (await zoom.count()) throw new Error("a picture that links to a page opened large; the link wins there");
+    // A wiki's page about the file ends like a picture, and is a page all the same.
+    await wrap("https://en.wikipedia.org/wiki/File:Forgetting_curve.png");
+    await fig.click();
+    await until("the wiki's file page is followed", async () => (await left()) > 1);
+    if (await zoom.count()) throw new Error("a picture that links to a wiki's file page opened large; the link wins there");
+    // Enter on the link (the keys and VoiceOver click the link, not the picture) opens it large as a click does.
+    await wrap("https://example.org/uploads/original/curve-full.png");
+    await fig.evaluate((img) => (img.parentElement as HTMLElement).click());
+    await page.locator(".figure-zoom.open img").waitFor();
+    if ((await left()) > 2) throw new Error("Enter on the picture's link followed it to the browser");
+    await page.keyboard.press("Escape");
+    await until("it is put back again", async () => !(await zoom.count()));
+  } finally {
+    await fig.evaluate((img) => void (img.parentElement?.tagName === "A" && img.parentElement.replaceWith(img)));
+    await page.evaluate(() => void ((window as unknown as W).__TAURI_INTERNALS__.invoke = (window as unknown as W).__invoke!));
+  }
+});
+
 journey("figure cards: a drag over a zoomed figure draws a box, what's under it makes a Fact card that hides it, Undo takes it back (D166)", async (page) => {
   await openSource(page, AGENTS);
   const fig = page.locator(".doc img").first();
