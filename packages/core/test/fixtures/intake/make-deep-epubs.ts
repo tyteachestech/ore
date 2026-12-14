@@ -11,6 +11,8 @@
 //   and a chapter with Project Gutenberg's lettered note ([A]) on its own page.
 // - files/math-book.epub: MathML, inline and display, one with a TeX annotation and one without.
 // - files/table-book.epub: a table whose cells hold pictures, and a play's verse laid out in a table.
+// - files/unflagged-names.epub: chapters named in Japanese, their names stored as UTF-8 without the zip flag that says so
+//   (Asciidoctor's EPUBs: the Japanese Pro Git). Read as the old DOS letters, no chapter was found under its name.
 // The text is written for Ore and is AGPL like the rest of the repo. Run: bun make-deep-epubs.ts
 import { strToU8, zipSync } from "fflate";
 import { writeFileSync } from "node:fs";
@@ -32,14 +34,14 @@ const CONTAINER = `<?xml version="1.0"?><container version="1.0" xmlns="urn:oasi
 
 type Item = { id: string; href: string; type: string; props?: string; body?: string | Uint8Array; spine?: boolean };
 
-function book(name: string, title: string, items: Item[], opf?: (manifest: string, spine: string) => string) {
+function book(name: string, title: string, items: Item[], opf?: (manifest: string, spine: string) => string, zipped: (zip: Uint8Array) => Uint8Array = (z) => z) {
   const manifest = items.map((i) => `<item id="${i.id}" href="${i.href}" media-type="${i.type}"${i.props ? ` properties="${i.props}"` : ""}/>`).join("\n");
   const spine = items.filter((i) => i.spine).map((i) => `<itemref idref="${i.id}"/>`).join("");
   const pkg = opf?.(manifest, spine) ?? `<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="id">ore-${name}</dc:identifier><dc:title>${title}</dc:title><dc:creator>Ore Fixtures</dc:creator><dc:language>en</dc:language></metadata>
 <manifest>${manifest}</manifest><spine>${spine}</spine></package>`;
   const files: Record<string, Uint8Array> = { mimetype: strToU8("application/epub+zip"), "META-INF/container.xml": strToU8(CONTAINER), "OEBPS/content.opf": strToU8(pkg) };
   for (const i of items) if (i.body !== undefined) files[`OEBPS/${i.href}`] = typeof i.body === "string" ? strToU8(i.body) : i.body;
-  writeFileSync(join(import.meta.dir, "files", name), zipSync(files));
+  writeFileSync(join(import.meta.dir, "files", name), zipped(zipSync(files)));
 }
 
 const x = "application/xhtml+xml";
@@ -97,3 +99,18 @@ book("table-book.epub", "Signs and Lines", [
   { id: "c1", href: "c1.xhtml", type: x, spine: true, body: page(`<h1>Signs</h1><table><tr><th>Metric</th><th>Trend</th></tr><tr><td>Visits</td><td><img src="img/up.png" alt="up"/></td></tr></table>
 <h2>Scene one</h2><table><tr><td>1</td><td>Who keeps the gate tonight?<br/>The wind, my lord, and I.<br/>Then bar it well,<br/>and sleep beside it.</td></tr></table><p>Exit both.</p>`) },
 ]);
+
+/** Clears "names are UTF-8" (bit 11 of the flags) in every local and central header, as some zip writers leave it. */
+function unflagged(zip: Uint8Array): Uint8Array {
+  for (let i = 0; i + 10 < zip.length; i++)
+    if (zip[i] === 0x50 && zip[i + 1] === 0x4b) {
+      if (zip[i + 2] === 3 && zip[i + 3] === 4) zip[i + 7]! &= ~0x08;
+      if (zip[i + 2] === 1 && zip[i + 3] === 2) zip[i + 9]! &= ~0x08;
+    }
+  return zip;
+}
+
+book("unflagged-names.epub", "川の本", [
+  { id: "c1", href: "第一章_川.xhtml", type: x, spine: true, body: page(`<h1>第一章 川</h1><p>川は春になるとあふれる。町は丘の上へ移った。</p>`) },
+  { id: "c2", href: "第二章_丘.xhtml", type: x, spine: true, body: page(`<h1>第二章 丘</h1><p>丘は雨を何週間もたくわえる。泉は四月にあらわれる。</p>`) },
+], undefined, unflagged);

@@ -1,6 +1,6 @@
 {
  "key": "9070094b27ff5201",
- "add": "https://raw.githubusercontent.com/apache/poi/trunk/test-data/document/footnotes.docx",
+ "add": "https://raw.githubusercontent.com/apache/poi/ce98c190cdaf7269c5eda20e466af237e3158b06/test-data/document/footnotes.docx",
  "note": "Apache POI, footnotes",
  "fp": {
   "type": "article",
