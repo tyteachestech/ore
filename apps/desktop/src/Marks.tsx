@@ -8,7 +8,7 @@ import type { Intent } from "./ore";
 // (Kindle and Apple Books put note markers beside the line). Outside <article className="doc">, like
 // the section lines: highlights are painted over that DOM and its text index must stay untouched.
 
-export type Mark = { key: string; kind: Intent | "evidence"; range: Range; open: () => void };
+export type Mark = { key: string; label?: string; kind: Intent | "evidence"; range: Range; open: () => void };
 
 const STEP = 20; // icons that start on the same line sit side by side, leftwards, one 20px button apart (F21)
 
@@ -56,7 +56,7 @@ export const Marks = memo(function Marks({ marks }: { marks: Mark[] }) {
     <div className="marks" ref={ref} onMouseUp={(e) => e.stopPropagation()}>
       {spots.map(({ m, top, left }) => {
         const Glyph = m.kind === "evidence" ? MagnifyingGlass : ICON[m.kind];
-        const text = m.kind === "evidence" ? "In the source: backs up a key point" : LABEL[m.kind];
+        const text = m.kind === "evidence" ? "In the source: backs up a key point" : m.label ?? LABEL[m.kind];
         return (
           <Hint key={m.key} text={text} side="left">
             <button tabIndex={-1} className={`mark-icon ${m.kind}`} data-key={m.key} aria-label={text} style={{ top, left }} onClick={m.open}>
