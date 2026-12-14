@@ -59,10 +59,11 @@ journey("skill picker: a filing that fails takes its tick back, on Home and in t
     await until(`the failed tick on ${name} goes back`, async () => !(await ticked()));
     await page.evaluate(() => void ((window as unknown as W).__ORE_FAIL = {}));
     await target.click();
-    await page.locator(".toast", { hasText: `under ${name}` }).waitFor();
+    // The newest toast: one source's filings share a toast, so Home's for another source may still be up in the reader.
+    await page.locator(".toast", { hasText: `under ${name}` }).last().waitFor();
     if (!(await ticked())) throw new Error("clicking again did not file it");
     await target.click(); // as it was, for the journeys after this one
-    await page.locator(".toast", { hasText: `from ${name}` }).waitFor();
+    await page.locator(".toast", { hasText: `from ${name}` }).last().waitFor();
     await page.keyboard.press("Escape");
     await picker.waitFor({ state: "detached" });
   };

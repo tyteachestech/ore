@@ -62,7 +62,7 @@ journey("a highlight removed, then its source's highlights restored from the his
 });
 
 journey("a whole day rolled back from the history while Home is open: what was due is due again, and ⌘Z on a rating the roll-back took says so", async (page) => {
-  const day = () => new Date().toISOString().slice(0, 10);
+  const day = () => new Date().toLocaleDateString("sv"); // the run's own day (harness: midday zone), as the app and library count it
   const started = day();
   const before = ((await ore("today")) as { due: number }).due;
   if (before < 1) throw new Error("needs an exercise due");
