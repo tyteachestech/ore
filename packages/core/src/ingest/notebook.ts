@@ -49,7 +49,7 @@ function htmlImages(md: string): string {
  *  Colab" buttons, a note in a `<div>`. A button's icon beside its words is not a picture of the notebook's. */
 const htmlBlocks = (md: string) =>
   /^ {0,3}<(?:p|div|section|table|ul|ol|blockquote|details|center)\b/im.test(md)
-    ? htmlBlocksToMarkdown(md.replace(/<a\b[^>]*>[\s\S]*?<\/a>/gi, (a) => (a.replace(/<[^>]+>/g, "").trim() ? a.replace(/<img\b[^>]*>/gi, "") : a)))
+    ? htmlBlocksToMarkdown(md, (html) => html.replace(/<a\b[^>]*>[\s\S]*?<\/a>/gi, (a) => (a.replace(/<[^>]+>/g, "").trim() ? a.replace(/<img\b[^>]*>/gi, "") : a)))
     : md;
 
 /** `base`: where the notebook is (its link, or its file as a file:// URL), so a picture its Markdown shows

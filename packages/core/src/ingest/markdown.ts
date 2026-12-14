@@ -55,7 +55,7 @@ const children = (el: Element, names: RegExp) => Array.from(el.children).filter(
  *  where it goes: a cell that is one link (a notebook's "Run in Google Colab") was its words alone. */
 const cellText = (el: Element): string =>
   Array.from(el.childNodes)
-    .map((n) => (n.nodeType === 3 ? n.textContent ?? "" : n.nodeName === "IMG" ? ` ${td.turndown((n as Element).outerHTML)} ` : n.nodeName === "A" && /^(?:https?:|mailto:)/i.test((n as Element).getAttribute("href") ?? "") && cellText(n as Element).trim() ? `[${cellText(n as Element).replace(/\s+/g, " ").trim().replace(/([[\]])/g, "\\$1")}](${(n as Element).getAttribute("href")!.replace(/ /g, "%20").replace(/\(/g, "%28").replace(/\)/g, "%29")})` : n.nodeType === 1 ? (/^(td|th|tr|p|div|li|br)$/i.test(n.nodeName) ? ` ${cellText(n as Element)} ` : cellText(n as Element)) : ""))
+    .map((n) => (n.nodeType === 3 ? n.textContent ?? "" : n.nodeName === "IMG" ? ` ${td.turndown((n as Element).outerHTML)} ` : n.nodeName === "A" && /^(?:https?:|mailto:)/i.test((n as Element).getAttribute("href") ?? "") && !(n as Element).querySelector("img") && cellText(n as Element).trim() ? `[${cellText(n as Element).replace(/\s+/g, " ").trim().replace(/([[\]])/g, "\\$1")}](${(n as Element).getAttribute("href")!.replace(/ /g, "%20").replace(/\(/g, "%28").replace(/\)/g, "%29")})` : n.nodeType === 1 ? (/^(td|th|tr|p|div|li|br)$/i.test(n.nodeName) ? ` ${cellText(n as Element)} ` : cellText(n as Element)) : ""))
     .join("");
 td.addRule("table", {
   filter: "table",
@@ -94,15 +94,16 @@ td.addRule("table", {
 });
 
 /** An HTML block in a Markdown file (a `<p>`, `<div>` or `<table>` on its own lines) as Markdown: the reader
- *  shows no raw HTML, so it read as if the paragraph wasn't there (Codex sweep 4). Code is left as written. */
-export function htmlBlocksToMarkdown(md: string): string {
+ *  shows no raw HTML, so it read as if the paragraph wasn't there (Codex sweep 4). Code is left as written.
+ *  `before` changes a block's HTML first (a notebook drops a button's icon). */
+export function htmlBlocksToMarkdown(md: string, before: (html: string) => string = (h) => h): string {
   const BLOCK = /^ {0,3}<(p|div|section|article|aside|figure|table|ul|ol|dl|blockquote|details|h[1-6]|center)\b/i;
   const out: string[] = [];
   let fence: string | null = null;
   let chunk: string[] = [];
   const flush = () => {
     const text = flattenRuby(chunk.join("\n"));
-    if (chunk.length) out.push(BLOCK.test(chunk[0]!) ? td.turndown(text) : text);
+    if (chunk.length) out.push(BLOCK.test(chunk[0]!) ? td.turndown(before(text)) : text);
     chunk = [];
   };
   for (const line of md.split("\n")) {

@@ -394,7 +394,10 @@ function siteless(title: string, page: { h1: string[]; h2: string[]; site?: stri
   const h1 = page.h1.map(flat).filter(Boolean);
   for (const h of h1) {
     const rest = same(t.slice(0, h.length), h) ? t.slice(h.length) : "";
-    if (rest.length <= 60 && (/^\s+[-–—|·]\s+\S/.test(rest) || /^ \([^()]+\)$/.test(rest))) return t.slice(0, h.length);
+    // The heading is the whole title: a dash in it is the title's own ("PEP 8 – Style Guide for Python Code").
+    if (!rest && same(t, h)) return t;
+    // In brackets a site is a name of several words; a year or a kind ("(2019)", "(planet)") is the title's own.
+    if (rest.length <= 60 && (/^\s+[-–—|·]\s+\S/.test(rest) || /^ \((?:[^()\s]+\s+){2,}[^()\s]+\)$/.test(rest))) return t.slice(0, h.length);
     // A wiki titled "page in Site" over a heading "Site page" (nLab).
     const wiki = t.match(/^(.+) in (\S+)$/);
     if (wiki && same(h, `${wiki[2]} ${wiki[1]}`)) return wiki[1]!;
@@ -406,7 +409,10 @@ function siteless(title: string, page: { h1: string[]; h2: string[]; site?: stri
   const letters = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
   const name = letters(last);
   const host = (URL.parse(page.url)?.hostname ?? "").split(".").slice(0, -1).filter((l) => l.length >= 5 && l !== "www");
-  return name && ((page.site && letters(page.site) === name) || host.some((l) => name.includes(l) || (name.length >= 5 && l.includes(name)))) ? first : t;
+  // The address names the site when the last part is that name, a word or two around it at most ("Project
+  // Gutenberg" at gutenberg.org): a part that only mentions it ("Create a Stripe customer") is the title's.
+  const named = (l: string) => name === l || ((name.startsWith(l) || name.endsWith(l)) && name.length <= l.length + 12) || (name.length >= 5 && (l.startsWith(name) || l.endsWith(name)));
+  return name && ((page.site && letters(page.site) === name) || host.some(named)) ? first : t;
 }
 
 /** What a page shows and says of itself that tells a title from its site: read before the reader changes the page. */
@@ -875,7 +881,9 @@ function prePage(html: string, url: string): WebDoc | undefined {
   const all = Math.max(document.body?.textContent?.trim().length ?? 0, document.documentElement?.textContent?.trim().length ?? 0);
   if (inPre < 1500 || inPre < all * 0.9) return undefined;
   // Each block is a page where the text is paged: its running head and foot go as a text file's do.
-  const plain = plainText(pres.map((p) => p.textContent ?? "").join(pres.length >= 4 ? "\f\n" : "\n\n"));
+  const plain = plainText(pres.map((p) => p.textContent ?? "").join(pres.length >= 4 ? "\f\n" : "\n\n"), escapeMarkdown);
+  // Markdown shown as it is typed (a README in a <pre>) is for the page's own reader, as before.
+  if (plain.markdown) return undefined;
   const title = document.querySelector("pre .h1")?.textContent ?? plain.title ?? document.querySelector("title")?.textContent;
   return { title: title?.replace(/\s+/g, " ").trim() || url, markdown: plain.body };
 }

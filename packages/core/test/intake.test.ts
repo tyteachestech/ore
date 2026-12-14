@@ -25,6 +25,7 @@ import { absolutize, rewrite } from "../src/ingest/links.ts";
 import { episodeHeading, htmlToDoc, inlineMath, shownDate } from "../src/ingest/web.ts";
 import { hasText } from "../src/ingest/page.ts";
 import { faceOf } from "../src/ingest/pdf.ts";
+import { plainText } from "../src/ingest/plain.ts";
 import { mathmlToTex } from "../src/ingest/mathml.ts";
 import { ommlToTex } from "../src/ingest/omml.ts";
 import { pdfToDoc, SCAN_UNREAD } from "../src/ingest/pdf.ts";
@@ -190,6 +191,11 @@ describe("import coverage: web pages", () => {
       ["https://kiln.example/show/slip", page("slip in kLab", "<h1>kLab slip</h1>"), "slip", "wiki"],
       // A title's own dash stays: nothing on the page or in its address says the last part is the site.
       ["https://kiln.example/a", page("Drying a pot - the slow way", "<h1>Notes</h1>"), "Drying a pot - the slow way", "own dash"],
+      // The title's own second half names the site in passing: the page's heading says the whole of it is the title.
+      ["https://peps.kilnpress.org/pep-8/", page("PEP 8 – Style Guide for Kilnpress Code", "<h1>PEP 8 – Style Guide for Kilnpress Code</h1>"), "PEP 8 – Style Guide for Kilnpress Code", "site in passing"],
+      ["https://kilnpress.org/docs/billing", page("Billing - Create a Kilnpress customer", ""), "Billing - Create a Kilnpress customer", "site inside the last part"],
+      // A year or a kind in brackets is the title's own.
+      ["https://kiln.example/films/1", page("Slip (2019)", "<h1>Slip</h1>"), "Slip (2019)", "own brackets"],
     ];
     for (const [url, html, title, kind] of cases) expect([kind, (await htmlToDoc(html, url)).title]).toEqual([kind, title]);
   });
@@ -215,6 +221,13 @@ describe("import coverage: web pages", () => {
     expect(d.markdown).toContain("```\nschedule = stage *( \";\" stage )");
     expect(d.markdown).not.toMatch(/\[Page \d\]/);
     expect(d.markdown.trimEnd().endsWith("R. Hale\nHale Pottery")).toBe(true);
+    // Its words are text, not markup: a token in angle brackets and a name with underscores stay as written.
+    const tokens = await htmlToDoc(`<html><body><pre>${"   The &lt;addr-spec&gt; token follows &lt;CRLF&gt;, and max_retry_count and min_retry_count\n   bound the retries; the kiln is not opened until the last one has failed.\n\n".repeat(12)}</pre></body></html>`, "https://kiln.example/kc/kc13.html");
+    expect(tokens.markdown).toContain("The \\<addr-spec\\> token follows \\<CRLF\\>, and max\\_retry\\_count");
+    // Unrelated listings are not pages: each keeps its last line, a bare number too.
+    const lists = await htmlToDoc(`<html><body>${[1, 2, 3, 4, 5].map((n) => `<pre>${`   Firing ${n} began at dawn and the kiln climbed slowly through the morning.\n`.repeat(8)}${n === 2 ? "\n   42\n" : ""}</pre>`).join("")}</body></html>`, "https://kiln.example/log");
+    expect(lists.markdown).toContain("\n42\n");
+    for (const n of [2, 3, 4, 5]) expect(lists.markdown.match(new RegExp(`Firing ${n} began`, "g"))).toHaveLength(8);
     // A page of prose with long code listings is still read as a page: its prose is not in the listings.
     const para = "The kiln is loaded from the back, the largest pots first, with a finger's width between them. ".repeat(3);
     const docs = await htmlToDoc(`<html><head><title>Loading</title></head><body><article><h1>Loading</h1><p>${para}</p><pre><code>${"load(shelf)\n".repeat(200)}</code></pre><h2>After</h2><p>${para}</p></article></body></html>`, "https://kiln.example/loading");
@@ -1352,6 +1365,29 @@ describe("import coverage: awkward files", () => {
     expect(item.body).toContain("```\nschedule = stage *( \";\" stage )\nstage    = rate \"/\" target\nrate     = 1*3DIGIT\n```");
     expect(item.body).toContain("| candle  | ---> | climb | ---> | soak |\n+---------+      +-------+      +------+\n```");
     expect(item.body).toContain("A day is\nthe least it takes; two is better for large pots.");
+  });
+
+  test("plain text: only layout that says so is read (code review of #803)", () => {
+    const body = (t: string) => plainText(t).body;
+    // Four pages with nothing repeated at their tops or ends lose no line.
+    // (A number alone ends one page: where half the pages end so, they are page numbers.)
+    const pages = [1, 2, 3, 4].map((n) => `Chapter ${n}\n\nThe kiln was lit for the ${["first", "second", "third", "fourth"][n - 1]} time.\n${n === 2 ? "\nIt reached\n\n1280\n" : ""}`).join("\f\n");
+    const four = body(pages);
+    for (const n of [1, 2, 3, 4]) expect(four).toContain(`## Chapter ${n}\n`);
+    expect(four).toContain("\n1280\n");
+    // A numbered step set in with the body is a step; a sentence that opens with "Letter" or "Book" is a sentence.
+    const steps = body(`Firing\n\n   The steps are these, each done in its turn and never hurried.\n\n   1.  Remove the pot from the kiln.\n\n   2.  Close the damper.\n\n   The kiln then cools for a day before anything else is done to it.\n`);
+    expect(steps.match(/^#+ .*$/gm)).toEqual(["## Firing"]);
+    const novel = body("Chapter 1\n\nShe sat down.\n\nLetter I shall write tomorrow.\n\nBook did not arrive.\n\nChapter 2\n\nPart IV: The Shore\n\nShe rose.\n");
+    expect(novel.match(/^#+ .*$/gm)).toEqual(["## Chapter 1", "## Chapter 2", "## Part IV: The Shore"]);
+  });
+
+  test("a linked picture in a table cell stays a picture; an icon in a notebook's code sample stays as written", async () => {
+    const { td } = await import("../src/ingest/markdown.ts");
+    expect(td.turndown('<table><tr><td><a href="https://kiln.example/x"><img src="assets/badge.png" alt="Open the kiln"></a></td><td>two</td></tr></table>')).toContain("| ![Open the kiln](assets/badge.png) | two |");
+    const { notebookToDoc } = await import("../src/ingest/notebook.ts");
+    const cell = '<div class="note">\n<p>A note.</p>\n</div>\n\n```html\n<a href="#"><img src="logo.png"> Home</a>\n```';
+    expect(notebookToDoc(JSON.stringify({ cells: [{ cell_type: "markdown", source: cell }] })).body).toContain('```html\n<a href="#"><img src="logo.png"> Home</a>\n```');
   });
 
   test("Markdown saved as .txt is left as written", async () => {
