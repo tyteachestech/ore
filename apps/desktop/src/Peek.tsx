@@ -15,7 +15,7 @@ export function firstLines(md: string, max = 280, title?: string): string {
   const text = md
     .replace(/^---\n[\s\S]*?\n---\n/, "")
     .split("\n")
-    .map((l) => l.replace(/!\[(?:\\.|[^\]])*\]\([^)]*\)/g, "").replace(/\[\[?([^\]]+)\]?\]\([^)]*\)/g, "$1").replace(/^\s*(#+|>|[-*+]|\d+\.)\s+/, "").replace(/[*_`~]/g, "").trim())
+    .map((l) => l.replace(/!\[(?:\\.|[^\]\\])*\]\([^)]*\)/g, "").replace(/\[\[?([^\]]+)\]?\]\([^)]*\)/g, "$1").replace(/^\s*(#+|>|[-*+]|\d+\.)\s+/, "").replace(/[*_`~]/g, "").trim())
     .filter(Boolean)
     // A source's text usually opens with its own title, which the card already shows.
     .filter((l, i) => !(i === 0 && l === title?.trim()))
