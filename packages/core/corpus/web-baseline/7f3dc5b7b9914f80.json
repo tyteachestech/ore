@@ -1,0 +1,37 @@
+{
+ "key": "7f3dc5b7b9914f80",
+ "add": "https://kotlinlang.org/docs/coroutines-basics.html",
+ "note": "Kotlin docs, JetBrains Writerside (Apache-2.0)",
+ "fp": {
+  "type": "article",
+  "title": "Coroutines basics",
+  "words": 1666,
+  "headings": [
+   "## Suspending functions",
+   "## Add the kotlinx.coroutines library to your project",
+   "## Create your first coroutines",
+   "## Coroutine scope and structured concurrency",
+   "### Create a coroutine scope with the coroutineScope() function",
+   "### Extract coroutine builders from the coroutine scope",
+   "## Coroutine builder functions",
+   "### CoroutineScope.launch()",
+   "### CoroutineScope.async()",
+   "### runBlocking()",
+   "## Coroutine dispatchers",
+   "## Comparing coroutines and JVM threads",
+   "## What's next"
+  ],
+  "code": 21,
+  "tables": 0,
+  "math": 0,
+  "images": 2,
+  "first": "to create applications that perform multiple tasks at once a concept known",
+  "last": "how to return multiple asynchronously computed values in flows 07 september 2026"
+ },
+ "flags": [
+  {
+   "rule": "heading-looks-like-code",
+   "detail": "3: “CoroutineScope.launch()”, “CoroutineScope.async()”"
+  }
+ ]
+}

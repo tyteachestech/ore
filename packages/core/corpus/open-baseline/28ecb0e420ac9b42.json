@@ -1,0 +1,27 @@
+{
+ "key": "28ecb0e420ac9b42",
+ "add": "https://www.planetebook.com/free-ebooks/the-great-gatsby.epub",
+ "note": "novel, Planet eBook (public domain in the US)",
+ "fp": {
+  "type": "epub",
+  "title": "The-Great-Gatsby",
+  "published": "2018-02-24T09:08:17Z",
+  "words": 50107,
+  "headings": [
+   "# The Great Gatsby"
+  ],
+  "code": 0,
+  "tables": 0,
+  "math": 0,
+  "images": 1,
+  "first": "chapter 1 the great gatsby by f scott fitzgerald then wear the",
+  "last": "boats against the current borne back ceaselessly into the past the end"
+ },
+ "flags": [],
+ "coverage": {
+  "lost": 0,
+  "added": 0,
+  "found": 1,
+  "inOrder": 1
+ }
+}

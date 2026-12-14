@@ -1,6 +1,6 @@
 {
  "key": "bdf91038f9a54543",
- "add": "https://raw.githubusercontent.com/apache/poi/trunk/test-data/document/Headers.docx",
+ "add": "https://raw.githubusercontent.com/apache/poi/ce98c190cdaf7269c5eda20e466af237e3158b06/test-data/document/Headers.docx",
  "note": "Apache POI, only headers and footers: refused, its body is empty",
  "error": "This Word file has no text to read."
 }

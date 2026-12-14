@@ -18,8 +18,12 @@ is written beside the files.
 
 ## Two corpora
 - **Open** (`open.json`): openly licensed files by link and sha256 (IDPF samples, Standard Ebooks, arXiv,
-  Apache POI's Office test files, notebooks). Its accepted run is `open-baseline/` in the repo, so a PR shows
-  what an import change did to it. A link whose bytes changed fails with its new hash: check it and re-pin.
+  Apache POI's Office test files, notebooks; Pro Git as a book and a PDF in Chinese, Japanese, Russian and Korean;
+  reports, lecture slides, subtitles, plain text, a README, a CSV). Its accepted run is `open-baseline/` in the
+  repo, so a PR shows what an import change did to it. A link whose bytes changed fails with its new hash: check
+  it and re-pin. Link to bytes that stay put: a release file or a commit's raw file on GitHub (never `master`), a
+  publisher's numbered version. Standard Ebooks now sends a download page in place of the file and Project
+  Gutenberg rebuilds its files, so neither can be pinned.
 - **Private**: his own folders. Copyrighted, never committed: results, docs and the baseline stay in
   `.corpus/` (gitignored). Files whose path names them as his business (tax, bank, medical, résumé, lease…:
   `PERSONAL` in `run.ts`) are left out by name.
@@ -52,3 +56,19 @@ pictures lost. A flag is a lead, not a bug: read the doc.md (and `lost.ts`) firs
 chapter titles, a math paper's formulas counted as lost text, a figure's word labels read as cut paragraphs.
 
 A bug it finds is fixed like any other: a small fixture and a failing test first, a `findings.md` row.
+
+## What it holds, and what it does not yet (2026-12-14)
+Web pages: 56, in English, Chinese, Japanese, German, French, Russian, Arabic, Hebrew and Hindi; blogs, news, docs
+sites (Sphinx, MkDocs, Docusaurus, mdBook, Quarto, Writerside), open textbooks, health and reference pages, a
+whole book on one page. Files: 65. Feeds, videos and episodes: 40.
+
+Not held, because the cloud can't fetch or hear them; each needs the Mac or his browser:
+- Pages that refuse a plain fetch: Medium, Stack Overflow, Reddit, X, Khan Academy, PubMed Central, the Feynman
+  Lectures. Save them from a signed-in browser tab.
+- Scanned PDFs and photos (Vision reads them) and sound files (speech): Mac only.
+- Videos off YouTube (Vimeo, Bilibili, a course platform's player), Shorts, a live stream, a playlist; a Spotify
+  or Pocket Casts episode link; a podcast in a language other than English or Spanish. YouTube refuses the cloud,
+  so these are taped on the Mac.
+- Real Word and PowerPoint files (a thesis, a lecture deck): the open ones are Apache POI's test files. His own
+  folders cover these in the private run.
+
