@@ -3127,13 +3127,14 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         return;
       }
       if (plain && e.key === "Escape") {
-        // A layer over the source took this Esc (a citation's list in the tutor): it is not also Back.
-        if (escTaken(e)) return;
+        // A layer over the source took this Esc (a citation's list in the tutor): it is not also Back. The note's
+        // editor takes its own Esc too and still leaves for the source, so only Back is held.
+        const taken = escTaken(e);
         e.preventDefault();
         if (inField || inSide) scrollRef.current?.focus({ preventScroll: true });
         // The find bar is the top layer even when focus has left its field: Esc closes it, not the source.
         else if (find.open) closeFind();
-        else p.onBack();
+        else if (!taken) p.onBack();
       }
     };
     window.addEventListener("keydown", onKey);
