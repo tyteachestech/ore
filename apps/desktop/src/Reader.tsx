@@ -3177,7 +3177,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const onScroll = () => {
     lastScroll.current = performance.now();
     if (tip) setTip(null);
-    if (PHONE && scrollRef.current && performance.now() - lastTouch.current < 2000) {
+    // The page moving a selection clear of the highlight bar is no scroll of his: the bars stay.
+    if (PHONE && scrollRef.current && performance.now() < clearing.current) lastTop.current = scrollRef.current.scrollTop;
+    else if (PHONE && scrollRef.current && performance.now() - lastTouch.current < 2000) {
       // The bars go as he scrolls down to read and come back at either end; a scroll back up to reread leaves
       // them away, and a single tap on the text brings them (Books, D156). Only his finger's scroll: coming
       // back to a saved place or a jump to a passage keeps them.
@@ -3454,7 +3456,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     };
     const onScroll = () => {
       // Read aloud or played, the page follows the voice: that is no trip of his.
-      if (following.current && (words || speaker.current)) way.current.put(el.scrollTop, performance.now());
+      // So is the page moving a selection clear of the highlight bar.
+      if ((following.current && (words || speaker.current)) || performance.now() < clearing.current) way.current.put(el.scrollTop, performance.now());
       else way.current.scroll(el.scrollTop, performance.now());
       showWay();
       clearTimeout(t);
@@ -3609,21 +3612,66 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   // the bar, where they can't be seen or dragged, and the next press on the word made a highlight
   // (F-new-phone-long-press-low). The page moves up until the selection's end and its handle are above the bar.
   const touchBar = useRef<HTMLDivElement>(null);
+  /** Until when a scroll is the page's own move, not his: it leaves the bar, the top bars and his way back alone. */
   const clearing = useRef(0);
+  /** The selection the page last looked at: one end still where it was is a handle he moved, and the page stays. */
+  const cleared = useRef<Range | null>(null);
+  const fingerDown = useRef(false);
+  useEffect(() => {
+    if (!PHONE) return;
+    const down = () => void (fingerDown.current = true);
+    const up = (e: globalThis.TouchEvent) => void (fingerDown.current = e.touches.length > 0);
+    document.addEventListener("touchstart", down, { passive: true });
+    document.addEventListener("touchend", up);
+    document.addEventListener("touchcancel", up);
+    return () => {
+      document.removeEventListener("touchstart", down);
+      document.removeEventListener("touchend", up);
+      document.removeEventListener("touchcancel", up);
+    };
+  }, []);
+  const barShown = touchSel && !popup && !closedBook;
   useLayoutEffect(() => {
     const bar = touchBar.current;
     const scroller = scrollRef.current;
     const r = touchRange.current;
-    if (!touchSel || !bar || !scroller || !r) return;
-    const end = [...r.getClientRects()].filter((b) => b.width > 0 && b.height > 0).at(-1);
-    const top = bar.getBoundingClientRect().top;
-    // An end past the foot of the screen is a long passage: the page stays, as it does under the Copy bar.
-    if (!end || end.bottom > window.innerHeight) return;
-    const by = Math.min(end.bottom + HANDLE - top, scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop);
-    if (by <= 0) return;
-    clearing.current = performance.now() + 600;
-    scroller.scrollBy({ top: by, behavior: still() ? "instant" : "smooth" });
-  }, [touchSel]);
+    if (!touchSel) {
+      const sel = window.getSelection();
+      if (!sel || sel.isCollapsed) cleared.current = null;
+      return;
+    }
+    if (!barShown || !bar || !scroller || !r) return;
+    const was = cleared.current;
+    cleared.current = r;
+    // A handle he drags keeps the other end: the page moving under his finger would run the selection on.
+    if (was && (was.compareBoundaryPoints(Range.START_TO_START, r) === 0 || was.compareBoundaryPoints(Range.END_TO_END, r) === 0)) return;
+    const clear = () => {
+      const rects = [...r.getClientRects()].filter((b) => b.width > 0 && b.height > 0);
+      const first = rects[0];
+      const end = rects.at(-1);
+      // An end past the foot of the screen is a long passage: the page stays, as it does under the Copy bar.
+      if (!first || !end || end.bottom > window.innerHeight) return;
+      const by = Math.min(
+        end.bottom + HANDLE - bar.getBoundingClientRect().top,
+        scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop,
+        // A tall selection keeps its start on screen.
+        first.top - scroller.getBoundingClientRect().top - HANDLE,
+      );
+      if (by <= 0) return;
+      clearing.current = performance.now() + 1000;
+      scroller.addEventListener("scrollend", () => void (clearing.current = performance.now() + 50), { once: true });
+      scroller.scrollBy({ top: by, behavior: still() ? "instant" : "smooth" });
+    };
+    // His finger still down from the long press: the page waits for it to lift.
+    if (!fingerDown.current) return clear();
+    const lifted = () => requestAnimationFrame(() => !fingerDown.current && clear());
+    document.addEventListener("touchend", lifted, { once: true });
+    document.addEventListener("touchcancel", lifted, { once: true });
+    return () => {
+      document.removeEventListener("touchend", lifted);
+      document.removeEventListener("touchcancel", lifted);
+    };
+  }, [touchSel, barShown]);
   // iPhone: a selection handle held at the bottom of the text a moment turns the page and the selection runs on
   // into the next screen, as in Books; its start held at the top turns back (edge-turn.ts). The handles fire no
   // touch events, so the edge that moved is read from each change of the selection.
@@ -4316,7 +4364,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           }}
         />
       )}
-      {touchSel && !popup && !closedBook && (
+      {barShown && (
         <div ref={touchBar} className="touch-highlight" role="group" aria-label="Highlight as">
           {INTENTS.map((i) => {
             const Glyph = ICON[i];

@@ -534,9 +534,9 @@ journey("phone: a word selected where the highlight bar shows is moved clear of 
   await until("the source has slid in", () => page.evaluate(() => !!document.elementFromPoint(120, innerHeight / 2)?.closest(".phone-reader .doc")));
   const was = await pane.evaluate((e) => e.scrollTop);
   // The system's selection, as a long press leaves it: the word 100 pt above the screen's foot, where the bar is drawn.
-  const word = await page.evaluate(() => {
+  const select = (up: number) => page.evaluate((up) => {
     const doc = document.querySelector(".phone-reader .doc")!;
-    for (let y = innerHeight - 100; y > innerHeight - 124; y -= 4) {
+    for (let y = innerHeight - up; y > innerHeight - up - 24; y -= 4) {
       for (let x = 40; x < innerWidth - 40; x += 20) {
         const c = document.caretRangeFromPoint(x, y);
         const t = c?.startContainer;
@@ -549,7 +549,8 @@ journey("phone: a word selected where the highlight bar shows is moved clear of 
       }
     }
     return "";
-  });
+  }, up);
+  const word = await select(100);
   if (!word.trim()) throw new Error("no word under the bar's place to select");
   const bar = page.locator(".touch-highlight");
   await bar.waitFor();
@@ -564,16 +565,40 @@ journey("phone: a word selected where the highlight bar shows is moved clear of 
   if (!(await bar.isVisible())) throw new Error("the bar went away as the page moved");
   if ((await page.evaluate(() => getSelection()!.toString())) !== word) throw new Error("the selection changed as the page moved");
   if ((await pane.evaluate((e) => e.scrollTop)) <= was) throw new Error("the page didn't move the word up");
+  // Its end handle dragged down two lines, under the bar again: the page stays, or it would run on under his finger.
+  let moved = -1;
+  await until("the page has come to rest", async () => {
+    const at = moved;
+    moved = await pane.evaluate((e) => e.scrollTop);
+    return at === moved;
+  });
+  await page.evaluate(() => {
+    const sel = getSelection()!;
+    const top = document.querySelector(".touch-highlight")!.getBoundingClientRect().top;
+    const walk = document.createTreeWalker(document.querySelector(".phone-reader .doc")!, NodeFilter.SHOW_TEXT);
+    walk.currentNode = sel.focusNode!;
+    const r = document.createRange();
+    for (let t = walk.currentNode as Text | null, from = sel.focusOffset; t; t = walk.nextNode() as Text | null, from = 0) {
+      for (let i = from + 1; i <= t.data.length; i += 4) {
+        r.setStart(t, i - 1);
+        r.setEnd(t, i);
+        const box = r.getClientRects()[0];
+        if (box && box.width > 0 && box.bottom > top) return sel.setBaseAndExtent(sel.anchorNode!, sel.anchorOffset, t, i);
+      }
+    }
+  });
+  await bar.waitFor();
+  await page.waitForTimeout(600);
+  const under = await page.evaluate(() => [...getSelection()!.getRangeAt(0).getClientRects()].at(-1)!.bottom + 24 - document.querySelector(".touch-highlight")!.getBoundingClientRect().top);
+  if (under <= 0) throw new Error("the dragged end isn't under the bar: this checks nothing");
+  if ((await pane.evaluate((e) => e.scrollTop)) !== moved) throw new Error("the page moved under a handle he dragged");
   // A word higher up stays where it is.
   await page.evaluate(() => getSelection()!.removeAllRanges());
   await bar.waitFor({ state: "detached" });
   const top = await pane.evaluate((e) => e.scrollTop);
-  await page.evaluate(() => {
-    const c = document.caretRangeFromPoint(120, innerHeight / 2)!;
-    getSelection()!.setBaseAndExtent(c.startContainer, Math.max(0, c.startOffset - 2), c.startContainer, c.startOffset + 2);
-  });
+  if (!(await select(Math.round(844 / 2))).trim()) throw new Error("no word mid-screen to select");
   await bar.waitFor();
-  await page.waitForTimeout(500);
+  await page.waitForTimeout(600);
   if ((await pane.evaluate((e) => e.scrollTop)) !== top) throw new Error("the page moved under a selection the bar doesn't cover");
 }, "phone");
 
