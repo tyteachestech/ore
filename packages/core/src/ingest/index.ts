@@ -918,7 +918,7 @@ function shownWords(line: string): string {
   const held: string[] = [];
   const hold = (s: string) => `\uE000${held.push(s) - 1}\uE001`;
   // A name is a line's first words: a line with no end (a JSON export on one line) is read only 2,000 characters
-  // in, since reading all of it for marks took 20 s on 480 KB (F1394).
+  // in, since reading all of it for marks took 20 s on 480 KB (F1399).
   let s = line
     .slice(0, 2000)
     .replace(/\p{Cf}/gu, "")
