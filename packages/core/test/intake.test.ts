@@ -1018,6 +1018,20 @@ describe("import coverage: files", () => {
     expect(item.body).toEndWith("````text\n```md\n# Report\n```\n````\n");
   });
 
+  // TensorFlow's tutorials open with a table of "Run in Google Colab" buttons written in HTML: it came in as 22
+  // pieces of raw HTML, which the reader does not show, and its icons as missing pictures (F-new-colab-buttons).
+  test("notebook: HTML in a Markdown cell (Colab's row of buttons, a boxed note) comes in as links and text, not raw HTML", async () => {
+    const item = await addSource(await tempLibrary(), file("colab-buttons.ipynb"));
+    expect(item.meta.title).toBe("Firing a kiln, step by step");
+    expect(item.body).toContain("[View on kiln.example](https://kiln.example/tutorials/firing)");
+    expect(item.body).toContain("[Run in Google Colab](https://colab.research.google.com/github/kiln/docs/blob/main/firing.ipynb)");
+    expect(item.body).toContain("Never open a kiln above 200 degrees.");
+    // A button's icon is not a picture of the notebook's.
+    expect(item.body.split("```html")[0]).not.toMatch(/logo_32px|<\/?(?:table|td|div|p|a)\b/);
+    // HTML shown as code stays as written.
+    expect(item.body).toContain('```html\n<table class="kept"><td>as written</td></table>\n```');
+  });
+
   test("notebook: inline $ math in its Markdown becomes the reader's own form, and a result that is a table comes in as one", async () => {
     // Real-use round 9: its Markdown kept raw dollars, and a pandas result (HTML with a plain-text twin) came in as a block of spaces.
     const item = await addSource(await tempLibrary(), file("math-table.ipynb"));

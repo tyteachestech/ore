@@ -51,10 +51,11 @@ td.addRule("internal-link", {
 // Tables as GFM tables (the first row is the header), each cell's text on one line. Only the table's
 // own rows and cells count: a table nested in a cell (a layout table) is that cell's text, not more rows.
 const children = (el: Element, names: RegExp) => Array.from(el.children).filter((c) => names.test(c.nodeName));
-/** A cell's text, with a space where its blocks (a nested table's cells, lines, list items) meet. */
+/** A cell's text, with a space where its blocks (a nested table's cells, lines, list items) meet. A link keeps
+ *  where it goes: a cell that is one link (a notebook's "Run in Google Colab") was its words alone. */
 const cellText = (el: Element): string =>
   Array.from(el.childNodes)
-    .map((n) => (n.nodeType === 3 ? n.textContent ?? "" : n.nodeName === "IMG" ? ` ${td.turndown((n as Element).outerHTML)} ` : n.nodeType === 1 ? (/^(td|th|tr|p|div|li|br)$/i.test(n.nodeName) ? ` ${cellText(n as Element)} ` : cellText(n as Element)) : ""))
+    .map((n) => (n.nodeType === 3 ? n.textContent ?? "" : n.nodeName === "IMG" ? ` ${td.turndown((n as Element).outerHTML)} ` : n.nodeName === "A" && /^(?:https?:|mailto:)/i.test((n as Element).getAttribute("href") ?? "") && cellText(n as Element).trim() ? `[${cellText(n as Element).replace(/\s+/g, " ").trim().replace(/([[\]])/g, "\\$1")}](${(n as Element).getAttribute("href")!.replace(/ /g, "%20").replace(/\(/g, "%28").replace(/\)/g, "%29")})` : n.nodeType === 1 ? (/^(td|th|tr|p|div|li|br)$/i.test(n.nodeName) ? ` ${cellText(n as Element)} ` : cellText(n as Element)) : ""))
     .join("");
 td.addRule("table", {
   filter: "table",
