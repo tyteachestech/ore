@@ -33,3 +33,19 @@ test("IPv6 spellings of a private IPv4 address, and reserved IPv4 blocks, are pr
     expect([ip, isPrivate(ip)]).toEqual([ip, true]);
   for (const ip of ["2002:5db8:d822::1", "2a00:1450:4001:80b::200e", "2001:4860:4860::8888"]) expect([ip, isPrivate(ip)]).toEqual([ip, false]);
 });
+
+// F764: core's add said "Couldn't reach … Check your connection" over the guard's own refusal, a wrong next step.
+test("adding a link to a private address says the guard's own words, not to check the connection (F764)", async () => {
+  const { tempLibrary } = await import("../../core/test/helpers.ts");
+  const { addSource } = await import("../../core/src/ingest/index.ts");
+  const real = globalThis.fetch;
+  globalThis.fetch = guarded((async () => new Response("ok")) as unknown as typeof fetch);
+  try {
+    const lib = await tempLibrary();
+    const said = await addSource(lib, "http://169.254.169.254/latest/meta-data/").then(() => "added", (e: Error) => e.message);
+    expect(said).toContain("isn't on the public web");
+    expect(said).not.toContain("Check your connection");
+  } finally {
+    globalThis.fetch = real;
+  }
+});

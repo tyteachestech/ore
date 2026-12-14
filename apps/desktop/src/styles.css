@@ -907,7 +907,9 @@ img.doc-thumb { cursor: zoom-in; }
 /* Highlighted text is always full contrast: the intent layers sit above the video's spoken/unspoken dimming
    (priority 1, Reader.tsx), so they set their own colour. */
 /* For one frame after a highlight's range leaves: WebKit won't repaint what it tinted otherwise (paint.ts). */
-.repaint { outline: 1px solid transparent; }
+/* The note editor's root says `outline: none` with two classes: without the second selector the class changed nothing there, and Find's old marks stayed in the note (F1395). Two classes, so a second change within the frame is still a change (paint.ts). */
+.repaint, .note-editor .ProseMirror.repaint { outline: 1px solid transparent; }
+.repaint-b, .note-editor .ProseMirror.repaint-b { outline: 1px solid transparent; outline-offset: -1px; }
 ::highlight(hl-keep) { background-color: var(--keep); color: var(--text); }
 /* D124: a key point is blue so it never reads as a plain highlight; its star in the margin says it comes back. */
 ::highlight(hl-card) { background-color: var(--card); color: var(--text); }

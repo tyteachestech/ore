@@ -1,4 +1,4 @@
-import { AGENTS, failNext, hold, isHeld, journey, LIB, openSource, ore, release, type Rigged, select, startReview, until, oreCalls } from "../harness";
+import { AGENTS, failNext, hold, isHeld, journey, LIB, loaded, openSource, ore, release, type Rigged, select, startReview, until, oreCalls } from "../harness";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -166,7 +166,7 @@ journey("feed: a post that opens slowly never takes him away from where he went 
     await page.evaluate(() => void ((window as unknown as Rigged).__ORE_SLOW = { feed: 1500 }));
     await post.click();
     await page.getByRole("button", { name: /^Home/ }).click();
-    await page.waitForTimeout(2200);
+    await loaded(page); // the slowed post has answered
     if (await page.locator(".doc-head h1").count()) throw new Error("the post opened over Home after he went there");
     // Asked for again after leaving and coming back while it still loads, it opens.
     await page.getByRole("button", { name: /^Feed/ }).click();

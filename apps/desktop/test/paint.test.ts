@@ -51,9 +51,40 @@ test("unpaint deletes the highlight and repaints all it covered", () => {
   flush();
 });
 
+// Found in the real Mac window (F1395): typing "retrieval" into Find left the marks of "re" painted,
+// in the source and the note, even after Find closed. The class was still on from the key before, so adding it
+// again changed no style and WebKit repainted nothing.
+test("a second range leaving within the frame still changes the block's style, and the last one clears it", () => {
+  const p = document.getElementById("a")!;
+  paint("find", [range("a")], 2);
+  paint("find", [range("a")], 2); // the next key: the first range leaves
+  const first = p.className;
+  expect(first).toBe("repaint");
+  paint("find", [range("a")], 2); // and the next, before a frame has passed
+  expect(p.className).not.toBe(first);
+  expect(p.className).not.toBe("");
+  flush();
+  expect(p.className).toBe("");
+  unpaint("find");
+  flush();
+});
+
 test("nothing in the app sets or deletes a highlight except through paint.ts", () => {
   const dir = `${import.meta.dir}/../src`;
   const files = readdirSync(dir, { recursive: true }).map(String).filter((f) => /\.tsx?$/.test(f) && f !== "paint.ts");
   const direct = files.filter((f) => /CSS\.highlights\.(set|delete|clear)\(/.test(readFileSync(`${dir}/${f}`, "utf8")));
   expect(direct).toEqual([]);
+});
+
+// Found in the real Mac window (F1395): Find's marks for "r" and "re" stayed painted in the
+// note while he typed on to "retrieval". The note's repaint goes on the editor's root, whose own `outline: none`
+// (two classes) beat `.repaint` (one), so the class changed no style and WebKit repainted nothing.
+test("the repaint style wins over the note editor's own outline", () => {
+  const css = readFileSync(`${import.meta.dir}/../src/styles.css`, "utf8");
+  const classes = (sel: string) => (sel.match(/\./g) ?? []).length;
+  const rules = [...css.matchAll(/([^{}]+)\{([^}]*)\}/g)].map((m) => ({ sels: m[1]!.split(",").map((s) => s.trim()), body: m[2]! }));
+  const repaint = rules.filter((r) => /outline:/.test(r.body)).flatMap((r) => r.sels).filter((s) => /\.ProseMirror\.repaint$/.test(s));
+  const own = rules.filter((r) => /outline:\s*(none|0)/.test(r.body)).flatMap((r) => r.sels).filter((s) => /\.ProseMirror$/.test(s));
+  expect(own.length).toBeGreaterThan(0);
+  for (const s of own) expect(repaint.some((r) => classes(r) > classes(s))).toBe(true);
 });

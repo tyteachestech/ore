@@ -72,6 +72,19 @@ describe("cards from a table's cell (D200)", () => {
     await addCellCard(lib, marks, { row: "Recall", column: "Done", answer: "✗" });
   });
 
+  test("a cell under a heading asks with the heading first, so two lessons' same table ask different words (F1204)", async () => {
+    const lib = await tempLibrary();
+    const { item } = await addSnippet(lib, { text: "# Stages of a skill\n\n## Lesson 1: *Explaining*\n\nSome words.\n\n| Stage | Evidence |\n|---|---|\n| Recall | Unaided explanation 3 |\n\n## [Lesson 2](https://example.com): Demonstrating\n\n| Stage | Evidence |\n|---|---|\n| Recall | Independent demonstration |" });
+    expect((await addCellCard(lib, item.meta.id, { row: "Recall", column: "Evidence", answer: "Unaided explanation 3" })).question).toBe("Lesson 1: Explaining · Recall · Evidence?");
+    expect((await addCellCard(lib, item.meta.id, { row: "Recall", column: "Evidence", answer: "Independent demonstration" })).question).toBe("Lesson 2: Demonstrating · Recall · Evidence?");
+    // A heading that only repeats the source's title says nothing Review doesn't already show.
+    const plain = (await addSnippet(lib, { text: "# Sampling settings\n\n| Setting | Range |\n|---|---|\n| Top-p | 0.8 to 1 |" })).item;
+    expect((await addCellCard(lib, plain.meta.id, { row: "Top-p", column: "Range", answer: "0.8 to 1" })).question).toBe("Top-p · Range?");
+    // A comment in a code block is not a heading.
+    const code = (await addSnippet(lib, { text: "# Sampling in code\n\n## Settings\n\n```python\n# set the seed\n```\n\n| Setting | Range |\n|---|---|\n| Top-p | 0.8 to 1 |" })).item;
+    expect((await addCellCard(lib, code.meta.id, { row: "Top-p", column: "Range", answer: "0.8 to 1" })).question).toBe("Settings · Top-p · Range?");
+  });
+
   test("a cell makes one exercise, and another once that one is retired", async () => {
     const { lib, id } = await source();
     const c = await addCellCard(lib, id, { row: "Top-k", column: "Range", answer: "20 to 100" });
