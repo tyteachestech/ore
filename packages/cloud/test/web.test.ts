@@ -33,9 +33,9 @@ function browser(handle: (r: Request) => Promise<Response>) {
   };
 }
 
-async function setUp(sub = "001.mac") {
+async function setUp(sub = "001.mac", closed = false) {
   const db = sqlite(":memory:");
-  const { auth } = testAuth({ db, web: { clientId: WEB.clientId, clientSecret: appleSecret({ ...WEB, key: pem }) } });
+  const { auth } = testAuth({ db, closed, web: { clientId: WEB.clientId, clientSecret: appleSecret({ ...WEB, key: pem }) } });
   // Apple's token endpoint, as Apple answers a code: an identity token for the person.
   const asked: string[] = [];
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -137,4 +137,37 @@ test("when Apple's side fails, the app on 127.0.0.1 is told, so it stops waiting
     res = await s.go(next.href);
   }
   expect(res.headers.get("location")).toBe("http://127.0.0.1:51234/failed");
+});
+
+// F1382: these two take a body from anyone, signed in or not, in the one object everyone signs in through.
+test("a sign-in body far bigger than a sign-in is refused, not read: the code trade and Apple's call back", async () => {
+  const s = await setUp();
+  const code = new URL((await signInOnMac(s)).headers.get("location")!).searchParams.get("code")!;
+  const pad = "x".repeat(200_000);
+  // Said up front, or not said and sent in pieces: refused either way, and the pieces after the limit are never asked for.
+  const big = await s.handle(new Request("http://localhost/auth/exchange", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code, verifier, pad }) }));
+  expect(big.status).toBe(413);
+  let pulled = 0;
+  const endless = new ReadableStream<Uint8Array>({
+    pull(c) {
+      if (++pulled > 2000) return c.close();
+      c.enqueue(new TextEncoder().encode(" ".repeat(1024)));
+    },
+  });
+  const streamed = await s.handle(new Request("http://localhost/auth/exchange", { method: "POST", headers: { "content-type": "application/json" }, body: endless }));
+  expect(streamed.status).toBe(413);
+  expect(pulled).toBeLessThan(200);
+  // The refused trade didn't spend his code.
+  expect((await s.handle(new Request("http://localhost/auth/exchange", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code, verifier }) }))).status).toBe(200);
+  const back = await s.handle(new Request("http://localhost/api/auth/callback/apple", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ code: "c", state: "s", pad }).toString() }));
+  expect(back.status).toBe(413);
+});
+
+test("with sign-ups closed, Apple's page in the browser makes no account for a new Apple ID: the app is told it failed", async () => {
+  const s = await setUp("001.stranger", true);
+  const back = await signInOnMac(s);
+  // Said as itself to the app waiting on 127.0.0.1, so he isn't told to try again.
+  expect(back.headers.get("location")).toBe("http://127.0.0.1:51234/failed?why=closed");
+  expect(s.db.all("SELECT 1 FROM user").length).toBe(0);
+  expect(s.db.all("SELECT 1 FROM session").length).toBe(0);
 });

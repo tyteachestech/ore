@@ -1529,6 +1529,7 @@ body.resizing iframe { pointer-events: none; }
 .note-editor .note-math:hover, .note-editor .ProseMirror-selectednode.note-math { background: var(--bg-hover); }
 .math-field { width: 320px; }
 .math-field textarea.menu-input { height: auto; padding: 6px 8px; border: 0; resize: none; font: 13px/1.5 var(--mono); }
+.phone .math-field textarea.menu-input { min-height: 44px; padding: 10px 8px; }
 .note-editor .note-diagram-view { transform-origin: 0 0; }
 .note-editor .note-diagram.sized { display: flex; align-items: center; justify-content: center; max-width: 100%; }
 .note-editor .note-diagram.sized .note-diagram-view { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; }
@@ -3859,7 +3860,8 @@ body:has(.kb-bar) .phone-reader { padding-bottom: var(--kb-bar-inset); }
  * screen, so it needs the bar's inset when docking and when measuring the room under the header. */
 .phone body:has(.kb-bar) .phone-note .note-menu { --note-menu-lift: var(--kb-bar-inset); }
 .phone .note-menu { left: 8px !important; right: 8px; top: auto !important; bottom: calc(8px + var(--note-menu-lift, 0px)); max-width: none; max-height: min(40vh, calc(100% - 60px - var(--note-menu-lift, 0px))); overflow-y: auto; z-index: 41; }
-.phone .note-menu-row { height: 44px; font-size: 17px; }
+/* At the largest text a row's words are taller than 44 pt: the row grows with them (F1376). */
+.phone .note-menu-row { height: auto; min-height: 44px; flex: none; font-size: 17px; }
 .phone .mynotes-text { scroll-padding-bottom: 52px; }
 /* The skill's note on the phone: a row at the top of its page (Apple Notes' folder rows), and the note's own screen. */
 .phone .phone-note-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; margin: 0 0 20px; color: var(--text); }
@@ -3940,6 +3942,10 @@ body:has(.kb-bar) .phone-reader { padding-bottom: var(--kb-bar-inset); }
 /* The account's rows on the iPhone: Apple's button the row's width, 44 pt tall (its words then 19 px). */
 .phone .phone-settings .settings-row:has(.apple-btn) { flex-direction: column; align-items: stretch; }
 .phone .phone-settings .settings-row:has(.apple-btn) .settings-row-control { max-width: none; }
+/* The recovery code's field took the row and left its name a letter wide (F1372): the field goes under it. */
+.phone .phone-settings .settings-row:has(input.sync-code) { flex-direction: column; align-items: stretch; }
+.phone .phone-settings .settings-row:has(input.sync-code) .settings-row-control { max-width: none; }
+.phone .phone-settings input.sync-code { height: 44px; font-size: 16px; }
 .phone .phone-settings .apple-btn { flex: 1; }
 .phone .phone-settings .apple-btn { height: 44px; border-radius: 8px; font-size: 19px; }
 .phone .phone-settings .cloud-error { padding: 0 14px 12px; font-size: 13px; }
@@ -3965,8 +3971,16 @@ body:has(.kb-bar) .phone-reader { padding-bottom: var(--kb-bar-inset); }
 /* A toggle's arrow answers a touch 44pt square: out into the page's margin on its left, down beside its own body,
    and no further right than the gap before the summary's words, so a tap on them still places the caret. */
 .phone .note-editor .toggle-caret::after { content: ""; position: absolute; left: calc(1.1em + 3px - 44px); right: -3px; top: -6px; height: 44px; }
-.kb-bar .sel-bar.docked { position: static; flex: 1; height: 44px; border: 0; box-shadow: none; background: none; overflow-x: auto; justify-content: space-between; animation: none; }
-.kb-bar .sel-bar.docked button { min-width: 40px; height: 40px; }
+/* 44 pt each (they were 40, F1371): the last one scrolls in, as the block bar's do in a list. */
+.kb-bar .sel-bar.docked { position: static; flex: 1; height: 44px; padding: 0; border: 0; box-shadow: none; background: none; overflow-x: auto; justify-content: space-between; animation: none; }
+.kb-bar .sel-bar.docked button { flex: none; min-width: 44px; height: 44px; }
+/* Its menus on the iPhone: a field and a swatch each a 44 pt tap, the colours five to a row. */
+.phone .sel-pop .menu-input { height: 44px; }
+.phone .sel-pop { max-width: calc(100vw - 16px); }
+.phone .sel-pop [cmdk-item] { height: auto; min-height: 44px; }
+.phone .sel-pop [cmdk-item] .label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.phone .sel-colors .sel-swatches { display: grid; grid-template-columns: repeat(5, 44px); gap: 6px; }
+.phone .sel-colors .note-swatch { width: 44px; height: 44px; font-size: 17px; }
 
 /* The quick style picker (S): by the pointer, one box, rows as in the panel. Opens with a short
    scale from the corner nearest the pointer (Tyler asked for it to feel satisfying); nothing on close. */
@@ -4517,6 +4531,8 @@ body:has(.kb-bar) .phone-reader { padding-bottom: var(--kb-bar-inset); }
 
 /* The phone's diagram, view only (D235): its own screen, the drawing fit to it, pinch and pan by hand. */
 .diagram-view { position: fixed; inset: 0; z-index: 50; display: flex; flex-direction: column; background: var(--bg); padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px); }
+/* The dialog takes focus for VoiceOver; its ring would frame the whole screen (as F925). */
+.diagram-view:focus-visible { outline: none; }
 .diagram-view .diagram-head { height: 44px; }
 .diagram-view .diagram-name { width: auto; height: auto; margin: 0; padding: 0; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 0; }
 .diagram-view .diagram-done { min-height: 44px; font-size: 16px; padding: 0 14px; border: 0; background: none; }
