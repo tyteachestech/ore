@@ -10,7 +10,7 @@ import { withLock } from "./lock.ts";
 import { orderQueue, pace, placeRetries, winFirst, type QueueEntry } from "./queue.ts";
 import { findVariant } from "./remix.ts";
 import { appendReview, appendUndo, lineId, questionHash, readReviews, reviewTimes, type FsrsState, type Review } from "./reviews.ts";
-import { emptyState, loadParams, merged, nextState, replay, retrievability } from "./scheduler.ts";
+import { emptyState, loadParams, merged, nextState, replay, retrievability, zoneOf } from "./scheduler.ts";
 import { NO_SKILL } from "./no-skill.ts";
 import { openSessionId, openSessionIds, readSessions } from "./sessions.ts";
 import { archivedOnly, cardPriority, unfiled, desiredRetention, loadSkills, reviewSettings, sourcePriority } from "./skills.ts";
@@ -75,7 +75,8 @@ export async function recordReview(lib: Library, cardRef: string, input: ReviewI
     const taken = reviewTimes(lib, card.meta.id);
     while (taken.has(nowIso(now))) now = new Date(now.getTime() + 1);
     const { retention, w, prior, before, at } = stateBefore(lib, card, now);
-    const after = nextState(before, at, input.rating, retention, w);
+    const tz = zoneOf(now);
+    const after = nextState(before, at, input.rating, retention, w, tz);
     // A draft's first review finishes it; it counts as live from then on (the index reads that from the
     // log), so the card file is only written when its text changes.
     const finishing = card.meta.state === "draft" && prior.length === 0;
@@ -99,6 +100,7 @@ export async function recordReview(lib: Library, cardRef: string, input: ReviewI
       in_head: input.in_head || undefined,
       cued: input.cued || undefined,
       retried: input.retried || undefined,
+      tz,
     };
     // A review dated after now (a clock that ran ahead) comes after this one when the log is replayed, as the
     // index does: the state saved is that replay, so the two never disagree (Codex sweep 4). Doctor names that review.
@@ -353,14 +355,14 @@ type Rating = 1 | 2 | 3 | 4;
  *  rating would leave it, with the days of memory (FSRS stability) that rating adds. */
 export function cardHistory(lib: Library, cardRef: string, now = new Date()): { reviews: { ts: string; rating: Rating }[]; next: Record<Rating, string>; gem: CardGem & { after: Record<Rating, CardGem & { days: number }> } } {
   const { retention, w, prior, before, at } = stateBefore(lib, findCard(lib, cardRef), now);
-  const after = (rating: Rating) => nextState(before, at, rating, retention, w);
+  const after = (rating: Rating) => nextState(before, at, rating, retention, w, zoneOf(now));
   const solid = (stability: number) => stability >= SOLID_DAYS;
   const was = prior.length ? before.stability : 0;
   // Its past by the one rule (`gemPast`), read from the log; where it stands now is the schedule's own state.
   // The two can differ after the schedule is re-fitted, so "missed since" needs both to say it isn't solid.
   const past = gemPast(merged(prior, () => retention, w));
   const polished = past.applied || undefined;
-  const near = (state: FsrsState, when: Date) => solid(nextState(state, when, 3, retention, w).stability);
+  const near = (state: FsrsState, when: Date) => solid(nextState(state, when, 3, retention, w, zoneOf(when)).stability);
   // The rim is gold once it has fallen and been cut again; a first miss has none yet.
   const today = (): CardGem => {
     if (!prior.length) return { kind: "empty" };

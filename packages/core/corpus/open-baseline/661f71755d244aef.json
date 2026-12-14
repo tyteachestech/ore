@@ -1,0 +1,40 @@
+{
+ "key": "661f71755d244aef",
+ "add": "https://www.planetebook.com/free-ebooks/crime-and-punishment.epub",
+ "note": "long novel in parts and chapters, Planet eBook (public domain)",
+ "fp": {
+  "type": "epub",
+  "title": "Crime and Punishment",
+  "published": "2018-02-15T12:39:46Z",
+  "words": 208787,
+  "headings": [
+   "# Crime and Punishment",
+   "## Translator’s Preface",
+   "### Part I",
+   "### Chapter I",
+   "### Chapter V",
+   "### Part V",
+   "### Epilogue",
+   "### I",
+   "### II"
+  ],
+  "code": 0,
+  "tables": 0,
+  "math": 0,
+  "images": 1,
+  "first": "chapter 1 crime and punishment by fyodor dostoevsky translator s preface a",
+  "last": "the subject of a new story but our present story is ended"
+ },
+ "flags": [
+  {
+   "rule": "words-split-at-line-ends",
+   "detail": "41: “hard- working”, “pot- houses”, “tavern- keeper”"
+  }
+ ],
+ "coverage": {
+  "lost": 0,
+  "added": 0,
+  "found": 1,
+  "inOrder": 1
+ }
+}
