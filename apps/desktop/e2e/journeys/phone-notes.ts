@@ -821,7 +821,7 @@ journey("phone: the bin on a highlight that has a note asks first, and a shake b
   await until("the highlight is back with its note", async () => (await field.inputValue().catch(() => "")) === "Worth keeping: asked before it goes.");
 }, "phone");
 
-journey("phone: over selected words the format bar's Turn into, link field and colours stay open, above the keyboard, and each applies (F-new-phone-format-menus, F-new-phone-format-bar)", async (page) => {
+journey("phone: over selected words the format bar's Turn into, link field and colours stay open, above the keyboard, and each applies (F1370, F1371)", async (page) => {
   // A menu of the bar took the focus from the note, the bar left with the focus, and the menu went with its bar:
   // each closed the moment it opened. The fields and colours also opened downwards, under the keys.
   await phoneSource(page, TESTING);
@@ -870,7 +870,7 @@ journey("phone: over selected words the format bar's Turn into, link field and c
     await Bun.sleep(500);
     await tap(page, sheet.getByRole("button", { name: "To-do list", exact: true }));
     await until("the line is a to-do", async () => (await note.locator('li[data-item-type="task"]').filter({ hasText: "Effortful" }).count()) === 1);
-    // At the largest text (F-new-phone-link-rows): the link field stays inside the screen, and a row of the link
+    // At the largest text (F1376): the link field stays inside the screen, and a row of the link
     // list is as tall as its words.
     await page.evaluate(() => document.documentElement.style.setProperty("--type", String(28 / 17)));
     await pick();

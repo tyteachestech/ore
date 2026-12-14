@@ -3860,7 +3860,7 @@ body:has(.kb-bar) .phone-reader { padding-bottom: var(--kb-bar-inset); }
  * screen, so it needs the bar's inset when docking and when measuring the room under the header. */
 .phone body:has(.kb-bar) .phone-note .note-menu { --note-menu-lift: var(--kb-bar-inset); }
 .phone .note-menu { left: 8px !important; right: 8px; top: auto !important; bottom: calc(8px + var(--note-menu-lift, 0px)); max-width: none; max-height: min(40vh, calc(100% - 60px - var(--note-menu-lift, 0px))); overflow-y: auto; z-index: 41; }
-/* At the largest text a row's words are taller than 44 pt: the row grows with them (F-new-phone-link-rows). */
+/* At the largest text a row's words are taller than 44 pt: the row grows with them (F1376). */
 .phone .note-menu-row { height: auto; min-height: 44px; flex: none; font-size: 17px; }
 .phone .mynotes-text { scroll-padding-bottom: 52px; }
 /* The skill's note on the phone: a row at the top of its page (Apple Notes' folder rows), and the note's own screen. */
@@ -3942,7 +3942,7 @@ body:has(.kb-bar) .phone-reader { padding-bottom: var(--kb-bar-inset); }
 /* The account's rows on the iPhone: Apple's button the row's width, 44 pt tall (its words then 19 px). */
 .phone .phone-settings .settings-row:has(.apple-btn) { flex-direction: column; align-items: stretch; }
 .phone .phone-settings .settings-row:has(.apple-btn) .settings-row-control { max-width: none; }
-/* The recovery code's field took the row and left its name a letter wide (F-new-phone-sync-code): the field goes under it. */
+/* The recovery code's field took the row and left its name a letter wide (F1372): the field goes under it. */
 .phone .phone-settings .settings-row:has(input.sync-code) { flex-direction: column; align-items: stretch; }
 .phone .phone-settings .settings-row:has(input.sync-code) .settings-row-control { max-width: none; }
 .phone .phone-settings input.sync-code { height: 44px; font-size: 16px; }
@@ -3971,7 +3971,7 @@ body:has(.kb-bar) .phone-reader { padding-bottom: var(--kb-bar-inset); }
 /* A toggle's arrow answers a touch 44pt square: out into the page's margin on its left, down beside its own body,
    and no further right than the gap before the summary's words, so a tap on them still places the caret. */
 .phone .note-editor .toggle-caret::after { content: ""; position: absolute; left: calc(1.1em + 3px - 44px); right: -3px; top: -6px; height: 44px; }
-/* 44 pt each (they were 40, F-new-phone-format-bar): the last one scrolls in, as the block bar's do in a list. */
+/* 44 pt each (they were 40, F1371): the last one scrolls in, as the block bar's do in a list. */
 .kb-bar .sel-bar.docked { position: static; flex: 1; height: 44px; padding: 0; border: 0; box-shadow: none; background: none; overflow-x: auto; justify-content: space-between; animation: none; }
 .kb-bar .sel-bar.docked button { flex: none; min-width: 44px; height: 44px; }
 /* Its menus on the iPhone: a field and a swatch each a 44 pt tap, the colours five to a row. */

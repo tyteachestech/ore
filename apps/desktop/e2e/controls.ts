@@ -60,7 +60,7 @@ export function sweep(phone: boolean) {
     const b = el.getBoundingClientRect();
     const v = { top: Math.max(b.top, 0), left: Math.max(b.left, 0), bottom: Math.min(b.bottom, innerHeight), right: Math.min(b.right, innerWidth) };
     // A control drawn under 44 pt tall whose touch reaches past its box (a switch's ::after): at the top or foot of a
-    // page that scrolls, the scroller's edge cuts that reach, and a scroll gives it back. Not a small tap (F-new-sweep-edge).
+    // page that scrolls, the scroller's edge cuts that reach, and a scroll gives it back. Not a small tap (F1375).
     const reach = Math.max(0, (44 - b.height) / 2);
     let edge = false;
     for (let a = el.parentElement; a && a !== document.documentElement; a = a.parentElement) {

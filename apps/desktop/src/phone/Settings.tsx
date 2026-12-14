@@ -231,7 +231,7 @@ function Sync({ onPulled }: { onPulled: () => void }) {
         : s.unsent
           ? `Sending ${s.unsent} ${s.unsent === 1 ? "change" : "changes"} to iCloud.`
           : `Up to date${s.at ? `, checked ${ago(s.at)}` : ""}.`;
-  // The heading goes with its row: with Ore Sync on, "iCloud" stood over nothing (F-new-phone-icloud-heading).
+  // The heading goes with its row: with Ore Sync on, "iCloud" stood over nothing (F1373).
   if (viaCloud !== false) return null;
   return (
     <Group title="iCloud">

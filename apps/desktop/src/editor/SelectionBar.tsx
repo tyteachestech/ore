@@ -13,7 +13,7 @@ import { COLORS, paint, type Color } from "./colors";
 import { clampX } from "../popup-place";
 import { PHONE } from "../ore";
 
-// On the iPhone the bar sits on the keyboard: its menus open above it, never under the keys (F-new-phone-format-menus).
+// On the iPhone the bar sits on the keyboard: its menus open above it, never under the keys (F1370).
 const SIDE = PHONE ? "top" : "bottom";
 
 /** Where the selection is, relative to the note: the bar sits above its first line. */

@@ -1151,7 +1151,7 @@ journey("phone: Settings' Ore Cloud account signs in with Apple, says nothing on
   }
 }, "phone");
 
-journey("phone: Ore Sync's recovery code field sits under its name, a 44 pt field, and with Ore Sync on no iCloud heading stands over nothing (F-new-phone-sync-code, F-new-phone-icloud-heading)", async (page) => {
+journey("phone: Ore Sync's recovery code field sits under its name, a 44 pt field, and with Ore Sync on no iCloud heading stands over nothing (F1372, F1373)", async (page) => {
   type Shell = { __ORE_CLOUD?: { signedIn?: boolean }; __TAURI_INTERNALS__: { invoke: (cmd: string) => Promise<unknown> } };
   const settings = async () => {
     await tap(page, page.getByRole("button", { name: "Open menu" }));
