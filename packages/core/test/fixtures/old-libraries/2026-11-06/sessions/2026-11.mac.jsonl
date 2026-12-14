@@ -1,0 +1,6 @@
+{"type":"start","id":"01M6DSG7G5Y6J2WF31WWD7M5SR","ts":"2026-11-02T09:30:00.069Z"}
+{"type":"end","id":"01M6DSG7G5Y6J2WF31WWD7M5SR","ts":"2026-11-02T09:30:00.324Z","reviews":2,"kept":1,"rescued":0,"cut":[]}
+{"type":"start","id":"01M6G6R51V4NWFBAV73DTYZYHS","ts":"2026-11-03T08:00:00.059Z"}
+{"type":"end","id":"01M6G6R51V4NWFBAV73DTYZYHS","ts":"2026-11-03T08:00:00.222Z","reviews":1,"kept":1,"rescued":0,"cut":[],"caught_up":true}
+{"type":"start","id":"01M6QXYA2Q2RQXJRJK1PNQPTH3","ts":"2026-11-06T08:00:00.087Z"}
+{"type":"end","id":"01M6QXYA2Q2RQXJRJK1PNQPTH3","ts":"2026-11-06T08:00:00.456Z","reviews":1,"kept":1,"rescued":0,"cut":["statistics"]}

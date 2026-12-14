@@ -17,17 +17,19 @@ async function binding(): Promise<typeof Binding> {
 
 export const MIN_REVIEWS_TO_OPTIMIZE = 1000;
 
-const dayNumber = (iso: string) => Math.floor((Date.parse(iso) - new Date(iso).getTimezoneOffset() * 60_000) / 86_400_000);
+/** The day a moment falls on, numbered, on a clock `tz` minutes ahead of UTC (this computer's when a review saved none). */
+const dayNumber = (iso: string, tz = -new Date(iso).getTimezoneOffset()) => Math.floor((Date.parse(iso) + tz * 60_000) / 86_400_000);
 
 // One training item per review after a card's first: the history up to and
-// including it, with whole-day gaps (fsrs-rs convention).
+// including it, with whole-day gaps (fsrs-rs convention), counted on the clock the later review was made on,
+// as the schedule counts them (D419).
 export function trainingItems(reviews: Review[], { FSRSBindingItem, FSRSBindingReview }: typeof Binding): Binding.FSRSBindingItem[] {
   const byCard = new Map<string, Review[]>();
   for (const r of reviews) byCard.set(r.card, [...(byCard.get(r.card) ?? []), r]);
   const items: Binding.FSRSBindingItem[] = [];
   for (const rs of byCard.values()) {
     rs.sort((a, b) => a.ts.localeCompare(b.ts));
-    const history = rs.map((r, i) => new FSRSBindingReview(r.rating, i === 0 ? 0 : dayNumber(r.ts) - dayNumber(rs[i - 1]!.ts)));
+    const history = rs.map((r, i) => new FSRSBindingReview(r.rating, i === 0 ? 0 : Math.max(0, dayNumber(r.ts, r.tz) - dayNumber(rs[i - 1]!.ts, r.tz))));
     for (let k = 2; k <= history.length; k++) items.push(new FSRSBindingItem(history.slice(0, k)));
   }
   return items;

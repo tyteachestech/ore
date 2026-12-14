@@ -54,8 +54,20 @@ export const fromState = (s: FsrsState): FsrsCard => ({
 
 export const emptyState = (at: Date): FsrsState => toState(createEmptyCard(at));
 
-export function nextState(before: FsrsState, at: Date, rating: Grade, retention: number, w?: number[]): FsrsState {
-  return toState(scheduler(retention, w).next(fromState(before), at, rating).card);
+/** His clock at `at`, in minutes ahead of UTC (−480 in California in winter): what a review saves as its `tz`. */
+export const zoneOf = (at: Date): number => -at.getTimezoneOffset() || 0;
+
+/** The schedule after a rating at `at`. `tz` is his clock at that moment (`zoneOf`): the days since the last
+ *  review are counted on it, as every other day in Ore is (D60, D419). ts-fsrs counts them by UTC's
+ *  date, so both moments are handed to it moved by his offset, and its dates are moved back: the due date and
+ *  the time of the review come out as they went in, and only the count of days changes. With no `tz` (a review
+ *  saved before zones were) the days are UTC's, as that review was scheduled, so an old log replays as it did. */
+export function nextState(before: FsrsState, at: Date, rating: Grade, retention: number, w?: number[], tz?: number): FsrsState {
+  const ms = (tz ?? 0) * 60_000;
+  const move = (iso: string | undefined, by: number) => (iso === undefined ? undefined : new Date(Date.parse(iso) + by).toISOString());
+  if (!ms) return toState(scheduler(retention, w).next(fromState(before), at, rating).card);
+  const after = toState(scheduler(retention, w).next(fromState({ ...before, due: move(before.due, ms)!, last_review: move(before.last_review, ms) }), new Date(at.getTime() + ms), rating).card);
+  return { ...after, due: move(after.due, -ms)!, last_review: move(after.last_review, -ms) };
 }
 
 // Card state = replay of its reviews in time order from an empty card.
@@ -63,7 +75,7 @@ export function replay(reviews: Review[], retention: number, w?: number[]): Fsrs
   let s: FsrsState | null = null;
   for (const r of [...reviews].sort((a, b) => a.ts.localeCompare(b.ts))) {
     const at = new Date(r.ts);
-    s = nextState(s ?? emptyState(at), at, r.rating as Grade, retention, w);
+    s = nextState(s ?? emptyState(at), at, r.rating as Grade, retention, w, r.tz);
   }
   return s;
 }
@@ -90,7 +102,7 @@ export function merged(reviews: Review[], retention: (card: string) => number | 
       }
       const when = new Date(r.ts);
       const before = prev ?? emptyState(when);
-      const after = nextState(before, when, r.rating as Grade, target, w);
+      const after = nextState(before, when, r.rating as Grade, target, w, r.tz);
       at.set(r.card, after);
       return { ...r, state_before: before, state_after: after };
     });
