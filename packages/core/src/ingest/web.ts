@@ -118,7 +118,10 @@ const cellBreaks = (md: string) => {
 const strayMarks = (md: string) =>
   md.replace(/(?:^|\n)(`{3,}|~{3,})[^\n]*\n[\s\S]*?\n\1[^\S\n]*(?=\n|$)|`[^`\n]+`|<sup\b[^>]*>\s*(?:<span\b[^>]*>\s*)?<a\s[^>]*href="#[^"]*"[^>]*>\s*(\[|&#91;)?(\d{1,4})(\]|&#93;)?\s*<\/a>\s*(?:<\/span>\s*)?<\/sup>/g,
     (all: string, _fence: string | undefined, open: string | undefined, n: string | undefined, close: string | undefined) =>
-      n === undefined ? all : new RegExp(`^\\[\\^${n}\\]:`, "m").test(md) ? `[^${n}]` : `<sup>${open ? "[" : ""}${n}${close ? "]" : ""}</sup>`);
+      n === undefined ? all : new RegExp(`^\\[\\^${n}\\]:`, "m").test(md) ? `[^${n}]` : `<sup>${open ? "[" : ""}${n}${close ? "]" : ""}</sup>`)
+    // A mark whose note is on another page (the Stanford Encyclopedia's notes.html) is a link to it.
+    .replace(/(?:^|\n)(`{3,}|~{3,})[^\n]*\n[\s\S]*?\n\1[^\S\n]*(?=\n|$)|`[^`\n]+`|<sup\b[^>]*>\s*(?:\[|&#91;)?\s*<a\s[^>]*href="((?!#)[^"\s)]+)"[^>]*>\s*(\d{1,4})\s*<\/a>\s*(?:\]|&#93;)?\s*<\/sup>/g,
+      (all: string, _fence: string | undefined, href: string | undefined, n: string | undefined) => (n === undefined ? all : `[\\[${n}\\]](${href})`));
 
 /** Footnotes in a list Defuddle doesn't know (Wait But Why's second, "footnotes2" list): marked the
  *  way it reads them, so they become Markdown footnotes and their markers jump to them. A list is
@@ -898,6 +901,9 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
   // A byline only in the head's `<link rel="author" content="…">` (jaykmody.com), which the readers don't read (F162).
   const linked = document.querySelector('link[rel~="author"][content]')?.getAttribute("content") ?? undefined;
   try {
+    // A printed book's page numbers set in its text (Project Gutenberg's `<span class="pagenum">{ix}</span>`): they
+    // read as words mid-sentence and, where a chapter starts a page, as its heading.
+    for (const n of document.querySelectorAll(".pagenum, .pageno, .page-number")) if (/^[[{(]?\s*(?:p(?:age|g)?\.?\s*)?[\divxlc]+\s*[\]})]?$/i.test(n.textContent?.trim() ?? "")) n.remove();
     videoLinks(document as unknown as Document, url);
     videoCards(document as unknown as Document);
     embeddedTweets(document as unknown as Document);

@@ -194,6 +194,17 @@ describe("import coverage: web pages", () => {
     for (const [url, html, title, kind] of cases) expect([kind, (await htmlToDoc(html, url)).title]).toEqual([kind, title]);
   });
 
+  // Also found with the titles: Project Gutenberg's printed page numbers stood in the text and as headings
+  // ("## {ix}"), and the Stanford Encyclopedia's note marks, which link to its notes page, stayed raw HTML.
+  test("a book page's printed page numbers stay out of the text, and a note mark that links to another page is a link", async () => {
+    const para = "Clay shrinks as it dries, and it shrinks most where it is thickest, so a thick foot pulls at a thin wall. ".repeat(3);
+    const html = `<html><head><title>Drying a pot</title></head><body><article><h1>Drying a pot</h1><h2><a id="PREFACE"></a><span class="pagenum"><a id="page_ix">{ix}</a></span>Preface</h2><p>${para}A pot dried too fast<span class="pagenum"><a id="page_x">{x}</a></span> cracks at the foot.<sup>&#91;<a href="https://kiln.example/entries/drying/notes.html#note-3">3</a>&#93;</sup></p><p>${para}</p></article></body></html>`;
+    const d = await htmlToDoc(html, "https://kiln.example/entries/drying/");
+    expect(d.markdown).toContain("## Preface");
+    expect(d.markdown).toContain("A pot dried too fast cracks at the foot.[\\[3\\]](https://kiln.example/entries/drying/notes.html#note-3)");
+    expect(d.markdown).not.toMatch(/\{ix\}|\{x\}|<sup>|&#91;/);
+  });
+
   // rfc-editor.org's RFC pages are sixteen <pre> blocks and nothing else: refused as "almost no text" (F-new-pre-page).
   test("a page that is all preformatted text (an RFC) is read as the text it is, with its sections as headings", async () => {
     const pages = readFileSync(file("standard-paged.txt"), "utf8").split("\f\n").map((p) => `<pre>${p.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</pre>`);
