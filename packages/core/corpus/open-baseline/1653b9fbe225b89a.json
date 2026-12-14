@@ -7,7 +7,7 @@
   "title": "The Waste Land",
   "author": "T.S. Eliot",
   "published": "2011-09-01",
-  "words": 4747,
+  "words": 4795,
   "headings": [
    "# The Waste Land",
    "## I. THE BURIAL OF THE DEAD",
@@ -30,9 +30,9 @@
  },
  "flags": [],
  "coverage": {
-  "lost": 0.009,
+  "lost": 0,
   "added": 0.021,
-  "found": 0.843,
+  "found": 0.85,
   "inOrder": 0.992
  }
 }

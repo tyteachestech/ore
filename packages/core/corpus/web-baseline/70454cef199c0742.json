@@ -1,0 +1,35 @@
+{
+ "key": "70454cef199c0742",
+ "add": "https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0115069",
+ "note": "PLOS ONE article page (CC BY 4.0)",
+ "fp": {
+  "type": "article",
+  "title": "An Efficiency Comparison of Document Preparation Systems Used in Academic Research and Development",
+  "author": "Markus Knauff, Jelica Nejasmic",
+  "published": "2014-12-19",
+  "words": 4281,
+  "headings": [
+   "## Correction",
+   "## Figures",
+   "## Abstract",
+   "## Introduction",
+   "## Participants, Materials, and Methods",
+   "## Results",
+   "### Continuous text",
+   "### Table text",
+   "### Equation text",
+   "### Usability questionnaire",
+   "## Discussion",
+   "## Acknowledgments",
+   "## Author Contributions",
+   "## References"
+  ],
+  "code": 0,
+  "tables": 0,
+  "math": 0,
+  "images": 18,
+  "first": "correction 23 apr 2015 the plos one staff 2015 correction an efficiency",
+  "last": "8 8 https doi org 10 1787 rdxp table 2013 1 en"
+ },
+ "flags": []
+}

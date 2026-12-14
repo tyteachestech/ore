@@ -1,6 +1,6 @@
 {
  "key": "44f1b6ef310c370d",
- "add": "https://raw.githubusercontent.com/apache/poi/trunk/test-data/spreadsheet/SampleSS.xlsx",
+ "add": "https://raw.githubusercontent.com/apache/poi/ce98c190cdaf7269c5eda20e466af237e3158b06/test-data/spreadsheet/SampleSS.xlsx",
  "note": "Apache POI sheet",
  "fp": {
   "type": "article",

@@ -1,0 +1,63 @@
+{
+ "key": "26d1bd5f1c42489d",
+ "add": "https://ocw.mit.edu/courses/6-0001-introduction-to-computer-science-and-programming-in-python-fall-2016/e921a690079369751bcce3e34da6c6ee_MIT6_0001F16_Lec1.pdf",
+ "note": "lecture slides saved as a PDF, MIT OCW (CC BY-NC-SA)",
+ "fp": {
+  "type": "pdf",
+  "title": "MIT6_0001F16_Welcome",
+  "author": "Bell, Ana",
+  "words": 1485,
+  "headings": [
+   "## WELCOME!",
+   "## TODAY",
+   "## COURSE INFO",
+   "## COURSE POLICIES",
+   "## RECITATIONS",
+   "## FAST PACED COURSE",
+   "## TOPICS",
+   "## WHAT DOES A COMPUTER DO",
+   "## TYPES OF KNOWLEDGE",
+   "## A NUMERICAL EXAMPLE",
+   "## WHAT IS A RECIPE",
+   "## COMPUTERS ARE MACHINES",
+   "## STORED PROGRAM COMPUTER",
+   "## BASIC PRIMITIVES",
+   "## CREATING RECIPES",
+   "## ASPECTS OF LANGUAGES",
+   "## ASPECTS OF LANGUAGES",
+   "## ASPECTS OF LANGUAGES",
+   "## ASPECTS OF LANGUAGES",
+   "## WHERE THINGS GO WRONG",
+   "## PYTHON PROGRAMS",
+   "## OBJECTS",
+   "## SCALAR OBJECTS",
+   "## TYPE CONVERSIONS (CAST)",
+   "## PRINTING TO CONSOLE",
+   "## EXPRESSIONS",
+   "## OPERATORS ON ints and floats",
+   "## SIMPLE OPERATIONS",
+   "## BINDING VARIABLES AND VALUES",
+   "## ABSTRACTING EXPRESSIONS",
+   "## PROGRAMMING vs MATH",
+   "## CHANGING BINDINGS"
+  ],
+  "code": 9,
+  "tables": 0,
+  "math": 0,
+  "images": 2,
+  "first": "page 1 welcome download slides and py files and follow along 6",
+  "last": "materials or our terms of use visit https ocw mit edu terms"
+ },
+ "flags": [
+  {
+   "rule": "title-bad",
+   "detail": "“MIT6_0001F16_Welcome”"
+  }
+ ],
+ "coverage": {
+  "lost": 0.07,
+  "added": 0.025,
+  "found": 0.752,
+  "inOrder": 1
+ }
+}
