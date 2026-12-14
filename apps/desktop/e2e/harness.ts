@@ -773,6 +773,13 @@ export const hold = (page: Page, key: string, calls = 1) => page.evaluate(([k, n
   (w.__ORE_HOLD ??= {})[k] = Array(n).fill("manual");
 }, [key, calls] as const);
 
+/** Ends a hold: the calls waiting on it go, and the ones after it are no longer held. */
+export const unhold = (page: Page, key: string) => page.evaluate((k) => {
+  const w = window as unknown as { __ORE_HOLD?: Record<string, unknown[]>; __ORE_RELEASE: (k: string) => void };
+  delete w.__ORE_HOLD?.[k];
+  w.__ORE_RELEASE(k);
+}, key);
+
 export const release = (page: Page, key: string) => page.evaluate((k) => (window as unknown as { __ORE_RELEASE: (k: string) => void }).__ORE_RELEASE(k), key);
 
 /** Whether an `ore <key>` is waiting on its hold right now. */

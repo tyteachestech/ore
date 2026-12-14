@@ -14,7 +14,7 @@ One user: Tyler, the owner. He reads articles, PDFs, EPUBs, transcripts and note
 
 ## Product Purpose
 
-Ore is a Mac-first, AI-first, local-files learning app: capture anything, read it, highlight it, answer AI-written prequestions, finish with a closed-book recall, then review AI-drafted cards on an FSRS schedule. Success is remembering what he read, not time spent in the app.
+Ore is a Mac-first, AI-first, local-files learning app: capture anything, read it, highlight it, answer AI-written prequestions, finish with a closed-book recall, then review AI-drafted exercises on an FSRS schedule. Success is remembering what he read, not time spent in the app.
 
 ## Positioning
 
@@ -24,12 +24,12 @@ A personal reading-to-memory loop over plain files Tyler owns. The library files
 
 - Surfaces: Home with the daily goal and Start review (D58), the review mode (D59), the sources list, skill pages and ⌘K palette (Operate), and the reader with its prequestion strip, highlight popup and finish quiz (Read).
 - Used alongside the `/ore` Claude Code skill.
-- Keyboard first: ⌘K palette, ⌘N add, ⌘O open file, ⌘R review, ⌘0 Home, ⌘1–3 lists, 1–4 highlight types, ⇧⌘↵ finish, Esc back.
+- Keyboard first: ⌘K palette, ⌘N add, ⌘O open file, ⌘R review, ⌘0 Home, ⌘1–3 lists, 1–4 highlight marks, ⇧⌘↵ finish, Esc back.
 
 ## Capabilities and Constraints
 
 - Built: add (links, files, courses), To read/Done, the reader with highlights and notes, video, Listen, skill pages, the finish quiz, Home, review with the daily goal, the quick quiz, skill strength as gems, and an iPhone app (D78).
-- Terms: source, highlight, highlight type (Keep, Card, Question), note, prequestion, finish, free recall, skill (GLOSSARY.md).
+- Terms: source, highlight, mark (Key point, Question, Try it), exercise (Fact, Explain), note, prequestion, finish, free recall, skill (GLOSSARY.md).
 - AI never sets a rating (D21). Notes are always Tyler's own words; no AI summary replaces them (D29).
 
 ## Brand Commitments
@@ -37,7 +37,7 @@ A personal reading-to-memory loop over plain files Tyler owns. The library files
 - Shell: Raycast. Dark, compact, keyboard-first, list rows with shortcut hints, no chrome (D26).
 - Reader: Notion. Calm type, one column of 55–70 characters (D27).
 - Overall: as quick as Raycast, as calm as ChatGPT desktop, and as rewarding as a Duolingo lesson: motion and small celebrations for real progress (D62).
-- The system font (SF Pro via -apple-system) is intentional. Do not swap in a web font.
+- The soft terminal look (D129): the interface speaks in Geist, the mono (OpenTUI Mono) only for numbers, code and keys (D409), pixel icons, no emoji (D157). Tokens and steps: `DESIGN.md`.
 - Dark, by choice. The one exception is an optional light reading page (Settings › Reading page; the sidebar and side panel stay dark, D26).
 
 ## Product Principles

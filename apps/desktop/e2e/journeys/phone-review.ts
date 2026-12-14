@@ -350,129 +350,30 @@ journey("phone: a rating still saves after the clock is set back (F183)", async 
   if (failed) throw new Error(`the rating after the clock went back failed: ${await page.locator(".toast").first().innerText()}`);
 }, "phone");
 
-journey("phone: a session across midnight counts only the new day's minutes toward its goal (F184)", async (page) => {
-  // 4 minutes before midnight and 6 after said "Goal met" on a 10-minute goal: yesterday's were added in.
-  const late = new Date();
-  late.setHours(23, 55, 0, 0);
-  await page.clock.install({ time: late });
-  await page.reload();
-  await page.locator(".phone-opening").waitFor({ state: "detached" });
+// A session across midnight is tested on a set clock (review-session.test.ts: F184, F365, F373). This keeps the one
+// state those journeys alone reached, for the every-control sweep (F951 was found in it): a review going on while
+// today can't be read.
+journey("phone: a review goes on, and ends on its end screen, while today can't be read", async (page) => {
+  const fail = (on: boolean) => page.evaluate((on) => ((window as unknown as { __ORE_FAIL: Record<string, string> }).__ORE_FAIL = on ? { today: "The library is busy." } : {}), on);
+  const sure = page.locator(".phone-full button:visible").filter({ hasText: /^Think so/ });
   await tap(page, page.getByRole("button", { name: "Start review" }).first());
   await tap(page, page.getByRole("button", { name: /^Start review/ }).last());
-  for (const wait of ["02:00", "02:00", "03:00", "03:00"]) {
-    const sure = page.locator(".phone-full button:visible").filter({ hasText: /^Think so/ });
-    await sure.waitFor();
-    await page.clock.fastForward(wait);
-    const field = page.locator(".phone-full .quiz-answer:visible");
-    if (await field.count()) (await tap(page, field), await page.keyboard.type("Retrieval makes the memory stronger."));
-    await tap(page, sure);
-    const check = page.locator(".phone-full button:visible").filter({ hasText: /^Check/ });
-    if (await check.count()) await tap(page, check);
-    // A short Fact answered wrong gets its second try first (D372): Check again shows the answer.
-    if (await page.locator(".phone-full .review-retry").count()) await tap(page, check);
-    await tap(page, page.locator(".phone-full button:visible").filter({ hasText: /^Good/ }));
-    await page.waitForTimeout(600);
-  }
-  await page.waitForTimeout(1500);
-  if (await page.getByText("Goal met").count()) throw new Error("the goal was said met with 6 of today's 10 minutes");
-}, "phone");
-
-journey("phone: a review left after midnight with no rating since shows the new day's minutes in its end ring (F365)", async (page) => {
-  // A session before midnight, then a second rated before it and left after it: the ring's centre kept the minutes
-  // from before the second session, yesterday's, though the new day had none (Codex sweep 10, MONTHS-1).
-  const late = new Date();
-  late.setHours(23, 40, 0, 0);
-  await page.clock.install({ time: late });
-  await page.reload();
-  await page.locator(".phone-opening").waitFor({ state: "detached" });
-  const sure = page.locator(".phone-full button:visible").filter({ hasText: /^Think so/ });
-  const rate = async (wait: string) => {
-    await sure.waitFor();
-    await page.clock.fastForward(wait);
-    const field = page.locator(".phone-full .quiz-answer:visible");
-    if (await field.count()) (await tap(page, field), await page.keyboard.type("Retrieval makes the memory stronger."));
-    await tap(page, sure);
-    const check = page.locator(".phone-full button:visible").filter({ hasText: /^Check/ });
-    if (await check.count()) await tap(page, check);
-    // A short Fact answered wrong gets its second try first (D372): Check again shows the answer.
-    if (await page.locator(".phone-full .review-retry").count()) await tap(page, check);
-    await tap(page, page.locator(".phone-full button:visible").filter({ hasText: /^Good/ }));
-  };
-  const start = async () => {
-    await tap(page, page.getByRole("button", { name: "Start review" }).first());
-    await tap(page, page.getByRole("button", { name: /^Start review/ }).last());
-  };
-  await start();
-  await rate("03:00");
-  await rate("03:00");
   await sure.waitFor();
+  await fail(true);
+  const field = page.locator(".phone-full .quiz-answer:visible");
+  if (await field.count()) (await tap(page, field), await page.keyboard.type("Retrieval makes the memory stronger."));
+  await tap(page, sure);
+  const check = page.locator(".phone-full button:visible").filter({ hasText: /^Check/ });
+  if (await check.count()) await tap(page, check);
+  // A short Fact answered wrong gets its second try first (D372): Check again shows the answer.
+  if (await page.locator(".phone-full .review-retry").count()) await tap(page, check);
+  await tap(page, page.locator(".phone-full button:visible").filter({ hasText: /^Good/ }));
+  await sure.waitFor();
+  await fail(false);
   await tap(page, page.getByRole("button", { name: "Leave review" }));
   await page.locator(".review-end").waitFor();
   await tap(page, page.locator(".review-foot").getByRole("button", { name: "Done" }));
   await until("Review is closed", async () => !(await page.locator(".phone-full .review").count()));
-  await start();
-  await rate("02:00");
-  await sure.waitFor();
-  // The next exercise stays open past midnight, and nothing is rated on the new day.
-  await page.clock.fastForward("12:00");
-  await tap(page, page.getByRole("button", { name: "Leave review" }));
-  const centre = page.locator(".review-end .end-lap-n");
-  await centre.waitFor({ timeout: 8000 });
-  const ring = await page.locator(".review-end [aria-label$='minutes today']").first().getAttribute("aria-label");
-  const today = Number(/^(\d+) of/.exec(ring ?? "")?.[1]);
-  await page.waitForTimeout(2500);
-  const shown = Number(/^(\d+)/.exec((await centre.getAttribute("aria-label")) ?? "")?.[1]);
-  if (shown !== today) throw new Error(`the end ring shows ${shown} min, but today has ${today} (the ring's own label: “${ring}”)`);
-}, "phone");
-
-journey("phone: a rating after midnight whose day could not be read still counts on the end ring (review of #443)", async (page) => {
-  // Ratings just after midnight whose read of the new day failed, then leaving: finish took the new day as one
-  // this session added nothing to, so the ring started at the day's whole count and never ran up. (Past the goal,
-  // so the count runs up from the goal however many gems the session cut.)
-  const late = new Date();
-  late.setHours(23, 58, 0, 0);
-  await page.clock.install({ time: late });
-  await page.reload();
-  await page.locator(".phone-opening").waitFor({ state: "detached" });
-  const sure = page.locator(".phone-full button:visible").filter({ hasText: /^Think so/ });
-  const rate = async (wait: string) => {
-    await sure.waitFor();
-    await page.clock.fastForward(wait);
-    const field = page.locator(".phone-full .quiz-answer:visible");
-    if (await field.count()) (await tap(page, field), await page.keyboard.type("Retrieval makes the memory stronger."));
-    await tap(page, sure);
-    const check = page.locator(".phone-full button:visible").filter({ hasText: /^Check/ });
-    if (await check.count()) await tap(page, check);
-    // A short Fact answered wrong gets its second try first (D372): Check again shows the answer.
-    if (await page.locator(".phone-full .review-retry").count()) await tap(page, check);
-    await tap(page, page.locator(".phone-full button:visible").filter({ hasText: /^Good/ }));
-  };
-  const fail = (on: boolean) => page.evaluate((on) => ((window as unknown as { __ORE_FAIL: Record<string, string> }).__ORE_FAIL = on ? { today: "The library is busy." } : {}), on);
-  await tap(page, page.getByRole("button", { name: "Start review" }).first());
-  await tap(page, page.getByRole("button", { name: /^Start review/ }).last());
-  await sure.waitFor();
-  // The new day can't be read at midnight, nor after the ratings that follow it.
-  await fail(true);
-  for (let i = 0; i < 4; i++) await rate("03:00");
-  await sure.waitFor();
-  await fail(false);
-  // Every number the centre shows on its way up, from its first.
-  await page.evaluate(() => {
-    const seen: string[] = ((window as unknown as { __centre: string[] }).__centre = []);
-    new MutationObserver(() => {
-      const n = document.querySelector(".review-end .end-lap-n")?.getAttribute("aria-label");
-      if (n && seen.at(-1) !== n) seen.push(n);
-    }).observe(document.body, { subtree: true, childList: true, attributes: true });
-  });
-  await tap(page, page.getByRole("button", { name: "Leave review" }));
-  const centre = page.locator(".review-end .end-lap-n");
-  await centre.waitFor({ timeout: 8000 });
-  const ring = await page.locator(".review-end [aria-label$='minutes today']").first().getAttribute("aria-label");
-  const today = Number(/^(\d+) of/.exec(ring ?? "")?.[1]);
-  await page.waitForTimeout(2500);
-  const seen = (await page.evaluate(() => (window as unknown as { __centre: string[] }).__centre)).map((l) => Number(/^(\d+)/.exec(l)?.[1]));
-  if (!(today >= 10)) throw new Error(`today has ${today} min, short of the goal the ratings after midnight met (“${ring}”)`);
-  if (!(seen[0]! < today) || seen.at(-1) !== today) throw new Error(`the end ring counted ${seen.join(" → ")}, never up to today's ${today}: the ratings after midnight were taken as none of this session's`);
 }, "phone");
 
 journey("phone: the last rating of a review shows the end screen, not Wrapping up", async (page) => {

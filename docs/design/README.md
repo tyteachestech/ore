@@ -13,6 +13,7 @@ Proposals Tyler picked from, with the reasoning, by area. `../DECISIONS.md` is t
 - [`questions-to-research.md`](questions-to-research.md) — questions answered in the side panel and on the skill page, matched sources (D75)
 - [`courses-and-live-links.md`](courses-and-live-links.md) — courses as ordered lessons; live links not now (D79)
 - [`feeds-and-newsletters.md`](feeds-and-newsletters.md) — the Feed: posts saved only once highlighted (D107)
+- [`audiobook-sync.md`](audiobook-sync.md) — an EPUB that carries its audiobook, the spoken word lit as it plays (D376)
 
 **Review**
 - [`review-plan.md`](review-plan.md) — Home, Review mode, daily goal, Ask about this (D58 to D62)
@@ -23,7 +24,7 @@ Proposals Tyler picked from, with the reasoning, by area. `../DECISIONS.md` is t
 - [`skill-goals-and-parts.md`](skill-goals-and-parts.md) — a goal per skill; parts deferred (D102)
 
 **Sync and Ore Cloud**
-- [`ore-sync.md`](ore-sync.md) — Ore's own sync between the Mac and the iPhone on Cloudflare, encrypted on the device, with versions (D402; proposed)
+- [`ore-sync.md`](ore-sync.md) — Ore's own sync between the Mac and the iPhone on Cloudflare, encrypted on the device, with versions (D402; built through step 6 of its order of work, the move out of iCloud and the version list still to do)
 
 **Style**
 - [`brand.md`](brand.md) — the brand guidelines on one page: feel, voice, eight rules, dots, colour, type, motion, the mole, the mark (D263)
