@@ -1087,7 +1087,7 @@ describe("import coverage: files", () => {
   });
 
   // TensorFlow's tutorials open with a table of "Run in Google Colab" buttons written in HTML: it came in as 22
-  // pieces of raw HTML, which the reader does not show, and its icons as missing pictures (F1366).
+  // pieces of raw HTML, which the reader does not show, and its icons as missing pictures (F1366, F-new-notebook-labels).
   test("notebook: HTML in a Markdown cell (Colab's row of buttons, a boxed note) comes in as links and text, not raw HTML", async () => {
     const item = await addSource(await tempLibrary(), file("colab-buttons.ipynb"));
     expect(item.meta.title).toBe("Firing a kiln, step by step");
