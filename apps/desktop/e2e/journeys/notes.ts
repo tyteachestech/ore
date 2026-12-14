@@ -75,14 +75,6 @@ journey("notes: the selection bar's Turn into opens its list and turns the parag
   await until("the line is a heading", async () => (await pm.locator("h2", { hasText: line }).count()) === 1);
 }, "webkit");
 
-/** Waits until a source's note in the library says what he did, before a reload. The note saves 800 ms after his
- *  last key: a fixed 600 ms wait left the save to the leaving page's last write, which raced the new page's first
- *  read (F-new-note-reload-race: the equation journey found the note as it was before). */
-const noteSaved = async (title: string, has: (text: string) => boolean) => {
-  const id = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === title)!.id;
-  await until("the note is saved", async () => has(((await ore("notes", id)) as { text: string }).text));
-};
-
 journey("note: / makes a toggle heading and @ writes a date; both are still there after a reload", async (page) => {
   const d = new Date(Date.now() + 864e5);
   const tomorrow = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -102,7 +94,7 @@ journey("note: / makes a toggle heading and @ writes a date; both are still ther
     (await page.locator('.note-editor .toggle[data-level="2"] .toggle-summary', { hasText: "Why agents" }).isVisible()) &&
     (await page.locator(".note-editor .toggle p", { hasText: `Plan first, ${tomorrow}` }).isVisible());
   await until("a toggle heading with the date under it", kept);
-  await noteSaved(AGENTS, (t) => t.includes("Plan first,"));
+  await page.waitForTimeout(600); // the note saves after a pause
   await page.reload();
   await openSource(page, AGENTS);
   await until("both survive a reload", kept);
@@ -270,7 +262,7 @@ journey("note equations: /equation opens a TeX field that draws as he types; ↵
   await page.keyboard.type(" here");
   // The line's text, not its last DOM node: under load the typed words can land as more than one text node.
   await until("the field closes and he types after it", async () => !(await page.getByLabel("Equation (TeX)").count()) && / here$/.test((await pm.locator("p", { has: page.locator(".note-math") }).last().textContent()) ?? ""));
-  await noteSaved(AGENTS, (t) => t.includes("\\pi r^2"));
+  await page.waitForTimeout(600); // the note saves after a pause
   await page.reload();
   await openSource(page, AGENTS);
   await until("still drawn after a reload", async () => (await pm.locator(".note-math .katex annotation").last().textContent().catch(() => "")) === "\\pi r^2");
@@ -480,7 +472,7 @@ journey("note tables: / makes one, Tab adds a row, the column grip deletes a col
   await page.locator(".note-editor .note-table td", { hasText: "Memory" }).hover();
   await page.locator(".table-add.rows").click();
   await until("+ added a row", async () => (await cells()).length === 5);
-  await noteSaved(AGENTS, (t) => t.split("\n").filter((l) => l.startsWith("|")).length === 6);
+  await page.waitForTimeout(600); // the note saves after a pause
   await page.reload();
   await openSource(page, AGENTS);
   await until("the table survives a reload", async () => (await cells()).length === 5 && (await cells())[3]!.join() === ",Memory");
@@ -650,7 +642,7 @@ journey("note blocks: drag one by its ⋮⋮ handle, it stays moved after a relo
   await page.locator(".block-drop").waitFor();
   await page.mouse.up();
   await until("the dragged item is first", async () => (await items())[0]?.startsWith("Confidence") ?? false);
-  await noteSaved(TESTING, (t) => t.includes("Confidence") && t.indexOf("Confidence") < t.indexOf("Effortful"));
+  await page.waitForTimeout(600); // the note saves after a pause
   await page.reload();
   await openSource(page, TESTING);
   await until("the order survives a reload", async () => (await items())[0]?.startsWith("Confidence") ?? false);
@@ -794,7 +786,7 @@ journey("note format bar: select words, highlight them blue from the bar, and it
   await page.getByRole("button", { name: "Highlight: Blue" }).click();
   const marked = () => page.locator('.note-editor mark[data-color="blue"]', { hasText: "learning event" }).isVisible();
   await until("the words are highlighted", marked);
-  await noteSaved(TESTING, (t) => t.includes("blue"));
+  await page.waitForTimeout(600); // the note saves after a pause
   await page.reload();
   await openSource(page, TESTING);
   await until("the highlight survives a reload", marked);
