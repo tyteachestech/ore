@@ -1262,7 +1262,12 @@ export function PhoneApp() {
                 reload={tick}
                 onReview={(pick, short) => setReviewing({ pick, short, run: 0 })}
                 onOpenSource={(id) => open(id)}
-                onOpenSkill={setSkill}
+                blocked={!!(skill || openId || reviewing)}
+                onOpenSkill={(id, sub = null) => {
+                  subOf.current = id;
+                  setSkill(id);
+                  setSkillSub(sub);
+                }}
                 sourceMenu={row.menu}
                 onRename={row.retitle}
                 skillMenu={menuOf}
