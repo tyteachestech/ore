@@ -1346,3 +1346,51 @@ journey("keys: H on part of a highlight reselects it to the focused text, keepin
   await page.keyboard.press("Meta+z");
   await until("⌘Z puts it back over both", async () => (await saved())[0]?.exact.includes("Interleaving") === true);
 });
+
+journey("highlight: three marks on one passage keep their own words in the popup and Collected", async (page) => {
+  const title = `One passage ${Date.now()}`;
+  const phrase = "show the mistake first";
+  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByLabel("Link, file path or text").fill(`# ${title}\n\nFor a useful demonstration, ${phrase}. The audience can then see why the tool matters.`);
+  await page.keyboard.press("Enter");
+  await page.locator(".doc").getByText("For a useful demonstration").waitFor();
+  const popup = page.getByRole("dialog", { name: "Highlight" });
+  const marks = popup.locator('.intents [aria-pressed="true"]');
+  const note = popup.getByRole("textbox", { name: "Note", exact: true });
+  const question = popup.getByRole("textbox", { name: "Question", exact: true });
+  const plan = popup.getByRole("textbox", { name: "Plan", exact: true });
+  await select(page, phrase);
+  await popup.waitFor();
+  for (const key of ["2", "3", "4"]) await page.keyboard.press(key);
+  await until("all three marks are on", async () => (await marks.count()) === 3);
+  await page.keyboard.press("1");
+  await until("one plain highlight, with a note field", async () => !(await marks.count()) && (await note.isVisible()) && !(await question.count()) && !(await plan.count()));
+  for (const key of ["2", "3", "4"]) await page.keyboard.press(key);
+  await page.keyboard.type("Edit my next demo");
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.type("Which mistake?");
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.type("Make the problem clear");
+  const toggle = popup.getByRole("button", { name: "Try it", exact: true });
+  await toggle.click();
+  await plan.waitFor({ state: "detached" });
+  await page.keyboard.press("Escape");
+  await popup.waitFor({ state: "detached" });
+  await settled(page);
+  await select(page, phrase);
+  await toggle.click();
+  if ((await plan.inputValue()) !== "Edit my next demo" || (await question.inputValue()) !== "Which mistake?" || (await note.inputValue()) !== "Make the problem clear") throw new Error("toggling Try it or switching fields changed the words");
+  await page.keyboard.press("Enter");
+  await popup.waitFor({ state: "detached" });
+  await settled(page);
+  await page.getByRole("tab", { name: "Collected" }).click();
+  for (const [kind, text] of [["card", "Make the problem clear"], ["question", "Which mistake?"], ["apply", "Edit my next demo"]] as const) {
+    const section = page.locator(".cp section").filter({ has: page.locator(`.cp-head.${kind}`) });
+    const head = section.locator(".cp-toggle");
+    if ((await head.getAttribute("aria-expanded")) === "false") await head.click();
+    await section.getByText(text, { exact: true }).first().waitFor();
+  }
+  const source = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === title)!;
+  const { annotations } = (await ore("show", source.id)) as { annotations: { marks?: string[] }[] };
+  if (annotations.length !== 1 || annotations[0]?.marks?.join() !== "card,question,apply") throw new Error(`saved highlights: ${JSON.stringify(annotations)}`);
+});
