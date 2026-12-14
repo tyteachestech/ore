@@ -232,3 +232,22 @@ test("a snippet shared with a try or containing a separate note stays readable a
   expect(isQuestionOnly(item)).toBe(false);
   expect(listQuestions(lib)[0]?.typed).toBe(false);
 });
+
+test("an older phone saving only the fields it knows cannot erase the other marks or their completion", async () => {
+  const lib = await tempLibrary();
+  const { item, annotation } = await addSnippet(lib, { text: TEXT, intent: "question", note: "Why?" });
+  const combined = reviseAnnotation(item, annotation, { marks: ["question", "apply"], plan: "Try on Friday", tryStatus: "done", note: "My note" });
+  // Older clients wrote the scalar intent, note and status through a schema unaware of the independent marks.
+  const phone = annotationsPath(item.dir).replace(".jsonl", ".a-phone.jsonl");
+  const old = { ...annotation, rev: combined.rev + 1, note: "My note", status: "done", answers: [{ ts: "today", text: "Practice." }] };
+  appendFileSync(phone, JSON.stringify(old) + "\n");
+  expect(findAnnotation(lib, annotation.id).annotation).toMatchObject({
+    rev: 3, marks: ["question", "apply"], questionText: "Why?", questionStatus: "done", answers: old.answers,
+    note: "My note", plan: "Try on Friday", tryStatus: "done",
+  });
+  appendFileSync(phone, JSON.stringify({ ...old, rev: old.rev + 1, status: "deleted" }) + "\n");
+  expect(readAnnotations(item)).toEqual([]);
+  const restored = reviseAnnotation(item, findAnnotation(lib, annotation.id).annotation, { status: "open" });
+  expect(restored).toMatchObject({ marks: ["question", "apply"], questionStatus: "done", tryStatus: "done" });
+  expect(JSON.parse(readFileSync(phone, "utf8").split("\n")[0]!)).toEqual(old);
+});
