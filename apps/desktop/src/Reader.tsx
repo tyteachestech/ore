@@ -2496,7 +2496,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const tmp = hl.standIn();
     ranges.current.set(tmp, range);
     vein(range, intent);
+    let moveRange: ((on: boolean) => void) | undefined;
     hl.create(args, { id: tmp, item: doc.id, ts: "", rev: 0, intent, exact: text, prefix: "", suffix: "", start: 0, end: 0, status: "open", ...(lookedUp && { looked_up: true }) }, {
+      moved: (on) => moveRange?.(on),
       // The save is back: the passage's place moves to the saved id, before the list does.
       saved: (ann, was) => {
         if (!was || was.start !== ann.start || was.end !== ann.end) tick.saved();
@@ -2511,8 +2513,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         if (was && r && old && (was.start !== ann.start || was.end !== ann.end)) {
           const both = union(old, r);
           ranges.current.set(ann.id, both);
-          const s = spanStep(ann.id, { exact: was.exact, start: was.start, range: old }, { exact: ann.exact, start: ann.start, range: both });
-          p.notify("Highlighted", "quiet", s.back, s.again);
+          moveRange = moveBetween(ann.id, old, both);
         } else if (was && old) ranges.current.set(ann.id, old);
       },
       shown: (ann, existing) => {
@@ -2653,22 +2654,12 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
 
   const annStep = hl.step;
 
-  /** Moves a highlight's passage to `to` and back to `from`, as one step of the history (⌘Z, ⇧⌘Z). */
-  function spanStep(rid: string, from: Span, to: Span) {
-    const go = (s: Span, other: Span) => {
-      ranges.current.set(rid, s.range);
-      setAnns((l) => l.map((a) => (a.id === rid ? { ...a, exact: s.exact, start: s.start, end: s.start + s.exact.length } : a)));
+  function moveBetween(id: string, from: Range, to: Range) {
+    return (on: boolean) => {
+      ranges.current.set(id, on ? to : from);
       setRepaint((n) => n + 1);
-      setPopup((cur) => (cur?.id === rid ? null : cur));
-      // Run only from the history, which says why if the write fails.
-      return annotate(rid, opt("exact", s.exact), "--start", String(s.start)).catch((e) => {
-        ranges.current.set(rid, other.range);
-        setAnns((l) => l.map((a) => (a.id === rid ? { ...a, exact: other.exact, start: other.start, end: other.start + other.exact.length } : a)));
-        setRepaint((n) => n + 1);
-        throw e;
-      });
+      setPopup((cur) => (cur?.id === id ? null : cur));
     };
-    return { back: () => go(from, to), again: () => go(to, from) };
   }
 
   /** An edge let go: the passage is saved where it now ends, and the popup comes back beside it. */
@@ -2700,8 +2691,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     try {
       rid = await realId(id);
       await annotate(rid, opt("exact", q.exact), "--start", String(q.start));
-      const s = spanStep(rid, from, to);
-      p.notify("Moved the highlight’s edge", "quiet", s.back, s.again);
+      const s = hl.spanStep(rid, from, to, moveBetween(rid, from.range, to.range));
+      p.notify("Moved the highlight’s edge", "quiet", s.remove, s.bring);
     } catch (e) {
       ranges.current.set(id, was);
       setAnns((l) => l.map((x) => (isAnn(x, id) ? { ...x, exact: from.exact, start: from.start, end: from.start + from.exact.length } : x)));

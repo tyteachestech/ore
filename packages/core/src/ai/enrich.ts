@@ -187,7 +187,8 @@ export async function enrichItem(lib: Library, ref: string, now = new Date()): P
 async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichResult> {
   const item = findItem(lib, ref);
   const allCards = listCards(lib);
-  const pending = pendingHighlights(item, allCards, now).map((a) => draftSource(a)!);
+  const submitted = pendingHighlights(item, allCards, now);
+  const pending = submitted.map((a) => draftSource(a)!);
   const notes = pendingNotes(item);
   const preqs = pendingPrequestions(item, allCards);
   const base = { item: item.meta.id, title: item.meta.title, prequestions: (item.meta.prequestions ?? []).map((p) => p.q), skills: item.meta.skills, topics: item.meta.topics, topics_created: [], cards: [] };
@@ -286,8 +287,10 @@ async function enrichOnce(lib: Library, ref: string, now: Date): Promise<EnrichR
     const fresh = findItem(lib, item.meta.id);
     // A late reply belongs only to the revisions sent. A passage can still exist after
     // its Key point was turned off, its question changed or its plan was undone.
-    const sent = new Map(pending.map((a) => [a.id, a.rev]));
-    const liveHighlights = new Set(readAnnotations(fresh).filter((a) => sent.get(a.id) === a.rev).map((a) => a.id));
+    // Two devices can write the same revision number, even within one millisecond.
+    // Compare the complete saved row before projecting it to the prompt.
+    const sent = new Map(submitted.map((a) => [a.id, JSON.stringify(a)]));
+    const liveHighlights = new Set(readAnnotations(fresh).filter((a) => sent.has(a.id) && sent.get(a.id) === JSON.stringify(a)).map((a) => a.id));
     const firstRun = !fresh.meta.enriched_at;
     const created: string[] = [];
     const slugs = data.topics.map((t) => {

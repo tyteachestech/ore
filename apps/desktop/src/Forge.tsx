@@ -8,7 +8,7 @@ import { keepKeysIn } from "./keys";
 import { MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { Mole } from "./Mole";
 import { change } from "./change";
-import { ore, opt, PHONE, type CardFull, type Skill, type Try } from "./ore";
+import { ore, opt, removeEntry, PHONE, type CardFull, type Skill, type Try } from "./ore";
 import { passageText } from "./text";
 import { errorText, kept, useFocusWhileMounted, useLibraryChanges, type Notify } from "./util";
 
@@ -175,10 +175,8 @@ export function useTries(skill: string, notify: Notify) {
     /** A tool goes back to being tried. */
     reopen: (t: Try) => step("Back in the Forge", () => ore("tried", t.id, "--undo"), () => ore("tried", t.id, ...(t.reflection ? [opt("text", t.reflection)] : []))),
     remove: (t: Try) => {
-      const keep = (on: boolean) => t.point
-        ? ore("annotate", t.id, "--status", on ? t.status : "deleted")
-        : ore("annotate", t.id, "--mark=apply", "--enabled", String(on));
-      return step("Removed", () => keep(false), () => keep(true), "info");
+      const write = removeEntry(t.id, "apply");
+      return step("Removed", () => write(true), () => write(false), "info");
     },
     add: async (plan: string, when: string) => {
       let id = "";

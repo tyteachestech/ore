@@ -605,6 +605,22 @@ describe("AI adapter", () => {
     expect(pendingHighlights(fresh, listCards(lib))).toEqual([]);
   });
 
+  test.each(["timestamp", "content"])("a synced revision with the same number and different %s invalidates a late exercise", async (change) => {
+    const lib = await tempLibrary();
+    const item = await addText(lib, "# Agents\n\nAgents direct their own tool use.");
+    const a = addHighlight(item, { exact: "Agents direct their own tool use.", intent: "card" });
+    fakeClaude([enrichOut(["Q1?", "Q2?"], [draft(a.id)])]);
+    const winner = change === "timestamp" ? { ...a, ts: "2099-01-01T00:00:00Z" } : { ...a, note: "Different emphasis" };
+    writeFileSync(join(binDir, "while.js"), `
+      const { deviceLog, appendJsonl } = require(${JSON.stringify(join(import.meta.dir, "../src/fsutil.ts"))});
+      appendJsonl(deviceLog(${JSON.stringify(join(item.dir, "annotations.jsonl"))}), ${JSON.stringify(winner)});
+    `);
+    await enrichItem(lib, item.meta.id);
+    expect(readAnnotations(item)[0]?.ts).toBe(winner.ts);
+    expect(readAnnotations(item)[0]?.note).toBe(winner.note);
+    expect(listCards(lib)).toHaveLength(0);
+  });
+
   test("turning off Key point while drafting drops the late exercise, keeping the passage", async () => {
     const lib = await tempLibrary();
     const item = await addText(lib, "# Agents\n\nAgents direct their own tool use.");
