@@ -832,7 +832,7 @@ journey("phone: over selected words the format bar's Turn into, link field and c
   const pick = async () => {
     await tap(page, line);
     // The caret is in the line before the keys: on a slow runner ⇧Home reached the page before the touch had
-    // focused the note, selected nothing, and the format bar never came (F-new-format-bar-journey-race).
+    // focused the note, selected nothing, and the format bar never came (F1401).
     await until("the tap put the caret in the line", () => line.evaluate((li) => document.activeElement?.closest("[contenteditable=true]") != null && li.contains(getSelection()?.anchorNode ?? null)));
     await page.evaluate(() => document.documentElement.style.setProperty("--keyboard", "300px"));
     await page.keyboard.press("Shift+Home");
