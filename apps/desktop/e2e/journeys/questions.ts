@@ -201,11 +201,13 @@ journey("question panel: ⌘Z while Not answered here is being written puts the 
 // F355: Not answered here on the panel's last question put focus on the empty list's Ask one; ⌘Z filled the list
 // again, Ask one went, and focus fell to the page.
 journey("question panel: ⌘Z after Not answered here on its last question puts focus back on that question (F355)", async (page) => {
-  const item = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === TESTING)!.id;
+  // F1423: the question is from TESTING, so dropping a match there cannot leave it empty.
+  const title = "A very long title about the neuroscience of habit formation";
+  const item = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title.startsWith(title))!.id;
   const q = ((await ore("questions", "--skill=learning")) as { id: string; note?: string }[]).find((x) => x.note === "Does this hold for kids?")!;
   await ore("match", item, q.id);
   try {
-    await openSource(page, TESTING);
+    await openSource(page, title);
     await page.getByRole("tab", { name: "Collected" }).click();
     const toggle = page.locator(".cp-head.question .cp-toggle");
     if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();
@@ -214,6 +216,8 @@ journey("question panel: ⌘Z after Not answered here on its last question puts 
     await page.getByRole("menuitem", { name: "Not answered here" }).click();
     await until("focus goes to the empty list's Ask one", () => page.evaluate(() => document.activeElement?.textContent === "Ask one"));
     await settled(page);
+    const saved = (await ore("questions", "--item=" + item)) as { id: string; here: string }[];
+    if (saved.some((x) => x.id === q.id && x.here !== "skill")) throw new Error("the question still belongs to the source after dropping the match");
     await page.keyboard.press("Meta+z");
     await settled(page);
     await until("the question is back", async () => (await row.count()) > 0);
