@@ -919,7 +919,10 @@ async function pastedMarkdown(html: string): Promise<{ title: string; body: stri
 function shownWords(line: string): string {
   const held: string[] = [];
   const hold = (s: string) => `\uE000${held.push(s) - 1}\uE001`;
+  // A name is a line's first words: a line with no end (a JSON export on one line) is read only 2,000 characters
+  // in, since reading all of it for marks took 20 s on 480 KB (F1370).
   let s = line
+    .slice(0, 2000)
     .replace(/\p{Cf}/gu, "")
     .replace(/\\([\\`*_{}[\]()#+\-.!>|~])/g, (_, c: string) => hold(c))
     .replace(/(`+)(?!`)(.+?)(?<!`)\1(?!`)/g, (_, _t, code: string) => hold(code.trim()))
@@ -974,9 +977,7 @@ function firstWords(body: string): string {
     if (LAYOUT.test(l)) continue;
     // A comment left open runs over the lines that follow: only what stands before it is shown.
     const opened = /<!--(?!.*-->)/.exec(l);
-    // A name is its first 80 characters at most: a line with no end (a JSON export) is read only that far in,
-    // since reading all of it for marks took 20 s on 480 KB (F-new-long-first-line).
-    const words = shownWords((opened ? l.slice(0, opened.index) : l).slice(0, 2000));
+    const words = shownWords(opened ? l.slice(0, opened.index) : l);
     if (VISIBLE.test(words)) return words;
     comment = !!opened;
   }

@@ -8,7 +8,7 @@ import { hasText } from "../src/ingest/page.ts";
 
 // "![" that opens no picture (a factorial before a bracket, `if (![…` in code) followed by text full of backslashes
 // (TeX, escaped Markdown). Read as "an escaped character or any character", each backslash could be taken two ways,
-// so the pattern tried every combination, gave up after half a second and found no picture after it (F-new-picture-backslashes).
+// so the pattern tried every combination, gave up after half a second and found no picture after it (F1369).
 const MATH = "The count is n![" + "\\alpha ".repeat(40) + "and so on\n\n";
 const PICTURE = "![A \\[boxed\\] picture](assets/a.png)\n";
 

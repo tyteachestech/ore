@@ -106,7 +106,7 @@ export const cellBreaks = (md: string) => {
   let fence: string | undefined;
   return md.split("\n").map((line) => {
     const [, mark, rest] = line.match(/^[\s>]*(`{3,}|~{3,})(.*)$/) ?? [];
-    // Only a bare line of marks closes a block: "```js" inside one is a line of the code it shows (F-new-fence-info).
+    // Only a bare line of marks closes a block: "```js" inside one is a line of the code it shows (F1371).
     if (mark && (fence ? mark.startsWith(fence) && !rest!.trim() : true)) fence = fence ? undefined : mark;
     // A row, also inside a quote (a forum reply). `\<br>` is the tag's name as words, and `\`` opens no code.
     if (fence || mark || !/^\s*(?:>\s*)*\|.*(?<!\\)<br\s*\/?>/i.test(line)) return line;
