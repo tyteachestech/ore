@@ -36,7 +36,7 @@ export async function capped(req: Request, max: number): Promise<string | null> 
 
 /** The most a sign-in sends: the code trade is under 300 bytes, Apple's call back a code, a state and an identity
  *  token of a few kilobytes. Both come from anyone, before any session, into the one object everyone signs in
- *  through, so no more than this is read (F-new-sign-in-body-unread). */
+ *  through, so no more than this is read (F1382). */
 const MAX_BODY = 64 * 1024;
 const TOO_BIG = () => Response.json({ error: "too big" }, { status: 413, headers: { "cache-control": "no-store" } });
 

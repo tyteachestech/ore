@@ -195,7 +195,7 @@ export function authFromEnv(env: Env, db: Sql): Auth {
     audience: (env.ORE_APPLE_AUDIENCE ?? "com.tylerpoelking.ore,com.tylerpoelking.ore.phone").split(",").map((a) => a.trim()).filter(Boolean),
     keys: appleKeys(),
     web: appleWebFromEnv(env),
-    // Until launch (D-new-sign-ups-closed): only the accounts there already are. Anything but `closed` leaves sign-ups open.
+    // Until launch (D421): only the accounts there already are. Anything but `closed` leaves sign-ups open.
     closed: env.ORE_SIGN_UPS?.trim() === "closed",
   });
 }

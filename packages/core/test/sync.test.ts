@@ -331,7 +331,7 @@ describe("devices in step", () => {
     expect(s.head.size).toBe(1);
   });
 
-  // F-new-sync-path-escape: a file's path is inside its seal, so only a holder of the library key can write one;
+  // F1384: a file's path is inside its seal, so only a holder of the library key can write one;
   // a key that got out (or a device gone wrong) must still never reach past the library's own files.
   test("a sealed file whose path leaves the library, or lands in what never syncs, is written nowhere; the rest still comes", async () => {
     const s = standIn();

@@ -139,7 +139,7 @@ test("when Apple's side fails, the app on 127.0.0.1 is told, so it stops waiting
   expect(res.headers.get("location")).toBe("http://127.0.0.1:51234/failed");
 });
 
-// F-new-sign-in-body-unread: these two take a body from anyone, signed in or not, in the one object everyone signs in through.
+// F1382: these two take a body from anyone, signed in or not, in the one object everyone signs in through.
 test("a sign-in body far bigger than a sign-in is refused, not read: the code trade and Apple's call back", async () => {
   const s = await setUp();
   const code = new URL((await signInOnMac(s)).headers.get("location")!).searchParams.get("code")!;

@@ -97,7 +97,7 @@ export class Library extends DurableObject<Env> {
       return new Response(null, { status: 101, webSocket: device });
     }
     if (url.pathname === "/sync/devices" && req.method === "POST") {
-      // A push token is a few hundred bytes: no more than this is read (F-new-push-token-body).
+      // A push token is a few hundred bytes: no more than this is read (F1383).
       const raw = await capped(req, 4096);
       if (raw === null) return json({ error: "too big" }, 413);
       let token: unknown;

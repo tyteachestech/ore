@@ -283,7 +283,7 @@ test("kept in the database, the sign-in limit holds across a restart (a Durable 
   expect(woken("203.0.113.9")).toBe(true);
 });
 
-// F-new-open-sign-ups (D-new-sign-ups-closed): until launch only the accounts there already are may sign in.
+// F1385 (D421): until launch only the accounts there already are may sign in.
 test("with sign-ups closed, a person who has an account signs in as ever, and a new Apple ID gets no account and is told why", async () => {
   const db = sqlite(":memory:");
   await testAuth({ db }).as("001.tyler");

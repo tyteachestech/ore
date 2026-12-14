@@ -99,7 +99,7 @@ export function accounts(db: Sql, secret: string, verify: (token: string, nonce:
         // the caller is told to try again rather than that the sign-in was bad.
         // No email or name asked of Apple (better-auth asks for both by default): Ore keeps neither (D404).
         disableDefaultScope: true,
-        // Sign-ups closed (D-new-sign-ups-closed): a person with an account signs in, nobody new gets one, from the app or the browser.
+        // Sign-ups closed (D421): a person with an account signs in, nobody new gets one, from the app or the browser.
         disableSignUp: closed,
         verifyIdToken: (token: string, nonce?: string) =>
           verify(token, nonce).catch((e) => {

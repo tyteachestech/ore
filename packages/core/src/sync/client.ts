@@ -160,7 +160,7 @@ export const synced = (path: string) => !/^(\.index|\.ore|\.git)(\/|$)/i.test(pa
 
 /** A path a sealed file may be written to: a plain one inside the library, among what syncs. The path is inside the
  *  seal, so only a holder of the library key can name one; a key that got out must still not reach `.git/hooks`, or
- *  past the library, through `..` (F-new-sync-path-escape). */
+ *  past the library, through `..` (F1384). */
 export const plain = (path: string) => !path.includes("\0") && path.split("/").every((part) => part && part !== "." && part !== "..") && synced(path);
 
 export interface Result {
