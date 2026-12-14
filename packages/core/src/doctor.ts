@@ -4,7 +4,6 @@ import { basename, join, relative, resolve } from "node:path";
 import { AnnotationSchema, anchorAnnotations, annotationRevs, annotationsPath, reanchorItem } from "./annotations.ts";
 import { Chat } from "./chats.ts";
 import { strays } from "./inbox.ts";
-import { rewriteImageUrls } from "./ingest/markdown.ts";
 import { cardFiles, readCardFile } from "./cards.ts";
 import { syncIndex } from "./db.ts";
 import { errorLine, logFiles, readJsonlLines, realNow, sha256, subdirs, visible } from "./fsutil.ts";
@@ -43,6 +42,8 @@ export async function doctor(lib: Library, opts: { fix?: boolean } = {}): Promis
   const fixed: string[] = [];
   const rel = (p: string) => relative(lib.root, p);
   const add = (level: Issue["level"], path: string, message: string) => issues.push({ level, path: rel(path), message });
+  // Loaded here, not at the top: every `ore` call loads this file, and the Markdown converter behind this is an importer's.
+  const { rewriteImageUrls } = await import("./ingest/markdown.ts");
 
   let skillIds = new Set<string>();
   let skillsOk = true;
