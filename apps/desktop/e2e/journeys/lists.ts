@@ -1304,8 +1304,8 @@ journey("list search: a match in a highlight's note opens that highlight; ↵ on
   const search = page.getByLabel("Search sources");
   await search.fill("hold for kids");
   await page.locator(".row.hit").filter({ hasText: TESTING }).click();
-  const note = page.getByRole("dialog", { name: "Highlight" }).getByLabel("Note");
-  await until("the highlight's popup is open on its note", async () => (await note.isVisible()) && (await note.inputValue()) === "Does this hold for kids?");
+  const note = page.getByRole("dialog", { name: "Highlight" }).getByRole("textbox", { name: "Question", exact: true });
+  await until("the highlight's popup is open on its question", async () => (await note.isVisible()) && (await note.inputValue()) === "Does this hold for kids?");
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: /^All sources/ }).click();
   await search.fill("just a measurement");

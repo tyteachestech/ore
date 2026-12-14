@@ -1457,3 +1457,8 @@ A sweep prompt names the surface and the commit under test, points at this file 
 | F-new-marks-lists | 2026-12-14 | Reader, combined marks | Typing 3. or 4) in an empty note started the list in the field the shortcut had just opened. | fixed #815 | `starts a numbered list` |
 | F-new-marks-edge | 2026-12-14 | Reader, combined marks | Extending a saved try with a Key point showed the old marks until a reload. | fixed #815 | `extending a try with a key point` |
 | F-new-marks-skill | 2026-12-14 | Home, combined marks | The all-skills list knew which skill opened an active plan but the single-skill view omitted it. Both now use the containing source. | fixed #815 | `trying now keeps the containing source` |
+| F-new-mark-point | 2026-12-14 | Questions and Forge | Removing one mark from a typed point also hid the other marks. Decide what remains under the write lock. | fixed #815 | `removing a list entry preserves other marks` |
+| F-new-mark-stale | 2026-12-14 | Questions | Completing a stale question could restore a deleted passage. | fixed #815 | `a stale completion` |
+| F-new-mark-race | 2026-12-14 | Reader | Reselecting a passage could overwrite an edit in flight. Both now take the library lock. | fixed #815 | `reselecting a passage waits` |
+| F-new-mark-tie | 2026-12-14 | Exercise drafting | An incoming edit from a second device with the same revision number could admit a stale exercise. | fixed #815 | `a synced revision with the same number` |
+| F-new-mark-undo | 2026-12-14 | Reader | Undo of a keyboard extension restored the selection but left the new Try it in Forge. | fixed #815 | `undoing an extension by shortcut` |

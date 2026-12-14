@@ -288,7 +288,7 @@ journey("try it: a plan written while its highlight is still being made shows on
 journey("try it: a plan typed and left unsent (he clicks away) shows on the skill page he went to, once it saves", async (page) => {
   await searchPick(page, "Story Spine", "The Story Spine"); // in Done, so ⌘K finds it
   await page.locator(".doc-head").filter({ hasText: "The Story Spine" }).waitFor();
-  await select(page, "The spine forces cause and effect");
+  await select(page, "what separates a story from a list of events"); // the preceding phrase has a saved try already
   await page.getByRole("dialog", { name: "Highlight" }).waitFor();
   await page.keyboard.press("4");
   await until("the plan field has the caret", async () => page.evaluate(() => document.activeElement?.getAttribute("aria-label") === "Plan"));

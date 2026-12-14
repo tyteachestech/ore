@@ -1128,9 +1128,7 @@ journey("explain: a term he looked up stays a plain highlight marked looked up, 
 });
 
 journey("explain: a reworded question whose save fails is saved by the next ↵, unchanged", async (page) => {
-  const ore = (args: string[]) => page.evaluate((args) => (window as unknown as { __TAURI_INTERNALS__: { invoke: (c: string, a: unknown) => Promise<unknown> } }).__TAURI_INTERNALS__.invoke("ore", { args }), args);
-  const id = ((await ore(["ls"])) as { id: string; title: string }[]).find((i) => i.title === AGENTS)!.id;
-  const notes = async () => ((await ore(["show", id])) as { annotations: { note?: string; status?: string }[] }).annotations.map((a) => a.note);
+  const questions = async () => ((await ore("questions")) as { note?: string }[]).map((a) => a.note);
   await openSource(page, AGENTS);
   await explain(page, "synthesise");
   await page.getByRole("dialog", { name: "Explain synthesise" }).getByRole("button", { name: "Learn this" }).click();
@@ -1146,7 +1144,7 @@ journey("explain: a reworded question whose save fails is saved by the next ↵,
   if ((await field.inputValue()) !== reworded) throw new Error("the failed rename lost his words");
   await until("the caret stays in the field, so Esc can't close over his words", () => field.evaluate((el) => el === document.activeElement));
   await field.press("Enter");
-  await until("the next ↵ saves the same words", async () => (await notes()).includes(reworded));
+  await until("the next ↵ saves the same words", async () => (await questions()).includes(reworded));
   await learn.getByRole("button", { name: "Later" }).click();
   await learn.waitFor({ state: "detached" });
 });

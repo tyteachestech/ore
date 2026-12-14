@@ -541,13 +541,19 @@ export function PhoneApp() {
   /** Where the skill's page is: itself, its Forge, or one try's page. Back goes up one. */
   const [skillSub, setSkillSub] = useState<Sub>(start.skill ? (start.skillSub ?? null) : null);
   // Another skill starts on its own page; the one the app reopened on keeps the Forge or try he was in.
+  // A plan opened from Today has no Forge or skill page behind it.
+  const [directPlan, setDirectPlan] = useState<Sub>(null);
   const subOf = useRef(skill);
   useEffect(() => {
-    if (subOf.current !== skill) setSkillSub(null);
+    if (subOf.current !== skill) {
+      setDirectPlan(null);
+      setSkillSub(null);
+    }
     subOf.current = skill;
   }, [skill]);
+  const viaForge = !!skillSub && skillSub !== directPlan;
   const skillBack = () => {
-    if (skillSub) return setSkillSub(skillSub === "forge" ? null : "forge");
+    if (viaForge) return setSkillSub(skillSub === "forge" ? null : "forge");
     const from = backToSourceNote.current;
     backToSourceNote.current = null;
     if (from && from.skill === skill) {
@@ -1264,6 +1270,7 @@ export function PhoneApp() {
                 onOpenSource={(id) => open(id)}
                 blocked={!!(skill || openId || reviewing)}
                 onOpenSkill={(id, sub = null) => {
+                  setDirectPlan(sub);
                   subOf.current = id;
                   setSkill(id);
                   setSkillSub(sub);
@@ -1415,8 +1422,8 @@ export function PhoneApp() {
       </div>
       {/* A skill's page (D46 in one column), pushed from Today or the drawer; a source opens over it. */}
       {skill && skillOf && (
-        <Screen className="phone-full" onBack={skillBack} stay={!!skillSub}>
-          <Back label={skillSub === "forge" ? skillOf.name : skillSub ? "Forge" : backToSourceNote.current?.skill === skill ? "Back" : TAB_NAMES[tab]} stay={!!skillSub} onClick={skillBack} />
+        <Screen className="phone-full" onBack={skillBack} stay={viaForge}>
+          <Back label={skillSub === "forge" ? skillOf.name : viaForge ? "Forge" : backToSourceNote.current?.skill === skill ? "Back" : TAB_NAMES[tab]} stay={viaForge} onClick={skillBack} />
           <div className="phone-page phone-skill">
             <SkillPage
               key={skill}
@@ -1437,7 +1444,7 @@ export function PhoneApp() {
               notify={notify}
               onFound={() => {}}
               sub={skillSub}
-              onSub={setSkillSub}
+              onSub={(sub) => { setDirectPlan(null); setSkillSub(sub); }}
               noteRow={
                 <button className="phone-note-row" onClick={() => setSkillNote(true)}>
                   <PixelNote className="card-icon" size={16} aria-hidden="true" />
