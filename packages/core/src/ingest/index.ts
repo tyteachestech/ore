@@ -65,22 +65,30 @@ export interface AddOptions {
 // The first `# ` heading outside fenced code (a `# comment` in a code block is no title).
 const titleFromMarkdown = (text: string, fallback: string) => {
   const heading = proseLines(text).join("\n").match(/^#\s+(.+)$/m)?.[1]?.trim();
-  return (heading && headingWords(heading)) || heading || fallback;
+  return (heading && headingWords(heading)) || fallback;
 };
 
 const ENTITY: Record<string, string> = { middot: "·", amp: "&", nbsp: " ", mdash: "—", ndash: "–", bull: "•", lt: "<", gt: ">", quot: '"', apos: "'" };
+const PICTURE = /\[!\[[^\]]*\]\((?:[^()]|\([^()]*\))*\)\]\((?:[^()]|\([^()]*\))*\)|!\[[^\]]*\]\((?:[^()]|\([^()]*\))*\)|<img\b[^>]*>/gi;
 /** A heading as a title: its words, without its markup. A README's first heading is often its name as a link,
  *  then a row of badges ("# [React](…) &middot; [![license](…)](…)"), and the source was named by all 800 letters
- *  of it (F-new-readme-title). Badges and other pictures go, a link is its text, and what joined them is trimmed. */
+ *  of it (F-new-readme-title). Badges and other pictures go, with what joined them to the words; a link is its
+ *  text and an entity its character. A heading that is only a picture (a logo) is named by the picture's
+ *  description, or not at all. Its own numbers and dashes stay ("1. Setup", "--verbose"). */
 function headingWords(heading: string): string {
-  const bare = heading
-    .replace(/\[!\[[^\]]*\]\((?:[^()]|\([^()]*\))*\)\]\((?:[^()]|\([^()]*\))*\)/g, " ")
-    .replace(/!\[[^\]]*\]\((?:[^()]|\([^()]*\))*\)/g, " ")
-    .replace(/<img\b[^>]*>/gi, " ");
-  return shownWords(bare)
-    .replace(/&(?:#(\d+)|#x([0-9a-f]+)|([a-z]+));/gi, (m, d?: string, h?: string, n?: string) => (d ? String.fromCodePoint(+d) : h ? String.fromCodePoint(parseInt(h, 16)) : ENTITY[n!.toLowerCase()] ?? m))
+  const bare = heading.replace(PICTURE, " ");
+  // shownWords reads a whole line, where a leading "1." or ">" is a list's or a quote's mark: here it is the title's.
+  let words = shownWords(`\uE002${bare}`)
+    .replace("\uE002", "")
+    .replace(/&(?:#(\d+)|#x([0-9a-f]+)|([a-z]+));/gi, (m, d?: string, h?: string, n?: string) => {
+      const point = d ? +d : h ? parseInt(h, 16) : -1;
+      if (n) return Object.hasOwn(ENTITY, n.toLowerCase()) ? ENTITY[n.toLowerCase()]! : m;
+      return point > 0 && point <= 0x10ffff ? String.fromCodePoint(point) : m;
+    })
     .replace(/\s+/g, " ")
-    .replace(/^[\s·•|–—-]+|[\s·•|–—:-]+$/g, "");
+    .trim();
+  if (bare !== heading) words = words.replace(/^[\s·•|–—-]+|[\s·•|–—:-]+$/g, "");
+  return words || (/!\[([^\]]+)\]/.exec(heading)?.[1] ?? /<img\b[^>]*\balt="([^"]+)"/i.exec(heading)?.[1] ?? "").trim();
 }
 
 /** A Markdown file's own YAML frontmatter (Obsidian, Jekyll, Hugo notes) isn't text to read: it comes

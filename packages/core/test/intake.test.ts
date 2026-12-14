@@ -168,6 +168,14 @@ describe("import coverage: web pages", () => {
     expect(d.markdown).not.toContain("my own clay cracked twice");
   });
 
+  test("a small script template beside an article's own text (a share box) is not read as text, and the article's no-script pictures stay", async () => {
+    const para = "The kiln is loaded from the back, the largest pots first, with a finger's width between them. ".repeat(4);
+    const html = `<html><head><title>Loading a kiln</title></head><body><article><h1>Loading a kiln</h1><div itemprop="articleBody"><p>${para}</p><noscript><img src="https://kiln.example/shelf.png" alt="A loaded shelf"></noscript><script type="text/template"><div class="share">{{title}} <%= url %></div></script><p>${para}</p></div></article></body></html>`;
+    const d = await htmlToDoc(html, "https://kiln.example/loading");
+    expect(d.markdown).toContain("the largest pots first");
+    expect(d.markdown).not.toContain("{{title}}");
+  });
+
   // F955: a Substack post's embedded tweets came in as one link wrapped round their avatars, names, dates and
   // "2 Reposts · 10 Likes", which read as the site's Notes feed.
   test("F955: a Substack post's embedded tweet is a quote of who said what, linked by its date; no avatars or like counts", async () => {
@@ -1215,6 +1223,19 @@ describe("import coverage: awkward files", () => {
     // The heading stays in the text as its author wrote it.
     expect(item.body).toContain("# [Kiln](https://kiln.example/)");
     expect(item.body).toContain("This README was written for Ore's tests.");
+  });
+
+  test("a Markdown heading's own number, dash and colon stay in its title; a logo alone names it by its description", async () => {
+    const titled = async (heading: string) => {
+      const dir = mkdtempSync(join(tmpdir(), "ore-heading-"));
+      writeFileSync(join(dir, "notes.md"), `${heading}\n\nA line of text to read.\n`);
+      return (await addSource(await tempLibrary(), join(dir, "notes.md"))).meta.title;
+    };
+    expect(await titled("# 10. Hash tables")).toBe("10. Hash tables");
+    expect(await titled("# --verbose and other flags:")).toBe("--verbose and other flags:");
+    expect(await titled("# Limits &#99999999; and &constructor; and R&amp;D")).toBe("Limits &#99999999; and &constructor; and R&D");
+    expect(await titled("# ![Kiln logo](logo.svg)")).toBe("Kiln logo");
+    expect(await titled("# ![](logo.svg)")).toBe("notes");
   });
 
   test("a Markdown note's own frontmatter (Obsidian) fills title, author and date and is not read as text", async () => {
