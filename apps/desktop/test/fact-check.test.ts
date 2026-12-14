@@ -198,3 +198,13 @@ test("another word one letter or accent away is not passed by code: the grader r
   // An accent typed as its own mark is the same letter.
   expect(factMatches("año", "año")).toBe(true);
 });
+
+test("a space before or after what he typed is never a sign (scheduling audit 2026-12-13)", () => {
+  // The space before "1-" read as a count set apart with a charge ("SO4 2-"), so the answer typed exactly did not match.
+  for (const a of ["1- propanol", "2- and 3-year terms", "SO4 2-"]) {
+    expect(factMatches(` ${a}`, a)).toBe(true);
+    expect(factMatches(`${a} `, a)).toBe(true);
+    expect(factMatches(a, ` ${a}\n`)).toBe(true);
+  }
+  expect(factMatches(" SO4 2", "SO4 2-")).toBe(false);
+});

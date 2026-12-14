@@ -354,13 +354,55 @@ describe("a code block in a note is typed as written (the Mac's autocorrect stay
   test("a code block turns off spelling, autocorrect and capitals; prose keeps them", async () => {
     const root = document.createElement("div");
     document.body.append(root);
-    const editor = await ed.createEditor(root as unknown as HTMLElement, "Run `ls -- x` then:\n\n```\nconst x = \"q\";\n```\n", () => {});
+    const editor = await ed.createEditor(root as unknown as HTMLElement, "Run this:\n\n```\nconst x = \"q\";\n```\n", () => {});
     const off = (el: Element | null) => [el?.getAttribute("spellcheck"), el?.getAttribute("autocorrect"), el?.getAttribute("autocapitalize")];
     expect(off(root.querySelector("pre"))).toEqual(["false", "off", "off"]);
-    // Prose keeps the Mac's spelling and autocorrect (Tyler, 2026-11-04), also in a paragraph with inline code:
-    // the attributes on a `<code>` there turned it off for the whole paragraph in WebKit.
+    // Prose keeps the Mac's spelling and autocorrect (Tyler, 2026-11-04).
     expect(root.querySelector("p")?.getAttribute("spellcheck")).toBeNull();
-    expect(root.querySelector("p code")?.getAttribute("spellcheck")).toBeNull();
+    await editor.destroy();
+  });
+});
+
+describe("inline code is typed as written (the Mac's autocorrect stays out)", () => {
+  // Found in the real Mac window: `say "hi" -- now` typed between backticks was saved as `say “hi” — now`
+  // (F1381), and finished code was corrected again as he typed on along its line. WebKit
+  // reads spellcheck and autocorrect from the line, so the caret's line says no while a backtick is open on it or
+  // it holds inline code. Only the real window has autocorrect: there, this typed `Run \`say "hi" -- now\` and
+  // "after" -- done` and saved it letter for letter, with the lines around it still corrected.
+  test("the caret's line turns off spelling, autocorrect and capitals while it has an open backtick or inline code; other lines keep them", async () => {
+    const root = document.createElement("div");
+    document.body.append(root);
+    const editor = await ed.createEditor(root as unknown as HTMLElement, "Run this\n\nOther line\n", () => {});
+    const { TextSelection } = await import("@milkdown/kit/prose/state");
+    const view = editor.action((ctx) => ctx.get(core.editorViewCtx));
+    const off = () => [...root.querySelectorAll("p")].map((p) => [p.getAttribute("spellcheck"), p.getAttribute("autocorrect"), p.getAttribute("autocapitalize")].join());
+    const type = (text: string) => {
+      for (const ch of text) {
+        const at = view.state.selection.from;
+        const insert = () => view.state.tr.insertText(ch, at);
+        if (!view.someProp("handleTextInput", (f) => f(view, at, at, ch, insert))) view.dispatch(insert());
+      }
+    };
+    const caret = (pos: number) => view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, pos)));
+    const NO = "false,off,off", YES = ",,";
+    caret(9);
+    type(" now: ");
+    expect(off()).toEqual([YES, YES]);
+    type("`say \"hi\" -- no");
+    expect(off()).toEqual([NO, YES]);
+    // The closing backtick makes it code. The line stays as typed: given back here, the Mac corrected the new code.
+    type("w`");
+    expect(ed.markdownOf(editor)).toContain("`say \"hi\" -- now`");
+    expect(off()).toEqual([NO, YES]);
+    type(" and then");
+    expect(off()).toEqual([NO, YES]);
+    caret(3);
+    expect(off()).toEqual([NO, YES]);
+    // The caret on a line with no code: every line is the Mac's again.
+    caret(view.state.doc.content.size - 1);
+    expect(off()).toEqual([YES, YES]);
+    type(" with an open `tick");
+    expect(off()).toEqual([YES, NO]);
     await editor.destroy();
   });
 });

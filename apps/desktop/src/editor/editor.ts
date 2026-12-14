@@ -16,7 +16,7 @@ import { tickedPlugin } from "./ticked";
 import { dragSelPlugin } from "./dragsel";
 import { tablePlugin, tableView } from "./tables";
 import { mathBlockSchema, mathInlineSchema, mathRule, remarkNoteMath } from "./math";
-import { emptyHints, foldPlugin, notionKeys, notionRules, pasteLink, pastePlain, trapTab } from "./notion";
+import { emptyHints, foldPlugin, notionKeys, notionRules, pasteLink, pastePlain, tickAsTyped, trapTab } from "./notion";
 
 const AS_TYPED = { spellcheck: "false", autocorrect: "off", autocapitalize: "off" };
 
@@ -32,8 +32,7 @@ export async function createEditor(root: HTMLElement, markdown: string, onChange
       // go through that DOM, so the link keeps its destination in `data-ore-href` and is read back from it.
       ctx.set(linkAttr.key, (mark) => (isOre(mark.attrs.href) ? { class: "ore-link", "data-ore-href": mark.attrs.href } : {}));
       // Code is typed as written: without this the Mac's autocorrect turns `"x" -- y` into `“x” — y` and
-      // capitalises the first word (found in the real window). Inline code stays the Mac's (F-new-inline-code-autocorrect): these attributes on a `<code>` stop it correcting
-      // the prose beside it, and refusing its replacements garbled the typing.
+      // capitalises the first word (found in the real window). Inline code is `tickAsTyped`'s (notion.ts).
       ctx.set(codeBlockAttr.key, () => ({ pre: AS_TYPED, code: {} }));
       ctx.update(linkSchema.key, (prev) => (c) => {
         const spec = prev(c);
@@ -67,6 +66,7 @@ export async function createEditor(root: HTMLElement, markdown: string, onChange
     .use(listener)
     .use(alonePlugin)
     .use(emptyHints)
+    .use(tickAsTyped)
     .use(pasteLink)
     .use(clipboard)
     .use(plugins)
