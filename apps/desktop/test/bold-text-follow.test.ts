@@ -1,6 +1,8 @@
-import { expect, test } from "bun:test";
+import { afterEach, expect, jest, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { boldFontWeights } from "../src/phone/dynamic-type";
+
+afterEach(() => void jest.useRealTimers()); // a failed check must not leave the clock stopped for the files after
 
 // Codex verify 2026-11-20 (F409 failed): Ore ran one setting behind Bold Text, and a title never got heavier.
 
@@ -15,21 +17,27 @@ test("Bold Text turned on in the Settings app shows in Ore once it is back, not 
   // Only Bold Text answers here; the light/dark question is left unanswered.
   // What it leaves running is counted: its once-a-minute question outlived this test and fired inside a later
   // one's wait, 60 seconds on, failing that one with "error: undefined" (F886).
+  // On a clock the test moves (it slept 2 s for the one-second second ask).
+  jest.useFakeTimers();
+  const settle = async () => { for (let i = 0; i < 10; i++) await Promise.resolve(); };
   const running = new Set<unknown>();
   const { setInterval: set, clearInterval: clear } = globalThis;
   globalThis.setInterval = ((...a: Parameters<typeof set>) => { const id = set(...a); running.add(id); return id; }) as typeof set;
   globalThis.clearInterval = ((id: Parameters<typeof clear>[0]) => { running.delete(id); clear(id); }) as typeof clear;
   let asked = 0;
   const stop = followAppearance((async (cmd: string) => (asked++, cmd === "bold_text" ? bold : Promise.reject())) as never, true);
-  await Bun.sleep(10);
+  await settle();
   expect(root.style.get("--bold")).toBe("0");
   doc.dispatchEvent(new Event("visibilitychange")); // asked at once: still the old answer
-  await Bun.sleep(10);
+  await settle();
+  expect(root.style.get("--bold")).toBe("0");
   bold = true; // iOS's new setting arrives
-  await Bun.sleep(2000);
+  jest.advanceTimersByTime(1000);
+  await settle();
   expect(root.style.get("--bold")).toBe("1");
   stop(); // stop leaves no timer or listener behind
   Object.assign(globalThis, { setInterval: set, clearInterval: clear });
+  jest.useRealTimers();
   const before = asked;
   doc.dispatchEvent(new Event("visibilitychange"));
   (globalThis as any).document = was;
