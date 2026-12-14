@@ -195,6 +195,16 @@ describe("ingest", () => {
     expect(body).toContain("- kept as typed\n- second");
   });
 
+  // A first line with no end (a JSON export on one line) was read whole for marks: each `"_id"` looked for the
+  // underscore that closes it to the line's end, so naming a 480 KB paste took 20 s (F-new-long-first-line).
+  test("pasted text whose first line is very long is named at once", async () => {
+    const lib = await tempLibrary();
+    const t = performance.now();
+    const item = await addText(lib, "[" + '{"_id":1,"_rev":"a b"},'.repeat(20000) + "{}]\n\nAn export.");
+    expect(performance.now() - t).toBeLessThan(3000);
+    expect(item.meta.title.startsWith('[{"_id":1,"_rev":"a b"},')).toBe(true);
+  });
+
   // A selection captured from another app is plain text: its first line names it as it stands.
   test("a captured selection is named by its first line as typed, marks and all", async () => {
     const lib = await tempLibrary();
