@@ -51,24 +51,19 @@
    "note": "EPUB 3 small, SVG (IDPF)"
   },
   {
-   "add": "https://standardebooks.org/ebooks/marcus-aurelius/meditations/george-long/downloads/marcus-aurelius_meditations_george-long.epub?source=download",
-   "sha256": "acb045cb4c2928d9ea762da1405b1eee961ad38ea2cd27c9c5b2e40c8f3b4050",
-   "note": "Standard Ebooks (CC0)"
+   "add": "https://www.planetebook.com/free-ebooks/the-great-gatsby.epub",
+   "sha256": "28ecb0e420ac9b4219526d4e837d585183a69ba90075443893e777548bbef5b7",
+   "note": "novel, Planet eBook (public domain in the US)"
   },
   {
-   "add": "https://standardebooks.org/ebooks/henry-david-thoreau/walden/downloads/henry-david-thoreau_walden.epub?source=download",
-   "sha256": "8dd57547301f74208894ca1993b198eb795c94671868c8835181af5f9d77b299",
-   "note": "Standard Ebooks (CC0)"
+   "add": "https://www.planetebook.com/free-ebooks/crime-and-punishment.epub",
+   "sha256": "661f71755d244aef29a5986bdfd067fde8029a58e9029f88bcbefaa448e20db0",
+   "note": "long novel in parts and chapters, Planet eBook (public domain)"
   },
   {
-   "add": "https://standardebooks.org/ebooks/charles-darwin/the-origin-of-species/downloads/charles-darwin_the-origin-of-species.epub?source=download",
-   "sha256": "5634241373460cb77b13d1a21157073fe65c42575457554d042332f45d9b227f",
-   "note": "Standard Ebooks, science with a glossary (CC0)"
-  },
-  {
-   "add": "https://standardebooks.org/ebooks/adam-smith/the-wealth-of-nations/downloads/adam-smith_the-wealth-of-nations.epub?source=download",
-   "sha256": "4b2446bc0c3b01eaa850a60fbdc3825a5de62c752d103ae63ba7a01322f451c3",
-   "note": "Standard Ebooks, long with tables (CC0)"
+   "add": "https://wolnelektury.pl/media/book/epub/pan-tadeusz.epub",
+   "sha256": "089eb722ba953a89d4ce1f545773e6c27b014c835be624e57ca71ef494900421",
+   "note": "Polish verse with footnotes, Wolne Lektury (public domain)"
   },
   {
    "add": "https://eloquentjavascript.net/Eloquent_JavaScript.epub",
@@ -161,89 +156,184 @@
    "note": "Think Python, a LaTeX textbook with code (CC BY-NC)"
   },
   {
-   "add": "https://raw.githubusercontent.com/mozilla/pdf.js/master/test/pdfs/tracemonkey.pdf",
+   "add": "https://raw.githubusercontent.com/mozilla/pdf.js/7e149043651525051872b6054651c7b8b015bc1c/test/pdfs/tracemonkey.pdf",
    "sha256": "3662ff519e485810520552bf301d8c3b2b917fd2f83303f4965d7abed367e113",
    "note": "pdf.js test corpus, two columns (Apache-2.0)"
   },
   {
-   "add": "https://raw.githubusercontent.com/mozilla/pdf.js/master/test/pdfs/TAMReview.pdf",
+   "add": "https://raw.githubusercontent.com/mozilla/pdf.js/7e149043651525051872b6054651c7b8b015bc1c/test/pdfs/TAMReview.pdf",
    "sha256": "a6db6d2f5e4f97e1e28a5919a875a40b89e38d0229b33cc023ca4d353f3ab3ec",
    "note": "pdf.js test corpus, a review (Apache-2.0)"
   },
   {
-   "add": "https://raw.githubusercontent.com/apache/poi/trunk/test-data/document/sample.docx",
+   "add": "https://raw.githubusercontent.com/apache/poi/ce98c190cdaf7269c5eda20e466af237e3158b06/test-data/document/sample.docx",
    "sha256": "be4fc1bf778ad8183f714e09b9df40669de34e9ecbc3adecfc8953f00749036f",
    "note": "Apache POI test data (Apache-2.0)"
   },
   {
-   "add": "https://raw.githubusercontent.com/apache/poi/trunk/test-data/document/Headers.docx",
+   "add": "https://raw.githubusercontent.com/apache/poi/ce98c190cdaf7269c5eda20e466af237e3158b06/test-data/document/Headers.docx",
    "sha256": "bdf91038f9a5454355e6393b7b74fd819a4adc480b4a7011a86e878403952b5b",
    "note": "Apache POI, only headers and footers: refused, its body is empty"
   },
   {
-   "add": "https://raw.githubusercontent.com/apache/poi/trunk/test-data/document/TestDocument.docx",
+   "add": "https://raw.githubusercontent.com/apache/poi/ce98c190cdaf7269c5eda20e466af237e3158b06/test-data/document/TestDocument.docx",
    "sha256": "527a906b3cc31d0a72a47290a6c8a53854a89a31178a60fa3cb314d70b57a413",
    "note": "Apache POI"
   },
   {
-   "add": "https://raw.githubusercontent.com/apache/poi/trunk/test-data/document/heading123.docx",
+   "add": "https://raw.githubusercontent.com/apache/poi/ce98c190cdaf7269c5eda20e466af237e3158b06/test-data/document/heading123.docx",
    "sha256": "dac67500b907811030ab2bdd5b1c65cda97a15651d6ec0d33592ef70d34a5550",
    "note": "Apache POI, heading levels"
   },
   {
-   "add": "https://raw.githubusercontent.com/apache/poi/trunk/test-data/document/footnotes.docx",
+   "add": "https://raw.githubusercontent.com/apache/poi/ce98c190cdaf7269c5eda20e466af237e3158b06/test-data/document/footnotes.docx",
    "sha256": "9070094b27ff5201477f4de4b2c027730c66cb889106a1609c5adeed207a59c1",
    "note": "Apache POI, footnotes"
   },
   {
-   "add": "https://raw.githubusercontent.com/apache/poi/trunk/test-data/document/EmbeddedDocument.docx",
+   "add": "https://raw.githubusercontent.com/apache/poi/ce98c190cdaf7269c5eda20e466af237e3158b06/test-data/document/EmbeddedDocument.docx",
    "sha256": "3cb521da0faab3b8a9e7c5d155961b4f5506fb2ceda8e69e0790d03ee01767f2",
    "note": "Apache POI, an embedded document"
   },
   {
-   "add": "https://raw.githubusercontent.com/apache/poi/trunk/test-data/slideshow/sample.pptx",
+   "add": "https://raw.githubusercontent.com/apache/poi/ce98c190cdaf7269c5eda20e466af237e3158b06/test-data/slideshow/sample.pptx",
    "sha256": "108d7219130a8460298896f45ff777dfe52b8b5527a4b4628b10731ed01d6a8e",
    "note": "Apache POI slides"
   },
   {
-   "add": "https://raw.githubusercontent.com/apache/poi/trunk/test-data/slideshow/SampleShow.pptx",
+   "add": "https://raw.githubusercontent.com/apache/poi/ce98c190cdaf7269c5eda20e466af237e3158b06/test-data/slideshow/SampleShow.pptx",
    "sha256": "bfb4b2f07c9233afd2f32aa5781d849d0c7d225bf03721a10becf487b481d828",
    "note": "Apache POI slides"
   },
   {
-   "add": "https://raw.githubusercontent.com/apache/poi/trunk/test-data/slideshow/table_test.pptx",
+   "add": "https://raw.githubusercontent.com/apache/poi/ce98c190cdaf7269c5eda20e466af237e3158b06/test-data/slideshow/table_test.pptx",
    "sha256": "b9c3eb4b198ef3e53a4ff1a5ef4118a5ce6ba1760592c553abf665b37dcac5f8",
    "note": "Apache POI, a slide table"
   },
   {
-   "add": "https://raw.githubusercontent.com/apache/poi/trunk/test-data/slideshow/shapes.pptx",
+   "add": "https://raw.githubusercontent.com/apache/poi/ce98c190cdaf7269c5eda20e466af237e3158b06/test-data/slideshow/shapes.pptx",
    "sha256": "19fde9b87e33dd1a95fdbba0cf6abc2278bf03874f4665c7f8b88b6afe4a2571",
    "note": "Apache POI, shapes"
   },
   {
-   "add": "https://raw.githubusercontent.com/apache/poi/trunk/test-data/spreadsheet/SampleSS.xlsx",
+   "add": "https://raw.githubusercontent.com/apache/poi/ce98c190cdaf7269c5eda20e466af237e3158b06/test-data/spreadsheet/SampleSS.xlsx",
    "sha256": "44f1b6ef310c370d4902ee3452e6174da25a67bdb09f47850d51b3287cb3db71",
    "note": "Apache POI sheet"
   },
   {
-   "add": "https://raw.githubusercontent.com/apache/poi/trunk/test-data/spreadsheet/Formatting.xlsx",
+   "add": "https://raw.githubusercontent.com/apache/poi/ce98c190cdaf7269c5eda20e466af237e3158b06/test-data/spreadsheet/Formatting.xlsx",
    "sha256": "5a0aa7c36c53b22cd26e3eeb2ee49bf16f7e4101aafa8b1503a0778f4010ddbc",
    "note": "Apache POI, formatted cells"
   },
   {
-   "add": "https://raw.githubusercontent.com/jakevdp/PythonDataScienceHandbook/master/notebooks/02.02-The-Basics-Of-NumPy-Arrays.ipynb",
+   "add": "https://raw.githubusercontent.com/jakevdp/PythonDataScienceHandbook/d66231454ef753818dc9213c9b5942e067266966/notebooks/02.02-The-Basics-Of-NumPy-Arrays.ipynb",
    "sha256": "556f718dba9187ce81bffeb2e2ffe7dc5cdabb7deac944d20f031afe91eeb915",
    "note": "Python Data Science Handbook notebook (MIT code, CC BY-NC-ND text)"
   },
   {
-   "add": "https://raw.githubusercontent.com/jakevdp/PythonDataScienceHandbook/master/notebooks/04.01-Simple-Line-Plots.ipynb",
+   "add": "https://raw.githubusercontent.com/jakevdp/PythonDataScienceHandbook/d66231454ef753818dc9213c9b5942e067266966/notebooks/04.01-Simple-Line-Plots.ipynb",
    "sha256": "2290c31c987c488fcee563c7238c972f1375d1983877a802ec9fbb5666c34f96",
    "note": "notebook with plots"
   },
   {
-   "add": "https://raw.githubusercontent.com/fastai/fastbook/master/01_intro.ipynb",
+   "add": "https://raw.githubusercontent.com/fastai/fastbook/971f0289c3d0bda81868d3c028a832c6ee380b58/01_intro.ipynb",
    "sha256": "5578188ac3d09ad190de04a8cd920f3599adbfaf19ac13ea6c33c44e649b7136",
    "note": "fastbook notebook, a book chapter (GPL-3.0)"
+  },
+  {
+   "add": "https://github.com/progit/progit2-zh/releases/download/2.1.81/progit.epub",
+   "sha256": "8906b37b0c481c801400512b5f47acf26c0641a0a1afe03e808df2681574ddca",
+   "note": "Pro Git in Chinese (CC BY-NC-SA)"
+  },
+  {
+   "add": "https://github.com/progit/progit2-ja/releases/download/2.1.7/progit.epub",
+   "sha256": "4a619f5efd4819b474c78711da7fc86e24aa2e64ccdd8957d7bd5583dbc49081",
+   "note": "Pro Git in Japanese (CC BY-NC-SA)"
+  },
+  {
+   "add": "https://github.com/progit/progit2-ru/releases/download/2.1.127/progit.epub",
+   "sha256": "76e14b368a0604a2bb0fbbb4d78f027ee15cbe689a7de07dae31c3943446e2e3",
+   "note": "Pro Git in Russian (CC BY-NC-SA)"
+  },
+  {
+   "add": "https://github.com/progit/progit2-ko/releases/download/2.1.80/progit.epub",
+   "sha256": "1bbb74916827db0a6e119acd62292c3c9cd45e9b3873019b181d347972c0800f",
+   "note": "Pro Git in Korean (CC BY-NC-SA)"
+  },
+  {
+   "add": "https://github.com/progit/progit2-zh/releases/download/2.1.81/progit.pdf",
+   "sha256": "be2799050fc3a8feb6703f28606b6bd86195d99a7904a9f87d4aef31a10fdb01",
+   "note": "book PDF in Chinese with code and pictures, Pro Git (CC BY-NC-SA)"
+  },
+  {
+   "add": "https://github.com/progit/progit2-ja/releases/download/2.1.7/progit.pdf",
+   "sha256": "0f0eb7424d7af52660d83c6a99d059469df2c1c2f47b40003a79a5b1fbb4d9c9",
+   "note": "book PDF in Japanese, Pro Git (CC BY-NC-SA)"
+  },
+  {
+   "add": "https://github.com/progit/progit2-ru/releases/download/2.1.127/progit.pdf",
+   "sha256": "e0f882d20f44bdf96283223e06528c82e84438aaeca3b8b5a7fd04e460e5685f",
+   "note": "book PDF in Russian, Pro Git (CC BY-NC-SA)"
+  },
+  {
+   "add": "https://github.com/progit/progit2-ko/releases/download/2.1.80/progit.pdf",
+   "sha256": "0e8fb28d061401239261585a70d0aeee5f6b7856810271e5f72b33d11cc14637",
+   "note": "book PDF in Korean, Pro Git (CC BY-NC-SA)"
+  },
+  {
+   "add": "https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.100-1.pdf",
+   "sha256": "7576edb531d9848825814ee88e28b1795d3a84b435b4b797d3670eafdc4a89f1",
+   "note": "designed government report with figures and boxes (public domain)"
+  },
+  {
+   "add": "https://www.ipcc.ch/report/ar6/syr/downloads/report/IPCC_AR6_SYR_SPM.pdf",
+   "sha256": "3e347d04913c8fcc180c10efec372681554f3d735a7f0b2e6c7d991ddbb29c11",
+   "note": "IPCC summary report: two columns, large figures, footnotes"
+  },
+  {
+   "add": "https://ocw.mit.edu/courses/6-0001-introduction-to-computer-science-and-programming-in-python-fall-2016/e921a690079369751bcce3e34da6c6ee_MIT6_0001F16_Lec1.pdf",
+   "sha256": "26d1bd5f1c42489dc0ffe8b3610bc245f1278d7035f368013e5a58c7cd8a890c",
+   "note": "lecture slides saved as a PDF, MIT OCW (CC BY-NC-SA)"
+  },
+  {
+   "add": "https://durian.blender.org/wp-content/content/subtitles/sintel_en.srt",
+   "sha256": "4ed7e1f1bc5ff69fe33606960e4c048ba6766237bf33b132fef76e1a92cb64b2",
+   "note": "film subtitles, Sintel (CC BY)"
+  },
+  {
+   "add": "https://durian.blender.org/wp-content/content/subtitles/sintel_ru.srt",
+   "sha256": "8e6f8d3416971add6698cc1c3938504752e0f812711f1ac366e4a2ab3b305ba4",
+   "note": "film subtitles in Russian, Sintel (CC BY)"
+  },
+  {
+   "add": "https://raw.githubusercontent.com/GITenberg/Frankenstein_84/c98a483bd1f34e7366126b81bcedd1a6faee636e/84.txt",
+   "sha256": "63905aed2ed77e597845305ff6730cb4d01851d5f321ce1904d4691685f70514",
+   "note": "plain text book with hard line breaks, Project Gutenberg (public domain)"
+  },
+  {
+   "add": "https://www.rfc-editor.org/rfc/rfc793.txt",
+   "sha256": "e55b1faa35edbeecceb2400233a16ae81897bdf9c31d5b3031e91139e5ea8142",
+   "note": "plain text RFC with page breaks and ASCII diagrams"
+  },
+  {
+   "add": "https://raw.githubusercontent.com/jgm/pandoc/a8a351935b6c24edc839682c06fa7fc22251d86a/MANUAL.txt",
+   "sha256": "b94104df9cd23ee94508e12e9e6ccbc7046e9996e1b4f1531abd44395fb878c7",
+   "note": "long Markdown manual in a .txt, Pandoc (GPL-2.0-or-later)"
+  },
+  {
+   "add": "https://raw.githubusercontent.com/facebook/react/bd1b10d8245dafb4aa78bd459ea546464fd0faa0/README.md",
+   "sha256": "9b6ac13cb03c06ae5643376cebd8d0e6cbae7ec0dd30a5cdc443a93160c348eb",
+   "note": "GitHub README with badges and HTML (MIT)"
+  },
+  {
+   "add": "https://raw.githubusercontent.com/mwaskom/seaborn-data/71e2436a092d714350de0fc409ca8a8714e7e78f/penguins.csv",
+   "sha256": "e07636bd8af74260099ea2f8678e2eabbf35def579940cc76f67061ee16c06c1",
+   "note": "data set CSV with empty cells (seaborn-data)"
+  },
+  {
+   "add": "https://raw.githubusercontent.com/tensorflow/docs/07f732f1e896483513edb6c9914562f45582093f/site/en/tutorials/quickstart/beginner.ipynb",
+   "sha256": "a107d024300e0de9cec7494d8851db76ed747948c6139fafdc3e060d50cd8c3c",
+   "note": "Colab notebook, TensorFlow quickstart (Apache-2.0)"
   }
  ]
 }
