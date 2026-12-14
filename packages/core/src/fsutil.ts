@@ -118,7 +118,12 @@ export function errorLine(e: unknown): string {
   const path = (e as { path?: string } | null)?.path;
   // A temp file of an atomic write names its folder; anything else names itself.
   if ((code === "EACCES" || code === "EPERM") && path) return `Ore doesn’t have permission to use ${/\.tmp$/.test(path) ? dirname(path) : path}: check its permissions in Finder › Get Info (Sharing & Permissions)`;
-  return (e instanceof Error ? e.message : String(e)).split("\n")[0]!;
+  if (code === "EROFS" && path) return `Ore can’t write to ${/\.tmp$/.test(path) ? dirname(path) : path}: its disk is read-only`;
+  const line = (e instanceof Error ? e.message : String(e)).split("\n")[0]!;
+  // The index in a library he can't write to: SQLite's words name neither the folder nor what to check
+  // (F1390). Even a read keeps the index fresh, so Home's `ore today` met it.
+  if (code === "SQLITE_READONLY" || /attempt to write a readonly database/.test(line)) return "Ore can’t write to your library folder: check its permissions in Finder › Get Info (Sharing & Permissions)";
+  return line;
 }
 
 export const sha256 =(text: string): string => new Bun.CryptoHasher("sha256").update(text).digest("hex");
