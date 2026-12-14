@@ -1447,9 +1447,22 @@ journey("tutor: put away with ⌘J while he types in the note, the words stay in
   await page.keyboard.press("Meta+j");
   await page.getByLabel("Message the tutor").waitFor();
   const note = page.locator(".note-editor [contenteditable=true]").first();
+  // To the note's end, seen there before he types: a key pressed in the same moment as the click was once taken back
+  // by the click's own placing of the caret (CI's WebKit), and the words went in where he had clicked.
+  const toEnd = () => until("the caret is at the note's end", async () => {
+    await page.keyboard.press(END);
+    return note.evaluate((e) => {
+      const sel = getSelection();
+      if (!sel?.focusNode || !e.contains(sel.focusNode)) return false;
+      const rest = document.createRange();
+      rest.selectNodeContents(e);
+      rest.setStart(sel.focusNode, sel.focusOffset);
+      return !rest.toString().trim();
+    });
+  });
   // On its first line: the floating tutor covers the note's lower half, its middle with it.
   await until("the note takes the caret", async () => (await note.click({ position: { x: 24, y: 8 } }), await note.evaluate((e) => e.contains(document.activeElement))));
-  await page.keyboard.press(END);
+  await toEnd();
   await page.keyboard.type("Typed before ");
   await page.keyboard.press("Meta+j");
   await page.locator("aside.tutor").waitFor({ state: "detached" });
@@ -1468,7 +1481,7 @@ journey("tutor: put away with ⌘J while he types in the note, the words stay in
   await until("opened from nothing, Esc gives focus to the mole", () => mole.evaluate((el) => el === document.activeElement));
   // Leave the note as it was.
   await note.click();
-  await page.keyboard.press(END);
+  await toEnd();
   await page.keyboard.press("Backspace", { delay: 0 });
   for (let n = 1; n < "Typed before and after.".length; n++) await page.keyboard.press("Backspace");
   await until("the note is as it was", async () => !(await note.innerText()).includes("Typed before"));
