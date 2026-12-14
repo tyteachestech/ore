@@ -852,6 +852,10 @@ describe("import coverage: files", () => {
     // The same filter serves PDFs and EPUBs: a tool's or file's name is no title.
     for (const junk of ["Document1", "Untitled", "Untitled document", "Microsoft Word - draft.docx", "PowerPoint Presentation", "Presentation 2", "1706", "paper.pdf", "  "]) expect(cleanTitle(junk)).toBeUndefined();
     expect(cleanTitle("Untitled-1")).toBeUndefined();
+    // A file's name left in a PDF's title field (lecture slides from MIT OCW, F-new-slides-pdf-title): one word with
+    // an underscore and a number is no one's title. A real one-word title with either alone stays.
+    for (const junk of ["MIT6_0001F16_Welcome", "lec_03", "hw2_solutions_v3"]) expect(cleanTitle(junk)).toBeUndefined();
+    for (const real of ["__init__", "snake_case", "GPT-4", "Fahrenheit 451", "C_3 symmetry in 2D"]) expect(cleanTitle(real)).toBe(real);
     for (const real of ["Document design", "Microsoft Word 2019 Step by Step", "Untitled Goose Game: a postmortem"]) expect(cleanTitle(real)).toBe(real);
     expect(cleanTitle("1984", { numbers: true })).toBe("1984"); // a book's own title (EPUB)
     expect(cleanTitle(" Retrieval  practice ")).toBe("Retrieval practice");

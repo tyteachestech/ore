@@ -92,6 +92,9 @@ export function cleanTitle(t: string | undefined, { numbers = false } = {}): str
   // 1,004 letters long: corpus run 2026-11-28) names no one's work.
   // ASCII only: a long Chinese or Japanese title has no spaces either, and may hold a number.
   if (/^[\x21-\x7e]{25,}$/.test(s) && /[\d?&=_]/.test(s)) return undefined;
+  // A file's name left in the title field ("MIT6_0001F16_Welcome", lecture slides saved as a PDF): one word
+  // with an underscore and a number.
+  if (/^[\x21-\x7e]+$/.test(s) && /_/.test(s) && /\d/.test(s)) return undefined;
   const junk = /^(?:\d+|[\w.-]+\.(?:docx?|pptx?|pdf|dvi|e?ps|tex|indd|qxd|qxp|p65|md|txt|pages|key|xlsx?|csv|numbers|png|jpe?g|tiff?|svg)|arxiv:\S+.*|book\s*\d+|sheet\s*\d+|microsoft (?:word|powerpoint) - .*|powerpoint presentation|untitled(?:[ -]+(?:document|presentation|deck|\d+))*|(?:new )?(?:document|presentation|slide)\s*\d*)$/i;
   return junk.test(s) ? undefined : s;
 }
