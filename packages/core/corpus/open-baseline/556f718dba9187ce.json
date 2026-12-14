@@ -1,6 +1,6 @@
 {
  "key": "556f718dba9187ce",
- "add": "https://raw.githubusercontent.com/jakevdp/PythonDataScienceHandbook/master/notebooks/02.02-The-Basics-Of-NumPy-Arrays.ipynb",
+ "add": "https://raw.githubusercontent.com/jakevdp/PythonDataScienceHandbook/d66231454ef753818dc9213c9b5942e067266966/notebooks/02.02-The-Basics-Of-NumPy-Arrays.ipynb",
  "note": "Python Data Science Handbook notebook (MIT code, CC BY-NC-ND text)",
  "fp": {
   "type": "article",

@@ -847,6 +847,13 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     inlineCustom(document as unknown as Document);
     sectionHeaders(document as unknown as Document);
     figureLinks(document as unknown as Document);
+    // A post the page keeps in a script template for its own script to draw (Google's blogs) is the article: as
+    // sent, only the comments under it were text, and they were saved in its place (F-new-template-post). The
+    // template becomes the markup it holds; the copy beside it for browsers without scripts would say it twice.
+    for (const t of document.querySelectorAll('[itemprop="articleBody"] script[type="text/template"]')) {
+      for (const twin of t.parentElement?.querySelectorAll("noscript") ?? []) twin.remove();
+      t.outerHTML = t.textContent ?? "";
+    }
     headingBreaks(document as unknown as Document);
     wikiMath(document as unknown as Document);
     pandocMath(document as unknown as Document);

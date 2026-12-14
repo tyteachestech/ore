@@ -63,8 +63,25 @@ export interface AddOptions {
 }
 
 // The first `# ` heading outside fenced code (a `# comment` in a code block is no title).
-const titleFromMarkdown = (text: string, fallback: string) =>
-  proseLines(text).join("\n").match(/^#\s+(.+)$/m)?.[1]?.trim() || fallback;
+const titleFromMarkdown = (text: string, fallback: string) => {
+  const heading = proseLines(text).join("\n").match(/^#\s+(.+)$/m)?.[1]?.trim();
+  return (heading && headingWords(heading)) || heading || fallback;
+};
+
+const ENTITY: Record<string, string> = { middot: "·", amp: "&", nbsp: " ", mdash: "—", ndash: "–", bull: "•", lt: "<", gt: ">", quot: '"', apos: "'" };
+/** A heading as a title: its words, without its markup. A README's first heading is often its name as a link,
+ *  then a row of badges ("# [React](…) &middot; [![license](…)](…)"), and the source was named by all 800 letters
+ *  of it (F-new-readme-title). Badges and other pictures go, a link is its text, and what joined them is trimmed. */
+function headingWords(heading: string): string {
+  const bare = heading
+    .replace(/\[!\[[^\]]*\]\((?:[^()]|\([^()]*\))*\)\]\((?:[^()]|\([^()]*\))*\)/g, " ")
+    .replace(/!\[[^\]]*\]\((?:[^()]|\([^()]*\))*\)/g, " ")
+    .replace(/<img\b[^>]*>/gi, " ");
+  return shownWords(bare)
+    .replace(/&(?:#(\d+)|#x([0-9a-f]+)|([a-z]+));/gi, (m, d?: string, h?: string, n?: string) => (d ? String.fromCodePoint(+d) : h ? String.fromCodePoint(parseInt(h, 16)) : ENTITY[n!.toLowerCase()] ?? m))
+    .replace(/\s+/g, " ")
+    .replace(/^[\s·•|–—-]+|[\s·•|–—:-]+$/g, "");
+}
 
 /** A Markdown file's own YAML frontmatter (Obsidian, Jekyll, Hugo notes) isn't text to read: it comes
  *  off the body, and its title, author and date fill the source's. One that won't parse stays as text. */

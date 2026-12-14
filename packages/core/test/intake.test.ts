@@ -156,6 +156,18 @@ describe("import coverage: web pages", () => {
     expect([...d.markdown.matchAll(/!\[([^\]]*)\]/g)].map((m) => m[1])).toEqual(["Pie chart", "Donut chart", "Sunburst chart", "Rose chart"]);
   });
 
+  // Google's blogs (Testing, Developers, Security) send the post inside <script type="text/template"> for the page's
+  // script to draw, so only the comments under it were text: they were saved as the article (F-new-template-post).
+  test("a post the page keeps in a script template is the article, not the comments under it (F-new-template-post)", async () => {
+    const d = await htmlToDoc(web("post-in-template.html"), "https://claynotes.example/2026/05/why-a-pot-cracks.html");
+    expect(d.title).toBe("Why a pot cracks in the kiln");
+    expect(d.markdown).toContain("A pot cracks in the kiln when water trapped in the clay turns to steam");
+    expect(d.markdown).toContain("hold the kiln just under boiling until the last water has gone.");
+    expect(d.markdown.match(/^#+ .*$/gm)).toEqual(["### Dry it slowly", "### Heat it slowly"]);
+    expect(d.markdown.match(/A pot cracks in the kiln/g)).toHaveLength(1);
+    expect(d.markdown).not.toContain("my own clay cracked twice");
+  });
+
   // F955: a Substack post's embedded tweets came in as one link wrapped round their avatars, names, dates and
   // "2 Reposts · 10 Likes", which read as the site's Notes feed.
   test("F955: a Substack post's embedded tweet is a quote of who said what, linked by its date; no avatars or like counts", async () => {
@@ -1197,6 +1209,14 @@ describe("import coverage: awkward files", () => {
     await expect(addSource(lib, "ftp://example.com/file.txt")).rejects.toThrow(/web links \(http or https\)/);
   });
 
+  test("a README titled with a link and badges is named by its words, not their markup (F-new-readme-title)", async () => {
+    const item = await addSource(await tempLibrary(), file("readme-badges.md"));
+    expect(item.meta.title).toBe("Kiln");
+    // The heading stays in the text as its author wrote it.
+    expect(item.body).toContain("# [Kiln](https://kiln.example/)");
+    expect(item.body).toContain("This README was written for Ore's tests.");
+  });
+
   test("a Markdown note's own frontmatter (Obsidian) fills title, author and date and is not read as text", async () => {
     const lib = await tempLibrary();
     const item = await addSource(lib, file("obsidian-note.md"));
@@ -2022,6 +2042,14 @@ describe("import coverage: EPUB", () => {
     expect(item.meta.title).toBe("Prefixed Package");
     expect(item.body).toContain("The package names every element with a prefix.");
     expect(item.body).toContain("The second chapter follows the first.");
+  });
+
+  test("EPUB: chapters named in Japanese whose zip does not say its names are UTF-8 are found (F-new-zip-names)", async () => {
+    const item = await addSource(await tempLibrary(), file("unflagged-names.epub"));
+    expect(item.meta.title).toBe("川の本");
+    expect(item.body).toContain("川は春になるとあふれる。町は丘の上へ移った。");
+    expect(item.body).toContain("泉は四月にあらわれる。");
+    expect(item.body.split("\n").filter((l) => /^#{1,6} /.test(l))).toEqual(["# 第一章 川", "# 第二章 丘"]);
   });
 
   test("EPUB: a reference to an <aside epub:type=\"note\"> becomes a footnote", async () => {

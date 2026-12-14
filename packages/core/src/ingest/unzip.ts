@@ -9,7 +9,7 @@ export const MAX_UNZIPPED = 1024 ** 3;
  *  lies about its size can't unpack past it either. */
 export function unzip(data: Uint8Array, filter?: UnzipFileFilter, max = MAX_UNZIPPED): Unzipped {
   let total = 0;
-  return unzipSync(data, {
+  const files = unzipSync(data, {
     filter: (f) => {
       if (filter && !filter(f)) return false;
       total += f.originalSize;
@@ -17,4 +17,20 @@ export function unzip(data: Uint8Array, filter?: UnzipFileFilter, max = MAX_UNZI
       return true;
     },
   });
+  // A zip that does not say its names are UTF-8 has them read letter per byte. Many writers store UTF-8 anyway
+  // (Asciidoctor's EPUBs, macOS's Archive Utility), so a chapter named in Japanese was never found under the
+  // name the book calls it by, and the book was refused as damaged (F-new-zip-names). Bytes that read as UTF-8 are.
+  for (const name of Object.keys(files)) {
+    if (!/[\x80-\xff]/.test(name) || /[^\x00-\xff]/.test(name)) continue;
+    try {
+      const utf8 = new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(name, (c) => c.charCodeAt(0)));
+      if (!(utf8 in files)) {
+        files[utf8] = files[name]!;
+        delete files[name];
+      }
+    } catch {
+      // not UTF-8: the name stays as read
+    }
+  }
+  return files;
 }
