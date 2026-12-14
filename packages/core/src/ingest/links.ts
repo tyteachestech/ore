@@ -47,7 +47,7 @@ export function absolutize(md: string, base: string): string {
     }
   };
   return md
-    .replace(/(!\[[^\]]*\]\()([^)\s]+)/g, (_, pre, href) => pre + resolve(href, base))
+    .replace(/(!\[(?:\\.|[^\]])*\]\()([^)\s]+)/g, (_, pre, href) => pre + resolve(href, base))
     .replace(/((?:^|[^!])\[[^\]]*\]\()([^)\s]+)/g, (_, pre, href) => pre + resolve(href, page))
     .replace(/(<img\b[^>]*\bsrc=["'])([^"']+)/gi, (_, pre, href) => pre + resolve(href, base));
 }

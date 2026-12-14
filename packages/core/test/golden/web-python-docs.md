@@ -4,7 +4,7 @@ type: article
 title: 9. Classes
 url: https://docs.python.org/3/tutorial/classes.html
 captured_at: <time>
-text_sha256: b1a3536b69b386bca6ae35e860193f77bf9e8f328ec379f4a937027d80bfc2ca
+text_sha256: f4c594393d33c7075ebf656504a7182ff2fe2f3a49c199234fae69a175af3e24
 status: inbox
 skills: []
 topics: []
@@ -90,7 +90,7 @@ After global assignment: nonlocal spam
 In global scope: global spam
 ```
 
-Note how the *local* assignment (which is default) didn’t change *scope\_test* 's binding of *spam*. The [`nonlocal`](https://docs.python.org/3/reference/simple_stmts.html#nonlocal) assignment changed *scope\_test* 's binding of *spam*, and the [`global`](https://docs.python.org/3/reference/simple_stmts.html#global) assignment changed the module-level binding.
+Note how the *local* assignment (which is default) didn’t change *scope\_test*'s binding of *spam*. The [`nonlocal`](https://docs.python.org/3/reference/simple_stmts.html#nonlocal) assignment changed *scope\_test*'s binding of *spam*, and the [`global`](https://docs.python.org/3/reference/simple_stmts.html#global) assignment changed the module-level binding.
 
 You can also see that there was no previous binding for *spam* before the [`global`](https://docs.python.org/3/reference/simple_stmts.html#global) assignment.
 

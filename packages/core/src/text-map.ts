@@ -25,7 +25,7 @@ const TITLE = String.raw`(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\((?:[^()\\]|\\.
 const TAIL = String.raw`\(\s*${DEST}(?:\s+${TITLE})?\s*\)`;
 const LABEL = String.raw`(?:[^\[\]\\\n]|\\.)*`;
 const label = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
-const IMAGE = new RegExp(String.raw`!\[[^\]\n]*\]${TAIL}`, "g");
+const IMAGE = new RegExp(String.raw`!\[(?:\\.|[^\]\n])*\]${TAIL}`, "g");
 const LINK_TAIL = new RegExp(String.raw`\]${TAIL}`, "g");
 const DEFINITION = new RegExp(String.raw`^ {0,3}\[(${LABEL})\]:[ \t]*(?:<[^<>\n]*>|\S+)(?:[ \t]+${TITLE})?[ \t]*$`, "gm");
 const FULL_REF = new RegExp(String.raw`\[(${LABEL})\]\[(${LABEL})\]`, "g");
