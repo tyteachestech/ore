@@ -1,4 +1,4 @@
-import { armGood, failNext, isFact, showAnswer, typeFact, journey, openSource, ore, oreCalls, reveal, startReview, TESTING, until } from "../harness";
+import { armGood, failNext, hold, loaded, unhold, isFact, showAnswer, typeFact, journey, openSource, ore, oreCalls, reveal, startReview, TESTING, until } from "../harness";
 
 journey("Add, Settings and What to review: Tab and ⇧Tab stay inside the panel, as a Mac sheet's do", async (page) => {
   const inside = (sel: string) => page.evaluate((sel) => !!document.activeElement?.closest(sel), sel);
@@ -274,7 +274,7 @@ journey("Review: Done after the last due exercise leaves focus on a control Home
     await done.focus();
     await page.keyboard.press("Enter");
     await page.locator(".review").waitFor({ state: "detached" });
-    await page.waitForTimeout(1200); // Home reads today again: nothing is due, so Start review goes
+    await loaded(page); // Home reads today again: nothing is due, so Start review goes
     const on = () => page.evaluate(() => { const a = document.activeElement as HTMLElement | null; return a && a !== document.body ? (a.textContent ?? "").trim() : null; });
     const first = await on();
     if (!first) throw new Error("focus fell to <body> after the session cleared what was due");
@@ -298,10 +298,12 @@ journey("review: a session under a minute ends on a lit ring and <1 min, as Home
     await page.locator(".review-foot").getByRole("button", { name: "Done" }).waitFor();
     const n = page.locator(".end-lap-n");
     await n.waitFor({ timeout: 15_000 });
-    await page.waitForTimeout(1500); // the count has nothing to count up: the ring settles
+    // The count has nothing to count up: the ring settles on it.
+    let said: string | null = null;
+    await until("the end screen's minutes read Under a minute today", async () => (said = await n.getAttribute("aria-label")) === "Under a minute today").catch(() => {
+      throw new Error(`the end screen's minutes read ${JSON.stringify(said)}`);
+    });
     if (process.env.ORE_E2E_SHOT) await page.locator(".review-end").screenshot({ path: process.env.ORE_E2E_SHOT });
-    const said = await n.getAttribute("aria-label");
-    if (said !== "Under a minute today") throw new Error(`the end screen's minutes read ${JSON.stringify(said)}`);
     const lit = await page.locator(".review-end .dot-ring circle.on").count();
     if (!lit) throw new Error("the end ring has no dot lit after a review that counted");
   } finally {
@@ -902,22 +904,17 @@ journey("review: rate a card, the session moves on, and Undo brings the card bac
 });
 
 journey("review: the next card is loaded while he answers, so a rating moves straight on", async (page) => {
-  // Each card takes 1.2 s to load here: only one loaded ahead shows within half a second of the rating.
-  await page.addInitScript("window.__ORE_SLOW = { card: 1200 }");
-  await page.reload();
-  await page.getByRole("button", { name: "Start review" }).click();
-  const pick = page.getByRole("dialog", { name: "What to review" });
+  await startReview(page, null);
   const q = page.locator(".review-q");
-  await pick.or(q).first().waitFor();
-  if (await pick.isVisible()) await page.keyboard.press("Enter");
-  await q.waitFor({ timeout: 8000 });
   const first = await q.innerText();
-  await page.waitForTimeout(1500);
+  // The one after is loaded by now. From here no exercise can load at all, so only one loaded ahead can show:
+  // counted in real seconds (a 1.2 s load against a 0.9 s line), a busy runner could fail it either way.
+  await loaded(page);
+  await hold(page, "card show", 9);
   await reveal(page);
   await page.getByRole("button", { name: "Good", exact: true }).click();
-  const t0 = Date.now();
-  await page.waitForFunction((first) => { const el = document.querySelector(".review-q"); return !!el && el.textContent !== first; }, first, { timeout: 8000 });
-  if (Date.now() - t0 > 900) throw new Error(`the next card took ${Date.now() - t0} ms after the rating: it wasn't loaded ahead`);
+  await until("the next card shows with every load held: it was loaded ahead", () => page.evaluate((first) => { const el = document.querySelector<HTMLElement>(".review-q"); return !!el && el.innerText !== first; }, first));
+  await unhold(page, "card show");
   await page.getByRole("button", { name: "Undo last rating" }).click();
   await until("Undo puts the first card back", async () => (await q.innerText()) === first);
   await page.keyboard.press("Escape");

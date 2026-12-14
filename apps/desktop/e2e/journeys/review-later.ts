@@ -2,7 +2,7 @@
 import { join } from "node:path";
 import { readdirSync, readFileSync } from "node:fs";
 import { type Page } from "playwright";
-import { showAnswer, journey, LIB, ore, oreCalls, reveal, startReview, until, openQuiz, emit } from "../harness";
+import { showAnswer, hold, loaded, unhold, journey, LIB, ore, oreCalls, reveal, startReview, until, openQuiz, emit } from "../harness";
 
 /** The library's review log as it is on disk, every device's file: what Later must leave as it was. */
 const reviewLog = () => {
@@ -145,37 +145,39 @@ journey("review: putting off every exercise left, one after another, ends the se
 });
 
 journey("review: Later moves straight on to the exercise loaded ahead, and the one loaded after it is the right one (D192)", async (page) => {
-  // Each exercise takes 1.2 s to load here: only one loaded ahead shows within a moment.
-  await page.addInitScript("window.__ORE_SLOW = { card: 1200 }");
-  await page.reload();
   const calls = oreCalls(page);
   const q = page.locator(".review-q");
   const good = page.getByRole("button", { name: "Good", exact: true });
-  const moved = async (from: string, what: string, ahead = true) => {
-    const t0 = Date.now();
-    await page.waitForFunction((from) => { const el = document.querySelector(".review-q"); return !!el && el.textContent !== from; }, from, { timeout: 8000 });
-    if (ahead && Date.now() - t0 > 900) throw new Error(`${what} took ${Date.now() - t0} ms: it wasn't loaded ahead`);
+  // With every load held, only an exercise loaded ahead can show (real seconds against a line failed either way
+  // on a busy runner).
+  const ahead = async (from: string, what: string, move: () => Promise<void>) => {
+    await loaded(page);
+    await hold(page, "card show", 9);
+    await move();
+    await until(`${what} shows with every load held: it was loaded ahead`, () => page.evaluate((from) => { const el = document.querySelector<HTMLElement>(".review-q"); return !!el && el.innerText !== from; }, from));
+    await unhold(page, "card show");
+    return q.innerText();
+  };
+  const moved = async (from: string) => {
+    await until("the next exercise", async () => (await q.innerText()) !== from, 8000);
     return q.innerText();
   };
   try {
     await startReview(page, /Learning/);
     const first = await q.innerText();
-    await page.waitForTimeout(1500);
-    await page.keyboard.press("Meta+l");
-    const second = await moved(first, "the next exercise after Later");
-    await page.waitForTimeout(1500);
-    await reveal(page);
-    await good.click();
-    const third = await moved(second, "the exercise after that");
+    const second = await ahead(first, "the next exercise after Later", () => page.keyboard.press("Meta+l"));
+    const third = await ahead(second, "the exercise after that", async () => {
+      await reveal(page);
+      await good.click();
+    });
     if (third === first) throw new Error("the exercise put off came next, not last");
-    await page.waitForTimeout(1500);
     await reveal(page);
     await good.click();
     // F619: it comes back once every other exercise has had its turn, however many there
     // are. A shard that began before midnight has one more here after it: the exercise drafted on the day the
     // library was seeded is held back that day only (D65).
     let last = third;
-    for (let n = 0; n < 4 && (last = await moved(last, "the exercise after that one", false)) !== first; n++) {
+    for (let n = 0; n < 4 && (last = await moved(last)) !== first; n++) {
       await reveal(page);
       await good.click();
     }
@@ -243,7 +245,9 @@ journey("review: Later, then Retire on the next exercise: ⌘Z twice puts that o
   await page.locator(".review").waitFor({ state: "detached" });
 });
 
-journey("review: ⌘Z from the end screen after a Later doesn't count the time spent there (D192)", async (page) => {
+// That the end screen's time never goes into the exercise's clock is a fixed-clock test of the session (F916:
+// read off real seconds here, a busy runner's own 2.5 s on the exercise failed it).
+journey("review: ⌘Z from the end screen after a Later opens the exercise again, its toast clear of the ratings so Good lands (D192)", async (page) => {
   const calls = oreCalls(page);
   const q = page.locator(".review-q");
   const good = page.getByRole("button", { name: "Good", exact: true });
@@ -260,7 +264,6 @@ journey("review: ⌘Z from the end screen after a Later doesn't count the time s
     await reveal(page);
     await page.keyboard.press("Meta+l");
     await doneButton.waitFor();
-    await page.waitForTimeout(3000); // on the end screen
     await page.keyboard.press("Meta+z");
     await until("back on it", async () => !(await doneButton.isVisible()) && (await good.isVisible()));
     // The toast that says what ⌘Z took back stands above the ratings bar, not over it: a press on Good right away lands.
@@ -273,9 +276,6 @@ journey("review: ⌘Z from the end screen after a Later doesn't count the time s
     if (gap < 4 || gap > 40) throw new Error(`the toast is ${gap}px above the ratings bar, not just over it`);
     await good.click();
     await doneButton.waitFor();
-    const last = calls.calls.filter((a) => a[0] === "review" && !a.some((x) => x.startsWith("--undo"))).at(-1)!;
-    const ms = Number(last.find((x) => x.startsWith("--elapsed-ms="))!.split("=")[1]);
-    if (ms >= 2500) throw new Error(`the rating counted ${ms} ms: the time on the end screen went in`);
     await page.keyboard.press("Enter");
     await page.locator(".review").waitFor({ state: "detached" });
   } finally {

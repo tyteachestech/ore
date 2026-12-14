@@ -232,7 +232,7 @@ journey("pinned sources: Move up and a drag put them in his order; ⌘Z takes a 
   await menu(TESTING, "Pin to top");
   await until("pinned in the order pinned", async () => (await pinned()).join("|") === [AGENTS, TESTING].join("|"));
   await menu(TESTING, "Move up");
-  await page.waitForTimeout(2000);
+  await loaded(page); // every slowed read has answered: one read before the move would have landed by now
   await page.evaluate(() => ((window as unknown as { __ORE_SLOW?: object }).__ORE_SLOW = undefined));
   await until("Move up puts it first", async () => (await pinned()).join("|") === [TESTING, AGENTS].join("|"));
   await page.waitForTimeout(300);
