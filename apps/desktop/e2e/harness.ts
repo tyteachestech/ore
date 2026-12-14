@@ -528,7 +528,7 @@ export async function settled(page: Page, ms = 20_000) {
 
 /** Waits until a note's last edit is in its file, before a reload reads it back. The editor reports an edit 200 ms
  *  after typing stops and the note saves 800 ms after that; a reload sooner left the write to the page's own
- *  last-moment save, a request sent as the page goes, which the browser may drop (F1389). */
+ *  last-moment save, a request sent as the page goes, which the browser may drop (F-new-note-reload-race). */
 export async function noteSaved(page: Page) {
   await page.waitForTimeout(1100);
   await settled(page);
