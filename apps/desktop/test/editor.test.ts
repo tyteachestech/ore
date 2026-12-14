@@ -349,7 +349,7 @@ describe("a ticked to-do glows once (the reward glow)", () => {
 
 describe("inline code is typed as written (the Mac's autocorrect stays out)", () => {
   // Found in the real Mac window: `say "hi" -- now` typed between backticks was saved as `say “hi” — now`
-  // (F-new-inline-code-as-typed), and finished code was corrected again as he typed on along its line. WebKit
+  // (F1371), and finished code was corrected again as he typed on along its line. WebKit
   // reads spellcheck and autocorrect from the line, so the caret's line says no while a backtick is open on it or
   // it holds inline code. Only the real window has autocorrect: there, this typed `Run \`say "hi" -- now\` and
   // "after" -- done` and saved it letter for letter, with the lines around it still corrected.
