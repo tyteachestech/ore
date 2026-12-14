@@ -608,7 +608,7 @@ journey("Settings: words typed in When you review while an earlier save is still
     await field.click();
     await field.fill("walking the dog");
     await until("the first save is written", async () => ((await ore("today")) as { plan: string }).plan === "breakfast", 6000);
-    await page.waitForTimeout(2000); // its answer reaches the page 1.5 s after the write
+    await loaded(page); // its answer reaches the page 1.5 s after the write
     if ((await field.inputValue()) !== "walking the dog") throw new Error(`the field went back to “${await field.inputValue()}”: the words he typed since are lost`);
     await page.evaluate(() => ((window as unknown as W).__ORE_SLOW = {}));
     await field.press("Enter");
