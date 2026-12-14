@@ -1,3 +1,4 @@
+import { hasMark, markText } from "../marks.ts";
 import { z } from "zod";
 import { findAnnotation } from "../annotations.ts";
 import type { Library } from "../library.ts";
@@ -28,7 +29,7 @@ export async function research(lib: Library, ref: string) {
     web: true,
     schema: ResearchOutput,
     input: {
-      question: { text: annotation.exact, note: annotation.note ?? null, paragraph: paragraphAt(item.body, annotation.start), from: { title: item.meta.title, url: item.meta.url ?? null } },
+      question: { text: annotation.exact, note: hasMark(annotation, "question") ? markText(annotation, "question") || null : annotation.note ?? null, paragraph: paragraphAt(item.body, annotation.start), from: { title: item.meta.title, url: item.meta.url ?? null } },
     },
   });
   return { sources: data.sources, ai };

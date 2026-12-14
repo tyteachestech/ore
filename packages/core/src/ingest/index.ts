@@ -1,3 +1,4 @@
+import { hasMark } from "../marks.ts";
 import { constants, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { inlineMath } from "./inline-math.ts";
 import type { Region } from "./paddle.ts";
@@ -1349,14 +1350,14 @@ async function rewrite(lib: Library, was: Item, draft: NewItem, regions: Region[
     const next = readItemDir(item.dir);
     const report = reanchorAnnotations(next);
     const orphans = readAnnotations(next).filter((a) => report.orphaned.includes(a.id));
-    const gone = orphans.filter((a) => a.intent !== "question");
+    const gone = orphans.filter((a) => !hasMark(a, "question"));
     for (const a of gone) reviseAnnotation(next, a, { status: "deleted" });
     const finalMeta = { ...meta, text_sha256: sha256(next.body) };
     writeAtomic(item.docPath, stringifyFrontmatter(finalMeta, next.body));
     if (step) writeAtomic(join(stashes(lib, item.meta.id), step, "after.json"), JSON.stringify({
       meta: finalMeta, highlights: latestRevs(annotationRevs(item.dir)),
     }));
-    return { item: readItemDir(item.dir), changed: true, moved: report.moved.length, removed: gone, unplaced: orphans.filter((a) => a.intent === "question"), step };
+    return { item: readItemDir(item.dir), changed: true, moved: report.moved.length, removed: gone, unplaced: orphans.filter((a) => hasMark(a, "question")), step };
   });
 }
 

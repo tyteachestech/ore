@@ -190,12 +190,12 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
             }
             const item = r.item ?? (r.kind === "item" ? r.ref : undefined);
             if (!item) continue;
-            const intent = r.kind === "annotation" ? (r.title.split(":")[0] as Intent) : undefined;
+            const intent = r.kind === "annotation" ? r.title.split(":")[0]?.split(",").map((key) => LABEL[key as Intent] ?? "Highlight").join(" · ") : undefined;
             out.push({
               key: `text ${r.kind} ${r.ref}`,
               item,
               title: items.find((i) => i.id === item)?.title ?? r.title,
-              what: intent ? (LABEL[intent] ?? "Highlight") : r.kind === "notes" ? "Source note" : r.kind === "card" ? "Exercise" : undefined,
+              what: intent ? intent : r.kind === "notes" ? "Source note" : r.kind === "card" ? "Exercise" : undefined,
               at: landing(r, query),
               snippet: r.snippet,
             });

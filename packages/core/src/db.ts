@@ -1,3 +1,4 @@
+import { marksOf, visibleWords } from "./marks.ts";
 import { tryWithLock } from "./lock.ts";
 import { skillFolders, skillIdOf } from "./skill-path.ts";
 import { Database } from "bun:sqlite";
@@ -419,7 +420,7 @@ function indexFile(db: Database, lib: Library, f: Pick<FileStat, "path" | "kind"
   } else if (f.kind === "ann") {
     const item = readItemDir(dir);
     for (const a of readAnnotations(item)) {
-      addFts(db, ["annotation", a.id, item.meta.id, `${a.intent}: ${item.meta.title}`, [a.exact, a.note].filter(Boolean).join("\n")]);
+      addFts(db, ["annotation", a.id, item.meta.id, `${marksOf(a).join(",") || "keep"}: ${item.meta.title}`, [a.exact, visibleWords(a)].filter(Boolean).join("\n")]);
     }
   } else if (f.kind === "notes") {
     const item = readItemDir(dir);

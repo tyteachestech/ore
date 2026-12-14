@@ -1,3 +1,4 @@
+import { hasMark } from "../marks.ts";
 import { createHash } from "node:crypto";
 import { appendFileSync, mkdirSync, readFileSync, rmSync } from "node:fs";
 import { hostname } from "node:os";
@@ -182,8 +183,8 @@ const SESSION_GONE = /^(claude: |(claude|codex) failed \(exit \d+\): ).*(no conv
  *  each with his note: the parts he chose to keep, in the order they come. */
 export function readingOf(lib: Library, item: string, at?: string, near?: number, readTo?: number, wholeWords?: number) {
   const it = findItem(lib, item);
-  const marked = readAnnotations(it).filter((a) => (a.intent === "keep" || a.intent === "card") && !a.point).slice(0, 40)
-    .map((a) => ({ text: cut(plainText(a.exact), 300), ...(a.intent === "card" ? { key: true } : {}), ...(a.note?.trim() ? { note: cut(a.note.trim(), 200) } : {}) }));
+  const marked = readAnnotations(it).filter((a) => (hasMark(a, "keep") || hasMark(a, "card")) && !a.point).slice(0, 40)
+    .map((a) => ({ text: cut(plainText(a.exact), 300), ...(hasMark(a, "card") ? { key: true } : {}), ...(a.note?.trim() ? { note: cut(a.note.trim(), 200) } : {}) }));
   const whole = wordCount(it.body) <= wholeUpTo(it, wholeWords);
   // Headings only: a `# comment` inside a code block is not one.
   const outline = whole ? undefined : [...it.body.replace(/^(```|~~~)[\s\S]*?^\1.*$/gm, "").matchAll(/^#{1,6}[ \t]+(.+)$/gm)].map((m) => m[1]!.replace(/\\/g, "").trim()).slice(0, 80);

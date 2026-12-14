@@ -55,3 +55,13 @@ export function withMarkText<T extends Annotation>(a: T, kind: MarkField, text: 
 export function markView(a: Annotation, kind: "question" | "apply"): Annotation {
   return { ...a, note: markText(a, kind) || undefined, status: markStatus(a, kind) };
 }
+
+/** Search and Ask share these words, in this order, so a citation's offsets agree.
+ * A hidden field stays in the log but leaves both the index and the tutor's input. */
+export function visibleWords(a: Annotation): string {
+  return [
+    markText(a, "keep"),
+    hasMark(a, "question") && markText(a, "question"),
+    hasMark(a, "apply") && markText(a, "apply"),
+  ].filter(Boolean).join("\n\n");
+}
