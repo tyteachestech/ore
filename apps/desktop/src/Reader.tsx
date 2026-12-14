@@ -54,6 +54,7 @@ import { Position, ReadingPill } from "./Outline";
 import { openOriginal, playerLink, originalLabel, pathOf, pubDate, revealInFinder } from "./original";
 import { change } from "./change";
 import { sourceActions } from "./list-actions";
+import { awayOf, onHisScroll, pull, third } from "./follow";
 import { highlights } from "./highlights";
 import { headingFor } from "./heading-link";
 import { INTENTS, ore, opt, PHONE, visible, whileOut, type Annotation, type CardFull, type ChapterFeedback, type Doc, type Intent, type Item, type Priority, type Skill } from "./ore";
@@ -1182,7 +1183,6 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     unfold(r.startContainer);
     // A passage far off, in text not laid out (slabs.ts): there at once, not through it.
     if (!layOut(r.startContainer)) behavior = "auto";
-    const b = band();
     // A passage in the card's transcript: the box scrolls to it, and the page to the box.
     const fb = followBox();
     let at = r.getBoundingClientRect().top;
@@ -1191,7 +1191,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       fb.scrollTo({ top: fb.scrollTop + at - box.top - fb.clientHeight / 3, behavior });
       at = box.top;
     }
-    el.scrollTo({ top: el.scrollTop + at - (b.top + (b.bottom - b.top) / 3), behavior });
+    el.scrollTo({ top: el.scrollTop + at - third(band()), behavior });
     if (words) requestAnimationFrame(updateAway);
   };
   const wordRect = (i: number, exact = false) => {
@@ -1208,12 +1208,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const speaker = useRef<Speaker | null>(null);
   const sentence = useRef<Range | null>(null);
   const currentRect = () => (words ? wordRect(Math.max(0, currentWord.current)) : (sentence.current ? rectOf(sentence.current) : null));
-  const updateAway = () => {
-    const r = currentRect();
-    if (!r || following.current) return setAway(null);
-    const b = followBand();
-    setAway(r.bottom < b.top ? "up" : r.top > b.bottom ? "down" : null);
-  };
+  const updateAway = () => setAway(awayOf(currentRect(), following.current, followBand));
   /** Paints the spoken text and, while following, keeps the current line a third of the way down. */
   const sync = (force = false) => {
     const index = idx.current;
@@ -1236,10 +1231,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (!el) return;
     if (!following.current) return updateAway();
     if (!changed && !force) return;
-    const r = wordRect(Math.max(0, i), true)!;
-    const b = followBand();
-    const target = b.top + (b.bottom - b.top) / 3;
-    if (force || Math.abs(r.top - target) > r.height / 2) el.scrollTo({ top: el.scrollTop + r.top - target, behavior: first ? "auto" : "smooth" });
+    const by = pull(wordRect(Math.max(0, i), true)!, followBand(), "word", force);
+    if (by !== null) el.scrollTo({ top: el.scrollTop + by, behavior: first ? "auto" : "smooth" });
     setAway(null);
   };
   /** While following, keeps the spoken sentence in view, a third of the way down when it moves. */
@@ -1248,9 +1241,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (!el || !sentence.current) return;
     if (!following.current) return updateAway();
     layOut(sentence.current.startContainer);
-    const r = sentence.current.getBoundingClientRect();
-    const b = band();
-    if (force || r.top < b.top || r.bottom > b.bottom - 40) el.scrollTo({ top: el.scrollTop + r.top - (b.top + (b.bottom - b.top) / 3), behavior: "smooth" });
+    const by = pull(sentence.current.getBoundingClientRect(), band(), "sentence", force);
+    if (by !== null) el.scrollTo({ top: el.scrollTop + by, behavior: "smooth" });
     setAway(null);
   };
   const follow = () => {
@@ -1282,31 +1274,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     // With a video card only scrolling its transcript stops following: the page below is his to read.
     const el = cardMode && !listen ? boxRef.current : scrollRef.current;
     if (!el || (!words && !listen)) return;
-    const off = () => {
-      following.current = false;
-    };
-    const onWheel = (e: WheelEvent) => e.deltaY && off();
-    const onKey = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement;
-      if (t.tagName !== "INPUT" && t.tagName !== "TEXTAREA" && ["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"].includes(e.key)) off();
-    };
-    const onDown = (e: globalThis.MouseEvent) => e.target === el && e.offsetX >= el.clientWidth && off();
-    el.addEventListener("wheel", onWheel, { passive: true });
-    // A finger's scroll on the iPhone is his too; a tap's jitter or a selection handle's drag scrolls nothing.
-    let from = 0;
-    const onTouchStart = () => void (from = el.scrollTop);
-    const onTouchMove = () => Math.abs(el.scrollTop - from) > 2 && off();
-    el.addEventListener("touchstart", onTouchStart, { passive: true });
-    el.addEventListener("touchmove", onTouchMove, { passive: true });
-    el.addEventListener("keydown", onKey);
-    el.addEventListener("mousedown", onDown);
-    return () => {
-      el.removeEventListener("wheel", onWheel);
-      el.removeEventListener("touchstart", onTouchStart);
-      el.removeEventListener("touchmove", onTouchMove);
-      el.removeEventListener("keydown", onKey);
-      el.removeEventListener("mousedown", onDown);
-    };
+    return onHisScroll(el, () => void (following.current = false));
   }, [words, !!listen, cardMode, vc.open, vc.transcript]);
 
   // The finish step and the eye hide the video too (D34.4); stop the sound with it.
