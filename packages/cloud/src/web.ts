@@ -41,6 +41,7 @@ const MAX_BODY = 64 * 1024;
 const TOO_BIG = () => Response.json({ error: "too big" }, { status: 413, headers: { "cache-control": "no-store" } });
 
 const FAILED = "Sign-in didn’t finish. Go back to Ore and try again.";
+const CLOSED = "Ore Cloud isn’t open to new accounts yet.";
 const CHALLENGE = /^[0-9a-f]{64}$/;
 
 /** The port the app listens on: one of the ordinary ones, never a privileged one. */
@@ -51,6 +52,8 @@ const portOf = (v: string | null) => {
 
 export async function web(req: Request, url: URL, auth: Auth, allowed: (who: string) => boolean, who: string): Promise<Response> {
   const path = url.pathname;
+  // Not counted toward the address's sign-ins: the start and the trade of each sign-in already are, and what this
+  // reads is capped.
   if (path === "/api/auth/callback/apple") {
     if (req.method !== "POST") return auth.accounts.callback(req);
     const form = await capped(req, MAX_BODY);
@@ -63,7 +66,9 @@ export async function web(req: Request, url: URL, auth: Auth, allowed: (who: str
   const challenge = url.searchParams.get("challenge") ?? "";
   const port = portOf(url.searchParams.get("port"));
   // A failed sign-in tells the app too, so it stops waiting.
-  if (path === "/auth/failed") return port ? new Response(null, { status: 302, headers: { location: `http://127.0.0.1:${port}/failed`, "cache-control": "no-store" } }) : page(FAILED);
+  // Sign-ups closed (handler.ts) is said as itself, so a person with no account doesn't keep trying.
+  const closed = url.searchParams.get("error") === "signup_disabled";
+  if (path === "/auth/failed") return port ? new Response(null, { status: 302, headers: { location: `http://127.0.0.1:${port}/failed${closed ? "?why=closed" : ""}`, "cache-control": "no-store" } }) : page(closed ? CLOSED : FAILED);
   if (path === "/auth/apple/web") {
     if (!CHALLENGE.test(challenge) || !port) return page(FAILED, 400);
     if (!allowed(who)) return page("Too many sign-ins. Wait a few minutes and try again.", 429);

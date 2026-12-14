@@ -19,7 +19,7 @@ export function folderFiles(lib: Library): Files {
     const full = join(lib.root, p);
     // Judged as the disk will read it (`a/../.git` is `.git`), not as it was spelled.
     const rel = relative(lib.root, full).split(sep).join("/");
-    if (!rel || rel.startsWith("..") || !synced(rel)) throw new Error(`Ore Sync won't write outside the library: ${p}`);
+    if (!rel || rel === ".." || rel.startsWith("../") || !synced(rel)) throw new Error(`Ore Sync won't write outside the library: ${p}`);
     return full;
   };
   const walk = (dir: string, out: string[]) => {

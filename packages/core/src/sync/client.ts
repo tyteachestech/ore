@@ -156,7 +156,7 @@ export const emptyState = (): State => ({ seq: 0, files: {} });
 
 /** What stays on each device and never syncs (D78.6): the index, the device's own settings and logs, git. */
 /** Whatever its letters' case: on a Mac's disk `.GIT` is `.git`. */
-export const synced = (path: string) => !/^(\.index|\.ore|\.git)(\/|$)/i.test(path) && !/(^|\/)\.DS_Store$/.test(path);
+export const synced = (path: string) => !/^(\.index|\.ore|\.git)(\/|$)/i.test(path) && !/(^|\/)\.DS_Store$/i.test(path);
 
 /** A path a sealed file may be written to: a plain one inside the library, among what syncs. The path is inside the
  *  seal, so only a holder of the library key can name one; a key that got out must still not reach `.git/hooks`, or
@@ -243,10 +243,11 @@ async function take(d: Device, entry: Entry, result: Result): Promise<boolean> {
         throw new Error(WRONG_KEY);
       })
     : null;
-  // A file no device of Ore's would have sent: known as not here, so it is neither written, asked for again, nor
-  // sent back as a delete.
+  // A file no device of Ore's would have sent: neither written, asked for again, nor sent back as a delete. A file
+  // this device has under that id stays as it last synced, its next edit made from this version; else it is known
+  // as not here.
   if (theirs && !plain(theirs.path)) {
-    d.state.files[entry.id] = { path: "", version: entry.version, blob: entry.blob, hash: null };
+    d.state.files[entry.id] = was ? { path: was.path, version: entry.version, blob: was.blob, hash: was.hash } : { path: "", version: entry.version, blob: entry.blob, hash: null };
     return true;
   }
   const path = theirs?.path ?? was?.path;

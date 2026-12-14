@@ -166,7 +166,8 @@ test("a sign-in body far bigger than a sign-in is refused, not read: the code tr
 test("with sign-ups closed, Apple's page in the browser makes no account for a new Apple ID: the app is told it failed", async () => {
   const s = await setUp("001.stranger", true);
   const back = await signInOnMac(s);
-  expect(new URL(back.headers.get("location")!, "http://localhost").pathname).toBe("/failed");
+  // Said as itself to the app waiting on 127.0.0.1, so he isn't told to try again.
+  expect(back.headers.get("location")).toBe("http://127.0.0.1:51234/failed?why=closed");
   expect(s.db.all("SELECT 1 FROM user").length).toBe(0);
   expect(s.db.all("SELECT 1 FROM session").length).toBe(0);
 });

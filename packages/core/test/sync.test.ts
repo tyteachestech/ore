@@ -338,8 +338,9 @@ describe("devices in step", () => {
     const keys = await keysFrom(newLibraryKey());
     const lib = await tempLibrary();
     const outside = join(dirname(lib.root), `outside-${basename(lib.root)}.txt`);
-    const bad = ["x/../.git/hooks/post-merge", ".GIT/hooks/post-merge", ".Ore/logs/x", `../${basename(outside)}`, `items/../../${basename(outside)}`, "items//a.md", "./b.md"];
-    for (const path of [...bad, "items/good/notes.md"]) {
+    const bad = ["x/../.git/hooks/post-merge", ".GIT/hooks/post-merge", ".Ore/logs/x", `../${basename(outside)}`, `items/../../${basename(outside)}`, "items//a.md", "./b.md", "items/.ds_store"];
+    // A name that only starts with dots is a file like any other.
+    for (const path of [...bad, "items/good/notes.md", "..draft.md"]) {
       const id = await fileId(keys, path);
       const sealed = await seal(keys, id, path, enc.encode("#!/bin/sh"));
       await s.remote.put(id, 0, sealed, sealed.byteLength);
@@ -349,12 +350,21 @@ describe("devices in step", () => {
     await sync(mac);
     expect(existsSync(outside)).toBe(false);
     for (const p of [".git/hooks/post-merge", ".GIT", ".Ore", "b.md", "items/a.md"]) expect(existsSync(join(lib.root, p))).toBe(false);
-    expect((await mac.files.list()).sort()).toEqual([...before, "items/good/notes.md"].sort());
+    expect((await mac.files.list()).sort()).toEqual([...before, "items/good/notes.md", "..draft.md"].sort());
     // Left as they are on the server, not sent back as deletes, and not asked for again.
     expect([...s.head.values()].filter((e) => e.blob === null)).toEqual([]);
     const seq = mac.state.seq;
     await sync(mac);
     expect(mac.state.seq).toBe(seq);
+    // A file this Mac has, handed a version whose seal names another path: it stays, and its next edit still goes.
+    const id = await fileId(keys, "items/good/notes.md");
+    const forged = await seal(keys, id, "x/../.git/config", enc.encode("forged"));
+    await s.remote.put(id, 1, forged, forged.byteLength);
+    await sync(mac);
+    expect(dec.decode((await mac.files.read("items/good/notes.md"))!)).toBe("#!/bin/sh");
+    await mac.files.write("items/good/notes.md", enc.encode("mine"), enc.encode("#!/bin/sh"));
+    await sync(mac);
+    expect(dec.decode((await open(keys, id, s.blobs.get(s.head.get(id)!.blob!)!)).bytes)).toBe("mine");
     // The folder itself refuses the same paths, whoever asks.
     for (const p of bad.slice(0, 5)) await expect(mac.files.write(p, enc.encode("x"), null)).rejects.toThrow("outside the library");
   });
