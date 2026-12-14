@@ -259,10 +259,13 @@ journey("note equations: /equation opens a TeX field that draws as he types; ↵
   await page.keyboard.type("\\pi r^2");
   await until("it draws as he types", async () => (await pm.locator(".note-math .katex annotation").last().textContent()) === "\\pi r^2");
   await page.keyboard.press("Enter");
+  // The save that holds his last words, not a fixed pause: the note saves 800 ms after the last key, and on a slow
+  // runner a 600 ms wait reloaded the page before it (F-new-equation-reload-race).
+  const saved = page.waitForResponse((r) => r.url().endsWith("/ore") && /"notes".*"--stdin"/.test(r.request().postData() ?? "") && (r.request().postData() ?? "").includes(" here"), { timeout: 10_000 });
   await page.keyboard.type(" here");
   // The line's text, not its last DOM node: under load the typed words can land as more than one text node.
   await until("the field closes and he types after it", async () => !(await page.getByLabel("Equation (TeX)").count()) && / here$/.test((await pm.locator("p", { has: page.locator(".note-math") }).last().textContent()) ?? ""));
-  await page.waitForTimeout(600); // the note saves after a pause
+  await saved;
   await page.reload();
   await openSource(page, AGENTS);
   await until("still drawn after a reload", async () => (await pm.locator(".note-math .katex annotation").last().textContent().catch(() => "")) === "\\pi r^2");
