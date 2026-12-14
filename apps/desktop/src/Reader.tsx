@@ -3585,10 +3585,15 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   useEffect(() => {
     if (!PHONE) return;
     let timer = 0;
+    // The bar waits for his finger to lift: come up under a long press still held, the lift lands on the bar and
+    // iOS runs the selection from there back to the start of the text (F-new-phone-long-press-low).
+    let down = false;
+    let waiting = false;
     const settle = () => {
       clearTimeout(timer);
       setTouchSel(false);
       timer = window.setTimeout(() => {
+        if ((waiting = down)) return;
         const sel = window.getSelection();
         const el = docEl.current;
         if (!sel || sel.isCollapsed || !sel.rangeCount || !el) return;
@@ -3600,12 +3605,23 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     };
     // The page moving the selection clear of the bar (below) is no scroll of his: the bar stays.
     const scrolled = () => performance.now() > clearing.current && settle();
+    const pressed = () => void (down = true);
+    const lifted = (e: globalThis.TouchEvent) => {
+      down = e.touches.length > 0;
+      if (!down && waiting) settle();
+    };
     document.addEventListener("selectionchange", settle);
     document.addEventListener("scroll", scrolled, true);
+    document.addEventListener("touchstart", pressed, { passive: true });
+    document.addEventListener("touchend", lifted);
+    document.addEventListener("touchcancel", lifted);
     return () => {
       clearTimeout(timer);
       document.removeEventListener("selectionchange", settle);
       document.removeEventListener("scroll", scrolled, true);
+      document.removeEventListener("touchstart", pressed);
+      document.removeEventListener("touchend", lifted);
+      document.removeEventListener("touchcancel", lifted);
     };
   }, []);
   // The bar is drawn where a word low on the screen is: a long press there left the word and its handles under
@@ -3616,20 +3632,6 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const clearing = useRef(0);
   /** The selection the page last looked at: one end still where it was is a handle he moved, and the page stays. */
   const cleared = useRef<Range | null>(null);
-  const fingerDown = useRef(false);
-  useEffect(() => {
-    if (!PHONE) return;
-    const down = () => void (fingerDown.current = true);
-    const up = (e: globalThis.TouchEvent) => void (fingerDown.current = e.touches.length > 0);
-    document.addEventListener("touchstart", down, { passive: true });
-    document.addEventListener("touchend", up);
-    document.addEventListener("touchcancel", up);
-    return () => {
-      document.removeEventListener("touchstart", down);
-      document.removeEventListener("touchend", up);
-      document.removeEventListener("touchcancel", up);
-    };
-  }, []);
   const barShown = touchSel && !popup && !closedBook;
   useLayoutEffect(() => {
     const bar = touchBar.current;
@@ -3662,15 +3664,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       scroller.addEventListener("scrollend", () => void (clearing.current = performance.now() + 50), { once: true });
       scroller.scrollBy({ top: by, behavior: still() ? "instant" : "smooth" });
     };
-    // His finger still down from the long press: the page waits for it to lift.
-    if (!fingerDown.current) return clear();
-    const lifted = () => requestAnimationFrame(() => !fingerDown.current && clear());
-    document.addEventListener("touchend", lifted, { once: true });
-    document.addEventListener("touchcancel", lifted, { once: true });
-    return () => {
-      document.removeEventListener("touchend", lifted);
-      document.removeEventListener("touchcancel", lifted);
-    };
+    clear();
   }, [touchSel, barShown]);
   // iPhone: a selection handle held at the bottom of the text a moment turns the page and the selection runs on
   // into the next screen, as in Books; its start held at the top turns back (edge-turn.ts). The handles fire no

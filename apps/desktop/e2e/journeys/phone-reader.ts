@@ -526,6 +526,28 @@ journey("phone: a selection handle held at the bottom of the screen turns the pa
   });
 }, "phone");
 
+journey("phone: the highlight bar waits for a long press to lift (F-new-phone-long-press-low)", async (page) => {
+  // A long press held a second on a word low on the screen: the bar came up under the finger still down, the lift
+  // landed on the bar, and iOS ran the selection from the word back to the start of the text.
+  await phoneSource(page, TESTING);
+  await until("the source has slid in", () => page.evaluate(() => !!document.elementFromPoint(120, innerHeight / 2)?.closest(".phone-reader .doc")));
+  const touch = (type: string, down: number) => page.evaluate(([type, down]) => {
+    const e = new Event(type as string, { bubbles: true });
+    Object.defineProperty(e, "touches", { value: { length: down } });
+    document.querySelector(".phone-reader .doc")!.dispatchEvent(e);
+  }, [type, down] as const);
+  await touch("touchstart", 1);
+  await page.evaluate(() => {
+    const t = document.createTreeWalker(document.querySelector(".phone-reader .doc p")!, NodeFilter.SHOW_TEXT).nextNode() as Text;
+    getSelection()!.setBaseAndExtent(t, 0, t, t.data.indexOf(" "));
+  });
+  await page.waitForTimeout(800);
+  const bar = page.locator(".touch-highlight");
+  if (await bar.count()) throw new Error("the highlight bar came up under a finger still held down");
+  await touch("touchend", 0);
+  await bar.waitFor();
+}, "phone");
+
 journey("phone: a word selected where the highlight bar shows is moved clear of it, its end handle too (F-new-phone-long-press-low)", async (page) => {
   // A long press on a word low on the screen: the bar with the four kinds came up over the word and its handles,
   // so the selection couldn't be seen or changed, and a second press there made a highlight.
