@@ -106,3 +106,15 @@ At the next work session, let them start normally before asking about Ore. After
 | The opportunity never came up | Pick a task with a real occasion to use the idea before drawing conclusions. |
 
 These are hypotheses for design review. There is no commitment here to a new screen, a new reminder or a change to the review schedule.
+
+### First desktop walkthrough · December 14, 2026
+
+I used the desktop UI in Chromium with the real CLI, a new empty test library, simulated desktop services and AI off. This checks the path through the app. It cannot tell us how a first-time learner would interpret it.
+
+1. I pasted a short article, chose Storytelling & Writing and left the article unfinished. I marked “Give the viewer a reason to want the next step” as Try it and typed a plan for Thursday’s video.
+2. The confirmation said “Highlight note saved”. I opened Home and reloaded. With nothing due, it said “All caught up. Read something new.” The source and skill were both visible.
+3. I found the exact plan on the skill page under Trying now, in Forge and in the source’s Collected tab under To try. A second source added without a skill still saved its plan. A route through a particular skill assumes the source has one.
+
+**Three ideas to compare, all open.** A explains the selected mark and links to the plan after saving. B lets a learner request a review exercise alongside Try it, which would change D118 and D127 and needs a decision about duplicate practice after reflection. C uses the space currently occupied by the Home message to reopen one active plan when nothing is due.
+
+I would test C against the current app first. Give the learner another chance to work on the demo after a break, without mentioning Forge. Observe whether they use the idea, whether they need to find the passage and how they do it. If the plan comes to mind unaided and the learner can already find it, leave Home alone. If several plans compete, test whether the one shown is relevant before choosing how to rank them.
