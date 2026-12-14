@@ -166,6 +166,8 @@ export function sweep(phone: boolean) {
       pot ??= Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true });
       if (!pot) return [0, 0, 0, 0];
       pot.clearRect(0, 0, 1, 1);
+      // A colour the canvas can't read keeps the one before it: start from none, so it reads as nothing.
+      pot.fillStyle = "rgba(0, 0, 0, 0)";
       pot.fillStyle = css;
       pot.fillRect(0, 0, 1, 1);
       const d = pot.getImageData(0, 0, 1, 1).data;
@@ -239,7 +241,8 @@ export function sweep(phone: boolean) {
   };
   // The rules that say what a focus looks like: any with :focus in its selector that sets something drawn.
   let focusRules: { parts: string[] }[] | undefined;
-  const DRAWN = ["outline-style", "outline-color", "outline-width", "box-shadow", "background-color", "background-image", "border-color", "border-top-color", "border-bottom-color", "border-left-color", "border-right-color", "color", "text-decoration-line", "opacity", "fill", "stroke"];
+  // An outline counts by its style alone: `outline: none` also sets a colour and a width.
+  const DRAWN = ["outline-style", "box-shadow", "background-color", "background-image", "border-color", "border-top-color", "border-bottom-color", "border-left-color", "border-right-color", "color", "text-decoration-line", "opacity", "fill", "stroke"];
   const focusLooks = () => {
     if (focusRules) return focusRules;
     focusRules = [];
