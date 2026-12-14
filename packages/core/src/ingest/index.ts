@@ -900,7 +900,7 @@ async function pastedMarkdown(html: string): Promise<{ title: string; body: stri
   const page = document.toString();
   const all = wordCount(document.body?.textContent ?? "");
   // An image on its own line is its own block, never glued to the math or list beside it.
-  const own = (md: string) => md.replace(/^[ \t]*(!\[(?:\\.|[^\]\n])*\]\([^)\n]+\))[ \t]*$/gm, "\n$1\n").replace(/\n{3,}/g, "\n\n");
+  const own = (md: string) => md.replace(/^[ \t]*(!\[(?:\\.|[^\]\\\n])*\]\([^)\n]+\))[ \t]*$/gm, "\n$1\n").replace(/\n{3,}/g, "\n\n");
   const { htmlToDoc } = await import("./web.ts");
   const d = await htmlToDoc(page, "file:///pasted", 0).catch(() => null);
   if (d && wordCount(d.markdown) >= all / 2) return { title: d.title === "file:///pasted" ? "" : d.title, body: own(d.markdown), assets: d.assets };
@@ -917,7 +917,10 @@ async function pastedMarkdown(html: string): Promise<{ title: string; body: stri
 function shownWords(line: string): string {
   const held: string[] = [];
   const hold = (s: string) => `\uE000${held.push(s) - 1}\uE001`;
+  // A name is a line's first words: a line with no end (a JSON export on one line) is read only 2,000 characters
+  // in, since reading all of it for marks took 20 s on 480 KB (F1409).
   let s = line
+    .slice(0, 2000)
     .replace(/\p{Cf}/gu, "")
     .replace(/\\([\\`*_{}[\]()#+\-.!>|~])/g, (_, c: string) => hold(c))
     .replace(/(`+)(?!`)(.+?)(?<!`)\1(?!`)/g, (_, _t, code: string) => hold(code.trim()))
@@ -1256,7 +1259,7 @@ function day(d: string | undefined): string | undefined {
  *  for it, the same alt text in the same turn (F568). An Ore before 11-06 (#9) saved none and linked the file
  *  on disk instead: that link is read now and the picture saved beside the source (F1352). */
 async function savedPictures(draft: { body: string; assets?: Asset[] }, item: Item) {
-  const IMG = /!\[((?:\\.|[^\]\n])*)\]\(([^)\s]+)\)/g;
+  const IMG = /!\[((?:\\.|[^\]\\\n])*)\]\(([^)\s]+)\)/g;
   const saved = [...item.body.matchAll(IMG)].filter((m) => (m[2]!.startsWith("assets/") && existsSync(join(item.dir, m[2]!))) || (m[2]!.startsWith("file:///") && localImageSaves(m[2]!))).map((m) => ({ alt: m[1]!, path: m[2]! }));
   const body = draft.body.replace(IMG, (all, alt: string, src: string) => {
     // A `file://` link, or a path as the file wrote it ("images/neuron.png" in a notebook): neither is beside the kept copy.
