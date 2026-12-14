@@ -224,7 +224,7 @@ export function reviseAnnotation(item: Item, current: Annotation, patch: Annotat
     const selected = marks ?? (intent ? (intent === "keep" ? [] : [intent]) : marksOf(current));
     let a = withMarks(current, selected);
     if ("note" in patch) {
-      const target = field ?? (intent === "question" || intent === "apply" ? intent : "keep");
+      const target = field ?? (!marks && (intent === "question" || intent === "apply") ? intent : "keep");
       a = withMarkText(a, target, patch.note ?? "");
       delete rest.note;
     }

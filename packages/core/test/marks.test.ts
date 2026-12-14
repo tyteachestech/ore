@@ -63,3 +63,12 @@ test("one passage can have an answered question and an open plan, preserving ans
   await expect(planTry(lib, a.id, { plan: "Late" })).rejects.toThrow(/not a try/);
   await expect(answerQuestion(lib, a.id, { done: true })).rejects.toThrow(/not a question/);
 });
+
+test("saving a full edited highlight whose first mark is a question still writes its independent note", async () => {
+  const lib = await tempLibrary();
+  const item = await createItem(lib, { type: "markdown", title: "Practice", body: "Try retrieval." });
+  const q = addHighlight(item, { exact: item.body.trim(), intent: "question", note: "Why?" });
+  const edited = withMarkText(q, "keep", "My note");
+  reviseAnnotation(item, q, edited);
+  expect(findAnnotation(lib, q.id).annotation).toMatchObject({ note: "My note", questionText: "Why?" });
+});
