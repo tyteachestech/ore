@@ -33,7 +33,7 @@ export function syncTeller(device: string, say: SyncSay) {
     problem = r instanceof Error ? r.message : r.refused || (r.pending ? "Some changes are waiting. Ore will retry automatically." : "");
     if (typeof window !== "undefined") window.dispatchEvent(new window.Event(SYNC_UPDATED));
     if (r instanceof Error) {
-      // Offline is ordinary and loses nothing: no toast, and Settings › Ore Cloud says it (D419).
+      // Offline is ordinary and loses nothing: no toast, and Settings › Ore Cloud says it (D422).
       if (OFFLINE.test(r.message)) return;
       if (!told.has("failed")) (told.add("failed"), say(`Ore Sync couldn’t sync: ${r.message}`, "error"));
       return;

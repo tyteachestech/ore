@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { errorLine } from "../src/fsutil";
 
 // A library he can't write to (a restored backup, a folder shared read-only, a locked disk): Home's `ore today`
-// answered "attempt to write a readonly database", SQLite's words for the index (F1371).
+// answered "attempt to write a readonly database", SQLite's words for the index (F1390).
 test("a library that can't be written says so with the next step, not SQLite's or the system's code", () => {
   const path = join(mkdtempSync(join(tmpdir(), "ore-ro-")), "index.sqlite");
   new Database(path).run("create table t (a)");

@@ -211,7 +211,7 @@ const SIGN_IN = { claude: "Run `claude` and /login, or pick Codex in Settings â†
 const OTHER = { claude: "Codex", codex: "Claude" };
 /** The next step for a vendor error he can act on: signing in, no connection, out of usage, the vendor's servers
  *  down or busy, a model it won't run. Without one, "claude: API Error: Connection error." on a train left him to
- *  guess whether Ore, the AI or the network had failed (F1369). */
+ *  guess whether Ore, the AI or the network had failed (F1388). */
 const signInHint = (vendor: Vendor, msg: string) => {
   const step =
     /authenticat|\blog ?in\b|oauth|unauthori[sz]ed|\b401\b|api key/i.test(msg) ? SIGN_IN[vendor]
