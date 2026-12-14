@@ -6,7 +6,7 @@
   "type": "pdf",
   "title": "Pro Git",
   "author": "Scott Chacon, Ben Straub",
-  "words": 183194,
+  "words": 181482,
   "headings": [
    "## Pro Git",
    "### Scott Chacon, Ben Straub",
@@ -422,7 +422,7 @@
   "code": 900,
   "tables": 0,
   "math": 13,
-  "images": 80,
+  "images": 187,
   "first": "page 1 this page is a scan and its words couldn t",
   "last": "and cherry picking 159 page 501 x xcode 22 z zsh 462"
  },
@@ -430,15 +430,11 @@
   {
    "rule": "heading-is-a-paragraph",
    "detail": "31: “ 本书写作时使用的 Git 版本为 2.8.0。 我们使用的大部分命令仍然可以在很古老的 Git 版本上…”"
-  },
-  {
-   "rule": "line-repeated",
-   "detail": "1, most “[missing figure: Ore keeps a PDF's first 80 figures; this one is in th” ×107"
   }
  ],
  "coverage": {
   "lost": 0.001,
-  "added": 0.011,
+  "added": 0.003,
   "found": 0.963,
   "inOrder": 1
  }

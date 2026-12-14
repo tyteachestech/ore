@@ -6,7 +6,7 @@
 # - files/form-scan.pdf: a filled form whose page holds no text of its own, as a scanned form's doesn't.
 # - files/unordered-outline.pdf: bookmarks that list chapter 2 before chapter 1, with a section in each.
 # - files/nested-outline.pdf: four pages whose bookmarks have sections inside each chapter.
-# - files/many-figures.pdf: 82 pages, each with a figure of its own, past the 80 a PDF keeps.
+# - files/many-figures.pdf: 82 pages, each with a figure of its own, more than the 80 a PDF once kept.
 # - files/eps-title.pdf: metadata titled by a figure's file name ("raa_asRun.eps"), the real title on the page.
 # - files/jpx.pdf: a page whose figure is a JPEG 2000 image.
 import io, os, zlib
