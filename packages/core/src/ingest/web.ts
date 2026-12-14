@@ -405,7 +405,7 @@ export function episodeHeading(html: string, url: string, title: string): string
 }
 
 /** A post the page keeps in a script template for its own script to draw (Google's blogs) is the article: as
- *  sent, only the comments under it were text, and they were saved in its place (F-new-template-post). Where an
+ *  sent, only the comments under it were text, and they were saved in its place (F1362). Where an
  *  article's body is nothing but such a template, the template becomes the markup it holds, and the copy beside
  *  it for browsers without scripts goes, or the post would be said twice. A template beside real text (a share
  *  box's) is left alone. */

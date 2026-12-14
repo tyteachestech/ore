@@ -157,8 +157,8 @@ describe("import coverage: web pages", () => {
   });
 
   // Google's blogs (Testing, Developers, Security) send the post inside <script type="text/template"> for the page's
-  // script to draw, so only the comments under it were text: they were saved as the article (F-new-template-post).
-  test("a post the page keeps in a script template is the article, not the comments under it (F-new-template-post)", async () => {
+  // script to draw, so only the comments under it were text: they were saved as the article (F1362).
+  test("a post the page keeps in a script template is the article, not the comments under it (F1362)", async () => {
     const d = await htmlToDoc(web("post-in-template.html"), "https://claynotes.example/2026/05/why-a-pot-cracks.html");
     expect(d.title).toBe("Why a pot cracks in the kiln");
     expect(d.markdown).toContain("A pot cracks in the kiln when water trapped in the clay turns to steam");
@@ -1217,7 +1217,7 @@ describe("import coverage: awkward files", () => {
     await expect(addSource(lib, "ftp://example.com/file.txt")).rejects.toThrow(/web links \(http or https\)/);
   });
 
-  test("a README titled with a link and badges is named by its words, not their markup (F-new-readme-title)", async () => {
+  test("a README titled with a link and badges is named by its words, not their markup (F1361)", async () => {
     const item = await addSource(await tempLibrary(), file("readme-badges.md"));
     expect(item.meta.title).toBe("Kiln");
     // The heading stays in the text as its author wrote it.
@@ -2065,7 +2065,7 @@ describe("import coverage: EPUB", () => {
     expect(item.body).toContain("The second chapter follows the first.");
   });
 
-  test("EPUB: chapters named in Japanese whose zip does not say its names are UTF-8 are found (F-new-zip-names)", async () => {
+  test("EPUB: chapters named in Japanese whose zip does not say its names are UTF-8 are found (F1360)", async () => {
     const item = await addSource(await tempLibrary(), file("unflagged-names.epub"));
     expect(item.meta.title).toBe("川の本");
     expect(item.body).toContain("川は春になるとあふれる。町は丘の上へ移った。");
