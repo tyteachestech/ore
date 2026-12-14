@@ -1,12 +1,17 @@
 // What every file of journeys in e2e/journeys/ shares: the mock the app runs on, how a page is opened, the rules
 // every journey is held to, the helpers more than one file uses, and the run itself. How to run: e2e/journeys.ts.
 import { controlsScript, KNOWN } from "./controls";
+import { middayZone } from "./midday";
 import { chromium, devices, webkit, type Browser, type Locator, type Page } from "playwright";
 import { appendFileSync, chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { $ } from "bun";
 import { phoneShell, serveShell } from "../scripts/mock/phone-shell";
+
+// It is about midday wherever a run starts, so no run lives through a midnight (midday.ts). This process, the
+// bridge and CLI it starts and both browsers read the zone from here. `TZ` set by hand wins.
+if (!process.env.TZ && !process.env.E2E_URL) process.env.TZ = middayZone(new Date().getUTCHours());
 
 export const MOCK = join(import.meta.dir, "../scripts/mock");
 
