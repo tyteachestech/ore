@@ -2613,14 +2613,19 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const annotate = hl.annotate;
 
   /** A digit that just set the type from an empty note (D133), and how to take that change back. */
-  const typeKey = useRef<{ key: string; at: number; undo?: () => void } | null>(null);
+  const typeKey = useRef<{ id: string; field: string; key: string; at: number; undo?: () => void } | null>(null);
   /** "1." in an empty note starts a numbered list, not a type change then a stray "." (D133 sets the type on
    *  1–4 while the note is empty): the "." or ")" right after the digit takes the change back and writes both. */
-  function numbered(e: KeyboardEvent, note: HTMLTextAreaElement) {
+  function numbered(e: KeyboardEvent) {
     const key = typeKey.current;
     typeKey.current = null;
-    if (!key || note.value || (e.key !== "." && e.key !== ")") || performance.now() - key.at > 1500) return false;
-    key.undo?.();
+    if (!key || !sameId(key.id, popup?.id) || (e.key !== "." && e.key !== ")") || performance.now() - key.at > 1500) return false;
+    // A shortcut can move the caret into a new field or hide the one he was in.
+    // Put that field back before inserting the list marker, even if it was unmounted.
+    if (key.undo) flushSync(key.undo);
+    const note = popupRef.current?.querySelector<HTMLTextAreaElement>(`[data-field="${key.field}"]`);
+    if (!note) return false;
+    note.focus();
     if (!document.execCommand("insertText", false, key.key + e.key)) {
       note.setRangeText(key.key + e.key, 0, 0, "end");
       note.dispatchEvent(new Event("input", { bubbles: true }));
@@ -2944,7 +2949,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       if (!note.value && INTENTS.some((i) => is(e, i))) return;
       e.stopImmediatePropagation();
       note.focus();
-      if (numbered(e, note)) e.preventDefault();
+      if (numbered(e)) e.preventDefault();
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
@@ -3147,7 +3152,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           const typed = INTENTS.find((i) => is(e, i));
           if (typed && !t.value) {
             e.preventDefault();
-            typeKey.current = { key: e.key, at: performance.now(), undo: undefined };
+            typeKey.current = { id: popup.id, field: t.dataset.field ?? "keep", key: e.key, at: performance.now() };
             toggleMark(popup.id, typed);
           } else if (plain && !e.shiftKey && e.key === "Enter" && !e.isComposing) {
             e.preventDefault();
@@ -3166,7 +3171,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         const intent = INTENTS.find((i) => is(e, i));
         if (intent) {
           e.preventDefault();
-          if (!noteRef.current?.value) typeKey.current = { key: e.key, at: performance.now(), undo: undefined };
+          if (!noteRef.current?.value) typeKey.current = { id: popup.id, field: "keep", key: e.key, at: performance.now() };
           toggleMark(popup.id, intent);
         } else if (is(e, "note")) {
           e.preventDefault();
@@ -4564,7 +4569,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
                         if (!id.startsWith("pending-")) unsavedNotes.set(draftKey(id, field), { note, was: popup.was[field] });
                       }}
                       onKeyDown={(e) => {
-                        if (numbered(e.nativeEvent, e.currentTarget)) e.preventDefault();
+                        if (numbered(e.nativeEvent)) e.preventDefault();
                         else if (e.key === " " && !e.metaKey && !e.altKey && !e.ctrlKey && !e.nativeEvent.isComposing && bulletOnSpace(e.currentTarget)) e.preventDefault();
                         else if (e.key === "Enter" && e.shiftKey && !e.metaKey && !e.altKey && !e.ctrlKey && !e.nativeEvent.isComposing && breakList(e.currentTarget)) e.preventDefault();
                       }}

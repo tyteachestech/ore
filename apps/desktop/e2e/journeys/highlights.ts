@@ -108,6 +108,15 @@ journey("highlight note: \"2.\" in an empty note starts a numbered list, and lea
   await select(page, "Space the tests out");
   const popup = page.getByRole("dialog", { name: "Highlight" });
   await popup.waitFor();
+  // Both shortcuts now open their own fields. A numbered list still belongs where it started.
+  for (const lead of ["3.", "4)"]) {
+    const note = popup.getByLabel("Note");
+    await note.focus();
+    await page.keyboard.type(lead + " item");
+    if ((await note.inputValue()) !== lead + " item") throw new Error(`typing ${lead} moved the list out of Note`);
+    if (await popup.locator('.intents [aria-pressed="true"]').count()) throw new Error(`${lead} changed the marks`);
+    await note.fill("");
+  }
   await page.keyboard.type("2. second");
   const typed = await popup.getByLabel("Note").inputValue();
   if (typed !== "2. second") throw new Error(`the note says ${JSON.stringify(typed)}`);
