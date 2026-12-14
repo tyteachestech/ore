@@ -6,7 +6,7 @@ import type { Server, ServerWebSocket } from "bun";
 import { listenLive } from "../src/sync/live.ts";
 
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-// News that must come is waited for until it has, not for a fixed 50 ms: a busy runner took longer once (F-new-sync-live-fixed-wait).
+// News that must come is waited for until it has, not for a fixed 50 ms: a busy runner took longer once (F1406).
 const until = async (ok: () => boolean) => {
   for (let i = 0; i < 400 && !ok(); i++) await wait(10);
 };

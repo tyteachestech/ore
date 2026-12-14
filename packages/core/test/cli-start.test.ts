@@ -4,7 +4,7 @@ import { dirname, join, resolve } from "node:path";
 
 // The app runs `ore` for every read and write, so what the CLI loads before it reads its arguments is paid on every
 // press. A static import from a module every command loads to an importer (the web reader, the HTML parser, the
-// Markdown converter) put the whole of it back at each start: 16 of a call's 62 ms (F-new-cli-start-loads-importer).
+// Markdown converter) put the whole of it back at each start: 16 of a call's 62 ms (F1403).
 // This walks the static imports from the CLI's entry and names every package they reach. An importer's package
 // belongs behind `await import()` at the place that imports, as ingest/index.ts does it.
 const AT_START = ["approx-string-match", "decode-named-character-reference", "fflate", "node-diff3", "ts-fsrs", "zod"];

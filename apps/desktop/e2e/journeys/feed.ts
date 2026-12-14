@@ -201,7 +201,7 @@ journey("feed: a post that opens slowly never takes him away from where he went 
 // —— run ——
 
 /** Original local articles: a fresh feed per journey, never a live publisher or a shared preview. The post's address holds the
- *  stamp too: a port handed out twice gave a later journey a post an earlier one had read, so its row never showed (F-new-feed-port-twice). */
+ *  stamp too: a port handed out twice gave a later journey a post an earlier one had read, so its row never showed (F1407). */
 function noteFeed() {
   const stamp = Date.now();
   const title = `Note persistence ${stamp}`;
