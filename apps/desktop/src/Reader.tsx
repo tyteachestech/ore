@@ -196,13 +196,17 @@ function leadsToItself(a: Element): boolean {
   if (a.querySelectorAll("img").length !== 1 || a.textContent?.trim()) return false;
   const path = (u: string) => u.replace(/[?#].*$/, "");
   const href = a.getAttribute("href") ?? "";
-  return /\.(?:png|jpe?g|gif|webp|avif|svg|bmp|tiff?)$/i.test(path(href)) || path(href) === path(a.querySelector("img")!.getAttribute("src") ?? "");
+  if (path(href) === path(a.querySelector("img")!.getAttribute("src") ?? "")) return true;
+  // A wiki's page about a file ("/wiki/File:Map.png") ends like a picture but is a page: the link wins.
+  return /\.(?:png|jpe?g|gif|webp|avif|svg|bmp|tiff?)$/i.test(path(href)) && !/:[^/]*$/.test(path(href).replace(/^[a-z][\w+.-]*:\/\/[^/]*/i, ""));
 }
 
 /** The figure a click opens (D143): a loaded picture in the text, not one that is a link to somewhere else (the link
  *  wins), and not already about as big as the window. */
 function zoomable(t: EventTarget | null, doc: HTMLElement | null): Zoomed | null {
-  const img = (t as Element | null)?.closest?.("img");
+  // Enter on the link of a picture that leads to itself clicks the link, not the picture.
+  const at = t as Element | null;
+  const img = at?.closest?.("img") ?? (at?.matches?.("a[href]") && leadsToItself(at) ? at.querySelector("img") : null);
   const link = img?.closest("a[href]");
   if (!(img instanceof HTMLImageElement) || !doc?.contains(img) || (link && !leadsToItself(link)) || !img.naturalWidth) return null;
   const from = img.getBoundingClientRect();

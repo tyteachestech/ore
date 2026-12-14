@@ -363,6 +363,18 @@ journey("figure zoom: a picture that links to its own larger file opens large on
     await fig.click();
     await until("the link is followed", async () => (await left()) > 0);
     if (await zoom.count()) throw new Error("a picture that links to a page opened large; the link wins there");
+    // A wiki's page about the file ends like a picture, and is a page all the same.
+    await wrap("https://en.wikipedia.org/wiki/File:Forgetting_curve.png");
+    await fig.click();
+    await until("the wiki's file page is followed", async () => (await left()) > 1);
+    if (await zoom.count()) throw new Error("a picture that links to a wiki's file page opened large; the link wins there");
+    // Enter on the link (the keys and VoiceOver click the link, not the picture) opens it large as a click does.
+    await wrap("https://example.org/uploads/original/curve-full.png");
+    await fig.evaluate((img) => (img.parentElement as HTMLElement).click());
+    await page.locator(".figure-zoom.open img").waitFor();
+    if ((await left()) > 2) throw new Error("Enter on the picture's link followed it to the browser");
+    await page.keyboard.press("Escape");
+    await until("it is put back again", async () => !(await zoom.count()));
   } finally {
     await fig.evaluate((img) => void (img.parentElement?.tagName === "A" && img.parentElement.replaceWith(img)));
     await page.evaluate(() => void ((window as unknown as W).__TAURI_INTERNALS__.invoke = (window as unknown as W).__invoke!));
