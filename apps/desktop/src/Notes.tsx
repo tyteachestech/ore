@@ -2,6 +2,7 @@ import { PixelNote, PixelPage, PixelStack } from "./PixelIcon";
 import { resizeDrag } from "./drag";
 import { clampSide } from "./split";
 import * as Tabs from "@radix-ui/react-tabs";
+import { toOpenTab } from "./HeadTabs";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import { NoteEditor, type LinkTarget, type NoteEditorHandle } from "./editor/NoteEditor";
@@ -513,7 +514,7 @@ export function SidePanel({ away, tab, onTab, onFold, original, tool, bar, bodyR
       </Hint>
       <Tabs.Root value={tab} onValueChange={(v) => onTab(v as SideTab)} className="side-tabs-root">
         <div className="mynotes-head">
-          <Tabs.List className="side-tabs" aria-label="Side panel">
+          <Tabs.List className="side-tabs" aria-label="Side panel" onFocus={toOpenTab}>
             <Hint text="Source note" keys="notes">
               <Tabs.Trigger value="note" data-tone="note"><PixelNote className="card-icon" size={12} aria-hidden="true" />Source note</Tabs.Trigger>
             </Hint>

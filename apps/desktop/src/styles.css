@@ -3274,6 +3274,8 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 .phone .palette-hit > .sub { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
 /* What matched in a name is marked, as in the lists' search (.row .snip mark): he sees why it came up (Obsidian's search). */
 :is(.palette-title, .palette-hit > .title, [cmdk-item]) > mark, .palette-title mark, .phone .palette-hit .sub mark { background: var(--keep); color: inherit; font-weight: inherit; border-radius: 2px; }
+/* In the quieter line under a title the matched words take the full text colour: the line's gray on the mark's gold was 2.2:1 (F-new-search-mark). */
+.phone .palette-hit .sub mark { color: var(--text); }
 /* A source's other matches in the text, folded under its row: the count of places and a caret, a 44 pt target. */
 .palette-more { display: flex; align-items: center; justify-content: flex-end; gap: 2px; flex: none; min-width: 44px; height: 44px; margin: -8px -10px -8px auto; padding: 0 10px; background: none; border: 0; color: var(--muted); font: inherit; font-size: calc(13px * var(--type, 1)); font-variant-numeric: tabular-nums; }
 .palette-more svg { transition: transform var(--t-1) var(--ease-out); }
@@ -3651,7 +3653,8 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 .phone .review-part + .quiz-kicker { margin-top: 0; }
 /* What the last answer won shows over the next exercise, so it stands clear above the buttons at the foot (F137). */
 /* Menu rows at iOS's 44pt; the highlight popup's types and icons, and "What do you already know?", too. */
-.phone .menu-item { height: 44px; }
+/* At least a 44 pt tap, and taller with iOS's Larger Text: at a fixed 44 the largest text's line ran into the row under it (F-new-large-text-rows). */
+.phone .menu-item { height: auto; min-height: 44px; }
 /* A submenu (a source's Skills) has no room beside its menu at phone width: it rises as a sheet across the bottom.
    Only a submenu: a long-press menu (Radix's context menu) also opens to a side, and stays where it opened. */
 .phone [data-radix-popper-content-wrapper]:has(> .menu-sub) { transform: none !important; inset: auto 0 0 0 !important; min-width: 0 !important; }
@@ -3859,7 +3862,7 @@ body:has(.kb-bar) .phone-reader { padding-bottom: var(--kb-bar-inset); }
  * screen, so it needs the bar's inset when docking and when measuring the room under the header. */
 .phone body:has(.kb-bar) .phone-note .note-menu { --note-menu-lift: var(--kb-bar-inset); }
 .phone .note-menu { left: 8px !important; right: 8px; top: auto !important; bottom: calc(8px + var(--note-menu-lift, 0px)); max-width: none; max-height: min(40vh, calc(100% - 60px - var(--note-menu-lift, 0px))); overflow-y: auto; z-index: 41; }
-.phone .note-menu-row { height: 44px; font-size: 17px; }
+.phone .note-menu-row { height: auto; min-height: 44px; font-size: 17px; }
 .phone .mynotes-text { scroll-padding-bottom: 52px; }
 /* The skill's note on the phone: a row at the top of its page (Apple Notes' folder rows), and the note's own screen. */
 .phone .phone-note-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; margin: 0 0 20px; color: var(--text); }
@@ -4552,9 +4555,10 @@ body:has(.kb-bar) .phone-reader { padding-bottom: var(--kb-bar-inset); }
 .phone-list-head .phone-head-tool:last-child { margin-right: -8px; }
 .phone-filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 4px; }
 /* 44 pt to the finger, a 28 pt tag to the eye. */
-.phone-filter-tag { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; height: 44px; padding: 0; border: 0; background: none; color: var(--text); font: 15px var(--font); }
-.phone-filter-tag > * { display: flex; align-items: center; height: 28px; background: var(--bg-hover); }
-.phone-filter-tag > span { display: block; min-width: 0; padding: 0 2px 0 10px; border-radius: 8px 0 0 8px; line-height: 28px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.phone-filter-tag { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; min-height: 44px; padding: 0; border: 0; background: none; color: var(--text); font: 15px var(--font); }
+/* The chip grows with iOS's Larger Text, as its words do: at a fixed 28 px the largest text was cut top and bottom (F-new-large-text-rows). */
+.phone-filter-tag > * { display: flex; align-items: center; height: calc(28px * var(--type, 1)); background: var(--bg-hover); }
+.phone-filter-tag > span { display: block; min-width: 0; padding: 0 2px 0 10px; border-radius: 8px 0 0 8px; line-height: calc(28px * var(--type, 1)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .phone-filter-tag > svg { flex: none; box-sizing: content-box; margin-left: -4px; padding: 0 6px 0 2px; border-radius: 0 8px 8px 0; color: var(--muted); }
 .phone-filter-tag:active > * { background: var(--bg-active); }
 .action-sheet .filter-n { flex: none; color: var(--faint); font-size: 14px; font-variant-numeric: tabular-nums; }

@@ -1251,7 +1251,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     layOut(sentence.current.startContainer);
     const r = sentence.current.getBoundingClientRect();
     const b = band();
-    if (force || r.top < b.top || r.bottom > b.bottom - 40) el.scrollTo({ top: el.scrollTop + r.top - (b.top + (b.bottom - b.top) / 3), behavior: "smooth" });
+    if (force || r.top < b.top || r.bottom > b.bottom - 40) el.scrollTo({ top: el.scrollTop + r.top - (b.top + (b.bottom - b.top) / 3), behavior: still() ? "auto" : "smooth" });
     setAway(null);
   };
   const follow = () => {

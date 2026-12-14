@@ -1211,6 +1211,31 @@ journey("side panel tabs: a click glides the pill to the new tab, a key moves it
   if (await page.locator(".seg-ghost").count()) throw new Error("a key glided the pill: keys land at once");
 }, "chromium"); // Chromium: the frame times are read over its DevTools session
 
+journey("side panel tabs: after a click on a tab, Tab still lands on a tab with its ring, the arrows move between them and Enter opens one (F-new-tab-strip)", async (page) => {
+  await openSource(page, AGENTS);
+  await page.locator(".side-tabs").waitFor();
+  await page.getByRole("tab", { name: "Source note" }).click();
+  await page.getByRole("tab", { name: "Collected" }).click();
+  const held = () => page.evaluate(() => `${document.activeElement?.getAttribute("role")}: ${document.activeElement?.textContent}`);
+  // Tab from the text reaches the strip, which hands the focus to its open tab: the strip itself never keeps it.
+  await page.evaluate(() => {
+    const stops = [...document.querySelectorAll<HTMLElement>("button, a[href], input, [tabindex]")].filter((e) => e.tabIndex >= 0 && e.getClientRects().length && !e.closest("[inert]"));
+    stops[stops.indexOf(document.querySelector<HTMLElement>(".side-tabs")!) - 1]!.focus();
+  });
+  await page.keyboard.press("Tab");
+  await until(`the strip hands focus to the Collected tab (focus is on ${await held()})`, async () => (await held()) === "tab: Collected");
+  // From the first control under the strip, ⇧Tab goes back to that tab.
+  await page.locator(".mynotes-head button:not([role=tab])").first().focus();
+  await page.keyboard.press("Shift+Tab");
+  await until(`⇧Tab lands on the Collected tab (focus is on ${await held()})`, async () => (await held()) === "tab: Collected");
+  const ring = await page.evaluate(() => getComputedStyle(document.activeElement!).boxShadow);
+  if (!/inset/.test(ring)) throw new Error(`the tab holding focus draws no ring: box-shadow ${ring}`);
+  await page.keyboard.press("ArrowLeft");
+  await until(`← moves to the Source note tab (focus is on ${await held()})`, async () => (await held()) === "tab: Source note");
+  await page.keyboard.press("Enter");
+  await until("Enter opens it", async () => (await page.getByRole("tab", { name: "Source note" }).getAttribute("aria-selected")) === "true");
+});
+
 journey("reader: a source with pictures above his place reopens on the passage he left, though the pictures have not loaded again (F444)", async (page) => {
   // Six tall pictures, then a long text: far below them a picture is not loaded until he scrolls back near it.
   const picture = (n: number) => `![Figure ${n}](https://pictures.test/figure-${n}.svg)`;

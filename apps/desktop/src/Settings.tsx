@@ -7,6 +7,7 @@ import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { invoke } from "@tauri-apps/api/core";
 import * as Switch from "@radix-ui/react-switch";
 import * as Tabs from "@radix-ui/react-tabs";
+import { toOpenTab } from "./HeadTabs";
 import * as ToggleGroup from "@radix-ui/react-toggle-group";
 import { openPath } from "@tauri-apps/plugin-opener";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
@@ -378,7 +379,7 @@ export function Settings({ section: initial, onClose, notify, giveBack }: { give
           ) : (
             <p className="settings-none" role="status">No settings found</p>
           ))}
-          <Tabs.List className="settings-list" aria-label="Settings sections" hidden={searching}>
+          <Tabs.List className="settings-list" aria-label="Settings sections" hidden={searching} onFocus={toOpenTab}>
             {SECTIONS.map(({ id, label, icon: Icon }) => (
               <Tabs.Trigger key={id} value={id} className="settings-tab">
                 <Icon size={16} weight={id === section ? "fill" : "regular"} aria-hidden="true" />
