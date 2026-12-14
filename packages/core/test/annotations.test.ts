@@ -251,3 +251,31 @@ test("an older phone saving only the fields it knows cannot erase the other mark
   expect(restored).toMatchObject({ marks: ["question", "apply"], questionStatus: "done", tryStatus: "done" });
   expect(JSON.parse(readFileSync(phone, "utf8").split("\n")[0]!)).toEqual(old);
 });
+
+test("removing a list entry preserves other marks on a typed point, even after the list went stale", async () => {
+  const lib = await tempLibrary();
+  const { item } = await addSnippet(lib, { text: TEXT });
+  const q = addPoint(item, { at: 0, intent: "question", note: "Why?" });
+  const shared = reviseAnnotation(item, q, { marks: ["card", "question", "apply"], plan: "Try tomorrow" });
+  const removed = reviseAnnotation(item, shared, { status: "deleted" }, "question");
+  expect(removed).toMatchObject({ status: "open", marks: ["card", "apply"], plan: "Try tomorrow" });
+  expect(() => reviseAnnotation(item, removed, { status: "done" }, "question")).toThrow();
+  const back = reviseAnnotation(item, removed, { marks: ["card", "question", "apply"] });
+  const kept = reviseAnnotation(item, back, { status: "deleted" }, "apply");
+  expect(kept).toMatchObject({ status: "open", marks: ["card", "question"], questionText: "Why?" });
+  const single = addPoint(item, { at: 0, intent: "question", note: "When?" });
+  const done = reviseAnnotation(item, single, { status: "done" }, "question");
+  const gone = reviseAnnotation(item, done, { status: "deleted" }, "question");
+  expect(gone.status).toBe("deleted");
+  expect(() => reviseAnnotation(item, gone, { status: "done" }, "question")).toThrow();
+  expect(reviseAnnotation(item, gone, { status: "open" })).toMatchObject({ status: "done", questionText: "When?" });
+});
+
+test("a stale completion can neither restore a deleted question nor complete an absent mark", async () => {
+  const lib = await tempLibrary();
+  const { item, annotation } = await addSnippet(lib, { text: TEXT, intent: "question" });
+  const gone = reviseAnnotation(item, annotation, { status: "deleted" });
+  expect(() => reviseAnnotation(item, gone, { status: "done" }, "question")).toThrow();
+  const restored = reviseAnnotation(item, gone, { status: "open" });
+  expect(() => reviseAnnotation(item, restored, { status: "done" }, "apply")).toThrow();
+});

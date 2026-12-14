@@ -249,7 +249,31 @@ export function highlights(io: {
     })());
   }
 
+  /** One history step for a resized passage and any mark added by the same shortcut.
+   * Only that mark changes, so later edits to other marks survive both directions. */
+  function spanStep(id: string, from: Pick<Annotation, "exact" | "start">, to: typeof from, moved?: (on: boolean) => void, added?: Mark) {
+    const resized = from.start !== to.start || from.exact !== to.exact;
+    const show = (on: boolean) => {
+      const { start, exact } = on ? to : from;
+      set((l) => l.map((a) => {
+        if (a.id !== id) return a;
+        if (added) a = marked(a, added, on);
+        return resized ? { ...a, exact, start, end: start + exact.length } : a;
+      }));
+      if (resized) moved?.(on);
+    };
+    const go = (on: boolean) => {
+      show(on);
+      const { start, exact } = on ? to : from;
+      const args = resized ? [opt("exact", exact), "--start", String(start)] : [];
+      if (added) args.push("--mark", added, "--enabled", String(on));
+      return annotate(id, ...args).catch((e) => { show(!on); throw e; });
+    };
+    return { remove: () => go(false), bring: () => go(true) };
+  }
+
   return {
+    spanStep,
     /** The highlights on screen. */
     list: () => list,
     set,
@@ -275,26 +299,28 @@ export function highlights(io: {
      *  the highlight already on that passage when there is one (`was`): then nothing new was made, and that one
      *  takes the passage it now has. `saved` runs before the list takes the saved highlight (the page moves its
      *  place to the new id), `shown` after; `failed` once the draft is off the list. */
-    create(args: string[], draft: Annotation, on: { saved: (ann: Annotation, was: Annotation | undefined) => void; shown: (ann: Annotation, existing: boolean) => void; failed: (e: unknown) => void }) {
+    create(args: string[], draft: Annotation, on: { moved?: (on: boolean) => void; saved: (ann: Annotation, was: Annotation | undefined) => void; shown: (ann: Annotation, existing: boolean) => void; failed: (e: unknown) => void }) {
       const tmp = draft.id;
       const save = track(io.run<Annotation>(...args));
       wakeOnLanding()(save); // a skill page opened while it is made (4 on the focus is a try) reads it once it lands
       making.set(tmp, save);
       set((l) => [...l, draft]);
-      let s: ReturnType<typeof step> | undefined;
-      let existed = false;
-      // Nothing to take back when the passage's own highlight came back: a ⌘Z pressed before the save landed must
-      // not remove that older one.
-      const act = (f: "remove" | "bring") => () => save.then((ann) => (existed ? undefined : (s ??= step(ann.id, ann))[f]()), () => {});
+      // The save decides what the original step does. Even an immediate ⌘Z waits
+      // to find out whether to remove a new highlight or resize an existing one.
+      let savedStep: ReturnType<typeof spanStep> | undefined;
+      const act = (f: "remove" | "bring") => () => save.then(() => savedStep?.[f](), () => {});
       const forget = io.notify("Highlighted", "quiet", act("remove"), act("bring"));
       save.then(
         (ann) => {
           savedAs(tmp, ann.id);
           landedAt.set(ann.id, ++landings);
           const was = list.find((a) => a.id === ann.id);
-          existed = !!was;
           on.saved(ann, was);
-          if (was) forget(); // no new highlight: nothing of this one to take back
+          if (was) {
+            const added = draft.intent !== "keep" && !hasMark(was, draft.intent) && hasMark(ann, draft.intent) ? draft.intent : undefined;
+            if (added || was.start !== ann.start || was.end !== ann.end) savedStep = spanStep(ann.id, was, ann, on.moved, added);
+            else forget();
+          } else savedStep = step(ann.id, ann);
           const row = list.find((a) => a.id === tmp);
           // A type or note he gave the stand-in meanwhile is being written to the one already there: shown on it too.
           const base = was ? { ...was, exact: ann.exact, prefix: ann.prefix, suffix: ann.suffix, start: ann.start, end: ann.end, rev: ann.rev } : ann;

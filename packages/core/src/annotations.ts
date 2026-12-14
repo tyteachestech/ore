@@ -215,6 +215,16 @@ export type AnnotationPatch = Partial<Pick<Annotation, "marks" | "note" | "quest
 
 // Edits never rewrite history: they append the same id with rev + 1.
 export function reviseAnnotation(item: Item, current: Annotation, patch: AnnotationPatch, field?: MarkField): Annotation {
+  // A list acts on one live mark, never on the whole passage it saw earlier.
+  // Only a typed entry with no other mark or note has nothing left to keep.
+  if (patch.status && (field === "question" || field === "apply")) {
+    if (current.status === "deleted" || !hasMark(current, field)) throw new Error("This entry was removed. Reopen the list to see the latest changes.");
+    if (patch.status === "deleted") {
+      const typed = current.point || (field === "question" && item.meta.type === "snippet" && current.exact === item.body.trim());
+      const remaining = marksOf(current).filter((m) => m !== field);
+      if (!typed || remaining.length || markText(current, "keep")) patch = { ...patch, status: undefined, marks: remaining };
+    }
+  }
   const { intent, marks, status, ...rest } = patch;
   let updated = { ...current, ...patch };
   // Keep the old shape for a single-intent writer. Snapshot completion before a deletion
@@ -242,12 +252,17 @@ export function reviseAnnotation(item: Item, current: Annotation, patch: Annotat
 }
 
 /** A highlight's passage moved (its edges dragged): `exact` located nearest `start`, as a new highlight is. */
-export function moveHighlight(item: Item, current: Annotation, exact: string, start?: number): Annotation {
+export function highlightMove(item: Item, current: Annotation, exact: string, start?: number): AnnotationPatch | undefined {
   if (current.point) throw new Error("a card typed with nothing selected has no passage to move");
   const span = locate(item.body, exact, start);
   if (!span) throw new Error(`text not found in item ${item.meta.id}: "${exact.slice(0, 60)}"`);
-  if (span.start === current.start && span.end === current.end) return current;
-  return reviseAnnotation(item, current, quoteSelector(item.body, span.start, span.end));
+  if (span.start === current.start && span.end === current.end) return;
+  return quoteSelector(item.body, span.start, span.end);
+}
+
+export function moveHighlight(item: Item, current: Annotation, exact: string, start?: number): Annotation {
+  const patch = highlightMove(item, current, exact, start);
+  return patch ? reviseAnnotation(item, current, patch) : current;
 }
 
 export interface AnchoredAnnotation extends Annotation {

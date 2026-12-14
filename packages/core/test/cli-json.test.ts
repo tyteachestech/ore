@@ -43,6 +43,9 @@ test("annotate validates every flag before moving a passage (JSON-04)", async ()
     expect(result.data.error).toContain(flag);
     expect(saved(lib)).toEqual(before);
   }
+  const stale = await ore(lib, ["annotate", a.id, "--exact", "Spacing practice helps retention.", "--field=question", "--status", "done"]);
+  expect(stale.code).toBe(1);
+  expect(findAnnotation(lib, a.id).annotation.exact).toBe(a.exact);
   const result = await ore(lib, ["annotate", a.id, "--exact", "Spacing practice helps retention.", "--status", "done", "--note", "Keep practicing"]);
   expect(result.code).toBe(0);
   expect(findAnnotation(lib, a.id).annotation).toMatchObject({ exact: "Spacing practice helps retention.", status: "done", note: "Keep practicing" });
@@ -191,4 +194,28 @@ test("annotate toggles independently under the lock and merges only edits to the
   await edit("--marks=question,apply", "--status", "open", "--field", "keep", "--note=");
   expect(read()).toMatchObject({ marks: ["question", "apply"], intent: "question", status: "done", tryStatus: "open", questionText: "Why?\n\nWhen?", plan: "Quiz Friday" });
   expect(read().note).toBeUndefined();
+});
+
+test("reselecting a passage waits for the annotation writer and preserves its change", async () => {
+  const { itemCommands } = await import("../../cli/src/cmd-items.ts");
+  const { withLock } = await import("../src/lock.ts");
+  const { paths } = await import("../src/library.ts");
+  const { reviseAnnotation } = await import("../src/annotations.ts");
+  const lib = await tempLibrary();
+  const item = await createItem(lib, { type: "markdown", title: "Learning", body: "Recall improves memory." });
+  const a = addHighlight(item, { exact: "Recall improves", intent: "card" });
+  const was = process.env.ORE_LIBRARY;
+  process.env.ORE_LIBRARY = lib.root;
+  try {
+    let selecting!: Promise<unknown>;
+    await withLock(paths.lock(lib), () => {
+      selecting = itemCommands.highlight!.run([item.meta.id], { exact: "improves memory.", intent: "apply" });
+      reviseAnnotation(item, a, { marks: ["card", "question"] });
+    });
+    await selecting;
+    expect(findAnnotation(lib, a.id).annotation).toMatchObject({ rev: 3, exact: item.body.trim(), marks: ["card", "question", "apply"] });
+  } finally {
+    if (was === undefined) delete process.env.ORE_LIBRARY;
+    else process.env.ORE_LIBRARY = was;
+  }
 });

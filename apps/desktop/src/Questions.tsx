@@ -5,7 +5,7 @@ import { askFirst, MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { Hint } from "./Hint";
 import { is, label, useKeymap, keepKeysIn } from "./keys";
 import { change } from "./change";
-import { ore, opt, PHONE, whileOut, type Annotation, type CardFull, type Question } from "./ore";
+import { ore, opt, removeEntry, PHONE, whileOut, type Annotation, type CardFull, type Question } from "./ore";
 import { rankScore } from "./match";
 import { errorText, focusQuietly, usable, useFocusBack, useFocusWhileMounted, useLibraryChanges, type Notify } from "./util";
 import { passageText } from "./text";
@@ -355,11 +355,7 @@ export function useQuestionEdits(setQs: Dispatch<SetStateAction<Question[] | nul
             const to = at < 0 ? l.length : at;
             return i < 0 ? [...l.slice(0, to), q, ...l.slice(to)] : l;
           }),
-        // A standalone question has no highlight to leave behind. On a passage
-        // remove only Question, even if another mark arrived since the list opened.
-        write: (on) => q.typed || q.point
-          ? ore("annotate", q.id, "--status", on ? "deleted" : q.status)
-          : ore("annotate", q.id, "--mark=question", "--enabled", String(!on)),
+        write: removeEntry(q.id, "question"),
       });
     },
     [notify, setQs],

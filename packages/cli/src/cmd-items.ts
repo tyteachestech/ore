@@ -24,7 +24,7 @@ import {
   enrichLogs, markEnrichSkipped, type Item, type Library,
   acceptSuggestedSkill, keepPreview, addHighlight, addPoint, backfillSource, courseCoverFile, makeCourseCover, thumbnailFile, wordCount, addSnippet, addSource, addTab, addText, anchorAnnotations, AnnotationStatus, dismissSuggestedSkill, findAnnotation, findItem, Intent, isQuestionOnly, ItemStatus, ItemType, undoSuggestedSkill,
   addCourse, courseLessons, isCourseUrl, peekLink, planCourse, renameCourse, setCourseArchived, setCourseSkills,
-  appendNote, attachToNote, backlinks, getDiagram, getNotes, linkDiagram, movedDiagram, newDiagram, renameDiagram, setDiagram, listItems, answerQuestion, matchQuestion, questionFor, checkSkills, listQuestions, listTries, tryingNow, tryLine, markTried, planTry, addTry, useCount, loadSkills, readNotes, openLibrary, setSkillLook, archiveSkill, addSkill, arrangeSkills, SkillLayoutSchema, removeSkill, restoreSkill, renameItem, setItemAuthor, setItemPriority, checkPriority, setItemArchived, setItemPinned, fileItemSkills, SkillColor, sourceFile, reviseAnnotation, moveHighlight, setItemStatus, markOpened, transcriptOf, attachAudiobook, removeAudiobook, restoreAudiobook, setNotes, setPrequestionAttempt, stringifyFrontmatter, audioOf,
+  appendNote, attachToNote, backlinks, getDiagram, getNotes, linkDiagram, movedDiagram, newDiagram, renameDiagram, setDiagram, listItems, answerQuestion, matchQuestion, questionFor, checkSkills, listQuestions, listTries, tryingNow, tryLine, markTried, planTry, addTry, useCount, loadSkills, readNotes, openLibrary, setSkillLook, archiveSkill, addSkill, arrangeSkills, SkillLayoutSchema, removeSkill, restoreSkill, renameItem, setItemAuthor, setItemPriority, checkPriority, setItemArchived, setItemPinned, fileItemSkills, SkillColor, sourceFile, reviseAnnotation, highlightMove, setItemStatus, markOpened, transcriptOf, attachAudiobook, removeAudiobook, restoreAudiobook, setNotes, setPrequestionAttempt, stringifyFrontmatter, audioOf,
   type AnchoredAnnotation, type Annotation, type AnnotationPatch,
 } from "@ore/core";
 import type { Command } from "./types.ts";
@@ -334,24 +334,27 @@ export const itemCommands: Record<string, Command> = {
     options: { exact: { type: "string" }, intent: { type: "string" }, note: { type: "string" }, start: { type: "string" }, at: { type: "string" }, "looked-up": { type: "boolean" } },
     async run([ref], f) {
       const lib = openLibrary();
-      const item = findItem(lib, need(ref, "<item>"));
-      const at = int(f.at, "at");
-      const a = at !== undefined
-        ? addPoint(item, { at, note: need(str(f.note), "--note"), intent: oneOf(f.intent ?? "card", ["card", "question"] as const, "intent")! })
-        : addHighlight(item, {
-          exact: need(str(f.exact), "--exact"),
-          intent: need(oneOf(f.intent, INTENTS, "intent"), "--intent"),
-          note: str(f.note),
-          start: int(f.start, "start"),
-          looked_up: f["looked-up"] === true,
-        });
+      const { item, a } = await withLock(paths.lock(lib), () => {
+        const item = findItem(lib, need(ref, "<item>"));
+        const at = int(f.at, "at");
+        const a = at !== undefined
+          ? addPoint(item, { at, note: need(str(f.note), "--note"), intent: oneOf(f.intent ?? "card", ["card", "question"] as const, "intent")! })
+          : addHighlight(item, {
+            exact: need(str(f.exact), "--exact"),
+            intent: need(oneOf(f.intent, INTENTS, "intent"), "--intent"),
+            note: str(f.note),
+            start: int(f.start, "start"),
+            looked_up: f["looked-up"] === true,
+          });
+        return { item, a };
+      });
       const kept = await keptFromFeed(lib, item);
       return { data: { ...a, ...(kept ? { kept_from_feed: true } : {}) }, text: `Highlight ${a.id} (${marksOf(a).join(", ") || "keep"}) at ${a.start}-${a.end}${kept ? "\nKept from the Feed as a source" : ""}` };
     },
   },
 
   annotate: {
-    usage: '<annotation> [--mark card|question|apply --enabled true|false | --marks=card,question,apply | --intent i] [--field keep|question|apply] [--note n [--note-was w]] [--status open|done|deleted] [--exact "<text>" [--start N]] [--looked-up]   toggle one mark or set all (--marks= clears); --field selects the note, question or plan for text and completion; deleted hides the whole highlight; --note-was keeps a concurrent edit above the new words',
+    usage: '<annotation> [--mark card|question|apply --enabled true|false | --marks=card,question,apply | --intent i] [--field keep|question|apply] [--note n [--note-was w]] [--status open|done|deleted] [--exact "<text>" [--start N]] [--looked-up]   toggle one mark or set all (--marks= clears); --field selects the note, question or plan for text and completion; deleted removes that question or plan, or the whole highlight without --field; --note-was keeps a concurrent edit above the new words',
     options: {
       mark: { type: "string" }, enabled: { type: "string" }, marks: { type: "string" }, field: { type: "string" },
       note: { type: "string" }, "note-was": { type: "string" }, intent: { type: "string" }, status: { type: "string" },
@@ -365,9 +368,7 @@ export const itemCommands: Record<string, Command> = {
       if (!!mark !== !!enabled) throw new Error("give --mark and --enabled together");
       if ([mark, f.marks, f.intent].filter((v) => v !== undefined).length > 1) throw new Error("choose one of --mark, --marks or --intent");
       return withLock(paths.lock(lib), () => {
-        const found = findAnnotation(lib, need(ref, "<annotation>"));
-        const { item } = found;
-        let annotation = found.annotation;
+        const { item, annotation } = findAnnotation(lib, need(ref, "<annotation>"));
         const patch: AnnotationPatch = {};
         if (mark) {
           const selected = marksOf(annotation);
@@ -384,7 +385,8 @@ export const itemCommands: Record<string, Command> = {
           merged = f["note-was"] !== undefined && !!stored && stored !== (str(f["note-was"]) ?? "").trim() && stored !== note;
           patch.note = (merged ? (note ? `${stored}\n\n${note}` : stored) : note) || undefined;
         }
-        if (f.exact !== undefined) annotation = moveHighlight(item, annotation, need(str(f.exact), "--exact"), int(f.start, "start"));
+        // A shortcut can resize and toggle a mark together. Validate both before appending one revision.
+        if (f.exact !== undefined) Object.assign(patch, highlightMove(item, annotation, need(str(f.exact), "--exact"), int(f.start, "start")));
         if (f["looked-up"] && !annotation.looked_up) patch.looked_up = true;
         if (!Object.keys(patch).length) {
           if (f.exact !== undefined || f["looked-up"]) return { data: annotation, text: `Annotation ${annotation.id} rev ${annotation.rev}` };

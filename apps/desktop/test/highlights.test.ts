@@ -131,14 +131,14 @@ test("⌘Z right after a drag takes the new highlight back once its save is in, 
   expect(t.ids()).toEqual([]);
 });
 
-test("a passage already highlighted gives that highlight back: no second one, no step, its new span taken", async () => {
+test("a passage already highlighted gives that highlight back: no second one, its step resizes the original", async () => {
   const t = open([ann("a", { intent: "question", note: "why?", start: 10, end: 20 })]);
   const { seen, save } = making(t);
   save.ok(ann("a", { start: 5, end: 20, exact: "longer", rev: 2 }));
   await tick();
   expect(seen).toEqual(["saved a (was there), the list says a,pending-1", "shown a existing, the list says a"]);
   expect(t.hl.list()[0]).toMatchObject({ id: "a", intent: "question", note: "why?", start: 5, exact: "longer", rev: 2 });
-  expect(t.steps[0]!.forgotten).toBe(true);
+  expect(t.steps[0]!.forgotten).toBe(false);
 });
 
 test("a highlight whose save fails leaves the list and the history", async () => {
@@ -639,4 +639,26 @@ test("extending a try with a key point keeps the plan and shows the new mark fro
   t.sent[0]!.ok(ann("older", { intent: "card", marks: ["card", "apply"], plan: "Try this today", rev: 2 }));
   await t.hl.allSaved();
   expect(t.hl.list()).toMatchObject([{ id: "older", marks: ["card", "apply"], plan: "Try this today" }]);
+});
+
+test("undoing an extension by shortcut takes back its new Try it in the same step and preserves a later Question", async () => {
+  const t = open([ann("a", { intent: "card", exact: "one", end: 3 })]);
+  const ranges: boolean[] = [];
+  t.hl.create(["highlight", "src", "--intent", "apply"], ann("pending-2", { intent: "apply" }), {
+    saved: () => {}, shown: () => {}, failed: () => {}, moved: (on: boolean) => ranges.push(on),
+  });
+  t.sent[0]!.ok(ann("a", { intent: "card", exact: "one two", end: 7, marks: ["card", "apply"], rev: 2 }));
+  await t.hl.allSaved();
+  t.hl.read([ann("a", { intent: "card", exact: "one two", end: 7, marks: ["card", "question", "apply"], rev: 3 })], true, t.hl.reading());
+  const steps = t.steps.filter((s) => !s.forgotten);
+  expect(steps).toHaveLength(1);
+  const back = steps[0]!.undo!();
+  (await t.last("annotate a --exact=one --start 0 --mark apply --enabled false")).ok();
+  await back;
+  expect(t.hl.find("a")).toMatchObject({ exact: "one", marks: ["card", "question"] });
+  const again = steps[0]!.redo!();
+  (await t.last("annotate a --exact=one two --start 0 --mark apply --enabled true")).ok();
+  await again;
+  expect(t.hl.find("a")).toMatchObject({ exact: "one two", marks: ["card", "question", "apply"] });
+  expect(ranges).toEqual([false, true]);
 });
