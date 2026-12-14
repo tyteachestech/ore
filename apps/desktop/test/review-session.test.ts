@@ -874,11 +874,12 @@ test("⌘Z from the end screen after a Later doesn't count the time spent there:
 // then waited real seconds for the end ring; the rule is the session's, so it is pinned here on a set clock, and
 // lap.test.tsx draws the ring from what the session hands it.
 const MIN = 60_000;
-/** A session begun at 23:55 whose `today` answers what the test says the day holds; `fail` makes that read fail. */
-async function late(queue = ["a", "b", "c", "d"]) {
+/** A session begun at 23:55 on a day with five minutes already reviewed, whose `today` answers what the test says
+ *  the day holds; `fail` makes that read fail. */
+async function late(queue = ["a", "b", "c", "d"], quick = false) {
   setSystemTime(new Date(2026, 0, 5, 23, 55));
-  const day = { now: today(), fail: false };
-  const t = await open({ queue: queue.map((id) => due(id)) });
+  const day = { now: today({ active_ms: 5 * MIN }), fail: false };
+  const t = await open({ queue: queue.map((id) => due(id)), today: day.now, quick });
   t.route((args, canned) => (args[0] !== "today" ? Promise.resolve(canned()) : day.fail ? Promise.reject(new Error("The library is busy.")) : Promise.resolve(day.now)));
   /** `ms` more on the clock, then a rating of the exercise in front. */
   const rate = async (id: string, ms: number) => {
@@ -930,7 +931,7 @@ test("a review left after midnight with no rating since shows the new day's minu
     expect(t.s.end).toMatchObject({ turned: true, today: { active_ms: 0 }, before: { active_ms: 0 } });
     expect(t.s.activeMs).toBe(0);
 
-    const q = await late();
+    const q = await late(undefined, true);
     await q.rate("a", 2 * MIN);
     setSystemTime(new Date(2026, 0, 6, 0, 1));
     q.day.now = today({ active_ms: 0 });

@@ -298,12 +298,10 @@ journey("review: a session under a minute ends on a lit ring and <1 min, as Home
     await page.locator(".review-foot").getByRole("button", { name: "Done" }).waitFor();
     const n = page.locator(".end-lap-n");
     await n.waitFor({ timeout: 15_000 });
-    // The count has nothing to count up: the ring settles on it.
-    let said: string | null = null;
-    await until("the end screen's minutes read Under a minute today", async () => (said = await n.getAttribute("aria-label")) === "Under a minute today").catch(() => {
-      throw new Error(`the end screen's minutes read ${JSON.stringify(said)}`);
-    });
+    await page.waitForTimeout(1500); // the count has nothing to count up: the ring settles
     if (process.env.ORE_E2E_SHOT) await page.locator(".review-end").screenshot({ path: process.env.ORE_E2E_SHOT });
+    const said = await n.getAttribute("aria-label");
+    if (said !== "Under a minute today") throw new Error(`the end screen's minutes read ${JSON.stringify(said)}`);
     const lit = await page.locator(".review-end .dot-ring circle.on").count();
     if (!lit) throw new Error("the end ring has no dot lit after a review that counted");
   } finally {
@@ -908,7 +906,7 @@ journey("review: the next card is loaded while he answers, so a rating moves str
   const q = page.locator(".review-q");
   const first = await q.innerText();
   // The one after is loaded by now. From here no exercise can load at all, so only one loaded ahead can show:
-  // counted in real seconds (a 1.2 s load against a 0.9 s line), a busy runner could fail it either way.
+  // counted in real seconds (a 1.2 s load against a 0.9 s line), a busy runner could go either way.
   await loaded(page);
   await hold(page, "card show", 9);
   await reveal(page);

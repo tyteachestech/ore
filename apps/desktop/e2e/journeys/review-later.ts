@@ -148,8 +148,8 @@ journey("review: Later moves straight on to the exercise loaded ahead, and the o
   const calls = oreCalls(page);
   const q = page.locator(".review-q");
   const good = page.getByRole("button", { name: "Good", exact: true });
-  // With every load held, only an exercise loaded ahead can show (real seconds against a line failed either way
-  // on a busy runner).
+  // With every load held, only an exercise loaded ahead can show (real seconds against a line could go either
+  // way on a busy runner).
   const ahead = async (from: string, what: string, move: () => Promise<void>) => {
     await loaded(page);
     await hold(page, "card show", 9);
@@ -245,13 +245,14 @@ journey("review: Later, then Retire on the next exercise: ⌘Z twice puts that o
   await page.locator(".review").waitFor({ state: "detached" });
 });
 
-// That the end screen's time never goes into the exercise's clock is a fixed-clock test of the session (F916:
-// read off real seconds here, a busy runner's own 2.5 s on the exercise failed it).
-journey("review: ⌘Z from the end screen after a Later opens the exercise again, its toast clear of the ratings so Good lands (D192)", async (page) => {
+// F916: read off real seconds (3 s on the end screen, a 2.5 s line), a busy runner's own 2.5 s on the exercise
+// failed it. The page's clock is the journey's now: three minutes pass on the end screen, and under one is counted.
+journey("review: ⌘Z from the end screen after a Later doesn't count the time spent there, and its toast stands clear of the ratings (D192)", async (page) => {
   const calls = oreCalls(page);
   const q = page.locator(".review-q");
   const good = page.getByRole("button", { name: "Good", exact: true });
   const doneButton = page.locator(".review-foot").getByRole("button", { name: "Done" });
+  await page.clock.install();
   try {
     await startReview(page, /Learning/);
     const total = Number(await page.locator(".review").getAttribute("data-steps"));
@@ -264,6 +265,7 @@ journey("review: ⌘Z from the end screen after a Later opens the exercise again
     await reveal(page);
     await page.keyboard.press("Meta+l");
     await doneButton.waitFor();
+    await page.clock.fastForward("03:00"); // on the end screen
     await page.keyboard.press("Meta+z");
     await until("back on it", async () => !(await doneButton.isVisible()) && (await good.isVisible()));
     // The toast that says what ⌘Z took back stands above the ratings bar, not over it: a press on Good right away lands.
@@ -276,6 +278,9 @@ journey("review: ⌘Z from the end screen after a Later opens the exercise again
     if (gap < 4 || gap > 40) throw new Error(`the toast is ${gap}px above the ratings bar, not just over it`);
     await good.click();
     await doneButton.waitFor();
+    const last = calls.calls.filter((a) => a[0] === "review" && !a.some((x) => x.startsWith("--undo"))).at(-1)!;
+    const ms = Number(last.find((x) => x.startsWith("--elapsed-ms="))!.split("=")[1]);
+    if (ms >= 60_000) throw new Error(`the rating counted ${ms} ms: the three minutes on the end screen went in`);
     await page.keyboard.press("Enter");
     await page.locator(".review").waitFor({ state: "detached" });
   } finally {

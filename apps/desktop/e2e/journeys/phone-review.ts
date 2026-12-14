@@ -350,6 +350,32 @@ journey("phone: a rating still saves after the clock is set back (F183)", async 
   if (failed) throw new Error(`the rating after the clock went back failed: ${await page.locator(".toast").first().innerText()}`);
 }, "phone");
 
+// A session across midnight is tested on a set clock (review-session.test.ts: F184, F365, F373). This keeps the one
+// state those journeys alone reached, for the every-control sweep (F951 was found in it): a review going on while
+// today can't be read.
+journey("phone: a review goes on, and ends on its end screen, while today can't be read", async (page) => {
+  const fail = (on: boolean) => page.evaluate((on) => ((window as unknown as { __ORE_FAIL: Record<string, string> }).__ORE_FAIL = on ? { today: "The library is busy." } : {}), on);
+  const sure = page.locator(".phone-full button:visible").filter({ hasText: /^Think so/ });
+  await tap(page, page.getByRole("button", { name: "Start review" }).first());
+  await tap(page, page.getByRole("button", { name: /^Start review/ }).last());
+  await sure.waitFor();
+  await fail(true);
+  const field = page.locator(".phone-full .quiz-answer:visible");
+  if (await field.count()) (await tap(page, field), await page.keyboard.type("Retrieval makes the memory stronger."));
+  await tap(page, sure);
+  const check = page.locator(".phone-full button:visible").filter({ hasText: /^Check/ });
+  if (await check.count()) await tap(page, check);
+  // A short Fact answered wrong gets its second try first (D372): Check again shows the answer.
+  if (await page.locator(".phone-full .review-retry").count()) await tap(page, check);
+  await tap(page, page.locator(".phone-full button:visible").filter({ hasText: /^Good/ }));
+  await sure.waitFor();
+  await fail(false);
+  await tap(page, page.getByRole("button", { name: "Leave review" }));
+  await page.locator(".review-end").waitFor();
+  await tap(page, page.locator(".review-foot").getByRole("button", { name: "Done" }));
+  await until("Review is closed", async () => !(await page.locator(".phone-full .review").count()));
+}, "phone");
+
 journey("phone: the last rating of a review shows the end screen, not Wrapping up", async (page) => {
   // The phone's `ore` runs in the page, so a rating saves inside the tap's own event: the queue emptied while
   // Review was still busy, and the end screen waited for a tap on Close.
