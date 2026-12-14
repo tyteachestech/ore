@@ -1,0 +1,51 @@
+{
+ "key": "3e347d04913c8fcc",
+ "add": "https://www.ipcc.ch/report/ar6/syr/downloads/report/IPCC_AR6_SYR_SPM.pdf",
+ "note": "IPCC summary report: two columns, large figures, footnotes",
+ "fp": {
+  "type": "pdf",
+  "title": "CLIMATE CHANGE 2023",
+  "words": 22415,
+  "headings": [
+   "## Summary for Policymakers",
+   "## Summary for Policymakers",
+   "### Hoesung Lee",
+   "### José Romero",
+   "### The Core Writing Team",
+   "## Summary for Policymakers",
+   "## Introduction",
+   "## A. Current Status and Trends Observed Warming and its Causes",
+   "## Observed Changes and Impacts",
+   "## Current Progress in Adaptation and Gaps and Challenges",
+   "## Current Mitigation Progress, Gaps and Challenges",
+   "## B. Future Climate Change, Risks, and Long-Term Responses Future Climate Change",
+   "## Climate Change Impacts and Climate-Related Risks",
+   "## Likelihood and Risks of Unavoidable, Irreversible or Abrupt Changes",
+   "## Adaptation Options and their Limits in a Warmer World",
+   "## Carbon Budgets and Net Zero Emissions",
+   "## Mitigation Pathways",
+   "### Limiting warming to 1.5°C and 2°C involves rapid, deep and in most cases immediate greenhouse gas emission reductions",
+   "## Overshoot: Exceeding a Warming Level and Returning",
+   "## C. Responses in the Near Term Urgency of Near-Term Integrated Climate Action",
+   "## The Benefits of Near-Term Action",
+   "## Mitigation and Adaptation Options across Systems",
+   "## Synergies and Trade-Offs with Sustainable Development",
+   "## Equity and Inclusion",
+   "## Governance and Policies",
+   "## Finance, Technology and International Cooperation"
+  ],
+  "code": 0,
+  "tables": 0,
+  "math": 0,
+  "images": 7,
+  "first": "page 1 a report of the intergovernmental panel on climate change climate",
+  "last": "lower net emission reductions or even emission increases page 41 page 42"
+ },
+ "flags": [],
+ "coverage": {
+  "lost": 0.025,
+  "added": 0.009,
+  "found": 0.898,
+  "inOrder": 1
+ }
+}

@@ -1,0 +1,32 @@
+{
+ "key": "0b6152b0feb76025",
+ "add": "https://docusaurus.io/docs/markdown-features",
+ "note": "Docusaurus docs site (CC BY 4.0)",
+ "fp": {
+  "type": "article",
+  "title": "Markdown Features",
+  "published": "2026-07-10T18:30:49.000Z",
+  "words": 784,
+  "headings": [
+   "## MDX vs. CommonMark",
+   "## Standard features",
+   "### My Doc Section",
+   "## Front matter",
+   "## Quotes",
+   "## Details",
+   "### Details element example"
+  ],
+  "code": 4,
+  "tables": 0,
+  "math": 0,
+  "images": 3,
+  "first": "version 3 10 2 docusaurus uses markdown as its main content authoring",
+  "last": "when in doubt use the mdx playground to troubleshoot details rendering problems"
+ },
+ "flags": [
+  {
+   "rule": "picture-missing",
+   "detail": "2: /img/docusaurus.png"
+  }
+ ]
+}

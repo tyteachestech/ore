@@ -1,6 +1,6 @@
 {
  "key": "b9c3eb4b198ef3e5",
- "add": "https://raw.githubusercontent.com/apache/poi/trunk/test-data/slideshow/table_test.pptx",
+ "add": "https://raw.githubusercontent.com/apache/poi/ce98c190cdaf7269c5eda20e466af237e3158b06/test-data/slideshow/table_test.pptx",
  "note": "Apache POI, a slide table",
  "fp": {
   "type": "article",

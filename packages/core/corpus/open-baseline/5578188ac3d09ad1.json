@@ -1,11 +1,11 @@
 {
  "key": "5578188ac3d09ad1",
- "add": "https://raw.githubusercontent.com/fastai/fastbook/master/01_intro.ipynb",
+ "add": "https://raw.githubusercontent.com/fastai/fastbook/971f0289c3d0bda81868d3c028a832c6ee380b58/01_intro.ipynb",
  "note": "fastbook notebook, a book chapter (GPL-3.0)",
  "fp": {
   "type": "article",
   "title": "Your Deep Learning Journey",
-  "words": 18093,
+  "words": 18470,
   "headings": [
    "# Your Deep Learning Journey",
    "## Deep Learning Is for Everyone",
@@ -38,8 +38,8 @@
    "## Questionnaire",
    "### Further Research"
   ],
-  "code": 43,
-  "tables": 0,
+  "code": 36,
+  "tables": 10,
   "math": 0,
   "images": 26,
   "first": "your deep learning journey hello and thank you for letting us join",
