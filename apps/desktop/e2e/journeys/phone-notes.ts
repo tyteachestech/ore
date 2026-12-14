@@ -831,11 +831,20 @@ journey("phone: over selected words the format bar's Turn into, link field and c
   const line = note.locator("li").filter({ hasText: "Effortful" });
   const pick = async () => {
     await tap(page, line);
-    // The caret is in the line before the keys: on a slow runner ⇧Home reached the page before the touch had
-    // focused the note, selected nothing, and the format bar never came (F1401).
+    // F1401: Shift+Home can leave a collapsed caret. Set the same native selection a long press leaves.
     await until("the tap put the caret in the line", () => line.evaluate((li) => document.activeElement?.closest("[contenteditable=true]") != null && li.contains(getSelection()?.anchorNode ?? null)));
     await page.evaluate(() => document.documentElement.style.setProperty("--keyboard", "300px"));
-    await page.keyboard.press("Shift+Home");
+    await line.evaluate((li) => {
+      const walk = document.createTreeWalker(li, NodeFilter.SHOW_TEXT);
+      for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+        const start = n.textContent?.indexOf("Effortful") ?? -1;
+        if (start < 0) continue;
+        getSelection()!.setBaseAndExtent(n, start, n, start + "Effortful".length);
+        return;
+      }
+      throw new Error("the word Effortful is missing from the list line");
+    });
+    await until("the format bar has selected words in the list line", () => page.evaluate(() => getSelection()?.toString() === "Effortful"));
     await bar.waitFor();
   };
   const overBar = (sel: string) =>
