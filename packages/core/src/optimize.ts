@@ -22,7 +22,7 @@ const dayNumber = (iso: string, tz = -new Date(iso).getTimezoneOffset()) => Math
 
 // One training item per review after a card's first: the history up to and
 // including it, with whole-day gaps (fsrs-rs convention), counted on the clock the later review was made on,
-// as the schedule counts them (D-new-local-days).
+// as the schedule counts them (D419).
 export function trainingItems(reviews: Review[], { FSRSBindingItem, FSRSBindingReview }: typeof Binding): Binding.FSRSBindingItem[] {
   const byCard = new Map<string, Review[]>();
   for (const r of reviews) byCard.set(r.card, [...(byCard.get(r.card) ?? []), r]);

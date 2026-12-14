@@ -39,7 +39,7 @@ export const ReviewSchema = z.object({
   in_head: z.boolean().optional(), // an Explain card answered in his head, self-marked (D68)
   cued: z.number().int().min(1).max(2).optional(), // how many hints he took before answering (D358)
   retried: z.boolean().optional(), // a typed Fact that did not match on the first Check and got its second try (D372)
-  tz: z.number().int().min(-900).max(900).optional(), // his clock at the review, minutes ahead of UTC: the days since the last review are counted on it (D-new-local-days)
+  tz: z.number().int().min(-900).max(900).optional(), // his clock at the review, minutes ahead of UTC: the days since the last review are counted on it (D419)
 });
 export type Review = z.infer<typeof ReviewSchema>;
 

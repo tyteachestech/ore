@@ -7,7 +7,7 @@ import { emptyState, nextState, replay, zoneOf } from "../src/scheduler.ts";
 import { recordReview } from "../src/study.ts";
 import { tempLibrary } from "./helpers.ts";
 
-// F-new-utc-days (D-new-local-days): the days between two reviews are counted on his clock, as every other day in
+// F1369 (D419): the days between two reviews are counted on his clock, as every other day in
 // Ore is (D60). ts-fsrs counts them by UTC's date, so in California the day turned at 4 PM: a retry fifteen minutes
 // after a miss, on either side of 4 PM, was scored as a recall a day later.
 

@@ -14,7 +14,7 @@ import { tempLibrary } from "./helpers.ts";
 // A learner over ten weeks (the 2026-12-13 audit of scheduling): one session on most days at an hour that
 // wanders, some days missed, recall by each exercise's own chance. After every rating and every day the rules the
 // schedule and the daily session promise are checked, in zones on both sides of UTC, so a rule that only breaks on
-// some day of some habit is found without anyone writing that day down. It found F-new-utc-days.
+// some day of some habit is found without anyone writing that day down. It found F1369.
 
 const was = process.env.TZ;
 afterEach(() => {
@@ -87,7 +87,7 @@ describe.each([
         const before = readReviews(lib).findLast((x) => x.card === e.id)!.state_before;
         // The next review is a day away or more, and never in the past: no minute steps (SPEC §3).
         expect(Date.parse(r.due_next) - now.getTime()).toBeGreaterThanOrEqual(864e5);
-        // Days are counted on his clock (D-new-local-days): a retry the same day is none.
+        // Days are counted on his clock (D419): a retry the same day is none.
         expect(r.state_after.elapsed_days).toBe(before.last_review ? dayNumber(now, now) - dayNumber(new Date(before.last_review), now) : 0);
         // A miss never adds memory and a Good or Easy never takes any, whatever the hour.
         if (before.reps && rating === 1) expect(r.state_after.stability).toBeLessThanOrEqual(before.stability);
