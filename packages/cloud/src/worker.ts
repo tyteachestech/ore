@@ -6,6 +6,7 @@ import { aiFromEnv, authFromEnv, BUSY, handler, HOURLY, json, MAX_UPLOAD, TOO_BI
 import { library, syncRoute, type Blobs, type Library as Log } from "./library.ts";
 import { apns, devices, wroteIt, type Devices, type Sent } from "./push.ts";
 import { objectSql } from "./sql.ts";
+import { capped } from "./web.ts";
 
 /** Ore Cloud on Cloudflare (D402, #550). The Worker sends every request to one Durable Object, `Ore`, which
  *  answers the routes as the Bun server does (handler.ts) and keeps the accounts, the AI ledger and the spent
@@ -25,6 +26,7 @@ interface Env {
   ORE_AI_TOTAL?: string;
   ORE_BILLING?: string;
   ORE_APPLE_AUDIENCE?: string;
+  ORE_SIGN_UPS?: string;
   ORE_APPLE_SERVICE_ID?: string;
   ORE_APPLE_TEAM_ID?: string;
   ORE_APPLE_KEY_ID?: string;
@@ -95,7 +97,13 @@ export class Library extends DurableObject<Env> {
       return new Response(null, { status: 101, webSocket: device });
     }
     if (url.pathname === "/sync/devices" && req.method === "POST") {
-      const { token } = (await req.json().catch(() => ({}))) as { token?: unknown };
+      // A push token is a few hundred bytes: no more than this is read (F-new-push-token-body).
+      const raw = await capped(req, 4096);
+      if (raw === null) return json({ error: "too big" }, 413);
+      let token: unknown;
+      try {
+        token = (JSON.parse(raw) as { token?: unknown } | null)?.token;
+      } catch {}
       if (typeof token !== "string" || !PUSH_TOKEN.test(token)) return json({ error: "token is the push token iOS gave, in hex" }, 400);
       return json({ device: this.devices.add(token.toLowerCase(), Date.now()) });
     }

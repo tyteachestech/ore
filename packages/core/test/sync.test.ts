@@ -11,6 +11,8 @@ import { recordReview, undoReview } from "../src/study.ts";
 import { reviewHistory } from "../src/reviews.ts";
 import { readSessions, startSession } from "../src/sessions.ts";
 import { tempLibrary } from "./helpers.ts";
+import { existsSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 
 const enc = new TextEncoder();
 const dec = new TextDecoder();
@@ -327,6 +329,34 @@ describe("devices in step", () => {
     const [mac] = await devices(1, s.remote, [{ ".index/db.sqlite": "x", ".ore/sync.json": "x", ".git/HEAD": "x", "a.md": "a" }]);
     await sync(mac!.d);
     expect(s.head.size).toBe(1);
+  });
+
+  // F-new-sync-path-escape: a file's path is inside its seal, so only a holder of the library key can write one;
+  // a key that got out (or a device gone wrong) must still never reach past the library's own files.
+  test("a sealed file whose path leaves the library, or lands in what never syncs, is written nowhere; the rest still comes", async () => {
+    const s = standIn();
+    const keys = await keysFrom(newLibraryKey());
+    const lib = await tempLibrary();
+    const outside = join(dirname(lib.root), `outside-${basename(lib.root)}.txt`);
+    const bad = ["x/../.git/hooks/post-merge", ".GIT/hooks/post-merge", ".Ore/logs/x", `../${basename(outside)}`, `items/../../${basename(outside)}`, "items//a.md", "./b.md"];
+    for (const path of [...bad, "items/good/notes.md"]) {
+      const id = await fileId(keys, path);
+      const sealed = await seal(keys, id, path, enc.encode("#!/bin/sh"));
+      await s.remote.put(id, 0, sealed, sealed.byteLength);
+    }
+    const mac = { keys, remote: s.remote, files: folderFiles(lib), state: emptyState() };
+    const before = (await mac.files.list()).sort();
+    await sync(mac);
+    expect(existsSync(outside)).toBe(false);
+    for (const p of [".git/hooks/post-merge", ".GIT", ".Ore", "b.md", "items/a.md"]) expect(existsSync(join(lib.root, p))).toBe(false);
+    expect((await mac.files.list()).sort()).toEqual([...before, "items/good/notes.md"].sort());
+    // Left as they are on the server, not sent back as deletes, and not asked for again.
+    expect([...s.head.values()].filter((e) => e.blob === null)).toEqual([]);
+    const seq = mac.state.seq;
+    await sync(mac);
+    expect(mac.state.seq).toBe(seq);
+    // The folder itself refuses the same paths, whoever asks.
+    for (const p of bad.slice(0, 5)) await expect(mac.files.write(p, enc.encode("x"), null)).rejects.toThrow("outside the library");
   });
 
   test("an edit on each device to different lines of one note: both stand on both", async () => {

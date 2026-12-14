@@ -24,9 +24,10 @@ export interface Account {
 }
 
 export interface Accounts {
-  /** Signs in with Apple's identity token and the nonce it was asked with, both checked by `verify`; null when
+  /** `"closed"` when the sign-in was Apple's but the person has no account and none are being made (`closed`).
+   *  Signs in with Apple's identity token and the nonce it was asked with, both checked by `verify`; null when
    *  they don't check out. The account is made, on the free plan, the first time. */
-  signInApple(token: string, nonce: string): Promise<{ session: string; account: Account } | null>;
+  signInApple(token: string, nonce: string): Promise<{ session: string; account: Account } | "closed" | null>;
   /** The account a session is for; null when it isn't one of ours, has expired, or its account was deleted. */
   open(session: string): Promise<Account | null>;
   /** The Mac's sign-in (D404): Apple's page in the browser, through Apple's web flow, which comes back to
@@ -74,7 +75,7 @@ export function appleSecret(o: { teamId: string; keyId: string; key: string; cli
 }
 
 /** `verify` checks Apple's token and spends the nonce (auth.ts). `secret` signs the sessions. */
-export function accounts(db: Sql, secret: string, verify: (token: string, nonce: string | undefined) => Promise<boolean>, baseURL = "https://api.getore.app", web?: AppleWeb): Accounts {
+export function accounts(db: Sql, secret: string, verify: (token: string, nonce: string | undefined) => Promise<boolean>, baseURL = "https://api.getore.app", web?: AppleWeb, closed = false): Accounts {
   /** Tokens whose check failed because Apple's keys couldn't be had (verifyIdToken below). */
   const down = new Set<string>();
   const options = {
@@ -98,6 +99,8 @@ export function accounts(db: Sql, secret: string, verify: (token: string, nonce:
         // the caller is told to try again rather than that the sign-in was bad.
         // No email or name asked of Apple (better-auth asks for both by default): Ore keeps neither (D404).
         disableDefaultScope: true,
+        // Sign-ups closed (D-new-sign-ups-closed): a person with an account signs in, nobody new gets one, from the app or the browser.
+        disableSignUp: closed,
         verifyIdToken: (token: string, nonce?: string) =>
           verify(token, nonce).catch((e) => {
             if (e instanceof KeysUnavailable) down.add(token);
@@ -160,6 +163,8 @@ export function accounts(db: Sql, secret: string, verify: (token: string, nonce:
         return id ? { session, account: { id, plan: (user as { plan?: string }).plan ?? "free", user: user.id } } : null;
       } catch (e) {
         if (down.delete(token)) throw new KeysUnavailable("Apple's keys couldn't be fetched");
+        // better-auth's words for a sign-in that would have made an account.
+        if (closed && e instanceof Error && /signup disabled/i.test(e.message)) return "closed";
         // Why is the server's to know (its log), not the caller's.
         console.error("sign-in refused:", e instanceof Error ? e.message : e);
         return null;

@@ -282,3 +282,18 @@ test("kept in the database, the sign-in limit holds across a restart (a Durable 
   now += 900;
   expect(woken("203.0.113.9")).toBe(true);
 });
+
+// F-new-open-sign-ups (D-new-sign-ups-closed): until launch only the accounts there already are may sign in.
+test("with sign-ups closed, a person who has an account signs in as ever, and a new Apple ID gets no account and is told why", async () => {
+  const db = sqlite(":memory:");
+  await testAuth({ db }).as("001.tyler");
+  const closed = testAuth({ db, closed: true });
+  const handle = makeHandler(closed.auth, () => true);
+  expect(await closed.auth.accounts.open(await closed.as("001.tyler"))).toMatchObject({ id: "apple:001.tyler" });
+  const nonce = await closed.auth.nonces.issue();
+  const res = await post(handle, "/auth/apple", { identityToken: await apple({ sub: "001.stranger", nonce: await sha(nonce) }), nonce });
+  expect(res.status).toBe(403);
+  expect(await res.json()).toEqual({ error: "Ore Cloud isn’t open to new accounts yet." });
+  expect(people(db).map((p) => p.accountId)).toEqual(["001.tyler"]);
+  expect(db.all("SELECT 1 FROM user").length).toBe(1);
+});
