@@ -1750,7 +1750,6 @@ export function App() {
     { id: "archive", label: "Archive course", hint: label(keys.archive), danger: true, divider: true, run: () => void archiveCourse(c) },
   ];
 
-  const rearchive = sourceList.rearchive;
   /** The pick ends when what was picked is acted on (a course's lessons and a dragged set are not the pick). */
   const acting = (sel: Item[]) => {
     if (sel === many) unpick();
@@ -2475,7 +2474,6 @@ export function App() {
             // after every open (it stamps `opened_at`), were a second of a short source's 1.5 s at 1,900 sources (F932).
             onChanged={() => void refresh(openId ? [openId] : undefined)}
             onSkillsChanged={reloadSkills}
-            rearchive={rearchive}
             onDone={() => {
               // The panel showed the moment (D71); the toast takes a mistaken Done back (D106).
               // Only the source he finished closes: one he opened during the moment's second stays, and so does a

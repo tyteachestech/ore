@@ -52,11 +52,12 @@ import { clickBelow, SidePanel, SidePanelFrame, SourceNoteBody, useSourceNote, t
 import { QuestionsPanel } from "./Questions";
 import { Position, ReadingPill } from "./Outline";
 import { openOriginal, playerLink, originalLabel, pathOf, pubDate, revealInFinder } from "./original";
-import { change, keepNewer } from "./change";
+import { change } from "./change";
+import { sourceActions } from "./list-actions";
 import { highlights } from "./highlights";
 import { headingFor } from "./heading-link";
-import { INTENTS, ore, opt, PHONE, visible, whileOut, type Annotation, type CardFull, type CardSkills, type ChapterFeedback, type Doc, type Intent, type Item, type Priority, type Skill } from "./ore";
-import { SkillChip, skillMade, SkillPicker, unfile } from "./Skills";
+import { INTENTS, ore, opt, PHONE, visible, whileOut, type Annotation, type CardFull, type ChapterFeedback, type Doc, type Intent, type Item, type Priority, type Skill } from "./ore";
+import { SkillChip, skillMade, SkillPicker } from "./Skills";
 import { sourceImportanceActions } from "./importance";
 import { chunks, pageChunks, pageOf, footnotes, noteRuns, rehypeNotes, shownLength, hitTest, holderOf as holding, indexText, rangeFor, skeletonOffset, sourceHint, sourceQuote, sourceSkeleton, wholeMath, type TextIndex } from "./text";
 import { alignWords, skeletonRange, wordAtOffset, wordAtTime } from "./transcript";
@@ -803,8 +804,6 @@ type Props = {
   onBack: () => void;
   onChanged: () => void;
   onSkillsChanged: () => void;
-  /** Archives again the skills a filing brought back (D173), when that filing is undone. */
-  rearchive?: (skills: string[]) => Promise<unknown>;
   onDone: () => void;
   notify: Notify;
   /** A long step's toast (Toast.tsx): the Mac's wait for an audiobook. */
@@ -3776,24 +3775,21 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (doc && a) void copy(citeQuote(a.exact, doc, note ?? a.note), "Copied with source");
   };
 
-  /** Saves a new title in place (Notion's page title): optimistic, put back if the write fails. */
-  async function retitle(id: string, before: string, t: string) {
-    if (!t || t === before) return true;
-    const put = (title: string) => setDoc((cur) => (cur && cur.id === id ? { ...cur, title } : cur));
-    const title = keepNewer(async () => (await ore<{ title: string }>("show", id)).title, (to: string) => ore("edit", id, "--title", to), (now) => `Left as “${now}”: it was renamed since`);
-    return change(p.notify, {
-      message: `Renamed to “${t}”`,
-      kind: "quiet",
-      key: id,
-      show: (on) => put(on ? t : before),
-      // Undo or redo: a title set outside since (`ore edit`, the phone) is newer, and stays (F175).
-      write: (on) => (on ? title.write(t, before) : title.write(before, t)),
-      settled: () => {
-        const newer = title.newer();
-        return newer === undefined ? p.onChanged() : put(newer);
-      },
-    });
-  }
+  /** The open source's rename and filing are the lists' (list-actions.ts), this page's one source as the list:
+   *  shown at once, on the history, read again once the newest write settles. A read begun around a write keeps
+   *  the skills as he set them (`filings`), and the Questions list reads again once one has landed (`filed`). */
+  const [filed, setFiled] = useState(0);
+  const sourceList = sourceActions({
+    ore,
+    here: true,
+    skills: p.skills,
+    items: (f) => setDoc((cur) => (cur ? { ...cur, ...f([cur as Item])[0] } as Doc : cur)),
+    archived: () => {},
+    change: (c) => change(p.notify, { out: filings.writing, settled: p.onChanged, ...c, write: (on) => c.write(on).then(() => setFiled((n) => n + 1)) }),
+    reloadSkills: p.onSkillsChanged,
+  });
+  /** Saves a new title in place (Notion's page title). */
+  const retitle = sourceList.retitle;
 
   /** Sets the author by hand, in place where the byline sits (Readwise Reader's "Edit metadata"): one
    *  that ingest and its PDF metadata missed. Empty clears it. Optimistic, on the history. */
@@ -3889,41 +3885,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     }
   };
 
-  /** Files the source under exactly `skills` (its cards follow), with Undo naming the one that changed. */
-  /** The skills as last saved from here: the Questions list reads again once a filing has landed. */
-  const [filed, setFiled] = useState("");
-  const fileUnder = (skills: string[], changed: Skill) => {
-    if (!doc) return;
-    const id = doc.id;
-    const before = doc.skills;
-    // Filing under an archived skill brings it back (D173, as App's refile); Undo archives it again.
-    const revived = skills.filter((k) => !before.includes(k) && p.skills.some((s) => s.id === k && s.archived));
-    // Each exercise's own skills as they were, from the first write: Undo puts those back too.
-    let cards: CardSkills | undefined;
-    let refused = false;
-    return change(p.notify, {
-      message: skills.includes(changed.id) ? `Filed under ${changed.name}` : `Removed from ${changed.name}`,
-      key: id,
-      out: filings.writing,
-      show: (on) => {
-        // Undo and Redo show the list their write saves. A write that failed takes only its own skill back:
-        // another filing he made meanwhile stays.
-        const [to, from] = on ? [skills, before] : [before, skills];
-        const back = refused;
-        refused = false;
-        setDoc((cur) => (cur && cur.id === id ? { ...cur, skills: back ? unfile(cur.skills, from, to) : to } : cur));
-      },
-      write: async (on) => {
-        const r = await ore<{ cards_before?: CardSkills }>("edit", id, "--skills", (on ? skills : before).join(","), ...(!on && cards ? [opt("cards", JSON.stringify(cards))] : []))
-          .catch((e) => ((refused = true), Promise.reject(e)));
-        if (on) cards ??= r?.cards_before;
-        else await p.rearchive?.(revived);
-        setFiled((on ? skills : before).join());
-        if (revived.length) p.onSkillsChanged();
-      },
-      settled: p.onChanged,
-    });
-  };
+  /** Files the source under exactly `skills` (its exercises follow), with Undo naming the one that changed. */
+  const fileUnder = (skills: string[], changed: Skill) => doc && sourceList.refile(doc as Item, skills, doc.skills, changed);
   /** A skill typed into the skill picker: made at once, so the picker can tick it. */
   const createSkill = async (name: string) => {
     try {
@@ -4322,7 +4285,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
             {doc.thumbnail && (doc.type === "pdf" || doc.type === "epub" || (!doc.transcript && !!doc.owed?.length)) && <Thumb item={doc} className="doc-thumb" />}
             {doc.course && p.lessons && p.lessons.length > 1 && <CourseLine id={doc.id} course={doc.course} lessons={p.lessons} onOpen={p.onOpenLesson} />}
             {renaming ? (
-              <TitleField className="title-edit" value={doc.title} onSave={(t) => retitle(doc.id, doc.title, t.trim())} onClose={() => setRenaming(false)} />
+              <TitleField className="title-edit" value={doc.title} onSave={(t) => retitle(doc.id, doc.title, t)} onClose={() => setRenaming(false)} />
             ) : (
               <WithMenu actions={PHONE ? [] : shownActions}>
                 {/* One click renames it in place, as the skill page's name does (Notion's page title);
