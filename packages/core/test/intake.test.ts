@@ -3539,11 +3539,12 @@ describe("import coverage: PDF, deep import pass", () => {
     expect(images(item.body)).toHaveLength(82);
     expect(item.body).not.toContain("[missing figure");
     const whole = await pdfToDoc(new Uint8Array(readFileSync(file("many-figures.pdf"))));
-    const size = whole.assets.reduce((n, a) => n + a.data.length, 0);
+    const size = whole.assets!.reduce((n, a) => n + a.data.length, 0);
     const cut = await pdfToDoc(new Uint8Array(readFileSync(file("many-figures.pdf"))), [], Math.floor(size * 0.6));
-    expect(cut.assets.length).toBeGreaterThan(30);
-    expect(cut.assets.length).toBeLessThan(70);
-    expect(cut.body.match(/\[missing figure: [^\]]+\]/g)).toHaveLength(82 - cut.assets.length);
+    const keptN = cut.assets!.length;
+    expect(keptN).toBeGreaterThan(30);
+    expect(keptN).toBeLessThan(70);
+    expect(cut.body.match(/\[missing figure: [^\]]+\]/g)).toHaveLength(82 - keptN);
     expect(cut.body.indexOf("Figure 82 shows")).toBeLessThan(cut.body.lastIndexOf("[missing figure"));
     expect(cut.body.indexOf("[missing figure")).toBeGreaterThan(cut.body.lastIndexOf("](assets/"));
   });
