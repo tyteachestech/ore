@@ -1,6 +1,7 @@
 // What an agent relies on when it drives `ore` (Codex sweep 3, cli): a command that fails changes nothing
 // and exits non-zero, `--json` stays JSON, and what doctor suggests clears what it found.
 import { describe, expect, test } from "bun:test";
+import { addHighlight, reviseAnnotation } from "../src/annotations.ts";
 import { appendFileSync, chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { findCard, writeNewCard } from "../src/cards.ts";
@@ -230,4 +231,19 @@ describe("what the app sends", () => {
     expect(named.err).toBe("");
     expect((JSON.parse(named.out) as { name: string }).name).toBe("-1 habits");
   });
+});
+
+test("show --annotations reports each active mark and its words once, leaving hidden plans out", async () => {
+  const lib = await tempLibrary();
+  const item = await addText(lib, "# Practice\n\nTry retrieval.");
+  const a = addHighlight(item, { exact: "Try retrieval.", intent: "card", note: "Main idea" });
+  const both = reviseAnnotation(item, a, { marks: ["card", "question", "apply"], questionText: "How often?", plan: "Sketch it" });
+  const show = async () => (await ore(lib.root, ["show", item.meta.id, "--annotations"])).out;
+  const shown = await show();
+  expect(shown).toContain("Main idea");
+  expect(shown).toContain("How often?");
+  expect(shown).toContain("Sketch it");
+  expect(shown.split(a.id)).toHaveLength(2);
+  reviseAnnotation(item, both, { marks: ["card", "question"] });
+  expect(await show()).not.toContain("Sketch it");
 });

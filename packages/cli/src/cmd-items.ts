@@ -1,5 +1,5 @@
 import { relative, resolve } from "node:path";
-import { MARKS, marksOf, markText, markView } from "@ore/core/marks";
+import { MARKS, hasMark, marksOf, markStatus, markText, markView } from "@ore/core/marks";
 import { markSkillFolders, originalViewFile, paths, withLock } from "@ore/core";
 import {
   digAnswer, digAsk, digReady, digState, dropDig, endDig, startDig, type Dig,
@@ -56,7 +56,17 @@ const originalView = (item: Item) => {
 function annotationLine(a: AnchoredAnnotation): string {
   const where = a.anchor ? `${a.anchor.start}-${a.anchor.end}${a.anchor.method === "position" ? "" : ` (${a.anchor.method})`}` : "ORPHANED";
   const quote = a.exact.replace(/\s+/g, " ");
-  return `${a.id}  ${a.intent.padEnd(8)} ${a.status.padEnd(4)} ${where}\n    "${quote.length > 100 ? quote.slice(0, 97) + "…" : quote}"${a.note ? `\n    note: ${a.note}` : ""}`;
+  const marks = marksOf(a).map((m) => m === "card" ? m : `${m} (${markStatus(a, m)})`).join(", ") || "keep";
+  const note = markText(a, "keep");
+  const question = hasMark(a, "question") && markText(a, "question");
+  const plan = hasMark(a, "apply") && markText(a, "apply");
+  return [
+    `${a.id}  ${marks}  ${where}`,
+    `    "${quote.length > 100 ? quote.slice(0, 97) + "…" : quote}"`,
+    note && `    note: ${note}`,
+    question && `    question: ${question}`,
+    plan && `    plan: ${plan}`,
+  ].filter(Boolean).join("\n");
 }
 
 /** A course's skills and the lesson to show: the first one not done (done only when all are). */
@@ -336,7 +346,7 @@ export const itemCommands: Record<string, Command> = {
           looked_up: f["looked-up"] === true,
         });
       const kept = await keptFromFeed(lib, item);
-      return { data: { ...a, ...(kept ? { kept_from_feed: true } : {}) }, text: `Highlight ${a.id} (${a.intent}) at ${a.start}-${a.end}${kept ? "\nKept from the Feed as a source" : ""}` };
+      return { data: { ...a, ...(kept ? { kept_from_feed: true } : {}) }, text: `Highlight ${a.id} (${marksOf(a).join(", ") || "keep"}) at ${a.start}-${a.end}${kept ? "\nKept from the Feed as a source" : ""}` };
     },
   },
 
