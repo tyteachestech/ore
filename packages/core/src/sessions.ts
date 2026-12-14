@@ -9,7 +9,7 @@ import { findCard } from "./cards.ts";
 import { findVariant } from "./remix.ts";
 import { loadParams, merged, retrievability } from "./scheduler.ts";
 import { desiredRetention, loadSkills, reviewSettings, sourcePriority } from "./skills.ts";
-import { ACTIVE_CAP_MS, dueQueue } from "./study.ts";
+import { ACTIVE_CAP_MS, isCaughtUp } from "./study.ts";
 import { gemGrade, type GemGrade } from "./today.ts";
 
 export interface SessionReceipt {
@@ -165,7 +165,7 @@ export const DEPTH_CAP_DAYS = 30;
 export function endSession(lib: Library, now = new Date(), caughtUp: boolean | "check" = false, which?: string): Promise<EndReceipt> {
   return withLock(paths.lock(lib), () => {
     // A rating or Undo from another window cannot slip between checking the queue and writing the receipt.
-    const empty = caughtUp === "check" ? dueQueue(lib, now).length === 0 : caughtUp;
+    const empty = caughtUp === "check" ? isCaughtUp(lib, now) : caughtUp;
     return receipt(lib, now, empty, which ?? openSessionId(lib));
   });
 }
