@@ -24,6 +24,7 @@ import { attachAudiobook } from "../src/audiobook.ts";
 import { absolutize, rewrite } from "../src/ingest/links.ts";
 import { episodeHeading, htmlToDoc, inlineMath, shownDate } from "../src/ingest/web.ts";
 import { hasText } from "../src/ingest/page.ts";
+import { faceOf } from "../src/ingest/pdf.ts";
 import { mathmlToTex } from "../src/ingest/mathml.ts";
 import { ommlToTex } from "../src/ingest/omml.ts";
 import { pdfToDoc, SCAN_UNREAD } from "../src/ingest/pdf.ts";
@@ -967,6 +968,14 @@ describe("import coverage: files", () => {
     expect(b).toContain("The name `__init__` has two underscores on each side, and `interval *= 2` doubles the gap after every answer");
     expect(b).toContain("\n\n\\# starts a comment in Python, so"); // a sentence that starts with # is still a sentence
     expect(b.replace(/```[\s\S]*?```/g, "").match(/^#+ .*$/gm)).toEqual(["## Spacing in Code"]); // the only heading
+  });
+
+  // Pro Git's PDFs (Asciidoctor) set code in M+ 1mn, whose name says "mono" nowhere: 500 pages came in with two
+  // code blocks, the rest as prose with its lines joined (F-new-pdf-book-code). The fixture's Courier is the one
+  // typewriter face a test can draw without shipping a font, so the names are checked here.
+  test("PDF: code is known by its typewriter face under the names book tools use (Asciidoctor's M+ 1mn, Source Code Pro, Fira Code)", () => {
+    for (const mono of ["ab480e+mplus1mn-regular", "ABCDEF+mplus-1m-bold", "MPLUS1Code-Regular", "SourceCodePro-Regular", "FiraCode-Retina", "CascadiaCode", "Iosevka-Term", "LucidaConsole", "LetterGothicStd", "Hack-Regular", "Courier", "DejaVuSansMono", "CMTT10"]) expect([mono, faceOf(mono).mono]).toEqual([mono, true]);
+    for (const prose of ["40a64e+NotoSerif", "NotoSerif-Bold", "Monotype-Corsiva", "Hackney-Regular", "MPlusRounded1c", "TimesNewRoman", "CodeNext-Bold"]) expect([prose, faceOf(prose).mono]).toEqual([prose, undefined]);
   });
 
   test("PDF: footnotes, bold and italic, powers, hyphens at line and page ends, running heads written last", async () => {
