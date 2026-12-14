@@ -1211,7 +1211,7 @@ journey("side panel tabs: a click glides the pill to the new tab, a key moves it
   if (await page.locator(".seg-ghost").count()) throw new Error("a key glided the pill: keys land at once");
 }, "chromium"); // Chromium: the frame times are read over its DevTools session
 
-journey("side panel tabs: after a click on a tab, Tab still lands on a tab with its ring, the arrows move between them and Enter opens one (F-new-tab-strip)", async (page) => {
+journey("side panel tabs: after a click on a tab, Tab still lands on a tab with its ring, and an arrow opens the tab it moves to, the keys staying on the strip (F-new-tab-strip, F-new-side-tabs-arrows)", async (page) => {
   await openSource(page, AGENTS);
   await page.locator(".side-tabs").waitFor();
   await page.getByRole("tab", { name: "Source note" }).click();
@@ -1230,10 +1230,15 @@ journey("side panel tabs: after a click on a tab, Tab still lands on a tab with 
   await until(`⇧Tab lands on the Collected tab (focus is on ${await held()})`, async () => (await held()) === "tab: Collected");
   const ring = await page.evaluate(() => getComputedStyle(document.activeElement!).boxShadow);
   if (!/inset/.test(ring)) throw new Error(`the tab holding focus draws no ring: box-shadow ${ring}`);
+  const open = async (name: string) => (await page.getByRole("tab", { name }).getAttribute("aria-selected")) === "true";
   await page.keyboard.press("ArrowLeft");
   await until(`← moves to the Source note tab (focus is on ${await held()})`, async () => (await held()) === "tab: Source note");
-  await page.keyboard.press("Enter");
-  await until("Enter opens it", async () => (await page.getByRole("tab", { name: "Source note" }).getAttribute("aria-selected")) === "true");
+  await until("← opened Source note without Enter", () => open("Source note"));
+  await page.locator(".side-note .ProseMirror, .mynotes-text").first().waitFor();
+  await page.waitForTimeout(300);
+  if ((await held()) !== "tab: Source note") throw new Error(`the note opening took the keys off the strip: focus is on ${await held()}`);
+  await page.keyboard.press("ArrowRight");
+  await until("→ opened Collected, the keys still on the strip", async () => (await open("Collected")) && (await held()) === "tab: Collected");
 });
 
 journey("reader: a source with pictures above his place reopens on the passage he left, though the pictures have not loaded again (F444)", async (page) => {
