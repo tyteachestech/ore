@@ -110,7 +110,7 @@ Body: Markdown. For YouTube, paragraphs carry `[mm:ss]` markers at the start. Fo
  "marks":["card","question","apply"],"questionText":"Why now?","plan":"Try this in the next demo",
  "questionStatus":"open","tryStatus":"open"}
 ```
-With independent marks (D-new-combined), `marks` is authoritative. Its order is card, question, apply. An empty array means plain. The first mark (or keep) and its status supply the legacy fields. The question and plan have independent words and completion. An absent array denotes the old format, where a question or plan used the note and status. Read it in place and split it on edit. No bulk migration.
+With independent marks (D425), `marks` is authoritative. Its order is card, question, apply. An empty array means plain. The first mark (or keep) and its status supply the legacy fields. The question and plan have independent words and completion. An absent array denotes the old format, where a question or plan used the note and status. Read it in place and split it on edit. No bulk migration.
 
 `deleted` hides a highlight: omitted from `ore show --annotations`, search, anchor checks and drafting. Cards already drafted from it stay.
 Anchoring: TextQuoteSelector (exact, prefix, suffix) + TextPositionSelector (start, end) over the doc body. Re-anchor by position first, then exact match, then fuzzy (approx string match) when `text_sha256` changed.
