@@ -19,7 +19,7 @@ export function unzip(data: Uint8Array, filter?: UnzipFileFilter, max = MAX_UNZI
   });
   // A zip that does not say its names are UTF-8 has them read letter per byte. Some writers store UTF-8 anyway
   // (Asciidoctor's EPUBs), so a chapter named in Japanese was never found under the name the book calls it by,
-  // and the book was refused as damaged (F-new-zip-names). A name whose bytes read as UTF-8 is taken as UTF-8:
+  // and the book was refused as damaged (F1360). A name whose bytes read as UTF-8 is taken as UTF-8:
   // a guess, since the flag is not handed over, but Latin-1 letters that spell valid UTF-8 are not a name anyone gives.
   for (const name of Object.keys(files)) {
     if (!/[\x80-\xff]/.test(name) || /[^\x00-\xff]/.test(name)) continue;

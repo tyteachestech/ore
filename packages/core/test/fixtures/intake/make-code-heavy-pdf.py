@@ -1,7 +1,7 @@
 # Makes files/code-heavy.pdf and files/typed.pdf, written for Ore.
 # code-heavy.pdf: a page of a cookbook that is more code than prose (about six letters in ten), as the Chinese
 # Pro Git is once its short Chinese sentences are counted against its long command lines: its code was read as
-# prose, as if the whole book were typed in Courier (F-new-pdf-book-code).
+# prose, as if the whole book were typed in Courier (F1364).
 # typed.pdf: a paper typed in Courier throughout, under a heading in Times: prose, not one long code block.
 # Run: python3 make-code-heavy-pdf.py (needs reportlab).
 from reportlab.lib.pagesizes import letter

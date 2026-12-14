@@ -160,8 +160,8 @@ describe("import coverage: web pages", () => {
   });
 
   // Google's blogs (Testing, Developers, Security) send the post inside <script type="text/template"> for the page's
-  // script to draw, so only the comments under it were text: they were saved as the article (F-new-template-post).
-  test("a post the page keeps in a script template is the article, not the comments under it (F-new-template-post)", async () => {
+  // script to draw, so only the comments under it were text: they were saved as the article (F1362).
+  test("a post the page keeps in a script template is the article, not the comments under it (F1362)", async () => {
     const d = await htmlToDoc(web("post-in-template.html"), "https://claynotes.example/2026/05/why-a-pot-cracks.html");
     expect(d.title).toBe("Why a pot cracks in the kiln");
     expect(d.markdown).toContain("A pot cracks in the kiln when water trapped in the clay turns to steam");
@@ -171,7 +171,7 @@ describe("import coverage: web pages", () => {
     expect(d.markdown).not.toContain("my own clay cracked twice");
   });
 
-  // Five kinds of site in the corpus kept their site or book in the title (F-new-title-site-suffix).
+  // Five kinds of site in the corpus kept their site or book in the title (F1368).
   test("a title drops its site or book however the site writes it: after two spaces, in brackets, as the page's top heading, by its address", async () => {
     const para = "Clay shrinks as it dries, and it shrinks most where it is thickest, so a thick foot pulls at a thin wall. ".repeat(4);
     const page = (title: string, body: string, head = "") => `<html><head><title>${title}</title>${head}</head><body>${body}<article><p>${para}</p><p>${para}</p></article></body></html>`;
@@ -211,7 +211,7 @@ describe("import coverage: web pages", () => {
     expect(d.markdown).not.toMatch(/\{ix\}|\{x\}|<sup>|&#91;/);
   });
 
-  // rfc-editor.org's RFC pages are sixteen <pre> blocks and nothing else: refused as "almost no text" (F-new-pre-page).
+  // rfc-editor.org's RFC pages are sixteen <pre> blocks and nothing else: refused as "almost no text" (F1363).
   test("a page that is all preformatted text (an RFC) is read as the text it is, with its sections as headings", async () => {
     const pages = readFileSync(file("standard-paged.txt"), "utf8").split("\f\n").map((p) => `<pre>${p.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</pre>`);
     const d = await htmlToDoc(`<html><head><title>KC 12: The Kiln Firing Schedule for Stoneware</title></head><body>${pages.join("<hr>")}</body></html>`, "https://kiln.example/kc/kc12.html");
@@ -996,14 +996,14 @@ describe("import coverage: files", () => {
   });
 
   // Lecture slides from MIT OCW were titled "MIT6_0001F16_Welcome", the name in the PDF's own title field
-  // (F-new-slides-pdf-title). The first slide's heading names them, as it does a PDF with no title at all.
+  // (F1365). The first slide's heading names them, as it does a PDF with no title at all.
   test("PDF: a file's name left in the title field (one word with an underscore and a number) is no title", () => {
     for (const junk of ["MIT6_0001F16_Welcome", "lec_03", "hw2_solutions_v3"]) expect(cleanTitle(junk)).toBeUndefined();
     for (const real of ["__init__", "snake_case", "GPT-4", "Fahrenheit 451", "C_3 symmetry in 2D"]) expect(cleanTitle(real)).toBe(real);
   });
 
   // The Chinese Pro Git is more code than prose by the letter (46%), so all its typewriter text was read as a
-  // paper typed in Courier and its listings came in as sentences (F-new-pdf-book-code).
+  // paper typed in Courier and its listings came in as sentences (F1364).
   test("PDF: a book that is more code than prose keeps its code; a paper typed in Courier throughout is prose", async () => {
     const lib = await tempLibrary();
     const book = (await addSource(lib, file("code-heavy.pdf"))).body;
@@ -1015,7 +1015,7 @@ describe("import coverage: files", () => {
   });
 
   // Pro Git's PDFs (Asciidoctor) set code in M+ 1mn, whose name says "mono" nowhere: 500 pages came in with two
-  // code blocks, the rest as prose with its lines joined (F-new-pdf-book-code). The fixture's Courier is the one
+  // code blocks, the rest as prose with its lines joined (F1364). The fixture's Courier is the one
   // typewriter face a test can draw without shipping a font, so the names are checked here.
   test("PDF: code is known by its typewriter face under the names book tools use (Asciidoctor's M+ 1mn, Source Code Pro, Fira Code)", () => {
     for (const mono of ["ab480e+mplus1mn-regular", "ABCDEF+mplus-1m-bold", "MPLUS1Code-Regular", "SourceCodePro-Regular", "FiraCode-Retina", "CascadiaCode", "Iosevka-Term", "LucidaConsole", "LetterGothicStd", "Hack-Regular", "Courier", "DejaVuSansMono", "CMTT10"]) expect([mono, faceOf(mono).mono]).toEqual([mono, true]);
@@ -1076,7 +1076,7 @@ describe("import coverage: files", () => {
   });
 
   // TensorFlow's tutorials open with a table of "Run in Google Colab" buttons written in HTML: it came in as 22
-  // pieces of raw HTML, which the reader does not show, and its icons as missing pictures (F-new-colab-buttons).
+  // pieces of raw HTML, which the reader does not show, and its icons as missing pictures (F1366).
   test("notebook: HTML in a Markdown cell (Colab's row of buttons, a boxed note) comes in as links and text, not raw HTML", async () => {
     const item = await addSource(await tempLibrary(), file("colab-buttons.ipynb"));
     expect(item.meta.title).toBe("Firing a kiln, step by step");
@@ -1335,7 +1335,7 @@ describe("import coverage: awkward files", () => {
     await expect(addSource(lib, "ftp://example.com/file.txt")).rejects.toThrow(/web links \(http or https\)/);
   });
 
-  test("a README titled with a link and badges is named by its words, not their markup (F-new-readme-title)", async () => {
+  test("a README titled with a link and badges is named by its words, not their markup (F1361)", async () => {
     const item = await addSource(await tempLibrary(), file("readme-badges.md"));
     expect(item.meta.title).toBe("Kiln");
     // The heading stays in the text as its author wrote it.
@@ -1343,7 +1343,7 @@ describe("import coverage: awkward files", () => {
     expect(item.body).toContain("This README was written for Ore's tests.");
   });
 
-  // Project Gutenberg's Frankenstein came in as 78,000 words with no headings, licence and all (F-new-txt-book-outline).
+  // Project Gutenberg's Frankenstein came in as 78,000 words with no headings, licence and all (F1367).
   test("a book as plain text has its chapters as its outline, its own title and author, and no licence around it", async () => {
     const item = await addSource(await tempLibrary(), file("book-plain.txt"));
     expect(item.meta.title).toBe("The Kiln Year or A Potter's Seasons");
@@ -1354,7 +1354,7 @@ describe("import coverage: awkward files", () => {
     expect(item.body).not.toMatch(/anyone anywhere at no cost|licence text is not part|\*\*\*/);
   });
 
-  // An RFC's .txt came in with its page header and footer on every page and no headings (F-new-pre-page).
+  // An RFC's .txt came in with its page header and footer on every page and no headings (F1363).
   test("a standard as paged plain text has its sections as its outline, no page heads or feet, and its grammar and drawing as written", async () => {
     const item = await addSource(await tempLibrary(), file("standard-paged.txt"));
     expect(item.meta.title).toBe("The Kiln Firing Schedule for Stoneware");
@@ -2238,7 +2238,7 @@ describe("import coverage: EPUB", () => {
     expect(item.body).toContain("The second chapter follows the first.");
   });
 
-  test("EPUB: chapters named in Japanese whose zip does not say its names are UTF-8 are found (F-new-zip-names)", async () => {
+  test("EPUB: chapters named in Japanese whose zip does not say its names are UTF-8 are found (F1360)", async () => {
     const item = await addSource(await tempLibrary(), file("unflagged-names.epub"));
     expect(item.meta.title).toBe("川の本");
     expect(item.body).toContain("川は春になるとあふれる。町は丘の上へ移った。");

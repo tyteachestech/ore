@@ -72,7 +72,7 @@ const ENTITY: Record<string, string> = { middot: "·", amp: "&", nbsp: " ", mdas
 const PICTURE = /\[!\[[^\]]*\]\((?:[^()]|\([^()]*\))*\)\]\((?:[^()]|\([^()]*\))*\)|!\[[^\]]*\]\((?:[^()]|\([^()]*\))*\)|<img\b[^>]*>/gi;
 /** A heading as a title: its words, without its markup. A README's first heading is often its name as a link,
  *  then a row of badges ("# [React](…) &middot; [![license](…)](…)"), and the source was named by all 800 letters
- *  of it (F-new-readme-title). Badges and other pictures go, with what joined them to the words; a link is its
+ *  of it (F1361). Badges and other pictures go, with what joined them to the words; a link is its
  *  text and an entity its character. A heading that is only a picture (a logo) is named by the picture's
  *  description, or not at all. Its own numbers and dashes stay ("1. Setup", "--verbose"). */
 function headingWords(heading: string): string {
