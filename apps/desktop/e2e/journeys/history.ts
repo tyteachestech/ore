@@ -62,6 +62,8 @@ journey("a highlight removed, then its source's highlights restored from the his
 });
 
 journey("a whole day rolled back from the history while Home is open: what was due is due again, and ⌘Z on a rating the roll-back took says so", async (page) => {
+  const day = () => new Date().toISOString().slice(0, 10);
+  const started = day();
   const before = ((await ore("today")) as { due: number }).due;
   if (before < 1) throw new Error("needs an exercise due");
   const good = await commit();
@@ -77,7 +79,9 @@ journey("a whole day rolled back from the history while Home is open: what was d
   await awayAndBack(page);
   await until("Home offers the review again", () => page.getByRole("button", { name: "Start review" }).isVisible());
   const after = ((await ore("today")) as { due: number }).due;
-  if (after !== before) throw new Error(`${after} due after the roll-back, ${before} before the session`);
+  // When the day turned under the journey (CI at midnight UTC), the exercises the seed drafted that day and held
+  // back (D65) are due too: then no fewer than before (F-new-rollback-journey-midnight).
+  if (day() === started ? after !== before : after < before) throw new Error(`${after} due after the roll-back, ${before} before the session`);
   // The rating ⌘Z would take back is gone from the log: it says so in words, not a timestamp and an id.
   await page.keyboard.press("Meta+z");
   await page.locator(".toast").filter({ hasText: "Couldn’t undo" }).filter({ hasText: "that rating is no longer in the library" }).waitFor();
