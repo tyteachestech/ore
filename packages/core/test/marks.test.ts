@@ -1,4 +1,9 @@
 import { expect, test } from "bun:test";
+import { addHighlight, findAnnotation, reviseAnnotation } from "../src/annotations.ts";
+import { createItem } from "../src/items.ts";
+import { answerQuestion, listQuestions } from "../src/questions.ts";
+import { listTries, markTried, planTry, useCount } from "../src/tries.ts";
+import { tempLibrary } from "./helpers.ts";
 import { AnnotationSchema } from "../src/annotations.ts";
 import { hasMark, marksOf, markStatus, markText, withMarks, withMarkText } from "../src/marks.ts";
 
@@ -22,4 +27,39 @@ test("an older answered question keeps its own words and status through marking 
   expect(markText(back, "apply")).toBe("Look it up");
   expect(markStatus(back, "apply")).toBe("open");
   expect(old.marks).toBeUndefined();
+});
+
+test("one passage can have an answered question and an open plan, preserving answers and uses when both are hidden", async () => {
+  const lib = await tempLibrary();
+  const item = await createItem(lib, { type: "markdown", title: "Practice", body: "Try retrieval.", skills: ["learning"] });
+  const a = addHighlight(item, { exact: item.body.trim(), intent: "card", note: "My note" });
+  reviseAnnotation(item, a, { marks: ["card", "question", "apply"], note: "How often?" }, "question");
+  const read = () => findAnnotation(lib, a.id).annotation;
+  expect(listQuestions(lib)[0]).toMatchObject({ id: a.id, note: "How often?", status: "open" });
+  const { question } = await answerQuestion(lib, a.id, { text: "Daily", card: true });
+  expect(question).toMatchObject({ questionText: "How often?", questionStatus: "done", note: "My note" });
+  expect(listQuestions(lib)[0]).toMatchObject({ note: "How often?", status: "done" });
+  expect(listTries(lib)[0]).toMatchObject({ id: a.id, status: "open" });
+  const { tried } = await planTry(lib, a.id, { plan: "Sketch", pick: true });
+  expect(tried.plan).toBe("Sketch");
+  await markTried(lib, a.id, { reflection: "Worked", next: "Recall" });
+  expect(listTries(lib)[0]).toMatchObject({ note: "Recall", status: "open", uses: [{ plan: "Sketch", reflection: "Worked" }] });
+  reviseAnnotation(item, read(), { marks: [] });
+  expect(listQuestions(lib)).toEqual([]);
+  expect(listTries(lib)).toEqual([]);
+  await expect(answerQuestion(lib, a.id, { text: "Late" })).rejects.toThrow(/not a question/);
+  await expect(markTried(lib, a.id, {})).rejects.toThrow(/not a try/);
+  reviseAnnotation(item, read(), { marks: ["question", "apply"] });
+  await markTried(lib, a.id, { reflection: "Useful" });
+  reviseAnnotation(item, read(), { status: "open" }, "question");
+  expect(listQuestions(lib)[0]).toMatchObject({ status: "open", answers: [{ text: "Daily" }], note: "How often?" });
+  expect(listTries(lib)[0]).toMatchObject({ status: "done", note: "Recall", reflection: "Useful" });
+  expect(useCount(read())).toBe(2);
+  await markTried(lib, a.id, { undo: true });
+  await markTried(lib, a.id, { undo: true });
+  expect(listTries(lib)[0]).toMatchObject({ status: "done", note: "Sketch", uses: [] });
+  expect(read()).toMatchObject({ note: "My note", plan: "Sketch", questionText: "How often?", status: "open" });
+  reviseAnnotation(item, read(), { status: "deleted" });
+  await expect(planTry(lib, a.id, { plan: "Late" })).rejects.toThrow(/not a try/);
+  await expect(answerQuestion(lib, a.id, { done: true })).rejects.toThrow(/not a question/);
 });

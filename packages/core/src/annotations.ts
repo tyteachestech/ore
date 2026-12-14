@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { MARKS } from "./marks.ts";
+import { MARKS, hasMark, marksOf, markText, withMarks, withMarkText, type MarkField } from "./marks.ts";
 import { z } from "zod";
 import { appendJsonl, deviceLog, latestRevs, logFiles, readLog, sha256 } from "./fsutil.ts";
 import { nowIso, ulid } from "./ids.ts";
@@ -108,16 +108,16 @@ export function addHighlight(item: Item, input: HighlightInput): Annotation {
   if (!span) throw new Error(`text not found in item ${item.meta.id}: "${input.exact.slice(0, 60)}"`);
   const live = readAnnotations(item).filter((a) => !a.point);
   const same = live.find((a) => a.start === span.start && a.end === span.end);
-  // With a note (a plan, a question) it is that one highlight, revised: the words he typed never vanish.
-  if (same) {
-    const patch: AnnotationPatch = input.note?.trim() ? { intent: input.intent, note: input.note.trim() } : {};
-    if (input.looked_up && !same.looked_up) patch.looked_up = true;
-    return Object.keys(patch).length ? reviseAnnotation(item, same, patch) : same;
-  }
   const edge = live.filter((a) => a.start < span.end && a.end > span.start && !(a.start <= span.start && a.end >= span.end));
-  if (edge.length === 1) {
-    const a = edge[0]!;
-    return reviseAnnotation(item, a, { ...quoteSelector(item.body, Math.min(a.start, span.start), Math.max(a.end, span.end)), ...(input.looked_up && { looked_up: true }) });
+  const existing = same ?? (edge.length === 1 ? edge[0] : undefined);
+  if (existing) {
+    // Reselecting with a plan or question adds to this one passage, even if it grew at the same time.
+    const patch: AnnotationPatch = same ? {} : quoteSelector(item.body, Math.min(existing.start, span.start), Math.max(existing.end, span.end));
+    if (input.intent !== "keep" && !hasMark(existing, input.intent)) patch.marks = [...marksOf(existing), input.intent];
+    if (input.looked_up && !existing.looked_up) patch.looked_up = true;
+    if (input.note?.trim()) patch.note = input.note.trim();
+    const field = input.intent === "card" ? "keep" : input.intent;
+    return Object.keys(patch).length ? reviseAnnotation(item, existing, patch, patch.note ? field : undefined) : existing;
   }
   const ann: Annotation = {
     id: ulid(),
@@ -179,20 +179,45 @@ export function findAnnotation(lib: Library, ref: string): { item: Item; annotat
   return { item: findItem(lib, hit.dir.slice(-26)), annotation: hit.annotation };
 }
 
+export function onlyQuestion(a: Annotation): boolean {
+  return marksOf(a).length === 1 && hasMark(a, "question") && !markText(a, "keep");
+}
+
 /** A snippet that only carries a question (typed on a skill page, or captured with Question intent) or
  *  a try he typed in the Forge (D322): nothing to read, so it lives under Questions or in the Forge
  *  and stays out of the source lists, also once it is deleted (else it would turn up under To read). */
 export function isQuestionOnly(item: Item): boolean {
   if (item.meta.type !== "snippet") return false;
   const all = latestRevs(annotationRevs(item.dir));
-  return all.length > 0 && all.every((a) => a.intent === "question" || (a.intent === "apply" && !!a.point));
+  return all.length > 0 && all.every((a) => onlyQuestion(a) || (a.point && marksOf(a).length === 1 && hasMark(a, "apply") && !markText(a, "keep")));
 }
 
-export type AnnotationPatch = Partial<Pick<Annotation, "note" | "intent" | "status" | "exact" | "prefix" | "suffix" | "start" | "end" | "answers" | "card" | "reflection" | "uses" | "looked_up" | "when" | "obstacle" | "picked" | "done_at" | "line">>;
+export type AnnotationPatch = Partial<Pick<Annotation, "marks" | "note" | "questionText" | "questionStatus" | "plan" | "tryStatus" | "intent" | "status" | "exact" | "prefix" | "suffix" | "start" | "end" | "answers" | "card" | "reflection" | "uses" | "looked_up" | "when" | "obstacle" | "picked" | "done_at" | "line">>;
 
 // Edits never rewrite history: they append the same id with rev + 1.
-export function reviseAnnotation(item: Item, current: Annotation, patch: AnnotationPatch): Annotation {
-  const next = AnnotationSchema.parse({ ...current, ...patch, rev: current.rev + 1, ts: nowIso() });
+export function reviseAnnotation(item: Item, current: Annotation, patch: AnnotationPatch, field?: MarkField): Annotation {
+  const { intent, marks, status, ...rest } = patch;
+  let updated = { ...current, ...patch };
+  // Keep the old shape for a single-intent writer. Snapshot completion before a deletion
+  // so even undoing a delete that formerly had only one status can restore it.
+  const separate = "questionText" in patch || "questionStatus" in patch || "plan" in patch || "tryStatus" in patch;
+  if (current.marks || marks || field || separate || (intent && intent !== current.intent) || (status === "deleted" && current.status === "done")) {
+    const selected = marks ?? (intent ? (intent === "keep" ? [] : [intent]) : marksOf(current));
+    let a = withMarks(current, selected);
+    if ("note" in patch) {
+      const target = field ?? (intent === "question" || intent === "apply" ? intent : "keep");
+      a = withMarkText(a, target, patch.note ?? "");
+      delete rest.note;
+    }
+    if (status) {
+      const target = field ?? a.intent;
+      if (status === "deleted" || a.status === "deleted") a.status = status;
+      else if (target === "question") a.questionStatus = status;
+      else if (target === "apply") a.tryStatus = status;
+    }
+    updated = withMarks({ ...a, ...rest }, selected);
+  }
+  const next = AnnotationSchema.parse({ ...updated, rev: current.rev + 1, ts: nowIso() });
   append(item, next);
   return next;
 }

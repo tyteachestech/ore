@@ -1,5 +1,6 @@
 import { relative, resolve } from "node:path";
-import { markSkillFolders, originalViewFile } from "@ore/core";
+import { MARKS, marksOf, markText, markView } from "@ore/core/marks";
+import { markSkillFolders, originalViewFile, paths, withLock } from "@ore/core";
 import {
   digAnswer, digAsk, digReady, digState, dropDig, endDig, startDig, type Dig,
   reimportSource,
@@ -340,32 +341,48 @@ export const itemCommands: Record<string, Command> = {
   },
 
   annotate: {
-    usage: '<annotation> [--note n [--note-was w]] [--intent i] [--status open|done|deleted] [--exact "<text>" [--start N]] [--looked-up]   appends a new rev; deleted hides the highlight; --exact moves its passage (edges dragged); --looked-up: he opened Explain on it; --note-was: the note as the writer last read it, so one changed since is kept above the new one (merged: true), never written over',
-    options: { note: { type: "string" }, "note-was": { type: "string" }, intent: { type: "string" }, status: { type: "string" }, exact: { type: "string" }, start: { type: "string" }, "looked-up": { type: "boolean" } },
+    usage: '<annotation> [--mark card|question|apply --enabled true|false | --marks=card,question,apply | --intent i] [--field keep|question|apply] [--note n [--note-was w]] [--status open|done|deleted] [--exact "<text>" [--start N]] [--looked-up]   toggle one mark or set all (--marks= clears); --field selects the note, question or plan for text and completion; deleted hides the whole highlight; --note-was keeps a concurrent edit above the new words',
+    options: {
+      mark: { type: "string" }, enabled: { type: "string" }, marks: { type: "string" }, field: { type: "string" },
+      note: { type: "string" }, "note-was": { type: "string" }, intent: { type: "string" }, status: { type: "string" },
+      exact: { type: "string" }, start: { type: "string" }, "looked-up": { type: "boolean" },
+    },
     async run([ref], f) {
       const lib = openLibrary();
-      const found = findAnnotation(lib, need(ref, "<annotation>"));
-      const { item } = found;
-      let annotation = found.annotation;
-      const patch: AnnotationPatch = {};
-      // Two windows on one note (real-use round 9): the app reads the library again only after a while away, so the
-      // writer says what it read, and a note changed since stays, above the new words.
-      let merged = false;
-      if (f.note !== undefined) {
-        const note = (str(f.note) ?? "").trim(), stored = (annotation.note ?? "").trim();
-        merged = f["note-was"] !== undefined && !!stored && stored !== (str(f["note-was"]) ?? "").trim() && stored !== note;
-        patch.note = (merged ? (note ? `${stored}\n\n${note}` : stored) : note) || undefined;
-      }
-      if (f.intent !== undefined) patch.intent = oneOf(f.intent, INTENTS, "intent");
-      if (f.status !== undefined) patch.status = oneOf(f.status, AnnotationStatus.options, "status");
-      if (f.exact !== undefined) annotation = moveHighlight(item, annotation, need(str(f.exact), "--exact"), int(f.start, "start"));
-      if (f["looked-up"] && !annotation.looked_up) patch.looked_up = true;
-      if (!Object.keys(patch).length) {
-        if (f.exact !== undefined || f["looked-up"]) return { data: annotation, text: `Annotation ${annotation.id} rev ${annotation.rev}` };
-        throw new Error("nothing to change (--note, --intent, --status, --exact or --looked-up)");
-      }
-      const next = reviseAnnotation(item, annotation, patch);
-      return { data: merged ? { ...next, merged } : next, text: `Annotation ${next.id} rev ${next.rev}${merged ? "\nThe note had changed since: both are kept" : ""}` };
+      const mark = oneOf(f.mark, MARKS, "mark");
+      const enabled = oneOf(f.enabled, ["true", "false"] as const, "enabled");
+      const field = oneOf(f.field, ["keep", "question", "apply"] as const, "field");
+      if (!!mark !== !!enabled) throw new Error("give --mark and --enabled together");
+      if ([mark, f.marks, f.intent].filter((v) => v !== undefined).length > 1) throw new Error("choose one of --mark, --marks or --intent");
+      return withLock(paths.lock(lib), () => {
+        const found = findAnnotation(lib, need(ref, "<annotation>"));
+        const { item } = found;
+        let annotation = found.annotation;
+        const patch: AnnotationPatch = {};
+        if (mark) {
+          const selected = marksOf(annotation);
+          patch.marks = enabled === "true" ? [...selected, mark] : selected.filter((m) => m !== mark);
+        }
+        if (f.marks !== undefined) patch.marks = strs(f.marks).map((m) => oneOf(m, MARKS, "marks")!);
+        if (f.intent !== undefined) patch.intent = oneOf(f.intent, INTENTS, "intent");
+        if (f.status !== undefined) patch.status = oneOf(f.status, AnnotationStatus.options, "status");
+        // Two windows on one field: keep a concurrent edit above the new words.
+        let merged = false;
+        if (f.note !== undefined) {
+          const target = field ?? patch.intent ?? (annotation.marks || patch.marks ? "keep" : annotation.intent);
+          const note = (str(f.note) ?? "").trim(), stored = markText(annotation, target === "card" ? "keep" : target).trim();
+          merged = f["note-was"] !== undefined && !!stored && stored !== (str(f["note-was"]) ?? "").trim() && stored !== note;
+          patch.note = (merged ? (note ? `${stored}\n\n${note}` : stored) : note) || undefined;
+        }
+        if (f.exact !== undefined) annotation = moveHighlight(item, annotation, need(str(f.exact), "--exact"), int(f.start, "start"));
+        if (f["looked-up"] && !annotation.looked_up) patch.looked_up = true;
+        if (!Object.keys(patch).length) {
+          if (f.exact !== undefined || f["looked-up"]) return { data: annotation, text: `Annotation ${annotation.id} rev ${annotation.rev}` };
+          throw new Error("nothing to change (--note, --mark, --marks, --intent, --status, --exact or --looked-up)");
+        }
+        const next = reviseAnnotation(item, annotation, patch, field);
+        return { data: merged ? { ...next, merged } : next, text: `Annotation ${next.id} rev ${next.rev}${merged ? "\nThe note had changed since: both are kept" : ""}` };
+      });
     },
   },
 
@@ -400,7 +417,8 @@ export const itemCommands: Record<string, Command> = {
       const lib = openLibrary();
       const { question, item } = await answerQuestion(lib, need(ref, "<question>"), { text: str(f.text), item: str(f.item), quote: str(f.quote), done: !!f.done, card: !!f.card, remove: str(f.remove), edit: str(f.edit) });
       const enrich = f.card ? startEnrich(lib, item.meta.id) : "skipped";
-      return { data: { ...question, enrich }, text: `Question ${question.id}: ${question.status === "done" ? "answered" : "open"}, ${question.answers?.length ?? 0} contribution(s)${f.card ? `; card draft ${enrich}` : ""}` };
+      const view = markView(question, "question");
+      return { data: { ...view, enrich }, text: `Question ${question.id}: ${view.status === "done" ? "answered" : "open"}, ${question.answers?.length ?? 0} contribution(s)${f.card ? `; card draft ${enrich}` : ""}` };
     },
   },
 
@@ -460,7 +478,8 @@ export const itemCommands: Record<string, Command> = {
       }
       const { tried, item, card } = await markTried(lib, need(ref, "<try>"), { reflection: str(f.text), next: str(f.next), again: !!f.again, undo: !!f.undo });
       const enrich = card ? startEnrich(lib, item.meta.id) : "skipped";
-      return { data: { ...tryView(item, tried), enrich }, text: `Try ${tried.id}: ${tried.status === "done" ? "tried" : "to try"}${card ? `; card draft ${enrich}` : ""}` };
+      const view = tryView(item, tried);
+      return { data: { ...view, enrich }, text: `Try ${tried.id}: ${view.status === "done" ? "tried" : "to try"}${card ? `; card draft ${enrich}` : ""}` };
     },
   },
 

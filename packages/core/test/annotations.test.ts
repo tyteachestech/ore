@@ -136,14 +136,16 @@ describe("questions (D47)", () => {
     expect(inside.id).not.toBe(h.id);
   });
 
-  test("highlighting an already highlighted passage with a note keeps one highlight, now with that intent and note", async () => {
+  test("marking a question to try keeps both marks on a single passage, even when its edge grows", async () => {
     // `ore highlight --intent apply --note "<plan>"` over a passage he already marked (the /ore skill, the CLI):
     // the plan must not vanish silently, and the passage never gets a second highlight (one highlight per idea).
     const lib = await tempLibrary();
     const { item } = await addSnippet(lib, { text: TEXT });
-    const h = addHighlight(item, { exact: "Retrieval practice strengthens memory", intent: "question" });
+    const h = addHighlight(item, { exact: "Retrieval practice strengthens memory", intent: "question", note: "Why?" });
     const tried = addHighlight(findItem(lib, item.meta.id), { exact: "Retrieval practice strengthens memory", intent: "apply", note: "Open the next lesson with a quiz" });
-    expect(tried).toMatchObject({ id: h.id, rev: 2, intent: "apply", note: "Open the next lesson with a quiz" });
+    expect(tried).toMatchObject({ id: h.id, rev: 2, marks: ["question", "apply"], questionText: "Why?", plan: "Open the next lesson with a quiz" });
+    const grown = addHighlight(item, { exact: "strengthens memory more", intent: "card", note: "Core idea" });
+    expect(grown).toMatchObject({ id: h.id, rev: 3, marks: ["card", "question", "apply"], note: "Core idea", questionText: "Why?", plan: "Open the next lesson with a quiz" });
     expect(readAnnotations(findItem(lib, item.meta.id)).filter((a) => a.id === h.id)).toHaveLength(1);
   });
 
@@ -219,3 +221,14 @@ describe("Card here: a card from a typed line", () => {
   });
 });
 
+
+test("a snippet shared with a try or containing a separate note stays readable as a source", async () => {
+  const lib = await tempLibrary();
+  const { item, annotation } = await addSnippet(lib, { text: "A passage", intent: "question", note: "Why?" });
+  const shared = reviseAnnotation(item, annotation, { marks: ["question", "apply"] });
+  expect(isQuestionOnly(item)).toBe(false);
+  expect(listQuestions(lib)[0]?.typed).toBe(false);
+  reviseAnnotation(item, shared, { marks: ["question"], note: "My note" }, "keep");
+  expect(isQuestionOnly(item)).toBe(false);
+  expect(listQuestions(lib)[0]?.typed).toBe(false);
+});

@@ -50,3 +50,8 @@ export function withMarkText<T extends Annotation>(a: T, kind: MarkField, text: 
   const field = kind === "keep" ? "note" : kind === "question" ? "questionText" : "plan";
   return { ...withMarks(a, marksOf(a)), [field]: text || undefined };
 }
+
+/** For the Questions and Forge views only. Writers always use the full highlight from findAnnotation. */
+export function markView(a: Annotation, kind: "question" | "apply"): Annotation {
+  return { ...a, note: markText(a, kind) || undefined, status: markStatus(a, kind) };
+}
