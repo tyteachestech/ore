@@ -567,7 +567,11 @@ describe("import coverage: web pages", () => {
     // 2026-11-27): <dt-cite>, <dt-fn>, <d-cite> and <d-footnote> inside a paragraph split it in three.
     const b = (await htmlToDoc(web("distill-inline.html"), "https://distill.pub/2017/rolling/")).markdown;
     expect(b).toContain("the usual picture of a step \\[1, 2\\]: a walker going down");
-    expect(b).toContain("on many slopes. <sup>1</sup> That is no small gain");
+    // F1245: the first template's mark and its note in `<dt-fn-list>` are a footnote, not a bare raised number
+    // and a numbered list under "Footnotes".
+    expect(b).toContain("on many slopes.[^1] That is no small gain");
+    expect(b).toContain("[^1]: Twice as fast is the best case, on a slope shaped like a long narrow valley.");
+    expect(b).not.toMatch(/^#+ Footnotes$/m);
     expect(b).toContain("the same thing as \\[3\\] and a note kept beside its mark, still inside one sentence");
     expect(b).toContain("Written for Ore in the markup");
     expect(b).toContain("both of them stop.");
@@ -3575,16 +3579,30 @@ describe("import coverage: the grid's small holes", () => {
   });
 
   test("a zip bomb (an EPUB, Word, PowerPoint or Excel file that unpacks past a gigabyte) is refused at once, not unpacked (F760)", async () => {
-    // A few hundred bytes whose directory says one part unpacks to 4 GB (files/zip-bomb.zip): unpacked, a
-    // 1.5 MB Word file of this kind took the import to 6.6 GB of memory. fflate allocates the declared sizes.
-    const zip = readFileSync(file("zip-bomb.zip"));
-    const dir = mkdtempSync(join(tmpdir(), "ore-bomb-"));
+    // Unpacked, a 1.5 MB Word file of this kind took the import to 6.6 GB of memory: fflate allocates the declared
+    // sizes. One part of 1.5 MB that says it unpacks to 1.5 GB, about the most deflate can pack (1,032 to 1).
+    const part = new TextEncoder().encode("word/document.xml"), packed = 1_500_000, unpacked = 1_500_000_000;
+    const zip = new Uint8Array(30 + part.length + packed + 46 + part.length + 22);
+    const v = new DataView(zip.buffer);
+    const sizes = (at: number) => (v.setUint16(at, 8, true), v.setUint32(at + 10, packed, true), v.setUint32(at + 14, unpacked, true), v.setUint16(at + 18, part.length, true));
+    v.setUint32(0, 0x04034b50, true), sizes(8), zip.set(part, 30);
+    const dir = 30 + part.length + packed;
+    v.setUint32(dir, 0x02014b50, true), sizes(dir + 10), zip.set(part, dir + 46);
+    const end = dir + 46 + part.length;
+    v.setUint32(end, 0x06054b50, true), v.setUint16(end + 8, 1, true), v.setUint16(end + 10, 1, true), v.setUint32(end + 12, 46 + part.length, true), v.setUint32(end + 16, dir, true);
+    const at = mkdtempSync(join(tmpdir(), "ore-bomb-"));
     for (const name of ["book.epub", "notes.docx", "deck.pptx", "vocab.xlsx"]) {
-      writeFileSync(join(dir, name), zip);
+      writeFileSync(join(at, name), zip);
       const t = Date.now();
-      await expect(addSource(await tempLibrary(), join(dir, name))).rejects.toThrow(/unpacks to more than 1 GB/);
+      await expect(addSource(await tempLibrary(), join(at, name))).rejects.toThrow(/unpacks to more than 1 GB/);
       expect(Date.now() - t).toBeLessThan(2000);
     }
+    // A few hundred bytes whose directory says one part unpacks to 4 GB (files/zip-bomb.zip), more than deflate can
+    // pack into them: fflate 0.8.4 refuses that itself, so it reads as a damaged file, and is not unpacked either.
+    writeFileSync(join(at, "tiny.docx"), readFileSync(file("zip-bomb.zip")));
+    const t = Date.now();
+    await expect(addSource(await tempLibrary(), join(at, "tiny.docx"))).rejects.toThrow(/unpacks to more than 1 GB|That Word file is damaged/);
+    expect(Date.now() - t).toBeLessThan(2000);
   });
 
   test("a Word file whose parts unpack past the sizes they declare is refused as damaged, never unpacked past them (F760)", async () => {
