@@ -418,6 +418,86 @@
    "note": "Russian tech article (Habr)",
    "saved": "2026-12-14",
    "private": true
+  },
+  {
+   "add": "coursera-org-learn-learning-how-to-learn.html.gz",
+   "url": "https://www.coursera.org/learn/learning-how-to-learn",
+   "sha256": "1726ec3d097b6d9b1da90e546eacb0798546f6f02a874eca16fad8a521d26d04",
+   "note": "Coursera course page",
+   "saved": "2026-12-14",
+   "private": true
+  },
+  {
+   "add": "feynmanlectures-caltech-edu-i-01-html.html.gz",
+   "url": "https://www.feynmanlectures.caltech.edu/I_01.html",
+   "sha256": "bc6798873fa12e84d50418994d4c1efd1f62e5f0b7005a7b1a99c639af96e462",
+   "note": "Feynman Lectures chapter (textbook with figures)",
+   "saved": "2026-12-14",
+   "private": true
+  },
+  {
+   "add": "khanacademy-org-science-biology-cellular-respiration-and-fer.html.gz",
+   "url": "https://www.khanacademy.org/science/biology/cellular-respiration-and-fermentation/overview-of-cellular-respiration-steps/a/steps-of-cellular-respiration",
+   "sha256": "174cae492d988d5cb05c77d44136ad39205ea4daeb57d076ebf8dd04987d2f1e",
+   "note": "Khan Academy article",
+   "saved": "2026-12-14",
+   "private": true
+  },
+  {
+   "add": "karpathy-medium-com-software-2-0-a64152b37c35.html.gz",
+   "url": "https://karpathy.medium.com/software-2-0-a64152b37c35",
+   "sha256": "a3e24b2ef5e07928b3fa7ab739d759cb634ab8c1ef394ae483a1666f33ea7e94",
+   "note": "Medium article (signed out)",
+   "saved": "2026-12-14",
+   "private": true
+  },
+  {
+   "add": "reddit-com-r-explainlikeimfive-comments-1twlcet-eli5-when-yo.html.gz",
+   "url": "https://www.reddit.com/r/explainlikeimfive/comments/1twlcet/eli5_when_you_delete_a_50gb_video_file_from_a/",
+   "sha256": "5b56e22c763112486fc9f96b5a2779c5a9ecc8d9f1fc1657c253b7df71c61c40",
+   "note": "Reddit text post with comments (signed out)",
+   "saved": "2026-12-14",
+   "private": true
+  },
+  {
+   "add": "pmc-ncbi-nlm-nih-gov-articles-pmc11078833.html.gz",
+   "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11078833/",
+   "sha256": "e61ce897f229eaceb4e914cbbc6aeb1415f14956265f5e0bd31d2556c803d5b5",
+   "note": "PubMed Central article (review with tables)",
+   "saved": "2026-12-14",
+   "private": true
+  },
+  {
+   "add": "dev-to-lydiahallie-javascript-visualized-event-loop-3dif.html.gz",
+   "url": "https://dev.to/lydiahallie/javascript-visualized-event-loop-3dif",
+   "sha256": "f3f670a8c7fc993b868e691fe1d353a6715aa79138859f9ad57d2422aa6e633c",
+   "note": "dev.to post with comments and animated pictures",
+   "saved": "2026-12-14",
+   "private": true
+  },
+  {
+   "add": "x-com-karpathy-status-1886192184808149383.html.gz",
+   "url": "https://x.com/karpathy/status/1886192184808149383",
+   "sha256": "4c72e0044f2a352162a919e8ab471623440d0f3cdf6274b8be4bd2a474ad8ad3",
+   "note": "X long post (signed out)",
+   "saved": "2026-12-14",
+   "private": true
+  },
+  {
+   "add": "stackoverflow-com-questions-231767-what-does-the-yield-keywo.html.gz",
+   "url": "https://stackoverflow.com/questions/231767/what-does-the-yield-keyword-do-in-python",
+   "sha256": "b822ac9a1fc912dbf656e512eb55c3dc55e5f8ac80a81101e5bb26df4f3a273d",
+   "note": "Stack Overflow question with code and many answers",
+   "saved": "2026-12-14",
+   "private": true
+  },
+  {
+   "add": "quora-com-how-do-transistors-work.html.gz",
+   "url": "https://www.quora.com/How-do-transistors-work",
+   "sha256": "6fcb464bf40e9a8a0a9197023e1b0d116f4c63c6c2ec1f1a4683ff6f9745a9a9",
+   "note": "Quora question page (signed out)",
+   "saved": "2026-12-14",
+   "private": true
   }
  ]
 }
