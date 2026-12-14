@@ -1380,6 +1380,12 @@ journey("highlight: three marks on one passage keep their own words in the popup
   await page.keyboard.type("Which mistake?");
   await page.keyboard.press("Shift+Tab");
   await page.keyboard.type("Make the problem clear");
+  await page.keyboard.press("Shift+Tab");
+  if (!(await popup.locator(".intent.apply").evaluate((b) => b === document.activeElement))) throw new Error("a filled Note cannot tab back to its mark buttons");
+  await page.keyboard.press("Space");
+  await plan.waitFor({ state: "detached" });
+  await popup.locator(".intent.apply").click();
+  await plan.waitFor();
   const toggle = popup.getByRole("button", { name: "Try it", exact: true });
   await toggle.click();
   await plan.waitFor({ state: "detached" });
@@ -1399,6 +1405,9 @@ journey("highlight: three marks on one passage keep their own words in the popup
     if ((await head.getAttribute("aria-expanded")) === "false") await head.click();
     await section.getByText(text, { exact: true }).first().waitFor();
   }
+  await page.getByRole("button", { name: "Filter collected" }).click();
+  await page.getByRole("textbox", { name: "Filter collected" }).fill("problem clear");
+  await page.locator(".cp-questions").getByText("Which mistake?", { exact: true }).waitFor();
   const source = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === title)!;
   const { annotations } = (await ore("show", source.id)) as { annotations: { marks?: string[] }[] };
   if (annotations.length !== 1 || annotations[0]?.marks?.join() !== "card,question,apply") throw new Error(`saved highlights: ${JSON.stringify(annotations)}`);

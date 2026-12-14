@@ -1692,7 +1692,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       if (r) {
         // A card typed with nothing selected only marks where he was: a margin icon, no tint.
         // A highlight still drawing itself in (the vein) has no tint yet: its dots are the tint.
-        if (!a.point && !veining.current.has(r)) by[a.intent].push(r);
+        if (!a.point && !veining.current.has(r)) by[marksOf(a).length > 1 ? "keep" : a.intent].push(r);
         painted.push({ a, r });
       }
     }
@@ -1827,7 +1827,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const hl = painted.filter(({ a }) => a.intent !== "keep").map(({ a, r }) => ({
       key: a.id,
       kind: a.intent,
-      label: marksOf(a).map((i) => LABEL[i]).join(", "),
+      kinds: marksOf(a),
       range: r,
       open: () => {
         fresh.current = null;
@@ -3146,6 +3146,14 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       }
       if (popup) {
         if (inField) return;
+        const onMark = t.matches(".intents .intent") && popupRef.current?.contains(t);
+        if ((inNote || onMark) && e.key === "Tab") {
+          e.preventDefault();
+          const controls = [...popupRef.current!.querySelectorAll<HTMLElement>(".intents button, textarea")];
+          controls[(controls.indexOf(t) + (e.shiftKey ? -1 : 1) + controls.length) % controls.length]?.focus();
+          return;
+        }
+        if (onMark && (e.key === "Enter" || e.key === " ")) return; // native button activation
         if (inNote) {
           // While the note is empty its type keys still switch type (Card focuses it, then 3 makes it a Question);
           // once he has typed, digits are text.
@@ -3160,11 +3168,6 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           } else if (plain && e.key === "Escape") {
             e.preventDefault();
             closePopup();
-          } else if (e.key === "Tab") {
-            // Tab stays inside the fields. The three mark buttons have their own keys.
-            e.preventDefault();
-            const fields = [...popupRef.current!.querySelectorAll("textarea")];
-            fields[(fields.indexOf(t) + (e.shiftKey ? -1 : 1) + fields.length) % fields.length]?.focus();
           }
           return;
         }
@@ -4539,13 +4542,13 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
                   return (
                     <Hint key={i} text={MEANS[i]} keys={i} side="top">
                       <button
-                        tabIndex={-1}
                         aria-pressed={checked}
                         className={`intent ${i}${checked ? " on" : ""}`}
                         onClick={() => toggleMark(popup.id, i)}
                       >
                         <Glyph size={14} aria-hidden="true" />
                         {LABEL[i]}
+                        <Check size={12} className="mark-tick" aria-hidden="true" />
                       </button>
                     </Hint>
                   );
@@ -4816,6 +4819,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
                     notify={p.notify}
                     ask={ask}
                     marked={`${filed}|${annWrites}|${anns.filter((a) => hasMark(a, "question")).map((a) => a.id).join()}`}
+                    annotations={anns}
                     filter={sideFilter}
                   />
                 }

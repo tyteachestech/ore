@@ -4684,3 +4684,11 @@ div.exercises-none { display: flex; align-items: center; gap: 12px; flex-wrap: w
 /* Note history stays selectable while the surrounding settings behave like controls. */
 textarea.field.note-version { display: block; width: 100%; min-height: 160px; margin: 8px 0; padding: 12px; white-space: pre-wrap; user-select: text; resize: vertical; }
 .phone textarea.field.note-version { font-size: 16px; }
+
+/* Independent marks need a visible checked state even when all three are on. */
+.popup .intents { gap: 4px; padding: 0; background: transparent; }
+.popup .intents .intent { padding: 0 4px; height: 30px; background: var(--bg-hover); color: var(--muted); }
+.popup .intents .intent.on { color: var(--text); background: var(--tint); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hue) 46%, transparent); }
+.popup .intents .intent:not(.on) .mark-tick { visibility: hidden; }
+.popup .intents .intent:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }
+.phone .popup .intents .intent { gap: 3px; }

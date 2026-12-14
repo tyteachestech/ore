@@ -49,7 +49,7 @@ export function tryView(item: Item, annotation: Annotation): TryView {
 /** Tries filed under `skill` (the skills of the source they were highlighted in): to try first, then
  *  tried; newest first in each. With a skill, one open try is `active`. */
 export function listTries(lib: Library, opts: { skill?: string } = {}): TryView[] {
-  return activeTry(collectTries(listItems(lib).filter((i) => !opts.skill || i.meta.skills.includes(opts.skill))).map((t) => t.tried), !!opts.skill);
+  return activeTry(collectTries(listItems(lib).filter((i) => !opts.skill || i.meta.skills.includes(opts.skill))).map((t) => t.tried), opts.skill);
 }
 
 function collectTries(items: Item[]): { tried: TryView; skills: string[] }[] {
@@ -62,23 +62,23 @@ function collectTries(items: Item[]): { tried: TryView; skills: string[] }[] {
     .sort(({ tried: a }, { tried: b }) => (a.status === b.status ? b.id.localeCompare(a.id) : a.status === "open" ? -1 : 1));
 }
 
-function activeTry(all: TryView[], withSkill: boolean): TryView[] {
+function activeTry(all: TryView[], withSkill?: string): TryView[] {
   if (!withSkill) return all;
   const open = all.filter((t) => t.status === "open");
   // The one he picked last; before any pick, the first he marked (ids sort by time).
   const active = open.filter((t) => t.picked).sort((a, b) => b.picked!.localeCompare(a.picked!))[0] ?? open.at(-1);
-  return all.map((t) => (t.id === active?.id ? { ...t, active: true } : t));
+  return all.map((t) => (t.id === active?.id ? { ...t, active: true, activeSkill: withSkill } : t));
 }
 
 /** The one try he is trying now in each skill (D322), each once however many skills its source is filed under. */
 export function tryingNow(lib: Library): TryView[] {
-  const skills = loadSkills(lib).skills.filter((s) => !s.archived);
+  // Prefer a visible route for Home, retaining archived-only tries for Review.
+  const skills = loadSkills(lib).skills.slice().sort((a, b) => Number(!!a.archived) - Number(!!b.archived));
   if (!skills.length) return [];
   const tries = collectTries(listItems(lib));
   const seen = new Set<string>();
-  return skills.flatMap((s) => activeTry(tries.filter((t) => t.skills.includes(s.id)).map((t) => t.tried), true)
-    .filter((t) => t.active && !seen.has(t.id) && !!seen.add(t.id))
-    .map((t) => ({ ...t, activeSkill: s.id })));
+  return skills.flatMap((s) => activeTry(tries.filter((t) => t.skills.includes(s.id)).map((t) => t.tried), s.id)
+    .filter((t) => t.active && !seen.has(t.id) && !!seen.add(t.id)));
 }
 
 /** Every "how it went" he wrote on a try, earlier rounds first: what enrich drafts the card from. */

@@ -461,7 +461,7 @@ const CAP = 6;
 /** The reader's Questions tab (D75): the open questions of this source's skills, the ones it may
  *  answer first. Click one (or ↑ ↓ ↵) to write toward its answer; a selection made before Q comes in
  *  as the quote. */
-export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote, onJumpHighlight, notify, ask, marked, filter }: {
+export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote, onJumpHighlight, notify, ask, marked, filter, annotations }: {
   item: string;
   /** The source's skills: their names head the list, and a question typed here is filed under them. */
   skills: { id: string; name: string }[];
@@ -475,6 +475,7 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
   /** What decides which questions are this source's, as saved (D75): its question highlights and its skills.
    *  The list reads again when it changes. */
   marked?: string;
+  annotations?: Annotation[];
   /** Collected's filter (D219): only the questions whose words (or his answer's) match. */
   filter?: string;
 }) {
@@ -533,7 +534,8 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
     }).then((ok) => ok || reload());
 
   const find = filter?.trim();
-  const listed = (qs ?? []).filter((q) => !find || rankScore([questionText(q), ...q.answers.map((a) => a.text)], find) > 0);
+  const byId = find && annotations ? new Map(annotations.map((a) => [a.id, a])) : null;
+  const listed = (qs ?? []).filter((q) => !find || rankScore([questionText(q), q.exact, byId?.get(q.id)?.note ?? "", ...q.answers.map((a) => a.text)], find) > 0);
   const here = listed.filter((q) => q.here === "match");
   // In Collected only those asked in this source (D219): the skill's others are on its page, and here, under
   // "Key points" and "Highlights" from this source, they read as this source's.

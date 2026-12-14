@@ -244,5 +244,5 @@ test("Trying now links a shared plan to a visible skill and a typed plan directl
   expect(now.find((t) => t.id === a.id)?.activeSkill).toBe("teaching");
   expect(now.find((t) => t.id === tried.id)?.activeSkill).toBe("learning");
   await archiveSkill(lib, "teaching", true);
-  expect(tryingNow(lib).map((t) => t.id)).toEqual([tried.id]);
+  expect(tryingNow(lib).map((t) => t.id).sort()).toEqual([tried.id, a.id].sort()); // Review still sees archived-only plans
 });

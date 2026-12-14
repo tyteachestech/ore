@@ -4,7 +4,7 @@ Read `docs/DECISIONS.md` first. Evidence and option research live in `docs/resea
 
 ## 1. Loop
 
-capture → (AI: prequestions, skills, topics) → read + highlight (one highlight, marked Key point, Question or Try it if he wants, optional note; D118, D127) + a source note in his own words (section lines, chapter and finish recall) → (AI: draft cards and prompts from key points at once; a planned few from his highlights the day after a sitting while he is still reading, D180, and after the finish; plus the source note and, after the finish, the prequestions; D118) → review (confidence → answer → AI grade proposal → your rating → FSRS) → skill-level stats.
+capture → (AI: prequestions, skills, topics) → read + highlight (one highlight, optional note and any combination of Key point, Question and Try it; D118, D127) + a source note in his own words (section lines, chapter and finish recall) → (AI: draft cards and prompts from key points at once; a planned few from his highlights the day after a sitting while he is still reading, D180, and after the finish; plus the source note and, after the finish, the prequestions; D118) → review (confidence → answer → AI grade proposal → your rating → FSRS) → skill-level stats.
 
 ## 2. Library layout (`~/Ore`, override with `ORE_LIBRARY`)
 
@@ -106,8 +106,12 @@ Body: Markdown. For YouTube, paragraphs carry `[mm:ss]` markers at the start. Fo
 ```json
 {"id":"01J...","rev":1,"item":"01J...","ts":"...","intent":"keep|card|question|apply",
  "exact":"selected text","prefix":"32 chars before","suffix":"32 chars after","start":1234,"end":1300,
- "note":"optional one line","status":"open|done|deleted"}
+ "note":"optional note","status":"open|done|deleted",
+ "marks":["card","question","apply"],"questionText":"Why now?","plan":"Try this in the next demo",
+ "questionStatus":"open","tryStatus":"open"}
 ```
+With independent marks (D-new-combined), `marks` is authoritative. Its order is card, question, apply. An empty array means plain. The first mark (or keep) and its status supply the legacy fields. The question and plan have independent words and completion. An absent array denotes the old format, where a question or plan used the note and status. Read it in place and split it on edit. No bulk migration.
+
 `deleted` hides a highlight: omitted from `ore show --annotations`, search, anchor checks and drafting. Cards already drafted from it stay.
 Anchoring: TextQuoteSelector (exact, prefix, suffix) + TextPositionSelector (start, end) over the doc body. Re-anchor by position first, then exact match, then fuzzy (approx string match) when `text_sha256` changed.
 
@@ -165,6 +169,8 @@ ore backfill [item]   fill in missing thumbnails and PDF authors on sources adde
 ore show <item>                       frontmatter + body (or --annotations); JSON adds path, body, annotations (with anchor status), prequestions ([] when none), enrich_error (why background enrich failed, while never enriched), dir and source_file like ls, and for YouTube `transcript: {video, words: [[seconds, word]…]}` from source.vtt (D49), and for kept audio `audio: {file, words}` (D167)
 ore highlight <item> --exact "<text>" --intent keep|card|question|apply [--note] [--start N]
 ore highlight <item> --at N --note "<his line>" [--intent card|question]   # Card here (D99): a line anchored at the sentence around offset N
+ore annotate <annotation> --mark card|question|apply --enabled true|false   update one mark, keep the others. --marks=card,apply replaces the set. --marks= clears it
+ore annotate <annotation> --field keep|question|apply --note "..." [--note-was "..."]   edit the note, question or plan. --field question|apply --status open|done edits just that state
 ore annotate <annotation> --note|--intent|--status open|done|deleted | --exact "<text>" [--start N]   appends a new rev; --exact moves its passage
 ore scope <item> [--reached N] [--leave-out "text"]   a partway finish (D100): leaves out prequestions answered only past body offset N, and (AI) those his note rules out
 ore questions [--skill s | --item i]  his questions (D47, D75), open first → [{...annotation, item_title, typed, answers, matches, here?}]; typed = the question is its own snippet, status done = answered

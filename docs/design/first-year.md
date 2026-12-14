@@ -20,7 +20,7 @@ You want to remember the principle **and** use it on Thursday. In this version o
 
 You close Ore because you want to write the next line. That counts as an exceptional first session. You have a better opening, a reason for the edit and a passage you can find again. You can leave the rest of the article unfinished.
 
-**Where this could break today.** A first-time reader may expect one mark to cover both intentions. **Key point** puts that passage in line for an exercise. **Try it** keeps the plan in Forge. The passage becomes eligible for its own exercise after you write how the attempt went. If nothing else is due, Home has no Start review button, so a check-in at the start of Review cannot bring you back to that plan. Can you find it again on Thursday?
+You also want to remember why this works. Turn on **Key point** beside **Try it**. Add **Question** and write “How early should I show the mistake?” Your plan stays put. On Thursday, if no review or other prompt needs your attention, the line under your goal can reopen that plan in Forge. You can also find it through the skill.
 
 ## The next morning · “I thought I understood that.”
 
@@ -115,6 +115,18 @@ I used the desktop UI in Chromium with the real CLI, a new empty test library, s
 2. The confirmation said “Highlight note saved”. I opened Home and reloaded. With nothing due, it said “All caught up. Read something new.” The source and skill were both visible.
 3. I found the exact plan on the skill page under Trying now, in Forge and in the source’s Collected tab under To try. A second source added without a skill still saved its plan. A route through a particular skill assumes the source has one.
 
-**Three ideas to compare, all open.** A explains the selected mark and links to the plan after saving. B lets a learner request a review exercise alongside Try it, which would change D118 and D127 and needs a decision about duplicate practice after reflection. C uses the space currently occupied by the Home message to reopen one active plan when nothing is due.
+## What we chose after the walkthrough
 
-I would test C against the current app first. Give the learner another chance to work on the demo after a break, without mentioning Forge. Observe whether they use the idea, whether they need to find the passage and how they do it. If the plan comes to mind unaided and the learner can already find it, leave Home alone. If several plans compete, test whether the one shown is relevant before choosing how to rank them.
+Tyler chose **D and C** on December 14, 2026. The first lets you keep several intentions on the same words. The second makes a plan easy to find when nothing is due. The walkthrough above records the earlier behavior.
+
+| If you… | What follows |
+| --- | --- |
+| Turn on all three marks | One passage appears in three places in Collected. The ordinary note, question and plan can each say something different. Search returns one highlight. |
+| Answer the question | The plan stays active. Writing down the plan alone adds no use and starts no review. |
+| Turn a mark off | Its text and history stay with the passage. Search and Ask stop using the hidden field. Turn it on to recover it. Removing the whole highlight hides every mark together. |
+| Write a reflection after an exercise exists | Forge keeps the reflection. The exercise retains its wording and schedule. A passage already covered as part of a grouped exercise also counts. |
+| Choose a plan on a source without a skill | Find it in Collected under To try. Filing the source under a skill gives it a route through Forge. Only one plan per skill is active. |
+| Hide the Home suggestion | Show plan brings it back on this device. The skill, Forge and the existing review check-in still work. |
+| Work across devices | Update both apps before editing the same passage. Older versions see one mark. Newer versions can recover added fields from the log after an older save. Simultaneous offline edits still use the winning revision, so one edit can supersede another. |
+
+**Next observation.** Give someone the unfinished demo again after a break. Let them work without mentioning Forge. Can they find the plan, use the technique and explain why they changed the opening? Watch whether a second mark helps, whether the plan on Home is the right one and whether an earlier exercise already covers what they learned. A successful click alone cannot answer those questions.

@@ -4,11 +4,11 @@ Names as the app says them (D43, D181). Settled decisions: `docs/DECISIONS.md`.
 
 - **Source**: anything Tyler reads: an article, PDF, YouTube video (its transcript), Markdown file, EPUB book, or captured snippet. Stored as an *item* in `items/`; "source" is the UI word, "item" the file and CLI word.
 - **Course**: an ordered set of lesson sources that share `course:` in their frontmatter (D79). A course has no file of its own.
-- **Highlight**: a passage Tyler selected in a source, with an optional *mark* and *note*. Stored as an annotation; the files and CLI call the mark its *intent*.
-- **Marks** (D118, D127): a highlight is plain (`keep`) until he marks it a **Key point** (the gem, D229; `card`; always drafted into an exercise), a **Question** (something to find out) or **Try it** (a technique to use on his own work; `apply`). The older types Keep, Card and Research (D91) read as plain, Key point and Question.
-- **Note**: Tyler's own words on a highlight. Never AI-written.
+- **Highlight**: a passage Tyler selected in a source, with an optional note and any combination of marks. One annotation holds the passage, even when it appears in multiple lists.
+- **Marks** (D118, D127): a highlight is plain (`keep`) until he marks it a **Key point** (the gem, D229; `card`; always drafted into an exercise), a **Question** (something to find out) and/or **Try it** (a technique to use on his own work; `apply`). The older types Keep, Card and Research (D91) read as plain, Key point and Question.
+- **Note**: Tyler's own words on a highlight. Never AI-written. The question and the plan each have their own field and can be hidden by turning off that mark.
 - **Source note**: Tyler's own Markdown about one source (`notes.md`, was "My notes"). **Skill note**: the same for one skill, across sources.
-- **Question**: a Question highlight (or one typed on a skill page). Answered in his own words where the answer turns up (D75); never an exercise unless he picks Answered + exercise.
+- **Question**: a Question highlight (or one typed on a skill page). Answered in his own words where the answer turns up (D75); the answer enters the exercise planner when he picks Answered + exercise. A passage already covered by an exercise keeps it.
 - **Prequestion**: a broad AI-written question shown before reading. Tyler's *attempt* before reading and his closed-book answer at *finish* are stored; neither is scored.
 - **Finish**: the closing quiz for a source: text hidden, a *free recall*, prequestions re-asked and checked against their passages, then the closing card. Marks the source done.
 - **Free recall**: what Tyler writes from memory at finish, in his own words.
