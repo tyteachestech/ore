@@ -4,7 +4,7 @@ Specs and tickets from the planning skills (`to-spec`, `to-tickets`, `wayfinder`
 
 How to reach them:
 - On Tyler's Mac or any shell with a full `gh`: use the `gh issue` commands below.
-- In a cloud thread, `gh` only searches: use the GitHub MCP tools instead (`issue_write` to create, edit, label and close; `issue_read` to read; `list_issues` to list; `sub_issue_write` for sub-issues; `add_issue_comment` to comment).
+- In a cloud thread the `gh issue` commands are refused. Use whichever the session has: `gh api` on the REST routes (`gh api repos/tyteachestech/ore/issues -f title=… -f body=…` to create, `-X PATCH …/issues/<n>` to edit, label or close, `…/issues/<n>/comments` to comment), or the GitHub MCP tools (`issue_write`, `issue_read`, `list_issues`, `sub_issue_write`, `add_issue_comment`).
 
 ## Conventions
 
