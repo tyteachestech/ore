@@ -238,7 +238,7 @@ describe("ingest", () => {
     expect(a.meta.title).toBe("Spacing beats cramming");
   });
 
-  test("a title keeps the joiners inside its words: an emoji family stays one, Persian keeps its half-space (F-new-title-joiners)", async () => {
+  test("a title keeps the joiners inside its words: an emoji family stays one, Persian keeps its half-space (F1413)", async () => {
     const lib = await tempLibrary();
     const family = "\u{1F468}\u200d\u{1F469}\u200d\u{1F467}", scientist = "\u{1F469}\u{1F3FD}\u200d\u{1F52C}";
     const a = await addText(lib, `# Lab notes ${scientist} with ${family}\n\nWords.`);
