@@ -115,7 +115,13 @@ export async function syncNow(lib: Library, go: typeof fetch = fetch): Promise<R
   const { code, session, state } = context(lib);
   const save = () => writeAtomic(join(home(), STATE), JSON.stringify({ library: lib.root, state }));
   try {
-    return await sync({ keys: await keysFrom(fromRecoveryCode(code)), remote: httpRemote(server(), session, go), files: folderFiles(lib), state, checkpoint: save });
+    // A call that never reached the server (offline, DNS, a dropped line) throws the runtime's own words
+    // ("getaddrinfo ENOTFOUND api.getore.app"): said as the iPhone's shell says it (F-new-mac-sync-offline-words).
+    const reach = ((...call: Parameters<typeof fetch>) =>
+      go(...call).catch(() => {
+        throw new Error("Can’t reach Ore Cloud. Check your connection.");
+      })) as typeof fetch;
+    return await sync({ keys: await keysFrom(fromRecoveryCode(code)), remote: httpRemote(server(), session, reach), files: folderFiles(lib), state, checkpoint: save });
   } finally {
     save();
   }

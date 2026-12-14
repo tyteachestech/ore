@@ -235,12 +235,31 @@ describe("AI adapter", () => {
     const run = { stderr: "", code: 1, timedOut: false };
     const codex = vendorFailure("codex", { ...run, stdout: '{"type":"thread.started","thread_id":"t"}\n{"type":"turn.failed","error":{"message":"401 Unauthorized"}}\n' });
     expect(codex.message).toBe("codex failed (exit 1): 401 Unauthorized. Run `codex login`, or pick Claude in Settings → AI.");
-    expect(vendorFailure("codex", { ...run, stdout: '{"type":"error","message":"stream disconnected"}\n' }).message).toBe("codex failed (exit 1): stream disconnected");
+    expect(vendorFailure("codex", { ...run, stdout: '{"type":"error","message":"stream disconnected"}\n' }).message).toBe("codex failed (exit 1): stream disconnected. Check your connection, then try again.");
     expect(vendorFailure("claude", { ...run, stdout: "" }).message).toBe("claude failed (exit 1) with no output");
     expect(vendorFailure("claude", { ...run, stdout: "", code: 143, timedOut: true }).message).toMatch(/took over 15 minutes and was stopped; try again/);
     // "log in" inside another word is no sign-in problem.
     expect(vendorFailure("codex", { ...run, stdout: '{"type":"error","message":"could not read the catalog index"}\n' }).message).toBe("codex failed (exit 1): could not read the catalog index");
     expect(vendorFailure("claude", { ...run, stdout: "", stderr: "Please log in again" }).message).toContain("/login");
+  });
+
+  test("an AI that is offline, out of usage or overloaded says what to do next (F-new-ai-down-next-step)", () => {
+    const run = { stderr: "", code: 1, timedOut: false };
+    const codex = (message: string) => vendorFailure("codex", { ...run, stdout: JSON.stringify({ type: "error", message }) + "\n" }).message;
+    const claude = (stderr: string) => vendorFailure("claude", { ...run, stdout: "", stderr }).message;
+    // No connection.
+    expect(claude("API Error: Connection error.")).toBe("claude failed (exit 1): API Error: Connection error. Check your connection, then try again.");
+    expect(codex("stream disconnected before completion: error sending request for url (https://chatgpt.com/backend-api/codex/responses)")).toEndWith(". Check your connection, then try again.");
+    // Out of usage: the other AI is the way on. The reset time claude sends as seconds since 1970 is no words.
+    expect(claude("Claude AI usage limit reached|1760000000")).toBe("claude failed (exit 1): Claude AI usage limit reached. Wait for it to reset, or pick Codex in Settings → AI.");
+    expect(claude("You've hit your limit · resets 3pm")).toEndWith("resets 3pm. Wait for it to reset, or pick Codex in Settings → AI.");
+    expect(codex("exceeded retry limit, last status: 429 Too Many Requests")).toEndWith(". Wait for it to reset, or pick Claude in Settings → AI.");
+    // The vendor's servers are down or busy.
+    expect(claude('API Error: 529 {"type":"error","error":{"type":"overloaded_error","message":"Overloaded"}}')).toEndWith(". Try again in a moment, or pick Codex in Settings → AI.");
+    expect(codex("unexpected status 503 Service Unavailable")).toEndWith(". Try again in a moment, or pick Claude in Settings → AI.");
+    // A sign-in problem keeps its own next step, and a reason that is none of these gets no hint.
+    expect(codex("401 Unauthorized")).toContain("codex login");
+    expect(codex("could not read the catalog index")).toBe("codex failed (exit 1): could not read the catalog index");
   });
 
   test("claude runs without his MCP servers, skills or settings: on his Mac they added ~360k tokens to every call", async () => {

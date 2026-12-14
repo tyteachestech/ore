@@ -164,3 +164,20 @@ test("unreadable sync history on Mac stays intact and explains the pause (F1304)
   await expect(a.ore("sync", "history")).rejects.toThrow(/Couldn’t read sync history.*paused/);
   expect(readFileSync(state, "utf8")).toBe("{");
 });
+
+// Offline (a lid opened on a train), the Mac's toast read "Ore Sync couldn’t sync: getaddrinfo ENOTFOUND
+// api.getore.app", or Bun's "ECONNREFUSED: Unable to connect. Is the computer able to access the url?"
+// (F-new-mac-sync-offline-words). The iPhone's shell already says it in these words.
+test("ore sync with no way to Ore Cloud says so in plain words", async () => {
+  const a = await mac();
+  await a.ore("sync", "on");
+  const away = Bun.spawn(["bun", join(import.meta.dir, "../../cli/src/ore.ts"), "sync", "--json"], {
+    env: { ...process.env, ORE_LIBRARY: a.root, ORE_SYNC_HOME: a.home, ORE_CLOUD_URL: "http://127.0.0.1:9", ORE_NO_ENRICH: "1", NO_PROXY: "*", no_proxy: "*" },
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  const out = (await new Response(away.stdout).text()) + (await new Response(away.stderr).text());
+  expect(await away.exited).not.toBe(0);
+  expect(out).toContain("Can’t reach Ore Cloud. Check your connection.");
+  expect(out).not.toMatch(/ECONNREFUSED|ENOTFOUND|Unable to connect/);
+});
