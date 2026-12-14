@@ -921,7 +921,10 @@ function shownWords(line: string): string {
   // in, since reading all of it for marks took 20 s on 480 KB (F1409).
   let s = line
     .slice(0, 2000)
-    .replace(/\p{Cf}/gu, "")
+    // Invisible characters go, but not a joiner inside a word: an emoji family is its people joined (U+200D), and
+    // Persian and Hindi words are spelled with U+200C and U+200D.
+    .replace(/[^\P{Cf}\u200c\u200d]/gu, "")
+    .replace(/(?<![^\s\u200c\u200d])[\u200c\u200d]+|[\u200c\u200d]+(?![^\s\u200c\u200d])/g, "")
     .replace(/\\([\\`*_{}[\]()#+\-.!>|~])/g, (_, c: string) => hold(c))
     .replace(/(`+)(?!`)(.+?)(?<!`)\1(?!`)/g, (_, _t, code: string) => hold(code.trim()))
     .replace(/<!--.*?-->/g, "")

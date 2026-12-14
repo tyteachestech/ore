@@ -9,13 +9,22 @@ run and nothing big is checked in. All text is generated (nothing copyrighted), 
 | --- | --- | --- | --- |
 | `init` | `ore init` | an empty library | the first run: nothing to review, the first add |
 | `seed` | `seed.ts` | a dozen sources over a few skills, highlights, exercises, some due | the e2e journeys, screenshots, a sweep of one screen |
+| `intl` | `seed-intl.ts` | the seed, plus what someone who learns in more than English keeps: sources, skills, notes, highlights and exercises in Arabic and Hebrew (right to left), Chinese, Japanese and Thai (no spaces), Hindi, emoji, and words wider than any column; a podcast episode and a photographed page | the journeys in `e2e/journeys/intl.ts` and `phone-intl.ts`, which open every screen with those on it and run `layout` (`e2e/harness.ts`); a sweep of how names and text in other scripts are drawn |
 | `big` | `seed-big.ts` (`ORE_SEED_SCALE=4` in the bench) | a year of use: ~240 sources (×4: ~950 and a 1.5 MB book), months of reviews | lists and stats at scale, the speed bench (`bun run bench`) |
 | `stress` | `seed-stress.ts` | Ore at its limits: `big` ×8 (~1,900 sources) plus a 6 MB book with 1,500 highlights, a 20,000-word note and a 2,000-shape diagram beside it, a 1,000-page textbook with tables, formulas and code, a 6-hour transcript, and 3,000 exercises overdue at once | the stress bench (`bun run bench --stress`), a sweep that hunts what is slow or breaks at size |
 | demo | `seed-demo.ts` | the library the product video is filmed on | filming only |
 
-A sweep names one in `sweep.json` (`"seed": "init" | "seed" | "big" | "stress"`); the stress library runs alone.
+A sweep names one in `sweep.json` (`"seed": "init" | "seed" | "intl" | "big" | "stress"`); the stress library runs alone.
 The sizes in `seed-stress.ts` (`LIMITS`) are several times the biggest Tyler has: raise one when his library or a bug
 passes it.
+
+`intl` is a library of its own, not more rows in `seed` (2026-12-14): hundreds of journeys count the seed's rows and
+the nightly pictures compare its screens, so a dozen new sources there would have moved them all. Its two files of
+journeys start from it (`seedOf` in `e2e/harness.ts`); `ORE_E2E_SEED=intl` gives it to every file, for a survey of the
+every-control sweep with those names in every list (`ORE_E2E_SURVEY=<file>`; journeys that count rows fail there by
+design, so not in CI). `ORE_E2E_SHOTS=<folder>` saves a picture at each `layout` check. Its first run found Arabic and
+Hebrew set left to right everywhere outside a source's text (F1411, F1412); nothing spilled or
+scrolled sideways.
 
 Add a library only when a bug shows a shape none of these cover (a test of its own shape is cheaper when one source
 will do: a fixture in `packages/core/test/fixtures/`). Why a kept set: no sweep caught the iPhone note lagging beside

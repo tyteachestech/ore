@@ -475,6 +475,8 @@ function DocTable({ children }: { children?: ReactNode }) {
       <WithMenu actions={actions} hold>
         <table
           ref={table}
+          // An Arabic or Hebrew table's columns run from the right, as its paragraphs do.
+          dir="auto"
           // His library's source, whose cells make exercises: their right-click is ours (native-menu.ts).
           data-cells={ctx ? "" : undefined}
           // A phone's hold on a covered cell opens the menu from the table itself (Menu.tsx), so the cell is the
