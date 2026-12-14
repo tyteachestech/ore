@@ -11,7 +11,12 @@ import { phoneShell, serveShell } from "../scripts/mock/phone-shell";
 
 // It is about midday wherever a run starts, so no run lives through a midnight (midday.ts). This process, the
 // bridge and CLI it starts and both browsers read the zone from here. `TZ` set by hand wins.
-if (!process.env.TZ && !process.env.E2E_URL) process.env.TZ = middayZone(new Date().getUTCHours());
+const startHour = new Date().getUTCHours();
+const ownZone = !process.env.TZ && !process.env.E2E_URL;
+if (ownZone) process.env.TZ = middayZone(startHour);
+/** Minutes behind UTC that this process and every page must be when the run took its own zone; checked in `run`. */
+const MIDDAY_OFFSET = ownZone ? (startHour - 12) * 60 : null;
+const zoned = new Set<string>();
 
 export const MOCK = join(import.meta.dir, "../scripts/mock");
 
@@ -1099,6 +1104,12 @@ export async function run() {
       const t0 = Date.now();
       try {
         page = await open(url, engine);
+        if (MIDDAY_OFFSET !== null && !zoned.has(engine)) {
+          // The zone is only worth having if everything took it: each browser's first page, and this process, say so.
+          const at = [await page.evaluate(() => new Date().getTimezoneOffset()), new Date().getTimezoneOffset()];
+          if (at.some((m) => m !== MIDDAY_OFFSET)) throw new Error(`the run's midday zone ${process.env.TZ} did not reach the ${engine} page or this process: ${at.join(", ")} minutes behind UTC, not ${MIDDAY_OFFSET}`);
+          zoned.add(engine);
+        }
         await journey(page);
         // Nothing of the journey's still in flight as its page closes: a save cut off there is lost to the next
         // journey's library, and WebKit reports the cut request as a page error. A call held and never let go fails here.

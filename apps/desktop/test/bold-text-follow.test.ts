@@ -1,6 +1,8 @@
-import { expect, jest, test } from "bun:test";
+import { afterEach, expect, jest, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { boldFontWeights } from "../src/phone/dynamic-type";
+
+afterEach(() => void jest.useRealTimers()); // a failed check must not leave the clock stopped for the files after
 
 // Codex verify 2026-11-20 (F409 failed): Ore ran one setting behind Bold Text, and a title never got heavier.
 

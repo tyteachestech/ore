@@ -1,4 +1,4 @@
-import { afterAll, expect, jest, test } from "bun:test";
+import { afterAll, afterEach, expect, jest, test } from "bun:test";
 
 // F737: a long book mounted 16 slices a pass, passes back to back; the paint waited for the run to stop, so its first
 // scroll caught on frames of 100 to 250 ms. Now one pass a frame, sized by how long a slice took.
@@ -9,6 +9,7 @@ Object.assign(globalThis, {
   cancelAnimationFrame: (i: number) => void (frames[i - 1] = () => {}),
 });
 afterAll(() => Object.assign(globalThis, { requestAnimationFrame: was.raf, cancelAnimationFrame: was.caf }));
+afterEach(() => void jest.useRealTimers()); // a failed check must not leave the clock stopped for the files after
 const { afterPaint, slicesFor } = await import("../src/pace");
 
 test("pace (F737): as many slices as fit in a frame by the last one's time, never none", () => {
@@ -39,5 +40,4 @@ test("pace (F737): the next pass waits for a frame to be drawn, and still runs w
   stop();
   wait(30);
   expect(ran).toBe(2);
-  jest.useRealTimers();
 });
