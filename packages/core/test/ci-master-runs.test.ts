@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-// F-new-master-runs-cancelled: `cancel-in-progress: false` keeps a running run, but GitHub still keeps only one
+// F1400: `cancel-in-progress: false` keeps a running run, but GitHub still keeps only one
 // *waiting* run per group and cancels the older one. With one group for all of master, a push that arrived while
 // an earlier run was going replaced the run waiting behind it, so most master runs ended "cancelled" with no job run.
 test("a master run of the tests or the bench is in a group of its own, so the next push can't cancel it while it waits", () => {
