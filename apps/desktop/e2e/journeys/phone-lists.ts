@@ -1677,7 +1677,7 @@ journey("phone: a skill's icon picker fits the screen, and its icons, colours, f
   await picker.waitFor({ state: "detached" });
 }, "phone");
 
-journey("phone: on a skill's page the name being renamed keeps its size and place, and it, a list's search field and the folded tab are 44 pt taps (F1398)", async (page) => {
+journey("phone: on a skill's page the name being renamed keeps its size and place, and it, a list's search field and the folded tab are 44 pt taps (F-new-phone-skill-fields)", async (page) => {
   // Each is what a tap swaps in, so no journey that only looked at the page at rest saw them (found by tapping every control).
   await tap(page, page.getByRole("button", { name: "Open menu" }));
   await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Learning" }));
