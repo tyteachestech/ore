@@ -107,6 +107,8 @@ describe.skipIf(!node)("Ore Sync's Library in Cloudflare's runtime", () => {
     expect(one.device).toMatch(/^[\w-]{16}$/);
     expect(two.device).toBe(one.device);
     expect((await at("/sync/devices", { method: "POST", body: JSON.stringify({ token: "not hex" }) })).status).toBe(400);
+    // F1383: a push token is a few hundred bytes, and no more than that is read.
+    expect((await at("/sync/devices", { method: "POST", body: JSON.stringify({ token, pad: "x".repeat(100_000) }) })).status).toBe(413);
     // Its writes name it, and go through as any write does (no push key here: nobody is woken).
     const keys = await keysFrom(newLibraryKey());
     const files: Files = { list: async () => ["a.md"], read: async () => enc.encode("a"), write: async () => {}, remove: async () => {} };

@@ -155,7 +155,13 @@ export const UNREADABLE_HISTORY = "Couldn’t read sync history on this device. 
 export const emptyState = (): State => ({ seq: 0, files: {} });
 
 /** What stays on each device and never syncs (D78.6): the index, the device's own settings and logs, git. */
-export const synced = (path: string) => !/^(\.index|\.ore|\.git)(\/|$)/.test(path) && !/(^|\/)\.DS_Store$/.test(path);
+/** Whatever its letters' case: on a Mac's disk `.GIT` is `.git`. */
+export const synced = (path: string) => !/^(\.index|\.ore|\.git)(\/|$)/i.test(path) && !/(^|\/)\.DS_Store$/i.test(path);
+
+/** A path a sealed file may be written to: a plain one inside the library, among what syncs. The path is inside the
+ *  seal, so only a holder of the library key can name one; a key that got out must still not reach `.git/hooks`, or
+ *  past the library, through `..` (F1384). */
+export const plain = (path: string) => !path.includes("\0") && path.split("/").every((part) => part && part !== "." && part !== "..") && synced(path);
 
 export interface Result {
   /** Files both devices changed in the same place: this device's edit is in the file, the other is a version. */
@@ -237,6 +243,13 @@ async function take(d: Device, entry: Entry, result: Result): Promise<boolean> {
         throw new Error(WRONG_KEY);
       })
     : null;
+  // A file no device of Ore's would have sent: neither written, asked for again, nor sent back as a delete. A file
+  // this device has under that id stays as it last synced, its next edit made from this version; else it is known
+  // as not here.
+  if (theirs && !plain(theirs.path)) {
+    d.state.files[entry.id] = was ? { path: was.path, version: entry.version, blob: was.blob, hash: was.hash } : { path: "", version: entry.version, blob: entry.blob, hash: null };
+    return true;
+  }
   const path = theirs?.path ?? was?.path;
   // A picture that came as text is written as its bytes; kept as the server's, so the push after sends it healed.
   const bytes = theirs && path ? pictureBytes(path, theirs.bytes) : null;
