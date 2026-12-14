@@ -42,6 +42,9 @@ skills:
   - id: statistics
     name: Statistics
     priority: P2
+  - id: memory
+    name: Memory
+    priority: P2
 review:
   goal_minutes: 15
   new_per_day: 5
