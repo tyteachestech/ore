@@ -3438,6 +3438,14 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
    unseen margin took taps from the next. */
 .phone .phone-skill :is(.skill-name button, .skill-goal) { min-height: 44px; }
 .phone .phone-skill :is(.skill-name.skill-name button, .skill-goal.skill-goal)::after { inset: 0 -4px; }
+/* What a tap swaps in is as tall as what it swapped out (F-new-phone-skill-fields): the name being renamed, and
+   a list's search field in its head (drawn 36 pt, as iOS draws one, its field taking touches over 44). The tabs
+   stand 8 pt apart, the reach of their two touch areas, so one folded to its icon keeps its own 44 pt, mid-fold too. */
+/* ...and in the name's own size: the phone's 16 px floor for fields (no zoom) had shrunk the 28 px name to 16 as he renamed it. */
+.phone .phone-skill .skill-name input { min-height: 44px; font-size: inherit !important; }
+.phone .phone-skill .head-search { height: 36px; margin-block: -5px; }
+.phone .phone-skill .head-search input { height: 44px; margin-block: -4px; }
+.phone .phone-skill .head-tabs { gap: 8px; }
 .phone .phone-skill .skill-goal-row { margin-top: 0; }
 .phone .phone-skill .skill-goal-row .pill-btn { position: relative; }
 .phone .phone-skill .skill-goal-row .pill-btn::after { content: ""; position: absolute; inset: -10px 0; }
@@ -3894,7 +3902,7 @@ body:has(.kb-bar) .phone-reader { padding-bottom: var(--kb-bar-inset); }
 .phone .phone-skill .answered-toggle { min-height: 44px; }
 /* No folding on the phone: one scrolling page, as Notes' folder is. */
 .phone .phone-skill .fold-head.caret-only { display: none; }
-.phone .phone-skill .card-head .icon-btn { width: 44px; height: 44px; margin: -9px -9px -9px 0; }
+.phone .phone-skill .card-head .icon-btn { flex: none; width: 44px; height: 44px; margin: -9px -9px -9px 0; }
 .phone .phone-skill .card-head .icon-btn + .icon-btn { margin-left: 4px; /* side by side, neither over the other's 44 pt */ }
 .phone .phone-skill :is(.q-check, .try-check) { position: relative; }
 /* A question's and a try's actions are their long press on the phone (Mail's rows): the hover buttons never show. */
