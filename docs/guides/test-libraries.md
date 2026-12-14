@@ -23,7 +23,7 @@ the nightly pictures compare its screens, so a dozen new sources there would hav
 journeys start from it (`seedOf` in `e2e/harness.ts`); `ORE_E2E_SEED=intl` gives it to every file, for a survey of the
 every-control sweep with those names in every list (`ORE_E2E_SURVEY=<file>`; journeys that count rows fail there by
 design, so not in CI). `ORE_E2E_SHOTS=<folder>` saves a picture at each `layout` check. Its first run found Arabic and
-Hebrew set left to right everywhere outside a source's text (F1400, F1401); nothing spilled or
+Hebrew set left to right everywhere outside a source's text (F1403, F1404); nothing spilled or
 scrolled sideways.
 
 Add a library only when a bug shows a shape none of these cover (a test of its own shape is cheaper when one source
