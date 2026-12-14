@@ -331,7 +331,7 @@ journey("figure zoom: a click opens a figure to fill the window and keys don't r
   await shut();
 });
 
-journey("figure zoom: a picture that links to its own larger file opens large on a click; one that links to a page follows the link (D-new-linked-picture)", async (page) => {
+journey("figure zoom: a picture that links to its own larger file opens large on a click; one that links to a page follows the link (D423)", async (page) => {
   // Tyler, 2026-12-13: a forum's or a blog's picture is a link to its bigger copy, and the click left for the browser.
   await openSource(page, AGENTS);
   const fig = page.locator(".doc img").first();

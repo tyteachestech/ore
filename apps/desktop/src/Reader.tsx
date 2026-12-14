@@ -190,7 +190,7 @@ const stamped: Components = {
 type Zoomed = { img: HTMLImageElement; from: DOMRect; max?: number };
 
 /** A link that only holds a picture and leads to that picture's own file (a forum's or a blog's larger copy): it says
- *  "see this bigger", which the large view does, so the picture opens there and not in the browser (D-new-linked-picture).
+ *  "see this bigger", which the large view does, so the picture opens there and not in the browser (D423).
  *  A picture that leads anywhere else (a page, a video) is a link he follows. */
 function leadsToItself(a: Element): boolean {
   if (a.querySelectorAll("img").length !== 1 || a.textContent?.trim()) return false;
