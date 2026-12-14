@@ -533,7 +533,9 @@ journey("phone: the highlight bar waits for a long press to lift (F-new-phone-lo
   await until("the source has slid in", () => page.evaluate(() => !!document.elementFromPoint(120, innerHeight / 2)?.closest(".phone-reader .doc")));
   const touch = (type: string, down: number) => page.evaluate(([type, down]) => {
     const e = new Event(type as string, { bubbles: true });
-    Object.defineProperty(e, "touches", { value: { length: down } });
+    const at = [{ identifier: 1, clientX: 120, clientY: 600, pageX: 120, pageY: 600, target: document.body }];
+    Object.defineProperty(e, "touches", { value: down ? at : [] });
+    Object.defineProperty(e, "changedTouches", { value: at });
     document.querySelector(".phone-reader .doc")!.dispatchEvent(e);
   }, [type, down] as const);
   await touch("touchstart", 1);
