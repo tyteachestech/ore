@@ -196,7 +196,7 @@ describe("ingest", () => {
   });
 
   // A first line with no end (a JSON export on one line) was read whole for marks: each `"_id"` looked for the
-  // underscore that closes it to the line's end, so naming a 480 KB paste took 20 s (F1399).
+  // underscore that closes it to the line's end, so naming a 480 KB paste took 20 s (F1401).
   test("pasted text whose first line is very long is named at once", async () => {
     const lib = await tempLibrary();
     const t = performance.now();
