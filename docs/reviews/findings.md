@@ -1462,3 +1462,4 @@ A sweep prompt names the surface and the commit under test, points at this file 
 | F-new-mark-race | 2026-12-14 | Reader | Reselecting a passage could overwrite an edit in flight. Both now take the library lock. | fixed #815 | `reselecting a passage waits` |
 | F-new-mark-tie | 2026-12-14 | Exercise drafting | An incoming edit from a second device with the same revision number could admit a stale exercise. | fixed #815 | `a synced revision with the same number` |
 | F-new-mark-undo | 2026-12-14 | Reader | Undo of a keyboard extension restored the selection but left the new Try it in Forge. | fixed #815 | `undoing an extension by shortcut` |
+| F-new-mark-focus | 2026-12-14 | Reader, keyboard | The mark buttons used the text colour for focus, so the keyboard ring differed from the rest of the app. | fixed #815 | `every focus ring is 2px of the focus colour` |
