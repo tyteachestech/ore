@@ -347,6 +347,22 @@ describe("a ticked to-do glows once (the reward glow)", () => {
   });
 });
 
+describe("a code block in a note is typed as written (the Mac's autocorrect stays out)", () => {
+  // Found in the real Mac window: `const x = "quoted" -- 1` typed in a code block came out as
+  // `Const x = “quoted” — 1` (F1393). WebKit substitutes in any editable text that does
+  // not say no, so the block says it.
+  test("a code block turns off spelling, autocorrect and capitals; prose keeps them", async () => {
+    const root = document.createElement("div");
+    document.body.append(root);
+    const editor = await ed.createEditor(root as unknown as HTMLElement, "Run this:\n\n```\nconst x = \"q\";\n```\n", () => {});
+    const off = (el: Element | null) => [el?.getAttribute("spellcheck"), el?.getAttribute("autocorrect"), el?.getAttribute("autocapitalize")];
+    expect(off(root.querySelector("pre"))).toEqual(["false", "off", "off"]);
+    // Prose keeps the Mac's spelling and autocorrect (Tyler, 2026-11-04).
+    expect(root.querySelector("p")?.getAttribute("spellcheck")).toBeNull();
+    await editor.destroy();
+  });
+});
+
 describe("inline code is typed as written (the Mac's autocorrect stays out)", () => {
   // Found in the real Mac window: `say "hi" -- now` typed between backticks was saved as `say “hi” — now`
   // (F1381), and finished code was corrected again as he typed on along its line. WebKit

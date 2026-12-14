@@ -72,7 +72,8 @@ export async function ship({ sh, log, reviewed, wait = Bun.sleep, tries = 3, liv
     // in rows with the same numbers, and the merge that followed left two rows one number (#562, three times).
     must(["bun", "run", "ids"], "bun run ids failed.");
     must(["bun", "packages/core/scripts/ids.ts", "--check"], "A placeholder is still left (an F-new or D-new name with no row to number).");
-    if (sh(["git", "status", "--porcelain"]).out) {
+    const numbered = !!sh(["git", "status", "--porcelain"]).out;
+    if (numbered) {
       must(["git", "commit", "-qam", "Number new decisions and findings"], "Couldn't commit the numbers.");
       must(["git", "push", "-q", "-u", "origin", branch], "git push failed.");
       log("numbered new decisions and findings");
@@ -89,7 +90,21 @@ export async function ship({ sh, log, reviewed, wait = Bun.sleep, tries = 3, liv
     // Again just before merging: a stress run on master that ended red while this PR's checks ran stops it here.
     masterRed(sh);
     const head = must(["git", "rev-parse", "HEAD"], "No HEAD.");
-    must(["gh", "pr", "merge", String(pr), "--squash", "--match-head-commit", head], "gh pr merge failed.");
+    const merge = sh(["gh", "pr", "merge", String(pr), "--squash", "--match-head-commit", head]);
+    if (merge.code !== 0) {
+      // A refused merge leaves the numbers pushed. Master's next rows then take the same numbers, and bringing it in
+      // gives two rows one number (F885): the numbers go back to placeholders, to be given again once master is in.
+      if (numbered) {
+        must(["git", "revert", "--no-edit", "HEAD"], "Couldn't take the numbers back after the refused merge.");
+        must(["git", "push", "-q", "-u", "origin", branch], "git push failed.");
+        log("the merge was refused: took the numbers back");
+      }
+      if (/base branch was modified/i.test(merge.out)) {
+        log("master moved just before the merge: again");
+        continue;
+      }
+      throw new Error(`gh pr merge failed.\n${merge.out}`);
+    }
     log(`merged PR #${pr}`);
     if (existsSync(live) && sh(["git", "-C", live, "branch", "--show-current"]).out === "master") {
       const r = sh(["git", "-C", live, "pull", "-q", "--ff-only"]);
