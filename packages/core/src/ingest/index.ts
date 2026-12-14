@@ -273,7 +273,10 @@ async function fromBytes(bytes: Uint8Array, kind: string, name: string, url?: st
     // A picture or a PDF renamed .md is not text: saved, it would be a source of junk (D96, F4).
     if (/[\0-\x08\x0e-\x1a]/.test(text.slice(0, 4096))) throw new Error(`“${basename(name)}” isn’t text, though its name says it is. If it is a PDF or a picture, give it its real ending and add it again; otherwise copy its text and paste it here.`);
     const ext = /\.(md|markdown|txt|text)$/i.exec(name)?.[1]?.toLowerCase() ?? "md";
-    return { type: "markdown", ...(await markdownFile(text, fileStem(name))), url, source: { ext, data: bytes } };
+    // A .txt has no marks for its outline: its layout is read for one (a book's chapter lines, an RFC's pages).
+    const plain = ext === "txt" || ext === "text" ? (await import("./plain.ts")).plainText(text) : undefined;
+    const file = await markdownFile(plain?.body ?? text, plain?.title ?? fileStem(name));
+    return { type: "markdown", ...file, author: file.author ?? cleanAuthor(plain?.author), url, source: { ext, data: bytes } };
   }
   if (/^\s*(?:<\?xml[^>]*>\s*)?(?:<!--[\s\S]*?-->\s*)*<(?:rss|feed)\b/.test(text.slice(0, 2000)))
     throw new Error("That’s a podcast or blog feed, not one episode or post. Add the link of the episode or post you want instead.");

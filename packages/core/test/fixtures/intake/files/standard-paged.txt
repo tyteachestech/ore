@@ -1,0 +1,93 @@
+Kiln Collective (KC)                                             R. Hale
+Request for Comments: 12                                   Hale Pottery
+Category: Workshop Standard                                    May 2026
+
+
+                 The Kiln Firing Schedule for Stoneware
+
+Abstract
+
+   This document sets out the schedule a stoneware firing follows, from
+   the first candle to the last hour of cooling.  It replaces the notes
+   pinned to the workshop door.
+
+Status of This Memo
+
+   This is a workshop standard.  It was read aloud at the spring
+   meeting and nobody objected.
+
+
+
+
+
+
+Hale                         Workshop Standard                  [Page 1]
+
+
+KC 12                       Kiln Firing Schedule                  May 2026
+
+1.  Introduction
+
+   A firing has four stages: candling, the climb, the soak and the
+   cooling.  Each stage has a rate, in degrees an hour, and a
+   temperature at which it ends.  A firing that leaves a stage early
+   cracks the thickest pots first, because the water in a thick wall
+
+
+
+
+
+
+Hale                         Workshop Standard                  [Page 2]
+
+
+KC 12                       Kiln Firing Schedule                  May 2026
+
+   takes longest to leave it.  The rates below are for pots with walls
+   no thicker than a finger.
+
+1.1.  Words Used in This Document
+
+   The words "must" and "should" mean what they mean on the workshop
+   door: a pot is lost when a "must" is ignored.
+
+2.  The Schedule
+
+   A schedule is written as a list of stages:
+
+      schedule = stage *( ";" stage )
+      stage    = rate "/" target
+      rate     = 1*3DIGIT
+
+
+
+
+
+
+Hale                         Workshop Standard                  [Page 3]
+
+
+KC 12                       Kiln Firing Schedule                  May 2026
+
+   The kiln's stages run in this order:
+
+      +---------+      +-------+      +------+
+      | candle  | ---> | climb | ---> | soak |
+      +---------+      +-------+      +------+
+
+3.  Cooling
+
+   The kiln is not opened until it is cool enough to touch.  A day is
+   the least it takes; two is better for large pots.
+
+Author's Address
+
+   R. Hale
+   Hale Pottery
+
+
+
+
+
+
+Hale                         Workshop Standard                  [Page 4]

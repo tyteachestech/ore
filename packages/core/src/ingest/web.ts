@@ -8,6 +8,7 @@ import { assetName, MAX_IMAGE, MAX_TOTAL } from "./assets.ts";
 import { chartLinks, drawCharts, HELD } from "./charts.ts";
 import { cleanAuthor, cleanDate, escapeMarkdown, flattenRuby, FROM_TAB } from "./check.ts";
 import { td } from "./markdown.ts";
+import { plainText } from "./plain.ts";
 import { joinMatrixTables } from "./mathml.ts";
 import { chatMarkdown, notionMarkdown } from "./rendered.ts";
 import { youtubeId } from "./youtube.ts";
@@ -860,6 +861,21 @@ function drawings(document: Document, url: string, spent: number): Asset[] {
   return assets;
 }
 
+/** A page that is plain text in `<pre>` (an RFC at rfc-editor.org, a mailing list's archive, an old manual): no
+ *  reader finds prose in it, so it was refused as "almost no text". It is read as the plain text it is. */
+function prePage(html: string, url: string): WebDoc | undefined {
+  if (!/<pre\b/i.test(html)) return undefined;
+  const { document } = parseHTML(html);
+  const pres = [...document.querySelectorAll("pre")].filter((p) => !p.parentElement?.closest("pre"));
+  const inPre = pres.reduce((n, p) => n + (p.textContent ?? "").trim().length, 0);
+  const all = (document.body ?? document.documentElement)?.textContent?.trim().length ?? 0;
+  if (inPre < 1500 || inPre < all * 0.9) return undefined;
+  // Each block is a page where the text is paged: its running head and foot go as a text file's do.
+  const plain = plainText(pres.map((p) => p.textContent ?? "").join(pres.length >= 4 ? "\f\n" : "\n\n"));
+  const title = document.querySelector("pre .h1")?.textContent ?? plain.title ?? document.querySelector("title")?.textContent;
+  return { title: title?.replace(/\s+/g, " ").trim() || url, markdown: plain.body };
+}
+
 async function readHtml(html: string, url: string, min: number): Promise<WebDoc> {
   if (!html.trim()) throw new Error("This HTML file is empty. Open the page in your browser and save a fresh copy, or paste its text here.");
   // A chat shared from Claude, as the browser drew it.
@@ -872,6 +888,8 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     return { title: title || url, markdown: notion };
   }
   const deck = speakerDeck(html, url);
+  const pre = prePage(html, url);
+  if (pre) return pre;
   if (deck) return deck;
   const { document } = parseHTML(html);
   templatePost(document as unknown as Document);

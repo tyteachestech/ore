@@ -193,6 +193,18 @@ describe("import coverage: web pages", () => {
     for (const [url, html, title, kind] of cases) expect([kind, (await htmlToDoc(html, url)).title]).toEqual([kind, title]);
   });
 
+  // rfc-editor.org's RFC pages are sixteen <pre> blocks and nothing else: refused as "almost no text" (F-new-pre-page).
+  test("a page that is all preformatted text (an RFC) is read as the text it is, with its sections as headings", async () => {
+    const pages = readFileSync(file("standard-paged.txt"), "utf8").split("\f\n").map((p) => `<pre>${p.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</pre>`);
+    const d = await htmlToDoc(`<html><head><title>KC 12: The Kiln Firing Schedule for Stoneware</title></head><body>${pages.join("<hr>")}</body></html>`, "https://kiln.example/kc/kc12.html");
+    expect(d.title).toBe("The Kiln Firing Schedule for Stoneware");
+    expect(d.markdown.match(/^#+ .*$/gm)).toHaveLength(7);
+    expect(d.markdown).toContain("A firing has four stages: candling, the climb, the soak and the");
+    expect(d.markdown).toContain("```\nschedule = stage *( \";\" stage )");
+    expect(d.markdown).not.toMatch(/\[Page \d\]/);
+    expect(d.markdown.trimEnd().endsWith("R. Hale\nHale Pottery")).toBe(true);
+  });
+
   test("a small script template beside an article's own text (a share box) is not read as text, and the article's no-script pictures stay", async () => {
     const para = "The kiln is loaded from the back, the largest pots first, with a finger's width between them. ".repeat(4);
     const html = `<html><head><title>Loading a kiln</title></head><body><article><h1>Loading a kiln</h1><div itemprop="articleBody"><p>${para}</p><noscript><img src="https://kiln.example/shelf.png" alt="A loaded shelf"></noscript><script type="text/template"><div class="share">{{title}} <%= url %></div></script><p>${para}</p></div></article></body></html>`;
@@ -1258,6 +1270,38 @@ describe("import coverage: awkward files", () => {
     // The heading stays in the text as its author wrote it.
     expect(item.body).toContain("# [Kiln](https://kiln.example/)");
     expect(item.body).toContain("This README was written for Ore's tests.");
+  });
+
+  // Project Gutenberg's Frankenstein came in as 78,000 words with no headings, licence and all (F-new-txt-book-outline).
+  test("a book as plain text has its chapters as its outline, its own title and author, and no licence around it", async () => {
+    const item = await addSource(await tempLibrary(), file("book-plain.txt"));
+    expect(item.meta.title).toBe("The Kiln Year or A Potter's Seasons");
+    expect(item.meta.author).toBe("Ore Sample");
+    expect(item.body.match(/^#+ .*$/gm)).toEqual(["## Letter 1", "## Chapter 1", "## Chapter 2", "## Chapter the Last"]);
+    expect(item.body).toContain("You will be glad to hear that the first firing of the year");
+    expect(item.body).toContain("the last of the wood stacked for spring.");
+    expect(item.body).not.toMatch(/anyone anywhere at no cost|licence text is not part|\*\*\*/);
+  });
+
+  // An RFC's .txt came in with its page header and footer on every page and no headings (F-new-pre-page).
+  test("a standard as paged plain text has its sections as its outline, no page heads or feet, and its grammar and drawing as written", async () => {
+    const item = await addSource(await tempLibrary(), file("standard-paged.txt"));
+    expect(item.meta.title).toBe("The Kiln Firing Schedule for Stoneware");
+    expect(item.body.match(/^#+ .*$/gm)).toEqual(["## Abstract", "## Status of This Memo", "## 1. Introduction", "### 1.1. Words Used in This Document", "## 2. The Schedule", "## 3. Cooling", "## Author's Address"]);
+    expect(item.body).not.toMatch(/\[Page \d\]|KC 12 +Kiln Firing|\f/);
+    // A paragraph the page break cut in two is one again.
+    expect(item.body).toContain("because the water in a thick wall\ntakes longest to leave it.");
+    expect(item.body).toContain("```\nschedule = stage *( \";\" stage )\nstage    = rate \"/\" target\nrate     = 1*3DIGIT\n```");
+    expect(item.body).toContain("| candle  | ---> | climb | ---> | soak |\n+---------+      +-------+      +------+\n```");
+    expect(item.body).toContain("A day is\nthe least it takes; two is better for large pots.");
+  });
+
+  test("Markdown saved as .txt is left as written", async () => {
+    const lib = await tempLibrary();
+    const path = join(lib.root, "..", `notes-${Date.now()}.txt`);
+    const text = "# Glazes\n\nChapter 1\n\n  An indented line.\n\nChapter 2\n\n```\ncode\n```\n";
+    writeFileSync(path, text);
+    expect((await addSource(lib, path)).body).toBe(text);
   });
 
   test("a Markdown heading's own number, dash and colon stay in its title; a logo alone names it by its description", async () => {
