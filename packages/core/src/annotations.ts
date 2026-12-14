@@ -75,11 +75,30 @@ function fromResearch(intent: unknown) {
 /** A source's highlight log, read across devices (`annotations.jsonl` and `annotations.<device>.jsonl`). */
 export const annotationsPath = (dir: string) => join(dir, "annotations.jsonl");
 /** Every revision of every highlight in the source folder `dir`, deleted ones included. */
-export const annotationRevs = (dir: string): Annotation[] =>
-  readLog<Annotation>(annotationsPath(dir))
+export function annotationRevs(dir: string): Annotation[] {
+  const rows = readLog<Annotation>(annotationsPath(dir))
     // Every line was written through the schema; one that no longer fits (a hand edit) is skipped, not fatal.
     .filter((a) => AnnotationSchema.safeParse(a).success)
     .map((a) => ({ ...a, intent: fromResearch(a.intent) as Intent }));
+  // An older client strips unknown fields on every save. Carry them forward from the
+  // most recent explicit marks, across device logs read in filename order. Only its
+  // visible mark can have changed completion. Never rewrite a line on disk.
+  const known = new Map(latestRevs(rows.filter((a) => a.marks)).map((a) => [a.id, a]));
+  if (!known.size) return rows;
+  const older = rows.filter((a) => !a.marks && a.rev >= (known.get(a.id)?.rev ?? Infinity));
+  for (const a of older.sort((a, b) => a.rev - b.rev || a.ts.localeCompare(b.ts))) {
+    const prior = known.get(a.id)!;
+    const lifted = {
+      ...a, marks: prior.marks, questionText: prior.questionText, plan: prior.plan,
+      questionStatus: a.intent === "question" && a.status !== "deleted" ? a.status : prior.questionStatus,
+      tryStatus: a.intent === "apply" && a.status !== "deleted" ? a.status : prior.tryStatus,
+    };
+    Object.assign(a, withMarks(lifted, [...marksOf(prior), ...marksOf(a)]));
+    known.set(a.id, a);
+  }
+  return rows;
+}
+
 const append = (item: Item, a: Annotation) => appendJsonl(deviceLog(annotationsPath(item.dir)), AnnotationSchema.parse(a));
 
 // Latest rev of each live annotation (deleted ones omitted).
