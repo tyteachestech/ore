@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { MARKS } from "./marks.ts";
 import { z } from "zod";
 import { appendJsonl, deviceLog, latestRevs, logFiles, readLog, sha256 } from "./fsutil.ts";
 import { nowIso, ulid } from "./ids.ts";
@@ -29,6 +30,12 @@ export const AnnotationSchema = z.object({
   item: z.string(),
   ts: z.string(),
   intent: z.preprocess(fromResearch, Intent),
+  // Absent on old single-intent rows. An explicit [] means a plain highlight with its other fields kept.
+  marks: z.array(z.enum(MARKS)).optional(),
+  questionText: z.string().optional(),
+  plan: z.string().optional(),
+  questionStatus: z.enum(["open", "done"]).optional(),
+  tryStatus: z.enum(["open", "done"]).optional(),
   exact: z.string(),
   prefix: z.string(),
   suffix: z.string(),
