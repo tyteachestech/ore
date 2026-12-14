@@ -10,6 +10,8 @@ export function factMatches(typed: string, answer: string): boolean {
   return matches(typed, answer) || (!exactOnly(answer) && matches(ungroup(typed), ungroup(answer)));
 }
 function matches(typed: string, answer: string): boolean {
+  // The space around what he typed says nothing: left on, " 1- propanol" read as a count with a charge ("SO4 2-").
+  [typed, answer] = [typed.trim(), answer.trim()];
   const said = norm(typed);
   if (!said) return false;
   // An equation, a formula or code (D388): its signs are part of the answer. Read as words alone, "m / a" was

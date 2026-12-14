@@ -487,3 +487,38 @@ export const emptyHints = $prose(
       },
     }),
 );
+
+/** Whether the caret sits after a backtick still open on its line: the words typed next are about to be inline code. */
+export function tickOpen(state: EditorState): boolean {
+  const { $from, empty } = state.selection;
+  if (!empty || !$from.parent.isTextblock || $from.parent.type.spec.code) return false;
+  let ticks = 0;
+  $from.parent.nodesBetween(0, $from.parentOffset, (n, pos) => {
+    if (n.isText && !n.marks.some((m) => m.type.name === "inlineCode")) ticks += (n.text!.slice(0, Math.max(0, $from.parentOffset - pos)).match(/`/g) ?? []).length;
+  });
+  return ticks % 2 === 1;
+}
+
+/** Inline code is typed as written (F1381): the Mac's autocorrect made `"x" -- y` between
+ *  backticks into `“x” — y`, and went back over finished code too as he typed on along its line. So the caret's
+ *  line says no to spelling, autocorrect and capitals, as a code block does, while a backtick is open on it or it
+ *  holds inline code; prose on that line is typed as written too, and every other line stays the Mac's. WebKit
+ *  reads this from the line, never from the `<code>`, so nothing finer holds. Tried in the real window and dropped:
+ *  the line given back at the closing backtick (the Mac then corrected the new code), and refusing the Mac's
+ *  replacements inside code, however exactly (it asks again at every key, and the spaces and marks typed next
+ *  landed at the end of the line); before those, rewriting the words at the closing backtick. */
+export const tickAsTyped = $prose(
+  () =>
+    new Plugin({
+      props: {
+        decorations: (state) => {
+          const $c = state.selection.$from;
+          if (!$c.parent.isTextblock || $c.parent.type.spec.code) return null;
+          let code = false;
+          $c.parent.forEach((n) => { if (n.marks.some((m) => m.type.name === "inlineCode")) code = true; });
+          if (!code && !tickOpen(state)) return null;
+          return DecorationSet.create(state.doc, [Decoration.node($c.before(), $c.after(), { spellcheck: "false", autocorrect: "off", autocapitalize: "off" })]);
+        },
+      },
+    }),
+);
