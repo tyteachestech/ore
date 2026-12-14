@@ -1,0 +1,6 @@
+{"type":"start","id":"01M6X7WHG0Y8QZ93NY9PMMDNMJ","ts":"2026-11-08T09:30:00.064Z"}
+{"type":"end","id":"01M6X7WHG0Y8QZ93NY9PMMDNMJ","ts":"2026-11-08T09:30:00.291Z","reviews":2,"kept":1,"rescued":0,"cut":[],"depth_days":2}
+{"type":"start","id":"01M6ZN4F1Y085PC7DPQHPZZEYA","ts":"2026-11-09T08:00:00.062Z"}
+{"type":"end","id":"01M6ZN4F1Y085PC7DPQHPZZEYA","ts":"2026-11-09T08:00:00.208Z","reviews":1,"kept":1,"rescued":0,"cut":[],"depth_days":2,"caught_up":true}
+{"type":"start","id":"01M77CAM1Z1YPQZSSD4WT8ZPZ8","ts":"2026-11-12T08:00:00.063Z"}
+{"type":"end","id":"01M77CAM1Z1YPQZSSD4WT8ZPZ8","ts":"2026-11-12T08:00:00.371Z","reviews":1,"kept":1,"rescued":0,"cut":["statistics"],"depth_days":26,"longest_days":3,"caught_up":true}

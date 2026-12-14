@@ -7,7 +7,7 @@ import { readReviews, reviewHistory, type Review } from "./reviews.ts";
 import { readSessions } from "./sessions.ts";
 import { loadSkills, reviewSettings, unfiled } from "./skills.ts";
 import { localDay } from "./ids.ts";
-import { loadParams, merged, nextState } from "./scheduler.ts";
+import { loadParams, merged, nextState, zoneOf } from "./scheduler.ts";
 import { activeMs as active, dueQueue, firstSeenToday, medians } from "./study.ts";
 
 // Home's Today and Skills (D58, D60, D62): the daily goal, what is due, and skill strength.
@@ -104,7 +104,8 @@ export function strength(cards: CardRow[], reviews: Review[], skill: string, w?:
   const isSolid = (c: CardRow) => (c.fsrs?.stability ?? 0) >= SOLID_DAYS;
   const solid = live.filter(isSolid);
   const top = Math.max(earnedPeak, peak, solid.length);
-  const ready = live.filter((c) => c.fsrs && !isSolid(c) && nextState(c.fsrs, new Date(Math.max(Date.parse(c.fsrs.due), now.getTime())), 3, c.retention, w).stability >= SOLID_DAYS);
+  const next = (c: CardRow) => new Date(Math.max(Date.parse(c.fsrs!.due), now.getTime()));
+  const ready = live.filter((c) => c.fsrs && !isSolid(c) && nextState(c.fsrs, next(c), 3, c.retention, w, zoneOf(next(c))).stability >= SOLID_DAYS);
   const tonight = new Date(now);
   tonight.setHours(24, 0, 0, 0);
   return {
