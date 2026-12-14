@@ -51,7 +51,7 @@ test("unpaint deletes the highlight and repaints all it covered", () => {
   flush();
 });
 
-// Found in the real Mac window (F-new-find-marks-stay): typing "retrieval" into Find left the marks of "re" painted,
+// Found in the real Mac window (F1395): typing "retrieval" into Find left the marks of "re" painted,
 // in the source and the note, even after Find closed. The class was still on from the key before, so adding it
 // again changed no style and WebKit repainted nothing.
 test("a second range leaving within the frame still changes the block's style, and the last one clears it", () => {
@@ -76,7 +76,7 @@ test("nothing in the app sets or deletes a highlight except through paint.ts", (
   expect(direct).toEqual([]);
 });
 
-// Found in the real Mac window (F-new-find-marks-stay): Find's marks for "r" and "re" stayed painted in the
+// Found in the real Mac window (F1395): Find's marks for "r" and "re" stayed painted in the
 // note while he typed on to "retrieval". The note's repaint goes on the editor's root, whose own `outline: none`
 // (two classes) beat `.repaint` (one), so the class changed no style and WebKit repainted nothing.
 test("the repaint style wins over the note editor's own outline", () => {

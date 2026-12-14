@@ -62,7 +62,7 @@ function repaint(gone: AbstractRange[]) {
   }
   // Each call must change the style: a class already on from the key before changes nothing, and the marks that
   // key's query left ("re" on the way to "retrieval") stayed painted in the real Mac window
-  // (F-new-find-marks-stay). So a block still marked takes the other of two classes, and the last call clears it.
+  // (F1395). So a block still marked takes the other of two classes, and the last call clears it.
   for (const el of blocks) {
     const n = (turn.get(el) ?? 0) + 1;
     turn.set(el, n);

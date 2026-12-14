@@ -80,7 +80,7 @@ journey("a whole day rolled back from the history while Home is open: what was d
   await until("Home offers the review again", () => page.getByRole("button", { name: "Start review" }).isVisible());
   const after = ((await ore("today")) as { due: number }).due;
   // When the day turned under the journey (CI at midnight UTC), the exercises the seed drafted that day and held
-  // back (D65) are due too: then no fewer than before (F-new-rollback-journey-midnight).
+  // back (D65) are due too: then no fewer than before (F1396).
   if (day() === started ? after !== before : after < before) throw new Error(`${after} due after the roll-back, ${before} before the session`);
   // The rating ⌘Z would take back is gone from the log: it says so in words, not a timestamp and an id.
   await page.keyboard.press("Meta+z");

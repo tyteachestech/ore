@@ -349,7 +349,7 @@ describe("a ticked to-do glows once (the reward glow)", () => {
 
 describe("a code block in a note is typed as written (the Mac's autocorrect stays out)", () => {
   // Found in the real Mac window: `const x = "quoted" -- 1` typed in a code block came out as
-  // `Const x = “quoted” — 1` (F-new-code-autocorrect). WebKit substitutes in any editable text that does
+  // `Const x = “quoted” — 1` (F1393). WebKit substitutes in any editable text that does
   // not say no, so the block says it.
   test("a code block turns off spelling, autocorrect and capitals; prose keeps them", async () => {
     const root = document.createElement("div");
