@@ -38,3 +38,13 @@ test("a tape keeps no trace of the address it was recorded from: signed links na
   expect(all).toContain("Chrome/154.0.0.0");
   expect(all).toContain("ip=0.0.0.0&lang=en");
 });
+
+test("a picture's label with many escapes and no link after it is passed over at once, not tried every way (F-new-picture-label-hang)", async () => {
+  const { figureSrcs } = await import("../src/figure");
+  const { hasText } = await import("../src/ingest/page");
+  const label = `![a${"\\_b".repeat(40)}][ref]`;
+  const t0 = performance.now();
+  expect(figureSrcs(`${label} then ![a\\]b](pic.png)`)).toEqual(["pic.png"]);
+  expect(hasText(label)).toBe(false);
+  expect(performance.now() - t0).toBeLessThan(500);
+}, 3000);
