@@ -1,3 +1,4 @@
+import { hasMark } from "../../../packages/core/src/marks";
 import { CaretDown, CaretUp, Check, Circle, CircleHalf, MagnifyingGlass, X } from "./icons";
 import * as ToggleGroup from "@radix-ui/react-toggle-group";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -392,7 +393,7 @@ export function Finish({ doc, reached, blocked, setReveal, keyPoint, onCancel, o
     void (highlightsSaved?.() ?? Promise.resolve()).then(() => ore<{ annotations: Annotation[] }>("show", doc.id)).then(
       (d) => {
         const live = d.annotations.filter((a) => a.status !== "deleted");
-        setMade({ highlights: live.length, questions: live.filter((a) => a.intent === "question").length });
+        setMade({ highlights: live.length, questions: live.filter((a) => hasMark(a, "question")).length });
       },
       () => {},
     );

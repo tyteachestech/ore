@@ -783,8 +783,8 @@ export function App() {
   const [passages, setPassages] = useState<{ id: string; back: boolean; forward: boolean }>();
 
   /** A skill's page (D46): its stats, skill note, questions and sources. */
-  const openSkill = useCallback((id: string | null) => {
-    setSub(null);
+  const openSkill = useCallback((id: string | null, sub: Sub = null) => {
+    setSubOf({ skill: id, sub });
     setSkillFind(undefined);
     setOpenId(null);
     setFinishing(false);

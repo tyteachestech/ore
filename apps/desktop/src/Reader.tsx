@@ -55,7 +55,8 @@ import { openOriginal, playerLink, originalLabel, pathOf, pubDate, revealInFinde
 import { change } from "./change";
 import { sourceActions } from "./list-actions";
 import { awayOf, onHisScroll, pull, third } from "./follow";
-import { highlights } from "./highlights";
+import { draftKey, FIELDS, highlights, type Field } from "./highlights";
+import { hasMark, marksOf, markText, withMarks, withMarkText } from "../../../packages/core/src/marks";
 import { headingFor } from "./heading-link";
 import { INTENTS, ore, opt, PHONE, visible, whileOut, type Annotation, type CardFull, type ChapterFeedback, type Doc, type Intent, type Item, type Priority, type Skill } from "./ore";
 import { SkillChip, skillMade, SkillPicker } from "./Skills";
@@ -103,6 +104,7 @@ const CHAPTER_PROMPTS = ["The claim this chapter makes", "One example or piece o
 const Original = lazy(() => import("./OriginalPage"));
 const Slides = lazy(() => import("./OriginalSlides"));
 
+const FIELD_NAME: Record<Field, string> = { keep: "Note", question: "Question", apply: "Plan" };
 const PLACEHOLDER: Record<Intent, string> = {
   keep: "Note…",
   card: "This works because…",
@@ -745,7 +747,19 @@ function Folded({ name, notes, children }: { name: string; notes?: boolean; chil
 
 /** `wide`: the note ran past four lines, so the popup widened for it, and stays so while it is open. */
 /** `was`: the saved note the popup opened over (or last saved itself), to tell his typing from a change made elsewhere. */
-type Popup = { id: string; top: number; left: number; below: boolean; note: string; was?: string; wide?: boolean };
+type Words = Record<Field, string>;
+type Popup = { id: string; top: number; left: number; below: boolean; words: Words; was: Words; wide?: boolean };
+
+function wordsOf(a: Annotation): Words {
+  return { keep: markText(a, "keep"), question: markText(a, "question"), apply: markText(a, "apply") };
+}
+function written(a: Annotation | undefined, pop?: Popup | null) {
+  return FIELDS.some((field) => (pop?.words[field] ?? (a && markText(a, field)))?.trim());
+}
+/** The copy and hover preview include only words he has chosen to show. */
+function previewWords(a: Annotation, words = wordsOf(a)) {
+  return FIELDS.filter((field) => field === "keep" || hasMark(a, field)).map((field) => words[field].trim()).filter(Boolean).join("\n\n");
+}
 /** Where a highlight's passage sits: in the body (to save) and on the page (to paint). */
 type Span = { exact: string; start: number; range: Range };
 
@@ -1035,7 +1049,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const [preqAsk, setPreqAsk] = useState(0);
   // Which types have chips, and how wide each count is: a change measures the chips again from the top.
   const chipSet = INTENTS.map((i) => {
-    const n = anns.filter((a) => a.intent === i && visible(a)).length;
+    const n = anns.filter((a) => hasMark(a, i) && visible(a)).length;
     return n ? String(n).length : 0;
   }).join();
   useLayoutEffect(() => {
@@ -1080,6 +1094,11 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   /** Where the pointer last was over the text: ⌃⌘D with nothing selected looks up the word there. */
   const pointer = useRef<{ x: number; y: number } | null>(null);
   const noteRef = useRef<HTMLTextAreaElement>(null);
+  const focusField = useRef<Field | null>(null);
+  useLayoutEffect(() => {
+    if (focusField.current && !PHONE) popupRef.current?.querySelector<HTMLTextAreaElement>(`[data-field="${focusField.current}"]`)?.focus();
+    focusField.current = null;
+  }, [anns, popup?.id]);
   const idx = useRef<TextIndex | null>(null);
   const docEl = useRef<HTMLElement | null>(null);
   const ranges = useRef(new Map<string, Range>());
@@ -1382,9 +1401,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         // A note typed and never saved (the app closed with its popup open, or the save failed) is saved as the
         // source opens, so Collected and the page show his latest words; one whose saved note changed since waits
         // in its popup instead (real-use round 8).
-        if (opened.current !== p.id) for (const a of server) {
-          const mine = unsavedNotes.get(a.id);
-          if (mine && mine.was === (a.note ?? "") && mine.note.trim() !== mine.was) void hl.setNote(a.id, mine.note.trim(), false).catch(() => {});
+        if (opened.current !== p.id) for (const a of server) for (const field of FIELDS) {
+          const mine = unsavedNotes.get(draftKey(a.id, field));
+          if (mine && mine.was === markText(a, field) && mine.note.trim() !== mine.was) void hl.setNote(a.id, mine.note.trim(), field, false).catch(() => {});
         }
         // Opened after a week or more away, it asks where he stopped before he reads on; the last time it was opened
         // is read before this opening stamps the new one.
@@ -1808,10 +1827,11 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const hl = painted.filter(({ a }) => a.intent !== "keep").map(({ a, r }) => ({
       key: a.id,
       kind: a.intent,
+      label: marksOf(a).map((i) => LABEL[i]).join(", "),
       range: r,
       open: () => {
         fresh.current = null;
-        openPopup(a.id, r, annsRef.current.find((x) => x.id === a.id)?.note ?? "");
+        openPopup(a.id, r);
       },
     }));
     const ev = evidence.flatMap((r, i) => (r ? [{ key: `ev${i}`, kind: "evidence" as const, range: r, open: () => setReveal((v) => v && { ...v, at: i }) }] : []));
@@ -2107,22 +2127,26 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   function keepNote(pop = popupNow.current) {
     const ann = pop && annOf(pop.id);
     if (!pop || !ann) return;
-    let note = pop.note.trim();
-    const saved = ann.note ?? "";
-    // The saved note changed under the open popup (the phone, the /ore skill): one he never typed in writes
-    // nothing, and his typing goes under the newer note instead of over it (real-use round 8).
-    const elsewhere = pop.was !== undefined && saved !== pop.was;
-    if (elsewhere && note === (pop.was ?? "").trim()) return void unsavedNotes.delete(pop.id);
-    if (elsewhere && saved && note && note !== saved) {
-      note = `${saved}\n\n${note}`;
-      p.notify("The note changed elsewhere while you typed. Both are kept.", "info");
-    }
-    if (note !== saved) {
-      void setNoteOf(pop.id, note);
+    // Include fields he edited then hid. A field he never edited cannot overwrite a change
+    // from another window. A concurrent edit keeps both versions, just as for a single note.
+    for (const field of FIELDS) {
+      let note = pop.words[field].trim();
+      const saved = markText(ann, field);
+      if (note === pop.was[field].trim() || note === saved) {
+        unsavedNotes.delete(draftKey(pop.id, field));
+        continue;
+      }
+      if (saved !== pop.was[field] && saved) {
+        if (!note) continue;
+        note = `${saved}\n\n${note}`;
+        p.notify(`The ${FIELD_NAME[field].toLowerCase()} changed elsewhere while you typed. Both are kept.`, "info");
+      }
+      void hl.setNote(pop.id, note, field);
       // Still open (the phone leaving the app): what it saved is what it now stands over.
-      setPopup((cur) => (cur && cur.id === pop.id ? { ...cur, was: note } : cur));
+      setPopup((cur) => cur && sameId(cur.id, pop.id) ? {
+        ...cur, was: { ...cur.was, [field]: note }, words: { ...cur.words, [field]: note },
+      } : cur);
     }
-    else unsavedNotes.delete(pop.id); // he took the unsaved words back out
   }
 
   useEffect(() => () => keepNote(), [p.id]);
@@ -2139,7 +2163,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   function closePopup(keep = true) {
     if (keep) {
       keepNote();
-      if (popupNow.current) settle(popupNow.current.id, popupNow.current.note);
+      if (popupNow.current) settle(popupNow.current.id, popupNow.current.words.keep);
     }
     setPopup(null);
     scrollRef.current?.focus({ preventScroll: true });
@@ -2297,7 +2321,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   /** Where the pointer was when the popup opened, kept so a reflow moves it the same way. */
   const aimRef = useRef<Aim>({});
 
-  function openPopup(id: string, range: Range, note: string, aim: Aim = {}) {
+  function openPopup(id: string, range: Range, aim: Aim = {}) {
     // A long text still being drawn has his highlights' tints, but the popup is drawn once it is whole: none is
     // opened unseen, to take his keys.
     if (!ready) return;
@@ -2305,9 +2329,16 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     aimRef.current = aim;
     const at = popupAt(range, aim);
     if (!at) return;
-    const d = unsavedNotes.get(id);
-    if (d && d.was !== note) unsavedNotes.delete(id); // the note changed since: his draft no longer fits it
-    setPopup({ id, ...at, note: d && d.was === note ? d.note : note, was: note });
+    const a = annOf(id);
+    if (!a) return;
+    const was = wordsOf(a);
+    const words = { ...was };
+    for (const field of FIELDS) {
+      const d = unsavedNotes.get(draftKey(id, field));
+      if (d && d.was === was[field]) words[field] = d.note;
+    }
+    // Dragging an edge repositions this popup without resetting any field.
+    setPopup((cur) => cur && sameId(cur.id, id) ? { ...cur, ...at } : { id, ...at, was, words });
     setTip(null);
   }
 
@@ -2322,16 +2353,17 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       if (at) setPopup((cur) => (cur && sameId(cur.id, popup.id) ? { ...cur, ...at } : cur));
     });
     obs.observe(page);
+    if (popupRef.current) obs.observe(popupRef.current);
     return () => obs.disconnect();
   }, [popup?.id]);
 
   // A note past four lines widens the popup once, 360 to 440px, so a dense note wraps less; it never narrows back
   // under him while it is open. The phone's popup already spans the screen.
   useLayoutEffect(() => {
-    const el = noteRef.current;
-    if (!popup || popup.wide || PHONE || !el) return;
-    if (el.scrollHeight > 4 * parseFloat(getComputedStyle(el).lineHeight) + 12) setPopup((cur) => cur && { ...cur, wide: true });
-  }, [popup?.note, popup?.wide]);
+    if (!popup || popup.wide || PHONE || !popupRef.current) return;
+    const fields = popupRef.current.querySelectorAll("textarea");
+    if ([...fields].some((el) => el.scrollHeight > 4 * parseFloat(getComputedStyle(el).lineHeight) + 12)) setPopup((cur) => cur && { ...cur, wide: true });
+  }, [popup?.words, popup?.wide]);
 
     /** A passage a question may be answered by (D75): scrolled a third of the way down and tinted for a moment. */
   function jumpToQuote(m: { quote: string; start?: number }) {
@@ -2361,7 +2393,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     markPlace();
     toThird(range);
     fresh.current = null;
-    openPopup(id, range, annOf(id)?.note ?? "");
+    openPopup(id, range);
   }
 
   /** A jump from Collected to the passage; on the phone, on the source's page once it has slid back in. */
@@ -2484,8 +2516,18 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         } else if (was && old) ranges.current.set(ann.id, old);
       },
       shown: (ann, existing) => {
-        setPopup((cur) => (cur?.id === tmp ? { ...cur, id: ann.id, ...(existing && { note: ann.note ?? "" }) } : cur));
-        if (existing && intent !== "keep" && intent !== ann.intent) void setIntentOf(ann.id, intent);
+        setPopup((cur) => {
+          if (cur?.id !== tmp) return cur;
+          if (!existing) return { ...cur, id: ann.id };
+          const was = wordsOf(ann);
+          const words = { ...was };
+          for (const field of FIELDS) if (cur.words[field] !== cur.was[field]) {
+            words[field] = cur.words[field];
+            was[field] = cur.was[field];
+          }
+          return { ...cur, id: ann.id, was, words };
+        });
+        if (existing && intent !== "keep" && !hasMark(ann, intent)) void setIntentOf(ann.id, intent);
       },
       failed: (e) => {
         ranges.current.delete(tmp);
@@ -2495,7 +2537,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     });
     if (intent === "card") gather(tmp);
     if (popupToo) {
-      openPopup(tmp, range, "", aim);
+      if (intent === "question" || intent === "apply") focusField.current = intent;
+      openPopup(tmp, range, aim);
       fresh.current = tmp;
     }
     return tmp;
@@ -2508,8 +2551,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const inside = holderOf(r);
     if (inside) {
       fresh.current = null;
-      openPopup(inside[0], inside[1], annsRef.current.find((a) => a.id === inside[0])?.note ?? "", aim);
-      if (intent && annsRef.current.find((a) => a.id === inside[0])?.intent !== intent) void setIntentOf(inside[0], intent);
+      openPopup(inside[0], inside[1], aim);
+      if (intent) toggleMark(inside[0], intent);
     } else createHighlight(snap ? snapRange(r) : r, intent, aim);
   }
 
@@ -2517,9 +2560,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   // one is marked (or unmarked); otherwise the passage becomes a new key point highlight.
   const passage = reveal ? evidence[reveal.at] : null;
   const holder = passage ? holderOf(passage) : undefined;
-  const passageKey = !!holder && anns.find((a) => a.id === holder[0])?.intent === "card";
+  const passageKey = !!holder && anns.some((a) => a.id === holder[0] && hasMark(a, "card"));
   function keyPassage() {
-    if (holder) void setIntentOf(holder[0], passageKey ? "keep" : "card");
+    if (holder) void setIntentOf(holder[0], "card", !passageKey);
     else if (passage) createHighlight(passage.cloneRange(), "card", undefined, false);
   }
 
@@ -2585,22 +2628,21 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     return true;
   }
 
-    /** The popup's marks are switches on one highlight (D118): Key point or Question, again for neither. */
-  async function setIntent(want: Intent) {
-    if (!popup) return;
-    const now = annOf(popup.id)?.intent;
-    const intent = want !== "keep" && want === now ? "keep" : want;
-    if (intent === "card" || intent === "apply") noteRef.current?.focus();
-    await setIntentOf(popup.id, intent);
+  /** One mark at a time, or 1 to leave only the plain highlight. */
+  function toggleMark(id: string, want: Intent) {
+    const a = annOf(id);
+    if (!a) return;
+    const on = want === "keep" || !hasMark(a, want);
+    if (on && want !== "keep") focusField.current = want === "card" ? "keep" : want;
+    void setIntentOf(id, want, on);
   }
 
-  function setIntentOf(id: string, intent: Intent) {
-    const was = annOf(id)?.intent;
-    const done = hl.setIntent(id, intent, true, (back) => {
+  function setIntentOf(id: string, intent: Intent, enabled = true) {
+    const done = hl.setIntent(id, intent, enabled, (back) => {
       const key = typeKey.current;
       if (key && !key.undo) key.undo = back;
     });
-    if (intent === "card" && was !== "card") gather(id);
+    if (intent === "card" && enabled) gather(id);
     return done;
   }
 
@@ -2629,15 +2671,14 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const range = wholeMath(edge); // an edge let go in a formula takes all of it, as it is saved
     const index = idx.current;
     const a = annOf(id);
-    const note = popup?.id === id ? popup.note : (a?.note ?? "");
     const same = range.compareBoundaryPoints(Range.START_TO_START, was) === 0 && range.compareBoundaryPoints(Range.END_TO_END, was) === 0;
-    if (same || !a || !doc || !src || !index) return openPopup(id, was, note);
+    if (same || !a || !doc || !src || !index) return openPopup(id, was);
     unfoldAcross(range);
     const q = sourceQuote(src, doc.body, index, range);
     if (!q) {
       ranges.current.set(id, was);
       setRepaint((n) => n + 1);
-      openPopup(id, was, note);
+      openPopup(id, was);
       return p.notify("Couldn’t place the highlight there. Try ending it on a nearby word.", "error");
     }
     const from: Span = { exact: a.exact, start: a.start, range: was };
@@ -2650,7 +2691,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     ranges.current.set(id, range);
     setAnns((l) => l.map((x) => (isAnn(x, id) ? { ...x, exact: q.exact, start: q.start, end: q.start + q.exact.length } : x)));
     setRepaint((n) => n + 1);
-    openPopup(id, range, note);
+    openPopup(id, range);
     try {
       rid = await realId(id);
       await annotate(rid, opt("exact", q.exact), "--start", String(q.start));
@@ -2666,13 +2707,12 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     }
   }
 
-  const setNoteOf = hl.setNote;
 
   /** The highlight that kept a Feed post (D107), still a plain one with no note: taken away, the post is not saved
    *  again, unless something else of his is in it, which the library checks (real-use round 10). Every way of
    *  removing it asks, not only Delete on the popup it was made in: opened again, or removed on the iPhone, it left
    *  an empty source in his library (real-use round 15). */
-  const keptOnly = (id: string) => !!keptBy.current && sameId(keptBy.current, id) && annOf(id)?.intent === "keep" && !annOf(id)?.note && !(popup?.id === id && popup.note.trim())
+  const keptOnly = (id: string) => !!keptBy.current && sameId(keptBy.current, id) && annOf(id)?.intent === "keep" && !written(annOf(id), popup?.id === id ? popup : null)
     // With another highlight in the post the library keeps it: this one is then removed like any other, with Undo.
     && annsRef.current.length === 1;
   const letGo = async () => {
@@ -2686,7 +2726,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (!popup) return;
     const id = popup.id;
     const only = keptOnly(id);
-    unsavedNotes.delete(id); // what he typed goes with the highlight
+    for (const field of FIELDS) unsavedNotes.delete(draftKey(id, field));
     closePopup(false);
     let rid: string;
     try {
@@ -2714,11 +2754,11 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       id: "type",
       label: "Type",
       run: () => {},
-      sub: INTENTS.map((i) => ({ id: i, label: LABEL[i], icon: <Mark i={i} />, checked: a.intent === i, run: () => void (a.intent !== i && setIntentOf(a.id, i)) })),
+      sub: INTENTS.map((i) => ({ id: i, label: LABEL[i], icon: <Mark i={i} />, checked: hasMark(a, i), run: () => void setIntentOf(a.id, i, i === "keep" || !hasMark(a, i)) })),
     },
     { id: "copy", label: "Copy with source", run: () => copyHighlight(a.id) },
     // One with a note takes his words with it: on the iPhone it asks first.
-    a.note ? askFirst({ id: "remove", label: "Remove highlight", danger: true, divider: true, run: () => void removeSaved(a.id) }, "Remove it and its note") : { id: "remove", label: "Remove highlight", danger: true, divider: true, run: () => void removeSaved(a.id) },
+    written(a) ? askFirst({ id: "remove", label: "Remove highlight", danger: true, divider: true, run: () => void removeSaved(a.id) }, "Remove it and its note") : { id: "remove", label: "Remove highlight", danger: true, divider: true, run: () => void removeSaved(a.id) },
   ];
 
   /** The highlight under a right-click in the text (D366): its tools, as Apple Books puts them,
@@ -2749,7 +2789,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       ...(pdf ? [{ id: "page", label: "Show on the page", run: () => showOnPage(range) }] : []),
       ...(video && words ? [{ id: "play-here", label: "Play from here", run: () => startHere(id) }] : []),
       ...(lookable(range.toString()) ? [{ id: "look-up", label: "Explain", hint: label(keys["look-up"]), run: () => lookUp(range, { id }) }] : []),
-      { id: "copy-highlight", label: "Copy with source", hint: label(keys.copy), run: () => copyHighlight(id, annOf(id)?.note) },
+      { id: "copy-highlight", label: "Copy with source", hint: label(keys.copy), run: () => copyHighlight(id) },
       ...(cut ? [{ id: "cut-text", label: heading ? "Remove this section from the text" : "Remove this from the text", hint: label(keys["cut-text"]), divider: true, run: () => void cutOut(id) }] : []),
       { id: "remove", label: "Remove highlight", hint: label(keys.remove), danger: true, divider: !cut, run: () => void removeSaved(id) },
     ];
@@ -2763,7 +2803,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const range = rangeOf(id);
     const section = !!(range && (range.startContainer.nodeType === 1 ? (range.startContainer as Element) : range.startContainer.parentElement)?.closest("h1, h2, h3, h4, h5, h6"));
     const ann = annOf(id);
-    const untouched = sameId(fresh.current, id) && ann?.intent === "keep" && !ann.note && !(popup?.id === id && popup.note.trim());
+    const untouched = sameId(fresh.current, id) && ann?.intent === "keep" && !written(ann, popup?.id === id ? popup : null);
     if (popup) closePopup(false);
     const d = doc;
     try {
@@ -2794,7 +2834,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (!id || !range || !words || !idx.current) return;
     const i = wordAtOffset(words, skeletonOffset(idx.current, range.startContainer, range.startOffset));
     const ann = annOf(id);
-    const drop = popup?.id === id && sameId(fresh.current, id) && ann?.intent === "keep" && !ann.note && !popup.note.trim();
+    const drop = popup?.id === id && sameId(fresh.current, id) && ann?.intent === "keep" && !written(ann, popup);
     if (i >= 0) seekTo(words.time[i]!, true);
     if (drop) void remove(false);
     else if (popup) closePopup();
@@ -2845,9 +2885,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       return;
     }
     const id = await realId(ann);
-    openPopup(id, rangeOf(id) ?? range, annOf(id)?.note ?? "");
+    openPopup(id, rangeOf(id) ?? range);
     requestAnimationFrame(() => noteRef.current?.focus());
-    if (annOf(id)?.intent !== "card") await setIntentOf(id, "card");
+    if (!annOf(id) || !hasMark(annOf(id)!, "card")) await setIntentOf(id, "card");
   }
 
   /** Learn this (D97): the term becomes his question, worded `question` (a Keep he had there turns into
@@ -2858,9 +2898,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       if (!id && lookup?.ann) id = await realId(lookup.ann);
       if (id) {
         const was = annOf(id);
-        setAnns((l) => l.map((a) => (id && isAnn(a, id) ? { ...a, intent: "question", note: question } : a)));
+        setAnns((l) => l.map((a) => (id && isAnn(a, id) ? withMarkText(withMarks(a, [...marksOf(a), "question"]), "question", question) : a)));
         try {
-          await annotate(id, "--intent", "question", opt("note", question));
+          await annotate(id, "--mark", "question", "--enabled", "true", "--field", "question", opt("note", question));
         } catch (e) {
           // Not saved: the highlight keeps what it was.
           // One entry: either id can match a stand-in and its saved copy, and only one is this highlight on screen.
@@ -2878,7 +2918,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       let ann = await ore<Annotation>(...args);
       keptFromFeed(ann);
       // The passage was already highlighted: the core gave that one back, so it becomes the question.
-      if (ann.intent !== "question" || ann.note !== question) ann = await annotate<Annotation>(ann.id, "--intent", "question", opt("note", question));
+      if (!hasMark(ann, "question") || markText(ann, "question") !== question) ann = await annotate<Annotation>(ann.id, "--mark", "question", "--enabled", "true", "--field", "question", opt("note", question));
       ranges.current.set(ann.id, range);
       setAnns((l) => [...l.filter((a) => a.id !== ann.id), ann]);
       setLookup((cur) => cur && cur.range === range ? { ...cur, ann: ann.id } : cur);
@@ -2918,7 +2958,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       // The Feed beside a post (D289) keeps its own keys, but Esc there with nothing picked closes the post, as from the post.
       const col = t.closest?.(".feed-col");
       if (col && !(e.key === "Escape" && !col.querySelector(".row.sel"))) return;
-      const inNote = t === noteRef.current;
+      const inNote = t instanceof HTMLTextAreaElement && !!popupRef.current?.contains(t);
       const inField = !inNote && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable);
       const inSide = !!t.closest?.(".margin, .mynotes");
       if (is(e, "hide-source")) {
@@ -3021,7 +3061,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       // ⌘C with nothing selected: the open highlight, or else the source, with where it came from.
       if (doc && !inField && !inNote && is(e, "copy") && !window.getSelection()?.toString()) {
         e.preventDefault();
-        if (popup) copyHighlight(popup.id, popup.note);
+        if (popup) copyHighlight(popup.id);
         else copy(citeSources([doc]), "Copied as Markdown");
         return;
       }
@@ -3105,10 +3145,10 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           // While the note is empty its type keys still switch type (Card focuses it, then 3 makes it a Question);
           // once he has typed, digits are text.
           const typed = INTENTS.find((i) => is(e, i));
-          if (typed && !noteRef.current?.value) {
+          if (typed && !t.value) {
             e.preventDefault();
             typeKey.current = { key: e.key, at: performance.now(), undo: undefined };
-            void setIntent(typed);
+            toggleMark(popup.id, typed);
           } else if (plain && !e.shiftKey && e.key === "Enter" && !e.isComposing) {
             e.preventDefault();
             closePopup();
@@ -3116,8 +3156,10 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
             e.preventDefault();
             closePopup();
           } else if (e.key === "Tab") {
-            // The popup's buttons are keyed, not tabbed; Tab would drop his typing somewhere else.
+            // Tab stays inside the fields. The three mark buttons have their own keys.
             e.preventDefault();
+            const fields = [...popupRef.current!.querySelectorAll("textarea")];
+            fields[(fields.indexOf(t) + (e.shiftKey ? -1 : 1) + fields.length) % fields.length]?.focus();
           }
           return;
         }
@@ -3125,7 +3167,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         if (intent) {
           e.preventDefault();
           if (!noteRef.current?.value) typeKey.current = { key: e.key, at: performance.now(), undo: undefined };
-          void setIntent(intent);
+          toggleMark(popup.id, intent);
         } else if (is(e, "note")) {
           e.preventDefault();
           noteRef.current?.focus();
@@ -3546,7 +3588,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const range = id && ranges.current.get(id);
     if (id && range) {
       fresh.current = null;
-      openPopup(id, range, annOf(id)?.note ?? "", { x: e.clientX, y: e.clientY });
+      openPopup(id, range, { x: e.clientX, y: e.clientY });
     }
   };
   const mouseUp = useRef(onMouseUp);
@@ -3659,8 +3701,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (inside) {
       const ann = annsRef.current.find((a) => a.id === inside[0]);
       fresh.current = null;
-      openPopup(inside[0], inside[1], ann?.note ?? "");
-      if (intent !== "keep" && ann?.intent !== intent) void setIntentOf(inside[0], intent);
+      openPopup(inside[0], inside[1]);
+      if (intent !== "keep" && ann && !hasMark(ann, intent)) void setIntentOf(inside[0], intent);
     } else createHighlight(snapRange(r), intent);
     window.getSelection()?.removeAllRanges();
   };
@@ -3724,7 +3766,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     frame.current = requestAnimationFrame(() => {
       frame.current = 0;
       const id = hitTest(ranges.current, x, y);
-      const note = id ? annOf(id)?.note : undefined;
+      const ann = id && annOf(id);
+      const note = ann && previewWords(ann);
       setTip((cur) => (id && note ? (cur?.id === id ? cur : { id, x, y, text: note }) : null));
     });
   };
@@ -3759,9 +3802,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const pinRef = useRef(pin);
   pinRef.current = pin;
   /** A highlight as a quote with its source (Readwise), and his note under it. */
-  const copyHighlight = (id: string, note?: string) => {
+  const copyHighlight = (id: string) => {
     const a = annOf(id);
-    if (doc && a) void copy(citeQuote(a.exact, doc, note ?? a.note), "Copied with source");
+    if (doc && a) void copy(citeQuote(a.exact, doc, previewWords(a, popup?.id === id ? popup.words : undefined)), "Copied with source");
   };
 
   /** The open source's rename and filing are the lists' (list-actions.ts), this page's one source as the list:
@@ -3888,7 +3931,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     }
   };
 
-  const intent = (popup && anns.find((a) => sameId(a.id, popup.id))?.intent) || "keep";
+  const selected = popup && annOf(popup.id);
+  const fields = FIELDS.filter((field) => field === "keep" || (selected && hasMark(selected, field)));
   const popupRange = popup && rangeOf(popup.id);
   // Junk can be cut from the text, but not from a transcript: its words are timed to the video (D111).
   const popupEl = popupRange && (popupRange.startContainer.nodeType === 1 ? (popupRange.startContainer as Element) : popupRange.startContainer.parentElement);
@@ -3964,7 +4008,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         // The open highlight's own tools, also in ⌘K (three ways to every action); its popup has the buttons.
         ...(popup && !PHONE
           ? [
-              { id: "copy-highlight", label: "Copy highlight with source", paletteOnly: true, run: () => copyHighlight(popup.id, popup.note) },
+              { id: "copy-highlight", label: "Copy highlight with source", paletteOnly: true, run: () => copyHighlight(popup.id) },
               ...(canCut ? [{ id: "cut-text", label: inHeading ? "Remove this section from the text" : "Remove this from the text", hint: label(keys["cut-text"]), paletteOnly: true, run: () => void cutOut() }] : []),
               { id: "remove-highlight", label: "Remove highlight", hint: label(keys.remove), paletteOnly: true, run: () => void remove() },
             ]
@@ -4486,13 +4530,14 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
               <div className="intents">
                 {INTENTS.filter((i) => i !== "keep").map((i) => {
                   const Glyph = ICON[i];
+                  const checked = !!selected && hasMark(selected, i);
                   return (
                     <Hint key={i} text={MEANS[i]} keys={i} side="top">
                       <button
                         tabIndex={-1}
-                        aria-pressed={intent === i}
-                        className={`intent ${i}${intent === i ? " on" : ""}`}
-                        onClick={() => void setIntent(i)}
+                        aria-pressed={checked}
+                        className={`intent ${i}${checked ? " on" : ""}`}
+                        onClick={() => toggleMark(popup.id, i)}
                       >
                         <Glyph size={14} aria-hidden="true" />
                         {LABEL[i]}
@@ -4501,34 +4546,38 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
                   );
                 })}
               </div>
-              {/* The tools stand in a thin column at the right, so the note keeps the width (D112). */}
-              <Grow
-                ref={noteRef}
-                className="field"
-                aria-label="Note"
-                value={showBullets(popup.note)}
-                // From the popup as it is now: a keystroke as the highlight's save lands must not put back its draft id.
-                onChange={(e) => {
-                  const note = fromBullets(e.target.value);
-                  setPopup((cur) => cur && { ...cur, note });
-                  // Kept as he types: iOS may end the app with the popup open before a save lands, and on the Mac a
-                  // quit, a crash or a reload does the same (real-use round 5: 85 typed letters gone in two tries).
-                  const ann = !popup.id.startsWith("pending-") && annOf(popup.id);
-                  if (ann) unsavedNotes.set(popup.id, { note, was: ann.note ?? "" });
-                }}
-                // "- " or "* " shows as a bullet (saved as "- "); ⇧↵ on a bullet or "1. " line starts the next item, as in Claude's and ChatGPT's chat boxes; ↵ still closes.
-                onKeyDown={(e) => {
-                  if (numbered(e.nativeEvent, e.currentTarget)) e.preventDefault();
-                  else if (e.key === " " && !e.metaKey && !e.altKey && !e.ctrlKey && !e.nativeEvent.isComposing && bulletOnSpace(e.currentTarget)) e.preventDefault();
-                  else if (e.key === "Enter" && e.shiftKey && !e.metaKey && !e.altKey && !e.ctrlKey && !e.nativeEvent.isComposing && breakList(e.currentTarget)) e.preventDefault();
-                }}
-                placeholder={PLACEHOLDER[intent]}
-              />
+              <div className="highlight-fields">
+                {fields.map((field) => (
+                  <label key={field}>
+                    {fields.length > 1 && <span>{FIELD_NAME[field]}</span>}
+                    <Grow
+                      ref={field === "keep" ? noteRef : undefined}
+                      className="field"
+                      aria-label={FIELD_NAME[field]}
+                      data-field={field}
+                      value={showBullets(popup.words[field])}
+                      onChange={(e) => {
+                        const note = fromBullets(e.target.value);
+                        setPopup((cur) => cur && { ...cur, words: { ...cur.words, [field]: note } });
+                        // iOS can suspend the app before it saves. Keep each draft separately.
+                        const id = idOf(popup.id);
+                        if (!id.startsWith("pending-")) unsavedNotes.set(draftKey(id, field), { note, was: popup.was[field] });
+                      }}
+                      onKeyDown={(e) => {
+                        if (numbered(e.nativeEvent, e.currentTarget)) e.preventDefault();
+                        else if (e.key === " " && !e.metaKey && !e.altKey && !e.ctrlKey && !e.nativeEvent.isComposing && bulletOnSpace(e.currentTarget)) e.preventDefault();
+                        else if (e.key === "Enter" && e.shiftKey && !e.metaKey && !e.altKey && !e.ctrlKey && !e.nativeEvent.isComposing && breakList(e.currentTarget)) e.preventDefault();
+                      }}
+                      placeholder={PLACEHOLDER[field === "keep" && selected && hasMark(selected, "card") ? "card" : field]}
+                    />
+                  </label>
+                ))}
+              </div>
               {/* The iPhone has no right-click: its tools stay in the popup, under the note. */}
               {PHONE && (
                 <div className="popup-tools">
                   <Hint text="Copy with source" keys="copy" side="right">
-                    <button tabIndex={-1} className="intent icon" aria-label="Copy with source" onClick={() => copyHighlight(popup.id, popup.note)}>
+                    <button tabIndex={-1} className="intent icon" aria-label="Copy with source" onClick={() => copyHighlight(popup.id)}>
                       <Copy size={14} aria-hidden="true" />
                     </button>
                   </Hint>
@@ -4540,10 +4589,10 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
                     </Hint>
                   )}
                   <Hint text="Remove highlight" keys="remove" side="right">
-                    {popup.note?.trim() && sure === popup.id ? (
+                    {written(selected ?? undefined, popup) && sure === popup.id ? (
                       <button tabIndex={-1} className="intent remove sure" onClick={() => void remove()}>Remove it and its note</button>
                     ) : (
-                      <button tabIndex={-1} className="intent remove" aria-label="Remove highlight" onClick={() => (popup.note?.trim() ? setSure(popup.id) : void remove())}>
+                      <button tabIndex={-1} className="intent remove" aria-label="Remove highlight" onClick={() => (written(selected ?? undefined, popup) ? setSure(popup.id) : void remove())}>
                         <Trash size={13} aria-hidden="true" />
                       </button>
                     )}
@@ -4761,7 +4810,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
                     onJumpHighlight={(id) => onSource(() => jumpToHighlight(id))}
                     notify={p.notify}
                     ask={ask}
-                    marked={`${filed}|${annWrites}|${anns.filter((a) => a.intent === "question").map((a) => a.id).join()}`}
+                    marked={`${filed}|${annWrites}|${anns.filter((a) => hasMark(a, "question")).map((a) => a.id).join()}`}
                     filter={sideFilter}
                   />
                 }
