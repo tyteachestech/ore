@@ -487,3 +487,33 @@ export const emptyHints = $prose(
       },
     }),
 );
+
+/** Whether the caret sits after a backtick still open on its line: the words typed next are about to be inline code. */
+export function tickOpen(state: EditorState): boolean {
+  const { $from, empty } = state.selection;
+  if (!empty || !$from.parent.isTextblock || $from.parent.type.spec.code) return false;
+  let ticks = 0;
+  $from.parent.nodesBetween(0, $from.parentOffset, (n, pos) => {
+    if (n.isText && !n.marks.some((m) => m.type.name === "inlineCode")) ticks += (n.text!.slice(0, Math.max(0, $from.parentOffset - pos)).match(/`/g) ?? []).length;
+  });
+  return ticks % 2 === 1;
+}
+
+/** Inline code is typed as written (F-new-inline-code-autocorrect): between an open backtick and its closing one the
+ *  Mac's autocorrect made `"x" -- y` into `“x” — y`, and the closing backtick then kept that as code. While the
+ *  backtick is open the caret's line says no to spelling, autocorrect and capitals, as a code block does; the
+ *  closing backtick gives the line back. Only an attribute changes: the same on the `<code>` itself stopped the
+ *  Mac correcting the prose beside it, and rewriting the words or refusing the Mac's replacements garbled the
+ *  letters typed next (all three tried in the real window). */
+export const tickAsTyped = $prose(
+  () =>
+    new Plugin({
+      props: {
+        decorations: (state) => {
+          if (!tickOpen(state)) return null;
+          const $c = state.selection.$from;
+          return DecorationSet.create(state.doc, [Decoration.node($c.before(), $c.after(), { spellcheck: "false", autocorrect: "off", autocapitalize: "off" })]);
+        },
+      },
+    }),
+);
