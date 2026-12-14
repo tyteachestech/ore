@@ -1,3 +1,4 @@
+import { dirname, join } from "node:path";
 import { annotationRevs } from "./annotations.ts";
 import { findCard } from "./cards.ts";
 import { withIndex, type CardRow, type LibraryIndex } from "./db.ts";
@@ -281,23 +282,34 @@ export interface SkillStats {
   session_starts: number;
 }
 
-// Latest note of every annotation, deleted ones included (their cards stay).
-function annotationNotes(lib: Library): Map<string, string> {
+// Latest note of every annotation in these source folders, deleted ones included (their cards stay).
+function annotationNotes(dirs: string[]): Map<string, string> {
   const out = new Map<string, string>();
-  for (const dir of itemDirs(lib)) for (const a of latestRevs(annotationRevs(dir))) out.set(a.id, a.note?.trim() ?? "");
+  for (const dir of dirs) for (const a of latestRevs(annotationRevs(dir))) out.set(a.id, a.note?.trim() ?? "");
   return out;
 }
 
 export function libraryStats(lib: Library, open?: LibraryIndex): { skills: SkillStats[]; total: Omit<SkillStats, "name" | "priority"> } {
+  const s = stats(lib, open);
+  return { skills: s.skills, total: s.total! };
+}
+
+/** One skill's row, or none for an id that isn't a skill (`ore stats --skill`, which a skill page reads each time it
+ *  opens): only its own exercises, reviews and sources' highlight logs are read, not every skill's and the total. */
+export const skillStats = (lib: Library, skill: string, open?: LibraryIndex): SkillStats | undefined => stats(lib, open, skill).skills[0];
+
+function stats(lib: Library, open: LibraryIndex | undefined, only?: string): { skills: SkillStats[]; total?: Omit<SkillStats, "name" | "priority"> } {
   return withIndex(lib, open, (index) => {
     const items = index.items();
-    const cards = index.cards();
+    const all = index.cards();
+    const cards = only ? all.filter((c) => c.skills.includes(only)) : all;
     // Retention reads each review's state before it as the merged logs replay it: a device that hadn't seen
     // another's reviews yet saved its own (Codex deep scan 3).
-    const reviews = mergedReviews(cards, readReviews(lib), loadParams(lib));
+    const reviews = mergedReviews(all, readReviews(lib), loadParams(lib));
     const starts = new Set(readSessions(lib).filter((s) => s.type === "start").map((s) => s.id));
     const skillsOf = new Map(cards.map((c) => [c.id, c.skills]));
-    const notes = annotationNotes(lib);
+    const noted = new Set(cards.filter((c) => !c.from_notes && c.annotation).map((c) => c.item));
+    const notes = annotationNotes(only ? items.filter((i) => noted.has(i.id)).map((i) => dirname(join(lib.root, i.path))) : itemDirs(lib));
     const ownWords = (c: CardRow) => c.from_notes || (!!c.annotation && !!notes.get(c.annotation));
     const noNote = (c: CardRow) => !c.from_notes && !!c.annotation && notes.get(c.annotation) === "";
     const own = new Set(cards.filter(ownWords).map((c) => c.id));
@@ -323,8 +335,8 @@ export function libraryStats(lib: Library, open?: LibraryIndex): { skills: Skill
         session_starts: new Set(rs.flatMap((r) => (r.session && starts.has(r.session) ? [r.session] : []))).size,
       };
     };
-    const skills = loadSkills(lib).skills.map((s) => ({ skill: s.id, name: s.name, priority: s.priority, ...compute((xs) => xs.includes(s.id)) }));
-    return { skills, total: { skill: "all", ...compute(() => true), session_starts: starts.size } };
+    const skills = loadSkills(lib).skills.filter((s) => !only || s.id === only).map((s) => ({ skill: s.id, name: s.name, priority: s.priority, ...compute((xs) => xs.includes(s.id)) }));
+    return only ? { skills } : { skills, total: { skill: "all", ...compute(() => true), session_starts: starts.size } };
   });
 }
 

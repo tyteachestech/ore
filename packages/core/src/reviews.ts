@@ -57,7 +57,11 @@ export const lineId = (r: Review): string => createHash("sha256").update(JSON.st
 
 // What a review line needs to be replayed: looser than ReviewSchema, so a line from an older build still counts,
 // but a rating outside 1–4 or a missing state (which stopped every screen) doesn't.
-const Replayable = z.object({ ts: z.string(), card: z.string(), rating: z.number().int().min(1).max(4), state_before: z.object({}), state_after: z.object({}) });
+// Checked by hand, not a schema: every command that schedules reads every review ever made, and the schema took
+// half of that read (14 of 28 ms at 4,400 reviews, more with each day he reviews).
+const record = (v: unknown) => typeof v === "object" && v !== null && !Array.isArray(v);
+const replayable = (l: Record<string, unknown>) =>
+  typeof l.ts === "string" && typeof l.card === "string" && Number.isSafeInteger(l.rating) && (l.rating as number) >= 1 && (l.rating as number) <= 4 && record(l.state_before) && record(l.state_after);
 
 /** The month logs: `2026-10.jsonl` from before, one per device (`2026-10.<device>.jsonl`), and any
  *  conflicted copy a synced folder made. */
@@ -111,7 +115,7 @@ function parseReviews(files: string[]) {
   // replayed, so it is skipped rather than stopping every screen; `ore doctor` names it.
   const lines = files
     .flatMap((f) => readJsonl<unknown>(f))
-    .filter((l): l is Review | Undo => (l && typeof l === "object" && "undo" in l ? UndoSchema : Replayable).safeParse(l).success);
+    .filter((l): l is Review | Undo => record(l) && ("undo" in (l as object) ? UndoSchema.safeParse(l).success : replayable(l as Record<string, unknown>)));
   const undoByReview = new Map<string, Undo[]>();
   for (const l of lines) {
     if (!("undo" in l)) continue;
