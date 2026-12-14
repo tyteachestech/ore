@@ -838,11 +838,13 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
       // A press elsewhere (a reply's text, a menu) leaves them unheld, as before.
       onPointerDownCapture={(e) => selection && (e.target as Element).closest(".ask-input") && hold()}
       onKeyDown={(e) => {
-        if (e.key === "Escape" && !escTaken(e.nativeEvent)) {
-          e.preventDefault();
-          e.stopPropagation();
-          onClose();
-        }
+        if (e.key !== "Escape") return;
+        // An Esc something in the tutor took (a citation's list, a menu) ends here too: it went on to the source
+        // behind, which closed on the same press.
+        e.stopPropagation();
+        if (escTaken(e.nativeEvent)) return;
+        e.preventDefault();
+        onClose();
       }}
     >
       {docked && (

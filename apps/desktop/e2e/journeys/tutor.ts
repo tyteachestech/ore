@@ -300,12 +300,16 @@ journey("tutor citation: a pill for two passages opens its list on a press, by k
     const active = () => page.evaluate(() => [...(CSS.highlights.get("hl-active") ?? [])].map((r) => r.toString()).join("|"));
     await until("the second passage is marked", async () => (await active()) === quote2);
     await until("the list is put away", async () => (await rows.count()) === 0);
-    // Esc puts the list away and the keys are back on the pill.
+    // Esc puts the list away and the keys are back on the pill; the source behind stays open: that Esc was the
+    // list's alone (it also left the source, and the tutor's field took the keys once Home was drawn).
     await pill.focus();
     await page.keyboard.press("Enter");
     await rows.first().waitFor();
     await page.keyboard.press("Escape");
     await until("Esc closes the list, back on the pill", async () => (await rows.count()) === 0 && (await pill.evaluate((e) => e === document.activeElement)));
+    await page.waitForTimeout(300); // long enough for a second taker of that Esc to have drawn
+    if (!(await page.locator(".doc-head").filter({ hasText: TESTING }).count())) throw new Error("the Esc that closed the list also left the source");
+    if (!(await pill.evaluate((e) => e === document.activeElement))) throw new Error("the keys left the pill after the list closed");
   } finally {
     await page.unroute(/\/ore$/);
   }

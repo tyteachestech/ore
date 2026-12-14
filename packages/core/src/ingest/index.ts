@@ -19,7 +19,7 @@ import { loadSkills, setItemSkills, unarchiveFiled } from "../skills.ts";
 import { localImageSaves, saveImages, withImages } from "./assets.ts";
 import { recordEnd } from "../cut.ts";
 import { chapterLines } from "../ai/recall.ts";
-import { BOT, cleanAuthor, cleanDate, FROM_TAB, refusal, wordCount } from "./check.ts";
+import { BOT, cleanAuthor, cleanDate, FROM_TAB, refusal, unreachable, wordCount } from "./check.ts";
 import { academyVideo, isCourseUrl, lessonDraft, planCourse, type CourseLesson } from "./course.ts";
 import { dropTitle, hasText, pageDraft } from "./page.ts";
 import type { Tab } from "./tab.ts";
@@ -273,7 +273,10 @@ async function fromBytes(bytes: Uint8Array, kind: string, name: string, url?: st
     // A picture or a PDF renamed .md is not text: saved, it would be a source of junk (D96, F4).
     if (/[\0-\x08\x0e-\x1a]/.test(text.slice(0, 4096))) throw new Error(`“${basename(name)}” isn’t text, though its name says it is. If it is a PDF or a picture, give it its real ending and add it again; otherwise copy its text and paste it here.`);
     const ext = /\.(md|markdown|txt|text)$/i.exec(name)?.[1]?.toLowerCase() ?? "md";
-    return { type: "markdown", ...(await markdownFile(text, fileStem(name))), url, source: { ext, data: bytes } };
+    // A .txt has no marks for its outline: its layout is read for one (a book's chapter lines, an RFC's pages).
+    const plain = ext === "txt" || ext === "text" ? (await import("./plain.ts")).plainText(text) : undefined;
+    const file = await markdownFile(plain?.body ?? text, plain?.title ?? fileStem(name));
+    return { type: "markdown", ...file, author: file.author ?? cleanAuthor(plain?.author), url, source: { ext, data: bytes } };
   }
   if (/^\s*(?:<\?xml[^>]*>\s*)?(?:<!--[\s\S]*?-->\s*)*<(?:rss|feed)\b/.test(text.slice(0, 2000)))
     throw new Error("That’s a podcast or blog feed, not one episode or post. Add the link of the episode or post you want instead.");
@@ -519,9 +522,7 @@ export async function readCapped(res: Response, onProgress?: (got: number, of: n
 }
 
 async function get(url: string, host: string): Promise<Response> {
-  const res = await fetch(url, { headers: { "user-agent": UA }, redirect: "follow" }).catch(() => {
-    throw new Error(`Couldn’t reach ${host}. Check your connection and try again.`);
-  });
+  const res = await fetch(url, { headers: { "user-agent": UA }, redirect: "follow" }).catch(unreachable(host));
   if (!res.ok) {
     // A refusal page says why: archive.today answers every app with a CAPTCHA under HTTP 429, which
     // waiting won't fix; a real 429 is a rate limit that will.
@@ -902,7 +903,7 @@ async function pastedMarkdown(html: string): Promise<{ title: string; body: stri
   const page = document.toString();
   const all = wordCount(document.body?.textContent ?? "");
   // An image on its own line is its own block, never glued to the math or list beside it.
-  const own = (md: string) => md.replace(/^[ \t]*(!\[(?:\\.|[^\]\n])*\]\([^)\n]+\))[ \t]*$/gm, "\n$1\n").replace(/\n{3,}/g, "\n\n");
+  const own = (md: string) => md.replace(/^[ \t]*(!\[(?:\\.|[^\]\\\n])*\]\([^)\n]+\))[ \t]*$/gm, "\n$1\n").replace(/\n{3,}/g, "\n\n");
   const { htmlToDoc } = await import("./web.ts");
   const d = await htmlToDoc(page, "file:///pasted", 0).catch(() => null);
   if (d && wordCount(d.markdown) >= all / 2) return { title: d.title === "file:///pasted" ? "" : d.title, body: own(d.markdown), assets: d.assets };
@@ -919,8 +920,14 @@ async function pastedMarkdown(html: string): Promise<{ title: string; body: stri
 function shownWords(line: string): string {
   const held: string[] = [];
   const hold = (s: string) => `\uE000${held.push(s) - 1}\uE001`;
+  // A name is a line's first words: a line with no end (a JSON export on one line) is read only 2,000 characters
+  // in, since reading all of it for marks took 20 s on 480 KB (F1409).
   let s = line
-    .replace(/\p{Cf}/gu, "")
+    .slice(0, 2000)
+    // Invisible characters go, but not a joiner inside a word: an emoji family is its people joined (U+200D), and
+    // Persian and Hindi words are spelled with U+200C and U+200D.
+    .replace(/[^\P{Cf}\u200c\u200d]/gu, "")
+    .replace(/(?<![^\s\u200c\u200d])[\u200c\u200d]+|[\u200c\u200d]+(?![^\s\u200c\u200d])/g, "")
     .replace(/\\([\\`*_{}[\]()#+\-.!>|~])/g, (_, c: string) => hold(c))
     .replace(/(`+)(?!`)(.+?)(?<!`)\1(?!`)/g, (_, _t, code: string) => hold(code.trim()))
     .replace(/<!--.*?-->/g, "")
@@ -1258,7 +1265,7 @@ function day(d: string | undefined): string | undefined {
  *  for it, the same alt text in the same turn (F568). An Ore before 11-06 (#9) saved none and linked the file
  *  on disk instead: that link is read now and the picture saved beside the source (F1352). */
 async function savedPictures(draft: { body: string; assets?: Asset[] }, item: Item) {
-  const IMG = /!\[((?:\\.|[^\]\n])*)\]\(([^)\s]+)\)/g;
+  const IMG = /!\[((?:\\.|[^\]\\\n])*)\]\(([^)\s]+)\)/g;
   const saved = [...item.body.matchAll(IMG)].filter((m) => (m[2]!.startsWith("assets/") && existsSync(join(item.dir, m[2]!))) || (m[2]!.startsWith("file:///") && localImageSaves(m[2]!))).map((m) => ({ alt: m[1]!, path: m[2]! }));
   const body = draft.body.replace(IMG, (all, alt: string, src: string) => {
     // A `file://` link, or a path as the file wrote it ("images/neuron.png" in a notebook): neither is beside the kept copy.

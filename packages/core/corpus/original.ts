@@ -30,7 +30,7 @@ export function words(text: string): string[] {
       .replace(/[­​-‍﻿]/g, "") // soft hyphens and zero-width marks
       .replace(/([\p{L}])-\s*\n\s*([\p{Ll}])/gu, "$1$2") // a word broken at a line end
       .replace(/[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}]/gu, " $& ")
-      .match(/[\p{L}\p{N}]+/gu) ?? []
+      .match(/[\p{L}\p{N}][\p{L}\p{N}\p{M}]*/gu) ?? []
   );
 }
 

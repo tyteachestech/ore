@@ -48,6 +48,12 @@
 * { box-sizing: border-box; }
 html, body, #root { height: 100%; margin: 0; }
 html { background: var(--bg); overscroll-behavior: none; }
+/* Words in Arabic or Hebrew run right to left wherever they are shown, each piece of text by its own first letter
+   (what `dir="auto"` does, for every title, name, note and exercise at once): set left to right, a sentence's full
+   stop sat at its start and "…" cut its first words. Text in any other script is drawn as before. */
+:where(span, button, p, li, h1, h2, h3, h4, h5, h6, th, td, dt, dd, summary, blockquote, input, textarea) { unicode-bidi: plaintext; }
+/* Inside a paragraph of a source or a note, a marked word or a formula's parts stay in the sentence's own order. */
+:where(.doc, .ProseMirror) :where(p, li, th, td, h1, h2, h3, h4, h5, h6) span { unicode-bidi: normal; }
 /* The browser's own bold (headings, <b>, <strong>) written out, so Bold Text steps it up too on the iPhone (F409);
    as low as a rule can be, so the app's own weights win. */
 :where(.phone) :is(h1, h2, h3, h4, h5, h6, b, strong, th) { font-weight: bold; }

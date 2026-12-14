@@ -5,7 +5,7 @@ import { existsSync } from "node:fs";
 import type { Asset } from "../items.ts";
 import { assetName } from "./assets.ts";
 // `fenced`: a fence longer than any run of backticks inside, so a cell that prints Markdown (or holds a ``` string) stays one block.
-import { fenced, rewriteImageUrls, td } from "./markdown.ts";
+import { fenced, htmlBlocksToMarkdown, rewriteImageUrls, td } from "./markdown.ts";
 import { inlineMath } from "./inline-math.ts";
 
 export interface NotebookDoc {
@@ -45,6 +45,13 @@ function htmlImages(md: string): string {
     .join("\n");
 }
 
+/** HTML blocks in a Markdown cell as Markdown (the reader shows no raw HTML): Colab's row of "Run in Google
+ *  Colab" buttons, a note in a `<div>`. A button's icon beside its words is not a picture of the notebook's. */
+const htmlBlocks = (md: string) =>
+  /^ {0,3}<(?:p|div|section|table|ul|ol|blockquote|details|center)\b/im.test(md)
+    ? htmlBlocksToMarkdown(md, (html) => html.replace(/<a\b[^>]*>[\s\S]*?<\/a>/gi, (a) => (a.replace(/<[^>]+>/g, "").trim() ? a.replace(/<img\b[^>]*>/gi, "") : a)))
+    : md;
+
 /** `base`: where the notebook is (its link, or its file as a file:// URL), so a picture its Markdown shows
  *  from beside it ("images/neuron.png") is found and saved like any other. */
 export function notebookToDoc(json: string, base?: string): NotebookDoc {
@@ -63,7 +70,7 @@ export function notebookToDoc(json: string, base?: string): NotebookDoc {
   for (const c of nb.cells ?? []) {
     const src = joined(c.source).trim();
     if (c.cell_type === "markdown" && src) {
-      parts.push(inlineMath(rewriteImageUrls(htmlImages(src), (url) => {
+      parts.push(inlineMath(rewriteImageUrls(htmlImages(htmlBlocks(src)), (url) => {
         if (!url.startsWith("attachment:")) {
           if (!base || /^[a-z][\w+.-]*:|^\/\/|^#/i.test(url)) return;
           try {
