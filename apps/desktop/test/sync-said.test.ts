@@ -1,6 +1,6 @@
 // What Ore Sync says after each sync, on the Mac and the iPhone (src/sync-said.ts).
 import { expect, test } from "bun:test";
-import { syncTeller } from "../src/sync-said";
+import { syncProblem, syncTeller } from "../src/sync-said";
 
 test("a refusal or failure is said once while it lasts, and again once it comes back after a good sync", () => {
   const said: string[] = [];
@@ -33,4 +33,17 @@ test("pending sync is announced once and resets after a completed sync", () => {
   tell({ changed: 1, conflicts: [] });
   tell(waiting);
   expect(said).toHaveLength(2);
+});
+
+// Tyler, 2026-12-14 (D-new-offline-sync-quiet): being offline is ordinary and loses nothing, so it is no toast.
+test("no way to Ore Cloud says nothing in a toast; Settings still has it, and a failure while online is said", () => {
+  const said: string[] = [];
+  const tell = syncTeller("this Mac", (t) => said.push(t));
+  tell(new Error("Can’t reach Ore Cloud. Check your connection."));
+  expect(said).toEqual([]);
+  expect(syncProblem()).toBe("Can’t reach Ore Cloud. Check your connection.");
+  tell(new Error("Ore Sync answered 503."));
+  expect(said).toEqual(["Ore Sync couldn’t sync: Ore Sync answered 503."]);
+  tell({ changed: 0, conflicts: [] });
+  expect(syncProblem()).toBe("");
 });

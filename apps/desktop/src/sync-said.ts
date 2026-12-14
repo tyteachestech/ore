@@ -9,6 +9,8 @@ let problem = "";
 export const syncProblem = () => problem;
 const asksForSignIn = /sign in to Ore Cloud|check that Ore Sync is on and you’re signed in/i;
 let signIn = 0;
+/** The Mac's `ore sync` (sync/mac.ts) and the iPhone's shell (lib.rs `sync_call`) say a call that never reached the server so. */
+const OFFLINE = /^Can’t reach Ore Cloud\b/;
 /** Keep unrelated warnings, such as a full library. */
 export function signedInToSync() {
   signIn++;
@@ -31,6 +33,8 @@ export function syncTeller(device: string, say: SyncSay) {
     problem = r instanceof Error ? r.message : r.refused || (r.pending ? "Some changes are waiting. Ore will retry automatically." : "");
     if (typeof window !== "undefined") window.dispatchEvent(new window.Event(SYNC_UPDATED));
     if (r instanceof Error) {
+      // Offline is ordinary and loses nothing: no toast, and Settings › Ore Cloud says it (D-new-offline-sync-quiet).
+      if (OFFLINE.test(r.message)) return;
       if (!told.has("failed")) (told.add("failed"), say(`Ore Sync couldn’t sync: ${r.message}`, "error"));
       return;
     }
