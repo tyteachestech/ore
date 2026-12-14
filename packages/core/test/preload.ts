@@ -8,5 +8,5 @@ import { setDefaultTimeout } from "bun:test";
 setDefaultTimeout(30_000);
 
 // Turndown picks its HTML parser once at import. Load it as the CLI does, before
-// an editor test installs a happy-dom window and changes how tables parse (F-new-notebook-labels).
+// an editor test installs a happy-dom window and changes how tables parse (F1422).
 import "turndown";
