@@ -23,11 +23,11 @@ colors:
   intent-research: "#21e3ac"  # research results on a question (D75); no longer a highlight type (D91)
 typography:
   ui:
-    fontFamily: "Geist, -apple-system, sans-serif"  # labels and big numbers: OpenTUI Mono, sentence case (D129)
+    fontFamily: "Geist, -apple-system, sans-serif"  # everything the interface says, labels included (D409)
     fontSize: 13px
     lineHeight: 1.45
   reading:
-    fontFamily: "-apple-system, BlinkMacSystemFont, SF Pro Text, sans-serif"
+    fontFamily: "Charter, Bitstream Charter, New York, ui-serif, Georgia, serif"  # a source's text (`--font-serif`); notes and review passages stay in the system font
     fontSize: 17px
     lineHeight: 1.65
   label:
@@ -102,7 +102,7 @@ There are two modes in one window:
 
 Two choices are intentional:
 
-- **Fonts.** Geist for the interface, OpenTUI Mono (OFL) in sentence case for labels and numbers (D129), Geist Pixel Circle (OFL) for a screen's one hero number (D183); a source's text reads in Charter, the book serif that ships with macOS (Tyler 2026-11-07, Matter and Apple Books); notes and review passages stay in the system font (SF Pro). No other web font.
+- **Fonts.** Geist for the interface and its labels, OpenTUI Mono (OFL) only for numbers, code and keys (D409, amending D129's mono labels), Geist Pixel Circle (OFL) for a screen's one hero number (D183); a source's text reads in Charter, the book serif that ships with macOS (Tyler 2026-11-07, Matter and Apple Books); notes and review passages stay in the system font (SF Pro). No other web font.
 - **Dark.** No light theme; the one exception is the optional light reading page (D26), which lightens only the source pane.
 
 ## Style rules
@@ -142,7 +142,7 @@ The look is "quiet terminal": a calm, modern Mac app with one dot-matrix signatu
 ## Typography
 
 - **UI** is 13px. Source titles, Home skill names and Settings row labels are 14px/500 on Mac. Section headings are 13px/600 in `muted`. The document title is 30px/700.
-- **Reading text** is 17px/1.6 Charter with headings at 650 weight.
+- **Reading text** is 17px/1.65 Charter with headings at 650 weight.
 - Numbers in counts and dates use tabular figures.
 
 ## Layout
