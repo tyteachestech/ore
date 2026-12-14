@@ -920,7 +920,10 @@ function shownWords(line: string): string {
   const held: string[] = [];
   const hold = (s: string) => `\uE000${held.push(s) - 1}\uE001`;
   let s = line
-    .replace(/\p{Cf}/gu, "")
+    // Invisible characters go, but not a joiner inside a word: an emoji family is its people joined (U+200D), and
+    // Persian and Hindi words are spelled with U+200C and U+200D.
+    .replace(/[^\P{Cf}\u200c\u200d]/gu, "")
+    .replace(/(?<![^\s\u200c\u200d])[\u200c\u200d]+|[\u200c\u200d]+(?![^\s\u200c\u200d])/g, "")
     .replace(/\\([\\`*_{}[\]()#+\-.!>|~])/g, (_, c: string) => hold(c))
     .replace(/(`+)(?!`)(.+?)(?<!`)\1(?!`)/g, (_, _t, code: string) => hold(code.trim()))
     .replace(/<!--.*?-->/g, "")
