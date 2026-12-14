@@ -1,12 +1,22 @@
 // What every file of journeys in e2e/journeys/ shares: the mock the app runs on, how a page is opened, the rules
 // every journey is held to, the helpers more than one file uses, and the run itself. How to run: e2e/journeys.ts.
 import { controlsScript, KNOWN } from "./controls";
+import { middayZone } from "./midday";
 import { chromium, devices, webkit, type Browser, type Locator, type Page } from "playwright";
 import { appendFileSync, chmodSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { $ } from "bun";
 import { phoneShell, serveShell } from "../scripts/mock/phone-shell";
+
+// It is about midday wherever a run starts, so no run lives through a midnight (midday.ts). This process, the
+// bridge and CLI it starts and both browsers read the zone from here. `TZ` set by hand wins.
+const startHour = new Date().getUTCHours();
+const ownZone = !process.env.TZ && !process.env.E2E_URL;
+if (ownZone) process.env.TZ = middayZone(startHour);
+/** Minutes behind UTC that this process and every page must be when the run took its own zone; checked in `run`. */
+const MIDDAY_OFFSET = ownZone ? (startHour - 12) * 60 : null;
+const zoned = new Set<string>();
 
 export const MOCK = join(import.meta.dir, "../scripts/mock");
 
@@ -767,6 +777,13 @@ export const hold = (page: Page, key: string, calls = 1) => page.evaluate(([k, n
   (w.__ORE_HOLD ??= {})[k] = Array(n).fill("manual");
 }, [key, calls] as const);
 
+/** Ends a hold: the calls waiting on it go, and the ones after it are no longer held. */
+export const unhold = (page: Page, key: string) => page.evaluate((k) => {
+  const w = window as unknown as { __ORE_HOLD?: Record<string, unknown[]>; __ORE_RELEASE: (k: string) => void };
+  delete w.__ORE_HOLD?.[k];
+  w.__ORE_RELEASE(k);
+}, key);
+
 export const release = (page: Page, key: string) => page.evaluate((k) => (window as unknown as { __ORE_RELEASE: (k: string) => void }).__ORE_RELEASE(k), key);
 
 /** Whether an `ore <key>` is waiting on its hold right now. */
@@ -1087,6 +1104,12 @@ export async function run() {
       const t0 = Date.now();
       try {
         page = await open(url, engine);
+        if (MIDDAY_OFFSET !== null && !zoned.has(engine)) {
+          // The zone is only worth having if everything took it: each browser's first page, and this process, say so.
+          const at = [await page.evaluate(() => new Date().getTimezoneOffset()), new Date().getTimezoneOffset()];
+          if (at.some((m) => m !== MIDDAY_OFFSET)) throw new Error(`the run's midday zone ${process.env.TZ} did not reach the ${engine} page or this process: ${at.join(", ")} minutes behind UTC, not ${MIDDAY_OFFSET}`);
+          zoned.add(engine);
+        }
         await journey(page);
         // Nothing of the journey's still in flight as its page closes: a save cut off there is lost to the next
         // journey's library, and WebKit reports the cut request as a page error. A call held and never let go fails here.
