@@ -4,26 +4,51 @@
  "note": "plain text book with hard line breaks, Project Gutenberg (public domain)",
  "fp": {
   "type": "markdown",
-  "title": "63905aed2ed77e59",
-  "words": 78479,
-  "headings": [],
+  "title": "Frankenstein or The Modern Prometheus",
+  "author": "Mary Wollstonecraft (Godwin) Shelley",
+  "words": 75301,
+  "headings": [
+   "## Letter 1",
+   "## Letter 2",
+   "## Letter 3",
+   "## Letter 4",
+   "## Chapter 1",
+   "## Chapter 2",
+   "## Chapter 3",
+   "## Chapter 4",
+   "## Chapter 5",
+   "## Chapter 6",
+   "## Chapter 7",
+   "## Chapter 8",
+   "## Chapter 9",
+   "## Chapter 10",
+   "## Chapter 11",
+   "## Chapter 12",
+   "## Chapter 13",
+   "## Chapter 14",
+   "## Chapter 15",
+   "## Chapter 16",
+   "## Chapter 17",
+   "## Chapter 18",
+   "## Chapter 19",
+   "## Chapter 20",
+   "## Chapter 21",
+   "## Chapter 22",
+   "## Chapter 23",
+   "## Chapter 24"
+  ],
   "code": 0,
   "tables": 0,
   "math": 0,
   "images": 0,
-  "first": "project gutenberg s frankenstein by mary wollstonecraft godwin shelley this ebook is",
-  "last": "how to subscribe to our email newsletter to hear about new ebooks"
+  "first": "produced by judith boss christy phillips lynn hanninen and david meltzer html",
+  "last": "of the project gutenberg ebook of frankenstein by mary wollstonecraft godwin shelley"
  },
- "flags": [
-  {
-   "rule": "no-outline",
-   "detail": "78479 words, no headings"
-  }
- ],
+ "flags": [],
  "coverage": {
-  "lost": 0,
+  "lost": 0.04,
   "added": 0,
-  "found": 1,
-  "inOrder": 1
+  "found": 0.96,
+  "inOrder": 0.997
  }
 }

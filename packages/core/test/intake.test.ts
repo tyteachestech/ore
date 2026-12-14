@@ -23,6 +23,9 @@ import { episode, pageAudio, transcribe, transcribeFile } from "../src/ingest/au
 import { attachAudiobook } from "../src/audiobook.ts";
 import { absolutize, rewrite } from "../src/ingest/links.ts";
 import { cellBreaks, episodeHeading, htmlToDoc, inlineMath, shownDate } from "../src/ingest/web.ts";
+import { hasText } from "../src/ingest/page.ts";
+import { faceOf } from "../src/ingest/pdf.ts";
+import { plainText } from "../src/ingest/plain.ts";
 import { mathmlToTex } from "../src/ingest/mathml.ts";
 import { ommlToTex } from "../src/ingest/omml.ts";
 import { pdfToDoc, SCAN_UNREAD } from "../src/ingest/pdf.ts";
@@ -166,6 +169,70 @@ describe("import coverage: web pages", () => {
     expect(d.markdown.match(/^#+ .*$/gm)).toEqual(["### Dry it slowly", "### Heat it slowly"]);
     expect(d.markdown.match(/A pot cracks in the kiln/g)).toHaveLength(1);
     expect(d.markdown).not.toContain("my own clay cracked twice");
+  });
+
+  // Five kinds of site in the corpus kept their site or book in the title (F1368).
+  test("a title drops its site or book however the site writes it: after two spaces, in brackets, as the page's top heading, by its address", async () => {
+    const para = "Clay shrinks as it dries, and it shrinks most where it is thickest, so a thick foot pulls at a thin wall. ".repeat(4);
+    const page = (title: string, body: string, head = "") => `<html><head><title>${title}</title>${head}</head><body>${body}<article><p>${para}</p><p>${para}</p></article></body></html>`;
+    const cases: [string, string, string, string][] = [
+      // A Quarto book: two spaces after the chapter's number in the title, one in the heading.
+      ["https://kiln.example/drying.html", page("1.3  Drying a pot – The Kiln Book", "<h1>1.3 Drying a pot</h1>"), "1.3 Drying a pot", "Quarto"],
+      // An encyclopedia: the site in brackets.
+      ["https://kiln.example/entries/clay/", page("Clay (Kiln Encyclopedia of Pottery)", "<h1>Clay</h1>"), "Clay", "brackets"],
+      // An mdBook: the top heading is the book, the chapter's own is the next one down.
+      ["https://kiln.example/book/ch04.html", page("What is slip? - The Kiln Book", '<h1 class="menu-title">The Kiln Book</h1><h2>What Is Slip?</h2>'), "What is slip?", "mdBook"],
+      // The site is named by the page's address or by the page itself.
+      ["https://www.kilnpress.org/files/12/12-h.htm", page("Drying a pot | Project Kilnpress", "<h1>DRYING. A POT</h1>"), "Drying a pot", "address"],
+      ["https://kiln.example/drying", page("Drying a pot | The Potter's Weekly", "", `<meta property="og:site_name" content="The Potter's Weekly">`), "Drying a pot", "site name"],
+      // Sphinx: the heading ends with its link mark.
+      ["https://kiln.example/doc/drying.html", page("Drying: the basics — Kiln v2 Manual", '<h1>Drying: the basics<a class="headerlink" href="#d">#</a></h1>'), "Drying: the basics", "Sphinx"],
+      // A wiki that writes "page in Site" above a heading "Site page".
+      ["https://kiln.example/show/slip", page("slip in kLab", "<h1>kLab slip</h1>"), "slip", "wiki"],
+      // A title's own dash stays: nothing on the page or in its address says the last part is the site.
+      ["https://kiln.example/a", page("Drying a pot - the slow way", "<h1>Notes</h1>"), "Drying a pot - the slow way", "own dash"],
+      // The title's own second half names the site in passing: the page's heading says the whole of it is the title.
+      ["https://peps.kilnpress.org/pep-8/", page("PEP 8 – Style Guide for Kilnpress Code", "<h1>PEP 8 – Style Guide for Kilnpress Code</h1>"), "PEP 8 – Style Guide for Kilnpress Code", "site in passing"],
+      ["https://kilnpress.org/docs/billing", page("Billing - Create a Kilnpress customer", ""), "Billing - Create a Kilnpress customer", "site inside the last part"],
+      // A year or a kind in brackets is the title's own.
+      ["https://kiln.example/films/1", page("Slip (2019)", "<h1>Slip</h1>"), "Slip (2019)", "own brackets"],
+    ];
+    for (const [url, html, title, kind] of cases) expect([kind, (await htmlToDoc(html, url)).title]).toEqual([kind, title]);
+  });
+
+  // Also found with the titles: Project Gutenberg's printed page numbers stood in the text and as headings
+  // ("## {ix}"), and the Stanford Encyclopedia's note marks, which link to its notes page, stayed raw HTML.
+  test("a book page's printed page numbers stay out of the text, and a note mark that links to another page is a link", async () => {
+    const para = "Clay shrinks as it dries, and it shrinks most where it is thickest, so a thick foot pulls at a thin wall. ".repeat(3);
+    const html = `<html><head><title>Drying a pot</title></head><body><article><h1>Drying a pot</h1><h2><a id="PREFACE"></a><span class="pagenum"><a id="page_ix">{ix}</a></span>Preface</h2><p>${para}A pot dried too fast<span class="pagenum"><a id="page_x">{x}</a></span> cracks at the foot.<sup>&#91;<a href="https://kiln.example/entries/drying/notes.html#note-3">3</a>&#93;</sup></p><p>${para}</p></article></body></html>`;
+    const d = await htmlToDoc(html, "https://kiln.example/entries/drying/");
+    expect(d.markdown).toContain("## Preface");
+    expect(d.markdown).toContain("A pot dried too fast cracks at the foot.[\\[3\\]](https://kiln.example/entries/drying/notes.html#note-3)");
+    expect(d.markdown).not.toMatch(/\{ix\}|\{x\}|<sup>|&#91;/);
+  });
+
+  // rfc-editor.org's RFC pages are sixteen <pre> blocks and nothing else: refused as "almost no text" (F1363).
+  test("a page that is all preformatted text (an RFC) is read as the text it is, with its sections as headings", async () => {
+    const pages = readFileSync(file("standard-paged.txt"), "utf8").split("\f\n").map((p) => `<pre>${p.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</pre>`);
+    const d = await htmlToDoc(`<html><head><title>KC 12: The Kiln Firing Schedule for Stoneware</title></head><body>${pages.join("<hr>")}</body></html>`, "https://kiln.example/kc/kc12.html");
+    expect(d.title).toBe("The Kiln Firing Schedule for Stoneware");
+    expect(d.markdown.match(/^#+ .*$/gm)).toHaveLength(7);
+    expect(d.markdown).toContain("A firing has four stages: candling, the climb, the soak and the");
+    expect(d.markdown).toContain("```\nschedule = stage *( \";\" stage )");
+    expect(d.markdown).not.toMatch(/\[Page \d\]/);
+    expect(d.markdown.trimEnd().endsWith("R. Hale\nHale Pottery")).toBe(true);
+    // Its words are text, not markup: a token in angle brackets and a name with underscores stay as written.
+    const tokens = await htmlToDoc(`<html><body><pre>${"   The &lt;addr-spec&gt; token follows &lt;CRLF&gt;, and max_retry_count and min_retry_count\n   bound the retries; the kiln is not opened until the last one has failed.\n\n".repeat(12)}</pre></body></html>`, "https://kiln.example/kc/kc13.html");
+    expect(tokens.markdown).toContain("The \\<addr-spec\\> token follows \\<CRLF\\>, and max\\_retry\\_count");
+    // Unrelated listings are not pages: each keeps its last line, a bare number too.
+    const lists = await htmlToDoc(`<html><body>${[1, 2, 3, 4, 5].map((n) => `<pre>${`   Firing ${n} began at dawn and the kiln climbed slowly through the morning.\n`.repeat(8)}${n === 2 ? "\n   42\n" : ""}</pre>`).join("")}</body></html>`, "https://kiln.example/log");
+    expect(lists.markdown).toContain("\n42\n");
+    for (const n of [2, 3, 4, 5]) expect(lists.markdown.match(new RegExp(`Firing ${n} began`, "g"))).toHaveLength(8);
+    // A page of prose with long code listings is still read as a page: its prose is not in the listings.
+    const para = "The kiln is loaded from the back, the largest pots first, with a finger's width between them. ".repeat(3);
+    const docs = await htmlToDoc(`<html><head><title>Loading</title></head><body><article><h1>Loading</h1><p>${para}</p><pre><code>${"load(shelf)\n".repeat(200)}</code></pre><h2>After</h2><p>${para}</p></article></body></html>`, "https://kiln.example/loading");
+    expect(docs.markdown).toContain("## After");
+    expect(docs.markdown).toContain("the largest pots first");
   });
 
   test("a small script template beside an article's own text (a share box) is not read as text, and the article's no-script pictures stay", async () => {
@@ -333,6 +400,16 @@ describe("import coverage: web pages", () => {
     expect(wordCount(thai)).toBeGreaterThanOrEqual(50);
     expect(refusal("เรียนภาษาไทย", thai, "th.example.org")).toBeNull();
     expect(wordCount("ภาษาไทย")).toBe(2);
+  });
+
+  // A "![" that opens no picture read every word up to the next picture's link as that picture's description,
+  // so a page of text counted as a few words: refused as "almost no text", or its video kept without its text.
+  test("a stray \"![\" does not swallow the words up to the next picture", () => {
+    const text = `A shell prints ![ when a pattern has no match.\n\n${"The kiln cools for a day before it is opened. ".repeat(20)}\n\n![A cooled kiln](assets/kiln.png)\n`;
+    expect(wordCount(text)).toBeGreaterThan(180);
+    expect(hasText(text)).toBe(true);
+    // A picture's description still counts for nothing, over a line break too.
+    expect(wordCount("One ![a picture\nof a kiln](assets/k.png) two")).toBe(2);
   });
 
   test("arXiv abstract link reads the full paper from its HTML version", async () => {
@@ -929,6 +1006,33 @@ describe("import coverage: files", () => {
     expect(b.replace(/```[\s\S]*?```/g, "").match(/^#+ .*$/gm)).toEqual(["## Spacing in Code"]); // the only heading
   });
 
+  // Lecture slides from MIT OCW were titled "MIT6_0001F16_Welcome", the name in the PDF's own title field
+  // (F1365). The first slide's heading names them, as it does a PDF with no title at all.
+  test("PDF: a file's name left in the title field (one word with an underscore and a number) is no title", () => {
+    for (const junk of ["MIT6_0001F16_Welcome", "lec_03", "hw2_solutions_v3"]) expect(cleanTitle(junk)).toBeUndefined();
+    for (const real of ["__init__", "snake_case", "GPT-4", "Fahrenheit 451", "C_3 symmetry in 2D"]) expect(cleanTitle(real)).toBe(real);
+  });
+
+  // The Chinese Pro Git is more code than prose by the letter (46%), so all its typewriter text was read as a
+  // paper typed in Courier and its listings came in as sentences (F1364).
+  test("PDF: a book that is more code than prose keeps its code; a paper typed in Courier throughout is prose", async () => {
+    const lib = await tempLibrary();
+    const book = (await addSource(lib, file("code-heavy.pdf"))).body;
+    expect(book).toContain("```\nschedule = load_schedule(\"stoneware.json\")\nfor stage in schedule.stages:\n    kiln.climb(rate=stage.rate, target=stage.target)\n    kiln.hold(minutes=stage.soak)\n```");
+    expect(book).toContain("To cool slowly, close the damper first:\n\n```\nkiln.damper.close()\nwhile kiln.temperature() > 200:");
+    const typed = (await addSource(lib, file("typed.pdf"))).body;
+    expect(typed).not.toContain("```");
+    expect(typed).toContain("so a thick foot pulls at a thin wall. A pot that is dried slowly, under sacking, shrinks evenly and does not crack.");
+  });
+
+  // Pro Git's PDFs (Asciidoctor) set code in M+ 1mn, whose name says "mono" nowhere: 500 pages came in with two
+  // code blocks, the rest as prose with its lines joined (F1364). The fixture's Courier is the one
+  // typewriter face a test can draw without shipping a font, so the names are checked here.
+  test("PDF: code is known by its typewriter face under the names book tools use (Asciidoctor's M+ 1mn, Source Code Pro, Fira Code)", () => {
+    for (const mono of ["ab480e+mplus1mn-regular", "ABCDEF+mplus-1m-bold", "MPLUS1Code-Regular", "SourceCodePro-Regular", "FiraCode-Retina", "CascadiaCode", "Iosevka-Term", "LucidaConsole", "LetterGothicStd", "Hack-Regular", "Courier", "DejaVuSansMono", "CMTT10"]) expect([mono, faceOf(mono).mono]).toEqual([mono, true]);
+    for (const prose of ["40a64e+NotoSerif", "NotoSerif-Bold", "Monotype-Corsiva", "Hackney-Regular", "MPlusRounded1c", "TimesNewRoman", "CodeNext-Bold"]) expect([prose, faceOf(prose).mono]).toEqual([prose, undefined]);
+  });
+
   test("PDF: footnotes, bold and italic, powers, hyphens at line and page ends, running heads written last", async () => {
     // Each line of hazards.pdf (make-hazards-pdf.py) is one hazard found reading 15 real PDFs (D121).
     const b = (await addSource(await tempLibrary(), file("hazards.pdf"))).body;
@@ -980,6 +1084,20 @@ describe("import coverage: files", () => {
     expect(item.body).toStartWith('````python\n# Load the survey\nimport pandas as pd\nfence = "```"\n````');
     expect(item.body).toContain("## Cleaning the columns\nRename first, then drop the empty ones.");
     expect(item.body).toEndWith("````text\n```md\n# Report\n```\n````\n");
+  });
+
+  // TensorFlow's tutorials open with a table of "Run in Google Colab" buttons written in HTML: it came in as 22
+  // pieces of raw HTML, which the reader does not show, and its icons as missing pictures (F1366).
+  test("notebook: HTML in a Markdown cell (Colab's row of buttons, a boxed note) comes in as links and text, not raw HTML", async () => {
+    const item = await addSource(await tempLibrary(), file("colab-buttons.ipynb"));
+    expect(item.meta.title).toBe("Firing a kiln, step by step");
+    expect(item.body).toContain("[View on kiln.example](https://kiln.example/tutorials/firing)");
+    expect(item.body).toContain("[Run in Google Colab](https://colab.research.google.com/github/kiln/docs/blob/main/firing.ipynb)");
+    expect(item.body).toContain("Never open a kiln above 200 degrees.");
+    // A button's icon is not a picture of the notebook's.
+    expect(item.body.split("```html")[0]).not.toMatch(/logo_32px|<\/?(?:table|td|div|p|a)\b/);
+    // HTML shown as code stays as written.
+    expect(item.body).toContain('```html\n<table class="kept"><td>as written</td></table>\n```');
   });
 
   test("notebook: inline $ math in its Markdown becomes the reader's own form, and a result that is a table comes in as one", async () => {
@@ -1234,6 +1352,61 @@ describe("import coverage: awkward files", () => {
     // The heading stays in the text as its author wrote it.
     expect(item.body).toContain("# [Kiln](https://kiln.example/)");
     expect(item.body).toContain("This README was written for Ore's tests.");
+  });
+
+  // Project Gutenberg's Frankenstein came in as 78,000 words with no headings, licence and all (F1367).
+  test("a book as plain text has its chapters as its outline, its own title and author, and no licence around it", async () => {
+    const item = await addSource(await tempLibrary(), file("book-plain.txt"));
+    expect(item.meta.title).toBe("The Kiln Year or A Potter's Seasons");
+    expect(item.meta.author).toBe("Ore Sample");
+    expect(item.body.match(/^#+ .*$/gm)).toEqual(["## Letter 1", "## Chapter 1", "## Chapter 2", "## Chapter the Last"]);
+    expect(item.body).toContain("You will be glad to hear that the first firing of the year");
+    expect(item.body).toContain("the last of the wood stacked for spring.");
+    expect(item.body).not.toMatch(/anyone anywhere at no cost|licence text is not part|\*\*\*/);
+  });
+
+  // An RFC's .txt came in with its page header and footer on every page and no headings (F1363).
+  test("a standard as paged plain text has its sections as its outline, no page heads or feet, and its grammar and drawing as written", async () => {
+    const item = await addSource(await tempLibrary(), file("standard-paged.txt"));
+    expect(item.meta.title).toBe("The Kiln Firing Schedule for Stoneware");
+    expect(item.body.match(/^#+ .*$/gm)).toEqual(["## Abstract", "## Status of This Memo", "## 1. Introduction", "### 1.1. Words Used in This Document", "## 2. The Schedule", "## 3. Cooling", "## Author's Address"]);
+    expect(item.body).not.toMatch(/\[Page \d\]|KC 12 +Kiln Firing|\f/);
+    // A paragraph the page break cut in two is one again.
+    expect(item.body).toContain("because the water in a thick wall\ntakes longest to leave it.");
+    expect(item.body).toContain("```\nschedule = stage *( \";\" stage )\nstage    = rate \"/\" target\nrate     = 1*3DIGIT\n```");
+    expect(item.body).toContain("| candle  | ---> | climb | ---> | soak |\n+---------+      +-------+      +------+\n```");
+    expect(item.body).toContain("A day is\nthe least it takes; two is better for large pots.");
+  });
+
+  test("plain text: only layout that says so is read (code review of #803)", () => {
+    const body = (t: string) => plainText(t).body;
+    // Four pages with nothing repeated at their tops or ends lose no line.
+    // (A number alone ends one page: where half the pages end so, they are page numbers.)
+    const pages = [1, 2, 3, 4].map((n) => `Chapter ${n}\n\nThe kiln was lit for the ${["first", "second", "third", "fourth"][n - 1]} time.\n${n === 2 ? "\nIt reached\n\n1280\n" : ""}`).join("\f\n");
+    const four = body(pages);
+    for (const n of [1, 2, 3, 4]) expect(four).toContain(`## Chapter ${n}\n`);
+    expect(four).toContain("\n1280\n");
+    // A numbered step set in with the body is a step; a sentence that opens with "Letter" or "Book" is a sentence.
+    const steps = body(`Firing\n\n   The steps are these, each done in its turn and never hurried.\n\n   1.  Remove the pot from the kiln.\n\n   2.  Close the damper.\n\n   The kiln then cools for a day before anything else is done to it.\n`);
+    expect(steps.match(/^#+ .*$/gm)).toEqual(["## Firing"]);
+    const novel = body("Chapter 1\n\nShe sat down.\n\nLetter I shall write tomorrow.\n\nBook did not arrive.\n\nChapter 2\n\nPart IV: The Shore\n\nShe rose.\n");
+    expect(novel.match(/^#+ .*$/gm)).toEqual(["## Chapter 1", "## Chapter 2", "## Part IV: The Shore"]);
+  });
+
+  test("a linked picture in a table cell stays a picture; an icon in a notebook's code sample stays as written", async () => {
+    const { td } = await import("../src/ingest/markdown.ts");
+    expect(td.turndown('<table><tr><td><a href="https://kiln.example/x"><img src="assets/badge.png" alt="Open the kiln"></a></td><td>two</td></tr></table>')).toContain("| ![Open the kiln](assets/badge.png) | two |");
+    const { notebookToDoc } = await import("../src/ingest/notebook.ts");
+    const cell = '<div class="note">\n<p>A note.</p>\n</div>\n\n```html\n<a href="#"><img src="logo.png"> Home</a>\n```';
+    expect(notebookToDoc(JSON.stringify({ cells: [{ cell_type: "markdown", source: cell }] })).body).toContain('```html\n<a href="#"><img src="logo.png"> Home</a>\n```');
+  });
+
+  test("Markdown saved as .txt is left as written", async () => {
+    const lib = await tempLibrary();
+    const path = join(lib.root, "..", `notes-${Date.now()}.txt`);
+    const text = "# Glazes\n\nChapter 1\n\n  An indented line.\n\nChapter 2\n\n```\ncode\n```\n";
+    writeFileSync(path, text);
+    expect((await addSource(lib, path)).body).toBe(text);
   });
 
   test("a Markdown heading's own number, dash and colon stay in its title; a logo alone names it by its description", async () => {

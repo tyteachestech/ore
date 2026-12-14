@@ -4,34 +4,66 @@
  "note": "plain text RFC with page breaks and ASCII diagrams",
  "fp": {
   "type": "markdown",
-  "title": "e55b1faa35edbeec",
-  "words": 21894,
-  "headings": [],
-  "code": 0,
-  "tables": 2,
+  "title": "TRANSMISSION CONTROL PROTOCOL",
+  "words": 19483,
+  "headings": [
+   "## 1. INTRODUCTION",
+   "### 1.1. Motivation",
+   "### 1.2. Scope",
+   "### 1.3. About this Document",
+   "### 1.4. Interfaces",
+   "### 1.5. Operation",
+   "## 2. PHILOSOPHY",
+   "### 2.1. Elements of the Internetwork System",
+   "### 2.2. Model of Operation",
+   "### 2.3. The Host Environment",
+   "### 2.4. Interfaces",
+   "### 2.5. Relation to Other Protocols",
+   "### 2.6. Reliable Communication",
+   "### 2.7. Connection Establishment and Clearing",
+   "### 2.8. Data Communication",
+   "### 2.9. Precedence and Security",
+   "### 2.10. Robustness Principle",
+   "## 3. FUNCTIONAL SPECIFICATION",
+   "### 3.1. Header Format",
+   "### 3.2. Terminology",
+   "### 3.3. Sequence Numbers",
+   "### 3.4. Establishing a connection",
+   "### 3.5. Closing a Connection",
+   "### 3.6. Precedence and Security",
+   "### 3.7. Data Communication",
+   "### 3.8. Interfaces",
+   "### 3.9. Event Processing",
+   "## OPEN Call",
+   "## SEND Call",
+   "## RECEIVE Call",
+   "## CLOSE Call",
+   "## STATUS Call",
+   "## SEGMENT ARRIVES",
+   "## SEGMENT ARRIVES",
+   "## SEGMENT ARRIVES",
+   "## SEGMENT ARRIVES",
+   "## SEGMENT ARRIVES",
+   "## SEGMENT ARRIVES",
+   "## USER TIMEOUT"
+  ],
+  "code": 94,
+  "tables": 0,
   "math": 0,
   "images": 0,
   "first": "rfc 793 transmission control protocol darpa internet program protocol specification september 1981",
-  "last": "assigned numbers rfc 790 usc information sciences institute september 1981 page 85"
+  "last": "postel j assigned numbers rfc 790 usc information sciences institute september 1981"
  },
  "flags": [
   {
-   "rule": "no-outline",
-   "detail": "21894 words, no headings"
-  },
-  {
    "rule": "line-repeated",
-   "detail": "8, most “September 1981\nTransmission Control Protocol\nFunctional Specification” ×19"
-  },
-  {
-   "rule": "table-rows-ragged",
-   "detail": "4 tables"
+   "detail": "1, most “CLOSED STATE (i.e., TCB does not exist)” ×6"
   }
  ],
  "coverage": {
-  "lost": 0,
+  "lost": 0.034,
   "added": 0,
-  "found": 1,
+  "found": 0.944,
   "inOrder": 1
  }
 }
