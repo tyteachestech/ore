@@ -1,0 +1,47 @@
+{
+ "key": "b865babf7b310cdd",
+ "add": "https://openstax.org/books/biology-2e/pages/4-3-eukaryotic-cells",
+ "note": "OpenStax textbook page (CC BY 4.0)",
+ "fp": {
+  "type": "article",
+  "title": "4.3 Eukaryotic Cells",
+  "author": "Mary Ann Clark, Matthew Douglas, Jung Choi",
+  "published": "2018-03-28",
+  "words": 3931,
+  "headings": [
+   "## 4.3 Eukaryotic Cells",
+   "### Learning Objectives",
+   "### Visual Connection",
+   "### The Plasma Membrane",
+   "### The Cytoplasm",
+   "### The Nucleus",
+   "#### The Nuclear Envelope",
+   "#### Chromatin and Chromosomes",
+   "#### The Nucleolus",
+   "### Ribosomes",
+   "### Mitochondria",
+   "### Peroxisomes",
+   "### Vesicles and Vacuoles",
+   "### Animal Cells versus Plant Cells",
+   "#### The Centrosome",
+   "#### Lysosomes",
+   "#### The Cell Wall",
+   "#### Chloroplasts",
+   "### Evolution Connection",
+   "#### Endosymbiosis",
+   "#### The Central Vacuole"
+  ],
+  "code": 0,
+  "tables": 0,
+  "math": 0,
+  "images": 11,
+  "first": "4 3 eukaryotic cells learning objectives have you ever heard the phrase",
+  "last": "becomes larger without having to invest considerable energy in synthesizing new cytoplasm"
+ },
+ "flags": [
+  {
+   "rule": "html-left-in",
+   "detail": "8: <sub> </sub> <sub>"
+  }
+ ]
+}

@@ -1,0 +1,37 @@
+{
+ "key": "e55b1faa35edbeec",
+ "add": "https://www.rfc-editor.org/rfc/rfc793.txt",
+ "note": "plain text RFC with page breaks and ASCII diagrams",
+ "fp": {
+  "type": "markdown",
+  "title": "e55b1faa35edbeec",
+  "words": 21894,
+  "headings": [],
+  "code": 0,
+  "tables": 2,
+  "math": 0,
+  "images": 0,
+  "first": "rfc 793 transmission control protocol darpa internet program protocol specification september 1981",
+  "last": "assigned numbers rfc 790 usc information sciences institute september 1981 page 85"
+ },
+ "flags": [
+  {
+   "rule": "no-outline",
+   "detail": "21894 words, no headings"
+  },
+  {
+   "rule": "line-repeated",
+   "detail": "8, most “September 1981\nTransmission Control Protocol\nFunctional Specification” ×19"
+  },
+  {
+   "rule": "table-rows-ragged",
+   "detail": "4 tables"
+  }
+ ],
+ "coverage": {
+  "lost": 0,
+  "added": 0,
+  "found": 1,
+  "inOrder": 1
+ }
+}

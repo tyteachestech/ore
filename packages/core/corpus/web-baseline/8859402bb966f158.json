@@ -1,0 +1,36 @@
+{
+ "key": "8859402bb966f158",
+ "add": "https://www.aozora.gr.jp/cards/000148/files/789_14547.html",
+ "note": "Aozora Bunko novel in Japanese: ruby readings, a whole book on one page (public domain; saved as UTF-8, as a tab hands it over, from Shift_JIS)",
+ "fp": {
+  "type": "article",
+  "title": "夏目漱石 吾輩は猫である",
+  "author": "夏目漱石",
+  "words": 325011,
+  "headings": [
+   "#### 一",
+   "#### 二",
+   "#### 三",
+   "#### 四",
+   "#### 五",
+   "#### 六",
+   "#### 七",
+   "#### 八",
+   "#### 九",
+   "#### 十",
+   "#### 十一"
+  ],
+  "code": 0,
+  "tables": 0,
+  "math": 0,
+  "images": 8,
+  "first": "一 吾 輩 わ が は い は 猫 で あ る",
+  "last": "画 像 化 し て 埋 め 込 み ま し た"
+ },
+ "flags": [
+  {
+   "rule": "html-left-in",
+   "detail": "30: <sub> </sub> <sub>"
+  }
+ ]
+}
