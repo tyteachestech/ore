@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { relative } from "node:path";
 import {
   checkAiModel, prequestionEvidence,
-  AiStamp, CardState, cardStates, calibration, raterStats, loadParams, addCellCard, addFigureCard, figureFile, findItem, findItemDir, cardsToRemix, firstEndThisWeek, readReviews, doctor, findVariant, inHeadOk, cardHistory, loadSkills, rejectVariant, remixCard, restoreVariant, remixStats, reviewVersion, setVariant, dueQueue, endSession, sessionMissed, findCard, libraryStats, listCards, openIndex, openLibrary, optimize, paths,
+  AiStamp, CardState, cardStates, calibration, raterStats, loadParams, addCellCard, addFigureCard, figureFile, findItem, findItemDir, cardsToRemix, firstEndThisWeek, readReviews, doctor, findVariant, inHeadOk, cardHistory, loadSkills, rejectVariant, remixCard, restoreVariant, remixStats, reviewVersion, setVariant, dueQueue, endSession, sessionMissed, findCard, libraryStats, skillStats, listCards, openIndex, openLibrary, optimize, paths,
   mergedReviews, readCardFile, rebuildIndex, recordReview, reminderNote, reviewSettings, skillsFileProblems, setAiVendor, setAiModel, setJobAi, jobAi, AI_JOBS, savedModel, listModels, chooseVendor, setReviewSettings, skillGrowth, skillStrength, snapshot, historyPaused, startSession, reopenSession, today, undoReview, withLock, writeCardContent, writeCardMeta, type AiJob, type Card, type Library, type LibraryIndex, type QueueEntry, type EndReceipt, type SkillStats, type Variant,
 } from "@ore/core";
 import { startCatchUp, startPendingRemix, startRemix } from "./background.ts";
@@ -225,13 +225,15 @@ export const studyCommands: Record<string, Command> = {
       // One sync of the files for all three views (each opened its own: ~35 ms apiece at 950 sources).
       const index = openIndex(lib);
       try {
-        const s = libraryStats(lib, index);
-        const rows = f.skill ? s.skills.filter((x) => x.skill === f.skill) : s.skills;
-        if (f.skill && !rows.length) throw new Error(`unknown skill "${f.skill}"`);
+        // A skill page asks for its one skill each time it opens: that reads the one skill, not all of them and the total.
+        const one = f.skill ? skillStats(lib, f.skill as string, index) : undefined;
+        if (f.skill && !one) throw new Error(`unknown skill "${f.skill}"`);
+        const s = one ? { skills: [one], total: undefined } : libraryStats(lib, index);
+        const rows = s.skills;
         const ret = (r: number | null, n: number) => (r === null ? `– (n=${n}, needs 10)` : `${pct(r)} (n=${n})`);
         const text = table([
           ["Skill", "Pri", "Read", "Items live", "Cards live", "Reviews", "Sessions", "Retention", "Own words", "No note"],
-          ...[...rows.map((x) => ({ ...x, label: x.name, pri: x.priority })), ...(f.skill ? [] : [{ ...s.total, label: "All", pri: "" }])].map((x) => [
+          ...[...rows.map((x) => ({ ...x, label: x.name, pri: x.priority })), ...(s.total ? [{ ...s.total, label: "All", pri: "" }] : [])].map((x) => [
             x.label, x.pri, String(x.items_read), String(x.items_live), String(x.cards_live), String(x.reviews), String(x.session_starts),
             ret(x.retention, x.retention_n), ret(x.retention_own_words, x.retention_own_words_n), ret(x.retention_no_note, x.retention_no_note_n),
           ]),
@@ -241,7 +243,7 @@ export const studyCommands: Record<string, Command> = {
         // against the other growing ones (D246). The app never shows them.
         const now = new Date();
         const w = loadParams(lib);
-        return { data: f.skill ? rows.map((x) => skillStatsJson(lib, x, now, index)) : { ...s, remix: remixStats(lib), calibration: calibration(readReviews(lib)), ...raterStats(mergedReviews(index.cards(), readReviews(lib), w), w) }, text };
+        return { data: f.skill ? rows.map((x) => skillStatsJson(lib, x, now, index)) : { skills: s.skills, total: s.total!, remix: remixStats(lib), calibration: calibration(readReviews(lib)), ...raterStats(mergedReviews(index.cards(), readReviews(lib), w), w) }, text };
       } finally {
         index.close();
       }
