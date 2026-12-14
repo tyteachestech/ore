@@ -367,7 +367,10 @@ const coveredRows = (page: Page) =>
       if (r.bottom <= 0 || r.top >= innerHeight) return [];
       const y = r.top + r.height / 2;
       const off = [0.1, 0.3, 0.5, 0.7, 0.9].map((f) => r.left + r.width * f).filter((x) => !row.contains(document.elementFromPoint(x, y)));
-      return off.length ? [`${row.textContent?.trim()} (at x ${off.map(Math.round).join(", ")}: ${document.elementFromPoint(off[0]!, y)?.className})`] : [];
+      // Where the row and its sheet were says which it was: a sheet still on its way up, one taller than the screen, or something over it (F-new-sheet-row-off-screen).
+      const s = sheet.getBoundingClientRect();
+      const where = `row ${Math.round(r.top)} to ${Math.round(r.bottom)}, sheet ${Math.round(s.top)} to ${Math.round(s.bottom)} (${getComputedStyle(sheet).transform}), screen ${innerHeight}, ${sheet.querySelectorAll(".pick-row").length} rows`;
+      return off.length ? [`${row.textContent?.trim()} (at x ${off.map(Math.round).join(", ")}: ${document.elementFromPoint(off[0]!, y)?.className}; ${where})`] : [];
     });
   });
 
