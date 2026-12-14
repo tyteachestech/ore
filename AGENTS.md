@@ -3,6 +3,7 @@
 Ore is a Mac-first, AI-first, local-files personal learning app: capture anything (its core promise, below) → read → highlight → AI-drafted exercises → FSRS review → skill-level stats. Owner: Tyler. Single user.
 
 ## Read first
+- [Ore’s North Star](docs/design/north-star.md) — how to weigh product choices. The goal is a skill the learner can use. The trial is a proposal.
 - `docs/DECISIONS.md` — settled decisions, by D-number: grep the ones your change touches. To change one, see "Rules are defaults" below.
 - `docs/SPEC.md` — data model, CLI, scheduling, AI adapter, deliverables.
 - `docs/research/` — evidence and option briefs behind the decisions.

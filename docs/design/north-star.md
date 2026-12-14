@@ -1,12 +1,21 @@
-# What should someone be able to do because they used Ore?
+# Ore’s North Star
 
-**Product direction · Draft for Tyler · December 14, 2026**
+**“I’m becoming significantly better at the things I care about.”**
 
-> Help a busy professional turn something they read, watch or hear into a skill they can use at work. Make the moment they notice “I can do this now” satisfying enough to bring them back tomorrow.
+Tyler confirmed this order of priorities on December 14, 2026 ([decision log](../DECISIONS.md#purpose)).
+
+| Role | What the learner should be able to say |
+| --- | --- |
+| The outcome | “I can do something better in my work, and I can show you what changed.” |
+| Why I return | “I enjoy learning this way. I want to come back.” |
+| What I remember | “I can explain the idea in my own words when I need it.” |
+| Where I learn | “Everything I need to learn and improve is in one place.” |
+
+**When two ideas compete, ask what the learner will be able to do better.** For example, if someone recalls a principle but misses every chance to use it, help them recognize the right moment. More questions on the same wording would reward something they can already do.
 
 Tyler is the first learner. Design for someone like him working toward a specific skill, with 10 minutes to an hour, an endless backlog and frequent interruptions. Some days they have time for one question. Some weeks the chance to use an idea never comes. Both are normal.
 
-This combines Tyler’s December 11–12 brief with the [daily session](daily-session.md) and [settled decisions](../DECISIONS.md), especially D1, D122 and D144. The proposed trial and priorities below are open for discussion. The decisions still govern the app.
+The [daily session](daily-session.md) describes how a day fits together. The [settled decisions](../DECISIONS.md) govern the app, especially D1, D122 and D144. The example, evaluation plan and development priorities below illustrate the direction and remain open for discussion.
 
 ## What progress looks like
 
@@ -32,7 +41,7 @@ This is an example to test. Ore’s [generated library](../../apps/desktop/scrip
 | **Practice reaches my work.** | The learner spots a situation where the idea fits, chooses a move, tries it and adjusts. The app lets them say “Not yet” and move on. |
 | **It feels at home on both devices.** | Keyboard, focus and undo behave predictably on Mac. Touch, gestures, text size, VoiceOver and haptics work on iPhone. The page stays calm while content loads. Every control serves a learning task. |
 
-## How to judge progress
+## Proposed way to judge progress
 
 **Ask once a week outside the app, “What did you do differently this week because of something you learned in Ore?”** Start with the learner’s own words before opening any history. Pick the skill in advance so we also see weeks where nothing happened.
 
@@ -45,7 +54,7 @@ This is an example to test. Ore’s [generated library](../../apps/desktop/scrip
 
 Track satisfaction separately. Ask what felt worth coming back for, then observe whether the learner chooses another session. A gem estimates memory strength. A rehearsal prepares a plan. A saved “I did it” entry records a report. Keep those distinctions when describing progress.
 
-## What to do next
+## Proposed next steps
 
 **First, follow one skill through two real opportunities to use it.** Start with the video example if it fits Tyler’s upcoming work. Otherwise choose a skill with two upcoming opportunities. Allow about two weeks and extend if work moves. This is a proposed product trial, with no new tracking or screens.
 
