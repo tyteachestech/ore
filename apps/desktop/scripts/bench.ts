@@ -64,8 +64,8 @@ for (const u of STRESS ? [url, phoneUrl] : [url]) for (let i = 0; i < 100 && !(a
 
 // In the page: every ore call's args and time, and long tasks, so a step can wait until all is quiet.
 const PROBE = `
-  window.__bench = { calls: [], open: [], inflight: 0, last: performance.now(), long: [] };
-  new PerformanceObserver((l) => { for (const e of l.getEntries()) { window.__bench.long.push(e.duration); window.__bench.last = Math.max(window.__bench.last, e.startTime + e.duration); } }).observe({ type: "longtask", buffered: true });
+  window.__bench = { calls: [], open: [], inflight: 0, last: performance.now(), long: [], longAt: [] };
+  new PerformanceObserver((l) => { for (const e of l.getEntries()) { window.__bench.long.push(e.duration); window.__bench.longAt.push([e.startTime, e.duration]); window.__bench.last = Math.max(window.__bench.last, e.startTime + e.duration); } }).observe({ type: "longtask", buffered: true });
   const wrap = () => {
     const t = window.__TAURI_INTERNALS__; if (!t || t.__wrapped) return; t.__wrapped = true;
     const inv = t.invoke;
@@ -102,12 +102,13 @@ async function runnerMs(browser: Awaited<ReturnType<typeof chromium.launch>>): P
   return ms;
 }
 
-type Result = { ms: number; calls: number; cli: number; long: number; slowest?: string; log?: string[] };
+type Result = { ms: number; calls: number; cli: number; long: number; slowest?: string; log?: string[]; trace?: string[] };
 /** Runs `act`, then waits until no call is in flight and nothing ran long for 300 ms. */
 async function measure(page: Page, act: () => Promise<unknown>, load = false): Promise<Result> {
   // A page load counts from navigation start (0) in the new document.
-  const t0 = load ? 0 : await page.evaluate(() => { const b = (window as any).__bench; b.calls = []; b.long = []; return performance.now(); });
+  const t0 = load ? 0 : await page.evaluate(() => { const b = (window as any).__bench; b.calls = []; b.long = []; b.longAt = []; return performance.now(); });
   await act();
+  const acted = load ? 0 : await page.evaluate(() => performance.now());
   // What the step did itself counts until the next frame is drawn.
   await page.evaluate(() => new Promise<void>((ok) => requestAnimationFrame(() => setTimeout(() => { const b = (window as any).__bench; b.last = Math.max(b.last, performance.now()); ok(); }))));
   for (;;) {
@@ -115,12 +116,14 @@ async function measure(page: Page, act: () => Promise<unknown>, load = false): P
     if (s.idle && s.quiet > 300) break;
     await page.waitForTimeout(50);
   }
-  return page.evaluate((t0) => {
+  return page.evaluate(({ t0, acted }) => {
     const b = (window as any).__bench;
     const top = [...b.calls].sort((x: any, y: any) => y.ms - x.ms)[0];
     const log = b.calls.map((c: any) => `${String(Math.round(c.t0 - t0)).padStart(6)} +${String(c.ms).padStart(4)}  ${c.cmd}`);
-    return { ms: Math.round(Math.max(b.last - t0, 0)), calls: b.calls.length, cli: top?.ms ?? 0, long: Math.round(b.long.reduce((a: number, x: number) => a + x, 0)), slowest: top?.cmd, log };
-  }, t0);
+    // Where the time went, for a step over its baseline (F1351): when his press was done with, each call, each long task.
+    const trace = [`  acted ${String(Math.round(acted - t0)).padStart(5)}`, ...log.map((l: string) => `  call ${l}`), ...b.longAt.map(([at, ms]: [number, number]) => `  long ${String(Math.round(at - t0)).padStart(6)} +${String(Math.round(ms)).padStart(4)}`)];
+    return { ms: Math.round(Math.max(b.last - t0, 0)), calls: b.calls.length, cli: top?.ms ?? 0, long: Math.round(b.long.reduce((a: number, x: number) => a + x, 0)), slowest: top?.cmd, log, trace };
+  }, { t0, acted });
 }
 
 const BOOK = "The Complete Book of Learning";
@@ -471,6 +474,12 @@ if (CHECK) {
     });
     const missing = Object.keys(base).filter((n) => !(n in medians) && !failed.includes(n));
     for (const l of [...failed.map((n) => `${n}: failed`), ...slow, ...missing.map((n) => `${n}: not run`)]) console.error(`✗ ${l}`);
+    // Every round of a slow step, so a slowness that comes and goes can be traced from the log (F1351: the book's
+    // open took 430 or 750 ms with the same calls and long tasks, and nothing said where the 320 went).
+    for (const l of slow) {
+      const name = l.slice(0, l.lastIndexOf(": "));
+      for (const [i, r] of (runs.get(name) ?? []).entries()) console.error(`  ${name}, round ${i + 1}: ${r.ms} ms (ms into the step)\n${(r.trace ?? []).map((t) => `  ${t}`).join("\n")}`);
+    }
     if (failed.length || slow.length || missing.length) process.exit(1);
     console.log(`\nevery step within 1.5× of ${CHECK}`);
   }
