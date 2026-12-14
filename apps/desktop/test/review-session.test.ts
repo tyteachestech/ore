@@ -1,5 +1,5 @@
 import { History } from "../src/history";
-import { expect, test } from "bun:test";
+import { expect, setSystemTime, test } from "bun:test";
 import fc from "fast-check";
 import type { CardFull, DueEntry, SessionEnd, Today } from "../src/ore";
 import type { Forget } from "../src/util";
@@ -843,6 +843,123 @@ test("time with Ore out of sight is not review time: an hour in the background a
     expect(t.wrote("review")[2]).toContain("--elapsed-ms=2000");
   } finally {
     Date.now = real;
+  }
+});
+
+test("⌘Z from the end screen after a Later doesn't count the time spent there: the exercise's clock goes on from the Later (D192, F916)", async () => {
+  const t = await open({ queue: [due("a"), due("b")] });
+  const real = Date.now;
+  let now = real();
+  Date.now = () => now;
+  try {
+    await t.rate("a");
+    t.s.clock();
+    t.on("b");
+    now += 2_000;
+    expect(t.s.later()).toBe(true); // the last one put off: the session ends
+    await tick();
+    expect(t.s.end).not.toBeNull();
+    now += 180_000; // three minutes on the end screen
+    await t.steps[1]!.undo!();
+    expect(t.s.end).toBeNull();
+    now += 1_000;
+    await t.rate("b");
+    expect(t.wrote("review b")[0]).toContain("--elapsed-ms=3000");
+  } finally {
+    Date.now = real;
+  }
+});
+
+// A session across midnight (F184, F365, F373). These were three iPhone journeys that moved a faked page clock and
+// then waited real seconds for the end ring; the rule is the session's, so it is pinned here on a set clock, and
+// lap.test.tsx draws the ring from what the session hands it.
+const MIN = 60_000;
+/** A session begun at 23:55 on a day with five minutes already reviewed, whose `today` answers what the test says
+ *  the day holds; `fail` makes that read fail. */
+async function late(queue = ["a", "b", "c", "d"], quick = false) {
+  setSystemTime(new Date(2026, 0, 5, 23, 55));
+  const day = { now: today({ active_ms: 5 * MIN }), fail: false };
+  const t = await open({ queue: queue.map((id) => due(id)), today: day.now, quick });
+  t.route((args, canned) => (args[0] !== "today" ? Promise.resolve(canned()) : day.fail ? Promise.reject(new Error("The library is busy.")) : Promise.resolve(day.now)));
+  /** `ms` more on the clock, then a rating of the exercise in front. */
+  const rate = async (id: string, ms: number) => {
+    t.s.clock();
+    setSystemTime(new Date(Date.now() + ms));
+    await t.rate(id);
+  };
+  return { t, day, rate };
+}
+
+test("a session across midnight counts only the new day's minutes toward its goal: 4 before and 6 after never meet a goal of 10 (F184)", async () => {
+  try {
+    const { t, day, rate } = await late();
+    await rate("a", 2 * MIN);
+    await rate("b", 2 * MIN);
+    expect(t.s.activeMs).toBe(4 * MIN);
+    // 00:02: the new day holds only what is rated in it.
+    day.now = today({ active_ms: 3 * MIN });
+    await rate("c", 3 * MIN);
+    expect(t.s.activeMs).toBe(3 * MIN);
+    day.now = today({ active_ms: 6 * MIN });
+    await rate("d", 3 * MIN);
+    await tick();
+    expect(t.s.activeMs).toBe(6 * MIN);
+    expect(t.s.goalSaid).toBe(false);
+    expect(t.s.end).toMatchObject({ turned: true, before: { active_ms: 0, met: false } });
+    // The same minutes in one day do meet it.
+    setSystemTime(new Date(2026, 0, 5, 12, 0));
+    const one = await open({ queue: ["a", "b", "c", "d", "e"].map((id) => due(id)) });
+    for (const id of ["a", "b", "c", "d"]) {
+      one.s.clock();
+      setSystemTime(new Date(Date.now() + (id < "c" ? 2 : 3) * MIN));
+      await one.rate(id);
+    }
+    expect(one.s.goalSaid).toBe(true);
+  } finally {
+    setSystemTime();
+  }
+});
+
+test("a review left after midnight with no rating since shows the new day's minutes in its end ring, and the quick quiz's ring starts the new day at midnight (F365)", async () => {
+  try {
+    const { t, day, rate } = await late();
+    await rate("a", 2 * MIN);
+    // The next exercise stays open past midnight; nothing is rated on the new day, which holds none of this session.
+    setSystemTime(new Date(2026, 0, 6, 0, 9));
+    day.now = today({ active_ms: 0 });
+    await t.s.finish();
+    expect(t.s.end).toMatchObject({ turned: true, today: { active_ms: 0 }, before: { active_ms: 0 } });
+    expect(t.s.activeMs).toBe(0);
+
+    const q = await late(undefined, true);
+    await q.rate("a", 2 * MIN);
+    setSystemTime(new Date(2026, 0, 6, 0, 1));
+    q.day.now = today({ active_ms: 0 });
+    q.t.s.dayChanged();
+    await tick();
+    expect(q.t.s.activeMs).toBe(0);
+    expect(q.t.s.start).toMatchObject({ active_ms: 0 });
+  } finally {
+    setSystemTime();
+  }
+});
+
+test("ratings after midnight whose day could not be read still count as this session's on the end ring (F373, review of #443)", async () => {
+  try {
+    const { t, day, rate } = await late(["a", "b", "c", "d", "e"]);
+    // 23:58, then two ratings on the new day while its read fails.
+    await rate("a", 3 * MIN);
+    day.fail = true;
+    await rate("b", 3 * MIN);
+    await rate("c", 3 * MIN);
+    day.fail = false;
+    day.now = today({ active_ms: 6 * MIN });
+    await t.s.finish();
+    // The ring runs up from the day without them, never from the day's whole count.
+    expect(t.s.end).toMatchObject({ turned: true, today: { active_ms: 6 * MIN }, before: { active_ms: 0 } });
+    expect(t.s.activeMs).toBe(6 * MIN);
+  } finally {
+    setSystemTime();
   }
 });
 
