@@ -35,7 +35,7 @@ function marked(a: Annotation, mark: Mark, enabled: boolean) {
 function pendingEdits(saved: Annotation, draft: Annotation, row: Annotation) {
   let a = saved;
   for (const mark of MARKS) {
-    if (hasMark(draft, mark) !== hasMark(row, mark)) a = marked(a, mark, hasMark(row, mark));
+    if (hasMark(draft, mark) || hasMark(row, mark)) a = marked(a, mark, hasMark(row, mark));
   }
   for (const field of FIELDS) {
     if (markText(draft, field) !== markText(row, field)) a = withMarkText(a, field, markText(row, field));
@@ -59,7 +59,7 @@ export function highlights(io: {
   /** A write to a highlight has settled, saved or not. */
   landed: () => void;
   notify: Notify;
-  /** A type's name, for the history ("Changed to Key point"). */
+  /** A mark's name, for the history ("Added Key point"). */
   label: (intent: Intent) => string;
   /** Where highlight `id` sits on the page, the Reader's: `off` as it leaves the list (its place is kept aside and
    *  its popup closes), `on` as it comes back. */

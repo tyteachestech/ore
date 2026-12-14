@@ -630,3 +630,13 @@ test("a failed plan save and a merged question leave the note and each other alo
   expect(t.hl.find("a")?.plan).toBeUndefined();
   expect(t.unsaved.get("a:apply")).toEqual({ note: "On Friday", was: "" });
 });
+
+test("extending a try with a key point keeps the plan and shows the new mark from the save", async () => {
+  const t = open([ann("older", { intent: "apply", note: "Try this today" })]);
+  t.hl.create(["highlight", "src", "--intent", "card"], ann("pending-2", { intent: "card" }), {
+    saved: () => {}, shown: () => {}, failed: () => {},
+  });
+  t.sent[0]!.ok(ann("older", { intent: "card", marks: ["card", "apply"], plan: "Try this today", rev: 2 }));
+  await t.hl.allSaved();
+  expect(t.hl.list()).toMatchObject([{ id: "older", marks: ["card", "apply"], plan: "Try this today" }]);
+});
