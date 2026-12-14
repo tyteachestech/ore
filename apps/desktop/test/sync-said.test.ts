@@ -35,7 +35,7 @@ test("pending sync is announced once and resets after a completed sync", () => {
   expect(said).toHaveLength(2);
 });
 
-// Tyler, 2026-12-14 (D-new-offline-sync-quiet): being offline is ordinary and loses nothing, so it is no toast.
+// Tyler, 2026-12-14 (D419): being offline is ordinary and loses nothing, so it is no toast.
 test("no way to Ore Cloud says nothing in a toast; Settings still has it, and a failure while online is said", () => {
   const said: string[] = [];
   const tell = syncTeller("this Mac", (t) => said.push(t));

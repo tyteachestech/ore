@@ -167,7 +167,7 @@ test("unreadable sync history on Mac stays intact and explains the pause (F1304)
 
 // Offline (a lid opened on a train), the Mac's toast read "Ore Sync couldn’t sync: getaddrinfo ENOTFOUND
 // api.getore.app", or Bun's "ECONNREFUSED: Unable to connect. Is the computer able to access the url?"
-// (F1361). The iPhone's shell already says it in these words.
+// (F1370). The iPhone's shell already says it in these words.
 test("ore sync with no way to Ore Cloud says so in plain words", async () => {
   const a = await mac();
   await a.ore("sync", "on");
