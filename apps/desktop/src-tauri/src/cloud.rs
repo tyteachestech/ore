@@ -74,8 +74,11 @@ fn answer(stream: &mut std::net::TcpStream, words: &str) {
     let _ = write!(stream, "HTTP/1.1 200 OK\r\ncontent-type: text/html; charset=utf-8\r\ncontent-length: {}\r\ncache-control: no-store\r\nconnection: close\r\n\r\n{body}", body.len());
 }
 
-/// What came back to the port: the code, Err when Apple's side failed, None when he took too long or pressed again.
-fn wait_for_code(listener: &TcpListener, mine: u64) -> Option<Result<String, ()>> {
+const CLOSED: &str = "Ore Cloud isn’t open to new accounts yet.";
+const UNFINISHED: &str = "Apple’s sign-in didn’t finish. Try again.";
+
+/// What came back to the port: the code, Err with why when the sign-in failed, None when he took too long or pressed again.
+fn wait_for_code(listener: &TcpListener, mine: u64) -> Option<Result<String, &'static str>> {
     let until = Instant::now() + WAIT;
     listener.set_nonblocking(true).ok()?;
     while Instant::now() < until && TRY.load(Ordering::SeqCst) == mine {
@@ -88,8 +91,10 @@ fn wait_for_code(listener: &TcpListener, mine: u64) -> Option<Result<String, ()>
                 // "GET /done?code=… HTTP/1.1"
                 let target = line.split_whitespace().nth(1).unwrap_or("");
                 if target.starts_with("/failed") {
-                    answer(&mut stream, "Sign-in didn’t finish. Go back to Ore and try again.");
-                    return Some(Err(()));
+                    // Sign-ups are closed and he has no account (packages/cloud/src/web.ts).
+                    let closed = target.ends_with("?why=closed");
+                    answer(&mut stream, if closed { CLOSED } else { "Sign-in didn’t finish. Go back to Ore and try again." });
+                    return Some(Err(if closed { CLOSED } else { UNFINISHED }));
                 }
                 if let Some(code) = target.strip_prefix("/done?code=").filter(|c| c.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') && !c.is_empty()) {
                     answer(&mut stream, "Signed in. You can close this tab and go back to Ore.");
@@ -127,7 +132,7 @@ pub async fn cloud_sign_in(app: AppHandle) -> Result<bool, String> {
         app.opener().open_url(format!("{CLOUD}/auth/apple/web?challenge={challenge}&port={port}"), None::<&str>).map_err(|_| "Couldn’t open your browser. Try again.".to_string())?;
         let code = match wait_for_code(&listener, mine) {
             None => return Ok(false),
-            Some(Err(())) => return Err("Apple’s sign-in didn’t finish. Try again.".into()),
+            Some(Err(why)) => return Err(why.into()),
             Some(Ok(code)) => code,
         };
         let (status, v) = call("POST", "/auth/exchange", Some(serde_json::json!({ "code": code, "verifier": verifier })), None)?;

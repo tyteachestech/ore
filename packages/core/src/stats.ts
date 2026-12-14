@@ -43,7 +43,7 @@ export function retentionMetric(reviews: Review[]): RetentionResult {
  *  goal overstate (Schweitzer 2004): `near` well above `other` at a like recall chance says the gem bends his rating. */
 export function raterStats(reviews: Review[], w?: number[]) {
   const growing = reviews.filter((r) => (r.state_before.reps ?? 0) > 0 && r.state_before.stability < SOLID);
-  const isNear = (r: Review) => nextState(r.state_before, new Date(r.ts), 3, 0.9, w).stability >= SOLID;
+  const isNear = (r: Review) => nextState(r.state_before, new Date(r.ts), 3, 0.9, w, r.tz).stability >= SOLID;
   const watch = (rs: Review[]) => ({
     reviews: rs.length,
     pass_rate: rs.length ? rs.filter((r) => r.rating >= 3).length / rs.length : null,
