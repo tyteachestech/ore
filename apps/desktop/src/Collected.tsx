@@ -1,3 +1,4 @@
+import { hasMark, markText } from "../../../packages/core/src/marks";
 import { CaretRight, Plus } from "./icons";
 import { keepKeysIn } from "./keys";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
@@ -22,6 +23,7 @@ export const MEANS: Record<Intent, string> = {
   apply: "A technique to try on your own work, then check off",
 };
 /** Highlights that are a generative step pop on their own (D65); any type pops when he writes a note on it. */
+const noted = (a: Annotation, i: Intent) => !!markText(a, i === "card" ? "keep" : i).trim();
 const CELEBRATE: Intent[] = ["card", "question", "apply"];
 /** How many dots of ore a highlight sends to its chip. */
 const ORE = 6;
@@ -50,14 +52,14 @@ export type Fit = "all" | "one" | "none";
 export function Collected({ anns, ready, rectOf, onOpen, fit = "all" }: Props) {
   const [pop, setPop] = useState<{ intent: Intent; n: number } | null>(null);
   const chips = useRef(new Map<Intent, HTMLElement>());
-  const prev = useRef<Map<string, { intent: Intent; noted: boolean }> | null>(null);
+  const prev = useRef<Map<string, Annotation> | null>(null);
   const fly = useRef<{ intent: Intent; from: DOMRect } | null>(null);
   /** Bumped for each flight, so a plain highlight's ore flies without the chip's pop. */
   const [flown, setFlown] = useState(0);
 
   const counts = useMemo(() => {
     const c: Record<Intent, number> = { keep: 0, card: 0, question: 0, apply: 0 };
-    for (const a of anns) c[a.intent]++;
+    for (const a of anns) for (const i of INTENTS) if (hasMark(a, i)) c[i]++;
     return c;
   }, [anns]);
 
@@ -66,16 +68,19 @@ export function Collected({ anns, ready, rectOf, onOpen, fit = "all" }: Props) {
   // pending id swapped for the saved one changes no count, so it pops only once.
   useEffect(() => {
     if (!ready) return;
-    const now = new Map(anns.map((a) => [a.id, { intent: a.intent, noted: !!a.note?.trim() }]));
+    const now = new Map(anns.map((a) => [a.id, a]));
     const before = prev.current;
     prev.current = now;
     if (!before) return;
-    const count = (m: typeof now, i: Intent, noted = false) => [...m.values()].filter((v) => v.intent === i && (!noted || v.noted)).length;
+    const count = (m: typeof now, i: Intent, withText = false) => [...m.values()].filter((v) => hasMark(v, i) && (!withText || noted(v, i))).length;
     const grew = INTENTS.find((i) => (CELEBRATE.includes(i) && count(now, i) > count(before, i)) || count(now, i, true) > count(before, i, true));
     // A plain highlight is still collected (D240): its ore flies to the chip, which counts it without the pop.
-    const plain = !grew && count(now, "keep") > count(before, "keep") && now.size > before.size ? anns.find((a) => a.intent === "keep" && !before.has(a.id)) : undefined;
+    const plain = !grew && count(now, "keep") > count(before, "keep") && now.size > before.size ? anns.find((a) => hasMark(a, "keep") && !before.has(a.id)) : undefined;
     if (!grew && !plain) return;
-    const id = grew ? anns.find((a) => a.intent === grew && (before.get(a.id)?.intent !== grew || (!!a.note?.trim() && !before.get(a.id)?.noted)))?.id : plain!.id;
+    const id = grew ? anns.find((a) => {
+      const was = before.get(a.id);
+      return hasMark(a, grew) && (!was || !hasMark(was, grew) || (noted(a, grew) && !noted(was, grew)));
+    })?.id : plain!.id;
     const from = id ? rectOf(id) : undefined;
     if (from && !still()) {
       fly.current = { intent: grew ?? "keep", from };
@@ -221,10 +226,10 @@ export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk,
   const find = filter?.trim() ?? "";
   // Filtered, rows keep reading order: a passage has no title to rank by.
   const sorted = [...anns]
-    .filter((a) => !find || rankScore([a.note, passage(a.exact)], find) > 0)
     .sort((a, b) => (a.anchor?.start ?? a.start) - (b.anchor?.start ?? b.start));
   const isShut = (g: string) => !find && shut.has(g);
-  const of = (i: Intent) => sorted.filter((a) => a.intent === i);
+  const of = (i: Intent) => sorted.filter((a) => hasMark(a, i) && (!find ||
+    rankScore([markText(a, "keep"), i === "apply" ? markText(a, "apply") : "", passage(a.exact)], find) > 0));
   const cards = of("card");
   const keeps = of("keep");
   const tries = of("apply");
@@ -261,13 +266,14 @@ export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk,
       {extra}
     </h3>
   );
-  const row = (a: Annotation) => {
+  const row = (i: "keep" | "card" | "apply") => (a: Annotation) => {
+    const text = i === "apply" ? markText(a, "apply") : i === "card" || a.point ? markText(a, "keep") : "";
     const t = timeOf?.(a);
     return (
       <WithMenu key={a.id} hold actions={actions ? () => actions(a) : []}>
         <div className="cp-line">
           <button className={`cp-row${a.point ? " point" : ""}`} onClick={() => onJump(a.id)}>
-            <span className="cp-text">{a.point || (a.note && a.intent !== "keep") ? a.note : passage(a.exact)}</span>
+            <span className="cp-text">{text || passage(a.exact)}</span>
             {t && <span className="cp-time">{t}</span>}
           </button>
           {actions && !PHONE && <MoreButton label="Highlight actions" actions={() => actions(a)} />}
@@ -276,6 +282,7 @@ export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk,
     );
   };
 
+  const keyPointRow = row("card");
   return (
     <div className={`cp${find ? " filtering" : ""}`} ref={box} onKeyDown={onKey}>
       {find && <p className="quiet cp-none">Nothing collected here matches “{find}”.</p>}
@@ -293,7 +300,7 @@ export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk,
         {!isShut("card") && (
           <>
             {adding !== null && <AddLine value={adding} ask={addAsk} takeFocus={takeAddFocus} onChange={onEdit} onDone={addDone} />}
-            {cards.map(row)}
+            {cards.map(keyPointRow)}
             {!cards.length && adding === null && !find && (
               <button className="cp-empty" onClick={() => onAdding(true)}>
                 Add a key point…
@@ -318,13 +325,13 @@ export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk,
       {tries.length > 0 && (
         <section>
           {head("apply", "To try", PixelTry)}
-          {!isShut("apply") && tries.map(row)}
+          {!isShut("apply") && tries.map(row("apply"))}
         </section>
       )}
       {keeps.length > 0 && (
         <section>
           {head("keep", "Highlights", PixelKeep, isShut("keep") ? <span className="cp-count">{keeps.length}</span> : null)}
-          {!isShut("keep") && keeps.map(row)}
+          {!isShut("keep") && keeps.map(row("keep"))}
         </section>
       )}
     </div>
