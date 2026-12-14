@@ -22,7 +22,7 @@ import { xlsxToDoc } from "../src/ingest/sheets.ts";
 import { episode, pageAudio, transcribe, transcribeFile } from "../src/ingest/audio.ts";
 import { attachAudiobook } from "../src/audiobook.ts";
 import { absolutize, rewrite } from "../src/ingest/links.ts";
-import { episodeHeading, htmlToDoc, inlineMath, shownDate } from "../src/ingest/web.ts";
+import { cellBreaks, episodeHeading, htmlToDoc, inlineMath, shownDate } from "../src/ingest/web.ts";
 import { mathmlToTex } from "../src/ingest/mathml.ts";
 import { ommlToTex } from "../src/ingest/omml.ts";
 import { pdfToDoc, SCAN_UNREAD } from "../src/ingest/pdf.ts";
@@ -611,6 +611,13 @@ describe("import coverage: web pages", () => {
     expect(b).toContain("| A cell that names \\<br> itself keeps the name | 5\\` wide and 6\\` tall |"); // the tag's name is words, a lone backtick opens no code
     expect(b).toContain("> | one two |"); // a table in a quote (every forum reply is one)
     expect(b).toContain("## A heading on two lines"); // the extractor joined a heading's two lines as one word
+  });
+
+  test("a table row shown inside a code block keeps its line-break tag, also after a line that opens a block in the code", () => {
+    // A page teaching Markdown: "```js" inside an open block is a line of its code, not the block's end. Read as the
+    // end, the rows after it were taken for the page's own table and their tag became a space.
+    const code = "```\nWrite a block:\n```js\n| one<br>two |\n```\n";
+    expect(cellBreaks(code + "\n| a<br>b |\n")).toBe(code + "\n| a b |\n");
   });
 
   test("a figure's picture that links to its larger file is a picture a click opens, its caption kept", async () => {

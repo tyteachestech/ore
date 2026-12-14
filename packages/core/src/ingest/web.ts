@@ -102,11 +102,12 @@ function videoLinks(document: Document, url: string) {
 
 /** A line break inside a table cell arrives as `<br>` (the extractor, since 0.19.13). The Reader shows no raw HTML,
  *  so the cell's two lines ran together as one word: the break is a space. Code keeps what it shows. */
-const cellBreaks = (md: string) => {
+export const cellBreaks = (md: string) => {
   let fence: string | undefined;
   return md.split("\n").map((line) => {
-    const mark = line.match(/^[\s>]*(`{3,}|~{3,})/)?.[1];
-    if (mark && (!fence || mark.startsWith(fence))) fence = fence ? undefined : mark;
+    const [, mark, rest] = line.match(/^[\s>]*(`{3,}|~{3,})(.*)$/) ?? [];
+    // Only a bare line of marks closes a block: "```js" inside one is a line of the code it shows (F1410).
+    if (mark && (fence ? mark.startsWith(fence) && !rest!.trim() : true)) fence = fence ? undefined : mark;
     // A row, also inside a quote (a forum reply). `\<br>` is the tag's name as words, and `\`` opens no code.
     if (fence || mark || !/^\s*(?:>\s*)*\|.*(?<!\\)<br\s*\/?>/i.test(line)) return line;
     return line.replace(/(?<!\\)(`+)(?!`)[\s\S]+?(?<!`)\1(?!`)|\s*(?<!\\)<br\s*\/?>\s*/gi, (all, code: string | undefined) => (code ? all : " "));
