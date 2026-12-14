@@ -1,4 +1,4 @@
-import { afterAll, expect, test } from "bun:test";
+import { afterAll, expect, jest, test } from "bun:test";
 
 // F737: a long book mounted 16 slices a pass, passes back to back; the paint waited for the run to stop, so its first
 // scroll caught on frames of 100 to 250 ms. Now one pass a frame, sized by how long a slice took.
@@ -18,22 +18,26 @@ test("pace (F737): as many slices as fit in a frame by the last one's time, neve
   expect(slicesFor(Number.NaN)).toBe(1);
 });
 
-test("pace (F737): the next pass waits for a frame to be drawn, and still runs when no frame comes (a hidden window)", async () => {
+test("pace (F737): the next pass waits for a frame to be drawn, and still runs when no frame comes (a hidden window)", () => {
+  // On a clock the test moves: slept in real time, a 5 ms nap that ran 25 ms over on a busy machine met the late timer.
+  jest.useFakeTimers();
+  const wait = (ms: number) => void jest.advanceTimersByTime(ms);
   frames.length = 0;
   let ran = 0;
   afterPaint(() => ran++, 30);
-  await Bun.sleep(5);
+  wait(5);
   expect(ran).toBe(0); // not straight after the last pass: the page draws first
   frames.shift()!();
-  await Bun.sleep(5);
+  wait(5);
   expect(ran).toBe(1);
-  await Bun.sleep(40);
+  wait(40);
   expect(ran).toBe(1); // the late timer is gone once the frame came
   afterPaint(() => ran++, 20); // no frame drawn
-  await Bun.sleep(40);
+  wait(40);
   expect(ran).toBe(2);
   const stop = afterPaint(() => ran++, 10);
   stop();
-  await Bun.sleep(30);
+  wait(30);
   expect(ran).toBe(2);
+  jest.useRealTimers();
 });
