@@ -41,6 +41,9 @@ function groups(ip: string): number[] | undefined {
   return tail === undefined ? h : [...h, ...Array(8 - h.length - t.length).fill(0), ...t];
 }
 
+/** A link the guard won't open. Named, so core's add keeps these words instead of "Couldn't reach…" (F764). */
+const refused = (why: string) => Object.assign(new Error(why), { name: "Refused" });
+
 type Resolve = (host: string) => Promise<string[]>;
 const dns: Resolve = async (host) => (await lookup(host, { all: true })).map((a) => a.address);
 
@@ -49,10 +52,10 @@ const MAX_HOPS = 5;
 /** `fetch`, but only to public addresses, following redirects itself so each hop is checked. */
 export function guarded(real: typeof fetch, resolve: Resolve = dns): typeof fetch {
   const check = async (url: URL) => {
-    if (url.protocol !== "http:" && url.protocol !== "https:") throw new Error(`Ore's server only opens web links, not ${url.protocol}`);
+    if (url.protocol !== "http:" && url.protocol !== "https:") throw refused(`Ore's server only opens web links, not ${url.protocol}`);
     const host = url.hostname.replace(/^\[|\]$/g, "");
     const ips = isIP(host) ? [host] : await resolve(host);
-    if (!ips.length || ips.some(isPrivate)) throw new Error(`Ore's server can't open ${url.host}: it isn't on the public web.`);
+    if (!ips.length || ips.some(isPrivate)) throw refused(`Ore's server can't open ${url.host}: it isn't on the public web.`);
   };
   return (async (input: string | URL | Request, init?: RequestInit) => {
     let url = new URL(input instanceof Request ? input.url : String(input));
@@ -62,7 +65,7 @@ export function guarded(real: typeof fetch, resolve: Resolve = dns): typeof fetc
       const res = await real(url, { ...init, redirect: "manual" });
       const to = res.headers.get("location");
       if (!follow || res.status < 300 || res.status >= 400 || !to) return res;
-      if (hop >= MAX_HOPS) throw new Error("That link redirects too many times.");
+      if (hop >= MAX_HOPS) throw refused("That link redirects too many times.");
       await res.body?.cancel().catch(() => {});
       url = new URL(to, url);
     }

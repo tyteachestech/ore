@@ -9,6 +9,7 @@ import { paths, type Library } from "../library.ts";
 import { withLock } from "../lock.ts";
 import { setItemSkills, unarchiveFiled } from "../skills.ts";
 import { withImages } from "./assets.ts";
+import { unreachable } from "./check.ts";
 import { dropTitle, hasText, pageDraft, withTranscript } from "./page.ts";
 import { courseCoverFile, makeCourseCover, makeThumbnail } from "./thumbnail.ts";
 import { youtubeId, ytDlp } from "./youtube.ts";
@@ -44,9 +45,7 @@ const decode = (s: string) =>
 
 async function get(url: string): Promise<string> {
   const host = new URL(url).host;
-  const res = await fetch(url, { headers: { "user-agent": UA }, redirect: "follow" }).catch(() => {
-    throw new Error(`Couldn’t reach ${host}. Check your connection and try again.`);
-  });
+  const res = await fetch(url, { headers: { "user-agent": UA }, redirect: "follow" }).catch(unreachable(host));
   if (!res.ok) throw new Error(`Couldn’t open ${url} (HTTP ${res.status} from ${host}). Check the link and try again.`);
   return res.text();
 }
