@@ -48,6 +48,7 @@
     "defuddle@0.19.13": "patches/defuddle@0.19.13.patch"
   },
   "overrides": {
+    "@radix-ui/react-dialog": "1.3.4",
     "katex": "0.18.2"
   }
 }

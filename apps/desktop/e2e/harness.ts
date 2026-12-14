@@ -542,6 +542,14 @@ export async function settled(page: Page, ms = 20_000) {
   });
 }
 
+/** Waits until a note's last edit is in its file, before a reload reads it back. The editor reports an edit 200 ms
+ *  after typing stops and the note saves 800 ms after that; a reload sooner left the write to the page's own
+ *  last-moment save, a request sent as the page goes, which the browser may drop (F1420). */
+export async function noteSaved(page: Page) {
+  await page.waitForTimeout(1100);
+  await settled(page);
+}
+
 /** Waits until a check holds, for a step that saves in the background. */
 export async function until(what: string, ok: () => Promise<boolean>, ms = 5000) {
   for (const end = Date.now() + ms; Date.now() < end; await Bun.sleep(100)) if (await ok()) return;
