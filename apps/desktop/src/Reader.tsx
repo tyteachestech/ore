@@ -27,7 +27,7 @@ import { breakList, bulletOnSpace, fromBullets, showBullets } from "./list-keys"
 import { HideVeil } from "./HideVeil";
 import { drafting } from "./drafting";
 import { ExerciseText } from "./ExerciseText";
-import { Hint } from "./Hint";
+import { escTaken, Hint } from "./Hint";
 import { Thumb, thumbSrc } from "./Thumb";
 import { useNowPlaying } from "./now-playing";
 import { SkillIcon } from "./IconPicker";
@@ -3127,6 +3127,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         return;
       }
       if (plain && e.key === "Escape") {
+        // A layer over the source took this Esc (a citation's list in the tutor): it is not also Back.
+        if (escTaken(e)) return;
         e.preventDefault();
         if (inField || inSide) scrollRef.current?.focus({ preventScroll: true });
         // The find bar is the top layer even when focus has left its field: Esc closes it, not the source.
