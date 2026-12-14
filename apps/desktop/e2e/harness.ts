@@ -78,10 +78,16 @@ async function app(): Promise<() => void> {
  *  behind reaches only the journeys after it in its own file, so a journey added to one file changes nothing for
  *  another's (F388, F416: with one library per CI part, a new journey moved which journeys ran before which).
  *  Returns what ends it. Against a mock already running (E2E_URL) there is one library and nothing to start. */
-async function library(): Promise<() => Promise<void>> {
+/** The kept test library a file of journeys starts from (docs/guides/test-libraries.md): the seed, or for the two
+ *  files about other languages (intl, phone-intl) the seed with those beside it. `ORE_E2E_SEED=intl` gives it to
+ *  every file: not for CI (journeys that count rows fail), but the every-control sweep then sees each screen the
+ *  journeys reach with those names in its lists (`ORE_E2E_SURVEY=<file>` collects what it finds). */
+const seedOf = (file: string) => (process.env.ORE_E2E_SEED === "intl" || /(^|-)intl$/.test(file) ? "seed-intl.ts" : "seed.ts");
+
+async function library(file: string): Promise<() => Promise<void>> {
   if (process.env.E2E_URL) return async () => {};
   const lib = (LIB = mkdtempSync(join(tmpdir(), "ore-e2e-")));
-  await $`bun ${join(MOCK, "seed.ts")} ${lib}`.quiet();
+  await $`bun ${join(MOCK, seedOf(file))} ${lib}`.quiet();
   // The PDF page reader (D125, D346) stands in as a script that writes its saved reading of tables.pdf.
   const paddle = join(lib, ".ore", "paddle");
   // Every PDF added is read: any other one gets an empty reading, which changes nothing.
@@ -126,11 +132,11 @@ export let PHONE_LIB = process.env.ORE_PHONE_LIBRARY ?? "";
 
 /** The phone's library seeded afresh, in the folder its vite already reads: once for each file of phone journeys. */
 let phoneOwn = "";
-async function phoneLibrary() {
+async function phoneLibrary(file = "") {
   if (process.env.E2E_PHONE_URL) return;
   if (!phoneOwn) phoneOwn = PHONE_LIB = mkdtempSync(join(tmpdir(), "ore-e2e-phone-"));
   else for (const f of readdirSync(phoneOwn)) rmSync(join(phoneOwn, f), { recursive: true, force: true });
-  await $`bun ${join(MOCK, "seed.ts")} ${phoneOwn}`.quiet();
+  await $`bun ${join(MOCK, seedOf(file))} ${phoneOwn}`.quiet();
 }
 
 async function phoneApp(): Promise<string> {
@@ -1079,7 +1085,7 @@ export async function run() {
   if (!picked.length) throw new Error(`no journey picked${only ? ` by “${only}”` : ""}${onlyFile ? ` in ORE_E2E_FILE=${onlyFile} (the files: ${[...new Set(journeys.map((j) => j[3]))].join(", ")})` : ""}`);
   for (const f of files.filter((f) => mine.has(f))) {
     // A file of phone journeys takes no bridge: its fresh library is the phone's own.
-    const done = picked.some((j) => j[3] === f && j[2] !== "phone") ? await library() : (await phoneLibrary(), async () => {});
+    const done = picked.some((j) => j[3] === f && j[2] !== "phone") ? await library(f) : (await phoneLibrary(f), async () => {});
     console.log(`\n${f}`);
     for (const [name, journey, engine] of picked.filter((j) => j[3] === f).flatMap((j) => Array(Number(process.env.ORE_E2E_REPEAT ?? 1)).fill(j) as typeof journeys)) {
       let page: Page | undefined;
@@ -1140,7 +1146,7 @@ export async function run() {
   if (PHONE_LIB && !process.env.ORE_PHONE_LIBRARY) rmSync(PHONE_LIB, { recursive: true, force: true });
   // The style rules a regex can't see (nested frames, off-ramp font sizes), on a fresh library of its own.
   if (!only && !onlyFile && !onlyNames && shard === shards) {
-    const done = await library();
+    const done = await library("");
     const style = Bun.spawnSync(["bun", join(MOCK, "style-check.ts"), url], { env: { ...process.env, ORE_BRIDGE: String(BRIDGE) }, stdout: "inherit", stderr: "inherit" });
     if (style.exitCode !== 0) { failed++; console.log("FAIL  style-check"); } else console.log("ok    style-check");
     await done();
@@ -1152,4 +1158,45 @@ export async function run() {
   stop();
   if (errors.length) console.log(`page errors:\n  ${[...new Set(errors)].join("\n  ")}`);
   process.exit(failed || errors.length ? 1 : 0);
+}
+
+/** What a name or a text in another script, or one word wider than its column, breaks on the screen as it is now
+ *  (the `intl` library's journeys): the window scrolling sideways, a pane that scrolls sideways and is not a table,
+ *  code or a formula, text drawn outside the window, and text cut at its box's edge with no "…" to say so.
+ *  Throws naming each. `ORE_E2E_SHOTS=<folder>` also saves a picture of the screen, named `what`. */
+export async function layout(page: Page, what: string, allow: RegExp[] = []) {
+  await page.waitForTimeout(250);
+  if (process.env.ORE_E2E_SHOTS) await page.screenshot({ path: join(process.env.ORE_E2E_SHOTS, `${what.replace(/[^\w-]+/g, "-")}.png`) });
+  const found = await page.evaluate(() => {
+    const out: string[] = [];
+    const name = (el: Element) => `${el.tagName.toLowerCase()}${typeof el.className === "string" && el.className.trim() ? "." + el.className.trim().split(/\s+/).slice(0, 3).join(".") : ""} “${(el.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 24)}”`;
+    const root = document.scrollingElement!;
+    if (root.scrollWidth > innerWidth + 1) out.push(`the window scrolls sideways by ${root.scrollWidth - innerWidth}px`);
+    // Meant to scroll sideways: a table, code, a formula, a strip of things in a row.
+    const WIDE = "pre, table, .table-wrap, .katex, .katex-display, code, [data-sideways], .diagram, canvas, svg";
+    const ownText = (el: Element) => [...el.childNodes].some((n) => n.nodeType === 3 && n.nodeValue!.trim());
+    for (const el of document.querySelectorAll<HTMLElement>("body *")) {
+      if (!el.getClientRects().length || el.clientWidth <= 2 || el.closest('[aria-hidden="true"], .sr-only, label')) continue;
+      const s = getComputedStyle(el);
+      if (s.visibility === "hidden" || s.opacity === "0") continue;
+      const over = el.scrollWidth - el.clientWidth;
+      if (over > 1 && el.clientWidth > 0 && !el.closest(WIDE) && !el.querySelector(WIDE)) {
+        if (/auto|scroll/.test(s.overflowX)) out.push(`${name(el)} scrolls sideways by ${over}px`);
+        else if (ownText(el) && /hidden|clip/.test(s.overflowX) && s.textOverflow !== "ellipsis" && !s.webkitLineClamp?.match(/\d/) && s.whiteSpace === "nowrap") out.push(`${name(el)} is cut with no “…”`);
+      }
+      if (!ownText(el)) continue;
+      // Arabic or Hebrew set left to right: its full stop lands at the wrong end, and "…" cuts its first words.
+      const own = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.nodeValue).join("");
+      if (/^[^A-Za-z\u0590-\u08ff]*[\u0590-\u08ff]/.test(own) && s.direction !== "rtl" && s.unicodeBidi !== "plaintext") out.push(`${name(el)} is set left to right`);
+      // Drawn past the window's side, with nothing on the way up that clips or scrolls it.
+      const r = el.getBoundingClientRect();
+      if (r.right <= innerWidth + 1 && r.left >= -1) continue;
+      let clipped = false;
+      for (let a = el.parentElement; a && !clipped; a = a.parentElement) clipped = getComputedStyle(a).overflowX !== "visible";
+      if (!clipped) out.push(`${name(el)} is drawn ${Math.round(Math.max(r.right - innerWidth, -r.left))}px past the window's side`);
+    }
+    return [...new Set(out)];
+  });
+  const real = found.filter((f) => !allow.some((a) => a.test(f)));
+  if (real.length) throw new Error(`${what}: ${real.join("; ")}`);
 }
