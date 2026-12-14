@@ -1,0 +1,29 @@
+{
+ "key": "029e6bf306d93931",
+ "add": "https://react.dev/learn/thinking-in-react",
+ "note": "React docs (Next.js, CC BY 4.0)",
+ "fp": {
+  "type": "article",
+  "title": "Thinking in React",
+  "words": 2054,
+  "headings": [
+   "## Start with the mockup",
+   "## Step 1: Break the UI into a component hierarchy",
+   "## Step 2: Build a static version in React",
+   "### Pitfall",
+   "## Step 3: Find the minimal but complete representation of UI state",
+   "##### Deep Dive",
+   "#### Props vs State",
+   "## Step 4: Identify where your state should live",
+   "## Step 5: Add inverse data flow",
+   "## Where to go from here"
+  ],
+  "code": 9,
+  "tables": 0,
+  "math": 0,
+  "images": 2,
+  "first": "react can change how you think about the designs you look at",
+  "last": "now or dive deeper on all the syntax used in this tutorial"
+ },
+ "flags": []
+}

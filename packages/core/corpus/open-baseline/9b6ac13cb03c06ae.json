@@ -1,0 +1,43 @@
+{
+ "key": "9b6ac13cb03c06ae",
+ "add": "https://raw.githubusercontent.com/facebook/react/bd1b10d8245dafb4aa78bd459ea546464fd0faa0/README.md",
+ "note": "GitHub README with badges and HTML (MIT)",
+ "fp": {
+  "type": "markdown",
+  "title": "React",
+  "words": 508,
+  "headings": [
+   "# [React](https://react.dev/) &middot; [![GitHub license](assets/8378cbe3d7aa2807.svg)](https://github.com/react/react/blob/main/LICENSE) [![npm version](assets/910d46e50e90c2dd.svg)](https://www.npmjs.com/package/react) [![(Runtime) Build and Test](https://github.com/react/react/actions/workflows/runtime_build_and_test.yml/badge.svg)](https://github.com/react/react/actions/workflows/runtime_build_and_test.yml) [![(Compiler) TypeScript](https://github.com/react/react/actions/workflows/compiler_typescript.yml/badge.svg?branch=main)](https://github.com/react/react/actions/workflows/compiler_typescript.yml) [![PRs Welcome](assets/e2dc9266895fc972.svg)](https://legacy.reactjs.org/docs/how-to-contribute.html#your-first-pull-request)",
+   "## Installation",
+   "## Documentation",
+   "## Examples",
+   "## Contributing",
+   "### [Code of Conduct](https://code.fb.com/codeofconduct)",
+   "### [Contributing Guide](https://legacy.reactjs.org/docs/how-to-contribute.html)",
+   "### [Good First Issues](https://github.com/react/react/labels/good%20first%20issue)",
+   "### License"
+  ],
+  "code": 1,
+  "tables": 0,
+  "math": 0,
+  "images": 5,
+  "first": "react middot react is a javascript library for building user interfaces declarative",
+  "last": "is a great place to get started license react is mit licensed"
+ },
+ "flags": [
+  {
+   "rule": "heading-is-a-paragraph",
+   "detail": "1: “[React](https://react.dev/) &middot; [![GitHub license](assets/8378cbe3d7aa2807.svg)](http…”"
+  },
+  {
+   "rule": "text-lost",
+   "detail": "35.5% of the original's 826 words are not in the doc"
+  }
+ ],
+ "coverage": {
+  "lost": 0.355,
+  "added": 0,
+  "found": 0.447,
+  "inOrder": 1
+ }
+}

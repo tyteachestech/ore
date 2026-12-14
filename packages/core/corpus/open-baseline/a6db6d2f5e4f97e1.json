@@ -1,6 +1,6 @@
 {
  "key": "a6db6d2f5e4f97e1",
- "add": "https://raw.githubusercontent.com/mozilla/pdf.js/master/test/pdfs/TAMReview.pdf",
+ "add": "https://raw.githubusercontent.com/mozilla/pdf.js/7e149043651525051872b6054651c7b8b015bc1c/test/pdfs/TAMReview.pdf",
  "note": "pdf.js test corpus, a review (Apache-2.0)",
  "fp": {
   "type": "pdf",
