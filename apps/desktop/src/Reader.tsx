@@ -189,11 +189,22 @@ const stamped: Components = {
 /** `max`: the most it grows by (a cover is saved small, so it opens at its own size, not blown up soft). */
 type Zoomed = { img: HTMLImageElement; from: DOMRect; max?: number };
 
-/** The figure a click opens (D143): a loaded picture in the text, not a link (the link wins), and not already
- *  about as big as the window. */
+/** A link that only holds a picture and leads to that picture's own file (a forum's or a blog's larger copy): it says
+ *  "see this bigger", which the large view does, so the picture opens there and not in the browser (D-new-linked-picture).
+ *  A picture that leads anywhere else (a page, a video) is a link he follows. */
+function leadsToItself(a: Element): boolean {
+  if (a.querySelectorAll("img").length !== 1 || a.textContent?.trim()) return false;
+  const path = (u: string) => u.replace(/[?#].*$/, "");
+  const href = a.getAttribute("href") ?? "";
+  return /\.(?:png|jpe?g|gif|webp|avif|svg|bmp|tiff?)$/i.test(path(href)) || path(href) === path(a.querySelector("img")!.getAttribute("src") ?? "");
+}
+
+/** The figure a click opens (D143): a loaded picture in the text, not one that is a link to somewhere else (the link
+ *  wins), and not already about as big as the window. */
 function zoomable(t: EventTarget | null, doc: HTMLElement | null): Zoomed | null {
   const img = (t as Element | null)?.closest?.("img");
-  if (!(img instanceof HTMLImageElement) || !doc?.contains(img) || img.closest("a[href]") || !img.naturalWidth) return null;
+  const link = img?.closest("a[href]");
+  if (!(img instanceof HTMLImageElement) || !doc?.contains(img) || (link && !leadsToItself(link)) || !img.naturalWidth) return null;
   const from = img.getBoundingClientRect();
   // On the phone any picture opens, to pinch in on (Books): the screen is as wide as the column.
   if (PHONE) return { img, from };
@@ -3333,7 +3344,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   };
   const onClick = (e: MouseEvent) => {
     const fig = zoomable(e.target, docEl.current) ?? coverOf(e.target);
-    if (fig) return setZoom(fig);
+    // A picture that links to its own file is inside a link: the click must not also follow it.
+    if (fig) return e.preventDefault(), setZoom(fig);
     const a = (e.target as Element).closest?.("a[href]");
     if (!a || !docEl.current?.contains(a)) return;
     e.preventDefault();
@@ -3525,7 +3537,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       return;
     }
     // A link or a figure inside a highlight opens the link or the figure; the rest of the highlight opens its popup.
-    if ((e.target as Element).closest?.("a[href]") || zoomable(e.target, el)) return;
+    if (zoomable(e.target, el) || (e.target as Element).closest?.("a[href]")) return;
     const id = hitTest(ranges.current, e.clientX, e.clientY);
     const range = id && ranges.current.get(id);
     if (id && range) {
