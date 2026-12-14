@@ -6,11 +6,13 @@
 # diagram, Explain and Fact exercises, and reviews over three days (a miss, a recall, one taken back).
 # Then: copy it in without .index, with .git packed as history.bundle (see old-libraries.test.ts).
 set -e
-old=$1; lib=$2; day=$(date -u -d "$3 -4 days" +%F)
+old=$1; lib=$2
+plus() { bun -e "console.log(new Date(Date.parse('$1T00:00:00Z') + $2 * 864e5).toISOString().slice(0, 10))"; } # macOS date has no -d
+day=$(plus "$3" -4)
 here=$(cd "$(dirname "$0")" && pwd); fix=$here/../intake
 tmp=$(mktemp -d); rm -rf "$lib"
 export ORE_LIBRARY=$lib ORE_DEVICE=mac ORE_AI=none
-at() { export ORE_FAKE_OFFSET=$(($(date -u -d "$day $1" +%s%3N) - $(date +%s%3N))); } # the clock jumps there and runs on
+at() { export ORE_FAKE_OFFSET=$(bun -e "console.log(Date.parse('${day}T$1:00Z') - Date.now())"); } # the clock jumps there and runs on
 ore() { bun --preload "$here/fake-now.ts" "$old/packages/cli/src/ore.ts" "$@" --json; }
 id() { jq -r '.id // .item.id // .annotation.id'; }
 snap() { (cd "$old/packages/core" && bun -e "
@@ -77,11 +79,11 @@ ore review "$fact" --rating 1 --confidence 1 --answer "decay line" --elapsed-ms 
 ore session end >/dev/null
 ore goal --minutes 15 --new-per-day 5 >/dev/null
 ore status "$item" done >/dev/null
-day=$(date -u -d "$day +1 day" +%F); at "08:00"
+day=$(plus "$day" 1); at "08:00"
 ore session start >/dev/null
 ore review "$fact" --rating 3 --confidence 2 --answer "forgetting curve" --elapsed-ms 3000 >/dev/null
 ore session end >/dev/null
-day=$(date -u -d "$day +3 days" +%F); at "08:00"
+day=$(plus "$day" 3); at "08:00"
 ore session start >/dev/null
 ore review "$explain" --rating 4 --confidence 3 --in-head --elapsed-ms 5000 >/dev/null
 ts=$(ore review "$fact" --rating 2 --confidence 2 --answer "the curve" --elapsed-ms 2000 | jq -r '.ts // .review.ts')
