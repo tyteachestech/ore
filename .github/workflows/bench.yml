@@ -14,7 +14,7 @@ on:
     - cron: "17 9 * * *"
   workflow_dispatch:
 concurrency:
-  group: bench-${{ github.ref }}
+  group: bench-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 # Read only: nothing here writes to the repo or uses a secret.
 permissions:
