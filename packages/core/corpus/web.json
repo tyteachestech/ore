@@ -175,6 +175,249 @@
    "note": "AI 2027 race ending (Next.js, fold-out boxes, sidebar charts)",
    "saved": "2026-12-05",
    "private": true
+  },
+  {
+   "add": "zh-wikipedia-org-wiki-e9-97-b4-e9-9a-94-e9-87-8d-e5-a4-8d.html.gz",
+   "url": "https://zh.wikipedia.org/wiki/%E9%97%B4%E9%9A%94%E9%87%8D%E5%A4%8D",
+   "sha256": "b813fa396277a1cd2732536891df52aa441371dc9840a2b8147d36eef819340e",
+   "note": "Wikipedia in Chinese (CC BY-SA 4.0)",
+   "saved": "2026-12-14"
+  },
+  {
+   "add": "de-wikipedia-org-wiki-lernen.html.gz",
+   "url": "https://de.wikipedia.org/wiki/Lernen",
+   "sha256": "a9f2b30cbb7f618424379e38f8913f98719cac89633cc273c032b1a5d0e2b6e6",
+   "note": "Wikipedia in German (CC BY-SA 4.0)",
+   "saved": "2026-12-14"
+  },
+  {
+   "add": "he-wikipedia-org-wiki-d7-9c-d7-9e-d7-99-d7-93-d7-94.html.gz",
+   "url": "https://he.wikipedia.org/wiki/%D7%9C%D7%9E%D7%99%D7%93%D7%94",
+   "sha256": "98802cd10f2babb3a7e8cb4bc622dcc19b0851866ab1b0156e67ce3264c51cfb",
+   "note": "Wikipedia in Hebrew, right to left (CC BY-SA 4.0)",
+   "saved": "2026-12-14"
+  },
+  {
+   "add": "hi-wikipedia-org-wiki-e0-a4-b8-e0-a5-8d-e0-a4-ae-e0-a5-83-e0.html.gz",
+   "url": "https://hi.wikipedia.org/wiki/%E0%A4%B8%E0%A5%8D%E0%A4%AE%E0%A5%83%E0%A4%A4%E0%A4%BF",
+   "sha256": "ab81ab7157dcd9e4b24575c8e00610a4e609f9b095f982ebf46d94d42633992a",
+   "note": "Wikipedia in Hindi (CC BY-SA 4.0)",
+   "saved": "2026-12-14"
+  },
+  {
+   "add": "aozora-gr-jp-cards-000148-files-789-14547-html.html.gz",
+   "url": "https://www.aozora.gr.jp/cards/000148/files/789_14547.html",
+   "sha256": "8859402bb966f158402677cc8827a142a97cd3b25cc3388e03f240172728f87b",
+   "note": "Aozora Bunko novel in Japanese: ruby readings, a whole book on one page (public domain; saved as UTF-8, as a tab hands it over, from Shift_JIS)",
+   "saved": "2026-12-14"
+  },
+  {
+   "add": "ruanyifeng-com-blog-2015-02-make-html.html.gz",
+   "url": "https://www.ruanyifeng.com/blog/2015/02/make.html",
+   "sha256": "eb7f6b4a571b483c7e697f15eee612a4227c0c895cb09f7140199871b4737d70",
+   "note": "Chinese tech blog with code (Ruan Yifeng)",
+   "saved": "2026-12-14",
+   "private": true
+  },
+  {
+   "add": "react-dev-learn-thinking-in-react.html.gz",
+   "url": "https://react.dev/learn/thinking-in-react",
+   "sha256": "029e6bf306d93931ed3dbf8f3b063cbb6cd1a7861d04e179fc718f33e062e7aa",
+   "note": "React docs (Next.js, CC BY 4.0)",
+   "saved": "2026-12-14"
+  },
+  {
+   "add": "docusaurus-io-docs-markdown-features.html.gz",
+   "url": "https://docusaurus.io/docs/markdown-features",
+   "sha256": "0b6152b0feb760254e7a353f6a44b8dcb9b979c4940d9ccf43dba6bc3fb5dd25",
+   "note": "Docusaurus docs site (CC BY 4.0)",
+   "saved": "2026-12-14"
+  },
+  {
+   "add": "fastapi-tiangolo-com-tutorial-first-steps.html.gz",
+   "url": "https://fastapi.tiangolo.com/tutorial/first-steps/",
+   "sha256": "95b451bc1a9fc720261f8523b65178a531bd3a4fa36e76d651d3870a1e50f062",
+   "note": "MkDocs Material docs site, FastAPI (MIT)",
+   "saved": "2026-12-14"
+  },
+  {
+   "add": "numpy-org-doc-stable-user-absolute-beginners-html.html.gz",
+   "url": "https://numpy.org/doc/stable/user/absolute_beginners.html",
+   "sha256": "656ec68eacf86620ec4e579944dc56d75a990270edd5f5bb3d7d4e8b20b6d3a3",
+   "note": "Sphinx docs, PyData theme, NumPy (BSD)",
+   "saved": "2026-12-14"
+  },
+  {
+   "add": "doc-rust-lang-org-book-ch04-01-what-is-ownership-html.html.gz",
+   "url": "https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html",
+   "sha256": "253762d8ab1c0c191e5cab40c1d5ee5dabe4f7570a23e98c89411cb1fbbf27f1",
+   "note": "mdBook, The Rust Book (MIT or Apache-2.0)",
+   "saved": "2026-12-14"
+  },
+  {
+   "add": "d2l-ai-chapter-preliminaries-linear-algebra-html.html.gz",
+   "url": "https://d2l.ai/chapter_preliminaries/linear-algebra.html",
+   "sha256": "a8c3ad359f8d8bcacbc08031bd15b881c7232fc9badf63c2beccc5f0e8e83ebc",
+   "note": "Quarto textbook with formulas and code, Dive into Deep Learning (CC BY-SA 4.0)",
+   "saved": "2026-12-14"
+  },
+  {
+   "add": "r4ds-hadley-nz-data-visualize-html.html.gz",
+   "url": "https://r4ds.hadley.nz/data-visualize.html",
+   "sha256": "0e41cd69e5eadc07e7133f363dfbfafb95ac03f6d04dc347a0b8199c0bc75547",
+   "note": "Quarto book, R for Data Science",
+   "saved": "2026-12-14",
+   "private": true
+  },
+  {
+   "add": "openstax-org-books-biology-2e-pages-4-3-eukaryotic-cells.html.gz",
+   "url": "https://openstax.org/books/biology-2e/pages/4-3-eukaryotic-cells",
+   "sha256": "b865babf7b310cdd33fe5f58f178bb3c51dcbab9ba2d7a128beb71ba5390b3d6",
+   "note": "OpenStax textbook page (CC BY 4.0)",
+   "saved": "2026-12-14"
+  },
+  {
+   "add": "plato-stanford-edu-entries-memory.html.gz",
+   "url": "https://plato.stanford.edu/entries/memory/",
+   "sha256": "654735ed9e229a4152ba8a13b0c0248b098af353b49a5a0fa06d1646016aa463",
+   "note": "Stanford Encyclopedia of Philosophy entry",
+   "saved": "2026-12-14",
+   "private": true
+  },
+  {
+   "add": "journals-plos-org-plosone-article-id-10-1371-journal-pone-01.html.gz",
+   "url": "https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0115069",
+   "sha256": "70454cef199c0742664d39a1026851df17bfe4bc9acd2193f328a27edb9c0f5d",
+   "note": "PLOS ONE article page (CC BY 4.0)",
+   "saved": "2026-12-14"
+  },
+  {
+   "add": "nhs-uk-conditions-insomnia.html.gz",
+   "url": "https://www.nhs.uk/conditions/insomnia/",
+   "sha256": "28d15207d47e37dc6ec65aec087a78413099b42b746ee51206950fae39bdfaea",
+   "note": "NHS health page (Open Government Licence)",
+   "saved": "2026-12-14"
+  },
+  {
+   "add": "who-int-news-room-fact-sheets-detail-physical-activity.html.gz",
+   "url": "https://www.who.int/news-room/fact-sheets/detail/physical-activity",
+   "sha256": "3b86a86132aefe2dc92e78e8c0fcf1df9d7dc15d8d8b6dff89fce957894e2a11",
+   "note": "WHO fact sheet",
+   "saved": "2026-12-14",
+   "private": true
+  },
+  {
+   "add": "wikihow-com-study.html.gz",
+   "url": "https://www.wikihow.com/Study",
+   "sha256": "fb554c20688423e8b006f4f059596c92a89fe0a8e1ba8ddccbcedb5eebc45ce8",
+   "note": "wikiHow steps with pictures",
+   "saved": "2026-12-14",
+   "private": true
+  },
+  {
+   "add": "cs231n-github-io-optimization-1.html.gz",
+   "url": "https://cs231n.github.io/optimization-1/",
+   "sha256": "6d1ec3b7a3288e5193e842ed940d2e4347bc2e7545df2074dd897e9afd685d51",
+   "note": "lecture notes with MathJax, CS231n",
+   "saved": "2026-12-14",
+   "private": true
+  },
+  {
+   "add": "ncatlab-org-nlab-show-category.html.gz",
+   "url": "https://ncatlab.org/nlab/show/category",
+   "sha256": "79c8278dc25be995798dc111599001846cfba45808cc1a64ffed34faca669146",
+   "note": "nLab maths wiki (MathML)",
+   "saved": "2026-12-14",
+   "private": true
+  },
+  {
+   "add": "gutenberg-org-files-1342-1342-h-1342-h-htm.html.gz",
+   "url": "https://www.gutenberg.org/files/1342/1342-h/1342-h.htm",
+   "sha256": "2fee63c16a6a7f264fa42c4c6119bfbd071aeed6aa55a74660605230fe04af20",
+   "note": "Project Gutenberg HTML book, a whole novel on one page (public domain)",
+   "saved": "2026-12-14"
+  },
+  {
+   "add": "rfc-editor-org-rfc-rfc8259-html.html.gz",
+   "url": "https://www.rfc-editor.org/rfc/rfc8259.html",
+   "sha256": "4254ef3471161dafed41b303fae46af7632b297b54de5a51268bed8aedda4016",
+   "note": "RFC as HTML (IETF Trust licence)",
+   "saved": "2026-12-14"
+  },
+  {
+   "add": "huggingface-co-learn-llm-course-chapter1-4.html.gz",
+   "url": "https://huggingface.co/learn/llm-course/chapter1/4",
+   "sha256": "e330af7da1e71cee8d8f7825837711456f925ec6a146806da84fbe907512b42b",
+   "note": "Hugging Face course page (Apache-2.0)",
+   "saved": "2026-12-14"
+  },
+  {
+   "add": "terrytao-wordpress-com-career-advice-work-hard.html.gz",
+   "url": "https://terrytao.wordpress.com/career-advice/work-hard/",
+   "sha256": "374e6a7bc91c9dcbda5a36fd2d5005674b3d447eb61a27615795a64f92745cab",
+   "note": "WordPress.com blog (Terence Tao)",
+   "saved": "2026-12-14",
+   "private": true
+  },
+  {
+   "add": "testing-googleblog-com-2015-04-just-say-no-to-more-end-to-en.html.gz",
+   "url": "https://testing.googleblog.com/2015/04/just-say-no-to-more-end-to-end-tests.html",
+   "sha256": "2613e4a24ae0365b24bce0db67a6abb3b7897fb454b04c2a7958d0278f60e1de",
+   "note": "Blogger blog (Google Testing Blog)",
+   "saved": "2026-12-14",
+   "private": true
+  },
+  {
+   "add": "en-wikibooks-org-wiki-spanish-lesson-1.html.gz",
+   "url": "https://en.wikibooks.org/wiki/Spanish/Lesson_1",
+   "sha256": "e0b0367e5f6f34949118960468c2bd3bbdec4bf4943f7182ce39df01dd4600ea",
+   "note": "Wikibooks language lesson with tables (CC BY-SA 4.0)",
+   "saved": "2026-12-14"
+  },
+  {
+   "add": "kotlinlang-org-docs-coroutines-basics-html.html.gz",
+   "url": "https://kotlinlang.org/docs/coroutines-basics.html",
+   "sha256": "7f3dc5b7b9914f800d4e83a04090a1f8e009c5687cb79e2280f7479700fe0218",
+   "note": "Kotlin docs, JetBrains Writerside (Apache-2.0)",
+   "saved": "2026-12-14"
+  },
+  {
+   "add": "theconversation-com-the-african-humanist-tradition-undergird.html.gz",
+   "url": "https://theconversation.com/the-african-humanist-tradition-undergirding-nobel-peace-laureate-navi-pillays-career-in-justice-295818",
+   "sha256": "84ab25e162828f2e59ec7459abfec93d229fe32864f0644389276cd3c6ac7c24",
+   "note": "The Conversation article in English (CC BY-ND 4.0)",
+   "saved": "2026-12-14"
+  },
+  {
+   "add": "theconversation-com-49-3-faudrait-il-renforcer-le-parlement-.html.gz",
+   "url": "https://theconversation.com/49-3-faudrait-il-renforcer-le-parlement-face-a-lexecutif-295636",
+   "sha256": "8fc3366c4c3cebe3ecf72656f91e0a9c873f379ca4664180f9550e1e267fa634",
+   "note": "The Conversation article in French (CC BY-ND 4.0)",
+   "saved": "2026-12-14"
+  },
+  {
+   "add": "tagesschau-de-inland-innenpolitik-afd-sachsen-anhalt-migrati.html.gz",
+   "url": "https://www.tagesschau.de/inland/innenpolitik/afd-sachsen-anhalt-migration-102.html",
+   "sha256": "cc0aafb0725e33365abb2550bddb634c4071b1966504dbac26d32eb9ea71eb78",
+   "note": "German news article (tagesschau)",
+   "saved": "2026-12-14",
+   "private": true
+  },
+  {
+   "add": "bbc-com-arabic-articles-cqzjrlr3py7yo.html.gz",
+   "url": "https://www.bbc.com/arabic/articles/cqzjrlr3py7yo",
+   "sha256": "72308d829f5cf800188e20921e369085660c5bc59ea147e114f3319d0d832f40",
+   "note": "Arabic news article, right to left (BBC Arabic)",
+   "saved": "2026-12-14",
+   "private": true
+  },
+  {
+   "add": "habr-com-ru-articles-1119120.html.gz",
+   "url": "https://habr.com/ru/articles/1119120/",
+   "sha256": "5c2772b2c4c3832d1a0f90e63110794197b2f4e633c5a89f29b89332fc27a12e",
+   "note": "Russian tech article (Habr)",
+   "saved": "2026-12-14",
+   "private": true
   }
  ]
 }
