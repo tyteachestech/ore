@@ -376,12 +376,39 @@ async function quiet<T>(f: () => Promise<T>): Promise<T> {
   }
 }
 
-/** A title as the page's own heading shows it: "Интервальные повторения — Википедия" is "Интервальные повторения".
- *  Defuddle drops a site name it can match to the link ("- Wikipedia"), which misses one in another language. */
-function siteless(title: string, h1: string | undefined): string {
-  const h = h1?.replace(/\s+/g, " ").trim();
-  const rest = h && title.startsWith(h) ? title.slice(h.length) : "";
-  return rest.length <= 60 && /^\s+[-–—|·]\s+\S/.test(rest) ? h! : title;
+/** A title without its site or book. A page says which part is which in four ways: its own heading is the
+ *  title's start, with the rest after a dash or in brackets ("Интервальные повторения — Википедия", "Memory
+ *  (Stanford Encyclopedia of Philosophy)"); its top heading is the book and a heading under it the chapter
+ *  (an mdBook's "What is Ownership? - The Rust Programming Language"); it names its site (og:site_name); or its
+ *  address does (gutenberg.org's "| Project Gutenberg"). A dash none of them explains is the title's own.
+ *  Defuddle drops a site name it can match to the link ("- Wikipedia"), which misses these. */
+function siteless(title: string, page: { h1: string[]; h2: string[]; site?: string; url: string }): string {
+  // A docs heading ends with its link mark (Sphinx's "#", "¶").
+  const flat = (s: string) => s.replace(/\s+/g, " ").trim().replace(/\s*[¶#]$/, "");
+  const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+  const t = flat(title);
+  const h1 = page.h1.map(flat).filter(Boolean);
+  for (const h of h1) {
+    const rest = same(t.slice(0, h.length), h) ? t.slice(h.length) : "";
+    if (rest.length <= 60 && (/^\s+[-–—|·]\s+\S/.test(rest) || /^ \([^()]+\)$/.test(rest))) return t.slice(0, h.length);
+    // A wiki titled "page in Site" over a heading "Site page" (nLab).
+    const wiki = t.match(/^(.+) in (\S+)$/);
+    if (wiki && same(h, `${wiki[2]} ${wiki[1]}`)) return wiki[1]!;
+  }
+  const cut = t.match(/^(.+)\s+[-–—|·]\s+(.+)$/);
+  if (!cut) return t;
+  const [, first, last] = cut as unknown as [string, string, string];
+  if (h1.some((h) => same(h, last)) && page.h2.map(flat).some((h) => same(h, first))) return first;
+  const letters = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  const name = letters(last);
+  const host = (URL.parse(page.url)?.hostname ?? "").split(".").slice(0, -1).filter((l) => l.length >= 5 && l !== "www");
+  return name && ((page.site && letters(page.site) === name) || host.some((l) => name.includes(l) || (name.length >= 5 && l.includes(name)))) ? first : t;
+}
+
+/** What a page shows and says of itself that tells a title from its site: read before the reader changes the page. */
+function names(document: Document, url: string) {
+  const texts = (tag: string) => [...document.querySelectorAll(tag)].map((h) => h.textContent ?? "");
+  return { h1: texts("h1"), h2: texts("h2"), site: document.querySelector('meta[property="og:site_name"]')?.getAttribute("content") ?? undefined, url };
 }
 
 /** Some episode pages put the linked homepage masthead in the title. Use the nearest heading
@@ -872,7 +899,7 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     const shown = shownDate(document as unknown as Document);
     const charts = await drawCharts(document as unknown as Document, html);
     charts.push(...drawings(document as unknown as Document, url, charts.reduce((n, a) => n + a.data.length, 0)));
-    const h1 = document.querySelector("h1")?.textContent ?? undefined;
+    const named = names(document as unknown as Document, url);
     const paper = paperAuthors(document as unknown as Document);
     // linkedom's window is the real one where there is one (the iPhone's web view), and its
     // getComputedStyle throws on a parsed element: without a window Defuddle reads styles as it does on the Mac.
@@ -888,15 +915,17 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     if (markdown.length > min) {
       // Only the charts the article kept (one in a sidebar is gone with it).
       const assets = charts.filter((a) => markdown.includes(`assets/${a.name}`));
-      return { title: siteless(r.title, h1) || url, author: paper ?? poster ?? cleanAuthor(r.author) ?? cleanAuthor(linked), published: cleanDate(r.published) ?? shown, markdown: markdown + "\n", ...(assets.length ? { assets } : {}) };
+      return { title: siteless(r.title, named) || url, author: paper ?? poster ?? cleanAuthor(r.author) ?? cleanAuthor(linked), published: cleanDate(r.published) ?? shown, markdown: markdown + "\n", ...(assets.length ? { assets } : {}) };
     }
   } catch {
     // fall through to Readability
   }
+  let named: ReturnType<typeof names> | undefined;
   const r = (() => {
     try {
       const plain = parseHTML(html).document as unknown as Document;
       templatePost(plain);
+      named = names(plain, url);
       return new Readability(plain).parse();
     }
     catch { return null; } // malformed input follows the same actionable no-text refusal
@@ -906,5 +935,5 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     .split(/\n\s*\n/)
     .map((p) => p.replace(/\s+/g, " ").trim())
     .filter(Boolean);
-  return { title: r.title || url, author: cleanAuthor(r.byline ?? undefined) ?? cleanAuthor(linked), markdown: paragraphs.join("\n\n") + "\n" };
+  return { title: (r.title && named ? siteless(r.title, named) : r.title) || url, author: cleanAuthor(r.byline ?? undefined) ?? cleanAuthor(linked), markdown: paragraphs.join("\n\n") + "\n" };
 }

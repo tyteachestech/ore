@@ -30,7 +30,7 @@ export const dropTitle = (md: string, title: string) => {
 };
 
 /** Whether a page's Markdown has text to read beside its video, not just a title and a blurb. */
-export const hasText = (md: string) => md.replace(/!\[(?:\\.|[^\]])*\]\([^)]*\)/g, " ").split(/\s+/).filter((w) => /\w/.test(w)).length >= REAL_TEXT;
+export const hasText = (md: string) => md.replace(/!\[(?:\\.|[^\]\\\n]|\n(?!\s*\n))*\]\([^)]*\)/g, " ").split(/\s+/).filter((w) => /\w/.test(w)).length >= REAL_TEXT;
 
 /** Where the transcript of a page with its video ends and the page's text starts; never rendered. */
 export const VIDEO_END = "<!-- end of video transcript -->";

@@ -23,6 +23,7 @@ import { episode, pageAudio, transcribe, transcribeFile } from "../src/ingest/au
 import { attachAudiobook } from "../src/audiobook.ts";
 import { absolutize, rewrite } from "../src/ingest/links.ts";
 import { episodeHeading, htmlToDoc, inlineMath, shownDate } from "../src/ingest/web.ts";
+import { hasText } from "../src/ingest/page.ts";
 import { mathmlToTex } from "../src/ingest/mathml.ts";
 import { ommlToTex } from "../src/ingest/omml.ts";
 import { pdfToDoc, SCAN_UNREAD } from "../src/ingest/pdf.ts";
@@ -166,6 +167,30 @@ describe("import coverage: web pages", () => {
     expect(d.markdown.match(/^#+ .*$/gm)).toEqual(["### Dry it slowly", "### Heat it slowly"]);
     expect(d.markdown.match(/A pot cracks in the kiln/g)).toHaveLength(1);
     expect(d.markdown).not.toContain("my own clay cracked twice");
+  });
+
+  // Five kinds of site in the corpus kept their site or book in the title (F-new-title-site-suffix).
+  test("a title drops its site or book however the site writes it: after two spaces, in brackets, as the page's top heading, by its address", async () => {
+    const para = "Clay shrinks as it dries, and it shrinks most where it is thickest, so a thick foot pulls at a thin wall. ".repeat(4);
+    const page = (title: string, body: string, head = "") => `<html><head><title>${title}</title>${head}</head><body>${body}<article><p>${para}</p><p>${para}</p></article></body></html>`;
+    const cases: [string, string, string, string][] = [
+      // A Quarto book: two spaces after the chapter's number in the title, one in the heading.
+      ["https://kiln.example/drying.html", page("1.3  Drying a pot – The Kiln Book", "<h1>1.3 Drying a pot</h1>"), "1.3 Drying a pot", "Quarto"],
+      // An encyclopedia: the site in brackets.
+      ["https://kiln.example/entries/clay/", page("Clay (Kiln Encyclopedia of Pottery)", "<h1>Clay</h1>"), "Clay", "brackets"],
+      // An mdBook: the top heading is the book, the chapter's own is the next one down.
+      ["https://kiln.example/book/ch04.html", page("What is slip? - The Kiln Book", '<h1 class="menu-title">The Kiln Book</h1><h2>What Is Slip?</h2>'), "What is slip?", "mdBook"],
+      // The site is named by the page's address or by the page itself.
+      ["https://www.kilnpress.org/files/12/12-h.htm", page("Drying a pot | Project Kilnpress", "<h1>DRYING. A POT</h1>"), "Drying a pot", "address"],
+      ["https://kiln.example/drying", page("Drying a pot | The Potter's Weekly", "", `<meta property="og:site_name" content="The Potter's Weekly">`), "Drying a pot", "site name"],
+      // Sphinx: the heading ends with its link mark.
+      ["https://kiln.example/doc/drying.html", page("Drying: the basics — Kiln v2 Manual", '<h1>Drying: the basics<a class="headerlink" href="#d">#</a></h1>'), "Drying: the basics", "Sphinx"],
+      // A wiki that writes "page in Site" above a heading "Site page".
+      ["https://kiln.example/show/slip", page("slip in kLab", "<h1>kLab slip</h1>"), "slip", "wiki"],
+      // A title's own dash stays: nothing on the page or in its address says the last part is the site.
+      ["https://kiln.example/a", page("Drying a pot - the slow way", "<h1>Notes</h1>"), "Drying a pot - the slow way", "own dash"],
+    ];
+    for (const [url, html, title, kind] of cases) expect([kind, (await htmlToDoc(html, url)).title]).toEqual([kind, title]);
   });
 
   test("a small script template beside an article's own text (a share box) is not read as text, and the article's no-script pictures stay", async () => {
@@ -333,6 +358,16 @@ describe("import coverage: web pages", () => {
     expect(wordCount(thai)).toBeGreaterThanOrEqual(50);
     expect(refusal("เรียนภาษาไทย", thai, "th.example.org")).toBeNull();
     expect(wordCount("ภาษาไทย")).toBe(2);
+  });
+
+  // A "![" that opens no picture read every word up to the next picture's link as that picture's description,
+  // so a page of text counted as a few words: refused as "almost no text", or its video kept without its text.
+  test("a stray \"![\" does not swallow the words up to the next picture", () => {
+    const text = `A shell prints ![ when a pattern has no match.\n\n${"The kiln cools for a day before it is opened. ".repeat(20)}\n\n![A cooled kiln](assets/kiln.png)\n`;
+    expect(wordCount(text)).toBeGreaterThan(180);
+    expect(hasText(text)).toBe(true);
+    // A picture's description still counts for nothing, over a line break too.
+    expect(wordCount("One ![a picture\nof a kiln](assets/k.png) two")).toBe(2);
   });
 
   test("arXiv abstract link reads the full paper from its HTML version", async () => {

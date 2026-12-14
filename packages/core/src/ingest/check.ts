@@ -14,7 +14,7 @@ const UNSPACED = /[\p{sc=Thai}\p{sc=Lao}\p{sc=Khmer}\p{sc=Myanmar}]/gu;
 /** Words in any script. Chinese and Japanese put no spaces between words, so each of their characters counts
  *  as one; Thai and its neighbours put none either, so every four of their letters do (Codex sweep 4). */
 export function wordCount(md: string): number {
-  const text = md.replace(/!\[(?:\\.|[^\]])*\]\([^)]*\)/g, " ").replace(/\]\([^)]*\)/g, "]");
+  const text = md.replace(/!\[(?:\\.|[^\]\\\n]|\n(?!\s*\n))*\]\([^)]*\)/g, " ").replace(/\]\([^)]*\)/g, "]");
   const CJK = new RegExp(`[${CJK_SCRIPTS}]`, "gu");
   const spaced = text.replace(CJK, " ").replace(UNSPACED, " ").split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
   return spaced + (text.match(CJK)?.length ?? 0) + Math.round((text.match(UNSPACED)?.length ?? 0) / 4);
