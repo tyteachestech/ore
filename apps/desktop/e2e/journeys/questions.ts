@@ -201,7 +201,7 @@ journey("question panel: ⌘Z while Not answered here is being written puts the 
 // F355: Not answered here on the panel's last question put focus on the empty list's Ask one; ⌘Z filled the list
 // again, Ask one went, and focus fell to the page.
 journey("question panel: ⌘Z after Not answered here on its last question puts focus back on that question (F355)", async (page) => {
-  // F-new-ask-one-fixture: the question is from TESTING, so dropping a match there cannot leave it empty.
+  // F1423: the question is from TESTING, so dropping a match there cannot leave it empty.
   const title = "A very long title about the neuroscience of habit formation";
   const item = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title.startsWith(title))!.id;
   const q = ((await ore("questions", "--skill=learning")) as { id: string; note?: string }[]).find((x) => x.note === "Does this hold for kids?")!;
