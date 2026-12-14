@@ -499,7 +499,7 @@ export function tickOpen(state: EditorState): boolean {
   return ticks % 2 === 1;
 }
 
-/** Inline code is typed as written (F1371): the Mac's autocorrect made `"x" -- y` between
+/** Inline code is typed as written (F1381): the Mac's autocorrect made `"x" -- y` between
  *  backticks into `“x” — y`, and went back over finished code too as he typed on along its line. So the caret's
  *  line says no to spelling, autocorrect and capitals, as a code block does, while a backtick is open on it or it
  *  holds inline code; prose on that line is typed as written too, and every other line stays the Mac's. WebKit
