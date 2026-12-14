@@ -242,7 +242,8 @@ export function sweep(phone: boolean) {
   // The rules that say what a focus looks like: any with :focus in its selector that sets something drawn.
   let focusRules: { parts: string[] }[] | undefined;
   // An outline counts by its style alone: `outline: none` also sets a colour and a width.
-  const DRAWN = ["outline-style", "box-shadow", "background-color", "background-image", "border-color", "border-top-color", "border-bottom-color", "border-left-color", "border-right-color", "color", "text-decoration-line", "opacity", "fill", "stroke"];
+  // A shorthand set from a variable has no longhand to read until it is used, so the shorthands are named too.
+  const DRAWN = ["outline-style", "box-shadow", "background", "border", "background-color", "background-image", "border-color", "border-top-color", "border-bottom-color", "border-left-color", "border-right-color", "color", "text-decoration-line", "opacity", "fill", "stroke"];
   const focusLooks = () => {
     if (focusRules) return focusRules;
     focusRules = [];

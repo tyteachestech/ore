@@ -3023,7 +3023,9 @@ body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
 .menu-list { min-width: 200px; max-width: 320px; max-height: var(--radix-popper-available-height); overflow-y: auto; padding: 4px; border-radius: 10px; }
 .menu-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .menu-item { display: flex; align-items: center; gap: 16px; height: 28px; padding: 0 10px; border-radius: 6px; color: var(--text); outline: none; cursor: default; user-select: none; -webkit-user-select: none; }
-.menu-item[data-highlighted] { background: var(--bg-active); }
+/* Also by its focus: Radix lights a row from its focus event, which a Hint around the row stops (Settings' menus
+   with a description per row), so the row he arrowed to or pointed at was never lit (F-new-menu-row-unlit). */
+.menu-item[data-highlighted], .menu-item[role^="menuitem"]:focus { background: var(--bg-active); }
 .menu-item.danger { color: var(--error); }
 .menu-item[data-state="open"] { background: var(--bg-active); }
 .menu-caret { margin-left: auto; color: var(--faint); }
