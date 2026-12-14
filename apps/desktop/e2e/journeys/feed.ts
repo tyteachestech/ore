@@ -200,11 +200,13 @@ journey("feed: a post that opens slowly never takes him away from where he went 
 
 // —— run ——
 
-/** Original local articles: a fresh feed per journey, never a live publisher or a shared preview. */
+/** Original local articles: a fresh feed per journey, never a live publisher or a shared preview. The post's address holds the
+ *  stamp too: a port handed out twice gave a later journey a post an earlier one had read, so its row never showed (F-new-feed-port-twice). */
 function noteFeed() {
-  const title = `Note persistence ${Date.now()}`;
+  const stamp = Date.now();
+  const title = `Note persistence ${stamp}`;
   const server: ReturnType<typeof Bun.serve> = Bun.serve({ port: 0, fetch: (r: Request): Response => new URL(r.url).pathname === "/feed.xml"
-    ? new Response(`<?xml version="1.0"?><rss version="2.0"><channel><title>${title}</title><link>http://localhost/</link><item><title>${title}</title><link>http://localhost:${server.port}/post.html</link><pubDate>${new Date().toUTCString()}</pubDate></item></channel></rss>`, { headers: { "content-type": "application/rss+xml" } })
+    ? new Response(`<?xml version="1.0"?><rss version="2.0"><channel><title>${title}</title><link>http://localhost/</link><item><title>${title}</title><link>http://localhost:${server.port}/post-${stamp}.html</link><pubDate>${new Date().toUTCString()}</pubDate></item></channel></rss>`, { headers: { "content-type": "application/rss+xml" } })
     : new Response(`<html><head><title>${title}</title></head><body><article><h1>${title}</h1>${"<p>Explain the principle before looking at the answer. Compare your prediction with the evidence, then try another example after a delay. Write what changed in your understanding.</p>".repeat(6)}</article></body></html>`, { headers: { "content-type": "text/html" } }) });
   return { title, server, url: `http://localhost:${server.port}/feed.xml` };
 }
