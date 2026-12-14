@@ -522,3 +522,55 @@ test("several sources given an importance, or pinned, as one step: one Undo give
   await tick();
   expect(d.calls).toEqual(["pin c --undo", "pin c --at 2026-11-01T00:00:00.000Z"]);
 });
+
+test("a filing whose save fails takes only its own skill back: one ticked meanwhile stays", async () => {
+  const t = await mount();
+  const [x, y]: Skill[] = [{ id: "x", name: "X", priority: "P2" }, { id: "y", name: "Y", priority: "P2" }];
+  let items = [item("a")];
+  let fail!: (e: Error) => void;
+  let land!: () => void;
+  const calls: string[] = [];
+  const run = <T,>(...args: string[]): Promise<T> => {
+    calls.push(args.join(" "));
+    return new Promise<T>((ok, no) => (calls.length === 1 ? (fail = no) : (land = () => ok(undefined as T))));
+  };
+  const actions = () => sourceActions({ ore: run, skills: [x!, y!], items: (f) => { items = f(items); }, archived() {}, reloadSkills() {}, change: (c) => change(t.notify, c) });
+  await act(async () => void actions().fileUnder(items[0]!, x!));
+  await act(async () => void actions().fileUnder(items[0]!, y!));
+  expect(items[0]!.skills).toEqual(["x", "y"]);
+  await act(async () => fail(new Error("refused")));
+  await tick();
+  // The second filing's write is still out: its tick stays where he put it.
+  expect(calls).toEqual(["edit a --skills x", "edit a --skills x,y"]);
+  expect(items[0]!.skills).toEqual(["y"]);
+  await act(async () => land());
+});
+
+test("the Reader files and renames its open source through the same code: no title in its toast, a revived skill archived again on Undo", async () => {
+  const t = await mount();
+  const old: Skill = { id: "old", name: "Old", priority: "P2", archived: true };
+  let doc = item("a", { skills: ["ai"] });
+  let skillReads = 0;
+  const calls: string[] = [];
+  const said: string[] = [];
+  const run = async <T,>(...args: string[]): Promise<T> => (calls.push(args.join(" ")), (args[0] === "show" ? { title: doc.title } : undefined) as T);
+  const reader = () => sourceActions({
+    ore: run, here: true, skills: [old], items: (f) => { doc = { ...doc, ...f([doc])[0] }; }, archived() {}, reloadSkills: () => void skillReads++,
+    change: (c) => (said.push(c.message), change(t.notify, c)),
+  });
+  await act(async () => void reader().refile(doc, ["ai", "old"], doc.skills, old));
+  expect(doc.skills).toEqual(["ai", "old"]);
+  expect(said).toEqual(["Filed under Old"]);
+  await tick();
+  await act(async () => t.undo());
+  await tick();
+  expect(doc.skills).toEqual(["ai"]);
+  expect(calls).toEqual(["edit a --skills ai,old", "edit a --skills ai", "skills archive old"]);
+  expect(skillReads).toBeGreaterThan(0);
+  await act(async () => void reader().retitle("a", doc.title, " Renamed "));
+  expect(doc.title).toBe("Renamed");
+  await tick();
+  await act(async () => t.undo());
+  await tick();
+  expect(doc.title).toBe("A");
+});

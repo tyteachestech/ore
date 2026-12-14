@@ -52,11 +52,13 @@ import { clickBelow, SidePanel, SidePanelFrame, SourceNoteBody, useSourceNote, t
 import { QuestionsPanel } from "./Questions";
 import { Position, ReadingPill } from "./Outline";
 import { openOriginal, playerLink, originalLabel, pathOf, pubDate, revealInFinder } from "./original";
-import { change, keepNewer } from "./change";
+import { change } from "./change";
+import { sourceActions } from "./list-actions";
+import { awayOf, onHisScroll, pull, third } from "./follow";
 import { highlights } from "./highlights";
 import { headingFor } from "./heading-link";
-import { INTENTS, ore, opt, PHONE, visible, whileOut, type Annotation, type CardFull, type CardSkills, type ChapterFeedback, type Doc, type Intent, type Item, type Priority, type Skill } from "./ore";
-import { SkillChip, skillMade, SkillPicker, unfile } from "./Skills";
+import { INTENTS, ore, opt, PHONE, visible, whileOut, type Annotation, type CardFull, type ChapterFeedback, type Doc, type Intent, type Item, type Priority, type Skill } from "./ore";
+import { SkillChip, skillMade, SkillPicker } from "./Skills";
 import { sourceImportanceActions } from "./importance";
 import { chunks, pageChunks, pageOf, footnotes, noteRuns, rehypeNotes, shownLength, hitTest, holderOf as holding, indexText, rangeFor, skeletonOffset, sourceHint, sourceQuote, sourceSkeleton, wholeMath, type TextIndex } from "./text";
 import { alignWords, skeletonRange, wordAtOffset, wordAtTime } from "./transcript";
@@ -803,8 +805,6 @@ type Props = {
   onBack: () => void;
   onChanged: () => void;
   onSkillsChanged: () => void;
-  /** Archives again the skills a filing brought back (D173), when that filing is undone. */
-  rearchive?: (skills: string[]) => Promise<unknown>;
   onDone: () => void;
   notify: Notify;
   /** A long step's toast (Toast.tsx): the Mac's wait for an audiobook. */
@@ -1183,7 +1183,6 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     unfold(r.startContainer);
     // A passage far off, in text not laid out (slabs.ts): there at once, not through it.
     if (!layOut(r.startContainer)) behavior = "auto";
-    const b = band();
     // A passage in the card's transcript: the box scrolls to it, and the page to the box.
     const fb = followBox();
     let at = r.getBoundingClientRect().top;
@@ -1192,7 +1191,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       fb.scrollTo({ top: fb.scrollTop + at - box.top - fb.clientHeight / 3, behavior });
       at = box.top;
     }
-    el.scrollTo({ top: el.scrollTop + at - (b.top + (b.bottom - b.top) / 3), behavior });
+    el.scrollTo({ top: el.scrollTop + at - third(band()), behavior });
     if (words) requestAnimationFrame(updateAway);
   };
   const wordRect = (i: number, exact = false) => {
@@ -1209,12 +1208,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const speaker = useRef<Speaker | null>(null);
   const sentence = useRef<Range | null>(null);
   const currentRect = () => (words ? wordRect(Math.max(0, currentWord.current)) : (sentence.current ? rectOf(sentence.current) : null));
-  const updateAway = () => {
-    const r = currentRect();
-    if (!r || following.current) return setAway(null);
-    const b = followBand();
-    setAway(r.bottom < b.top ? "up" : r.top > b.bottom ? "down" : null);
-  };
+  const updateAway = () => setAway(awayOf(currentRect(), following.current, followBand));
   /** Paints the spoken text and, while following, keeps the current line a third of the way down. */
   const sync = (force = false) => {
     const index = idx.current;
@@ -1237,10 +1231,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (!el) return;
     if (!following.current) return updateAway();
     if (!changed && !force) return;
-    const r = wordRect(Math.max(0, i), true)!;
-    const b = followBand();
-    const target = b.top + (b.bottom - b.top) / 3;
-    if (force || Math.abs(r.top - target) > r.height / 2) el.scrollTo({ top: el.scrollTop + r.top - target, behavior: first ? "auto" : "smooth" });
+    const by = pull(wordRect(Math.max(0, i), true)!, followBand(), "word", force);
+    if (by !== null) el.scrollTo({ top: el.scrollTop + by, behavior: first ? "auto" : "smooth" });
     setAway(null);
   };
   /** While following, keeps the spoken sentence in view, a third of the way down when it moves. */
@@ -1249,9 +1241,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (!el || !sentence.current) return;
     if (!following.current) return updateAway();
     layOut(sentence.current.startContainer);
-    const r = sentence.current.getBoundingClientRect();
-    const b = band();
-    if (force || r.top < b.top || r.bottom > b.bottom - 40) el.scrollTo({ top: el.scrollTop + r.top - (b.top + (b.bottom - b.top) / 3), behavior: "smooth" });
+    const by = pull(sentence.current.getBoundingClientRect(), band(), "sentence", force);
+    if (by !== null) el.scrollTo({ top: el.scrollTop + by, behavior: "smooth" });
     setAway(null);
   };
   const follow = () => {
@@ -1283,31 +1274,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     // With a video card only scrolling its transcript stops following: the page below is his to read.
     const el = cardMode && !listen ? boxRef.current : scrollRef.current;
     if (!el || (!words && !listen)) return;
-    const off = () => {
-      following.current = false;
-    };
-    const onWheel = (e: WheelEvent) => e.deltaY && off();
-    const onKey = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement;
-      if (t.tagName !== "INPUT" && t.tagName !== "TEXTAREA" && ["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End"].includes(e.key)) off();
-    };
-    const onDown = (e: globalThis.MouseEvent) => e.target === el && e.offsetX >= el.clientWidth && off();
-    el.addEventListener("wheel", onWheel, { passive: true });
-    // A finger's scroll on the iPhone is his too; a tap's jitter or a selection handle's drag scrolls nothing.
-    let from = 0;
-    const onTouchStart = () => void (from = el.scrollTop);
-    const onTouchMove = () => Math.abs(el.scrollTop - from) > 2 && off();
-    el.addEventListener("touchstart", onTouchStart, { passive: true });
-    el.addEventListener("touchmove", onTouchMove, { passive: true });
-    el.addEventListener("keydown", onKey);
-    el.addEventListener("mousedown", onDown);
-    return () => {
-      el.removeEventListener("wheel", onWheel);
-      el.removeEventListener("touchstart", onTouchStart);
-      el.removeEventListener("touchmove", onTouchMove);
-      el.removeEventListener("keydown", onKey);
-      el.removeEventListener("mousedown", onDown);
-    };
+    return onHisScroll(el, () => void (following.current = false));
   }, [words, !!listen, cardMode, vc.open, vc.transcript]);
 
   // The finish step and the eye hide the video too (D34.4); stop the sound with it.
@@ -3776,24 +3743,21 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (doc && a) void copy(citeQuote(a.exact, doc, note ?? a.note), "Copied with source");
   };
 
-  /** Saves a new title in place (Notion's page title): optimistic, put back if the write fails. */
-  async function retitle(id: string, before: string, t: string) {
-    if (!t || t === before) return true;
-    const put = (title: string) => setDoc((cur) => (cur && cur.id === id ? { ...cur, title } : cur));
-    const title = keepNewer(async () => (await ore<{ title: string }>("show", id)).title, (to: string) => ore("edit", id, "--title", to), (now) => `Left as “${now}”: it was renamed since`);
-    return change(p.notify, {
-      message: `Renamed to “${t}”`,
-      kind: "quiet",
-      key: id,
-      show: (on) => put(on ? t : before),
-      // Undo or redo: a title set outside since (`ore edit`, the phone) is newer, and stays (F175).
-      write: (on) => (on ? title.write(t, before) : title.write(before, t)),
-      settled: () => {
-        const newer = title.newer();
-        return newer === undefined ? p.onChanged() : put(newer);
-      },
-    });
-  }
+  /** The open source's rename and filing are the lists' (list-actions.ts), this page's one source as the list:
+   *  shown at once, on the history, read again once the newest write settles. A read begun around a write keeps
+   *  the skills as he set them (`filings`), and the Questions list reads again once one has landed (`filed`). */
+  const [filed, setFiled] = useState(0);
+  const sourceList = sourceActions({
+    ore,
+    here: true,
+    skills: p.skills,
+    items: (f) => setDoc((cur) => (cur ? { ...cur, ...f([cur as Item])[0] } as Doc : cur)),
+    archived: () => {},
+    change: (c) => change(p.notify, { out: filings.writing, settled: p.onChanged, ...c, write: (on) => c.write(on).then(() => setFiled((n) => n + 1)) }),
+    reloadSkills: p.onSkillsChanged,
+  });
+  /** Saves a new title in place (Notion's page title). */
+  const retitle = sourceList.retitle;
 
   /** Sets the author by hand, in place where the byline sits (Readwise Reader's "Edit metadata"): one
    *  that ingest and its PDF metadata missed. Empty clears it. Optimistic, on the history. */
@@ -3889,41 +3853,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     }
   };
 
-  /** Files the source under exactly `skills` (its cards follow), with Undo naming the one that changed. */
-  /** The skills as last saved from here: the Questions list reads again once a filing has landed. */
-  const [filed, setFiled] = useState("");
-  const fileUnder = (skills: string[], changed: Skill) => {
-    if (!doc) return;
-    const id = doc.id;
-    const before = doc.skills;
-    // Filing under an archived skill brings it back (D173, as App's refile); Undo archives it again.
-    const revived = skills.filter((k) => !before.includes(k) && p.skills.some((s) => s.id === k && s.archived));
-    // Each exercise's own skills as they were, from the first write: Undo puts those back too.
-    let cards: CardSkills | undefined;
-    let refused = false;
-    return change(p.notify, {
-      message: skills.includes(changed.id) ? `Filed under ${changed.name}` : `Removed from ${changed.name}`,
-      key: id,
-      out: filings.writing,
-      show: (on) => {
-        // Undo and Redo show the list their write saves. A write that failed takes only its own skill back:
-        // another filing he made meanwhile stays.
-        const [to, from] = on ? [skills, before] : [before, skills];
-        const back = refused;
-        refused = false;
-        setDoc((cur) => (cur && cur.id === id ? { ...cur, skills: back ? unfile(cur.skills, from, to) : to } : cur));
-      },
-      write: async (on) => {
-        const r = await ore<{ cards_before?: CardSkills }>("edit", id, "--skills", (on ? skills : before).join(","), ...(!on && cards ? [opt("cards", JSON.stringify(cards))] : []))
-          .catch((e) => ((refused = true), Promise.reject(e)));
-        if (on) cards ??= r?.cards_before;
-        else await p.rearchive?.(revived);
-        setFiled((on ? skills : before).join());
-        if (revived.length) p.onSkillsChanged();
-      },
-      settled: p.onChanged,
-    });
-  };
+  /** Files the source under exactly `skills` (its exercises follow), with Undo naming the one that changed. */
+  const fileUnder = (skills: string[], changed: Skill) => doc && sourceList.refile(doc as Item, skills, doc.skills, changed);
   /** A skill typed into the skill picker: made at once, so the picker can tick it. */
   const createSkill = async (name: string) => {
     try {
@@ -4322,7 +4253,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
             {doc.thumbnail && (doc.type === "pdf" || doc.type === "epub" || (!doc.transcript && !!doc.owed?.length)) && <Thumb item={doc} className="doc-thumb" />}
             {doc.course && p.lessons && p.lessons.length > 1 && <CourseLine id={doc.id} course={doc.course} lessons={p.lessons} onOpen={p.onOpenLesson} />}
             {renaming ? (
-              <TitleField className="title-edit" value={doc.title} onSave={(t) => retitle(doc.id, doc.title, t.trim())} onClose={() => setRenaming(false)} />
+              <TitleField className="title-edit" value={doc.title} onSave={(t) => retitle(doc.id, doc.title, t)} onClose={() => setRenaming(false)} />
             ) : (
               <WithMenu actions={PHONE ? [] : shownActions}>
                 {/* One click renames it in place, as the skill page's name does (Notion's page title);
