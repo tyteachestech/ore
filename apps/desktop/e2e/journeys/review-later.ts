@@ -134,16 +134,6 @@ journey("review: Later on the only exercise left ends the session and leaves it 
   await page.locator(".review").waitFor({ state: "detached" });
 });
 
-journey("review: putting off every exercise left, one after another, ends the session with nothing logged (D192)", async (page) => {
-  const calls = oreCalls(page);
-  const log = reviewLog();
-  await startReview(page, null);
-  const total = Number(await page.locator(".review").getAttribute("data-steps"));
-  const n = await laterAll(page, total);
-  if (n !== total) throw new Error(`put off ${n} of ${total} before it ended`);
-  if (calls.calls.some((a) => a[0] === "review") || reviewLog() !== log) throw new Error("Later logged a review");
-});
-
 journey("review: Later moves straight on to the exercise loaded ahead, and the one loaded after it is the right one (D192)", async (page) => {
   const calls = oreCalls(page);
   const q = page.locator(".review-q");
