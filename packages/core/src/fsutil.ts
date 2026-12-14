@@ -121,7 +121,7 @@ export function errorLine(e: unknown): string {
   if (code === "EROFS" && path) return `Ore can’t write to ${/\.tmp$/.test(path) ? dirname(path) : path}: its disk is read-only`;
   const line = (e instanceof Error ? e.message : String(e)).split("\n")[0]!;
   // The index in a library he can't write to: SQLite's words name neither the folder nor what to check
-  // (F-new-readonly-library-words). Even a read keeps the index fresh, so Home's `ore today` met it.
+  // (F1362). Even a read keeps the index fresh, so Home's `ore today` met it.
   if (code === "SQLITE_READONLY" || /attempt to write a readonly database/.test(line)) return "Ore can’t write to your library folder: check its permissions in Finder › Get Info (Sharing & Permissions)";
   return line;
 }

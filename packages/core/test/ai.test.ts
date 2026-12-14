@@ -243,7 +243,7 @@ describe("AI adapter", () => {
     expect(vendorFailure("claude", { ...run, stdout: "", stderr: "Please log in again" }).message).toContain("/login");
   });
 
-  test("an AI that is offline, out of usage or overloaded says what to do next (F-new-ai-down-next-step)", () => {
+  test("an AI that is offline, out of usage or overloaded says what to do next (F1360)", () => {
     const run = { stderr: "", code: 1, timedOut: false };
     const codex = (message: string) => vendorFailure("codex", { ...run, stdout: JSON.stringify({ type: "error", message }) + "\n" }).message;
     const claude = (stderr: string) => vendorFailure("claude", { ...run, stdout: "", stderr }).message;
