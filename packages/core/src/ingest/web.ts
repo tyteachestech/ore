@@ -435,6 +435,21 @@ export function episodeHeading(html: string, url: string, title: string): string
   return title;
 }
 
+/** A post the page keeps in a script template for its own script to draw (Google's blogs) is the article: as
+ *  sent, only the comments under it were text, and they were saved in its place (F1362). Where an
+ *  article's body is nothing but such a template, the template becomes the markup it holds, and the copy beside
+ *  it for browsers without scripts goes, or the post would be said twice. A template beside real text (a share
+ *  box's) is left alone. */
+function templatePost(doc: Document): void {
+  for (const t of doc.querySelectorAll('[itemprop="articleBody"] script[type="text/template"]')) {
+    const body = t.closest('[itemprop="articleBody"]')!.cloneNode(true) as Element;
+    for (const el of body.querySelectorAll("script, noscript, style")) el.remove();
+    if ((body.textContent ?? "").trim().length > 200 || (t.textContent ?? "").trim().length < 200) continue;
+    for (const twin of Array.from(t.parentElement?.children ?? [])) if (twin.tagName === "NOSCRIPT") twin.remove();
+    t.outerHTML = t.textContent ?? "";
+  }
+}
+
 // Defuddle → Markdown. Fallback: Readability text as paragraphs.
 // linkedom instead of jsdom: jsdom 30's selector engine rejects Defuddle's long selectors.
 /** A paper's authors from LaTeXML's markup (arXiv's HTML papers): each `.ltx_personname`'s own text,
@@ -863,6 +878,7 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
   const deck = speakerDeck(html, url);
   if (deck) return deck;
   const { document } = parseHTML(html);
+  templatePost(document as unknown as Document);
   // A forum's thread, rebuilt for the reader; a link partway into one is refused, not read as the page.
   const poster = hackerNews(document as unknown as Document, url) ?? (await discourse(document as unknown as Document, url));
   // A byline only in the head's `<link rel="author" content="…">` (jaykmody.com), which the readers don't read (F162).
@@ -910,7 +926,11 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
     // fall through to Readability
   }
   const r = (() => {
-    try { return new Readability(parseHTML(html).document as unknown as Document).parse(); }
+    try {
+      const plain = parseHTML(html).document as unknown as Document;
+      templatePost(plain);
+      return new Readability(plain).parse();
+    }
     catch { return null; } // malformed input follows the same actionable no-text refusal
   })();
   if (!r?.textContent?.trim()) throw new Error(`Couldn’t find article text on ${new URL(url).host}: it may be built in the browser or need a sign-in. Open it in your browser and ${FROM_TAB}, or paste its text here instead.`);

@@ -1,6 +1,6 @@
 {
  "key": "5a0aa7c36c53b22c",
- "add": "https://raw.githubusercontent.com/apache/poi/trunk/test-data/spreadsheet/Formatting.xlsx",
+ "add": "https://raw.githubusercontent.com/apache/poi/ce98c190cdaf7269c5eda20e466af237e3158b06/test-data/spreadsheet/Formatting.xlsx",
  "note": "Apache POI, formatted cells",
  "fp": {
   "type": "article",
