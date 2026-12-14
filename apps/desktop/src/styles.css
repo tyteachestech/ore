@@ -419,6 +419,8 @@ img.thumb { filter: brightness(0.86); }
 [cmdk-item] { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 10px; border-radius: 6px; color: var(--text); }
 [cmdk-item][data-selected="true"] { background: var(--bg-active); }
 [cmdk-item] .sub { color: var(--faint); }
+/* On the picked row's fill the faint word fell to 4.2:1 (F-new-picked-sub): it takes the muted of a picked list row. */
+[cmdk-item][data-selected="true"] .sub { color: var(--muted); }
 [cmdk-item] kbd { margin-left: auto; flex: none; font-variant-numeric: tabular-nums; }
 [cmdk-empty] { color: var(--muted); padding: 16px; }
 [cmdk-list] + .panel-foot { border-top: 1px solid var(--border); /* edge: divider */ }
@@ -3092,7 +3094,8 @@ body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
 .quiz-ghost.small { height: 28px; padding: 0 10px; font-weight: 500; }
 .danger-btn { height: 28px; padding: 0 12px; border-radius: 999px; background: var(--error); color: #0d1117; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
 .danger-btn:hover:not(:disabled) { filter: brightness(1.08); }
-.danger-btn kbd, .quiz-ghost.small kbd { background: transparent; color: inherit; box-shadow: none; opacity: 0.6; }
+/* 0.8, not 0.6: at 11 px the key read 3.4:1 on either button (F-new-button-keys). */
+.danger-btn kbd, .quiz-ghost.small kbd { background: transparent; color: inherit; box-shadow: none; opacity: 0.8; }
 .foot-danger { margin-left: -6px; padding: 2px 6px; border-radius: 6px; color: var(--muted); }
 .foot-danger:hover { color: var(--error); background: var(--bg-hover); }
 
