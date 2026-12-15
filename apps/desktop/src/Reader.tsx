@@ -4088,6 +4088,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         ...(popup && !PHONE
           ? [
               { id: "copy-highlight", label: "Copy highlight with source", paletteOnly: true, run: () => copyHighlight(popup.id) },
+              ...quoteAction(popup.id).map((a) => ({ ...a, paletteOnly: true })),
               ...(canCut ? [{ id: "cut-text", label: inHeading ? "Remove this section from the text" : "Remove this from the text", hint: label(keys["cut-text"]), paletteOnly: true, run: () => void cutOut() }] : []),
               { id: "remove-highlight", label: "Remove highlight", hint: label(keys.remove), paletteOnly: true, run: () => void remove() },
             ]
@@ -4889,6 +4890,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
                   onClearQuote: () => setSideQuote(null),
                   onJumpQuote: (m) => onSource(() => jumpToQuote(m)),
                   onJumpHighlight: (id) => onSource(() => jumpToHighlight(id)),
+                  quoteAction,
                   notify: p.notify,
                   ask,
                   marked: `${filed}|${annWrites}|${anns.filter((a) => hasMark(a, "question")).map((a) => a.id).join()}`,

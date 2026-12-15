@@ -63,14 +63,31 @@ journey("quote in source note: a pending edit survives the quote, undo and redo,
     await link.click();
     await until("the link opens the original highlight", () => page.evaluate((s) => [...(CSS.highlights.get("hl-active") ?? [])].some((r) => r.toString() === s), words));
     await page.keyboard.press("Escape");
+    await page.locator(".mark-icon.card").first().click();
+    await page.keyboard.press("Meta+k");
+    await page.locator("[cmdk-input]").fill("Quote in source note");
+    await page.locator("[cmdk-item][data-selected=true]", { hasText: /^Quote in source note/ }).waitFor();
+    await page.keyboard.press("Enter");
+    await until("⌘K quotes the open highlight", async () => (await link.count()) === 2);
+    await page.keyboard.press("Meta+z");
+    await until("undo takes back the quote made from the keyboard", async () => (await link.count()) === 1);
     await page.getByRole("tab", { name: "Collected" }).click();
     await page.locator(".cp-line", { hasText: words }).getByRole("button", { name: "Highlight actions" }).click();
     await page.getByRole("menuitem", { name: "Quote in source note" }).click();
     await until("the note opens again with the new quote", async () => (await link.count()) === 2);
     await page.keyboard.press("Meta+z");
     await until("the second quote undoes separately", async () => (await link.count()) === 1);
+    await page.getByRole("tab", { name: "Collected" }).click();
+    await page.locator(".qp-line", { hasText: "Does this hold for kids?" }).getByRole("button", { name: "Question actions" }).click();
+    await page.getByRole("menuitem", { name: "Quote in source note" }).click();
+    await note.getByText("Using it well ↗", { exact: true }).waitFor();
+    if (!(await note.innerText()).includes("“this is called the hypercorrection effect”")) throw new Error("the question quoted his words instead of its passage");
   } finally {
     await release(page, "notes");
+    if (await page.locator("[cmdk-input]").count()) {
+      await page.locator("[cmdk-input]").fill("");
+      await page.keyboard.press("Escape");
+    }
     if (await page.getByRole("menu").count()) await page.keyboard.press("Escape");
     await page.getByRole("button", { name: /^All sources/ }).click();
     await settled(page);

@@ -465,6 +465,8 @@ export type QuestionsProps = {
   onClearQuote: () => void;
   onJumpQuote: (m: { quote: string; start?: number }) => void;
   onJumpHighlight: (id: string) => void;
+  /** A question on a passage has the same quote command as its highlight. */
+  quoteAction?: (id: string) => MenuAction[];
   notify: Notify;
   /** Inside the Collected tab's Questions group, whose header holds the + and the arrows: bumped to ask one. */
   ask?: number;
@@ -477,7 +479,7 @@ export type QuestionsProps = {
 };
 
 /** Questions for this source (D75), including matches and their own answer boxes. */
-export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote, onJumpHighlight, notify, ask, marked, filter, annotations, context }: QuestionsProps) {
+export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote, onJumpHighlight, quoteAction, notify, ask, marked, filter, annotations, context }: QuestionsProps) {
   const grouped = ask !== undefined;
   const [qs, setQs] = useState<Question[] | null>(null);
   const [open, setOpen] = useState<string | null>(null);
@@ -566,6 +568,7 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
       ...(done ? [] : [{ id: "answer", label: "Answer…", run: () => setOpen(q.id) }]),
       ...(match?.quote ? [{ id: "jump", label: "Jump to the passage", run: () => onJumpQuote({ quote: match.quote!, start: match.start }) }] : []),
       ...(q.here === "from" ? [{ id: "asked", label: "Show where it was asked", run: () => onJumpHighlight(q.id) }] : []),
+      ...(q.item === item && quoteAction ? quoteAction(q.id) : []),
       ...(match && !done ? [{ id: "dismiss", label: "Not answered here", run: () => void dismiss(q) }] : []),
       { id: "status", label: done ? "Reopen" : "Mark answered", run: () => void setStatus(q, done ? "open" : "done") },
       askFirst({ id: "delete", label: "Delete question", danger: true, divider: true, run: () => void remove(q) }, "Delete this question"),
