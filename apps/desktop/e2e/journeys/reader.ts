@@ -979,9 +979,7 @@ journey("reader toolbar: Collected goes back to a chip per type when a type goes
     await page.locator(".list .row .title").filter({ hasText: title }).first().click();
     await until("four types don't fit: one chip", one);
     await page.getByRole("tab", { name: "Collected" }).click();
-    const toggle = page.locator(".cp-head.apply .cp-toggle");
-    if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();
-    await page.locator(".cp-head.apply ~ .cp-line").filter({ hasText: "Quiz yourself before rereading" }).first().click({ button: "right" });
+    await page.locator(".cp-line:has(.cp-symbol.apply)").filter({ hasText: "Quiz yourself before rereading" }).first().click({ button: "right" });
     await page.getByRole("menuitem", { name: "Type" }).hover();
     await page.getByRole("menuitemcheckbox", { name: "Highlight" }).dispatchEvent("click");
     await until("three types fit again: a chip per type", async () => !(await one()) && (await page.locator(".reader-tools .collected-chip.keep").count()) === 1);

@@ -1,5 +1,6 @@
 import { Plus, X } from "./icons";
-import { useCallback, useEffect, useRef, useState, type Dispatch, type KeyboardEvent as ReactKeyboardEvent, type SetStateAction } from "react";
+import { PixelQuestion } from "./PixelIcon";
+import { useCallback, useEffect, useRef, useState, type Dispatch, type ReactNode, type KeyboardEvent as ReactKeyboardEvent, type SetStateAction } from "react";
 import { Grow } from "./Grow";
 import { askFirst, MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { Hint } from "./Hint";
@@ -381,7 +382,7 @@ export function AskQuestion({ skills, item, onDone, notify }: { skills: string[]
   const giveBack = () => void (giving.current = true);
   useEffect(() => {
     const f = field.current;
-    const panel = f?.closest<HTMLElement>(".collected") ?? f?.closest<HTMLElement>(".skill-page") ?? f?.closest<HTMLElement>("section");
+    const panel = f?.closest<HTMLElement>(".collected, .cp") ?? f?.closest<HTMLElement>(".skill-page") ?? f?.closest<HTMLElement>("section");
     return () => {
       if (!giving.current) return;
       const plus = panel?.querySelector<HTMLElement>("button[aria-label='Ask a question'], button[aria-label='Add a question']");
@@ -454,10 +455,9 @@ export function AskQuestion({ skills, item, onDone, notify }: { skills: string[]
 /** Open questions shown per group before "Show all". */
 const CAP = 6;
 
-/** The reader's Questions tab (D75): the open questions of this source's skills, the ones it may
- *  answer first. Click one (or ↑ ↓ ↵) to write toward its answer; a selection made before Q comes in
- *  as the quote. */
-export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote, onJumpHighlight, notify, ask, marked, filter, annotations }: {
+export type QuestionsProps = {
+  /** Mac Collected places this source's questions beside its other marks. */
+  context?: { show: boolean; empty: boolean; rows: (rows: Map<string, ReactNode>) => ReactNode };
   item: string;
   /** The source's skills: their names head the list, and a question typed here is filed under them. */
   skills: { id: string; name: string }[];
@@ -465,6 +465,8 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
   onClearQuote: () => void;
   onJumpQuote: (m: { quote: string; start?: number }) => void;
   onJumpHighlight: (id: string) => void;
+  /** A question on a passage has the same quote command as its highlight. */
+  quoteAction?: (id: string) => MenuAction[];
   notify: Notify;
   /** Inside the Collected tab's Questions group, whose header holds the + and the arrows: bumped to ask one. */
   ask?: number;
@@ -474,7 +476,10 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
   annotations?: Annotation[];
   /** Collected's filter (D219): only the questions whose words (or his answer's) match. */
   filter?: string;
-}) {
+};
+
+/** Questions for this source (D75), including matches and their own answer boxes. */
+export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote, onJumpHighlight, quoteAction, notify, ask, marked, filter, annotations, context }: QuestionsProps) {
   const grouped = ask !== undefined;
   const [qs, setQs] = useState<Question[] | null>(null);
   const [open, setOpen] = useState<string | null>(null);
@@ -536,7 +541,8 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
   // In Collected only those asked in this source (D219): the skill's others are on its page, and here, under
   // "Key points" and "Highlights" from this source, they read as this source's.
   const rest = listed.filter((q) => q.here !== "match" && (!grouped || q.here === "from"));
-  const shown = all || find ? rest : rest.slice(0, CAP);
+  const shown = context || all || find ? rest : rest.slice(0, CAP);
+  const show = !context || context.show;
   const order = [...here, ...shown];
 
   // ↑ ↓ move between questions, as in any list here; Enter or a click opens one.
@@ -555,11 +561,14 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
   const row = (q: Question) => {
     const match = q.matches.find((m) => m.item === item);
     const done = q.status === "done";
-    // One line, as Collected's other rows (D134): what it can do is in the ⋯ and right-click menus (links under it on the phone); delete last.
+    const title = questionText(q);
+    const passage = context && (match?.quote || (q.here === "from" && !q.typed && q.exact));
+    const excerpt = passage && passageText(passage);
     const actions: MenuAction[] = [
       ...(done ? [] : [{ id: "answer", label: "Answer…", run: () => setOpen(q.id) }]),
       ...(match?.quote ? [{ id: "jump", label: "Jump to the passage", run: () => onJumpQuote({ quote: match.quote!, start: match.start }) }] : []),
       ...(q.here === "from" ? [{ id: "asked", label: "Show where it was asked", run: () => onJumpHighlight(q.id) }] : []),
+      ...(q.item === item && quoteAction ? quoteAction(q.id) : []),
       ...(match && !done ? [{ id: "dismiss", label: "Not answered here", run: () => void dismiss(q) }] : []),
       { id: "status", label: done ? "Reopen" : "Mark answered", run: () => void setStatus(q, done ? "open" : "done") },
       askFirst({ id: "delete", label: "Delete question", danger: true, divider: true, run: () => void remove(q) }, "Delete this question"),
@@ -569,8 +578,8 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
       <div className={`qp-q${open === q.id ? " open" : ""}${done ? " done" : ""}`}>
         <div className="qp-line">
           <button className="qp-row" data-q={q.id} aria-expanded={open === q.id} onClick={() => setOpen(open === q.id ? null : q.id)} disabled={done}>
-            <span className="qp-icon" aria-hidden="true">?</span>
-            <span className="qp-text">{questionText(q)}</span>
+            {context ? <PixelQuestion className="cp-symbol question" size={20} aria-label="Question" /> : <span className="qp-icon" aria-hidden="true">?</span>}
+            <span className="qp-text"><span>{title}</span>{excerpt && excerpt !== title && <span className="cp-quote">“{excerpt}”</span>}</span>
           </button>
           {!PHONE && <MoreButton label="Question actions" actions={actions} />}
         </div>
@@ -632,7 +641,7 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
           </Hint>
         </div>
       )}
-      {here.length > 0 && (
+      {show && here.length > 0 && (
         <section>
           <h3 className="qp-group">May be answered here</h3>
           {here.map(row)}
@@ -649,7 +658,7 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
             </Hint>
           </h3>
         )}
-        {asking && (
+        {show && asking && (
           <AskQuestion
             skills={skills.map((s) => s.id)}
             item={item}
@@ -660,7 +669,7 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
             }}
           />
         )}
-        {failed && (
+        {show && failed && (
           <div className="empty-state err" role="alert">
             <p>{failed}</p>
             <button className="pill-btn" onClick={reload}>
@@ -668,7 +677,7 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
             </button>
           </div>
         )}
-        {qs && !order.length && !asking && !find && (
+        {show && (!context || context.empty) && qs && !order.length && !asking && !find && (
           <p className="quiet qp-empty">
             {grouped ? "No open questions from this source." : `No open questions${skills.length ? ` for ${skills.map((s) => s.name).join(" or ")}` : ""}.`}{" "}
             <button className="qp-link" onClick={() => setAsking(true)}>
@@ -676,8 +685,8 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
             </button>
           </p>
         )}
-        {shown.map(row)}
-        {rest.length > CAP && !find && (
+        {context ? context.rows(new Map(show ? shown.map((q) => [q.id, row(q)]) : [])) : shown.map(row)}
+        {!context && rest.length > CAP && !find && (
           <button className="answered-toggle" aria-expanded={all} onClick={() => setAll(!all)}>
             {all ? "Show fewer" : `Show all ${rest.length}`}
           </button>

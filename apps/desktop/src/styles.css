@@ -796,14 +796,23 @@ img.doc-thumb { cursor: zoom-in; }
 @keyframes preq-check { from { transform: scale(0.6); opacity: 0; } }
 @keyframes preq-said { from { transform: translateY(-3px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .preq-row.just .preq-icon, .preq-row.just .preq-said { animation: none; } }
-/* The answer line is a line, not a box (Matter, iA Writer): the row's rule below it is its edge. */
 .preq .preq-input { display: block; min-height: 30px; max-height: 240px; margin: 0 0 8px 28px; font-size: 15px; line-height: 1.45; background: none; border-radius: 0; }
 /* The question marks hang in the margin, in the column the highlight marks use, so the questions' text lines up
-   with the article's (Matter's hanging marks); the answer field is a hairline frame on the same edge. */
+   with the article's (Matter's hanging marks). */
 .preq-head, .front-head { margin-left: -22px; }
 .preq-q { margin-left: -34px; width: calc(100% + 40px); }
 .preq .preq-input { width: 100%; margin-left: 0; padding: 4px 8px; border: 1px solid transparent; }
 .preq .preq-input:focus-visible { border-color: var(--focus); box-shadow: none; }
+.preq-steps .preq-row:not(.open) .preq-q { color: var(--muted); }
+.preq-steps .open .preq-q { color: var(--text); font-weight: 500; }
+.preq-answer { margin: 0 0 8px; border-radius: 10px; background: var(--bg-raised); }
+.preq-answer:focus-within { box-shadow: 0 0 0 2px var(--focus); }
+.preq-answer .field.preq-input { min-height: 48px; margin: 0; padding: 10px 12px 6px; border: 0; border-radius: inherit; box-shadow: none; font-size: 14px; }
+.preq-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; padding: 0 6px 6px; }
+.preq-actions button { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 6px; border-radius: 6px; font-size: 12px; color: var(--muted); }
+.preq-actions button:disabled { color: var(--faint); }
+.preq-actions button:enabled:hover, .preq-actions button:focus-visible { background: var(--bg-hover); color: var(--text); }
+.preq-actions kbd { display: grid; place-items: center; width: 20px; height: 20px; padding: 0; font: 12px var(--mono); color: inherit; background: var(--key); }
 .phone .preq-head, .phone .front-head { margin-left: -4px; }
 .phone .preq-q { margin-left: -6px; width: calc(100% + 12px); }
 .phone .preq .preq-input { width: calc(100% - 28px); margin-left: 28px; }
@@ -989,7 +998,7 @@ img.doc-thumb { cursor: zoom-in; }
 /* The window's title bar strip over the page turns light with it, as Books' toolbar does. */
 :root[data-page="light"] .reader-pane::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: var(--titlebar); background: var(--bg); pointer-events: none; }
 :root[data-page="light"] .reader-pane .doc a { border-bottom-color: rgba(59, 85, 212, 0.35); /* edge: link */ }
-:root[data-page="light"] .reader-pane .field { background: #f4f4f2; border-color: transparent; }
+:root[data-page="light"] .reader-pane :is(.field, .preq-answer) { background: #f4f4f2; border-color: transparent; }
 :root[data-page="light"] .reader-pane .field:focus { border-color: var(--focus); }
 :root[data-page="light"] .reader-pane ::highlight(hl-keep) { background-color: rgba(250, 204, 21, 0.4); color: #17181b; }
 :root[data-page="light"] .reader-pane ::highlight(hl-card) { background-color: rgba(96, 165, 250, 0.3); color: #17181b; }
@@ -1010,6 +1019,8 @@ img.doc-thumb { cursor: zoom-in; }
   user-select: none; -webkit-user-select: none; cursor: default;
 }
 .popup.wide { width: 440px; }
+.popup.in-margin { position: fixed; }
+.popup.in-margin::before { content: ""; position: absolute; left: -8px; top: var(--pointer); transform: translateY(-50%); width: 9px; height: 16px; background: inherit; clip-path: polygon(0 50%, 100% 0, 100% 100%); pointer-events: none; }
 .intents { grid-column: 1; margin: 0 0 8px; }
 .intent { flex: 1; height: 26px; border-radius: 6px; color: var(--muted); font-size: 12px; white-space: nowrap; display: flex; align-items: center; justify-content: center; gap: 5px; }
 @media (hover: hover) { .intent:hover { background: var(--bg-hover); } }
@@ -1112,6 +1123,11 @@ body.resizing iframe { pointer-events: none; }
 .scrub-tip { position: absolute; bottom: calc(100% + 6px); transform: translateX(-50%); display: flex; gap: 8px; align-items: baseline; max-width: min(320px, 100%); padding: 4px 8px; border-radius: 4px; background: var(--bg-raised); box-shadow: var(--float); font-size: 12px; white-space: nowrap; pointer-events: none; z-index: 2; }
 .scrub-tip b { font-weight: 500; font-variant-numeric: tabular-nums; color: var(--text); }
 .scrub-tip span { overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
+.scrub-tick.marked { width: 5px; height: 10px; margin-left: -2.5px; border-radius: 4px; }
+.scrub-tip.marked { align-items: center; gap: 10px; padding: 8px 12px; border-radius: 8px; background: var(--bg-float); }
+.scrub-tip.below { top: calc(100% + 6px); bottom: auto; }
+.scrub-tip.marked b { font-family: var(--mono); }
+.scrub-tip.marked span { color: var(--text); font-size: 13px; }
 .popover.speed { width: 330px; padding: 14px 14px 12px; }
 .speed-head { font-weight: 600; color: var(--muted); margin-bottom: 12px; }
 .speed-head b { color: var(--text); font-variant-numeric: tabular-nums; }
@@ -1421,6 +1437,29 @@ body.resizing iframe { pointer-events: none; }
 .cp .qp-icon { display: none; }
 .cp .qp-empty { margin: 0; padding: 6px 8px; }
 
+
+/* Mac Collected follows the source, with the toolbar's type filter over the same list. */
+.cp.in-context { gap: 12px; padding-top: 8px; }
+.cp-tools, .cp-kind, .cp-tools button { display: flex; align-items: center; gap: 7px; }
+.cp-tools { font-size: 13px; }
+.cp-kind { margin-right: auto; padding-left: 8px; font-weight: 520; }
+.cp-tools button { height: 26px; padding: 0 8px; border-radius: 6px; color: var(--muted); }
+.cp-tools button:hover { color: var(--text); background: var(--bg-hover); }
+.cp-tools button:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus); }
+.in-context .qp > section:empty { display: none; }
+.cp-section + .cp-section { margin-top: 22px; }
+.cp-section h3, .in-context .qp-group { margin: 0 8px 4px; font-size: 13px; line-height: 1.45; font-weight: 520; color: var(--muted); letter-spacing: normal; overflow-wrap: anywhere; }
+.in-context :is(.cp-row:not(.cp-add), .qp-row) { padding: 8px 28px 8px 8px; gap: 9px; align-items: flex-start; font-size: 14px; line-height: 1.5; }
+.in-context :is(.cp-text, .qp-text), .in-context .cp-row:not(.point) .cp-text { white-space: normal; overflow-wrap: anywhere; color: var(--text); }
+.in-context .qp-text { font-weight: 510; }
+.cp-quote { display: block; margin-top: 4px; font-size: 13px; font-weight: 400; color: var(--muted); }
+.cp-symbol { flex: none; width: 20px; height: 20px; }
+.cp-symbol.keep { color: var(--keep-solid); }
+.cp-symbol.card { color: var(--card-solid); }
+.cp-symbol.question { color: var(--question-solid); padding: 0; }
+.cp-symbol.apply { color: var(--apply-solid); }
+.cp.in-context :is(.cp-input, .q-ask .field) { padding-left: 37px; }
+
 /* The answer box (D75), in the reader's Questions tab and on the skill page. */
 .qa-box { display: flex; flex-direction: column; gap: 8px; margin: 6px 8px 0 36px; }
 .qa-quote { margin: 0; font-size: 13px; line-height: 1.45; display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }
@@ -1525,6 +1564,8 @@ body.resizing iframe { pointer-events: none; }
 .note-editor li[data-checked="true"] > p { color: var(--faint); text-decoration: line-through; }
 .note-editor a { color: var(--accent); text-decoration: none; border-bottom: 1px solid rgba(142, 166, 255, 0.35); /* edge: link */ cursor: pointer; }
 .note-editor a.ore-link { border-bottom-style: dashed; }
+.app:not(.phone) .note-editor a[data-ore-href*="#highlight-"] { font-size: 13px; color: var(--muted); border-bottom: 0; }
+.app:not(.phone) .note-editor a[data-ore-href*="#highlight-"]:hover { color: var(--text); text-decoration: underline; }
 .note-editor blockquote { border-left: 2px solid var(--border); padding-left: 12px; margin-left: 0; color: var(--muted); }
 .note-editor code { font-family: var(--mono); font-size: 0.86em; background: var(--bg-raised); border-radius: 4px; padding: 1px 4px; }
 /* Tables (GFM): a grid in the note's text; wider than the note, it scrolls in place, faded at the edge
@@ -3012,7 +3053,7 @@ body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
   position: relative; display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border-radius: 999px;
   color: var(--text-read); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums;
 }
-.collected-chip:hover, .collected-chip[data-state="delayed-open"], .collected-chip.reading-for[data-state="open"] { background: var(--bg-hover); color: var(--text); }
+.collected-chip:hover, .collected-chip[aria-pressed="true"], .collected-chip[data-state="delayed-open"], .collected-chip.reading-for[data-state="open"] { background: var(--bg-hover); color: var(--text); }
 .collected-chip:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 /* D179: the prequestions, in reach from anywhere in the source. One raised card, as the skill fan. */
 .collected-chip.reading-for { white-space: nowrap; }
@@ -4275,7 +4316,15 @@ body:has(.kb-bar) .phone-reader { padding-bottom: var(--kb-bar-inset); }
 .ask-input .tutor-chip { min-width: 0; height: 24px; padding: 0 3px 0 6px; gap: 3px; color: var(--text); font-size: 13px; }
 .ask-input .tutor-chip svg { margin-right: 1px; }
 .ask-input .tutor-chip button { width: 0; overflow: hidden; opacity: 0; }
-.ask-input .tutor-chip:hover button, .ask-input .tutor-chip:focus-within button { width: 18px; opacity: 1; }
+/* The source and its selected passage can be left out separately, even before a hover. */
+.ask-input .tutor-chip:is(:hover, :focus-within, .tutor-source, .tutor-quote) button { width: 18px; opacity: 1; }
+.ask-input > .tutor-chips:has(.tutor-source) { gap: 8px 4px; padding: 10px 12px 4px; }
+.ask-input .tutor-source, .ask-input .tutor-quote { width: 100%; height: auto; gap: 8px; padding: 0; background: none; line-height: 1.5; }
+.ask-input :is(.tutor-source, .tutor-quote) button { margin-left: auto; }
+.ask-input .tutor-source { color: var(--muted); font-size: 12px; font-weight: 500; }
+.ask-input .tutor-quote { align-items: flex-start; font-size: 14px; }
+.ask-input .tutor-quote > svg { margin: 2px 0 0; color: var(--card-solid); }
+.ask-input .tutor-quote .tutor-chip-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
 .tutor-perch { display: flex; align-items: flex-end; gap: 8px; margin-bottom: -6px; padding-left: 12px; }
 .tutor-mole { flex: none; }
 .tutor-mole .mole { display: block; }

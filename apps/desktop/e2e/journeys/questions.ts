@@ -181,8 +181,6 @@ journey("question panel: ⌘Z while Not answered here is being written puts the 
   try {
     await openSource(page, TESTING);
     await page.getByRole("tab", { name: "Collected" }).click();
-    const toggle = page.locator(".cp-head.question .cp-toggle");
-    if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();
     const row = page.locator(".qp-q").filter({ hasText: "Does this hold for kids?" }).first();
     await row.getByRole("button", { name: "Question actions" }).click();
     await page.evaluate(() => ((window as unknown as { __ORE_SLOW?: object }).__ORE_SLOW = { match: 1500 }));
@@ -209,8 +207,6 @@ journey("question panel: ⌘Z after Not answered here on its last question puts 
   try {
     await openSource(page, title);
     await page.getByRole("tab", { name: "Collected" }).click();
-    const toggle = page.locator(".cp-head.question .cp-toggle");
-    if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();
     const row = page.locator(".qp-q").filter({ hasText: "Does this hold for kids?" }).first();
     await row.getByRole("button", { name: "Question actions" }).click();
     await page.getByRole("menuitem", { name: "Not answered here" }).click();
@@ -267,9 +263,7 @@ journey("answer pieces: a correction he is writing stays through a blur and a fa
 journey("reader questions: ask one, ⌘Z takes it back; its ⋯ menu marks it answered and deletes it, ⌘Z each", async (page) => {
   await openSource(page, TESTING);
   await page.getByRole("tab", { name: "Collected" }).click();
-  const head = page.locator(".cp-head", { hasText: "Questions" });
-  const toggle = head.locator(".cp-toggle");
-  if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();
+  const head = page.locator(".cp-tools");
   const ask = "Does spacing help with motor skills too?";
   const rows = () => page.locator(".qp-line", { hasText: ask }).count();
   await head.getByRole("button", { name: "Ask a question" }).click();
@@ -312,8 +306,6 @@ journey("reader questions: ask one, ⌘Z takes it back; its ⋯ menu marks it an
 journey("reader questions: a piece of the answer, ⌘Z takes it out and ⇧⌘Z puts it back", async (page) => {
   await openSource(page, TESTING);
   await page.getByRole("tab", { name: "Collected" }).click();
-  const toggle = page.locator(".cp-head", { hasText: "Questions" }).locator(".cp-toggle");
-  if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();
   const q = page.locator(".qp-q", { hasText: "Does this hold for kids?" });
   // The row is one line (D134): the pieces show in its answer box, so each look opens it and closes it again.
   const pieces = async () => {
@@ -344,8 +336,7 @@ journey("questions: one asked on a source in no skill is listed there; a highlig
   await page.keyboard.press("Enter");
   await page.locator(".doc").getByText("One passage about useful").waitFor();
   await page.getByRole("tab", { name: "Collected" }).click();
-  const head = page.locator(".cp-head", { hasText: "Questions" });
-  if ((await head.locator(".cp-toggle").getAttribute("aria-expanded")) === "false") await head.locator(".cp-toggle").click();
+  const head = page.locator(".cp-tools");
   await head.getByRole("button", { name: "Ask a question" }).click();
   await page.getByLabel("New question").fill("Does this hold without a coach?");
   await page.keyboard.press("Enter");
@@ -365,8 +356,6 @@ journey("questions: a highlight marked as a question joins the list even when it
   await page.keyboard.press("Enter");
   await page.locator(".doc").getByText("Spacing reviews apart").waitFor();
   await page.getByRole("tab", { name: "Collected" }).click();
-  const head = page.locator(".cp-head", { hasText: "Questions" });
-  if ((await head.locator(".cp-toggle").getAttribute("aria-expanded")) === "false") await head.locator(".cp-toggle").click();
   // The mark's write reaches the library late: the list, read the moment the highlight shows as a question, comes back without it.
   await page.route(/\/ore$/, async (route) => {
     if ((route.request().postData() ?? "").includes('"args":["annotate",')) await new Promise((r) => setTimeout(r, 700));
@@ -379,6 +368,16 @@ journey("questions: a highlight marked as a question joins the list even when it
     throw new Error("a passage marked as a question never joins Questions when its save lands after the list was read");
   });
   await page.unroute(/\/ore$/);
+  // This is the only mark on the page. Once answered it stays struck through until
+  // the next visit, when the panel should say what happened, not open blank.
+  const line = page.locator(".qp-line", { hasText: "strengthens memory more than cramming" });
+  await line.getByRole("button", { name: "Question actions" }).click();
+  await page.getByRole("menuitem", { name: "Mark answered" }).click();
+  await page.locator(".qp-q.done").waitFor();
+  await settled(page);
+  await page.getByRole("tab", { name: "Source note" }).click();
+  await page.getByRole("tab", { name: "Collected" }).click();
+  await page.getByText("No open questions from this source.").waitFor();
 });
 
 journey("questions on a source: Collected lists only this source's questions, not its skill's others (D219); one whose link to the source fails to save is taken back", async (page) => {
@@ -389,8 +388,7 @@ journey("questions on a source: Collected lists only this source's questions, no
     await page.reload();
     await openSource(page, "A page in no skill");
     await page.getByRole("tab", { name: "Collected" }).click();
-    const head = page.locator(".cp-head", { hasText: "Questions" });
-    if ((await head.locator(".cp-toggle").getAttribute("aria-expanded")) === "false") await head.locator(".cp-toggle").click();
+    const head = page.locator(".cp-tools");
     // A question whose link to this source fails to save leaves nothing behind.
     const count = async () => ((await ore("questions")) as unknown[]).length;
     const before = await count();

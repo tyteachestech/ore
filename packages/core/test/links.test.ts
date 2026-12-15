@@ -4,7 +4,7 @@ import { dirname, join } from "node:path";
 import { openIndex } from "../src/db.ts";
 import { doctor } from "../src/doctor.ts";
 import { addSnippet } from "../src/ingest/index.ts";
-import { backlinks, brokenLinks, linkUrl, parseLinks } from "../src/links.ts";
+import { backlinks, brokenLinks, linkUrl, parseLinks, renderedLinks } from "../src/links.ts";
 import { removeSkill, restoreSkill } from "../src/skills.ts";
 import { findItem } from "../src/items.ts";
 import { appendNote, attachToNote, getNotes, setNotes, skillNotesPath } from "../src/notes.ts";
@@ -18,6 +18,20 @@ async function setup() {
 }
 
 describe("parseLinks (D39)", () => {
+  test("a quoted highlight keeps its own passage and still links to the source", async () => {
+    const { lib, a, b } = await setup();
+    const target = { kind: "item", id: a.id, highlight: "01JCCFXXN9XH2XNZ7A5FTGTZCZ" } as const;
+    const line = `[Delayed recall](${linkUrl(target)})`;
+    expect(parseLinks(line)[0]?.target).toEqual(target);
+    expect(renderedLinks(line)[0]?.target).toEqual(target);
+    await setNotes(lib, a.id, line);
+    await setNotes(lib, b.id, line);
+    expect(backlinks(lib, { kind: "item", id: a.id }).map((v) => v.from.id)).toEqual([b.id]);
+    expect(brokenLinks(lib)).toEqual([]);
+    const skill = { kind: "skill", id: "practice#highlight-" + target.highlight } as const;
+    expect(renderedLinks(`[Practice](${linkUrl(skill)})`)[0]?.target).toEqual(skill);
+  });
+
   test("finds item and skill links with their text; ignores other links", () => {
     const t = "See [Make It Stick](ore:item/01ABC) and [Learning](ore:skill/learning), not [web](https://x.y) or [[raw]].";
     expect(parseLinks(t).map((l) => [l.text, l.target.kind, l.target.id])).toEqual([

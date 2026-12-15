@@ -986,7 +986,7 @@ export function App() {
       // A link outlives what it points at (a skill deleted, a source folder removed in Finder).
       const there = t.kind === "skill" ? skills.some((s) => s.id === t.id) : !items || [...items, ...archived].some((i) => i.id === t.id);
       if (!there) return notify(`That ${t.kind === "skill" ? "skill" : "source"} is no longer in your library. Edit the link to point somewhere else, or remove it.`, "error");
-      if (t.kind === "item") openSource(t.id);
+      if (t.kind === "item") openSource(t.id, t.highlight && `ann:${t.highlight}`);
       else openSkill(t.id);
     },
     [openSource, openSkill, skills, items, archived, notify],
@@ -2452,6 +2452,7 @@ export function App() {
             sideTab={sideTab}
             onShowSide={showSide}
             onPicked={choose}
+            floatingTutor={tutorOpen && !tutorDocked}
             onCloseSide={() => setSideOpen(false)}
             onToggleSide={toggleSide}
             jumpTo={jumpTo}

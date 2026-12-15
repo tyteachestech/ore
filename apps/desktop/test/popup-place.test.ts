@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { popupPlace } from "../src/popup-place";
+import { marginPlace, popupPlace } from "../src/popup-place";
 
 const line = (top: number, left = 100, width = 500) => ({ top, bottom: top + 24, left, width });
 const view = { top: 0, bottom: 800 };
@@ -25,4 +25,20 @@ describe("highlight popup place (D112)", () => {
   test("no pointer (keyboard, margin mark): centred under the last line", () => {
     expect(popupPlace(line(300), line(356, 100, 200), view, 80)).toEqual({ y: 394, x: 200, below: true });
   });
+});
+
+
+test("a highlight editor uses a clear margin beside the selected line, never an occupied one", () => {
+  const gap = { top: 284, bottom: 716, left: 910, right: 1270 };
+  const popup = { width: 360, height: 80 };
+  const at = marginPlace(line(500), gap, popup)!;
+  expect(at.left - popup.width / 2).toBeGreaterThanOrEqual(gap.left);
+  expect(at.left + popup.width / 2).toBeLessThanOrEqual(gap.right);
+  expect(at.top + at.pointer).toBe(512);
+  const edge = marginPlace(line(680), gap, popup)!;
+  expect(edge.top + popup.height).toBeLessThanOrEqual(gap.bottom);
+  expect(edge.top + edge.pointer).toBe(692);
+  expect(marginPlace(line(500), gap, { width: 440, height: 140 })).toBeNull();
+  expect(marginPlace(line(200), gap, popup)).toBeNull();
+  expect(marginPlace(line(500), { ...gap, top: 492, bottom: 558 }, popup)).toBeNull();
 });
