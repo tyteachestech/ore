@@ -77,33 +77,75 @@ const sourceLabel = (i: Source, query = "") => (
   </>
 );
 
-const skillNames = (item: Item, skills: Skill[]) => item.skills.map((id) => skills.find((s) => s.id === id)?.name).filter(Boolean);
+type SkillNames = ReadonlyMap<string, string>;
+const skillNames = (item: Item, names: SkillNames) => item.skills.map((id) => names.get(id)).filter(Boolean);
 
 /** A recording's paragraph time belongs beside the skill, as in Review. Never invent one for a cut snippet. */
 function excerptOf(item: Item | undefined, words: string) {
   const recording = item && (kindOf(item) === "audio" || item.type === "youtube" || item.video || item.source_file?.endsWith(".vtt"));
-  const time = recording ? stampBefore(words, 0) : undefined;
-  return { time, text: time ? words.replace(/^\[[\d:.]+\]\s*/, "") : words };
+  if (!recording) return { text: words, time: undefined };
+  // Search wraps a matched word in brackets too. Take the last real cue before it, even when
+  // the snippet starts in the preceding paragraph. A fragment like “…00]” tells us no time.
+  const mark = Math.max(0, words.search(/\[(?![\d:.]+\])/));
+  const time = stampBefore(words, mark);
+  const text = time ? words.slice(Math.max(0, words.lastIndexOf("[", mark - 1))).replace(/^\[[\d:.]+\]\s*/, "")
+    : words.replace(/^…[\d:.]+\]\s*/, "…");
+  return { time, text };
 }
 
-/** Keyed to the selection: a late answer can't paint the next row. Let a pointer sweeping across
- *  the list settle for a frame before asking. The field, arrows and Enter never wait on a preview. */
-function SourcePreview({ item, skills }: { item: Item; skills: Skill[] }) {
-  const [passage, setPassage] = useState<SourceExcerpt | null>();
-  const waiting = useLate(passage === undefined, 400);
+/** The Mac asks for its selected source, the phone for its eight title matches at most. Reuse
+ *  the current rows as he narrows the query. Reading the list again gives new Item objects. */
+function useExcerpts(shown: Item[] | null) {
+  const [read, setRead] = useState(() => new Map<Item, SourceExcerpt | null>());
   useEffect(() => {
+    const missing = shown?.filter((i) => !read.has(i));
+    if (!shown || !missing?.length) return;
     let live = true;
+    const show = (rows: SourceExcerpt[]) => {
+      if (live) setRead(new Map(shown.map((i) => [i, read.get(i) ?? rows?.find((r) => r.id === i.id) ?? null])));
+    };
+    // Skip any rows the pointer passes over within a frame. A missing passage never takes
+    // the title or its action away, and a late answer can't paint the next choice.
     const frame = requestAnimationFrame(() => {
-      ore<SourceExcerpt[]>("excerpt", item.path).then(
-        (rows) => live && setPassage(rows?.find((row) => row.id === item.id) ?? null),
-        () => live && setPassage(null),
-      );
+      ore<SourceExcerpt[]>("excerpt", ...missing.map((i) => i.path)).then(show, () => show([]));
     });
     return () => {
       live = false;
       cancelAnimationFrame(frame);
     };
-  }, [item.id, item.path]);
+  }, [shown, read]);
+  return read;
+}
+
+const sentences = new Intl.Segmenter(undefined, { granularity: "sentence" });
+/** A phone result has room for one sentence. Lead with the match if it is in the opening paragraph. */
+function phoneSourceLabel(item: Item, query: string, skills: SkillNames, passage: SourceExcerpt | null | undefined) {
+  const { text, time } = excerptOf(item, passage?.text ?? "");
+  const at = matchSpans(text, query)[0]?.[0] ?? 0;
+  const sentence = sentences.segment(text).containing(at);
+  let line = sentence?.segment.trim() ?? "";
+  // Roughly three lines at the default size. Keep the match in sight even in a long sentence.
+  const offset = at - (sentence?.index ?? 0);
+  if (offset > 70) line = "…" + line.slice(offset - 54).replace(/^\S{0,32}\s+/, "");
+  if (line.length > 104) line = Array.from(line).slice(0, 104).join("").replace(/\s+\S{0,28}$/, "") + "…";
+  const detail = [...skillNames(item, skills), time].filter(Boolean).join(" · ");
+  return (
+    <>
+      <Thumb item={item} format={kindOf(item)} iconSize={16} />
+      <span className="palette-result">
+        <span className="palette-title" dir="auto"><Marked text={item.title} query={query} /></span>
+        {line && <span className="palette-passage" dir="auto"><Marked text={line} query={query} /></span>}
+        {detail && <span className="palette-detail">{detail}</span>}
+      </span>
+    </>
+  );
+}
+
+/** The field, arrows and Enter never wait on a preview. */
+function SourcePreview({ item, skills }: { item: Item; skills: SkillNames }) {
+  const shown = useMemo(() => [item], [item]);
+  const passage = useExcerpts(shown).get(item);
+  const waiting = useLate(passage === undefined, 400);
   const { text, time } = excerptOf(item, passage?.text ?? "");
   return (
     <aside className="palette-preview" aria-label="Source preview">
@@ -199,6 +241,7 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
   const query = q.trim();
   const link = !page && onLink ? linkOf(q) : null;
   const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
+  const names = useMemo(() => new Map(skills.map((s) => [s.id, s.name])), [skills]);
   const byRecent = useMemo(() => [...items].sort((a, b) => touched(b).localeCompare(touched(a))), [items]);
   const touchedAt = useMemo(() => new Map(items.map((i) => [i.id, touched(i)])), [items]);
   /** What else a source is known by, as in a list's search (`searchFields`): its course, author, site, skills and type. */
@@ -216,6 +259,8 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
     }) : [];
     return rankGroup("Sources", [...rows, ...sources], query, undefined, TITLES);
   }, [items, query, page, byRecent, fieldsOf, link]);
+  const listed = useMemo(() => titles.rows.flatMap((r) => "item" in r ? [r.item] : []), [titles]);
+  const excerpts = useExcerpts(PHONE ? listed : null);
   /** Null until this search answers. Ask your library waits, so Enter never sends words to the tutor
    *  that a passage holds (F1007), or opens a result from the preceding query. */
   const [matches, setMatches] = useState<Hit[] | null>(null);
@@ -224,10 +269,13 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
   const titled = useRef<string[]>([]);
   /** The sources whose other matches in the text he unfolded (phone). */
   const [unfolded, setUnfolded] = useState<Set<string>>(new Set());
+  // A phone tap opens a result directly. Only draw the keyboard selection once he uses the arrows.
+  const [arrowing, setArrowing] = useState(false);
   // Each search starts folded: one unfolded for other words is no reason to open it now.
   const [searchedFor, setSearchedFor] = useState(q);
   if (searchedFor !== q) {
     setSearchedFor(q);
+    if (arrowing) setArrowing(false);
     setMatches(null);
     if (unfolded.size) setUnfolded(new Set());
   }
@@ -242,7 +290,6 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
   useSwipeDown(sheet, onClose, PHONE);
 
   useEffect(() => {
-    const query = q.trim();
     if (page || query.length < 2) return;
     let live = true;
     const t = setTimeout(() => {
@@ -256,7 +303,7 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
           const out: Hit[] = [];
           for (const r of rows) {
             if (r.kind === "skill-notes") {
-              out.push({ key: `skill notes ${r.ref}`, skill: r.ref, title: skills.find((s) => s.id === r.ref)?.name ?? r.title, what: "Skill note", snippet: r.snippet });
+              out.push({ key: `skill notes ${r.ref}`, skill: r.ref, title: names.get(r.ref) ?? r.title, what: "Skill note", snippet: r.snippet });
               continue;
             }
             const item = r.item ?? (r.kind === "item" ? r.ref : undefined);
@@ -331,21 +378,26 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
   // sort (which reorders DOM nodes on each keystroke) misses groups that mount later.
   const group = (heading: string, rows: Row[], fixed?: number, max = Infinity) => rankGroup(heading, rows, query, fixed, max);
   /** A match in the text as a row; `under` is one folded under its source's row: no picture or title again. */
-  const hitRow = (h: Hit, under = false): Row => ({
-    value: h.key,
-    label: (
-      <>
-        {h.item && !under && <Thumb item={byId.get(h.item) ?? { type: "article", thumbnail: undefined }} />}
-        <span className={`palette-hit${under ? " under" : ""}`}>
-          {PHONE && h.what && <small className="palette-kind">{h.what}</small>}
-          {!under && <span className="title"><Marked text={h.title} query={query} />{!PHONE && h.what && ` · ${h.what.toLowerCase()}`}</span>}
-          {h.snippet && <span className="sub">{snippet(h.snippet, query)}</span>}
-        </span>
-      </>
-    ),
-    run: h.skill ? () => onSkillNote(h.skill!, query) : () => onOpen(h.item!, h.at),
-  });
-
+  const hitRow = (h: Hit, under = false): Row => {
+    const item = h.item ? byId.get(h.item) : undefined;
+    const { text, time } = excerptOf(PHONE && !h.what ? item : undefined, h.snippet ?? "");
+    const detail = PHONE && item && [...(under ? [] : skillNames(item, names)), time].filter(Boolean).join(" · ");
+    return {
+      value: h.key,
+      label: (
+        <>
+          {h.item && !under && <Thumb item={item ?? { type: "article", thumbnail: undefined }} format={PHONE && item ? kindOf(item) : undefined} />}
+          <span className={`palette-hit${under ? " under" : ""}`}>
+            {PHONE && h.what && <small className="palette-kind">{h.what}</small>}
+            {!under && <span className="title"><Marked text={h.title} query={query} />{!PHONE && h.what && ` · ${h.what.toLowerCase()}`}</span>}
+            {text && <span className="sub" dir="auto">{snippet(text, query)}</span>}
+            {detail && <span className="palette-detail">{detail}</span>}
+          </span>
+        </>
+      ),
+      run: h.skill ? () => onSkillNote(h.skill!, query) : () => onOpen(h.item!, h.at),
+    };
+  };
 
   const collections = [...new Set(skills.flatMap((s) => (s.collection ? [s.collection] : [])))];
   /** The text search for these words has not answered yet. */
@@ -382,7 +434,12 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
         if ("item" in row) {
           const i = row.item;
           // A lesson names its course: "Skills" alone doesn't say which one it is from.
-          return { value: row.value, label: sourceLabel(i, query), extra: i.course && <span className="sub course-of">{i.course.title}</span>, run: () => onOpen(i.id) };
+          return {
+            value: row.value,
+            label: PHONE ? phoneSourceLabel(i, query, names, excerpts.get(i)) : sourceLabel(i, query),
+            extra: i.course && <span className="sub course-of">{i.course.title}</span>,
+            run: () => onOpen(i.id),
+          };
         }
         const lessons = lessonsOf(items, row.course.id);
         const thumb = courseThumb(lessons);
@@ -399,7 +456,6 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
         };
       }),
     };
-    const listed = titles.rows.flatMap((r) => "item" in r ? [r.item] : []);
     titled.current = titledIn(listed, query);
     const linked = link ? linkRows(link, foundFeed?.from === link ? foundFeed.feed : undefined, items) : [];
     const commands: Action[] = [
@@ -531,13 +587,14 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
     <div className="overlay" role="dialog" aria-modal="true" aria-label={PHONE ? "Search" : "Command palette"} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <Command
         ref={sheet}
-        className="panel"
+        className={PHONE && !arrowing ? "panel tap-results" : "panel"}
         label={PHONE ? "Search" : "Command palette"}
         shouldFilter={false}
         value={selected}
         onValueChange={setSelected}
         onKeyDown={(e) => {
           if (e.key === "Meta") setNumbers(true);
+          if (PHONE && ["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) setArrowing(true);
           // ⌘1–⌘9 run a row here, before the app's ⌘1/⌘2 (To read, Done) see them.
           const n = e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && /^Digit[1-9]$/.test(e.code) ? quick[Number(e.code.slice(5)) - 1] : undefined;
           if (n) {
@@ -620,7 +677,7 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
             </Command.Group>
           ))}
         </Command.List>
-        {!PHONE && query && stepInto && <SourcePreview key={stepInto.id + stepInto.text_sha256} item={stepInto} skills={skills} />}
+        {!PHONE && query && stepInto && <SourcePreview key={stepInto.id + stepInto.text_sha256} item={stepInto} skills={names} />}
         <div className="panel-foot">
           {error && <span className="err">{error}</span>}
           <span className="right">

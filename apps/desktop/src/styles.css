@@ -3321,16 +3321,27 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 /* A long title wraps, up to three lines, as Obsidian's search shows a whole name: cut to one line, two titles that
    start alike looked the same (Tyler 2026-12-09). The row grows with it, and a snippet under a hit keeps two lines. */
 .phone .overlay .panel [cmdk-item]:has(.palette-title, .palette-hit) { padding-block: 8px; }
+.phone .overlay .panel [cmdk-item]:has(.palette-result, .palette-hit) { align-items: flex-start; padding: 14px 12px; }
+.phone .tap-results [cmdk-item]:has(.palette-result, .palette-hit):not(:active) { background: none; }
+.phone [cmdk-item]:has(.palette-result, .palette-hit) > .thumb { margin-top: 1px; }
+.phone [cmdk-item]:has(.palette-result, .palette-hit) > .thumb.none { width: 22px; height: 22px; color: var(--muted); background: none; outline: none; }
+.phone [cmdk-item]:has(.palette-result, .palette-hit) > .thumb.none svg { width: 22px; height: 22px; }
+.phone .palette-result, .phone .palette-hit { display: flex; flex-direction: column; min-width: 0; gap: 5px; line-height: 1.4; }
+.phone .palette-result .palette-title, .phone .palette-hit .title { font-weight: 600; }
+.phone .palette-passage, .phone .palette-hit > .sub { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; white-space: normal; font-size: 15px; color: var(--text-read); }
+.phone :is(.palette-result, .palette-hit) .palette-detail { font-size: 13px; color: var(--muted); white-space: normal; overflow-wrap: anywhere; }
 .phone :is([cmdk-item] .palette-title, .palette-hit > .title) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; white-space: normal; overflow-wrap: anywhere; }
-.phone .palette-hit > .sub { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; }
+.phone .palette-hit > .sub { -webkit-line-clamp: 2; }
 /* What matched in a name is marked, as in the lists' search (.row .snip mark): he sees why it came up (Obsidian's search). */
 :is(.palette-title, .palette-hit > .title, [cmdk-item]) > mark, .palette-title mark, .phone .palette-hit .sub mark { background: var(--keep); color: inherit; font-weight: inherit; border-radius: 2px; }
+.phone :is(.palette-result, .palette-hit) mark { background: none; color: color-mix(in srgb, var(--keep-solid) 42%, var(--text)); }
+.phone :is(.palette-passage, .palette-hit .sub) mark { background: color-mix(in srgb, var(--keep) 55%, transparent); border-radius: 2px; }
 /* A source's other matches in the text, folded under its row: the count of places and a caret, a 44 pt target. */
-.palette-more { display: flex; align-items: center; justify-content: flex-end; gap: 2px; flex: none; min-width: 44px; height: 44px; margin: -8px -10px -8px auto; padding: 0 10px; background: none; border: 0; color: var(--muted); font: inherit; font-size: calc(13px * var(--type, 1)); font-variant-numeric: tabular-nums; }
+.palette-more { align-self: center; display: flex; align-items: center; justify-content: flex-end; gap: 2px; flex: none; min-width: 44px; height: 44px; margin: -8px -10px -8px auto; padding: 0 10px; background: none; border: 0; color: var(--muted); font: inherit; font-size: calc(13px * var(--type, 1)); font-variant-numeric: tabular-nums; }
 .palette-more svg { transition: transform var(--t-1) var(--ease-out); }
 .palette-more.open svg { transform: rotate(90deg); }
 /* Under its source: in line with the title above, past where the picture sits. */
-.palette-hit.under { padding-left: 42px; }
+.palette-hit.under { padding-left: 32px; }
 .phone .palette-kind { font-size: calc(12px * var(--type, 1)); color: var(--muted); }
 .phone .overlay .panel .panel-foot:not(:has(.err)) { display: none; }
 .phone .overlay .panel .panel-foot .right { display: none; }
