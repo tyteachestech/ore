@@ -9,6 +9,7 @@ journey("phone: every tap on a skill page is at least 44 pt (F89)", async (page)
   await phoneTab(page, "Skills");
   await tap(page, page.locator(".phone-skills button").filter({ hasText: "Learning" }));
   await page.locator(".phone-skill .head-tab-btn").first().waitFor();
+  await slid(page); // Mid-slide WebKit reported a 44 pt button as 43.999992 pt at a fractional x.
   // What a finger hits: the control, grown by an unseen ::before or ::after laid over it (the question circles' way).
   const small = () => page.locator(".phone-skill").evaluate((root) => [...root.querySelectorAll<HTMLElement>("button, [role=button], [role=tab]")].flatMap((e) => {
     const r = e.getBoundingClientRect();

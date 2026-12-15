@@ -20,10 +20,9 @@ for (const file of [false, true]) {
       const entry = file ? queueFile({ root }, input) : queueLink({ root }, "https://example.com/paper");
       unlinkSync(input);
       const source = readFileSync(new URL("../src/phone/PhoneApp.tsx", import.meta.url), "utf8");
-      const start = source.indexOf("  const removeWaiting = (l: Waiting) => {");
-      const end = source.indexOf("\n\n  return (", start);
-      if (start < 0 || end < 0) throw new Error("Waiting callback not found");
-      const js = new Bun.Transpiler({ loader: "tsx" }).transformSync(source.slice(start, end));
+      const callback = source.match(/^  const removeWaiting = \(l: Waiting\) => \{[\s\S]*?^  \};/m)?.[0];
+      if (!callback) throw new Error("Waiting callback not found");
+      const js = new Bun.Transpiler({ loader: "tsx" }).transformSync(callback);
       let undo!: () => unknown;
       let redo!: () => unknown;
       const notify: Notify = (_message, _kind, u, r) => {
