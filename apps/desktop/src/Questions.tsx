@@ -368,7 +368,7 @@ export function useQuestionEdits(setQs: Dispatch<SetStateAction<Question[] | nul
  *  filed under these skills (as Raycast's Capture Question does), Esc or clicking away drops it. */
 /** `item`: the source he is asking from. A question lives under skills (D75), and is marked as one this source
  *  may answer: Collected lists only this source's questions (D219), so it would vanish as he asked it. */
-export function AskQuestion({ skills, item, onDone, notify }: { skills: string[]; item?: string; onDone: (added: boolean) => void; notify: Notify }) {
+export function AskQuestion({ skills, item, onDone, notify, hidden }: { skills: string[]; item?: string; onDone: (added: boolean) => void; notify: Notify; hidden?: boolean }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -385,9 +385,10 @@ export function AskQuestion({ skills, item, onDone, notify }: { skills: string[]
     const panel = f?.closest<HTMLElement>(".collected, .cp") ?? f?.closest<HTMLElement>(".skill-page") ?? f?.closest<HTMLElement>("section");
     return () => {
       if (!giving.current) return;
-      const plus = panel?.querySelector<HTMLElement>("button[aria-label='Ask a question'], button[aria-label='Add a question']");
       setTimeout(() => {
         if (document.activeElement && document.activeElement !== document.body) return;
+        // Ask one disappears while editing. Afterward the filter may leave only Clear.
+        const plus = panel?.querySelector<HTMLElement>("button[aria-label='Ask a question'], button[aria-label='Add a question'], .qp-empty button, .cp-tools button:only-of-type");
         const to = opener && opener !== document.body && usable(opener) ? opener : plus;
         if (usable(to)) focusQuietly(to);
       });
@@ -420,7 +421,7 @@ export function AskQuestion({ skills, item, onDone, notify }: { skills: string[]
     }
   };
   return (
-    <div className="q-ask">
+    <div className="q-ask" hidden={hidden}>
       <input
         ref={field}
         autoFocus
@@ -433,7 +434,7 @@ export function AskQuestion({ skills, item, onDone, notify }: { skills: string[]
           setText(e.target.value);
           setError(null);
         }}
-        onBlur={() => !busy && document.hasFocus() && (text.trim() ? void add() : onDone(false))}
+        onBlur={() => !busy && !error && document.hasFocus() && (text.trim() ? void add() : onDone(false))}
         onKeyDown={(e) => {
           keepKeysIn(e); // ⌘Z still reaches the app history
           if (e.nativeEvent.isComposing || e.keyCode === 229) return;
@@ -665,8 +666,10 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
             </Hint>
           </h3>
         )}
-        {show && asking && (
+        {/* Filtering away from questions must leave the draft and any late refusal intact. */}
+        {asking && (
           <AskQuestion
+            hidden={!show}
             skills={skills.map((s) => s.id)}
             item={item}
             notify={notify}
