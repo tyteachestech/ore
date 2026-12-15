@@ -966,7 +966,7 @@ journey("reader toolbar at a narrow window: it never covers the sidebar toggle o
     });
     if (clash) throw new Error(`at ${width}px: ${clash}`);
   }
-  // F-new-swipe-narrow-note: Collected's search button still leaves one line for both tabs at 280px.
+  // F1550: Collected's search button still leaves one line for both tabs at 280px.
   await page.getByRole("tab", { name: "Collected" }).press("Enter");
   await page.getByRole("button", { name: "Filter collected" }).waitFor();
   const edge = (await page.getByRole("separator", { name: "Resize the side panel" }).boundingBox())!;
@@ -1011,7 +1011,7 @@ journey("reader toolbar: Collected goes back to a chip per type when a type goes
     await page.locator(".list .row .title").filter({ hasText: title }).first().click();
     await until("four types don't fit: one chip", one);
     await page.locator(".reader-tools .collected-chip.all").click();
-    // F-new-swipe-filter-narrow: he can narrow and clear the list here, without resizing or changing a mark.
+    // F1546: he can narrow and clear the list here, without resizing or changing a mark.
     const filter = page.getByRole("button", { name: "Filter by type" });
     await filter.press("Enter");
     const keys = page.getByRole("menuitem", { name: "Key points" });

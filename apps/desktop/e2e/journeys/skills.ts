@@ -475,7 +475,7 @@ journey("skill picker: two skills added in a source, then ⌘Z twice takes both 
   // Chromium on Linux undoes typing on ⌃Z only, so the x is still there: the Mac's ⌘Z runs this (menubar.ts).
   // On a Mac the ⌘Z above already took it back, and another undo would eat the typed skill name.
   if ((await page.locator(".skill-picker .menu-input").inputValue()).endsWith("x")) await page.evaluate(() => document.execCommand("undo"));
-  // F-new-swipe-skill-undo: one WebKit undo also restored the deleted first filter after the second one.
+  // F1484: one WebKit undo also restored the deleted first filter after the second one.
   const filter = await page.locator(".skill-picker .menu-input").inputValue();
   if (filter !== others[1]!.name) throw new Error(`undoing x left ${JSON.stringify(filter)} instead of ${others[1]!.name}`);
   await page.keyboard.press("Meta+z");

@@ -987,7 +987,7 @@ journey("phone: over selected words the format bar's Turn into, link field and c
 }, "phone");
 
 journey("phone: a quote added on Mac opens the exact highlight from its source note", async (page) => {
-  // F-new-swipe-quote-jump. A source can have several marks, and this link points back into the open source.
+  // F1478. A source can have several marks, and this link points back into the open source.
   const { addHighlight, createItem, openLibrary, setNotes } = await import("../../../../packages/core/src/index");
   const title = "Reading the tide tables";
   const exact = "Check the depth at the harbour mouth.";
@@ -1014,7 +1014,7 @@ journey("phone: a quote added on Mac opens the exact highlight from its source n
     // A touch also sends mouseover. On iOS the half-second Mac preview opened over the mark after the jump.
     await Bun.sleep(600);
     if (await page.locator(".peek").isVisible()) throw new Error("the note link's hover preview covered the passage");
-    // F-new-swipe-phone-quote-edge. After the source slides back, both edges must be on screen.
+    // F1553. After the source slides back, both edges must be on screen.
     const { x, width } = (await popup.boundingBox())!;
     const screen = page.viewportSize()!.width;
     if (x < 0 || x + width > screen) throw new Error(`the linked highlight runs from ${x} to ${x + width} on a ${screen} pt screen`);

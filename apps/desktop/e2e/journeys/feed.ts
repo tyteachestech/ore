@@ -571,7 +571,7 @@ journey("Feed: following the first feed by keyboard gives the post list focus (r
     : new Response(`<html><head><title>${title}</title></head><body><article>${"<p>Spacing beats cramming for anything kept past a week.</p>".repeat(8)}</article></body></html>`, { headers: { "content-type": "text/html" } }) });
   const url = `http://localhost:${server.port}/feed.xml`;
   try {
-    // Later stays saved even after its last post and subscription are gone (F-new-swipe-later-first).
+    // Later stays saved even after its last post and subscription are gone (F1500).
     await page.evaluate(() => localStorage.setItem("ore.feed.view", "later"));
     await page.keyboard.press("Meta+3");
     await page.locator(".view-menu h2", { hasText: "Later" }).waitFor();
@@ -672,7 +672,7 @@ journey("Feed: Read later takes a post out of Recent into the Later view, on a p
     await page.locator(".view-menu").click();
     await page.getByRole("menuitemradio", { name, exact: true }).click();
     await until(`the list is ${name}`, async () => (await page.locator(".view-menu h2").innerText()) === name);
-    // F-new-swipe-feed-focus: the menu's delayed focus return stole the very next ↓ from Recent.
+    // F1481: the menu's delayed focus return stole the very next ↓ from Recent.
     await until("changing view gives the keys to the posts", () => page.locator(".feed-list").evaluate((el) => document.activeElement === el));
   };
   const onLater = async () => ((await ore("feed")) as { posts: { url: string; later?: boolean }[] }).posts.filter((p) => p.later).map((p) => links.indexOf(p.url)).sort();

@@ -749,7 +749,7 @@ function FeedViewMenu({ view, show, setView, setShow, onPick, check }: { view: V
         <DropdownMenu.Content className="popover menu-list" align="start" sideOffset={4} collisionPadding={8}
           onCloseAutoFocus={(e) => {
             // A view picks the posts for ↓. Esc still returns to the button. Don't take back
-            // focus if he's already moved it elsewhere before Radix closes (F-new-swipe-feed-focus).
+            // focus if he's already moved it elsewhere before Radix closes (F1481).
             if (!choseView.current) return;
             choseView.current = false;
             e.preventDefault();

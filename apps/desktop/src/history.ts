@@ -37,7 +37,7 @@ function forgetTyping() {
     if (t.tagName === "INPUT" && (t.type === "text" || t.type === "search")) {
       // A value reset alone leaves WebKit's deletion of an earlier filter in the same undo
       // run: undoing "x" after AI → Writing can produce "WritingAI". Recreate the native text
-      // editor in place, keeping its value, focus and original type (F-new-swipe-skill-undo).
+      // editor in place, keeping its value, focus and original type (F1484).
       const type = t.getAttribute("type");
       t.setAttribute("type", t.type === "text" ? "search" : "text");
       if (type === null) t.removeAttribute("type");

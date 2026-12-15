@@ -49,7 +49,7 @@ journey("quote in source note: a pending edit survives the quote, undo and redo,
     if (!(await note.evaluate((el) => el === document.activeElement))) throw new Error("the quote left the cursor outside the note");
     const quoted = await note.innerText();
     if (!quoted.includes(draft) || !quoted.includes(`“${words}”`)) throw new Error(`lost my words or the passage: ${quoted}`);
-    // Milkdown uses the platform modifier, including Ctrl on Linux (F-new-swipe-quote-keys).
+    // Milkdown uses the platform modifier, including Ctrl on Linux (F1489).
     await page.keyboard.press("ControlOrMeta+z");
     await link.waitFor({ state: "hidden" });
     if (!(await note.innerText()).includes(draft) || (await note.innerText()).includes(words)) throw new Error("undo did not take back just the quote");

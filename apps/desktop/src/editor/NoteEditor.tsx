@@ -1229,7 +1229,7 @@ function menuPlugin(live: Live, setMenu: (m: Menu | null) => void, setIndex: (n:
           },
           handleDOMEvents: {
             // An Ore link also opens on a click without a mouseup. Never follow Milkdown's
-            // empty href, which would reload the app (F-new-swipe-note-reload).
+            // empty href, which would reload the app (F1490).
             click: (_view, e) => {
               const href = (e.target as HTMLElement).closest?.("a[data-ore-href]")?.getAttribute("data-ore-href");
               if (!href) return false;
