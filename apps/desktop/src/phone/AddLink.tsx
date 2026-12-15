@@ -7,7 +7,7 @@ import { Working } from "../Working";
 import { invoke, isTauri, Resource } from "@tauri-apps/api/core";
 import { useEffect, useId, useRef, useState } from "react";
 import { Grow } from "../Grow";
-import { CaretRight, FileText, Image, X } from "../icons";
+import { Camera, CaretRight, FileText, Image, X } from "../icons";
 import { Trap } from "../Trap";
 import { ore, oreWith, queuePicked, type Waiting } from "../ore";
 import { addArgs, entries, FILE_TYPES, pastedHtml, withHtml, type Pasted } from "../paste";
@@ -103,10 +103,9 @@ export function AddLink({ skill, follow, start, notify, onClose, onAdded, onFoll
     if (up.current) onClose();
     else report("", "quiet");
   };
-  const failed = async (e: unknown, queued: number, file?: string) => {
+  const failed = async (message: string, queued: number, from: "text" | "files") => {
     // Each accepted link or file is already in the inbox. Import it even if the next one failed.
     const imported = queued && onAdded(undefined, false);
-    const message = file ? `Couldn’t add “${file}”. ${errorText(e)}` : errorText(e);
     if (!up.current) {
       // The files that made it get their own toasts. Put the refusal in front of those,
       // instead of replacing the progress toast behind them.
@@ -116,7 +115,7 @@ export function AddLink({ skill, follow, start, notify, onClose, onAdded, onFoll
     }
     setError(message);
     setBusy(false);
-    if (!file) field.current?.focus();
+    if (from === "text") field.current?.focus();
   };
   // One link: what it will come in as, as the Mac's Add box says it; a page the phone can't read says why, and that the Mac tries it.
   const only = !follow && !busy ? phoneEntries(url, pasted) : [];
@@ -161,7 +160,7 @@ export function AddLink({ skill, follow, start, notify, onClose, onAdded, onFoll
         if (leftLinks.get(place)?.text === sent) remember(rest, null);
         if (up.current) { setUrl(rest); setPasted(null); }
       }
-      await failed(e, queued);
+      await failed(errorText(e), queued, "text");
     }
   };
   const began = useRef(false);
@@ -173,6 +172,7 @@ export function AddLink({ skill, follow, start, notify, onClose, onAdded, onFoll
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const files = useRef<HTMLInputElement>(null);
   const photos = useRef<HTMLInputElement>(null);
+  const camera = useRef<HTMLInputElement>(null);
   const pick = async (list: Picked[]) => {
     if (busy) return;
     if (!list.length) {
@@ -180,22 +180,26 @@ export function AddLink({ skill, follow, start, notify, onClose, onAdded, onFoll
       else report("", "quiet");
       return;
     }
-    // Nothing in it to read: said here, at once, not after it has sat under Coming in for an import to refuse.
-    const empty = list.find((f) => !f.size);
-    if (empty) return failed(new Error(`“${empty.name}” is empty, so there is nothing to add.`), 0);
     setError(null);
     setBusy(true);
     let queued = 0;
-    try {
-      for (const f of list) {
+    const errors: string[] = [];
+    for (const f of list) {
+      // A refusal belongs to that one file. Still try every later selection.
+      if (!f.size) {
+        errors.push(`“${f.name}” is empty, so there is nothing to add.`);
+        continue;
+      }
+      try {
         await queuePicked(f.name, new Uint8Array(await f.arrayBuffer()), skill);
         queued++;
+      } catch (e) {
+        errors.push(`Couldn’t add “${f.name}”. ${errorText(e)}`);
       }
-      onAdded(undefined, up.current);
-      done();
-    } catch (e) {
-      await failed(e, queued, list[queued]?.name);
     }
+    if (errors.length) return failed(errors.join(" "), queued, "files");
+    onAdded(undefined, up.current);
+    done();
   };
   const fromInput = (input: HTMLInputElement) => {
     const list = Array.from(input.files ?? []);
@@ -206,7 +210,7 @@ export function AddLink({ skill, follow, start, notify, onClose, onAdded, onFoll
     if (!isTauri()) return (place === "files" ? files : photos).current?.click();
     // The sheet comes back into view while the provider is still fetching a large file.
     setBusy(true);
-    void pickNative(place === "photos", pick).catch((e) => failed(e, 0));
+    void pickNative(place === "photos", pick).catch((e) => failed(errorText(e), 0, "files"));
   };
   return sheetLayer(
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && dismiss(true)}>
@@ -269,6 +273,10 @@ export function AddLink({ skill, follow, start, notify, onClose, onAdded, onFoll
                 <Image /> Photo library <CaretRight />
               </button>
               <input ref={photos} type="file" hidden multiple accept="image/*" aria-label="Photos" onChange={(e) => fromInput(e.currentTarget)} />
+              <button className="add-link-file" type="button" disabled={busy} onClick={() => camera.current?.click()}>
+                <Camera /> Take a photo <CaretRight />
+              </button>
+              <input ref={camera} type="file" hidden capture="environment" accept="image/*" aria-label="Camera" onChange={(e) => fromInput(e.currentTarget)} />
             </>
           )}
         </form>

@@ -20,6 +20,7 @@ const NAMES: Record<string, string> = {
   Book: "book_2_line",
   BookOpen: "book_6_line",
   BookOpenText: "book_5_line",
+  Camera: "camera_line",
   CaretDown: "down_line",
   CaretLeft: "left_line",
   CaretRight: "right_line",

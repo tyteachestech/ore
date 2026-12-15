@@ -493,12 +493,12 @@ journey("phone: dragging down in a long paste scrolls it back up instead of clos
   if (!(await page.locator(".add-link").count())) throw new Error("a drag inside the scrolled text closed Add");
   await keyboardUp(page, 336);
   const sheet = page.getByRole("dialog", { name: "Add a source" });
-  const fits = await sheet.getByRole("button").evaluateAll((buttons) => buttons.length === 4 && buttons.every((b) => {
+  const fits = await sheet.getByRole("button").evaluateAll((buttons) => buttons.length === 5 && buttons.every((b) => {
     const { top, bottom } = b.getBoundingClientRect();
     return top >= 0 && bottom <= innerHeight - 336 + 1;
   }));
   const submit = (await sheet.getByRole("button", { name: "Add", exact: true }).boundingBox())!;
-  if (!fits || submit.y + submit.height > (await field.boundingBox())!.y) throw new Error("Add, Close and the two pickers must stay above the keyboard, with Add above the paste");
+  if (!fits || submit.y + submit.height > (await field.boundingBox())!.y) throw new Error("Add, Close, Files, Photos and the camera must stay above the keyboard, with Add above the paste");
 
   // On a short screen the whole form scrolls. Dragging back from a picker must reach
   // the header before a new swipe down can dismiss the sheet.

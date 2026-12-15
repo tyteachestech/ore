@@ -303,11 +303,19 @@ journey("phone: Add goes straight to Files or Photos and keeps its draft on canc
   await tap(page, photos);
   await sheet.getByRole("alert").filter({ hasText: "Try this picture again." }).waitFor();
   if (webChooser || await choices() !== "files photos closed") throw new Error("the photo picker did not release its files after failure");
+  const camera = sheet.getByRole("button", { name: "Take a photo", exact: true });
+  if (!await camera.isVisible()) throw new Error("Add lost the option to photograph a page");
+  const [shot] = await Promise.all([page.waitForEvent("filechooser"), tap(page, camera)]);
+  const input = shot.element();
+  if (shot.isMultiple() || await input.getAttribute("capture") !== "environment" || await input.getAttribute("accept") !== "image/*")
+    throw new Error("Take a photo did not request the rear camera for one picture");
+  await shot.setFiles([]);
+  if (await draft.inputValue() !== "Keep this text") throw new Error("cancelling Take a photo lost a draft");
   await draft.fill("");
   await tap(page, sheet.getByRole("button", { name: "Close add" }));
 }, "phone");
 
-journey("phone: closing Add during a batch keeps progress, reports the failed file and imports the first one", async (page) => {
+journey("phone: closing Add during a batch keeps progress, reports unreadable files and imports the rest", async (page) => {
   await tap(page, page.getByRole("button", { name: "Add a source", exact: true }));
   type Pick = { failPick?: () => void };
   await page.evaluate(() => {
@@ -322,6 +330,7 @@ journey("phone: closing Add during a batch keeps progress, reports the failed fi
   await page.locator('.add-link input[aria-label="Files"]').setInputFiles([
     { name: "first.md", mimeType: "text/markdown", buffer: Buffer.from("# One successful transfer\n\nThe first document reached Ore.") },
     { name: "second.md", mimeType: "text/markdown", buffer: Buffer.from("# Unavailable document\n\nThe second file cannot be read.") },
+    { name: "third.md", mimeType: "text/markdown", buffer: Buffer.from("# After the failed file\n\nThis document is readable too.") },
   ]);
   await until("the second document is being read", () => page.evaluate(() => !!(window as Pick).failPick));
   await tap(page, page.getByRole("button", { name: "Close add" }));
@@ -332,6 +341,7 @@ journey("phone: closing Add during a batch keeps progress, reports the failed fi
   await phoneTab(page, "Sources");
   await page.locator(".phone-sources").getByText("One successful transfer").waitFor({ timeout: 5000 });
   await page.locator(".toast", { hasText: "second.md" }).filter({ hasText: "Try again" }).waitFor({ timeout: 3000 });
+  await page.locator(".phone-sources").getByText("After the failed file").waitFor({ timeout: 3000 });
   const front = await page.locator(".toast").last().innerText();
   if (!front.includes("second.md")) throw new Error(`the file error is behind “${front}”`);
   if (!busy || await progress.count()) throw new Error("the background transfer did not keep its progress until the read ended");
