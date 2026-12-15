@@ -2,7 +2,7 @@ import { type Locator, type Page, type Route } from "playwright";
 import { join } from "node:path";
 import { readdirSync, readFileSync } from "node:fs";
 import { addHighlight, createItem, openLibrary, setNotes } from "../../../../packages/core/src/index";
-import { AGENTS, fits44, itemFile, journey, keyboardUp, macChanges, pasteInto, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, press, swipe, tap, TESTING, until, tapFact, phoneTab } from "../harness";
+import { AGENTS, fits44, itemFile, journey, keyboardUp, macChanges, pasteInto, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, press, settled, swipe, tap, TESTING, until, tapFact, phoneTab } from "../harness";
 
 journey("phone: Today still shows progress when the lists load before the goal (F1324)", async (page) => {
   await page.addInitScript("window.__ORE_SLOW = { today: 1800 }");
@@ -260,9 +260,27 @@ journey("phone: No skill in Skills lists the sources with no skill, only while t
   await phoneTab(page, "Skills");
   await page.locator(".phone-skills section button").first().waitFor();
   if (await noSkill.count()) throw new Error("Skills has a No skill row with every source under a skill");
+  await page.setViewportSize({ width: 390, height: 600 }); // A short viewport stands in for a long list.
   const { createItem } = (await import(join(import.meta.dir, "../../../../packages/core/src/index.ts"))) as { createItem: (lib: { root: string }, d: object) => Promise<{ dir: string }> };
   await phoneWith(page, async () => (await createItem({ root: PHONE_LIB }, { type: "article", title: "A values guide", body: "Write down the five things you would defend." })).dir, async () => {
     await phoneTab(page, "Skills");
+    await noSkill.waitFor();
+    // Searching for No skill twice must leave Skills underneath in place.
+    const skills = page.locator(".phone-root main");
+    const end = await skills.evaluate((el) => ((el.scrollTop = el.scrollHeight), el.scrollTop));
+    if (end < 50) throw new Error(`Skills is too short to scroll (${end}px)`);
+    for (let n = 0; n < 2; n++) {
+      await tap(page, page.getByRole("button", { name: "Search", exact: true }));
+      await page.locator(".palette-field input").fill("No skill");
+      await tap(page, page.getByRole("option", { name: "No skill", exact: true }));
+      await page.locator(".palette-field").waitFor({ state: "detached" });
+      await page.getByRole("heading", { name: "No skill", level: 1 }).waitFor();
+    }
+    await tap(page, page.getByRole("button", { name: "Skills", exact: true }));
+    await page.locator(".phone-sublist").waitFor({ state: "detached" });
+    const back = await skills.evaluate((el) => el.scrollTop);
+    if (Math.abs(back - end) > 1) throw new Error(`Back from No skill moved Skills from ${end}px to ${back}px`);
+    await page.setViewportSize({ width: 390, height: 844 });
     await tap(page, noSkill);
     const rows = page.locator(".phone-sources li button");
     await until("only the source with no skill is listed", async () => (await rows.count()) === 1 && (await rows.first().innerText()).includes("A values guide"));
@@ -537,6 +555,20 @@ journey("phone: New skill's field and its refusal stay above the keyboard", asyn
   if (!await error.isVisible() || await field.inputValue() !== "learning") throw new Error("Search lost the taken name and its reason");
   await field.press("Escape");
   await page.evaluate(() => document.documentElement.style.removeProperty("--keyboard"));
+
+  // A pull, unlike a tap on Search, can leave the name focused right up to the moment Search opens.
+  const list = page.locator(".phone-skills section");
+  await tap(page, page.locator(".phone-new"));
+  await field.fill("Juggling balls");
+  await page.locator(".phone-new-skill input:focus").waitFor();
+  const row = (await list.locator("button").first().boundingBox())!;
+  await swipe(page, [195, row.y + 22], [195, row.y + 142], 250, true);
+  await page.locator(".palette-field input:focus").waitFor();
+  await settled(page);
+  await tap(page, page.locator(".palette-close"));
+  await page.locator(".palette-field").waitFor({ state: "detached" });
+  if (!await list.getByText("Juggling balls", { exact: true }).isVisible())
+    throw new Error("pulling Search discarded the skill name");
 }, "phone");
 
 journey("phone: a double tap on an open picture zooms it, and keeps it open (Photos)", async (page) => {

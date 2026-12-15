@@ -624,7 +624,11 @@ export function PhoneApp() {
   /** Links he removed whose remove hasn't run yet: a refresh meanwhile doesn't show them again. */
   const removing = useRef(new Set<string>());
   // In the touch's handler, so iOS lets the field take focus and bring up the keyboard.
-  const search = () => flushSync(() => (setNaming(false), setSearching(true)));
+  const search = () => {
+    // A pull can leave the name focused. Give it the same save on blur as a tap before removing the field.
+    document.querySelector<HTMLInputElement>(".phone-new-skill input:focus")?.blur();
+    flushSync(() => (setNaming(false), setSearching(true)));
+  };
   const feedRefresh = useRef<(() => void) | null>(null);
   /** Keep Sources' filters together with its scroll position when he goes elsewhere and back. */
   const [filters, setFilters] = useState<Filter[]>([]);
@@ -633,7 +637,7 @@ export function PhoneApp() {
   // A pick belongs to the list it was made in: another list, or a source or review opened over it, ends it.
   useEffect(() => setPicking(null), [tab, skill, course, openId, reviewing, skillTab]);
   const go = (t: TabId) => {
-    if (t === tab) return document.querySelector(".phone-root main")?.scrollTo({ top: 0 });
+    if (t === tab) return document.querySelector(child ? ".phone-sublist main" : ".phone-root main")?.scrollTo({ top: 0 });
     backToSourceNote.current = null;
     setTab(t);
     setNaming(false);
