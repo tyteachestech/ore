@@ -8,6 +8,19 @@ const ROOT = "/lib";
 afterEach(() => fs.rmSync(ROOT, { recursive: true, force: true }));
 
 describe("phone fs stand-in", () => {
+  test("sync folder cleanup removes only empty directories", () => {
+    const dir = `${ROOT}/notes`;
+    const file = `${dir}/local.md`;
+    fs.writeFileSync(file, "local");
+    expect(() => fs.rmdirSync(dir)).toThrow(/ENOTEMPTY/);
+    expect(() => fs.rmdirSync(file)).toThrow(/ENOTDIR/);
+    expect(fs.readFileSync(file, "utf8")).toBe("local");
+    fs.unlinkSync(file);
+    fs.rmdirSync(dir);
+    expect(fs.readdirSync(ROOT)).toEqual([]);
+    expect(() => fs.rmdirSync(dir)).toThrow(/ENOENT/);
+  });
+
   test("a write makes its folders; a read of what isn't there says ENOENT", () => {
     fs.writeFileSync(`${ROOT}/items/01A/doc.md`, "# Hi");
     expect(fs.existsSync(`${ROOT}/items`)).toBe(true);
