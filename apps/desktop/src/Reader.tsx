@@ -2322,8 +2322,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   /** The popup's centre across the page, kept inside it. */
   function leftFor(x: number, box: DOMRect) {
     const half = 230; // half the widest popup (a long note's, .popup.wide), plus room
-    // iPhone: the popup spans the screen less 12pt each side (styles.css), centred like an iOS sheet.
-    return PHONE ? innerWidth / 2 - box.left : Math.min(Math.max(x - box.left, half), box.width - half);
+    // The phone page starts at x=0 and carries the popup as it slides back from the note.
+    // Subtracting its moving left edge here leaves the popup off screen when the slide ends.
+    return PHONE ? innerWidth / 2 : Math.min(Math.max(x - box.left, half), box.width - half);
   }
 
   /** Beside the passage when there is room, either in the page's gutter or below all the
