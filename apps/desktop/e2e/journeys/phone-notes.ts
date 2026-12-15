@@ -213,10 +213,13 @@ journey("phone: New skill in Skills names one in place and opens its page; a nam
   };
   await saveWhileLeaving("Juggling scarves", () => phoneTab(page, "Today"), true);
   await page.getByRole("heading", { name: "Today", exact: true }).waitFor();
+  const refusal = page.locator(".toast", { hasText: "The library is read-only." });
+  await refusal.waitFor();
   await phoneTab(page, "Skills");
   await page.locator(".phone-skills").waitFor();
   if (!await field.isVisible() || await field.inputValue() !== "Juggling scarves" || !await page.locator(".phone-new-error", { hasText: "The library is read-only." }).isVisible())
     throw new Error("a new skill refused while on Today lost its name or the reason on return");
+  if (await refusal.count()) throw new Error("the same refusal is still floating over its field");
   await saveWhileLeaving("Juggling scarves again", async () => {
     await tap(page, page.getByRole("button", { name: "Search", exact: true }));
     await page.locator(".palette-field input:focus").waitFor();

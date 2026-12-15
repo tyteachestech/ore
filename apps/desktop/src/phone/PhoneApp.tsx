@@ -422,17 +422,19 @@ const SKILL_TABS: HeadTabT<"toread" | "done">[] = [
 /** Sources a skill page lists before "Show all", as on the Mac, so Questions below stays in reach. */
 const SKILL_CAP = 8;
 
-type RefusedSkill = { name: string; error: string };
+type RefusedSkill = { name: string; error: string; slot?: string };
 
 /** New skill: a name typed in place, as the Mac's sidebar and Files' New Folder do. Return or a tap
  *  away makes it, and its page opens; empty, it goes away. A name he already has is refused in place. */
-function NewSkill({ skills, refused, onEdit, onDone, onFailed }: {
+function NewSkill({ skills, refused, notify, onEdit, onDone, onFailed }: {
   skills: Skill[];
+  notify: Notify;
   refused?: RefusedSkill;
   onEdit: () => void;
   onDone: (made: Skill | null, here?: boolean) => void;
-  onFailed: (refusal: RefusedSkill, here: boolean) => void;
+  onFailed: (refusal: RefusedSkill) => void;
 }) {
+  const slot = useId();
   const [name, setName] = useState(refused?.name ?? "");
   const [busy, setBusy] = useState(false);
   const error = refused?.error;
@@ -441,14 +443,16 @@ function NewSkill({ skills, refused, onEdit, onDone, onFailed }: {
   // In braces: an effect may return only its clean-up, and a browser whose scrollIntoView answers with a promise
   // (Chromium does) had React call that promise as one, which took the whole app down (F446).
   useLayoutEffect(() => {
+    // Back in Skills the field says why. Only remove the notice for this refusal.
+    if (refused?.slot) notify("", "quiet", undefined, undefined, undefined, undefined, refused.slot);
     form.current?.scrollIntoView({ block: "nearest" });
-  }, [error]);
+  }, [refused, notify]);
   const create = async () => {
     const n = name.trim().replace(/\s+/g, " ");
     if (!n) return onDone(null);
     if (busy) return;
     const taken = skills.find((s) => s.name.toLowerCase() === n.toLowerCase());
-    if (taken) return onFailed({ name, error: `“${taken.name}” is taken` }, true);
+    if (taken) return onFailed({ name, error: `“${taken.name}” is taken` });
     setBusy(true);
     try {
       // Undo needs the new skill's ID. Wait for skillMade to put that step on the history.
@@ -457,7 +461,9 @@ function NewSkill({ skills, refused, onEdit, onDone, onFailed }: {
       onDone(made, !!form.current && !form.current.closest("[inert]"));
     } catch (e) {
       setBusy(false);
-      onFailed({ name, error: errorText(e) }, !!form.current);
+      const error = errorText(e);
+      if (!form.current) notify(error, "error", undefined, undefined, undefined, undefined, slot);
+      onFailed({ name, error, slot: form.current ? undefined : slot });
     }
   };
   return (
@@ -1378,9 +1384,8 @@ export function PhoneApp() {
                   </section>
                 ))}
                 {naming || (attempt.refused && !covered && !searching && !adding) ? (
-                  <NewSkill skills={skills} refused={attempt.refused} onEdit={startName} onFailed={(refused, here) => {
+                  <NewSkill skills={skills} refused={attempt.refused} notify={notify} onEdit={startName} onFailed={(refused) => {
                     setAttempt((current) => current === attempt ? { refused } : current);
-                    if (!here) notify(refused.error, "error");
                   }} onDone={(made, here = true) => {
                     // Made, the keyboard goes as its page opens (Files' New Folder); let go, focus goes back to New skill.
                     flushSync(() => {

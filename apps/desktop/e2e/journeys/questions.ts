@@ -427,22 +427,48 @@ journey("questions on a source: Collected lists only this source's questions, no
     // A question whose link to this source fails to save leaves nothing behind.
     const count = async () => ((await ore("questions")) as unknown[]).length;
     const before = await count();
-    await head.getByRole("button", { name: "Ask a question" }).click();
+    const ask = head.getByRole("button", { name: "Ask a question" });
     const field = page.getByLabel("New question");
-    await field.fill("Which gather comes first?");
-    await hold(page, "snippet");
-    await failNext(page, "match", "The library is read-only.");
-    await field.press("Enter");
-    await until("the question is being saved", () => isHeld(page, "snippet"));
+    const submit = async () => {
+      await ask.click();
+      await field.fill("Which gather comes first?");
+      await hold(page, "snippet");
+      await failNext(page, "match", "The library is read-only.");
+      await field.press("Enter");
+      await until("the question is being saved", () => isHeld(page, "snippet"));
+    };
+    const refuse = async () => {
+      await unhold(page, "snippet");
+      await settled(page);
+      await failNext(page, "match", null);
+      await until("the half-saved question is taken back", async () => (await count()) === before);
+    };
+    await submit();
     await page.locator(".collected-chip.card").click();
     await field.waitFor({ state: "hidden" });
-    await unhold(page, "snippet");
-    await settled(page);
-    await failNext(page, "match", null);
-    await until("the half-saved question is taken back", async () => (await count()) === before);
+    await refuse();
     await head.getByRole("button", { name: "Clear" }).click();
-    if (await field.inputValue() !== "Which gather comes first?" || !await page.locator(".q-ask .ask-err", { hasText: "The library is read-only." }).isVisible())
-      throw new Error("the failed question lost its words or its refusal while showing only Key points");
+    const refused = async () => await field.isVisible() && await field.inputValue() === "Which gather comes first?" &&
+      await page.locator(".q-ask .ask-err", { hasText: "The library is read-only." }).isVisible();
+    if (!await refused()) throw new Error("the failed question lost its words or its refusal while showing only Key points");
+    const visitNote = async () => {
+      await page.getByRole("tab", { name: "Source note" }).click();
+      await page.getByRole("tab", { name: "Collected" }).click();
+      await head.waitFor();
+    };
+    await visitNote();
+    if (!await refused()) throw new Error("the failed question was lost on a trip to Source note");
+    if (await field.evaluate((el) => el === document.activeElement)) throw new Error("the retained question took focus on return");
+    await field.press("Escape");
+    await visitNote();
+    if (await field.count()) throw new Error("switching tabs reopened the cancelled question");
+    await submit();
+    await field.press("Escape");
+    await ask.click();
+    await field.fill("How hot is the glass?");
+    await refuse();
+    if (await field.inputValue() !== "How hot is the glass?" || await page.locator(".q-ask .ask-err").count())
+      throw new Error("a cancelled question’s refusal replaced the next draft");
     await field.press("Escape");
     await ore("annotate", point.id, "--status", "deleted");
     await page.reload();
