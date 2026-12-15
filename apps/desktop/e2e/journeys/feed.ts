@@ -571,7 +571,10 @@ journey("Feed: following the first feed by keyboard gives the post list focus (r
     : new Response(`<html><head><title>${title}</title></head><body><article>${"<p>Spacing beats cramming for anything kept past a week.</p>".repeat(8)}</article></body></html>`, { headers: { "content-type": "text/html" } }) });
   const url = `http://localhost:${server.port}/feed.xml`;
   try {
+    // Later stays saved even after its last post and subscription are gone (F-new-swipe-later-first).
+    await page.evaluate(() => localStorage.setItem("ore.feed.view", "later"));
     await page.keyboard.press("Meta+3");
+    await page.locator(".view-menu h2", { hasText: "Later" }).waitFor();
     const box = page.getByRole("form", { name: "Follow a publication" });
     const field = box.getByRole("textbox", { name: "Link", exact: true });
     await field.fill("not a blog URL");
@@ -587,6 +590,7 @@ journey("Feed: following the first feed by keyboard gives the post list focus (r
     await page.keyboard.press("Enter");
     await box.getByRole("alert").filter({ hasText: "could not be reached" }).waitFor();
     if ((await field.inputValue()) !== url) throw new Error("the request failed and lost the link");
+    if ((await page.locator(".view-menu h2").innerText()) !== "Later") throw new Error("a failed follow changed the view");
     await failNext(page, "feed follow", null);
     await hold(page, "feed follow");
     await page.keyboard.press("Enter");
@@ -596,6 +600,7 @@ journey("Feed: following the first feed by keyboard gives the post list focus (r
     await release(page, "feed follow");
     await box.waitFor({ state: "detached" });
     const list = page.getByRole("group", { name: "Feed", exact: true });
+    if ((await page.locator(".view-menu h2").innerText()) !== "Recent") throw new Error("the new posts are hidden in Later");
     await list.getByText(title).waitFor();
     const focus = await list.evaluate((el) => el === document.activeElement ? "Feed list" : document.activeElement?.tagName);
     if (focus !== "Feed list") throw new Error(`After following, focus is on ${focus}`);

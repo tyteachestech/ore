@@ -53,7 +53,7 @@ type Follow = (url: string, skills: string[]) => Promise<string | null>;
 let firstLink = "";
 
 /** Feedly's first subscription, in place. Pass the same single link to the same command as Follow in Add. */
-function FirstFeed({ follow, notify }: { follow: Follow; notify: Notify }) {
+function FirstFeed({ follow, notify, onFollowed }: { follow: Follow; notify: Notify; onFollowed: () => void }) {
   const [value, setValue] = useState(firstLink);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -74,7 +74,10 @@ function FirstFeed({ follow, notify }: { follow: Follow; notify: Notify }) {
     if (!box) return why ? notify(why, "error") : undefined;
     setBusy(false);
     if (why) setError(why);
-    else if (box.contains(document.activeElement)) box.closest<HTMLElement>(".feed-list")?.focus({ preventScroll: true });
+    else {
+      onFollowed();
+      if (box.contains(document.activeElement)) box.closest<HTMLElement>(".feed-list")?.focus({ preventScroll: true });
+    }
   };
   return (
     <form className="empty-state first-feed" aria-label="Follow a publication" onSubmit={(e) => (e.preventDefault(), void submit())}>
@@ -144,6 +147,9 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, follow, onCreate
   });
   const [show, setShowState] = useState<Show>(() => (load("ore.feed.show") === "all" ? "all" : "unread"));
   const setView = (v: View) => (setViewState(v), save("ore.feed.view", v));
+  // A first follow can finish after he has already picked a different view.
+  const viewNow = useRef(view);
+  viewNow.current = view;
   const setShow = (v: Show) => (setShowState(v), save("ore.feed.show", v));
   const [cursor, setCursor] = useState<string | null>(null);
   const [keyed, setKeyed] = useState(false);
@@ -526,7 +532,7 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, follow, onCreate
   else if (!data) body = slowOpen ? <div className="empty-state"><Working stage="read" label="Opening your feeds…" /></div> : null;
   // Later outlives every feed (D385): with none followed, Later still lists what he kept; once it holds nothing, the way to follow one comes back (F982).
   else if (!feeds.length && (view !== "later" || !data.posts.some((p) => p.later)))
-    body = <FirstFeed follow={follow} notify={notify} />;
+    body = <FirstFeed follow={follow} notify={notify} onFollowed={() => { if (viewNow.current === "later") setView("recent"); }} />;
   else if (view === "later")
     body = shown.length ? grid(shown.map((p) => row(p, true))) : (
       <div className="empty-state">
