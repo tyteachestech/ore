@@ -46,6 +46,23 @@ journey("review: Hint before No idea shows first letters, then half the words; t
   }
 });
 
+journey("review: No idea on an empty Fact shows the answer directly and waits for his rating", async (page) => {
+  const calls = oreCalls(page);
+  await startReview(page, null);
+  for (let n = 0; n < 8 && !(await isFact(page)); n++) {
+    const was = await page.locator(".review-card").getAttribute("data-id");
+    await page.keyboard.press("Meta+KeyL");
+    await until("the next exercise", async () => (await page.locator(".review-card").getAttribute("data-id")) !== was);
+  }
+  if (!(await isFact(page))) throw new Error("no Fact exercise came up");
+  await page.getByRole("button", { name: "No idea", exact: true }).click();
+  await page.locator(".review-rate .rate-1.suggested").waitFor();
+  if (!(await page.locator(".review-answer").innerText()).trim()) throw new Error("missing feedback");
+  if (await page.locator(".quiz-yours").count()) throw new Error("the empty answer still takes up a panel");
+  if (await page.locator(".review-rate button").count() !== 4 || calls.calls.some(([command]) => command === "review")) throw new Error("No idea took away his choice of rating");
+  await page.keyboard.press("Escape");
+});
+
 // D358 on a Fact exercise: the hint is drawn from its answer, and a hinted answer that matches suggests Hard, not Good.
 journey("review: a Fact exercise has the same Hint: its answer as first letters, then more; a right answer after a hint suggests Hard", async (page) => {
   const calls = oreCalls(page);

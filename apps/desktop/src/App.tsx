@@ -118,19 +118,23 @@ const added = (iso: string) => {
 };
 
 /** Which sources the list shows, as folder tabs on the list's rule (D226): To read, Done, and Archived once
- *  there is any. The open tab's ▾ picks which details each row shows (Linear's Display properties). */
-function ViewMenu({ status, archived, go, details, toggle }: { status: Tab; archived: boolean; go: (s: Tab, focusList?: boolean) => void; details: Detail[]; toggle: (d: Detail) => void }) {
+ *  there is any. The compact skill view keeps its row options in the open tab. */
+function ViewMenu({ status, archived, go, after }: { status: Tab; archived: boolean; go: (s: Tab, focusList?: boolean) => void; after?: ReactNode }) {
   const views: HeadTab<Tab>[] = [
     { id: "toread", label: "To read", icon: PixelBook, tone: "read", keys: "go-toread" },
     { id: "done", label: "Done", icon: Check, tone: "done", keys: "go-done" },
     ...(archived || status === "archived" ? [{ id: "archived" as Tab, label: "Archived", icon: Archive, tone: "archived" }] : []),
   ];
+  return <HeadTabs label="Sources shown" tabs={views} value={status} onChange={(s) => go(s, false)} after={after} />;
+}
+
+function RowDetails({ details, toggle, compact }: { details: Detail[]; toggle: (d: Detail) => void; compact: boolean }) {
   return (
-    <HeadTabs label="Sources shown" tabs={views} value={status} onChange={(s) => go(s, false)} after={
     <DropdownMenu.Root modal={false}>
       <Hint text="Which details each row shows">
         <DropdownMenu.Trigger asChild>
           <button className="view-menu" aria-label="Row details">
+            {!compact && "Row details"}
             <CaretDown size={11} weight="bold" aria-hidden="true" />
           </button>
         </DropdownMenu.Trigger>
@@ -157,7 +161,6 @@ function ViewMenu({ status, archived, go, details, toggle }: { status: Tab; arch
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
-    } />
   );
 }
 
@@ -1963,7 +1966,8 @@ export function App() {
 
   /** The other skills a row is under, under its title (D114): its skill pills, as everywhere else. */
   const skillsOf = (ids: string[]) => <SkillChips ids={ids} skills={skills} />;
-  const view = <ViewMenu status={status} archived={archivedInSkill.length > 0} go={go} details={details} toggle={toggleDetail} />;
+  const rowDetails = <RowDetails details={details} toggle={toggleDetail} compact={onSkillPage} />;
+  const view = <ViewMenu status={status} archived={archivedInSkill.length > 0} go={go} after={onSkillPage ? rowDetails : undefined} />;
   // What a row's handlers and menus call, read when they run: a row re-renders only when what it
   // shows changes (below), so ↑↓ through a long list repaints two rows, not all of them.
   const live = useRef({ openSource, openRow, pickRange, pickToggle, retitle, doneRenaming, refile, createSkill, manyActions, rowActions, many, picked, boxPick });
@@ -2281,7 +2285,7 @@ export function App() {
   const toSearch = () => filterRef.current?.focus();
   const sources = (
     <>
-      <div className="list-bar">
+      <div className="list-bar source-bar">
         {view}
         <div className={`filter${filters.length ? " filtered" : ""}`} onMouseDown={(e) => e.currentTarget.contains(e.target as Node) && !(e.target as Element).closest("button, input") && (e.preventDefault(), toSearch())}>
           <MagnifyingGlass size={13} aria-hidden="true" />
@@ -2312,6 +2316,7 @@ export function App() {
           {!query && !filters.length && <kbd>{label(keys.filter)}</kbd>}
           <FilterButton items={tabAll} skills={skills} filters={filters} onChange={setFilters} back={toSearch} />
         </div>
+        {rowDetails}
       </div>
       {list}
     </>
@@ -2408,7 +2413,7 @@ export function App() {
         {(onFeed || feedSplit) && (
           <div className={feedSplit ? "feed-col" : "contents"}>
             <Boundary onBack={goHome}>
-              <Feed skills={skills} tick={feedTick} blocked={overlay} onOpen={openPost} onFollow={() => (setFollowing(true), setAdding(true))} onCreateSkill={createSkill} notify={notify} reading={feedSplit ? feedPost!.url : null} stepOut={feedStep} checkOut={feedCheck} />
+              <Feed skills={skills} tick={feedTick} blocked={overlay} onOpen={openPost} follow={followFeed} onFollow={() => (setFollowing(true), setAdding(true))} onCreateSkill={createSkill} notify={notify} reading={feedSplit ? feedPost!.url : null} stepOut={feedStep} checkOut={feedCheck} />
             </Boundary>
           </div>
         )}

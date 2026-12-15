@@ -12,6 +12,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObjec
 import { pickRun, typeSelect } from "./typeahead";
 import { Article, CaretDown, Check, Plus, Tick, YoutubeLogo } from "./icons";
 import { Hint } from "./Hint";
+import { Grow } from "./Grow";
+import { entries } from "./paste";
 import { inTextField, is, keepKeysIn, label, useKeymap } from "./keys";
 import { MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { change } from "./change";
@@ -45,11 +47,68 @@ export function PostThumb({ post, className = "thumb", size = 12 }: { post: Feed
   );
 }
 
+type Follow = (url: string, skills: string[]) => Promise<string | null>;
+
+// A link in progress survives a trip to a different screen, as the Add sheet's draft does.
+let firstLink = "";
+
+/** Feedly's first subscription, in place. Pass the same single link to the same command as Follow in Add. */
+function FirstFeed({ follow, notify }: { follow: Follow; notify: Notify }) {
+  const [value, setValue] = useState(firstLink);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const field = useRef<HTMLTextAreaElement>(null);
+  const submit = async () => {
+    if (busy || !value.trim()) return;
+    const list = entries(value);
+    if (list.length !== 1 || list[0]?.kind !== "link" || !URL.canParse(list[0].url)) {
+      setError("Paste one link to a blog, newsletter or YouTube channel.");
+      field.current?.focus();
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    const why = await follow(list[0].url, []);
+    if (!why && firstLink === value) firstLink = "";
+    const box = field.current?.form;
+    if (!box) return why ? notify(why, "error") : undefined;
+    setBusy(false);
+    if (why) setError(why);
+    else if (box.contains(document.activeElement)) box.closest<HTMLElement>(".feed-list")?.focus({ preventScroll: true });
+  };
+  return (
+    <form className="empty-state first-feed" aria-label="Follow a publication" onSubmit={(e) => (e.preventDefault(), void submit())}>
+      <h2>Follow your first publication</h2>
+      <div className="first-feed-line">
+        <Grow ref={field} value={value} aria-label="Link" inputMode="url" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
+          placeholder="Blog, newsletter or YouTube channel link" readOnly={busy} aria-invalid={!!error} aria-describedby={error ? "follow-error" : undefined}
+          onChange={(e) => { firstLink = e.target.value; setValue(firstLink); setError(null); }}
+          onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+            if (e.key === "Enter") {
+              e.preventDefault();
+              if (!e.repeat) void submit();
+            } else if (e.key === "Escape") {
+              e.preventDefault();
+              e.currentTarget.closest<HTMLElement>(".feed-list")?.focus();
+            }
+          }}
+        />
+        <Hint text={<>Follow <kbd>↵</kbd></>}>
+          <button className="pill-btn" disabled={!value.trim()} aria-disabled={busy}>{busy ? <Working label="Following…" /> : "Follow"}</button>
+        </Hint>
+      </div>
+      {error && <p id="follow-error" className="err" role="alert">{error}</p>}
+      <p>New posts land here. Highlight a passage or write a note to save a post to your library.</p>
+    </form>
+  );
+}
+
 /** The Feed (Readwise Reader's Feed, Feedly): posts from the blogs, newsletters and channels he
  *  follows. Nothing here is in the library: opening a post reads it, and a highlight or a note line
  *  keeps it as a source. Two views (Recent, By feed) and one Unread / All switch for both, and Later,
  *  in the list title's view menu, as the sources list has. */
-export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, notify, reading = null, stepOut, checkOut }: {
+export function Feed({ skills, tick, blocked, onOpen, onFollow, follow, onCreateSkill, notify, reading = null, stepOut, checkOut }: {
   skills: Skill[];
   /** Bumped when a post he read was closed, so read marks and kept posts show. */
   tick: number;
@@ -57,6 +116,7 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
   onOpen: (post: FeedPost) => Promise<void> | void;
   /** Opens ⌘N, where a link is followed. */
   onFollow: () => void;
+  follow: Follow;
   onCreateSkill: (name: string) => Promise<Skill | undefined>;
   notify: Notify;
   /** The post open beside the list (D289): its row is marked, and posts read while it is open stay. */
@@ -326,7 +386,7 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
   /** Finder's type-select on the posts' titles (D232). */
   const typed = useMemo(typeSelect, []);
   const onKey = (e: React.KeyboardEvent) => {
-    if (blocked || renaming) return;
+    if (blocked || renaming || (e.target as Element).closest(".first-feed")) return;
     const by = reading && (is(e.nativeEvent, "next-post") ? 1 : is(e.nativeEvent, "prev-post") ? -1 : 0);
     if (by) {
       e.preventDefault();
@@ -466,16 +526,7 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
   else if (!data) body = slowOpen ? <div className="empty-state"><Working stage="read" label="Opening your feeds…" /></div> : null;
   // Later outlives every feed (D385): with none followed, Later still lists what he kept; once it holds nothing, the way to follow one comes back (F982).
   else if (!feeds.length && (view !== "later" || !data.posts.some((p) => p.later)))
-    body = (
-      <div className="empty-state">
-        <p>
-          Follow a blog, newsletter or YouTube channel: paste its link with <b>{label(keys.add)}</b>. Posts land here; only one you highlight or write a note on is saved.
-        </p>
-        <button className="pill-btn" onClick={onFollow}>
-          <Plus size={12} weight="bold" aria-hidden="true" /> Follow
-        </button>
-      </div>
-    );
+    body = <FirstFeed follow={follow} notify={notify} />;
   else if (view === "later")
     body = shown.length ? grid(shown.map((p) => row(p, true))) : (
       <div className="empty-state">
