@@ -1563,8 +1563,8 @@ body.resizing iframe { pointer-events: none; }
 .note-editor li[data-checked="true"] > p { color: var(--faint); text-decoration: line-through; }
 .note-editor a { color: var(--accent); text-decoration: none; border-bottom: 1px solid rgba(142, 166, 255, 0.35); /* edge: link */ cursor: pointer; }
 .note-editor a.ore-link { border-bottom-style: dashed; }
-.app:not(.phone) .note-editor a[data-ore-href*="#highlight-"] { font-size: 13px; color: var(--muted); border-bottom: 0; }
-.app:not(.phone) .note-editor a[data-ore-href*="#highlight-"]:hover { color: var(--text); text-decoration: underline; }
+.app:not(.phone) .note-editor a[data-ore-href^="ore:item/"][data-ore-href*="#highlight-"] { font-size: 13px; color: var(--muted); border-bottom: 0; }
+.app:not(.phone) .note-editor a[data-ore-href^="ore:item/"][data-ore-href*="#highlight-"]:hover { color: var(--text); text-decoration: underline; }
 .note-editor blockquote { border-left: 2px solid var(--border); padding-left: 12px; margin-left: 0; color: var(--muted); }
 .note-editor code { font-family: var(--mono); font-size: 0.86em; background: var(--bg-raised); border-radius: 4px; padding: 1px 4px; }
 /* Tables (GFM): a grid in the note's text; wider than the note, it scrolls in place, faded at the edge

@@ -113,6 +113,7 @@ journey("quote in source note: code keeps its operators and type arguments after
   const source = await createItem(openLibrary(LIB), { type: "article", title, body: "## Expressions\n\nMultiply with `x*y`.\n\n```\nList<String> names\n```" });
   const words = ["x*y", "List<String>"];
   const marks = words.map((exact) => addHighlight(source, { intent: "keep", exact }));
+  await ore("notes", source.meta.id, `--set=[Practice](ore:skill/practice#highlight-${marks[0]!.id})`);
   await page.reload();
   await openSource(page, title);
   const note = page.locator(".mynotes-text .ProseMirror");
@@ -123,6 +124,8 @@ journey("quote in source note: code keeps its operators and type arguments after
   await page.reload();
   await openSource(page, title);
   const saved = await note.innerText();
+  const skill = note.getByText("Practice", { exact: true });
+  if ((await skill.evaluate((a) => getComputedStyle(a).borderBottomStyle)) !== "dashed") throw new Error("a skill ID containing #highlight- took the style of a quote");
   if (words.some((word) => !saved.includes(`“${word}”`))) throw new Error(`code changed in the saved quotes: ${saved}`);
 });
 
