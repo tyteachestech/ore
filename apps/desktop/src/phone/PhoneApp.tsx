@@ -1239,6 +1239,12 @@ export function PhoneApp() {
   const pushed = !!(skillOf || courseOf.length || settings || over);
   const covered = !!child || pushed;
   const childItems = child === "archive" ? archived : loose;
+  // Only the page in front can announce the read. Archive loads separately on its first visit.
+  const readStatus = error ? <p className="phone-error">{error}</p> : (child ? childItems === null : !loaded) && (
+    <p className="phone-empty phone-opening">
+      <Working label="Opening your library" stage="read" />
+    </p>
+  );
   const closeList = () => {
     flushSync(() => go(rootTab));
     const button = document.querySelector<HTMLElement>(".phone-root .phone-list-link");
@@ -1265,13 +1271,7 @@ export function PhoneApp() {
             {add}
           </header>
           <LibraryPage tab={rootTab} onPull={rootTab === "feed" ? () => feedRefresh.current?.() : search}>
-            {error && <p className="phone-error">{error}</p>}
-            {/* The library is read from iCloud's folder at launch: a moment on a big one, said once it is felt. */}
-            {!loaded && !error && (
-              <p className="phone-empty phone-opening">
-                <Working label="Opening your library" stage="read" />
-              </p>
-            )}
+            {!child && readStatus}
             {/* A share's Open lands here: what is still downloading or being heard shows where he is looking. */}
             {rootTab === "today" && waiting.length > 0 && (
               <div className="phone-sources phone-coming">
@@ -1435,9 +1435,9 @@ export function PhoneApp() {
             </button>
           </Back>
           <LibraryPage tab={child} onPull={search}>
-            {error && <p className="phone-error">{error}</p>}
             <SourceList
               title={TAB_NAMES[child]}
+              head={readStatus}
               items={childItems}
               onOpen={open}
               row={row}

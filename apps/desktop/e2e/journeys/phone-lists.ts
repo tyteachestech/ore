@@ -282,8 +282,11 @@ journey("phone: No skill in Skills lists the sources with no skill, only while t
     });
   });
   // The saved No skill list still opens. Back leads to Skills, where that row has now gone.
+  await page.addInitScript(() => ((window as unknown as { __ORE_SLOW?: object }).__ORE_SLOW = { ls: 1600 }));
   await page.reload();
   await page.getByRole("heading", { name: "No skill", level: 1 }).waitFor();
+  await page.locator(".phone-sublist [role=status]").filter({ hasText: "Opening" }).waitFor({ timeout: 3000 });
+  await page.locator(".phone-sublist .phone-empty", { hasText: "Nothing here yet" }).waitFor();
   await tap(page, page.getByRole("button", { name: "Skills", exact: true }));
   await page.locator(".phone-sublist").waitFor({ state: "detached" });
   await page.locator(".phone-skills section button").first().waitFor();
@@ -710,8 +713,13 @@ journey("phone: one tap reaches each bottom destination and Back returns from Ar
     await tap(page, nav.getByRole("button", { name, exact: true }));
     await check(name);
   }
+  await page.evaluate(() => ((window as unknown as { __ORE_SLOW?: object }).__ORE_SLOW = { ls: 1600 }));
   await tap(page, page.getByRole("button", { name: "Archive", exact: true }));
   await page.getByRole("heading", { level: 1, name: "Archive" }).waitFor();
+  const opening = page.locator(".phone-sublist [role=status]").filter({ hasText: "Opening" });
+  await opening.waitFor({ timeout: 3000 });
+  await page.evaluate(() => delete (window as unknown as { __ORE_SLOW?: object }).__ORE_SLOW);
+  await opening.waitFor({ state: "detached" });
   if (await nav.count()) throw new Error("The underlying bar remains reachable while reading Archive");
   await page.reload();
   await page.getByRole("heading", { level: 1, name: "Archive" }).waitFor();
