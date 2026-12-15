@@ -1339,6 +1339,9 @@ journey("side panel tabs: after a click on a tab, Tab still lands on a tab with 
   if ((await held()) !== "tab: Source note") throw new Error(`the note opening took the keys off the strip: focus is on ${await held()}`);
   await page.keyboard.press("ArrowRight");
   await until("→ opened Collected, the keys still on the strip", async () => (await open("Collected")) && (await held()) === "tab: Collected");
+  await page.keyboard.press("n");
+  await until("N from Collected puts the caret in the source note", () => page.evaluate(() =>
+    !!document.activeElement?.closest(".note-editor [contenteditable=true]")));
 });
 
 journey("reader: a source with pictures above his place reopens on the passage he left, though the pictures have not loaded again (F444)", async (page) => {

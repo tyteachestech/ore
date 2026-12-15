@@ -161,27 +161,27 @@ export function sweep(phone: boolean) {
 
   // A CSS colour as [r, g, b, a], whatever the engine wrote it as (rgb, color(srgb …), oklch): painted and read back.
   const inks = new Map<string, [number, number, number, number]>();
-  let pot: CanvasRenderingContext2D | null | undefined;
+  let colorContext: CanvasRenderingContext2D | null | undefined;
   const ink = (css: string): [number, number, number, number] => {
     let c = inks.get(css);
     if (c) return c;
     const m = /^rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)$/.exec(css);
     if (m) c = [Number(m[1]), Number(m[2]), Number(m[3]), m[4] === undefined ? 1 : Number(m[4])];
     else {
-      pot ??= Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true });
-      if (!pot) return [0, 0, 0, 0];
-      pot.clearRect(0, 0, 1, 1);
+      colorContext ??= Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true });
+      if (!colorContext) return [0, 0, 0, 0];
+      colorContext.clearRect(0, 0, 1, 1);
       // A colour the canvas can't read keeps the one before it: start from none, so it reads as nothing.
-      pot.fillStyle = "rgba(0, 0, 0, 0)";
-      pot.fillStyle = css;
-      pot.fillRect(0, 0, 1, 1);
-      const d = pot.getImageData(0, 0, 1, 1).data;
+      colorContext.fillStyle = "rgba(0, 0, 0, 0)";
+      colorContext.fillStyle = css;
+      colorContext.fillRect(0, 0, 1, 1);
+      const d = colorContext.getImageData(0, 0, 1, 1).data;
       c = [d[0]!, d[1]!, d[2]!, d[3]! / 255];
     }
     inks.set(css, c);
     return c;
   };
-  const over2 = (top: readonly number[], under: readonly number[]) => [0, 1, 2].map((i) => top[i]! * top[3]! + under[i]! * (1 - top[3]!));
+  const compositeOver = (top: readonly number[], under: readonly number[]) => [0, 1, 2].map((i) => top[i]! * top[3]! + under[i]! * (1 - top[3]!));
   const lum = (c: readonly number[]) => { const f = (v: number) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * f(c[0]!) + 0.7152 * f(c[1]!) + 0.0722 * f(c[2]!); };
   const ratio = (a: readonly number[], b: readonly number[]) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x! + 0.05) / (y! + 0.05); };
   // The colour behind `el`, from its own fill down through its ancestors to the first solid one; null over a picture,
@@ -193,7 +193,7 @@ export function sweep(phone: boolean) {
       if (s.backgroundImage !== "none" || (s.backdropFilter && s.backdropFilter !== "none")) return null;
       const c = ink(s.backgroundColor);
       if (c[3] > 0) fills.push(c);
-      if (c[3] >= 0.995) return fills.reduceRight<number[]>((under, top) => over2(top, under), [0, 0, 0]);
+      if (c[3] >= 0.995) return fills.reduceRight<number[]>((under, top) => compositeOver(top, under), [0, 0, 0]);
       // A layer of its own (fixed, a popup) with no fill lies over whatever is under it, which its ancestors are not.
       if (a !== el && /^(fixed|absolute)$/.test(s.position) && !fills.length) return null;
     }
@@ -210,7 +210,7 @@ export function sweep(phone: boolean) {
       if (!el.closest(".app, .phone-app, [role='dialog'], [role='menu'], [role='listbox'], .popover, .popup, .toast")) continue;
       // His own colours (a note's text), a source's own (its code, its tables), and what no one reads as words.
       if (el.closest(".ProseMirror, pre, code, .katex, math, svg, [data-contrast='own']")) continue;
-      if (!el.getClientRects().length || el.closest("[inert], [data-state='closed']") || el.closest(":disabled, [aria-disabled='true']")) continue;
+      if (!el.getClientRects().length || el.closest("[inert], :is([role=dialog], [role=menu], [role=listbox], [role=tooltip])[data-state=closed]") || el.closest(":disabled, [aria-disabled='true']")) continue;
       const s = getComputedStyle(el);
       if (s.visibility === "hidden" || opacity(el) < 0.05 || moving(el)) continue;
       const range = document.createRange();
@@ -224,11 +224,11 @@ export function sweep(phone: boolean) {
       if (!bg) continue;
       const fg = ink(s.color);
       const o = opacity(el);
-      const drawn = over2([fg[0], fg[1], fg[2], fg[3] * o], bg);
+      const drawn = compositeOver([fg[0], fg[1], fg[2], fg[3] * o], bg);
       const px = parseFloat(s.fontSize);
       const need = px >= 24 || (px >= 18.66 && Number(s.fontWeight) >= 700) ? 3 : 4.5;
       const got = ratio(drawn, bg);
-      if (got < need - 0.05) add("low contrast", el, `${got.toFixed(2)}:1, under ${need}:1 (${s.color}${o < 1 ? ` at ${o.toFixed(2)} opacity` : ""} on rgb(${bg.map(Math.round).join(", ")}), ${px} px)`);
+      if (got < need) add("low contrast", el, `${got.toFixed(2)}:1, under ${need}:1 (${s.color}${o < 1 ? ` at ${o.toFixed(2)} opacity` : ""} on rgb(${bg.map(Math.round).join(", ")}), ${px} px)`);
     }
   };
   // Cut in height, or run out of the control they are in: a button whose words no longer fit (F100).
@@ -273,12 +273,12 @@ export function sweep(phone: boolean) {
     // A field's caret is its mark.
     if (el.matches("input:not([type='checkbox'], [type='radio'], [type='range'], [type='button'], [type='submit']), textarea, [contenteditable='true']")) return;
     // A row of a menu or a list he arrows through is lit as the row he is on (Radix, cmdk), not ringed.
-    if (el.matches('[data-highlighted], [data-selected="true"], [aria-selected="true"]')) return;
+    if (el.matches('[data-highlighted], [data-selected="true"], [role="option"][aria-selected="true"]')) return;
     const s = getComputedStyle(el);
     if (s.outlineStyle !== "none" && parseFloat(s.outlineWidth) > 0) {
       const on = ground(parseFloat(s.outlineOffset) < 0 ? el : el.parentElement);
       const c = ink(s.outlineColor);
-      if (on && c[3] > 0) { const got = ratio(over2(c, on), on); if (got < 2.95) add("faint ring", el, `its focus outline is ${got.toFixed(2)}:1 on what is behind it, under 3:1 (${s.outlineColor} on rgb(${on.map(Math.round).join(", ")}))`); }
+      if (on) { const got = ratio(compositeOver(c, on), on); if (got < 3) add("faint ring", el, `its focus outline is ${got.toFixed(2)}:1 on what is behind it, under 3:1 (${s.outlineColor} on rgb(${on.map(Math.round).join(", ")}))`); }
       return;
     }
     // No outline: a rule for its focus that draws something, on it, inside it, or on what holds it.

@@ -2527,7 +2527,8 @@ button.home-plan:hover { color: var(--text); }
 .seg, .side-tabs { position: relative; }
 .seg-item, .side-tabs button { position: relative; z-index: 1; }
 .seg-ghost { position: absolute; z-index: 0; pointer-events: none; }
-:is(.seg-item, .side-tabs button).seg-landing { background: none; box-shadow: none; }
+:is(.seg-item, .side-tabs button).seg-landing { background: none; }
+:is(.seg-item, .side-tabs button).seg-landing:not(:focus-visible) { box-shadow: none; }
 .switch { position: relative; width: 32px; height: 18px; flex: none; border-radius: 999px; background: var(--bg-active); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.4); transition: background-color var(--t-2); }
 .switch[data-state="checked"] { background: var(--c-green); }
 .switch:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus); }
@@ -4338,8 +4339,8 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .ask-edit-btn:hover { color: var(--text); background: var(--bg-hover); }
 /* A message waiting for the reply being written (D301): his bubble at 0.6, and when it goes. */
 .ask-queued { align-self: flex-end; max-width: 80%; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
-/* 0.8, not 0.6: a waiting message is still his to read, and at 0.6 its muted words fell to 3.4:1 (F-new-waiting-message). */
-.ask-queued .ask-me { max-width: 100%; opacity: 0.8; }
+/* Keep the waiting bubble at 0.6 (D301). Use full text colour so it stays readable (F-new-waiting-message). */
+.ask-queued .ask-me { max-width: 100%; color: var(--text); opacity: 0.6; }
 .ask-queued .ask-me:hover, .ask-queued .ask-me:focus-within { opacity: 1; }
 .ask-queued-note { font-size: 12px; color: var(--faint); }
 .tutor .field.ask-edit { display: block; align-self: flex-end; width: 80%; border-radius: 14px 14px 4px 14px; }

@@ -322,3 +322,26 @@ journey("every-control sweep: a slow call left out two seconds with nothing in v
   if (/silent wait: [^;]*“probe ask(s|ed) once”/.test(seen)) throw new Error(`a press whose call had answered was blamed for another call with the same words: ${seen}`);
   if (!/silent wait: [^;]*“probe that asks”/.test(seen)) throw new Error(`a press whose ask was out two seconds with nothing in view was no finding: ${seen || "none"}`);
 });
+
+// A trigger is still visible with its menu closed. A selected tab still needs keyboard focus.
+journey("every-control sweep: visible closed triggers, selected tabs and transparent outlines", async (page) => {
+  await page.setContent(`<main class="app" style="background:white">
+    <button data-state="closed" style="background:white;color:#777"><span>probe contrast</span></button>
+    <button role="tab" aria-selected="true" style="outline:none">probe tab</button>
+    <button style="outline:2px solid transparent">probe outline</button>
+  </main>`);
+  const check = () => page.evaluate(() => (window as unknown as { __controlsCheck: () => Promise<string[]> }).__controlsCheck());
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await check();
+  await page.keyboard.press("Tab");
+  const seen = (await check()).join("; ");
+  await page.evaluate(() => {
+    const w = window as unknown as { __controls: Map<string, string> };
+    for (const k of [...w.__controls.keys()]) if (k.includes("probe")) w.__controls.delete(k);
+    document.body.replaceChildren();
+  });
+  for (const [rule, label] of [["low contrast", "probe contrast"], ["no ring", "probe tab"], ["faint ring", "probe outline"]] as const) {
+    if (!seen.split("; ").some((f) => f.startsWith(rule) && f.includes(label))) throw new Error(`missed ${label}: ${seen || "none"}`);
+  }
+});
