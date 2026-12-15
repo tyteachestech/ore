@@ -42,6 +42,8 @@ function indentOf(line: string): { cols: number; lead: number } {
 }
 const LIST_ITEM = /^( {0,3}(?:[-+*]|\d{1,9}[.)]))([ \t]+|$)/;
 
+const quoteDepth = (prefix: string) => prefix.match(/>/g)?.length ?? 0;
+
 /** Which characters are code (a fenced block's lines, an indented block's, a code span's text), where Markdown
  *  syntax does not apply: the reader shows each one as written. 1 marks code, 2 a fence line (never shown).
  *  An indented block is CommonMark's: 4 columns in, not a paragraph's lazy line, and in a list 4 past the item's text. */
@@ -66,7 +68,7 @@ export function codeOf(md: string): Uint8Array {
     }
     if (open) {
       const close = line.match(/^[ \t>]*(`{3,}|~{3,})[ \t]*$/);
-      if (close && close[1]![0] === open.ch && close[1]!.length >= open.len) {
+      if (close && close[1]![0] === open.ch && close[1]!.length >= open.len && quoteDepth(close[0]) === open.quotes) {
         open = null;
         code.fill(2, at + line.indexOf(close[1]!), end);
       } else {
@@ -84,7 +86,7 @@ export function codeOf(md: string): Uint8Array {
     } else {
       const m = line.match(/^((?:[ \t]*(?:>[ \t]?|[-+*][ \t]+|\d{1,9}[.)][ \t]+))*[ \t]*)(`{3,}|~{3,})(.*)$/);
       if (m && !(m[2]![0] === "`" && m[3]!.includes("`"))) {
-        open = { ch: m[2]![0]!, len: m[2]!.length, quotes: (m[1]!.match(/>/g) ?? []).length };
+        open = { ch: m[2]![0]!, len: m[2]!.length, quotes: quoteDepth(m[1]!) };
         code.fill(2, at + m[1]!.length, end);
       }
     }

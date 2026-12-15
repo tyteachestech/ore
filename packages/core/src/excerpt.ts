@@ -11,30 +11,40 @@ import { codeOf, passageText } from "./text-map.ts";
 function* openingBlocks(md: string) {
   // Ordinary prose only needs Markdown parsing as far as the first useful paragraph.
   const code = md.includes("```") || md.includes("~~~") ? codeOf(md) : undefined;
-  let start = 0, fenced = false;
+  let start = 0, fenced = false, underline = 0;
+  function* blocksTo(limit: number) {
+    let from = start;
+    // A dash can be a heading underline, a divider or an empty list item. Parse once
+    // through the last candidate in this block, never a growing prefix for each dash.
+    if (underline > start) {
+      const { fromMarkdown } = require("mdast-util-from-markdown") as typeof import("mdast-util-from-markdown");
+      for (const node of fromMarkdown(md.slice(start, underline)).children) {
+        const breaks = node.type === "list" ? node.children.filter((item) => !item.children.length)
+          : node.type === "heading" || node.type === "thematicBreak" ? [node] : [];
+        for (const part of breaks) {
+          const before = start + part.position!.start.offset!;
+          if (before > from) yield md.slice(from, before);
+          from = start + part.position!.end.offset! + 1;
+        }
+      }
+    }
+    if (from < limit) yield md.slice(from, limit);
+  }
   for (const m of md.matchAll(/^.*$/gm)) {
     const end = m.index + m[0].length;
     if (code?.subarray(m.index, end).includes(2)) {
       fenced = !fenced;
       const boundary = fenced ? m.index : end + 1;
-      if (boundary > start) yield md.slice(start, boundary);
+      if (boundary > start) yield* blocksTo(boundary);
       start = boundary;
     } else if (!fenced && /^(?:[ \t]*$| {0,3}#{1,6}[ \t])/.test(m[0])) {
-      if (m.index > start) yield md.slice(start, m.index);
+      if (m.index > start) yield* blocksTo(m.index);
       start = end + 1;
     } else if (!fenced && /^ {0,3}(?:-+|=+)[ \t]*$/.test(m[0]) && m.index > start) {
-      // A line of dashes can underline a title or divide sections. Parse only a
-      // candidate block, and keep the prose or list before a divider.
-      const { fromMarkdown } = require("mdast-util-from-markdown") as typeof import("mdast-util-from-markdown");
-      const node = fromMarkdown(md.slice(start, end)).children.at(-1);
-      if (node?.type === "heading" || node?.type === "thematicBreak") {
-        const before = node.position?.start.offset;
-        if (before) yield md.slice(start, start + before);
-        start = end + 1;
-      }
+      underline = end;
     }
   }
-  if (start < md.length) yield md.slice(start);
+  if (start < md.length) yield* blocksTo(md.length);
 }
 
 /** The path from a list row already names the right copy, even in a renamed folder. Previewing it

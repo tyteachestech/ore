@@ -11,8 +11,9 @@ export function sourceHeadings(body: string) {
   // on one line from the start of a block. Keep the common case of a prose book cheap.
   const code = body.includes("```") || body.includes("~~~") ? codeOf(body) : undefined;
   let from = 0;
-  for (const m of body.matchAll(/^ {0,3}(?:(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*|(?:`{3,}|~{3,}).*|(-+|=+)[ \t]*|[ \t]*)\r?$/gm)) {
+  for (const m of body.matchAll(/^ {0,3}(?:(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*|(-+|=+)[ \t]*|(`{3,}|~{3,}).*|[ \t]*)\r?$/gm)) {
     const inCode = code?.[m.index + m[0].search(/\S/)];
+    if (m[4] && inCode !== 2) continue; // Inline code can start an underlined title.
     if (!inCode && m[1]) {
       headings.push({ start: m.index, level: m[1].length, title: passageText(m[2]!).trim() });
     } else if (!inCode && m[3] && from < m.index) {

@@ -24,6 +24,8 @@ test("the first passage keeps comments and operators across blank lines in fence
     });
     expect(sourceExcerpt(lib, relative(lib.root, item.docPath))?.text).toBe("# Compare input x*y");
   }
+  const quoted = await createItem(lib, { type: "markdown", title: "Example", body: "> ~~~md\n> > ~~~\n> # comment\n> ~~~\nNext" });
+  expect(sourceExcerpt(lib, relative(lib.root, quoted.docPath))?.text).toBe("> ~~~ # comment");
 });
 
 test("a fence cut off by the opening limit still protects its code", async () => {
@@ -74,8 +76,31 @@ test("the first passage skips underlined headings without skipping a list before
     ["An imported chapter\r\n=======\r\n\r\n", "Try retrieval before rereading."],
     ["Methods **and**\nresults\n------\n", "Try retrieval before rereading."],
     ["- Plan\n---\n", "Plan"],
+    ["Practice\n========\nMethods\n-------\n", "Try retrieval before rereading."],
+    ["Methods\n-\n", "Try retrieval before rereading."],
   ] as const) {
     const item = await createItem(lib, { type: "markdown", title: "Notes", body: first + "Try retrieval before rereading." });
     expect(sourceExcerpt(lib, relative(lib.root, item.docPath))?.text).toBe(passage);
   }
+});
+
+test("a long outline takes at most one Markdown parse and ordinary prose takes none", async () => {
+  const lib = await tempLibrary();
+  const plain = await createItem(lib, { type: "markdown", title: "Prose", body: "Read this first.\n\nTitle\n-----" });
+  const outline = await createItem(lib, { type: "markdown", title: "Outline", body: "- Plan\n" + "-\n".repeat(128) });
+  const { result } = readProbe(lib, `
+    const parser = Bun.resolveSync("mdast-util-from-markdown", core);
+    const { fromMarkdown } = await import(parser);
+    let calls = 0;
+    mock.module(parser, () => ({ fromMarkdown(md) { calls++; return fromMarkdown(md); } }));
+    const { sourceExcerpt } = await import(core + "excerpt.ts");
+    const first = sourceExcerpt(lib, ${JSON.stringify(relative(lib.root, plain.docPath))});
+    const prose = calls;
+    const list = sourceExcerpt(lib, ${JSON.stringify(relative(lib.root, outline.docPath))});
+    const result = { first, prose, list, calls };
+  `);
+  expect(result.first.text).toBe("Read this first.");
+  expect(result.prose).toBe(0);
+  expect(result.list.text).toBe("Plan");
+  expect(result.calls).toBeLessThanOrEqual(1);
 });
