@@ -3628,6 +3628,7 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 /* At the largest type size on a small phone the extra padding pushed Hint off the left.
    Leave its target at 44 pt and wrap a longer action (Show answer, In my head) when needed. */
 .phone .review-card > .review-foot { flex-wrap: wrap; }
+.phone .review-card > .review-foot button { min-width: 44px; }
 @media (max-width: 375px) {
   .phone .review-card > .review-foot button { padding-inline: 8px; }
   .phone .quiz-sure button { padding-inline: 4px; }

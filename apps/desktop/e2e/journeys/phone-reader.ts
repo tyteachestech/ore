@@ -67,12 +67,18 @@ journey("phone: Source actions puts study first, keeps the file tools and opens 
   await tap(page, study.getByRole("button", { name: "Review this source" }));
   const review = page.locator(".phone-full .review");
   await review.locator("#review-check").waitFor();
-  // A fast push could end this check before the exercise appeared. At this size Hint ran off the left.
-  await until("the answer actions fit the narrow screen", () => review.locator(".review-card > .review-foot button").evaluateAll((buttons) =>
+  // Large type pushed Hint off the left. At small sizes the padding alone left less than a full tap.
+  const actionsFit = () => review.locator(".review-card > .review-foot button").evaluateAll((buttons) =>
     buttons.length >= 2 && buttons.every((b) => {
       const r = b.getBoundingClientRect();
       return r.left >= 0 && r.right <= innerWidth && r.width >= 44 && r.height >= 44 && b.scrollWidth <= b.clientWidth + 1;
-    })));
+    }));
+  await until("the answer actions fit the narrow screen", actionsFit);
+  await page.evaluate(() => {
+    document.documentElement.style.setProperty("--type", String(14 / 17));
+    document.documentElement.style.removeProperty("--bold");
+  });
+  await until("even the short Hint label keeps a 44 pt tap", actionsFit);
 }, "phone");
 
 journey("phone: every row of a source's ⋯ sheet has its icon", async (page) => {
