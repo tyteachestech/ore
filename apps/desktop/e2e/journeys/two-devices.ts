@@ -39,10 +39,18 @@ journey("two devices: a note line the Mac wrote is kept when the phone, open on 
 });
 
 journey("two devices: a rename and an archive made on the Mac aren't undone by the phone's next tap on that source (F765)", async (mac) => {
-  const id = await idOf(STORY);
+  const { id, path } = ((await ore("ls")) as { id: string; title: string; path: string }[]).find((i) => i.title === STORY)!;
   const phone = await phoneOnMacLibrary();
   try {
     await phone.locator(".home-read").first().waitFor();
+    // After an idle second, Search should still be able to preview a listed source without a
+    // folder scan. The next write must still see any changes the Mac has made.
+    const lastScan = () => phone.evaluate(async (fs) => (await import(fs)).syncState().scanned, "/src/phone/fs.ts");
+    await scanDue(phone);
+    const before = await lastScan();
+    const [opening] = await phoneOre(phone, "excerpt", path);
+    if (opening?.id !== id || !opening.text) throw new Error("missing phone preview for the listed source");
+    if ((await lastScan()) !== before) throw new Error("previewing one source scanned the whole folder");
     // On the Mac: renamed, then archived, while the phone shows Today.
     await ore("edit", id, "--title", "Spine, renamed on the Mac");
     await ore("archive", id);
