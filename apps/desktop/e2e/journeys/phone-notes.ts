@@ -220,6 +220,18 @@ journey("phone: New skill in Skills names one in place and opens its page; a nam
     await page.locator(".phone-skills section button").filter({ hasText: name }).waitFor();
 }, "phone");
 
+// F1377. Only iOS moves the caret to the wrong paragraph when the editor's scroller shrinks.
+// In WebKit we can still check that opening the keyboard leaves the scroll area at its full height.
+const noteFrame = async (note: import("playwright").Locator) => {
+  const room = await note.evaluate((el) => {
+    const pane = el.closest(".mynotes-text, .phone-note")!;
+    const bar = document.querySelector(".kb-bar")!.getBoundingClientRect();
+    return { bottom: pane.getBoundingClientRect().bottom, screen: innerHeight, bar: bar.top };
+  });
+  if (room.bar >= room.screen - 300 || room.bottom < room.screen - 1)
+    throw new Error(`the note moved when the keyboard opened: ${JSON.stringify(room)}`);
+};
+
 journey("phone: typing a long note keeps the line being typed above the keyboard bar", async (page) => {
   // Found in the Simulator: iOS reveals the caret just above its own keyboard, under the note's bar, so as a
   // note grew its last line and the caret went under the bar and he typed blind.
@@ -229,6 +241,8 @@ journey("phone: typing a long note keeps the line being typed above the keyboard
   await tap(page, note);
   // A browser has no on-screen keyboard: stand one in, as the app's own measure of it sets.
   await page.evaluate(() => document.documentElement.style.setProperty("--keyboard", "300px"));
+  await page.locator(".kb-bar").waitFor();
+  await noteFrame(note);
   await page.keyboard.press("Meta+ArrowDown");
   for (let i = 0; i < 14; i++) await page.keyboard.type(` line ${i} of a note that keeps growing past the bottom of the screen while he types it.`);
   // Where the caret is: its own box, or on a new empty line (which gives none) its line's.
@@ -315,6 +329,7 @@ journey("phone: a skill note's link results stay above the keyboard bar and inse
   };
   await pick("Testing Eff", TESTING);
   await keyboardUp(page, 300);
+  await noteFrame(note);
   await page.keyboard.press("Enter");
   await page.keyboard.type("[[");
   await pick("Building Effective Agents", "Building Effective Agents");
@@ -513,7 +528,10 @@ journey("phone: the note's keyboard bar fits the screen, and the + menu stays un
   const menu = page.locator(".note-menu");
   await menu.waitFor();
   const head = await page.locator(".phone-source > .phone-bar").boundingBox();
-  await until("the + menu starts below the header", async () => ((await menu.boundingBox())?.y ?? 0) >= head!.y + head!.height);
+  await until("the + menu fits between the header and keyboard bar", async () => {
+    const box = await menu.boundingBox();
+    return !!box && box.y >= head!.y + head!.height && box.y + box.height <= (await bar.boundingBox())!.y + 1;
+  });
 }, "phone");
 
 journey("phone: a source's edit fields and the note's keyboard bar answer a 44pt touch", async (page) => {
