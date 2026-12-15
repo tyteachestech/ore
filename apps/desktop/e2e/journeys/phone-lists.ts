@@ -421,7 +421,9 @@ journey("phone: an episode is in at once, says how far its transcript is, and fi
   await tap(page, actions);
   await sheet.waitFor();
   if (await finish.count()) throw new Error("Source actions offered Finish before the transcript was in");
-  await page.keyboard.press("Escape");
+  // Escape can land on the page in the frame before focus reaches the sheet (F61).
+  // Send it to that target even on a runner where the sheet has already taken focus.
+  await page.evaluate(() => { document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); });
   await sheet.waitFor({ state: "detached" });
   // It plays meanwhile, from the episode's own address: he needn't wait for the words to listen.
   await page.locator(".player-pin:has(.player.audio)").waitFor();
