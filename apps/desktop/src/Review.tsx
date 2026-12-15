@@ -62,7 +62,7 @@ type Phase = "answer" | "checked" | "edit";
 type Passage = { item: string; title: string; quotes: { text: string; at: string; time?: string }[] };
 /** An exercise as he had it on screen when he put it off: ⌘Z brings it back so (D192). */
 type Shown = {
-  card: CardFull; phase: "answer" | "checked"; answer: string; conf?: number; inHead: boolean; cued: number; tried: boolean; firstTry: string; grade: Grade | null; read: Grade | null; marks: (boolean | undefined)[] | null;
+  card: CardFull; phase: "answer" | "checked"; answer: string; skippedFact?: string; conf?: number; inHead: boolean; cued: number; tried: boolean; firstTry: string; grade: Grade | null; read: Grade | null; marks: (boolean | undefined)[] | null;
   remark: boolean; gradeError: string | null; passage: Passage | null; quoteAt: number; passageGone: string | null; asking: boolean;
 };
 type Rating = 1 | 2 | 3 | 4;
@@ -150,6 +150,8 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   const [elsewhere, setElsewhere] = useState<{ id: string; turn: number } | null>(null);
   const [phase, setPhase] = useState<Phase>("answer");
   const [answer, setAnswer] = useState("");
+  // No idea keeps a partial Fact for comparison only. The review itself still has no answer.
+  const [skippedFact, setSkippedFact] = useState<string>();
   const [conf, setConf] = useState<number | undefined>();
   const [askSure, setAskSure] = useState(false);
   const [grade, setGrade] = useState<Grade | null>(null);
@@ -298,6 +300,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
     showing.current++;
     setPhase("answer");
     setAnswer("");
+    setSkippedFact(undefined);
     setConf(undefined);
     setAskSure(false);
     setGrade(null);
@@ -323,6 +326,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
     setCard(s.card);
     setPhase(s.phase);
     setAnswer(s.answer);
+    setSkippedFact(s.skippedFact);
     setConf(s.conf);
     setInHead(s.inHead);
     setCued(s.cued);
@@ -493,6 +497,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
       return;
     }
     if (noIdea) {
+      if (answerBar && card.kind === "card") setSkippedFact(answer.trim());
       setAnswer("");
       setConf(1);
     }
@@ -687,7 +692,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   /** What he has on screen, for ⌘Z after a Later. An Explain answer still being checked comes back to check
    *  again (that grade is dropped as it moves on), with what he typed and how sure he was. */
   const shownNow = (c: CardFull): Shown => {
-    const base = { card: c, answer, conf, cued, tried, firstTry: firstTry.current, read };
+    const base = { card: c, answer, skippedFact, conf, cued, tried, firstTry: firstTry.current, read };
     if (phase !== "checked" || (c.kind === "prompt" && !inHead && !marks && !gradeError))
       return { ...base, phase: "answer", inHead: false, grade: null, marks: null, remark: false, gradeError: null, passage: null, quoteAt: 0, passageGone: null, asking: false };
     // Ask open (D192): it comes back open, its chat kept as closing and opening it keeps it.
@@ -701,7 +706,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
     if (shown.phase !== "checked") return checkedKept.delete(card.id);
     const { card: _c, passage: _p, passageGone: _g, quoteAt: _q, asking: _a, ...rest } = shown;
     checkedKept.set(card.id, { asked: checkedOf(card), shown: rest });
-  }, [card, entry, phase, answer, conf, cued, tried, read, inHead, grade, marks, remark, gradeError]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [card, entry, phase, answer, skippedFact, conf, cued, tried, read, inHead, grade, marks, remark, gradeError]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Later (D192): the session puts it off; this is the exercise as he has it, kept for ⌘Z. None while it loads or its editor is open.
   // `answered`: he typed an answer or it was checked, so ⌘Z on its rating brings it back as it is (review-session.ts).
@@ -982,7 +987,8 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   // the four ratings are after (D364): one place for every exercise, and the exercise stands in the middle of the
   // window instead of over an empty lower half. The iPhone and the quick quiz keep them under the answer: on the
   // phone the keyboard covers the foot of the screen, and the quick quiz's window is too short for two bars.
-  const directAnswer = answerBar && card?.kind === "card" && !answer.trim();
+  const comparison = answer.trim() || (answerBar && skippedFact);
+  const directAnswer = answerBar && card?.kind === "card" && !comparison;
   const controls = phase === "answer" && card && (
     <>
       {card.kind === "card" && reading ? (
@@ -1238,7 +1244,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
                 {!inHead && !directAnswer && (
                   <div className="review-part">
                     <div className="quiz-kicker">Your answer</div>
-                    <p className="quiz-yours">{answer.trim() ? <Evidence answer={answer.trim()} quote={shownQuote} /> : <span className="quiz-faint">No idea</span>}</p>
+                    <p className="quiz-yours">{comparison ? <Evidence answer={comparison} quote={shownQuote} /> : <span className="quiz-faint">No idea</span>}</p>
                   </div>
                 )}
                 <div className="review-part" data-part="answer" data-direct={directAnswer || undefined}>

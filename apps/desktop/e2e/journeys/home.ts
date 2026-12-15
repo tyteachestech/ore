@@ -188,6 +188,16 @@ journey("Home: every Continue reading picture sits in one wide box, a page from 
       return [...el.children].filter((c) => { const b = c.getBoundingClientRect(); return b.top < line.bottom - 2 && b.right > line.right + 1; }).map((c) => c.textContent);
     });
     if (stub.length) throw new Error(`in a narrow column these run off the line instead of dropping: ${stub.join(", ")}`);
+    // A missing cover gives the title room even beside real artwork (F-new-swipe-mixed-cover).
+    rmSync(files[2]!);
+    await page.reload();
+    const plain = "A very long title about";
+    await row(plain).locator(".thumb.none").waitFor();
+    const icon = await box(plain, ".thumb-at");
+    const title = await box(plain, ".title");
+    if (!near(icon.width, 30) || !near((await box(TESTING, "img.thumb")).width, 96) || !near(title.x + 66, (await box(TESTING, ".title")).x)) {
+      throw new Error(`the missing cover takes ${icon.width}px beside a real one`);
+    }
   } finally {
     for (const f of files) rmSync(f, { force: true });
   }

@@ -536,7 +536,11 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
 
   const find = filter?.trim();
   const byId = find && annotations ? new Map(annotations.map((a) => [a.id, a])) : null;
-  const listed = (qs ?? []).filter((q) => !find || rankScore([questionText(q), q.exact, byId?.get(q.id)?.note ?? "", ...q.answers.map((a) => a.text)], find) > 0);
+  const excerptOf = (q: Question, match = q.matches.find((m) => m.item === item)) => {
+    const passage = context && (match?.quote || (q.here === "from" && !q.typed && q.exact));
+    return passage ? passageText(passage) : "";
+  };
+  const listed = (qs ?? []).filter((q) => !find || rankScore([questionText(q), q.exact, excerptOf(q), byId?.get(q.id)?.note ?? "", ...q.answers.map((a) => a.text)], find) > 0);
   const here = listed.filter((q) => q.here === "match");
   // In Collected only those asked in this source (D219): the skill's others are on its page, and here, under
   // "Key points" and "Highlights" from this source, they read as this source's.
@@ -562,8 +566,7 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
     const match = q.matches.find((m) => m.item === item);
     const done = q.status === "done";
     const title = questionText(q);
-    const passage = context && (match?.quote || (q.here === "from" && !q.typed && q.exact));
-    const excerpt = passage && passageText(passage);
+    const excerpt = excerptOf(q, match);
     const actions: MenuAction[] = [
       ...(done ? [] : [{ id: "answer", label: "Answer…", run: () => setOpen(q.id) }]),
       ...(match?.quote ? [{ id: "jump", label: "Jump to the passage", run: () => onJumpQuote({ quote: match.quote!, start: match.start }) }] : []),

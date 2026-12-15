@@ -38,7 +38,7 @@ import { TitleField } from "../TitleField";
 import { skillMenu } from "./skill-menu";
 import { Exercises } from "../Exercises";
 import { manyImportanceActions, sourceImportanceActions } from "../importance";
-import { courseThumb, fillOwed, lessonsOf, opt, ore, pullFromMac, searchFieldsOf, shareOpen, shareSkills, type Item, type Skill, touched } from "../ore";
+import { courseThumb, fillOwed, lessonsOf, opt, ore, pullFromMac, searchFieldsOf, shareOpen, shareSkills, type Item, type Skill, touched, whileOut } from "../ore";
 import { Reader } from "../Reader";
 import { Review } from "../Review";
 import { Thumb } from "../Thumb";
@@ -447,7 +447,8 @@ function NewSkill({ skills, onDone, onFailed }: {
     if (taken) return setError(`“${taken.name}” is taken`);
     setBusy(true);
     try {
-      const made = await ore<Skill>("skills", "add", opt("name", n), opt("collection", ""));
+      // Undo needs the new skill's ID. Wait for skillMade to put that step on the history.
+      const made = await whileOut(ore<Skill>("skills", "add", opt("name", n), opt("collection", "")));
       // As on the Mac, keep the write and its Undo when he has left this field. Leave his new page alone.
       onDone(made, !!form.current && !form.current.closest("[inert]"));
     } catch (e) {
@@ -881,23 +882,33 @@ export function PhoneApp() {
     setNoting(false);
     setOpenId(id);
   };
-  /** A post tapped in the Feed opens in the reader as a preview (`ore feed open` reads it here, through the shell's
-   *  fetch). He went elsewhere, or tapped another post, while it loaded: it never opens over that, and its preview goes. */
-  const openingPost = useRef<string | null>(null);
-  const elsewhere = useRef(false);
-  elsewhere.current = tab !== "feed" || !!openId || !!reviewing || !!skill || settings;
+  // Leaving and returning is still a change of destination, including Search over the same tab.
+  const destination = useRef(0);
+  useLayoutEffect(() => { destination.current++; }, [tab, openId, reviewing, skill, skillSub, skillNote, course, settings, searching, following, naming, editingSkill, exercisesOf, picking]);
+  // Closing Add after success is part of that same request. Opening another sheet is a new one.
+  useLayoutEffect(() => { if (adding) destination.current++; }, [adding]);
+  /** A post tapped in the Feed opens in the reader as a preview. He went elsewhere, or tapped another
+   *  post, while it loaded: it never opens over that, and its preview goes. */
+  const openingPost = useRef<{ url: string; at: number } | null>(null);
   const openPost = async (post: FeedPost) => {
-    if (openingPost.current === post.url) return;
-    openingPost.current = post.url;
+    if (openingPost.current?.url === post.url) {
+      openingPost.current.at = destination.current;
+      return;
+    }
+    const request = { url: post.url, at: destination.current };
+    openingPost.current = request;
     try {
       const r = await ore<{ id: string; title: string; preview: boolean }>("feed", "open", post.url);
-      const mine = openingPost.current === post.url;
+      const mine = openingPost.current === request;
       if (mine) openingPost.current = null;
-      if (!mine || elsewhere.current) return void (r.preview && ore("feed", "close", r.id).catch(() => {}));
+      if (!mine || request.at !== destination.current) {
+        if (r.preview && openingPost.current?.url !== post.url && !previews.current.has(r.id)) void ore("feed", "close", r.id).catch(() => {});
+        return;
+      }
       if (r.preview) previews.current.set(r.id, r.title);
       open(r.id);
     } catch (e) {
-      if (openingPost.current === post.url) openingPost.current = null;
+      if (openingPost.current === request) openingPost.current = null;
       notify(errorText(e), "error");
     }
   };
@@ -977,6 +988,12 @@ export function PhoneApp() {
   }, [wanted, items, reading]);
   /** Text pasted into Add is a source at once: it opens when its sheet was still up, as on the Mac (D109), and the
    *  toast says what happened, each with Undo: new (archived again), filed under a skill too, or back from Archived. */
+  const added = (text: AddedText | undefined, show: boolean) => {
+    if (!text) return void refresh().then(bringIn);
+    const here = destination.current;
+    // The refresh can finish after he leaves. Keep the new source and its Undo in either case.
+    void whileOut(refresh().then(() => addedText(text, show && destination.current === here)));
+  };
   const addedText = (t: AddedText, show: boolean) => {
     const archived = (on: boolean) => () => {
       // Undo takes back the page the add opened too, as the Mac's does.
@@ -1238,6 +1255,12 @@ export function PhoneApp() {
   const pushed = !!(skillOf || courseOf.length || settings || over);
   const covered = !!child || pushed;
   const childItems = child === "archive" ? archived : loose;
+  // Only the page in front can announce the read. Archive loads separately on its first visit.
+  const readStatus = error ? <p className="phone-error">{error}</p> : (child ? childItems === null : !loaded) && (
+    <p className="phone-empty phone-opening">
+      <Working label="Opening your library" stage="read" />
+    </p>
+  );
   const closeList = () => {
     flushSync(() => go(rootTab));
     const button = document.querySelector<HTMLElement>(".phone-root .phone-list-link");
@@ -1264,13 +1287,7 @@ export function PhoneApp() {
             {add}
           </header>
           <LibraryPage tab={rootTab} onPull={rootTab === "feed" ? () => feedRefresh.current?.() : search}>
-            {error && <p className="phone-error">{error}</p>}
-            {/* The library is read from iCloud's folder at launch: a moment on a big one, said once it is felt. */}
-            {!loaded && !error && (
-              <p className="phone-empty phone-opening">
-                <Working label="Opening your library" stage="read" />
-              </p>
-            )}
+            {!child && readStatus}
             {/* A share's Open lands here: what is still downloading or being heard shows where he is looking. */}
             {rootTab === "today" && waiting.length > 0 && (
               <div className="phone-sources phone-coming">
@@ -1434,9 +1451,9 @@ export function PhoneApp() {
             </button>
           </Back>
           <LibraryPage tab={child} onPull={search}>
-            {error && <p className="phone-error">{error}</p>}
             <SourceList
               title={TAB_NAMES[child]}
+              head={readStatus}
               items={childItems}
               onOpen={open}
               row={row}
@@ -1556,9 +1573,9 @@ export function PhoneApp() {
           onClose={() => setSearching(false)}
         />
       )}
-      {following && <AddLink follow start={following === true ? undefined : following} onClose={() => setFollowing(false)} onAdded={() => {}} onFollowed={followed} />}
+      {following && <AddLink notify={notify} follow start={following === true ? undefined : following} onClose={() => setFollowing(false)} onAdded={() => {}} onFollowed={followed} />}
       {picking && !over && !searching && !adding && <PickBar n={many.length} actions={manyActions(many)} onClear={() => setPicking(null)} />}
-      {adding && <AddLink skill={addTo} onClose={() => (setAdding(false), setAddTo(undefined))} onAdded={(t, show) => void refresh().then(() => (t ? addedText(t, show) : bringIn()))} />}
+      {adding && <AddLink notify={notify} skill={addTo} onClose={() => (setAdding(false), setAddTo(undefined))} onAdded={added} />}
       {editingSkill && skills.some((s) => s.id === editingSkill) && (
         <SkillEditor
           skill={skills.find((s) => s.id === editingSkill)!}

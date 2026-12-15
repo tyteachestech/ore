@@ -282,8 +282,11 @@ journey("phone: No skill in Skills lists the sources with no skill, only while t
     });
   });
   // The saved No skill list still opens. Back leads to Skills, where that row has now gone.
+  await page.addInitScript(() => ((window as unknown as { __ORE_SLOW?: object }).__ORE_SLOW = { ls: 1600 }));
   await page.reload();
   await page.getByRole("heading", { name: "No skill", level: 1 }).waitFor();
+  await page.locator(".phone-sublist [role=status]").filter({ hasText: "Opening" }).waitFor({ timeout: 3000 });
+  await page.locator(".phone-sublist .phone-empty", { hasText: "Nothing here yet" }).waitFor();
   await tap(page, page.getByRole("button", { name: "Skills", exact: true }));
   await page.locator(".phone-sublist").waitFor({ state: "detached" });
   await page.locator(".phone-skills section button").first().waitFor();
@@ -412,6 +415,14 @@ journey("phone: an episode is in at once, says how far its transcript is, and fi
   const wait = page.locator(".doc-empty .filling");
   await wait.filter({ hasText: "Transcribing" }).waitFor();
   await wait.getByText("Keep Ore open to finish.").waitFor();
+  const actions = page.getByRole("button", { name: "Source actions" });
+  const sheet = page.getByRole("dialog", { name: "Source actions" });
+  const finish = sheet.locator("button .name").filter({ hasText: /^Finish$/ });
+  await tap(page, actions);
+  await sheet.waitFor();
+  if (await finish.count()) throw new Error("Source actions offered Finish before the transcript was in");
+  await page.keyboard.press("Escape");
+  await sheet.waitFor({ state: "detached" });
   // It plays meanwhile, from the episode's own address: he needn't wait for the words to listen.
   await page.locator(".player-pin:has(.player.audio)").waitFor();
   await fits44(page, ".player.audio .ctl.play", "Play");
@@ -424,6 +435,8 @@ journey("phone: an episode is in at once, says how far its transcript is, and fi
   // It plays on from where it was: the transcript landing doesn't swap the audio under him.
   if (await page.locator(".video-error").count() || (await page.locator(".player.audio .ctl.play").isDisabled())) throw new Error("the transcript landing stopped the episode's audio");
   if (process.env.ORE_SHOT) await page.screenshot({ path: process.env.ORE_SHOT.replace(".png", "-after.png") });
+  await tap(page, actions);
+  await finish.waitFor();
 }, "phone");
 
 const RICH_TEXT = "Spacing in practice\nSpread reviews out\nMix the kinds\nconst gap = days(3);";
@@ -482,6 +495,20 @@ journey("phone: dragging down in a long paste scrolls it back up instead of clos
   }));
   const submit = (await sheet.getByRole("button", { name: "Add", exact: true }).boundingBox())!;
   if (!fits || submit.y + submit.height > (await field.boundingBox())!.y) throw new Error("Add, Close and the two pickers must stay above the keyboard, with Add above the paste");
+
+  // On a short screen the whole form scrolls. Dragging back from a picker must reach
+  // the header before a new swipe down can dismiss the sheet.
+  await page.setViewportSize({ width: 320, height: 568 });
+  await keyboardUp(page, 300);
+  await until("the form itself scrolls to the pickers", () => sheet.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+    return el.scrollTop > 0;
+  }));
+  const picker = (await sheet.getByRole("button", { name: "Choose a file" }).boundingBox())!;
+  await swipe(page, [100, picker.y + 15], [100, picker.y + 150], 200, true);
+  await Bun.sleep(400);
+  if (!(await sheet.count())) throw new Error("scrolling back to Add from the file picker closed the form");
+  await sheet.evaluate((el) => { el.scrollTop = 0; });
   await tap(page, sheet.getByRole("button", { name: "Close add" }));
   await sheet.waitFor({ state: "detached" });
 }, "phone");
@@ -696,8 +723,13 @@ journey("phone: one tap reaches each bottom destination and Back returns from Ar
     await tap(page, nav.getByRole("button", { name, exact: true }));
     await check(name);
   }
+  await page.evaluate(() => ((window as unknown as { __ORE_SLOW?: object }).__ORE_SLOW = { ls: 1600 }));
   await tap(page, page.getByRole("button", { name: "Archive", exact: true }));
   await page.getByRole("heading", { level: 1, name: "Archive" }).waitFor();
+  const opening = page.locator(".phone-sublist [role=status]").filter({ hasText: "Opening" });
+  await opening.waitFor({ timeout: 3000 });
+  await page.evaluate(() => delete (window as unknown as { __ORE_SLOW?: object }).__ORE_SLOW);
+  await opening.waitFor({ state: "detached" });
   if (await nav.count()) throw new Error("The underlying bar remains reachable while reading Archive");
   await page.reload();
   await page.getByRole("heading", { level: 1, name: "Archive" }).waitFor();
@@ -1201,6 +1233,27 @@ journey("phone: Search wraps a long title instead of cutting it off, in Recent a
     await page.locator("[cmdk-input]").fill("transforming");
     await whole("a search");
     await tap(page, page.getByRole("button", { name: "Cancel", exact: true }));
+  });
+}, "phone");
+
+journey("phone: Search shows the right recording passage and time for its link and a year", async (page) => {
+  const title = "Harbour restoration";
+  const url = "https://example.com/harbour-recording";
+  await page.route("https://example.com/**", (r) => r.abort());
+  await phoneWith(page, async () => (await createItem(openLibrary(PHONE_LIB), {
+    type: "youtube", title, url, skills: ["learning"],
+    body: "[00:02] The harbour reopened.\n\n[00:42] In 2025 the jetty was restored.",
+  })).dir, async () => {
+    await tap(page, page.getByRole("button", { name: "Search" }));
+    const sheet = page.getByRole("dialog", { name: "Search" });
+    const row = sheet.getByRole("option").filter({ hasText: title });
+    await sheet.locator("input").fill(url);
+    await row.waitFor();
+    await row.getByText("The harbour reopened.").waitFor();
+    if (!(await row.getByText("Learning · 0:02").count())) throw new Error("the saved URL lost its skill or its opening time");
+    await sheet.locator("input").fill("2025");
+    await row.locator("mark", { hasText: "2025" }).waitFor();
+    if (!(await row.getByText("Learning · 0:42").count())) throw new Error(`a year took the wrong time: ${await row.innerText()}`);
   });
 }, "phone");
 

@@ -137,6 +137,10 @@ journey("tutor: words he selects in the source ride with his next message as a v
   await field.click();
   await chip.waitFor();
   await field.fill("A question I’m drafting");
+  await chip.locator(".tutor-chip-title").hover();
+  await page.locator(".hint", { hasText: words }).waitFor();
+  await chip.getByRole("button").hover();
+  await page.locator(".hint", { hasText: "Leave the selected words out" }).waitFor();
   await chip.getByRole("button").click();
   await until("the × took the chip out", async () => !(await chip.count()));
   if (!(await tutor.locator(".tutor-chip", { hasText: AGENTS }).isVisible()) || (await field.inputValue()) !== "A question I’m drafting") throw new Error("removing the quote lost the source or draft");

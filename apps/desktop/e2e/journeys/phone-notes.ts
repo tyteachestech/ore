@@ -116,6 +116,17 @@ journey("phone: a text add finishing after its sheet was closed leaves the next 
   if (!(await page.locator(".add-link").count())) throw new Error("the first add's end closed the sheet he was writing in");
   const v = await page.locator(".add-link .field").inputValue();
   if (v !== "My next note, half written") throw new Error(`the next note's words are gone: "${v}"`);
+
+  // This time the sheet closes itself on success. He goes elsewhere during the list refresh.
+  await page.evaluate(() => ((window as unknown as { __ORE_SLOW?: object }).__ORE_SLOW = { ls: 1800 }));
+  await tap(page, page.locator(".add-link").getByRole("button", { name: "Add", exact: true }));
+  await page.locator(".add-link").waitFor({ state: "detached" });
+  await phoneTab(page, "Skills");
+  await page.locator(".toast", { hasText: "My next note" }).waitFor();
+  if (await page.locator(".phone-reader").count()) throw new Error("the new source opened over Skills after Add closed");
+  await page.getByRole("heading", { name: "Skills", level: 1 }).waitFor();
+  await page.keyboard.press("Meta+z");
+  await page.locator(".toast", { hasText: "Undone: Added “My next note" }).waitFor();
 }, "phone");
 
 journey("phone: text added, undone and added again says it is back from Archived, with Undo, as on the Mac (F555)", async (page) => {
@@ -210,14 +221,21 @@ journey("phone: New skill in Skills names one in place and opens its page; a nam
     await settled(page);
     if (await page.locator(".phone-skill").count()) throw new Error(`Saving ${name} opened its page after leaving the field`);
   };
-  await saveWhileLeaving("Juggling clubs", () => phoneTab(page, "Today"));
+  await saveWhileLeaving("Juggling clubs", async () => {
+    await phoneTab(page, "Today");
+    await page.keyboard.press("Meta+z"); // the second creation hasn't answered yet
+  });
   await page.getByRole("heading", { name: "Today", exact: true }).waitFor();
+  const undone = await page.locator(".toast", { hasText: "Undone: Created skill" }).innerText();
+  if (!undone.includes("Juggling clubs")) throw new Error(`Undo took the previous skill: ${undone}`);
   await phoneTab(page, "Skills");
   await saveWhileLeaving("Juggling rings", () => tap(page, page.getByRole("button", { name: "Search", exact: true })));
   await page.locator(".palette-field input:focus").waitFor();
   await tap(page, page.locator(".palette-close"));
-  for (const name of ["Juggling clubs", "Juggling rings"])
-    await page.locator(".phone-skills section button").filter({ hasText: name }).waitFor();
+  const list = page.locator(".phone-skills section");
+  await list.getByText("Juggling rings", { exact: true }).waitFor();
+  await list.getByText("Juggling", { exact: true }).waitFor();
+  if (await list.getByText("Juggling clubs", { exact: true }).count()) throw new Error("the new skill survived Undo");
 }, "phone");
 
 // F1377. Only iOS moves the caret to the wrong paragraph when the editor's scroller shrinks.
@@ -429,14 +447,20 @@ journey("phone: a source added on the phone and a new skill each take ⌘Z (F160
 journey("phone: a refused link is read out and focus stays on the field; + Note puts focus on the note, with the source page out of reach (Codex sweep 3, a11y)", async (page) => {
   await tap(page, page.getByRole("button", { name: "Add a source", exact: true }));
   const field = page.locator(".add-link .field");
-  await field.fill("https://notalink");
+  await page.route("https://example.com/first-accepted", (r) => r.abort());
+  await field.fill("https://example.com/first-accepted\nhttps://notalink");
   await tap(page, page.getByRole("button", { name: "Add", exact: true }));
   const error = page.locator(".add-link [role=alert]");
   await error.waitFor();
   const id = await error.getAttribute("id");
   if ((await field.getAttribute("aria-describedby")) !== id || (await field.getAttribute("aria-invalid")) !== "true") throw new Error("the field isn't tied to its error");
   if (!(await field.evaluate((e) => e === document.activeElement))) throw new Error("focus left the field he has to fix");
+  if (await field.inputValue() !== "https://notalink") throw new Error("retrying would queue a link it had already accepted");
   await page.keyboard.press("Escape");
+  const first = page.locator(".phone-waiting").filter({ hasText: "example.com/first-accepted" });
+  await first.getByText("Your Mac will try it.").waitFor();
+  await tap(page, first.getByRole("button", { name: "Remove" }));
+  await first.waitFor({ state: "detached" });
   await phoneSource(page, TESTING);
   await tap(page, page.locator(".phone-tools .phone-note-tool"));
   await page.locator(".reader.noting").waitFor();

@@ -1,7 +1,8 @@
 import { join } from "node:path";
+import { readFileSync } from "node:fs";
 import { type Locator, type Page } from "playwright";
 import { $ } from "bun";
-import { AGENTS, doubleTap, askFieldIsPlain, fits44, itemFile, journey, longPassages, macChanges, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, pointAt, press as hold, tap, TESTING, until, phoneTab } from "../harness";
+import { AGENTS, doubleTap, askFieldIsPlain, fits44, itemFile, journey, longPassages, macChanges, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, pointAt, press as hold, swipe, tap, TESTING, until, phoneTab } from "../harness";
 
 // iPhone sizes, not the Mac's (Tyler 2026-11-13, option A): list titles 17 pt, every tap 44 pt, the bar's buttons round.
 journey("phone: Finish comes straight after a source's text, with the room for the bars under it (F88)", async (page) => {
@@ -30,6 +31,53 @@ journey("phone: Find makes room for Finish, and closing it brings Sections back 
   if (await sections.isVisible()) throw new Error("Sections can still cover Finish during Find");
   await tap(page, page.getByRole("button", { name: "Close find" }));
   await sections.waitFor();
+}, "phone");
+
+journey("phone: a quote in a long recording lands above the player and Collected stays available away from playback", async (page) => {
+  const { addHighlight, createItem, openLibrary, setNotes } = await import("../../../../packages/core/src/index");
+  const title = "A recording about bridges";
+  const exact = "Check the clearance before crossing.";
+  const lines = Array.from({ length: 55 }, (_, i) => i === 25 ? exact : `Bridge ${i + 1} carries walkers and cyclists over the water to the other side.`);
+  const time = (i: number) => "00:" + String(i).padStart(2, "0");
+  await phoneWith(page, async () => {
+    const lib = openLibrary(PHONE_LIB);
+    const source = await createItem(lib, {
+      type: "markdown", title,
+      body: lines.map((line, i) => `[${time(i)}] ${line}`).join("\n\n"),
+      transcript: "WEBVTT\n\n" + lines.map((line, i) => `00:${time(i)}.000 --> 00:${time(i + 1)}.000\n${line}`).join("\n\n"),
+      source: { ext: "wav", data: readFileSync(itemFile(PHONE_LIB, "lecture-4", "source.wav")) },
+    });
+    const mark = addHighlight(source, { intent: "keep", exact });
+    await setNotes(lib, source.meta.id, `[${title} ↗](ore:item/${source.meta.id}#highlight-${mark.id})\n\n“${exact}”`);
+    return source.dir;
+  }, async () => {
+    await phoneSource(page, title);
+    const bar = page.locator(".player-pin:has(.player.audio)");
+    await bar.waitFor();
+    await tap(page, page.locator(".phone-tools .phone-note-tool"));
+    await tap(page, page.locator(".phone-reader [contenteditable] a").filter({ hasText: title }));
+    await page.locator(".popup .field").waitFor();
+    const line = page.locator(".doc p", { hasText: exact });
+    const mark = (await line.boundingBox())!, player = (await bar.boundingBox())!;
+    if (mark.y < 0 || mark.y + mark.height > player.y) throw new Error(`the quote landed at ${mark.y}–${mark.y + mark.height}, the player starts at ${player.y}`);
+
+    await page.keyboard.press("Escape");
+    await page.locator(".popup").waitFor({ state: "detached" });
+    await until("the recording can play", async () => !(await bar.locator(".ctl.play").isDisabled()));
+    await tap(page, line.locator(".ts"));
+    await bar.getByRole("button", { name: "Pause" }).waitFor();
+    // Return to the opening lines while the voice carries on below the screen.
+    await page.locator(".reader-scroll").evaluate((el) => {
+      el.addEventListener("touchmove", () => { el.scrollTop = 0; }, { capture: true, once: true });
+    });
+    await swipe(page, [240, 290], [240, 560], 300, true);
+    await page.locator(".follow-down .back-current").waitFor({ timeout: 4000 });
+    const collected = page.locator(".phone-tools .collected-chip");
+    if (!(await collected.isVisible())) throw new Error("Collected disappeared while playback was below the screen");
+    await tap(page, collected);
+    await page.getByRole("heading", { name: "Collected" }).waitFor();
+    await page.locator("aside.mynotes button").filter({ hasText: "Highlights" }).first().waitFor();
+  });
 }, "phone");
 
 journey("phone: Source actions puts study first, keeps the file tools and opens Review", async (page) => {
@@ -205,6 +253,34 @@ journey("phone: reopening on a source while the library can't be listed still op
   } finally {
     await page.evaluate(() => (sessionStorage.removeItem("ore-e2e-fail-ls"), ((window as unknown as { __ORE_FAIL: Record<string, string> }).__ORE_FAIL = {})));
   }
+}, "phone");
+
+journey("phone: closing Add during a batch keeps progress, reports the failed file and imports the first one", async (page) => {
+  await tap(page, page.getByRole("button", { name: "Add a source", exact: true }));
+  type Pick = { failPick?: () => void };
+  await page.evaluate(() => {
+    const read = File.prototype.arrayBuffer;
+    File.prototype.arrayBuffer = function () {
+      if (this.name !== "second.md") return read.call(this);
+      return new Promise<ArrayBuffer>((_, reject) => {
+        (window as Pick).failPick = () => reject(new Error("Download failed. Try again."));
+      });
+    };
+  });
+  await page.locator('.add-link input[aria-label="Files"]').setInputFiles([
+    { name: "first.md", mimeType: "text/markdown", buffer: Buffer.from("# One successful transfer\n\nThe first document reached Ore.") },
+    { name: "second.md", mimeType: "text/markdown", buffer: Buffer.from("# Unavailable document\n\nThe second file cannot be read.") },
+  ]);
+  await until("the second document is being read", () => page.evaluate(() => !!(window as Pick).failPick));
+  await tap(page, page.getByRole("button", { name: "Close add" }));
+  await page.locator(".add-link").waitFor({ state: "detached" });
+  const progress = page.locator(".toast", { hasText: "Adding" });
+  const busy = await progress.isVisible();
+  await page.evaluate(() => (window as Pick).failPick!());
+  await phoneTab(page, "Sources");
+  await page.locator(".phone-sources").getByText("One successful transfer").waitFor({ timeout: 5000 });
+  await page.locator(".toast", { hasText: "second.md" }).filter({ hasText: "Try again" }).waitFor({ timeout: 3000 });
+  if (!busy || await progress.count()) throw new Error("the background transfer did not keep its progress until the read ended");
 }, "phone");
 
 journey("phone: a file picked with + is read on the phone; a picture waits for the Mac's text recognition", async (page) => {

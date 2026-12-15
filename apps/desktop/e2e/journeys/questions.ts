@@ -1,4 +1,5 @@
-import { BRIDGE, failNext, journey, openSource, ore, select, settled, TESTING, until } from "../harness";
+import { matchQuestion, openLibrary } from "../../../../packages/core/src/index";
+import { BRIDGE, failNext, journey, LIB, openSource, ore, select, settled, TESTING, until } from "../harness";
 
 journey("skill page Questions: each row is one Tab stop then its ⋯, and ↑ ↓ move between rows", async (page) => {
   await page.getByRole("button", { name: /^Learning/ }).first().click();
@@ -203,11 +204,19 @@ journey("question panel: ⌘Z after Not answered here on its last question puts 
   const title = "A very long title about the neuroscience of habit formation";
   const item = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title.startsWith(title))!.id;
   const q = ((await ore("questions", "--skill=learning")) as { id: string; note?: string }[]).find((x) => x.note === "Does this hold for kids?")!;
-  await ore("match", item, q.id);
+  const passage = "a cue reliably predicts a reward";
+  await matchQuestion(openLibrary(LIB), item, q.id, { quote: passage });
   try {
     await openSource(page, title);
     await page.getByRole("tab", { name: "Collected" }).click();
     const row = page.locator(".qp-q").filter({ hasText: "Does this hold for kids?" }).first();
+    await row.getByText(passage, { exact: false }).waitFor();
+    await page.getByRole("button", { name: "Filter collected" }).click();
+    const filter = page.getByRole("textbox", { name: "Filter collected" });
+    await filter.fill("reliably predicts");
+    if (!await row.isVisible()) throw new Error("filtering by the passage hid its suggested question");
+    await filter.press("Escape");
+    await filter.press("Escape");
     await row.getByRole("button", { name: "Question actions" }).click();
     await page.getByRole("menuitem", { name: "Not answered here" }).click();
     await until("focus goes to the empty list's Ask one", () => page.evaluate(() => document.activeElement?.textContent === "Ask one"));
@@ -281,6 +290,14 @@ journey("reader questions: ask one, ⌘Z takes it back; its ⋯ menu marks it an
   await line.getByRole("button", { name: "Question actions" }).click();
   await page.getByRole("menuitem", { name: "Mark answered" }).click();
   await until("it is struck through", async () => (await page.locator(".qp-q.done", { hasText: ask }).count()) === 1);
+  // The struck question comes before all the other marks. Both keys must pass over it.
+  const first = page.locator(".cp-row").first();
+  for (const key of ["ArrowDown", "Enter"]) {
+    await page.getByRole("button", { name: "Filter collected" }).click();
+    const filter = page.getByRole("textbox", { name: "Filter collected" });
+    await filter.press(key);
+    if (!await first.evaluate((el) => el === document.activeElement)) throw new Error(`${key} stopped at the answered question`);
+  }
   await page.keyboard.press("Meta+z");
   await until("⌘Z reopens it", async () => (await page.locator(".qp-q.done", { hasText: ask }).count()) === 0);
   await line.click({ button: "right" });

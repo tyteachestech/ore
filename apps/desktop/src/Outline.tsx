@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from "react";
 import { ask, drawn, rectOf, reveal } from "./slabs";
-import { passageText } from "./text";
+import { sourceHeadings } from "./source-headings";
 import { Arrow, ARROW_H, playHop, still } from "./SideCursor";
 import { PHONE } from "./ore";
 import { Trap } from "./Trap";
@@ -35,13 +35,9 @@ function headsOf(slab: HTMLElement, text: string): Heading[] {
   let heads: Heading[];
   if (now) heads = fromDom(slab);
   else {
-    heads = [];
-    let fence = false;
-    for (const line of text.slice(Number(slab.dataset.from), Number(slab.dataset.to)).split("\n")) {
-      if (/^[ \t]*(?:```|~~~)/.test(line)) fence = !fence;
-      const m = fence ? null : /^ {0,3}(#{1,3})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*$/.exec(line);
-      if (m) heads.push({ el: slab, level: m[1]!.length, title: passageText(m[2]!).trim(), ghost: heads.length });
-    }
+    heads = sourceHeadings(text.slice(Number(slab.dataset.from), Number(slab.dataset.to)))
+      .filter(({ level }) => level <= 3)
+      .map(({ level, title }, ghost) => ({ el: slab, level, title, ghost }));
   }
   slabHeads.set(slab, { key, heads });
   return heads;

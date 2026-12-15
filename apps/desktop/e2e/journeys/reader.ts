@@ -105,8 +105,9 @@ journey("reimport twice, then ⌘Z twice: each Undo puts back the version its re
   const doc = page.locator(".doc");
   await doc.getByText(KETTLE).waitFor();
   const item = ((await ore("ls")) as { id: string; title: string; dir: string }[]).find((i) => i.title === "Reimport undo study")!;
-  await ore("highlight", item.id, "--exact", KETTLE, "--intent", "keep", "--note", "Keep this kettle note.");
-  await ore("highlight", item.id, "--exact", ASKED, "--intent", "question", "--note", "How strong is the evidence?");
+  const removed = await ore("highlight", item.id, "--exact", KETTLE, "--intent", "keep", "--note", "Keep this kettle note.") as { id: string };
+  const question = await ore("highlight", item.id, "--exact", ASKED, "--intent", "question", "--note", "How strong is the evidence?") as { id: string };
+  await ore("notes", item.id, `--set=[Kettle ↗](ore:item/${item.id}#highlight-${removed.id})\n\n[Kinds of evidence ↗](ore:item/${item.id}#highlight-${question.id})\n\n“${ASKED}”`);
   const kept = join(item.dir, "source.ipynb");
   const reimport = async (md: string, says?: string) => {
     writeFileSync(kept, nb(md));
@@ -121,6 +122,14 @@ journey("reimport twice, then ⌘Z twice: each Undo puts back the version its re
   await reimport(V1, "1 highlight is no longer in it, so it was removed. A question’s passage is no longer in it; the question is kept");
   await reimport(V1.replace("## First section", "## Updated first section"));
   await doc.getByText("Updated first section").waitFor();
+
+  // Following the saved links distinguishes a question that lost its passage from a removed highlight.
+  await page.getByRole("tab", { name: "Source note" }).click();
+  const note = page.locator(".mynotes-text .ProseMirror");
+  await note.getByText("Kinds of evidence ↗").click();
+  await page.locator(".toast", { hasText: "Find the words and mark them again." }).waitFor();
+  await note.getByText("Kettle ↗").click();
+  await page.locator(".toast", { hasText: "highlight was removed" }).waitFor();
 
   // The question is kept, and the way to where it was asked says its passage is gone instead of doing nothing.
   await page.getByRole("tab", { name: "Collected" }).click();
@@ -599,7 +608,8 @@ journey("reader: a long book lays out only the text near him; Find, a highlight 
   const dir = mkdtempSync(join(tmpdir(), "ore-slabs-"));
   const file = join(dir, "slabs.md");
   const para = (c: number, i: number) => `Paragraph ${i} of chapter ${c} says that spacing practice over days beats cramming it into one night. `.repeat(6);
-  writeFileSync(file, `# A long book in slabs\n\nThe opening line of the long book.\n\n${Array.from({ length: 60 }, (_, c) => `## Chapter ${c + 1}\n\n${c === 49 ? "Only chapter fifty holds the word quokkaberry in a sentence of its own.\n\n" : ""}${Array.from({ length: 10 }, (_, i) => para(c + 1, i)).join("\n\n")}`).join("\n\n")}\n`);
+  const code = "~~~~\n~~~\n## A line of code\n~~~\n~~~~\n\n#### A fourth level\n\n";
+  writeFileSync(file, `# A long book in slabs\n\nThe opening line of the long book.\n\n${Array.from({ length: 60 }, (_, c) => `## Chapter ${c + 1}\n\n${c === 49 ? code + "Only chapter fifty holds the word quokkaberry in a sentence of its own.\n\n" : ""}${Array.from({ length: 10 }, (_, i) => para(c + 1, i)).join("\n\n")}`).join("\n\n")}\n`);
   const made = (await ore("add", file, "--no-enrich")) as { id: string };
   const inView = (text: string) => page.locator(".doc p", { hasText: text }).first().evaluate((el) => {
     const r = el.getBoundingClientRect(), v = el.closest(".reader-scroll")!.getBoundingClientRect();
@@ -674,6 +684,8 @@ journey("reader: a long book lays out only the text near him; Find, a highlight 
     await openSource(page, "A long book in slabs");
     const undrawn = () => page.evaluate(() => document.querySelectorAll(".doc > .slab:not([data-full])").length);
     await page.locator("nav.outline").hover();
+    await page.locator(".outline-panel button", { hasText: /^Chapter 50$/ }).waitFor();
+    if (await page.locator(".outline-panel button", { hasText: /A line of code|A fourth level/ }).count()) throw new Error("the undrawn outline showed a code example or a fourth-level heading");
     await page.locator(".outline-panel button").filter({ hasText: /^Chapter 50$/ }).click();
     await until("the outline goes to a chapter not drawn yet", () => inView("quokkaberry"));
     await until("the highlight there is tinted before the book is whole", async () => (await tinted()).includes(true));

@@ -48,9 +48,9 @@ export function useSwipeDown(ref: RefObject<HTMLElement | null>, onClose: () => 
       if (e.touches.length !== 1) return end(e);
       phase = "pending";
       list = (e.target as HTMLElement).closest<HTMLElement>(".pick-list, [cmdk-list]") ?? el.querySelector<HTMLElement>(".pick-list");
-      // A list scrolled down scrolls back up first, as in iOS; so does a field of text (a long paste in Add).
+      // The sheet itself, a list or a long paste in Add must scroll back to the top first.
       const text = (e.target as HTMLElement).closest?.("textarea");
-      canLower = !(list && list.scrollTop > 0 && list.contains(e.target as Node)) && !(text && text.scrollTop > 0);
+      canLower = el.scrollTop <= 0 && !(list && list.scrollTop > 0 && list.contains(e.target as Node)) && !(text && text.scrollTop > 0);
       [x0, y0, t0, dy] = [e.touches[0]!.clientX, e.touches[0]!.clientY, e.timeStamp, 0];
       if (list && !tall()) {
         low = list.offsetHeight;

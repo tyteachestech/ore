@@ -137,8 +137,7 @@ function entity(ref: string): string | null {
  *  as other text (a character reference), `code` marks code. Syntax is looked for outside code only, so a
  *  `# comment`, `List<String>` or `echo $$` in code stays text. Emphasis, code and link brackets are left
  *  to the caller (the skeleton ignores them outside code). `math` is each formula's start and length. */
-function shown(md: string): { code: Uint8Array; mask: Uint8Array; sub: Map<number, { text: string; len: number }>; math: Map<number, number> } {
-  const code = codeOf(md);
+function shown(md: string, code = codeOf(md)): { code: Uint8Array; mask: Uint8Array; sub: Map<number, { text: string; len: number }>; math: Map<number, number> } {
   // Code is blanked out (same length, lines kept), so the patterns below never match inside it.
   let prose = md;
   if (code.includes(1)) {
@@ -224,8 +223,10 @@ export function sourceSkeleton(md: string): Skeleton {
 
 /** A passage's Markdown as it reads on the page, on one line (a highlight in a list): `a [link](…)` is
  *  "a link", `\#` "#", `**bold**` "bold"; code keeps every character. */
-export function passageText(md: string): string {
-  const { code, mask, sub, math } = shown(md);
+export function passageText(md: string, source?: { body: string; start: number }): string {
+  // A selection can start or stop inside code, leaving its backticks outside the quoted text.
+  const context = source?.body.startsWith(md, source.start) ? codeOf(source.body).subarray(source.start, source.start + md.length) : undefined;
+  const { code, mask, sub, math } = shown(md, context);
   // Cut from the body, a passage has no definitions: `[text][label]` shows its text alone, and a
   // footnote mark (a raised number on the page) goes; a note's own "[^3]:" shows its number.
   for (const m of md.matchAll(FULL_REF)) {

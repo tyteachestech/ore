@@ -29,6 +29,8 @@ const noted = (a: Annotation, i: Intent) => !!markText(a, i === "card" ? "keep" 
 const CELEBRATE: Intent[] = ["card", "question", "apply"];
 /** How many dots of ore a highlight sends to its chip. */
 const ORE = 6;
+/** Keyboard entry and movement skip the draft and questions answered this visit. */
+export const COLLECTED_ROW = ".cp-row:not(.cp-add), .qp-row:not(:disabled)";
 const PLURAL: Record<Intent, string> = { keep: "Highlights", card: "Key points", question: "Questions", apply: "To try" };
 const ONE: Record<Intent, string> = { keep: "Highlight", card: "Key point", question: "Question", apply: "To try" };
 /** A chip's count in words: "1 Question", "3 Key points". */
@@ -224,18 +226,18 @@ export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk,
   const of = (i: Intent) => sorted.filter((a) => hasMark(a, i) && matches(a, i));
 
   const box = useRef<HTMLDivElement>(null);
-  // The key point field is gone (Enter or Esc): focus goes back to the + that opens it, never to the page body.
+  // After Enter or Esc give the keys back to +, or to Clear if the type filter replaced it.
   const addDone = (line: string) => {
     onAdding(false);
     if (line) onAdd(line);
-    requestAnimationFrame(() => !box.current?.querySelector(".cp-input") && box.current?.querySelector<HTMLElement>("button[aria-label='Add a key point']")?.focus());
+    requestAnimationFrame(() => !box.current?.querySelector(".cp-input") && box.current?.querySelector<HTMLElement>("button[aria-label='Add a key point'], .cp-tools button")?.focus());
   };
 
   // ↑ ↓ move between rows, as in any list here; Enter or a click opens one.
   const onKey = (e: ReactKeyboardEvent) => {
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
     const box = e.currentTarget as HTMLElement;
-    const rows = [...box.querySelectorAll<HTMLButtonElement>(".cp-row:not(.cp-add), .qp-row:not(:disabled)")];
+    const rows = [...box.querySelectorAll<HTMLButtonElement>(COLLECTED_ROW)];
     const at = rows.indexOf(document.activeElement as HTMLButtonElement);
     if (at < 0 && document.activeElement?.tagName === "INPUT") return;
     const next = rows[Math.max(0, Math.min(rows.length - 1, at + (e.key === "ArrowDown" ? 1 : -1)))];
@@ -304,7 +306,7 @@ export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk,
     const clear = () => {
       onKind(null);
       requestAnimationFrame(() => {
-        const first = box.current?.querySelector<HTMLElement>(".cp-row:not(.cp-add), .qp-row:not(:disabled)");
+        const first = box.current?.querySelector<HTMLElement>(COLLECTED_ROW);
         (first ?? box.current?.querySelector<HTMLElement>(".cp-tools button"))?.focus();
       });
     };
