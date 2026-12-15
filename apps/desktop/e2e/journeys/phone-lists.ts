@@ -172,6 +172,8 @@ journey("phone: under a Today title one line says how long is left and where the
   const groups = await page.locator(".home-cont h2, .home-cont .home-read").evaluateAll((els) =>
     els.map((e) => e.matches("h2") ? e.textContent : e.querySelector(".thumb-line") ? "started" : "fresh").join("|"));
   if (!/^Continue reading(\|started)+\|New to read(\|fresh)+$/.test(groups)) throw new Error(`Today groups: ${groups}`);
+  const headings = await page.locator(".home-cont h2").evaluateAll((els) => els.map((el) => getComputedStyle(el).fontSize));
+  if (headings.some((size) => size !== "13px")) throw new Error(`Today’s section names at 390 pt: ${headings}`);
   // A larger phone still has room for the site at 28 pt. On a narrower one the time comes first.
   for (const [width, t] of [[390, 1], [390, 28 / 17], [430, 28 / 17]] as const) {
     await page.setViewportSize({ width, height: 844 });
@@ -421,7 +423,9 @@ journey("phone: an episode is in at once, says how far its transcript is, and fi
   await tap(page, actions);
   await sheet.waitFor();
   if (await finish.count()) throw new Error("Source actions offered Finish before the transcript was in");
-  await page.keyboard.press("Escape");
+  // Escape can land on the page in the frame before focus reaches the sheet (F61).
+  // Send it to that target even on a runner where the sheet has already taken focus.
+  await page.evaluate(() => { document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); });
   await sheet.waitFor({ state: "detached" });
   // It plays meanwhile, from the episode's own address: he needn't wait for the words to listen.
   await page.locator(".player-pin:has(.player.audio)").waitFor();
@@ -526,6 +530,11 @@ journey("phone: New skill's field and its refusal stay above the keyboard", asyn
     const f = (await field.boundingBox())!, e = (await error.boundingBox())!;
     return f.y + f.height <= 844 - 336 && e.y + e.height <= 844 - 336;
   });
+  await tap(page, page.getByRole("button", { name: "Search", exact: true }));
+  await page.locator(".palette-field input:focus").waitFor();
+  await tap(page, page.locator(".palette-close"));
+  await page.locator(".palette-field").waitFor({ state: "detached" });
+  if (!await error.isVisible() || await field.inputValue() !== "learning") throw new Error("Search lost the taken name and its reason");
   await field.press("Escape");
   await page.evaluate(() => document.documentElement.style.removeProperty("--keyboard"));
 }, "phone");

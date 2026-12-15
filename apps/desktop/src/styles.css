@@ -1451,7 +1451,7 @@ body.resizing iframe { pointer-events: none; }
 .in-context :is(.cp-row:not(.cp-add), .qp-row) { padding: 8px 28px 8px 8px; gap: 9px; align-items: flex-start; font-size: 14px; line-height: 1.5; }
 .in-context :is(.cp-text, .qp-text), .in-context .cp-row:not(.point) .cp-text { white-space: normal; overflow-wrap: anywhere; color: var(--text); }
 .in-context .qp-text { font-weight: 510; }
-.cp-quote { display: block; margin-top: 4px; font-size: 13px; font-weight: 400; color: var(--muted); }
+.cp-quote { display: block; margin-top: 4px; font-family: var(--font-serif); font-size: 13px; font-weight: 400; color: var(--muted); }
 .cp-symbol { flex: none; width: 20px; height: 20px; }
 .cp-symbol.keep { color: var(--keep-solid); }
 .cp-symbol.card { color: var(--card-solid); }
@@ -3318,7 +3318,7 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 .phone-root .phone-page { flex: 1; min-height: 0; padding-block: 0; }
 .phone-tabs {
   display: flex; flex: none; height: calc(var(--tabs-height) + env(safe-area-inset-bottom, 0px));
-  padding: 6px 8px calc(8px + env(safe-area-inset-bottom, 0px)); background: var(--bg-raised); box-shadow: 0 -5px 18px rgb(0 0 0 / 10%);
+  padding: 6px 8px calc(8px + env(safe-area-inset-bottom, 0px)); background: var(--bg-raised);
 }
 .phone-tabs button {
   flex: 1 1 0; min-width: 44px; min-height: 44px; padding: 0; display: flex; flex-direction: column; gap: 2px;
@@ -3525,7 +3525,7 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 .phone .phone-source .reader-tools .width-toggle { display: grid; place-items: center; }
 .phone :is(.home-h, .phone-sources h2) { font: 600 13px var(--label); color: var(--muted); margin-top: 36px; padding-bottom: 2px; }
 .phone .home-read { min-height: 60px; }
-.phone .home-cont .home-h { margin: 26px 0 6px; padding: 0; color: var(--text); font: 600 17px/1.3 var(--font); letter-spacing: -0.25px; }
+.phone .home-cont .home-h { margin: 26px 0 6px; padding: 0; }
 .phone .home-reading .home-h:not(:first-child) { margin-top: 18px; }
 .phone .home-read .title { font-size: 17px; font-weight: 500; }
 .phone .phone-sources li button { min-height: 60px; font-size: 17px; gap: 12px; }
@@ -3848,7 +3848,7 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 .phone-tools {
   position: absolute; inset: auto 0 0; z-index: 6; display: flex; align-items: center; gap: 2px;
   height: calc(var(--tools-lift) + env(safe-area-inset-bottom, 0px)); padding: 0 7px env(safe-area-inset-bottom, 0px);
-  background: var(--bg-raised); box-shadow: 0 -8px 22px var(--bg);
+  background: var(--bg-raised);
   transition: transform var(--t-3) var(--ease-out), opacity var(--t-2);
 }
 .phone-tools :is(button, .read-sections) {

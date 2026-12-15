@@ -61,7 +61,7 @@ import { headingFor } from "./heading-link";
 import { INTENTS, ore, opt, PHONE, visible, whileOut, type Annotation, type CardFull, type ChapterFeedback, type Doc, type Intent, type Item, type Priority, type Skill } from "./ore";
 import { SkillChip, skillMade, SkillPicker } from "./Skills";
 import { sourceImportanceActions } from "./importance";
-import { chunks, passageText, pageChunks, pageOf, footnotes, noteRuns, rehypeNotes, shownLength, hitTest, holderOf as holding, indexText, rangeFor, skeletonOffset, sourceHint, sourceQuote, sourceSkeleton, wholeMath, type TextIndex } from "./text";
+import { chunks, passagesIn, pageChunks, pageOf, footnotes, noteRuns, rehypeNotes, shownLength, hitTest, holderOf as holding, indexText, rangeFor, skeletonOffset, sourceHint, sourceQuote, sourceSkeleton, wholeMath, type TextIndex } from "./text";
 import { alignWords, skeletonRange, wordAtOffset, wordAtTime } from "./transcript";
 import { byTime, topLevel } from "./sections";
 import { glow, LampRing, pulse } from "./Lamp";
@@ -2818,7 +2818,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (!a || !highlight) return p.notify("Couldn’t quote this highlight. Select the passage again.", "error");
     const start = a.anchor?.start ?? a.start;
     const heading = headingAt(sourceHeadings(doc.body), start);
-    setQuoting({ target: { kind: "item", id: p.id, highlight, title: heading?.title || doc.title }, words: passageText(a.exact, { body: doc.body, start }) });
+    setQuoting({ target: { kind: "item", id: p.id, highlight, title: heading?.title || doc.title }, words: passagesIn(doc.body)(a.exact, start) });
     p.onShowSide("note", true);
   };
   useEffect(() => {
@@ -4910,8 +4910,6 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
                   notify: p.notify,
                   ask,
                   marked: `${filed}|${annWrites}|${anns.filter((a) => hasMark(a, "question")).map((a) => a.id).join()}`,
-                  annotations: anns,
-                  filter: sideFilter,
                 }}
               />
             </>

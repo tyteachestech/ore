@@ -124,7 +124,7 @@ journey("phone Feed: a late post stays closed after Search, choosing Sources or 
       await page.locator(".palette-field input").fill("Sources");
       await tap(page, page.locator("[cmdk-item]").filter({ hasText: /^Sources$/ }));
     }
-    await page.locator(".palette").waitFor({ state: "detached" });
+    await page.locator(".palette-field").waitFor({ state: "detached" });
     if (await page.locator(".phone-reader").count()) throw new Error(`${name}: the slow post opened over another destination`);
     await page.getByRole("heading", { level: 1, name: name === "Choose Sources" ? "Sources" : "Feed", exact: true }).waitFor();
   }
@@ -213,7 +213,7 @@ journey("phone Feed: Mute words in a feed, from a post's long press, hides its p
   const before = reads.n;
   await swipe(page, [195, 260], [195, 420], 250, true);
   await until("the pull read the feed again", async () => reads.n > before);
-  if (await page.locator(".palette").count()) throw new Error("pulling the Feed down opened Search, not a check for new posts");
+  if (await page.locator(".palette-field").count()) throw new Error("pulling the Feed down opened Search, not a check for new posts");
 }, "phone");
 
 // F1050: the Mac's ⌘K rows for a link, in the phone's Search.

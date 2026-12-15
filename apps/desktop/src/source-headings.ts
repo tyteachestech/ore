@@ -1,3 +1,4 @@
+import { fromMarkdown } from "mdast-util-from-markdown";
 import { passageText } from "../../../packages/core/src/text-map";
 
 type Heading = { start: number; level: number; title: string };
@@ -7,12 +8,24 @@ type Heading = { start: number; level: number; title: string };
 export function sourceHeadings(body: string) {
   const headings: Heading[] = [];
   let fence: string | undefined;
-  for (const m of body.matchAll(/^ {0,3}(?:(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*|(`{3,}|~{3,})(.*))$/gm)) {
+  let from = 0;
+  for (const m of body.matchAll(/^ {0,3}(?:(#{1,6})[ \t]+(.*?)(?:[ \t]+#+)?[ \t]*|(`{3,}|~{3,})(.*)|(-+|=+)[ \t]*|[ \t]*)\r?$/gm)) {
     if (m[3]) {
       if (!fence) fence = m[3];
       else if (m[3].startsWith(fence) && !m[4]?.trim()) fence = undefined;
+    } else if (!fence && m[1]) {
+      headings.push({ start: m.index, level: m[1].length, title: passageText(m[2]!).trim() });
+    } else if (!fence && m[5] && from < m.index) {
+      // Only parse the block before a possible Setext underline. The Reader's Markdown
+      // parser distinguishes a multiline heading from a list or a horizontal rule.
+      const block = body.slice(from, m.index + m[0].length);
+      const node = fromMarkdown(block).children.at(-1);
+      if (node?.type === "heading" && node.position?.start.offset !== undefined) {
+        const start = from + node.position.start.offset;
+        headings.push({ start, level: node.depth, title: passageText(body.slice(start, m.index)).trim() });
+      }
     }
-    else if (!fence) headings.push({ start: m.index!, level: m[1]!.length, title: passageText(m[2]!).trim() });
+    from = m.index + m[0].length + 1;
   }
   return headings;
 }

@@ -422,16 +422,20 @@ const SKILL_TABS: HeadTabT<"toread" | "done">[] = [
 /** Sources a skill page lists before "Show all", as on the Mac, so Questions below stays in reach. */
 const SKILL_CAP = 8;
 
+type RefusedSkill = { name: string; error: string };
+
 /** New skill: a name typed in place, as the Mac's sidebar and Files' New Folder do. Return or a tap
  *  away makes it, and its page opens; empty, it goes away. A name he already has is refused in place. */
-function NewSkill({ skills, onDone, onFailed }: {
+function NewSkill({ skills, refused, onEdit, onDone, onFailed }: {
   skills: Skill[];
+  refused?: RefusedSkill;
+  onEdit: () => void;
   onDone: (made: Skill | null, here?: boolean) => void;
-  onFailed: (why: string) => void;
+  onFailed: (refusal: RefusedSkill, here: boolean) => void;
 }) {
-  const [name, setName] = useState("");
+  const [name, setName] = useState(refused?.name ?? "");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const error = refused?.error;
   // The last rows in Skills sit where the keyboard comes up: the field, and its refusal once shown, stay above it.
   const form = useRef<HTMLFormElement>(null);
   // In braces: an effect may return only its clean-up, and a browser whose scrollIntoView answers with a promise
@@ -444,7 +448,7 @@ function NewSkill({ skills, onDone, onFailed }: {
     if (!n) return onDone(null);
     if (busy) return;
     const taken = skills.find((s) => s.name.toLowerCase() === n.toLowerCase());
-    if (taken) return setError(`“${taken.name}” is taken`);
+    if (taken) return onFailed({ name, error: `“${taken.name}” is taken` }, true);
     setBusy(true);
     try {
       // Undo needs the new skill's ID. Wait for skillMade to put that step on the history.
@@ -452,23 +456,25 @@ function NewSkill({ skills, onDone, onFailed }: {
       // As on the Mac, keep the write and its Undo when he has left this field. Leave his new page alone.
       onDone(made, !!form.current && !form.current.closest("[inert]"));
     } catch (e) {
-      if (!form.current) return onFailed(errorText(e));
-      setError(errorText(e));
       setBusy(false);
+      onFailed({ name, error: errorText(e) }, !!form.current);
     }
   };
   return (
     <form ref={form} className="phone-new-skill" onSubmit={(e) => (e.preventDefault(), void create())}>
       <SkillIcon dot />
       <input
-        autoFocus
+        autoFocus={!refused}
         aria-label="New skill name"
         placeholder="Skill name"
         enterKeyHint="done"
         autoComplete="off"
         value={name}
         readOnly={busy}
-        onChange={(e) => (setName(e.target.value), setError(null))}
+        onChange={(e) => {
+          if (error) onEdit();
+          setName(e.target.value);
+        }}
         onBlur={() => !busy && !error && void create()}
         onKeyDown={(e) => e.key === "Escape" && onDone(null)}
       />
@@ -593,6 +599,10 @@ export function PhoneApp() {
   const [settings, setSettings] = useState(!!start.settings);
   /** The New skill field at the end of the Skills list. */
   const [naming, setNaming] = useState(false);
+  // A refusal belongs to the attempt that made it. A newer name, or Esc, retires that attempt
+  // even if its answer comes after leaving Skills. A restored field must not take Search's focus.
+  const [attempt, setAttempt] = useState<{ refused?: RefusedSkill }>({});
+  const startName = () => (setAttempt({}), setNaming(true));
   const newSkillRef = useRef<HTMLButtonElement>(null);
   /** Add a link from a skill's page files it there. */
   const [addTo, setAddTo] = useState<string | undefined>();
@@ -989,7 +999,7 @@ export function PhoneApp() {
   /** Text pasted into Add is a source at once: it opens when its sheet was still up, as on the Mac (D109), and the
    *  toast says what happened, each with Undo: new (archived again), filed under a skill too, or back from Archived. */
   const added = (text: AddedText | undefined, show: boolean) => {
-    if (!text) return void refresh().then(bringIn);
+    if (!text) return refresh().then(bringIn);
     const here = destination.current;
     // The refresh can finish after he leaves. Keep the new source and its Undo in either case.
     void whileOut(refresh().then(() => addedText(text, show && destination.current === here)));
@@ -1367,11 +1377,15 @@ export function PhoneApp() {
                     ))}
                   </section>
                 ))}
-                {naming ? (
-                  <NewSkill skills={skills} onFailed={(why) => notify(why, "error")} onDone={(made, here = true) => {
+                {naming || (attempt.refused && !covered && !searching && !adding) ? (
+                  <NewSkill skills={skills} refused={attempt.refused} onEdit={startName} onFailed={(refused, here) => {
+                    setAttempt((current) => current === attempt ? { refused } : current);
+                    if (!here) notify(refused.error, "error");
+                  }} onDone={(made, here = true) => {
                     // Made, the keyboard goes as its page opens (Files' New Folder); let go, focus goes back to New skill.
                     flushSync(() => {
                       if (here) setNaming(false);
+                      setAttempt((current) => current === attempt ? {} : current);
                       if (!made) return;
                       setSkills((all) => all.some((s) => s.id === made.id) ? all : [...all, made]);
                       if (here) setSkill(made.id);
@@ -1387,7 +1401,7 @@ export function PhoneApp() {
                     void refresh();
                   }} />
                 ) : (
-                  <button ref={newSkillRef} className="phone-new" onClick={() => setNaming(true)}>
+                  <button ref={newSkillRef} className="phone-new" onClick={startName}>
                     <Plus size={16} aria-hidden="true" />
                     <span className="phone-title">New skill</span>
                   </button>

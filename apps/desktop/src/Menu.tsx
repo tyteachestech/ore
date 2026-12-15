@@ -357,9 +357,11 @@ function ActionSheet({ label, actions, className, icon, open: controlled, onOpen
       e.stopPropagation();
       dismiss.current();
     };
-    window.addEventListener("keydown", esc);
+    // Take a page Escape before it reaches the Reader's window listener. Two handlers
+    // on window both run even when the first stops propagation.
+    document.addEventListener("keydown", esc);
     return () => {
-      window.removeEventListener("keydown", esc);
+      document.removeEventListener("keydown", esc);
       cancelAnimationFrame(raf);
       if (!keepFocus && !(typing && picked.current)) back?.focus();
     };

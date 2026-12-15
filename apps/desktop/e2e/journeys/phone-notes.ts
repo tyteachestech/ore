@@ -197,7 +197,35 @@ journey("phone: New skill in Skills names one in place and opens its page; a nam
   await field.fill("learning");
   await field.press("Enter");
   await page.locator(".phone-new-error").filter({ hasText: "is taken" }).waitFor();
-  await field.fill("Juggling");
+  // Leave while a write is out. Its answer must not open a skill over Today or take Search's focus.
+  const saveWhileLeaving = async (name: string, leave: () => Promise<void>, refuse = false) => {
+    if (!await field.isVisible()) await tap(page, page.locator(".phone-new"));
+    await field.fill(name);
+    await page.evaluate((fail) => void Object.assign(window, {
+      __ORE_SLOW: { skills: 1800 }, __ORE_FAIL: fail ? { skills: "The library is read-only." } : {},
+    }), refuse);
+    await field.press("Enter");
+    await page.locator(".phone-new-skill input[readonly]").waitFor();
+    await leave();
+    await page.evaluate(() => void Object.assign(window, { __ORE_SLOW: {}, __ORE_FAIL: {} }));
+    await settled(page);
+    if (await page.locator(".phone-skill").count()) throw new Error(`Saving ${name} opened its page after leaving the field`);
+  };
+  await saveWhileLeaving("Juggling scarves", () => phoneTab(page, "Today"), true);
+  await page.getByRole("heading", { name: "Today", exact: true }).waitFor();
+  await phoneTab(page, "Skills");
+  await page.locator(".phone-skills").waitFor();
+  if (!await field.isVisible() || await field.inputValue() !== "Juggling scarves" || !await page.locator(".phone-new-error", { hasText: "The library is read-only." }).isVisible())
+    throw new Error("a new skill refused while on Today lost its name or the reason on return");
+  await saveWhileLeaving("Juggling scarves again", async () => {
+    await tap(page, page.getByRole("button", { name: "Search", exact: true }));
+    await page.locator(".palette-field input:focus").waitFor();
+    await tap(page, page.locator(".palette-close"));
+    await tap(page, page.locator(".phone-new"));
+    await field.fill("Juggling");
+  }, true);
+  if (await field.inputValue() !== "Juggling" || await page.locator(".phone-new-error").count())
+    throw new Error("an older refusal replaced the newer skill name");
   await field.press("Enter");
   await page.locator(".phone-skill h1").filter({ hasText: "Juggling" }).waitFor();
   await tap(page, page.locator(".phone-back").filter({ hasText: "Skills" }));
@@ -208,19 +236,6 @@ journey("phone: New skill in Skills names one in place and opens its page; a nam
     !!document.activeElement?.matches(".phone-tabs [aria-current=page]") && document.activeElement.textContent === "Skills"));
   await page.locator(".phone-skills section button").filter({ hasText: "Juggling" }).waitFor();
 
-  // He can leave the field before the write lands. The skill is saved, but it must not open
-  // over Today or steal the Search field's focus from under the keyboard.
-  const saveWhileLeaving = async (name: string, leave: () => Promise<void>) => {
-    await tap(page, page.locator(".phone-new"));
-    await field.fill(name);
-    await page.evaluate(() => ((window as unknown as { __ORE_SLOW?: object }).__ORE_SLOW = { skills: 1500 }));
-    await field.press("Enter");
-    await page.locator(".phone-new-skill input[readonly]").waitFor();
-    await leave();
-    await page.evaluate(() => delete (window as unknown as { __ORE_SLOW?: object }).__ORE_SLOW);
-    await settled(page);
-    if (await page.locator(".phone-skill").count()) throw new Error(`Saving ${name} opened its page after leaving the field`);
-  };
   await saveWhileLeaving("Juggling clubs", async () => {
     await phoneTab(page, "Today");
     await page.keyboard.press("Meta+z"); // the second creation hasn't answered yet

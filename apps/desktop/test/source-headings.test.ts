@@ -13,3 +13,15 @@ test("a passage finds its own heading across code, repeated names and heading li
   expect(headingAt(list, text.lastIndexOf("## A"))).toBe(list[1]);
   expect(headingAt(list, text.length)).toBe(list[1]);
 });
+
+test("underlined headings start at the title and skip code, lists and section breaks", () => {
+  const text = "## Overview\n\nMethods\n-------\n\nResults\n**and** limits\n===\n\n~~~md\nCode\n---\n~~~\n\n- Item\n---\n\n---\n\nEnd";
+  const list = sourceHeadings(text);
+  expect(list).toEqual([
+    { start: 0, level: 2, title: "Overview" },
+    { start: text.indexOf("Methods"), level: 2, title: "Methods" },
+    { start: text.indexOf("Results"), level: 1, title: "Results and limits" },
+  ]);
+  expect(headingAt(list, text.indexOf("Methods"))).toBe(list[1]);
+  expect(headingAt(list, text.indexOf("End"))).toBe(list[2]);
+});

@@ -37,7 +37,7 @@ test("every text size is on the ramp, or named with why it differs", () => {
 test("a deep shadow is --float; written out only where a thing is held or pushed, not floating", () => {
   const HELD = /drop-tile|side-lifted|row-ghost|\.dragging|phone-full|--float:/; // dragged, or a page pushed in
   const off = rules
-    .filter(({ sel, body }) => /box-shadow:[^;]*\b\d+px (?:1[6-9]|[2-9]\d)px rgba/.test(body) && !HELD.test(sel) && !HELD.test(body))
+    .filter(({ sel, body }) => /box-shadow:[^;]*\b\d+px (?:1[6-9]|[2-9]\d)px\b/.test(body) && !HELD.test(sel) && !HELD.test(body))
     .map(({ sel }) => sel);
   expect(off).toEqual([]);
 });

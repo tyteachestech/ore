@@ -327,6 +327,8 @@ journey("phone: closing Add during a batch keeps progress, reports the failed fi
   await phoneTab(page, "Sources");
   await page.locator(".phone-sources").getByText("One successful transfer").waitFor({ timeout: 5000 });
   await page.locator(".toast", { hasText: "second.md" }).filter({ hasText: "Try again" }).waitFor({ timeout: 3000 });
+  const front = await page.locator(".toast").last().innerText();
+  if (!front.includes("second.md")) throw new Error(`the file error is behind “${front}”`);
   if (!busy || await progress.count()) throw new Error("the background transfer did not keep its progress until the read ended");
 }, "phone");
 

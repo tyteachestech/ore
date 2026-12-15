@@ -1,5 +1,5 @@
 import { matchQuestion, openLibrary } from "../../../../packages/core/src/index";
-import { BRIDGE, failNext, journey, LIB, openSource, ore, select, settled, TESTING, until } from "../harness";
+import { BRIDGE, failNext, hold, isHeld, journey, LIB, openSource, ore, select, settled, TESTING, unhold, until } from "../harness";
 
 journey("skill page Questions: each row is one Tab stop then its ⋯, and ↑ ↓ move between rows", async (page) => {
   await page.getByRole("button", { name: /^Learning/ }).first().click();
@@ -211,6 +211,11 @@ journey("question panel: ⌘Z after Not answered here on its last question puts 
     await page.getByRole("tab", { name: "Collected" }).click();
     const row = page.locator(".qp-q").filter({ hasText: "Does this hold for kids?" }).first();
     await row.getByText(passage, { exact: false }).waitFor();
+    const inBookFace = await row.locator(".cp-quote").evaluate((el) => {
+      const css = getComputedStyle(el);
+      return css.fontFamily === css.getPropertyValue("--font-serif").trim();
+    });
+    if (!inBookFace) throw new Error("the question’s quoted passage lost the book face");
     await page.getByRole("button", { name: "Filter collected" }).click();
     const filter = page.getByRole("textbox", { name: "Filter collected" });
     await filter.fill("reliably predicts");
@@ -395,6 +400,18 @@ journey("questions: a highlight marked as a question joins the list even when it
   await page.getByRole("tab", { name: "Source note" }).click();
   await page.getByRole("tab", { name: "Collected" }).click();
   await page.getByText("No open questions from this source.").waitFor();
+  await page.locator(".collected-chip.question").click();
+  const ask = page.getByRole("button", { name: "Ask one" });
+  await ask.click();
+  await page.getByLabel("New question").press("Escape");
+  await until("Esc from Ask one returns the keyboard to the filtered list", () =>
+    page.evaluate(() => !!document.activeElement?.matches(".qp-empty button, .cp-tools button")));
+  await ask.click();
+  await page.getByLabel("New question").fill("How long is the gap?");
+  await page.keyboard.press("Enter");
+  await page.locator(".qp-row", { hasText: "How long is the gap?" }).waitFor();
+  await until("Enter from Ask one returns to Clear after the list fills", () =>
+    page.evaluate(() => document.activeElement?.textContent === "Clear"));
 });
 
 journey("questions on a source: Collected lists only this source's questions, not its skill's others (D219); one whose link to the source fails to save is taken back", async (page) => {
@@ -402,6 +419,7 @@ journey("questions on a source: Collected lists only this source's questions, no
   const q = (await ore("snippet", "--text=How hot is the glory hole?", "--intent=question", `--skill=${k.id}`)) as { annotation: { id: string } };
   const made = (await fetch(`http://localhost:${BRIDGE}/ore`, { method: "POST", body: JSON.stringify({ args: ["add", "--stdin", "--no-enrich", "--json"], stdin: "# A page in no skill\n\nGather, blow, shape, anneal." }) }).then((r) => r.json())) as { id: string };
   try {
+    const point = await ore("highlight", made.id, "--intent=card", "--exact=Gather") as { id: string };
     await page.reload();
     await openSource(page, "A page in no skill");
     await page.getByRole("tab", { name: "Collected" }).click();
@@ -410,13 +428,26 @@ journey("questions on a source: Collected lists only this source's questions, no
     const count = async () => ((await ore("questions")) as unknown[]).length;
     const before = await count();
     await head.getByRole("button", { name: "Ask a question" }).click();
-    await page.getByLabel("New question").fill("Which gather comes first?");
+    const field = page.getByLabel("New question");
+    await field.fill("Which gather comes first?");
+    await hold(page, "snippet");
     await failNext(page, "match", "The library is read-only.");
-    await page.keyboard.press("Enter");
-    await page.getByText("The library is read-only.").first().waitFor();
+    await field.press("Enter");
+    await until("the question is being saved", () => isHeld(page, "snippet"));
+    await page.locator(".collected-chip.card").click();
+    await field.waitFor({ state: "hidden" });
+    await unhold(page, "snippet");
+    await settled(page);
     await failNext(page, "match", null);
     await until("the half-saved question is taken back", async () => (await count()) === before);
-    await page.keyboard.press("Escape");
+    await head.getByRole("button", { name: "Clear" }).click();
+    if (await field.inputValue() !== "Which gather comes first?" || !await page.locator(".q-ask .ask-err", { hasText: "The library is read-only." }).isVisible())
+      throw new Error("the failed question lost its words or its refusal while showing only Key points");
+    await field.press("Escape");
+    await ore("annotate", point.id, "--status", "deleted");
+    await page.reload();
+    await openSource(page, "A page in no skill");
+    await page.getByRole("tab", { name: "Collected" }).click();
     // Filed under a skill, it still lists only its own: the skill's question asked elsewhere stays on the skill's page.
     // In no skill, the byline holds a faint "Skill" where its skills go, as a blank Author does (F454): no lone + on hover.
     const blank = page.getByRole("button", { name: "Skills for A page in no skill" });

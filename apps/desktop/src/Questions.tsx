@@ -18,7 +18,7 @@ import { passageText } from "./text";
 
 /** His question in one line: a highlight's question is his note, or its passage as the page shows it;
  *  a question he typed is his own text, kept as typed ("__init__", "*args"). */
-export const questionText = (q: Pick<Question, "exact" | "typed" | "note">) => q.note?.trim() || (typedQuestion(q) ? q.exact.replace(/\s+/g, " ").trim() : passageText(q.exact));
+export const questionText = (q: Pick<Question, "exact" | "typed" | "note">, passage?: string) => q.note?.trim() || (typedQuestion(q) ? q.exact.replace(/\s+/g, " ").trim() : passage ?? passageText(q.exact));
 
 export const typedQuestion = (q: Pick<Question, "typed">): boolean => q.typed;
 
@@ -368,7 +368,7 @@ export function useQuestionEdits(setQs: Dispatch<SetStateAction<Question[] | nul
  *  filed under these skills (as Raycast's Capture Question does), Esc or clicking away drops it. */
 /** `item`: the source he is asking from. A question lives under skills (D75), and is marked as one this source
  *  may answer: Collected lists only this source's questions (D219), so it would vanish as he asked it. */
-export function AskQuestion({ skills, item, onDone, notify }: { skills: string[]; item?: string; onDone: (added: boolean) => void; notify: Notify }) {
+export function AskQuestion({ skills, item, onDone, notify, hidden }: { skills: string[]; item?: string; onDone: (added: boolean) => void; notify: Notify; hidden?: boolean }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -385,9 +385,10 @@ export function AskQuestion({ skills, item, onDone, notify }: { skills: string[]
     const panel = f?.closest<HTMLElement>(".collected, .cp") ?? f?.closest<HTMLElement>(".skill-page") ?? f?.closest<HTMLElement>("section");
     return () => {
       if (!giving.current) return;
-      const plus = panel?.querySelector<HTMLElement>("button[aria-label='Ask a question'], button[aria-label='Add a question']");
       setTimeout(() => {
         if (document.activeElement && document.activeElement !== document.body) return;
+        // Ask one disappears while editing. Afterward the filter may leave only Clear.
+        const plus = panel?.querySelector<HTMLElement>("button[aria-label='Ask a question'], button[aria-label='Add a question'], .qp-empty button, .cp-tools button:only-of-type");
         const to = opener && opener !== document.body && usable(opener) ? opener : plus;
         if (usable(to)) focusQuietly(to);
       });
@@ -420,7 +421,7 @@ export function AskQuestion({ skills, item, onDone, notify }: { skills: string[]
     }
   };
   return (
-    <div className="q-ask">
+    <div className="q-ask" hidden={hidden}>
       <input
         ref={field}
         autoFocus
@@ -433,7 +434,7 @@ export function AskQuestion({ skills, item, onDone, notify }: { skills: string[]
           setText(e.target.value);
           setError(null);
         }}
-        onBlur={() => !busy && document.hasFocus() && (text.trim() ? void add() : onDone(false))}
+        onBlur={() => !busy && !error && document.hasFocus() && (text.trim() ? void add() : onDone(false))}
         onKeyDown={(e) => {
           keepKeysIn(e); // ⌘Z still reaches the app history
           if (e.nativeEvent.isComposing || e.keyCode === 229) return;
@@ -473,13 +474,17 @@ export type QuestionsProps = {
   /** What decides which questions are this source's, as saved (D75): its question highlights and its skills.
    *  The list reads again when it changes. */
   marked?: string;
-  annotations?: Annotation[];
+};
+
+type CollectedQuestions = QuestionsProps & {
+  annotations: Annotation[];
+  read: (exact: string, start?: number) => string;
   /** Collected's filter (D219): only the questions whose words (or his answer's) match. */
   filter?: string;
 };
 
 /** Questions for this source (D75), including matches and their own answer boxes. */
-export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote, onJumpHighlight, quoteAction, notify, ask, marked, filter, annotations, context }: QuestionsProps) {
+export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote, onJumpHighlight, quoteAction, notify, ask, marked, filter, annotations, context, read }: CollectedQuestions) {
   const grouped = ask !== undefined;
   const [qs, setQs] = useState<Question[] | null>(null);
   const [open, setOpen] = useState<string | null>(null);
@@ -535,12 +540,12 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
     }).then((ok) => ok || reload());
 
   const find = filter?.trim();
-  const byId = find && annotations ? new Map(annotations.map((a) => [a.id, a])) : null;
-  const excerptOf = (q: Question, match = q.matches.find((m) => m.item === item)) => {
-    const passage = context && (match?.quote || (q.here === "from" && !q.typed && q.exact));
-    return passage ? passageText(passage) : "";
-  };
-  const listed = (qs ?? []).filter((q) => !find || rankScore([questionText(q), q.exact, excerptOf(q), byId?.get(q.id)?.note ?? "", ...q.answers.map((a) => a.text)], find) > 0);
+  const byId = new Map(annotations.map((a) => [a.id, a]));
+  const fromHere = (q: Question) => q.here === "from" && !q.typed ? read(q.exact, byId.get(q.id)?.anchor?.start ?? q.start) : undefined;
+  const titleOf = (q: Question) => questionText(q, fromHere(q));
+  const excerptOf = (q: Question, match = q.matches.find((m) => m.item === item)) =>
+    !context ? "" : match?.quote ? read(match.quote, match.start) : fromHere(q) ?? "";
+  const listed = (qs ?? []).filter((q) => !find || rankScore([titleOf(q), q.exact, excerptOf(q), byId.get(q.id)?.note ?? "", ...q.answers.map((a) => a.text)], find) > 0);
   const here = listed.filter((q) => q.here === "match");
   // In Collected only those asked in this source (D219): the skill's others are on its page, and here, under
   // "Key points" and "Highlights" from this source, they read as this source's.
@@ -565,7 +570,7 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
   const row = (q: Question) => {
     const match = q.matches.find((m) => m.item === item);
     const done = q.status === "done";
-    const title = questionText(q);
+    const title = titleOf(q);
     const excerpt = excerptOf(q, match);
     const actions: MenuAction[] = [
       ...(done ? [] : [{ id: "answer", label: "Answer…", run: () => setOpen(q.id) }]),
@@ -661,8 +666,10 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
             </Hint>
           </h3>
         )}
-        {show && asking && (
+        {/* Filtering away from questions must leave the draft and any late refusal intact. */}
+        {asking && (
           <AskQuestion
+            hidden={!show}
             skills={skills.map((s) => s.id)}
             item={item}
             notify={notify}
