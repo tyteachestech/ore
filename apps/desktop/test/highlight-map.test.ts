@@ -171,6 +171,9 @@ test("a passage reads as the page shows it, not as its Markdown", async () => {
   const { passageText } = await import("../src/text");
   expect(passageText("and a [link to the")).toBe("and a link to the");
   expect(passageText("Generic types like `Map<Key>` show up in")).toBe("Generic types like Map<Key> show up in");
+  const body = "Use `x*y` with **care**.\n\n```\nList<String> names\n```";
+  const start = body.indexOf("x*y");
+  expect(passageText(body.slice(start, body.indexOf(" names")), { body, start })).toBe("x*y with care. List<String>");
   expect(passageText("Literal hash: \\# not a heading.")).toBe("Literal hash: # not a heading.");
   expect(passageText("words**, _italic")).toBe("words, italic");
   expect(passageText('see [the docs](https://x.y/a_(b) "T") and [1], ~~gone~~')).toBe("see the docs and [1], gone");

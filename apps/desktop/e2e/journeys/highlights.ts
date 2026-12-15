@@ -2,7 +2,8 @@ import { join } from "node:path";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { type Page } from "playwright";
-import { AGENTS, answered, askFieldIsPlain, awayAndBack, FIXTURES, highlightMenu, hold, isHeld, journey, loaded, longPassages, openSource, ore, pointAt, release, select, settled, TESTING, until } from "../harness";
+import { addHighlight, createItem, openLibrary } from "../../../../packages/core/src/index";
+import { AGENTS, answered, askFieldIsPlain, awayAndBack, FIXTURES, highlightMenu, hold, isHeld, journey, LIB, loaded, longPassages, openSource, ore, pointAt, release, select, settled, TESTING, until } from "../harness";
 
 journey("highlight: it shows, survives a reload, and ⌘Z takes it back", async (page) => {
   await openSource(page, TESTING);
@@ -94,6 +95,24 @@ journey("quote in source note: a pending edit survives the quote, undo and redo,
     await settled(page);
     await ore("notes", id, `--set=${was}`);
   }
+});
+
+journey("quote in source note: code keeps its operators and type arguments after the note reopens", async (page) => {
+  const title = "Code in two forms";
+  const source = await createItem(openLibrary(LIB), { type: "article", title, body: "## Expressions\n\nMultiply with `x*y`.\n\n```\nList<String> names\n```" });
+  const words = ["x*y", "List<String>"];
+  const marks = words.map((exact) => addHighlight(source, { intent: "keep", exact }));
+  await page.reload();
+  await openSource(page, title);
+  const note = page.locator(".mynotes-text .ProseMirror");
+  for (const mark of marks) {
+    await highlightMenu(page, mark.exact, "Quote in source note");
+    await until("the linked quote reaches the file", async () => ((await ore("notes", source.meta.id)) as { text: string }).text.includes("#highlight-" + mark.id));
+  }
+  await page.reload();
+  await openSource(page, title);
+  const saved = await note.innerText();
+  if (words.some((word) => !saved.includes(`“${word}”`))) throw new Error(`code changed in the saved quotes: ${saved}`);
 });
 
 journey("highlight popup: it follows the marked line in a clear margin and returns to the text if the margin is occupied", async (page) => {

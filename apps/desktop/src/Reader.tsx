@@ -2803,8 +2803,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (!readerRef.current) return;
     const a = highlight && annOf(highlight);
     if (!a || !highlight) return p.notify("Couldn’t quote this highlight. Select the passage again.", "error");
-    const heading = headingAt(sourceHeadings(doc.body), a.anchor?.start ?? a.start);
-    setQuoting({ target: { kind: "item", id: p.id, highlight, title: heading?.title || doc.title }, words: passageText(a.exact) });
+    const start = a.anchor?.start ?? a.start;
+    const heading = headingAt(sourceHeadings(doc.body), start);
+    setQuoting({ target: { kind: "item", id: p.id, highlight, title: heading?.title || doc.title }, words: passageText(a.exact, { body: doc.body, start }) });
     p.onShowSide("note", true);
   };
   useEffect(() => {
