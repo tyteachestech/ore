@@ -415,6 +415,14 @@ journey("phone: an episode is in at once, says how far its transcript is, and fi
   const wait = page.locator(".doc-empty .filling");
   await wait.filter({ hasText: "Transcribing" }).waitFor();
   await wait.getByText("Keep Ore open to finish.").waitFor();
+  const actions = page.getByRole("button", { name: "Source actions" });
+  const sheet = page.getByRole("dialog", { name: "Source actions" });
+  const finish = sheet.locator("button .name").filter({ hasText: /^Finish$/ });
+  await tap(page, actions);
+  await sheet.waitFor();
+  if (await finish.count()) throw new Error("Source actions offered Finish before the transcript was in");
+  await page.keyboard.press("Escape");
+  await sheet.waitFor({ state: "detached" });
   // It plays meanwhile, from the episode's own address: he needn't wait for the words to listen.
   await page.locator(".player-pin:has(.player.audio)").waitFor();
   await fits44(page, ".player.audio .ctl.play", "Play");
@@ -427,6 +435,8 @@ journey("phone: an episode is in at once, says how far its transcript is, and fi
   // It plays on from where it was: the transcript landing doesn't swap the audio under him.
   if (await page.locator(".video-error").count() || (await page.locator(".player.audio .ctl.play").isDisabled())) throw new Error("the transcript landing stopped the episode's audio");
   if (process.env.ORE_SHOT) await page.screenshot({ path: process.env.ORE_SHOT.replace(".png", "-after.png") });
+  await tap(page, actions);
+  await finish.waitFor();
 }, "phone");
 
 const RICH_TEXT = "Spacing in practice\nSpread reviews out\nMix the kinds\nconst gap = days(3);";

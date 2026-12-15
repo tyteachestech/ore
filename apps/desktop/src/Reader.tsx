@@ -4035,6 +4035,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
    *  the title, and ⌘K, each with its shortcut. */
   // D179: once he is reading, the prequestions fold away at the top; the toolbar keeps them in reach.
   const readingFor = !!doc && !doc.preview && !(doc.chat && !PHONE) && doc.status !== "done" && !!doc.prequestions?.length && (doc.status === "reading" || anns.length > 0);
+  // Nothing to finish while its text is still owed (an episode coming in, D227).
+  const canFinish = !!doc && doc.status !== "done" && !doc.preview && !(doc.owed?.length && !doc.body.trim());
   const actions: MenuAction[] = !doc
     ? []
     : [
@@ -4048,7 +4050,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
               setDoc((cur) => cur && { ...cur, status: "reading" });
               p.onMove(doc, "reading");
             } }]
-          : doc.preview ? []
+          : !canFinish ? []
           : [{ id: "finish", label: "Finish source", hint: label(keys["finish-source"]), run: () => p.setFinishing(true) }]),
         ...(p.onReview ? [{ id: "review-source", label: "Review this source", run: () => p.onReview!(doc) }] : []),
         ...(p.onExercises && !doc.preview ? [{ id: "exercises", label: "Edit exercises…", run: () => p.onExercises!(doc) }] : []),
@@ -4117,8 +4119,6 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   p.actionsRef.current = closedBook ? [] : actions;
   // The phone has no Finder, no side panel and no sidebar to pin to yet.
   const menuActions = actions.filter((a) => !a.paletteOnly);
-  // Nothing to finish while its text is still owed (an episode coming in, D227).
-  const canFinish = !!doc && doc.status !== "done" && !doc.preview && !(doc.owed?.length && !doc.body.trim());
   const shownActions = PHONE ? phoneSourceActions(menuActions, !!doc?.url) : menuActions;
 
   if (error)
