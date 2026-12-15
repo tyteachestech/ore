@@ -6,8 +6,11 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { SkillIcon } from "./IconPicker";
 import { isOther } from "../../../packages/core/src/collection-name";
 import { LABEL } from "./Collected";
-import { courseThumb, landing, lessonsOf, nextLesson, ore, opt, PHONE, searchFieldsOf, touched, type Intent, type Item, type SearchHit, type Skill } from "./ore";
+import { courseThumb, landing, lessonsOf, nextLesson, ore, opt, PHONE, searchFieldsOf, touched, type Intent, type Item, type SearchHit, type Skill, type SourceExcerpt } from "./ore";
 import { Thumb } from "./Thumb";
+import { stampBefore } from "./transcript";
+import { kindLabel, kindOf } from "./filters";
+import { useLate, Working } from "./Working";
 import { useSwipeDown } from "./phone/sheet";
 import { errorText, useFocusWhileMounted } from "./util";
 import { Trap } from "./Trap";
@@ -73,6 +76,44 @@ const sourceLabel = (i: Source, query = "") => (
     <span className="palette-title" dir="auto"><Marked text={i.title} query={query} /></span>
   </>
 );
+
+const skillNames = (item: Item, skills: Skill[]) => item.skills.map((id) => skills.find((s) => s.id === id)?.name).filter(Boolean);
+
+/** A recording's paragraph time belongs beside the skill, as in Review. Never invent one for a cut snippet. */
+function excerptOf(item: Item | undefined, words: string) {
+  const recording = item && (kindOf(item) === "audio" || item.type === "youtube" || item.video || item.source_file?.endsWith(".vtt"));
+  const time = recording ? stampBefore(words, 0) : undefined;
+  return { time, text: time ? words.replace(/^\[[\d:.]+\]\s*/, "") : words };
+}
+
+/** Keyed to the selection: a late answer can't paint the next row. Let a pointer sweeping across
+ *  the list settle for a frame before asking. The field, arrows and Enter never wait on a preview. */
+function SourcePreview({ item, skills }: { item: Item; skills: Skill[] }) {
+  const [passage, setPassage] = useState<SourceExcerpt | null>();
+  const waiting = useLate(passage === undefined, 400);
+  useEffect(() => {
+    let live = true;
+    const frame = requestAnimationFrame(() => {
+      ore<SourceExcerpt[]>("excerpt", item.path).then(
+        (rows) => live && setPassage(rows?.find((row) => row.id === item.id) ?? null),
+        () => live && setPassage(null),
+      );
+    });
+    return () => {
+      live = false;
+      cancelAnimationFrame(frame);
+    };
+  }, [item.id, item.path]);
+  const { text, time } = excerptOf(item, passage?.text ?? "");
+  return (
+    <aside className="palette-preview" aria-label="Source preview">
+      <div className="preview-meta">{[kindLabel(kindOf(item)), skillNames(item, skills).join(", "), time?.padStart(5, "0")].filter(Boolean).join("  ·  ")}</div>
+      {passage ? <div className="preview-text" dir="auto">{text}</div>
+        : passage === null ? "Preview unavailable"
+        : waiting && <Working label="Loading preview…" stage="read" />}
+    </aside>
+  );
+}
 
 /** `score` ranks a row against the query in place of cmdk's fuzzy match on `value`; without one, its
  *  `name` (else `value`) is ranked by `nameRank` and its `keywords` as aliases (`rowScore`). */
@@ -155,11 +196,26 @@ export const textHits = <H extends Pick<Hit, "item">>(hits: H[], listed: Pick<It
 export function Palette({ actions, recent, items, loading, skills, skill, onSkill, onSkillNote, onOpen, onAsk, onLink, sourceActions, onCreated, onNewSkill, onCollection, onClose, giveBack, leave }: Props) {
   const [q, setQ] = useState("");
   const [page, setPage] = useState<Page | null>(null);
+  const query = q.trim();
+  const link = !page && onLink ? linkOf(q) : null;
+  const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items]);
   const byRecent = useMemo(() => [...items].sort((a, b) => touched(b).localeCompare(touched(a))), [items]);
   const touchedAt = useMemo(() => new Map(items.map((i) => [i.id, touched(i)])), [items]);
   /** What else a source is known by, as in a list's search (`searchFields`): its course, author, site, skills and type. */
   const fieldsOf = useMemo(() => searchFieldsOf(items, skills), [items, skills]);
-  const sourceScore = (i: Item, query: string) => sourceRank(i.title, fieldsOf(i), query);
+  // Rank the library once per query. Moving through the results, showing a preview or receiving
+  // text hits shouldn't score every source again. Only build labels for the eight rows that won.
+  const titles = useMemo(() => {
+    const courses = !page && query ? [...new Map(items.flatMap((i) => i.course ? [[i.course.id, i.course] as const] : [])).values()] : [];
+    const rows = courses.map((course) => ({ value: `course ${course.id}`, score: nameRank(course.title, query), course }));
+    // A tie keeps the course first, then the last source touched.
+    const sources = !page && query ? byRecent.flatMap((item) => {
+      if (link && item.url && sameLink(item.url, link)) return [];
+      const score = sourceRank(item.title, fieldsOf(item), query);
+      return score ? [{ value: `source ${item.id}`, score, item }] : [];
+    }) : [];
+    return rankGroup("Sources", [...rows, ...sources], query, undefined, TITLES);
+  }, [items, query, page, byRecent, fieldsOf, link]);
   /** Null until this search answers. Ask your library waits, so Enter never sends words to the tutor
    *  that a passage holds (F1007), or opens a result from the preceding query. */
   const [matches, setMatches] = useState<Hit[] | null>(null);
@@ -209,7 +265,7 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
             out.push({
               key: `text ${r.kind} ${r.ref}`,
               item,
-              title: items.find((i) => i.id === item)?.title ?? r.title,
+              title: byId.get(item)?.title ?? r.title,
               what: intent ? intent : r.kind === "notes" ? "Source note" : r.kind === "card" ? "Exercise" : undefined,
               at: landing(r, query),
               snippet: r.snippet,
@@ -233,7 +289,6 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
   }, [q, page]);
 
   /** The query is one link: the rows are what to do with it. */
-  const link = !page && onLink ? linkOf(q) : null;
   const [foundFeed, setFoundFeed] = useState<{ from: string; feed: FoundFeed | null } | null>(null);
   useEffect(() => {
     if (!link) return;
@@ -274,14 +329,13 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
 
   // The palette ranks rows itself: search hits arrive after the query changes, and cmdk's own
   // sort (which reorders DOM nodes on each keystroke) misses groups that mount later.
-  const query = q.trim();
   const group = (heading: string, rows: Row[], fixed?: number, max = Infinity) => rankGroup(heading, rows, query, fixed, max);
   /** A match in the text as a row; `under` is one folded under its source's row: no picture or title again. */
   const hitRow = (h: Hit, under = false): Row => ({
     value: h.key,
     label: (
       <>
-        {h.item && !under && <Thumb item={items.find((i) => i.id === h.item) ?? { type: "article", thumbnail: undefined }} />}
+        {h.item && !under && <Thumb item={byId.get(h.item) ?? { type: "article", thumbnail: undefined }} />}
         <span className={`palette-hit${under ? " under" : ""}`}>
           {PHONE && h.what && <small className="palette-kind">{h.what}</small>}
           {!under && <span className="title"><Marked text={h.title} query={query} />{!PHONE && h.what && ` · ${h.what.toLowerCase()}`}</span>}
@@ -322,42 +376,30 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
   } else {
     // A course (D79) is one row, matched by its own title, that opens the lesson to read next, as its
     // row in the source list does; its lessons match by their own titles like any source.
-    const courses = query ? [...new Map(items.flatMap((i) => (i.course ? [[i.course.id, i.course] as const] : []))).values()] : [];
-    const byTitle = group(
-      "Sources",
-      query
-        ? [
-            ...courses.map((c): Row => {
-              const lessons = lessonsOf(items, c.id);
-              const thumb = courseThumb(lessons);
-              return {
-                value: `course ${c.id}`,
-                score: nameRank(c.title, query),
-                label: (
-                  <>
-                    {thumb ? (
-                      <Thumb item={thumb} />
-                    ) : (
-                      <span className="thumb none" aria-hidden="true">
-                        <GraduationCap size={12} />
-                      </span>
-                    )}
-                    <span className="palette-title" dir="auto"><Marked text={c.title} query={query} /></span>
-                  </>
-                ),
-                extra: <span className="sub course-of">course</span>,
-                run: () => onOpen((nextLesson(lessons) ?? lessons[0]!).id),
-              };
-            }),
-            // A lesson names its course, as on Home: "Skills" alone doesn't say which course it is from.
-            // Last touched first, so among equally good matches the one he had open lately leads (sort is stable).
-            ...byRecent.filter((i) => !link || !i.url || !sameLink(i.url, link)).map((i) => ({ value: `source ${i.id}`, score: sourceScore(i, query), label: sourceLabel(i, query), extra: i.course && <span className="sub course-of">{i.course.title}</span>, run: () => onOpen(i.id) })),
-          ]
-        : [],
-      undefined,
-      TITLES,
-    );
-    const listed = byTitle.rows.flatMap((r) => (r.value.startsWith("source ") ? items.filter((i) => i.id === r.value.slice(7)) : []));
+    const byTitle: Group = {
+      ...titles,
+      rows: titles.rows.map((row): Row => {
+        if ("item" in row) {
+          const i = row.item;
+          // A lesson names its course: "Skills" alone doesn't say which one it is from.
+          return { value: row.value, label: sourceLabel(i, query), extra: i.course && <span className="sub course-of">{i.course.title}</span>, run: () => onOpen(i.id) };
+        }
+        const lessons = lessonsOf(items, row.course.id);
+        const thumb = courseThumb(lessons);
+        return {
+          value: row.value,
+          label: (
+            <>
+              {thumb ? <Thumb item={thumb} /> : <span className="thumb none" aria-hidden="true"><GraduationCap size={12} /></span>}
+              <span className="palette-title" dir="auto"><Marked text={row.course.title} query={query} /></span>
+            </>
+          ),
+          extra: <span className="sub course-of">course</span>,
+          run: () => onOpen((nextLesson(lessons) ?? lessons[0]!).id),
+        };
+      }),
+    };
+    const listed = titles.rows.flatMap((r) => "item" in r ? [r.item] : []);
     titled.current = titledIn(listed, query);
     const linked = link ? linkRows(link, foundFeed?.from === link ? foundFeed.feed : undefined, items) : [];
     const commands: Action[] = [
@@ -371,7 +413,7 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
     groups = [
       // A link (Raycast and Arc put what a pasted link can do first): the source it already is, its feed, adding it.
       group("Link", linked.map((r): Row => {
-        const have = r.kind === "open" ? items.find((i) => i.id === r.id) : undefined;
+        const have = r.kind === "open" ? byId.get(r.id) : undefined;
         return have
           ? { value: `source ${have.id}`, label: sourceLabel(have), run: () => onOpen(have.id) }
           : r.kind === "follow"
@@ -468,7 +510,7 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
   // A naming step keeps the palette open; every other row closes it first.
   const pick = (r: Row) => (page?.kind !== "source" && (r.value === "create" || /^New (skill|collection)…$/.test(r.value)) ? r.run() : run(r.run));
   /** The source under the highlight, when its row has an action page to step into. */
-  const stepInto = !page && sourceActions ? items.find((i) => i.id === sourceOf(selected, hits)) : undefined;
+  const stepInto = !page && sourceActions ? byId.get(sourceOf(selected, hits) ?? "") : undefined;
   const quick = groups.flatMap((g) => g.rows).slice(0, 9);
 
   useEffect(() => {
@@ -578,6 +620,7 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
             </Command.Group>
           ))}
         </Command.List>
+        {!PHONE && query && stepInto && <SourcePreview key={stepInto.id + stepInto.text_sha256} item={stepInto} skills={skills} />}
         <div className="panel-foot">
           {error && <span className="err">{error}</span>}
           <span className="right">

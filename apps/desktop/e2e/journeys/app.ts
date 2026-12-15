@@ -907,10 +907,23 @@ journey("⌘K: Tab on a source steps into what can be done with it, typing narro
   await page.keyboard.press("Meta+k");
   const input = page.getByPlaceholder("Search sources or run a command…");
   await input.waitFor();
-  await page.keyboard.type("Testing Effect");
+  await page.keyboard.type("The Testing");
   await page.locator("[cmdk-item][data-selected=true]").filter({ hasText: TESTING }).waitFor();
+  // Both titles contain “Testing Effect”. Use the article's first words so it leads even on a
+  // fresh library where the lecture was touched more recently. ↓ previews it without a second query.
+  const preview = page.getByRole("complementary", { name: "Source preview" });
+  await preview.getByText("Text · Learning, Teaching").waitFor();
+  await preview.getByText(/^Retrieval practice is the act/).waitFor();
+  await page.keyboard.press("ArrowDown");
+  await page.locator("[cmdk-item][data-selected=true]").filter({ hasText: "Lecture 4" }).waitFor();
+  await preview.getByText(/Today we look at why testing yourself/).waitFor();
+  if (!await preview.getByText("Audio · Learning · 00:00", { exact: true }).count()) throw new Error("The transcript needs its recording time beside the skill");
+  if (await input.inputValue() !== "The Testing") throw new Error("Previewing the lecture lost the query");
+  await page.keyboard.press("ArrowUp");
+  await preview.getByText(/^Retrieval practice is the act/).waitFor();
   await page.locator(".panel-foot").getByText("Actions").waitFor();
   await page.keyboard.press("Tab");
+  await preview.waitFor({ state: "detached" });
   await page.getByPlaceholder(`Do what with “${TESTING}”?`).waitFor();
   const rows = page.locator("[cmdk-item]");
   await rows.filter({ hasText: "Move to Done" }).waitFor();
@@ -918,7 +931,7 @@ journey("⌘K: Tab on a source steps into what can be done with it, typing narro
   // Esc steps back to the search, which is empty again; Esc once more closes.
   await page.keyboard.press("Escape");
   await input.waitFor();
-  await page.keyboard.type("Testing Effect");
+  await page.keyboard.type("The Testing");
   await page.locator("[cmdk-item][data-selected=true]").filter({ hasText: TESTING }).waitFor();
   await page.keyboard.press("Tab");
   await page.keyboard.type("done");

@@ -433,6 +433,15 @@ img.thumb { filter: brightness(0.86); }
 [cmdk-item] kbd { margin-left: auto; flex: none; font-variant-numeric: tabular-nums; }
 [cmdk-empty] { color: var(--muted); padding: 16px; }
 [cmdk-list] + .panel-foot { border-top: 1px solid var(--border); /* edge: divider */ }
+/* Hold the passage's space while he moves through results. The selected row stays in reach above it. */
+.palette-preview { flex: none; min-height: 144px; padding: 18px 22px; background: color-mix(in srgb, var(--bg) 40%, var(--bg-raised)); color: var(--muted); border-top: 1px solid var(--border); /* edge: divider */ }
+.preview-meta { margin-bottom: 10px; overflow: hidden; white-space: pre; text-overflow: ellipsis; font-size: 12px; }
+.preview-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; font: 17px/1.5 var(--font-serif); color: var(--text); }
+@media (max-height: 520px) {
+  .palette-preview { min-height: 88px; padding: 8px 16px; }
+  .preview-meta { margin-bottom: 4px; }
+  .preview-text { -webkit-line-clamp: 2; font-size: 15px; }
+}
 
 /* Keyboard shortcuts (⌘/) */
 .panel.keys { width: min(560px, 90vw); }
