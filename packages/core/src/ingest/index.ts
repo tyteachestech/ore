@@ -24,7 +24,7 @@ import { BOT, cleanAuthor, cleanDate, FROM_TAB, refusal, unreachable, wordCount 
 import { academyVideo, isCourseUrl, lessonDraft, planCourse, type CourseLesson } from "./course.ts";
 import { dropTitle, hasText, pageDraft } from "./page.ts";
 import type { Tab } from "./tab.ts";
-import { makeThumbnail, prepareWebPicture } from "./thumbnail.ts";
+import { makeThumbnail, pageImage, prepareWebPicture } from "./thumbnail.ts";
 import { fetchYoutube, isYoutubeUrl, owedVideo, ytDlp, srtToVtt, vttToBody, vttWords, youtubeId } from "./youtube.ts";
 export { courseCoverFile, epubCover, makeCourseCover, makeThumbnail, pageImage, thumbnailFile } from "./thumbnail.ts";
 export { transcriptOf, vttWords, youtubeId } from "./youtube.ts";
@@ -484,7 +484,9 @@ async function fromUrl(url: string, opts: AddOptions): Promise<NewItem> {
   const article = kind === "html" ? (await import("./links.ts")).spaceArticle(decodeText(bytes), res.url || url) : undefined;
   if (article) {
     const inner = await get(article, new URL(article).host);
-    return fromBytes(await readCapped(inner), kind, name, url, inner.url || article, opts);
+    const page = await readCapped(inner);
+    // Its share picture sits at the article's own address, not the link's.
+    return { ...(await fromBytes(page, kind, name, url, inner.url || article, opts)), picture: pageImage(decodeText(page), inner.url || article) };
   }
   const draft = await fromBytes(bytes, kind, name, url, res.url || rw?.url || url, opts);
   if (rw?.kind !== "fetch") return draft;
@@ -830,7 +832,7 @@ const readsByLink = async (url: string) =>
 export async function addTab(lib: Library, opts: AddOptions & { tab?: Tab } = {}): Promise<Item & Partial<Kept>> {
   const front = opts.tab ?? (await (await import("./tab.ts")).frontTab());
   const tab = { ...front, url: untracked(front.url) };
-  if (await readsByLink(tab.url)) return addSource(lib, tab.url, opts);
+  if ((await readsByLink(tab.url)) || (tab.html && (await import("./links.ts")).spaceArticle(tab.html, tab.url))) return addSource(lib, tab.url, opts);
   const had = byLink(lib, tab.url);
   if (had) return addSource(lib, tab.url, opts);
   const host = new URL(tab.url).host;

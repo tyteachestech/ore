@@ -145,23 +145,25 @@ export function rewriteImageUrls(md: string, resolve: (url: string) => string | 
   return md;
 }
 
-/** Sites whose whole address reads as a Markdown file's name. */
-const MD_SITES = new Set(["obsidian.md"]);
+/** Sites whose whole address reads as a Markdown file's name, as their address is written ("AGENTS.md" is the file). */
+const MD_SITES = new Set(["obsidian.md", "agents.md", "point.md"]);
 /** A name that is a file, not a site: any .md or .py, and for an ending sites really use (brew.sh, docs.rs), one
  *  with a capital or an underscore, which nobody writes in an address. */
 const isFileName = (name: string) =>
-  /^[\w-]+\.(?:md|py)$/i.test(name) ? !MD_SITES.has(name.toLowerCase()) : /^[\w-]+\.(?:sh|rs|pl|zip|mov|ps|cc)$/i.test(name) && /[A-Z_]/.test(name);
+  /^[\w.-]+\.(?:md|py)$/i.test(name) ? !MD_SITES.has(name) : /^[\w.-]+\.(?:sh|rs|pl|zip|mov|ps|cc)$/i.test(name) && /[A-Z_]/.test(name);
 
 /** A file's name that Notion (or another editor) turned into a link to a site of that name, as the plain name it was:
  *  "[CLAUDE.md](http://CLAUDE.md)" led nowhere, or to whoever owns the address. Only http:// with the name itself as
  *  its text: a link someone made says something else, or is https. Code is left as written. */
 export function unlinkFileNames(md: string): string {
-  if (!/\]\(<?http:\/\/[\w-]+\.[a-z]{2,3}\/?>?\)/i.test(md)) return md;
+  if (!/\]\(<?http:\/\/[\w.-]+\.[a-z]{2,3}\/?>?\)/i.test(md)) return md;
   const { fromMarkdown } = require("mdast-util-from-markdown") as typeof import("mdast-util-from-markdown");
   type Node = { type: string; url?: string; value?: string; children?: Node[]; position?: { start: { offset?: number }; end: { offset?: number } } };
   const found: Node[] = [];
+  // The name may be in bold or set as code inside its link.
+  const words = (n: Node): string | undefined => n.value ?? (n.children?.length === 1 ? words(n.children[0]!) : undefined);
   const walk = (n: Node) => {
-    const text = n.type === "link" && n.children?.length === 1 && n.children[0]!.type === "text" ? n.children[0]!.value! : undefined;
+    const text = n.type === "link" && n.children?.length === 1 ? words(n.children[0]!) : undefined;
     if (text && isFileName(text) && n.url!.replace(/\/$/, "").toLowerCase() === `http://${text.toLowerCase()}`) found.push(n);
     else n.children?.forEach(walk);
   };

@@ -247,7 +247,7 @@ export function vendorFailure(vendor: Vendor, r: Exec): Error {
 
 /** A `claude -p --output-format json` run's result (or, for a stream-json run, its last `result` event), or why it failed. */
 function claudeResult(r: Exec, events?: StreamEvent[]) {
-  let out: ClaudeOut & { is_error?: boolean; result?: string; structured_output?: unknown; modelUsage?: Record<string, { outputTokens?: number }> };
+  let out: ClaudeOut & { is_error?: boolean; subtype?: string; result?: string; structured_output?: unknown; modelUsage?: Record<string, { outputTokens?: number }> };
   try {
     out = events ? (events.findLast((e) => e.type === "result") as typeof out) : JSON.parse(r.stdout);
   } catch {
@@ -256,6 +256,8 @@ function claudeResult(r: Exec, events?: StreamEvent[]) {
   // A stream that ends with no result: its last line is a raw event, so the reason is in stderr if anywhere.
   if (!out) throw vendorFailure("claude", { ...r, stdout: "" });
   if (r.timedOut) throw vendorFailure("claude", r);
+  // Claude used up its own corrections: an answer that doesn't fit, so Ore's second try still runs and its cost is counted.
+  if (out.subtype === "error_max_structured_output_retries") return { ...out, structured_output: undefined, result: "no answer that fits the schema, after Claude's own corrections" };
   if (out.is_error) {
     // A run refused before it starts (a session it doesn't have) says why on stderr alone.
     const msg = out.result ?? (r.stderr.trim().split("\n").pop()?.trim() || "unknown error");
@@ -459,7 +461,12 @@ async function runCodex(system: string, message: string, schema: object, task: A
 export function parseOutput(output: unknown): unknown {
   if (typeof output !== "string") return output;
   const text = output.trim().replace(/^```(?:json)?\s*|\s*```$/g, "");
-  return JSON.parse(text);
+  try {
+    return JSON.parse(text);
+  } catch {
+    // Words in place of the answer usually say what went wrong ("must NOT have fewer than 2 items").
+    throw new Error(`not JSON: ${text.slice(0, 300) || "an empty reply"}`);
+  }
 }
 
 /** Who will answer a task, before it runs: a reply stopped while it streams still records its vendor, model and
