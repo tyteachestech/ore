@@ -286,12 +286,11 @@ export async function run<T>(args: string[], input: string | null): Promise<T> {
           if (args[0] !== "excerpt") await freshen();
           return command<T>(lib, args, input);
         });
-    // window.__ORE_SLOW = { course: 800 }, as the Mac's mock reads it: that command's answer comes back that much
-    // later, its write already made, so a journey can widen a race (an Undo tapped before its step's answer).
-    const slow = (globalThis as { __ORE_SLOW?: Record<string, number> }).__ORE_SLOW?.[args[0]!];
-    if (slow) await new Promise((ok) => setTimeout(ok, slow));
     return out;
   } finally {
+    // Delay the answer, even a refusal, outside the exclusive write (a user can leave before it lands).
+    const slow = import.meta.env.DEV && (globalThis as { __ORE_SLOW?: Record<string, number> }).__ORE_SLOW?.[args[0]!];
+    if (slow) await new Promise((ok) => setTimeout(ok, slow));
     void saved().finally(() => w.__ORE_PENDING!--);
   }
 }

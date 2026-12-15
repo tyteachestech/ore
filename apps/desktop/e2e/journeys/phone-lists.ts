@@ -530,6 +530,11 @@ journey("phone: New skill's field and its refusal stay above the keyboard", asyn
     const f = (await field.boundingBox())!, e = (await error.boundingBox())!;
     return f.y + f.height <= 844 - 336 && e.y + e.height <= 844 - 336;
   });
+  await tap(page, page.getByRole("button", { name: "Search", exact: true }));
+  await page.locator(".palette-field input:focus").waitFor();
+  await tap(page, page.locator(".palette-close"));
+  await page.locator(".palette-field").waitFor({ state: "detached" });
+  if (!await error.isVisible() || await field.inputValue() !== "learning") throw new Error("Search lost the taken name and its reason");
   await field.press("Escape");
   await page.evaluate(() => document.documentElement.style.removeProperty("--keyboard"));
 }, "phone");
