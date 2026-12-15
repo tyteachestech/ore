@@ -784,15 +784,17 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
         </span>
       )}
       {selected && (
-        <Hint text={selected.length > 200 ? `${selected.slice(0, 200).trimEnd()}…` : selected} side="top">
-          <span className="tutor-chip tutor-quote">
-            <Quotes size={14} aria-hidden="true" />
+        <span className="tutor-chip tutor-quote">
+          <Quotes size={14} aria-hidden="true" />
+          <Hint text={selected.length > 200 ? `${selected.slice(0, 200).trimEnd()}…` : selected} side="top" through>
             <span className="tutor-chip-title">{selected}</span>
+          </Hint>
+          <Hint text="Leave the selected words out">
             <button aria-label="Leave the selected words out" onClick={() => { setHeld(null); setLeft(selected); field.current?.focus(); }}>
               <X size={10} aria-hidden="true" />
             </button>
-          </span>
-        </Hint>
+          </Hint>
+        </span>
       )}
       {scope && pageSkill && (
         <span className="tutor-chip">
