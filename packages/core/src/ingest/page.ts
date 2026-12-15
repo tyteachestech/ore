@@ -50,6 +50,8 @@ export async function pageDraft(html: string, url: string, opts: { title?: strin
     if (!opts.video) throw e;
     return null;
   });
+  // A saved HTML file may be an editor's export (Notion's); a page on the web made its own links.
+  if (w && url.startsWith("file:")) w.markdown = (await import("./markdown.ts")).unlinkFileNames(w.markdown);
   const link = opts.video ?? embeddedVideo(html);
   // A lesson's own video is heard when it has no captions; a video the page only embeds is not (D122).
   const y = link ? await fetchYoutube(link, { listen: !!opts.video }).catch((e) => (opts.video ? Promise.reject(e) : null)) : null;

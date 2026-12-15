@@ -102,15 +102,19 @@ export function chooseVendor(lib: Library, job?: AiJob): Vendor {
   }
 }
 
-// JSON Schema for the vendor CLIs. Length/size limits are dropped (strict
-// structured-output modes reject some of them); zod still enforces them.
-export function vendorSchema(schema: z.ZodType): object {
+const NO_LIMITS = ["minItems", "maxItems", "minLength", "maxLength", "minimum", "maximum"];
+
+/** JSON Schema for the vendor CLIs. Claude keeps the size limits: its CLI checks each reply against them and has the
+ *  AI correct one that breaks them within the run, where an empty list used to pass and cost the whole run
+ *  (F1562). Codex's strict mode rejects some of them, so it gets none; zod enforces them for both. */
+export function vendorSchema(schema: z.ZodType, vendor: Vendor): object {
+  const dropped = new Set(["$schema", "pattern", "format", ...(vendor === "claude" ? [] : NO_LIMITS)]);
   const strip = (v: unknown): unknown => {
     if (Array.isArray(v)) return v.map(strip);
     if (v && typeof v === "object") {
       return Object.fromEntries(
         Object.entries(v)
-          .filter(([k]) => !["$schema", "minItems", "maxItems", "minLength", "maxLength", "pattern", "format", "minimum", "maximum"].includes(k))
+          .filter(([k]) => !dropped.has(k))
           .map(([k, x]) => [k, strip(x)]),
       );
     }
@@ -243,7 +247,7 @@ export function vendorFailure(vendor: Vendor, r: Exec): Error {
 
 /** A `claude -p --output-format json` run's result (or, for a stream-json run, its last `result` event), or why it failed. */
 function claudeResult(r: Exec, events?: StreamEvent[]) {
-  let out: ClaudeOut & { is_error?: boolean; result?: string; structured_output?: unknown; modelUsage?: Record<string, { outputTokens?: number }> };
+  let out: ClaudeOut & { is_error?: boolean; subtype?: string; result?: string; structured_output?: unknown; modelUsage?: Record<string, { outputTokens?: number }> };
   try {
     out = events ? (events.findLast((e) => e.type === "result") as typeof out) : JSON.parse(r.stdout);
   } catch {
@@ -252,6 +256,8 @@ function claudeResult(r: Exec, events?: StreamEvent[]) {
   // A stream that ends with no result: its last line is a raw event, so the reason is in stderr if anywhere.
   if (!out) throw vendorFailure("claude", { ...r, stdout: "" });
   if (r.timedOut) throw vendorFailure("claude", r);
+  // Claude used up its own corrections: an answer that doesn't fit, so Ore's second try still runs and its cost is counted.
+  if (out.subtype === "error_max_structured_output_retries") return { ...out, structured_output: undefined, result: "no answer that fits the schema, after Claude's own corrections" };
   if (out.is_error) {
     // A run refused before it starts (a session it doesn't have) says why on stderr alone.
     const msg = out.result ?? (r.stderr.trim().split("\n").pop()?.trim() || "unknown error");
@@ -455,7 +461,12 @@ async function runCodex(system: string, message: string, schema: object, task: A
 export function parseOutput(output: unknown): unknown {
   if (typeof output !== "string") return output;
   const text = output.trim().replace(/^```(?:json)?\s*|\s*```$/g, "");
-  return JSON.parse(text);
+  try {
+    return JSON.parse(text);
+  } catch {
+    // Words in place of the answer usually say what went wrong ("must NOT have fewer than 2 items").
+    throw new Error(`not JSON: ${text.slice(0, 300) || "an empty reply"}`);
+  }
 }
 
 /** Who will answer a task, before it runs: a reply stopped while it streams still records its vendor, model and
@@ -472,7 +483,7 @@ export async function runAgent<T>(lib: Library, task: AgentTask<T>): Promise<Age
   const job = JOB_OF[task.prompt];
   const vendor = chooseVendor(lib, job);
   const prompt = loadPrompt(task.prompt);
-  const schema = vendorSchema(task.schema);
+  const schema = vendorSchema(task.schema, vendor);
   const run = vendor === "claude" ? runClaude : runCodex;
   const opts: RunOpts = { model: aiModel(lib, vendor, job), resume: task.session?.id };
   let message = userMessage(task.input, task.files ?? []);
@@ -531,8 +542,8 @@ export async function runChatTurn(lib: Library, a: { prompt: PromptName; system:
   const vendor = chooseVendor(lib, job);
   const model = aiModel(lib, vendor, job);
   // Its spend goes in usage.jsonl as runAgent's does (#547).
-  const logged = (ran: string, usage: Usage) =>
-    logUsage(lib, { ts: new Date().toISOString(), job: a.prompt, vendor, model: ran, prompt_version: loadPrompt(a.prompt).version, input_tokens: usage.input_tokens, output_tokens: usage.output_tokens, ...(usage.cost_usd !== undefined ? { cost_usd: usage.cost_usd } : {}), runs: 1, ok: true });
+  const logged = (ran: string, usage: Usage, ok = true) =>
+    logUsage(lib, { ts: new Date().toISOString(), job: a.prompt, vendor, model: ran, prompt_version: loadPrompt(a.prompt).version, input_tokens: usage.input_tokens, output_tokens: usage.output_tokens, ...(usage.cost_usd !== undefined ? { cost_usd: usage.cost_usd } : {}), runs: 1, ok });
   if (vendor === "claude") {
     const bin = Bun.which("claude", { PATH: process.env.PATH ?? "" });
     if (!bin) throw new Error("Claude Code isn’t installed (no `claude` on PATH). Install it, or pick Codex in Settings → AI.");
@@ -562,7 +573,12 @@ export async function runChatTurn(lib: Library, a: { prompt: PromptName; system:
     const ran = usage[0]?.[0] ?? model ?? "claude-default";
     // A resumed session reports what the whole session has cost so far, so a follow-up keeps only its tokens (as runClaude).
     const { cost_usd, ...tokens } = claudeUsage(out);
-    logged(ran, a.session ? tokens : { ...tokens, ...(cost_usd !== undefined ? { cost_usd } : {}) });
+    const spent = a.session ? tokens : { ...tokens, ...(cost_usd !== undefined ? { cost_usd } : {}) };
+    if (out.subtype === "error_max_structured_output_retries") {
+      logged(ran, spent, false);
+      throw new Error("Claude couldn’t put its answer in the form Ore reads. Ask again.");
+    }
+    logged(ran, spent);
     return { vendor, output: out.structured_output ?? out.result, model: ran, session };
   }
   const bin = Bun.which("codex", { PATH: process.env.PATH ?? "" });

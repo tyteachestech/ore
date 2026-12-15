@@ -24,7 +24,7 @@ import { BOT, cleanAuthor, cleanDate, FROM_TAB, refusal, unreachable, wordCount 
 import { academyVideo, isCourseUrl, lessonDraft, planCourse, type CourseLesson } from "./course.ts";
 import { dropTitle, hasText, pageDraft } from "./page.ts";
 import type { Tab } from "./tab.ts";
-import { makeThumbnail, prepareWebPicture } from "./thumbnail.ts";
+import { makeThumbnail, pageImage, prepareWebPicture } from "./thumbnail.ts";
 import { fetchYoutube, isYoutubeUrl, owedVideo, ytDlp, srtToVtt, vttToBody, vttWords, youtubeId } from "./youtube.ts";
 export { courseCoverFile, epubCover, makeCourseCover, makeThumbnail, pageImage, thumbnailFile } from "./thumbnail.ts";
 export { transcriptOf, vttWords, youtubeId } from "./youtube.ts";
@@ -107,6 +107,7 @@ async function markdownFile(text: string, fallback: string): Promise<{ title: st
   body = inlineMath(body.replace(/^\n+/, ""));
   // Raw HTML the reader would hide (Codex sweep 4); turndown loads only for a file that has some.
   if (/<(ruby|p|div|section|article|aside|figure|table|ul|ol|dl|blockquote|details|h[1-6]|center)\b/i.test(body)) body = (await import("./markdown.ts")).htmlBlocksToMarkdown(body);
+  if (/\]\(<?http:\/\//.test(body)) body = (await import("./markdown.ts")).unlinkFileNames(body);
   return {
     title: one(data.title)?.trim() || titleFromMarkdown(body, fallback),
     author: cleanAuthor(one(data.author) ?? one(data.authors)),
@@ -480,6 +481,13 @@ async function fromUrl(url: string, opts: AddOptions): Promise<NewItem> {
   const kind = opts.type ? ({ article: "html", youtube: "html", snippet: "markdown" } as Record<string, string>)[opts.type] ?? opts.type : (kindOf(urlName, ctype) ?? "html");
   // Audio is titled by the link he added: a redirect lands on a CDN's opaque file name.
   const name = AUDIO_TYPES.includes(kind) ? decodeURIComponent(new URL(url).pathname.split("/").pop() || urlName) : urlName;
+  const article = kind === "html" ? (await import("./links.ts")).spaceArticle(decodeText(bytes), res.url || url) : undefined;
+  if (article) {
+    const inner = await get(article, new URL(article).host);
+    const page = await readCapped(inner);
+    // Its share picture sits at the article's own address, not the link's.
+    return { ...(await fromBytes(page, kind, name, url, inner.url || article, opts)), picture: pageImage(decodeText(page), inner.url || article) };
+  }
   const draft = await fromBytes(bytes, kind, name, url, res.url || rw?.url || url, opts);
   if (rw?.kind !== "fetch") return draft;
   // A GitHub link to a code file is code: one fenced block, titled by its file name (F178).
@@ -756,12 +764,18 @@ export async function peekLink(input: string): Promise<Peek | null> {
     if (!/html/.test(res.headers.get("content-type") ?? "")) return (await res.body?.cancel(), null);
     at = res.url || url;
     html = decodeText(await readCapped(res));
+    const article = (await import("./links.ts")).spaceArticle(html, at);
+    if (article) {
+      const inner = await get(article, new URL(article).host);
+      at = inner.url || article;
+      html = decodeText(await readCapped(inner));
+    }
   } catch (e) {
     return said(e);
   }
-  // A page with no text to read may still come in (its embedded video, its episode): the add decides, not the look.
-  const w = await (await import("./web.ts")).htmlToDoc(html, at).catch(() => null);
-  if (!w) return null;
+  // A page Ore finds no article in at all (drawn by its scripts) is refused by the add in these same words.
+  const w = await (await import("./web.ts")).htmlToDoc(html, at).catch(said);
+  if ("refused" in w) return w;
   const why = refusal(w.title, w.markdown, host);
   // An episode's page reads as an article here: only its title and author are shown, as for an episode link.
   return why ? { refused: why } : { title: w.title, author: w.author, words: wordCount(w.markdown), type: "article" };
@@ -818,7 +832,7 @@ const readsByLink = async (url: string) =>
 export async function addTab(lib: Library, opts: AddOptions & { tab?: Tab } = {}): Promise<Item & Partial<Kept>> {
   const front = opts.tab ?? (await (await import("./tab.ts")).frontTab());
   const tab = { ...front, url: untracked(front.url) };
-  if (await readsByLink(tab.url)) return addSource(lib, tab.url, opts);
+  if ((await readsByLink(tab.url)) || (tab.html && (await import("./links.ts")).spaceArticle(tab.html, tab.url))) return addSource(lib, tab.url, opts);
   const had = byLink(lib, tab.url);
   if (had) return addSource(lib, tab.url, opts);
   const host = new URL(tab.url).host;
@@ -905,11 +919,11 @@ async function pastedMarkdown(html: string): Promise<{ title: string; body: stri
   const all = wordCount(document.body?.textContent ?? "");
   // An image on its own line is its own block, never glued to the math or list beside it.
   const own = (md: string) => md.replace(/^[ \t]*(!\[(?:\\.|[^\]\\\n])*\]\([^)\n]+\))[ \t]*$/gm, "\n$1\n").replace(/\n{3,}/g, "\n\n");
+  const { td, unlinkFileNames } = await import("./markdown.ts");
   const { htmlToDoc } = await import("./web.ts");
   const d = await htmlToDoc(page, "file:///pasted", 0).catch(() => null);
-  if (d && wordCount(d.markdown) >= all / 2) return { title: d.title === "file:///pasted" ? "" : d.title, body: own(d.markdown), assets: d.assets };
-  const { td } = await import("./markdown.ts");
-  return { title: "", body: own(td.turndown(document.body as unknown as HTMLElement)) };
+  if (d && wordCount(d.markdown) >= all / 2) return { title: d.title === "file:///pasted" ? "" : d.title, body: own(unlinkFileNames(d.markdown)), assets: d.assets };
+  return { title: "", body: own(unlinkFileNames(td.turndown(document.body as unknown as HTMLElement))) };
 }
 
 /** A line of Markdown as the words it shows: without the marks that lay it out (a quote's >, a callout's [!note],

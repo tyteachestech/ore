@@ -330,6 +330,17 @@ describe("AI adapter", () => {
     await expect(runAgent(lib, { prompt: "grade", cwd: lib.root, schema: Schema, input: {} })).rejects.toThrow(/claude returned invalid grade output twice/);
   });
 
+  // F1562: Claude turns back a reply that breaks a size limit; out of its own corrections, it ends the run with an error.
+  test("Claude running out of its own corrections still gets Ore's second try, and its cost is counted", async () => {
+    const lib = await tempLibrary();
+    fakeClaude([{ rating: 3 }]);
+    const ok = readFileSync(join(binDir, "claude"), "utf8");
+    writeFileSync(join(binDir, "claude"), ok.replace("console.log(", `if (n === 0) { console.log(JSON.stringify({ type: "result", subtype: "error_max_structured_output_retries", is_error: true, usage: { input_tokens: 7, output_tokens: 1 } })); process.exit(1); }\nfs.writeFileSync(dir + "/queue.json", "[]");\nconsole.log(`).replace("[n];", "[0];"));
+    const r = await runAgent(lib, { prompt: "grade", cwd: lib.root, schema: Schema, input: {} });
+    expect(r).toMatchObject({ data: { rating: 3 }, runs: 2 });
+    expect(r.usage.input_tokens).toBeGreaterThanOrEqual(7);
+  });
+
   test("a failed enrich leaves its reason for the reader until one succeeds", async () => {
     const lib = await tempLibrary();
     const { item } = await addSnippet(lib, { text: "Spacing beats massing." });
