@@ -1,3 +1,4 @@
+import { visibleWords } from "./marks.ts";
 import { dirname, join } from "node:path";
 import { annotationRevs } from "./annotations.ts";
 import { findCard } from "./cards.ts";
@@ -306,7 +307,7 @@ export interface SkillStats {
 // Latest note of every annotation in these source folders, deleted ones included (their cards stay).
 function annotationNotes(dirs: string[]): Map<string, string> {
   const out = new Map<string, string>();
-  for (const dir of dirs) for (const a of latestRevs(annotationRevs(dir))) out.set(a.id, a.note?.trim() ?? "");
+  for (const dir of dirs) for (const a of latestRevs(annotationRevs(dir))) out.set(a.id, visibleWords(a).trim());
   return out;
 }
 

@@ -1,4 +1,5 @@
-import { findAnnotation, readAnnotations, reviseAnnotation, type Annotation } from "./annotations.ts";
+import { hasMark, markStatus, markText, markView } from "./marks.ts";
+import { findAnnotation, readAnnotations, reviseAnnotation, type Annotation, type AnnotationPatch } from "./annotations.ts";
 import { addSnippet } from "./ingest/index.ts";
 import { listItems, type Item } from "./items.ts";
 import { paths, type Library } from "./library.ts";
@@ -18,6 +19,8 @@ export interface TryView extends Annotation {
   section?: string;
   /** With a skill: the one try of that skill he is trying now. */
   active?: boolean;
+  /** Trying now: the visible skill where this try is active, even for a plan without a source. */
+  activeSkill?: string;
 }
 
 /** The heading above `at` in a source's Markdown; a `#` line inside a fenced code block is a comment, not a heading. */
@@ -36,44 +39,45 @@ function sectionAt(body: string, at: number): string | undefined {
 }
 
 /** Times he has used a try's idea: the rounds he closed, and the last one once it is his. */
-export const useCount = (a: Annotation): number => (a.uses?.length ?? 0) + (a.status === "done" ? 1 : 0);
+export const useCount = (a: Annotation): number => (a.uses?.length ?? 0) + (markStatus(a, "apply") === "done" ? 1 : 0);
 
 /** The same source context for a listed try and a just-saved one. */
 export function tryView(item: Item, annotation: Annotation): TryView {
-  return { ...annotation, item_title: item.meta.title, ...(annotation.point ? {} : { section: sectionAt(item.body, annotation.start) }) };
+  return { ...markView(annotation, "apply"), item_title: item.meta.title, ...(annotation.point ? {} : { section: sectionAt(item.body, annotation.start) }) };
 }
 
 /** Tries filed under `skill` (the skills of the source they were highlighted in): to try first, then
  *  tried; newest first in each. With a skill, one open try is `active`. */
 export function listTries(lib: Library, opts: { skill?: string } = {}): TryView[] {
-  return activeTry(collectTries(listItems(lib).filter((i) => !opts.skill || i.meta.skills.includes(opts.skill))).map((t) => t.tried), !!opts.skill);
+  return activeTry(collectTries(listItems(lib).filter((i) => !opts.skill || i.meta.skills.includes(opts.skill))).map((t) => t.tried), opts.skill);
 }
 
 function collectTries(items: Item[]): { tried: TryView; skills: string[] }[] {
   return items
     .flatMap((i) =>
       readAnnotations(i)
-        .filter((a) => a.intent === "apply")
+        .filter((a) => hasMark(a, "apply"))
         .map((a) => ({ skills: i.meta.skills, tried: tryView(i, a) })),
     )
     .sort(({ tried: a }, { tried: b }) => (a.status === b.status ? b.id.localeCompare(a.id) : a.status === "open" ? -1 : 1));
 }
 
-function activeTry(all: TryView[], withSkill: boolean): TryView[] {
+function activeTry(all: TryView[], withSkill?: string): TryView[] {
   if (!withSkill) return all;
   const open = all.filter((t) => t.status === "open");
   // The one he picked last; before any pick, the first he marked (ids sort by time).
   const active = open.filter((t) => t.picked).sort((a, b) => b.picked!.localeCompare(a.picked!))[0] ?? open.at(-1);
-  return all.map((t) => (t.id === active?.id ? { ...t, active: true } : t));
+  return all.map((t) => (t.id === active?.id ? { ...t, active: true, activeSkill: withSkill } : t));
 }
 
 /** The one try he is trying now in each skill (D322), each once however many skills its source is filed under. */
 export function tryingNow(lib: Library): TryView[] {
-  const skills = loadSkills(lib).skills;
+  // Prefer a visible route for Home, retaining archived-only tries for Review.
+  const skills = loadSkills(lib).skills.slice().sort((a, b) => Number(!!a.archived) - Number(!!b.archived));
   if (!skills.length) return [];
   const tries = collectTries(listItems(lib));
   const seen = new Set<string>();
-  return skills.flatMap((s) => activeTry(tries.filter((t) => t.skills.includes(s.id)).map((t) => t.tried), true)
+  return skills.flatMap((s) => activeTry(tries.filter((t) => t.skills.includes(s.id)).map((t) => t.tried), s.id)
     .filter((t) => t.active && !seen.has(t.id) && !!seen.add(t.id)));
 }
 
@@ -97,11 +101,11 @@ export interface PlanInput {
 export async function planTry(lib: Library, ref: string, input: PlanInput): Promise<{ tried: Annotation; item: Item }> {
   return withLock(paths.lock(lib), () => {
     const { item, annotation } = findAnnotation(lib, ref);
-    if (annotation.intent !== "apply") throw new Error(`${annotation.id} is a ${annotation.intent} highlight, not a try`);
-    if (input.ifVersion !== undefined && (annotation.status !== "open" || input.ifVersion !== `${annotation.rev}/${annotation.ts}`)) {
+    if (annotation.status === "deleted" || !hasMark(annotation, "apply")) throw new Error(`${annotation.id} is a ${annotation.intent} highlight, not a try`);
+    if (input.ifVersion !== undefined && (markStatus(annotation, "apply") !== "open" || input.ifVersion !== `${annotation.rev}/${annotation.ts}`)) {
       throw new Error("This plan changed. Check the latest version before saving.");
     }
-    if (input.pick && annotation.status !== "open") throw new Error("this one is already yours; put it back to try it again");
+    if (input.pick && markStatus(annotation, "apply") !== "open") throw new Error("this one is already yours; put it back to try it again");
     const text = (v: string) => v.trim() || undefined;
     if (annotation.point && input.plan !== undefined && !input.plan.trim()) throw new Error("a try needs what you'll do");
     const patch = {
@@ -110,7 +114,7 @@ export async function planTry(lib: Library, ref: string, input: PlanInput): Prom
       ...(input.obstacle !== undefined ? { obstacle: text(input.obstacle) } : {}),
       ...(input.pick ? { picked: ulid() } : {}),
     };
-    return { tried: Object.keys(patch).length ? reviseAnnotation(item, annotation, patch) : annotation, item };
+    return { tried: Object.keys(patch).length ? reviseAnnotation(item, annotation, patch, annotation.marks ? "apply" : undefined) : annotation, item };
   });
 }
 
@@ -138,19 +142,22 @@ export interface TriedInput {
 export async function markTried(lib: Library, ref: string, input: TriedInput): Promise<{ tried: Annotation; item: Item; card: boolean }> {
   return withLock(paths.lock(lib), () => {
     const { item, annotation } = findAnnotation(lib, ref);
-    if (annotation.intent !== "apply") throw new Error(`${annotation.id} is a ${annotation.intent} highlight, not a try`);
+    if (annotation.status === "deleted" || !hasMark(annotation, "apply")) throw new Error(`${annotation.id} is a ${annotation.intent} highlight, not a try`);
+    const save = (patch: AnnotationPatch) => reviseAnnotation(item, annotation, patch, annotation.marks ? "apply" : undefined);
+    const status = markStatus(annotation, "apply");
+    const plan = markText(annotation, "apply") || undefined;
     const reflection = input.reflection?.trim() || undefined;
     const next = input.next?.trim() || undefined;
     if (input.undo) {
-      const last = annotation.status === "open" && !annotation.reflection ? annotation.uses?.at(-1) : undefined;
+      const last = status === "open" && !annotation.reflection ? annotation.uses?.at(-1) : undefined;
       const tried = last
-        ? reviseAnnotation(item, annotation, { status: "done", note: last.plan, reflection: last.reflection, line: last.line, done_at: last.ts, uses: annotation.uses!.slice(0, -1) })
-        : reviseAnnotation(item, annotation, { status: "open", reflection: undefined, line: undefined, done_at: undefined });
+        ? save({ status: "done", note: last.plan, reflection: last.reflection, line: last.line, done_at: last.ts, uses: annotation.uses!.slice(0, -1) })
+        : save({ status: "open", reflection: undefined, line: undefined, done_at: undefined });
       return { tried, item, card: false };
     }
     const tried = next || input.again
-      ? reviseAnnotation(item, annotation, { status: "open", note: next ?? annotation.note, reflection: undefined, line: undefined, done_at: undefined, uses: [...(annotation.uses ?? []), { ts: nowIso(), plan: annotation.note, reflection, ...(annotation.when ? { when: annotation.when } : {}), ...(annotation.line && reflection === annotation.reflection ? { line: annotation.line } : {}) }] })
-      : reviseAnnotation(item, annotation, { status: "done", done_at: annotation.status === "done" ? annotation.done_at : nowIso(), ...(reflection ? { reflection, ...(reflection !== annotation.reflection ? { line: undefined } : {}) } : {}) });
+      ? save({ status: "open", note: next ?? plan, reflection: undefined, line: undefined, done_at: undefined, uses: [...(annotation.uses ?? []), { ts: nowIso(), plan, reflection, ...(annotation.when ? { when: annotation.when } : {}), ...(annotation.line && reflection === annotation.reflection ? { line: annotation.line } : {}) }] })
+      : save({ status: "done", done_at: status === "done" ? annotation.done_at : nowIso(), ...(reflection ? { reflection, ...(reflection !== annotation.reflection ? { line: undefined } : {}) } : {}) });
     return { tried, item, card: !!reflection };
   });
 }

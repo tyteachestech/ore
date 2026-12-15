@@ -1,10 +1,13 @@
 import { convertFileSrc } from "@tauri-apps/api/core";
-import { Article, BookOpenText, FilePdf, Quotes, TextAlignLeft, YoutubeLogo, type Icon } from "./icons";
+import { Article, BookOpenText, Code, FilePdf, FileText, Headphones, Image, Quotes, Stack, Table, TextAlignLeft, YoutubeLogo, type Icon } from "./icons";
 import { useState } from "react";
 import type React from "react";
 import type { Item } from "./ore";
 
 const KIND_ICON: Record<string, Icon> = { article: Article, youtube: YoutubeLogo, pdf: FilePdf, epub: BookOpenText, markdown: TextAlignLeft, snippet: Quotes };
+
+// iPhone Today distinguishes the original file formats that come in as articles.
+const FORMAT_ICON: Record<string, Icon> = { ...KIND_ICON, article: FileText, markdown: FileText, document: FileText, slides: Stack, sheet: Table, notebook: Code, image: Image, audio: Headphones };
 
 /** Where a source's picture is read from: its file through the webview, or its bytes as they are. */
 export const thumbSrc = (thumbnail: string) => (thumbnail.startsWith("data:") ? thumbnail : convertFileSrc(thumbnail));
@@ -24,13 +27,13 @@ const fit = (e: React.SyntheticEvent<HTMLImageElement>) => {
 
 /** The picture that stands for a source (D77), Readwise/Raindrop-style: its thumbnail.*, else the
  *  icon of its kind, so every row lines up and is told apart at a glance. */
-export function Thumb({ item, className = "thumb", iconSize = 12 }: { item: Pick<Item, "type" | "thumbnail">; className?: string; iconSize?: 12 | 16 }) {
+export function Thumb({ item, className = "thumb", iconSize = 12, format }: { format?: string; item: Pick<Item, "type" | "thumbnail">; className?: string; iconSize?: 12 | 16 }) {
   const [failed, setFailed] = useState<string | null>(null);
   if (item.thumbnail && failed !== item.thumbnail)
     return <img className={className} data-kind={item.type} src={thumbSrc(item.thumbnail)} alt="" draggable={false} loading="lazy" onLoad={fit} onError={() => setFailed(item.thumbnail!)} />;
-  const K = KIND_ICON[item.type] ?? Article;
+  const K = (format ? FORMAT_ICON[format] : KIND_ICON[item.type]) ?? Article;
   return (
-    <span className={`${className} none`} data-kind={item.type} aria-hidden="true">
+    <span className={`${className} none`} data-kind={format ?? item.type} aria-hidden="true">
       <K size={iconSize} />
     </span>
   );

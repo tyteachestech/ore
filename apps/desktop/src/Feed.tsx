@@ -12,6 +12,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type MutableRefObjec
 import { pickRun, typeSelect } from "./typeahead";
 import { Article, CaretDown, Check, Plus, Tick, YoutubeLogo } from "./icons";
 import { Hint } from "./Hint";
+import { Grow } from "./Grow";
+import { entries } from "./paste";
 import { inTextField, is, keepKeysIn, label, useKeymap } from "./keys";
 import { MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { change } from "./change";
@@ -45,11 +47,85 @@ export function PostThumb({ post, className = "thumb", size = 12 }: { post: Feed
   );
 }
 
+type Follow = (url: string, skills: string[]) => Promise<string | null>;
+
+/** The app holds the first Follow across a trip Home. A newly mounted form gets the
+ *  same request, draft and error, and the toast covers the time away from the form. */
+export function useFirstFollow(follow: Follow, notify: Notify, visible: boolean) {
+  const draft = useRef("");
+  const field = useRef<HTMLTextAreaElement>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const onFollowed = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    if (!busy || visible) return;
+    notify("Following…", "progress", undefined, undefined, undefined, false, "first-follow");
+    return () => { notify("", "quiet", undefined, undefined, undefined, false, "first-follow"); };
+  }, [busy, visible, notify]);
+  const submit = async () => {
+    const value = draft.current;
+    if (busy || !value.trim()) return;
+    const list = entries(value);
+    if (list.length !== 1 || list[0]?.kind !== "link" || !URL.canParse(list[0].url)) {
+      setError("Paste one link to a blog, newsletter or YouTube channel.");
+      field.current?.focus();
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    const why = await follow(list[0].url, []);
+    const box = field.current?.form;
+    setBusy(false);
+    if (why) {
+      setError(why);
+      if (!box) notify(why, "error");
+      return;
+    }
+    draft.current = "";
+    if (onFollowed.current) onFollowed.current();
+    else if (load("ore.feed.view") === "later") save("ore.feed.view", "recent");
+    if (box?.contains(document.activeElement)) box.closest<HTMLElement>(".feed-list")?.focus({ preventScroll: true });
+  };
+  return { draft, field, busy, error, setError, submit, onFollowed };
+}
+
+/** Feedly's first subscription, in place. */
+function FirstFeed({ follow }: { follow: ReturnType<typeof useFirstFollow> }) {
+  const { draft, field, busy, error, setError, submit } = follow;
+  const [value, setValue] = useState(draft.current);
+  return (
+    <form className="empty-state first-feed" aria-label="Follow a publication" onSubmit={(e) => (e.preventDefault(), void submit())}>
+      <h2>Follow your first publication</h2>
+      <div className="first-feed-line">
+        <Grow ref={field} value={value} aria-label="Link" inputMode="url" autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
+          placeholder="Blog, newsletter or YouTube channel link" readOnly={busy} aria-invalid={!!error} aria-describedby={error ? "follow-error" : undefined}
+          onChange={(e) => { draft.current = e.target.value; setValue(draft.current); setError(null); }}
+          onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing || e.keyCode === 229) return;
+            if (e.key === "Enter") {
+              e.preventDefault();
+              if (!e.repeat) void submit();
+            } else if (e.key === "Escape") {
+              e.preventDefault();
+              e.currentTarget.closest<HTMLElement>(".feed-list")?.focus();
+            }
+          }}
+        />
+        <Hint text={<>Follow <kbd>↵</kbd></>}>
+          <button className="pill-btn" disabled={!value.trim()} aria-disabled={busy}>{busy ? <Working label="Following…" /> : "Follow"}</button>
+        </Hint>
+      </div>
+      {error && <p id="follow-error" className="err" role="alert">{error}</p>}
+      <p>New posts land here. Highlight a passage or write a note to save a post to your library.</p>
+    </form>
+  );
+}
+
 /** The Feed (Readwise Reader's Feed, Feedly): posts from the blogs, newsletters and channels he
  *  follows. Nothing here is in the library: opening a post reads it, and a highlight or a note line
  *  keeps it as a source. Two views (Recent, By feed) and one Unread / All switch for both, and Later,
  *  in the list title's view menu, as the sources list has. */
-export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, notify, reading = null, stepOut, checkOut }: {
+export function Feed({ skills, tick, blocked, onOpen, onFollow, follow, onCreateSkill, notify, reading = null, stepOut, checkOut }: {
   skills: Skill[];
   /** Bumped when a post he read was closed, so read marks and kept posts show. */
   tick: number;
@@ -57,6 +133,7 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
   onOpen: (post: FeedPost) => Promise<void> | void;
   /** Opens ⌘N, where a link is followed. */
   onFollow: () => void;
+  follow: ReturnType<typeof useFirstFollow>;
   onCreateSkill: (name: string) => Promise<Skill | undefined>;
   notify: Notify;
   /** The post open beside the list (D289): its row is marked, and posts read while it is open stay. */
@@ -84,6 +161,11 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
   });
   const [show, setShowState] = useState<Show>(() => (load("ore.feed.show") === "all" ? "all" : "unread"));
   const setView = (v: View) => (setViewState(v), save("ore.feed.view", v));
+  // A first follow can finish on a later visit or after he has picked a different view.
+  useEffect(() => {
+    follow.onFollowed.current = () => { if (view === "later") setView("recent"); };
+    return () => { follow.onFollowed.current = null; };
+  }, [follow.onFollowed, view]);
   const setShow = (v: Show) => (setShowState(v), save("ore.feed.show", v));
   const [cursor, setCursor] = useState<string | null>(null);
   const [keyed, setKeyed] = useState(false);
@@ -326,7 +408,7 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
   /** Finder's type-select on the posts' titles (D232). */
   const typed = useMemo(typeSelect, []);
   const onKey = (e: React.KeyboardEvent) => {
-    if (blocked || renaming) return;
+    if (blocked || renaming || (e.target as Element).closest(".first-feed")) return;
     const by = reading && (is(e.nativeEvent, "next-post") ? 1 : is(e.nativeEvent, "prev-post") ? -1 : 0);
     if (by) {
       e.preventDefault();
@@ -466,16 +548,7 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
   else if (!data) body = slowOpen ? <div className="empty-state"><Working stage="read" label="Opening your feeds…" /></div> : null;
   // Later outlives every feed (D385): with none followed, Later still lists what he kept; once it holds nothing, the way to follow one comes back (F982).
   else if (!feeds.length && (view !== "later" || !data.posts.some((p) => p.later)))
-    body = (
-      <div className="empty-state">
-        <p>
-          Follow a blog, newsletter or YouTube channel: paste its link with <b>{label(keys.add)}</b>. Posts land here; only one you highlight or write a note on is saved.
-        </p>
-        <button className="pill-btn" onClick={onFollow}>
-          <Plus size={12} weight="bold" aria-hidden="true" /> Follow
-        </button>
-      </div>
-    );
+    body = <FirstFeed follow={follow} />;
   else if (view === "later")
     body = shown.length ? grid(shown.map((p) => row(p, true))) : (
       <div className="empty-state">
@@ -532,7 +605,7 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, onCreateSkill, n
   return (
     <>
       <div className="list-bar">
-        <FeedViewMenu view={view} show={show} setView={setView} setShow={setShow} check={checking ? undefined : () => void check()} />
+        <FeedViewMenu view={view} show={show} setView={setView} setShow={setShow} onPick={() => listRef.current && focusQuietly(listRef.current)} check={checking ? undefined : () => void check()} />
         {checking && !!shown.length && <Working label="Checking…" />}
       </div>
       {checkError && (
@@ -649,7 +722,8 @@ function MuteWords({ feed, at, align, onMute, onClose }: { feed: FeedInfo; at: D
 }
 
 /** Recent or By feed, and Unread or All for both: the list title's menu, as Linear's view menu. */
-function FeedViewMenu({ view, show, setView, setShow, check }: { view: View; show: Show; setView: (v: View) => void; setShow: (s: Show) => void; /** Checks the feeds for new posts now; none while a check runs. */ check?: () => void }) {
+function FeedViewMenu({ view, show, setView, setShow, onPick, check }: { view: View; show: Show; setView: (v: View) => void; setShow: (s: Show) => void; onPick: () => void; /** Checks the feeds for new posts now; none while a check runs. */ check?: () => void }) {
+  const choseView = useRef(false);
   const item = (value: string, text: string) => (
     <DropdownMenu.RadioItem value={value} className="menu-item check">
       <span className="menu-tick">
@@ -672,8 +746,17 @@ function FeedViewMenu({ view, show, setView, setShow, check }: { view: View; sho
         </DropdownMenu.Trigger>
       </Hint>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content className="popover menu-list" align="start" sideOffset={4} collisionPadding={8}>
-          <DropdownMenu.RadioGroup value={view} onValueChange={(v) => setView(v as View)}>
+        <DropdownMenu.Content className="popover menu-list" align="start" sideOffset={4} collisionPadding={8}
+          onCloseAutoFocus={(e) => {
+            // A view picks the posts for ↓. Esc still returns to the button. Don't take back
+            // focus if he's already moved it elsewhere before Radix closes (F1481).
+            if (!choseView.current) return;
+            choseView.current = false;
+            e.preventDefault();
+            if (document.activeElement === document.body) onPick();
+          }}
+        >
+          <DropdownMenu.RadioGroup value={view} onValueChange={(v) => (choseView.current = true, setView(v as View))}>
             {item("recent", "Recent")}
             {item("byfeed", "By feed")}
             {item("later", "Later")}

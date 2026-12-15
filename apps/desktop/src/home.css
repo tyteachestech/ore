@@ -1,0 +1,13 @@
+/* Reserve the same two lines while the plan loads so a source never moves under a click. */
+.home-try { display: flex; align-items: center; flex-basis: 100%; min-width: 0; min-height: 44px; gap: 12px; }
+.home-try-open { flex: 1; min-width: 0; text-align: left; line-height: 1.4; border-radius: 4px; }
+.home-try-open span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.home-try-open span:first-child, .home-try-toggle { color: var(--muted); font-size: calc(13px * var(--type, 1)); }
+.home-try-toggle { min-width: 44px; min-height: 32px; flex-shrink: 0; border-radius: 4px; }
+.home-try button:active { background: var(--bg-active); }
+@media (hover: hover) {
+  .home-try button:hover { background: var(--bg-hover); color: var(--text); }
+}
+.phone .home-try { min-height: max(44px, 41px * var(--type, 1)); }
+.phone .home-try button { min-height: 44px; }
+.phone .home-try-open { font-size: calc(16px * var(--type, 1)); }

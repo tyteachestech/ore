@@ -1,3 +1,4 @@
+import type { Page } from "playwright";
 import { isFact, typeFact, hold, isHeld, journey, ore, oreCalls, passageIn, release, reveal, startReview, until } from "../harness";
 
 // Answering an exercise in Review: hints, a Fact's second try, the rating bar. Split from review.ts when it passed
@@ -45,6 +46,37 @@ journey("review: Hint before No idea shows first letters, then half the words; t
     await page.locator(".review").waitFor({ state: "detached" }).catch(() => {});
   }
 });
+
+// On a blank line Return reveals the answer, so it only belongs on Check after he types (D359).
+async function factCheckKey(page: Page, key: string) {
+  const check = page.getByRole("button", { name: "Check", exact: true }).locator("kbd");
+  const shown = await check.innerText();
+  if (shown !== key) throw new Error(`Check shows ${shown} instead of ${key}`);
+}
+
+const skipFact = (attempt: string) => async (page: Page) => {
+  const calls = oreCalls(page);
+  await startReview(page, null);
+  for (let n = 0; n < 8 && !(await isFact(page)); n++) {
+    const was = await page.locator(".review-card").getAttribute("data-id");
+    await page.keyboard.press("Meta+KeyL");
+    await until("the next exercise", async () => (await page.locator(".review-card").getAttribute("data-id")) !== was);
+  }
+  if (!(await isFact(page))) throw new Error("no Fact exercise came up");
+  await page.getByLabel("Your answer").fill(attempt);
+  await factCheckKey(page, attempt ? "↵" : "⌘↵");
+  await page.getByRole("button", { name: "No idea", exact: true }).click();
+  await page.locator(".review-rate .rate-1.suggested").waitFor();
+  if (!(await page.locator(".review-answer").innerText()).trim()) throw new Error("missing feedback");
+  if (attempt) {
+    if ((await page.locator(".quiz-yours").allTextContents())[0] !== attempt) throw new Error("No idea lost the words he typed");
+  } else if (await page.locator(".quiz-yours").count()) throw new Error("the empty answer still takes up a panel");
+  if (await page.locator(".review-rate button").count() !== 4 || calls.calls.some(([command]) => command === "review")) throw new Error("No idea took away his choice of rating");
+  await page.keyboard.press("Escape");
+};
+
+journey("review: No idea on an empty Fact shows the answer directly and waits for his rating", skipFact(""));
+journey("review: No idea keeps what he typed on a Fact for comparison only", skipFact("A partial thought"));
 
 // D358 on a Fact exercise: the hint is drawn from its answer, and a hinted answer that matches suggests Hard, not Good.
 journey("review: a Fact exercise has the same Hint: its answer as first letters, then more; a right answer after a hint suggests Hard", async (page) => {
@@ -163,6 +195,7 @@ journey("review: on a second try, Show answer shows the answer and keeps what he
     await page.locator(".review-retry").waitFor();
     // He clears the box and asks for the answer: his first try is what shows as his.
     await page.getByLabel("Your answer").fill("");
+    await factCheckKey(page, "⌘↵");
     await page.getByRole("button", { name: "Show answer", exact: true }).click();
     await page.locator(".review-answer").waitFor();
     if (!(await page.locator(".quiz-yours").innerText()).includes("wrongword")) throw new Error("his first try isn't shown as his answer");
@@ -316,9 +349,11 @@ journey("review: No idea pressed while the grader is still reading his Fact show
     await release(page, "grade");
     await page.waitForTimeout(400);
     if (await page.locator(".review-retry", { hasText: "One more try" }).count()) throw new Error("the late reading opened a second try on an exercise already answered");
+    if ((await page.locator(".quiz-yours").allTextContents())[0] !== "wrongword entirely") throw new Error("⌘⌫ lost his written comparison");
     await page.keyboard.press("1");
     await until("the rating is sent", async () => calls.calls.some((a) => a[0] === "review" && a.includes("--rating=1")));
     if (calls.calls.some((a) => a[0] === "review" && a.includes("--retried"))) throw new Error("No idea was logged as a second try");
+    if (calls.calls.some((a) => a[0] === "review" && (!a.includes("--confidence=1") || a.some((arg) => /^--(answer|ai-rating|ai-by)=/.test(arg))))) throw new Error("No idea recorded an answer or a grade");
   } finally {
     await page.evaluate(() => void delete (window as unknown as W).__ORE_REPLY);
     await calls.undoAll();

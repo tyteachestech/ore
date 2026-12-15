@@ -349,7 +349,7 @@ describe("devices in step", () => {
     const before = (await mac.files.list()).sort();
     await sync(mac);
     expect(existsSync(outside)).toBe(false);
-    // F-new-sync-case-test: On a case-insensitive Mac .GIT and .Ore already exist as .git and .ore. Check the attempted writes.
+    // F1421: On a case-insensitive Mac .GIT and .Ore already exist as .git and .ore. Check the attempted writes.
     for (const p of [".git/hooks/post-merge", ".GIT/hooks/post-merge", ".Ore/logs/x", "b.md", "items/a.md"]) {
       expect(existsSync(join(lib.root, p))).toBe(false);
     }

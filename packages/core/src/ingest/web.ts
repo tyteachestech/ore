@@ -7,7 +7,7 @@ import type { Asset } from "../items.ts";
 import { assetName, MAX_IMAGE, MAX_TOTAL } from "./assets.ts";
 import { chartLinks, drawCharts, HELD } from "./charts.ts";
 import { cleanAuthor, cleanDate, escapeMarkdown, flattenRuby, FROM_TAB } from "./check.ts";
-import { td } from "./markdown.ts";
+import { td, unlinkFileNames } from "./markdown.ts";
 import { plainText } from "./plain.ts";
 import { joinMatrixTables } from "./mathml.ts";
 import { chatMarkdown, notionMarkdown } from "./rendered.ts";
@@ -929,7 +929,7 @@ async function readHtml(html: string, url: string, min: number): Promise<WebDoc>
   const notion = notionMarkdown(html, url);
   if (notion) {
     const title = parseHTML(html).document.querySelector("title")?.textContent?.trim();
-    return { title: title || url, markdown: notion };
+    return { title: title || url, markdown: unlinkFileNames(notion) };
   }
   const deck = speakerDeck(html, url);
   const pre = prePage(html, url);

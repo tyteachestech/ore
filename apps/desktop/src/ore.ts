@@ -166,6 +166,19 @@ export const cancelOre = (job: string): Promise<void> => invoke<void>("ore_cance
  *  (a Markdown list), so free text always goes in this form. */
 export const opt = (name: string, value: string) => `--${name}=${value}`;
 
+/** The locked write decides whether this removed a single mark or a standalone typed
+ *  entry. Undo only what it actually removed, even if the list was out of date. */
+export function removeEntry(id: string, field: "question" | "apply") {
+  let whole = false;
+  return async (remove: boolean) => {
+    if (remove) {
+      const saved = await ore<Annotation>("annotate", id, opt("field", field), "--status", "deleted");
+      whole = saved.status === "deleted";
+    } else if (whole) await ore("annotate", id, "--status", "open");
+    else await ore("annotate", id, opt("mark", field), "--enabled", "true");
+  };
+}
+
 /** The two source tabs (D28): To read holds inbox (not opened yet) and reading (started) sources. */
 export type Tab = "toread" | "done" | "archived";
 /** Archived sources come from `ore ls --archived`, never from the main list, so no status is in that tab. */

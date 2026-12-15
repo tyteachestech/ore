@@ -6,7 +6,7 @@ const skill = (id: string, collection?: string, archived?: boolean) => ({ id, na
 
 // F442: the Mac's sidebar listed the skills in no collection first with no heading (D36, 2026-11-20)
 // while the iPhone's drawer still listed them last under "Other". Both lists now read this one order.
-test("the sidebar and the iPhone's drawer list skills in one order: those in no collection first with no heading, then each collection", () => {
+test("the sidebar and the iPhone's Skills tab list skills in one order: those in no collection first with no heading, then each collection", () => {
   const groups = sidebarGroups([skill("a", "Craft"), skill("loose"), skill("b", "Work"), skill("c", "Craft"), skill("gone", "Work", true)]);
   expect(groups.map((g) => [g.collection, g.bare, g.skills.map((s) => s.id)])).toEqual([
     ["", true, ["loose"]],

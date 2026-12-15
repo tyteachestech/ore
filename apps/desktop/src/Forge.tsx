@@ -8,7 +8,7 @@ import { keepKeysIn } from "./keys";
 import { MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { Mole } from "./Mole";
 import { change } from "./change";
-import { ore, opt, PHONE, type CardFull, type Skill, type Try } from "./ore";
+import { ore, opt, removeEntry, PHONE, type CardFull, type Skill, type Try } from "./ore";
 import { passageText } from "./text";
 import { errorText, kept, useFocusWhileMounted, useLibraryChanges, type Notify } from "./util";
 
@@ -113,7 +113,7 @@ const moleSaid = new Map<string, string>();
 
 /** Writes a use of a try: how it went, and whether it is his now or stays in the works. With its way back. */
 export const writeUse = (t: Pick<Try, "id">, text: string, mine: boolean) => ({
-  msg: `${mine ? "Yours now" : "Used"}${text ? " · an exercise comes from how it went" : ""}`,
+  msg: `${mine ? "Yours now" : "Used"}${text ? " · reflection saved" : ""}`,
   run: () => ore("tried", t.id, ...(text ? [opt("text", text)] : []), ...(mine ? [] : ["--again"])),
   undo: async () => {
     await ore("tried", t.id, "--undo");
@@ -174,7 +174,10 @@ export function useTries(skill: string, notify: Notify) {
     },
     /** A tool goes back to being tried. */
     reopen: (t: Try) => step("Back in the Forge", () => ore("tried", t.id, "--undo"), () => ore("tried", t.id, ...(t.reflection ? [opt("text", t.reflection)] : []))),
-    remove: (t: Try) => step("Removed", () => ore("annotate", t.id, "--status", "deleted"), () => ore("annotate", t.id, "--status", t.status), "info"),
+    remove: (t: Try) => {
+      const write = removeEntry(t.id, "apply");
+      return step("Removed", () => write(true), () => write(false), "info");
+    },
     add: async (plan: string, when: string) => {
       let id = "";
       return step(
@@ -535,12 +538,11 @@ export function TryPage({ skill, t, tries, onSub, onPassage, onReview }: { skill
     when?.select();
     used.current = rounds.length;
   }, [rounds.length, mine]);
-  // The exercise review brings back from how it went (D127.3), once it is drafted.
+  // The exercise may already exist from a Key point or an answer before his first use.
   const [card, setCard] = useState<CardFull | null>(null);
-  const said = rounds.some((u) => u.reflection);
   useEffect(() => {
     let live = true;
-    if (!said) return void setCard(null);
+    setCard(null);
     ore<CardFull[]>("cards", opt("item", t.item)).then(
       (cs) => live && setCard(cs.find((c) => c.state !== "retired" && (c.annotation === t.id || c.also?.includes(t.id))) ?? null),
       () => {},
@@ -548,7 +550,7 @@ export function TryPage({ skill, t, tries, onSub, onPassage, onReview }: { skill
     return () => {
       live = false;
     };
-  }, [t.item, t.id, said, t.rev]);
+  }, [t.item, t.id, t.rev]);
   return (
     <div className="forge try-page" data-color={skill.color} data-try={t.id}>
       <div className="forge-head">
@@ -602,7 +604,7 @@ export function TryPage({ skill, t, tries, onSub, onPassage, onReview }: { skill
               <h2>Exercise</h2>
               {/* Its question opens a review of its source, where it is answered: shown as words only, he clicked
                   it and nothing opened (real-use round 14). */}
-              <Hint text={card.state === "draft" ? "Drafted from how it went. Review this source to answer it" : "From how it went. Review this source to answer it"}>
+              <Hint text="Review this source to answer it">
                 <button className="try-round try-card" onClick={() => onReview(t.item)}>
                   <span>{card.question}</span>
                 </button>

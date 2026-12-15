@@ -111,26 +111,39 @@ journey("tutor: a message from a source says how far he has read, and a jump ahe
   }
 });
 
-journey("tutor: words he selects in the source ride with his next message as a Selected chip; its × leaves them out, and a sent message shows them (D380)", async (page) => {
+journey("tutor: words he selects in the source ride with his next message as a visible quote; its × leaves them out, and a sent message shows them (D380)", async (page) => {
   await openSource(page, AGENTS);
   await page.keyboard.press("Meta+j");
   const tutor = page.getByRole("complementary", { name: "Tutor" });
   const field = page.getByRole("textbox", { name: "Message the tutor" });
-  const chip = tutor.locator(".tutor-chip", { hasText: "Selected" });
+  const chip = tutor.locator(".tutor-chip", { has: page.getByRole("button", { name: "Leave the selected words out" }) });
   await field.waitFor();
-  if (await chip.count()) throw new Error("a Selected chip with nothing selected");
+  if (await chip.count()) throw new Error("a quote with nothing selected");
   // A few words that sit in one run of text, from the nth paragraph long enough to have them.
   const wordsOf = (n: number) => page.evaluate((n) => {
     const runs = [...document.querySelectorAll(".doc p")].flatMap((p) => [...p.childNodes].filter((c) => c.nodeType === 3 && c.textContent!.trim().split(/\s+/).length > 8).slice(0, 1));
     return runs[n]!.textContent!.trim().split(/\s+/).slice(1, 5).join(" ");
   }, n);
-  await select(page, await wordsOf(0));
+  const words = await wordsOf(0);
+  await select(page, words);
   await chip.waitFor();
+  // What goes with the next message, and both ways to remove it, must be visible before hover.
+  if (!(await chip.innerText()).includes(words)) throw new Error("the selected words are hidden until hover");
+  const close = tutor.locator(".ask-input .tutor-chip button");
+  if ((await close.count()) !== 2 || !await close.evaluateAll((xs) => xs.every((x) => x.getBoundingClientRect().width > 0 && getComputedStyle(x).opacity !== "0"))) {
+    throw new Error("the source and quote need separate visible remove buttons");
+  }
   // He comes to the field from it: the popup shuts and the chip stays.
   await field.click();
   await chip.waitFor();
-  await unchip(tutor, "Leave the selected words out");
+  await field.fill("A question I’m drafting");
+  await chip.locator(".tutor-chip-title").hover();
+  await page.locator(".hint", { hasText: words }).waitFor();
+  await chip.getByRole("button").hover();
+  await page.locator(".hint", { hasText: "Leave the selected words out" }).waitFor();
+  await chip.getByRole("button").click();
   await until("the × took the chip out", async () => !(await chip.count()));
+  if (!(await tutor.locator(".tutor-chip", { hasText: AGENTS }).isVisible()) || (await field.inputValue()) !== "A question I’m drafting") throw new Error("removing the quote lost the source or draft");
   // Other words take its place and go with the message, once.
   await select(page, await wordsOf(1));
   await chip.waitFor();
@@ -148,12 +161,12 @@ journey("tutor: words he selects in the source ride with his next message as a S
   if (/--selected=/.test((await next).postData() ?? "")) throw new Error("the selected words went again with the next message");
 });
 
-journey("tutor: the Selected chip's ×, pressed while the source's popup is open, leaves the caret in the field and keeps the words out when he types or clicks there (F983)", async (page) => {
+journey("tutor: the quote's ×, pressed while the source's popup is open, leaves the caret in the field and keeps the words out when he types or clicks there (F983)", async (page) => {
   await openSource(page, AGENTS);
   await page.keyboard.press("Meta+j");
   const tutor = page.getByRole("complementary", { name: "Tutor" });
   const field = page.getByRole("textbox", { name: "Message the tutor" });
-  const chip = tutor.locator(".tutor-chip", { hasText: "Selected" });
+  const chip = tutor.locator(".tutor-chip", { has: page.getByRole("button", { name: "Leave the selected words out" }) });
   await field.waitFor();
   const words = await page.evaluate(() => {
     const run = [...document.querySelectorAll(".doc p")].flatMap((p) => [...p.childNodes].filter((c) => c.nodeType === 3 && c.textContent!.trim().split(/\s+/).length > 8))[0]!;
@@ -303,8 +316,21 @@ journey("tutor citation: a pill for two passages opens its list on a press, by k
     // Esc puts the list away and the keys are back on the pill; the source behind stays open: that Esc was the
     // list's alone (it also left the source, and the tutor's field took the keys once Home was drawn).
     await pill.focus();
+    // F1404: Esc can arrive before the next frame. The list must already have the keys when it opens.
+    const opened = await page.evaluateHandle(() => {
+      const state = { focused: false };
+      const observer = new MutationObserver(() => {
+        const first = document.querySelector(".cite-card button");
+        if (!first) return;
+        observer.disconnect();
+        state.focused = first === document.activeElement;
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
+      return state;
+    });
     await page.keyboard.press("Enter");
     await rows.first().waitFor();
+    if (!(await opened.evaluate((s) => s.focused))) throw new Error("the first passage lacked focus when the citation list opened");
     await page.keyboard.press("Escape");
     await until("Esc closes the list, back on the pill", async () => (await rows.count()) === 0 && (await pill.evaluate((e) => e === document.activeElement)));
     await page.waitForTimeout(300); // long enough for a second taker of that Esc to have drawn

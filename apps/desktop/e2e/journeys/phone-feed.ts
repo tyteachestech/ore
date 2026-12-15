@@ -1,5 +1,5 @@
 import { type Locator, type Page } from "playwright";
-import { journey, press, slid, swipe, tap, until } from "../harness";
+import { journey, press, settled, slid, swipe, tap, until, phoneTab } from "../harness";
 
 // The Feed on the iPhone (D387). The phone reads feeds and posts itself (the shell's fetch on the
 // device; here the page's, answered by the journey), so each journey serves a small blog of its own.
@@ -23,9 +23,8 @@ async function blog(page: Page, titles: string[]) {
 }
 
 async function openFeed(page: Page) {
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: /^Feed$/ }));
-  await page.locator(".phone-feed h1").waitFor();
+  await phoneTab(page, "Feed");
+  await page.getByRole("heading", { name: "Feed", level: 1 }).waitFor();
 }
 
 /** Follows the journey's blog from the Feed's own sheet. */
@@ -75,9 +74,8 @@ journey("phone Feed: Follow from the Feed's sheet lists the blog's posts, each a
   const b = (await row.locator("button").boundingBox())!;
   if (b.height < 44) throw new Error(`a post's row is ${b.height} pt tall: under a 44 pt tap`);
   // Nothing is in the library yet: following adds no source.
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: /^Sources$/ }));
-  await page.locator(".phone-sources h1").filter({ hasText: "Sources" }).waitFor();
+  await phoneTab(page, "Sources");
+  await page.getByRole("heading", { name: "Sources", level: 1 }).waitFor();
   if (await page.locator(".phone-sources").getByText("Spacing in practice").count()) throw new Error("a followed feed's post is listed in Sources");
 }, "phone");
 
@@ -101,6 +99,40 @@ journey("phone Feed: a tap opens the post to read, not saved; Back drops it and 
     return { preview: feed.posts.some((p) => p.preview), read: feed.posts.find((p) => p.title === "Spacing in practice")?.read, listed: all.some((i) => i.title === "Spacing in practice") };
   });
   if (kept.preview || kept.listed || !kept.read) throw new Error(`after Back the post is ${JSON.stringify(kept)}: want read, with no preview left and no source`);
+}, "phone");
+
+journey("phone Feed: a late post stays closed after Search, choosing Sources or returning to Feed", async (page) => {
+  const names = ["Search and cancel", "Choose Sources", "Leave and return"];
+  await blog(page, names);
+  await follow(page);
+  const search = page.getByRole("button", { name: "Search", exact: true });
+  for (const name of names) {
+    await openFeed(page);
+    await page.evaluate(() => ((window as unknown as { __ORE_SLOW?: object }).__ORE_SLOW = { feed: 1500 }));
+    await tap(page, post(page, name).locator("button"));
+    if (name === "Leave and return") {
+      await phoneTab(page, "Today");
+      await openFeed(page);
+    } else {
+      await tap(page, search);
+      await page.locator(".palette-field").waitFor();
+    }
+    await settled(page);
+    await page.evaluate(() => delete (window as unknown as { __ORE_SLOW?: object }).__ORE_SLOW);
+    if (name === "Search and cancel") await tap(page, page.locator(".palette-close"));
+    if (name === "Choose Sources") {
+      await page.locator(".palette-field input").fill("Sources");
+      await tap(page, page.locator("[cmdk-item]").filter({ hasText: /^Sources$/ }));
+    }
+    await page.locator(".palette-field").waitFor({ state: "detached" });
+    if (await page.locator(".phone-reader").count()) throw new Error(`${name}: the slow post opened over another destination`);
+    await page.getByRole("heading", { level: 1, name: name === "Choose Sources" ? "Sources" : "Feed", exact: true }).waitFor();
+  }
+  const late = await page.evaluate(async () => {
+    const core = (await import("/src/phone/core.ts" as string)) as { run: <T>(args: string[], input: string | null) => Promise<T> };
+    return (await core.run<{ posts: { preview?: string; read: boolean }[] }>(["feed", "--json"], null)).posts;
+  });
+  if (late.length !== names.length || late.some((p) => p.preview || !p.read)) throw new Error("a late post was not read or its preview was left in the library");
 }, "phone");
 
 journey("phone Feed: swipe right marks a post read, swipe left keeps it for Later; the view sheet shows Later and All; a long press has the Mac's row menu, each step with Undo", async (page) => {
@@ -181,7 +213,7 @@ journey("phone Feed: Mute words in a feed, from a post's long press, hides its p
   const before = reads.n;
   await swipe(page, [195, 260], [195, 420], 250, true);
   await until("the pull read the feed again", async () => reads.n > before);
-  if (await page.locator(".palette").count()) throw new Error("pulling the Feed down opened Search, not a check for new posts");
+  if (await page.locator(".palette-field").count()) throw new Error("pulling the Feed down opened Search, not a check for new posts");
 }, "phone");
 
 // F1050: the Mac's ⌘K rows for a link, in the phone's Search.

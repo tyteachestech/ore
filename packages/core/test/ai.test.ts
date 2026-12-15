@@ -330,6 +330,17 @@ describe("AI adapter", () => {
     await expect(runAgent(lib, { prompt: "grade", cwd: lib.root, schema: Schema, input: {} })).rejects.toThrow(/claude returned invalid grade output twice/);
   });
 
+  // F1562: Claude turns back a reply that breaks a size limit; out of its own corrections, it ends the run with an error.
+  test("Claude running out of its own corrections still gets Ore's second try, and its cost is counted", async () => {
+    const lib = await tempLibrary();
+    fakeClaude([{ rating: 3 }]);
+    const ok = readFileSync(join(binDir, "claude"), "utf8");
+    writeFileSync(join(binDir, "claude"), ok.replace("console.log(", `if (n === 0) { console.log(JSON.stringify({ type: "result", subtype: "error_max_structured_output_retries", is_error: true, usage: { input_tokens: 7, output_tokens: 1 } })); process.exit(1); }\nfs.writeFileSync(dir + "/queue.json", "[]");\nconsole.log(`).replace("[n];", "[0];"));
+    const r = await runAgent(lib, { prompt: "grade", cwd: lib.root, schema: Schema, input: {} });
+    expect(r).toMatchObject({ data: { rating: 3 }, runs: 2 });
+    expect(r.usage.input_tokens).toBeGreaterThanOrEqual(7);
+  });
+
   test("a failed enrich leaves its reason for the reader until one succeeds", async () => {
     const lib = await tempLibrary();
     const { item } = await addSnippet(lib, { text: "Spacing beats massing." });
@@ -582,6 +593,58 @@ describe("AI adapter", () => {
     expect(c!.meta.annotation).toBe(p.id);
     expect(c!.meta.evidence!.map((e) => e.exact)).toEqual(["The first reason is security.", "The second reason is modularity."]);
     expect(text.slice(c!.meta.evidence![1]!.start, c!.meta.evidence![1]!.end)).toBe("The second reason is modularity.");
+  });
+
+  test("one combined passage sends the requested answer, without turning a plan into an answer or adding a second exercise", async () => {
+    const lib = await tempLibrary();
+    const item = await addText(lib, "# Agents\n\nAgents direct their own tool use.");
+    const a = addHighlight(item, { exact: "Agents direct their own tool use.", intent: "card" });
+    const changed = reviseAnnotation(item, a, {
+      marks: ["card", "question", "apply"], questionStatus: "done", questionText: "Who chooses the tool?",
+      card: true, answers: [{ ts: a.ts, text: "The model makes the choice." }],
+      plan: "Try a secret demo.", note: "Different thought.", reflection: "Worked in rehearsal.",
+    });
+    fakeClaude([enrichOut(["Q1?", "Q2?"], [draft(a.id)])]);
+    expect((await enrichItem(lib, item.meta.id)).cards).toHaveLength(1);
+    const input = readFileSync(join(binDir, "args.jsonl"), "utf8");
+    expect(input).toContain("Who chooses the tool?");
+    expect(input).toContain("The model makes the choice.");
+    expect(input).not.toContain("secret demo");
+    reviseAnnotation(item, changed, { marks: ["question", "apply"], intent: "question", card: false });
+    const fresh = findItem(lib, item.meta.id);
+    expect(pendingHighlights(fresh, []).map((x) => x.id)).toEqual([a.id]); // still eligible through the try
+    expect(pendingHighlights(fresh, listCards(lib))).toEqual([]);
+  });
+
+  test.each(["timestamp", "content"])("a synced revision with the same number and different %s invalidates a late exercise", async (change) => {
+    const lib = await tempLibrary();
+    const item = await addText(lib, "# Agents\n\nAgents direct their own tool use.");
+    const a = addHighlight(item, { exact: "Agents direct their own tool use.", intent: "card" });
+    fakeClaude([enrichOut(["Q1?", "Q2?"], [draft(a.id)])]);
+    const winner = change === "timestamp" ? { ...a, ts: "2099-01-01T00:00:00Z" } : { ...a, note: "Different emphasis" };
+    writeFileSync(join(binDir, "while.js"), `
+      const { deviceLog, appendJsonl } = require(${JSON.stringify(join(import.meta.dir, "../src/fsutil.ts"))});
+      appendJsonl(deviceLog(${JSON.stringify(join(item.dir, "annotations.jsonl"))}), ${JSON.stringify(winner)});
+    `);
+    await enrichItem(lib, item.meta.id);
+    expect(readAnnotations(item)[0]?.ts).toBe(winner.ts);
+    expect(readAnnotations(item)[0]?.note).toBe(winner.note);
+    expect(listCards(lib)).toHaveLength(0);
+  });
+
+  test("turning off Key point while drafting drops the late exercise, keeping the passage", async () => {
+    const lib = await tempLibrary();
+    const item = await addText(lib, "# Agents\n\nAgents direct their own tool use.");
+    const a = addHighlight(item, { exact: "Agents direct their own tool use.", intent: "card" });
+    fakeClaude([enrichOut(["Q1?", "Q2?"], [draft(a.id)])]);
+    writeFileSync(join(binDir, "while.js"), `
+      const { findItem } = require(${JSON.stringify(join(import.meta.dir, "../src/items.ts"))});
+      const { reviseAnnotation } = require(${JSON.stringify(join(import.meta.dir, "../src/annotations.ts"))});
+      reviseAnnotation(findItem(${JSON.stringify(lib)}, ${JSON.stringify(item.meta.id)}), ${JSON.stringify(a)}, { intent: "question", marks: ["question"] });
+    `);
+    await enrichItem(lib, item.meta.id);
+    expect(readAnnotations(findItem(lib, item.meta.id))[0]?.intent).toBe("question");
+    expect(listCards(lib)).toHaveLength(0);
   });
 
   for (const deleted of ["primary", "grouped"]) test(`enrich skips a draft whose ${deleted} highlight was deleted while AI replied`, async () => {

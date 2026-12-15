@@ -95,7 +95,7 @@ Ranked by what it does for the foundation: data that can't be lost, imports that
 | Mac conventions in the installed app: menu bar, window, shortcuts | partly | ux real UI 11-27 (menu bar read); the rest: queue 7 |
 | iPhone against the Mac, screen by screen | partly | release loop s1 to s5, native scout 11-19, ux real UI 11-27 (Today, Add, a source); a gap is a fix, not a question (Tyler 11-22) |
 | Presses and waits counted per task against the reference app | open | no pass has counted; the stopwatch learner timed waits only |
-| The purpose rule, element by element | partly | design critique rounds to 11-23; screens added since unchecked |
+| The purpose rule, element by element | partly | Design critiques through 11-23 and [12-14 swipe review](sweeps.md) of navigation, reading, practice and iPhone layouts on the seed. Native behaviour and a control-by-control pass remain separate. |
 
 ### Platform
 | Angle | Status | Runs |

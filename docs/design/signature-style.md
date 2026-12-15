@@ -9,7 +9,7 @@ Learning is anxiety-inducing, so the app feels calm, delightful and satisfying, 
 
 Tyler picked the same arrangement on Mac Home and iPhone Today. Minutes sit inside the ring and Start review sits beside it, so a glance at progress leads straight to the button. The week sits under the plan on Mac and spans the next row on iPhone. Give the button its own row when text grows.
 
-On iPhone Today, New sits before the reading time under the title (D418). That keeps words on the cover legible. After the first open, the progress line stays along the bottom edge of the picture.
+On iPhone Today, put unfinished sources first. A single New to read heading identifies the recent additions below them (D430). Keep the covers clear. After the first open, show progress along the bottom edge.
 
 ## Picked (2026-11-07)
 - North stars: **opencode** (clean, calm: "what this app should be"), **Railway** (pixel art imbued in the screen, never distracting), **Charm** (playful only; no 3D).

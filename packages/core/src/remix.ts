@@ -1,3 +1,4 @@
+import { visibleWords } from "./marks.ts";
 import { z } from "zod";
 import { findAnnotation } from "./annotations.ts";
 import { findCard, hasBlank, rubricProblem, type Card, type CardEdit } from "./cards.ts";
@@ -191,7 +192,7 @@ export async function remixCard(lib: Library, ref: string): Promise<{ card: stri
   if (card.meta.annotation) {
     try {
       const { annotation } = findAnnotation(lib, card.meta.annotation);
-      passage = { text: annotation.exact, note: annotation.note?.trim() || undefined };
+      if (annotation.status !== "deleted") passage = { text: annotation.exact, note: visibleWords(annotation).trim() || undefined };
     } catch {
       // the highlight is gone; the card alone bounds the variant
     }

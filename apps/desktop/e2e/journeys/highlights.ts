@@ -2,7 +2,8 @@ import { join } from "node:path";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { type Page } from "playwright";
-import { AGENTS, answered, askFieldIsPlain, awayAndBack, FIXTURES, highlightMenu, hold, isHeld, journey, loaded, longPassages, openSource, ore, pointAt, release, select, settled, TESTING, until } from "../harness";
+import { addHighlight, createItem, openLibrary, setNotes } from "../../../../packages/core/src/index";
+import { AGENTS, answered, askFieldIsPlain, awayAndBack, FIXTURES, highlightMenu, hold, isHeld, journey, LIB, loaded, longPassages, openSource, ore, pointAt, release, select, settled, TESTING, until } from "../harness";
 
 journey("highlight: it shows, survives a reload, and ⌘Z takes it back", async (page) => {
   await openSource(page, TESTING);
@@ -22,6 +23,190 @@ journey("highlight: it shows, survives a reload, and ⌘Z takes it back", async 
   await page.reload();
   await openSource(page, TESTING);
   await until("it is still there after a relaunch", async () => Number(await keeps.innerText()) === before + 1);
+});
+
+journey("quote in source note: a pending edit survives the quote, undo and redo, and the link opens that exact highlight", async (page) => {
+  await openSource(page, TESTING);
+  const id = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === TESTING)!.id;
+  const words = "after one week the tested group remembered roughly 50% more";
+  const { annotations } = (await ore("show", id, "--annotations")) as { annotations: { id: string; exact: string }[] };
+  const mark = annotations.find((a) => a.exact === words)!;
+  const saved = async () => ((await ore("notes", id)) as { text: string }).text;
+  const was = await saved();
+  const draft = "This is still saving.";
+  const note = page.locator(".mynotes-text .ProseMirror");
+  const link = note.getByText("What the testing effect is ↗", { exact: true });
+  const href = `ore:item/${id}#highlight-${mark.id}`;
+  await note.waitFor();
+  await hold(page, "notes");
+  try {
+    await note.click();
+    await page.keyboard.press("ControlOrMeta+End");
+    await page.keyboard.insertText(draft);
+    await highlightMenu(page, "tested group remembered", "Quote in source note");
+    await link.waitFor();
+    await until("the save is pending", () => isHeld(page, "notes"));
+    if (!(await note.evaluate((el) => el === document.activeElement))) throw new Error("the quote left the cursor outside the note");
+    const quoted = await note.innerText();
+    if (!quoted.includes(draft) || !quoted.includes(`“${words}”`)) throw new Error(`lost my words or the passage: ${quoted}`);
+    // Milkdown uses the platform modifier, including Ctrl on Linux (F1489).
+    await page.keyboard.press("ControlOrMeta+z");
+    await link.waitFor({ state: "hidden" });
+    if (!(await note.innerText()).includes(draft) || (await note.innerText()).includes(words)) throw new Error("undo did not take back just the quote");
+    await page.keyboard.press("ControlOrMeta+Shift+z");
+    await link.waitFor();
+    await release(page, "notes");
+    await until("the draft and linked passage both reached the file", async () => {
+      const text = await saved();
+      return text.includes(href) && text.includes(draft) && text.includes(words) && text.includes("## Big idea");
+    });
+    await page.reload();
+    await openSource(page, TESTING);
+    const active = () => page.evaluate((s) => [...(CSS.highlights.get("hl-active") ?? [])].some((r) => r.toString() === s), words);
+    const documentStart = await page.evaluate(() => performance.timeOrigin);
+    // Click alone (no mouseup) opens the mark. Mouseup alone must not also open it.
+    await link.evaluate((a: HTMLElement) => a.click());
+    await until("a click without a pointer opens the original highlight", active);
+    await page.keyboard.press("Escape");
+    await until("the popup closes", async () => !(await active()));
+    await link.evaluate((a) => a.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); }, { once: true }));
+    await link.click();
+    if (await active()) throw new Error("the link opened on mouseup even though its click was cancelled");
+    await link.click();
+    await until("a pointer click opens the original highlight", active);
+    if ((await page.evaluate(() => performance.timeOrigin)) !== documentStart) throw new Error("following a quote reloaded the app");
+    await page.keyboard.press("Escape");
+    await page.locator(".mark-icon.card").first().click();
+    await page.keyboard.press("Meta+k");
+    await page.locator("[cmdk-input]").fill("Quote in source note");
+    await page.locator("[cmdk-item][data-selected=true]", { hasText: /^Quote in source note/ }).waitFor();
+    await page.keyboard.press("Enter");
+    await until("⌘K quotes the open highlight", async () => (await link.count()) === 2);
+    await page.keyboard.press("ControlOrMeta+z");
+    await until("undo takes back the quote made from the keyboard", async () => (await link.count()) === 1);
+    await page.getByRole("tab", { name: "Collected" }).click();
+    await page.locator(".cp-line", { hasText: words }).getByRole("button", { name: "Highlight actions" }).click();
+    await page.getByRole("menuitem", { name: "Quote in source note" }).click();
+    await until("the note opens again with the new quote", async () => (await link.count()) === 2);
+    await page.keyboard.press("ControlOrMeta+z");
+    await until("the second quote undoes separately", async () => (await link.count()) === 1);
+    await page.getByRole("tab", { name: "Collected" }).click();
+    await page.locator(".qp-line", { hasText: "Does this hold for kids?" }).getByRole("button", { name: "Question actions" }).click();
+    await page.getByRole("menuitem", { name: "Quote in source note" }).click();
+    await note.getByText("Using it well ↗", { exact: true }).waitFor();
+    if (!(await note.innerText()).includes("“this is called the hypercorrection effect”")) throw new Error("the question quoted his words instead of its passage");
+  } finally {
+    await release(page, "notes");
+    if (await page.locator("[cmdk-input]").count()) {
+      await page.locator("[cmdk-input]").fill("");
+      await page.keyboard.press("Escape");
+    }
+    if (await page.getByRole("menu").count()) await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: /^All sources/ }).click();
+    await settled(page);
+    await ore("notes", id, `--set=${was}`);
+  }
+});
+
+journey("quote in source note: code keeps its operators and type arguments after the note reopens", async (page) => {
+  const title = "Code in two forms";
+  const source = await createItem(openLibrary(LIB), { type: "article", title, body: "## Overview\n\nExpressions\n-----------\n\nMultiply with `x*y`.\n\n```\nList<String> names\n```\n\nThe type is `<String>`." });
+  const words = ["x*y", "List<String>"];
+  const marks = words.map((exact) => addHighlight(source, { intent: "keep", exact }));
+  addHighlight(source, { intent: "question", exact: "<String>", start: source.body.lastIndexOf("<String>"), note: "What type is it?" });
+  await ore("notes", source.meta.id, `--set=[Practice](ore:skill/practice#highlight-${marks[0]!.id})`);
+  await page.reload();
+  await openSource(page, title);
+  const note = page.locator(".mynotes-text .ProseMirror");
+  for (const mark of marks) {
+    await highlightMenu(page, mark.exact, "Quote in source note");
+    await until("the linked quote reaches the file", async () => ((await ore("notes", source.meta.id)) as { text: string }).text.includes("#highlight-" + mark.id));
+  }
+  await page.reload();
+  await openSource(page, title);
+  const saved = await note.innerText();
+  const skill = note.getByText("Practice", { exact: true });
+  if ((await skill.evaluate((a) => getComputedStyle(a).borderBottomStyle)) !== "dashed") throw new Error("a skill ID containing #highlight- took the style of a quote");
+  if (words.some((word) => !saved.includes(`“${word}”`))) throw new Error(`code changed in the saved quotes: ${saved}`);
+  const names = await note.getByText("Expressions ↗", { exact: true }).count();
+  await page.getByRole("tab", { name: "Collected" }).click();
+  const question = page.locator(".qp-row", { hasText: "What type is it?" });
+  await question.waitFor();
+  const sections = await page.locator(".cp-section h3").allTextContents();
+  if (names !== 2 || sections.join() !== "Expressions") throw new Error(`underlined heading on ${names} links, listed under ${sections}`);
+  const listed = await page.locator(".cp-line .cp-text").allTextContents();
+  const excerpt = await question.locator(".cp-quote").allTextContents();
+  if (listed.join("|") !== words.join("|") || excerpt[0] !== "“<String>”") throw new Error(`code changed in Collected: ${listed}, under the question: ${excerpt}`);
+  await page.getByRole("button", { name: "Filter collected" }).click();
+  await page.getByRole("textbox", { name: "Filter collected" }).fill("x*y");
+  await page.locator(".cp-line .cp-text", { hasText: "x*y" }).waitFor();
+});
+
+journey("quote in another note: early and late passages in a book land on the open highlight as it finishes drawing", async (page) => {
+  const lib = openLibrary(LIB);
+  const words = ["The summer ferry leaves at dawn.", "The last boat crosses before dusk."];
+  const filler = "Ferries link harbours on opposite shores of the lake. ".repeat(8);
+  const body = [words[0], ...Array.from({ length: 600 }, (_, i) => `Passage ${i + 1}. ${filler}`), words[1], ...Array(12).fill(filler)].join("\n\n");
+  const book = await createItem(lib, { type: "article", title: "A guide to the lake", body });
+  const other = await createItem(lib, { type: "article", title: "Taking the ferry", body: "Two possible crossings." });
+  const links = words.map((exact) => {
+    const mark = addHighlight(book, { intent: "keep", exact });
+    return `[${exact}](ore:item/${book.meta.id}#highlight-${mark.id})`;
+  });
+  await setNotes(lib, other.meta.id, links.join("\n\n"));
+  await page.reload();
+  const holdDraw = (hold: boolean) => page.evaluate((hold) => { (window as unknown as { __ORE_HOLD_DRAW: boolean }).__ORE_HOLD_DRAW = hold; }, hold);
+  for (const exact of words) {
+    await openSource(page, other.meta.title);
+    await holdDraw(true);
+    try {
+      await page.locator(".mynotes-text .ProseMirror").getByText(exact).click();
+      const target = page.locator(".doc p", { hasText: exact });
+      await target.waitFor({ timeout: 5000 });
+      await until("the requested passage is painted ahead of the rest of the book", () => page.evaluate((s) =>
+        [...CSS.highlights.values()].some((h) => [...h].some((r) => r.toString() === s)), exact));
+      if (!(await page.locator(".doc > .slab:not([data-full])").count())) throw new Error("the book had finished drawing before the jump");
+    } finally {
+      await holdDraw(false);
+    }
+    await page.locator(".reader-scroll[data-whole]").waitFor();
+    await page.locator(".popup").waitFor({ timeout: 4000 });
+    await until("the linked highlight is open and visible", () => page.evaluate((s) => [...(CSS.highlights.get("hl-active") ?? [])].some((r) => {
+      const box = (r as Range).getBoundingClientRect(), pane = document.querySelector(".reader-scroll")!.getBoundingClientRect();
+      return r.toString() === s && box.height > 0 && box.top >= pane.top && box.bottom <= pane.bottom;
+    }), exact));
+    await page.keyboard.press("Escape");
+  }
+});
+
+journey("highlight popup: it follows the marked line in a clear margin and returns to the text if the margin is occupied", async (page) => {
+  await openSource(page, TESTING);
+  await page.locator(".mynotes-text .ProseMirror").waitFor();
+  const gem = page.locator(".mark-icon.card").first();
+  await gem.click();
+  const popup = page.getByRole("dialog", { name: "Highlight" });
+  await popup.waitFor();
+  const inMargin = async () => {
+    const p = (await popup.boundingBox())!, line = (await gem.boundingBox())!, text = (await page.locator(".doc").boundingBox())!;
+    const y = line.y + line.height / 2;
+    return p.x > text.x + text.width && p.x + p.width <= page.viewportSize()!.width && p.y <= y && p.y + p.height >= y;
+  };
+  if (!(await inMargin())) throw new Error("the highlight editor covers the next sentence instead of using the clear margin");
+  const first = (await popup.boundingBox())!.y;
+  await page.locator(".reader-scroll").evaluate((el) => el.scrollTop += 60);
+  await until("the editor follows the passage when it scrolls", async () => (await inMargin()) && (await popup.boundingBox())!.y < first - 50);
+  const note = popup.getByLabel("Note");
+  await note.fill("An idea worth checking");
+  if (!(await inMargin())) throw new Error("typing moved the editor over the text");
+  await note.fill("");
+  await page.keyboard.press("Escape");
+  await page.getByRole("tab", { name: "Collected" }).click();
+  await gem.click();
+  await popup.waitFor();
+  const panel = (await page.locator(".mynotes").boundingBox())!;
+  const p = (await popup.boundingBox())!;
+  if (p.x + p.width > panel.x) throw new Error("the editor covers the Collected list");
+  await page.keyboard.press("Escape");
 });
 
 journey("highlight popup: a click in the margin beside the text closes it and the highlight stays", async (page) => {
@@ -108,6 +293,15 @@ journey("highlight note: \"2.\" in an empty note starts a numbered list, and lea
   await select(page, "Space the tests out");
   const popup = page.getByRole("dialog", { name: "Highlight" });
   await popup.waitFor();
+  // Both shortcuts now open their own fields. A numbered list still belongs where it started.
+  for (const lead of ["3.", "4)"]) {
+    const note = popup.getByLabel("Note");
+    await note.focus();
+    await page.keyboard.type(lead + " item");
+    if ((await note.inputValue()) !== lead + " item") throw new Error(`typing ${lead} moved the list out of Note`);
+    if (await popup.locator('.intents [aria-pressed="true"]').count()) throw new Error(`${lead} changed the marks`);
+    await note.fill("");
+  }
   await page.keyboard.type("2. second");
   const typed = await popup.getByLabel("Note").inputValue();
   if (typed !== "2. second") throw new Error(`the note says ${JSON.stringify(typed)}`);
@@ -116,6 +310,41 @@ journey("highlight note: \"2.\" in an empty note starts a numbered list, and lea
   await page.keyboard.press("Shift+Enter");
   await page.keyboard.type("x");
   if ((await popup.getByLabel("Note").inputValue()) !== "2. second\n3. x") throw new Error("⇧↵ didn't count on to 3.");
+});
+
+journey("Collected: marks wrap under their own heading in reading order, with the passage under each question and a clearable type filter", async (page) => {
+  await openSource(page, TESTING);
+  await page.getByRole("tab", { name: "Collected" }).click();
+  const panel = page.locator(".cp");
+  const section = (title: string) => panel.locator(".cp-section").filter({ has: page.getByRole("heading", { name: title, exact: true }) });
+  const start = section("What the testing effect is");
+  const last = section("Using it well");
+  const question = last.locator(".qp-row", { hasText: "Does this hold for kids?" });
+  await panel.locator(".qp-row").first().waitFor();
+  if (!(await start.count()) || !(await last.count())) throw new Error("the marks lost the sections they come from");
+  const rows = start.locator(".cp-row");
+  const lines = await rows.allTextContents();
+  if (!lines[0]?.includes("pulling information out") || !lines[1]?.includes("50% more")) throw new Error(`the passages are out of order: ${lines}`);
+  if (!(await start.locator(".cp-text").first().evaluate((el) => el.scrollWidth <= el.clientWidth + 1 && el.clientHeight > 2 * parseFloat(getComputedStyle(el).lineHeight))))
+    throw new Error("the excerpt is still cut short");
+  if (!(await question.innerText()).includes("“this is called the hypercorrection effect”")) throw new Error("the question has no passage");
+  await rows.first().focus();
+  await page.keyboard.press("ArrowDown");
+  await until("the next key point has focus", () => rows.nth(1).evaluate((el) => document.activeElement === el));
+  await page.locator(".collected-chip.card").click();
+  const clear = panel.getByRole("button", { name: "Clear", exact: true });
+  await clear.waitFor();
+  if ((await panel.locator(".cp-row").count()) !== 1 || (await last.count()) || !(await start.innerText()).includes("50% more")) throw new Error("the Key points filter left other marks or an empty heading");
+  await clear.click();
+  await question.waitFor();
+  if (!(await rows.first().innerText()).includes("pulling information out")) throw new Error("Clear left highlights out");
+  await page.locator(".collected-chip.question").click();
+  await question.waitFor();
+  if (await start.count()) throw new Error("the Questions filter left other sections");
+  await question.press("Enter");
+  await panel.getByRole("textbox", { name: "Your answer to Does this hold for kids?" }).waitFor();
+  await page.keyboard.press("Escape");
+  await until("closing the answer returns to the question", () => question.evaluate((el) => document.activeElement === el));
 });
 
 journey("Collected row menu: change a highlight's type and remove it without opening it, ⌘Z takes each back", async (page) => {
@@ -129,9 +358,7 @@ journey("Collected row menu: change a highlight's type and remove it without ope
   await page.keyboard.press("Enter");
   await until("the Keep count goes up", async () => (await count()) === before);
   await page.getByRole("tab", { name: "Collected" }).click();
-  const toggle = page.locator(".cp-head.keep .cp-toggle");
-  if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();
-  const row = () => page.locator(".cp-head.keep ~ .cp-line").filter({ hasText: "familiarity is easily mistaken" }).first();
+  const row = () => page.locator(".cp-line:has(.cp-symbol.keep)").filter({ hasText: "familiarity is easily mistaken" }).first();
   await row().click({ button: "right" });
   await page.getByRole("menuitem", { name: "Type" }).hover();
   await page.getByRole("menuitemcheckbox", { name: "Question" }).dispatchEvent("click");
@@ -155,37 +382,51 @@ journey("Collected row menu: change a highlight's type and remove it without ope
 journey("Collected: a new question is typed in place, with no line over it and no box (F578)", async (page) => {
   await openSource(page, TESTING);
   await page.getByRole("tab", { name: "Collected" }).click();
-  await page.locator(".cp-head.question").hover();
   await page.getByRole("button", { name: "Ask a question" }).click();
   await askFieldIsPlain(page, page.locator(".cp"));
   await page.keyboard.press("Escape");
-});
+  // In WebKit, clicking the button focuses its scroller. The field must hand the
+  // keyboard back to the button itself so Tab can continue from it.
+  await until("Escape returns to Ask a question", () => page.evaluate(() => document.activeElement?.getAttribute("aria-label") === "Ask a question"));
+}, "webkit");
 
-journey("Collected: a key point he is typing survives closing its group and switching to the note and back", async (page) => {
+journey("Collected: a key point he is typing survives filtering to questions and switching to the note and back", async (page) => {
   await openSource(page, TESTING);
   await page.getByRole("tab", { name: "Collected" }).click();
-  const toggle = page.locator(".cp-head.card .cp-toggle");
-  if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();
   await page.getByRole("button", { name: "Add a key point" }).click();
   const field = page.getByRole("textbox", { name: "Key point", exact: true });
   await until("+ puts the caret in the field", () => field.evaluate((el) => el === document.activeElement));
   await field.fill("Retrieval beats rereading for the long run");
-  await toggle.click();
-  await toggle.click();
-  if ((await field.inputValue()) !== "Retrieval beats rereading for the long run") throw new Error("closing Key points lost his words");
+  await page.locator(".collected-chip.question").click();
+  await field.waitFor({ state: "hidden" });
+  await page.locator(".cp-tools").getByRole("button", { name: "Clear" }).click();
+  if ((await field.inputValue()) !== "Retrieval beats rereading for the long run") throw new Error("filtering to questions lost his words");
   await page.getByRole("tab", { name: "Source note" }).click();
   await page.getByRole("tab", { name: "Collected" }).click();
   if ((await field.inputValue()) !== "Retrieval beats rereading for the long run") throw new Error("switching to the note lost his words");
   if (await field.evaluate((el) => el === document.activeElement)) throw new Error("coming back to Collected took the caret into the kept field");
+  const clear = page.locator(".cp-tools").getByRole("button", { name: "Clear" });
+  const keys = page.locator(".collected-chip.card");
+  await keys.click();
   await field.press("Escape");
+  await until("Escape returns to Clear in the filtered list", () => clear.evaluate((el) => el === document.activeElement));
+  await clear.click();
+  await page.getByRole("button", { name: "Add a key point" }).click();
+  const line = "Space retrieval over several days";
+  await field.fill(line);
+  await keys.click();
+  await field.press("Enter");
+  const added = page.locator(".cp-row", { hasText: line });
+  await added.waitFor();
+  await until("saving returns to Clear in the filtered list", () => clear.evaluate((el) => el === document.activeElement));
+  await page.keyboard.press("Meta+z");
+  await added.waitFor({ state: "detached" });
 });
 
 journey("Collected: questions that fail to load say why, and Try again shows them", async (page) => {
   await page.evaluate(() => ((window as unknown as { __ORE_FAIL: Record<string, string> }).__ORE_FAIL = { questions: "The library is busy." }));
   await openSource(page, TESTING);
   await page.getByRole("tab", { name: "Collected" }).click();
-  const toggle = page.locator(".cp-head.question .cp-toggle");
-  if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();
   const alert = page.getByRole("alert").filter({ hasText: "The library is busy." });
   await alert.waitFor();
   await page.evaluate(() => ((window as unknown as { __ORE_FAIL: Record<string, string> }).__ORE_FAIL = {}));
@@ -217,14 +458,16 @@ journey("search while reading (D219): ⌘F names what it finds in; Collected has
   await until("the glass opens a field with the caret", () => field.evaluate((el) => el === document.activeElement));
   await field.fill("tested group");
   await page.locator(".cp-row", { hasText: "the tested group remembered" }).waitFor();
-  if (await page.locator(".cp-head.keep").isVisible()) throw new Error("Highlights, with no match, still shows");
+  if (await page.locator(".cp-section h3", { hasText: "Using it well" }).count() || await page.locator(".cp-symbol.keep").count())
+    throw new Error("an empty section or a highlight with no match still shows");
   await field.press("ArrowDown");
   await until("↓ moves into the rows", () => page.evaluate(() => !!document.activeElement?.closest(".cp-row")));
   await field.fill("zzqxv");
   await page.getByText("Nothing collected here matches “zzqxv”.").waitFor();
   await field.press("Escape");
   await until("Esc clears it", async () => (await field.inputValue()) === "");
-  await page.locator(".cp-head.keep").waitFor();
+  await page.locator(".cp-symbol.keep").first().waitFor();
+  await page.locator(".cp-section h3", { hasText: "Using it well" }).waitFor();
   await field.press("Escape");
   await until("a second Esc closes the row, focus back on the glass", async () => (await field.count()) === 0 && (await page.evaluate(() => document.activeElement?.getAttribute("aria-label"))) === "Filter collected");
 });
@@ -935,8 +1178,6 @@ journey("a highlight saved without a toast is still read out (Codex sweep 3, a11
 journey("Collected: ⌘Z while a new key point is being written takes back that one, never the point before (Codex UX sweep 3)", async (page) => {
   await openSource(page, TESTING);
   await page.getByRole("tab", { name: "Collected" }).click();
-  const toggle = page.locator(".cp-head.card .cp-toggle");
-  if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();
   const add = async (t: string) => {
     await page.getByRole("button", { name: "Add a key point" }).click();
     await page.getByRole("textbox", { name: "Key point", exact: true }).fill(t);
@@ -1119,9 +1360,7 @@ journey("explain: a term he looked up stays a plain highlight marked looked up, 
 });
 
 journey("explain: a reworded question whose save fails is saved by the next ↵, unchanged", async (page) => {
-  const ore = (args: string[]) => page.evaluate((args) => (window as unknown as { __TAURI_INTERNALS__: { invoke: (c: string, a: unknown) => Promise<unknown> } }).__TAURI_INTERNALS__.invoke("ore", { args }), args);
-  const id = ((await ore(["ls"])) as { id: string; title: string }[]).find((i) => i.title === AGENTS)!.id;
-  const notes = async () => ((await ore(["show", id])) as { annotations: { note?: string; status?: string }[] }).annotations.map((a) => a.note);
+  const questions = async () => ((await ore("questions")) as { note?: string }[]).map((a) => a.note);
   await openSource(page, AGENTS);
   await explain(page, "synthesise");
   await page.getByRole("dialog", { name: "Explain synthesise" }).getByRole("button", { name: "Learn this" }).click();
@@ -1137,7 +1376,7 @@ journey("explain: a reworded question whose save fails is saved by the next ↵,
   if ((await field.inputValue()) !== reworded) throw new Error("the failed rename lost his words");
   await until("the caret stays in the field, so Esc can't close over his words", () => field.evaluate((el) => el === document.activeElement));
   await field.press("Enter");
-  await until("the next ↵ saves the same words", async () => (await notes()).includes(reworded));
+  await until("the next ↵ saves the same words", async () => (await questions()).includes(reworded));
   await learn.getByRole("button", { name: "Later" }).click();
   await learn.waitFor({ state: "detached" });
 });
@@ -1296,17 +1535,17 @@ for (const engine of ["chromium", "webkit"] as const)
     await page.keyboard.press("Escape");
   }, engine);
 
-journey("collected: the Highlights count opens Collected with his highlights showing, though the group was folded (F1000)", async (page) => {
+journey("collected: the Highlights count opens Collected with his highlights showing, even with a folded group saved (F1000)", async (page) => {
   await openSource(page, TESTING);
   const keeps = page.locator(".collected-chip.keep");
+  await page.evaluate(() => localStorage.setItem("ore.collected.shut", "keep"));
   await select(page, "Each successful retrieval changes the memory itself");
   await page.getByRole("dialog", { name: "Highlight" }).waitFor();
   await page.keyboard.press("Enter");
   await keeps.waitFor();
   await keeps.click();
-  const group = page.locator(".cp-toggle", { hasText: "Highlights" });
-  await group.waitFor();
-  await until("the count he pressed shows its highlights", async () => (await group.getAttribute("aria-expanded")) === "true" && (await page.locator(".cp-row", { hasText: "Each successful retrieval" }).count()) === 1, 2000);
+  await page.locator(".cp-kind", { hasText: "Highlights" }).waitFor();
+  await until("the count he pressed shows its highlights", async () => (await keeps.getAttribute("aria-pressed")) === "true" && (await page.locator(".cp-row", { hasText: "Each successful retrieval" }).count()) === 1, 2000);
 });
 
 journey("keys: H on part of a highlight reselects it to the focused text, keeping its note, and ⌘Z puts it back (F111)", async (page) => {
@@ -1345,4 +1584,59 @@ journey("keys: H on part of a highlight reselects it to the focused text, keepin
   await page.keyboard.press("Escape");
   await page.keyboard.press("Meta+z");
   await until("⌘Z puts it back over both", async () => (await saved())[0]?.exact.includes("Interleaving") === true);
+});
+
+journey("highlight: three marks on one passage keep their own words in the popup and Collected", async (page) => {
+  const title = `One passage ${Date.now()}`;
+  const phrase = "show the mistake first";
+  await page.getByRole("button", { name: "+ Add" }).click();
+  await page.getByLabel("Link, file path or text").fill(`# ${title}\n\nFor a useful demonstration, ${phrase}. The audience can then see why the tool matters.`);
+  await page.keyboard.press("Enter");
+  await page.locator(".doc").getByText("For a useful demonstration").waitFor();
+  const popup = page.getByRole("dialog", { name: "Highlight" });
+  const marks = popup.locator('.intents [aria-pressed="true"]');
+  const note = popup.getByRole("textbox", { name: "Note", exact: true });
+  const question = popup.getByRole("textbox", { name: "Question", exact: true });
+  const plan = popup.getByRole("textbox", { name: "Plan", exact: true });
+  await select(page, phrase);
+  await popup.waitFor();
+  for (const key of ["2", "3", "4"]) await page.keyboard.press(key);
+  await until("all three marks are on", async () => (await marks.count()) === 3);
+  await page.keyboard.press("1");
+  await until("one plain highlight, with a note field", async () => !(await marks.count()) && (await note.isVisible()) && !(await question.count()) && !(await plan.count()));
+  for (const key of ["2", "3", "4"]) await page.keyboard.press(key);
+  await page.keyboard.type("Edit my next demo");
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.type("Which mistake?");
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.type("Make the problem clear");
+  await page.keyboard.press("Shift+Tab");
+  if (!(await popup.locator(".intent.apply").evaluate((b) => b === document.activeElement))) throw new Error("a filled Note cannot tab back to its mark buttons");
+  await page.keyboard.press("Space");
+  await plan.waitFor({ state: "detached" });
+  await popup.locator(".intent.apply").click();
+  await plan.waitFor();
+  const toggle = popup.getByRole("button", { name: "Try it", exact: true });
+  await toggle.click();
+  await plan.waitFor({ state: "detached" });
+  await page.keyboard.press("Escape");
+  await popup.waitFor({ state: "detached" });
+  await settled(page);
+  await select(page, phrase);
+  await toggle.click();
+  if ((await plan.inputValue()) !== "Edit my next demo" || (await question.inputValue()) !== "Which mistake?" || (await note.inputValue()) !== "Make the problem clear") throw new Error("toggling Try it or switching fields changed the words");
+  await page.keyboard.press("Enter");
+  await popup.waitFor({ state: "detached" });
+  await settled(page);
+  await page.getByRole("tab", { name: "Collected" }).click();
+  for (const [kind, text] of [["card", "Make the problem clear"], ["question", "Which mistake?"], ["apply", "Edit my next demo"]] as const) {
+    const row = page.locator(".cp-row, .qp-row").filter({ has: page.locator(`.cp-symbol.${kind}`) });
+    await row.getByText(text, { exact: true }).first().waitFor();
+  }
+  await page.getByRole("button", { name: "Filter collected" }).click();
+  await page.getByRole("textbox", { name: "Filter collected" }).fill("problem clear");
+  await page.locator(".qp-row").getByText("Which mistake?", { exact: true }).waitFor();
+  const source = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === title)!;
+  const { annotations } = (await ore("show", source.id)) as { annotations: { marks?: string[] }[] };
+  if (annotations.length !== 1 || annotations[0]?.marks?.join() !== "card,question,apply") throw new Error(`saved highlights: ${JSON.stringify(annotations)}`);
 });

@@ -1,4 +1,5 @@
-import { BRIDGE, failNext, journey, openSource, ore, select, settled, TESTING, until } from "../harness";
+import { matchQuestion, openLibrary } from "../../../../packages/core/src/index";
+import { BRIDGE, failNext, hold, isHeld, journey, LIB, openSource, ore, select, settled, TESTING, unhold, until } from "../harness";
 
 journey("skill page Questions: each row is one Tab stop then its ⋯, and ↑ ↓ move between rows", async (page) => {
   await page.getByRole("button", { name: /^Learning/ }).first().click();
@@ -181,8 +182,6 @@ journey("question panel: ⌘Z while Not answered here is being written puts the 
   try {
     await openSource(page, TESTING);
     await page.getByRole("tab", { name: "Collected" }).click();
-    const toggle = page.locator(".cp-head.question .cp-toggle");
-    if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();
     const row = page.locator(".qp-q").filter({ hasText: "Does this hold for kids?" }).first();
     await row.getByRole("button", { name: "Question actions" }).click();
     await page.evaluate(() => ((window as unknown as { __ORE_SLOW?: object }).__ORE_SLOW = { match: 1500 }));
@@ -201,19 +200,34 @@ journey("question panel: ⌘Z while Not answered here is being written puts the 
 // F355: Not answered here on the panel's last question put focus on the empty list's Ask one; ⌘Z filled the list
 // again, Ask one went, and focus fell to the page.
 journey("question panel: ⌘Z after Not answered here on its last question puts focus back on that question (F355)", async (page) => {
-  const item = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === TESTING)!.id;
+  // F1423: the question is from TESTING, so dropping a match there cannot leave it empty.
+  const title = "A very long title about the neuroscience of habit formation";
+  const item = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title.startsWith(title))!.id;
   const q = ((await ore("questions", "--skill=learning")) as { id: string; note?: string }[]).find((x) => x.note === "Does this hold for kids?")!;
-  await ore("match", item, q.id);
+  const passage = "a cue reliably predicts a reward";
+  await matchQuestion(openLibrary(LIB), item, q.id, { quote: passage });
   try {
-    await openSource(page, TESTING);
+    await openSource(page, title);
     await page.getByRole("tab", { name: "Collected" }).click();
-    const toggle = page.locator(".cp-head.question .cp-toggle");
-    if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();
     const row = page.locator(".qp-q").filter({ hasText: "Does this hold for kids?" }).first();
+    await row.getByText(passage, { exact: false }).waitFor();
+    const inBookFace = await row.locator(".cp-quote").evaluate((el) => {
+      const css = getComputedStyle(el);
+      return css.fontFamily === css.getPropertyValue("--font-serif").trim();
+    });
+    if (!inBookFace) throw new Error("the question’s quoted passage lost the book face");
+    await page.getByRole("button", { name: "Filter collected" }).click();
+    const filter = page.getByRole("textbox", { name: "Filter collected" });
+    await filter.fill("reliably predicts");
+    if (!await row.isVisible()) throw new Error("filtering by the passage hid its suggested question");
+    await filter.press("Escape");
+    await filter.press("Escape");
     await row.getByRole("button", { name: "Question actions" }).click();
     await page.getByRole("menuitem", { name: "Not answered here" }).click();
     await until("focus goes to the empty list's Ask one", () => page.evaluate(() => document.activeElement?.textContent === "Ask one"));
     await settled(page);
+    const saved = (await ore("questions", "--item=" + item)) as { id: string; here: string }[];
+    if (saved.some((x) => x.id === q.id && x.here !== "skill")) throw new Error("the question still belongs to the source after dropping the match");
     await page.keyboard.press("Meta+z");
     await settled(page);
     await until("the question is back", async () => (await row.count()) > 0);
@@ -263,9 +277,7 @@ journey("answer pieces: a correction he is writing stays through a blur and a fa
 journey("reader questions: ask one, ⌘Z takes it back; its ⋯ menu marks it answered and deletes it, ⌘Z each", async (page) => {
   await openSource(page, TESTING);
   await page.getByRole("tab", { name: "Collected" }).click();
-  const head = page.locator(".cp-head", { hasText: "Questions" });
-  const toggle = head.locator(".cp-toggle");
-  if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();
+  const head = page.locator(".cp-tools");
   const ask = "Does spacing help with motor skills too?";
   const rows = () => page.locator(".qp-line", { hasText: ask }).count();
   await head.getByRole("button", { name: "Ask a question" }).click();
@@ -283,6 +295,14 @@ journey("reader questions: ask one, ⌘Z takes it back; its ⋯ menu marks it an
   await line.getByRole("button", { name: "Question actions" }).click();
   await page.getByRole("menuitem", { name: "Mark answered" }).click();
   await until("it is struck through", async () => (await page.locator(".qp-q.done", { hasText: ask }).count()) === 1);
+  // The struck question comes before all the other marks. Both keys must pass over it.
+  const first = page.locator(".cp-row").first();
+  for (const key of ["ArrowDown", "Enter"]) {
+    await page.getByRole("button", { name: "Filter collected" }).click();
+    const filter = page.getByRole("textbox", { name: "Filter collected" });
+    await filter.press(key);
+    if (!await first.evaluate((el) => el === document.activeElement)) throw new Error(`${key} stopped at the answered question`);
+  }
   await page.keyboard.press("Meta+z");
   await until("⌘Z reopens it", async () => (await page.locator(".qp-q.done", { hasText: ask }).count()) === 0);
   await line.click({ button: "right" });
@@ -308,8 +328,6 @@ journey("reader questions: ask one, ⌘Z takes it back; its ⋯ menu marks it an
 journey("reader questions: a piece of the answer, ⌘Z takes it out and ⇧⌘Z puts it back", async (page) => {
   await openSource(page, TESTING);
   await page.getByRole("tab", { name: "Collected" }).click();
-  const toggle = page.locator(".cp-head", { hasText: "Questions" }).locator(".cp-toggle");
-  if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();
   const q = page.locator(".qp-q", { hasText: "Does this hold for kids?" });
   // The row is one line (D134): the pieces show in its answer box, so each look opens it and closes it again.
   const pieces = async () => {
@@ -340,8 +358,7 @@ journey("questions: one asked on a source in no skill is listed there; a highlig
   await page.keyboard.press("Enter");
   await page.locator(".doc").getByText("One passage about useful").waitFor();
   await page.getByRole("tab", { name: "Collected" }).click();
-  const head = page.locator(".cp-head", { hasText: "Questions" });
-  if ((await head.locator(".cp-toggle").getAttribute("aria-expanded")) === "false") await head.locator(".cp-toggle").click();
+  const head = page.locator(".cp-tools");
   await head.getByRole("button", { name: "Ask a question" }).click();
   await page.getByLabel("New question").fill("Does this hold without a coach?");
   await page.keyboard.press("Enter");
@@ -361,8 +378,6 @@ journey("questions: a highlight marked as a question joins the list even when it
   await page.keyboard.press("Enter");
   await page.locator(".doc").getByText("Spacing reviews apart").waitFor();
   await page.getByRole("tab", { name: "Collected" }).click();
-  const head = page.locator(".cp-head", { hasText: "Questions" });
-  if ((await head.locator(".cp-toggle").getAttribute("aria-expanded")) === "false") await head.locator(".cp-toggle").click();
   // The mark's write reaches the library late: the list, read the moment the highlight shows as a question, comes back without it.
   await page.route(/\/ore$/, async (route) => {
     if ((route.request().postData() ?? "").includes('"args":["annotate",')) await new Promise((r) => setTimeout(r, 700));
@@ -375,6 +390,32 @@ journey("questions: a highlight marked as a question joins the list even when it
     throw new Error("a passage marked as a question never joins Questions when its save lands after the list was read");
   });
   await page.unroute(/\/ore$/);
+  // This is the only mark on the page. Once answered it stays struck through until
+  // the next visit, when the panel should say what happened, not open blank.
+  const line = page.locator(".qp-line", { hasText: "strengthens memory more than cramming" });
+  await line.getByRole("button", { name: "Question actions" }).click();
+  await page.getByRole("menuitem", { name: "Mark answered" }).click();
+  await page.locator(".qp-q.done").waitFor();
+  await settled(page);
+  await page.getByRole("tab", { name: "Source note" }).click();
+  await page.getByRole("tab", { name: "Collected" }).click();
+  await page.getByText("No open questions from this source.").waitFor();
+  await page.locator(".collected-chip.question").click();
+  const ask = page.getByRole("button", { name: "Ask one" });
+  await ask.click();
+  await page.getByLabel("New question").press("Escape");
+  await until("Esc from Ask one returns the keyboard to the filtered list", () =>
+    page.evaluate(() => !!document.activeElement?.matches(".qp-empty button, .cp-tools button")));
+  // In WebKit a click focuses the surrounding panel. Repeat that opening in every engine.
+  await ask.evaluate((el) => {
+    el.closest<HTMLElement>("[role=tabpanel]")!.focus();
+    (el as HTMLButtonElement).click();
+  });
+  await page.getByLabel("New question").fill("How long is the gap?");
+  await page.keyboard.press("Enter");
+  await page.locator(".qp-row", { hasText: "How long is the gap?" }).waitFor();
+  await until("Enter from Ask one returns to Clear after the list fills", () =>
+    page.evaluate(() => document.activeElement?.textContent === "Clear"));
 });
 
 journey("questions on a source: Collected lists only this source's questions, not its skill's others (D219); one whose link to the source fails to save is taken back", async (page) => {
@@ -382,22 +423,61 @@ journey("questions on a source: Collected lists only this source's questions, no
   const q = (await ore("snippet", "--text=How hot is the glory hole?", "--intent=question", `--skill=${k.id}`)) as { annotation: { id: string } };
   const made = (await fetch(`http://localhost:${BRIDGE}/ore`, { method: "POST", body: JSON.stringify({ args: ["add", "--stdin", "--no-enrich", "--json"], stdin: "# A page in no skill\n\nGather, blow, shape, anneal." }) }).then((r) => r.json())) as { id: string };
   try {
+    const point = await ore("highlight", made.id, "--intent=card", "--exact=Gather") as { id: string };
     await page.reload();
     await openSource(page, "A page in no skill");
     await page.getByRole("tab", { name: "Collected" }).click();
-    const head = page.locator(".cp-head", { hasText: "Questions" });
-    if ((await head.locator(".cp-toggle").getAttribute("aria-expanded")) === "false") await head.locator(".cp-toggle").click();
+    const head = page.locator(".cp-tools");
     // A question whose link to this source fails to save leaves nothing behind.
     const count = async () => ((await ore("questions")) as unknown[]).length;
     const before = await count();
-    await head.getByRole("button", { name: "Ask a question" }).click();
-    await page.getByLabel("New question").fill("Which gather comes first?");
-    await failNext(page, "match", "The library is read-only.");
-    await page.keyboard.press("Enter");
-    await page.getByText("The library is read-only.").first().waitFor();
-    await failNext(page, "match", null);
-    await until("the half-saved question is taken back", async () => (await count()) === before);
-    await page.keyboard.press("Escape");
+    const ask = head.getByRole("button", { name: "Ask a question" });
+    const field = page.getByLabel("New question");
+    const submit = async () => {
+      await ask.click();
+      await field.fill("Which gather comes first?");
+      await hold(page, "snippet");
+      await failNext(page, "match", "The library is read-only.");
+      await field.press("Enter");
+      await until("the question is being saved", () => isHeld(page, "snippet"));
+    };
+    const refuse = async () => {
+      await unhold(page, "snippet");
+      await settled(page);
+      await failNext(page, "match", null);
+      await until("the half-saved question is taken back", async () => (await count()) === before);
+    };
+    await submit();
+    await page.locator(".collected-chip.card").click();
+    await field.waitFor({ state: "hidden" });
+    await refuse();
+    await head.getByRole("button", { name: "Clear" }).click();
+    const refused = async () => await field.isVisible() && await field.inputValue() === "Which gather comes first?" &&
+      await page.locator(".q-ask .ask-err", { hasText: "The library is read-only." }).isVisible();
+    if (!await refused()) throw new Error("the failed question lost its words or its refusal while showing only Key points");
+    const visitNote = async () => {
+      await page.getByRole("tab", { name: "Source note" }).click();
+      await page.getByRole("tab", { name: "Collected" }).click();
+      await head.waitFor();
+    };
+    await visitNote();
+    if (!await refused()) throw new Error("the failed question was lost on a trip to Source note");
+    if (await field.evaluate((el) => el === document.activeElement)) throw new Error("the retained question took focus on return");
+    await field.press("Escape");
+    await visitNote();
+    if (await field.count()) throw new Error("switching tabs reopened the cancelled question");
+    await submit();
+    await field.press("Escape");
+    await ask.click();
+    await field.fill("How hot is the glass?");
+    await refuse();
+    if (await field.inputValue() !== "How hot is the glass?" || await page.locator(".q-ask .ask-err").count())
+      throw new Error("a cancelled question’s refusal replaced the next draft");
+    await field.press("Escape");
+    await ore("annotate", point.id, "--status", "deleted");
+    await page.reload();
+    await openSource(page, "A page in no skill");
+    await page.getByRole("tab", { name: "Collected" }).click();
     // Filed under a skill, it still lists only its own: the skill's question asked elsewhere stays on the skill's page.
     // In no skill, the byline holds a faint "Skill" where its skills go, as a blank Author does (F454): no lone + on hover.
     const blank = page.getByRole("button", { name: "Skills for A page in no skill" });
