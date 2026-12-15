@@ -640,11 +640,18 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
       {cue(cueSource(card), cued)}
     </p>
   );
+  // The Mac puts each key on its action. A Fact checks on plain Return too, even after a rebind.
+  const answerBar = !PHONE && !quick;
+  const shortcut = (id: KeyId) => {
+    if (!answerBar) return null;
+    const key = id === "finish" && card?.kind === "card" ? "↵" : label(keymap[id]);
+    return key ? <kbd aria-hidden="true">{key}</kbd> : null;
+  };
   // No ⌘Z for a hint: what it showed can't be unseen, so taking it back would only hide that he saw it.
   const hintButton = cued < hints && (
     <Hint text={cued ? "Another hint" : "A hint: the first letters"} keys="hint" side="top">
       <button className="quiz-ghost" onClick={() => setCued(cued + 1)}>
-        {cued ? "More" : "Hint"}
+        {cued ? "More" : "Hint"}{shortcut("hint")}
       </button>
     </Hint>
   );
@@ -975,39 +982,12 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
   // the four ratings are after (D364): one place for every exercise, and the exercise stands in the middle of the
   // window instead of over an empty lower half. The iPhone and the quick quiz keep them under the answer: on the
   // phone the keyboard covers the foot of the screen, and the quick quiz's window is too short for two bars.
-  const answerBar = !PHONE && !quick;
-  const controls = phase === "answer" && card && (card.kind === "prompt" ? (
+  const directAnswer = answerBar && card?.kind === "card" && !answer.trim();
+  const controls = phase === "answer" && card && (
     <>
-      <div className={`quiz-label${askSure ? " ask" : ""}`} id="review-sure">
-        {askSure ? SURE_FIRST : "How sure are you?"}
-      </div>
-      <Sure refEl={sureRef} conf={conf} onPick={(n) => (conf === n ? (setConf(undefined), keepDraft(card, answer)) : pickSure(n))} />
-      <div className="review-foot">
-        {card.in_head_ok && (
-          <Hint text="Answered in my head" keys="in-head" side="top">
-            <button id="review-head" className="quiz-ghost" onClick={answerInHead}>
-              In my head
-            </button>
-          </Hint>
-        )}
-        {hintButton}
-        <Hint text="No idea" keys="no-idea" side="top">
-          <button className="quiz-ghost" onClick={() => void check(true)}>
-            No idea
-          </button>
-        </Hint>
-        <Hint text="Check your answer" keys="finish" side="top">
-          <button id="review-check" className="pill-btn quiz-go" disabled={!answer.trim()} onClick={() => void check()}>
-            Check
-          </button>
-        </Hint>
-      </div>
-    </>
-  ) : (
-    <>
-      {reading ? (
+      {card.kind === "card" && reading ? (
         <p className="review-retry" id="review-retry" role="status">Reading your answer…</p>
-      ) : tried ? (
+      ) : card.kind === "card" && tried ? (
         // How sure he was is already said: the second try asks only for the answer.
         <p className="review-retry" id="review-retry" role="status">{unchecked ? "Couldn’t check your wording. One more try." : "Not a match. One more try."}</p>
       ) : (
@@ -1019,20 +999,34 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
         </>
       )}
       <div className="review-foot">
+        {card.kind === "prompt" && card.in_head_ok && (
+          <Hint text="Answered in my head" keys="in-head" side="top">
+            <button id="review-head" className="quiz-ghost" onClick={answerInHead}>
+              In my head{shortcut("in-head")}
+            </button>
+          </Hint>
+        )}
         {hintButton}
         <Hint text={tried ? "Show the answer" : "No idea"} keys="no-idea" side="top">
           <button className="quiz-ghost" onClick={() => void check(!tried, tried)}>
-            {tried ? "Show answer" : "No idea"}
+            {tried ? "Show answer" : "No idea"}{shortcut("no-idea")}
           </button>
         </Hint>
+        {answerBar && (
+          <Hint text="Later: at the end of this session" keys="later" side="top">
+            <button className="quiz-ghost" onClick={later}>
+              Later{shortcut("later")}
+            </button>
+          </Hint>
+        )}
         <Hint text="Check your answer" keys="finish" side="top">
           <button id="review-check" className="pill-btn quiz-go" disabled={!answer.trim()} onClick={() => void check()}>
-            Check
+            Check{shortcut("finish")}
           </button>
         </Hint>
       </div>
     </>
-  ));
+  );
   const quickGoalLabel = start ? `${minutes(start.active_ms + s.activeMs, start.goal_ms)} of ${start.goal_minutes} minutes today` : "";
 
   return (
@@ -1099,6 +1093,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
         )}
         <Hint text={<>Leave review <kbd>Esc</kbd></>}>
           <button className="quiz-close" aria-label="Leave review" onClick={() => (end ? onClose() : void s.finish(!quick))}>
+            {answerBar && controls && <>Leave <kbd aria-hidden="true">Esc</kbd></>}
             <X size={16} weight="bold" aria-hidden="true" />
           </button>
         </Hint>
@@ -1240,14 +1235,14 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
             {phase === "checked" && (
               <>
                 {/* D367: his answer and the answer each on a surface of its own, the answer the brighter. */}
-                {!inHead && (
+                {!inHead && !directAnswer && (
                   <div className="review-part">
                     <div className="quiz-kicker">Your answer</div>
                     <p className="quiz-yours">{answer.trim() ? <Evidence answer={answer.trim()} quote={shownQuote} /> : <span className="quiz-faint">No idea</span>}</p>
                   </div>
                 )}
-                <div className="review-part" data-part="answer">
-                  <div className="quiz-kicker">Answer</div>
+                <div className="review-part" data-part="answer" data-direct={directAnswer || undefined}>
+                  {!directAnswer && <div className="quiz-kicker">Answer</div>}
                   <div className="review-answer"><ExerciseText text={card.answer} dir={card.source_dir} /></div>
                 </div>
                 {card.kind === "prompt" && card.rubric.length > 0 && (
@@ -1408,7 +1403,7 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
         <TutorBubble wave={wave} name="Ask about this" label="Ask about this" keys="ask" onOpen={() => setAsking(true)} />
       ))}
       {!end && card && entry && answerBar && controls && <div className="review-bar answer-bar"><div className="answer-row">{controls}</div></div>}
-      {!end && card && entry && (rateRow ? <div className="review-bar">{rateRow}</div> : <KeyFoot phase={phase} kind={card.kind} hint={cued < hints} inHead={!!card.in_head_ok} tried={tried} />)}
+      {!end && card && entry && (rateRow ? <div className="review-bar">{rateRow}</div> : (!answerBar || phase === "edit") && <KeyFoot phase={phase} kind={card.kind} hint={cued < hints} inHead={!!card.in_head_ok} tried={tried} />)}
     </div>
     </Trap>
   );

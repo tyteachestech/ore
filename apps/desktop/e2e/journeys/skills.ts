@@ -198,8 +198,27 @@ journey("skill page: Mark answered on a question, ⌘Z reopens it", async (page)
 });
 
 journey("skill page: the sources' folder tabs show To read, Done and the row details menu", async (page) => {
-  await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
   const tabs = page.getByRole("tablist", { name: "Sources shown" });
+  await page.getByRole("button", { name: /^All sources/ }).click();
+  const both = async () => {
+    for (const name of ["To read", "Done"]) {
+      const tab = tabs.getByRole("tab", { name });
+      await tab.waitFor();
+      const visible = await tab.evaluate((el) => {
+        const text = el.querySelector(".head-tab-name > *")!;
+        return !!el.querySelector("svg") && text.clientWidth >= text.scrollWidth && text.clientWidth > 0 && getComputedStyle(text).opacity === "1";
+      });
+      if (!visible) throw new Error(`the ${name} tab needs its icon and visible name`);
+    }
+  };
+  await both();
+  await tabs.getByRole("tab", { name: "Done" }).click();
+  await both();
+  await page.getByRole("button", { name: "Row details" }).click();
+  await page.getByRole("menuitemcheckbox").first().waitFor();
+  await page.keyboard.press("Escape");
+  await tabs.getByRole("tab", { name: "To read" }).click();
+  await page.locator(".sidebar .side-item", { hasText: "Learning" }).first().click();
   const on = (name: string) => tabs.getByRole("tab", { name }).getAttribute("aria-selected");
   await until("To read is the open tab", async () => (await on("To read")) === "true");
   // F36: the header's gems load after the page; the tabs under it stay where they were when they land.

@@ -181,6 +181,8 @@ journey("Home: every Continue reading picture sits in one wide box, a page from 
     if (!(m.y >= t.y + t.height - 1 && t.x + t.width <= r.x + r.width - 24)) throw new Error("the detail line is not under the title, or a long title runs under the row's ⋯");
     // In a narrow column what doesn't fit drops whole: nothing on the line is cut to a stub.
     await page.addStyleTag({ content: ".home-cont { max-width: 300px !important; flex: none !important; }" });
+    const long = await box("A very long title about", ".title");
+    if (long.height < 32 || long.height > 46) throw new Error(`the long title needs two lines, got ${long.height}px`);
     const stub = await row("Building Effective Agents").locator(".home-meta").evaluate((el) => {
       const line = el.getBoundingClientRect();
       return [...el.children].filter((c) => { const b = c.getBoundingClientRect(); return b.top < line.bottom - 2 && b.right > line.right + 1; }).map((c) => c.textContent);
