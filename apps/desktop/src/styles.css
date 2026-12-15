@@ -3992,11 +3992,15 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 .kb-btn { flex: 1; min-width: 0; height: var(--kb-row-height); display: grid; place-items: center; color: var(--muted); border-radius: 8px; -webkit-tap-highlight-color: transparent; }
 .kb-btn:active, .kb-btn.on { color: var(--text); background: var(--bg-hover); }
 .kb-btn:disabled { color: var(--faint); opacity: 0.5; }
-body:has(.kb-bar) .phone-reader { padding-bottom: var(--kb-bar-inset); }
+/* Shrinking the editor's scroll area as the keyboard opens makes iOS put taps on other lines
+   and extend a double-tap from the start of the note (F1377). Let the last line scroll clear. */
+body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
+.phone body:has(.kb-bar) .phone-reader :is(.mynotes-text, .phone-note) {
+  padding-bottom: calc(40px + var(--kb-bar-inset));
+  scroll-padding-bottom: calc(8px + var(--kb-bar-inset));
+}
 /* On the phone the / [[ @ and emoji menus are a sheet docked above the keyboard bar (Notion's iOS app), never under a finger or off screen. */
-/* A source's sliding note pane ends at the bar. A skill note's fixed menu is positioned against the full
- * screen, so it needs the bar's inset when docking and when measuring the room under the header. */
-.phone body:has(.kb-bar) .phone-note .note-menu { --note-menu-lift: var(--kb-bar-inset); }
+.phone body:has(.kb-bar) .phone-reader .note-menu { --note-menu-lift: var(--kb-bar-inset); }
 .phone .note-menu { left: 8px !important; right: 8px; top: auto !important; bottom: calc(8px + var(--note-menu-lift, 0px)); max-width: none; max-height: min(40vh, calc(100% - 60px - var(--note-menu-lift, 0px))); overflow-y: auto; z-index: 41; }
 /* At the largest text a row's words are taller than 44 pt: the row grows with them (F1376). */
 .phone .note-menu-row { height: auto; min-height: 44px; flex: none; font-size: 17px; }
