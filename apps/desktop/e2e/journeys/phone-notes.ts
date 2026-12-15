@@ -948,5 +948,8 @@ journey("phone: a quote added on Mac opens the exact highlight from its source n
     if (await page.evaluate(() => performance.timeOrigin) !== pageId) throw new Error("the note link reloaded the app");
     await page.locator(".popup .field").waitFor();
     if (await page.locator(".popup .field").inputValue() !== "Before setting out") throw new Error("the quote opened a different mark");
+    // A touch also sends mouseover. On iOS the half-second Mac preview opened over the mark after the jump.
+    await Bun.sleep(600);
+    if (await page.locator(".peek").isVisible()) throw new Error("the note link's hover preview covered the passage");
   });
 }, "phone");

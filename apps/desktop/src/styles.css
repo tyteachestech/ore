@@ -4107,8 +4107,8 @@ body:has(.kb-bar) .phone-reader { padding-bottom: var(--kb-bar-inset); }
 /* A toggle's arrow answers a touch 44pt square: out into the page's margin on its left, down beside its own body,
    and no further right than the gap before the summary's words, so a tap on them still places the caret. */
 .phone .note-editor .toggle-caret::after { content: ""; position: absolute; left: calc(1.1em + 3px - 44px); right: -3px; top: -6px; height: 44px; }
-/* 44 pt each (they were 40, F1371): the last one scrolls in, as the block bar's do in a list. */
-.kb-bar .sel-bar.docked { position: static; flex: 1; height: 44px; padding: 0; border: 0; box-shadow: none; background: none; overflow-x: auto; justify-content: space-between; animation: none; }
+/* Like .kb-scroll, scroll sideways without a scrollbar taking the bottom of each 44 pt tap (F1371, F1424). */
+.kb-bar .sel-bar.docked { position: static; flex: 1; height: 44px; padding: 0; border: 0; box-shadow: none; background: none; overflow-x: auto; scrollbar-width: none; justify-content: space-between; animation: none; }
 .kb-bar .sel-bar.docked button { flex: none; min-width: 44px; height: 44px; }
 /* Its menus on the iPhone: a field and a swatch each a 44 pt tap, the colours five to a row. */
 .phone .sel-pop .menu-input { height: 44px; }
