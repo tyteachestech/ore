@@ -4,14 +4,14 @@
 // field's own Paste (iOS), never read without his tap. Any other words pasted there are a text source, as in
 // the Mac's Add box (paste.ts `entries`): added here at once, its exercises written by the Mac's catch-up.
 import { Working } from "../Working";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Grow } from "../Grow";
 import { CaretRight, FileText, Image, X } from "../icons";
 import { Trap } from "../Trap";
 import { ore, oreWith, queuePicked, type Waiting } from "../ore";
 import { addArgs, entries, FILE_TYPES, pastedHtml, withHtml, type Pasted } from "../paste";
 import { peekLine, usePeek } from "../link-peek";
-import { errorText, kept, useFocusWhileMounted } from "../util";
+import { errorText, kept, type Notify, useFocusWhileMounted } from "../util";
 import type { FoundFeed } from "../feed-actions";
 import { letDown, sheetLayer, useSwipeDown } from "./sheet";
 
@@ -52,7 +52,7 @@ export type Followed = { feed: { url: string; title: string }; already: boolean;
  *  has moved on (another sheet, another page) and it only says so. */
 /** `start`: a link picked in Search (D390): the sheet opens on it and follows it at once, so the wait
  *  and a refusal show here, where he can fix the link. */
-export function AddLink({ skill, follow, start, onClose, onAdded, onFollowed }: { skill?: string; follow?: boolean; start?: string; onClose: () => void; onAdded: (text: AddedText | undefined, open: boolean) => void; onFollowed?: (r: Followed, link: string) => void }) {
+export function AddLink({ skill, follow, start, notify, onClose, onAdded, onFollowed }: { notify: Notify; skill?: string; follow?: boolean; start?: string; onClose: () => void; onAdded: (text: AddedText | undefined, open: boolean) => void; onFollowed?: (r: Followed, link: string) => void }) {
   const place = follow ? FOLLOW : (skill ?? "");
   const left = leftLinks.get(place);
   const [url, setUrl] = useState(start ?? left?.text ?? "");
@@ -61,7 +61,6 @@ export function AddLink({ skill, follow, start, onClose, onAdded, onFollowed }: 
   const [error, setError] = useState<string | null>(null);
   const box = useRef<HTMLFormElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
-  useSwipeDown(box, onClose, true);
   // Focus goes back where it was when the sheet closes, however it closes (a tap outside too).
   useFocusWhileMounted(field);
   useEffect(() => field.current?.select(), []);
@@ -71,6 +70,31 @@ export function AddLink({ skill, follow, start, onClose, onAdded, onFollowed }: 
     up.current = true; // again after React's dev remount
     return () => void (up.current = false);
   }, []);
+  // A transfer can outlive its sheet. Give it its own progress toast so a second Add
+  // cannot hide a late failure or have its own status cleared by the first.
+  const slot = useId();
+  const report = (message: string, kind: "progress" | "error" | "quiet") => notify(message, kind, undefined, undefined, undefined, undefined, slot);
+  const dismiss = (animate = false) => {
+    if (!up.current) return;
+    up.current = false;
+    if (busy) report(follow ? "Finding its feed…" : "Adding…", "progress");
+    if (animate) letDown(box.current, onClose);
+    else onClose();
+  };
+  useSwipeDown(box, dismiss, true);
+  const done = () => {
+    if (up.current) onClose();
+    else report("", "quiet");
+  };
+  const failed = (e: unknown, queued: number, file?: string) => {
+    // Each accepted link or file is already in the inbox. Import it even if the next one failed.
+    if (queued) onAdded(undefined, false);
+    const message = file ? `Couldn’t add “${file}”. ${errorText(e)}` : errorText(e);
+    if (!up.current) return void report(message, "error");
+    setError(message);
+    setBusy(false);
+    if (!file) field.current?.focus();
+  };
   // One link: what it will come in as, as the Mac's Add box says it; a page the phone can't read says why, and that the Mac tries it.
   const only = !follow && !busy ? phoneEntries(url, pasted) : [];
   // Only what Add would take as a link (queueLink's test): "https://notalink" is refused, never fetched.
@@ -80,6 +104,7 @@ export function AddLink({ skill, follow, start, onClose, onAdded, onFollowed }: 
   const add = async () => {
     if (busy || (follow ? !url.trim() : !only.length)) return;
     const sent = url;
+    let queued = 0;
     setBusy(true);
     const to = skill ? ["--skill", skill] : [];
     try {
@@ -90,13 +115,15 @@ export function AddLink({ skill, follow, start, onClose, onAdded, onFollowed }: 
         const r = await ore<Followed>("feed", "follow", /^https?:\/\//i.test(link) ? link : `https://${link}`);
         if (leftLinks.get(place)?.text === sent) leftLinks.delete(place);
         onFollowed?.(r, r.feed.url);
-        if (up.current) onClose();
+        done();
         return;
       }
       let text: AddedText | undefined;
       for (const e of only) {
-        if (e.kind === "link") await ore("inbox", "--add", e.url, ...to);
-        else if (e.kind === "text") {
+        if (e.kind === "link") {
+          await ore("inbox", "--add", e.url, ...to);
+          queued++;
+        } else if (e.kind === "text") {
           const { args, stdin } = addArgs(e);
           text = await oreWith<AddedText>(stdin, ...args, ...to);
         }
@@ -104,12 +131,14 @@ export function AddLink({ skill, follow, start, onClose, onAdded, onFollowed }: 
       // Only what went in leaves: words typed into a sheet opened since stay.
       if (leftLinks.get(place)?.text === sent) leftLinks.delete(place);
       onAdded(text, up.current);
-      if (up.current) onClose();
+      done();
     } catch (e) {
-      if (!up.current) return;
-      setError(errorText(e));
-      setBusy(false);
-      field.current?.focus(); // back on the link he can fix, as the Mac's Add does (Codex sweep 3, a11y)
+      if (queued) {
+        const rest = only.slice(queued).map((entry) => entry.kind === "link" ? entry.url : "").join("\n");
+        if (leftLinks.get(place)?.text === sent) remember(rest, null);
+        if (up.current) { setUrl(rest); setPasted(null); }
+      }
+      failed(e, queued);
     }
   };
   const began = useRef(false);
@@ -130,23 +159,25 @@ export function AddLink({ skill, follow, start, onClose, onAdded, onFollowed }: 
     if (empty) return setError(`“${empty.name}” is empty, so there is nothing to add.`);
     setError(null);
     setBusy(true);
+    let queued = 0;
     try {
-      for (const f of list) await queuePicked(f.name, new Uint8Array(await f.arrayBuffer()), skill);
+      for (const f of list) {
+        await queuePicked(f.name, new Uint8Array(await f.arrayBuffer()), skill);
+        queued++;
+      }
       onAdded(undefined, up.current);
-      if (up.current) onClose();
+      done();
     } catch (e) {
-      if (!up.current) return;
-      setError(errorText(e));
-      setBusy(false);
+      failed(e, queued, list[queued]?.name);
     }
   };
   return sheetLayer(
-    <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && letDown(box.current, onClose)}>
+    <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && dismiss(true)}>
       <Trap>
-        <form ref={box} noValidate className="panel sheet add-link" role="dialog" aria-modal="true" aria-label={follow ? "Follow a feed" : "Add a source"} onSubmit={(e) => (e.preventDefault(), void add())} onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), onClose())}>
+        <form ref={box} noValidate className="panel sheet add-link" role="dialog" aria-modal="true" aria-label={follow ? "Follow a feed" : "Add a source"} onSubmit={(e) => (e.preventDefault(), void add())} onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), dismiss())}>
           {!follow && (
             <header>
-              <button type="button" aria-label="Close add" onClick={() => letDown(box.current, onClose)}><X /></button>
+              <button type="button" aria-label="Close add" onClick={() => dismiss(true)}><X /></button>
               {busy ? <Working label="Adding…" /> : "Add a source"}
               <button type="submit" disabled={!only.length}>Add</button>
             </header>

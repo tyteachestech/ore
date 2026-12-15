@@ -432,14 +432,20 @@ journey("phone: a source added on the phone and a new skill each take ⌘Z (F160
 journey("phone: a refused link is read out and focus stays on the field; + Note puts focus on the note, with the source page out of reach (Codex sweep 3, a11y)", async (page) => {
   await tap(page, page.getByRole("button", { name: "Add a source", exact: true }));
   const field = page.locator(".add-link .field");
-  await field.fill("https://notalink");
+  await page.route("https://example.com/first-accepted", (r) => r.abort());
+  await field.fill("https://example.com/first-accepted\nhttps://notalink");
   await tap(page, page.getByRole("button", { name: "Add", exact: true }));
   const error = page.locator(".add-link [role=alert]");
   await error.waitFor();
   const id = await error.getAttribute("id");
   if ((await field.getAttribute("aria-describedby")) !== id || (await field.getAttribute("aria-invalid")) !== "true") throw new Error("the field isn't tied to its error");
   if (!(await field.evaluate((e) => e === document.activeElement))) throw new Error("focus left the field he has to fix");
+  if (await field.inputValue() !== "https://notalink") throw new Error("retrying would queue a link it had already accepted");
   await page.keyboard.press("Escape");
+  const first = page.locator(".phone-waiting").filter({ hasText: "example.com/first-accepted" });
+  await first.getByText("Your Mac will try it.").waitFor();
+  await tap(page, first.getByRole("button", { name: "Remove" }));
+  await first.waitFor({ state: "detached" });
   await phoneSource(page, TESTING);
   await tap(page, page.locator(".phone-tools .phone-note-tool"));
   await page.locator(".reader.noting").waitFor();

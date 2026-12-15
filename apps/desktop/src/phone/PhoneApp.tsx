@@ -1573,9 +1573,9 @@ export function PhoneApp() {
           onClose={() => setSearching(false)}
         />
       )}
-      {following && <AddLink follow start={following === true ? undefined : following} onClose={() => setFollowing(false)} onAdded={() => {}} onFollowed={followed} />}
+      {following && <AddLink notify={notify} follow start={following === true ? undefined : following} onClose={() => setFollowing(false)} onAdded={() => {}} onFollowed={followed} />}
       {picking && !over && !searching && !adding && <PickBar n={many.length} actions={manyActions(many)} onClear={() => setPicking(null)} />}
-      {adding && <AddLink skill={addTo} onClose={() => (setAdding(false), setAddTo(undefined))} onAdded={added} />}
+      {adding && <AddLink notify={notify} skill={addTo} onClose={() => (setAdding(false), setAddTo(undefined))} onAdded={added} />}
       {editingSkill && skills.some((s) => s.id === editingSkill) && (
         <SkillEditor
           skill={skills.find((s) => s.id === editingSkill)!}

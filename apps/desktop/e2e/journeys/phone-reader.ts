@@ -207,6 +207,34 @@ journey("phone: reopening on a source while the library can't be listed still op
   }
 }, "phone");
 
+journey("phone: closing Add during a batch keeps progress, reports the failed file and imports the first one", async (page) => {
+  await tap(page, page.getByRole("button", { name: "Add a source", exact: true }));
+  type Pick = { failPick?: () => void };
+  await page.evaluate(() => {
+    const read = File.prototype.arrayBuffer;
+    File.prototype.arrayBuffer = function () {
+      if (this.name !== "second.md") return read.call(this);
+      return new Promise<ArrayBuffer>((_, reject) => {
+        (window as Pick).failPick = () => reject(new Error("Download failed. Try again."));
+      });
+    };
+  });
+  await page.locator('.add-link input[aria-label="Files"]').setInputFiles([
+    { name: "first.md", mimeType: "text/markdown", buffer: Buffer.from("# One successful transfer\n\nThe first document reached Ore.") },
+    { name: "second.md", mimeType: "text/markdown", buffer: Buffer.from("# Unavailable document\n\nThe second file cannot be read.") },
+  ]);
+  await until("the second document is being read", () => page.evaluate(() => !!(window as Pick).failPick));
+  await tap(page, page.getByRole("button", { name: "Close add" }));
+  await page.locator(".add-link").waitFor({ state: "detached" });
+  const progress = page.locator(".toast", { hasText: "Adding" });
+  const busy = await progress.isVisible();
+  await page.evaluate(() => (window as Pick).failPick!());
+  await phoneTab(page, "Sources");
+  await page.locator(".phone-sources").getByText("One successful transfer").waitFor({ timeout: 5000 });
+  await page.locator(".toast", { hasText: "second.md" }).filter({ hasText: "Try again" }).waitFor({ timeout: 3000 });
+  if (!busy || await progress.count()) throw new Error("the background transfer did not keep its progress until the read ended");
+}, "phone");
+
 journey("phone: a file picked with + is read on the phone; a picture waits for the Mac's text recognition", async (page) => {
   // D235: the file is saved to the inbox beside its item, then imported here like a link.
   const files = join(import.meta.dir, "../../../../packages/core/test/fixtures/intake/files");
