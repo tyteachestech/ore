@@ -24,6 +24,60 @@ journey("highlight: it shows, survives a reload, and ⌘Z takes it back", async 
   await until("it is still there after a relaunch", async () => Number(await keeps.innerText()) === before + 1);
 });
 
+journey("quote in source note: a pending edit survives the quote, undo and redo, and the link opens that exact highlight", async (page) => {
+  await openSource(page, TESTING);
+  const id = ((await ore("ls")) as { id: string; title: string }[]).find((i) => i.title === TESTING)!.id;
+  const words = "after one week the tested group remembered roughly 50% more";
+  const { annotations } = (await ore("show", id, "--annotations")) as { annotations: { id: string; exact: string }[] };
+  const mark = annotations.find((a) => a.exact === words)!;
+  const saved = async () => ((await ore("notes", id)) as { text: string }).text;
+  const was = await saved();
+  const draft = "This is still saving.";
+  const note = page.locator(".mynotes-text .ProseMirror");
+  const link = note.getByText("What the testing effect is ↗", { exact: true });
+  const href = `ore:item/${id}#highlight-${mark.id}`;
+  await note.waitFor();
+  await hold(page, "notes");
+  try {
+    await note.click();
+    await page.keyboard.press("ControlOrMeta+End");
+    await page.keyboard.insertText(draft);
+    await highlightMenu(page, "tested group remembered", "Quote in source note");
+    await link.waitFor();
+    await until("the save is pending", () => isHeld(page, "notes"));
+    if (!(await note.evaluate((el) => el === document.activeElement))) throw new Error("the quote left the cursor outside the note");
+    const quoted = await note.innerText();
+    if (!quoted.includes(draft) || !quoted.includes(`“${words}”`)) throw new Error(`lost my words or the passage: ${quoted}`);
+    await page.keyboard.press("Meta+z");
+    await link.waitFor({ state: "hidden" });
+    if (!(await note.innerText()).includes(draft) || (await note.innerText()).includes(words)) throw new Error("undo did not take back just the quote");
+    await page.keyboard.press("Meta+Shift+z");
+    await link.waitFor();
+    await release(page, "notes");
+    await until("the draft and linked passage both reached the file", async () => {
+      const text = await saved();
+      return text.includes(href) && text.includes(draft) && text.includes(words) && text.includes("## Big idea");
+    });
+    await page.reload();
+    await openSource(page, TESTING);
+    await link.click();
+    await until("the link opens the original highlight", () => page.evaluate((s) => [...(CSS.highlights.get("hl-active") ?? [])].some((r) => r.toString() === s), words));
+    await page.keyboard.press("Escape");
+    await page.getByRole("tab", { name: "Collected" }).click();
+    await page.locator(".cp-line", { hasText: words }).getByRole("button", { name: "Highlight actions" }).click();
+    await page.getByRole("menuitem", { name: "Quote in source note" }).click();
+    await until("the note opens again with the new quote", async () => (await link.count()) === 2);
+    await page.keyboard.press("Meta+z");
+    await until("the second quote undoes separately", async () => (await link.count()) === 1);
+  } finally {
+    await release(page, "notes");
+    if (await page.getByRole("menu").count()) await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: /^All sources/ }).click();
+    await settled(page);
+    await ore("notes", id, `--set=${was}`);
+  }
+});
+
 journey("highlight popup: it follows the marked line in a clear margin and returns to the text if the margin is occupied", async (page) => {
   await openSource(page, TESTING);
   await page.locator(".mynotes-text .ProseMirror").waitFor();

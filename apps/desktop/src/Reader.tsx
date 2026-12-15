@@ -1,7 +1,7 @@
 import { readGuard } from "./reads";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { citedRange } from "./cite-pills";
-import { Copy, Eraser, Trash, ArrowLeft, CaretDown, CaretLeft, CaretRight, CaretUp, Check, Eye, EyeSlash, MagnifyingGlass, Pause, Play, SidebarRight, Subtitles, X } from "./icons";
+import { Copy, Eraser, NotePencil, Trash, ArrowLeft, CaretDown, CaretLeft, CaretRight, CaretUp, Check, Eye, EyeSlash, MagnifyingGlass, Pause, Play, SidebarRight, Subtitles, X } from "./icons";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import * as HoverCard from "@radix-ui/react-hover-card";
 import { Children, createContext, Fragment, isValidElement, lazy, memo, Suspense, useContext, type CSSProperties, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type TouchEvent, type ReactNode, type RefObject } from "react";
@@ -46,7 +46,8 @@ import { Explain } from "./Explain";
 import { citeQuote, citeSources, copyCited, type Cited } from "./cite";
 import { askFirst, group, MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { findChapterEnds, Margin, type ChapterEnd, type MarginHandle } from "./Margin";
-import type { LinkTarget, NoteEditorHandle } from "./editor/NoteEditor";
+import type { LinkTarget, NoteEditorHandle, SourceQuote } from "./editor/NoteEditor";
+import { headingAt, sourceHeadings } from "./source-headings";
 import { CodeBlock } from "./Code";
 import { clickBelow, SidePanel, SidePanelFrame, SourceNoteBody, useSourceNote, type SideTab } from "./Notes";
 import { QuestionsPanel } from "./Questions";
@@ -61,7 +62,7 @@ import { headingFor } from "./heading-link";
 import { INTENTS, ore, opt, PHONE, visible, whileOut, type Annotation, type CardFull, type ChapterFeedback, type Doc, type Intent, type Item, type Priority, type Skill } from "./ore";
 import { SkillChip, skillMade, SkillPicker } from "./Skills";
 import { sourceImportanceActions } from "./importance";
-import { chunks, pageChunks, pageOf, footnotes, noteRuns, rehypeNotes, shownLength, hitTest, holderOf as holding, indexText, rangeFor, skeletonOffset, sourceHint, sourceQuote, sourceSkeleton, wholeMath, type TextIndex } from "./text";
+import { chunks, passageText, pageChunks, pageOf, footnotes, noteRuns, rehypeNotes, shownLength, hitTest, holderOf as holding, indexText, rangeFor, skeletonOffset, sourceHint, sourceQuote, sourceSkeleton, wholeMath, type TextIndex } from "./text";
 import { alignWords, skeletonRange, wordAtOffset, wordAtTime } from "./transcript";
 import { byTime, topLevel } from "./sections";
 import { glow, LampRing, pulse } from "./Lamp";
@@ -2789,6 +2790,31 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (only) await letGo();
   }
 
+  // A selection can still have a temporary ID. Keep only the saved highlight's ID in
+  // notes.md, and wait for the open editor so even a note with an outstanding save is safe.
+  const [quoting, setQuoting] = useState<SourceQuote | null>(null);
+  const quoteInNote = async (id: string) => {
+    if (!doc) return;
+    if (popup) closePopup();
+    const highlight = await realId(idOf(id)).catch(() => null);
+    if (!readerRef.current) return;
+    const a = highlight && annOf(highlight);
+    if (!a || !highlight) return p.notify("Couldn’t quote this highlight. Select the passage again.", "error");
+    const heading = headingAt(sourceHeadings(doc.body), a.anchor?.start ?? a.start);
+    setQuoting({ target: { kind: "item", id: p.id, highlight, title: heading?.title || doc.title }, words: passageText(a.exact) });
+    p.onShowSide("note", true);
+  };
+  useEffect(() => {
+    if (!quoting) return;
+    if (notesShown && !notes.error && noteLoading) return;
+    if (notesShown && notesField.current) notesField.current.quote(quoting);
+    else p.notify("Couldn’t add the quote. Open the source note and try again.", "error");
+    setQuoting(null);
+  }, [quoting, notesShown, noteLoading, notes.error]);
+  const quoteAction = (id: string): MenuAction[] => PHONE || closedBook || block ? [] : [
+    { id: "quote-note", label: "Quote in source note", icon: <NotePencil size={15} />, run: () => void quoteInNote(id) },
+  ];
+
   /** A highlight's menu in the Collected tab: its type, copy, remove, as in its popup. */
   const highlightActions = (a: Annotation): MenuAction[] => [
     { id: "open", label: "Open", run: () => onSource(() => jumpToHighlight(a.id)) },
@@ -2799,6 +2825,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       sub: INTENTS.map((i) => ({ id: i, label: LABEL[i], icon: <Mark i={i} />, checked: hasMark(a, i), run: () => void setIntentOf(a.id, i, i === "keep" || !hasMark(a, i)) })),
     },
     { id: "copy", label: "Copy with source", run: () => copyHighlight(a.id) },
+    ...quoteAction(a.id),
     // One with a note takes his words with it: on the iPhone it asks first.
     written(a) ? askFirst({ id: "remove", label: "Remove highlight", danger: true, divider: true, run: () => void removeSaved(a.id) }, "Remove it and its note") : { id: "remove", label: "Remove highlight", danger: true, divider: true, run: () => void removeSaved(a.id) },
   ];
@@ -2832,6 +2859,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       ...(video && words ? [{ id: "play-here", label: "Play from here", run: () => startHere(id) }] : []),
       ...(lookable(range.toString()) ? [{ id: "look-up", label: "Explain", hint: label(keys["look-up"]), run: () => lookUp(range, { id }) }] : []),
       { id: "copy-highlight", label: "Copy with source", hint: label(keys.copy), run: () => copyHighlight(id) },
+      ...quoteAction(id),
       ...(cut ? [{ id: "cut-text", label: heading ? "Remove this section from the text" : "Remove this from the text", hint: label(keys["cut-text"]), divider: true, run: () => void cutOut(id) }] : []),
       { id: "remove", label: "Remove highlight", hint: label(keys.remove), danger: true, divider: !cut, run: () => void removeSaved(id) },
     ];

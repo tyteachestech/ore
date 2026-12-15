@@ -4,25 +4,16 @@ import { skillFolders } from "./skill-path.ts";
 import { ID_END, itemDirs, readable, readItemDir } from "./items.ts";
 import { type Library } from "./library.ts";
 import { loadSkills } from "./skills.ts";
+import { parseLinkUrl, type LinkTarget } from "./note-link.ts";
+export { linkUrl, type LinkTarget } from "./note-link.ts";
 
-// Links between notes (D39): a plain Markdown link whose URL names the target by ID,
-// `[Make It Stick](ore:item/01J…)` or `[Learning](ore:skill/learning)`. The text is
-// what he sees; the ID keeps the link working when a title changes. A skill link opens
-// that skill's note (D41).
-export type LinkTarget = { kind: "item" | "skill"; id: string };
-
-const LINK = /\[((?:[^\]\\]|\\.)*)\]\(ore:(item|skill)\/([^)\s]+)\)/g;
-
-export const linkUrl = (t: LinkTarget) => `ore:${t.kind}/${t.id}`;
+const LINK = /\[((?:[^\]\\]|\\.)*)\]\((ore:(?:item|skill)\/[^)\s]+)\)/g;
 
 export function parseLinks(text: string): { text: string; target: LinkTarget; index: number }[] {
-  return [...text.matchAll(LINK)].map((m) => ({ text: m[1]!, target: { kind: m[2] as LinkTarget["kind"], id: m[3]! }, index: m.index! }));
+  return [...text.matchAll(LINK)].map((m) => ({ text: m[1]!, target: parseLinkUrl(m[2]!)!, index: m.index! }));
 }
 
 type MdNode = { type: string; url?: string; identifier?: string; value?: string; children?: MdNode[]; position?: { start: { line: number } } };
-// Markdown has already parsed the destination (including <...> around spaces). Keep the ID
-// verbatim: hand-written skill IDs may contain spaces, and trimming would change the target.
-const ORE_URL = /^ore:(item|skill)\/(.+)$/;
 const textOf = (n: MdNode): string => n.value ?? (n.children ?? []).map(textOf).join("");
 
 /** The Ore links a note shows as links, as Markdown renders it: none in code or after an escaped bracket,
@@ -41,8 +32,8 @@ export function renderedLinks(text: string): { text: string; target: LinkTarget;
   for (const n of nodes) if (n.type === "definition" && !defs.has(n.identifier!)) defs.set(n.identifier!, n.url!);
   return nodes.flatMap((n) => {
     const url = n.type === "link" ? n.url : n.type === "linkReference" ? defs.get(n.identifier!) : undefined;
-    const m = url?.match(ORE_URL);
-    return m ? [{ text: textOf(n), target: { kind: m[1] as LinkTarget["kind"], id: m[2]! }, line: n.position!.start.line - 1 }] : [];
+    const target = url && parseLinkUrl(url);
+    return target ? [{ text: textOf(n), target, line: n.position!.start.line - 1 }] : [];
   });
 }
 
