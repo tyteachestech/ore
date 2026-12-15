@@ -4219,7 +4219,15 @@ body:has(.kb-bar) .phone-reader { padding-bottom: var(--kb-bar-inset); }
 .ask-input .tutor-chip { min-width: 0; height: 24px; padding: 0 3px 0 6px; gap: 3px; color: var(--text); font-size: 13px; }
 .ask-input .tutor-chip svg { margin-right: 1px; }
 .ask-input .tutor-chip button { width: 0; overflow: hidden; opacity: 0; }
-.ask-input .tutor-chip:hover button, .ask-input .tutor-chip:focus-within button { width: 18px; opacity: 1; }
+/* The source and its selected passage can be left out separately, even before a hover. */
+.ask-input .tutor-chip:is(:hover, :focus-within, .tutor-source, .tutor-quote) button { width: 18px; opacity: 1; }
+.ask-input > .tutor-chips:has(.tutor-source) { gap: 8px 4px; padding: 10px 12px 4px; }
+.ask-input .tutor-source, .ask-input .tutor-quote { width: 100%; height: auto; gap: 8px; padding: 0; background: none; line-height: 1.5; }
+.ask-input :is(.tutor-source, .tutor-quote) button { margin-left: auto; }
+.ask-input .tutor-source { color: var(--muted); font-size: 12px; font-weight: 500; }
+.ask-input .tutor-quote { align-items: flex-start; font-size: 14px; }
+.ask-input .tutor-quote > svg { margin: 2px 0 0; color: var(--card-solid); }
+.ask-input .tutor-quote .tutor-chip-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
 .tutor-perch { display: flex; align-items: flex-end; gap: 8px; margin-bottom: -6px; padding-left: 12px; }
 .tutor-mole { flex: none; }
 .tutor-mole .mole { display: block; }

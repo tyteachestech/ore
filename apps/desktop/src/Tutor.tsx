@@ -774,7 +774,7 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
   const chips = (context || scope || !!carry.length || !!files.length) && (
     <div className="tutor-chips">
       {context && (
-        <span className="tutor-chip">
+        <span className="tutor-chip tutor-source">
           <span className="tutor-chip-title">{context.title}</span>
           <Hint text="Leave this source out">
             <button aria-label={`Leave “${context.title}” out`} onClick={() => { drop(); field.current?.focus(); }}>
@@ -785,9 +785,9 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
       )}
       {selected && (
         <Hint text={selected.length > 200 ? `${selected.slice(0, 200).trimEnd()}…` : selected} side="top">
-          <span className="tutor-chip">
+          <span className="tutor-chip tutor-quote">
             <Quotes size={14} aria-hidden="true" />
-            <span className="tutor-chip-title">Selected</span>
+            <span className="tutor-chip-title">{selected}</span>
             <button aria-label="Leave the selected words out" onClick={() => { setHeld(null); setLeft(selected); field.current?.focus(); }}>
               <X size={10} aria-hidden="true" />
             </button>
@@ -834,7 +834,7 @@ export function Tutor({ docked, onFit, chat, reading, selection, lastSelection, 
       aria-label="Tutor"
       style={docked ? { width } : undefined}
       // A press in the message box clears the source's selection before its click lands: the words are held first,
-      // so the Selected chip's × is still there to be clicked, and what it leaves out stays out (F983).
+      // so the quote's × is still there to be clicked, and what it leaves out stays out (F983).
       // A press elsewhere (a reply's text, a menu) leaves them unheld, as before.
       onPointerDownCapture={(e) => selection && (e.target as Element).closest(".ask-input") && hold()}
       onKeyDown={(e) => {
