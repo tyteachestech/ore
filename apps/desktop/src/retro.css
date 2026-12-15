@@ -158,6 +158,17 @@
 .head-tab-after .view-menu { width: 22px; height: 22px; margin: 0; padding: 0; justify-content: center; }
 .list-bar { margin: 0 max(22px, calc((100% - 1120px) / 2)) 6px; padding: 6px 0 0; border-bottom: 1px solid var(--border); /* edge: shelf */ }
 .list-bar > :not(.head-tabs) { margin-bottom: 4px; }
+/* All sources has space to name the reading lists. The check by itself looked like Finish. */
+.source-bar { container: sources / inline-size; flex-wrap: wrap; row-gap: 8px; }
+.source-bar .head-tab-name { grid-template-columns: 1fr; }
+.source-bar .head-tab-name > * { padding-left: 6px; opacity: 1; }
+.source-bar .head-tab:not(.on) .head-tab-name > * { font-weight: 500; color: var(--muted); }
+.source-bar .head-tab.on .head-tab-name > * { color: var(--text); }
+.source-bar .view-menu { flex: none; margin-left: 0; padding-inline: 6px; color: var(--muted); font-size: 13px; }
+@container sources (max-width: 630px) {
+  .source-bar .filter { order: 1; width: 100%; margin-left: 0; }
+  .source-bar .view-menu { margin-left: auto; }
+}
 /* The grow is for a click (the tab list carries data-grow from a pointer press); keys switch at once. */
 @media (prefers-reduced-motion: no-preference) {
   .head-tabs-list[data-grow] .head-tab-name { transition: grid-template-columns var(--t-3) var(--ease-out); }
