@@ -583,7 +583,7 @@ export function Feed({ skills, tick, blocked, onOpen, onFollow, follow, onCreate
   return (
     <>
       <div className="list-bar">
-        <FeedViewMenu view={view} show={show} setView={setView} setShow={setShow} check={checking ? undefined : () => void check()} />
+        <FeedViewMenu view={view} show={show} setView={setView} setShow={setShow} onPick={() => listRef.current && focusQuietly(listRef.current)} check={checking ? undefined : () => void check()} />
         {checking && !!shown.length && <Working label="Checking…" />}
       </div>
       {checkError && (
@@ -700,7 +700,8 @@ function MuteWords({ feed, at, align, onMute, onClose }: { feed: FeedInfo; at: D
 }
 
 /** Recent or By feed, and Unread or All for both: the list title's menu, as Linear's view menu. */
-function FeedViewMenu({ view, show, setView, setShow, check }: { view: View; show: Show; setView: (v: View) => void; setShow: (s: Show) => void; /** Checks the feeds for new posts now; none while a check runs. */ check?: () => void }) {
+function FeedViewMenu({ view, show, setView, setShow, onPick, check }: { view: View; show: Show; setView: (v: View) => void; setShow: (s: Show) => void; onPick: () => void; /** Checks the feeds for new posts now; none while a check runs. */ check?: () => void }) {
+  const choseView = useRef(false);
   const item = (value: string, text: string) => (
     <DropdownMenu.RadioItem value={value} className="menu-item check">
       <span className="menu-tick">
@@ -723,8 +724,17 @@ function FeedViewMenu({ view, show, setView, setShow, check }: { view: View; sho
         </DropdownMenu.Trigger>
       </Hint>
       <DropdownMenu.Portal>
-        <DropdownMenu.Content className="popover menu-list" align="start" sideOffset={4} collisionPadding={8}>
-          <DropdownMenu.RadioGroup value={view} onValueChange={(v) => setView(v as View)}>
+        <DropdownMenu.Content className="popover menu-list" align="start" sideOffset={4} collisionPadding={8}
+          onCloseAutoFocus={(e) => {
+            // A view picks the posts for ↓. Esc still returns to the button. Don't take back
+            // focus if he's already moved it elsewhere before Radix closes (F-new-swipe-feed-focus).
+            if (!choseView.current) return;
+            choseView.current = false;
+            e.preventDefault();
+            if (document.activeElement === document.body) onPick();
+          }}
+        >
+          <DropdownMenu.RadioGroup value={view} onValueChange={(v) => (choseView.current = true, setView(v as View))}>
             {item("recent", "Recent")}
             {item("byfeed", "By feed")}
             {item("later", "Later")}

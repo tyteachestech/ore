@@ -657,7 +657,8 @@ journey("Feed: Read later takes a post out of Recent into the Later view, on a p
     await page.locator(".view-menu").click();
     await page.getByRole("menuitemradio", { name, exact: true }).click();
     await until(`the list is ${name}`, async () => (await page.locator(".view-menu h2").innerText()) === name);
-    await page.keyboard.press("Escape");
+    // F-new-swipe-feed-focus: the menu's delayed focus return stole the very next ↓ from Recent.
+    await until("changing view gives the keys to the posts", () => page.locator(".feed-list").evaluate((el) => document.activeElement === el));
   };
   const onLater = async () => ((await ore("feed")) as { posts: { url: string; later?: boolean }[] }).posts.filter((p) => p.later).map((p) => links.indexOf(p.url)).sort();
   try {
@@ -684,6 +685,7 @@ journey("Feed: Read later takes a post out of Recent into the Later view, on a p
     await page.getByRole("menuitemradio", { name: "Recent", exact: true }).waitFor();
     if (await page.getByRole("menuitemradio", { name: "Unread", exact: true }).count()) throw new Error("Later offers Unread / All, which it does not use");
     await page.keyboard.press("Escape");
+    await until("dismissing the menu leaves its button focused", () => page.locator(".view-menu").evaluate((el) => document.activeElement === el));
     // Reading through Later: a post read stays on Later, and J opens the next.
     await post(0).click();
     const open = page.locator(".feed-col .row.post.open");
@@ -704,7 +706,6 @@ journey("Feed: Read later takes a post out of Recent into the Later view, on a p
     await view("Recent");
     // In Recent again, ⇧⌘L puts the selected post on Later.
     await post(2).waitFor();
-    await page.locator(".feed-list").focus();
     for (let n = 0; n < 5 && !(await page.locator(".row.post.on").filter({ hasText: titles[2] }).count()); n++) await page.keyboard.press("ArrowDown");
     await page.keyboard.press("Shift+Meta+KeyL");
     await until("⇧⌘L puts the selected post on Later", async () => (await post(2).count()) === 0 && (await onLater()).join() === "2");

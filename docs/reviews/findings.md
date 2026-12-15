@@ -1509,3 +1509,6 @@ A sweep prompt names the surface and the commit under test, points at this file 
 | F-new-swipe-collected-focus | 2026-12-14 | Mac · Collected | Adding a question in WebKit gives focus to the whole side panel on return. The next keystroke should go to the action that opened the field. | open | — |
 | F-new-swipe-margin-tip | 2026-12-14 | Mac · Highlights | The margin editor’s pointer overlaps the selected control by one pixel on a wide page. | open | — |
 | F-new-swipe-feed-focus | 2026-12-14 | Mac · Feed | From Later choose Recent and give the keys to the posts as soon as they appear. Radix returns focus to the menu button a few milliseconds later. Down reopens the menu and ⇧⌘L misses the post. | open | — |
+| F-new-swipe-phone-skill-save | 2026-12-14 | iPhone · Skills | Name a skill and go to Today while the save is still running. The skill opens over Today when the save finishes. | open | — |
+| F-new-swipe-guess-paper | 2026-12-14 | Mac · Reader | On a light reading page the active prequestion has two backgrounds, a grey rectangle inside the white answer area. | open | — |
+| F-new-swipe-skill-undo | 2026-12-14 | Mac · Skill picker | File a source under AI, then Storytelling & Writing by typing both names. Type x and undo the typing. The next ⌘Z appends AI to the filter and leaves the second skill on. Seen in the WebKit skills journey. | open | — |
