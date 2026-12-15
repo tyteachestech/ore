@@ -7,7 +7,7 @@
 // WebKit must start; elsewhere it falls back to Chromium with a warning.
 //   bun run --cwd apps/desktop build && bun run release:check
 //   ORE_RELEASE_PORT=1632 ORE_RELEASE_MOCK_PORT=1633   the page's and the bridge's ports (free ones by default)
-import { testPage } from "./test-page";
+import { newMutedPage } from "./test-page";
 import { chromium, webkit, type Browser } from "playwright";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -73,7 +73,7 @@ try {
   for (let i = 0; i < 100 && !(up = await fetch(`${bridgeOrigin}/ore`, { method: "OPTIONS" }).then((r) => r.ok, () => false)); i++) await Bun.sleep(100);
   if (!up) throw new Error(`the mock bridge never came up on ${bridgeOrigin}`);
 
-  const page = await testPage(browser, { viewport: { width: 1180, height: 800 } });
+  const page = await newMutedPage(browser, { viewport: { width: 1180, height: 800 } });
   page.setDefaultTimeout(10000);
   // What was on screen when the walk broke (F64): a broken walk names its cause.
   shown = () =>

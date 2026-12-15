@@ -14,7 +14,7 @@
 //   the Mac build, and the iPhone build's steps in WebKit at 390×844 with touch. --budgets <file> fails a step over its
 //   budget (the most he should wait) instead of a baseline; docs/guides/test-libraries.md. --over <file>: the steps
 //   over budget are written there, and a pass that finds the file fails only a step that is in it too (CI's two passes).
-import { testPage } from "../e2e/test-page";
+import { newMutedPage } from "../e2e/test-page";
 import { chromium, devices, webkit, type Page } from "playwright";
 import { copyFileSync, existsSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -416,7 +416,7 @@ try {
   if (STRESS && (!ONLY || phoneSteps.some(([n]) => n.includes(ONLY)))) safari = await webkit.launch();
   for (let r = 0; r < ROUNDS; r++) {
     runner.push(...(await runnerMs(browser)));
-    const page = await testPage(browser, { viewport: { width: 1280, height: 800 } });
+    const page = await newMutedPage(browser, { viewport: { width: 1280, height: 800 } });
     page.setDefaultTimeout(30000);
     await page.addInitScript(`window.__ORE_BRIDGE = ${BRIDGE}`);
     await page.addInitScript({ path: join(MOCK, "tauri.js") });
@@ -425,7 +425,7 @@ try {
     if (!ONLY || all.slice(0, steps.length + (STRESS ? stressSteps.length : 0)).some(([n]) => n.includes(ONLY))) await run(page, STRESS ? [...steps, ...stressSteps] : steps);
     await page.close();
     if (safari) {
-      const phone = await testPage(safari, { ...devices["iPhone 14"], viewport: { width: 390, height: 844 }, colorScheme: "dark" });
+      const phone = await newMutedPage(safari, { ...devices["iPhone 14"], viewport: { width: 390, height: 844 }, colorScheme: "dark" });
       // A minute: what hangs longer than that is a step that failed, said with what was on screen.
       phone.setDefaultTimeout(60000);
       await phone.addInitScript(phoneShell(shell!.port!));

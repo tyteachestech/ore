@@ -2,7 +2,7 @@ import type { Browser, BrowserContextOptions } from "playwright";
 
 /** WebKit can play through the Mac's speakers even headless. Mute only the last step so the
  *  sound settings, ambience meter, playback clock and end events still work in tests. */
-export async function testPage(browser: Browser, options?: BrowserContextOptions) {
+export async function newMutedPage(browser: Browser, options?: BrowserContextOptions) {
   const page = await browser.newPage(options);
   await page.addInitScript(() => {
     window.AudioContext = class extends AudioContext {
