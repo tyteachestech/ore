@@ -1236,7 +1236,7 @@ body.resizing iframe { pointer-events: none; }
 .ex-why { margin: 0; font-size: 13px; line-height: 1.45; color: var(--text-read); }
 .side-quest-back { position: absolute; left: 20px; bottom: 22px; z-index: 6; max-width: min(460px, calc(100% - 40px)); }
 /* Back to where you were (way-back.ts): at the foot of the text, where Books and Kindle put theirs. On the
-   iPhone above the reading pill, wherever the bar under it has slid to, each with its own 44pt. */
+   iPhone it sits above the reading tools, with its own 44pt target. */
 .way-back { white-space: nowrap; }
 /* Coming back after a break (comeback-due.ts): where he stopped, asked at the foot of the text before he reads on. */
 .comeback { position: relative; align-self: flex-end; width: min(440px, calc(100% - 32px)); display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 10px; background: var(--bg-raised); box-shadow: var(--float); }
@@ -1252,7 +1252,6 @@ body.resizing iframe { pointer-events: none; }
 .phone .comeback-close { width: 44px; height: 44px; top: 0; right: 0; }
 .phone .comeback-try input, .phone .comeback-try .ex-btn { height: 44px; font-size: 16px; }
 
-.phone .follow-down.for-way-back { bottom: calc(env(safe-area-inset-bottom, 0px) + 54px + var(--tools-lift)); }
 .phone .way-back { height: 32px; padding: 0 14px; border-radius: 14px; font-size: 13px; }
 .phone .way-back::before { content: ""; position: absolute; inset: -6px; }
 .side-quest-back b { font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -3312,39 +3311,49 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 .quick .review-end { margin-top: 0; }
 .settings-hotkey .settings-btn kbd { background: none; border: 0; box-shadow: none; padding: 0; font-size: 13px; }
 
-/* ---- iPhone shell (src/phone/PhoneApp.tsx): a drawer like Obsidian's, screens full width. */
-.phone-app { height: 100%; }
-.phone-shell { --drawer: min(80vw, 320px); position: relative; height: 100%; overflow: hidden; }
-.phone-root { display: flex; flex-direction: column; height: 100%; padding-top: env(safe-area-inset-top, 0px); transition: transform var(--t-4) var(--ease-out); }
-.phone-root .phone-page { flex: 1; min-height: 0; padding-top: 0; padding-bottom: env(safe-area-inset-bottom, 0px); }
-.phone-shell:is(.open, .dragging) .phone-root { transform: translateX(calc(var(--open) * var(--drawer))); }
-.phone-scrim { position: absolute; inset: 0; z-index: 9; border: 0; padding: 0; background: #000; opacity: calc(var(--open) * .5); pointer-events: none; transition: opacity var(--t-4) var(--ease-out); }
-.phone-shell.open .phone-scrim { pointer-events: auto; }
-.phone-drawer { position: absolute; inset: 0 auto 0 0; z-index: 10; width: var(--drawer); box-sizing: border-box; padding: calc(env(safe-area-inset-top, 0px) + 8px) 8px calc(env(safe-area-inset-bottom, 0px) + 16px + var(--keyboard, 0px)); scroll-padding-bottom: var(--keyboard, 0px); overflow-y: auto; background: var(--bg-side); border-right: 1px solid var(--border); /* edge: pane */ transform: translateX(calc((var(--open) - 1) * 100%)); transition: transform var(--t-4) var(--ease-out); }
-.phone-shell.dragging :is(.phone-root, .phone-scrim, .phone-drawer) { transition: none; }
-.phone-drawer button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 8px; background: none; border: 0; border-radius: 6px; color: var(--text); font: 400 16px var(--font); text-align: left; }
-.phone-drawer button:active { background: var(--bg-hover); }
-/* A destination is still identifiable without colour. Leave room for two lines in the drawer
+/* ---- iPhone shell (src/phone/PhoneApp.tsx). The tab bar owns the home indicator's inset.
+   Lists scroll between the two bars. Pushed screens use the full width and height. */
+.phone-app { height: 100%; --tabs-height: 60px; }
+.phone-shell { position: relative; height: 100%; overflow: hidden; }
+.phone-root { display: flex; flex-direction: column; height: 100%; padding-top: env(safe-area-inset-top, 0px); }
+.phone-root .phone-page { flex: 1; min-height: 0; padding-block: 0; }
+.phone-tabs {
+  display: flex; flex: none; height: calc(var(--tabs-height) + env(safe-area-inset-bottom, 0px));
+  padding: 6px 8px calc(8px + env(safe-area-inset-bottom, 0px)); background: var(--bg-raised); box-shadow: 0 -5px 18px rgb(0 0 0 / 10%);
+}
+.phone-tabs button {
+  flex: 1 1 0; min-width: 44px; min-height: 44px; padding: 0; display: flex; flex-direction: column; gap: 2px;
+  justify-content: center; align-items: center; color: var(--muted); border-radius: 8px;
+  font: 500 12px/1.2 var(--font); font-size: clamp(11px, calc(12px * var(--type, 1)), min(14px, 3.8vw));
+}
+.phone-tabs button svg { width: 25px; height: 25px; }
+.phone-tabs button[aria-current="page"] { color: var(--text); }
+.phone-tabs button:active, .phone-icon:active { background: var(--bg-active); }
+.phone-skills { padding: 8px 8px 24px; }
+.phone-skills button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 8px; background: none; border: 0; border-radius: 6px; color: var(--text); font: 400 16px var(--font); text-align: left; }
+.phone-skills button:active { background: var(--bg-hover); }
+/* A destination is still identifiable without colour. Leave room for two lines in Skills
    and in a course row, where the first few words often repeat across a series. */
-.side-item.on.side-main, .side-item.on > .side-main, .phone-drawer button[aria-current="page"] { font-weight: 600; }
-.phone-drawer button[aria-current="page"] { background: var(--bg-active); }
-.phone-drawer button[aria-current="page"]:active { background: var(--float-active); }
-.phone-drawer button .phone-title, .phone-sources .phone-course .phone-two > span:first-child {
+.side-item.on.side-main, .side-item.on > .side-main, .phone-tabs button[aria-current="page"] { font-weight: 600; }
+.phone-skills button .phone-title, .phone-sources .phone-course .phone-two > span:first-child {
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
   white-space: normal; overflow-wrap: anywhere; line-height: 1.3;
 }
 .phone-sources .phone-course .phone-two { min-width: 0; }
 /* A skill with no icon keeps the icon's 20px, so every name starts on one line, as in the Mac's sidebar (F386). */
-.phone-drawer .skill-icon.dot { margin: 0 6px; }
-/* The skills in no collection have no heading (as the Mac's sidebar): space alone sets them off from Archive. */
-.phone-drawer section.bare { margin-top: 12px; }
-.phone-drawer h2 { font: 600 13px var(--label); color: var(--muted); margin: 20px 8px 4px; }
+.phone-skills .skill-icon.dot { margin: 0 6px; }
+/* The skills in no collection have no heading (as the Mac's sidebar): space alone sets them off from No skill. */
+.phone-skills section.bare { margin-top: 12px; }
+.phone-skills h2 { font: 600 13px var(--label); color: var(--muted); margin: 20px 8px 4px; }
 /* A collection's heading opens its menu on a long press: a 44 pt target round its 12 pt line (Codex UX sweep 4). */
-.phone-drawer h2[tabindex] { position: relative; }
-.phone-drawer h2[tabindex] { margin-top: 26px; }
-.phone-drawer h2[tabindex]::after { content: ""; position: absolute; inset: -25px -8px -4px; /* 44 pt inside its own margins: reaching 16px down it took 12 pt of the row under it */ }
-.phone-icon { justify-content: center; width: 44px; height: 44px; padding: 0; }
-.phone-root > .phone-bar { justify-content: space-between; }
+.phone-skills h2[tabindex] { position: relative; }
+.phone-skills h2[tabindex] { margin-top: 26px; }
+.phone-skills h2[tabindex]::after { content: ""; position: absolute; inset: -25px -8px -4px; /* 44 pt inside its own margins: reaching 16px down it took 12 pt of the row under it */ }
+.phone-icon { display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border-radius: 999px; color: var(--text); }
+.phone-icon svg { width: 22px; height: 22px; }
+.phone .phone-root > .phone-bar { padding: 0 8px 0 16px; gap: 4px; }
+.phone-root > .phone-bar h1 { flex: 1; min-width: 0; margin: 0; font: 600 24px/1.1 var(--font); font-size: min(32px, calc(24px * var(--type, 1))); letter-spacing: -0.6px; }
+.phone-sublist .phone-page { padding-bottom: env(safe-area-inset-bottom, 0px); }
 /* Shown behind the content as it is pulled down; the rubber band makes the room. */
 .phone-pull { --pull: 0; position: absolute; left: 0; right: 0; top: calc(env(safe-area-inset-top, 0px) + 56px); display: flex; justify-content: center; color: var(--muted); opacity: var(--pull); pointer-events: none; }
 /* The palette as a full sheet, its field at the bottom near the thumb and above the keyboard (Perplexity, Linear). */
@@ -3407,7 +3416,7 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 .phone-sources .phone-row-rename input { flex: 1; min-width: 0; height: 32px; margin: 0 -6px; padding: 0 6px; border: 0; border-radius: 6px; background: var(--bg-hover); box-shadow: inset 0 0 0 1px var(--accent); /* edge: focus */ font: 16px var(--font); color: var(--text); }
 .phone-sources li button[hidden] { display: none; }
 /* A long press opens our menu on these (WithMenu hold), never iOS's own callout. */
-.phone :is(.home-read, .home-skill, .phone-drawer button) { -webkit-touch-callout: none; }
+.phone :is(.home-read, .home-skill, .phone-skills button) { -webkit-touch-callout: none; }
 .phone-sources li button { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 4px 0; background: var(--bg); border: 0; color: var(--text); text-align: left; font: 16px var(--font); }
 .phone-swipe { position: absolute; inset: 0; display: flex; align-items: center; color: var(--muted); font: 400 12px var(--label); }
 .phone-swipe.left { justify-content: flex-end; }
@@ -3456,28 +3465,27 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 .phone .home-cont { border: 0; padding: 0; margin-top: 0; }
 .phone .home-cols { display: block; }
 .phone .home-cols .col-divider { display: none; }
-.phone .home-h, .phone .home-cont .home-h { margin: 36px 0 0; }
+.phone .home-h { margin: 36px 0 0; }
 .phone .home-read { margin: 0; }
 /* A title gets the row's whole width beside the picture on two lines (Tyler's pick C, 2026-11-13). The picture is as
    big as a two-line row allows, and how far he is sits on its bottom edge: the line over a slim dark shade
    (D326, after D262's dots), so it reads on a white page and a dark picture alike and takes no
-   room of its own. A source not opened yet says New beside the time, as on Mac. */
+   room of its own. New sources share a heading below what he has started. */
 .phone .home-read { display: grid; grid-template-columns: 112px minmax(0, 1fr); column-gap: 12px; align-items: center; height: auto; padding: 7px 0; }
 .phone .home-read .thumb { width: 112px; height: 63px; }
+/* A missing picture makes room for the title, even when the image failed after first paint. */
+.phone .home-read:has(.thumb.none) { grid-template-columns: 44px minmax(0, 1fr); padding-block: 9px; }
+.phone .home-read .thumb-at:has(.thumb.none) { align-self: center; border-radius: 10px; }
+.phone .home-read .thumb.none { width: 44px; height: 44px; border-radius: 10px; color: var(--muted); }
+.phone .home-read .thumb.none svg { width: 22px; height: 22px; }
 /* Beside the picture, the Mac's two parts (D341): the title, and under it one quiet line of how long is left, where
    it is from and who made it. What doesn't fit the line drops whole, from the end. Its skills stay off the phone's
    row: a chip there would be a tap under 44 pt that opens a picker instead of the source. */
-.phone .home-text { container: home-text / inline-size; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.phone .home-text { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .phone .home-text > :is(.title, .row-rename) { flex: none; }
-.phone .home-meta { display: flex; flex-wrap: wrap; height: 1.4em; overflow: hidden; color: var(--faint); font-size: 13px; line-height: 1.4; white-space: nowrap; }
+.phone .home-meta { display: flex; flex-wrap: wrap; height: 1.4em; overflow: hidden; color: var(--muted); font-size: 13px; line-height: 1.4; white-space: nowrap; }
 .phone .home-meta > span { flex: none; max-width: 100%; font-size: inherit; overflow: hidden; text-overflow: ellipsis; }
 .phone .home-meta > :is(.chips-button, .chips-add) { display: none; }
-/* When text is large for the column, a long duration can need a second line. Keep the type size
-   and let the time wrap as a whole, without a dot hanging at the start of the line. */
-@container home-text (max-width: 10em) {
-  .phone .home-meta:has(.home-new + .home-left) { height: auto; column-gap: 0.5em; }
-  .phone .home-new + .home-left::before, .phone .home-new + .home-left ~ span { display: none; }
-}
 /* The clamp is on the button's text: WebKit draws a clamped <button> whole. */
 .phone .home-read .title { white-space: normal; line-height: 1.3; }
 .phone .home-read .title > span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
@@ -3505,7 +3513,7 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 .phone .home-read .chips { display: none; }
 /* iPhone sizes, not the Mac's (Tyler 2026-11-13, option A, after Linear, Raycast and Grok on iOS): the bar's buttons
    are 44 pt rounds with a soft fill and Back is only its chevron (iOS 26); list titles are iOS's 17 pt body in 60 pt
-   rows (pictures keep their own shape: a square would crop them, Tyler); section heads are small grey mono, as the drawer's group labels; the main
+   rows (pictures keep their own shape: a square would crop them, Tyler); section heads are small grey mono, as the group labels in Skills; the main
    button is a full-width 52 pt capsule. */
 .phone .phone-bar { padding: 0 12px; gap: 8px; }
 /* A pushed screen's name in its bar, once its big title has scrolled up under it (iOS's large title collapsing). */
@@ -3514,12 +3522,13 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 .phone .phone-bar .phone-back, .phone .phone-source .reader-tools .width-toggle { width: 44px; height: 44px; padding: 0; justify-content: center; border-radius: 999px; background: var(--bg-hover); }
 .phone .phone-bar .phone-back { font-size: 0; }
 .phone .phone-bar .phone-back:active:not(:disabled), .phone .phone-source .reader-tools .width-toggle:active:not(:disabled) { background: var(--bg-active); }
-.phone .phone-tools > button:active:not(:disabled) { color: var(--muted); }
 .phone .phone-bar .phone-back svg { width: 22px; height: 22px; }
 .phone .phone-source .reader-tools .width-toggle { display: grid; place-items: center; }
-.phone :is(.home-h, .home-cont .home-h, .phone-sources h2) { font: 600 13px var(--label); color: var(--muted); margin-top: 36px; padding-bottom: 2px; }
+.phone :is(.home-h, .phone-sources h2) { font: 600 13px var(--label); color: var(--muted); margin-top: 36px; padding-bottom: 2px; }
 .phone .home-read { min-height: 60px; }
-.phone .home-read .title { font-size: 17px; }
+.phone .home-cont .home-h { margin: 26px 0 6px; padding: 0; color: var(--text); font: 600 17px/1.3 var(--font); letter-spacing: -0.25px; }
+.phone .home-reading .home-h:not(:first-child) { margin-top: 18px; }
+.phone .home-read .title { font-size: 17px; font-weight: 500; }
 .phone .phone-sources li button { min-height: 60px; font-size: 17px; gap: 12px; }
 .phone .home-day { font-size: 13px; }
 .phone .home .pill-btn.home-go, .phone .review-pick .pill-btn.home-go { height: 52px; border-radius: 999px; font: 600 17px var(--font); letter-spacing: 0; }
@@ -3616,6 +3625,13 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 .phone .quiz-sure button, .phone .review-foot button, .phone .quiz-foot button { min-height: 44px; }
 /* A confidence label that wraps at a large text size grows its button (and its row) instead of hanging below it. */
 .phone .quiz-sure button { height: auto; padding: 6px 8px; line-height: 1.2; }
+/* At the largest type size on a small phone the extra padding pushed Hint off the left.
+   Leave its target at 44 pt and wrap a longer action (Show answer, In my head) when needed. */
+.phone .review-card > .review-foot { flex-wrap: wrap; }
+@media (max-width: 375px) {
+  .phone .review-card > .review-foot button { padding-inline: 8px; }
+  .phone .quiz-sure button { padding-inline: 4px; }
+}
 /* Open in source keeps its small look and reaches 44 pt with an unseen margin, as a skill page's controls do. */
 .phone .review-passage figcaption button { position: relative; }
 .phone .review-passage figcaption button::after { content: ""; position: absolute; left: -4px; right: -4px; top: 50%; height: max(44px, 100%); transform: translateY(-50%); }
@@ -3630,8 +3646,6 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 .phone .qp-link { display: inline-flex; align-items: flex-start; min-height: 44px; }
 /* The original-site link at the byline's end: 44pt to the finger, its own line height to the eye, so it sits on the byline's line. */
 .phone .doc-head .source { position: relative; z-index: 1; min-width: 44px; padding-block: 14px; margin-block: -14px; }
-/* The reading pill: 28pt to the eye, 44pt to the finger. */
-.phone .read-pill::before { content: ""; position: absolute; inset: -9px -6px; }
 /* Rename, Add author, a key point, a guess before reading and Skip a part of this source?: fields 44pt tall to the finger. */
 .phone .doc-head :is(.title-edit, .author-edit), .phone .cp-input, .phone .preq-input, .phone .quiz-leave { min-height: 44px; }
 /* Renaming from ⋯ keeps the title's own size (it is over 16px, so iOS doesn't zoom): the accent rule says it is being edited. */
@@ -3818,8 +3832,6 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 .phone .cp .qp-q.open .qp-text { -webkit-line-clamp: none; }
 .phone .cp .qp-sub { padding-left: 8px; }
 .phone :is(.cp-row, .qp-row):active { background: var(--bg-hover); }
-/* The collected count sits in the top bar, beside Back, not over the text. */
-.phone .collected .collected-chip { padding: 0 8px; flex: none; }
 /* The source screen's bars (D156): Back and ⋯ on top, what he does while reading at the bottom near the thumb (Obsidian). They leave as he reads on. */
 .phone-source > .phone-bar { position: absolute; top: env(safe-area-inset-top, 0px); left: 0; right: 0; transition: transform var(--t-3) ease-out; }
 .phone-source::before { content: ""; position: absolute; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); background: var(--bg); z-index: 6; }
@@ -3830,28 +3842,45 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 .phone .phone-source :is(.mynotes-text, .side-tabs-root, .reader > .empty-state, .reader-loading) { padding-top: 48px; }
 .phone-source:has(.reader.bars-hidden:not(.noting)) > .phone-bar { transform: translateY(-100%); }
 .phone .reader.bars-hidden:not(.noting) .reader-tools { transform: translateY(-44px); opacity: 0; pointer-events: none; }
-.phone-tools { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 8px); z-index: 6; display: flex; align-items: center; height: 44px; padding: 0 4px; transform: translateX(-50%); background: var(--bg-raised); border-radius: 999px; box-shadow: var(--float); transition: transform var(--t-3) var(--ease-out), opacity var(--t-2); white-space: nowrap; }
-.phone-tools > button { display: grid; place-items: center; min-width: 44px; height: 44px; padding: 0 10px; background: none; border: 0; color: var(--text); font: 500 14px var(--font); }
+/* Progress and actions share the same edge. Let the longer labels claim a little more of the row.
+   A full-size book font must still leave all five buttons visible on the narrowest phone. */
+.phone { --tools-lift: 64px; }
+.phone-tools {
+  position: absolute; inset: auto 0 0; z-index: 6; display: flex; align-items: center; gap: 2px;
+  height: calc(var(--tools-lift) + env(safe-area-inset-bottom, 0px)); padding: 0 7px env(safe-area-inset-bottom, 0px);
+  background: var(--bg-raised); box-shadow: 0 -8px 22px var(--bg);
+  transition: transform var(--t-3) var(--ease-out), opacity var(--t-2);
+}
+.phone-tools :is(button, .read-sections) {
+  flex: 1 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+  min-width: 44px; height: 56px; padding: 0; background: none; border-radius: 8px; color: var(--text);
+  font: 500 12px/1 var(--font); font-size: clamp(11px, calc(12px * var(--type, 1)), min(14px, 3.65vw)); white-space: nowrap;
+}
+.phone-tools button svg { width: 22px; height: 22px; color: inherit; }
 .phone-tools > button.has { color: var(--accent); }
-.phone-tools .collected { position: static; transform: none; padding: 0; background: none; border: 0; box-shadow: none; animation: none; }
-.phone-tools .collected-chip { height: 44px; transform-origin: right center; } /* its pop grows away from + Note, whose 44 pt it covered once the text drew at its real width (F1268) */
+.phone-tools button:active { color: var(--muted); }
+.phone-tools .collected { flex: 1 0 auto; position: static; transform: none; padding: 0; background: none; border: 0; box-shadow: none; animation: none; }
+/* Only the icon pops, so it never grows over Note's tap (F1268). */
+.phone-tools .collected-chip.pop { animation: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .phone-tools .collected-chip.pop svg { animation: collected-pop var(--t-4) var(--ease-out) 800ms both; }
+}
 /* D179's prequestions in reach on the phone: their sheet's rows wrap, a question is often two lines, his guess under it. */
 .reading-for-sheet .pick-list { max-height: 60vh; overflow-y: auto; }
 .reading-for-sheet .pick-row { padding-top: 10px; padding-bottom: 10px; }
 .sheet.reading-for-sheet .pick-row .name { white-space: normal; overflow-wrap: anywhere; line-height: 1.4; color: var(--text); }
 .reading-for-sheet .pick-row .name span { display: -webkit-box; margin-top: 2px; font-size: 13px; font-weight: 400; color: var(--muted); -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-/* A source's bottom bar (D156) lifts what sits over it by --tools-lift: its 44pt and the 8pt gap above it. The pill
-   rides that far up while the bar shows; a toast sits over the pill, and over the bar while it shows (Mail's Undo
-   banner sits above its toolbar), so neither loses its taps; on the note page, with neither there, it is at the foot. */
-.phone { --tools-lift: 52px; }
-.phone .phone-app:has(.phone-source .reader:not(:is(.noting, .dragging)) .read-pill) .toasts { bottom: calc(env(safe-area-inset-bottom, 0px) + 46px + var(--audio-bar)); }
-.phone .phone-app:has(.phone-source .reader:not(:is(.bars-hidden, .dragging, .noting)) .phone-tools) .toasts { bottom: calc(env(safe-area-inset-bottom, 0px) + 46px + var(--tools-lift) + var(--audio-bar)); }
-/* Above the chip, which stands 106 pt up whatever bar is under it: as on the Mac above. */
-.phone .toasts[data-over-chip] { translate: 0 -104px; }
-/* The open drawer covers the page and what stands on it, a toast too, as a sheet does: over it, a toast hid the drawer's last row from a tap (F979).
-   One made by a change in the drawer itself (a collection deleted) stands over it: under it, its Undo took closing the drawer first.
-   The stack is one layer, so an older toast rides up with it for the seconds both last. */
-:root.phone body:has(.phone-shell.open) :is(.toasts:not(:has(.toast[data-over])), .toast:not([data-over])) { z-index: 8; }
+/* A recording drops to the foot when the reading tools slide away. Otherwise the player stays
+   raised, even during Find. Keep the toast clear of both. The note page has neither. */
+.phone .phone-app:has(.phone-source .reader:is(.bars-hidden, .dragging):not(.noting) .player.audio) .toasts { bottom: calc(env(safe-area-inset-bottom, 0px) + 12px + var(--audio-bar)); }
+.phone .phone-app:has(.phone-source .reader:not(:is(.bars-hidden, .dragging, .noting)) :is(.phone-tools, .player.audio)) .toasts { bottom: calc(env(safe-area-inset-bottom, 0px) + 12px + var(--tools-lift) + var(--audio-bar)); }
+.phone .toasts[data-over-chip] { translate: 0 calc(-52px - var(--tools-lift)); }
+/* On a tab the pick bar and any toasts leave the tab buttons clear. On a pushed list they
+   move back down to the safe area. The toast stack always stays above a pick in progress. */
+.phone-shell:not([inert]) ~ :is(.pick-bar, .toasts) { --tabs-lift: var(--tabs-height); }
+.phone .phone-shell:not([inert]) ~ .toasts { bottom: calc(env(safe-area-inset-bottom, 0px) + var(--tabs-lift) + 12px); }
+.phone .phone-app:has(.pick-bar) .toasts { bottom: calc(env(safe-area-inset-bottom, 0px) + var(--tabs-lift, 0px) + 80px); }
+.phone .phone-app:has(.pick-bar) .toasts .toast { bottom: auto; }
 .phone .phone-app:has(.phone-source .reader:not(:is(.bars-hidden, .dragging, .noting)) .phone-tools) .toasts[data-over-chip] { translate: 0 -52px; }
 /* The phone's toast may take the screen's width less its margins: a card of two lines needs the room. Centred
    from both edges, not from the middle: placed at left 50% it could only ever be half the screen wide, and
@@ -3863,7 +3892,7 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 .phone .boundary .pill-btn { min-height: 44px; }
 .phone .toast-undo { min-height: 44px; margin: -12px -8px -12px 0; padding: 0 8px; display: inline-flex; align-items: center; }
 .phone .toast-x { width: 44px; height: 44px; margin: -12px -14px -12px -8px; }
-.phone .reader:is(.bars-hidden, .dragging, .noting) .phone-tools { transform: translate(-50%, calc(100% + 24px + env(safe-area-inset-bottom, 0px))); opacity: 0; pointer-events: none; }
+.phone .reader:is(.dragging, .noting) .phone-tools, .phone .phone-tools[inert] { transform: translateY(calc(100% + 24px)); opacity: 0; pointer-events: none; }
 .phone-finish { display: flex; justify-content: center; padding: 32px 0 96px; }
 .phone-finish button { min-width: 160px; height: 44px; background: var(--paper); color: var(--ink, #141413); border: 0; font: 500 16px var(--font); }
 .phone-source .find-bar { top: 52px; left: 8px; right: 8px; width: auto; max-width: none; height: 44px; }
@@ -3896,8 +3925,6 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 .phone-source .player-pin:has(> .player.audio) .controls { height: 48px; }
 .phone .reader:is(.bars-hidden, .dragging) .player-pin:has(> .player.audio) { transform: translateY(var(--tools-lift)); }
 .phone .reader.noting .player-pin:has(> .player.audio) { display: none; }
-.phone .reader-pane:has(.player.audio) .read-pill { transform: translate(-50%, calc(-1 * var(--audio-bar))); }
-.phone .reader:not(:is(.bars-hidden, .dragging, .noting)) .reader-pane:has(.phone-tools):has(.player.audio) .read-pill { transform: translate(-50%, calc(-1 * (var(--tools-lift) + var(--audio-bar)))); }
 .phone-reader .reader-pane:has(.player.audio) .doc { padding-bottom: calc(56px + var(--tools-lift) + var(--audio-bar)); }
 /* Back to current: above the bars at the foot, and above the recording's bar when the spoken text is up the page. */
 .phone .follow-down { bottom: calc(env(safe-area-inset-bottom, 0px) + 16px + var(--tools-lift) + var(--audio-bar)); }
@@ -4023,10 +4050,8 @@ body:has(.kb-bar) .phone-reader { padding-bottom: var(--kb-bar-inset); }
 .phone-two > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .phone-two small { font-size: 13px; color: var(--muted); }
 .phone-sources .phone-course > svg:last-child { flex: none; color: var(--faint); }
-/* The drawer's last rows: a new skill named in place, then Settings. */
 /* Keep New skill apart from the last destination. WebKit gave it the bottom 2.5 pt of the skill above. */
-.phone-drawer .phone-drawer-quiet { margin-top: 8px; color: var(--muted); }
-.phone-drawer .phone-drawer-foot { margin-top: 20px; }
+.phone-skills .phone-new { margin-top: 8px; color: var(--muted); }
 .phone-new-skill { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-height: 44px; padding: 0 8px; }
 .phone-new-skill input { flex: 1; min-width: 0; height: 44px; margin: 0 -6px; padding: 0 6px; border: 0; border-radius: 6px; background: var(--bg-hover); box-shadow: inset 0 0 0 1px var(--accent); /* edge: focus */ font: 16px var(--font); color: var(--text); }
 .phone-new-error { flex-basis: 100%; margin: 0 0 6px 26px; font-size: 13px; color: var(--c-red); }
@@ -4523,23 +4548,10 @@ body:has(.kb-bar) .phone-reader { padding-bottom: var(--kb-bar-inset); }
 .preview-font[data-font="charter"] { font-family: var(--font-serif); }
 .preview-font[data-font="geist"] { font-family: "Geist", var(--font); }
 
-/* Reading pill (D152, phone): where he is in the source, at the foot of the page. 28px pill: a 16px ring that
-   fills as he reads and the section's name; a tap opens the sections as a bottom sheet. */
-.read-pill { position: absolute; bottom: calc(env(safe-area-inset-bottom, 0px) + 10px); left: 50%; transform: translateX(-50%); transition: transform var(--t-3) var(--ease-out); z-index: 4; display: inline-flex; align-items: center; gap: 6px; max-width: 70%; height: 28px; padding: 0 10px 0 6px; border-radius: 14px; box-shadow: var(--float); background: var(--bg); color: var(--muted); font-size: 12px; }
-.read-pill:disabled { padding-right: 6px; }
-.read-pill:active:not(:disabled) { background: var(--bg-hover); }
-.read-pill svg { flex: none; color: var(--text); }
-/* While the bottom bar shows (D156) the pill rides above it and settles back to the foot as the bar slides away,
-   so neither covers the other's taps (Books keeps its place at the foot, clear of its controls). */
-.phone .reader:not(:is(.bars-hidden, .dragging, .noting)) .reader-pane:has(.phone-tools) .read-pill { transform: translate(-50%, calc(-1 * var(--tools-lift))); }
-/* The text never ends under the pill, nor under the bar it sits on at either end of the source. */
-.phone-reader .reader-pane:has(.read-pill) .doc { padding-bottom: calc(56px + var(--tools-lift)); }
-/* With Finish under the text, that room goes under Finish instead (see .phone-finish). */
+/* Leave the end of the source above the reading tools. With Finish that room goes under Finish instead. */
+.phone-reader .reader-pane:has(.phone-tools) .doc { padding-bottom: calc(56px + var(--tools-lift) + var(--audio-bar)); }
 .phone-reader .reader-pane:has(.phone-finish) .doc.doc { padding-bottom: 0; }
-.read-pill-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; animation: pill-name var(--t-2) ease-out both; }
-@keyframes pill-name { from { opacity: 0; } }
-/* The pill rides with the bottom bar, so it moves on the bar's curve and time; under Reduce Motion both appear in place. */
-@media (prefers-reduced-motion: reduce) { .read-pill-name { animation: none; } .read-pill, .phone-tools { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .phone-tools { transition: none; } }
 /* The sections sheet shares the phone's bottom-sheet look (ReviewPick). */
 .sheet { width: min(420px, 90vw); padding: 18px 10px 14px; outline: none; }
 .sheet h2 { margin: 0 12px 10px; font-family: var(--round); font-size: 17px; font-weight: 700; }
@@ -4562,6 +4574,24 @@ body:has(.kb-bar) .phone-reader { padding-bottom: var(--kb-bar-inset); }
 /* Its icon (menu-icons.ts), as in the Mac's menus: the row's own 12px gap to the label. */
 .action-sheet .pick-row > .menu-icon { margin-right: 0; }
 .action-sheet .pick-row.danger .menu-icon { color: inherit; }
+/* Keep study together on one row or two even rows as Dynamic Type grows. The list scrolls as one,
+   leaving Archive below the file tools and out of the quick actions. */
+.action-sheet .pick-list:has(.sheet-quick) {
+  padding: 8px 6px 0;
+  max-height: min(82dvh, calc(100dvh - 96px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
+}
+.action-sheet .sheet-heading { margin: 18px 14px 2px; color: var(--muted); font: 600 13px var(--font); }
+.sheet-quick { container: study / inline-size; flex: none; display: flex; flex-wrap: wrap; margin: 0 2px; gap: 6px; font-size: 13px; }
+.action-sheet .sheet-quick .pick-row {
+  flex: 1 0 calc(25% - 6px); min-width: 0; flex-direction: column; justify-content: center; gap: 7px; min-height: 76px;
+  padding: 12px 0; background: var(--bg-active); border-radius: 12px; font-size: inherit; text-align: center;
+}
+.action-sheet .sheet-quick .pick-row:active { background: var(--bg-hover); }
+.action-sheet .sheet-quick .name { flex: none; max-width: 100%; }
+.sheet-quick :is(.menu-icon, svg) { width: 23px; height: 23px; color: var(--text); }
+@container study (width < 21em) {
+  .action-sheet .sheet-quick .pick-row { flex-basis: calc(50% - 6px); }
+}
 .action-sheet .sheet-back { color: var(--muted); font-size: 14px; min-height: 44px; }
 .action-sheet .sheet-sep { height: 1px; margin: 6px 12px; background: var(--border); /* edge: divider */ }
 .action-sheet .menu-caret { color: var(--faint); }
@@ -4634,12 +4664,23 @@ body:has(.kb-bar) .phone-reader { padding-bottom: var(--kb-bar-inset); }
 .add-link .field { font-size: 17px; min-height: 44px; max-height: 40vh; overflow-y: auto; } /* a long paste scrolls in the field, the Add button in sight */
 .add-link .phone-error { padding: 0; }
 .add-link .pill-btn { justify-content: center; text-align: center; min-height: 44px; }
-.add-link-file { min-height: 44px; color: var(--muted); font: 500 15px var(--font); }
-.add-link-file:disabled { opacity: 0.45; }
+/* Add keeps its submit button next to the title and both pickers above the keyboard, even for a long paste. */
+.phone .add-link:has(header) { gap: 0; padding-inline: 18px; max-height: calc(100dvh - var(--keyboard, 0px) - env(safe-area-inset-top, 0px)); overflow-y: auto; }
+.phone .add-link::before { flex: none; }
+.add-link header { flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; text-align: center; margin: 0 -8px 12px; font: 600 17px var(--font); }
+.add-link header button { display: grid; place-items: center; justify-self: start; min-width: 44px; min-height: 44px; color: var(--text); }
+.add-link header button[type="submit"] { justify-self: end; font: 600 16px var(--font); }
+.add-link header button:disabled { color: var(--faint); }
+.add-link header + .field { min-height: 94px; padding: 14px; margin-bottom: 12px; border: 0; border-radius: 12px; font-size: 16px; }
+@media (pointer: coarse) { .add-link header + .field:focus { box-shadow: none; } }
+.add-link-file { flex: none; display: flex; gap: 12px; align-items: center; min-height: 50px; padding: 0 3px; color: var(--text); font: 400 16px var(--font); }
+.add-link-file svg:first-child { width: 23px; height: 23px; }
+.add-link-file svg:last-child { margin-left: auto; color: var(--faint); }
+.add-link-file:disabled, .add-link-file:active, .add-link header button:active { opacity: 0.55; }
 .add-link-peek { margin: 0; color: var(--muted); font-size: 15px; overflow-wrap: anywhere; }
 /* Above the keyboard, which the field brings up at once. */
 .phone .overlay:has(.add-link) { padding-bottom: var(--keyboard, 0px); }
-.phone-bar .phone-add { margin-left: auto; }
+.phone-sublist .phone-add { margin-left: auto; }
 .phone-waiting { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 44px; padding: 4px 0; color: var(--muted); }
 .phone-waiting .phone-error { flex-basis: 100%; order: 3; padding: 0 0 6px; }
 .phone-waiting-note { color: var(--faint); font-size: 13px; }
@@ -4682,6 +4723,14 @@ body:has(.kb-bar) .phone-reader { padding-bottom: var(--kb-bar-inset); }
    filters as tags under it, and the pick's bar at the foot (D283), a thumb's reach from the rows. */
 .phone-list-head { display: flex; align-items: center; gap: 4px; }
 .phone-list-head h1 { flex: 1; min-width: 0; }
+.phone-root .phone-list-head { flex-wrap: wrap; }
+@media (max-width: 360px) {
+  /* Leave room for Archive, Filter and Select together at the largest text size. */
+  .phone-root .phone-sources .phone-head-tool { padding-inline: 4px; }
+}
+.phone-list-head .phone-list-link { display: flex; align-items: center; gap: 6px; margin-right: auto; margin-left: -8px; }
+.phone-feed .phone-list-head { justify-content: flex-end; }
+.phone-feed .phone-list-head .working { margin-right: auto; }
 .phone-head-tool { flex: none; min-width: 44px; height: 44px; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: var(--muted); font: 500 15px var(--font); }
 .phone-head-tool:active, .phone-head-tool[aria-expanded="true"] { background: var(--bg-hover); color: var(--text); }
 .phone-list-head .phone-head-tool:last-child { margin-right: -8px; }
@@ -4696,7 +4745,7 @@ body:has(.kb-bar) .phone-reader { padding-bottom: var(--kb-bar-inset); }
 .phone-pick-dot { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--faint); animation: pick-dot-in var(--t-2) var(--ease-out); }
 .phone-pick-dot[data-on] { background: var(--accent); box-shadow: none; color: var(--bg); }
 @keyframes pick-dot-in { from { opacity: 0; margin-right: -34px; } }
-.phone .pick-bar { left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); transform: none; gap: 0; padding: 4px 4px 4px 16px; border-radius: 14px; font-size: 15px; animation: pick-up var(--t-3) var(--ease-out); }
+.phone .pick-bar { left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + var(--tabs-lift, 0px) + 12px); transform: none; gap: 0; padding: 4px 4px 4px 16px; border-radius: 14px; font-size: 15px; animation: pick-up var(--t-3) var(--ease-out); }
 .phone .pick-bar .pick-n { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; }
 .phone .pick-bar button { flex: none; flex-direction: column; justify-content: center; gap: 3px; min-width: 60px; height: 48px; padding: 0 6px; border-radius: 12px; font-size: 11px; }
 .phone .pick-bar button:active { background: var(--bg-hover); }

@@ -2,7 +2,7 @@ import { type Locator, type Page, type Route } from "playwright";
 import { join } from "node:path";
 import { readdirSync, readFileSync } from "node:fs";
 import { addHighlight, createItem, openLibrary, setNotes } from "../../../../packages/core/src/index";
-import { AGENTS, fits44, itemFile, journey, keyboardUp, macChanges, pasteInto, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, press, swipe, tap, TESTING, until, tapFact } from "../harness";
+import { AGENTS, fits44, itemFile, journey, keyboardUp, macChanges, pasteInto, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, press, swipe, tap, TESTING, until, tapFact, phoneTab } from "../harness";
 
 journey("phone: Today still shows progress when the lists load before the goal (F1324)", async (page) => {
   await page.addInitScript("window.__ORE_SLOW = { today: 1800 }");
@@ -48,12 +48,12 @@ journey("phone: Today's list titles are 17 pt and the bar's buttons are 44 pt ro
   await page.locator(".home-read").first().waitFor();
   const size = await page.locator(".home-read .title").first().evaluate((e) => getComputedStyle(e).fontSize);
   if (size !== "17px") throw new Error(`Continue reading titles are ${size}, the Mac's size; iOS lists are 17 pt`);
-  const bar = await page.locator(".phone-bar .phone-back").first().evaluate((e) => { const r = e.getBoundingClientRect(); return [r.width, r.height, getComputedStyle(e).borderRadius]; });
-  if (bar[0] !== 44 || bar[1] !== 44 || !String(bar[2]).startsWith("999")) throw new Error(`the bar's menu button is ${bar[0]}×${bar[1]}, radius ${bar[2]}: want a 44 pt round`);
+  const bar = await page.locator(".phone-root .phone-bar .phone-icon").first().evaluate((e) => { const r = e.getBoundingClientRect(); return [r.width, r.height, getComputedStyle(e).borderRadius]; });
+  if (bar[0] !== 44 || bar[1] !== 44 || !String(bar[2]).startsWith("999")) throw new Error(`the bar's Settings button is ${bar[0]}×${bar[1]}, radius ${bar[2]}: want a 44 pt round`);
 }, "phone");
 
 journey("phone: renaming a low Continue reading row on Today keeps the field above the keyboard (F71)", async (page) => {
-  // Today's lower rows sat where the keyboard comes up, and only the reader and the drawer lifted their fields.
+  // Today's lower rows sat where the keyboard comes up, and only the reader and Skills lifted their fields.
   const rows = page.locator(".home-read");
   await rows.nth(2).waitFor();
   await press(page, rows.last());
@@ -115,7 +115,7 @@ journey("phone: the add sheet says what a link will come in as before Add, its t
 journey("phone: a jump from Sections puts the heading below the Back bar, not under it (F73)", async (page) => {
   // The jump put the heading 24pt under the scroller's top, which on the phone is under the floating Back bar.
   await phoneSource(page, TESTING);
-  await tap(page, page.locator(".read-pill"));
+  await tap(page, page.locator(".read-sections"));
   await tap(page, page.locator(".sections-sheet .pick-row").last());
   await page.locator(".sections-sheet").waitFor({ state: "detached" });
   await until("the heading is in sight below the bar", () =>
@@ -144,8 +144,7 @@ journey("phone: Today in a library with nothing to read says to add a first sour
 }, "phone");
 
 journey("phone: a Sources row is a small picture, the title, a line of how long it is and who made it, and its skills at the right (Matter)", async (page) => {
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Sources" }));
+  await phoneTab(page, "Sources");
   await page.locator(".phone-sources li button .phone-lined").first().waitFor();
   for (const t of [1, 28 / 17]) {
     await page.evaluate((t) => document.documentElement.style.setProperty("--type", String(t)), t);
@@ -169,7 +168,11 @@ journey("phone: a Sources row is a small picture, the title, a line of how long 
 
 journey("phone: under a Today title one line says how long is left and where the source is from, as the Mac's rows do (D341, F1325, F1326)", async (page) => {
   await page.locator(".home-read .title").first().waitFor();
-  // A larger phone still has room for the site at 28 pt. On a narrower one New and the time come first.
+  // Unfinished rows keep their progress, unopened rows share a single heading. Neither heading stands alone.
+  const groups = await page.locator(".home-cont h2, .home-cont .home-read").evaluateAll((els) =>
+    els.map((e) => e.matches("h2") ? e.textContent : e.querySelector(".thumb-line") ? "started" : "fresh").join("|"));
+  if (!/^Continue reading(\|started)+\|New to read(\|fresh)+$/.test(groups)) throw new Error(`Today groups: ${groups}`);
+  // A larger phone still has room for the site at 28 pt. On a narrower one the time comes first.
   for (const [width, t] of [[390, 1], [390, 28 / 17], [430, 28 / 17]] as const) {
     await page.setViewportSize({ width, height: 844 });
     await page.evaluate((t) => document.documentElement.style.setProperty("--type", String(t)), t);
@@ -177,12 +180,13 @@ journey("phone: under a Today title one line says how long is left and where the
       const [title, meta, r] = [row.querySelector(".title")!.getBoundingClientRect(), row.querySelector(".home-meta")!.getBoundingClientRect(), row.getBoundingClientRect()];
       const parts = [...row.querySelectorAll<HTMLElement>(".home-meta > span")].map((c) => ({ text: c.textContent ?? "", box: c.getBoundingClientRect() }));
       const onLine = parts.filter(({ box }) => box.width > 0 && box.height > 0 && Math.abs(box.top - meta.top) <= 1);
-      const fresh = row.querySelector(".home-new")?.getBoundingClientRect();
+      const icon = row.querySelector(".thumb.none")?.getBoundingClientRect();
       return {
         name: row.querySelector(".title")!.textContent!.slice(0, 30),
         line: onLine.map((c) => c.text).join(" | "),
-        // New leads the detail line and leaves the picture clear. The time still fits beside it.
-        newAtStart: fresh ? Math.abs(fresh.left - meta.left) <= 1 && onLine[0]?.text === "New" : null,
+        fresh: !row.querySelector(".thumb-line"),
+        compact: icon && icon.width === 44 && icon.height === 44 && Math.abs(title.left - icon.right - 12) <= 1,
+        repeated: !!row.querySelector(".home-new"),
         // Under the title, in the row, and nothing on the line cut to a stub: what doesn't fit drops whole.
         under: meta.top >= title.bottom - 1 && Math.abs(meta.left - title.left) <= 1 && meta.bottom <= r.bottom + 1,
         stubs: onLine.filter((c) => c.box.right > meta.right + 1).map((c) => c.text),
@@ -190,26 +194,22 @@ journey("phone: under a Today title one line says how long is left and where the
         chips: [...row.querySelectorAll<HTMLElement>(".chips-button, .chips-add")].filter((c) => c.getBoundingClientRect().width > 0).length,
       };
     }));
-    const fresh = rows.filter((r) => r.newAtStart !== null);
-    if (!fresh.length || fresh.some((r) => !r.newAtStart || !/^New \| \d+ (min|h)/.test(r.line))) {
-      throw new Error(`Today at ${t.toFixed(2)}: expected New beside the duration under the title: ${JSON.stringify(rows)}`);
-    }
-    const bad = rows.filter((r) => !r.under || r.stubs.length || r.chips);
+    if (!rows.some((r) => r.compact) || rows.some((r) => r.compact === false)) throw new Error(`Today at ${t.toFixed(2)}: missing covers should be 44pt icons: ${JSON.stringify(rows)}`);
+    const bad = rows.filter((r) => !r.under || r.stubs.length || r.chips || r.repeated || (r.fresh && !/^\d+ (min|h)/.test(r.line)));
     if (bad.length) throw new Error(`Today at ${t.toFixed(2)}: the detail line is off: ${JSON.stringify(bad)}`);
     if (!rows.some((r) => /\d+ (min|h)/.test(r.line))) throw new Error(`Today at ${t.toFixed(2)}: no row says how long is left: ${rows.map((r) => `"${r.line}"`).join(", ")}`);
     if ((t === 1 || width === 430) && !rows.some((r) => r.line.includes("anthropic.com"))) throw new Error(`Today at ${t.toFixed(2)}: no row says where its source is from: ${rows.map((r) => `"${r.line}"`).join(", ")}`);
   }
   // Give a new row the duration of a book at the largest bold size. Don't seed a book just to measure its label.
   await page.setViewportSize({ width: 320, height: 700 });
-  const fits = await page.locator(".home-new + .home-left").first().evaluate((time) => {
+  const fits = await page.locator(".home-read:not(:has(.thumb-line)) .home-left").first().evaluate((time) => {
     document.documentElement.style.setProperty("--bold", "1");
     time.textContent = "12 h 45 min";
     const box = time.getBoundingClientRect(), meta = time.parentElement!.getBoundingClientRect();
-    const label = time.previousElementSibling!.getBoundingClientRect();
-    return label.width > 0 && label.height > 0 && box.width > 0 && box.height > 0 && box.top >= label.bottom - 1 &&
+    return box.width > 0 && box.height > 0 && box.top >= meta.top - 1 &&
       box.bottom <= meta.bottom + 1 && box.right <= meta.right + 1 && time.scrollWidth <= time.clientWidth + 1;
   });
-  if (!fits) throw new Error("New pushes a long book’s duration out of sight at 320 pt");
+  if (!fits) throw new Error("A new book’s duration falls out of sight at 320 pt");
 }, "phone");
 
 journey("phone: an episode on a phone that can't hear speech says the Mac fills its transcript, not that it is on its way (F77)", async (page) => {
@@ -222,8 +222,7 @@ journey("phone: an episode on a phone that can't hear speech says the Mac fills 
   await page.locator(".add-link .field").fill("https://podcasts.apple.com/us/podcast/quiet-rooms/id1355212895?i=1000670069360");
   await tap(page, page.getByRole("button", { name: "Add", exact: true }));
   await page.getByText("Added “Quiet rooms”").waitFor();
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Sources" }));
+  await phoneTab(page, "Sources");
   await tap(page, page.locator(".phone-sources button").filter({ hasText: "Quiet rooms" }));
   await page.locator(".doc-empty").filter({ hasText: "The transcript comes in when Ore is open on your Mac." }).waitFor();
 }, "phone");
@@ -254,16 +253,14 @@ journey("phone: a long press on a Today source opens its menu", async (page) => 
   await page.getByRole("menuitem", { name: "Pin to top" }).waitFor();
 }, "phone");
 
-journey("phone: the drawer's No skill lists the sources with no skill, only while there are some, and a held source sets its Importance (D345)", async (page) => {
-  const drawer = page.locator(".phone-drawer");
-  const noSkill = drawer.locator("button").filter({ hasText: /^No skill$/ });
-  const menu = () => tap(page, page.getByRole("button", { name: "Open menu" }));
-  await menu();
-  await drawer.locator("button").filter({ hasText: "Sources" }).waitFor();
-  if (await noSkill.count()) throw new Error("the drawer has a No skill row with every source under a skill");
+journey("phone: No skill in Skills lists the sources with no skill, only while there are some, and a held source sets its Importance (D345)", async (page) => {
+  const noSkill = page.locator(".phone-skills").getByRole("button", { name: "No skill", exact: true });
+  await phoneTab(page, "Skills");
+  await page.locator(".phone-skills section button").first().waitFor();
+  if (await noSkill.count()) throw new Error("Skills has a No skill row with every source under a skill");
   const { createItem } = (await import(join(import.meta.dir, "../../../../packages/core/src/index.ts"))) as { createItem: (lib: { root: string }, d: object) => Promise<{ dir: string }> };
   await phoneWith(page, async () => (await createItem({ root: PHONE_LIB }, { type: "article", title: "A values guide", body: "Write down the five things you would defend." })).dir, async () => {
-    await menu();
+    await phoneTab(page, "Skills");
     await tap(page, noSkill);
     const rows = page.locator(".phone-sources li button");
     await until("only the source with no skill is listed", async () => (await rows.count()) === 1 && (await rows.first().innerText()).includes("A values guide"));
@@ -284,19 +281,19 @@ journey("phone: the drawer's No skill lists the sources with no skill, only whil
       return now === "Focus✓ Normal Light";
     });
   });
-  // Gone, the row stays only while its list is open; from Today it is gone.
+  // The saved No skill list still opens. Back leads to Skills, where that row has now gone.
   await page.reload();
-  await menu();
-  await tap(page, drawer.locator("button").filter({ hasText: "Today" }));
-  await menu();
-  await drawer.locator("button").filter({ hasText: "Sources" }).waitFor();
+  await page.getByRole("heading", { name: "No skill", level: 1 }).waitFor();
+  await tap(page, page.getByRole("button", { name: "Skills", exact: true }));
+  await page.locator(".phone-sublist").waitFor({ state: "detached" });
+  await page.locator(".phone-skills section button").first().waitFor();
   if (await noSkill.count()) throw new Error("the No skill row stayed after its last source went");
 }, "phone");
 
 journey("phone: a held row in a skill's list opens its own menu only; Return in Rename opens nothing; Rename… is on Today's rows too (F46–F48)", async (page) => {
   // On a skill's page a held row is under the section's own menu: a finger's pointer opens only the row's (F46).
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer section button").filter({ hasText: "Learning" }));
+  await phoneTab(page, "Skills");
+  await tap(page, page.locator(".phone-skills section button").filter({ hasText: "Learning" }));
   const row = page.locator(".phone-skill .phone-sources li button").first();
   await row.waitFor();
   const b = (await row.boundingBox())!;
@@ -338,26 +335,24 @@ journey("phone: a link added is read on the phone itself; one it can't read wait
   await page.route("https://example.com/articles/offline", (r) => r.abort());
   await tap(page, page.getByRole("button", { name: "Add a source", exact: true }));
   await page.locator(".add-link .field").fill("https://notalink");
-  await tap(page, page.locator(".add-link button"));
+  await tap(page, page.locator(".add-link").getByRole("button", { name: "Add", exact: true }));
   await page.locator(".add-link .phone-error").filter({ hasText: "isn’t a link" }).waitFor();
   await page.locator(".add-link .field").fill("https://example.com/articles/interleaving");
-  await tap(page, page.locator(".add-link button"));
+  await tap(page, page.locator(".add-link").getByRole("button", { name: "Add", exact: true }));
   await page.locator(".add-link").waitFor({ state: "detached" });
   await page.getByText("Added “Interleaving in practice”").waitFor();
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Sources" }));
+  await phoneTab(page, "Sources");
   await page.locator(".phone-sources").getByText("Interleaving in practice").first().waitFor();
   if (await page.locator(".phone-waiting").count()) throw new Error("the link it read is still listed as coming in");
   // One the phone can't reach keeps its reason, and the Mac tries it.
   await tap(page, page.getByRole("button", { name: "Add a source", exact: true }));
   await page.locator(".add-link .field").fill("https://example.com/articles/offline");
-  await tap(page, page.locator(".add-link button"));
+  await tap(page, page.locator(".add-link").getByRole("button", { name: "Add", exact: true }));
   await page.locator(".add-link").waitFor({ state: "detached" });
   const row = page.locator(".phone-waiting").filter({ hasText: "example.com/articles/offline" });
   await row.getByText("Your Mac will try it.").waitFor();
   // F59: it shows on Today too, where a share's Open lands: an episode still downloading was nowhere he looked.
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Today" }));
+  await phoneTab(page, "Today");
   await row.getByText("Your Mac will try it.").waitFor();
   // Try again reads it here once the page answers: waiting for the Mac was the only way on (real-use rounds 8 to 13).
   await page.unroute("https://example.com/articles/offline");
@@ -368,7 +363,7 @@ journey("phone: a link added is read on the phone itself; one it can't read wait
   await row.getByRole("button", { name: "Try again" }).waitFor();
   // An empty file is refused in the sheet, never left waiting for an import that can't read it.
   await tap(page, page.getByRole("button", { name: "Add a source", exact: true }));
-  await page.locator(".add-link input[type=file]").setInputFiles({ name: "blank.pdf", mimeType: "application/pdf", buffer: Buffer.alloc(0) });
+  await page.locator('.add-link input[type=file][aria-label="Files"]').setInputFiles({ name: "blank.pdf", mimeType: "application/pdf", buffer: Buffer.alloc(0) });
   await page.locator(".add-link .phone-error").filter({ hasText: "“blank.pdf” is empty" }).waitFor();
   await page.keyboard.press("Escape");
   await page.locator(".add-link").waitFor({ state: "detached" });
@@ -383,12 +378,11 @@ journey("phone: a YouTube link is in the library at once and says its transcript
   await page.route(/ytimg\.com|youtube(-nocookie)?\.com\/(embed|iframe_api)/, (r) => r.abort());
   await tap(page, page.getByRole("button", { name: "Add a source", exact: true }));
   await page.locator(".add-link .field").fill("https://youtu.be/abcdefghijk");
-  await tap(page, page.locator(".add-link button"));
+  await tap(page, page.locator(".add-link").getByRole("button", { name: "Add", exact: true }));
   await page.locator(".add-link").waitFor({ state: "detached" });
   await page.getByText("Added “How spacing works”").waitFor();
   // Not phoneSource: it waits for the text, and this source has none yet.
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Sources" }));
+  await phoneTab(page, "Sources");
   await tap(page, page.locator(".phone-sources button").filter({ hasText: "How spacing works" }));
   await page.locator(".doc-empty").filter({ hasText: "The transcript comes in when Ore is open on your Mac." }).waitFor();
 }, "phone");
@@ -408,11 +402,10 @@ journey("phone: an episode is in at once, says how far its transcript is, and fi
   await page.evaluate(() => void ((window as unknown as { __ORE_HEAR: { vtt: string; hold: boolean } }).__ORE_HEAR = { vtt: "WEBVTT\n\n00:00:00.000 --> 00:00:04.000\nWelcome back to the show.\n\n00:01:00.000 --> 00:01:05.000\nThanks for listening.\n\n", hold: true }));
   await tap(page, page.getByRole("button", { name: "Add a source", exact: true }));
   await page.locator(".add-link .field").fill("https://podcasts.apple.com/us/podcast/master-your-sleep/id1545953110?i=1000560143046");
-  await tap(page, page.locator(".add-link button"));
+  await tap(page, page.locator(".add-link").getByRole("button", { name: "Add", exact: true }));
   await page.locator(".add-link").waitFor({ state: "detached" });
   await page.getByText("Added “Master your sleep”").waitFor();
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Sources" }));
+  await phoneTab(page, "Sources");
   const row = page.locator(".phone-sources button").filter({ hasText: "Master your sleep" });
   await row.locator(".filling").filter({ hasText: "Transcribing" }).waitFor();
   await tap(page, row);
@@ -481,12 +474,22 @@ journey("phone: dragging down in a long paste scrolls it back up instead of clos
   await swipe(page, [box.x + box.width / 2, box.y + 30], [box.x + box.width / 2, box.y + box.height - 10], 300, true);
   await Bun.sleep(400);
   if (!(await page.locator(".add-link").count())) throw new Error("a drag inside the scrolled text closed Add");
+  await keyboardUp(page, 336);
+  const sheet = page.getByRole("dialog", { name: "Add a source" });
+  const fits = await sheet.getByRole("button").evaluateAll((buttons) => buttons.length === 4 && buttons.every((b) => {
+    const { top, bottom } = b.getBoundingClientRect();
+    return top >= 0 && bottom <= innerHeight - 336 + 1;
+  }));
+  const submit = (await sheet.getByRole("button", { name: "Add", exact: true }).boundingBox())!;
+  if (!fits || submit.y + submit.height > (await field.boundingBox())!.y) throw new Error("Add, Close and the two pickers must stay above the keyboard, with Add above the paste");
+  await tap(page, sheet.getByRole("button", { name: "Close add" }));
+  await sheet.waitFor({ state: "detached" });
 }, "phone");
 
 journey("phone: New skill's field and its refusal stay above the keyboard", async (page) => {
   await page.evaluate(() => document.documentElement.style.setProperty("--keyboard", "336px")); // iOS's keyboard, as the shell measures it
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "New skill" }));
+  await phoneTab(page, "Skills");
+  await tap(page, page.locator(".phone-skills button").filter({ hasText: "New skill" }));
   const field = page.getByRole("textbox", { name: "New skill name" });
   await field.fill("learning");
   await field.press("Enter");
@@ -524,8 +527,8 @@ journey("phone: a double tap on an open picture zooms it, and keeps it open (Pho
 }, "phone");
 
 journey("phone: in Settings each picked choice sits inside its frame, in the Mac's order (F377)", async (page) => {
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Settings" }));
+  await phoneTab(page, "Today");
+  await tap(page, page.getByRole("button", { name: "Settings", exact: true }));
   await page.locator(".phone-settings .seg").first().waitFor();
   const out = await page.locator(".phone-settings .seg").evaluateAll((segs) => segs.filter((seg) => {
     const f = seg.getBoundingClientRect();
@@ -538,8 +541,8 @@ journey("phone: in Settings each picked choice sits inside its frame, in the Mac
 }, "phone");
 
 journey("phone: Settings' search finds a row and a tap goes back to the page at that row (the Mac's, iOS Settings')", async (page) => {
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Settings" }));
+  await phoneTab(page, "Today");
+  await tap(page, page.getByRole("button", { name: "Settings", exact: true }));
   await page.locator(".phone-settings .seg").first().waitFor();
   await page.getByRole("searchbox", { name: "Search settings" }).fill("icloud");
   const result = page.getByRole("listitem").filter({ hasText: "Library" });
@@ -662,26 +665,67 @@ journey("phone: a half-typed Explain answer and a Finish recall survive a relaun
   await until("the recall comes back after a relaunch", async () => (await recall.inputValue().catch(() => "")) === "Testing beats rereading after a delay");
 }, "phone");
 
+journey("phone: one tap reaches each bottom destination and Back returns from Archive to Sources", async (page) => {
+  await page.locator(".home").waitFor();
+  const nav = page.getByRole("navigation", { name: "Library" });
+  const names = (await nav.getByRole("button").allTextContents()).join("|");
+  if (names !== "Today|Feed|Sources|Skills|Search") throw new Error(`Expected five bottom destinations, found "${names}"`);
+  for (const [width, large] of [[320, true], [390, false]] as const) {
+    await page.setViewportSize({ width, height: 844 });
+    const fits = await nav.evaluate((el, large) => {
+      document.documentElement.style.setProperty("--type", large ? String(28 / 17) : "1");
+      document.documentElement.style.setProperty("--bold", large ? "1" : "0");
+      const bar = el.getBoundingClientRect();
+      return bar.bottom === innerHeight && bar.height >= 44 && bar.height <= 64 && [...el.querySelectorAll("button")].every((b) => {
+        const r = b.getBoundingClientRect();
+        return r.left >= 0 && r.right <= innerWidth && r.width >= 44 && r.height >= 44 && b.scrollWidth <= b.clientWidth + 1 &&
+          !!b.querySelector("svg") && b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+      });
+    }, large);
+    if (!fits) throw new Error(`The bottom bar or its targets do not fit at ${width} pt`);
+  }
+  const check = async (name: string) => {
+    await nav.locator('[aria-current="page"]').filter({ hasText: name }).waitFor();
+    await page.getByRole("heading", { level: 1, name, exact: true }).waitFor();
+    await page.getByRole("button", { name: "Add a source", exact: true }).waitFor();
+    if ((await page.getByRole("button", { name: "Settings", exact: true }).count()) !== (name === "Today" ? 1 : 0))
+      throw new Error(`Settings belongs on Today (checking ${name})`);
+  };
+  await check("Today");
+  for (const name of ["Feed", "Skills", "Sources"]) {
+    await tap(page, nav.getByRole("button", { name, exact: true }));
+    await check(name);
+  }
+  await tap(page, page.getByRole("button", { name: "Archive", exact: true }));
+  await page.getByRole("heading", { level: 1, name: "Archive" }).waitFor();
+  if (await nav.count()) throw new Error("The underlying bar remains reachable while reading Archive");
+  await page.reload();
+  await page.getByRole("heading", { level: 1, name: "Archive" }).waitFor();
+  await swipe(page, [6, 300], [270, 300]);
+  await check("Sources");
+  await tap(page, nav.getByRole("button", { name: "Search", exact: true }));
+  await page.locator(".palette-field").waitFor();
+  await tap(page, page.locator(".palette-close"));
+  await check("Sources");
+}, "phone");
+
 journey("phone: each list keeps its scroll when he goes to another and back", async (page) => {
   // The lists share one scroller, so a list came back where Today had left it. A short screen stands in for a long library.
   await page.setViewportSize({ width: 390, height: 360 });
   const main = page.locator("main.phone-page");
-  const go = async (to: string) => {
-    await tap(page, page.getByRole("button", { name: "Open menu" }));
-    await tap(page, page.locator(".phone-drawer button").filter({ hasText: to }));
-    await page.locator(".phone-shell.open").waitFor({ state: "detached" });
-  };
-  await go("Sources");
+  await phoneTab(page, "Sources");
   await page.locator(".phone-sources li").first().waitFor();
   const end = await main.evaluate((m) => ((m.scrollTop = m.scrollHeight), m.scrollTop));
   if (end < 50) throw new Error(`Sources is too short to scroll (${end}px)`);
   await Bun.sleep(400); // kept a moment after he stops
   // Today has no place kept yet: it opens at its top, not where Sources was.
-  await go("Today");
+  await phoneTab(page, "Today");
   await until("Today opens at its top", async () => (await main.evaluate((m) => m.scrollTop)) === 0);
   await Bun.sleep(400);
-  await go("Sources");
+  await phoneTab(page, "Sources");
   await until(`Sources comes back at ${end}px`, async () => Math.abs((await main.evaluate((m) => m.scrollTop)) - end) <= 1);
+  await tap(page, page.getByRole("navigation", { name: "Library" }).getByRole("button", { name: "Sources" }));
+  await until("tapping Sources again returns to its top", async () => (await main.evaluate((m) => m.scrollTop)) === 0);
 }, "phone");
 
 const cardFile = (lib: string, text: string) => join(lib, "cards", readdirSync(join(lib, "cards")).find((f) => f.endsWith(".md") && readFileSync(join(lib, "cards", f), "utf8").includes(text))!);
@@ -691,7 +735,7 @@ journey("phone: a hover on a Today row or skill shows or hides nothing, so one t
   const row = page.locator(".home-read").first();
   await row.waitFor();
   await row.hover();
-  const read = await row.evaluate((el) => ({ more: getComputedStyle(el.querySelector(".more")!).display, meter: el.querySelector(".thumb-line, .home-new") ? getComputedStyle(el.querySelector(".thumb-line, .home-new")!).visibility : "visible" }));
+  const read = await row.evaluate((el) => ({ more: getComputedStyle(el.querySelector(".more")!).display, meter: el.querySelector(".thumb-line") ? getComputedStyle(el.querySelector(".thumb-line")!).visibility : "visible" }));
   if (read.more !== "none" || read.meter !== "visible") throw new Error(`a hover on a Today row changes it: ⋯ ${read.more}, the reading line ${read.meter}`);
   const skill = page.locator(".home-skill").first();
   await skill.hover();
@@ -779,6 +823,10 @@ journey("phone: a recording plays from a bar above the bottom bar, its timestamp
   const b = (await bar.boundingBox())!;
   const tools = (await page.locator(".phone-tools").boundingBox())!;
   if (b.y + b.height > tools.y || b.y < 844 / 2) throw new Error(`the recording's bar is at ${Math.round(b.y)}–${Math.round(b.y + b.height)}, not just above the bottom bar at ${Math.round(tools.y)}`);
+  // The confirmation on opening a just-added episode covered Play. The live region stays mounted
+  // even between messages, so this checks its placement regardless of how quickly an import lands.
+  const toast = await page.locator(".toasts").evaluate((el) => el.getBoundingClientRect().bottom);
+  if (toast > b.y) throw new Error(`a toast ends at ${Math.round(toast)}, over the player at ${Math.round(b.y)}`);
   await fits44(page, ".player.audio .ctl.play", "Play");
   const left = await page.locator(".doc .ts").first().evaluate((e) => e.getBoundingClientRect().left);
   if (left < 0) throw new Error(`a timestamp starts at x ${Math.round(left)}, off the screen`);
@@ -855,18 +903,16 @@ journey("phone: a toast is swiped away, down or to a side; and a small drag leav
   await toast.waitFor({ state: "detached", timeout: 1500 });
 }, "phone");
 
-journey("iPhone menu: every skill's name starts on one line, with an icon or without one (F386)", async (page) => {
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  const rows = page.locator(".phone-drawer section button");
+journey("iPhone Skills: every skill's name starts on one line, with an icon or without one (F386)", async (page) => {
+  await phoneTab(page, "Skills");
+  const rows = page.locator(".phone-skills section button");
   await rows.first().waitFor();
-  // The menu slides in, and WebKit reads each row's place at the moment it is asked: measured mid-slide, rows asked
-  // later sit further in (F391). So measure once it has stopped at the screen's edge.
-  await until("the menu has slid all the way in", () => page.locator(".phone-drawer").evaluate((d) => d.getBoundingClientRect().left === 0));
+  // Compare all the leading edges in the same frame (F391).
   const at = await rows.evaluateAll((all) => all.map((b) => ({ name: b.textContent, x: Math.round(b.querySelector(".phone-title")!.getBoundingClientRect().left), dot: !!b.querySelector(".skill-icon.dot") })));
   if (!at.some((r) => r.dot) || !at.some((r) => !r.dot)) throw new Error(`the menu needs a skill with an icon and one without: ${JSON.stringify(at)}`);
   const off = at.filter((r) => r.x !== at[0]!.x);
   if (off.length) throw new Error(`names start at ${at[0]!.x}px, but: ${JSON.stringify(off)}`);
-  await tap(page, page.locator(".phone-scrim"));
+  await phoneTab(page, "Today");
 }, "phone");
 
 /** Notes each full screen as it is added: whether it was sliding in the moment it appeared. */
@@ -996,12 +1042,13 @@ journey("phone: every field on every screen stays in sight when the keyboard com
   const esc = async () => { await page.keyboard.press("Escape"); await Bun.sleep(300); };
   const back = () => tap(page, page.locator(".phone-back").first());
   // Settings, with the reminder on so its time shows.
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  note(...(await coveredFields(page, "drawer")));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "New skill" }));
-  note(...(await coveredFields(page, "drawer, New skill")));
+  await phoneTab(page, "Skills");
+  note(...(await coveredFields(page, "Skills")));
+  await tap(page, page.locator(".phone-skills button").filter({ hasText: "New skill" }));
+  note(...(await coveredFields(page, "Skills, New skill")));
   await esc();
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Settings" }));
+  await phoneTab(page, "Today");
+  await tap(page, page.getByRole("button", { name: "Settings", exact: true }));
   await page.locator(".phone-settings h1").waitFor();
   const reminder = page.getByRole("switch", { name: "Reminder" });
   if ((await reminder.getAttribute("aria-checked")) !== "true") await tap(page, reminder);
@@ -1021,7 +1068,7 @@ journey("phone: every field on every screen stays in sight when the keyboard com
   // A source: its page, Find, the note, a highlight's note, Finish.
   await phoneSource(page, TESTING);
   note(...(await coveredFields(page, "source")));
-  await tap(page, page.locator(".phone-tools > :last-child"));
+  await tap(page, page.locator(".phone-tools [aria-label='Find in source']"));
   note(...(await coveredFields(page, "source, Find")));
   await esc();
   await tap(page, page.getByRole("button", { name: "Source actions" }));
@@ -1029,15 +1076,14 @@ journey("phone: every field on every screen stays in sight when the keyboard com
   note(...(await coveredFields(page, "source, Finish")));
   await esc();
   // A highlight's note, from Collected.
-  await tap(page, page.locator(".phone-tools > :first-child"));
+  await tap(page, page.locator(".phone-tools .collected-chip"));
   await tap(page, page.locator("aside.mynotes button").filter({ hasText: "after one week" }));
   await page.locator(".popup .field").waitFor();
   note(...(await coveredFields(page, "highlight's note")));
   await esc();
   await tap(page, page.getByRole("button", { name: "Back" }));
   await page.locator(".phone-full").waitFor({ state: "detached" });
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Today" }));
+  await phoneTab(page, "Today");
   // Review: Edit exercise, then an Explain answer.
   await tap(page, page.getByRole("button", { name: "Start review" }).first());
   await tap(page, page.getByRole("button", { name: /^Start review/ }).last());
@@ -1212,8 +1258,8 @@ journey("phone: Search starts with Recent alone, marks what matched, and lists a
 
 journey("phone: a switch's knob slid off its track flips it, and a slide that ends on it doesn't flip it back (Codex native scout)", async (page) => {
   // Radix's switch took only a click: a slide that ended past the track's end left it as it was (iOS's flips).
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Settings" }));
+  await phoneTab(page, "Today");
+  await tap(page, page.getByRole("button", { name: "Settings", exact: true }));
   const sw = page.getByRole("switch", { name: "Weekdays only" });
   const state = () => sw.getAttribute("aria-checked");
   const slide = (from: number, to: number, click: boolean) =>
@@ -1245,8 +1291,8 @@ journey("phone: a switch's knob slid off its track flips it, and a slide that en
 
 journey("phone: Settings' big title scrolls up into a small one in the bar, and comes back down (Codex native scout)", async (page) => {
   // Scrolled, only Back was left in the bar (iOS's Settings keeps a small centred title).
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Settings" }));
+  await phoneTab(page, "Today");
+  await tap(page, page.getByRole("button", { name: "Settings", exact: true }));
   const small = page.locator(".phone-full .phone-bar-title");
   await small.waitFor({ state: "attached" });
   const shown = async () => (await small.evaluate((el) => getComputedStyle(el).opacity)) === "1" && (await small.textContent()) === "Settings";
@@ -1258,10 +1304,10 @@ journey("phone: Settings' big title scrolls up into a small one in the bar, and 
   await until("back at the top, it goes", async () => !(await shown()));
 }, "phone");
 
-journey("phone drawer: the skills in no collection come first with no heading, as in the Mac's sidebar (F442)", async (page) => {
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  const sections = await page.locator(".phone-drawer section").evaluateAll((all) => all.map((s) => s.querySelector("h2")?.textContent ?? ""));
-  if (sections.length < 2 || sections[0] !== "" || sections.slice(1).some((h) => !h || h === "Other")) throw new Error(`the drawer's groups are headed ${JSON.stringify(sections)}`);
+journey("phone Skills: the skills in no collection come first with no heading, as in the Mac's sidebar (F442)", async (page) => {
+  await phoneTab(page, "Skills");
+  const sections = await page.locator(".phone-skills section").evaluateAll((all) => all.map((s) => s.querySelector("h2")?.textContent ?? ""));
+  if (sections.length < 2 || sections[0] !== "" || sections.slice(1).some((h) => !h || h === "Other")) throw new Error(`the groups in Skills are headed ${JSON.stringify(sections)}`);
 }, "phone");
 
 journey("phone: a link typed into Add a link and left with a tap outside is there when it opens again (Codex UX sweep, D342)", async (page) => {
@@ -1275,8 +1321,8 @@ journey("phone: a link typed into Add a link and left with a tap outside is ther
   await page.keyboard.press("Escape");
   // Kept for where it was typed: a skill's own Add a link (which files it there) opens empty.
   await page.locator(".add-link").waitFor({ state: "detached" });
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Learning" }));
+  await phoneTab(page, "Skills");
+  await tap(page, page.locator(".phone-skills button").filter({ hasText: "Learning" }));
   await tap(page, page.getByRole("button", { name: "Add a source to Learning" }));
   const there = await page.locator(".add-link .field").inputValue();
   if (there) throw new Error(`a link typed on Today came back on a skill's page, to be filed there: "${there}"`);
@@ -1316,9 +1362,9 @@ journey("phone: on a small phone the end screen opens at its top, its first line
   if (top.scrolled > 1 || top.first < 0) throw new Error(`the end screen opened scrolled ${top.scrolled} pt down, its first line at y ${top.first}`);
 }, "phone");
 
-journey("phone: the drawer's skill editor has 44 pt colours, name and collection (Codex UX sweep 3)", async (page) => {
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await press(page, page.locator(".phone-drawer section button").filter({ hasText: "Learning" }).first());
+journey("phone: the skill editor in Skills has 44 pt colours, name and collection (Codex UX sweep 3)", async (page) => {
+  await phoneTab(page, "Skills");
+  await press(page, page.locator(".phone-skills section button").filter({ hasText: "Learning" }).first());
   await tap(page, page.getByRole("menuitem", { name: "Edit skill…" }));
   const edit = page.locator(".skill-edit");
   await edit.waitFor();
@@ -1333,11 +1379,11 @@ journey("phone: the drawer's skill editor has 44 pt colours, name and collection
   await page.keyboard.press("Escape");
 }, "phone");
 
-journey("phone: a collection in the drawer renames, moves and deletes from a long press on its heading, each with Undo (parity, Codex UX sweep 4)", async (page) => {
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  const heads = () => page.locator(".phone-drawer h2").allInnerTexts();
+journey("phone: a collection in Skills renames, moves and deletes from a long press on its heading, each with Undo (parity, Codex UX sweep 4)", async (page) => {
+  await phoneTab(page, "Skills");
+  const heads = () => page.locator(".phone-skills h2").allInnerTexts();
   const first = (await heads())[0]!;
-  const head = page.locator(".phone-drawer h2", { hasText: first }).first();
+  const head = page.locator(".phone-skills h2", { hasText: first }).first();
   // A 44 pt target round its 12 pt line.
   const h = await head.evaluate((e) => { const r = e.getBoundingClientRect(); const a = getComputedStyle(e, "::after"); return r.height + Math.max(0, -parseFloat(a.top) || 0) + Math.max(0, -parseFloat(a.bottom) || 0); });
   if (h < 44) throw new Error(`a collection heading is a ${h} pt tap`);
@@ -1351,19 +1397,19 @@ journey("phone: a collection in the drawer renames, moves and deletes from a lon
   await until("the field is back with his words", async () => (await field.count()) > 0 && (await field.inputValue()) === "Renamed on the bus");
   await page.evaluate(() => ((window as unknown as { __ORE_FAIL: Record<string, string> }).__ORE_FAIL = {}));
   await field.press("Enter");
-  await page.locator(".phone-drawer h2", { hasText: "Renamed on the bus" }).waitFor();
+  await page.locator(".phone-skills h2", { hasText: "Renamed on the bus" }).waitFor();
   await page.keyboard.press("Meta+z");
-  await page.locator(".phone-drawer h2", { hasText: first }).waitFor();
+  await page.locator(".phone-skills h2", { hasText: first }).waitFor();
   // Move down, then Delete (its skills stay), each undone.
   const all = await heads();
   if (all.length > 1) {
-    await press(page, page.locator(".phone-drawer h2", { hasText: first }).first());
+    await press(page, page.locator(".phone-skills h2", { hasText: first }).first());
     await tap(page, page.getByRole("menuitem", { name: "Move down" }));
     await until("it moved down", async () => (await heads())[1] === first);
     await page.keyboard.press("Meta+z");
     await until("Undo put it back", async () => (await heads())[0] === first);
   }
-  await press(page, page.locator(".phone-drawer h2", { hasText: first }).first());
+  await press(page, page.locator(".phone-skills h2", { hasText: first }).first());
   // Delete asks first, in the same menu (D398): one tap deletes nothing.
   await tap(page, page.getByRole("menuitem", { name: "Delete collection" }));
   const sure = page.getByRole("menuitem", { name: `Delete “${first}”` });
@@ -1374,19 +1420,20 @@ journey("phone: a collection in the drawer renames, moves and deletes from a lon
   if (await page.locator(".toast").filter({ hasText: "Deleted" }).count()) throw new Error("a delete that worked raised a toast on the iPhone");
   await page.keyboard.press("Meta+z");
   await until("Undo brought it back", async () => (await heads()).includes(first));
-  // What a shake took back is said over the open drawer, not under it (real-use round 10).
+  // A shake reports the change in Skills and leaves all the tab buttons reachable (real-use round 10).
   const said = page.locator(".toast").filter({ hasText: "Undone: Deleted" });
   await said.waitFor();
   const onTop = await said.evaluate((el) => {
     const r = el.getBoundingClientRect();
-    return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+    const nav = document.querySelector(".phone-tabs")!.getBoundingClientRect();
+    return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)) && r.bottom <= nav.top;
   });
-  if (!onTop) throw new Error("the open drawer covers the toast of a change made in it");
+  if (!onTop) throw new Error("Skills covers the Undo toast or the toast covers a tab");
 }, "phone");
 
 journey("phone: a skill's long-press menu lists each action once, with Move up and Move down (Codex UX sweep 4)", async (page) => {
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await press(page, page.locator(".phone-drawer section button").nth(1));
+  await phoneTab(page, "Skills");
+  await press(page, page.locator(".phone-skills section button").nth(1));
   const names = await page.getByRole("menuitem").allInnerTexts();
   const twice = names.filter((n, i) => names.indexOf(n) !== i);
   if (twice.length) throw new Error(`the menu lists ${twice.join(", ")} twice`);
@@ -1395,8 +1442,7 @@ journey("phone: a skill's long-press menu lists each action once, with Move up a
 }, "phone");
 
 journey("phone: a pinned source moves up among the pinned from its long press, with Undo (parity, Codex UX sweep 4)", async (page) => {
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Sources" }));
+  await phoneTab(page, "Sources");
   const row = (t: string) => page.locator(".phone-sources li").filter({ hasText: t }).first();
   const pinIt = async (t: string) => { await press(page, row(t)); await tap(page, page.getByRole("menuitem", { name: "Pin to top" })); };
   await pinIt(AGENTS);
@@ -1420,8 +1466,7 @@ journey("phone: Undo of a filing under an archived skill archives the skill agai
     const archived = async () => !!(await run<{ id: string; archived?: boolean }[]>("skills")).find((k) => k.id === shelved.id)?.archived;
     await Bun.sleep(1000); // the page's writes reach IndexedDB in the background
     await page.reload();
-    await tap(page, page.getByRole("button", { name: "Open menu" }));
-    await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Sources" }));
+    await phoneTab(page, "Sources");
     const row = page.locator(".phone-sources li").filter({ hasText: AGENTS }).first();
     await press(page, row);
     await tap(page, page.getByRole("menuitem", { name: "Skills" }));
@@ -1436,8 +1481,7 @@ journey("phone: Undo of a filing under an archived skill archives the skill agai
   }
 }, "phone");
 journey("phone: Sources narrows by kind and skill from Filter, each a tag under the title that a tap lets go (F493, D286)", async (page) => {
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Sources" }));
+  await phoneTab(page, "Sources");
   const rows = () => page.locator(".phone-sources li").count();
   const all = await rows();
   const value = async (field: string, name: RegExp) => {
@@ -1455,6 +1499,8 @@ journey("phone: Sources narrows by kind and skill from Filter, each a tag under 
     await page.locator(".action-sheet").waitFor({ state: "detached" });
   };
   await value("Kind", /^Audio/);
+  await phoneTab(page, "Today");
+  await phoneTab(page, "Sources");
   await until("only the audio lecture is listed", async () => (await rows()) === 1 && (await page.locator(".phone-sources li").innerText()).includes("Lecture 4"));
   await value("Skill", /^AI/);
   // Fields narrow together: the one audio lecture isn't filed under AI.
@@ -1473,8 +1519,7 @@ journey("phone: Sources narrows by kind and skill from Filter, each a tag under 
 }, "phone");
 
 journey("phone: Select picks several sources and the bar at the foot archives them as one step, with one Undo (F494, D283)", async (page) => {
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Sources" }));
+  await phoneTab(page, "Sources");
   const row = (t: string) => page.locator(".phone-sources li").filter({ hasText: t }).first();
   const bar = page.locator(".pick-bar");
   // From the title's Select: none picked yet, and the bar says what a tap does.
@@ -1492,6 +1537,8 @@ journey("phone: Select picks several sources and the bar at the foot archives th
   await tap(page, row(TESTING));
   await bar.getByText("2 picked").waitFor();
   const b = (await bar.boundingBox())!;
+  const tabs = (await page.locator(".phone-tabs").boundingBox())!;
+  if (b.y + b.height > tabs.y) throw new Error("The pick bar covers the tabs");
   if (b.x < 0 || b.x + b.width > 390) throw new Error(`the bar runs off the screen: ${Math.round(b.x)} to ${Math.round(b.x + b.width)}`);
   for (const btn of await bar.locator("button").all()) {
     const k = (await btn.boundingBox())!;
@@ -1531,8 +1578,8 @@ journey("phone: Select picks several sources and the bar at the foot archives th
 }, "phone");
 
 journey("phone: a plan line whose save fails as he goes Back opens on his words again (Codex UX sweep 5)", async (page) => {
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Learning" }));
+  await phoneTab(page, "Skills");
+  await tap(page, page.locator(".phone-skills button").filter({ hasText: "Learning" }));
   await tap(page, page.locator(".phone-skill .forge-door"));
   await tap(page, page.getByRole("button", { name: "Add something to try" }));
   await page.getByLabel("I’ll…").fill("Explain one idea");
@@ -1675,8 +1722,8 @@ journey("phone: Edit exercises… in a source's held menu lists its exercises, a
 
 journey("phone: a skill's icon picker fits the screen, and its icons, colours, filter and Remove are 44 pt taps (F1346)", async (page) => {
   // The Mac's picker, 392 px wide with 32 px cells, opened as it was on the phone: Remove was cut by the screen's edge.
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Learning" }));
+  await phoneTab(page, "Skills");
+  await tap(page, page.locator(".phone-skills button").filter({ hasText: "Learning" }));
   await tap(page, page.getByRole("button", { name: "Change icon" }));
   const picker = page.locator(".picker");
   await picker.waitFor();

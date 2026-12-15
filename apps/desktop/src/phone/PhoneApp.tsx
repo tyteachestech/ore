@@ -1,12 +1,12 @@
 import { mergeSourceRows } from "../source-rows";
-// The iPhone shell (phase 0 feel test): the Mac's screens in a phone layout. A drawer for Today, Sources
-// and the skills, as in Obsidian; a source and Review open full screen over it, with a way back.
+// The iPhone shell: the main destinations at the foot, with a source and Review pushed over them.
+// Archive and No skill open over Sources and Skills, keeping the list underneath for Back.
 // Everything inside the screens is the Mac app's own code.
 import { settleOpenNotes } from "../open-notes";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { Archive, ArrowClockwise, BookOpen, CaretLeft, CaretRight, Check, FileText, GearSix, GraduationCap, House, MagnifyingGlass, Plus, Rss, SidebarSimple, XSmall } from "../icons";
+import { Archive, ArrowClockwise, BookOpen, CaretLeft, CaretRight, Check, FileText, GearSix, GraduationCap, House, MagnifyingGlass, Plus, Rss, XSmall } from "../icons";
 import { flushSync } from "react-dom";
-import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Boundary } from "../Boundary";
 import { FillingLine, useFilling } from "../Filling";
 import { AddLink, WaitingLinks, macOnly, type AddedText, type Followed, type Waiting } from "./AddLink";
@@ -73,7 +73,7 @@ const Pop = createContext<(done: () => void) => void>((done) => done());
  *  the way (or with a flick) and it slides off and goes back, otherwise it springs back. A screen
  *  with a second page (a source and its note, `.reader`) pages instead: from the right edge to the
  *  note, and from the left edge back to the source, each keeping its scroll. */
-function Screen({ onBack, onForward, stay, className, children }: { onBack: () => void; onForward?: (open: boolean) => void; /** Back is a step inside this screen (a skill's Forge back to the skill): the screen stays. */ stay?: boolean; className: string; children: ReactNode }) {
+function Screen({ onBack, onForward, stay, className, children, covered }: { covered?: boolean; onBack: () => void; onForward?: (open: boolean) => void; /** Back is a step inside this screen (a skill's Forge back to the skill): the screen stays. */ stay?: boolean; className: string; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const edge = useRef<"left" | "right">("left");
   const strip = useRef<HTMLElement | null>(null);
@@ -162,35 +162,46 @@ function Screen({ onBack, onForward, stay, className, children }: { onBack: () =
   });
   return (
     <Pop.Provider value={leave}>
-      <div className={className} ref={ref}>
+      <div className={className} ref={ref} inert={covered} aria-hidden={covered || undefined}>
         {children}
       </div>
     </Pop.Provider>
   );
 }
 
-/** The drawer's swipes, at the level with nothing to go back to: from the left edge it follows the finger out,
- *  and when open a swipe left puts it away. Past a third of the way (or with a flick) it goes, otherwise it springs back. */
-function useDrawerSwipe(shellRef: RefObject<HTMLDivElement | null>, panelRef: RefObject<HTMLElement | null>, open: boolean, setOpen: (on: boolean) => void) {
-  const place = (dx: number) => Math.min(1, Math.max(0, (open ? 1 : 0) + dx / (panelRef.current?.offsetWidth || 1)));
-  useHorizontalDrag(shellRef, {
-    accept: (t) => open || t.clientX <= 24,
-    begin: () => void shellRef.current!.classList.add("dragging"),
-    move: (dx) => shellRef.current!.style.setProperty("--open", String(place(dx))),
-    end: (dx, flick, cancelled) => {
-      const next = cancelled ? open : open ? !(place(dx) < 2 / 3 || flick < -0.5) : place(dx) > 1 / 3 || flick > 0.5;
-      shellRef.current!.classList.remove("dragging");
-      // Set here so it slides on from where the finger let go; React agrees after.
-      shellRef.current!.style.setProperty("--open", next ? "1" : "0");
-      setOpen(next);
-    },
-  });
+const TABS = [
+  { id: "today", Icon: House },
+  { id: "feed", Icon: Rss },
+  { id: "sources", Icon: BookOpen },
+  { id: "skills", Icon: GraduationCap },
+] as const;
+/** Keep the saved names for the two lists now reached from a tab (D345). */
+type TabId = typeof TABS[number]["id"] | "loose" | "archive";
+const TAB_NAMES: Record<TabId, string> = { today: "Today", feed: "Feed", sources: "Sources", skills: "Skills", loose: "No skill", archive: "Archive" };
+
+/** The four tabs share a scroller. A list pushed over one gets its own. Each keeps its place
+ *  through a tab change and across a relaunch. Pulling on Feed refreshes, elsewhere it searches. */
+function LibraryPage({ tab, onPull, children }: { tab: TabId; onPull: () => void; children: ReactNode }) {
+  const main = useRef<HTMLElement>(null);
+  const cue = useRef<HTMLDivElement>(null);
+  usePullToSearch(main, cue, onPull);
+  useKeptScroll(main, `phone:${tab}`);
+  return (
+    <>
+      <div className="phone-pull" ref={cue} aria-hidden="true">
+        {tab === "feed" ? <ArrowClockwise size={16} /> : <MagnifyingGlass size={16} />}
+      </div>
+      <main className="phone-page" ref={main}>{children}</main>
+    </>
+  );
 }
 
-/** `loose`: the sources filed under no skill, the Mac sidebar's No skill row (D345). `feed`: the posts of what he follows (D387). */
-type TabId = "today" | "feed" | "sources" | "loose" | "archive";
-/** A list's name, as its title and as the Back that returns to it. */
-const TAB_NAMES: Record<TabId, string> = { today: "Today", feed: "Feed", sources: "Sources", loose: "No skill", archive: "Archive" };
+/** Give a keyboard or VoiceOver a place to resume when the focused screen disappears (F399). */
+function focusDestination() {
+  const top = [...document.querySelectorAll(".phone-app > .phone-full")].at(-1);
+  const target = top ? top.querySelector<HTMLElement>(".phone-bar .phone-back") : document.querySelector<HTMLElement>(".phone-tabs [aria-current='page']");
+  target?.focus({ preventScroll: true });
+}
 
 /** Where he was, so a relaunch comes back to it, as Apple's apps do. */
 type Place = { tab: TabId; skill: string | null; /** The skill's Forge, or one try's page, open over its page. */ skillSub?: Sub; skillNote?: boolean; course?: string | null; settings?: boolean; openId: string | null; /** The source open is a Feed post not kept yet: its title. */ preview?: string; noting?: boolean; side?: SideTab; finishing?: boolean; review: { pick: string[] | null; source?: string; short?: boolean } | null };
@@ -332,13 +343,13 @@ function Rows({ lines, row, onOpen }: { lines: Line[]; row: RowActions; onOpen: 
 }
 
 /** Sources by To read and Done, as one list; `flat`: as given, no sections or courses (Archive, a course's lessons). */
-function SourceList({ title, items, onOpen, row, head, tools, flat, filters = [], empty = "Nothing here yet. Add one with +." }: { title: string; items: Item[] | null; onOpen: (id: string) => void; row: RowActions; head?: ReactNode; /** At the title's right: Filter and Select. */ tools?: ReactNode; flat?: boolean; filters?: Filter[]; empty?: ReactNode }) {
+function SourceList({ title, items, onOpen, row, head, tools, flat, filters = [], empty = "Nothing here yet. Add one with +." }: { title?: string; items: Item[] | null; onOpen: (id: string) => void; row: RowActions; head?: ReactNode; /** At the title's right: Filter and Select. */ tools?: ReactNode; flat?: boolean; filters?: Filter[]; empty?: ReactNode }) {
   // Pinned first, in the order they were pinned, as on the Mac's lists; then the latest touched.
   const sorted = [...(items ?? [])].sort(toReadOrder);
   return (
     <div className="phone-sources">
       <div className="phone-list-head">
-        <h1>{title}</h1>
+        {title && <h1>{title}</h1>}
         {tools}
       </div>
       {head}
@@ -411,13 +422,17 @@ const SKILL_TABS: HeadTabT<"toread" | "done">[] = [
 /** Sources a skill page lists before "Show all", as on the Mac, so Questions below stays in reach. */
 const SKILL_CAP = 8;
 
-/** The drawer's New skill: a name typed in place, as the Mac's sidebar and Files' New Folder do. Return or a tap
+/** New skill: a name typed in place, as the Mac's sidebar and Files' New Folder do. Return or a tap
  *  away makes it, and its page opens; empty, it goes away. A name he already has is refused in place. */
-function NewSkill({ skills, onDone }: { skills: Skill[]; onDone: (made: Skill | null) => void }) {
+function NewSkill({ skills, onDone, onFailed }: {
+  skills: Skill[];
+  onDone: (made: Skill | null, here?: boolean) => void;
+  onFailed: (why: string) => void;
+}) {
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // The drawer's last rows sit where the keyboard comes up: the field, and its refusal once shown, stay above it.
+  // The last rows in Skills sit where the keyboard comes up: the field, and its refusal once shown, stay above it.
   const form = useRef<HTMLFormElement>(null);
   // In braces: an effect may return only its clean-up, and a browser whose scrollIntoView answers with a promise
   // (Chromium does) had React call that promise as one, which took the whole app down (F446).
@@ -432,8 +447,11 @@ function NewSkill({ skills, onDone }: { skills: Skill[]; onDone: (made: Skill | 
     if (taken) return setError(`“${taken.name}” is taken`);
     setBusy(true);
     try {
-      onDone(await ore<Skill>("skills", "add", opt("name", n), opt("collection", "")));
+      const made = await ore<Skill>("skills", "add", opt("name", n), opt("collection", ""));
+      // As on the Mac, keep the write and its Undo when he has left this field. Leave his new page alone.
+      onDone(made, !!form.current && !form.current.closest("[inert]"));
     } catch (e) {
+      if (!form.current) return onFailed(errorText(e));
       setError(errorText(e));
       setBusy(false);
     }
@@ -460,7 +478,7 @@ function NewSkill({ skills, onDone }: { skills: Skill[]; onDone: (made: Skill | 
 
 /** Back slides its screen away, then closes it. `stay`: this Back is a step inside the screen (the note back to its source).
  *  `title`: the screen's name, shown small in the bar once its big title has scrolled up under it (iOS's large title). */
-function Back({ label, onClick, stay, title }: { label: string; onClick: () => void; stay?: boolean; title?: string }) {
+function Back({ label, onClick, stay, title, children }: { children?: ReactNode; label: string; onClick: () => void; stay?: boolean; title?: string }) {
   const pop = useContext(Pop);
   const bar = useRef<HTMLElement>(null);
   const [small, setSmall] = useState(false);
@@ -482,6 +500,7 @@ function Back({ label, onClick, stay, title }: { label: string; onClick: () => v
           {title}
         </span>
       )}
+      {children}
     </header>
   );
 }
@@ -489,6 +508,8 @@ function Back({ label, onClick, stay, title }: { label: string; onClick: () => v
 export function PhoneApp() {
   const [start] = useState(loadPlace);
   const [tab, setTab] = useState<TabId>(start.tab);
+  const rootTab = tab === "archive" ? "sources" : tab === "loose" ? "skills" : tab;
+  const child = tab === "archive" || tab === "loose" ? tab : null;
   const tabNow = useRef(tab);
   tabNow.current = tab;
   /** Feed posts open as previews; leaving one keeps it if he highlighted or wrote in it, else drops it (as on the Mac). */
@@ -505,13 +526,14 @@ export function PhoneApp() {
   const [skillNote, setSkillNote] = useState(!!start.skillNote);
   const [error, setError] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(start.openId);
-  // A source that closes with focus inside it (Archive from its own menu, real-use round 20) hands focus to the menu
-  // button, not to nothing, where VoiceOver and a keyboard have no place to go on from (F399, F1195).
-  const hadOpen = useRef(openId);
+  // Back may blur before its tap in WebKit. On closing a source or skill (Back, Archive, Undo),
+  // return focus to the screen revealed, including a note a link took him away from (F399, F1195).
+  const wasOpen = useRef({ openId, skill });
   useLayoutEffect(() => {
-    if (hadOpen.current && !openId && !document.querySelector(".phone-full") && (!document.activeElement || document.activeElement === document.body)) document.querySelector<HTMLElement>(".phone-bar [aria-label='Open menu']")?.focus({ preventScroll: true });
-    hadOpen.current = openId;
-  }, [openId]);
+    const left = (wasOpen.current.openId && !openId) || (wasOpen.current.skill && !skill);
+    if (left && (!document.activeElement || document.activeElement === document.body)) focusDestination();
+    wasOpen.current = { openId, skill };
+  }, [openId, skill]);
   /** The source open now, for a callback made while another was (Finish's moment). */
   const openNow = useRef(openId);
   openNow.current = openId;
@@ -562,17 +584,13 @@ export function PhoneApp() {
       setSide("note");
       return setNoting(true);
     }
-    // A page that held focus (a skill just made puts it on Back) hands it to the menu button as it closes,
-    // not to <body>, where keys have nothing to act on (F399).
-    const held = !!document.activeElement?.closest(".phone-full");
-    flushSync(() => setSkill(null));
-    if (held) document.querySelector<HTMLElement>(".phone-bar [aria-label='Open menu']")?.focus({ preventScroll: true });
+    setSkill(null);
   };
   const [skillQuery, setSkillQuery] = useState("");
   const [skillAll, setSkillAll] = useState(false);
   useEffect(() => (setSkillTab("toread"), setSkillQuery(""), setSkillAll(false)), [skill]);
   const [settings, setSettings] = useState(!!start.settings);
-  /** The New skill field at the end of the drawer's skills. */
+  /** The New skill field at the end of the Skills list. */
   const [naming, setNaming] = useState(false);
   const newSkillRef = useRef<HTMLButtonElement>(null);
   /** Add a link from a skill's page files it there. */
@@ -581,10 +599,6 @@ export function PhoneApp() {
   const { notify, progress, view: toast, history, undo, redo } = useToast();
   useNativeUndo(history, undo, redo);
   const actions = useRef([]);
-  const [drawer, setDrawer] = useState(false);
-  const shell = useRef<HTMLDivElement>(null);
-  const panel = useRef<HTMLElement>(null);
-  useDrawerSwipe(shell, panel, drawer, setDrawer);
   const [searching, setSearching] = useState(false);
   const [adding, setAdding] = useState(false);
   /** The Feed's Follow sheet: Add's sheet, taking one link to follow. */
@@ -592,21 +606,23 @@ export function PhoneApp() {
   const [waiting, setWaiting] = useState<Waiting[]>([]);
   /** Links he removed whose remove hasn't run yet: a refresh meanwhile doesn't show them again. */
   const removing = useRef(new Set<string>());
-  const main = useRef<HTMLElement>(null);
-  const cue = useRef<HTMLDivElement>(null);
-  // Rendered inside the touch's own handler, so iOS lets the field take focus and bring up the keyboard.
-  // On the Feed the pull checks for new posts, as Mail's and News's does; Search stays on its button.
+  // In the touch's handler, so iOS lets the field take focus and bring up the keyboard.
+  const search = () => flushSync(() => (setNaming(false), setSearching(true)));
   const feedRefresh = useRef<(() => void) | null>(null);
-  usePullToSearch(main, cue, () => (tabNow.current === "feed" ? feedRefresh.current?.() : flushSync(() => setSearching(true))));
-  // The lists share this one scroller: each keeps its own place, as Mail's tabs do (and across a relaunch).
-  useKeptScroll(main, `phone:${tab}`);
-  /** What narrows Sources: the Mac's Kind, Skill and Author (D286), let go on leaving the list. */
+  /** Keep Sources' filters together with its scroll position when he goes elsewhere and back. */
   const [filters, setFilters] = useState<Filter[]>([]);
   /** The sources picked to act on together (Mail's Select; the Mac's ⌘-click, D283), or null when a tap opens one. */
   const [picking, setPicking] = useState<string[] | null>(null);
   // A pick belongs to the list it was made in: another list, or a source or review opened over it, ends it.
   useEffect(() => setPicking(null), [tab, skill, course, openId, reviewing, skillTab]);
-  const go = (t: TabId) => ((backToSourceNote.current = null), setTab(t), setSkill(null), setCourse(null), setDrawer(false), setFilters([]));
+  const go = (t: TabId) => {
+    if (t === tab) return document.querySelector(".phone-root main")?.scrollTo({ top: 0 });
+    backToSourceNote.current = null;
+    setTab(t);
+    setNaming(false);
+    setSkill(null);
+    setCourse(null);
+  };
 
   useEffect(() => {
     try {
@@ -802,8 +818,8 @@ export function PhoneApp() {
       if (!(field instanceof HTMLElement)) return;
       // ...but never past the field he is typing in: Edit exercise's question sat above the foot, under the head.
       if (field.closest(".phone-full .review-body")) return field.scrollIntoView({ block: "nearest" });
-      // The drawer's New skill keeps its refusal under it in sight too.
-      if (field.closest(".phone-drawer")) return (field.closest("form") ?? field).scrollIntoView({ block: "nearest" });
+      // New skill keeps its refusal under it in sight too.
+      if (field.closest(".phone-skills")) return (field.closest("form") ?? field).scrollIntoView({ block: "nearest" });
       // The source note is one tall editor: bring the caret, not the editor, into view, once the screen has shrunk.
       if (field.isContentEditable) return void (field.closest(".phone-reader") && requestAnimationFrame(keepCaret));
       // Every other field, wherever it is (Settings' daily plan sat under the keyboard while a list of screens was kept
@@ -964,12 +980,7 @@ export function PhoneApp() {
   const addedText = (t: AddedText, show: boolean) => {
     const archived = (on: boolean) => () => {
       // Undo takes back the page the add opened too, as the Mac's does.
-      // Taken back by a shake, focus is in the page that goes: it is handed to the menu button, as a skill's is (F399).
-      if (on) {
-        const held = !!document.activeElement?.closest(".phone-full");
-        flushSync(() => setOpenId((id) => (id === t.id ? null : id)));
-        if (held && !document.querySelector(".phone-full")) document.querySelector<HTMLElement>(".phone-bar [aria-label='Open menu']")?.focus({ preventScroll: true });
-      }
+      if (on) setOpenId((id) => (id === t.id ? null : id));
       return ore("archive", t.id, ...(on ? [] : ["--undo"])).finally(() => void refresh());
     };
     const skillsTo = (ids: string[]) => () => ore("edit", t.id, "--skills", ids.join(",")).finally(() => void refresh());
@@ -1014,10 +1025,10 @@ export function PhoneApp() {
   const menuOf = skillMenu({
     skills,
     actions: skillActions(lists),
-    open: (s) => (setSkill(s.id), setDrawer(false)),
-    review: (s) => (setDrawer(false), setReviewing({ pick: [s.id], run: 0 })),
-    exercises: (s) => (setDrawer(false), setExercisesOf({ skill: s.id })),
-    edit: (s) => (setDrawer(false), setEditingSkill(s.id)),
+    open: (s) => setSkill(s.id),
+    review: (s) => setReviewing({ pick: [s.id], run: 0 }),
+    exercises: (s) => setExercisesOf({ skill: s.id }),
+    edit: (s) => setEditingSkill(s.id),
   });
   /** A course archived from its menu: every lesson, at once, with Undo; out of its lessons' list too. */
   const archiveCourse = (c: Extract<Line, { kind: "course" }>) => {
@@ -1224,25 +1235,35 @@ export function PhoneApp() {
     }).then((ok) => ok || void refresh());
   };
 
+  const pushed = !!(skillOf || courseOf.length || settings || over);
+  const covered = !!child || pushed;
+  const childItems = child === "archive" ? archived : loose;
+  const closeList = () => {
+    flushSync(() => go(rootTab));
+    const button = document.querySelector<HTMLElement>(".phone-root .phone-list-link");
+    if (button) button.focus({ preventScroll: true });
+    else focusDestination();
+  };
+  const add = (
+    <button className="phone-icon phone-add" aria-label="Add a source" onClick={() => (setNaming(false), setAdding(true))}>
+      <Plus size={16} aria-hidden="true" />
+    </button>
+  );
+
   return (
     <div className="phone-app">
-      <div className={`phone-shell${drawer ? " open" : ""}`} ref={shell} style={{ "--open": drawer ? 1 : 0 } as CSSProperties}>
+      <div className="phone-shell" inert={covered} aria-hidden={covered || undefined}>
         <div className="phone-root">
           <header className="phone-bar">
-            <button className="phone-back phone-icon" aria-label="Open menu" aria-expanded={drawer} onClick={() => setDrawer(true)}>
-              <SidebarSimple size={16} aria-hidden="true" />
-            </button>
-            <button className="phone-back phone-icon phone-add" aria-label="Add a source" onClick={() => setAdding(true)}>
-              <Plus size={16} aria-hidden="true" />
-            </button>
-            <button className="phone-back phone-icon" aria-label="Search" onClick={() => setSearching(true)}>
-              <MagnifyingGlass size={16} aria-hidden="true" />
-            </button>
+            <h1>{TAB_NAMES[rootTab]}</h1>
+            {rootTab === "today" && (
+              <button className="phone-icon" aria-label="Settings" onClick={() => setSettings(true)}>
+                <GearSix size={16} aria-hidden="true" />
+              </button>
+            )}
+            {add}
           </header>
-          <div className="phone-pull" ref={cue} aria-hidden="true">
-            {tab === "feed" ? <ArrowClockwise size={16} /> : <MagnifyingGlass size={16} />}
-          </div>
-          <main className="phone-page" ref={main}>
+          <LibraryPage tab={rootTab} onPull={rootTab === "feed" ? () => feedRefresh.current?.() : search}>
             {error && <p className="phone-error">{error}</p>}
             {/* The library is read from iCloud's folder at launch: a moment on a big one, said once it is felt. */}
             {!loaded && !error && (
@@ -1251,14 +1272,14 @@ export function PhoneApp() {
               </p>
             )}
             {/* A share's Open lands here: what is still downloading or being heard shows where he is looking. */}
-            {tab === "today" && waiting.length > 0 && (
+            {rootTab === "today" && waiting.length > 0 && (
               <div className="phone-sources phone-coming">
                 <WaitingLinks links={waiting} reading={reading} onRemove={removeWaiting} onRetry={() => void bringIn()} />
               </div>
             )}
-            {tab === "feed" ? (
+            {rootTab === "feed" ? (
               <PhoneFeed tick={feedTick} notify={notify} onOpen={openPost} onFollow={() => setFollowing(true)} refresh={feedRefresh} />
-            ) : tab === "today" ? (
+            ) : rootTab === "today" ? (
               <Home
                 items={items ?? []}
                 empty={items?.length === 0 && !waiting.length}
@@ -1280,147 +1301,153 @@ export function PhoneApp() {
                 skillMenu={menuOf}
                 notify={notify}
               />
+            ) : rootTab === "skills" ? (
+              <div className="phone-skills">
+                {/* Only while some source has no skill, as on the Mac: one read with no skill behind it has a place to be found. */}
+                {(loose?.length || tab === "loose") ? (
+                  <button className="phone-list-link" onClick={() => go("loose")}>
+                    <FileText size={16} aria-hidden="true" />
+                    <span className="phone-title">No skill</span>
+                  </button>
+                ) : null}
+                {/* The Mac sidebar's order (sidebarGroups): the skills in no collection first, with no heading beside collections. */}
+                {/* By place, not name: a heading renamed (or put back by Undo) stays the element that has focus. */}
+                {sidebarGroups(skills).map((g, i) => (
+                  <section key={i} className={g.bare ? "bare" : undefined}>
+                    {!g.bare &&
+                      (renamingCollection?.collection === g.collection ? (
+                        <input
+                          className="field phone-collection-name"
+                          aria-label="Collection name"
+                          defaultValue={renamingCollection.draft ?? g.collection}
+                          autoFocus
+                          enterKeyHint="done"
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") e.currentTarget.blur();
+                            else if (e.key === "Escape") (e.currentTarget.value = g.collection), e.currentTarget.blur();
+                          }}
+                          onBlur={(e) => {
+                            const typed = e.currentTarget.value;
+                            setRenamingCollection(null);
+                            // Refused, the field opens again with what he typed, to try again (TitleField's way).
+                            void menuOf.renameCollection(g.collection, typed).then((ok) => ok || setRenamingCollection({ collection: g.collection, draft: typed }));
+                            // Focus goes to the heading it became, not to <body> (Finder after a rename).
+                            requestAnimationFrame(() => [...document.querySelectorAll<HTMLElement>(".phone-skills h2[tabindex]")].find((h) => [typed.trim(), g.collection].includes(h.textContent ?? ""))?.focus({ preventScroll: true }));
+                          }}
+                        />
+                      ) : (
+                        <WithMenu actions={() => menuOf.collection(g.collection, () => setRenamingCollection({ collection: g.collection }))} hold>
+                          <h2 tabIndex={0}>{g.name}</h2>
+                        </WithMenu>
+                      ))}
+                    {g.skills.map((s) => (
+                      <WithMenu key={s.id} actions={() => menuOf(s)} hold>
+                        <button onClick={() => (setNaming(false), setSkill(s.id))}>
+                          <SkillIcon icon={s.icon} color={s.color} dot />
+                          <span className="phone-title">{s.name}</span>
+                        </button>
+                      </WithMenu>
+                    ))}
+                  </section>
+                ))}
+                {naming ? (
+                  <NewSkill skills={skills} onFailed={(why) => notify(why, "error")} onDone={(made, here = true) => {
+                    // Made, the keyboard goes as its page opens (Files' New Folder); let go, focus goes back to New skill.
+                    flushSync(() => {
+                      if (here) setNaming(false);
+                      if (!made) return;
+                      setSkills((all) => all.some((s) => s.id === made.id) ? all : [...all, made]);
+                      if (here) setSkill(made.id);
+                    });
+                    if (!made) return newSkillRef.current?.focus({ preventScroll: true });
+                    // Focus on its page's Back, not on <body>: the keyboard goes, and keys still have a place to act.
+                    if (here) focusDestination();
+                    // On the history, as on the Mac: Undo deletes it (F160).
+                    // Undone, its page closes and focus goes to Skills.
+                    skillMade(made, notify, () => void refresh(), (id) => {
+                      if (skillNow.current === id) setSkill(null);
+                    });
+                    void refresh();
+                  }} />
+                ) : (
+                  <button ref={newSkillRef} className="phone-new" onClick={() => setNaming(true)}>
+                    <Plus size={16} aria-hidden="true" />
+                    <span className="phone-title">New skill</span>
+                  </button>
+                )}
+              </div>
             ) : (
               <SourceList
-                title={TAB_NAMES[tab]}
-                items={tab === "archive" ? archived : tab === "loose" ? loose : shownItems}
+                items={shownItems}
                 onOpen={open}
                 row={row}
-                flat={tab === "archive"}
-                filters={tab === "sources" ? filters : []}
+                filters={filters}
                 tools={
                   <>
-                    {tab === "sources" && !picking && !!items?.length && <MoreButton label="Filter by kind, skill or author" className="phone-head-tool" icon="Filter" actions={filterActions} />}
-                    {select(tab === "archive" ? archived : tab === "loose" ? loose : shownItems)}
+                    <button className="phone-head-tool phone-list-link" onClick={() => go("archive")}>
+                      <Archive size={16} aria-hidden="true" />Archive
+                    </button>
+                    {!picking && !!items?.length && <MoreButton label="Filter by kind, skill or author" className="phone-head-tool" icon="Filter" actions={filterActions} />}
+                    {select(shownItems)}
                   </>
                 }
                 head={
-                  tab === "sources" && (
-                    <>
-                      {filters.length > 0 && (
-                        <div className="phone-filters">
-                          {filters.map((f) => (
-                            <button key={f.field} className="phone-filter-tag" aria-label={`Remove the ${f.field} filter: ${summary(f, valueLabel(f))}`} onClick={() => setFilters((all) => all.filter((x) => x.field !== f.field))}>
-                              <span>{summary(f, valueLabel(f))}</span>
-                              <XSmall aria-hidden="true" />
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                      <WaitingLinks links={waiting} reading={reading} onRemove={removeWaiting} onRetry={() => void bringIn()} />
-                    </>
-                  )
+                  <>
+                    {filters.length > 0 && (
+                      <div className="phone-filters">
+                        {filters.map((f) => (
+                          <button key={f.field} className="phone-filter-tag" aria-label={`Remove the ${f.field} filter: ${summary(f, valueLabel(f))}`} onClick={() => setFilters((all) => all.filter((x) => x.field !== f.field))}>
+                            <span>{summary(f, valueLabel(f))}</span>
+                            <XSmall aria-hidden="true" />
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    <WaitingLinks links={waiting} reading={reading} onRemove={removeWaiting} onRetry={() => void bringIn()} />
+                  </>
                 }
                 empty={
-                  tab === "archive" ? "Nothing archived. Swipe a source left to archive it."
-                  : tab === "sources" && filters.length && items?.length ? <>No sources match these filters. <button className="link clear-filters" onClick={() => setFilters([])}>Clear them</button></>
+                  filters.length && items?.length ? <>No sources match these filters. <button className="link clear-filters" onClick={() => setFilters([])}>Clear them</button></>
                   : waiting.length ? "" : undefined
                 }
               />
             )}
-          </main>
+          </LibraryPage>
+          <nav className="phone-tabs" aria-label="Library">
+            {TABS.map(({ id, Icon }) => (
+              <button key={id} aria-current={rootTab === id ? "page" : undefined} onClick={() => go(id)}>
+                <Icon size={16} aria-hidden="true" />{TAB_NAMES[id]}
+              </button>
+            ))}
+            <button aria-label="Search" aria-haspopup="dialog" aria-expanded={searching} onClick={search}>
+              <MagnifyingGlass size={16} aria-hidden="true" />Search
+            </button>
+          </nav>
         </div>
-        <button className="phone-scrim" aria-label="Close menu" tabIndex={drawer ? 0 : -1} onClick={() => setDrawer(false)} />
-        <nav aria-label="Library" className="phone-drawer" ref={panel} inert={!drawer}>
-          <button aria-current={tab === "today" ? "page" : undefined} onClick={() => go("today")}>
-            <House size={16} weight={tab === "today" ? "fill" : "regular"} aria-hidden="true" />
-            <span className="phone-title">Today</span>
-          </button>
-          {/* Under Today, as the Mac's sidebar has it under Home. */}
-          <button aria-current={tab === "feed" ? "page" : undefined} onClick={() => go("feed")}>
-            <Rss size={16} weight={tab === "feed" ? "fill" : "regular"} aria-hidden="true" />
-            <span className="phone-title">Feed</span>
-          </button>
-          <button aria-current={tab === "sources" ? "page" : undefined} onClick={() => go("sources")}>
-            <BookOpen size={16} weight={tab === "sources" ? "fill" : "regular"} aria-hidden="true" />
-            <span className="phone-title">Sources</span>
-          </button>
-          {/* Only while some source has no skill, as on the Mac: one read with no skill behind it has a place to be found. */}
-          {(loose?.length || tab === "loose") ? (
-            <button aria-current={tab === "loose" ? "page" : undefined} onClick={() => go("loose")}>
-              <FileText size={16} weight={tab === "loose" ? "fill" : "regular"} aria-hidden="true" />
-              <span className="phone-title">No skill</span>
-            </button>
-          ) : null}
-          <button aria-current={tab === "archive" ? "page" : undefined} onClick={() => go("archive")}>
-            <Archive size={16} aria-hidden="true" />
-            <span className="phone-title">Archive</span>
-          </button>
-          {/* The Mac sidebar's order (sidebarGroups): the skills in no collection first, with no heading beside collections. */}
-          {/* By place, not name: a heading renamed (or put back by Undo) stays the element that has focus. */}
-          {sidebarGroups(skills).map((g, i) => (
-            <section key={i} className={g.bare ? "bare" : undefined}>
-              {!g.bare &&
-                (renamingCollection?.collection === g.collection ? (
-                  <input
-                    className="field phone-collection-name"
-                    aria-label="Collection name"
-                    defaultValue={renamingCollection.draft ?? g.collection}
-                    autoFocus
-                    enterKeyHint="done"
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") e.currentTarget.blur();
-                      else if (e.key === "Escape") (e.currentTarget.value = g.collection), e.currentTarget.blur();
-                    }}
-                    onBlur={(e) => {
-                      const typed = e.currentTarget.value;
-                      setRenamingCollection(null);
-                      // Refused, the field opens again with what he typed, to try again (TitleField's way).
-                      void menuOf.renameCollection(g.collection, typed).then((ok) => ok || setRenamingCollection({ collection: g.collection, draft: typed }));
-                      // Focus goes to the heading it became, not to <body> (Finder after a rename).
-                      requestAnimationFrame(() => [...document.querySelectorAll<HTMLElement>(".phone-drawer h2[tabindex]")].find((h) => [typed.trim(), g.collection].includes(h.textContent ?? ""))?.focus({ preventScroll: true }));
-                    }}
-                  />
-                ) : (
-                  <WithMenu actions={() => menuOf.collection(g.collection, () => setRenamingCollection({ collection: g.collection }))} hold>
-                    <h2 tabIndex={0}>{g.name}</h2>
-                  </WithMenu>
-                ))}
-              {g.skills.map((s) => (
-                <WithMenu key={s.id} actions={() => menuOf(s)} hold>
-                  <button onClick={() => (setSkill(s.id), setDrawer(false))}>
-                    <SkillIcon icon={s.icon} color={s.color} dot />
-                    <span className="phone-title">{s.name}</span>
-                  </button>
-                </WithMenu>
-              ))}
-            </section>
-          ))}
-          {naming ? (
-            <NewSkill skills={skills} onDone={(made) => {
-              // Made, the keyboard goes as its page opens (Files' New Folder); let go, focus goes back to New skill.
-              flushSync(() => {
-                setNaming(false);
-                if (!made) return;
-                setSkills((all) => [...all, made]);
-                setSkill(made.id);
-                setDrawer(false);
-              });
-              if (!made) return newSkillRef.current?.focus({ preventScroll: true });
-              // Focus on its page's Back, not on <body>: the keyboard goes, and keys still have a place to act.
-              document.querySelector<HTMLElement>(".phone-full .phone-back")?.focus({ preventScroll: true });
-              // On the history, as on the Mac: Undo deletes it (F160).
-              // Undone, its page closes and focus goes to the menu button that leads back to it.
-              skillMade(made, notify, () => void refresh(), (id) => {
-                if (skillNow.current !== id) return;
-                flushSync(() => setSkill(null));
-                document.querySelector<HTMLElement>(".phone-bar [aria-label='Open menu']")?.focus({ preventScroll: true });
-              });
-              void refresh();
-            }} />
-          ) : (
-            <button ref={newSkillRef} className="phone-drawer-quiet" onClick={() => setNaming(true)}>
-              <Plus size={16} aria-hidden="true" />
-              <span className="phone-title">New skill</span>
-            </button>
-          )}
-          <button className="phone-drawer-foot" onClick={() => (setSettings(true), setDrawer(false))}>
-            <GearSix size={16} aria-hidden="true" />
-            <span className="phone-title">Settings</span>
-          </button>
-        </nav>
       </div>
-      {/* A skill's page (D46 in one column), pushed from Today or the drawer; a source opens over it. */}
+      {child && (
+        <Screen className="phone-full phone-sublist" onBack={closeList} covered={pushed}>
+          <Back label={TAB_NAMES[rootTab]} title={TAB_NAMES[child]} onClick={closeList}>
+            {add}
+            <button className="phone-icon" aria-label="Search" onClick={search}>
+              <MagnifyingGlass size={16} aria-hidden="true" />
+            </button>
+          </Back>
+          <LibraryPage tab={child} onPull={search}>
+            {error && <p className="phone-error">{error}</p>}
+            <SourceList
+              title={TAB_NAMES[child]}
+              items={childItems}
+              onOpen={open}
+              row={row}
+              flat={child === "archive"}
+              tools={select(childItems)}
+              empty={child === "archive" ? "Nothing archived. Swipe a source left to archive it." : undefined}
+            />
+          </LibraryPage>
+        </Screen>
+      )}
+      {/* A skill's page (D46 in one column), pushed from Today or Skills. A source opens over it. */}
       {skill && skillOf && (
         <Screen className="phone-full" onBack={skillBack} stay={viaForge}>
           <Back label={skillSub === "forge" ? skillOf.name : viaForge ? "Forge" : backToSourceNote.current?.skill === skill ? "Back" : TAB_NAMES[tab]} stay={viaForge} onClick={skillBack} />
@@ -1507,11 +1534,11 @@ export function PhoneApp() {
         <Palette
           actions={[
             { id: "review", label: "Start review", keywords: ["cards", "quiz"], run: () => setReviewing({ pick: null, run: 0 }) },
-            { id: "today", label: "Today", keywords: ["home"], run: () => setTab("today") },
+            { id: "today", label: "Today", keywords: ["home"], run: () => go("today") },
             { id: "feed", label: "Feed", keywords: ["posts", "blogs", "newsletters"], run: () => go("feed") },
             { id: "follow", label: "Follow a feed…", keywords: ["rss", "newsletter", "blog", "subscribe", "channel"], typed: true, run: () => setFollowing(true) },
-            { id: "sources", label: "Sources", keywords: ["library"], run: () => setTab("sources") },
-            ...(loose?.length ? [{ id: "loose", label: "No skill", keywords: ["unfiled", "sources"], run: () => setTab("loose") }] : []),
+            { id: "sources", label: "Sources", keywords: ["library"], run: () => go("sources") },
+            ...(loose?.length ? [{ id: "loose", label: "No skill", keywords: ["unfiled", "sources"], run: () => go("loose") }] : []),
           ]}
           recent={[...(items ?? [])].sort((a, b) => touched(b).localeCompare(touched(a))).slice(0, 8)}
           items={items ?? []}

@@ -300,8 +300,7 @@ const phoneSteps: typeof steps = [
     await page.locator(".phone-opening").waitFor({ state: "detached" });
   }, true)],
   ["iPhone: Sources list", async (page) => measure(page, async () => {
-    await page.getByRole("button", { name: "Open menu" }).tap();
-    await page.locator(".phone-drawer button").filter({ hasText: "Sources" }).tap();
+    await page.getByRole("navigation", { name: "Library" }).getByRole("button", { name: "Sources" }).tap();
     await page.locator(".phone-sources button").filter({ hasText: BIG }).first().waitFor();
   })],
   ["iPhone: open the 6 MB book", async (page) => measure(page, async () => {
@@ -352,8 +351,7 @@ phoneSteps.push(["iPhone: open the 1.5 MB book", async (page) => {
   await page.evaluate(() => localStorage.removeItem("ore-phone-place"));
   await page.goto(phoneUrl);
   await page.locator(".phone-opening").waitFor({ state: "detached" });
-  await page.getByRole("button", { name: "Open menu" }).tap();
-  await page.locator(".phone-drawer button").filter({ hasText: "Sources" }).tap();
+  await page.getByRole("navigation", { name: "Library" }).getByRole("button", { name: "Sources" }).tap();
   const row = page.locator(".phone-sources button").filter({ hasText: BOOK }).first();
   await row.waitFor();
   return measure(page, async () => {

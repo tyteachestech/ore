@@ -1,7 +1,7 @@
 import { readGuard } from "./reads";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { citedRange } from "./cite-pills";
-import { Copy, Eraser, NotePencil, Trash, ArrowLeft, CaretDown, CaretLeft, CaretRight, CaretUp, Check, Eye, EyeSlash, MagnifyingGlass, Pause, Play, SidebarRight, Subtitles, X } from "./icons";
+import { Copy, Eraser, Trash, ArrowLeft, CaretDown, CaretLeft, CaretRight, CaretUp, Check, Eye, EyeSlash, MagnifyingGlass, NotePencil, Pause, Play, Question, SidebarRight, Stack, Subtitles, X } from "./icons";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import * as HoverCard from "@radix-ui/react-hover-card";
 import { Children, createContext, Fragment, isValidElement, lazy, memo, Suspense, useContext, type CSSProperties, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type TouchEvent, type ReactNode, type RefObject } from "react";
@@ -50,7 +50,7 @@ import type { LinkTarget, NoteEditorHandle, SourceQuote } from "./editor/NoteEdi
 import { headingAt, sourceHeadings } from "./source-headings";
 import { CodeBlock } from "./Code";
 import { clickBelow, SidePanel, SidePanelFrame, SourceNoteBody, useSourceNote, type SideTab } from "./Notes";
-import { Position, ReadingPill } from "./Outline";
+import { Position, ReadingSections } from "./Outline";
 import { openOriginal, playerLink, originalLabel, pathOf, pubDate, revealInFinder } from "./original";
 import { change } from "./change";
 import { sourceActions } from "./list-actions";
@@ -3682,23 +3682,30 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   // highlight types show at the bottom of the screen (under the selection, iOS's Copy bar covers
   // them), as Apple Books shows its colours after a selection. One tap makes that type of highlight
   // and opens its popup. They act on pointerdown: a tap clears the selection before any click.
-  const [touchSel, setTouchSel] = useState(false);
+  const [touchSel, setTouchSel] = useState<"moving" | "ready" | null>(null);
   // The settled selection: iOS clears it when the button is touched, before any click arrives.
   const touchRange = useRef<Range | null>(null);
   useEffect(() => {
     if (!PHONE) return;
     let timer = 0;
+    const selected = () => {
+      const sel = window.getSelection();
+      const el = docEl.current;
+      if (!sel || sel.isCollapsed || !sel.rangeCount || !el) return null;
+      const r = sel.getRangeAt(0);
+      return el.contains(r.startContainer) && el.contains(r.endContainer) ? r : null;
+    };
     const settle = () => {
       clearTimeout(timer);
-      setTouchSel(false);
+      if (!selected()) return setTouchSel(null);
+      // Clear the full-width bar as soon as the handle moves. Waiting for the colours left the
+      // bottom line under a button, so dragging to it could no longer turn the page.
+      setTouchSel("moving");
       timer = window.setTimeout(() => {
-        const sel = window.getSelection();
-        const el = docEl.current;
-        if (!sel || sel.isCollapsed || !sel.rangeCount || !el) return;
-        const r = sel.getRangeAt(0);
-        if (!el.contains(r.startContainer) || !el.contains(r.endContainer)) return;
+        const r = selected();
+        if (!r) return setTouchSel(null);
         touchRange.current = r.cloneRange();
-        setTouchSel(true);
+        setTouchSel("ready");
       }, 300);
     };
     document.addEventListener("selectionchange", settle);
@@ -3772,7 +3779,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const highlightSelection = (intent: Intent) => {
     const r = touchRange.current;
     touchRange.current = null;
-    setTouchSel(false);
+    setTouchSel(null);
     if (!r || r.collapsed) return;
     // Inside a highlight he already made, that one opens with its note, as on the Mac (it made a second, empty one
     // inside the first: real-use round 15). A kind he tapped is given to it; plain Highlight leaves its kind.
@@ -4105,11 +4112,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const menuActions = actions.filter((a) => !a.paletteOnly);
   // Nothing to finish while its text is still owed (an episode coming in, D227).
   const canFinish = !!doc && doc.status !== "done" && !doc.preview && !(doc.owed?.length && !doc.body.trim());
-  // On the phone Finish lives here and at the end of the source; the top bar stays Back and ⋯ (D156).
-  const phoneActions = menuActions.filter((a) => !["reveal", "path", "questions", "pin"].includes(a.id) && (a.id !== "original" || !!doc?.url));
-  const shownActions = PHONE
-    ? [...phoneActions.filter((a) => a.id === "finish").map((a) => ({ ...a, label: "Finish", hint: undefined })), ...phoneActions.filter((a) => a.id !== "finish")].map((a, i) => (i ? a : { ...a, divider: false }))
-    : menuActions;
+  const shownActions = PHONE ? phoneSourceActions(menuActions, !!doc?.url) : menuActions;
 
   if (error)
     return (
@@ -4370,7 +4373,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           }}
         />
       )}
-      {touchSel && !popup && !closedBook && (
+      {touchSel === "ready" && !popup && !closedBook && (
         <div className="touch-highlight" role="group" aria-label="Highlight as">
           {INTENTS.map((i) => {
             const Glyph = ICON[i];
@@ -4726,8 +4729,6 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       </div>
       {/* After the text, so Tab reaches the outline once the source's own head is behind him. */}
       {!closedBook && !asTranscript && !PHONE && <Position scroll={scrollRef} doc={docEl.current} ready={ready} onJump={markPlace} early={{ doc: drawing.current, text: shownBody ?? "", tick: drawnTick }} />}
-      {/* The phone has no room for the rail: the pill at the top says where he is and opens the sections (D152). */}
-      {!closedBook && !asTranscript && !find.open && PHONE && <ReadingPill scroll={scrollRef} doc={docEl.current} ready={ready} onJump={markPlace} early={{ doc: drawing.current, text: shownBody ?? "", tick: drawnTick }} />}
       {tip && !popup && (
         // A preview stays on screen at a phone's width too. A highlight note's is at most six lines
         // (styles.css), above the pointer when there is no room below; a footnote's is whole, below its
@@ -4743,14 +4744,15 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         </div>
       )}
       {PHONE && !closedBook && !find.open && (
-        <div className="phone-tools">
+        <div className="phone-tools" role="group" aria-label="Reading tools" inert={barsHidden || !!touchSel}>
+          {!asTranscript && <ReadingSections scroll={scrollRef} doc={docEl.current} ready={ready} onJump={markPlace} early={{ doc: drawing.current, text: shownBody ?? "", tick: drawnTick }} />}
           {away !== "down" && collected}
-          <button className={notes.text?.trim() ? "has" : ""} onClick={() => p.onShowSide("note")}>
-            {notes.text?.trim() ? "Note" : "+ Note"}
+          <button className={`phone-note-tool${notes.text?.trim() ? " has" : ""}`} onClick={() => p.onShowSide("note")}>
+            <NotePencil size={16} aria-hidden="true" />Note
           </button>
           {readingFor && <PhoneReadingFor qs={doc.prequestions!} onOpen={() => setPreqAsk((n) => n + 1)} />}
           <button aria-label="Find in source" onClick={openFind}>
-            <MagnifyingGlass size={16} aria-hidden="true" />
+            <MagnifyingGlass size={16} aria-hidden="true" />Find
           </button>
         </div>
       )}
@@ -4973,9 +4975,30 @@ function ReadingFor({ qs, onOpen }: { qs: NonNullable<Doc["prequestions"]>; onOp
   );
 }
 
-/** D179 on the iPhone: no hover there, so the chip is a ? in the source's bottom bar and a tap lists the questions
- *  with his guesses in a bottom sheet, as the reading pill lists the sections. A question goes to the block at the
- *  top, where he answers it. */
+/** The phone keeps study within one tap of ⋯. Leave every other action in reach, including one a
+ *  particular source adds, like a PDF's original page. Archive and Restore stay last, on their own. */
+function phoneSourceActions(actions: MenuAction[], url: boolean): MenuAction[] {
+  const quick: Record<string, string> = { finish: "Finish", "review-source": "Review", "card-here": "Key point", collected: "Collected" };
+  const study: MenuAction[] = [], source: MenuAction[] = [], tools: MenuAction[] = [], archive: MenuAction[] = [];
+  for (const action of actions) {
+    const { id } = action;
+    if (["reveal", "path", "questions", "pin"].includes(id) || (id === "original" && !url)) continue;
+    if (id === "archive") {
+      archive.push(action);
+      continue;
+    }
+    const row = { ...action, divider: false };
+    if (quick[id]) study.push({ ...row, sheetQuick: quick[id], icon: id === "collected" ? <Stack /> : row.icon });
+    else if (["keep", "rename", "author", "toread", "skills", "importance"].includes(id)) source.push(row);
+    else tools.push(row);
+  }
+  if (study[0]) study[0].sheetHeading = "Study";
+  if (source[0]) source[0].sheetHeading = "Source";
+  if (tools[0]) tools[0].sheetHeading = "Tools";
+  return [...study, ...source, ...tools, ...archive];
+}
+
+/** D179 on the iPhone: Questions shows his guesses in a sheet. A tap returns to where he answers. */
 function PhoneReadingFor({ qs, onOpen }: { qs: NonNullable<Doc["prequestions"]>; onOpen: () => void }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -4984,7 +5007,7 @@ function PhoneReadingFor({ qs, onOpen }: { qs: NonNullable<Doc["prequestions"]>;
   return (
     <>
       <button className="reading-for" aria-label={readingFor(qs.length)} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
-        <PixelQuestion size={14} aria-hidden="true" />
+        <Question size={16} aria-hidden="true" />Questions
       </button>
       {open && sheetLayer(
         <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && letDown(box.current, close)}>

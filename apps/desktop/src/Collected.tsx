@@ -1,5 +1,5 @@
 import { hasMark, markText } from "../../../packages/core/src/marks";
-import { CaretRight, Plus } from "./icons";
+import { CaretRight, Plus, Stack } from "./icons";
 import { keepKeysIn } from "./keys";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { Hint } from "./Hint";
@@ -103,8 +103,8 @@ export function Collected({ anns, ready, rectOf, onOpen, kind, fit = "all" }: Pr
     const chip = f && chips.current.get(f.intent);
     fly.current = null;
     if (!f || !chip) return;
-    const to = chip.getBoundingClientRect();
-    const x1 = to.left + 16, y1 = to.top + to.height / 2;
+    const to = (PHONE ? chip.querySelector("svg") ?? chip : chip).getBoundingClientRect();
+    const x1 = to.left + (PHONE ? to.width / 2 : 16), y1 = to.top + to.height / 2;
     for (let i = 0; i < ORE; i++) {
       const dot = document.createElement("div");
       dot.className = `collect-fly ${f.intent}`;
@@ -122,11 +122,11 @@ export function Collected({ anns, ready, rectOf, onOpen, kind, fit = "all" }: Pr
   }, [flown]);
 
   const total = anns.length;
-  if (!total || fit === "none") return null;
+  if ((!total && !PHONE) || fit === "none") return null;
   const shown = INTENTS.filter((i) => counts[i] > 0);
 
-  // The iPhone's top bar has room for one count beside Back (Tyler, 2026-11-06): every type's dot flies
-  // into it. So does a Mac toolbar too narrow for a chip per type.
+  // The phone keeps one Collected button in reach even before his first highlight. A narrow Mac
+  // toolbar shares the single count once there is something to show.
   if (PHONE || fit === "one")
     return (
       <div className="collected" role="group" aria-label="Collected in this source">
@@ -138,7 +138,8 @@ export function Collected({ anns, ready, rectOf, onOpen, kind, fit = "all" }: Pr
           onClick={() => onOpen()}
         >
           {pop && <span className="plus" aria-hidden="true">+1</span>}
-          Collected {total}
+          {PHONE && <Stack size={16} aria-hidden="true" />}
+          {total ? `Collected ${total}` : "Collected"}
         </button>
       </div>
     );

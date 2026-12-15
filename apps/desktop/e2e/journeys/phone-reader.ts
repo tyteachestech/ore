@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { type Locator, type Page } from "playwright";
 import { $ } from "bun";
-import { AGENTS, doubleTap, askFieldIsPlain, fits44, itemFile, journey, longPassages, macChanges, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, pointAt, press as hold, tap, TESTING, until } from "../harness";
+import { AGENTS, doubleTap, askFieldIsPlain, fits44, itemFile, journey, longPassages, macChanges, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, pointAt, press as hold, tap, TESTING, until, phoneTab } from "../harness";
 
 // iPhone sizes, not the Mac's (Tyler 2026-11-13, option A): list titles 17 pt, every tap 44 pt, the bar's buttons round.
 journey("phone: Finish comes straight after a source's text, with the room for the bars under it (F88)", async (page) => {
@@ -23,13 +23,56 @@ journey("phone: Finish comes straight after a source's text, with the room for t
 
 journey("phone: Find makes room for Finish, and closing it brings Sections back (F428)", async (page) => {
   await phoneSource(page, TESTING);
-  const pill = page.locator(".phone-reader .read-pill");
-  await pill.waitFor();
+  const sections = page.locator(".phone-reader .read-sections");
+  await sections.waitFor();
   await tap(page, page.getByRole("button", { name: "Find in source", exact: true }));
   await page.locator(".find-bar input").waitFor();
-  if (await pill.isVisible()) throw new Error("Sections can still cover Finish during Find");
+  if (await sections.isVisible()) throw new Error("Sections can still cover Finish during Find");
   await tap(page, page.getByRole("button", { name: "Close find" }));
-  await pill.waitFor();
+  await sections.waitFor();
+}, "phone");
+
+journey("phone: Source actions puts study first, keeps the file tools and opens Review", async (page) => {
+  await phoneSource(page, TESTING);
+  await tap(page, page.getByRole("button", { name: "Source actions" }));
+  const sheet = page.getByRole("dialog", { name: "Source actions" });
+  await sheet.waitFor();
+  const order = (await sheet.locator("button .name, h2").allTextContents()).join("|");
+  if (!/^Finish\|Review\|Key point\|Collected\|Source\|Rename…\|(Edit|Add) author…\|Skills\|Importance\|Tools\|Edit exercises…\|Copy as Markdown\|Archive$/.test(order))
+    throw new Error(`Source actions: ${order}`);
+  const study = sheet.getByRole("group", { name: "Study" });
+  for (const [width, large] of [[390, false], [390, true], [320, true]] as const) {
+    if (large) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.evaluate(() => {
+        document.documentElement.style.setProperty("--type", String(28 / 17));
+        document.documentElement.style.setProperty("--bold", "1");
+      });
+    }
+    await until("the sheet fits after changing text size", () => sheet.evaluate((el) => {
+      const list = el.querySelector(".pick-list")!;
+      return Math.abs(list.clientHeight - list.parentElement!.clientHeight) <= 1 && el.getBoundingClientRect().bottom <= innerHeight + 1;
+    }));
+    const archive = sheet.getByRole("button", { name: "Archive", exact: true });
+    if (!(await archive.evaluate((b) => b.getBoundingClientRect().bottom <= b.closest(".pick-list")!.getBoundingClientRect().bottom + 1)))
+      throw new Error("Archive is cut off on a screen with room for the whole sheet");
+    const buttons = await study.getByRole("button").evaluateAll((buttons) => buttons.map((b) => {
+      const r = b.getBoundingClientRect(), label = b.querySelector(".name")!;
+      return { top: r.top, fits: r.width >= 44 && r.height >= 44 && label.scrollWidth <= label.clientWidth + 1 &&
+        !!b.querySelector("svg") && b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) };
+    }));
+    if (buttons.length !== 4 || buttons.some((b) => !b.fits) || new Set(buttons.map((b) => b.top)).size !== (large ? 2 : 1))
+      throw new Error(`Study actions at ${large ? "large" : "regular"} size: ${JSON.stringify(buttons)}`);
+  }
+  await tap(page, study.getByRole("button", { name: "Review this source" }));
+  const review = page.locator(".phone-full .review");
+  await review.locator("#review-check").waitFor();
+  // A fast push could end this check before the exercise appeared. At this size Hint ran off the left.
+  await until("the answer actions fit the narrow screen", () => review.locator(".review-card > .review-foot button").evaluateAll((buttons) =>
+    buttons.length >= 2 && buttons.every((b) => {
+      const r = b.getBoundingClientRect();
+      return r.left >= 0 && r.right <= innerWidth && r.width >= 44 && r.height >= 44 && b.scrollWidth <= b.clientWidth + 1;
+    })));
 }, "phone");
 
 journey("phone: every row of a source's ⋯ sheet has its icon", async (page) => {
@@ -52,8 +95,7 @@ journey("phone: Move to To read from a done source's ⋯ moves it, and it stays 
   await toRead.getByText("The Story Spine").waitFor();
   await page.reload();
   await page.locator(".phone-app").waitFor();
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Sources" }));
+  await phoneTab(page, "Sources");
   await toRead.getByText("The Story Spine").waitFor();
 }, "phone");
 
@@ -119,15 +161,14 @@ journey("phone: a long title on Today and in Sources shows on two lines, with th
     const pic = row.querySelector(".thumb")!.getBoundingClientRect();
     const line = row.querySelector(".thumb-line")!;
     const at = line.getBoundingClientRect();
-    // On the picture, at its foot: the line takes no room of its own, and the picture is as big as the row.
+    // The line takes no room of its own under a picture or its compact format icon.
     // The line is shown and the dots are not (D326).
     const shown = getComputedStyle(line).display !== "none" && !(row.querySelector(".dot-bar") && getComputedStyle(row.querySelector(".dot-bar")!).display !== "none");
-    return shown && pic.width >= 112 && at.top >= pic.top && Math.abs(at.bottom - pic.bottom) <= 6 && at.left >= pic.left - 1 && at.right <= pic.right + 1;
+    return shown && pic.width === (row.querySelector("img.thumb") ? 112 : 44) && at.top >= pic.top && Math.abs(at.bottom - pic.bottom) <= 6 && at.left >= pic.left - 1 && at.right <= pic.right + 1;
   });
-  if (!meter) throw new Error("Today: the reading line is not on the foot of a 112 pt picture");
+  if (!meter) throw new Error("Today: the reading line is not on the foot of the picture or format icon");
   await page.evaluate(() => document.documentElement.style.setProperty("--type", "1"));
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Sources" }));
+  await phoneTab(page, "Sources");
   await page.locator(".phone-sources li button").first().waitFor();
   await check("Sources", ".phone-sources li button", ".phone-lined > span");
 }, "phone");
@@ -163,27 +204,34 @@ journey("phone: reopening on a source while the library can't be listed still op
 journey("phone: a file picked with + is read on the phone; a picture waits for the Mac's text recognition", async (page) => {
   // D235: the file is saved to the inbox beside its item, then imported here like a link.
   const files = join(import.meta.dir, "../../../../packages/core/test/fixtures/intake/files");
-  const pick = async (name: string) => {
+  const pick = async (name: string, photo = false) => {
     await tap(page, page.getByRole("button", { name: "Add a source", exact: true }));
-    const chooser = page.waitForEvent("filechooser");
-    await tap(page, page.getByRole("button", { name: "Choose a file or photo" }));
-    await (await chooser).setFiles(join(files, name));
+    const sheet = page.getByRole("dialog", { name: "Add a source" });
+    const button = sheet.getByRole("button", { name: photo ? "Photo library" : "Choose a file", exact: true });
+    await button.waitFor();
+    const [chooser] = await Promise.all([page.waitForEvent("filechooser"), tap(page, button)]);
+    const types = (await chooser.element().getAttribute("accept"))?.split(",");
+    if (!chooser.isMultiple() || !(photo ? types?.length === 1 && types[0] === "image/*" : types?.includes(".pdf") && types.includes(".docx"))) throw new Error(`wrong picker for ${name}: ${types}`);
+    await chooser.setFiles(join(files, name));
   };
   await pick("notes.docx");
   await page.locator(".add-link").waitFor({ state: "detached" });
   await page.getByText(/^Added “/).waitFor();
-  await pick("screenshot.png");
+  await pick("screenshot.png", true);
   await page.locator(".add-link").waitFor({ state: "detached" });
   // F80: a PDF added here drew no first page (only the Mac's Quick Look did), so its row had a bare icon.
   await pick("outline.pdf");
   await page.locator(".add-link").waitFor({ state: "detached" });
   await page.getByText("Added “Remembering on purpose”").waitFor();
+  const cover = page.locator(".home-read", { hasText: "Remembering on purpose" }).locator("img.thumb");
+  await cover.waitFor();
+  await until("Today keeps the PDF's first page at its full size", () => cover.evaluate((i: HTMLImageElement) =>
+    i.naturalWidth > 0 && i.width === 112 && i.height === 63));
   // Codex sweep 4: a Korean PDF whose font names its encoding read as only its punctuation without the CMaps.
   await pick("korean.pdf");
   await page.locator(".add-link").waitFor({ state: "detached" });
   await page.getByText("Added “기억을 오래 남기는 방법”").waitFor();
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Sources" }));
+  await phoneTab(page, "Sources");
   const drawn = page.locator("li", { hasText: "Remembering on purpose" }).locator("img.thumb");
   await drawn.waitFor();
   await until("the PDF's first page is its row's picture", () => drawn.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 100 && i.naturalHeight > i.naturalWidth));
@@ -234,14 +282,36 @@ const tappedAt = (page: Page, sel: string) =>
     return b?.getAttribute("aria-label") ?? b?.textContent?.trim() ?? "";
   }, sel);
 
-journey("phone: the reading pill and the reader's bottom bar each keep their own taps", async (page) => {
-  // Both sat at the bottom centre: the bar covered the pill, and a tap on it opened the note.
+journey("phone: Sections and the four named reading tools share one bar and keep their own taps", async (page) => {
+  // A separate floating ring could cover the Note button or intercept a tap on the source underneath it.
   await phoneSource(page, TESTING);
-  const pill = page.locator(".read-pill");
-  await page.locator(".phone-tools").waitFor();
-  await until("the pill's middle is the pill, not the bar", async () => /Sections$/.test(await tappedAt(page, ".read-pill")));
-  await tap(page, pill);
-  await until("a tap on the pill opens the sections", async () => (await pill.getAttribute("aria-expanded")) === "true");
+  const tools = page.locator(".phone-tools");
+  // phoneReaderReady waits for the text, which can arrive before the push finishes.
+  await until("the toolbar has slid fully into view", () => tools.evaluate((bar) => Math.abs(bar.getBoundingClientRect().left) < 0.5));
+  const labels = await tools.locator("button").allTextContents();
+  if (!/^Sections\|Collected [1-9]\d*\|Note\|Questions\|Find$/.test(labels.join("|"))) throw new Error(`Reading tools: ${labels.join("|")}`);
+  for (const width of [390, 320, 430]) {
+    await page.setViewportSize({ width, height: 844 });
+    const problems = await tools.evaluate((bar, large) => {
+      document.documentElement.style.setProperty("--type", large ? String(28 / 17) : "1");
+      document.documentElement.style.setProperty("--bold", large ? "1" : "0");
+      const r = bar.getBoundingClientRect();
+      const bad = Math.abs(r.width - innerWidth) > 1 || r.bottom !== innerHeight ? ["bar"] : [];
+      for (const button of bar.querySelectorAll("button")) {
+        const b = button.getBoundingClientRect();
+        const middle = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+        if (!button.querySelector("svg") || b.width < 44 || b.height < 44 || b.left < 0 || b.right > innerWidth ||
+            b.top < r.top || b.bottom > r.bottom || !button.contains(middle) || button.scrollWidth > button.clientWidth + 1) bad.push(button.textContent!);
+      }
+      return bad;
+    }, width !== 390);
+    if (problems.length) throw new Error(`Reading tools at ${width}pt: ${problems.join(", ")}`);
+  }
+  const sections = tools.getByRole("button", { name: /Sections$/ });
+  await sections.locator("circle[stroke-dashoffset]").waitFor({ state: "attached" });
+  await tap(page, sections);
+  await page.getByRole("dialog", { name: "Sections" }).waitFor();
+  if ((await sections.getAttribute("aria-expanded")) !== "true") throw new Error("Sections did not expand");
 }, "phone");
 
 journey("phone: a source he has started keeps its prequestions a tap away in the bottom bar, and a question goes back to the block (D179)", async (page) => {
@@ -261,7 +331,7 @@ journey("phone: a source he has started keeps its prequestions a tap away in the
     (await page.locator(".preq-q").filter({ hasText: q }).evaluate((el) => { const r = el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })));
 }, "phone");
 
-journey("phone: an Undo toast in a source leaves the bottom bar and the pill their taps", async (page) => {
+journey("phone: an Undo toast in a source leaves all the reading tools their taps", async (page) => {
   // The toast sat on the bar for its six seconds: a tap on Collected, Note or Find hit the toast.
   await phoneSource(page, TESTING);
   await tap(page, page.getByRole("button", { name: "Source actions" }));
@@ -273,12 +343,12 @@ journey("phone: an Undo toast in a source leaves the bottom bar and the pill the
   // The change itself says nothing on the iPhone (D398): the toast is what a shake took back.
   await page.keyboard.press("Meta+z");
   await page.locator(".toasts").filter({ hasText: "Undone" }).waitFor();
-  for (const [sel, want] of [[".phone-tools > :first-child", /collected/i], [".phone-tools > :nth-child(2)", /Note/], [".phone-tools > :last-child", /^Find in source$/], [".read-pill", /Sections$/]] as const) {
+  for (const [sel, want] of [[".phone-tools .collected-chip", /collected/i], [".phone-tools .phone-note-tool", /Note/], [".phone-tools [aria-label='Find in source']", /^Find in source$/], [".read-sections", /Sections$/]] as const) {
     const got = await tappedAt(page, sel);
     if (!want.test(got)) throw new Error(`a tap on ${sel} lands on “${got}” while the toast shows`);
   }
-  // On the note page the bar and the pill are gone: the toast comes back down instead of floating over the note.
-  await tap(page, page.locator(".phone-tools > :nth-child(2)"));
+  // On the note page the bar is gone: the toast comes back down instead of floating over the note.
+  await tap(page, page.locator(".phone-tools .phone-note-tool"));
   await page.locator(".reader.noting").waitFor();
   await until("the toast sits at the foot over the note page", async () => {
     const r = await page.locator(".toasts").boundingBox();
@@ -289,7 +359,7 @@ journey("phone: an Undo toast in a source leaves the bottom bar and the pill the
 journey("phone: a relaunch with a source's Collected page open comes back to it", async (page) => {
   // The page beside the source wasn't kept: a relaunch showed the note page in its place.
   await phoneSource(page, TESTING);
-  await tap(page, page.locator(".phone-tools > :first-child"));
+  await tap(page, page.locator(".phone-tools .collected-chip"));
   const collected = page.locator('aside.mynotes[aria-label="Collected"]');
   await collected.waitFor();
   await page.reload();
@@ -297,7 +367,7 @@ journey("phone: a relaunch with a source's Collected page open comes back to it"
   await until("Collected is the page beside the source again", async () => (await collected.count()) === 1 && (await page.locator(".reader.noting").count()) === 1);
 }, "phone");
 
-journey("phone: a section jumped to leaves Back to where you were above the pill, a 44pt tap that goes back and is gone (D375)", async (page) => {
+journey("phone: a section jumped to leaves Back to where you were above the reading tools, a 44pt tap that goes back and is gone (D375)", async (page) => {
   await phoneSource(page, AGENTS);
   const scroll = page.locator(".phone-source .reader-scroll");
   const top = () => scroll.evaluate((el) => Math.round(el.scrollTop));
@@ -306,20 +376,20 @@ journey("phone: a section jumped to leaves Back to where you were above the pill
   const from = await top();
   const chip = page.locator(".way-back");
   if (await chip.count()) throw new Error("a short scroll brought up Back to where you were");
-  await tap(page, page.locator(".read-pill"));
+  await tap(page, page.locator(".read-sections"));
   await tap(page, page.locator(".sections-sheet .pick-row").last());
   await chip.waitFor();
   await Bun.sleep(400);
   await fits44(page, ".way-back", "Back to where you were");
   await until("the chip's middle is the chip", async () => /Back to where you were/.test(await tappedAt(page, ".way-back")));
-  await until("the pill's middle is still the pill", async () => /Sections$/.test(await tappedAt(page, ".read-pill")));
+  await until("Sections keeps its tap", async () => /Sections$/.test(await tappedAt(page, ".read-sections")));
   await tap(page, chip);
   await until("the chip goes back to where he was", async () => Math.abs((await top()) - from) < 4);
   await until("and is gone", async () => !(await chip.count()));
 }, "phone");
 
 journey("phone: the small controls of a source answer a 44pt touch", async (page) => {
-  // Apple's minimum: a link under a question, the original-site link, the pill without a section, a highlight's
+  // Apple's minimum: a link under a question, the original-site link, Sections without a heading, a highlight's
   // note field and the closing card's buttons were 17 to 42pt.
   const fits = (sel: string, what: string) => fits44(page, sel, what);
   await phoneSource(page, AGENTS);
@@ -338,10 +408,10 @@ journey("phone: the small controls of a source answer a 44pt touch", async (page
   if (Math.abs(wide.off) > 1) throw new Error(`the original-site link sits ${wide.off.toFixed(1)}pt off the byline's line`);
   const narrow = await byline(0);
   if (narrow.off < 10 || Math.abs(narrow.indent) > 1) throw new Error(`the wrapped original-site link sits ${narrow.indent.toFixed(1)}pt from the byline's start`);
-  await fits(".read-pill", "the reading pill");
+  await fits(".read-sections", "Sections");
   await tap(page, page.getByRole("button", { name: "Back" }));
   await phoneSource(page, TESTING);
-  await tap(page, page.locator(".phone-tools > :first-child"));
+  await tap(page, page.locator(".phone-tools .collected-chip"));
   await fits(".qp-sub .qp-link", "Asked here");
   await tap(page, page.locator("aside.mynotes button").filter({ hasText: "after one week" }));
   await page.locator(".popup .field").waitFor();
@@ -402,15 +472,14 @@ journey("phone: a bottom sheet covers the reader's bar, the pill and a toast", a
   await check("Source actions, with a toast showing");
   await page.touchscreen.tap(195, 40);
   await page.locator(".action-sheet").waitFor({ state: "detached" });
-  await tap(page, page.locator(".read-pill"));
+  await tap(page, page.locator(".read-sections"));
   await page.locator(".sections-sheet").waitFor();
   await Bun.sleep(300);
   await check("Sections");
   await page.touchscreen.tap(195, 40);
   await page.locator(".sections-sheet").waitFor({ state: "detached" });
   await tap(page, page.getByRole("button", { name: "Back" }));
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Today" }));
+  await phoneTab(page, "Today");
   await tap(page, page.getByRole("button", { name: "Start review" }).first());
   await page.locator(".review-pick").waitFor();
   await Bun.sleep(300);
@@ -420,7 +489,7 @@ journey("phone: a bottom sheet covers the reader's bar, the pill and a toast", a
 journey("phone: a key point being typed survives a relaunch, and goes when the text under it changed", async (page) => {
   await phoneSource(page, TESTING);
   await tap(page, page.getByRole("button", { name: "Source actions" }));
-  await tap(page, page.locator(".action-sheet button").filter({ hasText: "Add a key point here" }));
+  await tap(page, page.locator(".action-sheet").getByRole("button", { name: "Add a key point here" }));
   const field = page.getByRole("textbox", { name: "Key point" });
   await field.waitFor();
   await page.keyboard.type("Retrieval beats rereading after a week");
@@ -433,14 +502,14 @@ journey("phone: a key point being typed survives a relaunch, and goes when the t
   await page.reload();
   await phoneReaderReady(page);
   await Bun.sleep(300);
-  await tap(page, page.locator(".phone-tools > :first-child"));
+  await tap(page, page.locator(".phone-tools .collected-chip"));
   await page.locator('aside.mynotes[aria-label="Collected"]').waitFor();
   await until("opening Collected brings it back", async () => (await field.inputValue().catch(() => "")) === "Retrieval beats rereading after a week");
   await tap(page, page.locator(".phone-back").filter({ hasText: "Source" }));
   await page.reload();
   await phoneReaderReady(page);
   await tap(page, page.getByRole("button", { name: "Source actions" }));
-  await tap(page, page.locator(".action-sheet button").filter({ hasText: "Add a key point here" }));
+  await tap(page, page.locator(".action-sheet").getByRole("button", { name: "Add a key point here" }));
   await until("Add a key point here brings it back", async () => (await field.inputValue().catch(() => "")) === "Retrieval beats rereading after a week");
   await macChanges((lib) => itemFile(lib, "the-testing-effect", "doc.md"), "# The Testing Effect: Why Retrieval Beats Rereading\n", "# The Testing Effect: Why Retrieval Beats Rereading\n\nA new opening paragraph the Mac added.\n", async () => {
     await page.reload();
@@ -449,7 +518,7 @@ journey("phone: a key point being typed survives a relaunch, and goes when the t
     if (await field.count()) throw new Error("the line came back over text that changed under its anchor");
     await tap(page, page.locator(".phone-back").filter({ hasText: "Source" }));
     await tap(page, page.getByRole("button", { name: "Source actions" }));
-    await tap(page, page.locator(".action-sheet button").filter({ hasText: "Add a key point here" }));
+    await tap(page, page.locator(".action-sheet").getByRole("button", { name: "Add a key point here" }));
     await field.waitFor();
     if (await field.inputValue()) throw new Error("the line came back over text that changed under its anchor");
   });
@@ -513,6 +582,9 @@ journey("phone: a selection handle held at the bottom of the screen turns the pa
       const c = document.caretRangeFromPoint(x, y);
       // No text under the point (F475, once on CI): say where it was and what was there.
       if (!c) throw new Error(`no text at ${Math.round(x)},${Math.round(y)}: window ${innerWidth}×${innerHeight}, pane ${Math.round(b.top)} to ${Math.round(b.bottom)}, paragraph ${Math.round(end.getBoundingClientRect().top)} to ${Math.round(end.getBoundingClientRect().bottom)}, on top there: ${document.elementFromPoint(x, y)?.className ?? "nothing"}`);
+      // A button under the handle can also return a caret, but the selection must stay in the text.
+      if (!end.closest(".doc")!.contains(c.startContainer))
+        throw new Error(`the selection ends in ${document.elementFromPoint(x, y)?.outerHTML.slice(0, 100)} at ${x},${y}`);
       getSelection()!.setBaseAndExtent(t, 0, c.startContainer, c.startOffset);
       return { n, last: Number(end.textContent!.match(/Passage (\d+)/)![1]) };
     }, start);
@@ -612,15 +684,15 @@ journey("phone: every page gives at its top and bottom as iOS's own do, a short 
     if (stiff.length) throw new Error(`${where}: no rubber band on ${stiff.map((s) => `${s.name}${s.gives ? " (nowhere to scroll)" : " (overscroll off)"}`).join(", ")}`);
   };
   await check("Today", ".phone-root");
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Archive" }));
-  await check("Archive, a list shorter than the screen", ".phone-root");
+  await phoneTab(page, "Sources");
+  await tap(page, page.getByRole("button", { name: "Archive", exact: true }));
+  await check("Archive, a list shorter than the screen", ".phone-sublist");
+  await tap(page, page.getByRole("button", { name: "Sources", exact: true }));
   await phoneSource(page, TESTING);
   await check("A source", ".phone-source");
   await tap(page, page.locator(".phone-full .phone-back"));
   await page.locator(".phone-full").waitFor({ state: "detached" });
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Today" }));
+  await phoneTab(page, "Today");
   await tap(page, page.getByRole("button", { name: /^Start review/ }));
   const go = page.locator(".review-pick .home-go");
   if (await go.count()) await tap(page, go);
@@ -645,8 +717,8 @@ journey("phone: a light page is light up behind the clock, not a dark strip over
 
 journey("phone: Bold Text in iOS makes Ore's text heavier, a row's words and a title alike (F409)", async (page) => {
   // Only the clock got bolder: the web view's text doesn't follow it, so the app sets --bold from what iOS says.
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Settings" }));
+  await phoneTab(page, "Today");
+  await tap(page, page.getByRole("button", { name: "Settings", exact: true }));
   const weights = () => page.evaluate(() => [".phone-settings h1", ".phone-settings .settings-row-text, .phone-settings p"].map((q) => Number(getComputedStyle(document.querySelector(q)!).fontWeight)));
   const [title, words] = await weights();
   await page.evaluate(() => document.documentElement.style.setProperty("--bold", "1"));
@@ -659,7 +731,7 @@ journey("phone: Bold Text in iOS makes Ore's text heavier, a row's words and a t
 // F451: the Collected page beside a source had Back and no title, where Sources and Settings name themselves.
 journey("phone: a source's Collected page has its title, as Sources and Settings do (F451)", async (page) => {
   await phoneSource(page, TESTING);
-  await tap(page, page.locator(".phone-tools > :first-child"));
+  await tap(page, page.locator(".phone-tools .collected-chip"));
   const collected = page.locator('aside.mynotes[aria-label="Collected"]');
   await collected.waitFor();
   await collected.getByRole("heading", { level: 1, name: "Collected" }).waitFor();
@@ -667,7 +739,7 @@ journey("phone: a source's Collected page has its title, as Sources and Settings
 
 journey("phone: a new question in Collected is typed in place, with no line over it and no box (F578)", async (page) => {
   await phoneSource(page, TESTING);
-  await tap(page, page.locator(".phone-tools > :first-child"));
+  await tap(page, page.locator(".phone-tools .collected-chip"));
   const collected = page.locator('aside.mynotes[aria-label="Collected"]');
   await collected.waitFor();
   await tap(page, collected.getByRole("button", { name: "Ask a question" }));
@@ -677,8 +749,8 @@ journey("phone: a new question in Collected is typed in place, with no line over
 
 journey("phone: a correction to a saved answer shows when its question folds and opens, and one left typing is saved by the fold (Codex UX sweep 2)", async (page) => {
   const q = `Bus question ${Date.now() % 100000}`;
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Learning" }));
+  await phoneTab(page, "Skills");
+  await tap(page, page.locator(".phone-skills button").filter({ hasText: "Learning" }));
   await tap(page, page.getByRole("button", { name: "Add a question" }));
   await page.getByRole("textbox", { name: "New question" }).fill(q);
   await page.keyboard.press("Enter");
@@ -705,7 +777,7 @@ journey("phone: a correction to a saved answer shows when its question folds and
 
 journey("phone: a long press on a Collected row opens its actions (Codex UX sweep 3)", async (page) => {
   await phoneSource(page, TESTING);
-  await tap(page, page.locator(".phone-tools > :first-child"));
+  await tap(page, page.locator(".phone-tools .collected-chip"));
   const collected = page.locator('aside.mynotes[aria-label="Collected"]');
   await collected.waitFor();
   const row = collected.locator(".cp-row").first();
@@ -803,14 +875,17 @@ journey("phone: a hold on a table's covered value offers its exercise, and one o
   });
 }, "phone");
 
-journey("phone: archiving the source he is reading hands focus to the menu button, and a redo says nothing (real-use round 20)", async (page) => {
+journey("phone: archiving the source he is reading hands focus to the Sources tab, and a redo says nothing (real-use round 20)", async (page) => {
   // The page that held focus went and focus fell to nothing; Redo raised the toast the change itself no longer shows (D398).
   await phoneSource(page, AGENTS);
   await tap(page, page.getByRole("button", { name: "Source actions" }));
   await tap(page, page.locator(".action-sheet button").filter({ hasText: /^Archive/ }));
   await page.locator(".phone-reader").waitFor({ state: "detached" });
-  const focused = () => page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.tagName);
-  await until("focus is on the menu button", async () => (await focused()) === "Open menu");
+  const focused = () => page.evaluate(() => {
+    const el = document.activeElement;
+    return el?.matches(".phone-tabs [aria-current=page]") ? el.textContent : el?.tagName;
+  });
+  await until("focus is on the Sources tab", async () => (await focused()) === "Sources");
   await page.keyboard.press("Meta+z");
   await page.locator(".toast").filter({ hasText: "Undone" }).waitFor();
   if ((await focused()) === "BODY") throw new Error("Undo of the archive left focus on nothing");
@@ -820,15 +895,14 @@ journey("phone: archiving the source he is reading hands focus to the menu butto
   if (loud.length) throw new Error(`a redo raised a toast on the iPhone: ${loud.join(" | ")}`);
   await page.keyboard.press("Meta+z");
   // Back for the journeys after this one.
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Sources" }));
+  await phoneTab(page, "Sources");
   await page.locator(".phone-sources li").filter({ hasText: AGENTS }).first().waitFor();
 }, "phone");
 
 journey("phone: a hold on a question in Collected has its actions, and Delete question asks first (real-use round 20)", async (page) => {
   // A question could be deleted only from its skill's page: where he found it, a hold did nothing.
   await phoneSource(page, TESTING);
-  await tap(page, page.locator(".phone-tools > :first-child"));
+  await tap(page, page.locator(".phone-tools .collected-chip"));
   const row = page.locator("aside.mynotes .qp-row").filter({ hasText: "Does this hold for kids?" });
   await hold(page, row);
   await tap(page, page.getByRole("menuitem", { name: "Delete question" }));

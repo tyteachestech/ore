@@ -1,5 +1,5 @@
 import { GearSix } from "./icons";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentProps, type CSSProperties, type HTMLAttributes, type MouseEvent as ReactMouseEvent, type ReactNode, type Ref } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ComponentProps, type CSSProperties, type HTMLAttributes, type MouseEvent as ReactMouseEvent, type ReactNode, type Ref } from "react";
 import { gemHint, GemRing, NearGoal } from "./Gem";
 import { Mole } from "./Mole";
 import { Hint } from "./Hint";
@@ -16,6 +16,7 @@ import { archivedOnly, SkillChips, skillGroups, SkillPicker } from "./Skills";
 import { useSplit } from "./split";
 import { Thumb, thumbSrc } from "./Thumb";
 import { siteOf } from "./details";
+import { kindOf } from "./filters";
 import { localDay } from "../../../packages/core/src/ids";
 import { Roll } from "./Roll";
 import { count, errorText, load, typedLast, useKeptScroll, useDay, useLibraryChanges, type Notify } from "./util";
@@ -43,15 +44,18 @@ const DAYS = ["M", "T", "W", "T", "F", "S", "S"];
  *  its course (D79): the lesson to read next, once, even when the one he opened is done.
  *  What he added in the last week and hasn't opened joins it by when it was added (Tyler, 2026-11-13:
  *  "favor recently added in home", one list, newest on top), each above the first row older than it; the
- *  older unread stays in To read, so Home never fills with the backlog. */
+ *  older unread stays in To read, so Home never fills with the backlog. On iPhone the same two lists
+ *  stay separate, with the unfinished sources first. */
 const NEW_MS = 7 * 86_400_000;
-const isNew = (i: Item, now = Date.now()) => i.status === "inbox" && !i.opened_at && !i.course && !i.archived_at && now - Date.parse(i.captured_at) < NEW_MS;
-export function continueReading(items: Item[], recent: string[], now = Date.now()): Item[] {
+const isNew = (i: Item, now: number) => i.status === "inbox" && !i.opened_at && !i.course && !i.archived_at && now - Date.parse(i.captured_at) < NEW_MS;
+export function continueReading(items: Item[], recent: string[], now = Date.now(), order: "recent" | "unfinished-first" = "recent"): Item[] {
   const newest = (a: Item, b: Item) => (touched(b) > touched(a) ? 1 : touched(b) < touched(a) ? -1 : 0);
   const byTouch = items.filter((i) => i.status === "reading").sort(newest);
   const list = reading(items, recent, byTouch);
+  const fresh = items.filter((x) => isNew(x, now)).sort(newest);
+  if (order === "unfinished-first") return [...list, ...fresh];
   let from = 0;
-  for (const i of items.filter((x) => isNew(x, now)).sort(newest)) {
+  for (const i of fresh) {
     const at = list.findIndex((x, n) => n >= from && touched(x) < touched(i));
     from = at < 0 ? list.length : at;
     list.splice(from++, 0, i);
@@ -118,7 +122,7 @@ export function Home({ items, empty, skills, skillsLoading = false, recent, relo
   /** Files a source under other skills from its chips (the same picker as the source lists). */
   onRefile?: (item: Item, next: string[], before: string[], changed: Skill) => void;
   onCreateSkill?: (name: string) => Promise<Skill | undefined>;
-  /** The Mac has shortcuts to Review settings. The phone keeps Settings in its drawer. */
+  /** The Mac has shortcuts to Review settings. The phone keeps Settings on Today. */
   onSettings?: () => void;
   /** A source's and a skill's actions: the same right-click menus as in the source list and sidebar.
    *  Left out (the phone), a row has no menu at all: a long-press must not open an empty one. */
@@ -244,7 +248,9 @@ export function Home({ items, empty, skills, skillsLoading = false, recent, relo
   const shown = skills.filter((s) => !s.archived && (items.some((i) => i.skills.includes(s.id)) || today?.skills.some((x) => x.skill === s.id && (x.due || x.solid))));
 
   // An archived skill's sources wait off Home too (D173).
-  const reading = continueReading(items, recent).filter((i) => !archivedOnly(i.skills, skills)).slice(0, 5);
+  const now = Date.now();
+  const reading = continueReading(items, recent, now, PHONE ? "unfinished-first" : "recent").filter((i) => !archivedOnly(i.skills, skills)).slice(0, 5);
+  const firstNew = PHONE ? reading.findIndex((i) => isNew(i, now)) : -1;
 
   // Continue reading rows pick as a source list's do (F9, Finder): ⌘-click adds or drops one, ⇧-click
   // picks the run from the last one clicked, Esc clears; a plain click opens and clears.
@@ -531,8 +537,8 @@ export function Home({ items, empty, skills, skillsLoading = false, recent, relo
       {/* Once Today is drawn (or has failed), as the skill tiles: drawn before, the rows jumped down under his
           pointer as Today came in, and a click aimed at one landed beside it. */}
       {reading.length > 0 && (today || error) && (
-        <section className="home-cont" aria-label="Continue reading">
-          <h2 className="home-h">Continue reading</h2>
+        <section className="home-cont" aria-label={PHONE ? "Reading" : "Continue reading"}>
+          {firstNew !== 0 && <h2 className="home-h">Continue reading</h2>}
           <DndContext
             sensors={sensors}
             accessibility={{ container: document.body }}
@@ -555,21 +561,26 @@ export function Home({ items, empty, skills, skillsLoading = false, recent, relo
             onDragCancel={() => (setDrag(null), onDragSkill?.(null))}
           >
           <div className="home-reading">
-            {reading.map((i) => {
+            {reading.map((i, index) => {
               const at = Number(load(`ore.pos.${i.id}`) ?? 0) || 0;
+              const fresh = isNew(i, now);
+              const left = timeLeft(i, at, fresh);
+              const thumb = <Thumb item={i} iconSize={16} format={PHONE ? kindOf(i) : undefined} />;
               return (
-                // The title is the row's one control (a button inside a button reads as one to a screen reader);
-                // the skill chips and ⋯ sit beside it. A click anywhere else on the row still opens it.
-                <WithMenu key={i.id} actions={sourceMenu ? () => actionsFor(i) : []} hold>
+                <Fragment key={i.id}>
+                {index === firstNew && <h2 className="home-h">New to read</h2>}
+                {/* The title is the row's one control (a button inside a button reads as one to a screen reader);
+                    the skill chips and ⋯ sit beside it. A click anywhere else on the row still opens it. */}
+                <WithMenu actions={sourceMenu ? () => actionsFor(i) : []} hold>
                 <HomeRow id={i.id} drags={!!onDropOnSkill && renaming !== i.id} className={`home-read${picked.includes(i.id) ? " sel" : ""}`} aria-selected={picked.length ? picked.includes(i.id) : undefined} onClick={(e) => !(e.target as Element).closest("button, a, input, .chips, .more") && clickRow(e, i)}>
                   {/* One wide box for every picture, so the pictures and the titles line up (D341); a cover
                       shown whole in it stands on a blurred copy of itself. How far he is, as a line on the
                       picture's foot (D327); the hint says it in words. */}
-                  {isNew(i) ? (
-                    <span className="thumb-at" style={backdrop(i)}><Thumb item={i} iconSize={16} /></span>
+                  {fresh ? (
+                    <span className="thumb-at" style={backdrop(i)}>{thumb}</span>
                   ) : (
                     <Hint text={`${Math.round(at * 100)}% read`}>
-                      <span className="thumb-at" style={backdrop(i)}><Thumb item={i} iconSize={16} /><ThumbLine share={at} /></span>
+                      <span className="thumb-at" style={backdrop(i)}>{thumb}<ThumbLine share={at} /></span>
                     </Hint>
                   )}
                   <span className="home-text">
@@ -586,9 +597,8 @@ export function Home({ items, empty, skills, skillsLoading = false, recent, relo
                   {/* Under the title, what he picks a source by (Readwise Reader's row): how long is left of it,
                       where it is from and who made it, then its skills. What doesn't fit drops whole, from the end. */}
                   <span className="home-meta">
-                    {/* Not opened yet: this one says it is new, where the others show how far he is. */}
-                    {isNew(i) && <span className="home-new">New</span>}
-                    {timeLeft(i, at, isNew(i)) && <span className="home-left">{timeLeft(i, at, isNew(i))}</span>}
+                    {!PHONE && fresh && <span className="home-new">New</span>}
+                    {left && <span className="home-left">{left}</span>}
                     {i.course ? <span className="course-of">{i.course.title}</span> : siteOf(i.url) && <span className="home-site">{siteOf(i.url)}</span>}
                     {i.author?.trim() && <span className="home-by">{i.author.trim()}</span>}
                     {onRefile && onCreateSkill && (
@@ -602,6 +612,7 @@ export function Home({ items, empty, skills, skillsLoading = false, recent, relo
                   {sourceMenu && <MoreButton label="Source actions" actions={() => actionsFor(i)} hoverOnly />}
                 </HomeRow>
                 </WithMenu>
+                </Fragment>
               );
             })}
           </div>

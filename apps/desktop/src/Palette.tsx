@@ -480,7 +480,7 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
       // Skill pages (D46): stats, skill note, questions and sources. Above sources and actions when as good a
       // match, so the skill he names leads (with nothing typed, below the actions, as before).
       // The phone shows only Recent until he types, as Obsidian's search starts empty: skills and actions filled
-      // half the sheet under it (Tyler 2026-12-09); the drawer lists the skills, and a word brings an action up.
+      // half the sheet under it (Tyler 2026-12-09); the Skills tab lists the skills, and a word brings an action up.
       group("Skills", PHONE && !query ? [] : [
         ...skills.map((s) => ({
           value: `Go to skill: ${s.name}`,

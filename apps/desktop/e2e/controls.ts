@@ -36,7 +36,7 @@ export function sweep(phone: boolean) {
   };
   // The screen a control is on, so one finding is one place: the topmost phone screen or layer, or the Mac's main page.
   const where = (el: Element) => {
-    const layer = el.closest('[role="dialog"], [role="menu"], [role="listbox"], .action-sheet, .sheet, .popover, .popup, .phone-drawer, .phone-full, .side, .main > *');
+    const layer = el.closest('[role="dialog"], [role="menu"], [role="listbox"], .action-sheet, .sheet, .popover, .popup, .phone-tabs, .phone-skills, .phone-full, .side, .main > *');
     const cls = layer && typeof layer.className === "string" ? layer.className.trim().split(/\s+/).slice(0, 2).join(".") : "";
     return layer ? `${layer.tagName.toLowerCase()}${cls ? "." + cls : ""}` : "page";
   };
@@ -120,7 +120,7 @@ export function sweep(phone: boolean) {
   const opacity = (el: Element) => { let o = 1; for (let a: Element | null = el; a && a !== document.body; a = a.parentElement) o *= Number(getComputedStyle(a).opacity); return o; };
 
   // Cut by the side of the screen itself, and his to tap there: the box it runs over, or null. Not cut by a strip that
-  // scrolls sideways (which clips it first), nor a page pushed aside under the open drawer.
+  // scrolls sideways (which clips it first), nor a page pushed aside beneath the next one.
   const offScreen = (el: Element) => {
     if (!live(el) || moving(el)) return null;
     const { b, v } = seen(el);

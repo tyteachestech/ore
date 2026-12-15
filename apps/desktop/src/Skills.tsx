@@ -209,7 +209,7 @@ export function skillGroups(skills: Skill[]): { name: string; collection: string
   return groups;
 }
 
-/** The skill list as the Mac's sidebar and the iPhone's drawer show it: the skills in no collection first
+/** The skill list as the Mac's sidebar and the iPhone's Skills tab show it: the skills in no collection first
  *  (D36 as amended 2026-11-20: a new skill is named at the top, in sight however long the list is), then each
  *  collection. Archived skills are left out (D173). `bare`: beside collections the first group has no heading,
  *  like Notion's loose pages. One order for both, so a skill is where he left it on either device. */

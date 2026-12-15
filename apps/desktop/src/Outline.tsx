@@ -256,11 +256,9 @@ export function Position(place: Place) {
   );
 }
 
-/** The phone's reading pill (D152; Rare UI's scroll progress): where the rail doesn't fit, a small pill at
- *  the foot of the page with a ring that fills as he reads and the name of the section he is in. A tap
- *  opens the sections as a bottom sheet; one jumps there; swipe down, a tap outside or Esc closes it.
- *  The name crossfades when the section changes; nothing moves under reduced motion. */
-export function ReadingPill(place: Place) {
+/** Sections on the phone: the progress ring opens the outline. VoiceOver still hears the current section.
+ *  On a short source without a useful outline the ring just shows how far he is. */
+export function ReadingSections(place: Place) {
   const { scroll, onJump } = place;
   const { progress, current, headings } = useReadingPlace(place);
   const [open, setOpen] = useState(false);
@@ -272,15 +270,23 @@ export function ReadingPill(place: Place) {
   }, [open]);
   const name = sectionName(headings, current);
   const r = 6, c = 2 * Math.PI * r;
+  const percent = Math.round(progress * 100);
+  const ring = (
+    <svg width={22} height={22} viewBox="0 0 16 16" aria-hidden="true">
+      <circle cx={8} cy={8} r={r} fill="none" stroke="var(--muted)" strokeWidth={2} />
+      <circle cx={8} cy={8} r={r} fill="none" stroke="currentColor" strokeWidth={2} strokeDasharray={c} strokeDashoffset={c * (1 - progress)} transform="rotate(-90 8 8)" />
+    </svg>
+  );
+  if (headings.length < 2) return (
+    <span className="read-sections" role="progressbar" aria-label="Reading progress" aria-valuenow={percent}>
+      {ring}{percent}% read
+    </span>
+  );
   const top = Math.min(...headings.map((x) => x.level));
   return (
     <>
-      <button className="read-pill" aria-label={`${name ? `In ${name}. ` : ""}Sections`} aria-haspopup={headings.length > 1 ? "dialog" : undefined} aria-expanded={headings.length > 1 ? open : undefined} disabled={headings.length < 2} onClick={() => setOpen(true)}>
-        <svg width={16} height={16} viewBox="0 0 16 16" aria-hidden="true">
-          <circle cx={8} cy={8} r={r} fill="none" stroke="var(--border)" strokeWidth={2} />
-          <circle cx={8} cy={8} r={r} fill="none" stroke="currentColor" strokeWidth={2} strokeDasharray={c} strokeDashoffset={c * (1 - progress)} transform="rotate(-90 8 8)" />
-        </svg>
-        {name && <span key={current} className="read-pill-name">{name}</span>}
+      <button className="read-sections" aria-label={`${percent}% read. ${name ? `In ${name}. ` : ""}Sections`} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
+        {ring}Sections
       </button>
       {open && sheetLayer(
         <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && letDown(box.current, close)}>
