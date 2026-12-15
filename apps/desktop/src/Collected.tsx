@@ -7,7 +7,7 @@ import { MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { still } from "./SideCursor";
 import { PixelKeep, PixelQuestion, PixelGem, PixelTry } from "./PixelIcon";
 import { INTENTS, PHONE, type Annotation, type Intent } from "./ore";
-import { passageText } from "./text";
+import { passagesIn } from "./text";
 import { rankScore } from "./match";
 import { focusQuietly, load, save } from "./util";
 import { QuestionsPanel, type QuestionsProps } from "./Questions";
@@ -201,13 +201,9 @@ export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk,
   onKind: (kind: Intent | null) => void;
 }) {
   const headings = useMemo(() => PHONE ? [] : sourceHeadings(body), [body]);
-  // A row's passage as the page shows it, worked out once per passage, not on every render.
-  const shownText = useRef(new Map<string, string>());
-  const passage = (exact: string) => {
-    let t = shownText.current.get(exact);
-    if (t === undefined) shownText.current.set(exact, (t = passageText(exact)));
-    return t;
-  };
+  const read = useMemo(() => passagesIn(body), [body]);
+  const passage = (a: Annotation) => read(a.exact, a.anchor?.start ?? a.start);
+  const questionProps = { ...questions, annotations: anns, filter, read };
   const [shut, setShut] = useState<Set<string>>(() => new Set((load("ore.collected.shut") ?? "keep").split(",").filter(Boolean)));
   const toggle = (g: string) =>
     setShut((cur) => {
@@ -222,7 +218,7 @@ export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk,
     .sort((a, b) => (a.anchor?.start ?? a.start) - (b.anchor?.start ?? b.start));
   const isShut = (g: string) => !find && shut.has(g);
   const matches = (a: Annotation, i: Intent) => !find ||
-    rankScore([markText(a, "keep"), i === "apply" ? markText(a, "apply") : "", passage(a.exact)], find) > 0;
+    rankScore([markText(a, "keep"), i === "apply" ? markText(a, "apply") : "", passage(a)], find) > 0;
   const of = (i: Intent) => sorted.filter((a) => hasMark(a, i) && matches(a, i));
 
   const box = useRef<HTMLDivElement>(null);
@@ -266,7 +262,7 @@ export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk,
         <div className="cp-line">
           <button className={`cp-row${a.point ? " point" : ""}`} onClick={() => onJump(a.id)}>
             {!PHONE && <Glyph size={20} className={`cp-symbol ${i}`} aria-label={LABEL[i]} />}
-            <span className="cp-text">{text || passage(a.exact)}</span>
+            <span className="cp-text">{text || passage(a)}</span>
             {t && <span className="cp-time">{t}</span>}
           </button>
           {actions && !PHONE && <MoreButton label="Highlight actions" actions={() => actions(a)} />}
@@ -340,7 +336,7 @@ export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk,
         {adding !== null && visible("card") && <AddLine value={adding} ask={addAsk} takeFocus={takeAddFocus} onChange={onEdit} onDone={addDone} />}
         {find && <p className="quiet cp-none">Nothing collected here matches “{find}”.</p>}
         {kind && !find && kind !== "question" && !anns.some((a) => hasMark(a, kind)) && <p className="quiet">{kind === "apply" ? "Nothing to try from this source." : `No ${PLURAL[kind].toLowerCase()} in this source.`}</p>}
-        <QuestionsPanel {...questions} context={{ show: visible("question"), empty: onlyQuestions, rows: bySection }} />
+        <QuestionsPanel {...questionProps} context={{ show: visible("question"), empty: onlyQuestions, rows: bySection }} />
       </div>
     );
   }
@@ -386,7 +382,7 @@ export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk,
             </button>
           </Hint>,
         )}
-        {!isShut("question") && <QuestionsPanel {...questions} />}
+        {!isShut("question") && <QuestionsPanel {...questionProps} />}
       </section>
       {tries.length > 0 && (
         <section>

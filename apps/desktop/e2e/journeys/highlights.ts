@@ -110,9 +110,10 @@ journey("quote in source note: a pending edit survives the quote, undo and redo,
 
 journey("quote in source note: code keeps its operators and type arguments after the note reopens", async (page) => {
   const title = "Code in two forms";
-  const source = await createItem(openLibrary(LIB), { type: "article", title, body: "## Expressions\n\nMultiply with `x*y`.\n\n```\nList<String> names\n```" });
+  const source = await createItem(openLibrary(LIB), { type: "article", title, body: "## Expressions\n\nMultiply with `x*y`.\n\n```\nList<String> names\n```\n\nThe type is `<String>`." });
   const words = ["x*y", "List<String>"];
   const marks = words.map((exact) => addHighlight(source, { intent: "keep", exact }));
+  addHighlight(source, { intent: "question", exact: "<String>", start: source.body.lastIndexOf("<String>"), note: "What type is it?" });
   await ore("notes", source.meta.id, `--set=[Practice](ore:skill/practice#highlight-${marks[0]!.id})`);
   await page.reload();
   await openSource(page, title);
@@ -127,6 +128,15 @@ journey("quote in source note: code keeps its operators and type arguments after
   const skill = note.getByText("Practice", { exact: true });
   if ((await skill.evaluate((a) => getComputedStyle(a).borderBottomStyle)) !== "dashed") throw new Error("a skill ID containing #highlight- took the style of a quote");
   if (words.some((word) => !saved.includes(`“${word}”`))) throw new Error(`code changed in the saved quotes: ${saved}`);
+  await page.getByRole("tab", { name: "Collected" }).click();
+  const question = page.locator(".qp-row", { hasText: "What type is it?" });
+  await question.waitFor();
+  const listed = await page.locator(".cp-line .cp-text").allTextContents();
+  const excerpt = await question.locator(".cp-quote").allTextContents();
+  if (listed.join("|") !== words.join("|") || excerpt[0] !== "“<String>”") throw new Error(`code changed in Collected: ${listed}, under the question: ${excerpt}`);
+  await page.getByRole("button", { name: "Filter collected" }).click();
+  await page.getByRole("textbox", { name: "Filter collected" }).fill("x*y");
+  await page.locator(".cp-line .cp-text", { hasText: "x*y" }).waitFor();
 });
 
 journey("quote in another note: early and late passages in a book land on the open highlight as it finishes drawing", async (page) => {

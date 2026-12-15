@@ -45,7 +45,7 @@ const LIST_ITEM = /^( {0,3}(?:[-+*]|\d{1,9}[.)]))([ \t]+|$)/;
 /** Which characters are code (a fenced block's lines, an indented block's, a code span's text), where Markdown
  *  syntax does not apply: the reader shows each one as written. 1 marks code, 2 a fence line (never shown).
  *  An indented block is CommonMark's: 4 columns in, not a paragraph's lazy line, and in a list 4 past the item's text. */
-function codeOf(md: string): Uint8Array {
+export function codeOf(md: string): Uint8Array {
   const code = new Uint8Array(md.length);
   let open: { ch: string; len: number; quotes: number } | null = null;
   let at = 0;
@@ -223,9 +223,28 @@ export function sourceSkeleton(md: string): Skeleton {
 
 /** A passage's Markdown as it reads on the page, on one line (a highlight in a list): `a [link](…)` is
  *  "a link", `\#` "#", `**bold**` "bold"; code keeps every character. */
-export function passageText(md: string, source?: { body: string; start: number }): string {
-  // A selection can start or stop inside code, leaving its backticks outside the quoted text.
-  const context = source?.body.startsWith(md, source.start) ? codeOf(source.body).subarray(source.start, source.start + md.length) : undefined;
+export function passageText(md: string): string {
+  return readPassage(md);
+}
+
+/** Read a source's passages with their original code spans, even when the backticks are
+ *  outside the selection. Work out the code once per source and the text once per mark.
+ *  The same words at another position can be prose instead. */
+export function passagesIn(body: string) {
+  let code: Uint8Array | undefined;
+  const cache = new Map<string, string>();
+  return (md: string, start?: number) => {
+    const key = start + ":" + md;
+    let text = cache.get(key);
+    if (text === undefined) {
+      const context = start !== undefined && start >= 0 && body.startsWith(md, start) ? (code ??= codeOf(body)).subarray(start, start + md.length) : undefined;
+      cache.set(key, text = readPassage(md, context));
+    }
+    return text;
+  };
+}
+
+function readPassage(md: string, context?: Uint8Array): string {
   const { code, mask, sub, math } = shown(md, context);
   // Cut from the body, a passage has no definitions: `[text][label]` shows its text alone, and a
   // footnote mark (a raised number on the page) goes; a note's own "[^3]:" shows its number.

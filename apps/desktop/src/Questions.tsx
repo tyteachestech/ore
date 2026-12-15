@@ -18,7 +18,7 @@ import { passageText } from "./text";
 
 /** His question in one line: a highlight's question is his note, or its passage as the page shows it;
  *  a question he typed is his own text, kept as typed ("__init__", "*args"). */
-export const questionText = (q: Pick<Question, "exact" | "typed" | "note">) => q.note?.trim() || (typedQuestion(q) ? q.exact.replace(/\s+/g, " ").trim() : passageText(q.exact));
+export const questionText = (q: Pick<Question, "exact" | "typed" | "note">, passage?: string) => q.note?.trim() || (typedQuestion(q) ? q.exact.replace(/\s+/g, " ").trim() : passage ?? passageText(q.exact));
 
 export const typedQuestion = (q: Pick<Question, "typed">): boolean => q.typed;
 
@@ -473,13 +473,17 @@ export type QuestionsProps = {
   /** What decides which questions are this source's, as saved (D75): its question highlights and its skills.
    *  The list reads again when it changes. */
   marked?: string;
-  annotations?: Annotation[];
+};
+
+type CollectedQuestions = QuestionsProps & {
+  annotations: Annotation[];
+  read: (exact: string, start?: number) => string;
   /** Collected's filter (D219): only the questions whose words (or his answer's) match. */
   filter?: string;
 };
 
 /** Questions for this source (D75), including matches and their own answer boxes. */
-export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote, onJumpHighlight, quoteAction, notify, ask, marked, filter, annotations, context }: QuestionsProps) {
+export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote, onJumpHighlight, quoteAction, notify, ask, marked, filter, annotations, context, read }: CollectedQuestions) {
   const grouped = ask !== undefined;
   const [qs, setQs] = useState<Question[] | null>(null);
   const [open, setOpen] = useState<string | null>(null);
@@ -535,12 +539,12 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
     }).then((ok) => ok || reload());
 
   const find = filter?.trim();
-  const byId = find && annotations ? new Map(annotations.map((a) => [a.id, a])) : null;
-  const excerptOf = (q: Question, match = q.matches.find((m) => m.item === item)) => {
-    const passage = context && (match?.quote || (q.here === "from" && !q.typed && q.exact));
-    return passage ? passageText(passage) : "";
-  };
-  const listed = (qs ?? []).filter((q) => !find || rankScore([questionText(q), q.exact, excerptOf(q), byId?.get(q.id)?.note ?? "", ...q.answers.map((a) => a.text)], find) > 0);
+  const byId = new Map(annotations.map((a) => [a.id, a]));
+  const fromHere = (q: Question) => q.here === "from" && !q.typed ? read(q.exact, byId.get(q.id)?.anchor?.start ?? q.start) : undefined;
+  const titleOf = (q: Question) => questionText(q, fromHere(q));
+  const excerptOf = (q: Question, match = q.matches.find((m) => m.item === item)) =>
+    !context ? "" : match?.quote ? read(match.quote, match.start) : fromHere(q) ?? "";
+  const listed = (qs ?? []).filter((q) => !find || rankScore([titleOf(q), q.exact, excerptOf(q), byId.get(q.id)?.note ?? "", ...q.answers.map((a) => a.text)], find) > 0);
   const here = listed.filter((q) => q.here === "match");
   // In Collected only those asked in this source (D219): the skill's others are on its page, and here, under
   // "Key points" and "Highlights" from this source, they read as this source's.
@@ -565,7 +569,7 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
   const row = (q: Question) => {
     const match = q.matches.find((m) => m.item === item);
     const done = q.status === "done";
-    const title = questionText(q);
+    const title = titleOf(q);
     const excerpt = excerptOf(q, match);
     const actions: MenuAction[] = [
       ...(done ? [] : [{ id: "answer", label: "Answer…", run: () => setOpen(q.id) }]),

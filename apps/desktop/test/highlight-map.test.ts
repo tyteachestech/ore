@@ -168,12 +168,17 @@ describe("golden imports: source and rendered skeletons agree", () => {
 
 // Collected lists a highlight by its passage, which is Markdown source (reader-10): it reads as the page shows it.
 test("a passage reads as the page shows it, not as its Markdown", async () => {
-  const { passageText } = await import("../src/text");
+  const { passageText, passagesIn } = await import("../src/text");
   expect(passageText("and a [link to the")).toBe("and a link to the");
   expect(passageText("Generic types like `Map<Key>` show up in")).toBe("Generic types like Map<Key> show up in");
   const body = "Use `x*y` with **care**.\n\n```\nList<String> names\n```";
   const start = body.indexOf("x*y");
-  expect(passageText(body.slice(start, body.indexOf(" names")), { body, start })).toBe("x*y with care. List<String>");
+  expect(passagesIn(body)(body.slice(start, body.indexOf(" names")), start)).toBe("x*y with care. List<String>");
+  const mixed = "**both** and `**both**`";
+  const read = passagesIn(mixed);
+  expect(read("**both**", 0)).toBe("both");
+  expect(read("**both**", mixed.lastIndexOf("**"))).toBe("both"); // no longer at that offset
+  expect(read("**both**", mixed.lastIndexOf("**both**"))).toBe("**both**");
   expect(passageText("Literal hash: \\# not a heading.")).toBe("Literal hash: # not a heading.");
   expect(passageText("words**, _italic")).toBe("words, italic");
   expect(passageText('see [the docs](https://x.y/a_(b) "T") and [1], ~~gone~~')).toBe("see the docs and [1], gone");
