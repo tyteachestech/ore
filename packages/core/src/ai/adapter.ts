@@ -542,8 +542,8 @@ export async function runChatTurn(lib: Library, a: { prompt: PromptName; system:
   const vendor = chooseVendor(lib, job);
   const model = aiModel(lib, vendor, job);
   // Its spend goes in usage.jsonl as runAgent's does (#547).
-  const logged = (ran: string, usage: Usage) =>
-    logUsage(lib, { ts: new Date().toISOString(), job: a.prompt, vendor, model: ran, prompt_version: loadPrompt(a.prompt).version, input_tokens: usage.input_tokens, output_tokens: usage.output_tokens, ...(usage.cost_usd !== undefined ? { cost_usd: usage.cost_usd } : {}), runs: 1, ok: true });
+  const logged = (ran: string, usage: Usage, ok = true) =>
+    logUsage(lib, { ts: new Date().toISOString(), job: a.prompt, vendor, model: ran, prompt_version: loadPrompt(a.prompt).version, input_tokens: usage.input_tokens, output_tokens: usage.output_tokens, ...(usage.cost_usd !== undefined ? { cost_usd: usage.cost_usd } : {}), runs: 1, ok });
   if (vendor === "claude") {
     const bin = Bun.which("claude", { PATH: process.env.PATH ?? "" });
     if (!bin) throw new Error("Claude Code isn’t installed (no `claude` on PATH). Install it, or pick Codex in Settings → AI.");
@@ -573,6 +573,10 @@ export async function runChatTurn(lib: Library, a: { prompt: PromptName; system:
     const ran = usage[0]?.[0] ?? model ?? "claude-default";
     // A resumed session reports what the whole session has cost so far, so a follow-up keeps only its tokens (as runClaude).
     const { cost_usd, ...tokens } = claudeUsage(out);
+    if (out.subtype === "error_max_structured_output_retries") {
+      logged(ran, tokens, false);
+      throw new Error("Claude couldn’t put its answer in the form Ore reads. Ask again.");
+    }
     logged(ran, a.session ? tokens : { ...tokens, ...(cost_usd !== undefined ? { cost_usd } : {}) });
     return { vendor, output: out.structured_output ?? out.result, model: ran, session };
   }

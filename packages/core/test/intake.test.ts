@@ -4381,8 +4381,8 @@ describe("a file's name that Notion turned into a link", () => {
   const body = async (md: string, html = false) => (await addText(await tempLibrary(), md, { html })).body;
 
   test("is the plain name again, in a list, a table and bold text", async () => {
-    const md = await body('# Notes\n\nKeep [CLAUDE.md](http://CLAUDE.md) short. See **[learn-ai-sources.md](http://learn-ai-sources.md/)**, [`notes.v2.md`](http://notes.v2.md) and [**TODO.md**](http://TODO.md).\n\n| File | Job |\n| --- | --- |\n| [run_all.sh](http://run_all.sh) | runs [main.py](http://main.py) |\n');
-    expect(md).toContain("Keep CLAUDE.md short. See **learn-ai-sources.md**, `notes.v2.md` and **TODO.md**.");
+    const md = await body('# Notes\n\nKeep [CLAUDE.md](http://CLAUDE.md) short. See **[learn-ai-sources.md](http://learn-ai-sources.md/)**, [`notes.v2.md`](http://notes.v2.md) and [**TODO.md**](http://TODO.md), in [__init__.py](http://__init__.py).\n\n| File | Job |\n| --- | --- |\n| [run_all.sh](http://run_all.sh) | runs [main.py](http://main.py) |\n');
+    expect(md).toContain("Keep CLAUDE.md short. See **learn-ai-sources.md**, `notes.v2.md` and **TODO.md**, in \\_\\_init\\_\\_.py.");
     expect(md).toContain("| run_all.sh | runs main.py |");
   });
 
@@ -4390,6 +4390,12 @@ describe("a file's name that Notion turned into a link", () => {
     const md = await body('<h1>Notes</h1><p>Keep <a href="http://CLAUDE.md">CLAUDE.md</a> short, and read <a href="https://agents.md">AGENTS.md</a> for the format other tools share.</p>', true);
     expect(md).toContain("Keep CLAUDE.md short");
     expect(md).toContain("[AGENTS.md](https://agents.md");
+  });
+
+  test("is the plain name again in a saved HTML file (Notion's export)", async () => {
+    const path = join(mkdtempSync(join(tmpdir(), "ore-export-")), "notes.html");
+    writeFileSync(path, `<html><head><title>Notes</title></head><body><article><h1>Notes</h1><p>Keep <a href="http://CLAUDE.md">CLAUDE.md</a> short.</p>${"<p>A short file is read whole every time, so each line in it has to earn its place there.</p>".repeat(6)}</article></body></html>`);
+    expect((await addSource(await tempLibrary(), path)).body).toContain("Keep CLAUDE.md short.");
   });
 
   test("is the plain name again on a Notion page added from the browser", async () => {
@@ -4401,7 +4407,7 @@ describe("a file's name that Notion turned into a link", () => {
   });
 
   test("a real link stays: another name, https, a path, a site, and an example in code", async () => {
-    const kept = ["[AGENTS.md](https://agents.md)", "[the guide](http://CLAUDE.md)", "[README.md](http://example.com/README.md)", "[obsidian.md](http://obsidian.md)", "[agents.md](http://agents.md)", "[brew.sh](http://brew.sh)", "[docs.rs](http://docs.rs)", "[example.com](http://example.com)", "`[CLAUDE.md](http://CLAUDE.md)`"];
+    const kept = ["[AGENTS.md](https://agents.md)", "[the guide](http://CLAUDE.md)", "[README.md](http://example.com/README.md)", "[obsidian.md](http://obsidian.md)", "[agents.md](http://agents.md)", "[Obsidian.md](http://obsidian.md)", "[Brew.sh](http://brew.sh)", "[999.md](http://999.md)", "[www.abc.com.py](http://www.abc.com.py)", "[abc.com.py](http://abc.com.py)", "[brew.sh](http://brew.sh)", "[docs.rs](http://docs.rs)", "[example.com](http://example.com)", "`[CLAUDE.md](http://CLAUDE.md)`"];
     const md = await body(`# Links\n\n${kept.join("\n\n")}\n\n\`\`\`\n[CLAUDE.md](http://CLAUDE.md)\n\`\`\`\n`);
     for (const k of kept) expect(md).toContain(k);
     expect(md).toContain("```\n[CLAUDE.md](http://CLAUDE.md)\n```");
