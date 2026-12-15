@@ -573,11 +573,12 @@ export async function runChatTurn(lib: Library, a: { prompt: PromptName; system:
     const ran = usage[0]?.[0] ?? model ?? "claude-default";
     // A resumed session reports what the whole session has cost so far, so a follow-up keeps only its tokens (as runClaude).
     const { cost_usd, ...tokens } = claudeUsage(out);
+    const spent = a.session ? tokens : { ...tokens, ...(cost_usd !== undefined ? { cost_usd } : {}) };
     if (out.subtype === "error_max_structured_output_retries") {
-      logged(ran, tokens, false);
+      logged(ran, spent, false);
       throw new Error("Claude couldn’t put its answer in the form Ore reads. Ask again.");
     }
-    logged(ran, a.session ? tokens : { ...tokens, ...(cost_usd !== undefined ? { cost_usd } : {}) });
+    logged(ran, spent);
     return { vendor, output: out.structured_output ?? out.result, model: ran, session };
   }
   const bin = Bun.which("codex", { PATH: process.env.PATH ?? "" });
