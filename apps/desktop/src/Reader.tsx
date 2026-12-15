@@ -4885,16 +4885,13 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
                 body={doc.body}
                 kind={collectedKind}
                 onKind={setCollectedKind}
+                fit={fit}
                 timeOf={timeOf}
                 adding={adding}
                 onAdding={(on) => (on ? cardHere() : (setAdding(null), keyDrafts.delete(p.id)))}
                 onEdit={setAdding}
                 addAsk={addAsk}
-                takeAddFocus={() => {
-                  const want = focusAdd.current;
-                  focusAdd.current = false;
-                  return want;
-                }}
+                focusAdd={focusAdd}
                 onAdd={(line) => void addPoint(line)}
                 onJump={(id) => onSource(() => jumpToHighlight(id))}
                 onAsk={ask.begin}

@@ -634,10 +634,15 @@ journey("phone: a bottom sheet covers the reader's bar, the pill and a toast", a
 
 journey("phone: a key point being typed survives a relaunch, and goes when the text under it changed", async (page) => {
   await phoneSource(page, TESTING);
+  // F-new-swipe-key-folded: the study action opens the field even if he folded its group last time.
+  await tap(page, page.locator(".phone-tools .collected-chip"));
+  const points = page.getByRole("button", { name: "Key points", exact: true });
+  await tap(page, points);
+  await tap(page, page.locator(".phone-back").filter({ hasText: "Source" }));
   await tap(page, page.getByRole("button", { name: "Source actions" }));
   await tap(page, page.locator(".action-sheet").getByRole("button", { name: "Add a key point here" }));
   const field = page.getByRole("textbox", { name: "Key point" });
-  await field.waitFor();
+  await until("Key point unfolds its group and focuses the field", () => page.locator(".cp-input:focus").isVisible());
   await page.keyboard.type("Retrieval beats rereading after a week");
   await Bun.sleep(500);
   await page.reload();
@@ -651,9 +656,13 @@ journey("phone: a key point being typed survives a relaunch, and goes when the t
   await tap(page, page.locator(".phone-tools .collected-chip"));
   await page.locator('aside.mynotes[aria-label="Collected"]').waitFor();
   await until("opening Collected brings it back", async () => (await field.inputValue().catch(() => "")) === "Retrieval beats rereading after a week");
+  await tap(page, points);
   await tap(page, page.locator(".phone-back").filter({ hasText: "Source" }));
   await page.reload();
   await phoneReaderReady(page);
+  await tap(page, page.locator(".phone-tools .collected-chip"));
+  if (await points.getAttribute("aria-expanded") !== "false") throw new Error("opening Collected undid his fold");
+  await tap(page, page.locator(".phone-back").filter({ hasText: "Source" }));
   await tap(page, page.getByRole("button", { name: "Source actions" }));
   await tap(page, page.locator(".action-sheet").getByRole("button", { name: "Add a key point here" }));
   await until("Add a key point here brings it back", async () => (await field.inputValue().catch(() => "")) === "Retrieval beats rereading after a week");
