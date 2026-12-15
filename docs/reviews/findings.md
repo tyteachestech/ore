@@ -1531,3 +1531,11 @@ A sweep prompt names the surface and the commit under test, points at this file 
 | F-new-swipe-mixed-cover | 2026-12-14 | Mac · Home | One real picture makes every missing cover take the width of a full picture, leaving less room for long titles. | open | — |
 | F-new-swipe-phone-url | 2026-12-14 | iPhone · Search | Pasting a saved recording’s exact URL shows its title without the passage, skill and time available for the same source in text results. | open | — |
 | F-new-swipe-phone-peek | 2026-12-14 | iPhone · Quote link | In the iOS Simulator tapping a quote opens its highlight, then a hover preview slides over the controls and beyond the right edge of the phone. | fixed #819 | `phone: a quote added on Mac opens the exact highlight from its source note` |
+| F-new-swipe-phone-player-jump | 2026-12-14 | iPhone · Reader | When opening a mark in a long recording the height calculation treats the bottom audio player as a header. The passage can land behind the tools. | open | — |
+| F-new-swipe-phone-add-drag | 2026-12-14 | iPhone · Add | Swipe down on the explanation while a tall Add form is scrolled and the sheet can close even before its heading comes back into view. | open | — |
+| F-new-swipe-phone-feed-search | 2026-12-14 | iPhone · Feed | A slow Feed preview can open behind Search, taking the place of the destination chosen there. | open | — |
+| F-new-swipe-phone-search-year | 2026-12-14 | iPhone · Search | A number such as a year in a transcript match can be mistaken for a time and get the wrong replay position. | open | — |
+| F-new-swipe-phone-away | 2026-12-14 | iPhone · Reader | When the recording plays further down the page, the Collected button disappears even after bringing back the controls. | open | — |
+| F-new-swipe-phone-skill-undo | 2026-12-14 | iPhone · Skills | On leaving a skill creation in progress, Undo can reach a previous change while the skill is waiting for its id. | open | — |
+| F-new-swipe-phone-sublist | 2026-12-14 | iPhone · Sources | Opening Archive or No skill on a slow load can show a blank page with the progress message behind it. | open | — |
+| F-new-swipe-feed-return | 2026-12-14 | Mac · Feed | Going Home and returning while the first Follow is in progress can offer to follow the same publication again. | open | — |
