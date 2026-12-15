@@ -1035,9 +1035,11 @@ img.doc-thumb { cursor: zoom-in; }
   color: var(--text-read); font-size: 12px; box-shadow: var(--float);
   animation: hint-in var(--t-1) ease-out;
 }
+/* A press can close it mid-entrance. Radix keeps the fading-in node until the animation ends. */
+.hint.through[data-state="closed"] { display: none; }
 .hint kbd { margin-left: 2px; flex: none; white-space: nowrap; }
 /* A list row's hint lies over the row beside it: the pointer goes through to that row. */
-.hint.through { pointer-events: none; }
+.hint.through, [data-radix-popper-content-wrapper]:has(> .hint.through) { pointer-events: none; }
 @keyframes hint-in { from { opacity: 0; } }
 
 /* Video sources (D48 to D50): the player pinned at the top of the column, the transcript under it.
@@ -2346,6 +2348,7 @@ button.home-plan:hover { color: var(--text); }
 .pick-row { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; border-radius: 10px; color: var(--text); text-align: left; }
 .pick-row:hover { background: var(--bg-hover); }
 .pick-row:focus-visible { outline: none; background: var(--bg-hover); box-shadow: inset 0 0 0 2px var(--focus); }
+.pick-choice { display: flex; flex: 1; min-width: 0; align-self: stretch; align-items: center; gap: inherit; }
 .pick-icon { flex: none; display: grid; place-items: center; width: 20px; font-size: 16px; }
 .pick-row .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 /* Two fixed columns, so the gems and their numbers line up down the list whatever each row holds (F439). */
@@ -2537,6 +2540,11 @@ button.home-plan:hover { color: var(--text); }
 :not(.review-part) + .review-part { margin-top: 22px; }
 .review-part[data-part="answer"] { background: var(--bg-active); }
 .review-part > .quiz-kicker { margin: 0 0 8px; }
+/* After a blank Fact only the correct answer remains. The two panels are for comparing what he wrote. */
+.review-card .review-part[data-direct] { margin-top: 18px; padding: 0; background: none; }
+.review-part[data-direct] .review-answer { font-size: 20px; line-height: 1.5; letter-spacing: -0.2px; color: var(--text-read); }
+.review-card .review-part[data-direct] ~ .review-passage { margin-top: 28px; padding: 0; background: none; }
+.review-part[data-direct] ~ .review-memory { padding-top: 18px; }
 .review-part[data-part="answer"] > .quiz-kicker { color: var(--muted); }
 .review-part > .quiz-yours { margin: 0; padding-left: 0; border-left: 0; }
 .review-part :is(pre, code) { background: var(--bg); }
@@ -2636,13 +2644,20 @@ button.home-plan:hover { color: var(--text); }
 /* While he answers, how sure, Hint, No idea and Check are the bar (D414), in one row as wide as the
    exercise's column and a third again; a narrow window wraps the buttons under how sure. The exercise stands in
    the middle of the window over it (margin: auto in a column keeps a tall one scrolling from its top). */
-.review-bar.answer-bar { padding-top: 14px; padding-bottom: 14px; }
-.answer-row { width: 100%; max-width: 880px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; }
+.review-bar.answer-bar { padding-block: 18px; background: var(--bg-raised); }
+.answer-row { width: 100%; max-width: 960px; margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
 .answer-row .quiz-label { margin: 0; white-space: nowrap; }
-.answer-row .quiz-sure { flex: 1 1 360px; max-width: 420px; margin: 0; }
+.answer-row .quiz-sure { flex: 1 1 248px; max-width: 288px; margin: 0; padding: 3px; gap: 0; border-radius: 10px; background: var(--bg); }
+.answer-row .quiz-sure button { height: 30px; font-size: 13px; border-radius: 6px; }
+.answer-row .quiz-sure button:not(:focus-visible) { box-shadow: none; }
+.answer-row .quiz-sure button:not([aria-checked="true"], :hover) { background: none; }
 .answer-row .review-retry { margin: 0; }
-.answer-row .review-foot { margin: 0 0 0 auto; }
-.review:has(.answer-bar) .review-keys { border-top: 0; }
+.answer-row .review-foot { margin: 0 0 0 auto; flex-wrap: wrap; gap: 6px; }
+.answer-row .review-foot button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding-inline: 8px; font-size: 13px; font-weight: 500; }
+.answer-row .review-foot #review-check { height: 36px; padding-inline: 14px; margin-left: 6px; }
+.answer-row .review-foot kbd, .review-head .quiz-close kbd { margin: 0; font-size: 11px; color: var(--muted); }
+.answer-row #review-check kbd { color: inherit; opacity: 0.72; padding: 0; box-shadow: none; background: none; }
+.review-head .quiz-close:has(kbd) { font-size: 12px; display: flex; align-items: center; width: auto; gap: 5px; padding-inline: 6px; }
 :where(:root:not(.phone)) .review:not(.quick *) .review-body:has(> .review-card) { display: flex; flex-direction: column; }
 :where(:root:not(.phone)) .review:not(.quick *) .review-body > .review-card { width: 100%; margin: auto; }
 :where(:root:not(.phone)) .review:not(.quick *) .review-q { font-size: 30px; line-height: 1.25; }
