@@ -2727,6 +2727,9 @@ button.home-plan:hover { color: var(--text); }
 .review-head .quiz-close:has(kbd) { font-size: 12px; display: flex; align-items: center; width: auto; gap: 6px; padding-inline: 6px; }
 :where(:root:not(.phone)) .review:not(.quick *) .review-body:has(> .review-card) { display: flex; flex-direction: column; }
 :where(:root:not(.phone)) .review:not(.quick *) .review-body > .review-card { width: 100%; margin: auto; }
+/* Centre the question while he answers (D414). Once he can mark key points, a late passage below
+   them must not pull a different point under the pointer. */
+:where(:root:not(.phone)) .review:not(.quick *) .review-body > .review-card:has(> .quiz-points) { margin-top: 0; }
 :where(:root:not(.phone)) .review:not(.quick *) .review-q { font-size: 30px; line-height: 1.25; }
 body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
 /* Under 840px the centred column would start under the radio, whatever room the mole takes on the right,

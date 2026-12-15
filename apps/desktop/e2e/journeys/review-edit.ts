@@ -507,6 +507,7 @@ journey("review: hovering or focusing a key point he got underlines the words of
     await route.fulfill({ contentType: "application/json", body: JSON.stringify({ rating: 2, gaps: [], feedback: "", covered: [true, false], evidence: ["feels like knowing", ""] }) });
   });
   await startReview(page, /Teaching/);
+  await hold(page, "show");
   await page.getByRole("textbox", { name: "Your answer" }).fill("Fluency feels like knowing, so you overrate yourself");
   await page.getByRole("radio", { name: "Think so" }).click();
   await page.getByRole("button", { name: "Check", exact: true }).click();
@@ -515,8 +516,16 @@ journey("review: hovering or focusing a key point he got underlines the words of
   await until("the AI marked the first point", async () => (await page.locator(".quiz-points li.got").count()) === 1);
   await page.unroute(/\/ore$/);
   if (await mark.count()) throw new Error("words are underlined before he points at a key point");
+  // The grade can land before the passage. The point must stay under his pointer when the passage arrives.
+  await until("the source is held", () => isHeld(page, "show"));
   await points.nth(0).hover();
   await until("the first point's words are underlined", async () => (await mark.count()) === 1 && (await mark.innerText()) === "feels like knowing");
+  const top = (await points.first().boundingBox())!.y;
+  await release(page, "show");
+  await passageIn(page);
+  const moved = (await points.first().boundingBox())!.y - top;
+  if (Math.abs(moved) > 1) throw new Error(`the passage moved the key point by ${moved}px under the pointer`);
+  if (await mark.count() !== 1) throw new Error("the underline disappeared when the passage arrived");
   await points.nth(1).hover();
   await until("a missed point underlines nothing", async () => (await mark.count()) === 0);
   // The keyboard reaches it too: focus on the point's mark shows its words, and VoiceOver hears them.
