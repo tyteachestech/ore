@@ -6,6 +6,7 @@ use std::time::UNIX_EPOCH;
 
 use base64::Engine;
 use serde::Serialize;
+use tauri::Manager;
 
 /// What the phone loads: the text files, and a source's small picture as a data URL (as the snapshot did).
 fn wanted(name: &str) -> bool {
@@ -56,7 +57,6 @@ struct Scan {
 /// Ore's folder in iCloud Drive, or None when iCloud Drive is off for Ore.
 #[tauri::command]
 async fn library_dir(app: tauri::AppHandle) -> Option<String> {
-    use tauri::Manager;
     let dir = container()?.join("Documents");
     fs::create_dir_all(&dir).ok()?;
     // A source's saved images, audio and PDF load from the folder through the asset protocol: only this folder.
@@ -349,6 +349,7 @@ extern "C" {
     fn ore_light_bars(light: bool);
     fn ore_bold_text() -> bool;
     fn ore_undo_state(undo: *const std::ffi::c_char, redo: *const std::ffi::c_char, field: bool);
+    fn ore_pick_sources(photos: bool, types: *const std::ffi::c_char, into: *const std::ffi::c_char, ok: *mut bool) -> *mut std::ffi::c_char;
     fn ore_can_transcribe() -> bool;
     fn ore_transcribe(path: *const std::ffi::c_char, language: *const std::ffi::c_char, ok: *mut bool, progress: Option<extern "C" fn(f64, f64)>) -> *mut std::ffi::c_char;
     fn ore_apple_sign_in(nonce: *const std::ffi::c_char, ok: *mut bool) -> *mut std::ffi::c_char;
@@ -559,7 +560,6 @@ fn sync_set_key(code: String) -> bool {
 /// file away to save room and nothing but Ore moves its files. Its saved images and audio load through the asset protocol.
 #[tauri::command]
 async fn sync_dir(app: tauri::AppHandle) -> Option<String> {
-    use tauri::Manager;
     let dir = app.path().app_data_dir().ok()?.join("library");
     fs::create_dir_all(&dir).ok()?;
     let _ = app.asset_protocol_scope().allow_directory(&dir, true);
@@ -622,6 +622,89 @@ fn apple(nonce: &str) -> Result<Option<String>, String> {
 #[cfg(not(target_os = "ios"))]
 fn apple(_: &str) -> Result<Option<String>, String> {
     Err("Sign in with Apple needs the iPhone app.".into())
+}
+
+/// Files and Photos each open directly. Pick.swift copies only the chosen files, numbered in selection
+/// order. The web view gets a handle, never a path. Closing it removes the copies, even after a refusal.
+struct Selection {
+    _folder: tempfile::TempDir,
+    paths: Vec<Option<PathBuf>>,
+}
+impl tauri::Resource for Selection {}
+
+#[derive(Serialize, serde::Deserialize)]
+struct Picked {
+    name: String,
+    #[serde(skip_deserializing)]
+    size: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    error: Option<String>,
+}
+
+#[tauri::command]
+async fn pick_sources(webview: tauri::Webview, photos: bool, types: Vec<String>) -> Result<Option<(u32, Vec<Picked>)>, String> {
+    #[cfg(not(target_os = "ios"))]
+    {
+        let _ = (webview, photos, types);
+        Err("Choose a file in the iPhone app.".into())
+    }
+    #[cfg(target_os = "ios")]
+    tauri::async_runtime::spawn_blocking(move || {
+        let selection = tempfile::tempdir().map_err(|e| e.to_string())?;
+        let into = std::ffi::CString::new(selection.path().to_string_lossy().as_bytes()).map_err(|e| e.to_string())?;
+        let types = std::ffi::CString::new(types.join(",")).map_err(|e| e.to_string())?;
+        let mut ok = false;
+        let out = unsafe { ore_pick_sources(photos, types.as_ptr(), into.as_ptr(), &mut ok) };
+        if out.is_null() {
+            return Err("Couldn’t open the picker. Try again.".into());
+        }
+        let text = unsafe { std::ffi::CStr::from_ptr(out) }.to_string_lossy().into_owned();
+        unsafe { free(out.cast()) };
+        if !ok {
+            return Err(text);
+        }
+        let mut files: Vec<Picked> = serde_json::from_str(&text).map_err(|_| "Couldn’t read the selection. Try again.")?;
+        if files.is_empty() {
+            return Ok(None);
+        }
+        // Preserve the picker's indexes through a refusal. Lend only files we actually checked.
+        let mut paths = Vec::with_capacity(files.len());
+        for (index, file) in files.iter_mut().enumerate() {
+            let path = selection.path().join(index.to_string());
+            if file.name.is_empty() || file.name == "." || file.name == ".." || file.name.contains(['/', '\\', '\0']) {
+                file.name = format!("File {}", index + 1);
+                file.error = Some("Choose an individual file in Files.".into());
+            }
+            if file.error.is_some() {
+                paths.push(None);
+                continue;
+            }
+            match path.symlink_metadata() {
+                Ok(info) if info.is_file() => {
+                    file.size = info.len();
+                    paths.push(Some(path));
+                }
+                _ => {
+                    file.error = Some("Couldn’t read the file. Choose it again.".into());
+                    paths.push(None);
+                }
+            }
+        }
+        let rid = webview.resources_table().add(Selection { _folder: selection, paths });
+        Ok(Some((rid, files)))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// One at a time as raw bytes, so a recording doesn't have to pass through JSON or wait in memory
+/// while the other files in the selection come in.
+#[tauri::command]
+async fn picked_bytes(webview: tauri::Webview, rid: u32, index: usize) -> Result<tauri::ipc::Response, String> {
+    let selection = webview.resources_table().get::<Selection>(rid).map_err(|_| "Choose that file again.")?;
+    let path = selection.paths.get(index).and_then(Option::as_ref).ok_or("Choose that file again.")?;
+    let bytes = fs::read(path).map_err(|_| "Couldn’t read the file. Choose it again.")?;
+    Ok(tauri::ipc::Response::new(bytes))
 }
 
 /// Links the Share Extension (apps/phone/share) left in the App Group move into the library's inbox
@@ -781,7 +864,7 @@ pub fn run() {
             app.handle().plugin(tauri_plugin_haptics::init())?;
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![library_dir, library_scan, library_read, library_bytes, library_apply, library_write, http_fetch, can_transcribe, transcribe, undo_state, system_dark, light_bars, bold_text, share_inbox, share_skills, share_open, player_port, cloud_signed_in, cloud_sign_in, cloud_sign_out, cloud_delete_account, sync_key, sync_set_key, sync_dir, sync_call, push_token])
+        .invoke_handler(tauri::generate_handler![library_dir, library_scan, library_read, library_bytes, library_apply, library_write, pick_sources, picked_bytes, http_fetch, can_transcribe, transcribe, undo_state, system_dark, light_bars, bold_text, share_inbox, share_skills, share_open, player_port, cloud_signed_in, cloud_sign_in, cloud_sign_out, cloud_delete_account, sync_key, sync_set_key, sync_dir, sync_call, push_token])
         .run(tauri::generate_context!())
         .expect("error while running Ore");
 }

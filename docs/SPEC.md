@@ -9,7 +9,7 @@ capture → (AI: prequestions, skills, topics) → read + highlight (one highlig
 ## 2. Library layout (`~/Ore`, override with `ORE_LIBRARY`)
 
 ```
-AGENTS.md                      # rules for agents editing this folder (CLAUDE.md symlinks to it); every `ore` command brings it up to the rules this Ore ships, a changed one copied to `.ore/AGENTS-before-…md` first (F814)
+AGENTS.md                      # rules for agents editing this folder (CLAUDE.md symlinks to it); every `ore` command except the read-only search preview (`excerpt`) brings it up to the rules this Ore ships, a changed one copied to `.ore/AGENTS-before-…md` first (F814)
 skills.yaml                    # Tyler's skills: id, name, priority (P1 Focus|P2 Normal|P3 Light, D173), hook; optional archived (D173); optional earned_peak (D63, saved before exercises leave a skill; a floor for peak/level, never current strength); optional goal (D102), icon (mc:<name>, a pixel skill icon, D157; an emoji or ph:<name> from before it draws nothing), color, collection (D36); optional `review: {goal_minutes, weekdays_only, new_per_day, remix, plan, reminder}` (D60, D66, D67; defaults 10, false, 10, true, "", ""; reminder is local "HH:MM")
 topics/<slug>.md               # frontmatter: id, name, status (active|wanted), skills[], aliases[]; body: AI summary
 items/<yyyy>/<slug>-<id>/
@@ -165,6 +165,7 @@ ore add <url|path> | --stdin [--html] | --tab [--skill s] [--type t] [--for <q>]
 ore inbox [--add <url> | --add-file <path> [--name n]] [--skill s] [--remove <id>] [--import [--owe]]   links added on the iPhone (D223): --add queues one, --import (the Mac, on opening and coming back to the front) adds each as `add` does (enrichment, a PDF's tables) and keeps a failure's reason in its file, trying it again next time (--owe, the iPhone app: an episode comes in at once with its transcript owed, and the app fills it after, D227), --remove drops one; with none, lists them. --skill must name a skill; --import returns `errors` for every failed attempt, including unchanged retries (`failed` is only newly changed errors, for the app's notices), and exits non-zero when every link failed for a new reason (a retry failing as before exits 0, so the Mac doesn't say it again each time it comes to the front; read `errors`)
 ore snippet --text|--stdin [--url] [--app] [--intent] [--note] [--skill s] [--no-enrich]   capture a selection as a snippet item + annotation
 ore ls [--status] [--skill] [--topic] [--archived]   items (with --archived, only the archived ones); JSON adds dir and source_file (absolute; the original kept at capture, if any), thumbnail (absolute; thumbnail.* beside doc.md, D77) and has_notes (the source note has text)
+ore excerpt <path>…                   opening passage for each of the first eight source paths from ls, in order. JSON gives [{id, text}]. Reads at most 32 KiB per source and skips unavailable files, previews and archived sources. Leaves history alone.
 ore backfill [item]   fill in missing thumbnails and PDF authors on sources added before D77 (all sources without an item)
 ore show <item>                       frontmatter + body (or --annotations); JSON adds path, body, annotations (with anchor status), prequestions ([] when none), enrich_error (why background enrich failed, while never enriched), dir and source_file like ls, and for YouTube `transcript: {video, words: [[seconds, word]…]}` from source.vtt (D49), and for kept audio `audio: {file, words}` (D167)
 ore highlight <item> --exact "<text>" --intent keep|card|question|apply [--note] [--start N]
@@ -253,7 +254,7 @@ ore usage                             what each AI job spent, by month: runs, to
 ore doctor [--fix]                    validate files, anchors, orphans, note links that no longer resolve; --fix re-anchors highlights after doc edits
 ```
 Append rule (recall, chapter recall, `notes --append`): if the trimmed text already occurs verbatim in notes.md, nothing changes. Else, if a line `## <heading>` exists, the text goes at the end of that heading's block (before the next `## ` line or EOF) after a blank line; otherwise `## <heading>` and the text go at the end (no leading blank lines in a new file). Chapter recall needs the `<!-- chapter N -->` marker in the body.
-Links (D39): a Markdown link whose URL is `ore:item/<id>` or `ore:skill/<id>`, in the source note or a skill note; the text is his, the ID survives renames. A skill link opens that skill's note. AI never adds one (D34.2).
+Links (D39): a Markdown link whose URL is `ore:item/<id>` or `ore:skill/<id>`, in the source note or a skill note; the text is his, the ID survives renames. A quote in a source note can link to its highlight with `ore:item/<id>#highlight-<annotation-id>`. It opens the passage and counts as a link to the source. A skill link opens that skill's note. AI never adds one (D34.2).
 Stats D34.8: "own words" = cards with `from: notes` or whose source annotation (latest rev) has a non-empty note; "no note" = annotation-drafted cards whose annotation has no note; `from: prequestion` items count in neither. Same retention metric, null below 10.
 
 ## 5. AI adapter

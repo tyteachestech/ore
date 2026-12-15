@@ -813,7 +813,7 @@ export const failNext = (page: Page, command: string, why: string | null) => pag
 
 // —— the iPhone build (D78): WebKit at 390×844, every press a real touch ——
 
-/** A real touch on the middle of what the locator finds, once it has stopped moving (a drawer or sheet sliding in). */
+/** A real touch on the middle of what the locator finds, once it has stopped moving (a page or sheet sliding in). */
 export async function tap(page: Page, target: Locator) {
   const el = target.first();
   await el.scrollIntoViewIfNeeded();
@@ -842,10 +842,15 @@ export async function tapFact(page: Page, text = "An answer from memory", sure =
   if (await page.locator(".phone-full .review-retry").count()) await tap(page, page.locator(".phone-full #review-check"));
 }
 
-/** Opens a source from the drawer's Sources, by its title. */
+/** Go to a tab by its visible name, leaving its scroll alone if already there. */
+export async function phoneTab(page: Page, name: "Today" | "Feed" | "Sources" | "Skills") {
+  const button = page.getByRole("navigation", { name: "Library" }).getByRole("button", { name, exact: true });
+  if (await button.getAttribute("aria-current") !== "page") await tap(page, button);
+}
+
+/** Opens a source from the Sources tab, by its title. */
 export async function phoneSource(page: Page, title: string) {
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Sources" }));
+  await phoneTab(page, "Sources");
   await tap(page, page.locator(".phone-sources button").filter({ hasText: title }));
   await phoneReaderReady(page);
 }
@@ -864,7 +869,7 @@ export async function phoneReaderReady(page: Page) {
 export async function press(page: Page, target: Locator, ms = 650) {
   let b = (await target.first().boundingBox())!;
   for (let i = 0; i < 20; i++) {
-    await Bun.sleep(50); // Once a sliding drawer or sheet has stopped.
+    await Bun.sleep(50); // Once a sliding page or sheet has stopped.
     const now = (await target.first().boundingBox())!;
     if (now.x === b.x && now.y === b.y) break;
     b = now;
@@ -1058,7 +1063,7 @@ export async function askFieldIsPlain(page: Page, panel: Locator) {
   const drawn = await field.evaluate((el) => {
     const box = (e: Element) => { const s = getComputedStyle(e); return { line: s.borderTopWidth, edge: s.boxShadow, gap: s.marginTop }; };
     const row = document.querySelector(".cp-row .cp-text")!.getBoundingClientRect();
-    return { wrap: box(el.parentElement!), field: box(el), left: el.getBoundingClientRect().left + parseFloat(getComputedStyle(el).paddingLeft) - row.left, heads: [...document.querySelectorAll(".cp-head")].map((h) => h.getBoundingClientRect().height) };
+    return { wrap: box(el.parentElement!), field: box(el), left: el.getBoundingClientRect().left + parseFloat(getComputedStyle(el).paddingLeft) - row.left, heads: [...document.querySelectorAll(".cp-head, .cp-section h3")].map((h) => h.getBoundingClientRect().height) };
   });
   if (drawn.wrap.line !== "0px" || drawn.wrap.gap !== "0px") throw new Error(`a line or a gap sits over the new question: ${JSON.stringify(drawn.wrap)}`);
   if (drawn.field.line !== "0px" || drawn.field.edge !== "none") throw new Error(`the new question is typed in a box: ${JSON.stringify(drawn.field)}`);

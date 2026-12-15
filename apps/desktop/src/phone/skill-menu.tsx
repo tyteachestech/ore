@@ -19,7 +19,7 @@ export function skillMenu({ skills, actions, open, review, exercises, edit }: {
 }) {
   const { move: moveSkill, setImportance, archive } = actions;
   const collections = actions.collections();
-  /** The drawer as it shows: archived skills (D173) are out of it, so a move never swaps with one he can't see. */
+  /** The Skills tab as it shows: archived skills (D173) are out of it, so a move never swaps with one he can't see. */
   const layout = () => layoutOf(skillGroups(skills.filter((s) => !s.archived)));
   /** A layout of what shows, with the archived skills put back in their collections, as the Mac's sidebar writes it. */
   const withArchived = (lay: ReturnType<typeof layoutOf>) => {

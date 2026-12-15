@@ -1,15 +1,17 @@
 import { hasMark, markText } from "../../../packages/core/src/marks";
-import { CaretRight, Plus } from "./icons";
+import { CaretRight, Plus, Stack } from "./icons";
 import { keepKeysIn } from "./keys";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode, type RefObject } from "react";
 import { Hint } from "./Hint";
 import { MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { still } from "./SideCursor";
 import { PixelKeep, PixelQuestion, PixelGem, PixelTry } from "./PixelIcon";
 import { INTENTS, PHONE, type Annotation, type Intent } from "./ore";
-import { passageText } from "./text";
+import { passagesIn } from "./text";
 import { rankScore } from "./match";
-import { load, save } from "./util";
+import { focusQuietly, load, save } from "./util";
+import { QuestionsPanel, type QuestionsProps } from "./Questions";
+import { headingAt, sourceHeadings } from "./source-headings";
 
 // D118: one highlight; a key point (`card` in the files) is a highlight he marked to come back, and the AI
 // plans the cards from all of them: the day after a sitting while he is still reading (D180), and at the finish.
@@ -27,6 +29,8 @@ const noted = (a: Annotation, i: Intent) => !!markText(a, i === "card" ? "keep" 
 const CELEBRATE: Intent[] = ["card", "question", "apply"];
 /** How many dots of ore a highlight sends to its chip. */
 const ORE = 6;
+/** Keyboard entry and movement skip the draft and questions answered this visit. */
+export const COLLECTED_ROW = ".cp-row:not(.cp-add), .qp-row:not(:disabled)";
 const PLURAL: Record<Intent, string> = { keep: "Highlights", card: "Key points", question: "Questions", apply: "To try" };
 const ONE: Record<Intent, string> = { keep: "Highlight", card: "Key point", question: "Question", apply: "To try" };
 /** A chip's count in words: "1 Question", "3 Key points". */
@@ -38,7 +42,7 @@ type Props = {
   ready: boolean;
   /** Where a highlight sits on screen, for the fly-in. */
   rectOf: (id: string) => DOMRect | undefined;
-  /** A chip: the Collected tab of the side panel, at that type's group. */
+  kind?: Intent | null;
   /** The type whose count he pressed; none for the one count that stands for them all. */
   onOpen: (intent?: Intent) => void;
   /** How much of it fits in the toolbar: a chip per type, one chip for all (as on the phone), or none. */
@@ -49,7 +53,7 @@ export type Fit = "all" | "one" | "none";
 
 /** D64: what he has collected in this source, at the bottom center of the reader. Each new
  *  highlight flies into its type's chip, which pops; a click opens the Collected tab. */
-export function Collected({ anns, ready, rectOf, onOpen, fit = "all" }: Props) {
+export function Collected({ anns, ready, rectOf, onOpen, kind, fit = "all" }: Props) {
   const [pop, setPop] = useState<{ intent: Intent; n: number } | null>(null);
   const chips = useRef(new Map<Intent, HTMLElement>());
   const prev = useRef<Map<string, Annotation> | null>(null);
@@ -101,8 +105,8 @@ export function Collected({ anns, ready, rectOf, onOpen, fit = "all" }: Props) {
     const chip = f && chips.current.get(f.intent);
     fly.current = null;
     if (!f || !chip) return;
-    const to = chip.getBoundingClientRect();
-    const x1 = to.left + 16, y1 = to.top + to.height / 2;
+    const to = (PHONE ? chip.querySelector("svg") ?? chip : chip).getBoundingClientRect();
+    const x1 = to.left + (PHONE ? to.width / 2 : 16), y1 = to.top + to.height / 2;
     for (let i = 0; i < ORE; i++) {
       const dot = document.createElement("div");
       dot.className = `collect-fly ${f.intent}`;
@@ -120,11 +124,11 @@ export function Collected({ anns, ready, rectOf, onOpen, fit = "all" }: Props) {
   }, [flown]);
 
   const total = anns.length;
-  if (!total || fit === "none") return null;
+  if ((!total && !PHONE) || fit === "none") return null;
   const shown = INTENTS.filter((i) => counts[i] > 0);
 
-  // The iPhone's top bar has room for one count beside Back (Tyler, 2026-11-06): every type's dot flies
-  // into it. So does a Mac toolbar too narrow for a chip per type.
+  // The phone keeps one Collected button in reach even before his first highlight. A narrow Mac
+  // toolbar shares the single count once there is something to show.
   if (PHONE || fit === "one")
     return (
       <div className="collected" role="group" aria-label="Collected in this source">
@@ -136,7 +140,8 @@ export function Collected({ anns, ready, rectOf, onOpen, fit = "all" }: Props) {
           onClick={() => onOpen()}
         >
           {pop && <span className="plus" aria-hidden="true">+1</span>}
-          Collected {total}
+          {PHONE && <Stack size={16} aria-hidden="true" />}
+          {total ? `Collected ${total}` : "Collected"}
         </button>
       </div>
     );
@@ -153,6 +158,7 @@ export function Collected({ anns, ready, rectOf, onOpen, fit = "all" }: Props) {
               ref={(el) => void (el ? chips.current.set(i, el) : chips.current.delete(i))}
               className={`collected-chip ${i}${popping ? " pop" : ""}`}
               aria-label={collectedCount(i, counts[i])}
+              aria-pressed={kind === i}
               onClick={() => onOpen(i)}
             >
               {popping && <span className="plus" aria-hidden="true">+1</span>}
@@ -166,10 +172,9 @@ export function Collected({ anns, ready, rectOf, onOpen, fit = "all" }: Props) {
   );
 }
 
-/** The side panel's Collected tab (Tyler, 2026-10-29): his cards, then his questions, then his keeps, each
- *  a collapsible group in reading order. A row opens its passage; + on Cards adds one where he is ("Card
- *  here"): a line he types, drafted from the whole source. */
-export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk, takeAddFocus, onAdd, onJump, onAsk, questions, actions, filter, unfold, onUnfolded }: {
+/** Collected in reading order, grouped by the passage's section. The phone keeps its
+ *  folding lists by type. Both use the Reader's jumps, menus and retained drafts. */
+export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk, focusAdd, onAdd, onJump, onAsk, questions, actions, filter, body, kind, onKind, fit }: {
   anns: Annotation[];
   /** A video source: the time each highlight is spoken, for the row's right edge. */
   timeOf?: (a: Annotation) => string | null;
@@ -178,75 +183,61 @@ export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk,
   onAdding: (on: boolean) => void;
   /** Each edit of the key point field: kept by the Reader, so closing the group or the tab keeps it. */
   onEdit: (line: string) => void;
-  /** Bumps when he asks for the field; `takeAddFocus` says (once) whether it should take focus. */
+  /** Each explicit request opens the group and focuses its field once. A restored draft does neither. */
   addAsk: number;
-  takeAddFocus: () => boolean;
+  focusAdd: RefObject<boolean>;
   onAdd: (line: string) => void;
   onJump: (id: string) => void;
   onAsk: () => void;
   /** The Questions group's own list (answering, matches: D75). */
-  questions: ReactNode;
+  questions: QuestionsProps;
   /** A row's ⋯ and right-click menu: the popup's actions, without opening the passage. */
   actions?: (a: Annotation) => MenuAction[];
   /** What the tab's filter holds (D219): only the rows whose passage, note or key point match, every group
    *  open, a group with none hidden. */
   filter?: string;
-  /** The count he pressed in the top bar: its group opens, since one click opens what it shows (`n` bumps per press). */
-  unfold?: { group: string; n: number } | null;
-  /** The ask is used up: the panel coming back later (another tab and back) must not unfold a group he shut since. */
-  onUnfolded?: () => void;
+  body: string;
+  kind: Intent | null;
+  onKind: (kind: Intent | null) => void;
+  fit: Fit;
 }) {
-  // A row's passage as the page shows it, worked out once per passage, not on every render.
-  const shownText = useRef(new Map<string, string>());
-  const passage = (exact: string) => {
-    let t = shownText.current.get(exact);
-    if (t === undefined) shownText.current.set(exact, (t = passageText(exact)));
-    return t;
-  };
+  const headings = useMemo(() => PHONE ? [] : sourceHeadings(body), [body]);
+  const read = useMemo(() => passagesIn(body), [body]);
+  const passage = (a: Annotation) => read(a.exact, a.anchor?.start ?? a.start);
+  const questionProps = { ...questions, annotations: anns, filter, read };
   const [shut, setShut] = useState<Set<string>>(() => new Set((load("ore.collected.shut") ?? "keep").split(",").filter(Boolean)));
-  const toggle = (g: string) =>
-    setShut((cur) => {
-      const next = new Set(cur);
-      if (!next.delete(g)) next.add(g);
-      save("ore.collected.shut", [...next].join(","));
-      return next;
-    });
-  // Opens, never toggles: run twice (React's strict mode), a toggle would fold it again.
-  useEffect(() => {
-    if (!unfold) return;
-    setShut((cur) => {
-      if (!cur.has(unfold.group)) return cur;
-      const next = new Set(cur);
-      next.delete(unfold.group);
-      save("ore.collected.shut", [...next].join(","));
-      return next;
-    });
-    onUnfolded?.();
-  }, [unfold?.n]); // eslint-disable-line react-hooks/exhaustive-deps
+  const setOpen = (g: string, open: boolean) => {
+    const next = new Set(shut);
+    if (open) next.delete(g);
+    else next.add(g);
+    save("ore.collected.shut", [...next].join(","));
+    setShut(next);
+  };
+  useLayoutEffect(() => {
+    if (PHONE && focusAdd.current && shut.has("card")) setOpen("card", true);
+  }, [addAsk]);
   const find = filter?.trim() ?? "";
   // Filtered, rows keep reading order: a passage has no title to rank by.
   const sorted = [...anns]
     .sort((a, b) => (a.anchor?.start ?? a.start) - (b.anchor?.start ?? b.start));
   const isShut = (g: string) => !find && shut.has(g);
-  const of = (i: Intent) => sorted.filter((a) => hasMark(a, i) && (!find ||
-    rankScore([markText(a, "keep"), i === "apply" ? markText(a, "apply") : "", passage(a.exact)], find) > 0));
-  const cards = of("card");
-  const keeps = of("keep");
-  const tries = of("apply");
+  const matches = (a: Annotation, i: Intent) => !find ||
+    rankScore([markText(a, "keep"), i === "apply" ? markText(a, "apply") : "", passage(a)], find) > 0;
+  const of = (i: Intent) => sorted.filter((a) => hasMark(a, i) && matches(a, i));
 
   const box = useRef<HTMLDivElement>(null);
-  // The key point field is gone (Enter or Esc): focus goes back to the + that opens it, never to the page body.
+  // After Enter or Esc give the keys back to +, or to Clear if the type filter replaced it.
   const addDone = (line: string) => {
     onAdding(false);
     if (line) onAdd(line);
-    requestAnimationFrame(() => !box.current?.querySelector(".cp-input") && box.current?.querySelector<HTMLElement>(".cp-head.card .icon-btn")?.focus());
+    requestAnimationFrame(() => !box.current?.querySelector(".cp-input") && box.current?.querySelector<HTMLElement>("button[aria-label='Add a key point'], .cp-tools button")?.focus());
   };
 
   // ↑ ↓ move between rows, as in any list here; Enter or a click opens one.
   const onKey = (e: ReactKeyboardEvent) => {
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
     const box = e.currentTarget as HTMLElement;
-    const rows = [...box.querySelectorAll<HTMLButtonElement>(".cp-row:not(.cp-add), .qp-row")];
+    const rows = [...box.querySelectorAll<HTMLButtonElement>(COLLECTED_ROW)];
     const at = rows.indexOf(document.activeElement as HTMLButtonElement);
     if (at < 0 && document.activeElement?.tagName === "INPUT") return;
     const next = rows[Math.max(0, Math.min(rows.length - 1, at + (e.key === "ArrowDown" ? 1 : -1)))];
@@ -258,7 +249,7 @@ export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk,
 
   const head = (g: string, label: string, Glyph: typeof PixelKeep, extra?: ReactNode) => (
     <h3 className={`cp-head ${g}`}>
-      <button className="cp-toggle" aria-expanded={!isShut(g)} onClick={() => toggle(g)}>
+      <button className="cp-toggle" aria-expanded={!isShut(g)} onClick={() => setOpen(g, shut.has(g))}>
         <CaretRight className="cp-caret" size={10} weight="bold" aria-hidden="true" />
         <Glyph size={13} weight="fill" aria-hidden="true" />
         {label}
@@ -269,11 +260,13 @@ export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk,
   const row = (i: "keep" | "card" | "apply") => (a: Annotation) => {
     const text = i === "apply" ? markText(a, "apply") : i === "card" || a.point ? markText(a, "keep") : "";
     const t = timeOf?.(a);
+    const Glyph = ICON[i];
     return (
-      <WithMenu key={a.id} hold actions={actions ? () => actions(a) : []}>
+      <WithMenu key={`${i}-${a.id}`} hold actions={actions ? () => actions(a) : []}>
         <div className="cp-line">
           <button className={`cp-row${a.point ? " point" : ""}`} onClick={() => onJump(a.id)}>
-            <span className="cp-text">{text || passage(a.exact)}</span>
+            {!PHONE && <Glyph size={20} className={`cp-symbol ${i}`} aria-label={LABEL[i]} />}
+            <span className="cp-text">{text || passage(a)}</span>
             {t && <span className="cp-time">{t}</span>}
           </button>
           {actions && !PHONE && <MoreButton label="Highlight actions" actions={() => actions(a)} />}
@@ -282,6 +275,86 @@ export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk,
     );
   };
 
+  if (!PHONE) {
+    const visible = (i: Intent) => !kind || kind === i;
+    // The question list owns its answer boxes, drafts, menus and writes. Place those
+    // very rows among the highlights, using the same offsets as the Reader's links.
+    const bySection = (qs: Map<string, ReactNode>) => {
+      const sections = new Map<number, { title?: string; rows: ReactNode[] }>();
+      for (const a of sorted) {
+        const rows: ReactNode[] = [];
+        for (const i of INTENTS) {
+          if (!visible(i) || !hasMark(a, i)) continue;
+          if (i === "question") {
+            if (qs.has(a.id)) rows.push(qs.get(a.id));
+          } else if (matches(a, i)) rows.push(row(i)(a));
+        }
+        if (!rows.length) continue;
+        const head = headingAt(headings, a.anchor?.start ?? a.start);
+        const key = head?.start ?? -1;
+        const section = sections.get(key) ?? { title: head?.title, rows: [] };
+        section.rows.push(...rows);
+        sections.set(key, section);
+      }
+      return [...sections].map(([key, { title, rows }]) => (
+        <section className="cp-section" key={key}>
+          {title && <h3>{title}</h3>}
+          {rows}
+        </section>
+      ));
+    };
+    const filterBy = (next: Intent | null) => {
+      onKind(next);
+      requestAnimationFrame(() => {
+        const first = box.current?.querySelector<HTMLElement>(COLLECTED_ROW);
+        (first ?? box.current?.querySelector<HTMLElement>(".cp-tools button"))?.focus();
+      });
+    };
+    // A source may have only answered questions. Those marks still count, but
+    // the next visit lists open questions only and needs the empty state.
+    const onlyQuestions = kind === "question" || !anns.some((a) => hasMark(a, "card") || hasMark(a, "apply") || hasMark(a, "keep"));
+    const Glyph = kind && ICON[kind];
+    return (
+      <div className={`cp in-context${find ? " filtering" : ""}`} ref={box} onKeyDown={onKey}>
+        <div className="cp-tools">
+          {kind && Glyph ? (
+            <>
+              <span className="cp-kind"><Glyph className={`cp-symbol ${kind}`} size={18} aria-hidden="true" />{PLURAL[kind]}</span>
+              <button onClick={() => filterBy(null)}>Clear</button>
+            </>
+          ) : (
+            <>
+              <Hint text="A key point of your own, from this spot" keys="card" side="left">
+                <button aria-label="Add a key point" onClick={() => onAdding(true)}><Plus size={12} weight="bold" aria-hidden="true" />Key point</button>
+              </Hint>
+              <Hint text="Ask a question" side="left">
+                <button aria-label="Ask a question" onClick={(e) => {
+                  // WebKit gives the click to the scroller. The field needs its real opener for Enter and Escape.
+                  focusQuietly(e.currentTarget);
+                  onAsk();
+                }}><Plus size={12} weight="bold" aria-hidden="true" />Question</button>
+              </Hint>
+              {fit !== "all" && anns.length > 0 && (
+                <MoreButton className="cp-filter" label="Filter by type" hint="Filter by type" icon="Filter"
+                  actions={() => INTENTS.filter((i) => anns.some((a) => hasMark(a, i))).map((i) => {
+                    const Mark = ICON[i];
+                    return { id: i, label: PLURAL[i], icon: <Mark className={`cp-symbol ${i}`} />, run: () => filterBy(i) };
+                  })} />
+              )}
+            </>
+          )}
+        </div>
+        {adding !== null && visible("card") && <AddLine value={adding} ask={addAsk} focusAdd={focusAdd} onChange={onEdit} onDone={addDone} />}
+        {find && <p className="quiet cp-none">Nothing collected here matches “{find}”.</p>}
+        {kind && !find && kind !== "question" && !anns.some((a) => hasMark(a, kind)) && <p className="quiet">{kind === "apply" ? "Nothing to try from this source." : `No ${PLURAL[kind].toLowerCase()} in this source.`}</p>}
+        <QuestionsPanel {...questionProps} context={{ show: visible("question"), empty: onlyQuestions, rows: bySection }} />
+      </div>
+    );
+  }
+
+  const cards = of("card");
+  const keeps = of("keep");
+  const tries = of("apply");
   const keyPointRow = row("card");
   return (
     <div className={`cp${find ? " filtering" : ""}`} ref={box} onKeyDown={onKey}>
@@ -292,14 +365,14 @@ export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk,
           "Key points",
           PixelGem,
           <Hint text="A key point of your own, from this spot" keys="card" side="left">
-            <button className="icon-btn" aria-label="Add a key point" onClick={() => (shut.has("card") && toggle("card"), onAdding(true))}>
+            <button className="icon-btn" aria-label="Add a key point" onClick={() => onAdding(true)}>
               <Plus size={12} weight="bold" aria-hidden="true" />
             </button>
           </Hint>,
         )}
         {!isShut("card") && (
           <>
-            {adding !== null && <AddLine value={adding} ask={addAsk} takeFocus={takeAddFocus} onChange={onEdit} onDone={addDone} />}
+            {adding !== null && <AddLine value={adding} ask={addAsk} focusAdd={focusAdd} onChange={onEdit} onDone={addDone} />}
             {cards.map(keyPointRow)}
             {!cards.length && adding === null && !find && (
               <button className="cp-empty" onClick={() => onAdding(true)}>
@@ -315,12 +388,12 @@ export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk,
           "Questions",
           PixelQuestion,
           <Hint text="Ask a question" side="left">
-            <button className="icon-btn" aria-label="Ask a question" onClick={() => (shut.has("question") && toggle("question"), onAsk())}>
+            <button className="icon-btn" aria-label="Ask a question" onClick={() => (shut.has("question") && setOpen("question", true), onAsk())}>
               <Plus size={12} weight="bold" aria-hidden="true" />
             </button>
           </Hint>,
         )}
-        {!isShut("question") && questions}
+        {!isShut("question") && <QuestionsPanel {...questionProps} />}
       </section>
       {tries.length > 0 && (
         <section>
@@ -339,10 +412,14 @@ export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk,
 }
 
 /** Linear's inline create: the field is focused, Enter commits, Esc drops it; a blur keeps the field and what he typed. */
-function AddLine({ value: v, ask, takeFocus, onChange, onDone }: { value: string; ask: number; takeFocus: () => boolean; onChange: (line: string) => void; onDone: (line: string) => void }) {
+function AddLine({ value: v, ask, focusAdd, onChange, onDone }: { value: string; ask: number; focusAdd: RefObject<boolean>; onChange: (line: string) => void; onDone: (line: string) => void }) {
   const done = useRef(false);
   const input = useRef<HTMLInputElement>(null);
-  useEffect(() => void (takeFocus() && input.current?.focus()), [ask]);
+  useEffect(() => {
+    if (!focusAdd.current) return;
+    focusAdd.current = false;
+    input.current?.focus();
+  }, [ask]);
   const finish = (line: string) => {
     if (done.current) return;
     done.current = true;

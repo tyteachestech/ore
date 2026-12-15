@@ -1,7 +1,7 @@
 import { readGuard } from "./reads";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { citedRange } from "./cite-pills";
-import { Copy, Eraser, Trash, ArrowLeft, CaretDown, CaretLeft, CaretRight, CaretUp, Check, Eye, EyeSlash, MagnifyingGlass, Pause, Play, SidebarRight, Subtitles, X } from "./icons";
+import { Copy, Eraser, Trash, ArrowLeft, CaretDown, CaretLeft, CaretRight, CaretUp, Check, Eye, EyeSlash, MagnifyingGlass, NotePencil, Pause, Play, Question, SidebarRight, Stack, Subtitles, X } from "./icons";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import * as HoverCard from "@radix-ui/react-hover-card";
 import { Children, createContext, Fragment, isValidElement, lazy, memo, Suspense, useContext, type CSSProperties, startTransition, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent as ReactPointerEvent, type TouchEvent, type ReactNode, type RefObject } from "react";
@@ -11,7 +11,8 @@ import ReactMarkdown, { type Components } from "react-markdown";
 import { rehypeMath, remarkPlugins } from "./math-md";
 import { withImages } from "./md-images";
 import { FigureView } from "./phone/FigureView";
-import { Collected, CollectedPanel, ICON, LABEL, MEANS, type Fit } from "./Collected";
+import { Collected, CollectedPanel, COLLECTED_ROW, ICON, LABEL, MEANS, type Fit } from "./Collected";
+import { useQuestionDraft } from "./Questions";
 import { PixelQuestion } from "./PixelIcon";
 import { FindBar, onceFound } from "./Find";
 import { backStart, frontEnd, unfold, unfoldAcross, unfoldFor } from "./front";
@@ -46,11 +47,11 @@ import { Explain } from "./Explain";
 import { citeQuote, citeSources, copyCited, type Cited } from "./cite";
 import { askFirst, group, MoreButton, WithMenu, type MenuAction } from "./Menu";
 import { findChapterEnds, Margin, type ChapterEnd, type MarginHandle } from "./Margin";
-import type { LinkTarget, NoteEditorHandle } from "./editor/NoteEditor";
+import type { LinkTarget, NoteEditorHandle, SourceQuote } from "./editor/NoteEditor";
+import { headingAt, sourceHeadings } from "./source-headings";
 import { CodeBlock } from "./Code";
 import { clickBelow, SidePanel, SidePanelFrame, SourceNoteBody, useSourceNote, type SideTab } from "./Notes";
-import { QuestionsPanel } from "./Questions";
-import { Position, ReadingPill } from "./Outline";
+import { Position, ReadingSections } from "./Outline";
 import { openOriginal, playerLink, originalLabel, pathOf, pubDate, revealInFinder } from "./original";
 import { change } from "./change";
 import { sourceActions } from "./list-actions";
@@ -61,7 +62,7 @@ import { headingFor } from "./heading-link";
 import { INTENTS, ore, opt, PHONE, visible, whileOut, type Annotation, type CardFull, type ChapterFeedback, type Doc, type Intent, type Item, type Priority, type Skill } from "./ore";
 import { SkillChip, skillMade, SkillPicker } from "./Skills";
 import { sourceImportanceActions } from "./importance";
-import { chunks, pageChunks, pageOf, footnotes, noteRuns, rehypeNotes, shownLength, hitTest, holderOf as holding, indexText, rangeFor, skeletonOffset, sourceHint, sourceQuote, sourceSkeleton, wholeMath, type TextIndex } from "./text";
+import { chunks, passagesIn, pageChunks, pageOf, footnotes, noteRuns, rehypeNotes, shownLength, hitTest, holderOf as holding, indexText, rangeFor, skeletonOffset, sourceHint, sourceQuote, sourceSkeleton, wholeMath, type TextIndex } from "./text";
 import { alignWords, skeletonRange, wordAtOffset, wordAtTime } from "./transcript";
 import { byTime, topLevel } from "./sections";
 import { glow, LampRing, pulse } from "./Lamp";
@@ -71,7 +72,7 @@ import { ownsMediaKey } from "./media-keys";
 import { FillingLine, useFilling } from "./Filling";
 import { errorText, focusQuietly, kept, load, readingFor, save, useFocusBack, useLibraryChanges, type Notify } from "./util";
 import { TitleField } from "./TitleField";
-import { popupPlace, type Aim } from "./popup-place";
+import { marginPlace, popupPlace, type Aim } from "./popup-place";
 import { TablesLine } from "./Tables";
 import { addAudiobook, AUDIOBOOK_SLOT, audiobookBusy, audiobookChanged, pickAudiobook, useAudiobookChanged } from "./Audiobook";
 import type { Progress } from "./Toast";
@@ -748,7 +749,7 @@ function Folded({ name, notes, children }: { name: string; notes?: boolean; chil
 /** `wide`: the note ran past four lines, so the popup widened for it, and stays so while it is open. */
 /** `was`: the saved note the popup opened over (or last saved itself), to tell his typing from a change made elsewhere. */
 type Words = Record<Field, string>;
-type Popup = { id: string; top: number; left: number; below: boolean; words: Words; was: Words; wide?: boolean };
+type Popup = { id: string; top: number; left: number; below: boolean; pointer?: number; words: Words; was: Words; wide?: boolean };
 
 function wordsOf(a: Annotation): Words {
   return { keep: markText(a, "keep"), question: markText(a, "question"), apply: markText(a, "apply") };
@@ -792,6 +793,8 @@ type Props = {
   onShowSide: (tab: SideTab, stay?: boolean) => void;
   /** The words of the highlight whose popup is open, which is what he has selected (null: none): the tutor takes them with his next message (D380). */
   onPicked?: (words: string | null) => void;
+  /** The floating tutor occupies the margin, even if he opens it with ⌘J after selecting. */
+  floatingTutor?: boolean;
   onCloseSide: () => void;
   /** Shows or hides the side panel on the tab it last showed. */
   onToggleSide: () => void;
@@ -946,8 +949,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const veining = useRef(new Set<Range>());
   /** "Card here" open in the Collected tab: a line he is typing, anchored where he is. */
   const [adding, setAdding] = useState<string | null>(null);
-  /** The group whose count he pressed in the top bar: Collected opens with it unfolded (F1000). */
-  const [openGroup, setOpenGroup] = useState<{ group: string; n: number } | null>(null);
+  /** A count in the toolbar filters Collected by type. The tab itself shows the whole source. */
+  const [collectedKind, setCollectedKind] = useState<Intent | null>(null);
   /** Where Card here was opened: the source offset his line is anchored at. */
   const hereAt = useRef<number | null>(null);
   // The line he was typing comes back after a relaunch (for a day, `kept`), anchored where it was, into the place he
@@ -962,6 +965,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   };
   const collectedOpen = p.notesOpen && p.sideTab === "questions";
   useEffect(() => {
+    if (!collectedOpen) setCollectedKind(null);
+  }, [collectedOpen]);
+  useEffect(() => {
     if (!doc || adding !== null || !collectedOpen) return;
     const line = keptLine();
     if (line !== null) setAdding(line);
@@ -975,7 +981,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   /** He asked for the key point field (+, Card here, a failed save): it takes focus once, not on every remount. */
   const focusAdd = useRef(false);
   const [addAsk, setAddAsk] = useState(0);
-  const [ask, setAsk] = useState(0);
+  const ask = useQuestionDraft();
   const [renaming, setRenaming] = useState(false);
   const [wholeTitle, setWholeTitle] = useState(false); // the phone's long title, shown whole after a tap
   const [authoring, setAuthoring] = useState(false);
@@ -1179,11 +1185,16 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const ticks = useMemo(() => {
     const index = idx.current;
     if (!words || !index) return [];
-    return painted.flatMap(({ r }) => {
+    return painted.flatMap(({ a, r }) => {
       const i = wordAtOffset(words, skeletonOffset(index, r.startContainer, r.startOffset));
-      return i >= 0 ? [words.time[i]!] : [];
+      if (i < 0) return [];
+      const mark = !PHONE && audio ? {
+        intent: marksOf(a).length > 1 ? "keep" as const : a.intent,
+        text: (a.point && markText(a, "keep")) || r.toString(),
+      } : undefined;
+      return [{ t: words.time[i]!, mark }];
     });
-  }, [words, painted]);
+  }, [words, painted, audio]);
 
   /** The outline's top headings at the time each is first spoken: cuts and hover titles on the scrubber. */
   const talkParts = useMemo(() => {
@@ -1203,7 +1214,10 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   /** The part of the scroll pane not covered by the pinned player. */
   const band = () => {
     const box = scrollRef.current!.getBoundingClientRect();
-    return { top: Math.max(box.top, playerRef.current?.getBoundingClientRect().bottom ?? box.top), bottom: box.bottom };
+    const player = playerRef.current?.getBoundingClientRect();
+    // On the phone a recording sits above the tools at the foot, unlike the video at the top.
+    if (PHONE && audio && player?.height) return { top: box.top, bottom: Math.min(box.bottom, player.top) };
+    return { top: Math.max(box.top, player?.bottom ?? box.top), bottom: box.bottom };
   };
   /** Where the spoken word is kept: the card's transcript box, else the pane below the pinned player. */
   const followBand = () => {
@@ -1678,10 +1692,12 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const slabs = !ready && drawing.current ? slabsIn(drawing.current) : [];
     const where = (exact: string, start: number, want = false) => (ready && index ? { index, span: undefined } : partOf(slabs, exact, start, want));
     const map = ranges.current;
+    // Draw a linked mark's slab first. Its popup waits for the complete text below.
+    const target = !ready && p.jumpTo?.startsWith("ann:") ? p.jumpTo.slice(4) : p.jumpTo;
     for (const a of anns) {
       if (map.has(a.id)) continue;
       const start = a.anchor?.start ?? a.start;
-      const at = where(a.exact, start, !ready && !!p.jumpTo && isAnn(a, p.jumpTo));
+      const at = where(a.exact, start, !ready && !!target && isAnn(a, target));
       const r = at && rangeFor(at.index, src, body, { ...a, start }, at.span);
       if (r) map.set(a.id, r);
     }
@@ -1717,7 +1733,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     // A quote no longer in the source (reimported since) is null: it opens unmarked, never on other words.
     const q = p.jumpTo ? citedRange(body, p.jumpTo) : undefined;
     const cited = q && jumped.current !== p.jumpTo ? where(body.slice(...q), q[0], true) : null;
-    const jump = jumped.current === p.jumpTo ? undefined : q ? (cited ? rangeFor(cited.index, src, body, { exact: body.slice(...q), prefix: "", suffix: "", start: q[0] }, cited.span) : undefined) : q === undefined && p.jumpTo ? map.get(p.jumpTo) : undefined;
+    const jump = jumped.current === p.jumpTo ? undefined : q ? (cited ? rangeFor(cited.index, src, body, { exact: body.slice(...q), prefix: "", suffix: "", start: q[0] }, cited.span) : undefined) : q === undefined && target ? map.get(target) : undefined;
     const el = scrollRef.current;
     if (jump && el) {
       jumped.current = p.jumpTo;
@@ -1725,7 +1741,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       toThird(jump);
       paint("hl-active", [jump], MARKS);
       jumpMark.current = { range: jump, tick: drawnTick, ready };
-      toMoment.current = { at: p.jumpTo!, range: jump };
+      if (target === p.jumpTo) toMoment.current = { at: p.jumpTo!, range: jump };
     }
   }, [ready, drawnTick, anns, body, popup?.id, hidden, writing, noteOver, repaint, p.jumpTo]);
   useEffect(() => () => unpaintAll(), []);
@@ -1748,12 +1764,16 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   useEffect(() => {
     const at = p.jumpTo;
     if (!at) landed.current = undefined; // asked for again later, it lands again
-    if (!at?.startsWith("ann:") || landed.current === at) return;
+    if (!ready || !at?.startsWith("ann:") || landed.current === at) return;
     // A saved chat's citation to a highlight he has since removed: say so, never a press that does nothing.
-    if (ready && /^ann:[0-9A-HJKMNP-TV-Z]{26}$/i.test(at) && !annOf(at.slice(4))) return void ((landed.current = at), p.notify("That highlight was removed, so there is nothing to open.", "info"));
-    if (!ranges.current.has(at.slice(4))) return;
+    const id = at.slice(4);
+    const mark = annOf(id);
+    if (/^ann:[0-9A-HJKMNP-TV-Z]{26}$/i.test(at) && !mark) return void ((landed.current = at), p.notify("That highlight was removed, so there is nothing to open.", "info"));
+    const range = rangeOf(id);
+    if (!range && mark?.anchor !== null) return;
     landed.current = at;
-    jumpToHighlight(at.slice(4));
+    if (range && jumped.current === at) openPopup(id, range);
+    else jumpToHighlight(id);
   }, [painted, p.jumpTo, ready]);
 
   // A new text size or width reflows the page: keep the passage at the top where it was (Books).
@@ -2302,11 +2322,35 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   /** The popup's centre across the page, kept inside it. */
   function leftFor(x: number, box: DOMRect) {
     const half = 230; // half the widest popup (a long note's, .popup.wide), plus room
-    // iPhone: the popup spans the screen less 12pt each side (styles.css), centred like an iOS sheet.
-    return PHONE ? innerWidth / 2 - box.left : Math.min(Math.max(x - box.left, half), box.width - half);
+    // The phone page starts at x=0 and carries the popup as it slides back from the note.
+    // Subtracting its moving left edge here leaves the popup off screen when the slide ends.
+    return PHONE ? innerWidth / 2 : Math.min(Math.max(x - box.left, half), box.width - half);
   }
 
-  /** The highlight popup's place in the page (D112, `popupPlace`). */
+  /** Beside the passage when there is room, either in the page's gutter or below all the
+   *  content of an open source note. Collected, the original, the outline and the tutor keep
+   *  their space. A fixed popup can cross the page's scroll edge without moving its field. */
+  function marginForHighlight(line: DOMRect, view: { top: number; bottom: number }, height: number) {
+    if (PHONE || p.floatingTutor || !docEl.current || !scrollRef.current || !line.width) return null;
+    const size = { width: popupRef.current?.offsetWidth ?? 360, height };
+    const top = view.top + 8, bottom = view.bottom - 8;
+    const left = docEl.current.getBoundingClientRect().right + 24;
+    const right = scrollRef.current.getBoundingClientRect().right - 44;
+    const gutter = marginPlace(line, {
+      left, right, top, bottom: left + size.width > innerWidth - 76 ? Math.min(bottom, innerHeight - 76) : bottom,
+    }, size);
+    if (gutter) return gutter;
+    const side = sideBody.current;
+    if (!notesShown || !side?.querySelector(".ProseMirror") || !side.lastElementChild) return null;
+    const panel = side.getBoundingClientRect();
+    return marginPlace(line, {
+      left: Math.max(left, panel.left + 8), right: panel.right - 8,
+      top: Math.max(top, panel.top + 8, side.lastElementChild.getBoundingClientRect().bottom + 16),
+      bottom: Math.min(bottom, panel.bottom - 76), // the tutor button
+    }, size);
+  }
+
+  /** The highlight popup's place beside the passage, or in the page (D112, `popupPlace`). */
   function popupAt(range: Range, aim: Aim = {}) {
     const page = pageRef.current;
     if (!page) return null;
@@ -2314,8 +2358,12 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const first = rects[0] ?? range.getBoundingClientRect();
     const box = page.getBoundingClientRect();
     const view = scrollRef.current ? band() : { top: 0, bottom: innerHeight };
-    const at = popupPlace(first, rects.at(-1) ?? first, view, popupRef.current?.offsetHeight ?? 80, aim);
-    return { top: at.y - box.top, left: leftFor(at.x, box), below: at.below };
+    const height = popupRef.current?.offsetHeight ?? 80;
+    const last = rects.at(-1) ?? first;
+    const place = marginForHighlight(aim.up === false ? last : first, view, height);
+    if (place) return { ...place, below: true };
+    const at = popupPlace(first, last, view, height, aim);
+    return { top: at.y - box.top, left: leftFor(at.x, box), below: at.below, pointer: undefined };
   }
 
   /** Where the pointer was when the popup opened, kept so a reflow moves it the same way. */
@@ -2343,19 +2391,31 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   }
 
   // The page narrows when the source note or sidebar opens and the text reflows: follow the highlight.
+  const inMargin = popup?.pointer !== undefined;
   useEffect(() => {
     const page = pageRef.current;
     if (!popup?.id || !page) return;
-    const obs = new ResizeObserver(() => {
+    const reposition = () => {
       const range = rangeOf(popup.id);
       // The text moved under the pointer: keep the side, centre on the passage again.
       const at = range && popupAt(range, { up: aimRef.current.up });
       if (at) setPopup((cur) => (cur && sameId(cur.id, popup.id) ? { ...cur, ...at } : cur));
-    });
+    };
+    const obs = new ResizeObserver(reposition);
     obs.observe(page);
     if (popupRef.current) obs.observe(popupRef.current);
-    return () => obs.disconnect();
-  }, [popup?.id]);
+    const scroll = scrollRef.current;
+    const side = notesShown && !PHONE ? sideBody.current : null;
+    if (scroll && !PHONE) obs.observe(scroll);
+    if (side?.lastElementChild) obs.observe(side.lastElementChild);
+    if (inMargin) scroll?.addEventListener("scroll", reposition);
+    side?.addEventListener("scroll", reposition);
+    return () => {
+      obs.disconnect();
+      scroll?.removeEventListener("scroll", reposition);
+      side?.removeEventListener("scroll", reposition);
+    };
+  }, [popup?.id, inMargin, notesShown, p.floatingTutor]);
 
   // A note past four lines widens the popup once, 360 to 440px, so a dense note wraps less; it never narrows back
   // under him while it is open. The phone's popup already spans the screen.
@@ -2389,7 +2449,11 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     // jump comes after that, or the place it kept wins and the popup opens off the window (Codex UX sweep 11).
     if (!opened && range && showTranscriptFor(range.startContainer)) return void requestAnimationFrame(() => requestAnimationFrame(() => jumpToHighlight(id, true)));
     // Its passage gone from the text (a reimport): say so, never a click that does nothing.
-    if (!range) return void (annOf(id)?.anchor === null && p.notify("The passage it was marked on is no longer in this source.", "error"));
+    if (!range) {
+      // A quote and Show where it was asked can reach the same gap. Bring one warning back to the front.
+      if (annOf(id)?.anchor === null) p.notify("The passage it was marked on is no longer in this source. Find the words and mark them again.", "error", undefined, undefined, undefined, false, "unplaced-passage");
+      return;
+    }
     markPlace();
     toThird(range);
     fresh.current = null;
@@ -2455,6 +2519,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   /** A key point of his own ("Card here", Tyler, 2026-10-29; D118): a line he types, anchored where he is now, drafted from the whole source. */
   function cardHere() {
     if (popup) closePopup();
+    setCollectedKind(null);
     // A draft he kept stays anchored where he started it, one kept across a relaunch too.
     const restored = adding === null ? keptLine() : null;
     if (adding === null && restored === null) hereAt.current = here();
@@ -2743,6 +2808,32 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (only) await letGo();
   }
 
+  // A selection can still have a temporary ID. Keep only the saved highlight's ID in
+  // notes.md, and wait for the open editor so even a note with an outstanding save is safe.
+  const [quoting, setQuoting] = useState<SourceQuote | null>(null);
+  const quoteInNote = async (id: string) => {
+    if (!doc) return;
+    if (popup) closePopup();
+    const highlight = await realId(idOf(id)).catch(() => null);
+    if (!readerRef.current) return;
+    const a = highlight && annOf(highlight);
+    if (!a || !highlight) return p.notify("Couldn’t quote this highlight. Select the passage again.", "error");
+    const start = a.anchor?.start ?? a.start;
+    const heading = headingAt(sourceHeadings(doc.body), start);
+    setQuoting({ target: { kind: "item", id: p.id, highlight, title: heading?.title || doc.title }, words: passagesIn(doc.body)(a.exact, start) });
+    p.onShowSide("note", true);
+  };
+  useEffect(() => {
+    if (!quoting) return;
+    if (notesShown && !notes.error && noteLoading) return;
+    if (notesShown && notesField.current) notesField.current.quote(quoting);
+    else p.notify("Couldn’t add the quote. Open the source note and try again.", "error");
+    setQuoting(null);
+  }, [quoting, notesShown, noteLoading, notes.error]);
+  const quoteAction = (id: string): MenuAction[] => PHONE || closedBook || block ? [] : [
+    { id: "quote-note", label: "Quote in source note", icon: <NotePencil size={15} />, run: () => void quoteInNote(id) },
+  ];
+
   /** A highlight's menu in the Collected tab: its type, copy, remove, as in its popup. */
   const highlightActions = (a: Annotation): MenuAction[] => [
     { id: "open", label: "Open", run: () => onSource(() => jumpToHighlight(a.id)) },
@@ -2753,6 +2844,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       sub: INTENTS.map((i) => ({ id: i, label: LABEL[i], icon: <Mark i={i} />, checked: hasMark(a, i), run: () => void setIntentOf(a.id, i, i === "keep" || !hasMark(a, i)) })),
     },
     { id: "copy", label: "Copy with source", run: () => copyHighlight(a.id) },
+    ...quoteAction(a.id),
     // One with a note takes his words with it: on the iPhone it asks first.
     written(a) ? askFirst({ id: "remove", label: "Remove highlight", danger: true, divider: true, run: () => void removeSaved(a.id) }, "Remove it and its note") : { id: "remove", label: "Remove highlight", danger: true, divider: true, run: () => void removeSaved(a.id) },
   ];
@@ -2786,6 +2878,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       ...(video && words ? [{ id: "play-here", label: "Play from here", run: () => startHere(id) }] : []),
       ...(lookable(range.toString()) ? [{ id: "look-up", label: "Explain", hint: label(keys["look-up"]), run: () => lookUp(range, { id }) }] : []),
       { id: "copy-highlight", label: "Copy with source", hint: label(keys.copy), run: () => copyHighlight(id) },
+      ...quoteAction(id),
       ...(cut ? [{ id: "cut-text", label: heading ? "Remove this section from the text" : "Remove this from the text", hint: label(keys["cut-text"]), divider: true, run: () => void cutOut(id) }] : []),
       { id: "remove", label: "Remove highlight", hint: label(keys.remove), danger: true, divider: !cut, run: () => void removeSaved(id) },
     ];
@@ -3079,7 +3172,10 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         e.preventDefault();
         const quote = popup ? annOf(popup.id)?.exact : null;
         if (popup) closePopup();
-        if (quote) setSideQuote(quote.replace(/\s+/g, " ").trim());
+        if (quote) {
+          setCollectedKind(null);
+          setSideQuote(quote.replace(/\s+/g, " ").trim());
+        }
         p.onShowSide("questions", !!quote);
         return;
       }
@@ -3602,23 +3698,30 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   // highlight types show at the bottom of the screen (under the selection, iOS's Copy bar covers
   // them), as Apple Books shows its colours after a selection. One tap makes that type of highlight
   // and opens its popup. They act on pointerdown: a tap clears the selection before any click.
-  const [touchSel, setTouchSel] = useState(false);
+  const [touchSel, setTouchSel] = useState<"moving" | "ready" | null>(null);
   // The settled selection: iOS clears it when the button is touched, before any click arrives.
   const touchRange = useRef<Range | null>(null);
   useEffect(() => {
     if (!PHONE) return;
     let timer = 0;
+    const selected = () => {
+      const sel = window.getSelection();
+      const el = docEl.current;
+      if (!sel || sel.isCollapsed || !sel.rangeCount || !el) return null;
+      const r = sel.getRangeAt(0);
+      return el.contains(r.startContainer) && el.contains(r.endContainer) ? r : null;
+    };
     const settle = () => {
       clearTimeout(timer);
-      setTouchSel(false);
+      if (!selected()) return setTouchSel(null);
+      // Clear the full-width bar as soon as the handle moves. Waiting for the colours left the
+      // bottom line under a button, so dragging to it could no longer turn the page.
+      setTouchSel("moving");
       timer = window.setTimeout(() => {
-        const sel = window.getSelection();
-        const el = docEl.current;
-        if (!sel || sel.isCollapsed || !sel.rangeCount || !el) return;
-        const r = sel.getRangeAt(0);
-        if (!el.contains(r.startContainer) || !el.contains(r.endContainer)) return;
+        const r = selected();
+        if (!r) return setTouchSel(null);
         touchRange.current = r.cloneRange();
-        setTouchSel(true);
+        setTouchSel("ready");
       }, 300);
     };
     document.addEventListener("selectionchange", settle);
@@ -3692,7 +3795,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const highlightSelection = (intent: Intent) => {
     const r = touchRange.current;
     touchRange.current = null;
-    setTouchSel(false);
+    setTouchSel(null);
     if (!r || r.collapsed) return;
     // Inside a highlight he already made, that one opens with its note, as on the Mac (it made a second, empty one
     // inside the first: real-use round 15). A kind he tapped is given to it; plain Highlight leaves its kind.
@@ -3941,6 +4044,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
    *  the title, and ⌘K, each with its shortcut. */
   // D179: once he is reading, the prequestions fold away at the top; the toolbar keeps them in reach.
   const readingFor = !!doc && !doc.preview && !(doc.chat && !PHONE) && doc.status !== "done" && !!doc.prequestions?.length && (doc.status === "reading" || anns.length > 0);
+  // Nothing to finish while its text is still owed (an episode coming in, D227).
+  const canFinish = !!doc && doc.status !== "done" && !doc.preview && !(doc.owed?.length && !doc.body.trim());
   const actions: MenuAction[] = !doc
     ? []
     : [
@@ -3954,7 +4059,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
               setDoc((cur) => cur && { ...cur, status: "reading" });
               p.onMove(doc, "reading");
             } }]
-          : doc.preview ? []
+          : !canFinish ? []
           : [{ id: "finish", label: "Finish source", hint: label(keys["finish-source"]), run: () => p.setFinishing(true) }]),
         ...(p.onReview ? [{ id: "review-source", label: "Review this source", run: () => p.onReview!(doc) }] : []),
         ...(p.onExercises && !doc.preview ? [{ id: "exercises", label: "Edit exercises…", run: () => p.onExercises!(doc) }] : []),
@@ -4008,6 +4113,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         ...(popup && !PHONE
           ? [
               { id: "copy-highlight", label: "Copy highlight with source", paletteOnly: true, run: () => copyHighlight(popup.id) },
+              ...quoteAction(popup.id).map((a) => ({ ...a, paletteOnly: true })),
               ...(canCut ? [{ id: "cut-text", label: inHeading ? "Remove this section from the text" : "Remove this from the text", hint: label(keys["cut-text"]), paletteOnly: true, run: () => void cutOut() }] : []),
               { id: "remove-highlight", label: "Remove highlight", hint: label(keys.remove), paletteOnly: true, run: () => void remove() },
             ]
@@ -4022,13 +4128,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   p.actionsRef.current = closedBook ? [] : actions;
   // The phone has no Finder, no side panel and no sidebar to pin to yet.
   const menuActions = actions.filter((a) => !a.paletteOnly);
-  // Nothing to finish while its text is still owed (an episode coming in, D227).
-  const canFinish = !!doc && doc.status !== "done" && !doc.preview && !(doc.owed?.length && !doc.body.trim());
-  // On the phone Finish lives here and at the end of the source; the top bar stays Back and ⋯ (D156).
-  const phoneActions = menuActions.filter((a) => !["reveal", "path", "questions", "pin"].includes(a.id) && (a.id !== "original" || !!doc?.url));
-  const shownActions = PHONE
-    ? [...phoneActions.filter((a) => a.id === "finish").map((a) => ({ ...a, label: "Finish", hint: undefined })), ...phoneActions.filter((a) => a.id !== "finish")].map((a, i) => (i ? a : { ...a, divider: false }))
-    : menuActions;
+  const shownActions = PHONE ? phoneSourceActions(menuActions, !!doc?.url) : menuActions;
 
   if (error)
     return (
@@ -4077,11 +4177,13 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const collected = (
     <Collected
       anns={anns}
+      kind={collectedKind}
       ready={ready}
       rectOf={(id) => rangeOf(id)?.getBoundingClientRect()}
       onOpen={(intent) => {
         if (popup) closePopup();
-        if (intent) setOpenGroup((u) => ({ group: intent, n: (u?.n ?? 0) + 1 }));
+        setCollectedKind(intent ?? null);
+        if (sideBody.current && questionsShown) sideBody.current.scrollTop = 0;
         p.onShowSide("questions", true);
       }}
       fit={fit}
@@ -4287,7 +4389,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           }}
         />
       )}
-      {touchSel && !popup && !closedBook && (
+      {touchSel === "ready" && !popup && !closedBook && (
         <div className="touch-highlight" role="group" aria-label="Highlight as">
           {INTENTS.map((i) => {
             const Glyph = ICON[i];
@@ -4520,11 +4622,11 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           )}
           {popup && (
             <div
-              className={`popup${popup.wide ? " wide" : ""}`}
+              className={`popup${popup.wide ? " wide" : ""}${inMargin ? " in-margin" : ""}`}
               ref={popupRef}
               role="dialog"
               aria-label="Highlight"
-              style={{ top: popup.top, left: popup.left, transform: popup.below ? "translateX(-50%)" : "translate(-50%, -100%)", visibility: dragging ? "hidden" : undefined }}
+              style={{ top: popup.top, left: popup.left, transform: popup.below ? "translateX(-50%)" : "translate(-50%, -100%)", visibility: dragging ? "hidden" : undefined, "--pointer": inMargin ? `${popup.pointer}px` : undefined } as CSSProperties}
             >
               <div className="intents">
                 {INTENTS.filter((i) => i !== "keep").map((i) => {
@@ -4643,8 +4745,6 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       </div>
       {/* After the text, so Tab reaches the outline once the source's own head is behind him. */}
       {!closedBook && !asTranscript && !PHONE && <Position scroll={scrollRef} doc={docEl.current} ready={ready} onJump={markPlace} early={{ doc: drawing.current, text: shownBody ?? "", tick: drawnTick }} />}
-      {/* The phone has no room for the rail: the pill at the top says where he is and opens the sections (D152). */}
-      {!closedBook && !asTranscript && !find.open && PHONE && <ReadingPill scroll={scrollRef} doc={docEl.current} ready={ready} onJump={markPlace} early={{ doc: drawing.current, text: shownBody ?? "", tick: drawnTick }} />}
       {tip && !popup && (
         // A preview stays on screen at a phone's width too. A highlight note's is at most six lines
         // (styles.css), above the pointer when there is no room below; a footnote's is whole, below its
@@ -4660,14 +4760,15 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         </div>
       )}
       {PHONE && !closedBook && !find.open && (
-        <div className="phone-tools">
-          {away !== "down" && collected}
-          <button className={notes.text?.trim() ? "has" : ""} onClick={() => p.onShowSide("note")}>
-            {notes.text?.trim() ? "Note" : "+ Note"}
+        <div className="phone-tools" role="group" aria-label="Reading tools" inert={barsHidden || !!touchSel}>
+          {!asTranscript && <ReadingSections scroll={scrollRef} doc={docEl.current} ready={ready} onJump={markPlace} early={{ doc: drawing.current, text: shownBody ?? "", tick: drawnTick }} />}
+          {collected}
+          <button className={`phone-note-tool${notes.text?.trim() ? " has" : ""}`} onClick={() => p.onShowSide("note")}>
+            <NotePencil size={16} aria-hidden="true" />Note
           </button>
           {readingFor && <PhoneReadingFor qs={doc.prequestions!} onOpen={() => setPreqAsk((n) => n + 1)} />}
           <button aria-label="Find in source" onClick={openFind}>
-            <MagnifyingGlass size={16} aria-hidden="true" />
+            <MagnifyingGlass size={16} aria-hidden="true" />Find
           </button>
         </div>
       )}
@@ -4700,7 +4801,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
                   // ↓ or ↵ moves into the rows, as a skill page's search does (D203).
                   if (e.key !== "ArrowDown" && e.key !== "Enter") return;
                   e.preventDefault();
-                  sideBody.current?.querySelector<HTMLElement>(".cp-row:not(.cp-add), .qp-row")?.focus();
+                  sideBody.current?.querySelector<HTMLElement>(COLLECTED_ROW)?.focus();
                 }}
               />
             )
@@ -4782,38 +4883,33 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
               {PHONE && <h1 className="phone-side-title">Collected</h1>}
               <CollectedPanel
                 anns={anns}
+                body={doc.body}
+                kind={collectedKind}
+                onKind={setCollectedKind}
+                fit={fit}
                 timeOf={timeOf}
                 adding={adding}
                 onAdding={(on) => (on ? cardHere() : (setAdding(null), keyDrafts.delete(p.id)))}
                 onEdit={setAdding}
                 addAsk={addAsk}
-                takeAddFocus={() => {
-                  const want = focusAdd.current;
-                  focusAdd.current = false;
-                  return want;
-                }}
+                focusAdd={focusAdd}
                 onAdd={(line) => void addPoint(line)}
                 onJump={(id) => onSource(() => jumpToHighlight(id))}
-                onAsk={() => setAsk((n) => n + 1)}
+                onAsk={ask.begin}
                 actions={highlightActions}
                 filter={sideFilter}
-                unfold={openGroup}
-                onUnfolded={() => setOpenGroup(null)}
-                questions={
-                  <QuestionsPanel
-                    item={doc.id}
-                    skills={doc.skills.map((s) => ({ id: s, name: p.skills.find((k) => k.id === s)?.name ?? s }))}
-                    quote={sideQuote}
-                    onClearQuote={() => setSideQuote(null)}
-                    onJumpQuote={(m) => onSource(() => jumpToQuote(m))}
-                    onJumpHighlight={(id) => onSource(() => jumpToHighlight(id))}
-                    notify={p.notify}
-                    ask={ask}
-                    marked={`${filed}|${annWrites}|${anns.filter((a) => hasMark(a, "question")).map((a) => a.id).join()}`}
-                    annotations={anns}
-                    filter={sideFilter}
-                  />
-                }
+                questions={{
+                  item: doc.id,
+                  skills: doc.skills.map((s) => ({ id: s, name: p.skills.find((k) => k.id === s)?.name ?? s })),
+                  quote: sideQuote,
+                  onClearQuote: () => setSideQuote(null),
+                  onJumpQuote: (m) => onSource(() => jumpToQuote(m)),
+                  onJumpHighlight: (id) => onSource(() => jumpToHighlight(id)),
+                  quoteAction,
+                  notify: p.notify,
+                  ask,
+                  marked: `${filed}|${annWrites}|${anns.filter((a) => hasMark(a, "question")).map((a) => a.id).join()}`,
+                }}
               />
             </>
           )}
@@ -4890,9 +4986,30 @@ function ReadingFor({ qs, onOpen }: { qs: NonNullable<Doc["prequestions"]>; onOp
   );
 }
 
-/** D179 on the iPhone: no hover there, so the chip is a ? in the source's bottom bar and a tap lists the questions
- *  with his guesses in a bottom sheet, as the reading pill lists the sections. A question goes to the block at the
- *  top, where he answers it. */
+/** The phone keeps study within one tap of ⋯. Leave every other action in reach, including one a
+ *  particular source adds, like a PDF's original page. Archive and Restore stay last, on their own. */
+function phoneSourceActions(actions: MenuAction[], url: boolean): MenuAction[] {
+  const quick: Record<string, string> = { finish: "Finish", "review-source": "Review", "card-here": "Key point", collected: "Collected" };
+  const study: MenuAction[] = [], source: MenuAction[] = [], tools: MenuAction[] = [], archive: MenuAction[] = [];
+  for (const action of actions) {
+    const { id } = action;
+    if (["reveal", "path", "questions", "pin"].includes(id) || (id === "original" && !url)) continue;
+    if (id === "archive") {
+      archive.push(action);
+      continue;
+    }
+    const row = { ...action, divider: false };
+    if (quick[id]) study.push({ ...row, sheetQuick: quick[id], icon: id === "collected" ? <Stack /> : row.icon });
+    else if (["keep", "rename", "author", "toread", "skills", "importance"].includes(id)) source.push(row);
+    else tools.push(row);
+  }
+  if (study[0]) study[0].sheetHeading = "Study";
+  if (source[0]) source[0].sheetHeading = "Source";
+  if (tools[0]) tools[0].sheetHeading = "Tools";
+  return [...study, ...source, ...tools, ...archive];
+}
+
+/** D179 on the iPhone: Questions shows his guesses in a sheet. A tap returns to where he answers. */
 function PhoneReadingFor({ qs, onOpen }: { qs: NonNullable<Doc["prequestions"]>; onOpen: () => void }) {
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -4901,7 +5018,7 @@ function PhoneReadingFor({ qs, onOpen }: { qs: NonNullable<Doc["prequestions"]>;
   return (
     <>
       <button className="reading-for" aria-label={readingFor(qs.length)} aria-haspopup="dialog" aria-expanded={open} onClick={() => setOpen(true)}>
-        <PixelQuestion size={14} aria-hidden="true" />
+        <Question size={16} aria-hidden="true" />Questions
       </button>
       {open && sheetLayer(
         <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && letDown(box.current, close)}>
@@ -5017,10 +5134,11 @@ function Prequestions({ doc, waiting, onRetry, notify, ask, onKept }: {
     });
     return true;
   };
+  const nextQuestion = (i: number) => qs.findIndex((_, j) => j > i && !vals[j]);
   const store = (i: number, text: string) => {
     if (!keep(i, text)) return;
     settled.current = true;
-    const next = qs.findIndex((_, j) => j > i && !vals[j]);
+    const next = nextQuestion(i);
     focusLine.current = next >= 0;
     setAt(next);
     if (next < 0) rows.current[i]?.focus();
@@ -5033,7 +5151,7 @@ function Prequestions({ doc, waiting, onRetry, notify, ask, onKept }: {
   };
 
   return (
-    <section className="preq" ref={section}>
+    <section className={PHONE ? "preq" : "preq preq-steps"} ref={section}>
       <button className="preq-head" onClick={() => setOpen(!open)} aria-expanded={open}>
         <CaretRight className={`caret${open ? " open" : ""}`} size={12} aria-hidden="true" />
         What do you already know?
@@ -5043,6 +5161,42 @@ function Prequestions({ doc, waiting, onRetry, notify, ask, onKept }: {
         <ol className="preq-body">
           {qs.map((q, i) => {
             const done = !!saved[i];
+            // Leave the whole answer, including its actions, to store the guess (D211, F1010).
+            const leave = () => {
+              if (settled.current || !document.hasFocus()) return;
+              settled.current = true;
+              keep(i, vals[i] ?? "");
+            };
+            const field = at === i && (
+              <Grow
+                ref={(el) => {
+                  if (el && focusLine.current) {
+                    focusLine.current = false;
+                    el.focus();
+                  }
+                }}
+                className="field preq-input"
+                value={vals[i] ?? ""}
+                placeholder={PHONE ? "Your best guess, or ? for no idea" : "Your best guess…"}
+                aria-label={q.q}
+                onChange={(e) => ((settled.current = false), edit(i, e.target.value))}
+                onFocus={() => (settled.current = false)}
+                onBlur={PHONE ? leave : undefined}
+                onKeyDown={(e) => {
+                  if (e.key === "?" && !vals[i]) {
+                    e.preventDefault();
+                    store(i, "no idea");
+                  } else if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                    e.preventDefault();
+                    store(i, vals[i] ?? "");
+                  } else if (e.key === "Escape") {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    close(i);
+                  }
+                }}
+              />
+            );
             return (
               <li key={i} className={`preq-row${at === i ? " open" : ""}${done ? " done" : ""}${just === i ? " just" : ""}`}>
                 <button
@@ -5052,7 +5206,7 @@ function Prequestions({ doc, waiting, onRetry, notify, ask, onKept }: {
                   className="preq-q"
                   aria-expanded={at === i}
                   onClick={(e) => {
-                    if (at === i) return (e.currentTarget.nextElementSibling as HTMLElement | null)?.focus();
+                    if (at === i) return e.currentTarget.parentElement?.querySelector("textarea")?.focus();
                     // Moving to another question keeps the guess he typed here, like Enter does.
                     if (at >= 0) keep(at, vals[at] ?? "");
                     focusLine.current = true;
@@ -5063,41 +5217,30 @@ function Prequestions({ doc, waiting, onRetry, notify, ask, onKept }: {
                   <span className="preq-text"><ExerciseText text={q.q} inline /></span>
                   {done && at !== i && <span className="preq-said">{saved[i]}</span>}
                 </button>
-                {at === i && (
-                  <Grow
-                    ref={(el) => {
-                      if (el && focusLine.current) {
-                        focusLine.current = false;
-                        el.focus();
-                      }
-                    }}
-                    className="field preq-input"
-                    value={vals[i] ?? ""}
-                    placeholder="Your best guess, or ? for no idea"
-                    aria-label={q.q}
-                    onChange={(e) => ((settled.current = false), edit(i, e.target.value))}
-                    onFocus={() => (settled.current = false)}
-                    // A click away stores the guess, as Enter does (D211): typed last and left for the text, it was
-                    // only a draft, gone in a day and never compared at Finish (F1010).
-                    onBlur={() => {
-                      if (settled.current || !document.hasFocus()) return;
-                      settled.current = true;
-                      keep(i, vals[i] ?? "");
-                    }}
+                {PHONE || !field ? field : (
+                  <div className="preq-answer"
+                    onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) leave(); }}
                     onKeyDown={(e) => {
-                      if (e.key === "?" && !vals[i]) {
-                        e.preventDefault();
-                        store(i, "no idea");
-                      } else if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                        e.preventDefault();
-                        store(i, vals[i] ?? "");
-                      } else if (e.key === "Escape") {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        close(i);
-                      }
+                      if (e.key !== "Escape") return;
+                      e.preventDefault();
+                      e.stopPropagation();
+                      close(i);
                     }}
-                  />
+                  >
+                    {field}
+                    <div className="preq-actions" onMouseDown={(e) => e.preventDefault()}>
+                      <Hint text={<>Record “no idea” <kbd>?</kbd></>} off={!!vals[i]} through>
+                        <button disabled={!!vals[i]} onClick={() => store(i, "no idea")}>
+                          No idea <kbd aria-hidden="true">?</kbd>
+                        </button>
+                      </Hint>
+                      <Hint text={<>Save <kbd>↵</kbd> New line <kbd>⇧↵</kbd></>} off={!vals[i]?.trim()} through>
+                        <button disabled={!vals[i]?.trim()} onClick={() => store(i, vals[i] ?? "")}>
+                          {nextQuestion(i) >= 0 ? "Save & next" : "Save"} <kbd aria-hidden="true">↵</kbd>
+                        </button>
+                      </Hint>
+                    </div>
+                  </div>
                 )}
               </li>
             );

@@ -349,6 +349,13 @@ journey("peeked sidebar: it stays while its own menu is open, and slides away on
   await page.getByRole("menu").waitFor();
   await until("it slides away under a menu of the page", async () => !(await shown()));
   await page.keyboard.press("Escape");
+  await peek();
+  await page.locator(".sidebar").getByRole("button", { name: "Search" }).click();
+  await page.getByRole("dialog", { name: "Command palette" }).waitFor();
+  await page.mouse.move(900, 400, { steps: 5 });
+  await until("it slides away while Search is open", async () => !(await shown()));
+  await page.keyboard.press("Escape");
+  await until("Esc from a hidden Search gives the keys back to Home", () => page.evaluate(() => !!document.activeElement?.closest(".home")));
   await page.getByRole("button", { name: "Show sidebar" }).click();
 });
 

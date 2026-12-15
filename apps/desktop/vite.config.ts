@@ -1,5 +1,5 @@
 import react from "@vitejs/plugin-react";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { createReadStream, existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { homedir } from "node:os";
 import { createRequire } from "node:module";
@@ -119,7 +119,27 @@ const phoneLibrary: Plugin = {
       const type: Record<string, string> = { svg: "image/svg+xml", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif", pdf: "application/pdf", wav: "audio/wav", m4a: "audio/mp4", mp3: "audio/mpeg" };
       const ext = file.split(".").pop()!.toLowerCase();
       if (type[ext]) res.setHeader("content-type", type[ext]);
-      res.end(readFileSync(file));
+      // WebKit seeks in a recording with a single byte range. A 200 with the whole file instead
+      // of the requested part stops playback in the Linux WebKit used for the phone journeys.
+      const { size } = statSync(file);
+      res.setHeader("Accept-Ranges", "bytes");
+      const range = req.headers.range?.match(/^bytes=(\d*)-(\d*)$/);
+      let start = 0, end = size - 1;
+      if (range && (range[1] || range[2])) {
+        start = range[1] ? Number(range[1]) : Math.max(0, size - Number(range[2]));
+        if (range[1] && range[2]) end = Math.min(end, Number(range[2]));
+        if (start > end) {
+          res.writeHead(416, { "Content-Range": `bytes */${size}` });
+          return void res.end();
+        }
+        res.statusCode = 206;
+        res.setHeader("Content-Range", `bytes ${start}-${end}/${size}`);
+      }
+      res.setHeader("Content-Length", end - start + 1);
+      if (!size || req.method === "HEAD") return void res.end();
+      const stream = createReadStream(file, { start, end });
+      res.on("close", () => stream.destroy());
+      stream.on("error", () => res.destroy()).pipe(res);
     });
   },
   generateBundle() {

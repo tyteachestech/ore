@@ -278,13 +278,19 @@ export async function run<T>(args: string[], input: string | null): Promise<T> {
     if (importing) await loadShared();
     // The Mac's changes first: a command writes whole files, and one run on an older copy saved over them.
     // A peek (the add sheet's line) touches no file: it never waits on, or holds up, a write (a hung page held Add, F79).
-    const out = args[0] === "peek" || (importing && args.includes("--owe")) ? await command<T>(lib, args, input) : await exclusive(async () => (await freshen(), command<T>(lib, args, input)));
-    // window.__ORE_SLOW = { course: 800 }, as the Mac's mock reads it: that command's answer comes back that much
-    // later, its write already made, so a journey can widen a race (an Undo tapped before its step's answer).
-    const slow = (globalThis as { __ORE_SLOW?: Record<string, number> }).__ORE_SLOW?.[args[0]!];
-    if (slow) await new Promise((ok) => setTimeout(ok, slow));
+    const out = args[0] === "peek" || (importing && args.includes("--owe"))
+      ? await command<T>(lib, args, input)
+      : await exclusive(async () => {
+          // Excerpts read the same in-memory files as the list. Wait for any write in progress,
+          // but leave the next scan due for a full search or write instead of scanning per preview.
+          if (args[0] !== "excerpt") await freshen();
+          return command<T>(lib, args, input);
+        });
     return out;
   } finally {
+    // Delay the answer, even a refusal, outside the exclusive write (a user can leave before it lands).
+    const slow = import.meta.env.DEV && (globalThis as { __ORE_SLOW?: Record<string, number> }).__ORE_SLOW?.[args[0]!];
+    if (slow) await new Promise((ok) => setTimeout(ok, slow));
     void saved().finally(() => w.__ORE_PENDING!--);
   }
 }

@@ -6,7 +6,7 @@ import { createPortal } from "react-dom";
 import { PHONE } from "../ore";
 
 /** A bottom sheet's layer on the phone: on the body, so it covers the whole screen it opened from, the reader's
- *  floating bar and pill included (inside that screen it sat in the layer of its ⋯ or pill, under the bar), and
+ *  reading tools included (inside that screen it could sit below the bar), and
  *  above toasts (styles.css). On the Mac it stays where it is. */
 export const sheetLayer = (sheet: ReactElement) => (PHONE ? createPortal(sheet, document.body) : sheet);
 
@@ -33,9 +33,9 @@ export function letDown(el: HTMLElement | null, close: () => void) {
 /** With `pull`, a sheet whose list is longer than it shows also pulls up (D316), as an iOS sheet goes from its
  *  medium height to its large one: the list grows under the finger to the top of the screen, and from there a
  *  short pull down brings it back, a long one or a flick closes. */
-export function useSwipeDown(ref: RefObject<HTMLElement | null>, onClose: () => void, on: boolean, pull = false) {
-  const close = useRef(onClose);
-  close.current = onClose;
+export function useSwipeDown(ref: RefObject<HTMLElement | null>, onClose: () => void, on: boolean, pull = false, onClosing?: () => void) {
+  const close = useRef({ onClose, onClosing });
+  close.current = { onClose, onClosing };
   useEffect(() => {
     const el = ref.current;
     if (!on || !el) return;
@@ -48,9 +48,9 @@ export function useSwipeDown(ref: RefObject<HTMLElement | null>, onClose: () => 
       if (e.touches.length !== 1) return end(e);
       phase = "pending";
       list = (e.target as HTMLElement).closest<HTMLElement>(".pick-list, [cmdk-list]") ?? el.querySelector<HTMLElement>(".pick-list");
-      // A list scrolled down scrolls back up first, as in iOS; so does a field of text (a long paste in Add).
-      const text = (e.target as HTMLElement).closest?.("textarea");
-      canLower = !(list && list.scrollTop > 0 && list.contains(e.target as Node)) && !(text && text.scrollTop > 0);
+      // The sheet itself, a list or a long paste in Add must scroll back to the top first.
+      const text = (e.target as HTMLElement).closest?.("textarea, .add-link .phone-error");
+      canLower = el.scrollTop <= 0 && !(list && list.scrollTop > 0 && list.contains(e.target as Node)) && !(text && text.scrollTop > 0);
       [x0, y0, t0, dy] = [e.touches[0]!.clientX, e.touches[0]!.clientY, e.timeStamp, 0];
       if (list && !tall()) {
         low = list.offsetHeight;
@@ -113,7 +113,10 @@ export function useSwipeDown(ref: RefObject<HTMLElement | null>, onClose: () => 
         list.style.maxHeight = "";
         delete el.dataset.tall;
       }
-      if (go) letDown(el, () => close.current());
+      if (go) {
+        close.current.onClosing?.();
+        letDown(el, () => close.current.onClose());
+      }
     };
     document.addEventListener("visibilitychange", end);
     el.addEventListener("touchstart", start, { passive: true });

@@ -105,8 +105,9 @@ journey("reimport twice, then ⌘Z twice: each Undo puts back the version its re
   const doc = page.locator(".doc");
   await doc.getByText(KETTLE).waitFor();
   const item = ((await ore("ls")) as { id: string; title: string; dir: string }[]).find((i) => i.title === "Reimport undo study")!;
-  await ore("highlight", item.id, "--exact", KETTLE, "--intent", "keep", "--note", "Keep this kettle note.");
-  await ore("highlight", item.id, "--exact", ASKED, "--intent", "question", "--note", "How strong is the evidence?");
+  const removed = await ore("highlight", item.id, "--exact", KETTLE, "--intent", "keep", "--note", "Keep this kettle note.") as { id: string };
+  const question = await ore("highlight", item.id, "--exact", ASKED, "--intent", "question", "--note", "How strong is the evidence?") as { id: string };
+  await ore("notes", item.id, `--set=[Kettle ↗](ore:item/${item.id}#highlight-${removed.id})\n\n[Kinds of evidence ↗](ore:item/${item.id}#highlight-${question.id})\n\n“${ASKED}”`);
   const kept = join(item.dir, "source.ipynb");
   const reimport = async (md: string, says?: string) => {
     writeFileSync(kept, nb(md));
@@ -122,11 +123,23 @@ journey("reimport twice, then ⌘Z twice: each Undo puts back the version its re
   await reimport(V1.replace("## First section", "## Updated first section"));
   await doc.getByText("Updated first section").waitFor();
 
+  // Following the saved links distinguishes a question that lost its passage from a removed highlight.
+  await page.getByRole("tab", { name: "Source note" }).click();
+  const note = page.locator(".mynotes-text .ProseMirror");
+  await note.getByText("Kinds of evidence ↗").click();
+  const missing = page.locator(".toast", { hasText: "Find the words and mark them again." });
+  await missing.waitFor();
+  const firstNotice = await missing.getAttribute("data-id");
+  await note.getByText("Kettle ↗").click();
+  await page.locator(".toast", { hasText: "highlight was removed" }).waitFor();
+
   // The question is kept, and the way to where it was asked says its passage is gone instead of doing nothing.
   await page.getByRole("tab", { name: "Collected" }).click();
   await page.locator(".qp-row", { hasText: "How strong is the evidence?" }).click({ button: "right" });
   await page.getByRole("menuitem", { name: "Show where it was asked" }).click();
-  await page.locator(".toast", { hasText: "The passage it was marked on is no longer in this source." }).waitFor();
+  // This action must answer too, without stacking the same warning on top of its earlier copy.
+  await missing.and(page.locator(`:not([data-id="${firstNotice}"])`)).waitFor();
+  if ((await missing.count()) !== 1 || !(await missing.innerText()).includes("no longer in this source")) throw new Error("the missing passage left a stack of identical warnings");
 
   await doc.getByText("The last paragraph stays as it is.").click();
   await page.keyboard.press("Meta+z");
@@ -599,7 +612,8 @@ journey("reader: a long book lays out only the text near him; Find, a highlight 
   const dir = mkdtempSync(join(tmpdir(), "ore-slabs-"));
   const file = join(dir, "slabs.md");
   const para = (c: number, i: number) => `Paragraph ${i} of chapter ${c} says that spacing practice over days beats cramming it into one night. `.repeat(6);
-  writeFileSync(file, `# A long book in slabs\n\nThe opening line of the long book.\n\n${Array.from({ length: 60 }, (_, c) => `## Chapter ${c + 1}\n\n${c === 49 ? "Only chapter fifty holds the word quokkaberry in a sentence of its own.\n\n" : ""}${Array.from({ length: 10 }, (_, i) => para(c + 1, i)).join("\n\n")}`).join("\n\n")}\n`);
+  const code = "~~~~\n~~~\n## A line of code\n~~~\n~~~~\n\n#### A fourth level\n\n";
+  writeFileSync(file, `# A long book in slabs\n\nThe opening line of the long book.\n\n${Array.from({ length: 60 }, (_, c) => `## Chapter ${c + 1}\n\n${c === 49 ? code + "Only chapter fifty holds the word quokkaberry in a sentence of its own.\n\n" : ""}${Array.from({ length: 10 }, (_, i) => para(c + 1, i)).join("\n\n")}`).join("\n\n")}\n`);
   const made = (await ore("add", file, "--no-enrich")) as { id: string };
   const inView = (text: string) => page.locator(".doc p", { hasText: text }).first().evaluate((el) => {
     const r = el.getBoundingClientRect(), v = el.closest(".reader-scroll")!.getBoundingClientRect();
@@ -674,6 +688,8 @@ journey("reader: a long book lays out only the text near him; Find, a highlight 
     await openSource(page, "A long book in slabs");
     const undrawn = () => page.evaluate(() => document.querySelectorAll(".doc > .slab:not([data-full])").length);
     await page.locator("nav.outline").hover();
+    await page.locator(".outline-panel button", { hasText: /^Chapter 50$/ }).waitFor();
+    if (await page.locator(".outline-panel button", { hasText: /A line of code|A fourth level/ }).count()) throw new Error("the undrawn outline showed a code example or a fourth-level heading");
     await page.locator(".outline-panel button").filter({ hasText: /^Chapter 50$/ }).click();
     await until("the outline goes to a chapter not drawn yet", () => inView("quokkaberry"));
     await until("the highlight there is tinted before the book is whole", async () => (await tinted()).includes(true));
@@ -950,6 +966,22 @@ journey("reader toolbar at a narrow window: it never covers the sidebar toggle o
     });
     if (clash) throw new Error(`at ${width}px: ${clash}`);
   }
+  // F1550: Collected's search button still leaves one line for both tabs at 280px.
+  await page.getByRole("tab", { name: "Collected" }).press("Enter");
+  await page.getByRole("button", { name: "Filter collected" }).waitFor();
+  const edge = (await page.getByRole("separator", { name: "Resize the side panel" }).boundingBox())!;
+  await page.mouse.move(edge.x + edge.width / 2, edge.y + 200);
+  await page.mouse.down();
+  await page.mouse.move(edge.x + 120, edge.y + 200, { steps: 6 });
+  await page.mouse.up();
+  await until("the panel reaches its minimum width", async () => (await page.locator(".mynotes").boundingBox())?.width === 280);
+  for (const name of ["Source note", "Collected"]) {
+    const fits = await page.getByRole("tab", { name, exact: true }).evaluate((el) => {
+      const icon = el.querySelector(".card-icon")?.getBoundingClientRect();
+      return icon && icon.width > 0 && el.scrollHeight <= el.clientHeight && el.scrollWidth <= el.clientWidth;
+    });
+    if (!fits) throw new Error(`${name} and its icon don't fit on one line in a 280px panel`);
+  }
 });
 
 journey("reader toolbar: Collected goes back to a chip per type when a type goes and they fit again", async (page) => {
@@ -978,13 +1010,29 @@ journey("reader toolbar: Collected goes back to a chip per type when a type goes
     await page.getByRole("button", { name: /^All sources/ }).click();
     await page.locator(".list .row .title").filter({ hasText: title }).first().click();
     await until("four types don't fit: one chip", one);
-    await page.getByRole("tab", { name: "Collected" }).click();
-    const toggle = page.locator(".cp-head.apply .cp-toggle");
-    if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();
-    await page.locator(".cp-head.apply ~ .cp-line").filter({ hasText: "Quiz yourself before rereading" }).first().click({ button: "right" });
+    await page.locator(".reader-tools .collected-chip.all").click();
+    // F1546: he can narrow and clear the list here, without resizing or changing a mark.
+    const filter = page.getByRole("button", { name: "Filter by type" });
+    await filter.press("Enter");
+    const keys = page.getByRole("menuitem", { name: "Key points" });
+    await keys.waitFor();
+    if ((await page.getByRole("menuitem").count()) !== 4) throw new Error("the compact filter lost a type");
+    await page.keyboard.press("Escape");
+    await until("Escape returns to Filter", () => filter.evaluate((el) => el === document.activeElement));
+    await filter.click();
+    await keys.click();
+    const clear = page.locator(".cp-tools").getByRole("button", { name: "Clear" });
+    await clear.waitFor();
+    const rows = page.locator(".cp-section .cp-row, .cp-section .qp-row");
+    if ((await rows.count()) !== 1 || !(await rows.first().innerText()).includes(lines[1]!)) throw new Error("the compact filter didn't isolate the key point");
+    await until("the matching row takes focus", () => rows.first().evaluate((el) => el === document.activeElement));
+    await clear.click();
+    await until("Clear brings all four types back at the same width", async () => (await one()) && (await rows.count()) === 4);
+    await page.locator(".cp-line:has(.cp-symbol.apply)").filter({ hasText: "Quiz yourself before rereading" }).first().click({ button: "right" });
     await page.getByRole("menuitem", { name: "Type" }).hover();
     await page.getByRole("menuitemcheckbox", { name: "Highlight" }).dispatchEvent("click");
     await until("three types fit again: a chip per type", async () => !(await one()) && (await page.locator(".reader-tools .collected-chip.keep").count()) === 1);
+    if (await filter.count()) throw new Error("the compact filter stayed beside the individual counts");
   } finally {
     await ore("archive", made.id);
   }
@@ -1240,6 +1288,7 @@ journey("a long table keeps its header row in view down it and its first column 
 });
 
 journey("side panel tabs: a click glides the pill to the new tab, a key moves it at once (D306)", async (page) => {
+  await page.evaluate(() => localStorage.setItem("ore.notewidth", "280"));
   await openSource(page, AGENTS);
   const tabs = page.locator(".side-tabs");
   await tabs.waitFor();
@@ -1251,6 +1300,7 @@ journey("side panel tabs: a click glides the pill to the new tab, a key moves it
   try {
     await page.getByRole("tab", { name: "Collected" }).click();
     await until("a click glides a pill between the tabs", async () => (await page.locator(".side-tabs .seg-ghost").count()) === 1);
+    if ((await tabs.locator(".card-icon:visible").count()) !== 2) throw new Error("the sliding pill hid both tabs' icons");
   } finally {
     await cdp.send("Animation.setPlaybackRate", { playbackRate: 1 });
   }
