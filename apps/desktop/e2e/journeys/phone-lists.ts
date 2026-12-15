@@ -1204,6 +1204,27 @@ journey("phone: Search wraps a long title instead of cutting it off, in Recent a
   });
 }, "phone");
 
+journey("phone: Search shows the right recording passage and time for its link and a year", async (page) => {
+  const title = "Harbour restoration";
+  const url = "https://example.com/harbour-recording";
+  await page.route("https://example.com/**", (r) => r.abort());
+  await phoneWith(page, async () => (await createItem(openLibrary(PHONE_LIB), {
+    type: "youtube", title, url, skills: ["learning"],
+    body: "[00:02] The harbour reopened.\n\n[00:42] In 2025 the jetty was restored.",
+  })).dir, async () => {
+    await tap(page, page.getByRole("button", { name: "Search" }));
+    const sheet = page.getByRole("dialog", { name: "Search" });
+    const row = sheet.getByRole("option").filter({ hasText: title });
+    await sheet.locator("input").fill(url);
+    await row.waitFor();
+    await row.getByText("The harbour reopened.").waitFor();
+    if (!(await row.getByText("Learning · 0:02").count())) throw new Error("the saved URL lost its skill or its opening time");
+    await sheet.locator("input").fill("2025");
+    await row.locator("mark", { hasText: "2025" }).waitFor();
+    if (!(await row.getByText("Learning · 0:42").count())) throw new Error(`a year took the wrong time: ${await row.innerText()}`);
+  });
+}, "phone");
+
 journey("phone: Search starts with Recent alone, marks what matched, and lists a source once for its matches in the text, the rest folded under its count (Obsidian's search)", async (page) => {
   // Tyler 2026-12-09: actions and skills filled half the empty sheet, nothing showed why a title came up, and a
   // source with several key points that held the words was listed once per key point, its long title each time.

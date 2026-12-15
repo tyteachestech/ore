@@ -86,7 +86,7 @@ function excerptOf(item: Item | undefined, words: string) {
   if (!recording) return { text: words, time: undefined };
   // Search wraps a matched word in brackets too. Take the last real cue before it, even when
   // the snippet starts in the preceding paragraph. A fragment like “…00]” tells us no time.
-  const mark = Math.max(0, words.search(/\[(?![\d:.]+\])/));
+  const mark = Math.max(0, words.search(/\[(?!(?:\d+:)?\d+:\d{2}(?:\.\d+)?\])/));
   const time = stampBefore(words, mark);
   const text = time ? words.slice(Math.max(0, words.lastIndexOf("[", mark - 1))).replace(/^\[[\d:.]+\]\s*/, "")
     : words.replace(/^…[\d:.]+\]\s*/, "…");
@@ -260,7 +260,13 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
     return rankGroup("Sources", [...rows, ...sources], query, undefined, TITLES);
   }, [items, query, page, byRecent, fieldsOf, link]);
   const listed = useMemo(() => titles.rows.flatMap((r) => "item" in r ? [r.item] : []), [titles]);
-  const excerpts = useExcerpts(PHONE ? listed : null);
+  const [foundFeed, setFoundFeed] = useState<{ from: string; feed: FoundFeed | null } | null>(null);
+  const linked = useMemo(() => link ? linkRows(link, foundFeed?.from === link ? foundFeed.feed : undefined, items) : [], [link, foundFeed, items]);
+  // An exact link has its own row above the titles. Include it in the same bounded read.
+  const openLink = linked.find((row) => row.kind === "open");
+  const have = openLink && byId.get(openLink.id);
+  const previews = useMemo(() => have ? [have, ...listed].slice(0, TITLES) : listed, [have, listed]);
+  const excerpts = useExcerpts(PHONE ? previews : null);
   /** Null until this search answers. Ask your library waits, so Enter never sends words to the tutor
    *  that a passage holds (F1007), or opens a result from the preceding query. */
   const [matches, setMatches] = useState<Hit[] | null>(null);
@@ -336,7 +342,6 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
   }, [q, page]);
 
   /** The query is one link: the rows are what to do with it. */
-  const [foundFeed, setFoundFeed] = useState<{ from: string; feed: FoundFeed | null } | null>(null);
   useEffect(() => {
     if (!link) return;
     let live = true;
@@ -457,7 +462,6 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
       }),
     };
     titled.current = titledIn(listed, query);
-    const linked = link ? linkRows(link, foundFeed?.from === link ? foundFeed.feed : undefined, items) : [];
     const commands: Action[] = [
       ...actions.filter((a) => query || !a.typed),
       { id: "new-skill", label: "New skill…", keywords: ["add skill", "create skill"], run: () => (onNewSkill ? void run(onNewSkill) : open({ kind: "skill", collection: "" })) },
@@ -469,9 +473,8 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
     groups = [
       // A link (Raycast and Arc put what a pasted link can do first): the source it already is, its feed, adding it.
       group("Link", linked.map((r): Row => {
-        const have = r.kind === "open" ? byId.get(r.id) : undefined;
-        return have
-          ? { value: `source ${have.id}`, label: sourceLabel(have), run: () => onOpen(have.id) }
+        return r.kind === "open" && have
+          ? { value: `source ${have.id}`, label: PHONE ? phoneSourceLabel(have, query, names, excerpts.get(have)) : sourceLabel(have), run: () => onOpen(have.id) }
           : r.kind === "follow"
             ? { value: "link follow", label: <>Follow {r.feed?.title ?? siteOf(link!)}</>, extra: r.feed && <span className="sub">{feedProof(r.feed)}</span>, run: () => onLink!.follow(link!) }
             : { value: "link add", label: "Add as a source", run: () => onLink!.add(link!) };
