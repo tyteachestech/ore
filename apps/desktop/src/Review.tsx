@@ -645,11 +645,11 @@ function Session({ pick, source, short = false, skills, onOpenSource, onDig, onC
       {cue(cueSource(card), cued)}
     </p>
   );
-  // The Mac puts each key on its action. A Fact checks on plain Return too, even after a rebind.
+  // Plain Return checks a typed Fact even after a rebind. On a blank line it reveals the answer.
   const answerBar = !PHONE && !quick;
   const shortcut = (id: KeyId) => {
     if (!answerBar) return null;
-    const key = id === "finish" && card?.kind === "card" ? "↵" : label(keymap[id]);
+    const key = id === "finish" && card?.kind === "card" && answer.trim() ? "↵" : label(keymap[id]);
     return key ? <kbd aria-hidden="true">{key}</kbd> : null;
   };
   // No ⌘Z for a hint: what it showed can't be unseen, so taking it back would only hide that he saw it.

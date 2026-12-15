@@ -47,6 +47,13 @@ journey("review: Hint before No idea shows first letters, then half the words; t
   }
 });
 
+// On a blank line Return reveals the answer, so it only belongs on Check after he types (D359).
+async function factCheckKey(page: Page, key: string) {
+  const check = page.getByRole("button", { name: "Check", exact: true }).locator("kbd");
+  const shown = await check.innerText();
+  if (shown !== key) throw new Error(`Check shows ${shown} instead of ${key}`);
+}
+
 const skipFact = (attempt: string) => async (page: Page) => {
   const calls = oreCalls(page);
   await startReview(page, null);
@@ -57,6 +64,7 @@ const skipFact = (attempt: string) => async (page: Page) => {
   }
   if (!(await isFact(page))) throw new Error("no Fact exercise came up");
   await page.getByLabel("Your answer").fill(attempt);
+  await factCheckKey(page, attempt ? "↵" : "⌘↵");
   await page.getByRole("button", { name: "No idea", exact: true }).click();
   await page.locator(".review-rate .rate-1.suggested").waitFor();
   if (!(await page.locator(".review-answer").innerText()).trim()) throw new Error("missing feedback");
@@ -187,6 +195,7 @@ journey("review: on a second try, Show answer shows the answer and keeps what he
     await page.locator(".review-retry").waitFor();
     // He clears the box and asks for the answer: his first try is what shows as his.
     await page.getByLabel("Your answer").fill("");
+    await factCheckKey(page, "⌘↵");
     await page.getByRole("button", { name: "Show answer", exact: true }).click();
     await page.locator(".review-answer").waitFor();
     if (!(await page.locator(".quiz-yours").innerText()).includes("wrongword")) throw new Error("his first try isn't shown as his answer");
