@@ -51,6 +51,12 @@ test("⌘K lists a source that matches only in its text, however many matches th
     expect(inText[0]).toContain("Turing essay 0");
     // Best first and no more than a list can be read through.
     expect(inText).toHaveLength(20);
+    // A second query must clear those passages immediately, before another search can answer.
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input), "value")!.set!.call(input, "anotherword");
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(document.querySelectorAll("[cmdk-item] .palette-hit")).toHaveLength(0);
   } finally {
     await act(async () => root.unmount());
     at.remove();

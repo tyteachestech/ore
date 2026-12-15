@@ -160,20 +160,21 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
   /** What else a source is known by, as in a list's search (`searchFields`): its course, author, site, skills and type. */
   const fieldsOf = useMemo(() => searchFieldsOf(items, skills), [items, skills]);
   const sourceScore = (i: Item, query: string) => sourceRank(i.title, fieldsOf(i), query);
-  const [hits, setHits] = useState<Hit[]>([]);
+  /** Null until this search answers. Ask your library waits, so Enter never sends words to the tutor
+   *  that a passage holds (F1007), or opens a result from the preceding query. */
+  const [matches, setMatches] = useState<Hit[] | null>(null);
+  const hits = matches ?? [];
   /** The sources listed by title for what is typed. */
   const titled = useRef<string[]>([]);
   /** The sources whose other matches in the text he unfolded (phone). */
   const [unfolded, setUnfolded] = useState<Set<string>>(new Set());
   // Each search starts folded: one unfolded for other words is no reason to open it now.
-  const [foldedFor, setFoldedFor] = useState(q);
-  if (foldedFor !== q) {
-    setFoldedFor(q);
+  const [searchedFor, setSearchedFor] = useState(q);
+  if (searchedFor !== q) {
+    setSearchedFor(q);
+    setMatches(null);
     if (unfolded.size) setUnfolded(new Set());
   }
-  /** The words the text search last answered for. Until it has answered for what is typed, the search is still out:
-   *  Ask your library waits, so Enter never sends words to the tutor that a passage holds (F1007). */
-  const [answered, setAnswered] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   /** ⌘ held: the first nine rows show ⌘1–⌘9 and that key runs the row (Raycast). Set only by a ⌘ press
@@ -186,7 +187,7 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
 
   useEffect(() => {
     const query = q.trim();
-    if (page || query.length < 2) return setHits([]);
+    if (page || query.length < 2) return;
     let live = true;
     const t = setTimeout(() => {
       // The Mac leaves out the sources it lists by title in the search itself: taken out of the 20 that came back,
@@ -214,14 +215,12 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
               snippet: r.snippet,
             });
           }
-          setHits(out);
-          setAnswered(query);
+          setMatches(out);
           setError(null);
         },
         (e) => {
           if (!live) return;
-          setHits([]);
-          setAnswered(query);
+          setMatches([]);
           // Said in the foot, so a search that failed never reads as "No matches".
           setError(`Couldn’t search the text: ${errorText(e)}`);
         },
@@ -296,7 +295,7 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
 
   const collections = [...new Set(skills.flatMap((s) => (s.collection ? [s.collection] : [])))];
   /** The text search for these words has not answered yet. */
-  const searching = !page && query.length >= 2 && answered !== query;
+  const searching = !page && query.length >= 2 && matches === null;
   let groups: Group[];
   if (page?.kind === "source") {
     // A source's own actions (Raycast's action panel, Dice UI's command-stack): what its ⋯ menu offers,
