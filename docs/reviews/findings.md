@@ -1502,3 +1502,5 @@ A sweep prompt names the surface and the commit under test, points at this file 
 | F-new-swipe-tooltip-hit | 2026-12-14 | Mac · Row hints | A hint meant to let the pointer through sits inside a Radix wrapper that still catches a press on the row behind it. Seen moving from the first skill in What to review to its header in WebKit. | open | — |
 | F-new-swipe-search-ring | 2026-12-14 | iPhone · Search | At the largest text size, opening a Key point or Source note can focus the results scroller, drawing a ring around almost the whole screen. | open | — |
 | F-new-swipe-picker-gem | 2026-12-14 | Mac · What to review | Hovering a gem could show the new skill shortcut at the same time, over the ready count. | open | — |
+| F-new-swipe-search-stale | 2026-12-14 | Mac · Search | Changing the search left the prior query’s twenty passages clickable while the new results loaded. | open | — |
+| F-new-swipe-sheet-scale | 2026-12-14 | iPhone · Source actions | With the sheet open, changing the text size left its height at the earlier measurement. The last actions were cut off even at the end of the scroll. | open | — |

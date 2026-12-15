@@ -537,11 +537,13 @@ journey("feed: Esc back from a post low in a long list keeps that post in view (
 });
 
 journey("Feed: Follow opens a box that takes a link only, and never saves what is typed as a source (F385)", async (page) => {
-  // The empty Feed is where Follow sits: this journey unfollows what an earlier one left.
+  // The command keeps its own sheet even after the empty Feed gained a link field.
   for (const f of ((await ore("feed")) as { feeds: { url: string }[] }).feeds) await ore("feed", "unfollow", f.url);
   await page.reload();
   await page.getByRole("button", { name: "Feed", exact: true }).click();
-  await page.locator(".empty-state").getByRole("button", { name: "Follow" }).click();
+  await page.keyboard.press("Meta+k");
+  await page.locator("[cmdk-input]").fill("Follow a feed");
+  await page.locator("[cmdk-item]", { hasText: "Follow a feed…" }).click();
   const box = page.getByRole("dialog", { name: "Follow a feed" });
   const field = box.getByLabel("Link", { exact: true });
   // ⌘O picks no file into a box that takes a link.
@@ -570,13 +572,28 @@ journey("Feed: following the first feed by keyboard gives the post list focus (r
   const url = `http://localhost:${server.port}/feed.xml`;
   try {
     await page.keyboard.press("Meta+3");
-    const follow = page.locator(".empty-state").getByRole("button", { name: "Follow" });
-    await follow.focus();
-    await page.keyboard.press("Enter");
-    const box = page.getByRole("dialog", { name: "Follow a feed" });
+    const box = page.getByRole("form", { name: "Follow a publication" });
     const field = box.getByRole("textbox", { name: "Link", exact: true });
-    await field.fill(url);
+    await field.fill("not a blog URL");
+    await box.getByRole("button", { name: "Follow", exact: true }).click();
+    await box.getByRole("alert").filter({ hasText: "one link" }).waitFor();
+    if ((await field.inputValue()) !== "not a blog URL") throw new Error("a refused link was lost");
+    if (await page.getByRole("dialog", { name: "Follow a feed" }).count()) throw new Error("following on the page opened another box");
+    await field.fill(url + "\n" + url);
     await page.keyboard.press("Enter");
+    await box.getByRole("alert").filter({ hasText: "one link" }).waitFor();
+    await field.fill(url);
+    await failNext(page, "feed follow", "That publication could not be reached");
+    await page.keyboard.press("Enter");
+    await box.getByRole("alert").filter({ hasText: "could not be reached" }).waitFor();
+    if ((await field.inputValue()) !== url) throw new Error("the request failed and lost the link");
+    await failNext(page, "feed follow", null);
+    await hold(page, "feed follow");
+    await page.keyboard.press("Enter");
+    await until("the follow is on the way", () => isHeld(page, "feed follow"));
+    await box.getByText("Following…", { exact: true }).waitFor();
+    await page.keyboard.press("Enter");
+    await release(page, "feed follow");
     await box.waitFor({ state: "detached" });
     const list = page.getByRole("group", { name: "Feed", exact: true });
     await list.getByText(title).waitFor();
@@ -587,7 +604,9 @@ journey("Feed: following the first feed by keyboard gives the post list focus (r
     await page.locator(".reader .doc").getByText("Spacing beats cramming", { exact: false }).first().waitFor();
     await page.keyboard.press("Escape");
   } finally {
-    await ore("feed", "unfollow", url);
+    // An early failure can leave nothing to unfollow. Keep the failure that explains why.
+    await release(page, "feed follow");
+    if (((await ore("feed")) as { feeds: { url: string }[] }).feeds.some((f) => f.url === url)) await ore("feed", "unfollow", url);
     server.stop();
   }
 }, "webkit");
