@@ -884,7 +884,9 @@ export function PhoneApp() {
   };
   // Leaving and returning is still a change of destination, including Search over the same tab.
   const destination = useRef(0);
-  useLayoutEffect(() => { destination.current++; }, [tab, openId, reviewing, skill, course, settings, searching, adding, following]);
+  useLayoutEffect(() => { destination.current++; }, [tab, openId, reviewing, skill, skillSub, skillNote, course, settings, searching, following, naming, editingSkill, exercisesOf, picking]);
+  // Closing Add after success is part of that same request. Opening another sheet is a new one.
+  useLayoutEffect(() => { if (adding) destination.current++; }, [adding]);
   /** A post tapped in the Feed opens in the reader as a preview. He went elsewhere, or tapped another
    *  post, while it loaded: it never opens over that, and its preview goes. */
   const openingPost = useRef<{ url: string; at: number } | null>(null);
@@ -986,6 +988,12 @@ export function PhoneApp() {
   }, [wanted, items, reading]);
   /** Text pasted into Add is a source at once: it opens when its sheet was still up, as on the Mac (D109), and the
    *  toast says what happened, each with Undo: new (archived again), filed under a skill too, or back from Archived. */
+  const added = (text: AddedText | undefined, show: boolean) => {
+    if (!text) return void refresh().then(bringIn);
+    const here = destination.current;
+    // The refresh can finish after he leaves. Keep the new source and its Undo in either case.
+    void whileOut(refresh().then(() => addedText(text, show && destination.current === here)));
+  };
   const addedText = (t: AddedText, show: boolean) => {
     const archived = (on: boolean) => () => {
       // Undo takes back the page the add opened too, as the Mac's does.
@@ -1567,7 +1575,7 @@ export function PhoneApp() {
       )}
       {following && <AddLink follow start={following === true ? undefined : following} onClose={() => setFollowing(false)} onAdded={() => {}} onFollowed={followed} />}
       {picking && !over && !searching && !adding && <PickBar n={many.length} actions={manyActions(many)} onClear={() => setPicking(null)} />}
-      {adding && <AddLink skill={addTo} onClose={() => (setAdding(false), setAddTo(undefined))} onAdded={(t, show) => void refresh().then(() => (t ? addedText(t, show) : bringIn()))} />}
+      {adding && <AddLink skill={addTo} onClose={() => (setAdding(false), setAddTo(undefined))} onAdded={added} />}
       {editingSkill && skills.some((s) => s.id === editingSkill) && (
         <SkillEditor
           skill={skills.find((s) => s.id === editingSkill)!}

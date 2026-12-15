@@ -116,6 +116,17 @@ journey("phone: a text add finishing after its sheet was closed leaves the next 
   if (!(await page.locator(".add-link").count())) throw new Error("the first add's end closed the sheet he was writing in");
   const v = await page.locator(".add-link .field").inputValue();
   if (v !== "My next note, half written") throw new Error(`the next note's words are gone: "${v}"`);
+
+  // This time the sheet closes itself on success. He goes elsewhere during the list refresh.
+  await page.evaluate(() => ((window as unknown as { __ORE_SLOW?: object }).__ORE_SLOW = { ls: 1800 }));
+  await tap(page, page.locator(".add-link").getByRole("button", { name: "Add", exact: true }));
+  await page.locator(".add-link").waitFor({ state: "detached" });
+  await phoneTab(page, "Skills");
+  await page.locator(".toast", { hasText: "My next note" }).waitFor();
+  if (await page.locator(".phone-reader").count()) throw new Error("the new source opened over Skills after Add closed");
+  await page.getByRole("heading", { name: "Skills", level: 1 }).waitFor();
+  await page.keyboard.press("Meta+z");
+  await page.locator(".toast", { hasText: "Undone: Added “My next note" }).waitFor();
 }, "phone");
 
 journey("phone: text added, undone and added again says it is back from Archived, with Undo, as on the Mac (F555)", async (page) => {
