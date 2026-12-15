@@ -1,0 +1,48 @@
+import { expect, test } from "bun:test";
+import { mkdirSync, renameSync, symlinkSync, writeFileSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
+import { sourceExcerpt } from "../src/excerpt.ts";
+import { createItem, setItemArchived } from "../src/items.ts";
+import { tempLibrary } from "./helpers.ts";
+import { readProbe } from "./helpers/read-probe.ts";
+
+test("the first passage skips section titles, media and page markers, even without a blank line", async () => {
+  const lib = await tempLibrary();
+  const item = await createItem(lib, {
+    type: "markdown", title: "Practice",
+    body: "# Practice\n<!-- page 1 -->\n\n![Cover](cover.png)\n\n## Getting started\nTry [recall](https://example.com/) **first**.\n\nMore.",
+  });
+  expect(sourceExcerpt(lib, relative(lib.root, item.docPath))).toEqual({ id: item.meta.id, text: "Try recall first." });
+});
+
+test("a long book in a renamed folder needs no whole document or search index", async () => {
+  const lib = await tempLibrary();
+  const item = await createItem(lib, { type: "epub", title: "Book", body: "A".repeat(359) + "📚".repeat(500_000) });
+  const dir = join(dirname(item.dir), "My book");
+  renameSync(item.dir, dir);
+  const path = relative(lib.root, join(dir, "doc.md"));
+  const probe = readProbe(lib, `
+    const { sourceExcerpt } = await import(core + "excerpt.ts");
+    active = true;
+    const result = sourceExcerpt(lib, ${JSON.stringify(path)});
+  `);
+  expect(probe.reads).toEqual([]);
+  expect(probe.result.text).toBe("A".repeat(359) + "📚…");
+});
+
+test("an unavailable, archived or out-of-library document has no preview", async () => {
+  const lib = await tempLibrary();
+  const item = await createItem(lib, { type: "snippet", title: "Reminder", body: "Read me." });
+  const path = relative(lib.root, item.docPath);
+  expect(sourceExcerpt(lib, "items/2020/gone/doc.md")).toBeUndefined();
+  expect(sourceExcerpt(lib, "../" + path)).toBeUndefined();
+  expect(sourceExcerpt(lib, item.docPath)).toBeUndefined();
+  const copy = join(dirname(item.dir), "linked");
+  mkdirSync(copy);
+  symlinkSync(item.docPath, join(copy, "doc.md"));
+  expect(sourceExcerpt(lib, relative(lib.root, join(copy, "doc.md")))).toBeUndefined();
+  await setItemArchived(lib, item.meta.id, true);
+  expect(sourceExcerpt(lib, path)).toBeUndefined();
+  writeFileSync(item.docPath, "---\nid: " + item.meta.id + "\nprivate: " + "x".repeat(64_000) + "\n---\nLong header");
+  expect(sourceExcerpt(lib, path)).toBeUndefined();
+});
