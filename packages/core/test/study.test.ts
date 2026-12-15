@@ -7,7 +7,7 @@ import { cardStates, findCard, readCardFile, writeNewCard } from "../src/cards.t
 import { openIndex, rebuildIndex } from "../src/db.ts";
 import { addSnippet } from "../src/ingest/index.ts";
 import { setItemStatus } from "../src/items.ts";
-import { readReviews } from "../src/reviews.ts";
+import { lineId, readReviews, reviewHistory, reviewTimes } from "../src/reviews.ts";
 import { endSession, openSessionId, readSessions, reopenSession, sessionMissed, startSession } from "../src/sessions.ts";
 import { paths } from "../src/library.ts";
 import { setReviewSettings } from "../src/skills.ts";
@@ -133,6 +133,23 @@ describe("review loop", () => {
       if (was === undefined) delete process.env.ORE_DEVICE;
       else process.env.ORE_DEVICE = was;
     }
+  });
+
+  test("copied ratings and their undo count once, even with a different answer at the same time", async () => {
+    const { lib, a } = await setup();
+    const now = new Date("2026-11-30T23:59:59Z");
+    await recordReview(lib, a.meta.id, { rating: 3, confidence: 2, now, answer: "first" });
+    const first = readReviews(lib)[0]!;
+    const other = { ...first, answer: "second" };
+    const undo = { card: first.card, undo: first.ts, of: lineId(first), ts: "2026-12-01T00:00:01.000Z" };
+    const dir = paths.reviews(lib);
+    writeFileSync(join(dir, "2026-11.copy.jsonl"), [other, first, other].map((r) => JSON.stringify(r)).join("\n"));
+    writeFileSync(join(dir, "2026-12.other.jsonl"), JSON.stringify(undo));
+    expect(reviewHistory(lib)).toEqual({
+      reviews: [other],
+      undone: [{ card: first.card, reviewAt: first.ts, undoneAt: undo.ts }],
+    });
+    expect([...reviewTimes(lib, first.card)]).toEqual([first.ts]);
   });
 
   test("ratings of one exercise in the same millisecond all count, on one device or two offline, and a copy still counts once (F560)", async () => {

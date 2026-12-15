@@ -13,8 +13,8 @@ import { findVariant } from "./remix.ts";
 import { appendReview, appendUndo, lineId, questionHash, readReviews, reviewTimes, type FsrsState, type Review } from "./reviews.ts";
 import { emptyState, loadParams, merged, nextState, replay, retrievability, zoneOf } from "./scheduler.ts";
 import { NO_SKILL } from "./no-skill.ts";
-import { openSessionId, openSessionIds, readSessions } from "./sessions.ts";
-import { archivedOnly, cardPriority, unfiled, desiredRetention, loadSkills, reviewSettings, sourcePriority } from "./skills.ts";
+import { openSessionId, openSessionIds, readSessions, type SessionReceipt } from "./sessions.ts";
+import { archivedOnly, cardPriority, unfiled, desiredRetention, loadSkills, REVIEW_DEFAULTS, sourcePriority } from "./skills.ts";
 import { retentionMetric } from "./stats.ts";
 import { gemPast, mergedReviews, SOLID_DAYS } from "./today.ts";
 
@@ -177,93 +177,112 @@ const NEW_EVERY = 5;
 /** A source finished this long ago or less still counts as just read (D279). */
 const RECENT_MS = 7 * 864e5;
 
-// Due queue (SPEC §3): live cards due now in queue order, opening on a likely recall (D176) and never more than two
-// likely misses in a row (D360), with unseen
-// drafts (his own work first, D176, then the freshest source, D60) taking every fifth place, and today's pending relearn passes near the front (placeRetries). A draft waits until the day
-// after it was written, so its first review is spaced from the reading (D65). Up to `new_per_day` a day.
+// Home needs the same exercises as Review, including today's choice of drafts, but no
+// recall predictions or ordering. Keep the original rows so Home can reuse them for strength.
+export function selectDue(index: LibraryIndex, now: Date, reviews: Review[], receipts: SessionReceipt[], opts: QueueOptions = {}) {
+  const lib = index.lib;
+  const { skills, review } = loadSkills(lib);
+  const items = new Map(index.items().map((i) => [i.id, i]));
+  const today = localDay(now);
+  // Relearn passes are owed for misses today, or since an open session began if that was earlier (a
+  // session running past midnight, even while the quick quiz has one open too).
+  const openIds = new Set(openSessionIds(lib, receipts));
+  const began = receipts.find((s) => s.type === "start" && openIds.has(s.id))?.ts;
+  const ownToday = new Map<string, Review[]>();
+  for (const r of reviews) {
+    if (localDay(r.ts) !== today && !(began && r.ts >= began)) continue;
+    const own = ownToday.get(r.card);
+    if (own) own.push(r);
+    else ownToday.set(r.card, [r]);
+  }
+  const limit = opts.newLimit !== false;
+  const newToday = firstSeenToday(reviews, today);
+  const dailyLimit = review?.new_per_day ?? REVIEW_DEFAULTS.new_per_day;
+  const newLeft = limit ? Math.max(0, dailyLimit - newToday) : Infinity;
+  const picked = opts.skills && new Set(opts.skills);
+
+  const due: CardRow[] = [], retries: CardRow[] = [];
+  const unseen: { card: CardRow; finishedAt: string; tier: number }[] = [];
+  const cards = index.cards();
+  for (const c of cards) {
+    if (c.state === "retired") continue;
+    if (opts.item && c.item !== opts.item) continue;
+    if (picked && !c.skills.some((s) => picked.has(s)) && !(picked.has(NO_SKILL) && unfiled(c.skills, skills))) continue;
+    // An archived skill's cards wait out of review (D173), unless he picks the skill by name.
+    if (!picked && !opts.item && archivedOnly(c.skills, skills)) continue;
+    // A miss today owes one relearn pass (D21) until he answers the card again, in this session or a
+    // later one today: the session ending as the goal closes (D65), or Esc then ⌘R, doesn't drop it.
+    const own = ownToday.get(c.id);
+    const relearn = own?.length === 1 && own[0]!.rating === 1;
+    const ready = !c.fsrs || Date.parse(c.fsrs.due) <= now.getTime();
+    if (opts.early ? ready || relearn : !ready && !relearn) continue;
+    if (relearn) retries.push(c);
+    else if (c.fsrs) due.push(c);
+    else if (newLeft && (!limit || localDay(c.created) !== today)) {
+      unseen.push({ card: c, finishedAt: items.get(c.item)?.finished_at ?? "", tier: c.from_notes ? 0 : c.annotation ? 1 : 2 });
+    }
+  }
+  // D176: his own work first (a card from his notes, then one from his highlight, then the AI's
+  // prequestion cards), freshest finished source first within each (D60).
+  unseen.sort((a, b) => a.tier - b.tier || b.finishedAt.localeCompare(a.finishedAt) || a.card.id.localeCompare(b.card.id));
+  // D279: what he finished this week takes up to half of today's new places first, freshest
+  // first, so it's reviewed while fresh, not queued behind a backlog of older drafts; his own work fills the rest.
+  const recent = unseen
+    .filter((u) => u.finishedAt && now.getTime() - Date.parse(u.finishedAt) <= RECENT_MS)
+    .sort((a, b) => b.finishedAt.localeCompare(a.finishedAt) || a.tier - b.tier || a.card.id.localeCompare(b.card.id));
+  const room = new Set(recent.slice(0, Math.ceil(newLeft / 2)));
+  const drafts = [...room, ...unseen.filter((u) => !room.has(u))].slice(0, newLeft).map((u) => u.card);
+  return { cards, skills, items, due, retries, drafts, newToday, ownToday };
+}
+
+/** Session end only needs to know whether anything remains. Called under the review lock. */
+export function isCaughtUp(lib: Library, now: Date): boolean {
+  return withIndex(lib, undefined, (index) => {
+    const { due, retries, drafts } = selectDue(index, now, readReviews(lib), readSessions(lib));
+    return !due.length && !retries.length && !drafts.length;
+  });
+}
+
+// Order the selected exercises, opening on a likely recall (D176), spacing likely
+// misses (D360) and putting today's retries near the front (placeRetries).
 export function dueQueue(lib: Library, now = new Date(), opts: QueueOptions = {}, open?: LibraryIndex): QueueEntry[] {
   if (opts.early && !opts.item && !opts.skills?.length) return [];
   return withIndex(lib, open, (index) => {
-    const skills = loadSkills(lib).skills;
-    const w = loadParams(lib);
-    const items = new Map(index.items().map((i) => [i.id, i]));
     const reviews = readReviews(lib);
-    const today = localDay(now);
-    // Relearn passes are owed for misses today, or since an open session began if that was earlier (a
-    // session running past midnight, even while the quick quiz has one open too).
-    const receipts = readSessions(lib);
-    const openIds = new Set(openSessionIds(lib, receipts));
-    const began = receipts.find((s) => s.type === "start" && openIds.has(s.id))?.ts;
-    const ownToday = new Map<string, Review[]>();
-    for (const r of reviews) {
-      if (localDay(r.ts) !== today && !(began && r.ts >= began)) continue;
-      const own = ownToday.get(r.card);
-      if (own) own.push(r);
-      else ownToday.set(r.card, [r]);
-    }
-    const settings = reviewSettings(lib);
-    const limit = opts.newLimit !== false;
-    const newLeft = limit ? Math.max(0, settings.new_per_day - firstSeenToday(reviews, today)) : Infinity;
-    const picked = opts.skills && new Set(opts.skills);
-
-    const entries: QueueEntry[] = [];
-    const unseen: { entry: QueueEntry; fresh: string; tier: number }[] = [];
-    const cards = index.cards();
-    for (const c of cards) {
-      if (c.state === "retired") continue;
-      if (opts.item && c.item !== opts.item) continue;
-      if (picked && !c.skills.some((s) => picked.has(s)) && !(picked.has(NO_SKILL) && unfiled(c.skills, skills))) continue;
-      // An archived skill's cards wait out of review (D173), unless he picks the skill by name.
-      if (!picked && !opts.item && archivedOnly(c.skills, skills)) continue;
-      // A miss today owes one relearn pass (D21) until he answers the card again, in this session or a
-      // later one today: the session ending as the goal closes (D65), or Esc then ⌘R, doesn't drop it.
-      const own = ownToday.get(c.id) ?? [];
-      const relearn = own.length === 1 && own[0]!.rating === 1;
-      const due = c.fsrs ? new Date(c.fsrs.due) <= now : true;
-      if (opts.early ? due || relearn : !due && !relearn) continue;
-      if (limit && !c.fsrs && !relearn && localDay(c.created) === today) continue;
-      const finished = items.get(c.item)?.finished_at;
-      const entry: QueueEntry = {
-        id: c.id,
-        kind: c.kind,
-        state: c.state,
-        content_type: c.content_type,
-        item: c.item,
-        skills: c.skills,
-        topics: c.topics,
-        priority: cardPriority(c.skills, skills, items.get(c.item)?.priority),
-        question: c.question,
-        due: c.fsrs?.due ?? null,
-        retrievability: retrievability(c.fsrs, now, c.retention, w),
-        relearn,
-      };
-      if (!c.fsrs && !relearn) unseen.push({ entry, fresh: finished ?? "", tier: c.from_notes ? 0 : c.annotation ? 1 : 2 });
-      else entries.push(entry);
-    }
+    const { skills, items, due, retries, drafts, ownToday } = selectDue(index, now, reviews, readSessions(lib), opts);
+    const w = loadParams(lib);
+    const entry = (c: CardRow, relearn = false): QueueEntry => ({
+      id: c.id,
+      kind: c.kind,
+      state: c.state,
+      content_type: c.content_type,
+      item: c.item,
+      skills: c.skills,
+      topics: c.topics,
+      priority: cardPriority(c.skills, skills, items.get(c.item)?.priority),
+      question: c.question,
+      due: c.fsrs?.due ?? null,
+      retrievability: retrievability(c.fsrs, now, c.retention, w),
+      relearn,
+    });
+    const entries = due.map((c) => entry(c));
     if (opts.early) return entries.sort((a, b) => Date.parse(a.due!) - Date.parse(b.due!) || a.id.localeCompare(b.id));
-    // D176: his own work first (a card from his notes, then one from his highlight, then the AI's
-    // prequestion cards), freshest finished source first within each (D60).
-    unseen.sort((a, b) => a.tier - b.tier || b.fresh.localeCompare(a.fresh) || a.entry.id.localeCompare(b.entry.id));
-    // A backlog of due cards is the normal case (D144): new cards get every fifth place of the session,
-    // so new learning comes in whatever is due, and the due cards fill the rest, most urgent first.
-    // D279: what he finished this week takes up to half of today's new places first, freshest
-    // first, so it's reviewed while fresh, not queued behind a backlog of older drafts; his own work fills the rest.
-    const recent = unseen.filter((u) => u.fresh && now.getTime() - Date.parse(u.fresh) <= RECENT_MS).sort((a, b) => b.fresh.localeCompare(a.fresh) || a.tier - b.tier || a.entry.id.localeCompare(b.entry.id));
-    const room = recent.slice(0, Math.ceil(newLeft / 2));
-    const fresh = [...room, ...unseen.filter((u) => !room.includes(u))].slice(0, newLeft).map((u) => u.entry);
+
     const ordered = orderQueue(entries);
-    const due = ordered.filter((e) => !e.relearn);
     // The misses he has just made in a row count toward D360's two, so a fetch after them opens on a likely recall.
     const mine = [...ownToday.values()].flat().sort((a, b) => a.ts.localeCompare(b.ts));
     let missed = 0;
     while (missed < mine.length && mine[mine.length - 1 - missed]!.rating === 1) missed++;
-    const live = pace(opts.start ? winFirst(due) : due, missed);
+    const live = pace(opts.start ? winFirst(ordered) : ordered, missed);
+    // New exercises get every fifth place while due exercises last (D144).
     const out: QueueEntry[] = [];
+    let next = 0;
     for (const e of live) {
       out.push(e);
-      if (out.length % NEW_EVERY === NEW_EVERY - 1 && fresh.length) out.push(fresh.shift()!);
+      if (out.length % NEW_EVERY === NEW_EVERY - 1 && next < drafts.length) out.push(entry(drafts[next++]!));
     }
-    return placeRetries([...out, ...fresh], ordered.filter((e) => e.relearn), reviews);
+    while (next < drafts.length) out.push(entry(drafts[next++]!));
+    return retries.length ? placeRetries(out, retries.map((c) => entry(c, true)), reviews) : out;
   });
 }
 
