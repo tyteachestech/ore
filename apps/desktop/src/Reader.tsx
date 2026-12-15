@@ -1213,7 +1213,10 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   /** The part of the scroll pane not covered by the pinned player. */
   const band = () => {
     const box = scrollRef.current!.getBoundingClientRect();
-    return { top: Math.max(box.top, playerRef.current?.getBoundingClientRect().bottom ?? box.top), bottom: box.bottom };
+    const player = playerRef.current?.getBoundingClientRect();
+    // On the phone a recording sits above the tools at the foot, unlike the video at the top.
+    if (PHONE && audio && player?.height) return { top: box.top, bottom: Math.min(box.bottom, player.top) };
+    return { top: Math.max(box.top, player?.bottom ?? box.top), bottom: box.bottom };
   };
   /** Where the spoken word is kept: the card's transcript box, else the pane below the pinned player. */
   const followBand = () => {
@@ -4753,7 +4756,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       {PHONE && !closedBook && !find.open && (
         <div className="phone-tools" role="group" aria-label="Reading tools" inert={barsHidden || !!touchSel}>
           {!asTranscript && <ReadingSections scroll={scrollRef} doc={docEl.current} ready={ready} onJump={markPlace} early={{ doc: drawing.current, text: shownBody ?? "", tick: drawnTick }} />}
-          {away !== "down" && collected}
+          {collected}
           <button className={`phone-note-tool${notes.text?.trim() ? " has" : ""}`} onClick={() => p.onShowSide("note")}>
             <NotePencil size={16} aria-hidden="true" />Note
           </button>
