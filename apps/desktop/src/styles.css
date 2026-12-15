@@ -1477,7 +1477,7 @@ body.resizing iframe { pointer-events: none; }
 .qa-actions button.primary { background: var(--question-solid); border-color: transparent; color: #0d1117; font-weight: 600; }
 .qa-actions button.primary:hover:not(:disabled) { background: var(--question-solid); filter: brightness(1.08); }
 .qa-actions button.primary:disabled { background: var(--bg-active); color: var(--faint); }
-.qa-actions kbd { background: transparent; color: inherit; opacity: 0.7; }
+.qa-actions kbd { background: transparent; color: inherit; opacity: 0.8; }
 
 /* Note editor (D38): the source note and skill notes. Compact type in the panel, reading type in a skill note. */
 .note-editor { --note-size: 14px; position: relative; font-size: var(--note-size); line-height: 1.6; color: var(--text-read); user-select: text; -webkit-user-select: text; cursor: text; }
@@ -2297,7 +2297,7 @@ button.try-card:hover { background: var(--bg-hover); }
 }
 /* A tool's key sits in its button's bottom-right corner (Excalidraw): every tool the same square, the icon centred. */
 .draw-tool:has(.draw-key) { position: relative; width: 34px; padding: 0; }
-.draw-key { position: absolute; right: 3px; bottom: 2px; font: inherit; font-size: 9px; line-height: 1; letter-spacing: 0; opacity: 0.6; }
+.draw-key { position: absolute; right: 3px; bottom: 2px; font: inherit; font-size: 9px; line-height: 1; letter-spacing: 0; opacity: 0.85; }
 .draw-tool:hover:not(:disabled) { background: var(--bg-hover); color: var(--text); }
 .draw-tool[aria-pressed="true"] { background: var(--paper); color: var(--ink, #141413); }
 /* The lock is on by default: the closed lock says so, and the bar keeps one filled button, the tool. */
