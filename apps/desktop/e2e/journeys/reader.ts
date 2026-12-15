@@ -608,7 +608,8 @@ journey("reader: a long book lays out only the text near him; Find, a highlight 
   const dir = mkdtempSync(join(tmpdir(), "ore-slabs-"));
   const file = join(dir, "slabs.md");
   const para = (c: number, i: number) => `Paragraph ${i} of chapter ${c} says that spacing practice over days beats cramming it into one night. `.repeat(6);
-  writeFileSync(file, `# A long book in slabs\n\nThe opening line of the long book.\n\n${Array.from({ length: 60 }, (_, c) => `## Chapter ${c + 1}\n\n${c === 49 ? "Only chapter fifty holds the word quokkaberry in a sentence of its own.\n\n" : ""}${Array.from({ length: 10 }, (_, i) => para(c + 1, i)).join("\n\n")}`).join("\n\n")}\n`);
+  const code = "~~~~\n~~~\n## A line of code\n~~~\n~~~~\n\n#### A fourth level\n\n";
+  writeFileSync(file, `# A long book in slabs\n\nThe opening line of the long book.\n\n${Array.from({ length: 60 }, (_, c) => `## Chapter ${c + 1}\n\n${c === 49 ? code + "Only chapter fifty holds the word quokkaberry in a sentence of its own.\n\n" : ""}${Array.from({ length: 10 }, (_, i) => para(c + 1, i)).join("\n\n")}`).join("\n\n")}\n`);
   const made = (await ore("add", file, "--no-enrich")) as { id: string };
   const inView = (text: string) => page.locator(".doc p", { hasText: text }).first().evaluate((el) => {
     const r = el.getBoundingClientRect(), v = el.closest(".reader-scroll")!.getBoundingClientRect();
@@ -683,6 +684,8 @@ journey("reader: a long book lays out only the text near him; Find, a highlight 
     await openSource(page, "A long book in slabs");
     const undrawn = () => page.evaluate(() => document.querySelectorAll(".doc > .slab:not([data-full])").length);
     await page.locator("nav.outline").hover();
+    await page.locator(".outline-panel button", { hasText: /^Chapter 50$/ }).waitFor();
+    if (await page.locator(".outline-panel button", { hasText: /A line of code|A fourth level/ }).count()) throw new Error("the undrawn outline showed a code example or a fourth-level heading");
     await page.locator(".outline-panel button").filter({ hasText: /^Chapter 50$/ }).click();
     await until("the outline goes to a chapter not drawn yet", () => inView("quokkaberry"));
     await until("the highlight there is tinted before the book is whole", async () => (await tinted()).includes(true));
