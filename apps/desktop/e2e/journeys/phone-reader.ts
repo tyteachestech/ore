@@ -255,6 +255,53 @@ journey("phone: reopening on a source while the library can't be listed still op
   }
 }, "phone");
 
+journey("phone: Add goes straight to Files or Photos and keeps its draft on cancel", async (page) => {
+  // WebKit's filechooser event fires for both rows, even when iOS shows its list of places a second time.
+  // Stand in for the shell at the point where it chooses the native sheet and hands each selection back.
+  await tap(page, page.getByRole("button", { name: "Add a source", exact: true }));
+  const sheet = page.getByRole("dialog", { name: "Add a source" });
+  const draft = sheet.getByRole("textbox");
+  await draft.fill("Keep this text");
+  type Shell = Window & { isTauri?: boolean; picked?: string[]; cancelPick?: () => void; __TAURI_INTERNALS__?: { invoke?: (cmd: string, args: Record<string, unknown>) => Promise<unknown> } };
+  await page.evaluate(() => {
+    const w = window as Shell;
+    const bridge = (w.__TAURI_INTERNALS__ ??= {});
+    const original = bridge.invoke;
+    w.picked = [];
+    w.isTauri = true;
+    bridge.invoke = async (cmd, args) => {
+      if (cmd === "pick_sources") {
+        w.picked!.push(args.photos ? "photos" : "files");
+        if (!args.photos) return new Promise<null>((resolve) => { w.cancelPick = () => resolve(null); });
+        return [42, [{ name: "Unavailable.jpg", size: 12 }]];
+      }
+      if (cmd === "picked_bytes" && args.rid === 42 && args.index === 0) throw new Error("Try this picture again.");
+      if (cmd === "plugin:resources|close" && args.rid === 42) {
+        w.picked!.push("closed");
+        w.isTauri = false;
+        bridge.invoke = original;
+        return;
+      }
+      return original?.(cmd, args);
+    };
+  });
+  let webChooser = false;
+  page.once("filechooser", () => { webChooser = true; });
+  await tap(page, sheet.getByRole("button", { name: "Choose a file" }));
+  const choices = () => page.evaluate(() => (window as Shell).picked!.join(" "));
+  if (webChooser || await choices() !== "files") throw new Error("Choose a file opened the web menu instead of Files");
+  const photos = sheet.getByRole("button", { name: "Photo library" });
+  if (await photos.isEnabled()) throw new Error("a second picker can start while Files is still reading the first selection");
+  await page.evaluate(() => (window as Shell).cancelPick!());
+  await until("Files cancelled", () => photos.isEnabled());
+  if (await draft.inputValue() !== "Keep this text") throw new Error("cancelling Files lost a draft");
+  await tap(page, photos);
+  await sheet.getByRole("alert").filter({ hasText: "Try this picture again." }).waitFor();
+  if (webChooser || await choices() !== "files photos closed") throw new Error("the photo picker did not release its files after failure");
+  await draft.fill("");
+  await tap(page, sheet.getByRole("button", { name: "Close add" }));
+}, "phone");
+
 journey("phone: closing Add during a batch keeps progress, reports the failed file and imports the first one", async (page) => {
   await tap(page, page.getByRole("button", { name: "Add a source", exact: true }));
   type Pick = { failPick?: () => void };
