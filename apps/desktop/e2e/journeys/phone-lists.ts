@@ -172,6 +172,8 @@ journey("phone: under a Today title one line says how long is left and where the
   const groups = await page.locator(".home-cont h2, .home-cont .home-read").evaluateAll((els) =>
     els.map((e) => e.matches("h2") ? e.textContent : e.querySelector(".thumb-line") ? "started" : "fresh").join("|"));
   if (!/^Continue reading(\|started)+\|New to read(\|fresh)+$/.test(groups)) throw new Error(`Today groups: ${groups}`);
+  const headings = await page.locator(".home-cont h2").evaluateAll((els) => els.map((el) => getComputedStyle(el).fontSize));
+  if (headings.some((size) => size !== "13px")) throw new Error(`Today’s section names at 390 pt: ${headings}`);
   // A larger phone still has room for the site at 28 pt. On a narrower one the time comes first.
   for (const [width, t] of [[390, 1], [390, 28 / 17], [430, 28 / 17]] as const) {
     await page.setViewportSize({ width, height: 844 });
