@@ -1311,7 +1311,7 @@ journey("side panel tabs: a click glides the pill to the new tab, a key moves it
   if (await page.locator(".seg-ghost").count()) throw new Error("a key glided the pill: keys land at once");
 }, "chromium"); // Chromium: the frame times are read over its DevTools session
 
-journey("side panel tabs: after a click on a tab, Tab still lands on a tab with its ring, and an arrow opens the tab it moves to, the keys staying on the strip (F-new-tab-strip, F-new-side-tabs-arrows)", async (page) => {
+journey("side panel tabs: after a click on a tab, Tab still lands on a tab with its ring, and an arrow opens the tab it moves to, the keys staying on the strip (F1574, F1578)", async (page) => {
   await openSource(page, AGENTS);
   await page.locator(".side-tabs").waitFor();
   await page.getByRole("tab", { name: "Source note" }).click();

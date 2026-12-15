@@ -2118,7 +2118,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (lastOpen.current === notesShown) return;
     lastOpen.current = notesShown;
     // An arrow along the panel's tabs opened or left the note: the keys stay on the tabs, for the next arrow
-    // (F-new-side-tabs-arrows). A click on a tab holds no keyboard ring, so the note still takes the caret.
+    // (F1578). A click on a tab holds no keyboard ring, so the note still takes the caret.
     if (document.activeElement?.matches(`.side-tabs [role=tab][data-tab="${sideTab}"]:focus-visible`)) return;
     // On the phone the note opens to read; the keyboard waits for a tap, as in Notes: focus goes to the note's page, not
     // the source's, now a screen to the left (Codex sweep 3, a11y).

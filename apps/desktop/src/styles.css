@@ -2305,7 +2305,7 @@ button.try-card:hover { background: var(--bg-hover); }
 .draw-tool.quiet[aria-pressed="true"]:hover { background: var(--bg-hover); }
 .draw-tool:disabled { opacity: 0.35; }
 .draw-tool:focus-visible, .draw-seg:focus-visible, .draw-swatch:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-/* The picked tool is filled with the paper colour, which the ring's own colour vanished on (F-new-picked-tool-ring). */
+/* The picked tool is filled with the paper colour, which the ring's own colour vanished on (F1581). */
 .draw-tool[aria-pressed="true"]:not(.quiet):focus-visible { outline-color: var(--ink, #141413); }
 .draw-tool.wide { padding: 0 8px; }
 .draw-tool.zoom-pct { min-width: 48px; font-variant-numeric: tabular-nums; }
@@ -3118,7 +3118,7 @@ body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
 .menu-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .menu-item { display: flex; align-items: center; gap: 16px; height: 28px; padding: 0 10px; border-radius: 6px; color: var(--text); outline: none; cursor: default; user-select: none; -webkit-user-select: none; }
 /* Also by its focus: Radix lights a row from its focus event, which a Hint around the row stops (Settings' menus
-   with a description per row), so the row he arrowed to or pointed at was never lit (F-new-menu-row-unlit). */
+   with a description per row), so the row he arrowed to or pointed at was never lit (F1583). */
 .menu-item[data-highlighted], .menu-item[role^="menuitem"]:focus { background: var(--bg-active); }
 .menu-item.danger { color: var(--error); }
 .menu-item[data-state="open"] { background: var(--bg-active); }
@@ -3192,7 +3192,7 @@ body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
 .quiz-ghost.small { height: 28px; padding: 0 10px; font-weight: 500; }
 .danger-btn { height: 28px; padding: 0 12px; border-radius: 999px; background: var(--error); color: #0d1117; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
 .danger-btn:hover:not(:disabled) { filter: brightness(1.08); }
-/* 0.8, not 0.6: at 11 px the key read 3.4:1 on either button (F-new-button-keys). */
+/* 0.8, not 0.6: at 11 px the key read 3.4:1 on either button (F1580). */
 .danger-btn kbd, .quiz-ghost.small kbd { background: transparent; color: inherit; box-shadow: none; opacity: 0.8; }
 .foot-danger { margin-left: -6px; padding: 2px 6px; border-radius: 6px; color: var(--muted); }
 .foot-danger:hover { color: var(--error); background: var(--bg-hover); }
@@ -3396,7 +3396,7 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 .phone .palette-hit > .sub { -webkit-line-clamp: 2; }
 /* What matched in a name is marked, as in the lists' search (.row .snip mark): he sees why it came up (Obsidian's search). */
 :is(.palette-title, .palette-hit > .title, [cmdk-item]) > mark, .palette-title mark, .phone .palette-hit .sub mark { background: var(--keep); color: inherit; font-weight: inherit; border-radius: 2px; }
-/* Matched words on a gold background use full text contrast (F-new-search-mark). */
+/* Matched words on a gold background use full text contrast (F1576). */
 .phone :is(.palette-result, .palette-hit) mark { background: none; color: color-mix(in srgb, var(--keep-solid) 42%, var(--text)); }
 .phone :is(.palette-passage, .palette-hit .sub) mark { color: var(--text); background: color-mix(in srgb, var(--keep) 55%, transparent); border-radius: 2px; }
 /* A source's other matches in the text, folded under its row: the count of places and a caret, a 44 pt target. */
@@ -3783,7 +3783,7 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 .phone .review-part + .quiz-kicker { margin-top: 0; }
 /* What the last answer won shows over the next exercise, so it stands clear above the buttons at the foot (F137). */
 /* Menu rows at iOS's 44pt; the highlight popup's types and icons, and "What do you already know?", too. */
-/* At least a 44 pt tap, and taller with iOS's Larger Text: at a fixed 44 the largest text's line ran into the row under it (F-new-large-text-rows). */
+/* At least a 44 pt tap, and taller with iOS's Larger Text: at a fixed 44 the largest text's line ran into the row under it (F1577). */
 .phone .menu-item { height: auto; min-height: 44px; }
 /* A submenu (a source's Skills) has no room beside its menu at phone width: it rises as a sheet across the bottom.
    Only a submenu: a long-press menu (Radix's context menu) also opens to a side, and stays where it opened. */
@@ -4341,7 +4341,7 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .ask-edit-btn:hover { color: var(--text); background: var(--bg-hover); }
 /* A message waiting for the reply being written (D301): his bubble at 0.6, and when it goes. */
 .ask-queued { align-self: flex-end; max-width: 80%; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
-/* Keep the waiting bubble at 0.6 (D301). Use full text colour so it stays readable (F-new-waiting-message). */
+/* Keep the waiting bubble at 0.6 (D301). Use full text colour so it stays readable (F1582). */
 .ask-queued .ask-me { max-width: 100%; color: var(--text); opacity: 0.6; }
 .ask-queued .ask-me:hover, .ask-queued .ask-me:focus-within { opacity: 1; }
 .ask-queued-note { font-size: 12px; color: var(--faint); }
@@ -4758,7 +4758,7 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 .phone-filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 4px; }
 /* 44 pt to the finger, a 28 pt tag to the eye. */
 .phone-filter-tag { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; min-height: 44px; padding: 0; border: 0; background: none; color: var(--text); font: 15px var(--font); }
-/* The chip grows with iOS's Larger Text, as its words do: at a fixed 28 px the largest text was cut top and bottom (F-new-large-text-rows). */
+/* The chip grows with iOS's Larger Text, as its words do: at a fixed 28 px the largest text was cut top and bottom (F1577). */
 .phone-filter-tag > * { display: flex; align-items: center; height: calc(28px * var(--type, 1)); background: var(--bg-hover); }
 .phone-filter-tag > span { display: block; min-width: 0; padding: 0 2px 0 10px; border-radius: 8px 0 0 8px; line-height: calc(28px * var(--type, 1)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .phone-filter-tag > svg { flex: none; box-sizing: content-box; margin-left: -4px; padding: 0 6px 0 2px; border-radius: 0 8px 8px 0; color: var(--muted); }

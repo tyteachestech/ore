@@ -29,7 +29,7 @@
   --text: #e4e4e2;
   --text-read: #cfcfcc;
   --muted: #acacaa;
-  --faint: #a0a09e; /* At least 4.5:1 even on --float-active, a picked row in a menu or sheet (#989896 read 4.2:1 there, F-new-picked-sub). */
+  --faint: #a0a09e; /* At least 4.5:1 even on --float-active, a picked row in a menu or sheet (#989896 read 4.2:1 there, F1579). */
   --lift: none;
   --paper: #e4e4e2; /* the flat light of buttons and an inverted selection */
   --ink: #1b1b1b;

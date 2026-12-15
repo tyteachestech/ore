@@ -5,7 +5,7 @@ import { join } from "node:path";
 
 // Under the Mac's or iPhone's Reduce Motion the stylesheet stops every transition and animation at once
 // (styles.css, `prefers-reduced-motion`), but a scroll the code asks to glide is not one of those: WebKit and
-// Chromium animate `behavior: "smooth"` whatever the setting. So each one says so itself (F-new-smooth-scroll).
+// Chromium animate `behavior: "smooth"` whatever the setting. So each one says so itself (F1575).
 test("a scroll glides only when Reduce Motion is off", () => {
   const src = join(import.meta.dir, "../src");
   const bare: string[] = [];

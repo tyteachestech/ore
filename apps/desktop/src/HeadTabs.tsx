@@ -9,7 +9,7 @@ export type HeadTab<T extends string> = { id: T; label: string; icon: Icon; tone
 /** For every `Tabs.List`: Tab reaching the strip goes on to its open tab. Radix does that itself, except after a click on
  *  a tab: its tab takes focus inside its own mousedown, before the strip hears that mousedown and waits for a focus
  *  that already came (react-tabs 1.2.1). From then on Tab stopped on the strip itself, which draws no ring, and the
- *  arrows did nothing (F-new-tab-strip). Reopen when Radix hands focus on after a click by itself. */
+ *  arrows did nothing (F1574). Reopen when Radix hands focus on after a click by itself. */
 export const toOpenTab = (e: FocusEvent<HTMLElement>) => {
   if (e.target === e.currentTarget) e.currentTarget.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]:not(:disabled)')?.focus();
 };
