@@ -110,7 +110,7 @@ journey("quote in source note: a pending edit survives the quote, undo and redo,
 
 journey("quote in source note: code keeps its operators and type arguments after the note reopens", async (page) => {
   const title = "Code in two forms";
-  const source = await createItem(openLibrary(LIB), { type: "article", title, body: "## Expressions\n\nMultiply with `x*y`.\n\n```\nList<String> names\n```\n\nThe type is `<String>`." });
+  const source = await createItem(openLibrary(LIB), { type: "article", title, body: "## Overview\n\nExpressions\n-----------\n\nMultiply with `x*y`.\n\n```\nList<String> names\n```\n\nThe type is `<String>`." });
   const words = ["x*y", "List<String>"];
   const marks = words.map((exact) => addHighlight(source, { intent: "keep", exact }));
   addHighlight(source, { intent: "question", exact: "<String>", start: source.body.lastIndexOf("<String>"), note: "What type is it?" });
@@ -128,9 +128,12 @@ journey("quote in source note: code keeps its operators and type arguments after
   const skill = note.getByText("Practice", { exact: true });
   if ((await skill.evaluate((a) => getComputedStyle(a).borderBottomStyle)) !== "dashed") throw new Error("a skill ID containing #highlight- took the style of a quote");
   if (words.some((word) => !saved.includes(`“${word}”`))) throw new Error(`code changed in the saved quotes: ${saved}`);
+  const names = await note.getByText("Expressions ↗", { exact: true }).count();
   await page.getByRole("tab", { name: "Collected" }).click();
   const question = page.locator(".qp-row", { hasText: "What type is it?" });
   await question.waitFor();
+  const sections = await page.locator(".cp-section h3").allTextContents();
+  if (names !== 2 || sections.join() !== "Expressions") throw new Error(`underlined heading on ${names} links, listed under ${sections}`);
   const listed = await page.locator(".cp-line .cp-text").allTextContents();
   const excerpt = await question.locator(".cp-quote").allTextContents();
   if (listed.join("|") !== words.join("|") || excerpt[0] !== "“<String>”") throw new Error(`code changed in Collected: ${listed}, under the question: ${excerpt}`);
