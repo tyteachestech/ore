@@ -63,6 +63,38 @@ journey("prequestion: a guess typed and then a click into the text stores it, as
   await page.locator(".preq-row.done").filter({ hasText: q }).waitFor();
 });
 
+journey("prequestion: a visible No idea and Save & next advance once, like ? and Return, and focus follows the active question", async (page) => {
+  await openSource(page, TESTING);
+  const questions = page.locator(".preq");
+  if (!(await questions.getByRole("textbox").isVisible())) await questions.locator(".preq-head").click();
+  const field = questions.getByRole("textbox");
+  const save = questions.getByRole("button", { name: "Save & next", exact: true });
+  const unsure = questions.getByRole("button", { name: "No idea", exact: true });
+  if (!await unsure.isVisible() || !await save.isVisible()) throw new Error("no visible actions on the active prequestion");
+  const keys = await questions.locator("kbd").allTextContents();
+  if (!keys.includes("?") || !keys.includes("↵")) throw new Error("the actions don't show their keys");
+  if (!await save.isDisabled()) throw new Error("an empty guess can be saved");
+  const writes: string[] = [];
+  page.on("request", (r) => { if (r.postData()?.includes('"prequestion",')) writes.push(r.postData()!); });
+  await field.fill("Familiar words");
+  await field.press("Shift+Enter");
+  await page.keyboard.type("feel easy?");
+  await save.click();
+  await until("the next question has the caret", () => field.evaluate((f) => f === document.activeElement && f.getAttribute("aria-label")?.startsWith("When does") === true));
+  await unsure.click();
+  await until("the last question has the caret", () => field.evaluate((f) => f === document.activeElement && f.getAttribute("aria-label")?.startsWith("What makes") === true));
+  await field.fill("Effort");
+  await field.press("Enter");
+  await until("each action saved just one guess", async () => writes.length === 3);
+  const guesses = await questions.locator(".preq-said").allTextContents();
+  if (guesses.join("|") !== "Familiar words\nfeel easy?|no idea|Effort") throw new Error(`wrong guesses: ${JSON.stringify(guesses)}`);
+  if (!(await questions.locator(".preq-q").last().evaluate((q) => q === document.activeElement))) throw new Error("the last answer lost focus");
+  await page.keyboard.press("Enter");
+  await field.fill("");
+  await field.press("?");
+  await until("a question mark on an empty line stores No idea", async () => (await questions.locator(".preq-said").last().innerText()) === "no idea" && !await field.count());
+});
+
 journey("prequestions stay in reach: once he has started a source, Reading for lists them from anywhere in it and Enter goes back to the block (D179)", async (page) => {
   const q = "When is an agent the wrong choice?";
   await openSource(page, AGENTS);

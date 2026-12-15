@@ -782,14 +782,23 @@ img.doc-thumb { cursor: zoom-in; }
 @keyframes preq-check { from { transform: scale(0.6); opacity: 0; } }
 @keyframes preq-said { from { transform: translateY(-3px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .preq-row.just .preq-icon, .preq-row.just .preq-said { animation: none; } }
-/* The answer line is a line, not a box (Matter, iA Writer): the row's rule below it is its edge. */
 .preq .preq-input { display: block; min-height: 30px; max-height: 240px; margin: 0 0 8px 28px; font-size: 15px; line-height: 1.45; background: none; border-radius: 0; }
 /* The question marks hang in the margin, in the column the highlight marks use, so the questions' text lines up
-   with the article's (Matter's hanging marks); the answer field is a hairline frame on the same edge. */
+   with the article's (Matter's hanging marks). */
 .preq-head, .front-head { margin-left: -22px; }
 .preq-q { margin-left: -34px; width: calc(100% + 40px); }
 .preq .preq-input { width: 100%; margin-left: 0; padding: 4px 8px; border: 1px solid transparent; }
 .preq .preq-input:focus-visible { border-color: var(--focus); box-shadow: none; }
+.preq-steps .preq-row:not(.open) .preq-q { color: var(--muted); }
+.preq-steps .open .preq-q { color: var(--text); font-weight: 500; }
+.preq-answer { margin: 0 0 8px; border-radius: 10px; background: var(--bg-raised); }
+.preq-answer:focus-within { box-shadow: 0 0 0 2px var(--focus); }
+.preq-answer .field.preq-input { min-height: 48px; margin: 0; padding: 10px 12px 6px; border: 0; box-shadow: none; font-size: 14px; }
+.preq-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; padding: 0 6px 6px; }
+.preq-actions button { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 6px; border-radius: 6px; font-size: 12px; color: var(--muted); }
+.preq-actions button:disabled { color: var(--faint); }
+.preq-actions button:enabled:hover, .preq-actions button:focus-visible { background: var(--bg-hover); color: var(--text); }
+.preq-actions kbd { display: grid; place-items: center; width: 20px; height: 20px; padding: 0; font: 12px var(--mono); color: inherit; background: var(--key); }
 .phone .preq-head, .phone .front-head { margin-left: -4px; }
 .phone .preq-q { margin-left: -6px; width: calc(100% + 12px); }
 .phone .preq .preq-input { width: calc(100% - 28px); margin-left: 28px; }

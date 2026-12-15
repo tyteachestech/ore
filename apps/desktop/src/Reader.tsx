@@ -5017,10 +5017,11 @@ function Prequestions({ doc, waiting, onRetry, notify, ask, onKept }: {
     });
     return true;
   };
+  const nextQuestion = (i: number) => qs.findIndex((_, j) => j > i && !vals[j]);
   const store = (i: number, text: string) => {
     if (!keep(i, text)) return;
     settled.current = true;
-    const next = qs.findIndex((_, j) => j > i && !vals[j]);
+    const next = nextQuestion(i);
     focusLine.current = next >= 0;
     setAt(next);
     if (next < 0) rows.current[i]?.focus();
@@ -5033,7 +5034,7 @@ function Prequestions({ doc, waiting, onRetry, notify, ask, onKept }: {
   };
 
   return (
-    <section className="preq" ref={section}>
+    <section className={PHONE ? "preq" : "preq preq-steps"} ref={section}>
       <button className="preq-head" onClick={() => setOpen(!open)} aria-expanded={open}>
         <CaretRight className={`caret${open ? " open" : ""}`} size={12} aria-hidden="true" />
         What do you already know?
@@ -5043,6 +5044,42 @@ function Prequestions({ doc, waiting, onRetry, notify, ask, onKept }: {
         <ol className="preq-body">
           {qs.map((q, i) => {
             const done = !!saved[i];
+            // Leave the whole answer, including its actions, to store the guess (D211, F1010).
+            const leave = () => {
+              if (settled.current || !document.hasFocus()) return;
+              settled.current = true;
+              keep(i, vals[i] ?? "");
+            };
+            const field = at === i && (
+              <Grow
+                ref={(el) => {
+                  if (el && focusLine.current) {
+                    focusLine.current = false;
+                    el.focus();
+                  }
+                }}
+                className="field preq-input"
+                value={vals[i] ?? ""}
+                placeholder={PHONE ? "Your best guess, or ? for no idea" : "Your best guess…"}
+                aria-label={q.q}
+                onChange={(e) => ((settled.current = false), edit(i, e.target.value))}
+                onFocus={() => (settled.current = false)}
+                onBlur={PHONE ? leave : undefined}
+                onKeyDown={(e) => {
+                  if (e.key === "?" && !vals[i]) {
+                    e.preventDefault();
+                    store(i, "no idea");
+                  } else if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                    e.preventDefault();
+                    store(i, vals[i] ?? "");
+                  } else if (e.key === "Escape") {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    close(i);
+                  }
+                }}
+              />
+            );
             return (
               <li key={i} className={`preq-row${at === i ? " open" : ""}${done ? " done" : ""}${just === i ? " just" : ""}`}>
                 <button
@@ -5052,7 +5089,7 @@ function Prequestions({ doc, waiting, onRetry, notify, ask, onKept }: {
                   className="preq-q"
                   aria-expanded={at === i}
                   onClick={(e) => {
-                    if (at === i) return (e.currentTarget.nextElementSibling as HTMLElement | null)?.focus();
+                    if (at === i) return e.currentTarget.parentElement?.querySelector("textarea")?.focus();
                     // Moving to another question keeps the guess he typed here, like Enter does.
                     if (at >= 0) keep(at, vals[at] ?? "");
                     focusLine.current = true;
@@ -5063,41 +5100,26 @@ function Prequestions({ doc, waiting, onRetry, notify, ask, onKept }: {
                   <span className="preq-text"><ExerciseText text={q.q} inline /></span>
                   {done && at !== i && <span className="preq-said">{saved[i]}</span>}
                 </button>
-                {at === i && (
-                  <Grow
-                    ref={(el) => {
-                      if (el && focusLine.current) {
-                        focusLine.current = false;
-                        el.focus();
-                      }
-                    }}
-                    className="field preq-input"
-                    value={vals[i] ?? ""}
-                    placeholder="Your best guess, or ? for no idea"
-                    aria-label={q.q}
-                    onChange={(e) => ((settled.current = false), edit(i, e.target.value))}
-                    onFocus={() => (settled.current = false)}
-                    // A click away stores the guess, as Enter does (D211): typed last and left for the text, it was
-                    // only a draft, gone in a day and never compared at Finish (F1010).
-                    onBlur={() => {
-                      if (settled.current || !document.hasFocus()) return;
-                      settled.current = true;
-                      keep(i, vals[i] ?? "");
-                    }}
+                {PHONE || !field ? field : (
+                  <div className="preq-answer"
+                    onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) leave(); }}
                     onKeyDown={(e) => {
-                      if (e.key === "?" && !vals[i]) {
-                        e.preventDefault();
-                        store(i, "no idea");
-                      } else if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                        e.preventDefault();
-                        store(i, vals[i] ?? "");
-                      } else if (e.key === "Escape") {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        close(i);
-                      }
+                      if (e.key !== "Escape") return;
+                      e.preventDefault();
+                      e.stopPropagation();
+                      close(i);
                     }}
-                  />
+                  >
+                    {field}
+                    <div className="preq-actions" onMouseDown={(e) => e.preventDefault()}>
+                      <button disabled={!!vals[i]} onClick={() => store(i, "no idea")}>
+                        No idea <kbd aria-hidden="true">?</kbd>
+                      </button>
+                      <button disabled={!vals[i]?.trim()} onClick={() => store(i, vals[i] ?? "")}>
+                        {nextQuestion(i) >= 0 ? "Save & next" : "Save"} <kbd aria-hidden="true">↵</kbd>
+                      </button>
+                    </div>
+                  </div>
                 )}
               </li>
             );
