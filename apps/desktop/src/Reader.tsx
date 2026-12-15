@@ -12,6 +12,7 @@ import { rehypeMath, remarkPlugins } from "./math-md";
 import { withImages } from "./md-images";
 import { FigureView } from "./phone/FigureView";
 import { Collected, CollectedPanel, COLLECTED_ROW, ICON, LABEL, MEANS, type Fit } from "./Collected";
+import { useQuestionDraft } from "./Questions";
 import { PixelQuestion } from "./PixelIcon";
 import { FindBar, onceFound } from "./Find";
 import { backStart, frontEnd, unfold, unfoldAcross, unfoldFor } from "./front";
@@ -980,7 +981,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   /** He asked for the key point field (+, Card here, a failed save): it takes focus once, not on every remount. */
   const focusAdd = useRef(false);
   const [addAsk, setAddAsk] = useState(0);
-  const [ask, setAsk] = useState(0);
+  const ask = useQuestionDraft();
   const [renaming, setRenaming] = useState(false);
   const [wholeTitle, setWholeTitle] = useState(false); // the phone's long title, shown whole after a tap
   const [authoring, setAuthoring] = useState(false);
@@ -4896,7 +4897,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
                 }}
                 onAdd={(line) => void addPoint(line)}
                 onJump={(id) => onSource(() => jumpToHighlight(id))}
-                onAsk={() => setAsk((n) => n + 1)}
+                onAsk={ask.begin}
                 actions={highlightActions}
                 filter={sideFilter}
                 questions={{

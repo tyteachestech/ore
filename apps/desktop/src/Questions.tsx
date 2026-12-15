@@ -364,14 +364,30 @@ export function useQuestionEdits(setQs: Dispatch<SetStateAction<Question[] | nul
   return { setStatus, remove };
 }
 
-/** Types a question in place, like a new skill in the sidebar: Enter saves it as a question snippet
- *  filed under these skills (as Raycast's Capture Question does), Esc or clicking away drops it. */
+type QuestionDraft = { text: string; busy?: boolean; error?: string };
+
+/** The Reader keeps the draft when Collected gives way to the note or another type of mark. */
+export function useQuestionDraft(open = false) {
+  const [draft, setDraft] = useState<QuestionDraft | null>(open ? { text: "" } : null);
+  const begin = () => setDraft((was) => was ?? { text: "" });
+  return { draft, setDraft, begin };
+}
+
+/** A question typed in place. Enter or clicking away saves it under these skills. Esc drops it. */
 /** `item`: the source he is asking from. A question lives under skills (D75), and is marked as one this source
  *  may answer: Collected lists only this source's questions (D219), so it would vanish as he asked it. */
-export function AskQuestion({ skills, item, onDone, notify, hidden }: { skills: string[]; item?: string; onDone: (added: boolean) => void; notify: Notify; hidden?: boolean }) {
-  const [text, setText] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+export function AskQuestion({ skills, item, onDone, notify, editor }: {
+  skills: string[];
+  item?: string;
+  onDone: (added: boolean) => void;
+  notify: Notify;
+  editor?: ReturnType<typeof useQuestionDraft>;
+}) {
+  // The skill page opens the field itself. In the Reader it can already hold a refused question.
+  const local = useQuestionDraft(true);
+  const { draft, setDraft } = editor ?? local;
+  const { text = "", busy, error } = draft ?? {};
+  const cancel = () => (setDraft(null), onDone(false));
   // Asked (Enter) or dropped (Esc), focus goes back to the + that opened it; opened with nothing focused (a
   // click in WebKit, a key), to the panel's own Ask a question. A click away leaves it where it landed.
   const [opener] = useState(() => document.activeElement as HTMLElement | null);
@@ -396,7 +412,8 @@ export function AskQuestion({ skills, item, onDone, notify, hidden }: { skills: 
   }, [opener]);
   const add = async () => {
     if (!text.trim() || busy) return;
-    setBusy(true);
+    const pending = { text, busy: true };
+    setDraft(pending);
     try {
       // Not a `change` (change.ts): a failure is said in the field, not a toast, and its step needs the id the write
       // gives. Counted as one change being written instead, so a ⌘Z meanwhile waits for its step (F481).
@@ -411,30 +428,28 @@ export function AskQuestion({ skills, item, onDone, notify, hidden }: { skills: 
         return r;
       })());
       giveBack();
+      // A late answer belongs to this question, even if he cancelled and started another.
+      setDraft((current) => current === pending ? null : current);
       onDone(true);
       // Asking goes on the history: ⌘Z takes the question back, ⇧⌘Z asks it again.
       const set = (status: string) => ore("annotate", r.annotation.id, "--status", status).then(() => onDone(true));
       notify("Question added", "quiet", () => set("deleted"), () => set("open"));
     } catch (e) {
-      setError(errorText(e));
-      setBusy(false);
+      setDraft((current) => current === pending ? { text, error: errorText(e) } : current);
     }
   };
   return (
-    <div className="q-ask" hidden={hidden}>
+    <div className="q-ask">
       <input
         ref={field}
-        autoFocus
+        autoFocus={!text}
         className="field"
         aria-label="New question"
         placeholder="What do you want to find out?"
         value={text}
         readOnly={busy}
-        onChange={(e) => {
-          setText(e.target.value);
-          setError(null);
-        }}
-        onBlur={() => !busy && !error && document.hasFocus() && (text.trim() ? void add() : onDone(false))}
+        onChange={(e) => setDraft({ text: e.target.value })}
+        onBlur={() => !busy && !error && document.hasFocus() && (text.trim() ? void add() : cancel())}
         onKeyDown={(e) => {
           keepKeysIn(e); // ⌘Z still reaches the app history
           if (e.nativeEvent.isComposing || e.keyCode === 229) return;
@@ -444,7 +459,7 @@ export function AskQuestion({ skills, item, onDone, notify, hidden }: { skills: 
           } else if (e.key === "Escape") {
             e.preventDefault();
             giveBack();
-            onDone(false);
+            cancel();
           }
         }}
       />
@@ -469,8 +484,8 @@ export type QuestionsProps = {
   /** A question on a passage has the same quote command as its highlight. */
   quoteAction?: (id: string) => MenuAction[];
   notify: Notify;
-  /** Inside the Collected tab's Questions group, whose header holds the + and the arrows: bumped to ask one. */
-  ask?: number;
+  /** Shared by the Reader's Question button and the empty list's Ask one. */
+  ask?: ReturnType<typeof useQuestionDraft>;
   /** What decides which questions are this source's, as saved (D75): its question highlights and its skills.
    *  The list reads again when it changes. */
   marked?: string;
@@ -489,7 +504,9 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
   const [qs, setQs] = useState<Question[] | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [all, setAll] = useState(false);
-  const [asking, setAsking] = useState(false);
+  const local = useQuestionDraft();
+  const editor = ask ?? local;
+  const asking = !!editor.draft;
   const [version, setVersion] = useState(0);
   const changes = useLibraryChanges();
   const reload = useCallback(() => setVersion((v) => v + 1), []);
@@ -497,7 +514,6 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
   const [failed, setFailed] = useState<string | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const { setStatus, remove } = useQuestionEdits(setQs, notify);
-  useEffect(() => void (ask && setAsking(true)), [ask]);
   /** A question put back by ⌘Z: once drawn, it takes focus if focus fell to the page meanwhile. It stays owed for a
    *  moment, not one draw: the list read again after the undo draws the row anew, so focus put on the first row fell
    *  to the page with it (F355, CI on #731). He moving focus elsewhere ends it. */
@@ -660,23 +676,19 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
           <h3 className="qp-group">
             {skills.map((s) => s.name).join(" · ") || "Your questions"}
             <Hint text="Ask a question">
-              <button className="icon-btn" aria-label="Ask a question" onClick={() => setAsking(true)}>
+              <button className="icon-btn" aria-label="Ask a question" onClick={editor.begin}>
                 <Plus size={12} weight="bold" aria-hidden="true" />
               </button>
             </Hint>
           </h3>
         )}
-        {/* Filtering away from questions must leave the draft and any late refusal intact. */}
-        {asking && (
+        {show && asking && (
           <AskQuestion
-            hidden={!show}
+            editor={editor}
             skills={skills.map((s) => s.id)}
             item={item}
             notify={notify}
-            onDone={(added) => {
-              setAsking(false);
-              if (added) reload();
-            }}
+            onDone={(added) => { if (added) reload(); }}
           />
         )}
         {show && failed && (
@@ -690,7 +702,7 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
         {show && (!context || context.empty) && qs && !order.length && !asking && !find && (
           <p className="quiet qp-empty">
             {grouped ? "No open questions from this source." : `No open questions${skills.length ? ` for ${skills.map((s) => s.name).join(" or ")}` : ""}.`}{" "}
-            <button className="qp-link" onClick={() => setAsking(true)}>
+            <button className="qp-link" onClick={editor.begin}>
               Ask one
             </button>
           </p>
