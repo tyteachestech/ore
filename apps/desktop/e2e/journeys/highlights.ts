@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { type Page } from "playwright";
-import { addHighlight, createItem, openLibrary } from "../../../../packages/core/src/index";
+import { addHighlight, createItem, openLibrary, setNotes } from "../../../../packages/core/src/index";
 import { AGENTS, answered, askFieldIsPlain, awayAndBack, FIXTURES, highlightMenu, hold, isHeld, journey, LIB, loaded, longPassages, openSource, ore, pointAt, release, select, settled, TESTING, until } from "../harness";
 
 journey("highlight: it shows, survives a reload, and ⌘Z takes it back", async (page) => {
@@ -127,6 +127,43 @@ journey("quote in source note: code keeps its operators and type arguments after
   const skill = note.getByText("Practice", { exact: true });
   if ((await skill.evaluate((a) => getComputedStyle(a).borderBottomStyle)) !== "dashed") throw new Error("a skill ID containing #highlight- took the style of a quote");
   if (words.some((word) => !saved.includes(`“${word}”`))) throw new Error(`code changed in the saved quotes: ${saved}`);
+});
+
+journey("quote in another note: early and late passages in a book land on the open highlight as it finishes drawing", async (page) => {
+  const lib = openLibrary(LIB);
+  const words = ["The summer ferry leaves at dawn.", "The last boat crosses before dusk."];
+  const filler = "Ferries link harbours on opposite shores of the lake. ".repeat(8);
+  const body = [words[0], ...Array.from({ length: 600 }, (_, i) => `Passage ${i + 1}. ${filler}`), words[1], ...Array(12).fill(filler)].join("\n\n");
+  const book = await createItem(lib, { type: "article", title: "A guide to the lake", body });
+  const other = await createItem(lib, { type: "article", title: "Taking the ferry", body: "Two possible crossings." });
+  const links = words.map((exact) => {
+    const mark = addHighlight(book, { intent: "keep", exact });
+    return `[${exact}](ore:item/${book.meta.id}#highlight-${mark.id})`;
+  });
+  await setNotes(lib, other.meta.id, links.join("\n\n"));
+  await page.reload();
+  const holdDraw = (hold: boolean) => page.evaluate((hold) => { (window as unknown as { __ORE_HOLD_DRAW: boolean }).__ORE_HOLD_DRAW = hold; }, hold);
+  for (const exact of words) {
+    await openSource(page, other.meta.title);
+    await holdDraw(true);
+    try {
+      await page.locator(".mynotes-text .ProseMirror").getByText(exact).click();
+      const target = page.locator(".doc p", { hasText: exact });
+      await target.waitFor({ timeout: 5000 });
+      await until("the requested passage is painted ahead of the rest of the book", () => page.evaluate((s) =>
+        [...CSS.highlights.values()].some((h) => [...h].some((r) => r.toString() === s)), exact));
+      if (!(await page.locator(".doc > .slab:not([data-full])").count())) throw new Error("the book had finished drawing before the jump");
+    } finally {
+      await holdDraw(false);
+    }
+    await page.locator(".reader-scroll[data-whole]").waitFor();
+    await page.locator(".popup").waitFor({ timeout: 4000 });
+    await until("the linked highlight is open and visible", () => page.evaluate((s) => [...(CSS.highlights.get("hl-active") ?? [])].some((r) => {
+      const box = (r as Range).getBoundingClientRect(), pane = document.querySelector(".reader-scroll")!.getBoundingClientRect();
+      return r.toString() === s && box.height > 0 && box.top >= pane.top && box.bottom <= pane.bottom;
+    }), exact));
+    await page.keyboard.press("Escape");
+  }
 });
 
 journey("highlight popup: it follows the marked line in a clear margin and returns to the text if the margin is occupied", async (page) => {

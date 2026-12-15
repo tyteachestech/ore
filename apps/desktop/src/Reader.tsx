@@ -1688,10 +1688,12 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const slabs = !ready && drawing.current ? slabsIn(drawing.current) : [];
     const where = (exact: string, start: number, want = false) => (ready && index ? { index, span: undefined } : partOf(slabs, exact, start, want));
     const map = ranges.current;
+    // Draw a linked mark's slab first. Its popup waits for the complete text below.
+    const target = !ready && p.jumpTo?.startsWith("ann:") ? p.jumpTo.slice(4) : p.jumpTo;
     for (const a of anns) {
       if (map.has(a.id)) continue;
       const start = a.anchor?.start ?? a.start;
-      const at = where(a.exact, start, !ready && !!p.jumpTo && isAnn(a, p.jumpTo));
+      const at = where(a.exact, start, !ready && !!target && isAnn(a, target));
       const r = at && rangeFor(at.index, src, body, { ...a, start }, at.span);
       if (r) map.set(a.id, r);
     }
@@ -1727,7 +1729,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     // A quote no longer in the source (reimported since) is null: it opens unmarked, never on other words.
     const q = p.jumpTo ? citedRange(body, p.jumpTo) : undefined;
     const cited = q && jumped.current !== p.jumpTo ? where(body.slice(...q), q[0], true) : null;
-    const jump = jumped.current === p.jumpTo ? undefined : q ? (cited ? rangeFor(cited.index, src, body, { exact: body.slice(...q), prefix: "", suffix: "", start: q[0] }, cited.span) : undefined) : q === undefined && p.jumpTo ? map.get(p.jumpTo) : undefined;
+    const jump = jumped.current === p.jumpTo ? undefined : q ? (cited ? rangeFor(cited.index, src, body, { exact: body.slice(...q), prefix: "", suffix: "", start: q[0] }, cited.span) : undefined) : q === undefined && target ? map.get(target) : undefined;
     const el = scrollRef.current;
     if (jump && el) {
       jumped.current = p.jumpTo;
@@ -1735,7 +1737,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
       toThird(jump);
       paint("hl-active", [jump], MARKS);
       jumpMark.current = { range: jump, tick: drawnTick, ready };
-      toMoment.current = { at: p.jumpTo!, range: jump };
+      if (target === p.jumpTo) toMoment.current = { at: p.jumpTo!, range: jump };
     }
   }, [ready, drawnTick, anns, body, popup?.id, hidden, writing, noteOver, repaint, p.jumpTo]);
   useEffect(() => () => unpaintAll(), []);
@@ -1758,14 +1760,16 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   useEffect(() => {
     const at = p.jumpTo;
     if (!at) landed.current = undefined; // asked for again later, it lands again
-    if (!at?.startsWith("ann:") || landed.current === at) return;
+    if (!ready || !at?.startsWith("ann:") || landed.current === at) return;
     // A saved chat's citation to a highlight he has since removed: say so, never a press that does nothing.
     const id = at.slice(4);
     const mark = annOf(id);
-    if (ready && /^ann:[0-9A-HJKMNP-TV-Z]{26}$/i.test(at) && !mark) return void ((landed.current = at), p.notify("That highlight was removed, so there is nothing to open.", "info"));
-    if (!rangeOf(id) && !(ready && mark?.anchor === null)) return;
+    if (/^ann:[0-9A-HJKMNP-TV-Z]{26}$/i.test(at) && !mark) return void ((landed.current = at), p.notify("That highlight was removed, so there is nothing to open.", "info"));
+    const range = rangeOf(id);
+    if (!range && mark?.anchor !== null) return;
     landed.current = at;
-    jumpToHighlight(id);
+    if (range && jumped.current === at) openPopup(id, range);
+    else jumpToHighlight(id);
   }, [painted, p.jumpTo, ready]);
 
   // A new text size or width reflows the page: keep the passage at the top where it was (Books).
