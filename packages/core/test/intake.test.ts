@@ -3538,7 +3538,7 @@ describe("import coverage: PDF, deep import pass", () => {
     expect(doc.assets![0]!.data.length).toBeGreaterThan(5 * 1024 * 1024);
   });
 
-  // Ore kept a PDF's first 80 figures and marked where each later one was: Pro Git lost 109 of its 189 (F-new-pdf-figure-cap).
+  // Ore kept a PDF's first 80 figures and marked where each later one was: Pro Git lost 109 of its 189 (F1569).
   // The count was never the cost; the bytes are, so a PDF keeps every figure until together they pass the size the
   // old limit allowed at most, and only what a runaway file holds past that is marked (F791).
   test("PDF: a book with more than 80 figures keeps every one; figures past the size a PDF may hold are marked where they were, not lost unsaid", async () => {
