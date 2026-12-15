@@ -322,7 +322,22 @@ journey("Collected: a key point he is typing survives filtering to questions and
   await page.getByRole("tab", { name: "Collected" }).click();
   if ((await field.inputValue()) !== "Retrieval beats rereading for the long run") throw new Error("switching to the note lost his words");
   if (await field.evaluate((el) => el === document.activeElement)) throw new Error("coming back to Collected took the caret into the kept field");
+  const clear = page.locator(".cp-tools").getByRole("button", { name: "Clear" });
+  const keys = page.locator(".collected-chip.card");
+  await keys.click();
   await field.press("Escape");
+  await until("Escape returns to Clear in the filtered list", () => clear.evaluate((el) => el === document.activeElement));
+  await clear.click();
+  await page.getByRole("button", { name: "Add a key point" }).click();
+  const line = "Space retrieval over several days";
+  await field.fill(line);
+  await keys.click();
+  await field.press("Enter");
+  const added = page.locator(".cp-row", { hasText: line });
+  await added.waitFor();
+  await until("saving returns to Clear in the filtered list", () => clear.evaluate((el) => el === document.activeElement));
+  await page.keyboard.press("Meta+z");
+  await added.waitFor({ state: "detached" });
 });
 
 journey("Collected: questions that fail to load say why, and Try again shows them", async (page) => {

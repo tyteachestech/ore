@@ -226,11 +226,11 @@ export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk,
   const of = (i: Intent) => sorted.filter((a) => hasMark(a, i) && matches(a, i));
 
   const box = useRef<HTMLDivElement>(null);
-  // The key point field is gone (Enter or Esc): focus goes back to the + that opens it, never to the page body.
+  // After Enter or Esc give the keys back to +, or to Clear if the type filter replaced it.
   const addDone = (line: string) => {
     onAdding(false);
     if (line) onAdd(line);
-    requestAnimationFrame(() => !box.current?.querySelector(".cp-input") && box.current?.querySelector<HTMLElement>("button[aria-label='Add a key point']")?.focus());
+    requestAnimationFrame(() => !box.current?.querySelector(".cp-input") && box.current?.querySelector<HTMLElement>("button[aria-label='Add a key point'], .cp-tools button")?.focus());
   };
 
   // ↑ ↓ move between rows, as in any list here; Enter or a click opens one.
