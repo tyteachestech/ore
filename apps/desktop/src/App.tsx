@@ -2446,6 +2446,7 @@ export function App() {
             sideTab={sideTab}
             onShowSide={showSide}
             onPicked={choose}
+            floatingTutor={tutorOpen && !tutorDocked}
             onCloseSide={() => setSideOpen(false)}
             onToggleSide={toggleSide}
             jumpTo={jumpTo}

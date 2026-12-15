@@ -24,6 +24,36 @@ journey("highlight: it shows, survives a reload, and ⌘Z takes it back", async 
   await until("it is still there after a relaunch", async () => Number(await keeps.innerText()) === before + 1);
 });
 
+journey("highlight popup: it follows the marked line in a clear margin and returns to the text if the margin is occupied", async (page) => {
+  await openSource(page, TESTING);
+  await page.locator(".mynotes-text .ProseMirror").waitFor();
+  const gem = page.locator(".mark-icon.card").first();
+  await gem.click();
+  const popup = page.getByRole("dialog", { name: "Highlight" });
+  await popup.waitFor();
+  const inMargin = async () => {
+    const p = (await popup.boundingBox())!, line = (await gem.boundingBox())!, text = (await page.locator(".doc").boundingBox())!;
+    const y = line.y + line.height / 2;
+    return p.x > text.x + text.width && p.x + p.width <= page.viewportSize()!.width && p.y <= y && p.y + p.height >= y;
+  };
+  if (!(await inMargin())) throw new Error("the highlight editor covers the next sentence instead of using the clear margin");
+  const first = (await popup.boundingBox())!.y;
+  await page.locator(".reader-scroll").evaluate((el) => el.scrollTop += 60);
+  await until("the editor follows the passage when it scrolls", async () => (await inMargin()) && (await popup.boundingBox())!.y < first - 50);
+  const note = popup.getByLabel("Note");
+  await note.fill("An idea worth checking");
+  if (!(await inMargin())) throw new Error("typing moved the editor over the text");
+  await note.fill("");
+  await page.keyboard.press("Escape");
+  await page.getByRole("tab", { name: "Collected" }).click();
+  await gem.click();
+  await popup.waitFor();
+  const panel = (await page.locator(".mynotes").boundingBox())!;
+  const p = (await popup.boundingBox())!;
+  if (p.x + p.width > panel.x) throw new Error("the editor covers the Collected list");
+  await page.keyboard.press("Escape");
+});
+
 journey("highlight popup: a click in the margin beside the text closes it and the highlight stays", async (page) => {
   await openSource(page, TESTING);
   const keeps = page.locator(".collected-chip.keep");

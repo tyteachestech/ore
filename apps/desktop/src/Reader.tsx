@@ -71,7 +71,7 @@ import { ownsMediaKey } from "./media-keys";
 import { FillingLine, useFilling } from "./Filling";
 import { errorText, focusQuietly, kept, load, readingFor, save, useFocusBack, useLibraryChanges, type Notify } from "./util";
 import { TitleField } from "./TitleField";
-import { popupPlace, type Aim } from "./popup-place";
+import { marginPlace, popupPlace, type Aim } from "./popup-place";
 import { TablesLine } from "./Tables";
 import { addAudiobook, AUDIOBOOK_SLOT, audiobookBusy, audiobookChanged, pickAudiobook, useAudiobookChanged } from "./Audiobook";
 import type { Progress } from "./Toast";
@@ -748,7 +748,7 @@ function Folded({ name, notes, children }: { name: string; notes?: boolean; chil
 /** `wide`: the note ran past four lines, so the popup widened for it, and stays so while it is open. */
 /** `was`: the saved note the popup opened over (or last saved itself), to tell his typing from a change made elsewhere. */
 type Words = Record<Field, string>;
-type Popup = { id: string; top: number; left: number; below: boolean; words: Words; was: Words; wide?: boolean };
+type Popup = { id: string; top: number; left: number; below: boolean; pointer?: number; words: Words; was: Words; wide?: boolean };
 
 function wordsOf(a: Annotation): Words {
   return { keep: markText(a, "keep"), question: markText(a, "question"), apply: markText(a, "apply") };
@@ -792,6 +792,8 @@ type Props = {
   onShowSide: (tab: SideTab, stay?: boolean) => void;
   /** The words of the highlight whose popup is open, which is what he has selected (null: none): the tutor takes them with his next message (D380). */
   onPicked?: (words: string | null) => void;
+  /** The floating tutor occupies the margin, even if he opens it with ⌘J after selecting. */
+  floatingTutor?: boolean;
   onCloseSide: () => void;
   /** Shows or hides the side panel on the tab it last showed. */
   onToggleSide: () => void;
@@ -2311,7 +2313,30 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     return PHONE ? innerWidth / 2 - box.left : Math.min(Math.max(x - box.left, half), box.width - half);
   }
 
-  /** The highlight popup's place in the page (D112, `popupPlace`). */
+  /** Beside the passage when there is room, either in the page's gutter or below all the
+   *  content of an open source note. Collected, the original, the outline and the tutor keep
+   *  their space. A fixed popup can cross the page's scroll edge without moving its field. */
+  function marginForHighlight(line: DOMRect, view: { top: number; bottom: number }, height: number) {
+    if (PHONE || p.floatingTutor || !docEl.current || !scrollRef.current || !line.width) return null;
+    const size = { width: popupRef.current?.offsetWidth ?? 360, height };
+    const top = view.top + 8, bottom = view.bottom - 8;
+    const left = docEl.current.getBoundingClientRect().right + 24;
+    const right = scrollRef.current.getBoundingClientRect().right - 44;
+    const gutter = marginPlace(line, {
+      left, right, top, bottom: left + size.width > innerWidth - 76 ? Math.min(bottom, innerHeight - 76) : bottom,
+    }, size);
+    if (gutter) return gutter;
+    const side = sideBody.current;
+    if (!notesShown || !side?.querySelector(".ProseMirror") || !side.lastElementChild) return null;
+    const panel = side.getBoundingClientRect();
+    return marginPlace(line, {
+      left: Math.max(left, panel.left + 8), right: panel.right - 8,
+      top: Math.max(top, panel.top + 8, side.lastElementChild.getBoundingClientRect().bottom + 16),
+      bottom: Math.min(bottom, panel.bottom - 76), // the tutor button
+    }, size);
+  }
+
+  /** The highlight popup's place beside the passage, or in the page (D112, `popupPlace`). */
   function popupAt(range: Range, aim: Aim = {}) {
     const page = pageRef.current;
     if (!page) return null;
@@ -2319,8 +2344,12 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     const first = rects[0] ?? range.getBoundingClientRect();
     const box = page.getBoundingClientRect();
     const view = scrollRef.current ? band() : { top: 0, bottom: innerHeight };
-    const at = popupPlace(first, rects.at(-1) ?? first, view, popupRef.current?.offsetHeight ?? 80, aim);
-    return { top: at.y - box.top, left: leftFor(at.x, box), below: at.below };
+    const height = popupRef.current?.offsetHeight ?? 80;
+    const last = rects.at(-1) ?? first;
+    const place = marginForHighlight(aim.up === false ? last : first, view, height);
+    if (place) return { ...place, below: true };
+    const at = popupPlace(first, last, view, height, aim);
+    return { top: at.y - box.top, left: leftFor(at.x, box), below: at.below, pointer: undefined };
   }
 
   /** Where the pointer was when the popup opened, kept so a reflow moves it the same way. */
@@ -2348,19 +2377,31 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   }
 
   // The page narrows when the source note or sidebar opens and the text reflows: follow the highlight.
+  const inMargin = popup?.pointer !== undefined;
   useEffect(() => {
     const page = pageRef.current;
     if (!popup?.id || !page) return;
-    const obs = new ResizeObserver(() => {
+    const reposition = () => {
       const range = rangeOf(popup.id);
       // The text moved under the pointer: keep the side, centre on the passage again.
       const at = range && popupAt(range, { up: aimRef.current.up });
       if (at) setPopup((cur) => (cur && sameId(cur.id, popup.id) ? { ...cur, ...at } : cur));
-    });
+    };
+    const obs = new ResizeObserver(reposition);
     obs.observe(page);
     if (popupRef.current) obs.observe(popupRef.current);
-    return () => obs.disconnect();
-  }, [popup?.id]);
+    const scroll = scrollRef.current;
+    const side = notesShown && !PHONE ? sideBody.current : null;
+    if (scroll && !PHONE) obs.observe(scroll);
+    if (side?.lastElementChild) obs.observe(side.lastElementChild);
+    if (inMargin) scroll?.addEventListener("scroll", reposition);
+    side?.addEventListener("scroll", reposition);
+    return () => {
+      obs.disconnect();
+      scroll?.removeEventListener("scroll", reposition);
+      side?.removeEventListener("scroll", reposition);
+    };
+  }, [popup?.id, inMargin, notesShown, p.floatingTutor]);
 
   // A note past four lines widens the popup once, 360 to 440px, so a dense note wraps less; it never narrows back
   // under him while it is open. The phone's popup already spans the screen.
@@ -4525,11 +4566,11 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
           )}
           {popup && (
             <div
-              className={`popup${popup.wide ? " wide" : ""}`}
+              className={`popup${popup.wide ? " wide" : ""}${inMargin ? " in-margin" : ""}`}
               ref={popupRef}
               role="dialog"
               aria-label="Highlight"
-              style={{ top: popup.top, left: popup.left, transform: popup.below ? "translateX(-50%)" : "translate(-50%, -100%)", visibility: dragging ? "hidden" : undefined }}
+              style={{ top: popup.top, left: popup.left, transform: popup.below ? "translateX(-50%)" : "translate(-50%, -100%)", visibility: dragging ? "hidden" : undefined, "--pointer": inMargin ? `${popup.pointer}px` : undefined } as CSSProperties}
             >
               <div className="intents">
                 {INTENTS.filter((i) => i !== "keep").map((i) => {

@@ -1005,6 +1005,8 @@ img.doc-thumb { cursor: zoom-in; }
   user-select: none; -webkit-user-select: none; cursor: default;
 }
 .popup.wide { width: 440px; }
+.popup.in-margin { position: fixed; }
+.popup.in-margin::before { content: ""; position: absolute; left: -5px; top: var(--pointer); transform: translateY(-50%) rotate(45deg); width: 12px; height: 12px; background: inherit; }
 .intents { grid-column: 1; margin: 0 0 8px; }
 .intent { flex: 1; height: 26px; border-radius: 6px; color: var(--muted); font-size: 12px; white-space: nowrap; display: flex; align-items: center; justify-content: center; gap: 5px; }
 @media (hover: hover) { .intent:hover { background: var(--bg-hover); } }
