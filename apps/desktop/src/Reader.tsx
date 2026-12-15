@@ -1760,10 +1760,12 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     if (!at) landed.current = undefined; // asked for again later, it lands again
     if (!at?.startsWith("ann:") || landed.current === at) return;
     // A saved chat's citation to a highlight he has since removed: say so, never a press that does nothing.
-    if (ready && /^ann:[0-9A-HJKMNP-TV-Z]{26}$/i.test(at) && !annOf(at.slice(4))) return void ((landed.current = at), p.notify("That highlight was removed, so there is nothing to open.", "info"));
-    if (!ranges.current.has(at.slice(4))) return;
+    const id = at.slice(4);
+    const mark = annOf(id);
+    if (ready && /^ann:[0-9A-HJKMNP-TV-Z]{26}$/i.test(at) && !mark) return void ((landed.current = at), p.notify("That highlight was removed, so there is nothing to open.", "info"));
+    if (!rangeOf(id) && !(ready && mark?.anchor === null)) return;
     landed.current = at;
-    jumpToHighlight(at.slice(4));
+    jumpToHighlight(id);
   }, [painted, p.jumpTo, ready]);
 
   // A new text size or width reflows the page: keep the passage at the top where it was (Books).
@@ -2438,7 +2440,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     // jump comes after that, or the place it kept wins and the popup opens off the window (Codex UX sweep 11).
     if (!opened && range && showTranscriptFor(range.startContainer)) return void requestAnimationFrame(() => requestAnimationFrame(() => jumpToHighlight(id, true)));
     // Its passage gone from the text (a reimport): say so, never a click that does nothing.
-    if (!range) return void (annOf(id)?.anchor === null && p.notify("The passage it was marked on is no longer in this source.", "error"));
+    if (!range) return void (annOf(id)?.anchor === null && p.notify("The passage it was marked on is no longer in this source. Find the words and mark them again.", "error"));
     markPlace();
     toThird(range);
     fresh.current = null;

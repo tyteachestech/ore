@@ -105,8 +105,9 @@ journey("reimport twice, then ⌘Z twice: each Undo puts back the version its re
   const doc = page.locator(".doc");
   await doc.getByText(KETTLE).waitFor();
   const item = ((await ore("ls")) as { id: string; title: string; dir: string }[]).find((i) => i.title === "Reimport undo study")!;
-  await ore("highlight", item.id, "--exact", KETTLE, "--intent", "keep", "--note", "Keep this kettle note.");
-  await ore("highlight", item.id, "--exact", ASKED, "--intent", "question", "--note", "How strong is the evidence?");
+  const removed = await ore("highlight", item.id, "--exact", KETTLE, "--intent", "keep", "--note", "Keep this kettle note.") as { id: string };
+  const question = await ore("highlight", item.id, "--exact", ASKED, "--intent", "question", "--note", "How strong is the evidence?") as { id: string };
+  await ore("notes", item.id, `--set=[Kettle ↗](ore:item/${item.id}#highlight-${removed.id})\n\n[Kinds of evidence ↗](ore:item/${item.id}#highlight-${question.id})\n\n“${ASKED}”`);
   const kept = join(item.dir, "source.ipynb");
   const reimport = async (md: string, says?: string) => {
     writeFileSync(kept, nb(md));
@@ -121,6 +122,14 @@ journey("reimport twice, then ⌘Z twice: each Undo puts back the version its re
   await reimport(V1, "1 highlight is no longer in it, so it was removed. A question’s passage is no longer in it; the question is kept");
   await reimport(V1.replace("## First section", "## Updated first section"));
   await doc.getByText("Updated first section").waitFor();
+
+  // Following the saved links distinguishes a question that lost its passage from a removed highlight.
+  await page.getByRole("tab", { name: "Source note" }).click();
+  const note = page.locator(".mynotes-text .ProseMirror");
+  await note.getByText("Kinds of evidence ↗").click();
+  await page.locator(".toast", { hasText: "Find the words and mark them again." }).waitFor();
+  await note.getByText("Kettle ↗").click();
+  await page.locator(".toast", { hasText: "highlight was removed" }).waitFor();
 
   // The question is kept, and the way to where it was asked says its passage is gone instead of doing nothing.
   await page.getByRole("tab", { name: "Collected" }).click();
