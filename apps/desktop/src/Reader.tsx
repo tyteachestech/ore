@@ -2126,7 +2126,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     else if (notesShown && !back) {
       // A note still loading has no editor to take the caret yet: it takes it when it is there (below).
       if (notesField.current) notesField.current.focus();
-      else wantsNote.current = true;
+      else wantsNote.current = document.activeElement?.closest(".side-tabs [role=tab]") ?? document.body;
     }
     // The panel leaving for Finish isn't him closing the note either: the recall box has the caret, and keeps it
     // (F1004).
@@ -2134,14 +2134,15 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   }, [notesShown, questionsShown, closedBook]);
   // He pressed N while the note was loading: the caret goes into it once it is there, unless he has since
   // put it somewhere else. Left in the reader, his typing ran the page's keys (real-use round 5).
-  const wantsNote = useRef(false);
+  const wantsNote = useRef<Element | null>(null);
   const noteLoading = notes.text === null || notes.dir === null;
   useEffect(() => {
-    if (!notesShown) return void (wantsNote.current = false);
+    if (!notesShown) return void (wantsNote.current = null);
     if (noteLoading || !wantsNote.current) return;
-    wantsNote.current = false;
+    const from = wantsNote.current;
+    wantsNote.current = null;
     const at = document.activeElement;
-    if (!at || at === document.body || at === scrollRef.current) notesField.current?.focus();
+    if (!at || at === from || at === document.body || at === scrollRef.current) notesField.current?.focus();
   }, [noteLoading, notesShown]);
 
 

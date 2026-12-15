@@ -1227,6 +1227,10 @@ journey("source note: N pressed while the note is still loading puts the caret i
   try {
     await page.evaluate(() => void ((window as unknown as Rigged).__ORE_SLOW = { notes: 1500 }));
     await openSource(page, TESTING);
+    await page.keyboard.press("c");
+    const tab = page.getByRole("tab", { name: "Collected" });
+    await tab.focus();
+    if (await editor.count()) throw new Error("the source note was already open before N");
     await page.keyboard.press("n");
     await editor.waitFor();
     await page.evaluate(() => void ((window as unknown as Rigged).__ORE_SLOW = undefined));
