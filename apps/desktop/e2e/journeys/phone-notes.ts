@@ -210,14 +210,21 @@ journey("phone: New skill in Skills names one in place and opens its page; a nam
     await settled(page);
     if (await page.locator(".phone-skill").count()) throw new Error(`Saving ${name} opened its page after leaving the field`);
   };
-  await saveWhileLeaving("Juggling clubs", () => phoneTab(page, "Today"));
+  await saveWhileLeaving("Juggling clubs", async () => {
+    await phoneTab(page, "Today");
+    await page.keyboard.press("Meta+z"); // the second creation hasn't answered yet
+  });
   await page.getByRole("heading", { name: "Today", exact: true }).waitFor();
+  const undone = await page.locator(".toast", { hasText: "Undone: Created skill" }).innerText();
+  if (!undone.includes("Juggling clubs")) throw new Error(`Undo took the previous skill: ${undone}`);
   await phoneTab(page, "Skills");
   await saveWhileLeaving("Juggling rings", () => tap(page, page.getByRole("button", { name: "Search", exact: true })));
   await page.locator(".palette-field input:focus").waitFor();
   await tap(page, page.locator(".palette-close"));
-  for (const name of ["Juggling clubs", "Juggling rings"])
-    await page.locator(".phone-skills section button").filter({ hasText: name }).waitFor();
+  const list = page.locator(".phone-skills section");
+  await list.getByText("Juggling rings", { exact: true }).waitFor();
+  await list.getByText("Juggling", { exact: true }).waitFor();
+  if (await list.getByText("Juggling clubs", { exact: true }).count()) throw new Error("the new skill survived Undo");
 }, "phone");
 
 journey("phone: typing a long note keeps the line being typed above the keyboard bar", async (page) => {

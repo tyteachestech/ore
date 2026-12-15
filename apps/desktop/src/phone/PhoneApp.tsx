@@ -38,7 +38,7 @@ import { TitleField } from "../TitleField";
 import { skillMenu } from "./skill-menu";
 import { Exercises } from "../Exercises";
 import { manyImportanceActions, sourceImportanceActions } from "../importance";
-import { courseThumb, fillOwed, lessonsOf, opt, ore, pullFromMac, searchFieldsOf, shareOpen, shareSkills, type Item, type Skill, touched } from "../ore";
+import { courseThumb, fillOwed, lessonsOf, opt, ore, pullFromMac, searchFieldsOf, shareOpen, shareSkills, type Item, type Skill, touched, whileOut } from "../ore";
 import { Reader } from "../Reader";
 import { Review } from "../Review";
 import { Thumb } from "../Thumb";
@@ -447,7 +447,8 @@ function NewSkill({ skills, onDone, onFailed }: {
     if (taken) return setError(`“${taken.name}” is taken`);
     setBusy(true);
     try {
-      const made = await ore<Skill>("skills", "add", opt("name", n), opt("collection", ""));
+      // Undo needs the new skill's ID. Wait for skillMade to put that step on the history.
+      const made = await whileOut(ore<Skill>("skills", "add", opt("name", n), opt("collection", "")));
       // As on the Mac, keep the write and its Undo when he has left this field. Leave his new page alone.
       onDone(made, !!form.current && !form.current.closest("[inert]"));
     } catch (e) {
