@@ -60,3 +60,9 @@ test("an underlined heading can start with inline code", () => {
   const list = sourceHeadings(text);
   expect(headingAt(list, text.indexOf("Use"))).toEqual({ start: text.indexOf("```"), level: 2, title: "grep options" });
 });
+
+test("leaving a blockquote ends its code example before the next section", () => {
+  const text = "## Start\n\n> ~~~md\n> quoted example\n\n~~~js\nlet x = 1\n~~~\n\n## Next\nBody";
+  const list = sourceHeadings(text);
+  expect(headingAt(list, text.indexOf("Body"))?.title).toBe("Next");
+});

@@ -33,9 +33,9 @@ export function letDown(el: HTMLElement | null, close: () => void) {
 /** With `pull`, a sheet whose list is longer than it shows also pulls up (D316), as an iOS sheet goes from its
  *  medium height to its large one: the list grows under the finger to the top of the screen, and from there a
  *  short pull down brings it back, a long one or a flick closes. */
-export function useSwipeDown(ref: RefObject<HTMLElement | null>, onClose: () => void, on: boolean, pull = false) {
-  const close = useRef(onClose);
-  close.current = onClose;
+export function useSwipeDown(ref: RefObject<HTMLElement | null>, onClose: () => void, on: boolean, pull = false, onClosing?: () => void) {
+  const close = useRef({ onClose, onClosing });
+  close.current = { onClose, onClosing };
   useEffect(() => {
     const el = ref.current;
     if (!on || !el) return;
@@ -113,7 +113,10 @@ export function useSwipeDown(ref: RefObject<HTMLElement | null>, onClose: () => 
         list.style.maxHeight = "";
         delete el.dataset.tall;
       }
-      if (go) letDown(el, () => close.current());
+      if (go) {
+        close.current.onClosing?.();
+        letDown(el, () => close.current.onClose());
+      }
     };
     document.addEventListener("visibilitychange", end);
     el.addEventListener("touchstart", start, { passive: true });

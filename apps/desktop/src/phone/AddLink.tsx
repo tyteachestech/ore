@@ -86,7 +86,9 @@ export function AddLink({ skill, follow, start, notify, onClose, onAdded, onFoll
   const [url, setUrl] = useState(start ?? left?.text ?? "");
   const [pasted, setPasted] = useState<Pasted | null>(left?.pasted ?? null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(fileError ?? null);
+  const [error, setError] = useState<{ from: "files" | "text"; message: string } | null>(
+    fileError ? { from: "files", message: fileError } : null,
+  );
   const box = useRef<HTMLFormElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   // Focus goes back where it was when the sheet closes, however it closes (a tap outside too).
@@ -103,14 +105,18 @@ export function AddLink({ skill, follow, start, notify, onClose, onAdded, onFoll
   // cannot hide a late failure or have its own status cleared by the first.
   const slot = useId();
   const report = (message: string, kind: "progress" | "error" | "quiet") => notify(message, kind, undefined, undefined, undefined, undefined, slot);
-  const dismiss = (animate = false) => {
-    if (!up.current) return;
+  // A transfer finishing during the slide out already belongs to the screen behind Add.
+  const leaving = () => {
     up.current = false;
     if (busy) report(follow ? "Finding its feed…" : "Adding…", "progress");
+  };
+  const dismiss = (animate = false) => {
+    if (!up.current) return;
+    leaving();
     if (animate) letDown(box.current, onClose);
     else onClose();
   };
-  useSwipeDown(box, dismiss, true);
+  useSwipeDown(box, onClose, true, false, leaving);
   const done = () => {
     if (up.current) onClose();
     else report("", "quiet");
@@ -129,7 +135,7 @@ export function AddLink({ skill, follow, start, notify, onClose, onAdded, onFoll
       }
       return void report(message, "error");
     }
-    setError(message);
+    setError({ from, message });
     setBusy(false);
     if (from === "text") field.current?.focus();
   };
@@ -207,7 +213,7 @@ export function AddLink({ skill, follow, start, notify, onClose, onAdded, onFoll
         continue;
       }
       if (!f.size) {
-        errors.push(`“${f.name}” is empty, so there is nothing to add.`);
+        errors.push(`“${f.name}” is empty. Choose a copy with content.`);
         continue;
       }
       try {
@@ -217,7 +223,10 @@ export function AddLink({ skill, follow, start, notify, onClose, onAdded, onFoll
         errors.push(`Couldn’t add “${f.name}”. ${errorText(e)}`);
       }
     }
-    if (errors.length) return failed(errors.join("\n"), queued, "files", errors.length);
+    if (errors.length) {
+      const saved = queued ? `${queued} ${queued === 1 ? "file" : "files"} saved for import.\n` : "";
+      return failed(saved + errors.join("\n"), queued, "files", errors.length);
+    }
     onAdded(undefined, up.current);
     done();
   };
@@ -253,8 +262,8 @@ export function AddLink({ skill, follow, start, notify, onClose, onAdded, onFoll
             placeholder={follow ? "Paste a blog, newsletter or channel link" : "Paste a link or text"}
             aria-label={follow ? "Link to follow" : "Link or text"}
             inputMode={follow ? "url" : undefined}
-            aria-invalid={!!error}
-            aria-describedby={error ? "add-link-error" : undefined}
+            aria-invalid={error?.from === "text"}
+            aria-describedby={error?.from === "text" ? "add-link-error" : undefined}
             value={url}
             readOnly={busy}
             onChange={(e) => {
@@ -276,7 +285,7 @@ export function AddLink({ skill, follow, start, notify, onClose, onAdded, onFoll
             // The keyboard's Go adds, as the one-line field's did; pasted text keeps its lines.
             onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && (e.preventDefault(), void add())}
           />
-          {error ? <p className="phone-error" id="add-link-error" role="alert">{error}</p> : peek && (
+          {error ? <p className="phone-error" id="add-link-error" role="alert">{error.message}</p> : peek && (
             <p className="add-link-peek">{"refused" in peek ? `${phoneReason(peek.refused)} Your Mac will try it.` : peekLine(peek)}</p>
           )}
           {follow ? (

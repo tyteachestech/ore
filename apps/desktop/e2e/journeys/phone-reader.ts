@@ -278,7 +278,11 @@ journey("phone: Add goes straight to Files or Photos and keeps its draft on canc
       if (cmd === "pick_sources") {
         w.picked!.push(args.photos ? "photos" : "files");
         if (!args.photos) return new Promise<null>((resolve) => { w.cancelPick = () => resolve(null); });
-        return [42, [{ name: "Unavailable.jpg", size: 12 }, { name: "Cloud.jpg", size: 0, error: "Download this photo first." }]];
+        return [42, [
+          { name: "Unavailable.jpg", size: 12 },
+          { name: "Cloud.jpg", size: 0, error: "Download this photo first." },
+          { name: "Local.jpg", size: 0, error: "Free some space on your iPhone and choose it again." },
+        ]];
       }
       if (cmd === "picked_bytes" && args.rid === 42 && args.index === 0) throw new Error("Try this picture again.");
       if (cmd === "plugin:resources|close" && args.rid === 42) {
@@ -304,6 +308,9 @@ journey("phone: Add goes straight to Files or Photos and keeps its draft on canc
   await sheet.getByRole("alert").filter({ hasText: "Try this picture again." }).waitFor();
   const report = await sheet.getByRole("alert").innerText();
   if (!report.includes("Cloud.jpg") || !report.includes("Download this photo first.")) throw new Error(`missing provider refusal: ${report}`);
+  if (!report.includes("Local.jpg") || !report.includes("Free some space")) throw new Error("lost the storage advice for the local photo");
+  if (await draft.getAttribute("aria-invalid") === "true" || await draft.getAttribute("aria-describedby"))
+    throw new Error("a file refusal marked the unrelated text field invalid");
   if (webChooser || await choices() !== "files photos closed") throw new Error("the photo picker did not release its files after failure");
   const camera = sheet.getByRole("button", { name: "Take a photo", exact: true });
   if (!await camera.isVisible()) throw new Error("Add lost the option to photograph a page");
@@ -344,6 +351,8 @@ journey("phone: closing Add during a batch keeps progress, reports unreadable fi
   await page.locator(".phone-sources").getByText("One successful transfer").waitFor({ timeout: 5000 });
   await page.locator(".toast", { hasText: "second.md" }).filter({ hasText: "Try again" }).waitFor({ timeout: 3000 });
   await page.locator(".phone-sources").getByText("After the failed file").waitFor({ timeout: 3000 });
+  if (!await page.locator(".toast", { hasText: "second.md" }).getByText(/2 files saved for import/).count())
+    throw new Error("the message did not say that both readable files were saved");
   const front = await page.locator(".toast").last().innerText();
   if (!front.includes("second.md")) throw new Error(`the file error is behind “${front}”`);
   if (!busy || await progress.count()) throw new Error("the background transfer did not keep its progress until the read ended");
@@ -356,10 +365,19 @@ journey("phone: closing Add during a batch keeps progress, reports unreadable fi
     ...Array.from({ length: 59 }, (_, i) => ({ name: `empty-${i}.md`, mimeType: "text/markdown", buffer: Buffer.alloc(0) })),
   ]);
   await until("the long batch is being read", () => page.evaluate(() => !!(window as Pick).failPick));
-  await tap(page, page.getByRole("button", { name: "Close add" }));
-  await page.locator(".add-link").waitFor({ state: "detached" });
-  await page.evaluate(() => (window as Pick).failPick!());
-  await progress.waitFor({ state: "detached" });
+  // Finish in the same turn as the release, before the sheet has finished sliding offscreen.
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const sheet = page.locator(".add-link");
+  await until("Add is in place for a swipe", () => sheet.evaluate((el) => !el.getAnimations().some((a) => a.playState === "running")));
+  const header = (await sheet.locator("header").boundingBox())!;
+  await sheet.evaluate((el) => el.addEventListener("touchend", () => {
+    if ((el as HTMLElement).dataset.going) (window as Pick).failPick!();
+  }, { once: true }));
+  const x = header.x + header.width / 2, y = header.y + header.height / 2;
+  await swipe(page, [x, y], [x, y + 178], 160);
+  await sheet.waitFor({ state: "detached" });
+  await progress.waitFor({ state: "detached", timeout: 3000 });
+  await page.locator(".toast", { hasText: "60 files" }).waitFor({ timeout: 3000 });
   const summary = page.locator(".toast").last();
   if (!await summary.evaluate((el) => el.getBoundingClientRect().top >= 0 && el.textContent?.includes("60 files")))
     throw new Error(`the list of failures didn't fit on screen: ${JSON.stringify(await summary.boundingBox())}`);

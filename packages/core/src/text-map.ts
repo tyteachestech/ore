@@ -58,6 +58,9 @@ export function codeOf(md: string): Uint8Array {
     const end = at + line.length;
     const { cols, lead } = indentOf(line);
     const blank = lead === line.length;
+    // A quoted fence can end with its blockquote. Reconsider the first line outside
+    // the quote as ordinary Markdown, including a new fence in a shallower container.
+    if (open?.quotes && quoteDepth(line.match(/^[ \t>]*/)![0]) < open.quotes) open = null;
     if (!open && !blank) {
       if (list >= 0 && cols < list && !LIST_ITEM.test(line) && !para) list = -1; // a line left of the item's text ends the list
       if (!para && cols >= (list >= 0 ? list : 0) + 4) {

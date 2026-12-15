@@ -53,7 +53,13 @@ func stageSources(files: [URL], images: [NSItemProvider], into target: URL) thro
       entries.append(Entry(name: try copy(path), error: nil))
     } catch {
       try? FileManager.default.removeItem(at: path)
-      entries.append(Entry(name: name, error: "Couldn’t read this file. Make sure it’s downloaded and choose it again."))
+      let cause = error as NSError
+      let full = ([cause] + cause.underlyingErrors).contains { e in
+        (e as? CocoaError)?.code == .fileWriteOutOfSpace || (e as? POSIXError)?.code == .ENOSPC
+      }
+      let message = full ? "Free some space on your iPhone and choose it again."
+        : "Couldn’t read this file. Make sure it’s downloaded and choose it again."
+      entries.append(Entry(name: name, error: message))
     }
   }
   for file in files {
