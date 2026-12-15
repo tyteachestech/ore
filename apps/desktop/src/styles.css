@@ -4672,7 +4672,7 @@ body:has(.kb-bar) .phone-reader { padding-bottom: 0; }
 /* Adding a link on the iPhone (D223): one field and Add. */
 .add-link { display: flex; flex-direction: column; gap: 12px; padding: 16px 16px calc(16px + env(safe-area-inset-bottom, 0px)); }
 .add-link .field { font-size: 17px; min-height: 44px; max-height: 40vh; overflow-y: auto; } /* a long paste scrolls in the field, the Add button in sight */
-.add-link .phone-error { padding: 0; }
+.add-link .phone-error { flex: none; max-height: 27dvh; overflow-y: auto; overflow-wrap: anywhere; white-space: pre-line; padding: 0; }
 .add-link .pill-btn { justify-content: center; text-align: center; min-height: 44px; }
 /* Add keeps its submit button next to the title and both pickers above the keyboard, even for a long paste. */
 .phone .add-link:has(header) { gap: 0; padding-inline: 18px; max-height: calc(100dvh - var(--keyboard, 0px) - env(safe-area-inset-top, 0px)); overflow-y: auto; }

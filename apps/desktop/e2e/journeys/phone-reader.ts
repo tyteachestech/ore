@@ -278,7 +278,7 @@ journey("phone: Add goes straight to Files or Photos and keeps its draft on canc
       if (cmd === "pick_sources") {
         w.picked!.push(args.photos ? "photos" : "files");
         if (!args.photos) return new Promise<null>((resolve) => { w.cancelPick = () => resolve(null); });
-        return [42, [{ name: "Unavailable.jpg", size: 12 }]];
+        return [42, [{ name: "Unavailable.jpg", size: 12 }, { name: "Cloud.jpg", size: 0, error: "Download this photo first." }]];
       }
       if (cmd === "picked_bytes" && args.rid === 42 && args.index === 0) throw new Error("Try this picture again.");
       if (cmd === "plugin:resources|close" && args.rid === 42) {
@@ -302,6 +302,8 @@ journey("phone: Add goes straight to Files or Photos and keeps its draft on canc
   if (await draft.inputValue() !== "Keep this text") throw new Error("cancelling Files lost a draft");
   await tap(page, photos);
   await sheet.getByRole("alert").filter({ hasText: "Try this picture again." }).waitFor();
+  const report = await sheet.getByRole("alert").innerText();
+  if (!report.includes("Cloud.jpg") || !report.includes("Download this photo first.")) throw new Error(`missing provider refusal: ${report}`);
   if (webChooser || await choices() !== "files photos closed") throw new Error("the photo picker did not release its files after failure");
   const camera = sheet.getByRole("button", { name: "Take a photo", exact: true });
   if (!await camera.isVisible()) throw new Error("Add lost the option to photograph a page");
@@ -345,6 +347,28 @@ journey("phone: closing Add during a batch keeps progress, reports unreadable fi
   const front = await page.locator(".toast").last().innerText();
   if (!front.includes("second.md")) throw new Error(`the file error is behind “${front}”`);
   if (!busy || await progress.count()) throw new Error("the background transfer did not keep its progress until the read ended");
+
+  // A list of names won't fit in a notification. Bring it back to Add, where he can read it and choose again.
+  await tap(page, page.getByRole("button", { name: "Add a source", exact: true }));
+  await page.evaluate(() => { delete (window as Pick).failPick; });
+  await page.locator('.add-link input[aria-label="Files"]').setInputFiles([
+    { name: "second.md", mimeType: "text/markdown", buffer: Buffer.from("unavailable") },
+    ...Array.from({ length: 59 }, (_, i) => ({ name: `empty-${i}.md`, mimeType: "text/markdown", buffer: Buffer.alloc(0) })),
+  ]);
+  await until("the long batch is being read", () => page.evaluate(() => !!(window as Pick).failPick));
+  await tap(page, page.getByRole("button", { name: "Close add" }));
+  await page.locator(".add-link").waitFor({ state: "detached" });
+  await page.evaluate(() => (window as Pick).failPick!());
+  await progress.waitFor({ state: "detached" });
+  const summary = page.locator(".toast").last();
+  if (!await summary.evaluate((el) => el.getBoundingClientRect().top >= 0 && el.textContent?.includes("60 files")))
+    throw new Error(`the list of failures didn't fit on screen: ${JSON.stringify(await summary.boundingBox())}`);
+  await tap(page, summary.getByRole("button", { name: "Try again" }));
+  const failures = page.locator(".add-link .phone-error");
+  await failures.filter({ hasText: "empty-58.md" }).waitFor();
+  if (!await failures.evaluate((el) => el.textContent?.includes("second.md") && el.textContent.includes("empty-0.md")))
+    throw new Error("opening the report lost the earlier names");
+  await tap(page, page.getByRole("button", { name: "Close add" }));
 }, "phone");
 
 journey("phone: a file picked with + is read on the phone; a picture waits for the Mac's text recognition", async (page) => {

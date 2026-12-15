@@ -611,13 +611,12 @@ export function PhoneApp() {
   const startName = () => (setAttempt({}), setNaming(true));
   const newSkillRef = useRef<HTMLButtonElement>(null);
   /** Add a link from a skill's page files it there. */
-  const [addTo, setAddTo] = useState<string | undefined>();
+  const [adding, setAdding] = useState<{ skill?: string; fileError?: string } | null>(null);
   const [tick, setTick] = useState(0);
   const { notify, progress, view: toast, history, undo, redo } = useToast();
   useNativeUndo(history, undo, redo);
   const actions = useRef([]);
   const [searching, setSearching] = useState(false);
-  const [adding, setAdding] = useState(false);
   /** The Feed's Follow sheet: Add's sheet, taking one link to follow. */
   const [following, setFollowing] = useState<boolean | string>(false);
   const [waiting, setWaiting] = useState<Waiting[]>([]);
@@ -1288,7 +1287,7 @@ export function PhoneApp() {
     else focusDestination();
   };
   const add = (
-    <button className="phone-icon phone-add" aria-label="Add a source" onClick={() => (setNaming(false), setAdding(true))}>
+    <button className="phone-icon phone-add" aria-label="Add a source" onClick={() => (setNaming(false), setAdding({}))}>
       <Plus size={16} aria-hidden="true" />
     </button>
   );
@@ -1504,7 +1503,7 @@ export function PhoneApp() {
               onQuestion={(q) => open(q.item, q.id)}
               onOpenSource={(id) => open(id)}
               onAdded={() => void refresh()}
-              onAddSource={() => (setAddTo(skill), setAdding(true))}
+              onAddSource={() => setAdding({ skill })}
               onSkillChanged={() => void refresh()}
               importance={menuOf(skillOf).find((a) => a.id === "importance")?.sub ?? []}
               onBringBack={() => menuOf(skillOf).find((a) => a.id === "unarchive")?.run()}
@@ -1598,7 +1597,8 @@ export function PhoneApp() {
       )}
       {following && <AddLink notify={notify} follow start={following === true ? undefined : following} onClose={() => setFollowing(false)} onAdded={() => {}} onFollowed={followed} />}
       {picking && !over && !searching && !adding && <PickBar n={many.length} actions={manyActions(many)} onClear={() => setPicking(null)} />}
-      {adding && <AddLink notify={notify} skill={addTo} onClose={() => (setAdding(false), setAddTo(undefined))} onAdded={added} />}
+      {adding && <AddLink notify={notify} skill={adding.skill} fileError={adding.fileError} onClose={() => setAdding(null)} onAdded={added}
+        onRetryFiles={(fileError) => setAdding({ skill: adding.skill, fileError })} />}
       {editingSkill && skills.some((s) => s.id === editingSkill) && (
         <SkillEditor
           skill={skills.find((s) => s.id === editingSkill)!}

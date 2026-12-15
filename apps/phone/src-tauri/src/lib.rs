@@ -626,13 +626,19 @@ fn apple(_: &str) -> Result<Option<String>, String> {
 
 /// Files and Photos each open directly. Pick.swift copies only the chosen files, numbered in selection
 /// order. The web view gets a handle, never a path. Closing it removes the copies, even after a refusal.
-struct Selection(tempfile::TempDir);
+struct Selection {
+    _folder: tempfile::TempDir,
+    paths: Vec<Option<PathBuf>>,
+}
 impl tauri::Resource for Selection {}
 
-#[derive(Serialize)]
+#[derive(Serialize, serde::Deserialize)]
 struct Picked {
     name: String,
+    #[serde(skip_deserializing)]
     size: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    error: Option<String>,
 }
 
 #[tauri::command]
@@ -657,19 +663,34 @@ async fn pick_sources(webview: tauri::Webview, photos: bool, types: Vec<String>)
         if !ok {
             return Err(text);
         }
-        let names: Vec<String> = serde_json::from_str(&text).map_err(|_| "Couldn’t read the selection. Try again.")?;
-        if names.is_empty() {
+        let mut files: Vec<Picked> = serde_json::from_str(&text).map_err(|_| "Couldn’t read the selection. Try again.")?;
+        if files.is_empty() {
             return Ok(None);
         }
-        let mut files = Vec::new();
-        for (index, name) in names.into_iter().enumerate() {
-            let info = selection.path().join(index.to_string()).symlink_metadata().map_err(|e| e.to_string())?;
-            if !info.is_file() || name.is_empty() || name == "." || name == ".." || name.contains(['/', '\\', '\0']) {
-                return Err("Choose an individual file in Files.".into());
+        // Preserve the picker's indexes through a refusal. Lend only files we actually checked.
+        let mut paths = Vec::with_capacity(files.len());
+        for (index, file) in files.iter_mut().enumerate() {
+            let path = selection.path().join(index.to_string());
+            if file.name.is_empty() || file.name == "." || file.name == ".." || file.name.contains(['/', '\\', '\0']) {
+                file.name = format!("File {}", index + 1);
+                file.error = Some("Choose an individual file in Files.".into());
             }
-            files.push(Picked { name, size: info.len() });
+            if file.error.is_some() {
+                paths.push(None);
+                continue;
+            }
+            match path.symlink_metadata() {
+                Ok(info) if info.is_file() => {
+                    file.size = info.len();
+                    paths.push(Some(path));
+                }
+                _ => {
+                    file.error = Some("Couldn’t read the file. Choose it again.".into());
+                    paths.push(None);
+                }
+            }
         }
-        let rid = webview.resources_table().add(Selection(selection));
+        let rid = webview.resources_table().add(Selection { _folder: selection, paths });
         Ok(Some((rid, files)))
     })
     .await
@@ -681,7 +702,8 @@ async fn pick_sources(webview: tauri::Webview, photos: bool, types: Vec<String>)
 #[tauri::command]
 async fn picked_bytes(webview: tauri::Webview, rid: u32, index: usize) -> Result<tauri::ipc::Response, String> {
     let selection = webview.resources_table().get::<Selection>(rid).map_err(|_| "Choose that file again.")?;
-    let bytes = fs::read(selection.0.path().join(index.to_string())).map_err(|_| "Couldn’t read the file. Choose it again.")?;
+    let path = selection.paths.get(index).and_then(Option::as_ref).ok_or("Choose that file again.")?;
+    let bytes = fs::read(path).map_err(|_| "Couldn’t read the file. Choose it again.")?;
     Ok(tauri::ipc::Response::new(bytes))
 }
 

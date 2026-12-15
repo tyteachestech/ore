@@ -20,12 +20,12 @@ import { letDown, sheetLayer, useSwipeDown } from "./sheet";
  *  Video needs the Mac's tools to hear, and OPML belongs to Follow. */
 const TYPES = FILE_TYPES.filter((type) => !["mp4", "mov", "m4v", "opml"].includes(type));
 const PICKED = TYPES.map((type) => `.${type}`).join(",");
-type Picked = Pick<File, "name" | "size" | "arrayBuffer">;
+type Picked = Pick<File, "name" | "size" | "arrayBuffer"> & { error?: string };
 
 /** On iOS the two file inputs both open the same menu. Ask the shell for the chosen place directly.
  *  The shell lends just this selection, one file at a time, until it is saved or refused. */
 async function pickNative(photos: boolean, take: (files: Picked[]) => Promise<void>) {
-  const batch = await invoke<[number, { name: string; size: number }[]] | null>("pick_sources", { photos, types: TYPES });
+  const batch = await invoke<[number, Omit<Picked, "arrayBuffer">[]] | null>("pick_sources", { photos, types: TYPES });
   if (!batch) return take([]);
   const [rid, files] = batch;
   const selection = new Resource(rid);
@@ -69,18 +69,30 @@ export type Followed = { feed: { url: string; title: string }; already: boolean;
  *  has moved on (another sheet, another page) and it only says so. */
 /** `start`: a link picked in Search (D390): the sheet opens on it and follows it at once, so the wait
  *  and a refusal show here, where he can fix the link. */
-export function AddLink({ skill, follow, start, notify, onClose, onAdded, onFollowed }: { notify: Notify; skill?: string; follow?: boolean; start?: string; onClose: () => void; onAdded: (text: AddedText | undefined, open: boolean) => void | Promise<void>; onFollowed?: (r: Followed, link: string) => void }) {
+/** If Add was closed, a long list of failures can be read when he reopens it with Try again. */
+export function AddLink({ skill, follow, start, notify, onClose, onAdded, onFollowed, fileError, onRetryFiles }: {
+  notify: Notify;
+  skill?: string;
+  follow?: boolean;
+  start?: string;
+  onClose: () => void;
+  onAdded: (text: AddedText | undefined, open: boolean) => void | Promise<void>;
+  onFollowed?: (r: Followed, link: string) => void;
+  fileError?: string;
+  onRetryFiles?: (message: string) => void;
+}) {
   const place = follow ? FOLLOW : (skill ?? "");
   const left = leftLinks.get(place);
   const [url, setUrl] = useState(start ?? left?.text ?? "");
   const [pasted, setPasted] = useState<Pasted | null>(left?.pasted ?? null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(fileError ?? null);
   const box = useRef<HTMLFormElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   // Focus goes back where it was when the sheet closes, however it closes (a tap outside too).
-  useFocusWhileMounted(field);
-  useEffect(() => field.current?.select(), []);
+  // Retrying a batch starts with its report and the pickers. Leave room for those above the keyboard.
+  useFocusWhileMounted(fileError ? box : field);
+  useEffect(() => { if (!fileError) field.current?.select(); }, [fileError]);
   /** Whether this sheet is still up: an add can end after it was closed and another opened. */
   const up = useRef(true);
   useEffect(() => {
@@ -103,7 +115,7 @@ export function AddLink({ skill, follow, start, notify, onClose, onAdded, onFoll
     if (up.current) onClose();
     else report("", "quiet");
   };
-  const failed = async (message: string, queued: number, from: "text" | "files") => {
+  const failed = async (message: string, queued: number, from: "text" | "files", count = 1) => {
     // Each accepted link or file is already in the inbox. Import it even if the next one failed.
     const imported = queued && onAdded(undefined, false);
     if (!up.current) {
@@ -111,6 +123,10 @@ export function AddLink({ skill, follow, start, notify, onClose, onAdded, onFoll
       // instead of replacing the progress toast behind them.
       await imported;
       report("", "quiet");
+      if (from === "files" && onRetryFiles && (count > 1 || message.length > 160)) {
+        const title = count > 1 ? `${count} files couldn’t be added.` : "A file couldn’t be added.";
+        return void notify(title, "error", undefined, undefined, () => onRetryFiles(message), true, slot);
+      }
       return void report(message, "error");
     }
     setError(message);
@@ -186,6 +202,10 @@ export function AddLink({ skill, follow, start, notify, onClose, onAdded, onFoll
     const errors: string[] = [];
     for (const f of list) {
       // A refusal belongs to that one file. Still try every later selection.
+      if (f.error) {
+        errors.push(`“${f.name}” ${f.error}`);
+        continue;
+      }
       if (!f.size) {
         errors.push(`“${f.name}” is empty, so there is nothing to add.`);
         continue;
@@ -197,7 +217,7 @@ export function AddLink({ skill, follow, start, notify, onClose, onAdded, onFoll
         errors.push(`Couldn’t add “${f.name}”. ${errorText(e)}`);
       }
     }
-    if (errors.length) return failed(errors.join(" "), queued, "files");
+    if (errors.length) return failed(errors.join("\n"), queued, "files", errors.length);
     onAdded(undefined, up.current);
     done();
   };
@@ -215,7 +235,7 @@ export function AddLink({ skill, follow, start, notify, onClose, onAdded, onFoll
   return sheetLayer(
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && dismiss(true)}>
       <Trap>
-        <form ref={box} noValidate className="panel sheet add-link" role="dialog" aria-modal="true" aria-label={follow ? "Follow a feed" : "Add a source"} onSubmit={(e) => (e.preventDefault(), void add())} onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), dismiss())}>
+        <form ref={box} tabIndex={-1} noValidate className="panel sheet add-link" role="dialog" aria-modal="true" aria-label={follow ? "Follow a feed" : "Add a source"} onSubmit={(e) => (e.preventDefault(), void add())} onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), dismiss())}>
           {!follow && (
             <header>
               <button type="button" aria-label="Close add" onClick={() => dismiss(true)}><X /></button>
