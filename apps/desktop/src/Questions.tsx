@@ -702,7 +702,11 @@ export function QuestionsPanel({ item, skills, quote, onClearQuote, onJumpQuote,
         {show && (!context || context.empty) && qs && !order.length && !asking && !find && (
           <p className="quiet qp-empty">
             {grouped ? "No open questions from this source." : `No open questions${skills.length ? ` for ${skills.map((s) => s.name).join(" or ")}` : ""}.`}{" "}
-            <button className="qp-link" onClick={editor.begin}>
+            <button className="qp-link" onClick={(e) => {
+              // As on + Question, give WebKit the actual opener instead of its scroller.
+              focusQuietly(e.currentTarget);
+              editor.begin();
+            }}>
               Ask one
             </button>
           </p>

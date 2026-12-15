@@ -406,7 +406,11 @@ journey("questions: a highlight marked as a question joins the list even when it
   await page.getByLabel("New question").press("Escape");
   await until("Esc from Ask one returns the keyboard to the filtered list", () =>
     page.evaluate(() => !!document.activeElement?.matches(".qp-empty button, .cp-tools button")));
-  await ask.click();
+  // In WebKit a click focuses the surrounding panel. Repeat that opening in every engine.
+  await ask.evaluate((el) => {
+    el.closest<HTMLElement>("[role=tabpanel]")!.focus();
+    (el as HTMLButtonElement).click();
+  });
   await page.getByLabel("New question").fill("How long is the gap?");
   await page.keyboard.press("Enter");
   await page.locator(".qp-row", { hasText: "How long is the gap?" }).waitFor();
