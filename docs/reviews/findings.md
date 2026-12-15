@@ -1467,3 +1467,5 @@ A sweep prompt names the surface and the commit under test, points at this file 
 | F1435 | 2026-12-14 | Exercise drafting | An incoming edit from a second device with the same revision number could admit a stale exercise. | fixed #815 | `a synced revision with the same number` |
 | F1436 | 2026-12-14 | Reader | Undo of a keyboard extension restored the selection but left the new Try it in Forge. | fixed #815 | `undoing an extension by shortcut` |
 | F1437 | 2026-12-14 | Reader, keyboard | The mark buttons used the text colour for focus, so the keyboard ring differed from the rest of the app. | fixed #815 | `every focus ring is 2px of the focus colour` |
+| F-new-test-audio | 2026-12-14 | Browser tests | Tyler could hear Ore during background tests. WebKit sent effects straight to the speakers and played recordings unmuted. | open | — |
+| F-new-mac-webkit-zone | 2026-12-14 | Test harness, macOS | With TZ unset, WebKit kept the Mac's local offset (480 minutes) while Bun took the harness's midday zone (-660), failing the first phone journey before it began. Setting TZ to the Mac's zone keeps them aligned. | open | — |

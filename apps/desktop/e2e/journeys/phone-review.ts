@@ -9,6 +9,17 @@ journey("phone: the check-in before a session asks about what he is trying, its 
   await page.clock.setFixedTime(new Date(Date.now() + 26 * 3600e3));
   await page.reload();
   await page.locator(".phone-app").waitFor();
+  // F-new-test-audio: WebKit journeys stay silent after a reload, even with review sounds enabled.
+  await page.evaluate(async () => {
+    const ctx = new AudioContext();
+    const output = ctx.destination;
+    await ctx.close();
+    const clip = new Audio();
+    void clip.play().catch(() => {});
+    if (!(output instanceof GainNode && output.gain.value === 0) || !clip.muted) {
+      throw new Error(`Test audio reaches the speakers: Web Audio output is ${output.constructor.name}, media muted=${clip.muted}`);
+    }
+  });
   await tap(page, page.getByRole("button", { name: "Start review" }).first());
   await tap(page, page.locator(".review-pick").getByRole("button", { name: "Start review" }));
   const ask = page.locator(".checkin");
