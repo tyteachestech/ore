@@ -882,23 +882,31 @@ export function PhoneApp() {
     setNoting(false);
     setOpenId(id);
   };
-  /** A post tapped in the Feed opens in the reader as a preview (`ore feed open` reads it here, through the shell's
-   *  fetch). He went elsewhere, or tapped another post, while it loaded: it never opens over that, and its preview goes. */
-  const openingPost = useRef<string | null>(null);
-  const elsewhere = useRef(false);
-  elsewhere.current = tab !== "feed" || !!openId || !!reviewing || !!skill || settings;
+  // Leaving and returning is still a change of destination, including Search over the same tab.
+  const destination = useRef(0);
+  useLayoutEffect(() => { destination.current++; }, [tab, openId, reviewing, skill, course, settings, searching, adding, following]);
+  /** A post tapped in the Feed opens in the reader as a preview. He went elsewhere, or tapped another
+   *  post, while it loaded: it never opens over that, and its preview goes. */
+  const openingPost = useRef<{ url: string; at: number } | null>(null);
   const openPost = async (post: FeedPost) => {
-    if (openingPost.current === post.url) return;
-    openingPost.current = post.url;
+    if (openingPost.current?.url === post.url) {
+      openingPost.current.at = destination.current;
+      return;
+    }
+    const request = { url: post.url, at: destination.current };
+    openingPost.current = request;
     try {
       const r = await ore<{ id: string; title: string; preview: boolean }>("feed", "open", post.url);
-      const mine = openingPost.current === post.url;
+      const mine = openingPost.current === request;
       if (mine) openingPost.current = null;
-      if (!mine || elsewhere.current) return void (r.preview && ore("feed", "close", r.id).catch(() => {}));
+      if (!mine || request.at !== destination.current) {
+        if (r.preview && openingPost.current?.url !== post.url && !previews.current.has(r.id)) void ore("feed", "close", r.id).catch(() => {});
+        return;
+      }
       if (r.preview) previews.current.set(r.id, r.title);
       open(r.id);
     } catch (e) {
-      if (openingPost.current === post.url) openingPost.current = null;
+      if (openingPost.current === request) openingPost.current = null;
       notify(errorText(e), "error");
     }
   };
