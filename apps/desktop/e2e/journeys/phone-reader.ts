@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { type Locator, type Page } from "playwright";
 import { $ } from "bun";
-import { AGENTS, doubleTap, askFieldIsPlain, fits44, itemFile, journey, longPassages, macChanges, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, pointAt, press as hold, tap, TESTING, until } from "../harness";
+import { AGENTS, doubleTap, askFieldIsPlain, fits44, itemFile, journey, longPassages, macChanges, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, pointAt, press as hold, tap, TESTING, until, phoneTab } from "../harness";
 
 // iPhone sizes, not the Mac's (Tyler 2026-11-13, option A): list titles 17 pt, every tap 44 pt, the bar's buttons round.
 journey("phone: Finish comes straight after a source's text, with the room for the bars under it (F88)", async (page) => {
@@ -88,8 +88,7 @@ journey("phone: Move to To read from a done source's ⋯ moves it, and it stays 
   await toRead.getByText("The Story Spine").waitFor();
   await page.reload();
   await page.locator(".phone-app").waitFor();
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Sources" }));
+  await phoneTab(page, "Sources");
   await toRead.getByText("The Story Spine").waitFor();
 }, "phone");
 
@@ -162,8 +161,7 @@ journey("phone: a long title on Today and in Sources shows on two lines, with th
   });
   if (!meter) throw new Error("Today: the reading line is not on the foot of the picture or format icon");
   await page.evaluate(() => document.documentElement.style.setProperty("--type", "1"));
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Sources" }));
+  await phoneTab(page, "Sources");
   await page.locator(".phone-sources li button").first().waitFor();
   await check("Sources", ".phone-sources li button", ".phone-lined > span");
 }, "phone");
@@ -226,8 +224,7 @@ journey("phone: a file picked with + is read on the phone; a picture waits for t
   await pick("korean.pdf");
   await page.locator(".add-link").waitFor({ state: "detached" });
   await page.getByText("Added “기억을 오래 남기는 방법”").waitFor();
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Sources" }));
+  await phoneTab(page, "Sources");
   const drawn = page.locator("li", { hasText: "Remembering on purpose" }).locator("img.thumb");
   await drawn.waitFor();
   await until("the PDF's first page is its row's picture", () => drawn.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 100 && i.naturalHeight > i.naturalWidth));
@@ -475,8 +472,7 @@ journey("phone: a bottom sheet covers the reader's bar, the pill and a toast", a
   await page.touchscreen.tap(195, 40);
   await page.locator(".sections-sheet").waitFor({ state: "detached" });
   await tap(page, page.getByRole("button", { name: "Back" }));
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Today" }));
+  await phoneTab(page, "Today");
   await tap(page, page.getByRole("button", { name: "Start review" }).first());
   await page.locator(".review-pick").waitFor();
   await Bun.sleep(300);
@@ -678,15 +674,15 @@ journey("phone: every page gives at its top and bottom as iOS's own do, a short 
     if (stiff.length) throw new Error(`${where}: no rubber band on ${stiff.map((s) => `${s.name}${s.gives ? " (nowhere to scroll)" : " (overscroll off)"}`).join(", ")}`);
   };
   await check("Today", ".phone-root");
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Archive" }));
-  await check("Archive, a list shorter than the screen", ".phone-root");
+  await phoneTab(page, "Sources");
+  await tap(page, page.getByRole("button", { name: "Archive", exact: true }));
+  await check("Archive, a list shorter than the screen", ".phone-sublist");
+  await tap(page, page.getByRole("button", { name: "Sources", exact: true }));
   await phoneSource(page, TESTING);
   await check("A source", ".phone-source");
   await tap(page, page.locator(".phone-full .phone-back"));
   await page.locator(".phone-full").waitFor({ state: "detached" });
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Today" }));
+  await phoneTab(page, "Today");
   await tap(page, page.getByRole("button", { name: /^Start review/ }));
   const go = page.locator(".review-pick .home-go");
   if (await go.count()) await tap(page, go);
@@ -711,8 +707,8 @@ journey("phone: a light page is light up behind the clock, not a dark strip over
 
 journey("phone: Bold Text in iOS makes Ore's text heavier, a row's words and a title alike (F409)", async (page) => {
   // Only the clock got bolder: the web view's text doesn't follow it, so the app sets --bold from what iOS says.
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Settings" }));
+  await phoneTab(page, "Today");
+  await tap(page, page.getByRole("button", { name: "Settings", exact: true }));
   const weights = () => page.evaluate(() => [".phone-settings h1", ".phone-settings .settings-row-text, .phone-settings p"].map((q) => Number(getComputedStyle(document.querySelector(q)!).fontWeight)));
   const [title, words] = await weights();
   await page.evaluate(() => document.documentElement.style.setProperty("--bold", "1"));
@@ -743,8 +739,8 @@ journey("phone: a new question in Collected is typed in place, with no line over
 
 journey("phone: a correction to a saved answer shows when its question folds and opens, and one left typing is saved by the fold (Codex UX sweep 2)", async (page) => {
   const q = `Bus question ${Date.now() % 100000}`;
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Learning" }));
+  await phoneTab(page, "Skills");
+  await tap(page, page.locator(".phone-skills button").filter({ hasText: "Learning" }));
   await tap(page, page.getByRole("button", { name: "Add a question" }));
   await page.getByRole("textbox", { name: "New question" }).fill(q);
   await page.keyboard.press("Enter");
@@ -869,14 +865,17 @@ journey("phone: a hold on a table's covered value offers its exercise, and one o
   });
 }, "phone");
 
-journey("phone: archiving the source he is reading hands focus to the menu button, and a redo says nothing (real-use round 20)", async (page) => {
+journey("phone: archiving the source he is reading hands focus to the Sources tab, and a redo says nothing (real-use round 20)", async (page) => {
   // The page that held focus went and focus fell to nothing; Redo raised the toast the change itself no longer shows (D398).
   await phoneSource(page, AGENTS);
   await tap(page, page.getByRole("button", { name: "Source actions" }));
   await tap(page, page.locator(".action-sheet button").filter({ hasText: /^Archive/ }));
   await page.locator(".phone-reader").waitFor({ state: "detached" });
-  const focused = () => page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.tagName);
-  await until("focus is on the menu button", async () => (await focused()) === "Open menu");
+  const focused = () => page.evaluate(() => {
+    const el = document.activeElement;
+    return el?.matches(".phone-tabs [aria-current=page]") ? el.textContent : el?.tagName;
+  });
+  await until("focus is on the Sources tab", async () => (await focused()) === "Sources");
   await page.keyboard.press("Meta+z");
   await page.locator(".toast").filter({ hasText: "Undone" }).waitFor();
   if ((await focused()) === "BODY") throw new Error("Undo of the archive left focus on nothing");
@@ -886,8 +885,7 @@ journey("phone: archiving the source he is reading hands focus to the menu butto
   if (loud.length) throw new Error(`a redo raised a toast on the iPhone: ${loud.join(" | ")}`);
   await page.keyboard.press("Meta+z");
   // Back for the journeys after this one.
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Sources" }));
+  await phoneTab(page, "Sources");
   await page.locator(".phone-sources li").filter({ hasText: AGENTS }).first().waitFor();
 }, "phone");
 

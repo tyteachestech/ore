@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { doubleTap, journey, keyboardUp, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, pointAt, press, settled, slid, swipe, tap, TESTING, until, tapFact } from "../harness";
+import { doubleTap, journey, keyboardUp, PHONE_LIB, phoneReaderReady, phoneSource, phoneWith, pointAt, press, settled, slid, swipe, tap, TESTING, until, tapFact, phoneTab } from "../harness";
 
 journey("phone: the check-in before a session asks about what he is trying, its buttons are 44 pt taps, and Not yet goes on to the first exercise (D324)", async (page) => {
   // The seed's library has something he is trying, last touched before today.
@@ -59,8 +59,8 @@ journey("phone: in Review the buttons he taps on every exercise sit at the foot 
 }, "phone");
 
 journey("phone: a skill's header is one line of its rocks in the order they grow, ending in the level ring and the cut count (F141)", async (page) => {
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer section button").filter({ hasText: "Learning" }));
+  await phoneTab(page, "Skills");
+  await tap(page, page.locator(".phone-skills section button").filter({ hasText: "Learning" }));
   const line = page.locator(".phone-skill .strength-line");
   await line.waitFor();
   const got = await line.evaluate((el) => {
@@ -163,14 +163,14 @@ journey("phone: every screen's text follows the iPhone's text size, and Start re
   if (Math.abs(body - 20) > 0.1 || Math.abs(larger - 20 * (1 + 0.353 * 0.75)) > 0.2) throw new Error(`the reader's text went from ${body}px to ${larger}px at 1.353`);
 }, "phone");
 
-journey("phone: a long press on a skill, on Today or in the drawer, opens the skill's menu, and Review this skill reviews it", async (page) => {
+journey("phone: a long press on a skill, on Today or in Skills, opens the skill's menu, and Review this skill reviews it", async (page) => {
   // Tyler 2026-11-12: skills had no menu on the phone at all. The Mac's right-click, less Delete.
   await press(page, page.locator(".home-skill").first());
   for (const name of ["Open", "Review this skill", "Edit skill…", "Importance", "Archive skill"]) await page.getByRole("menuitem", { name }).waitFor();
   if (await page.getByRole("menuitem", { name: /Delete/ }).count()) throw new Error("Delete skill is on the phone's menu");
   await page.keyboard.press("Escape");
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await press(page, page.locator(".phone-drawer section button").first());
+  await phoneTab(page, "Skills");
+  await press(page, page.locator(".phone-skills section button").first());
   await tap(page, page.getByRole("menuitem", { name: "Review this skill" }));
   await page.locator(".phone-full .review, .phone-full .empty-state, .phone-full .loading").first().waitFor();
 }, "phone");
@@ -193,8 +193,7 @@ journey("phone: Undo of Archive course brings back the lessons it archived, not 
   }, ids);
   await Bun.sleep(1000); // the page's writes reach IndexedDB in the background
   await page.reload();
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Sources" }));
+  await phoneTab(page, "Sources");
   const course = page.locator(".phone-course").filter({ hasText: "Undo course" });
   await press(page, course);
   await tap(page, page.getByRole("menuitem", { name: "Archive course" }));
@@ -214,10 +213,10 @@ journey("phone: Undo of Archive course brings back the lessons it archived, not 
   await until("a quick Undo brings back the lesson it archived", async () => (await archivedOf()) === "false/true");
 }, "phone");
 
-journey("phone: Settings in the drawer changes the daily goal and the reminder, and they stay (D228)", async (page) => {
+journey("phone: Settings on Today changes the daily goal and the reminder, and they stay (D228)", async (page) => {
   const settings = async () => {
-    await tap(page, page.getByRole("button", { name: "Open menu" }));
-    await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Settings" }));
+    await phoneTab(page, "Today");
+    await tap(page, page.getByRole("button", { name: "Settings", exact: true }));
     await page.locator(".phone-settings h1").waitFor();
   };
   await settings();
@@ -241,8 +240,8 @@ journey("phone: a goal changed in Settings shows on Today on the way back, witho
   await of.waitFor();
   const was = await of.innerText();
   const want = was.includes("of 5 min") ? "15" : "5";
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Settings" }));
+  await phoneTab(page, "Today");
+  await tap(page, page.getByRole("button", { name: "Settings", exact: true }));
   await page.locator(".phone-settings h1").waitFor();
   const radio = page.getByRole("radiogroup", { name: "Minutes a day" }).getByRole("radio", { name: want, exact: true });
   await tap(page, radio);
@@ -284,8 +283,8 @@ journey("phone: ⌘Z on a rating after leaving Review puts Today's minutes back 
 // F411
 journey("phone: the mole's note that the goal is met never covers the buttons he answers with", async (page) => {
   // A goal of five minutes, so it is met with exercises still to come (the seed has few due).
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Settings" }));
+  await phoneTab(page, "Today");
+  await tap(page, page.getByRole("button", { name: "Settings", exact: true }));
   await tap(page, page.getByRole("radiogroup", { name: "Minutes a day" }).getByRole("radio", { name: "5", exact: true }));
   await tap(page, page.locator(".phone-back"));
   await page.locator(".phone-settings").waitFor({ state: "detached" });
@@ -654,11 +653,10 @@ journey("phone: the phone ticks under his finger on four moments and no others: 
   await page.locator(".phone-opening").waitFor({ state: "detached" });
   const ticks = () => page.evaluate(() => (window as unknown as { __ticks: string[] }).__ticks.join(" "));
   const expectTicks = (when: string, want: string) => until(`${when}: the ticks are "${want}"`, async () => (await ticks()) === want).catch(async (e) => { throw new Error(`${(e as Error).message}, not "${await ticks()}"`); });
-  // Opening a screen, the drawer and a sheet are silent, as they are in Apple's apps.
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Sources" }));
+  // Opening a screen, a tab and a sheet are silent, as they are in Apple's apps.
+  await phoneTab(page, "Sources");
   await page.locator(".phone-sources li button").first().waitFor();
-  await expectTicks("after the drawer and a tab", "");
+  await expectTicks("after opening a tab", "");
   // A long press: one firm tick as the menu opens.
   await press(page, page.locator(".phone-sources li button").first());
   await page.getByRole("menu").waitFor();
@@ -666,8 +664,7 @@ journey("phone: the phone ticks under his finger on four moments and no others: 
   await page.keyboard.press("Escape");
   await page.getByRole("menu").waitFor({ state: "detached" });
   // A rating: one selection tick when it is recorded.
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Today" }));
+  await phoneTab(page, "Today");
   await tap(page, page.getByRole("button", { name: "Start review" }).first());
   await tap(page, page.locator(".review-pick").getByRole("button", { name: "Start review" }));
   const sure = page.getByRole("radio", { name: "Think so" });
@@ -682,8 +679,7 @@ journey("phone: the phone ticks under his finger on four moments and no others: 
   // Leave review ends the session (its end screen), and again closes it.
   for (let i = 0; i < 2 && (await page.locator(".phone-full").count()); i++) (await tap(page, page.locator(".phone-full").getByRole("button", { name: "Leave review" })), await page.waitForTimeout(800));
   await page.locator(".phone-full").waitFor({ state: "detached" });
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Sources" }));
+  await phoneTab(page, "Sources");
   await page.locator(".phone-sources li button").nth(1).waitFor();
   // A highlight: one light tick as it is made (a double tap on a paragraph, D224).
   await tap(page, page.locator(".phone-sources button").filter({ hasText: TESTING }));
@@ -707,8 +703,8 @@ journey("phone: the phone ticks under his finger on four moments and no others: 
 }, "phone");
 
 journey("phone: a try typed and left with Back is there when the Forge's + opens again, in 44 pt fields (Codex UX sweep 5)", async (page) => {
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Learning" }));
+  await phoneTab(page, "Skills");
+  await tap(page, page.locator(".phone-skills button").filter({ hasText: "Learning" }));
   await tap(page, page.locator(".phone-skill .forge-door"));
   await tap(page, page.getByRole("button", { name: "Add something to try" }));
   const plan = page.getByLabel("I’ll…");
@@ -725,8 +721,8 @@ journey("phone: a try typed and left with Back is there when the Forge's + opens
 }, "phone");
 
 journey("phone: a skill's note opens again where he was in it, and the Dig's buttons are 44 pt taps (Codex UX sweep 8)", async (page) => {
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Learning" }));
+  await phoneTab(page, "Skills");
+  await tap(page, page.locator(".phone-skills button").filter({ hasText: "Learning" }));
   await tap(page, page.getByRole("button", { name: "Your note" }));
   const editor = page.getByRole("textbox", { name: "Skill note" });
   await editor.click();
@@ -753,8 +749,8 @@ journey("phone: a skill's note opens again where he was in it, and the Dig's but
 journey("phone: ⌘Z pressed while a skill's note slides away undoes the note, not the step before it (real-use round 9)", async (page) => {
   // The note's step went on the history when its screen was taken away, after the slide: a ⌘Z during the slide
   // (a keyboard on the iPhone) reached the history first and took back the rename before it.
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Learning" }));
+  await phoneTab(page, "Skills");
+  await tap(page, page.locator(".phone-skills button").filter({ hasText: "Learning" }));
   const h1 = page.locator(".phone-skill h1").first();
   await tap(page, h1.getByRole("button").first());
   await page.getByLabel("Rename Learning").fill("Learning two");
@@ -780,8 +776,8 @@ journey("phone: ⌘Z pressed while a skill's note slides away undoes the note, n
 }, "phone");
 
 journey("phone: a toggle's arrow in a note answers a tap anywhere in 44 pt, not only on its glyph (real-use round 9)", async (page) => {
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Learning" }));
+  await phoneTab(page, "Skills");
+  await tap(page, page.locator(".phone-skills button").filter({ hasText: "Learning" }));
   await tap(page, page.getByRole("button", { name: "Your note" }));
   const editor = page.getByRole("textbox", { name: "Skill note" });
   await editor.click();
@@ -814,8 +810,8 @@ journey("phone: a toggle's arrow in a note answers a tap anywhere in 44 pt, not 
 }, "phone");
 
 journey("phone: the app reopens in the Forge or on the try he was on, not back on the skill's page (real-use round 9)", async (page) => {
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Learning" }));
+  await phoneTab(page, "Skills");
+  await tap(page, page.locator(".phone-skills button").filter({ hasText: "Learning" }));
   await tap(page, page.locator(".phone-skill .forge-door"));
   await page.locator(".phone-skill .forge").waitFor();
   await page.reload();
@@ -1005,8 +1001,8 @@ journey("phone: Settings' Ore Cloud account signs in with Apple, says nothing on
   type Cloud = { signedIn?: boolean; signIn?: string; remove?: string; wait?: number };
   const cloud = (c: Cloud) => page.evaluate((c) => void Object.assign(((window as unknown as { __ORE_CLOUD?: Cloud }).__ORE_CLOUD ??= {}), c), c);
   await cloud({ signedIn: false });
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Settings" }));
+  await phoneTab(page, "Today");
+  await tap(page, page.getByRole("button", { name: "Settings", exact: true }));
   const account = page.locator(".phone-settings .cloud-account");
   const apple = account.getByRole("button", { name: "Sign in with Apple" });
   const said = account.getByRole("alert");
@@ -1069,8 +1065,8 @@ journey("phone: Settings' Ore Cloud account signs in with Apple, says nothing on
 journey("phone: Ore Sync's recovery code field sits under its name, a 44 pt field, and with Ore Sync on no iCloud heading stands over nothing (F1372, F1373)", async (page) => {
   type Shell = { __ORE_CLOUD?: { signedIn?: boolean }; __TAURI_INTERNALS__: { invoke: (cmd: string) => Promise<unknown> } };
   const settings = async () => {
-    await tap(page, page.getByRole("button", { name: "Open menu" }));
-    await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Settings" }));
+    await phoneTab(page, "Today");
+    await tap(page, page.getByRole("button", { name: "Settings", exact: true }));
     await page.locator(".phone-settings .cloud-account").waitFor();
   };
   const back = async () => {

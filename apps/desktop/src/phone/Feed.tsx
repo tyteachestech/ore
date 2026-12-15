@@ -250,7 +250,6 @@ export function PhoneFeed({ tick, notify, onOpen, onFollow, refresh }: { tick: n
   return (
     <div className="phone-sources phone-feed" ref={page}>
       <div className="phone-list-head">
-        <h1>Feed</h1>
         {checking && <Working label="Checking…" stage="search" />}
         {/* In Later it stays, even with nothing left there: the way back to the other views, and where focus is. */}
         {(!!feeds.length || laterKept || view === "later") && <MoreButton label={`Feed view: ${viewName}`} className="phone-head-tool" icon={viewName} actions={viewMenu} />}

@@ -3256,39 +3256,49 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 .quick .review-end { margin-top: 0; }
 .settings-hotkey .settings-btn kbd { background: none; border: 0; box-shadow: none; padding: 0; font-size: 13px; }
 
-/* ---- iPhone shell (src/phone/PhoneApp.tsx): a drawer like Obsidian's, screens full width. */
-.phone-app { height: 100%; }
-.phone-shell { --drawer: min(80vw, 320px); position: relative; height: 100%; overflow: hidden; }
-.phone-root { display: flex; flex-direction: column; height: 100%; padding-top: env(safe-area-inset-top, 0px); transition: transform var(--t-4) var(--ease-out); }
-.phone-root .phone-page { flex: 1; min-height: 0; padding-top: 0; padding-bottom: env(safe-area-inset-bottom, 0px); }
-.phone-shell:is(.open, .dragging) .phone-root { transform: translateX(calc(var(--open) * var(--drawer))); }
-.phone-scrim { position: absolute; inset: 0; z-index: 9; border: 0; padding: 0; background: #000; opacity: calc(var(--open) * .5); pointer-events: none; transition: opacity var(--t-4) var(--ease-out); }
-.phone-shell.open .phone-scrim { pointer-events: auto; }
-.phone-drawer { position: absolute; inset: 0 auto 0 0; z-index: 10; width: var(--drawer); box-sizing: border-box; padding: calc(env(safe-area-inset-top, 0px) + 8px) 8px calc(env(safe-area-inset-bottom, 0px) + 16px + var(--keyboard, 0px)); scroll-padding-bottom: var(--keyboard, 0px); overflow-y: auto; background: var(--bg-side); border-right: 1px solid var(--border); /* edge: pane */ transform: translateX(calc((var(--open) - 1) * 100%)); transition: transform var(--t-4) var(--ease-out); }
-.phone-shell.dragging :is(.phone-root, .phone-scrim, .phone-drawer) { transition: none; }
-.phone-drawer button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 8px; background: none; border: 0; border-radius: 6px; color: var(--text); font: 400 16px var(--font); text-align: left; }
-.phone-drawer button:active { background: var(--bg-hover); }
-/* A destination is still identifiable without colour. Leave room for two lines in the drawer
+/* ---- iPhone shell (src/phone/PhoneApp.tsx). The tab bar owns the home indicator's inset.
+   Lists scroll between the two bars. Pushed screens use the full width and height. */
+.phone-app { height: 100%; --tabs-height: 60px; }
+.phone-shell { position: relative; height: 100%; overflow: hidden; }
+.phone-root { display: flex; flex-direction: column; height: 100%; padding-top: env(safe-area-inset-top, 0px); }
+.phone-root .phone-page { flex: 1; min-height: 0; padding-block: 0; }
+.phone-tabs {
+  display: flex; flex: none; height: calc(var(--tabs-height) + env(safe-area-inset-bottom, 0px));
+  padding: 6px 8px calc(8px + env(safe-area-inset-bottom, 0px)); background: var(--bg-raised); box-shadow: 0 -5px 18px rgb(0 0 0 / 10%);
+}
+.phone-tabs button {
+  flex: 1 1 0; min-width: 44px; min-height: 44px; padding: 0; display: flex; flex-direction: column; gap: 2px;
+  justify-content: center; align-items: center; color: var(--muted); border-radius: 8px;
+  font: 500 12px/1.2 var(--font); font-size: clamp(11px, calc(12px * var(--type, 1)), min(14px, 3.8vw));
+}
+.phone-tabs button svg { width: 25px; height: 25px; }
+.phone-tabs button[aria-current="page"] { color: var(--text); }
+.phone-tabs button:active, .phone-icon:active { background: var(--bg-active); }
+.phone-skills { padding: 8px 8px 24px; }
+.phone-skills button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 8px; background: none; border: 0; border-radius: 6px; color: var(--text); font: 400 16px var(--font); text-align: left; }
+.phone-skills button:active { background: var(--bg-hover); }
+/* A destination is still identifiable without colour. Leave room for two lines in Skills
    and in a course row, where the first few words often repeat across a series. */
-.side-item.on.side-main, .side-item.on > .side-main, .phone-drawer button[aria-current="page"] { font-weight: 600; }
-.phone-drawer button[aria-current="page"] { background: var(--bg-active); }
-.phone-drawer button[aria-current="page"]:active { background: var(--float-active); }
-.phone-drawer button .phone-title, .phone-sources .phone-course .phone-two > span:first-child {
+.side-item.on.side-main, .side-item.on > .side-main, .phone-tabs button[aria-current="page"] { font-weight: 600; }
+.phone-skills button .phone-title, .phone-sources .phone-course .phone-two > span:first-child {
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
   white-space: normal; overflow-wrap: anywhere; line-height: 1.3;
 }
 .phone-sources .phone-course .phone-two { min-width: 0; }
 /* A skill with no icon keeps the icon's 20px, so every name starts on one line, as in the Mac's sidebar (F386). */
-.phone-drawer .skill-icon.dot { margin: 0 6px; }
-/* The skills in no collection have no heading (as the Mac's sidebar): space alone sets them off from Archive. */
-.phone-drawer section.bare { margin-top: 12px; }
-.phone-drawer h2 { font: 600 13px var(--label); color: var(--muted); margin: 20px 8px 4px; }
+.phone-skills .skill-icon.dot { margin: 0 6px; }
+/* The skills in no collection have no heading (as the Mac's sidebar): space alone sets them off from No skill. */
+.phone-skills section.bare { margin-top: 12px; }
+.phone-skills h2 { font: 600 13px var(--label); color: var(--muted); margin: 20px 8px 4px; }
 /* A collection's heading opens its menu on a long press: a 44 pt target round its 12 pt line (Codex UX sweep 4). */
-.phone-drawer h2[tabindex] { position: relative; }
-.phone-drawer h2[tabindex] { margin-top: 26px; }
-.phone-drawer h2[tabindex]::after { content: ""; position: absolute; inset: -25px -8px -4px; /* 44 pt inside its own margins: reaching 16px down it took 12 pt of the row under it */ }
-.phone-icon { justify-content: center; width: 44px; height: 44px; padding: 0; }
-.phone-root > .phone-bar { justify-content: space-between; }
+.phone-skills h2[tabindex] { position: relative; }
+.phone-skills h2[tabindex] { margin-top: 26px; }
+.phone-skills h2[tabindex]::after { content: ""; position: absolute; inset: -25px -8px -4px; /* 44 pt inside its own margins: reaching 16px down it took 12 pt of the row under it */ }
+.phone-icon { display: grid; place-items: center; flex: none; width: 44px; height: 44px; padding: 0; border-radius: 999px; color: var(--text); }
+.phone-icon svg { width: 22px; height: 22px; }
+.phone .phone-root > .phone-bar { padding: 0 8px 0 16px; gap: 4px; }
+.phone-root > .phone-bar h1 { flex: 1; min-width: 0; margin: 0; font: 600 24px/1.1 var(--font); font-size: min(32px, calc(24px * var(--type, 1))); letter-spacing: -0.6px; }
+.phone-sublist .phone-page { padding-bottom: env(safe-area-inset-bottom, 0px); }
 /* Shown behind the content as it is pulled down; the rubber band makes the room. */
 .phone-pull { --pull: 0; position: absolute; left: 0; right: 0; top: calc(env(safe-area-inset-top, 0px) + 56px); display: flex; justify-content: center; color: var(--muted); opacity: var(--pull); pointer-events: none; }
 /* The palette as a full sheet, its field at the bottom near the thumb and above the keyboard (Perplexity, Linear). */
@@ -3338,7 +3348,7 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 .phone-sources .phone-row-rename input { flex: 1; min-width: 0; height: 32px; margin: 0 -6px; padding: 0 6px; border: 0; border-radius: 6px; background: var(--bg-hover); box-shadow: inset 0 0 0 1px var(--accent); /* edge: focus */ font: 16px var(--font); color: var(--text); }
 .phone-sources li button[hidden] { display: none; }
 /* A long press opens our menu on these (WithMenu hold), never iOS's own callout. */
-.phone :is(.home-read, .home-skill, .phone-drawer button) { -webkit-touch-callout: none; }
+.phone :is(.home-read, .home-skill, .phone-skills button) { -webkit-touch-callout: none; }
 .phone-sources li button { position: relative; display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 4px 0; background: var(--bg); border: 0; color: var(--text); text-align: left; font: 16px var(--font); }
 .phone-swipe { position: absolute; inset: 0; display: flex; align-items: center; color: var(--muted); font: 400 12px var(--label); }
 .phone-swipe.left { justify-content: flex-end; }
@@ -3435,7 +3445,7 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 .phone .home-read .chips { display: none; }
 /* iPhone sizes, not the Mac's (Tyler 2026-11-13, option A, after Linear, Raycast and Grok on iOS): the bar's buttons
    are 44 pt rounds with a soft fill and Back is only its chevron (iOS 26); list titles are iOS's 17 pt body in 60 pt
-   rows (pictures keep their own shape: a square would crop them, Tyler); section heads are small grey mono, as the drawer's group labels; the main
+   rows (pictures keep their own shape: a square would crop them, Tyler); section heads are small grey mono, as the group labels in Skills; the main
    button is a full-width 52 pt capsule. */
 .phone .phone-bar { padding: 0 12px; gap: 8px; }
 /* A pushed screen's name in its bar, once its big title has scrolled up under it (iOS's large title collapsing). */
@@ -3789,10 +3799,12 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 .phone .phone-app:has(.phone-source .reader:not(:is(.noting, .dragging)) .player.audio) .toasts { bottom: calc(env(safe-area-inset-bottom, 0px) + 12px + var(--audio-bar)); }
 .phone .phone-app:has(.phone-source .reader:not(:is(.bars-hidden, .dragging, .noting)) .phone-tools) .toasts { bottom: calc(env(safe-area-inset-bottom, 0px) + 12px + var(--tools-lift) + var(--audio-bar)); }
 .phone .toasts[data-over-chip] { translate: 0 calc(-52px - var(--tools-lift)); }
-/* The open drawer covers the page and what stands on it, a toast too, as a sheet does: over it, a toast hid the drawer's last row from a tap (F979).
-   One made by a change in the drawer itself (a collection deleted) stands over it: under it, its Undo took closing the drawer first.
-   The stack is one layer, so an older toast rides up with it for the seconds both last. */
-:root.phone body:has(.phone-shell.open) :is(.toasts:not(:has(.toast[data-over])), .toast:not([data-over])) { z-index: 8; }
+/* On a tab the pick bar and any toasts leave the tab buttons clear. On a pushed list they
+   move back down to the safe area. The toast stack always stays above a pick in progress. */
+.phone-shell:not([inert]) ~ :is(.pick-bar, .toasts) { --tabs-lift: var(--tabs-height); }
+.phone .phone-shell:not([inert]) ~ .toasts { bottom: calc(env(safe-area-inset-bottom, 0px) + var(--tabs-lift) + 12px); }
+.phone .phone-app:has(.pick-bar) .toasts { bottom: calc(env(safe-area-inset-bottom, 0px) + var(--tabs-lift, 0px) + 80px); }
+.phone .phone-app:has(.pick-bar) .toasts .toast { bottom: auto; }
 .phone .phone-app:has(.phone-source .reader:not(:is(.bars-hidden, .dragging, .noting)) .phone-tools) .toasts[data-over-chip] { translate: 0 -52px; }
 /* The phone's toast may take the screen's width less its margins: a card of two lines needs the room. Centred
    from both edges, not from the middle: placed at left 50% it could only ever be half the screen wide, and
@@ -3962,10 +3974,8 @@ body:has(.kb-bar) .phone-reader { padding-bottom: var(--kb-bar-inset); }
 .phone-two > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .phone-two small { font-size: 13px; color: var(--muted); }
 .phone-sources .phone-course > svg:last-child { flex: none; color: var(--faint); }
-/* The drawer's last rows: a new skill named in place, then Settings. */
 /* Keep New skill apart from the last destination. WebKit gave it the bottom 2.5 pt of the skill above. */
-.phone-drawer .phone-drawer-quiet { margin-top: 8px; color: var(--muted); }
-.phone-drawer .phone-drawer-foot { margin-top: 20px; }
+.phone-skills .phone-new { margin-top: 8px; color: var(--muted); }
 .phone-new-skill { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-height: 44px; padding: 0 8px; }
 .phone-new-skill input { flex: 1; min-width: 0; height: 44px; margin: 0 -6px; padding: 0 6px; border: 0; border-radius: 6px; background: var(--bg-hover); box-shadow: inset 0 0 0 1px var(--accent); /* edge: focus */ font: 16px var(--font); color: var(--text); }
 .phone-new-error { flex-basis: 100%; margin: 0 0 6px 26px; font-size: 13px; color: var(--c-red); }
@@ -4586,7 +4596,7 @@ body:has(.kb-bar) .phone-reader { padding-bottom: var(--kb-bar-inset); }
 .add-link-peek { margin: 0; color: var(--muted); font-size: 15px; overflow-wrap: anywhere; }
 /* Above the keyboard, which the field brings up at once. */
 .phone .overlay:has(.add-link) { padding-bottom: var(--keyboard, 0px); }
-.phone-bar .phone-add { margin-left: auto; }
+.phone-sublist .phone-add { margin-left: auto; }
 .phone-waiting { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 44px; padding: 4px 0; color: var(--muted); }
 .phone-waiting .phone-error { flex-basis: 100%; order: 3; padding: 0 0 6px; }
 .phone-waiting-note { color: var(--faint); font-size: 13px; }
@@ -4629,6 +4639,14 @@ body:has(.kb-bar) .phone-reader { padding-bottom: var(--kb-bar-inset); }
    filters as tags under it, and the pick's bar at the foot (D283), a thumb's reach from the rows. */
 .phone-list-head { display: flex; align-items: center; gap: 4px; }
 .phone-list-head h1 { flex: 1; min-width: 0; }
+.phone-root .phone-list-head { flex-wrap: wrap; }
+@media (max-width: 360px) {
+  /* Leave room for Archive, Filter and Select together at the largest text size. */
+  .phone-root .phone-sources .phone-head-tool { padding-inline: 4px; }
+}
+.phone-list-head .phone-list-link { display: flex; align-items: center; gap: 6px; margin-right: auto; margin-left: -8px; }
+.phone-feed .phone-list-head { justify-content: flex-end; }
+.phone-feed .phone-list-head .working { margin-right: auto; }
 .phone-head-tool { flex: none; min-width: 44px; height: 44px; padding: 0 8px; border: 0; border-radius: 8px; background: none; color: var(--muted); font: 500 15px var(--font); }
 .phone-head-tool:active, .phone-head-tool[aria-expanded="true"] { background: var(--bg-hover); color: var(--text); }
 .phone-list-head .phone-head-tool:last-child { margin-right: -8px; }
@@ -4643,7 +4661,7 @@ body:has(.kb-bar) .phone-reader { padding-bottom: var(--kb-bar-inset); }
 .phone-pick-dot { flex: none; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--faint); animation: pick-dot-in var(--t-2) var(--ease-out); }
 .phone-pick-dot[data-on] { background: var(--accent); box-shadow: none; color: var(--bg); }
 @keyframes pick-dot-in { from { opacity: 0; margin-right: -34px; } }
-.phone .pick-bar { left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); transform: none; gap: 0; padding: 4px 4px 4px 16px; border-radius: 14px; font-size: 15px; animation: pick-up var(--t-3) var(--ease-out); }
+.phone .pick-bar { left: 12px; right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + var(--tabs-lift, 0px) + 12px); transform: none; gap: 0; padding: 4px 4px 4px 16px; border-radius: 14px; font-size: 15px; animation: pick-up var(--t-3) var(--ease-out); }
 .phone .pick-bar .pick-n { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; }
 .phone .pick-bar button { flex: none; flex-direction: column; justify-content: center; gap: 3px; min-width: 60px; height: 48px; padding: 0 6px; border-radius: 12px; font-size: 11px; }
 .phone .pick-bar button:active { background: var(--bg-hover); }

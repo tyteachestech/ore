@@ -42,10 +42,10 @@ test("nightly: two pictures of one screen differ by the share of pixels that cha
 
 test("nightly: a label in the Simulator's tree gives the middle of its element", () => {
   const tree = `    Other, 0x1, {{0.0, 0.0}, {402.0, 874.0}}, label: 'Ore'
-      Button, 0x2, {{16.0, 59.0}, {44.0, 44.0}}, label: 'Open menu'
+      Button, 0x2, {{240.0, 786.0}, {76.0, 46.0}}, label: 'Skills'
       StaticText, 0x3, {{70.0, 60.0}, {0.0, 0.0}}, label: 'Sources'
-      Button, 0x4, {{8.0, 200.0}, {300.0, 44.0}}, label: 'Sources'`;
-  expect(centre(tree, "Open menu")).toEqual([38, 81]);
-  expect(centre(tree, "Sources")).toEqual([158, 222]); // the one with a size
+      Button, 0x4, {{162.0, 786.0}, {76.0, 46.0}}, label: 'Sources'`;
+  expect(centre(tree, "Skills")).toEqual([278, 809]);
+  expect(centre(tree, "Sources")).toEqual([200, 809]); // the one with a size
   expect(centre(tree, "Archive")).toBeNull();
 });

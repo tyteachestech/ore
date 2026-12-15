@@ -122,7 +122,7 @@ export function Home({ items, empty, skills, skillsLoading = false, recent, relo
   /** Files a source under other skills from its chips (the same picker as the source lists). */
   onRefile?: (item: Item, next: string[], before: string[], changed: Skill) => void;
   onCreateSkill?: (name: string) => Promise<Skill | undefined>;
-  /** The Mac has shortcuts to Review settings. The phone keeps Settings in its drawer. */
+  /** The Mac has shortcuts to Review settings. The phone keeps Settings on Today. */
   onSettings?: () => void;
   /** A source's and a skill's actions: the same right-click menus as in the source list and sidebar.
    *  Left out (the phone), a row has no menu at all: a long-press must not open an empty one. */

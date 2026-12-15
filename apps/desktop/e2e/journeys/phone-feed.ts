@@ -1,5 +1,5 @@
 import { type Locator, type Page } from "playwright";
-import { journey, press, slid, swipe, tap, until } from "../harness";
+import { journey, press, slid, swipe, tap, until, phoneTab } from "../harness";
 
 // The Feed on the iPhone (D387). The phone reads feeds and posts itself (the shell's fetch on the
 // device; here the page's, answered by the journey), so each journey serves a small blog of its own.
@@ -23,9 +23,8 @@ async function blog(page: Page, titles: string[]) {
 }
 
 async function openFeed(page: Page) {
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: /^Feed$/ }));
-  await page.locator(".phone-feed h1").waitFor();
+  await phoneTab(page, "Feed");
+  await page.getByRole("heading", { name: "Feed", level: 1 }).waitFor();
 }
 
 /** Follows the journey's blog from the Feed's own sheet. */
@@ -75,9 +74,8 @@ journey("phone Feed: Follow from the Feed's sheet lists the blog's posts, each a
   const b = (await row.locator("button").boundingBox())!;
   if (b.height < 44) throw new Error(`a post's row is ${b.height} pt tall: under a 44 pt tap`);
   // Nothing is in the library yet: following adds no source.
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: /^Sources$/ }));
-  await page.locator(".phone-sources h1").filter({ hasText: "Sources" }).waitFor();
+  await phoneTab(page, "Sources");
+  await page.getByRole("heading", { name: "Sources", level: 1 }).waitFor();
   if (await page.locator(".phone-sources").getByText("Spacing in practice").count()) throw new Error("a followed feed's post is listed in Sources");
 }, "phone");
 

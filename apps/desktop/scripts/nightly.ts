@@ -250,8 +250,8 @@ async function phone(lib: string, out: string): Promise<string[]> {
     sim("wait", "2");
     void first;
     keep((at = "today"));
-    at = "menu";
-    tap("Open menu");
+    at = "skills";
+    tap("Skills");
     sim("wait", "1");
     keep(at);
     at = "sources";
