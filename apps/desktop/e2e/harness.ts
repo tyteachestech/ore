@@ -1,5 +1,6 @@
 // What every file of journeys in e2e/journeys/ shares: the mock the app runs on, how a page is opened, the rules
 // every journey is held to, the helpers more than one file uses, and the run itself. How to run: e2e/journeys.ts.
+import { newMutedPage } from "./test-page";
 import { controlsScript, KNOWN } from "./controls";
 import { middayZone } from "./midday";
 import { chromium, devices, webkit, type Browser, type Locator, type Page } from "playwright";
@@ -168,7 +169,7 @@ async function phoneApp(): Promise<string> {
   }
   phoneVite = { url, stop: () => vite.kill() };
   // Loaded once first: what vite bundles on a first load (and the reload that follows) lands before any journey.
-  const warm = await (await safariBrowser()).newPage();
+  const warm = await newMutedPage(await safariBrowser());
   await warm.goto(url);
   await warm.locator(".phone-app").waitFor({ timeout: 30000 }).catch(() => {});
   await Bun.sleep(1000);
@@ -187,7 +188,7 @@ export const phoneOnMacLibrary = () => openPhone((shell ??= serveShell(() => LIB
  *  `shellPort`: a stand-in for the shell's library commands, so the phone mounts a folder instead of the snapshot. */
 async function openPhone(shellPort?: number): Promise<Page> {
   const url = await phoneApp();
-  const page = await (await safariBrowser()).newPage({ ...devices["iPhone 14"], viewport: { width: 390, height: 844 }, colorScheme: "dark" });
+  const page = await newMutedPage(await safariBrowser(), { ...devices["iPhone 14"], viewport: { width: 390, height: 844 }, colorScheme: "dark" });
   page.setDefaultTimeout(8000);
   if (COVERAGE) await page.coverage.startJSCoverage({ resetOnNavigation: false });
   // Named for the journey, as `open` does: a page error on a phone page once came with no name (F86).
@@ -224,7 +225,7 @@ const CHECKED_IN = `try {
 
 async function open(url: string, engine: Engine): Promise<Page> {
   if (engine === "phone") return openPhone();
-  const page = await (engine === "webkit" ? await safariBrowser() : browser).newPage({ viewport: { width: 1280, height: 800 } });
+  const page = await newMutedPage(engine === "webkit" ? await safariBrowser() : browser, { viewport: { width: 1280, height: 800 } });
   page.setDefaultTimeout(8000);
   if (COVERAGE) await page.coverage.startJSCoverage({ resetOnNavigation: false });
   // Named for the journey that opened the page, also when it comes as the page closes (a request still in flight).
@@ -1067,7 +1068,7 @@ export async function askFieldIsPlain(page: Page, panel: Locator) {
 
 /** The quick quiz window (D76), as a second page on the same library; `quiz-open` shows it. */
 export async function openQuiz(): Promise<Page> {
-  const quiz = await browser.newPage({ viewport: { width: 680, height: 520 } });
+  const quiz = await newMutedPage(browser, { viewport: { width: 680, height: 520 } });
   quiz.setDefaultTimeout(8000);
   const of = running;
   quiz.on("pageerror", (e) => errors.push(`${of}: ${e.message}`));
