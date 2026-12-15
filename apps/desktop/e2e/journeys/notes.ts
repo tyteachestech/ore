@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { AGENTS, FIXTURES, journey, loaded, noteSaved, openSource, ore, type Rigged, select, TESTING, until } from "../harness";
+import { AGENTS, FIXTURES, journey, loaded, noteSaved, openSource, ore, hold, isHeld, unhold, select, TESTING, until } from "../harness";
 
 journey("notebook: a cell's output is folded until he opens it, a click or Enter shows it, and a highlight on the text around it still lands (D199)", async (page) => {
   const made = (await ore("add", join(FIXTURES, "numpy.ipynb"), "--no-enrich")) as { id: string };
@@ -1225,18 +1225,19 @@ journey("source note: N pressed while the note is still loading puts the caret i
   await page.getByRole("button", { name: "Home", exact: true }).click();
   await page.locator(".home").waitFor();
   try {
-    await page.evaluate(() => void ((window as unknown as Rigged).__ORE_SLOW = { notes: 1500 }));
+    await hold(page, "notes");
     await openSource(page, TESTING);
     await page.keyboard.press("c");
     const tab = page.getByRole("tab", { name: "Collected" });
     await tab.focus();
-    if (await editor.count()) throw new Error("the source note was already open before N");
+    await until("the note is still loading from Collected", () => isHeld(page, "notes"));
     await page.keyboard.press("n");
+    await page.locator(".mynotes-text .note-editor:empty").waitFor({ state: "attached" });
+    await unhold(page, "notes");
     await editor.waitFor();
-    await page.evaluate(() => void ((window as unknown as Rigged).__ORE_SLOW = undefined));
     await until("the caret is in the note once it has loaded", () => editor.evaluate((e) => e.contains(document.activeElement)), 4000);
   } finally {
-    await page.evaluate(() => void ((window as unknown as Rigged).__ORE_SLOW = undefined));
+    await unhold(page, "notes");
     if (!(await page.locator(".note-editor").count())) await page.keyboard.press("n");
   }
 });
