@@ -62,8 +62,19 @@ journey("quote in source note: a pending edit survives the quote, undo and redo,
     });
     await page.reload();
     await openSource(page, TESTING);
+    const active = () => page.evaluate((s) => [...(CSS.highlights.get("hl-active") ?? [])].some((r) => r.toString() === s), words);
+    const documentStart = await page.evaluate(() => performance.timeOrigin);
+    // Click alone (no mouseup) opens the mark. Mouseup alone must not also open it.
+    await link.evaluate((a: HTMLElement) => a.click());
+    await until("a click without a pointer opens the original highlight", active);
+    await page.keyboard.press("Escape");
+    await until("the popup closes", async () => !(await active()));
+    await link.evaluate((a) => a.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); }, { once: true }));
     await link.click();
-    await until("the link opens the original highlight", () => page.evaluate((s) => [...(CSS.highlights.get("hl-active") ?? [])].some((r) => r.toString() === s), words));
+    if (await active()) throw new Error("the link opened on mouseup even though its click was cancelled");
+    await link.click();
+    await until("a pointer click opens the original highlight", active);
+    if ((await page.evaluate(() => performance.timeOrigin)) !== documentStart) throw new Error("following a quote reloaded the app");
     await page.keyboard.press("Escape");
     await page.locator(".mark-icon.card").first().click();
     await page.keyboard.press("Meta+k");

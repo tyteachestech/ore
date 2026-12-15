@@ -1228,11 +1228,15 @@ function menuPlugin(live: Live, setMenu: (m: Menu | null) => void, setIndex: (n:
             return false;
           },
           handleDOMEvents: {
-            // ProseMirror's handleClick runs on mouseup. Don't let the subsequent browser
-            // click also follow Milkdown's empty href and reload the app (F-new-swipe-note-reload).
+            // An Ore link also opens on a click without a mouseup. Never follow Milkdown's
+            // empty href, which would reload the app (F-new-swipe-note-reload).
             click: (_view, e) => {
-              if (!(e.target as HTMLElement).closest?.("a[data-ore-href]")) return false;
+              const href = (e.target as HTMLElement).closest?.("a[data-ore-href]")?.getAttribute("data-ore-href");
+              if (!href) return false;
               e.preventDefault();
+              const target = parseLinkUrl(href);
+              if (target) live.current.p.onOpen(target);
+              else live.current.p.notify("This link is incomplete. Edit it to point to a source or skill.", "error");
               return true;
             },
             // A to-do's checkbox is the list item's ::before, outside its text; a click there lands on the <li>.
@@ -1250,14 +1254,14 @@ function menuPlugin(live: Live, setMenu: (m: Menu | null) => void, setIndex: (n:
             },
           },
           handleClick: (view, pos, e) => {
-            // The anchor's href is sanitized (no ore: scheme), so read the link mark itself.
-            if (!(e.target as HTMLElement).closest?.("a")) return false;
+            // ProseMirror calls this on mouseup. Leave internal links for the click above.
+            const anchor = (e.target as HTMLElement).closest?.("a");
+            if (!anchor) return false;
+            if (anchor.hasAttribute("data-ore-href")) return true;
             const $pos = view.state.doc.resolve(pos);
             const link = [...(view.state.doc.nodeAt(pos)?.marks ?? []), ...$pos.marks()].find((m) => m.type.name === "link");
             const href = String(link?.attrs.href ?? "");
-            const target = parseLinkUrl(href);
-            if (target) live.current.p.onOpen(target);
-            else if (/^(?:https?:\/\/|mailto:)/i.test(href)) void openUrl(href).catch((err) => live.current.p.notify(`Couldn’t open the link: ${errorText(err)}`, "error"));
+            if (/^(?:https?:\/\/|mailto:)/i.test(href)) void openUrl(href).catch((err) => live.current.p.notify(`Couldn’t open the link: ${errorText(err)}`, "error"));
             else if (href.startsWith("#")) {
               // A heading in this note, as a source's own heading links go (Notion's block links).
               const slug = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "");
