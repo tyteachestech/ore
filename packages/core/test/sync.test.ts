@@ -361,6 +361,35 @@ describe("devices in step", () => {
     });
   }
 
+  test("renaming a blocked file on the sender clears the wait without deleting the Mac folder", async () => {
+    const { remote, head } = standIn();
+    const [sender] = await devices(1, remote, [{ notes: "original" }]);
+    await sync(sender!.d);
+    const files = folderFiles(await tempLibrary());
+    const mac = { keys: sender!.d.keys, remote, files, state: emptyState() };
+    await sync(mac);
+    await files.remove("notes", enc.encode("original"));
+    await files.write("notes/local.md", enc.encode("local"), null);
+    sender!.map.set("notes", enc.encode("edited"));
+    await sync(sender!.d);
+    const id = await fileId(mac.keys, "notes");
+    const sent: string[] = [];
+    const waiting = await sync({ ...mac, remote: { ...remote, put: async (key) => {
+      sent.push(key);
+      return { ok: false, refused: "Library full" };
+    } } });
+    expect(sent).not.toContain(id);
+    expect(waiting.refused).toContain("Library full");
+    sender!.map.delete("notes");
+    sender!.map.set("renamed.md", enc.encode("edited"));
+    await sync(sender!.d);
+    expect((await sync(mac)).pending).toBeUndefined();
+    expect(head.get(id)?.blob).toBeNull();
+    expect(dec.decode((await files.read("notes/local.md"))!)).toBe("local");
+    expect(dec.decode((await files.read("renamed.md"))!)).toBe("edited");
+    expect(waiting.refused).toContain("notes");
+  });
+
   // F1384: a file's path is inside its seal, so only a holder of the library key can write one;
   // a key that got out (or a device gone wrong) must still never reach past the library's own files.
   test("a sealed file whose path leaves the library, or lands in what never syncs, is written nowhere; the rest still comes", async () => {

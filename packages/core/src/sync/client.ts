@@ -190,8 +190,8 @@ export interface Device {
 }
 
 /** Files held back in this pull must not be sent back as edits or deletes. */
-const held = new WeakMap<Result, Set<string>>();
-const heldBack = (result: Result) => held.get(result) ?? held.set(result, new Set()).get(result)!;
+const held = new WeakMap<Result, { ids: Set<string>; problem?: string }>();
+const heldBack = (result: Result) => held.get(result) ?? held.set(result, { ids: new Set() }).get(result)!;
 
 /** Rounds of pull then push before giving up for now; each lost race means another device wrote in between. */
 const ROUNDS = 5;
@@ -205,6 +205,9 @@ export async function sync(device: Device): Promise<Result> {
     if (!again) break;
     if (round === ROUNDS - 1) result.pending = true;
   }
+  // Show one actionable path at a time, alongside any server refusal.
+  const problem = held.get(result)?.problem;
+  if (problem) result.refused = result.refused ? `${problem} ${result.refused}` : problem;
   if (!result.pending) delete result.pending;
   if (!result.pending && !result.refused) device.state.lastComplete = Date.now();
   return result;
@@ -242,8 +245,8 @@ async function take(d: Device, entry: Entry, result: Result): Promise<boolean> {
     return await takeFile(d, entry, result);
   } catch (e) {
     if (!(e instanceof BlockedPath)) throw e;
-    heldBack(result).add(entry.id);
-    result.refused ??= e.message;
+    heldBack(result).ids.add(entry.id);
+    heldBack(result).problem ??= e.message;
     result.pending = true;
     return false;
   }
@@ -282,6 +285,9 @@ async function takeFile(d: Device, entry: Entry, result: Result): Promise<boolea
   // A delete of a file this device never had: kept, so its next version here is made from this one.
   if (!path) return (accept(next), true);
   const local = await d.files.read(path).catch((e) => {
+    // The sender renamed or removed the old file. A directory here already means
+    // that file is absent. Keep the directory and accept the deletion.
+    if (!theirs && e instanceof BlockedPath) return null;
     if (e instanceof Away) return undefined;
     throw e;
   });
@@ -310,7 +316,7 @@ async function takeFile(d: Device, entry: Entry, result: Result): Promise<boolea
     }) : null;
     if (prior === undefined) {
       result.pending = true;
-      heldBack(result).add(entry.id);
+      heldBack(result).ids.add(entry.id);
       return false;
     }
     const base = prior ? (await open(d.keys, entry.id, prior)).bytes : null;
@@ -359,7 +365,7 @@ async function push(d: Device, result: Result): Promise<boolean> {
   const gone = Object.entries(d.state.files).filter(([id, f]) => f.hash !== null && !here.has(id)).map(([id]) => id);
   let again = false;
   for (const id of [...gone, ...here.keys()]) {
-    if (heldBack(result).has(id)) continue;
+    if (heldBack(result).ids.has(id)) continue;
     const path = here.get(id);
     let bytes: Uint8Array | null = null;
     try {
