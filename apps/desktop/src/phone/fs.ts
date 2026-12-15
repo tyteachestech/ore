@@ -506,6 +506,13 @@ export const unlinkSync = (p: string) => {
   if (!files.has(p)) throw err("ENOENT", p);
   drop(p);
 };
+// Empty folders exist only in the phone's directory index. Never queue a
+// recursive disk deletion for a directory whose contents may not be loaded.
+export function rmdirSync(p: string) {
+  if (!dirs.has(p)) throw err(files.has(p) ? "ENOTDIR" : "ENOENT", p);
+  if (children.get(p)?.size) throw err("ENOTEMPTY", p);
+  deleteDir(p);
+}
 export function rmSync(p: string, _o?: unknown) {
   // A folder goes whole on disk, with what the phone never loaded (a source's original PDF).
   if (disk && dirs.has(p) && p.startsWith(disk.prefix + "/")) {
@@ -580,6 +587,6 @@ export function utimesSync(p: string, _atime: Date | number, mtime: Date | numbe
 }
 
 export default {
-  existsSync, readFileSync, writeFileSync, appendFileSync, mkdirSync, unlinkSync, rmSync, renameSync, copyFileSync, constants, mkdtempSync,
+  existsSync, readFileSync, writeFileSync, appendFileSync, mkdirSync, unlinkSync, rmdirSync, rmSync, renameSync, copyFileSync, constants, mkdtempSync,
   readdirSync, statSync, lstatSync, realpathSync, openSync, readSync, writeSync, closeSync, symlinkSync, cpSync, utimesSync,
 };
