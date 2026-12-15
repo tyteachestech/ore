@@ -1451,7 +1451,7 @@ body.resizing iframe { pointer-events: none; }
 .in-context :is(.cp-row:not(.cp-add), .qp-row) { padding: 8px 28px 8px 8px; gap: 9px; align-items: flex-start; font-size: 14px; line-height: 1.5; }
 .in-context :is(.cp-text, .qp-text), .in-context .cp-row:not(.point) .cp-text { white-space: normal; overflow-wrap: anywhere; color: var(--text); }
 .in-context .qp-text { font-weight: 510; }
-.cp-quote { display: block; margin-top: 4px; font-size: 13px; font-weight: 400; color: var(--muted); }
+.cp-quote { display: block; margin-top: 4px; font-family: var(--font-serif); font-size: 13px; font-weight: 400; color: var(--muted); }
 .cp-symbol { flex: none; width: 20px; height: 20px; }
 .cp-symbol.keep { color: var(--keep-solid); }
 .cp-symbol.card { color: var(--card-solid); }

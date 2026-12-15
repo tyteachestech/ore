@@ -211,6 +211,11 @@ journey("question panel: ⌘Z after Not answered here on its last question puts 
     await page.getByRole("tab", { name: "Collected" }).click();
     const row = page.locator(".qp-q").filter({ hasText: "Does this hold for kids?" }).first();
     await row.getByText(passage, { exact: false }).waitFor();
+    const inBookFace = await row.locator(".cp-quote").evaluate((el) => {
+      const css = getComputedStyle(el);
+      return css.fontFamily === css.getPropertyValue("--font-serif").trim();
+    });
+    if (!inBookFace) throw new Error("the question’s quoted passage lost the book face");
     await page.getByRole("button", { name: "Filter collected" }).click();
     const filter = page.getByRole("textbox", { name: "Filter collected" });
     await filter.fill("reliably predicts");
