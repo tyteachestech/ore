@@ -1,10 +1,10 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, truncateSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, truncateSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { OPS } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { cleanAuthor, cleanDate, cleanTitle, refusal, wordCount } from "../src/ingest/check.ts";
-import { addPageText, addSource, addTab, addText, arxivListing, audioOf, fillOwed, hasPageText, redoPageText, reimportSource, undoPageText, undoReimport } from "../src/ingest/index.ts";
+import { addPageText, addSource, addTab, addText, arxivListing, audioOf, fillOwed, hasPageText, peekLink, redoPageText, reimportSource, undoPageText, undoReimport } from "../src/ingest/index.ts";
 import { addCourse, planCourse } from "../src/ingest/course.ts";
 import { courseLessons } from "../src/courses.ts";
 import { setChapterRecall } from "../src/notes.ts";
@@ -1087,7 +1087,7 @@ describe("import coverage: files", () => {
   });
 
   // TensorFlow's tutorials open with a table of "Run in Google Colab" buttons written in HTML: it came in as 22
-  // pieces of raw HTML, which the reader does not show, and its icons as missing pictures (F1366).
+  // pieces of raw HTML, which the reader does not show, and its icons as missing pictures (F1366, F1422).
   test("notebook: HTML in a Markdown cell (Colab's row of buttons, a boxed note) comes in as links and text, not raw HTML", async () => {
     const item = await addSource(await tempLibrary(), file("colab-buttons.ipynb"));
     expect(item.meta.title).toBe("Firing a kiln, step by step");
@@ -4384,4 +4384,81 @@ test("PowerPoint: a large figure that comes again on three slides is kept on eac
   writeFileSync(join(dir, "steps.pptx"), zipSync(deck));
   const item = await addSource(await tempLibrary(), join(dir, "steps.pptx"));
   expect(item.body.split(/<!-- slide \d+ -->/).slice(1).map((s) => images(s).length)).toEqual([2, 2, 1]);
+});
+
+// F1563: Notion makes a link of any name that ends like a web address, so "CLAUDE.md" comes in
+// as [CLAUDE.md](http://CLAUDE.md), a link to a site that isn't there.
+describe("a file's name that Notion turned into a link", () => {
+  const body = async (md: string, html = false) => (await addText(await tempLibrary(), md, { html })).body;
+
+  test("is the plain name again, in a list, a table and bold text", async () => {
+    const md = await body('# Notes\n\nKeep [CLAUDE.md](http://CLAUDE.md) short. See **[learn-ai-sources.md](http://learn-ai-sources.md/)**, [`notes.v2.md`](http://notes.v2.md) and [**TODO.md**](http://TODO.md), in [__init__.py](http://__init__.py).\n\n| File | Job |\n| --- | --- |\n| [run_all.sh](http://run_all.sh) | runs [main.py](http://main.py) |\n');
+    expect(md).toContain("Keep CLAUDE.md short. See **learn-ai-sources.md**, `notes.v2.md` and **TODO.md**, in \\_\\_init\\_\\_.py.");
+    expect(md).toContain("| run_all.sh | runs main.py |");
+  });
+
+  test("is the plain name again in a paste that carries its HTML", async () => {
+    const md = await body('<h1>Notes</h1><p>Keep <a href="http://CLAUDE.md">CLAUDE.md</a> short, and read <a href="https://agents.md">AGENTS.md</a> for the format other tools share.</p>', true);
+    expect(md).toContain("Keep CLAUDE.md short");
+    expect(md).toContain("[AGENTS.md](https://agents.md");
+  });
+
+  test("is the plain name again in a saved HTML file (Notion's export)", async () => {
+    const path = join(mkdtempSync(join(tmpdir(), "ore-export-")), "notes.html");
+    writeFileSync(path, `<html><head><title>Notes</title></head><body><article><h1>Notes</h1><p>Keep <a href="http://CLAUDE.md">CLAUDE.md</a> short.</p>${"<p>A short file is read whole every time, so each line in it has to earn its place there.</p>".repeat(6)}</article></body></html>`);
+    expect((await addSource(await tempLibrary(), path)).body).toContain("Keep CLAUDE.md short.");
+  });
+
+  test("is the plain name again on a Notion page added from the browser", async () => {
+    serve({});
+    const html = web("notion-page.html").replace("To memory step", 'Keep <a href="http://CLAUDE.md">CLAUDE.md</a> short. To memory step');
+    expect(html).toContain("http://CLAUDE.md");
+    const item = await addTab(await tempLibrary(), { tab: { browser: "Chrome", url: "https://samheckle.notion.site/Notes-64ca302e57af4021840c045bfd750a39", title: "Notes", html, text: "Notes\nKeep CLAUDE.md short. To memory step" } });
+    expect(item.body).toContain("Keep CLAUDE.md short");
+  });
+
+  test("a real link stays: another name, https, a path, a site, and an example in code", async () => {
+    const kept = ["[AGENTS.md](https://agents.md)", "[the guide](http://CLAUDE.md)", "[README.md](http://example.com/README.md)", "[obsidian.md](http://obsidian.md)", "[agents.md](http://agents.md)", "[Obsidian.md](http://obsidian.md)", "[Brew.sh](http://brew.sh)", "[999.md](http://999.md)", "[www.abc.com.py](http://www.abc.com.py)", "[abc.com.py](http://abc.com.py)", "[brew.sh](http://brew.sh)", "[docs.rs](http://docs.rs)", "[example.com](http://example.com)", "`[CLAUDE.md](http://CLAUDE.md)`"];
+    const md = await body(`# Links\n\n${kept.join("\n\n")}\n\n\`\`\`\n[CLAUDE.md](http://CLAUDE.md)\n\`\`\`\n`);
+    for (const k of kept) expect(md).toContain(k);
+    expect(md).toContain("```\n[CLAUDE.md](http://CLAUDE.md)\n```");
+  });
+});
+
+// F1564: a Hugging Face Space's page is only a frame around the article, which sits at an address of its own.
+describe("a Hugging Face Space that is an article", () => {
+  const link = "https://huggingface.co/spaces/acme/blogpost-demo";
+  const inner = "https://acme-blogpost-demo.static.hf.space/index.html";
+  const frame = web("hf-space.html");
+  const picture = { body: readFileSync(file("screenshot.png")), type: "image/png" };
+  const pages = { [link]: { body: frame, type: HTML }, [inner]: { body: web("hf-space-article.html"), type: HTML }, "https://acme-blogpost-demo.static.hf.space/assets/chart.png": picture, "https://acme-blogpost-demo.static.hf.space/assets/cover.png": picture };
+
+  test("comes in as its article, under the link he added", async () => {
+    serve(pages);
+    expect(await peekLink(link)).toMatchObject({ title: "Cleaning web text", type: "article" });
+    const lib = await tempLibrary();
+    const item = await addSource(lib, link);
+    expect(item.meta).toMatchObject({ title: "Cleaning web text", url: link });
+    expect(item.body).toContain("Duplicate pages teach a model");
+    expect(item.body.match(/^## .+/gm)).toEqual(["## Why duplicates go first", "## A filter to try"]);
+    expect(item.body).toMatch(/!\[Pages kept at each step\]\(assets\/[^)]+\.png\)/);
+    // Its share picture, named from the article's own address, is its thumbnail.
+    expect(readdirSync(item.dir).some((f) => f.startsWith("thumb"))).toBe(true);
+    expect(item.body).toContain("def keep(page):\n    return page.words > 50");
+    expect(item.body).toContain("a person reading a hundred pages by eye");
+    // Reimport follows the same link to the same article.
+    expect((await reimportSource(lib, item.meta.id)).changed).toBe(false);
+  });
+
+  test("a Space added from the browser tab is read by its link: the tab holds only the frame", async () => {
+    serve(pages);
+    const item = await addTab(await tempLibrary(), { tab: { browser: "Chrome", url: link, title: "Demo", html: frame, text: "Spaces" } });
+    expect(item.meta).toMatchObject({ title: "Cleaning web text", url: link });
+  });
+
+  test("a frame that leads anywhere else is not followed", async () => {
+    // Any other address is refused by this file's own fetch, which fails the test.
+    serve({ [link]: { body: frame.replace(inner, "https://evil.example/static.hf.space/index.html"), type: HTML } });
+    expect(await peekLink(link)).toMatchObject({ refused: expect.stringContaining("huggingface.co") });
+  });
 });

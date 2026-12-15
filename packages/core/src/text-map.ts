@@ -42,10 +42,12 @@ function indentOf(line: string): { cols: number; lead: number } {
 }
 const LIST_ITEM = /^( {0,3}(?:[-+*]|\d{1,9}[.)]))([ \t]+|$)/;
 
+const quoteDepth = (prefix: string) => prefix.match(/>/g)?.length ?? 0;
+
 /** Which characters are code (a fenced block's lines, an indented block's, a code span's text), where Markdown
  *  syntax does not apply: the reader shows each one as written. 1 marks code, 2 a fence line (never shown).
  *  An indented block is CommonMark's: 4 columns in, not a paragraph's lazy line, and in a list 4 past the item's text. */
-function codeOf(md: string): Uint8Array {
+export function codeOf(md: string): Uint8Array {
   const code = new Uint8Array(md.length);
   let open: { ch: string; len: number; quotes: number } | null = null;
   let at = 0;
@@ -56,6 +58,9 @@ function codeOf(md: string): Uint8Array {
     const end = at + line.length;
     const { cols, lead } = indentOf(line);
     const blank = lead === line.length;
+    // A quoted fence can end with its blockquote. Reconsider the first line outside
+    // the quote as ordinary Markdown, including a new fence in a shallower container.
+    if (open?.quotes && quoteDepth(line.match(/^[ \t>]*/)![0]) < open.quotes) open = null;
     if (!open && !blank) {
       if (list >= 0 && cols < list && !LIST_ITEM.test(line) && !para) list = -1; // a line left of the item's text ends the list
       if (!para && cols >= (list >= 0 ? list : 0) + 4) {
@@ -66,7 +71,7 @@ function codeOf(md: string): Uint8Array {
     }
     if (open) {
       const close = line.match(/^[ \t>]*(`{3,}|~{3,})[ \t]*$/);
-      if (close && close[1]![0] === open.ch && close[1]!.length >= open.len) {
+      if (close && close[1]![0] === open.ch && close[1]!.length >= open.len && quoteDepth(close[0]) === open.quotes) {
         open = null;
         code.fill(2, at + line.indexOf(close[1]!), end);
       } else {
@@ -84,7 +89,7 @@ function codeOf(md: string): Uint8Array {
     } else {
       const m = line.match(/^((?:[ \t]*(?:>[ \t]?|[-+*][ \t]+|\d{1,9}[.)][ \t]+))*[ \t]*)(`{3,}|~{3,})(.*)$/);
       if (m && !(m[2]![0] === "`" && m[3]!.includes("`"))) {
-        open = { ch: m[2]![0]!, len: m[2]!.length, quotes: (m[1]!.match(/>/g) ?? []).length };
+        open = { ch: m[2]![0]!, len: m[2]!.length, quotes: quoteDepth(m[1]!) };
         code.fill(2, at + m[1]!.length, end);
       }
     }
@@ -137,8 +142,7 @@ function entity(ref: string): string | null {
  *  as other text (a character reference), `code` marks code. Syntax is looked for outside code only, so a
  *  `# comment`, `List<String>` or `echo $$` in code stays text. Emphasis, code and link brackets are left
  *  to the caller (the skeleton ignores them outside code). `math` is each formula's start and length. */
-function shown(md: string): { code: Uint8Array; mask: Uint8Array; sub: Map<number, { text: string; len: number }>; math: Map<number, number> } {
-  const code = codeOf(md);
+function shown(md: string, code = codeOf(md)): { code: Uint8Array; mask: Uint8Array; sub: Map<number, { text: string; len: number }>; math: Map<number, number> } {
   // Code is blanked out (same length, lines kept), so the patterns below never match inside it.
   let prose = md;
   if (code.includes(1)) {
@@ -225,7 +229,28 @@ export function sourceSkeleton(md: string): Skeleton {
 /** A passage's Markdown as it reads on the page, on one line (a highlight in a list): `a [link](…)` is
  *  "a link", `\#` "#", `**bold**` "bold"; code keeps every character. */
 export function passageText(md: string): string {
-  const { code, mask, sub, math } = shown(md);
+  return readPassage(md);
+}
+
+/** Read a source's passages with their original code spans, even when the backticks are
+ *  outside the selection. Work out the code once per source and the text once per mark.
+ *  The same words at another position can be prose instead. */
+export function passagesIn(body: string) {
+  let code: Uint8Array | undefined;
+  const cache = new Map<string, string>();
+  return (md: string, start?: number) => {
+    const key = start + ":" + md;
+    let text = cache.get(key);
+    if (text === undefined) {
+      const context = start !== undefined && start >= 0 && body.startsWith(md, start) ? (code ??= codeOf(body)).subarray(start, start + md.length) : undefined;
+      cache.set(key, text = readPassage(md, context));
+    }
+    return text;
+  };
+}
+
+function readPassage(md: string, context?: Uint8Array): string {
+  const { code, mask, sub, math } = shown(md, context);
   // Cut from the body, a passage has no definitions: `[text][label]` shows its text alone, and a
   // footnote mark (a raised number on the page) goes; a note's own "[^3]:" shows its number.
   for (const m of md.matchAll(FULL_REF)) {

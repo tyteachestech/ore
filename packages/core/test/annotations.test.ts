@@ -136,14 +136,16 @@ describe("questions (D47)", () => {
     expect(inside.id).not.toBe(h.id);
   });
 
-  test("highlighting an already highlighted passage with a note keeps one highlight, now with that intent and note", async () => {
+  test("marking a question to try keeps both marks on a single passage, even when its edge grows", async () => {
     // `ore highlight --intent apply --note "<plan>"` over a passage he already marked (the /ore skill, the CLI):
     // the plan must not vanish silently, and the passage never gets a second highlight (one highlight per idea).
     const lib = await tempLibrary();
     const { item } = await addSnippet(lib, { text: TEXT });
-    const h = addHighlight(item, { exact: "Retrieval practice strengthens memory", intent: "question" });
+    const h = addHighlight(item, { exact: "Retrieval practice strengthens memory", intent: "question", note: "Why?" });
     const tried = addHighlight(findItem(lib, item.meta.id), { exact: "Retrieval practice strengthens memory", intent: "apply", note: "Open the next lesson with a quiz" });
-    expect(tried).toMatchObject({ id: h.id, rev: 2, intent: "apply", note: "Open the next lesson with a quiz" });
+    expect(tried).toMatchObject({ id: h.id, rev: 2, marks: ["question", "apply"], questionText: "Why?", plan: "Open the next lesson with a quiz" });
+    const grown = addHighlight(item, { exact: "strengthens memory more", intent: "card", note: "Core idea" });
+    expect(grown).toMatchObject({ id: h.id, rev: 3, marks: ["card", "question", "apply"], note: "Core idea", questionText: "Why?", plan: "Open the next lesson with a quiz" });
     expect(readAnnotations(findItem(lib, item.meta.id)).filter((a) => a.id === h.id)).toHaveLength(1);
   });
 
@@ -219,3 +221,61 @@ describe("Card here: a card from a typed line", () => {
   });
 });
 
+
+test("a snippet shared with a try or containing a separate note stays readable as a source", async () => {
+  const lib = await tempLibrary();
+  const { item, annotation } = await addSnippet(lib, { text: "A passage", intent: "question", note: "Why?" });
+  const shared = reviseAnnotation(item, annotation, { marks: ["question", "apply"] });
+  expect(isQuestionOnly(item)).toBe(false);
+  expect(listQuestions(lib)[0]?.typed).toBe(false);
+  reviseAnnotation(item, shared, { marks: ["question"], note: "My note" }, "keep");
+  expect(isQuestionOnly(item)).toBe(false);
+  expect(listQuestions(lib)[0]?.typed).toBe(false);
+});
+
+test("an older phone saving only the fields it knows cannot erase the other marks or their completion", async () => {
+  const lib = await tempLibrary();
+  const { item, annotation } = await addSnippet(lib, { text: TEXT, intent: "question", note: "Why?" });
+  const combined = reviseAnnotation(item, annotation, { marks: ["question", "apply"], plan: "Try on Friday", tryStatus: "done", note: "My note" });
+  // Older clients wrote the scalar intent, note and status through a schema unaware of the independent marks.
+  const phone = annotationsPath(item.dir).replace(".jsonl", ".a-phone.jsonl");
+  const old = { ...annotation, rev: combined.rev + 1, note: "My note", status: "done", answers: [{ ts: "today", text: "Practice." }] };
+  appendFileSync(phone, JSON.stringify(old) + "\n");
+  expect(findAnnotation(lib, annotation.id).annotation).toMatchObject({
+    rev: 3, marks: ["question", "apply"], questionText: "Why?", questionStatus: "done", answers: old.answers,
+    note: "My note", plan: "Try on Friday", tryStatus: "done",
+  });
+  appendFileSync(phone, JSON.stringify({ ...old, rev: old.rev + 1, status: "deleted" }) + "\n");
+  expect(readAnnotations(item)).toEqual([]);
+  const restored = reviseAnnotation(item, findAnnotation(lib, annotation.id).annotation, { status: "open" });
+  expect(restored).toMatchObject({ marks: ["question", "apply"], questionStatus: "done", tryStatus: "done" });
+  expect(JSON.parse(readFileSync(phone, "utf8").split("\n")[0]!)).toEqual(old);
+});
+
+test("removing a list entry preserves other marks on a typed point, even after the list went stale", async () => {
+  const lib = await tempLibrary();
+  const { item } = await addSnippet(lib, { text: TEXT });
+  const q = addPoint(item, { at: 0, intent: "question", note: "Why?" });
+  const shared = reviseAnnotation(item, q, { marks: ["card", "question", "apply"], plan: "Try tomorrow" });
+  const removed = reviseAnnotation(item, shared, { status: "deleted" }, "question");
+  expect(removed).toMatchObject({ status: "open", marks: ["card", "apply"], plan: "Try tomorrow" });
+  expect(() => reviseAnnotation(item, removed, { status: "done" }, "question")).toThrow();
+  const back = reviseAnnotation(item, removed, { marks: ["card", "question", "apply"] });
+  const kept = reviseAnnotation(item, back, { status: "deleted" }, "apply");
+  expect(kept).toMatchObject({ status: "open", marks: ["card", "question"], questionText: "Why?" });
+  const single = addPoint(item, { at: 0, intent: "question", note: "When?" });
+  const done = reviseAnnotation(item, single, { status: "done" }, "question");
+  const gone = reviseAnnotation(item, done, { status: "deleted" }, "question");
+  expect(gone.status).toBe("deleted");
+  expect(() => reviseAnnotation(item, gone, { status: "done" }, "question")).toThrow();
+  expect(reviseAnnotation(item, gone, { status: "open" })).toMatchObject({ status: "done", questionText: "When?" });
+});
+
+test("a stale completion can neither restore a deleted question nor complete an absent mark", async () => {
+  const lib = await tempLibrary();
+  const { item, annotation } = await addSnippet(lib, { text: TEXT, intent: "question" });
+  const gone = reviseAnnotation(item, annotation, { status: "deleted" });
+  expect(() => reviseAnnotation(item, gone, { status: "done" }, "question")).toThrow();
+  const restored = reviseAnnotation(item, gone, { status: "open" });
+  expect(() => reviseAnnotation(item, restored, { status: "done" }, "apply")).toThrow();
+});

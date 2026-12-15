@@ -1,4 +1,5 @@
-import { findAnnotation, readAnnotations, reviseAnnotation, type Annotation, type Contribution } from "./annotations.ts";
+import { hasMark, markView } from "./marks.ts";
+import { findAnnotation, onlyQuestion, readAnnotations, reviseAnnotation, type Annotation, type Contribution } from "./annotations.ts";
 import { nowIso } from "./ids.ts";
 import { allItems, findItem, updateItemMeta, type Item, type QuestionMatch } from "./items.ts";
 import { paths, type Library } from "./library.ts";
@@ -35,11 +36,11 @@ export function listQuestions(lib: Library, opts: { skill?: string; item?: strin
   const source = opts.item ? findItem(lib, opts.item) : null;
   const all = items.flatMap((i) =>
     readAnnotations(i)
-      .filter((a) => a.intent === "question")
+      .filter((a) => hasMark(a, "question"))
       .map((a): QuestionView & { skills: string[] } => ({
-        ...a,
+        ...markView(a, "question"),
         item_title: i.meta.title,
-        typed: i.meta.type === "snippet" && !a.point && a.exact === i.body.trim(),
+        typed: i.meta.type === "snippet" && onlyQuestion(a) && !a.point && a.exact === i.body.trim(),
         skills: i.meta.skills,
         answers: (a.answers ?? []).map((c) => ({ ...c, item_title: c.item ? title.get(c.item) : undefined })),
         matches: matchedBy.get(a.id) ?? [],
@@ -78,7 +79,7 @@ export async function answerQuestion(lib: Library, ref: string, input: AnswerInp
   if (input.item) findItem(lib, input.item);
   return withLock(paths.lock(lib), () => {
     const { item, annotation } = findAnnotation(lib, ref);
-    if (annotation.intent !== "question") throw new Error(`${annotation.id} is a ${annotation.intent} highlight, not a question`);
+    if (annotation.status === "deleted" || !hasMark(annotation, "question")) throw new Error(`${annotation.id} is a ${annotation.intent} highlight, not a question`);
     let answers = annotation.answers ?? [];
     if (input.remove) {
       // Older contributions can share a ts; keep their first-match removal behavior.
@@ -104,7 +105,7 @@ export async function answerQuestion(lib: Library, ref: string, input: AnswerInp
       ...(input.done || input.card ? { status: "done" as const } : {}),
       // Plain Answered after an undone "Answered + card" asks for no card.
       ...(input.card ? { card: true } : input.done ? { card: undefined } : {}),
-    });
+    }, annotation.marks ? "question" : undefined);
     return { question, item };
   });
 }
@@ -112,7 +113,7 @@ export async function answerQuestion(lib: Library, ref: string, input: AnswerInp
 /** The question annotation `ref` names; throws when there is none, or it isn't a question. */
 export function questionFor(lib: Library, ref: string) {
   const { annotation } = findAnnotation(lib, ref);
-  if (annotation.intent !== "question") throw new Error(`${annotation.id} is not a question`);
+  if (annotation.status === "deleted" || !hasMark(annotation, "question")) throw new Error(`${annotation.id} is not a question`);
   return annotation;
 }
 

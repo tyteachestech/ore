@@ -108,10 +108,26 @@ journey("What to review: Deselect all and Select all flip every row in one click
   await until("every row unticked", async () => (await ticks()).every((t) => t === "false"));
   await pick.getByRole("button", { name: "Select all" }).click();
   await until("every row ticked", async () => (await ticks()).every((t) => t === "true"));
+  const second = pick.locator(".pick-row").nth(1);
+  const soloHint = async (what: string) => {
+    await pick.getByRole("heading").hover();
+    await second.locator(".name").hover();
+    await page.getByRole("tooltip").filter({ hasText: what }).waitFor();
+    const catches = await page.locator(".hint.through").evaluate((el) => {
+      const b = el.getBoundingClientRect();
+      return el.parentElement!.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2));
+    });
+    if (catches) throw new Error("the hint catches a click on the row behind it");
+  };
+  await soloHint("Option-click to select only this skill");
   await pick.locator(".pick-row").nth(1).click({ modifiers: ["Alt"] });
   await until("only the second row ticked", async () => (await ticks()).every((t, i) => t === String(i === 1)));
+  await soloHint("Option-click to select all");
   await pick.locator(".pick-row").nth(1).click({ modifiers: ["Alt"] });
   await until("⌥-click again ticks every row", async () => (await ticks()).every((t) => t === "true"));
+  await pick.locator(".pick-gems .near").first().hover();
+  await page.getByRole("tooltip").filter({ hasText: "one good answer from cut" }).waitFor();
+  if (await page.getByRole("tooltip").filter({ hasText: "Option-click" }).count()) throw new Error("the skill hint covers the gem hint");
   await page.keyboard.press("Escape");
 });
 

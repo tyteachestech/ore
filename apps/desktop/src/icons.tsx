@@ -71,6 +71,8 @@ export const BookOpen = line("BookOpen");
 
 export const BookOpenText = line("BookOpenText");
 
+export const Camera = line("Camera");
+
 export const CaretDown = line("CaretDown");
 
 export const CaretLeft = line("CaretLeft");

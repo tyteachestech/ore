@@ -27,8 +27,6 @@ type Toast = {
   settled?: "ok" | "bad";
   /** At most one toast per slot: a new one replaces it. */
   slot?: string;
-  /** Made while the iPhone's drawer was open, so by something done in it: it shows over the drawer, its Undo in reach. */
-  over?: boolean;
 };
 type Shown = Omit<Toast, "id" | "settled">;
 export type Progress = (message: string, done?: number, cancel?: () => void, detail?: string, slot?: string) => void;
@@ -81,10 +79,10 @@ export function useToast() {
       let item: Toast;
       if (i >= 0) {
         const was = ts[i]!;
-        item = { ...t, id: was.id, over: was.over, settled: was.kind === "progress" && t.kind !== "progress" ? (t.kind === "error" ? "bad" : "ok") : was.settled };
+        item = { ...t, id: was.id, settled: was.kind === "progress" && t.kind !== "progress" ? (t.kind === "error" ? "bad" : "ok") : was.settled };
         commit(ts.map((x, j) => (j === i ? item : x)));
       } else {
-        item = { ...t, id: ++next.current, over: PHONE && !!document.querySelector(".phone-shell.open") };
+        item = { ...t, id: ++next.current };
         // The oldest drops off, but never one that stays, nor a long step still running (an audiobook heard for
         // minutes would lose its only status to three quick changes).
         const all = [...ts, item];
@@ -347,7 +345,7 @@ export function useToast() {
     >
       <span className="sr-only">{said}</span>
       {toasts.map((t) => (
-        <div key={t.id} className="toast" data-id={t.id} data-kind={t.kind} data-over={t.over || undefined} role={t.kind === "error" ? "alert" : undefined}>
+        <div key={t.id} className="toast" data-id={t.id} data-kind={t.kind} role={t.kind === "error" ? "alert" : undefined}>
           {t.kind === "progress" ? <Matrix /> : t.settled && <Sprite rows={t.settled === "ok" ? CHECK : CROSS} className={`toast-mark ${t.settled}`} />}
           <span className="toast-body">
             <span className={t.done === undefined ? "toast-msg" : "toast-text"}>{t.message}</span>

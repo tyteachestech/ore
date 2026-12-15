@@ -349,6 +349,13 @@ journey("peeked sidebar: it stays while its own menu is open, and slides away on
   await page.getByRole("menu").waitFor();
   await until("it slides away under a menu of the page", async () => !(await shown()));
   await page.keyboard.press("Escape");
+  await peek();
+  await page.locator(".sidebar").getByRole("button", { name: "Search" }).click();
+  await page.getByRole("dialog", { name: "Command palette" }).waitFor();
+  await page.mouse.move(900, 400, { steps: 5 });
+  await until("it slides away while Search is open", async () => !(await shown()));
+  await page.keyboard.press("Escape");
+  await until("Esc from a hidden Search gives the keys back to Home", () => page.evaluate(() => !!document.activeElement?.closest(".home")));
   await page.getByRole("button", { name: "Show sidebar" }).click();
 });
 
@@ -1304,8 +1311,8 @@ journey("list search: a match in a highlight's note opens that highlight; ↵ on
   const search = page.getByLabel("Search sources");
   await search.fill("hold for kids");
   await page.locator(".row.hit").filter({ hasText: TESTING }).click();
-  const note = page.getByRole("dialog", { name: "Highlight" }).getByLabel("Note");
-  await until("the highlight's popup is open on its note", async () => (await note.isVisible()) && (await note.inputValue()) === "Does this hold for kids?");
+  const note = page.getByRole("dialog", { name: "Highlight" }).getByRole("textbox", { name: "Question", exact: true });
+  await until("the highlight's popup is open on its question", async () => (await note.isVisible()) && (await note.inputValue()) === "Does this hold for kids?");
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: /^All sources/ }).click();
   await search.fill("just a measurement");

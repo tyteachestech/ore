@@ -1,3 +1,4 @@
+import { hasMark } from "./marks.ts";
 import { markSkillDir, skillDir } from "./skill-path.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -72,7 +73,7 @@ function ideasFromItems(items: Item[], skill: string): DigIdea[] {
     .filter((i) => i.meta.skills.includes(skill))
     .flatMap((i) =>
       readAnnotations(i)
-        .filter((a) => a.intent === "card")
+        .filter((a) => hasMark(a, "card"))
         .map((a) => ({ id: a.id, item: i.meta.id, source: i.meta.title, text: (a.point ? a.note : a.exact)?.replace(/\s+/g, " ").trim() ?? "" })),
     )
     .filter((i) => i.text)

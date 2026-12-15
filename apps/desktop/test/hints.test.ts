@@ -55,14 +55,12 @@ describe("shortcut hints", () => {
 // that can't is listed here, by file and aria-label, with the reason.
 const ICON_ONLY_OK: Record<string, string> = {
   "Palette.tsx Clear": "phone only (PHONE): a touch screen has no hover",
-  "Reader.tsx Find in source": "phone only (PHONE): a touch screen has no hover",
-  "Reader.tsx readingFor(qs.length)": "phone only (PHONE): a touch screen has no hover",
   "IconPicker.tsx label(icon)": "one of hundreds of cells in the icon grid; the filter field names them, and a tooltip each would cost the grid its speed",
-  "phone/PhoneApp.tsx Open menu": "the phone app: a touch screen has no hover",
+  "phone/AddLink.tsx Close add": "the phone app: a touch screen has no hover",
+  "phone/PhoneApp.tsx Settings": "the phone app: a touch screen has no hover",
   "phone/PhoneApp.tsx Search": "the phone app: a touch screen has no hover",
   "phone/Settings.tsx Clear search": "the phone app: a touch screen has no hover",
   "phone/PhoneApp.tsx Add a source": "the phone app: a touch screen has no hover",
-  "phone/PhoneApp.tsx Close menu": "the phone app: a touch screen has no hover",
   "Menu.tsx label": "the phone's action sheet trigger (ActionSheet, PHONE): a touch screen has no hover",
   "editor/KeyboardBar.tsx Hide the keyboard": "the phone's keyboard bar (PHONE): a touch screen has no hover",
   "editor/KeyboardBar.tsx Add a picture": "the phone's keyboard bar (PHONE): a touch screen has no hover",

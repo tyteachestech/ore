@@ -144,3 +144,38 @@ export function rewriteImageUrls(md: string, resolve: (url: string) => string | 
   }
   return md;
 }
+
+/** Sites whose whole address reads as a Markdown file's name. */
+const MD_SITES = new Set(["obsidian.md", "agents.md", "point.md", "999.md"]);
+/** A name that is a file, not a site, by how its address is written: Notion keeps the capitals of CLAUDE.md there, where
+ *  a site's is lower case. A capital or underscore settles it; an all-lowercase .md or .py is a file too, unless it is a
+ *  known site or has a site's parts (www.abc.com.py); brew.sh and docs.rs stay sites. */
+const isFileName = (name: string) =>
+  !/^www\.|\.(?:com|org|net|edu|gov|gob|co)\.[a-z]+$/i.test(name) &&
+  (/^[\w.-]+\.(?:md|py|sh|rs|pl|zip|mov|ps|cc)$/i.test(name) && /[A-Z_]/.test(name) || (/^[\w.-]+\.(?:md|py)$/.test(name) && !MD_SITES.has(name)));
+
+/** A file's name that Notion (or another editor) turned into a link to a site of that name, as the plain name it was:
+ *  "[CLAUDE.md](http://CLAUDE.md)" led nowhere, or to whoever owns the address. Only http:// with the name itself as
+ *  its text: a link someone made says something else, or is https. Code is left as written. */
+export function unlinkFileNames(md: string): string {
+  if (!/\]\(<?http:\/\/[\w.-]+\.[a-z]{2,3}\/?>?\)/i.test(md)) return md;
+  const { fromMarkdown } = require("mdast-util-from-markdown") as typeof import("mdast-util-from-markdown");
+  type Node = { type: string; url?: string; value?: string; children?: Node[]; position?: { start: { offset?: number }; end: { offset?: number } } };
+  const found: Node[] = [];
+  // The name may be in bold or set as code inside its link, and __init__.py reads as bold though it is the name.
+  const words = (n: Node): string | undefined => n.value ?? (n.children?.length === 1 ? words(n.children[0]!) : undefined);
+  const inside = (n: Node) => md.slice(n.children![0]!.position!.start.offset!, n.children!.at(-1)!.position!.end.offset!);
+  const walk = (n: Node) => {
+    const name = n.type === "link" && n.children?.length ? /^http:\/\/([^/]+)\/?$/.exec(n.url!)?.[1] : undefined;
+    const text = name && [n.children!.length === 1 ? words(n.children![0]!) : undefined, inside(n).replace(/\\/g, "")];
+    if (name && text && isFileName(name) && text.some((t) => t?.toLowerCase() === name.toLowerCase())) found.push(n);
+    else n.children?.forEach(walk);
+  };
+  walk(fromMarkdown(md));
+  for (const n of found.reverse()) {
+    // Bare, __init__.py would show as a bold "init": its underscores are escaped.
+    const name = inside(n).replace(/^__(\w+)__(?=\.)/, "\\_\\_$1\\_\\_");
+    md = md.slice(0, n.position!.start.offset!) + name + md.slice(n.position!.end.offset!);
+  }
+  return md;
+}

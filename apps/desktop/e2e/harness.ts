@@ -1,5 +1,6 @@
 // What every file of journeys in e2e/journeys/ shares: the mock the app runs on, how a page is opened, the rules
 // every journey is held to, the helpers more than one file uses, and the run itself. How to run: e2e/journeys.ts.
+import { newMutedPage } from "./test-page";
 import { controlsScript, KNOWN } from "./controls";
 import { middayZone } from "./midday";
 import { chromium, devices, webkit, type Browser, type Locator, type Page } from "playwright";
@@ -168,7 +169,7 @@ async function phoneApp(): Promise<string> {
   }
   phoneVite = { url, stop: () => vite.kill() };
   // Loaded once first: what vite bundles on a first load (and the reload that follows) lands before any journey.
-  const warm = await (await safariBrowser()).newPage();
+  const warm = await newMutedPage(await safariBrowser());
   await warm.goto(url);
   await warm.locator(".phone-app").waitFor({ timeout: 30000 }).catch(() => {});
   await Bun.sleep(1000);
@@ -187,7 +188,7 @@ export const phoneOnMacLibrary = () => openPhone((shell ??= serveShell(() => LIB
  *  `shellPort`: a stand-in for the shell's library commands, so the phone mounts a folder instead of the snapshot. */
 async function openPhone(shellPort?: number): Promise<Page> {
   const url = await phoneApp();
-  const page = await (await safariBrowser()).newPage({ ...devices["iPhone 14"], viewport: { width: 390, height: 844 }, colorScheme: "dark" });
+  const page = await newMutedPage(await safariBrowser(), { ...devices["iPhone 14"], viewport: { width: 390, height: 844 }, colorScheme: "dark" });
   page.setDefaultTimeout(8000);
   if (COVERAGE) await page.coverage.startJSCoverage({ resetOnNavigation: false });
   // Named for the journey, as `open` does: a page error on a phone page once came with no name (F86).
@@ -224,7 +225,7 @@ const CHECKED_IN = `try {
 
 async function open(url: string, engine: Engine): Promise<Page> {
   if (engine === "phone") return openPhone();
-  const page = await (engine === "webkit" ? await safariBrowser() : browser).newPage({ viewport: { width: 1280, height: 800 } });
+  const page = await newMutedPage(engine === "webkit" ? await safariBrowser() : browser, { viewport: { width: 1280, height: 800 } });
   page.setDefaultTimeout(8000);
   if (COVERAGE) await page.coverage.startJSCoverage({ resetOnNavigation: false });
   // Named for the journey that opened the page, also when it comes as the page closes (a request still in flight).
@@ -542,6 +543,14 @@ export async function settled(page: Page, ms = 20_000) {
   });
 }
 
+/** Waits until a note's last edit is in its file, before a reload reads it back. The editor reports an edit 200 ms
+ *  after typing stops and the note saves 800 ms after that; a reload sooner left the write to the page's own
+ *  last-moment save, a request sent as the page goes, which the browser may drop (F1420). */
+export async function noteSaved(page: Page) {
+  await page.waitForTimeout(1100);
+  await settled(page);
+}
+
 /** Waits until a check holds, for a step that saves in the background. */
 export async function until(what: string, ok: () => Promise<boolean>, ms = 5000) {
   for (const end = Date.now() + ms; Date.now() < end; await Bun.sleep(100)) if (await ok()) return;
@@ -804,7 +813,7 @@ export const failNext = (page: Page, command: string, why: string | null) => pag
 
 // —— the iPhone build (D78): WebKit at 390×844, every press a real touch ——
 
-/** A real touch on the middle of what the locator finds, once it has stopped moving (a drawer or sheet sliding in). */
+/** A real touch on the middle of what the locator finds, once it has stopped moving (a page or sheet sliding in). */
 export async function tap(page: Page, target: Locator) {
   const el = target.first();
   await el.scrollIntoViewIfNeeded();
@@ -833,10 +842,15 @@ export async function tapFact(page: Page, text = "An answer from memory", sure =
   if (await page.locator(".phone-full .review-retry").count()) await tap(page, page.locator(".phone-full #review-check"));
 }
 
-/** Opens a source from the drawer's Sources, by its title. */
+/** Go to a tab by its visible name, leaving its scroll alone if already there. */
+export async function phoneTab(page: Page, name: "Today" | "Feed" | "Sources" | "Skills") {
+  const button = page.getByRole("navigation", { name: "Library" }).getByRole("button", { name, exact: true });
+  if (await button.getAttribute("aria-current") !== "page") await tap(page, button);
+}
+
+/** Opens a source from the Sources tab, by its title. */
 export async function phoneSource(page: Page, title: string) {
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Sources" }));
+  await phoneTab(page, "Sources");
   await tap(page, page.locator(".phone-sources button").filter({ hasText: title }));
   await phoneReaderReady(page);
 }
@@ -855,7 +869,7 @@ export async function phoneReaderReady(page: Page) {
 export async function press(page: Page, target: Locator, ms = 650) {
   let b = (await target.first().boundingBox())!;
   for (let i = 0; i < 20; i++) {
-    await Bun.sleep(50); // Once a sliding drawer or sheet has stopped.
+    await Bun.sleep(50); // Once a sliding page or sheet has stopped.
     const now = (await target.first().boundingBox())!;
     if (now.x === b.x && now.y === b.y) break;
     b = now;
@@ -1049,7 +1063,7 @@ export async function askFieldIsPlain(page: Page, panel: Locator) {
   const drawn = await field.evaluate((el) => {
     const box = (e: Element) => { const s = getComputedStyle(e); return { line: s.borderTopWidth, edge: s.boxShadow, gap: s.marginTop }; };
     const row = document.querySelector(".cp-row .cp-text")!.getBoundingClientRect();
-    return { wrap: box(el.parentElement!), field: box(el), left: el.getBoundingClientRect().left + parseFloat(getComputedStyle(el).paddingLeft) - row.left, heads: [...document.querySelectorAll(".cp-head")].map((h) => h.getBoundingClientRect().height) };
+    return { wrap: box(el.parentElement!), field: box(el), left: el.getBoundingClientRect().left + parseFloat(getComputedStyle(el).paddingLeft) - row.left, heads: [...document.querySelectorAll(".cp-head, .cp-section h3")].map((h) => h.getBoundingClientRect().height) };
   });
   if (drawn.wrap.line !== "0px" || drawn.wrap.gap !== "0px") throw new Error(`a line or a gap sits over the new question: ${JSON.stringify(drawn.wrap)}`);
   if (drawn.field.line !== "0px" || drawn.field.edge !== "none") throw new Error(`the new question is typed in a box: ${JSON.stringify(drawn.field)}`);
@@ -1059,7 +1073,7 @@ export async function askFieldIsPlain(page: Page, panel: Locator) {
 
 /** The quick quiz window (D76), as a second page on the same library; `quiz-open` shows it. */
 export async function openQuiz(): Promise<Page> {
-  const quiz = await browser.newPage({ viewport: { width: 680, height: 520 } });
+  const quiz = await newMutedPage(browser, { viewport: { width: 680, height: 520 } });
   quiz.setDefaultTimeout(8000);
   const of = running;
   quiz.on("pageerror", (e) => errors.push(`${of}: ${e.message}`));

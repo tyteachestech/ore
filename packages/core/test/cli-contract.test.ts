@@ -1,7 +1,8 @@
 // What an agent relies on when it drives `ore` (Codex sweep 3, cli): a command that fails changes nothing
 // and exits non-zero, `--json` stays JSON, and what doctor suggests clears what it found.
 import { describe, expect, test } from "bun:test";
-import { appendFileSync, chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { addHighlight, reviseAnnotation } from "../src/annotations.ts";
+import { appendFileSync, chmodSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { findCard, writeNewCard } from "../src/cards.ts";
 import { doctor } from "../src/doctor.ts";
@@ -22,6 +23,18 @@ async function ore(root: string, args: string[], opts: { stdin?: string; env?: R
 }
 
 describe("the CLI as an agent drives it", () => {
+  test("excerpt returns only the opening words from a listed path, without refreshing or indexing the library", async () => {
+    const lib = await tempLibrary();
+    const item = await addText(lib, "# Spacing\n\n## How to learn\n\nSpace **practice** over [days](https://example.org/).\n\nAnother paragraph.");
+    writeFileSync(paths.agents(lib), "My earlier copy");
+    writeFileSync(join(lib.root, ".ore/agents-written"), "an older template");
+    const r = await ore(lib.root, ["excerpt", relative(lib.root, item.docPath), "--json"]);
+    expect(r.err).toBe("");
+    expect(JSON.parse(r.out)).toEqual([{ id: item.meta.id, text: "Space practice over days." }]);
+    expect(readFileSync(paths.agents(lib), "utf8")).toBe("My earlier copy");
+    expect(readdirSync(join(lib.root, ".index"))).toEqual([]);
+  });
+
   test("an edit with an unknown skill changes nothing, not even the title before it", async () => {
     const lib = await tempLibrary();
     const item = await addText(lib, "# Spacing\n\nSpaced practice beats massed practice.");
@@ -230,4 +243,19 @@ describe("what the app sends", () => {
     expect(named.err).toBe("");
     expect((JSON.parse(named.out) as { name: string }).name).toBe("-1 habits");
   });
+});
+
+test("show --annotations reports each active mark and its words once, leaving hidden plans out", async () => {
+  const lib = await tempLibrary();
+  const item = await addText(lib, "# Practice\n\nTry retrieval.");
+  const a = addHighlight(item, { exact: "Try retrieval.", intent: "card", note: "Main idea" });
+  const both = reviseAnnotation(item, a, { marks: ["card", "question", "apply"], questionText: "How often?", plan: "Sketch it" });
+  const show = async () => (await ore(lib.root, ["show", item.meta.id, "--annotations"])).out;
+  const shown = await show();
+  expect(shown).toContain("Main idea");
+  expect(shown).toContain("How often?");
+  expect(shown).toContain("Sketch it");
+  expect(shown.split(a.id)).toHaveLength(2);
+  reviseAnnotation(item, both, { marks: ["card", "question"] });
+  expect(await show()).not.toContain("Sketch it");
 });
