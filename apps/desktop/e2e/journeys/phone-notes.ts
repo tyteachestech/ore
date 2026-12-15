@@ -551,8 +551,7 @@ journey("phone: the note's keyboard bar moves a block, edits a table and adds a 
 // The every-control sweep sees a cut word or a short tap only on a screen a journey reaches at that text size (cut text, small tap).
 journey("phone: at iOS's largest text a filter's chip holds its words whole, and the rows of the note's + menu stay 44 pt apart (F-new-large-text-rows)", async (page) => {
   await page.evaluate(() => document.documentElement.style.setProperty("--type", String(28 / 17)));
-  await tap(page, page.getByRole("button", { name: "Open menu" }));
-  await tap(page, page.locator(".phone-drawer button").filter({ hasText: "Sources" }));
+  await phoneTab(page, "Sources");
   await tap(page, page.getByRole("button", { name: /^Filter by/ }));
   await tap(page, page.locator(".action-sheet .pick-row").filter({ hasText: "Kind" }));
   await tap(page, page.locator(".action-sheet").getByRole("checkbox", { name: /^Audio/ }));
