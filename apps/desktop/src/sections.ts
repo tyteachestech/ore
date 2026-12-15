@@ -25,6 +25,21 @@ export function sectionAt(list: Section[], t: number): string | undefined {
   return title;
 }
 
+/** A few pixels of leeway either side of a mark, even on a long audiobook. At the same
+ *  instant the last tick is the one drawn on top. The rest of the bar still names its section. */
+export function tickAt<T extends { t: number }>(ticks: T[], time: number, total: number, width: number): T | undefined {
+  let nearest: T | undefined;
+  let distance = 6 * total / width;
+  for (const tick of ticks) {
+    const d = Math.abs(time - tick.t);
+    if (tick.t >= 0 && tick.t <= total && d <= distance) {
+      distance = d;
+      nearest = tick;
+    }
+  }
+  return nearest;
+}
+
 /** The tip's centre along the bar, kept whole inside it. */
 export function tipX(x: number, bar: number, tip: number): number {
   return Math.max(tip / 2, Math.min(x, bar - tip / 2));

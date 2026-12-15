@@ -1105,6 +1105,11 @@ body.resizing iframe { pointer-events: none; }
 .scrub-tip { position: absolute; bottom: calc(100% + 6px); transform: translateX(-50%); display: flex; gap: 8px; align-items: baseline; max-width: min(320px, 100%); padding: 4px 8px; border-radius: 4px; background: var(--bg-raised); box-shadow: var(--float); font-size: 12px; white-space: nowrap; pointer-events: none; z-index: 2; }
 .scrub-tip b { font-weight: 500; font-variant-numeric: tabular-nums; color: var(--text); }
 .scrub-tip span { overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
+.scrub-tick.marked { width: 5px; height: 10px; margin-left: -2.5px; border-radius: 4px; }
+.scrub-tip.marked { align-items: center; gap: 10px; padding: 8px 12px; border-radius: 8px; background: var(--bg-float); }
+.scrub-tip.below { top: calc(100% + 6px); bottom: auto; }
+.scrub-tip.marked b { font-family: var(--mono); }
+.scrub-tip.marked span { color: var(--text); font-size: 13px; }
 .popover.speed { width: 330px; padding: 14px 14px 12px; }
 .speed-head { font-weight: 600; color: var(--muted); margin-bottom: 12px; }
 .speed-head b { color: var(--text); font-variant-numeric: tabular-nums; }

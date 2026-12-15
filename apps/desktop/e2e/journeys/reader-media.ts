@@ -95,7 +95,7 @@ journey("original: a PDF's side panel has an Original tab that draws its page, f
   }
 });
 
-journey("a recording plays in place: its player over the transcript, his highlights as ticks, a stamp seeks it, Space plays and pauses (D167)", async (page) => {
+journey("a recording plays in place: its player over the transcript, its marked words and colours on hover, a stamp seeks it, Space plays and pauses (D167)", async (page) => {
   await openSource(page, "Lecture 4");
   const player = page.locator(".player.audio");
   await player.waitFor();
@@ -105,6 +105,37 @@ journey("a recording plays in place: its player over the transcript, his highlig
   const lefts = await player.locator(".scrub-tick").evaluateAll((ts) => ts.map((t) => parseFloat((t as HTMLElement).style.left)));
   // "the memory gets stronger" is spoken at about 0:15 (word times spread over its cue), "The gap only shows" at 0:30.
   if (!(lefts[0]! > 15 && lefts[0]! < 32 && lefts[1]! > 45 && lefts[1]! < 55)) throw new Error(`ticks at ${lefts}`);
+  const tip = player.locator(".scrub-tip");
+  for (const [n, kind, phrase] of [[0, "keep", "the memory gets stronger"], [1, "question", "The gap only shows after a delay"]] as const) {
+    const mark = player.locator(".scrub-tick").nth(n);
+    const r = (await mark.boundingBox())!;
+    // A little before the tick still previews the mark's own time, without seeking.
+    await page.mouse.move(r.x + r.width / 2 - 3, r.y + r.height / 2);
+    await tip.waitFor();
+    if (!(await tip.innerText()).includes(phrase)) throw new Error(`hovering the ${kind} tick hid its passage`);
+    if (n === 1 && (await tip.locator("b").innerText()) !== "0:30") throw new Error("the preview did not name the marked time");
+    const ink = await page.locator(`.collected-chip.${kind} svg`).evaluate((el) => getComputedStyle(el).color);
+    if ((await mark.evaluate((el) => getComputedStyle(el).backgroundColor)) !== ink || (await tip.locator("b").evaluate((el) => getComputedStyle(el).color)) !== ink) {
+      throw new Error(`the ${kind} mark and its time should match the highlight colour`);
+    }
+  }
+  await player.locator(".scrub").hover({ position: { x: 4, y: 8 } });
+  await until("away from the mark, the clock follows the pointer again", async () => (await tip.innerText()).trim() === "0:00");
+  if (!(await player.locator(".time").innerText()).startsWith("0:00")) throw new Error("previewing a mark moved playback");
+  // The player sticks to the top while he reads on. Its preview still has to fit inside the scroll area.
+  const view = page.viewportSize()!;
+  await page.setViewportSize({ ...view, height: 320 });
+  const scroll = page.locator(".reader-scroll");
+  await scroll.evaluate((el) => el.scrollTop = el.scrollHeight);
+  const pin = (await player.locator(".scrub-tick").last().boundingBox())!;
+  await page.mouse.move(pin.x + pin.width / 2, pin.y + pin.height / 2);
+  await tip.filter({ hasText: "The gap only shows" }).waitFor();
+  if ((await tip.boundingBox())!.y < (await scroll.boundingBox())!.y) throw new Error("the pinned player clips the passage preview");
+  await player.locator(".scrub").hover({ position: { x: 4, y: 8 } });
+  await until("the pinned clock leaves the mark", async () => (await tip.innerText()).trim() === "0:00");
+  if ((await tip.boundingBox())!.y < (await scroll.boundingBox())!.y) throw new Error("the pinned player clips the clock too");
+  await page.setViewportSize(view);
+  await scroll.evaluate((el) => el.scrollTop = 0);
   await page.locator(".doc .ts").filter({ hasText: "00:30" }).click();
   await until("the stamp seeks the recording", async () => /^0:3\d/.test((await player.locator(".time").innerText()).trim()));
   await until("and plays it", async () => (await player.getByRole("button", { name: "Pause" }).count()) === 1);

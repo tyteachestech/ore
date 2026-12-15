@@ -1179,11 +1179,16 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const ticks = useMemo(() => {
     const index = idx.current;
     if (!words || !index) return [];
-    return painted.flatMap(({ r }) => {
+    return painted.flatMap(({ a, r }) => {
       const i = wordAtOffset(words, skeletonOffset(index, r.startContainer, r.startOffset));
-      return i >= 0 ? [words.time[i]!] : [];
+      if (i < 0) return [];
+      const mark = !PHONE && audio ? {
+        intent: marksOf(a).length > 1 ? "keep" as const : a.intent,
+        text: (a.point && markText(a, "keep")) || r.toString(),
+      } : undefined;
+      return [{ t: words.time[i]!, mark }];
     });
-  }, [words, painted]);
+  }, [words, painted, audio]);
 
   /** The outline's top headings at the time each is first spoken: cuts and hover titles on the scrubber. */
   const talkParts = useMemo(() => {
