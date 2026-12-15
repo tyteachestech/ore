@@ -1377,6 +1377,8 @@ journey("explain: a reworded question whose save fails is saved by the next ↵,
   await until("the caret stays in the field, so Esc can't close over his words", () => field.evaluate((el) => el === document.activeElement));
   await field.press("Enter");
   await until("the next ↵ saves the same words", async () => (await questions()).includes(reworded));
+  // On a fast save the dialog closes before the control sweep gets a quiet frame to read the question icon.
+  await page.evaluate(() => (window as unknown as { __controlsCheck: () => Promise<string[]> }).__controlsCheck());
   await learn.getByRole("button", { name: "Later" }).click();
   await learn.waitFor({ state: "detached" });
 });

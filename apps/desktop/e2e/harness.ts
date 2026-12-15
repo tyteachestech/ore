@@ -203,6 +203,7 @@ async function openPhone(shellPort?: number): Promise<Page> {
   await page.addInitScript(controlsScript(true));
   if (process.env.ORE_E2E_SLABS) await page.addInitScript(`window.__ORE_SLABS = { slice: 400, reach: 0.5 }`);
   await page.addInitScript(CHECKED_IN);
+  if (process.env.ORE_E2E_TYPE) await page.addInitScript(`addEventListener("DOMContentLoaded", () => { const set = () => document.documentElement.style.setProperty("--type", "${Number(process.env.ORE_E2E_TYPE)}"); set(); setInterval(set, 200); })`);
   await page.goto(url);
   await page.locator(".phone-app").waitFor();
   // Opened means the library is read: a journey that relaunches at once (page.reload) cut the read of

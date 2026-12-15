@@ -548,6 +548,31 @@ journey("phone: the note's keyboard bar moves a block, edits a table and adds a 
   }
 }, "phone");
 
+// The every-control sweep sees a cut word or a short tap only on a screen a journey reaches at that text size (cut text, small tap).
+journey("phone: at iOS's largest text a filter's chip holds its words whole, and the rows of the note's + menu stay 44 pt apart (F1577)", async (page) => {
+  await page.evaluate(() => document.documentElement.style.setProperty("--type", String(28 / 17)));
+  await phoneTab(page, "Sources");
+  await tap(page, page.getByRole("button", { name: /^Filter by/ }));
+  await tap(page, page.locator(".action-sheet .pick-row").filter({ hasText: "Kind" }));
+  await tap(page, page.locator(".action-sheet").getByRole("checkbox", { name: /^Audio/ }));
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("Escape");
+  await page.locator(".action-sheet").waitFor({ state: "detached" });
+  const chip = page.locator(".phone-filter-tag > span").first();
+  await chip.waitFor();
+  const [words, box] = await chip.evaluate((el) => [el.scrollHeight, el.clientHeight]);
+  if (words! > box! + 1) throw new Error(`the chip's words are ${words} px high in a ${box} px chip`);
+  await tap(page, page.locator(".phone-filter-tag").first());
+  await tap(page, page.locator(".phone-sources li").filter({ hasText: "Testing Effect" }).first());
+  await tap(page, page.locator(".phone-tools button").filter({ hasText: "Note" }));
+  await tap(page, page.locator(".phone-reader [contenteditable=true]").first().locator("p").first());
+  await tap(page, page.locator(".kb-bar").getByRole("button", { name: "Add a block" }));
+  await page.locator(".note-menu").waitFor();
+  // Each row's words lie inside the row, so no row's words take the touch meant for the next.
+  const over = await page.locator(".note-menu-row").evaluateAll((rows) => rows.flatMap((r) => { const q = r.getBoundingClientRect(), l = r.querySelector(".label")?.getBoundingClientRect(); return q.height < 44 || (l && (l.top < q.top - 0.5 || l.bottom > q.bottom + 0.5)) ? [`${r.textContent}: row ${q.height} px, words ${l?.height} px`] : []; }));
+  if (over.length) throw new Error(`rows whose words run out of them: ${over.slice(0, 3).join("; ")}`);
+}, "phone");
+
 journey("phone: the note's keyboard bar fits the screen, and the + menu stays under the header with the keyboard up", async (page) => {
   // ten 44pt buttons on a 402pt screen put Hide the keyboard past the edge, with nothing to say the bar scrolls.
   await phoneSource(page, TESTING);

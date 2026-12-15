@@ -10,6 +10,14 @@
 //   no name       a control VoiceOver can land on has nothing to read out
 //   stray ring    iPhone: the focus ring is drawn round most of the window: a page given focus so VoiceOver or the keys start there (#617)
 //   dead press    a press on a control changes nothing on screen within a second
+//   low contrast text he reads is under WCAG AA against what is behind it: 4.5:1, or 3:1 for large text (24 px, or
+//                 18.66 px bold). Not a switched-off control's, nor text over a picture or a gradient
+//   no ring       a control holding the keyboard's focus draws nothing for it: no outline, and no rule for its focus
+//                 that changes its edge, fill or shadow (a field's caret is its mark)
+//   faint ring    the focus outline is under 3:1 against what it is drawn on (WCAG 1.4.11)
+//   cut text      iPhone: a control's words are cut off in height or run out of the control (seen at the largest
+//                 text: the journeys that set iOS's Larger Text reach it; ORE_E2E_TYPE=1.647 with ORE_E2E_SURVEY
+//                 runs every phone journey at that size and lists what the sweep saw)
 //   silent wait   a press started a call that is still out two seconds later, and nothing in view says Ore is working
 //                 (Nielsen's first heuristic, visibility of system status; Apple's HIG on progress indicators: Tyler
 //                 2026-12-05, after an audiobook heard for 20 minutes showed its wait only at the top of the book)
@@ -117,7 +125,16 @@ export function sweep(phone: boolean) {
     }
     return false;
   };
-  const opacity = (el: Element) => { let o = 1; for (let a: Element | null = el; a && a !== document.body; a = a.parentElement) o *= Number(getComputedStyle(a).opacity); return o; };
+  const opacity = (el: Element, reading = false) => {
+    let o = 1;
+    for (let a: Element | null = el; a && a !== document.body; a = a.parentElement) {
+      const alpha = Number(getComputedStyle(a).opacity);
+      // A drag dims the row left behind or the panel about to close (D304). Still test the words at rest.
+      if (reading && alpha < 1 && a.matches(".row.dragged, .app.folding .sidebar > *, .mynotes.folding > :not(.divider)")) continue;
+      o *= alpha;
+    }
+    return o;
+  };
 
   // Cut by the side of the screen itself, and his to tap there: the box it runs over, or null. Not cut by a strip that
   // scrolls sideways (which clips it first), nor a page pushed aside beneath the next one.
@@ -150,7 +167,140 @@ export function sweep(phone: boolean) {
       }));
   };
 
+
+  // A CSS colour as [r, g, b, a], whatever the engine wrote it as (rgb, color(srgb …), oklch): painted and read back.
+  const inks = new Map<string, [number, number, number, number]>();
+  let colorContext: CanvasRenderingContext2D | null | undefined;
+  const ink = (css: string): [number, number, number, number] => {
+    let c = inks.get(css);
+    if (c) return c;
+    const m = /^rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?\)$/.exec(css);
+    if (m) c = [Number(m[1]), Number(m[2]), Number(m[3]), m[4] === undefined ? 1 : Number(m[4])];
+    else {
+      colorContext ??= Object.assign(document.createElement("canvas"), { width: 1, height: 1 }).getContext("2d", { willReadFrequently: true });
+      if (!colorContext) return [0, 0, 0, 0];
+      colorContext.clearRect(0, 0, 1, 1);
+      // A colour the canvas can't read keeps the one before it: start from none, so it reads as nothing.
+      colorContext.fillStyle = "rgba(0, 0, 0, 0)";
+      colorContext.fillStyle = css;
+      colorContext.fillRect(0, 0, 1, 1);
+      const d = colorContext.getImageData(0, 0, 1, 1).data;
+      c = [d[0]!, d[1]!, d[2]!, d[3]! / 255];
+    }
+    inks.set(css, c);
+    return c;
+  };
+  const compositeOver = (top: readonly number[], under: readonly number[]) => [0, 1, 2].map((i) => top[i]! * top[3]! + under[i]! * (1 - top[3]!));
+  const lum = (c: readonly number[]) => { const f = (v: number) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return 0.2126 * f(c[0]!) + 0.7152 * f(c[1]!) + 0.0722 * f(c[2]!); };
+  const ratio = (a: readonly number[], b: readonly number[]) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x! + 0.05) / (y! + 0.05); };
+  // The colour behind `el`, from its own fill down through its ancestors to the first solid one; null over a picture,
+  // a gradient or a blur (not one colour), or when nothing solid lies under it.
+  const ground = (el: Element | null): number[] | null => {
+    const fills: [number, number, number, number][] = [];
+    for (let a = el; a; a = a.parentElement) {
+      const s = getComputedStyle(a);
+      if (s.backgroundImage !== "none" || (s.backdropFilter && s.backdropFilter !== "none")) return null;
+      const c = ink(s.backgroundColor);
+      if (c[3] > 0) fills.push(c);
+      if (c[3] >= 0.995) return fills.reduceRight<number[]>((under, top) => compositeOver(top, under), [0, 0, 0]);
+      // A layer of its own (fixed, a popup) with no fill lies over whatever is under it, which its ancestors are not.
+      if (a !== el && /^(fixed|absolute)$/.test(s.position) && !fills.length) return null;
+    }
+    return null;
+  };
+  // Words he reads against what they are drawn on. One finding for each kind of text on a screen, not for each row.
+  const contrast = () => {
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const done = new Set<Element>();
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const el = n.parentElement;
+      if (!el || done.has(el) || !n.textContent?.trim()) continue;
+      done.add(el);
+      if (!el.closest(".app, .phone-app, [role='dialog'], [role='menu'], [role='listbox'], .popover, .popup, .toast")) continue;
+      // His own colours (a note's text), a source's own (its code, its tables), and what no one reads as words.
+      if (el.closest(".ProseMirror, pre, code, .katex, math, svg, .doc td.covered, [data-contrast='own']")) continue;
+      if (!el.getClientRects().length || el.closest("[inert], :is([role=dialog], [role=menu], [role=listbox], [role=tooltip])[data-state=closed]") || el.closest(":disabled, [aria-disabled='true']")) continue;
+      const s = getComputedStyle(el);
+      if (s.visibility === "hidden" || opacity(el) < 0.05 || moving(el)) continue;
+      const range = document.createRange();
+      range.selectNodeContents(n);
+      const r = range.getClientRects()[0];
+      if (!r || r.width < 2 || r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) continue;
+      // On top where it is drawn: text under a sheet, or clipped away, is not text he is reading.
+      const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      if (at && !(at === el || el.contains(at) || at.contains(el)) && getComputedStyle(el).pointerEvents !== "none") continue;
+      const bg = ground(el);
+      if (!bg) continue;
+      const fg = ink(s.color);
+      const o = opacity(el, true);
+      const drawn = compositeOver([fg[0], fg[1], fg[2], fg[3] * o], bg);
+      const px = parseFloat(s.fontSize);
+      const need = px >= 24 || (px >= 18.66 && Number(s.fontWeight) >= 700) ? 3 : 4.5;
+      const got = ratio(drawn, bg);
+      if (got < need) add("low contrast", el, `${got.toFixed(2)}:1, under ${need}:1 (${s.color}${o < 1 ? ` at ${o.toFixed(2)} opacity` : ""} on rgb(${bg.map(Math.round).join(", ")}), ${px} px)`);
+    }
+  };
+  // Cut in height, or run out of the control they are in: a button whose words no longer fit (F100).
+  const cutText = (el: Element) => {
+    for (const t of [el, ...el.querySelectorAll("*")]) {
+      if (![...t.childNodes].some((n) => n.nodeType === 3 && n.textContent?.trim()) || !t.getClientRects().length) continue;
+      // Words kept for VoiceOver alone (a 1 px box) are not words he sees.
+      if (t.clientHeight <= 1 || t.clientWidth <= 1) continue;
+      const s = getComputedStyle(t);
+      if (s.overflowY !== "visible" && !/auto|scroll/.test(s.overflowY) && t.scrollHeight > t.clientHeight + 2 && !/\d/.test(s.webkitLineClamp)) return add("cut text", el, `its words are ${t.scrollHeight} px high in ${t.clientHeight} px`);
+      if (t === el) continue;
+      const [r, q] = [t.getBoundingClientRect(), el.getBoundingClientRect()];
+      if (getComputedStyle(el).overflow === "visible" && s.position !== "absolute" && (r.bottom > q.bottom + 2 || r.top < q.top - 2 || r.right > q.right + 2 || r.left < q.left - 2)) return add("cut text", el, `its words run ${Math.round(Math.max(r.bottom - q.bottom, q.top - r.top, r.right - q.right, q.left - r.left))} px out of it`);
+    }
+  };
+  // The rules that say what a focus looks like: any with :focus in its selector that sets something drawn.
+  let focusRules: { parts: string[] }[] | undefined;
+  // An outline counts by its style alone: `outline: none` also sets a colour and a width.
+  // A shorthand set from a variable has no longhand to read until it is used, so the shorthands are named too.
+  const DRAWN = ["outline-style", "box-shadow", "background", "border", "background-color", "background-image", "border-color", "border-top-color", "border-bottom-color", "border-left-color", "border-right-color", "color", "text-decoration-line", "opacity", "fill", "stroke"];
+  const focusLooks = () => {
+    if (focusRules) return focusRules;
+    focusRules = [];
+    const walk = (rules: CSSRuleList) => {
+      for (const r of rules) {
+        if (r instanceof CSSMediaRule && !matchMedia(r.conditionText).matches) continue;
+        if (!(r instanceof CSSStyleRule)) { if ("cssRules" in r) walk((r as CSSGroupingRule).cssRules); continue; }
+        if (!r.selectorText.includes(":focus")) continue;
+        const draws = DRAWN.some((p) => { const v = r.style.getPropertyValue(p); return v && !/^(none|0(px)?|transparent|initial|inherit|unset)$/.test(v.trim()); });
+        if (draws) focusRules!.push({ parts: r.selectorText.split(/,(?![^(]*\))/).filter((p) => p.includes(":focus")) });
+      }
+    };
+    for (const sheet of document.styleSheets) { try { walk(sheet.cssRules); } catch { /* another origin's sheet */ } }
+    return focusRules;
+  };
+  const keyRing = () => {
+    const el = document.activeElement as HTMLElement | null;
+    if (!el || el === document.body || !el.matches(CONTROLS) || !live(el) || moving(el)) return;
+    let shown = false;
+    try { shown = el.matches(":focus-visible"); } catch { /* an engine without it */ }
+    if (!shown) return;
+    // A field's caret is its mark.
+    if (el.matches("input:not([type='checkbox'], [type='radio'], [type='range'], [type='button'], [type='submit']), textarea, [contenteditable='true']")) return;
+    // A row of a menu or a list he arrows through is lit as the row he is on (Radix, cmdk), not ringed.
+    if (el.matches('[data-highlighted], [data-selected="true"], [role="option"][aria-selected="true"]')) return;
+    const s = getComputedStyle(el);
+    if (s.outlineStyle !== "none" && parseFloat(s.outlineWidth) > 0) {
+      const on = ground(parseFloat(s.outlineOffset) < 0 ? el : el.parentElement);
+      const c = ink(s.outlineColor);
+      if (on) { const got = ratio(compositeOver(c, on), on); if (got < 3) add("faint ring", el, `its focus outline is ${got.toFixed(2)}:1 on what is behind it, under 3:1 (${s.outlineColor} on rgb(${on.map(Math.round).join(", ")}))`); }
+      return;
+    }
+    // No outline: a rule for its focus that draws something, on it, inside it, or on what holds it.
+    const near = (x: Element) => x === el || el.contains(x) || x.contains(el);
+    for (const { parts } of focusLooks())
+      for (const part of parts) {
+        try { if ([...document.querySelectorAll(part.replace(/::[\w-]+(\([^)]*\))?\s*$/, ""))].some(near)) return; } catch { /* a selector this engine can't read */ }
+      }
+    add("no ring", el, "it holds the keyboard's focus and nothing is drawn for it");
+  };
+
   const look = () => {
+    contrast();
     // A journey that narrows the window (setViewportSize) can be looked at in the moment WebKit has the new
     // innerWidth and the old layout: on a bare page with one full-width block, 1 shrink in 40 read 320, with the
     // page still laid out (clientWidth) and scrolling 390 wide (F1349). A page that really scrolls
@@ -171,6 +321,7 @@ export function sweep(phone: boolean) {
       if (inText) continue;
       if (offScreen(el)) stillCut(el);
       if (!whole) continue;
+      cutText(el);
       if (opacity(el) < 0.05) { add("unseen", el, "it takes a tap but is drawn at no opacity (shown on hover on the Mac?)"); continue; }
       const t = touch(el);
       if (!t || (t[0] >= 43 && t[1] >= 43) || (edge && t[0] >= 43)) continue;
@@ -281,7 +432,7 @@ export function sweep(phone: boolean) {
 
   // Looked at once the screen has been still for two painted frames after its last change, and as the journey ends.
   let timer = 0;
-  const queue = () => { clearTimeout(timer); timer = window.setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(() => { look(); ring(); })), 120); };
+  const queue = () => { clearTimeout(timer); timer = window.setTimeout(() => requestAnimationFrame(() => requestAnimationFrame(() => { look(); ring(); keyRing(); })), 120); };
   addEventListener("DOMContentLoaded", () => new MutationObserver(queue).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "hidden", "data-state", "aria-hidden", "open"] }));
   addEventListener("focusin", queue, true);
   addEventListener("resize", queue);
@@ -289,6 +440,7 @@ export function sweep(phone: boolean) {
   (window as unknown as { __controlsCheck: () => Promise<string[]> }).__controlsCheck = async () => {
     look();
     ring();
+    keyRing();
     await Promise.all(cut.values());
     return [...found.values()];
   };
