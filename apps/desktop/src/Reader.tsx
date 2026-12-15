@@ -2447,7 +2447,11 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     // jump comes after that, or the place it kept wins and the popup opens off the window (Codex UX sweep 11).
     if (!opened && range && showTranscriptFor(range.startContainer)) return void requestAnimationFrame(() => requestAnimationFrame(() => jumpToHighlight(id, true)));
     // Its passage gone from the text (a reimport): say so, never a click that does nothing.
-    if (!range) return void (annOf(id)?.anchor === null && p.notify("The passage it was marked on is no longer in this source. Find the words and mark them again.", "error"));
+    if (!range) {
+      // A quote and Show where it was asked can reach the same gap. Bring one warning back to the front.
+      if (annOf(id)?.anchor === null) p.notify("The passage it was marked on is no longer in this source. Find the words and mark them again.", "error", undefined, undefined, undefined, false, "unplaced-passage");
+      return;
+    }
     markPlace();
     toThird(range);
     fresh.current = null;

@@ -127,7 +127,9 @@ journey("reimport twice, then ⌘Z twice: each Undo puts back the version its re
   await page.getByRole("tab", { name: "Source note" }).click();
   const note = page.locator(".mynotes-text .ProseMirror");
   await note.getByText("Kinds of evidence ↗").click();
-  await page.locator(".toast", { hasText: "Find the words and mark them again." }).waitFor();
+  const missing = page.locator(".toast", { hasText: "Find the words and mark them again." });
+  await missing.waitFor();
+  const firstNotice = await missing.getAttribute("data-id");
   await note.getByText("Kettle ↗").click();
   await page.locator(".toast", { hasText: "highlight was removed" }).waitFor();
 
@@ -135,7 +137,9 @@ journey("reimport twice, then ⌘Z twice: each Undo puts back the version its re
   await page.getByRole("tab", { name: "Collected" }).click();
   await page.locator(".qp-row", { hasText: "How strong is the evidence?" }).click({ button: "right" });
   await page.getByRole("menuitem", { name: "Show where it was asked" }).click();
-  await page.locator(".toast", { hasText: "The passage it was marked on is no longer in this source." }).waitFor();
+  // This action must answer too, without stacking the same warning on top of its earlier copy.
+  await missing.and(page.locator(`:not([data-id="${firstNotice}"])`)).waitFor();
+  if ((await missing.count()) !== 1 || !(await missing.innerText()).includes("no longer in this source")) throw new Error("the missing passage left a stack of identical warnings");
 
   await doc.getByText("The last paragraph stays as it is.").click();
   await page.keyboard.press("Meta+z");

@@ -51,9 +51,14 @@ journey("phone: a quote in a long recording lands above the player and Collected
     await setNotes(lib, source.meta.id, `[${title} ↗](ore:item/${source.meta.id}#highlight-${mark.id})\n\n“${exact}”`);
     return source.dir;
   }, async () => {
+    const recording = page.waitForRequest((req) => new URL(req.url()).pathname.endsWith("/source.wav"));
     await phoneSource(page, title);
     const bar = page.locator(".player-pin:has(.player.audio)");
     await bar.waitFor();
+    // Linux WebKit seeks by fetching a slice. A whole file in reply aborts playback at the timestamp.
+    const part = await page.request.get((await recording).url(), { headers: { Range: "bytes=200044-200067" } });
+    if (part.status() !== 206 || !part.headers()["content-range"]?.startsWith("bytes 200044-200067/") || (await part.body()).length !== 24)
+      throw new Error(`the phone's recording server returned ${part.status()} instead of the bytes at 0:25`);
     await tap(page, page.locator(".phone-tools .phone-note-tool"));
     await tap(page, page.locator(".phone-reader [contenteditable] a").filter({ hasText: title }));
     await page.locator(".popup .field").waitFor();

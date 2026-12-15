@@ -8,6 +8,15 @@ import { readFileSync } from "node:fs";
 const css = ["styles.css", "retro.css"].map((f) => readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8")).join("\n");
 const rules = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map((m) => ({ sel: m[1]!.trim().split("\n").pop()!.trim(), body: m[2]! }));
 
+// The group names in the command menu and Collected have the same job as the section names on Today.
+test("command and passage groups use the quiet section label", () => {
+  for (const selector of [".palette-tasks [cmdk-group-heading]", ".cp-section h3", ".in-context .qp-group"]) {
+    const body = rules.filter(({ sel }) => sel.split(", ").includes(selector)).map((r) => r.body).join(" ");
+    expect(body).toContain("var(--muted)");
+    expect(body).toMatch(/font: 600 13px(?:\/[^ ]+)? var\(--label\)/);
+  }
+});
+
 const RADII = new Set(["0", "2px", "4px", "6px", "8px", "10px", "12px", "14px", "999px", "50%", "inherit", "var(--radius)"]);
 test("every corner is one of the steps: 2 4 6 8 10 12 14, a pill or a circle", () => {
   const off = rules.flatMap(({ sel, body }) =>
