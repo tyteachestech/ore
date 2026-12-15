@@ -9,7 +9,7 @@ journey("phone: the check-in before a session asks about what he is trying, its 
   await page.clock.setFixedTime(new Date(Date.now() + 26 * 3600e3));
   await page.reload();
   await page.locator(".phone-app").waitFor();
-  // F-new-test-audio: WebKit journeys stay silent after a reload, even with review sounds enabled.
+  // F1438: WebKit journeys stay silent after a reload, even with review sounds enabled.
   await page.evaluate(async () => {
     const ctx = new AudioContext();
     const output = ctx.destination;
