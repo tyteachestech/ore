@@ -803,9 +803,7 @@ journey("typing with an input method: Enter that picks a word neither sends an a
   // A question of its own, so nothing that ran before changes what it finds.
   await openSource(page, TESTING);
   await page.getByRole("tab", { name: "Collected" }).click();
-  const head = page.locator(".cp-head", { hasText: "Questions" });
-  const toggle = head.locator(".cp-toggle");
-  if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();
+  const head = page.locator(".cp-tools");
   const ask = "Does this work in kana?";
   await head.getByRole("button", { name: "Ask a question" }).click();
   const fresh = page.getByLabel("New question");

@@ -1057,7 +1057,7 @@ export async function askFieldIsPlain(page: Page, panel: Locator) {
   const drawn = await field.evaluate((el) => {
     const box = (e: Element) => { const s = getComputedStyle(e); return { line: s.borderTopWidth, edge: s.boxShadow, gap: s.marginTop }; };
     const row = document.querySelector(".cp-row .cp-text")!.getBoundingClientRect();
-    return { wrap: box(el.parentElement!), field: box(el), left: el.getBoundingClientRect().left + parseFloat(getComputedStyle(el).paddingLeft) - row.left, heads: [...document.querySelectorAll(".cp-head")].map((h) => h.getBoundingClientRect().height) };
+    return { wrap: box(el.parentElement!), field: box(el), left: el.getBoundingClientRect().left + parseFloat(getComputedStyle(el).paddingLeft) - row.left, heads: [...document.querySelectorAll(".cp-head, .cp-section h3")].map((h) => h.getBoundingClientRect().height) };
   });
   if (drawn.wrap.line !== "0px" || drawn.wrap.gap !== "0px") throw new Error(`a line or a gap sits over the new question: ${JSON.stringify(drawn.wrap)}`);
   if (drawn.field.line !== "0px" || drawn.field.edge !== "none") throw new Error(`the new question is typed in a box: ${JSON.stringify(drawn.field)}`);

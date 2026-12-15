@@ -1421,6 +1421,29 @@ body.resizing iframe { pointer-events: none; }
 .cp .qp-icon { display: none; }
 .cp .qp-empty { margin: 0; padding: 6px 8px; }
 
+
+/* Mac Collected follows the source, with the toolbar's type filter over the same list. */
+.cp.in-context { gap: 12px; padding-top: 8px; }
+.cp-tools, .cp-kind, .cp-tools button { display: flex; align-items: center; gap: 7px; }
+.cp-tools { font-size: 13px; }
+.cp-kind { margin-right: auto; padding-left: 8px; font-weight: 520; }
+.cp-tools button { height: 26px; padding: 0 8px; border-radius: 6px; color: var(--muted); }
+.cp-tools button:hover { color: var(--text); background: var(--bg-hover); }
+.cp-tools button:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus); }
+.in-context .qp > section:empty { display: none; }
+.cp-section + .cp-section { margin-top: 22px; }
+.cp-section h3, .in-context .qp-group { margin: 0 8px 4px; font-size: 13px; line-height: 1.45; font-weight: 520; color: var(--muted); letter-spacing: normal; overflow-wrap: anywhere; }
+.in-context :is(.cp-row:not(.cp-add), .qp-row) { padding: 8px 28px 8px 8px; gap: 9px; align-items: flex-start; font-size: 14px; line-height: 1.5; }
+.in-context :is(.cp-text, .qp-text), .in-context .cp-row:not(.point) .cp-text { white-space: normal; overflow-wrap: anywhere; color: var(--text); }
+.in-context .qp-text { font-weight: 510; }
+.cp-quote { display: block; margin-top: 4px; font-size: 13px; font-weight: 400; color: var(--muted); }
+.cp-symbol { flex: none; width: 20px; height: 20px; }
+.cp-symbol.keep { color: var(--keep-solid); }
+.cp-symbol.card { color: var(--card-solid); }
+.cp-symbol.question { color: var(--question-solid); padding: 0; }
+.cp-symbol.apply { color: var(--apply-solid); }
+.cp.in-context :is(.cp-input, .q-ask .field) { padding-left: 37px; }
+
 /* The answer box (D75), in the reader's Questions tab and on the skill page. */
 .qa-box { display: flex; flex-direction: column; gap: 8px; margin: 6px 8px 0 36px; }
 .qa-quote { margin: 0; font-size: 13px; line-height: 1.45; display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; }

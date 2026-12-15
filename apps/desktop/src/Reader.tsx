@@ -50,7 +50,6 @@ import type { LinkTarget, NoteEditorHandle, SourceQuote } from "./editor/NoteEdi
 import { headingAt, sourceHeadings } from "./source-headings";
 import { CodeBlock } from "./Code";
 import { clickBelow, SidePanel, SidePanelFrame, SourceNoteBody, useSourceNote, type SideTab } from "./Notes";
-import { QuestionsPanel } from "./Questions";
 import { Position, ReadingPill } from "./Outline";
 import { openOriginal, playerLink, originalLabel, pathOf, pubDate, revealInFinder } from "./original";
 import { change } from "./change";
@@ -949,8 +948,8 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const veining = useRef(new Set<Range>());
   /** "Card here" open in the Collected tab: a line he is typing, anchored where he is. */
   const [adding, setAdding] = useState<string | null>(null);
-  /** The group whose count he pressed in the top bar: Collected opens with it unfolded (F1000). */
-  const [openGroup, setOpenGroup] = useState<{ group: string; n: number } | null>(null);
+  /** A count in the toolbar filters Collected by type. The tab itself shows the whole source. */
+  const [collectedKind, setCollectedKind] = useState<Intent | null>(null);
   /** Where Card here was opened: the source offset his line is anchored at. */
   const hereAt = useRef<number | null>(null);
   // The line he was typing comes back after a relaunch (for a day, `kept`), anchored where it was, into the place he
@@ -964,6 +963,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
     return d.text;
   };
   const collectedOpen = p.notesOpen && p.sideTab === "questions";
+  useEffect(() => {
+    if (!collectedOpen) setCollectedKind(null);
+  }, [collectedOpen]);
   useEffect(() => {
     if (!doc || adding !== null || !collectedOpen) return;
     const line = keptLine();
@@ -2502,6 +2504,7 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   /** A key point of his own ("Card here", Tyler, 2026-10-29; D118): a line he types, anchored where he is now, drafted from the whole source. */
   function cardHere() {
     if (popup) closePopup();
+    setCollectedKind(null);
     // A draft he kept stays anchored where he started it, one kept across a relaunch too.
     const restored = adding === null ? keptLine() : null;
     if (adding === null && restored === null) hereAt.current = here();
@@ -3153,7 +3156,10 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
         e.preventDefault();
         const quote = popup ? annOf(popup.id)?.exact : null;
         if (popup) closePopup();
-        if (quote) setSideQuote(quote.replace(/\s+/g, " ").trim());
+        if (quote) {
+          setCollectedKind(null);
+          setSideQuote(quote.replace(/\s+/g, " ").trim());
+        }
         p.onShowSide("questions", !!quote);
         return;
       }
@@ -4151,11 +4157,13 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
   const collected = (
     <Collected
       anns={anns}
+      kind={collectedKind}
       ready={ready}
       rectOf={(id) => rangeOf(id)?.getBoundingClientRect()}
       onOpen={(intent) => {
         if (popup) closePopup();
-        if (intent) setOpenGroup((u) => ({ group: intent, n: (u?.n ?? 0) + 1 }));
+        setCollectedKind(intent ?? null);
+        if (sideBody.current && questionsShown) sideBody.current.scrollTop = 0;
         p.onShowSide("questions", true);
       }}
       fit={fit}
@@ -4856,6 +4864,9 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
               {PHONE && <h1 className="phone-side-title">Collected</h1>}
               <CollectedPanel
                 anns={anns}
+                body={doc.body}
+                kind={collectedKind}
+                onKind={setCollectedKind}
                 timeOf={timeOf}
                 adding={adding}
                 onAdding={(on) => (on ? cardHere() : (setAdding(null), keyDrafts.delete(p.id)))}
@@ -4871,23 +4882,19 @@ function ReaderView(p: Props & { reload: () => void; recording: Player; playFrom
                 onAsk={() => setAsk((n) => n + 1)}
                 actions={highlightActions}
                 filter={sideFilter}
-                unfold={openGroup}
-                onUnfolded={() => setOpenGroup(null)}
-                questions={
-                  <QuestionsPanel
-                    item={doc.id}
-                    skills={doc.skills.map((s) => ({ id: s, name: p.skills.find((k) => k.id === s)?.name ?? s }))}
-                    quote={sideQuote}
-                    onClearQuote={() => setSideQuote(null)}
-                    onJumpQuote={(m) => onSource(() => jumpToQuote(m))}
-                    onJumpHighlight={(id) => onSource(() => jumpToHighlight(id))}
-                    notify={p.notify}
-                    ask={ask}
-                    marked={`${filed}|${annWrites}|${anns.filter((a) => hasMark(a, "question")).map((a) => a.id).join()}`}
-                    annotations={anns}
-                    filter={sideFilter}
-                  />
-                }
+                questions={{
+                  item: doc.id,
+                  skills: doc.skills.map((s) => ({ id: s, name: p.skills.find((k) => k.id === s)?.name ?? s })),
+                  quote: sideQuote,
+                  onClearQuote: () => setSideQuote(null),
+                  onJumpQuote: (m) => onSource(() => jumpToQuote(m)),
+                  onJumpHighlight: (id) => onSource(() => jumpToHighlight(id)),
+                  notify: p.notify,
+                  ask,
+                  marked: `${filed}|${annWrites}|${anns.filter((a) => hasMark(a, "question")).map((a) => a.id).join()}`,
+                  annotations: anns,
+                  filter: sideFilter,
+                }}
               />
             </>
           )}

@@ -126,8 +126,6 @@ journey("finish: ⌘Z during the Source finished moment takes back the finish, n
   const item = ((await ore("ls")) as { id: string; title: string; status: string }[]).find((i) => i.title === LECTURE)!;
   await openSource(page, LECTURE);
   await page.getByRole("tab", { name: "Collected" }).click();
-  const toggle = page.locator(".cp-head.card .cp-toggle");
-  if ((await toggle.getAttribute("aria-expanded")) === "false") await toggle.click();
   await page.getByRole("button", { name: "Add a key point", exact: true }).click();
   await page.getByRole("textbox", { name: "Key point", exact: true }).fill("Finish keeps this point");
   await page.keyboard.press("Enter");
