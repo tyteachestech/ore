@@ -482,6 +482,20 @@ journey("phone: dragging down in a long paste scrolls it back up instead of clos
   }));
   const submit = (await sheet.getByRole("button", { name: "Add", exact: true }).boundingBox())!;
   if (!fits || submit.y + submit.height > (await field.boundingBox())!.y) throw new Error("Add, Close and the two pickers must stay above the keyboard, with Add above the paste");
+
+  // On a short screen the whole form scrolls. Dragging back from a picker must reach
+  // the header before a new swipe down can dismiss the sheet.
+  await page.setViewportSize({ width: 320, height: 568 });
+  await keyboardUp(page, 300);
+  await until("the form itself scrolls to the pickers", () => sheet.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+    return el.scrollTop > 0;
+  }));
+  const picker = (await sheet.getByRole("button", { name: "Choose a file" }).boundingBox())!;
+  await swipe(page, [100, picker.y + 15], [100, picker.y + 150], 200, true);
+  await Bun.sleep(400);
+  if (!(await sheet.count())) throw new Error("scrolling back to Add from the file picker closed the form");
+  await sheet.evaluate((el) => { el.scrollTop = 0; });
   await tap(page, sheet.getByRole("button", { name: "Close add" }));
   await sheet.waitFor({ state: "detached" });
 }, "phone");
