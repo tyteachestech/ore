@@ -1006,7 +1006,7 @@ img.doc-thumb { cursor: zoom-in; }
 }
 .popup.wide { width: 440px; }
 .popup.in-margin { position: fixed; }
-.popup.in-margin::before { content: ""; position: absolute; left: -5px; top: var(--pointer); transform: translateY(-50%) rotate(45deg); width: 12px; height: 12px; background: inherit; }
+.popup.in-margin::before { content: ""; position: absolute; left: -8px; top: var(--pointer); transform: translateY(-50%); width: 9px; height: 16px; background: inherit; clip-path: polygon(0 50%, 100% 0, 100% 100%); pointer-events: none; }
 .intents { grid-column: 1; margin: 0 0 8px; }
 .intent { flex: 1; height: 26px; border-radius: 6px; color: var(--muted); font-size: 12px; white-space: nowrap; display: flex; align-items: center; justify-content: center; gap: 5px; }
 @media (hover: hover) { .intent:hover { background: var(--bg-hover); } }
@@ -3039,7 +3039,7 @@ body:has(.review:not([hidden]) .answer-bar) .toasts { bottom: 116px; }
   position: relative; display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border-radius: 999px;
   color: var(--text-read); font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums;
 }
-.collected-chip:hover, .collected-chip[data-state="delayed-open"], .collected-chip.reading-for[data-state="open"] { background: var(--bg-hover); color: var(--text); }
+.collected-chip:hover, .collected-chip[aria-pressed="true"], .collected-chip[data-state="delayed-open"], .collected-chip.reading-for[data-state="open"] { background: var(--bg-hover); color: var(--text); }
 .collected-chip:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 /* D179: the prequestions, in reach from anywhere in the source. One raised card, as the skill fan. */
 .collected-chip.reading-for { white-space: nowrap; }

@@ -284,7 +284,10 @@ journey("Collected: a new question is typed in place, with no line over it and n
   await page.getByRole("button", { name: "Ask a question" }).click();
   await askFieldIsPlain(page, page.locator(".cp"));
   await page.keyboard.press("Escape");
-});
+  // In WebKit, clicking the button focuses its scroller. The field must hand the
+  // keyboard back to the button itself so Tab can continue from it.
+  await until("Escape returns to Ask a question", () => page.evaluate(() => document.activeElement?.getAttribute("aria-label") === "Ask a question"));
+}, "webkit");
 
 journey("Collected: a key point he is typing survives filtering to questions and switching to the note and back", async (page) => {
   await openSource(page, TESTING);

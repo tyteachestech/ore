@@ -9,7 +9,7 @@ import { PixelKeep, PixelQuestion, PixelGem, PixelTry } from "./PixelIcon";
 import { INTENTS, PHONE, type Annotation, type Intent } from "./ore";
 import { passageText } from "./text";
 import { rankScore } from "./match";
-import { load, save } from "./util";
+import { focusQuietly, load, save } from "./util";
 import { QuestionsPanel, type QuestionsProps } from "./Questions";
 import { headingAt, sourceHeadings } from "./source-headings";
 
@@ -325,7 +325,11 @@ export function CollectedPanel({ anns, timeOf, adding, onAdding, onEdit, addAsk,
                 <button aria-label="Add a key point" onClick={() => onAdding(true)}><Plus size={12} weight="bold" aria-hidden="true" />Key point</button>
               </Hint>
               <Hint text="Ask a question" side="left">
-                <button aria-label="Ask a question" onClick={onAsk}><Plus size={12} weight="bold" aria-hidden="true" />Question</button>
+                <button aria-label="Ask a question" onClick={(e) => {
+                  // WebKit gives the click to the scroller. The field needs its real opener for Enter and Escape.
+                  focusQuietly(e.currentTarget);
+                  onAsk();
+                }}><Plus size={12} weight="bold" aria-hidden="true" />Question</button>
               </Hint>
             </>
           )}
