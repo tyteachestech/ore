@@ -15,6 +15,26 @@ test("the first passage skips section titles, media and page markers, even witho
   expect(sourceExcerpt(lib, relative(lib.root, item.docPath))).toEqual({ id: item.meta.id, text: "Try recall first." });
 });
 
+test("the first passage keeps comments and operators across blank lines in fenced code", async () => {
+  const lib = await tempLibrary();
+  for (const fence of ["```", "~~~~"]) {
+    const item = await createItem(lib, {
+      type: "markdown", title: "Products",
+      body: `# Products\n${fence}python\n# Compare input\n\nx*y\n${fence}\nNext paragraph.`,
+    });
+    expect(sourceExcerpt(lib, relative(lib.root, item.docPath))?.text).toBe("# Compare input x*y");
+  }
+});
+
+test("a fence cut off by the opening limit still protects its code", async () => {
+  const lib = await tempLibrary();
+  const item = await createItem(lib, {
+    type: "markdown", title: "Generics",
+    body: "````java\n  # Input types\n```\n \t\nList<String> names;\n" + "\n".repeat(8192) + "outside\n````",
+  });
+  expect(sourceExcerpt(lib, relative(lib.root, item.docPath))?.text).toBe("# Input types ``` List<String> names;");
+});
+
 test("a long book in a renamed folder needs no whole document or search index", async () => {
   const lib = await tempLibrary();
   const item = await createItem(lib, { type: "epub", title: "Book", body: "A".repeat(359) + "📚".repeat(500_000) });
