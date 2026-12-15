@@ -235,7 +235,9 @@ export function sweep(phone: boolean) {
       const o = opacity(el, true);
       const drawn = compositeOver([fg[0], fg[1], fg[2], fg[3] * o], bg);
       const px = parseFloat(s.fontSize);
-      const need = px >= 24 || (px >= 18.66 && Number(s.fontWeight) >= 700) ? 3 : 4.5;
+      // A lone glyph hidden from VoiceOver (the "?" in a question's badge) is a picture, not words: a picture's 3:1.
+      const glyph = !!el.closest("[aria-hidden='true']") && (el.textContent ?? "").trim().length <= 2;
+      const need = glyph || px >= 24 || (px >= 18.66 && Number(s.fontWeight) >= 700) ? 3 : 4.5;
       const got = ratio(drawn, bg);
       if (got < need) add("low contrast", el, `${got.toFixed(2)}:1, under ${need}:1 (${s.color}${o < 1 ? ` at ${o.toFixed(2)} opacity` : ""} on rgb(${bg.map(Math.round).join(", ")}), ${px} px)`);
     }
