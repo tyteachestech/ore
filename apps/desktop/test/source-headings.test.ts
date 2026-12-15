@@ -43,3 +43,20 @@ test("backticks in the same line rule out a backtick fence", () => {
   const text = "```a code example```\n\n## Chapter two\n";
   expect(sourceHeadings(text)).toEqual([{ start: text.indexOf("##"), level: 2, title: "Chapter two" }]);
 });
+
+test("a quoted fence stays literal inside a code example", () => {
+  const text = "## Start\n\n~~~md\n> ~~~\n# comment\n~~~\n\n## Next\nBody";
+  const list = sourceHeadings(text);
+  expect(list).toEqual([
+    { start: 0, level: 2, title: "Start" },
+    { start: text.indexOf("## Next"), level: 2, title: "Next" },
+  ]);
+  expect(headingAt(list, text.indexOf("comment"))).toBe(list[0]);
+  expect(headingAt(list, text.indexOf("Body"))).toBe(list[1]);
+});
+
+test("an underlined heading can start with inline code", () => {
+  const text = "## Overview\n\n```grep``` options\n----------------\n\nUse -i to ignore case.";
+  const list = sourceHeadings(text);
+  expect(headingAt(list, text.indexOf("Use"))).toEqual({ start: text.indexOf("```"), level: 2, title: "grep options" });
+});
