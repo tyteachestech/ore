@@ -58,6 +58,9 @@ export class Changed extends Error {}
  *  it): listed, so it is never sent as a delete, and left as it is until it can be read. */
 export class Away extends Error {}
 
+/** A file this disk cannot store until a name on one device changes (F1387). */
+export class BlockedPath extends Error {}
+
 export const WRONG_KEY = "This device's recovery code doesn't open your synced library. Turn Ore Sync off here, then join with the code from your other device.";
 
 /** What a device keeps between runs, per device (in `.ore/`, which never syncs): the last log entry it took, and
@@ -166,7 +169,7 @@ export const plain = (path: string) => !path.includes("\0") && path.split("/").e
 export interface Result {
   /** Files both devices changed in the same place: this device's edit is in the file, the other is a version. */
   conflicts: string[];
-  /** Why some changes weren't sent (the server's words), when they weren't. */
+  /** Why some changes could not be sent or received. */
   refused?: string;
   /** Other devices kept writing first, round after round: some changes here wait for the next sync. */
   pending?: boolean;
@@ -186,9 +189,9 @@ export interface Device {
   progress?: (done: number, of: number) => Promise<void> | void;
 }
 
-/** The files one sync held back because the server couldn't give the version their two edits started from. */
-const held = new WeakMap<Result, Set<string>>();
-const heldBack = (result: Result) => held.get(result) ?? held.set(result, new Set()).get(result)!;
+/** Files held back in this pull must not be sent back as edits or deletes. */
+const held = new WeakMap<Result, { ids: Set<string>; problem?: string }>();
+const heldBack = (result: Result) => held.get(result) ?? held.set(result, { ids: new Set() }).get(result)!;
 
 /** Rounds of pull then push before giving up for now; each lost race means another device wrote in between. */
 const ROUNDS = 5;
@@ -202,6 +205,9 @@ export async function sync(device: Device): Promise<Result> {
     if (!again) break;
     if (round === ROUNDS - 1) result.pending = true;
   }
+  // Show one actionable path at a time, alongside any server refusal.
+  const problem = held.get(result)?.problem;
+  if (problem) result.refused = result.refused ? `${problem} ${result.refused}` : problem;
   if (!result.pending) delete result.pending;
   if (!result.pending && !result.refused) device.state.lastComplete = Date.now();
   return result;
@@ -235,6 +241,18 @@ async function pull(d: Device, result: Result) {
 /** One version another device synced, written here, merged with any change made here since. False when it wasn't
  *  taken, to try again next sync. */
 async function take(d: Device, entry: Entry, result: Result): Promise<boolean> {
+  try {
+    return await takeFile(d, entry, result);
+  } catch (e) {
+    if (!(e instanceof BlockedPath)) throw e;
+    heldBack(result).ids.add(entry.id);
+    heldBack(result).problem ??= e.message;
+    result.pending = true;
+    return false;
+  }
+}
+
+async function takeFile(d: Device, entry: Entry, result: Result): Promise<boolean> {
   let was = d.state.files[entry.id];
   if (was && was.version >= entry.version) return true;
   const sealed = entry.blob ? await d.remote.blob(entry.blob) : null;
@@ -267,6 +285,9 @@ async function take(d: Device, entry: Entry, result: Result): Promise<boolean> {
   // A delete of a file this device never had: kept, so its next version here is made from this one.
   if (!path) return (accept(next), true);
   const local = await d.files.read(path).catch((e) => {
+    // The sender renamed or removed the old file. A directory here already means
+    // that file is absent. Keep the directory and accept the deletion.
+    if (!theirs && e instanceof BlockedPath) return null;
     if (e instanceof Away) return undefined;
     throw e;
   });
@@ -295,7 +316,7 @@ async function take(d: Device, entry: Entry, result: Result): Promise<boolean> {
     }) : null;
     if (prior === undefined) {
       result.pending = true;
-      heldBack(result).add(entry.id);
+      heldBack(result).ids.add(entry.id);
       return false;
     }
     const base = prior ? (await open(d.keys, entry.id, prior)).bytes : null;
@@ -344,6 +365,7 @@ async function push(d: Device, result: Result): Promise<boolean> {
   const gone = Object.entries(d.state.files).filter(([id, f]) => f.hash !== null && !here.has(id)).map(([id]) => id);
   let again = false;
   for (const id of [...gone, ...here.keys()]) {
+    if (heldBack(result).ids.has(id)) continue;
     const path = here.get(id);
     let bytes: Uint8Array | null = null;
     try {
@@ -362,8 +384,6 @@ async function push(d: Device, result: Result): Promise<boolean> {
     const hash = bytes ? await hashOf(bytes) : null;
     const was = d.state.files[id];
     if ((was?.hash ?? null) === hash) continue;
-    // Held back in this sync's pull: sending it would only be refused, and fetched and held back again, each round.
-    if (heldBack(result).has(id)) continue;
     const sealed = bytes && path ? await seal(d.keys, id, path, bytes) : null;
     if (sealed && sealed.byteLength > MAX_FILE) {
       result.refused = TOO_BIG;

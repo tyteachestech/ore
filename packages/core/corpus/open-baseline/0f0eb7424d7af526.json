@@ -5,7 +5,7 @@
  "fp": {
   "type": "pdf",
   "title": "Pro Git",
-  "words": 276627,
+  "words": 274899,
   "headings": [
    "## Pro Git",
    "## Pro Git",
@@ -384,19 +384,14 @@
   "code": 855,
   "tables": 0,
   "math": 10,
-  "images": 80,
+  "images": 188,
   "first": "page 1 this page is a scan and its words couldn t",
   "last": "and cherry picking 161 page 528 x xcode 16 z zsh 490"
  },
- "flags": [
-  {
-   "rule": "line-repeated",
-   "detail": "1, most “[missing figure: Ore keeps a PDF's first 80 figures; this one is in th” ×108"
-  }
- ],
+ "flags": [],
  "coverage": {
   "lost": 0.001,
-  "added": 0.008,
+  "added": 0.002,
   "found": 0.987,
   "inOrder": 1
  }
