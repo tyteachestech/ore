@@ -793,7 +793,7 @@ img.doc-thumb { cursor: zoom-in; }
 .preq-steps .open .preq-q { color: var(--text); font-weight: 500; }
 .preq-answer { margin: 0 0 8px; border-radius: 10px; background: var(--bg-raised); }
 .preq-answer:focus-within { box-shadow: 0 0 0 2px var(--focus); }
-.preq-answer .field.preq-input { min-height: 48px; margin: 0; padding: 10px 12px 6px; border: 0; box-shadow: none; font-size: 14px; }
+.preq-answer .field.preq-input { min-height: 48px; margin: 0; padding: 10px 12px 6px; border: 0; border-radius: inherit; box-shadow: none; font-size: 14px; }
 .preq-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; padding: 0 6px 6px; }
 .preq-actions button { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0 6px; border-radius: 6px; font-size: 12px; color: var(--muted); }
 .preq-actions button:disabled { color: var(--faint); }
@@ -984,7 +984,7 @@ img.doc-thumb { cursor: zoom-in; }
 /* The window's title bar strip over the page turns light with it, as Books' toolbar does. */
 :root[data-page="light"] .reader-pane::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: var(--titlebar); background: var(--bg); pointer-events: none; }
 :root[data-page="light"] .reader-pane .doc a { border-bottom-color: rgba(59, 85, 212, 0.35); /* edge: link */ }
-:root[data-page="light"] .reader-pane .field { background: #f4f4f2; border-color: transparent; }
+:root[data-page="light"] .reader-pane :is(.field, .preq-answer) { background: #f4f4f2; border-color: transparent; }
 :root[data-page="light"] .reader-pane .field:focus { border-color: var(--focus); }
 :root[data-page="light"] .reader-pane ::highlight(hl-keep) { background-color: rgba(250, 204, 21, 0.4); color: #17181b; }
 :root[data-page="light"] .reader-pane ::highlight(hl-card) { background-color: rgba(96, 165, 250, 0.3); color: #17181b; }
