@@ -130,7 +130,7 @@ async function judge(cwd: string, docPath: string, input: object, model: string)
   let usage: Usage = { input_tokens: 0, output_tokens: 0, cost_usd: 0 };
   for (let attempt = 1; ; attempt++) {
     const p = Bun.spawn([
-      bin, "-p", message, "--output-format", "json", "--json-schema", JSON.stringify(vendorSchema(Judged)), "--system-prompt", JUDGE,
+      bin, "-p", message, "--output-format", "json", "--json-schema", JSON.stringify(vendorSchema(Judged, "claude")), "--system-prompt", JUDGE,
       "--tools", "Read", "--allowedTools", "Read", "--permission-mode", "dontAsk",
       "--strict-mcp-config", "--disable-slash-commands", "--setting-sources", "", "--no-session-persistence", "--model", model,
     ], { cwd, stdout: "pipe", stderr: "pipe" });

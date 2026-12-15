@@ -13,6 +13,7 @@ function site() {
       const { pathname } = new URL(req.url);
       if (pathname === "/post") return new Response(article, { headers: { "content-type": "text/html" } });
       if (pathname === "/wall") return new Response(wall, { headers: { "content-type": "text/html" } });
+      if (pathname === "/shell") return new Response(`<html><head><title>An interactive</title></head><body><div id="app"></div><script src="app.js"></script></body></html>`, { headers: { "content-type": "text/html" } });
       if (pathname === "/paper") return new Response(new ReadableStream({ pull: (c) => c.enqueue(new Uint8Array(1e5)) }), { headers: { "content-type": "application/pdf" } });
       return new Response("gone", { status: 404 });
     },
@@ -37,6 +38,16 @@ describe("peekLink", () => {
     try {
       expect(await peekLink(`${s.base}/wall`)).toMatchObject({ refused: expect.stringContaining("bot check") });
       expect(await peekLink(`${s.base}/missing`)).toMatchObject({ refused: expect.stringContaining("HTTP 404") });
+    } finally {
+      s.stop();
+    }
+  });
+
+  // F-new-peek-empty-page: the FT's and Diffusion Explainer's pages are drawn by scripts; the look said nothing, then the add refused them.
+  test("a page drawn by scripts, with no text in it, says why before he adds it", async () => {
+    const s = site();
+    try {
+      expect(await peekLink(`${s.base}/shell`)).toMatchObject({ refused: expect.stringContaining("built in the browser") });
     } finally {
       s.stop();
     }

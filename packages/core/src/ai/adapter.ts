@@ -102,15 +102,19 @@ export function chooseVendor(lib: Library, job?: AiJob): Vendor {
   }
 }
 
-// JSON Schema for the vendor CLIs. Length/size limits are dropped (strict
-// structured-output modes reject some of them); zod still enforces them.
-export function vendorSchema(schema: z.ZodType): object {
+const NO_LIMITS = ["minItems", "maxItems", "minLength", "maxLength", "minimum", "maximum"];
+
+/** JSON Schema for the vendor CLIs. Claude keeps the size limits: its CLI checks each reply against them and has the
+ *  AI correct one that breaks them within the run, where an empty list used to pass and cost the whole run
+ *  (F-new-empty-enrich). Codex's strict mode rejects some of them, so it gets none; zod enforces them for both. */
+export function vendorSchema(schema: z.ZodType, vendor: Vendor): object {
+  const dropped = new Set(["$schema", "pattern", "format", ...(vendor === "claude" ? [] : NO_LIMITS)]);
   const strip = (v: unknown): unknown => {
     if (Array.isArray(v)) return v.map(strip);
     if (v && typeof v === "object") {
       return Object.fromEntries(
         Object.entries(v)
-          .filter(([k]) => !["$schema", "minItems", "maxItems", "minLength", "maxLength", "pattern", "format", "minimum", "maximum"].includes(k))
+          .filter(([k]) => !dropped.has(k))
           .map(([k, x]) => [k, strip(x)]),
       );
     }
@@ -472,7 +476,7 @@ export async function runAgent<T>(lib: Library, task: AgentTask<T>): Promise<Age
   const job = JOB_OF[task.prompt];
   const vendor = chooseVendor(lib, job);
   const prompt = loadPrompt(task.prompt);
-  const schema = vendorSchema(task.schema);
+  const schema = vendorSchema(task.schema, vendor);
   const run = vendor === "claude" ? runClaude : runCodex;
   const opts: RunOpts = { model: aiModel(lib, vendor, job), resume: task.session?.id };
   let message = userMessage(task.input, task.files ?? []);

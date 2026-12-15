@@ -34,6 +34,14 @@ export function rewrite(url: string): Rewrite | null {
   return null;
 }
 
+/** The article a Hugging Face Space shows (F-new-hf-space): the Space's own page is only a frame around a page at an
+ *  address of its own. Only a static Space, which is a page of text; the others are apps, drawn by their scripts. */
+export function spaceArticle(html: string, url: string): string | undefined {
+  if (!/^https:\/\/huggingface\.co\/spaces\/[\w.-]+\/[\w.-]+\/?(?:[?#].*)?$/.test(url)) return undefined;
+  for (const m of html.matchAll(/<iframe\b[^>]*\bsrc=["']([^"']+)["']/gi)) if (/^https:\/\/[\w-]+\.static\.hf\.space\//.test(m[1]!)) return m[1]!.replace(/&amp;/g, "&");
+  return undefined;
+}
+
 /** Relative links and images in Markdown made absolute against the file they came from: images
  *  from the raw file's folder, links to their page on GitHub. */
 export function absolutize(md: string, base: string): string {

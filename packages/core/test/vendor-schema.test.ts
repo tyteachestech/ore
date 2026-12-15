@@ -33,5 +33,17 @@ function loose(v: unknown, at: string, out: string[] = []): string[] {
 // or has a `.default()`, never `.optional()`.
 describe("AI output schemas", () => {
   for (const [name, schema] of Object.entries(SCHEMAS))
-    test(`${name} is strict: every key required, no others`, () => expect(loose(vendorSchema(schema), name)).toEqual([]));
+    test(`${name} is strict: every key required, no others`, () => {
+      expect(loose(vendorSchema(schema, "claude"), name)).toEqual([]);
+      expect(loose(vendorSchema(schema, "codex"), name)).toEqual([]);
+    });
+
+  // F-new-empty-enrich: the limits were taken out for both, so Claude's own check passed a reply with no prequestions
+  // and no topics, and Ore could only refuse it once the run was over.
+  test("Claude is given the size limits, so it turns back an empty list while the AI can still fix it; Codex, whose strict mode refuses them, is not", () => {
+    const lists = (vendor: "claude" | "codex") => (vendorSchema(EnrichOutput, vendor) as { properties: Record<string, object> }).properties;
+    expect(lists("claude").prequestions).toMatchObject({ minItems: 2, maxItems: 4 });
+    expect(lists("claude").topics).toMatchObject({ minItems: 1, maxItems: 3 });
+    expect(JSON.stringify(lists("codex"))).not.toMatch(/minItems|maxItems|minLength/);
+  });
 });
