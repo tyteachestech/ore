@@ -2469,16 +2469,15 @@ button.home-plan:hover { color: var(--text); }
 .home-read .chips { flex-wrap: nowrap; min-width: 0; }
 .home-read .chip { min-width: 0; }
 /* A row is Readwise Reader's (D341): one picture box, the title, and under it one quiet line of what he
-   picks a source by. The box is the source lists' 96×54 for every picture, so the pictures and the titles line up:
+   picks a source by. Every real picture uses the source lists' 96×54 box:
    a wide picture fills it, a page or a tall capture fills it from its top, and a cover or square art is shown
    whole on a blurred copy of itself (data-fit, set once the picture loads). The iPhone's row is the same one at
    its own sizes (`.phone .home-text`, below). */
 :root:not(.phone) .home-read { height: auto; min-height: 68px; padding-block: 7px; }
 :root:not(.phone) .home-read .title { white-space: normal; line-height: 1.4; }
 :root:not(.phone) .home-read .title > span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
-/* Keep the title column aligned with real covers. Without any, give that width to the titles. */
-:root:not(.phone) .home-read .thumb.none { background: none; outline: none; color: var(--muted); }
-:root:not(.phone) .home-reading:not(:has(img.thumb)) .thumb.none { width: 30px; height: 38px; }
+/* A format icon leaves more room for the title, including beside rows with real covers. */
+:root:not(.phone) .home-read .thumb.none { width: 30px; height: 38px; background: none; outline: none; color: var(--muted); }
 :root:not(.phone) .home-read .thumb-at:has(.none) .thumb-line { height: 2px; background: none; overflow: hidden; border-radius: 2px; }
 :root:not(.phone) .home-read .thumb { width: 96px; height: 54px; }
 .home-read img.thumb[data-fit="top"] { object-position: top; }
