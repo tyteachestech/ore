@@ -3285,6 +3285,8 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 .phone .palette-clear svg { box-sizing: content-box; padding: 3px; border-radius: 50%; background: var(--muted); }
 .phone .palette-close { display: grid; place-items: center; flex: none; height: 44px; padding: 0 4px 0 8px; background: none; border: 0; color: var(--text); font: 400 17px var(--font); }
 .phone .overlay .panel [cmdk-list] { flex: 1; min-height: 0; max-height: none; }
+/* The results scroller can take focus when another match unfolds. The rows keep their own focus cues. */
+.phone .panel:has(.palette-field) > [cmdk-list]:focus-visible { outline: none; }
 .phone .overlay .panel [cmdk-item] { min-height: 44px; height: auto; font-size: 16px; }
 /* A long title wraps, up to three lines, as Obsidian's search shows a whole name: cut to one line, two titles that
    start alike looked the same (Tyler 2026-12-09). The row grows with it, and a snippet under a hit keeps two lines. */
