@@ -338,10 +338,10 @@ journey("phone: a link added is read on the phone itself; one it can't read wait
   await page.route("https://example.com/articles/offline", (r) => r.abort());
   await tap(page, page.getByRole("button", { name: "Add a source", exact: true }));
   await page.locator(".add-link .field").fill("https://notalink");
-  await tap(page, page.locator(".add-link button"));
+  await tap(page, page.locator(".add-link").getByRole("button", { name: "Add", exact: true }));
   await page.locator(".add-link .phone-error").filter({ hasText: "isn’t a link" }).waitFor();
   await page.locator(".add-link .field").fill("https://example.com/articles/interleaving");
-  await tap(page, page.locator(".add-link button"));
+  await tap(page, page.locator(".add-link").getByRole("button", { name: "Add", exact: true }));
   await page.locator(".add-link").waitFor({ state: "detached" });
   await page.getByText("Added “Interleaving in practice”").waitFor();
   await tap(page, page.getByRole("button", { name: "Open menu" }));
@@ -351,7 +351,7 @@ journey("phone: a link added is read on the phone itself; one it can't read wait
   // One the phone can't reach keeps its reason, and the Mac tries it.
   await tap(page, page.getByRole("button", { name: "Add a source", exact: true }));
   await page.locator(".add-link .field").fill("https://example.com/articles/offline");
-  await tap(page, page.locator(".add-link button"));
+  await tap(page, page.locator(".add-link").getByRole("button", { name: "Add", exact: true }));
   await page.locator(".add-link").waitFor({ state: "detached" });
   const row = page.locator(".phone-waiting").filter({ hasText: "example.com/articles/offline" });
   await row.getByText("Your Mac will try it.").waitFor();
@@ -368,7 +368,7 @@ journey("phone: a link added is read on the phone itself; one it can't read wait
   await row.getByRole("button", { name: "Try again" }).waitFor();
   // An empty file is refused in the sheet, never left waiting for an import that can't read it.
   await tap(page, page.getByRole("button", { name: "Add a source", exact: true }));
-  await page.locator(".add-link input[type=file]").setInputFiles({ name: "blank.pdf", mimeType: "application/pdf", buffer: Buffer.alloc(0) });
+  await page.locator('.add-link input[type=file][aria-label="Files"]').setInputFiles({ name: "blank.pdf", mimeType: "application/pdf", buffer: Buffer.alloc(0) });
   await page.locator(".add-link .phone-error").filter({ hasText: "“blank.pdf” is empty" }).waitFor();
   await page.keyboard.press("Escape");
   await page.locator(".add-link").waitFor({ state: "detached" });
@@ -383,7 +383,7 @@ journey("phone: a YouTube link is in the library at once and says its transcript
   await page.route(/ytimg\.com|youtube(-nocookie)?\.com\/(embed|iframe_api)/, (r) => r.abort());
   await tap(page, page.getByRole("button", { name: "Add a source", exact: true }));
   await page.locator(".add-link .field").fill("https://youtu.be/abcdefghijk");
-  await tap(page, page.locator(".add-link button"));
+  await tap(page, page.locator(".add-link").getByRole("button", { name: "Add", exact: true }));
   await page.locator(".add-link").waitFor({ state: "detached" });
   await page.getByText("Added “How spacing works”").waitFor();
   // Not phoneSource: it waits for the text, and this source has none yet.
@@ -408,7 +408,7 @@ journey("phone: an episode is in at once, says how far its transcript is, and fi
   await page.evaluate(() => void ((window as unknown as { __ORE_HEAR: { vtt: string; hold: boolean } }).__ORE_HEAR = { vtt: "WEBVTT\n\n00:00:00.000 --> 00:00:04.000\nWelcome back to the show.\n\n00:01:00.000 --> 00:01:05.000\nThanks for listening.\n\n", hold: true }));
   await tap(page, page.getByRole("button", { name: "Add a source", exact: true }));
   await page.locator(".add-link .field").fill("https://podcasts.apple.com/us/podcast/master-your-sleep/id1545953110?i=1000560143046");
-  await tap(page, page.locator(".add-link button"));
+  await tap(page, page.locator(".add-link").getByRole("button", { name: "Add", exact: true }));
   await page.locator(".add-link").waitFor({ state: "detached" });
   await page.getByText("Added “Master your sleep”").waitFor();
   await tap(page, page.getByRole("button", { name: "Open menu" }));
@@ -481,6 +481,16 @@ journey("phone: dragging down in a long paste scrolls it back up instead of clos
   await swipe(page, [box.x + box.width / 2, box.y + 30], [box.x + box.width / 2, box.y + box.height - 10], 300, true);
   await Bun.sleep(400);
   if (!(await page.locator(".add-link").count())) throw new Error("a drag inside the scrolled text closed Add");
+  await keyboardUp(page, 336);
+  const sheet = page.getByRole("dialog", { name: "Add a source" });
+  const fits = await sheet.getByRole("button").evaluateAll((buttons) => buttons.length === 4 && buttons.every((b) => {
+    const { top, bottom } = b.getBoundingClientRect();
+    return top >= 0 && bottom <= innerHeight - 336 + 1;
+  }));
+  const submit = (await sheet.getByRole("button", { name: "Add", exact: true }).boundingBox())!;
+  if (!fits || submit.y + submit.height > (await field.boundingBox())!.y) throw new Error("Add, Close and the two pickers must stay above the keyboard, with Add above the paste");
+  await tap(page, sheet.getByRole("button", { name: "Close add" }));
+  await sheet.waitFor({ state: "detached" });
 }, "phone");
 
 journey("phone: New skill's field and its refusal stay above the keyboard", async (page) => {

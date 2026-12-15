@@ -6,16 +6,18 @@
 import { Working } from "../Working";
 import { useEffect, useRef, useState } from "react";
 import { Grow } from "../Grow";
+import { CaretRight, FileText, Image, X } from "../icons";
 import { Trap } from "../Trap";
 import { ore, oreWith, queuePicked, type Waiting } from "../ore";
-import { addArgs, entries, pastedHtml, withHtml, type Pasted } from "../paste";
+import { addArgs, entries, FILE_TYPES, pastedHtml, withHtml, type Pasted } from "../paste";
 import { peekLine, usePeek } from "../link-peek";
 import { errorText, kept, useFocusWhileMounted } from "../util";
 import type { FoundFeed } from "../feed-actions";
 import { letDown, sheetLayer, useSwipeDown } from "./sheet";
 
-/** What the importers read from a file (FILE_TYPES in the core, less video, which needs the Mac's tools to hear). */
-const PICKED = "image/*,.pdf,.epub,.md,.markdown,.txt,.html,.htm,.docx,.pptx,.rtf,.xlsx,.csv,.tsv,.ipynb,.srt,.vtt,.mp3,.m4a,.wav";
+/** Files also holds pictures. Use their extensions there and reserve the image picker for Photos.
+ *  Video needs the Mac's tools to hear, and OPML belongs to Follow. */
+const PICKED = FILE_TYPES.filter((type) => !["mp4", "mov", "m4v", "opml"].includes(type)).map((type) => `.${type}`).join(",");
 
 export type { Waiting } from "../ore";
 
@@ -76,7 +78,7 @@ export function AddLink({ skill, follow, start, onClose, onAdded, onFollowed }: 
   const peek = usePeek(link);
   const remember = (text: string, p: Pasted | null) => (text ? leftLinks.set(place, { text, pasted: p }) : leftLinks.delete(place));
   const add = async () => {
-    if (!url.trim() || busy) return;
+    if (busy || (follow ? !url.trim() : !only.length)) return;
     const sent = url;
     setBusy(true);
     const to = skill ? ["--skill", skill] : [];
@@ -92,7 +94,7 @@ export function AddLink({ skill, follow, start, onClose, onAdded, onFollowed }: 
         return;
       }
       let text: AddedText | undefined;
-      for (const e of phoneEntries(url, pasted)) {
+      for (const e of only) {
         if (e.kind === "link") await ore("inbox", "--add", e.url, ...to);
         else if (e.kind === "text") {
           const { args, stdin } = addArgs(e);
@@ -117,13 +119,16 @@ export function AddLink({ skill, follow, start, onClose, onAdded, onFollowed }: 
     remember(start, null); // a follow that fails and is left is there the next time, as a link he typed is
     void add();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  // A file or a photo instead: iOS's own picker (Photo Library, Take Photo, Choose Files), as Notes' attach is.
-  const picker = useRef<HTMLInputElement>(null);
-  const pick = async (list: FileList | null) => {
-    if (!list?.length || busy) return;
+  const files = useRef<HTMLInputElement>(null);
+  const photos = useRef<HTMLInputElement>(null);
+  const pick = async (input: HTMLInputElement) => {
+    const list = Array.from(input.files ?? []);
+    input.value = ""; // the same file can be picked again after a refusal
+    if (!list.length || busy) return;
     // Nothing in it to read: said here, at once, not after it has sat under Coming in for an import to refuse.
-    const empty = [...list].find((f) => !f.size);
+    const empty = list.find((f) => !f.size);
     if (empty) return setError(`“${empty.name}” is empty, so there is nothing to add.`);
+    setError(null);
     setBusy(true);
     try {
       for (const f of list) await queuePicked(f.name, new Uint8Array(await f.arrayBuffer()), skill);
@@ -139,6 +144,13 @@ export function AddLink({ skill, follow, start, onClose, onAdded, onFollowed }: 
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && letDown(box.current, onClose)}>
       <Trap>
         <form ref={box} noValidate className="panel sheet add-link" role="dialog" aria-modal="true" aria-label={follow ? "Follow a feed" : "Add a source"} onSubmit={(e) => (e.preventDefault(), void add())} onKeyDown={(e) => e.key === "Escape" && (e.stopPropagation(), onClose())}>
+          {!follow && (
+            <header>
+              <button type="button" aria-label="Close add" onClick={() => letDown(box.current, onClose)}><X /></button>
+              {busy ? <Working label="Adding…" /> : "Add a source"}
+              <button type="submit" disabled={!only.length}>Add</button>
+            </header>
+          )}
           <Grow
             ref={field}
             className="field"
@@ -146,7 +158,7 @@ export function AddLink({ skill, follow, start, onClose, onAdded, onFollowed }: 
             autoCorrect="off"
             spellCheck={false}
             enterKeyHint="go"
-            placeholder={follow ? "Paste a blog, newsletter or channel link" : "Paste a link or any text"}
+            placeholder={follow ? "Paste a blog, newsletter or channel link" : "Paste a link or text"}
             aria-label={follow ? "Link to follow" : "Link or text"}
             inputMode={follow ? "url" : undefined}
             aria-invalid={!!error}
@@ -175,15 +187,20 @@ export function AddLink({ skill, follow, start, onClose, onAdded, onFollowed }: 
           {error ? <p className="phone-error" id="add-link-error" role="alert">{error}</p> : peek && (
             <p className="add-link-peek">{"refused" in peek ? `${phoneReason(peek.refused)} Your Mac will try it.` : peekLine(peek)}</p>
           )}
-          <button className="pill-btn" type="submit" disabled={!url.trim() || busy}>
-            {busy ? <Working label={follow ? "Finding its feed…" : "Adding…"} stage={follow ? "search" : undefined} /> : follow ? "Follow" : "Add"}
-          </button>
-          {!follow && (
+          {follow ? (
+            <button className="pill-btn" type="submit" disabled={!url.trim() || busy}>
+              {busy ? <Working label="Finding its feed…" stage="search" /> : "Follow"}
+            </button>
+          ) : (
             <>
-              <button className="add-link-file" type="button" disabled={busy} onClick={() => picker.current?.click()}>
-                Choose a file or photo
+              <button className="add-link-file" type="button" disabled={busy} onClick={() => files.current?.click()}>
+                <FileText /> Choose a file <CaretRight />
               </button>
-              <input ref={picker} type="file" hidden multiple accept={PICKED} aria-label="File or photo" onChange={(e) => void pick(e.target.files)} />
+              <input ref={files} type="file" hidden multiple accept={PICKED} aria-label="Files" onChange={(e) => void pick(e.currentTarget)} />
+              <button className="add-link-file" type="button" disabled={busy} onClick={() => photos.current?.click()}>
+                <Image /> Photo library <CaretRight />
+              </button>
+              <input ref={photos} type="file" hidden multiple accept="image/*" aria-label="Photos" onChange={(e) => void pick(e.currentTarget)} />
             </>
           )}
         </form>

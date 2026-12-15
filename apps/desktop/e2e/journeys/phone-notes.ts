@@ -366,7 +366,7 @@ journey("phone: a source added on the phone and a new skill each take ⌘Z (F160
   await page.route("https://example.com/articles/spacing-phone", (r) => r.fulfill({ status: 200, contentType: "text/html; charset=utf-8", headers: { "access-control-allow-origin": "*" }, body: article }));
   await tap(page, page.getByRole("button", { name: "Add a source", exact: true }));
   await page.locator(".add-link .field").fill("https://example.com/articles/spacing-phone");
-  await tap(page, page.locator(".add-link button"));
+  await tap(page, page.locator(".add-link").getByRole("button", { name: "Add", exact: true }));
   const added = page.locator(".toast").filter({ hasText: "Added “Spacing on the phone”" });
   await added.waitFor();
   await page.keyboard.press("Meta+z");

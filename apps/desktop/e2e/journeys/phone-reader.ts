@@ -163,16 +163,20 @@ journey("phone: reopening on a source while the library can't be listed still op
 journey("phone: a file picked with + is read on the phone; a picture waits for the Mac's text recognition", async (page) => {
   // D235: the file is saved to the inbox beside its item, then imported here like a link.
   const files = join(import.meta.dir, "../../../../packages/core/test/fixtures/intake/files");
-  const pick = async (name: string) => {
+  const pick = async (name: string, photo = false) => {
     await tap(page, page.getByRole("button", { name: "Add a source", exact: true }));
-    const chooser = page.waitForEvent("filechooser");
-    await tap(page, page.getByRole("button", { name: "Choose a file or photo" }));
-    await (await chooser).setFiles(join(files, name));
+    const sheet = page.getByRole("dialog", { name: "Add a source" });
+    const button = sheet.getByRole("button", { name: photo ? "Photo library" : "Choose a file", exact: true });
+    await button.waitFor();
+    const [chooser] = await Promise.all([page.waitForEvent("filechooser"), tap(page, button)]);
+    const types = (await chooser.element().getAttribute("accept"))?.split(",");
+    if (!chooser.isMultiple() || !(photo ? types?.length === 1 && types[0] === "image/*" : types?.includes(".pdf") && types.includes(".docx"))) throw new Error(`wrong picker for ${name}: ${types}`);
+    await chooser.setFiles(join(files, name));
   };
   await pick("notes.docx");
   await page.locator(".add-link").waitFor({ state: "detached" });
   await page.getByText(/^Added “/).waitFor();
-  await pick("screenshot.png");
+  await pick("screenshot.png", true);
   await page.locator(".add-link").waitFor({ state: "detached" });
   // F80: a PDF added here drew no first page (only the Mac's Quick Look did), so its row had a bare icon.
   await pick("outline.pdf");
