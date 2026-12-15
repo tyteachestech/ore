@@ -1438,12 +1438,17 @@ body.resizing iframe { pointer-events: none; }
 
 
 /* Mac Collected follows the source, with the toolbar's type filter over the same list. */
-.cp.in-context { gap: 12px; padding-top: 8px; }
+.cp.in-context { gap: 12px; padding-top: 8px; container-type: inline-size; }
 .cp-tools, .cp-kind, .cp-tools button { display: flex; align-items: center; gap: 8px; }
-.cp-tools { font-size: 13px; }
+.cp-tools { font-size: 13px; flex-wrap: wrap; }
+.cp-filter { margin-left: auto; }
+@container (max-width: 270px) {
+  .cp-tools:has(.cp-filter), .cp-tools:has(.cp-filter) button { gap: 4px; }
+  .cp-tools:has(.cp-filter) button { padding-inline: 4px; }
+}
 .cp-kind { margin-right: auto; padding-left: 8px; color: var(--muted); font: 600 13px var(--label); }
 .cp-tools button { height: 26px; padding: 0 8px; border-radius: 6px; color: var(--muted); }
-.cp-tools button:hover { color: var(--text); background: var(--bg-hover); }
+.cp-tools button:hover, .cp-filter[aria-expanded="true"] { color: var(--text); background: var(--bg-hover); }
 .cp-tools button:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--focus); }
 .in-context .qp > section:empty { display: none; }
 .cp-section + .cp-section { margin-top: 22px; }

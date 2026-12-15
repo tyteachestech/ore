@@ -994,11 +994,29 @@ journey("reader toolbar: Collected goes back to a chip per type when a type goes
     await page.getByRole("button", { name: /^All sources/ }).click();
     await page.locator(".list .row .title").filter({ hasText: title }).first().click();
     await until("four types don't fit: one chip", one);
-    await page.getByRole("tab", { name: "Collected" }).click();
+    await page.locator(".reader-tools .collected-chip.all").click();
+    // F-new-swipe-filter-narrow: he can narrow and clear the list here, without resizing or changing a mark.
+    const filter = page.getByRole("button", { name: "Filter by type" });
+    await filter.press("Enter");
+    const keys = page.getByRole("menuitem", { name: "Key points" });
+    await keys.waitFor();
+    if ((await page.getByRole("menuitem").count()) !== 4) throw new Error("the compact filter lost a type");
+    await page.keyboard.press("Escape");
+    await until("Escape returns to Filter", () => filter.evaluate((el) => el === document.activeElement));
+    await filter.click();
+    await keys.click();
+    const clear = page.locator(".cp-tools").getByRole("button", { name: "Clear" });
+    await clear.waitFor();
+    const rows = page.locator(".cp-section .cp-row, .cp-section .qp-row");
+    if ((await rows.count()) !== 1 || !(await rows.first().innerText()).includes(lines[1]!)) throw new Error("the compact filter didn't isolate the key point");
+    await until("the matching row takes focus", () => rows.first().evaluate((el) => el === document.activeElement));
+    await clear.click();
+    await until("Clear brings all four types back at the same width", async () => (await one()) && (await rows.count()) === 4);
     await page.locator(".cp-line:has(.cp-symbol.apply)").filter({ hasText: "Quiz yourself before rereading" }).first().click({ button: "right" });
     await page.getByRole("menuitem", { name: "Type" }).hover();
     await page.getByRole("menuitemcheckbox", { name: "Highlight" }).dispatchEvent("click");
     await until("three types fit again: a chip per type", async () => !(await one()) && (await page.locator(".reader-tools .collected-chip.keep").count()) === 1);
+    if (await filter.count()) throw new Error("the compact filter stayed beside the individual counts");
   } finally {
     await ore("archive", made.id);
   }
