@@ -1515,9 +1515,9 @@ export function App() {
 
   // Keep keyboard focus on the list whenever it is the whole view (a skill page also has its note),
   // but not out of an open popover (a row's skill picker refiles it and stays open) or a row's rename
-  // field (Rename from ⌘K opens it as the palette closes).
+  // field (Rename from ⌘K opens it as the palette closes), or Search when Esc hands the keys back.
   useEffect(() => {
-    if (!openId && !overlay && !onSkillPage && !document.activeElement?.closest(".popover, .row-rename")) listRef.current?.focus({ preventScroll: true });
+    if (!openId && !overlay && !onSkillPage && !document.activeElement?.closest(".popover, .row-rename, .side-search")) listRef.current?.focus({ preventScroll: true });
   }, [openId, overlay, onSkillPage, items]);
   const skillPageShown = useRef<string | null>(null);
   useEffect(() => {
@@ -2355,6 +2355,7 @@ export function App() {
         skills={skills}
         skill={sideSkill}
         within={!!openItem}
+        onSearch={() => setPalette(true)}
         home={onHome}
         onHome={goHome}
         // A post read from the Feed sits under Feed, as a source sits under its skill.
@@ -2625,6 +2626,7 @@ export function App() {
 
       {palette && (
         <Palette
+          giveBack={screenFocus}
           leave={reviewing && !reviewing.paused ? () => leaveReview.current?.() : undefined}
           actions={actions}
           recent={recent.flatMap((id) => (id === openId ? [] : (items ?? []).filter((i) => i.id === id)))}

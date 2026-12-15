@@ -175,6 +175,9 @@ kbd {
 .side-item.on { background: var(--bg-active); color: var(--text); box-shadow: var(--lift); }
 .side-main { display: flex; align-items: center; gap: 8px; width: 100%; height: 28px; padding: 0 10px; border-radius: 6px; color: inherit; text-align: left; }
 .side-main .label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side-search { width: calc(100% - 8px); height: 34px; margin: 0 4px 12px; padding: 0 8px; color: var(--text-read); background: var(--bg-hover); border-radius: 8px; }
+.side-search:hover { color: var(--text); background: var(--bg-active); }
+.side-search kbd { flex: none; margin-left: auto; }
 .side-item kbd { margin-left: 6px; }
 .side-item .mark { flex: none; display: grid; place-items: center; width: 18px; height: 20px; margin-left: -2px; position: relative; top: -1px; } /* centred on the label's capitals, not its line box */
 /* Beside a Geist label an emoji reads ~1px low (measured on his Retina screen, 2026-10-29). */

@@ -46,6 +46,8 @@ type Props = {
    *  collection has no page of its own, so the sidebar is where it is). */
   onCollection?: (collection: string, rename: boolean) => void;
   onClose: () => void;
+  /** The Search button in a peeked sidebar can disappear while the palette is open. */
+  giveBack?: () => HTMLElement | null;
   /** Over Review (controls-08): leaves it as Esc does before an action runs, as if he had closed it first. */
   leave?: () => Promise<void> | undefined;
 };
@@ -150,7 +152,7 @@ export const textHits = <H extends Pick<Hit, "item">>(hits: H[], listed: Pick<It
 
 /** ⌘K: recent sources, actions, skills, sources and courses by title, then sources whose text matches
  *  (`ore search`, SQLite FTS5) in their own group below. */
-export function Palette({ actions, recent, items, loading, skills, skill, onSkill, onSkillNote, onOpen, onAsk, onLink, sourceActions, onCreated, onNewSkill, onCollection, onClose, leave }: Props) {
+export function Palette({ actions, recent, items, loading, skills, skill, onSkill, onSkillNote, onOpen, onAsk, onLink, sourceActions, onCreated, onNewSkill, onCollection, onClose, giveBack, leave }: Props) {
   const [q, setQ] = useState("");
   const [page, setPage] = useState<Page | null>(null);
   const byRecent = useMemo(() => [...items].sort((a, b) => touched(b).localeCompare(touched(a))), [items]);
@@ -178,7 +180,7 @@ export function Palette({ actions, recent, items, loading, skills, skill, onSkil
    *  after the palette opened, so the ⌘ still held from ⌘K does not flash the numbers. */
   const [numbers, setNumbers] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
-  useFocusWhileMounted(inputRef);
+  useFocusWhileMounted(inputRef, giveBack);
   const sheet = useRef<HTMLDivElement>(null);
   useSwipeDown(sheet, onClose, PHONE);
 

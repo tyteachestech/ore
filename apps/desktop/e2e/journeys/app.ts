@@ -708,6 +708,19 @@ journey("a11y: a row is one control with its actions beside it (axe nested-inter
   if ((await focused()).inSide) throw new Error(`Tab inside the sidebar stopped on another of its items: ${(await focused()).label}`);
   await page.keyboard.press("Shift+Tab");
   await until("⇧Tab comes back to the item he left", async () => (await focused()).label === "Home");
+  const search = page.locator(".sidebar").getByRole("button", { name: "Search", exact: true });
+  if (!await search.count() || await search.locator("kbd").textContent() !== "⌘K") throw new Error("No Search with its shortcut above Home");
+  await page.keyboard.press("ArrowUp");
+  await until("↑ from Home reaches Search", () => search.evaluate((b) => document.activeElement === b));
+  for (const open of [() => page.keyboard.press("Enter"), () => search.click()]) {
+    await open();
+    const input = page.getByRole("dialog", { name: "Command palette" }).locator("input");
+    await until("Search opens the command field with the caret", () => input.evaluate((i) => document.activeElement === i));
+    await page.keyboard.press("Escape");
+    await until("Esc gives the keys back to Search", () => search.evaluate((b) => document.activeElement === b));
+  }
+  await page.keyboard.press("ArrowDown");
+  await until("↓ from Search reaches Home", async () => (await focused()).label === "Home");
   await page.keyboard.press("ArrowDown");
   await until("↓ moves to the next item", async () => (await focused()).label === "Feed");
   // Down to a skill's row, then → to its ⋯.
