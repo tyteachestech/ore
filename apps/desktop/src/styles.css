@@ -3557,6 +3557,13 @@ html:has(.quick), html:has(.quick) body { background: transparent; }
 .phone .quiz-sure button, .phone .review-foot button, .phone .quiz-foot button { min-height: 44px; }
 /* A confidence label that wraps at a large text size grows its button (and its row) instead of hanging below it. */
 .phone .quiz-sure button { height: auto; padding: 6px 8px; line-height: 1.2; }
+/* At the largest type size on a small phone the extra padding pushed Hint off the left.
+   Leave its target at 44 pt and wrap a longer action (Show answer, In my head) when needed. */
+.phone .review-card > .review-foot { flex-wrap: wrap; }
+@media (max-width: 375px) {
+  .phone .review-card > .review-foot button { padding-inline: 8px; }
+  .phone .quiz-sure button { padding-inline: 4px; }
+}
 /* Open in source keeps its small look and reaches 44 pt with an unseen margin, as a skill page's controls do. */
 .phone .review-passage figcaption button { position: relative; }
 .phone .review-passage figcaption button::after { content: ""; position: absolute; left: -4px; right: -4px; top: 50%; height: max(44px, 100%); transform: translateY(-50%); }

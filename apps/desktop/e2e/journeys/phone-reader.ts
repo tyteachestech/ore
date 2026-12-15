@@ -65,7 +65,14 @@ journey("phone: Source actions puts study first, keeps the file tools and opens 
       throw new Error(`Study actions at ${large ? "large" : "regular"} size: ${JSON.stringify(buttons)}`);
   }
   await tap(page, study.getByRole("button", { name: "Review this source" }));
-  await page.locator(".phone-full .review").waitFor();
+  const review = page.locator(".phone-full .review");
+  await review.locator("#review-check").waitFor();
+  // A fast push could end this check before the exercise appeared. At this size Hint ran off the left.
+  await until("the answer actions fit the narrow screen", () => review.locator(".review-card > .review-foot button").evaluateAll((buttons) =>
+    buttons.length >= 2 && buttons.every((b) => {
+      const r = b.getBoundingClientRect();
+      return r.left >= 0 && r.right <= innerWidth && r.width >= 44 && r.height >= 44 && b.scrollWidth <= b.clientWidth + 1;
+    })));
 }, "phone");
 
 journey("phone: every row of a source's ⋯ sheet has its icon", async (page) => {
