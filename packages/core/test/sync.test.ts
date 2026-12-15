@@ -331,6 +331,36 @@ describe("devices in step", () => {
     expect(s.head.size).toBe(1);
   });
 
+  // F1387: a path can be valid on the sender and still be impossible to put on this disk.
+  for (const [path, local] of [["notes", "notes/local.md"], ["notes/page.md", "notes"], ["x".repeat(300), "local.md"]] as const) {
+    test(`a path the Mac cannot store holds back only that file (${path.length > 255 ? "long name" : path})`, async () => {
+      const { remote, head } = standIn();
+      const [sender] = await devices(1, remote, [{ [path]: "remote", "later.md": "later" }]);
+      await sync(sender!.d);
+      const files = folderFiles(await tempLibrary());
+      const mac = { keys: sender!.d.keys, remote, files, state: emptyState() };
+      await files.write(local, enc.encode("local"), null);
+      const blocked = await sync(mac);
+      expect(blocked.pending).toBe(true);
+      expect(blocked.refused).toContain(path);
+      expect(mac.state.lastComplete).toBeUndefined();
+      expect(dec.decode((await files.read("later.md"))!)).toBe("later");
+      expect(dec.decode((await files.read(local))!)).toBe("local");
+      const id = await fileId(mac.keys, path);
+      expect(head.get(id)?.version).toBe(1);
+      expect(head.get(await fileId(mac.keys, local))?.blob).toBeTruthy();
+      sender!.map.set("later.md", enc.encode("next"));
+      await sync(sender!.d);
+      expect((await sync(mac)).pending).toBe(true);
+      expect(dec.decode((await files.read("later.md"))!)).toBe("next");
+      expect(head.get(id)?.version).toBe(1);
+      if (path.length > 255) return;
+      await files.remove(local, enc.encode("local"));
+      expect((await sync(mac)).pending).toBeUndefined();
+      expect(dec.decode((await files.read(path))!)).toBe("remote");
+    });
+  }
+
   // F1384: a file's path is inside its seal, so only a holder of the library key can write one;
   // a key that got out (or a device gone wrong) must still never reach past the library's own files.
   test("a sealed file whose path leaves the library, or lands in what never syncs, is written nowhere; the rest still comes", async () => {

@@ -1,10 +1,10 @@
 import { spawn } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, rmSync, unlinkSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmdirSync, unlinkSync } from "node:fs";
 import { basename, dirname, join, relative, sep } from "node:path";
 import { writeAtomic } from "../fsutil.ts";
 import { paths, type Library } from "../library.ts";
 import { withLock } from "../lock.ts";
-import { Away, Changed, synced, type Files } from "./client.ts";
+import { Away, BlockedPath, Changed, synced, type Files } from "./client.ts";
 
 // The Mac's library folder as Ore Sync sees it. Each write takes the library's lock, as every core write does, and
 // lands only if the file is still what sync read: the app or an agent may have written it in between.
@@ -13,6 +13,20 @@ const same = (a: Uint8Array | null, b: Uint8Array | null) => (a === null || b ==
 const now = (path: string): Uint8Array | null => (existsSync(path) ? new Uint8Array(readFileSync(path)) : null);
 /** Where iCloud Drive leaves a stand-in for a file it took off the disk to save room: `.name.icloud`. */
 const standIn = (full: string) => join(dirname(full), `.${basename(full)}.icloud`);
+
+// Classify only the file operation, never a lock, connection or library-wide failure.
+function onDisk<T>(path: string, operation: () => T): T {
+  try {
+    return operation();
+  } catch (e) {
+    const { code, syscall } = e as NodeJS.ErrnoException;
+    if (code === "ENAMETOOLONG") throw new BlockedPath(`Ore Sync is waiting for “${path}”. Shorten its name or path on the other device.`);
+    if (code === "EISDIR" || code === "ENOTDIR" || (code === "EEXIST" && syscall === "mkdir")) {
+      throw new BlockedPath(`Ore Sync is waiting for “${path}”. A file and folder share a name. Rename one of them to sync both.`);
+    }
+    throw e;
+  }
+}
 
 export function folderFiles(lib: Library): Files {
   const at = (p: string) => {
@@ -52,21 +66,21 @@ export function folderFiles(lib: Library): Files {
         if (process.platform === "darwin") spawn("brctl", ["download", full], { stdio: "ignore", detached: true }).on("error", () => {}).unref();
         throw new Away(p);
       }
-      return now(full);
+      return onDisk(p, () => now(full));
     },
     write: (p, bytes, before) =>
       withLock(paths.lock(lib), () => {
         const full = at(p);
-        if (!same(now(full), before)) throw new Changed(p);
-        writeAtomic(full, bytes);
+        if (!same(onDisk(p, () => now(full)), before)) throw new Changed(p);
+        onDisk(p, () => writeAtomic(full, bytes));
       }),
     remove: (p, before) =>
       withLock(paths.lock(lib), () => {
         const full = at(p);
-        if (!same(now(full), before)) throw new Changed(p);
-        if (existsSync(full)) unlinkSync(full);
+        if (!same(onDisk(p, () => now(full)), before)) throw new Changed(p);
+        if (existsSync(full)) onDisk(p, () => unlinkSync(full));
         // Folders the delete left empty go too, as on the device it came from.
-        for (let d = dirname(full); d !== lib.root && d.startsWith(lib.root) && existsSync(d) && !readdirSync(d).length; d = dirname(d)) rmSync(d, { recursive: false });
+        for (let d = dirname(full); d !== lib.root && d.startsWith(lib.root) && existsSync(d) && !readdirSync(d).length; d = dirname(d)) rmdirSync(d);
       }),
   };
 }
